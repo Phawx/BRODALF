@@ -1,98 +1,70 @@
 from util import *
+import threading
 S="C:\\work\\Docs"; DB="C:\\work\\my.brodalf"
-import threading, msvcrt
-def open_no_share(p, share=0, access=0x80000000):
-    k=ctypes.windll.kernel32; k.CreateFileW.restype=ctypes.c_void_p
-    h=k.CreateFileW(p,access,share,None,3,0,None); print("open",p,"share",share,"->",h); return ctypes.c_void_p(h)
-def close(h): ctypes.windll.kernel32.CloseHandle(h)
+k=ctypes.WinDLL("kernel32",use_last_error=True); k.CreateFileW.restype=ctypes.c_void_p
+def op(p, share=0, access=0x80000000, flags=0):
+    h=k.CreateFileW(p,access,share,None,3,flags,None); return ctypes.c_void_p(h)
+def close(h): k.CloseHandle(h)
 def mk():
     for i in range(60): w(f"{S}\\f{i:02}.txt",f"file {i} "*(i+1))
     w(S+"\\mail\\outlook.pst",os.urandom(3000000)); w(S+"\\mail\\shared.db",os.urandom(1000000))
-    cli("new",DB,S)
+    cli("new",DB,S); cli("scan",DB)
     global a,b; a=Drive("Alpha",mb=1500); b=Drive("Beta",fs="exfat",mb=2500)
     for d,n in ((a,"Alpha disk"),(b,"Beta disk")): cli("drive",DB,d.root,n)
 step("setup",mk)
-def locked():
-    h=open_no_share(S+"\\mail\\outlook.pst"); h2=open_no_share(S+"\\mail\\shared.db",3,0xC0000000)
-    cli("scan",DB); cli("backup",DB,a.root); held(a.root,S); cli("need",DB); cli("at-risk",DB); cli("status",DB); cli("in-use",DB)
-    cli("scan",DB,"--shadow-copy"); cli("backup",DB,a.root); cli("need",DB); held(a.root,S+"\\f00.txt" if 0 else S)
-    close(h); close(h2); held(a.root,S)
-    cli("scan",DB); cli("backup",DB,a.root); cli("backup",DB,b.root); held(b.root,S); print(ps("vssadmin list shadows; Get-ChildItem $env:TEMP, $env:LOCALAPPDATA\\BRODALF -Recurse | select FullName"))
-step("locked files",locked)
-def letters():
-    # swap the letters of a and b
-    la,lb=a.letters[0],b.letters[0]
-    print(diskpart([f"select volume {la}",f"remove letter={la}",f"select volume {lb}",f"remove letter={lb}",f"assign letter={la}"]))
-    print(ps(f"Get-Volume | ft DriveLetter,FileSystemLabel,FileSystem,UniqueId")); 
-    v=ps("(Get-Volume -FileSystemLabel Alpha).UniqueId").strip()
-    print(ps(f"Get-Partition | Where-Object {{ $_.AccessPaths -contains '{v}' }} | Set-Partition -NewDriveLetter {lb}"))
-    a.letters[0],b.letters[0]=lb,la
-    print(os.listdir(la+":\\"),os.listdir(lb+":\\"))
-    w(S+"\\after swap.txt","swap"); cli("scan",DB); cli("drives",DB); cli("status",DB)
-    cli("backup",DB,"Alpha disk"); cli("backup",DB,"Beta disk"); cli("status",DB); held(la+":\\",S); held(lb+":\\",S)
-step("letters swap",letters)
-def subst():
-    print(ps(f"subst Q: C:\\work\\Docs")); cli("add",DB,"Q:\\"); cli("new","C:\\work\\s.brodalf","Q:\\"); cli("scan","C:\\work\\s.brodalf"); cli("backup","C:\\work\\s.brodalf",a.root); cli("drive","C:\\work\\s.brodalf",a.root,"Alpha disk"); cli("backup","C:\\work\\s.brodalf",a.root)
-    print(ps("subst Q: /D")); cli("scan","C:\\work\\s.brodalf"); cli("roots","C:\\work\\s.brodalf"); cli("need","C:\\work\\s.brodalf"); cli("backup","C:\\work\\s.brodalf",a.root)
-    os.makedirs("C:\\fold"); print(ps("subst R: C:\\fold")); cli("drive",DB,"R:\\","Subst place"); cli("backup",DB,"R:\\"); cli("status",DB); cli("sets",DB); print(ps("subst R: /D")); cli("status",DB)
-step("subst",subst)
-def share():
-    os.makedirs("C:\\shr\\stuff"); w("C:\\shr\\stuff\\net.txt","on the net"); w("C:\\shr\\stuff\\two.txt","net two")
-    print(ps("New-SmbShare -Name shr -Path C:\\shr -FullAccess Everyone; net use N: \\\\localhost\\shr"))
-    cli("add",DB,"\\\\localhost\\shr\\stuff"); cli("add",DB,"N:\\stuff"); cli("add",DB,"C:\\shr\\stuff"); cli("scan",DB); cli("roots",DB)
-    os.makedirs("C:\\shr2\\bk"); print(ps("New-SmbShare -Name bk -Path C:\\shr2 -FullAccess Everyone"))
-    cli("drive",DB,"\\\\localhost\\bk\\bk","NAS copy"); cli("backup",DB,"\\\\localhost\\bk\\bk"); cli("sets",DB); cli("status",DB)
-    os.makedirs("C:\\shr2\\star"); cli("star",DB,"Docs","mail"); cli("place",DB,"\\\\localhost\\bk\\star","Star folder on NAS"); cli("backup",DB,"\\\\localhost\\bk\\star"); cli("places",DB)
-    cli("backup",DB,a.root)
-    print(ps("net use N: /delete /y; Remove-SmbShare -Name shr -Force")); cli("scan",DB); cli("need",DB); cli("roots",DB); cli("deleted",DB)
-    print(ps("Remove-SmbShare -Name bk -Force")); cli("backup",DB,"\\\\localhost\\bk\\bk"); cli("status",DB); cli("places",DB); cli("backup",DB,"--plugged")
-    print(ps("New-SmbShare -Name shr -Path C:\\shr -FullAccess Everyone; New-SmbShare -Name bk -Path C:\\shr2 -FullAccess Everyone")); cli("scan",DB); cli("roots",DB); cli("check",DB,"\\\\localhost\\bk\\bk")
-step("share",share)
-def two():
-    d2="C:\\work\\p.brodalf"; cli("new",d2,S); cli("scan",d2)
-    p=Drive("Parts",mb=2000,parts=2); cli("drive",d2,p.roots[0],"Part one"); cli("drive",d2,p.roots[1],"Part two")
-    for r in p.roots: cli("backup",d2,r)
-    cli("sets",d2); cli("need",d2); cli("status",d2); cli("drives",d2); cli("backup",d2,"--plugged")
-    # clone
-    p.unplug(); c=VH/"clone.vhdx"; shutil.copy(p.vhd,c); print(diskpart([f'select vdisk file="{c}"',"attach vdisk"])); time.sleep(4)
-    print(ps("Get-Volume | ft DriveLetter,FileSystemLabel; Get-Disk | ft Number,FriendlyName,SerialNumber,Guid,OperationalStatus,OfflineReason"))
-    cli("drives",d2); cli("status",d2); cli("sets",d2)
-    try: p.plug()
-    except Exception as e: print("plug both",e)
-    print(ps("Get-Disk | ft Number,SerialNumber,Guid,OperationalStatus,OfflineReason; Get-Disk | ? IsOffline | Set-Disk -IsOffline $false; Start-Sleep 3; Get-Partition | ft; Get-Volume | ft DriveLetter,FileSystemLabel"))
-    cli("drives",d2); cli("status",d2); cli("backup",d2,"--plugged"); cli("sets",d2)
-step("two partitions and clones",two)
-def wprot():
-    w(S+"\\new for wp.txt","wp"); cli("scan",DB)
-    n=ps(f"(Get-Partition -DriveLetter {b.letters[0]}).DiskNumber").strip(); print(ps(f"Set-Disk -Number {n} -IsReadOnly $true; Get-Disk {n} | fl IsReadOnly"))
-    cli("backup",DB,b.root); cli("check",DB,b.root); cli("status",DB); cli("drive-test",DB,b.root,"write"); cli("compress",DB,b.root,"on"); cli("leftovers",DB,b.root)
-    cli("restore",DB,"C:\\r-wp","--drive",b.root,"--root","Docs"); cmp(S,"C:\\r-wp")
-    print(ps(f"Set-Disk -Number {n} -IsReadOnly $false")); cli("backup",DB,b.root)
-step("write protected",wprot)
+def probe(l):
+    for path in (f"\\\\.\\{l}:", ps(f"(Get-Volume -DriveLetter {l}).UniqueId").strip().rstrip("\\"), f"{l}:\\"):
+        for acc,nm in ((0,"0"),(0x80,"FILE_READ_ATTRIBUTES"),(0x100080,"RA|SYNCHRONIZE"),(0x20000,"READ_CONTROL"),(0x20,"FILE_TRAVERSE"),(0x80000000,"GENERIC_READ"),(1,"FILE_READ_DATA")):
+            h=op(path,7,acc,0x02000000)
+            if h.value==ctypes.c_void_p(-1).value: print(f"  {path} {nm}: open fails {ctypes.get_last_error()}"); continue
+            fl=ctypes.c_ulong(0); got=ctypes.c_ulong(0)
+            ok=k.DeviceIoControl(h,0x90078,None,0,ctypes.byref(fl),4,ctypes.byref(got),None); e=ctypes.get_last_error()
+            print(f"  {path} {nm}: ok={ok} err={0 if ok else e} flags={fl.value} got={got.value}"); close(h)
 def dirty():
-    print(ps(f"fsutil dirty set {a.letters[0]}:; fsutil dirty query {a.letters[0]}:; fsutil dirty set {b.letters[0]}:; fsutil dirty query {b.letters[0]}:"))
-    w(S+"\\new for dirty.txt","dd"); cli("scan",DB); cli("backup",DB,a.root); cli("backup",DB,b.root); cli("status",DB); cli("leftovers",DB,b.root,"--remove")
-    print(ps(f"chkdsk {b.letters[0]}: /f /x")); cli("backup",DB,b.root)
-step("dirty",dirty)
-def comp():
-    cli("compress",DB,a.root,"on"); cli("check",DB,a.root); cli("compress",DB,b.root,"on"); cli("compress",DB,a.root,"off"); cli("check",DB,a.root)
-step("compress",comp)
-def vanish():
-    big="C:\\work\\Big"; os.makedirs(big); 
+    cli("backup",DB,a.root); cli("backup",DB,b.root)
+    c=Drive("Fat",fs="fat32",mb=1500); cli("drive",DB,c.root,"Fat stick"); cli("backup",DB,c.root)
+    for d in (a,b,c):
+        l=d.letters[0]; print(ps(f"fsutil dirty set {l}:; fsutil dirty query {l}:")); probe(l)
+        for r,ds,fs in os.walk(d.root+"BRODALF"):
+            if "Docs" in ds: w(r+"\\Docs\\f00.txt.brodalf-tmp","half written"*100); print("tmp in",r)
+        cli("status",DB); cli("leftovers",DB,d.root); cli("leftovers",DB,d.root,"--remove"); 
+        w(S+f"\\n{l}.txt","new"+l); cli("scan",DB); cli("backup",DB,d.root); print(ps(f"fsutil dirty query {l}:"))
+        print(ps(f"Get-ChildItem {d.root}BRODALF -Recurse -Filter *.brodalf-tmp | select FullName"))
+    app=App(DB,6); app.shot("dirty-app"); app.close()
+step("dirty bit",dirty)
+def yank():
+    big="C:\\work\\Big"; os.makedirs(big)
     for i in range(12): w(f"{big}\\b{i}.bin",os.urandom(1<<20)*60)
     d2="C:\\work\\v.brodalf"; cli("new",d2,big); cli("scan",d2)
-    for fs in ("ntfs","exfat"):
+    for fs in ("exfat","fat32","ntfs"):
         v=Drive("Van"+fs,fs=fs,mb=1500); cli("drive",d2,v.root,"Vanish "+fs)
-        t=threading.Thread(target=lambda:cli("backup",d2,v.root)); t.start(); time.sleep(2.5 if fs=="ntfs" else 1.5)
-        try: v.unplug()
-        except Exception as e: print("unplug",e)
-        t.join(); cli("status",d2); cli("need",d2); v.plug(); cli("backup",d2,v.root); held(v.root,big); cli("check",d2,v.root); cli("leftovers",d2,v.root); v.unplug()
-step("vanish",vanish)
+        t=threading.Thread(target=lambda:cli("backup",d2,v.root)); t.start(); time.sleep(1.5)
+        print(ps(f"Dismount-DiskImage -ImagePath '{v.vhd}' | Out-Null")); 
+        t.join(); v._wait(False); v.plug(); print("after replug:",ps(f"fsutil dirty query {v.letters[0]}:")); cli("leftovers",d2,v.root); cli("backup",d2,v.root); held(v.root,big); cli("check",d2,v.root); cli("leftovers",d2,v.root); v.delete()
+step("vanish",yank)
+def shadow():
+    h=op(S+"\\mail\\outlook.pst"); h2=op(S+"\\mail\\shared.db",3,0xC0000000)
+    w(S+"\\new1.txt","n1"); cli("scan",DB); cli("at-risk",DB)
+    cli("scan",DB,"--shadow-copy"); cli("backup",DB,a.root); cli("need",DB); held(a.root,S)
+    close(h); 
+    with open(S+"\\mail\\outlook.pst","r+b") as f: f.write(b"CHANGED")
+    h=op(S+"\\mail\\outlook.pst"); cli("scan",DB); cli("backup",DB,a.root); cli("need",DB); cli("versions",DB,"Docs","mail/outlook.pst"); cli("scan",DB,"--shadow-copy"); cli("backup",DB,a.root,"--scan"); cli("versions",DB,"Docs","mail/outlook.pst")
+    close(h); close(h2); held(a.root,S)
+    print(ps("vssadmin list shadows; Get-ChildItem $env:TEMP, $env:LOCALAPPDATA\\BRODALF -Recurse | select FullName"))
+step("locked + shadow",shadow)
+def same():
+    d="C:\\work\\s.brodalf"; cli("new",d,S); cli("scan",d)
+    os.makedirs("C:\\fold"); print(ps("subst R: C:\\fold")); cli("drive",d,"R:\\","Subst place"); cli("backup",d,"R:\\"); cli("sets",d); cli("need",d); cli("drives",d)
+    os.makedirs("C:\\fold2"); cli("drive",d,"C:\\fold2","Plain folder"); 
+    os.makedirs("C:\\shr2\\bk"); n=os.environ["COMPUTERNAME"]; print(ps("New-SmbShare -Name bk -Path C:\\shr2 -FullAccess Everyone; net use N: \\\\%s\\bk"%n))
+    cli("drive",d,"N:\\bk","NAS copy"); cli("backup",d,"N:\\bk"); cli("sets",d); cli("need",d); cli("drives",d); cli("status",d)
+    a2=S[:3]+"work\\s2.brodalf"; cli("new",a2,S); cli("scan",a2); cli("drive",a2,"\\\\localhost\\C$\\fold3x","adm"); os.makedirs("C:\\fold3"); cli("drive",a2,"\\\\localhost\\C$\\fold3","Admin share"); cli("backup",a2,"\\\\localhost\\C$\\fold3"); cli("sets",a2)
+step("same disk by subst and own share",same)
 def mount():
-    print(ps("New-Item -ItemType Directory C:\\mnt | Out-Null")); m=Drive("Mnt",mb=1500)
-    print(diskpart([f"select volume {m.letters[0]}","assign mount=C:\\mnt",f"remove letter={m.letters[0]}"]))
-    cli("drive",DB,"C:\\mnt","Mounted disk"); cli("backup",DB,"C:\\mnt"); held("C:\\mnt",S); cli("drives",DB); cli("sets",DB)
-    try: diskpart([f'select vdisk file="{m.vhd}"',"detach vdisk"])
-    except Exception as e: print(e)
-    time.sleep(3); cli("backup",DB,"C:\\mnt"); cli("status",DB); print(os.path.exists("C:\\mnt"))
-step("mount point",mount)
+    os.makedirs("C:\\mnt"); m=Drive("Mnt",mb=1500); w(m.root+"data\\in mount.txt","im")
+    print(diskpart([f"select volume {m.letters[0]}","assign mount=C:\\mnt"]))
+    cli("drive",DB,"C:\\mnt","Mounted disk"); os.makedirs("C:\\mnt\\sub"); cli("drive",DB,"C:\\mnt\\sub","Mounted sub"); cli("backup",DB,"C:\\mnt\\sub"); cli("drives",DB)
+    d="C:\\work\\m.brodalf"; cli("new",d,"C:\\mnt"); cli("new",d,"C:\\mnt\\data"); cli("scan",d)
+    os.makedirs(S+"\\mounted"); print(diskpart([f"select volume {m.letters[0]}",f"assign mount={S}\\mounted"])); cli("scan",DB); cli("need",DB); cli("status",DB); held(a.root,S)
+    app=App(DB,6); app.shot("mount-app"); app.close()
+step("mount",mount)

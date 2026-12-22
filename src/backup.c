@@ -3391,7 +3391,7 @@ static int mass_trips(int64_t held, int64_t changed)
 /* The count is over every root together and over each root on its own:
  * a change to most of one root is not hidden by the files of the others
  * (U117), as when half of an attack was put right and the rest waits. */
-static int mass_count_get(bd_catalog *cat, int64_t media_id, int64_t source_id, mass_count *mc)
+static int mass_count_make(bd_catalog *cat, int64_t media_id, int64_t source_id, mass_count *mc)
 {
     memset(mc, 0, sizeof(*mc));
     sqlite3_stmt *q;
@@ -3410,6 +3410,29 @@ static int mass_count_get(bd_catalog *cat, int64_t media_id, int64_t source_id, 
     if (rc != SQLITE_DONE) return -1;
     mc->mass = root_trips || mass_trips(mc->held, mc->changed);
     return 0;
+}
+
+/* ... which several steps of one command ask for: counted once while
+ * nothing changes. */
+static int mass_count_get(bd_catalog *cat, int64_t media_id, int64_t source_id, mass_count *mc)
+{
+    sqlite3_mutex *mx = sqlite3_db_mutex(cat->db);
+    if (mx) sqlite3_mutex_enter(mx);
+    size_t n;
+    int rc = 0;
+    int64_t key = bd_memo_key(cat);
+    const mass_count *kept = bd_memo_get(cat, "mass change", media_id, source_id, &n);
+    if (kept) *mc = *kept;
+    else if ((rc = mass_count_make(cat, media_id, source_id, mc)) == 0)
+        bd_memo_put(cat, "mass change", media_id, source_id, key, mc, sizeof(*mc));
+    if (mx) sqlite3_mutex_leave(mx);
+    return rc;
+}
+
+int bd_mass_change_large(bd_catalog *cat)
+{
+    mass_count mc;
+    return mass_count_get(cat, 0, 0, &mc) != 0 || mc.mass;
 }
 
 /* Files whose contents now were found in a mass change the user has not
@@ -4149,13 +4172,30 @@ bd_status bd_list_pending(bd_catalog *cat, int64_t media_id, int limit, bd_pendi
         free(root);
         drive_sealed = bd_media_encrypted(cat, media_id);
     }
+    /* Without a drive, only the files short of the copies wanted can be: those
+     * were worked out for all files at once (temp.risk_files, survey.c). */
+    if (media_id <= 0) {
+        sqlite3_mutex *mx = sqlite3_db_mutex(cat->db);
+        if (mx) sqlite3_mutex_enter(mx);
+        int made = bd_survey_get(cat) != NULL;
+        if (mx) sqlite3_mutex_leave(mx);
+        if (!made) return bd_fail_db(cat, "list the files the next backup copies");
+    }
     const char *inner = media_id > 0 ? PENDING_SELECT " WHERE" TODO_WHERE
-                                     : PENDING_SELECT " WHERE n.is_dir=0 AND n.deleted=0 AND " BD_SQL_ACTIVE("n")
+                                     : PENDING_SELECT " WHERE n.id IN (SELECT id FROM temp.risk_files) AND n.is_dir=0 AND n.deleted=0 AND "
+                                       BD_SQL_ACTIVE("n")
                                        /* Files no scan has read as they are now: bd_files_unread lists them. */
                                        " AND NOT " BD_SQL_UNREAD("n");
     const char *outer_where = " WHERE (?1<>0 OR cp<?4 OR pl<?5)";
-    for (int pass = 0; pass < 2; pass++) {
+    /* The rows first: when they are all there are, they are the count. */
+    int64_t rows = 0;
+    for (int pass = 1; pass >= 0; pass--) {
         if (pass == 0 && !total) continue;
+        if (pass == 1 && !fn) continue;
+        if (pass == 0 && fn && rows >= 0 && rows < limit) {
+            *total = rows;
+            continue;
+        }
         char *sql = pass == 0 ? bd_sprintf("SELECT COUNT(*) FROM (%s)%s", inner, outer_where)
                               : bd_sprintf("SELECT * FROM (%s)%s ORDER BY sname COLLATE NOCASE, rel COLLATE NOCASE LIMIT ?6", inner,
                                            outer_where);
@@ -4175,7 +4215,7 @@ bd_status bd_list_pending(bd_catalog *cat, int64_t media_id, int limit, bd_pendi
             sqlite3_finalize(q);
             continue;
         }
-        while (fn && sqlite3_step(q) == SQLITE_ROW) {
+        while (sqlite3_step(q) == SQLITE_ROW) {
             bd_pending_info p;
             memset(&p, 0, sizeof(p));
             p.node_id = sqlite3_column_int64(q, 0);
@@ -4191,7 +4231,8 @@ bd_status bd_list_pending(bd_catalog *cat, int64_t media_id, int limit, bd_pendi
             p.encrypt = sqlite3_column_int(q, 10);
             p.backed_up = p.copies >= target.copies && p.places >= target.places;
             p.too_big = max_file >= 0 && p.size + (drive_sealed || p.encrypt ? p.size / 1024 + 4096 : 0) > max_file;
-            if (fn(ctx, &p)) break;
+            if (fn(ctx, &p)) { rows = -1; break; }
+            rows++;
         }
         sqlite3_finalize(q);
     }
@@ -4548,6 +4589,7 @@ bd_status bd_list_earlier_burst(bd_catalog *cat, bd_changed_fn fn, void *ctx, in
     if (count) *count = 0;
     if (restore_bursts_fill(cat, 3) != 0) return bd_fail_db(cat, "list the files of an earlier burst");
     sqlite3_stmt *q;
+    if (!one_row(cat, "SELECT 1 FROM temp.restore_burst WHERE ?1 LIMIT 1", 1)) return BD_OK; /* there was none */
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT n.id, s.name, n.rel_path, v.version_no, cv.version_no, v.size, cv.size, cv.first_seen_ms, v.id"
                            " FROM nodes n JOIN sources s ON s.id=n.source_id JOIN versions cv ON cv.id=n.current_version_id"

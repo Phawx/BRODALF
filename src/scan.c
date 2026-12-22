@@ -6112,18 +6112,22 @@ bd_status bd_substitute_add(bd_catalog *cat, const char *path, const char *stage
     sqlite3_bind_text(u, 2, staged, -1, SQLITE_STATIC);
     int rc = sqlite3_step(u);
     sqlite3_finalize(u);
+    cat->substitutes = 1;
     return rc == SQLITE_DONE ? BD_OK : bd_fail_db(cat, "use a shadow copy");
 }
 
 void bd_substitutes_clear(bd_catalog *cat)
 {
     bd_exec(cat, "DELETE FROM temp.substitute");
+    cat->substitutes = 0;
 }
 
 char *bd_substitute_for(bd_catalog *cat, const char *path)
 {
     sqlite3_stmt *q;
     char *r = NULL;
+    /* Asked for every file read, and nearly always there is none. */
+    if (!cat->substitutes) return NULL;
     if (!path || sqlite3_prepare_v2(cat->db, "SELECT staged FROM temp.substitute WHERE path=?", -1, &q, NULL) != SQLITE_OK) return NULL;
     sqlite3_bind_text(q, 1, path, -1, SQLITE_STATIC);
     if (sqlite3_step(q) == SQLITE_ROW) r = bd_strdup((const char *)sqlite3_column_text(q, 0));
@@ -6460,7 +6464,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
                 /* Many files changed at once: remembered until the user
                  * accepts it (U162), so a backup to a drive that holds none
                  * of them does not take them in without a word. */
-                if (s == BD_OK && bd_exec(cat, "BEGIN") == 0) {
+                if (s == BD_OK && bd_mass_change_large(cat) && bd_exec(cat, "BEGIN") == 0) {
                     if (bd_mass_change_hold(cat) == BD_OK) bd_exec(cat, "COMMIT");
                     else bd_exec(cat, "ROLLBACK");
                 }
@@ -6506,8 +6510,12 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
     bd_report(cat, stats->files_seen, NULL, 1);
     bd_progress_end(cat);
     began = bd_exec(cat, "BEGIN") == 0;
+    int64_t before = (int64_t)sqlite3_total_changes64(cat->db);
     bd_job_finish(cat, job, s == BD_ERR_CANCELLED ? "stopped" : s != BD_OK ? "failed" : stats->errors ? "partial" : "done",
                   stats->files_seen, stats->errors, stats->bytes_hashed);
+    /* No view tells by when a scan ended: what was counted since it (a mass
+     * change) is not counted again (bd_memo_key). */
+    cat->memo_own += (int64_t)sqlite3_total_changes64(cat->db) - before;
     if (began && bd_commit_bookkeeping(cat, sqlite3_total_changes64(cat->db)) != 0) bd_exec(cat, "ROLLBACK");
     return s;
 }

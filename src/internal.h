@@ -70,6 +70,7 @@ struct bd_catalog {
      * same_key - 1 (same_key 0: it did not); same_any 0: it is empty. */
     int64_t same_key;
     int same_any;
+    int substitutes; /* files read from a shadow copy now (temp.substitute) */
     /* The disks of the backup roots, read once while the catalog is open
      * (scan.c, by the volume each root is on). */
     struct disk_seen *disks_seen;
@@ -500,6 +501,10 @@ void bd_order_from_copies(bd_catalog *cat, const char *root);
     "(" BD_SQL_UNREAD(n) " OR EXISTS(SELECT 1 FROM online_only xo WHERE xo.node_id=" n ".id AND xo.changed<>0"  \
     " AND xo.version_id IS " n ".current_version_id))"
 
+/* 1 when so many files changed that bd_mass_change_hold has something to
+ * mark (or that could not be told). */
+int bd_mass_change_large(bd_catalog *cat);
+
 /* ---- pass.c: one pass over the files, each with all its copies ---------- */
 
 /* The same number twice means nothing was written in between, to the
@@ -590,11 +595,13 @@ int bd_sum_holds(const bd_folder_sum *f, int drive, int with_deleted);
 bd_sums *bd_sums_kept(bd_catalog *cat, int64_t source_id);
 void bd_sums_keep(bd_catalog *cat, int64_t source_id, int64_t key, bd_sums *s);
 
-/* Anything else kept while nothing changes, by a name of its own: the
- * bytes last kept under it (*n of them, good until the next change), or
- * NULL. bd_memo_put copies them; made when bd_memo_key was key. */
-const void *bd_memo_get(bd_catalog *cat, const char *name, size_t *n);
-void bd_memo_put(bd_catalog *cat, const char *name, int64_t key, const void *p, size_t n);
+/* Anything else kept while nothing changes, by a name of its own and what
+ * it was asked for (id, id2: a drive, a root): the bytes kept under them (*n
+ * of them, good until the next change), or NULL. bd_memo_put copies them;
+ * made when bd_memo_key was key. Under the database's lock where more than
+ * one thread uses it. */
+const void *bd_memo_get(bd_catalog *cat, const char *name, int64_t id, int64_t id2, size_t *n);
+void bd_memo_put(bd_catalog *cat, const char *name, int64_t id, int64_t id2, int64_t key, const void *p, size_t n);
 
 /* ---- survey.c: what all files together come to ----------------------------- */
 

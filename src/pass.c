@@ -25,7 +25,7 @@ int64_t bd_memo_key(bd_catalog *cat)
 typedef struct memo_item {
     struct memo_item *next;
     const char *name; /* a literal */
-    int64_t source_id;
+    int64_t id, id2;
     bd_sums *sums;
     size_t n;
     int64_t bytes[]; /* so aligned for all that is kept */
@@ -54,17 +54,17 @@ void bd_memo_free(bd_catalog *cat)
     cat->memo = NULL;
 }
 
-static memo_item *memo_find(bd_catalog *cat, const char *name, int64_t source_id)
+static memo_item *memo_find(bd_catalog *cat, const char *name, int64_t id, int64_t id2)
 {
     int64_t key = bd_memo_key(cat);
     if (key < 0 || !cat->memo || cat->memo->key != key) return NULL;
     for (memo_item *r = cat->memo->items; r; r = r->next)
-        if (r->source_id == source_id && strcmp(r->name, name) == 0) return r;
+        if (r->id == id && r->id2 == id2 && strcmp(r->name, name) == 0) return r;
     return NULL;
 }
 
 /* Room for one more, when what it holds was made while nothing changed. */
-static memo_item *memo_add(bd_catalog *cat, const char *name, int64_t source_id, int64_t key, size_t n)
+static memo_item *memo_add(bd_catalog *cat, const char *name, int64_t id, int64_t id2, int64_t key, size_t n)
 {
     if (key < 0 || key != bd_memo_key(cat)) return NULL;
     if (!cat->memo && !(cat->memo = calloc(1, sizeof(*cat->memo)))) return NULL;
@@ -73,24 +73,25 @@ static memo_item *memo_add(bd_catalog *cat, const char *name, int64_t source_id,
     memo_item *r = calloc(1, sizeof(*r) + n);
     if (!r) return NULL;
     r->name = name;
-    r->source_id = source_id;
+    r->id = id;
+    r->id2 = id2;
     r->n = n;
     r->next = cat->memo->items;
     cat->memo->items = r;
     return r;
 }
 
-const void *bd_memo_get(bd_catalog *cat, const char *name, size_t *n)
+const void *bd_memo_get(bd_catalog *cat, const char *name, int64_t id, int64_t id2, size_t *n)
 {
-    memo_item *r = memo_find(cat, name, 0);
+    memo_item *r = memo_find(cat, name, id, id2);
     if (!r) return NULL;
     *n = r->n;
     return r->bytes;
 }
 
-void bd_memo_put(bd_catalog *cat, const char *name, int64_t key, const void *p, size_t n)
+void bd_memo_put(bd_catalog *cat, const char *name, int64_t id, int64_t id2, int64_t key, const void *p, size_t n)
 {
-    memo_item *r = memo_add(cat, name, 0, key, n);
+    memo_item *r = memo_add(cat, name, id, id2, key, n);
     if (r && n) memcpy(r->bytes, p, n);
 }
 
@@ -733,7 +734,7 @@ bd_sums *bd_sums_make(bd_pass *w, int64_t source_id, const char *under)
 
 bd_sums *bd_sums_kept(bd_catalog *cat, int64_t source_id)
 {
-    memo_item *r = memo_find(cat, "sums", source_id);
+    memo_item *r = memo_find(cat, "sums", source_id, 0);
     if (!r) return NULL;
     r->sums->users++;
     return r->sums;
@@ -741,7 +742,7 @@ bd_sums *bd_sums_kept(bd_catalog *cat, int64_t source_id)
 
 void bd_sums_keep(bd_catalog *cat, int64_t source_id, int64_t key, bd_sums *s)
 {
-    memo_item *r = memo_add(cat, "sums", source_id, key, 0);
+    memo_item *r = memo_add(cat, "sums", source_id, 0, key, 0);
     if (!r) return;
     r->sums = s;
     s->users++;

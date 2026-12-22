@@ -891,15 +891,27 @@ int64_t bd_media_keep_free(bd_catalog *cat, int64_t media_id)
      * big as they can be: every file in the newest list (two paths and what
      * it is), every plain copy here and every file not copied yet in the
      * checksum list. */
-    if (plain_drive(cat, media_id, &label) == 1 &&
+    int64_t key = bd_memo_key(cat);
+    size_t kept;
+    sqlite3_mutex *mx = sqlite3_db_mutex(cat->db);
+    if (mx) sqlite3_mutex_enter(mx);
+    int plain = plain_drive(cat, media_id, &label) == 1;
+    const int64_t *lists = plain ? bd_memo_get(cat, "drive lists", media_id, 0, &kept) : NULL;
+    if (lists) keep += *lists;
+    if (plain && !lists &&
         sqlite3_prepare_v2(cat->db,
                            "SELECT (SELECT COALESCE(SUM(3*LENGTH(rel_path)+200),0) FROM nodes WHERE is_dir=0),"
                            " (SELECT COALESCE(SUM(LENGTH(path_on_media)+68),0) FROM copies WHERE media_id=? AND state='ok' AND encrypted=0)",
                            -1, &q, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(q, 1, media_id);
-        if (sqlite3_step(q) == SQLITE_ROW) keep += sqlite3_column_int64(q, 0) + sqlite3_column_int64(q, 1);
+        if (sqlite3_step(q) == SQLITE_ROW) {
+            int64_t size = sqlite3_column_int64(q, 0) + sqlite3_column_int64(q, 1);
+            bd_memo_put(cat, "drive lists", media_id, 0, key, &size, sizeof(size));
+            keep += size;
+        }
         sqlite3_finalize(q);
     }
+    if (mx) sqlite3_mutex_leave(mx);
     free(label);
     char *root = bd_connected_root(cat, media_id);
     char *top = root ? bd_path_join(root, BD_MEDIA_DIR) : NULL;

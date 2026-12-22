@@ -8792,6 +8792,52 @@ static int print_pending(void *ctx, const bd_pending_info *p)
     return 0;
 }
 
+/* The pending files, kept until all are there: the names that look the same
+ * are marked (list_twin). */
+typedef struct { bd_pending_info *v; size_t n, cap; } pending_rows;
+
+static char *dup_text(const char *s)
+{
+    size_t n = s ? strlen(s) + 1 : 1;
+    char *p = malloc(n);
+    if (p) memcpy(p, s ? s : "", n);
+    return p;
+}
+
+static int keep_pending(void *ctx, const bd_pending_info *p)
+{
+    pending_rows *r = ctx;
+    if (r->n == r->cap) {
+        size_t cap = r->cap ? r->cap * 2 : 64;
+        bd_pending_info *v = realloc(r->v, cap * sizeof(*v));
+        if (!v) return 1;
+        r->v = v;
+        r->cap = cap;
+    }
+    bd_pending_info *k = &r->v[r->n];
+    *k = *p;
+    k->source_name = dup_text(p->source_name);
+    k->rel_path = dup_text(p->rel_path);
+    if (!k->source_name || !k->rel_path) {
+        free((char *)k->source_name);
+        free((char *)k->rel_path);
+        return 1;
+    }
+    r->n++;
+    pending_key_cb(NULL, p);
+    return 0;
+}
+
+static void print_pending_rows(pending_rows *r, void *wont)
+{
+    for (size_t i = 0; i < r->n; i++) {
+        print_pending(wont, &r->v[i]);
+        free((char *)r->v[i].source_name);
+        free((char *)r->v[i].rel_path);
+    }
+    free(r->v);
+}
+
 /* The oldest of the roots' last scans, which the backup copies from. */
 static int64_t g_last_scan_ms;
 /* 1: backup --scan scanned just now. */
@@ -13786,8 +13832,10 @@ static int run(int argc, char **argv)
                 bd_backup_wont_fit(cat, media_id, &pv, wont_add, &wont);
                 if (wont.n) qsort(wont.v, wont.n, sizeof(*wont.v), wont_cmp);
             }
-            if (!g_json) bd_list_pending(cat, media_id, all ? 2000000000 : 50, pending_key_cb, NULL, NULL);
-            s = bd_list_pending(cat, media_id, all ? 2000000000 : 50, print_pending, &wont, &total);
+            pending_rows rows = {NULL, 0, 0};
+            s = bd_list_pending(cat, media_id, all ? 2000000000 : 50, g_json ? print_pending : keep_pending,
+                                g_json ? (void *)&wont : (void *)&rows, &total);
+            print_pending_rows(&rows, &wont);
             keys_free(&g_list_keys);
             free(wont.v);
             if (g_json) {

@@ -932,7 +932,7 @@ static drive_total *drive_totals(bd_catalog *cat, int64_t media_id, int *n, int 
     *failed = 1;
     /* Asked for several times by one view: kept while nothing changes. */
     size_t kept;
-    const drive_total *k = bd_memo_get(cat, "drive totals", &kept);
+    const drive_total *k = bd_memo_get(cat, "drive totals", 0, 0, &kept);
     if (k) {
         *failed = 0;
         if (!kept || !(t = malloc(kept))) return NULL;
@@ -983,7 +983,7 @@ static drive_total *drive_totals(bd_catalog *cat, int64_t media_id, int *n, int 
     }
     sqlite3_finalize(q);
     *failed = rc != SQLITE_DONE;
-    if (!*failed && !media_id) bd_memo_put(cat, "drive totals", key, t, sizeof(*t) * (size_t)*n);
+    if (!*failed && !media_id) bd_memo_put(cat, "drive totals", 0, 0, key, t, sizeof(*t) * (size_t)*n);
     return t;
 }
 
@@ -991,7 +991,10 @@ static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_me
 {
     sqlite3_stmt *q;
     int nt = 0, failed = 0;
+    sqlite3_mutex *mx = sqlite3_db_mutex(cat->db);
+    if (mx) sqlite3_mutex_enter(mx);
     drive_total *tot = totals ? drive_totals(cat, media_id, &nt, &failed) : NULL;
+    if (mx) sqlite3_mutex_leave(mx);
     if (failed || sqlite3_prepare_v2(cat->db, MEDIA_SQL " WHERE ?1=0 OR m.id=?1 ORDER BY m.label COLLATE NOCASE", -1, &q, NULL) !=
                       SQLITE_OK) {
         free(tot);

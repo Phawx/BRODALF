@@ -7220,13 +7220,26 @@ static const wchar_t *g_job_doing[] = {N_(L"Looking for BRODALF drives..."), N_(
                                        N_(L"Saving your changes and updating the figures...")};
 
 static int keys_saved_before_job(void);
+static int unlock_ui(const wchar_t *why);
+static void log_append(const wchar_t *text);
 
 static void start_next_job(void)
 {
     if (g_busy || g_ui_depth || !g_queue || g_session_end) return;
-    if (g_keys_unsaved && (g_queue->kind == JOB_BACKUP || g_queue->kind == JOB_COMPRESS) && !keys_saved_before_job()) {
+    /* A backup puts a copy of the database on the drive, encrypted as its
+     * file is: with the passphrase not kept in memory it is asked for first
+     * (critique 0.26.0, 24). */
+    int locked = 0;
+    if (g_queue->kind == JOB_BACKUP && g_cat && bd_catalog_file_encrypted(g_cat) && !bd_catalog_is_unlocked(g_cat)) {
+        g_ui_depth++;
+        locked = !unlock_ui(T(L"The database file is encrypted, and a backup puts a copy of it on the drive. Enter the passphrase to "
+                              L"back up."));
+        g_ui_depth--;
+        if (locked) log_append(T(L"The backup did not start: it needs the passphrase of the encrypted database."));
+    }
+    if (locked || (g_keys_unsaved && (g_queue->kind == JOB_BACKUP || g_queue->kind == JOB_COMPRESS) && !keys_saved_before_job())) {
         for (job **q = &g_queue; *q;) { /* the person said Not now: none of them starts */
-            if ((*q)->kind == JOB_BACKUP || (*q)->kind == JOB_COMPRESS) {
+            if ((*q)->kind == JOB_BACKUP || (!locked && (*q)->kind == JOB_COMPRESS)) {
                 job *drop = *q;
                 *q = drop->next;
                 job_free(drop);
@@ -7663,6 +7676,7 @@ static int ask_save_failed_ex(HWND owner, bd_status s, const wchar_t *why, int c
     swprintf(content, 2400, L"%ls%ls%ls", why && *why ? why : L"", why && *why ? L"\n\n" : L"", what);
     TASKDIALOG_BUTTON b[2] = {
         {SAVE_RETRY, unconfirmed ? T(L"Try again\nSaving again tries to make it last.")
+                     : s == BD_ERR_PASSPHRASE ? T(L"Enter the passphrase\nThen BRODALF saves the database.")
                                  : T(L"Try again\nAfter making room on its disk, or plugging that disk in again.")},
         {closing ? SAVE_DROP : SAVE_LATER,
          closing == SAVE_CLOSING_APP && unconfirmed ? T(L"Close BRODALF anyway")
@@ -7704,19 +7718,30 @@ static int ask_save_failed(HWND owner, bd_status s, const wchar_t *why, int clos
  * (bd_catalog_save_all), as the database closes. */
 static void jp_saved(void);
 
+static int unlock_ui(const wchar_t *why);
+
+/* An encrypted database file whose passphrase is not kept in memory: a save
+ * needs it, so it is asked for there and then, and the save goes on
+ * (critique 0.26.0, 24). Declined, the save stays failed. */
 static bd_status save_here(int all)
 {
-    status_state(T(L"Saving..."));
-    if (g_status) UpdateWindow(g_status);
-    HCURSOR old = SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
-    bd_status s = all ? bd_catalog_save_all(g_cat) : bd_catalog_save(g_cat);
-    SetCursor(old);
-    status_state(s == BD_OK ? T(L"Saved") : L"");
-    if (s == BD_OK) {
-        g_keys_unsaved = 0;
-        jp_saved();
+    for (int asked = 0;; asked = 1) {
+        status_state(T(L"Saving..."));
+        if (g_status) UpdateWindow(g_status);
+        HCURSOR old = SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
+        bd_status s = all ? bd_catalog_save_all(g_cat) : bd_catalog_save(g_cat);
+        SetCursor(old);
+        status_state(s == BD_OK ? T(L"Saved") : L"");
+        if (s == BD_OK) {
+            g_keys_unsaved = 0;
+            jp_saved();
+        }
+        if (s != BD_ERR_PASSPHRASE || asked) return s;
+        g_ui_depth++; /* nothing starts while the question is up */
+        int open = unlock_ui(T(L"The database file is encrypted. Enter the passphrase to save what was done."));
+        g_ui_depth--;
+        if (!open) return s;
     }
-    return s;
 }
 
 static void enqueue(job *j);
@@ -16493,6 +16518,15 @@ static void settings_command(int cmd)
                          L"log.")); /* W15 */
         }
     } else if (cmd == ID_MENU_LOCK) {
+        /* What waits to be saved needs the passphrase: saved first. */
+        if (bd_catalog_file_encrypted(g_cat) && bd_catalog_unsaved(g_cat)) {
+            bd_status ss = save_here(0);
+            if (ss != BD_OK) {
+                wchar_t *e = engine_words(g_cat);
+                save_retry_ui(g_main, ss, e, 0);
+                free(e);
+            }
+        }
         bd_catalog_lock_key(g_cat);
         log_append(T(L"Passphrase forgotten. BRODALF will ask for it again when it needs it."));
     } else if (cmd == ID_MENU_SKIP) {
@@ -32167,6 +32201,15 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             g_figs = j->figs;
             j->figs = NULL;
             g_figs_gen++;
+        }
+        /* Its save needed the passphrase, which is not kept in memory: asked
+         * for, and saved now (critique 0.26.0, 24). */
+        if (j->save_failed && j->save_status == BD_ERR_PASSPHRASE && !g_session_end) {
+            bd_status ss = save_here(0);
+            if (ss == BD_OK) {
+                j->save_failed = 0;
+                if (j->kind == JOB_REFRESH) j->summary[0] = 0;
+            }
         }
         if (j->kind == JOB_REFRESH) {
             /* A change was saved: the figures are new, the tree is as it was. */

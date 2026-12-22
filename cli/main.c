@@ -2,6 +2,9 @@
  * command runs once, when you run it; nothing starts by itself. --json
  * prints the result as one JSON value for scripts. */
 #include "brodalf.h"
+#ifdef _WIN32
+#include "winargs.h"
+#endif
 
 #include <signal.h>
 #include <ctype.h>
@@ -1028,7 +1031,7 @@ static int copy_behind_cb(void *ctx, const bd_media_info *m)
         return 0;
     }
     if (ws.opens_with_earlier)
-        printf(CATF("\"%s\": the copy of the database on it opens only with the earlier passphrase until its next backup: keep "
+        printf(CATF("\"%s\": what is encrypted on it opens only with the earlier passphrase until its next backup: keep "
                     "both passphrases until then, and back up to it\n  brodalf-cli backup <database> \"%s\"\n"),
                m->label, m->label);
     if (ws.catalog_failed_ms && ws.catalog_failed_later) {
@@ -1798,6 +1801,28 @@ static int extra_words(const char *cmd, const char **pos, int npos)
     return 1;
 }
 
+#ifdef _WIN32
+/* A quote mark in a path, which no path on Windows can hold: a backslash
+ * before a closing quote mark was read as part of the name (winargs.h has
+ * the cases that are clear). Said, not looked for on the disk. */
+static int quote_in_path(int argc, char **argv)
+{
+    for (int i = 2; i < argc; i++) {
+        const char *a = argv[i], *q = strchr(a, '"');
+        int path = i == 2 || (((a[0] >= 'A' && a[0] <= 'Z') || (a[0] >= 'a' && a[0] <= 'z')) && a[1] == ':') ||
+                   (a[0] == '\\' && a[1] == '\\');
+        if (!q || !path) continue;
+        int len = (int)(q - a);
+        fprintf(stderr, "brodalf: a path cannot have a quote mark in it: %s\n"
+                        "Windows reads \\\" as a quote mark, not as the end of the quoted path. Write \"%.*s\\\\\" or %.*s; nothing was done\n",
+                a, len, a, len, a);
+        fail_kind("usage");
+        return 1;
+    }
+    return 0;
+}
+#endif
+
 /* A whole number, all of s ("12", "-3"): 1 and *out, or 0 for anything
  * else ("1GB", "abc", "1.5", "") so a mistake is never saved as some other
  * number (UX review D). */
@@ -2362,13 +2387,6 @@ static char g_root_name[512];
 
 typedef struct { const char *name; int64_t id; } find_source_ctx;
 
-static int find_source_cb(void *ctx, const bd_source_info *info)
-{
-    find_source_ctx *f = ctx;
-    if (strcmp(info->name, f->name) == 0) { f->id = info->source_id; return 1; }
-    return 0;
-}
-
 static int name_of_source_cb(void *ctx, const bd_source_info *info)
 {
     find_source_ctx *f = ctx;
@@ -2405,16 +2423,10 @@ static int root_near_cb(void *ctx, const bd_source_info *info)
 
 static int64_t source_id_by_name(bd_catalog *cat, const char *name)
 {
-    find_source_ctx f = {name, 0};
-    bd_list_sources(cat, find_source_cb, &f);
+    find_source_ctx f = {name, bd_source_named(cat, name, strlen(name))};
     snprintf(g_root_name, sizeof(g_root_name), "%s", name);
-    if (!f.id && (strchr(name, '/') || strchr(name, '\\'))) {
-        f.id = bd_source_at(cat, name);
-        if (f.id) {
-            find_source_ctx g = {NULL, f.id};
-            bd_list_sources(cat, name_of_source_cb, &g);
-        }
-    }
+    if (!f.id && (strchr(name, '/') || strchr(name, '\\'))) f.id = bd_source_at(cat, name);
+    if (f.id) bd_list_sources(cat, name_of_source_cb, &f); /* its name as it is */
     if (!f.id) {
         if (strchr(name, '/') || strchr(name, '\\'))
             fprintf(stderr, "brodalf: no backup root is named \"%s\" or has that folder (roots lists them, with their names\n"
@@ -2439,14 +2451,17 @@ static int64_t root_arg(bd_catalog *cat, const char **arg)
     return id;
 }
 
-typedef struct { const char *arg; size_t best; } root_prefix_ctx;
-
-static int root_prefix_cb(void *ctx, const bd_source_info *info)
+/* The root arg begins with, as ROOT/PATH, and where the path in it begins:
+ * the longest name that is one. 0 if none. */
+static int64_t root_of_name(bd_catalog *cat, const char *arg, size_t *rest)
 {
-    root_prefix_ctx *r = ctx;
-    size_t n = strlen(info->name);
-    if (n && n > r->best && strncmp(r->arg, info->name, n) == 0 && (r->arg[n] == '/' || r->arg[n] == '\\') && r->arg[n + 1])
-        r->best = n;
+    for (size_t at = strlen(arg); at > 0; at--) {
+        if ((arg[at] != '/' && arg[at] != '\\') || !arg[at + 1]) continue;
+        int64_t id = bd_source_named(cat, arg, at);
+        if (!id) continue;
+        *rest = at + 1;
+        return id;
+    }
     return 0;
 }
 
@@ -2526,7 +2541,8 @@ static marks_below_ctx marks_below(bd_catalog *cat, int star, int64_t source_id,
 /* ROOT/PATH as one argument, as deleted, search, check and the other lists
  * print a file, where a command takes the root and the path apart: split at
  * the end of the longest root name it starts with. pos has room for one
- * more. The new count (UX review D). */
+ * more. The full path of a file or folder in a root is split at its
+ * folder. The new count, or -1 when it is in no root (said) (UX review D). */
 typedef struct { int64_t id; int active; } root_active_ctx;
 
 static int root_active_cb(void *ctx, const bd_source_info *info)
@@ -2547,18 +2563,34 @@ static int root_active(bd_catalog *cat, int64_t source_id)
 
 static int split_root_path(bd_catalog *cat, const char **pos, int npos)
 {
-    if (npos < 1) return npos;
-    find_source_ctx f = {pos[0], 0};
-    bd_list_sources(cat, find_source_cb, &f);
-    if (f.id) return npos; /* a root's own name */
-    root_prefix_ctx r = {pos[0], 0};
-    bd_list_sources(cat, root_prefix_cb, &r);
-    if (!r.best) return npos;
-    char *root = malloc(r.best + 1);
+    if (npos < 1 || (!strchr(pos[0], '/') && !strchr(pos[0], '\\'))) return npos;
+    if (bd_source_named(cat, pos[0], strlen(pos[0]))) return npos; /* a root's own name */
+    size_t at = 0;
+    int64_t id = root_of_name(cat, pos[0], &at);
+    /* Or the file's own path on this computer. */
+    if (!id) id = bd_source_of_path(cat, pos[0], &at);
+    if (!id) {
+        /* Which root was looked for, and the one likely meant. */
+        char first[512];
+        snprintf(first, sizeof(first), "%.*s", (int)strcspn(pos[0], "/\\"), pos[0]);
+        root_near_ctx r = {first, "", strlen(first) <= 4 ? 3 : 4};
+        if (*first) bd_list_sources(cat, root_near_cb, &r);
+        clear_progress();
+        fail_kind("refused");
+        if (r.best[0])
+            fprintf(stderr, "brodalf: no backup root is named \"%s\": did you mean \"%s%s\"? (roots lists them)\n", first, r.best,
+                    pos[0] + strlen(first));
+        else
+            fprintf(stderr, "brodalf: \"%s\" is in no backup root: give it as ROOT/PATH, as search prints it, or with its full\n"
+                            "path on this computer (roots lists the backup roots, with their names and folders)\n", pos[0]);
+        return -1;
+    }
+    if (!pos[0][at]) return npos; /* a root's own folder */
+    find_source_ctx f = {NULL, id};
+    bd_list_sources(cat, name_of_source_cb, &f);
+    char *root = fmt_new("%s", g_root_name);
     if (!root) return npos;
-    memcpy(root, pos[0], r.best);
-    root[r.best] = '\0';
-    const char *rest = pos[0] + r.best + 1;
+    const char *rest = pos[0] + at;
     for (int i = npos; i > 1; i--) pos[i] = pos[i - 1];
     pos[0] = root; /* kept until the command ends */
     pos[1] = rest;
@@ -3674,8 +3706,8 @@ static int plain_drive_json_cb(void *ctx, const bd_media_info *m)
     return 0;
 }
 
-/* The drives and places whose newest copy of the database is encrypted and
- * opens only with an earlier passphrase: until their next backup that one
+/* The drives and places where what is encrypted opens only with an earlier
+ * passphrase (bd_media_opens_with_earlier): until their next backup that one
  * is the only way in, should this computer be lost (critique 0.26.0, 23). */
 typedef struct { not_plugged_ctx u; bd_catalog *cat; int json; } earlier_pass;
 
@@ -3706,7 +3738,7 @@ static int say_earlier_pass(bd_catalog *cat)
     bd_list_media(cat, earlier_pass_cb, &e);
     if (g_json) J_END_ARR();
     if (e.u.n)
-        fprintf(msg_out(), "note: %s: the copy of the database there opens only with the earlier passphrase until %s next backup.\n"
+        fprintf(msg_out(), "note: %s: what is encrypted there opens only with the earlier passphrase until %s next backup.\n"
                            "Keep both passphrases until then: with this computer lost, the new one does not open %s.\n",
                 names, e.u.n == 1 ? "its" : "their", e.u.n == 1 ? "that drive" : "those drives");
     return e.u.n;
@@ -5676,7 +5708,7 @@ static int print_drive(void *ctx, const bd_media_info *m)
             printf("  problem:   its list of newest copies misses revision %lld of the database: back up to it again\n",
                    (long long)ws.list_missing_rev);
         if (ws.opens_with_earlier && !m->lost_ms)
-            printf("  problem:   the copy of the database on it opens only with the earlier passphrase until its next backup:\n"
+            printf("  problem:   what is encrypted on it opens only with the earlier passphrase until its next backup:\n"
                    "             keep both passphrases until then\n");
     }
     if (m->drive_test == BD_DRIVE_TEST_WAITING && !m->lost_ms)
@@ -6607,7 +6639,7 @@ static int print_status(void *ctx, const bd_media_info *m)
         printf(", so no copy there knows what that backup copied\n");
     }
     if (st.opens_with_earlier && !m->lost_ms)
-        printf("  problems:      the copy of the database on it opens only with the earlier passphrase until its next backup:\n"
+        printf("  problems:      what is encrypted on it opens only with the earlier passphrase until its next backup:\n"
                "                 keep both passphrases until then. With this computer lost, the new one does not open it\n");
     if (st.list_missing_rev && !st.catalog_failed_ms)
         /* Critique 0.23.0, U206: what someone with the drive alone reads. */
@@ -7074,6 +7106,19 @@ static int count_damaged(void *ctx, const bd_damaged_info *d)
     return 0;
 }
 
+/* 1 when arg is that file: ROOT/PATH, or its full path on this computer. */
+static int names_file(bd_catalog *cat, const char *arg, const char *root, const char *rel)
+{
+    size_t at = 0;
+    int64_t id = root_of_name(cat, arg, &at);
+    if (!id) id = bd_source_of_path(cat, arg, &at);
+    if (!id || bd_source_named(cat, root, strlen(root)) != id) return 0;
+    char *as = bd_node_spelling(cat, id, arg + at);
+    int same = strcmp(as ? as : arg + at, rel) == 0;
+    free(as);
+    return same;
+}
+
 static int print_damaged(void *ctx, const bd_damaged_info *d)
 {
     damaged_ctx *dc = ctx;
@@ -7082,7 +7127,7 @@ static int print_damaged(void *ctx, const bd_damaged_info *d)
         if (strcmp(dc->argv[i], "--accept") != 0) continue;
         char full[2048];
         snprintf(full, sizeof(full), "%s/%s", d->source_name, d->rel_path);
-        if (strcmp(full, dc->argv[i + 1]) == 0 && bd_damaged_accept(dc->cat, d->node_id) == BD_OK) {
+        if (names_file(dc->cat, dc->argv[i + 1], d->source_name, d->rel_path) && bd_damaged_accept(dc->cat, d->node_id) == BD_OK) {
             if (dc->accepted < 16) dc->done[dc->accepted] = dc->argv[i + 1];
             dc->accepted++;
             fprintf(msg_out(), "recorded %s as changed on purpose: it is a new version now\n", full);
@@ -9788,6 +9833,19 @@ static int known_later(bd_catalog *cat, int nr, const int64_t *ids, int64_t sour
 static int restore_path(bd_catalog *cat, int64_t *source_id, const char **rel, const bd_restore_opts *ro, const char *verb)
 {
     if (!*rel || !(*rel)[0]) return 0;
+    /* The full path the file or folder has on this computer. */
+    if ((*rel)[0] == '/' || (*rel)[0] == '\\' || (*rel)[1] == ':') {
+        size_t at = 0;
+        int64_t id = bd_source_of_path(cat, *rel, &at);
+        if (id && (!*source_id || *source_id == id)) {
+            *source_id = id;
+            *rel += at;
+            if (!(*rel)[0]) {
+                *rel = NULL;
+                return 0;
+            }
+        }
+    }
     /* "ROOT/" as stars prints it, "/sub", "sub/" and "." (all of it) are
      * paths too (critique 0.23.0, U181). */
     static char trimmed[4096];
@@ -9805,17 +9863,9 @@ static int restore_path(bd_catalog *cat, int64_t *source_id, const char **rel, c
     memset(&r, 0, sizeof(r));
     bd_list_sources(cat, root_names_cb, &r);
     /* ROOT/PATH: the root it starts with, and the rest. */
-    int64_t split_id = 0;
-    const char *split_rest = NULL;
-    size_t best = 0;
-    for (int i = 0; i < r.n; i++) {
-        size_t n = strlen(r.name[i]);
-        if (n && n > best && strncmp(*rel, r.name[i], n) == 0 && ((*rel)[n] == '/' || (*rel)[n] == '\\') && (*rel)[n + 1]) {
-            best = n;
-            split_id = r.id[i];
-            split_rest = *rel + n + 1;
-        }
-    }
+    size_t split_at = 0;
+    int64_t split_id = root_of_name(cat, *rel, &split_at);
+    const char *split_rest = split_id ? *rel + split_at : NULL;
     int64_t hit_id[65];
     const char *hit_rel[65];
     int hits = 0;
@@ -9833,12 +9883,12 @@ static int restore_path(bd_catalog *cat, int64_t *source_id, const char **rel, c
         hit_rel[hits++] = split_as;
     }
     /* A root's own name: all of it. */
-    for (int i = 0; !hits && i < r.n; i++)
-        if (!strcmp(*rel, r.name[i]) && (!*source_id || r.id[i] == *source_id)) {
-            *source_id = r.id[i];
-            *rel = NULL;
-            return 0;
-        }
+    int64_t whole = hits ? 0 : bd_source_named(cat, *rel, strlen(*rel));
+    if (whole && (!*source_id || whole == *source_id)) {
+        *source_id = whole;
+        *rel = NULL;
+        return 0;
+    }
     if (hits == 1) {
         *source_id = hit_id[0];
         *rel = hit_rel[0];
@@ -10970,6 +11020,9 @@ static int run(int argc, char **argv)
     const char **pos = g_pos;
     int npos = positional(argc, argv, pos, argc);
     g_npos = npos;
+#ifdef _WIN32
+    if (quote_in_path(argc, argv)) return 1;
+#endif
     if (!options_known(argc, argv)) return 1;
 #ifndef _WIN32
     /* Shadow copies are Windows' own (critique 0.22.0, 29). */
@@ -11259,7 +11312,9 @@ static int run(int argc, char **argv)
         strcmp(cmd, "restore-version") == 0 || strcmp(cmd, "star") == 0 || strcmp(cmd, "unstar") == 0 ||
         strcmp(cmd, "encrypt-folder") == 0 || strcmp(cmd, "plain-folder") == 0)
     {
-        npos = g_npos = split_root_path(cat, pos, npos);
+        npos = split_root_path(cat, pos, npos);
+        if (npos < 0) { close_cat(cat); return 1; }
+        g_npos = npos;
         /* ROOT/PATH and a word more: the word was never used. */
         if (extra_words(cmd, pos, npos)) { close_cat(cat); return 1; }
     }
@@ -14768,7 +14823,9 @@ int main(void)
 {
     SetConsoleOutputCP(CP_UTF8);
     int argc;
-    wchar_t **wargv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    wchar_t *line = winargs_paths(GetCommandLineW());
+    wchar_t **wargv = CommandLineToArgvW(line ? line : GetCommandLineW(), &argc);
+    free(line);
     char **argv = calloc((size_t)argc + 1, sizeof(char *));
     for (int i = 0; wargv && argv && i < argc; i++) {
         int n = WideCharToMultiByte(CP_UTF8, 0, wargv[i], -1, NULL, 0, NULL, NULL);

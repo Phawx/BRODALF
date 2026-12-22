@@ -123,7 +123,7 @@ static int drive_row(void *ctx, const bd_media_info *m)
      * new copy at once. */
     if (!m->lost_ms && !(c->key_cat && c->key_new && m->connected) && bd_media_opens_with_earlier(c->cat, m->media_id, 0)) {
         fputs("<br><small><b>", f);
-        fputs(W("its database copy opens only with the earlier passphrase until its next backup: keep both passphrases until then"), f);
+        fputs(W("what is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then"), f);
         fputs("</b></small>", f);
     }
     fputs("</td><td>", f);

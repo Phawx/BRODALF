@@ -237,6 +237,12 @@ msgstr ""
 msgid "its database copy has this key"
 msgstr "seine Kopie der Datenbank hat diesen Schlüssel"
 
+#: gui/main.c:1144
+msgid ""
+"what is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then"
+msgstr ""
+"Verschlüsseltes darauf öffnet sich bis zur nächsten Sicherung darauf nur mit der früheren Passphrase: Behalten Sie bis dahin beide Passphrasen"
+
 #: gui/main.c:1144 gui/main.c:1613 gui/main.c:13106 gui/main.c:13374
 msgid "Drive"
 msgstr "Laufwerk"
@@ -490,6 +496,13 @@ msgstr "Schließen"
 #: gui/main.c:3397
 msgid "Retry"
 msgstr "Wiederholen"
+
+#: gui/main.c:4088
+#, c-format
+msgid ""
+"The database %ls is on %ls, which is not there now. Plug in the disk (or connect the share) it is on, then try again."
+msgstr ""
+"Die Datenbank %ls liegt auf %ls, und das ist jetzt nicht da. Schließen Sie den Datenträger an (oder verbinden Sie die Freigabe) und versuchen Sie es dann erneut."
 
 #: gui/main.c:4086
 #, c-format
@@ -1279,6 +1292,20 @@ msgid ""
 "The database could not be copied to %ls, so no copy of it there knows what this backup copied: %ls"
 msgstr ""
 "Die Datenbank konnte nicht auf %ls kopiert werden, daher weiß keine Kopie dort, was diese Sicherung kopiert hat: %ls"
+
+#: gui/main.c:4346
+#, c-format
+msgid ""
+"The database on this PC could not be saved, so no copy of it went to the drive: %ls"
+msgstr ""
+"Die Datenbank auf diesem PC konnte nicht gespeichert werden, daher kam keine Kopie davon auf das Laufwerk: %ls"
+
+#: gui/main.c:4348
+#, c-format
+msgid ""
+"The database on this PC could not be saved, so no copy of it went to %ls: %ls"
+msgstr ""
+"Die Datenbank auf diesem PC konnte nicht gespeichert werden, daher kam keine Kopie davon auf %ls: %ls"
 
 #: gui/main.c:4343
 #, c-format
@@ -4202,6 +4229,13 @@ msgstr[1] "%ls: %lld Dateien kopiert (%ls), %ls%ls."
 msgid ", some did not fit"
 msgstr ", für einige war kein Platz"
 
+#: gui/main.c:6340
+#, c-format
+msgid ""
+"%ls: the database on this PC could not be saved at the end of the backup, so no copy of it went there. Nothing is wrong with the drive. Another program may have held the database: back up again."
+msgstr ""
+"%ls: Die Datenbank auf diesem PC konnte am Ende der Sicherung nicht gespeichert werden, daher kam keine Kopie davon dorthin. Mit dem Laufwerk ist alles in Ordnung. Vielleicht hatte ein anderes Programm die Datenbank gerade geöffnet: Sichern Sie erneut."
+
 #: gui/main.c:6332
 #, c-format
 msgid ""
@@ -4296,6 +4330,12 @@ msgid ""
 " The database on this PC is damaged, so it was not copied to the drives: the copies already on them stay as they were. Recover it from a drive with File > Recover the database from a backup drive..."
 msgstr ""
 " Die Datenbank auf diesem PC ist beschädigt, daher wurde sie nicht auf die Laufwerke kopiert: Die Kopien, die schon darauf sind, bleiben unverändert. Um sie von einem Laufwerk zurückzuholen, wählen Sie „Datei > Datenbank von einem Sicherungslaufwerk zurückholen...“"
+
+#: gui/main.c:6409
+msgid ""
+" The database on this PC could not be saved at the end of the backup, so no copy of it went to the drives. Nothing is wrong with the drives. Another program may have held the database: back up again."
+msgstr ""
+" Die Datenbank auf diesem PC konnte am Ende der Sicherung nicht gespeichert werden, daher kam keine Kopie davon auf die Laufwerke. Mit den Laufwerken ist alles in Ordnung. Vielleicht hatte ein anderes Programm die Datenbank gerade geöffnet: Sichern Sie erneut."
 
 #: gui/main.c:6397
 #, c-format
@@ -4863,6 +4903,12 @@ msgid ""
 " The database on this PC is damaged, so it was not copied to the drive: the copies already on it stay as they were. Recover it from the drive with File > Recover the database from a backup drive..."
 msgstr ""
 " Die Datenbank auf diesem PC ist beschädigt, daher wurde sie nicht auf das Laufwerk kopiert: Die Kopien, die schon darauf sind, bleiben unverändert. Um sie von diesem Laufwerk zurückzuholen, wählen Sie „Datei > Datenbank von einem Sicherungslaufwerk zurückholen...“"
+
+#: gui/main.c:6997
+msgid ""
+" The database on this PC could not be saved at the end of the backup, so no copy of it went to the drive. Nothing is wrong with the drive. Another program may have held the database: back up again."
+msgstr ""
+" Die Datenbank auf diesem PC konnte am Ende der Sicherung nicht gespeichert werden, daher kam keine Kopie davon auf das Laufwerk. Mit dem Laufwerk ist alles in Ordnung. Vielleicht hatte ein anderes Programm die Datenbank gerade geöffnet: Sichern Sie erneut."
 
 #: gui/main.c:6971
 msgid ""
@@ -6955,6 +7001,13 @@ msgid ""
 msgstr ""
 "%ls    Bei seiner letzten Sicherung (%ls) gab es keine Schreibberechtigung: Es konnte nichts darauf geschrieben werden. Machen Sie es beschreibbar und sichern Sie dann darauf\r\n"
 
+#: gui/main.c:11621
+#, c-format
+msgid ""
+"%ls    The latest change to the database could not be copied to it %ls. Its next backup puts a new copy there\r\n"
+msgstr ""
+"%ls    Die letzte Änderung an der Datenbank konnte nicht darauf kopiert werden (%ls). Die nächste Sicherung darauf legt dort eine neue Kopie ab\r\n"
+
 #: gui/main.c:11582
 #, c-format
 msgid ""
@@ -6968,6 +7021,13 @@ msgid ""
 "%ls    The database could not be copied to it %ls: back up to it again to put one there\r\n"
 msgstr ""
 "%ls    Die Datenbank konnte am %ls nicht darauf kopiert werden: Sichern Sie noch einmal darauf, um eine dort abzulegen\r\n"
+
+#: gui/main.c:11631
+#, c-format
+msgid ""
+"%ls    What is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then\r\n"
+msgstr ""
+"%ls    Verschlüsseltes darauf öffnet sich bis zur nächsten Sicherung darauf nur mit der früheren Passphrase: Behalten Sie bis dahin beide Passphrasen\r\n"
 
 #: gui/main.c:11589
 #, c-format
@@ -7469,6 +7529,13 @@ msgstr ""
 msgid "Database copy failed"
 msgstr "Kopie der Datenbank fehlgeschlagen"
 
+#: gui/main.c:11934
+#, c-format
+msgid ""
+"%ls: the latest change to the database is not on it. Its next backup puts a new copy there"
+msgstr ""
+"%ls: Die letzte Änderung an der Datenbank ist nicht darauf. Die nächste Sicherung darauf legt dort eine neue Kopie ab"
+
 #: gui/main.c:11889
 #, c-format
 msgid ""
@@ -7480,6 +7547,16 @@ msgstr ""
 #, c-format
 msgid "%ls: back up to it again to put one there"
 msgstr "%ls: Sichern Sie noch einmal darauf, um eine dort abzulegen"
+
+#: gui/main.c:26864 gui/main.c:26866 gui/brodalf.rc:56
+msgid "Passphrase"
+msgstr "Passphrase"
+
+#: gui/main.c:11946
+msgid ""
+"What is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then"
+msgstr ""
+"Verschlüsseltes darauf öffnet sich bis zur nächsten Sicherung darauf nur mit der früheren Passphrase: Behalten Sie bis dahin beide Passphrasen"
 
 #: gui/main.c:11896
 msgid "List of newest copies"
@@ -8381,6 +8458,12 @@ msgid "full at its last backup: the database could not be copied to it"
 msgstr ""
 "bei seiner letzten Sicherung voll: Die Datenbank konnte nicht darauf kopiert werden"
 
+#: gui/main.c:13424
+msgid ""
+"opens only with the earlier passphrase until its next backup: keep both"
+msgstr ""
+"öffnet sich bis zur nächsten Sicherung nur mit der früheren Passphrase: beide behalten"
+
 #: gui/main.c:13374
 msgid "Problems"
 msgstr "Probleme"
@@ -8731,8 +8814,10 @@ msgid " The first %d are listed."
 msgstr " Die ersten %d sind aufgeführt."
 
 #: gui/main.c:13801
-msgid "Restore all of these as they were... also brings back changed and deleted files that only your other drives hold."
-msgstr "„Alle so wiederherstellen, wie sie waren...“ bringt auch geänderte und gelöschte Dateien zurück, die nur auf Ihren anderen Laufwerken sind."
+msgid ""
+"Restore all of these as they were... also brings back changed and deleted files that only your other drives hold."
+msgstr ""
+"„Alle so wiederherstellen, wie sie waren...“ bringt auch geänderte und gelöschte Dateien zurück, die nur auf Ihren anderen Laufwerken sind."
 
 #: gui/main.c:13807
 msgid ""
@@ -9221,16 +9306,16 @@ msgstr[0] ""
 msgstr[1] ""
 "Auf %d angeschlossene Laufwerke konnte keine Kopie der Datenbank gelegt werden; das Protokoll oben sagt, warum."
 
-#: gui/main.c:15019
+#: gui/main.c:15075
 #, c-format
 msgid ""
-"The copy of the database on %ls opens only with the earlier passphrase until its next backup. Keep both passphrases until then: if this PC were lost, the new one would not open that drive."
+"What is encrypted on %ls opens only with the earlier passphrase until its next backup. Keep both passphrases until then: if this PC were lost, the new one would not open that drive."
 msgid_plural ""
-"The copies of the database on %ls open only with the earlier passphrase until their next backup. Keep both passphrases until then: if this PC were lost, the new one would not open those drives."
+"What is encrypted on %ls opens only with the earlier passphrase until their next backup. Keep both passphrases until then: if this PC were lost, the new one would not open those drives."
 msgstr[0] ""
-"Die Kopie der Datenbank auf %ls öffnet sich bis zur nächsten Sicherung dort nur mit der früheren Passphrase. Behalten Sie bis dahin beide Passphrasen: Ginge dieser PC verloren, würde die neue dieses Laufwerk nicht öffnen."
+"Verschlüsseltes auf %ls öffnet sich bis zur nächsten Sicherung dort nur mit der früheren Passphrase. Behalten Sie bis dahin beide Passphrasen: Ginge dieser PC verloren, würde die neue dieses Laufwerk nicht öffnen."
 msgstr[1] ""
-"Die Kopien der Datenbank auf %ls öffnen sich bis zur nächsten Sicherung dort nur mit der früheren Passphrase. Behalten Sie bis dahin beide Passphrasen: Ginge dieser PC verloren, würde die neue diese Laufwerke nicht öffnen."
+"Verschlüsseltes auf %ls öffnet sich bis zur jeweils nächsten Sicherung dort nur mit der früheren Passphrase. Behalten Sie bis dahin beide Passphrasen: Ginge dieser PC verloren, würde die neue diese Laufwerke nicht öffnen."
 
 #: gui/main.c:15037
 #, c-format
@@ -10606,11 +10691,13 @@ msgstr ""
 
 #: gui/main.c:17426
 msgid "Windows: a user's settings, always in use, and the caches and"
-msgstr "Windows: Einstellungen eines Benutzers, immer in Verwendung, sowie die Caches und"
+msgstr ""
+"Windows: Einstellungen eines Benutzers, immer in Verwendung, sowie die Caches und"
 
 #: gui/main.c:17427
 msgid "temporary files in a user's AppData folder (a folder named Cache"
-msgstr "temporären Dateien im Ordner AppData eines Benutzers (ein Ordner namens Cache"
+msgstr ""
+"temporären Dateien im Ordner AppData eines Benutzers (ein Ordner namens Cache"
 
 #: gui/main.c:17428
 msgid "elsewhere, like in Documents, is still backed up)"
@@ -15372,10 +15459,6 @@ msgstr[1] ""
 msgid "not measured yet"
 msgstr "noch nicht gemessen"
 
-#: gui/main.c:26864 gui/main.c:26866 gui/brodalf.rc:56
-msgid "Passphrase"
-msgstr "Passphrase"
-
 #: gui/main.c:26864
 msgid "Not set"
 msgstr "Nicht festgelegt"
@@ -15384,6 +15467,20 @@ msgstr "Nicht festgelegt"
 msgid "Each kind of encryption needs one: Set a passphrase... above."
 msgstr ""
 "Jede Art der Verschlüsselung braucht eine: „Passphrase festlegen...“ oben."
+
+#: gui/main.c:26939
+#, c-format
+msgid ""
+"Keep the earlier passphrase too, until the next backup to %ls: what is encrypted there opens only with that one. BRODALF can encrypt, and read encrypted copies, until you press \"Don't keep the passphrase in memory\" or close it."
+msgstr ""
+"Behalten Sie bis zur nächsten Sicherung auf %ls auch die frühere Passphrase: Verschlüsseltes dort öffnet sich nur mit ihr. BRODALF kann verschlüsseln und verschlüsselte Kopien lesen, bis Sie „Passphrase nicht im Speicher behalten“ drücken oder BRODALF schließen."
+
+#: gui/main.c:26942
+#, c-format
+msgid ""
+"Keep the earlier passphrase too, until the next backup to %ls: what is encrypted there opens only with that one. Not entered now: BRODALF asks for the passphrase when a job needs it."
+msgstr ""
+"Behalten Sie bis zur nächsten Sicherung auf %ls auch die frühere Passphrase: Verschlüsseltes dort öffnet sich nur mit ihr. Jetzt nicht eingegeben: BRODALF fragt nach der Passphrase, wenn ein Vorgang sie braucht."
 
 #: gui/main.c:26866
 msgid "Set, entered for now"
@@ -15456,6 +15553,12 @@ msgstr ""
 #: gui/main.c:26901
 msgid " (extra place)"
 msgstr " (Zusatzort)"
+
+#: gui/main.c:26984
+msgid ""
+"What is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then."
+msgstr ""
+"Verschlüsseltes darauf öffnet sich bis zur nächsten Sicherung darauf nur mit der früheren Passphrase: Behalten Sie bis dahin beide Passphrasen."
 
 #: gui/main.c:26904
 msgid ""
@@ -18205,6 +18308,14 @@ msgid ""
 msgstr ""
 "Dort liegt bereits eine Datei mit diesem Namen. BRODALF überschreibt sie nicht und schlägt stattdessen einen freien Namen daneben vor."
 
+#: gui/main.c:34411 gui/main.c:34796
+msgid ""
+"Try again\n"
+"Once the disk is plugged in, or the share connected"
+msgstr ""
+"Erneut versuchen\n"
+"Sobald der Datenträger angeschlossen oder die Freigabe verbunden ist"
+
 #: gui/main.c:34312
 msgid ""
 "Find it...\n"
@@ -18256,12 +18367,24 @@ msgid ""
 msgstr ""
 "Eine Datenbank verzeichnet jede Datei in Ihren Quellordnern und welche Laufwerke eine Kopie davon haben. Die Dateien selbst enthält sie nie."
 
+#: gui/main.c:34443
+#, c-format
+msgid ""
+"%ls is on %ls, which is not there now. Plug in that disk, or connect the share. Recover the database from a backup drive only if the disk is lost: that goes on from an older copy."
+msgstr ""
+"%ls liegt auf %ls, und das ist jetzt nicht da. Schließen Sie den Datenträger an oder verbinden Sie die Freigabe. Holen Sie die Datenbank nur dann von einem Sicherungslaufwerk zurück, wenn der Datenträger verloren ist: Damit geht es mit einer älteren Kopie weiter."
+
 #: gui/main.c:34339
 #, c-format
 msgid ""
 "%ls was moved, renamed or deleted, or the drive it is on is not connected."
 msgstr ""
 "%ls wurde verschoben, umbenannt oder gelöscht, oder das Laufwerk, auf dem sie liegt, ist nicht angeschlossen."
+
+#: gui/main.c:34449
+msgid "The disk your last database is on is not there"
+msgstr ""
+"Der Datenträger mit Ihrer letzten Datenbank ist nicht da"
 
 #: gui/main.c:34341
 msgid "Your last database cannot be found"
@@ -18409,6 +18532,19 @@ msgstr "Details ausblenden"
 #: gui/main.c:34675
 msgid "Show the details"
 msgstr "Details anzeigen"
+
+#: gui/main.c:34798
+msgid ""
+"Recover it from a backup drive...\n"
+"Only if that disk is lost: BRODALF goes on from an older copy"
+msgstr ""
+"Von einem Sicherungslaufwerk zurückholen...\n"
+"Nur wenn dieser Datenträger verloren ist: BRODALF macht mit einer älteren Kopie weiter"
+
+#: gui/main.c:34809
+msgid "The disk this database is on is not there"
+msgstr ""
+"Der Datenträger mit dieser Datenbank ist nicht da"
 
 #: gui/main.c:34693
 msgid ""
@@ -19121,3 +19257,12 @@ msgstr "Auch die Namen der Dateien und Ordner dort verbergen"
 #: gui/brodalf.rc:209
 msgid "Add it"
 msgstr "Hinzufügen"
+
+#~ msgid ""
+#~ "The copy of the database on %ls opens only with the earlier passphrase until its next backup. Keep both passphrases until then: if this PC were lost, the new one would not open that drive."
+#~ msgid_plural ""
+#~ "The copies of the database on %ls open only with the earlier passphrase until their next backup. Keep both passphrases until then: if this PC were lost, the new one would not open those drives."
+#~ msgstr[0] ""
+#~ "Die Kopie der Datenbank auf %ls öffnet sich bis zur nächsten Sicherung dort nur mit der früheren Passphrase. Behalten Sie bis dahin beide Passphrasen: Ginge dieser PC verloren, würde die neue dieses Laufwerk nicht öffnen."
+#~ msgstr[1] ""
+#~ "Die Kopien der Datenbank auf %ls öffnen sich bis zur nächsten Sicherung dort nur mit der früheren Passphrase. Behalten Sie bis dahin beide Passphrasen: Ginge dieser PC verloren, würde die neue diese Laufwerke nicht öffnen."

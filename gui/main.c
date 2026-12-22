@@ -1141,7 +1141,7 @@ static const wchar_t *const g_drive_words[] = {
     N_(L"its database copy gets this key as this sheet is made"),
     N_(L"its database copy does not have this key yet: back up to it once"),
     N_(L"its database copy has this key"),
-    N_(L"its database copy opens only with the earlier passphrase until its next backup: keep both passphrases until then"),
+    N_(L"what is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then"),
     N_(L"Drive"),
     N_(L"Where it is kept"),
     N_(L"Size"),
@@ -4342,6 +4342,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"The database could not be saved during the backup (it is saved at the end): %ls")},
     {"the catalog could not be copied to \"%s\", so no copy of it there knows what this backup copied: %e",
      N_(L"The database could not be copied to %ls, so no copy of it there knows what this backup copied: %ls")},
+    {"the database on this PC could not be saved, so no copy of it went to the drive: %e",
+     N_(L"The database on this PC could not be saved, so no copy of it went to the drive: %ls")},
+    {"the database on this PC could not be saved, so no copy of it went to \"%s\": %e",
+     N_(L"The database on this PC could not be saved, so no copy of it went to %ls: %ls")},
     {"the catalog could not be copied to the drive, so no copy of it there knows what this backup copied: %e",
      N_(L"The database could not be copied to the drive, so no copy of it there knows what this backup copied: %ls")},
     {"the catalog could not be copied to the drive: %e", N_(L"The database could not be copied to the drive: %ls")},
@@ -11624,7 +11628,7 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
         wadd(t, T(L"%ls    The database could not be copied to it %ls: back up to it again to put one there\r\n"), indent, when);
     }
     if (ms.opens_with_earlier)
-        wadd(t, T(L"%ls    The copy of the database on it opens only with the earlier passphrase until its next backup: keep both passphrases until then\r\n"),
+        wadd(t, T(L"%ls    What is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then\r\n"),
              indent);
     if (ms.list_missing_rev && !ms.catalog_failed_ms)
         wadd(t, T(L"%ls    Its list of where each file's newest copy is misses version %lld of the database: back up to it again to write one\r\n"),
@@ -11939,7 +11943,7 @@ static void drive_form(HWND lv, const drive_snap *d)
             }
             if (ms.opens_with_earlier && !d->lost_ms)
                 kv_row(lv, KV_FACT, T(L"Passphrase"),
-                       L"%ls", T(L"The database copy on it opens only with the earlier passphrase until its next backup: keep both passphrases "
+                       L"%ls", T(L"What is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases "
                                  L"until then"));
             if (ms.list_missing_rev && !ms.catalog_failed_ms)
                 /* Critique 0.23.0, U206. */
@@ -15068,9 +15072,9 @@ static void db_copies_take_new(int pass, int had_key)
     away_names old = {{NULL, 0, 0}, 0};
     bd_list_media(g_cat, away_earlier_cb, &old);
     if (old.n) {
-        const wchar_t *fmt = TN(old.n, L"The copy of the database on %ls opens only with the earlier passphrase until its next backup. "
+        const wchar_t *fmt = TN(old.n, L"What is encrypted on %ls opens only with the earlier passphrase until its next backup. "
                                        L"Keep both passphrases until then: if this PC were lost, the new one would not open that drive.",
-                                L"The copies of the database on %ls open only with the earlier passphrase until their next backup. "
+                                L"What is encrypted on %ls opens only with the earlier passphrase until their next backup. "
                                 L"Keep both passphrases until then: if this PC were lost, the new one would not open those drives.");
         size_t n = wcslen(fmt) + (old.t.p ? wcslen(old.t.p) : 0) + 16;
         wchar_t *line = malloc(n * sizeof(wchar_t));
@@ -26932,10 +26936,10 @@ static void fill_encrypt(void)
         }
         if (old.n)
             swprintf(earlier, COUNT_OF(earlier),
-                     unlocked ? T(L"Keep the earlier passphrase too, until the next backup to %ls: the database copy there opens only with "
+                     unlocked ? T(L"Keep the earlier passphrase too, until the next backup to %ls: what is encrypted there opens only with "
                                   L"that one. BRODALF can encrypt, and read encrypted copies, until you press \"Don't keep the passphrase "
                                   L"in memory\" or close it.")
-                              : T(L"Keep the earlier passphrase too, until the next backup to %ls: the database copy there opens only with "
+                              : T(L"Keep the earlier passphrase too, until the next backup to %ls: what is encrypted there opens only with "
                                   L"that one. Not entered now: BRODALF asks for the passphrase when a job needs it."),
                      old.t.p ? old.t.p : L"");
         free(old.t.p);
@@ -26977,7 +26981,7 @@ static void fill_encrypt(void)
         swprintf(what, 700, L"%ls%ls", name, d->secondary ? T(L" (extra place)") : L"");
         int old = drive_opens_with_earlier(d);
         swprintf(note, COUNT_OF(note), L"%ls%ls%ls",
-                 old ? T(L"The database copy on it opens only with the earlier passphrase until its next backup: keep both passphrases until then.") : L"",
+                 old ? T(L"What is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then.") : L"",
                  old ? L" " : L"",
                  !d->encrypted ? T(L"Plain copies, except the folders you chose below. It stays as it was set up.")
                  : d->hide_names ? T(L"Every copy on it is encrypted, and the names of its files and folders are hidden.")

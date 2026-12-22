@@ -545,6 +545,15 @@ bd_status bd_source_add(bd_catalog *cat, const char *folder, int64_t *out_source
 /* The backup root whose folder this is, however it is spelled or reached
  * (a link, a mapped drive), stopped or not; 0 if none. */
 int64_t bd_source_at(bd_catalog *cat, const char *folder);
+/* The backup root named by the first len characters of name; where file
+ * names ignore letter case (Windows), another case names it too, unless a
+ * root has exactly that name. 0 if none. */
+int64_t bd_source_named(bd_catalog *cat, const char *name, size_t len);
+/* The backup root whose folder is or holds the file or folder at path (a
+ * path on this PC, as bd_source_at takes one; it need not be there any
+ * more): its id, and in *rest where the path inside the root begins in
+ * path (its end for the root itself). 0 if none. */
+int64_t bd_source_of_path(bd_catalog *cat, const char *path, size_t *rest);
 /* A backup drive is never a backup root, inside one or holding one (as a
  * home folder that is backed up would hold it): its copies would be lost
  * with the files they back up. BD_ERR_EXISTS, with a message naming the
@@ -1830,10 +1839,11 @@ int bd_media_copy_clash(bd_catalog *cat, int64_t media_id, int64_t *revision);
  * gets a copy with the new one at its next backup, or from
  * bd_catalog_copy_to_media. */
 int bd_media_copy_has_key(bd_catalog *cat, int64_t media_id, int recovery);
-/* 1 when that copy is encrypted and opens only with the passphrase (or, of
- * the two keys, the recovery key) the database had before: it cannot be
- * recovered from with the one of now until its next backup (critique
- * 0.26.0, 23). */
+/* 1 when what is encrypted on the drive opens only with the passphrase (or,
+ * of the two keys, the recovery key) the database had before: that copy
+ * itself, or, where it is plain, the encrypted copies of files there. With
+ * this PC lost, the one of now does not open them until the drive's next
+ * backup (critique 0.26.0, 23). */
 int bd_media_opens_with_earlier(bd_catalog *cat, int64_t media_id, int recovery);
 
 /* What BRODALF's own files take on a drive or an extra place, beside the
@@ -2910,9 +2920,9 @@ typedef struct {
      * last backup ended, so it knows all that backup copied: what failed
      * was a later one, of a change such as a new passphrase. */
     int catalog_failed_later;
-    /* 1 when the copy of the database on it opens only with an earlier
-     * passphrase (bd_media_opens_with_earlier), until its next backup: with
-     * this PC lost, the passphrase of now does not open this drive. */
+    /* 1 when what is encrypted on it opens only with an earlier passphrase
+     * until its next backup (bd_media_opens_with_earlier): with this PC
+     * lost, the passphrase of now does not open this drive. */
     int opens_with_earlier;
     /* The revision since which the list of newest copies on it is missing
      * or behind (its write failed, or was cut short); 0 when the list there

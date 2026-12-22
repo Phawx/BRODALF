@@ -1,92 +1,54 @@
 from common import *
 d,e=story(25000,second=False)
-import threading
-a=App(DB,wait=2)
-def ping(ms=5000):
-    r=ctypes.c_ulong(); t=time.time(); ok=U.SendMessageTimeoutW(a.win.handle,0,0,0,2,ms,ctypes.byref(r)); return (time.time()-t)*1000 if ok else None
+f=Drive("Second",mb=2000); cli("drive",DB,f.root,"Second"); 
+a=App(DB,wait=4); idle(a); time.sleep(1); showtops(a,"start"); closeall(a)
+size(a,1500,960,40,20)
+def ping():
+    r=ctypes.c_ulong(); t=time.perf_counter(); ok=U.SendMessageTimeoutW(a.win.handle,0,0,0,2,20000,ctypes.byref(r)); x=(time.perf_counter()-t)*1000; return x if ok else 99999.
 def watch(secs,label):
     w=[];t=time.time()
-    while time.time()-t<secs:
-        w.append(ping() or 5000); time.sleep(.02)
-    print(f"RESP[{label}] max {max(w):.0f} ms, over100: {sum(x>100 for x in w)} of {len(w)}")
-def start():
-    t=time.time(); watch(5,"opening"); idle(a); print("idle after",time.time()-t); snap(a,"b0")
-    for h in tops(a): print("START",dtext(h),uiatext(a,h))
-    closeall(a)
-step(start); size(a,1500,960,40,20)
+    while time.time()-t<secs: w.append(ping()); time.sleep(.02)
+    print(f"RESP[{label}] max {max(w):.0f} ms, over 100 ms: {sum(x>100 for x in w)} of {len(w)}")
 def lst():
-    return max([c for c in kids(a.win.handle) if win32gui.GetClassName(c)=="SysListView32"],key=lambda h:U.SendMessageW(h,0x1004,0,0))
-def many():
-    tab(a,1); print(a.texts())
-    ed=[c for c in kids(a.win.handle) if win32gui.GetClassName(c)=="Edit"]
-    print("edits",[(wtext(c)) for c in ed])
-    U.SendMessageW(ed[0],0xC,0,"file 1"); t=time.time(); time.sleep(.2); watch(4,"search"); snap(a,"b1-search")
-    U.SendMessageW(ed[0],0xC,0,"file 24999"); time.sleep(2); snap(a,"b2-search")
-    U.SendMessageW(ed[0],0xC,0,"zzz no such"); time.sleep(2); snap(a,"b2b-search")
-    U.SendMessageW(ed[0],0xC,0,""); time.sleep(1.5)
-    tr=[c for c in kids(a.win.handle) if win32gui.GetClassName(c)=="SysTreeView32"][0]
-    U.SetForegroundWindow(a.win.handle)
-    from pywinauto.controls.common_controls import TreeViewWrapper
-    tv=TreeViewWrapper(tr); print("roots",[r.text() for r in tv.roots()])
-    r0=tv.roots()[0]; r0.expand(); time.sleep(1); ch=r0.children(); print([c.text() for c in ch])
-    m=[c for c in ch if "Many" in c.text()][0]; t=time.time(); m.select(); print("select took",time.time()-t); watch(4,"folder of 25000"); snap(a,"b3-many")
-    l=lst(); print("rows",U.SendMessageW(l,0x1004,0,0))
-    U.SetFocus(l); a.keys("{END}"); 
-    lr=win32gui.GetWindowRect(l); win32api.SetCursorPos((lr[0]+60,lr[1]+60)); win32api.mouse_event(2,0,0); win32api.mouse_event(4,0,0); time.sleep(.5)
-    t=time.time(); a.keys("{END}"); time.sleep(.5); snap(a,"b4-end"); print("end",time.time()-t)
-    t=time.time(); a.keys("^a"); watch(3,"select all"); snap(a,"b5-selall"); print("ctrl a",time.time()-t)
-    # sort by each header
-    for x in (60,300,420,560,700):
-        win32api.SetCursorPos((lr[0]+x,lr[1]+10)); win32api.mouse_event(2,0,0); win32api.mouse_event(4,0,0); watch(1.5,f"sort {x}")
-    snap(a,"b6-sort")
-step(many)
-def nextb():
-    for n in (2,3,4,5,6,1): 
-        t=time.time(); win32gui.SetForegroundWindow(a.win.handle); a.keys(f"^{n}"); print("tab",n,f"{(time.time()-t):.2f}s"); watch(1.5,f"tab {n}"); snap(a,f"b7-tab{n}")
-step(nextb)
-def lists():
-    for p,id,g in menulist(a):
-        l=p.replace("&","")
-        if any(k in l for k in("Largest","Files at risk, and","Deleted files...","Older versions","Status of every")) and "View" in l:
-            t=time.time(); win32gui.PostMessage(a.win.handle,win32con.WM_COMMAND,id,0)
-            while not tops(a) and time.time()-t<20: time.sleep(.05)
-            print("LIST",l,f"{time.time()-t:.2f}s"); time.sleep(.5); [snap(a,"b8-"+l.split("> ")[1][:12].strip(". ,"),h) for h in tops(a)]; closeall(a)
-step(lists)
-def mid(p): return [i for q,i,g in menulist(a) if p in q.replace("&","")][0]
+    treepick(a,"Documents","Many"); snap(a,"b1-many"); l=ctl(a,129); lr=rect(l); print("rows",U.SendMessageW(l,0x1004,0,0))
+    front(a); click(lr[0]+60,lr[1]+60); U.SetForegroundWindow(a.win.handle); a.keys("{END}"); watch(1,"end"); snap(a,"b2-end")
+    a.keys("^a"); watch(1,"ctrl a"); snap(a,"b3-ctrla")
+    for x in (560-333,760-333,860-333,1100-333-20,60): click(lr[0]+x,lr[1]+12); watch(1.5,f"sort {x}")
+    snap(a,"b4-sort"); a.keys("{BACKSPACE}"); time.sleep(.6); snap(a,"b5-backspace")
+step(lst)
+def search():
+    s=ctl(a,114); front(a); a.keys("^f"); 
+    for t in ("file 1","file 24999","zzz none","anna","über","日本","long file name"):
+        a.keys("^a"); U.SendMessageW(s,0xC,0,t); watch(2,"search "+t); print(t,"rows",[(win32gui.GetDlgCtrlID(c),U.SendMessageW(c,0x1004,0,0)) for c in kids(a.win.handle) if win32gui.GetClassName(c)=="SysListView32"]); snap(a,"b6-"+t.encode("ascii","replace").decode().replace("?","u").replace(" ","_"))
+    a.keys("{ESC}"); time.sleep(.5); snap(a,"b7-esc"); U.SendMessageW(s,0xC,0,"")
+step(search)
+def files_details():
+    treepick(a,"Documents","Letters","2026"); l=ctl(a,129); lr=rect(l); click(lr[0]+60,lr[1]+40); snap(a,"b8-file"); click(lr[0]+60,lr[1]+40,True); time.sleep(.5); a.shot("b8-ctx"); a.keys("{ESC}{ESC}")
+    treepick(a,"Documents"); lr=rect(l); click(lr[0]+60,lr[1]+30+26*4+10); snap(a,"b9-long"); time.sleep(1.2); a.shot("b9-longtip")
+    treepick(a,"Documents","Deep",*["Folder level %02d"%i for i in range(14)]); snap(a,"b9-deep"); print("address",wtext(ctl(a,130))); lr=rect(l); click(lr[0]+60,lr[1]+40); snap(a,"b9-deepfile"); click(lr[0]+60,lr[1]+40,True); a.keys("{DOWN}{ENTER}"); time.sleep(3); a.shot("b9-deep-explorer"); showtops(a,"b9-deep-dlg"); closeall(a)
+    ps("(New-Object -ComObject Shell.Application).Windows() | % { $_.Quit() }")
+step(files_details)
+def local():
+    front(a); a.keys("^3"); time.sleep(.8); snap(a,"c0-local-a"); l=[c for c in kids(a.win.handle) if win32gui.GetClassName(c)=="SysListView32"][0]; lr=rect(l)
+    for i in (60,130,60): click(lr[0]+100,lr[1]+i); time.sleep(.4); snap(a,f"c0-local-{i}")
+    size(a,1500,900,40,20); snap(a,"c0-local-b"); size(a,1500,960,40,20)
+step(local)
 def jobs():
-    for i in range(8): wr(rf"{A}\Videos\Film {i}.mp4", random.randbytes(60_000_000))
-    f=Drive("Second",mb=2000); time.sleep(3); 
-    print("tops after plug of new drive",[dtext(h) for h in tops(a)]); 
-    for h in tops(a): snap(a,"c0-newdrive",h)
-    closeall(a)
-    cli("drive",DB,f.root,"Second")
-    win32gui.PostMessage(a.win.handle,win32con.WM_COMMAND,mid("Refresh"),0); time.sleep(3); idle(a)
-    win32gui.PostMessage(a.win.handle,win32con.WM_COMMAND,mid("Scan now"),0); watch(3,"scan"); snap(a,"c1-scan"); idle(a); snap(a,"c2-scanned")
-    for h in tops(a): print("AFTER SCAN",dtext(h),uiatext(a,h)); snap(a,"c2-dlg",h)
-    closeall(a)
-    win32gui.PostMessage(a.win.handle,win32con.WM_COMMAND,mid("Back up to every plugged-in drive"),0); watch(4,"backup"); snap(a,"c3-backup")
-    for h in tops(a): print("AT BACKUP",dtext(h),uiatext(a,h)); snap(a,"c3-dlg",h)
-    for n in range(1,7): a.win.set_focus(); a.keys(f"^{n}"); watch(1,f"backup tab{n}"); snap(a,f"c4-tab{n}")
-    print("greyed during job:"); print("\n".join(f"{p} grey={g}" for p,i,g in menulist(a)))
-    cmd(a,mid("Settings..."),"c5-settings-during")
-    a.keys("^1"); 
-    # close during job
-    win32gui.PostMessage(a.win.handle,win32con.WM_CLOSE,0,0); time.sleep(1.5); a.shot("c6-close")
-    for h in tops(a): print("CLOSE Q",dtext(h),uiatext(a,h))
-    a.keys("{ESC}"); time.sleep(1); print("after esc alive",a.alive(),"tops",tops(a)); snap(a,"c7")
-    idle(a,300)
-    for h in tops(a): print("AFTER BACKUP",dtext(h),uiatext(a,h)); snap(a,"c8-dlg",h)
-    snap(a,"c8"); print(a.texts()); closeall(a)
-    # check and close for real
-    from pywinauto import Application
-    cmd(a,mid("Check a drive"),"c9-check",keep=True); print("menus?"); a.keys("{DOWN}{ENTER}"); time.sleep(1.5)
-    for h in tops(a): print("CHECK Q",dtext(h),uiatext(a,h)); snap(a,"c10",h)
-    a.keys("{ENTER}"); time.sleep(1.5); snap(a,"c11")
-    win32gui.PostMessage(a.win.handle,win32con.WM_CLOSE,0,0); time.sleep(1.2); a.shot("c12-close")
-    for h in tops(a): print("CLOSE Q2",dtext(h),uiatext(a,h))
-    a.keys("{LEFT}{ENTER}"); t=time.time()
-    while a.alive() and time.time()-t<30: time.sleep(.1)
-    print("closed",not a.alive(),time.time()-t)
+    for i in range(12): wr(rf"{A}\Videos\Film {i:02d}.mp4", random.randbytes(70_000_000))
+    front(a); a.keys("^1"); post(a,"Scan the backup"); watch(1.5,"scan"); snap(a,"c1-scan"); idle(a); showtops(a,"c1-after"); closeall(a)
+    a.keys("^3"); time.sleep(.5); post(a,"Back up to every plugged-in drive"); time.sleep(1); showtops(a,"c2-dlg"); watch(2,"backup"); snap(a,"c2-backup")
+    print("menus during a job:"); print("\n".join(f"{p} grey={g}" for p,i,g in menulist(a)))
+    for n in range(1,7): front(a); a.keys(f"^{n}"); watch(.5,f"backup tab{n}"); snap(a,f"c3-tab{n}")
+    win32gui.PostMessage(a.win.handle,win32con.WM_CLOSE,0,0); time.sleep(1); a.shot("c4-close"); showtops(a,"c4-closeq"); a.keys("{ESC}"); time.sleep(.5); print("alive",a.alive(),"tops",len(tops(a)))
+    a.keys("{TAB}{TAB}"); front(a); a.keys("{ESC}"); time.sleep(1.5); showtops(a,"c5-esc-stop"); snap(a,"c5-esc"); closeall(a); idle(a,200); snap(a,"c6-done"); showtops(a,"c6-done-dlg"); closeall(a); print(loglines(a,20))
+    post(a,"Back up to every plugged-in drive"); time.sleep(1); closeall(a) if tops(a) else None
+    idle(a,300); time.sleep(1); snap(a,"c7-done2"); showtops(a,"c7-dlg"); closeall(a); print(loglines(a,20))
+    front(a); a.keys("^3"); time.sleep(.6); snap(a,"c8-local-full")
+    post(a,"Check a drive"); time.sleep(.7); a.shot("c9-checkmenu"); a.keys("{DOWN}{ENTER}"); time.sleep(1); showtops(a,"c9-check"); a.keys("{ENTER}"); time.sleep(1); snap(a,"c10-checking")
+    win32gui.PostMessage(a.win.handle,win32con.WM_CLOSE,0,0); time.sleep(.8); showtops(a,"c11-closeq"); answer(a,"Stop and close"); t=time.time()
+    while a.alive() and time.time()-t<30: time.sleep(.05)
+    print("closed",not a.alive(),f"{time.time()-t:.1f}s")
 step(jobs)
-cli("status",DB,quiet=False)
 if a.alive(): a.close()
+cli("status",DB)
+b=App(DB,wait=6); snap(b,"d0-reopened"); showtops(b,"d0-dlg"); print(loglines(b,20)); closeall(b); b.close()

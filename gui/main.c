@@ -44,16 +44,17 @@
 /* Text formatted into a fixed buffer. Under msvcrt, swprintf and vswprintf
  * hand over to _vsnwprintf, which leaves the buffer without its ending zero
  * when the text does not fit. So every call in this file goes through
- * these two: the buffer always ends, and a text cut short ends with an
+ * these: the buffer always ends, and a text cut short ends with an
  * ellipsis, so the cut shows. They return the length written, or -1 when
  * the text was cut, as before. The long texts whose last words matter are
  * given room sized from their text (wadd, and the questions about a
- * drive). */
-static int bd_vswprintf(wchar_t *buf, size_t cap, const wchar_t *fmt, va_list ap)
+ * drive).
+ * swprintf writes a plain %d or %lld as a count, with the thousands
+ * separator of the language shown (1,566 or 1.566), so one screen never has
+ * a number both ways (critique 0.26.0, 102). raw_swprintf writes it bare,
+ * for keys, file names and anything else read back. */
+static int text_cut(wchar_t *buf, size_t cap)
 {
-    if (!buf || cap == 0) return -1;
-    int r = vswprintf(buf, cap, fmt, ap);
-    if (r >= 0 && (size_t)r < cap) return r;
     buf[cap - 1] = 0;
     if (cap >= 3) {
         size_t at = cap - 2;
@@ -62,6 +63,77 @@ static int bd_vswprintf(wchar_t *buf, size_t cap, const wchar_t *fmt, va_list ap
         buf[at + 1] = 0;
     }
     return -1;
+}
+
+static int raw_swprintf(wchar_t *buf, size_t cap, const wchar_t *fmt, ...)
+{
+    if (!buf || cap == 0) return -1;
+    va_list ap;
+    va_start(ap, fmt);
+    int r = vswprintf(buf, cap, fmt, ap);
+    va_end(ap);
+    return r >= 0 && (size_t)r < cap ? r : text_cut(buf, cap);
+}
+
+#define COUNT_CAP 40
+static const wchar_t *count_str(int64_t v, wchar_t *buf);
+
+static int bd_vswprintf(wchar_t *buf, size_t cap, const wchar_t *fmt, va_list ap)
+{
+    if (!buf || cap == 0) return -1;
+    size_t at = 0;
+    buf[0] = 0;
+    while (*fmt) {
+        if (at + 1 >= cap) return text_cut(buf, cap);
+        if (fmt[0] != L'%' || fmt[1] == L'%') {
+            if (fmt[0] == L'%') fmt++;
+            buf[at++] = *fmt++;
+            buf[at] = 0;
+            continue;
+        }
+        /* One code: its flags, width and precision (a * is an int of its
+         * own), its length, and what it writes. */
+        wchar_t code[32];
+        size_t n = 0;
+        int bare = 1, wide = 0;
+        code[n++] = *fmt++;
+        while (*fmt && wcschr(L"-+ #0123456789.*", *fmt) && n < 20) {
+            bare = 0;
+            if (*fmt == L'*') {
+                raw_swprintf(code + n, 12, L"%d", va_arg(ap, int));
+                n += wcslen(code + n);
+                fmt++;
+            } else code[n++] = *fmt++;
+        }
+        while (*fmt == L'l') {
+            wide++;
+            code[n++] = *fmt++;
+        }
+        wchar_t what = *fmt;
+        if (!what) break;
+        code[n++] = *fmt++;
+        code[n] = 0;
+        int r;
+        if (what == L's' && wide) {
+            r = raw_swprintf(buf + at, cap - at, code, va_arg(ap, const wchar_t *));
+        } else if (what == L'f') {
+            r = raw_swprintf(buf + at, cap - at, code, va_arg(ap, double));
+        } else if (what == L'c') {
+            r = raw_swprintf(buf + at, cap - at, code, va_arg(ap, int));
+        } else if (wcschr(L"diuxX", what)) {
+            long long v = wide > 1 ? va_arg(ap, long long)
+                          : wide   ? (what == L'd' || what == L'i' ? (long long)va_arg(ap, long) : (long long)va_arg(ap, unsigned long))
+                                   : (what == L'd' || what == L'i' ? (long long)va_arg(ap, int) : (long long)va_arg(ap, unsigned));
+            wchar_t c[COUNT_CAP];
+            if (bare && what == L'd') r = raw_swprintf(buf + at, cap - at, L"%ls", count_str(v, c));
+            else if (wide > 1) r = raw_swprintf(buf + at, cap - at, code, v);
+            else if (wide) r = raw_swprintf(buf + at, cap - at, code, (unsigned long)v);
+            else r = raw_swprintf(buf + at, cap - at, code, (unsigned)v);
+        } else break; /* no other code is used in this file */
+        if (r < 0) return -1;
+        at += (size_t)r;
+    }
+    return (int)at;
 }
 
 static int bd_swprintf(wchar_t *buf, size_t cap, const wchar_t *fmt, ...)
@@ -427,7 +499,22 @@ static void lang_add(wchar_t *id, wchar_t *one, wchar_t *more)
         g_tr = calloc(g_tr_cap, sizeof(*g_tr));
         if (!g_tr) return;
     }
-    if ((g_tr_used + 1) * 4 > g_tr_cap * 3) return; /* far more than BRODALF has */
+    if ((g_tr_used + 1) * 4 > g_tr_cap * 3) {
+        /* Twice as big, so that no text is left out: with a fixed size, the
+         * dialogs' (the last in the file) turned English past 3072 texts. */
+        size_t cap = g_tr_cap * 2;
+        lang_entry *t = calloc(cap, sizeof(*t));
+        if (!t) return;
+        for (size_t k = 0; k < g_tr_cap; k++) {
+            if (!g_tr[k].id) continue;
+            size_t at = lang_hash(g_tr[k].id) & (cap - 1);
+            while (t[at].id) at = (at + 1) & (cap - 1);
+            t[at] = g_tr[k];
+        }
+        free(g_tr);
+        g_tr = t;
+        g_tr_cap = cap;
+    }
     size_t i = lang_hash(id) & (g_tr_cap - 1);
     while (g_tr[i].id) {
         if (wcscmp(g_tr[i].id, id) == 0) return; /* the first one counts */
@@ -758,7 +845,9 @@ static void fit_dialog_text(HWND dlg)
         } else if (_wcsicmp(cls, L"Button") == 0) {
             LONG k = st & BS_TYPEMASK;
             if (k != BS_AUTOCHECKBOX && k != BS_CHECKBOX && k != BS_AUTORADIOBUTTON && k != BS_RADIOBUTTON) continue;
-            pad = GetSystemMetrics(SM_CXMENUCHECK) + 2 * GetSystemMetrics(SM_CXEDGE);
+            RECT m = {0, 0, 4, 0}; /* the gap after the box, as for a static */
+            MapDialogRect(dlg, &m);
+            pad = GetSystemMetrics(SM_CXMENUCHECK) + 2 * GetSystemMetrics(SM_CXEDGE) + m.right;
             if (!(st & BS_MULTILINE)) {
                 /* One line in English, longer in German or Spanish: it
                  * wraps rather than lose its end (U92). */
@@ -768,6 +857,17 @@ static void fit_dialog_text(HWND dlg)
         } else
             continue;
         if (GetWindowTextW(c[i].h, text, 2048) <= 0) continue;
+        if (_wcsicmp(cls, L"Static") == 0) {
+            /* One line that only just fits loses its full stop: a little
+             * more room, out of the margin (critique 0.26.0, 111). */
+            int need = fit_text_w(c[i].h, text), w = c[i].r.right - c[i].r.left, free_r = cl.right;
+            for (int j = 0; j < n; j++)
+                if (j != i && c[j].r.top < c[i].r.bottom && c[j].r.bottom > c[i].r.top && c[j].r.left >= c[i].r.right)
+                    free_r = min(free_r, (int)c[j].r.left);
+            if (need > w - pad && need <= w && c[i].r.left + need + pad <= free_r) {
+                c[i].r.right = c[i].r.left + need + pad;
+            }
+        }
         int h = c[i].r.bottom - c[i].r.top;
         int dy = fit_text_h(c[i].h, text, c[i].r.right - c[i].r.left - pad, flags) - h;
         if (dy <= 0) continue;
@@ -837,7 +937,16 @@ static void fit_button_row(HWND dlg, const int *ids, int nids)
     if (!grew) return;
     RECT cl;
     GetClientRect(dlg, &cl);
-    int side = c[k[0]].r0.left; /* the dialog's margin, the same on both sides */
+    int side = c[k[0]].r0.left; /* the dialog's margin, the same on both sides: that of what is furthest left */
+    for (int i = 0; i < n; i++)
+        if (c[i].r0.left > 0) side = min(side, (int)c[i].r0.left);
+    /* A row at the right edge (OK and Cancel) stays there and grows to the
+     * left (critique 0.26.0, 111). */
+    if (c[k[0]].r0.left > side + 2 && last_right >= cl.right - side - 2) {
+        int back = min(x - gap - last_right, (int)c[k[0]].r0.left - side);
+        for (int a = 0; a < nk; a++) OffsetRect(&c[k[a]].r, -back, 0);
+        x -= back;
+    }
     int limit = cl.right - side, top = c[k[0]].r0.top;
     for (int i = 0; i < n; i++) {
         int mine = 0;
@@ -1104,14 +1213,16 @@ static const wchar_t *fmt_locale(void)
     return ui;
 }
 
-/* "1.0 GB", not "1022.9 MB"; "315,9 MB" in German and Spanish. */
 /* A count with the language's thousands separator: 123,456 or 123.456
  * (UX review 19). buf holds COUNT_CAP characters; it is returned. */
-#define COUNT_CAP 40
 static const wchar_t *count_str(int64_t v, wchar_t *buf)
 {
     wchar_t digits[32], sep[8] = L",", dec[8] = L".";
-    swprintf(digits, 32, L"%lld", (long long)v);
+    raw_swprintf(digits, 32, L"%lld", (long long)v);
+    if (v > -1000 && v < 1000) {
+        wcscpy(buf, digits);
+        return buf;
+    }
     GetLocaleInfoEx(fmt_locale(), LOCALE_STHOUSAND, sep, 8);
     GetLocaleInfoEx(fmt_locale(), LOCALE_SDECIMAL, dec, 8);
     NUMBERFMTW nf;
@@ -1186,6 +1297,22 @@ static void drive_size_words(int64_t n, char *out, size_t cap)
     wchar_t w[64];
     format_bytes(n, w, 64);
     if (!WideCharToMultiByte(CP_UTF8, 0, w, -1, out, (int)cap, NULL, NULL)) out[0] = 0;
+}
+
+/* A date and time on the sheet, and a count, as the window shows them
+ * (critique 0.26.0, 103). */
+static void format_time_ms(int64_t ms, wchar_t *out, size_t n);
+static void drive_time_words(int64_t ms, char *out, size_t cap)
+{
+    wchar_t w[160];
+    format_time_ms(ms, w, 160);
+    if (!WideCharToMultiByte(CP_UTF8, 0, w, -1, out, (int)cap, NULL, NULL)) out[0] = 0;
+}
+
+static void drive_count_words(int64_t n, char *out, size_t cap)
+{
+    wchar_t w[COUNT_CAP];
+    if (!WideCharToMultiByte(CP_UTF8, 0, count_str(n, w), -1, out, (int)cap, NULL, NULL)) out[0] = 0;
 }
 
 /* What is kept free on a drive, as Settings has it, with room for
@@ -1313,7 +1440,7 @@ static void free_file_name(wchar_t *path, size_t cap)
         *dot = 0;
     }
     for (int i = 2; i < 1000; i++) {
-        swprintf(path, cap, L"%ls (%d)%ls", base, i, ext);
+        raw_swprintf(path, cap, L"%ls (%d)%ls", base, i, ext);
         if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES) return;
     }
 }
@@ -3974,7 +4101,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"%p is not in the catalog", N_(L"%ls is not in the database.")},
     {"enter the passphrase to save an encrypted catalog", N_(L"Enter the passphrase to save the encrypted database.")},
     {"cannot upgrade catalog", N_(L"The database could not be updated for this version of BRODALF.")},
-    {"cannot copy the catalog: %s", N_(L"The database could not be copied: %ls")},
+    {"cannot copy the catalog: %e", N_(L"The database could not be copied: %ls")},
     {"scanning %p", N_(L"Scanning %ls")},
     {"contents changed but size and time did not (damage?): %p",
      N_(L"Changed although its size and time did not (damage, or a program that keeps its dates?): %ls")},
@@ -4170,7 +4297,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"not backed up: the scan could not read %p", N_(L"Not backed up: the scan could not read %ls (in use, or no permission)."), 0},
     {"cannot read %p; keeping what the catalog already knows", N_(L"Could not read %ls, so what the database knows about it is kept.")},
     {"cannot read %p: %e", N_(L"Could not read %ls: %ls")},
-    {"cannot record the new version of %p: %s", N_(L"Could not record the new version of %ls: %ls")},
+    {"cannot record the new version of %p: %e", N_(L"Could not record the new version of %ls: %ls")},
     {"cannot look at %p: %e", N_(L"Could not look at %ls: %ls")},
     {"a file BRODALF did not write is at %p; it is left alone", N_(L"A file BRODALF did not write is at %ls, so it is left alone.")},
     {"cannot find a free name on the drive for %p: %e", N_(L"Could not find a free name on the drive for %ls: %ls")},
@@ -4185,7 +4312,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"a file appeared at %p while copying; left alone, back up again",
      N_(L"A file appeared at %ls while it was being copied, so it was left alone. Back up again.")},
     {"cannot finish writing %p: %e", N_(L"Could not finish writing %ls: %ls")},
-    {"copied %p but could not record it: %s", N_(L"Copied %ls, but could not record it: %ls")},
+    {"copied %p but could not record it: %e", N_(L"Copied %ls, but could not record it: %ls")},
     {"backing up to %n drives at once: each file is read once and written to all of them",
      N_(L"Backing up to %ls drives at once: each file is read once and written to all of them.")},
     {"not backed up: the path stored for \"%p\" could lead outside its folder", N_(L"Not backed up: the path stored for %ls could lead outside its folder.")},
@@ -4201,19 +4328,19 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"\"%s\" has reached the size you set for it; starred files over it are not copied there",
      N_(L"%ls has reached the size you set for it, so starred files over it are not copied there.")},
     {"\"%s\" stopped answering or was unplugged: the backup stops", N_(L"%ls stopped answering or was unplugged, so the backup stops.")},
-    {"cannot record the copies found gone: %s", N_(L"Could not record the copies found gone: %ls")},
-    {"cannot record the copies found damaged or missing: %s", N_(L"Could not record the copies found damaged or missing: %ls")},
-    {"cannot record the copies: %s", N_(L"Could not record the copies: %ls")},
+    {"cannot record the copies found gone: %e", N_(L"Could not record the copies found gone: %ls")},
+    {"cannot record the copies found damaged or missing: %e", N_(L"Could not record the copies found damaged or missing: %ls")},
+    {"cannot record the copies: %e", N_(L"Could not record the copies: %ls")},
     {"cannot make the empty folder %p on the drive", N_(L"Could not make the empty folder %ls on the drive."), 0},
     {"catalog saved; %n files copied so far", NULL, CL_SAVED_SO_FAR},
-    {"the catalog could not be saved during the backup (it is saved at the end): %s",
+    {"the catalog could not be saved during the backup (it is saved at the end): %e",
      N_(L"The database could not be saved during the backup (it is saved at the end): %ls")},
-    {"the catalog could not be copied to \"%s\", so no copy of it there knows what this backup copied: %s",
+    {"the catalog could not be copied to \"%s\", so no copy of it there knows what this backup copied: %e",
      N_(L"The database could not be copied to %ls, so no copy of it there knows what this backup copied: %ls")},
-    {"the catalog could not be copied to the drive, so no copy of it there knows what this backup copied: %s",
+    {"the catalog could not be copied to the drive, so no copy of it there knows what this backup copied: %e",
      N_(L"The database could not be copied to the drive, so no copy of it there knows what this backup copied: %ls")},
-    {"the catalog could not be copied to the drive: %s", N_(L"The database could not be copied to the drive: %ls")},
-    {"the catalog could not be copied to \"%s\": %s", N_(L"The database could not be copied to %ls: %ls")},
+    {"the catalog could not be copied to the drive: %e", N_(L"The database could not be copied to the drive: %ls")},
+    {"the catalog could not be copied to \"%s\": %e", N_(L"The database could not be copied to %ls: %ls")},
     {"the copy on \"%s\" is recorded at a path that could lead outside its folder, so it is not read: %p",
      N_(L"The copy on %ls is recorded at a path that could lead outside its folder, so it is not read: %ls")},
     {"restored %p from the copy on \"%s\"", N_(L"Restored %ls from the copy on %ls")},
@@ -4480,16 +4607,16 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"\"%s\" is not answering or was unplugged; plug it in again", N_(L"%ls is not answering or was unplugged. Plug it in again.")},
     {"the drive is not answering or was unplugged; plug it in again",
      N_(L"The drive is not answering or was unplugged. Plug it in again.")},
-    {"the disk did not confirm the catalog's save during the backup (it is saved at the end): %s",
+    {"the disk did not confirm the catalog's save during the backup (it is saved at the end): %e",
      N_(L"The disk did not confirm the database's save during the backup (it is saved at the end): %ls")},
-    {"the catalog could not be saved during the backup (it is saved at the end): %s",
+    {"the catalog could not be saved during the backup (it is saved at the end): %e",
      N_(L"The database could not be saved during the backup (it is saved at the end): %ls")},
     {"the list of where each file's newest copy is could not be written to \"%s\", so the newest list there "
-     "misses this backup: %s",
+     "misses this backup: %e",
      N_(L"The list of where each file's newest copy is could not be written to %ls, so the list there misses this "
         L"backup: %ls")},
     {"the list of where each file's newest copy is could not be written to the drive, so the newest list "
-     "there misses this backup: %s",
+     "there misses this backup: %e",
      N_(L"The list of where each file's newest copy is could not be written to the drive, so the list there "
         L"misses this backup: %ls")},
     {"\"%s\" stopped answering or was unplugged during the backup, which went on to the other drives. The "
@@ -4569,7 +4696,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"cannot create working copy %p: %e", N_(L"Could not create the working copy %ls: %ls.")},
     {"cannot write working copy %p: %e", N_(L"Could not write the working copy %ls: %ls.")},
     {"cannot flush %p to disk: %e", N_(L"Could not write %ls to the disk to the end: %ls.")},
-    {"cannot save the database at %p: a save needs about %s free there, and only %s is",
+    {"cannot save the database at %p: a save needs about %s free there, and only %s is: the disk is full",
      N_(L"Could not save the database at %ls: a save needs about %ls free there, and only %ls is.")},
     {"cannot save the database at %p: %e", N_(L"Could not save the database at %ls: %ls.")},
     {"cannot save %p: %e", N_(L"Could not save %ls: %ls.")},
@@ -4587,7 +4714,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"cannot write working copy %p", N_(L"Could not write the working copy %ls.")},
     {"%p is damaged: it ends early, as a file cut short does", N_(L"%ls is damaged: it ends early, as a file that was cut short does.")},
     {"cannot read snapshot %p", N_(L"Could not read the snapshot %ls.")},
-    {"compression failed: %s", N_(L"Compressing the database failed: %ls")},
+    {"compression failed: %e", N_(L"Compressing the database failed: %ls")},
     {"cannot write catalog", N_(L"Could not write the database.")},
     {"cannot snapshot catalog: a change to it is still being made",
      N_(L"Could not save the database: a change to it is still being made.")},
@@ -4674,9 +4801,9 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"Nothing was uncompressed: the drive was not closed properly (a power cut, or it was pulled out while in "
         L"use), and Windows has not checked it since. Check it in File Explorer (right-click the drive, "
         L"Properties, Tools, Check); until then BRODALF removes nothing on it.")},
-    {"the disk did not confirm the catalog's save, so nothing on the drive was changed: %s",
+    {"the disk did not confirm the catalog's save, so nothing on the drive was changed: %e",
      N_(L"The disk did not confirm the database's save, so nothing on the drive was changed: %ls")},
-    {"the catalog could not be saved, so nothing on the drive was changed: %s",
+    {"the catalog could not be saved, so nothing on the drive was changed: %e",
      N_(L"The database could not be saved, so nothing on the drive was changed: %ls")},
     {"the drive was unplugged or stopped answering", N_(L"The drive was unplugged or stopped answering.")},
     {"the drive did not confirm that BRODALF's folder on it was changed, so no copy was rewritten",
@@ -4713,31 +4840,31 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"A virtual disk file: the disk named is the one that holds it.")},
     {"only a backup drive can be tested, not an extra place", N_(L"Only a backup drive can be tested, not an extra place.")},
     {"the disk did not confirm the catalog's save, so the test data of the earlier test stays on the drive "
-     "and no new test started: %s",
+     "and no new test started: %e",
      N_(L"The disk did not confirm the database's save, so the test data of the earlier test stays on the drive "
         L"and no new test started: %ls")},
     {"the catalog could not be saved, so the test data of the earlier test stays on the drive and no new test "
-     "started: %s",
+     "started: %e",
      N_(L"The database could not be saved, so the test data of the earlier test stays on the drive and no new "
         L"test started: %ls")},
-    {"the disk did not confirm the catalog's save, so the drive test did not start: %s",
+    {"the disk did not confirm the catalog's save, so the drive test did not start: %e",
      N_(L"The disk did not confirm the database's save, so the drive test did not start: %ls")},
-    {"the catalog could not be saved, so the drive test did not start: %s",
+    {"the catalog could not be saved, so the drive test did not start: %e",
      N_(L"The database could not be saved, so the drive test did not start: %ls")},
-    {"the disk did not confirm the catalog's save, so the test data stays on the drive: %s",
+    {"the disk did not confirm the catalog's save, so the test data stays on the drive: %e",
      N_(L"The disk did not confirm the database's save, so the test data stays on the drive: %ls")},
-    {"the catalog could not be saved, so the test data stays on the drive: %s",
+    {"the catalog could not be saved, so the test data stays on the drive: %e",
      N_(L"The database could not be saved, so the test data stays on the drive: %ls")},
-    {"the disk did not confirm the catalog's save, so no test data was removed: %s",
+    {"the disk did not confirm the catalog's save, so no test data was removed: %e",
      N_(L"The disk did not confirm the database's save, so no test data was removed: %ls")},
-    {"the catalog could not be saved, so no test data was removed: %s",
+    {"the catalog could not be saved, so no test data was removed: %e",
      N_(L"The database could not be saved, so no test data was removed: %ls")},
-    {"the disk did not confirm the catalog's save, so the test files left stay on the drive: %s",
+    {"the disk did not confirm the catalog's save, so the test files left stay on the drive: %e",
      N_(L"The disk did not confirm the database's save, so the test files left stay on the drive: %ls")},
-    {"the catalog could not be saved, so the test files left stay on the drive: %s",
+    {"the catalog could not be saved, so the test files left stay on the drive: %e",
      N_(L"The database could not be saved, so the test files left stay on the drive: %ls")},
-    {"the disk did not confirm the catalog's save: %s", N_(L"The disk did not confirm the database's save: %ls")},
-    {"the catalog could not be saved: %s", N_(L"The database could not be saved: %ls")},
+    {"the disk did not confirm the catalog's save: %e", N_(L"The disk did not confirm the database's save: %ls")},
+    {"the catalog could not be saved: %e", N_(L"The database could not be saved: %ls")},
     {"the drive was not tested: the drive was not closed properly (a power cut, or it was pulled out while in "
      "use) and Windows has not checked it since; check it in File Explorer (right-click the drive, "
      "Properties, Tools, Check): until then BRODALF removes nothing on it",
@@ -4809,8 +4936,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"enter the passphrase to set up an encrypted drive", N_(L"Enter the passphrase to set up an encrypted drive.")},
     {"set a passphrase to set up an encrypted drive", N_(L"Set a passphrase to set up an encrypted drive.")},
     {"%p is not a drive or folder", N_(L"%ls is not a drive or folder.")},
-    {"cannot create the BRODALF folder on %p", N_(L"Could not create the BRODALF folder on %ls.")},
     {"cannot create the BRODALF folder on %p: %e", N_(L"Could not create the BRODALF folder on %ls: %ls.")},
+    {"cannot create the BRODALF folder on %p", N_(L"Could not create the BRODALF folder on %ls.")},
     {"the disk at %p did not confirm that its new drive ID file lasts, so it was not set up; once it is "
      "plugged in again it is known as \"%s\"",
      N_(L"The disk at %ls did not confirm that its new drive ID file lasts, so it was not set up. Once it is "
@@ -4845,9 +4972,9 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"%ls (at %ls) is locked by BitLocker. Unlock it in File Explorer, then try again.")},
     {"the disk at %p is locked by BitLocker: unlock it in Explorer, then try again",
      N_(L"The disk at %ls is locked by BitLocker. Unlock it in File Explorer, then try again.")},
-    {"the disk did not confirm the catalog's save, so the drive ID file was not written back on %p: %s",
+    {"the disk did not confirm the catalog's save, so the drive ID file was not written back on %p: %e",
      N_(L"The disk did not confirm the database's save, so the drive ID file was not written back on %ls: %ls")},
-    {"the catalog could not be saved, so the drive ID file was not written back on %p: %s",
+    {"the catalog could not be saved, so the drive ID file was not written back on %p: %e",
      N_(L"The database could not be saved, so the drive ID file was not written back on %ls: %ls")},
     {"the disk at %p did not confirm that its drive ID file lasts; its copies stay marked missing, and once "
      "it is plugged in again it is known as \"%s\"",
@@ -4993,7 +5120,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     /* A failure of the database itself: what BRODALF was doing, as the
      * engine says it, and what SQLite said (bd_fail_db). Last: the words
      * before the colon can be anything. */
-    {"%p is damaged: %s", N_(L"%ls is damaged (%ls).")},
+    {"%p is damaged: %e", N_(L"%ls is damaged (%ls).")},
     {"%s: database or disk is full", N_(L"The database failed (the disk that holds the database is full) while BRODALF tried to: %ls")},
     {"%s: disk I/O error", N_(L"The database failed (the disk that holds the database gave an error) while BRODALF tried to: %ls")},
     {"%s: database is locked", N_(L"The database failed (the database is busy) while BRODALF tried to: %ls")},
@@ -5008,7 +5135,33 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
 
 /* What went wrong on a drive (the %e of a line). */
 static const struct { const char *pat; const wchar_t *say; } g_core_errs[] = {
+    {"cannot open folder", N_(L"the folder could not be opened")},
+    {"a name in this folder is not valid Unicode and cannot be read",
+     N_(L"a name in this folder is not valid Unicode, so it cannot be read")},
+    /* Why the disk is most likely not the drive it is to be set up again as
+     * (bd_media_setup_again_check). */
+    {"the disk at %p says serial number %s, and \"%s\" was on a disk with serial number %s",
+     N_(L"the disk at %ls says serial number %ls, and %ls was on a disk with serial number %ls")},
+    {"the disk at %p holds %s (%n bytes), and \"%s\" was on a disk of %s (%n bytes)",
+     N_(L"the disk at %ls holds %ls (%ls bytes), and %ls was on a disk of %ls (%ls bytes)")},
+    {"%p is on the same disk as your files in \"%s\", and \"%s\" was not: the drive itself is most likely not mounted there now",
+     N_(L"%ls is on the same disk as your files in %ls, and %ls was not: the drive itself is most likely not mounted there now")},
+    {"the volume at %p holds %s, and that of \"%s\" held %s: the drive itself is most likely not mounted there now",
+     N_(L"the volume at %ls holds %ls, and that of %ls held %ls: the drive itself is most likely not mounted there now")},
+    {"the volume at %p has serial number %s, and that of \"%s\" had %s",
+     N_(L"the volume at %ls has serial number %ls, and that of %ls had %ls")},
+    {"the disk at %p is the one \"%s\" was last read on (the same disk and volume serial numbers)",
+     N_(L"the disk at %ls is the one %ls was last read on (the same disk and volume serial numbers)")},
+    {"the newest copy of the database on the disk at %p is the one put on the drive \"%s\" (revision %n), not the one put on "
+     "\"%s\": it is most likely \"%s\"",
+     N_(L"the newest copy of the database on the disk at %ls is the one put on the drive %ls (version %ls), not the one put on "
+        L"%ls: it is most likely %ls")},
+    {"\"%s\" was last seen at %p; the drive \"%s\" was last seen at %p",
+     N_(L"%ls was last seen at %ls; the drive %ls was last seen at %ls")},
+    {"the drive \"%s\" was last seen at %p", N_(L"the drive %ls was last seen at %ls")},
+    {"\"%s\" was last seen at %p", N_(L"%ls was last seen at %ls")},
     {"cannot look at %p", N_(L"could not look at %ls")},
+    {"cannot create the folder for %p: %e", N_(L"could not create the folder for %ls: %ls")},
     {"cannot create the folder for %p", N_(L"could not create the folder for %ls")},
     {"cannot write %p", N_(L"could not write %ls")},
     {"cannot move %p to %p", N_(L"could not move %ls to %ls")},
@@ -5093,21 +5246,23 @@ static const wchar_t *core_plural(int which, long long n)
     return L"%ls";
 }
 
-#define CORE_CAPS 4
-typedef struct { const char *at; size_t len; char kind; } core_cap;
+#define CORE_CAPS 6
+typedef struct { const char *at; size_t len; char kind, bare; } core_cap;
 
 /* Whether a line is the pattern; its pieces in caps. Returns how many, or -1. */
 static int core_match(const char *pat, const char *msg, core_cap *caps, int n)
 {
+    const char *from = pat;
     while (*pat) {
         if (pat[0] == '%' && pat[1] && strchr("psne", pat[1])) {
             if (n >= CORE_CAPS) return -1;
-            char kind = pat[1];
+            char kind = pat[1], bare = (pat - from >= 6 && !memcmp(pat - 6, "error ", 6)) || (pat > from && pat[-1] == '"');
             for (size_t len = 1; msg[len - 1]; len++) {
                 if (kind == 'n' && !(msg[len - 1] >= '0' && msg[len - 1] <= '9')) break;
                 caps[n].at = msg;
                 caps[n].len = len;
                 caps[n].kind = kind;
+                caps[n].bare = bare;
                 int got = core_match(pat + 2, msg + len, caps, n + 1);
                 if (got >= 0) return got;
             }
@@ -5130,6 +5285,26 @@ static wchar_t *core_piece(const core_cap *c)
     memcpy(a, c->at, c->len);
     a[c->len] = 0;
     wchar_t *w = c->kind == 'e' ? core_err(a) : widen(a);
+    /* A count with its thousands separator, unless it is the system's error
+     * number; a size with the decimal sign ("1,5 GB"), unless it is a name in
+     * quotes; as everywhere else in the window (critique 0.26.0, 102). The
+     * engine writes both plain. */
+    wchar_t nice[COUNT_CAP + 8] = L"";
+    if (c->kind == 'n' && !c->bare && c->len < 19) count_str(strtoll(a, NULL, 10), nice);
+    else if (c->kind == 's' && !c->bare) {
+        double v;
+        char unit[8], over;
+        if (sscanf(a, "%lf %7[A-Za-z]%c", &v, unit, &over) == 2 && a[0] >= '0' && a[0] <= '9' &&
+            (!strcmp(unit, "KB") || !strcmp(unit, "MB") || !strcmp(unit, "GB") || !strcmp(unit, "TB") || !strcmp(unit, "bytes"))) {
+            wchar_t num[COUNT_CAP];
+            swprintf(nice, COUNT_OF(nice), L"%ls %ls", num_str(v, 1, 1, num),
+                     !strcmp(unit, "bytes") ? T(L"bytes") : unit[0] == 'K' ? T(L"KB") : unit[0] == 'M' ? T(L"MB") : unit[0] == 'G' ? T(L"GB") : T(L"TB"));
+        }
+    }
+    if (nice[0]) {
+        free(w);
+        w = _wcsdup(nice);
+    }
     free(a);
     if (w && c->kind == 'p')
         for (wchar_t *ch = w; *ch; ch++)
@@ -5149,10 +5324,12 @@ static wchar_t *core_say(const wchar_t *say, const core_cap *caps, int n)
     wchar_t *out = malloc(cap * sizeof(wchar_t));
     if (out)
         swprintf(out, cap, say, piece[0] ? piece[0] : L"", piece[1] ? piece[1] : L"", piece[2] ? piece[2] : L"",
-                 piece[3] ? piece[3] : L"");
+                 piece[3] ? piece[3] : L"", piece[4] ? piece[4] : L"", piece[5] ? piece[5] : L"");
     for (int i = 0; i < n; i++) free(piece[i]);
     return out;
 }
+
+static wchar_t *core_line_known(const char *message);
 
 static wchar_t *core_err(const char *message)
 {
@@ -5161,10 +5338,18 @@ static wchar_t *core_err(const char *message)
         int n = core_match(g_core_errs[i].pat, message, caps, 0);
         if (n >= 0) return core_say(T(g_core_errs[i].say), caps, n);
     }
-    return widen(message);
+    /* A whole line of the engine's as the cause of another: "enter the
+     * passphrase to save an encrypted catalog" (critique 0.26.0, 100). Its
+     * full stop goes, as the line it goes into ends with its own. */
+    wchar_t *w = core_line_known(message);
+    if (!w) return widen(message);
+    size_t len = wcslen(w);
+    if (len > 1 && w[len - 1] == L'.' && w[len - 2] != L'.') w[len - 1] = 0;
+    return w;
 }
 
-static wchar_t *core_line(const char *message)
+/* A whole line in the language shown, or NULL when g_core_lines has none. */
+static wchar_t *core_line_known(const char *message)
 {
     core_cap caps[CORE_CAPS];
     for (size_t i = 0; i < sizeof(g_core_lines) / sizeof(g_core_lines[0]); i++) {
@@ -5182,6 +5367,14 @@ static wchar_t *core_line(const char *message)
         }
         return core_say(say, caps, n);
     }
+    return NULL;
+}
+
+static wchar_t *core_line(const char *message)
+{
+    core_cap caps[CORE_CAPS];
+    wchar_t *known = core_line_known(message);
+    if (known) return known;
     /* What went wrong, said on its own (the engine passes it on as it is). */
     for (size_t i = 0; i < sizeof(g_core_errs) / sizeof(g_core_errs[0]); i++) {
         int n = core_match(g_core_errs[i].pat, message, caps, 0);
@@ -6323,7 +6516,7 @@ static bd_status put_back_good_copy(job *j, const bd_restore_opts *ro, bd_restor
     int made = 0;
     for (int k = 1; k < 100 && !made; k++) {
         if (k == 1) swprintf(j->put_back_where, COUNT_OF(j->put_back_where), L"%ls%ls.brodalf-good-copy", dest, sep);
-        else swprintf(j->put_back_where, COUNT_OF(j->put_back_where), L"%ls%ls.brodalf-good-copy-%d", dest, sep, k);
+        else raw_swprintf(j->put_back_where, COUNT_OF(j->put_back_where), L"%ls%ls.brodalf-good-copy-%d", dest, sep, k);
         made = CreateDirectoryW(j->put_back_where, NULL) != 0;
         if (!made && GetLastError() != ERROR_ALREADY_EXISTS) break;
     }
@@ -6461,13 +6654,15 @@ static DWORD WINAPI worker(LPVOID arg)
             say(j, TN(st.deleted_lost_only, L" %lld of the deleted files is only on a drive marked lost or broken.",
                       L" %lld of the deleted files are only on drives marked lost or broken."),
                 (long long)st.deleted_lost_only);
-        if (st.skipped) say(j, T(L" %lld left out by the skip lists."), (long long)st.skipped);
+        if (st.skipped) say(j, TN(st.skipped, L" %lld file was left out by the skip lists.", L" %lld files were left out by the skip lists."), (long long)st.skipped);
         if (st.files_left_out)
             say(j, TN(st.files_left_out, L" %lld file is now left out by a skip rule: it is still in its folder, no longer backed up.",
                       L" %lld files are now left out by a skip rule: they are still in their folders, no longer backed up."),
                 (long long)st.files_left_out);
-        if (st.files_in_use) say(j, T(L" %lld in use by another program."), (long long)st.files_in_use);
-        if (st.files_online_only) say(j, T(L" %lld online-only cloud files left alone (not downloaded)."), (long long)st.files_online_only);
+        if (st.files_in_use) say(j, TN(st.files_in_use, L" %lld file is in use by another program.", L" %lld files are in use by another program."), (long long)st.files_in_use);
+        if (st.files_online_only)
+            say(j, TN(st.files_online_only, L" %lld online-only cloud file was left alone (not downloaded).",
+                      L" %lld online-only cloud files were left alone (not downloaded)."), (long long)st.files_online_only);
         {
             /* Windows' own encryption does not go with the copies. */
             int64_t efs = 0, efs_plain = 0;
@@ -6626,15 +6821,19 @@ static DWORD WINAPI worker(LPVOID arg)
                 say(j, TN(bs.copies_repaired, L" Repaired %lld damaged copy: the good copy is back at its place, and the damaged file was moved aside (under .versions on the drive).",
                           L" Repaired %lld damaged copies: the good copies are back at their places, and the damaged files were moved aside (under .versions on the drive)."),
                     (long long)bs.copies_repaired);
-            if (bs.files_rehashed) say(j, T(L" %lld changed since the scan and were read again first."), (long long)bs.files_rehashed);
-            if (bs.files_in_use) say(j, T(L" %lld in use by another program."), (long long)bs.files_in_use);
+            if (bs.files_rehashed)
+                say(j, TN(bs.files_rehashed, L" %lld file changed since the scan and was read again first.",
+                          L" %lld files changed since the scan and were read again first."), (long long)bs.files_rehashed);
+            if (bs.files_in_use) say(j, TN(bs.files_in_use, L" %lld file is in use by another program.", L" %lld files are in use by another program."), (long long)bs.files_in_use);
             say_damaged_pc(j, bs.files_damaged);
             if (bs.files_changed_copying)
                 /* Critique 0.23.0, U70: not in the log alone. */
                 say(j, TN(bs.files_changed_copying, L" %lld file changed while it was copied, so its copy was not kept: back up again to copy it as it is now.",
                           L" %lld files changed while they were copied, so their copies were not kept: back up again to copy them as they are now."),
                     (long long)bs.files_changed_copying);
-            if (bs.files_online_only) say(j, T(L" %lld online-only cloud files not copied."), (long long)bs.files_online_only);
+            if (bs.files_online_only)
+                say(j, TN(bs.files_online_only, L" %lld online-only cloud file was not copied.", L" %lld online-only cloud files were not copied."),
+                    (long long)bs.files_online_only);
             if (bs.files_efs_plain)
                 say(j, TN(bs.files_efs_plain, L" %lld file encrypted by Windows was copied without encryption, so anyone with this drive "
                                               L"can read it. Set its folder to be encrypted by BRODALF (Encrypt it...) to encrypt its next copies.",
@@ -9180,6 +9379,16 @@ static void files_fit_cols(void)
         int t = text_w(dc, g_font, name) + S(36); /* with the sort arrow */
         if (t > want[c]) want[c] = t;
     }
+    /* A folder's two numbers stay whole in the narrowest state column:
+     * "1.500 / 1.500" (critique 0.26.0, 104). */
+    int64_t most_files = 0;
+    for (int i = 0; g_file_refs && i < g_file_n; i++)
+        if (g_file_refs[i] && g_file_refs[i]->is_dir && g_file_refs[i]->files_total > most_files) most_files = g_file_refs[i]->files_total;
+    wchar_t both[COUNT_CAP * 2 + 4], one[COUNT_CAP];
+    count_str(most_files, one);
+    swprintf(both, COUNT_OF(both), L"%ls / %ls", one, one);
+    int least_status = text_w(dc, g_font, both) + S(26);
+    if (least_status < S(84)) least_status = S(84);
     ReleaseDC(g_files, dc);
     /* When it does not all fit: the date and the size keep their width (a
      * cut number misleads); the type gives way first, then the drives, each
@@ -9189,10 +9398,10 @@ static void files_fit_cols(void)
     if (want[FC_NAME] < S(180)) want[FC_NAME] = S(180);
     int total = 0;
     for (int c = 0; c < FC_COUNT; c++) total += want[c];
-    static const struct { int col, least; } order[] = {
-        {FC_TYPE, 64}, {FC_COPIES, 72}, {FC_TYPE, 0}, {FC_STATUS, 84}, {FC_NAME, 140}};
+    const struct { int col, least; } order[] = {
+        {FC_TYPE, S(64)}, {FC_COPIES, S(72)}, {FC_TYPE, 0}, {FC_STATUS, least_status}, {FC_NAME, S(140)}};
     for (int i = 0; i < COUNT_OF(order) && total > w; i++) {
-        int c = order[i].col, cut = want[c] - S(order[i].least);
+        int c = order[i].col, cut = want[c] - order[i].least;
         if (order[i].least == 0) cut = want[c]; /* all or nothing */
         else if (cut > total - w) cut = total - w;
         if (cut > 0) {
@@ -10099,7 +10308,10 @@ static void wadd(wtext *t, const wchar_t *fmt, ...)
         va_end(ap);
         return;
     }
+    /* Its counts get thousands separators that this measure leaves out. */
     size_t n = (size_t)need;
+    for (const wchar_t *c = fmt; *c; c++)
+        if (*c == L'%') n += 8;
     if (t->len + n + 1 > t->cap) {
         size_t cap = t->cap ? t->cap * 2 : 4096;
         while (cap < t->len + n + 1) cap *= 2;
@@ -11938,7 +12150,7 @@ static void needs_check_warnings(const drive_list *dl)
         int said = g_ck_db == 1 && db && needs_check_under(db, d->root);
         if (k < g_n_ck && g_ck[k].needs && !said) {
             wchar_t key[80];
-            swprintf(key, 80, L"needscheck:%lld", (long long)d->id);
+            raw_swprintf(key, 80, L"needscheck:%lld", (long long)d->id);
             warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
             if (w) {
                 swprintf(w->title, 200, T(L"Windows found a problem with %ls: repair it"), name);
@@ -11993,7 +12205,7 @@ static void roots_back_now(void)
             continue;
         }
         wchar_t key[80];
-        swprintf(key, 80, L"missing:%lld", (long long)f->missing_id[i]);
+        raw_swprintf(key, 80, L"missing:%lld", (long long)f->missing_id[i]);
         for (int k = 0; k < g_nwarn; k++)
             if (wcscmp(g_warns[k].key, key) == 0) {
                 memmove(&g_warns[k], &g_warns[k + 1], sizeof(warn_item) * (size_t)(g_nwarn - k - 1));
@@ -12044,7 +12256,7 @@ static void update_drives_label(void)
                  * the counts match Next backup's. */
                 if (pv->mass_change && !g_warn_changed) {
                     long long del = (long long)pv->held_deleted, chg = (long long)(pv->held_changed - pv->held_deleted);
-                    swprintf(key, 80, L"mass:%lld", (long long)d->id);
+                    raw_swprintf(key, 80, L"mass:%lld", (long long)d->id);
                     if ((w = warn_add(TONE_BAD, GLYPH_BANG, key)) != NULL) {
                         swprintf(w->title, 200, L"%ls", T(L"Many files changed since the last backup"));
                         if (pv->held_everywhere)
@@ -12075,7 +12287,7 @@ static void update_drives_label(void)
                 if (pv->files_to_copy && pv->bytes_short > 0 && short_of_goal && d->drive_test != BD_DRIVE_TEST_WAITING) {
                     wchar_t shortb[64];
                     format_bytes(pv->bytes_short, shortb, 64);
-                    swprintf(key, 80, L"short:%lld", (long long)d->id);
+                    raw_swprintf(key, 80, L"short:%lld", (long long)d->id);
                     if ((w = warn_add(TONE_WARN, GLYPH_BANG, key)) != NULL) {
                         if (pv->nothing_fits) {
                             wchar_t why[600];
@@ -12090,7 +12302,7 @@ static void update_drives_label(void)
                     }
                 }
                 if (pv->files_too_big) {
-                    swprintf(key, 80, L"fat32:%lld", (long long)d->id);
+                    raw_swprintf(key, 80, L"fat32:%lld", (long long)d->id);
                     if ((w = warn_add(TONE_WARN, GLYPH_BANG, key)) != NULL) {
                         swprintf(w->title, 200, T(L"%ls cannot take files of 4 GB or more"), name);
                         swprintf(w->text, 900,
@@ -12103,7 +12315,7 @@ static void update_drives_label(void)
             }
             const wchar_t *advice = replace_advice(d);
             if (advice) {
-                swprintf(key, 80, L"health:%lld", (long long)d->id);
+                raw_swprintf(key, 80, L"health:%lld", (long long)d->id);
                 if ((w = warn_add(TONE_BAD, GLYPH_BANG, key)) != NULL) {
                     swprintf(w->title, 200, T(L"%ls: its health data warns"), name);
                     swprintf(w->text, 900, L"%ls", advice);
@@ -12112,7 +12324,7 @@ static void update_drives_label(void)
                 }
             }
             if (d->check_due) {
-                swprintf(key, 80, L"due:%lld", (long long)d->id);
+                raw_swprintf(key, 80, L"due:%lld", (long long)d->id);
                 if ((w = warn_add(TONE_NEUTRAL, GLYPH_INFO, key)) != NULL) {
                     swprintf(w->title, 200, T(L"%ls is due for a check"), name);
                     swprintf(w->text, 900, L"%ls",
@@ -12143,7 +12355,7 @@ static void update_drives_label(void)
         /* Files gone from the backup roots since the user last looked. */
         if (g_gone_new > 0) {
             wchar_t key[80];
-            swprintf(key, 80, L"gone:%lld", (long long)g_gone_new);
+            raw_swprintf(key, 80, L"gone:%lld", (long long)g_gone_new);
             warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
             if (w) {
                 long long n = (long long)g_gone_new,
@@ -12184,7 +12396,7 @@ static void update_drives_label(void)
          * folders, no longer backed up (U142). */
         if (g_gone_left_out > 0) {
             wchar_t key[80];
-            swprintf(key, 80, L"leftout:%lld", (long long)g_gone_left_out);
+            raw_swprintf(key, 80, L"leftout:%lld", (long long)g_gone_left_out);
             warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
             if (w) {
                 long long n = (long long)g_gone_left_out;
@@ -12200,7 +12412,7 @@ static void update_drives_label(void)
         /* A backup root the last scan could not find. */
         for (int i = 0; g_figs && i < g_figs->n_missing && i < 4; i++) {
             wchar_t key[80];
-            swprintf(key, 80, L"missing:%lld", (long long)g_figs->missing_id[i]);
+            raw_swprintf(key, 80, L"missing:%lld", (long long)g_figs->missing_id[i]);
             warn_item *w = warn_add(TONE_BAD, GLYPH_CROSS, key);
             if (!w) break;
             if (g_figs->missing_gone[i] > 0) {
@@ -19340,7 +19552,7 @@ static int setup_again_ok(int64_t id, const char *root8, int wiped, const wchar_
     note[0] = 0;
     int how = bd_media_setup_again_check(g_cat, id, root8, wiped, why, sizeof(why));
     if (how == 0) return 1;
-    wchar_t *w = widen(why), *r = widen(root8);
+    wchar_t *w = core_line(why), *r = widen(root8);
     if (how == 2) {
         wchar_t msg[2400];
         swprintf(msg, 2400, T(L"The disk at %ls does not look like %ls, so it was not set up again as that drive, and nothing was "
@@ -21270,7 +21482,7 @@ static void restore_damaged(int64_t node_id, int64_t version_id)
         int upto = (int)((size_t)(name - full) + stem);
         for (int k = 1; k < 100; k++) {
             if (k == 1) swprintf(aside, COUNT_OF(aside), L"%.*ls (damaged %ls)%ls", upto, full, day, dot);
-            else swprintf(aside, COUNT_OF(aside), L"%.*ls (damaged %ls, %d)%ls", upto, full, day, k, dot);
+            else raw_swprintf(aside, COUNT_OF(aside), L"%.*ls (damaged %ls, %d)%ls", upto, full, day, k, dot);
             if (GetFileAttributesW(aside) == INVALID_FILE_ATTRIBUTES) break;
         }
     }
@@ -23395,7 +23607,7 @@ static void unread_warnings(void)
     if (!f) return;
     int64_t n = in_use_quiet() ? f->unread_failed : f->us.files_unreadable;
     if (n > 0 && !(g_in_use_note.n && !in_use_quiet() && g_in_use_note.n >= n)) {
-        swprintf(key, 80, L"unread:%lld:%lld", (long long)n, (long long)f->risk.bytes_at_risk);
+        raw_swprintf(key, 80, L"unread:%lld:%lld", (long long)n, (long long)f->risk.bytes_at_risk);
         warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
         if (w) {
             swprintf(w->title, 200, TN(n, L"%lld file could not be read, so it is not backed up as it is now",
@@ -23413,7 +23625,7 @@ static void unread_warnings(void)
         }
     }
     if (f->us.folders > 0) {
-        swprintf(key, 80, L"unreadfolder:%lld", (long long)f->us.folders);
+        raw_swprintf(key, 80, L"unreadfolder:%lld", (long long)f->us.folders);
         warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
         if (w) {
             swprintf(w->title, 200, TN(f->us.folders, L"%lld folder could not be looked into at the last scan",
@@ -23436,7 +23648,7 @@ static void later_warnings(void)
     wchar_t key[80];
     unread_warnings();
     if (g_in_use_note.n && !in_use_quiet()) {
-        swprintf(key, 80, L"inuse:%d:%lld", g_in_use_note.n, (long long)g_in_use_note.bytes);
+        raw_swprintf(key, 80, L"inuse:%d:%lld", g_in_use_note.n, (long long)g_in_use_note.bytes);
         warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
         if (w) {
             wchar_t size[64];
@@ -23464,7 +23676,7 @@ static void later_warnings(void)
     for (int i = 0; i < g_links_note.n && i < 8; i++)
         if (g_links_note.targets[i]) links++;
     if (links) {
-        swprintf(key, 80, L"links:%d", g_links_note.n);
+        raw_swprintf(key, 80, L"links:%d", g_links_note.n);
         warn_item *w = warn_add(TONE_NEUTRAL, GLYPH_INFO, key);
         if (w) {
             swprintf(w->title, 200, TN(g_links_note.n, L"%d link leads to a folder that is not backed up",
@@ -23484,7 +23696,7 @@ static void later_warnings(void)
         }
     }
     if (g_too_big_note.n) {
-        swprintf(key, 80, L"toobig:%d", g_too_big_note.n);
+        raw_swprintf(key, 80, L"toobig:%d", g_too_big_note.n);
         warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
         if (w) {
             swprintf(w->title, 200, TN(g_too_big_note.n, L"%d file is bigger than every backup drive you have",
@@ -24544,12 +24756,31 @@ static RECT g_detail_area;
  * scroll bar under them (U82). */
 static int list_three_rows(HWND lv)
 {
-    int row = font_h(g_font) + S(10), head = row;
+    static int plain; /* how tall a row is in the lists with no pictures, once one had a row */
+    int row = font_h(g_font) + S(10), head = row, empty = 0, bare = lv && !ListView_GetImageList(lv, LVSIL_SMALL);
     RECT r;
-    if (lv && ListView_GetItemCount(lv) > 0 && ListView_GetItemRect(lv, 0, &r, LVIR_BOUNDS) && r.bottom > r.top) row = r.bottom - r.top;
+    if (lv && ListView_GetItemCount(lv) > 0) {
+        if (ListView_GetItemRect(lv, 0, &r, LVIR_BOUNDS) && r.bottom > r.top) row = r.bottom - r.top;
+        if (bare) plain = row;
+    } else if (lv) {
+        /* An empty list: its rows' own height, as another list has it, not
+         * a taller guess, which folded the text above it although there was
+         * room (critique 0.26.0, 104). */
+        empty = 1;
+        if (bare && plain && plain < row) row = plain;
+    }
     HWND hd = lv ? ListView_GetHeader(lv) : NULL;
     if (hd && GetWindowRect(hd, &r) && r.bottom > r.top) head = r.bottom - r.top;
-    return head + row * 3 + GetSystemMetrics(SM_CYHSCROLL) + S(4);
+    return head + row * 3 + (empty ? 0 : GetSystemMetrics(SM_CYHSCROLL)) + S(4);
+}
+
+/* The same for a list on a page with text above it; while it is empty, one
+ * row, so that the text over it shows whole (critique 0.26.0, 104). */
+static int list_rows_need(HWND lv)
+{
+    int three = list_three_rows(lv);
+    if (!lv || ListView_GetItemCount(lv) > 0) return three;
+    return three - (font_h(g_font) + S(2)) * 2;
 }
 
 /* Three lines of the details. */
@@ -24659,12 +24890,12 @@ static void layout_pages(void)
     mv(CTL(ID_LOCAL_TEXT), pad, y, iw, h - y - pad);
     local_fit_cols();
 
-    /* Starred files and extra places: each list keeps three rows; in a
-     * low window the text over them folds first, then the words over the
-     * extra places (U82). */
+    /* Starred files and extra places: each list keeps three rows, or one
+     * while it is empty; in a low window the text over them folds first,
+     * then the words over the extra places (U82). */
     {
         HWND st = CTL(ID_STAR_TEXT), pl = CTL(ID_PLACE_LABEL);
-        int three = list_three_rows(CTL(ID_STAR_LIST)), three2 = list_three_rows(CTL(ID_PLACE_LIST));
+        int three = list_rows_need(CTL(ID_STAR_LIST)), three2 = list_rows_need(CTL(ID_PLACE_LIST));
         int sb = flow_height(g_star_btns, COUNT_OF(g_star_btns), iw), pb = flow_height(g_place_btns, COUNT_OF(g_place_btns), iw);
         int room = h - (pad + gap + sb + gap + three + gap + S(2) + pb + gap + three2 + pad);
         int ph = fold_height(pl, iw, room - fold_height(st, iw, 0));
@@ -24686,7 +24917,7 @@ static void layout_pages(void)
      * folders (U82, U230). */
     {
         HWND in = CTL(ID_ENC_INTRO), lb = CTL(ID_ENC_LABEL), sl = CTL(ID_ENC_STATE), el = CTL(ID_ENC_LIST);
-        int three = list_three_rows(el), need = enc_state_need(), state = list_three_rows(sl);
+        int need = enc_state_need(), state = list_three_rows(sl), three = list_rows_need(el);
         if (state > need) state = need;
         int eb = flow_height(g_enc_btns, COUNT_OF(g_enc_btns), iw), eb2 = flow_height(g_enc_btns2, COUNT_OF(g_enc_btns2), iw);
         int room = h - (pad + gap + eb + gap + state + gap + S(2) + eb2 + gap + three + pad);
@@ -24727,7 +24958,7 @@ static void layout_pages(void)
      * the text at the top folds first (U82). */
     {
         HWND rt = CTL(ID_REST_TEXT), rl = CTL(ID_REST_LABEL);
-        int three = list_three_rows(CTL(ID_REST_LIST)), min_plan = font_h(g_font) * 2 + S(8);
+        int three = list_rows_need(CTL(ID_REST_LIST)), min_plan = font_h(g_font) * 2 + S(8);
         int rb = flow_height(g_rest_btns, COUNT_OF(g_rest_btns), iw), b2_h = flow_height(g_rest_btns2, COUNT_OF(g_rest_btns2), iw);
         int room = h - (pad + gap + rb + gap + min_plan + gap + S(2) + b2_h + gap + three + pad);
         int lab_h = fold_height(rl, iw, room - fold_height(rt, iw, 0));
@@ -25503,24 +25734,6 @@ static int job_uses(int64_t id);
 static const wchar_t *job_chip(int64_t id);
 static int font_h(HFONT f);
 static int draw_chip_fit(HDC dc, int x, int y, int h, const wchar_t *s, int tone, int max);
-static const wchar_t *ui_locale(void);
-
-/* 1234567 as "1,234,567", with the window's language's separator. */
-static void group_digits(int64_t v, wchar_t *out, size_t cap)
-{
-    wchar_t sep[8] = L",", digits[32];
-    if (!GetLocaleInfoEx(ui_locale(), LOCALE_STHOUSAND, sep, 8)) wcscpy(sep, L",");
-    swprintf(digits, 32, L"%lld", (long long)(v < 0 ? -v : v));
-    size_t n = wcslen(digits), o = 0;
-    if (v < 0 && o + 1 < cap) out[o++] = L'-';
-    for (size_t i = 0; i < n && o + 1 < cap; i++) {
-        out[o++] = digits[i];
-        size_t left = n - i - 1;
-        if (left && left % 3 == 0)
-            for (const wchar_t *s = sep; *s && o + 1 < cap; s++) out[o++] = *s;
-    }
-    out[o] = 0;
-}
 
 static void join_part(wchar_t *buf, size_t cap, const wchar_t *part)
 {
@@ -25658,7 +25871,7 @@ static void local_view_fill(local_view *v, const drive_snap *d)
             join_part(v->health2, 128, a);
         }
         if (h->power_on_hours > 0) {
-            group_digits(h->power_on_hours, b, 96);
+            count_str(h->power_on_hours, b);
             swprintf(a, 96, T(L"%ls h"), b);
             join_part(v->health2, 128, a);
         }
@@ -27893,7 +28106,6 @@ static int page_notify(NMHDR *nh)
  * its own buttons; under the tabs the job panel: what runs now, or how the
  * last job ended. */
 
-static const wchar_t *ui_locale(void) { return g_langs[g_lang].code; }
 
 static int64_t day_number(const SYSTEMTIME *st)
 {
@@ -29106,6 +29318,27 @@ static void goal_text(wchar_t *out, size_t cap)
     goal_words(g_target_copies, g_target_places, out, cap);
 }
 
+#define BAR_LEAST S(100)
+/* How wide the full-copy bars' names and the words at their right are: as
+ * the widest needs, so that the longer German and Spanish ones are not cut
+ * off (critique 0.21.0, 26). */
+static void bars_measure(void)
+{
+    HDC dc = GetDC(NULL);
+    g_hd_label_w = 0;
+    g_hd_right_w = S(200);
+    for (int i = 0; i < g_nhbars; i++) {
+        wchar_t s[300];
+        swprintf(s, 300, T(L"Full copy %d of %d"), g_hbars[i].set, g_nhbars);
+        int tw = text_w(dc, g_font_semi, s);
+        if (tw > g_hd_label_w) g_hd_label_w = tw;
+        bar_info(&g_hbars[i], s, COUNT_OF(s));
+        tw = text_w(dc, g_font, s) + S(4);
+        if (tw > g_hd_right_w) g_hd_right_w = tw;
+    }
+    ReleaseDC(NULL, dc);
+}
+
 /* Works out where everything in the header goes for width w; returns its
  * height. Also places its buttons. In a wide window the drive cards stand
  * in two columns on the right, beside the verdict and the bars, so the
@@ -29124,6 +29357,13 @@ static int header_measure(int w, int place)
     /* The cards folded in a wide window: the bars beside the verdict. */
     int bars_side = g_cat && g_nhbars > 0 && !side && g_hd_fold == 1 && w >= S(1000);
     int side_w = side ? (g_ncards == 1 ? cw : cw * 2 + cg) : bars_side ? cw * 2 + cg : 0;
+    if (g_cat && g_nhbars) bars_measure();
+    if (bars_side) {
+        /* As wide as the bars with their words need, up to half the header. */
+        int need = g_hd_label_w + S(24) + BAR_LEAST + g_hd_right_w;
+        if (need > w / 2) need = w / 2;
+        if (side_w < need) side_w = need;
+    }
     int left_r = side || bars_side ? w - pad - side_w - S(20) : w - pad;
     /* The buttons on the right of the verdict. */
     HWND btns[2] = {NULL, NULL};
@@ -29185,26 +29425,9 @@ static int header_measure(int w, int place)
     if (g_nhbars && g_hd_fold < 2) {
         int bx0 = bars_side ? w - pad - side_w : x, bx1 = bars_side ? w - pad : left_r;
         if (!bars_side) y += gap;
-        HDC dc = GetDC(NULL);
-        g_hd_label_w = 0;
-        for (int i = 0; i < g_nhbars; i++) {
-            wchar_t s[120];
-            swprintf(s, 120, T(L"Full copy %d of %d"), g_hbars[i].set, g_nhbars);
-            int tw = text_w(dc, g_font_semi, s);
-            if (tw > g_hd_label_w) g_hd_label_w = tw;
-        }
-        /* The words at the right as wide as the widest needs, so that the
-         * longer German and Spanish ones are not cut off (critique 0.21.0,
-         * 26); the bar keeps room to be read. */
-        g_hd_right_w = S(200);
-        for (int i = 0; i < g_nhbars; i++) {
-            wchar_t info[300];
-            bar_info(&g_hbars[i], info, COUNT_OF(info));
-            int tw = text_w(dc, g_font, info) + S(4);
-            if (tw > g_hd_right_w) g_hd_right_w = tw;
-        }
-        ReleaseDC(NULL, dc);
-        int most = (bx1 - bx0) - g_hd_label_w - S(24) - S(160);
+        /* The words come before the bar, which gives them its room down to
+         * a width that still shows how far it is (critique 0.26.0, 104). */
+        int most = (bx1 - bx0) - g_hd_label_w - S(24) - BAR_LEAST;
         if (most < (bx1 - bx0) / 3) most = (bx1 - bx0) / 3;
         if (g_hd_right_w > most) g_hd_right_w = most;
         g_hd_bar_row = g_hd_small ? S(20) : S(24);
@@ -29866,7 +30089,7 @@ static void warn_layout(void)
         int at = -1;
         for (int r = 0; r < row; r++)
             if (g_warn_shown_idx[r] == i) at = r;
-        if (at >= 0) kl += swprintf(keys + kl, COUNT_OF(keys) - kl, L"%d\t%ls\n", at, g_warns[i].key);
+        if (at >= 0) kl += raw_swprintf(keys + kl, COUNT_OF(keys) - kl, L"%d\t%ls\n", at, g_warns[i].key);
         else kl += swprintf(keys + kl, COUNT_OF(keys) - kl, L"-\t%ls\n", g_warns[i].key);
     }
     set_text_changed(g_warnbar, keys);
@@ -29903,8 +30126,22 @@ static void warn_paint(HDC dc, const RECT *rc)
         g_warn_cut[r] = x + tw > limit || (w->text[0] && tr.right + S(40) >= limit);
         if (tr.right + S(40) < limit && w->text[0]) {
             RECT xr = {tr.right + S(10), row.top, limit, row.bottom};
-            draw_str(dc, g_font, ui_text(), w->text, xr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-            if (text_w(dc, g_font, w->text) > xr.right - xr.left) g_warn_cut[r] = 1;
+            /* Too long for one line: on two, which its row has room for
+             * (critique 0.26.0, 104). */
+            int lh = font_h(g_font), fits = text_w(dc, g_font, w->text) <= xr.right - xr.left;
+            if (fits || lh * 2 > xr.bottom - xr.top - S(4)) {
+                draw_str(dc, g_font, ui_text(), w->text, xr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+                if (!fits) g_warn_cut[r] = 1;
+            } else {
+                RECT cr = {0, 0, xr.right - xr.left, 0};
+                HGDIOBJ o = SelectObject(dc, g_font);
+                DrawTextW(dc, w->text, -1, &cr, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+                SelectObject(dc, o);
+                if (cr.bottom > lh * 2 + S(2)) g_warn_cut[r] = 1;
+                xr.top = cy - lh;
+                xr.bottom = cy + lh;
+                draw_str(dc, g_font, ui_text(), w->text, xr, DT_LEFT | DT_WORDBREAK | DT_END_ELLIPSIS | DT_EDITCONTROL);
+            }
         }
         if (!IsRectEmpty(&g_warn_x[r])) {
             RECT xr = g_warn_x[r];
@@ -30385,7 +30622,7 @@ static void cut_check(void)
             free(keep_where);
         }
     }
-    swprintf(g_cut.key, 80, L"cut:%lld", (long long)c.started_ms);
+    raw_swprintf(g_cut.key, 80, L"cut:%lld", (long long)c.started_ms);
     g_cut.active = 1;
     g_cut_told = 1;
     wchar_t title[700], text[1200], btn[120], line[2000];
@@ -35288,8 +35525,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
         char *code = narrow(g_langs[g_lang].code);
         bd_set_words(drive_words, code);
         bd_set_size_words(drive_size_words); /* its sizes too (critique 0.25.0, W27) */
+        bd_set_time_words(drive_time_words); /* and its dates (critique 0.26.0, 103) */
         free(code);
     }
+    bd_set_count_words(drive_count_words);
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
     INITCOMMONCONTROLSEX icc = {sizeof(icc), ICC_TREEVIEW_CLASSES | ICC_LISTVIEW_CLASSES | ICC_BAR_CLASSES | ICC_STANDARD_CLASSES |
                                                  ICC_PROGRESS_CLASS | ICC_DATE_CLASSES | ICC_TAB_CLASSES};

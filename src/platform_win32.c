@@ -2011,7 +2011,7 @@ typedef struct {
     int n;
 } bad_names;
 
-static void bad_names_report(bad_names *b, const char *pattern, bd_walk_err_cb err_cb, void *ctx)
+static void bad_names_report(bad_names *b, const char *folder, bd_walk_err_cb err_cb, void *ctx)
 {
     if (b->n && err_cb) {
         size_t len = 200;
@@ -2029,10 +2029,10 @@ static void bad_names_report(bad_names *b, const char *pattern, bd_walk_err_cb e
             }
             /* Reported against the folder, so the scan treats it as not
              * read in full and marks nothing in it deleted. */
-            err_cb(ctx, pattern, msg);
+            err_cb(ctx, folder, msg);
             free(msg);
         } else {
-            err_cb(ctx, pattern, "a name in this folder is not valid Unicode and cannot be read");
+            err_cb(ctx, folder, "a name in this folder is not valid Unicode and cannot be read");
         }
     }
     for (int i = 0; i < 3; i++) free(b->shown[i]);
@@ -2067,17 +2067,19 @@ int bd_walk(const char *root, bd_walk_cb cb, bd_walk_err_cb err_cb, void *ctx)
         char *pattern = malloc(blen + rlen + 4);
         if (!pattern) { free(rel); rc = -1; break; }
         sprintf(pattern, rlen ? "%s\\%s\\*" : "%s\\*", base, rel);
-        /* The folder itself: the pattern without its "\*". */
+        /* The folder itself: the pattern without its "\*". What goes wrong
+         * is reported against it, as a person knows it (critique 0.26.0,
+         * 100). */
         char *folder = strdup(pattern);
         if (!folder) { free(pattern); free(rel); rc = -1; break; }
         folder[strlen(folder) - 2] = '\0';
         if (!folder[0] || (folder[1] == ':' && !folder[2])) strcat(folder, "\\"); /* "C:" is the drive's current folder */
         dir_reader r;
         DWORD open_err = dir_open(&r, folder, pattern);
-        free(folder);
+        free(pattern);
         if (open_err) {
-            if (err_cb) err_cb(ctx, pattern, "cannot open folder");
-            free(pattern);
+            if (err_cb) err_cb(ctx, folder, "cannot open folder");
+            free(folder);
             free(rel);
             continue;
         }
@@ -2115,13 +2117,13 @@ int bd_walk(const char *root, bd_walk_cb cb, bd_walk_err_cb err_cb, void *ctx)
             free(name);
         }
         dir_close(&r);
-        bad_names_report(&bad, pattern, stop ? NULL : err_cb, ctx);
+        bad_names_report(&bad, folder, stop ? NULL : err_cb, ctx);
         if (!stop && failed && err_cb) {
             char msg[80];
             snprintf(msg, sizeof(msg), "the folder could not be read to the end (error %lu)", (unsigned long)werr);
-            err_cb(ctx, pattern, msg);
+            err_cb(ctx, folder, msg);
         }
-        free(pattern);
+        free(folder);
         free(rel);
     }
     while (stack.len > 0) free(stack.items[--stack.len]);

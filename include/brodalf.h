@@ -3239,6 +3239,12 @@ void bd_set_words(bd_words_fn fn, const char *lang);
  * line) keeps bd_size_text. */
 typedef void (*bd_size_words_fn)(int64_t n, char *out, size_t cap);
 void bd_set_size_words(bd_size_words_fn fn);
+/* The dates and the counts on the recovery sheet as that language writes
+ * them ("22.12.2026 14:05", "1.561"; critique 0.26.0, 103): like
+ * bd_size_words_fn, of a time in ms since 1970 and of a count. NULL (the
+ * default, and the command line) keeps "2026-12-22 14:05" and "1561". */
+void bd_set_time_words(bd_size_words_fn fn);
+void bd_set_count_words(bd_size_words_fn fn);
 
 /* Where the app log goes by default: %LOCALAPPDATA%\BRODALF\brodalf.log on
  * Windows, $XDG_STATE_HOME/brodalf/brodalf.log (or ~/.local/state/...)

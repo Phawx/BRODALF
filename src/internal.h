@@ -889,6 +889,10 @@ const char *bd_words_lang(void);
 /* A size as the window app writes it in its language (bd_set_size_words),
  * else as bd_size_text. */
 void bd_size_words(int64_t n, char *out, size_t cap);
+/* A time and a count so (bd_set_time_words, bd_set_count_words), else
+ * "2026-12-22 14:05" (out empty when it cannot be told) and "1561". */
+void bd_time_words(int64_t ms, char *out, size_t cap);
+void bd_count_words(int64_t n, char *out, size_t cap);
 /* A file of BRODALF's own in the state folder (report.c): the last
  * database, the temporary sheets written (sheet.c). To free. */
 char *bd_state_file(const char *name);

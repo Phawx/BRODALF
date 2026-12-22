@@ -13,7 +13,9 @@ which any .po editor (Poedit, for one) opens.
                                         that every message the engine (src/*.c) writes has a
                                         pattern in core_line()'s lists in gui/main.c, and that
                                         no two items of a menu or dialog share an & letter, in
-                                        any language
+                                        any language, that one thing has one name
+                                        (ONE_WORD) and that Spanish quotes the names of
+                                        buttons and tabs as German does
     python3 tools/lang.py check --strict    also fails when a .po lacks a translation
     python3 tools/lang.py engine        lists the engine's messages with no pattern
 
@@ -373,14 +375,14 @@ def po_header(path):
 
 # ---- checking the format calls ----------------------------------------------
 
-FORMAT_CALLS = {'swprintf': 2, 'wadd': 1, 'say': 1, 'vswprintf': None}
+FORMAT_CALLS = {'swprintf': 2, 'raw_swprintf': 2, 'wadd': 1, 'say': 1, 'vswprintf': None}
 
 
 def check_calls(src):
     """Every swprintf, wadd and say whose format is written out (or is T or TN
     of text written out) is given as many values as its format has codes."""
     problems, checked = [], 0
-    for name, at, paren in src.calls(['swprintf', 'wadd', 'say']):
+    for name, at, paren in src.calls(['swprintf', 'raw_swprintf', 'wadd', 'say']):
         args, _ = src.args(paren)
         k = FORMAT_CALLS[name]
         if len(args) <= k:
@@ -426,15 +428,24 @@ SRC = os.path.join(ROOT, 'src')
 HEADERS = [os.path.join(ROOT, 'include', 'brodalf.h'), os.path.join(SRC, 'internal.h')]
 
 # The calls that word a message, and which argument is the format.
-ENGINE_CALLS = {'bd_fail': 2, 'bd_logf': 2}
+ENGINE_CALLS = {'bd_fail': 2, 'bd_logf': 2, 'bd_fail_io': 3}
+# Callbacks handed what went wrong (bd_walk's err_cb: a folder that cannot be
+# read), and the line their caller makes of it (scan.c, scan_error). These
+# were missed, so "cannot open folder" stayed English (critique 0.26.0, 100).
+ENGINE_ERR_CALLS = {'err_cb': (2, 'cannot read %s: ')}
+# A value that is what went wrong, in an engine message's own words: the
+# line's pattern takes it with a %e, so it is said in the language shown too.
+# In a check such a value stands as words the window knows (ERR_WORDS).
+ERR_VALUE = re.compile(r'^(?:bd_catalog_error\(.*\)|bd_io_words\(.*\)|(?:\w+(?:->|\.))?(?:err|error)|message)$', re.S)
+ERR_WORDS = 'the disk is full'
 # snprintf into these words a whole message: the database's open error and
 # a drive's hardware note and health word (shown in Drive details).
-ENGINE_LINE_BUFFERS = ('g_open_error', 'hw->note', 'hw->health')
+ENGINE_LINE_BUFFERS = ('g_open_error', 'g_temp_note', 'hw->note', 'hw->health')
 # snprintf into these words what went wrong, which another message takes
 # as its %s (a pattern's %e).
-ENGINE_PIECE_BUFFERS = ('s->err', 'it->err', 'err', 'msg', 'buf')
+ENGINE_PIECE_BUFFERS = ('s->err', 'it->err', 'err', 'msg', 'buf', 'why')
 # Functions whose returned words are what went wrong.
-ENGINE_PIECE_FUNCS = ('dest_error_text',)
+ENGINE_PIECE_FUNCS = ('dest_error_text', 'bd_io_words')
 # Functions whose returned words are a whole line the window shows (the
 # reason a drive cannot be compressed, src/compress.c).
 ENGINE_LINE_FUNCS = ('cannot_why',)
@@ -702,6 +713,8 @@ def engine_formats():
         m = re.match(r'(\w+)\s*\(', e)
         if m and m.group(1) in words:
             return words[m.group(1)]
+        if ERR_VALUE.match(e):
+            return [(ERR_WORDS, ())]
         if not re.fullmatch(r'[A-Za-z_]\w*', e):
             return got
         f = function_at(t, at)
@@ -729,12 +742,17 @@ def engine_formats():
 
     for name, src in files.items():
         t = src.text
-        for call, at, paren in src.calls(list(ENGINE_CALLS) + ['bd_fail_db', 'snprintf']):
+        for call, at, paren in src.calls(list(ENGINE_CALLS) + list(ENGINE_ERR_CALLS) + ['bd_fail_db', 'snprintf']):
             args, _ = src.args(paren)
             ref = 'src/%s:%d' % (name, src.line(at))
             if call == 'bd_fail_db':
                 for what, _ in values(src, args[1][0], args[1][1], at):
                     add(db, (what.replace('%', '%%') if what is not None else '%s') + ': %s', ref)
+                continue
+            if call in ENGINE_ERR_CALLS:
+                k, start = ENGINE_ERR_CALLS[call]
+                for text, _ in values(src, args[k][0], args[k][1], at) if len(args) > k else []:
+                    add(lines, start + text.replace('%', '%%') if text else None, ref)
                 continue
             if call == 'snprintf':
                 target = t[args[0][0]:args[0][1]].strip()
@@ -753,6 +771,8 @@ def engine_formats():
             for fmt, sides in src.choices(*args[k]):
                 if fmt is None:
                     continue
+                if call == 'bd_fail_io':
+                    fmt += ': ' + ERR_WORDS
                 for f in expand(fmt, [[c for c in v if all(dict(sides).get(x, y) == y for x, y in c[1])] for v in vals]):
                     add(d, f, ref)
         # Words set as a note, and words a function gives back as what went wrong.
@@ -1081,9 +1101,56 @@ def cmd_check(strict):
         print('%s: %d translated, %d missing, %d no longer used' % (name, done, missing, stale))
         if strict and missing:
             problems.append('%s: %d pieces of text are not translated' % (name, missing))
+    problems += check_words(po_files())
     for p in problems:
         print(p)
     return 1 if problems else 0
+
+
+# ---- one word for one thing ---------------------------------------------------
+#
+# Words a translation once used beside the one settled on, so that one thing
+# had two names on screen (critique 0.26.0, 107): each with the one to use.
+ONE_WORD = {
+    'de': ((r'\bPlatten?\b', 'Datenträger'), (r'Schnappsch', 'Momentaufnahme'), (r'\bRevision', 'Version'),
+           (r'\bfehlerhaft', 'beschädigt'), (r'\bgute[nr]? Kopien?\b', 'intakte Kopie'), (r'\b[Aa]ngehalten', 'abgebrochen')),
+    'es': ((r'\bausentes?\b', 'falta, faltantes'), (r'\b[Ee]scane', 'analizar, análisis'), (r'\bsin asignar\b', 'sin indicar'),
+           (r'\brevisión\b', 'versión')),
+}
+
+
+def check_words(names):
+    """Words not to use (ONE_WORD); and in Spanish a button, tab or menu that
+    the German text names in quotes stands in quotes too, as people look for
+    the words between them (critique 0.26.0, 98)."""
+    problems, text = [], {}
+    for path in names:
+        code = os.path.basename(path)[:-3]
+        text[code] = dict((e.msgid, e) for e in read_po(path) if e.msgid and not e.obsolete)
+        for e in text[code].values():
+            for v in e.msgstr.values():
+                for word, use in ONE_WORD.get(code, ()):
+                    m = re.search(word, v)
+                    if m:
+                        problems.append('gui/lang/%s.po: %r, where the window says %s: %r' % (code, m.group(0), use, v[:80]))
+    if 'de' not in text or 'es' not in text:
+        return problems
+
+    def label(s):
+        return re.sub(r'(\.\.\.|…)$', '', s.replace('&', '').split('\t')[0]).strip()
+
+    called = {}
+    for msgid, e in text['de'].items():
+        if msgid in text['es']:
+            called.setdefault(label(e.msgstr.get(0, '')), set()).add(label(text['es'][msgid].msgstr.get(0, '')))
+    for msgid, e in text['de'].items():
+        es = text['es'].get(msgid)
+        for k in e.msgstr if es else ():
+            for name in re.findall('„([^“%]*)“', e.msgstr[k]):
+                want = called.get(label(name))
+                if want and not any('"%s' % w in es.msgstr.get(k, '') for w in want):
+                    problems.append('gui/lang/es.po: %r is not in quotes in %r' % (sorted(want)[0], es.msgstr.get(k, '')[:80]))
+    return problems
 
 
 def main(argv):

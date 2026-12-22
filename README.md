@@ -441,7 +441,8 @@ READ ME.txt that it writes (they name the English menus, and in German
 **Datei** for File and **Wiederherstellung** for the Restore tab, in
 Spanish **Archivo** and **Restaurar**); and the installer. The recovery
 sheet that the window app prints, and the READ ME.txt it puts on a drive,
-are in the window's language as far as its translation goes; a READ ME.txt
+are in the window's language as far as its translation goes, the sheet with
+that language's dates and thousands separators too; a READ ME.txt
 already on a drive is never written over, so it keeps the language it was
 first written in. To add or correct a language, see `gui/lang/` and
 `tools/lang.py`.
@@ -2540,7 +2541,10 @@ backups or checks on plug-in, or reminders.
 - Every piece of text the window shows goes through `T()` (or `TN()` for
   text with a count, `N_()` in a table that `T()` is applied to when
   shown). After changing any, run `python3 tools/lang.py update` and
-  translate what it marks missing; CI runs `tools/lang.py check`. A
+  translate what it marks missing; CI runs `tools/lang.py check`. It
+  also fails when an engine message or its cause has no pattern in the
+  window, when Spanish does not quote a button or tab that German quotes,
+  and on a second word for one thing (`ONE_WORD`). A
   translation must keep the English %-codes in the same order.
 - Write user-facing text (menus, dialogs, this README) in plain language,
   no jargon; the user of the app is not a developer. Say "back up", not

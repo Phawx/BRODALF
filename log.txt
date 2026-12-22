@@ -1,0 +1,481 @@
+[  20.1] === STEP wizard: nested folders, a whole drive
+windows: [('BRODALF', 'BrodalfMain')]
+  FILE DIALOG 'Choose a folder to back up (a backup root).' proposed: [''] button: ['Choose this folder']
+[  31.0] shot 001-added-Taxes
+  DIALOG [#32770] 'New database: what to back up'
+    Static #1090: 'Choose the folders to back up: these are your backup roots. BRODALF keeps track of every file and folder inside each one. You can add more later. Next you choose where to keep the database file.'
+    Button #1092: 'Add a folder...'
+    Button(grey) #1093: 'Remove'
+    Button #1: 'Next...'
+    Button #2: 'Cancel'
+  FILE DIALOG 'Choose a folder to back up (a backup root).' proposed: [''] button: ['Choose this folder']
+[  36.2] shot 002-added-Documents
+  DIALOG [#32770] 'BRODALF'
+    Button #0: 'Back up all of it'
+    Button #0: 'Cancel'
+    <Text> 'Back up all of C:\\Users\\runneradmin\\Documents instead?'
+    <Text> 'It holds a folder that is in the list already:\nC:\\Users\\runneradmin\\Documents\\Taxes\n\nA folder can be in only one backup root, so that one comes off the list.'
+    <Button> 'Back up all of it'
+    <Button> 'Cancel'
+    <Button> 'Close'
+  DIALOG [#32770] 'New database: what to back up'
+    Static #1090: 'Choose the folders to back up: these are your backup roots. BRODALF keeps track of every file and folder inside each one. You can add more later. Next you choose where to keep the database file.'
+    Button #1092: 'Add a folder...'
+    Button(grey) #1093: 'Remove'
+    Button #1: 'Next...'
+    Button #2: 'Cancel'
+[  37.3] shot 003-nested-after
+  DIALOG [#32770] 'New database: what to back up'
+    Static #1090: 'Choose the folders to back up: these are your backup roots. BRODALF keeps track of every file and folder inside each one. You can add more later. Next you choose where to keep the database file.'
+    Button #1092: 'Add a folder...'
+    Button(grey) #1093: 'Remove'
+    Button #1: 'Next...'
+    Button #2: 'Cancel'
+  FILE DIALOG 'Choose a folder to back up (a backup root).' proposed: [''] button: ['Choose this folder']
+[  42.5] shot 004-added-Documents
+  DIALOG [#32770] 'New database: what to back up'
+    Static #1090: 'Choose the folders to back up: these are your backup roots. BRODALF keeps track of every file and folder inside each one. You can add more later. Next you choose where to keep the database file.'
+    Button #1092: 'Add a folder...'
+    Button(grey) #1093: 'Remove'
+    Button #1: 'Next...'
+    Button #2: 'Cancel'
+LB ['C:\\Users\\runneradmin\\Documents']
+[  42.5] === STEP wizard next
+  FILE DIALOG 'Choose a folder to back up (a backup root).' proposed: [''] button: ['Choose this folder']
+[  48.8] shot 005-added-Documents
+  DIALOG [#32770] 'New database: what to back up'
+    Static #1090: 'Choose the folders to back up: these are your backup roots. BRODALF keeps track of every file and folder inside each one. You can add more later. Next you choose where to keep the database file.'
+    Button #1092: 'Add a folder...'
+    Button(grey) #1093: 'Remove'
+    Button #1: 'Next...'
+    Button #2: 'Cancel'
+  FILE DIALOG 'Choose a folder to back up (a backup root).' proposed: [''] button: ['Choose this folder']
+[  54.0] shot 006-added-Pictures
+  DIALOG [#32770] 'New database: what to back up'
+    Static #1090: 'Choose the folders to back up: these are your backup roots. BRODALF keeps track of every file and folder inside each one. You can add more later. Next you choose where to keep the database file.'
+    Button #1092: 'Add a folder...'
+    Button(grey) #1093: 'Remove'
+    Button #1: 'Next...'
+    Button #2: 'Cancel'
+  FILE DIALOG 'Choose where to keep the new database file' proposed: ['My backups'] button: ['&Save']
+[  62.5] shot 007-wizard-done
+  MAIN Home.brodalf - BRODALF
+    Button #107: '&Scan now'
+    Button #108: '&Back up...'
+    Button #109: '&Check drive...'
+    Button #110: '&Restore...'
+    Button #112: '&Drives...'
+    Button #111: 'Settin&gs...'
+    Button #113: 'Files at ris&k (223)...'
+    Button #125: 'Set up a drive...'
+    Button #200: 'Add backup root...'
+    Button #201: 'Star it'
+    Button #202: 'Encrypt it...'
+    Button #205: 'What to leave out...'
+    Button #212: 'More ▾'
+    Edit #130: 'C:\\Users\\runneradmin\\Documents'
+    LIST #129 5 rows
+      Name | Status | Copies on | Date modified | Type | Size
+      Letters | Not backed up |  |  | File folder | 
+      Taxes | Not backed up |  |  | File folder | 
+      Visual Studio 18 |  |  |  | File folder | 
+      Budget 2026.xlsx | Not backed up |  | 12/22/2026 3:58 PM | XLSX File | 78 KB
+      Notes.txt | Not backed up |  | 7/20/2026 7:20 AM | Text Document | 6 bytes
+    Static #131: '5 items'
+    LIST #104 6 rows
+       | 
+      Documents | 
+      State | Not backed up yet.
+      Files | 0 of 162 have a copy on a plugged-in
+       | drive
+      Backed up | 0 of 162 files have a copy of their
+       | newest version
+    Button #128: 'Hide the log'
+    Edit #102: '3:59:08 PM   New database. Scanning your backup roots for the first time. Nothing is backed up until you press Back up.\r\n3:59:09 PM   No backup drive is plugged in.\r\n3:59:09 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n3:59:09 PM   Skipped a link: My Music\r\n3:59:09 PM   Skipped a link: My Pictures\r\n3:59:09 PM   Skipped a link: My Videos\r\n3:59:09 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n3:59:09 PM   Scan done: 223 files. Since the last scan: 223 new, 0 changed, 0 moved or renamed, 0 deleted; 150 MB read. 2 files were left out by the skip lists.\r\n'
+    msctls_statusbar32 #103: 'Database: Home.brodalf'
+[  62.5] === STEP big button Set up a drive: choose D: (Temp)
+[  62.8] BIG Set up a drive...
+     menu| Choose a drive to back up to: (grey)
+     menu| Temp (D:)  -  220 GB free of 220 GB 
+     menu|  (grey)
+     menu| Other folder... 
+[  64.1] shot 008-setup-menu
+[  67.3] shot 009-setup-D
+  DIALOG [#32770] 'Name this drive'
+    Static #1002: 'Give the drive a name you will recognise on its label, like "Blue WD 4TB".'
+    Edit #1001: 'Temp'
+    Button #1003: 'Encrypt the files on this drive (needs a passphrase)'
+    Button(grey) #1006: 'Also hide the names of the files and folders on it'
+    Static #1007: 'Neither choice can be changed later for this drive.'
+    Button #1: 'Set up drive'
+    Button #2: 'Cancel'
+[  70.5] shot 010-setup-D0
+  DIALOG [#32770] 'BRODALF'
+    Button #0: 'Back up now'
+    Button #0: 'Test it first'
+    Button #0: 'Cancel'
+    <Image> 'MainInstructionIcon'
+    <Text> 'Back up to Temp (D:\\) now, or test it first? If it holds less than it says, the test can overwrite the files already on it.'
+    <Text> 'Some drives say they are bigger than they are and lose what goes past their real size. The test fills the 220 GB free on the drive, less what BRODALF keeps free there, and reads it back, which takes hours on a big drive.'
+    <Button> 'Back up now'
+    <Button> 'Test it first'
+    <Button> 'Cancel'
+    <Button> 'Close'
+[  73.8] shot 011-setup-D1
+[  76.0] shot 012-setup-D-done
+  MAIN Home.brodalf - BRODALF
+    Button #107: '&Scan now'
+    Button #108: '&Back up...'
+    Button #109: '&Check drive...'
+    Button #110: '&Restore...'
+    Button #112: '&Drives...'
+    Button #111: 'Settin&gs...'
+    Button #113: 'Files at ris&k (223)...'
+    Button #125: 'Set up another drive...'
+    Button #200: 'Add backup root...'
+    Button #201: 'Star it'
+    Button #202: 'Encrypt it...'
+    Button #205: 'What to leave out...'
+    Button #212: 'More ▾'
+    Edit #130: 'C:\\Users\\runneradmin\\Documents'
+    LIST #129 5 rows
+      Name | Status | Copies on | Date modified | Type | Size
+      Letters | 120 of 120 on a plugged-in drive | Temp |  | File folder | 
+      Taxes | 40 of 40 on a plugged-in drive | Temp |  | File folder | 
+      Visual Studio 18 |  |  |  | File folder | 
+      Budget 2026.xlsx |  | Temp | 12/22/2026 3:58 PM | XLSX File | 78 KB
+      Notes.txt |  | Temp | 7/20/2026 7:20 AM | Text Document | 6 bytes
+    Static #131: '5 items'
+    LIST #104 9 rows
+       | 
+      Documents | 
+      State | Backed up: a good copy is on a drive
+       | that is plugged in.
+      Files | 162 of 162 have a copy on a
+       | plugged-in drive
+      Backed up | 162 of 162 files have a copy of their
+       | newest version
+      Copies on | Temp
+      Plugged in | Temp
+    Button #121: 'Check what was just &written'
+    Button #126: 'Eject Temp'
+    Button #128: 'Hide the log'
+    Edit #102: '3:59:08 PM   New database. Scanning your backup roots for the first time. Nothing is backed up until you press Back up.\r\n3:59:09 PM   No backup drive is plugged in.\r\n3:59:09 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n3:59:09 PM   Skipped a link: My Music\r\n3:59:09 PM   Skipped a link: My Pictures\r\n3:59:09 PM   Skipped a link: My Videos\r\n3:59:09 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n3:59:09 PM   Scan done: 223 files. Since the last scan: 223 new, 0 changed, 0 moved or renamed, 0 deleted; 150 MB read. 2 files were left out by the skip lists.\r\n3:59:23 PM   Backup to Temp done: 223 files copied (150 MB), 0 already there, 0 failed.\r\n'
+    msctls_statusbar32 #103: 'Database: Home.brodalf'
+[  77.6] shot 013-D-local
+  MAIN Home.brodalf - BRODALF
+    Button #107: '&Scan now'
+    Button #108: '&Back up...'
+    Button #109: '&Check drive...'
+    Button #110: '&Restore...'
+    Button #112: '&Drives...'
+    Button #111: 'Settin&gs...'
+    Button #113: 'Files at ris&k (223)...'
+    Button #125: 'Set up another drive...'
+    Button #222: 'Set up a drive...'
+    Button #223: 'Check every copy'
+    Button #225: 'Back up to it'
+    Button #236: 'More ▾'
+    LIST #237 1 rows
+      Drive | State | Copies on it | Space | Health | Last checked
+      Temp | Up to date | 223 copies · 150 MB | 220 GB free of 220 GB | Good, 72 °C · 0% worn | Never, Copies not read back yet
+    Edit #238: 'Temp\r\n    Plugged in now at D:\\\r\n    Holds 150 MB of copies; 223 not checked yet (the oldest written 12/22/2026 3:59 PM)\r\n    Set up 12/22/2026 3:59 PM, 223 copies recorded\r\n\r\nWhere it stands\r\n    223 files as they are now (150 MB)\r\n    Last backup 12/22/2026 3:59 PM: finished, 223 files copied\r\n    223 copies were never checked since they were written (Check drive...)\r\n    Database copy on it: version 5, written 12/22/2026 3:59 PM\r\n    Database copies: 1 (46 KB; one more at each backup, none is ever removed)\r\n    BRODALF\'s other files: 9.2 MB: the lists beside the database copies, the program and READ ME.txt\r\n\r\nDisk: Microsoft NVMe Direct Disk v2, 220 GB, NVMe\r\nSerial number A526_84A8_E5A0_D25D_AA41_7357_2BCF_DE5E., firmware NVMDV002\r\nVolume "Temp" (NTFS, serial 44E7-B325)\r\nHealth: good, 72 °C, 0 hours powered on, 0 power cycles, 0% worn\r\nRead from the drive 12/22/2026 3:59 PM\r\n220 GB free of 220 GB when last seen\r\n'
+    Button #121: 'Check what was just &written'
+    Button #126: 'Eject Temp'
+    Button #128: 'Hide the log'
+    Edit #102: '3:59:08 PM   New database. Scanning your backup roots for the first time. Nothing is backed up until you press Back up.\r\n3:59:09 PM   No backup drive is plugged in.\r\n3:59:09 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n3:59:09 PM   Skipped a link: My Music\r\n3:59:09 PM   Skipped a link: My Pictures\r\n3:59:09 PM   Skipped a link: My Videos\r\n3:59:09 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n3:59:09 PM   Scan done: 223 files. Since the last scan: 223 new, 0 changed, 0 moved or renamed, 0 deleted; 150 MB read. 2 files were left out by the skip lists.\r\n3:59:23 PM   Backup to Temp done: 223 files copied (150 MB), 0 already there, 0 failed.\r\n'
+    msctls_statusbar32 #103: 'Database: Home.brodalf'
+
+DiskNumber DriveLetter         Size
+---------- -----------         ----
+         1                 16759808
+         1           D 236205375488
+         0                 16777216
+         0                103809024
+         0           C 160939621888
+
+
+
+[  99.5] === STEP red via question, then name clash
+[ 118.6] shot 014-red-ok
+  MAIN Home.brodalf - BRODALF
+    Button #107: '&Scan now'
+    Button #108: '&Back up...'
+    Button #109: '&Check drive...'
+    Button #110: '&Restore...'
+    Button #112: '&Drives...'
+    Button #111: 'Settin&gs...'
+    Button #113: 'Files at ris&k (none)...'
+    Button #125: 'Check Backup'
+    Button #222: 'Set up a drive...'
+    Button #223: 'Check every copy'
+    Button #225: 'Back up to it'
+    Button #236: 'More ▾'
+    LIST #237 2 rows
+      Drive | State | Copies on it | Space | Health | Last checked
+      Backup | Up to date | 223 copies · 150 MB | 1.1 GB free of 1.3 GB | Not reported | Never, Copies not read back yet
+      Temp | Up to date | 223 copies · 150 MB | 220 GB free of 220 GB | Good, 72 °C · 0% worn | Never, Copies not read back yet
+    Edit #238: 'Temp\r\n    Plugged in now at D:\\\r\n    Holds 150 MB of copies; 223 not checked yet (the oldest written 12/22/2026 3:59 PM)\r\n    Set up 12/22/2026 3:59 PM, 223 copies recorded\r\n\r\nWhere it stands\r\n    223 files as they are now (150 MB)\r\n    Last backup 12/22/2026 3:59 PM: finished, 223 files copied\r\n    223 copies were never checked since they were written (Check drive...)\r\n    Database copy on it: version 5, written 12/22/2026 3:59 PM\r\n    Database copies: 1 (46 KB; one more at each backup, none is ever removed)\r\n    BRODALF\'s other files: 9.2 MB: the lists beside the database copies, the program and READ ME.txt\r\n\r\nDisk: Microsoft NVMe Direct Disk v2, 220 GB, NVMe\r\nSerial number A526_84A8_E5A0_D25D_AA41_7357_2BCF_DE5E., firmware NVMDV002\r\nVolume "Temp" (NTFS, serial 44E7-B325)\r\nHealth: good, 72 °C, 0 hours powered on, 0 power cycles, 0% worn\r\nRead from the drive 12/22/2026 3:59 PM\r\n220 GB free of 220 GB when last seen\r\n'
+    Button #121: 'Check what was just &written'
+    Button #128: 'Hide the log'
+    Edit #102: '3:59:08 PM   New database. Scanning your backup roots for the first time. Nothing is backed up until you press Back up.\r\n3:59:09 PM   No backup drive is plugged in.\r\n3:59:09 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n3:59:09 PM   Skipped a link: My Music\r\n3:59:09 PM   Skipped a link: My Pictures\r\n3:59:09 PM   Skipped a link: My Videos\r\n3:59:09 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n3:59:09 PM   Scan done: 223 files. Since the last scan: 223 new, 0 changed, 0 moved or renamed, 0 deleted; 150 MB read. 2 files were left out by the skip lists.\r\n3:59:23 PM   Backup to Temp done: 223 files copied (150 MB), 0 already there, 0 failed.\r\n3:59:56 PM   1 backup drive is plugged in.  (×3)\r\n4:00:08 PM   Backup to Backup done: 223 files copied (150 MB), 0 already there, 0 failed.\r\n'
+    msctls_statusbar32 #103: 'Database: Home.brodalf'
+[ 125.8] shot 015-second-same-label
+  DIALOG [#32770] 'BRODALF'
+    Button #0: 'Set it up as a backup drive'
+    Button #0: 'Not now'
+    Button #0: 'Never ask about this drive'
+    <Text> 'Use this drive for backups?'
+    <Text> 'Backup (Y:\\) holds 1.3 GB, of which 160 KB is used. It is not one of your backup drives.'
+    <Button> 'Set it up as a backup drive'
+    <Button> 'Not now'
+    <Button> 'Never ask about this drive'
+    <Button> 'Close'
+[ 129.0] shot 016-clash-name
+  DIALOG [#32770] 'Name this drive'
+    Static #1002: 'Give the drive a name you will recognise on its label, like "Blue WD 4TB".'
+    Edit #1001: 'Backup'
+    Button #1003: 'Encrypt the files on this drive (needs a passphrase)'
+    Button(grey) #1006: 'Also hide the names of the files and folders on it'
+    Static #1007: 'Neither choice can be changed later for this drive.'
+    Button #1: 'Set up drive'
+    Button #2: 'Cancel'
+[ 132.2] shot 017-clash
+  DIALOG [#32770] 'BRODALF'
+    Button #0: 'OK'
+    <Image> 'MainInstructionIcon'
+    <Text> 'Another drive or extra place is already called "Backup". Give this one another name.'
+    <Button> 'OK'
+    <Button> 'Close'
+[ 137.7] shot 018-clash-done
+  MAIN Home.brodalf - BRODALF
+    Button #107: '&Scan now'
+    Button #108: '&Back up...'
+    Button #109: '&Check drive...'
+    Button #110: '&Restore...'
+    Button #112: '&Drives...'
+    Button #111: 'Settin&gs...'
+    Button #113: 'Files at ris&k (none)...'
+    Button #125: 'Check Backup'
+    Button #222: 'Set up a drive...'
+    Button #223: 'Check every copy'
+    Button #225: 'Back up to it'
+    Button #236: 'More ▾'
+    LIST #237 2 rows
+      Drive | State | Copies on it | Space | Health | Last checked
+      Backup | Up to date | 223 copies · 150 MB | 1.1 GB free of 1.3 GB | Not reported | Never, Copies not read back yet
+      Temp | Up to date | 223 copies · 150 MB | 220 GB free of 220 GB | Good, 72 °C · 0% worn | Never, Copies not read back yet
+    Edit #238: 'Temp\r\n    Plugged in now at D:\\\r\n    Holds 150 MB of copies; 223 not checked yet (the oldest written 12/22/2026 3:59 PM)\r\n    Set up 12/22/2026 3:59 PM, 223 copies recorded\r\n\r\nWhere it stands\r\n    223 files as they are now (150 MB)\r\n    Last backup 12/22/2026 3:59 PM: finished, 223 files copied\r\n    223 copies were never checked since they were written (Check drive...)\r\n    Database copy on it: version 5, written 12/22/2026 3:59 PM\r\n    Database copies: 1 (46 KB; one more at each backup, none is ever removed)\r\n    BRODALF\'s other files: 9.2 MB: the lists beside the database copies, the program and READ ME.txt\r\n\r\nDisk: Microsoft NVMe Direct Disk v2, 220 GB, NVMe\r\nSerial number A526_84A8_E5A0_D25D_AA41_7357_2BCF_DE5E., firmware NVMDV002\r\nVolume "Temp" (NTFS, serial 44E7-B325)\r\nHealth: good, 72 °C, 0 hours powered on, 0 power cycles, 0% worn\r\nRead from the drive 12/22/2026 3:59 PM\r\n220 GB free of 220 GB when last seen\r\n'
+    Button #128: 'Hide the log'
+    Edit #102: '3:59:08 PM   New database. Scanning your backup roots for the first time. Nothing is backed up until you press Back up.\r\n3:59:09 PM   No backup drive is plugged in.\r\n3:59:09 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n3:59:09 PM   Skipped a link: My Music\r\n3:59:09 PM   Skipped a link: My Pictures\r\n3:59:09 PM   Skipped a link: My Videos\r\n3:59:09 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n3:59:09 PM   Scan done: 223 files. Since the last scan: 223 new, 0 changed, 0 moved or renamed, 0 deleted; 150 MB read. 2 files were left out by the skip lists.\r\n3:59:23 PM   Backup to Temp done: 223 files copied (150 MB), 0 already there, 0 failed.\r\n3:59:56 PM   1 backup drive is plugged in.  (×3)\r\n4:00:08 PM   Backup to Backup done: 223 files copied (150 MB), 0 already there, 0 failed.\r\n4:00:14 PM   2 backup drives are plugged in.\r\n'
+    msctls_statusbar32 #103: 'Database: Home.brodalf'
+[ 138.1] BYTES on first Backup: 0 source files not there []
+[ 138.4] BYTES on second Backup: 284 source files not there ['C:\\Users\\runneradmin\\Documents\\Budget 2026.xlsx', 'C:\\Users\\runneradmin\\Documents\\Notes.txt', 'C:\\Users\\runneradmin\\Documents\\Letters\\letter 000.txt', 'C:\\Users\\runneradmin\\Documents\\Letters\\letter 001.txt', 'C:\\Users\\runneradmin\\Documents\\Letters\\letter 002.txt', 'C:\\Users\\runneradmin\\Documents\\Letters\\letter 003.txt']
+[ 138.4] === STEP timezone
+    LIST #129 5 rows
+      Name | Status | Copies on | Date modified | Type | Size
+      Letters | 120 of 120 on a plugged-in drive | Backup, Temp |  | File folder | 
+      Taxes | 40 of 40 on a plugged-in drive | Backup, Temp |  | File folder | 
+      Visual Studio 18 |  |  |  | File folder | 
+      Budget 2026.xlsx |  | Backup, Temp | 12/22/2026 3:58 PM | XLSX File | 78 KB
+      Notes.txt |  | Backup, Temp | 7/20/2026 7:20 AM | Text Document | 6 bytes
+7/20/2026 8:20:00 AM
+
+[ 152.3] shot 019-tz
+[ 152.3] === STEP left open: big button after 2 days, unscanned files
+
+[172955.7] DAY 2
+[172960.8] shot 020-left-open
+[172961.1] BIG Back up to Backup
+[172967.7] shot 021-left-open-done1
+  MAIN Home.brodalf - BRODALF
+    Button #107: '&Scan now'
+    Button #108: '&Back up...'
+    Button #109: '&Check drive...'
+    Button #110: '&Restore...'
+    Button #112: '&Drives...'
+    Button #111: 'Settin&gs...'
+    Button #113: 'Files at ris&k (1)...'
+    Button #125: 'Back up to Temp'
+    Button #200: 'Add backup root...'
+    Button #201: 'Star it'
+    Button #202: 'Encrypt it...'
+    Button #205: 'What to leave out...'
+    Button #212: 'More ▾'
+    Edit #130: 'C:\\Users\\runneradmin\\Documents'
+    LIST #129 6 rows
+      Name | Status | Copies on | Date modified | Type | Size
+      Letters | 120 of 120 on a plugged-in drive | Backup, Temp |  | File folder | 
+      Taxes | 40 of 40 on a plugged-in drive | Backup, Temp |  | File folder | 
+      Visual Studio 18 |  |  |  | File folder | 
+      a.txt |  | Backup | 12/22/2026 4:00 PM | Text Document | 14 bytes
+      Budget 2026.xlsx |  | Backup, Temp | 12/22/2026 3:58 PM | XLSX File | 78 KB
+      Notes.txt |  | Backup, Temp | 7/20/2026 7:20 AM | Text Document | 6 bytes
+    Static #131: '6 items'
+    LIST #104 9 rows
+       | 
+      Documents | 
+      State | Backed up: a good copy is on a drive
+       | that is plugged in.
+      Files | 163 of 163 have a copy on a
+       | plugged-in drive
+      Backed up | 163 of 163 files have a copy of their
+       | newest version
+      Copies on | Backup, Temp
+      Plugged in | Backup, Temp
+    Button #121: 'Check what was just &written'
+    Button #128: 'Hide the log'
+    Edit #102: '3:59:08 PM   New database. Scanning your backup roots for the first time. Nothing is backed up until you press Back up.\r\n3:59:09 PM   No backup drive is plugged in.\r\n3:59:09 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n3:59:09 PM   Skipped a link: My Music\r\n3:59:09 PM   Skipped a link: My Pictures\r\n3:59:09 PM   Skipped a link: My Videos\r\n3:59:09 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n3:59:09 PM   Scan done: 223 files. Since the last scan: 223 new, 0 changed, 0 moved or renamed, 0 deleted; 150 MB read. 2 files were left out by the skip lists.\r\n3:59:23 PM   Backup to Temp done: 223 files copied (150 MB), 0 already there, 0 failed.\r\n3:59:56 PM   1 backup drive is plugged in.  (×3)\r\n4:00:08 PM   Backup to Backup done: 223 files copied (150 MB), 0 already there, 0 failed.\r\n4:00:14 PM   2 backup drives are plugged in.\r\n4:00:44 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n4:00:44 PM   Skipped a link: My Music\r\n4:00:44 PM   Skipped a link: My Pictures\r\n4:00:44 PM   Skipped a link: My Videos\r\n4:00:44 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n4:00:44 PM   Scan done: 224 files. Since the last scan: 1 new, 0 changed, 0 moved or renamed, 0 deleted; 14 bytes read. 2 files were left out by the skip lists.\r\n4:00:57 PM   Backup to Backup done: 1 file copied (14 bytes), 0 already there, 0 failed.\r\n'
+    msctls_statusbar32 #103: 'Database: Home.brodalf'
+[172968.0] BIG Back up to Temp
+[172975.1] shot 022-left-open-done2
+  MAIN Home.brodalf - BRODALF
+    Button #107: '&Scan now'
+    Button #108: '&Back up...'
+    Button #109: '&Check drive...'
+    Button #110: '&Restore...'
+    Button #112: '&Drives...'
+    Button #111: 'Settin&gs...'
+    Button #113: 'Files at ris&k (none)...'
+    Button #125: 'Check Backup'
+    Button #200: 'Add backup root...'
+    Button #201: 'Star it'
+    Button #202: 'Encrypt it...'
+    Button #205: 'What to leave out...'
+    Button #212: 'More ▾'
+    Edit #130: 'C:\\Users\\runneradmin\\Documents'
+    LIST #129 6 rows
+      Name | Status | Copies on | Date modified | Type | Size
+      Letters | 120 of 120 on a plugged-in drive | Backup, Temp |  | File folder | 
+      Taxes | 40 of 40 on a plugged-in drive | Backup, Temp |  | File folder | 
+      Visual Studio 18 |  |  |  | File folder | 
+      a.txt |  | Backup, Temp | 12/22/2026 4:00 PM | Text Document | 14 bytes
+      Budget 2026.xlsx |  | Backup, Temp | 12/22/2026 3:58 PM | XLSX File | 78 KB
+      Notes.txt |  | Backup, Temp | 7/20/2026 7:20 AM | Text Document | 6 bytes
+    Static #131: '6 items'
+    LIST #104 9 rows
+       | 
+      Documents | 
+      State | Backed up: a good copy is on a drive
+       | that is plugged in.
+      Files | 163 of 163 have a copy on a
+       | plugged-in drive
+      Backed up | 163 of 163 files have a copy of their
+       | newest version
+      Copies on | Backup, Temp
+      Plugged in | Backup, Temp
+    Button #121: 'Check what was just &written'
+    Button #126: 'Eject Temp'
+    Button #128: 'Hide the log'
+    Edit #102: '3:59:08 PM   New database. Scanning your backup roots for the first time. Nothing is backed up until you press Back up.\r\n3:59:09 PM   No backup drive is plugged in.\r\n3:59:09 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n3:59:09 PM   Skipped a link: My Music\r\n3:59:09 PM   Skipped a link: My Pictures\r\n3:59:09 PM   Skipped a link: My Videos\r\n3:59:09 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n3:59:09 PM   Scan done: 223 files. Since the last scan: 223 new, 0 changed, 0 moved or renamed, 0 deleted; 150 MB read. 2 files were left out by the skip lists.\r\n3:59:23 PM   Backup to Temp done: 223 files copied (150 MB), 0 already there, 0 failed.\r\n3:59:56 PM   1 backup drive is plugged in.  (×3)\r\n4:00:08 PM   Backup to Backup done: 223 files copied (150 MB), 0 already there, 0 failed.\r\n4:00:14 PM   2 backup drives are plugged in.\r\n4:00:44 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n4:00:44 PM   Skipped a link: My Music\r\n4:00:44 PM   Skipped a link: My Pictures\r\n4:00:44 PM   Skipped a link: My Videos\r\n4:00:44 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n4:00:44 PM   Scan done: 224 files. Since the last scan: 1 new, 0 changed, 0 moved or renamed, 0 deleted; 14 bytes read. 2 files were left out by the skip lists.\r\n4:00:57 PM   Backup to Backup done: 1 file copied (14 bytes), 0 already there, 0 failed.\r\n4:01:04 PM   Backup to Temp done: 1 file copied (14 bytes), 0 already there, 0 failed.\r\n'
+    msctls_statusbar32 #103: 'Database: Home.brodalf'
+[172975.6] BYTES on first: 2 source files not there ['C:\\Users\\runneradmin\\Documents\\Budget 2026.xlsx', 'C:\\Users\\runneradmin\\Documents\\written later.docx']
+[172975.9] BYTES on second: 286 source files not there ['C:\\Users\\runneradmin\\Documents\\a.txt', 'C:\\Users\\runneradmin\\Documents\\Budget 2026.xlsx', 'C:\\Users\\runneradmin\\Documents\\Notes.txt', 'C:\\Users\\runneradmin\\Documents\\written later.docx', 'C:\\Users\\runneradmin\\Documents\\Letters\\letter 000.txt', 'C:\\Users\\runneradmin\\Documents\\Letters\\letter 001.txt']
+[172977.6] shot 023-left-open-local
+LOG Temp
+    Plugged in now at D:\
+    Holds 150 MB of copies; 224 not checked yet (the oldest written 12/22/2026 3:59 PM)
+    Set up 12/22/2026 3:59 PM, 224 copies recorded
+
+Where it stands
+    224 files as they are now (150 MB)
+    Last backup 12/24/2026 4:01 PM: finished, 1 file copied
+    224 copies were never checked since they were written (Check drive...)
+    Database copy on it: version 10, written 12/24/2026 4:01 PM
+    Database copies: 2 (103 KB; one more at each backup, none is ever removed)
+    BRODALF's other files: 9.3 MB: the lists beside the database copies, the program and READ ME.txt
+
+Disk: Microsoft NVMe Direct Disk v2, 220 GB, NVMe
+Serial number A526_84A8_E5A0_D25D_AA41_7357_2BCF_DE5E., firmware NVMDV002
+Volume "Temp" (NTFS, serial 44E7-B325)
+Health: good, 72 °C, 0 hours powered on, 0 power cycles, 0% worn
+Read from the drive 12/22/2026 3:59 PM
+220 GB free of 220 GB when last seen
+
+[172980.8] shot 024-every-stale
+[172982.9] === STEP wipe one and plug again
+
+DriveLetter FriendlyName FileSystemType DriveType HealthStatus OperationalStatus SizeRemaining    Size
+----------- ------------ -------------- --------- ------------ ----------------- -------------    ----
+Y           Backup       exFAT          Fixed     Healthy      OK                      1.27 GB 1.27 GB
+
+
+
+[173024.3] shot 025-wiped
+  DIALOG [#32770] 'BRODALF'
+    Button #0: 'Set it up as a backup drive'
+    Button #0: 'Not now'
+    Button #0: 'Never ask about this drive'
+    <Text> 'Use this drive for backups?'
+    <Text> 'Backup (Y:\\) holds 1.3 GB, of which 160 KB is used. It is not one of your backup drives.'
+    <Button> 'Set it up as a backup drive'
+    <Button> 'Not now'
+    <Button> 'Never ask about this drive'
+    <Button> 'Close'
+  MAIN Home.brodalf - BRODALF
+    Button(grey) #107: '&Scan now'
+    Button(grey) #108: '&Back up...'
+    Button(grey) #109: '&Check drive...'
+    Button(grey) #110: '&Restore...'
+    Button(grey) #112: '&Drives...'
+    Button(grey) #111: 'Settin&gs...'
+    Button #113: 'Files at ris&k (2)...'
+    Button #125: 'Back up to Backup'
+    Button(grey) #222: 'Set up a drive...'
+    Button(grey) #223: 'Back up to it'
+    Button(grey) #225: 'Check every copy'
+    Button #236: 'More ▾'
+    LIST #237 2 rows
+      Drive | State | Copies on it | Space | Health | Last checked
+      Backup | 2 files to back up | 224 copies · 150 MB | 1.1 GB free of 1.3 GB | Not reported | Never, Copies not read back yet
+      Temp | 2 files to back up | 224 copies · 150 MB | 220 GB free of 220 GB | Good, 72 °C · 0% worn | Never, Copies not read back yet
+    Edit #238: 'Temp\r\n    Plugged in now at D:\\\r\n    Holds 150 MB of copies; 224 not checked yet (the oldest written 12/22/2026 3:59 PM)\r\n    Set up 12/22/2026 3:59 PM, 224 copies recorded\r\n\r\nWhere it stands\r\n    223 files as they are now (150 MB)\r\n    1 changed since (80 KB): only an older version is on it\r\n    1 not on it at all (39 KB)\r\n    1 older version kept on it (78 KB)\r\n    Last backup 12/24/2026 4:01 PM: finished, 0 files copied\r\n    224 copies were never checked since they were written (Check drive...)\r\n    Database copy on it: version 12, written 12/24/2026 4:01 PM\r\n    Database copies: 3 (160 KB; one more at each backup, none is ever removed)\r\n    BRODALF\'s other files: 9.3 MB: the lists beside the database copies, the program and READ ME.txt\r\n\r\nDisk: Microsoft NVMe Direct Disk v2, 220 GB, NVMe\r\nSerial number A526_84A8_E5A0_D25D_AA41_7357_2BCF_DE5E., firmware NVMDV002\r\nVolume "Temp" (NTFS, serial 44E7-B325)\r\nHealth: good, 72 °C, 0 hours powered on, 0 power cycles, 0% worn\r\nRead from the drive 12/22/2026 3:59 PM\r\n220 GB free of 220 GB when last seen\r\n'
+    Button #128: 'Hide the log'
+    Edit #102: '3:59:08 PM   New database. Scanning your backup roots for the first time. Nothing is backed up until you press Back up.\r\n3:59:09 PM   No backup drive is plugged in.\r\n3:59:09 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n3:59:09 PM   Skipped a link: My Music\r\n3:59:09 PM   Skipped a link: My Pictures\r\n3:59:09 PM   Skipped a link: My Videos\r\n3:59:09 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n3:59:09 PM   Scan done: 223 files. Since the last scan: 223 new, 0 changed, 0 moved or renamed, 0 deleted; 150 MB read. 2 files were left out by the skip lists.\r\n3:59:23 PM   Backup to Temp done: 223 files copied (150 MB), 0 already there, 0 failed.\r\n3:59:56 PM   1 backup drive is plugged in.  (×3)\r\n4:00:08 PM   Backup to Backup done: 223 files copied (150 MB), 0 already there, 0 failed.\r\n4:00:14 PM   2 backup drives are plugged in.\r\n4:00:44 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n4:00:44 PM   Skipped a link: My Music\r\n4:00:44 PM   Skipped a link: My Pictures\r\n4:00:44 PM   Skipped a link: My Videos\r\n4:00:44 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n4:00:44 PM   Scan done: 224 files. Since the last scan: 1 new, 0 changed, 0 moved or renamed, 0 deleted; 14 bytes read. 2 files were left out by the skip lists.\r\n4:00:57 PM   Backup to Backup done: 1 file copied (14 bytes), 0 already there, 0 failed.\r\n4:01:04 PM   Backup to Temp done: 1 file copied (14 bytes), 0 already there, 0 failed.\r\n4:01:09 PM   Backing up to Backu
+    msctls_statusbar32 #103: 'Database: Home.brodalf'
+[173024.5] shot 026-wiped-q
+  DIALOG [#32770] 'BRODALF'
+    Button #0: 'Set it up as a backup drive'
+    Button #0: 'Not now'
+    Button #0: 'Never ask about this drive'
+    <Text> 'Use this drive for backups?'
+    <Text> 'Backup (Y:\\) holds 1.3 GB, of which 160 KB is used. It is not one of your backup drives.'
+    <Button> 'Set it up as a backup drive'
+    <Button> 'Not now'
+    <Button> 'Never ask about this drive'
+    <Button> 'Close'
+[173027.1] shot 027-wiped-q2
+[173029.2] shot 028-wiped-after
+  MAIN Home.brodalf - BRODALF
+    Button #107: '&Scan now'
+    Button #108: '&Back up...'
+    Button #109: '&Check drive...'
+    Button #110: '&Restore...'
+    Button #112: '&Drives...'
+    Button #111: 'Settin&gs...'
+    Button #113: 'Files at ris&k (2)...'
+    Button #125: 'Back up to Backup'
+    Button #222: 'Set up a drive...'
+    Button #223: 'Back up to it'
+    Button #225: 'Check every copy'
+    Button #236: 'More ▾'
+    LIST #237 2 rows
+      Drive | State | Copies on it | Space | Health | Last checked
+      Backup | 2 files to back up | 224 copies · 150 MB | 1.1 GB free of 1.3 GB | Not reported | Never, Copies not read back yet
+      Temp | 2 files to back up | 224 copies · 150 MB | 220 GB free of 220 GB | Good, 72 °C · 0% worn | Never, Copies not read back yet
+    Edit #238: 'Temp\r\n    Plugged in now at D:\\\r\n    Holds 150 MB of copies; 224 not checked yet (the oldest written 12/22/2026 3:59 PM)\r\n    Set up 12/22/2026 3:59 PM, 224 copies recorded\r\n\r\nWhere it stands\r\n    223 files as they are now (150 MB)\r\n    1 changed since (80 KB): only an older version is on it\r\n    1 not on it at all (39 KB)\r\n    1 older version kept on it (78 KB)\r\n    Last backup 12/24/2026 4:01 PM: finished, 0 files copied\r\n    224 copies were never checked since they were written (Check drive...)\r\n    Database copy on it: version 12, written 12/24/2026 4:01 PM\r\n    Database copies: 3 (160 KB; one more at each backup, none is ever removed)\r\n    BRODALF\'s other files: 9.3 MB: the lists beside the database copies, the program and READ ME.txt\r\n\r\nDisk: Microsoft NVMe Direct Disk v2, 220 GB, NVMe\r\nSerial number A526_84A8_E5A0_D25D_AA41_7357_2BCF_DE5E., firmware NVMDV002\r\nVolume "Temp" (NTFS, serial 44E7-B325)\r\nHealth: good, 72 °C, 0 hours powered on, 0 power cycles, 0% worn\r\nRead from the drive 12/22/2026 3:59 PM\r\n220 GB free of 220 GB when last seen\r\n'
+    Button #128: 'Hide the log'
+    Edit #102: '3:59:08 PM   New database. Scanning your backup roots for the first time. Nothing is backed up until you press Back up.\r\n3:59:09 PM   No backup drive is plugged in.\r\n3:59:09 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n3:59:09 PM   Skipped a link: My Music\r\n3:59:09 PM   Skipped a link: My Pictures\r\n3:59:09 PM   Skipped a link: My Videos\r\n3:59:09 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n3:59:09 PM   Scan done: 223 files. Since the last scan: 223 new, 0 changed, 0 moved or renamed, 0 deleted; 150 MB read. 2 files were left out by the skip lists.\r\n3:59:23 PM   Backup to Temp done: 223 files copied (150 MB), 0 already there, 0 failed.\r\n3:59:56 PM   1 backup drive is plugged in.  (×3)\r\n4:00:08 PM   Backup to Backup done: 223 files copied (150 MB), 0 already there, 0 failed.\r\n4:00:14 PM   2 backup drives are plugged in.\r\n4:00:44 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n4:00:44 PM   Skipped a link: My Music\r\n4:00:44 PM   Skipped a link: My Pictures\r\n4:00:44 PM   Skipped a link: My Videos\r\n4:00:44 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n4:00:44 PM   Scan done: 224 files. Since the last scan: 1 new, 0 changed, 0 moved or renamed, 0 deleted; 14 bytes read. 2 files were left out by the skip lists.\r\n4:00:57 PM   Backup to Backup done: 1 file copied (14 bytes), 0 already there, 0 failed.\r\n4:01:04 PM   Backup to Temp done: 1 file copied (14 bytes), 0 already there, 0 failed.\r\n4:01:09 PM   Backing up to Backu
+    msctls_statusbar32 #103: 'Database: Home.brodalf'
+[173029.3] === STEP second window on the same database
+[173035.4] shot 029-second-window
+  2nd: #32770 'BRODALF' ['OK']
+  2nd: BrodalfMain 'BRODALF' ['&Scan now', '&Back up...', '&Check drive...', '&Restore...', '&Drives...', 'Settin&gs...', 'Files at ris&k...', '&Open a database...', '&New database...', 'Add backup root...', 'Star it', 'Encrypt it...']
+[173035.4] === STEP small and maximised window
+[173038.6] shot 030-max-local
+[173040.2] shot 031-max-files
+[173041.9] shot 032-small-files
+[173043.6] shot 033-small-local
+[173045.3] shot 034-small-next
+
+[ 258.1] DAY 0

@@ -338,7 +338,8 @@ static int same_serial(const char *a, const char *b)
 
 /* The drive's ID turned up where it should not (media_suspect): why 1 on
  * two disks at once, 2 on a disk with another serial number than last
- * time, as when it is cloned. Its copies stop counting until a check of
+ * time, as when it is cloned, 3 on one that lacks the files copied to
+ * the drive last (note_older_disk). Its copies stop counting until a check of
  * every copy on it (bd_media_check). */
 static void note_suspect(bd_catalog *cat, int64_t media_id, int why, const char *root, const char *other_root)
 {
@@ -357,6 +358,69 @@ static void note_suspect(bd_catalog *cat, int64_t media_id, int why, const char 
     sqlite3_step(q);
     sqlite3_finalize(q);
     bd_refresh_uncounted(cat);
+}
+
+typedef struct { int64_t revision, saved_ms; } newest_seen;
+
+static int newest_seen_cb(void *ctx, const bd_catalog_copy_info *info)
+{
+    newest_seen *n = ctx;
+    n->revision = info->revision; /* newest first */
+    n->saved_ms = info->saved_ms;
+    return 1;
+}
+
+/* The disk at root is an older copy of the drive (its disk cloned, or an
+ * older image of it put back), or it lost what was written last: its newest
+ * copy of the database is from before the drive's last backup, and files
+ * copied to the drive since then are not on it. Its copies do not count
+ * until a check (critique 0.26.0, 36). A drive with nothing amiss got its
+ * copy of the database after its last files, so nothing more is looked at. */
+static void note_older_disk(bd_catalog *cat, int64_t media_id, const char *root, bd_log_fn log, void *log_ctx)
+{
+    sqlite3_stmt *q;
+    int64_t put = 0, last = 0;
+    char label[256] = "";
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT m.label, COALESCE((SELECT mc.revision FROM media_catalog mc WHERE mc.media_id=m.id),0),"
+                           " COALESCE((SELECT MAX(j.started_ms) FROM jobs j WHERE j.media_id=m.id AND j.kind='backup'),0) FROM media m"
+                           " WHERE m.id=?1 AND m.secondary=0 AND NOT EXISTS(SELECT 1 FROM media_suspect s WHERE s.media_id=m.id)",
+                           -1, &q, NULL) != SQLITE_OK)
+        return;
+    sqlite3_bind_int64(q, 1, media_id);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        snprintf(label, sizeof(label), "%s", (const char *)sqlite3_column_text(q, 0));
+        put = sqlite3_column_int64(q, 1);
+        last = sqlite3_column_int64(q, 2);
+    }
+    sqlite3_finalize(q);
+    if (!last) return;
+    char *dir = bd_media_catalog_dir(cat, root);
+    newest_seen there = {0, 0};
+    if (dir) bd_find_catalog_revisions(dir, newest_seen_cb, &there);
+    int missing = 0;
+    if (dir && (there.saved_ms < last || there.revision < put) &&
+        sqlite3_prepare_v2(cat->db,
+                           "SELECT path_on_media, stored_size FROM (SELECT path_on_media, stored_size, written_ms, state FROM copies"
+                           " WHERE media_id=?1 ORDER BY id DESC LIMIT 40) WHERE state='ok' AND written_ms>=?2",
+                           -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, media_id);
+        sqlite3_bind_int64(q, 2, there.saved_ms);
+        while (!missing && sqlite3_step(q) == SQLITE_ROW) {
+            char *p = bd_path_join(dir, (const char *)sqlite3_column_text(q, 0));
+            bd_stat_t st;
+            int rc = p ? bd_stat_ex(p, &st) : -1;
+            missing = rc == 1 || (rc == 0 && (!st.is_file || st.size != sqlite3_column_int64(q, 1)));
+            free(p);
+        }
+        sqlite3_finalize(q);
+    }
+    free(dir);
+    if (!missing) return;
+    bd_logf(log, log_ctx, "files copied to \"%s\" last are not on it, and its newest copy of the database is from before them: this is "
+                          "an older copy of the drive (cloned, or put back from an image), or it lost what was written last. Its "
+                          "copies do not count until a check of every copy on it", label);
+    note_suspect(cat, media_id, 3, root, NULL);
 }
 
 static int same_root(const char *a, const char *b);
@@ -2328,6 +2392,7 @@ bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media
      * on FAT and exFAT is a delete and then a rename, and a power cut in
      * between would leave the drive with no ID file at all. */
     read_hardware(cat, id, root, log, log_ctx);
+    note_older_disk(cat, id, root, log, log_ctx);
     /* Where it is, its free space and its health figures are readings, to
      * be taken again next time: no change that needs saving of its own.
      * One that changes what counts on it (a new disk, failing health, a

@@ -2736,9 +2736,31 @@ static void note_kind_changed(scan_ctx *c, const char *rel);
  * again, and never to reach a drive under its new name, as nothing on a
  * drive is ever deleted (critique 0.26.0, 9). So what each line the user
  * added leaves out is kept by its number on the disk (bd_file_ident), and a
- * file or folder new to the catalog with that number is it. BRODALF's own
- * default lines are for temporary files, whose new name is often the real
- * one (a finished download): those are not followed. */
+ * file or folder new to the catalog with that number is it, once nothing
+ * with that number is at its old path (else the new one is a hard link, a
+ * file of its own to the user). Only a line that says the name itself is
+ * followed. A name with a wildcard (*.wip, *.part), like BRODALF's own
+ * default lines, is for files as they are worked on, whose new name is
+ * often the real one: left out under that too, a file would never be
+ * backed up while every view says all is safe. */
+
+/* The rule says the name of what it leaves out, with no wildcard in it:
+ * /Secret/, Docs/key.txt, Private/. */
+static int names_one(const skip_rule *r)
+{
+    const char *name = strrchr(r->pat, '/');
+    return !strpbrk(name ? name + 1 : r->pat, "*?");
+}
+
+/* The first rule names_one is true of that leaves key itself out, or NULL. */
+static const skip_rule *skip_rule_naming(const skip_list *l, const char *key, int is_dir)
+{
+    for (int i = 0; i < l->n; i++) {
+        skip_list one = {&l->rules[i], 1, NULL};
+        if (names_one(&l->rules[i]) && skip_one_key(&one, key, is_dir)) return &l->rules[i];
+    }
+    return NULL;
+}
 
 static int64_t left_out_mtime(const bd_stat_t *st, int64_t made)
 {
@@ -2755,17 +2777,16 @@ static int kept_begin(scan_ctx *c)
     return 0;
 }
 
-/* rel is left out: kept, when a line the user added leaves it out itself. */
+/* rel is left out: kept, when a line the user added says its name. */
 static void keep_left_out(scan_ctx *c, const char *rel, const bd_stat_t *st)
 {
     if (!c->kept) return;
     char *fold = NULL;
     const char *key = skip_key(rel, &fold);
-    int own = 1, i = skip_rule_for(c->own_skip, key, st->is_dir);
-    const skip_rule *r = i >= 0 ? &c->own_skip->rules[i] : NULL;
-    if (!r && (i = skip_rule_for(c->skip, key, st->is_dir)) >= 0) {
+    int own = 1;
+    const skip_rule *r = skip_rule_naming(c->own_skip, key, st->is_dir);
+    if (!r && (r = skip_rule_naming(c->skip, key, st->is_dir)) != NULL) {
         own = 0;
-        r = &c->skip->rules[i];
         if (skip_has_line(DEFAULT_SKIP, r->line, r->line_len)) r = NULL;
     }
     free(fold);
@@ -2792,6 +2813,7 @@ static void keep_left_out(scan_ctx *c, const char *rel, const bd_stat_t *st)
         sqlite3_bind_int(q, 6, st->is_dir);
         sqlite3_bind_int(q, 7, own);
         sqlite3_bind_text(q, 8, r->line, (int)r->line_len, SQLITE_TRANSIENT);
+        sqlite3_bind_text(q, 9, rel, -1, SQLITE_TRANSIENT);
         int rc = sqlite3_step(q);
         sqlite3_reset(q);
         if (rc == SQLITE_ROW) return;
@@ -2829,6 +2851,23 @@ static int names_path(const char *line)
     return p[0] == '/' || p[0] == '\\' || (size_t)(slash - p) + 1 < n; /* not a name alone, as in Private/ */
 }
 
+/* Is what has this number still where it was left out: rel in root src? */
+static int still_there(bd_catalog *cat, int64_t src, const char *rel, const char *id, int64_t made)
+{
+    sqlite3_stmt *q;
+    char *path = NULL;
+    if (!rel || sqlite3_prepare_v2(cat->db, "SELECT path FROM sources WHERE id=?", -1, &q, NULL) != SQLITE_OK) return 0;
+    sqlite3_bind_int64(q, 1, src);
+    if (sqlite3_step(q) == SQLITE_ROW && sqlite3_column_text(q, 0))
+        path = bd_path_join((const char *)sqlite3_column_text(q, 0), rel);
+    sqlite3_finalize(q);
+    char now[40];
+    int64_t now_made = 0;
+    int there = path && bd_file_ident(path, now, &now_made) == 0 && strcmp(now, id) == 0 && now_made == made;
+    free(path);
+    return there;
+}
+
 /* 1 when rel, which no line leaves out and the catalog does not know, is
  * what a line left out under another name at the last scan. It is noted
  * (follow_renamed_out), and skipped with 1; with 0 it is read all the same:
@@ -2856,6 +2895,8 @@ static int renamed_left_out(scan_ctx *c, const char *rel, const bd_stat_t *st)
             if (!pk[0]) bd_text_key(rel, pk);
             if (strcmp((const char *)sqlite3_column_text(c->was_find, 4), pk) == 0) continue;
         }
+        /* Still there under its old name: this is another name of it. */
+        if (still_there(c->cat, src, (const char *)sqlite3_column_text(c->was_find, 7), id, made)) continue;
         own = sqlite3_column_int(c->was_find, 5);
         const char *l = (const char *)sqlite3_column_text(c->was_find, 6);
         char *list = own ? bd_source_skip_get(c->cat, src) : bd_skip_list_get(c->cat);
@@ -4554,11 +4595,11 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
                          " ON CONFLICT(node_id) DO UPDATE SET why=excluded.why, size=excluded.size,"
                          " found_ms=CASE WHEN version_id IS excluded.version_id THEN found_ms ELSE excluded.found_ms END,"
                          " version_id=excluded.version_id"},
-        {&c.was_find, "SELECT made_ns, mtime_ns, is_dir, source_id, path_key, own, line FROM temp.left_out_was WHERE ident=?"},
+        {&c.was_find, "SELECT made_ns, mtime_ns, is_dir, source_id, path_key, own, line, rel_path FROM temp.left_out_was WHERE ident=?"},
         {&c.kept_find, "SELECT 1 FROM left_out_items WHERE source_id=?1 AND path_key=?2 AND ident=?3 AND made_ns=?4 AND mtime_ns=?5"
-                       " AND is_dir=?6 AND own=?7 AND line=?8"},
-        {&c.kept_set, "INSERT OR REPLACE INTO left_out_items(source_id, path_key, ident, made_ns, mtime_ns, is_dir, own, line)"
-                      " VALUES(?1,?2,?3,?4,?5,?6,?7,?8)"},
+                       " AND is_dir=?6 AND own=?7 AND line=?8 AND rel_path=?9"},
+        {&c.kept_set, "INSERT OR REPLACE INTO left_out_items(source_id, path_key, ident, made_ns, mtime_ns, is_dir, own, line, rel_path)"
+                      " VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)"},
         {&c.kept_now, "INSERT OR IGNORE INTO temp.left_out_now(path_key) VALUES(?)"},
         {&c.note_rot_unread, "INSERT OR IGNORE INTO temp.bitrot_unread(node_id) VALUES(?)"},
         {&c.clear_unread, "DELETE FROM unread_files WHERE node_id=?"},
@@ -6261,8 +6302,8 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
     bd_exec(cat, "DELETE FROM temp.in_use; DELETE FROM temp.bitrot_unread; DELETE FROM temp.scan_new; DELETE FROM temp.scan_gone; DELETE FROM temp.scan_seen;"
                  " DELETE FROM temp.root_shifts; DELETE FROM temp.left_out_was;");
     if (!only_in_use)
-        bd_exec(cat, "INSERT INTO temp.left_out_was(ident, made_ns, mtime_ns, is_dir, source_id, path_key, own, line)"
-                     " SELECT ident, made_ns, mtime_ns, is_dir, source_id, path_key, own, line FROM left_out_items");
+        bd_exec(cat, "INSERT INTO temp.left_out_was(ident, made_ns, mtime_ns, is_dir, source_id, path_key, own, line, rel_path)"
+                     " SELECT ident, made_ns, mtime_ns, is_dir, source_id, path_key, own, line, rel_path FROM left_out_items");
     /* A root's folder is where it was last; a root that is not there is
      * looked for by its files, and pointed at the one place holding them.
      * So is a root kept as it was typed from the current folder (by 0.13.0

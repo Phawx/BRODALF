@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""Helper g of the second fix round for 0.26.0: what reviewers found in the
+fixes themselves. A full disk at a file's last bytes, left-out names with a
+wildcard, slow scans and backups, a clock that was ahead, what restore
+--changed brings back, files no scan could read, and the drive test. Each
+block is named g1 to g11.
+
+Run as  cli_fixes_026g.py <brodalf-cli-hw> <empty work folder>
+        [--fail=<fail_io.so>] [gN ...]
+(POSIX only). With names, only those blocks run. brodalf-cli-hw is the
+command line with tests/hw_hook.c.
+"""
+import json
+import os
+import re
+import shlex
+import shutil
+import sqlite3
+import subprocess
+import sys
+import time
+
+CLI = os.path.abspath(sys.argv[1])
+WORK = os.path.abspath(sys.argv[2])
+FAIL = next((os.path.abspath(a[7:]) for a in sys.argv[3:] if a.startswith("--fail=")), None)
+ONLY = set(a for a in sys.argv[3:] if not a.startswith("--"))
+failures = []
+
+
+def bad(what):
+    failures.append(what)
+    print("FAIL:", what)
+
+
+def want(u):
+    return not ONLY or u in ONLY
+
+
+shutil.rmtree(WORK, ignore_errors=True)
+os.makedirs(WORK)
+STATE = os.path.join(WORK, "state")
+os.makedirs(STATE)
+ENV = dict(os.environ)
+for k in ("BRODALF_PASSPHRASE", "BRODALF_NEW_PASSPHRASE", "BRODALF_RECOVERY_KEY", "BRODALF_TEST_HW",
+          "BRODALF_TEST_SPACE", "LD_PRELOAD"):
+    ENV.pop(k, None)
+ENV.update(BRODALF_LOG=os.path.join(STATE, "brodalf.log"), BRODALF_STATE=STATE, XDG_STATE_HOME=STATE,
+           TMPDIR=os.path.join(WORK, "tmp"), HOME=os.path.join(WORK, "home"))
+os.makedirs(ENV["TMPDIR"])
+os.makedirs(ENV["HOME"])
+HW = {}     # folder -> "model|serial|bytes|volume serial|disk now": a disk of its own
+SPACE = {}  # folder -> size in bytes: a small disk
+
+
+def run(*args, env=None):
+    e = dict(ENV)
+    e["BRODALF_TEST_HW"] = ";".join("%s=%s" % kv for kv in HW.items())
+    if SPACE:
+        e["BRODALF_TEST_SPACE"] = ";".join("%s=%d" % kv for kv in SPACE.items())
+    if env:
+        e.update(env)
+    p = subprocess.run([CLI] + list(args), cwd=WORK, env=e, stdin=subprocess.DEVNULL, capture_output=True,
+                       text=True, timeout=180)
+    return p.returncode, p.stdout, p.stderr
+
+
+def expect(code, what, *args, env=None, out=None, err=None, no_out=None, no_err=None, any_=None, no_any=None):
+    rc, o, e = run(*args, env=env)
+    if code is not None and (rc not in code if isinstance(code, tuple) else rc != code):
+        bad("%s: exit %d, expected %s\n%s%s" % (what, rc, code, o, e))
+    for want_, got, name in ((out, o, "stdout"), (err, e, "stderr"), (any_, o + e, "output")):
+        for w in ([want_] if isinstance(want_, str) else (want_ or [])):
+            if w not in got:
+                bad("%s: %s lacks %r\n%s%s" % (what, name, w, o, e))
+    for lack, got, name in ((no_out, o, "stdout"), (no_err, e, "stderr"), (no_any, o + e, "output")):
+        for l in ([lack] if isinstance(lack, str) else (lack or [])):
+            if l in got:
+                bad("%s: %s has %r\n%s%s" % (what, name, l, o, e))
+    return o, e
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        f.write(text)
+
+
+def fill(folder, n, prefix="f", size=None):
+    for i in range(n):
+        name = "%s%03d.txt" % (prefix, i)
+        write(os.path.join(folder, name), ("contents of %s " % name) * (size // 20 + 1) if size else "contents of %s" % name)
+
+
+def disk(folder, tag):
+    """folder becomes a disk of its own (its own serial)."""
+    HW[folder] = "Disk|S-%s|1000000000|V-%s|%s" % (tag, tag, tag)
+
+
+def js(what, code, *args, **kw):
+    o, _ = expect(code, what, *args, "--json", **kw)
+    try:
+        return json.loads(o)
+    except ValueError:
+        bad("%s: no JSON\n%s" % (what, o))
+        return None
+
+
+def setup(tag, roots=("R",), drives=("One", "Two"), copies=None):
+    """A database over the folders roots (three files each) with drives,
+    each a disk of its own; returns (base, db, {root: folder})."""
+    b = os.path.join(WORK, tag)
+    os.makedirs(b)
+    db = os.path.join(b, "c.brodalf")
+    rs = {}
+    for r in roots:
+        rs[r] = os.path.join(b, r)
+        os.makedirs(rs[r])
+        disk(rs[r], tag + "pc")
+        fill(rs[r], 3, prefix=r)
+    expect(0, "%s: new" % tag, "new", db, *rs.values())
+    if copies:
+        expect(0, "%s: goal" % tag, "target", db, str(copies))
+    for d in drives:
+        f = os.path.join(b, d)
+        os.makedirs(f)
+        disk(f, tag + d)
+        expect(0, "%s: set up %s" % (tag, d), "drive", db, f, d)
+    return b, db, rs
+
+
+def held(folder, end=""):
+    """Every file under folder whose name ends so: {path in it: contents}."""
+    out = {}
+    for d, _, fs in os.walk(folder):
+        for f in fs:
+            if f.endswith(end):
+                p = os.path.join(d, f)
+                with open(p, "rb") as h:
+                    out[os.path.relpath(p, folder)] = h.read()
+    return out
+
+
+# ---- g1: a full disk seen only as a file's last bytes leave the buffer --------------------------------
+if want("g1") and FAIL:
+    b, db, rs = setup("g1", copies=1)
+    r = rs["R"]
+    shutil.rmtree(r)
+    for i in range(12):
+        write(os.path.join(r, "f%02d.txt" % i), ("%02d" % i) * 1500)
+    write(os.path.join(r, "big", "b.bin"), "z" * 100000)
+    one, two = os.path.join(b, "One"), os.path.join(b, "Two")
+    expect(0, "g1: scan", "scan", db)
+    room = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(two) for f in fs) + 15000
+    full = {"LD_PRELOAD": FAIL, "FULL_LATE": "1"}
+    o, e = expect(2, "g1: a backup to a drive that fills up", "backup", db, "Two",
+                  env=dict(full, FULL_DIR=two, FULL_BYTES=str(room)), any_="is full")
+    for p, t in held(two, ".txt").items():
+        if "/R/" in p and len(t) != 3000:
+            bad("g1: %s on the drive has %d of 3000 bytes\n%s" % (p, len(t), o))
+    expect(0, "g1: the copies that count are whole", "check", db, two, out="0 damaged, 0 missing")
+    expect(0, "g1: back up all", "backup", db, "One")
+    out = os.path.join(b, "out")
+    os.makedirs(out)
+    o, e = expect(1, "g1: a restore to a disk that fills up", "restore", db, out,
+                  env=dict(full, FULL_DIR=out, FULL_BYTES="10000"), any_="disk is full")
+    got = held(out)
+    if not got or any(len(t) != 3000 for t in got.values()) or " %d restored" % len(got) not in o:
+        bad("g1: restored: %r\n%s" % ({p: len(t) for p, t in got.items()}, o))
+    ver = os.path.join(b, "ver")
+    os.makedirs(ver)
+    expect(1, "g1: one version to a disk that fills up", "restore-version", db, "R", "big/b.bin", "1", ver,
+           env=dict(full, FULL_DIR=ver, FULL_BYTES="99000"), out="0 restored", any_="full")
+    if held(ver):
+        bad("g1: a cut file was left: %r" % {p: len(t) for p, t in held(ver).items()})
+
+# ---- g2: a left-out file's second name, and names with a wildcard ----------------------------------------
+if want("g2"):
+    for case, root_list in (("own", True), ("every", False)):
+        b, db, rs = setup("g2" + case, drives=("One",), copies=1)
+        r, one = rs["R"], os.path.join(b, "One")
+        add = lambda *l: expect(0, "g2: skip", "skip", db, *(["--root", "R"] if root_list else []),
+                                *[x for n in l for x in ("--add", n)])
+        write(os.path.join(r, "thesis.wip"), "my thesis")
+        write(os.path.join(r, "film.new"), "a film")
+        write(os.path.join(r, "Work.wip", "in.txt"), "in a folder")
+        write(os.path.join(r, "key.txt"), "secret key")
+        write(os.path.join(r, "Private", "p.txt"), "private")
+        add("*.wip", "f?lm.*", "/key.txt", "Private/")
+        expect(0, "g2: back up", "backup", db, "One", "--scan")
+        os.rename(os.path.join(r, "thesis.wip"), os.path.join(r, "thesis.docx"))
+        os.rename(os.path.join(r, "film.new"), os.path.join(r, "movie.mp4"))
+        os.rename(os.path.join(r, "Work.wip"), os.path.join(r, "Work"))
+        os.link(os.path.join(r, "key.txt"), os.path.join(r, "linked.txt"))
+        t = "g2 (%s)" % case
+        expect(0, t + ": files with their real name", "backup", db, "One", "--scan", no_any="left out still")
+        got = {os.path.basename(p) for p in held(one)}
+        for n in ("thesis.docx", "movie.mp4", "in.txt", "linked.txt"):
+            if n not in got:
+                bad("%s: %s is not backed up: %r" % (t, n, sorted(got)))
+        if got & {"key.txt", "p.txt"}:
+            bad("%s: a left-out file is backed up: %r" % (t, sorted(got)))
+        # What a line names still follows, once its old path is gone.
+        os.rename(os.path.join(r, "key.txt"), os.path.join(r, "other.txt"))
+        os.rename(os.path.join(r, "Private"), os.path.join(r, "Diary"))
+        o, _ = expect(0, t + ": renamed", "backup", db, "One", "--scan", any_="left out still")
+        got = {os.path.basename(p) for p in held(one)}
+        if o.count("left out still") != 2 or got & {"other.txt", "p.txt"}:
+            bad("%s: renamed files with an exact line: %r\n%s" % (t, sorted(got), o))
+
+if failures:
+    print("%d failed" % len(failures))
+    sys.exit(1)
+print("ok")

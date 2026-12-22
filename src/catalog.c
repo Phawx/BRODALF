@@ -263,9 +263,9 @@ static const char *SCHEMA_SQL =
     /* What a line of the skip lists that the user added left out at the last
      * scan, so that it stays left out when it is renamed or moved on the
      * same disk (critique 0.26.0, 9): the file or folder by its number
-     * there (ident) and when it was made (made_ns; else, mtime_ns), not by
-     * name: path_key is a hash of its path. own: the line is in the
-     * root's own list. Earlier versions of BRODALF do not know this table
+     * there (ident) and when it was made (made_ns; else, mtime_ns), and
+     * where it was (rel_path; path_key is a hash of it). own: the line is
+     * in the root's own list. Earlier versions of BRODALF do not know this table
      * and leave it be. */
     "CREATE TABLE IF NOT EXISTS left_out_items("
     "  source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,"
@@ -276,6 +276,7 @@ static const char *SCHEMA_SQL =
     "  is_dir INTEGER NOT NULL,"
     "  own INTEGER NOT NULL,"
     "  line TEXT NOT NULL,"
+    "  rel_path TEXT,"
     "  PRIMARY KEY(source_id, path_key)) WITHOUT ROWID;"
     /* What the scans could not read, until one does (critique 0.26.0, 1):
      * files found new or changed (why, bd_unread_why; size as found), and
@@ -872,6 +873,7 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
         /* Which plugging in of the drive its test data was written in
          * (bd_drive_plugged_key; critique 0.26.0, 46). */
         {"SELECT written_plug FROM media_test LIMIT 0", "ALTER TABLE media_test ADD COLUMN written_plug TEXT"},
+        {"SELECT rel_path FROM left_out_items LIMIT 0", "ALTER TABLE left_out_items ADD COLUMN rel_path TEXT"},
     };
     for (size_t i = 0; i < sizeof(ADD) / sizeof(ADD[0]); i++) {
         if (sqlite3_prepare_v2(cat->db, ADD[i].probe, -1, &probe, NULL) == SQLITE_OK) sqlite3_finalize(probe);
@@ -1017,7 +1019,7 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
                      /* During a scan: left_out_items as it was when the scan began,
                       * and the paths of this root left out by such a line now. */
                      "CREATE TEMP TABLE IF NOT EXISTS left_out_was(ident TEXT NOT NULL, made_ns INTEGER, mtime_ns INTEGER,"
-                     " is_dir INTEGER, source_id INTEGER, path_key TEXT, own INTEGER, line TEXT);"
+                     " is_dir INTEGER, source_id INTEGER, path_key TEXT, own INTEGER, line TEXT, rel_path TEXT);"
                      "CREATE INDEX IF NOT EXISTS temp.left_out_was_i ON left_out_was(ident);"
                      "CREATE TEMP TABLE IF NOT EXISTS left_out_now(path_key TEXT PRIMARY KEY);"
                      /* During a scan: files it added and files it marked deleted. */

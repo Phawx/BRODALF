@@ -584,6 +584,12 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME gui_text_026f
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_026f.py ${CMAKE_CURRENT_SOURCE_DIR}
                              ${CMAKE_C_COMPILER})
+            # Helper g of the second fix round for 0.26.0: scanning, backing
+            # up, restoring and the drive test.
+            add_test(NAME cli_fixes_026g
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_026g.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-026g
+                             --fail=$<TARGET_FILE:fail_io>)
             # The serious fixes of 0.26.0 that held only in part (fix check
             # 0.26.0, 4 and 20): a drive that may share a disk, a wiped one.
             add_test(NAME cli_fixes_026k

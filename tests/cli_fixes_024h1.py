@@ -17,6 +17,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 import unicodedata
 
 CLI = os.path.abspath(sys.argv[1])
@@ -366,9 +367,21 @@ expect(0, "u202b: leave out notes.pw", "skip", cat, "--root", "R", "--add", "/no
 expect(0, "u202b: scan", "scan", cat)
 os.rename(os.path.join(src, "secret"), os.path.join(src, "secret-old"))
 os.rename(os.path.join(src, "notes.pw"), os.path.join(src, "notes-old.pw"))
-expect(2, "u202b: scan after the renames", "scan", cat,
-       out=["R/secret is left out, but it is no longer there: if it was renamed or moved, it is backed up again",
-            "R/notes.pw is left out, but it is no longer there"])
+# Since 0.26.1 what a line of its own leaves out is followed under its new
+# name (critique 0.26.0, 9): nothing of it is taken into the backup.
+expect(0, "u202b: scan after the renames", "scan", cat,
+       out=["left out still, where it is now: /secret-old/ (was /secret/)",
+            "left out still, where it is now: /notes-old.pw (was /notes.pw)", " 0 new,"],
+       no_out="no longer there")
+# Written anew under another name, the old one gone: another file, so said.
+os.unlink(os.path.join(src, "notes-old.pw"))
+shutil.rmtree(os.path.join(src, "secret-old"))
+time.sleep(0.05)
+write(os.path.join(src, "third.pw"), "notes, written anew")
+write(os.path.join(src, "fourth", "a.pw"), "a password, written anew")
+expect(2, "u202b: scan with others in their place", "scan", cat,
+       out=["R/secret-old is left out, but it is no longer there: if it was renamed or moved, it is backed up again",
+            "R/notes-old.pw is left out, but it is no longer there"])
 expect(0, "u202b: scan again is quiet", "scan", cat, no_out="no longer there")
 # Gone with nothing new: nothing to say.
 base, src, cat, drive = setup("u202c", {"keep.txt": "keep"})

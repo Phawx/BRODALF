@@ -477,16 +477,21 @@ if want("19") or want("60"):
 if want("61") or want("62"):
     b, db, rs = setup("c61", drives=("One",), copies=1)
     r = rs["R"]
-    expect(0, "61: back up", "backup", db, "One", "--scan")
+    NC = {"BRODALF_TEST_NO_CTIME": "1"}
+    old = lambda n: os.utime(os.path.join(r, n), (1700000000, 1700000000)) # not just written, or a scan reads it again
+    for n in os.listdir(r):
+        old(n)
+    expect(0, "61: back up", "backup", db, "One", "--scan", env=NC)
     write(os.path.join(r, "none.txt"), "on no drive")
-    expect(0, "61: scan", "scan", db)
+    old("none.txt")
+    expect(0, "61: scan", "scan", db, env=NC)
     for n in ("none.txt", "R000.txt"):
         f = os.path.join(r, n)
         st, t = os.stat(f), open(f).read()
         with open(f, "r+") as h:
             h.write(t.swapcase())
         os.utime(f, ns=(st.st_atime_ns, st.st_mtime_ns))
-    o, _ = expect(2, "61: bit-rot scan", "scan", db, "--bitrot", out=["--path R000.txt", "no drive has a good copy of this one: keep it"],
+    o, _ = expect(2, "61: bit-rot scan", "scan", db, "--bitrot", env=NC, out=["--path R000.txt", "no drive has a good copy of this one: keep it"],
                   no_out="--path none.txt")
     b, db, rs = setup("c62", drives=("One",), copies=1)
     expect(0, "62: back up", "backup", db, "One", "--scan")

@@ -69,7 +69,7 @@ def btn(a,text):
 def paint():
     for theme in (1,2):
         reg(Language="en",Appearance=theme,LastTab=0,LogOpen=1); a=App(DB,wait=4); idle(a); closeall(a); size(a,1240,840); front(a); redraw_ms(a)
-        for i in range(2): burst(a,f"scan{theme}{i}",2.5,lambda:cmdpost(a,701 if False else menuid(a,"Scan"))); idle(a); stale(a,f"scan{theme}{i}")
+        for i in range(5): burst(a,f"scan{theme}{i}",2.5,lambda:cmdpost(a,701 if False else menuid(a,"Scan"))); idle(a); stale(a,f"scan{theme}{i}")
         for i in range(2):
             idc,b=btn(a,"Hide the log" if i==0 else "Show the log"); burst(a,f"log{theme}{i}",1,lambda:win32gui.PostMessage(b,0xF5,0,0)); stale(a,f"log{theme}{i}")
         for n in (2,3,4,5,6,1): burst(a,f"tab{theme}",.6,lambda:a.keys(f"^{n}")); stale(a,f"tab{theme}{n}")
@@ -154,5 +154,4 @@ def setdlg(tag,lang,theme,w,h):
         for x in tops(a): wheel(x,9)
         look(n+"-end"); closeall(a); time.sleep(1); closeall(a)
     a.close(); sheets()
-step(paint); step(scale,4); step(setdlg,"es175","es",1,1920,1040); step(setdlg,"de175","de",2,1920,1040); step(scale,0)
-step(res,1366,768); step(scale,1); step(setdlg,"de768x125","de",1,1366,768); step(more,"en768","en",2,100,100)
+step(paint); step(live)

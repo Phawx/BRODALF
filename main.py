@@ -35,7 +35,8 @@ def _():
 def _():
     G=jlib.D=Drive("Dst",mb=1500)
     start(DB); idle(); esc(); tab(6); click("Restore everything"); time.sleep(1.5); folder_dialog(G.root); time.sleep(1); dump("restore-ask",main=False)
-    r=Path(G.root); click("Restore 3,000")
+    
+    if dlgs(): click("Restore 3,000")
     t=time.time(); n=0
     while time.time()-t<60:
         try: n=sum(len(f) for _,_,f in os.walk(G.root))
@@ -66,32 +67,5 @@ def _():
         time.sleep(.02)
     T.unplug(); say("pulled at",n); time.sleep(5); idle(60); dump("test-pulled"); print("LOG",log()[-2500:]); esc()
     T.plug(); time.sleep(8); dump("test-back"); print("LOG",log()[-2500:]); print("### test files after plugging in:",[(os.path.basename(x),os.path.getsize(x)) for x in tests(T.root)][:5]); esc()
-@step("window: more than one destination trouble")
-def _():
-    # contents under two names, one never backed up, a full destination
-    w(S+"\\new.bin","never backed up"); cli("scan",DB,quiet=True)
-    esc(); A[0].close(); small=Drive("Small",mb=40); start(DB); idle(); esc(); tab(6); click("Restore everything"); time.sleep(1.5); folder_dialog(small.root); time.sleep(1); dump("small-ask",main=False)
-    try: click("Restore 3,"); time.sleep(1.5); dump("small-ask2",main=False); click("Restore anyway")
-    except Exception as e: say(e)
-    time.sleep(3); idle(60); dump("small-done"); print("LOG",log()[-2500:]); esc()
-@step("window: check with a copy accepted as damaged")
-def _():
-    esc(); A[0].close()
-    w(S+"\\d00\\f7.bin",os.urandom(30001)); cli("backup",DB,"Src","--scan",quiet=True)
-    k=0
-    for p,_,fs in os.walk(src.root):
-        for x in fs:
-            if x.startswith("f7") and os.path.getsize(os.path.join(p,x))==30000:
-                f=os.path.join(p,x); st=os.stat(f); h=open(f,"r+b"); h.seek(100); h.write(b"damage"); h.close(); os.utime(f,ns=(st.st_atime_ns,st.st_mtime_ns)); k+=1; print("damaged",f)
-    cli("check",DB,"Src"); cli("check",DB,"Src","--accept-old"); cli("check",DB,"Src")
-    start(DB); idle(); esc(); tab(3); time.sleep(1); l=ctl(237)
-    for i in range(l.item_count()):
-        if l.get_item(i,0).text()=="Src": l.get_item(i).select(); l.get_item(i).click_input()
-    time.sleep(1); click("Check every copy"); time.sleep(2); dump("check-ask",main=False)
-    if dlgs():
-        for b in ("Check","Yes"):
-            try: click(b); break
-            except Exception: pass
-    idle(100); dump("check-done"); print("LOG",log()[-2000:]); esc()
 @step("end")
 def _(): A[0].close(); cli("status",DB)

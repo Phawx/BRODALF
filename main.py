@@ -1,32 +1,32 @@
 from kit import *
 R,B=base(120,0); D=W+r"\Documents"; S=src(); T0=tree(D)
-a=A(DB); a.maxi(); a.idle()
-def enc():
-    for b,_,fs in os.walk(D):
-        for f in fs:
-            p=os.path.join(b,f); d=open(p,"rb").read(); open(p,"wb").write(bytes(x^0x5a for x in d)); os.rename(p,p+".locked")
-def ransom():
-    enc(); a.scan(); a.see("a-0"); a.press("The files really were deleted"); a.press("Mark them deleted"); a.idle(); a.see("a-1"); a.clear(); a.see("a-2"); a.allback(); a.see("a-guard"); a.press("Show the changed"); a.see("a-list"); a.press("Restore all of these"); a.folder(out("chg")); a.see("a-3"); a.press("Restore",quiet=True); a.idle(); a.clear(); cmp(T0,W+r"\out\chg\Documents","T0","chg")
-def undo():
-    shutil.rmtree(D); shutil.copytree(W+r"\out\chg\Documents",D); a.scan(); a.see("b-0"); a.clear(); a.allback(); a.see("b-1"); a.clear()
-def wiped_no():
-    a.sel("Documents","y0"); a.row(129,"doc 000"); L=B.root[0]; ps(f"Format-Volume -DriveLetter {L} -FileSystem NTFS -NewFileSystemLabel New -Force -Confirm:$false"); B.unplug(); time.sleep(2); B.plug(); time.sleep(5); a.press("Not now"); time.sleep(2); a.see("c-0"); a.det(); a.det(101); a.tab(3); a.row(237,"Blue"); a.see("c-1"); a.tab(6); print(a.alltext(271)); a.cmd(108); a.see("c-menu"); a.keys("{ESC}"); a.allback(); a.see("c-2"); a.clear(); a.menu("View->Files at risk, and which drive to plug in..."); a.see("c-risk"); a.clear()
-def wiped_new():
-    a.button("Set it up again"); a.see("d-0"); a.press("No, set it up as a new"); a.see("d-1"); a.clear(); a.see("d-2")
-def lost():
-    R.unplug(); time.sleep(3); a.tab(3); a.row(237,"Red"); a.button("More"); a.keys("{DOWN 8}"); a.see("e-0"); a.keys("{ESC}"); a.button("More"); a.keys("m"); time.sleep(1); a.see("e-1"); a.press("Mark it lost",quiet=True) or a.press("Lost",quiet=True) or a.press("It is lost",quiet=True); a.see("e-2"); a.clear(); a.see("e-3"); a.sel("Documents"); a.menu("Tools->Restore what is selected..."); a.folder(out("lost")); a.see("e-4"); a.clear()
-    a.menu("Tools->Restore deleted files..."); a.see("e-5"); a.clear(); a.menu("View->Files at risk, and which drive to plug in..."); a.see("e-risk"); a.clear()
-def found():
-    R.plug(); time.sleep(4); a.see("f-0"); a.clear(); a.tab(3); a.row(237,"Red"); a.see("f-1"); 
-    try: a.button("Found it")
-    except Exception as e: print(e)
-    a.see("f-2"); a.press("Found it",quiet=True); a.press("Not now",quiet=True); a.see("f-3"); a.clear()
-def cuttest():
-    G=Drive("Grey",mb=2500); time.sleep(5); a.press("Set it up"); time.sleep(1); a.keys("{ENTER}"); time.sleep(2); a.press("Test it first"); time.sleep(1.5); G.unplug(); a.idle(); a.see("g-0"); a.clear(); G.plug(); time.sleep(5); a.see("g-1"); a.tab(3); a.row(237,"Grey"); a.see("g-2"); print(a.alltext(238)); a.button("More"); a.see("g-3"); a.keys("{ESC}"); a.button("Back up to it"); a.idle(); a.see("g-4"); a.clear(); print({k:v for k,v in copies(G).items() if "test" in k})
-def corrupt():
+os.makedirs(r"C:\Users\Public\Moved",exist_ok=True)
+def op():
     global a
-    a.close(); b=bytearray(open(DB,"rb").read()); b[20000:60000]=b"\0"*40000; open(DB,"wb").write(b); a=A(DB,wait=5); a.maxi(); a.see("h-0"); a.press("Recover"); time.sleep(2); a.see("h-1"); a.press("Recover it",quiet=True); a.see("h-2"); a.folder(W+r"\rec2.brodalf"); time.sleep(2); a.idle(); a.see("h-3")
-for f in(ransom,undo,wiped_no,wiped_new,lost,found,cuttest,corrupt): 
+    a=A(DB); a.maxi(); a.idle()
+def moved():
+    shutil.move(D,os.path.expanduser(r"~\Documents\MyDocs")); op(); a.see("a-0"); a.clear(); a.see("a-1"); print("a", a.alltext(130))
+    a.kill(); 
+def moved2():   # moved to a place not searched
+    global D2
+    src_=os.path.expanduser(r"~\Documents\MyDocs"); shutil.move(src_,r"C:\Elsewhere"); op(); a.see("b-0"); a.press("It is somewhere else"); time.sleep(1); a.folder(W+r"\Photos"); a.see("b-wrong"); a.press("Cancel",quiet=True); a.clear(); a.see("b-1")
+    a.menu("Tools->Change where a backup root is..."); a.see("b-2"); a.folder(r"C:\Elsewhere"); a.see("b-3"); a.idle(); a.see("b-4"); a.clear(); a.see("b-5")
+def restoreroot():
+    shutil.rmtree(r"C:\Elsewhere"); a.scan(); a.see("c-0"); a.press("Restore it from"); a.see("c-1"); a.folder(out("back")); a.see("c-2"); a.press("Restore",quiet=True); a.idle(); a.see("c-3"); a.press("Use",quiet=True) or a.press("Yes",quiet=True); a.see("c-4"); a.idle(); a.see("c-5"); a.clear(); cmp(T0,W+r"\out\back","T0","back")
+def badid():
+    p=R.root+"BRODALF.media"; print(ps(f"Get-ChildItem -Force {R.root} | ft -a")); q=[os.path.join(b,f) for b,_,fs in os.walk(R.root) for f in fs if f=="BRODALF.media"]; print(q); 
+    ps(f"attrib -h -r -s {q[0]}"); open(q[0],"wb").write(b"\0"*60); R.unplug(); time.sleep(2); R.plug(); time.sleep(5); a.see("d-0"); a.clear(); a.see("d-1"); a.button("Set it up") if False else None
+    a.allback(); a.see("d-2"); a.clear(); a.cmd(108); a.see("d-3"); a.keys("{ESC}{ESC}")
+def nofolder():
+    q=[d for d in os.listdir(B.root) if d.startswith("BRODALF")]; print(q); os.rename(B.root+"BRODALF",B.root+"oldbackup"); B.unplug(); time.sleep(2); B.plug(); time.sleep(5); a.see("e-0"); a.clear(); a.see("e-1"); os.rename(B.root+"oldbackup",B.root+"BRODALF"); B.unplug(); time.sleep(2); B.plug(); time.sleep(5); a.see("e-2"); a.clear()
+def copiesgone():
+    k=[x for x in copies(B) if x.endswith("IMG_0000.jpg")][0]; p=os.path.dirname(B.root+k); shutil.rmtree(p); a.tab(1); a.see("f-0"); a.sel("Photos"); a.menu("Tools->Restore what is selected..."); a.folder(out("ph")); a.see("f-1"); a.press("Restore",quiet=True); a.idle(); a.see("f-2"); a.clear(); cmp(W+r"\Photos",W+r"\out\ph"); a.tab(3); a.row(237,"Blue"); a.button("Check every copy"); a.press("Check every",quiet=True); a.idle(); a.see("f-3"); a.press("Back up to Blue"); a.idle(); a.see("f-4"); a.clear()
+def readonly():
+    print(ps(f"Set-Partition -DriveLetter {B.root[0]} -IsReadOnly $true")); put(W+r"\Photos\new.jpg",b"n"*5000); a.scan(); a.clear(); a.menu("Tools->Back up to every plugged-in drive"); a.idle(); a.see("g-0"); a.clear(); print(ps(f"Set-Partition -DriveLetter {B.root[0]} -IsReadOnly $false"))
+def wrongdb():  # older db restored on PC while drives are newer
+    global a
+    a.close(); shutil.copy(DB,W+r"\old.bak"); op(); put(W+r"\Photos\newer.jpg",b"z"*9000); a.scan(); a.allback(); a.clear(); a.close(); shutil.copy(W+r"\old.bak",DB); op(); a.see("h-0"); a.clear(); a.allback(); a.see("h-1"); a.clear()
+for f in(moved,moved2,restoreroot,badid,nofolder,copiesgone,readonly,wrongdb): 
     step(f)
     try: a.clear()
     except Exception as e: print(e)

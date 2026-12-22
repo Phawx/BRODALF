@@ -2258,6 +2258,8 @@ static allow_dark_window_fn p_allow_dark_window;
 static preferred_mode_fn p_preferred_mode; /* SetPreferredAppMode, or AllowDarkModeForApp on 1809 */
 static uxtheme_void_fn p_refresh_policy, p_flush_menus;
 static dwm_set_fn p_dwm_set;
+typedef HRESULT(WINAPI *dwm_flush_fn)(void);
+static dwm_flush_fn p_dwm_flush;
 static DWORD g_win_build;
 
 /* Windows' high contrast is on: the window uses its colours only. */
@@ -2309,7 +2311,10 @@ static void theme_load(void)
         p_flush_menus = (uxtheme_void_fn)(void (*)(void))GetProcAddress(ux, MAKEINTRESOURCEA(136));
     }
     HMODULE dwm = LoadLibraryExW(L"dwmapi.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (dwm) p_dwm_set = (dwm_set_fn)(void (*)(void))GetProcAddress(dwm, "DwmSetWindowAttribute");
+    if (dwm) {
+        p_dwm_set = (dwm_set_fn)(void (*)(void))GetProcAddress(dwm, "DwmSetWindowAttribute");
+        p_dwm_flush = (dwm_flush_fn)(void (*)(void))GetProcAddress(dwm, "DwmFlush");
+    }
     DWORD v = 0, n = sizeof(v);
     if (RegGetValueW(HKEY_CURRENT_USER, REG_KEY, L"Appearance", RRF_RT_REG_DWORD, NULL, &v, &n) == ERROR_SUCCESS && v <= THEME_DARK)
         g_theme_choice = (int)v;
@@ -8244,6 +8249,7 @@ static HWND curtain_down(HWND root)
     HWND above = GetWindow(g_main, GW_HWNDPREV);
     SetWindowPos(curtain, above ? above : HWND_TOP, 0, 0, 0, 0,
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+    if (p_dwm_flush) p_dwm_flush(); /* until the screen shows it */
     return curtain;
 }
 

@@ -73,7 +73,9 @@ for f in ("layout", "layout_pages", "layout_detail", "header_layout", "warn_layo
 if main.count("hold_begin();") != main.count("hold_end();"):
     bad("hold_begin and hold_end do not pair")
 has("put_at", "SWP_NOREDRAW | SWP_NOCOPYBITS")
-has("place_end", "RDW_UPDATENOW | RDW_ALLCHILDREN", "!g_filling")
+has("place_end", "RDW_UPDATENOW | RDW_ALLCHILDREN", "g_filling || g_files_filling", "curtain_down(", "curtain_up(")
+if "SetWindowRgn(" in body("dlg_scroll_place"):
+    bad("a scrolled dialog cuts controls off with a region, which does not hide them")
 
 # Dialogs: every dialog procedure calls theme_dialog, which fits it.
 procs = set(re.findall(r"DialogBoxW\(g_inst, MAKEINTRESOURCEW\([\w]+\), \w+, (\w+)\)", main))

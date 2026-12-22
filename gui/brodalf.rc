@@ -34,17 +34,14 @@ BEGIN
     LTEXT "Copies of every file to keep:", -1, 14, 24, 150, 18
     EDITTEXT IDC_SET_COPIES, 170, 22, 40, 13, ES_NUMBER
     CONTROL "", IDC_SET_COPIES_UD, "msctls_updown32", UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_AUTOBUDDY | UDS_ARROWKEYS | UDS_NOTHOUSANDS, 210, 22, 10, 13
-    LTEXT "Different places they must be in:", -1, 14, 44, 150, 18
-    EDITTEXT IDC_SET_PLACES, 170, 42, 40, 13, ES_NUMBER
-    CONTROL "", IDC_SET_PLACES_UD, "msctls_updown32", UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_AUTOBUDDY | UDS_ARROWKEYS | UDS_NOTHOUSANDS, 210, 42, 10, 13
-    LTEXT "Each separate drive is a place of its own, and folders on one disk count once.", -1, 14, 62, 210, 26
-    LTEXT "", IDC_SET_PREVIEW, 14, 90, 210, 18
-    LTEXT "Checks", IDC_SET_HEAD_CHECKS, 8, 116, 216, 10
-    LTEXT "A plugged-in drive offers a check of its copies:", -1, 14, 130, 210, 10
-    COMBOBOX IDC_SET_CHECK_DAYS, 14, 142, 160, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT "Check copies not checked lately reads:", -1, 14, 162, 210, 10
-    COMBOBOX IDC_SET_VERIFY, 14, 174, 160, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    CONTROL "Ask again about drives", IDC_SET_UNIGNORE, "Button", BS_AUTOCHECKBOX | BS_MULTILINE | WS_TABSTOP, 14, 196, 210, 18
+    LTEXT "Each copy must be on a separate drive: folders on one disk count once.", -1, 14, 42, 210, 18
+    LTEXT "", IDC_SET_PREVIEW, 14, 64, 210, 18
+    LTEXT "Checks", IDC_SET_HEAD_CHECKS, 8, 92, 216, 10
+    LTEXT "A plugged-in drive offers a check of its copies:", -1, 14, 106, 210, 10
+    COMBOBOX IDC_SET_CHECK_DAYS, 14, 118, 160, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT "Check copies not checked lately reads:", -1, 14, 138, 210, 10
+    COMBOBOX IDC_SET_VERIFY, 14, 150, 160, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    CONTROL "Ask again about drives", IDC_SET_UNIGNORE, "Button", BS_AUTOCHECKBOX | BS_MULTILINE | WS_TABSTOP, 14, 172, 210, 18
     LTEXT "Backups", IDC_SET_HEAD_BACKUP, 236, 8, 216, 10
     CONTROL "One drive after another (easier on this PC)", IDC_SET_SERIAL, "Button", BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP, 242, 22, 210, 10
     CONTROL "Several drives at once", IDC_SET_PARALLEL, "Button", BS_AUTORADIOBUTTON, 242, 34, 210, 10

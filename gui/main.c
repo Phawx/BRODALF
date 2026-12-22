@@ -194,6 +194,10 @@ enum {
     ID_FILES_INFO,
     ID_WARN_BTN0, /* and the next 11: two buttons on each of six warnings */
     ID_TABS = 150,
+    ID_WARN_MORE = 160, /* the links and crosses BRODALF draws: "2 more warnings" */
+    ID_JP_CLOSE,
+    ID_PAGE_WAIT,       /* what a tab says while it waits for a job */
+    ID_WARN_X0,         /* and the next five: one on each of six warnings */
     /* The controls on the tab pages. */
     ID_PAGE_FIRST = 200,
     ID_DB_ADD = ID_PAGE_FIRST,
@@ -1010,6 +1014,8 @@ typedef struct {
     int n;
     struct { HWND h; RECT r; } c[160]; /* the body's controls, as placed when not scrolled */
 } dlg_scroll;
+static int metric(int index);
+static int g_dark;
 #define DLG_SCROLL_PROP L"BrodalfScroll"
 #define DLG_FIT_PROP L"BrodalfFit"
 
@@ -1590,7 +1596,7 @@ static void format_bytes(int64_t b, wchar_t *out, size_t n)
      * kept free reads "512 MB" here too (critique 0.21.0, 34). */
     while (v >= 999.5 && u < 4) { v /= 1024.0; u++; }
     if (u == 0) {
-        swprintf(out, n, T(L"%lld bytes"), (long long)b);
+        swprintf(out, n, TN(b, L"%lld byte", L"%lld bytes"), (long long)b);
         return;
     }
     double tenths = (double)(int64_t)(v * 10 + 0.5) / 10;
@@ -1664,6 +1670,42 @@ static void nothing_fits_words(const bd_backup_preview_info *pv, wchar_t *out, s
         swprintf(out, n, pv->reserve_setting > 0 ? T(L"%ls This drive has less free than that.") : T(L"%ls This place has less free than that."),
                  keep);
     }
+}
+
+static wchar_t g_cat_path[MAX_PATH * 2];
+
+/* The space kept free on each drive for the database's copies is a choice
+ * in Settings, made for drives far bigger than the database. When keeping
+ * less of it is what lets the files fit, the largest of the choices that
+ * does, in MB; 0 when only a bigger drive helps. What stays has room for
+ * ten copies of the database, as the command line counts it. */
+static const int g_set_reserve_mb[4] = {256, 512, 1024, 2048}; /* the choices in Settings */
+static int reserve_that_fits(const bd_backup_preview_info *pv)
+{
+    WIN32_FILE_ATTRIBUTE_DATA fa;
+    if (pv->reserve_setting <= 0 || pv->free_bytes < 0 || !GetFileAttributesExW(g_cat_path, GetFileExInfoStandard, &fa)) return 0;
+    int64_t db = ((int64_t)fa.nFileSizeHigh << 32) | fa.nFileSizeLow, own = pv->reserve_bytes - pv->reserve_setting;
+    for (int i = 3; i >= 0; i--) {
+        int64_t keep = (int64_t)g_set_reserve_mb[i] * 1024 * 1024, room = pv->free_bytes - keep - (own > 0 ? own : 0);
+        /* Room for some files; when a little room was not enough for any of
+         * them, room for all. */
+        if (keep < pv->reserve_setting && keep >= db * 10 && room > 0 && (!pv->no_file_fits || room >= pv->bytes_to_copy))
+            return g_set_reserve_mb[i];
+    }
+    return 0;
+}
+
+/* What to do when nothing fits on a drive, with a space before it. */
+static void nothing_fits_advice(const bd_backup_preview_info *pv, wchar_t *out, size_t n)
+{
+    int mb = reserve_that_fits(pv);
+    if (!mb) {
+        swprintf(out, n, L" %ls", T(L"Use a bigger drive."));
+        return;
+    }
+    wchar_t size[64];
+    format_bytes((int64_t)mb * 1024 * 1024, size, 64);
+    swprintf(out, n, T(L" Your database is small: with %ls kept free instead (Settings), files fit on it."), size);
 }
 
 /* A date and time as the language shown writes them: 26.11.2026 01:21. */
@@ -1826,7 +1868,6 @@ static void beside_name(int64_t version_id, const wchar_t *path, wchar_t *out, s
     swprintf(out, cap, L"%.*ls (restored %ls)%ls", (int)(dot - name), name, day, dot);
 }
 
-static wchar_t g_cat_path[MAX_PATH * 2];
 static volatile LONG g_busy;
 /* Stop pressed: the running job is asked to stop, and closes the window
  * once it has when g_close_after is set. */
@@ -1955,8 +1996,14 @@ static volatile LONG g_job_many_now;
  * The message loop gives the main window the dialog keys (IsDialogMessage:
  * Enter, Esc, the & letters, the arrows between buttons) and the shortcuts
  * in the menus (an accelerator table). Tab and Shift+Tab are done here, in
- * the order the window reads: the buttons along the top, the tabs, what is
- * on the tab shown, then Stop and the log. */
+ * the order the window reads: the buttons along the top, the header's, the
+ * warnings', the tabs, what is on the tab shown, then the job panel's (Stop
+ * among them) and the log. */
+
+static HWND g_header, g_warnbar, g_jobpanel;
+static int page_waits(int i);
+static void page_wait_show(void);
+static void page_reveal(HWND h);
 
 static int usable(HWND h)
 {
@@ -1990,6 +2037,7 @@ static void focus_control(HWND h)
     if (!usable(h)) return;
     SendMessageW(g_main, WM_CHANGEUISTATE, MAKEWPARAM(UIS_CLEAR, UISF_HIDEFOCUS), 0);
     SetFocus(h);
+    page_reveal(h);
     if (SendMessageW(h, WM_GETDLGCODE, 0, 0) & DLGC_HASSETSEL) SendMessageW(h, EM_SETSEL, 0, -1);
 }
 
@@ -2012,8 +2060,14 @@ static void tab_move(int back)
             /* The tabs come just before the page they show. */
             if (page == g_tab) {
                 if (usable(g_tabs)) order[n++] = g_tabs;
-                tab_stops_of(c, order, &n, 160);
+                if (!page_waits(page)) tab_stops_of(c, order, &n, 160);
             }
+            continue;
+        }
+        /* The buttons and links on the header, the warnings and the job
+         * panel, in their place between the window's own. */
+        if (c == g_header || c == g_warnbar || c == g_jobpanel) {
+            if (IsWindowVisible(c)) tab_stops_of(c, order, &n, 160);
             continue;
         }
         if ((GetWindowLongW(c, GWL_STYLE) & WS_TABSTOP) && usable(c)) order[n++] = c;
@@ -2532,7 +2586,8 @@ static void theme_control(HWND h)
         ListView_SetBkColor(h, bg);
         ListView_SetTextBkColor(h, bg);
         ListView_SetTextColor(h, g_dark ? DARK_TEXT : GetSysColor(COLOR_WINDOWTEXT));
-    } else if (_wcsicmp(cls, WC_SCROLLBARW) == 0 || _wcsicmp(cls, WC_LISTBOXW) == 0 || _wcsicmp(cls, UPDOWN_CLASSW) == 0) {
+    } else if (_wcsicmp(cls, WC_SCROLLBARW) == 0 || _wcsicmp(cls, L"BrodalfPage") == 0 || _wcsicmp(cls, WC_LISTBOXW) == 0 ||
+               _wcsicmp(cls, UPDOWN_CLASSW) == 0) {
         SetWindowTheme(h, g_dark ? L"DarkMode_Explorer" : NULL, NULL);
     } else if (_wcsicmp(cls, WC_TABCONTROLW) == 0) {
         SetWindowSubclass(h, dark_tab_proc, 1, 0);
@@ -2837,6 +2892,8 @@ static int theme_menu_bar(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, LRESULT *ou
     return 0;
 }
 
+static void files_fit_cols(void);
+
 /* Change to what the choice comes to now: the whole window, its menus
  * and the tree's colours. */
 static void theme_apply(void)
@@ -2846,6 +2903,7 @@ static void theme_apply(void)
     theme_app_mode();
     if (!g_main) return;
     theme_window(g_main);
+    files_fit_cols(); /* the theme's scroll bar may take another width */
     DrawMenuBar(g_main);
 }
 
@@ -4010,6 +4068,7 @@ static COLORREF tone_tint(int t)
 }
 
 static COLORREF ui_bg(void) { return g_hc ? GetSysColor(COLOR_BTNFACE) : g_dark ? DARK_BG : GetSysColor(COLOR_BTNFACE); }
+static COLORREF page_bg(void) { return g_dark ? DARK_BG : GetSysColor(COLOR_WINDOW); }
 static COLORREF ui_card(void) { return g_hc ? GetSysColor(COLOR_WINDOW) : g_dark ? RGB(43, 43, 43) : RGB(255, 255, 255); }
 static COLORREF ui_border(void) { return g_hc ? GetSysColor(COLOR_WINDOWTEXT) : g_dark ? RGB(61, 61, 61) : RGB(224, 224, 224); }
 static COLORREF ui_text(void) { return g_hc ? GetSysColor(COLOR_WINDOWTEXT) : g_dark ? DARK_TEXT : RGB(26, 26, 26); }
@@ -4262,10 +4321,11 @@ static int g_verdict_tone = TONE_NEUTRAL, g_verdict_glyph = GLYPH_INFO;
 static wchar_t g_verdict[400], g_verdict_sub[600];
 static int g_next_kind; /* NEXT_*: what the header's button does */
 static int64_t g_next_id;
-enum { NEXT_NONE, NEXT_WIPED, NEXT_ADD_ROOT, NEXT_ADD_DRIVE, NEXT_BACKUP, NEXT_RISK, NEXT_SCAN, NEXT_SHEET, NEXT_CHECK, NEXT_CHANGED };
+enum { NEXT_NONE, NEXT_WIPED, NEXT_ADD_ROOT, NEXT_ADD_DRIVE, NEXT_BACKUP, NEXT_RISK, NEXT_SCAN, NEXT_SHEET, NEXT_CHECK, NEXT_CHANGED,
+       NEXT_SETTINGS };
 static int64_t g_job_ids[16]; /* the drives the running job writes to or reads */
 static int g_njob_ids;
-static RECT g_goal_link, g_add_drive_link;
+static HWND g_goal_btn, g_add_drive_btn; /* links beside the goal */
 
 /* The backup roots as last read: how many, which are missing, the last scan. */
 static int g_nroots;
@@ -4279,7 +4339,7 @@ static HWND g_header, g_warnbar, g_jobpanel, g_next_btn, g_log_btn;
  * to two buttons. */
 enum { WA_NONE, WA_CHANGED, WA_DAMAGED, WA_NEXT_TAB, WA_CHECK, WA_RELOCATE, WA_RESTORE_ROOT, WA_RISK, WA_LOCAL, WA_SCAN, WA_DELETED,
        WA_CUT_READ_BACK, WA_CUT_CHECK, WA_CUT_VERIFY, WA_CUT_TEST, WA_CUT_CONTINUE, WA_SHADOW_LEFT, WA_DISK_PROPS,
-       WA_IN_USE_SHADOW, WA_IN_USE_QUIET, WA_LINKS_ADD, WA_LINKS_DECLINE, WA_TOO_BIG };
+       WA_IN_USE_SHADOW, WA_IN_USE_QUIET, WA_LINKS_ADD, WA_LINKS_DECLINE, WA_TOO_BIG, WA_SETTINGS };
 static int64_t g_gone_new; /* files gone from the backup roots since the user last looked */
 static int64_t g_gone_no_copy; /* of those, files no drive or extra place holds any version of (never backed up) */
 static int64_t g_gone_only_lost; /* of g_gone_no_copy, those with good copies on drives marked lost or broken */
@@ -4330,8 +4390,8 @@ static int g_nwarn, g_warn_all;
  * into their "N warnings" line, and the job panel takes less room. */
 static int g_warn_fold, g_jp_fold;
 static int g_nwarn_shown;
-static RECT g_warn_rc[WARN_SHOWN], g_warn_x[WARN_SHOWN], g_warn_more;
-static HWND g_warn_btns[WARN_SHOWN][2];
+static RECT g_warn_rc[WARN_SHOWN];
+static HWND g_warn_btns[WARN_SHOWN][2], g_warn_x[WARN_SHOWN], g_warn_more;
 static wchar_t g_warn_hidden[32][80];
 static int g_nwarn_hidden;
 
@@ -4339,6 +4399,7 @@ static int g_nwarn_hidden;
 enum { JP_IDLE, JP_RUN, JP_OK, JP_STOPPED, JP_FAILED, JP_PROBLEM };
 enum { JA_NONE, JA_REPORTS, JA_DAMAGED, JA_CONFLICTS, JA_CHECK, JA_BACKUP, JA_OPEN_DEST, JA_SCAN, JA_SAVE, JA_APP_LOG, JA_BACKUP_AGAIN, JA_EJECT, JA_ACCEPT_OLD,
        JA_CONTINUE };
+static int g_jp_file_line; /* the running job has named a file */
 static int g_jp_unsaved; /* the job panel says the job's end could not be saved */
 static int g_jp_state, g_jp_pct, g_jp_fpct = -1, g_jp_phase;
 static wchar_t g_jp_title[600], g_jp_line[SUMMARY_LEN + 400], g_jp_file[700], g_jp_right[200];
@@ -4348,6 +4409,7 @@ static int64_t g_jp_arg[2];
 static wchar_t g_jp_btn_text[2][120];
 static HWND g_jp_btn[2];
 static RECT g_jp_close;
+static HWND g_jp_x; /* the cross there */
 static int g_log_open = 1;
 static int g_log_auto = 1;   /* no choice saved: open in a tall window, closed in a low one */
 static int g_log_h;          /* the height the user dragged the log to, at 96 DPI (0: the usual) */
@@ -8022,6 +8084,7 @@ static int g_refocus; /* Stop had the focus when it was hidden */
  * did move. */
 static HWND g_place_root;
 static int g_place_depth, g_place_moved;
+static int g_place_dy; /* how far the page laid out now is scrolled */
 static int g_filling, g_files_filling; /* >0 while lists refill, not to be painted yet */
 
 static void place_begin(HWND root)
@@ -8036,6 +8099,7 @@ static void put_at(HWND h, int x, int y, int w, int hh)
     if (!h) return;
     if (w < 0) w = 0;
     if (hh < 0) hh = 0;
+    y -= g_place_dy;
     RECT r;
     GetWindowRect(h, &r);
     MapWindowPoints(NULL, GetParent(h), (POINT *)&r, 2);
@@ -8130,6 +8194,7 @@ static void set_busy(int busy)
     }
     update_menus();
     page_buttons_state();
+    page_wait_show();
     /* A button that started the job is turned off while it runs: the focus
      * goes to Stop (Esc does the same), and back when the job ends. While
      * a change is saved it stays where it is, and comes back the same way. */
@@ -9860,6 +9925,41 @@ static void files_sort(void)
 
 /* The columns fill the list: each as wide as what it holds, the name the
  * rest; in a narrow list they all give up some room, the name least. */
+static int g_files_want_status, g_files_want_copies; /* what its rows need, once measured (files_measure) */
+static int g_files_measured;                         /* the DPI they were measured at; 0: not yet */
+
+/* How wide the states and the drives' names of the rows in the list are.
+ * Most rows say what another has said, so few are really measured. */
+static void files_measure(HDC dc)
+{
+    if (g_files_measured == g_dpi) return;
+    g_files_measured = g_dpi;
+    g_files_want_status = g_files_want_copies = 0;
+    const wchar_t *was_chip = NULL, *was_on = NULL;
+    for (int i = 0; g_file_refs && i < g_file_n; i++) {
+        const node_ref *r = g_file_refs[i];
+        if (!r) continue;
+        wchar_t buf[300], older[300];
+        int tone;
+        const wchar_t *chip = list_chip(r, buf, COUNT_OF(buf), &tone);
+        if (chip && chip != was_chip) {
+            int w = chip_w(dc, chip) + S(12);
+            if (w > g_files_want_status) g_files_want_status = w;
+            was_chip = chip == buf ? NULL : chip; /* the fixed words are the same text each time */
+        }
+        const wchar_t *on = r->copies_on && *r->copies_on ? r->copies_on : NULL;
+        if (!on && r->older_on && *r->older_on) {
+            swprintf(older, COUNT_OF(older), T(L"older version on %ls"), r->older_on);
+            on = older;
+        }
+        if (on && (!was_on || wcscmp(on, was_on))) {
+            int w = text_w(dc, g_font, on) + S(14);
+            if (w > g_files_want_copies) g_files_want_copies = w;
+            was_on = on == older ? NULL : on;
+        }
+    }
+}
+
 static void files_fit_cols(void)
 {
     if (!g_files) return;
@@ -9867,24 +9967,13 @@ static void files_fit_cols(void)
     GetClientRect(g_files, &rc);
     int w = rc.right, want[FC_COUNT];
     HDC dc = GetDC(g_files);
-    const wchar_t *probe[] = {T(L"Changed since backup"), T(L"Not backed up"), T(L"Copy damaged"), T(L"May be damaged"),
-                              T(L"Drive not plugged in"), T(L"Deleted")};
-    want[FC_STATUS] = S(100);
-    for (int i = 0; i < COUNT_OF(probe); i++) {
-        int t = text_w(dc, g_font, probe[i]) + S(26);
-        if (t > want[FC_STATUS]) want[FC_STATUS] = t;
-    }
-    {
-        /* A folder's count, which is longest in German and Spanish. */
-        wchar_t counts[200];
-        swprintf(counts, COUNT_OF(counts), T(L"%ls of %ls on a plugged-in drive"), L"999", L"999");
-        int t = text_w(dc, g_font, counts) + S(26);
-        if (t > want[FC_STATUS]) want[FC_STATUS] = t;
-    }
+    files_measure(dc);
+    want[FC_STATUS] = max(S(100), g_files_want_status);
     wchar_t sample[64];
     format_ns(INT64_C(1795000000) * 1000000000, sample, COUNT_OF(sample));
     want[FC_DATE] = text_w(dc, g_font, sample) + S(18);
-    want[FC_COPIES] = S(120);
+    /* Room for the names of the drives: that is what the column is for. */
+    want[FC_COPIES] = max(S(100), min(g_files_want_copies, S(260)));
     want[FC_TYPE] = S(130);
     want[FC_SIZE] = text_w(dc, g_font, L"999.9 MB") + S(20);
     HWND hd = ListView_GetHeader(g_files);
@@ -9911,15 +10000,16 @@ static void files_fit_cols(void)
     if (least_status < S(84)) least_status = S(84);
     ReleaseDC(g_files, dc);
     /* When it does not all fit: the date and the size keep their width (a
-     * cut number misleads); the type gives way first, then the drives, each
-     * down to a least width; then the type goes (the icon says it too);
-     * then the state and the name give way. */
+     * cut number misleads); the type gives way first, down to a least width,
+     * then goes (the icon says it too); then the name gives up some, the
+     * state down to a folder's two numbers, and the drives last. */
     want[FC_NAME] = w * 32 / 100;
     if (want[FC_NAME] < S(180)) want[FC_NAME] = S(180);
     int total = 0;
     for (int c = 0; c < FC_COUNT; c++) total += want[c];
     const struct { int col, least; } order[] = {
-        {FC_TYPE, S(64)}, {FC_COPIES, S(72)}, {FC_TYPE, 0}, {FC_STATUS, least_status}, {FC_NAME, S(140)}};
+        {FC_TYPE, S(64)}, {FC_TYPE, 0}, {FC_NAME, S(150)}, {FC_STATUS, max(least_status, S(100))}, {FC_COPIES, S(72)},
+        {FC_STATUS, least_status}, {FC_NAME, S(110)}};
     for (int i = 0; i < COUNT_OF(order) && total > w; i++) {
         int c = order[i].col, cut = want[c] - order[i].least;
         if (order[i].least == 0) cut = want[c]; /* all or nothing */
@@ -9930,7 +10020,13 @@ static void files_fit_cols(void)
         }
     }
     if (total < w) want[FC_NAME] += w - total;
-    for (int c = 0; c < FC_COUNT; c++) ListView_SetColumnWidth(g_files, c, want[c]);
+    /* The ones that get narrower first: all together never wider than the
+     * list on the way, or a scroll bar comes and goes. */
+    for (int grow = 0; grow < 2; grow++)
+        for (int c = 0; c < FC_COUNT; c++) {
+            int now = ListView_GetColumnWidth(g_files, c);
+            if (now != want[c] && (want[c] > now) == grow) ListView_SetColumnWidth(g_files, c, want[c]);
+        }
 }
 
 /* The folder's place on this PC above the list, and under it how many
@@ -10001,6 +10097,7 @@ static void fill_files(const node_ref *folder, int64_t select_node)
             }
         }
     }
+    g_files_measured = 0;
     files_fit_cols();
     SendMessageW(g_files, WM_SETREDRAW, TRUE, 0);
     InvalidateRect(g_files, NULL, TRUE);
@@ -12898,10 +12995,12 @@ static void update_drives_label(void)
                     raw_swprintf(key, 80, L"short:%lld", (long long)d->id);
                     if ((w = warn_add(TONE_WARN, GLYPH_BANG, key)) != NULL) {
                         if (pv->nothing_fits) {
-                            wchar_t why[600];
+                            wchar_t why[600], what[200];
                             nothing_fits_words(pv, why, 600);
+                            nothing_fits_advice(pv, what, 200);
                             swprintf(w->title, 200, T(L"Nothing fits on %ls"), name);
-                            swprintf(w->text, 900, T(L"%ls Use a bigger drive."), why);
+                            swprintf(w->text, 900, L"%ls%ls", why, what);
+                            if (reserve_that_fits(pv)) warn_button(w, 1, WA_SETTINGS, 0, L"%ls", T(L"Keep less free..."));
                         } else {
                             swprintf(w->title, 200, T(L"Not everything fits on %ls"), name);
                             swprintf(w->text, 900, T(L"About %ls will not fit on it. That waits for another drive."), shortb);
@@ -13707,7 +13806,8 @@ static int g_table_backup;
 static int button_width(HWND b);
 
 /* The infotip of a list: the whole text of the cell under the mouse, when
- * its column is too narrow for it. 1 if it put that text in the tip. */
+ * its column is too narrow for it. If it put that text in the tip: the
+ * column's number plus 1. */
 static int lv_cut_cell_tip(NMLVGETINFOTIPW *tip)
 {
     HWND lv = tip->hdr.hwndFrom;
@@ -13724,7 +13824,7 @@ static int lv_cut_cell_tip(NMLVGETINFOTIPW *tip)
     if (!ListView_GetSubItemRect(lv, hi.iItem, hi.iSubItem, LVIR_LABEL, &cell)) return 0;
     if (ListView_GetStringWidth(lv, text) + S(12) <= cell.right - cell.left) return 0;
     lstrcpynW(tip->pszText, text, tip->cchTextMax);
-    return 1;
+    return hi.iSubItem + 1;
 }
 
 /* Every column as wide as what it holds (none over about half the list),
@@ -18161,7 +18261,6 @@ static void settings_command(int cmd)
  * saves what is done in that window, as that window says. */
 static const int g_set_check_days[] = {90, 180, 365, 0};
 static const int g_set_verify_days[] = {7, 30, 90, 0};
-static const int g_set_reserve_mb[] = {256, 512, 1024, 2048};
 static int g_set_preview_tone; /* TONE_SAFE or TONE_WARN, for the line under the goal */
 
 /* Pick the item for value. A value set some other way gets an item of its
@@ -18264,29 +18363,17 @@ static void settings_preview_show(HWND dlg, const goal_count *g)
 
 static void settings_preview(HWND dlg)
 {
-    BOOL ok1 = FALSE, ok2 = FALSE;
-    int c = (int)GetDlgItemInt(dlg, IDC_SET_COPIES, &ok1, FALSE), pl = (int)GetDlgItemInt(dlg, IDC_SET_PLACES, &ok2, FALSE);
+    BOOL ok1 = FALSE;
+    int c = (int)GetDlgItemInt(dlg, IDC_SET_COPIES, &ok1, FALSE);
     wchar_t text[300] = L"";
     g_set_preview_tone = TONE_NEUTRAL;
-    /* No more places than copies: the places go no higher (critique
-     * 0.21.0, 24). Here, after the pause in typing, so "12" copies is not
-     * taken for 1 on the way. */
-    if (ok1 && c >= 1 && c <= 16) {
-        SendDlgItemMessageW(dlg, IDC_SET_PLACES_UD, UDM_SETRANGE32, 1, c);
-        /* The places are always the copies (critique 0.23.0, U179). */
-        if (!ok2 || pl != c) SetDlgItemInt(dlg, IDC_SET_PLACES, (UINT)c, FALSE);
-        pl = c;
-    }
     InterlockedIncrement(&g_goal_gen); /* a count still running is for other numbers */
     if (g_goal_thread && WaitForSingleObject(g_goal_thread, 0) != WAIT_TIMEOUT) {
         CloseHandle(g_goal_thread); /* it is done, but has not come back (or never will: its dialog closed) */
         g_goal_thread = NULL;
     }
-    if (!ok1 || !ok2 || c < 1 || c > 16 || pl < 1) {
+    if (!ok1 || c < 1 || c > 16) {
         wcscpy(text, T(L"Copies go from 1 to 16."));
-    } else if (pl > c) {
-        wcscpy(text, T(L"There cannot be more places than copies."));
-        g_set_preview_tone = TONE_WARN;
     } else if (g_busy) {
         SetTimer(dlg, 1, 500, NULL); /* count it once the job is done */
     } else if (g_goal_thread) {
@@ -18298,7 +18385,7 @@ static void settings_preview(HWND dlg)
             g->cat = g_cat;
             g->dlg = dlg;
             g->t.copies = c;
-            g->t.places = pl;
+            g->t.places = c; /* each on a drive of its own */
             g_goal_thread = CreateThread(NULL, 0, goal_count_thread, g, 0, NULL);
             if (!g_goal_thread) { /* count it here, as before */
                 goal_count_run(g);
@@ -18328,16 +18415,14 @@ static void settings_preview_done(HWND dlg, goal_count *g)
 static int settings_apply(HWND dlg)
 {
     int changed = 0;
-    BOOL ok1 = FALSE, ok2 = FALSE;
+    BOOL ok1 = FALSE;
     bd_target was, t;
     bd_target_get(g_cat, &was);
     t.copies = (int)GetDlgItemInt(dlg, IDC_SET_COPIES, &ok1, FALSE);
-    (void)GetDlgItemInt(dlg, IDC_SET_PLACES, &ok2, FALSE);
     t.places = t.copies; /* the places follow the copies (critique 0.23.0, U179) */
-    ok2 = TRUE;
-    if (!ok1 || !ok2 || t.copies < 1 || t.copies > 16 || t.places < 1 || t.places > t.copies) {
-        MessageBoxW(dlg, T(L"Keep 1 to 16 copies of every file, in no more places than copies."), APP_NAME, MB_ICONINFORMATION);
-        SetFocus(GetDlgItem(dlg, ok1 && t.copies >= 1 && t.copies <= 16 ? IDC_SET_PLACES : IDC_SET_COPIES));
+    if (!ok1 || t.copies < 1 || t.copies > 16) {
+        MessageBoxW(dlg, T(L"Keep 1 to 16 copies of every file."), APP_NAME, MB_ICONINFORMATION);
+        SetFocus(GetDlgItem(dlg, IDC_SET_COPIES));
         return 0;
     }
     if (t.copies != was.copies || t.places != was.places) {
@@ -18432,13 +18517,7 @@ static INT_PTR CALLBACK settings_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         bd_target t;
         bd_target_get(g_cat, &t);
         SendDlgItemMessageW(dlg, IDC_SET_COPIES_UD, UDM_SETRANGE32, 1, 16);
-        SendDlgItemMessageW(dlg, IDC_SET_PLACES_UD, UDM_SETRANGE32, 1, t.copies >= 1 && t.copies <= 16 ? t.copies : 16);
         SetDlgItemInt(dlg, IDC_SET_COPIES, (UINT)t.copies, FALSE);
-        SetDlgItemInt(dlg, IDC_SET_PLACES, (UINT)t.places, FALSE);
-        /* Each copy that counts is on a separate disk, a place of its own:
-         * the places follow the copies (critique 0.23.0, U179). */
-        EnableWindow(GetDlgItem(dlg, IDC_SET_PLACES), FALSE);
-        EnableWindow(GetDlgItem(dlg, IDC_SET_PLACES_UD), FALSE);
         CheckRadioButton(dlg, IDC_SET_SERIAL, IDC_SET_PARALLEL,
                          bd_option_get(g_cat, "parallel_copies") > 0 ? IDC_SET_PARALLEL : IDC_SET_SERIAL);
         CheckDlgButton(dlg, IDC_SET_LOWPRI, bd_option_get(g_cat, "low_priority") ? BST_CHECKED : BST_UNCHECKED);
@@ -18484,7 +18563,6 @@ static INT_PTR CALLBACK settings_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
     case WM_COMMAND:
         switch (LOWORD(wp)) {
         case IDC_SET_COPIES:
-        case IDC_SET_PLACES:
             if (HIWORD(wp) == EN_CHANGE) SetTimer(dlg, 1, 300, NULL);
             return TRUE;
         case IDC_SET_SKIP:
@@ -21777,12 +21855,6 @@ static INT_PTR CALLBACK deleted_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         static const wchar_t *cols[] = {L"", N_(L"File"), N_(L"Last seen"), N_(L"Size"), N_(L"On drives")};
         static const int widths[] = {40, 300, 110, 70, 285};
         lv_columns(GetDlgItem(dlg, IDC_DEL_LIST), cols, widths, 5);
-        {
-            /* "Nuevo" and "Neu" whole (U92). */
-            HWND dl = GetDlgItem(dlg, IDC_DEL_LIST);
-            int nw = ListView_GetStringWidth(dl, T(L"New")) + S(16);
-            if (nw > ListView_GetColumnWidth(dl, 0)) ListView_SetColumnWidth(dl, 0, nw);
-        }
         /* Room in the row for the longer of the two texts of Mark (UX review 13). */
         const wchar_t *all = T(L"Mark all new as seen"), *sel = T(L"Mark as seen");
         SetDlgItemTextW(dlg, IDC_DEL_ACK, wcslen(all) >= wcslen(sel) ? all : sel);
@@ -21791,6 +21863,7 @@ static INT_PTR CALLBACK deleted_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         static const int row[] = {IDC_DEL_FILES, IDC_DEL_FOLDERS, IDC_DEL_ACK, IDC_DEL_FORGET};
         fit_button_row(dlg, row, 4);
         deleted_fill(dlg);
+        lv_fit_all(GetDlgItem(dlg, IDC_DEL_LIST), 1); /* the dates whole, in any language */
         return TRUE;
     }
     case WM_COMMAND:
@@ -23599,6 +23672,30 @@ static void open_in_explorer(const wchar_t *path)
 /* Explorer with the file or folder selected. */
 static void show_in_explorer(const wchar_t *path)
 {
+    /* Explorer opens some other folder, and says nothing, when the path is
+     * longer than it takes: then the deepest folder above it that it can
+     * open, and what is still below that is said. */
+    size_t plen = wcslen(path);
+    if (plen >= MAX_PATH) {
+        wchar_t *up = _wcsdup(path);
+        if (!up) return;
+        size_t n = plen;
+        while (n > 0 && (n >= MAX_PATH - 12 || (path[n] != L'\\' && path[n] != L'/'))) n--; /* 12: as for any folder */
+        if (n <= 2) n = 3; /* the drive itself */
+        up[n] = 0;
+        open_in_explorer(up);
+        wchar_t *m = malloc(sizeof(wchar_t) * (plen + 400));
+        if (m) {
+            swprintf(m, plen + 400,
+                     T(L"File Explorer cannot open a path this long, so it shows the deepest folder above it that it can open. From there it "
+                       L"is in:\n\n%ls"),
+                     path + n + (path[n] == L'\\' || path[n] == L'/'));
+            MessageBoxW(g_main, m, APP_NAME, MB_ICONINFORMATION);
+            free(m);
+        }
+        free(up);
+        return;
+    }
     wchar_t *args = malloc(sizeof(wchar_t) * (wcslen(path) + 16));
     if (!args) return;
     swprintf(args, wcslen(path) + 16, L"/select,\"%ls\"", path);
@@ -25055,6 +25152,10 @@ static void end_search(void)
  * command, never while a job runs (the catalog is the job's then). */
 
 static int g_page_stale[N_TABS] = {1, 1, 1, 1, 1, 1};
+static int g_page_filled[N_TABS]; /* filled once since this database opened */
+static HWND g_page_wait[N_TABS];  /* what a page says while it waits for that (page_waits) */
+static int g_page_pos[N_TABS], g_page_full[N_TABS]; /* scrolled by; its height while it scrolls, else 0 */
+static int page_scroll_msg(HWND hwnd, UINT msg, WPARAM wp);
 static int g_filling; /* >0 while a page refills its lists: their notifications are not the user's */
 
 /* The few that act on what is selected, then More: the lists and the
@@ -25108,10 +25209,22 @@ static LRESULT CALLBACK page_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_NOTIFY:
     case WM_CONTEXTMENU:
         return SendMessageW(g_main, msg, wp, lp);
+    case WM_VSCROLL:
+    case WM_MOUSEWHEEL:
+        if (!(msg == WM_VSCROLL && lp) && page_scroll_msg(hwnd, msg, wp)) return 0;
+        break;
     case WM_DRAWITEM: {
         const DRAWITEMSTRUCT *di = (const DRAWITEMSTRUCT *)lp;
         if (di->CtlType == ODT_BUTTON) {
             draw_page_button(di);
+            return TRUE;
+        }
+        if (di->CtlType == ODT_STATIC && di->CtlID == ID_PAGE_WAIT) {
+            RECT r = di->rcItem;
+            fill_color(di->hDC, &r, page_bg());
+            InflateRect(&r, -S(24), -S(40));
+            draw_str(di->hDC, g_font, ui_sub(), T(L"BRODALF is busy. What belongs here shows when the running job ends."), r,
+                     DT_CENTER | DT_WORDBREAK | DT_NOPREFIX);
             return TRUE;
         }
         if (di->CtlType == ODT_STATIC) {
@@ -25537,6 +25650,8 @@ static void layout_detail(void)
 {
     if (!g_detail || !g_list || IsRectEmpty(&g_detail_area)) return;
     place_begin(g_page[TAB_DB]);
+    int was_dy = g_place_dy;
+    g_place_dy = g_page_pos[TAB_DB];
     int rx = g_detail_area.left, rw = g_detail_area.right - g_detail_area.left, y = g_detail_area.top;
     int body = g_detail_area.bottom - y, gap = S(6), n = ListView_GetItemCount(g_list);
     if (n == 0) {
@@ -25557,16 +25672,91 @@ static void layout_detail(void)
         put_shown(g_list, 1);
     }
     detail_fit_cols();
+    g_place_dy = was_dy;
     place_end();
+}
+
+/* The least height a page w wide needs, its long texts folded to a line
+ * and its lists keeping three rows each (as layout_pages lays them out). */
+static int page_min_height(int tab, int w)
+{
+    int pad = S(8), gap = S(6), iw = w - pad * 2, fh = font_h(g_font), line = fh + S(2);
+    switch (tab) {
+    case TAB_DB: return pad + flow_height(g_db_btns, COUNT_OF(g_db_btns), iw) + gap + S(24) + gap + list_three_rows(g_files) + fh + S(6) + pad;
+    case TAB_NEXT:
+        return pad + S(28) + gap + (g_next_text_lines > 2 ? g_next_text_lines : 2) * fh + S(10) + gap +
+               flow_height(g_next_btns, COUNT_OF(g_next_btns), iw) + gap + list_three_rows(CTL(ID_NEXT_LIST)) + pad;
+    case TAB_LOCAL: return pad + flow_height(g_local_btns, COUNT_OF(g_local_btns), iw) + gap + S(130) + gap + fh * 4 + S(12) + pad;
+    case TAB_STARRED:
+        return pad + line + gap + flow_height(g_star_btns, COUNT_OF(g_star_btns), iw) + gap + list_three_rows(CTL(ID_STAR_LIST)) + gap +
+               line + S(2) + flow_height(g_place_btns, COUNT_OF(g_place_btns), iw) + gap + list_three_rows(CTL(ID_PLACE_LIST)) + pad;
+    case TAB_ENCRYPT: {
+        int state = list_three_rows(CTL(ID_ENC_STATE)), sneed = enc_state_need();
+        return pad + line + gap + flow_height(g_enc_btns, COUNT_OF(g_enc_btns), iw) + gap + (state < sneed ? state : sneed) + gap + line +
+               S(2) + flow_height(g_enc_btns2, COUNT_OF(g_enc_btns2), iw) + gap + list_three_rows(CTL(ID_ENC_LIST)) + pad;
+    }
+    case TAB_RESTORE:
+        return pad + line + gap + flow_height(g_rest_btns, COUNT_OF(g_rest_btns), iw) + gap + fh * 2 + S(8) + gap + line + S(2) +
+               flow_height(g_rest_btns2, COUNT_OF(g_rest_btns2), iw) + gap + list_three_rows(CTL(ID_REST_LIST)) + pad;
+    }
+    return 0;
+}
+
+/* What the window tries to give the pages (layout), before one of them has
+ * to scroll. */
+static int pages_min_height(int w)
+{
+    if (!g_page[0]) return 0;
+    int need = 0;
+    for (int i = TAB_STARRED; i <= TAB_RESTORE; i++) need = max(need, page_min_height(i, w));
+    return need;
+}
+
+/* On a screen too low for all of a page (a small laptop's, or large text)
+ * the page scrolls, so that nothing on it is out of reach. */
+
+/* A page about to be laid out: the room it has, w wide and h high. */
+static void page_area(int i, int *w, int *h)
+{
+    RECT r;
+    GetWindowRect(g_page[i], &r);
+    int W = r.right - r.left, H = r.bottom - r.top, need = page_min_height(i, W), bar = 0;
+    if (need > H && H > 0) {
+        bar = metric(SM_CXVSCROLL);
+        need = page_min_height(i, W - bar);
+    }
+    if (!bar != !g_page_full[i]) ShowScrollBar(g_page[i], SB_VERT, bar != 0);
+    g_page_full[i] = bar ? need : 0;
+    if (!bar || g_page_pos[i] < 0) g_page_pos[i] = 0;
+    else if (g_page_pos[i] > need - H) g_page_pos[i] = need - H;
+    if (bar) {
+        SCROLLINFO si;
+        memset(&si, 0, sizeof(si));
+        si.cbSize = sizeof(si);
+        si.fMask = SIF_RANGE | SIF_PAGE | SIF_POS;
+        si.nMax = need - 1;
+        si.nPage = (UINT)H;
+        si.nPos = g_page_pos[i];
+        SetScrollInfo(g_page[i], SB_VERT, &si, TRUE);
+    }
+    g_place_dy = g_page_pos[i];
+    *w = W - bar;
+    *h = bar ? need : H;
 }
 
 static void layout_pages(void)
 {
     if (!g_page[0]) return;
     place_begin(g_page[g_tab]);
-    RECT rc;
-    GetClientRect(g_page[0], &rc);
-    int w = rc.right, h = rc.bottom, pad = S(8), gap = S(6), iw = w - pad * 2, y, part;
+    int w, h, pad = S(8), gap = S(6), iw, y, part;
+    for (int i = 0; i < N_TABS; i++) {
+        /* Its words while it waits for a job lie over all of it. */
+        RECT r;
+        GetWindowRect(g_page[i], &r);
+        if (g_page_wait[i]) put_at(g_page_wait[i], 0, 0, r.right - r.left, r.bottom - r.top);
+    }
+    page_area(TAB_DB, &w, &h);
+    iw = w - pad * 2;
 
     /* Files, as Explorer: its buttons; the folder's place on
      * this PC and the search box; the folders, what is in the one selected
@@ -25609,6 +25799,8 @@ static void layout_pages(void)
         files_fit_cols();
     }
 
+    page_area(TAB_NEXT, &w, &h);
+    iw = w - pad * 2;
     /* Next backup */
     int lw = button_width(CTL(ID_NEXT_FOR_LABEL)) - S(18);
     mv(CTL(ID_NEXT_FOR_LABEL), pad, pad + S(4), lw, S(20));
@@ -25619,7 +25811,7 @@ static void layout_pages(void)
         RECT r;
         GetWindowRect(cb, &r);
         MapWindowPoints(NULL, GetParent(cb), (POINT *)&r, 2);
-        if (r.left != cx || r.top != pad || r.right - r.left != cw) put_at(cb, cx, pad, cw, S(320));
+        if (r.left != cx || r.top != pad - g_place_dy || r.right - r.left != cw) put_at(cb, cx, pad, cw, S(320));
     }
     y = pad + S(28) + gap;
     {
@@ -25632,6 +25824,8 @@ static void layout_pages(void)
     y += flow(g_next_btns, COUNT_OF(g_next_btns), pad, y, iw) + gap;
     mv(CTL(ID_NEXT_LIST), pad, y, iw, h - y - pad);
 
+    page_area(TAB_LOCAL, &w, &h);
+    iw = w - pad * 2;
     /* Local backups */
     y = pad + flow(g_local_btns, COUNT_OF(g_local_btns), pad, pad, iw) + gap;
     {
@@ -25645,6 +25839,8 @@ static void layout_pages(void)
     mv(CTL(ID_LOCAL_TEXT), pad, y, iw, h - y - pad);
     local_fit_cols();
 
+    page_area(TAB_STARRED, &w, &h);
+    iw = w - pad * 2;
     /* Starred files and extra places: each list keeps three rows, or one
      * while it is empty; in a low window the text over them folds first,
      * then the words over the extra places (U82). */
@@ -25667,6 +25863,8 @@ static void layout_pages(void)
         mv(CTL(ID_PLACE_LIST), pad, y, iw, h - y - pad);
     }
 
+    page_area(TAB_ENCRYPT, &w, &h);
+    iw = w - pad * 2;
     /* Encryption: the table and the folders keep three rows each; in a
      * low window the text at the top folds first, then the words over the
      * folders (U82, U230). */
@@ -25706,6 +25904,8 @@ static void layout_pages(void)
         }
     }
 
+    page_area(TAB_RESTORE, &w, &h);
+    iw = w - pad * 2;
     /* Restore: the plan and the list share what the label and the
      * buttons between them leave, so in a low window nothing lies over
      * anything (critique 0.21.0, 20). */
@@ -25731,28 +25931,8 @@ static void layout_pages(void)
     y += flow(g_rest_btns2, COUNT_OF(g_rest_btns2), pad, y, iw) + gap;
     mv(CTL(ID_REST_LIST), pad, y, iw, h - y - pad);
 
+    g_place_dy = 0;
     place_end();
-}
-
-/* The least height a page w wide needs for the lists on Starred files,
- * Encryption and Restore to keep three rows each, their long texts folded
- * to a line (as layout_pages lays them out). */
-static int pages_min_height(int w)
-{
-    if (!g_page[0]) return 0;
-    int pad = S(8), gap = S(6), iw = w - pad * 2, need = 0, n;
-    int line = font_h(g_font) + S(2);
-    n = pad + line + gap + flow_height(g_star_btns, COUNT_OF(g_star_btns), iw) + gap + list_three_rows(CTL(ID_STAR_LIST)) + gap + line + S(2) +
-        flow_height(g_place_btns, COUNT_OF(g_place_btns), iw) + gap + list_three_rows(CTL(ID_PLACE_LIST)) + pad;
-    if (n > need) need = n;
-    int state = list_three_rows(CTL(ID_ENC_STATE)), sneed = enc_state_need();
-    n = pad + line + gap + flow_height(g_enc_btns, COUNT_OF(g_enc_btns), iw) + gap + (state < sneed ? state : sneed) + gap + line + S(2) +
-        flow_height(g_enc_btns2, COUNT_OF(g_enc_btns2), iw) + gap + list_three_rows(CTL(ID_ENC_LIST)) + pad;
-    if (n > need) need = n;
-    n = pad + line + gap + flow_height(g_rest_btns, COUNT_OF(g_rest_btns), iw) + gap + font_h(g_font) * 2 + S(8) + gap + line + S(2) +
-        flow_height(g_rest_btns2, COUNT_OF(g_rest_btns2), iw) + gap + list_three_rows(CTL(ID_REST_LIST)) + pad;
-    if (n > need) need = n;
-    return need;
 }
 
 /* The pages and their controls. The tree, search box, details and
@@ -25770,6 +25950,12 @@ static void create_pages(HWND hwnd)
         SendMessageW(g_tabs, TCM_INSERTITEMW, (WPARAM)i, (LPARAM)&it);
         g_page[i] = CreateWindowExW(WS_EX_CONTROLPARENT, L"BrodalfPage", L"", WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, 0, 0, 10, 10,
                                     hwnd, NULL, g_inst, NULL);
+        if (i != TAB_DB) { /* first, so over all that comes after it */
+            g_page_wait[i] = CreateWindowExW(0, WC_STATICW, T(L"BRODALF is busy. What belongs here shows when the running job ends."),
+                                             WS_CHILD | WS_CLIPSIBLINGS | SS_OWNERDRAW, 0, 0, 10, 10, g_page[i],
+                                             (HMENU)(INT_PTR)ID_PAGE_WAIT, g_inst, NULL);
+            SendMessageW(g_page_wait[i], WM_SETFONT, (WPARAM)g_font, TRUE);
+        }
     }
     /* The tab control is drawn under its pages. */
     SetWindowPos(g_tabs, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
@@ -25884,6 +26070,77 @@ static void create_pages(HWND hwnd)
 }
 
 static void refresh_page(int i);
+
+static void page_scroll_to(int i, int pos)
+{
+    int was = g_page_pos[i];
+    g_page_pos[i] = pos;
+    layout_pages(); /* keeps it within the page */
+    if (g_page_pos[i] != was) RedrawWindow(g_page[i], NULL, NULL, RDW_UPDATENOW | RDW_ALLCHILDREN);
+}
+
+/* The keyboard moved to a control: on a page that scrolls, into sight. */
+static void page_reveal(HWND h)
+{
+    int i = g_tab;
+    if (!g_page[i] || !g_page_full[i] || !IsChild(g_page[i], h)) return;
+    RECT r, rc;
+    GetWindowRect(h, &r);
+    MapWindowPoints(NULL, g_page[i], (POINT *)&r, 2);
+    GetClientRect(g_page[i], &rc);
+    int pos = g_page_pos[i];
+    if (r.bottom + S(8) > rc.bottom) pos += r.bottom + S(8) - rc.bottom;
+    if (r.top - S(8) < pos - g_page_pos[i]) pos = g_page_pos[i] + r.top - S(8);
+    if (pos != g_page_pos[i]) page_scroll_to(i, pos);
+}
+
+/* The scroll bar and the wheel of a page that scrolls; 1 if it was one. */
+static int page_scroll_msg(HWND hwnd, UINT msg, WPARAM wp)
+{
+    int i = g_tab, line = font_h(g_font) + S(10);
+    if (hwnd != g_page[i] || !g_page_full[i]) return 0;
+    RECT rc;
+    GetClientRect(hwnd, &rc);
+    int pos = g_page_pos[i];
+    if (msg == WM_MOUSEWHEEL) pos -= MulDiv((short)HIWORD(wp), line * 3, WHEEL_DELTA);
+    else {
+        SCROLLINFO si;
+        memset(&si, 0, sizeof(si));
+        si.cbSize = sizeof(si);
+        si.fMask = SIF_TRACKPOS;
+        GetScrollInfo(hwnd, SB_VERT, &si);
+        switch (LOWORD(wp)) {
+        case SB_LINEUP: pos -= line; break;
+        case SB_LINEDOWN: pos += line; break;
+        case SB_PAGEUP: pos -= rc.bottom - line; break;
+        case SB_PAGEDOWN: pos += rc.bottom - line; break;
+        case SB_THUMBTRACK:
+        case SB_THUMBPOSITION: pos = si.nTrackPos; break;
+        case SB_TOP: pos = 0; break;
+        case SB_BOTTOM: pos = g_page_full[i]; break;
+        default: return 1;
+        }
+    }
+    page_scroll_to(i, pos);
+    return 1;
+}
+
+/* A page not filled yet for this database, while a job has the database:
+ * its empty lists would read as "nothing is encrypted", "no drives". It
+ * says that it waits instead. The Files tab has words of its own. */
+static int page_waits(int i)
+{
+    return i != TAB_DB && g_cat && g_busy && !g_page_filled[i];
+}
+
+static void page_wait_show(void)
+{
+    for (int i = 0; i < N_TABS; i++)
+        if (g_page_wait[i] && is_shown(g_page_wait[i]) != page_waits(i)) {
+            ShowWindow(g_page_wait[i], page_waits(i) ? SW_SHOWNA : SW_HIDE);
+            RedrawWindow(g_page[i], NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+        }
+}
 
 static void show_tab(int i)
 {
@@ -27709,6 +27966,7 @@ static void refresh_page(int i)
 {
     if (g_busy) { g_page_stale[i] = 1; return; } /* the catalog is the job's: filled when it ends */
     g_page_stale[i] = 0;
+    g_page_filled[i] = g_cat != NULL;
     switch (i) {
     case TAB_NEXT: fill_next(); break;
     case TAB_LOCAL: fill_local(); break;
@@ -29895,6 +30153,20 @@ static void header_refresh(void)
                 goto verdict_sub_done;
             }
             const drive_fig *full_fig = full_id ? fig_of(full_id) : NULL;
+            int keep_mb = full_fig && full_fig->has_pv ? reserve_that_fits(&full_fig->pv) : 0;
+            if (keep_mb) {
+                /* Not another drive: what is kept free is more than this
+                 * database needs, and is the user's to change. */
+                wchar_t size[64];
+                format_bytes((int64_t)keep_mb * 1024 * 1024, size, 64);
+                swprintf(g_verdict_sub, 600,
+                         T(L"Nothing fits on %ls: BRODALF keeps more space free on each drive than your small database needs. With %ls "
+                           L"kept free instead, files fit on it."),
+                         full_name, size);
+                swprintf(btn, 200, L"%ls", T(L"Keep less free..."));
+                g_next_kind = NEXT_SETTINGS;
+                goto verdict_sub_done;
+            }
             if (full_id && full_fig && full_fig->has_pv && full_fig->pv.no_file_fits) {
                 /* It has more free than is kept, only too little for any
                  * file (critique 0.26.0, 80). */
@@ -30465,6 +30737,37 @@ static void header_tooltips(void)
     }
 }
 
+/* How wide a link with this text is. */
+static int link_w(HDC dc, const wchar_t *t) { return text_w(dc, g_font, t) + S(8); }
+
+/* The links beside the goal: change it, and, once there is a drive (the
+ * header's Set up a drive... button then gives way to other steps), set up
+ * another one (UX review 13). */
+static void header_links(void)
+{
+    if (!g_goal_btn) return;
+    int goal_on = g_cat && !IsRectEmpty(&g_hd_goal), add_on = 0;
+    if (goal_on) {
+        wchar_t goal[300], t[200];
+        HDC dc = GetDC(NULL);
+        goal_text(goal, 300);
+        int x = g_hd_goal.left + text_w(dc, g_font, goal) + S(4), h = g_hd_goal.bottom - g_hd_goal.top;
+        GetWindowTextW(g_goal_btn, t, 200);
+        int w = link_w(dc, t);
+        put_at(g_goal_btn, x, g_hd_goal.top, w, h);
+        x += w + S(8);
+        GetWindowTextW(g_add_drive_btn, t, 200);
+        w = link_w(dc, t);
+        add_on = g_ncards > 0 && x + w <= g_hd_goal.right;
+        if (add_on) put_at(g_add_drive_btn, x, g_hd_goal.top, w, h);
+        ReleaseDC(NULL, dc);
+    }
+    put_shown(g_goal_btn, goal_on);
+    put_shown(g_add_drive_btn, add_on);
+    EnableWindow(g_goal_btn, !g_busy);
+    EnableWindow(g_add_drive_btn, !g_busy);
+}
+
 static void header_layout(void)
 {
     if (!g_header) return;
@@ -30472,6 +30775,7 @@ static void header_layout(void)
     GetClientRect(g_header, &rc);
     place_begin(g_header);
     header_measure(rc.right, 1);
+    header_links();
     header_tooltips();
     InvalidateRect(g_header, NULL, FALSE);
     place_end();
@@ -30704,25 +31008,6 @@ static void header_paint(HDC dc, const RECT *rc)
         goal_text(goal, 300);
         RECT gr = g_hd_goal;
         draw_str(dc, g_font, ui_sub(), goal, gr, DT_LEFT | DT_SINGLELINE | DT_VCENTER);
-        int gw = text_w(dc, g_font, goal) + S(8);
-        const wchar_t *chg = T(L"Change...");
-        SetRect(&g_goal_link, gr.left + gw, gr.top, gr.left + gw + text_w(dc, g_font, chg), gr.bottom);
-        draw_str(dc, g_font, ui_link(), chg, g_goal_link, DT_LEFT | DT_SINGLELINE | DT_VCENTER);
-        /* Once there is a drive, the header's Set up a drive... button
-         * gives way to other steps: a second drive is set up from here
-         * (UX review 13). */
-        SetRectEmpty(&g_add_drive_link);
-        if (g_ncards > 0) {
-            const wchar_t *add = T(L"Add another drive...");
-            int ax = g_goal_link.right + S(16), aw = text_w(dc, g_font, add);
-            if (ax + aw <= gr.right) {
-                SetRect(&g_add_drive_link, ax, gr.top, ax + aw, gr.bottom);
-                draw_str(dc, g_font, ui_link(), add, g_add_drive_link, DT_LEFT | DT_SINGLELINE | DT_VCENTER);
-            }
-        }
-    } else {
-        SetRectEmpty(&g_goal_link);
-        SetRectEmpty(&g_add_drive_link);
     }
     for (int i = 0; i < g_ncard_shown; i++) paint_card(dc, i);
     if (g_card_more) paint_card(dc, CARD_MORE);
@@ -30754,6 +31039,50 @@ static void draw_primary_button(const DRAWITEMSTRUCT *di, COLORREF under)
         InflateRect(&f, -S(3), -S(3));
         SetTextColor(dc, text);
         DrawFocusRect(dc, &f);
+    }
+}
+
+/* A link, or the cross that closes something: a button that looks like
+ * one, so that the keyboard and screen readers reach it too. */
+static void draw_link_button(const DRAWITEMSTRUCT *di, COLORREF under)
+{
+    HDC dc = di->hDC;
+    RECT r = di->rcItem;
+    int id = GetDlgCtrlID(di->hwndItem), cross = id == ID_JP_CLOSE || (id >= ID_WARN_X0 && id < ID_WARN_X0 + WARN_SHOWN);
+    COLORREF c = cross || (di->itemState & ODS_DISABLED) ? ui_sub() : ui_link();
+    fill_color(dc, &r, under);
+    int right = 0, u = S(4);
+    if (!cross) {
+        wchar_t t[200];
+        GetWindowTextW(di->hwndItem, t, 200);
+        RECT tr = {r.left + S(4), r.top, r.right, r.bottom};
+        draw_str(dc, g_font, c, t, tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+        right = tr.left + text_w(dc, g_font, t);
+    }
+    if (cross || id == ID_WARN_MORE) {
+        HPEN pen = CreatePen(PS_SOLID, S(1) > 0 ? S(1) : 1, c);
+        HGDIOBJ op = SelectObject(dc, pen);
+        int cy = (r.top + r.bottom) / 2;
+        if (cross) {
+            int cx = (r.left + r.right) / 2;
+            MoveToEx(dc, cx - u, cy - u, NULL);
+            LineTo(dc, cx + u + 1, cy + u + 1);
+            MoveToEx(dc, cx + u, cy - u, NULL);
+            LineTo(dc, cx - u - 1, cy + u + 1);
+        } else {
+            /* A chevron after it: down to show more, up to show fewer. */
+            int x = right + S(8), up = g_warn_all ? 1 : -1;
+            MoveToEx(dc, x, cy + up * (u / 2), NULL);
+            LineTo(dc, x + u, cy - up * (u / 2));
+            LineTo(dc, x + u * 2 + 1, cy + up * (u / 2 + 1));
+        }
+        SelectObject(dc, op);
+        DeleteObject(pen);
+    }
+    if ((di->itemState & ODS_FOCUS) && !(di->itemState & ODS_NOFOCUSRECT)) {
+        SetTextColor(dc, ui_text());
+        SetBkColor(dc, under);
+        DrawFocusRect(dc, &r);
     }
 }
 
@@ -30854,7 +31183,8 @@ static LRESULT CALLBACK header_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_DRAWITEM: {
         const DRAWITEMSTRUCT *di = (const DRAWITEMSTRUCT *)lp;
         if (di->CtlType == ODT_BUTTON) {
-            draw_primary_button(di, ui_card());
+            if (di->hwndItem == g_next_btn) draw_primary_button(di, ui_card());
+            else draw_link_button(di, ui_card());
             return TRUE;
         }
         break;
@@ -30872,8 +31202,7 @@ static LRESULT CALLBACK header_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         POINT p;
         GetCursorPos(&p);
         ScreenToClient(hwnd, &p);
-        if (card_at(p.x, p.y) >= 0 || (!IsRectEmpty(&g_goal_link) && PtInRect(&g_goal_link, p)) ||
-            (!IsRectEmpty(&g_add_drive_link) && PtInRect(&g_add_drive_link, p))) {
+        if ((HWND)wp == g_goal_btn || (HWND)wp == g_add_drive_btn || ((HWND)wp == hwnd && card_at(p.x, p.y) >= 0)) {
             SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_HAND));
             return TRUE;
         }
@@ -30897,14 +31226,9 @@ static LRESULT CALLBACK header_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     case WM_LBUTTONUP: {
         int x = (short)LOWORD(lp), y = (short)HIWORD(lp);
-        POINT p = {x, y};
         int i = card_at(x, y);
         if (i == CARD_MORE) show_tab(TAB_LOCAL);
         else if (i >= 0) select_media_row(g_cards[i].id, g_cards[i].secondary);
-        else if (!IsRectEmpty(&g_goal_link) && PtInRect(&g_goal_link, p) && g_cat && !g_busy && !g_ui_depth)
-            PostMessageW(g_main, WM_COMMAND, MAKEWPARAM(ID_M_SETTINGS, 0), 0);
-        else if (!IsRectEmpty(&g_add_drive_link) && PtInRect(&g_add_drive_link, p) && g_cat && !g_busy && !g_ui_depth)
-            PostMessageW(g_main, WM_COMMAND, MAKEWPARAM(ID_M_ADD_DISK, 0), 0);
         return 0;
     }
     case WM_RBUTTONUP: {
@@ -30977,10 +31301,10 @@ static void warn_layout(void)
         SetRect(&g_warn_rc[row], 0, y, rc.right, y + S(40));
         int bx = rc.right - S(10);
         if (g_warns[i].closable) {
-            SetRect(&g_warn_x[row], bx - S(24), y + S(8), bx, y + S(32));
+            put_at(g_warn_x[row], bx - S(24), y + S(8), S(24), S(24));
             bx -= S(30);
-        } else
-            SetRectEmpty(&g_warn_x[row]);
+        }
+        put_shown(g_warn_x[row], g_warns[i].closable);
         for (int k = 1; k >= 0; k--) {
             HWND b = g_warn_btns[row][k];
             if (!g_warns[i].btn[k][0]) {
@@ -31016,14 +31340,22 @@ static void warn_layout(void)
     for (int r = row; r < WARN_SHOWN; r++) {
         put_shown(g_warn_btns[r][0], 0);
         put_shown(g_warn_btns[r][1], 0);
+        put_shown(g_warn_x[r], 0);
     }
     g_warn_rows = row;
     int n = warn_visible_count(), lim = warn_lim();
     if (n > lim) {
-        int y = row * (S(40) + S(4));
-        SetRect(&g_warn_more, S(8), y, S(8) + S(320), y + S(22));
-    } else
-        SetRectEmpty(&g_warn_more);
+        wchar_t t[120];
+        if (g_warn_all) swprintf(t, 120, L"%ls", T(L"Show fewer warnings"));
+        else if (lim == 0) swprintf(t, 120, TN(n, L"%d warning: show it", L"%d warnings: show them"), n);
+        else swprintf(t, 120, TN(n - lim, L"%d more warning", L"%d more warnings"), n - lim);
+        set_text_changed(g_warn_more, t);
+        HDC dc = GetDC(NULL);
+        put_at(g_warn_more, S(4), row * (S(40) + S(4)), link_w(dc, t) + S(20), S(22)); /* and its chevron */
+        ReleaseDC(NULL, dc);
+        InvalidateRect(g_warn_more, NULL, FALSE);
+    }
+    put_shown(g_warn_more, n > lim);
     InvalidateRect(g_warnbar, NULL, FALSE);
     place_end();
 }
@@ -31064,43 +31396,6 @@ static void warn_paint(HDC dc, const RECT *rc)
                 draw_str(dc, g_font, ui_text(), w->text, xr, DT_LEFT | DT_WORDBREAK | DT_END_ELLIPSIS | DT_EDITCONTROL);
             }
         }
-        if (!IsRectEmpty(&g_warn_x[r])) {
-            RECT xr = g_warn_x[r];
-            int cx = (xr.left + xr.right) / 2, cyy = (xr.top + xr.bottom) / 2, u = S(4);
-            HPEN pen = CreatePen(PS_SOLID, S(1) > 0 ? S(1) : 1, ui_sub());
-            HGDIOBJ op = SelectObject(dc, pen);
-            MoveToEx(dc, cx - u, cyy - u, NULL);
-            LineTo(dc, cx + u + 1, cyy + u + 1);
-            MoveToEx(dc, cx + u, cyy - u, NULL);
-            LineTo(dc, cx - u - 1, cyy + u + 1);
-            SelectObject(dc, op);
-            DeleteObject(pen);
-        }
-    }
-    if (!IsRectEmpty(&g_warn_more)) {
-        int n = warn_visible_count(), lim = warn_lim();
-        wchar_t s[120];
-        if (g_warn_all) swprintf(s, 120, L"%ls", T(L"Show fewer warnings"));
-        else if (lim == 0) swprintf(s, 120, TN(n, L"%d warning: show it", L"%d warnings: show them"), n);
-        else swprintf(s, 120, TN(n - lim, L"%d more warning", L"%d more warnings"), n - lim);
-        RECT mr = g_warn_more;
-        draw_str(dc, g_font, ui_link(), s, mr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-        /* A chevron after it: down to show more, up to show fewer. */
-        int x = mr.left + text_w(dc, g_font, s) + S(8), cy = (mr.top + mr.bottom) / 2, u = S(4);
-        HPEN pen = CreatePen(PS_SOLID, S(1) > 0 ? S(1) : 1, ui_link());
-        HGDIOBJ op = SelectObject(dc, pen);
-        if (g_warn_all) {
-            MoveToEx(dc, x, cy + u / 2, NULL);
-            LineTo(dc, x + u, cy - u / 2);
-            LineTo(dc, x + u * 2 + 1, cy + u / 2 + 1);
-        } else {
-            MoveToEx(dc, x, cy - u / 2, NULL);
-            LineTo(dc, x + u, cy + u / 2);
-            LineTo(dc, x + u * 2 + 1, cy - u / 2 - 1);
-        }
-        SelectObject(dc, op);
-        DeleteObject(pen);
-        g_warn_more.right = x + u * 2 + S(4);
     }
 }
 
@@ -31109,15 +31404,35 @@ static void layout(void);
 static LRESULT CALLBACK warn_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     LRESULT r;
+    if (msg == WM_COMMAND && lp && (LOWORD(wp) == ID_WARN_MORE || (LOWORD(wp) >= ID_WARN_X0 && LOWORD(wp) < ID_WARN_X0 + WARN_SHOWN))) {
+        /* These only show or hide what is here: while a job runs too. */
+        if (HIWORD(wp) != BN_CLICKED) return 0;
+        int i = LOWORD(wp) - ID_WARN_X0;
+        if (LOWORD(wp) == ID_WARN_MORE) g_warn_all = !g_warn_all;
+        else if (i < g_warn_rows && g_nwarn_hidden < 32) wcscpy(g_warn_hidden[g_nwarn_hidden++], g_warns[g_warn_shown_idx[i]].key);
+        layout();
+        keep_focus(g_tabs); /* the button may have gone */
+        return 0;
+    }
     if (panel_common(hwnd, msg, wp, lp, &r, warn_paint, ui_bg())) return r;
     switch (msg) {
+    case WM_DRAWITEM: {
+        const DRAWITEMSTRUCT *di = (const DRAWITEMSTRUCT *)lp;
+        if (di->CtlType == ODT_BUTTON) {
+            int i = GetDlgCtrlID(di->hwndItem) - ID_WARN_X0;
+            draw_link_button(di, i >= 0 && i < g_warn_rows && !g_hc ? tone_tint(g_warns[g_warn_shown_idx[i]].tone)
+                                 : i >= 0 && g_hc ? GetSysColor(COLOR_WINDOW) : ui_bg());
+            return TRUE;
+        }
+        break;
+    }
     case WM_SETCURSOR: {
         POINT p;
         GetCursorPos(&p);
         ScreenToClient(hwnd, &p);
-        int hand = !IsRectEmpty(&g_warn_more) && PtInRect(&g_warn_more, p);
+        int hand = (HWND)wp == g_warn_more;
         for (int i = 0; i < g_warn_rows && !hand; i++)
-            hand = (!IsRectEmpty(&g_warn_x[i]) && PtInRect(&g_warn_x[i], p)) || (g_warn_cut[i] && PtInRect(&g_warn_rc[i], p));
+            hand = (HWND)wp == g_warn_x[i] || ((HWND)wp == hwnd && g_warn_cut[i] && PtInRect(&g_warn_rc[i], p));
         if (hand) {
             SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_HAND));
             return TRUE;
@@ -31126,17 +31441,6 @@ static LRESULT CALLBACK warn_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     }
     case WM_LBUTTONUP: {
         POINT p = {(short)LOWORD(lp), (short)HIWORD(lp)};
-        if (!IsRectEmpty(&g_warn_more) && PtInRect(&g_warn_more, p)) {
-            g_warn_all = !g_warn_all;
-            layout();
-            return 0;
-        }
-        for (int i = 0; i < g_warn_rows; i++)
-            if (!IsRectEmpty(&g_warn_x[i]) && PtInRect(&g_warn_x[i], p) && g_nwarn_hidden < 32) {
-                wcscpy(g_warn_hidden[g_nwarn_hidden++], g_warns[g_warn_shown_idx[i]].key);
-                layout();
-                return 0;
-            }
         /* A warning cut short on its line: all of it, on a click as well as
          * in its tooltip (UX review 39). */
         for (int i = 0; i < g_warn_rows; i++)
@@ -31681,6 +31985,7 @@ static void warn_action(int row, int k)
     case WA_SCAN: enqueue(new_job(JOB_SCAN)); break;
     case WA_RESTORE_ROOT: restore_selection(1, arg); break;
     case WA_DELETED: cmd_deleted(); break;
+    case WA_SETTINGS: cmd_settings(); break;
     case WA_SHADOW_LEFT: shadow_left_remove(); break;
     case WA_DISK_PROPS: disk_properties(arg); break;
     case WA_IN_USE_SHADOW:
@@ -31787,7 +32092,7 @@ static int jobpanel_height(int w)
     (void)w;
     int line = font_h(g_font), pad = S(10);
     switch (g_jp_state) {
-    case JP_RUN: return pad + S(28) + S(6) + S(8) + S(6) + line + (g_jp_file[0] ? S(4) + line : 0) + pad;
+    case JP_RUN: return pad + S(28) + S(6) + S(8) + S(6) + line + (g_jp_file_line ? S(4) + line : 0) + pad;
     case JP_IDLE: return g_jp_fold ? S(36) : S(44);
     case JP_OK: return g_jp_fold ? S(36) : pad + S(28) + pad; /* all went well: one line */
     }
@@ -31816,9 +32121,10 @@ static void jobpanel_layout(void)
     if (g_jp_state == JP_IDLE || g_jp_state == JP_OK) y = (rc.bottom - bh) / 2; /* one line: as high as the panel lets it */
     if (g_jp_state >= JP_OK) {
         SetRect(&g_jp_close, bx - S(24), y + S(2), bx, y + S(26));
-        bx -= S(30);
+        put_at(g_jp_x, g_jp_close.left, g_jp_close.top, S(24), S(24));
     } else
         SetRectEmpty(&g_jp_close);
+    put_shown(g_jp_x, g_jp_state >= JP_OK);
     HWND order[5] = {g_log_btn, g_stop, g_readback, g_jp_btn[1], g_jp_btn[0]};
     for (int i = 0; i < 5; i++) {
         HWND b = order[i];
@@ -31924,25 +32230,30 @@ static void jobpanel_paint(HDC dc, const RECT *rc)
         /* A line cut short ends in "..." (W25). */
         draw_str(dc, g_font, ui_text(), g_jp_line, lr, DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL | DT_END_ELLIPSIS);
     }
-    if (!IsRectEmpty(&g_jp_close)) {
-        RECT xr = g_jp_close;
-        int cx = (xr.left + xr.right) / 2, cy = (xr.top + xr.bottom) / 2, u = S(4);
-        HPEN pen = CreatePen(PS_SOLID, S(1) > 0 ? S(1) : 1, ui_sub());
-        HGDIOBJ op = SelectObject(dc, pen);
-        MoveToEx(dc, cx - u, cy - u, NULL);
-        LineTo(dc, cx + u + 1, cy + u + 1);
-        MoveToEx(dc, cx + u, cy - u, NULL);
-        LineTo(dc, cx - u - 1, cy + u + 1);
-        SelectObject(dc, op);
-        DeleteObject(pen);
-    }
 }
 
 static LRESULT CALLBACK jobpanel_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     LRESULT r;
+    if (msg == WM_COMMAND && lp && LOWORD(wp) == ID_JP_CLOSE) {
+        if (HIWORD(wp) != BN_CLICKED || g_jp_state < JP_OK) return 0;
+        g_jp_state = JP_IDLE;
+        SetWindowTextW(g_jp_btn[0], L"");
+        SetWindowTextW(g_jp_btn[1], L"");
+        layout();
+        keep_focus(g_tabs);
+        return 0;
+    }
     if (panel_common(hwnd, msg, wp, lp, &r, jobpanel_paint, ui_card())) return r;
     switch (msg) {
+    case WM_DRAWITEM: {
+        const DRAWITEMSTRUCT *di = (const DRAWITEMSTRUCT *)lp;
+        if (di->CtlType == ODT_BUTTON) {
+            draw_link_button(di, ui_card());
+            return TRUE;
+        }
+        break;
+    }
     case WM_TIMER:
         if (wp == JP_TIMER) {
             g_jp_phase = (g_jp_phase + 2) % 100;
@@ -31950,26 +32261,12 @@ static LRESULT CALLBACK jobpanel_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             else KillTimer(hwnd, JP_TIMER);
         }
         return 0;
-    case WM_SETCURSOR: {
-        POINT p;
-        GetCursorPos(&p);
-        ScreenToClient(hwnd, &p);
-        if (!IsRectEmpty(&g_jp_close) && PtInRect(&g_jp_close, p)) {
+    case WM_SETCURSOR:
+        if ((HWND)wp == g_jp_x) {
             SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_HAND));
             return TRUE;
         }
         break;
-    }
-    case WM_LBUTTONUP: {
-        POINT p = {(short)LOWORD(lp), (short)HIWORD(lp)};
-        if (!IsRectEmpty(&g_jp_close) && PtInRect(&g_jp_close, p)) {
-            g_jp_state = JP_IDLE;
-            SetWindowTextW(g_jp_btn[0], L"");
-            SetWindowTextW(g_jp_btn[1], L"");
-            layout();
-        }
-        return 0;
-    }
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
@@ -32016,6 +32313,7 @@ static void jp_start(const wchar_t *what)
     int was = g_jp_state;
     if (g_running_kind == JOB_DRIVES && was != JP_RUN) jp_save();
     g_jp_state = JP_RUN;
+    if (was != JP_RUN) g_jp_file_line = 0;
     g_jp_pct = -1;
     g_jp_fpct = -1;
     g_jp_file[0] = 0;
@@ -32042,12 +32340,15 @@ static void jp_progress(const prog_msg *m)
         if (!g_stopping) swprintf(g_jp_title, 600, L"%ls", m->title);
     }
     swprintf(g_jp_line, SUMMARY_LEN + 400, L"%ls", line);
-    int had_file = g_jp_file[0] != 0;
+    /* Once a file was named the line for it stays until the job ends: the
+     * window would jump each time a step names none. */
+    int had_file = g_jp_file_line;
+    if (m->file[0]) g_jp_file_line = 1;
     swprintf(g_jp_file, 700, L"%ls", m->file);
     g_jp_fpct = m->file_percent;
     g_jp_pct = m->percent;
     if (g_jp_pct < 0) SetTimer(g_jobpanel, JP_TIMER, 30, NULL);
-    if (had_file != (g_jp_file[0] != 0)) layout();
+    if (had_file != g_jp_file_line) layout();
     else InvalidateRect(g_jobpanel, NULL, FALSE);
     if (g_header) InvalidateRect(g_header, NULL, FALSE);
 }
@@ -32597,6 +32898,7 @@ static void header_next(void)
     case NEXT_SCAN: enqueue(new_job(JOB_SCAN)); break;
     case NEXT_SHEET: cmd_sheet(1); break;
     case NEXT_CHECK: check_drive(g_next_id); break;
+    case NEXT_SETTINGS: cmd_settings(); break;
     case NEXT_CHANGED:
         if (show_changed(g_next_id)) back_up_changes(g_next_id);
         break;
@@ -32651,10 +32953,15 @@ static void create_panels(HWND hwnd)
     g_warnbar = CreateWindowExW(ex, L"BrodalfWarnings", L"", WS_CHILD | WS_CLIPCHILDREN, 0, 0, 10, 10, hwnd,
                                 (HMENU)(INT_PTR)ID_WARNBAR, g_inst, NULL);
     g_next_btn = panel_button(g_header, L"", ID_BTN_NEXT, BS_OWNERDRAW);
+    g_goal_btn = panel_button(g_header, T(L"Change..."), ID_M_SETTINGS, BS_OWNERDRAW);
+    g_add_drive_btn = panel_button(g_header, T(L"Add another drive..."), ID_M_ADD_DISK, BS_OWNERDRAW);
     g_nodb_open = panel_button(g_header, T(L"&Open a database..."), ID_M_OPEN_DB, 0);
     g_nodb_new = panel_button(g_header, T(L"&New database..."), ID_M_NEW_DB, 0);
-    for (int r = 0; r < WARN_SHOWN; r++)
+    for (int r = 0; r < WARN_SHOWN; r++) {
         for (int k = 0; k < 2; k++) g_warn_btns[r][k] = panel_button(g_warnbar, L"", ID_WARN_BTN0 + r * 2 + k, 0);
+        g_warn_x[r] = panel_button(g_warnbar, T(L"Close"), ID_WARN_X0 + r, BS_OWNERDRAW);
+    }
+    g_warn_more = panel_button(g_warnbar, L"", ID_WARN_MORE, BS_OWNERDRAW);
 }
 
 /* After the tabs, so Tab reaches it after them: the job panel and its
@@ -32664,9 +32971,9 @@ static void create_job_panel(HWND hwnd)
     g_jobpanel = CreateWindowExW(WS_EX_CONTROLPARENT, L"BrodalfJob", L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, 10, 10, hwnd,
                                  (HMENU)(INT_PTR)ID_JOBPANEL, g_inst, NULL);
     g_stop = panel_button(g_jobpanel, T(L"Sto&p"), ID_BTN_STOP, 0);
-    g_readback = panel_button(g_jobpanel, T(L"Check what was just &written"), ID_BTN_READBACK, 0);
     g_jp_btn[0] = panel_button(g_jobpanel, L"", ID_BTN_JOB1, 0);
     g_jp_btn[1] = panel_button(g_jobpanel, L"", ID_BTN_JOB2, 0);
+    g_readback = panel_button(g_jobpanel, T(L"Check what was just &written"), ID_BTN_READBACK, 0);
     /* The log: open in a tall window, closed in a low one, until the
      * user says. */
     DWORD v = 0, sz = sizeof(v);
@@ -32683,6 +32990,7 @@ static void create_job_panel(HWND hwnd)
         g_log_h = (int)v;
     g_log_btn = panel_button(g_jobpanel, g_log_open ? T(L"Hide the log") : T(L"Show the log"), ID_BTN_LOGTOGGLE, 0);
     ShowWindow(g_log_btn, SW_SHOWNA);
+    g_jp_x = panel_button(g_jobpanel, T(L"Close"), ID_JP_CLOSE, BS_OWNERDRAW);
     header_refresh();
 }
 
@@ -32989,7 +33297,20 @@ static int draw_drive_names(HDC dc, RECT r, const wchar_t *all, const wchar_t *p
             }
             q = qe ? qe + 2 : NULL;
         }
-        if (e) wcscat(name, L",");
+        if (e) {
+            wcscat(name, L",");
+            /* No room for the start of the next name and its dots: this one
+             * ends in them, so that it shows there are more. */
+            int next_x = x + text_w(dc, g_font, name) + text_w(dc, g_font, L" ");
+            wchar_t start[5] = {e[2], L'.', L'.', L'.', 0};
+            int last = !wcsstr(e + 2, L", ") && next_x + text_w(dc, g_font, e + 2) <= r.right;
+            if (!last && next_x + text_w(dc, g_font, start) > r.right) {
+                wcscat(name, L"...");
+                RECT end = {x, r.top, r.right, r.bottom};
+                draw_str(dc, g_font, is_on ? on : off, name, end, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+                return r.right;
+            }
+        }
         RECT nr = {x, r.top, r.right, r.bottom};
         draw_str(dc, g_font, is_on ? on : off, name, nr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
         x += text_w(dc, g_font, name) + text_w(dc, g_font, L" ");
@@ -33198,8 +33519,6 @@ static void tree_post_paint(NMTVCUSTOMDRAW *cd, const node_ref *r)
         draw_lock(dc, x, row.top + (rh - ls) / 2, ls, ui_link());
     }
 }
-
-static COLORREF page_bg(void) { return g_dark ? DARK_BG : GetSysColor(COLOR_WINDOW); }
 
 /* Star it and Encrypt it: a star or a lock, then the words; filled with a
  * tint of the accent colour and edged with it while it is on. */
@@ -33497,7 +33816,7 @@ static void create_children(HWND hwnd)
     create_pages(hwnd);
     g_tree = CreateWindowExW(WS_EX_CLIENTEDGE, WC_TREEVIEWW, L"",
                              WS_CHILD | WS_VISIBLE | WS_TABSTOP | TVS_HASBUTTONS | TVS_LINESATROOT | TVS_SHOWSELALWAYS |
-                                 TVS_FULLROWSELECT | TVS_INFOTIP | TVS_NOHSCROLL,
+                                 TVS_FULLROWSELECT | TVS_INFOTIP, /* scrolls sideways: deep folders can be read */
                              0, 0, 10, 10, g_page[TAB_DB], (HMENU)ID_TREE, g_inst, NULL);
     SendMessageW(g_tree, WM_SETFONT, (WPARAM)g_font, TRUE);
     TreeView_SetExtendedStyle(g_tree, TVS_EX_DOUBLEBUFFER, TVS_EX_DOUBLEBUFFER);
@@ -34056,7 +34375,9 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         memset(&mi, 0, sizeof(mi));
         mi.cbSize = sizeof(mi);
         if (GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi) && mi.rcWork.bottom - mi.rcWork.top < mm->ptMinTrackSize.y)
-            mm->ptMinTrackSize.y = mi.rcWork.bottom - mi.rcWork.top < S(580) ? S(580) : mi.rcWork.bottom - mi.rcWork.top;
+            mm->ptMinTrackSize.y = mi.rcWork.bottom - mi.rcWork.top; /* the pages then scroll */
+        if (mi.rcWork.right - mi.rcWork.left > 0 && mi.rcWork.right - mi.rcWork.left < mm->ptMinTrackSize.x)
+            mm->ptMinTrackSize.x = mi.rcWork.right - mi.rcWork.left;
         return 0;
     }
     case WM_COMMAND:
@@ -34262,6 +34583,10 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 if (!tip->pszText || tip->cchTextMax <= 0) return 0;
                 /* A cell cut short shows its whole text first (UX review 0.20.0, 7). */
                 int cut = lv_cut_cell_tip(tip);
+                if (cut == FC_NAME + 1 && r && r->tip) { /* the tooltip starts with the name anyway */
+                    cut = 0;
+                    tip->pszText[0] = 0;
+                }
                 if (r && r->tip) {
                     size_t len = wcslen(tip->pszText);
                     if (cut && len + 3 < (size_t)tip->cchTextMax) {
@@ -34908,6 +35233,7 @@ static void close_database(void)
     }
     bd_catalog_close(g_cat);
     g_cat = NULL;
+    memset(g_page_filled, 0, sizeof(g_page_filled));
     g_cat_path[0] = 0;
     g_ntest_stopped = 0;
     g_nroots_asked = 0;

@@ -1,9 +1,6 @@
 from lab import *
-import random,hashlib,json,traceback,shutil,msvcrt
-W=Path("C:/My Stuff"); W.mkdir(exist_ok=True); H=W/"Home & Co"; DB=W/"my backup.brodalf"
-R=random.Random(5)
-def w(p,n=None):
-    p=Path(p); p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes(R.randbytes(n or R.choice([10,4000,60000,400000])))
+import random,hashlib,traceback,shutil,msvcrt
+W=Path("C:/work"); W.mkdir(exist_ok=True); H=W/"Home"; DB=W/"my.brodalf"; R=random.Random(5)
 def step(name):
     def d(f):
         print("\n=================",name)
@@ -11,38 +8,50 @@ def step(name):
         except Exception: traceback.print_exc(file=sys.stdout)
         sys.stdout.flush()
     return d
-def sh(line,shell="cmd"):
-    env=dict(os.environ,PATH=os.path.dirname(CLI)+";"+os.environ["PATH"])
-    if shell=="cmd": r=subprocess.run("cmd /s /c \"chcp 65001 >nul & "+line+"\"",stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,env=env)
-    else: r=subprocess.run(["powershell","-NoProfile","-Command","[Console]::OutputEncoding=[Text.Encoding]::UTF8; "+line+"; exit $LASTEXITCODE"],stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,env=env)
-    print(f"{shell}> {line}\n{r.stdout.decode('utf-8','replace').rstrip()}\n[exit {r.returncode}]\n")
-for d in ("Docs","Work","Mail"):
-    for i in range(20): w(H/d/f"file {i:02}.txt")
-w(H/"Mail"/"outlook.pst",3_000_000)
-red=Drive("Red",mb=2000); blue=Drive("Blue",fs="exfat",mb=900)
-@step("setup, quoting")
+H.mkdir()
+for n in ("notes.db","grows.log","samesize.vhd","locked.pst","fsync.dat","mapped.bin"): (H/n).write_bytes(R.randbytes(500000))
+for i in range(5): (H/f"doc {i}.txt").write_bytes(R.randbytes(5000))
+red=Drive("Red",mb=1500); blue=Drive("Blue",mb=1500)
+cli("new",DB,H); cli("scan",DB); cli("drive",DB,red.root,"Red"); cli("drive",DB,blue.root,"Blue"); cli("backup",DB,"--plugged"); cli("need",DB)
+def sha(p): return hashlib.sha256(open(p,"rb").read()).hexdigest()
+def truth():
+    for p in sorted(H.iterdir()):
+        try: h=sha(p)
+        except OSError as e: print("TRUTH",p.name,"cannot read:",e); continue
+        on=[d.label for d in (red,blue) if any(sha(q)==h for q in Path(d.root,"BRODALF").rglob("*") if q.is_file())]
+        if len(on)<2: print("TRUTH",p.name,"as it is now is on",on)
+fs={}
+@step("programs hold files open and write to them; the files are readable by others")
 def _():
-    cli("new",DB,H); cli("scan",DB); cli("drive",DB,red.root,"Red & Co"); cli("drive",DB,blue.root,"Blue")
-    sh('brodalf-cli backup "C:\\My Stuff\\my backup.brodalf" "'+red.root+'"'); sh('brodalf-cli backup "C:\\My Stuff\\my backup.brodalf" "Red & Co"'); sh('brodalf-cli backup "C:\\My Stuff\\my backup.brodalf" "'+blue.root+'" --json'); sh("brodalf-cli need 'C:\\My Stuff\\my backup.brodalf'","ps"); sh("brodalf-cli backup 'C:\\My Stuff\\my backup.brodalf' '"+blue.root+"'","ps")
-    sh("cd /d \"C:\\My Stuff\" & brodalf-cli need \"my backup\" & brodalf-cli need \"my backup.brodalf\"")
-@step("a mail file locked the way Outlook locks its .pst (byte range), changed since the last scan")
+    time.sleep(2)
+    f=fs["notes.db"]=open(H/"notes.db","r+b",buffering=0); f.write(b"page one changed")
+    f=fs["grows.log"]=open(H/"grows.log","ab",buffering=0); f.write(b"line\n"*200000)
+    f=fs["fsync.dat"]=open(H/"fsync.dat","r+b",buffering=0); f.write(b"changed and flushed"); os.fsync(f.fileno())
+    print(subprocess.run(["cmd","/c","dir",str(H)],capture_output=True,text=True).stdout)
+    for n in fs: s=os.stat(H/n); print("os.stat",n,s.st_size,time.ctime(s.st_mtime))
+    cli("scan",DB); cli("need",DB); cli("at-risk",DB); cli("backup",DB,"--plugged"); cli("status",DB); truth()
+    time.sleep(20); print("20 s later, still open"); cli("scan",DB); cli("need",DB); cli("backup",DB,"--plugged","--scan"); truth()
+@step("window with the files open")
 def _():
-    p=H/"Mail"/"outlook.pst"; f=open(p,"r+b"); f.write(b"new mail"); f.flush(); f.seek(0); msvcrt.locking(f.fileno(),msvcrt.LK_NBLCK,100000)
-    r=subprocess.run(["cmd","/c","copy",str(p),"C:\\x.pst"],capture_output=True,text=True); print("Windows' own copy says:",r.stdout,r.stderr)
-    time.sleep(1); cli("scan",DB); cli("need",DB); cli("at-risk",DB); cli("backup",DB,"Red & Co"); cli("status",DB,"Red & Co"); cli("scan",DB,"--bitrot")
-    cli("scan",DB,"--shadow-copy"); cli("need",DB); cli("backup",DB,"Red & Co","--shadow-copy"); cli("need",DB); cli("backup",DB,"Red & Co","--scan","--shadow-copy"); cli("need",DB)
-    a=App(DB,wait=8); a.shot("locked-1"); print(a.texts()[:6000]); a.close()
-    f.seek(0); msvcrt.locking(f.fileno(),msvcrt.LK_UNLCK,100000); f.close()
-    # the same change, held open without sharing
-    h=ctypes.windll.kernel32.CreateFileW(str(p),0xC0000000,0,None,3,0,None); print("handle",h); cli("scan",DB); cli("need",DB); cli("scan",DB,"--shadow-copy"); cli("need",DB); ctypes.windll.kernel32.CloseHandle(h)
-    cli("scan",DB); cli("backup",DB,"--plugged"); cli("need",DB)
-@step("copies deleted from the plugged-in drive by hand")
+    a=App(DB,wait=9); a.shot("open-files"); a.close()
+@step("bitrot with files open")
 def _():
-    d=next(x for x in Path(red.root,"BRODALF").iterdir() if x.is_dir() and any(y.is_dir() for y in x.iterdir())); print([x.name for x in d.iterdir()])
-    victim=next(x for x in d.iterdir() if x.is_dir() and x.name.startswith("Home")); shutil.rmtree(victim)
-    cli("need",DB); cli("status",DB,"Red & Co"); cli("tree",DB); cli("backup",DB,"--plugged"); w(H/"Docs"/"one more.txt"); cli("backup",DB,"--plugged","--scan"); cli("sets",DB); cli("verify",DB,"Red & Co"); red.unplug(); red.plug(); cli("need",DB); cli("backup",DB,"--plugged"); cli("check",DB,"Red & Co"); cli("need",DB); cli("backup",DB,"--plugged"); cli("need",DB)
-@step("wiped with nothing short, then full drive")
+    cli("scan",DB,"--bitrot"); cli("need",DB); cli("at-risk",DB); cli("backup",DB,"--plugged"); truth()
+@step("shadow copy scan with files open")
+def _(): cli("scan",DB,"--shadow-copy"); cli("need",DB)
+@step("closed")
 def _():
-    print(ps(f"Format-Volume -DriveLetter {blue.letters[0]} -FileSystem exFAT -NewFileSystemLabel Blue -Force -Confirm:$false"))
-    g=Drive("Green",mb=1500); cli("drive",DB,g.root,"Green"); cli("backup",DB,"Green"); cli("need",DB); cli("at-risk",DB); cli("drive",DB,blue.root,"--wiped","Blue","--yes"); cli("need",DB)
-    Path(blue.root,"big.bin").write_bytes(b"\0"*(shutil.disk_usage(blue.root).free-512*1048576-3_000_000)); cli("preview",DB,"Blue"); cli("backup",DB,"Blue"); cli("backup",DB,"--plugged"); cli("need",DB); cli("status",DB,"Blue")
+    for f in fs.values(): f.close()
+    cli("scan",DB); cli("need",DB); cli("backup",DB,"--plugged"); truth(); cli("need",DB)
+@step("known-changed file with a byte range locked")
+def _():
+    p=H/"locked.pst"; b=bytearray(p.read_bytes()); b[:5]=b"mail!"; p.write_bytes(b); f=open(p,"r+b"); msvcrt.locking(f.fileno(),msvcrt.LK_NBLCK,1000)
+    cli("scan",DB); cli("need",DB); cli("at-risk",DB); cli("backup",DB,"Red"); cli("scan",DB,"--shadow-copy"); cli("need",DB); cli("backup",DB,"Red","--scan","--shadow-copy"); cli("need",DB); truth()
+    a=App(DB,wait=9); a.shot("locked"); a.close()
+    f.seek(0); msvcrt.locking(f.fileno(),msvcrt.LK_UNLCK,1000); f.close(); cli("scan",DB); cli("need",DB); cli("backup",DB,"--plugged"); truth()
+@step("deny rights, then read-only drive")
+def _():
+    print(ps(f'icacls "{H}\\doc 1.txt" /deny "*S-1-1-0:(R)"')); (H/"doc 2.txt").write_bytes(b"x"*99); cli("scan",DB); cli("need",DB); cli("scan",DB,"--shadow-copy")
+    print(ps(f'icacls "{H}\\doc 1.txt" /remove:d "*S-1-1-0"')); cli("scan",DB)
+    print(ps(f"Set-Partition -DriveLetter {red.letters[0]} -IsReadOnly $true")); cli("preview",DB,"Red"); cli("backup",DB,"Red"); cli("need",DB); cli("status",DB,"Red"); cli("backup",DB,"--plugged"); cli("need",DB); cli("at-risk",DB)
+    print(ps(f"Set-Partition -DriveLetter {red.letters[0]} -IsReadOnly $false")); cli("backup",DB,"Red"); cli("need",DB)

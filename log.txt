@@ -1,0 +1,385 @@
+$ brodalf-cli --help
+usage: brodalf-cli <command> <database.brodalf> [arguments] [--json]
+
+Options may come anywhere, also before the database. --help (or -h) after
+a command shows what that command takes.
+
+The database and its backup roots
+  new      <database> [folder]...            create a new database, with the folders to back up
+  add      <database> <folder>... [--take-in]
+                                             add backup roots (folders to back up); --take-in makes the backup
+                                             roots inside one part of it, without copying again
+  roots    <database>                        list the backup roots
+  root-stop   <database> <root>              stop backing up a root (its copies stay and still restore)
+  root-resume <database> <root>              back a stopped root up again
+  root-move   <database> <root> <folder>     the root is somewhere else now (another user name, drive letter)
+  wait     <database> <root> on|off          on: the root is on a disk or share that is often not there; scans
+                                             skip it without a word while it cannot be found, and it is never
+                                             pointed at another folder by its files. It stays on, for the next
+                                             time, until wait ROOT off
+  scan     <database> [--bitrot] [--accept ROOT/PATH]... [--shadow-copy] [--gone ROOT]...
+                                             record files, sizes and checksums; --bitrot also reads unchanged
+                                             files to find ones damaged on this PC. Those stay listed after
+                                             every scan until a scan finds them right again, or --accept
+                                             records one as changed on purpose. --shadow-copy (Windows, as
+                                             administrator): files in use by another program are read from a
+                                             shadow copy of their drive instead of being skipped. A root that
+                                             is not where it was is looked for by its files (under your home
+                                             folder, on other drive letters) and scanned where one folder
+                                             holds them. A root whose folder is there but holds other files,
+                                             or none, is left as it was: say where it is, restore it, or if
+                                             its files really were deleted, --gone ROOT marks them deleted
+  deleted  <database> [--new] [--root NAME]  files deleted from their folders, and the drives holding them
+  deleted-ack    <database> <root> <path> | --all
+                                             mark deleted files as seen; they stay in the database
+  deleted-forget <database> <root> <path> | --all [--yes]
+                                             stop tracking deleted files: that file, or those in that folder
+                                             (their copies stay on the drives, but on an encrypted drive
+                                             BRODALF can no longer restore them). It asks first
+  skip     <database> [--root NAME] [--add PATTERN | --set FILE | --reset]
+                                             show or change what scans leave out (the database's list, or one
+                                             root's own list); a line in double quotes keeps the spaces at
+                                             its ends ("/notes "); --add can be given more than once
+
+Drives
+  A <drive> is the folder a drive is plugged in at (E:\, /media/you/USB1), or
+  its name when it is plugged in where it was last seen.
+  drive    <database> <drive folder> <name> [--encrypt [--hide-names]] [--location TEXT] [--new]
+  drive    <database> <drive folder> --wiped NAME | --same NAME [--id ID] [--location TEXT]
+                                             set up a drive or folder as a backup drive; --hide-names also
+                                             hides file and folder names on an encrypted drive (a database
+                                             with such a drive needs BRODALF 0.9.0 or newer). First it lists
+                                             drives the disk may be, wiped (the same disk, or not seen for 30
+                                             days with the same name or size): --wiped NAME sets it up again
+                                             as that drive, its copies marked missing; --new sets it up as a
+                                             new drive all the same. --same NAME: the disk is that drive, its
+                                             ID file lost or damaged but its copies still on it: the ID file
+                                             is written back and its copies keep counting, each to be read
+                                             back (verify <database> <drive> --unread)
+  drives   <database>                        every drive: make, model, serial, health, where it is kept
+  status   <database> [drive]                where each drive stands: what it holds, its last backup and check
+  drive-location <database> <drive> [text]   say where a drive is kept (no text clears it)
+  drive-rename   <database> <drive> <new name>
+  drive-lost     <database> <drive> lost|broken [--yes] [--id ID]
+                                             its copies stop counting; the current versions of what it held
+                                             are backed up again (it says what that leaves of older versions
+                                             and deleted files)
+  drive-found    <database> <drive>          it turned up again: its copies count again (says when they were
+                                             last checked; check it to be sure)
+  leftovers <database> <drive> [--remove [--yes]]
+                                             half-written files that copies which stopped partway (as at a
+                                             power cut) left on the drive: BRODALF's own, ending in
+                                             .brodalf-tmp. --remove removes them, and nothing else
+  drive-test     <database> <drive> write [--yes] [--anyway]
+                                             test whether the drive holds what it says: fill its free space
+                                             (less what BRODALF keeps free) with test data, BRODALF's own
+                                             files in their own folder. Then unplug it, plug it in again and
+                                             run read. Nothing is backed up to it until then. Not on the
+                                             disk of your files or a RAM disk unless --anyway
+  drive-test     <database> <drive> read     read the test data back, then remove it. A drive that fails holds
+                                             less than it says: its copies stop counting and nothing is backed
+                                             up to it
+  drive-test     <database> <drive> remove   remove the test data without reading it back
+  drive-test     <database> <drive> [unreadable]
+                                             how its last test went; unreadable: after it was plugged in again
+                                             its test data could not be read at all (it failed)
+
+Backup
+  preview  <database> <drive>                what a backup to the drive would do, doing none of it
+                                             (a drive not plugged in: by the room it had when last seen)
+  changed  <database> [drive]                files whose contents changed since their copy on the drive (no
+                                             drive: on any drive), in ways no drive holds yet, or that are
+                                             gone from their folder
+  backup   <database> <drive>... | --plugged [--scan] [--parallel] [--shadow-copy] [--accept-changes]
+                                             copy everything the drive does not hold yet, as the last scan
+                                             found it (--scan: scan first, then back up); nothing on the drive
+                                             is overwritten, moved or deleted. Starred files go first, then
+                                             smaller ones before bigger ones. --plugged: every drive of this
+                                             database that is plugged in, but one where none of the files to
+                                             copy fits (named, and left out). With several drives, one after
+                                             another, or all at once with --parallel or the parallel_copies
+                                             option (each file is read once); a drive not plugged in is left
+                                             out and the others are backed up. When many of the files a drive
+                                             holds, or of one root's files, changed and no drive holds them
+                                             yet (what ransomware looks like), nothing is copied to it unless
+                                             --accept-changes is given: the other drives are backed up (exit
+                                             2), exit 5 when it is every drive. Until you accept it, the change
+                                             holds for any drive that would take the changed files, also one
+                                             that holds none of them yet. A backup root that cannot be
+                                             found, or that the last scan held back, is left out. Without the
+                                             passphrase, files in folders set to be encrypted, and encrypted
+                                             drives, wait for it; the rest is backed up. --shadow-copy: as for
+                                             scan; one shadow copy for all drives
+  pending  <database> [drive] [--all]        what the next backup copies: to that drive, or every file short
+                                             of the copies you want (first 50; --all for all)
+  check    <database> <drive>                read every copy on the drive back and check it
+  check    <database> <drive> --accept-old   stop listing its damaged or missing copies of older versions
+                                             (no backup writes those again)
+  verify   <database> <drive> [--days N]     read back only copies not read back in N days
+  verify   <database> <drive> --unread       read back only copies never read back since they were written
+  compress <database> <drive> [on|off]       Windows' own file compression for BRODALF's folder on the drive:
+                                             say whether it is on, or turn it on or off (NTFS drives only)
+  sets     <database>                        progress toward each full set of backups
+  at-risk  <database> [--root NAME] [--all]  files short of the copies you want, and which drive helps
+  need     <database>                        what needs backing up, and the drive to plug in
+  largest  <database> [N]                    the N largest files (default 20)
+  old-versions <database> [N]                the N files whose older versions take the most space on your
+                                             drives (default 20); none is ever removed
+  target   <database> [copies]               show or set how many copies of every file, each on a separate disk
+
+Starred files and extra places
+  star     <database> <root> [path]          star a file or folder (no path: the whole root)
+  unstar   <database> <root> [path]
+  stars    <database>                        the starred files and folders
+  place    <database> <folder> <description> [--limit SIZE] [--encrypt [--hide-names]]
+                                             a folder (a Dropbox or OneDrive folder, a network share) that
+                                             also gets the starred files; say what and where it is. Its copies
+                                             never count toward the copies you want
+  place-limit <database> <place> <SIZE|none> copy there only up to SIZE in all (like 2GB)
+  places   <database>                        each extra place and how its starred files stand
+  (back up to an extra place with backup, like a drive)
+
+Encrypting chosen folders
+  encrypt-folder <database> <root> [path]    encrypt that file or folder's copies on every drive
+  plain-folder   <database> <root> [path]    new copies of it are plain files again
+  encrypted-folders <database>               the folders set to be encrypted, and what it costs in time
+
+Finding and restoring files
+  tree     <database> [--drive DRIVE]...     the folder tree and what is available
+  search   <database> <words>... [--drive DRIVE]...
+                                             find files and folders by name, and the drives holding them; a
+                                             name matches when it holds every word given; * and ? in a word
+                                             are wildcards (*.pdf); accents need not be typed (resume finds
+                                             Résumé)
+  versions <database> <root> <path> [--drive DRIVE]...
+                                             every version of a file and its copies
+  restore  <database> <dest> [--root NAME] [--path PATH] [--deleted | --changed | --before WHEN] [--keep-both] [--drive DRIVE]...
+                                             restore files as they are now (or, with --deleted, the deleted
+                                             ones as last seen; with --changed, only the files a mass change
+                                             changed or deleted, as they were before it; with --before WHEN,
+                                             every file as it was then, like 2026-12-01 or "2026-12-01 14:30");
+                                             a file whose newest contents were never
+                                             backed up comes back as the newest version that was; nothing is
+                                             overwritten (--keep-both: a file in the way gets the restored one
+                                             beside it, as "name (restored <day>).ext"). --path takes a file
+                                             or folder as search prints it (ROOT/PATH), or a path inside
+                                             --root. With one backup root, or --root, the files go straight
+                                             into <dest>; with several, each root's files go into a folder of
+                                             its own name there. The passphrase is asked for first if files
+                                             need it
+  restore-version <database> <root> <path> <version> <dest folder> [--keep-both] [--drive DRIVE]...
+                                             restore one version of one file
+  restore-plan <database> [--root NAME] [--path PATH] [--dest DIR] [--deleted | --changed | --before WHEN] [--keep-both] [--drive DRIVE]...
+                                             which drives a restore needs, in order
+  export   <database> <file.csv> [--replace] [--yes]
+                                             every file and the drives holding it, for a spreadsheet; a file
+                                             there is written over only with --replace
+
+A lost database, passphrases and settings
+  recover  <drive folder>... <new database> [--id ID] [--recovery-key]
+                                             start again from the newest database copy on the drives (or give
+                                             one database copy file instead of drives); when it does not open,
+                                             the next older one is tried, on any of them
+  recovery-key <database> [--sheet FILE.html] [--drive DRIVE]... [--yes] [--key-in-backups]
+                                             make a recovery key (and print the recovery sheet); one there
+                                             already is replaced only once you say so (--yes). A sheet in a
+                                             backup root, on a drive or in an extra place would put the key
+                                             where others can read it: asked, and without a terminal done only
+                                             with --key-in-backups (--yes does not answer it)
+  sheet    <database> <file.html> [--key-in-backups]
+                                             write the recovery sheet to print (--key-in-backups: as for
+                                             recovery-key)
+  passphrase <database> [--recovery-key] [--drive DRIVE]...
+                                             set or change the passphrase (forgotten: unlock with the recovery
+                                             key, then set a new one)
+  encrypt-database <database> on|off         encrypt the .brodalf file itself (encrypt-catalog, its old name,
+                                             works too)
+  option   <database> [name [value]]         show or set options (run it to see them)
+
+BRODALF starts nothing by itself: every command runs once, when you run it.
+Ctrl+C stops a long command between files; what it finished is kept (on
+Windows also Ctrl+Break, closing the window, signing out or shutting down).
+
+Before something that cannot easily be undone, a command asks you to type yes.
+Without a terminal it does nothing unless given --yes.
+
+Exit codes, for scripts and the Task Scheduler:
+  0  done, and nothing was left undone
+  1  an error: the message says what failed (a mistyped command, a wrong
+     passphrase, a name or file that is not there)
+  2  done, but with problems to look at: files that could not be read or
+     copied, did not fit on the drive while a file is short of the copies
+     you want, or wait for the passphrase (as do
+     encrypted drives, without it), backup roots left out, a drive named
+     that is not plugged in or went away while others were backed up, a
+     drive left out because many files changed (the others were backed up), or the
+     database could not be copied to the drive, or files the scan could not read
+     (backup); copies missing or
+     damaged (check, verify); files that could not be read, files damaged on
+     this PC, backup roots not found, cloud files changed on another device,
+     or links not followed (scan); files not restored, or restored only as
+     an older version (restore, restore-version); files short of the
+     copies you want (need, at-risk, pending without a drive); files or
+     folders the scan could not read, and backup roots that cannot be found
+     or never finished a scan (need, at-risk, pending, backup); files whose
+     compression could not be changed (compress); a drive that failed the drive test (drive-test)
+  3  stopped with Ctrl+C; what it finished is kept
+  4  not possible now: the drive is not plugged in (no drive of the database
+     is, with --plugged), or went away during the job (what it finished first
+     is kept), or the database is open in the window or another command. Try
+     again later; no error report
+  5  many files changed or were deleted since the last backup, so nothing was backed up to any drive: look at them
+     (preview, changed) and back up with --accept-changes if you meant it
+  130  Ctrl+C while a question waited for an answer (a yes, a passphrase):
+       nothing more was done
+
+--drive connects a drive for this command (tree, search, versions and the
+restores also find the other drives plugged in). Files are shown as available
+only when a correct copy is on a connected drive. A root is named as `roots`
+lists it. Where a command takes <root> <path>, the file as the lists print it
+(ROOT/PATH, one argument) works too.
+--json prints the result as one JSON value (messages go to stderr): a list
+(an array) for a command that lists things, like roots or drives, and an
+object for the others. When the command fails, it is an object with "error",
+with the exit code, what kind of failure and the message.
+Two drives may share a name from before names had to differ: drives then shows
+their IDs, and --id ID with the name says which one. While two share the name,
+a command that changes a drive (drive-lost, drive-found, drive-rename,
+drive-location, place-limit, drive --wiped or --same) changes neither until
+--id says which one is meant.
+
+When something fails, an error report is saved with instructions for posting
+it as a GitHub issue. The app log is kept in the file named by BRODALF_LOG, or
+%LOCALAPPDATA%\BRODALF\brodalf.log (Windows) and
+~/.local/state/brodalf/brodalf.log (elsewhere).
+
+Passphrases are asked for on the terminal, or taken from the environment
+variables BRODALF_PASSPHRASE and (when setting one) BRODALF_NEW_PASSPHRASE.
+With --recovery-key, the recovery key is asked for instead of the passphrase
+(never give it on the command line), or taken from the environment variable
+BRODALF_RECOVERY_KEY.
+[exit 0]
+
+$ brodalf-cli new C:\t\my.brodalf C:\t\src
+will back up C:\t\src
+created C:\t\my.brodalf (database af17ed67-98ab-4db8-b005-ee12ea255cd6)
+scan it next:  brodalf-cli scan C:\t\my.brodalf
+[exit 0]
+
+$ brodalf-cli create C:\t\my.brodalf C:\t\src
+brodalf: there is no command "create"; brodalf-cli help lists them
+[exit 1]
+
+windows: [('my.brodalf - BRODALF', 'BrodalfMain')]
+shot 1
+[BrodalfMain] 'my.brodalf - BRODALF'
+  id=107 Button enabled=True '&Scan now'
+  id=108 Button enabled=True '&Back up...'
+  id=109 Button enabled=True '&Check drive...'
+  id=110 Button enabled=True '&Restore...'
+  id=112 Button enabled=True '&Drives...'
+  id=111 Button enabled=True 'Settin&gs...'
+  id=113 Button enabled=True 'Files at ris&k (20)...'
+  id=122 BrodalfHeader enabled=True ''
+  id=125 Button enabled=True 'Set up a drive...'
+  id=0 BrodalfPage enabled=True ''
+  id=200 Button enabled=True 'Add backup root...'
+  id=201 Button enabled=True 'Star it'
+  id=202 Button enabled=True 'Encrypt it...'
+  id=205 Button enabled=True 'What to leave out...'
+  id=212 Button enabled=True 'More ▾'
+  id=130 Edit enabled=True 'C:\\t\\src'
+  id=114 Edit enabled=True ''
+  id=100 SysTreeView32 enabled=True ''
+  id=129 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=131 Static enabled=True '20 items'
+  id=104 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=150 SysTabControl32 enabled=True ''
+  id=124 BrodalfJob enabled=True ''
+  id=128 Button enabled=True 'Hide the log'
+  id=102 Edit enabled=True '8:39:22 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n8:39:22 PM   No backup drive is plugged in.\r\n8:39:22 PM   Scanning C:\\t\\src\r\n8:39:23 PM   Scan done: 20 files. Since the last scan: 20 new, 0 changed, 0 moved or renamed, 0 deleted; 19 KB read.\r\n'
+  id=103 msctls_statusbar32 enabled=True 'Database: my.brodalf'
+&File
+  &New database...	Ctrl+N
+  &Open database...	Ctrl+O
+  &Recover the database from a backup drive...
+  &Close database
+  Open the &last database when BRODALF starts
+     (grey)
+  Save a recovery sheet to &print...	Ctrl+P
+  &Export the file list (CSV)...
+     (grey)
+  E&xit	Alt+F4
+&View
+  &Files	Ctrl+1
+  &Next backup	Ctrl+2
+  L&ocal backups	Ctrl+3
+  &Starred files and extra places	Ctrl+4
+  &Encryption	Ctrl+5
+  Res&tore	Ctrl+6
+  Ne&xt tab	Ctrl+Tab
+  &Previous tab	Ctrl+Shift+Tab
+     (grey)
+  Sear&ch for a file or folder	Ctrl+F
+  Status of every &drive...
+  Files at ris&k, and which drive to plug in...
+  Lar&gest files...
+  Older &versions using the most space...
+  Deleted f&iles...
+  Da&maged files (found by the damage check)...
+  Files that were in &use at the last scan...
+  Files t&he last restore left alone...
+     (grey)
+  &Refresh
+     (grey)
+  &Appearance
+    Like Windows (its app mode, light or dark)
+    Light
+    Dark
+  &Language
+    Like Windows (its display language)
+    English
+    Deutsch
+    Español
+&Tools
+  &Add backup root...
+  S&can the backup roots for changes now	F5
+  C&heck files for damage: read every file again...
+  Change &where a backup root is...
+  
+  Back &up...	Ctrl+B
+  Back up to &every plugged-in drive
+  Chec&k a drive...
+  
+  &Restore what is selected...
+  Restore &deleted files...
+  
+  Set up an e&xternal or removable drive...
+  Add an extra &place for starred files...
+  S&tar or unstar what is selected
+  E&ncrypt what is selected, or stop...
+  Backup dr&ives and extra places
+    No backup drives yet   (grey)
+       (grey)
+    Set up an external or removable drive...
+    Add an extra place for starred files...
+    Back up to every plugged-in drive
+    Drives...
+    Status of every drive...
+    Files at risk, and which drive to plug in...
+  
+  Stop the running &job	Esc   (grey)
+  
+  &Settings...
+&Help
+  Show the app &log
+  Show saved error &reports
+  What the file list &shows
+  How long &encrypting takes
+  &About BRODALF
+[]
+shot 2
+[]
+did not close by itself

@@ -30422,8 +30422,8 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped, int dr
         swprintf(g_jp_title, 600, L"%ls", headline && headline[0] ? headline : T(g_job_done_title[k]));
         continue_words(j, next, COUNT_OF(next));
         if (next[0]) {
-            size_t len = wcslen(g_jp_line);
-            swprintf(g_jp_line + len, SUMMARY_LEN + 400 - len, L" %ls", next);
+            /* First: the end of a long line is cut off there. */
+            swprintf(g_jp_line, SUMMARY_LEN + 400, L"%ls %ls", next, j->summary);
             g_jp_line[SUMMARY_LEN + 399] = 0;
             g_jp_act[0] = JA_CONTINUE;
             SetWindowTextW(g_jp_btn[0], T(L"Continue the restore"));
@@ -30478,7 +30478,8 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped, int dr
             g_jp_act[1] = JA_CONFLICTS;
             SetWindowTextW(g_jp_btn[1], b);
         }
-        if (g_jp_state == JP_OK && j->n_conf > 0) g_jp_state = JP_PROBLEM; /* two lines: the summary says what was left alone */
+        /* No green tick while files are missing or left alone. */
+        if (g_jp_state == JP_OK && (j->n_conf > 0 || j->only_lost > 0)) g_jp_state = JP_PROBLEM; /* two lines: the summary says what was left alone */
     }
     /* A backup to one drive, or the drive test's data written, ended
      * well: the drive can be ejected from here, to unplug it safely (UX

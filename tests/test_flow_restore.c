@@ -305,8 +305,10 @@ static void test_destination_cannot_write(void)
     REQUIRE_OK(bd_backup(cat, red, 0, &bs, quiet, NULL), cat);
     REQUIRE_OK(bd_backup(cat, blue, 0, &bs, quiet, NULL), cat);
 
-    /* Full after the first file: it stops, says so, and blames no copy
-     * (0.14.0: every drive was tried for every file, and it went on).
+    /* Full after the first file: the others are still tried, as a smaller
+     * one may fit (critique 0.26.0, 32; here the disk stays full), it says
+     * so, and blames no copy (0.14.0: every drive was tried for every
+     * file).
      * The files come back in the order the scan found them, which is the
      * order the folder lists them in. On ext4 that follows a hash seeded
      * when the disk was made, so it changes from one disk to another (c
@@ -319,9 +321,9 @@ static void test_destination_cannot_write(void)
     bd_test_dest_room = 19;
     bd_status st = bd_restore(cat, src, "", at("r10/out"), &rs, keep_log, &lk);
     bd_test_dest_room = -1;
-    CHECK(st == BD_ERR_IO && strstr(bd_catalog_error(cat), "is full") != NULL);
+    CHECK(st == BD_ERR_IO && strstr(bd_catalog_error(cat), "has no room for 2 of the files") != NULL);
     CHECK(strstr(bd_catalog_error(cat), at("r10/out")) != NULL);
-    CHECK(rs.files_restored == 1 && rs.files_failed == 1 && rs.files_cannot_write == 1);
+    CHECK(rs.files_restored == 1 && rs.files_failed == 2 && rs.files_cannot_write == 2);
     CHECK(strstr(lk.text, "the disk is full") != NULL && strstr(lk.text, "trying the next copy") == NULL);
     CHECK(strstr(lk.text, "no copy of") == NULL && strstr(lk.text, "from the copy on") == NULL);
     /* Room made: the same restore again brings the rest. */
@@ -384,6 +386,23 @@ static void test_keep_both(void)
     /* Again: the one beside is the file, nothing new is written. */
     REQUIRE_OK(bd_restore_ex(cat, src, "", at("c11/out"), &ro, &rs, quiet, NULL), cat);
     CHECK(rs.files_restored == 0 && rs.files_already_there == 2 && !exists(at(beside2)));
+
+    /* The name a restore beside would use, before it: the file already
+     * there with these contents; with other contents under that name, the
+     * next one, with a 2 (0.25.0 critique, W18). */
+    {
+        int64_t n0 = 0, v0 = 0;
+        REQUIRE_OK(bd_find_node(cat, src, "a.txt", &n0), cat);
+        bd_list_copies(cat, n0, backed_up_version, &v0);
+        char *b = bd_restore_beside_name(cat, v0, at("c11/out/a.txt"));
+        CHECK(b && strstr(b, strrchr(beside, '/')) != NULL);
+        free(b);
+        write_file(at(beside), "changed since");
+        b = bd_restore_beside_name(cat, v0, at("c11/out/a.txt"));
+        CHECK(b && strstr(b, strrchr(beside2, '/')) != NULL);
+        free(b);
+        write_file(at(beside), "the backed-up a");
+    }
 
     /* One older version into its own folder (0.14.0: always a conflict). */
     write_file(at("c11/Src/a.txt"), "the newer a, changed");

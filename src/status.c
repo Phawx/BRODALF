@@ -392,7 +392,7 @@ bd_status bd_export_csv(bd_catalog *cat, const char *path, int replace, int64_t 
     FILE *f = NULL;
     for (int k = 0; k < EXPORT_TMP_MAX && !f; k++) {
         free(tmp);
-        tmp = k ? bd_sprintf("%s.%d" BD_TMP_MARKER, path, k) : bd_sprintf("%s" BD_TMP_MARKER, path);
+        tmp = bd_temp_name(path, k);
         if (!tmp) {
             sqlite3_finalize(q);
             return bd_fail(cat, BD_ERR_NOMEM, "out of memory");

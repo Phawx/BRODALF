@@ -371,11 +371,121 @@ char *bd_media_catalog_dir(const bd_catalog *cat, const char *root)
     return d;
 }
 
+#define NAME_MAX_LEN 255 /* bytes on Linux, UTF-16 units on Windows */
+
+int bd_name_fits(const char *name)
+{
+    size_t n = strlen(name);
+    if (n <= NAME_MAX_LEN) return 1;
+#ifdef _WIN32
+    size_t units = 0;
+    for (const unsigned char *p = (const unsigned char *)name; *p; p++) {
+        if ((*p & 0xC0) != 0x80) units++;
+        if (*p >= 0xF0) units++;
+    }
+    return units <= NAME_MAX_LEN;
+#else
+    return 0;
+#endif
+}
+
+/* The first bytes of BLAKE3(data), in hex. */
+static void short_hash(const char *ctx, const char *data, size_t len, char *hex, size_t bytes)
+{
+    blake3_hasher h;
+    uint8_t out[16];
+    blake3_hasher_init(&h);
+    blake3_hasher_update(&h, ctx, strlen(ctx) + 1);
+    blake3_hasher_update(&h, data, len);
+    blake3_hasher_finalize(&h, out, bytes);
+    for (size_t i = 0; i < bytes; i++) snprintf(hex + 2 * i, 3, "%02x", out[i]);
+}
+
+static const char *path_base(const char *path)
+{
+    const char *base = path;
+    for (const char *p = path; *p; p++)
+#ifdef _WIN32
+        if (*p == '/' || *p == '\\') base = p + 1;
+#else
+        if (*p == '/') base = p + 1;
+#endif
+    return base;
+}
+
+/* A short temp name is "~", 16 hex digits made from the file's name, 8 made
+ * from those 16, then the marker: no one's own file has such a name. */
+#define SHORT_TMP_CTX "brodalf short temp name"
+#define SHORT_TMP_LEN 25
+
+char *bd_temp_name_short(const char *path, int n)
+{
+    const char *base = path_base(path);
+    char h[17], check[9];
+    short_hash(SHORT_TMP_CTX, base, strlen(base), h, 8);
+    short_hash(SHORT_TMP_CTX, h, 16, check, 4);
+    return n ? bd_sprintf("%.*s~%s%s.%d" BD_TMP_MARKER, (int)(base - path), path, h, check, n)
+             : bd_sprintf("%.*s~%s%s" BD_TMP_MARKER, (int)(base - path), path, h, check);
+}
+
+int bd_temp_name_is_short(const char *name)
+{
+    if (name[0] != '~' || strlen(name) < SHORT_TMP_LEN + sizeof(BD_TMP_MARKER) - 1) return 0;
+    char check[9];
+    short_hash(SHORT_TMP_CTX, name + 1, 16, check, 4);
+    if (strncmp(name + 17, check, 8) != 0) return 0;
+    const char *p = name + SHORT_TMP_LEN;
+    if (*p == '.' && p[1] >= '0' && p[1] <= '9')
+        for (p++; *p >= '0' && *p <= '9';) p++;
+    return strcmp(p, BD_TMP_MARKER) == 0;
+}
+
+char *bd_temp_name(const char *path, int n)
+{
+    char *tmp = n ? bd_sprintf("%s.%d" BD_TMP_MARKER, path, n) : bd_sprintf("%s" BD_TMP_MARKER, path);
+    if (!tmp || bd_name_fits(path_base(tmp))) return tmp;
+    free(tmp);
+    return bd_temp_name_short(path, n);
+}
+
+char *bd_name_with(const char *path, const char *tag, const char *suffix)
+{
+    const char *base = path_base(path);
+    const char *dot = tag[0] ? strrchr(base, '.') : NULL;
+    if (!dot || dot == base) dot = base + strlen(base); /* ".bashrc" has no extension */
+    char *r = bd_sprintf("%.*s%s%s%s", (int)(dot - path), path, tag, dot, suffix);
+    if (!r || bd_name_fits(path_base(r))) return r;
+    free(r);
+    /* Cut the name before its extension, and add a mark made from the whole
+     * name, so that two names cut alike stay apart. */
+    if (!tag[0] && (dot = strrchr(base, '.')) == NULL) dot = base + strlen(base);
+    if (dot == base || strlen(dot) > 64) dot = base + strlen(base);
+    char h[9];
+    short_hash("brodalf shortened name", base, strlen(base), h, 4);
+    size_t keep = (size_t)(dot - base);
+    for (;;) {
+        while (keep > 0 && ((unsigned char)base[keep] & 0xC0) == 0x80) keep--; /* never inside a character */
+        r = bd_sprintf("%.*s~%s%s%s%s", (int)((size_t)(base - path) + keep), path, h, tag, dot, suffix);
+        if (!r || bd_name_fits(path_base(r)) || !keep) return r;
+        free(r);
+        keep--;
+    }
+}
+
+int bd_name_is_cut_of(const char *base, const char *name)
+{
+    char h[10];
+    h[0] = '~';
+    short_hash("brodalf shortened name", name, strlen(name), h + 1, 4);
+    return strstr(base, h) != NULL;
+}
+
 FILE *bd_fopen_temp(const char *path, char **tmp_out)
 {
     *tmp_out = NULL;
+    int brief = 0;
     for (int i = 0; i < 1000; i++) {
-        char *tmp = i ? bd_sprintf("%s.%d" BD_TMP_MARKER, path, i) : bd_sprintf("%s" BD_TMP_MARKER, path);
+        char *tmp = brief ? bd_temp_name_short(path, i) : bd_temp_name(path, i);
         if (!tmp) {
             errno = ENOMEM;
             return NULL;
@@ -388,6 +498,11 @@ FILE *bd_fopen_temp(const char *path, char **tmp_out)
         }
         int e = errno;
         free(tmp);
+        if (e == ENAMETOOLONG && !brief) { /* a file system with a lower limit */
+            brief = 1;
+            i = -1;
+            continue;
+        }
         if (e != EEXIST) {
             errno = e;
             return NULL;

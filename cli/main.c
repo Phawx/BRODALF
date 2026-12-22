@@ -378,7 +378,7 @@ static const char g_usage_text[] =
          "     is, with --plugged), or went away during the job (what it finished first\n"
          "     is kept), or the database is open in the window or another command. Try\n"
          "     again later; no error report\n"
-         "  5  many files changed at once, so nothing was backed up to any drive: look at them\n"
+         "  5  many files changed or were deleted since the last backup, so nothing was backed up to any drive: look at them\n"
          "     (preview, changed) and back up with --accept-changes if you meant it\n"
          "  130  Ctrl+C while a question waited for an answer (a yes, a passphrase):\n"
          "       nothing more was done\n"
@@ -1485,10 +1485,25 @@ static int die(bd_catalog *cat, const char *what)
 /* The last save_catalog's status. */
 static bd_status g_saved = BD_OK;
 
+/* A restore's: why the database could not be saved before it began (its
+ * disk is full, say), NULL when it could. The restore runs all the same,
+ * and what it noted is not saved (critique 0.26.0, 65). */
+static char *g_cannot_save;
+
+static bd_status not_saving(bd_catalog *cat)
+{
+    static int told;
+    if (!told++ && bd_catalog_unsaved(cat))
+        fprintf(stderr, "note: %s: what this restore noted was not saved in the database (the files it restored are there)\n",
+                g_cannot_save);
+    return g_saved = BD_OK;
+}
+
 /* Save the catalog. A save the disk did not confirm (the catalog file
  * holds it, but a power cut soon could undo it) is made once more. */
 static bd_status save_catalog(bd_catalog *cat)
 {
+    if (g_cannot_save) return not_saving(cat);
     g_saved = bd_catalog_save(cat);
     if (g_saved == BD_ERR_NOT_CONFIRMED) g_saved = bd_catalog_save(cat);
     return g_saved;
@@ -1496,6 +1511,7 @@ static bd_status save_catalog(bd_catalog *cat)
 
 static bd_status save_catalog_changes(bd_catalog *cat)
 {
+    if (g_cannot_save) return not_saving(cat);
     g_saved = bd_catalog_save_changes(cat);
     if (g_saved == BD_ERR_NOT_CONFIRMED) g_saved = bd_catalog_save(cat);
     return g_saved;
@@ -1755,12 +1771,21 @@ static int parse_whole(const char *s, long long *out)
     return 1;
 }
 
+static const char *g_before_text; /* --before, as typed */
+
 /* A day, or a day and a time, in this PC's time zone: 2026-12-01,
  * "2026-12-01 14:30" or "2026-12-01 14:30:15" (a T in place of the space
  * works too). 0 if it is not one. */
 static int parse_local_time(const char *text, int64_t *ms)
 {
     int y = 0, mo = 0, d = 0, h = 0, mi = 0, used = 0;
+    /* Digits and separators alone: "%2d" takes a sign and spaces too. */
+    for (const char *p = text; *p; p++) {
+        size_t at = (size_t)(p - text);
+        if (*p >= '0' && *p <= '9') continue;
+        if (at && p[-1] >= '0' && p[-1] <= '9' && p[1] >= '0' && p[1] <= '9' && strchr("-:T ", *p) && (*p != '-' || at < 9)) continue;
+        return 0;
+    }
     if (sscanf(text, "%4d-%2d-%2d%n", &y, &mo, &d, &used) != 3) return 0;
     const char *rest = text + used;
     int sec = 0;
@@ -1774,6 +1799,11 @@ static int parse_local_time(const char *text, int64_t *ms)
         }
     }
     if (*rest || y < 1970 || mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || sec > 59) return 0;
+    /* mktime would roll a day that does not exist over: 31 February to
+     * 3 March (critique 0.26.0, 66). */
+    static const int days[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+    int leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+    if (d > days[mo - 1] + (mo == 2 && leap)) return 0;
     struct tm tm;
     memset(&tm, 0, sizeof(tm));
     tm.tm_year = y - 1900;
@@ -1799,6 +1829,7 @@ static int restore_choices(bd_catalog *cat, int argc, char **argv, bd_restore_op
         refuse(cat, "give one of --changed, --before and --deleted; nothing was restored");
         return 1;
     }
+    g_before_text = before;
     if (before && !parse_local_time(before, &ro->before_ms)) {
         char m[600];
         snprintf(m, sizeof(m), "\"%s\" is not a time: give a day, or a day and a time, like 2026-12-01 or \"2026-12-01 14:30\"",
@@ -2195,7 +2226,8 @@ static void suggest_recovery_key(bd_catalog *cat)
 
 static void said_recovery_key(void)
 {
-    if (g_setting_passphrase) return;
+    static int said; /* recover may unlock two copies: said once */
+    if (g_setting_passphrase || said++) return;
     fprintf(msg_out(), "%s", CATT("unlocked with the recovery key; if the passphrase is forgotten, set a new one:\n"
                        "  brodalf-cli passphrase <database> --recovery-key\n"));
 }
@@ -3626,16 +3658,21 @@ static void forget_cut(bd_catalog *cat)
 }
 
 /* A job stopped by Ctrl+C: keep what it finished. */
-static int stopped(bd_catalog *cat, const char *what)
+static int stopped_more(bd_catalog *cat, const char *what, const char *more)
 {
     clear_progress();
     set_cat(NULL);
     if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save database");
     forget_cut(cat);
     fail_kind("stopped");
-    fprintf(msg_out(), "%s stopped; what it finished is kept\n", what);
+    fprintf(msg_out(), "%s stopped; what it finished is kept%s\n", what, more);
     close_cat(cat);
     return 3;
+}
+
+static int stopped(bd_catalog *cat, const char *what)
+{
+    return stopped_more(cat, what, "");
 }
 
 /* A backup stopped (Ctrl+C): how far it got on each drive, before the
@@ -4479,6 +4516,21 @@ static int search_key_cb(void *ctx, const bd_search_info *r)
     return 0;
 }
 
+/* A file with no copy of its own contents on a drive to restore from, but
+ * those contents are there as another file (copied or renamed and not
+ * backed up yet under this name): not "no copy" (critique 0.26.0, 18). */
+typedef struct { int yes; char path[4200], drives[1000]; } same_as;
+
+static int same_find(bd_catalog *cat, int64_t node_id, same_as *sa)
+{
+    sa->yes = bd_same_contents(cat, node_id, sa->path, sizeof(sa->path), sa->drives, sizeof(sa->drives));
+    if (sa->yes && g_json) {
+        j_str("same_contents_as", sa->path);
+        j_str("same_contents_on", sa->drives);
+    }
+    return sa->yes;
+}
+
 static int print_search(void *ctx, const bd_search_info *r)
 {
     (*(int *)ctx)++;
@@ -4495,6 +4547,8 @@ static int print_search(void *ctx, const bd_search_info *r)
         if (r->moved_from && r->moved_ms) j_int("moved_ms", r->moved_ms);
         if (r->older_where && r->older_where[0]) j_str("older_version_on", r->older_where);
         if (r->left_out) j_bool("left_out", 1);
+        same_as sj;
+        if (!r->where[0] && !r->is_dir) same_find((bd_catalog *)g_list_cat, r->node_id, &sj);
         J_END();
         return 0;
     }
@@ -4508,7 +4562,12 @@ static int print_search(void *ctx, const bd_search_info *r)
     char key[4200];
     snprintf(key, sizeof(key), "%s/%s", r->source_name, r->rel_path);
     const char *twin = twin_mark(&g_search_keys, key);
-    if (r->older_where && r->older_where[0])
+    same_as sa;
+    if (!r->where[0] && !r->is_dir && same_find((bd_catalog *)g_list_cat, r->node_id, &sa)) {
+        printf("%s/%s%s  [backed up under another name]  its contents are those of %s, on %s: restore gives them from there",
+               shown_name(r->source_name), shown_name(r->rel_path), twin, sa.path, sa.drives);
+        if (r->older_where && r->older_where[0]) printf("; an older version of its own is on %s", r->older_where);
+    } else if (r->older_where && r->older_where[0])
         printf("%s/%s%s  [older version available on %s: restore-version]  the version restore gives is on %s",
                shown_name(r->source_name), shown_name(r->rel_path), twin, r->older_where,
                r->where[0] ? marked : rw[0] ? rw : "no drive");
@@ -4554,7 +4613,11 @@ static int print_risk(void *ctx, const bd_risk_info *r)
     return 0;
 }
 
-typedef struct { int shown; char root[256], path[1024]; } versions_print;
+typedef struct { int shown; char root[256], path[1024]; int64_t bytes; } versions_print;
+
+/* Older versions smaller than this together are no reason to leave a file
+ * out of the backups (critique 0.25.0, 27). */
+#define WORTH_LEAVING_OUT (1 << 20)
 
 /* old-versions: one file whose older versions take space on the drives. */
 static int print_version_space(void *ctx, const bd_version_space *v)
@@ -4574,6 +4637,7 @@ static int print_version_space(void *ctx, const bd_version_space *v)
     if (!p->shown) {
         snprintf(p->root, sizeof(p->root), "%s", v->source_name);
         snprintf(p->path, sizeof(p->path), "/%s", v->rel_path);
+        p->bytes = v->old_bytes;
     }
     if (!p->shown++)
         puts("Every change to a file adds a whole copy of it to your drives, and BRODALF never removes one.\n"
@@ -5073,7 +5137,12 @@ static int print_node(void *ctx, const bd_node_info *n)
         }
         if (n->offline_media_label) j_str("plug_in", n->offline_media_label);
         if (n->left_out) j_bool("left_out", 1);
-        if (n->is_dir) {
+        same_as sj;
+        if (!n->is_dir && (n->state == BD_STATE_NO_COPY || n->state == BD_STATE_AVAILABLE_OLDER)) same_find(t->cat, n->node_id, &sj);
+        int64_t in_it = 0;
+        if (!n->is_dir && n->state == BD_STATE_DELETED) bd_list_children(t->cat, n->source_id, n->node_id, count_node_cb, &in_it);
+        if (in_it) j_bool("a_folder_now", 1);
+        if (n->is_dir || in_it) {
             J_ARR("children");
             bd_list_children(t->cat, n->source_id, n->node_id, print_node, &child);
             J_END_ARR();
@@ -5108,12 +5177,26 @@ static int print_node(void *ctx, const bd_node_info *n)
     } else if (n->state == BD_STATE_OFFLINE && n->offline_media_label) {
         printf(": plug in %s, or give its folder with --drive", n->offline_media_label);
     }
+    same_as sa;
+    if (!n->is_dir && (n->state == BD_STATE_NO_COPY || n->state == BD_STATE_AVAILABLE_OLDER) && same_find(t->cat, n->node_id, &sa))
+        printf(" of its own; the same contents are on %s, as %s", sa.drives, sa.path);
     if (n->state != BD_STATE_AVAILABLE && n->state != BD_STATE_PARTIAL) printf("]");
     printf("\n");
     if (n->is_dir) {
         bd_list_children(t->cat, n->source_id, n->node_id, tree_key_cb, &ck);
         bd_list_children(t->cat, n->source_id, n->node_id, print_node, &child);
         keys_free(&ck);
+    } else if (n->state == BD_STATE_DELETED) {
+        /* A folder has the deleted file's name now: its files are listed
+         * under a line of its own (critique 0.26.0, 58). */
+        int64_t in_it = 0;
+        bd_list_children(t->cat, n->source_id, n->node_id, count_node_cb, &in_it);
+        if (in_it) {
+            printf("   %*s%s/  [a folder has this name now]\n", t->depth * 2, "", shown_name(n->name));
+            bd_list_children(t->cat, n->source_id, n->node_id, tree_key_cb, &ck);
+            bd_list_children(t->cat, n->source_id, n->node_id, print_node, &child);
+            keys_free(&ck);
+        }
     }
     return 0;
 }
@@ -5378,24 +5461,6 @@ static void tell_nothing_fits(bd_catalog *cat, int64_t media_id)
 /* The many-files-changed warning was said already in this command. */
 static int g_mass_said;
 
-/* The first time a scan saw the new contents of a changed file. */
-static int earliest_change_cb(void *ctx, const bd_changed_info *c)
-{
-    int64_t *first = ctx;
-    if (!c->deleted && c->changed_ms > 0 && (!*first || c->changed_ms < *first)) *first = c->changed_ms;
-    return 0;
-}
-
-/* A change that only deletes: the latest scan that found a file of it
- * gone, the time a restore --before puts them back from (critique 0.25.0,
- * 59). Older deletions, not seen yet, are gone before it and stay gone. */
-static int latest_gone_cb(void *ctx, const bd_changed_info *c)
-{
-    int64_t *last = ctx;
-    if (c->deleted && c->gone_ms > *last) *last = c->gone_ms;
-    return 0;
-}
-
 typedef struct { int64_t n, first_ms; } burst_seen;
 
 static int burst_seen_cb(void *ctx, const bd_changed_info *c)
@@ -5428,9 +5493,9 @@ static void mass_change_hint(int64_t changed, int64_t deleted)
            "  brodalf-cli restore %s <folder to restore to> --changed\n",
            CATT("<database>"));
     if (deleted * 2 > changed)
-        printf("Most of them are gone from their folder. If you deleted them yourself, see them with\n"
-               "  brodalf-cli deleted %s\n"
-               "and mark them as seen with deleted-ack: then no drive stops for them\n",
+        printf("Most of them are gone from their folder. If you deleted them yourself, back up with\n"
+               "--accept-changes, or mark them as seen with deleted-ack (brodalf-cli deleted %s lists\n"
+               "them): either way no drive stops for them any more\n",
                CATT("<database>"));
 }
 
@@ -5445,8 +5510,8 @@ static int mass_warning(bd_catalog *cat)
     if (!mass) return 0;
     g_mass_said = 1;
     printf("WARNING: %lld of the %lld files your drives hold have different contents now or are gone from\n"
-           "their folder. That is what ransomware encrypting your files looks like. If you did not expect\n"
-           "it, do not back up: look at them with\n"
+           "their folder, all since their last backup. That is what ransomware encrypting your files looks\n"
+           "like. If you did not expect it, do not back up: look at them with\n"
            "  brodalf-cli changed %s\n",
            (long long)held_changed, (long long)held, CATT("<database>"));
     mass_change_hint(held_changed, held_deleted);
@@ -5994,6 +6059,7 @@ typedef struct {
      * forgotten, BRODALF can no longer find or restore them (critique
      * 0.25.0, 48); the first few by name. */
     int64_t sealed;
+    int64_t lost; /* of the others with a copy: only on drives marked lost or broken */
     char sealed_names[700];
 } deleted_under;
 
@@ -6014,6 +6080,7 @@ static int deleted_under_cb(void *ctx, const bd_deleted_info *d)
     snprintf(u->source, sizeof(u->source), "%s", d->source_name);
     u->ids[u->n++] = d->node_id;
     retired_names rn;
+    int64_t had = u->with_copy;
     if (d->drives[0] || d->older_drives[0] || (g_list_cat && retired_find(g_list_cat, 0, NULL, d->node_id, &rn))) u->with_copy++;
     if (g_list_cat && bd_deleted_sealed_only(g_list_cat, d->node_id)) {
         size_t sl = strlen(u->sealed_names);
@@ -6022,8 +6089,44 @@ static int deleted_under_cb(void *ctx, const bd_deleted_info *d)
         else if (u->sealed == 3)
             snprintf(u->sealed_names + sl, sizeof(u->sealed_names) - sl, ", ...");
         u->sealed++;
-    }
+    } else if (!d->drives[0] && !d->older_drives[0] && u->with_copy > had)
+        u->lost++;
     return 0;
+}
+
+/* What forgetting them leaves, added to the question: by where their
+ * copies are, and no promise of a copy that is not there (critique 0.25.0,
+ * 48). */
+static void forget_where(const deleted_under *u, char *out, size_t cap)
+{
+    int64_t none = u->n - u->with_copy, plain = u->with_copy - u->sealed - u->lost;
+    const char *it = u->n == 1 ? "it" : "them";
+    size_t l = 0;
+    if (plain > 0 || !u->sealed) l = (size_t)snprintf(out, cap, " BRODALF no longer lists or restores %s.", it);
+    if (l < cap && none == u->n)
+        snprintf(out + l, cap - l, "\nNo drive holds a good copy of %s, so there is nothing to copy back.", it);
+    else if (l < cap && u->lost && u->lost == u->with_copy && !none)
+        snprintf(out + l, cap - l, "\n%s only on drives marked lost or broken: %s back by hand only if one turns up.",
+                 u->n == 1 ? "Its copies are" : "Their copies are", u->n == 1 ? "you can copy it" : "you can copy them");
+    else if (l < cap && u->n == 1)
+        snprintf(out + l, cap - l, "%s", u->sealed ? " Its copies stay on the drives, but they are all encrypted, or on a drive that\n"
+                                                     "hides names: BRODALF can no longer find or restore it."
+                                                   : " Its copies stay on the drives,\nwhere you can still copy it back by hand.");
+    else if (l < cap) {
+        if (plain + u->sealed > 0)
+            l += (size_t)snprintf(out + l, cap - l, none || u->lost ? "\nThe copies of the others stay on the drives" : "\nTheir copies stay on the drives");
+        if (l < cap && u->sealed)
+            l += (size_t)snprintf(out + l, cap - l, ", but %s (%s) %s\n"
+                                  "only encrypted copies, or copies on a drive that hides names: BRODALF can no longer find or restore %s.",
+                                  u->sealed == u->n ? "all of them" : count_of(u->sealed, "of them", "of them"), u->sealed_names,
+                                  u->sealed == 1 ? "has" : "have", u->sealed == 1 ? "it" : "those");
+        else if (l < cap && plain > 0)
+            l += (size_t)snprintf(out + l, cap - l, ", where you can still copy them back by hand.");
+        if (l < cap && none)
+            l += (size_t)snprintf(out + l, cap - l, "\nOf %lld no drive holds a good copy.", (long long)none);
+        if (l < cap && u->lost)
+            snprintf(out + l, cap - l, "\n%s copies only on drives marked lost or broken.", count_of(u->lost, "of them has", "of them have"));
+    }
 }
 
 static void deleted_under_free(deleted_under *u)
@@ -6262,6 +6365,15 @@ static int print_held_root(void *ctx, const bd_root_left_out *r)
     return 0;
 }
 
+/* "2 of them with fewer than 2 copies"; of a single one, without
+ * "1 of it" (critique 0.26.0, 69). */
+static const char *short_of(int64_t kept, int64_t few, int64_t copies, char *buf, size_t cap)
+{
+    if (kept == 1) snprintf(buf, cap, "with %s%lld %s", few ? "fewer than " : "at least ", (long long)copies, copies == 1 ? "copy" : "copies");
+    else snprintf(buf, cap, "%lld of them with fewer than %lld %s", (long long)few, (long long)copies, copies == 1 ? "copy" : "copies");
+    return buf;
+}
+
 /* 1 if any file is short of the copies you want (exit 2). */
 static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all)
 {
@@ -6327,20 +6439,18 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all)
                count_of(st.roots_not_scanned, "backup root has", "backup roots have"), st.roots_not_scanned == 1 ? "its" : "their");
     if (held) bd_list_roots_left_out(cat, source_id, print_held_root, NULL, NULL);
     /* Files a skip rule leaves out are not deleted (critique 0.25.0, 39). */
+    char fewer[64];
     int64_t del_kept = st.deleted_kept - st.left_out_kept, del_short = st.deleted_short - st.left_out_short;
     if (del_kept)
-        printf("%s kept on drives, %lld of %s with fewer than %s\n",
-               count_of(del_kept, "deleted file is", "deleted files are"), (long long)del_short,
-               del_kept == 1 ? "it" : "them", count_of(t.copies, "copy", "copies"));
+        printf("%s kept on drives, %s\n", count_of(del_kept, "deleted file is", "deleted files are"),
+               short_of(del_kept, del_short, t.copies, fewer, sizeof(fewer)));
     if (st.left_out_kept)
-        printf("%s by a skip rule (still in %s folder%s) kept on drives, %lld of %s with fewer than %s\n",
+        printf("%s by a skip rule (still in %s folder%s) kept on drives, %s\n",
                count_of(st.left_out_kept, "file left out", "files left out"), st.left_out_kept == 1 ? "its" : "their",
-               st.left_out_kept == 1 ? " is" : "s are", (long long)st.left_out_short, st.left_out_kept == 1 ? "it" : "them",
-               count_of(t.copies, "copy", "copies"));
+               st.left_out_kept == 1 ? " is" : "s are", short_of(st.left_out_kept, st.left_out_short, t.copies, fewer, sizeof(fewer)));
     if (st.old_versions_kept)
-        printf("%s kept on drives, %lld of %s with fewer than %s\n",
-               count_of(st.old_versions_kept, "older version is", "older versions are"), (long long)st.old_versions_short,
-               st.old_versions_kept == 1 ? "it" : "them", count_of(t.copies, "copy", "copies"));
+        printf("%s kept on drives, %s\n", count_of(st.old_versions_kept, "older version is", "older versions are"),
+               short_of(st.old_versions_kept, st.old_versions_short, t.copies, fewer, sizeof(fewer)));
     if (st.files_at_risk) {
         bd_list_at_risk(cat, source_id, print_risk, &rp, NULL);
         if (rp.limit && st.files_at_risk > rp.shown)
@@ -6357,8 +6467,8 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all)
         if (mass) {
             char drv[300] = "<drive name>";
             if (bd_suggest_drive(cat, &h) == BD_OK) snprintf(drv, sizeof(drv), "\"%s\"", h.label);
-            printf(CATF("but %lld of the %lld files your drives hold changed or were deleted at once, so a backup stops for\n"
-                        "them until you look: see them with\n"
+            printf(CATF("but %lld of the %lld files your drives hold changed or were deleted since their last backup, so a\n"
+                        "backup stops for them until you look: see them with\n"
                         "  brodalf-cli changed <database>\n"
                         "If you made the change, back up with --accept-changes, as in\n"
                         "  brodalf-cli backup <database> %s --accept-changes\n"),
@@ -6441,6 +6551,90 @@ static void report_in_use(bd_catalog *cat, int64_t count)
  * what it could not restore (U29). */
 static int64_t g_rs_source, g_rs_node;
 static const char *g_rs_rel;
+/* restore and restore-plan --before: the time asked for, 0 without. */
+static int64_t g_rs_before;
+
+#define NOT_SURE_SHOWN 20
+
+typedef struct {
+    int n;
+    char root[256], path[4096]; /* the first one, for the commands */
+} not_sure_ctx;
+
+static int not_sure_cb(void *ctx, const bd_not_sure_info *i)
+{
+    not_sure_ctx *c = ctx;
+    if (g_json) {
+        J_OBJ(NULL);
+        j_str("root", i->source_name);
+        j_str("path", i->rel_path);
+        if (i->then_path) j_str("path_given", i->then_path);
+        j_int("version_given", i->version_no);
+        j_int("versions", i->versions);
+        j_bool("contents_not_sure", (i->why & BD_THEN_CONTENTS) != 0);
+        j_bool("there_not_sure", (i->why & BD_THEN_THERE) != 0);
+        j_bool("name_not_sure", (i->why & BD_THEN_NAME) != 0);
+        J_END();
+        return 0;
+    }
+    c->n++;
+    if ((i->why & BD_THEN_CONTENTS) && !c->path[0]) {
+        snprintf(c->root, sizeof(c->root), "%s", i->source_name);
+        snprintf(c->path, sizeof(c->path), "%s", i->rel_path);
+    }
+    if (c->n > NOT_SURE_SHOWN) return c->path[0] != 0;
+    char why[320] = "";
+    if (i->why & BD_THEN_CONTENTS)
+        snprintf(why, sizeof(why), "it went back to earlier contents, and when is not known: version %lld of %lld",
+                 (long long)i->version_no, (long long)i->versions);
+    if (i->why & BD_THEN_THERE)
+        snprintf(why + strlen(why), sizeof(why) - strlen(why), "%sit was gone from its folder and there again: it may not have been there then",
+                 why[0] ? "; " : "");
+    if (i->why & BD_THEN_NAME)
+        snprintf(why + strlen(why), sizeof(why) - strlen(why), "%sit was renamed or moved back: it may have had another name then",
+                 why[0] ? "; " : "");
+    printf("  %s/%s (%s)\n", i->source_name, i->rel_path, why);
+    return 0;
+}
+
+/* The files a restore to a date gives back as they most likely were, as
+ * the database does not tell for sure: named, with the way to another
+ * version (critique 0.26.0, 2). plan: before the restore. */
+static void say_not_sure(bd_catalog *cat, int64_t source_id, const char *rel, int64_t files, int plan)
+{
+    int64_t n = 0, since = 0;
+    bd_restore_opts ro;
+    memset(&ro, 0, sizeof(ro));
+    ro.before_ms = g_rs_before;
+    not_sure_ctx c;
+    memset(&c, 0, sizeof(c));
+    if (g_json) {
+        J_ARR("not_sure");
+        bd_list_restore_not_sure(cat, source_id, rel, &ro, not_sure_cb, &c, &n, &since);
+        J_END_ARR();
+        j_int("deletions_known_since_ms", since);
+        return;
+    }
+    char day[48];
+    format_day(g_rs_before, day, sizeof(day));
+    if (files)
+        printf(files == 1 ? "how %lld file was at %s is not known for sure: %s as it most likely was\n"
+                          : "how %lld files were at %s is not known for sure: %s as they most likely were\n",
+               (long long)files, day, plan ? files == 1 ? "it comes back" : "they come back" : files == 1 ? "it was restored" : "they were restored");
+    bd_list_restore_not_sure(cat, source_id, rel, &ro, not_sure_cb, &c, &n, &since);
+    if (n > NOT_SURE_SHOWN) printf("  and %lld more (--json lists them all)\n", (long long)(n - NOT_SURE_SHOWN));
+    if (c.path[0])
+        printf(CATF("to get another version of one: brodalf-cli versions <database> %s %s lists them, and\n"
+                    "brodalf-cli restore-version <database> %s %s <version> <folder> restores one\n"),
+               sh_word(c.root), sh_word(c.path), sh_word(c.root), sh_word(c.path));
+    if (since > g_rs_before) {
+        format_day(since, day, sizeof(day));
+        printf("(only since %s does this database keep when a file was deleted and made again: one deleted and made\n"
+               "again before that may be among the files without being named)\n", day);
+    }
+}
+
+static const char *g_rs_nothing; /* why the restore matched no file; NULL when it did */
 
 static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
 {
@@ -6457,6 +6651,7 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
         j_int("files_conflict", rs->files_conflict);
         j_int("files_older_version", rs->files_older_version);
         j_int("files_older_damaged", rs->files_older_damaged);
+        j_int("files_older_retired", rs->files_older_retired);
         j_int("files_beside", rs->files_beside);
         j_int("files_cannot_write", rs->files_cannot_write);
         j_int("files_not_confirmed", rs->files_not_confirmed);
@@ -6464,6 +6659,9 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
         j_int("files_link", rs->files_link);
         j_int("files_no_good_copy", rs->files_no_good_copy);
         j_int("files_before_burst", rs->files_before_burst);
+        j_int("files_not_sure", rs->files_not_sure);
+        if (g_rs_before) say_not_sure(cat, g_rs_source, g_rs_rel, rs->files_not_sure, 0);
+        if (g_rs_nothing) j_str("nothing_to_restore", g_rs_nothing);
         J_ARR("conflicts");
         bd_list_restore_conflicts(cat, print_conflict, &conflicts);
         J_END_ARR();
@@ -6484,7 +6682,7 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
     printf("%lld failed\n", (long long)rs->files_failed);
     /* Its newest contents were backed up, but no copy of them is good:
      * not "never backed up" (U71). */
-    int64_t older_never = rs->files_older_version - rs->files_older_damaged;
+    int64_t older_never = rs->files_older_version - rs->files_older_damaged - rs->files_older_retired;
     if (older_never > 0)
         printf("%lld file%s back as an older version: %s newest contents were never backed up"
                " (each is named above)\n", (long long)older_never, older_never == 1 ? " came" : "s came",
@@ -6493,6 +6691,10 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
         printf("%lld file%s back as an older version: every copy of %s newest contents was found damaged or missing"
                " (each is named above)\n", (long long)rs->files_older_damaged, rs->files_older_damaged == 1 ? " came" : "s came",
                rs->files_older_damaged == 1 ? "its" : "their");
+    if (rs->files_older_retired)
+        printf("%lld file%s back as an older version: %s newest contents are only on drives marked lost or broken"
+               " (each is named above; drive-found if one is back)\n", (long long)rs->files_older_retired,
+               rs->files_older_retired == 1 ? " came" : "s came", rs->files_older_retired == 1 ? "its" : "their");
     if (rs->files_before_burst)
         /* Not their latest backed-up contents: those came from an earlier
          * burst of the same change (U111). */
@@ -6500,6 +6702,7 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
                "files rewritten at once (each is named above); what that scan found is kept (versions lists it)\n",
                (long long)rs->files_before_burst, rs->files_before_burst == 1 ? " goes back" : "s go back",
                rs->files_before_burst == 1 ? "it was" : "they were");
+    if (g_rs_before) say_not_sure(cat, g_rs_source, g_rs_rel, rs->files_not_sure, 0);
     if (rs->files_beside)
         printf("%lld file%s restored beside another file already where %s, as \"name (restored <day>)\""
                " (each is named above)\n", (long long)rs->files_beside, rs->files_beside == 1 ? " was" : "s were",
@@ -7553,6 +7756,7 @@ static void print_backup_result(bd_catalog *cat, const char *label, int64_t medi
         j_int("files_already_there", bs->files_already_there);
         j_int("files_failed", bs->files_failed);
         j_int("files_changed_while_copied", bs->files_changed_copying);
+        j_int("files_damaged_on_pc", bs->files_damaged);
         j_int("files_no_room", bs->files_no_room);
         j_int("bytes_no_room", bs->bytes_no_room);
         j_int("files_over_limit", bs->files_over_limit);
@@ -7645,6 +7849,21 @@ static void print_backup_result(bd_catalog *cat, const char *label, int64_t medi
                count_of(bs->files_changed_copying, "file changed", "files changed"),
                bs->files_changed_copying == 1 ? "it was" : "they were", bs->files_changed_copying == 1 ? "its" : "their",
                bs->files_changed_copying == 1 ? "it" : "them", bs->files_changed_copying == 1 ? "it is" : "they are");
+    if (bs->files_damaged) {
+        /* Not "in use by another program" (critique 0.26.0, 14). */
+        damaged_ctx dc;
+        memset(&dc, 0, sizeof(dc));
+        printf("of those that failed, %s probably damaged on this PC's disk, so %s not copied: the contents are not\n"
+               "what the last scan read, though the size and dates are\n",
+               count_of(bs->files_damaged, "file is", "files are"), bs->files_damaged == 1 ? "it was" : "they were");
+        bd_list_damaged(cat, print_damaged, &dc);
+        if (dc.shown)
+            printf("if a change is yours, scan again with --accept ROOT/PATH to back up that version;\n"
+                   "if not, restore the good copy from a drive. Nothing is overwritten, so move the damaged\n"
+                   "file%s aside first, then put the good cop%s back in %s place with:\n",
+                   dc.shown == 1 ? "" : "s", dc.shown == 1 ? "y" : "ies", dc.shown == 1 ? "its" : "their");
+        if (dc.shown) bd_list_damaged(cat, print_damaged_restore, cat);
+    }
     if (bs->files_online_only)
         printf("%s (not on this PC) %s not copied, so as not to download %s\n",
                count_of(bs->files_online_only, "online-only file", "online-only files"), bs->files_online_only == 1 ? "was" : "were",
@@ -7884,10 +8103,26 @@ static int g_plug_unidentified;
  * backup ends with 2 (full pass 0.23.0, U24). */
 static int g_plug_left_out;
 
+/* A drive's refusal in a run with other drives: "nothing was done" would
+ * read as the whole run, which goes on (critique 0.25.0, 31). */
+static void drop_nothing_done(const char *in, char *out, size_t cap)
+{
+    static const char *cut[] = {"; nothing was done", ": nothing was done", "nothing was done. ", "nothing was done"};
+    size_t o = 0;
+    for (const char *p = in; *p && o + 1 < cap;) {
+        size_t k = 0;
+        while (k < sizeof(cut) / sizeof(cut[0]) && strncmp(p, cut[k], strlen(cut[k])) != 0) k++;
+        if (k < sizeof(cut) / sizeof(cut[0])) { p += strlen(cut[k]); continue; }
+        out[o++] = *p++;
+    }
+    out[o] = '\0';
+}
+
 /* As connect_plugged_as, after the n0 drives already in ids (given with
  * --drive): those are not said again. Returns how many are in ids. */
 static int connect_plugged_after(bd_catalog *cat, int64_t *ids, int n0, int cap, int quiet)
 {
+    int backing_up = !g_cmd || strcmp(g_cmd, "backup") == 0;
     plug_roots r;
     memset(&r, 0, sizeof(r));
     plug_gather(cat, &r);
@@ -7926,14 +8161,17 @@ static int connect_plugged_after(bd_catalog *cat, int64_t *ids, int n0, int cap,
                 }
             }
         } else if (bd_media_locked(cat, r.roots[i], &id) && id && !quiet) {
-            fprintf(stderr, "note: \"%s\" is plugged in at %s but locked by BitLocker: unlock it in Explorer to back up to it\n",
-                    label_of(cat, id), r.roots[i]);
+            fprintf(stderr, "note: \"%s\" is plugged in at %s but locked by BitLocker: unlock it in Explorer to %s\n",
+                    label_of(cat, id), r.roots[i], backing_up ? "back up to it" : "use it");
         } else if (!quiet && unidentified_at(cat, r.roots[i], NULL)) {
             /* Plugged in, but which drive it is cannot be told: named, not
              * left out without a word (critique 0.23.0, U158). */
             clear_progress();
-            fprintf(stderr, "brodalf: not backed up: %s\n", g_target_what);
-            bd_applog("not backed up: %s", g_target_what);
+            char what[sizeof(g_target_what)];
+            drop_nothing_done(g_target_what, what, sizeof(what));
+            const char *left = backing_up ? "not backed up" : "left out";
+            fprintf(stderr, "brodalf: %s: %s\n", left, what);
+            bd_applog("%s: %s", left, what);
             g_target_kind = 0;
             g_plug_unidentified++;
         }
@@ -8207,7 +8445,9 @@ static void retry_result(bd_backup_stats *bs, const bd_backup_stats *first)
     bs->files_copied += first->files_copied;
     bs->bytes_copied += first->bytes_copied;
     bs->files_already_there += first->files_already_there;
-    bs->files_failed += first->files_failed - first->files_in_use;
+    int64_t twice = first->files_damaged < bs->files_damaged ? first->files_damaged : bs->files_damaged;
+    bs->files_failed += first->files_failed - first->files_in_use - twice;
+    bs->files_damaged += first->files_damaged - twice;
     bs->files_changed_copying += first->files_changed_copying;
     bs->files_no_room = first->files_no_room;
     bs->bytes_no_room = first->bytes_no_room;
@@ -8320,6 +8560,34 @@ static int64_t path_matches(bd_catalog *cat, int64_t source_id, const char *rel,
     return matched;
 }
 
+/* Why a restore of source_id (0 all) and rel, as ro and the time given
+ * (before) say, matches no file at all (critique 0.25.0, 43). */
+static const char *nothing_why(bd_catalog *cat, int64_t source_id, const char *rel, const bd_restore_opts *ro, const char *before)
+{
+    static char why[400];
+    const char *under = rel && *rel ? " there" : "";
+    bd_restore_nothing k;
+    char day[48] = "";
+    if (bd_restore_nothing_get(cat, source_id, rel, &k) != BD_OK) return "no file matches";
+    if (!k.files)
+        snprintf(why, sizeof(why), "%s", k.roots_not_scanned ? "no file is in the database yet: no scan has finished (scan finds the files)"
+                                                            : "the scans found no file to restore");
+    else if (ro->before_ms > 0 && k.first_seen_ms >= ro->before_ms) {
+        format_day(k.first_seen_ms, day, sizeof(day));
+        snprintf(why, sizeof(why), "no file%s was in the database yet before %s: the first was found on %s", under, before ? before : "then", day);
+    } else if (ro->before_ms > 0)
+        snprintf(why, sizeof(why), "no file%s was in its folder at %s, as far as the scans saw", under, before ? before : "that time");
+    else if (ro->changed_only)
+        snprintf(why, sizeof(why), "no file%s is counted as part of a large change (changed lists what counts)", under);
+    else if (ro->deleted_only)
+        snprintf(why, sizeof(why), "no file%s deleted from its folder is kept on your drives (deleted lists them)", under);
+    else if (k.files == k.files_deleted)
+        snprintf(why, sizeof(why), "every file%s was deleted from its folder (--deleted restores them)", under);
+    else
+        snprintf(why, sizeof(why), "no file%s has been backed up yet", under);
+    return why;
+}
+
 /* rel if files are at it in the root, or the database's own spelling of
  * it when it was typed in another Unicode form or (Windows) letter case
  * (U218); NULL if neither. */
@@ -8337,6 +8605,25 @@ static const char *spelled_path(bd_catalog *cat, int64_t source_id, const char *
     }
     free(sp);
     return out;
+}
+
+/* A path that no file was at before the time given, but one is, or was
+ * deleted, since: not "no file at that --path". 1 if so. */
+static int known_later(bd_catalog *cat, int nr, const int64_t *ids, int64_t source_id, const char *rel, int64_t split_id,
+                       const char *split_rest, int64_t *id, const char **as)
+{
+    bd_restore_opts any;
+    memset(&any, 0, sizeof(any));
+    any.with_deleted = 1;
+    for (int i = 0; i < nr; i++) {
+        if (source_id && ids[i] != source_id) continue;
+        if ((*as = spelled_path(cat, ids[i], rel, &any)) != NULL) { *id = ids[i]; return 1; }
+    }
+    if (split_id && (!source_id || split_id == source_id) && (*as = spelled_path(cat, split_id, split_rest, &any)) != NULL) {
+        *id = split_id;
+        return 1;
+    }
+    return 0;
 }
 
 /* --path as search and the other lists print a file (ROOT/PATH), or a path
@@ -8405,6 +8692,8 @@ static int restore_path(bd_catalog *cat, int64_t *source_id, const char **rel, c
     }
     clear_progress();
     fail_kind("refused");
+    int64_t later_id = 0;
+    const char *later_rel = NULL;
     /* Moved or renamed since (U183). */
     int64_t moved_ms = 0;
     char *now = !hits ? bd_moved_to(cat, *source_id, *rel, NULL, &moved_ms) : NULL;
@@ -8418,6 +8707,8 @@ static int restore_path(bd_catalog *cat, int64_t *source_id, const char **rel, c
         fprintf(stderr, "brodalf: %s was moved or renamed%s: it is %s now, so nothing was %s. Give that --path\n", *rel, day,
                 now, verb);
         free(now);
+    } else if (!hits && ro->before_ms > 0 && known_later(cat, r.n, r.id, *source_id, *rel, split_id, split_rest, &later_id, &later_rel)) {
+        fprintf(stderr, "brodalf: %s: %s, so nothing was %s\n", *rel, nothing_why(cat, later_id, later_rel, ro, g_before_text), verb);
     } else if (!hits) {
         fprintf(stderr, "brodalf: %s, so nothing was %s:\ngive it as search prints it (ROOT/PATH), or a path inside --root %s\n",
                 ro->deleted_only ? "no deleted file in the database is at that --path" : "no file in the database is at that --path",
@@ -8821,21 +9112,6 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
 #define BACKUP_DRIVES_MAX 64
 #define BACKUP_AT_ONCE 16
 
-/* A drive's refusal in a run with other drives: "nothing was done" would
- * read as the whole run, which goes on (critique 0.25.0, 31). */
-static void drop_nothing_done(const char *in, char *out, size_t cap)
-{
-    static const char *cut[] = {"; nothing was done", ": nothing was done", "nothing was done. ", "nothing was done"};
-    size_t o = 0;
-    for (const char *p = in; *p && o + 1 < cap;) {
-        size_t k = 0;
-        while (k < sizeof(cut) / sizeof(cut[0]) && strncmp(p, cut[k], strlen(cut[k])) != 0) k++;
-        if (k < sizeof(cut) / sizeof(cut[0])) { p += strlen(cut[k]); continue; }
-        out[o++] = *p++;
-    }
-    out[o] = '\0';
-}
-
 static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, int npos, int *problems)
 {
     int plugged = has_flag(argc, argv, "--plugged");
@@ -9030,16 +9306,16 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
          * once, with the way back should it turn out unwanted (U28). */
         for (int i = 0; i < n; i++)
             if (pv[i].mass_change) {
-                int64_t first = 0;
-                bd_list_changed_on_media(cat, 0, earliest_change_cb, &first);
-                if (!first) bd_list_changed_on_media(cat, 0, latest_gone_cb, &first);
+                int64_t first = bd_mass_change_since(cat, 0);
+                for (int k = i; k < n && !first; k++)
+                    if (pv[k].mass_change) first = bd_mass_change_since(cat, ids[k]);
                 if (bd_mass_change_accept(cat) != BD_OK) return die(cat, "cannot record that the change is expected");
                 if (first > 0 && !g_json) {
                     char when[32];
                     time_t ft = (time_t)(first / 1000);
                     struct tm *ftm = localtime(&ft);
                     if (!ftm || !strftime(when, sizeof(when), "%Y-%m-%d %H:%M:%S", ftm)) snprintf(when, sizeof(when), "?");
-                    fprintf(msg_out(), "backing up the files changed at once, as you said. Should you find you did not mean\n"
+                    fprintf(msg_out(), "backing up the change, as you said. Should you find you did not mean\n"
                                        "the change, this brings back every file as it was before it, from the drives that hold\n"
                                        "those versions:\n"
                                        "  brodalf-cli restore %s <folder to restore to> --before \"%s\"\n",
@@ -9124,16 +9400,15 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
                     chg = pv[i].held_changed;
                     del = pv[i].held_deleted;
                 }
-            /* A deletion is never backed up: --accept-changes would clear
-             * one drive, and every other drive would stop again (U63). */
+            /* Accepting takes in the deletions, for every drive (critique
+             * 0.26.0, 11; U63). */
             if (del * 2 > chg)
-                fprintf(stderr, "brodalf: many files changed at once, so nothing was backed up. Most of them are gone from their\n"
-                                "folder: if you deleted them yourself, mark them as seen with deleted-ack (deleted lists them),\n"
-                                "which holds for every drive; if you expected the rest of the change, run the backup again with\n"
-                                "--accept-changes\n");
+                fprintf(stderr, "brodalf: many files changed or were deleted since their last backup, so nothing was backed up. Most\n"
+                                "of them are gone from their folder: if you deleted them yourself, run the backup again with\n"
+                                "--accept-changes, or mark them as seen with deleted-ack (deleted lists them)\n");
             else
-                fprintf(stderr, "brodalf: many files changed at once, so nothing was backed up. If you expected the change, run the\n"
-                                "backup again with --accept-changes to back them up\n");
+                fprintf(stderr, "brodalf: many files changed since their last backup, so nothing was backed up. If you expected the\n"
+                                "change, run the backup again with --accept-changes to back them up\n");
             fail_kind("many_files_changed");
             /* What bd_mass_change_hold remembered. */
             save_catalog_changes(cat);
@@ -9677,9 +9952,14 @@ static int run(int argc, char **argv)
     if (!g_json && isatty(fileno(stderr))) bd_catalog_set_progress(cat, on_progress, &ps);
     /* A long job whose result could not be saved would be lost: the room
      * and the right to save are looked at first (critique 0.23.0, U37).
-     * A restore from a database that cannot be written still runs. */
+     * A restore from a database that cannot be written, or whose disk is
+     * full (critique 0.26.0, 65), still runs: what it notes is lost, and
+     * said so. */
+    int restoring = strcmp(cmd, "restore") == 0 || strcmp(cmd, "restore-version") == 0;
+    if (restoring && !bd_catalog_read_only(cat) && bd_catalog_can_save(cat) != BD_OK)
+        g_cannot_save = fmt_new("%s", bd_catalog_error(cat));
     if (strcmp(cmd, "scan") == 0 || strcmp(cmd, "backup") == 0 || strcmp(cmd, "check") == 0 ||
-        strcmp(cmd, "verify") == 0 || (strcmp(cmd, "restore") == 0 && !bd_catalog_read_only(cat))) {
+        strcmp(cmd, "verify") == 0) {
         if (bd_catalog_can_save(cat) != BD_OK)
             return die(cat, "nothing was started, as the database could not be saved after it");
     }
@@ -9873,25 +10153,9 @@ static int run(int argc, char **argv)
             if (forget) {
                 /* Every forget is asked about, naming what goes (U26). */
                 char q[4800];
-                /* What only encrypted drives, or drives that hide names,
-                 * hold is said by name; the rest stays where a person can
-                 * find it (critique 0.25.0, 48). */
-                if (du.n == 1)
-                    snprintf(q, sizeof(q), "Stop tracking the deleted file %s/%s? %s", du.source, du.first,
-                             du.sealed ? "Its copies stay on the drives, but they are all encrypted, or on a drive that\n"
-                                         "hides names: BRODALF can no longer find or restore it."
-                                       : "BRODALF no longer lists or restores it. Its copies stay on the drives,\n"
-                                         "where you can still copy it back by hand.");
-                else if (du.sealed)
-                    snprintf(q, sizeof(q),
-                             "Stop tracking the %lld deleted files in %s/%s? Their copies stay on the drives, but %s (%s) %s\n"
-                             "only encrypted copies, or copies on a drive that hides names: BRODALF can no longer find or restore %s.",
-                             (long long)du.n, du.source, du.path, du.sealed == du.n ? "all of them" : count_of(du.sealed, "of them", "of them"),
-                             du.sealed_names, du.sealed == 1 ? "has" : "have", du.sealed == 1 ? "it" : "those");
-                else
-                    snprintf(q, sizeof(q), "Stop tracking the %lld deleted files in %s/%s? BRODALF no longer lists or restores them.\n"
-                                           "Their copies stay on the drives, where you can still copy them back by hand.",
-                             (long long)du.n, du.source, du.path);
+                if (du.n == 1) snprintf(q, sizeof(q), "Stop tracking the deleted file %s/%s?", du.source, du.first);
+                else snprintf(q, sizeof(q), "Stop tracking the %lld deleted files in %s/%s?", (long long)du.n, du.source, du.path);
+                forget_where(&du, q + strlen(q), sizeof(q) - strlen(q));
                 if (!confirm_typed(argc, argv, q)) {
                     deleted_under_free(&du);
                     close_cat(cat);
@@ -9914,22 +10178,12 @@ static int run(int argc, char **argv)
             if (every.path) every.path[0] = '\0';
             if (every.path) bd_list_deleted(cat, 0, 0, deleted_under_cb, &every, NULL);
             char q[1400];
-            snprintf(q, sizeof(q), "Stop tracking %s%s? %s on the drives", count == 1 ? "" : "all ",
-                     count == 1 ? "the 1 deleted file" : count_of(count, "", "deleted files"),
-                     every.sealed ? (count == 1 ? "Its copies stay" : "Their copies stay")
-                     : count == 1 ? "BRODALF no longer lists or restores it. Its copies stay"
-                                  : "BRODALF no longer lists or restores them. Their copies stay");
-            size_t ql = strlen(q);
-            if (every.sealed && count == 1)
-                snprintf(q + ql, sizeof(q) - ql, ", but they are all encrypted, or on a drive that hides names: BRODALF can\n"
-                                                 "no longer find or restore it.");
-            else if (every.sealed)
-                snprintf(q + ql, sizeof(q) - ql, ", but %s (%s) %s only encrypted copies, or copies on a\n"
-                                                 "drive that hides names: BRODALF can no longer find or restore %s.",
-                         every.sealed == count ? "all of them" : count_of(every.sealed, "of them", "of them"), every.sealed_names,
-                         every.sealed == 1 ? "has" : "have", every.sealed == 1 ? "it" : "those");
-            else
-                snprintf(q + ql, sizeof(q) - ql, ",\nwhere you can still copy %s back by hand.", count == 1 ? "it" : "them");
+            snprintf(q, sizeof(q), "Stop tracking %s%s?", count == 1 ? "" : "all ",
+                     count == 1 ? "the 1 deleted file" : count_of(count, "", "deleted files"));
+            forget_where(&every, q + strlen(q), sizeof(q) - strlen(q));
+            du.n = every.n;
+            du.with_copy = every.with_copy;
+            du.lost = every.lost;
             deleted_under_free(&every);
             if (!confirm_typed(argc, argv, q)) { close_cat(cat); return 1; }
         }
@@ -9958,10 +10212,13 @@ static int run(int argc, char **argv)
         }
         SAVE_FIRST();
         if (g_json) { J_OBJ(NULL); j_int(forget ? "forgotten" : "marked", forget ? forgotten : marked); J_END(); }
-        else if (forget && !all && !du.with_copy)
+        else if (forget && !du.with_copy)
             /* Never backed up: no copies to stay anywhere (U98). */
             printf("stopped tracking %lld deleted file%s; %s never backed up, so no drive holds %s\n", (long long)forgotten,
                    forgotten == 1 ? "" : "s", forgotten == 1 ? "it was" : "they were", forgotten == 1 ? "it" : "them");
+        else if (forget && du.lost == du.with_copy)
+            printf("stopped tracking %lld deleted file%s; the only copies are on drives marked lost or broken\n", (long long)forgotten,
+                   forgotten == 1 ? "" : "s");
         else if (forget)
             printf("stopped tracking %lld deleted file%s; %s on the drives (but not restorable with BRODALF from an\n"
                    "encrypted drive)\n",
@@ -10461,6 +10718,8 @@ static int run(int argc, char **argv)
         /* First the names, to mark those that look the same (critique
          * 0.25.0, 46). */
         if (!g_json) bd_search(cat, text, 0, search_key_cb, NULL);
+        same_as sa;
+        same_find(cat, 0, &sa); /* so that every row goes by it */
         bd_status s = bd_search(cat, text, 0, print_search, &found);
         keys_free(&g_search_keys);
         if (g_json) J_END_ARR();
@@ -10584,6 +10843,8 @@ static int run(int argc, char **argv)
         if (g_json) J_END_ARR();
         if (s != BD_OK) return die(cat, "cannot list the older versions");
         if (!g_json && !vp.shown) puts("No file has an older version on your drives yet.");
+        else if (!g_json && vp.bytes < WORTH_LEAVING_OUT)
+            puts("None of them takes much space: there is nothing to gain by leaving one out of the backups.");
         else if (!g_json)
         {
             /* The first file listed, so the command runs as printed (full
@@ -11585,6 +11846,14 @@ static int run(int argc, char **argv)
             }
             if (s != BD_OK) return fail(cat, s, "check failed");
             if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save database, so what the check found was not kept");
+            /* Found damaged or missing before, and not read again now
+             * (critique 0.26.0, 33). */
+            bd_media_status ms;
+            memset(&ms, 0, sizeof(ms));
+            bd_media_status_get(cat, media_id, &ms);
+            int64_t standing = ms.copies_bad - ms.copies_wiped - cs.missing - cs.bad;
+            if (standing < 0) standing = 0;
+            if (standing) problems = 1;
             if (g_json) {
                 J_OBJ(NULL);
                 j_int("copies", cs.copies);
@@ -11596,6 +11865,7 @@ static int run(int argc, char **argv)
                 if (!verify) j_int("leftovers", cs.leftovers);
                 if (!verify) j_int("leftover_bytes", cs.leftover_bytes);
                 j_int("not_checked", cs.skipped);
+                if (verify) j_int("damaged_or_missing_before", standing);
                 J_END();
             } else {
                 /* Each copy once: read back ok, damaged, missing or not
@@ -11607,6 +11877,15 @@ static int run(int argc, char **argv)
                 if (cs.skipped)
                     printf("%s not checked (passphrase needed): give it with BRODALF_PASSPHRASE, or run this in a "
                            "terminal\n", count_of(cs.skipped, "encrypted copy", "encrypted copies"));
+                if (verify && !cs.copies && unread)
+                    puts("nothing to read: no copy on it was written since the last read-back, so no check is recorded");
+                else if (verify && !cs.copies)
+                    printf("nothing was due: every copy was read back in the last %d days (--days 0 reads each one), so no\n"
+                           "check is recorded\n", days);
+                if (standing)
+                    printf(CATF("%s found damaged or missing by an earlier check, and not read again now: check reads every\n"
+                                "copy (brodalf-cli check <database> %s)\n"),
+                           count_of(standing, "copy was", "copies were"), sh_word(label_of(cat, media_id)));
                 /* Read back ok, but marked lost or broken: its copies still
                  * do not count (full pass 0.23.0, U123). */
                 lost_ctx lc = {media_id, 0, 0, 0};
@@ -11617,9 +11896,6 @@ static int run(int argc, char **argv)
                            label_of(cat, media_id), label_of(cat, media_id));
                 /* Only the files as they are now are backed up: a copy of an
                  * older version is never written again (U30). */
-                bd_media_status ms;
-                memset(&ms, 0, sizeof(ms));
-                bd_media_status_get(cat, media_id, &ms);
                 int64_t found = cs.missing + cs.bad, old = ms.copies_bad_old < found ? ms.copies_bad_old : found, cur = found - old;
                 if (cur)
                     printf("%s no longer count%s; the next backup to this drive writes %s again, if there is room on it\n",
@@ -12055,7 +12331,7 @@ static int run(int argc, char **argv)
             /* A mass change held: the backup stops and copies nothing until
              * it is accepted, as need says (critique 0.25.0, 23). */
             printf("The next backup to \"%s\" stops and copies nothing: %lld of the %lld files %s hold%s changed or\n"
-                   "were deleted at once. See them with\n"
+                   "were deleted since their last backup. See them with\n"
                    "  brodalf-cli changed %s%s%s\n"
                    "If you made the change, back up with\n"
                    "  brodalf-cli backup %s \"%s\" --accept-changes\n"
@@ -12128,6 +12404,8 @@ static int run(int argc, char **argv)
     } else if (strcmp(cmd, "tree") == 0) {
         if ((rc_drv = connect_reading(cat, argc, argv)) != 0) { close_cat(cat); return rc_drv; }
         if (g_json) J_ARR(NULL);
+        same_as sa;
+        same_find(cat, 0, &sa); /* so that every row goes by it */
         bd_list_sources(cat, print_tree_source, cat);
         if (g_json) J_END_ARR();
         else puts("\n(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out");
@@ -12172,6 +12450,8 @@ static int run(int argc, char **argv)
             return rc;
         }
         int order_unknown = 0;
+        static same_as sv; /* first, so that what restore gives goes by it */
+        sv.yes = bd_same_contents(cat, node_id, sv.path, sizeof(sv.path), sv.drives, sizeof(sv.drives));
         g_restore_vid = bd_restore_version_of(cat, node_id, &order_unknown);
         if (g_json) J_ARR(NULL);
         g_list_cat = cat;
@@ -12192,6 +12472,8 @@ static int run(int argc, char **argv)
                 printf("drive \"%s\" got a newer copy of the database than the drives plugged in: plug it in, and its copies\n"
                        "tell which was current last\n", away);
         }
+        if (!g_json && sv.yes)
+            printf("the contents it has now are on %s, as %s: restore gives them from there\n", sv.drives, sv.path);
         /* Its good copies only on drives marked lost or broken: what to do (U29). */
         retired_names rn;
         char rw[1400];
@@ -12266,6 +12548,7 @@ static int run(int argc, char **argv)
                 }
             }
         }
+        if (bd_restore_dest_ok(cat, dest) != BD_OK) return refuse(cat, bd_catalog_error(cat));
         /* Into a backup root, what comes back is backed up again as new
          * files; among a drive's copies it does not belong at all. */
         char *what = NULL;
@@ -12328,8 +12611,9 @@ static int run(int argc, char **argv)
             char a[32], b[32];
             human_bytes(need, a, sizeof(a));
             human_bytes(freeb, b, sizeof(b));
-            fprintf(stderr, "warning: this restore needs %s, but only %s is free there: it stops once the disk is full,"
-                            " and keeps what it restored\n", a, b);
+            fprintf(stderr, one ? "warning: this restore needs %s, but only %s is free there\n"
+                                : "warning: this restore needs %s, but only %s is free there: files it has no room for are left"
+                                  " out, and the others restored\n", a, b);
         }
         /* Files that come from an encrypted drive plugged in: the
          * passphrase now, before anything starts. */
@@ -12345,6 +12629,7 @@ static int run(int argc, char **argv)
         bd_restore_stats rs, more;
         g_rs_source = one ? 0 : source_id;
         g_rs_rel = one ? NULL : rel;
+        g_rs_before = ro.before_ms;
         bd_status s = one ? bd_restore_version_ex(cat, version_id, dest, &ro, &rs, log_line, NULL)
                           : bd_restore_ex(cat, source_id, rel, dest, &ro, &rs, log_line, NULL);
         /* Some files wait for the passphrase after all (one version, or
@@ -12370,11 +12655,12 @@ static int run(int argc, char **argv)
                     more.files_beside += rs.files_beside;
                     more.files_older_version += rs.files_older_version;
                     more.files_older_damaged += rs.files_older_damaged;
+                    more.files_older_retired += rs.files_older_retired;
                     rs = more;
                 }
             }
         }
-        if (s == BD_ERR_CANCELLED) return stopped(cat, "restore (run the same restore again to carry on)");
+        if (s == BD_ERR_CANCELLED) return stopped_more(cat, "restore", ": run the same restore again to carry on");
         if (s == BD_ERR_DRIVE_GONE) return drive_gone(cat);
         if (s == BD_ERR_IO) {
             /* Where it goes is full or cannot be written: not a fault in
@@ -12390,27 +12676,19 @@ static int run(int argc, char **argv)
         if (s != BD_OK) return die(cat, "restore failed");
         /* Nothing restored into a folder made for it: no empty folders left. */
         if (!dest_was_there && !rs.files_restored) remove_empty_folders(dest, 0);
-        print_restore_stats(cat, &rs);
         /* Nothing matched at all: why, not "0 restored" alone (critique
          * 0.25.0, 43). */
-        if (!g_json && !one && !rs.files_restored && !rs.files_already_there && !rs.files_offline && !rs.files_no_copy &&
-            !rs.files_failed && !rs.files_need_passphrase && !rs.files_conflict && !rs.files_cannot_write && !rs.files_link) {
-            const char *under = rel && *rel ? " there" : "";
-            if (ro.before_ms > 0)
-                printf("nothing to restore: no file%s had been backed up before %s, so there was nothing as it was then\n",
-                       under, opt(argc, argv, "--before"));
-            else if (ro.changed_only)
-                printf("nothing to restore: no file%s is counted as changed or deleted at once (changed lists them)\n", under);
-            else if (ro.deleted_only)
-                printf("nothing to restore: no file%s deleted from its folder is kept on your drives (deleted lists them)\n",
-                       under);
-            else
-                printf("nothing to restore: no file%s has been backed up yet\n", under);
+        int nothing = !one && !rs.files_restored && !rs.files_already_there && !rs.files_offline && !rs.files_no_copy &&
+                      !rs.files_failed && !rs.files_need_passphrase && !rs.files_conflict && !rs.files_cannot_write && !rs.files_link;
+        if (nothing) g_rs_nothing = nothing_why(cat, source_id, rel, &ro, g_before_text);
+        print_restore_stats(cat, &rs);
+        if (nothing && !g_json) {
+            printf("nothing to restore: %s\n", nothing_why(cat, source_id, rel, &ro, g_before_text));
         }
         /* A file that came back older than it is, or could not be written,
          * is a problem too: a script can tell (critique 0.21.0, 38). */
         if (rs.files_failed || rs.files_no_copy || rs.files_offline || rs.files_need_passphrase || rs.files_conflict ||
-            rs.files_older_version || rs.files_cannot_write || rs.files_link)
+            rs.files_older_version || rs.files_cannot_write || rs.files_link || rs.files_not_sure)
             problems = 1;
         save = 1;
     } else if (strcmp(cmd, "restore-plan") == 0) {
@@ -12431,6 +12709,8 @@ static int run(int argc, char **argv)
         const char *rel = opt(argc, argv, "--path");
         int rp = restore_path(cat, &source_id, &rel, &ro, "planned");
         if (rp) return rp;
+        if (opt(argc, argv, "--dest") && bd_restore_dest_ok(cat, opt(argc, argv, "--dest")) != BD_OK)
+            return refuse(cat, bd_catalog_error(cat));
         /* The warnings restore gives for the same place (U76). */
         if (opt(argc, argv, "--dest")) {
             char *what = NULL;
@@ -12446,6 +12726,7 @@ static int run(int argc, char **argv)
         }
         if (g_json) { J_OBJ(NULL); J_ARR("drives"); }
         else puts("plug these in, in this order:");
+        g_rs_before = ro.before_ms;
         bd_restore_counts counts;
         bd_status s = bd_restore_plan_counts(cat, source_id, rel, opt(argc, argv, "--dest"), &ro, print_plan_step, &steps, &counts);
         total = counts.files;
@@ -12460,6 +12741,10 @@ static int run(int argc, char **argv)
             j_int("files_retired", counts.files_retired);
             j_int("files_no_good_copy", counts.files_no_good_copy);
             j_int("files_older_version", counts.files_older);
+            j_int("files_not_sure", counts.files_not_sure);
+            if (s == BD_OK && !total && !counts.files_checked)
+                j_str("nothing_to_restore", nothing_why(cat, source_id, rel, &ro, g_before_text));
+            if (g_rs_before) say_not_sure(cat, source_id, rel, counts.files_not_sure, 1);
             if (opt(argc, argv, "--dest")) {
                 j_int("files_to_compare", counts.files_to_compare);
                 j_int("files_in_the_way", counts.files_in_the_way);
@@ -12481,11 +12766,14 @@ static int run(int argc, char **argv)
                 printf(", %lld with no good copy left (each copy was found damaged or missing)",
                        (long long)counts.files_no_good_copy);
             putchar('\n');
+            if (!total && !counts.files_checked)
+                printf("nothing to restore: %s\n", nothing_why(cat, source_id, rel, &ro, g_before_text));
             /* As the restore will say it (critique 0.25.0, 42). */
             if (counts.files_older)
-                printf("%lld of them %s back only as an older version (%s newest contents were never backed up, or have no\n"
-                       "good copy left)\n", (long long)counts.files_older, counts.files_older == 1 ? "comes" : "come",
+                printf("%lld of them %s back only as an older version (%s newest contents were never backed up, have no\n"
+                       "good copy left, or are only on drives marked lost or broken)\n", (long long)counts.files_older, counts.files_older == 1 ? "comes" : "come",
                        counts.files_older == 1 ? "its" : "their");
+            if (g_rs_before) say_not_sure(cat, source_id, rel, counts.files_not_sure, 1);
             retired_names rn;
             char rw[1400];
             if (counts.files_retired && retired_find(cat, source_id, rel, 0, &rn)) {
@@ -12520,6 +12808,7 @@ static int run(int argc, char **argv)
                 printf("this needs %s, but only %s is free at --dest: free up space or restore somewhere else\n", a, b);
             }
         }
+        if (counts.files_not_sure) problems = 1; /* critique 0.26.0, 2 */
         save = SAVE_CHANGES;
     } else if (strcmp(cmd, "need") == 0) {
         /* BRODALF_PASSPHRASE or --recovery-key unlocks first, as for
@@ -12622,8 +12911,8 @@ static int run(int argc, char **argv)
                            "only with it (a backup in a terminal asks for it; BRODALF_PASSPHRASE for scripts)\n",
                            (long long)pw, pw == 1 ? "is in a folder" : "are in folders", pw == 1 ? "s" : "", pw == 1 ? "it" : "them");
                 if (mass)
-                    printf("%lld of the %lld files your drives hold changed or were deleted at once, so a backup stops for\n"
-                           "them until you look: see them with\n"
+                    printf("%lld of the %lld files your drives hold changed or were deleted since their last backup, so a\n"
+                           "backup stops for them until you look: see them with\n"
                            "  brodalf-cli changed %s\n"
                            "If you did not make the change, put them back with\n"
                            "  brodalf-cli restore %s <folder to restore to> --changed\n"

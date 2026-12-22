@@ -187,6 +187,10 @@ int bd_hash_copy_multi(const char *path, FILE *const *copy_to, const uint8_t *co
 int bd_hash_copy_many(const char *path, FILE *const *copy_to, const uint8_t *const *dst_keys, const int *holes, int n,
                       char hex_out[BD_HASH_HEX_LEN + 1], int64_t *sizes, int *failed);
 
+/* bd_hash_copy to a plain copy that may have holes (bd_file_allow_holes). */
+int bd_hash_copy_holes(const char *path, const uint8_t *src_key, FILE *copy_to, char hex_out[BD_HASH_HEX_LEN + 1],
+                       int64_t *size_out);
+
 /* Streaming encryption (see crypto.c for the format). */
 typedef struct bd_sealer bd_sealer;
 typedef struct bd_opener bd_opener;
@@ -357,9 +361,25 @@ int bd_remove_left(const char *path);
  * for a backup that finds the drive short of room, with none of its own
  * copies waiting there (critique 0.23.0, U08). */
 void bd_media_leftovers_clear(bd_catalog *cat, int64_t media_id, int64_t *n, int64_t *bytes);
+/* Can a file have this name (no folders in it): at most 255 bytes, or 255
+ * characters as Windows counts them there. */
+int bd_name_fits(const char *name);
+/* The n-th temp name tried for path: path.brodalf-tmp, then
+ * path.1.brodalf-tmp and on. Where that name would be too long (critique
+ * 0.26.0, 5), a short one in the same folder, made from path's name
+ * (bd_temp_name_short); bd_temp_name_is_short knows such a name. NULL when
+ * out of memory. */
+char *bd_temp_name(const char *path, int n);
+char *bd_temp_name_short(const char *path, int n);
+int bd_temp_name_is_short(const char *name);
+/* path with tag before its extension and suffix after it ("a.txt" with
+ * ".v2" and ".bdenc": "a.v2.txt.bdenc"). A name that gets too long that way
+ * is cut before its extension, with a mark made from the whole name. */
+char *bd_name_with(const char *path, const char *tag, const char *suffix);
+/* 1 if base may be name cut that way. */
+int bd_name_is_cut_of(const char *base, const char *name);
 /* A temp file of Brodalf's own for path, made new: the first of
- * path.brodalf-tmp, path.1.brodalf-tmp, ... not already there (what is
- * there is left as it is). *tmp_out gets its name; NULL when none could be
+ * bd_temp_name's names not already there (what is there is left as it is). *tmp_out gets its name; NULL when none could be
  * made (errno says why). */
 FILE *bd_fopen_temp(const char *path, char **tmp_out);
 /* For tests: called on each catalog copy just written to a drive. */
@@ -373,9 +393,15 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
 #define BD_SQL_TEST_FAILED(m) "EXISTS(SELECT 1 FROM media_test tf WHERE tf.media_id=" m " AND tf.result='failed')"
 /* SQL: version vid can be restored from: it has a good copy on a drive not
  * marked lost or broken, or on one plugged in now. */
-#define BD_SQL_RESTORABLE(vid)                                                                         \
+#define BD_SQL_RESTORABLE_OWN(vid)                                                                     \
     "EXISTS(SELECT 1 FROM copies rc WHERE rc.version_id=" vid " AND rc.state='ok' AND (" BD_SQL_USABLE("rc") \
     " OR EXISTS(SELECT 1 FROM temp.connected rk WHERE rk.media_id=rc.media_id)))"
+/* ... or, during a restore or its plan (temp.same_now, same_now_fill in
+ * backup.c; empty else), another file with the same contents has one: a
+ * file copied or renamed and not backed up yet under its new name (critique
+ * 0.26.0, 18). */
+#define BD_SQL_RESTORABLE(vid)                                                                         \
+    "(" BD_SQL_RESTORABLE_OWN(vid) " OR EXISTS(SELECT 1 FROM temp.same_now sn WHERE sn.version_id=" vid "))"
 /* SQL: ORDER BY terms for versions v, the one current most recently first.
  * A file put back to earlier contents makes that earlier, lower-numbered
  * version current again, so the version number alone is not the order in
@@ -392,6 +418,12 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
     "(CASE WHEN " BD_SQL_RESTORABLE(n ".current_version_id") " THEN " n ".current_version_id ELSE"       \
     " COALESCE((SELECT ov.id FROM versions ov WHERE ov.node_id=" n ".id AND " BD_SQL_RESTORABLE("ov.id") \
     "  ORDER BY " BD_SQL_RECENT_FIRST("ov") " LIMIT 1), " n ".current_version_id) END)"
+/* For a restore of the files as they were before_ms (0: none), the files for
+ * which that takes more than each version's first scan, into
+ * temp.restore_then (then.c): the version and path then, absent (deleted
+ * from its folder then), and what is not known for sure (BD_THEN_*, as
+ * bd_not_sure_info.why). -1 when it fails. */
+int bd_restore_then_fill(bd_catalog *cat, int64_t before_ms);
 /* SQL: version v of node n is one of two or more restorable earlier
  * versions none of which was seen current since current_seq was kept (a
  * database from before 0.23.0): which of them was current last is not
@@ -569,6 +601,10 @@ void bd_tmp_names_free(char **names, size_t n);
  * it), or that of a copy of it kept alongside (x.v2.brodalf-tmp,
  * x.v2-3.brodalf-tmp). */
 int bd_tmp_name_may_be_copy(const char *base, char *const *names, size_t n);
+/* The copy on the drive (its path_on_media) that the temp file at rel, with
+ * a short temp name, was written for, when the catalog has one in that
+ * folder; else NULL. */
+char *bd_temp_short_dest(bd_catalog *cat, int64_t media_id, const char *rel);
 
 /* A name of a backup root or a drive as such names are compared: in either
  * Unicode form (bd_nfd), and letter case folded past ASCII too, as Windows,

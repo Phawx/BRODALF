@@ -24,7 +24,9 @@ The owner's answers of 2026-11-25 to 178 yes/no questions (kept with the
 project as `brodalf-answers.md`) set what 0.7.0 and later do. Three rules from them
 shape everything below: nothing on a drive is ever overwritten or deleted
 (BRODALF's own scratch files aside: half-written `.brodalf-tmp` files,
-removed on a yes, and the drive test's test files, which the owner said on
+removed on a yes, by the next backup that writes those files again or finds
+the drive short of room, and, where a restore wrote, when the database is
+next opened; and the drive test's test files, which the owner said on
 2026-12-06 can always be deleted), and nothing there is moved except a copy
 a check found damaged, set aside whole under `.versions` so the good copy
 goes back to its place (approved in the 0.18.0 review), and a damaged drive
@@ -73,7 +75,15 @@ or a drive marked lost), so a drive kept away from home is not tripped by
 edits already backed up to the others; a quarter or more of at least
 50, over all the backup roots together or over any one root on its own,
 is `mass_change`, and the GUI then asks before backing up, with a list
-of the changed files (`bd_list_changed`). A mass change is remembered
+of the changed files (`bd_list_changed`). A deleted file counts when
+a scan found it gone (`nodes.gone_ms`) since the last backup to that drive
+that went through began (`media.through_ms`; a refused, stopped or cut one
+did not) and since the user last accepted a change
+(`deletions_accepted_ms`), so ordinary deletions do not add up over weeks
+(critique 0.26.0, 11); over every drive, since the last one that went
+through to any drive holding the file, but one found in a mass change
+(`nodes.gone_held_ms`) as long as a drive holding it has not taken it in
+(`GONE_COUNTS`). One a skip rule left out never counts. A mass change is remembered
 until the user accepts it (`versions.held_ms`, `bd_mass_change_hold`,
 set by a scan and by any refused backup; `bd_mass_change_accept`, by
 `--accept-changes` or "Back up anyway"): until then a drive or extra place
@@ -219,7 +229,19 @@ or read-only disk found at the flush stops the restore. `bd_restore_version`
 restores one version of one file; it looks for a copy of it before it names
 a file in the way, says when no drive holds it, and names the drives not
 plugged in that do. With `before_ms` (`--before`) each file comes back as
-it was then, at the name it had then (`node_names`); one whose version
+it was then, at the name it had then (`node_names`), as the scans before
+then saw it. The catalog keeps no history of when each version, name or
+deletion was current (answer 122): only each version's first scan, the
+order in which a file's versions were last current (`current_seq`), when a
+copy was written (a backup copies the version current then), since when it
+had each earlier name, and the first and last time it was gone and there
+again (`nodes.gap_*`). For most files that settles the date. For one that
+went back to earlier contents, was deleted and made again more than once, or
+was renamed back, `src/then.c` works out what follows from these
+(`temp.restore_then`); where that leaves more than one answer the file
+comes back as it most likely was (by its modified time where that helps) and is counted in `files_not_sure`, named
+with the commands that give another version, and the command exits 2, for
+`restore`, `restore-plan` and `--json`. One whose version
 current then has no copy comes back as an older one and is counted so
 (`files_older_version`), as in a plain restore. A run again over files
 already there counts them the same way. With `changed_only` (`--changed`)
@@ -236,7 +258,20 @@ the files only an encrypted copy covers (`bd_restore_step.files_sealed`), so
 the passphrase is asked for those alone. A file found in the way of a
 restore is checked against what a bit-rot scan read
 (`bd_conflict_info.damaged`), so the list says when it is the damaged one.
-A destination is compared with the backup roots as a full path, so a
+A file with no copy of its own that can be read, whose contents another
+file's copy holds, comes back from that one; the plan, `search`, `tree` and
+`versions` count it too (`BD_SQL_RESTORABLE`, `temp.same_now`). A file that
+comes back older because good copies of its newest contents are only on
+drives marked lost or broken is counted in `files_older_retired`, not as
+damaged. Holes of a sparse file are left out again where the destination
+keeps them (`bd_hash_copy_holes`), and the room is weighed without them. A
+file with no room there is counted and the ones after it that fit are still
+restored; the restore then ends as failed and says how many had none. A
+destination that is empty, a file, or below a file is refused before
+anything else (`bd_restore_dest_ok`). A restore that matches no file says
+why (`bd_restore_nothing_get`), in `restore`, `restore-plan` and `--json`. A
+database that cannot be saved (its disk full or read-only) does not stop a
+restore. A destination is compared with the backup roots as a full path, so a
 relative one inside a root is warned about too. Restoring as of a date was taken out in
 0.7.0 and came back as `before_ms`.
 
@@ -352,6 +387,8 @@ steps of a job is not lost when the next step clears the flag.
   system each time (on Windows a fresh mapping, given back on free),
   which cost more than reading a small file: on CI a check of 20,000
   small files on Windows took 7 to 9 s with it and 2.3 s without.
+- A read-back with nothing due is no check: it is not recorded as one, and
+  copies known to be damaged or missing still count as problems (exit 2).
 - A check reads copies back a few at once (`check_read`, on a pool of up
   to four threads, `bd_pool`), up to 64 files or 16 MB at a time, then
   takes what was found in the catalog's order, one by one, as if each had
@@ -530,7 +567,9 @@ letters and digits (see Encryption), while `BRODALF.media` and the
 database copies keep their names. Nothing on a drive is ever
 overwritten or deleted (answers 95 and 97), and nothing is moved but a copy
 a check found damaged (see below) and a damaged drive ID file; the one
-exception to deleting is BRODALF's own scratch files: half-written `.brodalf-tmp` files, removed on a yes, and
+exception to deleting is BRODALF's own scratch files: half-written `.brodalf-tmp` files (removed on a yes, or without
+asking by the next backup that writes the same files again or finds the
+drive short of room, `bd_media_leftovers_clear`), and
 the drive test's files (`test-00001.bin` and on, in
 `BRODALF/<catalog id>-drive-test`), removed with their folder once read
 back or when the user removes the test data. Answer 67 says BRODALF
@@ -539,7 +578,11 @@ deletes nothing; the owner's follow-up of 2026-12-06 makes the exception:
 file's usual path when nothing is there; otherwise (an older version's copy,
 or a file this catalog does not know) it goes alongside, under
 `.versions` as `<stem>.v<N><ext>`, or `<stem>.v<N>-2<ext>` and so on if
-that is taken. When what is there is this version's own copy and a check
+that is taken. Where what BRODALF adds (`.v<N>`, `.damaged`, `.bdenc`, or a
+restore's ` (restored <day>)`) would make a name longer than 255 bytes (255
+characters on Windows), the stem is cut and marked with `~` and 8 hex digits
+made from the whole name (`bd_name_with`); the list of newest copies names
+such a copy. When what is there is this version's own copy and a check
 found it damaged, the damaged file is moved aside, whole and never
 changed, to `.versions` as `<name>.damaged<ext>`, and the good copy goes
 back to the usual path, where anyone copying the drive by hand finds it; if
@@ -590,6 +633,10 @@ Every copy is written to `<path>.brodalf-tmp` while it is hashed, checked
 against the hash, synced, and only then renamed into place, so a failed
 write never leaves a file that looks good (kept against answer 102, which
 suggested writing directly: a cut-off direct write looks like a real file).
+Where that temp name would be too long, or the drive says it is, it is a
+short one, `~<24 hex digits>.brodalf-tmp`, made from the file's name
+(`bd_temp_name`); the last 8 digits check the 16 before them, so what
+follows holds for it too: the clean-up knows it by its name alone.
 A temp file is always made new (`bd_fopen_new`, exclusive create), never
 opened over one there: where names ignore letter case (Windows, exFAT,
 macOS) `Makefile` and `makefile` are one name, and a copy still waiting in
@@ -1315,6 +1362,10 @@ A bit-rot scan (`bd_scan_ex` with `bitrot`) also reads files whose size and
 time did not change. One whose hash changed anyway is not taken as a new
 version; it is listed in `temp.damaged` (`bd_list_damaged`) for the user to
 restore from a drive or accept as changed on purpose (`bd_damaged_accept`).
+A backup that reads other contents than the catalog has from a file whose
+size and dates are still those of the last scan does not call it in use by a
+program: it says the file is probably damaged on the PC and counts it in
+`files_damaged` (critique 0.26.0, 14).
 
 A backup root can be stopped (`bd_source_set_active`, `sources.active`): it
 is not scanned or backed up and its files do not count toward the full
@@ -1635,6 +1686,12 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
     The database keeps one waiting restore: while one waits, another
     restore runs without being kept, and never writes over the record of
     the one that waits; the log says so, and to continue that one first.
+    Files only on drives marked lost or broken do not make it wait. While
+    files wait for a drive, the job panel and the message say "Restore not
+    finished", for which drive, with Continue as the main button. "Restore
+    all of these as they were..." in the changed files' list
+    (`bd_restore_opts.changed_only`) is not kept waiting: which files it
+    means changes with the next scan.
   - A save that fails is never "kept". At a job's end the job panel says
     "..., but not saved yet" with Save now; a save in the background asks
     Try again or Not now. A decision that changes what counts or how copies

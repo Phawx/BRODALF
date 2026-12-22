@@ -486,8 +486,13 @@ except a copy a check found damaged (set aside under `.versions`, kept, so
 the good copy goes back to its place) and a damaged drive ID file (kept as
 `BRODALF.media.damaged` when you set the drive up again). The one exception to
 deleting is BRODALF's own scratch files: the half-written `.brodalf-tmp` files a
-stopped copy leaves (removed only when you say so) and the drive test's
-test files (see Testing a drive). On a drive that was not closed properly
+stopped copy leaves, and the drive test's test files (see Testing a drive).
+The half-written files are not your files and hold no whole copy. The next
+backup to that drive removes, without asking, those of the files it writes
+again, and all of them when the drive is short of room; `leftovers
+--remove` or Check drive removes them on your word. Those a stopped restore
+left in the folder it wrote to are removed when the database is next opened,
+and BRODALF says so. On a drive that was not closed properly
 (a power cut, or pulled out while in use) and that Windows has not checked
 since, BRODALF removes and writes over none of those either, until you
 check the drive in File Explorer (right-click the drive, Properties,
@@ -538,14 +543,17 @@ it; one that is there already is never written over. A copy that cannot
 be written does not fail the backup; BRODALF's log says so.
 
 If many of the files whose copies on that drive were up to date have
-changed at once, and no drive holds their new contents yet, BRODALF stops
-and asks first (edits already backed up to another drive do not count, so
+changed since the last backup, and no drive holds their new contents yet,
+or are gone from their folder, BRODALF stops and asks first (edits already backed up to another drive do not count, so
 a drive kept away from home does not trip it when it comes back), since that is what
 ransomware encrypting your files looks like. **Show the changed files**
 lists each one with what happened to it and when, and the files an
 earlier, smaller burst rewrote in the week before (too few to warn about
 then, and backed up as they are); if the changes are
-yours, **Back up these changes** in that list goes ahead. **Back up
+yours, **Back up these changes** in that list goes ahead. If they are not,
+**Restore all of these as they were...** brings back every one of them, as
+it was before the change, into a folder you choose (`restore --changed` on
+the command line); nothing is overwritten. **Back up
 anyway** says how many files it copies, and the copies already on the
 drive stay as they are.
 
@@ -556,7 +564,13 @@ root of fewer than 50 files never trips it on its own, however many of
 them change. A drive that holds fewer than 50 of your files, such as a
 new one, is counted over every drive instead. A file counts as changed
 when its contents changed (by its checksum, not its date) or it is gone
-from its folder. A smaller change than that is backed up without a
+from its folder. Only files found gone since the last backup to that drive
+that went through count, so what you delete week by week never adds up to
+a warning; a backup that was refused did not go through, so files that go
+missing over several scans in a row do add up. Once you say the change is
+yours (**Back up these changes**, or `--accept-changes`) its deletions are
+settled for every drive. Files a skip rule leaves out are still in their
+folder and never count. A smaller change than that is backed up without a
 question, as any other edit is.
 
 A backup never fills a drive to the last byte: it leaves room for the
@@ -586,7 +600,9 @@ disk, some databases: a *sparse* file) keeps that empty space out of its
 plain copies too, on drives that allow it, and whether it fits is weighed
 by the room it really takes. FAT32 and exFAT drives cannot leave space out,
 so there it takes its full size. Its checksum is of every byte, and it
-reads and restores the same either way.
+reads the same either way. A restore leaves the empty space out again where
+the disk it goes to allows it, and weighs the room by the data alone. When a
+file does not fit there, the ones after it that do are still restored.
 
 ![Drive full](docs/images/gui-drive-full.png)
 
@@ -938,11 +954,17 @@ existing file's size and modified time side by side, and which is newer.
 
 When the files live on several drives, BRODALF first shows which drives it
 needs, in order, with where each is kept, and restores what the plugged-in
-drives hold. Plug in the next drive and restore again for the rest.
+drives hold. Plug in the next drive and press **Continue the restore** for
+the rest. It does not wait for a drive marked lost or broken: files only on
+such a drive are counted apart.
 Each file is read back from the first good copy that checks out: a copy
 that does not is marked damaged and the next drive's copy is tried. When a
 file's newest contents were never backed up (after ransomware, say), the
 newest version that was is restored, and the summary counts those files.
+So it does when the newest is only on a drive marked lost or broken. When no
+drive holds a file itself but one holds the same contents under another
+name, those are restored. A restore also runs when the disk the database is
+on is full or read-only: it then says that what it noted was not saved.
 **Restore deleted files** brings back deleted files as they were
 last seen, and right-clicking a version restores just that one.
 
@@ -1114,7 +1136,7 @@ brodalf-cli backup  family.brodalf "Blue WD 4TB" --scan   # scan first, then bac
 brodalf-cli restore family.brodalf D:\restored --path "Pictures/2024"   # one folder, as search prints it
 brodalf-cli backup  family.brodalf E:\ --accept-changes   # back up even when many files changed at once
 brodalf-cli restore family.brodalf D:\restored --changed  # only the files changed at once, as they were before
-brodalf-cli restore family.brodalf D:\restored --before "2026-12-01 14:30"   # every file as it was then
+brodalf-cli restore family.brodalf D:\restored --before "2026-12-01 14:30"   # every file as it was then (one that went back to earlier contents since, and is not sure, is named)
 brodalf-cli wait    family.brodalf Pictures on        # a root on a network share or USB disk waits for it, until "off"
 brodalf-cli add     family.brodalf "C:\Users\me" --take-in   # the roots inside it become part of it
 brodalf-cli restore family.brodalf D:\restored --keep-both --drive E:\   # keep both when a file is there

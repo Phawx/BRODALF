@@ -94,6 +94,7 @@ add_library(brodalf_core STATIC
     src/media.c
     src/names.c
     src/newest.c
+    src/then.c
     src/platform_posix.c
     src/platform_win32.c
     src/query.c
@@ -532,6 +533,13 @@ if(BRODALF_BUILD_TESTS)
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_025l1.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-025l1
                              --fail=$<TARGET_FILE:fail_io> --kill=$<TARGET_FILE:kill_at_rename>)
+            # Helper d of the 0.26.0 critique's fixes: long names, restores by
+            # a date, the mass-change guard and restoring.
+            add_test(NAME cli_fixes_026d
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_026d.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-026d
+                             --fixture=$<TARGET_FILE:cli_fixture>
+                             --fail=$<TARGET_FILE:fail_io> --kill=$<TARGET_FILE:kill_at_rename>)
             # Every button, menu item and tab a message of the window app
             # sends people to is there (tests/message_targets.py).
             add_test(NAME message_targets
@@ -583,6 +591,9 @@ if(BRODALF_BUILD_TESTS)
             # findings (31, 33, 39, 42, 49).
             add_test(NAME gui_text_025l3
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_025l3.py ${CMAKE_CURRENT_SOURCE_DIR})
+            # The window app's side of helper d of the 0.26.0 critique's fixes.
+            add_test(NAME gui_text_026d
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_026d.py ${CMAKE_CURRENT_SOURCE_DIR})
             # The window app's side of helper g of the 0.25.0 critique fixes.
             add_test(NAME gui_text_025g
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_025g.py ${CMAKE_CURRENT_SOURCE_DIR})

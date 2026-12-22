@@ -220,7 +220,7 @@ static const char STYLE[] =
 
 static char *sheet_tmp_name(const char *path, int n)
 {
-    return n ? bd_sprintf("%s.%d" BD_TMP_MARKER, path, n) : bd_sprintf("%s" BD_TMP_MARKER, path);
+    return bd_temp_name(path, n);
 }
 
 /* A sheet starts with these two, its language's code between them (U45). */

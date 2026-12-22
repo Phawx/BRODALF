@@ -218,6 +218,9 @@ if want("U48"):
         if "over the" in o + e:
             bad("U48: the limit printed does not take the files\n" + o + e)
     # old-versions: the skip command names a root and a file.
+    write(os.path.join(src, "f0.txt"), "big " * 300000)
+    expect(0, "U48: scan a big one", "scan", db)
+    expect(None, "U48: back it up", "backup", db, "Other")
     write(os.path.join(src, "f0.txt"), "changed " * 300)
     expect(0, "U48: scan the change", "scan", db)
     expect(None, "U48: back up the change", "backup", db, "Other")

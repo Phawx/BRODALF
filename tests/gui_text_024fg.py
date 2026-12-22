@@ -108,7 +108,7 @@ said("Checks of copies done after the copy opened was saved are not in it: copie
 
 # U71: a damaged newest copy is not "never backed up", nor "no copy".
 has(main, "rs.files_older_damaged += one.files_older_damaged;", "the restore's summary", "U71")
-has(main, "if (none > rc.files_no_good_copy)", "the restore question", "U71")
+has(main, "none = rc->files_no_copy - rc->files_no_good_copy - rc->files_retired;", "the restore question", "U71")
 said(" %lld file came back as an older version, because every copy of its newest contents was found damaged or missing "
      "(the log names it).", "U71")
 said("\n%lld file has no good copy left: each copy was found damaged or missing.\n", "U71")

@@ -4313,7 +4313,7 @@ static int cmp_same_key(const void *a, const void *b)
 /* The versions whose contents another version may have too: only those are
  * of use here, and on most PCs they are few among very many. By the first
  * 16 digits of the checksum; what is not the same after all does no harm. */
-static int same_twice(bd_catalog *cat, int64_t **ids, size_t *n)
+static int same_twice(bd_catalog *cat, int64_t **ids, size_t *n, size_t *all)
 {
     sqlite3_stmt *q;
     same_key *v = NULL;
@@ -4345,25 +4345,30 @@ static int same_twice(bd_catalog *cat, int64_t **ids, size_t *n)
     free(v);
     *ids = r;
     *n = out;
+    *all = have;
     return 0;
 }
 
 static int same_now_fill(bd_catalog *cat)
 {
     if (bd_exec(cat, "DELETE FROM temp.same_now; DELETE FROM temp.same_contents") != 0) return -1;
+    /* Of one version, or, where many are of use, of all at once. */
     static const char *const fill[] = {
         "INSERT INTO temp.same_contents SELECT v.hash, v.size, v.id FROM versions v"
-        " WHERE v.id=?1 AND EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.state='ok')",
-        "INSERT INTO temp.same_now SELECT v.id FROM versions v WHERE v.id=?1 AND NOT " BD_SQL_RESTORABLE_OWN("v.id")
+        " WHERE EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.state='ok')",
+        "INSERT INTO temp.same_now SELECT v.id FROM versions v WHERE NOT " BD_SQL_RESTORABLE_OWN("v.id")
         " AND EXISTS(SELECT 1 FROM temp.same_contents sc WHERE sc.hash=v.hash AND sc.size=v.size AND "
         BD_SQL_RESTORABLE_OWN("sc.version_id") ")"};
     int64_t *ids;
-    size_t n;
-    if (same_twice(cat, &ids, &n) != 0) return -1;
-    int rc = 0;
+    size_t n, all;
+    if (same_twice(cat, &ids, &n, &all) != 0) return -1;
+    int rc = 0, whole = n > all / 4;
+    if (whole) n = 1;
     for (int k = 0; k < 2 && rc == 0; k++) {
-        sqlite3_stmt *q;
-        if (sqlite3_prepare_v2(cat->db, fill[k], -1, &q, NULL) != SQLITE_OK) { rc = -1; break; }
+        sqlite3_stmt *q = NULL;
+        char *sql = bd_sprintf("%s%s", fill[k], whole ? "" : " AND v.id=?1");
+        if (!sql || sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) rc = -1;
+        free(sql);
         for (size_t i = 0; i < n && rc == 0; i++) {
             sqlite3_bind_int64(q, 1, ids[i]);
             if (sqlite3_step(q) != SQLITE_DONE) rc = -1;

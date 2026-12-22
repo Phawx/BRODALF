@@ -85,21 +85,6 @@ bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status
     }
     sqlite3_finalize(q);
 
-    if (sqlite3_prepare_v2(cat->db,
-                           "SELECT started_ms, COALESCE(finished_ms,0), status, files_done, files_failed FROM jobs"
-                           " WHERE kind='backup' AND media_id=? ORDER BY started_ms DESC, id DESC LIMIT 1",
-                           -1, &q, NULL) != SQLITE_OK)
-        return bd_fail_db(cat, "read the drive's last backup");
-    sqlite3_bind_int64(q, 1, media_id);
-    if (sqlite3_step(q) == SQLITE_ROW) {
-        out->last_backup_ms = sqlite3_column_int64(q, 0);
-        out->last_backup_end_ms = sqlite3_column_int64(q, 1);
-        copy_text(out->last_backup_status, sizeof(out->last_backup_status), sqlite3_column_text(q, 2));
-        out->last_backup_files = sqlite3_column_int64(q, 3);
-        out->last_backup_failed = sqlite3_column_int64(q, 4);
-    }
-    sqlite3_finalize(q);
-
     /* Set up again as wiped: a check before that was of the old disk's
      * contents, and the copies marked missing then went with the wipe
      * (critique 0.21.0, 31). */
@@ -109,6 +94,24 @@ bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status
     sqlite3_bind_int64(q, 1, media_id);
     if (sqlite3_step(q) == SQLITE_ROW) out->wiped_ms = sqlite3_column_int64(q, 0);
     sqlite3_finalize(q);
+    /* A backup from before it was set up again as wiped was to the old
+     * disk's contents: not its last backup now (critique 0.25.0, 37). */
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT started_ms, COALESCE(finished_ms,0), status, files_done, files_failed FROM jobs"
+                           " WHERE kind='backup' AND media_id=?1 AND started_ms>=?2 ORDER BY started_ms DESC, id DESC LIMIT 1",
+                           -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "read the drive's last backup");
+    sqlite3_bind_int64(q, 1, media_id);
+    sqlite3_bind_int64(q, 2, out->wiped_ms);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        out->last_backup_ms = sqlite3_column_int64(q, 0);
+        out->last_backup_end_ms = sqlite3_column_int64(q, 1);
+        copy_text(out->last_backup_status, sizeof(out->last_backup_status), sqlite3_column_text(q, 2));
+        out->last_backup_files = sqlite3_column_int64(q, 3);
+        out->last_backup_failed = sqlite3_column_int64(q, 4);
+    }
+    sqlite3_finalize(q);
+
     if (out->wiped_ms) {
         if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM copies WHERE media_id=?1 AND state='missing'"
                                         " AND COALESCE(last_quick_check_ms,0)<=?2 AND COALESCE(last_full_check_ms,0)<=?2",

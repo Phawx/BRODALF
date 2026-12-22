@@ -3719,7 +3719,8 @@ static int64_t g_gone_left_out; /* files newly left out by a skip rule, still in
  * the database. */
 enum { CUT_OTHER, CUT_BACKUP, CUT_RESTORE, CUT_CHECK, CUT_READ_BACK, CUT_COMPRESS, CUT_UNCOMPRESS, CUT_TEST, CUT_DB_COPY };
 static struct {
-    int active, kind, count;
+    int active, kind, count; /* count: of a backup, the drives it was cut short to (the other jobs are not counted) */
+    int db_copy_too;          /* putting a copy of the database on its drive was cut short too (critique 0.25.0, 53) */
     int64_t media_id; /* the drive (by its ID, or by a name only one drive has); 0 not known */
     int64_t started_ms;
     wchar_t drive[300];         /* its name when the job started */
@@ -10621,6 +10622,11 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
              job_end_words(ms.last_backup_status, ms.last_backup_end_ms), (long long)ms.last_backup_files);
         if (ms.last_backup_failed) wadd(t, T(L", %lld failed"), (long long)ms.last_backup_failed);
         wadd(t, L"\r\n");
+    } else if (ms.wiped_ms) {
+        /* A backup from before was to the old disk's contents (critique
+         * 0.25.0, 37). */
+        format_time_ms(ms.wiped_ms, when, 64);
+        wadd(t, T(L"%ls    Not backed up to since it was set up again as wiped (%ls)\r\n"), indent, when);
     } else
         wadd(t, T(L"%ls    Never backed up to\r\n"), indent);
     if (ms.last_check_ms) {
@@ -10909,6 +10915,9 @@ static void drive_form(HWND lv, const drive_snap *d)
                 kv_row(lv, KV_FACT, T(L"Last backup"), TN(ms.last_backup_files, L"%ls: %ls, %lld file copied%ls", L"%ls: %ls, %lld files copied%ls"),
                        when,
                        job_end_words(ms.last_backup_status, ms.last_backup_end_ms), (long long)ms.last_backup_files, failed);
+            } else if (ms.wiped_ms) {
+                format_time_ms(ms.wiped_ms, when, 64);
+                kv_row(lv, KV_FACT, T(L"Last backup"), T(L"None since it was set up again as wiped (%ls)"), when);
             } else
                 kv_row(lv, KV_FACT, T(L"Last backup"), L"%ls", T(L"Never backed up to"));
             if (ms.last_check_ms) {
@@ -28625,6 +28634,14 @@ static void cut_words(wchar_t *title, size_t tcap, wchar_t *text, size_t xcap, i
         } else {
             plug = several ? T(L" Plug them in to do that.") : T(L" Plug it in to do that.");
         }
+        /* Putting the database's copy there was cut short too: its own
+         * step (critique 0.25.0, 53). */
+        if (g_cut.db_copy_too && !several) {
+            k = wcslen(text);
+            swprintf(text + k, xcap - k, L"%ls",
+                     T(L" The copy of the database on it, and its list of newest copies, may be missing or behind what was done since the "
+                       L"last one: back up to it again to put one there."));
+        }
         break;
     }
     case CUT_COMPRESS:
@@ -28716,6 +28733,67 @@ static void cut_warning(void)
     if (act != WA_NONE) warn_button(w, 0, act, arg, L"%ls", btn);
 }
 
+/* g_cut from one job cut short: its kind, drive, where and start (not its
+ * count, key or whether it is shown). */
+static void cut_fill(bd_job_cut *c)
+{
+    memset(g_cut.drive, 0, sizeof(g_cut.drive));
+    memset(g_cut.where, 0, sizeof(g_cut.where));
+    g_cut.media_id = 0;
+    c->kind[sizeof(c->kind) - 1] = 0;
+    c->media_label[sizeof(c->media_label) - 1] = 0;
+    c->detail[sizeof(c->detail) - 1] = 0;
+    static const struct { const char *name; int kind; } kinds[] = {
+        {"backup", CUT_BACKUP}, {"restore", CUT_RESTORE}, {"check", CUT_CHECK}, {"read back", CUT_READ_BACK},
+        {"compress", CUT_COMPRESS}, {"uncompress", CUT_UNCOMPRESS}, {"drive test", CUT_TEST}, {"database copy", CUT_DB_COPY}};
+    g_cut.kind = CUT_OTHER;
+    for (size_t i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++)
+        if (strcmp(c->kind, kinds[i].name) == 0) g_cut.kind = kinds[i].kind;
+    g_cut.started_ms = c->started_ms;
+    /* The drive by its ID, as this database knows it (named as it is
+     * called now). Only when that is not known, by the name it had: then
+     * only a name one drive has says which. */
+    if (c->media_id > 0 || c->media_label[0]) {
+        drive_list dl = load_drives();
+        int same = 0;
+        if (c->media_id > 0) {
+            /* Known by its ID: that drive or none, never another by name. */
+            for (int i = 0; i < dl.n; i++)
+                if (dl.items[i].id == c->media_id) {
+                    g_cut.media_id = dl.items[i].id;
+                    drive_name(dl.items[i].label, dl.items[i].location, g_cut.drive, 300);
+                    same = 1;
+                }
+        } else {
+            /* Only a name: the one drive called so, whatever the case of
+             * its letters (names are told apart without it). */
+            wchar_t *want = widen(c->media_label);
+            for (int i = 0; i < dl.n && want; i++) {
+                wchar_t *have = widen(dl.items[i].label);
+                int match = have && CompareStringOrdinal(have, -1, want, -1, TRUE) == CSTR_EQUAL;
+                free(have);
+                if (match && !same++) {
+                    g_cut.media_id = dl.items[i].id;
+                    drive_name(dl.items[i].label, dl.items[i].location, g_cut.drive, 300);
+                }
+            }
+            free(want);
+        }
+        free(dl.items);
+        if (same != 1) {
+            g_cut.media_id = 0;
+            wchar_t *w = widen(c->media_label);
+            swprintf(g_cut.drive, 300, L"%ls", w ? w : L"");
+            free(w);
+        }
+    }
+    if (g_cut.kind == CUT_RESTORE && c->detail[0]) {
+        wchar_t *w = widen(c->detail);
+        swprintf(g_cut.where, MAX_PATH * 2, L"%ls", w ? w : L"");
+        free(w);
+    }
+}
+
 /* As a database opens: a save of it that opening finished, and a job its
  * last session left cut short, each told once, in the log and in a
  * warning. The job's record is then forgotten (bd_catalog_job_cut_seen);
@@ -28743,58 +28821,54 @@ static void cut_check(void)
     bd_job_cut c;
     memset(&c, 0, sizeof(c));
     if (bd_catalog_job_cut(g_cat, &c) != 1) return;
-    c.kind[sizeof(c.kind) - 1] = 0;
-    c.media_label[sizeof(c.media_label) - 1] = 0;
-    c.detail[sizeof(c.detail) - 1] = 0;
-    static const struct { const char *name; int kind; } kinds[] = {
-        {"backup", CUT_BACKUP}, {"restore", CUT_RESTORE}, {"check", CUT_CHECK}, {"read back", CUT_READ_BACK},
-        {"compress", CUT_COMPRESS}, {"uncompress", CUT_UNCOMPRESS}, {"drive test", CUT_TEST}, {"database copy", CUT_DB_COPY}};
-    g_cut.kind = CUT_OTHER;
-    for (size_t i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++)
-        if (strcmp(c.kind, kinds[i].name) == 0) g_cut.kind = kinds[i].kind;
-    g_cut.count = c.count > 0 ? c.count : 1;
-    g_cut.started_ms = c.started_ms;
-    /* The drive by its ID, as this database knows it (named as it is
-     * called now). Only when that is not known, by the name it had: then
-     * only a name one drive has says which. */
-    if (c.media_id > 0 || c.media_label[0]) {
-        drive_list dl = load_drives();
-        int same = 0;
-        if (c.media_id > 0) {
-            /* Known by its ID: that drive or none, never another by name. */
-            for (int i = 0; i < dl.n; i++)
-                if (dl.items[i].id == c.media_id) {
-                    g_cut.media_id = dl.items[i].id;
-                    drive_name(dl.items[i].label, dl.items[i].location, g_cut.drive, 300);
-                    same = 1;
-                }
-        } else {
-            /* Only a name: the one drive called so, whatever the case of
-             * its letters (names are told apart without it). */
-            wchar_t *want = widen(c.media_label);
-            for (int i = 0; i < dl.n && want; i++) {
-                wchar_t *have = widen(dl.items[i].label);
-                int match = have && CompareStringOrdinal(have, -1, want, -1, TRUE) == CSTR_EQUAL;
-                free(have);
-                if (match && !same++) {
-                    g_cut.media_id = dl.items[i].id;
-                    drive_name(dl.items[i].label, dl.items[i].location, g_cut.drive, 300);
-                }
-            }
-            free(want);
-        }
-        free(dl.items);
-        if (same != 1) {
-            g_cut.media_id = 0;
-            wchar_t *w = widen(c.media_label);
-            swprintf(g_cut.drive, 300, L"%ls", w ? w : L"");
-            free(w);
+    int jobs = c.count > 0 ? c.count : 1;
+    /* The first backup among them leads: the others are counted with it
+     * when they are backups to other drives, or a copy of the database on
+     * its drive; any other is told in the log (critique 0.25.0, 53). */
+    int lead = 0;
+    for (int i = 0; i < jobs; i++) {
+        bd_job_cut o;
+        if (bd_catalog_job_cut_at(g_cat, i, &o) && !strcmp(o.kind, "backup")) {
+            lead = i;
+            c = o;
+            break;
         }
     }
-    if (g_cut.kind == CUT_RESTORE && c.detail[0]) {
-        wchar_t *w = widen(c.detail);
-        swprintf(g_cut.where, MAX_PATH * 2, L"%ls", w ? w : L"");
-        free(w);
+    cut_fill(&c);
+    g_cut.count = 1;
+    g_cut.db_copy_too = 0;
+    for (int i = 0; i < jobs; i++) {
+        bd_job_cut o;
+        if (i == lead || !bd_catalog_job_cut_at(g_cat, i, &o)) continue;
+        o.kind[sizeof(o.kind) - 1] = 0;
+        if (g_cut.kind == CUT_BACKUP && !strcmp(o.kind, "backup")) g_cut.count++;
+        else if (g_cut.kind == CUT_BACKUP && !strcmp(o.kind, "database copy") &&
+                 ((o.media_id && o.media_id == c.media_id) || (!o.media_id && !strcmp(o.media_label, c.media_label))))
+            g_cut.db_copy_too = 1;
+        else {
+            /* Told in the log, as the first one is. */
+            int keep_kind = g_cut.kind, keep_count = g_cut.count, keep_db = g_cut.db_copy_too;
+            int64_t keep_id = g_cut.media_id, keep_ms = g_cut.started_ms;
+            wchar_t *keep_drive = _wcsdup(g_cut.drive), *keep_where = _wcsdup(g_cut.where);
+            cut_fill(&o);
+            g_cut.count = 1;
+            g_cut.db_copy_too = 0;
+            wchar_t ot[700], ox[1200], ob[120], ol[2000];
+            int oa;
+            int64_t og;
+            cut_words(ot, 700, ox, 1200, &oa, &og, ob, 120, 0);
+            swprintf(ol, 2000, L"%ls. %ls", ot, ox);
+            log_append(ol);
+            g_cut.kind = keep_kind;
+            g_cut.count = keep_count;
+            g_cut.db_copy_too = keep_db;
+            g_cut.media_id = keep_id;
+            g_cut.started_ms = keep_ms;
+            swprintf(g_cut.drive, 300, L"%ls", keep_drive ? keep_drive : L"");
+            swprintf(g_cut.where, MAX_PATH * 2, L"%ls", keep_where ? keep_where : L"");
+            free(keep_drive);
+            free(keep_where);
+        }
     }
     swprintf(g_cut.key, 80, L"cut:%lld", (long long)c.started_ms);
     g_cut.active = 1;

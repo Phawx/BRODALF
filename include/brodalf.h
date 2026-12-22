@@ -274,6 +274,10 @@ typedef struct {
  * closing the catalog without it leaves them for the next open. Safe to
  * call from any thread. */
 int bd_catalog_job_cut(bd_catalog *cat, bd_job_cut *out);
+/* The same for the i-th job cut short (0 is the one bd_catalog_job_cut
+ * gives): 1 and *out filled, 0 when there are not that many. Each is
+ * named with its own step (critique 0.25.0, 53). */
+int bd_catalog_job_cut_at(bd_catalog *cat, int i, bd_job_cut *out);
 /* Once the person has been told: forget it (the file is removed, or
  * rewritten when other jobs are running). Call it only where the person
  * was told, not from a program that only reads the catalog. */
@@ -1536,6 +1540,7 @@ typedef struct {
     int64_t changed_ms;        /* when the scan first saw the new contents */
     int deleted;               /* gone from its folder (see above) */
     int64_t version_id_on_drive; /* the version the drive holds, to restore it (bd_restore_version) */
+    int64_t gone_ms;           /* deleted: when a scan found it gone, 0 if not known (critique 0.25.0, 59) */
 } bd_changed_info;
 typedef int (*bd_changed_fn)(void *ctx, const bd_changed_info *info);
 bd_status bd_list_changed_on_media(bd_catalog *cat, int64_t media_id, bd_changed_fn fn, void *ctx); /* media_id 0: every drive */

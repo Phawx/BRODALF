@@ -513,6 +513,13 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME cli_fixes_025d
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_025d.py
                              $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-025d)
+            # Helper l1 of the 0.25.0 critique's low findings: command-line
+            # hints, exit codes and messages (22-24, 35-37, 43, 44, 50-53,
+            # 55, 59, 62).
+            add_test(NAME cli_fixes_025l1
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_025l1.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-025l1
+                             --fail=$<TARGET_FILE:fail_io> --kill=$<TARGET_FILE:kill_at_rename>)
             # Every button, menu item and tab a message of the window app
             # sends people to is there (tests/message_targets.py).
             add_test(NAME message_targets
@@ -556,6 +563,10 @@ if(BRODALF_BUILD_TESTS)
             # The window app's side of the critique of 0.25.0, helper b.
             add_test(NAME gui_text_025b
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_025b.py ${CMAKE_CURRENT_SOURCE_DIR})
+            # The window app's side of helper l1 of the 0.25.0 critique's low
+            # findings (37, 53).
+            add_test(NAME gui_text_025l1
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_025l1.py ${CMAKE_CURRENT_SOURCE_DIR})
             # The window app's side of helper g of the 0.25.0 critique fixes.
             add_test(NAME gui_text_025g
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_025g.py ${CMAKE_CURRENT_SOURCE_DIR})

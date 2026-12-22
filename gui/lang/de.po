@@ -17306,3 +17306,13 @@ msgstr "Auch die Namen der Dateien und Ordner dort verbergen"
 #: gui/brodalf.rc:208
 msgid "Add it"
 msgstr "Hinzufügen"
+
+#: gui/main.c:10629
+#, c-format
+msgid "%ls    Not backed up to since it was set up again as wiped (%ls)\r\n"
+msgstr "%ls    Nicht mehr darauf gesichert, seit es als geleert wieder eingerichtet wurde (%ls)\r\n"
+
+#: gui/main.c:10920
+#, c-format
+msgid "None since it was set up again as wiped (%ls)"
+msgstr "Keine, seit es als geleert wieder eingerichtet wurde (%ls)"

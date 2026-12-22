@@ -1,0 +1,203 @@
+$ brodalf-cli new C:\Users\Anna\My backups.brodalf C:\Users\Anna\Documents C:\Users\Anna\Pictures C:\Users\Anna\Videos
+will back up C:\Users\Anna\Documents
+will back up C:\Users\Anna\Pictures
+will back up C:\Users\Anna\Videos
+created C:\Users\Anna\My backups.brodalf (database 2b597dca-2d18-4366-9e42-edd1f36902ca)
+scan it next:  brodalf-cli scan "C:\Users\Anna\My backups.brodalf"
+[exit 0]
+
+$ brodalf-cli scan C:\Users\Anna\My backups.brodalf
+  scanning C:\Users\Anna\Documents
+  scanning C:\Users\Anna\Pictures
+  scanning C:\Users\Anna\Videos
+scanned 143 files in 29 folders: 143 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Anna\My backups.brodalf Z:\ Blue WD --location Office shelf
+set up Z:\ as "Blue WD"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test "C:\Users\Anna\My backups.brodalf" Z:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Anna\My backups.brodalf Z:\
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+backup: 143 copied (73 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  143 of 143 files, 73 MB of 73 MB, on "Blue WD"; 143 written, not read back yet
+backup 2: [....................]   0%  0 of 143 files, 0 bytes of 73 MB
+  # read back from the drive, + written but not read back yet: verify "C:\Users\Anna\My backups.brodalf" "Blue WD" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Anna\My backups.brodalf Y:\ Old Seagate --location Parents' house
+set up Y:\ as "Old Seagate"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test "C:\Users\Anna\My backups.brodalf" Y:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Anna\My backups.brodalf Y:\
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+backup: 143 copied (73 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  143 of 143 files, 73 MB of 73 MB, on "Blue WD"; 143 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  143 of 143 files, 73 MB of 73 MB, on "Old Seagate"; 143 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify "C:\Users\Anna\My backups.brodalf" "Blue WD" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli verify C:\Users\Anna\My backups.brodalf Y:\
+verify: 143 copies: 143 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli scan C:\Users\Anna\My backups.brodalf
+  scanning C:\Users\Anna\Documents
+  scanning C:\Users\Anna\Pictures
+  scanning C:\Users\Anna\Videos
+scanned 143 files in 29 folders: 1 new, 1 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Anna\My backups.brodalf X:\ Klein --location Schublade
+set up X:\ as "Klein"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test "C:\Users\Anna\My backups.brodalf" X:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Anna\My backups.brodalf X:\
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+backup: 143 copied (73 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  143 of 143 files, 73 MB of 73 MB, on "Klein"; 143 written, not read back yet
+backup 2: [+++++++++++++++++++.]  99%  141 of 143 files, 73 MB of 73 MB, on "Blue WD"; 141 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify "C:\Users\Anna\My backups.brodalf" "Blue WD" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+
+===== res (1366, 768)
+resolution 1366 768 -> 0
+work (0, 0, 1366, 720)
+
+===== one ('de768', 'de', 2, 1366, 768)
+windows: [('My backups.brodalf - BRODALF', 'BrodalfMain')]
+asked 1366 768 got (0, 0, 1366, 768)
+  CUT[de768-t1] Button w=24 needs 51 'Schließen'
+  CUT[de768-t1] Button w=24 needs 51 'Schließen'
+  CUT[de768-t2] Button w=24 needs 51 'Schließen'
+  CUT[de768-t2] Button w=24 needs 51 'Schließen'
+  CUT[de768-t3] Button w=24 needs 51 'Schließen'
+  CUT[de768-t3] Button w=24 needs 51 'Schließen'
+  CUT[de768-t4] Button w=24 needs 51 'Schließen'
+  CUT[de768-t4] Button w=24 needs 51 'Schließen'
+  CUT[de768-t5] Button w=24 needs 51 'Schließen'
+  CUT[de768-t5] Button w=24 needs 51 'Schließen'
+  CUT[de768-t6] Button w=24 needs 51 'Schließen'
+  CUT[de768-t6] Button w=24 needs 51 'Schließen'
+
+===== one ('es768min', 'es', 1, 100, 100, False)
+windows: [('My backups.brodalf - BRODALF', 'BrodalfMain')]
+asked 100 100 got (0, 0, 600, 720)
+  CUT[es768min-t1] Button w=24 needs 32 'Cerrar'
+  CUT[es768min-t2] Button w=24 needs 32 'Cerrar'
+  CUT[es768min-t3] Button w=24 needs 32 'Cerrar'
+  CUT[es768min-t4] Static 527x47 needs h=90 'Los archivos destacados se copian en tus unidades como cualquier otro archivo, y además en los lugares adicionales de abajo: una segunda copia de segu'
+  CUT[es768min-t4] Button w=24 needs 32 'Cerrar'
+  CUT[es768min-t5] Static 527x17 needs h=45 'Guarda bien tu frase de contraseña y tu hoja de recuperación: sin ellas, las copias cifradas no se podrán leer nunca. Nadie que encuentre o se lleve l'
+  CUT[es768min-t5] Button w=24 needs 32 'Cerrar'
+  CUT[es768min-t6] Button w=24 needs 32 'Cerrar'
+
+===== scale (1,)
+scale 1 -> 1 dpi 96 mon 120
+
+===== one ('de768x125', 'de', 1, 1366, 768)
+windows: [('My backups.brodalf - BRODALF', 'BrodalfMain')]
+asked 1366 768 got (0, 0, 1366, 768)
+  CUT[de768x125-t1] Button w=30 needs 63 'Schließen'
+  CUT[de768x125-t2] Button w=30 needs 63 'Schließen'
+  CUT[de768x125-t3] Button w=30 needs 63 'Schließen'
+  CUT[de768x125-t4] Button w=30 needs 63 'Schließen'
+  CUT[de768x125-t5] Button w=30 needs 63 'Schließen'
+  CUT[de768x125-t6] Button w=30 needs 63 'Schließen'
+  CUT[de768x125-707 Einstellungen] Button w=420 needs 432 'Anderen Programmen Vorrang geben, während ein Vorgang läuft'
+  CUT[de768x125-707 Einstellungen] Button w=420 needs 399 'Passphrase nicht im Speicher behalten (bei Bedarf abfragen)'
+  OVERLAP[de768x125-707 Einstellungen] Button 'OK' (909, 649, 1009, 684) / Button 'Passphrase nicht im Speicher behalten (b' (697, 618, 1117, 658)
+  OVERLAP[de768x125-707 Einstellungen] Button 'Abbrechen' (1017, 649, 1117, 684) / Button 'Passphrase nicht im Speicher behalten (b' (697, 618, 1117, 658)
+
+===== scale (2,)
+scale 2 -> 1 dpi 96 mon 120
+
+===== one ('es768x150', 'es', 2, 1366, 768)
+windows: [('My backups.brodalf - BRODALF', 'BrodalfMain')]
+asked 1366 768 got (0, 0, 1366, 768)
+  CUT[es768x150-t1] Button w=30 needs 40 'Cerrar'
+  CUT[es768x150-t2] Button w=30 needs 40 'Cerrar'
+  CUT[es768x150-t3] Button w=30 needs 40 'Cerrar'
+  CUT[es768x150-t4] Button w=30 needs 40 'Cerrar'
+  CUT[es768x150-t5] Button w=30 needs 40 'Cerrar'
+  CUT[es768x150-t6] Button w=30 needs 40 'Cerrar'
+  CUT[es768x150-707 Configuración] Button w=420 needs 413 'Dar prioridad a otros programas mientras se ejecuta una tarea'
+  CUT[es768x150-707 Configuración] Button w=420 needs 494 'No guardar la frase de contraseña en memoria (pedirla cuando haga falta)'
+  OVERLAP[es768x150-707 Configuración] Button 'Aceptar' (909, 649, 1009, 684) / Button 'No guardar la frase de contraseña en mem' (697, 618, 1117, 658)
+  OVERLAP[es768x150-707 Configuración] Button 'Cancelar' (1017, 649, 1117, 684) / Button 'No guardar la frase de contraseña en mem' (697, 618, 1117, 658)
+
+===== res (1920, 1080)
+resolution 1920 1080 -> 0
+work (0, 0, 1920, 1008)
+
+===== one ('de150', 'de', 2, 100, 100)
+windows: [('My backups.brodalf - BRODALF', 'BrodalfMain')]
+asked 100 100 got (0, 0, 900, 1008)
+  CUT[de150-t1] Button w=36 needs 74 'Schließen'
+  CUT[de150-t2] Button w=36 needs 74 'Schließen'
+  CUT[de150-t3] Button w=36 needs 74 'Schließen'
+  CUT[de150-t4] Static 822x103 needs h=125 'Dateien mit Stern werden wie jede Datei auf Ihre Laufwerke gesichert und zusätzlich an die Zusatzorte unten: eine zweite, nachrangige Sicherung der wi'
+  CUT[de150-t4] Button w=36 needs 74 'Schließen'
+  CUT[de150-t5] Static 796x28 needs h=100 'Bewahren Sie Ihre Passphrase und Ihr Wiederherstellungsblatt sicher auf: Ohne sie lassen sich verschlüsselte Kopien nie mehr lesen. Verschlüsselte Kop'
+  CUT[de150-t5] Button w=36 needs 74 'Schließen'
+  CUT[de150-t6] Button w=36 needs 74 'Schließen'
+  CUT[de150-707 Einstellungen] Button w=525 needs 519 'Anderen Programmen Vorrang geben, während ein Vorgang läuft'
+
+===== scale (4,)
+scale 4 -> 1 dpi 96 mon 168
+
+===== one ('es175', 'es', 1, 1920, 1040)
+windows: [('My backups.brodalf - BRODALF', 'BrodalfMain')]
+asked 1920 1040 got (0, 0, 1920, 1040)
+  CUT[es175-t1] Button w=42 needs 56 'Cerrar'
+  CUT[es175-t2] Button w=42 needs 56 'Cerrar'
+  CUT[es175-t3] Button w=42 needs 56 'Cerrar'
+  CUT[es175-t4] Button w=42 needs 56 'Cerrar'
+  CUT[es175-t5] Button w=42 needs 56 'Cerrar'
+  CUT[es175-t6] Button w=42 needs 56 'Cerrar'
+  CUT[es175-707 Configuración] Button w=630 needs 688 'No guardar la frase de contraseña en memoria (pedirla cuando haga falta)'
+  OVERLAP[es175-707 Configuración] Button 'Aceptar' (1299, 909, 1449, 962) / Button 'No guardar la frase de contraseña en mem' (981, 922, 1611, 982)
+  OVERLAP[es175-707 Configuración] Button 'Cancelar' (1461, 909, 1611, 962) / Button 'No guardar la frase de contraseña en mem' (981, 922, 1611, 982)
+
+===== one ('de175', 'de', 2, 100, 100)
+windows: [('My backups.brodalf - BRODALF', 'BrodalfMain')]
+asked 100 100 got (0, 0, 1050, 996)
+  CUT[de175-t1] Button w=42 needs 88 'Schließen'
+  CUT[de175-t2] Button w=42 needs 88 'Schließen'
+  CUT[de175-t3] Button w=42 needs 88 'Schließen'
+  CUT[de175-t4] Static 932x124 needs h=180 'Dateien mit Stern werden wie jede Datei auf Ihre Laufwerke gesichert und zusätzlich an die Zusatzorte unten: eine zweite, nachrangige Sicherung der wi'
+  CUT[de175-t4] Button w=42 needs 88 'Schließen'
+  CUT[de175-t5] Static 932x34 needs h=120 'Bewahren Sie Ihre Passphrase und Ihr Wiederherstellungsblatt sicher auf: Ohne sie lassen sich verschlüsselte Kopien nie mehr lesen. Verschlüsselte Kop'
+  CUT[de175-t5] Button w=42 needs 88 'Schließen'
+  CUT[de175-t6] Button w=42 needs 88 'Schließen'
+  CUT[de175-707 Einstellungen] Button w=630 needs 607 'Anderen Programmen Vorrang geben, während ein Vorgang läuft'
+  OVERLAP[de175-707 Einstellungen] Button 'OK' (1299, 909, 1449, 962) / Button 'Passphrase nicht im Speicher behalten (b' (981, 922, 1611, 960)
+  OVERLAP[de175-707 Einstellungen] Button 'Abbrechen' (1461, 909, 1611, 962) / Button 'Passphrase nicht im Speicher behalten (b' (981, 922, 1611, 960)
+
+===== scale (1,)
+scale 1 -> 1 dpi 96 mon 120
+
+===== one ('en125', 'en', 2, 1400, 900)
+windows: [('My backups.brodalf - BRODALF', 'BrodalfMain')]
+asked 1400 900 got (0, 0, 1400, 913)
+  CUT[en125-t1] Button w=30 needs 36 'Close'
+  CUT[en125-t2] Button w=30 needs 36 'Close'
+  CUT[en125-t3] Button w=30 needs 36 'Close'
+  CUT[en125-t4] Button w=30 needs 36 'Close'
+  CUT[en125-t5] Button w=30 needs 36 'Close'
+  CUT[en125-t6] Button w=30 needs 36 'Close'

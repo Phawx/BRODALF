@@ -751,10 +751,18 @@ static void j_sep(void)
     j_first[j_depth] = 0;
 }
 
+static unsigned half_char(const unsigned char *c);
+
 static void j_text(const char *s)
 {
     jputc('"');
     for (const unsigned char *p = (const unsigned char *)(s ? s : ""); *p; p++) {
+        unsigned half = half_char(p);
+        if (half) {
+            jprintf("\\u%04x", half);
+            p += 2;
+            continue;
+        }
         if (*p == '"' || *p == '\\') { jputc('\\'); jputc(*p); }
         else if (*p == '\n') jputs("\\n");
         else if (*p == '\r') jputs("\\r");
@@ -1040,10 +1048,7 @@ static int copy_behind_cb(void *ctx, const bd_media_info *m)
 /* A UTF-8 path as Windows takes it; free it. */
 static wchar_t *wide_path(const char *path)
 {
-    int n = MultiByteToWideChar(CP_UTF8, 0, path, -1, NULL, 0);
-    wchar_t *w = n > 0 ? malloc((size_t)n * sizeof(wchar_t)) : NULL;
-    if (w) MultiByteToWideChar(CP_UTF8, 0, path, -1, w, n);
-    return w;
+    return bd_wide(path);
 }
 #endif
 
@@ -1378,16 +1383,29 @@ static int went_away(const char *label)
     return 0;
 }
 
+/* Half an emoji alone in a Windows name (bd_wide) at c: which, else 0. */
+static unsigned half_char(const unsigned char *c)
+{
+    return c[0] == 0xED && c[1] >= 0xA0 && c[1] <= 0xBF && (c[2] & 0xC0) == 0x80 ? 0xD000u | (c[1] & 0x3Fu) << 6 | (c[2] & 0x3Fu) : 0;
+}
+
 /* A name as printed in a list: a control character (a newline in a file's
  * name) as \n, \t, \r or \xNN, so each file stays on one line (critique
- * 0.25.0, 46). One of 4 buffers, in turn. */
+ * 0.25.0, 46), and half an emoji alone as \uD83D and the like, which no
+ * console shows. One of 4 buffers, in turn. */
 static const char *shown_name(const char *s)
 {
     static char buf[4][4200];
     static int next;
     char *out = buf[next++ & 3];
     size_t o = 0;
-    for (const unsigned char *c = (const unsigned char *)s; c && *c && o + 5 < sizeof(buf[0]); c++) {
+    for (const unsigned char *c = (const unsigned char *)s; c && *c && o + 7 < sizeof(buf[0]); c++) {
+        unsigned half = half_char(c);
+        if (half) {
+            o += (size_t)snprintf(out + o, sizeof(buf[0]) - o, "\\u%04X", half);
+            c += 2;
+            continue;
+        }
         if (*c >= 0x20 && *c != 0x7f) { out[o++] = (char)*c; continue; }
         o += (size_t)snprintf(out + o, sizeof(buf[0]) - o, *c == '\n' ? "\\n" : *c == '\t' ? "\\t" : *c == '\r' ? "\\r" : "\\x%02x", *c);
     }
@@ -4785,12 +4803,26 @@ static void j_drives_not_counting(const char *key, const char *where, const char
 
 /* Names that look the same but are written differently (a letter with its
  * accent as one character, or as two): each is marked, so you can tell
- * which is which (critique 0.25.0, 46). keys: their decomposed forms. */
+ * which is which (critique 0.25.0, 46). keys: each one's decomposed form,
+ * a character 1, and the name itself (name_key). A name that is there twice,
+ * as a file and as the folder that took its place, is one name. */
 typedef struct { char **keys; int n, cap, sorted; } name_keys;
+
+static char *name_key(const char *name, size_t *look)
+{
+    char *d = bd_nfd(name);
+    if (!d) return NULL;
+    *look = strlen(d) + 1;
+    char *k = malloc(*look + strlen(name) + 1);
+    if (k) sprintf(k, "%s\x01%s", d, name);
+    free(d);
+    return k;
+}
 
 static void keys_add(name_keys *k, const char *name)
 {
-    char *d = bd_nfd(name);
+    size_t look;
+    char *d = name_key(name, &look);
     if (!d) return;
     if (k->n == k->cap) {
         int nc = k->cap ? k->cap * 2 : 64;
@@ -4819,21 +4851,22 @@ static void keys_free(name_keys *k)
 static const char *twin_mark(name_keys *k, const char *name)
 {
     if (!k || !k->n) return "";
-    char *d = bd_nfd(name);
+    size_t look;
+    char *d = name_key(name, &look);
     if (!d) return "";
     if (!k->sorted) qsort(k->keys, (size_t)k->n, sizeof(char *), key_cmp);
     k->sorted = 1;
     int lo = 0, hi = k->n; /* the first that is not before it */
     while (lo < hi) {
         int mid = (lo + hi) / 2;
-        if (strcmp(k->keys[mid], d) < 0) lo = mid + 1;
+        if (strncmp(k->keys[mid], d, look) < 0) lo = mid + 1;
         else hi = mid;
     }
-    int same = 0;
-    for (int i = lo; i < k->n && same < 2 && strcmp(k->keys[i], d) == 0; i++) same++;
-    int apart = strcmp(d, name) == 0;
+    int other = 0;
+    for (int i = lo; i < k->n && !other && strncmp(k->keys[i], d, look) == 0; i++) other = strcmp(k->keys[i] + look, name) != 0;
+    int apart = look - 1 == strlen(name) && strncmp(d, name, look - 1) == 0;
     free(d);
-    if (same < 2) return "";
+    if (!other) return "";
     return apart ? "  [looks like another name here: its accents are separate characters]"
                  : "  [looks like another name here: its accented letters are single characters]";
 }
@@ -11442,12 +11475,17 @@ static int run(int argc, char **argv)
             close_cat(cat);
             return 0;
         }
-        /* A folder still there: the deleted files under it, one by one. */
-        if (s == BD_ERR_INVALID && du.n) {
+        /* A folder still there: the deleted files under it, one by one; and
+         * those in a folder that has the name of the deleted file. */
+        int file = 0;
+        for (int64_t i = 0; du.ids && i < du.n && !file; i++) file = du.ids[i] == node; /* with --all, there is no list */
+        if ((s == BD_ERR_INVALID && du.n) || (s == BD_OK && file && du.n > 1)) {
+            if (s == BD_ERR_INVALID) forgotten = marked = 0;
+            int done = s == BD_OK;
             s = BD_OK;
-            forgotten = marked = 0;
             for (int64_t i = 0; i < du.n && s == BD_OK; i++) {
                 int64_t one = 0;
+                if (done && du.ids[i] == node) continue;
                 s = forget ? bd_deleted_forget(cat, du.ids[i], &one) : bd_deleted_ack_count(cat, du.ids[i], &one);
                 if (forget) forgotten += one;
                 else marked += one;
@@ -14716,9 +14754,8 @@ int main(void)
     wchar_t **wargv = CommandLineToArgvW(GetCommandLineW(), &argc);
     char **argv = calloc((size_t)argc + 1, sizeof(char *));
     for (int i = 0; wargv && argv && i < argc; i++) {
-        int n = WideCharToMultiByte(CP_UTF8, 0, wargv[i], -1, NULL, 0, NULL, NULL);
-        argv[i] = malloc((size_t)n);
-        WideCharToMultiByte(CP_UTF8, 0, wargv[i], -1, argv[i], n, NULL, NULL);
+        argv[i] = bd_utf8(wargv[i]);
+        if (!argv[i]) return 1;
     }
     LocalFree(wargv);
     g_pos = calloc((size_t)argc + 1, sizeof(*g_pos));

@@ -14,6 +14,7 @@
 #include <io.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <process.h>
 #include <sys/stat.h>
 #include <stdint.h>
@@ -55,6 +56,63 @@ static void squeeze_dots(char *p, size_t keep)
     *out = '\0';
 }
 
+/* ---- Names -------------------------------------------------------------------
+ *
+ * Windows' names are UTF-16 in which a surrogate may stand alone (half an
+ * emoji, left by a program that cut a long name): NTFS keeps such a name
+ * like any other. In BRODALF it is UTF-8 with that half as the three bytes
+ * UTF-8's own scheme gives it (ED A0..BF 80..BF, "WTF-8"), which no valid
+ * text holds, so every name goes there and back unchanged and its file is
+ * backed up as any other. On Linux too a name may be no valid UTF-8, so
+ * nothing else in BRODALF expects that. */
+
+/* 1 if such a half stands at p, of n bytes. */
+static int half_at(const char *p, size_t n)
+{
+    const unsigned char *u = (const unsigned char *)p;
+    return n >= 3 && u[0] == 0xED && u[1] >= 0xA0 && u[1] <= 0xBF && (u[2] & 0xC0) == 0x80;
+}
+
+/* n bytes of UTF-8 as UTF-16 at out, which has room for n units (it never
+ * takes more). Returns how many it took. */
+static size_t units_of(const char *s, size_t n, wchar_t *out)
+{
+    size_t o = 0, i = 0;
+    while (i < n) {
+        size_t e = i;
+        while (e < n && !half_at(s + e, n - e)) {
+            const char *next = memchr(s + e + 1, 0xED, n - e - 1);
+            e = next ? (size_t)(next - s) : n;
+        }
+        if (e > i) {
+            int got = MultiByteToWideChar(CP_UTF8, 0, s + i, (int)(e - i), out + o, (int)(n - o));
+            if (got > 0) o += (size_t)got;
+        }
+        if (e < n) {
+            const unsigned char *u = (const unsigned char *)s + e;
+            out[o++] = (wchar_t)(0xD000 | ((u[1] & 0x3F) << 6) | (u[2] & 0x3F));
+            e += 3;
+        }
+        i = e;
+    }
+    return o;
+}
+
+/* UTF-8 text as UTF-16. NULL when out of memory. Caller frees. */
+static wchar_t *wide_text(const char *s)
+{
+    size_t n = strlen(s);
+    if (n > INT_MAX / 2) return NULL;
+    wchar_t *w = malloc(sizeof(wchar_t) * (n + 1));
+    if (w) w[units_of(s, n, w)] = L'\0';
+    return w;
+}
+
+wchar_t *bd_wide(const char *utf8)
+{
+    return wide_text(utf8 ? utf8 : "");
+}
+
 /* UTF-8 -> UTF-16 with '\\' separators. Absolute paths get the long-path
  * prefix so paths longer than MAX_PATH work: \\?\ for a drive path
  * (C:\x becomes \\?\C:\x), \\?\UNC\ for a network path (\\server\share\x
@@ -82,12 +140,12 @@ static wchar_t *to_wide(const char *path)
         if (after) squeeze_dots(tmp, (size_t)(after + 1 - tmp));
     }
     size_t plen = prefix ? wcslen(prefix) : 0;
-    int n = MultiByteToWideChar(CP_UTF8, 0, from, -1, NULL, 0);
-    if (n <= 0) { free(tmp); return NULL; }
-    wchar_t *w = malloc(sizeof(wchar_t) * ((size_t)n + plen));
-    if (!w) { free(tmp); return NULL; }
-    if (prefix) wcscpy(w, prefix);
-    MultiByteToWideChar(CP_UTF8, 0, from, -1, w + plen, n);
+    size_t n = strlen(from);
+    wchar_t *w = n <= INT_MAX / 2 ? malloc(sizeof(wchar_t) * (n + 1 + plen)) : NULL;
+    if (w) {
+        if (prefix) wcscpy(w, prefix);
+        w[plen + units_of(from, n, w + plen)] = L'\0';
+    }
     free(tmp);
     return w;
 }
@@ -108,20 +166,54 @@ static wchar_t *unprefix_unc(wchar_t *w)
 #define WC_ERR_INVALID_CHARS 0x00000080 /* winnls.h, Windows Vista and later */
 #endif
 
-/* UTF-16 -> UTF-8. NULL when out of memory or when w is not valid UTF-16
- * (an unpaired surrogate, which NTFS allows in names): such a name is not
- * made up with U+FFFD in its place, since the made-up name would not open
- * the file. Caller frees. */
-static char *to_utf8(const wchar_t *w)
+/* n units of UTF-16 as UTF-8. NULL when out of memory. Caller frees. */
+static char *utf8_of(const wchar_t *w, size_t n)
 {
-    int n = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, w, -1, NULL, 0, NULL, NULL);
-    if (n <= 0) return NULL;
-    char *s = malloc((size_t)n);
-    if (s && WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, w, -1, s, n, NULL, NULL) <= 0) {
+    if (n > INT_MAX / 4) return NULL;
+    int len = n ? WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, w, (int)n, NULL, 0, NULL, NULL) : 0;
+    char *s = malloc((len > 0 ? (size_t)len : n * 3) + 1);
+    if (!s) return NULL;
+    if (len > 0 && WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, w, (int)n, s, len, NULL, NULL) == len) {
+        s[len] = '\0';
+        return s;
+    }
+    if (len > 0) { /* cannot be: the same text again */
         free(s);
         return NULL;
     }
+    /* A surrogate alone in it (units_of reads it back). */
+    char *o = s;
+    for (size_t i = 0; i < n; i++) {
+        uint32_t c = w[i];
+        if (c >= 0xD800 && c <= 0xDBFF && i + 1 < n && w[i + 1] >= 0xDC00 && w[i + 1] <= 0xDFFF) {
+            c = 0x10000 + ((c - 0xD800) << 10) + (uint32_t)(w[++i] - 0xDC00);
+            *o++ = (char)(0xF0 | (c >> 18));
+            *o++ = (char)(0x80 | ((c >> 12) & 0x3F));
+            *o++ = (char)(0x80 | ((c >> 6) & 0x3F));
+            *o++ = (char)(0x80 | (c & 0x3F));
+        } else if (c < 0x80) {
+            *o++ = (char)c;
+        } else if (c < 0x800) {
+            *o++ = (char)(0xC0 | (c >> 6));
+            *o++ = (char)(0x80 | (c & 0x3F));
+        } else {
+            *o++ = (char)(0xE0 | (c >> 12));
+            *o++ = (char)(0x80 | ((c >> 6) & 0x3F));
+            *o++ = (char)(0x80 | (c & 0x3F));
+        }
+    }
+    *o = '\0';
     return s;
+}
+
+static char *to_utf8(const wchar_t *w)
+{
+    return utf8_of(w, wcslen(w));
+}
+
+char *bd_utf8(const wchar_t *w)
+{
+    return to_utf8(w ? w : L"");
 }
 
 char *bd_link_target(const char *path, int *hidden_system)
@@ -165,9 +257,7 @@ char *bd_full_path(const char *path)
     char *tmp = malloc(len + 1);
     if (!tmp) return NULL;
     for (size_t i = 0; i <= len; i++) tmp[i] = path[i] == '/' ? '\\' : path[i];
-    int n = MultiByteToWideChar(CP_UTF8, 0, tmp, -1, NULL, 0);
-    wchar_t *w = n > 0 ? malloc(sizeof(wchar_t) * (size_t)n) : NULL;
-    if (w) MultiByteToWideChar(CP_UTF8, 0, tmp, -1, w, n);
+    wchar_t *w = wide_text(tmp);
     free(tmp);
     if (!w) return NULL;
     DWORD need = GetFullPathNameW(w, 0, NULL, NULL);
@@ -242,17 +332,83 @@ static int64_t filetime_to_ns(FILETIME ft)
 #define BD_RECALL_ON_OPEN 0x00040000u        /* FILE_ATTRIBUTE_RECALL_ON_OPEN */
 #define BD_RECALL_ON_DATA_ACCESS 0x00400000u /* FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS */
 
+/* A volume's own name, "\\?\Volume{...}", without what follows it: this
+ * many characters. */
+#define VOLUME_NAME_LEN 48
+
+/* 1 if the folder w (whose reparse tag is IO_REPARSE_TAG_MOUNT_POINT) is
+ * where a volume is mounted: a disk given a folder in place of a drive
+ * letter, or beside one. A junction, which leads to a folder, has the same
+ * tag; the two differ in what the tag's data name, a volume's top folder
+ * or a folder. volume gets the volume's name. Reads the reparse point
+ * alone: the disk need not be there. */
+static int mounted_volume(const wchar_t *w, wchar_t volume[VOLUME_NAME_LEN + 1])
+{
+    HANDLE h = CreateFileW(w, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+                           FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    /* REPARSE_DATA_BUFFER (ntifs.h) for a mount point: the tag, two lengths,
+     * where in names the name it leads to is and how long, the same for the
+     * name to show, then the names. All 16 KB one may take. */
+    typedef struct {
+        DWORD tag;
+        WORD data_len, reserved, name_at, name_len, print_at, print_len;
+        wchar_t names[1];
+    } mount_data;
+    enum { MOUNT_DATA_MAX = 16 * 1024 };
+    mount_data *d = malloc(MOUNT_DATA_MAX);
+    DWORD got = 0;
+    int is = 0;
+    if (d && DeviceIoControl(h, FSCTL_GET_REPARSE_POINT, NULL, 0, d, MOUNT_DATA_MAX, &got, NULL) &&
+        d->tag == IO_REPARSE_TAG_MOUNT_POINT && offsetof(mount_data, names) + d->name_at + d->name_len <= got) {
+        const wchar_t *n = d->names + d->name_at / sizeof(wchar_t);
+        size_t len = d->name_len / sizeof(wchar_t);
+        /* "\??\Volume{8-4-4-4-12}\", which the system reads as "\\?\...". */
+        if ((len == VOLUME_NAME_LEN || (len == VOLUME_NAME_LEN + 1 && n[len - 1] == L'\\')) &&
+            _wcsnicmp(n, L"\\??\\Volume{", 11) == 0 && n[VOLUME_NAME_LEN - 1] == L'}') {
+            memcpy(volume, n, VOLUME_NAME_LEN * sizeof(wchar_t));
+            volume[1] = L'\\';
+            volume[VOLUME_NAME_LEN] = L'\0';
+            is = 1;
+        }
+    }
+    free(d);
+    CloseHandle(h);
+    return is;
+}
+
+/* The name of the volume that holds the file or folder w, every link on
+ * the way followed; "" when the system does not say (a share). */
+static void volume_holding(const wchar_t *w, wchar_t volume[VOLUME_NAME_LEN + 1])
+{
+    volume[0] = L'\0';
+    HANDLE h = CreateFileW(w, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+                           FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    if (h == INVALID_HANDLE_VALUE) return;
+    enum { CAP = 32 * 1024 }; /* no path is longer */
+    wchar_t *p = malloc(CAP * sizeof(wchar_t));
+    DWORD n = p ? GetFinalPathNameByHandleW(h, p, CAP, FILE_NAME_OPENED | VOLUME_NAME_GUID) : 0;
+    if (n >= VOLUME_NAME_LEN && n < CAP && _wcsnicmp(p, L"\\\\?\\Volume{", 11) == 0) {
+        memcpy(volume, p, VOLUME_NAME_LEN * sizeof(wchar_t));
+        volume[VOLUME_NAME_LEN] = L'\0';
+    }
+    free(p);
+    CloseHandle(h);
+}
+
 /* Only a reparse point that stands in for another path (a symbolic link or
  * a junction: a "name surrogate") is a link to leave out of a scan. Every
  * other reparse point is an ordinary file or folder with extra plumbing
  * behind it, above all OneDrive and Dropbox placeholders, which carry the
  * attribute even when the file is fully downloaded. Treating those as
- * links would leave a OneDrive folder entirely unprotected. */
-static void fill_from_attrs(DWORD attrs, DWORD reparse_tag, DWORD size_hi, DWORD size_lo, FILETIME mtime,
+ * links would leave a OneDrive folder entirely unprotected. So is a folder
+ * a volume is mounted in (mounted: mounted_volume says so): what is in it
+ * is nowhere else, as on Linux. */
+static void fill_from_attrs(DWORD attrs, DWORD reparse_tag, int mounted, DWORD size_hi, DWORD size_lo, FILETIME mtime,
                             FILETIME btime, bd_stat_t *st)
 {
     memset(st, 0, sizeof(*st));
-    st->is_link = (attrs & FILE_ATTRIBUTE_REPARSE_POINT) != 0 && IsReparseTagNameSurrogate(reparse_tag);
+    st->is_link = !mounted && (attrs & FILE_ATTRIBUTE_REPARSE_POINT) != 0 && IsReparseTagNameSurrogate(reparse_tag);
     st->is_dir = !st->is_link && (attrs & FILE_ATTRIBUTE_DIRECTORY) != 0;
     st->is_file = !st->is_link && !st->is_dir;
     st->size = st->is_file ? (int64_t)(((uint64_t)size_hi << 32) | size_lo) : 0;
@@ -288,9 +444,21 @@ int bd_stat_ex(const char *path, bd_stat_t *st)
     BOOL ok = GetFileAttributesExW(w, GetFileExInfoStandard, &fa);
     DWORD err = ok ? ERROR_SUCCESS : GetLastError();
     DWORD tag = (ok && (fa.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) ? reparse_tag_of(w) : 0;
+    int mounted = 0;
+    if (tag == IO_REPARSE_TAG_MOUNT_POINT) {
+        /* The folder of the volume mounted there; the place alone, with
+         * its disk not plugged in, is not that folder. */
+        wchar_t volume[VOLUME_NAME_LEN + 1];
+        mounted = mounted_volume(w, volume);
+        if (mounted) volume_holding(w, volume);
+        if (mounted && _wcsnicmp(volume, L"\\\\?\\Volume{", 11) != 0) {
+            free(w);
+            return -1;
+        }
+    }
     free(w);
     if (!ok) return err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND ? 1 : -1;
-    fill_from_attrs(fa.dwFileAttributes, tag, fa.nFileSizeHigh, fa.nFileSizeLow, fa.ftLastWriteTime, fa.ftCreationTime, st);
+    fill_from_attrs(fa.dwFileAttributes, tag, mounted, fa.nFileSizeHigh, fa.nFileSizeLow, fa.ftLastWriteTime, fa.ftCreationTime, st);
     return 0;
 }
 
@@ -435,6 +603,26 @@ static __thread int t_in_use;
 int bd_open_was_in_use(void)
 {
     return t_in_use;
+}
+
+void bd_note_read_error(void)
+{
+    DWORD now = GetLastError();
+    if (_doserrno == ERROR_LOCK_VIOLATION || now == ERROR_LOCK_VIOLATION) t_in_use = 1;
+}
+
+int bd_open_to_write_elsewhere(const char *path)
+{
+    wchar_t *w = to_wide(path);
+    if (!w) return -1;
+    /* Opened letting nobody write: Windows refuses that while a program
+     * that may write has the file open, or mapped into its memory. */
+    HANDLE h = CreateFileW(w, FILE_READ_DATA, FILE_SHARE_READ | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    DWORD e = GetLastError();
+    free(w);
+    if (h == INVALID_HANDLE_VALUE) return e == ERROR_SHARING_VIOLATION ? 1 : -1;
+    CloseHandle(h);
+    return 0;
 }
 
 FILE *bd_fopen(const char *path, const char *mode)
@@ -1818,55 +2006,6 @@ static int stack_push(str_stack *s, const char *v)
     return 0;
 }
 
-/* A name that is not valid UTF-16 (an unpaired surrogate, which NTFS
- * allows), shown so the user can find it: the rest of the name as it is,
- * and each unpaired surrogate as \uD800 and the like. malloc'd, or NULL. */
-static char *name_shown(const wchar_t *w, size_t n)
-{
-    char *out = malloc(n * 6 + 1), *o = out;
-    if (!out) return NULL;
-    for (size_t i = 0; i < n; i++) {
-        uint32_t c = w[i];
-        if (c >= 0xD800 && c <= 0xDBFF && i + 1 < n && w[i + 1] >= 0xDC00 && w[i + 1] <= 0xDFFF) {
-            c = 0x10000 + ((c - 0xD800) << 10) + (uint32_t)(w[i + 1] - 0xDC00);
-            i++;
-        } else if (c >= 0xD800 && c <= 0xDFFF) {
-            o += sprintf(o, "\\u%04X", (unsigned)c);
-            continue;
-        }
-        if (c < 0x80) *o++ = (char)c;
-        else if (c < 0x800) { *o++ = (char)(0xC0 | (c >> 6)); *o++ = (char)(0x80 | (c & 0x3F)); }
-        else if (c < 0x10000) {
-            *o++ = (char)(0xE0 | (c >> 12));
-            *o++ = (char)(0x80 | ((c >> 6) & 0x3F));
-            *o++ = (char)(0x80 | (c & 0x3F));
-        } else {
-            *o++ = (char)(0xF0 | (c >> 18));
-            *o++ = (char)(0x80 | ((c >> 12) & 0x3F));
-            *o++ = (char)(0x80 | ((c >> 6) & 0x3F));
-            *o++ = (char)(0x80 | (c & 0x3F));
-        }
-    }
-    *o = '\0';
-    return out;
-}
-
-/* A name of n UTF-16 units as UTF-8; NULL when it is not valid UTF-16 or
- * out of memory. */
-static char *name_utf8(const wchar_t *w, size_t n)
-{
-    if (n == 0) return NULL;
-    int len = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, w, (int)n, NULL, 0, NULL, NULL);
-    if (len <= 0) return NULL;
-    char *s = malloc((size_t)len + 1);
-    if (s && WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, w, (int)n, s, len, NULL, NULL) != len) {
-        free(s);
-        return NULL;
-    }
-    if (s) s[len] = '\0';
-    return s;
-}
-
 /* One entry of a folder, as bd_walk reads it. */
 typedef struct {
     const wchar_t *name; /* name_len units, not ended by a 0 */
@@ -1876,15 +2015,227 @@ typedef struct {
     int64_t ctime_ns; /* 0: not known */
 } dir_entry;
 
+/* ---- A file's own size and times --------------------------------------------
+ *
+ * A folder keeps a size and times of each file in it, and a listing gives
+ * those. NTFS, ReFS, FAT and exFAT bring them up to date when a program
+ * closes the file, or flushes it: a log, a virtual disk or a mail store that
+ * stays open all day looks in the listing as it was when it was opened. And
+ * for a file with several names (hard links), NTFS and ReFS keep up only
+ * the name it was written through. So each file of a listing is asked for
+ * its own.
+ *
+ * NtQueryInformationByName with FileStatInformation (Windows 10 1709) does
+ * that in one call, with no handle: 5 microseconds a file on NTFS, 0.25
+ * seconds for 50,000. FAT and exFAT do not know it; there, and for a file
+ * with a reparse point (a cloud file), the file is opened for its
+ * attributes alone, which reads nothing of it, breaks no other program's
+ * lock and downloads nothing: 9 to 12 microseconds. */
+typedef struct {
+    USHORT length, capacity; /* bytes */
+    const wchar_t *text;
+} nt_name; /* UNICODE_STRING */
+typedef struct {
+    ULONG length;
+    HANDLE folder;
+    const nt_name *name;
+    ULONG flags;
+    void *security, *quality;
+} nt_object; /* OBJECT_ATTRIBUTES */
+typedef struct {
+    LARGE_INTEGER file_id, created, accessed, written, changed, allocated, size;
+    ULONG attrs, reparse_tag, links;
+    ACCESS_MASK access;
+} nt_stat; /* FILE_STAT_INFORMATION */
+#define NT_FILE_STAT_INFORMATION 68
+typedef LONG (WINAPI *by_name_fn)(const nt_object *, bd_io_status *, void *, ULONG, int);
+typedef LONG (WINAPI *open_file_fn)(HANDLE *, ACCESS_MASK, const nt_object *, bd_io_status *, ULONG, ULONG);
+#define NT_SYNCHRONOUS 0x00000020       /* FILE_SYNCHRONOUS_IO_NONALERT */
+#define NT_BACKUP_INTENT 0x00004000     /* FILE_OPEN_FOR_BACKUP_INTENT */
+#define NT_THE_REPARSE_POINT 0x00200000 /* FILE_OPEN_REPARSE_POINT */
+
+static struct {
+    by_name_fn by_name;
+    open_file_fn open_file;
+    volatile LONG looked;
+} nt_calls;
+
+static void nt_calls_get(void)
+{
+    if (nt_calls.looked) return;
+    HMODULE nt = GetModuleHandleW(L"ntdll.dll");
+    nt_calls.by_name = nt ? (by_name_fn)(void (*)(void))GetProcAddress(nt, "NtQueryInformationByName") : NULL;
+    nt_calls.open_file = nt ? (open_file_fn)(void (*)(void))GetProcAddress(nt, "NtOpenFile") : NULL;
+    InterlockedExchange(&nt_calls.looked, 1);
+}
+
+/* Entries of a listing whose files are asked, several at a time by a few
+ * threads (own_run): the disk may have to read each file's record, and a
+ * share is asked over the network. */
+#define DIR_BATCH (64 * 1024)
+enum { OWN_THREADS = 3, OWN_TAKE = 8, OWN_ALONE = 32, OWN_MAX = DIR_BATCH / sizeof(FILE_FULL_DIR_INFO) + 1 };
+typedef struct {
+    HANDLE dir;
+    volatile LONG name_works; /* 0 not known, 1 yes, -1 no: open the files */
+    FILE_FULL_DIR_INFO *e[OWN_MAX];
+    LONG n;
+    volatile LONG next;
+    /* The threads, started with the first big folder. */
+    bd_mutex *m;
+    bd_cond *work, *idle;
+    bd_thread *t[OWN_THREADS];
+    int threads, tried, busy, round, stop;
+} own_run;
+
+/* Fill in e, an entry of the folder dir, from the file itself. One that
+ * cannot be asked (gone since, or its access denied) keeps what the folder
+ * says of it. */
+static void own_ask(own_run *r, FILE_FULL_DIR_INFO *e)
+{
+    nt_name name = {(USHORT)e->FileNameLength, (USHORT)e->FileNameLength, e->FileName};
+    nt_object o = {sizeof(o), r->dir, &name, 0, NULL, NULL};
+    bd_io_status io;
+    if (!(e->FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && nt_calls.by_name && r->name_works >= 0) {
+        nt_stat st;
+        LONG rc = nt_calls.by_name(&o, &io, &st, sizeof(st), NT_FILE_STAT_INFORMATION);
+        if (rc >= 0) {
+            if (!r->name_works) InterlockedExchange(&r->name_works, 1);
+            if (st.attrs & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) return; /* another one since */
+            e->EndOfFile = st.size;
+            e->LastWriteTime = st.written;
+            e->CreationTime = st.created;
+            e->ChangeTime = st.changed;
+            e->FileAttributes = st.attrs;
+            return;
+        }
+    }
+    HANDLE h;
+    if (!nt_calls.open_file ||
+        nt_calls.open_file(&h, FILE_READ_ATTRIBUTES | SYNCHRONIZE, &o, &io, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                           NT_SYNCHRONOUS | NT_BACKUP_INTENT | NT_THE_REPARSE_POINT) < 0)
+        return;
+    FILE_BASIC_INFO bi;
+    FILE_STANDARD_INFO si;
+    if (GetFileInformationByHandleEx(h, FileBasicInfo, &bi, sizeof(bi)) &&
+        GetFileInformationByHandleEx(h, FileStandardInfo, &si, sizeof(si)) && !si.Directory) {
+        e->EndOfFile = si.EndOfFile;
+        e->LastWriteTime = bi.LastWriteTime;
+        e->CreationTime = bi.CreationTime;
+        e->ChangeTime = bi.ChangeTime;
+    }
+    CloseHandle(h);
+    /* The file could be opened and not asked by name: so it is for the
+     * others here. */
+    if (!(e->FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && !r->name_works) InterlockedCompareExchange(&r->name_works, -1, 0);
+}
+
+static void own_take(own_run *r)
+{
+    for (;;) {
+        LONG i = InterlockedExchangeAdd(&r->next, OWN_TAKE);
+        if (i >= r->n) return;
+        for (LONG k = i; k < i + OWN_TAKE && k < r->n; k++) own_ask(r, r->e[k]);
+    }
+}
+
+static void own_thread(void *arg)
+{
+    own_run *r = arg;
+    int done = 0; /* the rounds this thread took part in */
+    bd_mutex_lock(r->m);
+    for (;;) {
+        while (r->round == done && !r->stop) bd_cond_wait(r->work, r->m);
+        if (r->stop) break;
+        done = r->round;
+        bd_mutex_unlock(r->m);
+        own_take(r);
+        bd_mutex_lock(r->m);
+        if (--r->busy == 0) bd_cond_signal(r->idle);
+    }
+    bd_mutex_unlock(r->m);
+}
+
+static void own_end(own_run *r)
+{
+    if (r->threads) {
+        bd_mutex_lock(r->m);
+        r->stop = 1;
+        bd_cond_broadcast(r->work);
+        bd_mutex_unlock(r->m);
+        for (int i = 0; i < r->threads; i++) bd_thread_join(r->t[i]);
+    }
+    bd_cond_free(r->work);
+    bd_cond_free(r->idle);
+    bd_mutex_free(r->m);
+    free(r);
+}
+
+/* The files among the entries in batch, of the folder dir. */
+static void own_batch(own_run *r, HANDLE dir, unsigned char *batch)
+{
+    r->n = 0;
+    for (size_t at = 0;;) {
+        FILE_FULL_DIR_INFO *e = (FILE_FULL_DIR_INFO *)(batch + at);
+        DWORD a = e->FileAttributes;
+        int cloud = (a & (BD_RECALL_ON_DATA_ACCESS | BD_RECALL_ON_OPEN | FILE_ATTRIBUTE_OFFLINE)) != 0;
+        int link = (a & FILE_ATTRIBUTE_REPARSE_POINT) && IsReparseTagNameSurrogate(e->EaSize);
+        if (!(a & FILE_ATTRIBUTE_DIRECTORY) && !cloud && !link && r->n < OWN_MAX) r->e[r->n++] = e;
+        if (!e->NextEntryOffset || at + e->NextEntryOffset + sizeof(FILE_FULL_DIR_INFO) > DIR_BATCH) break;
+        at += e->NextEntryOffset;
+    }
+    if (!r->n) return;
+    r->dir = dir;
+    r->next = 0;
+    /* Whether the volume is asked by name is found out by one file, before
+     * the threads; on FAT and exFAT, which do one thing at a time, they
+     * would only make it slower. */
+    while (r->n > OWN_ALONE && !r->name_works && r->next < r->n) own_ask(r, r->e[r->next++]);
+    if (r->n > OWN_ALONE && r->name_works > 0 && !r->tried) {
+        r->tried = 1;
+        r->m = bd_mutex_new();
+        r->work = bd_cond_new();
+        r->idle = bd_cond_new();
+        while (r->m && r->work && r->idle && r->threads < OWN_THREADS && (r->t[r->threads] = bd_thread_start(own_thread, r)) != NULL)
+            r->threads++;
+    }
+    int help = r->n > OWN_ALONE && r->name_works > 0 && r->threads;
+    if (help) {
+        bd_mutex_lock(r->m);
+        r->busy = r->threads;
+        r->round++;
+        bd_cond_broadcast(r->work);
+        bd_mutex_unlock(r->m);
+    }
+    own_take(r);
+    if (help) {
+        bd_mutex_lock(r->m);
+        while (r->busy) bd_cond_wait(r->idle, r->m);
+        bd_mutex_unlock(r->m);
+    }
+}
+
+/* 1 if the volume of the open folder is one whose listings lag behind its
+ * files. A file system not known (one a program makes up, over a network)
+ * is taken at its word: asking may take it long. A share names the file
+ * system of its server. */
+static int listing_lags(HANDLE dir)
+{
+    static const wchar_t *const kinds[] = {L"NTFS", L"ReFS", L"FAT", L"FAT32", L"exFAT", L"CSVFS"};
+    wchar_t fs[MAX_PATH + 1];
+    if (!GetVolumeInformationByHandleW(dir, NULL, 0, NULL, NULL, NULL, fs, MAX_PATH + 1)) return 0;
+    for (size_t i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++)
+        if (_wcsicmp(fs, kinds[i]) == 0) return 1;
+    return 0;
+}
+
 /* Reading one folder. GetFileInformationByHandleEx with FileFullDirectoryInfo
  * gives what FindFirstFileEx gives (it is what FindFirstFileEx with
  * FindExInfoBasic asks the file system for: the attributes, the reparse
  * tag of a reparse point, the size and the times, many entries a call, no
  * file opened) and each entry's ChangeTime too, which a program cannot set
- * back. Where the file system does not answer it (Windows 7, some network
- * and other file systems), the folder is read with FindFirstFileEx, as
- * before, without change times. */
-#define DIR_BATCH (64 * 1024)
+ * back; then each file is asked for its own (own_batch). Where the file
+ * system does not answer it (some network and other file systems), the
+ * folder is read with FindFirstFileEx, without change times. */
 #define DIR_USED_UP ((size_t)-1)
 typedef struct {
     HANDLE dir;  /* the folder opened for listing, or INVALID_HANDLE_VALUE */
@@ -1892,6 +2243,7 @@ typedef struct {
     WIN32_FIND_DATAW fd;
     int find_first; /* fd holds the first entry, not handed out yet */
     int ended;
+    own_run *own; /* its files are asked for their own size and times; NULL: not needed here */
     unsigned char *batch;
     size_t at; /* the next entry in batch, or DIR_USED_UP */
 } dir_reader;
@@ -1907,7 +2259,7 @@ static void dir_close(dir_reader *r)
 
 /* 0, or the Windows error that kept the folder from being opened. folder is
  * the folder, pattern the same with "\*" added. */
-static DWORD dir_open(dir_reader *r, const char *folder, const char *pattern)
+static DWORD dir_open(dir_reader *r, own_run *own, const char *folder, const char *pattern)
 {
     memset(r, 0, sizeof(*r));
     r->dir = r->find = INVALID_HANDLE_VALUE;
@@ -1920,6 +2272,8 @@ static DWORD dir_open(dir_reader *r, const char *folder, const char *pattern)
     free(w);
     if (r->dir != INVALID_HANDLE_VALUE) {
         if (GetFileInformationByHandleEx(r->dir, FileFullDirectoryInfo, r->batch, DIR_BATCH)) {
+            r->own = own && listing_lags(r->dir) ? own : NULL;
+            if (r->own) own_batch(r->own, r->dir, r->batch);
             r->at = 0;
             return 0;
         }
@@ -1978,6 +2332,7 @@ static int dir_next(dir_reader *r, dir_entry *e, DWORD *err)
             *err = x;
             return -1;
         }
+        if (r->own) own_batch(r->own, r->dir, r->batch);
         r->at = 0;
     }
     const FILE_FULL_DIR_INFO *fi = (const FILE_FULL_DIR_INFO *)(r->batch + r->at);
@@ -2004,39 +2359,67 @@ static int dir_next(dir_reader *r, dir_entry *e, DWORD *err)
     return 1;
 }
 
-/* Names in one folder that are not valid Unicode: the first few, shown,
- * and how many. */
+/* The volumes a walk is in: the one that holds its top folder (at ""), and
+ * each it entered through a folder a volume is mounted in (at). */
 typedef struct {
-    char *shown[3];
-    int n;
-} bad_names;
+    struct { char *at; wchar_t volume[VOLUME_NAME_LEN + 1]; } *v;
+    size_t n;
+} walk_volumes;
 
-static void bad_names_report(bad_names *b, const char *folder, bd_walk_err_cb err_cb, void *ctx)
+static int volumes_add(walk_volumes *l, const char *at, const wchar_t *volume)
 {
-    if (b->n && err_cb) {
-        size_t len = 200;
-        for (int i = 0; i < 3 && i < b->n; i++) len += strlen(b->shown[i] ? b->shown[i] : "?") + 4;
-        char *msg = malloc(len);
-        if (msg) {
-            if (b->n == 1)
-                snprintf(msg, len, "the name \"%s\" in this folder is not valid Unicode, so it cannot be read",
-                         b->shown[0] ? b->shown[0] : "?");
-            else {
-                size_t o = (size_t)snprintf(msg, len, "these names in this folder are not valid Unicode, so they cannot be read:");
-                for (int i = 0; i < 3 && i < b->n && o < len; i++)
-                    o += (size_t)snprintf(msg + o, len - o, "%s \"%s\"", i ? "," : "", b->shown[i] ? b->shown[i] : "?");
-                if (o < len) snprintf(msg + o, len - o, " (%d in all)", b->n);
-            }
-            /* Reported against the folder, so the scan treats it as not
-             * read in full and marks nothing in it deleted. */
-            err_cb(ctx, folder, msg);
-            free(msg);
-        } else {
-            err_cb(ctx, folder, "a name in this folder is not valid Unicode and cannot be read");
-        }
+    void *more = realloc(l->v, (l->n + 1) * sizeof(*l->v));
+    char *copy = more ? strdup(at) : NULL;
+    if (more) l->v = more;
+    if (!copy) return -1;
+    l->v[l->n].at = copy;
+    memcpy(l->v[l->n].volume, volume, sizeof(l->v[l->n].volume));
+    l->n++;
+    return 0;
+}
+
+/* 1 if the walk is in that volume where it stands (at rel): the volume is
+ * mounted somewhere inside itself, and going in would never end. */
+static int volumes_in(const walk_volumes *l, const char *rel, const wchar_t *volume)
+{
+    for (size_t i = 0; i < l->n; i++) {
+        size_t n = strlen(l->v[i].at);
+        if (n && !(strncmp(rel, l->v[i].at, n) == 0 && rel[n] == '/')) continue;
+        if (_wcsicmp(l->v[i].volume, volume) == 0) return 1;
     }
-    for (int i = 0; i < 3; i++) free(b->shown[i]);
-    memset(b, 0, sizeof(*b));
+    return 0;
+}
+
+static void volumes_free(walk_volumes *l)
+{
+    for (size_t i = 0; i < l->n; i++) free(l->v[i].at);
+    free(l->v);
+}
+
+/* A folder with the mount point tag, at child_rel under base: 1 if a volume
+ * is mounted there and is to be walked as a folder (noted in l), 0 if it is
+ * a link (a junction, or a volume the walk is in already), -1 out of
+ * memory. */
+static int walk_mounted(walk_volumes *l, const char *base, const char *child_rel)
+{
+    char *full = malloc(strlen(base) + strlen(child_rel) + 2);
+    if (!full) return -1;
+    sprintf(full, "%s\\%s", base, child_rel);
+    wchar_t *w = to_wide(full), volume[VOLUME_NAME_LEN + 1];
+    free(full);
+    if (!w) return -1;
+    int r = mounted_volume(w, volume);
+    free(w);
+    if (!r) return 0;
+    if (l->n == 0) { /* the first: now it matters where the walk began */
+        wchar_t *top = to_wide(base), first[VOLUME_NAME_LEN + 1];
+        if (!top) return -1;
+        volume_holding(top, first);
+        free(top);
+        if (volumes_add(l, "", first) != 0) return -1;
+    }
+    if (volumes_in(l, child_rel, volume)) return 0;
+    return volumes_add(l, child_rel, volume) == 0 ? 1 : -1;
 }
 
 /* Tests only (platform.h): the folder at bd_test_walk_fail stops being read
@@ -2058,8 +2441,11 @@ int bd_walk(const char *root, bd_walk_cb cb, bd_walk_err_cb err_cb, void *ctx)
     while (blen > 3 && (base[blen - 1] == '\\' || base[blen - 1] == '/')) base[--blen] = '\0';
 
     str_stack stack = {0};
+    walk_volumes volumes = {0};
     int stop = 0, rc = 0;
-    if (stack_push(&stack, "") != 0) { free(base); return -1; }
+    nt_calls_get();
+    own_run *own = calloc(1, sizeof(*own));
+    if (!own || stack_push(&stack, "") != 0) { free(own); free(base); return -1; }
 
     while (stack.len > 0 && !stop) {
         char *rel = stack.items[--stack.len];
@@ -2075,7 +2461,7 @@ int bd_walk(const char *root, bd_walk_cb cb, bd_walk_err_cb err_cb, void *ctx)
         folder[strlen(folder) - 2] = '\0';
         if (!folder[0] || (folder[1] == ':' && !folder[2])) strcat(folder, "\\"); /* "C:" is the drive's current folder */
         dir_reader r;
-        DWORD open_err = dir_open(&r, folder, pattern);
+        DWORD open_err = dir_open(&r, own, folder, pattern);
         free(pattern);
         if (open_err) {
             if (err_cb) err_cb(ctx, folder, "cannot open folder");
@@ -2087,8 +2473,6 @@ int bd_walk(const char *root, bd_walk_cb cb, bd_walk_err_cb err_cb, void *ctx)
          * can change it: the folder was not read to the end. */
         DWORD werr = ERROR_SUCCESS;
         int failed = 0, seen = 0;
-        bad_names bad;
-        memset(&bad, 0, sizeof(bad));
         dir_entry e;
         while (!stop) {
             /* A test can make the listing fail after its first entry. */
@@ -2097,17 +2481,15 @@ int bd_walk(const char *root, bd_walk_cb cb, bd_walk_err_cb err_cb, void *ctx)
             if (got < 0) { failed = 1; break; }
             if (got == 0) break;
             if ((e.name_len == 1 && e.name[0] == L'.') || (e.name_len == 2 && e.name[0] == L'.' && e.name[1] == L'.')) continue;
-            char *name = name_utf8(e.name, e.name_len);
-            if (!name) {
-                if (bad.n < 3) bad.shown[bad.n] = name_shown(e.name, e.name_len);
-                bad.n++;
-                continue;
-            }
-            char *child_rel = malloc(rlen + strlen(name) + 2);
+            char *name = utf8_of(e.name, e.name_len);
+            char *child_rel = name ? malloc(rlen + strlen(name) + 2) : NULL;
             if (!child_rel) { free(name); rc = -1; stop = 1; break; }
             sprintf(child_rel, rlen ? "%s/%s" : "%s%s", rel, name);
+            int mounted = e.reparse_tag == IO_REPARSE_TAG_MOUNT_POINT ? walk_mounted(&volumes, base, child_rel) : 0;
+            if (mounted < 0) { free(child_rel); free(name); rc = -1; stop = 1; break; }
+            if (mounted) own->name_works = 0; /* perhaps another file system */
             bd_stat_t st;
-            fill_from_attrs(e.attrs, e.reparse_tag, e.size_hi, e.size_lo, e.mtime, e.btime, &st);
+            fill_from_attrs(e.attrs, e.reparse_tag, mounted, e.size_hi, e.size_lo, e.mtime, e.btime, &st);
             st.ctime_ns = e.ctime_ns;
             int cr = cb(ctx, child_rel, &st);
             if (cr == BD_WALK_SKIP) { /* leave the folder out */ }
@@ -2117,7 +2499,6 @@ int bd_walk(const char *root, bd_walk_cb cb, bd_walk_err_cb err_cb, void *ctx)
             free(name);
         }
         dir_close(&r);
-        bad_names_report(&bad, folder, stop ? NULL : err_cb, ctx);
         if (!stop && failed && err_cb) {
             char msg[80];
             snprintf(msg, sizeof(msg), "the folder could not be read to the end (error %lu)", (unsigned long)werr);
@@ -2128,25 +2509,25 @@ int bd_walk(const char *root, bd_walk_cb cb, bd_walk_err_cb err_cb, void *ctx)
     }
     while (stack.len > 0) free(stack.items[--stack.len]);
     free(stack.items);
+    volumes_free(&volumes);
+    own_end(own);
     free(base);
     return rc;
 }
 
 char *bd_fold_case(const char *s)
 {
-    int wn = MultiByteToWideChar(CP_UTF8, 0, s, -1, NULL, 0);
-    if (wn <= 0) return NULL;
-    wchar_t *w = malloc((size_t)wn * 2 * sizeof(wchar_t));
+    wchar_t *w = wide_text(s);
     if (!w) return NULL;
-    wchar_t *up = w + wn;
-    MultiByteToWideChar(CP_UTF8, 0, s, -1, w, wn);
+    int wn = (int)wcslen(w) + 1;
+    wchar_t *up = malloc((size_t)wn * sizeof(wchar_t));
+    if (!up) { free(w); return NULL; }
     /* Without LCMAP_LINGUISTIC_CASING this is the file system's mapping,
      * one UTF-16 unit for one, so the length stays the same. */
-    if (LCMapStringW(LOCALE_INVARIANT, LCMAP_UPPERCASE, w, wn, up, wn) == 0) { free(w); return NULL; }
-    int n = WideCharToMultiByte(CP_UTF8, 0, up, -1, NULL, 0, NULL, NULL);
-    char *r = n > 0 ? malloc((size_t)n) : NULL;
-    if (r) WideCharToMultiByte(CP_UTF8, 0, up, -1, r, n, NULL, NULL);
+    if (LCMapStringW(LOCALE_INVARIANT, LCMAP_UPPERCASE, w, wn, up, wn) == 0) { free(w); free(up); return NULL; }
+    char *r = to_utf8(up);
     free(w);
+    free(up);
     return r;
 }
 

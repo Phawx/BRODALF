@@ -884,7 +884,7 @@ int bd_walk(const char *root, bd_walk_cb cb, bd_walk_err_cb err_cb, void *ctx)
 
             struct stat sb;
             if (lstat(child_path, &sb) != 0) {
-                if (err_cb) err_cb(ctx, child_path, strerror(errno));
+                if (errno != ENOENT && err_cb) err_cb(ctx, child_path, strerror(errno));
             } else {
                 bd_stat_t st;
                 fill_stat(&sb, &st);
@@ -1174,6 +1174,35 @@ void bd_sleep_ms(int ms)
 int bd_open_was_in_use(void)
 {
     return 0;
+}
+
+void bd_note_read_error(void)
+{
+}
+
+int bd_open_to_write_elsewhere(const char *path)
+{
+#if defined(__linux__) && defined(F_SETLEASE)
+    int fd = open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOFOLLOW);
+    if (fd < 0) return -1;
+    /* A read lease is only given while nobody has the file open to write.
+     * Should a program open it so before the lease is let go, the signal
+     * for that is one that does nothing here. */
+    int r = -1;
+    if (fcntl(fd, F_SETSIG, SIGURG) == 0) {
+        if (fcntl(fd, F_SETLEASE, F_RDLCK) == 0) {
+            fcntl(fd, F_SETLEASE, F_UNLCK);
+            r = 0;
+        } else if (errno == EAGAIN) {
+            r = 1;
+        }
+    }
+    close(fd);
+    return r;
+#else
+    (void)path;
+    return -1;
+#endif
 }
 
 /* ---- Threads ------------------------------------------------------------ */

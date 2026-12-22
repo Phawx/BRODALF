@@ -464,9 +464,6 @@ ENGINE_IGNORE = {
     'or copy it by hand, but BRODALF restores it as usual': 'made in two steps; CL_LONG_PATHS covers it',
     '%lld copies on %s have a full path there of more than 259 characters: File Explorer and some other programs may not '
     'open or copy them by hand, but BRODALF restores them as usual': 'made in two steps; CL_LONG_PATHS covers it',
-    # The start of a list the engine goes on writing (platform_win32.c);
-    # g_core_lines has the whole line.
-    'these names in this folder are not valid Unicode, so they cannot be read:': 'the start of a longer line',
     # Only on Linux, where there is no window app.
     'SMART health is read on Windows': 'Linux only',
     'shadow copies are a Windows feature': 'Linux only',

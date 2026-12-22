@@ -188,7 +188,10 @@ long bd_open_read(bd_opener *o, void *buf, size_t cap)
     if (o->pos == o->len) {
         if (o->done) return 0;
         size_t n = fread(o->cipher, 1, SEAL_CHUNK + SEAL_MAC, o->in);
-        if (ferror(o->in)) return -1;
+        if (ferror(o->in)) {
+            bd_note_read_error();
+            return -1;
+        }
         if (n < SEAL_MAC) return -3; /* truncated */
         size_t plain_len = n - SEAL_MAC;
         int last = plain_len < SEAL_CHUNK;
@@ -259,7 +262,10 @@ long bd_source_read(bd_source *k, void *buf, size_t cap)
 {
     if (k->opener) return bd_open_read(k->opener, buf, cap);
     size_t n = fread(buf, 1, cap, k->file);
-    if (n == 0 && ferror(k->file)) return -1;
+    if (n == 0 && ferror(k->file)) {
+        bd_note_read_error();
+        return -1;
+    }
     return (long)n;
 }
 

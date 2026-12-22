@@ -76,7 +76,9 @@ static const char *SCHEMA_SQL =
     "  gap_from_ms INTEGER, gap_to_ms INTEGER, gap_n INTEGER NOT NULL DEFAULT 0,"
     "  gone_mark INTEGER,"              /* which deletions are newer than a mark (BD_SQL_GONE_MARK; nodes_gone_mark) */
     "  gone_held_ms INTEGER,"           /* found deleted in a mass change not yet accepted (bd_mass_change_hold) */
-    "  UNIQUE(source_id, rel_path));"
+    /* A file and a folder that had one name, one after the other, have a
+     * row each: at most one of them is not deleted. */
+    "  UNIQUE(source_id, rel_path, is_dir));"
     "CREATE INDEX IF NOT EXISTS nodes_parent ON nodes(source_id, parent_id);"
     /* For the foreign key on parent_id: each row dropped looks for the rows
      * in it, by this alone; without it a scan after a folder of 20,000
@@ -732,6 +734,41 @@ static void image_not_wal(unsigned char *image, sqlite3_int64 len)
 #define WORK_PRAGMAS "PRAGMA journal_mode=WAL; PRAGMA synchronous=OFF;"
 #define WORK_CACHE " PRAGMA cache_size=-65536;"
 
+/* Before 0.28.0 a path had one row, whatever was there: a file whose name a
+ * folder took later was the parent of what is in that folder, and dropped
+ * the lot when it was found moved. Now a file and a folder have a row each
+ * (nodes' UNIQUE, which only a new table can have), and such a folder gets
+ * its own. 0, or -1. */
+static int split_file_and_folder(bd_catalog *cat)
+{
+    sqlite3_stmt *q;
+    char *sql = NULL;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT 'CREATE TABLE nodes_new'||replace(substr(sql, instr(sql,'(')), 'UNIQUE(source_id, rel_path)',"
+                           " 'UNIQUE(source_id, rel_path, is_dir)') FROM main.sqlite_schema WHERE type='table' AND name='nodes'"
+                           " AND instr(sql, 'UNIQUE(source_id, rel_path)')>0", -1, &q, NULL) != SQLITE_OK)
+        return -1;
+    if (sqlite3_step(q) == SQLITE_ROW) sql = bd_strdup((const char *)sqlite3_column_text(q, 0));
+    sqlite3_finalize(q);
+    if (!sql) return 0;
+    int rc = bd_exec(cat, "PRAGMA foreign_keys=OFF; PRAGMA legacy_alter_table=ON; BEGIN") == 0 && bd_exec(cat, sql) == 0 &&
+             /* Its indexes and triggers go with the old one, and are made again below. */
+             bd_exec(cat, "INSERT INTO nodes_new SELECT * FROM nodes; DROP TABLE nodes; ALTER TABLE nodes_new RENAME TO nodes;"
+                          "CREATE INDEX nodes_parent ON nodes(source_id, parent_id); CREATE INDEX nodes_in ON nodes(parent_id);"
+                          "INSERT INTO nodes(source_id, parent_id, rel_path, name, is_dir, last_seen_ms) SELECT f.source_id, f.parent_id,"
+                          " f.rel_path, f.name, 1, f.last_seen_ms FROM nodes f WHERE f.is_dir=0"
+                          " AND EXISTS(SELECT 1 FROM nodes c WHERE c.parent_id=f.id);"
+                          "UPDATE nodes SET parent_id=(SELECT d.id FROM nodes d JOIN nodes f ON f.id=nodes.parent_id WHERE d.is_dir=1"
+                          " AND d.source_id=f.source_id AND d.rel_path=f.rel_path)"
+                          " WHERE parent_id IN (SELECT id FROM nodes WHERE is_dir=0); COMMIT") == 0
+                 ? 0
+                 : -1;
+    if (rc != 0) bd_exec(cat, "ROLLBACK");
+    if (bd_exec(cat, "PRAGMA legacy_alter_table=OFF; PRAGMA foreign_keys=ON") != 0) rc = -1;
+    free(sql);
+    return rc;
+}
+
 /* Open the working database: the working copy in the temp folder, or, when
  * image is set, that unpacked database in memory (SQLite takes it over,
  * also when this fails). */
@@ -767,6 +804,7 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
      * as saved once it is open. */
     int cookie = schema_cookie(cat);
     if (bd_exec(cat, SCHEMA_SQL) != 0) return bd_fail_db(cat, "cannot create catalog tables");
+    if (split_file_and_folder(cat) != 0) return bd_fail_db(cat, "cannot upgrade catalog");
     /* Schema 1 catalogs have no media.encrypted column. */
     sqlite3_stmt *probe;
     if (sqlite3_prepare_v2(cat->db, "SELECT encrypted FROM media LIMIT 0", -1, &probe, NULL) == SQLITE_OK)
@@ -1047,9 +1085,13 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
                      " is_dir INTEGER, source_id INTEGER, path_key TEXT, own INTEGER, line TEXT, rel_path TEXT);"
                      "CREATE INDEX IF NOT EXISTS temp.left_out_was_i ON left_out_was(ident);"
                      "CREATE TEMP TABLE IF NOT EXISTS left_out_now(path_key TEXT PRIMARY KEY);"
-                     /* During a scan: files it added and files it marked deleted. */
-                     "CREATE TEMP TABLE IF NOT EXISTS scan_new(node_id INTEGER PRIMARY KEY);"
-                     "CREATE TEMP TABLE IF NOT EXISTS scan_gone(node_id INTEGER PRIMARY KEY);"
+                     /* During a scan: files it added and files it marked deleted;
+                      * before 1: a stopped scan before it did, so it does not
+                      * count them. */
+                     "CREATE TEMP TABLE IF NOT EXISTS scan_new(node_id INTEGER PRIMARY KEY, before INTEGER NOT NULL DEFAULT 0);"
+                     "CREATE TEMP TABLE IF NOT EXISTS scan_gone(node_id INTEGER PRIMARY KEY, before INTEGER NOT NULL DEFAULT 0);"
+                     /* ... and files where it found a folder of the same name. */
+                     "CREATE TEMP TABLE IF NOT EXISTS scan_kind(node_id INTEGER PRIMARY KEY);"
                      /* Found by this scan and as it was: its row is not written. */
                      "CREATE TEMP TABLE IF NOT EXISTS scan_seen(node_id INTEGER PRIMARY KEY);"
                      /* During one root's scan: its files found online-only. */
@@ -1059,9 +1101,14 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
                      " PRIMARY KEY(hash, size)) WITHOUT ROWID;"
                      /* Working tables for finding moved files after a scan. */
                      "CREATE TEMP TABLE IF NOT EXISTS mv_gone(node_id INTEGER PRIMARY KEY, hash TEXT NOT NULL, size INTEGER NOT NULL);"
-                     "CREATE TEMP TABLE IF NOT EXISTS mv_new(node_id INTEGER PRIMARY KEY, hash TEXT NOT NULL, size INTEGER NOT NULL);"
+                     /* tail: the path in its root from its end to its start
+                      * (bd_reversed), so that the files with the same contents
+                      * under one name, or one folder and name, are found by the
+                      * index among thousands alike. */
+                     "CREATE TEMP TABLE IF NOT EXISTS mv_new(node_id INTEGER PRIMARY KEY, hash TEXT NOT NULL, size INTEGER NOT NULL,"
+                     " tail BLOB NOT NULL);"
                      "CREATE INDEX IF NOT EXISTS temp.mv_gone_h ON mv_gone(hash, size);"
-                     "CREATE INDEX IF NOT EXISTS temp.mv_new_h ON mv_new(hash, size);"
+                     "CREATE INDEX IF NOT EXISTS temp.mv_new_h ON mv_new(hash, size, tail);"
                      "CREATE TEMP TABLE IF NOT EXISTS mv_dirs(node_id INTEGER PRIMARY KEY);"
                      "CREATE TEMP TABLE IF NOT EXISTS mv_pair(from_id INTEGER PRIMARY KEY, to_id INTEGER NOT NULL UNIQUE);"
                      /* During a scan: roots pointed one folder up or down with

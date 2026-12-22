@@ -669,6 +669,32 @@ msgstr "Movido o renombrado; sus copias se conservan: %ls"
 #: gui/main.c:4127
 #, c-format
 msgid ""
+"A program is writing to it, so its new contents count as a change, not as damage: %ls"
+msgstr ""
+"Un programa está escribiendo en él, así que su contenido nuevo cuenta como un cambio, no como un daño: %ls"
+
+#: gui/main.c:4127
+msgid ""
+"Stopped while moved files were matched with where they were. The next scan does that."
+msgstr ""
+"Se detuvo mientras se buscaba dónde estaban antes los archivos movidos. Lo hará el próximo análisis."
+
+#: gui/main.c:4127
+msgid ""
+"Moved files could not be matched with where they were, so they count as new and are copied again. Please report this."
+msgstr ""
+"No se pudo saber dónde estaban antes los archivos movidos, así que cuentan como nuevos y se copian otra vez. Avísenos de este error."
+
+#: gui/main.c:4127
+#, c-format
+msgid ""
+"%ls holds %ls files, and the database could not take in all of them. Nothing of this scan was kept. Please report this."
+msgstr ""
+"%ls contiene %ls archivos y la base de datos no pudo incluirlos todos. No se guardó nada de este análisis. Avísenos de este error."
+
+#: gui/main.c:4127
+#, c-format
+msgid ""
 "A file is a folder now: %ls. The file is kept as a deleted file, with its copies."
 msgstr ""
 "Un archivo es ahora una carpeta: %ls. El archivo se conserva como archivo eliminado, con sus copias."
@@ -3499,11 +3525,6 @@ msgstr ""
 msgid "the folder could not be opened"
 msgstr "no se pudo abrir la carpeta"
 
-#: gui/main.c:5156
-msgid "a name in this folder is not valid Unicode, so it cannot be read"
-msgstr ""
-"un nombre de esta carpeta no es Unicode válido, así que no se puede leer"
-
 #: gui/main.c:5160
 #, c-format
 msgid ""
@@ -3591,20 +3612,6 @@ msgstr "no se ha podido escribir %ls"
 #, c-format
 msgid "could not move %ls to %ls"
 msgstr "no se ha podido mover %ls a %ls"
-
-#: gui/main.c:5185
-#, c-format
-msgid ""
-"the name \"%ls\" in this folder is not valid Unicode, so it cannot be read. Rename it to back it up"
-msgstr ""
-"el nombre \"%ls\" de esta carpeta no es Unicode válido, así que no se puede leer. Cámbiale el nombre para hacer copia de él"
-
-#: gui/main.c:5187
-#, c-format
-msgid ""
-"these names in this folder are not valid Unicode, so they cannot be read: %ls (%ls in all). Rename them to back them up"
-msgstr ""
-"estos nombres de esta carpeta no son Unicode válido, así que no se pueden leer: %ls (%ls en total). Cámbiales el nombre para hacer copia de ellos"
 
 #: gui/main.c:5188
 #, c-format

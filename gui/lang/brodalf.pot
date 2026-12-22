@@ -617,6 +617,28 @@ msgstr ""
 #: gui/main.c:4127
 #, c-format
 msgid ""
+"A program is writing to it, so its new contents count as a change, not as damage: %ls"
+msgstr ""
+
+#: gui/main.c:4127
+msgid ""
+"Stopped while moved files were matched with where they were. The next scan does that."
+msgstr ""
+
+#: gui/main.c:4127
+msgid ""
+"Moved files could not be matched with where they were, so they count as new and are copied again. Please report this."
+msgstr ""
+
+#: gui/main.c:4127
+#, c-format
+msgid ""
+"%ls holds %ls files, and the database could not take in all of them. Nothing of this scan was kept. Please report this."
+msgstr ""
+
+#: gui/main.c:4127
+#, c-format
+msgid ""
 "A file is a folder now: %ls. The file is kept as a deleted file, with its copies."
 msgstr ""
 
@@ -3130,10 +3152,6 @@ msgstr ""
 msgid "the folder could not be opened"
 msgstr ""
 
-#: gui/main.c:5156
-msgid "a name in this folder is not valid Unicode, so it cannot be read"
-msgstr ""
-
 #: gui/main.c:5160
 #, c-format
 msgid ""
@@ -3213,18 +3231,6 @@ msgstr ""
 #: gui/main.c:5183
 #, c-format
 msgid "could not move %ls to %ls"
-msgstr ""
-
-#: gui/main.c:5185
-#, c-format
-msgid ""
-"the name \"%ls\" in this folder is not valid Unicode, so it cannot be read. Rename it to back it up"
-msgstr ""
-
-#: gui/main.c:5187
-#, c-format
-msgid ""
-"these names in this folder are not valid Unicode, so they cannot be read: %ls (%ls in all). Rename them to back them up"
 msgstr ""
 
 #: gui/main.c:5188

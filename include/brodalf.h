@@ -782,6 +782,13 @@ bd_status bd_skip_rules_remove(bd_catalog *cat, int64_t node_id);
  * bd_combining_class: the canonical combining class of a code point (0 for
  * a letter, more for a mark that goes with the letter before it). */
 char *bd_nfd(const char *s);
+#ifdef _WIN32
+/* Text as Windows takes it and back, malloc'd. Use these for paths: Windows
+ * allows a name with half an emoji in it (a surrogate alone), which its own
+ * conversions replace by another character, and the file is not found. */
+wchar_t *bd_wide(const char *utf8);
+char *bd_utf8(const wchar_t *w);
+#endif
 int bd_combining_class(unsigned cp);
 int bd_same_name(const char *a, const char *b);
 
@@ -2635,7 +2642,8 @@ bd_status bd_list_children(bd_catalog *cat, int64_t source_id, int64_t parent_no
 
 /* Found also when typed in other letter case where names ignore it
  * (Windows), or in another Unicode form (Café typed, Cafe + U+0301 kept),
- * when one file or folder fits. */
+ * when one file or folder fits. Of a file and a folder that had the name
+ * one after the other, the file. */
 bd_status bd_find_node(bd_catalog *cat, int64_t source_id, const char *rel_path, int64_t *out_node_id);
 /* rel_path as the catalog spells it (bd_find_node's matching); NULL if no
  * one file or folder fits. malloc'd. */

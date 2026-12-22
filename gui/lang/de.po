@@ -3546,6 +3546,10 @@ msgstr ""
 msgid "the folder could not be opened"
 msgstr "der Ordner konnte nicht geöffnet werden"
 
+#: gui/main.c:5154
+msgid "the disk mounted in this folder is not plugged in, or cannot be read"
+msgstr "der in diesem Ordner eingebundene Datenträger ist nicht angeschlossen oder nicht lesbar"
+
 #: gui/main.c:5160
 #, c-format
 msgid ""
@@ -6522,13 +6526,13 @@ msgstr "Nicht angesehen"
 #: gui/main.c:11265
 #, c-format
 msgid ""
-"%lld folder: the last scan could not look into it, so what is new or changed there is not known, and not backed up. Give BRODALF permission to open it, then scan again."
+"%lld folder: the last scan could not look into it, so what is new or changed there is not known, and not backed up. Give BRODALF permission to open it (or plug in the disk mounted there), then scan again."
 msgid_plural ""
-"%lld folders: the last scan could not look into them, so what is new or changed there is not known, and not backed up. Give BRODALF permission to open them, then scan again."
+"%lld folders: the last scan could not look into them, so what is new or changed there is not known, and not backed up. Give BRODALF permission to open them (or plug in the disks mounted there), then scan again."
 msgstr[0] ""
-"%lld Ordner: Der letzte Scan konnte nicht hineinsehen, daher ist nicht bekannt, was dort neu oder geändert ist, und es ist nicht gesichert. Geben Sie BRODALF die Berechtigung, ihn zu öffnen, und scannen Sie dann erneut."
+"%lld Ordner: Der letzte Scan konnte nicht hineinsehen, daher ist nicht bekannt, was dort neu oder geändert ist, und es ist nicht gesichert. Geben Sie BRODALF die Berechtigung, ihn zu öffnen (oder schließen Sie den dort eingebundenen Datenträger an), und scannen Sie dann erneut."
 msgstr[1] ""
-"%lld Ordner: Der letzte Scan konnte nicht hineinsehen, daher ist nicht bekannt, was dort neu oder geändert ist, und es ist nicht gesichert. Geben Sie BRODALF die Berechtigung, sie zu öffnen, und scannen Sie dann erneut."
+"%lld Ordner: Der letzte Scan konnte nicht hineinsehen, daher ist nicht bekannt, was dort neu oder geändert ist, und es ist nicht gesichert. Geben Sie BRODALF die Berechtigung, sie zu öffnen (oder schließen Sie die dort eingebundenen Datenträger an), und scannen Sie dann erneut."
 
 #: gui/main.c:11273
 msgid "Stopped on"
@@ -16665,13 +16669,13 @@ msgstr[1] ""
 
 #: gui/main.c:29222
 msgid ""
-"What is new or changed in it is not known, so it is not backed up. Give BRODALF permission to open it, then scan again. Every other file has its copies."
+"What is new or changed in it is not known, so it is not backed up. Give BRODALF permission to open it (or plug in the disk mounted there), then scan again. Every other file has its copies."
 msgid_plural ""
-"What is new or changed in them is not known, so it is not backed up. Give BRODALF permission to open them, then scan again. Every other file has its copies."
+"What is new or changed in them is not known, so it is not backed up. Give BRODALF permission to open them (or plug in the disks mounted there), then scan again. Every other file has its copies."
 msgstr[0] ""
-"Was darin neu oder geändert ist, ist nicht bekannt und wird daher nicht gesichert. Erteilen Sie BRODALF die Berechtigung, ihn zu öffnen, und scannen Sie dann erneut. Jede andere Datei hat ihre Kopien."
+"Was darin neu oder geändert ist, ist nicht bekannt und wird daher nicht gesichert. Erteilen Sie BRODALF die Berechtigung, ihn zu öffnen (oder schließen Sie den dort eingebundenen Datenträger an), und scannen Sie dann erneut. Jede andere Datei hat ihre Kopien."
 msgstr[1] ""
-"Was darin neu oder geändert ist, ist nicht bekannt und wird daher nicht gesichert. Erteilen Sie BRODALF die Berechtigung, sie zu öffnen, und scannen Sie dann erneut. Jede andere Datei hat ihre Kopien."
+"Was darin neu oder geändert ist, ist nicht bekannt und wird daher nicht gesichert. Erteilen Sie BRODALF die Berechtigung, sie zu öffnen (oder schließen Sie die dort eingebundenen Datenträger an), und scannen Sie dann erneut. Jede andere Datei hat ihre Kopien."
 
 #: gui/main.c:29237
 msgid ""

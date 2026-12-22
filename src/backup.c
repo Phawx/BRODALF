@@ -1712,6 +1712,9 @@ static int damaged_on_pc(bd_catalog *cat, const backup_item *it, const char *pat
     /* On Windows bd_stat does not give it. */
     int64_t now = bd_test_no_change_time ? 0 : st.ctime_ns ? st.ctime_ns : bd_change_time(path);
     if (kept < 0 || (kept && now && kept != now)) return 0;
+    /* A program that has it open to write may have changed it with the date
+     * to follow. */
+    if (bd_open_to_write_elsewhere(path) == 1) return 0;
     char again[BD_HASH_HEX_LEN + 1];
     if (bd_hash_file(path, NULL, again, NULL) != 0 || strcmp(again, hash) != 0) return 0;
     if (sqlite3_prepare_v2(cat->db, "INSERT INTO damaged_files(node_id, version_id, found_hash, found_ms) VALUES(?1,?2,?3,?4)"

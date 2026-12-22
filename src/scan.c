@@ -5816,8 +5816,10 @@ static void reversed_fn(sqlite3_context *ctx, int argc, sqlite3_value **argv)
  * it is quick and what it finds is lost to the next scan otherwise; then it
  * stops too (moves_left). */
 #define MATCH_ON_MS 2000
+int bd_test_stop_matching = 0;
 static int match_stopped(bd_catalog *cat, int64_t began_ms)
 {
+    if (bd_test_stop_matching) return 1;
     return bd_cancelled(cat) && bd_now_ms() - began_ms > MATCH_ON_MS;
 }
 
@@ -6023,7 +6025,7 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
                      " AND NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id);") != 0)
         return bd_fail_db(cat, "find moved files");
     sqlite3_stmt *q = NULL, *get = NULL, *dv = NULL, *mv = NULL, *setb = NULL, *dirs = NULL, *drop = NULL, *dmg = NULL,
-                 *names = NULL;
+                 *names = NULL, *mark[2] = {NULL, NULL};
     bd_status s = BD_OK;
     /* A root pointed one folder up or down: each of its files is at the
      * path that says, also one of several with the same contents, or an
@@ -6064,6 +6066,23 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
         s = bd_fail_db(cat, "find moved files");
         goto done;
     }
+    /* mark: the statement for each kind of mark there is any of. */
+    for (int t = 0; t < 2; t++) {
+        static const char *const any[] = {"SELECT 1 FROM stars LIMIT 1", "SELECT 1 FROM encrypt_paths LIMIT 1"};
+        static const char *const move[] = {
+            "UPDATE OR IGNORE stars SET source_id=(SELECT source_id FROM nodes WHERE id=?1),"
+            " rel_path=(SELECT rel_path FROM nodes WHERE id=?1) WHERE source_id=?2 AND rel_path=?3",
+            "UPDATE OR IGNORE encrypt_paths SET source_id=(SELECT source_id FROM nodes WHERE id=?1),"
+            " rel_path=(SELECT rel_path FROM nodes WHERE id=?1) WHERE source_id=?2 AND rel_path=?3",
+        };
+        sqlite3_stmt *a = NULL;
+        int none = sqlite3_prepare_v2(cat->db, any[t], -1, &a, NULL) == SQLITE_OK && sqlite3_step(a) == SQLITE_DONE;
+        sqlite3_finalize(a);
+        if (!none && sqlite3_prepare_v2(cat->db, move[t], -1, &mark[t], NULL) != SQLITE_OK) {
+            s = bd_fail_db(cat, "find moved files");
+            goto done;
+        }
+    }
     typedef struct { int64_t to, from; int to_before, from_before; } pair;
     moved_list said = {NULL, 0, 0};
     mv_pairs went = {NULL, 0, 0};
@@ -6101,22 +6120,17 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
         if (sqlite3_step(get) == SQLITE_ROW) {
             to_path = bd_strdup((const char *)sqlite3_column_text(get, 1));
             pairs_add(&went, from_source, from_rel, sqlite3_column_int64(get, 3), (const char *)sqlite3_column_text(get, 4));
-            if (went.n && from_rel) went.v[went.n - 1].enc = was_encrypted(cat, from_source, from_rel);
+            if (went.n && from_rel && mark[1]) went.v[went.n - 1].enc = was_encrypted(cat, from_source, from_rel);
         }
         sqlite3_reset(get);
         /* A star or an encrypt mark on the file itself moves with it. */
         for (int t = 0; t < 2 && from_rel; t++) {
-            sqlite3_stmt *mk;
-            const char *sql = t == 0 ? "UPDATE OR IGNORE stars SET source_id=(SELECT source_id FROM nodes WHERE id=?1),"
-                                       " rel_path=(SELECT rel_path FROM nodes WHERE id=?1) WHERE source_id=?2 AND rel_path=?3"
-                                     : "UPDATE OR IGNORE encrypt_paths SET source_id=(SELECT source_id FROM nodes WHERE id=?1),"
-                                       " rel_path=(SELECT rel_path FROM nodes WHERE id=?1) WHERE source_id=?2 AND rel_path=?3";
-            if (sqlite3_prepare_v2(cat->db, sql, -1, &mk, NULL) != SQLITE_OK) continue;
-            sqlite3_bind_int64(mk, 1, pairs[i].to);
-            sqlite3_bind_int64(mk, 2, from_source);
-            sqlite3_bind_text(mk, 3, from_rel, -1, SQLITE_STATIC);
-            sqlite3_step(mk);
-            sqlite3_finalize(mk);
+            if (!mark[t]) continue; /* there are none */
+            sqlite3_reset(mark[t]);
+            sqlite3_bind_int64(mark[t], 1, pairs[i].to);
+            sqlite3_bind_int64(mark[t], 2, from_source);
+            sqlite3_bind_text(mark[t], 3, from_rel, -1, SQLITE_TRANSIENT);
+            sqlite3_step(mark[t]);
         }
         free(from_rel);
         /* The new entry's one version (just read, never copied) gives way
@@ -6176,7 +6190,7 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
         follow_skip_lines(cat, &went, stats, log, log_ctx);
         /* A file moved into a folder set to be encrypted, or out of one
          * (U203): its copies so far are as they were. */
-        for (size_t i = 0; i < went.n; i++) {
+        for (size_t i = 0; i < went.n && mark[1]; i++) {
             int enc = bd_encrypt_marked(cat, went.v[i].ts, went.v[i].tr) != 0;
             if (enc == went.v[i].enc) continue;
             char *name = mark_name(cat, went.v[i].ts, went.v[i].tr);
@@ -6223,6 +6237,8 @@ done:
     sqlite3_finalize(drop);
     sqlite3_finalize(dmg);
     sqlite3_finalize(names);
+    sqlite3_finalize(mark[0]);
+    sqlite3_finalize(mark[1]);
     return s;
 }
 

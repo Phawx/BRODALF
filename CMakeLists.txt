@@ -220,6 +220,11 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(test_fixes_026i PRIVATE brodalf_core)
     target_include_directories(test_fixes_026i PRIVATE src)
     add_test(NAME fixes_026i COMMAND test_fixes_026i)
+    # Files as they are: open, locked, damaged, moved, a folder in a file's place.
+    add_executable(test_r1_e1 tests/test_r1_e1.c)
+    target_link_libraries(test_r1_e1 PRIVATE brodalf_core)
+    target_include_directories(test_r1_e1 PRIVATE src)
+    add_test(NAME r1_e1 COMMAND test_r1_e1)
     add_executable(test_flow_016 tests/test_flow_016.c)
     target_link_libraries(test_flow_016 PRIVATE brodalf_core)
     target_include_directories(test_flow_016 PRIVATE src)
@@ -595,6 +600,10 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME gui_text_026f
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_026f.py ${CMAKE_CURRENT_SOURCE_DIR}
                              ${CMAKE_C_COMPILER})
+            # A folder in a file's place, and moved files matched quickly.
+            add_test(NAME r1_e1_cli
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r1_e1_cli.py
+                             $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/r1-e1-cli)
             # Helper g of the second fix round for 0.26.0: scanning, backing
             # up, restoring and the drive test.
             add_test(NAME cli_fixes_026g

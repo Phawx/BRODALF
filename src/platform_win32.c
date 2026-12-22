@@ -2026,11 +2026,11 @@ typedef struct {
  * its own.
  *
  * NtQueryInformationByName with FileStatInformation (Windows 10 1709) does
- * that in one call, with no handle: 5 microseconds a file on NTFS, 0.25
- * seconds for 50,000. FAT and exFAT do not know it; there, and for a file
- * with a reparse point (a cloud file), the file is opened for its
- * attributes alone, which reads nothing of it, breaks no other program's
- * lock and downloads nothing: 9 to 12 microseconds. */
+ * that on NTFS and ReFS with no handle: 5 microseconds a file, 0.25 seconds
+ * for 50,000. NtQueryFullAttributesFile, which GetFileAttributesEx calls,
+ * does it on every file system: 7 to 10 microseconds. Neither reads
+ * anything of the file, breaks another program's lock or downloads a cloud
+ * file. A share is asked over the network, a few files at a time. */
 typedef struct {
     USHORT length, capacity; /* bytes */
     const wchar_t *text;
@@ -2048,15 +2048,16 @@ typedef struct {
     ACCESS_MASK access;
 } nt_stat; /* FILE_STAT_INFORMATION */
 #define NT_FILE_STAT_INFORMATION 68
+typedef struct {
+    LARGE_INTEGER created, accessed, written, changed, allocated, size;
+    ULONG attrs;
+} nt_attrs; /* FILE_NETWORK_OPEN_INFORMATION */
 typedef LONG (WINAPI *by_name_fn)(const nt_object *, bd_io_status *, void *, ULONG, int);
-typedef LONG (WINAPI *open_file_fn)(HANDLE *, ACCESS_MASK, const nt_object *, bd_io_status *, ULONG, ULONG);
-#define NT_SYNCHRONOUS 0x00000020       /* FILE_SYNCHRONOUS_IO_NONALERT */
-#define NT_BACKUP_INTENT 0x00004000     /* FILE_OPEN_FOR_BACKUP_INTENT */
-#define NT_THE_REPARSE_POINT 0x00200000 /* FILE_OPEN_REPARSE_POINT */
+typedef LONG (WINAPI *full_attrs_fn)(const nt_object *, nt_attrs *);
 
 static struct {
     by_name_fn by_name;
-    open_file_fn open_file;
+    full_attrs_fn full_attrs;
     volatile LONG looked;
 } nt_calls;
 
@@ -2065,25 +2066,50 @@ static void nt_calls_get(void)
     if (nt_calls.looked) return;
     HMODULE nt = GetModuleHandleW(L"ntdll.dll");
     nt_calls.by_name = nt ? (by_name_fn)(void (*)(void))GetProcAddress(nt, "NtQueryInformationByName") : NULL;
-    nt_calls.open_file = nt ? (open_file_fn)(void (*)(void))GetProcAddress(nt, "NtOpenFile") : NULL;
+    nt_calls.full_attrs = nt ? (full_attrs_fn)(void (*)(void))GetProcAddress(nt, "NtQueryFullAttributesFile") : NULL;
     InterlockedExchange(&nt_calls.looked, 1);
+}
+
+/* What a folder's listing is worth, by the volume it is on. */
+typedef enum {
+    LISTING_TRUE,  /* as good as the files say, or not known: taken at its word */
+    LISTING_NTFS,  /* NTFS, ReFS: lags; the files are asked by name */
+    LISTING_FAT,   /* FAT, exFAT: lags; no change times */
+    LISTING_SHARE, /* a Windows PC's share of such a volume: lags */
+} listing_kind;
+
+/* A file system not known (one a program makes up, over a network) is taken
+ * at its word: asking may take it long. So is a NAS's share, which calls
+ * itself NTFS too: its listings are made from the files. What tells it from
+ * a Windows PC's is that it does not claim hard links. */
+static listing_kind listing_of(HANDLE dir)
+{
+    wchar_t fs[MAX_PATH + 1];
+    DWORD flags = 0;
+    if (!GetVolumeInformationByHandleW(dir, NULL, 0, NULL, NULL, &flags, fs, MAX_PATH + 1)) return LISTING_TRUE;
+    FILE_REMOTE_PROTOCOL_INFO ri;
+    int remote = GetFileInformationByHandleEx(dir, FileRemoteProtocolInfo, &ri, sizeof(ri)) != 0;
+    if (_wcsicmp(fs, L"NTFS") == 0 || _wcsicmp(fs, L"ReFS") == 0 || _wcsicmp(fs, L"CSVFS") == 0)
+        return !remote ? LISTING_NTFS : (flags & FILE_SUPPORTS_HARD_LINKS) ? LISTING_SHARE : LISTING_TRUE;
+    if (!remote && (_wcsicmp(fs, L"FAT") == 0 || _wcsicmp(fs, L"FAT32") == 0 || _wcsicmp(fs, L"exFAT") == 0)) return LISTING_FAT;
+    return LISTING_TRUE;
 }
 
 /* Entries of a listing whose files are asked, several at a time by a few
  * threads (own_run): the disk may have to read each file's record, and a
  * share is asked over the network. */
 #define DIR_BATCH (64 * 1024)
-enum { OWN_THREADS = 3, OWN_TAKE = 8, OWN_ALONE = 32, OWN_MAX = DIR_BATCH / sizeof(FILE_FULL_DIR_INFO) + 1 };
+enum { OWN_THREADS = 3, OWN_THREADS_SHARE = 7, OWN_TAKE = 8, OWN_ALONE = 32, OWN_MAX = DIR_BATCH / sizeof(FILE_FULL_DIR_INFO) + 1 };
 typedef struct {
     HANDLE dir;
-    volatile LONG name_works; /* 0 not known, 1 yes, -1 no: open the files */
+    listing_kind kind;
     FILE_FULL_DIR_INFO *e[OWN_MAX];
     LONG n;
     volatile LONG next;
     /* The threads, started with the first big folder. */
     bd_mutex *m;
     bd_cond *work, *idle;
-    bd_thread *t[OWN_THREADS];
+    bd_thread *t[OWN_THREADS_SHARE];
     int threads, tried, busy, round, stop;
 } own_run;
 
@@ -2094,12 +2120,10 @@ static void own_ask(own_run *r, FILE_FULL_DIR_INFO *e)
 {
     nt_name name = {(USHORT)e->FileNameLength, (USHORT)e->FileNameLength, e->FileName};
     nt_object o = {sizeof(o), r->dir, &name, 0, NULL, NULL};
-    bd_io_status io;
-    if (!(e->FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && nt_calls.by_name && r->name_works >= 0) {
+    if (r->kind == LISTING_NTFS && nt_calls.by_name && !(e->FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
+        bd_io_status io;
         nt_stat st;
-        LONG rc = nt_calls.by_name(&o, &io, &st, sizeof(st), NT_FILE_STAT_INFORMATION);
-        if (rc >= 0) {
-            if (!r->name_works) InterlockedExchange(&r->name_works, 1);
+        if (nt_calls.by_name(&o, &io, &st, sizeof(st), NT_FILE_STAT_INFORMATION) >= 0) {
             if (st.attrs & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) return; /* another one since */
             e->EndOfFile = st.size;
             e->LastWriteTime = st.written;
@@ -2109,24 +2133,15 @@ static void own_ask(own_run *r, FILE_FULL_DIR_INFO *e)
             return;
         }
     }
-    HANDLE h;
-    if (!nt_calls.open_file ||
-        nt_calls.open_file(&h, FILE_READ_ATTRIBUTES | SYNCHRONIZE, &o, &io, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                           NT_SYNCHRONOUS | NT_BACKUP_INTENT | NT_THE_REPARSE_POINT) < 0)
+    nt_attrs a;
+    if (!nt_calls.full_attrs || nt_calls.full_attrs(&o, &a) < 0 || (a.attrs & FILE_ATTRIBUTE_DIRECTORY) ||
+        ((a.attrs ^ e->FileAttributes) & FILE_ATTRIBUTE_REPARSE_POINT))
         return;
-    FILE_BASIC_INFO bi;
-    FILE_STANDARD_INFO si;
-    if (GetFileInformationByHandleEx(h, FileBasicInfo, &bi, sizeof(bi)) &&
-        GetFileInformationByHandleEx(h, FileStandardInfo, &si, sizeof(si)) && !si.Directory) {
-        e->EndOfFile = si.EndOfFile;
-        e->LastWriteTime = bi.LastWriteTime;
-        e->CreationTime = bi.CreationTime;
-        e->ChangeTime = bi.ChangeTime;
-    }
-    CloseHandle(h);
-    /* The file could be opened and not asked by name: so it is for the
-     * others here. */
-    if (!(e->FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && !r->name_works) InterlockedCompareExchange(&r->name_works, -1, 0);
+    e->EndOfFile = a.size;
+    e->LastWriteTime = a.written;
+    e->CreationTime = a.created;
+    if (r->kind != LISTING_FAT) e->ChangeTime = a.changed; /* FAT and exFAT keep none, and make one up here */
+    e->FileAttributes = a.attrs;
 }
 
 static void own_take(own_run *r)
@@ -2170,7 +2185,8 @@ static void own_end(own_run *r)
     free(r);
 }
 
-/* The files among the entries in batch, of the folder dir. */
+/* The files among the entries in batch, of the folder dir, on a volume of
+ * r->kind. */
 static void own_batch(own_run *r, HANDLE dir, unsigned char *batch)
 {
     r->n = 0;
@@ -2186,19 +2202,19 @@ static void own_batch(own_run *r, HANDLE dir, unsigned char *batch)
     if (!r->n) return;
     r->dir = dir;
     r->next = 0;
-    /* Whether the volume is asked by name is found out by one file, before
-     * the threads; on FAT and exFAT, which do one thing at a time, they
-     * would only make it slower. */
-    while (r->n > OWN_ALONE && !r->name_works && r->next < r->n) own_ask(r, r->e[r->next++]);
-    if (r->n > OWN_ALONE && r->name_works > 0 && !r->tried) {
+    /* FAT and exFAT do one thing at a time: threads would only make it
+     * slower. */
+    int help = r->n > OWN_ALONE && r->kind != LISTING_FAT;
+    if (help && !r->tried) {
+        int want = r->kind == LISTING_SHARE ? OWN_THREADS_SHARE : OWN_THREADS;
         r->tried = 1;
         r->m = bd_mutex_new();
         r->work = bd_cond_new();
         r->idle = bd_cond_new();
-        while (r->m && r->work && r->idle && r->threads < OWN_THREADS && (r->t[r->threads] = bd_thread_start(own_thread, r)) != NULL)
+        while (r->m && r->work && r->idle && r->threads < want && (r->t[r->threads] = bd_thread_start(own_thread, r)) != NULL)
             r->threads++;
     }
-    int help = r->n > OWN_ALONE && r->name_works > 0 && r->threads;
+    help = help && r->threads;
     if (help) {
         bd_mutex_lock(r->m);
         r->busy = r->threads;
@@ -2212,20 +2228,6 @@ static void own_batch(own_run *r, HANDLE dir, unsigned char *batch)
         while (r->busy) bd_cond_wait(r->idle, r->m);
         bd_mutex_unlock(r->m);
     }
-}
-
-/* 1 if the volume of the open folder is one whose listings lag behind its
- * files. A file system not known (one a program makes up, over a network)
- * is taken at its word: asking may take it long. A share names the file
- * system of its server. */
-static int listing_lags(HANDLE dir)
-{
-    static const wchar_t *const kinds[] = {L"NTFS", L"ReFS", L"FAT", L"FAT32", L"exFAT", L"CSVFS"};
-    wchar_t fs[MAX_PATH + 1];
-    if (!GetVolumeInformationByHandleW(dir, NULL, 0, NULL, NULL, NULL, fs, MAX_PATH + 1)) return 0;
-    for (size_t i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++)
-        if (_wcsicmp(fs, kinds[i]) == 0) return 1;
-    return 0;
 }
 
 /* Reading one folder. GetFileInformationByHandleEx with FileFullDirectoryInfo
@@ -2272,7 +2274,8 @@ static DWORD dir_open(dir_reader *r, own_run *own, const char *folder, const cha
     free(w);
     if (r->dir != INVALID_HANDLE_VALUE) {
         if (GetFileInformationByHandleEx(r->dir, FileFullDirectoryInfo, r->batch, DIR_BATCH)) {
-            r->own = own && listing_lags(r->dir) ? own : NULL;
+            own->kind = listing_of(r->dir);
+            r->own = own->kind != LISTING_TRUE ? own : NULL;
             if (r->own) own_batch(r->own, r->dir, r->batch);
             r->at = 0;
             return 0;
@@ -2464,7 +2467,10 @@ int bd_walk(const char *root, bd_walk_cb cb, bd_walk_err_cb err_cb, void *ctx)
         DWORD open_err = dir_open(&r, own, folder, pattern);
         free(pattern);
         if (open_err) {
-            if (err_cb) err_cb(ctx, folder, "cannot open folder");
+            int disk = 0;
+            for (size_t i = 0; i < volumes.n && !disk; i++) disk = rlen && strcmp(volumes.v[i].at, rel) == 0;
+            if (err_cb && disk) err_cb(ctx, folder, "the disk mounted in this folder is not plugged in, or cannot be read");
+            else if (err_cb) err_cb(ctx, folder, "cannot open folder");
             free(folder);
             free(rel);
             continue;
@@ -2487,7 +2493,6 @@ int bd_walk(const char *root, bd_walk_cb cb, bd_walk_err_cb err_cb, void *ctx)
             sprintf(child_rel, rlen ? "%s/%s" : "%s%s", rel, name);
             int mounted = e.reparse_tag == IO_REPARSE_TAG_MOUNT_POINT ? walk_mounted(&volumes, base, child_rel) : 0;
             if (mounted < 0) { free(child_rel); free(name); rc = -1; stop = 1; break; }
-            if (mounted) own->name_works = 0; /* perhaps another file system */
             bd_stat_t st;
             fill_from_attrs(e.attrs, e.reparse_tag, mounted, e.size_hi, e.size_lo, e.mtime, e.btime, &st);
             st.ctime_ns = e.ctime_ns;

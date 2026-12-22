@@ -5148,6 +5148,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
 /* What went wrong on a drive (the %e of a line). */
 static const struct { const char *pat; const wchar_t *say; } g_core_errs[] = {
     {"cannot open folder", N_(L"the folder could not be opened")},
+    {"the disk mounted in this folder is not plugged in, or cannot be read",
+     N_(L"the disk mounted in this folder is not plugged in, or cannot be read")},
     /* Why the disk is most likely not the drive it is to be set up again as
      * (bd_media_setup_again_check). */
     {"the disk at %p says serial number %s, and \"%s\" was on a disk with serial number %s",
@@ -11253,9 +11255,9 @@ static void show_detail(void)
     if (unseen > 0)
         kv_row(g_detail, KV_FACT, T(L"Not looked into"),
                TN(unseen, L"%lld folder: the last scan could not look into it, so what is new or changed there is not known, and not backed up. "
-                          L"Give BRODALF permission to open it, then scan again.",
+                          L"Give BRODALF permission to open it (or plug in the disk mounted there), then scan again.",
                   L"%lld folders: the last scan could not look into them, so what is new or changed there is not known, and not backed up. "
-                  L"Give BRODALF permission to open them, then scan again."),
+                  L"Give BRODALF permission to open them (or plug in the disks mounted there), then scan again."),
                (long long)unseen);
     if (root_stopped_ms(r->source_id)) {
         wchar_t since[128];
@@ -29209,9 +29211,9 @@ static void header_refresh(void)
                                     L"%lld folders could not be looked into at the last scan"),
                  (long long)f->us.folders);
         swprintf(g_verdict_sub, 600, L"%ls",
-                 TN(f->us.folders, L"What is new or changed in it is not known, so it is not backed up. Give BRODALF permission to open it, then scan again. "
+                 TN(f->us.folders, L"What is new or changed in it is not known, so it is not backed up. Give BRODALF permission to open it (or plug in the disk mounted there), then scan again. "
                                    L"Every other file has its copies.",
-                    L"What is new or changed in them is not known, so it is not backed up. Give BRODALF permission to open them, then scan again. "
+                    L"What is new or changed in them is not known, so it is not backed up. Give BRODALF permission to open them (or plug in the disks mounted there), then scan again. "
                     L"Every other file has its copies."));
         swprintf(btn, 200, L"%ls", T(L"Scan now"));
         g_next_kind = NEXT_SCAN;

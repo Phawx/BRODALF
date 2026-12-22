@@ -3152,6 +3152,10 @@ msgstr ""
 msgid "the folder could not be opened"
 msgstr ""
 
+#: gui/main.c:5154
+msgid "the disk mounted in this folder is not plugged in, or cannot be read"
+msgstr ""
+
 #: gui/main.c:5160
 #, c-format
 msgid ""
@@ -5815,9 +5819,9 @@ msgstr ""
 #: gui/main.c:11265
 #, c-format
 msgid ""
-"%lld folder: the last scan could not look into it, so what is new or changed there is not known, and not backed up. Give BRODALF permission to open it, then scan again."
+"%lld folder: the last scan could not look into it, so what is new or changed there is not known, and not backed up. Give BRODALF permission to open it (or plug in the disk mounted there), then scan again."
 msgid_plural ""
-"%lld folders: the last scan could not look into them, so what is new or changed there is not known, and not backed up. Give BRODALF permission to open them, then scan again."
+"%lld folders: the last scan could not look into them, so what is new or changed there is not known, and not backed up. Give BRODALF permission to open them (or plug in the disks mounted there), then scan again."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -14730,9 +14734,9 @@ msgstr[1] ""
 
 #: gui/main.c:29222
 msgid ""
-"What is new or changed in it is not known, so it is not backed up. Give BRODALF permission to open it, then scan again. Every other file has its copies."
+"What is new or changed in it is not known, so it is not backed up. Give BRODALF permission to open it (or plug in the disk mounted there), then scan again. Every other file has its copies."
 msgid_plural ""
-"What is new or changed in them is not known, so it is not backed up. Give BRODALF permission to open them, then scan again. Every other file has its copies."
+"What is new or changed in them is not known, so it is not backed up. Give BRODALF permission to open them (or plug in the disks mounted there), then scan again. Every other file has its copies."
 msgstr[0] ""
 msgstr[1] ""
 

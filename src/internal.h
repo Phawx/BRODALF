@@ -1013,6 +1013,8 @@ bd_status bd_sources_fix_names(bd_catalog *cat, bd_log_fn log, void *log_ctx);
 /* Tests only: hashing threads for a scan (0: the default, -1: hash on the
  * scanning thread itself). */
 extern int bd_test_scan_workers;
+/* Matching moved files after a scan acts as if stopped with Ctrl+C. */
+extern int bd_test_stop_matching;
 /* For tests: how often a scan saves part way (scan.c) instead of every few
  * minutes, in milliseconds; below 0, before every file. */
 extern int64_t bd_test_scan_save_every_ms;

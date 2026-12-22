@@ -26,7 +26,7 @@ bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status
     if (!found) return bd_fail(cat, BD_ERR_NOT_FOUND, "no such drive");
 
     /* Live files: the file as it is now is here (2), only an older version
-     * is (1), or nothing of it is (0). Each file is put in one of the three
+     * is, or it changed since and could not be read (1; critique 0.26.0, 1), or nothing of it is (0). Each file is put in one of the three
      * once; the look for an older version runs only when the current one
      * is not here, and goes from the file's own versions to their copies on
      * this drive through the (version_id, media_id) index, so the time
@@ -35,7 +35,7 @@ bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status
                            "SELECT st, COUNT(*), COALESCE(SUM(size),0) FROM (SELECT n.size,"
                            "  CASE WHEN (SELECT s.active FROM sources s WHERE s.id=n.source_id)=0 THEN 3"
                            "   WHEN EXISTS(SELECT 1 FROM copies c WHERE c.version_id=n.current_version_id"
-                           "    AND c.media_id=?1 AND c.state='ok') THEN 2"
+                           "    AND c.media_id=?1 AND c.state='ok') THEN CASE WHEN " BD_SQL_NOT_CURRENT("n") " THEN 1 ELSE 2 END"
                            "   WHEN EXISTS(SELECT 1 FROM versions v WHERE v.node_id=n.id AND EXISTS("
                            "    SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.media_id=?1 AND c.state='ok')) THEN 1"
                            "   ELSE 0 END AS st"
@@ -379,12 +379,13 @@ bd_status bd_export_csv(bd_catalog *cat, const char *path, int replace, int64_t 
                             * file's own disk, nor in an extra place); those that do
                             * not count are still listed, and say so (critique 0.23.0,
                             * U32). */
-                           " (SELECT " BD_SQL_COPIES("c") " FROM copies c WHERE c.version_id=n.current_version_id"
-                           "   AND c.state='ok' AND " BD_SQL_COUNTS("c") "),"
+                           " CASE WHEN " BD_SQL_NOT_CURRENT("n") " THEN 0 ELSE (SELECT " BD_SQL_COPIES("c") " FROM copies c"
+                           "   WHERE c.version_id=n.current_version_id AND c.state='ok' AND " BD_SQL_COUNTS("c") ") END,"
                            " (SELECT group_concat(lbl, '; ') FROM (SELECT DISTINCT m.label ||"
                            "   CASE WHEN trim(COALESCE(m.location,''))<>'' THEN ' (' || trim(m.location) || ')' ELSE '' END ||"
                            "   CASE WHEN m.secondary<>0 THEN ' (extra place)' WHEN NOT (" BD_SQL_COUNTS("c") ")"
-                           "    THEN ' (does not count)' ELSE '' END AS lbl"
+                           "    THEN ' (does not count)' ELSE '' END ||"
+                           "   CASE WHEN " BD_SQL_NOT_CURRENT("n") " THEN ' (as it was before it changed)' ELSE '' END AS lbl"
                            "   FROM copies c JOIN media m ON m.id=c.media_id"
                            "   WHERE c.version_id=n.current_version_id AND c.state='ok' AND m.retired_ms IS NULL ORDER BY m.label COLLATE NOCASE))"
                            " FROM nodes n JOIN sources s ON s.id=n.source_id WHERE n.is_dir=0"

@@ -499,6 +499,26 @@ static int file_identity(const char *path, ULONGLONG *vol, BYTE id[16])
     return ok;
 }
 
+int bd_file_ident(const char *path, char id[40], int64_t *made_ns)
+{
+    ULONGLONG vol;
+    BYTE b[16];
+    *made_ns = 0;
+    if (!file_identity(path, &vol, b)) return -1;
+    int any = 0;
+    for (int i = 0; i < 16; i++) {
+        any |= b[i];
+        snprintf(id + 2 * i, 3, "%02x", b[i]);
+    }
+    wchar_t *w = to_wide(path);
+    WIN32_FILE_ATTRIBUTE_DATA fa;
+    if (w && GetFileAttributesExW(w, GetFileExInfoStandard, &fa) &&
+        (fa.ftCreationTime.dwLowDateTime | fa.ftCreationTime.dwHighDateTime))
+        *made_ns = filetime_to_ns(fa.ftCreationTime);
+    free(w);
+    return any ? 0 : -1;
+}
+
 int bd_file_names(const char *path)
 {
     wchar_t *w = to_wide(path);

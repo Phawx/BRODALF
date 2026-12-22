@@ -292,6 +292,12 @@ int bd_work_owner_begin(const char *marker_path, void **handle);
 void bd_work_owner_end(void *handle);
 int bd_work_in_use(const char *marker_path, char **paths, size_t n);
 
+/* What tells a file or folder from every other on its disk and stays when
+ * it is renamed or moved there: its number (hex text), and when it was
+ * made (ns; 0 where the system does not say). Links are not followed.
+ * 0, or -1 when it cannot be told. */
+int bd_file_ident(const char *path, char id[40], int64_t *made_ns);
+
 /* Keep a second BRODALF from opening the same catalog. On Windows a named
  * mutex (Local\BRODALF-catalog-<hash of the full path>) plus the lock file
  * held open without sharing; both go away when the process ends, crash or

@@ -3749,6 +3749,7 @@ enum { WA_NONE, WA_CHANGED, WA_DAMAGED, WA_NEXT_TAB, WA_CHECK, WA_RELOCATE, WA_R
        WA_IN_USE_SHADOW, WA_IN_USE_QUIET, WA_LINKS_ADD, WA_LINKS_DECLINE, WA_TOO_BIG };
 static int64_t g_gone_new; /* files gone from the backup roots since the user last looked */
 static int64_t g_gone_no_copy; /* of those, files no drive or extra place holds any version of (never backed up) */
+static int64_t g_gone_no_good; /* of g_gone_no_copy, backed up once, but every copy was found damaged or missing (critique 0.26.0, 60) */
 static int64_t g_gone_left_out; /* files newly left out by a skip rule, still in their folders (U142) */
 
 /* A job the database's last session left cut short by a power cut, a
@@ -4000,6 +4001,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"the star on %p moved with its files to %p", N_(L"The star on %ls moved with its files to %ls"), 0},
     {"%p moved, and is still encrypted where its files are now: %p", N_(L"%ls moved, and is still encrypted where its files are now: %ls"), 0},
     {"left out still, where it is now: %p (was %p)", N_(L"Still left out, where it is now: %ls (was %ls)"), 0},
+    {"left out still under its new name: %p (the line %p left it out before); to back it up, take the new line off this backup root's own skip list",
+     N_(L"Still left out under its new name: %ls (the line %ls left it out before). To back it up, take the new line off What to leave out for this backup root."), 0},
+    {"%p was left out by the line %p under another name, so it is not backed up, but the new name could not be added to this backup root's own skip list, which is full: make room in it, or say there that it is left out",
+     N_(L"%ls was left out by the line %ls under another name, so it is not backed up. The new name could not be added to What to leave out for this backup root, as that list is full: make room in it."), 0},
     /* A left-out file renamed, whose history could not follow it (critique 0.25.0, 21). */
     {"%p is left out, renamed or moved from %p, but the database could not move its history to it: its copies stay listed "
      "under the old name",
@@ -5919,6 +5924,7 @@ typedef struct { job *j; int n; } not_read_ctx;
 static int not_read_cb(void *ctx, const bd_pending_info *p)
 {
     not_read_ctx *c = ctx;
+    if (p->unread == BD_UNREAD_NOT_YET) return 0; /* the next scan reads it: counted alone */
     if (c->n >= 20) return 1;
     char line[1600];
     snprintf(line, sizeof(line), "not backed up: the scan could not read %s/%s", p->source_name ? p->source_name : "",
@@ -5928,14 +5934,40 @@ static int not_read_cb(void *ctx, const bd_pending_info *p)
     return 0;
 }
 
+static int folder_not_read_cb(void *ctx, const bd_folder_unread *d)
+{
+    not_read_ctx *c = ctx;
+    if (c->n >= 20) return 1;
+    char line[1600];
+    snprintf(line, sizeof(line), "not backed up: the scan could not look into the folder %s/%s", d->source_name, d->rel_path);
+    job_log(c->j, line);
+    c->n++;
+    return 0;
+}
+
 static void say_not_read(job *j, int64_t n)
 {
     if (n <= 0) return;
+    bd_unseen us;
+    if (bd_unseen_get(g_cat, 0, &us) != BD_OK) return;
     not_read_ctx c = {j, 0};
     bd_files_unread(g_cat, not_read_cb, &c);
-    say(j, TN(n, L" %lld file could not be read by the scan (in use, or no permission), so it is not backed up; the log says which.",
-              L" %lld files could not be read by the scan (in use, or no permission), so they are not backed up; the log says which."),
-        (long long)n);
+    int64_t failed = us.files_unreadable + us.files_cloud;
+    if (failed)
+        say(j, TN(failed, L" %lld file could not be read by the scan (in use, or no permission), so it is not backed up as it is now; the log says which.",
+                  L" %lld files could not be read by the scan (in use, or no permission), so they are not backed up as they are now; the log says which."),
+            (long long)failed);
+    if (us.files_not_yet)
+        say(j, TN(us.files_not_yet, L" %lld file is not read yet, as a scan was stopped before it: scan again, then back up.",
+                  L" %lld files are not read yet, as a scan was stopped before them: scan again, then back up."),
+            (long long)us.files_not_yet);
+    if (us.folders) {
+        c.n = 0;
+        bd_folders_unread(g_cat, 0, folder_not_read_cb, &c);
+        say(j, TN(us.folders, L" %lld folder could not be looked into by the scan, so what is new or changed in it is not backed up; the log says which.",
+                  L" %lld folders could not be looked into by the scan, so what is new or changed in them is not backed up; the log says which."),
+            (long long)us.folders);
+    }
 }
 
 /* "%lld already there, %lld failed", each count with its own singular or
@@ -6154,8 +6186,8 @@ static bd_status run_backup_many(job *j)
         say(j, TN(roots_out, L" %lld backup root was left out; the log says why.", L" %lld backup roots were left out; the log says why."),
             (long long)roots_out);
     if (done > 0) {
-        say_not_read(j, bs[0].files_unread);
-        j->n_problems += bs[0].files_unread;
+        say_not_read(j, bs[0].files_unread + bs[0].folders_unread);
+        j->n_problems += bs[0].files_unread + bs[0].folders_unread;
     }
     if (over_n)
         say(j, TN(over_n, L" Note: %lld starred file is over the size limit you set for an extra place, so it was not copied there; the log says which.",
@@ -6386,9 +6418,24 @@ static DWORD WINAPI worker(LPVOID arg)
                       L" %lld files are not new: each is the same as a file already backed up. They get copies of their own at "
                       L"the next backup."),
                 (long long)st.files_same);
-        if (st.deleted_no_copy)
-            say(j, TN(st.deleted_no_copy, L" %lld of the deleted files was never backed up.", L" %lld of the deleted files were never backed up."),
-                (long long)st.deleted_no_copy);
+        /* What a restore cannot bring back as it was, while the file may
+         * still be in the Recycle Bin (critique 0.26.0, 19, 60). */
+        int64_t never = st.deleted_no_copy - st.deleted_no_good;
+        if (never)
+            say(j, TN(never, L" %lld of the deleted files was never backed up.", L" %lld of the deleted files were never backed up."),
+                (long long)never);
+        if (st.deleted_no_good)
+            say(j, TN(st.deleted_no_good, L" %lld of the deleted files has no good copy left: each was found damaged or missing.",
+                      L" %lld of the deleted files have no good copy left: each was found damaged or missing."),
+                (long long)st.deleted_no_good);
+        if (st.deleted_older_only)
+            say(j, TN(st.deleted_older_only, L" Of %lld of the deleted files only an older version is on a drive: its last contents were never backed up.",
+                      L" Of %lld of the deleted files only an older version is on a drive: their last contents were never backed up."),
+                (long long)st.deleted_older_only);
+        if (st.deleted_lost_only)
+            say(j, TN(st.deleted_lost_only, L" %lld of the deleted files is only on a drive marked lost or broken.",
+                      L" %lld of the deleted files are only on drives marked lost or broken."),
+                (long long)st.deleted_lost_only);
         if (st.skipped) say(j, T(L" %lld left out by the skip lists."), (long long)st.skipped);
         if (st.files_left_out)
             say(j, TN(st.files_left_out, L" %lld file is now left out by a skip rule: it is still in its folder, no longer backed up.",
@@ -6536,7 +6583,7 @@ static DWORD WINAPI worker(LPVOID arg)
             format_bytes(bs.bytes_copied, size, 64);
             bd_backup_preview_info after;
             if (s == BD_OK && !place && bs.files_copied == 0 && bs.files_already_there == 0 && bs.files_failed == 0 && bs.files_no_room == 0 &&
-                bs.files_need_passphrase == 0 && bs.roots_left_out == 0 && bs.files_unread == 0 && bs.files_online_only == 0 &&
+                bs.files_need_passphrase == 0 && bs.roots_left_out == 0 && bs.files_unread == 0 && bs.folders_unread == 0 && bs.roots_not_scanned == 0 && bs.files_online_only == 0 &&
                 bd_backup_preview(g_cat, id, 0, &after) == BD_OK && after.files_to_copy == 0 && !after.mass_change)
                 /* Not "0 already there", which reads as if the drive held
                  * nothing (critique 0.25.0, W22). */
@@ -6576,7 +6623,7 @@ static DWORD WINAPI worker(LPVOID arg)
             if (bs.roots_left_out)
                 say(j, TN(bs.roots_left_out, L" %lld backup root was left out; the log says why.", L" %lld backup roots were left out; the log says why."),
                     (long long)bs.roots_left_out);
-            say_not_read(j, bs.files_unread);
+            say_not_read(j, bs.files_unread + bs.folders_unread);
             /* Nothing copied while files wait: not a green "finished"
              * (critique 0.23.0, U214, U229). */
             if (bs.files_copied == 0 && bs.files_need_passphrase) j->nothing_key = bs.files_need_passphrase;
@@ -6683,6 +6730,7 @@ static DWORD WINAPI worker(LPVOID arg)
             int64_t room_problems = bs.files_no_room;
             if (j->short_after >= 0 && j->short_after < room_problems) room_problems = j->short_after;
             j->n_problems = bs.files_failed + room_problems + bs.catalog_copy_failed + bs.newest_list_failed + bs.files_unread;
+            j->n_problems += bs.folders_unread;
             j->n_problems += bs.stars_lost; /* U164 */
             j->room_problems = room_problems;
             say_room_problems(j);
@@ -8203,6 +8251,7 @@ typedef struct {
     int away;  /* not on this PC: its backup root is not there now, or it was deleted from its folder */
     int ghost; /* not on this PC, and no drive that is plugged in has it: faded, as Explorer fades a file whose tape is not loaded */
     int online_only; /* files: a cloud file not on this PC, see bd_node_info */
+    int unread; /* no scan has read it as it is now, and why (bd_unread_why); a folder the scan could not list */
     int efs;              /* files: Windows encrypts it, see bd_node_info */
     int64_t data_bytes;   /* files with holes: the bytes that are data; -1 none */
     int left_out;         /* BD_STATE_DELETED, but left out by a skip rule and still in its folder (U142) */
@@ -8260,6 +8309,16 @@ static int collect_child(void *ctx, const bd_node_info *info)
     return 0;
 }
 
+/* A file no scan has read as it is now, so no copy counts as it (critique
+ * 0.26.0, 1), or a folder the scan could not list; NULL for any other. */
+static const wchar_t *unread_note(int why)
+{
+    if (why == BD_UNREAD_NOT_YET) return T(L"not read yet: the scan was stopped before it");
+    if (why == BD_UNREAD_IN_USE) return T(L"in use at the last scan, so not backed up as it is now");
+    if (why == BD_UNREAD_FAILED) return T(L"the last scan could not read it, so it is not backed up as it is now");
+    return NULL;
+}
+
 /* The words that say a name's state in its tooltip, as its chip, colour
  * and font do in the tree, for screen readers; NULL for a good copy on a
  * plugged-in drive, and for a folder whose count says it. */
@@ -8267,6 +8326,7 @@ static const wchar_t *state_suffix(const bd_node_info *n, const char *label)
 {
     if (!n->is_dir && n->online_only == 2) return T(L"changed in the cloud, newest version not backed up");
     if (!n->is_dir && n->online_only == 1) return T(L"online-only, not on this PC");
+    if (n->state != BD_STATE_DELETED && unread_note(n->unread)) return unread_note(n->unread);
     switch (n->state) {
     case BD_STATE_AVAILABLE_OLDER:
         /* The newest version is backed up too, on a drive not plugged in. */
@@ -8585,6 +8645,7 @@ static node_ref *ref_of_child(const node_ref *parent, const child *c)
     r->copies_plugged = widen(c->plugged);
     r->older_on = widen(c->older);
     r->online_only = c->info.online_only;
+    r->unread = c->info.unread;
     r->efs = c->info.efs;
     r->data_bytes = c->info.data_bytes;
     r->left_out = c->info.state == BD_STATE_DELETED && c->info.left_out;
@@ -9596,10 +9657,14 @@ typedef struct figures {
     wchar_t missing_name[4][200];
     wchar_t missing_path[4][600];      /* its folder: looked for again when a disk is plugged in (U191) */
     int64_t last_scan_ms;
-    int64_t not_read; /* files the scan could not read: never backed up (critique 0.23.0, U25) */
+    int64_t not_read; /* files no scan has read as they are now: not backed up so (critique 0.23.0, U25; 0.26.0, 1) */
     int64_t held_id; /* no drive plugged in or not would help, but this one would once its test data is read back or
                         it is checked (bd_list_risk_held; critique 0.26.0, 28); 0 none */
     int held_check, held_connected; /* it needs a check; it is plugged in */
+    bd_unseen us;     /* those by kind, folders the scan could not list, roots away */
+    int n_unread_named;          /* of those that could not be read, the first by name */
+    int64_t unread_failed;       /* those not in use, but unreadable */
+    wchar_t unread_names[600], folder_names[600];
     int n_help_away; /* drives not plugged in that would help files short of the goal (bd_list_risk_help) */
     /* Files short of the goal in backup roots a backup leaves out (a root
      * waiting for its disk, say): no drive can help them until the root is
@@ -9649,6 +9714,37 @@ static int count_damaged_cb(void *ctx, const bd_damaged_info *d)
 
 /* On the worker thread: the backup roots, those the last scan could not
  * find, and when they were last scanned. */
+static void fig_name_add(wchar_t *names, size_t cap, int nth, const char *root, const char *rel)
+{
+    wchar_t *r = widen(root), *p = widen(rel);
+    size_t len = wcslen(names);
+    if (len + 220 < cap) {
+        swprintf(names + len, cap - len, L"%ls%.60ls\\%.150ls", nth ? L"; " : L"", r ? r : L"", p ? p : L"");
+        for (wchar_t *c = names + len; *c; c++) if (*c == L'/') *c = L'\\';
+    }
+    free(r);
+    free(p);
+}
+
+static int fig_unread_cb(void *ctx, const bd_pending_info *p)
+{
+    figures *f = ctx;
+    if (p->unread != BD_UNREAD_FAILED && p->unread != BD_UNREAD_IN_USE) return 0;
+    f->unread_failed += p->unread == BD_UNREAD_FAILED;
+    if (f->n_unread_named < 3) fig_name_add(f->unread_names, COUNT_OF(f->unread_names), f->n_unread_named, p->source_name, p->rel_path);
+    f->n_unread_named++;
+    return 0;
+}
+
+typedef struct { figures *f; int n; } fig_folders;
+
+static int fig_folder_cb(void *ctx, const bd_folder_unread *d)
+{
+    fig_folders *c = ctx;
+    if (c->n < 3) fig_name_add(c->f->folder_names, COUNT_OF(c->f->folder_names), c->n, d->source_name, d->rel_path);
+    return ++c->n >= 3;
+}
+
 static int fig_away_cb(void *ctx, const bd_root_left_out *r, int64_t files, int64_t bytes)
 {
     (void)bytes;
@@ -9840,6 +9936,12 @@ static figures *read_figures(int64_t next_media, int next_rows)
     f->has_risk = bd_list_at_risk(g_cat, 0, NULL, NULL, &f->risk) == BD_OK;
     f->not_read = bd_files_unread(g_cat, NULL, NULL);
     if (f->not_read < 0) f->not_read = 0;
+    if (bd_unseen_get(g_cat, 0, &f->us) != BD_OK) memset(&f->us, 0, sizeof(f->us));
+    if (f->us.files_unreadable) bd_files_unread(g_cat, fig_unread_cb, f);
+    if (f->us.folders) {
+        fig_folders fc = {f, 0};
+        bd_folders_unread(g_cat, 0, fig_folder_cb, &fc);
+    }
     if (f->has_risk && f->risk.files_at_risk > 0) bd_list_risk_help(g_cat, count_help_away_cb, &f->n_help_away);
     if (f->has_risk && f->risk.files_at_risk > 0) bd_list_risk_held(g_cat, held_drive_cb, f);
     if (f->has_risk && f->risk.files_at_risk > 0) bd_risk_roots_away(g_cat, fig_away_cb, f, &f->away_files);
@@ -11936,6 +12038,17 @@ static void update_drives_label(void)
                     swprintf(w->text, 900, L"%ls",
                              TN(n, L"Its copies are still on your drives. You can restore it, keep tracking it, or forget it.",
                                 L"Their copies are still on your drives. You can restore them, keep tracking them, or forget them."));
+                else if (g_gone_no_good > 0 && none == n)
+                    swprintf(w->text, 900, L"%ls",
+                             TN(n, L"No good copy of it is left: its copies were found damaged or missing. If it is still in the Recycle Bin, put it back from there.",
+                                L"No good copies of them are left: they were never backed up, or their copies were found damaged or missing. If they are still in the Recycle Bin, put them back from there."));
+                else if (g_gone_no_good > 0)
+                    swprintf(w->text, 900,
+                             TN(none, L"No good copy of %lld of them is left: it was never backed up, or its copies were found damaged or missing. "
+                                      L"You can restore the others, keep tracking them, or forget them.",
+                                L"No good copies of %lld of them are left: they were never backed up, or their copies were found damaged or missing. "
+                                L"You can restore the others, keep tracking them, or forget them."),
+                             none);
                 else if (none == n)
                     swprintf(w->text, 900, L"%ls",
                              TN(n, L"It was never backed up, so it cannot be brought back. You can keep tracking it, or forget it.",
@@ -12284,6 +12397,9 @@ static int risk_file_cb(void *ctx, const bd_risk_info *r)
     note[0] = 0;
     if (r->online_only == 2) wcscat(note, T(L"Changed in the cloud, not on this PC: set it to Always keep on this device. "));
     else if (r->online_only == 1) wcscat(note, T(L"Online-only, never on this PC: set it to Always keep on this device. "));
+    else if (r->unread && r->older_copies) wcscat(note, T(L"Changed since its last backup, and the scan could not read it. "));
+    else if (r->unread == BD_UNREAD_NOT_YET) wcscat(note, T(L"Not read yet: the scan was stopped before it. "));
+    else if (r->unread) wcscat(note, T(L"The scan could not read it. "));
     else if (r->older_copies) wcscat(note, T(L"Changed since its last backup. "));
     const wchar_t *cells[] = {file, copies, places, size, note};
     lv_row(f->lv, cells, 5);
@@ -12459,9 +12575,22 @@ static void risk_fill(HWND dlg)
     /* Said above the list, whole, not cut off in its first cell (UX review
      * 0.20.0, 1); the button then sets up another drive. */
     g_risk_add = st.files_at_risk && !hc.rows;
+    /* Files no drive can take as things are: in a backup root that is not
+     * there (critique 0.26.0, 26), not read by a scan, or in the cloud. */
+    int64_t away = 0, waits = 0;
+    if (g_risk_add) {
+        bd_risk_unhelped_info un;
+        bd_risk_roots_away(g_cat, NULL, NULL, &away);
+        if (bd_risk_unhelped(g_cat, &un) == BD_OK) waits = un.files_unread + un.files_cloud;
+    }
+    int no_drive = g_risk_add && away + waits >= st.files_at_risk;
+    if (no_drive) g_risk_add = 0;
     if (g_risk_add && ht.n) SetDlgItemTextW(dlg, IDC_RISK_HELP_TEXT, ht.t); /* not another drive (critique 0.26.0, 28) */
-    else SetDlgItemTextW(dlg, IDC_RISK_HELP_TEXT, g_risk_add ? T(L"None of your drives would help. Set up another drive, or one kept somewhere else.")
-                                                        : T(L"The drives that would fix the most, best first:"));
+    else SetDlgItemTextW(dlg, IDC_RISK_HELP_TEXT,
+                    no_drive && away ? T(L"No drive can take them yet: they are in a backup root that is not there now. Say where it is, or plug in its disk, then scan.")
+                    : no_drive       ? T(L"No drive can take them until a scan has read them. The notes below say why it has not yet.")
+                    : g_risk_add     ? T(L"None of your drives would help. Set up another drive, or one kept somewhere else.")
+                                     : T(L"The drives that would fix the most, best first:"));
     /* The first plugged-in drive is picked, so the button is ready. */
     for (int i = 0; i < g_risk_media_n; i++)
         if (g_risk_connected[i]) {
@@ -20193,7 +20322,7 @@ static void cmd_restore(void)
 static int confirm_checked(HWND owner, const wchar_t *question, const wchar_t *content, const wchar_t *yes, const wchar_t *check);
 
 /* The list's rows, by row; and what the user chose to restore. */
-typedef struct { int64_t source_id, node_id; char *rel, *root; int left_out, backed_up; } del_row;
+typedef struct { int64_t source_id, node_id; char *rel, *root; int left_out, backed_up, copies_bad; } del_row;
 static int64_t g_del_left_out; /* rows left out by a skip rule, not deleted (U142) */
 static del_row *g_del, *g_del_pick;
 static int g_del_n, g_del_npick;
@@ -20298,6 +20427,7 @@ static int deleted_cb(void *ctx, const bd_deleted_info *d)
     g_del[g_del_n].root = xstrdup(d->source_name);
     g_del[g_del_n].left_out = d->left_out;
     g_del[g_del_n].backed_up = d->backed_up; /* W16 */
+    g_del[g_del_n].copies_bad = d->copies_bad;
     if (d->left_out) g_del_left_out++;
     g_del_n++;
     wchar_t *src = widen(d->source_name), *wrel = widen(d->rel_path);
@@ -20312,7 +20442,7 @@ static int deleted_cb(void *ctx, const bd_deleted_info *d)
     format_time_ms(d->last_seen_ms, when, 64);
     format_bytes(d->size, size, 64);
     if (d->backed_up) deleted_on_text(d->drives, d->drives_plugged, on, 600);
-    else wcscpy(on, T(L"Never backed up"));
+    else wcscpy(on, d->copies_bad ? T(L"No good copy left") : T(L"Never backed up"));
     const wchar_t *cells[] = {d->acknowledged ? L"" : T(L"New"), file, when, size, on};
     lv_row(lv, cells, 5);
     free(src);
@@ -20585,18 +20715,25 @@ static INT_PTR CALLBACK deleted_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
                 MessageBoxW(dlg, T(L"Select the files to forget first."), APP_NAME, MB_ICONINFORMATION);
                 return TRUE;
             }
-            /* None of them was ever backed up: no copies to promise (critique
-             * 0.25.0, W16; U101). */
-            int with_copies = 0;
+            /* None of them was ever backed up, or no good copy is left: no
+             * copies to promise (critique 0.25.0, W16; 0.26.0, 60; U101). */
+            int with_copies = 0, bad = 0;
             for (int pos = ListView_GetNextItem(lv, -1, LVNI_SELECTED); pos >= 0; pos = ListView_GetNextItem(lv, pos, LVNI_SELECTED)) {
                 int row = lv_index(lv, pos);
                 if (row >= 0 && row < g_del_n && g_del[row].backed_up) with_copies++;
+                else if (row >= 0 && row < g_del_n && g_del[row].copies_bad) bad++;
             }
             wchar_t q[700];
-            if (!with_copies)
+            if (!with_copies && !bad)
                 swprintf(q, 700, TN(sel, L"Forget %d deleted file?\n\nIt was never backed up, so there is no copy of it. BRODALF stops "
                                          L"tracking it. This cannot be undone.",
                                     L"Forget %d deleted files?\n\nThey were never backed up, so there are no copies of them. BRODALF "
+                                    L"stops tracking them. This cannot be undone."),
+                         sel);
+            else if (!with_copies)
+                swprintf(q, 700, TN(sel, L"Forget %d deleted file?\n\nThere is no good copy of it on your drives. BRODALF stops "
+                                         L"tracking it. This cannot be undone.",
+                                    L"Forget %d deleted files?\n\nThere are no good copies of them on your drives. BRODALF "
                                     L"stops tracking them. This cannot be undone."),
                          sel);
             else
@@ -20764,7 +20901,7 @@ static void cmd_deleted(void)
     g_del_n = 0;
     rebuild_tree();
     /* They have been looked at: the warning about them goes. */
-    g_gone_new = g_gone_no_copy = g_gone_left_out = 0;
+    g_gone_new = g_gone_no_copy = g_gone_no_good = g_gone_left_out = 0;
     update_drives_label();
     del_row *picks = g_del_pick;
     int n = g_del_npick;
@@ -20894,7 +21031,7 @@ static void restore_version(int64_t version_id)
 /* A file listed as damaged: put the good copy back in its place, the
  * damaged file renamed beside it (nothing deleted), or restore it into
  * another folder (critique 0.23.0, U44). */
-typedef struct { int64_t node_id, source_id; char *rel; } damaged_find;
+typedef struct { int64_t node_id, source_id; char *rel; int copies; } damaged_find;
 
 static int damaged_find_cb(void *ctx, const bd_damaged_info *d)
 {
@@ -20902,13 +21039,20 @@ static int damaged_find_cb(void *ctx, const bd_damaged_info *d)
     if (d->node_id != f->node_id) return 0;
     f->source_id = d->source_id;
     f->rel = xstrdup(d->rel_path);
+    f->copies = d->copies;
     return 1;
 }
 
 static void restore_damaged(int64_t node_id, int64_t version_id)
 {
-    damaged_find f = {node_id, 0, NULL};
+    damaged_find f = {node_id, 0, NULL, -1};
     bd_list_damaged(g_cat, damaged_find_cb, &f);
+    if (f.copies == 0) { /* nothing to put back (critique 0.26.0, 61) */
+        free(f.rel);
+        MessageBoxW(g_main, T(L"No drive has a good copy of this file, so there is nothing to restore. Keep the file as it is: it is the only one there is."),
+                    APP_NAME, MB_ICONINFORMATION);
+        return;
+    }
     char *root = f.rel ? root_path_of(f.source_id) : NULL;
     wchar_t *wroot = root ? widen(root) : NULL, *wrel = f.rel ? widen(f.rel) : NULL;
     free(root);
@@ -23047,9 +23191,56 @@ static void one_line(const wchar_t *in, wchar_t *out, size_t cap)
     out[o] = 0;
 }
 
+/* The files and folders the last scans could not read, until one does:
+ * also after the database was closed and opened (critique 0.26.0, 1). Not
+ * twice, beside the line on files in use that the scan just left. */
+static void unread_warnings(void)
+{
+    const figures *f = g_figs;
+    wchar_t key[80];
+    if (!f) return;
+    int64_t n = in_use_quiet() ? f->unread_failed : f->us.files_unreadable;
+    if (n > 0 && !(g_in_use_note.n && !in_use_quiet() && g_in_use_note.n >= n)) {
+        swprintf(key, 80, L"unread:%lld:%lld", (long long)n, (long long)f->risk.bytes_at_risk);
+        warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
+        if (w) {
+            swprintf(w->title, 200, TN(n, L"%lld file could not be read, so it is not backed up as it is now",
+                                       L"%lld files could not be read, so they are not backed up as they are now"), (long long)n);
+            wchar_t list[700];
+            swprintf(list, COUNT_OF(list), L"%ls", f->unread_names);
+            if (f->n_unread_named > 3) {
+                size_t len = wcslen(list);
+                swprintf(list + len, COUNT_OF(list) - len, T(L" and %d more"), f->n_unread_named - 3);
+            }
+            swprintf(w->text, 900, TN(n, L"%ls. It is in use by another program, or BRODALF has no permission to read it. Its copies are of its older contents, or it has none.",
+                                      L"%ls. They are in use by another program, or BRODALF has no permission to read them. Their copies are of their older contents, or they have none."),
+                     list);
+            warn_button(w, 0, WA_SCAN, 0, L"%ls", T(L"Scan now"));
+        }
+    }
+    if (f->us.folders > 0) {
+        swprintf(key, 80, L"unreadfolder:%lld", (long long)f->us.folders);
+        warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
+        if (w) {
+            swprintf(w->title, 200, TN(f->us.folders, L"%lld folder could not be looked into at the last scan",
+                                       L"%lld folders could not be looked into at the last scan"), (long long)f->us.folders);
+            wchar_t list[700];
+            swprintf(list, COUNT_OF(list), L"%ls", f->folder_names);
+            if (f->us.folders > 3) {
+                size_t len = wcslen(list);
+                swprintf(list + len, COUNT_OF(list) - len, T(L" and %d more"), (int)(f->us.folders - 3));
+            }
+            swprintf(w->text, 900, TN(f->us.folders, L"%ls. What is new or changed in it is not known, so it is not backed up.",
+                                      L"%ls. What is new or changed in them is not known, so it is not backed up."), list);
+            warn_button(w, 0, WA_SCAN, 0, L"%ls", T(L"Scan now"));
+        }
+    }
+}
+
 static void later_warnings(void)
 {
     wchar_t key[80];
+    unread_warnings();
     if (g_in_use_note.n && !in_use_quiet()) {
         swprintf(key, 80, L"inuse:%d:%lld", g_in_use_note.n, (long long)g_in_use_note.bytes);
         warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
@@ -23193,9 +23384,9 @@ static void later_action(int act)
  * never backed up, and cannot be brought back (U101). */
 static int gone_no_copy_cb(void *ctx, const bd_deleted_info *d)
 {
-    int64_t *n = ctx; /* [0] never backed up, [1] left out by a skip rule (U142) */
+    int64_t *n = ctx; /* [0] no copy to bring back, [1] left out by a skip rule (U142), [2] of [0], its copies are damaged or missing */
     if (d->left_out) n[1]++;
-    else if (!d->drives[0] && !d->older_drives[0]) n[0]++;
+    else if (!d->drives[0] && !d->older_drives[0]) n[0]++, n[2] += d->copies_bad > 0;
     return 0;
 }
 
@@ -23290,10 +23481,11 @@ static void after_scan(job *j)
     }
     /* Files gone from the backup roots: a warning above the tabs says so,
      * with a button to look at them (it does not stop everything else). */
-    int64_t gone = 0, no_copy[2] = {0, 0};
+    int64_t gone = 0, no_copy[3] = {0, 0, 0};
     if ((j->found_deleted || j->after_open) && bd_list_deleted(g_cat, 0, 1, gone_no_copy_cb, no_copy, &gone) == BD_OK) {
         g_gone_new = gone - no_copy[1];
         g_gone_no_copy = no_copy[0];
+        g_gone_no_good = no_copy[2];
         g_gone_left_out = no_copy[1];
         update_drives_label();
     }
@@ -24881,9 +25073,9 @@ static void fill_next(void)
                 if (g_figs && g_figs->not_read > 0)
                     /* Files the scan could not read have no copies (U25). */
                     wadd(&t, TN(g_figs->not_read, L"This drive holds everything the scan %ls could read: the next backup to it copies nothing. "
-                                                  L"%lld file could not be read (in use, or no permission), so it has no copies.",
+                                                  L"%lld file could not be read (in use, or no permission), so it is not backed up as it is now.",
                                 L"This drive holds everything the scan %ls could read: the next backup to it copies nothing. "
-                                L"%lld files could not be read (in use, or no permission), so they have no copies."),
+                                L"%lld files could not be read (in use, or no permission), so they are not backed up as they are now."),
                          when, (long long)g_figs->not_read);
                 else if (roots_unread_now()) {
                     /* A backup root not there, or waiting for its disk:
@@ -27573,7 +27765,7 @@ static int roots_unread_now(void)
 {
     const figures *f = g_cat ? g_figs : NULL;
     if (!f) return 0;
-    return f->n_missing + (f->has_risk ? (int)f->risk.roots_not_scanned : 0) + (f->away_files > 0 ? f->away_roots : 0);
+    return f->n_missing + (f->has_risk ? (int)f->risk.roots_not_scanned : 0) + (f->away_files > 0 ? f->away_roots : 0) + (f->us.folders > 0);
 }
 
 static void card_state(hd_card *c, const drive_snap *d, const drive_fig *g)
@@ -27746,9 +27938,13 @@ static void card_tip(hd_card *c, const drive_snap *d, const drive_fig *g)
         else if (roots_unread_now())
             tip_line(c->tip, 900, L"%ls", T(L"A backup root is not scanned yet, so not all its files are counted."));
         if (f && f->not_read > 0)
-            tip_line(c->tip, 900, TN(f->not_read, L"%lld file could not be read at the last scan (in use, or no permission), so it has no copies.",
-                                     L"%lld files could not be read at the last scan (in use, or no permission), so they have no copies."),
+            tip_line(c->tip, 900, TN(f->not_read, L"%lld file could not be read at the last scan (in use, or no permission), so it is not backed up as it is now.",
+                                     L"%lld files could not be read at the last scan (in use, or no permission), so they are not backed up as they are now."),
                      (long long)f->not_read);
+        if (f && f->us.folders > 0)
+            tip_line(c->tip, 900, TN(f->us.folders, L"%lld folder could not be looked into at the last scan, so what is new or changed in it is not counted.",
+                                     L"%lld folders could not be looked into at the last scan, so what is new or changed in them is not counted."),
+                     (long long)f->us.folders);
     }
     if (c->same_disk) {
         wchar_t *w = widen(d->same_disk);
@@ -28090,6 +28286,10 @@ static void header_refresh(void)
     }
     header_bars_refresh();
 
+    /* Nothing is short of the goal but files no drive can take until a scan
+     * reads them (critique 0.26.0, 1, 25). */
+    int only_unread = f && f->has_risk && f->risk.files_at_risk <= f->risk.files_unread;
+
     /* The verdict: one sentence, and the one thing to do next. */
     g_next_kind = NEXT_NONE;
     g_next_id = 0;
@@ -28135,7 +28335,7 @@ static void header_refresh(void)
                    L"again."));
         swprintf(btn, 200, L"%ls", T(L"Scan now"));
         g_next_kind = NEXT_SCAN;
-    } else if (f->risk.roots_not_scanned > 0 && f->risk.files_at_risk == 0) {
+    } else if (f->risk.roots_not_scanned > 0 && only_unread) {
         /* A root that never finished a scan has files the catalog does
          * not know yet: "every file has its copies" would not be true. */
         int64_t n = f->risk.roots_not_scanned;
@@ -28156,19 +28356,60 @@ static void header_refresh(void)
         swprintf(g_verdict_sub, 600, L"%ls", T(L"The last scan found no files in your backup roots. Scan now looks again."));
         swprintf(btn, 200, L"%ls", T(L"Scan now"));
         g_next_kind = NEXT_SCAN;
-    } else if (f->risk.files_at_risk == 0 && f->not_read > 0) {
-        /* Never read, so never backed up: not "every file has its copies"
-         * (critique 0.23.0, U25). */
+    } else if (only_unread && f->us.files_unreadable == 0 && f->us.files_not_yet > 0) {
+        /* A scan was stopped before it came to them: a scan is all that is
+         * missing, no drive (critique 0.26.0, 25). */
+        int64_t left = f->us.files_not_yet;
         g_verdict_tone = TONE_WARN;
         g_verdict_glyph = GLYPH_BANG;
-        swprintf(g_verdict, 400, TN(f->not_read, L"%lld file could not be read, so it has no copies",
-                                    L"%lld files could not be read, so they have no copies"),
-                 (long long)f->not_read);
-        swprintf(g_verdict_sub, 600, L"%ls",
-                 TN(f->not_read, L"It is in use by another program, or BRODALF has no permission to read it. Close that program or give "
+        swprintf(g_verdict, 400, TN(left, L"%lld file is not read yet, so it is not backed up", L"%lld files are not read yet, so they are not backed up"),
+                 (long long)left);
+        swprintf(g_verdict_sub, 600, L"%ls", T(L"The last scan was stopped before it was done. Scan now goes on from there; then back up."));
+        swprintf(btn, 200, L"%ls", T(L"Scan now"));
+        g_next_kind = NEXT_SCAN;
+    } else if (only_unread && f->us.files_unreadable > 0) {
+        /* Not read as they are now, so not backed up so: not "every file
+         * has its copies" (critique 0.23.0, U25; 0.26.0, 1). */
+        int64_t left = f->us.files_unreadable;
+        g_verdict_tone = TONE_WARN;
+        g_verdict_glyph = GLYPH_BANG;
+        swprintf(g_verdict, 400, TN(left, L"%lld file could not be read, so it is not backed up as it is now",
+                                    L"%lld files could not be read, so they are not backed up as they are now"),
+                 (long long)left);
+        if (f->us.files_not_yet > 0) /* a scan stopped too: not "every other file has its copies" */
+            swprintf(g_verdict_sub, 600, TN(f->us.files_not_yet, L"%lld more file is not read yet, as the last scan was stopped. Scan again, then back up.",
+                                            L"%lld more files are not read yet, as the last scan was stopped. Scan again, then back up."),
+                     (long long)f->us.files_not_yet);
+        else swprintf(g_verdict_sub, 600, L"%ls",
+                 TN(left, L"It is in use by another program, or BRODALF has no permission to read it. Close that program or give "
                                  L"the permission, then scan again. Every other file has its copies.",
                     L"They are in use by another program, or BRODALF has no permission to read them. Close that program or give "
                     L"the permission, then scan again. Every other file has its copies."));
+        swprintf(btn, 200, L"%ls", T(L"Scan now"));
+        g_next_kind = NEXT_SCAN;
+    } else if (f->risk.files_at_risk == 0 && f->us.folders > 0) {
+        g_verdict_tone = TONE_WARN;
+        g_verdict_glyph = GLYPH_BANG;
+        swprintf(g_verdict, 400, TN(f->us.folders, L"%lld folder could not be looked into at the last scan",
+                                    L"%lld folders could not be looked into at the last scan"),
+                 (long long)f->us.folders);
+        swprintf(g_verdict_sub, 600, L"%ls",
+                 TN(f->us.folders, L"What is new or changed in it is not known, so it is not backed up. Give BRODALF permission to open it, then scan again. "
+                                   L"Every other file has its copies.",
+                    L"What is new or changed in them is not known, so it is not backed up. Give BRODALF permission to open them, then scan again. "
+                    L"Every other file has its copies."));
+        swprintf(btn, 200, L"%ls", T(L"Scan now"));
+        g_next_kind = NEXT_SCAN;
+    } else if (f->risk.files_at_risk == 0 && f->us.roots_not_found + f->us.roots_held + f->us.roots_to_scan > 0) {
+        /* A folder that is gone, or held back: its new files are backed up
+         * by nothing until it is found (critique 0.26.0, 7). */
+        int64_t out = f->us.roots_not_found + f->us.roots_held + f->us.roots_to_scan;
+        g_verdict_tone = TONE_WARN;
+        g_verdict_glyph = GLYPH_BANG;
+        swprintf(g_verdict, 400, TN(out, L"%lld backup root is left out of backups", L"%lld backup roots are left out of backups"), (long long)out);
+        swprintf(g_verdict_sub, 600, L"%ls",
+                 TN(out, L"Its folder was not found as it was at the last scan, so new and changed files in it are not backed up. Every file known so far has its copies.",
+                    L"Their folders were not found as they were at the last scan, so new and changed files in them are not backed up. Every file known so far has its copies."));
         swprintf(btn, 200, L"%ls", T(L"Scan now"));
         g_next_kind = NEXT_SCAN;
     } else if (f->risk.files_at_risk == 0) {
@@ -28403,6 +28644,13 @@ static void header_refresh(void)
                      TN(f->away_files, L" %ls of them is in %ls, which a backup leaves out until it is back.",
                         L" %ls of them are in %ls, which a backup leaves out until it is back."),
                      count_str(f->away_files, cn), f->away_name);
+        }
+        if (f->risk.files_unread > 0) {
+            size_t len = wcslen(g_verdict_sub);
+            swprintf(g_verdict_sub + len, 600 - len,
+                     TN(f->risk.files_unread, L" %ls of them waits for a scan to read it: no drive can take it until then.",
+                        L" %ls of them wait for a scan to read them: no drive can take them until then."),
+                     count_str(f->risk.files_unread, cn));
         }
         if (none > 0 && none < n) {
             size_t len = wcslen(g_verdict_sub);
@@ -31238,6 +31486,10 @@ static const wchar_t *tree_chip(const node_ref *r, wchar_t *buf, size_t cap, int
         if (r->state == BD_STATE_BAD) { *tone = TONE_BAD; return T(L"Copy damaged"); }
         if (r->online_only == 2 && r->state != BD_STATE_DELETED) { *tone = TONE_WARN; return T(L"Changed in the cloud"); }
         if (r->online_only == 1 && r->state != BD_STATE_DELETED) { *tone = TONE_WARN; return T(L"Online-only"); }
+        if (r->unread && r->state != BD_STATE_DELETED) {
+            *tone = TONE_WARN;
+            return r->unread == BD_UNREAD_NOT_YET ? T(L"Not read yet") : T(L"Could not be read");
+        }
         if (r->damaged && r->state != BD_STATE_DELETED) { *tone = TONE_WARN; return T(L"May be damaged"); }
         switch (r->state) {
         case BD_STATE_AVAILABLE_OLDER:
@@ -33288,7 +33540,7 @@ static void close_database(void)
     for (int i = 0; i < g_n_damaged_told; i++) free(g_damaged_told[i]);
     g_n_damaged_told = 0;
     g_n_found_check = 0;
-    g_gone_new = g_gone_no_copy = g_gone_left_out = 0;
+    g_gone_new = g_gone_no_copy = g_gone_no_good = g_gone_left_out = 0;
     /* How the last database's job ended is not the next one's to show
      * (critique 0.21.0, 27). */
     KillTimer(g_jobpanel, JP_TIMER);

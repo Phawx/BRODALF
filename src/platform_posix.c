@@ -428,6 +428,26 @@ FILE *bd_fopen(const char *path, const char *mode)
     return f;
 }
 
+int bd_file_ident(const char *path, char id[40], int64_t *made_ns)
+{
+    char *p = dup_native(path);
+    struct stat sb;
+    int rc = p && lstat(p, &sb) == 0 && sb.st_ino ? 0 : -1;
+    *made_ns = 0;
+    if (rc == 0) {
+        snprintf(id, 40, "%llx", (unsigned long long)sb.st_ino);
+#ifdef __APPLE__
+        *made_ns = (int64_t)sb.st_birthtimespec.tv_sec * 1000000000LL + sb.st_birthtimespec.tv_nsec;
+#elif defined(STATX_BTIME)
+        struct statx sx;
+        if (statx(AT_FDCWD, p, AT_SYMLINK_NOFOLLOW, STATX_BTIME, &sx) == 0 && (sx.stx_mask & STATX_BTIME))
+            *made_ns = (int64_t)sx.stx_btime.tv_sec * 1000000000LL + sx.stx_btime.tv_nsec;
+#endif
+    }
+    free(p);
+    return rc;
+}
+
 int bd_same_file(const char *a, const char *b)
 {
     char *pa = dup_native(a), *pb = dup_native(b);

@@ -162,6 +162,9 @@ const char *bd_rel_basename(const char *rel);
  * there. hex_out receives 64 hex chars plus NUL. 0 on success; on failure
  * -1 for read errors, -2 for write errors, -4 when the job was cancelled
  * (checked between blocks). */
+/* A text's key: 32 hex digits of its BLAKE3 hash, where the text itself is
+ * not to be kept. */
+void bd_text_key(const char *text, char out[33]);
 int bd_hash_file(const char *path, FILE *copy_to, char hex_out[BD_HASH_HEX_LEN + 1], int64_t *size_out);
 
 /* Like bd_hash_file, but the source can be a sealed (encrypted) file when
@@ -457,6 +460,21 @@ void bd_order_from_copies(bd_catalog *cat, const char *root);
     ".rel_path OR substr(" n ".rel_path,1,length(mk.rel_path)+1)=mk.rel_path||'/'))"
 /* SQL: the node's backup root is still backed up (bd_source_set_active). */
 #define BD_SQL_ACTIVE(n) "NOT EXISTS(SELECT 1 FROM sources xs WHERE xs.id=" n ".source_id AND xs.active=0)"
+
+/* The file has changed since its current version and the scan could not
+ * read it (unread_files; critique 0.26.0, 1), or it changed in the cloud
+ * (online_only): no copy of that version is the file as it is now. */
+#define BD_SQL_UNREAD(n) \
+    "EXISTS(SELECT 1 FROM unread_files uf WHERE uf.node_id=" n ".id AND uf.version_id IS " n ".current_version_id)"
+#define BD_SQL_NOT_CURRENT(n) \
+    "(" BD_SQL_UNREAD(n) " OR EXISTS(SELECT 1 FROM online_only xo WHERE xo.node_id=" n ".id AND xo.changed<>0"  \
+    " AND xo.version_id IS " n ".current_version_id))"
+
+/* bd_backup_fit, its files short of the goal counted in one root only
+ * (0: all); whether the drive at root keeps holes in files. */
+bd_status bd_backup_fit_root(bd_catalog *cat, int64_t media_id, int64_t source_id, const bd_backup_preview_info *pv,
+                             bd_backup_fit_info *out);
+int bd_drive_keeps_holes(const char *root);
 
 /* 1 if the drive is marked lost or broken. */
 int bd_media_lost(bd_catalog *cat, int64_t media_id);

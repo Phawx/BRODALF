@@ -77,6 +77,10 @@ static const char *SCHEMA_SQL =
     "  gone_held_ms INTEGER,"           /* found deleted in a mass change not yet accepted (bd_mass_change_hold) */
     "  UNIQUE(source_id, rel_path));"
     "CREATE INDEX IF NOT EXISTS nodes_parent ON nodes(source_id, parent_id);"
+    /* For the foreign key on parent_id: each row dropped looks for the rows
+     * in it, by this alone; without it a scan after a folder of 20,000
+     * files was renamed read all rows 20,000 times. */
+    "CREATE INDEX IF NOT EXISTS nodes_in ON nodes(parent_id);"
     "CREATE TABLE IF NOT EXISTS versions("
     "  id INTEGER PRIMARY KEY,"
     "  node_id INTEGER NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,"

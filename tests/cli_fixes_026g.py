@@ -207,6 +207,37 @@ if want("g2"):
         if o.count("left out still") != 2 or got & {"other.txt", "p.txt"}:
             bad("%s: renamed files with an exact line: %r\n%s" % (t, sorted(got), o))
 
+# ---- g3, g4, g11: work that grew with the square of the number of files ------------------------------------
+if want("g3"):
+    b, db, rs = setup("g3", copies=1)
+    r = rs["R"]
+    for i in range(12000):
+        write(os.path.join(r, "top", "d%03d" % (i // 40), "p%05d.%s" % (i, "lo" if i < 1500 else "jpg")),
+              "the same" if i % 3 == 0 else "%d" % i)
+
+    def timed(what, *args, code=0, most=8):
+        t = os.times()
+        o, e = expect(code, "g3: " + what, *args)
+        n = os.times()
+        used = n.children_user + n.children_system - t.children_user - t.children_system
+        if used > most:
+            bad("g3: %s took %.1f s of processor time" % (what, used))
+        return o
+    timed("the first scan (g4)", "scan", db)
+    timed("a backup into 300 new folders (g3)", "backup", db, "One")
+    os.rename(os.path.join(r, "top"), os.path.join(r, "top2"))
+    timed("a scan after a folder was renamed", "scan", db)
+    if "One" not in run("search", db, "p11999")[1]:
+        bad("g3: the renamed folder's copies were not kept")
+    expect(0, "g3: skip", "skip", db, "--root", "R", "--add", "*.lo")
+    timed("the scan that leaves 1500 out", "scan", db)
+    o = timed("deleted (g11)", "deleted", db)
+    if o.count("left out by a skip rule, still in its folder, no longer backed up; One") != 1500:
+        bad("g3: deleted lists %d" % o.count("left out by a skip rule"))
+    o = timed("deleted --json (g11)", "deleted", db, "--json")
+    if [d["drives"] for d in json.loads(o)] != [["One"]] * 1500:
+        bad("g3: deleted --json: %s" % o[:500])
+
 if failures:
     print("%d failed" % len(failures))
     sys.exit(1)

@@ -4498,6 +4498,56 @@ typedef struct { const char *list, *sep; int with_place; size_t at[64]; char nam
 /* The open database, for the lists' JSON. */
 static bd_catalog *g_list_cat;
 
+/* bd_list_media once for all the rows of a list: it counts every copy on
+ * every drive, and a list of thousands of files asked it for each (minutes
+ * for 3,000 of 30,000). Kept until the program ends; only what the
+ * lists' lines need is there: names, place, and why a drive does not count. */
+static void list_media_once(bd_catalog *cat, bd_media_fn fn, void *ctx);
+
+typedef struct { bd_catalog *cat; bd_media_info *m; int n, cap; } kept_media;
+
+static char *kept_text(const char *s)
+{
+    char *d = s ? malloc(strlen(s) + 1) : NULL;
+    return d ? strcpy(d, s) : NULL;
+}
+
+static int keep_media_cb(void *ctx, const bd_media_info *m)
+{
+    kept_media *k = ctx;
+    if (k->n == k->cap) {
+        int cap = k->cap ? k->cap * 2 : 16;
+        bd_media_info *more = realloc(k->m, (size_t)cap * sizeof(*more));
+        if (!more) return 1;
+        k->m = more;
+        k->cap = cap;
+    }
+    bd_media_info *to = &k->m[k->n++];
+    memset(to, 0, sizeof(*to));
+    to->label = kept_text(m->label ? m->label : "");
+    to->location = kept_text(m->location);
+    to->same_disk_roots = kept_text(m->same_disk_roots);
+    to->same_disk_all_roots = m->same_disk_all_roots;
+    to->secondary = m->secondary;
+    to->lost_ms = m->lost_ms;
+    to->drive_test = m->drive_test;
+    to->uncounted = m->uncounted;
+    if (!to->label) { k->n--; return 1; }
+    return 0;
+}
+
+static void list_media_once(bd_catalog *cat, bd_media_fn fn, void *ctx)
+{
+    static kept_media k;
+    if (k.cat != cat) {
+        k.n = 0;
+        k.cat = cat;
+        bd_list_media(cat, keep_media_cb, &k);
+    }
+    for (int i = 0; i < k.n; i++)
+        if (fn(ctx, &k.m[i]) != 0) return;
+}
+
 static int drive_names_cb(void *ctx, const bd_media_info *m)
 {
     drive_names *d = ctx;
@@ -4531,7 +4581,7 @@ static void j_drive_names_as(bd_catalog *cat, const char *key, const char *list,
     d.list = list ? list : "";
     d.sep = sep;
     d.with_place = with_place;
-    if (d.list[0]) bd_list_media(cat, drive_names_cb, &d);
+    if (d.list[0]) list_media_once(cat, drive_names_cb, &d);
     J_ARR(key);
     for (size_t pos = 0, done = 0; done < (size_t)d.n; pos++)
         for (int i = 0; i < d.n; i++)
@@ -4648,7 +4698,7 @@ static void mark_drives_sep(const char *where, const char *sep, const char *root
     failed_test_names f;
     f.n = 0;
     f.root = root;
-    if (g_list_cat) bd_list_media(g_list_cat, failed_test_cb, &f);
+    if (g_list_cat) list_media_once(g_list_cat, failed_test_cb, &f);
     if (!f.n) return;
     size_t len = 0;
     out[0] = 0;
@@ -4674,7 +4724,7 @@ static void j_drives_not_counting(const char *key, const char *where, const char
     failed_test_names f;
     f.n = 0;
     f.root = root;
-    if (g_list_cat && where && where[0]) bd_list_media(g_list_cat, failed_test_cb, &f);
+    if (g_list_cat && where && where[0]) list_media_once(g_list_cat, failed_test_cb, &f);
     J_ARR(key);
     size_t sl = strlen(sep);
     for (int i = 0; i < f.n; i++) {
@@ -6580,7 +6630,7 @@ static int print_deleted(void *ctx, const bd_deleted_info *d)
          * count (U113). */
         failed_test_names f;
         f.n = 0;
-        if (g_list_cat) bd_list_media(g_list_cat, failed_test_cb, &f);
+        if (g_list_cat) list_media_once(g_list_cat, failed_test_cb, &f);
         char m1[2048], m2[2048];
         mark_failed_test_sep(d->drives, ", ", m1, sizeof(m1));
         mark_failed_test_sep(d->older_drives, ", ", m2, sizeof(m2));

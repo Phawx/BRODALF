@@ -151,11 +151,14 @@ static void folders_begin(bd_catalog *cat, drive_folders *f, int64_t media_id, i
     free(dir);
     free(root);
     if (none) return;
+    /* there: in the written order (CROSS JOIN), the files in the folder and
+     * their copies; else the planner walks every copy on the drive for each
+     * new folder. */
     if (sqlite3_prepare_v2(cat->db, "SELECT p.id, p.parent_id FROM nodes n JOIN nodes p ON p.id=n.parent_id WHERE n.id=?1", -1, &f->up,
                            NULL) != SQLITE_OK ||
         sqlite3_prepare_v2(cat->db,
-                           "SELECT 1 FROM nodes p JOIN nodes n ON n.source_id=p.source_id AND n.parent_id=p.id"
-                           " JOIN versions v ON v.node_id=n.id JOIN copies c ON c.version_id=v.id"
+                           "SELECT 1 FROM nodes p CROSS JOIN nodes n ON n.source_id=p.source_id AND n.parent_id=p.id"
+                           " CROSS JOIN versions v ON v.node_id=n.id CROSS JOIN copies c ON c.version_id=v.id"
                            " WHERE p.id=?1 AND c.media_id=?2 AND c.state='ok' LIMIT 1",
                            -1, &f->there, NULL) != SQLITE_OK)
         return;

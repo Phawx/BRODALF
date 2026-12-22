@@ -5101,19 +5101,20 @@ static void pairs_from_deleted(bd_catalog *cat, int64_t src, const char *g, mv_p
 {
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT o.rel_path, n.source_id, n.rel_path, COUNT(*) OVER (PARTITION BY o.id),"
-                           " COUNT(*) OVER (PARTITION BY n.id) FROM nodes o JOIN versions ov ON ov.id=o.current_version_id"
-                           " JOIN temp.mv_new w ON w.hash=ov.hash AND w.size=ov.size JOIN nodes n ON n.id=w.node_id"
-                           " WHERE o.source_id=?1 AND o.deleted=1 AND o.is_dir=0 AND o.rel_path>?2||'/' AND o.rel_path<?2||'0'"
-                           " AND n.deleted=0 AND n.is_dir=0",
+                           "WITH o AS MATERIALIZED (SELECT MIN(d.id) AS id, v.hash AS hash, v.size AS size FROM nodes d"
+                           "  CROSS JOIN versions v ON v.id=d.current_version_id WHERE d.source_id=?1 AND d.deleted=1 AND d.is_dir=0"
+                           "  AND d.rel_path>?2||'/' AND d.rel_path<?2||'0' GROUP BY 2, 3 HAVING COUNT(*)=1)"
+                           " SELECT od.rel_path, n.source_id, n.rel_path FROM o CROSS JOIN nodes od ON od.id=o.id"
+                           " CROSS JOIN temp.mv_new w ON w.hash=o.hash AND w.size=o.size CROSS JOIN nodes n ON n.id=w.node_id"
+                           " WHERE n.deleted=0 AND n.is_dir=0 AND (SELECT COUNT(*) FROM (SELECT 1 FROM temp.mv_new y"
+                           "  WHERE y.hash=o.hash AND y.size=o.size LIMIT 2))=1",
                            -1, &q, NULL) != SQLITE_OK)
         return;
     sqlite3_bind_int64(q, 1, src);
     sqlite3_bind_text(q, 2, g, -1, SQLITE_STATIC);
     while (sqlite3_step(q) == SQLITE_ROW)
-        if (sqlite3_column_int(q, 3) == 1 && sqlite3_column_int(q, 4) == 1)
-            pairs_add(out, src, (const char *)sqlite3_column_text(q, 0), sqlite3_column_int64(q, 1),
-                      (const char *)sqlite3_column_text(q, 2));
+        pairs_add(out, src, (const char *)sqlite3_column_text(q, 0), sqlite3_column_int64(q, 1),
+                  (const char *)sqlite3_column_text(q, 2));
     sqlite3_finalize(q);
 }
 
@@ -5374,22 +5375,27 @@ static int file_went(const mv_pairs *l, int64_t src, const char *rel, int64_t *t
 /* Files a root's own skip list left out, still in the catalog (marked
  * deleted, left_out) with their contents, found new in this scan
  * somewhere else in the same root: they were renamed or moved (U202).
- * Contents found once on each side only. */
+ * Contents found once on each side only: found on each side first, as a join
+ * of the files took a minute at the first scan of 30,000. */
 static void pairs_left_out(bd_catalog *cat, mv_pairs *out)
 {
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT o.source_id, o.rel_path, n.source_id, n.rel_path, COUNT(*) OVER (PARTITION BY o.id),"
-                           " COUNT(*) OVER (PARTITION BY n.id) FROM nodes o JOIN versions ov ON ov.id=o.current_version_id"
-                           " JOIN temp.mv_new w ON w.hash=ov.hash AND w.size=ov.size JOIN nodes n ON n.id=w.node_id"
-                           " WHERE o.deleted=1 AND o.left_out=1 AND o.is_dir=0 AND ov.size>0 AND n.deleted=0 AND n.is_dir=0"
-                           " AND n.source_id=o.source_id AND NOT EXISTS(SELECT 1 FROM temp.mv_pair p WHERE p.to_id=n.id)",
+                           "WITH o AS MATERIALIZED (SELECT MIN(d.id) AS id, d.source_id AS src, v.hash AS hash, v.size AS size"
+                           "  FROM nodes d CROSS JOIN versions v ON v.id=d.current_version_id WHERE d.deleted=1 AND d.left_out=1"
+                           "  AND d.is_dir=0 AND v.size>0 GROUP BY 2, 3, 4 HAVING COUNT(*)=1),"
+                           " w AS MATERIALIZED (SELECT MIN(n.id) AS id, n.source_id AS src, x.hash AS hash, x.size AS size"
+                           "  FROM temp.mv_new x CROSS JOIN nodes n ON n.id=x.node_id WHERE n.deleted=0 AND n.is_dir=0"
+                           "  AND NOT EXISTS(SELECT 1 FROM temp.mv_pair p WHERE p.to_id=n.id)"
+                           "  AND EXISTS(SELECT 1 FROM o) GROUP BY 2, 3, 4 HAVING COUNT(*)=1)"
+                           " SELECT od.source_id, od.rel_path, nd.source_id, nd.rel_path FROM o"
+                           " JOIN w ON w.hash=o.hash AND w.size=o.size AND w.src=o.src JOIN nodes od ON od.id=o.id"
+                           " JOIN nodes nd ON nd.id=w.id",
                            -1, &q, NULL) != SQLITE_OK)
         return;
     while (sqlite3_step(q) == SQLITE_ROW)
-        if (sqlite3_column_int(q, 4) == 1 && sqlite3_column_int(q, 5) == 1)
-            pairs_add(out, sqlite3_column_int64(q, 0), (const char *)sqlite3_column_text(q, 1), sqlite3_column_int64(q, 2),
-                      (const char *)sqlite3_column_text(q, 3));
+        pairs_add(out, sqlite3_column_int64(q, 0), (const char *)sqlite3_column_text(q, 1), sqlite3_column_int64(q, 2),
+                  (const char *)sqlite3_column_text(q, 3));
     sqlite3_finalize(q);
 }
 
@@ -5698,8 +5704,9 @@ static bd_status pair_in_folders(bd_catalog *cat)
                                     " WHERE n.is_dir=1 AND n.deleted=1 AND n.rel_path<>'' ORDER BY n.source_id, n.rel_path",
                            -1, &dirs, NULL) != SQLITE_OK ||
         /* The first file gone from under the folder, and where files with
-         * its contents were found new. */
-        sqlite3_prepare_v2(cat->db, "SELECT n.rel_path, g.hash, g.size FROM nodes n JOIN temp.mv_gone g ON g.node_id=n.id"
+         * its contents were found new. These start from the files under the
+         * folder (CROSS JOIN). */
+        sqlite3_prepare_v2(cat->db, "SELECT n.rel_path, g.hash, g.size FROM nodes n CROSS JOIN temp.mv_gone g ON g.node_id=n.id"
                                     " WHERE n.source_id=?1 AND n.rel_path>?2||'/' AND n.rel_path<?2||'0' ORDER BY n.rel_path LIMIT 1",
                            -1, &first, NULL) != SQLITE_OK ||
         /* ... with the same path under its folder (U204): among many
@@ -5709,19 +5716,19 @@ static bd_status pair_in_folders(bd_catalog *cat)
                                     " WHERE w.hash=?1 AND w.size=?2 AND length(n.rel_path)>length(?3)"
                                     " AND substr(n.rel_path,-length(?3))=?3 LIMIT 17", -1, &same, NULL) != SQLITE_OK ||
         /* Files from under it already paired: where they went. */
-        sqlite3_prepare_v2(cat->db, "SELECT n.rel_path, t.source_id, t.rel_path FROM nodes n JOIN temp.mv_pair p ON p.from_id=n.id"
-                                    " JOIN nodes t ON t.id=p.to_id WHERE n.source_id=?1 AND n.rel_path>?2||'/' AND n.rel_path<?2||'0'"
+        sqlite3_prepare_v2(cat->db, "SELECT n.rel_path, t.source_id, t.rel_path FROM nodes n CROSS JOIN temp.mv_pair p ON p.from_id=n.id"
+                                    " CROSS JOIN nodes t ON t.id=p.to_id WHERE n.source_id=?1 AND n.rel_path>?2||'/' AND n.rel_path<?2||'0'"
                                     " LIMIT 64", -1, &paired, NULL) != SQLITE_OK ||
-        sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM nodes n JOIN temp.mv_gone g ON g.node_id=n.id"
+        sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM nodes n CROSS JOIN temp.mv_gone g ON g.node_id=n.id"
                                     " WHERE n.source_id=?1 AND n.rel_path>?2||'/' AND n.rel_path<?2||'0'", -1, &total, NULL) != SQLITE_OK ||
-        sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM nodes n JOIN temp.mv_gone g ON g.node_id=n.id"
-                                    " JOIN nodes m ON m.source_id=?3 AND m.rel_path=?4||substr(n.rel_path,?5) AND m.deleted=0"
-                                    " JOIN temp.mv_new w ON w.node_id=m.id AND w.hash=g.hash AND w.size=g.size"
+        sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM nodes n CROSS JOIN temp.mv_gone g ON g.node_id=n.id"
+                                    " CROSS JOIN nodes m ON m.source_id=?3 AND m.rel_path=?4||substr(n.rel_path,?5) AND m.deleted=0"
+                                    " CROSS JOIN temp.mv_new w ON w.node_id=m.id AND w.hash=g.hash AND w.size=g.size"
                                     " WHERE n.source_id=?1 AND n.rel_path>?2||'/' AND n.rel_path<?2||'0'", -1, &cnt, NULL) != SQLITE_OK ||
         sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO temp.mv_pair(from_id, to_id) SELECT n.id, m.id FROM nodes n"
-                                    " JOIN temp.mv_gone g ON g.node_id=n.id"
-                                    " JOIN nodes m ON m.source_id=?3 AND m.rel_path=?4||substr(n.rel_path,?5) AND m.deleted=0"
-                                    " JOIN temp.mv_new w ON w.node_id=m.id AND w.hash=g.hash AND w.size=g.size"
+                                    " CROSS JOIN temp.mv_gone g ON g.node_id=n.id"
+                                    " CROSS JOIN nodes m ON m.source_id=?3 AND m.rel_path=?4||substr(n.rel_path,?5) AND m.deleted=0"
+                                    " CROSS JOIN temp.mv_new w ON w.node_id=m.id AND w.hash=g.hash AND w.size=g.size"
                                     " WHERE n.source_id=?1 AND n.rel_path>?2||'/' AND n.rel_path<?2||'0'", -1, &add, NULL) != SQLITE_OK) {
         s = BD_ERR_DB;
         goto out;
@@ -5866,9 +5873,10 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
      * files, and files with the same contents as others, are paired by
      * where they are in a folder that moved (U204). */
     if (bd_exec(cat, "INSERT OR IGNORE INTO temp.mv_pair(from_id, to_id) SELECT g.node_id, w.node_id"
-                     " FROM temp.mv_new w JOIN temp.mv_gone g ON g.hash=w.hash AND g.size=w.size WHERE w.size>0"
-                     " AND (SELECT COUNT(*) FROM temp.mv_gone x WHERE x.hash=w.hash AND x.size=w.size)=1"
-                     " AND (SELECT COUNT(*) FROM temp.mv_new y WHERE y.hash=w.hash AND y.size=w.size)=1") != 0 ||
+                     " FROM (SELECT MIN(node_id) AS node_id, hash, size FROM temp.mv_new WHERE size>0 GROUP BY hash, size"
+                     "  HAVING COUNT(*)=1) w"
+                     " CROSS JOIN temp.mv_gone g ON g.hash=w.hash AND g.size=w.size"
+                     " WHERE (SELECT COUNT(*) FROM (SELECT 1 FROM temp.mv_gone x WHERE x.hash=w.hash AND x.size=w.size LIMIT 2))=1") != 0 ||
         pair_in_folders(cat) != BD_OK)
         return bd_fail_db(cat, "find moved files");
     if (sqlite3_prepare_v2(cat->db, "SELECT to_id, from_id FROM temp.mv_pair", -1, &q, NULL) != SQLITE_OK ||

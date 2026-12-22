@@ -109,4 +109,28 @@ def live():
     reg(Language="en",Appearance=1,LastTab=0); a=App(DB,wait=5); size(a,1100,840); scale(3); closeall(a); cmd(a,765,"to-dark",keep=True); time.sleep(1); a.shot("live-dark"); cmd(a,707,"set-live",keep=True); time.sleep(1); a.shot("live-set175"); scale(0); time.sleep(1); a.shot("live-set100"); closeall(a); stale(a,"live"); a.close()
 d,e=story()
 small=Drive("Klein",fs="exfat",mb=600); cli("drive",DB,small.root,"Klein","--location","Schublade")
-step(paint); step(deep); step(full); step(busy); step(live)
+
+def more(tag,lang,theme,w,h):
+    reg(Language=lang,Appearance=theme,LastTab=0); a=App(DB,wait=5); idle(a); time.sleep(1); closeall(a); size(a,w,h); front(a)
+    def pressid(i,wait=1.0):
+        for c in kids(a.win.handle):
+            if win32gui.GetDlgCtrlID(c)==i: win32gui.PostMessage(c,0xF5,0,0); time.sleep(wait); return
+        print("no control",i)
+    def look(n):
+        for k,x in enumerate(tops(a)): outside(x,n); clip(x,f"{tag}-{n}{k}"); add(tag,f"{tag}-{n}{k} {wtext(x)}",grab(x))
+    a.keys("^1"); time.sleep(.4); pressid(205); look("skip"); closeall(a)
+    a.keys("^5"); time.sleep(.6)
+    for c in kids(a.win.handle):
+        if win32gui.IsWindowEnabled(c) and win32gui.GetClassName(c)=="Button" and any(x in wtext(c) for x in ("passphrase...","Passphrase festlegen","Establecer una frase")): win32gui.PostMessage(c,0xF5,0,0); time.sleep(1); break
+    look("pass"); closeall(a)
+    from pywinauto.controls.common_controls import ListViewWrapper
+    a.keys("^3"); time.sleep(.6)
+    lv=[c for c in kids(a.win.handle) if win32gui.GetClassName(c)=="SysListView32"][0]; lr=rect(lv); click(lr[0]+90,lr[1]+80); click(lr[0]+90,lr[1]+80); time.sleep(1.2); look("drive"); closeall(a)
+    a.keys("^1"); time.sleep(.4); add(tag,f"{tag}-files",grab(a.win.handle)); a.keys("^3"); time.sleep(.4); add(tag,f"{tag}-local",grab(a.win.handle))
+    cmdpost(a,707); time.sleep(1); look("set"); 
+    for x in tops(a): win32gui.SetForegroundWindow(x); a.keys("+{TAB}+{TAB}+{TAB}"); add(tag,f"{tag}-set-end",grab(x))
+    closeall(a); cmdpost(a,703); time.sleep(1); look("risk"); closeall(a); cmdpost(a,787); time.sleep(1); look("legend"); closeall(a); a.close(); sheets()
+step(paint); step(deep); step(busy); step(live)
+step(more,"en100","en",1,1240,840); step(scale,4); step(more,"de175","de",2,1920,1040); step(more,"es175","es",1,100,100); step(scale,0)
+step(res,1366,768); step(more,"es768","es",1,100,100); step(scale,1); step(more,"de768x125","de",1,1366,768)
+

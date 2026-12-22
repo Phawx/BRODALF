@@ -1,0 +1,507 @@
+[2026-12-22 21:00:45.397169] $ new C:/t/m300/c.brodalf C:/t/m300/src/Docs C:/t/m300/src/Pics
+will back up C:/t/m300/src/Docs
+will back up C:/t/m300/src/Pics
+created C:/t/m300/c.brodalf (database 518b5ba2-8234-4193-add4-4469e2bf3666)
+scan it next:  brodalf-cli scan C:/t/m300/c.brodalf
+[exit 0]
+[2026-12-22 21:00:45.674088] $ drive C:/t/m300/c.brodalf Y:\ DA --new
+set up Y:\ as "DA"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/t/m300/c.brodalf Y:\ write
+[exit 0]
+[2026-12-22 21:00:45.949145] $ drive C:/t/m300/c.brodalf X:\ DB --new
+set up X:\ as "DB"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/t/m300/c.brodalf X:\ write
+[exit 0]
+[2026-12-22 21:00:46.262946] $ drive C:/t/m300/c.brodalf W:\ DC --new
+set up W:\ as "DC"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/t/m300/c.brodalf W:\ write
+[exit 0]
+('new', 'Pics/t/w/é.doc')
+('edit', 'Pics/s3/new_.txt')
+('ren', 'Pics/k k/é.doc', 'Docs/s3/%s.txt')
+('back', 'Pics/t/u/v/a.txt')
+[2026-12-22 21:00:50.377567] $ scan C:/t/m300/c.brodalf
+  scanning C:/t/m300/src/Docs
+  scanning C:/t/m300/src/Pics
+scanned 31 files in 22 folders: 31 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+[2026-12-22 21:00:52.056866] $ backup C:/t/m300/c.brodalf X:\ --accept-changes
+backup: 31 copied (173 KB), 0 already there, 0 failed
+1 empty folder made on the drive, as in the backup roots
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  31 of 31 files, 173 KB of 173 KB, on "DB"; 31 written, not read back yet
+backup 2: [....................]   0%  0 of 31 files, 0 bytes of 173 KB
+  # read back from the drive, + written but not read back yet: verify C:/t/m300/c.brodalf "DB" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+[2026-12-22 21:00:52.142010] $ check C:/t/m300/c.brodalf X:\
+check: 31 copies: 31 read back ok, 0 damaged, 0 missing
+[exit 0]
+('edit', 'Pics/s1/s2/a.txt')
+('del', 'Docs/s1/s2/日本.txt')
+('del', 'Pics/s3/x.txt')
+('ren', 'Docs/s3/%s.txt', 'Pics/t/w/E.jpg')
+('new', 'Docs/s3/new_.txt')
+('copy', 'Docs/x.txt', 'Docs/b.txt')
+[2026-12-22 21:00:56.229272] $ scan C:/t/m300/c.brodalf
+  scanning C:/t/m300/src/Docs
+  scanning C:/t/m300/src/Pics
+  moved or renamed, copies kept: Docs/s3/%s.txt -> Pics/t/w/E.jpg
+  moved or renamed, copies kept: Pics/s3/x.txt -> Docs/b.txt
+scanned 31 files in 22 folders: 1 new, 1 changed, 2 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+[exit 0]
+[2026-12-22 21:00:57.668665] $ backup C:/t/m300/c.brodalf X:\ --accept-changes
+backup: 2 copied (4 KB), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [###################+] 100%  31 of 31 files, 169 KB of 169 KB, on "DB"; 2 written, not read back yet
+backup 2: [....................]   0%  0 of 31 files, 0 bytes of 169 KB
+  # read back from the drive, + written but not read back yet: verify C:/t/m300/c.brodalf "DB" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+('ren', 'Docs/zz/日本.txt', 'Docs/s1/c d.txt')
+('copy', 'Docs/t/u/v/日本.txt', 'Pics/zz/é.doc')
+('del', 'Pics/t/u/v/-r.txt')
+[2026-12-22 21:01:00.327813] $ scan C:/t/m300/c.brodalf
+  scanning C:/t/m300/src/Docs
+  scanning C:/t/m300/src/Pics
+scanned 31 files in 22 folders: 0 new, 0 changed, 0 moved or renamed, 2 deleted, 0 skipped, 0 errors
+2 files are not new: each is the same as a file already backed up, and they get copies
+of their own at the next backup
+2 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+[exit 0]
+[2026-12-22 21:01:02.029745] $ backup C:/t/m300/c.brodalf Y:\ X:\ --accept-changes
+DA: 31 copied (188 KB), 0 already there, 0 failed
+1 empty folder made on the drive, as in the backup roots
+DB: 2 copied (39 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  31 of 31 files, 188 KB of 188 KB, on "DA"; 31 written, not read back yet
+backup 2: [###############+++++] 100%  31 of 31 files, 188 KB of 188 KB, on "DB"; 4 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/t/m300/c.brodalf "DA" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+('new', 'Docs/s1/-r.txt')
+('copy', 'Pics/s1/s2/é.doc', 'Pics/t/u/v/c d.txt')
+('swap', 'Pics/s1/s2/é.doc', 'Docs/.versions/new_.txt')
+[2026-12-22 21:01:03.335670] $ scan C:/t/m300/c.brodalf
+  scanning C:/t/m300/src/Docs
+  scanning C:/t/m300/src/Pics
+scanned 33 files in 22 folders: 1 new, 2 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+[exit 0]
+[2026-12-22 21:01:04.777996] $ backup C:/t/m300/c.brodalf X:\ --accept-changes
+backup: 4 copied (26 bytes), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [###############+++++] 100%  33 of 33 files, 188 KB of 188 KB, on "DB"; 8 written, not read back yet
+backup 2: [+++++++++++++++++++.]  99%  29 of 33 files, 188 KB of 188 KB, on "DA"; 29 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/t/m300/c.brodalf "DA" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+[2026-12-22 21:01:06.068786] $ scan C:/t/m300/c.brodalf
+  scanning C:/t/m300/src/Docs
+  scanning C:/t/m300/src/Pics
+scanned 33 files in 22 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+[2026-12-22 21:01:07.427539] $ backup C:/t/m300/c.brodalf X:\ --accept-changes
+backup: nothing new since the scan of 2026-12-22 21:01; to include later changes, run
+  brodalf-cli scan C:/t/m300/c.brodalf
+first, or back up with --scan
+the full copies now:
+backup 1: [###############+++++] 100%  33 of 33 files, 188 KB of 188 KB, on "DB"; 8 written, not read back yet
+backup 2: [+++++++++++++++++++.]  99%  29 of 33 files, 188 KB of 188 KB, on "DA"; 29 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/t/m300/c.brodalf "DA" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+('keepm', 'Docs/s3/b.txt')
+('back', 'Docs/s3/b.txt')
+[2026-12-22 21:01:10.219283] $ scan C:/t/m300/c.brodalf
+  scanning C:/t/m300/src/Docs
+  scanning C:/t/m300/src/Pics
+scanned 33 files in 22 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+[2026-12-22 21:01:11.594769] $ backup C:/t/m300/c.brodalf X:\ --accept-changes
+backup: nothing new since the scan of 2026-12-22 21:01; to include later changes, run
+  brodalf-cli scan C:/t/m300/c.brodalf
+first, or back up with --scan
+the full copies now:
+backup 1: [###############+++++] 100%  33 of 33 files, 188 KB of 188 KB, on "DB"; 8 written, not read back yet
+backup 2: [+++++++++++++++++++.]  99%  29 of 33 files, 188 KB of 188 KB, on "DA"; 29 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/t/m300/c.brodalf "DB" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+('new', 'Pics/s3/b.txt')
+('edit', 'Pics/t/w/E.jpg')
+('del', 'Pics/t/w/a.txt')
+('deldir', 'Docs/.versions/new_.txt')
+('back', 'Pics/s3/é.doc')
+('recreate', 'Pics/s3/x.txt')
+('del', 'Pics/s3/new_.txt')
+('back', 'Docs/.versions/日本.txt')
+('back', 'Docs/s1/-r.txt')
+('edit', 'Pics/.versions/.hidden')
+('recreate', 'Docs/s3/%s.txt')
+[2026-12-22 21:01:16.861229] $ scan C:/t/m300/c.brodalf
+  scanning C:/t/m300/src/Docs
+  scanning C:/t/m300/src/Pics
+scanned 34 files in 22 folders: 3 new, 2 changed, 0 moved or renamed, 2 deleted, 0 skipped, 0 errors
+2 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+[exit 0]
+[2026-12-22 21:01:18.359985] $ backup C:/t/m300/c.brodalf X:\ --accept-changes
+backup: 5 copied (43 KB), 0 already there, 0 failed
+3 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [############++++++++] 100%  34 of 34 files, 227 KB of 227 KB, on "DB"; 13 written, not read back yet
+backup 2: [++++++++++++++++....]  81%  25 of 34 files, 184 KB of 227 KB, on "DA"; 25 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/t/m300/c.brodalf "DB" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+('deldir', 'Pics/t/u/v')
+('edit', 'Pics/s1/s2/é.doc')
+('typeswap', 'Docs/s3/%s.txt')
+('edit', 'Pics/s1/s2/c d.txt')
+[2026-12-22 21:01:19.668253] $ scan C:/t/m300/c.brodalf
+  scanning C:/t/m300/src/Docs
+  a file is a folder now: s3/%s.txt; the file is kept as a deleted file, with its copies
+  scanning C:/t/m300/src/Pics
+scanned 30 files in 22 folders: 1 new, 2 changed, 0 moved or renamed, 5 deleted, 0 skipped, 0 errors
+5 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+[exit 0]
+('edit', 'Docs/t/u/v/a.txt')
+('back', 'Pics/t/w/E.jpg')
+('deldir', 'Pics/s1/s2/é.doc')
+('typeswap', 'Docs/t/u/v/b.txt')
+('del', 'Docs/t/u/v/a.txt')
+('rendir', 'Pics/s3', 'Pics/s3y')
+[2026-12-22 21:01:22.200769] $ scan C:/t/m300/c.brodalf
+  scanning C:/t/m300/src/Docs
+  scanning C:/t/m300/src/Pics
+  moved or renamed, copies kept: 3 files from Pics/s3 to Pics/s3y
+scanned 29 files in 22 folders: 0 new, 1 changed, 3 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+[exit 0]
+[2026-12-22 21:01:23.642477] $ backup C:/t/m300/c.brodalf X:\ --accept-changes
+backup: 3 copied (20 KB), 0 already there, 0 failed
+3 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [############++++++++] 100%  29 of 29 files, 219 KB of 219 KB, on "DB"; 12 written, not read back yet
+backup 2: [++++++++++++++++....]  82%  21 of 29 files, 180 KB of 219 KB, on "DA"; 21 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/t/m300/c.brodalf "DB" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+('ren', 'Pics/.versions/-r.txt', 'Pics/k k/a.txt')
+('edit', 'Docs/t/u/v/b.txt')
+('recreate', 'Docs/t/u/v/a.txt')
+('keepm', 'Pics/c d.txt')
+('swap', 'Docs/.versions/new_.txt', 'Docs/s3/new_.txt')
+('ren', 'Pics/c d.txt', 'Docs/s3/a.txt')
+('copy', 'Docs/t/u/v/new_.txt', 'Pics/s1/é.doc')
+[2026-12-22 21:01:24.969568] $ scan C:/t/m300/c.brodalf
+  scanning C:/t/m300/src/Docs
+  scanning C:/t/m300/src/Pics
+  moved or renamed, copies kept: Pics/.versions/-r.txt -> Pics/k k/a.txt
+scanned 31 files in 22 folders: 2 new, 3 changed, 1 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+[exit 0]
+('ren', 'Pics/t/w/é.doc', 'Pics/s1/new_.txt')
+[2026-12-22 21:01:30.318724] $ scan C:/t/m300/c.brodalf
+  scanning C:/t/m300/src/Docs
+  scanning C:/t/m300/src/Pics
+  moved or renamed, copies kept: Pics/t/w/é.doc -> Pics/s1/new_.txt
+scanned 31 files in 22 folders: 0 new, 0 changed, 1 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+[2026-12-22 21:01:31.953082] $ backup C:/t/m300/c.brodalf Y:\ --accept-changes
+backup: 13 copied (47 KB), 0 already there, 0 failed
+7 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  31 of 31 files, 227 KB of 227 KB, on "DA"; 31 written, not read back yet
+backup 2: [############+++++++.]  96%  25 of 31 files, 219 KB of 227 KB, on "DB"; 10 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/t/m300/c.brodalf "DA" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+('edit', 'Docs/t/w/b.txt')
+('deldir', 'Docs/k k/x.v2.txt')
+('edit', 'Pics/s1/s2/c d.txt')
+[2026-12-22 21:01:36.005356] $ scan C:/t/m300/c.brodalf
+  scanning C:/t/m300/src/Docs
+  scanning C:/t/m300/src/Pics
+scanned 31 files in 22 folders: 0 new, 2 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+[2026-12-22 21:01:37.708161] $ backup C:/t/m300/c.brodalf W:\ --accept-changes
+backup: 31 copied (231 KB), 0 already there, 0 failed
+1 empty folder made on the drive, as in the backup roots
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  31 of 31 files, 231 KB of 231 KB, on "DC"; 31 written, not read back yet
+backup 2: [+++++++++++++++++++.]  98%  29 of 31 files, 227 KB of 231 KB, on "DA"; 29 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/t/m300/c.brodalf "DC" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+('del', 'Docs/s1/c d.txt')
+('back', 'Docs/x.txt')
+[2026-12-22 21:01:40.402617] $ scan C:/t/m300/c.brodalf
+  scanning C:/t/m300/src/Docs
+  scanning C:/t/m300/src/Pics
+scanned 30 files in 22 folders: 0 new, 0 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+[exit 0]
+('recreate', 'Pics/.versions/-r.txt')
+('edit', 'Pics/s1/é.doc')
+('copy', 'Pics/s1/new_.txt', "Pics/t/w/it's.txt")
+('touch', 'Pics/s1/s2/é.doc')
+('del', 'Docs/b.txt')
+[2026-12-22 21:01:42.920427] $ scan C:/t/m300/c.brodalf
+  scanning C:/t/m300/src/Docs
+  scanning C:/t/m300/src/Pics
+scanned 31 files in 22 folders: 0 new, 1 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+2 files are not new: each is the same as a file already backed up, and they get copies
+of their own at the next backup
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+[exit 0]
+[2026-12-22 21:01:44.417703] $ backup C:/t/m300/c.brodalf W:\ --accept-changes
+backup: 3 copied (20 KB), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  31 of 31 files, 208 KB of 208 KB, on "DC"; 31 written, not read back yet
+backup 2: [+++++++++++++++++...]  88%  26 of 31 files, 184 KB of 208 KB, on "DA"; 26 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/t/m300/c.brodalf "DA" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+('new', 'Pics/k k/日本.txt')
+('recreate', 'Pics/t/u/v/x.v2.txt')
+[2026-12-22 21:01:45.721643] $ scan C:/t/m300/c.brodalf
+  scanning C:/t/m300/src/Docs
+  scanning C:/t/m300/src/Pics
+scanned 33 files in 23 folders: 2 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+[2026-12-22 21:01:47.360609] $ backup C:/t/m300/c.brodalf Y:\ W:\ --accept-changes
+DA: 7 copied (43 KB), 0 already there, 0 failed
+5 went alongside an older copy (under .versions), so nothing was overwritten
+DC: 2 copied (20 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  33 of 33 files, 227 KB of 227 KB, on "DA"; 33 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  33 of 33 files, 227 KB of 227 KB, on "DC"; 33 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/t/m300/c.brodalf "DA" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+('copy', 'Pics/s3y/é.doc', "Pics/t/u/v/it's.txt")
+('edit', 'Pics/s1/s2/é.doc')
+('edit', 'Docs/zz/é.doc')
+[2026-12-22 21:01:48.660463] $ scan C:/t/m300/c.brodalf
+  scanning C:/t/m300/src/Docs
+  scanning C:/t/m300/src/Pics
+scanned 34 files in 23 folders: 0 new, 2 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+[exit 0]
+[2026-12-22 21:01:50.293205] $ backup C:/t/m300/c.brodalf Y:\ W:\ --accept-changes
+DA: 3 copied (4 KB), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+DC: 3 copied (4 KB), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  34 of 34 files, 227 KB of 227 KB, on "DA"; 34 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  34 of 34 files, 227 KB of 227 KB, on "DC"; 34 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/t/m300/c.brodalf "DA" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+[2026-12-22 21:01:51.578060] $ scan C:/t/m300/c.brodalf
+  scanning C:/t/m300/src/Docs
+  scanning C:/t/m300/src/Pics
+scanned 34 files in 23 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+[2026-12-22 21:01:52.949093] $ backup C:/t/m300/c.brodalf Y:\ --accept-changes
+backup: nothing new since the scan of 2026-12-22 21:01; to include later changes, run
+  brodalf-cli scan C:/t/m300/c.brodalf
+first, or back up with --scan
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  34 of 34 files, 227 KB of 227 KB, on "DA"; 34 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  34 of 34 files, 227 KB of 227 KB, on "DC"; 34 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/t/m300/c.brodalf "DA" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+('rendir', 'Pics/s3y', 'Pics/s3yy')
+('new', 'Docs/s1/s2/a.txt')
+('copy', 'Pics/s1/é.doc', 'Pics/c d.txt')
+('back', 'Pics/k k/日本.txt')
+('del', 'Pics/t/u/v/x.v2.txt')
+('swap', 'Docs/t/u/v/b.txt', 'Pics/.versions/-r.txt')
+[2026-12-22 21:01:55.648294] $ scan C:/t/m300/c.brodalf
+  scanning C:/t/m300/src/Docs
+  scanning C:/t/m300/src/Pics
+  moved or renamed, copies kept: 3 files from Pics/s3y to Pics/s3yy
+scanned 35 files in 23 folders: 1 new, 2 changed, 3 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+[exit 0]
+[2026-12-22 21:01:57.547583] $ backup C:/t/m300/c.brodalf Y:\ X:\ W:\ --accept-changes
+DA: 4 copied (24 KB), 0 already there, 0 failed
+3 went alongside an older copy (under .versions), so nothing was overwritten
+DB: 16 copied (32 KB), 0 already there, 0 failed
+10 went alongside an older copy (under .versions), so nothing was overwritten
+DC: 4 copied (24 KB), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  35 of 35 files, 208 KB of 208 KB, on "DA"; 35 written, not read back yet
+backup 2: [##########++++++++++] 100%  35 of 35 files, 208 KB of 208 KB, on "DB"; 23 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/t/m300/c.brodalf "DA" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+[2026-12-22 21:01:57.644142] $ check C:/t/m300/c.brodalf W:\
+check: 43 copies: 43 read back ok, 0 damaged, 0 missing
+[exit 0]
+('new', 'Docs/t/w/a.txt')
+[2026-12-22 21:02:01.650904] $ scan C:/t/m300/c.brodalf
+  scanning C:/t/m300/src/Docs
+  scanning C:/t/m300/src/Pics
+scanned 36 files in 23 folders: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+[2026-12-22 21:02:05.530154] $ scan C:/t/m300/c.brodalf
+  scanning C:/t/m300/src/Docs
+  scanning C:/t/m300/src/Pics
+scanned 36 files in 23 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+('back', 'Pics/.versions/-r.txt')
+('del', 'Docs/s1/s2/a.txt')
+('back', 'Docs/t/u/v/new_.txt')
+[2026-12-22 21:02:08.048061] $ scan C:/t/m300/c.brodalf
+  scanning C:/t/m300/src/Docs
+  scanning C:/t/m300/src/Pics
+scanned 35 files in 23 folders: 0 new, 1 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+[exit 0]
+('ren', 'Pics/zz/é.doc', "Docs/t/w/it's.txt")
+('ren', 'Pics/t/w/E.jpg', 'Docs/t/u/v/x.txt')
+('deldir', 'Docs/s1/s2')
+('del', 'Pics/s1/s2/é.doc')
+('keepm', "Docs/t/w/it's.txt")
+[2026-12-22 21:02:14.468960] $ scan C:/t/m300/c.brodalf
+  scanning C:/t/m300/src/Docs
+  scanning C:/t/m300/src/Pics
+  moved or renamed, copies kept: Pics/t/w/E.jpg -> Docs/t/u/v/x.txt
+scanned 33 files in 22 folders: 1 new, 0 changed, 1 moved or renamed, 3 deleted, 0 skipped, 0 errors
+3 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+[exit 0]
+[2026-12-22 21:02:15.936081] $ backup C:/t/m300/c.brodalf W:\ --accept-changes
+backup: 3 copied (39 KB), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [################++++] 100%  33 of 33 files, 223 KB of 223 KB, on "DC"; 3 written, not read back yet
+backup 2: [++++++++++++++++....]  82%  30 of 33 files, 184 KB of 223 KB, on "DA"; 30 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/t/m300/c.brodalf "DB" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+('touch', 'Pics/k k/a.txt')
+('typeswap', 'Pics/k k/日本.txt')
+[2026-12-22 21:02:17.238247] $ scan C:/t/m300/c.brodalf
+  scanning C:/t/m300/src/Docs
+  scanning C:/t/m300/src/Pics
+  a file is a folder now: k k/日本.txt; the file is kept as a deleted file, with its copies
+scanned 33 files in 23 folders: 1 new, 0 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+[exit 0]
+[2026-12-22 21:02:18.871994] $ backup C:/t/m300/c.brodalf X:\ W:\ --accept-changes
+DB: 4 copied (43 KB), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+DC: 1 copied (4 KB), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [#########+++++++++++] 100%  33 of 33 files, 227 KB of 227 KB, on "DB"; 22 written, not read back yet
+backup 2: [################++++] 100%  33 of 33 files, 227 KB of 227 KB, on "DC"; 4 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/t/m300/c.brodalf "DB" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+[2026-12-22 21:02:21.840404] $ restore C:/t/m300/c.brodalf C:/t/m300/out/before2 --before 2026-12-22 21:01:01 --json
+"DA" is plugged in at Y:\, "DB" at X:\, "DC" at W:\
+{"files_restored":31,"bytes_restored":192835,"files_already_there":0,"files_offline":0,"files_no_copy":0,"files_need_passphrase":0,"files_failed":0,"files_conflict":0,"files_older_version":0,"files_older_damaged":0,"files_older_retired":0,"files_older_unread":0,"files_beside":0,"files_cannot_write":0,"files_not_confirmed":0,"files_retired":0,"files_link":0,"files_no_good_copy":0,"files_before_burst":0,"files_not_sure":0,"not_sure":[],"deletions_known_since_ms":0,"conflicts":[],"files_no_room":0,"no_room_for":[]}
+[exit 0]
+[2026-12-22 21:02:22.177565] $ restore C:/t/m300/c.brodalf C:/t/m300/out/before3 --before 2026-12-22 21:01:04 --json
+"DA" is plugged in at Y:\, "DB" at X:\, "DC" at W:\
+{"files_restored":33,"bytes_restored":192848,"files_already_there":0,"files_offline":0,"files_no_copy":0,"files_need_passphrase":0,"files_failed":0,"files_conflict":0,"files_older_version":0,"files_older_damaged":0,"files_older_retired":0,"files_older_unread":0,"files_beside":0,"files_cannot_write":0,"files_not_confirmed":0,"files_retired":0,"files_link":0,"files_no_good_copy":0,"files_before_burst":0,"files_not_sure":0,"not_sure":[],"deletions_known_since_ms":0,"conflicts":[],"files_no_room":0,"no_room_for":[]}
+[exit 0]
+[2026-12-22 21:02:22.513405] $ restore C:/t/m300/c.brodalf C:/t/m300/out/before6 --before 2026-12-22 21:01:17 --json
+"DA" is plugged in at Y:\, "DB" at X:\, "DC" at W:\
+{"files_restored":34,"bytes_restored":232841,"files_already_there":0,"files_offline":0,"files_no_copy":0,"files_need_passphrase":0,"files_failed":0,"files_conflict":0,"files_older_version":0,"files_older_damaged":0,"files_older_retired":0,"files_older_unread":0,"files_beside":0,"files_cannot_write":0,"files_not_confirmed":0,"files_retired":0,"files_link":0,"files_no_good_copy":0,"files_before_burst":0,"files_not_sure":1,"not_sure":[{"root":"Docs","path":"t/u/v/x.txt","path_given":"Pics/t/w/E.jpg","version_given":2,"versions":2,"contents_not_sure":true,"there_not_sure":false,"name_not_sure":false}],"deletions_known_since_ms":0,"conflicts":[],"files_no_room":0,"no_room_for":[]}
+[exit 2]
+CMP SEED 300 before6: rc=2 want=34 miss=[] extra=[] diff=[] not_sure=['Docs/t/u/v/x.txt|Pics/t/w/E.jpg'] older=0 unnamed=[]
+[2026-12-22 21:02:22.819560] $ restore C:/t/m300/c.brodalf C:/t/m300/out/before9 --before 2026-12-22 21:01:25 --json
+"DA" is plugged in at Y:\, "DB" at X:\, "DC" at W:\
+{"files_restored":31,"bytes_restored":232824,"files_already_there":0,"files_offline":0,"files_no_copy":0,"files_need_passphrase":0,"files_failed":0,"files_conflict":0,"files_older_version":0,"files_older_damaged":0,"files_older_retired":0,"files_older_unread":0,"files_beside":0,"files_cannot_write":0,"files_not_confirmed":0,"files_retired":0,"files_link":0,"files_no_good_copy":0,"files_before_burst":0,"files_not_sure":1,"not_sure":[{"root":"Docs","path":"t/u/v/x.txt","path_given":"Pics/t/w/E.jpg","version_given":2,"versions":2,"contents_not_sure":true,"there_not_sure":false,"name_not_sure":false}],"deletions_known_since_ms":0,"conflicts":[],"files_no_room":0,"no_room_for":[]}
+[exit 2]
+CMP SEED 300 before9: rc=2 want=31 miss=[] extra=[] diff=['Pics/t/w/E.jpg'] not_sure=['Docs/t/u/v/x.txt|Pics/t/w/E.jpg'] older=0 unnamed=[]
+[2026-12-22 21:02:23.109717] $ restore C:/t/m300/c.brodalf C:/t/m300/out/before10 --before 2026-12-22 21:01:31 --json
+"DA" is plugged in at Y:\, "DB" at X:\, "DC" at W:\
+{"files_restored":31,"bytes_restored":232824,"files_already_there":0,"files_offline":0,"files_no_copy":0,"files_need_passphrase":0,"files_failed":0,"files_conflict":0,"files_older_version":0,"files_older_damaged":0,"files_older_retired":0,"files_older_unread":0,"files_beside":0,"files_cannot_write":0,"files_not_confirmed":0,"files_retired":0,"files_link":0,"files_no_good_copy":0,"files_before_burst":0,"files_not_sure":1,"not_sure":[{"root":"Docs","path":"t/u/v/x.txt","path_given":"Pics/t/w/E.jpg","version_given":2,"versions":2,"contents_not_sure":true,"there_not_sure":false,"name_not_sure":false}],"deletions_known_since_ms":0,"conflicts":[],"files_no_room":0,"no_room_for":[]}
+[exit 2]
+CMP SEED 300 before10: rc=2 want=31 miss=[] extra=[] diff=['Pics/t/w/E.jpg'] not_sure=['Docs/t/u/v/x.txt|Pics/t/w/E.jpg'] older=0 unnamed=[]
+[2026-12-22 21:02:23.436012] $ restore C:/t/m300/c.brodalf C:/t/m300/out/before11 --before 2026-12-22 21:01:37 --json
+"DA" is plugged in at Y:\, "DB" at X:\, "DC" at W:\
+{"files_restored":31,"bytes_restored":236907,"files_already_there":0,"files_offline":0,"files_no_copy":0,"files_need_passphrase":0,"files_failed":0,"files_conflict":0,"files_older_version":0,"files_older_damaged":0,"files_older_retired":0,"files_older_unread":0,"files_beside":0,"files_cannot_write":0,"files_not_confirmed":0,"files_retired":0,"files_link":0,"files_no_good_copy":0,"files_before_burst":0,"files_not_sure":1,"not_sure":[{"root":"Docs","path":"t/u/v/x.txt","path_given":"Pics/t/w/E.jpg","version_given":2,"versions":2,"contents_not_sure":true,"there_not_sure":false,"name_not_sure":false}],"deletions_known_since_ms":0,"conflicts":[],"files_no_room":0,"no_room_for":[]}
+[exit 2]
+CMP SEED 300 before11: rc=2 want=31 miss=[] extra=[] diff=['Pics/t/w/E.jpg'] not_sure=['Docs/t/u/v/x.txt|Pics/t/w/E.jpg'] older=0 unnamed=[]
+[2026-12-22 21:02:23.784404] $ restore C:/t/m300/c.brodalf C:/t/m300/out/before16 --before 2026-12-22 21:01:52 --json
+"DA" is plugged in at Y:\, "DB" at X:\, "DC" at W:\
+{"files_restored":34,"bytes_restored":232828,"files_already_there":0,"files_offline":0,"files_no_copy":0,"files_need_passphrase":0,"files_failed":0,"files_conflict":0,"files_older_version":0,"files_older_damaged":0,"files_older_retired":0,"files_older_unread":0,"files_beside":0,"files_cannot_write":0,"files_not_confirmed":0,"files_retired":0,"files_link":0,"files_no_good_copy":0,"files_before_burst":0,"files_not_sure":1,"not_sure":[{"root":"Docs","path":"t/u/v/x.txt","path_given":"Pics/t/w/E.jpg","version_given":1,"versions":2,"contents_not_sure":true,"there_not_sure":false,"name_not_sure":false}],"deletions_known_since_ms":0,"conflicts":[],"files_no_room":0,"no_room_for":[]}
+[exit 2]
+CMP SEED 300 before16: rc=2 want=34 miss=[] extra=[] diff=[] not_sure=['Docs/t/u/v/x.txt|Pics/t/w/E.jpg'] older=0 unnamed=[]
+[2026-12-22 21:02:24.074314] $ restore C:/t/m300/c.brodalf C:/t/m300/out/before17 --before 2026-12-22 21:01:56 --json
+"DA" is plugged in at Y:\, "DB" at X:\, "DC" at W:\
+{"files_restored":35,"bytes_restored":212831,"files_already_there":0,"files_offline":0,"files_no_copy":0,"files_need_passphrase":0,"files_failed":0,"files_conflict":0,"files_older_version":0,"files_older_damaged":0,"files_older_retired":0,"files_older_unread":0,"files_beside":0,"files_cannot_write":0,"files_not_confirmed":0,"files_retired":0,"files_link":0,"files_no_good_copy":0,"files_before_burst":0,"files_not_sure":1,"not_sure":[{"root":"Docs","path":"t/u/v/x.txt","path_given":"Pics/t/w/E.jpg","version_given":1,"versions":2,"contents_not_sure":true,"there_not_sure":false,"name_not_sure":false}],"deletions_known_since_ms":0,"conflicts":[],"files_no_room":0,"no_room_for":[]}
+[exit 2]
+CMP SEED 300 before17: rc=2 want=35 miss=[] extra=[] diff=[] not_sure=['Docs/t/u/v/x.txt|Pics/t/w/E.jpg'] older=0 unnamed=[]
+[2026-12-22 21:02:24.368413] $ restore C:/t/m300/c.brodalf C:/t/m300/out/before18 --before 2026-12-22 21:02:02 --json
+"DA" is plugged in at Y:\, "DB" at X:\, "DC" at W:\
+{"files_restored":36,"bytes_restored":212841,"files_already_there":0,"files_offline":0,"files_no_copy":0,"files_need_passphrase":0,"files_failed":0,"files_conflict":0,"files_older_version":0,"files_older_damaged":0,"files_older_retired":0,"files_older_unread":0,"files_beside":0,"files_cannot_write":0,"files_not_confirmed":0,"files_retired":0,"files_link":0,"files_no_good_copy":0,"files_before_burst":0,"files_not_sure":1,"not_sure":[{"root":"Docs","path":"t/u/v/x.txt","path_given":"Pics/t/w/E.jpg","version_given":1,"versions":2,"contents_not_sure":true,"there_not_sure":false,"name_not_sure":false}],"deletions_known_since_ms":0,"conflicts":[],"files_no_room":0,"no_room_for":[]}
+[exit 2]
+CMP SEED 300 before18: rc=2 want=36 miss=[] extra=[] diff=[] not_sure=['Docs/t/u/v/x.txt|Pics/t/w/E.jpg'] older=0 unnamed=[]
+[2026-12-22 21:02:24.686080] $ restore C:/t/m300/c.brodalf C:/t/m300/out/before20 --before 2026-12-22 21:02:09 --json
+"DA" is plugged in at Y:\, "DB" at X:\, "DC" at W:\
+{"files_restored":35,"bytes_restored":228745,"files_already_there":0,"files_offline":0,"files_no_copy":0,"files_need_passphrase":0,"files_failed":0,"files_conflict":0,"files_older_version":0,"files_older_damaged":0,"files_older_retired":0,"files_older_unread":0,"files_beside":0,"files_cannot_write":0,"files_not_confirmed":0,"files_retired":0,"files_link":0,"files_no_good_copy":0,"files_before_burst":0,"files_not_sure":1,"not_sure":[{"root":"Docs","path":"t/u/v/x.txt","path_given":"Pics/t/w/E.jpg","version_given":1,"versions":2,"contents_not_sure":true,"there_not_sure":false,"name_not_sure":false}],"deletions_known_since_ms":0,"conflicts":[],"files_no_room":0,"no_room_for":[]}
+[exit 2]
+CMP SEED 300 before20: rc=2 want=35 miss=[] extra=[] diff=[] not_sure=['Docs/t/u/v/x.txt|Pics/t/w/E.jpg'] older=0 unnamed=[]
+[2026-12-22 21:02:24.787148] $ scan C:/t/m300/c.brodalf
+  scanning C:/t/m300/src/Docs
+  scanning C:/t/m300/src/Pics
+scanned 33 files in 23 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+[2026-12-22 21:02:26.216371] $ backup C:/t/m300/c.brodalf Y:\ --accept-changes
+backup: 4 copied (43 KB), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  33 of 33 files, 227 KB of 227 KB, on "DA"; 33 written, not read back yet
+backup 2: [#########+++++++++++] 100%  33 of 33 files, 227 KB of 227 KB, on "DB"; 22 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/t/m300/c.brodalf "DA" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+[2026-12-22 21:02:26.503885] $ restore C:/t/m300/c.brodalf C:/t/m300/out/now --json
+"DA" is plugged in at Y:\, "DB" at X:\, "DC" at W:\
+{"files_restored":33,"bytes_restored":232835,"files_already_there":0,"files_offline":0,"files_no_copy":0,"files_need_passphrase":0,"files_failed":0,"files_conflict":0,"files_older_version":0,"files_older_damaged":0,"files_older_retired":0,"files_older_unread":0,"files_beside":0,"files_cannot_write":0,"files_not_confirmed":0,"files_retired":0,"files_link":0,"files_no_good_copy":0,"files_before_burst":0,"files_not_sure":0,"conflicts":[],"files_no_room":0,"no_room_for":[]}
+[exit 0]
+[2026-12-22 21:02:29.891340] $ restore C:/t/m300/c.brodalf C:/t/m300/out/nowA --json
+"DA" is plugged in at Y:\
+{"files_restored":33,"bytes_restored":232835,"files_already_there":0,"files_offline":0,"files_no_copy":0,"files_need_passphrase":0,"files_failed":0,"files_conflict":0,"files_older_version":0,"files_older_damaged":0,"files_older_retired":0,"files_older_unread":0,"files_beside":0,"files_cannot_write":0,"files_not_confirmed":0,"files_retired":0,"files_link":0,"files_no_good_copy":0,"files_before_burst":0,"files_not_sure":0,"conflicts":[],"files_no_room":0,"no_room_for":[]}
+[exit 0]
+[2026-12-22 21:02:30.021820] $ restore C:/t/m300/c.brodalf C:/t/m300/out/one --path Docs/.versions/new_.txt
+"DA" is plugged in at Y:\
+restoring into C:/t/m300/out/one\Docs, the folder a restore of every backup root puts it in
+restore: 1 restored (3 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]

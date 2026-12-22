@@ -1,0 +1,354 @@
+
+
+###### folder
+$ brodalf-cli new C:\t\g.brodalf C:\t\Docs
+will back up C:\t\Docs
+created C:\t\g.brodalf (database e9b4b336-8c23-47b6-8c05-e75be344f60d)
+scan it next:  brodalf-cli scan C:\t\g.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\t\g.brodalf Z:\ Red
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\t\g.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\t\g.brodalf Red --scan
+  scanning C:\t\Docs
+scanned 2 files in 1 folder: 2 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 2 copied (9 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  2 of 2 files, 9 bytes of 9 bytes, on "Red"; 2 written, not read back yet
+backup 2: [....................]   0%  0 of 2 files, 0 bytes of 9 bytes
+  # read back from the drive, + written but not read back yet: verify C:\t\g.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli backup C:\t\g.brodalf Red --scan
+  scanning C:\t\Docs
+scanned 2 files in 1 folder: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 1 copied (16 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  2 of 2 files, 17 bytes of 17 bytes, on "Red"; 2 written, not read back yet
+backup 2: [....................]   0%  0 of 2 files, 0 bytes of 17 bytes
+  # read back from the drive, + written but not read back yet: verify C:\t\g.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli backup C:\t\g.brodalf Red --scan
+  scanning C:\t\Docs
+  a file is a folder now: Garden; the file is kept as a deleted file, with its copies
+  moved or renamed, copies kept: Docs/Garden -> Docs/Garden/Garden
+scanned 5 files in 2 folders: 3 new, 0 changed, 1 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: nothing new to back up: it holds every file as the scan just now found it
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  1 of 1 file, 1 byte of 1 byte, on "Red"; 1 written, not read back yet
+backup 2: [....................]   0%  0 of 1 file, 0 bytes of 1 byte
+  # read back from the drive, + written but not read back yet: verify C:\t\g.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli status C:\t\g.brodalf
+Red  [plugged in at Z:\]
+  up to date:    1 file (1 byte)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-22 20:59: 0 copied
+  last check:    never
+  database copy: revision 12, written 2026-12-22 20:59
+  database:      4 copies of the database (25 KB; the newest 6.6 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 1 copy written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  1 of 1 file, 1 byte of 1 byte, on "Red"; 1 written, not read back yet
+backup 2: [....................]   0%  0 of 1 file, 0 bytes of 1 byte
+  # read back from the drive, + written but not read back yet: verify C:\t\g.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli restore C:\t\g.brodalf C:\t\g1
+"Red" is plugged in at Z:\
+restoring into C:\t\g1 (the files go straight in, in their folders)
+restore: 1 restored (1 byte), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+REAL ['Garden\\Garden', 'Garden\\budget.xlsx', 'Garden\\photo1.jpg', 'Garden\\photo2.jpg', 'keep.txt']
+RESTORED ['keep.txt']
+$ brodalf-cli restore C:\t\g.brodalf C:\t\g2 --before 2026-12-22 20:59:39
+"Red" is plugged in at Z:\
+restoring into C:\t\g2 (the files go straight in, in their folders)
+restore: 1 restored (1 byte), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+['keep.txt']
+windows: [('g.brodalf - BRODALF', 'BrodalfMain')]
+shot garden-after-open
+
+
+###### gui_only
+$ brodalf-cli new C:\t\h.brodalf C:\t\Work
+will back up C:\t\Work
+created C:\t\h.brodalf (database 9d86d487-d4c0-4baa-b157-0b12f5099968)
+scan it next:  brodalf-cli scan C:\t\h.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\t\h.brodalf Z:\ Red2
+set up Z:\ as "Red2"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\t\h.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\t\h.brodalf Red2 --scan
+  scanning C:\t\Work
+scanned 2 files in 1 folder: 2 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 2 copied (9 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  2 of 2 files, 9 bytes of 9 bytes, on "Red2"; 2 written, not read back yet
+backup 2: [....................]   0%  0 of 2 files, 0 bytes of 9 bytes
+  # read back from the drive, + written but not read back yet: verify C:\t\h.brodalf "Red2" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+windows: [('h.brodalf - BRODALF', 'BrodalfMain')]
+shot work-after-scan
+
+
+###### rot_exfat
+$ brodalf-cli new C:\t\p.brodalf Y:\Photos
+will back up Y:\Photos
+created C:\t\p.brodalf (database 54b79835-d338-49ca-bcd5-4274ba591cad)
+scan it next:  brodalf-cli scan C:\t\p.brodalf
+[exit 0]
+
+$ brodalf-cli option C:\t\p.brodalf reserve_mb 8MB
+reserve_mb      8    space kept free on every drive so the newest database always fits there
+[exit 0]
+
+$ brodalf-cli drive C:\t\p.brodalf Z:\ PRed
+set up Z:\ as "PRed"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\t\p.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\t\p.brodalf PRed --scan
+  scanning Y:\Photos
+scanned 4 files in 1 folder: 4 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 4 copied (1.1 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  4 of 4 files, 1.1 MB of 1.1 MB, on "PRed"; 4 written, not read back yet
+backup 2: [....................]   0%  0 of 4 files, 0 bytes of 1.1 MB
+  # read back from the drive, + written but not read back yet: verify C:\t\p.brodalf "PRed" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli scan C:\t\p.brodalf
+  scanning Y:\Photos
+scanned 4 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli scan C:\t\p.brodalf --bitrot
+  scanning Y:\Photos
+  contents changed but size and time did not (damage?): p2.jpg
+scanned 4 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file changed without its size or modified time changing (a bit-rot scan found it):
+damage on this PC's disk, or a program that keeps a file's dates when it changes it?
+  Photos/p2.jpg
+if a change is yours, scan again with --accept ROOT/PATH to back up that version;
+if not, restore the good copy from a drive. Nothing is overwritten, so move the damaged
+file aside first, then put the good copy back in its place with:
+  brodalf-cli restore C:\t\p.brodalf Y:\Photos --root Photos --path p2.jpg
+[exit 2]
+
+$ brodalf-cli restore C:\t\p.brodalf Y:\Photos --root Photos --path p2.jpg
+"PRed" is plugged in at Z:\
+restoring into Y:\Photos (the files go straight in, in their folders)
+restore: 1 restored (293 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ brodalf-cli scan C:\t\p.brodalf
+  scanning Y:\Photos
+scanned 4 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file changed without its size or modified time changing (a bit-rot scan found it):
+damage on this PC's disk, or a program that keeps a file's dates when it changes it?
+  Photos/p2.jpg
+if a change is yours, scan again with --accept ROOT/PATH to back up that version;
+if not, restore the good copy from a drive. Nothing is overwritten, so move the damaged
+file aside first, then put the good copy back in its place with:
+  brodalf-cli restore C:\t\p.brodalf Y:\Photos --root Photos --path p2.jpg
+[exit 2]
+
+$ brodalf-cli restore C:\t\p.brodalf Y:\Photos --root Photos --path p2.jpg
+"PRed" is plugged in at Z:\
+restoring into Y:\Photos (the files go straight in, in their folders)
+restore: 0 restored (0 bytes), 1 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ brodalf-cli scan C:\t\p.brodalf
+  scanning Y:\Photos
+scanned 4 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file changed without its size or modified time changing (a bit-rot scan found it):
+damage on this PC's disk, or a program that keeps a file's dates when it changes it?
+  Photos/p2.jpg
+if a change is yours, scan again with --accept ROOT/PATH to back up that version;
+if not, restore the good copy from a drive. Nothing is overwritten, so move the damaged
+file aside first, then put the good copy back in its place with:
+  brodalf-cli restore C:\t\p.brodalf Y:\Photos --root Photos --path p2.jpg
+[exit 2]
+
+$ brodalf-cli scan C:\t\p.brodalf --bitrot
+  scanning Y:\Photos
+scanned 4 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+no damaged files found
+[exit 0]
+
+$ brodalf-cli scan C:\t\p.brodalf
+  scanning Y:\Photos
+scanned 4 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+
+
+###### small
+File C:\t\m\vm.img is created
+$ brodalf-cli new C:\t\m.brodalf C:\t\m
+will back up C:\t\m
+created C:\t\m.brodalf (database 1717e92e-7868-4c4e-a58f-9a9e95995c55)
+scan it next:  brodalf-cli scan C:\t\m.brodalf
+[exit 0]
+
+$ brodalf-cli option C:\t\m.brodalf reserve_mb 64MB
+reserve_mb      64   space kept free on every drive so the newest database always fits there
+[exit 0]
+
+$ brodalf-cli drive C:\t\m.brodalf Z:\ M
+set up Z:\ as "M"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\t\m.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\t\m.brodalf M --scan
+  scanning C:\t\m
+scanned 3 files in 1 folder: 3 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 3 copied (858 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  3 of 3 files, 858 MB of 858 MB, on "M"; 3 written, not read back yet
+backup 2: [....................]   0%  0 of 3 files, 0 bytes of 858 MB
+  # read back from the drive, + written but not read back yet: verify C:\t\m.brodalf "M" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli scan C:\t\m.brodalf
+  scanning C:\t\m
+scanned 3 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli restore C:\t\m.brodalf C:\t\mo --before 2026-12-22 21:00:10
+"M" is plugged in at Z:\
+restoring into C:\t\mo (the files go straight in, in their folders)
+restore: 3 restored (858 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+time then 1.7e9; restored 1797973212.0520158
+A                    C:\t\mo\hid.txt
+A                    C:\t\mo\touch.txt
+A                    C:\t\mo\vm.img
+
+$ brodalf-cli restore C:\t\m.brodalf rel --path vm.img
+"M" is plugged in at Z:\
+restoring into rel (the files go straight in, in their folders)
+restore: 1 restored (858 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ brodalf-cli restore C:\t\m.brodalf C:\t\abs --path vm.img
+"M" is plugged in at Z:\
+restoring into C:\t\abs (the files go straight in, in their folders)
+restore: 1 restored (858 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+This file is NOT set as sparse
+This file is set as sparse
+
+$ brodalf-cli option C:\t\m.brodalf reserve_mb 64MB
+reserve_mb      64   space kept free on every drive so the newest database always fits there
+[exit 0]
+
+$ brodalf-cli drive C:\t\m.brodalf X:\ Tst
+set up X:\ as "Tst"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\t\m.brodalf X:\ write
+[exit 0]
+
+$ brodalf-cli drive-test C:\t\m.brodalf Tst write --yes
+  writing 495 MB of test data in 1 file to X:/BRODALF/1717e92e-7868-4c4e-a58f-9a9e95995c55-drive-test
+  test data written: 495 MB in 1 file; unplug the drive, plug it in again and read it back
+wrote 495 MB of test data to "Tst" in 1 file.
+Now unplug the drive, plug it in again and read the test data back:
+  brodalf-cli drive-test C:\t\m.brodalf "Tst" read
+Nothing is backed up to it until then (drive-test C:\t\m.brodalf "Tst" remove takes the test data off).
+[exit 0]
+
+$ brodalf-cli drive-test C:\t\m.brodalf Tst read
+  reading back 495 MB of test data in 1 file
+  the drive passed the test: all 495 MB of test data read back as written
+"Tst" passed the drive test: all 495 MB of test data read back as written, so it holds what it says.
+Its test data was removed.
+[exit 0]
+
+
+
+###### gonedrive
+$ brodalf-cli restore C:\t\g.brodalf Q:\there
+"Red" is plugged in at Z:\
+restoring into Q:\there (the files go straight in, in their folders)
+  cannot write Q:\there/keep.txt: the system did not say why. It was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 4 never backed up, 1 failed
+1 file could not be written where it goes (each is named above, with why); no other drive would help
+[exit 2]
+
+$ brodalf-cli restore-plan C:\t\g.brodalf --dest Q:\there
+"Red" is plugged in at Z:\
+plug these in, in this order:
+  1. Red: 1 file (1 byte)  [connected]
+5 files to restore, 4 with no copy anywhere
+[exit 0]
+
+File W:\fill is created
+$ brodalf-cli restore C:\t\h.brodalf out
+"Red2" is plugged in at Z:\
+restoring into out (the files go straight in, in their folders)
+restore: 2 restored (9 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ brodalf-cli restore C:\t\h.brodalf W:\out2
+"Red2" is plugged in at Z:\
+restoring into W:\out2 (the files go straight in, in their folders)
+restore: 2 restored (9 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+
+
+###### model
+SEED 300 done states 24 backs 17 bad 0
+ 
+SEED 301 done states 21 backs 14 bad 0
+ 
+SEED 302 done states 22 backs 15 bad 0
+ 
+SEED 303 done states 22 backs 21 bad 0
+ 
+SEED 304 done states 23 backs 17 bad 0
+ 
+SEED 305 done states 20 backs 14 bad 0
+ 
+SEED 306 done states 24 backs 18 bad 0
+ 
+SEED 307 done states 22 backs 17 bad 0
+ 

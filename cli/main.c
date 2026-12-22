@@ -6441,6 +6441,88 @@ static void report_in_use(bd_catalog *cat, int64_t count)
  * what it could not restore (U29). */
 static int64_t g_rs_source, g_rs_node;
 static const char *g_rs_rel;
+/* restore and restore-plan --before: the time asked for, 0 without. */
+static int64_t g_rs_before;
+
+#define NOT_SURE_SHOWN 20
+
+typedef struct {
+    int n;
+    char root[256], path[4096]; /* the first one, for the commands */
+} not_sure_ctx;
+
+static int not_sure_cb(void *ctx, const bd_not_sure_info *i)
+{
+    not_sure_ctx *c = ctx;
+    if (g_json) {
+        J_OBJ(NULL);
+        j_str("root", i->source_name);
+        j_str("path", i->rel_path);
+        if (i->then_path) j_str("path_given", i->then_path);
+        j_int("version_given", i->version_no);
+        j_int("versions", i->versions);
+        j_bool("contents_not_sure", (i->why & BD_THEN_CONTENTS) != 0);
+        j_bool("there_not_sure", (i->why & BD_THEN_THERE) != 0);
+        j_bool("name_not_sure", (i->why & BD_THEN_NAME) != 0);
+        J_END();
+        return 0;
+    }
+    c->n++;
+    if ((i->why & BD_THEN_CONTENTS) && !c->path[0]) {
+        snprintf(c->root, sizeof(c->root), "%s", i->source_name);
+        snprintf(c->path, sizeof(c->path), "%s", i->rel_path);
+    }
+    if (c->n > NOT_SURE_SHOWN) return c->path[0] != 0;
+    char why[320] = "";
+    if (i->why & BD_THEN_CONTENTS)
+        snprintf(why, sizeof(why), "it went back to earlier contents, and when is not known: version %lld of %lld",
+                 (long long)i->version_no, (long long)i->versions);
+    if (i->why & BD_THEN_THERE)
+        snprintf(why + strlen(why), sizeof(why) - strlen(why), "%sit was gone from its folder and there again: it may not have been there then",
+                 why[0] ? "; " : "");
+    if (i->why & BD_THEN_NAME)
+        snprintf(why + strlen(why), sizeof(why) - strlen(why), "%sit was renamed or moved back: it may have had another name then",
+                 why[0] ? "; " : "");
+    printf("  %s/%s (%s)\n", i->source_name, i->rel_path, why);
+    return 0;
+}
+
+/* The files a restore to a date gives back as they most likely were, as
+ * the database does not tell for sure: named, with the way to another
+ * version (critique 0.26.0, 2). plan: before the restore. */
+static void say_not_sure(bd_catalog *cat, int64_t source_id, const char *rel, int64_t files, int plan)
+{
+    int64_t n = 0, since = 0;
+    bd_restore_opts ro;
+    memset(&ro, 0, sizeof(ro));
+    ro.before_ms = g_rs_before;
+    not_sure_ctx c;
+    memset(&c, 0, sizeof(c));
+    if (g_json) {
+        J_ARR("not_sure");
+        bd_list_restore_not_sure(cat, source_id, rel, &ro, not_sure_cb, &c, &n, &since);
+        J_END_ARR();
+        j_int("deletions_known_since_ms", since);
+        return;
+    }
+    char day[48];
+    format_day(g_rs_before, day, sizeof(day));
+    if (files)
+        printf(files == 1 ? "how %lld file was at %s is not known for sure: %s as it most likely was\n"
+                          : "how %lld files were at %s is not known for sure: %s as they most likely were\n",
+               (long long)files, day, plan ? files == 1 ? "it comes back" : "they come back" : files == 1 ? "it was restored" : "they were restored");
+    bd_list_restore_not_sure(cat, source_id, rel, &ro, not_sure_cb, &c, &n, &since);
+    if (n > NOT_SURE_SHOWN) printf("  and %lld more (--json lists them all)\n", (long long)(n - NOT_SURE_SHOWN));
+    if (c.path[0])
+        printf(CATF("to get another version of one: brodalf-cli versions <database> %s %s lists them, and\n"
+                    "brodalf-cli restore-version <database> %s %s <version> <folder> restores one\n"),
+               sh_word(c.root), sh_word(c.path), sh_word(c.root), sh_word(c.path));
+    if (since > g_rs_before) {
+        format_day(since, day, sizeof(day));
+        printf("(only since %s does this database keep when a file was deleted and made again: one deleted and made\n"
+               "again before that may be among the files without being named)\n", day);
+    }
+}
 
 static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
 {
@@ -6464,6 +6546,8 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
         j_int("files_link", rs->files_link);
         j_int("files_no_good_copy", rs->files_no_good_copy);
         j_int("files_before_burst", rs->files_before_burst);
+        j_int("files_not_sure", rs->files_not_sure);
+        if (g_rs_before) say_not_sure(cat, g_rs_source, g_rs_rel, rs->files_not_sure, 0);
         J_ARR("conflicts");
         bd_list_restore_conflicts(cat, print_conflict, &conflicts);
         J_END_ARR();
@@ -6500,6 +6584,7 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
                "files rewritten at once (each is named above); what that scan found is kept (versions lists it)\n",
                (long long)rs->files_before_burst, rs->files_before_burst == 1 ? " goes back" : "s go back",
                rs->files_before_burst == 1 ? "it was" : "they were");
+    if (g_rs_before) say_not_sure(cat, g_rs_source, g_rs_rel, rs->files_not_sure, 0);
     if (rs->files_beside)
         printf("%lld file%s restored beside another file already where %s, as \"name (restored <day>)\""
                " (each is named above)\n", (long long)rs->files_beside, rs->files_beside == 1 ? " was" : "s were",
@@ -12345,6 +12430,7 @@ static int run(int argc, char **argv)
         bd_restore_stats rs, more;
         g_rs_source = one ? 0 : source_id;
         g_rs_rel = one ? NULL : rel;
+        g_rs_before = ro.before_ms;
         bd_status s = one ? bd_restore_version_ex(cat, version_id, dest, &ro, &rs, log_line, NULL)
                           : bd_restore_ex(cat, source_id, rel, dest, &ro, &rs, log_line, NULL);
         /* Some files wait for the passphrase after all (one version, or
@@ -12410,7 +12496,7 @@ static int run(int argc, char **argv)
         /* A file that came back older than it is, or could not be written,
          * is a problem too: a script can tell (critique 0.21.0, 38). */
         if (rs.files_failed || rs.files_no_copy || rs.files_offline || rs.files_need_passphrase || rs.files_conflict ||
-            rs.files_older_version || rs.files_cannot_write || rs.files_link)
+            rs.files_older_version || rs.files_cannot_write || rs.files_link || rs.files_not_sure)
             problems = 1;
         save = 1;
     } else if (strcmp(cmd, "restore-plan") == 0) {
@@ -12446,6 +12532,7 @@ static int run(int argc, char **argv)
         }
         if (g_json) { J_OBJ(NULL); J_ARR("drives"); }
         else puts("plug these in, in this order:");
+        g_rs_before = ro.before_ms;
         bd_restore_counts counts;
         bd_status s = bd_restore_plan_counts(cat, source_id, rel, opt(argc, argv, "--dest"), &ro, print_plan_step, &steps, &counts);
         total = counts.files;
@@ -12460,6 +12547,8 @@ static int run(int argc, char **argv)
             j_int("files_retired", counts.files_retired);
             j_int("files_no_good_copy", counts.files_no_good_copy);
             j_int("files_older_version", counts.files_older);
+            j_int("files_not_sure", counts.files_not_sure);
+            if (g_rs_before) say_not_sure(cat, source_id, rel, counts.files_not_sure, 1);
             if (opt(argc, argv, "--dest")) {
                 j_int("files_to_compare", counts.files_to_compare);
                 j_int("files_in_the_way", counts.files_in_the_way);
@@ -12486,6 +12575,7 @@ static int run(int argc, char **argv)
                 printf("%lld of them %s back only as an older version (%s newest contents were never backed up, or have no\n"
                        "good copy left)\n", (long long)counts.files_older, counts.files_older == 1 ? "comes" : "come",
                        counts.files_older == 1 ? "its" : "their");
+            if (g_rs_before) say_not_sure(cat, source_id, rel, counts.files_not_sure, 1);
             retired_names rn;
             char rw[1400];
             if (counts.files_retired && retired_find(cat, source_id, rel, 0, &rn)) {
@@ -12520,6 +12610,7 @@ static int run(int argc, char **argv)
                 printf("this needs %s, but only %s is free at --dest: free up space or restore somewhere else\n", a, b);
             }
         }
+        if (counts.files_not_sure) problems = 1; /* critique 0.26.0, 2 */
         save = SAVE_CHANGES;
     } else if (strcmp(cmd, "need") == 0) {
         /* BRODALF_PASSPHRASE or --recovery-key unlocks first, as for

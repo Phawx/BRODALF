@@ -4732,7 +4732,8 @@ static int merge_left_out(bd_catalog *cat, int64_t old_id, int64_t new_id)
         "UPDATE OR REPLACE damaged_files SET node_id=?2 WHERE node_id=?1",
         "UPDATE nodes SET (current_version_id, deleted, left_out, deleted_ack, moved_from) = (SELECT o.current_version_id, 1, 1,"
         " o.deleted_ack, s.name||'/'||o.rel_path FROM nodes o JOIN sources s ON s.id=o.source_id WHERE o.id=?1) WHERE id=?2",
-        "UPDATE nodes SET gone_ms=(SELECT gone_ms FROM nodes WHERE id=?1) WHERE id=?2",
+        "UPDATE nodes SET (gone_ms, gap_from_ms, gap_to_ms, gap_n) = (SELECT gone_ms, gap_from_ms, gap_to_ms, gap_n FROM nodes"
+        " WHERE id=?1) WHERE id=?2",
         "DELETE FROM nodes WHERE id=?1",
         "DELETE FROM temp.scan_new WHERE node_id=?2",
         "DELETE FROM temp.mv_new WHERE node_id=?2",
@@ -5345,7 +5346,8 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
                            " JOIN sources s ON s.id=n.source_id WHERE n.id=?", -1, &get, NULL) != SQLITE_OK ||
         sqlite3_prepare_v2(cat->db, "DELETE FROM versions WHERE node_id=?", -1, &dv, NULL) != SQLITE_OK ||
         sqlite3_prepare_v2(cat->db, "UPDATE versions SET node_id=?1 WHERE node_id=?2", -1, &mv, NULL) != SQLITE_OK ||
-        sqlite3_prepare_v2(cat->db, "UPDATE nodes SET current_version_id=?, moved_from=? WHERE id=?", -1, &setb, NULL) != SQLITE_OK ||
+        sqlite3_prepare_v2(cat->db, "UPDATE nodes SET (current_version_id, moved_from, gap_from_ms, gap_to_ms, gap_n)=(SELECT ?1, ?2,"
+                                    " o.gap_from_ms, o.gap_to_ms, o.gap_n FROM nodes o WHERE o.id=?4) WHERE id=?3", -1, &setb, NULL) != SQLITE_OK ||
         sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO temp.mv_dirs(node_id) VALUES(?)", -1, &dirs, NULL) != SQLITE_OK ||
         sqlite3_prepare_v2(cat->db, "DELETE FROM nodes WHERE id=?", -1, &drop, NULL) != SQLITE_OK ||
         sqlite3_prepare_v2(cat->db, "UPDATE OR REPLACE damaged_files SET node_id=?1 WHERE node_id=?2", -1, &dmg, NULL) != SQLITE_OK ||
@@ -5425,6 +5427,7 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
         if (from_path) sqlite3_bind_text(setb, 2, from_path, -1, SQLITE_TRANSIENT);
         else sqlite3_bind_null(setb, 2);
         sqlite3_bind_int64(setb, 3, pairs[i].to);
+        sqlite3_bind_int64(setb, 4, pairs[i].from);
         ok = ok && sqlite3_step(setb) == SQLITE_DONE;
         sqlite3_reset(dmg);
         sqlite3_bind_int64(dmg, 1, pairs[i].to);

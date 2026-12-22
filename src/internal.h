@@ -408,6 +408,12 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
     "(CASE WHEN " BD_SQL_RESTORABLE(n ".current_version_id") " THEN " n ".current_version_id ELSE"       \
     " COALESCE((SELECT ov.id FROM versions ov WHERE ov.node_id=" n ".id AND " BD_SQL_RESTORABLE("ov.id") \
     "  ORDER BY " BD_SQL_RECENT_FIRST("ov") " LIMIT 1), " n ".current_version_id) END)"
+/* For a restore of the files as they were before_ms (0: none), the files for
+ * which that takes more than each version's first scan, into
+ * temp.restore_then (then.c): the version and path then, absent (deleted
+ * from its folder then), and what is not known for sure (BD_THEN_*, as
+ * bd_not_sure_info.why). -1 when it fails. */
+int bd_restore_then_fill(bd_catalog *cat, int64_t before_ms);
 /* SQL: version v of node n is one of two or more restorable earlier
  * versions none of which was seen current since current_seq was kept (a
  * database from before 0.23.0): which of them was current last is not

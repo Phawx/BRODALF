@@ -1119,7 +1119,7 @@ brodalf-cli backup  family.brodalf "Blue WD 4TB" --scan   # scan first, then bac
 brodalf-cli restore family.brodalf D:\restored --path "Pictures/2024"   # one folder, as search prints it
 brodalf-cli backup  family.brodalf E:\ --accept-changes   # back up even when many files changed at once
 brodalf-cli restore family.brodalf D:\restored --changed  # only the files changed at once, as they were before
-brodalf-cli restore family.brodalf D:\restored --before "2026-12-01 14:30"   # every file as it was then
+brodalf-cli restore family.brodalf D:\restored --before "2026-12-01 14:30"   # every file as it was then (one that went back to earlier contents since, and is not sure, is named)
 brodalf-cli wait    family.brodalf Pictures on        # a root on a network share or USB disk waits for it, until "off"
 brodalf-cli add     family.brodalf "C:\Users\me" --take-in   # the roots inside it become part of it
 brodalf-cli restore family.brodalf D:\restored --keep-both --drive E:\   # keep both when a file is there

@@ -259,6 +259,108 @@ if want("5"):
             bad("5: the killed backup's temp file is still on the drive: %r" % temps(top))
 
 
+def tick():
+    """A time to restore to: after what was done, before what comes next."""
+    time.sleep(1.1)
+    t = time.strftime("%Y-%m-%d %H:%M:%S")
+    time.sleep(1.1)
+    return t
+
+
+def before(tag, db, b, when, want_tree, sure, code=None):
+    """restore, restore-plan and --json to when: the files, and the ones
+    named as not known for sure."""
+    out = os.path.join(b, "out-" + tag)
+    code = code if code is not None else 2 if sure else 0
+    o, e = expect(code, "2 %s: restore" % tag, "restore", db, out, "--before", when)
+    got = {k: v.decode() for k, v in tree_of(out).items()}
+    if got != want_tree:
+        bad("2 %s: restored %r, not %r\n%s%s" % (tag, got, want_tree, o, e))
+    named = sorted(l.split(" (")[0].strip() for l in o.splitlines() if l.startswith("  R/"))
+    if named != sorted(sure):
+        bad("2 %s: named as not sure: %r, not %r\n%s" % (tag, named, sorted(sure), o))
+    if ("R/back.txt" in sure) and "restore-version" not in o:
+        bad("2 %s: no way to another version is given\n%s" % (tag, o))
+    o, e = expect(code, "2 %s: plan" % tag, "restore-plan", db, "--before", when)
+    if (("not known for sure" in o) != bool(sure)):
+        bad("2 %s: restore-plan does not say it\n%s" % (tag, o))
+    for args in (("restore-plan", db), ("restore", db, out)):
+        j = json_of(expect(code, "2 %s: %s --json" % (tag, args[0]), *(args + ("--before", when, "--json")))[0]) or {}
+        if sorted("%s/%s" % (x["root"], x["path"]) for x in j.get("not_sure", [])) != sorted(sure) or \
+                j.get("files_not_sure") != len(sure):
+            bad("2 %s: %s --json says %r" % (tag, args[0], j))
+
+
+# ---- 2: a restore to a date, for files that went back to something since ----------------
+if want("2"):
+    b, r, db, ds = setup("t2", ("Usb",), n=0)
+    names = {"back.txt": "one", "dated.txt": "one", "plain.txt": "A", "seen.txt": "one", "gone.txt": "g", "zettel.txt": "a file with a name of its own",
+             "again.txt": "a1"}
+    for n, x in names.items():
+        write(os.path.join(r, n), x)
+    bk = ("backup", db, "Usb", "--scan")
+    expect(0, "2: day 1", *bk)
+    d1 = tick()
+    # Day 2: edits, a rename, a file deleted.
+    os.utime(os.path.join(r, "dated.txt"), (1700000000, 1700000000))
+    for n in ("back.txt", "plain.txt", "seen.txt", "dated.txt"):
+        write(os.path.join(r, n), "two two")
+    os.rename(os.path.join(r, "zettel.txt"), os.path.join(r, "notiz.txt"))
+    os.unlink(os.path.join(r, "gone.txt"))
+    expect(0, "2: day 2", *bk)
+    d2 = tick()
+    # Day 3: the old copy of one is put back, the rename undone, the deleted one made again.
+    for n in ("back.txt", "dated.txt"):
+        write(os.path.join(r, n), "one")
+    os.utime(os.path.join(r, "dated.txt"), (1700000000, 1700000000))
+    os.rename(os.path.join(r, "notiz.txt"), os.path.join(r, "zettel.txt"))
+    write(os.path.join(r, "gone.txt"), "g")
+    expect(0, "2: day 3", *bk)
+    d3 = tick()
+    # Day 4: seen.txt goes back, but its second contents are copied to another drive first.
+    d = os.path.join(b, "Two")
+    os.makedirs(d)
+    disk(d, "t2Two")
+    expect(0, "2: second drive", "drive", db, d, "Two")
+    expect(0, "2: back up to it", "backup", db, "Two")
+    d4 = tick()
+    write(os.path.join(r, "seen.txt"), "one")
+    write(os.path.join(r, "plain.txt"), "three three")
+    expect(0, "2: day 5", *bk)
+    d5 = tick()
+    text = names["zettel.txt"]
+    day = {
+        "d1": dict(names),
+        "d2": {"back.txt": "two two", "dated.txt": "two two", "plain.txt": "two two", "seen.txt": "two two", "notiz.txt": text, "again.txt": "a1"},
+        "d3": {"back.txt": "one", "dated.txt": "one", "plain.txt": "two two", "seen.txt": "two two", "zettel.txt": text, "gone.txt": "g", "again.txt": "a1"},
+        "d5": {"back.txt": "one", "dated.txt": "one", "plain.txt": "three three", "seen.txt": "one", "zettel.txt": text, "gone.txt": "g", "again.txt": "a1"},
+    }
+    # Day 1: only the name is not known (it was moved away and back since).
+    before("d1", db, b, d1, day["d1"], ["R/zettel.txt"])
+    # Day 2: back.txt had its second contents, or was already back to the first.
+    before("d2", db, b, d2, day["d2"], ["R/back.txt", "R/dated.txt"])
+    # Day 3: both had gone back; only the modified time of back.txt speaks for it. The copy written to
+    # Two afterwards shows that they had by then, and that seen.txt had not.
+    before("d3", db, b, d3, dict(day["d3"], **{"dated.txt": "two two"}), ["R/back.txt", "R/dated.txt"])
+    before("d4", db, b, d4, day["d3"], ["R/seen.txt"])
+    before("d5", db, b, d5, day["d5"], [])
+    # Edits after it went back leave their own dates known.
+    write(os.path.join(r, "back.txt"), "four 4444")
+    expect(0, "2: day 6", *bk)
+    d6 = tick()
+    write(os.path.join(r, "back.txt"), "five 55555")
+    expect(0, "2: day 7", *bk)
+    before("d6", db, b, d6, dict(day["d5"], **{"back.txt": "four 4444"}), ["R/seen.txt"])
+    before("d1b", db, b, d1, day["d1"], ["R/zettel.txt"])
+    # What it says to run gives the other version.
+    o, e = run("restore", db, os.path.join(b, "out-hint"), "--before", d2)[1:]
+    line = [l for l in o.splitlines() if "restore-version" in l][0].replace("<version>", "1").replace("<folder>", "hint2")
+    words = shlex.split(line.split(" restores one")[0])
+    expect(0, "2: the restore-version it names", *words[1:])
+    if open(os.path.join(WORK, "hint2", "back.txt")).read() != "one":
+        bad("2: the hint's restore-version gave another version")
+
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d failure(s)" % len(failures))

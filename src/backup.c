@@ -3770,6 +3770,7 @@ bd_status bd_restore(bd_catalog *cat, int64_t source_id, const char *rel_prefix,
  * that found a mass change, U28), as it was then; ?4 is not looked at. */
 #define RESTORE_WHERE                                                                                       \
     " (CASE WHEN ?7>0 THEN (n.deleted=0 OR n.last_seen_ms>=?7 OR n.gone_ms>=?7)"                                          \
+    "   AND NOT EXISTS(SELECT 1 FROM temp.restore_then rt WHERE rt.node_id=n.id AND rt.absent)"             \
     "   AND EXISTS(SELECT 1 FROM versions bv WHERE bv.node_id=n.id AND bv.first_seen_ms<?7)"                 \
     "  WHEN ?4=3 THEN n.is_dir=0 AND ((n.deleted<>0 AND n.deleted_ack=0) OR " DELETED_IN_HELD_CHANGE("n")  \
     "  OR (n.deleted=0 AND NOT "                                                                        \
@@ -3888,18 +3889,19 @@ static int64_t restore_before(const bd_restore_opts *opts)
     "EXISTS(SELECT 1 FROM versions bx JOIN temp.restore_burst rb ON rb.ms=bx.first_seen_ms"               \
     " WHERE bx.node_id=" ov ".node_id AND bx.held_ms IS NULL AND bx.first_seen_ms<=" ov ".first_seen_ms)"
 
-/* SQL: with ?7 (before_ms), the version of node n current then: of those
- * first seen before then, the one current most recently. */
+/* SQL: with ?7 (before_ms), the version of node n current then: the last
+ * one first seen before then, or, for a file whose contents went back to
+ * earlier ones, the one bd_restore_then_fill worked out. */
 #define THEN_VERSION(n)                                                                                 \
-    "(SELECT tv.id FROM versions tv WHERE tv.node_id=" n ".id AND tv.first_seen_ms<?7 ORDER BY "         \
-    BD_SQL_RECENT_FIRST("tv") " LIMIT 1)"
+    "COALESCE((SELECT rt.version_id FROM temp.restore_then rt WHERE rt.node_id=" n ".id),"                \
+    " (SELECT tv.id FROM versions tv WHERE tv.node_id=" n ".id AND tv.first_seen_ms<?7"                    \
+    "  ORDER BY tv.version_no DESC LIMIT 1))"
 
 /* SQL: with ?7 (before_ms), the name node n had then, "<root name>/<path>",
- * if it was moved or renamed since (node_names); else NULL. A restore to
- * a date puts it there (critique 0.25.0, 15). */
+ * if it was moved or renamed since (temp.restore_then); else NULL. A
+ * restore to a date puts it there (critique 0.25.0, 15). */
 #define THEN_PATH                                                                                       \
-    "CASE WHEN ?7>0 THEN (SELECT nn.path FROM node_names nn WHERE nn.node_id=n.id AND nn.moved_ms>=?7"     \
-    " ORDER BY nn.moved_ms LIMIT 1) END"
+    "CASE WHEN ?7>0 THEN (SELECT rt.path FROM temp.restore_then rt WHERE rt.node_id=n.id) END"
 
 /* A THEN_PATH (NULL: none) in place of the root name and path, each a
  * string of its own to free. */
@@ -3921,17 +3923,19 @@ static void then_path_take(const char *then, char **root_name, char **rel)
 
 /* SQL: the version of node n a restore brings back (BD_SQL_RESTORE_VERSION,
  * which search shows the drives of too). With ?7 (before_ms), the one
- * current most recently of those first seen before then, one with a copy
- * to restore from first; with ?4=3 (changed_only), a changed file's latest
+ * current then (THEN_VERSION), or without a copy to restore it from the
+ * last one before it with one; with ?4=3 (changed_only), a changed file's latest
  * backed-up version other than its contents now (a deleted one's latest),
  * never one found in a mass change (U27, U28, U111), nor one from an
  * earlier, smaller burst of it or after it (U111: ransomware that rewrote
  * a few files first, and those were backed up without a word, then more):
  * the version from before that, while one can be restored from. */
 #define RESTORE_VERSION                                                                                 \
-    "(CASE WHEN ?7>0 THEN COALESCE((SELECT ov.id FROM versions ov WHERE ov.node_id=n.id AND ov.first_seen_ms<?7" \
-    "  AND " BD_SQL_RESTORABLE("ov.id") " ORDER BY " BD_SQL_RECENT_FIRST("ov") " LIMIT 1),"                  \
-    "  (SELECT ov.id FROM versions ov WHERE ov.node_id=n.id AND ov.first_seen_ms<?7 ORDER BY " BD_SQL_RECENT_FIRST("ov") " LIMIT 1))" \
+    "(CASE WHEN ?7>0 THEN COALESCE((SELECT ov.id FROM versions ov WHERE ov.id=" THEN_VERSION("n")           \
+    "  AND " BD_SQL_RESTORABLE("ov.id") "),"                                                               \
+    "  (SELECT ov.id FROM versions ov WHERE ov.node_id=n.id AND ov.first_seen_ms<?7 AND "                  \
+    BD_SQL_RESTORABLE("ov.id") " ORDER BY ov.version_no DESC LIMIT 1),"                                    \
+    "  " THEN_VERSION("n") ")"                                                                            \
     " WHEN ?4=3 AND n.deleted=0 THEN COALESCE((SELECT ov.id FROM versions ov WHERE ov.node_id=n.id"         \
     "  AND ov.id IS NOT n.current_version_id AND ov.held_ms IS NULL AND " BD_SQL_RESTORABLE("ov.id")          \
     "  ORDER BY " IN_EARLIER_BURST("ov") ", " BD_SQL_RECENT_FIRST("ov") " LIMIT 1), n.current_version_id)"   \
@@ -5374,7 +5378,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
     free(place);
     if (s != BD_OK) goto done;
     run.grouped = 1;
-    if (restore_bursts_fill(cat, mode) != 0) {
+    if (restore_bursts_fill(cat, mode) != 0 || bd_restore_then_fill(cat, restore_before(opts)) != 0) {
         s = bd_fail_db(cat, "prepare restore");
         goto done;
     }
@@ -5538,6 +5542,8 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
 done:
     sqlite3_finalize(q);
     restore_run_end(cat, &run, log, log_ctx);
+    if (s == BD_OK && restore_before(opts))
+        s = bd_list_restore_not_sure(cat, source_id, rel_prefix, opts, NULL, NULL, &stats->files_not_sure, NULL);
     free(prefix);
     return s;
 }
@@ -5734,12 +5740,65 @@ bd_status bd_restore_plan_ex(bd_catalog *cat, int64_t source_id, const char *rel
     return s;
 }
 
+bd_status bd_list_restore_not_sure(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const bd_restore_opts *opts,
+                                   bd_not_sure_fn fn, void *ctx, int64_t *count, int64_t *known_since_ms)
+{
+    if (count) *count = 0;
+    if (known_since_ms) {
+        char v[32];
+        *known_since_ms = bd_setting_get(cat, "gaps_since_ms", v, sizeof(v)) ? strtoll(v, NULL, 10) : 0;
+    }
+    int64_t before = restore_before(opts);
+    if (before <= 0) return BD_OK;
+    char *prefix = bd_strdup(rel_prefix ? rel_prefix : "");
+    if (!prefix) return BD_ERR_NOMEM;
+    for (char *p = prefix; *p; p++) if (*p == '\\') *p = '/';
+    size_t plen = strlen(prefix);
+    while (plen > 0 && prefix[plen - 1] == '/') prefix[--plen] = '\0';
+    sqlite3_stmt *q = NULL;
+    bd_status s = BD_OK;
+    if (bd_restore_then_fill(cat, before) != 0 ||
+        sqlite3_prepare_v2(cat->db,
+                           "SELECT n.id, s.name, n.rel_path, t.path, v.version_no,"
+                           " (SELECT COUNT(*) FROM versions av WHERE av.node_id=n.id), t.unsure"
+                           " FROM temp.restore_then t JOIN nodes n ON n.id=t.node_id JOIN sources s ON s.id=n.source_id"
+                           " JOIN versions v ON v.id=" RESTORE_VERSION
+                           " WHERE t.unsure<>0 AND n.is_dir=0 AND" RESTORE_WHERE " AND ?4=?4 ORDER BY s.name, n.rel_path",
+                           -1, &q, NULL) != SQLITE_OK) {
+        s = bd_fail_db(cat, "list the files whose state then is not known");
+    } else {
+        sqlite3_bind_int64(q, 1, source_id);
+        sqlite3_bind_text(q, 2, prefix, -1, SQLITE_STATIC);
+        sqlite3_bind_int(q, 4, 0);
+        sqlite3_bind_int64(q, 7, before);
+        int rc, stop = 0;
+        while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
+            if (count) (*count)++;
+            if (!fn || stop) continue;
+            bd_not_sure_info i;
+            i.node_id = sqlite3_column_int64(q, 0);
+            i.source_name = (const char *)sqlite3_column_text(q, 1);
+            i.rel_path = (const char *)sqlite3_column_text(q, 2);
+            i.then_path = (const char *)sqlite3_column_text(q, 3);
+            i.version_no = sqlite3_column_int64(q, 4);
+            i.versions = sqlite3_column_int64(q, 5);
+            i.why = sqlite3_column_int(q, 6);
+            stop = fn(ctx, &i) != 0;
+        }
+        if (rc != SQLITE_DONE) s = bd_fail_db(cat, "list the files whose state then is not known");
+    }
+    sqlite3_finalize(q);
+    free(prefix);
+    return s;
+}
+
 bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
                                  const bd_restore_opts *opts, bd_restore_step_fn fn, void *ctx, bd_restore_counts *counts)
 {
     int mode = restore_mode(opts), keep_both = opts ? opts->keep_both : 0;
     int flat = restore_flat(cat, source_id);
-    if (restore_bursts_fill(cat, mode) != 0) return bd_fail_db(cat, "plan the restore");
+    if (restore_bursts_fill(cat, mode) != 0 || bd_restore_then_fill(cat, restore_before(opts)) != 0)
+        return bd_fail_db(cat, "plan the restore");
     bd_restore_counts local;
     if (!counts) counts = &local;
     memset(counts, 0, sizeof(*counts));
@@ -6026,6 +6085,8 @@ done:
     free(pm);
     free(psealed);
     free(prefix);
+    if (s == BD_OK && restore_before(opts))
+        s = bd_list_restore_not_sure(cat, source_id, rel_prefix, opts, NULL, NULL, &counts->files_not_sure, NULL);
     return s;
 }
 

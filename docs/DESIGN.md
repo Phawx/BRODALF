@@ -221,7 +221,19 @@ or read-only disk found at the flush stops the restore. `bd_restore_version`
 restores one version of one file; it looks for a copy of it before it names
 a file in the way, says when no drive holds it, and names the drives not
 plugged in that do. With `before_ms` (`--before`) each file comes back as
-it was then, at the name it had then (`node_names`); one whose version
+it was then, at the name it had then (`node_names`), as the scans before
+then saw it. The catalog keeps no history of when each version, name or
+deletion was current (answer 122): only each version's first scan, the
+order in which a file's versions were last current (`current_seq`), when a
+copy was written (a backup copies the version current then), since when it
+had each earlier name, and the first and last time it was gone and there
+again (`nodes.gap_*`). For most files that settles the date. For one that
+went back to earlier contents, was deleted and made again more than once, or
+was renamed back, `src/then.c` works out what follows from these
+(`temp.restore_then`); where that leaves more than one answer the file
+comes back as it most likely was (by its modified time where that helps) and is counted in `files_not_sure`, named
+with the commands that give another version, and the command exits 2, for
+`restore`, `restore-plan` and `--json`. One whose version
 current then has no copy comes back as an older one and is counted so
 (`files_older_version`), as in a plain restore. A run again over files
 already there counts them the same way. With `changed_only` (`--changed`)

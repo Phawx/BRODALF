@@ -94,6 +94,7 @@ add_library(brodalf_core STATIC
     src/media.c
     src/names.c
     src/newest.c
+    src/then.c
     src/platform_posix.c
     src/platform_win32.c
     src/query.c

@@ -1,0 +1,166 @@
+usage(total=160939618304, used=134242750464, free=26696867840)
+D usage(total=236205371392, used=184397824, free=236020973568)
+100000 files, load None
+  new                                    0.231
+  scan: first                            6.661
+  scan: nothing changed, no drive        1.243
+  drive: set up                          2.264
+  preview: new drive                     0.752
+  backup: new drive                     91.342
+  backup: second new drive             105.023
+  backup: nothing to do                  3.365
+  scan: nothing changed                  1.841
+  scan: 1% changed                       3.933
+  preview: 1% changed                    0.891
+  backup: 1% changed                     5.850
+  roots                                  0.695
+  drives                                 0.567
+  status                                 0.800
+  status Red                             0.776
+  sets                                   0.797
+  need                                   1.073
+  at-risk                                1.103
+  at-risk --all                          1.049
+  pending                                1.116
+  pending Blue --all                     1.053
+  preview: nothing to do                 0.851
+  changed                                1.171
+  changed Blue                           1.506
+  deleted                                0.618
+  largest                                0.514
+  old-versions                           0.592
+  search: one name                       0.556
+  search: every file                     0.788
+  versions                               0.482
+  tree                                   1.188
+  tree --json                            1.277
+  restore-plan                           1.079
+  restore-plan --path                    0.634
+  restore-plan --deleted                 0.552
+  restore-plan --before                  1.728
+  skip                                   0.609
+  stars                                  0.737
+  places                                 0.775
+  encrypted-folders                      0.918
+  target                                 0.616
+  option                                 0.734
+  leftovers                              1.374
+  export                                 1.427
+  sheet                                  0.871
+  save: drive-rename                     1.078
+  save: drive-location                   1.295
+  save: star                             1.358
+  save: unstar                           1.211
+  save: target                           9.591
+  save: option                           8.128
+  save: skip --add                      10.240
+  save: wait                             1.404
+  save: encrypt-folder                   0.631
+  save: deleted-ack                      1.647
+  save: deleted-ack --all                1.260
+  save: add                              1.269
+  save: root-stop                        1.362
+  save: root-resume                      1.538
+  save: drive-lost                       1.606
+  save: drive-found                      1.378
+  check                                  6.935
+  verify: nothing due                    1.306
+  restore                              152.953
+  restore: nothing to do                13.909
+  restore-version                        1.197
+  recover                                3.327
+  scan --bitrot                          3.390
+  save: deleted-forget --all             6.982
+  root-move                              1.638
+  scan: after root-move                  2.156
+  passphrase                             1.367
+  encrypt-database on                    1.322
+  status: encrypted database             0.582
+  save: encrypted database               0.652
+  drive --encrypt: set up                2.552
+  backup: new encrypted drive          122.420
+
+brodalf-cli 0.27.0 on Windows-2025Server-10.0.26100-SP0
+
+seconds                            100000 files
+new                                       0.231
+scan: first                               6.661
+scan: nothing changed, no drive           1.243
+drive: set up                             2.264
+preview: new drive                        0.751
+backup: new drive                        91.342
+backup: second new drive                105.023
+backup: nothing to do                     3.365
+scan: nothing changed                     1.841
+scan: 1% changed                          3.933
+preview: 1% changed                       0.890
+backup: 1% changed                        5.850
+roots                                     0.695
+drives                                    0.567
+status                                    0.800
+status Red                                0.776
+sets                                      0.797
+need                                      1.073
+at-risk                                   1.103
+at-risk --all                             1.049
+pending                                   1.116
+pending Blue --all                        1.053
+preview: nothing to do                    0.851
+changed                                   1.171
+changed Blue                              1.506
+deleted                                   0.618
+largest                                   0.514
+old-versions                              0.593
+search: one name                          0.556
+search: every file                        0.788
+versions                                  0.482
+tree                                      1.188
+tree --json                               1.277
+restore-plan                              1.079
+restore-plan --path                       0.634
+restore-plan --deleted                    0.552
+restore-plan --before                     1.728
+skip                                      0.609
+stars                                     0.737
+places                                    0.775
+encrypted-folders                         0.918
+target                                    0.616
+option                                    0.734
+leftovers                                 1.374
+export                                    1.427
+sheet                                     0.871
+save: drive-rename                        1.078
+save: drive-location                      1.295
+save: star                                1.358
+save: unstar                              1.211
+save: target                              9.591
+save: option                              8.128
+save: skip --add                         10.240
+save: wait                                1.404
+save: encrypt-folder                      0.631
+save: deleted-ack                         1.647
+save: deleted-ack --all                   1.260
+save: add                                 1.269
+save: root-stop                           1.362
+save: root-resume                         1.538
+save: drive-lost                          1.606
+save: drive-found                         1.378
+check                                     6.935
+verify: nothing due                       1.306
+restore                                 152.953
+restore: nothing to do                   13.909
+restore-version                           1.196
+recover                                   3.327
+scan --bitrot                             3.390
+save: deleted-forget --all                6.982
+root-move                                 1.638
+scan: after root-move                     2.156
+passphrase                                1.367
+encrypt-database on                       1.322
+status: encrypted database                0.582
+save: encrypted database                  0.652
+drive --encrypt: set up                   2.552
+backup: new encrypted drive             122.420
+
+load now None; files under C:\bench
+exit 0

@@ -2464,6 +2464,8 @@ typedef struct job {
     int64_t nothing_out; /* backup: nothing was copied, and this many backup roots were left out (U214) */
     int not_counted;    /* backup: to a drive on the same disk as every backup root: its copies do not count (U216) */
     wchar_t many_left[600]; /* backup to every drive: the plugged-in drives left out of it and why (U169, U216) */
+    int many_left_same; /* all of those are on the disk of a drive that is backed up to (disk_counted_elsewhere) */
+    int left_fine;      /* ... and every file has the copies you want: no warning at the end (critique 0.25.0, W5) */
     int bitrot;         /* scan: also re-read every unchanged file */
     int after_open;     /* scan: the scan that runs when a catalog is opened */
     int saves_for;      /* scan: the drives job before it left its save and figures to it (scan_saves) */
@@ -2575,6 +2577,7 @@ typedef struct preview_read {
     int changes_ok;  /* start_backup: the changed files are the user's own */
     int places, left_out; /* cmd_backup_all */
     wchar_t left[600];    /* cmd_backup_all: the drives left out and why, for the end message (U169, U216) */
+    int left_same;        /* ... all for being on the disk of another drive (job.many_left_same) */
 } preview_read;
 
 static void start_backup(job *b, int offer_scan);
@@ -4291,6 +4294,12 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
         L"Both stay on the drive, this one beside it under a name of its own.")},
     {"\"%s\" may be a copy of the drive made by cloning it: its copies do not count until a check of every copy on it",
      N_(L"%ls may be a copy of the drive made by cloning it, so its copies do not count until every copy on it is checked.")},
+    {"files copied to \"%s\" last are not on it, and its newest copy of the database is from before them: this is an older copy of "
+     "the drive (cloned, or put back from an image), or it lost what was written last. Its copies do not count until a check of every "
+     "copy on it",
+     N_(L"Files copied to %ls last are not on it, and its newest copy of the database is from before them. This is an older copy of "
+        L"the drive (cloned, or put back from an image), or it lost what was written last. Its copies do not count until every copy on "
+        L"it is checked.")},
     {"\"%s\" is plugged in at %p and at %p at once: one of the two disks is most likely a copy of the other. Its copies do not "
      "count until a check of every copy on it, with the other one unplugged",
      N_(L"%ls is plugged in at %ls and at %ls at once: one of the two disks is most likely a copy of the other. Its copies do not "
@@ -4358,8 +4367,11 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"writing %s of test data in %n files to %p", N_(L"Writing %ls of test data (test files: %ls) to %ls"), 0},
     {"writing %s of test data in %n file to %p", N_(L"Writing %ls of test data (test files: %ls) to %ls"), 0},
     {"the drive refused the test data after %s: it failed the test", N_(L"The drive refused the test data after %ls, so it failed the test."), 0},
-    {"the drive was full after %s of the %s it had free: the test goes on with what fits",
-     N_(L"The drive was full after %ls of the %ls it had free. The test goes on with what fits."), 0},
+    {"the drive was full after %s of the %s it had free: only that much can be tested",
+     N_(L"The drive was full after %ls of the %ls it had free. Only that much can be tested."), 0},
+    {"not a full test: %s of test data read back as written, but the test was to cover %s; the drive did not pass, test it again",
+     N_(L"Not a full test: %ls of test data read back as written, but the test was to cover %ls. The drive did not pass: test it "
+        L"again."), 0},
     {"test data written: %s in %n files; unplug the drive, plug it in again and read it back",
      N_(L"Test data written: %ls (test files: %ls). Unplug the drive, plug it in again and read it back."), 0},
     {"test data written: %s in %n file; unplug the drive, plug it in again and read it back",
@@ -4747,6 +4759,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"another drive is already called \"%s\": give this one another name, or rename that one first",
      N_(L"Another drive is already called %ls. Give this one another name, or rename that one first.")},
     {"give the drive a label", N_(L"Give the drive a name.")},
+    {"a drive's name cannot hold a line break, a tab or another control character: give it another name",
+     N_(L"A drive's name cannot hold a line break, a tab or another control character. Give it another name.")},
+    {"a drive's name cannot be empty or only spaces: give it another name",
+     N_(L"A drive's name cannot be empty or only spaces. Give it another name.")},
     {"a drive's name cannot hold \", ` or $ (in a command, a shell reads them): give it another name",
      N_(L"A drive's name cannot hold \", ` or $. Give it another name.")},
     {"names can only be hidden on an encrypted drive", N_(L"Names can only be hidden on an encrypted drive.")},
@@ -6025,6 +6041,7 @@ static bd_status run_backup_many(job *j)
     /* Copies that did not fit count as problems only for files still
      * short of the goal: not when every file has its copies elsewhere. */
     j->short_after = no_room ? files_short_now() : -1;
+    j->left_fine = j->many_left_same && files_short_now() == 0;
     int64_t room_problems = no_room;
     if (j->short_after >= 0 && j->short_after < room_problems) room_problems = j->short_after;
     j->n_problems = j->n_tell = failed + room_problems + no_catalog + no_list;
@@ -6286,9 +6303,15 @@ static DWORD WINAPI worker(LPVOID arg)
                      j->bitrot ? T(L"Check files for damage") : T(L"Scan"), count_str(st.files_seen, c1), count_str(st.files_new, c2),
                      count_str(st.files_changed, c3), count_str(st.files_moved, c4), count_str(st.files_deleted, c5), size);
         /* Not new: the same checksum is no new file (critique 0.22.0, 30). */
-        if (st.files_back - st.files_back_older)
-            say(j, TN(st.files_back - st.files_back_older, L" %lld deleted file is back as it was.", L" %lld deleted files are back as they were."),
-                (long long)(st.files_back - st.files_back_older));
+        int64_t back_same = st.files_back - st.files_back_older - st.files_back_left_out;
+        if (back_same)
+            say(j, TN(back_same, L" %lld deleted file is back as it was.", L" %lld deleted files are back as they were."),
+                (long long)back_same);
+        /* Never deleted (critique 0.26.0, 47). */
+        if (st.files_back_left_out)
+            say(j, TN(st.files_back_left_out, L" %lld file is no longer left out by a skip rule.",
+                      L" %lld files are no longer left out by a skip rule."),
+                (long long)st.files_back_left_out);
         /* Back with contents it once had, but not its last ones (U75). */
         if (st.files_back_older)
             say(j, TN(st.files_back_older, L" %lld deleted file is back with the contents of an older version.",
@@ -6499,6 +6522,7 @@ static DWORD WINAPI worker(LPVOID arg)
             /* What did not fit waits for another drive only while files
              * are short of the goal (critique 0.22.0, 6 and 13). */
             j->short_after = bs.files_no_room > 0 ? files_short_now() : -1;
+            j->left_fine = j->many_left_same && files_short_now() == 0;
             int met = j->short_after == 0;
             if (full > 0 && bs.nothing_fits && place) {
                 /* An extra place keeps no drive's reserve, only room for
@@ -6739,7 +6763,14 @@ static DWORD WINAPI worker(LPVOID arg)
                 if (j->test.passed)
                     swprintf(j->summary, SUMMARY_LEN, T(L"%ls passed the drive test: all %ls of test data read back as written."), name,
                              total);
-                else
+                else if (j->test.cut_short) {
+                    wchar_t meant[64];
+                    format_bytes(j->test.bytes_meant, meant, 64);
+                    swprintf(j->summary, SUMMARY_LEN, T(L"Not a full test of %ls: writing the test data was cut short after %ls of %ls. "
+                                                        L"That part read back as written, but the rest was not tested, so the drive did "
+                                                        L"not pass. Test it again."),
+                             name, total, meant);
+                } else
                     swprintf(j->summary, SUMMARY_LEN, T(L"%ls failed the drive test: %ls of the %ls of test data read back wrong or not "
                                                         L"at all. Its copies do not count, and nothing is backed up to it."),
                              name, size, total);
@@ -6762,7 +6793,7 @@ static DWORD WINAPI worker(LPVOID arg)
                 swprintf(j->summary, SUMMARY_LEN, T(L"Test data written to %ls: %ls. Unplug the drive, plug it in again and read it back."),
                          name, size);
             if (!j->test.write_failed && j->test.full_early)
-                say(j, T(L" The drive was full sooner than its free space said; reading back shows whether what fits is there."));
+                say(j, T(L" The drive was full sooner than its free space said, so this is not a full test: reading back can show a fault, but the drive cannot pass."));
             j->n_problems = j->test.write_failed;
         }
         j->n_tell = 0; /* the question after the test says it all */
@@ -9432,6 +9463,9 @@ typedef struct figures {
     wchar_t missing_path[4][600];      /* its folder: looked for again when a disk is plugged in (U191) */
     int64_t last_scan_ms;
     int64_t not_read; /* files the scan could not read: never backed up (critique 0.23.0, U25) */
+    int64_t held_id; /* no drive plugged in or not would help, but this one would once its test data is read back or
+                        it is checked (bd_list_risk_held; critique 0.26.0, 28); 0 none */
+    int held_check, held_connected; /* it needs a check; it is plugged in */
     int n_help_away; /* drives not plugged in that would help files short of the goal (bd_list_risk_help) */
     /* Files short of the goal in backup roots a backup leaves out (a root
      * waiting for its disk, say): no drive can help them until the root is
@@ -9633,6 +9667,16 @@ static int count_help_away_cb(void *ctx, const bd_risk_help *h)
     return 0;
 }
 
+/* The drive that would help most after one step of the person's. */
+static int held_drive_cb(void *ctx, const bd_risk_held *h)
+{
+    figures *f = ctx;
+    f->held_id = h->media_id;
+    f->held_check = h->needs_check;
+    f->held_connected = h->connected;
+    return 1;
+}
+
 /* On the worker thread, with the catalog its own. next_rows: also the
  * Next backup tab's rows, for next_media. */
 static figures *read_figures(int64_t next_media, int next_rows)
@@ -9663,6 +9707,7 @@ static figures *read_figures(int64_t next_media, int next_rows)
     f->not_read = bd_files_unread(g_cat, NULL, NULL);
     if (f->not_read < 0) f->not_read = 0;
     if (f->has_risk && f->risk.files_at_risk > 0) bd_list_risk_help(g_cat, count_help_away_cb, &f->n_help_away);
+    if (f->has_risk && f->risk.files_at_risk > 0) bd_list_risk_held(g_cat, held_drive_cb, f);
     if (f->has_risk && f->risk.files_at_risk > 0) bd_risk_roots_away(g_cat, fig_away_cb, f, &f->away_files);
     /* What fits, and what helps the files at risk: for the drive the
      * verdict names (critique 0.22.0, 3) and the Back up menu. Read only
@@ -9859,8 +9904,8 @@ static const wchar_t *count_note(const drive_snap *d, wchar_t *buf, size_t n)
         return buf;
     }
     if (d->uncounted == 3)
-        return T(L"Its copies do not count: its drive ID turned up on another disk too, as when a drive is cloned. A check of "
-                 L"every copy on it makes them count again.");
+        return T(L"Its copies do not count: its drive ID turned up on another disk too, as when a drive is cloned, or it is an "
+                 L"older copy of the drive. A check of every copy on it makes them count again.");
     if (d->uncounted == 4)
         return T(L"Its copies do not count: it failed the drive test, so it holds less than it says, or loses what is written "
                  L"to it. Nothing more is backed up to it until it passes the test again.");
@@ -10793,10 +10838,16 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
              indent, when, job_end_words(ms.last_check_status, ms.last_check_ms));
     } else if (!ms.copies_never_read) /* else the count below says it, once (critique 0.25.0, W24) */
         wadd(t, T(L"%ls    Its copies were never checked (Check drive...)\r\n"), indent);
-    if (ms.copies_wiped)
-        wadd(t, TN(ms.copies_wiped, L"%ls    %lld old copy went with the wipe: the next backup copies its file to it again\r\n",
+    if (ms.copies_wiped_old)
+        /* No backup copies these: only files as they are now (critique
+         * 0.26.0, 77). */
+        wadd(t, TN(ms.copies_wiped_old, L"%ls    %lld copy of an older version or a deleted file went with the wipe: no backup copies it again\r\n",
+                   L"%ls    %lld copies of older versions or deleted files went with the wipe: no backup copies them again\r\n"),
+             indent, (long long)ms.copies_wiped_old);
+    if (ms.copies_wiped > ms.copies_wiped_old)
+        wadd(t, TN(ms.copies_wiped - ms.copies_wiped_old, L"%ls    %lld old copy went with the wipe: the next backup copies its file to it again\r\n",
                    L"%ls    %lld old copies went with the wipe: the next backup copies their files to it again\r\n"),
-             indent, (long long)ms.copies_wiped);
+             indent, (long long)(ms.copies_wiped - ms.copies_wiped_old));
     if (bad_now(&ms))
         wadd(t, TN(bad_now(&ms), L"%ls    %lld copy was missing or damaged when last checked: the next backup to it writes it again\r\n",
                       L"%ls    %lld copies were missing or damaged when last checked: the next backup to it writes them again\r\n"),
@@ -10885,7 +10936,7 @@ static int own_facts(const drive_snap *d, own_fact *f)
      * takes from that. Said before that, and with what it means: no file
      * fits (critique 0.22.0, 11). Nothing is removed. */
     int64_t more = 0;
-    int room = d->secondary || d->space_ms <= 0 ? BD_ROOM_OK : bd_room_for_copies(d->freeb, d->reserve_bytes, o.db_newest_bytes, &more);
+    int room = d->secondary || d->space_ms <= 0 || d->drive_test == BD_DRIVE_TEST_WAITING ? BD_ROOM_OK : bd_room_for_copies(d->freeb, d->reserve_bytes, o.db_newest_bytes, &more);
     if (room != BD_ROOM_OK) {
         format_bytes(room == BD_ROOM_NO_FILES ? d->freeb : d->freeb - d->reserve_bytes, all, 64);
         format_bytes(d->reserve_bytes, one, 64);
@@ -10962,7 +11013,13 @@ static void drive_form(HWND lv, const drive_snap *d)
         } else if (ti.state == BD_DRIVE_TEST_WAITING) {
             format_time_ms(ti.written_ms, when, 64);
             format_bytes(ti.bytes_written, a, 64);
-            kv_row(lv, KV_FACT, T(L"Drive test"), T(L"Test data written %ls (%ls): waits to be read back"), when, a);
+            if (ti.bytes_meant > ti.bytes_written) {
+                wchar_t meant[64];
+                format_bytes(ti.bytes_meant, meant, 64);
+                kv_row(lv, KV_FACT, T(L"Drive test"), T(L"Writing the test data was cut short %ls (%ls of %ls): not a full test"), when, a,
+                       meant);
+            } else
+                kv_row(lv, KV_FACT, T(L"Drive test"), T(L"Test data written %ls (%ls): waits to be read back"), when, a);
         } else if (ti.state != BD_DRIVE_TEST_NONE) {
             format_time_ms(ti.tested_ms, when, 64);
             kv_row(lv, KV_FACT, T(L"Drive test"),
@@ -11088,10 +11145,15 @@ static void drive_form(HWND lv, const drive_snap *d)
                        job_end_words(ms.last_check_status, ms.last_check_ms));
             } else
                 kv_row(lv, KV_FACT, T(L"Last check"), L"%ls", T(L"Never: Check drive... checks its copies"));
-            if (ms.copies_wiped)
-                kv_row(lv, KV_FACT, T(L"Wiped"), TN(ms.copies_wiped, L"%lld old copy went with the wipe: the next backup copies its file to it again",
+            if (ms.copies_wiped_old)
+                kv_row(lv, KV_FACT, T(L"Wiped"),
+                       TN(ms.copies_wiped_old, L"%lld copy of an older version or a deleted file went with the wipe: no backup copies it again",
+                          L"%lld copies of older versions or deleted files went with the wipe: no backup copies them again"),
+                       (long long)ms.copies_wiped_old);
+            if (ms.copies_wiped > ms.copies_wiped_old)
+                kv_row(lv, KV_FACT, T(L"Wiped"), TN(ms.copies_wiped - ms.copies_wiped_old, L"%lld old copy went with the wipe: the next backup copies its file to it again",
                                                     L"%lld old copies went with the wipe: the next backup copies their files to it again"),
-                       (long long)ms.copies_wiped);
+                       (long long)(ms.copies_wiped - ms.copies_wiped_old));
             if (bad_now(&ms))
                 kv_row(lv, KV_FACT, T(L"Damaged or missing"), TN(bad_now(&ms), L"%lld copy when last checked: the next backup to it writes it again",
                                                                   L"%lld copies when last checked: the next backup to it writes them again"),
@@ -11656,7 +11718,9 @@ static void update_drives_label(void)
                  * while files are short of the goal (answer 101; critique
                  * 0.23.0, U137). */
                 int short_of_goal = !(g_figs && g_figs->has_risk && g_figs->risk.files_at_risk == 0);
-                if (pv->files_to_copy && pv->bytes_short > 0 && short_of_goal) {
+                /* Nor while a drive test's data takes the room: it goes with
+                 * the read back (critique 0.26.0, 29). */
+                if (pv->files_to_copy && pv->bytes_short > 0 && short_of_goal && d->drive_test != BD_DRIVE_TEST_WAITING) {
                     wchar_t shortb[64];
                     format_bytes(pv->bytes_short, shortb, 64);
                     swprintf(key, 80, L"short:%lld", (long long)d->id);
@@ -12174,6 +12238,23 @@ static void goal_words(int copies, int places, wchar_t *out, size_t cap)
         swprintf(out, cap, TN(copies, L"Goal: %d copy of every file.", L"Goal: %d copies of every file."), copies);
 }
 
+/* The drives that would help once their test data is read back or they are
+ * checked, in words, when no other does. */
+typedef struct { wchar_t t[700]; int n; } risk_held_text;
+
+static int risk_held_cb(void *ctx, const bd_risk_held *h)
+{
+    risk_held_text *r = ctx;
+    wchar_t *w = widen(h->label);
+    if (r->n++ == 0)
+        swprintf(r->t, 700,
+                 h->needs_check ? T(L"%ls would help once every copy on it is checked. Do that first, under Local backups.")
+                                : T(L"%ls would help once its test data is read back. Do that first, under Local backups."),
+                 w ? w : L"");
+    free(w);
+    return 0;
+}
+
 static void risk_fill(HWND dlg)
 {
     bd_target t;
@@ -12237,12 +12318,15 @@ static void risk_fill(HWND dlg)
         return;
     }
     risk_fill_ctx hc = {help, 0};
+    risk_held_text ht = {L"", 0};
     g_risk_media_n = 0;
     if (st.files_at_risk) bd_list_risk_help(g_cat, risk_help_cb, &hc);
+    if (st.files_at_risk) bd_list_risk_held(g_cat, risk_held_cb, &ht);
     /* Said above the list, whole, not cut off in its first cell (UX review
      * 0.20.0, 1); the button then sets up another drive. */
     g_risk_add = st.files_at_risk && !hc.rows;
-    SetDlgItemTextW(dlg, IDC_RISK_HELP_TEXT, g_risk_add ? T(L"None of your drives would help. Set up another drive, or one kept somewhere else.")
+    if (g_risk_add && ht.n) SetDlgItemTextW(dlg, IDC_RISK_HELP_TEXT, ht.t); /* not another drive (critique 0.26.0, 28) */
+    else SetDlgItemTextW(dlg, IDC_RISK_HELP_TEXT, g_risk_add ? T(L"None of your drives would help. Set up another drive, or one kept somewhere else.")
                                                         : T(L"The drives that would fix the most, best first:"));
     /* The first plugged-in drive is picked, so the button is ready. */
     for (int i = 0; i < g_risk_media_n; i++)
@@ -13265,7 +13349,8 @@ static void job_headline(const job *j, wchar_t *out, size_t cap)
                               L"Changing the compression finished with %lld problems."), n);
         break;
     case JOB_TEST:
-        swprintf(out, cap, L"%ls", T(L"The drive failed the test."));
+        if (j->test.cut_short) swprintf(out, cap, L"%ls.", T(L"Only part of the drive was tested"));
+        else swprintf(out, cap, L"%ls", T(L"The drive failed the test."));
         break;
     default:
         swprintf(out, cap, TN(n, L"Finished with %lld problem.", L"Finished with %lld problems."), n);
@@ -14626,6 +14711,21 @@ static void after_test(const job *j)
                               L"this takes hours."),
                  name, left);
         if (ask_verbs(g_main, msg, MB_ICONINFORMATION | MB_YESNO, T(L"Test it again"), T(L"Not now")) == IDYES) enqueue_test(j->media_id, 1);
+        return;
+    }
+    if (j->test.cut_short) {
+        /* Cut off partway, by a drive that went away or was full too soon:
+         * no pass (critique 0.26.0, 3). Another test is offered, never
+         * started. */
+        wchar_t meant[64];
+        format_bytes(j->test.bytes_meant, meant, 64);
+        swprintf(msg, 2400, T(L"Only part of %ls was tested: writing the test data was cut short after %ls of %ls, because the drive "
+                              L"went away or was full sooner than it said. That part read back as written, but a fault may be in the "
+                              L"rest. The drive did not pass, and an earlier result stays, so the drive should be tested "
+                              L"again.%ls\n\nWrite the test data again now? It fills the free space on the drive, and on a big drive "
+                              L"this takes hours."),
+                 name, total, meant, left);
+        if (ask_verbs(g_main, msg, MB_ICONWARNING | MB_YESNO, T(L"Test it again"), T(L"Not now")) == IDYES) enqueue_test(j->media_id, 1);
         return;
     }
     if (!j->test.passed) {
@@ -16050,6 +16150,12 @@ static void offer_suspect_check(int64_t id)
                    L"every copy on it.\n\nUnplug the disk you do not keep as this drive first. BRODALF cannot tell two disks "
                    L"with the same drive ID apart."),
                  w ? w : L"", r ? r : L"");
+    else if (why == 3)
+        /* Critique 0.26.0, 36. */
+        swprintf(content, 2400,
+                 T(L"Files copied to it last are not on it, and its newest copy of the database is from before them. That happens when "
+                   L"the drive was cloned and this is the other disk, or when an older image of it was put back. So its copies do not "
+                   L"count until a check reads every copy on it."));
     else
         swprintf(content, 2400,
                  T(L"It is on a different disk than last time. That happens when a drive is cloned to a new disk, and also when a "
@@ -21531,7 +21637,9 @@ static void lost_impact_text(int64_t id, wtext *t)
                        L"again: without it, each has one copy fewer."));
     int64_t shrt = li.old_versions_short + li.deleted_short, none = li.old_versions_none + li.deleted_none;
     if (shrt)
-        wadd(t, TN(shrt, L" %ls of them is then short of the %d copies you want", L" %ls of them are then short of the %d copies you want"),
+        wadd(t, li.copies_wanted == 1
+                    ? TN(shrt, L" %ls of them is then short of the copy you want", L" %ls of them are then short of the copy you want")
+                    : TN(shrt, L" %ls of them is then short of the %d copies you want", L" %ls of them are then short of the %d copies you want"),
              count_str(shrt, c1), li.copies_wanted);
     if (shrt && none) wadd(t, TN(none, L", and %ls has no copy left.", L", and %ls have no copy left."), count_str(none, c2));
     else if (shrt) wadd(t, L".");
@@ -21976,6 +22084,12 @@ static void drive_test_ui(const drive_snap *d)
         swprintf(content, 2400, T(L"%ls of test data was written %ls. Read it back after the drive was unplugged and plugged in "
                                   L"again, so what is read comes from the drive itself."),
                  a, when);
+        if (ti.bytes_meant > ti.bytes_written) {
+            size_t k = wcslen(content);
+            format_bytes(ti.bytes_meant, a, 64);
+            swprintf(content + k, 2400 - k, T(L"\n\nWriting it was cut short: it was to be %ls. Reading it back can show a fault, but the "
+                                              L"drive passes only a full test: remove it and test the drive again."), a);
+        }
         b[nb++] = (TASKDIALOG_BUTTON){4322, T(L"Read it back\nCompares it with what was written, then removes the test files.")};
         b[nb++] = (TASKDIALOG_BUTTON){4323, T(L"Remove it without reading it back\nDeletes BRODALF's own test files and nothing else, "
                                               L"and forgets this test.")};
@@ -26418,7 +26532,7 @@ static void cmd_backup_all(int offer_scan)
     int n = 0, places = 0, encrypted = 0, left_out = 0, tested = 0, nfull = 0;
     char sealed[16] = {0}, place[16] = {0}, full_sealed[16] = {0};
     wchar_t full_line[16][400], left[600] = L"";
-    int same = 0;
+    int same = 0, elsewhere = 0;
     for (int i = 0; i < dl.n; i++) {
         const drive_snap *d = &dl.items[i];
         if (strcmp(d->kind, "drive") != 0 || !d->connected || d->lost_ms) continue;
@@ -26430,6 +26544,7 @@ static void cmd_backup_all(int offer_scan)
         /* Its copies would not count: not one of "every drive" (U216). */
         if (left_out_why(d)) {
             same++;
+            if (disk_counted_elsewhere(d) && d->uncounted == 0) elsewhere++;
             left_add(left, 600, d, left_out_why(d));
             continue;
         }
@@ -26522,6 +26637,7 @@ static void cmd_backup_all(int offer_scan)
         if (!j) return;
         j->media_id = ids[0];
         swprintf(j->many_left, 600, L"%ls", left);
+        j->many_left_same = !tested && same == elsewhere;
         g_key_asked = 1;
         start_backup(j, offer_scan);
         g_key_asked = 0;
@@ -26540,6 +26656,7 @@ static void cmd_backup_all(int offer_scan)
     pr->left_out = left_out;
     pr->offer_scan = offer_scan;
     swprintf(pr->left, 600, L"%ls", left);
+    pr->left_same = !tested && same == elsewhere;
     p->pr = pr;
     p->then = backup_all_previewed;
     enqueue(p);
@@ -26669,6 +26786,7 @@ static void backup_all_previewed(job *p)
     j->n_many = n;
     j->many_places = places;
     swprintf(j->many_left, 600, L"%ls", pr->left);
+    j->many_left_same = pr->left_same;
     if (left_out) {
         wchar_t line[200];
         swprintf(line, 200, TN(left_out, L"%d more plugged-in drive is left for the next backup: at most 16 at a time.",
@@ -27761,6 +27879,30 @@ static void header_refresh(void)
                 swprintf(btn, 200, L"%ls", T(L"Read back the test data"));
                 g_next_kind = NEXT_BACKUP; /* drive_action asks to read it back */
                 g_next_id = test_wait_id;
+                goto verdict_sub_done;
+            }
+            /* A drive that would help once its test data is read back or it
+             * is checked: that is the step, not another drive (critique
+             * 0.26.0, 28). */
+            const drive_snap *hd = f->held_id && f->n_help_away == 0 ? find_drive(&f->dl, f->held_id) : NULL;
+            if (hd) {
+                wchar_t *w = widen(hd->label);
+                if (f->held_check)
+                    swprintf(g_verdict_sub, 600,
+                             hd->connected ? T(L"%ls would help, but its copies do not count until every copy on it is checked. Check it first.")
+                                           : T(L"%ls would help, but its copies do not count until every copy on it is checked. Plug it in, then check it."),
+                             w ? w : L"");
+                else
+                    swprintf(g_verdict_sub, 600,
+                             T(L"%ls would help, but the test data on it waits to be read back. Plug it in and read it back; then the "
+                               L"drive can be backed up to."),
+                             w ? w : L"");
+                free(w);
+                if (hd->connected) {
+                    swprintf(btn, 200, L"%ls", f->held_check ? T(L"Check every copy") : T(L"Read back the test data"));
+                    g_next_kind = f->held_check ? NEXT_CHECK : NEXT_BACKUP;
+                    g_next_id = hd->id;
+                }
                 goto verdict_sub_done;
             }
             if (full_id && f->n_help_away == 0) {
@@ -30125,6 +30267,18 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped, int dr
         /* No failure, but not a test done either: the summary says so. */
         g_jp_state = JP_PROBLEM;
         swprintf(g_jp_title, 600, L"%ls", T(L"The test data is gone from the drive"));
+    } else if (j->kind == JOB_TEST && j->test_step == 1 && !j->test.write_failed) {
+        /* Half a test: what shows a drive that holds less than it says is
+         * the half to come, so no "finished" and no green tick (critique
+         * 0.26.0, 84). */
+        g_jp_state = JP_PROBLEM;
+        swprintf(g_jp_title, 600, L"%ls", T(L"Test data written: read it back to finish the test"));
+    } else if (j->kind == JOB_TEST && j->test.cut_short) {
+        g_jp_state = JP_PROBLEM;
+        swprintf(g_jp_title, 600, L"%ls", T(L"Only part of the drive was tested"));
+    } else if (j->kind == JOB_TEST && j->test_step == 3) {
+        g_jp_state = JP_OK;
+        swprintf(g_jp_title, 600, L"%ls", T(L"Test files removed"));
     } else if (j->kind == JOB_BACKUP && j->nothing_fit) {
         /* A backup that copied nothing as nothing fits: a warning, not
          * "Backup finished" with a green tick (critique 0.21.0, 2). */
@@ -30147,7 +30301,7 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped, int dr
         g_jp_state = JP_PROBLEM;
         g_jp_lost_check = j->media_id;
         swprintf(g_jp_title, 600, L"%ls", T(L"Check done, but the drive is marked lost, so its copies do not count"));
-    } else if (j->kind == JOB_BACKUP && j->many_left[0] && !j->n_problems) {
+    } else if (j->kind == JOB_BACKUP && j->many_left[0] && !j->left_fine && !j->n_problems) {
         g_jp_state = JP_PROBLEM;
         swprintf(g_jp_title, 600, L"%ls", T(L"Backup finished, but some plugged-in drives were left out"));
     } else if (j->kind == JOB_BACKUP && j->not_counted && !j->n_problems) {

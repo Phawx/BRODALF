@@ -840,7 +840,7 @@ msgstr ""
 msgid ""
 "The newest copy of the database on the drive (revision %ls) is damaged. The next backup puts a new one there."
 msgstr ""
-"La copia más reciente de la base de datos en la unidad (revisión %ls) está dañada. La próxima copia de seguridad pondrá allí una nueva."
+"La copia más reciente de la base de datos en la unidad (versión %ls) está dañada. La próxima copia de seguridad pondrá allí una nueva."
 
 #: gui/main.c:4072
 #, c-format
@@ -1583,7 +1583,7 @@ msgstr ""
 msgid ""
 "The drive stopped answering or was unplugged. Nothing on it was marked missing or damaged."
 msgstr ""
-"La unidad dejó de responder o se desconectó. No se marcó nada en ella como perdido o dañado."
+"La unidad dejó de responder o se desconectó. No se marcó nada en ella como faltante o dañado."
 
 #: gui/main.c:4306
 #, c-format
@@ -1639,7 +1639,7 @@ msgstr ""
 msgid ""
 "%ls already had a different copy of this database at revision %ls: two copies of this database were used separately. Both stay on the drive, this one beside it under a name of its own."
 msgstr ""
-"%ls ya tenía otra copia distinta de esta base de datos en la revisión %ls: dos copias de esta base de datos se usaron por separado. Las dos se quedan en la unidad, esta al lado con un nombre propio."
+"%ls ya tenía otra copia distinta de esta base de datos en la versión %ls: dos copias de esta base de datos se usaron por separado. Las dos se quedan en la unidad, esta al lado con un nombre propio."
 
 #: gui/main.c:4334
 #, c-format
@@ -1719,7 +1719,7 @@ msgstr ""
 msgid ""
 "The disk at %ls holds an older drive ID file of %ls, which was set up again since (%ls), on another disk or this one. It is not taken for %ls, and its copies do not count. Nothing was done."
 msgstr ""
-"El disco en %ls tiene un archivo de identificación antiguo de %ls, que se volvió a configurar después (%ls), en otro disco o en este. No se toma por %ls, y sus copias no cuentan. No se hizo nada."
+"El disco en %ls tiene un archivo de identificador de unidad más antiguo de %ls, que se volvió a configurar después (%ls), en otro disco o en este. No se toma por %ls, y sus copias no cuentan. No se hizo nada."
 
 #: gui/main.c:4379
 #, c-format
@@ -1920,14 +1920,14 @@ msgstr ""
 msgid ""
 "This drive failed the drive test: it holds less than it says, so nothing is backed up to it."
 msgstr ""
-"Esta unidad no superó la prueba de la unidad: cabe menos de lo que dice, así que no se hace ninguna copia de seguridad en ella."
+"Esta unidad no superó la prueba de la unidad: tiene menos capacidad de la que indica, así que no se hace ninguna copia de seguridad en ella."
 
 #: gui/main.c:4457
 #, c-format
 msgid ""
 "%ls failed the drive test: it holds less than it says, so nothing is backed up to it."
 msgstr ""
-"%ls no superó la prueba de la unidad: cabe menos de lo que dice, así que no se hace ninguna copia de seguridad en ella."
+"%ls no superó la prueba de la unidad: tiene menos capacidad de la que indica, así que no se hace ninguna copia de seguridad en ella."
 
 #: gui/main.c:4459 gui/main.c:25230
 msgid ""
@@ -2027,20 +2027,20 @@ msgstr ""
 msgid ""
 "%ls stopped answering or was unplugged during the backup, which went on to the other drives. The copies finished on it before are kept, and nothing on it was marked missing. Plug it in again and back up again."
 msgstr ""
-"%ls dejó de responder o se desconectó durante la copia de seguridad, que siguió en las demás unidades. Las copias terminadas antes en ella se conservan, y nada en ella se marcó como desaparecido. Vuelve a conectarla y haz otra copia de seguridad."
+"%ls dejó de responder o se desconectó durante la copia de seguridad, que siguió en las demás unidades. Las copias terminadas antes en ella se conservan, y nada en ella se marcó como faltante. Vuelve a conectarla y haz otra copia de seguridad."
 
 #: gui/main.c:4503
 #, c-format
 msgid ""
 "%ls stopped answering or was unplugged during the backup. The copies finished before are kept, and nothing on it was marked missing. Plug it in again and back up again."
 msgstr ""
-"%ls dejó de responder o se desconectó durante la copia de seguridad. Las copias terminadas antes se conservan, y nada en ella se marcó como desaparecido. Vuelve a conectarla y haz otra copia de seguridad."
+"%ls dejó de responder o se desconectó durante la copia de seguridad. Las copias terminadas antes se conservan, y nada en ella se marcó como faltante. Vuelve a conectarla y haz otra copia de seguridad."
 
 #: gui/main.c:4507
 msgid ""
 "The drive stopped answering or was unplugged during the backup. The copies finished before are kept, and nothing on it was marked missing. Plug it in again and back up again."
 msgstr ""
-"La unidad dejó de responder o se desconectó durante la copia de seguridad. Las copias terminadas antes se conservan, y nada en ella se marcó como desaparecido. Vuelve a conectarla y haz otra copia de seguridad."
+"La unidad dejó de responder o se desconectó durante la copia de seguridad. Las copias terminadas antes se conservan, y nada en ella se marcó como faltante. Vuelve a conectarla y haz otra copia de seguridad."
 
 #: gui/main.c:4510
 #, c-format
@@ -2119,7 +2119,7 @@ msgstr ""
 msgid ""
 "%ls stopped answering or was unplugged during the restore. What was restored is kept, and nothing on the drive was marked missing or damaged. Plug it in again and run the same restore again."
 msgstr ""
-"%ls dejó de responder o se desconectó durante la restauración. Lo restaurado se conserva, y nada en la unidad se marcó como desaparecido o dañado. Vuelve a conectarla y repite la misma restauración."
+"%ls dejó de responder o se desconectó durante la restauración. Lo restaurado se conserva, y nada en la unidad se marcó como faltante o dañado. Vuelve a conectarla y repite la misma restauración."
 
 #: gui/main.c:4542
 #, c-format
@@ -2593,7 +2593,7 @@ msgstr "a punto de fallar"
 
 #: gui/main.c:4702
 msgid "warning"
-msgstr "advertencia"
+msgstr "aviso"
 
 #: gui/main.c:4703
 msgid "good"
@@ -2831,14 +2831,14 @@ msgstr ""
 msgid ""
 "An extra place is already called %ls (marked lost or broken). Give this one another name, or rename that one first."
 msgstr ""
-"Ya hay un lugar adicional llamado %ls (marcada como perdida o averiada). Pon otro nombre a esta, o cambia antes el nombre de la otra."
+"Ya hay un lugar adicional llamado %ls (marcado como perdido o averiado). Pon otro nombre a este, o cambia antes el nombre del otro."
 
 #: gui/main.c:4794
 #, c-format
 msgid ""
 "An extra place is already called %ls. Give this one another name, or rename that one first."
 msgstr ""
-"Ya hay un lugar adicional llamado %ls. Pon otro nombre a esta, o cambia antes el nombre de la otra."
+"Ya hay un lugar adicional llamado %ls. Pon otro nombre a este, o cambia antes el nombre del otro."
 
 #: gui/main.c:4797
 #, c-format
@@ -2884,7 +2884,7 @@ msgstr "Introduce la frase de contraseña para configurar una unidad cifrada."
 
 #: gui/main.c:4810
 msgid "Set a passphrase to set up an encrypted drive."
-msgstr "Establece una frase de contraseña para preparar una unidad cifrada."
+msgstr "Establece una frase de contraseña para configurar una unidad cifrada."
 
 #: gui/main.c:4811
 #, c-format
@@ -2906,14 +2906,14 @@ msgstr "No se pudo crear la carpeta de BRODALF en %ls: %ls."
 msgid ""
 "The disk at %ls did not confirm that its new drive ID file lasts, so it was not set up. Once it is plugged in again, it is known as %ls."
 msgstr ""
-"El disco en %ls no confirmó que su nuevo archivo de identificador de unidad sea duradero, así que no se preparó. Cuando se vuelva a conectar, se reconocerá como %ls."
+"El disco en %ls no confirmó que su nuevo archivo de identificador de unidad sea duradero, así que no se configuró. Cuando se vuelva a conectar, se reconocerá como %ls."
 
 #: gui/main.c:4819
 #, c-format
 msgid ""
 "Could not write the drive ID file on %ls, so its copies stay marked missing."
 msgstr ""
-"No se pudo escribir el archivo de identificador de unidad en %ls, así que sus copias siguen marcadas como desaparecidas."
+"No se pudo escribir el archivo de identificador de unidad en %ls, así que sus copias siguen marcadas como faltantes."
 
 #: gui/main.c:4821
 #, c-format
@@ -2946,14 +2946,14 @@ msgstr "El disco en %ls no es una de tus unidades."
 msgid ""
 "A folder or a link has the name of the drive ID file on %ls, so BRODALF cannot tell which drive this is. To set the disk up again, it is first moved aside as BRODALF.media.damaged (kept, never deleted), once you say so."
 msgstr ""
-"Una carpeta o un enlace tiene el nombre del archivo de identificador de unidad en %ls, así que BRODALF no puede saber qué unidad es. Para volver a preparar el disco, primero se aparta como BRODALF.media.damaged (se guarda, nunca se borra), cuando lo indiques."
+"Una carpeta o un enlace tiene el nombre del archivo de identificador de unidad en %ls, así que BRODALF no puede saber qué unidad es. Para volver a configurar el disco, primero se aparta como BRODALF.media.damaged (se guarda, nunca se elimina), cuando lo indiques."
 
 #: gui/main.c:4834
 #, c-format
 msgid ""
 "The drive ID file on %ls is damaged (cut short as it was written, or spoiled), so BRODALF cannot tell which drive this is. To set the disk up again, the damaged file is first moved aside as BRODALF.media.damaged (kept, never deleted), once you say so."
 msgstr ""
-"El archivo de identificador de unidad en %ls está dañado (cortado mientras se escribía, o estropeado), así que BRODALF no puede saber qué unidad es. Para volver a preparar el disco, primero se aparta el archivo dañado como BRODALF.media.damaged (se guarda, nunca se borra), cuando lo indiques."
+"El archivo de identificador de unidad en %ls está dañado (cortado mientras se escribía, o estropeado), así que BRODALF no puede saber qué unidad es. Para volver a configurar el disco, primero se aparta el archivo dañado como BRODALF.media.damaged (se guarda, nunca se elimina), cuando lo indiques."
 
 #: gui/main.c:4839
 #, c-format
@@ -3008,7 +3008,7 @@ msgstr ""
 msgid ""
 "The disk at %ls did not confirm that its drive ID file lasts. Its copies stay marked missing, and once it is plugged in again, it is known as %ls."
 msgstr ""
-"El disco en %ls no confirmó que su archivo de identificador de unidad sea duradero. Sus copias siguen marcadas como desaparecidas y, cuando se vuelva a conectar, se reconocerá como %ls."
+"El disco en %ls no confirmó que su archivo de identificador de unidad sea duradero. Sus copias siguen marcadas como faltantes y, cuando se vuelva a conectar, se reconocerá como %ls."
 
 #: gui/main.c:4857
 #, c-format
@@ -3046,13 +3046,13 @@ msgstr ""
 msgid ""
 "The drive stopped answering or was unplugged during the check, so nothing on it was marked missing or damaged. Plug it in again and run the check again."
 msgstr ""
-"La unidad dejó de responder o se desconectó durante la comprobación, así que nada en ella se marcó como desaparecido o dañado. Vuelve a conectarla y repite la comprobación."
+"La unidad dejó de responder o se desconectó durante la comprobación, así que nada en ella se marcó como faltante o dañado. Vuelve a conectarla y repite la comprobación."
 
 #: gui/main.c:4876
 msgid ""
 "The drive stopped answering or was unplugged during the read-back, so nothing on it was marked missing or damaged. Plug it in again and run the read-back again."
 msgstr ""
-"La unidad dejó de responder o se desconectó durante la relectura, así que nada en ella se marcó como desaparecido o dañado. Vuelve a conectarla y repite la relectura."
+"La unidad dejó de responder o se desconectó durante la relectura, así que nada en ella se marcó como faltante o dañado. Vuelve a conectarla y repite la relectura."
 
 #: gui/main.c:4880
 #, c-format
@@ -3066,7 +3066,7 @@ msgstr ""
 msgid ""
 "The copy of the database on the drive did not read back right (revision %ls)."
 msgstr ""
-"La copia de la base de datos en la unidad no se releyó bien (revisión %ls)."
+"La copia de la base de datos en la unidad no se releyó bien (versión %ls)."
 
 #: gui/main.c:4885
 #, c-format
@@ -3654,15 +3654,16 @@ msgstr[1] "Base de datos guardada; %ls archivos copiados hasta ahora."
 #, c-format
 msgid "Compressed: %ls file, %ls changed, %ls could not be."
 msgid_plural "Compressed: %ls files, %ls changed, %ls could not be."
-msgstr[0] "Comprimido: %ls archivo, %ls cambiados, %ls no se pudieron."
-msgstr[1] "Comprimidos: %ls archivos, %ls cambiados, %ls no se pudieron."
+msgstr[0] "Comprimido: %ls archivo; cambiados: %ls; no se ha podido con: %ls."
+msgstr[1] "Comprimidos: %ls archivos; cambiados: %ls; no se ha podido con: %ls."
 
 #: gui/main.c:5074
 #, c-format
 msgid "Uncompressed: %ls file, %ls changed, %ls could not be."
 msgid_plural "Uncompressed: %ls files, %ls changed, %ls could not be."
-msgstr[0] "Descomprimido: %ls archivo, %ls cambiados, %ls no se pudieron."
-msgstr[1] "Descomprimidos: %ls archivos, %ls cambiados, %ls no se pudieron."
+msgstr[0] "Descomprimido: %ls archivo; cambiados: %ls; no se ha podido con: %ls."
+msgstr[1] ""
+"Descomprimidos: %ls archivos; cambiados: %ls; no se ha podido con: %ls."
 
 #: gui/main.c:5075
 #, c-format
@@ -3710,9 +3711,9 @@ msgid "%ls copy marked missing is there again as it was, so it counts again."
 msgid_plural ""
 "%ls copies marked missing are there again as they were, so they count again."
 msgstr[0] ""
-"%ls copia marcada como ausente vuelve a estar como estaba, así que cuenta de nuevo."
+"%ls copia marcada como faltante vuelve a estar como estaba, así que cuenta de nuevo."
 msgstr[1] ""
-"%ls copias marcadas como ausentes vuelven a estar como estaban, así que cuentan de nuevo."
+"%ls copias marcadas como faltantes vuelven a estar como estaban, así que cuentan de nuevo."
 
 #: gui/main.c:5370
 msgid ", less than a minute left"
@@ -4244,8 +4245,8 @@ msgstr[1] "%lld dañadas"
 #, c-format
 msgid "%lld missing"
 msgid_plural "%lld missing"
-msgstr[0] "%lld ausente"
-msgstr[1] "%lld ausentes"
+msgstr[0] "falta %lld"
+msgstr[1] "faltan %lld"
 
 #: gui/main.c:6273
 #, c-format
@@ -4758,8 +4759,8 @@ msgstr[1] ""
 #, c-format
 msgid " %lld copy found damaged or missing before still is."
 msgid_plural " %lld copies found damaged or missing before still are."
-msgstr[0] " %lld copia que ya se encontró dañada o ausente sigue así."
-msgstr[1] " %lld copias que ya se encontraron dañadas o ausentes siguen así."
+msgstr[0] " %lld copia que ya se encontró dañada o faltante sigue así."
+msgstr[1] " %lld copias que ya se encontraron dañadas o faltantes siguen así."
 
 #: gui/main.c:6822
 #, c-format
@@ -4768,9 +4769,9 @@ msgid ""
 msgid_plural ""
 " %lld copies found damaged or missing by an earlier check were not read again now."
 msgstr[0] ""
-" %lld copia que una comprobación anterior encontró dañada o ausente no se ha vuelto a leer ahora."
+" %lld copia que una comprobación anterior encontró dañada o faltante no se ha vuelto a leer ahora."
 msgstr[1] ""
-" %lld copias que una comprobación anterior encontró dañadas o ausentes no se han vuelto a leer ahora."
+" %lld copias que una comprobación anterior encontró dañadas o faltantes no se han vuelto a leer ahora."
 
 #: gui/main.c:6834
 #, c-format
@@ -5008,9 +5009,9 @@ msgstr[1] " %lld nunca se copiaron."
 msgid " %lld has no good copy left: each copy was found damaged or missing."
 msgid_plural " %lld have no good copy left: each copy was found damaged or missing."
 msgstr[0] ""
-" %lld ya no tiene ninguna copia buena: cada copia se encontró dañada o ausente."
+" %lld ya no tiene ninguna copia buena: cada copia se encontró dañada o faltante."
 msgstr[1] ""
-" %lld ya no tienen ninguna copia buena: cada copia se encontró dañada o ausente."
+" %lld ya no tienen ninguna copia buena: cada copia se encontró dañada o faltante."
 
 #: gui/main.c:7131
 #, c-format
@@ -6512,12 +6513,12 @@ msgstr[1] "%ls    %lld archivos tal como están ahora (%ls)\r\n"
 #, c-format
 msgid "%ls    %lld changed since (%ls): only an older version is on it\r\n"
 msgstr ""
-"%ls    %lld cambiados desde entonces (%ls): solo tiene una versión anterior\r\n"
+"%ls    cambiados desde entonces: %lld (%ls), de los que solo tiene una versión anterior\r\n"
 
 #: gui/main.c:11152
 #, c-format
 msgid "%ls    %lld not on it at all (%ls)\r\n"
-msgstr "%ls    %lld que no están en ella (%ls)\r\n"
+msgstr "%ls    que no están en ella: %lld (%ls)\r\n"
 
 #: gui/main.c:11156
 #, c-format
@@ -6561,7 +6562,7 @@ msgstr[1] "%ls    Última copia de seguridad %ls: %ls, %lld archivos copiados"
 #: gui/main.c:11177 gui/main.c:11484
 #, c-format
 msgid ", %lld failed"
-msgstr ", %lld fallidos"
+msgstr ", fallidos: %lld"
 
 #: gui/main.c:11183
 #, c-format
@@ -6888,7 +6889,7 @@ msgstr ""
 
 #: gui/main.c:11382
 msgid "Set up"
-msgstr "Fecha de alta"
+msgstr "Fecha de configuración"
 
 #: gui/main.c:11382
 #, c-format
@@ -6963,9 +6964,9 @@ msgid ""
 msgid_plural ""
 "%lld stars match nothing now, so their files do not come here: renamed or moved? See Starred files and extra places."
 msgstr[0] ""
-"%lld destacado ya no coincide con nada, así que sus archivos no vienen aquí: ¿se cambió de nombre o se movió? Consulta Destacados y lugares adicionales."
+"%lld destacado ya no coincide con nada, así que sus archivos no vienen aquí: ¿cambió de nombre o se movió? Consulta \"Destacados y lugares adicionales\"."
 msgstr[1] ""
-"%lld destacados ya no coinciden con nada, así que sus archivos no vienen aquí: ¿se cambiaron de nombre o se movieron? Consulta Destacados y lugares adicionales."
+"%lld destacados ya no coinciden con nada, así que sus archivos no vienen aquí: ¿cambiaron de nombre o se movieron? Consulta \"Destacados y lugares adicionales\"."
 
 #: gui/main.c:11437 gui/main.c:25387
 #, c-format
@@ -7117,7 +7118,7 @@ msgstr[1] ""
 
 #: gui/main.c:11510
 msgid "Damaged or missing"
-msgstr "Dañadas o que faltan"
+msgstr "Dañadas o faltantes"
 
 #: gui/main.c:11510
 #, c-format
@@ -7136,9 +7137,9 @@ msgid ""
 msgid_plural ""
 "%lld copies damaged or missing when last checked: no backup writes them again (Check drive... offers to stop listing them)"
 msgstr[0] ""
-"%lld copia dañada o ausente en la última comprobación: ninguna copia de seguridad la volverá a escribir (Comprobar unidad... ofrece dejar de mostrarla)"
+"%lld copia dañada o faltante en la última comprobación: ninguna copia de seguridad la volverá a escribir (\"Comprobar unidad...\" ofrece dejar de mostrarla)"
 msgstr[1] ""
-"%lld copias dañadas o ausentes en la última comprobación: ninguna copia de seguridad las volverá a escribir (Comprobar unidad... ofrece dejar de mostrarlas)"
+"%lld copias dañadas o faltantes en la última comprobación: ninguna copia de seguridad las volverá a escribir (\"Comprobar unidad...\" ofrece dejar de mostrarlas)"
 
 #: gui/main.c:11521
 msgid "Never checked"
@@ -7475,9 +7476,9 @@ msgid ""
 msgid_plural ""
 "%lld changed and %lld were deleted since the last backup to %ls. That can mean ransomware: look at them before you back up."
 msgstr[0] ""
-"%lld han cambiado y %lld se ha borrado desde la última copia de seguridad en %ls. Puede ser ransomware: revísalos antes de hacer la copia de seguridad."
+"Archivos cambiados: %lld; eliminados: %lld, desde la última copia de seguridad en %ls. Puede ser ransomware: revísalos antes de hacer la copia de seguridad."
 msgstr[1] ""
-"%lld han cambiado y %lld se han borrado desde la última copia de seguridad en %ls. Puede ser ransomware: revísalos antes de hacer la copia de seguridad."
+"Archivos cambiados: %lld; eliminados: %lld, desde la última copia de seguridad en %ls. Puede ser ransomware: revísalos antes de hacer la copia de seguridad."
 
 #: gui/main.c:12062
 #, c-format
@@ -7596,8 +7597,8 @@ msgstr[1] "Mostrarlos"
 #, c-format
 msgid "%lld file was deleted from your backup roots"
 msgid_plural "%lld files were deleted from your backup roots"
-msgstr[0] "Se ha borrado %lld archivo de tus carpetas de origen"
-msgstr[1] "Se han borrado %lld archivos de tus carpetas de origen"
+msgstr[0] "Se ha eliminado %lld archivo de tus carpetas de origen"
+msgstr[1] "Se han eliminado %lld archivos de tus carpetas de origen"
 
 #: gui/main.c:12156
 msgid ""
@@ -7713,7 +7714,7 @@ msgstr ""
 msgid ""
 "The last scan could not find this backup root, so its files are not marked deleted. Say where it is now, or restore it from your backup drives."
 msgstr ""
-"El último análisis no encontró esta carpeta de origen, así que sus archivos no se marcan como borrados. Indica dónde está ahora o restáurala desde tus unidades de copia de seguridad."
+"El último análisis no encontró esta carpeta de origen, así que sus archivos no se marcan como eliminados. Indica dónde está ahora o restáurala desde tus unidades de copia de seguridad."
 
 #: gui/main.c:12227
 msgid "Where is it now?..."
@@ -7805,7 +7806,7 @@ msgstr ", no basta"
 
 #: gui/main.c:12544
 msgid "(not set)"
-msgstr "(sin asignar)"
+msgstr "(sin indicar)"
 
 #: gui/main.c:12549
 msgid " (location: "
@@ -8120,7 +8121,7 @@ msgstr "marcada como perdida: sus copias ya no cuentan"
 #: gui/main.c:13053
 #, c-format
 msgid "%ls%lld missing or damaged"
-msgstr "%ls%lld ausentes o dañadas"
+msgstr "%lsfaltantes o dañadas: %lld"
 
 #: gui/main.c:13057
 #, c-format
@@ -8365,7 +8366,7 @@ msgstr[1] ""
 msgid ""
 "%lld changed (%ls) and %lld deleted since their copies on %ls were made."
 msgstr ""
-"%lld cambiados (%ls) y %lld eliminados desde que se hicieron sus copias en %ls."
+"Cambiados: %lld (%ls); eliminados: %lld, desde que se hicieron sus copias en %ls."
 
 #: gui/main.c:13384
 #, c-format
@@ -8583,8 +8584,8 @@ msgstr[1] "Copia de seguridad terminada con %lld problemas."
 #, c-format
 msgid "%ls finished with %lld problem."
 msgid_plural "%ls finished with %lld problems."
-msgstr[0] "%ls terminado con %lld problema."
-msgstr[1] "%ls terminado con %lld problemas."
+msgstr[0] "%ls: terminó con %lld problema."
+msgstr[1] "%ls: terminó con %lld problemas."
 
 #: gui/main.c:13790 gui/main.c:13793
 #, c-format
@@ -8660,9 +8661,9 @@ msgid ""
 msgid_plural ""
 "%lld damaged or missing copies of older versions on %ls are no longer listed as problems."
 msgstr[0] ""
-"%lld copia dañada o ausente de una versión anterior en %ls ya no se muestra como problema."
+"%lld copia dañada o faltante de una versión anterior en %ls ya no se muestra como problema."
 msgstr[1] ""
-"%lld copias dañadas o ausentes de versiones anteriores en %ls ya no se muestran como problemas."
+"%lld copias dañadas o faltantes de versiones anteriores en %ls ya no se muestran como problemas."
 
 #: gui/main.c:13877
 #, c-format
@@ -8806,7 +8807,7 @@ msgstr ""
 
 #: gui/main.c:14457
 msgid "Set a new passphrase"
-msgstr "Poner una frase de contraseña nueva"
+msgstr "Establecer una frase de contraseña nueva"
 
 #: gui/main.c:14470
 #, c-format
@@ -8888,7 +8889,7 @@ msgid_plural ""
 msgstr[0] ""
 "Sin conectar ahora: %ls. Recibe una copia de la base de datos con la nueva frase de contraseña en su próxima copia de seguridad; hasta entonces, su copia se abre con la frase de contraseña anterior."
 msgstr[1] ""
-"Sin conectar ahora: %ls. Cada uno recibe una copia de la base de datos con la nueva frase de contraseña en su próxima copia de seguridad; hasta entonces, su copia se abre con la frase de contraseña anterior."
+"Sin conectar ahora: %ls. En cada caso, la próxima copia de seguridad deja allí una copia de la base de datos con la nueva frase de contraseña; hasta entonces, la copia de allí se abre con la frase de contraseña anterior."
 
 #: gui/main.c:14629
 #, c-format
@@ -8899,7 +8900,7 @@ msgid_plural ""
 msgstr[0] ""
 "Sin conectar ahora: %ls. Recibe la nueva clave de recuperación en su próxima copia de seguridad."
 msgstr[1] ""
-"Sin conectar ahora: %ls. Cada uno recibe la nueva clave de recuperación en su próxima copia de seguridad."
+"Sin conectar ahora: %ls. En cada caso, la nueva clave de recuperación llega allí con la próxima copia de seguridad."
 
 #: gui/main.c:14631
 #, c-format
@@ -8910,7 +8911,7 @@ msgid_plural ""
 msgstr[0] ""
 "Sin conectar ahora: %ls. Recibe la clave de recuperación en su próxima copia de seguridad; hasta entonces, su copia de la base de datos solo se abre con tu frase de contraseña."
 msgstr[1] ""
-"Sin conectar ahora: %ls. Cada uno recibe la clave de recuperación en su próxima copia de seguridad; hasta entonces, su copia de la base de datos solo se abre con tu frase de contraseña."
+"Sin conectar ahora: %ls. En cada caso, la clave de recuperación llega allí con la próxima copia de seguridad; hasta entonces, la copia de la base de datos de allí solo se abre con tu frase de contraseña."
 
 #: gui/main.c:14675
 #, c-format
@@ -9102,7 +9103,7 @@ msgid ""
 msgstr ""
 "Las nuevas copias de la base de datos solo se abren con la nueva clave de recuperación. Las copias que ya están en tus unidades se siguen abriendo con la antigua, así que guarda la hoja antigua hasta que cada unidad haya recibido una copia de seguridad desde entonces.\n"
 "\n"
-"Todavía no hay nada cifrado. Lo que cifres más adelante se cifra con una clave que no cambia, y cada copia de la base de datos que BRODALF puso en una unidad mantiene esa clave bloqueada con la frase de contraseña y la clave de recuperación que tenía entonces. BRODALF nunca cambia ni borra lo que hay en una unidad, así que quien tenga la clave de recuperación antigua y una de esas unidades también podría leerlo."
+"Todavía no hay nada cifrado. Lo que cifres más adelante se cifra con una clave que no cambia, y cada copia de la base de datos que BRODALF puso en una unidad mantiene esa clave bloqueada con la frase de contraseña y la clave de recuperación que tenía entonces. BRODALF nunca cambia ni elimina lo que hay en una unidad, así que quien tenga la clave de recuperación antigua y una de esas unidades también podría leerlo."
 
 #: gui/main.c:14907
 msgid ""
@@ -9112,7 +9113,7 @@ msgid ""
 msgstr ""
 "Las nuevas copias de la base de datos solo se abren con la nueva frase de contraseña. Las copias que ya están en tus unidades se siguen abriendo con la antigua.\n"
 "\n"
-"Todavía no hay nada cifrado. Lo que cifres más adelante se cifra con una clave que no cambia, y cada copia de la base de datos que BRODALF puso en una unidad mantiene esa clave bloqueada con la frase de contraseña que tenía entonces. BRODALF nunca cambia ni borra lo que hay en una unidad, así que quien conozca la frase de contraseña antigua y tenga una de esas unidades también podría leerlo."
+"Todavía no hay nada cifrado. Lo que cifres más adelante se cifra con una clave que no cambia, y cada copia de la base de datos que BRODALF puso en una unidad mantiene esa clave bloqueada con la frase de contraseña que tenía entonces. BRODALF nunca cambia ni elimina lo que hay en una unidad, así que quien conozca la frase de contraseña antigua y tenga una de esas unidades también podría leerlo."
 
 #: gui/main.c:14916
 msgid ""
@@ -9122,7 +9123,7 @@ msgid ""
 msgstr ""
 "Las nuevas copias de la base de datos solo se abren con la nueva clave de recuperación. Las copias que ya están en tus unidades se siguen abriendo con la antigua, así que guarda la hoja antigua hasta que cada unidad haya recibido una copia de seguridad desde entonces.\n"
 "\n"
-"Tus archivos están cifrados con una clave que no cambia, y cada copia de la base de datos que BRODALF puso en una unidad la mantiene bloqueada con la frase de contraseña y la clave de recuperación que tenía entonces. BRODALF nunca cambia ni borra lo que hay en una unidad, así que quien tenga la clave de recuperación antigua y una de esas unidades aún puede leer tus copias de seguridad cifradas, también las nuevas. Si alguien puede tener la clave antigua, guarda tus unidades donde solo tú puedas llegar a ellas."
+"Tus archivos están cifrados con una clave que no cambia, y cada copia de la base de datos que BRODALF puso en una unidad la mantiene bloqueada con la frase de contraseña y la clave de recuperación que tenía entonces. BRODALF nunca cambia ni elimina lo que hay en una unidad, así que quien tenga la clave de recuperación antigua y una de esas unidades aún puede leer tus copias de seguridad cifradas, también las nuevas. Si alguien puede tener la clave antigua, guarda tus unidades donde solo tú puedas llegar a ellas."
 
 #: gui/main.c:14922
 msgid ""
@@ -9132,7 +9133,7 @@ msgid ""
 msgstr ""
 "Las nuevas copias de la base de datos solo se abren con la nueva frase de contraseña. Las copias que ya están en tus unidades se siguen abriendo con la antigua.\n"
 "\n"
-"Tus archivos están cifrados con una clave que no cambia, y cada copia de la base de datos que BRODALF puso en una unidad la mantiene bloqueada con la frase de contraseña que tenía entonces. BRODALF nunca cambia ni borra lo que hay en una unidad, así que quien conozca la frase de contraseña antigua y tenga una de esas unidades aún puede leer tus copias de seguridad cifradas, también las nuevas. Si alguien puede conocer la frase de contraseña antigua, guarda tus unidades donde solo tú puedas llegar a ellas."
+"Tus archivos están cifrados con una clave que no cambia, y cada copia de la base de datos que BRODALF puso en una unidad la mantiene bloqueada con la frase de contraseña que tenía entonces. BRODALF nunca cambia ni elimina lo que hay en una unidad, así que quien conozca la frase de contraseña antigua y tenga una de esas unidades aún puede leer tus copias de seguridad cifradas, también las nuevas. Si alguien puede conocer la frase de contraseña antigua, guarda tus unidades donde solo tú puedas llegar a ellas."
 
 #: gui/main.c:14973 gui/main.c:15266 gui/main.c:15734 gui/main.c:22871
 msgid "This drive is encrypted. Enter the passphrase to back up to it."
@@ -9258,7 +9259,7 @@ msgid ""
 "\n"
 "Write the test data again now? It fills the free space on the drive, and on a big drive this takes hours."
 msgstr ""
-"Los datos de prueba ya no están en %ls, así que no había nada que releer. Se borraron, o hubo un corte de luz mientras se escribían. La unidad no ha fallado, y la prueba se descarta, así que conviene volver a probar la unidad.%ls\n"
+"Los datos de prueba ya no están en %ls, así que no había nada que releer. Se eliminaron, o hubo un corte de luz mientras se escribían. La unidad no ha fallado, y la prueba se descarta, así que conviene volver a probar la unidad.%ls\n"
 "\n"
 "¿Escribir ahora otra vez los datos de prueba? Llenan el espacio libre de la unidad, y en una unidad grande esto tarda horas."
 
@@ -9370,7 +9371,7 @@ msgid ""
 "Settings has this set to every copy, so it is the same as checking every copy."
 msgstr ""
 "Comprobar las copias no comprobadas últimamente\n"
-"En Configuración está ajustado a todas las copias, así que es lo mismo que comprobar todas las copias."
+"En Configuración está ajustado a todas las copias, así que es lo mismo que \"Comprobar todas las copias\"."
 
 #: gui/main.c:15384
 msgid ""
@@ -10200,7 +10201,7 @@ msgid ""
 msgstr ""
 "%ls ha vuelto. ¿Contar otra vez sus copias?\n"
 "\n"
-"Está marcada como %ls, así que ahora sus copias no cuentan. Ha aparecido las vuelve a contar, tal como estaban cuando desapareció, y ofrece comprobar cada copia que tiene. Ahora no la deja marcada; Ha aparecido sigue disponible en Unidades..."
+"Está marcada como %ls, así que ahora sus copias no cuentan. \"Ha aparecido\" las vuelve a contar, tal como estaban cuando desapareció, y ofrece comprobar cada copia que tiene. \"Ahora no\" deja la marca como está; \"Ha aparecido\" sigue disponible en \"Unidades...\""
 
 #: gui/main.c:16948
 #, c-format
@@ -10579,7 +10580,7 @@ msgid ""
 "Move the file out of the backup root, or delete it, before the next backup."
 msgstr ""
 "Guardarla aquí de todos modos\n"
-"Saca el archivo de la carpeta de origen, o bórralo, antes de la próxima copia de seguridad."
+"Saca el archivo de la carpeta de origen, o elimínalo, antes de la próxima copia de seguridad."
 
 #: gui/main.c:17782
 msgid ""
@@ -10587,7 +10588,7 @@ msgid ""
 "Delete the file once the sheet is printed."
 msgstr ""
 "Guardarla aquí de todos modos\n"
-"Borra el archivo en cuanto hayas impreso la hoja."
+"Elimina el archivo en cuanto hayas impreso la hoja."
 
 #: gui/main.c:17793
 msgid "Save the recovery key on a backup drive?"
@@ -10688,7 +10689,7 @@ msgid ""
 "\n"
 "Save the sheet there anyway?"
 msgstr ""
-"Esa carpeta la sincroniza %ls. La clave de recuperación de la hoja se copiaría a la nube y se guardaría en su historial incluso después de que borres el archivo. Cualquiera que entre en esa cuenta podría leer tus copias de seguridad cifradas.\n"
+"Esa carpeta la sincroniza %ls. La clave de recuperación de la hoja se copiaría a la nube y se guardaría en su historial incluso después de que elimines el archivo. Cualquiera que entre en esa cuenta podría leer tus copias de seguridad cifradas.\n"
 "\n"
 "¿Guardar la hoja allí de todos modos?"
 
@@ -10808,11 +10809,11 @@ msgstr ""
 msgid ""
 "The sheet is open in your browser. Print it and keep the paper somewhere safe, away from the PC and the drives. Then delete the file (%ls): anyone who finds the recovery key in it can read your encrypted backups."
 msgstr ""
-"La hoja está abierta en tu navegador. Imprímela y guarda el papel en un lugar seguro, lejos del PC y de las unidades. Luego borra el archivo (%ls): cualquiera que encuentre en él la clave de recuperación puede leer tus copias de seguridad cifradas."
+"La hoja está abierta en tu navegador. Imprímela y guarda el papel en un lugar seguro, lejos del PC y de las unidades. Luego elimina el archivo (%ls): cualquiera que encuentre en él la clave de recuperación puede leer tus copias de seguridad cifradas."
 
 #: gui/main.c:18150
 msgid "I printed it: delete the file now"
-msgstr "Ya la imprimí: borrar el archivo ahora"
+msgstr "Ya la imprimí: eliminar el archivo ahora"
 
 #: gui/main.c:18150
 msgid "Keep the file for now"
@@ -10820,21 +10821,22 @@ msgstr "Conservar el archivo por ahora"
 
 #: gui/main.c:18159
 msgid "Print the sheet, then delete the file"
-msgstr "Imprime la hoja y luego borra el archivo"
+msgstr "Imprime la hoja y luego elimina el archivo"
 
 #: gui/main.c:18168
 msgid "The recovery sheet file was deleted after printing."
-msgstr "El archivo de la hoja de recuperación se borró después de imprimirla."
+msgstr ""
+"El archivo de la hoja de recuperación se eliminó después de imprimirla."
 
 #: gui/main.c:18171
 #, c-format
 msgid "BRODALF could not delete %ls. Delete it yourself once it is printed."
-msgstr "BRODALF no pudo borrar %ls. Bórralo tú cuando esté impreso."
+msgstr "BRODALF no pudo eliminar %ls. Elimínalo tú cuando esté impreso."
 
 #: gui/main.c:18177
 #, c-format
 msgid "The recovery sheet is still at %ls. Delete it once it is printed."
-msgstr "La hoja de recuperación sigue en %ls. Bórrala cuando esté impresa."
+msgstr "La hoja de recuperación sigue en %ls. Elimínala cuando esté impresa."
 
 #: gui/main.c:18346
 #, c-format
@@ -10877,7 +10879,7 @@ msgstr[1] ""
 msgid ""
 "%ls is on the network share %ls, which cannot be reached now, for example while this PC is away from that network. Connect to it and scan again. Nothing in it is marked deleted."
 msgstr ""
-"%ls está en el recurso compartido de red %ls, al que no se puede acceder ahora, por ejemplo mientras este PC está fuera de esa red. Conéctate a él y vuelve a analizar. No se marca nada de su contenido como borrado."
+"%ls está en el recurso compartido de red %ls, al que no se puede acceder ahora, por ejemplo mientras este PC está fuera de esa red. Conéctate a él y vuelve a analizar. No se marca nada de su contenido como eliminado."
 
 #: gui/main.c:18366
 #, c-format
@@ -10898,7 +10900,7 @@ msgstr ""
 msgid ""
 "%ls was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history."
 msgstr ""
-"%ls no estaba cuando BRODALF hizo el análisis. No se marca nada de su contenido como borrado. Si está en otro sitio, por ejemplo con otro nombre de usuario o en otra letra de unidad, elige dónde está ahora: sus archivos conservan sus copias y su historial."
+"%ls no estaba cuando BRODALF hizo el análisis. No se marca nada de su contenido como eliminado. Si está en otro sitio, por ejemplo con otro nombre de usuario o en otra letra de unidad, elige dónde está ahora: sus archivos conservan sus copias y su historial."
 
 #: gui/main.c:18380
 msgid ""
@@ -11019,7 +11021,7 @@ msgid_plural ""
 "Leave them for now\n"
 "Their files are not marked deleted. Their warnings stay above the tabs, and BRODALF asks again when the database is next opened."
 msgstr[0] ""
-"Dejarlo por ahora\n"
+"Dejarla por ahora\n"
 "Sus archivos no se marcan como eliminados. Su aviso se queda encima de las pestañas, y BRODALF volverá a preguntar la próxima vez que se abra la base de datos."
 msgstr[1] ""
 "Dejarlas por ahora\n"
@@ -12351,11 +12353,11 @@ msgid_plural ""
 msgstr[0] ""
 "¿Olvidar %d archivo eliminado?\n"
 "\n"
-"Ninguna de tus unidades tiene una copia de él. BRODALF deja de seguirlo. Esto no se puede deshacer."
+"Ninguna de tus unidades tiene una copia de él. BRODALF deja de controlarlo. Esto no se puede deshacer."
 msgstr[1] ""
 "¿Olvidar %d archivos eliminados?\n"
 "\n"
-"Ninguna de tus unidades tiene una copia de ellos. BRODALF deja de seguirlos. Esto no se puede deshacer."
+"Ninguna de tus unidades tiene una copia de ellos. BRODALF deja de controlarlos. Esto no se puede deshacer."
 
 #: gui/main.c:20920
 #, c-format
@@ -12370,11 +12372,11 @@ msgid_plural ""
 msgstr[0] ""
 "¿Olvidar %d archivo eliminado?\n"
 "\n"
-"No hay ninguna copia buena de él en tus unidades. BRODALF deja de seguirlo. Esto no se puede deshacer."
+"No hay ninguna copia buena de él en tus unidades. BRODALF deja de controlarlo. Esto no se puede deshacer."
 msgstr[1] ""
 "¿Olvidar %d archivos eliminados?\n"
 "\n"
-"No hay copias buenas de ellos en tus unidades. BRODALF deja de seguirlos. Esto no se puede deshacer."
+"No hay copias buenas de ellos en tus unidades. BRODALF deja de controlarlos. Esto no se puede deshacer."
 
 #: gui/main.c:20926
 #, c-format
@@ -12567,14 +12569,14 @@ msgstr ""
 msgid ""
 "BRODALF stopped removing the copies of files in use that an earlier BRODALF left in %ls: the folder was not as BRODALF made it any more, so nothing more in it was deleted. Look at it before you delete it yourself."
 msgstr ""
-"BRODALF ha dejado de eliminar las copias de archivos en uso que dejó un BRODALF anterior en %ls: la carpeta ya no estaba como BRODALF la creó, así que no se ha borrado nada más en ella. Revísala antes de borrarla tú."
+"BRODALF ha dejado de eliminar las copias de archivos en uso que dejó un BRODALF anterior en %ls: la carpeta ya no estaba como BRODALF la creó, así que no se ha eliminado nada más en ella. Revísala antes de eliminarla tú."
 
 #: gui/main.c:21766
 #, c-format
 msgid ""
 "Some copies of files in use that an earlier BRODALF left could not be removed, in %ls: Windows did not let BRODALF delete them. Delete that folder as administrator, or leave it: nothing needs it."
 msgstr ""
-"Algunas copias de archivos en uso que dejó un BRODALF anterior no se han podido eliminar, en %ls: Windows no ha dejado que BRODALF las borre. Borra esa carpeta como administrador, o déjala: nada la necesita."
+"Algunas copias de archivos en uso que dejó un BRODALF anterior no se han podido eliminar, en %ls: Windows no ha dejado que BRODALF las elimine. Elimina esa carpeta como administrador, o déjala: nada la necesita."
 
 #: gui/main.c:21826
 msgid "No files are in use any more."
@@ -12900,7 +12902,7 @@ msgstr "Archivos en uso en el último análi&sis..."
 
 #: gui/main.c:22117
 msgid "Files t&he last restore left alone..."
-msgstr "Archivos que la última restauración no t&ocó..."
+msgstr "Archivos &omitidos en la última restauración..."
 
 #: gui/main.c:22119
 msgid "&Refresh"
@@ -13159,7 +13161,7 @@ msgstr ""
 msgid ""
 "BRODALF stops counting its copies, so your full copies show what you really have, and backs up the current versions of its files again to your other drives. Nothing on any drive is deleted, and you can undo this with Found it."
 msgstr ""
-"BRODALF deja de contar sus copias, para que tus copias completas muestren lo que tienes de verdad, y vuelve a copiar las versiones actuales de sus archivos en tus otras unidades. No se borra nada de ninguna unidad, y puedes deshacerlo con Ha aparecido."
+"BRODALF deja de contar sus copias, para que tus copias completas muestren lo que tienes de verdad, y vuelve a copiar las versiones actuales de sus archivos en tus otras unidades. No se elimina nada de ninguna unidad, y puedes deshacerlo con \"Ha aparecido\"."
 
 #: gui/main.c:22439
 #, c-format
@@ -13436,7 +13438,7 @@ msgid ""
 "Deletes BRODALF's own test files and nothing else, and forgets this test."
 msgstr ""
 "Eliminarlos sin releerlos\n"
-"Borra los archivos de prueba de BRODALF y nada más, y olvida esta prueba."
+"Elimina los archivos de prueba de BRODALF y nada más, y olvida esta prueba."
 
 #: gui/main.c:22797
 #, c-format
@@ -13485,7 +13487,7 @@ msgid ""
 "Deletes BRODALF's own test files and nothing else."
 msgstr ""
 "Eliminar los archivos de prueba que quedan en ella\n"
-"Borra los archivos de prueba de BRODALF y nada más."
+"Elimina los archivos de prueba de BRODALF y nada más."
 
 #: gui/main.c:22834
 #, c-format
@@ -14189,7 +14191,7 @@ msgstr "Continuar la restauración que espera unidades"
 
 #: gui/main.c:24893
 msgid "Files the last restore left alone"
-msgstr "Archivos que la última restauración no tocó"
+msgstr "Archivos omitidos en la última restauración"
 
 #: gui/main.c:24895
 msgid "Show them in a window..."
@@ -14525,9 +14527,9 @@ msgid ""
 msgid_plural ""
 " %lld of them had their copies here found missing or damaged: they are written again at their places, and damaged files are moved aside first."
 msgstr[0] ""
-" A %lld de ellos se le encontró aquí la copia ausente o dañada: se vuelve a escribir en su lugar, y antes se aparta el archivo dañado."
+" A %lld de ellos se le encontró aquí la copia faltante o dañada: se vuelve a escribir en su lugar, y antes se aparta el archivo dañado."
 msgstr[1] ""
-" A %lld de ellos se les encontraron aquí las copias ausentes o dañadas: se vuelven a escribir en su lugar, y antes se apartan los archivos dañados."
+" A %lld de ellos se les encontraron aquí las copias faltantes o dañadas: se vuelven a escribir en su lugar, y antes se apartan los archivos dañados."
 
 #: gui/main.c:25318
 #, c-format
@@ -14756,7 +14758,7 @@ msgstr[1] "%lld copias"
 #: gui/main.c:25622
 #, c-format
 msgid "%lld missing or damaged"
-msgstr "%lld ausentes o dañadas"
+msgstr "Faltantes o dañadas: %lld"
 
 #: gui/main.c:25635 gui/main.c:28137
 #, c-format
@@ -15102,9 +15104,9 @@ msgid ""
 msgid_plural ""
 "%lld plain copies were made before you chose to encrypt them. They stay as they are, since BRODALF never overwrites or deletes anything on a drive."
 msgstr[0] ""
-"Se hizo %lld copia sin cifrar antes de que eligieras cifrarlas. Se queda como está, porque BRODALF nunca sobrescribe ni borra nada en una unidad."
+"Se hizo %lld copia sin cifrar antes de que eligieras cifrarlas. Se queda como está, porque BRODALF nunca sobrescribe ni elimina nada en una unidad."
 msgstr[1] ""
-"Se hicieron %lld copias sin cifrar antes de que eligieras cifrarlas. Se quedan como están, porque BRODALF nunca sobrescribe ni borra nada en una unidad."
+"Se hicieron %lld copias sin cifrar antes de que eligieras cifrarlas. Se quedan como están, porque BRODALF nunca sobrescribe ni elimina nada en una unidad."
 
 #: gui/main.c:26455
 #, c-format
@@ -15208,11 +15210,11 @@ msgstr[1] ""
 msgid ""
 "Files the last restore left alone (%d), because another file was already where each would go. Nothing was overwritten:"
 msgstr ""
-"Archivos que la última restauración no tocó (%d), porque ya había otro archivo donde iría cada uno. No se sobrescribió nada:"
+"Archivos omitidos en la última restauración (%d), porque ya había otro archivo donde iría cada uno. No se sobrescribió nada:"
 
 #: gui/main.c:26591
 msgid "Files the last restore left alone: none."
-msgstr "Archivos que la última restauración no tocó: ninguno."
+msgstr "Archivos omitidos en la última restauración: ninguno."
 
 #: gui/main.c:26604
 msgid "The backed-up copy"
@@ -15481,7 +15483,7 @@ msgstr "Copia de seguridad"
 msgid ""
 "Your starred files get a second, secondary copy in %ls. It is not one of your backup drives: its copies never count toward the full copies you want. BRODALF only copies files into it, in a BRODALF folder; that folder's own app does any syncing, and BRODALF talks to no cloud service. Setting it up puts BRODALF's own files there at once (a copy of the database, and of BRODALF where a size limit leaves room beside your starred files); your starred files go there at the first backup to it."
 msgstr ""
-"Tus archivos destacados reciben una segunda copia, secundaria, en %ls. No es una de tus unidades de copia de seguridad: sus copias nunca cuentan para las copias deseadas. BRODALF solo copia archivos ahí, dentro de una carpeta BRODALF; la propia aplicación de esa carpeta se encarga de sincronizar, y BRODALF no se comunica con ningún servicio en la nube. Al configurarla, BRODALF deja ahí sus propios archivos de inmediato (una copia de la base de datos y, si el límite de tamaño deja sitio junto a tus archivos destacados, de BRODALF); tus archivos destacados llegan con la primera copia de seguridad ahí."
+"Tus archivos destacados reciben una segunda copia, secundaria, en %ls. No es una de tus unidades de copia de seguridad: sus copias nunca cuentan para las copias deseadas. BRODALF solo copia archivos ahí, dentro de una carpeta BRODALF; la propia aplicación de esa carpeta se encarga de sincronizar, y BRODALF no se comunica con ningún servicio en la nube. Al configurarlo, BRODALF deja ahí sus propios archivos de inmediato (una copia de la base de datos y, si el límite de tamaño deja sitio junto a tus archivos destacados, de BRODALF); tus archivos destacados llegan con la primera copia de seguridad ahí."
 
 #: gui/main.c:27193
 msgid ""
@@ -15632,9 +15634,9 @@ msgid ""
 msgid_plural ""
 "%ls holds few of your files yet; over all your drives, of %lld files, %lld changed and %lld were deleted\n"
 msgstr[0] ""
-"%ls tiene aún pocos de tus archivos; en todas tus unidades, de %lld archivos, %lld cambiados y %lld eliminado\n"
+"%ls tiene aún pocos de tus archivos; en todas tus unidades, de %lld archivos; cambiados: %lld, eliminados: %lld\n"
 msgstr[1] ""
-"%ls tiene aún pocos de tus archivos; en todas tus unidades, de %lld archivos, %lld cambiados y %lld eliminados\n"
+"%ls tiene aún pocos de tus archivos; en todas tus unidades, de %lld archivos; cambiados: %lld, eliminados: %lld\n"
 
 #: gui/main.c:27520
 #, c-format
@@ -15647,8 +15649,8 @@ msgstr ""
 #, c-format
 msgid "%ls: of %lld files, %lld changed and %lld was deleted\n"
 msgid_plural "%ls: of %lld files, %lld changed and %lld were deleted\n"
-msgstr[0] "%ls: de %lld archivos, %lld cambiados y %lld eliminado\n"
-msgstr[1] "%ls: de %lld archivos, %lld cambiados y %lld eliminados\n"
+msgstr[0] "%ls: de %lld archivos; cambiados: %lld, eliminados: %lld\n"
+msgstr[1] "%ls: de %lld archivos; cambiados: %lld, eliminados: %lld\n"
 
 #: gui/main.c:27527
 #, c-format
@@ -15853,7 +15855,7 @@ msgstr "Aviso de salud"
 
 #: gui/main.c:28054
 msgid "Same disk as your files"
-msgstr "En tu disco de archivos"
+msgstr "En el disco de tus archivos"
 
 #: gui/main.c:28054
 msgid "Copies do not count"
@@ -17730,7 +17732,7 @@ msgstr ""
 msgid ""
 "%ls was moved, renamed or deleted, or the drive it is on is not connected."
 msgstr ""
-"%ls se ha movido, renombrado o borrado, o la unidad en la que está no está conectada."
+"%ls se ha movido, renombrado o eliminado, o la unidad en la que está no está conectada."
 
 #: gui/main.c:33647
 msgid "Your last database cannot be found"

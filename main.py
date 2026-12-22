@@ -1,39 +1,49 @@
 from common import *
+IDS=[716,718,703,723,724,717,725,719,726,715,702,732,707,787,788,714,727,722,762,705,759,729]
 d,e=story()
-s=Drive("Stick",fs="fat32",mb=300)
-a=App(DB,wait=6); 
-def start():
-    print(idle(a)); 
-    for h in tops(a): print("AT START",dtext(h),uiatext(a,h)); snap(a,"00-start-dialog",h)
-    a.shot("00-start"); closeall(a); print(a.texts())
-step(start)
-def tabs(pre):
-    for n in range(1,7): tab(a,n); snap(a,f"{pre}-tab{n}"); clip(a.win.handle,f"{pre}-tab{n}")
-def menu_walk():
-    for i,(p,id,grey) in enumerate(menulist(a)):
-        print(f"\n--- {i} {p} id={id} grey={grey}")
-        l=p.replace("&","")
-        if grey or any(k in l for k in("Exit","Language","Appearance","Stop the","Back up to every","Close database","Scan now","Show the app","Show saved","View > Files","Open the last")): continue
-        cmd(a,id,f"m{i:02d}")
-        if not a.alive(): print("DIED"); return
-        idle(a,40)
-    print(a.texts())
-size(a,1500,960,40,20)
-step(tabs,"mid")
-win32gui.ShowWindow(a.win.handle,win32con.SW_MAXIMIZE); time.sleep(1); step(tabs,"max")
-size(a,100,100); step(tabs,"min")
-size(a,1920,100); step(tabs,"wide")
-size(a,1500,960,40,20); tab(a,1)
-step(menu_walk)
-def keysonly():
-    tab(a,1); 
-    for i in range(30):
-        a.keys("{TAB}")
-        t=U.GetWindowThreadProcessId(a.win.handle,None)
-        class G(ctypes.Structure): _fields_=[("cb",wintypes.DWORD),("fl",wintypes.DWORD),("act",wintypes.HWND),("foc",wintypes.HWND),("c",wintypes.HWND),("m",wintypes.HWND),("mv",wintypes.HWND),("car",wintypes.HWND),("r",wintypes.RECT)]
-        g=G(cb=ctypes.sizeof(G)); U.GetGUIThreadInfo(t,ctypes.byref(g))
-        h=g.foc; print("focus",h and (win32gui.GetClassName(h),wtext(h)[:60],win32gui.GetWindowRect(h)))
-        if i in(3,8,14): snap(a,f"focus{i}")
-step(keysonly)
-a.shot("99-end"); a.close(); print("rc",a.p.poll())
-print(ps("Get-Content $env:LOCALAPPDATA\\BRODALF\\brodalf.log -Tail 60"))
+small=Drive("Klein",fs="exfat",mb=600); cli("drive",DB,small.root,"Klein","--location","Schublade")
+cli("backup",DB,small.root)
+cli("verify",DB,d.root,quiet=True)
+# damage one copy on Blue WD and check it
+import glob
+vic=[p for p in glob.glob(d.root+"BRODALF/**/Letter 05.docx",recursive=True)]
+print(vic[:2])
+if vic: b=open(vic[0],"r+b"); st=os.stat(vic[0]); b.seek(10); b.write(b"XXXX"); b.close(); os.utime(vic[0],ns=(st.st_atime_ns,st.st_mtime_ns))
+cli("verify",DB,d.root)
+def nodb(lang):
+    reg(Language=lang,LastTab=0); a=App(None,wait=3); showtops(a,f"{lang}-nodb"); closeall(a); snap(a,f"{lang}-nodb"); a.close()
+def one(tag,lang,theme,sizes,dialogs=True):
+    reg(Language=lang,Appearance=theme,LastTab=0)
+    a=App(DB,wait=5); idle(a); time.sleep(1); showtops(a,tag+"-start"); closeall(a)
+    if lang!="en" and dialogs: print("\n".join(p for p,i,g in menulist(a)))
+    for sn,(w,h) in sizes.items():
+        size(a,w,h,0,0)
+        for n in range(1,7): tab(a,n); snap(a,f"{tag}-{sn}-t{n}"); clip(a.win.handle,f"{tag}-{sn}-t{n}")
+    if dialogs:
+        size(a,1400,900,0,0); tab(a,1)
+        for i in IDS: print("--",i); cmd(a,i,f"{tag}-d{i}"); idle(a,20)
+        print(loglines(a,25))
+    a.close(); time.sleep(1)
+for l in("de","es"): step(nodb,l)
+step(one,"de100","de",1,{"mid":(1400,900),"min":(100,100)})
+step(one,"es100","es",1,{"mid":(1400,900),"min":(100,100)})
+step(scale,2); print("dpi now",mondpi())
+step(one,"de150","de",2,{"max":(1920,1040),"min":(100,100)})
+step(scale,4); print("dpi now",mondpi())
+step(one,"es200","es",2,{"max":(1920,1040)},False)
+step(one,"en200","en",1,{"max":(1920,1040)},True)
+step(scale,1); print("dpi now",mondpi())
+step(one,"en125","en",2,{"mid":(1400,900)},True)
+# live change
+def live():
+    reg(Language="en",Appearance=1); a=App(DB,wait=5); size(a,1400,900,0,0); scale(3); a.shot("live-175"); scale(0); a.shot("live-100"); 
+    cmd(a,707,"live-set",keep=True); scale(2); a.shot("live-set-150"); closeall(a); scale(0)
+    cmd(a,765,"to-dark",keep=True); time.sleep(1); snap(a,"live-dark"); cmd(a,764,"to-light",keep=True); 
+    # high contrast on
+    class HC(ctypes.Structure): _fields_=[("cb",wintypes.UINT),("f",wintypes.DWORD),("s",wintypes.LPWSTR)]
+    hc=HC(ctypes.sizeof(HC),1|0x1000 if False else 1,None); print("hc",U.SystemParametersInfoW(0x43,ctypes.sizeof(hc),ctypes.byref(hc),3)); time.sleep(6)
+    for n in (1,2,3,5): tab(a,n); a.shot(f"hc-t{n}")
+    cmd(a,707,"hc-set"); cmd(a,703,"hc-risk"); cmd(a,787,"hc-legend"); a.close()
+    b=App(DB,wait=5); tab(b,1); b.shot("hc-new-t1"); tab(b,3); b.shot("hc-new-t3"); b.close()
+    hc=HC(ctypes.sizeof(HC),0,None); U.SystemParametersInfoW(0x43,ctypes.sizeof(hc),ctypes.byref(hc),3)
+step(live)

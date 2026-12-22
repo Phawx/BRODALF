@@ -55,6 +55,37 @@ def scale(rel):
     """steps from the recommended scale: 100,125,150,175,200"""
     r=U.SystemParametersInfoW(0x9F,ctypes.c_int(rel).value & 0xffffffff,None,1); time.sleep(2.5)
     print("scale",rel,"->",r,"dpi",U.GetDpiForSystem(), "mon", mondpi())
+def menuid(a,p):
+    m=[i for q,i,g in menulist(a) if p in q.replace("&","")]
+    if not m: raise RuntimeError("no menu "+p)
+    return m[0]
+def post(a,p): win32gui.PostMessage(a.win.handle,win32con.WM_COMMAND,menuid(a,p),0)
+def front(a,h=None):
+    h=h or a.win.handle
+    try: win32gui.SetForegroundWindow(h)
+    except Exception: U.keybd_event(0x12,0,0,0); U.keybd_event(0x12,0,2,0); win32gui.SetForegroundWindow(h)
+def click(x,y,right=False):
+    win32api.SetCursorPos((x,y)); d,u=(8,16) if right else (2,4); win32api.mouse_event(d,0,0); win32api.mouse_event(u,0,0); time.sleep(.3)
+def ctl(a,id,h=None):
+    for c in kids(h or a.win.handle):
+        if win32gui.GetDlgCtrlID(c)==id: return c
+def rect(h): return win32gui.GetWindowRect(h)
+def pressb(h,text):
+    for c in kids(h):
+        if win32gui.GetClassName(c)=="Button" and wtext(c).replace("&","").startswith(text): win32gui.PostMessage(c,0xF5,0,0); time.sleep(.8); return True
+    print("  NO BUTTON",text,"in",dtext(h)); return False
+def answer(a,text):
+    for h in tops(a):
+        if any(wtext(c).replace("&","").startswith(text) for c in kids(h)): return pressb(h,text)
+    print("  NO DIALOG WITH",text,[dtext(h) for h in tops(a)])
+def showtops(a,name):
+    for i,h in enumerate(tops(a)): snap(a,f"{name}{i or ''}",h); print(f"<{name}>",dtext(h),"UIA",uiatext(a,h)[:1500] if len(kids(h))<8 else "")
+def treepick(a,*path):
+    from pywinauto.controls.common_controls import TreeViewWrapper
+    tv=TreeViewWrapper(ctl(a,100)); n=[r for r in tv.roots() if path[0] in r.text()][0]
+    for p in path[1:]: n.expand(); time.sleep(.4); n=[c for c in n.children() if p in c.text()][0]
+    n.select(); time.sleep(.8)
+def loglines(a,k=12): return "\n".join(wtext(ctl(a,102)).split("\r\n")[-k:]) if ctl(a,102) else "(log hidden)"
 def mondpi():
     m=U.MonitorFromPoint(wintypes.POINT(5,5),1); x=wintypes.UINT();y=wintypes.UINT()
     ctypes.windll.shcore.GetDpiForMonitor(m,0,ctypes.byref(x),ctypes.byref(y)); return x.value

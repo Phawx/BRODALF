@@ -983,6 +983,12 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
                       * than their versions' first scans (bd_restore_then_fill). */
                      "CREATE TEMP TABLE IF NOT EXISTS restore_then(node_id INTEGER PRIMARY KEY, version_id INTEGER, path TEXT,"
                      " absent INTEGER NOT NULL, unsure INTEGER NOT NULL);"
+                     /* A restore: the versions with a good copy by their contents, and
+                      * those without one of their own whose contents have one
+                      * (same_now_fill). */
+                     "CREATE TEMP TABLE IF NOT EXISTS same_contents(hash TEXT, size INTEGER, version_id INTEGER);"
+                     "CREATE INDEX IF NOT EXISTS temp.same_contents_h ON same_contents(hash, size);"
+                     "CREATE TEMP TABLE IF NOT EXISTS same_now(version_id INTEGER PRIMARY KEY);"
                      /* During a backup: the drives it writes to. */
                      "CREATE TEMP TABLE IF NOT EXISTS bk_dests(media_id INTEGER PRIMARY KEY, secondary INTEGER NOT NULL);") != 0)
         return bd_fail_db(cat, "cannot create session tables");

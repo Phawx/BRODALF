@@ -2038,6 +2038,14 @@ typedef int (*bd_not_sure_fn)(void *ctx, const bd_not_sure_info *info);
 bd_status bd_list_restore_not_sure(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const bd_restore_opts *opts,
                                    bd_not_sure_fn fn, void *ctx, int64_t *count, int64_t *known_since_ms);
 
+/* A file whose contents now have no copy of their own to restore from, while
+ * another file with the same contents has one (it was copied or renamed and
+ * not backed up yet under its new name): 1, with that file's
+ * "<root name>/<path>" and the drives its copy is on. A restore brings the
+ * file back from there (critique 0.26.0, 18). For a listing: what is
+ * plugged in and copied must not change between calls. */
+int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_len, char *drives, size_t drives_len);
+
 /* A restore that waits for more drives (or the passphrase), kept in the
  * database so it is still there the next time it is opened, on this PC
  * or another. One at a time: setting one replaces the last. offer_root:

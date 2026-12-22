@@ -4479,6 +4479,21 @@ static int search_key_cb(void *ctx, const bd_search_info *r)
     return 0;
 }
 
+/* A file with no copy of its own contents on a drive to restore from, but
+ * those contents are there as another file (copied or renamed and not
+ * backed up yet under this name): not "no copy" (critique 0.26.0, 18). */
+typedef struct { int yes; char path[4200], drives[1000]; } same_as;
+
+static int same_find(bd_catalog *cat, int64_t node_id, same_as *sa)
+{
+    sa->yes = bd_same_contents(cat, node_id, sa->path, sizeof(sa->path), sa->drives, sizeof(sa->drives));
+    if (sa->yes && g_json) {
+        j_str("same_contents_as", sa->path);
+        j_str("same_contents_on", sa->drives);
+    }
+    return sa->yes;
+}
+
 static int print_search(void *ctx, const bd_search_info *r)
 {
     (*(int *)ctx)++;
@@ -4495,6 +4510,8 @@ static int print_search(void *ctx, const bd_search_info *r)
         if (r->moved_from && r->moved_ms) j_int("moved_ms", r->moved_ms);
         if (r->older_where && r->older_where[0]) j_str("older_version_on", r->older_where);
         if (r->left_out) j_bool("left_out", 1);
+        same_as sj;
+        if (!r->where[0] && !r->is_dir) same_find((bd_catalog *)g_list_cat, r->node_id, &sj);
         J_END();
         return 0;
     }
@@ -4508,7 +4525,12 @@ static int print_search(void *ctx, const bd_search_info *r)
     char key[4200];
     snprintf(key, sizeof(key), "%s/%s", r->source_name, r->rel_path);
     const char *twin = twin_mark(&g_search_keys, key);
-    if (r->older_where && r->older_where[0])
+    same_as sa;
+    if (!r->where[0] && !r->is_dir && same_find((bd_catalog *)g_list_cat, r->node_id, &sa)) {
+        printf("%s/%s%s  [backed up under another name]  its contents are those of %s, on %s: restore gives them from there",
+               shown_name(r->source_name), shown_name(r->rel_path), twin, sa.path, sa.drives);
+        if (r->older_where && r->older_where[0]) printf("; an older version of its own is on %s", r->older_where);
+    } else if (r->older_where && r->older_where[0])
         printf("%s/%s%s  [older version available on %s: restore-version]  the version restore gives is on %s",
                shown_name(r->source_name), shown_name(r->rel_path), twin, r->older_where,
                r->where[0] ? marked : rw[0] ? rw : "no drive");
@@ -5073,6 +5095,8 @@ static int print_node(void *ctx, const bd_node_info *n)
         }
         if (n->offline_media_label) j_str("plug_in", n->offline_media_label);
         if (n->left_out) j_bool("left_out", 1);
+        same_as sj;
+        if (!n->is_dir && (n->state == BD_STATE_NO_COPY || n->state == BD_STATE_AVAILABLE_OLDER)) same_find(t->cat, n->node_id, &sj);
         if (n->is_dir) {
             J_ARR("children");
             bd_list_children(t->cat, n->source_id, n->node_id, print_node, &child);
@@ -5108,6 +5132,9 @@ static int print_node(void *ctx, const bd_node_info *n)
     } else if (n->state == BD_STATE_OFFLINE && n->offline_media_label) {
         printf(": plug in %s, or give its folder with --drive", n->offline_media_label);
     }
+    same_as sa;
+    if (!n->is_dir && (n->state == BD_STATE_NO_COPY || n->state == BD_STATE_AVAILABLE_OLDER) && same_find(t->cat, n->node_id, &sa))
+        printf(" of its own; the same contents are on %s, as %s", sa.drives, sa.path);
     if (n->state != BD_STATE_AVAILABLE && n->state != BD_STATE_PARTIAL) printf("]");
     printf("\n");
     if (n->is_dir) {
@@ -10545,6 +10572,8 @@ static int run(int argc, char **argv)
         /* First the names, to mark those that look the same (critique
          * 0.25.0, 46). */
         if (!g_json) bd_search(cat, text, 0, search_key_cb, NULL);
+        same_as sa;
+        same_find(cat, 0, &sa); /* so that every row goes by it */
         bd_status s = bd_search(cat, text, 0, print_search, &found);
         keys_free(&g_search_keys);
         if (g_json) J_END_ARR();
@@ -12212,6 +12241,8 @@ static int run(int argc, char **argv)
     } else if (strcmp(cmd, "tree") == 0) {
         if ((rc_drv = connect_reading(cat, argc, argv)) != 0) { close_cat(cat); return rc_drv; }
         if (g_json) J_ARR(NULL);
+        same_as sa;
+        same_find(cat, 0, &sa); /* so that every row goes by it */
         bd_list_sources(cat, print_tree_source, cat);
         if (g_json) J_END_ARR();
         else puts("\n(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out");
@@ -12256,6 +12287,8 @@ static int run(int argc, char **argv)
             return rc;
         }
         int order_unknown = 0;
+        static same_as sv; /* first, so that what restore gives goes by it */
+        sv.yes = bd_same_contents(cat, node_id, sv.path, sizeof(sv.path), sv.drives, sizeof(sv.drives));
         g_restore_vid = bd_restore_version_of(cat, node_id, &order_unknown);
         if (g_json) J_ARR(NULL);
         g_list_cat = cat;
@@ -12276,6 +12309,8 @@ static int run(int argc, char **argv)
                 printf("drive \"%s\" got a newer copy of the database than the drives plugged in: plug it in, and its copies\n"
                        "tell which was current last\n", away);
         }
+        if (!g_json && sv.yes)
+            printf("the contents it has now are on %s, as %s: restore gives them from there\n", sv.drives, sv.path);
         /* Its good copies only on drives marked lost or broken: what to do (U29). */
         retired_names rn;
         char rw[1400];

@@ -524,6 +524,41 @@ if want("14") and FIXTURE:
         bad("14: an edit is called damage")
 
 
+# ---- 18: contents that are on a drive under another name are not "never backed up" ------
+if want("18"):
+    b, r, db, ds = setup("c18", ("One", "Two"), n=1)
+    write(os.path.join(r, "report.txt"), "a draft")
+    write(os.path.join(r, "film.mp4"), "a film")
+    expect(0, "18: back up to both", "backup", db, "One", "Two", "--scan")
+    write(os.path.join(r, "final.txt"), "the final text")
+    expect(0, "18: back up to Two", "backup", db, "Two", "--scan")
+    write(os.path.join(r, "report.txt"), "the final text")
+    write(os.path.join(r, "new.txt"), "the final text")
+    expect(0, "18: scan", "scan", db)
+    want_tree = tree_of(r)
+    expect(0, "18: plan", "restore-plan", db, no_any="older version", out="0 with no copy anywhere")
+    out = os.path.join(b, "o1")
+    expect(0, "18: restore", "restore", db, out, no_any="never backed up to")
+    if tree_of(out) != want_tree:
+        bad("18: restored %r" % tree_of(out))
+    expect(0, "18: search", "search", db, "report", out=["R/final.txt, on Two"], no_out="no copies")
+    expect(0, "18: tree", "tree", db, out="the same contents are on Two, as R/final.txt")
+    expect(0, "18: versions", "versions", db, "R", "new.txt", out="are on Two, as R/final.txt")
+    j = json_of(run("search", db, "new", "--json")[1]) or []
+    if not j or j[0].get("same_contents_as") != "R/final.txt" or j[0].get("same_contents_on") != "Two":
+        bad("18: search --json: %r" % j)
+    unplug(ds["Two"])
+    o, e = expect(2, "18: restore without Two", "restore", db, os.path.join(b, "o2"),
+                  out="3 on drives that are not connected, 0 never backed up")
+    o, e = run("restore-plan", db)[1:]
+    if "Two: 3 files" not in o:
+        bad("18: the plan does not count them on Two\n" + o)
+    rc, o, e = run("restore-version", db, "R", "report.txt", "2", os.path.join(b, "o3"))
+    if "\"Two\"" not in o + e:
+        bad("18: restore-version does not name Two\n" + o + e)
+    plug(ds["Two"])
+
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d failure(s)" % len(failures))

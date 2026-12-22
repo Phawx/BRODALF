@@ -389,9 +389,15 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
 #define BD_SQL_TEST_FAILED(m) "EXISTS(SELECT 1 FROM media_test tf WHERE tf.media_id=" m " AND tf.result='failed')"
 /* SQL: version vid can be restored from: it has a good copy on a drive not
  * marked lost or broken, or on one plugged in now. */
-#define BD_SQL_RESTORABLE(vid)                                                                         \
+#define BD_SQL_RESTORABLE_OWN(vid)                                                                     \
     "EXISTS(SELECT 1 FROM copies rc WHERE rc.version_id=" vid " AND rc.state='ok' AND (" BD_SQL_USABLE("rc") \
     " OR EXISTS(SELECT 1 FROM temp.connected rk WHERE rk.media_id=rc.media_id)))"
+/* ... or, during a restore or its plan (temp.same_now, same_now_fill in
+ * backup.c; empty else), another file with the same contents has one: a
+ * file copied or renamed and not backed up yet under its new name (critique
+ * 0.26.0, 18). */
+#define BD_SQL_RESTORABLE(vid)                                                                         \
+    "(" BD_SQL_RESTORABLE_OWN(vid) " OR EXISTS(SELECT 1 FROM temp.same_now sn WHERE sn.version_id=" vid "))"
 /* SQL: ORDER BY terms for versions v, the one current most recently first.
  * A file put back to earlier contents makes that earlier, lower-numbered
  * version current again, so the version number alone is not the order in

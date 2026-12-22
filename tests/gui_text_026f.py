@@ -156,6 +156,9 @@ for m in re.finditer(r'(?<!raw_)swprintf\((?:key|g_cut\.key|digits), [^;]*%(?:ll
 if "count_str(" not in body("core_piece"):
     bad("102: a count in an engine line is not written as the window's others")
 
+if "n += 8" not in body("wadd"):
+    bad("102: wadd leaves no room for the thousands separators, so a text loses its end")
+
 # 103: the recovery sheet has the window's dates and counts.
 for call in ("bd_set_time_words(drive_time_words);", "bd_set_count_words(drive_count_words);"):
     if call not in main:
@@ -166,6 +169,26 @@ lacks("105", "de", r"^Passphrase vergessen")
 lacks("105", "es", r"[Cc]ontraseña olvidada")
 lacks("108", "de", r"(Stromausfall|Abziehen|Ausfall)[^.:]* (verlöre|es (bald )?noch verlieren|verlieren\.)")
 lacks("108", "es", r"(corte de luz|fallo del disco|desconectarla)[^.:]* (perderl[oa]s?|la perdería|perdería las|perder sus)\b")
+
+# 104: the words come before the bar; a long warning goes on two lines; an
+# empty list leaves the text above it its room; two numbers stay whole.
+if "BAR_LEAST" not in body("header_measure") or "g_hd_right_w" not in body("bars_measure"):
+    bad("104: the words beside a full-copy bar do not come before the bar")
+if "side_w < need" not in body("header_measure"):
+    bad("104: the bars beside the verdict do not get the room their words need")
+if "DT_WORDBREAK" not in body("warn_paint"):
+    bad("104: a warning too long for one line is cut")
+if body("layout_pages").count("list_rows_need(") != 4:
+    bad("104: an empty list still takes the room of the text above it")
+if "{FC_STATUS, least_status}" not in body("files_fit_cols"):
+    bad("104: a folder's two numbers can be cut in the state column")
+
+# 111: OK and Cancel stay at the right edge; a line that just fits keeps its
+# full stop.
+if "last_right >= cl.right - side - 2" not in body("fit_button_row"):
+    bad("111: a row of buttons at the right edge does not stay there")
+if "need > w - pad && need <= w" not in body("fit_dialog_text"):
+    bad("111: a line of text that only just fits loses its end")
 
 if failures:
     print("%d check(s) failed" % len(failures))

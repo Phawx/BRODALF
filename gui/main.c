@@ -840,6 +840,17 @@ static void fit_dialog_text(HWND dlg)
         } else
             continue;
         if (GetWindowTextW(c[i].h, text, 2048) <= 0) continue;
+        if (_wcsicmp(cls, L"Static") == 0) {
+            /* One line that only just fits loses its full stop: a little
+             * more room, out of the margin (critique 0.26.0, 111). */
+            int need = fit_text_w(c[i].h, text), w = c[i].r.right - c[i].r.left, free_r = cl.right;
+            for (int j = 0; j < n; j++)
+                if (j != i && c[j].r.top < c[i].r.bottom && c[j].r.bottom > c[i].r.top && c[j].r.left >= c[i].r.right)
+                    free_r = min(free_r, (int)c[j].r.left);
+            if (need > w - pad && need <= w && c[i].r.left + need + pad <= free_r) {
+                c[i].r.right = c[i].r.left + need + pad;
+            }
+        }
         int h = c[i].r.bottom - c[i].r.top;
         int dy = fit_text_h(c[i].h, text, c[i].r.right - c[i].r.left - pad, flags) - h;
         if (dy <= 0) continue;
@@ -909,7 +920,16 @@ static void fit_button_row(HWND dlg, const int *ids, int nids)
     if (!grew) return;
     RECT cl;
     GetClientRect(dlg, &cl);
-    int side = c[k[0]].r0.left; /* the dialog's margin, the same on both sides */
+    int side = c[k[0]].r0.left; /* the dialog's margin, the same on both sides: that of what is furthest left */
+    for (int i = 0; i < n; i++)
+        if (c[i].r0.left > 0) side = min(side, (int)c[i].r0.left);
+    /* A row at the right edge (OK and Cancel) stays there and grows to the
+     * left (critique 0.26.0, 111). */
+    if (c[k[0]].r0.left > side + 2 && last_right >= cl.right - side - 2) {
+        int back = min(x - gap - last_right, (int)c[k[0]].r0.left - side);
+        for (int a = 0; a < nk; a++) OffsetRect(&c[k[a]].r, -back, 0);
+        x -= back;
+    }
     int limit = cl.right - side, top = c[k[0]].r0.top;
     for (int i = 0; i < n; i++) {
         int mine = 0;
@@ -9342,6 +9362,16 @@ static void files_fit_cols(void)
         int t = text_w(dc, g_font, name) + S(36); /* with the sort arrow */
         if (t > want[c]) want[c] = t;
     }
+    /* A folder's two numbers stay whole in the narrowest state column:
+     * "1.500 / 1.500" (critique 0.26.0, 104). */
+    int64_t most_files = 0;
+    for (int i = 0; g_file_refs && i < g_file_n; i++)
+        if (g_file_refs[i] && g_file_refs[i]->is_dir && g_file_refs[i]->files_total > most_files) most_files = g_file_refs[i]->files_total;
+    wchar_t both[COUNT_CAP * 2 + 4], one[COUNT_CAP];
+    count_str(most_files, one);
+    swprintf(both, COUNT_OF(both), L"%ls / %ls", one, one);
+    int least_status = text_w(dc, g_font, both) + S(26);
+    if (least_status < S(84)) least_status = S(84);
     ReleaseDC(g_files, dc);
     /* When it does not all fit: the date and the size keep their width (a
      * cut number misleads); the type gives way first, then the drives, each
@@ -9351,10 +9381,10 @@ static void files_fit_cols(void)
     if (want[FC_NAME] < S(180)) want[FC_NAME] = S(180);
     int total = 0;
     for (int c = 0; c < FC_COUNT; c++) total += want[c];
-    static const struct { int col, least; } order[] = {
-        {FC_TYPE, 64}, {FC_COPIES, 72}, {FC_TYPE, 0}, {FC_STATUS, 84}, {FC_NAME, 140}};
+    const struct { int col, least; } order[] = {
+        {FC_TYPE, S(64)}, {FC_COPIES, S(72)}, {FC_TYPE, 0}, {FC_STATUS, least_status}, {FC_NAME, S(140)}};
     for (int i = 0; i < COUNT_OF(order) && total > w; i++) {
-        int c = order[i].col, cut = want[c] - S(order[i].least);
+        int c = order[i].col, cut = want[c] - order[i].least;
         if (order[i].least == 0) cut = want[c]; /* all or nothing */
         else if (cut > total - w) cut = total - w;
         if (cut > 0) {
@@ -10261,7 +10291,10 @@ static void wadd(wtext *t, const wchar_t *fmt, ...)
         va_end(ap);
         return;
     }
+    /* Its counts get thousands separators that this measure leaves out. */
     size_t n = (size_t)need;
+    for (const wchar_t *c = fmt; *c; c++)
+        if (*c == L'%') n += 8;
     if (t->len + n + 1 > t->cap) {
         size_t cap = t->cap ? t->cap * 2 : 4096;
         while (cap < t->len + n + 1) cap *= 2;
@@ -13070,7 +13103,7 @@ static void lv_fit_all(HWND lv, int fill)
         hi.pszText = ht;
         hi.cchTextMax = 200;
         if (dc && Header_GetItem(hd, i, &hi) && ht[0]) {
-            int hw = text_w(dc, hf ? hf : g_font, ht) + S(20);
+            int hw = text_w(dc, hf ? hf : g_font, ht) + S(28); /* less lost the last letter (critique 0.26.0, 104) */
             if (w < hw) {
                 w = hw;
                 ListView_SetColumnWidth(lv, i, w);
@@ -24706,12 +24739,31 @@ static RECT g_detail_area;
  * scroll bar under them (U82). */
 static int list_three_rows(HWND lv)
 {
-    int row = font_h(g_font) + S(10), head = row;
+    static int plain; /* how tall a row is in the lists with no pictures, once one had a row */
+    int row = font_h(g_font) + S(10), head = row, empty = 0, bare = lv && !ListView_GetImageList(lv, LVSIL_SMALL);
     RECT r;
-    if (lv && ListView_GetItemCount(lv) > 0 && ListView_GetItemRect(lv, 0, &r, LVIR_BOUNDS) && r.bottom > r.top) row = r.bottom - r.top;
+    if (lv && ListView_GetItemCount(lv) > 0) {
+        if (ListView_GetItemRect(lv, 0, &r, LVIR_BOUNDS) && r.bottom > r.top) row = r.bottom - r.top;
+        if (bare) plain = row;
+    } else if (lv) {
+        /* An empty list: its rows' own height, as another list has it, not
+         * a taller guess, which folded the text above it although there was
+         * room (critique 0.26.0, 104). */
+        empty = 1;
+        if (bare && plain && plain < row) row = plain;
+    }
     HWND hd = lv ? ListView_GetHeader(lv) : NULL;
     if (hd && GetWindowRect(hd, &r) && r.bottom > r.top) head = r.bottom - r.top;
-    return head + row * 3 + GetSystemMetrics(SM_CYHSCROLL) + S(4);
+    return head + row * 3 + (empty ? 0 : GetSystemMetrics(SM_CYHSCROLL)) + S(4);
+}
+
+/* The same for a list on a page with text above it; while it is empty, one
+ * row, so that the text over it shows whole (critique 0.26.0, 104). */
+static int list_rows_need(HWND lv)
+{
+    int three = list_three_rows(lv);
+    if (!lv || ListView_GetItemCount(lv) > 0) return three;
+    return three - (font_h(g_font) + S(2)) * 2;
 }
 
 /* Three lines of the details. */
@@ -24821,12 +24873,12 @@ static void layout_pages(void)
     mv(CTL(ID_LOCAL_TEXT), pad, y, iw, h - y - pad);
     local_fit_cols();
 
-    /* Starred files and extra places: each list keeps three rows; in a
-     * low window the text over them folds first, then the words over the
-     * extra places (U82). */
+    /* Starred files and extra places: each list keeps three rows, or one
+     * while it is empty; in a low window the text over them folds first,
+     * then the words over the extra places (U82). */
     {
         HWND st = CTL(ID_STAR_TEXT), pl = CTL(ID_PLACE_LABEL);
-        int three = list_three_rows(CTL(ID_STAR_LIST)), three2 = list_three_rows(CTL(ID_PLACE_LIST));
+        int three = list_rows_need(CTL(ID_STAR_LIST)), three2 = list_rows_need(CTL(ID_PLACE_LIST));
         int sb = flow_height(g_star_btns, COUNT_OF(g_star_btns), iw), pb = flow_height(g_place_btns, COUNT_OF(g_place_btns), iw);
         int room = h - (pad + gap + sb + gap + three + gap + S(2) + pb + gap + three2 + pad);
         int ph = fold_height(pl, iw, room - fold_height(st, iw, 0));
@@ -24848,7 +24900,7 @@ static void layout_pages(void)
      * folders (U82, U230). */
     {
         HWND in = CTL(ID_ENC_INTRO), lb = CTL(ID_ENC_LABEL), sl = CTL(ID_ENC_STATE), el = CTL(ID_ENC_LIST);
-        int three = list_three_rows(el), need = enc_state_need(), state = list_three_rows(sl);
+        int need = enc_state_need(), state = list_three_rows(sl), three = list_rows_need(el);
         if (state > need) state = need;
         int eb = flow_height(g_enc_btns, COUNT_OF(g_enc_btns), iw), eb2 = flow_height(g_enc_btns2, COUNT_OF(g_enc_btns2), iw);
         int room = h - (pad + gap + eb + gap + state + gap + S(2) + eb2 + gap + three + pad);
@@ -24889,7 +24941,7 @@ static void layout_pages(void)
      * the text at the top folds first (U82). */
     {
         HWND rt = CTL(ID_REST_TEXT), rl = CTL(ID_REST_LABEL);
-        int three = list_three_rows(CTL(ID_REST_LIST)), min_plan = font_h(g_font) * 2 + S(8);
+        int three = list_rows_need(CTL(ID_REST_LIST)), min_plan = font_h(g_font) * 2 + S(8);
         int rb = flow_height(g_rest_btns, COUNT_OF(g_rest_btns), iw), b2_h = flow_height(g_rest_btns2, COUNT_OF(g_rest_btns2), iw);
         int room = h - (pad + gap + rb + gap + min_plan + gap + S(2) + b2_h + gap + three + pad);
         int lab_h = fold_height(rl, iw, room - fold_height(rt, iw, 0));
@@ -29249,6 +29301,27 @@ static void goal_text(wchar_t *out, size_t cap)
     goal_words(g_target_copies, g_target_places, out, cap);
 }
 
+#define BAR_LEAST S(100)
+/* How wide the full-copy bars' names and the words at their right are: as
+ * the widest needs, so that the longer German and Spanish ones are not cut
+ * off (critique 0.21.0, 26). */
+static void bars_measure(void)
+{
+    HDC dc = GetDC(NULL);
+    g_hd_label_w = 0;
+    g_hd_right_w = S(200);
+    for (int i = 0; i < g_nhbars; i++) {
+        wchar_t s[300];
+        swprintf(s, 300, T(L"Full copy %d of %d"), g_hbars[i].set, g_nhbars);
+        int tw = text_w(dc, g_font_semi, s);
+        if (tw > g_hd_label_w) g_hd_label_w = tw;
+        bar_info(&g_hbars[i], s, COUNT_OF(s));
+        tw = text_w(dc, g_font, s) + S(4);
+        if (tw > g_hd_right_w) g_hd_right_w = tw;
+    }
+    ReleaseDC(NULL, dc);
+}
+
 /* Works out where everything in the header goes for width w; returns its
  * height. Also places its buttons. In a wide window the drive cards stand
  * in two columns on the right, beside the verdict and the bars, so the
@@ -29267,6 +29340,13 @@ static int header_measure(int w, int place)
     /* The cards folded in a wide window: the bars beside the verdict. */
     int bars_side = g_cat && g_nhbars > 0 && !side && g_hd_fold == 1 && w >= S(1000);
     int side_w = side ? (g_ncards == 1 ? cw : cw * 2 + cg) : bars_side ? cw * 2 + cg : 0;
+    if (g_cat && g_nhbars) bars_measure();
+    if (bars_side) {
+        /* As wide as the bars with their words need, up to half the header. */
+        int need = g_hd_label_w + S(24) + BAR_LEAST + g_hd_right_w;
+        if (need > w / 2) need = w / 2;
+        if (side_w < need) side_w = need;
+    }
     int left_r = side || bars_side ? w - pad - side_w - S(20) : w - pad;
     /* The buttons on the right of the verdict. */
     HWND btns[2] = {NULL, NULL};
@@ -29328,26 +29408,9 @@ static int header_measure(int w, int place)
     if (g_nhbars && g_hd_fold < 2) {
         int bx0 = bars_side ? w - pad - side_w : x, bx1 = bars_side ? w - pad : left_r;
         if (!bars_side) y += gap;
-        HDC dc = GetDC(NULL);
-        g_hd_label_w = 0;
-        for (int i = 0; i < g_nhbars; i++) {
-            wchar_t s[120];
-            swprintf(s, 120, T(L"Full copy %d of %d"), g_hbars[i].set, g_nhbars);
-            int tw = text_w(dc, g_font_semi, s);
-            if (tw > g_hd_label_w) g_hd_label_w = tw;
-        }
-        /* The words at the right as wide as the widest needs, so that the
-         * longer German and Spanish ones are not cut off (critique 0.21.0,
-         * 26); the bar keeps room to be read. */
-        g_hd_right_w = S(200);
-        for (int i = 0; i < g_nhbars; i++) {
-            wchar_t info[300];
-            bar_info(&g_hbars[i], info, COUNT_OF(info));
-            int tw = text_w(dc, g_font, info) + S(4);
-            if (tw > g_hd_right_w) g_hd_right_w = tw;
-        }
-        ReleaseDC(NULL, dc);
-        int most = (bx1 - bx0) - g_hd_label_w - S(24) - S(160);
+        /* The words come before the bar, which gives them its room down to
+         * a width that still shows how far it is (critique 0.26.0, 104). */
+        int most = (bx1 - bx0) - g_hd_label_w - S(24) - BAR_LEAST;
         if (most < (bx1 - bx0) / 3) most = (bx1 - bx0) / 3;
         if (g_hd_right_w > most) g_hd_right_w = most;
         g_hd_bar_row = g_hd_small ? S(20) : S(24);
@@ -30046,8 +30109,22 @@ static void warn_paint(HDC dc, const RECT *rc)
         g_warn_cut[r] = x + tw > limit || (w->text[0] && tr.right + S(40) >= limit);
         if (tr.right + S(40) < limit && w->text[0]) {
             RECT xr = {tr.right + S(10), row.top, limit, row.bottom};
-            draw_str(dc, g_font, ui_text(), w->text, xr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-            if (text_w(dc, g_font, w->text) > xr.right - xr.left) g_warn_cut[r] = 1;
+            /* Too long for one line: on two, which its row has room for
+             * (critique 0.26.0, 104). */
+            int lh = font_h(g_font), fits = text_w(dc, g_font, w->text) <= xr.right - xr.left;
+            if (fits || lh * 2 > xr.bottom - xr.top - S(4)) {
+                draw_str(dc, g_font, ui_text(), w->text, xr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+                if (!fits) g_warn_cut[r] = 1;
+            } else {
+                RECT cr = {0, 0, xr.right - xr.left, 0};
+                HGDIOBJ o = SelectObject(dc, g_font);
+                DrawTextW(dc, w->text, -1, &cr, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+                SelectObject(dc, o);
+                if (cr.bottom > lh * 2 + S(2)) g_warn_cut[r] = 1;
+                xr.top = cy - lh;
+                xr.bottom = cy + lh;
+                draw_str(dc, g_font, ui_text(), w->text, xr, DT_LEFT | DT_WORDBREAK | DT_END_ELLIPSIS | DT_EDITCONTROL);
+            }
         }
         if (!IsRectEmpty(&g_warn_x[r])) {
             RECT xr = g_warn_x[r];

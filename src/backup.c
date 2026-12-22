@@ -2474,6 +2474,18 @@ bd_status bd_backup(bd_catalog *cat, int64_t media_id, int64_t source_id,
     return bd_backup_many(cat, &media_id, 1, source_id, stats, log, log_ctx);
 }
 
+/* What no scan could read, for each drive's result. */
+static void note_unread(bd_catalog *cat, bd_backup_stats *stats, int n)
+{
+    bd_unseen un;
+    if (bd_unseen_get(cat, 0, &un) != BD_OK) memset(&un, 0, sizeof(un));
+    for (int i = 0; i < n; i++) {
+        stats[i].files_unread = un.files_not_yet + un.files_unreadable + un.files_cloud;
+        stats[i].folders_unread = un.folders;
+        stats[i].roots_not_scanned = un.roots_not_scanned;
+    }
+}
+
 bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64_t source_id,
                          bd_backup_stats *stats, bd_log_fn log, void *log_ctx)
 {
@@ -2590,13 +2602,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         for (int i = 0; i < n; i++)
             if (dests[i].secondary) stats[i].stars_lost = lost;
     }
-    bd_unseen un;
-    if (bd_unseen_get(cat, 0, &un) != BD_OK) memset(&un, 0, sizeof(un));
-    for (int i = 0; i < n; i++) {
-        stats[i].files_unread = un.files_not_yet + un.files_unreadable + un.files_cloud;
-        stats[i].folders_unread = un.folders;
-        stats[i].roots_not_scanned = un.roots_not_scanned;
-    }
+    note_unread(cat, stats, n);
 
     /* Folders set to be encrypted need the key even on a plain drive.
      * Without it, their files wait for it and everything else is backed
@@ -3143,6 +3149,8 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         bd_job_finish(cat, dests[k].job,
                       dests[k].gone ? "failed" : cancelled ? "stopped" : stats[k].files_failed ? "partial" : "done",
                       stats[k].files_copied, stats[k].files_failed, stats[k].bytes_copied);
+    /* It may have read what the scans could not: counted as it is now. */
+    if (stats[0].files_unread) note_unread(cat, stats, n);
     /* The drives it went through to: the deletions found before it began
      * no longer count toward a mass change there (BD_SQL_THROUGH). */
     if (!source_id && !cancelled) gone_not_ahead(cat, began_ms);

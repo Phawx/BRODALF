@@ -334,7 +334,7 @@ if want("g7"):
         if open(os.path.join(out, "R001.txt")).read() != before:
             bad("g7: %s: other contents" % what)
         j = js("g7: %s --json" % what, code, "restore", db, out + "-json", *args)
-        if (j["files_older_version"], j["files_older_unread"]) != (n, n):
+        if (j["files_older_version"], j.get("files_older_unread")) != (n, n):
             bad("g7: %s --json: %r" % (what, j))
         expect(None, "g7: %s, planned" % what, "restore-plan", db, *args, out="older version")
         j = js("g7: %s, planned --json" % what, None, "restore-plan", db, *args)
@@ -345,7 +345,7 @@ if want("g7"):
         o, _ = expect(0, "g7: versions, " + what, "versions", db, "R", "R001.txt", out=["the file changed since v1", "older version"])
         if " current " in o:
             bad("g7: versions, %s: %s" % (what, o))
-        if any(x["current"] or not x["changed_since_read"] for x in js("g7: versions --json", 0, "versions", db, "R", "R001.txt")):
+        if any(x["current"] or not x.get("changed_since_read") for x in js("g7: versions --json", 0, "versions", db, "R", "R001.txt")):
             bad("g7: versions --json, %s" % what)
     older("all", 2)
     versions("there")
@@ -359,7 +359,7 @@ if want("g7"):
         bad("g7: deleted\n" + o)
     j = {d["path"]: d for d in js("g7: deleted --json", 0, "deleted", db)}
     if j["R001.txt"]["drives"] or j["R001.txt"]["older_version_drives"] != ["One", "Two"] or j["R001.txt"]["backed_up"] or \
-            not j["R001.txt"]["changed_since_read"] or j["R002.txt"]["drives"] != ["One", "Two"]:
+            not j["R001.txt"].get("changed_since_read") or j["R002.txt"]["drives"] != ["One", "Two"]:
         bad("g7: deleted --json: %r" % j)
     older("deleted ones", 2, "--deleted")
     versions("deleted")
@@ -370,6 +370,20 @@ if want("g7"):
     write(os.path.join(r, "R001.txt"), "changed, and longer than it was before")
     expect(0, "g7: back up", "backup", db, "One", "Two", "--scan")
     expect(0, "g7: whole", "restore", db, os.path.join(b, "whole"), no_any="older version")
+
+# ---- g8: the backup itself reads what a scan could not -----------------------------------------------------
+if want("g8"):
+    b, db, rs = setup("g8", drives=("One", "Two", "Three"))
+    r = rs["R"]
+    expect(0, "g8: back up", "backup", db, "One", "Two", "--scan")
+    write(os.path.join(r, "R001.txt"), "changed, and longer than it was before")
+    lock = {"BRODALF_TEST_UNREADABLE": "R001.txt"}
+    expect(None, "g8: scan", "scan", db, env=lock)
+    expect(2, "g8: still not readable", "backup", db, "Two", env=lock)
+    expect(0, "g8: read and copied after all", "backup", db, "Three", out="3 copied", no_any="could not read")
+    j = js("g8: --json", 0, "backup", db, "Three")
+    if j.get("files_unread") != 0:
+        bad("g8: --json: %r" % j)
 
 if failures:
     print("%d failed" % len(failures))

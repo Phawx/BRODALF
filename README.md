@@ -830,7 +830,8 @@ and on a big drive the test takes hours. While test data waits to be read
 back, nothing is backed up to the drive. A drive that fails (it refuses the
 test data, reads it back wrong, or no longer shows up as itself once
 plugged in again) is marked **Failed the drive test**: its copies stop
-counting and nothing more is backed up to it, until it passes a new test.
+counting and nothing more is backed up to it, until it passes a new test
+that covers as much of it as the one it failed (free up room on it first).
 A test whose writing was cut short (the drive went away, or was full well
 before its free space said) can fail a drive but not pass it: what is there
 is read back, BRODALF says how much of the planned size that was, and an

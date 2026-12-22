@@ -240,6 +240,27 @@ static void forget_waiting(bd_catalog *cat, int64_t media_id)
     bd_exec(cat, sql);
 }
 
+/* How much test data the test the drive failed was to cover, when it still
+ * counts as failed and a test of bytes is too small to clear that: the
+ * fault may be in the part left out. Up to 1% less is let through (what
+ * BRODALF keeps on the drive grows), but never less than up to the first
+ * fault. 0 when it is not failed, or bytes is enough. */
+static int64_t failed_covers_more(bd_catalog *cat, int64_t media_id, int64_t bytes)
+{
+    sqlite3_stmt *q;
+    int64_t before = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT MAX(COALESCE(tested_bytes,0), COALESCE(failed_bytes,0)), COALESCE(first_bad,-1) FROM media_test"
+                                    " WHERE media_id=? AND result='failed'", -1, &q, NULL) != SQLITE_OK)
+        return 0;
+    sqlite3_bind_int64(q, 1, media_id);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        before = sqlite3_column_int64(q, 0);
+        if (bytes >= before - before / 100 && bytes > sqlite3_column_int64(q, 1)) before = 0;
+    }
+    sqlite3_finalize(q);
+    return before;
+}
+
 /* The catalog saved, so what was just recorded of the test lasts before
  * anything on the drive changes for it: a power cut never leaves a saved
  * catalog that waits for test data already removed, or for test data of
@@ -271,6 +292,8 @@ static bd_status record_result(bd_catalog *cat, int64_t media_id, int passed, co
     sqlite3_finalize(u);
     if (sqlite3_prepare_v2(cat->db,
                            "UPDATE media_test SET result=?2, tested_ms=?3, tested_bytes=?4, good_bytes=?5, bad_bytes=?6, first_bad=?7,"
+                           " failed_bytes=CASE WHEN ?2='failed' THEN MAX(?4, COALESCE(failed_bytes,0),"
+                           "  CASE WHEN result='failed' THEN COALESCE(tested_bytes,0) ELSE 0 END) END,"
                            " why=?8, seed=NULL, file_bytes=NULL, written_bytes=NULL, written_ms=NULL, free_bytes=NULL"
                            " WHERE media_id=?1",
                            -1, &u, NULL) != SQLITE_OK)
@@ -468,6 +491,10 @@ bd_status bd_drive_test_write(bd_catalog *cat, int64_t media_id, bd_drive_test_s
     char sz[32], sz2[32];
     bd_logf(log, log_ctx, "writing %s of test data in %lld file%s to %s", size_text(plan, sz, sizeof(sz)), (long long)nfiles,
             nfiles == 1 ? "" : "s", dir);
+    int64_t failed_of = failed_covers_more(cat, media_id, plan);
+    if (failed_of)
+        bd_logf(log, log_ctx, "the test this drive failed covered %s: this one is smaller, so it cannot clear that; free up room on the"
+                " drive first", size_text(failed_of, sz, sizeof(sz)));
     bd_progress_begin(cat, "test write", nfiles, plan);
     int64_t job = bd_job_start(cat, "drive test", media_id);
     int gone = 0, cancelled = 0;
@@ -745,6 +772,22 @@ bd_status bd_drive_test_read(bd_catalog *cat, int64_t media_id, bd_drive_test_st
                     "not a full test: %s of test data read back as written, but the test was to cover %s; the drive did not pass,"
                     " test it again",
                     size_text(written, sz, sizeof(sz)), size_text(meant, sz2, sizeof(sz2)));
+            remove_test_files(dir, NULL, &stats->files_left);
+            if (stats->files_left)
+                bd_logf(log, log_ctx, "%lld test file%s could not be removed from the drive", (long long)stats->files_left,
+                        stats->files_left == 1 ? "" : "s");
+        }
+    } else if (!stats->bytes_bad && stats->bytes_good == written &&
+               (stats->failed_covered = failed_covers_more(cat, media_id, written)) > 0) {
+        /* A smaller test than the one the drive failed says nothing of the
+         * part where the fault may be: it stays failed. */
+        stats->cut_short = 1;
+        forget_waiting(cat, media_id);
+        s = save_now(cat, "the test data stays on the drive");
+        if (s == BD_OK) {
+            bd_logf(log, log_ctx,
+                    "%s of test data read back as written, but the test the drive failed covered %s: it still counts as failed",
+                    size_text(written, sz, sizeof(sz)), size_text(stats->failed_covered, sz2, sizeof(sz2)));
             remove_test_files(dir, NULL, &stats->files_left);
             if (stats->files_left)
                 bd_logf(log, log_ctx, "%lld test file%s could not be removed from the drive", (long long)stats->files_left,

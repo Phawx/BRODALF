@@ -1171,7 +1171,7 @@ bd_status bd_media_set_compression(bd_catalog *cat, int64_t media_id, int on, bd
  * file. Once read back they are removed, and so is that folder. A drive
  * that fails holds less than it says: its copies stop counting
  * (bd_media_info.uncounted 4) and nothing is backed up to it, until it
- * passes a new test. Only for a drive (not an extra place), whether or
+ * passes a new test that covers as much as the one it failed. Only for a drive (not an extra place), whether or
  * not it is encrypted: the test data is not encrypted and needs no
  * passphrase. Both steps can be stopped (bd_catalog_cancel); the progress
  * phase is "test write" or "test read". */
@@ -1200,6 +1200,8 @@ typedef struct {
     int cut_short;          /* read: all that was written read back right, but the test was cut short (the
                                drive went away or was full before its time): not a pass, nothing is
                                recorded, an earlier result stays and the drive should be tested again */
+    int64_t failed_covered; /* read, with cut_short: not cut short, but smaller than the test the drive failed,
+                               which covered this much, so it still counts as failed; else 0 */
     int data_gone;          /* read: the test data is gone from the drive (its folder or every file), or
                                none was recorded as written: nothing was read back, the test is
                                forgotten (BD_ERR_NOT_FOUND) and the drive can be tested again */
@@ -1255,7 +1257,8 @@ bd_status bd_drive_test_room(bd_catalog *cat, int64_t media_id, int64_t *bytes);
  * (the drive is as before it, an earlier result stays) and the person can
  * test the drive again. The same when the test was cut short and what
  * there is reads back right (cut_short, BD_OK): the part never written may
- * hold the fault. Stopped, or the drive goes: nothing is recorded,
+ * hold the fault; and when the drive failed an earlier test that covered
+ * more (failed_covered). Stopped, or the drive goes: nothing is recorded,
  * the test data stays, to be read back again. */
 bd_status bd_drive_test_read(bd_catalog *cat, int64_t media_id, bd_drive_test_stats *stats, bd_log_fn log, void *log_ctx);
 /* Remove the test data from a connected drive without reading it back

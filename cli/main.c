@@ -12817,6 +12817,7 @@ static int run(int argc, char **argv)
                 j_str("drive_test", st.passed ? "passed" : st.cut_short ? "cut_short" : "failed");
                 j_int("bytes_tested", st.bytes_planned);
                 j_int("bytes_meant", st.bytes_meant);
+                if (st.failed_covered) j_int("failed_test_bytes", st.failed_covered);
                 j_bool("not_unplugged", st.same_plug);
                 j_int("bytes_good", st.bytes_good);
                 j_int("bytes_bad", st.bytes_bad);
@@ -12827,6 +12828,13 @@ static int run(int argc, char **argv)
                 printf("\"%s\" passed the drive test: all %s of test data read back as written, so it holds what it says.\n"
                        "Its test data was removed.\n",
                        label, a);
+            } else if (st.failed_covered) {
+                human_bytes(st.failed_covered, b, sizeof(b));
+                printf(CATF("\"%s\" stays FAILED: this test's %s read back as written, but the test it failed covered %s, and the\n"
+                            "fault may be in what was not tested now. Its copies still do not count. To clear that, free up as much\n"
+                            "room on it as then and test it again:\n"
+                            "  brodalf-cli drive-test <database> \"%s\" write\n%s"),
+                       label, a, b, label, st.files_left ? "" : "Its test data was removed.\n");
             } else if (st.cut_short) {
                 human_bytes(st.bytes_meant, b, sizeof(b));
                 printf(CATF("Not a full test of \"%s\": writing the test data was cut short after %s of %s. That much read back as\n"

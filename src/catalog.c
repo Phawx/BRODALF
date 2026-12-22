@@ -877,6 +877,9 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
         /* Which plugging in of the drive its test data was written in
          * (bd_drive_plugged_key; critique 0.26.0, 46). */
         {"SELECT written_plug FROM media_test LIMIT 0", "ALTER TABLE media_test ADD COLUMN written_plug TEXT"},
+        /* The most a test the drive failed covered, until it passes one
+         * that covers as much. */
+        {"SELECT failed_bytes FROM media_test LIMIT 0", "ALTER TABLE media_test ADD COLUMN failed_bytes INTEGER"},
         {"SELECT rel_path FROM left_out_items LIMIT 0", "ALTER TABLE left_out_items ADD COLUMN rel_path TEXT"},
     };
     for (size_t i = 0; i < sizeof(ADD) / sizeof(ADD[0]); i++) {

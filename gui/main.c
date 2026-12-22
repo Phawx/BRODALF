@@ -4538,6 +4538,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"the drive refused the test data after %s: it failed the test", N_(L"The drive refused the test data after %ls, so it failed the test."), 0},
     {"the drive was full after %s of the %s it had free: only that much can be tested",
      N_(L"The drive was full after %ls of the %ls it had free. Only that much can be tested."), 0},
+    {"the test this drive failed covered %s: this one is smaller, so it cannot clear that; free up room on the drive first",
+     N_(L"The test this drive failed covered %ls. This one is smaller, so it cannot clear that: free up room on the drive first."), 0},
+    {"%s of test data read back as written, but the test the drive failed covered %s: it still counts as failed",
+     N_(L"%ls of test data read back as written, but the test the drive failed covered %ls: it still counts as failed."), 0},
     {"not a full test: %s of test data read back as written, but the test was to cover %s; the drive did not pass, test it again",
      N_(L"Not a full test: %ls of test data read back as written, but the test was to cover %ls. The drive did not pass: test it "
         L"again."), 0},
@@ -7126,7 +7130,14 @@ static DWORD WINAPI worker(LPVOID arg)
                 if (j->test.passed)
                     swprintf(j->summary, SUMMARY_LEN, T(L"%ls passed the drive test: all %ls of test data read back as written."), name,
                              total);
-                else if (j->test.cut_short) {
+                else if (j->test.failed_covered) {
+                    wchar_t before[64];
+                    format_bytes(j->test.failed_covered, before, 64);
+                    swprintf(j->summary, SUMMARY_LEN, T(L"%ls still counts as failed: %ls of test data read back as written, but the "
+                                                        L"test it failed covered %ls. Free up as much room on it as then and test it "
+                                                        L"again."),
+                             name, total, before);
+                } else if (j->test.cut_short) {
                     wchar_t meant[64];
                     format_bytes(j->test.bytes_meant, meant, 64);
                     swprintf(j->summary, SUMMARY_LEN, T(L"Not a full test of %ls: writing the test data was cut short after %ls of %ls. "
@@ -15470,6 +15481,16 @@ static void after_test(const job *j)
                               L"this takes hours."),
                  name, left);
         if (ask_verbs(g_main, msg, MB_ICONINFORMATION | MB_YESNO, T(L"Test it again"), T(L"Not now")) == IDYES) enqueue_test(j->media_id, 1);
+        return;
+    }
+    if (j->test.failed_covered) {
+        wchar_t before[64];
+        format_bytes(j->test.failed_covered, before, 64);
+        swprintf(msg, 2400, T(L"%ls still counts as failed. The %ls of test data read back as written, but the test it failed covered "
+                              L"%ls, and the fault may be in what was not tested now. Its copies still do not count, and nothing is "
+                              L"backed up to it. To clear that, free up as much room on it as then and test it again.%ls"),
+                 name, total, before, left);
+        MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
         return;
     }
     if (j->test.cut_short) {

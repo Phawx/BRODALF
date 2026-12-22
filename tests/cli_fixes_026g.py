@@ -385,6 +385,48 @@ if want("g8"):
     if j.get("files_unread") != 0:
         bad("g8: --json: %r" % j)
 
+# ---- g9: a smaller drive test does not clear a failed one -------------------------------------------------
+if want("g9"):
+    b, db, rs = setup("g9", copies=1)
+    one = os.path.join(b, "One")
+    MB = 1 << 20
+    expect(0, "g9: back up", "backup", db, "One", "--scan")
+
+    def test(mb, code, spoil=None, **kw):
+        env = {"BRODALF_TEST_FREE": str(mb * MB)}
+        expect(0, "g9: write %d MB" % mb, "drive-test", db, "One", "write", "--yes", env=env)
+        fs = sorted(p for p in held(one, ".bin") if "drive-test" in p)
+        if spoil is not None:
+            with open(os.path.join(one, fs[int(spoil * len(fs))]), "r+b") as f:
+                f.write(b"x" * 512)
+        rc, o, e = run("drive-test", db, "One", "read", *(["--json"] if kw.pop("j", 0) else []), env=env)
+        if rc != code:
+            bad("g9: read %d MB: exit %d\n%s%s" % (mb, rc, o, e))
+        if held(one, ".bin"):
+            bad("g9: test data left")
+        return o
+
+    def failed(what, yes):
+        st = js("g9: drives", None, "drives", db)[0]
+        if (st["drive_test"] == "failed", st["uncounted_why"] == "failed_drive_test") != (yes, yes):
+            bad("g9: %s: %r" % (what, st))
+    test(30, 2, spoil=0.9)
+    failed("a fault near the end", True)
+    o = test(2, 2)
+    if "stays FAILED" not in o or "30 MB" not in o:
+        bad("g9: the words\n" + o)
+    failed("a small test after it", True)
+    j = json.loads(test(2, 2, j=1))
+    if j["drive_test"] == "passed" or j.get("failed_test_bytes") != 30 * MB:
+        bad("g9: --json: %r" % j)
+    test(2, 2, spoil=0)
+    test(3, 2)
+    failed("small tests, one failed", True)
+    test(30, 0)
+    failed("a test as big", False)
+    test(2, 0)  # and a small one is enough again
+    failed("passed since", False)
+
 if failures:
     print("%d failed" % len(failures))
     sys.exit(1)

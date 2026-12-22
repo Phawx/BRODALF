@@ -554,7 +554,9 @@ it). When less was written, because the drive went away or was full before
 that, the part that reads back right proves nothing about the rest: the
 read ends with `cut_short`, records no result, leaves an earlier FAILED or
 passed as it was, removes the test files and asks for a new test. A part
-that reads back wrong still fails the drive. A test written by 0.26.0 or
+that reads back wrong still fails the drive. A test that passes but wrote less
+than the test the drive failed (over 1% less, or not up to its first
+fault) ends the same way, with `failed_covered`: the drive stays FAILED. A test written by 0.26.0 or
 older has no planned size: it counts as whole when its last file ends
 short of a full one (the write filled the room), and is held against the
 free space last seen otherwise. `written_plug` tells on Linux whether the

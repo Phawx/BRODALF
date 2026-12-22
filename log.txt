@@ -1,0 +1,225 @@
+$ brodalf-cli new C:\Users\Anna\My backups.brodalf C:\Users\Anna\Documents C:\Users\Anna\Pictures C:\Users\Anna\Videos
+will back up C:\Users\Anna\Documents
+will back up C:\Users\Anna\Pictures
+will back up C:\Users\Anna\Videos
+created C:\Users\Anna\My backups.brodalf (database 7ae65f1c-4ce1-4798-931d-d39dba87e893)
+scan it next:  brodalf-cli scan "C:\Users\Anna\My backups.brodalf"
+[exit 0]
+
+$ brodalf-cli scan C:\Users\Anna\My backups.brodalf
+  scanning C:\Users\Anna\Documents
+  scanning C:\Users\Anna\Pictures
+  scanning C:\Users\Anna\Videos
+scanned 143 files in 29 folders: 143 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Anna\My backups.brodalf Z:\ Blue WD --location Office shelf
+set up Z:\ as "Blue WD"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test "C:\Users\Anna\My backups.brodalf" Z:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Anna\My backups.brodalf Z:\
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+backup: 143 copied (73 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  143 of 143 files, 73 MB of 73 MB, on "Blue WD"; 143 written, not read back yet
+backup 2: [....................]   0%  0 of 143 files, 0 bytes of 73 MB
+  # read back from the drive, + written but not read back yet: verify "C:\Users\Anna\My backups.brodalf" "Blue WD" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Anna\My backups.brodalf Y:\ Old Seagate --location Parents' house
+set up Y:\ as "Old Seagate"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test "C:\Users\Anna\My backups.brodalf" Y:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Anna\My backups.brodalf Y:\
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+backup: 143 copied (73 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  143 of 143 files, 73 MB of 73 MB, on "Blue WD"; 143 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  143 of 143 files, 73 MB of 73 MB, on "Old Seagate"; 143 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify "C:\Users\Anna\My backups.brodalf" "Blue WD" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli verify C:\Users\Anna\My backups.brodalf Y:\
+verify: 143 copies: 143 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli scan C:\Users\Anna\My backups.brodalf
+  scanning C:\Users\Anna\Documents
+  scanning C:\Users\Anna\Pictures
+  scanning C:\Users\Anna\Videos
+scanned 143 files in 29 folders: 1 new, 1 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Anna\My backups.brodalf X:\ Klein --location Schublade
+set up X:\ as "Klein"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test "C:\Users\Anna\My backups.brodalf" X:\ write
+[exit 0]
+
+
+===== paint ()
+windows: [('My backups.brodalf - BRODALF', 'BrodalfMain')]
+asked 1240 840 got (0, 0, 1240, 840)
+  whole redraw 17.4 ms
+burst scan10 69 looks 4 different
+  stale[scan10] 0 px None
+burst scan11 71 looks 5 different
+  stale[scan11] 0 px None
+burst log10 30 looks 2 different
+  stale[log10] 0 px None
+burst log11 28 looks 2 different
+  stale[log11] 0 px None
+burst tab1 1 looks 1 different
+  stale[tab12] 0 px None
+burst tab1 1 looks 2 different
+  stale[tab13] 0 px None
+burst tab1 1 looks 3 different
+  stale[tab14] 0 px None
+burst tab1 1 looks 4 different
+  stale[tab15] 0 px None
+burst tab1 1 looks 5 different
+  stale[tab16] 0 px None
+burst tab1 1 looks 6 different
+  stale[tab11] 0 px None
+windows: [('My backups.brodalf - BRODALF', 'BrodalfMain')]
+asked 1240 840 got (0, 0, 1240, 840)
+  whole redraw 18.5 ms
+burst scan20 70 looks 4 different
+  stale[scan20] 0 px None
+burst scan21 71 looks 4 different
+  stale[scan21] 0 px None
+burst log20 27 looks 2 different
+  stale[log20] 0 px None
+burst log21 26 looks 2 different
+  stale[log21] 0 px None
+burst tab2 1 looks 1 different
+  stale[tab22] 0 px None
+burst tab2 0 looks 1 different
+  stale[tab23] 0 px None
+burst tab2 1 looks 2 different
+  stale[tab24] 0 px None
+burst tab2 1 looks 3 different
+  stale[tab25] 0 px None
+burst tab2 1 looks 4 different
+  stale[tab26] 0 px None
+burst tab2 1 looks 5 different
+  stale[tab21] 0 px None
+
+===== deep ()
+windows: [('My backups.brodalf - BRODALF', 'BrodalfMain')]
+asked 1240 840 got (0, 0, 1240, 840)
+snap deep (0, 0, 1242, 842)
+shot deep-explorer
+snap deepmsg (427, 257, 797, 521)
+<deepmsg> [#32770] 'BRODALF'
+    Button 'OK'
+ UIA Image:'MainInstructionIcon' | Text:'File Explorer cannot open a path this long, so it shows the deepest folder above it that it can open. From there it is in:\n\nFolder level 06 with a longish name\\Folder level 07 with a longish name\\Folder level 08 with a longish name\\Folder level 09 with a longish name\\Folder level 10 with a longish name\\Folder level 11 with a longish name\\Folder level 12 with a longish name\\Folder level 13 with a longish name\\bottom.txt' | Button:'OK' | Button:'Close'
+
+===== busy ()
+windows: [('My backups.brodalf - BRODALF', 'BrodalfMain')]
+asked 1240 840 got (0, 0, 1240, 840)
+snap many (0, 0, 1242, 842)
+ORDER ["129:''", "104:''", "128:'Show the log'", "161:'Close'", "107:'&Scan now'", "108:'&Back up...'", "109:'&Check drive...'", "110:'&Restore...'", "112:'&Drives...'", "111:'Settin&gs...'", "113:'Files at ris&k (25,014)...'", "125:'Back up to Blue WD'", "707:'Change...'", "705:'Add another drive...'", "132:'See what goes where'", "163:'Close'", "160:'2 more warnings'", "150:''", "200:'Add backup root...'", "201:'Star it'", "202:'Encrypt it...'", "205:'What to leave out...'", "212:'More ▾'", "130:'C:\\\\Users\\\\Anna\\\\Documents'"]
+snap busy-tab2 (0, 0, 1242, 842)
+snap busy-tab3 (0, 0, 1242, 842)
+snap busy-tab4 (0, 0, 1242, 842)
+snap busy-tab5 (0, 0, 1242, 842)
+snap busy-tab6 (0, 0, 1242, 842)
+snap busy-tab1 (0, 0, 1242, 842)
+IN JOB ["113:'Files at ris&k (25,014)...'", "160:'3 warnings: show them'", "150:''", "130:'C:\\\\Users\\\\Anna\\\\Documents'", "114:''", "100:''", "129:''", "104:''", "118:'Sto&p'", "128:'Show the log'", "113:'Files at ris&k (25,014)...'", "160:'3 warnings: show them'", "150:''", "130:'C:\\\\Users\\\\Anna\\\\Documents'", "114:''", "100:''"]
+job took 47.14517426490784
+snap after (0, 0, 1242, 842)
+(log hidden)
+snap after-tab3 (0, 0, 1242, 842)
+snap after-tab5 (0, 0, 1242, 842)
+
+===== live ()
+windows: [('', 'tooltips_class32'), ('My backups.brodalf - BRODALF', 'BrodalfMain')]
+asked 1100 840 got (0, 0, 1100, 840)
+scale 3 -> 1 dpi 96 mon 168
+  no window after to-dark
+shot live-dark
+snap set-live (241, 0, 1679, 998)
+[#32770] 'Settings'
+    Static 'Copies'
+    Static 'Copies of every file to keep:'
+    Edit '2'
+    Static 'Each copy must be on a separate drive: folders on one disk count once.'
+    Static 'With this goal, 25,014 files are short of copies now.'
+    Static 'Checks'
+    Static 'A plugged-in drive offers a check of its copies:'
+    ComboBox 'Every 6 months'
+    Static 'Check copies not checked lately reads:'
+    ComboBox 'Copies not checked in a month'
+    Static 'Backups'
+    Button 'One drive after another (easier on this PC)'
+    Button 'Several drives at once'
+    Static 'Faster with two or more drives, but this PC works harder while it runs, other programs may be slower, and the backup goes at the pace of the slowest drive.'
+    Button 'Let other programs come first while a job runs'
+    Static "Space kept free on each drive for the database's copies:"
+    ComboBox '512 MB'
+    Button 'What to leave out... (takes effect now)'
+    Static 'Passphrase'
+    Static 'This database has no passphrase, so nothing is encrypted.'
+    Button 'Set a passphrase... (takes effect now)'
+    Button (grey) 'Encrypt the database file'
+    Button (grey) "Don't keep the passphrase in memory; ask when needed"
+    Button 'OK'
+    Button 'Cancel'
+
+shot live-set175
+scale 0 -> 1 dpi 96 mon 96
+shot live-set100
+  stale[live] 0 px None
+
+===== more ('en100', 'en', 1, 1240, 840)
+windows: [('My backups.brodalf - BRODALF', 'BrodalfMain')]
+asked 1240 840 got (0, 0, 1240, 840)
+
+===== scale (4,)
+scale 4 -> 1 dpi 96 mon 168
+
+===== more ('de175', 'de', 2, 1920, 1040)
+windows: [('', 'tooltips_class32'), ('My backups.brodalf - BRODALF', 'BrodalfMain')]
+asked 1920 1040 got (0, 0, 1920, 1040)
+  CUT[de175-set0] Button w=630 needs 607 'Anderen Programmen Vorrang geben, während ein Vorgang läuft'
+  OVERLAP[de175-set0] Button 'OK' (1299, 909, 1449, 962) / Button 'Passphrase nicht im Speicher behalten (b' (981, 906, 1611, 944)
+  OVERLAP[de175-set0] Button 'Abbrechen' (1461, 909, 1611, 962) / Button 'Passphrase nicht im Speicher behalten (b' (981, 906, 1611, 944)
+
+===== more ('es175', 'es', 1, 100, 100)
+windows: [('', 'BrodalfMain')]
+asked 100 100 got (0, 0, 1050, 996)
+  CUT[es175-pass0] Button w=732 needs 746 'Cifrar también el archivo de base de datos (pide la frase de contraseña al abrirlo)'
+  CUT[es175-set0] Button w=630 needs 688 'No guardar la frase de contraseña en memoria (pedirla cuando haga falta)'
+  OVERLAP[es175-set0] Button 'Aceptar' (1299, 909, 1449, 962) / Button 'No guardar la frase de contraseña en mem' (981, 884, 1611, 944)
+  OVERLAP[es175-set0] Button 'Cancelar' (1461, 909, 1611, 962) / Button 'No guardar la frase de contraseña en mem' (981, 884, 1611, 944)
+
+===== scale (0,)
+scale 0 -> 1 dpi 96 mon 96
+
+===== res (1366, 768)
+resolution 1366 768 -> 0
+work (0, 0, 1366, 720)
+
+===== more ('es768', 'es', 1, 100, 100)
+windows: [('', 'BrodalfMain')]
+asked 100 100 got (0, 0, 600, 720)
+  CUT[es768-pass0] Button w=427 needs 421 'Cifrar también el archivo de base de datos (pide la frase de contraseña al abrirlo)'
+  CUT[es768-set0] Button w=368 needs 389 'No guardar la frase de contraseña en memoria (pedirla cuando haga falta)'
+
+===== scale (1,)
+scale 1 -> 1 dpi 96 mon 120
+
+===== more ('de768x125', 'de', 1, 1366, 768)
+windows: [('', 'tooltips_class32'), ('My backups.brodalf - BRODALF', 'BrodalfMain')]
+asked 1366 768 got (0, 0, 1366, 768)
+  CUT[de768x125-set0] Button w=420 needs 432 'Anderen Programmen Vorrang geben, während ein Vorgang läuft'
+  CUT[de768x125-set0] Button w=420 needs 399 'Passphrase nicht im Speicher behalten (bei Bedarf abfragen)'

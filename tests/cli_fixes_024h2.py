@@ -295,12 +295,13 @@ if want("U104"):
     expect(None, "U104two: back up to both", "backup", db, t1, t2, hw=True, no_any="same disk")
     expect(None, "U104two: need counts two places", "need", db, hw=True, out=SHORT0, no_any="same disk")
 
-    # Two folders on one volume that tells nothing: as before, two drives.
+    # Two folders on one volume that tells nothing: one disk too (critique
+    # 0.25.0, 28; they were two drives before).
     db, base = fresh("u104vol")
     v1, v2 = folder("u104vol", "a"), folder("u104vol", "b")
     SYSDEV[v1], SYSDEV[v2] = "7:18", "7:18"
     expect(0, "U104vol: set up A", "drive", db, v1, "A", hw=True)
-    expect(0, "U104vol: set up B", "drive", db, v2, "B", hw=True, no_any="same disk")
+    expect(0, "U104vol: set up B", "drive", db, v2, "B", hw=True, any_='is on the same disk as the drive "A"')
 
     # With udev's list of volume UUIDs: one disk too.
     uuid_link("1111-AAAA", "loop7p1")

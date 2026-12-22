@@ -280,6 +280,19 @@ int64_t bd_drive_file_limit(bd_catalog *cat, int64_t media_id, const char *root)
 #define BD_SQL_VOL_KEY(h)                                                                                     \
     "COALESCE(" BD_SQL_HW_KEY(h) ", " h ".disk_tag, CASE WHEN length(trim(COALESCE(" h ".volume_serial,'')))>=4" \
     " AND trim(" h ".volume_serial,'0- ')<>'' THEN 'v:'||upper(trim(" h ".volume_serial)) END)"
+/* SQL: copy c of node n's version is not enough on its drive: it is plain,
+ * and n is in a folder that was already set to be encrypted when c was
+ * written, or n was moved (or renamed) since the folder was set: moved
+ * into it, whatever the age of its copy (U203; critique 0.25.0, 8). The
+ * next backup to that drive writes an encrypted copy, which takes the
+ * plain one's place in the catalog; the plain file stays on the drive.
+ * Plain copies made before the folder was set, of files in it then, stay
+ * as they are. */
+#define SQL_PLAIN_NOT_ENOUGH(c, n)                                                                       \
+    "(" c ".encrypted=0 AND EXISTS(SELECT 1 FROM encrypt_paths ek WHERE ek.source_id=" n ".source_id"     \
+    " AND (ek.rel_path='' OR ek.rel_path=" n ".rel_path OR substr(" n ".rel_path,1,length(ek.rel_path)+1)=ek.rel_path||'/')" \
+    " AND (ek.added_ms<=" c ".written_ms OR " n ".moved_ms>=ek.added_ms)))"
+
 #define BD_SQL_DISK(mid) \
     "COALESCE((SELECT " BD_SQL_VOL_KEY("dh") " FROM media_hardware dh WHERE dh.media_id=" mid "),'m:'||" mid ")"
 /* How many distinct disks hold the copies c (an aggregate). */
@@ -680,6 +693,15 @@ int bd_checksum_list_name(const char *name);
  * drive can be recovered and restored from without installing anything.
  * Only when the running program is one of them; never overwritten. */
 bd_status bd_app_to_media(bd_catalog *cat, int64_t media_id);
+/* On an extra place with a size limit the program is copied only while it
+ * fits under the limit, with room kept for the next copy of the database
+ * (critique 0.25.0, 25; answer to critique 0.21.0, 5: everything BRODALF
+ * writes there counts against the limit). */
+/* The room to keep on a drive or extra place for the next copy of the
+ * database: newest_there (the newest copy there) or the database file on
+ * this PC, whichever is bigger, with an eighth more for what the backup
+ * about to run adds to it (critique 0.25.0, 25). */
+int64_t bd_next_db_copy_room(bd_catalog *cat, int64_t newest_there);
 /* Tests only: the folder taken for the running program's (NULL: its own). */
 extern const char *bd_test_app_dir;
 /* What a backup leaves free on the drive: the space kept for the database's

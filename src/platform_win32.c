@@ -1596,6 +1596,9 @@ int bd_settle_files(char **from, char **to, size_t n, int *result, int *err)
     for (size_t i = 0; i < n; i++) {
         if (s.h[i] == INVALID_HANDLE_VALUE) {
             if (err) err[i] = s.err[i];
+            /* A file at its name meanwhile: left alone (critique 0.25.0, 57). */
+            bd_stat_t there;
+            if (bd_stat(to[i], &there) == 0) result[i] = 1;
             continue;
         }
         DWORD re = 0;

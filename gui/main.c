@@ -4114,6 +4114,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"cannot copy %p to the drive", N_(L"Could not copy %ls to the drive")},
     {"cannot write the copy of %p to the drive: %e", N_(L"Could not write the copy of %ls to the drive: %ls")},
     {"cannot write the copy of %p to the drive", N_(L"Could not write the copy of %ls to the drive")},
+    {"the copy of %p was gone from the drive before it got its name, perhaps taken by another backup to it at the same time; back "
+     "up again",
+     N_(L"The copy of %ls was gone from the drive before it got its name, perhaps taken by another backup to it at the same time. "
+        L"Back up again."), 0},
     {"a file appeared at %p while copying; left alone, back up again",
      N_(L"A file appeared at %ls while it was being copied, so it was left alone. Back up again.")},
     {"cannot finish writing %p: %e", N_(L"Could not finish writing %ls: %ls")},
@@ -5700,11 +5704,30 @@ static void collect_conflicts(job *j)
 /* Starred files over the size limit set for an extra place: a note, not
  * a problem and not "the drive is full" (critique 0.21.0, 4). Starts with
  * a space, to follow a summary. */
-static void over_limit_note(int64_t files, int64_t bytes, int64_t limit, const wchar_t *place, wchar_t *out, size_t cap)
+static void over_limit_note(int64_t media_id, int64_t files, int64_t bytes, int64_t limit, const wchar_t *place, wchar_t *out,
+                            size_t cap)
 {
     wchar_t size[64], lim[64];
     format_bytes(bytes, size, 64);
     format_bytes(limit, lim, 64);
+    /* BRODALF's own files there (its copies of the database, with room for
+     * the next one) fill the limit: starring less changes nothing, so
+     * that is not advised (critique 0.25.0, 25). */
+    bd_place_status ps;
+    if (media_id && bd_place_status_get(g_cat, media_id, &ps) == BD_OK && ps.limit_bytes > 0 &&
+        ps.own_bytes + ps.next_db_bytes >= ps.limit_bytes) {
+        wchar_t own[64];
+        format_bytes(ps.own_bytes + ps.next_db_bytes, own, 64);
+        swprintf(out, cap,
+                 TN(files, L" Note: %lld starred file (%ls) is over the %ls limit you set for %ls, so it was not copied there. BRODALF's "
+                           L"own files there, its copies of the database with room for the next one, already take %ls of it: raise the "
+                           L"limit.",
+                    L" Note: %lld starred files (%ls) are over the %ls limit you set for %ls, so they were not copied there. BRODALF's "
+                    L"own files there, its copies of the database with room for the next one, already take %ls of it: raise the "
+                    L"limit."),
+                 (long long)files, size, lim, place, own);
+        return;
+    }
     swprintf(out, cap,
              TN(files, L" Note: %lld starred file (%ls) is over the %ls limit you set for %ls, so it was not copied there. Raise the limit "
                        L"or star less.",
@@ -5910,7 +5933,7 @@ static bd_status run_backup_many(job *j)
         }
         if (bs[i].files_over_limit) {
             /* A note, not a problem: the limit is the user's own (critique 0.21.0, 4). */
-            over_limit_note(bs[i].files_over_limit, bs[i].bytes_over_limit, bs[i].limit_bytes, name, line, 700);
+            over_limit_note(j->many[i], bs[i].files_over_limit, bs[i].bytes_over_limit, bs[i].limit_bytes, name, line, 700);
             post_text(WM_APP_LOG, line + 1);
             over_n += bs[i].files_over_limit;
         }
@@ -6470,7 +6493,7 @@ static DWORD WINAPI worker(LPVOID arg)
             if (bs.files_over_limit) {
                 wchar_t pname[600], note[1400];
                 media_name(id, pname, 600);
-                over_limit_note(bs.files_over_limit, bs.bytes_over_limit, bs.limit_bytes, pname, note, 1400);
+                over_limit_note(id, bs.files_over_limit, bs.bytes_over_limit, bs.limit_bytes, pname, note, 1400);
                 say(j, L"%ls", note);
             }
             /* A star that matches nothing sends nothing here: a problem,
@@ -25041,6 +25064,26 @@ static int enc_row_cb(void *ctx, const bd_mark_info *m)
     return 0;
 }
 
+/* The drives and places holding plain copies of files set to be
+ * encrypted: "Red (3), Dropbox (1)" (critique 0.25.0, 29). */
+typedef struct { wchar_t text[600]; int n; } plain_on_text;
+
+static int plain_on_cb(void *ctx, const char *label, int extra_place, int64_t copies)
+{
+    (void)extra_place;
+    plain_on_text *p = ctx;
+    size_t len = wcslen(p->text);
+    wchar_t *w = widen(label ? label : "");
+    if (p->n == 8) {
+        free(w);
+        swprintf(p->text + len, COUNT_OF(p->text) - len, L", ...");
+        return 1;
+    }
+    swprintf(p->text + len, COUNT_OF(p->text) - len, L"%ls%ls (%lld)", p->n++ ? L", " : L"", w ? w : L"", (long long)copies);
+    free(w);
+    return 0;
+}
+
 static void fill_encrypt(void)
 {
     HWND sl = CTL(ID_ENC_STATE), lv = CTL(ID_ENC_LIST);
@@ -25146,12 +25189,24 @@ static void fill_encrypt(void)
         wchar_t sealed[200];
         swprintf(sealed, 200, TN(es.sealed_copies, L"%lld encrypted copy so far", L"%lld encrypted copies so far"), (long long)es.sealed_copies);
         wadd(&lb, L" %ls.", sealed);
-        if (es.files_waiting) {
+        /* "Waits" only for files a backup gives an encrypted copy; those
+         * with only plain copies made before are said apart, with the
+         * drives that hold plain copies (critique 0.25.0, 29). */
+        int64_t waits = es.files_waiting - es.files_plain_only;
+        if (waits > 0) {
             wchar_t waiting[300];
-            swprintf(waiting, 300, TN(es.files_waiting, L"%lld file still waits for a first encrypted copy, which the next backups make.",
+            swprintf(waiting, 300, TN(waits, L"%lld file still waits for a first encrypted copy, which the next backups make.",
                                       L"%lld files still wait for a first encrypted copy, which the next backups make."),
-                     (long long)es.files_waiting);
+                     (long long)waits);
             wadd(&lb, L" %ls", waiting);
+        }
+        if (es.files_plain_only > 0) {
+            wadd(&lb, L" ");
+            wadd(&lb, TN(es.files_plain_only, L"%lld file has only plain copies, made before you chose to encrypt it: no encrypted copy "
+                                              L"takes their place on those drives until the file changes.",
+                         L"%lld files have only plain copies, made before you chose to encrypt them: no encrypted copy takes "
+                         L"their place on those drives until the files change."),
+                 (long long)es.files_plain_only);
         }
         if (es.plain_copies) {
             wadd(&lb, L" ");
@@ -25160,6 +25215,13 @@ static void fill_encrypt(void)
                          L"%lld plain copies were made before you chose to encrypt them. They stay as they are, since BRODALF "
                          L"never overwrites or deletes anything on a drive."),
                  (long long)es.plain_copies);
+            plain_on_text po;
+            memset(&po, 0, sizeof(po));
+            bd_encrypt_plain_media(g_cat, plain_on_cb, &po);
+            if (po.text[0]) {
+                wadd(&lb, L" ");
+                wadd(&lb, T(L"Anyone who has the drive can read them. They are on: %ls."), po.text);
+            }
         }
         wadd(&lb, L"\r\n%ls", cost);
     }
@@ -32636,11 +32698,19 @@ static int pick_found(const found_list *l)
     wchar_t text[MAX_FOUND][MAX_PATH * 2 + 160];
     for (int i = 0; i < l->n; i++) {
         wchar_t when[64], ago[64], rev[64], *wp = widen(l->items[i].path);
-        format_time_ms(l->items[i].saved_ms, when, 64);
-        format_ago_ms(l->items[i].saved_ms, ago, 64);
+        /* When it was saved, read from inside the copy; an encrypted or
+         * damaged one says only its file's date, which a copy touched or
+         * moved by hand does not keep as its save time (critique 0.25.0,
+         * 47). */
+        int64_t saved = 0;
+        int known = bd_catalog_copy_saved_time(l->items[i].path, &saved) == BD_OK;
+        if (!known) saved = l->items[i].saved_ms;
+        format_time_ms(saved, when, 64);
+        format_ago_ms(saved, ago, 64);
         if (l->items[i].revision > 0) swprintf(rev, 64, T(L"version %lld of the database"), (long long)l->items[i].revision);
         else swprintf(rev, 64, T(L"saved by BRODALF 0.6 or older"));
-        swprintf(text[i], MAX_PATH * 2 + 160, T(L"Database saved %ls, %ls (%ls)\n%ls"), when, ago, rev, wp ? wp : L"");
+        swprintf(text[i], MAX_PATH * 2 + 160, known ? T(L"Database saved %ls, %ls (%ls)\n%ls") : T(L"Database file dated %ls, %ls (%ls)\n%ls"),
+                 when, ago, rev, wp ? wp : L"");
         free(wp);
         b[i].nButtonID = 400 + i;
         b[i].pszButtonText = text[i];

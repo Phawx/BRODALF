@@ -111,13 +111,16 @@ except ValueError:
     bad("14: drives --json is not JSON\n" + o)
 
 # 5: an extra place with a small limit says what goes there besides the starred files.
-o, e = expect(0, "5: an extra place", "place", cat, place, "Cloud folder on this PC", "--limit", "100KB",
+# The limit is one BRODALF's own files (a copy of the database, with room for
+# the next one) fill: since critique 0.25.0, 25, the program is not copied
+# past it, so 100 KB no longer is.
+o, e = expect(0, "5: an extra place", "place", cat, place, "Cloud folder on this PC", "--limit", "20KB",
               out=["a copy of the database there", "count against the limit", "--encrypt"], no_err="same disk")
 expect(0, "star docs", "star", cat, "src", "docs")
 
 # 1 and 5: places says the starred files are over the limit, and what BRODALF's own files take.
 o, _ = expect(0, "1: places", "places", cat,
-              out=["[3 over the limit]", "(over it)", "is BRODALF's own", "over the limit: 3 starred files",
+              out=["[3 over the limit]", "is BRODALF's own", "over the limit: 3 starred files",
                    "copy of the database"], no_out="up to date")
 o, _ = expect(0, "1: places --json", "places", cat, "--json")
 try:
@@ -132,7 +135,7 @@ expect(0, "1: preview", "preview", cat, "Cloud folder on this PC",
 
 # 1 and 4: the backup to the place: a note, no problems, no other-disk warning.
 o, e = expect(0, "4: backup to the place", "backup", cat, "Cloud folder on this PC",
-              out=["nothing copied", "note: 3 starred files", "over the 100 KB limit you set for this place"],
+              out=["nothing copied", "note: 3 starred files", "over the 20 KB limit you set for this place"],
               no_out=["drive is full", "nothing new since"], no_err=["same disk", "do not count as a backup", "problem"])
 o, _ = expect(0, "4: backup to the place --json", "backup", cat, "Cloud folder on this PC", "--json")
 try:

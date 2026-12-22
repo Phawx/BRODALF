@@ -99,6 +99,16 @@ bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status
         out->last_backup_failed = sqlite3_column_int64(q, 4);
     }
     sqlite3_finalize(q);
+    if (out->last_backup_ms && out->last_backup_end_ms &&
+        sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM copies WHERE media_id=?1 AND written_ms>=?2 AND written_ms<=?3", -1, &q,
+                           NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, media_id);
+        sqlite3_bind_int64(q, 2, out->last_backup_ms);
+        sqlite3_bind_int64(q, 3, out->last_backup_end_ms);
+        if (sqlite3_step(q) == SQLITE_ROW && sqlite3_column_int64(q, 0) > out->last_backup_files)
+            out->last_backup_adopted = sqlite3_column_int64(q, 0) - out->last_backup_files;
+        sqlite3_finalize(q);
+    }
 
     /* Set up again as wiped: a check before that was of the old disk's
      * contents, and the copies marked missing then went with the wipe

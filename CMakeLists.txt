@@ -572,10 +572,20 @@ if(BRODALF_BUILD_TESTS)
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_025e.py
                              $<TARGET_FILE:brodalf-cli> $<TARGET_FILE:brodalf-cli-hw>
                              ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-025e)
+            # Helper l2 of the fixes for the 0.25.0 critique's Low findings:
+            # drives, extra places, encryption and recover.
+            add_test(NAME cli_fixes_025l2
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_025l2.py
+                             $<TARGET_FILE:brodalf-cli> $<TARGET_FILE:brodalf-cli-hw>
+                             ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-025l2)
             # The window app's side of helper e: the good copy of a damaged
             # file put back in its place (W6).
             add_test(NAME gui_text_025e
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_025e.py ${CMAKE_CURRENT_SOURCE_DIR})
+            # The window app's side of helper l2 of the Low findings: an extra
+            # place's limit, Encryption's plain copies, Recover's save times.
+            add_test(NAME gui_text_025l2
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_025l2.py ${CMAKE_CURRENT_SOURCE_DIR})
             # The window app's side of helper f: the Next backup tab for a
             # drive on the same disk as another drive (W5).
             add_test(NAME gui_text_025f

@@ -541,7 +541,9 @@ details (and `brodalf-cli drives`, `status` and `places`) say how many
 there are and how much space they take, and warn when the free space is
 getting near what is kept free for them. On an extra place they count
 against the size limit you set, with the lists beside them and the
-program, and the limit keeps room for the next one.
+program, and the limit keeps room for the next one. The program goes to
+an extra place only while it fits under its limit, so a small limit is
+not broken by BRODALF itself.
 
 A file that is mostly empty space that takes no room (a virtual machine's
 disk, some databases: a *sparse* file) keeps that empty space out of its

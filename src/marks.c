@@ -231,11 +231,46 @@ bd_status bd_encrypt_stats_get(bd_catalog *cat, bd_encrypt_stats *out)
         out->files_waiting = sqlite3_column_int64(q, 4);
     }
     sqlite3_finalize(q);
+    /* Of those with no encrypted copy, the ones a backup leaves as they
+     * are: every drive and place that counts or takes them holds a plain
+     * copy made before they were set, so "yet" would promise a copy that
+     * is not made until the file changes (critique 0.25.0, 29). */
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT COUNT(*) FROM nodes n JOIN versions v ON v.id=n.current_version_id"
+                           " WHERE" LIVE_FILES " AND " BD_SQL_MARKED("encrypt_paths", "n")
+                           " AND NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.state='ok' AND c.encrypted<>0)"
+                           " AND EXISTS(SELECT 1 FROM copies c JOIN media m ON m.id=c.media_id WHERE c.version_id=v.id"
+                           "  AND c.state='ok' AND m.retired_ms IS NULL AND NOT " SQL_PLAIN_NOT_ENOUGH("c", "n") ")"
+                           " AND NOT EXISTS(SELECT 1 FROM media m WHERE m.kind='drive' AND m.retired_ms IS NULL"
+                           "  AND (m.secondary=0 OR " BD_SQL_MARKED("stars", "n") ")"
+                           "  AND NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.media_id=m.id AND c.state='ok'"
+                           "   AND NOT " SQL_PLAIN_NOT_ENOUGH("c", "n") "))",
+                           -1, &q, NULL) == SQLITE_OK) {
+        if (sqlite3_step(q) == SQLITE_ROW) out->files_plain_only = sqlite3_column_int64(q, 0);
+        sqlite3_finalize(q);
+    }
     if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM media WHERE encrypted<>0 AND retired_ms IS NULL", -1, &q, NULL) == SQLITE_OK) {
         if (sqlite3_step(q) == SQLITE_ROW) out->drives_encrypted = sqlite3_column_int64(q, 0);
         sqlite3_finalize(q);
     }
     out->bytes_per_second = bd_crypto_speed();
+    return BD_OK;
+}
+
+bd_status bd_encrypt_plain_media(bd_catalog *cat, bd_plain_copies_fn fn, void *ctx)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT m.label, m.secondary<>0, COUNT(*) FROM nodes n JOIN versions v ON v.id=n.current_version_id"
+                           " JOIN copies c ON c.version_id=v.id AND c.state='ok' AND c.encrypted=0"
+                           " JOIN media m ON m.id=c.media_id AND m.encrypted=0 AND m.retired_ms IS NULL"
+                           " WHERE" LIVE_FILES " AND " BD_SQL_MARKED("encrypt_paths", "n")
+                           " GROUP BY m.id ORDER BY m.secondary, m.label COLLATE NOCASE",
+                           -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "list the plain copies");
+    while (sqlite3_step(q) == SQLITE_ROW)
+        if (fn(ctx, (const char *)sqlite3_column_text(q, 0), sqlite3_column_int(q, 1), sqlite3_column_int64(q, 2)) != 0) break;
+    sqlite3_finalize(q);
     return BD_OK;
 }
 
@@ -361,9 +396,14 @@ bd_status bd_place_add(bd_catalog *cat, const char *folder, const char *label, i
     bd_status nested = bd_place_nest_check(cat, folder);
     if (nested != BD_OK) return nested == BD_ERR_NOMEM ? nested : BD_ERR_INVALID;
     int64_t id = 0;
-    bd_status s = bd_media_init(cat, folder, label, (flags & (BD_MEDIA_ENCRYPTED | BD_MEDIA_HIDE_NAMES)) | BD_MEDIA_SECONDARY, &id);
+    /* With a limit, BRODALF's own first files go there once it is set, so
+     * the program is not put there past it (critique 0.25.0, 25). */
+    unsigned later = limit_bytes > 0 ? BD_MEDIA_COPY_LATER : 0;
+    bd_status s =
+        bd_media_init(cat, folder, label, (flags & (BD_MEDIA_ENCRYPTED | BD_MEDIA_HIDE_NAMES)) | BD_MEDIA_SECONDARY | later, &id);
     if (s != BD_OK) return s;
     if (limit_bytes > 0 && (s = set_limit(cat, id, limit_bytes)) != BD_OK) return s;
+    if (later) bd_catalog_copy_to_media(cat, id);
     if (out_media_id) *out_media_id = id;
     return BD_OK;
 }
@@ -419,7 +459,7 @@ bd_status bd_place_status_each(bd_catalog *cat, int64_t media_id, bd_place_statu
     if (bd_media_own_get(cat, media_id, &own) == BD_OK) {
         out->own_bytes = own.db_bytes + own.other_bytes;
         out->used_bytes += out->own_bytes;
-        out->next_db_bytes = own.db_newest_bytes;
+        out->next_db_bytes = bd_next_db_copy_room(cat, own.db_newest_bytes);
     }
     int64_t budget = -1;
     if (out->limit_bytes > 0) {

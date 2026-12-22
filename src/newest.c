@@ -751,6 +751,14 @@ static int read_me_to(const char *top)
     return bad ? -1 : 0;
 }
 
+int64_t bd_next_db_copy_room(bd_catalog *cat, int64_t newest_there)
+{
+    int64_t next = newest_there > 0 ? newest_there : 0;
+    bd_stat_t st;
+    if (cat && cat->path && bd_stat(cat->path, &st) == 0 && st.is_file && st.size > next) next = st.size;
+    return next ? next + next / 8 + 8192 : 0;
+}
+
 bd_status bd_app_to_media(bd_catalog *cat, int64_t media_id)
 {
     char *root = bd_connected_root(cat, media_id);
@@ -758,21 +766,39 @@ bd_status bd_app_to_media(bd_catalog *cat, int64_t media_id)
     bd_status s = top ? BD_OK : bd_fail(cat, BD_ERR_NOT_FOUND, "that drive is not plugged in");
     int read_me_bad = top && read_me_to(top) != 0;
     char *dir = app_dir();
+    /* An extra place's limit: the program only while it fits under it. */
+    int64_t room = -1;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "SELECT secondary<>0 AND COALESCE(limit_bytes,0)>0 FROM media WHERE id=?", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, media_id);
+        int limited = sqlite3_step(q) == SQLITE_ROW && sqlite3_column_int(q, 0);
+        sqlite3_finalize(q);
+        bd_place_status ps;
+        if (limited && bd_place_status_get(cat, media_id, &ps) == BD_OK) {
+            room = ps.limit_bytes - ps.used_bytes - ps.next_db_bytes;
+            if (room < 0) room = 0;
+        }
+    }
+    int skipped = 0;
     for (size_t i = 0; dir && s == BD_OK && i < N_APP_NAMES; i++) {
         char *exe = bd_sprintf("%s" EXE_SUFFIX, APP_NAMES[i]);
         char *from = exe ? bd_path_join(dir, exe) : NULL;
         char *name = app_name_on_drive(i);
         char *to = name ? bd_path_join(top, name) : NULL;
-        bd_stat_t st;
+        bd_stat_t st, there;
         /* Copied only when that version is not there yet: never written over. */
-        if (from && to && bd_stat(from, &st) == 0 && st.is_file && bd_stat(to, &st) != 0 && copy_new_file(from, to) != 0)
-            s = bd_fail(cat, BD_ERR_IO, "cannot copy %s to %s", from, to);
+        if (from && to && bd_stat(from, &st) == 0 && st.is_file && bd_stat(to, &there) != 0) {
+            if (room >= 0 && st.size > room) skipped = 1;
+            else if (copy_new_file(from, to) != 0) s = bd_fail(cat, BD_ERR_IO, "cannot copy %s to %s", from, to);
+            else if (room >= 0) room -= st.size;
+        }
         free(exe);
         free(from);
         free(name);
         free(to);
     }
     if (s == BD_OK && read_me_bad) s = bd_fail(cat, BD_ERR_IO, "cannot write READ ME.txt in %s", top);
+    if (skipped) bd_applog("BRODALF itself was not copied to %s: it would go past the size limit set for that extra place", top);
     free(top);
     free(root);
     free(dir);

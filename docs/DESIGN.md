@@ -1337,8 +1337,10 @@ database (`bd_drive_hw.cache_no_flush`).
 On Linux the volume serial is the file system's UUID, found by matching the
 folder's device number against `/dev/disk/by-uuid` (critique 0.21.0, 16), so
 two folders on one file system count as one disk as they do on Windows;
-model and serial come from `/sys/dev/block`, and a folder with neither
-reading has no identity, as before.
+model and serial come from `/sys/dev/block`. With no such list (no udev),
+two folders on one block device (the same device number in
+`/sys/dev/block`) count as one disk too (critique 0.25.0, 28); a folder on
+none (tmpfs, overlay) has no identity, as before.
 The drive's identity stays the `BRODALF.media` UUID; a serial number that
 changes under the same UUID is logged. The disk each backup root is on
 (`root_disks`, so a drive on that disk does not count) is read only as far

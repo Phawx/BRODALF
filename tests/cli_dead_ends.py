@@ -312,8 +312,10 @@ for lack in ("1 files", "0 of them on no drive"):
 expect(0, "B2: deleted with one not seen", "deleted", bcat, out="(* not marked as seen yet)")
 expect(0, "B2: deleted-ack", "deleted-ack", bcat, "--all")
 expect(0, "B2: deleted with all seen", "deleted", bcat, out="bsrc/c.txt", no_out="(* not marked")
+# What forgetting costs, for a file on a plain drive: the encrypted-drive
+# words are for files only such drives hold (critique 0.25.0, 48).
 expect(1, "B3: deleted-forget asks, saying what forgetting costs", "deleted-forget", bcat, "--all",
-       err="on an encrypted drive, or one that\nhides names, BRODALF can no longer find or restore it")
+       err="BRODALF no longer lists or restores it. Its copies stay on the drives,\nwhere you can still copy it back by hand")
 expect(0, "B3/B7: deleted-forget", "deleted-forget", bcat, "--all", "--yes", out="stopped tracking 1 deleted file; its copies")
 expect(1, "B11: star with a typo", "star", bcat, "bsrc", "x/nosuch.txt", err="check the spelling")
 expect(0, "B12: a root by its folder", "star", bcat, bsrc, "x", out="starred bsrc/x")

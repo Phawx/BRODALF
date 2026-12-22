@@ -12370,7 +12370,7 @@ static void risk_fill(HWND dlg)
     if (no_drive) g_risk_add = 0;
     SetDlgItemTextW(dlg, IDC_RISK_HELP_TEXT,
                     no_drive && away ? T(L"No drive can take them yet: they are in a backup root that is not there now. Say where it is, or plug in its disk, then scan.")
-                    : no_drive       ? T(L"No drive can take them until a scan reads them. Close the program that has them open, then scan.")
+                    : no_drive       ? T(L"No drive can take them until a scan has read them. The notes below say why it has not yet.")
                     : g_risk_add     ? T(L"None of your drives would help. Set up another drive, or one kept somewhere else.")
                                      : T(L"The drives that would fix the most, best first:"));
     /* The first plugged-in drive is picked, so the button is ready. */

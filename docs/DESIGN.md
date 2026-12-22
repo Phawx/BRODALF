@@ -246,7 +246,16 @@ Opening a file for reading shares read, write and delete. A sharing or lock
 violation is reported through `bd_open_was_in_use()`, the scan or backup
 records the path in the temp table `in_use` and leaves the catalog as it
 was; `bd_list_in_use` lists them and the GUI says to close the program that
-holds them and scan again. (0.5.0 read such files from a VSS shadow copy
+holds them and scan again. That table goes with the session, so what a scan
+could not read is kept in the database as well, until a scan reads it:
+`unread_files` (why, `bd_unread_why`: in use, no permission, in the cloud, or
+a scan was stopped before it; the size it has now, when it was found) and
+`unread_folders` (folders that could not be listed). A file in
+`unread_files` has no copy that counts, whatever its older versions have:
+`BD_SQL_UNREAD` and `BD_SQL_NOT_CURRENT` (`src/internal.h`) are in every
+query of current copies, risk, sets, pending and the next backup, and
+`bd_files_unread`, `bd_folders_unread` and `bd_unseen_get` say what is
+there. An older BRODALF does not read these tables, and counts as it did. (0.5.0 read such files from a VSS shadow copy
 through an elevated helper; 0.6.0 took that out, and 0.9.0 brings it back
 as an offer, below.)
 
@@ -801,6 +810,17 @@ that way. A list is at most 16 KB (`SKIP_MAX`); a longer one is refused
 whole. A file that a list newly
 leaves out is marked deleted, for the user to keep tracking or forget.
 
+What a scan leaves out it keeps in `left_out_items`: a key of the path (no
+name in the clear), the file system's own number for it with when it was
+made (`bd_file_ident`; where no time is given, its modified time), and the
+line that left it out. A file or folder no line leaves out and the catalog
+does not know, with the same number, is one of these renamed or moved: it is
+not backed up, and at the end of the root's scan (`follow_renamed_out`) the
+root's own line that names its path is changed, or its new path is added to
+the root's own list. The default list's lines (`*.part`, `~$*`) are not
+followed. If the list is full, the file is still not backed up, and every
+scan says so.
+
 ## Power cuts and crashes
 
 `tests/crashfs/` cuts the power under BRODALF, in a model, on Linux (the
@@ -1315,6 +1335,7 @@ A bit-rot scan (`bd_scan_ex` with `bitrot`) also reads files whose size and
 time did not change. One whose hash changed anyway is not taken as a new
 version; it is listed in `temp.damaged` (`bd_list_damaged`) for the user to
 restore from a drive or accept as changed on purpose (`bd_damaged_accept`).
+Those it could not read are in `temp.bitrot_unread` (`bd_list_bitrot_unread`).
 
 A backup root can be stopped (`bd_source_set_active`, `sources.active`): it
 is not scanned or backed up and its files do not count toward the full

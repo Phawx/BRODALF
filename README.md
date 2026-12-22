@@ -844,15 +844,23 @@ name at the next backup.
 size and time did not change. A file whose checksum changed anyway is
 usually damage on this PC's disk, and the copies on your drives are the good
 ones. **View > Damaged files** lists them, to restore from a drive or to
-keep as they are now. **Put the good copy back in its place** restores the
+keep as they are now; one no drive has a good copy of can only be kept. A
+file such a scan could not read is listed apart (`scan --bitrot`): it was
+not checked. **Put the good copy back in its place** restores the
 good copy beside the damaged file first and checks it; only then is the
 damaged file renamed (to "name (damaged date).ext", in the same folder) and
 the good copy put where it was. If the restore fails, the damaged file stays
 where it was, and the end of the restore says so.
 
-A file another program holds open cannot be read, so a scan or backup skips
-it, and a line in the warning bar above the tabs names it, with a button to
-read those files from a
+A file another program holds open, or that BRODALF has no permission to
+read, cannot be read, so a scan or backup skips it. The database keeps
+that until a scan reads it: such a file counts as short of its copies,
+also when an older version of it is on every drive, and the verdict, the
+bars, **Files at risk**, `need`, `at-risk`, `pending` and `status` say so
+(no drive can help until it is read). So it is with a file a stopped scan
+did not come to, and a folder a scan could not look into is named until
+one can. A line in the warning bar above the tabs names the files, with,
+for those in use, a button to read them from a
 **shadow copy**: a snapshot of the drive that Windows takes and no program
 holds open (**Don't show this again** stops the line; the x puts it away
 until the database is opened again). It is only offered, never started by
@@ -898,8 +906,13 @@ backup root. A `**` folder stands for any folders, or none: `/Notes/**/n*.md`
 is a name anywhere in Notes, and that is how a root taken in by a folder
 above it (`add --take-in`) keeps its own name rules, to its own files only.
 A list holds up to 16 KB; a longer one is refused whole, never cut. A
-left-out file or folder that is renamed or moved stays left out, again and
-again. If a root is pointed somewhere with **Change where a backup root
+left-out file or folder that is renamed or moved inside its backup root
+stays left out, again and again: the scan finds it by what the file system
+says about it (so on the same disk), says where it is now, and changes the
+root's own line that names it. Where a line for any name or a line for
+every root left it out (`*.pw`), the root's own list gets a new line for
+it; take that line off to back it up. Only the lines BRODALF comes with do
+not follow: a finished download that was `film.mkv.part` is backed up. If a root is pointed somewhere with **Change where a backup root
 is** (`root-move`) and its files are found in a folder inside the new one,
 at any depth, its skip lines follow them; if its files are not found there
 and its skip lines name things that are gone, the root is not scanned or
@@ -1187,7 +1200,8 @@ The exit code says how it went, for scripts and the Task Scheduler:
 | 130 | Ctrl+C (or the terminal closed) while a question waited for an answer, such as a yes or a passphrase: nothing more was done |
 
 A scan also ends with 2 when cloud files changed on another device or
-links lead outside the backup roots, and `need` and `at-risk` when a
+links lead outside the backup roots, a backup with 2 when files or folders
+could not be read, by it or by the last scan, and `need` and `at-risk` when a
 backup root has never finished a scan, since their files are not counted
 yet, or when the last scan held a root back because most of the files it
 knows there were gone from its folder. Nothing in such a root is backed
@@ -1265,7 +1279,12 @@ how many drives at once) and names the file being copied; when it ends,
 the full-copy bars (as `sets` shows them) follow.
 `need` and `at-risk` count apart the files in folders set to be encrypted
 that wait for the passphrase: plugging in a drive alone backs none of them
-up. A restore plan takes copies that need no passphrase first, while it is
+up. Apart too are the files no drive can take yet: those a scan could not
+read, and those in a backup root that is not there now. A drive they name is
+one with room for the files, plugged in or not; a sparse file (one with
+holes) counts by the data it holds where the drive's file system keeps the
+holes. A name with a line break or tab in it is printed with `\n` or `\t`,
+and `--path`, `versions` and the like take it as printed. A restore plan takes copies that need no passphrase first, while it is
 not entered, and a restore asks for it only for the files that only
 encrypted copies plugged in hold.
 

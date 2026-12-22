@@ -1,0 +1,213 @@
+[  15.5] === STEP format blue in Windows while BRODALF is open
+windows: [('Home.brodalf - BRODALF', 'BrodalfMain')]
+[  24.4] shot 001-before
+
+DriveLetter FriendlyName FileSystemType DriveType HealthStatus OperationalStatus SizeRemaining    Size
+----------- ------------ -------------- --------- ------------ ----------------- -------------    ----
+Y           Blue         exFAT          Fixed     Healthy      OK                      1.27 GB 1.27 GB
+
+
+
+['System Volume Information']
+[  60.4] shot 002-30s-after-format
+  MAIN Home.brodalf - BRODALF
+    Button #107: '&Scan now'
+    Button #108: '&Back up...'
+    Button #109: '&Check drive...'
+    Button #110: '&Restore...'
+    Button #112: '&Drives...'
+    Button #111: 'Settin&gs...'
+    Button #113: 'Files at ris&k (none)...'
+    Button #125: 'Check Blue USB'
+    Button #222: 'Set up a drive...'
+    Button #223: 'Check every copy'
+    Button #225: 'Back up to it'
+    Button #236: 'More ▾'
+    LIST #237 2 rows
+      Drive | State | Copies on it | Space | Health | Last checked
+      Blue USB | Up to date | 223 copies · 150 MB | 1.1 GB free of 1.3 GB | Not reported | Never, Copies not read back yet
+      Red USB | Up to date | 223 copies · 150 MB | 1.1 GB free of 1.3 GB | Not reported | Never, Copies not read back yet
+    Edit #238: 'Blue USB\r\n    Plugged in now at Y:\\\r\n    Holds 150 MB of copies; 223 not checked yet (the oldest written 12/22/2026 9:10 PM)\r\n    Set up 12/22/2026 9:10 PM, 223 copies recorded\r\n\r\nWhere it stands\r\n    223 files as they are now (150 MB)\r\n    Last backup 12/22/2026 9:10 PM: finished, 223 files copied\r\n    223 copies were never checked since they were written (Check drive...)\r\n    Database copy on it: version 8, written 12/22/2026 9:10 PM\r\n    Database copies: 2 (86 KB; one more at each backup, none is ever removed)\r\n    BRODALF\'s other files: 9.2 MB: the lists beside the database copies, the program and READ ME.txt\r\n\r\nDisk: Msft Virtual Disk, 1.3 GB, Virtual disk file\r\nVolume "Blue" (exFAT, serial 18CE-BC91)\r\nRead from the drive 12/22/2026 9:10 PM\r\n1.1 GB free of 1.3 GB when last seen\r\n'
+    Button #128: 'Hide the log'
+    Edit #102: '9:10:13 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n9:10:13 PM   2 backup drives are plugged in.\r\n9:10:13 PM   Blue USB is plugged in.\r\n9:10:13 PM   Red USB is plugged in.\r\n9:10:13 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n9:10:13 PM   Skipped a link: My Music\r\n9:10:13 PM   Skipped a link: My Pictures\r\n9:10:13 PM   Skipped a link: My Videos\r\n9:10:13 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n9:10:13 PM   Scan done: 223 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.\r\n'
+    msctls_statusbar32 #103: 'Database: Home.brodalf'
+[  64.7] shot 003-after-restore
+  MAIN Home.brodalf - BRODALF
+    Button #107: '&Scan now'
+    Button #108: '&Back up...'
+    Button #109: '&Check drive...'
+    Button #110: '&Restore...'
+    Button #112: '&Drives...'
+    Button #111: 'Settin&gs...'
+    Button #113: 'Files at ris&k (none)...'
+    Button #125: 'Check Blue USB'
+    Button #222: 'Set up a drive...'
+    Button #223: 'Check every copy'
+    Button #225: 'Back up to it'
+    Button #236: 'More ▾'
+    LIST #237 2 rows
+      Drive | State | Copies on it | Space | Health | Last checked
+      Blue USB | Up to date | 223 copies · 150 MB | 1.1 GB free of 1.3 GB | Not reported | Never, Copies not read back yet
+      Red USB | Up to date | 223 copies · 150 MB | 1.1 GB free of 1.3 GB | Not reported | Never, Copies not read back yet
+    Edit #238: 'Blue USB\r\n    Plugged in now at Y:\\\r\n    Holds 150 MB of copies; 223 not checked yet (the oldest written 12/22/2026 9:10 PM)\r\n    Set up 12/22/2026 9:10 PM, 223 copies recorded\r\n\r\nWhere it stands\r\n    223 files as they are now (150 MB)\r\n    Last backup 12/22/2026 9:10 PM: finished, 223 files copied\r\n    223 copies were never checked since they were written (Check drive...)\r\n    Database copy on it: version 8, written 12/22/2026 9:10 PM\r\n    Database copies: 2 (86 KB; one more at each backup, none is ever removed)\r\n    BRODALF\'s other files: 9.2 MB: the lists beside the database copies, the program and READ ME.txt\r\n\r\nDisk: Msft Virtual Disk, 1.3 GB, Virtual disk file\r\nVolume "Blue" (exFAT, serial 18CE-BC91)\r\nRead from the drive 12/22/2026 9:10 PM\r\n1.1 GB free of 1.3 GB when last seen\r\n'
+    Button #128: 'Hide the log'
+    Edit #102: '9:10:13 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n9:10:13 PM   2 backup drives are plugged in.\r\n9:10:13 PM   Blue USB is plugged in.\r\n9:10:13 PM   Red USB is plugged in.\r\n9:10:13 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n9:10:13 PM   Skipped a link: My Music\r\n9:10:13 PM   Skipped a link: My Pictures\r\n9:10:13 PM   Skipped a link: My Videos\r\n9:10:13 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n9:10:13 PM   Scan done: 223 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.\r\n'
+    msctls_statusbar32 #103: 'Database: Home.brodalf'
+[  64.7] === STEP then a scan
+[  71.3] shot 004-after-scan
+  MAIN Home.brodalf - BRODALF
+    Button #107: '&Scan now'
+    Button #108: '&Back up...'
+    Button #109: '&Check drive...'
+    Button #110: '&Restore...'
+    Button #112: '&Drives...'
+    Button #111: 'Settin&gs...'
+    Button #113: 'Files at ris&k (none)...'
+    Button #125: 'Check Blue USB'
+    Button #222: 'Set up a drive...'
+    Button #223: 'Check every copy'
+    Button #225: 'Back up to it'
+    Button #236: 'More ▾'
+    LIST #237 2 rows
+      Drive | State | Copies on it | Space | Health | Last checked
+      Blue USB | Up to date | 223 copies · 150 MB | 1.1 GB free of 1.3 GB | Not reported | Never, Copies not read back yet
+      Red USB | Up to date | 223 copies · 150 MB | 1.1 GB free of 1.3 GB | Not reported | Never, Copies not read back yet
+    Edit #238: 'Blue USB\r\n    Plugged in now at Y:\\\r\n    Holds 150 MB of copies; 223 not checked yet (the oldest written 12/22/2026 9:10 PM)\r\n    Set up 12/22/2026 9:10 PM, 223 copies recorded\r\n\r\nWhere it stands\r\n    223 files as they are now (150 MB)\r\n    Last backup 12/22/2026 9:10 PM: finished, 223 files copied\r\n    223 copies were never checked since they were written (Check drive...)\r\n    Database copy on it: version 8, written 12/22/2026 9:10 PM\r\n\r\nDisk: Msft Virtual Disk, 1.3 GB, Virtual disk file\r\nVolume "Blue" (exFAT, serial 18CE-BC91)\r\nRead from the drive 12/22/2026 9:10 PM\r\n1.1 GB free of 1.3 GB when last seen\r\n'
+    Button #128: 'Hide the log'
+    Edit #102: '9:10:13 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n9:10:13 PM   2 backup drives are plugged in.\r\n9:10:13 PM   Blue USB is plugged in.\r\n9:10:13 PM   Red USB is plugged in.\r\n9:10:13 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n9:10:13 PM   Skipped a link: My Music\r\n9:10:13 PM   Skipped a link: My Pictures\r\n9:10:13 PM   Skipped a link: My Videos\r\n9:10:13 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n9:10:13 PM   Scan done: 223 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.\r\n9:11:00 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n9:11:00 PM   Skipped a link: My Music\r\n9:11:00 PM   Skipped a link: My Pictures\r\n9:11:00 PM   Skipped a link: My Videos\r\n9:11:00 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n9:11:00 PM   Scan done: 223 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.\r\n'
+    msctls_statusbar32 #103: 'Database: Home.brodalf'
+[  71.3] === STEP then refresh / back up menu
+     menu| Blue USB: up to date as of the scan today at 9:11 PM (1.1 GB free)	Y:\ 
+     menu| Red USB: up to date as of the scan today at 9:11 PM (1.1 GB free)	Z:\ 
+     menu|  (grey)
+     menu| Every plugged-in drive, one after another (Blue USB, then Red USB): 0 files to copy 
+     menu|  (grey)
+     menu| Another drive or folder... 
+[  72.6] shot 005-Back-menu
+[  73.1] === STEP then back up to blue
+     menu| Blue USB: 1 file to copy, 1 bytes (1.1 GB free)	Y:\ 
+     menu| Red USB: 1 file to copy, 1 bytes (1.1 GB free)	Z:\ 
+     menu|  (grey)
+     menu| Every plugged-in drive, one after another (Blue USB, then Red USB): 2 files to copy 
+     menu|  (grey)
+     menu| Another drive or folder... 
+[  77.8] shot 006-Back-menu
+[  83.2] shot 007-backup-to-formatted
+  DIALOG [#32770] 'BRODALF'
+    Button #0: 'Show the app log'
+    Button #0: 'Close'
+    <Image> 'MainInstructionIcon'
+    <Text> 'A drive was unplugged or stopped answering during the job.'
+    <Text> 'Failed: The drive is not answering or was unplugged. Plug it in again.\n\nWhat was done until then is kept. Plug the drive back in and start the job again: a backup copies only what the drive is still missing.'
+    <Button> 'Show the app log'
+    <Button> 'Close'
+    <Button> 'Close'
+  MAIN Home.brodalf - BRODALF
+    Button(grey) #107: '&Scan now'
+    Button(grey) #108: '&Back up...'
+    Button(grey) #109: '&Check drive...'
+    Button(grey) #110: '&Restore...'
+    Button(grey) #112: '&Drives...'
+    Button(grey) #111: 'Settin&gs...'
+    Button #113: 'Files at ris&k (1)...'
+    Button #125: 'Back up to Blue USB'
+    Button(grey) #222: 'Set up a drive...'
+    Button(grey) #223: 'Back up to it'
+    Button(grey) #225: 'Check every copy'
+    Button #236: 'More ▾'
+    LIST #237 2 rows
+      Drive | State | Copies on it | Space | Health | Last checked
+      Blue USB | 1 file to back up | 223 copies · 150 MB | 1.1 GB free of 1.3 GB | Not reported | Never, Copies not read back yet
+      Red USB | 1 file to back up | 223 copies · 150 MB | 1.1 GB free of 1.3 GB | Not reported | Never, Copies not read back yet
+    Edit #238: 'Blue USB\r\n    Plugged in now at Y:\\\r\n    Holds 150 MB of copies; 223 not checked yet (the oldest written 12/22/2026 9:10 PM)\r\n    Set up 12/22/2026 9:10 PM, 223 copies recorded\r\n\r\nWhere it stands\r\n    223 files as they are now (150 MB)\r\n    1 not on it at all (1 bytes)\r\n    Last backup 12/22/2026 9:10 PM: finished, 223 files copied\r\n    223 copies were never checked since they were written (Check drive...)\r\n    Database copy on it: version 8, written 12/22/2026 9:10 PM\r\n\r\nDisk: Msft Virtual Disk, 1.3 GB, Virtual disk file\r\nVolume "Blue" (exFAT, serial 18CE-BC91)\r\nRead from the drive 12/22/2026 9:10 PM\r\n1.1 GB free of 1.3 GB when last seen\r\n'
+    Button #126: 'Back up again'
+    Button #128: 'Hide the log'
+    Edit #102: '9:10:13 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n9:10:13 PM   2 backup drives are plugged in.\r\n9:10:13 PM   Blue USB is plugged in.\r\n9:10:13 PM   Red USB is plugged in.\r\n9:10:13 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n9:10:13 PM   Skipped a link: My Music\r\n9:10:13 PM   Skipped a link: My Pictures\r\n9:10:13 PM   Skipped a link: My Videos\r\n9:10:13 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n9:10:13 PM   Scan done: 223 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.\r\n9:11:00 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n9:11:00 PM   Skipped a link: My Music\r\n9:11:00 PM   Skipped a link: My Pictures\r\n9:11:00 PM   Skipped a link: My Videos\r\n9:11:00 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n9:11:00 PM   Scan done: 223 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.\r\n9:11:08 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n9:11:08 PM   Skipped a link: My Music\r\n9:11:08 PM   Skipped a link: My Pictures\r\n9:11:08 PM   Skipped a link: My Videos\r\n9:11:08 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n9:11:08 PM   Scan done: 224 files. Since the last scan: 1 new, 0 changed, 0 moved or renamed, 0 deleted; 1 bytes read. 2 files were left out by the ski
+    msctls_statusbar32 #103: 'Database: Home.brodalf'
+LOG Blue USB
+    Plugged in now at Y:\
+    Holds 150 MB of copies; 223 not checked yet (the oldest written 12/22/2026 9:10 PM)
+    Set up 12/22/2026 9:10 PM, 223 copies recorded
+
+Where it stands
+    223 files as they are now (150 MB)
+    1 not on it at all (1 bytes)
+    Last backup 12/22/2026 9:10 PM: finished, 223 files copied
+    223 copies were never checked since they were written (Check drive...)
+    Database copy on it: version 8, written 12/22/2026 9:10 PM
+
+Disk: Msft Virtual Disk, 1.3 GB, Virtual disk file
+Volume "Blue" (exFAT, serial 18CE-BC91)
+Read from the drive 12/22/2026 9:10 PM
+1.1 GB free of 1.3 GB when last seen
+
+[  85.6] shot 008-after
+  MAIN Home.brodalf - BRODALF
+    Button #107: '&Scan now'
+    Button #108: '&Back up...'
+    Button #109: '&Check drive...'
+    Button #110: '&Restore...'
+    Button #112: '&Drives...'
+    Button #111: 'Settin&gs...'
+    Button #113: 'Files at ris&k (1)...'
+    Button #125: 'Back up to Blue USB'
+    Button #222: 'Set up a drive...'
+    Button #223: 'Back up to it'
+    Button #225: 'Check every copy'
+    Button #236: 'More ▾'
+    LIST #237 2 rows
+      Drive | State | Copies on it | Space | Health | Last checked
+      Blue USB | 1 file to back up | 223 copies · 150 MB | 1.1 GB free of 1.3 GB | Not reported | Never, Copies not read back yet
+      Red USB | 1 file to back up | 223 copies · 150 MB | 1.1 GB free of 1.3 GB | Not reported | Never, Copies not read back yet
+    Edit #238: 'Blue USB\r\n    Plugged in now at Y:\\\r\n    Holds 150 MB of copies; 223 not checked yet (the oldest written 12/22/2026 9:10 PM)\r\n    Set up 12/22/2026 9:10 PM, 223 copies recorded\r\n\r\nWhere it stands\r\n    223 files as they are now (150 MB)\r\n    1 not on it at all (1 bytes)\r\n    Last backup 12/22/2026 9:10 PM: finished, 223 files copied\r\n    223 copies were never checked since they were written (Check drive...)\r\n    Database copy on it: version 8, written 12/22/2026 9:10 PM\r\n\r\nDisk: Msft Virtual Disk, 1.3 GB, Virtual disk file\r\nVolume "Blue" (exFAT, serial 18CE-BC91)\r\nRead from the drive 12/22/2026 9:10 PM\r\n1.1 GB free of 1.3 GB when last seen\r\n'
+    Button #126: 'Back up again'
+    Button #128: 'Hide the log'
+    Edit #102: '9:10:13 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n9:10:13 PM   2 backup drives are plugged in.\r\n9:10:13 PM   Blue USB is plugged in.\r\n9:10:13 PM   Red USB is plugged in.\r\n9:10:13 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n9:10:13 PM   Skipped a link: My Music\r\n9:10:13 PM   Skipped a link: My Pictures\r\n9:10:13 PM   Skipped a link: My Videos\r\n9:10:13 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n9:10:13 PM   Scan done: 223 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.\r\n9:11:00 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n9:11:00 PM   Skipped a link: My Music\r\n9:11:00 PM   Skipped a link: My Pictures\r\n9:11:00 PM   Skipped a link: My Videos\r\n9:11:00 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n9:11:00 PM   Scan done: 223 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.\r\n9:11:08 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n9:11:08 PM   Skipped a link: My Music\r\n9:11:08 PM   Skipped a link: My Pictures\r\n9:11:08 PM   Skipped a link: My Videos\r\n9:11:08 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n9:11:08 PM   Scan done: 224 files. Since the last scan: 1 new, 0 changed, 0 moved or renamed, 0 deleted; 1 bytes read. 2 files were left out by the ski
+    msctls_statusbar32 #103: 'Database: Home.brodalf'
+['System Volume Information'] 1
+[  85.6] === STEP delete the BRODALF folder of red
+['System Volume Information']
+[  92.3] shot 009-red-folder-deleted
+  MAIN Home.brodalf - BRODALF
+    Button #107: '&Scan now'
+    Button #108: '&Back up...'
+    Button #109: '&Check drive...'
+    Button #110: '&Restore...'
+    Button #112: '&Drives...'
+    Button #111: 'Settin&gs...'
+    Button #113: 'Files at ris&k (1)...'
+    Button #125: 'Back up to Blue USB'
+    Button #222: 'Set up a drive...'
+    Button #223: 'Back up to it'
+    Button #225: 'Check every copy'
+    Button #236: 'More ▾'
+    LIST #237 2 rows
+      Drive | State | Copies on it | Space | Health | Last checked
+      Blue USB | 1 file to back up | 223 copies · 150 MB | 1.1 GB free of 1.3 GB | Not reported | Never, Copies not read back yet
+      Red USB | 1 file to back up | 223 copies · 150 MB | 1.1 GB free of 1.3 GB | Not reported | Never, Copies not read back yet
+    Edit #238: 'Blue USB\r\n    Plugged in now at Y:\\\r\n    Holds 150 MB of copies; 223 not checked yet (the oldest written 12/22/2026 9:10 PM)\r\n    Set up 12/22/2026 9:10 PM, 223 copies recorded\r\n\r\nWhere it stands\r\n    223 files as they are now (150 MB)\r\n    1 not on it at all (1 bytes)\r\n    Last backup 12/22/2026 9:10 PM: finished, 223 files copied\r\n    223 copies were never checked since they were written (Check drive...)\r\n    Database copy on it: version 8, written 12/22/2026 9:10 PM\r\n\r\nDisk: Msft Virtual Disk, 1.3 GB, Virtual disk file\r\nVolume "Blue" (exFAT, serial 18CE-BC91)\r\nRead from the drive 12/22/2026 9:10 PM\r\n1.1 GB free of 1.3 GB when last seen\r\n'
+    Button #128: 'Hide the log'
+    Edit #102: '9:10:13 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n9:10:13 PM   2 backup drives are plugged in.\r\n9:10:13 PM   Blue USB is plugged in.\r\n9:10:13 PM   Red USB is plugged in.\r\n9:10:13 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n9:10:13 PM   Skipped a link: My Music\r\n9:10:13 PM   Skipped a link: My Pictures\r\n9:10:13 PM   Skipped a link: My Videos\r\n9:10:13 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n9:10:13 PM   Scan done: 223 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.\r\n9:11:00 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n9:11:00 PM   Skipped a link: My Music\r\n9:11:00 PM   Skipped a link: My Pictures\r\n9:11:00 PM   Skipped a link: My Videos\r\n9:11:00 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n9:11:00 PM   Scan done: 223 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.\r\n9:11:08 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n9:11:08 PM   Skipped a link: My Music\r\n9:11:08 PM   Skipped a link: My Pictures\r\n9:11:08 PM   Skipped a link: My Videos\r\n9:11:08 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n9:11:08 PM   Scan done: 224 files. Since the last scan: 1 new, 0 changed, 0 moved or renamed, 0 deleted; 1 bytes read. 2 files were left out by the ski
+    msctls_statusbar32 #103: 'Database: Home.brodalf'
+[  97.3] shot 010-refresh
+  MAIN Home.brodalf - BRODALF
+    Button #107: '&Scan now'
+    Button #108: '&Back up...'
+    Button #109: '&Check drive...'
+    Button #110: '&Restore...'
+    Button #112: '&Drives...'
+    Button #111: 'Settin&gs...'
+    Button #113: 'Files at ris&k (224)...'
+    Button #125: 'Set it up again...'
+    Button #222: 'Set up a drive...'
+    Button(grey) #223: 'Back up to it'
+    Button(grey) #225: 'Check every copy'
+    Button #236: 'More ▾'
+    LIST #237 2 rows
+      Drive | State | Copies on it | Space | Health | Last checked
+      Blue USB | Looks wiped | 223 copies · 150 MB | 1.1 GB free of 1.3 GB | Not reported | Never, Copies not read back yet
+      Red USB | Looks wiped | 223 copies · 150 MB | 1.1 GB free of 1.3 GB | Not reported | Never, Copies not read back yet
+    Edit #238: 'Blue USB\r\n    Not plugged in. Last seen 12/22/2026 9:10 PM at Y:\\\r\n    Holds 150 MB of copies; 223 not checked yet (the oldest written 12/22/2026 9:10 PM)\r\n    Set up 12/22/2026 9:10 PM, 223 copies recorded\r\n\r\nWhere it stands\r\n    223 files as they are now (150 MB)\r\n    1 not on it at all (1 bytes)\r\n    Last backup 12/22/2026 9:10 PM: finished, 223 files copied\r\n    223 copies were never checked since they were written (Check drive...)\r\n    Database copy on it: version 8, written 12/22/2026 9:10 PM\r\n    Database copies: 2 (86 KB; one more at each backup, none is ever removed); as counted 12/22/2026 9:10 PM\r\n    BRODALF\'s other files: 9.2 MB: the lists beside the database copies, the program and READ ME.txt\r\n\r\nIts copies do not count: its disk was found without its BRODALF folder, so it looks wiped. Set it up again as this drive, and the next backup copies its files to it.\r\nDisk: Msft Virtual Disk, 1.3 GB, Virtual disk file\r\nVolume "Blue" (exFAT, serial 18CE-BC91)\r\nRead from the drive 12/22/2026 9:10 PM\r\n1.1 GB free of 1.3 GB when last seen\r\n'
+    Button #128: 'Hide the log'
+    Edit #102: '9:10:13 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n9:10:13 PM   2 backup drives are plugged in.\r\n9:10:13 PM   Blue USB is plugged in.\r\n9:10:13 PM   Red USB is plugged in.\r\n9:10:13 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n9:10:13 PM   Skipped a link: My Music\r\n9:10:13 PM   Skipped a link: My Pictures\r\n9:10:13 PM   Skipped a link: My Videos\r\n9:10:13 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n9:10:13 PM   Scan done: 223 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.\r\n9:11:00 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n9:11:00 PM   Skipped a link: My Music\r\n9:11:00 PM   Skipped a link: My Pictures\r\n9:11:00 PM   Skipped a link: My Videos\r\n9:11:00 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n9:11:00 PM   Scan done: 223 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.\r\n9:11:08 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n9:11:08 PM   Skipped a link: My Music\r\n9:11:08 PM   Skipped a link: My Pictures\r\n9:11:08 PM   Skipped a link: My Videos\r\n9:11:08 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n9:11:08 PM   Scan done: 224 files. Since the last scan: 1 new, 0 changed, 0 moved or renamed, 0 deleted; 1 bytes read. 2 files were left out by the ski
+    msctls_statusbar32 #103: 'Database: Home.brodalf'

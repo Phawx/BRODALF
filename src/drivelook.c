@@ -449,8 +449,8 @@ static void look_database(looker *k, const char *label, bd_log_fn log, void *log
     sqlite3_step(q);
     sqlite3_finalize(q);
     bd_catalog_mark_changed(cat);
-    bd_logf(log, log_ctx, l.state ? "the newest copy of the database on \"%s\" was written over by something else: the next backup to it puts a new one there"
-                                  : "the newest copy of the database on \"%s\" is gone from it: the next backup to it puts a new one there", label);
+    bd_logf(log, log_ctx, l.state ? "the newest copy of the database on \"%s\" was written over by something else: a backup to it puts a new one there"
+                                  : "the newest copy of the database on \"%s\" is gone from it: a backup to it puts a new one there", label);
 }
 
 /* ---- The whole look -------------------------------------------------------- */
@@ -681,7 +681,9 @@ int bd_media_unnamed(bd_catalog *cat, const char *root, bd_unnamed_drive *out)
         }
         out->found = v[best].f;
         out->none_left = bd_none_left(&v[best].f);
-        out->hit = bd_looks_replaced(&v[best].f);
+        /* Found so before: what is left on it may be right, all of it looked
+         * at then was not. */
+        out->hit = bd_looks_replaced(&v[best].f) || bd_media_hit(cat, v[best].id);
     }
     free(v);
     return 1;

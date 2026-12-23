@@ -1533,15 +1533,15 @@ msgstr ""
 
 #, c-format
 msgid ""
-"The newest copy of the database on %ls is gone from it. The next backup to it puts a new one there."
+"The newest copy of the database on %ls is gone from it. A backup to it puts a new one there."
 msgstr ""
-"La copia más reciente de la base de datos en %ls ya no está ahí. La próxima copia de seguridad en ella pone una nueva."
+"La copia más reciente de la base de datos en %ls ya no está ahí. Una copia de seguridad en ella pone una nueva."
 
 #, c-format
 msgid ""
-"The newest copy of the database on %ls was written over by something else. The next backup to it puts a new one there."
+"The newest copy of the database on %ls was written over by something else. A backup to it puts a new one there."
 msgstr ""
-"Otra cosa sobrescribió la copia más reciente de la base de datos en %ls. La próxima copia de seguridad en ella pone una nueva."
+"Otra cosa sobrescribió la copia más reciente de la base de datos en %ls. Una copia de seguridad en ella pone una nueva."
 
 #, c-format
 msgid "%ls holds no drive of this database."
@@ -6912,6 +6912,9 @@ msgstr[0] ""
 msgstr[1] ""
 "No están entre ellos los %lld archivos de %ls, cuyas carpetas tienen ahora otros archivos. Restaura esas carpetas de origen por separado."
 
+msgid "Its copies do not count, and nothing is written to it."
+msgstr "Sus copias no cuentan, y no se escribe nada en ella."
+
 msgid "Check every copy"
 msgstr "Comprobar todas las copias"
 
@@ -10753,6 +10756,13 @@ msgstr ""
 "Se vuelve a escribir su archivo de identificador de unidad. Sus copias siguen contando; toca releer cada una, y BRODALF lo ofrece después. No se toca nada más del disco."
 
 msgid ""
+"It is that drive: set it up again\n"
+"Its old copies are gone, and the next backup copies those files to it again."
+msgstr ""
+"Es esa unidad: volver a configurarla\n"
+"Sus copias antiguas ya no están, y la próxima copia de seguridad vuelve a copiar esos archivos en ella."
+
+msgid ""
 "It is that drive, but wiped\n"
 "Its copies stop counting, and backups copy those files to it again."
 msgstr ""
@@ -10772,6 +10782,16 @@ msgid ""
 msgstr ""
 "Es otro disco: configurarlo como unidad nueva\n"
 "Las copias de la carpeta de BRODALF en él se quedan ahí, pero no cuentan para ninguna unidad."
+
+#, c-format
+msgid ""
+"Set this disk up again as %ls?\n"
+"\n"
+"The next backup copies its files to it again. Older versions and deleted files that only it held are gone for good. The files on the disk now stay where they are.%ls%ls"
+msgstr ""
+"¿Volver a configurar este disco como %ls?\n"
+"\n"
+"La próxima copia de seguridad vuelve a copiar sus archivos en él. Las versiones anteriores y los archivos eliminados que solo tenía esa unidad se han perdido para siempre. Los archivos que hay ahora en el disco se quedan donde están.%ls%ls"
 
 #, c-format
 msgid ""

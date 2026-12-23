@@ -3214,8 +3214,8 @@ static void hit_words(bd_catalog *cat, int64_t id, const char *at, int how, char
                        label);
     if (len < 0 || (size_t)len >= cap) return;
     if (how == 2)
-        snprintf(out + len, cap - (size_t)len, CATF("Then plug it in and set it up again as that drive, wiped; the\n"
-                                                    "next backup copies its files to it again:\n"
+        snprintf(out + len, cap - (size_t)len, CATF("Then plug it in and set it up\n"
+                                                    "again as that drive, wiped; the next backup copies its files to it again:\n"
                                                     "  brodalf-cli drive <database> %s --wiped %s"), folder, name);
     else if (how == 1)
         snprintf(out + len, cap - (size_t)len, CATF("Then plug it in, write its drive ID file back, and check it;\n"
@@ -12389,10 +12389,11 @@ static int run(int argc, char **argv)
             if (save_catalog(cat) != BD_OK)
                 return die_save(cat, "cannot save database (the drive ID file is written back, so the drive is known again)");
             if (g_json) { J_OBJ(NULL); j_int("id", same); j_str("label", w.label); j_bool("same", 1); j_int("copies", w.copies); J_END(); }
+            else if (bd_media_hit(cat, same)) printf("set up %s again as \"%s\"\n", pos[0], w.label);
             else printf("set up %s again as \"%s\"; its %s counting\n", pos[0], w.label, count_of(w.copies, "copy keeps", "copies keep"));
             /* What of them is right is known only once all are read. */
             if (bd_media_hit(cat, same))
-                fprintf(msg_out(), CATF("It looks hit by ransomware: its copies count once every one was checked:  brodalf-cli check <database> %s\n"), sh_word(pos[0]));
+                fprintf(msg_out(), CATF("It looks hit by ransomware: its copies count once every one was checked:\n  brodalf-cli check <database> %s\n"), sh_word(pos[0]));
             else
                 fprintf(msg_out(), CATF("To be sure they are whole, read them back: brodalf-cli verify <database> %s --unread\n"), sh_word(pos[0]));
             save = 1;

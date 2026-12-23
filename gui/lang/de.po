@@ -1540,15 +1540,15 @@ msgstr ""
 
 #, c-format
 msgid ""
-"The newest copy of the database on %ls is gone from it. The next backup to it puts a new one there."
+"The newest copy of the database on %ls is gone from it. A backup to it puts a new one there."
 msgstr ""
-"Die neueste Kopie der Datenbank auf %ls fehlt dort. Die nächste Sicherung darauf legt eine neue ab."
+"Die neueste Kopie der Datenbank auf %ls fehlt dort. Eine Sicherung darauf legt eine neue ab."
 
 #, c-format
 msgid ""
-"The newest copy of the database on %ls was written over by something else. The next backup to it puts a new one there."
+"The newest copy of the database on %ls was written over by something else. A backup to it puts a new one there."
 msgstr ""
-"Die neueste Kopie der Datenbank auf %ls wurde von etwas anderem überschrieben. Die nächste Sicherung darauf legt eine neue ab."
+"Die neueste Kopie der Datenbank auf %ls wurde von etwas anderem überschrieben. Eine Sicherung darauf legt eine neue ab."
 
 #, c-format
 msgid "%ls holds no drive of this database."
@@ -6947,6 +6947,9 @@ msgstr[0] ""
 msgstr[1] ""
 "Nicht dabei: die %lld Dateien von %ls, deren Ordner jetzt andere Dateien enthalten. Stellen Sie diese Quellordner einzeln wieder her."
 
+msgid "Its copies do not count, and nothing is written to it."
+msgstr "Seine Kopien zählen nicht, und es wird nichts darauf geschrieben."
+
 msgid "Check every copy"
 msgstr "Alle Kopien prüfen"
 
@@ -10793,6 +10796,13 @@ msgstr ""
 "Seine Laufwerkskennungsdatei wird zurückgeschrieben. Seine Kopien zählen weiter; jede ist zum Zurücklesen fällig, was BRODALF dann anbietet. Sonst wird nichts auf dem Datenträger angerührt."
 
 msgid ""
+"It is that drive: set it up again\n"
+"Its old copies are gone, and the next backup copies those files to it again."
+msgstr ""
+"Es ist dieses Laufwerk: wieder einrichten\n"
+"Seine alten Kopien sind weg, und die nächste Sicherung kopiert diese Dateien erneut darauf."
+
+msgid ""
 "It is that drive, but wiped\n"
 "Its copies stop counting, and backups copy those files to it again."
 msgstr ""
@@ -10812,6 +10822,16 @@ msgid ""
 msgstr ""
 "Es ist ein anderer Datenträger: als neues Laufwerk einrichten\n"
 "Die Kopien im Ordner von BRODALF darauf bleiben dort, zählen aber für kein Laufwerk."
+
+#, c-format
+msgid ""
+"Set this disk up again as %ls?\n"
+"\n"
+"The next backup copies its files to it again. Older versions and deleted files that only it held are gone for good. The files on the disk now stay where they are.%ls%ls"
+msgstr ""
+"Diesen Datenträger wieder als %ls einrichten?\n"
+"\n"
+"Die nächste Sicherung kopiert seine Dateien erneut darauf. Ältere Versionen und gelöschte Dateien, die nur darauf waren, sind endgültig weg. Die Dateien, die jetzt auf dem Datenträger sind, bleiben, wo sie sind.%ls%ls"
 
 #, c-format
 msgid ""

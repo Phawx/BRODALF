@@ -96,6 +96,8 @@ if want("W12"):
     if not db_copies_on(tiny):
         bad("W12: the drive where nothing fits did not get the database's copy at setup")
     n_db = len(db_copies_on(tiny))
+    # A copy is put there when something changed since the last one.
+    expect(0, "W12: a change", "option", db, "check_days", "40")
     expect((0, 2), "W12: backup to Tiny copies nothing", "backup", db, "Tiny", any_="nothing fits")
     if programs_on(tiny):
         bad("W12: a backup that copies nothing wrote BRODALF's own program to the drive: %s" % programs_on(tiny))

@@ -64,6 +64,7 @@ bd_status bd_source_relocate(bd_catalog *cat, int64_t source_id, const char *new
     if (s == BD_OK && same) s = bd_fail(cat, BD_ERR_EXISTS, "%s is already a backup root", path);
     if (s == BD_OK) s = bd_root_drive_check(cat, path);
 
+    int txn = s == BD_OK && bd_txn_begin(cat);
     if (s == BD_OK) {
         sqlite3_stmt *u;
         if (sqlite3_prepare_v2(cat->db, "UPDATE sources SET path=? WHERE id=?", -1, &u, NULL) != SQLITE_OK) {
@@ -116,6 +117,7 @@ bd_status bd_source_relocate(bd_catalog *cat, int64_t source_id, const char *new
         if (!bd_setting_get(cat, key, cur, sizeof(cur)) && bd_setting_set(cat, key, was) != 0)
             s = bd_fail_db(cat, "change the folder");
     }
+    if (bd_txn_end(cat, txn, s == BD_OK) != 0) s = bd_fail_db(cat, "change the folder");
     free(was);
     free(path);
     return s;

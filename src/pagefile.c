@@ -902,6 +902,15 @@ static int log_os_open(bd_pf *pf, int create)
     if (rc == SQLITE_OK && !pf->ro && (out & SQLITE_OPEN_READONLY)) rc = SQLITE_CANTOPEN;
     if (rc != SQLITE_OK) {
         if (l->f->pMethods) l->f->pMethods->xClose(l->f);
+#ifndef _WIN32
+        /* SQLite tries once more to read it, so errno tells of that: that it
+         * is not there, for one that a full disk had no room for. */
+        if (create && !pf->ro && errno == ENOENT) {
+            errno = 0;
+            FILE *f = fopen(pf->log_name, "ab");
+            if (f) fclose(f), errno = EIO;
+        }
+#endif
         return rc;
     }
     l->open = 1;

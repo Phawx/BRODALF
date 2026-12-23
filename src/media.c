@@ -1211,19 +1211,23 @@ bd_status bd_media_init(bd_catalog *cat, const char *root, const char *label, un
     mf.secondary = secondary;
     mf.hide_names = hide_names;
 
+    /* In the database once its ID file lasts, never before: cut in between,
+     * the disk is known by that file when it is next connected; the other
+     * way round it would be taken for the drive, wiped. */
+    int txn = bd_txn_begin(cat);
     int64_t id = bd_media_insert(cat, mf.media_uuid, "drive", mf.label, encrypted);
-    if (!id) { free(path); return bd_fail_db(cat, "add drive"); }
+    if (!id) {
+        bd_status f = bd_fail_db(cat, "add drive");
+        bd_txn_end(cat, txn, 0);
+        free(path);
+        return f;
+    }
     if (secondary) media_set_secondary(cat, id);
     if (hide_names) media_set_hide_names(cat, id);
     int wrote = bd_media_file_write(path, &mf);
     if (wrote != 0) {
         free(path);
-        sqlite3_stmt *d;
-        if (sqlite3_prepare_v2(cat->db, "DELETE FROM media WHERE id=?", -1, &d, NULL) == SQLITE_OK) {
-            sqlite3_bind_int64(d, 1, id);
-            sqlite3_step(d);
-            sqlite3_finalize(d);
-        }
+        bd_txn_end(cat, txn, 0);
         /* Not known to the catalog until its ID file lasts: one that is
          * there but not confirmed is known again (re-registered) when the
          * drive is next connected. */
@@ -1235,6 +1239,7 @@ bd_status bd_media_init(bd_catalog *cat, const char *root, const char *label, un
         return bd_fail(cat, BD_ERR_IO, "cannot write the drive ID file on %s", root);
     }
     free(path);
+    if (bd_txn_end(cat, txn, 1) != 0) return bd_fail_db(cat, "add drive");
     bd_status s = bd_media_record_connected(cat, id, root);
     if (s == BD_OK) read_hardware(cat, id, root, NULL, NULL);
     if (s == BD_OK && out_media_id) *out_media_id = id;
@@ -2252,10 +2257,13 @@ bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root)
      * known again with copies that count but are gone. */
     sqlite3_stmt *u;
     int64_t now = bd_now_ms();
+    int txn = bd_txn_begin(cat);
     if (sqlite3_prepare_v2(cat->db, "UPDATE copies SET state='missing', last_quick_check_ms=?2 WHERE media_id=?1 AND state<>'missing'",
                            -1, &u, NULL) != SQLITE_OK) {
         free(path);
-        return bd_fail_db(cat, "mark the copies missing");
+        bd_status f = bd_fail_db(cat, "mark the copies missing");
+        bd_txn_end(cat, txn, 0);
+        return f;
     }
     sqlite3_bind_int64(u, 1, media_id);
     sqlite3_bind_int64(u, 2, now);
@@ -2275,7 +2283,9 @@ bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root)
     }
     if (rc != SQLITE_DONE) {
         free(path);
-        return bd_fail_db(cat, "mark the copies missing");
+        bd_status f = bd_fail_db(cat, "mark the copies missing");
+        bd_txn_end(cat, txn, 0);
+        return f;
     }
     /* Nothing recorded on it counts that a backup has not put there again,
      * nor are the copies of the database it held there now (critique
@@ -2309,7 +2319,7 @@ bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root)
      * on: on the disk it was before, never taken for it (critique 0.25.0,
      * 3). */
     note_setup_again(cat, media_id, &mf);
-    bd_status s = bd_catalog_save(cat);
+    bd_status s = bd_txn_end(cat, txn, 1) == 0 ? bd_catalog_save(cat) : bd_fail_db(cat, "mark the copies missing");
     if (s != BD_OK) {
         char why[sizeof(cat->err)];
         snprintf(why, sizeof(why), "%s", bd_catalog_error(cat));
@@ -3007,21 +3017,19 @@ bd_status bd_media_split(bd_catalog *cat, const char *root, const char *label, i
     snprintf(mf.label, sizeof(mf.label), "%s", label);
     for (char *p = mf.label; *p; p++) if (*p == '\n' || *p == '\r') *p = ' ';
     mf.created_ms = bd_now_ms();
+    int txn = bd_txn_begin(cat);
     int64_t id = bd_media_insert(cat, mf.media_uuid, "drive", mf.label, mf.encrypted);
     char *aside = id ? id_file_aside(path, "copied") : NULL;
     int wrote = aside ? bd_media_file_write(path, &mf) : -1;
     if (wrote != 0) {
         /* As it was. */
         if (wrote == -1 && aside) bd_rename_noreplace(aside, path);
-        if (id && sqlite3_prepare_v2(cat->db, "DELETE FROM media WHERE id=?", -1, &q, NULL) == SQLITE_OK) {
-            sqlite3_bind_int64(q, 1, id);
-            sqlite3_step(q);
-            sqlite3_finalize(q);
-        }
+        bd_status f = id ? BD_OK : bd_fail_db(cat, "add drive");
+        bd_txn_end(cat, txn, 0);
         free(aside);
         free(at);
         free(path);
-        if (!id) return bd_fail_db(cat, "add drive");
+        if (f != BD_OK) return f;
         if (wrote == -2)
             return bd_fail(cat, BD_ERR_IO,
                            "the disk at %s did not confirm that its new drive ID file lasts, so it was not set up; once it "
@@ -3033,6 +3041,11 @@ bd_status bd_media_split(bd_catalog *cat, const char *root, const char *label, i
     char *own = bd_media_catalog_dir(cat, root), *dir = own ? bd_sprintf("%s/", own) : NULL;
     free(own);
     int64_t given = dir ? give_copies(cat, from, id, dir) : -1;
+    if (bd_txn_end(cat, txn, 1) != 0) {
+        free(dir);
+        free(at);
+        return bd_fail_db(cat, "add drive");
+    }
     free(dir);
     if (copies && given > 0) *copies = given;
     char *was = bd_connected_root(cat, from);

@@ -747,6 +747,16 @@ int bd_commit_bookkeeping(bd_catalog *cat, int64_t total)
     return rc;
 }
 
+int bd_txn_begin(bd_catalog *cat) { return sqlite3_get_autocommit(cat->db) && bd_exec(cat, "BEGIN") == 0; }
+
+int bd_txn_end(bd_catalog *cat, int began, int ok)
+{
+    if (!began) return 0;
+    if (ok && bd_exec(cat, "COMMIT") == 0) return 0;
+    if (!sqlite3_get_autocommit(cat->db)) bd_exec(cat, "ROLLBACK");
+    return ok ? -1 : 0;
+}
+
 bd_status bd_catalog_try(bd_catalog *cat)
 {
     return bd_exec(cat, "BEGIN") == 0 ? BD_OK : bd_fail_db(cat, "try a change");

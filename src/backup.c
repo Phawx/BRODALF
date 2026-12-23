@@ -3570,9 +3570,14 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
             if (bd_catalog_check_sound(cat) != BD_OK) stats[k].catalog_damaged = 1;
         }
         /* What the drive refused, kept with it for status, drives and need,
-         * or cleared once a write there worked (critique 0.23.0, U62, U160). */
-        if (stats[k].files_copied > 0 || !stats[k].catalog_copy_failed) stats[k].drive_read_only = 0;
-        else if (stats[k].catalog_copy_errno == EROFS || stats[k].catalog_copy_errno == EACCES ||
+         * or cleared once a write there worked (critique 0.23.0, U62, U160).
+         * With no new copy of the database due, nothing was written there
+         * that would show the files it refused to be another trouble. */
+        if (stats[k].files_copied > 0 || (!stats[k].catalog_copy_failed && (cat->copy_put || !stats[k].files_failed)))
+            stats[k].drive_read_only = 0;
+        else if (!stats[k].catalog_copy_failed) {
+            /* As the copying found it. */
+        } else if (stats[k].catalog_copy_errno == EROFS || stats[k].catalog_copy_errno == EACCES ||
                  stats[k].catalog_copy_errno == EPERM)
             stats[k].drive_read_only = stats[k].catalog_copy_errno;
         if (!stats[k].database_not_saved || stats[k].files_copied > 0)
@@ -3884,11 +3889,13 @@ bd_status bd_mass_change_accept(bd_catalog *cat)
     snprintf(now, sizeof(now), "%lld", (long long)at);
     /* The deletions known now are part of it, for every drive (critique
      * 0.26.0, 11). */
-    if (bd_exec(cat, "UPDATE versions SET held_ms=NULL WHERE held_ms IS NOT NULL;"
-                     "UPDATE nodes SET gone_held_ms=NULL WHERE gone_held_ms IS NOT NULL") != 0 ||
-        bd_setting_set(cat, "deletions_accepted_ms", now) != 0)
-        return bd_fail_db(cat, "accept the files changed at once");
-    return BD_OK;
+    int txn = bd_txn_begin(cat);
+    int ok = bd_exec(cat, "UPDATE versions SET held_ms=NULL WHERE held_ms IS NOT NULL;"
+                          "UPDATE nodes SET gone_held_ms=NULL WHERE gone_held_ms IS NOT NULL") == 0 &&
+             bd_setting_set(cat, "deletions_accepted_ms", now) == 0;
+    bd_status s = ok ? BD_OK : bd_fail_db(cat, "accept the files changed at once");
+    if (bd_txn_end(cat, txn, ok) != 0) s = bd_fail_db(cat, "accept the files changed at once");
+    return s;
 }
 
 int64_t bd_media_free_now(bd_catalog *cat, int64_t media_id, int *current)

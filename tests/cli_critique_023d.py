@@ -100,6 +100,16 @@ def killed(what, at, *args, env=None, when="before", skip=0):
     return o, er
 
 
+def killed_at_flush(what, at, skip, *args, env=None):
+    """Killed once the file whose name ends with at was flushed skip+1 times:
+    what the database had then is what it has."""
+    e = dict(env or {})
+    e.update(LD_PRELOAD=KILL, KILL_AT_FLUSH=at, KILL_AT_FLUSH_SKIP=str(skip))
+    rc, o, er = run(*args, env=e)
+    if rc != -9:
+        bad("%s: not killed (exit %d)\n%s%s" % (what, rc, o, er))
+
+
 def write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as f:
@@ -152,7 +162,7 @@ if want("U37"):
     # The database's disk is full from the moment the file goes to the drive.
     full37 = {"LD_PRELOAD": FAIL, "FAIL_WRITE": ".brodalf-wal", "FAIL_WRITE_AFTER": "Owl/"}
     o, e = expect(1, "U37: backup, the save refused", "backup", c37, "Owl", "--scan", env=full37,
-                  err=["the disk is full", "back up again"], no_any="error report")
+                  err=["is on is full", "back up again"], no_any="error report")
     if reports() != before:
         bad("U37: an error report was saved for a full disk")
     o, e = expect(1, "U37: --json", "backup", c37, "Owl", "--scan", "--json", env=full37)
@@ -197,7 +207,7 @@ if want("U209"):
 if want("U36"):
     _, c36, (d36,) = new_db("u36", drives=("Moth",))
     write(os.path.join(WORK, "src-u36", "docs", "new.txt"), "new " * 500)
-    killed("U36: killed in the database copy", "*/catalog-r", "backup", c36, "Moth")
+    killed("U36: killed in the database copy", "*/catalog-r", "backup", c36, "Moth", "--scan")
     expect(None, "U36: status after", "status", c36, any_=["Putting a copy of the database on", "Moth",
                                                             "Back up to it again"])
 
@@ -205,7 +215,7 @@ if want("U36"):
 if want("U39"):
     _, c39, (d39,) = new_db("u39", drives=("Gnat",))
     write(os.path.join(WORK, "src-u39", "docs", "new.txt"), "new " * 500)
-    killed("U39: killed before the first copy is recorded", "*new.txt", "backup", c39, "Gnat", when="after")
+    killed("U39: killed before the first copy is recorded", "*new.txt", "backup", c39, "Gnat", "--scan", when="after")
     o, e = expect(None, "U39: status after", "status", c39, any_="finds the copies already there",
                   no_any="brodalf-cli verify")
 
@@ -240,7 +250,7 @@ elif want("U160") or want("U62"):
     ro = failing("*/u160-Kite/", "EROFS")
     before = reports()
     expect(2, "U160: backup to a read-only drive", "backup", c160, "Kite", env=ro,
-           out=["it is read-only", "The database on this PC is fine"], no_any="error report")
+           out=["nothing could be written to the drive: it is read-only", "Make it writable"], no_any="error report")
     o, e = expect(2, "U160: need", "need", c160, out="read-only at its last backup", no_out="room for all of it")
     expect(0, "U160: status", "status", c160, "Kite", out="read-only at its last backup")
     expect(0, "U160: drives", "drives", c160, out="read-only at its last backup")
@@ -302,23 +312,23 @@ if want("U221"):
 if want("U222"):
     src222, c222, (d222,) = new_db("u222", drives=("Lark",))
     small = {"BRODALF_TEST_FREE": "1048576"}
-    killed("U222: drive-test write killed", os.path.basename(c222), "drive-test", c222, "Lark", "write", "--yes", "--anyway",
-           env=small, skip=1)
+    log222 = os.path.basename(c222) + "-wal"
+    killed_at_flush("U222: drive-test write killed", log222, 7, "drive-test", c222, "Lark", "write", "--yes", "--anyway",
+                    env=small)
     expect(None, "U222: status names the cut test", "status", c222, any_="cut short")
     expect(None, "U222: drive-test read", "drive-test", c222, "Lark", "read", env=small)
     expect(None, "U222: status after the read", "status", c222, no_any="cut short")
-    # Killed with its test data written (its second save: the test cut before
-    # was forgotten and tidied up by the status above): read back finds it gone.
-    killed("U222: drive-test write killed again", os.path.basename(c222), "drive-test", c222, "Lark", "write", "--yes",
-           "--anyway", env=small, skip=1, when="after")
+    # Killed with its test data written: read back finds it gone.
+    killed_at_flush("U222: drive-test write killed again", log222, 8, "drive-test", c222, "Lark", "write", "--yes",
+                    "--anyway", env=small)
     for t in glob.glob(os.path.join(d222, "BRODALF", "*-drive-test")):
         shutil.rmtree(t)
     expect(None, "U222: status names the cut test again", "status", c222, any_="cut short")
     expect(2, "U222: drive-test read, data gone", "drive-test", c222, "Lark", "read", env=small, out="forgotten")
     expect(None, "U222: status after that read", "status", c222, no_any="cut short")
-    # new, killed at its second save: an empty database the rerun names.
+    # new, killed before its folders are in it: an empty database the rerun names.
     n222 = os.path.join(WORK, "u222-new.brodalf")
-    killed("U222: new killed", os.path.basename(n222), "new", n222, src222, skip=1)
+    killed_at_flush("U222: new killed", os.path.basename(n222) + "-wal", 1, "new", n222, src222)
     if os.path.exists(n222):
         expect(1, "U222: new again", "new", n222, src222, err=["no folder to back up", "brodalf-cli add"],
                no_err="already exists")
@@ -391,7 +401,7 @@ def u78(tag, parallel, b_has_files):
     expect(0, tag + ": scan", "scan", c)
     if not b_has_files:
         expect(None, tag + ": back up B alone", "backup", c, "B")
-    at = (tag + "-B/BRODALF&brodalf-tmp") if b_has_files else (tag + "-B/BRODALF&catalog-r")
+    at = (tag + "-B/BRODALF&brodalf-tmp") if b_has_files else (tag + "-B/BRODALF&catalog-r&brodalf-tmp")
     args = ["backup", c, "A", "B"] + (["--parallel"] if parallel else [])
     o, e = expect(2, tag + ": backup, B goes away", *args, env={"LD_PRELOAD": FAIL, "GONE_AT_OPEN": at, "GONE_DIR": db_},
                   no_any="error report")

@@ -676,7 +676,7 @@ if want("65"):
     c = [os.path.join(d, f) for d, _, fs in os.walk(ds["Usb"]) for f in fs if f == "f001.txt"][0]
     with open(c, "r+b") as f:
         f.write(b"ZZZ")
-    expect(2, "65: a damaged copy", "restore", db, out + "b", any_=["2 restored", "was not saved in the database"])
+    expect(2, "65: a damaged copy", "restore", db, out + "b", any_=["2 restored", "will not be kept in the database"])
     SPACE.pop(b)
 
 

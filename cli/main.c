@@ -9297,6 +9297,11 @@ static void print_backup_result(bd_catalog *cat, const char *label, int64_t medi
                "back up to it again\n",
                label ? "\"" : "the drive", label ? label : "", label ? "\"" : "",
                bs->catalog_copy_errno == EROFS ? "it is read-only" : "there is no permission to write there");
+    else if (bs->drive_read_only)
+        printf("nothing could be written to %s%s%s: %s. Make it writable (a write-protect switch, or the disk's settings), then "
+               "back up to it again\n",
+               label ? "\"" : "the drive", label ? label : "", label ? "\"" : "",
+               bs->drive_read_only == EROFS ? "it is read-only" : "there is no permission to write there");
     else if (bs->catalog_copy_failed)
         printf("the database could not be copied to the drive, so no copy of it there knows what this backup copied: "
                "back up to it again to put one there\n");

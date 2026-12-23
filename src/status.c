@@ -168,8 +168,9 @@ static bd_status media_status(bd_catalog *cat, int64_t media_id, int counts, bd_
     if (out->list_missing_rev > 0) {
         char *root = bd_connected_root(cat, media_id);
         char *dir = root ? bd_media_catalog_dir(cat, root) : NULL;
-        char name[64];
-        snprintf(name, sizeof(name), "newest-copies-r%08lld.txt", (long long)out->list_missing_rev);
+        char name[64], tag[9];
+        bd_line_tag(cat, tag);
+        snprintf(name, sizeof(name), "newest-copies-r%08lld-%s.txt", (long long)out->list_missing_rev, tag);
         char *p = dir ? bd_path_join(dir, name) : NULL;
         bd_stat_t st;
         if (p && bd_stat(p, &st) == 0 && st.is_file && st.size > 0) out->list_missing_rev = 0;

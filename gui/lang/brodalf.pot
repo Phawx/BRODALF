@@ -3217,6 +3217,11 @@ msgstr ""
 
 #, c-format
 msgid ""
+"%ls: nothing could be written to it (it is read-only, or gives no permission). Make it writable, then back up to it again."
+msgstr ""
+
+#, c-format
+msgid ""
 "%ls: the list of where each file's newest copy is could not be written to it, so the list there misses this backup. Back up to it again to put one there."
 msgstr ""
 
@@ -3706,6 +3711,10 @@ msgstr ""
 
 msgid ""
 " The database could not be copied to the drive, so no copy of it there knows what this backup copied: back up to it again to put one there."
+msgstr ""
+
+msgid ""
+" Nothing could be written to the drive (it is read-only, or gives no permission). Make it writable, then back up to it again."
 msgstr ""
 
 msgid ""

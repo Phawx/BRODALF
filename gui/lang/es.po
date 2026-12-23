@@ -3671,6 +3671,12 @@ msgstr ""
 
 #, c-format
 msgid ""
+"%ls: nothing could be written to it (it is read-only, or gives no permission). Make it writable, then back up to it again."
+msgstr ""
+"%ls: no se pudo escribir nada en ella (es de solo lectura, o no da permiso). Haz que se pueda escribir en ella y vuelve a hacer la copia de seguridad en ella."
+
+#, c-format
+msgid ""
 "%ls: the list of where each file's newest copy is could not be written to it, so the list there misses this backup. Back up to it again to put one there."
 msgstr ""
 "%ls: no se ha podido escribir en ella la lista de dónde está la copia más reciente de cada archivo, así que a la lista que hay allí le falta esta copia de seguridad. Vuelve a hacer una copia de seguridad en ella para poner una allí."
@@ -4252,6 +4258,11 @@ msgid ""
 " The database could not be copied to the drive, so no copy of it there knows what this backup copied: back up to it again to put one there."
 msgstr ""
 " No se ha podido copiar la base de datos a la unidad, así que ninguna copia que haya allí sabe lo que copió esta copia de seguridad: vuelve a hacer una copia de seguridad en ella para poner una allí."
+
+msgid ""
+" Nothing could be written to the drive (it is read-only, or gives no permission). Make it writable, then back up to it again."
+msgstr ""
+" No se pudo escribir nada en la unidad (es de solo lectura, o no da permiso). Haz que se pueda escribir en ella y vuelve a hacer la copia de seguridad en ella."
 
 msgid ""
 " The list of where each file's newest copy is could not be written to the drive, so the list there misses this backup: back up to it again to put one there."

@@ -1380,9 +1380,11 @@ bd_status bd_skip_list_set(bd_catalog *cat, const char *patterns)
      * default so far (bd_skip_list_upgrade). */
     char v[16];
     snprintf(v, sizeof(v), "%d", SKIP_DEFAULTS_VERSION);
-    return bd_setting_set(cat, "skip_list", patterns) == 0 && bd_setting_set(cat, "skip_list_defaults", v) == 0
-               ? BD_OK
-               : bd_fail_db(cat, "save the skip list");
+    int txn = bd_txn_begin(cat);
+    int ok = bd_setting_set(cat, "skip_list", patterns) == 0 && bd_setting_set(cat, "skip_list_defaults", v) == 0;
+    bd_status s = ok ? BD_OK : bd_fail_db(cat, "save the skip list");
+    if (bd_txn_end(cat, txn, ok) != 0) s = bd_fail_db(cat, "save the skip list");
+    return s;
 }
 
 /* under: for a line "/Folder/ ** /name" (written without the spaces), the

@@ -7133,6 +7133,10 @@ static bd_status run_backup_many(job *j)
                 swprintf(line, 700, T(L"%ls: the database could not be copied to it, so no copy of it there knows what this backup copied. "
                                       L"Back up to it again to put one there."), name);
             post_text(WM_APP_LOG, line);
+        } else if (bs[i].drive_read_only) {
+            swprintf(line, 700, T(L"%ls: nothing could be written to it (it is read-only, or gives no permission). Make it writable, then "
+                                  L"back up to it again."), name);
+            post_text(WM_APP_LOG, line);
         }
         if (bs[i].newest_list_failed) {
             swprintf(line, 700, T(L"%ls: the list of where each file's newest copy is could not be written to it, so the list there "
@@ -7791,6 +7795,9 @@ static DWORD WINAPI worker(LPVOID arg)
             else if (bs.catalog_copy_failed)
                 say(j, T(L" The database could not be copied to the drive, so no copy of it there knows what this backup copied: "
                          L"back up to it again to put one there."));
+            else if (bs.drive_read_only)
+                say(j, T(L" Nothing could be written to the drive (it is read-only, or gives no permission). Make it writable, then "
+                         L"back up to it again."));
             if (bs.newest_list_failed)
                 say(j, T(L" The list of where each file's newest copy is could not be written to the drive, so the list there "
                          L"misses this backup: back up to it again to put one there."));

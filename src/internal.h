@@ -49,6 +49,7 @@ struct bd_catalog {
     /* The last bd_catalog_copy_to_media failed before it wrote anything to
      * the drive: the database on this PC could not be written. */
     int copy_not_saved;
+    int copy_put; /* the last bd_catalog_copy_to_media wrote one: none was due, or it failed, else */
     struct bd_put_result *put; /* dbcopy.c: copies written, their lists not yet */
     int n_put;
     /* What the views worked out, kept while nothing changes (pass.c), and
@@ -993,6 +994,12 @@ char *bd_media_catalog_dir(const bd_catalog *cat, const char *root);
 char *bd_connected_root(bd_catalog *cat, int64_t media_id);
 
 int bd_exec(bd_catalog *cat, const char *sql);
+/* Several changes that count only together (each commit is in the file at
+ * once): bd_txn_begin gives 1 when it began a transaction, 0 inside one or
+ * when it cannot; bd_txn_end ends that one, kept when ok. 0, or -1 when it
+ * could not be kept (nothing of it is). */
+int bd_txn_begin(bd_catalog *cat);
+int bd_txn_end(bd_catalog *cat, int began, int ok);
 
 /* Record a drive's space (media.total_bytes/free_bytes) and log it in
  * space_log with what was happening ("plugged in", "before backup"...). */

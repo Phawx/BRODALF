@@ -677,16 +677,25 @@ typedef struct {
     char *staged;
     FILE *f;
     bd_status s;
+    int why; /* what the drive's disk refused: ENOSPC, EROFS, ...; 0 something else */
     char err[sizeof(((bd_catalog *)0)->err)];
 } putting;
 
 static void put_fails(bd_catalog *cat, putting *p, bd_status s)
 {
     p->s = s;
+    p->why = cat->fail_errno;
     p->done = 1;
     snprintf(p->err, sizeof(p->err), "%s", cat->err);
     if (p->f) fclose(p->f);
     p->f = NULL;
+}
+
+/* The same, of what the drive's store said, with errno as it left it. */
+static void put_fails_store(bd_catalog *cat, putting *p, int e)
+{
+    put_fails(cat, p, bd_fail(cat, BD_ERR_IO, "cannot copy the database: %s", p->store->err));
+    p->why = bd_io_on_disk(e) ? e : 0;
 }
 
 /* The name on the drive, and a temp name beside it to write to. */
@@ -713,7 +722,9 @@ static void put_begin(bd_catalog *cat, putting *p, const bd_dbheader *h)
         return;
     }
     snprintf(p->tmp, sizeof(p->tmp), "%s" BD_TMP_MARKER, p->rel);
+    errno = 0;
     p->staged = there < 0 ? NULL : p->store->ops->staging_path(p->store, p->tmp);
+    int refused = p->staged ? 0 : errno;
     /* On a drive that needs a check (bd_needs_check) a temp file left there
      * stays as it is: the copy is written under the next free temp name. */
     int check = bd_media_needs_check(cat, p->media_id) == 1;
@@ -725,7 +736,7 @@ static void put_begin(bd_catalog *cat, putting *p, const bd_dbheader *h)
         p->staged = p->store->ops->staging_path(p->store, p->tmp);
     }
     if (!p->staged) {
-        put_fails(cat, p, bd_fail(cat, BD_ERR_IO, "cannot copy the database: %s", p->store->err));
+        put_fails_store(cat, p, refused);
         return;
     }
     p->f = check ? bd_fopen_new(p->staged) : bd_fopen(p->staged, "wb");
@@ -769,10 +780,10 @@ static void put_end(bd_catalog *cat, putting *p)
         p->f = NULL;
         if (e) put_fails(cat, p, bd_fail_io(cat, BD_ERR_IO, e, "cannot flush %s to disk", p->staged));
     }
-    if (!p->done && p->store->ops->upload(p->store, p->staged, p->tmp, &st) != 0)
-        put_fails(cat, p, bd_fail(cat, BD_ERR_IO, "cannot copy the database: %s", p->store->err));
-    if (!p->done && p->store->ops->move(p->store, p->tmp, p->rel, 0) != 0)
-        put_fails(cat, p, bd_fail(cat, BD_ERR_IO, "cannot copy the database: %s", p->store->err));
+    errno = 0;
+    if (!p->done && p->store->ops->upload(p->store, p->staged, p->tmp, &st) != 0) put_fails_store(cat, p, errno);
+    errno = 0;
+    if (!p->done && p->store->ops->move(p->store, p->tmp, p->rel, 0) != 0) put_fails_store(cat, p, errno);
     if (p->done && p->s != BD_OK && p->staged) {
         p->store->ops->remove(p->store, p->tmp);
         bd_remove(p->staged);
@@ -884,6 +895,7 @@ struct bd_put_result {
     int64_t media_id;
     char save_id[37], name[64];
     bd_status s;
+    int why;
     char err[sizeof(((bd_catalog *)0)->err)];
 };
 
@@ -948,6 +960,7 @@ void bd_catalog_copy_ahead(bd_catalog *cat, const int64_t *media_ids, int n)
                 struct bd_put_result *r = &cat->put[cat->n_put++];
                 r->media_id = p[i].media_id;
                 r->s = p[i].s;
+                r->why = p[i].why;
                 bd_catalog_save_id(cat, r->save_id, sizeof(r->save_id));
                 snprintf(r->name, sizeof(r->name), "%s", p[i].rel);
                 snprintf(r->err, sizeof(r->err), "%s", p[i].err);
@@ -965,6 +978,7 @@ bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
      * kept free on it is for, but not BRODALF's program: told before the
      * copy takes some of that space (critique 0.25.0, W12). */
     cat->app_no_room = app_no_room(cat, media_id);
+    cat->copy_put = 0;
     struct bd_put_result *r = result_of(cat, media_id);
     if (!r) {
         bd_status sv = bd_catalog_save(cat);
@@ -989,10 +1003,14 @@ bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
     char name[64] = "";
     if (r) {
         snprintf(name, sizeof(name), "%s", r->name);
-        if (s != BD_OK) bd_fail(cat, s, "%s", r->err);
+        if (s != BD_OK) {
+            bd_fail(cat, s, "%s", r->err);
+            cat->fail_errno = r->why;
+        }
         r->media_id = 0; /* taken */
     }
     int64_t mark = -media_id;
+    cat->copy_put = s == BD_OK;
     if (s == BD_OK) {
         /* From here on a cut leaves only its list behind (critique 0.24.0,
          * U206). */

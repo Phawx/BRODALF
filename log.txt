@@ -1,0 +1,166 @@
+$ brodalf-cli new C:/work/a.brodalf C:\work\code
+will back up C:\work\code
+created C:/work/a.brodalf (database 40640f7b-4416-4f6d-a9db-6e0a7b570ca5)
+scan it next:  brodalf-cli scan C:/work/a.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:/work/a.brodalf Z:\ Red
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/work/a.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli backup C:/work/a.brodalf Z:\ --scan
+  scanning C:\work\code
+scanned 6001 files in 601 folders: 6001 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 6001 copied (5 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  6001 of 6001 files, 5 bytes of 5 bytes, on "Red"; 6001 written, not read back yet
+backup 2: [....................]   0%  0 of 6001 files, 0 bytes of 5 bytes
+  # read back from the drive, + written but not read back yet: verify C:/work/a.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+RESTORE of 6,001 files, 6,000 of them empty: 35.7 s, exit 0 "Red" is plugged in at Z:\
+restoring into C:/back1 (the files go straight in, in their folders)
+restore: 6001 restored (5 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+
+RESTORE of 6,000 different files: 6.0 s, exit 0 gged in at Y:\
+restoring into C:/back2 (the files go straight in, in their folders)
+restore: 6000 restored (22 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+
+windows: [('C:/work/a.brodalf - BRODALF', 'BrodalfMain')]
+shot 1-open
+&File
+  &New database...	Ctrl+N
+  &Open database...	Ctrl+O
+  &Recover the database from a backup drive...
+  &Close database
+  Open the &last database when BRODALF starts
+     (grey)
+  Save a recovery sheet to &print...	Ctrl+P
+  &Export the file list (CSV)...
+     (grey)
+  E&xit	Alt+F4
+&View
+  &Files	Ctrl+1
+  &Next backup	Ctrl+2
+  L&ocal backups	Ctrl+3
+  &Starred files and extra places	Ctrl+4
+  &Encryption	Ctrl+5
+  Res&tore	Ctrl+6
+  Ne&xt tab	Ctrl+Tab
+  &Previous tab	Ctrl+Shift+Tab
+     (grey)
+  Sear&ch for a file or folder	Ctrl+F
+  Status of every &drive...
+  Files at ris&k, and which drive to plug in...
+  Lar&gest files...
+  Older &versions using the most space...
+  Deleted f&iles...
+  Da&maged files (found by the damage check)...
+  Files that were in &use at the last scan...
+  Files t&hat restores left alone...
+     (grey)
+  &Refresh
+     (grey)
+  &Appearance
+    Like Windows (its app mode, light or dark)
+    Light
+    Dark
+  &Language
+    Like Windows (its display language)
+    English
+    Deutsch
+    Español
+&Tools
+  &Add backup root...
+  S&can the backup roots for changes now	F5
+  C&heck files for damage: read every file again...
+  Change &where a backup root is...
+  
+  Back &up...	Ctrl+B
+  Back up to &every plugged-in drive
+  Chec&k a drive...
+  
+  &Restore what is selected...
+  Restore &deleted files...
+  
+  Set up an e&xternal or removable drive...
+  Add an extra &place for starred files...
+  S&tar or unstar what is selected
+  E&ncrypt what is selected, or stop...
+  Backup dr&ives and extra places
+    Red  - plugged in
+      Plugged in now at Z:\, 1.1 GB free   (grey)
+         (grey)
+      Back up to it now
+      Check every copy on it
+      Check copies not checked lately
+      Open in Explorer
+      Compress the copies on it...
+      Test the drive...
+         (grey)
+      Where it stands, name, where it is kept, hardware details...
+      Mark it lost or broken...
+       (grey)
+    Set up an external or removable drive...
+    Add an extra place for starred files...
+    Back up to every plugged-in drive
+    Drives...
+    Status of every drive...
+    Files at risk, and which drive to plug in...
+  
+  Stop the running &job	Esc   (grey)
+  
+  &Settings...
+&Help
+  Show the app &log
+  Show saved error &reports
+  What the file list &shows
+  How long &encrypting takes
+  &About BRODALF
+shot 2-pick
+[#32770] 'Choose where to put the restored files.'
+  id=0 DUIViewWndClassName enabled=True ''
+  id=0 DirectUIHWND enabled=True ''
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 NamespaceTreeControl enabled=True 'Namespace Tree Control'
+  id=100 SysTreeView32 enabled=True 'Navigation Pane'
+  id=0 CtrlNotifySink enabled=True ''
+  id=1121 SHELLDLL_DefView enabled=True 'ShellView'
+  id=0 DirectUIHWND enabled=True ''
+  id=0 FloatNotifySink enabled=True ''
+  id=0 Static enabled=True 'Folders inside keep their structure; nothing there is overwritten.'
+  id=1090 Static enabled=True 'Folder:'
+  id=1152 Edit enabled=True ''
+  id=1 Button enabled=True 'Choose this folder'
+  id=2 Button enabled=True 'Cancel'
+  id=-1 ScrollBar enabled=True ''
+  id=0 WorkerW enabled=True ''
+  id=40965 ReBarWindow32 enabled=True ''
+  id=0 TravelBand enabled=True ''
+  id=0 ToolbarWindow32 enabled=True 'Navigation buttons'
+  id=0 UpBand enabled=True ''
+  id=0 ToolbarWindow32 enabled=True 'Up band'
+  id=41477 Address Band Root enabled=True ''
+  id=0 msctls_progress32 enabled=True ''
+  id=0 Breadcrumb Parent enabled=True ''
+  id=1001 ToolbarWindow32 enabled=True 'Address: Documents'
+  id=0 ToolbarWindow32 enabled=True 'Address band'
+  id=0 SeparatorBand enabled=True ''
+  id=0 UniversalSearchBand enabled=True ''
+  id=0 Search Box enabled=True ''
+  id=0 SearchEditBoxWrapperClass enabled=True ''
+  id=0 DirectUIHWND enabled=True ''
+  id=0 SeparatorBand enabled=True ''
+shot 3-after-path
+0.0 s: window answers ['Choose where to put the restored files.', 'Choose where to put the restored files.']
+shot 4-at-3
+shot 4-at-8
+shot 4-at-20
+shot 4-at-60
+shot 4-at-120
+shot 5-end
+did not close by itself

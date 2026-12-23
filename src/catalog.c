@@ -455,6 +455,7 @@ static void close_db(bd_catalog *cat)
     if (cat->pf) bd_audit_end(cat);
     bd_memo_free(cat);
     bd_survey_forget(cat);
+    bd_queue_forget(cat);
     bd_facts_forget(cat);
     if (!cat->pf) return;
     bd_pf_report rep;

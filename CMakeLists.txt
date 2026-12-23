@@ -132,6 +132,7 @@ add_library(brodalf_core STATIC
     src/store_local.c
     src/marks.c
     src/disks.c
+    src/drivelook.c
     src/media.c
     src/names.c
     src/newest.c
@@ -827,6 +828,11 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r1_e2_drives
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r1_e2_drives.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r1-e2-drives)
+            # What a plugged-in drive really holds decides what counts:
+            # ransomware on it, copies gone; places are no identity.
+            add_test(NAME r2_g2_drives
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r2_g2_drives.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r2-g2-drives)
             add_test(NAME gui_text_026h
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_026h.py ${CMAKE_CURRENT_SOURCE_DIR})
             # The state of drives, scans and backup roots, in the command
@@ -869,6 +875,8 @@ if(BRODALF_BUILD_TESTS)
             # The window app's side of the fix check of 0.26.0 (4, 20, W5).
             add_test(NAME gui_text_026k
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_026k.py ${CMAKE_CURRENT_SOURCE_DIR})
+            add_test(NAME gui_text_r2_g2
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_r2_g2.py ${CMAKE_CURRENT_SOURCE_DIR})
             # The window app's side of group P of the 0.24.0 fix check.
             add_test(NAME gui_text_024p
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_024p.py ${CMAKE_CURRENT_SOURCE_DIR})

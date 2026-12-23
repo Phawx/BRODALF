@@ -346,13 +346,32 @@ int bd_root_locked(const char *root);
  * included), and renames over none: only files this same run made new. */
 extern int (*bd_test_volume_needs_check)(const char *path);
 int bd_needs_check(const char *path);
-/* A quick look, by names and sizes alone, at whether the copies recorded on
- * the plugged-in drive at root are still there: one from each top folder
- * and some others, a few dozen in all. When one of them is gone, or a copy
- * was found missing on it since every copy was last looked for, all of them
- * are looked for, and those gone (or of another size) are marked so, as a
- * check marks them. For a drive just connected, and before a backup. */
+/* ---- drivelook.c: what a drive really holds of the copies recorded on it */
+
+/* What was found of a drive's copies on a disk. */
+typedef bd_drive_found bd_copies_found;
+/* Looked at the plugged-in drive at root: a few dozen of its copies by name
+ * and size, a few small ones read through. When one is not as it was
+ * written, or a copy was found missing since every copy was last looked for,
+ * all of them are looked for by name and size, and those that are not right
+ * are marked so, as a check marks them. When other files stand where they
+ * were, or other contents, as ransomware leaves them, the drive is
+ * BD_STAND_HIT. For a drive just connected (_connected: also whether it is
+ * an older copy of itself), and before a backup. */
 void bd_media_look_copies(bd_catalog *cat, int64_t media_id, const char *root, bd_log_fn log, void *log_ctx);
+void bd_media_look_connected(bd_catalog *cat, int64_t media_id, const char *root, bd_log_fn log, void *log_ctx);
+/* The same quick look at any disk, which changes nothing; what it comes to:
+ * replaced as ransomware does; none of them left. */
+void bd_media_find_copies(bd_catalog *cat, int64_t media_id, const char *root, bd_copies_found *out);
+int bd_looks_replaced(const bd_copies_found *f);
+int bd_none_left(const bd_copies_found *f);
+/* rel is there, of the size it was written with; dir ends in a slash. */
+int bd_copy_there(const char *dir, const char *rel, int64_t stored_size);
+/* media.c's, for drivelook.c. */
+int bd_look_due(bd_catalog *cat, int64_t media_id);
+void bd_look_due_set(bd_catalog *cat, int64_t media_id, int due);
+void bd_note_older_disk(bd_catalog *cat, int64_t media_id, const char *root, bd_log_fn log, void *log_ctx);
+int bd_wiped_disk_is(bd_catalog *cat, int64_t media_id, const char *root);
 /* Remove a leftover of Brodalf's own found on the disk (a file an earlier
  * run left, not one this run made): 0 removed, 1 kept as its volume needs a
  * check (bd_needs_check), -1 failed (as bd_remove, also when not there). */
@@ -860,6 +879,8 @@ typedef struct {
 typedef struct {
     bd_copy_mark *v;
     size_t n, cap;
+    const char *unnamed; /* the copies are on the disk at this root, whose drive ID file is gone: it is there while
+                          * BRODALF's folder is. NULL: on drives plugged in as usual */
 } bd_copy_marks;
 /* 0, or -1 when out of memory. */
 int bd_copy_marks_add(bd_copy_marks *m, int64_t copy_id, int64_t media_id, int bad, int read_back);

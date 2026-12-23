@@ -97,10 +97,10 @@ if not 0 <= card.find("d->uncounted == 5") < card.find('T(L"Not plugged in")'):
 has(body("count_note"), "d->uncounted == 5", "count_note", "20")
 has(body("count_note"), "d->maybe_wiped", "count_note", "20")
 has(body("header_next"), "case NEXT_WIPED:", "header_next", "20")
-translated("Its copies do not count: its disk was found without its BRODALF folder", "20")
-translated("Where it was last seen, there is no BRODALF folder now", "20")
+translated("Its copies do not count: its disk was found without them", "20")
+translated("Where it was last seen, its copies are gone", "20")
 translated("Looks wiped", "20")
-translated("%ls looks wiped: its disk is there, but without its BRODALF folder", "20")
+translated("%ls looks wiped: its disk is there, but its copies are gone from it", "20")
 translated("Set it up again...", "20")
 
 # ---- W5 ---------------------------------------------------------------------------------------------

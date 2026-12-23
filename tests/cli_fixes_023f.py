@@ -419,7 +419,7 @@ if want("U72"):
             f.write(b"XXXX")
         out = os.path.join(base, "out")
         expect(None, "U72: restore", "restore", cat, out, "--drive", "Red",
-               any_="an older version of")
+               any_="older version")
         o, e = expect(None, "U72: restore again", "restore", cat, out, "--drive", "Red")
         if read(os.path.join(out, "a.txt")) != "version one":
             bad("U72: the second restore did not give version one\n" + o + e)

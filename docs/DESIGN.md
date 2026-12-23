@@ -707,9 +707,17 @@ deleted, and the setup goes on as for a disk with none.
 
 Setting up a drive refuses a folder that is a backup root, is inside one
 or holds one (`bd_drive_root_check`, active roots only): its copies would
-be lost with the files they back up, and every scan would find them. An
-extra place is not checked this way, since a synced folder may well sit
-inside a backup root such as the home folder. On the command line,
+be lost with the files they back up, and every scan would find them. Adding
+a backup root refuses the same three seen from the other side
+(`bd_root_drive_check`). An extra place may sit inside a backup root such
+as the home folder, set up before the root or after it (a scan leaves its
+copies out), but no root sits inside an extra place. A path is where a disk
+was last, not which disk it is: the drives (`bd_media_is_there`: plugged
+in, or its ID file or its own disk at that place) and the roots
+(`bd_source_is_there`: its disk is the one there, or a file of it is) are
+only weighed against the new one when they are there now. A root whose path
+lies in the path of a root on a disk that is away is refused with that
+said, as two roots never nest. On the command line,
 `drive` on a folder whose ID file already reads as a drive of this
 catalog (`bd_media_at`) says it already is that drive and that there is
 nothing to do, or names the drive and how to rename it when another name
@@ -761,7 +769,9 @@ while the drive is plugged in elsewhere with its ID file
 (`BD_ERR_EXISTS`: the disk is another one, a copy). A disk whose serial
 number is not the drive's is told when its hardware is read, as when a
 drive is plugged in: its copies stop counting until a check of every
-copy on it. A disk with this catalog's folder, copies of the catalog in
+copy on it. With none of the drive's copies on the disk as they were
+written it is refused too, as `--wiped` is with some of them there, and
+each says that the other is the way. A disk with this catalog's folder, copies of the catalog in
 it (as every backup leaves) and no ID file is not set up as a new drive
 unasked, as its copies would then count twice: the command line says to
 give `--same NAME` or `--new`. One whose folder holds no copy of the
@@ -809,6 +819,48 @@ ID and the disk's `diskseq`); Windows has no such number, so nothing is said
 there. The free space is
 read again after each step, so what the test files took is not taken for
 the drive being full.
+
+### What a drive still holds
+
+What is found on a disk decides what counts, not that BRODALF's folder is
+there. One look does it (`src/drivelook.c`), as a drive is connected and
+due for it (`bd_look_due`), before each backup to it, and for a disk with
+this catalog's folder and no ID file that reads:
+
+1. A sample of up to 64 copies the catalog has as good, one from each of up
+   to 40 folders and the others spread, by name and size.
+2. Eight small ones of them (16 MB at most each) read through against their
+   checksum, for a second at most, so contents written over at the same
+   size show; when one is wrong, up to 48 more for 4 seconds. An encrypted
+   copy without the key is only looked at for its header.
+3. When any of these is not right, every copy by name and size. Those gone
+   are marked `missing`, those of another size or wrong contents `bad`, in
+   one savepoint; not when the drive went away meanwhile.
+4. Files nobody recorded in the folders of the copies that are gone.
+
+With at least 3 copies replaced (gone with unknown files beside them, or
+longer than they were) that are 20 or a tenth of all, or at least 3 of the
+ones read wrong and a tenth of those, it looks hit by ransomware
+(`bd_looks_replaced`): `BD_STAND_HIT`. Shorter copies and zeros are not
+that: a disk pulled out while it was written leaves those. A drive that
+stands so counts for nothing (`uncounted` 6) and nothing is written to it:
+no backup (`bd_backup_many` leaves it out and goes on; `went` is
+`BD_DRIVE_HIT`), no copy of the catalog, no test data. A check of every copy
+clears it, as does setting it up again as wiped. It is said before a doubt
+about the drive's identity, since replaced files are no older image.
+
+The newest copy of the catalog on the drive is looked at with them: gone, or
+not a catalog any more, `media_catalog.revision` is emptied, so the next
+backup writes one though nothing else is new.
+
+A disk with the folder and no ID file (`bd_media_unnamed`) is told by its own
+numbers, then by the copies on it, then by its place; `known` when the disk
+says so itself or no other drive has a copy on it. With none of its copies
+right the drive stands as wiped (`bd_media_note_unnamed`), and hit too when
+other files are in their place; with some left, those that are not right
+are marked. The command line and the window offer only the way on that is
+true: `--wiped` or "set it up again" with none left, `--same` with some, and
+a check after it when it was hit.
 
 ## Layout on a drive
 
@@ -1762,7 +1814,8 @@ it does not change how places are counted. How a drive stands is one number,
 `src/disks.h`): lost, broken, looks wiped, its ID on two disks at once (the
 first one it was on stays in `doubt_other` and stays the one used while both
 are plugged in), on another disk than before, an older copy of itself,
-failing, failed the drive test, maybe wiped (which counts). Only
+failing, failed the drive test, hit by ransomware, maybe wiped (which
+counts). Only
 `src/disks.c` says what they mean: `bd_drive_counts` in C, and for SQL the
 functions `drive_counts`, `drive_gone`, `drive_uncounted`, `drive_doubt`,
 `drive_lost_why`, `drive_wiped` over it. `BD_SQL_COUNTS` and
@@ -1778,7 +1831,8 @@ drive is read again (`bd_media_look_all`) before and after every job, at
 the end of a scan, when the window is activated and once a minute while it
 is in front, never from the list of what was plugged in; a drive that is
 not itself any more is disconnected and, where its disk is still there,
-noted as wiped (`bd_media_note_wiped`). A job that loses a drive asks the
+noted as wiped (`bd_media_note_wiped`: no folder of this catalog, or one
+with none of the drive's copies). A job that loses a drive asks the
 same (`bd_media_look`, `bd_fail_drive_gone`), so it says "looks wiped" and
 "set it up again", not "plug it in again", when the drive was formatted.
 The window also looks at its drives as soon as a running job says that one
@@ -1961,7 +2015,9 @@ copies on an encrypted drive.
 - `bd_media_opens_with_earlier`: whether what is encrypted on a drive opens
   only with an earlier passphrase, by the key block in its newest catalog
   copy, as read there or as noted when it was put there. Nothing marks it, so a change cut short or refused by a
-  drive shows too. `bd_media_status` carries it to every view of a drive.
+  drive shows too. `bd_media_status` carries it to every view of a drive,
+  and the same of the recovery key (`opens_with_old_key`): until its next
+  backup the sheet from before is needed for that drive.
 - A new passphrase or recovery key writes only the two key blocks, in one
   header that counts whole or not at all; when it cannot be written, the
   earlier ones still hold, in the file and in memory. Before a new recovery

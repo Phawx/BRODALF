@@ -948,7 +948,7 @@ void bd_catalog_copy_ahead(bd_catalog *cat, const int64_t *media_ids, int n)
     int m = 0;
     bd_catalog_save(cat);
     for (int i = 0; i < n && m < AT_ONCE; i++)
-        if (!up_to_date(cat, media_ids[i])) p[m++].media_id = media_ids[i];
+        if (!bd_media_hit(cat, media_ids[i]) && !up_to_date(cat, media_ids[i])) p[m++].media_id = media_ids[i];
     if (m) {
         /* A new save, so that the copies hold what was noted since the last
          * one too, and never two copies of one save. */
@@ -974,6 +974,12 @@ void bd_catalog_copy_ahead(bd_catalog *cat, const int64_t *media_ids, int n)
 
 bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
 {
+    if (bd_media_hit(cat, media_id)) {
+        char *label = bd_media_label_of(cat, media_id);
+        bd_status hs = bd_fail(cat, BD_ERR_INVALID, "\"%s\" looks hit by ransomware, so the database was not copied to it", label ? label : "?");
+        free(label);
+        return hs;
+    }
     /* A drive where nothing fits gets the database's copy, which the space
      * kept free on it is for, but not BRODALF's program: told before the
      * copy takes some of that space (critique 0.25.0, W12). */

@@ -570,7 +570,7 @@ static void test_damaged_id_file(void)
     /* Not as wiped while its copies are still there (critique 0.23.0,
      * U225): as the drive it was, with its copies. */
     CHECK(bd_media_erased(cat, drive, at("id/drive")) == BD_ERR_EXISTS);
-    CHECK(strstr(bd_catalog_error(cat), "still holds the copies") != NULL);
+    CHECK(strstr(bd_catalog_error(cat), "still holds copies of") != NULL);
     CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies WHERE state='ok'") == 1);
     REQUIRE_OK(bd_media_id_rewrite(cat, drive, at("id/drive")), cat);
     CHECK(bd_media_id_damaged(cat, at("id/drive")) == 0);

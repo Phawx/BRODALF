@@ -154,7 +154,7 @@ has(head, "verdict_also(f, said,", "header_refresh", "i10")
 translated("Also: ", "i10")
 
 # ---- j ----------------------------------------------------------------------------------------------
-has(main, "sel_wiped = d->uncounted == 5;", "Next backup", "j")
+has(main, "sel_wiped = d->uncounted == 5 || d->hit;", "Next backup", "j")
 if "if (wiped) {\n            } else if (o->held) {" not in main:
     bad("j: Next backup goes on about copies on a wiped drive")
 has(body("table_changed"), "also brings back changed and deleted files that only your other drives hold", "table_changed", "j")

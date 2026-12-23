@@ -724,7 +724,8 @@ list extra places on a row of their own, apart from the drives plugged in.
 
 A scan leaves out BRODALF's own copies when an extra place sits inside a
 backup root (a Dropbox folder in your home folder, say), so they are not
-backed up again as new files.
+backed up again as new files. Which of the two you set up first makes no
+difference.
 
 ### Full copies and files at risk
 
@@ -855,7 +856,9 @@ number or size other than the drive's as last read, for `--same` its
 volume's serial number too, or the disk of another drive (its serial
 numbers, or the copy of the database last put on that drive). Those are
 refused, `--yes` or not, with what differs; a drive last seen at another
-folder is only said. Once a drive is set up again, an older ID file of it
+folder is only said. Which of the two it is, is not left to you to know:
+with none of its copies left on the disk as they were written, only
+"wiped" is offered, and with some left only "with its copies". Once a drive is set up again, an older ID file of it
 (on the disk it was on before, or on a copy of it) is never taken for it,
 and its copies are not counted again. In the window app the wiped question
 comes before the name, with the drive last seen at that folder as the
@@ -873,11 +876,36 @@ the database on it is from before them, is an older copy of itself (a clone,
 or an older image put back): its copies stop counting until a check has read
 every one of them.
 
+A drive letter or folder is only where a disk was last, never which disk
+it is. When a camera card gets the letter your backup drive had, a folder on
+it can be a backup root, and a new drive that gets the letter of a backup
+root's disk can be set up as a backup drive; BRODALF compares the disks.
+
 When a drive is plugged in, and before each backup to it, BRODALF looks
-whether its copies are still there, by name and size: one from each folder
-near the top and a few dozen others. When one is gone, it looks for all of
-them, says how many are gone, and they stop counting; the next backup to
-that drive copies those files again.
+whether its copies are still there as they were written: a few dozen of
+them by name and size, and a few small ones read through, for a second at
+most. When one is not right, it looks at all of them by name and size, says
+how many are gone or have another size, and they stop counting; the next
+backup to that drive copies those files again. The newest copy of the
+database on the drive is looked at too: when it is gone or was written over,
+BRODALF says so, and a backup puts a new one there.
+
+A drive on which many copies were encrypted, renamed or replaced by other
+files **looks hit by ransomware**. Nothing on it counts any more, and
+BRODALF writes nothing to it: a backup to every drive leaves it out and
+goes on to the others. The window says so in a message as the drive is
+plugged in, and in red above the tabs; `need`, `status`, `drives` and
+`backup` name it (`need` and `backup` end with exit code 2). Then:
+
+1. Unplug the drive at once, and plug in none of your other backup drives
+   until the PC is clean: what encrypted this one may still be running.
+2. Once the PC is clean, plug the drive in and check every copy on it
+   (**Check every copy**; `check family.brodalf E:\`). The copies that are
+   whole count again, and the next backup writes the others again, beside
+   what is there now.
+3. When its ID file is gone too, set it up again first (**Set it up
+   again...**; the command line gives the command): as that drive with the
+   copies it has left, or, with none left, as wiped.
 
 A drive copied to another disk (cloned) has the same drive ID on both. With
 both plugged in, or when the drive turns up on another disk than before,
@@ -898,13 +926,15 @@ After a wiped drive is set up again, its next backup writes each file's
 current version at its own plain path again; an older version whose copy
 went with the wipe is listed at its `.versions` name, still missing.
 Nothing on the drive is overwritten. On the command line, a folder where a
-drive was last seen but that holds no BRODALF folder of this database (a
+drive was last seen but that holds none of its copies (a
 wiped or reformatted drive) says which drive that was and gives the
 `drive ... --wiped "NAME"` command, and so does the refusal of a name that
 another drive has, and a drive named by its name whose last folder is
 there with no drive ID of this database.
 A drive whose own disk is found so, by its serial number, its partition
-table's ID, or its size with its volume's serial number, **looks wiped**:
+table's ID, or its size with its volume's serial number, without its
+BRODALF folder or with the folder and none of its copies in it, **looks
+wiped**:
 its copies stop counting, the window offers **Set it up again...**, and
 `need`, `at-risk`, `status`, `drives` and `backup --plugged` name it with
 the command. It ends `need`, `at-risk` and `backup --plugged` with 2 only

@@ -61,14 +61,16 @@ int bd_disk_last(bd_catalog *cat, int64_t media_id, bd_disk_ident *out);
 enum {
     BD_STAND_LOST = 1,        /* marked lost ... */
     BD_STAND_BROKEN = 2,      /* ... or broken (media.retired_ms: when) */
-    BD_STAND_WIPED = 4,       /* its disk was found without its BRODALF folder (wiped_ms: when) */
+    BD_STAND_WIPED = 4,       /* its disk was found without its copies: no BRODALF folder, or none of them in it (wiped_ms: when) */
     BD_STAND_TWICE = 8,       /* its ID is on two disks at once (doubt_root, doubt_other) */
     BD_STAND_OTHER_DISK = 16, /* it turned up on another disk than before */
     BD_STAND_OLDER = 32,      /* files copied to it last are not on it: an older copy of it */
     BD_STAND_FAILING = 64,    /* its health data says so */
     BD_STAND_TEST_FAILED = 128, /* it holds less than it says */
-    BD_STAND_MAYBE_WIPED = 256  /* as last looked: a disk is where it was, without its folder, that does not say which
+    BD_STAND_MAYBE_WIPED = 256, /* as last looked: a disk is where it was, without its copies, that does not say which
                                    it is; its copies count */
+    BD_STAND_HIT = 512        /* many of its copies were found replaced by other files or contents, as ransomware leaves
+                                 them: nothing is written to it until every copy on it was checked, or it is set up again */
 };
 #define BD_STAND_DOUBT (BD_STAND_TWICE | BD_STAND_OTHER_DISK | BD_STAND_OLDER)
 /* Set and clear bits: 1 when that changed anything. */

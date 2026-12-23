@@ -338,7 +338,7 @@ if want("U225"):
     os.remove(id_file(base, k))
     expect(None, "U225: the hint is --same only", "drive", db, k, "Kestrel", any_="--same", no_any="--wiped")
     expect((1, 2), "U225: --wiped refused", "drive", db, k, "--wiped", "Kestrel", "--yes",
-           any_=["still holds the copies", "5 of the 5"], no_any="marked missing")
+           any_=["still holds copies of", "5 of the 5"], no_any="marked missing")
     expect(0, "U225: still five copies", "pending", db, "Kestrel", no_out="f0.txt")
     expect(0, "U225: --same", "drive", db, k, "--same", "Kestrel", "--yes")
     # Copies marked missing and back again: said once, with a count.

@@ -41,10 +41,11 @@ typedef enum {
 typedef enum {
     BD_DRIVE_THERE,       /* plugged in: its ID file reads */
     BD_DRIVE_AWAY,        /* unplugged, not answering, or another disk is there now */
-    BD_DRIVE_WIPED,       /* its disk is there without its BRODALF folder: formatted or emptied. Its copies
-                             do not count (bd_media_note_wiped) */
-    BD_DRIVE_MAYBE_WIPED, /* a disk is there without its BRODALF folder, and says too little to tell whether it is it */
-    BD_DRIVE_NO_ID        /* its BRODALF folder is there, but its drive ID file is gone or damaged */
+    BD_DRIVE_WIPED,       /* its disk is there without its copies: formatted or emptied. They do not count
+                             (bd_media_note_wiped) */
+    BD_DRIVE_MAYBE_WIPED, /* a disk is there without its copies, and says too little to tell whether it is it */
+    BD_DRIVE_NO_ID,       /* copies of it are there, but its drive ID file is gone or damaged */
+    BD_DRIVE_HIT          /* its files were replaced, as ransomware does (bd_media_info.hit): nothing is written to it */
 } bd_drive_now;
 
 typedef void (*bd_log_fn)(void *ctx, const char *message);
@@ -550,9 +551,17 @@ int64_t bd_source_of_path(bd_catalog *cat, const char *path, size_t *rest);
  * Dropbox folder in the home folder). */
 bd_status bd_drive_root_check(bd_catalog *cat, const char *folder);
 /* Before a folder becomes a backup root (bd_source_add, bd_source_relocate):
- * BD_ERR_EXISTS, saying which, when it is a known backup drive's or extra
- * place's folder, holds one, or is inside one (critique 0.23.0, U12). */
+ * BD_ERR_EXISTS, saying which, when it is the folder of a backup drive or
+ * extra place that is there now, or is inside one, or holds a drive. It may
+ * hold an extra place, set up before it or after. */
 bd_status bd_root_drive_check(bd_catalog *cat, const char *path);
+/* Whether the drive (or extra place) is at its last place now: its ID file
+ * reads there, or the disk there is its own. And whether the disk at a
+ * backup root's path is the root's own, not another that got its drive
+ * letter: by the disk's numbers, else by what is at the top of the root. A
+ * remembered path alone tells neither. Changes nothing. */
+int bd_media_is_there(bd_catalog *cat, int64_t media_id);
+int bd_source_is_there(bd_catalog *cat, int64_t source_id);
 /* Before a folder becomes a drive or extra place: BD_ERR_EXISTS when it is
  * BRODALF's own folder on a drive or inside it, as typed or with its links
  * followed (critique 0.23.0, U224, U65); the place's words for a place. */
@@ -1070,11 +1079,41 @@ char *bd_media_find_any(bd_catalog *cat, int64_t media_id, const char *except_ro
  * named after its id with more after it (BRODALF/<id>.old, say): this
  * database's folder renamed. 1 and its name, or 0 (critique 0.23.0, U161). */
 int bd_media_renamed_folder(bd_catalog *cat, const char *root, char *name, size_t cap);
-/* Of up to sample copies the catalog records on the drive (the oldest and
- * the newest), how many are files at their place in the BRODALF folder at
- * root: a look at whether the disk there holds the drive's copies, never a
- * read of them. *looked: how many were looked for (0: none recorded). */
-int64_t bd_media_copies_present(bd_catalog *cat, int64_t media_id, const char *root, int sample, int64_t *looked);
+/* What was found on a disk of the copies recorded on a drive: some by name
+ * and size, a few small ones read through. */
+typedef struct {
+    int64_t looked;                 /* copies looked for (0: none recorded as good) */
+    int64_t there;                  /* there, of the size they were written with */
+    int64_t gone, longer, shorter;  /* not there; bigger or smaller than written */
+    int64_t read, wrong, zeros;     /* of those there: read, then not as written, then nothing but zeros */
+    int64_t strangers;              /* files beside copies that are gone, that BRODALF did not write */
+} bd_drive_found;
+/* How many of those are as they were written: a look at whether the disk at
+ * root holds the drive's copies. Changes nothing. */
+int64_t bd_media_copies_present(bd_catalog *cat, int64_t media_id, const char *root, int64_t *looked);
+
+/* The disk at root holds this database's BRODALF folder, but no drive ID
+ * file that reads: which of the drives not plugged in it is, by the disk's
+ * own numbers, the copies on it and the place, in that order. 0 when the
+ * disk is no such (then *out is all zeros), else 1. Changes nothing. */
+typedef struct {
+    int64_t media_id; /* 0: it cannot be told */
+    int known;        /* it is that drive: the disk itself says so, or no other drive of yours could be it */
+    int several;      /* the copies on it fit more than one drive */
+    int none_left;    /* none of the drive's copies is there as it was written */
+    int hit;          /* other files or contents are in their place, as ransomware leaves them */
+    bd_drive_found found;
+} bd_unnamed_drive;
+int bd_media_unnamed(bd_catalog *cat, const char *root, bd_unnamed_drive *out);
+/* The same, and what it found decides what counts: with none of its copies
+ * left the drive stands as wiped (bd_media_info.wiped); with some, those
+ * that are not right are marked so.
+ * bd_media_note_wiped does this where each drive was last seen; call it for
+ * any other disk that is plugged in with BRODALF's folder and no ID file.
+ * 1 when what counts changed. */
+int bd_media_note_unnamed(bd_catalog *cat, const char *root);
+/* The drive looks hit by ransomware (bd_media_info.hit). */
+int bd_media_hit(bd_catalog *cat, int64_t media_id);
 void bd_media_disconnect(bd_catalog *cat, int64_t media_id);
 
 /* Where a drive is kept, or what is written on it ("Box A", "top shelf").
@@ -1977,8 +2016,9 @@ bd_status bd_media_split(bd_catalog *cat, const char *root, const char *label, i
 
 /* Looks at the folder each drive that is not plugged in was last seen at,
  * after the plugged-in ones were connected: a disk there with nothing of
- * this database on it is that drive, wiped, when its serial number, its
- * partition table's ID or its volume says it is the drive's. Its copies
+ * this database on it, or with its folder and none of the drive's copies
+ * in it (bd_media_note_unnamed), is that drive, wiped, when its serial
+ * number, its partition table's ID or its volume says it is the drive's. Its copies
  * then do not count (bd_media_info.uncounted 5), kept in the catalog, until
  * it is set up again (bd_media_erased) or turns up with its ID file. When
  * the disk says too little to tell: bd_media_info.maybe_wiped, for this
@@ -2694,8 +2734,10 @@ typedef struct {
      * it is cloned, or it is an older copy of itself (bd_media_suspect),
      * until a check of every copy on it;
      * 4 it failed a drive test: it holds less than it says (bd_drive_test_read);
-     * 5 its disk was found without its BRODALF folder, where the drive was
-     * last seen: wiped (bd_media_note_wiped), until it is set up again.
+     * 5 its disk was found without its copies: no BRODALF folder, or none
+     * of them in it (bd_media_note_wiped), until it is set up again;
+     * 6 its files were replaced, as ransomware does (hit), until a check of
+     * every copy on it: nothing is written to it.
      * 0 they count. As last read: a drive's disk when it was last plugged
      * in, a root's disk at the last scan that found the root (kept in the
      * catalog, so a later run knows it without scanning). */
@@ -2725,7 +2767,7 @@ typedef struct {
      * Their copies count as two places until both are plugged in at once,
      * which tells. By name; "" none. */
     const char *maybe_same_disk_as;
-    /* 1: the folder it was last seen at is there without its BRODALF folder,
+    /* 1: the folder it was last seen at is there without its copies,
      * and the disk there says too little to tell whether it is this drive,
      * wiped, or another one, or none (a folder a disk is mounted at). Its
      * copies still count. As bd_media_note_wiped last looked. */
@@ -2737,6 +2779,12 @@ typedef struct {
      * disk, set up as a new drive, so this one is gone for good: mark it
      * lost. */
     int wiped;
+    /* 1: many of its copies were found gone with other files beside them,
+     * bigger, or with other contents, as ransomware leaves them (uncounted
+     * 6, or 5 when none of them is left and its ID file is gone too).
+     * Nothing is written to the drive until bd_media_check read every copy
+     * on it, or it was set up again. */
+    int hit;
     const char *wiped_place_of;
     int wiped_set_up_new;
     /* With uncounted 1: the backup roots (backed up, not stopped) on its
@@ -3082,6 +3130,9 @@ typedef struct {
      * until its next backup (bd_media_opens_with_earlier): with this PC
      * lost, the passphrase of now does not open this drive. */
     int opens_with_earlier;
+    /* 1 when the newest recovery key does not open it until its next
+     * backup: the sheet from before is needed until then. */
+    int opens_with_old_key;
     /* The revision since which the list of newest copies on it is missing
      * or behind (its write failed, or was cut short); 0 when the list there
      * is the newest (critique 0.23.0, U206). */

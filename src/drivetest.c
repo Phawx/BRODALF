@@ -392,6 +392,11 @@ bd_status bd_drive_test_write(bd_catalog *cat, int64_t media_id, bd_drive_test_s
     char *root;
     bd_status s = drive_root(cat, media_id, &root);
     if (s != BD_OK) return s;
+    if (bd_media_hit(cat, media_id)) {
+        free(root);
+        return bd_fail(cat, BD_ERR_INVALID, "the drive was not tested: it looks hit by ransomware, so nothing is written to it until every "
+                                            "copy on it was checked");
+    }
     char *dir = test_dir(cat, root);
     if (!dir) {
         free(root);

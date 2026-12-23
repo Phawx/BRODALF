@@ -1342,7 +1342,10 @@ static int f_write(sqlite3_file *file, const void *data, int amt, sqlite3_int64 
     if (f->kind != F_TEMP) {
         if (f->pf->dead) return SQLITE_IOERR_WRITE;
         sqlite3_mutex_enter(f->pf->m);
-        rc = f->kind == F_MAIN ? main_write(f->pf, data, amt, off) : log_write(f->pf, data, amt, off);
+        /* Once a page was found damaged, what was looked up may have been
+         * missed: nothing decided from it goes into the file any more. */
+        rc = f->pf->damaged && !f->pf->ro ? SQLITE_IOERR_WRITE :
+             f->kind == F_MAIN ? main_write(f->pf, data, amt, off) : log_write(f->pf, data, amt, off);
         if (rc != SQLITE_OK && f->kind == F_LOG) log_failed(f->pf, rc);
         sqlite3_mutex_leave(f->pf->m);
         return rc;

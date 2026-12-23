@@ -220,6 +220,8 @@ int main(void)
         CHECK(bd_catalog_check_sound(cat) != BD_OK);
         CHECK(bd_catalog_damaged(cat));
         CHECK(strstr(bd_catalog_error(cat), "is damaged") != NULL);
+        /* What a lookup missed is not decided on: nothing more is written. */
+        CHECK(bd_option_set(cat, "check_days", 12) != BD_OK || bd_catalog_save(cat) != BD_OK);
         bd_catalog_close(cat);
     } else
         CHECK(bd_open_damaged());

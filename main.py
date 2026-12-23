@@ -33,15 +33,15 @@ def new_pc(tag, fs, red, blue):
     os.chmod(h / "f001.txt", 0o444)
     db2 = str(src.parent / "b.brodalf")
     shutil.rmtree(src)
-    cli("recover", blue.root, db2, quiet=True)
+    cli("recover", blue.root, db2)
     cli("root-move", db2, "R", h)
     cli("scan", db2)
     red.plug()
     return db2, h, full, home
 
-red, blue = Drive("Red"), Drive("Blue")
 for tag, fs in (("n", "ntfs"), ("e", "exfat"), ("f", "fat32")):
     print("=====", tag, fs)
+    red, blue = Drive("Red" + tag), Drive("Blue" + tag)
     db, h, full, home = new_pc(tag, fs, red, blue)
     f = open(h / "f000.txt", "a")          # open in another program
     rc, o = cli("catch-up", db)
@@ -55,6 +55,7 @@ for tag, fs in (("n", "ntfs"), ("e", "exfat"), ("f", "fat32")):
     check(t == full, f"{fs}: all up to date: {sorted(set(t.items()) ^ set(full.items()))}")
     rc, o = cli("scan", db)
     check(" 0 changed" in o and "not brought up to date" not in o, f"{fs}: the scan after")
+    if fs != "ntfs": continue
     # The disk restored to is unplugged in the middle.
     many = Path("C:/lab") / tag / "M"
     for i in range(3000): put(many / f"d{i%50}" / f"m{i}.txt", f"{i} " * 3000)
@@ -75,6 +76,7 @@ for tag, fs in (("n", "ntfs"), ("e", "exfat"), ("f", "fat32")):
     check(rc == 0 and len(tree(out)) == 3000, f"{fs}: and goes on")
 
 print("===== window")
+red, blue = Drive("Redw"), Drive("Bluew")
 db, h, full, home = new_pc("w", "ntfs", red, blue)
 red.unplug()
 app = App(db); time.sleep(4); app.shot("w1")

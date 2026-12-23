@@ -1,0 +1,75 @@
+== drop after compress 1 free 2079 MB | FreeClusters 2084 MB, TotalReserved 4 MB
+   before drop free 1449 MB | FreeClusters 1769 MB, TotalReserved 320 MB 17.9 s
+0 ok on disk 314.6 MB free 1449 MB | FreeClusters 1769 MB, TotalReserved 320 MB
+   before drop free 819 MB | FreeClusters 1454 MB, TotalReserved 636 MB 15.8 s
+1 ok on disk 314.6 MB free 819 MB | FreeClusters 1454 MB, TotalReserved 636 MB
+   before drop free 188 MB | FreeClusters 1140 MB, TotalReserved 952 MB 17.9 s
+2 ok on disk 314.6 MB free 188 MB | FreeClusters 1140 MB, TotalReserved 952 MB
+   before drop free 3 MB | FreeClusters 1048 MB, TotalReserved 1044 MB 4.8 s
+3 write at 88 MB: 112 on disk 92.3 MB free 3 MB | FreeClusters 1048 MB, TotalReserved 1044 MB
+   before drop free 3 MB | FreeClusters 1048 MB, TotalReserved 1044 MB 0.0 s
+4 write at 0 MB: 112 on disk 0.0 MB free 3 MB | FreeClusters 1048 MB, TotalReserved 1044 MB
+   before drop free 3 MB | FreeClusters 1048 MB, TotalReserved 1044 MB 0.0 s
+5 write at 0 MB: 112 on disk 0.0 MB free 3 MB | FreeClusters 1048 MB, TotalReserved 1044 MB
+   before drop free 3 MB | FreeClusters 1048 MB, TotalReserved 1044 MB 0.0 s
+6 write at 0 MB: 112 on disk 0.0 MB free 3 MB | FreeClusters 1048 MB, TotalReserved 1044 MB
+== small, drop after compress 1 free 2079 MB | FreeClusters 2084 MB, TotalReserved 4 MB
+   dropping took 0.19 s; before free 1756 MB | FreeClusters 1957 MB, TotalReserved 202 MB
+0  on disk 0.0 MB free 1756 MB | FreeClusters 1957 MB, TotalReserved 202 MB
+   dropping took 0.23 s; before free 1432 MB | FreeClusters 1831 MB, TotalReserved 399 MB
+1  on disk 0.0 MB free 1432 MB | FreeClusters 1831 MB, TotalReserved 399 MB
+   dropping took 0.19 s; before free 1108 MB | FreeClusters 1704 MB, TotalReserved 596 MB
+2  on disk 0.0 MB free 1108 MB | FreeClusters 1704 MB, TotalReserved 596 MB
+   dropping took 0.26 s; before free 783 MB | FreeClusters 1577 MB, TotalReserved 794 MB
+3  on disk 0.0 MB free 783 MB | FreeClusters 1577 MB, TotalReserved 794 MB
+   dropping took 0.22 s; before free 460 MB | FreeClusters 1451 MB, TotalReserved 991 MB
+4  on disk 0.0 MB free 460 MB | FreeClusters 1451 MB, TotalReserved 991 MB
+   dropping took 0.18 s; before free 136 MB | FreeClusters 1324 MB, TotalReserved 1188 MB
+5  on disk 0.0 MB free 136 MB | FreeClusters 1324 MB, TotalReserved 1188 MB
+   dropping took 0.13 s; before free 0 MB | FreeClusters 1271 MB, TotalReserved 1271 MB
+6 [Errno 28] No space left on device on disk 0.0 MB free 0 MB | FreeClusters 1271 MB, TotalReserved 1271 MB
+== compress after compress 1 free 2079 MB | FreeClusters 2084 MB, TotalReserved 4 MB
+   compressing took 8.59 s: 1; before: free 1765 MB | FreeClusters 1769 MB, TotalReserved 4 MB
+0 75 on disk 157.3 MB free 1922 MB | FreeClusters 1926 MB, TotalReserved 4 MB
+   compressing took 7.91 s: 1; before: free 1608 MB | FreeClusters 1612 MB, TotalReserved 4 MB
+1 75 on disk 157.3 MB free 1765 MB | FreeClusters 1769 MB, TotalReserved 4 MB
+   compressing took 8.46 s: 1; before: free 1450 MB | FreeClusters 1454 MB, TotalReserved 4 MB
+2 75 on disk 157.3 MB free 1608 MB | FreeClusters 1612 MB, TotalReserved 4 MB
+   compressing took 8.32 s: 1; before: free 1293 MB | FreeClusters 1297 MB, TotalReserved 4 MB
+3 75 on disk 157.3 MB free 1450 MB | FreeClusters 1454 MB, TotalReserved 4 MB
+   compressing took 8.78 s: 1; before: free 1136 MB | FreeClusters 1140 MB, TotalReserved 4 MB
+4 75 on disk 157.3 MB free 1293 MB | FreeClusters 1297 MB, TotalReserved 4 MB
+   compressing took 9.32 s: 1; before: free 978 MB | FreeClusters 983 MB, TotalReserved 4 MB
+5 75 on disk 157.3 MB free 1136 MB | FreeClusters 1140 MB, TotalReserved 4 MB
+   compressing took 9.26 s: 1; before: free 821 MB | FreeClusters 825 MB, TotalReserved 4 MB
+6 75 on disk 157.3 MB free 978 MB | FreeClusters 983 MB, TotalReserved 4 MB
+== compress after, drop compress 1 free 2079 MB | FreeClusters 2084 MB, TotalReserved 4 MB
+   compressing took 10.86 s: 1; before: free 1765 MB | FreeClusters 1769 MB, TotalReserved 4 MB
+    free 1922 MB | FreeClusters 1926 MB, TotalReserved 4 MB
+0 75 on disk 157.3 MB free 1922 MB | FreeClusters 1926 MB, TotalReserved 4 MB
+   compressing took 8.72 s: 1; before: free 1608 MB | FreeClusters 1612 MB, TotalReserved 4 MB
+    free 1765 MB | FreeClusters 1769 MB, TotalReserved 4 MB
+1 75 on disk 157.3 MB free 1765 MB | FreeClusters 1769 MB, TotalReserved 4 MB
+   compressing took 8.38 s: 1; before: free 1450 MB | FreeClusters 1454 MB, TotalReserved 4 MB
+    free 1608 MB | FreeClusters 1612 MB, TotalReserved 4 MB
+2 75 on disk 157.3 MB free 1608 MB | FreeClusters 1612 MB, TotalReserved 4 MB
+   compressing took 8.52 s: 1; before: free 1293 MB | FreeClusters 1297 MB, TotalReserved 4 MB
+    free 1450 MB | FreeClusters 1454 MB, TotalReserved 4 MB
+3 75 on disk 157.3 MB free 1450 MB | FreeClusters 1454 MB, TotalReserved 4 MB
+   compressing took 9.69 s: 1; before: free 1136 MB | FreeClusters 1140 MB, TotalReserved 4 MB
+    free 1293 MB | FreeClusters 1297 MB, TotalReserved 4 MB
+4 75 on disk 157.3 MB free 1293 MB | FreeClusters 1297 MB, TotalReserved 4 MB
+   compressing took 8.57 s: 1; before: free 978 MB | FreeClusters 983 MB, TotalReserved 4 MB
+    free 1136 MB | FreeClusters 1140 MB, TotalReserved 4 MB
+5 75 on disk 157.3 MB free 1136 MB | FreeClusters 1140 MB, TotalReserved 4 MB
+   compressing took 10.04 s: 1; before: free 821 MB | FreeClusters 825 MB, TotalReserved 4 MB
+    free 978 MB | FreeClusters 983 MB, TotalReserved 4 MB
+6 75 on disk 157.3 MB free 978 MB | FreeClusters 983 MB, TotalReserved 4 MB
+== nobuffering compress 1 free 2079 MB | FreeClusters 2084 MB, TotalReserved 4 MB
+0 75 on disk 314.6 MB free 1449 MB | FreeClusters 1769 MB, TotalReserved 320 MB
+1 75 on disk 314.6 MB free 819 MB | FreeClusters 1454 MB, TotalReserved 636 MB
+2 75 on disk 314.6 MB free 188 MB | FreeClusters 1140 MB, TotalReserved 952 MB
+3 22 on disk 92.3 MB free 3 MB | FreeClusters 1048 MB, TotalReserved 1044 MB
+4 0 on disk 0.0 MB free 3 MB | FreeClusters 1048 MB, TotalReserved 1044 MB
+5 0 on disk 0.0 MB free 3 MB | FreeClusters 1048 MB, TotalReserved 1044 MB
+6 0 on disk 0.0 MB free 3 MB | FreeClusters 1048 MB, TotalReserved 1044 MB

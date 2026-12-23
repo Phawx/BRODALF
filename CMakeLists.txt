@@ -16,22 +16,56 @@ target_include_directories(brodalf_sqlite PUBLIC third_party/sqlite)
 target_compile_definitions(brodalf_sqlite PRIVATE
     SQLITE_THREADSAFE=1 SQLITE_OMIT_LOAD_EXTENSION SQLITE_DQS=0 SQLITE_ENABLE_FTS5)
 
-# BLAKE3. On x86-64 the SSE2, SSE4.1, AVX2 and AVX-512 paths (the C
-# intrinsics files, not the assembly) are built with their own flags, and
-# blake3_dispatch.c picks the best one the CPU has at run time. Elsewhere
-# only the portable code is built.
+# BLAKE3. On x86-64 the SSE2, SSE4.1, AVX2 and AVX-512 paths are built and
+# blake3_dispatch.c picks the best one the CPU has at run time: BLAKE3's own
+# assembly (faster than its C, above all for files of 2 to 16 KB), or with
+# BRODALF_BLAKE3_ASM off, or no assembler, its C intrinsics files with their
+# own flags. Elsewhere only the portable code is built.
 if(MSVC)
     set(BRODALF_ARCH "${CMAKE_C_COMPILER_ARCHITECTURE_ID}")
 else()
     set(BRODALF_ARCH "${CMAKE_SYSTEM_PROCESSOR}")
 endif()
 string(TOLOWER "${BRODALF_ARCH}" BRODALF_ARCH)
+option(BRODALF_BLAKE3_ASM "Build BLAKE3's assembly on x86-64" ON)
 set(BRODALF_BLAKE3_SOURCES
     third_party/blake3/blake3.c
     third_party/blake3/blake3_dispatch.c
-    third_party/blake3/blake3_portable.c)
-set(BRODALF_BLAKE3_OFF BLAKE3_USE_NEON=0)
-if(BRODALF_ARCH MATCHES "^(x86_64|amd64|x64)$" AND CMAKE_SIZEOF_VOID_P EQUAL 8)
+    third_party/blake3/blake3_portable.c
+    src/hashjoin.c)
+# BLAKE3_USE_TBB is BLAKE3's name for "the join hook is there": here the hook
+# is src/hashjoin.c, not Intel's TBB.
+set(BRODALF_BLAKE3_OFF BLAKE3_USE_NEON=0 BLAKE3_USE_TBB)
+set(BRODALF_BLAKE3_ASM_KIND "")
+set(BRODALF_BLAKE3_ASM_SOURCES "")
+if(BRODALF_ARCH MATCHES "^(x86_64|amd64|x64)$" AND CMAKE_SIZEOF_VOID_P EQUAL 8 AND BRODALF_BLAKE3_ASM)
+    include(CheckLanguage)
+    if(MSVC)
+        check_language(ASM_MASM)
+        if(CMAKE_ASM_MASM_COMPILER)
+            enable_language(ASM_MASM)
+            set(BRODALF_BLAKE3_ASM_KIND windows_msvc.asm)
+        endif()
+    else()
+        check_language(ASM)
+        if(CMAKE_ASM_COMPILER)
+            enable_language(ASM)
+            if(WIN32)
+                set(BRODALF_BLAKE3_ASM_KIND windows_gnu.S)
+            elseif(NOT APPLE)
+                set(BRODALF_BLAKE3_ASM_KIND unix.S)
+            endif()
+        endif()
+    endif()
+    if(BRODALF_BLAKE3_ASM_KIND)
+        foreach(simd sse2 sse41 avx2 avx512)
+            list(APPEND BRODALF_BLAKE3_ASM_SOURCES third_party/blake3/blake3_${simd}_x86-64_${BRODALF_BLAKE3_ASM_KIND})
+        endforeach()
+    endif()
+endif()
+if(BRODALF_BLAKE3_ASM_SOURCES)
+    list(APPEND BRODALF_BLAKE3_SOURCES ${BRODALF_BLAKE3_ASM_SOURCES})
+elseif(BRODALF_ARCH MATCHES "^(x86_64|amd64|x64)$" AND CMAKE_SIZEOF_VOID_P EQUAL 8)
     list(APPEND BRODALF_BLAKE3_SOURCES third_party/blake3/blake3_sse2.c third_party/blake3/blake3_sse41.c)
     set(BRODALF_BLAKE3_WIDE ON)
     set(BRODALF_AVX_FLAGS "")
@@ -67,7 +101,7 @@ else()
     list(APPEND BRODALF_BLAKE3_OFF BLAKE3_NO_SSE2 BLAKE3_NO_SSE41 BLAKE3_NO_AVX2 BLAKE3_NO_AVX512)
 endif()
 add_library(brodalf_blake3 STATIC ${BRODALF_BLAKE3_SOURCES})
-target_include_directories(brodalf_blake3 PUBLIC third_party/blake3)
+target_include_directories(brodalf_blake3 PUBLIC third_party/blake3 PRIVATE src)
 target_compile_definitions(brodalf_blake3 PUBLIC ${BRODALF_BLAKE3_OFF})
 
 add_library(brodalf_zstd STATIC third_party/zstd/zstd.c)
@@ -88,6 +122,7 @@ add_library(brodalf_core STATIC
     src/crypto.c
     src/drive_hw.c
     src/drivetest.c
+    src/hashfast.c
     src/jobcut.c
     src/store_local.c
     src/marks.c
@@ -106,7 +141,8 @@ add_library(brodalf_core STATIC
     src/sheet.c
     src/status.c
     src/util.c
-    src/walbuf.c)
+    src/walbuf.c
+    src/walk.c)
 target_include_directories(brodalf_core PUBLIC include PRIVATE src)
 target_link_libraries(brodalf_core PUBLIC brodalf_sqlite brodalf_blake3 brodalf_zstd brodalf_monocypher)
 target_compile_definitions(brodalf_core PRIVATE
@@ -143,6 +179,18 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(test_blake3 PRIVATE brodalf_core)
     target_include_directories(test_blake3 PRIVATE src)
     add_test(NAME blake3 COMMAND test_blake3)
+    add_executable(test_hashfast tests/test_hashfast.c)
+    target_link_libraries(test_hashfast PRIVATE brodalf_core)
+    target_include_directories(test_hashfast PRIVATE src)
+    add_test(NAME hashfast COMMAND test_hashfast)
+    add_executable(test_walk tests/test_walk.c)
+    target_link_libraries(test_walk PRIVATE brodalf_core)
+    target_include_directories(test_walk PRIVATE src)
+    add_test(NAME walk COMMAND test_walk)
+    # Run by hand: how fast the two are here (hash [MB], walk <folder>).
+    add_executable(bench_hashwalk tests/bench_hashwalk.c)
+    target_link_libraries(bench_hashwalk PRIVATE brodalf_core)
+    target_include_directories(bench_hashwalk PRIVATE src)
     add_executable(test_misc tests/test_misc.c)
     target_link_libraries(test_misc PRIVATE brodalf_core)
     target_include_directories(test_misc PRIVATE src)

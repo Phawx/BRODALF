@@ -1531,7 +1531,7 @@ what is timed), 20,000 small files, three runs each, before and after:
 
 `third_party/` holds unmodified copies of
 [SQLite](https://sqlite.org) 3.45.0 (public domain),
-[BLAKE3](https://github.com/BLAKE3-team/BLAKE3) 1.5.4 (CC0 / Apache-2.0) and
+[BLAKE3](https://github.com/BLAKE3-team/BLAKE3) 1.8.9 (CC0 / Apache-2.0) and
 [zstd](https://github.com/facebook/zstd) 1.5.6 (BSD, single-file build) and
 [Monocypher](https://monocypher.org) 4.0.2 (CC0 / BSD-2-Clause).
 
@@ -2135,8 +2135,8 @@ which describes the current implementation.
   xdotool and ImageMagick. Note that the released zip is the MSVC build
   from CI, not the MinGW build that ran under Wine. Wine has no VSS, no real disk model or SMART data and no real plug-in
   notifications.
-- Vendored in `third_party/`: SQLite 3.45.0, BLAKE3 1.5.4 (with its SSE2,
-  SSE4.1, AVX2 and AVX-512 C files since 0.5.0), zstd 1.5.6
+- Vendored in `third_party/`: SQLite 3.45.0, BLAKE3 1.8.9 (with its SSE2,
+  SSE4.1, AVX2 and AVX-512 assembly and C files), zstd 1.5.6
   (single file) and Monocypher 4.0.2. Nothing is downloaded at build time.
 
 ### Releasing

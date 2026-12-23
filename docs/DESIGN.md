@@ -355,8 +355,9 @@ steps of a job is not lost when the next step clears the flag.
 ## Speed
 
 - BLAKE3 is built with its SSE2, SSE4.1, AVX2 and AVX-512 code on x86-64
-  (the C intrinsics files from BLAKE3 1.5.4) and picks the best the CPU has
-  at run time; other targets use the portable code. `tests/test_blake3.c`
+  (BLAKE3 1.8.9's assembly, or its C intrinsics files where there is no
+  assembler) and picks the best the CPU has at run time; other targets use the
+  portable code. `tests/test_blake3.c`
   checks the official test vectors and every path against the portable one.
 - A copy longer than four 1 MiB blocks hands its blocks to a writer thread
   through a ring of three buffers (`bd_hash_copy`), so reading and hashing

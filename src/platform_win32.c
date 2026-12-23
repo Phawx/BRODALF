@@ -92,6 +92,11 @@ static wchar_t *to_wide(const char *path)
     return w;
 }
 
+wchar_t *bd_wide_path(const char *path)
+{
+    return to_wide(path);
+}
+
 /* A network path as 0.9.0 gave it, without the \\?\UNC\ prefix
  * (\\server\share\x), in place: for the volume queries, which only need
  * the share and are not documented for the prefixed form. */

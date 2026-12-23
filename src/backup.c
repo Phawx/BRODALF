@@ -4904,7 +4904,8 @@ int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_l
  * found deleted; ?1 now if none). */
 #define BURST_CHANGE_CTE                                                                                \
     "WITH ch AS (SELECT n.id, n.current_version_id AS cv, n.deleted<>0 AS del, n.gone_ms AS gone"         \
-    "  FROM nodes n WHERE n.is_dir=0 AND " BD_SQL_ACTIVE("n") " AND (" GONE_COUNTS("n", "0")               \
+    "  FROM bd_ids(?20) tk CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=tk.value"                    \
+    "  WHERE n.is_dir=0 AND " BD_SQL_ACTIVE("n") " AND (" GONE_COUNTS("n", "0")                            \
     "  OR " DELETED_IN_HELD_CHANGE("n")                                                                  \
     "  OR (n.deleted=0 AND NOT " CURRENT_BACKED_UP("n") "))),"                                            \
     " a AS (SELECT COALESCE((SELECT MIN(v.first_seen_ms) FROM ch JOIN versions v ON v.id=ch.cv"           \
@@ -4920,11 +4921,16 @@ int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_l
  * before the change was found; or, while a mass change is found or waits
  * for the user's word, rewrote other files (BURST_SHARE). Empty for any
  * other restore. */
-static int restore_bursts_fill(bd_catalog *cat, int mode)
+/* The files that changed or were deleted since a backup took them in, and some more. */
+static int burst_kind(void *ctx, const bd_facts *t, const bd_held *h)
 {
-    if (bd_exec(cat, "DELETE FROM temp.restore_burst") != 0) return -1;
-    bd_facts_done(cat, bd_facts_get(cat)); /* brought up to date for GONE_COUNTS and CURRENT_BACKED_UP */
-    if (mode != 3) return 0;
+    (void)ctx;
+    (void)t;
+    return h->active && (h->f.deleted || !h->f.backed_up);
+}
+
+static int bursts_of(bd_catalog *cat, const char *kinds)
+{
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
                            BURST_CHANGE_CTE
@@ -4939,6 +4945,7 @@ static int restore_bursts_fill(bd_catalog *cat, int mode)
     sqlite3_bind_int64(q, 1, bd_now_ms());
     sqlite3_bind_int64(q, 2, BURST_WINDOW_MS);
     sqlite3_bind_int(q, 3, BURST_MIN_FILES);
+    sqlite3_bind_text(q, 20, kinds, -1, SQLITE_STATIC);
     int rc = sqlite3_step(q);
     sqlite3_finalize(q);
     if (rc != SQLITE_DONE) return -1;
@@ -4962,10 +4969,23 @@ static int restore_bursts_fill(bd_catalog *cat, int mode)
     sqlite3_bind_int64(q, 1, bd_now_ms());
     sqlite3_bind_int64(q, 2, BURST_WINDOW_MS);
     sqlite3_bind_int(q, 3, BURST_MIN_FILES);
+    sqlite3_bind_text(q, 20, kinds, -1, SQLITE_STATIC);
     sqlite3_bind_int(q, 4, BURST_SHARE);
     rc = sqlite3_step(q);
     sqlite3_finalize(q);
     return rc == SQLITE_DONE ? 0 : -1;
+}
+
+static int restore_bursts_fill(bd_catalog *cat, int mode)
+{
+    if (bd_exec(cat, "DELETE FROM temp.restore_burst") != 0) return -1;
+    if (mode != 3) return 0;
+    bd_facts *t = bd_facts_get(cat);
+    char *kinds = t ? bd_kinds_json(t, burst_kind, NULL) : NULL;
+    bd_facts_done(cat, t);
+    int rc = kinds ? bursts_of(cat, kinds) : -1;
+    free(kinds);
+    return rc;
 }
 
 static int restore_mode(const bd_restore_opts *opts)
@@ -5049,22 +5069,41 @@ static void then_path_take(const char *then, char **root_name, char **rel)
     "(CASE WHEN ?7>0 THEN " v ".id IS " n ".current_version_id AND " n ".unread<>0 AND " n ".unread_ms<?7"   \
     "  WHEN ?4=3 AND " n ".deleted=0 THEN 0 ELSE " BD_SQL_NOT_CURRENT(n) " END)"
 
+/* The kinds of the files still there (or deleted, ctx given) that a copy of
+ * another version than theirs now (or of any) is of. */
+static int older_kind(void *ctx, const bd_facts *t, const bd_held *h)
+{
+    (void)t;
+    return ctx ? h->f.deleted && (h->f.cur_ok || h->f.older_ok) : !h->f.deleted && h->f.older_ok;
+}
+
+static char *older_kinds(bd_catalog *cat, int deleted)
+{
+    bd_facts *t = bd_facts_get(cat);
+    char *kinds = t ? bd_kinds_json(t, older_kind, deleted ? &deleted : NULL) : NULL;
+    bd_facts_done(cat, t);
+    return kinds;
+}
+
 bd_status bd_list_earlier_burst(bd_catalog *cat, bd_changed_fn fn, void *ctx, int64_t *count)
 {
     if (count) *count = 0;
     if (restore_bursts_fill(cat, 3) != 0) return bd_fail_db(cat, "list the files of an earlier burst");
     sqlite3_stmt *q;
     if (!one_row(cat, "SELECT 1 FROM temp.restore_burst WHERE ?1 LIMIT 1", 1)) return BD_OK; /* there was none */
-    if (sqlite3_prepare_v2(cat->db,
+    char *kinds = older_kinds(cat, 0);
+    if (!kinds || sqlite3_prepare_v2(cat->db,
                            "SELECT n.id, s.name, n.rel_path, v.version_no, cv.version_no, v.size, cv.size, cv.first_seen_ms, v.id"
-                           " FROM nodes n JOIN sources s ON s.id=n.source_id JOIN versions cv ON cv.id=n.current_version_id"
+                           " FROM bd_ids(?20) tk CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=tk.value JOIN sources s ON s.id=n.source_id JOIN versions cv ON cv.id=n.current_version_id"
                            " JOIN versions v ON v.id=" RESTORE_VERSION
                            " WHERE n.is_dir=0 AND n.deleted=0 AND " BD_SQL_ACTIVE("n") " AND " CURRENT_BACKED_UP("n")
                            " AND " FROM_EARLIER_BURST("n") " AND v.id<>cv.id ORDER BY s.name, n.rel_path",
                            -1, &q, NULL) != SQLITE_OK) {
+        free(kinds);
         bd_exec(cat, "DELETE FROM temp.restore_burst");
         return bd_fail_db(cat, "list the files of an earlier burst");
     }
+    sqlite3_bind_text(q, 20, kinds, -1, SQLITE_STATIC);
     sqlite3_bind_int(q, 4, 3);
     sqlite3_bind_int64(q, 7, 0);
     int rc, stop = 0;
@@ -5085,6 +5124,7 @@ bd_status bd_list_earlier_burst(bd_catalog *cat, bd_changed_fn fn, void *ctx, in
         if (fn(ctx, &c) != 0) stop = 1;
     }
     sqlite3_finalize(q);
+    free(kinds);
     bd_exec(cat, "DELETE FROM temp.restore_burst");
     return rc == SQLITE_DONE ? BD_OK : bd_fail_db(cat, "list the files of an earlier burst");
 }
@@ -5093,19 +5133,22 @@ bd_status bd_list_gone_before(bd_catalog *cat, int64_t media_id, bd_changed_fn f
 {
     if (count) *count = 0;
     sqlite3_stmt *q;
-    bd_facts_done(cat, bd_facts_get(cat)); /* brought up to date for GONE_COUNTS */
-    if (sqlite3_prepare_v2(cat->db,
+    char *kinds = older_kinds(cat, 1);
+    if (!kinds || sqlite3_prepare_v2(cat->db,
                            "SELECT n.id, s.name, n.rel_path, COALESCE(v.version_no,0), COALESCE(v.size, n.size), COALESCE(n.gone_ms,0),"
-                           " COALESCE(v.id,0) FROM nodes n JOIN sources s ON s.id=n.source_id"
+                           " COALESCE(v.id,0) FROM bd_ids(?20) tk CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=tk.value JOIN sources s ON s.id=n.source_id"
                            " LEFT JOIN versions v ON v.id=n.current_version_id"
                            " WHERE n.deleted<>0 AND n.is_dir=0 AND " BD_SQL_ACTIVE("n") " AND " GONE_COMES_BACK("n")
                            " AND NOT " GONE_COUNTS("n", "?1") " AND NOT " DELETED_IN_HELD_CHANGE("n")
                            " AND EXISTS(SELECT 1 FROM versions av JOIN copies ac ON ac.version_id=av.id WHERE av.node_id=n.id"
                            "  AND ac.state='ok' AND (?1=0 OR ac.media_id=?1))"
                            " ORDER BY s.name, n.rel_path",
-                           -1, &q, NULL) != SQLITE_OK)
+                           -1, &q, NULL) != SQLITE_OK) {
+        free(kinds);
         return bd_fail_db(cat, "list the files deleted before the change");
+    }
     sqlite3_bind_int64(q, 1, media_id);
+    sqlite3_bind_text(q, 20, kinds, -1, SQLITE_STATIC);
     int rc, stop = 0;
     while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
         if (count) (*count)++;
@@ -5124,6 +5167,7 @@ bd_status bd_list_gone_before(bd_catalog *cat, int64_t media_id, bd_changed_fn f
         if (fn(ctx, &c) != 0) stop = 1;
     }
     sqlite3_finalize(q);
+    free(kinds);
     return rc == SQLITE_DONE ? BD_OK : bd_fail_db(cat, "list the files deleted before the change");
 }
 

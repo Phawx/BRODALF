@@ -1639,6 +1639,47 @@ static void test_notes(int enc)
     img_free(&after);
 }
 
+/* Two commits that need not be on the disk at once, and a power cut that left
+ * the second and not the first: the database is as before both, not damaged.
+ * One that was flushed and is broken is damage. */
+static void test_lazy_cut(int enc)
+{
+    const char *p = in_dir("notes.brodalf"), *w = in_dir("notes.brodalf-wal");
+    for (int again = 0; again < 2; again++) { /* the second time in a log that a killed program left */
+        bd_pf *pf;
+        bd_pf_report rep;
+        if (make_db(p, enc, &pf)) return;
+        CHECK(change(pf, 1) == 0, "change");
+        int last = g_commits - 1;
+        image db = {0}, log = {0};
+        if (again) {
+            img_load(&db, p);
+            img_load(&log, w);
+            bd_pf_close(pf, NULL);
+            img_store(&db, p);
+            img_store(&log, w);
+            CHECK(bd_pf_open(p, enc ? g_key : NULL, 0, &pf, &rep) == 0, "%s", rep.text);
+        }
+        bd_stat_t before, one, two;
+        bd_pf_lazy(pf, 1);
+        CHECK(bd_stat_ex(w, &before) == 0, "no log");
+        CHECK(sql(pf, "CREATE TABLE lazy1(a)") == SQLITE_OK && bd_stat_ex(w, &one) == 0, "first");
+        CHECK(sql(pf, "CREATE TABLE lazy2(a)") == SQLITE_OK && bd_stat_ex(w, &two) == 0, "second");
+        CHECK(before.size < one.size && one.size < two.size, "the log did not grow: %lld %lld %lld", (long long)before.size,
+              (long long)one.size, (long long)two.size);
+        img_load(&db, p);
+        img_load(&log, w);
+        bd_pf_close(pf, NULL);
+        memset(log.b + before.size, 0, 4096);
+        img_store(&db, p);
+        img_store(&log, w);
+        CHECK(state_of(p, enc, BD_PF_READ, &rep, 1) == last, "looking at it: %s", rep.text);
+        CHECK(state_of(p, enc, 0, &rep, 1) == last, "opened: %s", rep.text);
+        img_free(&db);
+        img_free(&log);
+    }
+}
+
 int main(int argc, char **argv)
 {
     setvbuf(stdout, NULL, _IOLBF, 1024);
@@ -1689,6 +1730,7 @@ int main(int argc, char **argv)
     PART("clear", test_nothing_in_clear())
     PART("two", test_two())
     PART("notes", { test_notes(0); test_notes(1); })
+    PART("lazy", { test_lazy_cut(0); test_lazy_cut(1); })
     PART("locks", test_lock_block())
     bd_test_pf_fan = 6;
     PART("damage", { test_damage(0); test_damage(1); })

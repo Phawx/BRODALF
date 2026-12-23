@@ -1138,6 +1138,22 @@ int bd_media_unnamed(bd_catalog *cat, const char *root, bd_unnamed_drive *out);
 int bd_media_note_unnamed(bd_catalog *cat, const char *root);
 /* The drive looks hit by ransomware (bd_media_info.hit). */
 int bd_media_hit(bd_catalog *cat, int64_t media_id);
+/* What looks like ransomware now, on the drives and on this PC, and whether
+ * the person said since the last of it showed that this PC is clean. Until
+ * then no drive should be plugged in, checked, backed up to or restored
+ * from: what encrypted the files may still run. A mass change
+ * (bd_mass_change) is not among it: most of those are the person's own. */
+typedef struct {
+    int drives;       /* drives that look hit (bd_media_hit), none marked lost */
+    int roots;        /* backup roots held with other files in the place of theirs (bd_root_replaced) */
+    int unsaid;       /* 1: nobody said yet that this PC is clean (bd_ransom_clean) */
+    int64_t media_id; /* unsaid: the drive found hit last, though a check of it was made since; 0 none */
+    int clean;        /* said, and nothing more was found since: no drive, no backup root, no mass change */
+} bd_ransom_info;
+bd_status bd_ransom_get(bd_catalog *cat, bd_ransom_info *out);
+/* The person says this PC is clean, or that it was no ransomware: remembered
+ * until another drive or backup root looks hit. Save the catalog after. */
+bd_status bd_ransom_clean(bd_catalog *cat);
 void bd_media_disconnect(bd_catalog *cat, int64_t media_id);
 
 /* Where a drive is kept, or what is written on it ("Box A", "top shelf").

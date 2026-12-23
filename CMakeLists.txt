@@ -316,6 +316,11 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(r2_sW_scan PRIVATE brodalf_core)
     target_include_directories(r2_sW_scan PRIVATE src)
     add_test(NAME r2_sW_scan COMMAND r2_sW_scan)
+    # The ransomware alarm, and a root whose restore is not finished.
+    add_executable(r3_m2_ransom tests/r3_m2_ransom.c)
+    target_link_libraries(r3_m2_ransom PRIVATE brodalf_core)
+    target_include_directories(r3_m2_ransom PRIVATE src)
+    add_test(NAME r3_m2_ransom COMMAND r3_m2_ransom)
     # Restores to every past scan of a random history, compared with what was there.
     add_executable(r2_h1_history tests/r2_h1_history.c)
     target_link_libraries(r2_h1_history PRIVATE brodalf_core)
@@ -977,6 +982,13 @@ if(BRODALF_BUILD_TESTS)
             # missing roots, README, its pictures and the installer.
             add_test(NAME r2_g1_gui
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r2_g1_gui.py ${CMAKE_CURRENT_SOURCE_DIR})
+            # Every headline with its button, and ransomware in one order:
+            # unplug the drives, clean the PC, then check and restore.
+            add_test(NAME r3_m2_gui
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r3_m2_gui.py ${CMAKE_CURRENT_SOURCE_DIR})
+            add_test(NAME r3_m2_cli
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r3_m2_cli.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r3-m2-cli)
             # The window app's side of the fix check of 0.24.0, group abi.
             add_test(NAME gui_text_024abi
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_024abi.py ${CMAKE_CURRENT_SOURCE_DIR})

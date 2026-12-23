@@ -3279,13 +3279,36 @@ void bd_log_long_paths(bd_log_fn log, void *log_ctx, int64_t n, const char *labe
                 (long long)n, on);
 }
 
+/* The drive's files were replaced since it was plugged in, as ransomware on
+ * this PC does while it is: seen before a check marks each of them. */
+static int replaced_since(bd_catalog *cat, int64_t media_id)
+{
+    char *root = bd_media_hit(cat, media_id) ? NULL : bd_connected_root(cat, media_id);
+    bd_copies_found f;
+    memset(&f, 0, sizeof(f));
+    if (root) bd_media_find_copies(cat, media_id, root, &f);
+    free(root);
+    return bd_looks_replaced(&f);
+}
+
+static void say_replaced(bd_catalog *cat, int64_t media_id, const bd_check_stats *st, bd_log_fn log, void *log_ctx)
+{
+    char *label = bd_media_label_of(cat, media_id);
+    bd_ransom_raise(cat, media_id);
+    bd_logf(log, log_ctx, "\"%s\" looks hit by ransomware: at least %lld of its %lld copies are gone, cut short, encrypted or replaced by other files. A disk that is failing can look like that too",
+            label ? label : "?", (long long)(st->missing + st->bad), (long long)st->copies);
+    free(label);
+}
+
 bd_status bd_media_check(bd_catalog *cat, int64_t media_id, bd_check_stats *stats, bd_log_fn log, void *log_ctx)
 {
     bd_check_stats local;
     if (!stats) stats = &local;
     bd_cancel_reset(cat);
+    int replaced = replaced_since(cat, media_id);
     bd_status s = check_copies(cat, media_id, CHECK_EVERY, 0, stats, log, log_ctx);
     if (s != BD_OK) return s;
+    if (replaced) say_replaced(cat, media_id, stats, log, log_ctx);
     if (!stats->skipped) bd_look_due_set(cat, media_id, 0);
     /* Every copy on the disk plugged in now was read: what it holds is
      * known, so a drive whose ID turned up on another disk counts again,
@@ -3302,8 +3325,9 @@ bd_status bd_media_check(bd_catalog *cat, int64_t media_id, bd_check_stats *stat
                                   "this one again", other);
         else {
             bd_drive_doubt_over(cat, media_id);
-            bd_logf(log, log_ctx, hit ? "every copy on the drive was checked: those that read back right count again"
-                                      : "every copy on the drive was checked, so what it holds is known: its copies count again");
+            if (!hit || stats->ok)
+                bd_logf(log, log_ctx, hit ? "every copy on the drive was checked: those that read back right count again"
+                                          : "every copy on the drive was checked, so what it holds is known: its copies count again");
         }
         free(other);
     }
@@ -3356,14 +3380,24 @@ bd_status bd_media_verify(bd_catalog *cat, int64_t media_id, int max_age_days,
                           bd_check_stats *stats, bd_log_fn log, void *log_ctx)
 {
     int64_t due = max_age_days > 0 ? bd_now_ms() - (int64_t)max_age_days * 24 * 3600 * 1000 : INT64_MAX;
+    bd_check_stats local;
+    if (!stats) stats = &local;
     bd_cancel_reset(cat);
-    return check_copies(cat, media_id, CHECK_DUE, due, stats, log, log_ctx);
+    int replaced = replaced_since(cat, media_id);
+    bd_status s = check_copies(cat, media_id, CHECK_DUE, due, stats, log, log_ctx);
+    if (s == BD_OK && replaced) say_replaced(cat, media_id, stats, log, log_ctx);
+    return s;
 }
 
 bd_status bd_media_verify_unread(bd_catalog *cat, int64_t media_id, bd_check_stats *stats, bd_log_fn log, void *log_ctx)
 {
+    bd_check_stats local;
+    if (!stats) stats = &local;
     bd_cancel_reset(cat);
-    return check_copies(cat, media_id, CHECK_UNREAD, 0, stats, log, log_ctx);
+    int replaced = replaced_since(cat, media_id);
+    bd_status s = check_copies(cat, media_id, CHECK_UNREAD, 0, stats, log, log_ctx);
+    if (s == BD_OK && replaced) say_replaced(cat, media_id, stats, log, log_ctx);
+    return s;
 }
 
 /* The copies a check reads (?1 drive, ?2 mode, ?3 due before; ?4 now: one

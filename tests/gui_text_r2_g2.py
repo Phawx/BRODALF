@@ -84,7 +84,7 @@ if not 0 <= card.find("d->hit") < card.find("BD_DRIVE_TEST_FAILED"):
 for f in ("card_state", "drive_problems", "count_note", "drive_action", "check_drive", "update_drives_label", "header_refresh"):
     has(body(f), "hit", f, "hit")
 after = body("after_drives")
-if not 0 <= after.find("say_hit_drives()") < after.find("offer_drive_database("):
+if not 0 <= after.find("say_hit_drives(") < after.find("offer_drive_database("):
     bad("hit: something else is asked before the message to unplug the drive")
 has(after, "hit_at(", "after_drives", "hit")
 has(body("copy_state_words"), "c->uncounted == 6", "copy_state_words", "hit")
@@ -98,7 +98,7 @@ has(body("id_missing_choice"), "tc.cButtons = none ? 2 : 3", "id_missing_choice"
 has(body("id_rewrite_ui"), "bd_media_hit(", "id_rewrite_ui", "noid")
 if "without its BRODALF folder" in main:
     bad("wiped: a text still says the folder is what counts")
-for t in ("Unplug %ls now: it looks hit by ransomware.", "Looks hit by ransomware", "%ls looks hit by ransomware: unplug it now",
+for t in ("Looks hit by ransomware", "%ls looks hit by ransomware: unplug it now",
           "None of its copies is left, and other files are in their place", "Other files or contents are where its copies were",
           "It is that drive: set it up again", "the newest recovery key does not open it until its next backup"):
     translated(t, "words")

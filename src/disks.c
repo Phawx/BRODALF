@@ -766,6 +766,7 @@ int bd_drive_stands(bd_catalog *cat, int64_t media_id, int bits)
 int bd_drive_stand(bd_catalog *cat, int64_t media_id, int set, int clear)
 {
     sqlite3_stmt *u;
+    int hit = (set & BD_STAND_HIT) && !bd_drive_stands(cat, media_id, BD_STAND_HIT);
     if (sqlite3_prepare_v2(cat->db, "UPDATE media SET standing=(standing & ~?3) | ?2, wiped_ms=CASE WHEN ((standing & ~?3) | ?2) & 4 THEN"
                                     " COALESCE(wiped_ms, ?4) END WHERE id=?1 AND standing<>((standing & ~?3) | ?2)",
                            -1, &u, NULL) != SQLITE_OK)
@@ -776,6 +777,7 @@ int bd_drive_stand(bd_catalog *cat, int64_t media_id, int set, int clear)
     sqlite3_bind_int64(u, 4, bd_now_ms());
     int changed = sqlite3_step(u) == SQLITE_DONE && sqlite3_changes(cat->db) > 0;
     sqlite3_finalize(u);
+    if (changed && hit) bd_ransom_raise(cat, media_id);
     return changed;
 }
 

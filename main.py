@@ -53,7 +53,7 @@ def letters_part():
     cli("drive", db, cam.root, "Cam", "--new", "--yes")
     cam.unplug(); new = Drive("New", "ntfs"); print(ps(f"Get-Partition -DriveLetter {new.root[0]} | Set-Partition -NewDriveLetter {L}")); new.letters = [L]; time.sleep(2)
     cli("drive", db, new.root, "New", "--new"); cli("backup", db, new.root); cli("drives", db)
-    new.unplug(); red.plug(); print("red at", os.path.exists(red.root)); cli("drives", db); cli("backup", db, red.root)
+    new.unplug(); replug(red, L); print("red at", os.path.exists(red.root)); cli("drives", db); cli("backup", db, red.root)
     for order in (0, 1):
         h = f"{b}\\home{order}"; os.makedirs(h + "\\Dropbox"); os.makedirs(h + "\\Docs"); open(h + "\\Docs\\a.txt", "w").write("a")
         s = [("add", db, h), ("place", db, h + "\\Dropbox", f"Dropbox {order}")]
@@ -61,42 +61,55 @@ def letters_part():
     cli("scan", db); cli("star", db, b + "\\home1\\Docs"); cli("backup", db, b + "\\home1\\Dropbox"); cli("scan", db); cli("tree", db)
     red.delete(); cam.delete(); new.delete()
 
+def replug(d, L):
+    diskpart([f'select vdisk file="{d.vhd}"', "attach vdisk", "select partition 1", "assign letter=" + L]); d.letters = [L]; time.sleep(3)
 def msgs(app, name, k=[0]):
     k[0] += 1; app.shot(f"{k[0]:02d}-{name}")
     r = app.dialogs()
     for w in r: print(name, app.texts(w))
     return r
+
+def dismiss(app):
+    for w in app.dialogs():
+        try: w.post_message(0x10)
+        except Exception as e: print(e)
+    time.sleep(1.5)
+def tab(app, name):
+    from pywinauto import mouse
+    for c in app.win.descendants(class_name="SysTabControl32"):
+        for i in range(c.tab_count()):
+            if c.get_tab_text(i).startswith(name):
+                r = c.get_tab_rect(i).mid_point(); o = c.rectangle(); mouse.click(coords=(o.left + r.x, o.top + r.y)); time.sleep(1); return
+    print("no tab", name)
 def win_part():
     red, blue = Drive("Red", "ntfs"), Drive("Blue", "exfat"); b, db = story("win", red, blue)
-    blue.unplug(); hit(red, "same"); red.unplug()
-    app = App(db, wait=5); msgs(app, "nothing-in")
-    red.plug(); time.sleep(8); ds = msgs(app, "red-plugged-same-size")
-    for w in ds:
-        try: w.post_message(0x10)
-        except Exception as e: print(e)
-    time.sleep(2); msgs(app, "red-after-message"); print(app.texts())
-    app.keys("{ESC}")
-    try: app.button("Check every copy"); time.sleep(4); msgs(app, "check-pressed")
-    except Exception as e: print("no check button", e)
-    for w in app.dialogs(): print(app.texts(w)); 
-    app.keys("{ENTER}"); time.sleep(6); msgs(app, "check-done")
-    app.keys("{ESC}"); time.sleep(1); print(app.texts())
-    app.close(); print(cli("need", db))
-    # Blue: every file encrypted, its ID file too
-    blue.plug(); hit(blue, "enc"); blue.unplug()
-    app = App(db, wait=5)
-    blue.plug(); time.sleep(9); ds = msgs(app, "blue-plugged-all-encrypted")
-    for w in ds:
-        try: w.post_message(0x10)
-        except Exception as e: print(e)
-    time.sleep(2); msgs(app, "blue-after-message"); print(app.texts())
-    try: app.button("Set it up again"); time.sleep(3); ds = msgs(app, "set-up-again")
+    # most encrypted, some left, the ID file gone
+    hit(blue, "some"); blue.unplug()
+    app = App(db, wait=5); blue.plug(); time.sleep(9); msgs(app, "some-plugged"); dismiss(app); msgs(app, "some-after")
+    for t in ("Local backups", "Next backup"):
+        try: tab(app, t); msgs(app, "some-" + t.split()[0])
+        except Exception as e: print("tab", e)
+    try: app.button("Back up..."); time.sleep(2); msgs(app, "back-up-pressed"); app.keys("{ESC}"); dismiss(app)
+    except Exception as e: print("back up", e)
+    try: app.button("Set it up again"); time.sleep(3); msgs(app, "some-set-up"); app.keys("{ENTER}"); time.sleep(4); msgs(app, "some-check-asked")
     except Exception as e: print("no set up button", e)
-    app.keys("{ENTER}"); time.sleep(2); msgs(app, "set-up-wiped-asked")
-    app.keys("%s"); time.sleep(2); msgs(app, "set-up-2")
-    for w in app.dialogs():
-        try: app.button("Set it up again", w)
-        except Exception as e: print(e)
-    time.sleep(10); msgs(app, "blue-set-up-done"); app.close(); cli("need", db); cli("drives", db)
+    app.keys("{ENTER}"); time.sleep(7); msgs(app, "some-checked"); print(app.texts()); dismiss(app)
+    app.close(); cli("need", db); cli("backup", db, blue.root); cli("need", db)
+    # emptied: the folder there, nothing in it
+    hit(red, "empty"); app = App(db, wait=9); msgs(app, "empty"); print(app.texts()); dismiss(app)
+    try: app.button("Set it up again"); time.sleep(3); msgs(app, "empty-set-up"); app.keys("{ESC}")
+    except Exception as e: print("no set up button", e)
+    app.close(); cli("need", db)
+    # one all encrypted and one fine, a backup of both from the window
+    b, db = story("win2", red, blue); hit(red, "same"); open(b + "\\docs\\new.txt", "w").write("new")
+    app = App(db, wait=9); msgs(app, "both"); dismiss(app)
+    app.menu("File->#0") if False else None
+    tab(app, "Local backups"); msgs(app, "both-local"); print(app.texts())
+    app.keys("^b"); time.sleep(2); msgs(app, "both-ctrl-b"); app.close()
+    # a drive that is hit as BRODALF is open: the backup finds it
+    b, db = story("win3", blue); app = App(db, wait=6); dismiss(app); hit(blue, "encid"); open(b + "\\docs\\new.txt", "w").write("new")
+    try: app.button("Scan now"); time.sleep(4); msgs(app, "open-scan"); app.button("Back up to Blue"); time.sleep(6); msgs(app, "open-backup"); print(app.texts())
+    except Exception as e: print(e)
+    dismiss(app); msgs(app, "open-end"); app.close(); cli("need", db)
     red.delete(); blue.delete()
-for f in (cli_part, letters_part, win_part): part(f)
+for f in (letters_part, win_part): part(f)

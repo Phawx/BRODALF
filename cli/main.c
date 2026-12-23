@@ -9870,10 +9870,13 @@ static void plug_mounts(plug_roots *r, const char *dir, int depth)
     struct dirent *e;
     while ((e = readdir(d)) != NULL) {
         if (e->d_name[0] == '.') continue;
-        char sub[4400];
-        snprintf(sub, sizeof(sub), "%s/%s", dir, e->d_name);
+        size_t cap = strlen(dir) + strlen(e->d_name) + 2;
+        char *sub = malloc(cap);
+        if (!sub) continue;
+        snprintf(sub, cap, "%s/%s", dir, e->d_name);
         plug_add(r, sub);
         if (depth > 1) plug_mounts(r, sub, depth - 1);
+        free(sub);
     }
     closedir(d);
 }

@@ -1,0 +1,798 @@
+== source, drive D:, database D:, restore to C:, no profile
+  scanning D:\src
+  first scan                              746 ms     26810 files/s    209.4 MB/s
+      C: 19274 writes, 1785 MB; 48720 reads, 1656 MB
+      D: 19541 writes, 445 MB; 55 reads, 0 MB
+  back up                                7593 ms      2634 files/s     20.6 MB/s
+      C: 12 writes, 0 MB; 0 reads, 0 MB
+      D: 19413 writes, 370 MB; 15006 reads, 157 MB
+  check                                  2563 ms      7803 files/s     61.0 MB/s
+      C: 0 writes, 0 MB; 0 reads, 0 MB
+      D: 247 writes, 11 MB; 15000 reads, 157 MB
+  restore                               94247 ms       212 files/s      1.7 MB/s
+      C: 41384 writes, 802 MB; 5378 reads, 322 MB
+      D: 72 writes, 1 MB; 15000 reads, 157 MB
+  most memory used: 60 MB
+== the same, restore to D:, profile
+  scanning D:\src
+  first scan                              797 ms     25094 files/s    196.0 MB/s
+      C: 64966 writes, 2673 MB; 54116 reads, 1979 MB
+      D: 40290 writes, 892 MB; 45061 reads, 473 MB
+    profile of "first scan": 4227 samples over all threads (incl% / self%)
+     99.9%   0.0%  KERNEL32!BaseThreadInitThunk
+     99.9%   0.0%  ntdll!RtlUserThreadStart
+     78.1%   0.0%  bench_copy!thread_start<unsigned int (__cdecl*)(void *),1>
+     78.1%   0.0%  bench_copy!thread_main
+     74.7%   0.0%  KERNELBASE!SleepConditionVariableCS
+     74.6%   0.2%  ntdll!RtlSleepConditionVariableCS
+     74.3%  74.3%  ntdll!ZwWaitForAlertByThreadId
+     66.7%   0.0%  bench_copy!pool_worker
+     16.4%   0.0%  ntdll!RtlSetThreadSubProcessTag+?
+     16.4%  16.4%  ntdll!NtWaitForWorkViaWorkerFactory
+     11.4%   0.0%  bench_copy!reader_thread
+      6.3%   0.0%  ntdll!RtlEnterCriticalSection
+      6.3%   0.3%  ntdll!RtlSleepConditionVariableCS+?
+      6.0%   0.0%  ntdll!RtlRaiseException+?
+      5.4%   0.0%  bench_copy!__scrt_common_main_seh
+      5.4%   0.0%  bench_copy!run
+      5.3%   0.0%  bench_copy!bd_scan
+      5.3%   0.0%  bench_copy!bd_scan_ex+?
+      5.2%   0.0%  bench_copy!scan_source
+      4.9%   0.0%  bench_copy!walk_root
+      4.9%   0.0%  bench_copy!bd_walk_folders+?
+      4.9%   0.0%  bench_copy!scan_folder
+      3.9%   0.0%  bench_copy!read_jobs+?
+      3.9%   0.0%  bench_copy!scan_item+?
+      2.4%   0.0%  bench_copy!pool_submit+?
+      2.3%   0.0%  bench_copy!bd_read_small+?
+      2.0%   0.0%  bench_copy!pool_collect+?
+      1.6%   0.0%  bench_copy!bd_read_small
+      1.6%   0.0%  bench_copy!bd_stat_ex+?
+      1.6%   0.0%  KERNELBASE!GetFileAttributesExW+?
+      1.6%   1.6%  ntdll!ZwQueryFullAttributesFile
+      1.5%   0.0%  ntdll!RtlLeaveCriticalSection
+      1.4%   0.4%  bench_copy!sqlite3VdbeExec+?
+      1.4%   0.0%  bench_copy!sqlite3_step+?
+      1.4%   0.0%  bench_copy!sqlite3Step
+      1.3%   1.3%  ntdll!NtSetInformationThread
+      1.3%   0.0%  bench_copy!pool_submit+?
+      1.1%   0.0%  KERNELBASE!CreateFileW
+      1.1%   0.0%  KERNELBASE!GetDriveTypeW+?
+      1.1%   1.1%  ntdll!ZwCreateFile
+    profile of "": 3437 samples over all threads (incl% / self%)
+     99.9%   0.0%  ntdll!RtlUserThreadStart
+     99.9%   0.0%  KERNEL32!BaseThreadInitThunk
+     71.4%   0.0%  ntdll!RtlSetThreadSubProcessTag+?
+     71.4%  71.4%  ntdll!NtWaitForWorkViaWorkerFactory
+     23.7%   0.0%  bench_copy!__scrt_common_main_seh
+     23.7%   0.0%  bench_copy!run
+     20.2%   0.0%  bench_copy!drop+?
+     20.2%   0.0%  bench_copy!bd_drop_cached+?
+     17.7%   0.0%  KERNELBASE!GetDriveTypeW+?
+     17.7%  17.7%  ntdll!ZwCreateFile
+     17.7%   0.0%  KERNELBASE!CreateFileW
+      4.8%   0.0%  bench_copy!thread_main
+      4.8%   0.0%  bench_copy!thread_start<unsigned int (__cdecl*)(void *),1>
+      4.8%   0.0%  bench_copy!own_thread
+      3.3%   0.0%  bench_copy!own_take+?
+      3.3%   0.0%  bench_copy!own_ask
+      3.3%   3.3%  ntdll!NtQueryInformationByName
+      2.7%   2.7%  ntdll!ZwClose
+      2.7%   0.0%  KERNELBASE!CloseHandle
+      2.4%   0.0%  KERNELBASE!SleepConditionVariableCS
+      2.4%   0.1%  ntdll!RtlSleepConditionVariableCS
+      2.3%   2.3%  ntdll!ZwWaitForAlertByThreadId
+      1.6%   0.0%  bench_copy!bd_walk+?
+      1.6%   0.0%  bench_copy!drop
+      1.3%   0.0%  bench_copy!dir_open
+      1.3%   0.0%  bench_copy!bd_media_init+?
+      1.0%   0.0%  bench_copy!own_batch+?
+      0.8%   0.0%  bench_copy!bd_catalog_copy_to_media+?
+      0.8%   0.0%  bench_copy!bd_catalog_copy_ahead+?
+      0.6%   0.0%  bench_copy!lap
+      0.6%   0.0%  bench_copy!prof_phase+?
+      0.6%   0.0%  dbghelp!SymFromAddr
+      0.6%   0.0%  dbghelp!Ordinal1115+?
+      0.6%   0.0%  dbghelp!SymUnloadModule+?
+      0.6%   0.0%  dbghelp!SymLoadModuleExW+?
+      0.6%   0.0%  dbghelp!Ordinal1116+?
+      0.5%   0.0%  dbghelp!ImageNtHeader+?
+      0.5%   0.0%  dbghelp!ImageNtHeader+?
+      0.5%   0.0%  dbghelp!ImageNtHeader+?
+      0.5%   0.0%  bench_copy!put_all+?
+  back up                                8133 ms      2459 files/s     19.2 MB/s
+      C: 25 writes, 2 MB; 13 reads, 6 MB
+      D: 19243 writes, 354 MB; 14928 reads, 157 MB
+    profile of "back up": 35247 samples over all threads (incl% / self%)
+    100.0%   0.0%  KERNEL32!BaseThreadInitThunk
+    100.0%   0.0%  ntdll!RtlUserThreadStart
+     69.9%   0.0%  bench_copy!thread_main
+     69.9%   0.0%  bench_copy!thread_start<unsigned int (__cdecl*)(void *),1>
+     69.9%   0.0%  bench_copy!crew_thread+?
+     52.1%   0.0%  ntdll!RtlSleepConditionVariableCS
+     52.1%   0.0%  KERNELBASE!SleepConditionVariableCS
+     52.1%  52.1%  ntdll!ZwWaitForAlertByThreadId
+     22.6%  22.6%  ntdll!NtWaitForWorkViaWorkerFactory
+     22.6%   0.0%  ntdll!RtlSetThreadSubProcessTag+?
+     12.9%   0.0%  bench_copy!read_run_do+?
+     12.8%   0.0%  bench_copy!bd_read_small+?
+      8.7%   0.0%  bench_copy!write_run_do+?
+      8.7%   0.0%  bench_copy!bd_write_new+?
+      7.7%   7.7%  ntdll!ZwReadFile
+      7.7%   0.0%  KERNELBASE!ReadFile
+      7.5%   0.0%  bench_copy!bd_backup_many+?
+      7.5%   0.0%  bench_copy!run
+      7.5%   0.0%  bench_copy!__scrt_common_main_seh
+      7.5%   0.0%  bench_copy!bd_backup
+      7.0%   0.0%  bench_copy!backup_to+?
+      5.3%   5.3%  ntdll!ZwClose
+      5.3%   0.0%  KERNELBASE!CloseHandle
+      4.2%   0.0%  KERNELBASE!WriteFile
+      4.2%   4.2%  ntdll!ZwWriteFile
+      3.9%   3.9%  ntdll!ZwCreateFile
+      3.9%   0.0%  bench_copy!writes_drain+?
+      3.9%   0.0%  bench_copy!bd_crew_wait+?
+      3.7%   0.0%  KERNELBASE!CreateFileW
+      3.7%   0.0%  KERNELBASE!GetDriveTypeW+?
+      2.1%   0.0%  bench_copy!dests_flush+?
+      2.1%   0.0%  bench_copy!dest_settle
+      2.1%   0.0%  bench_copy!bd_pool_run
+      2.1%   0.0%  bench_copy!l_settle+?
+      2.1%   0.0%  bench_copy!bd_settle_new+?
+      1.7%   1.7%  ntdll!ZwSetInformationFile
+      0.9%   0.9%  ntdll!ZwFlushBuffersFile
+      0.9%   0.0%  KERNELBASE!FlushFileBuffers
+      0.9%   0.0%  KERNELBASE!SetFileInformationByHandle+?
+      0.9%   0.0%  bench_copy!rename_open_file+?
+  check                                  2590 ms      7722 files/s     60.3 MB/s
+      C: 22 writes, 0 MB; 1 reads, 0 MB
+      D: 249 writes, 11 MB; 15000 reads, 157 MB
+    profile of "check": 16825 samples over all threads (incl% / self%)
+     99.7%   0.0%  KERNEL32!BaseThreadInitThunk
+     99.7%   0.0%  ntdll!RtlUserThreadStart
+     76.6%   0.0%  bench_copy!thread_start<unsigned int (__cdecl*)(void *),1>
+     76.5%   0.0%  bench_copy!thread_main
+     76.1%   0.0%  bench_copy!crew_thread+?
+     59.6%   0.0%  ntdll!RtlSleepConditionVariableCS
+     59.6%   0.0%  KERNELBASE!SleepConditionVariableCS
+     59.5%  59.5%  ntdll!ZwWaitForAlertByThreadId
+     21.0%   0.0%  bench_copy!check_read+?
+     21.0%   0.0%  bench_copy!check_read_small
+     19.7%   0.0%  bench_copy!bd_read_small+?
+     17.4%  17.4%  ntdll!NtWaitForWorkViaWorkerFactory
+     17.4%   0.0%  ntdll!RtlSetThreadSubProcessTag+?
+     14.8%   0.0%  KERNELBASE!ReadFile
+     14.8%  14.8%  ntdll!ZwReadFile
+      5.8%   0.0%  bench_copy!run
+      5.8%   0.0%  bench_copy!__scrt_common_main_seh
+      5.4%   0.0%  bench_copy!check_copies+?
+      5.4%   0.0%  bench_copy!bd_media_check
+      4.3%   0.0%  KERNELBASE!GetDriveTypeW+?
+      4.3%   0.0%  KERNELBASE!CreateFileW
+      4.3%   0.0%  bench_copy!check_wait
+      4.3%   4.3%  ntdll!ZwCreateFile
+      4.3%   0.0%  bench_copy!bd_crew_wait+?
+      1.3%   0.0%  bench_copy!bd_read_small
+      1.2%   0.0%  bench_copy!bd_stat_ex+?
+      1.2%   1.2%  ntdll!ZwQueryFullAttributesFile
+      1.2%   0.0%  KERNELBASE!GetFileAttributesExW+?
+      0.9%   0.0%  bench_copy!sqlite3_step+?
+      0.9%   0.0%  bench_copy!sqlite3Step
+      0.9%   0.2%  bench_copy!sqlite3VdbeExec+?
+      0.6%   0.0%  KERNELBASE!CloseHandle
+      0.6%   0.6%  ntdll!ZwClose
+      0.5%   0.0%  bench_copy!own_thread
+      0.4%   0.4%  ntdll!NtQueryInformationByName
+      0.4%   0.0%  bench_copy!own_ask
+      0.4%   0.0%  bench_copy!own_take+?
+      0.4%   0.0%  bench_copy!bd_media_check+?
+      0.4%   0.0%  bench_copy!leftovers
+      0.4%   0.0%  bench_copy!bd_walk+?
+    profile of "": 863 samples over all threads (incl% / self%)
+    100.0%   0.0%  ntdll!RtlUserThreadStart
+    100.0%   0.0%  KERNEL32!BaseThreadInitThunk
+     65.5%   0.0%  ntdll!RtlSetThreadSubProcessTag+?
+     65.4%  65.4%  ntdll!NtWaitForWorkViaWorkerFactory
+     21.9%   0.0%  bench_copy!run
+     21.8%   0.0%  bench_copy!__scrt_common_main_seh
+     14.8%   0.0%  bench_copy!bd_drop_cached+?
+     14.8%   0.0%  bench_copy!drop+?
+     12.9%   0.0%  bench_copy!thread_main
+     12.9%   0.0%  bench_copy!own_thread
+     12.9%   0.0%  bench_copy!thread_start<unsigned int (__cdecl*)(void *),1>
+     11.2%   0.0%  KERNELBASE!CreateFileW
+     11.2%  11.2%  ntdll!ZwCreateFile
+     11.2%   0.0%  KERNELBASE!GetDriveTypeW+?
+      9.0%   0.0%  bench_copy!own_take+?
+      9.0%   9.0%  ntdll!NtQueryInformationByName
+      9.0%   0.0%  bench_copy!own_ask
+      7.8%   0.0%  KERNELBASE!SleepConditionVariableCS
+      7.8%   0.1%  ntdll!RtlSleepConditionVariableCS
+      7.5%   7.5%  ntdll!ZwWaitForAlertByThreadId
+      7.0%   0.0%  bench_copy!drop
+      7.0%   0.0%  bench_copy!bd_walk+?
+      5.4%   0.0%  bench_copy!dir_open
+      4.4%   0.0%  bench_copy!own_batch+?
+      3.9%   0.0%  KERNELBASE!CloseHandle
+      3.9%   3.9%  ntdll!ZwClose
+      0.9%   0.9%  ntdll!ZwQueryDirectoryFile
+      0.9%   0.0%  KERNELBASE!GetFileInformationByHandleEx+?
+      0.6%   0.0%  ntdll!RtlAllocateHeap+?
+      0.6%   0.0%  bench_copy!_malloc_base
+      0.6%   0.5%  ntdll!RtlAllocateHeap+?
+      0.6%   0.0%  bench_copy!utf8_of
+      0.6%   0.0%  ntdll!RtlAllocateHeap
+      0.5%   0.2%  KERNELBASE!WideCharToMultiByte
+      0.5%   0.0%  bench_copy!note
+      0.5%   0.0%  bench_copy!bd_strdup+?
+      0.3%   0.3%  ntdll!NtAlertThreadByThreadId
+      0.2%   0.0%  ntdll!RtlWakeConditionVariable+?
+      0.2%   0.1%  bench_copy!__stdio_common_vsprintf
+      0.2%   0.0%  bench_copy!sprintf
+  restore                                8033 ms      2490 files/s     19.5 MB/s
+      C: 1778 writes, 27 MB; 1 reads, 0 MB
+      D: 19019 writes, 359 MB; 15000 reads, 157 MB
+    profile of "restore": 38068 samples over all threads (incl% / self%)
+    100.0%   0.0%  KERNEL32!BaseThreadInitThunk
+    100.0%   0.0%  ntdll!RtlUserThreadStart
+     71.1%   0.0%  bench_copy!thread_main
+     71.1%   0.0%  bench_copy!thread_start<unsigned int (__cdecl*)(void *),1>
+     71.1%   0.0%  bench_copy!crew_thread+?
+     59.8%   0.0%  KERNELBASE!SleepConditionVariableCS
+     59.8%   0.0%  ntdll!RtlSleepConditionVariableCS
+     59.8%  59.8%  ntdll!ZwWaitForAlertByThreadId
+     21.7%  21.7%  ntdll!NtWaitForWorkViaWorkerFactory
+     21.6%   0.0%  ntdll!RtlSetThreadSubProcessTag+?
+      8.6%   0.0%  bench_copy!restore_write_do+?
+      8.5%   0.0%  bench_copy!bd_write_new+?
+      7.2%   0.0%  bench_copy!__scrt_common_main_seh
+      7.2%   0.0%  bench_copy!run
+      7.2%   0.0%  bench_copy!bd_restore_ex
+      7.2%   0.0%  bench_copy!bd_restore
+      6.6%   0.0%  bench_copy!restore_read_do+?
+      6.3%   0.0%  bench_copy!bd_read_small+?
+      6.0%   6.0%  ntdll!ZwReadFile
+      6.0%   0.0%  KERNELBASE!ReadFile
+      3.9%   0.0%  KERNELBASE!WriteFile
+      3.9%   3.9%  ntdll!ZwWriteFile
+      3.9%   0.0%  bench_copy!restore_writes_over+?
+      3.9%   0.0%  bench_copy!bd_crew_wait+?
+      3.8%   3.8%  ntdll!ZwCreateFile
+      3.8%   0.0%  KERNELBASE!GetDriveTypeW+?
+      3.8%   0.0%  KERNELBASE!CreateFileW
+      2.7%   0.0%  bench_copy!restore_settle+?
+      2.7%   0.0%  bench_copy!bd_settle_new+?
+      1.9%   1.9%  ntdll!ZwSetInformationFile
+      1.1%   1.1%  ntdll!ZwFlushBuffersFile
+      1.1%   0.0%  KERNELBASE!FlushFileBuffers
+      1.1%   0.0%  bench_copy!volume_ahead
+      1.0%   0.0%  bench_copy!rename_open_file+?
+      1.0%   0.0%  KERNELBASE!SetFileInformationByHandle+?
+      1.0%   0.0%  KERNELBASE!SetFileInformationByHandle
+      0.8%   0.0%  KERNELBASE!SetFileTime
+      0.5%   0.0%  bench_copy!restore_settle
+      0.4%   0.4%  ntdll!ZwClose
+      0.4%   0.0%  KERNELBASE!CloseHandle
+  most memory used: 78 MB
+== restore to C:, profile
+  scanning D:\src
+  first scan                              875 ms     22857 files/s    178.6 MB/s
+      C: 66815 writes, 2702 MB; 54158 reads, 1985 MB
+      D: 80137 writes, 1712 MB; 89989 reads, 944 MB
+    profile of "first scan": 4432 samples over all threads (incl% / self%)
+    100.0%   0.0%  KERNEL32!BaseThreadInitThunk
+    100.0%   0.0%  ntdll!RtlUserThreadStart
+     78.4%   0.0%  bench_copy!thread_main
+     78.4%   0.0%  bench_copy!thread_start<unsigned int (__cdecl*)(void *),1>
+     74.9%   0.2%  ntdll!RtlSleepConditionVariableCS
+     74.9%   0.0%  KERNELBASE!SleepConditionVariableCS
+     74.5%  74.5%  ntdll!ZwWaitForAlertByThreadId
+     66.8%   0.0%  bench_copy!pool_worker
+     16.2%  16.2%  ntdll!NtWaitForWorkViaWorkerFactory
+     16.2%   0.0%  ntdll!RtlSetThreadSubProcessTag+?
+     11.6%   0.0%  bench_copy!reader_thread
+      6.2%   0.0%  ntdll!RtlEnterCriticalSection
+      6.1%   0.1%  ntdll!RtlSleepConditionVariableCS+?
+      6.0%   0.0%  ntdll!RtlRaiseException+?
+      5.4%   0.0%  bench_copy!bd_scan
+      5.4%   0.0%  bench_copy!run
+      5.4%   0.0%  bench_copy!__scrt_common_main_seh
+      5.3%   0.0%  bench_copy!bd_scan_ex+?
+      5.3%   0.0%  bench_copy!scan_source
+      5.0%   0.0%  bench_copy!bd_walk_folders+?
+      5.0%   0.0%  bench_copy!walk_root
+      4.9%   0.1%  bench_copy!scan_folder
+      4.0%   0.0%  bench_copy!read_jobs+?
+      4.0%   0.0%  bench_copy!scan_item+?
+      2.3%   0.0%  bench_copy!pool_submit+?
+      2.2%   0.0%  bench_copy!bd_read_small+?
+      2.1%   0.0%  bench_copy!pool_collect+?
+      1.8%   0.0%  bench_copy!bd_read_small
+      1.8%   0.0%  ntdll!RtlLeaveCriticalSection
+      1.6%   0.0%  bench_copy!bd_stat_ex+?
+      1.6%   1.6%  ntdll!ZwQueryFullAttributesFile
+      1.6%   0.0%  KERNELBASE!GetFileAttributesExW+?
+      1.6%   1.6%  ntdll!NtSetInformationThread
+      1.4%   0.0%  bench_copy!pool_submit+?
+      1.4%   0.0%  bench_copy!sqlite3_step+?
+      1.4%   0.0%  bench_copy!sqlite3Step
+      1.4%   0.3%  bench_copy!sqlite3VdbeExec+?
+      1.1%   0.0%  bench_copy!fresh_flush+?
+      1.0%   1.0%  ntdll!ZwCreateFile
+      1.0%   0.0%  KERNELBASE!CreateFileW
+    profile of "": 3640 samples over all threads (incl% / self%)
+    100.0%   0.0%  ntdll!RtlUserThreadStart
+    100.0%   0.0%  KERNEL32!BaseThreadInitThunk
+     71.8%   0.0%  ntdll!RtlSetThreadSubProcessTag+?
+     71.8%  71.8%  ntdll!NtWaitForWorkViaWorkerFactory
+     23.9%   0.0%  bench_copy!__scrt_common_main_seh
+     23.9%   0.0%  bench_copy!run
+     20.8%   0.0%  bench_copy!bd_drop_cached+?
+     20.8%   0.0%  bench_copy!drop+?
+     17.9%   0.0%  KERNELBASE!GetDriveTypeW+?
+     17.9%   0.0%  KERNELBASE!CreateFileW
+     17.9%  17.9%  ntdll!ZwCreateFile
+      4.3%   0.0%  bench_copy!thread_start<unsigned int (__cdecl*)(void *),1>
+      4.3%   0.0%  bench_copy!own_thread
+      4.3%   0.0%  bench_copy!thread_main
+      3.0%   0.0%  KERNELBASE!CloseHandle
+      3.0%   3.0%  ntdll!ZwClose
+      2.6%   0.0%  bench_copy!own_ask
+      2.6%   0.0%  bench_copy!own_take+?
+      2.6%   2.6%  ntdll!NtQueryInformationByName
+      2.6%   0.0%  KERNELBASE!SleepConditionVariableCS
+      2.6%   0.1%  ntdll!RtlSleepConditionVariableCS
+      2.5%   2.5%  ntdll!ZwWaitForAlertByThreadId
+      1.4%   0.0%  bench_copy!drop
+      1.4%   0.0%  bench_copy!bd_walk+?
+      1.3%   0.0%  bench_copy!bd_media_init+?
+      1.3%   0.0%  bench_copy!dir_open
+      1.1%   0.0%  bench_copy!own_batch+?
+      1.0%   0.0%  bench_copy!bd_catalog_copy_to_media+?
+      1.0%   0.0%  bench_copy!bd_catalog_copy_ahead+?
+      0.7%   0.0%  bench_copy!put_all+?
+      0.4%   0.0%  bench_copy!bd_pf_pack+?
+      0.3%   0.0%  bench_copy!put_all
+      0.3%   0.0%  dbghelp!SymFromAddr
+      0.3%   0.0%  bench_copy!bd_pf_fold
+      0.3%   0.0%  bench_copy!sqlite3BtreeCheckpoint+?
+      0.3%   0.0%  dbghelp!SymLoadModuleExW+?
+      0.3%   0.0%  bench_copy!walCheckpoint
+      0.3%   0.0%  bench_copy!sqlite3WalCheckpoint
+      0.3%   0.0%  dbghelp!SymUnloadModule+?
+      0.3%   0.0%  bench_copy!sqlite3_wal_checkpoint_v2
+  back up                                8108 ms      2467 files/s     19.3 MB/s
+      C: 84 writes, 2 MB; 3 reads, 0 MB
+      D: 19283 writes, 357 MB; 15006 reads, 157 MB
+    profile of "back up": 35734 samples over all threads (incl% / self%)
+    100.0%   0.0%  KERNEL32!BaseThreadInitThunk
+    100.0%   0.0%  ntdll!RtlUserThreadStart
+     70.1%   0.0%  bench_copy!thread_start<unsigned int (__cdecl*)(void *),1>
+     70.1%   0.0%  bench_copy!thread_main
+     70.0%   0.0%  bench_copy!crew_thread+?
+     52.8%   0.0%  KERNELBASE!SleepConditionVariableCS
+     52.8%   0.0%  ntdll!RtlSleepConditionVariableCS
+     52.8%  52.8%  ntdll!ZwWaitForAlertByThreadId
+     22.4%  22.4%  ntdll!NtWaitForWorkViaWorkerFactory
+     22.4%   0.0%  ntdll!RtlSetThreadSubProcessTag+?
+     12.2%   0.0%  bench_copy!read_run_do+?
+     11.7%   0.0%  bench_copy!bd_read_small+?
+      9.0%   0.0%  bench_copy!write_run_do+?
+      9.0%   0.0%  bench_copy!bd_write_new+?
+      7.5%   7.5%  ntdll!ZwReadFile
+      7.5%   0.0%  KERNELBASE!ReadFile
+      7.5%   0.0%  bench_copy!run
+      7.5%   0.0%  bench_copy!__scrt_common_main_seh
+      7.5%   0.0%  bench_copy!bd_backup_many+?
+      7.5%   0.0%  bench_copy!bd_backup
+      7.0%   0.0%  bench_copy!backup_to+?
+      4.4%   4.4%  ntdll!ZwClose
+      4.4%   0.0%  KERNELBASE!CloseHandle
+      4.4%   0.0%  KERNELBASE!WriteFile
+      4.4%   4.4%  ntdll!ZwWriteFile
+      4.0%   0.0%  bench_copy!writes_drain+?
+      4.0%   0.0%  bench_copy!bd_crew_wait+?
+      3.9%   3.9%  ntdll!ZwCreateFile
+      3.8%   0.0%  KERNELBASE!CreateFileW
+      3.7%   0.0%  KERNELBASE!GetDriveTypeW+?
+      2.1%   0.0%  bench_copy!bd_pool_run
+      2.1%   0.0%  bench_copy!l_settle+?
+      2.1%   0.0%  bench_copy!dest_settle
+      2.1%   0.0%  bench_copy!dests_flush+?
+      2.1%   0.0%  bench_copy!bd_settle_new+?
+      1.6%   1.6%  ntdll!ZwSetInformationFile
+      0.9%   0.9%  ntdll!ZwFlushBuffersFile
+      0.9%   0.0%  KERNELBASE!FlushFileBuffers
+      0.8%   0.0%  KERNELBASE!SetFileInformationByHandle
+      0.8%   0.0%  KERNELBASE!SetFileInformationByHandle+?
+  check                                  2642 ms      7570 files/s     59.1 MB/s
+      C: 3 writes, 0 MB; 0 reads, 0 MB
+      D: 254 writes, 11 MB; 15000 reads, 157 MB
+    profile of "check": 17622 samples over all threads (incl% / self%)
+     99.7%   0.0%  ntdll!RtlUserThreadStart
+     99.7%   0.0%  KERNEL32!BaseThreadInitThunk
+     77.3%   0.0%  bench_copy!thread_start<unsigned int (__cdecl*)(void *),1>
+     77.3%   0.0%  bench_copy!thread_main
+     76.9%   0.0%  bench_copy!crew_thread+?
+     60.1%   0.1%  ntdll!RtlSleepConditionVariableCS
+     60.1%   0.0%  KERNELBASE!SleepConditionVariableCS
+     60.0%  60.0%  ntdll!ZwWaitForAlertByThreadId
+     21.2%   0.0%  bench_copy!check_read+?
+     21.2%   0.0%  bench_copy!check_read_small
+     19.7%   0.0%  bench_copy!bd_read_small+?
+     16.8%   0.0%  ntdll!RtlSetThreadSubProcessTag+?
+     16.8%  16.8%  ntdll!NtWaitForWorkViaWorkerFactory
+     14.9%   0.0%  KERNELBASE!ReadFile
+     14.9%  14.9%  ntdll!ZwReadFile
+      5.6%   0.0%  bench_copy!__scrt_common_main_seh
+      5.6%   0.0%  bench_copy!run
+      5.2%   0.0%  bench_copy!check_copies+?
+      5.2%   0.0%  bench_copy!bd_media_check
+      4.3%   0.0%  KERNELBASE!CreateFileW
+      4.2%   0.0%  KERNELBASE!GetDriveTypeW+?
+      4.2%   0.0%  bench_copy!check_wait
+      4.2%   4.2%  ntdll!ZwCreateFile
+      4.2%   0.0%  bench_copy!bd_crew_wait+?
+      1.5%   0.0%  bench_copy!bd_read_small
+      1.4%   0.0%  bench_copy!bd_stat_ex+?
+      1.3%   0.0%  KERNELBASE!GetFileAttributesExW+?
+      1.3%   1.3%  ntdll!ZwQueryFullAttributesFile
+      0.8%   0.0%  bench_copy!sqlite3_step+?
+      0.8%   0.1%  bench_copy!sqlite3VdbeExec+?
+      0.8%   0.0%  bench_copy!sqlite3Step
+      0.6%   0.6%  ntdll!ZwClose
+      0.6%   0.0%  KERNELBASE!CloseHandle
+      0.4%   0.0%  bench_copy!bd_media_check+?
+      0.4%   0.0%  bench_copy!own_thread
+      0.3%   0.0%  bench_copy!leftovers
+      0.3%   0.0%  bench_copy!own_ask
+      0.3%   0.0%  bench_copy!own_take+?
+      0.3%   0.3%  ntdll!NtQueryInformationByName
+      0.3%   0.0%  bench_copy!bd_walk+?
+    profile of "": 889 samples over all threads (incl% / self%)
+    100.0%   0.0%  ntdll!RtlUserThreadStart
+    100.0%   0.0%  KERNEL32!BaseThreadInitThunk
+     66.1%   0.0%  ntdll!RtlSetThreadSubProcessTag+?
+     66.1%  66.1%  ntdll!NtWaitForWorkViaWorkerFactory
+     22.0%   0.0%  bench_copy!run
+     22.0%   0.0%  bench_copy!__scrt_common_main_seh
+     15.0%   0.0%  bench_copy!bd_drop_cached+?
+     15.0%   0.0%  bench_copy!drop+?
+     11.8%   0.0%  bench_copy!thread_main
+     11.8%   0.0%  bench_copy!own_thread
+     11.8%   0.0%  bench_copy!thread_start<unsigned int (__cdecl*)(void *),1>
+     11.2%   0.0%  KERNELBASE!CreateFileW
+     11.2%  11.2%  ntdll!ZwCreateFile
+     11.2%   0.0%  KERNELBASE!GetDriveTypeW+?
+      8.7%   0.0%  bench_copy!own_take+?
+      8.7%   0.1%  bench_copy!own_ask
+      8.5%   8.5%  ntdll!NtQueryInformationByName
+      7.1%   0.0%  bench_copy!drop
+      7.0%   0.1%  bench_copy!bd_walk+?
+      6.6%   0.0%  ntdll!RtlSleepConditionVariableCS
+      6.6%   0.0%  KERNELBASE!SleepConditionVariableCS
+      6.4%   6.4%  ntdll!ZwWaitForAlertByThreadId
+      5.6%   0.1%  bench_copy!dir_open
+      4.5%   4.5%  ntdll!ZwClose
+      4.5%   0.0%  KERNELBASE!CloseHandle
+      4.0%   0.0%  bench_copy!own_batch+?
+      1.0%   1.0%  ntdll!ZwQueryDirectoryFile
+      1.0%   0.0%  KERNELBASE!GetFileInformationByHandleEx+?
+      0.3%   0.0%  bench_copy!_malloc_base
+      0.3%   0.0%  bench_copy!dir_close
+      0.3%   0.3%  ntdll!NtAlertThreadByThreadId
+      0.3%   0.0%  ntdll!RtlAllocateHeap+?
+      0.3%   0.2%  ntdll!RtlSleepConditionVariableCS+?
+      0.3%   0.0%  ntdll!RtlEnterCriticalSection
+      0.3%   0.2%  ntdll!RtlAllocateHeap+?
+      0.3%   0.0%  ntdll!RtlAllocateHeap
+      0.2%   0.2%  ntdll!ZwAlertThreadByThreadIdEx
+      0.2%   0.2%  ntdll!RtlFreeHeap
+      0.2%   0.0%  ntdll!RtlRaiseStatus+?
+      0.2%   0.0%  bench_copy!__stdio_common_vsprintf
+  restore                               71569 ms       279 files/s      2.2 MB/s
+      C: 40181 writes, 647 MB; 62 reads, 1 MB
+      D: 60 writes, 1 MB; 15000 reads, 157 MB
+    profile of "restore": 413472 samples over all threads (incl% / self%)
+    100.0%   0.0%  KERNEL32!BaseThreadInitThunk
+    100.0%   0.0%  ntdll!RtlUserThreadStart
+     71.4%   0.0%  bench_copy!thread_start<unsigned int (__cdecl*)(void *),1>
+     71.4%   0.0%  bench_copy!thread_main
+     71.4%   0.0%  bench_copy!crew_thread+?
+     64.9%   0.0%  ntdll!RtlSleepConditionVariableCS
+     64.9%   0.0%  KERNELBASE!SleepConditionVariableCS
+     64.9%  64.9%  ntdll!ZwWaitForAlertByThreadId
+     21.4%   0.0%  ntdll!RtlSetThreadSubProcessTag+?
+     21.4%  21.4%  ntdll!NtWaitForWorkViaWorkerFactory
+     11.7%   0.0%  bench_copy!restore_write_do+?
+     11.7%   0.0%  bench_copy!bd_write_new+?
+      8.6%   0.0%  KERNELBASE!WriteFile
+      8.6%   8.6%  ntdll!ZwWriteFile
+      7.1%   0.0%  bench_copy!__scrt_common_main_seh
+      7.1%   0.0%  bench_copy!run
+      7.1%   0.0%  bench_copy!bd_restore_ex
+      7.1%   0.0%  bench_copy!bd_restore
+      5.8%   0.0%  bench_copy!restore_writes_over+?
+      5.8%   0.0%  bench_copy!bd_crew_wait+?
+      2.5%   2.5%  ntdll!ZwCreateFile
+      2.5%   0.0%  KERNELBASE!GetDriveTypeW+?
+      2.5%   0.0%  KERNELBASE!CreateFileW
+      1.5%   0.0%  bench_copy!restore_settle
+      1.3%   0.0%  bench_copy!bd_settle_new+?
+      1.3%   0.0%  bench_copy!restore_settle+?
+      1.3%   1.3%  ntdll!ZwSetInformationFile
+      0.7%   0.0%  bench_copy!rename_open_file+?
+      0.7%   0.0%  KERNELBASE!SetFileInformationByHandle+?
+      0.7%   0.0%  KERNELBASE!SetFileInformationByHandle
+      0.6%   0.0%  KERNELBASE!SetFileTime
+      0.6%   0.0%  bench_copy!restore_read_do+?
+      0.5%   0.0%  bench_copy!bd_read_small+?
+      0.5%   0.0%  KERNELBASE!ReadFile
+      0.5%   0.5%  ntdll!ZwReadFile
+      0.5%   0.5%  ntdll!ZwFlushBuffersFile
+      0.5%   0.0%  KERNELBASE!FlushFileBuffers
+      0.4%   0.0%  bench_copy!volume_ahead
+      0.1%   0.1%  ntdll!ZwClose
+      0.1%   0.0%  KERNELBASE!CloseHandle
+  most memory used: 79 MB
+== all on C: (drive a virtual disk there), as a judge had it
+  scanning C:\src
+  first scan                              807 ms     24783 files/s    193.6 MB/s
+      C: 131898 writes, 3944 MB; 54452 reads, 1991 MB
+      D: 100707 writes, 2132 MB; 134997 reads, 1417 MB
+    profile of "first scan": 3976 samples over all threads (incl% / self%)
+     99.9%   0.0%  ntdll!RtlUserThreadStart
+     99.9%   0.0%  KERNEL32!BaseThreadInitThunk
+     58.7%   0.0%  bench_copy!thread_main
+     58.7%   0.0%  bench_copy!thread_start<unsigned int (__cdecl*)(void *),1>
+     55.0%   0.0%  KERNELBASE!SleepConditionVariableCS
+     55.0%   0.1%  ntdll!RtlSleepConditionVariableCS
+     54.6%  54.6%  ntdll!ZwWaitForAlertByThreadId
+     49.7%   0.0%  bench_copy!pool_worker
+     30.9%   0.0%  ntdll!RtlSetThreadSubProcessTag+?
+     30.9%  30.9%  ntdll!NtWaitForWorkViaWorkerFactory
+     10.3%   0.0%  bench_copy!run
+     10.3%   0.0%  bench_copy!__scrt_common_main_seh
+      9.0%   0.0%  bench_copy!reader_thread
+      5.9%   5.9%  ntdll!ZwFlushBuffersFile
+      5.9%   0.0%  bench_copy!winSync
+      5.9%   0.0%  bench_copy!os_sync
+      5.9%   0.0%  KERNELBASE!FlushFileBuffers
+      5.7%   0.0%  bench_copy!build_end
+      5.7%   0.0%  bench_copy!bd_catalog_create+?
+      5.7%   0.0%  bench_copy!bd_pf_create
+      5.6%   0.0%  bench_copy!header_now
+      5.1%   0.0%  bench_copy!twin_write
+      4.3%   0.0%  bench_copy!bd_scan
+      4.3%   0.0%  bench_copy!bd_scan_ex+?
+      4.1%   0.0%  bench_copy!scan_source
+      3.6%   0.0%  bench_copy!read_jobs+?
+      3.2%   0.0%  bench_copy!walk_root
+      3.2%   0.0%  bench_copy!bd_walk_folders+?
+      3.2%   0.0%  bench_copy!scan_folder
+      2.5%   0.0%  bench_copy!scan_item+?
+      2.4%   0.3%  ntdll!RtlSleepConditionVariableCS+?
+      2.4%   0.0%  ntdll!RtlEnterCriticalSection
+      2.3%   0.0%  bench_copy!sqlite3Step
+      2.3%   0.0%  bench_copy!sqlite3_step+?
+      2.3%   0.3%  bench_copy!sqlite3VdbeExec+?
+      2.2%   0.0%  ntdll!RtlRaiseException+?
+      2.0%   0.0%  bench_copy!bd_read_small
+      2.0%   0.0%  KERNELBASE!GetFileAttributesExW+?
+      2.0%   0.0%  bench_copy!bd_stat_ex+?
+      2.0%   2.0%  ntdll!ZwQueryFullAttributesFile
+    profile of "": 4002 samples over all threads (incl% / self%)
+    100.0%   0.0%  ntdll!RtlUserThreadStart
+    100.0%   0.0%  KERNEL32!BaseThreadInitThunk
+     71.5%  71.5%  ntdll!NtWaitForWorkViaWorkerFactory
+     71.5%   0.0%  ntdll!RtlSetThreadSubProcessTag+?
+     23.8%   0.0%  bench_copy!__scrt_common_main_seh
+     23.8%   0.0%  bench_copy!run
+     18.8%   0.0%  bench_copy!drop+?
+     18.8%   0.0%  bench_copy!bd_drop_cached+?
+     15.7%   0.0%  KERNELBASE!CreateFileW
+     15.7%  15.7%  ntdll!ZwCreateFile
+     15.7%   0.0%  KERNELBASE!GetDriveTypeW+?
+      4.6%   0.0%  bench_copy!own_thread
+      4.6%   0.0%  bench_copy!thread_main
+      4.6%   0.0%  bench_copy!thread_start<unsigned int (__cdecl*)(void *),1>
+      3.3%   3.3%  ntdll!ZwClose
+      3.2%   0.0%  KERNELBASE!CloseHandle
+      2.9%   0.0%  bench_copy!bd_media_init+?
+      2.9%   0.0%  KERNELBASE!SleepConditionVariableCS
+      2.9%   0.0%  ntdll!RtlSleepConditionVariableCS
+      2.8%   2.8%  ntdll!ZwWaitForAlertByThreadId
+      2.8%   0.0%  bench_copy!own_ask
+      2.8%   0.0%  bench_copy!own_take+?
+      2.8%   2.8%  ntdll!NtQueryInformationByName
+      1.8%   0.0%  KERNELBASE!FlushFileBuffers
+      1.8%   1.8%  ntdll!ZwFlushBuffersFile
+      1.7%   0.0%  bench_copy!bd_catalog_copy_to_media+?
+      1.6%   0.0%  bench_copy!bd_walk+?
+      1.6%   0.0%  bench_copy!drop
+      1.5%   0.0%  bench_copy!bd_catalog_copy_ahead+?
+      1.3%   0.0%  bench_copy!dir_open
+      1.2%   0.0%  bench_copy!own_batch+?
+      1.1%   0.0%  bench_copy!winSync
+      1.1%   0.0%  bench_copy!os_sync
+      1.1%   0.0%  bench_copy!f_sync+?
+      1.0%   0.0%  bench_copy!put_all
+      0.9%   0.0%  bench_copy!bd_pf_freeze+?
+      0.9%   0.0%  bench_copy!bd_pf_fold
+      0.9%   0.0%  bench_copy!sqlite3PagerCheckpoint
+      0.9%   0.0%  bench_copy!sqlite3WalCheckpoint
+      0.9%   0.0%  bench_copy!sqlite3Checkpoint
+  back up                               77352 ms       259 files/s      2.0 MB/s
+      C: 20751 writes, 431 MB; 15004 reads, 158 MB
+      D: 0 writes, 0 MB; 0 reads, 0 MB
+    profile of "back up": 13231 samples over all threads (incl% / self%)
+    100.0%   0.0%  ntdll!RtlUserThreadStart
+    100.0%   0.0%  KERNEL32!BaseThreadInitThunk
+     55.9%   0.0%  bench_copy!thread_start<unsigned int (__cdecl*)(void *),1>
+     55.9%   0.0%  bench_copy!thread_main
+     55.8%   0.0%  bench_copy!crew_thread+?
+     33.1%  33.1%  ntdll!NtWaitForWorkViaWorkerFactory
+     33.1%   0.0%  ntdll!RtlSetThreadSubProcessTag+?
+     29.2%   0.0%  KERNELBASE!SleepConditionVariableCS
+     29.2%   0.0%  ntdll!RtlSleepConditionVariableCS
+     29.2%  29.2%  ntdll!ZwWaitForAlertByThreadId
+     28.2%   0.0%  bench_copy!read_run_do+?
+     28.1%   0.0%  bench_copy!bd_read_small+?
+     28.0%   0.0%  KERNELBASE!ReadFile
+     28.0%  28.0%  ntdll!ZwReadFile
+     11.0%   0.0%  bench_copy!__scrt_common_main_seh
+     11.0%   0.0%  bench_copy!run
+     11.0%   0.0%  bench_copy!bd_backup_many+?
+     11.0%   0.0%  bench_copy!bd_backup
+      6.0%   0.0%  bench_copy!backup_to+?
+      4.9%   4.9%  ntdll!ZwFlushBuffersFile
+      4.9%   0.0%  KERNELBASE!FlushFileBuffers
+      4.8%   0.0%  bench_copy!backup_to+?
+      4.2%   0.0%  bench_copy!bd_crew_wait+?
+      4.0%   0.0%  bench_copy!bd_catalog_copy_to_media+?
+      4.0%   0.0%  bench_copy!bd_catalog_copy_ahead+?
+      3.9%   0.0%  bench_copy!winSync
+      3.9%   0.0%  bench_copy!os_sync
+      3.9%   0.0%  bench_copy!f_sync+?
+      3.7%   0.0%  bench_copy!put_all
+      3.7%   0.0%  bench_copy!sqlite3Checkpoint
+      3.7%   0.0%  bench_copy!bd_pf_fold
+      3.7%   0.0%  bench_copy!walCheckpoint
+      3.7%   0.0%  bench_copy!sqlite3PagerCheckpoint
+      3.7%   0.0%  bench_copy!sqlite3BtreeCheckpoint+?
+      3.7%   0.0%  bench_copy!sqlite3WalCheckpoint
+      3.7%   0.0%  bench_copy!bd_pf_freeze+?
+      3.7%   0.0%  bench_copy!sqlite3_wal_checkpoint_v2
+      3.6%   0.0%  bench_copy!make_last+?
+      3.5%   0.0%  bench_copy!item_taken
+      2.5%   0.0%  bench_copy!bd_write_new+?
+  check                                  3909 ms      5116 files/s     40.0 MB/s
+      C: 42 writes, 6 MB; 15003 reads, 157 MB
+      D: 0 writes, 0 MB; 0 reads, 0 MB
+    profile of "check": 29325 samples over all threads (incl% / self%)
+     99.8%   0.0%  ntdll!RtlUserThreadStart
+     99.8%   0.0%  KERNEL32!BaseThreadInitThunk
+     78.0%   0.0%  bench_copy!thread_main
+     78.0%   0.0%  bench_copy!thread_start<unsigned int (__cdecl*)(void *),1>
+     77.8%   0.0%  bench_copy!crew_thread+?
+     61.4%   0.0%  KERNELBASE!SleepConditionVariableCS
+     61.4%   0.0%  ntdll!RtlSleepConditionVariableCS
+     61.4%  61.4%  ntdll!ZwWaitForAlertByThreadId
+     21.0%   0.0%  bench_copy!check_read+?
+     21.0%   0.0%  bench_copy!check_read_small
+     20.0%   0.0%  bench_copy!bd_read_small+?
+     16.3%  16.3%  ntdll!NtWaitForWorkViaWorkerFactory
+     16.3%   0.0%  ntdll!RtlSetThreadSubProcessTag+?
+     16.1%   0.0%  KERNELBASE!ReadFile
+     16.1%  16.1%  ntdll!ZwReadFile
+      5.4%   0.0%  bench_copy!run
+      5.4%   0.0%  bench_copy!__scrt_common_main_seh
+      5.2%   0.0%  bench_copy!bd_media_check
+      5.2%   0.0%  bench_copy!check_copies+?
+      4.6%   0.0%  bench_copy!check_wait
+      4.6%   0.0%  bench_copy!bd_crew_wait+?
+      3.2%   0.0%  KERNELBASE!CreateFileW
+      3.2%   0.0%  KERNELBASE!GetDriveTypeW+?
+      3.2%   3.2%  ntdll!ZwCreateFile
+      1.0%   0.0%  bench_copy!bd_read_small
+      0.9%   0.0%  bench_copy!bd_stat_ex+?
+      0.9%   0.0%  KERNELBASE!GetFileAttributesExW+?
+      0.9%   0.9%  ntdll!ZwQueryFullAttributesFile
+      0.6%   0.0%  KERNELBASE!CloseHandle
+      0.6%   0.6%  ntdll!ZwClose
+      0.5%   0.0%  bench_copy!sqlite3_step+?
+      0.5%   0.0%  bench_copy!sqlite3Step
+      0.5%   0.1%  bench_copy!sqlite3VdbeExec+?
+      0.2%   0.0%  bench_copy!bd_media_check+?
+      0.2%   0.0%  bench_copy!bd_commit
+      0.2%   0.0%  bench_copy!leftovers
+      0.2%   0.0%  bench_copy!bd_walk+?
+      0.2%   0.0%  bench_copy!own_thread
+      0.2%   0.0%  bench_copy!own_ask
+      0.2%   0.2%  ntdll!NtQueryInformationByName
+    profile of "": 1203 samples over all threads (incl% / self%)
+    100.0%   0.0%  KERNEL32!BaseThreadInitThunk
+    100.0%   0.0%  ntdll!RtlUserThreadStart
+     69.6%   0.0%  ntdll!RtlSetThreadSubProcessTag+?
+     69.6%  69.6%  ntdll!NtWaitForWorkViaWorkerFactory
+     23.2%   0.0%  bench_copy!run
+     23.2%   0.0%  bench_copy!__scrt_common_main_seh
+     18.3%   0.0%  bench_copy!bd_drop_cached+?
+     18.3%   0.0%  bench_copy!drop+?
+     14.0%   0.0%  KERNELBASE!GetDriveTypeW+?
+     14.0%   0.0%  KERNELBASE!CreateFileW
+     14.0%  14.0%  ntdll!ZwCreateFile
+      7.2%   0.0%  bench_copy!thread_start<unsigned int (__cdecl*)(void *),1>
+      7.2%   0.0%  bench_copy!thread_main
+      7.2%   0.0%  bench_copy!own_thread
+      7.1%   7.1%  ntdll!NtQueryInformationByName
+      7.1%   0.0%  bench_copy!own_ask
+      7.1%   0.0%  bench_copy!own_take+?
+      4.9%   0.0%  bench_copy!bd_walk+?
+      4.9%   0.0%  bench_copy!drop
+      4.7%   0.0%  KERNELBASE!CloseHandle
+      4.7%   4.7%  ntdll!ZwClose
+      4.0%   0.0%  bench_copy!dir_open
+      3.6%   0.0%  bench_copy!own_batch+?
+      3.5%   0.1%  ntdll!RtlSleepConditionVariableCS
+      3.5%   0.0%  KERNELBASE!SleepConditionVariableCS
+      3.4%   3.4%  ntdll!ZwWaitForAlertByThreadId
+      0.5%   0.0%  ntdll!RtlAllocateHeap
+      0.5%   0.0%  ntdll!RtlAllocateHeap+?
+      0.5%   0.0%  bench_copy!_malloc_base
+      0.5%   0.5%  ntdll!RtlAllocateHeap+?
+      0.3%   0.3%  ntdll!ZwQueryDirectoryFile
+      0.3%   0.0%  KERNELBASE!GetFileInformationByHandleEx+?
+      0.3%   0.1%  bench_copy!note
+      0.2%   0.0%  ntdll!RtlEnterCriticalSection
+      0.2%   0.0%  bench_copy!bd_strdup+?
+      0.2%   0.0%  ntdll!RtlRaiseException+?
+      0.2%   0.0%  ntdll!RtlSleepConditionVariableCS+?
+      0.2%   0.0%  bench_copy!dir_close
+      0.2%   0.0%  bench_copy!utf8_of
+      0.2%   0.0%  ntdll!RtlWakeAllConditionVariable+?
+  restore                               79647 ms       251 files/s      2.0 MB/s
+      C: 42135 writes, 1056 MB; 15214 reads, 231 MB
+      D: 0 writes, 0 MB; 0 reads, 0 MB
+    profile of "restore": 483162 samples over all threads (incl% / self%)
+    100.0%   0.0%  KERNEL32!BaseThreadInitThunk
+    100.0%   0.0%  ntdll!RtlUserThreadStart
+     71.4%   0.0%  bench_copy!thread_start<unsigned int (__cdecl*)(void *),1>
+     71.4%   0.0%  bench_copy!thread_main
+     71.4%   0.0%  bench_copy!crew_thread+?
+     64.6%   0.0%  ntdll!RtlSleepConditionVariableCS
+     64.6%   0.0%  KERNELBASE!SleepConditionVariableCS
+     64.6%  64.6%  ntdll!ZwWaitForAlertByThreadId
+     21.5%   0.0%  ntdll!RtlSetThreadSubProcessTag+?
+     21.5%  21.5%  ntdll!NtWaitForWorkViaWorkerFactory
+     12.2%   0.0%  bench_copy!restore_write_do+?
+     12.2%   0.0%  bench_copy!bd_write_new+?
+      9.1%   0.0%  KERNELBASE!WriteFile
+      9.1%   9.1%  ntdll!ZwWriteFile
+      7.2%   0.0%  bench_copy!__scrt_common_main_seh
+      7.2%   0.0%  bench_copy!run
+      7.2%   0.0%  bench_copy!bd_restore_ex
+      7.2%   0.0%  bench_copy!bd_restore
+      6.0%   0.0%  bench_copy!restore_writes_over+?
+      6.0%   0.0%  bench_copy!bd_crew_wait+?
+      2.5%   2.5%  ntdll!ZwCreateFile
+      2.5%   0.0%  KERNELBASE!CreateFileW
+      2.5%   0.0%  KERNELBASE!GetDriveTypeW+?
+      1.8%   0.0%  bench_copy!restore_settle
+      1.2%   1.2%  ntdll!ZwSetInformationFile
+      1.0%   0.0%  bench_copy!restore_settle+?
+      1.0%   0.0%  bench_copy!bd_settle_new+?
+      0.6%   0.0%  bench_copy!restore_read_do+?
+      0.6%   0.0%  bench_copy!bd_read_small+?
+      0.6%   0.0%  KERNELBASE!SetFileTime
+      0.6%   0.0%  bench_copy!rename_open_file+?
+      0.6%   0.0%  KERNELBASE!SetFileInformationByHandle+?
+      0.6%   0.0%  KERNELBASE!SetFileInformationByHandle
+      0.6%   0.0%  KERNELBASE!ReadFile
+      0.6%   0.6%  ntdll!ZwReadFile
+      0.4%   0.0%  KERNELBASE!FlushFileBuffers
+      0.4%   0.4%  ntdll!ZwFlushBuffersFile
+      0.3%   0.0%  bench_copy!volume_ahead
+      0.1%   0.1%  ntdll!ZwClose
+      0.1%   0.0%  KERNELBASE!CloseHandle
+  most memory used: 68 MB

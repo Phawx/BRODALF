@@ -1,0 +1,73 @@
+MSBuild version 18.13.1-1.26561.2+ed0dd0e9b for .NET Framework
+
+  1>Checking Build System
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-m5/CMakeLists.txt
+  Assembling D:\a\BRODALF\BRODALF\src-m5\third_party\blake3\blake3_sse2_x86-64_windows_msvc.asm...
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-m5/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-m5/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-m5/CMakeLists.txt
+  Assembling D:\a\BRODALF\BRODALF\src-m5\third_party\blake3\blake3_sse41_x86-64_windows_msvc.asm...
+  Assembling D:\a\BRODALF\BRODALF\src-m5\third_party\blake3\blake3_avx2_x86-64_windows_msvc.asm...
+  Assembling D:\a\BRODALF\BRODALF\src-m5\third_party\blake3\blake3_avx512_x86-64_windows_msvc.asm...
+  zstd.c
+  blake3.c
+  monocypher.c
+  sqlite3.c
+  blake3_dispatch.c
+  brodalf_monocypher.vcxproj -> D:\a\BRODALF\BRODALF\bm\RelWithDebInfo\brodalf_monocypher.lib
+  blake3_portable.c
+  hashjoin.c
+  Generating Code...
+  brodalf_blake3.vcxproj -> D:\a\BRODALF\BRODALF\bm\RelWithDebInfo\brodalf_blake3.lib
+  brodalf_zstd.vcxproj -> D:\a\BRODALF\BRODALF\bm\RelWithDebInfo\brodalf_zstd.lib
+  brodalf_sqlite.vcxproj -> D:\a\BRODALF\BRODALF\bm\RelWithDebInfo\brodalf_sqlite.lib
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-m5/CMakeLists.txt
+  backup.c
+  catalog.c
+  compress.c
+  crypto.c
+  dbcopy.c
+  dbheader.c
+  drive_hw.c
+  drivetest.c
+  hashfast.c
+  crew.c
+  jobcut.c
+  lineage.c
+  store_local.c
+  marks.c
+  disks.c
+  drivelook.c
+  media.c
+  names.c
+  newest.c
+  pagefile.c
+  Generating Code...
+  Compiling...
+  behind.c
+  history.c
+  platform_posix.c
+  platform_win32.c
+  query.c
+  pass.c
+  facts.c
+  queue.c
+  survey.c
+  recover.c
+  report.c
+  risk.c
+  scan.c
+  shadow.c
+  sheet.c
+  status.c
+  util.c
+  known.c
+  walk.c
+  Generating Code...
+  fastseal.c
+  brodalf_core.vcxproj -> D:\a\BRODALF\BRODALF\bm\RelWithDebInfo\brodalf_core.lib
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-m5/CMakeLists.txt
+  bench_copy.c
+  prof_win.c
+  Generating Code...
+  bench_copy.vcxproj -> D:\a\BRODALF\BRODALF\bm\RelWithDebInfo\bench_copy.exe

@@ -483,6 +483,7 @@ static void two_pcs(int s, int rounds)
                         REQUIRE_OK(bd_behind_beside(cat, 0, &cs, keep, NULL), cat);
                         REQUIRE_OK(bd_behind_get(cat, 0, &b2), cat);
                         if (b2.both || cs.files_failed) FAIL("%lld of %lld not put beside", (long long)b2.both, (long long)b.both);
+                        REQUIRE_OK(bd_scan(cat, &ss, keep, NULL), cat); /* they are new files here */
                     }
                     for (int k = 0; k < known; k++)
                         if (!plugged[k]) plugged[k] = 1, np++;

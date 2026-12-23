@@ -694,12 +694,15 @@ static bd_status rename_as_last(bd_catalog *cat, int64_t source_id, const char *
         char *from = bd_path_join(root, v[i].rel), *to = bd_path_join(root, v[i].to), *link = NULL;
         bd_stat_t st, there;
         const char *why = NULL;
+        int done = 0;
         if (!from || !to || !bd_stored_path_safe(v[i].to)) why = "its last name cannot be used";
+        /* A run cut short gave it the name, and could not record it. */
+        else if (bd_stat_ex(from, &st) == 1 && bd_stat(to, &there) == 0 && there.is_file && !there.is_link && there.size == v[i].size && there.mtime_ns == v[i].mtime) done = 1;
         else if (bd_stat(from, &st) != 0 || !st.is_file || st.size != v[i].size || st.mtime_ns != v[i].mtime) why = "it changed since it was scanned";
         else if (st.is_link || (link = bd_link_on_way(root, from)) != NULL || (link = bd_link_on_way(root, to)) != NULL) why = "there is a link on the way";
         else if (bd_open_elsewhere(from)) why = "another program has it open";
         else if (bd_stat(to, &there) == 0 && bd_same_file(from, to) != 1) why = "something else has that name";
-        if (!why) {
+        if (!why && !done) {
             char *dir = bd_strdup(to);
             size_t len = dir ? strlen(dir) - strlen(bd_rel_basename(dir)) : 0;
             if (len > 1) dir[len - 1] = '\0';

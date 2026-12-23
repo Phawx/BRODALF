@@ -2,7 +2,8 @@
  * database of many files and many drives, made in SQL. They must not take
  * files times drives: with twelve drives plugged in they may take little
  * more than with one. Usage: r2_g3_figures [files] [drives]; prints what
- * each step took. */
+ * each step took. With a folder and a state (0 to 3) after them it makes
+ * only that database there, and leaves it. */
 #include "brodalf.h"
 #include "internal.h"
 #include "test_tree.h"
@@ -32,6 +33,7 @@ static int failures = 0;
     } while (0)
 
 static char base[1024];
+static const char *keep; /* the folder to leave the database in */
 
 static char *at(const char *rel)
 {
@@ -139,7 +141,8 @@ static int64_t one(long n, int drives, int state)
     char id[37], tmp[512], sql[4096];
     bd_temp_dir(tmp, sizeof(tmp));
     bd_uuid_v4(id);
-    snprintf(base, sizeof(base), "%s/r2-g3-%.8s", tmp, id);
+    if (keep) snprintf(base, sizeof(base), "%s", keep);
+    else snprintf(base, sizeof(base), "%s/r2-g3-%.8s", tmp, id);
     for (char *p = base; *p; p++) if (*p == '\\') *p = '/';
     bd_mkdirs(at("src/Root"));
     bd_catalog *cat;
@@ -185,8 +188,9 @@ static int64_t one(long n, int drives, int state)
     if (say) printf("%ld files, %d drives plugged in, %s\n", n, drives, NAMES[state]);
     int64_t ms = figures(cat, d, drives);
     if (say) printf("  all of it: %lld ms\n", (long long)ms);
+    if (keep) REQUIRE_OK(bd_catalog_save(cat), cat);
     bd_catalog_close(cat);
-    remove_tree(base);
+    if (!keep) remove_tree(base);
     free(d);
     return ms;
 }
@@ -196,6 +200,11 @@ int main(int argc, char **argv)
     bd_test_hw_read = disk_by_name;
     long n = argc > 1 ? atol(argv[1]) : 20000;
     int drives = argc > 2 ? atoi(argv[2]) : 12;
+    if (argc > 4) {
+        keep = argv[3];
+        one(n, drives, atoi(argv[4]));
+        return 0;
+    }
     for (int state = 0; state < 4; state++) {
         int64_t few = one(n, 2, state), many = one(n, drives, state);
         /* Files times drives would be six times as long. */

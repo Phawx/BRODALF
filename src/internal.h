@@ -1152,6 +1152,17 @@ int bd_behind_moved_back(bd_catalog *cat, int64_t source_id);
 /* The restore of bd_catch_up: files that are behind, from drives plugged in,
  * to where they belong. */
 bd_status bd_restore_behind(bd_catalog *cat, int64_t source_id, const char *root, bd_restore_stats *stats, bd_log_fn log, void *log_ctx);
+/* The restore just done put version_id of node_id at path, or found it there,
+ * and it is on the disk, unchanged since. */
+int bd_restored_there(bd_catalog *cat, int64_t node_id, int64_t version_id, const char *path);
+/* A copy of these contents, of whatever file, on a drive plugged in now was
+ * read whole just now and is right. *store: the drive read last, kept for the
+ * next call; the caller closes it. */
+int bd_read_back_somewhere(bd_catalog *cat, const char *hash, int64_t size, struct bd_store **store);
+/* What a restore found or put where it goes is forgotten. */
+void bd_restore_checked_clear(bd_catalog *cat);
+/* The first folder from root down to path that is a link, or NULL. */
+char *bd_link_on_way(const char *root, const char *path);
 /* bd_media_catalog_compare from the names and times of the copies alone:
  * other_copy is always 0 (media.c). */
 bd_status bd_media_catalog_newest(bd_catalog *cat, int64_t media_id, bd_drive_catalog *out);

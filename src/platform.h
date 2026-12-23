@@ -160,6 +160,25 @@ int bd_remove_read_only(const char *path);
 /* Remove a directory only if it is empty. 0 on success. */
 int bd_rmdir_empty(const char *path);
 
+/* 1 when another program has the file open, as far as the system tells
+ * (Linux: not on a network share, nor for a file of another user). */
+int bd_open_elsewhere(const char *path);
+
+/* A folder held open, so that what is at its path later can be told from it:
+ * the disk it is on may be unplugged, and its path then leads to nothing, or
+ * to the empty folder it was mounted at, on this PC's own disk. NULL: it
+ * cannot be opened. On Windows it cannot be renamed while it is held. */
+typedef struct bd_held_folder bd_held_folder;
+bd_held_folder *bd_hold_folder(const char *path);
+void bd_release_folder(bd_held_folder *h);
+/* 1 when the path still leads to the folder held (on Windows: to its
+ * volume, which still answers). */
+int bd_held_there(const bd_held_folder *h);
+/* bd_mkdirs for a folder below the one held, which itself is never made, nor
+ * any above it. What is made is on the disk of the folder held, or it fails;
+ * a link on the way is not followed (Linux, macOS). */
+int bd_held_mkdirs(const bd_held_folder *h, const char *path);
+
 /* "rb" does not wait for a program that holds the file to itself (see
  * bd_open_was_in_use): a scan goes on to the next file. */
 FILE *bd_fopen(const char *path, const char *mode);

@@ -4376,6 +4376,7 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
     if (!items) s = bd_fail(cat, BD_ERR_NOMEM, "out of memory");
     while (s == BD_OK) {
         size_t ahead = (size_t)depth.depth * 8;
+        if (ahead < 32) ahead = 32; /* also what one question whether the drive is there answers for */
         if (ahead > head + 1) ahead = head + 1;
         if (ahead > CHECK_AHEAD) ahead = CHECK_AHEAD;
         if (head < tail && depth.big_alone && items[head % CHECK_AHEAD].stored_size > CHECK_SMALL) ahead = 1;

@@ -536,8 +536,8 @@ steps of a job is not lost when the next step clears the flag.
   drive: a hard disk begins with 1 and gets 4 at most, FAT and exFAT (USB
   sticks) 2 and 8, any other 4 and 16; the number doubles while that reads at
   least 15% faster, and goes back when it does not. At most eight files for
-  each are under way or wait their turn, and never more than one more than
-  were done, so a drive unplugged in the first few files is noticed
+  each (32 at least) are under way or wait their turn, and never more than
+  one more than were done, so a drive unplugged in the first few files is noticed
   after a few; whether the drive is still there is asked once for all under way.
   A file over 1 MiB is read on its own but on an SSD. On Windows a small copy
   is read in one unbuffered read, so it comes from the drive and not from

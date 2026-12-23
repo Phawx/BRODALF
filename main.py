@@ -54,4 +54,4 @@ def window():
         if i in (0,1,2,4,8,30): app.shot(f"4-at-{i}"); print([(w.window_text(),app.texts(w)[:1500]) for w in app.dialogs()])
         time.sleep(1)
     app.shot("5-end"); app.close(); d1.delete()
-for f in (shadow,old_dates,fat,pack,window): step(f)
+for f in (shadow,old_dates,pack): step(f)

@@ -315,7 +315,8 @@ if want("W1"):
             ("disk now", "NVME DISK||1000000000000|AAAA-0001|blk:259:0@259:1|",
              "NVME DISK||1000000000000|BBBB-0002|blk:259:0@259:2|"),
             ("disk id", "NVME DISK||1000000000000|AAAA-0001|blk:259:0@259:1|gpt:11111111-2222-3333-4444-555555555555/1000000000000",
-             "NVME DISK||1000000000000|BBBB-0002|blk:259:5@259:6|gpt:11111111-2222-3333-4444-555555555555/1000000000000")):
+             # Its device is not told: seen at one moment on two devices, the two are two disks (a sector copy).
+             "NVME DISK||1000000000000|BBBB-0002||gpt:11111111-2222-3333-4444-555555555555/1000000000000")):
         name = "w1" + tag.replace(" ", "")
         base = folder(name)
         src = folder(name, "src")

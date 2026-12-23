@@ -358,6 +358,11 @@ if(BRODALF_BUILD_TESTS)
     add_test(NAME still_missing COMMAND test_still_missing)
     # Second round of the 0.26.0 critique's fixes, helper h: what counts, kept
     # for each drive, and how much work the counts are (h4).
+    add_executable(test_disks tests/test_disks.c)
+    target_link_libraries(test_disks PRIVATE brodalf_core)
+    target_include_directories(test_disks PRIVATE src)
+    add_test(NAME disks COMMAND test_disks)
+
     add_executable(test_fixes_026h tests/test_fixes_026h.c)
     target_link_libraries(test_fixes_026h PRIVATE brodalf_core)
     target_include_directories(test_fixes_026h PRIVATE src)

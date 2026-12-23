@@ -1,0 +1,296 @@
+
+Name         Used         Free
+----         ----         ----
+C    131154034688  29785583616
+D      3276021760 157783150592
+
+
+
+Name                                            NumberOfLogicalProcessors
+----                                            -------------------------
+AMD EPYC 7763 64-Core Processor                                         4
+
+
+16771836
+
+RealTimeProtectionEnabled
+-------------------------
+                    False
+
+
+
+
+######## make 100k + 50k  (t=3s)
+100k at 52.88112950325012
+
+######## two big 4GB real, one 10GB  (t=93s)
+a.mp4 3221225472
+
+######## scan  (t=106s)
+TIME    4.14s peakWS     12MB commit      6MB exit 0 :: new C:\Src\big.brodalf C:\Src\Home
+   | will back up C:\Src\Home
+   | created C:\Src\big.brodalf (database 56956856-50d3-40a3-8c80-96baba225539)
+   | scan it next:  brodalf-cli scan C:\Src\big.brodalf
+TIME    6.47s peakWS     98MB commit    104MB exit 0 :: scan C:\Src\big.brodalf
+   |   scanning C:\Src\Home
+   | scanned 100001 files in 616 folders: 100001 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+TIME    0.67s peakWS     57MB commit     59MB exit 0 :: scan C:\Src\big.brodalf
+   |   scanning C:\Src\Home
+   | scanned 100001 files in 616 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+db 50.057216
+PLAIN READ 100001 files 4.12GB 48.2s
+
+######## robocopy base  (t=165s)
+ROBO small /MT:1 50.20758652687073
+ROBO video 5.116273403167725
+PLAIN READ of robo copy (cached maybe) 7.742137670516968
+
+######## backup  (t=234s)
+TIME    0.60s peakWS     75MB commit     73MB exit 0 :: drive C:\Src\big.brodalf Y:\ One
+   | set up Y:\ as "One"
+   | Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+   | before its first backup: brodalf-cli drive-test C:\Src\big.brodalf Y:\ write
+TIME    0.57s peakWS     75MB commit     73MB exit 0 :: drive C:\Src\big.brodalf X:\ Two
+   | set up X:\ as "Two"
+   | Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+   | before its first backup: brodalf-cli drive-test C:\Src\big.brodalf X:\ write
+TIME    0.15s peakWS     40MB commit     34MB exit 0 :: preview C:\Src\big.brodalf One
+   | One:
+   | from the folder scan of 2026-12-23 13:51 (scan first to include changes since)
+   | to copy: 100001 files (3.8 GB): 100001 new to this drive, 0 changed since their copy here
+   | free on the drive: 12 GB, of which BRODALF keeps free 512 MB (reserve_mb), and 28 MB for its own files there
+TIME    0.17s peakWS     40MB commit     35MB exit 2 :: need C:\Src\big.brodalf
+   | 100001 of 100001 files (3.8 GB) have fewer than 2 copies in 2 places
+   | back up to it next:
+   |   One: would help 100001 files (3.8 GB), 12 GB free, room for all of it  [connected]
+   |   brodalf-cli backup C:\Src\big.brodalf "One"
+   | which files: brodalf-cli at-risk C:\Src\big.brodalf
+TIME   64.37s peakWS    132MB commit    127MB exit 0 :: backup C:\Src\big.brodalf One
+   | backup: 100001 copied (3.8 GB), 0 already there, 0 failed
+   | the full copies now:
+   | backup 1: [++++++++++++++++++++] 100%  100001 of 100001 files, 3.8 GB of 3.8 GB, on "One"; 100001 written, not read back yet
+   | backup 2: [....................]   0%  0 of 100001 files, 0 bytes of 3.8 GB
+   |   # read back from the drive, + written but not read back yet: verify C:\Src\big.brodalf "One" --unread
+   |     reads them back (best after the drive was unplugged and plugged in again)
+TIME    0.48s peakWS     63MB commit     59MB exit 0 :: backup C:\Src\big.brodalf One
+   | backup: nothing new since the scan of 2026-12-23 13:51; to include later changes, run
+   |   brodalf-cli scan C:\Src\big.brodalf
+   | first, or back up with --scan
+   | the full copies now:
+   | backup 1: [++++++++++++++++++++] 100%  100001 of 100001 files, 3.8 GB of 3.8 GB, on "One"; 100001 written, not read back yet
+   | backup 2: [....................]   0%  0 of 100001 files, 0 bytes of 3.8 GB
+   |   # read back from the drive, + written but not read back yet: verify C:\Src\big.brodalf "One" --unread
+   |     reads them back (best after the drive was unplugged and plugged in again)
+TIME   40.29s peakWS     89MB commit     86MB exit 0 :: check C:\Src\big.brodalf One
+   | check: 100001 copies: 100001 read back ok, 0 damaged, 0 missing
+TIME   76.27s peakWS    146MB commit    142MB exit 0 :: backup C:\Src\big.brodalf Two
+   | backup: 100001 copied (3.8 GB), 0 already there, 0 failed
+   | the full copies now:
+   | backup 1: [####################] 100%  100001 of 100001 files, 3.8 GB of 3.8 GB, on "One"
+   | backup 2: [++++++++++++++++++++] 100%  100001 of 100001 files, 3.8 GB of 3.8 GB, on "Two"; 100001 written, not read back yet
+   |   # read back from the drive, + written but not read back yet: verify C:\Src\big.brodalf "Two" --unread
+   |     reads them back (best after the drive was unplugged and plugged in again)
+
+Name         Free
+----         ----
+C     25263890432
+D    148513730560
+
+
+
+
+######## commands  (t=421s)
+TIME    0.12s peakWS     31MB commit     24MB exit 0 :: status C:\Src\big.brodalf
+   | One  [plugged in at Y:\]
+   |   up to date:    100001 files (3.8 GB)
+   |   changed since: 0 files (0 bytes) have only an older version here
+   |   not on it:    
+   | .....
+   | itten but not read back yet: verify C:\Src\big.brodalf "Two" --unread
+   |     reads them back (best after the drive was unplugged and plugged in again)
+TIME    0.13s peakWS     31MB commit     25MB exit 0 :: drives C:\Src\big.brodalf
+   | One  (connected)
+   |   last seen: at Y:\
+   |   space:     7.5 GB free of 12 GB (read 2026-12-23 13:56); 512 MB kept free for the database
+   |   read back: the 
+   | .....
+   | 8 GB)
+   |   database:  2 copies of the database (27 MB; the newest 17 MB)
+   |              one more at each backup; none is ever removed, so they add up
+TIME    0.20s peakWS     45MB commit     38MB exit 0 :: need C:\Src\big.brodalf
+   | 0 of 100001 files (0 bytes) have fewer than 2 copies in 2 places
+TIME    0.14s peakWS     31MB commit     24MB exit 0 :: at-risk C:\Src\big.brodalf
+   | goal: 2 copies in 2 places
+   | 0 of 100001 files are short of it (0 bytes)
+TIME    0.13s peakWS     31MB commit     24MB exit 0 :: pending C:\Src\big.brodalf
+   | Files short of the copies you want:
+   |   nothing
+TIME    0.15s peakWS     31MB commit     24MB exit 0 :: pending C:\Src\big.brodalf --all
+   | Files short of the copies you want:
+   |   nothing
+TIME    0.13s peakWS     31MB commit     24MB exit 0 :: sets C:\Src\big.brodalf
+   | backup 1: [####################] 100%  100001 of 100001 files, 3.8 GB of 3.8 GB, on "One"
+   | backup 2: [++++++++++++++++++++] 100%  100001 of 100001 fil
+   | .....
+   | itten but not read back yet: verify C:\Src\big.brodalf "Two" --unread
+   |     reads them back (best after the drive was unplugged and plugged in again)
+TIME    0.03s peakWS     10MB commit      3MB exit 0 :: roots C:\Src\big.brodalf
+   | Home                   100001 files 3.8 GB     scanned 2026-12-23 13:51 C:\Src\Home
+TIME    0.79s peakWS     85MB commit     85MB exit 0 :: tree C:\Src\big.brodalf
+   | "One" is plugged in at Y:\, "Two" at X:\
+   | Home  (C:\Src\Home)  100001 of 100001 available
+   |      onefolder/  (40000 of 40000 available)
+   |        IMG_000
+   | .....
+   | eo/  (1 of 1 available)
+   |        a.mp4
+   | 
+   | (blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+TIME    0.32s peakWS     51MB commit     45MB exit 0 :: search C:\Src\big.brodalf IMG_0123
+   | "One" is plugged in at Y:\, "Two" at X:\
+   | Home/onefolder/IMG_012300.jpg  [available]  One; Two
+   | Home/onefolder/IMG_012301.jpg  [available]  One; Two
+   | 
+   | .....
+   | er/IMG_012397.jpg  [available]  One; Two
+   | Home/onefolder/IMG_012398.jpg  [available]  One; Two
+   | Home/onefolder/IMG_012399.jpg  [available]  One; Two
+TIME    0.43s peakWS     53MB commit     47MB exit 0 :: search C:\Src\big.brodalf document
+   | "One" is plugged in at Y:\, "Two" at X:\
+   | Home/tree/proj0/folder 0/document 0.dat  [available]  One; Two
+   | Home/tree/proj0/folder 0/document 1.dat  [av
+   | .....
+   | lable]  One; Two
+   | Home/tree/proj0/folder 12/document 98.dat  [available]  One; Two
+   | Home/tree/proj0/folder 12/document 99.dat  [available]  One; Two
+TIME    0.21s peakWS     33MB commit     26MB exit 0 :: versions C:\Src\big.brodalf Home onefolder/IMG_000001.jpg
+   | "One" is plugged in at Y:\, "Two" at X:\
+   | v1   current         7598 bytes  cbe5270d83598398...  modified 2026-12-23 13:50:20, found 2026-12-23 13:51  
+   | .....
+   |   cbe5270d83598398...  modified 2026-12-23 13:50:20, found 2026-12-23 13:51  on Two (ok, connected, not read back yet) Home/onefolder/IMG_000001.jpg
+TIME    0.12s peakWS     31MB commit     25MB exit 0 :: restore-plan C:\Src\big.brodalf
+   | "One" is plugged in at Y:\, "Two" at X:\
+   | plug these in, in this order:
+   |   1. One: 100001 files (3.8 GB)  [connected]
+   | 100001 files to restore, 0 with no copy anywhere
+TIME    0.26s peakWS     54MB commit     48MB exit 0 :: largest C:\Src\big.brodalf
+   |   2 copies in 2 places: Home/video/a.mp4 (3 GB)
+   |   2 copies in 2 places: Home/tree/proj11/folder 46/document 73.dat (100 KB)
+   |   2 copies in 2 places: 
+   | .....
+   |   2 copies in 2 places: Home/tree/proj0/folder 20/document 70.dat (79 KB)
+   |   2 copies in 2 places: Home/tree/proj10/folder 6/document 65.dat (78 KB)
+TIME    0.11s peakWS     31MB commit     24MB exit 0 :: old-versions C:\Src\big.brodalf
+   | No file has an older version on your drives yet.
+TIME    0.11s peakWS     30MB commit     23MB exit 0 :: changed C:\Src\big.brodalf
+   | every file your drives hold is as it is now
+TIME    0.13s peakWS     30MB commit     24MB exit 0 :: deleted C:\Src\big.brodalf
+   | no deleted files
+TIME    0.27s peakWS     44MB commit     38MB exit 0 :: preview C:\Src\big.brodalf One
+   | One:
+   | up to date as of the scan of 2026-12-23 13:51
+   | to copy: 0 files (0 bytes): 0 new to this drive, 0 changed since their copy here
+   | free on the drive: 7.5 GB, of which BRODALF keeps free 512 MB (reserve_mb), and 38 MB for its own files there
+TIME    0.20s peakWS     45MB commit     38MB exit 0 :: preview C:\Src\big.brodalf Two
+   | Two:
+   | up to date as of the scan of 2026-12-23 13:51
+   | to copy: 0 files (0 bytes): 0 new to this drive, 0 changed since their copy here
+   | free on the drive: 7.5 GB, of which BRODALF keeps free 512 MB (reserve_mb), and 38 MB for its own files there
+TIME    0.15s peakWS     30MB commit     24MB exit 0 :: stars C:\Src\big.brodalf
+   | nothing is starred (star C:\Src\big.brodalf <root> <path> adds a file or folder)
+   | 0 starred files in all (0 bytes)
+TIME    0.97s peakWS     48MB commit     42MB exit 0 :: leftovers C:\Src\big.brodalf One
+   | no half-written files on "One"
+TIME    0.02s peakWS     10MB commit      3MB exit 0 :: option C:\Src\big.brodalf
+   | check_days      180  offer a check of a drive whose oldest copy was last read back this many days ago (0: never)
+   | verify_days     30   verify reads ba
+   | .....
+   |                   USB, memory and processor work harder and it goes at the slowest drive's pace);
+   |                        0: one drive after another
+TIME    3.55s peakWS     81MB commit     75MB exit 0 :: export C:\Src\big.brodalf C:\Src\x.csv
+   | wrote 100001 files to C:\Src\x.csv
+TIME    0.41s peakWS     80MB commit     74MB exit 0 :: sheet C:\Src\big.brodalf C:\Src\s.html
+   | wrote the recovery sheet to C:\Src\s.html.
+   | This sheet has NO recovery key on it. There is no recovery key yet. To make one, with a sheet:  brodalf-cli recovery-key C:\Src\big.brodalf --sheet <new file>
+   | Keep the sheet somewhere safe, away from the drives and the PC, then delete the file.
+
+######## changes: edit 200, move a folder, delete 5k  (t=430s)
+TIME    2.97s peakWS     57MB commit     59MB exit 0 :: scan C:\Src\big.brodalf
+   |   scanning C:\Src\Home
+   |   moved or renamed, copies kept: 5000 files from Home/tree/proj3 to Home/tree/proj3 renamed
+   | scanned 95001 files in 565 folders: 0 new, 200 changed, 5000 moved or renamed, 5000 deleted, 0 skipped, 0 errors
+   | 5000 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+   | see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+TIME    0.25s peakWS     63MB commit     57MB exit 0 :: preview C:\Src\big.brodalf One
+   | One:
+   | from the folder scan of 2026-12-23 13:56 (scan first to include changes since)
+   | to copy: 200 files (1.8 MB): 0 new to this drive, 200 changed since their copy here
+   | changed files go alongside their older copies, under .versions; nothing is overwritten
+   | free on the drive: 7.5 GB, of which BRODALF keeps free 512 MB (reserve_mb), and 38 MB for its own files there
+TIME    2.45s peakWS    103MB commit     99MB exit 0 :: backup C:\Src\big.brodalf One
+   | backup: 200 copied (1.8 MB), 0 already there, 0 failed
+   | 200 went alongside an older copy (under .versions), so nothing was overwritten
+   | the full copies now:
+   | backup 1: [###################+] 100%  95001 of 95001 files, 3.8 GB of 3.8 GB, on "One"; 200 written, not read back yet
+   | backup 2: [++++++++++
+   | .....
+   | GB of 3.8 GB, on "Two"; 94801 written, not read back yet
+   |   # read back from the drive, + written but not read back yet: verify C:\Src\big.brodalf "One" --unread
+   |     reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+TIME    0.74s peakWS     58MB commit     59MB exit 0 :: scan C:\Src\big.brodalf
+   |   scanning C:\Src\Home
+   | scanned 95001 files in 565 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+TIME    0.08s peakWS     17MB commit     10MB exit 0 :: deleted C:\Src\big.brodalf
+   | * Home/tree/proj4/folder 0/document 0.dat (8.8 KB), last seen 2026-12-23 13:51: One, Two
+   | * Home/tree/proj4/folder 0/document 1.dat (1.5 KB), last see
+   | .....
+   |  Two
+   | (* not marked as seen yet)
+   | keep them listed with deleted-ack, or stop tracking them with deleted-forget;
+   | restore them with restore --deleted
+
+######## restore  (t=446s)
+TIME  365.44s peakWS     93MB commit    111MB exit 0 :: restore C:\Src\big.brodalf C:\Src\restored
+   | "One" is plugged in at Y:\, "Two" at X:\
+   | restoring into C:\Src\restored (the files go straight in, in their folders)
+   | restore: 95001 restored (3.8 GB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+CMP : 95001 vs 95001; missing 0 []; extra 0 []; differ 0 []
+cmp 167.17074823379517
+TIME    0.52s peakWS     54MB commit     50MB exit 0 :: restore C:\Src\big.brodalf C:\Src\r2 --path Home/onefolder/IMG_000100.jpg
+   | "One" is plugged in at Y:\, "Two" at X:\
+   | restoring into C:\Src\r2 (the files go straight in, in their folders)
+   | restore: 1 restored (1.2 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+rmtree 55.80258584022522
+
+######## verify/unread/recover  (t=1035s)
+TIME    0.40s peakWS     40MB commit     35MB exit 0 :: verify C:\Src\big.brodalf One --unread
+   | verify: 200 copies: 200 read back ok, 0 damaged, 0 missing
+TIME    4.30s peakWS    112MB commit    117MB exit 0 :: recover X:\ C:\Src\rec.brodalf
+   | looking for database copies in X:\
+   |   database 56956856-50d3-40a3-8c80-96baba225539: revision 9, saved 2026-12-23 13:56 (X:/BRODALF/56956856-50d3-40a3-8c80-96baba225539/catalog-r00000009-64334840.brodalf)
+   |     100001 files in Home
+   |   scanning C:\Src\Home
+   |   moved or renamed, copies kept: 5000 files 
+   | .....
+   | and run
+   |   brodalf-cli recover Y:\ C:\Src\rec.brodalf
+   | Checks of copies done after it was saved are not in it either: copies found damaged since count as
+   | good again. A check of each drive finds them again:
+   |   brodalf-cli check C:\Src\rec.brodalf "One"
+   |   brodalf-cli check C:\Src\rec.brodalf "Two"
+TIME    1.31s peakWS     57MB commit     59MB exit 0 :: scan C:\Src\rec.brodalf
+   |   scanning C:\Src\Home
+   | scanned 95001 files in 565 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+   | 5000 files are not brought up to date yet: they are not here. That is since the database was
+   | recovered or a backup root pointed at another folder; nobody changed or dele
+   | .....
+   | 
+   |   Home/tree/proj4/folder 0/document 26.dat: not here, v1 is on One, Two
+   |   ... and 4980 more
+   | bring them up to date, with the drive that has the newer ones plugged in:  brodalf-cli catch-up C:\Src\rec.brodalf
+   | or, if they are right as they are here:  brodalf-cli catch-up C:\Src\rec.brodalf --keep
+TIME    4.92s peakWS     79MB commit     84MB exit 0 :: scan C:\Src\big.brodalf --bitrot
+   |   scanning C:\Src\Home
+   | scanned 95001 files in 565 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+   | no damaged files found
+END 1045.9423904418945

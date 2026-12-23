@@ -75,6 +75,7 @@ def res(w,h):
 def tree_hash(root):
     r={}
     for p,_,fs in os.walk(root):
+        if "System Volume" in p or "RECYCLE" in p: continue
         for f in fs:
             q=os.path.join(p,f); r[os.path.relpath(q,root)]=hashlib.sha256(open(q,"rb").read()).hexdigest()
     return r

@@ -1,0 +1,31 @@
+!! step 3 export files vs largest ([('C:\\c2\\m101\\pc\\home\\Docs', 'A.TXT'), ('C:\\c2\\m101\\pc\\home\\Docs', 'B.txt'), ('C:\\c2\\m101\\pc\\home\\Docs', 'c.doc'), ('C:\\c2\\m101\\pc\\home\\Docs', 'Ünï.txt'), ('Docs', 'A.TXT')],)
+!! step 6 export files vs largest ([('C:\\c2\\m101\\pc\\home\\Docs', 'A.TXT'), ('C:\\c2\\m101\\pc\\home\\Docs', 'B.txt'), ('C:\\c2\\m101\\pc\\home\\Docs', 'c.doc'), ('C:\\c2\\m101\\pc\\home\\Docs', 'k1'), ('C:\\c2\\m101\\pc\\home\\Docs', 'notes')],)
+!! step 33 versions names a path not on the drive (('Docs', 'X'), {'version': 1, 'current': True, 'restore_gives': False, 'bytes': 418, 'checksum': '01b50ce5969dc8e6c80e1c771e50ea6b753a7526827f5741df37fc686f8f9a9e', 'modified_ms': 1798030834952, 'first_seen_ms': 1798031439609, 'drive': 'Red', 'path_on_drive': 'Docs/k1.bdenc', 'copy': 'ok', 'connected': False, 'encrypted': True, 'drive_lost': False, 'read_back': False, 'failed_drive_test': False, 'same_disk_as_files': False, 'drive_not_counted': True, 'extra_place': False, 'kept_in': ''})
+!! step 33 versions names a path not on the drive (('Docs', 'A.TXT'), {'version': 2, 'current': True, 'restore_gives': False, 'bytes': 216, 'checksum': '2f97ca4117c266902ecfb917fb74241b6f03841b1a94cb1ccd579489ca0cf764', 'modified_ms': 1798031160118, 'first_seen_ms': 1798031439609, 'drive': 'Red', 'path_on_drive': 'Docs/A.TXT.bdenc', 'copy': 'ok', 'connected': False, 'encrypted': True, 'drive_lost': False, 'read_back': False, 'failed_drive_test': False, 'same_disk_as_files': False, 'drive_not_counted': True, 'extra_place': False, 'kept_in': ''})
+!! step 33 bad drives vs status ('Red', 0, 12)
+!! step 36 bad drives vs status ('Red', 0, 6)
+seed 101 done {'export files vs largest': 31, 'versions names a path not on the drive': 2, 'bad drives vs status': 21} notes {} 158s
+
+!! step 3 export files vs largest ([('C:\\c2\\m102\\pc\\home\\Docs', 'A.TXT'), ('C:\\c2\\m102\\pc\\home\\Docs', 'B.txt'), ('C:\\c2\\m102\\pc\\home\\Docs', 'c.doc'), ('C:\\c2\\m102\\pc\\home\\Docs', 'Ünï.txt'), ('Docs', 'A.TXT')],)
+!! step 5 export files vs largest ([('C:\\c2\\m102\\pc\\home\\Docs', 'A.TXT'), ('C:\\c2\\m102\\pc\\home\\Docs', 'B.txt'), ('C:\\c2\\m102\\pc\\home\\Docs', 'c.doc'), ('C:\\c2\\m102\\pc\\home\\Docs', 'Ünï.txt'), ('Docs', 'A.TXT')],)
+!! step 25 restore --deleted exit 0 incomplete (['Pics/c.doc', 'Docs/A.TXT', 'Docs/c.doc', 'Docs/Ünï.txt'], 'm102/d25/Docs, C:/c2/m102/d25/Pics, ...); --root NAME restores one root straight into it\r\nrestore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed\r\nnothing to restore: no file deleted from its folder is kept on your drives (deleted lists them)\r\n')
+!! step 60 bad drives vs status ('Red', 0, 1)
+!! step 63 bad drives vs status ('Red', 0, 1)
+!! step 81 state vs drives (('Docs', 'k1'), {'root': 'Docs', 'path': 'k1', 'folder': False, 'bytes': 468, 'state': 'copy missing or damaged', 'drives': ['Blue'], 'drives_not_counting': [], 'connected': False, 'older_version_on': 'Red'}, 'offline')
+!! step 90 restore --deleted exit 0 incomplete (['Work/k1/z%1.txt', 'Docs/c.doc', 'Docs/Ünï.txt'], "restoring into C:/c2/m102/d90: each backup root's files go into a folder of its name there (C:/c2/m102/d90/Docs, C:/c2/m102/d90/Pics, ...); --root NAME restores one root straight into it\r\nrestore: 9 restored (1.8 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed\r\n")
+seed 102 done {'export files vs largest': 32, 'restore --deleted exit 0 incomplete': 2, 'bad drives vs status': 9, 'state vs drives': 1} notes {'held not counted': (4, [(78, ('Work', 'A.TXT'), 'Blue'), (78, ('Work', 'A.TXT'), 'Gold'), (81, ('Work', 'A.TXT'), 'Blue'), (81, ('Work', 'A.TXT'), 'Gold')])} 114s
+
+!! step 3 export files vs largest ([('C:\\c2\\m103\\pc\\home\\Docs', 'A.TXT'), ('C:\\c2\\m103\\pc\\home\\Docs', 'B.txt'), ('C:\\c2\\m103\\pc\\home\\Docs', 'c.doc'), ('C:\\c2\\m103\\pc\\home\\Docs', 'Ünï.txt'), ('Docs', 'A.TXT')],)
+!! step 6 export files vs largest ([('C:\\c2\\m103\\pc\\home\\Docs', 'A.TXT'), ('C:\\c2\\m103\\pc\\home\\Docs', 'B.txt'), ('C:\\c2\\m103\\pc\\home\\Docs', 'c.doc'), ('C:\\c2\\m103\\pc\\home\\Docs', 'y'), ('C:\\c2\\m103\\pc\\home\\Docs', 'Ünï.txt')],)
+!! step 90 RESTORE --deleted lacks or differs (['Pics/notes', 'Pics/x'], "restoring into C:/c2/m103/d90: each backup root's files go into a folder of its name there (C:/c2/m103/d90/Docs, C:/c2/m103/d90/Pics); --root NAME restores one root straight into it\r\nrestore: 9 restored (2.1 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed\r\n")
+!! step 90 restore --deleted exit 0 incomplete (['Pics/Ünï.txt', 'Docs/B.txt', 'Pics/notes', 'Pics/x'], "restoring into C:/c2/m103/d90: each backup root's files go into a folder of its name there (C:/c2/m103/d90/Docs, C:/c2/m103/d90/Pics); --root NAME restores one root straight into it\r\nrestore: 9 restored (2.1 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed\r\n")
+seed 103 done {'export files vs largest': 30, 'RESTORE --deleted lacks or differs': 1, 'restore --deleted exit 0 incomplete': 1} notes {} 129s
+
+!! step 3 export files vs largest ([('C:\\c2\\m104\\pc\\home\\Docs', 'A.TXT'), ('C:\\c2\\m104\\pc\\home\\Docs', 'B.txt'), ('C:\\c2\\m104\\pc\\home\\Docs', 'c.doc'), ('C:\\c2\\m104\\pc\\home\\Docs', 'Ünï.txt'), ('Docs', 'A.TXT')],)
+!! step 6 export files vs largest ([('C:\\c2\\m104\\pc\\home\\Docs', 'A.TXT'), ('C:\\c2\\m104\\pc\\home\\Docs', 'B.txt'), ('C:\\c2\\m104\\pc\\home\\Docs', 'c.doc'), ('C:\\c2\\m104\\pc\\home\\Docs', 'Ünï.txt'), ('Docs', 'A.TXT')],)
+seed 104 done {'export files vs largest': 4} notes {} 94s
+
+!! step 3 export files vs largest ([('C:\\c2\\m105\\pc\\home\\Docs', 'A.TXT'), ('C:\\c2\\m105\\pc\\home\\Docs', 'B.txt'), ('C:\\c2\\m105\\pc\\home\\Docs', 'c.doc'), ('C:\\c2\\m105\\pc\\home\\Docs', 'Ünï.txt'), ('Docs', 'A.TXT')],)
+!! step 6 export files vs largest ([('C:\\c2\\m105\\pc\\home\\Docs', 'A.TXT'), ('C:\\c2\\m105\\pc\\home\\Docs', 'B.txt'), ('C:\\c2\\m105\\pc\\home\\Docs', 'c.doc'), ('C:\\c2\\m105\\pc\\home\\Docs', 'k1'), ('C:\\c2\\m105\\pc\\home\\Docs', 'Ünï.txt')],)
+seed 105 done {'export files vs largest': 10} notes {} 140s
+

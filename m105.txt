@@ -1,0 +1,3515 @@
+$ new C:/c2/m105/pc/home/Docs
+will back up C:/c2/m105/pc/home/Docs
+created C:/c2/m105/t.brodalf (database 1973ad76-9c9c-4b63-a49a-f4e8090caa8a)
+scan it next:  brodalf-cli scan C:/c2/m105/t.brodalf
+[0] 0.17s
+$ scan
+  scanning C:\c2\m105\pc\home\Docs
+scanned 4 files in 1 folder: 4 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.20s
+history 1
+==== step 1 2026-12-23 13:18:44.284175
+==== step 2 2026-12-23 13:18:44.334685
+new C:/c2/m105/pc/home/Docs/k1
+==== step 3 2026-12-23 13:18:44.386976
+!! step 3 export files vs largest ([('C:\\c2\\m105\\pc\\home\\Docs', 'A.TXT'), ('C:\\c2\\m105\\pc\\home\\Docs', 'B.txt'), ('C:\\c2\\m105\\pc\\home\\Docs', 'c.doc'), ('C:\\c2\\m105\\pc\\home\\Docs', 'Ünï.txt'), ('Docs', 'A.TXT')],)
+$ need
+4 of 4 files (1.8 KB) have fewer than 2 copies in 2 places
+you have no backup drive yet: set one up, on another disk than your files (your goal is 2 copies
+of every file, each on a separate disk: 2 drives in all)
+  brodalf-cli drive C:/c2/m105/t.brodalf <drive folder> <name>
+which files: brodalf-cli at-risk C:/c2/m105/t.brodalf
+[2] 0.03s
+$ at-risk
+goal: 2 copies in 2 places
+4 of 4 files are short of it (1.8 KB), 4 with no copy at all
+  no copy: Docs/A.TXT (532 bytes)
+  no copy: Docs/B.txt (418 bytes)
+  no copy: Docs/c.doc (360 bytes)
+  no copy: Docs/Ünï.txt (540 bytes)
+no backup drive yet: set one up, on another disk than your files:
+  brodalf-cli drive C:/c2/m105/t.brodalf <drive folder> <name>
+[2] 0.03s
+$ pending
+Files short of the copies you want:
+  Docs/A.TXT  532 bytes, 0 copies in 0 places
+  Docs/B.txt  418 bytes, 0 copies in 0 places
+  Docs/c.doc  360 bytes, 0 copies in 0 places
+  Docs/Ünï.txt  540 bytes, 0 copies in 0 places
+[2] 0.02s
+$ sets
+backup 1: [....................]   0%  0 of 4 files, 0 bytes of 1.8 KB
+backup 2: [....................]   0%  0 of 4 files, 0 bytes of 1.8 KB
+[0] 0.02s
+$ status
+no drives yet (drive C:/c2/m105/t.brodalf <drive folder> <name> sets one up)
+[0] 0.02s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  0 of 4 available, 4 not backed up
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   Ünï.txt  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[0] 0.02s
+$ deleted
+no deleted files
+[0] 0.02s
+$ changed
+every file your drives hold is as it is now
+[0] 0.02s
+==== step 4 2026-12-23 13:18:44.998053
+$ scan
+  scanning C:\c2\m105\pc\home\Docs
+scanned 5 files in 1 folder: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.14s
+$ scan
+  scanning C:\c2\m105\pc\home\Docs
+scanned 5 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.08s
+history 2
+==== step 5 2026-12-23 13:18:46.472415
+==== step 6 2026-12-23 13:18:46.522688
+new C:/c2/m105/pc/home/Docs/z%1.txt
+edit C:/c2/m105/pc/home/Docs/c.doc
+!! step 6 export files vs largest ([('C:\\c2\\m105\\pc\\home\\Docs', 'A.TXT'), ('C:\\c2\\m105\\pc\\home\\Docs', 'B.txt'), ('C:\\c2\\m105\\pc\\home\\Docs', 'c.doc'), ('C:\\c2\\m105\\pc\\home\\Docs', 'k1'), ('C:\\c2\\m105\\pc\\home\\Docs', 'Ünï.txt')],)
+$ need
+5 of 5 files (2.3 KB) have fewer than 2 copies in 2 places
+you have no backup drive yet: set one up, on another disk than your files (your goal is 2 copies
+of every file, each on a separate disk: 2 drives in all)
+  brodalf-cli drive C:/c2/m105/t.brodalf <drive folder> <name>
+which files: brodalf-cli at-risk C:/c2/m105/t.brodalf
+[2] 0.03s
+$ at-risk
+goal: 2 copies in 2 places
+5 of 5 files are short of it (2.3 KB), 5 with no copy at all
+  no copy: Docs/A.TXT (532 bytes)
+  no copy: Docs/B.txt (418 bytes)
+  no copy: Docs/c.doc (360 bytes)
+  no copy: Docs/k1 (522 bytes)
+  no copy: Docs/Ünï.txt (540 bytes)
+no backup drive yet: set one up, on another disk than your files:
+  brodalf-cli drive C:/c2/m105/t.brodalf <drive folder> <name>
+[2] 0.03s
+$ pending
+Files short of the copies you want:
+  Docs/A.TXT  532 bytes, 0 copies in 0 places
+  Docs/B.txt  418 bytes, 0 copies in 0 places
+  Docs/c.doc  360 bytes, 0 copies in 0 places
+  Docs/k1  522 bytes, 0 copies in 0 places
+  Docs/Ünï.txt  540 bytes, 0 copies in 0 places
+[2] 0.03s
+$ sets
+backup 1: [....................]   0%  0 of 5 files, 0 bytes of 2.3 KB
+backup 2: [....................]   0%  0 of 5 files, 0 bytes of 2.3 KB
+[0] 0.02s
+$ status
+no drives yet (drive C:/c2/m105/t.brodalf <drive folder> <name> sets one up)
+[0] 0.02s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  0 of 5 available, 5 not backed up
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   k1  [no copy]
+ .   Ünï.txt  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[0] 0.03s
+$ deleted
+no deleted files
+[0] 0.02s
+$ changed
+every file your drives hold is as it is now
+[0] 0.02s
+==== step 7 2026-12-23 13:18:47.151320
+edit C:/c2/m105/pc/home/Docs/c.doc
+==== step 8 2026-12-23 13:18:47.202858
+cp C:/c2/m105/pc/home/Docs/k1 C:/c2/m105/pc/home/Docs/d e.jpg
+==== step 9 2026-12-23 13:18:47.256916
+!! step 9 export files vs largest ([('C:\\c2\\m105\\pc\\home\\Docs', 'A.TXT'), ('C:\\c2\\m105\\pc\\home\\Docs', 'B.txt'), ('C:\\c2\\m105\\pc\\home\\Docs', 'c.doc'), ('C:\\c2\\m105\\pc\\home\\Docs', 'k1'), ('C:\\c2\\m105\\pc\\home\\Docs', 'Ünï.txt')],)
+$ need
+5 of 5 files (2.3 KB) have fewer than 2 copies in 2 places
+you have no backup drive yet: set one up, on another disk than your files (your goal is 2 copies
+of every file, each on a separate disk: 2 drives in all)
+  brodalf-cli drive C:/c2/m105/t.brodalf <drive folder> <name>
+which files: brodalf-cli at-risk C:/c2/m105/t.brodalf
+[2] 0.03s
+$ at-risk
+goal: 2 copies in 2 places
+5 of 5 files are short of it (2.3 KB), 5 with no copy at all
+  no copy: Docs/A.TXT (532 bytes)
+  no copy: Docs/B.txt (418 bytes)
+  no copy: Docs/c.doc (360 bytes)
+  no copy: Docs/k1 (522 bytes)
+  no copy: Docs/Ünï.txt (540 bytes)
+no backup drive yet: set one up, on another disk than your files:
+  brodalf-cli drive C:/c2/m105/t.brodalf <drive folder> <name>
+[2] 0.03s
+$ pending
+Files short of the copies you want:
+  Docs/A.TXT  532 bytes, 0 copies in 0 places
+  Docs/B.txt  418 bytes, 0 copies in 0 places
+  Docs/c.doc  360 bytes, 0 copies in 0 places
+  Docs/k1  522 bytes, 0 copies in 0 places
+  Docs/Ünï.txt  540 bytes, 0 copies in 0 places
+[2] 0.02s
+$ sets
+backup 1: [....................]   0%  0 of 5 files, 0 bytes of 2.3 KB
+backup 2: [....................]   0%  0 of 5 files, 0 bytes of 2.3 KB
+[0] 0.02s
+$ status
+no drives yet (drive C:/c2/m105/t.brodalf <drive folder> <name> sets one up)
+[0] 0.02s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  0 of 5 available, 5 not backed up
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   k1  [no copy]
+ .   Ünï.txt  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[0] 0.02s
+$ deleted
+no deleted files
+[0] 0.02s
+$ changed
+every file your drives hold is as it is now
+[0] 0.02s
+==== step 10 2026-12-23 13:18:47.880129
+==== step 11 2026-12-23 13:18:47.930423
+$ star Docs
+starred Docs/
+starred files also go to extra places, and you have none yet: set one up with
+  brodalf-cli place C:/c2/m105/t.brodalf <folder> <description>
+[0] 0.05s
+==== step 12 2026-12-23 13:18:48.034838
+edit C:/c2/m105/pc/home/Docs/z%1.txt
+!! step 12 export files vs largest ([('C:\\c2\\m105\\pc\\home\\Docs', 'A.TXT'), ('C:\\c2\\m105\\pc\\home\\Docs', 'B.txt'), ('C:\\c2\\m105\\pc\\home\\Docs', 'c.doc'), ('C:\\c2\\m105\\pc\\home\\Docs', 'k1'), ('C:\\c2\\m105\\pc\\home\\Docs', 'Ünï.txt')],)
+$ need
+5 of 5 files (2.3 KB) have fewer than 2 copies in 2 places
+you have no backup drive yet: set one up, on another disk than your files (your goal is 2 copies
+of every file, each on a separate disk: 2 drives in all)
+  brodalf-cli drive C:/c2/m105/t.brodalf <drive folder> <name>
+which files: brodalf-cli at-risk C:/c2/m105/t.brodalf
+[2] 0.03s
+$ at-risk
+goal: 2 copies in 2 places
+5 of 5 files are short of it (2.3 KB), 5 with no copy at all
+  no copy: Docs/A.TXT (532 bytes)
+  no copy: Docs/B.txt (418 bytes)
+  no copy: Docs/c.doc (360 bytes)
+  no copy: Docs/k1 (522 bytes)
+  no copy: Docs/Ünï.txt (540 bytes)
+no backup drive yet: set one up, on another disk than your files:
+  brodalf-cli drive C:/c2/m105/t.brodalf <drive folder> <name>
+[2] 0.03s
+$ pending
+Files short of the copies you want:
+  Docs/A.TXT  532 bytes, 0 copies in 0 places, starred
+  Docs/B.txt  418 bytes, 0 copies in 0 places, starred
+  Docs/c.doc  360 bytes, 0 copies in 0 places, starred
+  Docs/k1  522 bytes, 0 copies in 0 places, starred
+  Docs/Ünï.txt  540 bytes, 0 copies in 0 places, starred
+[2] 0.02s
+$ sets
+backup 1: [....................]   0%  0 of 5 files, 0 bytes of 2.3 KB
+backup 2: [....................]   0%  0 of 5 files, 0 bytes of 2.3 KB
+[0] 0.02s
+$ status
+no drives yet (drive C:/c2/m105/t.brodalf <drive folder> <name> sets one up)
+[0] 0.02s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  0 of 5 available, 5 not backed up
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   k1  [no copy]
+ .   Ünï.txt  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[0] 0.02s
+$ deleted
+no deleted files
+[0] 0.02s
+$ changed
+every file your drives hold is as it is now
+[0] 0.02s
+==== step 13 2026-12-23 13:18:48.650558
+del C:/c2/m105/pc/home/Docs/A.TXT
+return C:/c2/m105/pc/home/Docs/A.TXT
+==== step 14 2026-12-23 13:18:48.702833
+==== step 15 2026-12-23 13:18:48.753127
+!! step 15 export files vs largest ([('C:\\c2\\m105\\pc\\home\\Docs', 'A.TXT'), ('C:\\c2\\m105\\pc\\home\\Docs', 'B.txt'), ('C:\\c2\\m105\\pc\\home\\Docs', 'c.doc'), ('C:\\c2\\m105\\pc\\home\\Docs', 'k1'), ('C:\\c2\\m105\\pc\\home\\Docs', 'Ünï.txt')],)
+$ need
+5 of 5 files (2.3 KB) have fewer than 2 copies in 2 places
+you have no backup drive yet: set one up, on another disk than your files (your goal is 2 copies
+of every file, each on a separate disk: 2 drives in all)
+  brodalf-cli drive C:/c2/m105/t.brodalf <drive folder> <name>
+which files: brodalf-cli at-risk C:/c2/m105/t.brodalf
+[2] 0.03s
+$ at-risk
+goal: 2 copies in 2 places
+5 of 5 files are short of it (2.3 KB), 5 with no copy at all
+  no copy: Docs/A.TXT (532 bytes)
+  no copy: Docs/B.txt (418 bytes)
+  no copy: Docs/c.doc (360 bytes)
+  no copy: Docs/k1 (522 bytes)
+  no copy: Docs/Ünï.txt (540 bytes)
+no backup drive yet: set one up, on another disk than your files:
+  brodalf-cli drive C:/c2/m105/t.brodalf <drive folder> <name>
+[2] 0.03s
+$ pending
+Files short of the copies you want:
+  Docs/A.TXT  532 bytes, 0 copies in 0 places, starred
+  Docs/B.txt  418 bytes, 0 copies in 0 places, starred
+  Docs/c.doc  360 bytes, 0 copies in 0 places, starred
+  Docs/k1  522 bytes, 0 copies in 0 places, starred
+  Docs/Ünï.txt  540 bytes, 0 copies in 0 places, starred
+[2] 0.03s
+$ sets
+backup 1: [....................]   0%  0 of 5 files, 0 bytes of 2.3 KB
+backup 2: [....................]   0%  0 of 5 files, 0 bytes of 2.3 KB
+[0] 0.02s
+$ status
+no drives yet (drive C:/c2/m105/t.brodalf <drive folder> <name> sets one up)
+[0] 0.03s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  0 of 5 available, 5 not backed up
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   k1  [no copy]
+ .   Ünï.txt  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[0] 0.02s
+$ deleted
+no deleted files
+[0] 0.02s
+$ changed
+every file your drives hold is as it is now
+[0] 0.02s
+==== step 16 2026-12-23 13:18:49.373032
+==== step 17 2026-12-23 13:18:49.424799
+$ drive Z:/ Red
+set up Z:/ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/c2/m105/t.brodalf Z:/ write
+[0] 0.37s
+==== step 18 2026-12-23 13:18:52.348192
+$ star Docs
+Docs is already starred (nothing was changed)
+[0] 0.02s
+!! step 18 export files vs largest ([('C:\\c2\\m105\\pc\\home\\Docs', 'A.TXT'), ('C:\\c2\\m105\\pc\\home\\Docs', 'B.txt'), ('C:\\c2\\m105\\pc\\home\\Docs', 'c.doc'), ('C:\\c2\\m105\\pc\\home\\Docs', 'k1'), ('C:\\c2\\m105\\pc\\home\\Docs', 'Ünï.txt')],)
+$ need
+5 of 5 files (2.3 KB) have fewer than 2 copies in 2 places
+back up to it next:
+  Red: would help 5 files (2.3 KB), 1.4 GB free, room for all of it  [connected]
+  brodalf-cli backup C:/c2/m105/t.brodalf "Red"
+which files: brodalf-cli at-risk C:/c2/m105/t.brodalf
+your goal is 2 copies of every file, each on a separate disk, but only 1 of your drives counts: set up 1 drive more, on other disks
+  brodalf-cli drive C:/c2/m105/t.brodalf <drive folder> <name>
+[2] 0.04s
+$ at-risk
+goal: 2 copies in 2 places
+5 of 5 files are short of it (2.3 KB), 5 with no copy at all
+  no copy: Docs/A.TXT (532 bytes)
+  no copy: Docs/B.txt (418 bytes)
+  no copy: Docs/c.doc (360 bytes)
+  no copy: Docs/k1 (522 bytes)
+  no copy: Docs/Ünï.txt (540 bytes)
+back up to these next:
+  Red: would help 5 files (2.3 KB), 1.4 GB free, room for all of it  [connected]
+[2] 0.04s
+$ pending
+Files short of the copies you want:
+  Docs/A.TXT  532 bytes, 0 copies in 0 places, starred
+  Docs/B.txt  418 bytes, 0 copies in 0 places, starred
+  Docs/c.doc  360 bytes, 0 copies in 0 places, starred
+  Docs/k1  522 bytes, 0 copies in 0 places, starred
+  Docs/Ünï.txt  540 bytes, 0 copies in 0 places, starred
+[2] 0.04s
+$ sets
+backup 1: [....................]   0%  0 of 5 files, 0 bytes of 2.3 KB
+backup 2: [....................]   0%  0 of 5 files, 0 bytes of 2.3 KB
+[0] 0.04s
+$ status
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     5 files (2.3 KB)
+  last backup:   never
+  last check:    never
+  database copy: revision 7, written 2026-12-23 13:18
+  database:      1 copy of the database (10 KB; the newest 10 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [....................]   0%  0 of 5 files, 0 bytes of 2.3 KB
+backup 2: [....................]   0%  0 of 5 files, 0 bytes of 2.3 KB
+[0] 0.04s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  0 of 5 available, 5 not backed up
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   k1  [no copy]
+ .   Ünï.txt  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Red" is plugged in at Z:\
+[0] 0.04s
+$ deleted
+no deleted files
+[0] 0.03s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 19 2026-12-23 13:18:53.290722
+$ check Red
+check: 0 copies: 0 read back ok, 0 damaged, 0 missing
+[0] 0.14s
+==== step 20 2026-12-23 13:18:53.481885
+$ scan
+  scanning C:\c2\m105\pc\home\Docs
+scanned 7 files in 1 folder: 2 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.09s
+history 3
+==== step 21 2026-12-23 13:18:54.825612
+$ backup --plugged --parallel
+Red: 7 copied (3.5 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  7 of 7 files, 3.5 KB of 3.5 KB, on "Red"; 7 written, not read back yet
+backup 2: [....................]   0%  0 of 7 files, 0 bytes of 3.5 KB
+  # read back from the drive, + written but not read back yet: verify C:/c2/m105/t.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+"Red" is plugged in at Z:\
+[0] 0.31s
+!! step 21 export files vs largest ([('C:\\c2\\m105\\pc\\home\\Docs', 'A.TXT'), ('C:\\c2\\m105\\pc\\home\\Docs', 'B.txt'), ('C:\\c2\\m105\\pc\\home\\Docs', 'c.doc'), ('C:\\c2\\m105\\pc\\home\\Docs', 'd e.jpg'), ('C:\\c2\\m105\\pc\\home\\Docs', 'k1')],)
+$ need
+7 of 7 files (3.5 KB) have fewer than 2 copies in 2 places
+none of your drives can help: set up another drive, on another disk than your files (your goal
+is 2 copies of every file, each on a separate disk, but only 1 of your drives counts: 1 drive more)
+  brodalf-cli drive C:/c2/m105/t.brodalf <drive folder> <name>
+(brodalf-cli drives C:/c2/m105/t.brodalf says why a drive does not count)
+which files: brodalf-cli at-risk C:/c2/m105/t.brodalf
+[2] 0.04s
+$ at-risk
+goal: 2 copies in 2 places
+7 of 7 files are short of it (3.5 KB)
+  1 copy in 1 place: Docs/A.TXT (532 bytes)
+  1 copy in 1 place: Docs/B.txt (418 bytes)
+  1 copy in 1 place: Docs/c.doc (540 bytes)
+  1 copy in 1 place: Docs/d e.jpg (522 bytes)
+  1 copy in 1 place: Docs/k1 (522 bytes)
+  1 copy in 1 place: Docs/z%1.txt (522 bytes)
+  1 copy in 1 place: Docs/Ünï.txt (540 bytes)
+none of your drives can take them: set up another drive, on another disk than your files:
+  brodalf-cli drive C:/c2/m105/t.brodalf <drive folder> <name>
+  (brodalf-cli drives C:/c2/m105/t.brodalf says why a drive does not count)
+[2] 0.04s
+$ pending
+Files short of the copies you want:
+  Docs/A.TXT  532 bytes, 1 copy in 1 place, starred
+  Docs/B.txt  418 bytes, 1 copy in 1 place, starred
+  Docs/c.doc  540 bytes, 1 copy in 1 place, starred
+  Docs/d e.jpg  522 bytes, 1 copy in 1 place, starred
+  Docs/k1  522 bytes, 1 copy in 1 place, starred
+  Docs/z%1.txt  522 bytes, 1 copy in 1 place, starred
+  Docs/Ünï.txt  540 bytes, 1 copy in 1 place, starred
+[2] 0.04s
+$ sets
+backup 1: [++++++++++++++++++++] 100%  7 of 7 files, 3.5 KB of 3.5 KB, on "Red"; 7 written, not read back yet
+backup 2: [....................]   0%  0 of 7 files, 0 bytes of 3.5 KB
+  # read back from the drive, + written but not read back yet: verify C:/c2/m105/t.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[0] 0.04s
+$ status
+Red  [plugged in at Z:\]
+  up to date:    7 files (3.5 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-23 13:18: 7 copied
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 10, written 2026-12-23 13:18
+  database:      2 copies of the database (22 KB; the newest 11 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 7 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  7 of 7 files, 3.5 KB of 3.5 KB, on "Red"; 7 written, not read back yet
+backup 2: [....................]   0%  0 of 7 files, 0 bytes of 3.5 KB
+  # read back from the drive, + written but not read back yet: verify C:/c2/m105/t.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[0] 0.04s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  7 of 7 available
+     A.TXT
+     B.txt
+     c.doc  v2
+     d e.jpg
+     k1
+     z%1.txt
+     Ünï.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Red" is plugged in at Z:\
+[0] 0.04s
+$ deleted
+no deleted files
+[0] 0.03s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 22 2026-12-23 13:18:56.027720
+$ drive Y:/ Blue --encrypt
+set up Y:/ as "Blue", encrypted
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/c2/m105/t.brodalf Y:/ write
+If the passphrase is ever forgotten, a recovery key is the only other way in. Make one now and
+print its sheet:  brodalf-cli recovery-key C:/c2/m105/t.brodalf --sheet recovery-sheet.html
+[0] 0.53s
+==== step 23 2026-12-23 13:18:59.102187
+$ check Blue
+check: 0 copies: 0 read back ok, 0 damaged, 0 missing
+[0] 0.35s
+==== step 24 2026-12-23 13:18:59.501629
+unreadable C:/c2/m105/pc/home/Docs/Ünï.txt
+edit C:/c2/m105/pc/home/Docs/A.TXT
+!! step 24 export files vs largest ([('C:\\c2\\m105\\pc\\home\\Docs', 'A.TXT'), ('C:\\c2\\m105\\pc\\home\\Docs', 'B.txt'), ('C:\\c2\\m105\\pc\\home\\Docs', 'c.doc'), ('C:\\c2\\m105\\pc\\home\\Docs', 'd e.jpg'), ('C:\\c2\\m105\\pc\\home\\Docs', 'k1')],)
+$ need
+7 of 7 files (3.5 KB) have fewer than 2 copies in 2 places
+back up to it next:
+  Blue: would help 7 files (3.5 KB), 1.4 GB free, room for all of it  [connected]
+  brodalf-cli backup C:/c2/m105/t.brodalf "Blue"
+which files: brodalf-cli at-risk C:/c2/m105/t.brodalf
+[2] 0.23s
+$ at-risk
+goal: 2 copies in 2 places
+7 of 7 files are short of it (3.5 KB)
+  1 copy in 1 place: Docs/A.TXT (532 bytes)
+  1 copy in 1 place: Docs/B.txt (418 bytes)
+  1 copy in 1 place: Docs/c.doc (540 bytes)
+  1 copy in 1 place: Docs/d e.jpg (522 bytes)
+  1 copy in 1 place: Docs/k1 (522 bytes)
+  1 copy in 1 place: Docs/z%1.txt (522 bytes)
+  1 copy in 1 place: Docs/Ünï.txt (540 bytes)
+back up to these next:
+  Blue: would help 7 files (3.5 KB), 1.4 GB free, room for all of it  [connected]
+[2] 0.23s
+$ pending
+Files short of the copies you want:
+  Docs/A.TXT  532 bytes, 1 copy in 1 place, starred
+  Docs/B.txt  418 bytes, 1 copy in 1 place, starred
+  Docs/c.doc  540 bytes, 1 copy in 1 place, starred
+  Docs/d e.jpg  522 bytes, 1 copy in 1 place, starred
+  Docs/k1  522 bytes, 1 copy in 1 place, starred
+  Docs/z%1.txt  522 bytes, 1 copy in 1 place, starred
+  Docs/Ünï.txt  540 bytes, 1 copy in 1 place, starred
+[2] 0.04s
+$ sets
+backup 1: [++++++++++++++++++++] 100%  7 of 7 files, 3.5 KB of 3.5 KB, on "Red"; 7 written, not read back yet
+backup 2: [....................]   0%  0 of 7 files, 0 bytes of 3.5 KB
+  # read back from the drive, + written but not read back yet: verify C:/c2/m105/t.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[0] 0.05s
+$ status
+Blue  [plugged in at Y:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     7 files (3.5 KB)
+  last backup:   never
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 11, written 2026-12-23 13:18
+  database:      1 copy of the database (12 KB; the newest 12 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    7 files (3.5 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-23 13:18: 7 copied
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 10, written 2026-12-23 13:18
+  database:      2 copies of the database (22 KB; the newest 11 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 7 copies written, not read back from the drive yet
+
+warning: a drive is encrypted and there is no recovery key yet: if the passphrase is forgotten, its copies can never be read, by you or anyone. brodalf-cli recovery-key C:/c2/m105/t.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [++++++++++++++++++++] 100%  7 of 7 files, 3.5 KB of 3.5 KB, on "Red"; 7 written, not read back yet
+backup 2: [....................]   0%  0 of 7 files, 0 bytes of 3.5 KB
+  # read back from the drive, + written but not read back yet: verify C:/c2/m105/t.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[0] 0.05s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  7 of 7 available
+     A.TXT
+     B.txt
+     c.doc  v2
+     d e.jpg
+     k1
+     z%1.txt
+     Ünï.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Blue" is plugged in at Y:\, "Red" at Z:\
+[0] 0.05s
+$ deleted
+no deleted files
+[0] 0.04s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 25 2026-12-23 13:19:01.295467
+$ scan
+  scanning C:\c2\m105\pc\home\Docs
+scanned 7 files in 1 folder: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.09s
+history 4
+$ backup Red --parallel
+backup: 1 copied (551 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  7 of 7 files, 3.5 KB of 3.5 KB, on "Red"; 7 written, not read back yet
+backup 2: [....................]   0%  0 of 7 files, 0 bytes of 3.5 KB
+  # read back from the drive, + written but not read back yet: verify C:/c2/m105/t.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[0] 0.32s
+$ restore C:/c2/m105/r25_0 --before 2026-12-23 13:18:44
+restoring into C:/c2/m105/r25_0 (the files go straight in, in their folders)
+  C:\c2\m105\r25_0\c.doc was not backed up while it was as it was then, so it was not restored
+restore: 3 restored (1.5 KB), 0 already there, 0 on drives that are not connected, 1 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:18 found it
+"Blue" is plugged in at Y:\, "Red" at Z:\
+[2] 0.37s
+$ restore C:/c2/m105/r25_1 --before 2026-12-23 13:18:46
+restoring into C:/c2/m105/r25_1 (the files go straight in, in their folders)
+  C:\c2\m105\r25_1\c.doc was not backed up while it was as it was then, so it was not restored
+restore: 4 restored (2 KB), 0 already there, 0 on drives that are not connected, 1 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:18 found it
+"Blue" is plugged in at Y:\, "Red" at Z:\
+[2] 0.36s
+$ restore C:/c2/m105/r25_2 --before 2026-12-23 13:18:54
+restoring into C:/c2/m105/r25_2 (the files go straight in, in their folders)
+restore: 7 restored (3.5 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+every file is as the scan of 2026-12-23 13:18 found it
+"Blue" is plugged in at Y:\, "Red" at Z:\
+[0] 0.36s
+$ restore C:/c2/m105/r25_3 --before 2026-12-23 13:19:02
+restoring into C:/c2/m105/r25_3 (the files go straight in, in their folders)
+restore: 7 restored (3.5 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+every file is as the scan of 2026-12-23 13:19 found it
+"Blue" is plugged in at Y:\, "Red" at Z:\
+[0] 0.37s
+$ restore C:/c2/m105/n25
+restoring into C:/c2/m105/n25 (the files go straight in, in their folders)
+restore: 7 restored (3.5 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+"Blue" is plugged in at Y:\, "Red" at Z:\
+[0] 0.39s
+$ restore C:/c2/m105/d25 --deleted
+restoring into C:/c2/m105/d25 (the files go straight in, in their folders)
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+nothing to restore: no file deleted from its folder is kept on your drives (deleted lists them)
+"Blue" is plugged in at Y:\, "Red" at Z:\
+[0] 0.32s
+==== step 26 2026-12-23 13:19:06.356674
+$ scan
+  scanning C:\c2\m105\pc\home\Docs
+scanned 7 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.10s
+$ scan
+  scanning C:\c2\m105\pc\home\Docs
+scanned 7 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.08s
+history 5
+==== step 27 2026-12-23 13:19:07.791184
+$ scan
+  scanning C:\c2\m105\pc\home\Docs
+scanned 7 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.08s
+history 6
+!! step 27 export files vs largest ([('C:\\c2\\m105\\pc\\home\\Docs', 'A.TXT'), ('C:\\c2\\m105\\pc\\home\\Docs', 'B.txt'), ('C:\\c2\\m105\\pc\\home\\Docs', 'c.doc'), ('C:\\c2\\m105\\pc\\home\\Docs', 'd e.jpg'), ('C:\\c2\\m105\\pc\\home\\Docs', 'k1')],)
+$ need
+7 of 7 files (3.5 KB) have fewer than 2 copies in 2 places
+back up to it next:
+  Blue: would help 7 files (3.5 KB), 1.4 GB free, room for all of it  [connected]
+  brodalf-cli backup C:/c2/m105/t.brodalf "Blue"
+which files: brodalf-cli at-risk C:/c2/m105/t.brodalf
+[2] 0.22s
+$ at-risk
+goal: 2 copies in 2 places
+7 of 7 files are short of it (3.5 KB)
+1 older version is kept on drives, with fewer than 2 copies
+  1 copy in 1 place: Docs/A.TXT (551 bytes)
+  1 copy in 1 place: Docs/B.txt (418 bytes)
+  1 copy in 1 place: Docs/c.doc (540 bytes)
+  1 copy in 1 place: Docs/d e.jpg (522 bytes)
+  1 copy in 1 place: Docs/k1 (522 bytes)
+  1 copy in 1 place: Docs/z%1.txt (522 bytes)
+  1 copy in 1 place: Docs/Ünï.txt (540 bytes)
+back up to these next:
+  Blue: would help 7 files (3.5 KB), 1.4 GB free, room for all of it  [connected]
+[2] 0.22s
+$ pending
+Files short of the copies you want:
+  Docs/A.TXT  551 bytes, 1 copy in 1 place, starred
+  Docs/B.txt  418 bytes, 1 copy in 1 place, starred
+  Docs/c.doc  540 bytes, 1 copy in 1 place, starred
+  Docs/d e.jpg  522 bytes, 1 copy in 1 place, starred
+  Docs/k1  522 bytes, 1 copy in 1 place, starred
+  Docs/z%1.txt  522 bytes, 1 copy in 1 place, starred
+  Docs/Ünï.txt  540 bytes, 1 copy in 1 place, starred
+[2] 0.04s
+$ sets
+backup 1: [++++++++++++++++++++] 100%  7 of 7 files, 3.5 KB of 3.5 KB, on "Red"; 7 written, not read back yet
+backup 2: [....................]   0%  0 of 7 files, 0 bytes of 3.5 KB
+  # read back from the drive, + written but not read back yet: verify C:/c2/m105/t.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[0] 0.04s
+$ status
+Blue  [plugged in at Y:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     7 files (3.5 KB)
+  last backup:   never
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 11, written 2026-12-23 13:18
+  database:      1 copy of the database (12 KB; the newest 12 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    7 files (3.5 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    0 deleted files, 1 older version (532 bytes)
+  last backup:   2026-12-23 13:19: 1 copied
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 14, written 2026-12-23 13:19
+  database:      3 copies of the database (34 KB; the newest 12 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 8 copies written, not read back from the drive yet
+
+warning: a drive is encrypted and there is no recovery key yet: if the passphrase is forgotten, its copies can never be read, by you or anyone. brodalf-cli recovery-key C:/c2/m105/t.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [++++++++++++++++++++] 100%  7 of 7 files, 3.5 KB of 3.5 KB, on "Red"; 7 written, not read back yet
+backup 2: [....................]   0%  0 of 7 files, 0 bytes of 3.5 KB
+  # read back from the drive, + written but not read back yet: verify C:/c2/m105/t.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[0] 0.05s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  7 of 7 available
+     A.TXT  v2
+     B.txt
+     c.doc  v2
+     d e.jpg
+     k1
+     z%1.txt
+     Ünï.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Blue" is plugged in at Y:\, "Red" at Z:\
+[0] 0.05s
+$ deleted
+no deleted files
+[0] 0.04s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 28 2026-12-23 13:19:10.820120
+edit C:/c2/m105/pc/home/Docs/d e.jpg
+del C:/c2/m105/pc/home/Docs/z%1.txt
+edit C:/c2/m105/pc/home/Docs/c.doc
+==== step 29 2026-12-23 13:19:10.872951
+$ scan
+  scanning C:\c2\m105\pc\home\Docs
+scanned 6 files in 1 folder: 0 new, 2 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+[0] 0.08s
+history 7
+==== step 30 2026-12-23 13:19:12.208407
+$ scan
+  scanning C:\c2\m105\pc\home\Docs
+scanned 6 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.07s
+history 8
+!! step 30 export files vs largest ([('C:\\c2\\m105\\pc\\home\\Docs', 'A.TXT'), ('C:\\c2\\m105\\pc\\home\\Docs', 'B.txt'), ('C:\\c2\\m105\\pc\\home\\Docs', 'c.doc'), ('C:\\c2\\m105\\pc\\home\\Docs', 'd e.jpg'), ('C:\\c2\\m105\\pc\\home\\Docs', 'k1')],)
+$ need
+6 of 6 files (2.7 KB) have fewer than 2 copies in 2 places
+back up to it next:
+  Blue: would help 6 files (2.7 KB), 1.4 GB free, room for all of it  [connected]
+  brodalf-cli backup C:/c2/m105/t.brodalf "Blue"
+which files: brodalf-cli at-risk C:/c2/m105/t.brodalf
+[2] 0.23s
+$ at-risk
+goal: 2 copies in 2 places
+6 of 6 files are short of it (2.7 KB), 2 with no copy at all
+1 deleted file is kept on drives, with fewer than 2 copies
+3 older versions are kept on drives, 3 of them with fewer than 2 copies
+  no copy: Docs/c.doc (342 bytes), changed since its last backup
+  no copy: Docs/d e.jpg (414 bytes), changed since its last backup
+  1 copy in 1 place: Docs/A.TXT (551 bytes)
+  1 copy in 1 place: Docs/B.txt (418 bytes)
+  1 copy in 1 place: Docs/k1 (522 bytes)
+  1 copy in 1 place: Docs/Ünï.txt (540 bytes)
+back up to these next:
+  Blue: would help 6 files (2.7 KB), 1.4 GB free, room for all of it  [connected]
+  Red: would help 2 files (756 bytes), 1.4 GB free, room for all of it  [connected]
+[2] 0.22s
+$ pending
+Files short of the copies you want:
+  Docs/A.TXT  551 bytes, 1 copy in 1 place, starred
+  Docs/B.txt  418 bytes, 1 copy in 1 place, starred
+  Docs/c.doc  342 bytes, 0 copies in 0 places, starred
+  Docs/d e.jpg  414 bytes, 0 copies in 0 places, starred
+  Docs/k1  522 bytes, 1 copy in 1 place, starred
+  Docs/Ünï.txt  540 bytes, 1 copy in 1 place, starred
+[2] 0.04s
+$ sets
+backup 1: [++++++++++++++......]  72%  4 of 6 files, 2 KB of 2.7 KB, on "Red"; 4 written, not read back yet
+backup 2: [....................]   0%  0 of 6 files, 0 bytes of 2.7 KB
+  # read back from the drive, + written but not read back yet: verify C:/c2/m105/t.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[0] 0.04s
+$ status
+Blue  [plugged in at Y:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     6 files (2.7 KB)
+  last backup:   never
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 11, written 2026-12-23 13:18
+  database:      1 copy of the database (12 KB; the newest 12 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    4 files (2 KB)
+  changed since: 2 files (756 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    1 deleted file, 3 older versions (1.6 KB)
+  last backup:   2026-12-23 13:19: 1 copied
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 14, written 2026-12-23 13:19
+  database:      3 copies of the database (34 KB; the newest 12 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 8 copies written, not read back from the drive yet
+
+warning: a drive is encrypted and there is no recovery key yet: if the passphrase is forgotten, its copies can never be read, by you or anyone. brodalf-cli recovery-key C:/c2/m105/t.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [++++++++++++++......]  72%  4 of 6 files, 2 KB of 2.7 KB, on "Red"; 4 written, not read back yet
+backup 2: [....................]   0%  0 of 6 files, 0 bytes of 2.7 KB
+  # read back from the drive, + written but not read back yet: verify C:/c2/m105/t.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[0] 0.05s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  6 of 6 available, 2 only as an older version
+     A.TXT  v2
+     B.txt
+ ~   c.doc  v3  [older version available]
+ ~   d e.jpg  v2  [older version available]
+     k1
+ x   z%1.txt  [deleted from source]
+     Ünï.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Blue" is plugged in at Y:\, "Red" at Z:\
+[0] 0.05s
+$ deleted
+* Docs/z%1.txt (522 bytes), last seen 2026-12-23 13:19: Red
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[0] 0.04s
+$ changed
+  Docs/c.doc: v2 on the drive, v3 now (540 bytes -> 342 bytes), changed 2026-12-23 13:19
+  Docs/d e.jpg: v1 on the drive, v2 now (522 bytes -> 414 bytes), changed 2026-12-23 13:19
+  Docs/z%1.txt: v1 on the drive, deleted from its folder, found gone 2026-12-23 13:19
+[0] 0.03s
+==== step 31 2026-12-23 13:19:15.264084
+$ drive X:/ Gold --encrypt
+set up X:/ as "Gold", encrypted
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/c2/m105/t.brodalf X:/ write
+[0] 0.48s
+==== step 32 2026-12-23 13:19:18.328004
+edit C:/c2/m105/pc/home/Docs/k1
+readable C:/c2/m105/pc/home/Docs/Ünï.txt
+==== step 33 2026-12-23 13:19:18.380292
+$ root-stop Docs
+Docs is no longer scanned or backed up; its copies stay on the drives and still restore
+[0] 0.06s
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.24s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+1 deleted file is kept on drives, with fewer than 2 copies
+3 older versions are kept on drives, 3 of them with fewer than 2 copies
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.23s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ status
+Blue  [plugged in at Y:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 11, written 2026-12-23 13:18
+  database:      1 copy of the database (12 KB; the newest 12 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Gold  [plugged in at X:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    never
+  database copy: revision 26, written 2026-12-23 13:19
+  database:      1 copy of the database (13 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  also holds:    1 deleted file, 3 older versions (1.6 KB)
+  last backup:   2026-12-23 13:19: 1 copied
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 14, written 2026-12-23 13:19
+  database:      3 copies of the database (34 KB; the newest 12 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 8 copies written, not read back from the drive yet
+
+warning: drives are encrypted and there is no recovery key yet: if the passphrase is forgotten, their copies can never be read, by you or anyone. brodalf-cli recovery-key C:/c2/m105/t.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.06s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  6 of 6 available, 2 only as an older version
+     A.TXT  v2
+     B.txt
+ ~   c.doc  v3  [older version available]
+ ~   d e.jpg  v2  [older version available]
+     k1
+ x   z%1.txt  [deleted from source]
+     Ünï.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Blue" is plugged in at Y:\, "Gold" at X:\, "Red" at Z:\
+[0] 0.06s
+$ deleted
+* Docs/z%1.txt (522 bytes), last seen 2026-12-23 13:19: Red
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[0] 0.05s
+$ changed
+every file your drives hold is as it is now
+[0] 0.04s
+==== step 34 2026-12-23 13:19:20.424580
+$ scan
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.05s
+history 9
+==== step 35 2026-12-23 13:19:21.728521
+unreadable C:/c2/m105/pc/home/Docs/c.doc
+del C:/c2/m105/pc/home/Docs/d e.jpg
+==== step 36 2026-12-23 13:19:21.780810
+unplug Blue
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.23s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+1 deleted file is kept on drives, with fewer than 2 copies
+3 older versions are kept on drives, 3 of them with fewer than 2 copies
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.23s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.04s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ status
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 11, written 2026-12-23 13:18
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold  [plugged in at X:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    never
+  database copy: revision 26, written 2026-12-23 13:19
+  database:      1 copy of the database (13 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  also holds:    1 deleted file, 3 older versions (1.6 KB)
+  last backup:   2026-12-23 13:19: 1 copied
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 14, written 2026-12-23 13:19
+  database:      3 copies of the database (34 KB; the newest 12 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 8 copies written, not read back from the drive yet
+
+warning: drives are encrypted and there is no recovery key yet: if the passphrase is forgotten, their copies can never be read, by you or anyone. brodalf-cli recovery-key C:/c2/m105/t.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  6 of 6 available, 2 only as an older version
+     A.TXT  v2
+     B.txt
+ ~   c.doc  v3  [older version available]
+ ~   d e.jpg  v2  [older version available]
+     k1
+ x   z%1.txt  [deleted from source]
+     Ünï.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Gold" is plugged in at X:\, "Red" at Z:\
+[0] 0.05s
+$ deleted
+* Docs/z%1.txt (522 bytes), last seen 2026-12-23 13:19: Red
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[0] 0.05s
+$ changed
+every file your drives hold is as it is now
+[0] 0.04s
+==== step 37 2026-12-23 13:19:24.980559
+new C:/c2/m105/pc/home/Docs/y
+unreadable C:/c2/m105/pc/home/Docs/y
+==== step 38 2026-12-23 13:19:25.032853
+$ scan
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.05s
+history 10
+==== step 39 2026-12-23 13:19:26.339679
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.23s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+1 deleted file is kept on drives, with fewer than 2 copies
+3 older versions are kept on drives, 3 of them with fewer than 2 copies
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.23s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.04s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.04s
+$ status
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 11, written 2026-12-23 13:18
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold  [plugged in at X:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    never
+  database copy: revision 26, written 2026-12-23 13:19
+  database:      1 copy of the database (13 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  also holds:    1 deleted file, 3 older versions (1.6 KB)
+  last backup:   2026-12-23 13:19: 1 copied
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 14, written 2026-12-23 13:19
+  database:      3 copies of the database (34 KB; the newest 12 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 8 copies written, not read back from the drive yet
+
+warning: drives are encrypted and there is no recovery key yet: if the passphrase is forgotten, their copies can never be read, by you or anyone. brodalf-cli recovery-key C:/c2/m105/t.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  6 of 6 available, 2 only as an older version
+     A.TXT  v2
+     B.txt
+ ~   c.doc  v3  [older version available]
+ ~   d e.jpg  v2  [older version available]
+     k1
+ x   z%1.txt  [deleted from source]
+     Ünï.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Gold" is plugged in at X:\, "Red" at Z:\
+[0] 0.05s
+$ deleted
+* Docs/z%1.txt (522 bytes), last seen 2026-12-23 13:19: Red
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[0] 0.05s
+$ changed
+every file your drives hold is as it is now
+[0] 0.04s
+==== step 40 2026-12-23 13:19:28.177839
+$ drive W:/ Grey
+set up W:/ as "Grey"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/c2/m105/t.brodalf W:/ write
+[0] 0.32s
+==== step 41 2026-12-23 13:19:31.081217
+$ backup --plugged --parallel --scan
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+the folders have not been scanned yet, so there is nothing to back up: scan first
+  backing up to 3 drives at once: each file is read once and written to all of them
+Gold: nothing to back up
+Grey: nothing to back up
+Red: nothing to back up
+the full copies now:
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+"Gold" is plugged in at X:/, "Grey" at W:/, "Red" at Z:\
+[0] 0.66s
+history 11
+==== step 42 2026-12-23 13:19:32.992636
+file->dir C:/c2/m105/pc/home/Docs/k1
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.24s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+1 deleted file is kept on drives, with fewer than 2 copies
+3 older versions are kept on drives, 3 of them with fewer than 2 copies
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.23s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ status
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 11, written 2026-12-23 13:18
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold  [plugged in at X:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:19: 0 copied
+  last check:    never
+  database copy: revision 28, written 2026-12-23 13:19
+  database:      2 copies of the database (27 KB; the newest 14 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Grey  [plugged in at W:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:19: 0 copied
+  last check:    never
+  database copy: revision 28, written 2026-12-23 13:19
+  database:      1 copy of the database (14 KB; the newest 14 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  also holds:    1 deleted file, 3 older versions (1.6 KB)
+  last backup:   2026-12-23 13:19: 0 copied
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 28, written 2026-12-23 13:19
+  database:      4 copies of the database (48 KB; the newest 14 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 8 copies written, not read back from the drive yet
+
+warning: drives are encrypted and there is no recovery key yet: if the passphrase is forgotten, their copies can never be read, by you or anyone. brodalf-cli recovery-key C:/c2/m105/t.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  6 of 6 available, 2 only as an older version
+     A.TXT  v2
+     B.txt
+ ~   c.doc  v3  [older version available]
+ ~   d e.jpg  v2  [older version available]
+     k1
+ x   z%1.txt  [deleted from source]
+     Ünï.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[0] 0.06s
+$ deleted
+* Docs/z%1.txt (522 bytes), last seen 2026-12-23 13:19: Red
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[0] 0.05s
+$ changed
+every file your drives hold is as it is now
+[0] 0.04s
+==== step 43 2026-12-23 13:19:34.927117
+new C:/c2/m105/pc/home/Docs/notes
+==== step 44 2026-12-23 13:19:34.979402
+$ scan
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.15s
+$ scan
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.06s
+history 12
+==== step 45 2026-12-23 13:19:36.442156
+$ scan
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.06s
+history 13
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.23s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+1 deleted file is kept on drives, with fewer than 2 copies
+3 older versions are kept on drives, 3 of them with fewer than 2 copies
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.23s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ status
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 11, written 2026-12-23 13:18
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold  [plugged in at X:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:19: 0 copied
+  last check:    never
+  database copy: revision 28, written 2026-12-23 13:19
+  database:      2 copies of the database (27 KB; the newest 14 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Grey  [plugged in at W:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:19: 0 copied
+  last check:    never
+  database copy: revision 28, written 2026-12-23 13:19
+  database:      1 copy of the database (14 KB; the newest 14 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  also holds:    1 deleted file, 3 older versions (1.6 KB)
+  last backup:   2026-12-23 13:19: 0 copied
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 28, written 2026-12-23 13:19
+  database:      4 copies of the database (48 KB; the newest 14 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 8 copies written, not read back from the drive yet
+
+warning: drives are encrypted and there is no recovery key yet: if the passphrase is forgotten, their copies can never be read, by you or anyone. brodalf-cli recovery-key C:/c2/m105/t.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.06s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  6 of 6 available, 2 only as an older version
+     A.TXT  v2
+     B.txt
+ ~   c.doc  v3  [older version available]
+ ~   d e.jpg  v2  [older version available]
+     k1
+ x   z%1.txt  [deleted from source]
+     Ünï.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[0] 0.06s
+$ deleted
+* Docs/z%1.txt (522 bytes), last seen 2026-12-23 13:19: Red
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[0] 0.05s
+$ changed
+every file your drives hold is as it is now
+[0] 0.04s
+==== step 46 2026-12-23 13:19:39.613325
+$ scan
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.06s
+history 14
+==== step 47 2026-12-23 13:19:40.920621
+$ backup --plugged
+the folders have not been scanned yet, so there is nothing to back up: scan first
+Gold: nothing to back up
+Grey: nothing to back up
+Red: nothing to back up
+the full copies now:
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[0] 0.45s
+==== step 48 2026-12-23 13:19:41.423410
+new C:/c2/m105/pc/home/Docs/k1/B.txt
+file->dir C:/c2/m105/pc/home/Docs/notes
+edit C:/c2/m105/pc/home/Docs/k1/B.txt
+edit C:/c2/m105/pc/home/Docs/A.TXT
+del C:/c2/m105/pc/home/Docs/A.TXT
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.23s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+1 deleted file is kept on drives, with fewer than 2 copies
+3 older versions are kept on drives, 3 of them with fewer than 2 copies
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.23s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ status
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 11, written 2026-12-23 13:18
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold  [plugged in at X:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:19: 0 copied
+  last check:    never
+  database copy: revision 28, written 2026-12-23 13:19
+  database:      2 copies of the database (27 KB; the newest 14 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Grey  [plugged in at W:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:19: 0 copied
+  last check:    never
+  database copy: revision 28, written 2026-12-23 13:19
+  database:      1 copy of the database (14 KB; the newest 14 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  also holds:    1 deleted file, 3 older versions (1.6 KB)
+  last backup:   2026-12-23 13:19: 0 copied
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 28, written 2026-12-23 13:19
+  database:      4 copies of the database (48 KB; the newest 14 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 8 copies written, not read back from the drive yet
+
+warning: drives are encrypted and there is no recovery key yet: if the passphrase is forgotten, their copies can never be read, by you or anyone. brodalf-cli recovery-key C:/c2/m105/t.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  6 of 6 available, 2 only as an older version
+     A.TXT  v2
+     B.txt
+ ~   c.doc  v3  [older version available]
+ ~   d e.jpg  v2  [older version available]
+     k1
+ x   z%1.txt  [deleted from source]
+     Ünï.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[0] 0.06s
+$ deleted
+* Docs/z%1.txt (522 bytes), last seen 2026-12-23 13:19: Red
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[0] 0.05s
+$ changed
+every file your drives hold is as it is now
+[0] 0.04s
+==== step 49 2026-12-23 13:19:43.383274
+wipe Gold
+$ need
+note: drive "Gold" looks wiped: its disk was found at X:\ without its copies, so they do
+not count. Set it up again as that drive, and the next backup copies its files to it:
+  brodalf-cli drive C:/c2/m105/t.brodalf X:\ --wiped Gold
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.23s
+$ at-risk
+note: drive "Gold" looks wiped: its disk was found at X:\ without its copies, so they do
+not count. Set it up again as that drive, and the next backup copies its files to it:
+  brodalf-cli drive C:/c2/m105/t.brodalf X:\ --wiped Gold
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+1 deleted file is kept on drives, with fewer than 2 copies
+3 older versions are kept on drives, 3 of them with fewer than 2 copies
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.22s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.04s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.04s
+$ status
+note: drive "Gold" looks wiped: its disk was found at X:\ without its copies, so they do
+not count. Set it up again as that drive, and the next backup copies its files to it:
+  brodalf-cli drive C:/c2/m105/t.brodalf X:\ --wiped Gold
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 11, written 2026-12-23 13:18
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold
+  held, but not counted: 0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:19: 0 copied
+  last check:    never
+  problems:      it looks wiped: its disk is there without its copies, so they do not count
+                 (brodalf-cli drive C:/c2/m105/t.brodalf X:\ --wiped Gold sets it up again)
+
+Grey  [plugged in at W:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:19: 0 copied
+  last check:    never
+  database copy: revision 28, written 2026-12-23 13:19
+  database:      1 copy of the database (14 KB; the newest 14 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  also holds:    1 deleted file, 3 older versions (1.6 KB)
+  last backup:   2026-12-23 13:19: 0 copied
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 28, written 2026-12-23 13:19
+  database:      4 copies of the database (48 KB; the newest 14 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 8 copies written, not read back from the drive yet
+
+warning: drives are encrypted and there is no recovery key yet: if the passphrase is forgotten, their copies can never be read, by you or anyone. brodalf-cli recovery-key C:/c2/m105/t.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  6 of 6 available, 2 only as an older version
+     A.TXT  v2
+     B.txt
+ ~   c.doc  v3  [older version available]
+ ~   d e.jpg  v2  [older version available]
+     k1
+ x   z%1.txt  [deleted from source]
+     Ünï.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Grey" is plugged in at W:\, "Red" at Z:\
+[0] 0.05s
+$ deleted
+* Docs/z%1.txt (522 bytes), last seen 2026-12-23 13:19: Red
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[0] 0.05s
+$ changed
+every file your drives hold is as it is now
+[0] 0.04s
+$ drive X:/ Gold --wiped Gold --yes
+set up X:/ again as "Gold"; its 0 old copies are marked missing, and the next backup copies those files to it again
+[0] 0.30s
+==== step 50 2026-12-23 13:19:50.063889
+$ scan
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.05s
+history 15
+$ restore C:/c2/m105/r50_1 --before 2026-12-23 13:18:46
+restoring into C:/c2/m105/r50_1 (the files go straight in, in their folders)
+  C:\c2\m105\r50_1\c.doc was not backed up while it was as it was then, so it was not restored
+restore: 4 restored (2 KB), 0 already there, 0 on drives that are not connected, 1 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:18 found it
+"Gold" is plugged in at X:/, "Grey" at W:\, "Red" at Z:\
+[2] 0.40s
+$ restore C:/c2/m105/r50_2 --before 2026-12-23 13:18:54
+restoring into C:/c2/m105/r50_2 (the files go straight in, in their folders)
+restore: 7 restored (3.5 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+every file is as the scan of 2026-12-23 13:18 found it
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[0] 0.41s
+$ restore C:/c2/m105/r50_3 --before 2026-12-23 13:19:02
+restoring into C:/c2/m105/r50_3 (the files go straight in, in their folders)
+restore: 7 restored (3.5 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+every file is as the scan of 2026-12-23 13:19 found it
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[0] 0.38s
+$ restore C:/c2/m105/r50_4 --before 2026-12-23 13:19:07
+restoring into C:/c2/m105/r50_4 (the files go straight in, in their folders)
+restore: 7 restored (3.5 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+every file is as the scan of 2026-12-23 13:19 found it
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[0] 0.40s
+$ restore C:/c2/m105/r50_5 --before 2026-12-23 13:19:08
+restoring into C:/c2/m105/r50_5 (the files go straight in, in their folders)
+restore: 7 restored (3.5 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+every file is as the scan of 2026-12-23 13:19 found it
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[0] 0.38s
+$ restore C:/c2/m105/r50_7 --before 2026-12-23 13:19:13
+restoring into C:/c2/m105/r50_7 (the files go straight in, in their folders)
+  C:\c2\m105\r50_7\c.doc: restored the version from 2026-12-23 13:15; the newer one was never backed up
+  C:\c2\m105\r50_7\d e.jpg: restored the version from 2026-12-23 13:10; the newer one was never backed up
+restore: 6 restored (3 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+2 files came back as an older version: their newest contents were never backed up (each is named above)
+every other file is as the scan of 2026-12-23 13:19 found it
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[2] 0.38s
+$ restore C:/c2/m105/r50_9 --before 2026-12-23 13:19:26
+restoring into C:/c2/m105/r50_9 (the files go straight in, in their folders)
+  C:\c2\m105\r50_9\c.doc: restored the version from 2026-12-23 13:15; the newer one was never backed up
+  C:\c2\m105\r50_9\d e.jpg: restored the version from 2026-12-23 13:10; the newer one was never backed up
+restore: 6 restored (3 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+2 files came back as an older version: their newest contents were never backed up (each is named above)
+every other file is as the scan of 2026-12-23 13:19 found it
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[2] 0.38s
+$ restore C:/c2/m105/r50_10 --before 2026-12-23 13:19:32
+restoring into C:/c2/m105/r50_10 (the files go straight in, in their folders)
+  C:\c2\m105\r50_10\c.doc: restored the version from 2026-12-23 13:15; the newer one was never backed up
+  C:\c2\m105\r50_10\d e.jpg: restored the version from 2026-12-23 13:10; the newer one was never backed up
+restore: 6 restored (3 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+2 files came back as an older version: their newest contents were never backed up (each is named above)
+every other file is as the scan of 2026-12-23 13:19 found it
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[2] 0.41s
+$ restore C:/c2/m105/r50_11 --before 2026-12-23 13:19:36
+restoring into C:/c2/m105/r50_11 (the files go straight in, in their folders)
+  C:\c2\m105\r50_11\c.doc: restored the version from 2026-12-23 13:15; the newer one was never backed up
+  C:\c2\m105\r50_11\d e.jpg: restored the version from 2026-12-23 13:10; the newer one was never backed up
+restore: 6 restored (3 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+2 files came back as an older version: their newest contents were never backed up (each is named above)
+every other file is as the scan of 2026-12-23 13:19 found it
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[2] 0.38s
+$ restore C:/c2/m105/r50_12 --before 2026-12-23 13:19:37
+restoring into C:/c2/m105/r50_12 (the files go straight in, in their folders)
+  C:\c2\m105\r50_12\c.doc: restored the version from 2026-12-23 13:15; the newer one was never backed up
+  C:\c2\m105\r50_12\d e.jpg: restored the version from 2026-12-23 13:10; the newer one was never backed up
+restore: 6 restored (3 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+2 files came back as an older version: their newest contents were never backed up (each is named above)
+every other file is as the scan of 2026-12-23 13:19 found it
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[2] 0.39s
+$ restore C:/c2/m105/r50_13 --before 2026-12-23 13:19:40
+restoring into C:/c2/m105/r50_13 (the files go straight in, in their folders)
+  C:\c2\m105\r50_13\c.doc: restored the version from 2026-12-23 13:15; the newer one was never backed up
+  C:\c2\m105\r50_13\d e.jpg: restored the version from 2026-12-23 13:10; the newer one was never backed up
+restore: 6 restored (3 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+2 files came back as an older version: their newest contents were never backed up (each is named above)
+every other file is as the scan of 2026-12-23 13:19 found it
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[2] 0.41s
+$ restore C:/c2/m105/r50_14 --before 2026-12-23 13:19:51
+restoring into C:/c2/m105/r50_14 (the files go straight in, in their folders)
+  C:\c2\m105\r50_14\c.doc: restored the version from 2026-12-23 13:15; the newer one was never backed up
+  C:\c2\m105\r50_14\d e.jpg: restored the version from 2026-12-23 13:10; the newer one was never backed up
+restore: 6 restored (3 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+2 files came back as an older version: their newest contents were never backed up (each is named above)
+every other file is as the scan of 2026-12-23 13:19 found it
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[2] 0.38s
+$ restore C:/c2/m105/n50
+restoring into C:/c2/m105/n50 (the files go straight in, in their folders)
+  C:\c2\m105\n50\c.doc: restored the version from 2026-12-23 13:15; the newer one was never backed up
+  C:\c2\m105\n50\d e.jpg: restored the version from 2026-12-23 13:10; the newer one was never backed up
+restore: 6 restored (3 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+2 files came back as an older version: their newest contents were never backed up (each is named above)
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[2] 0.39s
+$ restore C:/c2/m105/d50 --deleted
+restoring into C:/c2/m105/d50 (the files go straight in, in their folders)
+restore: 1 restored (522 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[0] 0.35s
+==== step 51 2026-12-23 13:19:59.648682
+readable C:/c2/m105/pc/home/Docs/y
+mvdir C:/c2/m105/pc/home/Docs/notes C:/c2/m105/pc/home/Docs/d e.jpg
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.23s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+1 deleted file is kept on drives, with fewer than 2 copies
+3 older versions are kept on drives, 3 of them with fewer than 2 copies
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.23s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ status
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 11, written 2026-12-23 13:18
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold  [plugged in at X:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   none since it was set up again as wiped (2026-12-23 13:19)
+  last check:    none since it was set up again as wiped (2026-12-23 13:19)
+  database copy: none known
+
+Grey  [plugged in at W:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:19: 0 copied
+  last check:    never
+  database copy: revision 28, written 2026-12-23 13:19
+  database:      1 copy of the database (14 KB; the newest 14 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  also holds:    1 deleted file, 3 older versions (1.6 KB)
+  last backup:   2026-12-23 13:19: 0 copied
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 28, written 2026-12-23 13:19
+  database:      4 copies of the database (48 KB; the newest 14 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 8 copies written, not read back from the drive yet
+
+warning: drives are encrypted and there is no recovery key yet: if the passphrase is forgotten, their copies can never be read, by you or anyone. brodalf-cli recovery-key C:/c2/m105/t.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  6 of 6 available, 2 only as an older version
+     A.TXT  v2
+     B.txt
+ ~   c.doc  v3  [older version available]
+ ~   d e.jpg  v2  [older version available]
+     k1
+ x   z%1.txt  [deleted from source]
+     Ünï.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[0] 0.06s
+$ deleted
+* Docs/z%1.txt (522 bytes), last seen 2026-12-23 13:19: Red
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[0] 0.05s
+$ changed
+every file your drives hold is as it is now
+[0] 0.04s
+==== step 52 2026-12-23 13:20:01.593764
+unplug Gold
+==== step 53 2026-12-23 13:20:02.978173
+$ scan
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.06s
+history 16
+==== step 54 2026-12-23 13:20:04.286104
+$ scan
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.05s
+history 17
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.22s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+1 deleted file is kept on drives, with fewer than 2 copies
+3 older versions are kept on drives, 3 of them with fewer than 2 copies
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.22s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.04s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.04s
+$ status
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 11, written 2026-12-23 13:18
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   none since it was set up again as wiped (2026-12-23 13:19)
+  last check:    none since it was set up again as wiped (2026-12-23 13:19)
+  database copy: none known
+
+Grey  [plugged in at W:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:19: 0 copied
+  last check:    never
+  database copy: revision 28, written 2026-12-23 13:19
+  database:      1 copy of the database (14 KB; the newest 14 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  also holds:    1 deleted file, 3 older versions (1.6 KB)
+  last backup:   2026-12-23 13:19: 0 copied
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 28, written 2026-12-23 13:19
+  database:      4 copies of the database (48 KB; the newest 14 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 8 copies written, not read back from the drive yet
+
+warning: drives are encrypted and there is no recovery key yet: if the passphrase is forgotten, their copies can never be read, by you or anyone. brodalf-cli recovery-key C:/c2/m105/t.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  6 of 6 available, 2 only as an older version
+     A.TXT  v2
+     B.txt
+ ~   c.doc  v3  [older version available]
+ ~   d e.jpg  v2  [older version available]
+     k1
+ x   z%1.txt  [deleted from source]
+     Ünï.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Grey" is plugged in at W:\, "Red" at Z:\
+[0] 0.05s
+$ deleted
+* Docs/z%1.txt (522 bytes), last seen 2026-12-23 13:19: Red
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[0] 0.04s
+$ changed
+every file your drives hold is as it is now
+[0] 0.04s
+==== step 55 2026-12-23 13:20:07.289126
+$ backup Red --parallel
+the folders have not been scanned yet, so there is nothing to back up: scan first
+backup: nothing to back up
+the full copies now:
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+[0] 0.21s
+==== step 56 2026-12-23 13:20:07.808372
+new C:/c2/m105/pc/home/Docs/k1/c.doc
+new C:/c2/m105/pc/home/Docs/k1/z%1.txt
+case C:/c2/m105/pc/home/Docs/d e.jpg/x C:/c2/m105/pc/home/Docs/d e.jpg/X
+==== step 57 2026-12-23 13:20:07.862874
+edit C:/c2/m105/pc/home/Docs/Ünï.txt
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.23s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+1 deleted file is kept on drives, with fewer than 2 copies
+3 older versions are kept on drives, 3 of them with fewer than 2 copies
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.22s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.04s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.04s
+$ status
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 11, written 2026-12-23 13:18
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   none since it was set up again as wiped (2026-12-23 13:19)
+  last check:    none since it was set up again as wiped (2026-12-23 13:19)
+  database copy: none known
+
+Grey  [plugged in at W:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:19: 0 copied
+  last check:    never
+  database copy: revision 28, written 2026-12-23 13:19
+  database:      1 copy of the database (14 KB; the newest 14 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  also holds:    1 deleted file, 3 older versions (1.6 KB)
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 44, written 2026-12-23 13:20
+  database:      5 copies of the database (63 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 8 copies written, not read back from the drive yet
+
+warning: drives are encrypted and there is no recovery key yet: if the passphrase is forgotten, their copies can never be read, by you or anyone. brodalf-cli recovery-key C:/c2/m105/t.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  6 of 6 available, 2 only as an older version
+     A.TXT  v2
+     B.txt
+ ~   c.doc  v3  [older version available]
+ ~   d e.jpg  v2  [older version available]
+     k1
+ x   z%1.txt  [deleted from source]
+     Ünï.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Grey" is plugged in at W:\, "Red" at Z:\
+[0] 0.05s
+$ deleted
+* Docs/z%1.txt (522 bytes), last seen 2026-12-23 13:19: Red
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[0] 0.04s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 58 2026-12-23 13:20:09.638510
+$ backup --plugged
+the folders have not been scanned yet, so there is nothing to back up: scan first
+Grey: nothing to back up
+Red: nothing to back up
+the full copies now:
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+"Grey" is plugged in at W:\, "Red" at Z:\
+[0] 0.30s
+==== step 59 2026-12-23 13:20:09.991780
+$ scan
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.06s
+history 18
+==== step 60 2026-12-23 13:20:11.299855
+edit C:/c2/m105/pc/home/Docs/Ünï.txt
+return C:/c2/m105/pc/home/Docs/A.TXT
+file->dir C:/c2/m105/pc/home/Docs/y
+edit C:/c2/m105/pc/home/Docs/Ünï.txt
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.22s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+1 deleted file is kept on drives, with fewer than 2 copies
+3 older versions are kept on drives, 3 of them with fewer than 2 copies
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.22s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.04s
+$ status
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 11, written 2026-12-23 13:18
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   none since it was set up again as wiped (2026-12-23 13:19)
+  last check:    none since it was set up again as wiped (2026-12-23 13:19)
+  database copy: none known
+
+Grey  [plugged in at W:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    never
+  database copy: revision 44, written 2026-12-23 13:20
+  database:      2 copies of the database (29 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  also holds:    1 deleted file, 3 older versions (1.6 KB)
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 44, written 2026-12-23 13:20
+  database:      5 copies of the database (63 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 8 copies written, not read back from the drive yet
+
+warning: drives are encrypted and there is no recovery key yet: if the passphrase is forgotten, their copies can never be read, by you or anyone. brodalf-cli recovery-key C:/c2/m105/t.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  6 of 6 available, 2 only as an older version
+     A.TXT  v2
+     B.txt
+ ~   c.doc  v3  [older version available]
+ ~   d e.jpg  v2  [older version available]
+     k1
+ x   z%1.txt  [deleted from source]
+     Ünï.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Grey" is plugged in at W:\, "Red" at Z:\
+[0] 0.05s
+$ deleted
+* Docs/z%1.txt (522 bytes), last seen 2026-12-23 13:19: Red
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[0] 0.04s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 61 2026-12-23 13:20:13.072191
+new C:/c2/m105/pc/home/Docs/y/c.doc
+==== step 62 2026-12-23 13:20:13.125363
+new C:/c2/m105/pc/home/Docs/z%1.txt
+edit C:/c2/m105/pc/home/Docs/k1/B.txt
+edit C:/c2/m105/pc/home/Docs/k1/a.txt
+edit C:/c2/m105/pc/home/Docs/Ünï.txt
+==== step 63 2026-12-23 13:20:13.181190
+plug Gold
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.23s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+1 deleted file is kept on drives, with fewer than 2 copies
+3 older versions are kept on drives, 3 of them with fewer than 2 copies
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.22s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ status
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 11, written 2026-12-23 13:18
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold  [plugged in at X:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   none since it was set up again as wiped (2026-12-23 13:19)
+  last check:    none since it was set up again as wiped (2026-12-23 13:19)
+  database copy: none known
+
+Grey  [plugged in at W:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    never
+  database copy: revision 44, written 2026-12-23 13:20
+  database:      2 copies of the database (29 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  also holds:    1 deleted file, 3 older versions (1.6 KB)
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 44, written 2026-12-23 13:20
+  database:      5 copies of the database (63 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 8 copies written, not read back from the drive yet
+
+warning: drives are encrypted and there is no recovery key yet: if the passphrase is forgotten, their copies can never be read, by you or anyone. brodalf-cli recovery-key C:/c2/m105/t.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  6 of 6 available, 2 only as an older version
+     A.TXT  v2
+     B.txt
+ ~   c.doc  v3  [older version available]
+ ~   d e.jpg  v2  [older version available]
+     k1
+ x   z%1.txt  [deleted from source]
+     Ünï.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[0] 0.06s
+$ deleted
+* Docs/z%1.txt (522 bytes), last seen 2026-12-23 13:19: Red
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[0] 0.05s
+$ changed
+every file your drives hold is as it is now
+[0] 0.04s
+==== step 64 2026-12-23 13:20:16.380132
+edit C:/c2/m105/pc/home/Docs/Ünï.txt
+edit C:/c2/m105/pc/home/Docs/d e.jpg/X
+==== step 65 2026-12-23 13:20:16.435171
+del C:/c2/m105/pc/home/Docs/y/y
+==== step 66 2026-12-23 13:20:16.487214
+del C:/c2/m105/pc/home/Docs/z%1.txt
+readable C:/c2/m105/pc/home/Docs/c.doc
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.23s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+1 deleted file is kept on drives, with fewer than 2 copies
+3 older versions are kept on drives, 3 of them with fewer than 2 copies
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.23s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ status
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 11, written 2026-12-23 13:18
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold  [plugged in at X:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   none since it was set up again as wiped (2026-12-23 13:19)
+  last check:    none since it was set up again as wiped (2026-12-23 13:19)
+  database copy: none known
+
+Grey  [plugged in at W:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    never
+  database copy: revision 44, written 2026-12-23 13:20
+  database:      2 copies of the database (29 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  also holds:    1 deleted file, 3 older versions (1.6 KB)
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 44, written 2026-12-23 13:20
+  database:      5 copies of the database (63 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 8 copies written, not read back from the drive yet
+
+warning: drives are encrypted and there is no recovery key yet: if the passphrase is forgotten, their copies can never be read, by you or anyone. brodalf-cli recovery-key C:/c2/m105/t.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  6 of 6 available, 2 only as an older version
+     A.TXT  v2
+     B.txt
+ ~   c.doc  v3  [older version available]
+ ~   d e.jpg  v2  [older version available]
+     k1
+ x   z%1.txt  [deleted from source]
+     Ünï.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[0] 0.06s
+$ deleted
+* Docs/z%1.txt (522 bytes), last seen 2026-12-23 13:19: Red
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[0] 0.05s
+$ changed
+every file your drives hold is as it is now
+[0] 0.04s
+==== step 67 2026-12-23 13:20:18.404944
+unplug Grey
+==== step 68 2026-12-23 13:20:19.770622
+$ scan
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.05s
+history 19
+==== step 69 2026-12-23 13:20:21.076011
+$ target 2
+note: no drive of yours counts, each on a separate disk: set up 2 drives more, on other disks, before every file can have 2 copies (brodalf-cli drive C:/c2/m105/t.brodalf <drive folder> <name>)
+goal: 2 copies of every file, in 2 different places
+[0] 0.06s
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.22s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+1 deleted file is kept on drives, with fewer than 2 copies
+3 older versions are kept on drives, 3 of them with fewer than 2 copies
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.21s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.04s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.04s
+$ status
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 11, written 2026-12-23 13:18
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold  [plugged in at X:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   none since it was set up again as wiped (2026-12-23 13:19)
+  last check:    none since it was set up again as wiped (2026-12-23 13:19)
+  database copy: none known
+
+Grey
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    never
+  database copy: revision 44, written 2026-12-23 13:20
+  database:      2 copies of the database (29 KB; the newest 15 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  also holds:    1 deleted file, 3 older versions (1.6 KB)
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 44, written 2026-12-23 13:20
+  database:      5 copies of the database (63 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 8 copies written, not read back from the drive yet
+
+warning: drives are encrypted and there is no recovery key yet: if the passphrase is forgotten, their copies can never be read, by you or anyone. brodalf-cli recovery-key C:/c2/m105/t.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.04s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  6 of 6 available, 2 only as an older version
+     A.TXT  v2
+     B.txt
+ ~   c.doc  v3  [older version available]
+ ~   d e.jpg  v2  [older version available]
+     k1
+ x   z%1.txt  [deleted from source]
+     Ünï.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Gold" is plugged in at X:\, "Red" at Z:\
+[0] 0.05s
+$ deleted
+* Docs/z%1.txt (522 bytes), last seen 2026-12-23 13:19: Red
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[0] 0.04s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 70 2026-12-23 13:20:22.878847
+$ backup Red Gold --parallel
+the folders have not been scanned yet, so there is nothing to back up: scan first
+  backing up to 2 drives at once: each file is read once and written to all of them
+Red: nothing to back up
+Gold: nothing to back up
+the full copies now:
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+[0] 0.59s
+==== step 71 2026-12-23 13:20:23.524248
+$ backup --plugged
+the folders have not been scanned yet, so there is nothing to back up: scan first
+Gold: nothing to back up
+Red: nothing to back up
+the full copies now:
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+"Gold" is plugged in at X:\, "Red" at Z:\
+[0] 0.35s
+==== step 72 2026-12-23 13:20:23.930872
+del C:/c2/m105/pc/home/Docs/Ünï.txt
+del C:/c2/m105/pc/home/Docs/k1/a.txt
+edit C:/c2/m105/pc/home/Docs/c.doc
+file->dir C:/c2/m105/pc/home/Docs/y/c.doc
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.22s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+1 deleted file is kept on drives, with fewer than 2 copies
+3 older versions are kept on drives, 3 of them with fewer than 2 copies
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.22s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.04s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.04s
+$ status
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 11, written 2026-12-23 13:18
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold  [plugged in at X:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    none since it was set up again as wiped (2026-12-23 13:19)
+  database copy: revision 45, written 2026-12-23 13:20
+  database:      1 copy of the database (15 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Grey
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    never
+  database copy: revision 44, written 2026-12-23 13:20
+  database:      2 copies of the database (29 KB; the newest 15 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  also holds:    1 deleted file, 3 older versions (1.6 KB)
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 45, written 2026-12-23 13:20
+  database:      6 copies of the database (78 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 8 copies written, not read back from the drive yet
+
+warning: drives are encrypted and there is no recovery key yet: if the passphrase is forgotten, their copies can never be read, by you or anyone. brodalf-cli recovery-key C:/c2/m105/t.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.04s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  6 of 6 available, 2 only as an older version
+     A.TXT  v2
+     B.txt
+ ~   c.doc  v3  [older version available]
+ ~   d e.jpg  v2  [older version available]
+     k1
+ x   z%1.txt  [deleted from source]
+     Ünï.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Gold" is plugged in at X:\, "Red" at Z:\
+[0] 0.05s
+$ deleted
+* Docs/z%1.txt (522 bytes), last seen 2026-12-23 13:19: Red
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[0] 0.04s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 73 2026-12-23 13:20:25.692685
+==== step 74 2026-12-23 13:20:25.745242
+$ backup Red Gold --parallel
+the folders have not been scanned yet, so there is nothing to back up: scan first
+  backing up to 2 drives at once: each file is read once and written to all of them
+Red: nothing to back up
+Gold: nothing to back up
+the full copies now:
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+[0] 0.36s
+==== step 75 2026-12-23 13:20:26.159162
+del C:/c2/m105/pc/home/Docs/k1/z%1.txt
+return C:/c2/m105/pc/home/Docs/z%1.txt
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.22s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+1 deleted file is kept on drives, with fewer than 2 copies
+3 older versions are kept on drives, 3 of them with fewer than 2 copies
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.22s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.04s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.04s
+$ status
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 11, written 2026-12-23 13:18
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold  [plugged in at X:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    none since it was set up again as wiped (2026-12-23 13:19)
+  database copy: revision 45, written 2026-12-23 13:20
+  database:      1 copy of the database (15 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Grey
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    never
+  database copy: revision 44, written 2026-12-23 13:20
+  database:      2 copies of the database (29 KB; the newest 15 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  also holds:    1 deleted file, 3 older versions (1.6 KB)
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 45, written 2026-12-23 13:20
+  database:      6 copies of the database (78 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 8 copies written, not read back from the drive yet
+
+warning: drives are encrypted and there is no recovery key yet: if the passphrase is forgotten, their copies can never be read, by you or anyone. brodalf-cli recovery-key C:/c2/m105/t.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  6 of 6 available, 2 only as an older version
+     A.TXT  v2
+     B.txt
+ ~   c.doc  v3  [older version available]
+ ~   d e.jpg  v2  [older version available]
+     k1
+ x   z%1.txt  [deleted from source]
+     Ünï.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Gold" is plugged in at X:\, "Red" at Z:\
+[0] 0.05s
+$ deleted
+* Docs/z%1.txt (522 bytes), last seen 2026-12-23 13:19: Red
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[0] 0.04s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+$ restore C:/c2/m105/r75_0 --before 2026-12-23 13:18:44
+restoring into C:/c2/m105/r75_0 (the files go straight in, in their folders)
+  C:\c2\m105\r75_0\c.doc was not backed up while it was as it was then, so it was not restored
+restore: 3 restored (1.5 KB), 0 already there, 0 on drives that are not connected, 1 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:18 found it
+"Gold" is plugged in at X:\, "Red" at Z:\
+[2] 0.35s
+$ restore C:/c2/m105/r75_1 --before 2026-12-23 13:18:46
+restoring into C:/c2/m105/r75_1 (the files go straight in, in their folders)
+  C:\c2\m105\r75_1\c.doc was not backed up while it was as it was then, so it was not restored
+restore: 4 restored (2 KB), 0 already there, 0 on drives that are not connected, 1 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:18 found it
+"Gold" is plugged in at X:\, "Red" at Z:\
+[2] 0.35s
+$ restore C:/c2/m105/r75_2 --before 2026-12-23 13:18:54
+restoring into C:/c2/m105/r75_2 (the files go straight in, in their folders)
+restore: 7 restored (3.5 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+every file is as the scan of 2026-12-23 13:18 found it
+"Gold" is plugged in at X:\, "Red" at Z:\
+[0] 0.36s
+$ restore C:/c2/m105/r75_3 --before 2026-12-23 13:19:02
+restoring into C:/c2/m105/r75_3 (the files go straight in, in their folders)
+restore: 7 restored (3.5 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+every file is as the scan of 2026-12-23 13:19 found it
+"Gold" is plugged in at X:\, "Red" at Z:\
+[0] 0.36s
+$ restore C:/c2/m105/r75_7 --before 2026-12-23 13:19:13
+restoring into C:/c2/m105/r75_7 (the files go straight in, in their folders)
+  C:\c2\m105\r75_7\c.doc: restored the version from 2026-12-23 13:15; the newer one was never backed up
+  C:\c2\m105\r75_7\d e.jpg: restored the version from 2026-12-23 13:10; the newer one was never backed up
+restore: 6 restored (3 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+2 files came back as an older version: their newest contents were never backed up (each is named above)
+every other file is as the scan of 2026-12-23 13:19 found it
+"Gold" is plugged in at X:\, "Red" at Z:\
+[2] 0.36s
+$ restore C:/c2/m105/r75_9 --before 2026-12-23 13:19:26
+restoring into C:/c2/m105/r75_9 (the files go straight in, in their folders)
+  C:\c2\m105\r75_9\c.doc: restored the version from 2026-12-23 13:15; the newer one was never backed up
+  C:\c2\m105\r75_9\d e.jpg: restored the version from 2026-12-23 13:10; the newer one was never backed up
+restore: 6 restored (3 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+2 files came back as an older version: their newest contents were never backed up (each is named above)
+every other file is as the scan of 2026-12-23 13:19 found it
+"Gold" is plugged in at X:\, "Red" at Z:\
+[2] 0.37s
+$ restore C:/c2/m105/r75_12 --before 2026-12-23 13:19:37
+restoring into C:/c2/m105/r75_12 (the files go straight in, in their folders)
+  C:\c2\m105\r75_12\c.doc: restored the version from 2026-12-23 13:15; the newer one was never backed up
+  C:\c2\m105\r75_12\d e.jpg: restored the version from 2026-12-23 13:10; the newer one was never backed up
+restore: 6 restored (3 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+2 files came back as an older version: their newest contents were never backed up (each is named above)
+every other file is as the scan of 2026-12-23 13:19 found it
+"Gold" is plugged in at X:\, "Red" at Z:\
+[2] 0.37s
+$ restore C:/c2/m105/r75_13 --before 2026-12-23 13:19:40
+restoring into C:/c2/m105/r75_13 (the files go straight in, in their folders)
+  C:\c2\m105\r75_13\c.doc: restored the version from 2026-12-23 13:15; the newer one was never backed up
+  C:\c2\m105\r75_13\d e.jpg: restored the version from 2026-12-23 13:10; the newer one was never backed up
+restore: 6 restored (3 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+2 files came back as an older version: their newest contents were never backed up (each is named above)
+every other file is as the scan of 2026-12-23 13:19 found it
+"Gold" is plugged in at X:\, "Red" at Z:\
+[2] 0.36s
+$ restore C:/c2/m105/r75_14 --before 2026-12-23 13:19:51
+restoring into C:/c2/m105/r75_14 (the files go straight in, in their folders)
+  C:\c2\m105\r75_14\c.doc: restored the version from 2026-12-23 13:15; the newer one was never backed up
+  C:\c2\m105\r75_14\d e.jpg: restored the version from 2026-12-23 13:10; the newer one was never backed up
+restore: 6 restored (3 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+2 files came back as an older version: their newest contents were never backed up (each is named above)
+every other file is as the scan of 2026-12-23 13:19 found it
+"Gold" is plugged in at X:\, "Red" at Z:\
+[2] 0.35s
+$ restore C:/c2/m105/r75_16 --before 2026-12-23 13:20:05
+restoring into C:/c2/m105/r75_16 (the files go straight in, in their folders)
+  C:\c2\m105\r75_16\c.doc: restored the version from 2026-12-23 13:15; the newer one was never backed up
+  C:\c2\m105\r75_16\d e.jpg: restored the version from 2026-12-23 13:10; the newer one was never backed up
+restore: 6 restored (3 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+2 files came back as an older version: their newest contents were never backed up (each is named above)
+every other file is as the scan of 2026-12-23 13:19 found it
+"Gold" is plugged in at X:\, "Red" at Z:\
+[2] 0.36s
+$ restore C:/c2/m105/r75_17 --before 2026-12-23 13:20:11
+restoring into C:/c2/m105/r75_17 (the files go straight in, in their folders)
+  C:\c2\m105\r75_17\c.doc: restored the version from 2026-12-23 13:15; the newer one was never backed up
+  C:\c2\m105\r75_17\d e.jpg: restored the version from 2026-12-23 13:10; the newer one was never backed up
+restore: 6 restored (3 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+2 files came back as an older version: their newest contents were never backed up (each is named above)
+every other file is as the scan of 2026-12-23 13:19 found it
+"Gold" is plugged in at X:\, "Red" at Z:\
+[2] 0.37s
+$ restore C:/c2/m105/r75_18 --before 2026-12-23 13:20:20
+restoring into C:/c2/m105/r75_18 (the files go straight in, in their folders)
+  C:\c2\m105\r75_18\c.doc: restored the version from 2026-12-23 13:15; the newer one was never backed up
+  C:\c2\m105\r75_18\d e.jpg: restored the version from 2026-12-23 13:10; the newer one was never backed up
+restore: 6 restored (3 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+2 files came back as an older version: their newest contents were never backed up (each is named above)
+every other file is as the scan of 2026-12-23 13:19 found it
+"Gold" is plugged in at X:\, "Red" at Z:\
+[2] 0.39s
+$ restore C:/c2/m105/n75
+restoring into C:/c2/m105/n75 (the files go straight in, in their folders)
+  C:\c2\m105\n75\c.doc: restored the version from 2026-12-23 13:15; the newer one was never backed up
+  C:\c2\m105\n75\d e.jpg: restored the version from 2026-12-23 13:10; the newer one was never backed up
+restore: 6 restored (3 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+2 files came back as an older version: their newest contents were never backed up (each is named above)
+"Gold" is plugged in at X:\, "Red" at Z:\
+[2] 0.36s
+$ restore C:/c2/m105/d75 --deleted
+restoring into C:/c2/m105/d75 (the files go straight in, in their folders)
+restore: 1 restored (522 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+"Gold" is plugged in at X:\, "Red" at Z:\
+[0] 0.34s
+==== step 76 2026-12-23 13:20:35.709676
+$ scan
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.05s
+history 20
+==== step 77 2026-12-23 13:20:37.013685
+$ scan
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.05s
+history 21
+==== step 78 2026-12-23 13:20:38.320605
+new C:/c2/m105/pc/home/Docs/y/c.doc/Ünï.txt
+new C:/c2/m105/pc/home/Docs/d e.jpg/c.doc
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.22s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+1 deleted file is kept on drives, with fewer than 2 copies
+3 older versions are kept on drives, 3 of them with fewer than 2 copies
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.22s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.04s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.04s
+$ status
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 11, written 2026-12-23 13:18
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold  [plugged in at X:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    none since it was set up again as wiped (2026-12-23 13:19)
+  database copy: revision 45, written 2026-12-23 13:20
+  database:      1 copy of the database (15 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Grey
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    never
+  database copy: revision 44, written 2026-12-23 13:20
+  database:      2 copies of the database (29 KB; the newest 15 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  also holds:    1 deleted file, 3 older versions (1.6 KB)
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 45, written 2026-12-23 13:20
+  database:      6 copies of the database (78 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 8 copies written, not read back from the drive yet
+
+warning: drives are encrypted and there is no recovery key yet: if the passphrase is forgotten, their copies can never be read, by you or anyone. brodalf-cli recovery-key C:/c2/m105/t.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  6 of 6 available, 2 only as an older version
+     A.TXT  v2
+     B.txt
+ ~   c.doc  v3  [older version available]
+ ~   d e.jpg  v2  [older version available]
+     k1
+ x   z%1.txt  [deleted from source]
+     Ünï.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Gold" is plugged in at X:\, "Red" at Z:\
+[0] 0.05s
+$ deleted
+* Docs/z%1.txt (522 bytes), last seen 2026-12-23 13:19: Red
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[0] 0.04s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 79 2026-12-23 13:20:40.066088
+==== step 80 2026-12-23 13:20:40.116619
+$ scan
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.05s
+history 22
+==== step 81 2026-12-23 13:20:41.420226
+new C:/c2/m105/pc/home/Docs/k1/d e.jpg
+edit C:/c2/m105/pc/home/Docs/B.txt
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.22s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+1 deleted file is kept on drives, with fewer than 2 copies
+3 older versions are kept on drives, 3 of them with fewer than 2 copies
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.22s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.04s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.04s
+$ status
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 11, written 2026-12-23 13:18
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold  [plugged in at X:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    none since it was set up again as wiped (2026-12-23 13:19)
+  database copy: revision 45, written 2026-12-23 13:20
+  database:      1 copy of the database (15 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Grey
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    never
+  database copy: revision 44, written 2026-12-23 13:20
+  database:      2 copies of the database (29 KB; the newest 15 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  also holds:    1 deleted file, 3 older versions (1.6 KB)
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 45, written 2026-12-23 13:20
+  database:      6 copies of the database (78 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 8 copies written, not read back from the drive yet
+
+warning: drives are encrypted and there is no recovery key yet: if the passphrase is forgotten, their copies can never be read, by you or anyone. brodalf-cli recovery-key C:/c2/m105/t.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  6 of 6 available, 2 only as an older version
+     A.TXT  v2
+     B.txt
+ ~   c.doc  v3  [older version available]
+ ~   d e.jpg  v2  [older version available]
+     k1
+ x   z%1.txt  [deleted from source]
+     Ünï.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Gold" is plugged in at X:\, "Red" at Z:\
+[0] 0.05s
+$ deleted
+* Docs/z%1.txt (522 bytes), last seen 2026-12-23 13:19: Red
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[0] 0.04s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 82 2026-12-23 13:20:43.161174
+edit C:/c2/m105/pc/home/Docs/k1/c.doc
+del C:/c2/m105/pc/home/Docs/d e.jpg/c.doc
+new C:/c2/m105/pc/home/Docs/y/d e.jpg
+==== step 83 2026-12-23 13:20:43.217257
+==== step 84 2026-12-23 13:20:43.267701
+del C:/c2/m105/pc/home/Docs/k1/d e.jpg
+edit C:/c2/m105/pc/home/Docs/A.TXT
+edit C:/c2/m105/pc/home/Docs/k1/B.txt
+edit C:/c2/m105/pc/home/Docs/y/c.doc/x
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.22s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+1 deleted file is kept on drives, with fewer than 2 copies
+3 older versions are kept on drives, 3 of them with fewer than 2 copies
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.22s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.04s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.04s
+$ status
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 11, written 2026-12-23 13:18
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold  [plugged in at X:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    none since it was set up again as wiped (2026-12-23 13:19)
+  database copy: revision 45, written 2026-12-23 13:20
+  database:      1 copy of the database (15 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Grey
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    never
+  database copy: revision 44, written 2026-12-23 13:20
+  database:      2 copies of the database (29 KB; the newest 15 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  also holds:    1 deleted file, 3 older versions (1.6 KB)
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 45, written 2026-12-23 13:20
+  database:      6 copies of the database (78 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 8 copies written, not read back from the drive yet
+
+warning: drives are encrypted and there is no recovery key yet: if the passphrase is forgotten, their copies can never be read, by you or anyone. brodalf-cli recovery-key C:/c2/m105/t.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  6 of 6 available, 2 only as an older version
+     A.TXT  v2
+     B.txt
+ ~   c.doc  v3  [older version available]
+ ~   d e.jpg  v2  [older version available]
+     k1
+ x   z%1.txt  [deleted from source]
+     Ünï.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Gold" is plugged in at X:\, "Red" at Z:\
+[0] 0.05s
+$ deleted
+* Docs/z%1.txt (522 bytes), last seen 2026-12-23 13:19: Red
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[0] 0.04s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 85 2026-12-23 13:20:45.005955
+==== step 86 2026-12-23 13:20:45.056492
+new C:/c2/m105/pc/home/Docs/d e.jpg/z%1.txt
+edit C:/c2/m105/pc/home/Docs/y/d e.jpg
+edit C:/c2/m105/pc/home/Docs/B.txt
+mv C:/c2/m105/pc/home/Docs/y/c.doc/Ünï.txt C:/c2/m105/pc/home/Docs/notes
+==== step 87 2026-12-23 13:20:45.114499
+case C:/c2/m105/pc/home/Docs/B.txt C:/c2/m105/pc/home/Docs/b.TXT
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.23s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+1 deleted file is kept on drives, with fewer than 2 copies
+3 older versions are kept on drives, 3 of them with fewer than 2 copies
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.22s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.04s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.04s
+$ status
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 11, written 2026-12-23 13:18
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold  [plugged in at X:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    none since it was set up again as wiped (2026-12-23 13:19)
+  database copy: revision 45, written 2026-12-23 13:20
+  database:      1 copy of the database (15 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Grey
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    never
+  database copy: revision 44, written 2026-12-23 13:20
+  database:      2 copies of the database (29 KB; the newest 15 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  also holds:    1 deleted file, 3 older versions (1.6 KB)
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 45, written 2026-12-23 13:20
+  database:      6 copies of the database (78 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 8 copies written, not read back from the drive yet
+
+warning: drives are encrypted and there is no recovery key yet: if the passphrase is forgotten, their copies can never be read, by you or anyone. brodalf-cli recovery-key C:/c2/m105/t.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  6 of 6 available, 2 only as an older version
+     A.TXT  v2
+     B.txt
+ ~   c.doc  v3  [older version available]
+ ~   d e.jpg  v2  [older version available]
+     k1
+ x   z%1.txt  [deleted from source]
+     Ünï.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Gold" is plugged in at X:\, "Red" at Z:\
+[0] 0.05s
+$ deleted
+* Docs/z%1.txt (522 bytes), last seen 2026-12-23 13:19: Red
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[0] 0.05s
+$ changed
+every file your drives hold is as it is now
+[0] 0.04s
+==== step 88 2026-12-23 13:20:46.877920
+edit C:/c2/m105/pc/home/Docs/d e.jpg/z%1.txt
+new C:/c2/m105/pc/home/Docs/y/c.doc/B.txt
+edit C:/c2/m105/pc/home/Docs/y/d e.jpg
+==== step 89 2026-12-23 13:20:46.934074
+$ target 2
+note: no drive of yours counts, each on a separate disk: set up 2 drives more, on other disks, before every file can have 2 copies (brodalf-cli drive C:/c2/m105/t.brodalf <drive folder> <name>)
+goal: 2 copies of every file, in 2 different places
+[0] 0.05s
+==== step 90 2026-12-23 13:20:47.039485
+$ scan
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.05s
+history 23
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.22s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+1 deleted file is kept on drives, with fewer than 2 copies
+3 older versions are kept on drives, 3 of them with fewer than 2 copies
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.22s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.04s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.04s
+$ status
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 11, written 2026-12-23 13:18
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold  [plugged in at X:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    none since it was set up again as wiped (2026-12-23 13:19)
+  database copy: revision 45, written 2026-12-23 13:20
+  database:      1 copy of the database (15 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Grey
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    never
+  database copy: revision 44, written 2026-12-23 13:20
+  database:      2 copies of the database (29 KB; the newest 15 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 6 files (2.7 KB) in backup roots you stopped, not backed up any more
+  also holds:    1 deleted file, 3 older versions (1.6 KB)
+  last backup:   2026-12-23 13:20: 0 copied
+  last check:    2026-12-23 13:18 (every copy: nothing wrong found)
+  database copy: revision 45, written 2026-12-23 13:20
+  database:      6 copies of the database (78 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 8 copies written, not read back from the drive yet
+
+warning: drives are encrypted and there is no recovery key yet: if the passphrase is forgotten, their copies can never be read, by you or anyone. brodalf-cli recovery-key C:/c2/m105/t.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m105/pc/home/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m105/t.brodalf Docs backs it up again
+[0] 0.05s
+$ tree
+Docs  (C:/c2/m105/pc/home/Docs)  6 of 6 available, 2 only as an older version
+     A.TXT  v2
+     B.txt
+ ~   c.doc  v3  [older version available]
+ ~   d e.jpg  v2  [older version available]
+     k1
+ x   z%1.txt  [deleted from source]
+     Ünï.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Gold" is plugged in at X:\, "Red" at Z:\
+[0] 0.05s
+$ deleted
+* Docs/z%1.txt (522 bytes), last seen 2026-12-23 13:19: Red
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[0] 0.04s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+$ restore C:/c2/m105/r90_0 --before 2026-12-23 13:18:44
+restoring into C:/c2/m105/r90_0 (the files go straight in, in their folders)
+  C:\c2\m105\r90_0\c.doc was not backed up while it was as it was then, so it was not restored
+restore: 3 restored (1.5 KB), 0 already there, 0 on drives that are not connected, 1 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:18 found it
+"Gold" is plugged in at X:\, "Red" at Z:\
+[2] 0.35s
+$ restore C:/c2/m105/r90_1 --before 2026-12-23 13:18:46
+restoring into C:/c2/m105/r90_1 (the files go straight in, in their folders)
+  C:\c2\m105\r90_1\c.doc was not backed up while it was as it was then, so it was not restored
+restore: 4 restored (2 KB), 0 already there, 0 on drives that are not connected, 1 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:18 found it
+"Gold" is plugged in at X:\, "Red" at Z:\
+[2] 0.36s
+$ restore C:/c2/m105/r90_3 --before 2026-12-23 13:19:02
+restoring into C:/c2/m105/r90_3 (the files go straight in, in their folders)
+restore: 7 restored (3.5 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+every file is as the scan of 2026-12-23 13:19 found it
+"Gold" is plugged in at X:\, "Red" at Z:\
+[0] 0.36s
+$ restore C:/c2/m105/r90_5 --before 2026-12-23 13:19:08
+restoring into C:/c2/m105/r90_5 (the files go straight in, in their folders)
+restore: 7 restored (3.5 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+every file is as the scan of 2026-12-23 13:19 found it
+"Gold" is plugged in at X:\, "Red" at Z:\
+[0] 0.36s
+$ restore C:/c2/m105/r90_6 --before 2026-12-23 13:19:11
+restoring into C:/c2/m105/r90_6 (the files go straight in, in their folders)
+  C:\c2\m105\r90_6\c.doc: restored the version from 2026-12-23 13:15; the newer one was never backed up
+  C:\c2\m105\r90_6\d e.jpg: restored the version from 2026-12-23 13:10; the newer one was never backed up
+restore: 6 restored (3 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+2 files came back as an older version: their newest contents were never backed up (each is named above)
+every other file is as the scan of 2026-12-23 13:19 found it
+"Gold" is plugged in at X:\, "Red" at Z:\
+[2] 0.36s
+$ restore C:/c2/m105/r90_7 --before 2026-12-23 13:19:13
+restoring into C:/c2/m105/r90_7 (the files go straight in, in their folders)
+  C:\c2\m105\r90_7\c.doc: restored the version from 2026-12-23 13:15; the newer one was never backed up
+  C:\c2\m105\r90_7\d e.jpg: restored the version from 2026-12-23 13:10; the newer one was never backed up
+restore: 6 restored (3 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+2 files came back as an older version: their newest contents were never backed up (each is named above)
+every other file is as the scan of 2026-12-23 13:19 found it
+"Gold" is plugged in at X:\, "Red" at Z:\
+[2] 0.37s
+$ restore C:/c2/m105/r90_8 --before 2026-12-23 13:19:21
+restoring into C:/c2/m105/r90_8 (the files go straight in, in their folders)
+  C:\c2\m105\r90_8\c.doc: restored the version from 2026-12-23 13:15; the newer one was never backed up
+  C:\c2\m105\r90_8\d e.jpg: restored the version from 2026-12-23 13:10; the newer one was never backed up
+restore: 6 restored (3 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+2 files came back as an older version: their newest contents were never backed up (each is named above)
+every other file is as the scan of 2026-12-23 13:19 found it
+"Gold" is plugged in at X:\, "Red" at Z:\
+[2] 0.36s
+$ restore C:/c2/m105/r90_13 --before 2026-12-23 13:19:40
+restoring into C:/c2/m105/r90_13 (the files go straight in, in their folders)
+  C:\c2\m105\r90_13\c.doc: restored the version from 2026-12-23 13:15; the newer one was never backed up
+  C:\c2\m105\r90_13\d e.jpg: restored the version from 2026-12-23 13:10; the newer one was never backed up
+restore: 6 restored (3 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+2 files came back as an older version: their newest contents were never backed up (each is named above)
+every other file is as the scan of 2026-12-23 13:19 found it
+"Gold" is plugged in at X:\, "Red" at Z:\
+[2] 0.36s
+$ restore C:/c2/m105/r90_15 --before 2026-12-23 13:20:04
+restoring into C:/c2/m105/r90_15 (the files go straight in, in their folders)
+  C:\c2\m105\r90_15\c.doc: restored the version from 2026-12-23 13:15; the newer one was never backed up
+  C:\c2\m105\r90_15\d e.jpg: restored the version from 2026-12-23 13:10; the newer one was never backed up
+restore: 6 restored (3 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+2 files came back as an older version: their newest contents were never backed up (each is named above)
+every other file is as the scan of 2026-12-23 13:19 found it
+"Gold" is plugged in at X:\, "Red" at Z:\
+[2] 0.36s
+$ restore C:/c2/m105/r90_17 --before 2026-12-23 13:20:11
+restoring into C:/c2/m105/r90_17 (the files go straight in, in their folders)
+  C:\c2\m105\r90_17\c.doc: restored the version from 2026-12-23 13:15; the newer one was never backed up
+  C:\c2\m105\r90_17\d e.jpg: restored the version from 2026-12-23 13:10; the newer one was never backed up
+restore: 6 restored (3 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+2 files came back as an older version: their newest contents were never backed up (each is named above)
+every other file is as the scan of 2026-12-23 13:19 found it
+"Gold" is plugged in at X:\, "Red" at Z:\
+[2] 0.36s
+$ restore C:/c2/m105/r90_19 --before 2026-12-23 13:20:36
+restoring into C:/c2/m105/r90_19 (the files go straight in, in their folders)
+  C:\c2\m105\r90_19\c.doc: restored the version from 2026-12-23 13:15; the newer one was never backed up
+  C:\c2\m105\r90_19\d e.jpg: restored the version from 2026-12-23 13:10; the newer one was never backed up
+restore: 6 restored (3 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+2 files came back as an older version: their newest contents were never backed up (each is named above)
+every other file is as the scan of 2026-12-23 13:19 found it
+"Gold" is plugged in at X:\, "Red" at Z:\
+[2] 0.37s
+$ restore C:/c2/m105/r90_20 --before 2026-12-23 13:20:38
+restoring into C:/c2/m105/r90_20 (the files go straight in, in their folders)
+  C:\c2\m105\r90_20\c.doc: restored the version from 2026-12-23 13:15; the newer one was never backed up
+  C:\c2\m105\r90_20\d e.jpg: restored the version from 2026-12-23 13:10; the newer one was never backed up
+restore: 6 restored (3 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+2 files came back as an older version: their newest contents were never backed up (each is named above)
+every other file is as the scan of 2026-12-23 13:19 found it
+"Gold" is plugged in at X:\, "Red" at Z:\
+[2] 0.36s
+$ restore C:/c2/m105/n90
+restoring into C:/c2/m105/n90 (the files go straight in, in their folders)
+  C:\c2\m105\n90\c.doc: restored the version from 2026-12-23 13:15; the newer one was never backed up
+  C:\c2\m105\n90\d e.jpg: restored the version from 2026-12-23 13:10; the newer one was never backed up
+restore: 6 restored (3 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+2 files came back as an older version: their newest contents were never backed up (each is named above)
+"Gold" is plugged in at X:\, "Red" at Z:\
+[2] 0.36s
+$ restore C:/c2/m105/d90 --deleted
+restoring into C:/c2/m105/d90 (the files go straight in, in their folders)
+restore: 1 restored (522 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+"Gold" is plugged in at X:\, "Red" at Z:\
+[0] 0.33s

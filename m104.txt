@@ -1,0 +1,2854 @@
+$ new C:/c2/m104/pc/home/Docs
+will back up C:/c2/m104/pc/home/Docs
+created C:/c2/m104/t.brodalf (database 65822a94-0e49-417b-ac32-3e598182d7b7)
+scan it next:  brodalf-cli scan C:/c2/m104/t.brodalf
+[0] 1.04s
+$ scan
+  scanning C:\c2\m104\pc\home\Docs
+scanned 4 files in 1 folder: 4 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 1.55s
+history 1
+==== step 1 2026-12-23 13:17:12.581151
+==== step 2 2026-12-23 13:17:12.632192
+$ scan
+[1] 0.01s
+$ scan
+  scanning C:\c2\m104\pc\home\Docs
+scanned 4 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.65s
+history 2
+==== step 3 2026-12-23 13:17:14.544726
+new C:/c2/m104/pc/home/Docs/y
+!! step 3 export files vs largest ([('C:\\c2\\m104\\pc\\home\\Docs', 'A.TXT'), ('C:\\c2\\m104\\pc\\home\\Docs', 'B.txt'), ('C:\\c2\\m104\\pc\\home\\Docs', 'c.doc'), ('C:\\c2\\m104\\pc\\home\\Docs', 'Ünï.txt'), ('Docs', 'A.TXT')],)
+$ need
+4 of 4 files (892 bytes) have fewer than 2 copies in 2 places
+you have no backup drive yet: set one up, on another disk than your files (your goal is 2 copies
+of every file, each on a separate disk: 2 drives in all)
+  brodalf-cli drive C:/c2/m104/t.brodalf <drive folder> <name>
+which files: brodalf-cli at-risk C:/c2/m104/t.brodalf
+[2] 0.03s
+$ at-risk
+goal: 2 copies in 2 places
+4 of 4 files are short of it (892 bytes), 4 with no copy at all
+  no copy: Docs/A.TXT (0 bytes)
+  no copy: Docs/B.txt (399 bytes)
+  no copy: Docs/c.doc (133 bytes)
+  no copy: Docs/Ünï.txt (360 bytes)
+no backup drive yet: set one up, on another disk than your files:
+  brodalf-cli drive C:/c2/m104/t.brodalf <drive folder> <name>
+[2] 0.03s
+$ pending
+Files short of the copies you want:
+  Docs/A.TXT  0 bytes, 0 copies in 0 places
+  Docs/B.txt  399 bytes, 0 copies in 0 places
+  Docs/c.doc  133 bytes, 0 copies in 0 places
+  Docs/Ünï.txt  360 bytes, 0 copies in 0 places
+[2] 0.03s
+$ sets
+backup 1: [....................]   0%  0 of 4 files, 0 bytes of 892 bytes
+backup 2: [....................]   0%  0 of 4 files, 0 bytes of 892 bytes
+[0] 0.03s
+$ status
+no drives yet (drive C:/c2/m104/t.brodalf <drive folder> <name> sets one up)
+[0] 0.03s
+$ tree
+Docs  (C:/c2/m104/pc/home/Docs)  0 of 4 available, 4 not backed up
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   Ünï.txt  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[0] 0.03s
+$ deleted
+no deleted files
+[0] 0.02s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 4 2026-12-23 13:17:15.783308
+==== step 5 2026-12-23 13:17:15.833892
+==== step 6 2026-12-23 13:17:15.884293
+!! step 6 export files vs largest ([('C:\\c2\\m104\\pc\\home\\Docs', 'A.TXT'), ('C:\\c2\\m104\\pc\\home\\Docs', 'B.txt'), ('C:\\c2\\m104\\pc\\home\\Docs', 'c.doc'), ('C:\\c2\\m104\\pc\\home\\Docs', 'Ünï.txt'), ('Docs', 'A.TXT')],)
+$ need
+4 of 4 files (892 bytes) have fewer than 2 copies in 2 places
+you have no backup drive yet: set one up, on another disk than your files (your goal is 2 copies
+of every file, each on a separate disk: 2 drives in all)
+  brodalf-cli drive C:/c2/m104/t.brodalf <drive folder> <name>
+which files: brodalf-cli at-risk C:/c2/m104/t.brodalf
+[2] 0.03s
+$ at-risk
+goal: 2 copies in 2 places
+4 of 4 files are short of it (892 bytes), 4 with no copy at all
+  no copy: Docs/A.TXT (0 bytes)
+  no copy: Docs/B.txt (399 bytes)
+  no copy: Docs/c.doc (133 bytes)
+  no copy: Docs/Ünï.txt (360 bytes)
+no backup drive yet: set one up, on another disk than your files:
+  brodalf-cli drive C:/c2/m104/t.brodalf <drive folder> <name>
+[2] 0.03s
+$ pending
+Files short of the copies you want:
+  Docs/A.TXT  0 bytes, 0 copies in 0 places
+  Docs/B.txt  399 bytes, 0 copies in 0 places
+  Docs/c.doc  133 bytes, 0 copies in 0 places
+  Docs/Ünï.txt  360 bytes, 0 copies in 0 places
+[2] 0.03s
+$ sets
+backup 1: [....................]   0%  0 of 4 files, 0 bytes of 892 bytes
+backup 2: [....................]   0%  0 of 4 files, 0 bytes of 892 bytes
+[0] 0.02s
+$ status
+no drives yet (drive C:/c2/m104/t.brodalf <drive folder> <name> sets one up)
+[0] 0.02s
+$ tree
+Docs  (C:/c2/m104/pc/home/Docs)  0 of 4 available, 4 not backed up
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   Ünï.txt  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[0] 0.03s
+$ deleted
+no deleted files
+[0] 0.03s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 7 2026-12-23 13:17:16.623539
+new C:/c2/m104/pc/home/Docs/notes
+edit C:/c2/m104/pc/home/Docs/Ünï.txt
+==== step 8 2026-12-23 13:17:16.675895
+==== step 9 2026-12-23 13:17:16.726105
+!! step 9 export files vs largest ([('C:\\c2\\m104\\pc\\home\\Docs', 'A.TXT'), ('C:\\c2\\m104\\pc\\home\\Docs', 'B.txt'), ('C:\\c2\\m104\\pc\\home\\Docs', 'c.doc'), ('C:\\c2\\m104\\pc\\home\\Docs', 'Ünï.txt'), ('Docs', 'A.TXT')],)
+$ need
+4 of 4 files (892 bytes) have fewer than 2 copies in 2 places
+you have no backup drive yet: set one up, on another disk than your files (your goal is 2 copies
+of every file, each on a separate disk: 2 drives in all)
+  brodalf-cli drive C:/c2/m104/t.brodalf <drive folder> <name>
+which files: brodalf-cli at-risk C:/c2/m104/t.brodalf
+[2] 0.03s
+$ at-risk
+goal: 2 copies in 2 places
+4 of 4 files are short of it (892 bytes), 4 with no copy at all
+  no copy: Docs/A.TXT (0 bytes)
+  no copy: Docs/B.txt (399 bytes)
+  no copy: Docs/c.doc (133 bytes)
+  no copy: Docs/Ünï.txt (360 bytes)
+no backup drive yet: set one up, on another disk than your files:
+  brodalf-cli drive C:/c2/m104/t.brodalf <drive folder> <name>
+[2] 0.03s
+$ pending
+Files short of the copies you want:
+  Docs/A.TXT  0 bytes, 0 copies in 0 places
+  Docs/B.txt  399 bytes, 0 copies in 0 places
+  Docs/c.doc  133 bytes, 0 copies in 0 places
+  Docs/Ünï.txt  360 bytes, 0 copies in 0 places
+[2] 0.03s
+$ sets
+backup 1: [....................]   0%  0 of 4 files, 0 bytes of 892 bytes
+backup 2: [....................]   0%  0 of 4 files, 0 bytes of 892 bytes
+[0] 0.03s
+$ status
+no drives yet (drive C:/c2/m104/t.brodalf <drive folder> <name> sets one up)
+[0] 0.03s
+$ tree
+Docs  (C:/c2/m104/pc/home/Docs)  0 of 4 available, 4 not backed up
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   Ünï.txt  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[0] 0.02s
+$ deleted
+no deleted files
+[0] 0.03s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 10 2026-12-23 13:17:17.607915
+new C:/c2/m104/pc/home/Docs/x
+==== step 11 2026-12-23 13:17:17.762507
+==== step 12 2026-12-23 13:17:17.813053
+edit C:/c2/m104/pc/home/Docs/x
+file->dir C:/c2/m104/pc/home/Docs/x
+!! step 12 export files vs largest ([('C:\\c2\\m104\\pc\\home\\Docs', 'A.TXT'), ('C:\\c2\\m104\\pc\\home\\Docs', 'B.txt'), ('C:\\c2\\m104\\pc\\home\\Docs', 'c.doc'), ('C:\\c2\\m104\\pc\\home\\Docs', 'Ünï.txt'), ('Docs', 'A.TXT')],)
+$ need
+4 of 4 files (892 bytes) have fewer than 2 copies in 2 places
+you have no backup drive yet: set one up, on another disk than your files (your goal is 2 copies
+of every file, each on a separate disk: 2 drives in all)
+  brodalf-cli drive C:/c2/m104/t.brodalf <drive folder> <name>
+which files: brodalf-cli at-risk C:/c2/m104/t.brodalf
+[2] 0.03s
+$ at-risk
+goal: 2 copies in 2 places
+4 of 4 files are short of it (892 bytes), 4 with no copy at all
+  no copy: Docs/A.TXT (0 bytes)
+  no copy: Docs/B.txt (399 bytes)
+  no copy: Docs/c.doc (133 bytes)
+  no copy: Docs/Ünï.txt (360 bytes)
+no backup drive yet: set one up, on another disk than your files:
+  brodalf-cli drive C:/c2/m104/t.brodalf <drive folder> <name>
+[2] 0.03s
+$ pending
+Files short of the copies you want:
+  Docs/A.TXT  0 bytes, 0 copies in 0 places
+  Docs/B.txt  399 bytes, 0 copies in 0 places
+  Docs/c.doc  133 bytes, 0 copies in 0 places
+  Docs/Ünï.txt  360 bytes, 0 copies in 0 places
+[2] 0.03s
+$ sets
+backup 1: [....................]   0%  0 of 4 files, 0 bytes of 892 bytes
+backup 2: [....................]   0%  0 of 4 files, 0 bytes of 892 bytes
+[0] 0.02s
+$ status
+no drives yet (drive C:/c2/m104/t.brodalf <drive folder> <name> sets one up)
+[0] 0.03s
+$ tree
+Docs  (C:/c2/m104/pc/home/Docs)  0 of 4 available, 4 not backed up
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   Ünï.txt  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[0] 0.03s
+$ deleted
+no deleted files
+[0] 0.03s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 13 2026-12-23 13:17:18.607870
+$ scan
+  scanning C:\c2\m104\pc\home\Docs
+scanned 7 files in 2 folders: 3 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.83s
+history 3
+==== step 14 2026-12-23 13:17:20.695038
+$ root-stop Docs
+Docs is no longer scanned or backed up; its copies stay on the drives and still restore
+[0] 1.22s
+==== step 15 2026-12-23 13:17:21.961932
+del C:/c2/m104/pc/home/Docs/notes
+edit C:/c2/m104/pc/home/Docs/y
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ status
+no drives yet (drive C:/c2/m104/t.brodalf <drive folder> <name> sets one up)
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ tree
+Docs  (C:/c2/m104/pc/home/Docs)  0 of 7 available, 7 not backed up
+ .   x/  (0 of 1 available, 1 not backed up)  [no copy]
+ .     k1  [no copy]
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   notes  [no copy]
+ .   y  [no copy]
+ .   Ünï.txt  v2  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[0] 0.03s
+$ deleted
+no deleted files
+[0] 0.03s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 16 2026-12-23 13:17:22.709936
+new C:/c2/m104/pc/home/Docs/x/A.TXT
+new C:/c2/m104/pc/home/Docs/x/d e.jpg
+==== step 17 2026-12-23 13:17:22.764816
+new C:/c2/m104/pc/home/Docs/x/B.txt
+new C:/c2/m104/pc/home/Docs/x/Ünï.txt
+return C:/c2/m104/pc/home/Docs/notes
+==== step 18 2026-12-23 13:17:22.819245
+edit C:/c2/m104/pc/home/Docs/B.txt
+del C:/c2/m104/pc/home/Docs/notes
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.02s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ status
+no drives yet (drive C:/c2/m104/t.brodalf <drive folder> <name> sets one up)
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.02s
+$ tree
+Docs  (C:/c2/m104/pc/home/Docs)  0 of 7 available, 7 not backed up
+ .   x/  (0 of 1 available, 1 not backed up)  [no copy]
+ .     k1  [no copy]
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   notes  [no copy]
+ .   y  [no copy]
+ .   Ünï.txt  v2  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[0] 0.02s
+$ deleted
+no deleted files
+[0] 0.02s
+$ changed
+every file your drives hold is as it is now
+[0] 0.02s
+==== step 19 2026-12-23 13:17:23.568322
+==== step 20 2026-12-23 13:17:23.618861
+$ scan
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.08s
+history 4
+==== step 21 2026-12-23 13:17:24.949112
+dir->file C:/c2/m104/pc/home/Docs/x
+del C:/c2/m104/pc/home/Docs/A.TXT
+new C:/c2/m104/pc/home/Docs/z%1.txt
+return C:/c2/m104/pc/home/Docs/notes
+unreadable C:/c2/m104/pc/home/Docs/B.txt
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ status
+no drives yet (drive C:/c2/m104/t.brodalf <drive folder> <name> sets one up)
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ tree
+Docs  (C:/c2/m104/pc/home/Docs)  0 of 7 available, 7 not backed up
+ .   x/  (0 of 1 available, 1 not backed up)  [no copy]
+ .     k1  [no copy]
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   notes  [no copy]
+ .   y  [no copy]
+ .   Ünï.txt  v2  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[0] 0.03s
+$ deleted
+no deleted files
+[0] 0.03s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 22 2026-12-23 13:17:25.635166
+return C:/c2/m104/pc/home/Docs/A.TXT
+==== step 23 2026-12-23 13:17:25.686993
+==== step 24 2026-12-23 13:17:25.739060
+file->dir C:/c2/m104/pc/home/Docs/c.doc
+del C:/c2/m104/pc/home/Docs/A.TXT
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.02s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.02s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.02s
+$ status
+no drives yet (drive C:/c2/m104/t.brodalf <drive folder> <name> sets one up)
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ tree
+Docs  (C:/c2/m104/pc/home/Docs)  0 of 7 available, 7 not backed up
+ .   x/  (0 of 1 available, 1 not backed up)  [no copy]
+ .     k1  [no copy]
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   notes  [no copy]
+ .   y  [no copy]
+ .   Ünï.txt  v2  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[0] 0.03s
+$ deleted
+no deleted files
+[0] 0.03s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 25 2026-12-23 13:17:26.426250
+edit C:/c2/m104/pc/home/Docs/Ünï.txt
+$ restore C:/c2/m104/r25_0 --before 2026-12-23 13:17:12
+restoring into C:/c2/m104/r25_0 (the files go straight in, in their folders)
+  C:\c2\m104\r25_0\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r25_0\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r25_0\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r25_0\Ünï.txt was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 4 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+[2] 0.16s
+$ restore C:/c2/m104/r25_1 --before 2026-12-23 13:17:14
+restoring into C:/c2/m104/r25_1 (the files go straight in, in their folders)
+  C:\c2\m104\r25_1\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r25_1\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r25_1\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r25_1\Ünï.txt was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 4 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+[2] 0.10s
+$ restore C:/c2/m104/r25_2 --before 2026-12-23 13:17:20
+restoring into C:/c2/m104/r25_2 (the files go straight in, in their folders)
+  C:\c2\m104\r25_2\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r25_2\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r25_2\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r25_2\Ünï.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r25_2\notes was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r25_2\y was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r25_2\x\k1 was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 7 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+[2] 0.38s
+$ restore C:/c2/m104/r25_3 --before 2026-12-23 13:17:24
+restoring into C:/c2/m104/r25_3 (the files go straight in, in their folders)
+  C:\c2\m104\r25_3\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r25_3\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r25_3\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r25_3\Ünï.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r25_3\notes was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r25_3\y was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r25_3\x\k1 was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 7 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+[2] 0.36s
+$ restore C:/c2/m104/n25
+restoring into C:/c2/m104/n25 (the files go straight in, in their folders)
+  C:\c2\m104\n25\A.TXT was never backed up, so it was not restored
+  C:\c2\m104\n25\B.txt was never backed up, so it was not restored
+  C:\c2\m104\n25\c.doc was never backed up, so it was not restored
+  C:\c2\m104\n25\Ünï.txt was never backed up, so it was not restored
+  C:\c2\m104\n25\notes was never backed up, so it was not restored
+  C:\c2\m104\n25\y was never backed up, so it was not restored
+  C:\c2\m104\n25\x\k1 was never backed up, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 7 never backed up, 0 failed
+[2] 0.11s
+$ restore C:/c2/m104/d25 --deleted
+restoring into C:/c2/m104/d25 (the files go straight in, in their folders)
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+nothing to restore: no file deleted from its folder is kept on your drives (deleted lists them)
+[0] 0.36s
+==== step 26 2026-12-23 13:17:28.082183
+dir->file C:/c2/m104/pc/home/Docs/c.doc
+==== step 27 2026-12-23 13:17:28.134982
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.02s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.02s
+$ status
+no drives yet (drive C:/c2/m104/t.brodalf <drive folder> <name> sets one up)
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ tree
+Docs  (C:/c2/m104/pc/home/Docs)  0 of 7 available, 7 not backed up
+ .   x/  (0 of 1 available, 1 not backed up)  [no copy]
+ .     k1  [no copy]
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   notes  [no copy]
+ .   y  [no copy]
+ .   Ünï.txt  v2  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[0] 0.03s
+$ deleted
+no deleted files
+[0] 0.03s
+$ changed
+every file your drives hold is as it is now
+[0] 0.02s
+==== step 28 2026-12-23 13:17:29.380525
+$ star Docs
+starred Docs/
+Docs is no longer backed up, so its files go to no extra place until it is backed up again:
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs
+[0] 1.14s
+==== step 29 2026-12-23 13:17:30.572976
+==== step 30 2026-12-23 13:17:30.623885
+new C:/c2/m104/pc/home/Docs/d e.jpg
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ status
+no drives yet (drive C:/c2/m104/t.brodalf <drive folder> <name> sets one up)
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ tree
+Docs  (C:/c2/m104/pc/home/Docs)  0 of 7 available, 7 not backed up
+ .   x/  (0 of 1 available, 1 not backed up)  [no copy]
+ .     k1  [no copy]
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   notes  [no copy]
+ .   y  [no copy]
+ .   Ünï.txt  v2  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[0] 0.03s
+$ deleted
+no deleted files
+[0] 0.02s
+$ changed
+every file your drives hold is as it is now
+[0] 0.02s
+==== step 31 2026-12-23 13:17:31.409990
+==== step 32 2026-12-23 13:17:31.461838
+==== step 33 2026-12-23 13:17:31.512157
+$ scan
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.66s
+history 5
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ status
+no drives yet (drive C:/c2/m104/t.brodalf <drive folder> <name> sets one up)
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ tree
+Docs  (C:/c2/m104/pc/home/Docs)  0 of 7 available, 7 not backed up
+ .   x/  (0 of 1 available, 1 not backed up)  [no copy]
+ .     k1  [no copy]
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   notes  [no copy]
+ .   y  [no copy]
+ .   Ünï.txt  v2  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[0] 0.03s
+$ deleted
+no deleted files
+[0] 0.03s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 34 2026-12-23 13:17:34.086805
+==== step 35 2026-12-23 13:17:34.137427
+del C:/c2/m104/pc/home/Docs/notes
+==== step 36 2026-12-23 13:17:34.188879
+$ drive Z:/ Red
+set up Z:/ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/c2/m104/t.brodalf Z:/ write
+[0] 3.10s
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ status
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    never
+  database copy: revision 14, written 2026-12-23 13:17
+  database:      1 copy of the database (11 KB; the newest 11 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.05s
+$ tree
+Docs  (C:/c2/m104/pc/home/Docs)  0 of 7 available, 7 not backed up
+ .   x/  (0 of 1 available, 1 not backed up)  [no copy]
+ .     k1  [no copy]
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   notes  [no copy]
+ .   y  [no copy]
+ .   Ünï.txt  v2  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Red" is plugged in at Z:\
+[0] 0.05s
+$ deleted
+no deleted files
+[0] 0.04s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 37 2026-12-23 13:17:40.234167
+$ backup Red
+the folders have not been scanned yet, so there is nothing to back up: scan first
+backup: nothing to back up
+the full copies now:
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+[0] 1.28s
+==== step 38 2026-12-23 13:17:41.653458
+$ backup --plugged --parallel
+the folders have not been scanned yet, so there is nothing to back up: scan first
+Red: nothing to back up
+the full copies now:
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+"Red" is plugged in at Z:/
+[0] 1.37s
+==== step 39 2026-12-23 13:17:43.078548
+$ backup Red --scan
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+the folders have not been scanned yet, so there is nothing to back up: scan first
+backup: nothing to back up
+the full copies now:
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+[0] 1.12s
+history 6
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.05s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ status
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:17: 0 copied
+  last check:    never
+  database copy: revision 14, written 2026-12-23 13:17
+  database:      1 copy of the database (11 KB; the newest 11 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ tree
+Docs  (C:/c2/m104/pc/home/Docs)  0 of 7 available, 7 not backed up
+ .   x/  (0 of 1 available, 1 not backed up)  [no copy]
+ .     k1  [no copy]
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   notes  [no copy]
+ .   y  [no copy]
+ .   Ünï.txt  v2  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Red" is plugged in at Z:\
+[0] 0.05s
+$ deleted
+no deleted files
+[0] 0.05s
+$ changed
+every file your drives hold is as it is now
+[0] 0.04s
+==== step 40 2026-12-23 13:17:46.474893
+return C:/c2/m104/pc/home/Docs/A.TXT
+==== step 41 2026-12-23 13:17:46.526688
+readable C:/c2/m104/pc/home/Docs/B.txt
+edit C:/c2/m104/pc/home/Docs/y
+edit C:/c2/m104/pc/home/Docs/y
+==== step 42 2026-12-23 13:17:46.580019
+$ need
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ at-risk
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ status
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:17: 0 copied
+  last check:    never
+  database copy: revision 14, written 2026-12-23 13:17
+  database:      1 copy of the database (11 KB; the newest 11 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ tree
+Docs  (C:/c2/m104/pc/home/Docs)  0 of 7 available, 7 not backed up
+ .   x/  (0 of 1 available, 1 not backed up)  [no copy]
+ .     k1  [no copy]
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   notes  [no copy]
+ .   y  [no copy]
+ .   Ünï.txt  v2  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Red" is plugged in at Z:\
+[0] 0.04s
+$ deleted
+no deleted files
+[0] 0.04s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 43 2026-12-23 13:17:47.494576
+edit C:/c2/m104/pc/home/Docs/A.TXT
+return C:/c2/m104/pc/home/Docs/notes
+==== step 44 2026-12-23 13:17:47.547432
+$ check Red
+check: 0 copies: 0 read back ok, 0 damaged, 0 missing
+[0] 0.17s
+==== step 45 2026-12-23 13:17:47.768803
+$ target 1
+note: no drive of yours counts, each on a separate disk: set up 1 drive more, on other disks, before every file can have 1 copy (brodalf-cli drive C:/c2/m104/t.brodalf <drive folder> <name>)
+goal: 1 copy of every file, in 1 place
+[0] 0.05s
+$ need
+0 of 0 files (0 bytes) have no copy yet
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ at-risk
+goal: 1 copy in 1 place
+0 of 0 files are short of it (0 bytes)
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ status
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:17: 0 copied
+  last check:    2026-12-23 13:17 (every copy: nothing wrong found)
+  database copy: revision 14, written 2026-12-23 13:17
+  database:      1 copy of the database (11 KB; the newest 11 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ tree
+Docs  (C:/c2/m104/pc/home/Docs)  0 of 7 available, 7 not backed up
+ .   x/  (0 of 1 available, 1 not backed up)  [no copy]
+ .     k1  [no copy]
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   notes  [no copy]
+ .   y  [no copy]
+ .   Ünï.txt  v2  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Red" is plugged in at Z:\
+[0] 0.04s
+$ deleted
+no deleted files
+[0] 0.03s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 46 2026-12-23 13:17:48.697883
+unplug Red
+==== step 47 2026-12-23 13:17:49.999989
+$ drive Y:/ Blue
+set up Y:/ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/c2/m104/t.brodalf Y:/ write
+[0] 0.36s
+==== step 48 2026-12-23 13:17:52.339397
+$ need
+0 of 0 files (0 bytes) have no copy yet
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ at-risk
+goal: 1 copy in 1 place
+0 of 0 files are short of it (0 bytes)
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ status
+Blue  [plugged in at Y:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    never
+  database copy: revision 17, written 2026-12-23 13:17
+  database:      1 copy of the database (12 KB; the newest 12 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:17: 0 copied
+  last check:    2026-12-23 13:17 (every copy: nothing wrong found)
+  database copy: revision 14, written 2026-12-23 13:17
+  database:      1 copy of the database (11 KB; the newest 11 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ tree
+Docs  (C:/c2/m104/pc/home/Docs)  0 of 7 available, 7 not backed up
+ .   x/  (0 of 1 available, 1 not backed up)  [no copy]
+ .     k1  [no copy]
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   notes  [no copy]
+ .   y  [no copy]
+ .   Ünï.txt  v2  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Blue" is plugged in at Y:\
+[0] 0.04s
+$ deleted
+no deleted files
+[0] 0.04s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 49 2026-12-23 13:17:53.226312
+plug Red
+==== step 50 2026-12-23 13:17:54.467747
+$ backup --plugged
+the folders have not been scanned yet, so there is nothing to back up: scan first
+Blue: nothing to back up
+Red: nothing to back up
+the full copies now:
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+"Blue" is plugged in at Y:/, "Red" at Z:\
+[0] 0.30s
+$ restore C:/c2/m104/r50_0 --before 2026-12-23 13:17:12
+restoring into C:/c2/m104/r50_0 (the files go straight in, in their folders)
+  C:\c2\m104\r50_0\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_0\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_0\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_0\Ünï.txt was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 4 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+"Blue" is plugged in at Y:\, "Red" at Z:\
+[2] 0.14s
+$ restore C:/c2/m104/r50_1 --before 2026-12-23 13:17:14
+restoring into C:/c2/m104/r50_1 (the files go straight in, in their folders)
+  C:\c2\m104\r50_1\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_1\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_1\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_1\Ünï.txt was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 4 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+"Blue" is plugged in at Y:\, "Red" at Z:\
+[2] 0.14s
+$ restore C:/c2/m104/r50_2 --before 2026-12-23 13:17:20
+restoring into C:/c2/m104/r50_2 (the files go straight in, in their folders)
+  C:\c2\m104\r50_2\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_2\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_2\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_2\Ünï.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_2\notes was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_2\y was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_2\x\k1 was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 7 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+"Blue" is plugged in at Y:\, "Red" at Z:\
+[2] 0.16s
+$ restore C:/c2/m104/r50_3 --before 2026-12-23 13:17:24
+restoring into C:/c2/m104/r50_3 (the files go straight in, in their folders)
+  C:\c2\m104\r50_3\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_3\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_3\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_3\Ünï.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_3\notes was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_3\y was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_3\x\k1 was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 7 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+"Blue" is plugged in at Y:\, "Red" at Z:\
+[2] 0.16s
+$ restore C:/c2/m104/r50_4 --before 2026-12-23 13:17:33
+restoring into C:/c2/m104/r50_4 (the files go straight in, in their folders)
+  C:\c2\m104\r50_4\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_4\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_4\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_4\Ünï.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_4\notes was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_4\y was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_4\x\k1 was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 7 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+"Blue" is plugged in at Y:\, "Red" at Z:\
+[2] 0.16s
+$ restore C:/c2/m104/r50_5 --before 2026-12-23 13:17:45
+restoring into C:/c2/m104/r50_5 (the files go straight in, in their folders)
+  C:\c2\m104\r50_5\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_5\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_5\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_5\Ünï.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_5\notes was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_5\y was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r50_5\x\k1 was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 7 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+"Blue" is plugged in at Y:\, "Red" at Z:\
+[2] 0.15s
+$ restore C:/c2/m104/n50
+restoring into C:/c2/m104/n50 (the files go straight in, in their folders)
+  C:\c2\m104\n50\A.TXT was never backed up, so it was not restored
+  C:\c2\m104\n50\B.txt was never backed up, so it was not restored
+  C:\c2\m104\n50\c.doc was never backed up, so it was not restored
+  C:\c2\m104\n50\Ünï.txt was never backed up, so it was not restored
+  C:\c2\m104\n50\notes was never backed up, so it was not restored
+  C:\c2\m104\n50\y was never backed up, so it was not restored
+  C:\c2\m104\n50\x\k1 was never backed up, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 7 never backed up, 0 failed
+"Blue" is plugged in at Y:\, "Red" at Z:\
+[2] 0.15s
+$ restore C:/c2/m104/d50 --deleted
+restoring into C:/c2/m104/d50 (the files go straight in, in their folders)
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+nothing to restore: no file deleted from its folder is kept on your drives (deleted lists them)
+"Blue" is plugged in at Y:\, "Red" at Z:\
+[0] 0.13s
+==== step 51 2026-12-23 13:17:56.311819
+del C:/c2/m104/pc/home/Docs/B.txt
+$ need
+0 of 0 files (0 bytes) have no copy yet
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ at-risk
+goal: 1 copy in 1 place
+0 of 0 files are short of it (0 bytes)
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ status
+Blue  [plugged in at Y:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:17: 0 copied
+  last check:    never
+  database copy: revision 17, written 2026-12-23 13:17
+  database:      1 copy of the database (12 KB; the newest 12 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:17: 0 copied
+  last check:    2026-12-23 13:17 (every copy: nothing wrong found)
+  database copy: revision 17, written 2026-12-23 13:17
+  database:      2 copies of the database (24 KB; the newest 12 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ tree
+Docs  (C:/c2/m104/pc/home/Docs)  0 of 7 available, 7 not backed up
+ .   x/  (0 of 1 available, 1 not backed up)  [no copy]
+ .     k1  [no copy]
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   notes  [no copy]
+ .   y  [no copy]
+ .   Ünï.txt  v2  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Blue" is plugged in at Y:\, "Red" at Z:\
+[0] 0.04s
+$ deleted
+no deleted files
+[0] 0.04s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 52 2026-12-23 13:17:57.242976
+file->dir C:/c2/m104/pc/home/Docs/Ünï.txt
+new C:/c2/m104/pc/home/Docs/Ünï.txt/x
+new C:/c2/m104/pc/home/Docs/Ünï.txt/Ünï.txt
+==== step 53 2026-12-23 13:17:57.296926
+new C:/c2/m104/pc/home/Docs/Ünï.txt/B.txt
+unreadable C:/c2/m104/pc/home/Docs/d e.jpg
+edit C:/c2/m104/pc/home/Docs/Ünï.txt/B.txt
+new C:/c2/m104/pc/home/Docs/Ünï.txt/notes
+==== step 54 2026-12-23 13:17:57.354055
+$ target 3
+note: no drive of yours counts, each on a separate disk: set up 3 drives more, on other disks, before every file can have 3 copies (brodalf-cli drive C:/c2/m104/t.brodalf <drive folder> <name>)
+goal: 3 copies of every file, in 3 different places
+[0] 0.05s
+$ need
+0 of 0 files (0 bytes) have fewer than 3 copies in 3 places
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ at-risk
+goal: 3 copies in 3 places
+0 of 0 files are short of it (0 bytes)
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 3: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ status
+Blue  [plugged in at Y:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:17: 0 copied
+  last check:    never
+  database copy: revision 17, written 2026-12-23 13:17
+  database:      1 copy of the database (12 KB; the newest 12 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:17: 0 copied
+  last check:    2026-12-23 13:17 (every copy: nothing wrong found)
+  database copy: revision 17, written 2026-12-23 13:17
+  database:      2 copies of the database (24 KB; the newest 12 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 3: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ tree
+Docs  (C:/c2/m104/pc/home/Docs)  0 of 7 available, 7 not backed up
+ .   x/  (0 of 1 available, 1 not backed up)  [no copy]
+ .     k1  [no copy]
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   notes  [no copy]
+ .   y  [no copy]
+ .   Ünï.txt  v2  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Blue" is plugged in at Y:\, "Red" at Z:\
+[0] 0.04s
+$ deleted
+no deleted files
+[0] 0.04s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 55 2026-12-23 13:17:58.355207
+dir->file C:/c2/m104/pc/home/Docs/Ünï.txt
+==== step 56 2026-12-23 13:17:58.409009
+new C:/c2/m104/pc/home/Docs/b.txt
+del C:/c2/m104/pc/home/Docs/c.doc
+mkdir C:/c2/m104/pc/home/Docs/k1
+==== step 57 2026-12-23 13:17:58.462308
+$ check Blue
+check: 0 copies: 0 read back ok, 0 damaged, 0 missing
+[0] 0.14s
+$ need
+0 of 0 files (0 bytes) have fewer than 3 copies in 3 places
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ at-risk
+goal: 3 copies in 3 places
+0 of 0 files are short of it (0 bytes)
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 3: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ status
+Blue  [plugged in at Y:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:17: 0 copied
+  last check:    2026-12-23 13:17 (every copy: nothing wrong found)
+  database copy: revision 17, written 2026-12-23 13:17
+  database:      1 copy of the database (12 KB; the newest 12 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:17: 0 copied
+  last check:    2026-12-23 13:17 (every copy: nothing wrong found)
+  database copy: revision 17, written 2026-12-23 13:17
+  database:      2 copies of the database (24 KB; the newest 12 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 3: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ tree
+Docs  (C:/c2/m104/pc/home/Docs)  0 of 7 available, 7 not backed up
+ .   x/  (0 of 1 available, 1 not backed up)  [no copy]
+ .     k1  [no copy]
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   notes  [no copy]
+ .   y  [no copy]
+ .   Ünï.txt  v2  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Blue" is plugged in at Y:\, "Red" at Z:\
+[0] 0.05s
+$ deleted
+no deleted files
+[0] 0.04s
+$ changed
+every file your drives hold is as it is now
+[0] 0.04s
+==== step 58 2026-12-23 13:17:59.553590
+$ drive X:/ Gold
+set up X:/ as "Gold"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/c2/m104/t.brodalf X:/ write
+[0] 0.33s
+==== step 59 2026-12-23 13:18:02.463716
+del C:/c2/m104/pc/home/Docs/d e.jpg
+==== step 60 2026-12-23 13:18:02.515259
+case C:/c2/m104/pc/home/Docs/x C:/c2/m104/pc/home/Docs/X
+new C:/c2/m104/pc/home/Docs/k1/k1
+del C:/c2/m104/pc/home/Docs/y
+$ need
+0 of 0 files (0 bytes) have fewer than 3 copies in 3 places
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.06s
+$ at-risk
+goal: 3 copies in 3 places
+0 of 0 files are short of it (0 bytes)
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.05s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.05s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 3: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.05s
+$ status
+Blue  [plugged in at Y:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:17: 0 copied
+  last check:    2026-12-23 13:17 (every copy: nothing wrong found)
+  database copy: revision 17, written 2026-12-23 13:17
+  database:      1 copy of the database (12 KB; the newest 12 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Gold  [plugged in at X:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    never
+  database copy: revision 28, written 2026-12-23 13:18
+  database:      1 copy of the database (13 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:17: 0 copied
+  last check:    2026-12-23 13:17 (every copy: nothing wrong found)
+  database copy: revision 17, written 2026-12-23 13:17
+  database:      2 copies of the database (24 KB; the newest 12 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 3: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.05s
+$ tree
+Docs  (C:/c2/m104/pc/home/Docs)  0 of 7 available, 7 not backed up
+ .   x/  (0 of 1 available, 1 not backed up)  [no copy]
+ .     k1  [no copy]
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   notes  [no copy]
+ .   y  [no copy]
+ .   Ünï.txt  v2  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Blue" is plugged in at Y:\, "Gold" at X:\, "Red" at Z:\
+[0] 0.06s
+$ deleted
+no deleted files
+[0] 0.05s
+$ changed
+every file your drives hold is as it is now
+[0] 0.04s
+==== step 61 2026-12-23 13:18:03.707609
+new C:/c2/m104/pc/home/Docs/k1/d e.jpg
+file->dir C:/c2/m104/pc/home/Docs/X
+==== step 62 2026-12-23 13:18:03.761171
+file->dir C:/c2/m104/pc/home/Docs/A.TXT
+new C:/c2/m104/pc/home/Docs/A.TXT/c.doc
+==== step 63 2026-12-23 13:18:03.816895
+unplug Blue
+$ need
+0 of 0 files (0 bytes) have fewer than 3 copies in 3 places
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.05s
+$ at-risk
+goal: 3 copies in 3 places
+0 of 0 files are short of it (0 bytes)
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 3: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ status
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:17: 0 copied
+  last check:    2026-12-23 13:17 (every copy: nothing wrong found)
+  database copy: revision 17, written 2026-12-23 13:17
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold  [plugged in at X:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    never
+  database copy: revision 28, written 2026-12-23 13:18
+  database:      1 copy of the database (13 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:17: 0 copied
+  last check:    2026-12-23 13:17 (every copy: nothing wrong found)
+  database copy: revision 17, written 2026-12-23 13:17
+  database:      2 copies of the database (24 KB; the newest 12 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 3: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.05s
+$ tree
+Docs  (C:/c2/m104/pc/home/Docs)  0 of 7 available, 7 not backed up
+ .   x/  (0 of 1 available, 1 not backed up)  [no copy]
+ .     k1  [no copy]
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   notes  [no copy]
+ .   y  [no copy]
+ .   Ünï.txt  v2  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Gold" is plugged in at X:\, "Red" at Z:\
+[0] 0.05s
+$ deleted
+no deleted files
+[0] 0.04s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 64 2026-12-23 13:18:06.089485
+$ star Docs
+Docs is already starred (nothing was changed)
+[0] 0.02s
+==== step 65 2026-12-23 13:18:06.163323
+$ skip --root Docs --add X/
+files already in the database that this leaves out stay in their folders, but are no longer backed up
+from the next scan; the database keeps them with their copies (deleted lists them)
+X/
+[0] 0.05s
+$ scan
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.06s
+history 7
+==== step 66 2026-12-23 13:18:07.520493
+$ scan
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.06s
+history 8
+$ need
+0 of 0 files (0 bytes) have fewer than 3 copies in 3 places
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.05s
+$ at-risk
+goal: 3 copies in 3 places
+0 of 0 files are short of it (0 bytes)
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 3: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ status
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:17: 0 copied
+  last check:    2026-12-23 13:17 (every copy: nothing wrong found)
+  database copy: revision 17, written 2026-12-23 13:17
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold  [plugged in at X:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    never
+  database copy: revision 28, written 2026-12-23 13:18
+  database:      1 copy of the database (13 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:17: 0 copied
+  last check:    2026-12-23 13:17 (every copy: nothing wrong found)
+  database copy: revision 17, written 2026-12-23 13:17
+  database:      2 copies of the database (24 KB; the newest 12 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 3: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.05s
+$ tree
+Docs  (C:/c2/m104/pc/home/Docs)  0 of 7 available, 7 not backed up
+ .   x/  (0 of 1 available, 1 not backed up)  [no copy]
+ .     k1  [no copy]
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   notes  [no copy]
+ .   y  [no copy]
+ .   Ünï.txt  v2  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Gold" is plugged in at X:\, "Red" at Z:\
+[0] 0.05s
+$ deleted
+no deleted files
+[0] 0.04s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 67 2026-12-23 13:18:09.810207
+new C:/c2/m104/pc/home/Docs/A.TXT/A.TXT
+==== step 68 2026-12-23 13:18:09.864179
+$ backup Red --scan
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+the folders have not been scanned yet, so there is nothing to back up: scan first
+backup: nothing to back up
+the full copies now:
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 3: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+[0] 0.22s
+history 9
+==== step 69 2026-12-23 13:18:11.338294
+$ deleted-ack --all
+no deleted files; nothing to do
+[0] 0.04s
+$ need
+0 of 0 files (0 bytes) have fewer than 3 copies in 3 places
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.05s
+$ at-risk
+goal: 3 copies in 3 places
+0 of 0 files are short of it (0 bytes)
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.05s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 3: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ status
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:17: 0 copied
+  last check:    2026-12-23 13:17 (every copy: nothing wrong found)
+  database copy: revision 17, written 2026-12-23 13:17
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold  [plugged in at X:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    never
+  database copy: revision 28, written 2026-12-23 13:18
+  database:      1 copy of the database (13 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:18: 0 copied
+  last check:    2026-12-23 13:17 (every copy: nothing wrong found)
+  database copy: revision 29, written 2026-12-23 13:18
+  database:      3 copies of the database (36 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 3: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.05s
+$ tree
+Docs  (C:/c2/m104/pc/home/Docs)  0 of 7 available, 7 not backed up
+ .   x/  (0 of 1 available, 1 not backed up)  [no copy]
+ .     k1  [no copy]
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   notes  [no copy]
+ .   y  [no copy]
+ .   Ünï.txt  v2  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Gold" is plugged in at X:\, "Red" at Z:\
+[0] 0.05s
+$ deleted
+no deleted files
+[0] 0.04s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 70 2026-12-23 13:18:12.428179
+$ drive W:/ Grey
+set up W:/ as "Grey"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/c2/m104/t.brodalf W:/ write
+[0] 0.51s
+==== step 71 2026-12-23 13:18:15.535672
+edit C:/c2/m104/pc/home/Docs/k1/k1
+==== step 72 2026-12-23 13:18:15.589262
+edit C:/c2/m104/pc/home/Docs/b.txt
+$ need
+0 of 0 files (0 bytes) have fewer than 3 copies in 3 places
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.06s
+$ at-risk
+goal: 3 copies in 3 places
+0 of 0 files are short of it (0 bytes)
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.05s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.05s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 3: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.05s
+$ status
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:17: 0 copied
+  last check:    2026-12-23 13:17 (every copy: nothing wrong found)
+  database copy: revision 17, written 2026-12-23 13:17
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold  [plugged in at X:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    never
+  database copy: revision 28, written 2026-12-23 13:18
+  database:      1 copy of the database (13 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Grey  [plugged in at W:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    never
+  database copy: revision 31, written 2026-12-23 13:18
+  database:      1 copy of the database (13 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:18: 0 copied
+  last check:    2026-12-23 13:17 (every copy: nothing wrong found)
+  database copy: revision 29, written 2026-12-23 13:18
+  database:      3 copies of the database (36 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 3: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/home/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.06s
+$ tree
+Docs  (C:/c2/m104/pc/home/Docs)  0 of 7 available, 7 not backed up
+ .   x/  (0 of 1 available, 1 not backed up)  [no copy]
+ .     k1  [no copy]
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   notes  [no copy]
+ .   y  [no copy]
+ .   Ünï.txt  v2  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[0] 0.07s
+$ deleted
+no deleted files
+[0] 0.05s
+$ changed
+every file your drives hold is as it is now
+[0] 0.04s
+==== step 73 2026-12-23 13:18:16.939086
+==== step 74 2026-12-23 13:18:16.990848
+$ verify Red --unread
+verify: nothing was read: every copy on it was read back since it was written
+[0] 0.17s
+==== step 75 2026-12-23 13:18:17.207704
+mv root C:/c2/m104/pc/home/Docs C:/c2/m104/pc/moved75/Docs
+$ root-move Docs C:/c2/m104/pc/moved75/Docs
+Docs is at C:/c2/m104/pc/moved75/Docs now; it keeps its name, versions and copies (scan next)
+[0] 0.06s
+$ scan
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.07s
+history 10
+$ need
+0 of 0 files (0 bytes) have fewer than 3 copies in 3 places
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.05s
+$ at-risk
+goal: 3 copies in 3 places
+0 of 0 files are short of it (0 bytes)
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.05s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 3: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.05s
+$ status
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:17: 0 copied
+  last check:    2026-12-23 13:17 (every copy: nothing wrong found)
+  database copy: revision 17, written 2026-12-23 13:17
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold  [plugged in at X:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    never
+  database copy: revision 28, written 2026-12-23 13:18
+  database:      1 copy of the database (13 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Grey  [plugged in at W:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    never
+  database copy: revision 31, written 2026-12-23 13:18
+  database:      1 copy of the database (13 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:18: 0 copied
+  last check:    2026-12-23 13:17 (every copy: nothing wrong found)
+  database copy: revision 29, written 2026-12-23 13:18
+  database:      3 copies of the database (36 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 3: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.05s
+$ tree
+Docs  (C:/c2/m104/pc/moved75/Docs)  0 of 7 available, 7 not backed up
+ .   x/  (0 of 1 available, 1 not backed up)  [no copy]
+ .     k1  [no copy]
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   notes  [no copy]
+ .   y  [no copy]
+ .   Ünï.txt  v2  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[0] 0.06s
+$ deleted
+no deleted files
+[0] 0.04s
+$ changed
+every file your drives hold is as it is now
+[0] 0.04s
+$ restore C:/c2/m104/r75_0 --before 2026-12-23 13:17:12
+restoring into C:/c2/m104/r75_0 (the files go straight in, in their folders)
+  C:\c2\m104\r75_0\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_0\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_0\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_0\Ünï.txt was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 4 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[2] 0.17s
+$ restore C:/c2/m104/r75_1 --before 2026-12-23 13:17:14
+restoring into C:/c2/m104/r75_1 (the files go straight in, in their folders)
+  C:\c2\m104\r75_1\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_1\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_1\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_1\Ünï.txt was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 4 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[2] 0.17s
+$ restore C:/c2/m104/r75_2 --before 2026-12-23 13:17:20
+restoring into C:/c2/m104/r75_2 (the files go straight in, in their folders)
+  C:\c2\m104\r75_2\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_2\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_2\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_2\Ünï.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_2\notes was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_2\y was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_2\x\k1 was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 7 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[2] 0.18s
+$ restore C:/c2/m104/r75_3 --before 2026-12-23 13:17:24
+restoring into C:/c2/m104/r75_3 (the files go straight in, in their folders)
+  C:\c2\m104\r75_3\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_3\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_3\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_3\Ünï.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_3\notes was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_3\y was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_3\x\k1 was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 7 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[2] 0.18s
+$ restore C:/c2/m104/r75_4 --before 2026-12-23 13:17:33
+restoring into C:/c2/m104/r75_4 (the files go straight in, in their folders)
+  C:\c2\m104\r75_4\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_4\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_4\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_4\Ünï.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_4\notes was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_4\y was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_4\x\k1 was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 7 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[2] 0.17s
+$ restore C:/c2/m104/r75_5 --before 2026-12-23 13:17:45
+restoring into C:/c2/m104/r75_5 (the files go straight in, in their folders)
+  C:\c2\m104\r75_5\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_5\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_5\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_5\Ünï.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_5\notes was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_5\y was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_5\x\k1 was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 7 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[2] 0.18s
+$ restore C:/c2/m104/r75_6 --before 2026-12-23 13:18:07
+restoring into C:/c2/m104/r75_6 (the files go straight in, in their folders)
+  C:\c2\m104\r75_6\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_6\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_6\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_6\Ünï.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_6\notes was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_6\y was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_6\x\k1 was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 7 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[2] 0.18s
+$ restore C:/c2/m104/r75_7 --before 2026-12-23 13:18:08
+restoring into C:/c2/m104/r75_7 (the files go straight in, in their folders)
+  C:\c2\m104\r75_7\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_7\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_7\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_7\Ünï.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_7\notes was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_7\y was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_7\x\k1 was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 7 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[2] 0.18s
+$ restore C:/c2/m104/r75_8 --before 2026-12-23 13:18:11
+restoring into C:/c2/m104/r75_8 (the files go straight in, in their folders)
+  C:\c2\m104\r75_8\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_8\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_8\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_8\Ünï.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_8\notes was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_8\y was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_8\x\k1 was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 7 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[2] 0.18s
+$ restore C:/c2/m104/r75_9 --before 2026-12-23 13:18:18
+restoring into C:/c2/m104/r75_9 (the files go straight in, in their folders)
+  C:\c2\m104\r75_9\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_9\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_9\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_9\Ünï.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_9\notes was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_9\y was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r75_9\x\k1 was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 7 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[2] 0.18s
+$ restore C:/c2/m104/n75
+restoring into C:/c2/m104/n75 (the files go straight in, in their folders)
+  C:\c2\m104\n75\A.TXT was never backed up, so it was not restored
+  C:\c2\m104\n75\B.txt was never backed up, so it was not restored
+  C:\c2\m104\n75\c.doc was never backed up, so it was not restored
+  C:\c2\m104\n75\Ünï.txt was never backed up, so it was not restored
+  C:\c2\m104\n75\notes was never backed up, so it was not restored
+  C:\c2\m104\n75\y was never backed up, so it was not restored
+  C:\c2\m104\n75\x\k1 was never backed up, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 7 never backed up, 0 failed
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[2] 0.18s
+$ restore C:/c2/m104/d75 --deleted
+restoring into C:/c2/m104/d75 (the files go straight in, in their folders)
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+nothing to restore: no file deleted from its folder is kept on your drives (deleted lists them)
+"Gold" is plugged in at X:\, "Grey" at W:\, "Red" at Z:\
+[0] 0.16s
+==== step 76 2026-12-23 13:18:22.365592
+$ scan
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.07s
+history 11
+==== step 77 2026-12-23 13:18:23.687763
+unplug Gold
+==== step 78 2026-12-23 13:18:25.084128
+edit C:/c2/m104/pc/moved75/Docs/X/b.txt
+mvdir C:/c2/m104/pc/moved75/Docs/k1 C:/c2/m104/pc/moved75/Docs/X/Ünï.txt
+edit C:/c2/m104/pc/moved75/Docs/notes
+edit C:/c2/m104/pc/moved75/Docs/A.TXT/B.txt
+edit C:/c2/m104/pc/moved75/Docs/X/Ünï.txt/d e.jpg
+$ need
+0 of 0 files (0 bytes) have fewer than 3 copies in 3 places
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ at-risk
+goal: 3 copies in 3 places
+0 of 0 files are short of it (0 bytes)
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 3: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ status
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:17: 0 copied
+  last check:    2026-12-23 13:17 (every copy: nothing wrong found)
+  database copy: revision 17, written 2026-12-23 13:17
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    never
+  database copy: revision 28, written 2026-12-23 13:18
+  database:      1 copy of the database (13 KB; the newest 13 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Grey  [plugged in at W:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    never
+  database copy: revision 31, written 2026-12-23 13:18
+  database:      1 copy of the database (13 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:18: 0 copied
+  last check:    2026-12-23 13:17 (every copy: nothing wrong found)
+  database copy: revision 29, written 2026-12-23 13:18
+  database:      3 copies of the database (36 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 3: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.05s
+$ tree
+Docs  (C:/c2/m104/pc/moved75/Docs)  0 of 7 available, 7 not backed up
+ .   x/  (0 of 1 available, 1 not backed up)  [no copy]
+ .     k1  [no copy]
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   notes  [no copy]
+ .   y  [no copy]
+ .   Ünï.txt  v2  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Grey" is plugged in at W:\, "Red" at Z:\
+[0] 0.05s
+$ deleted
+no deleted files
+[0] 0.04s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 79 2026-12-23 13:18:26.092327
+case C:/c2/m104/pc/moved75/Docs/X/Ünï.txt/k1 C:/c2/m104/pc/moved75/Docs/X/Ünï.txt/K1
+unreadable C:/c2/m104/pc/moved75/Docs/A.TXT/A.TXT
+edit C:/c2/m104/pc/moved75/Docs/X/b.txt
+edit C:/c2/m104/pc/moved75/Docs/A.TXT/B.txt
+==== step 80 2026-12-23 13:18:26.148390
+mv C:/c2/m104/pc/moved75/Docs/b.txt C:/c2/m104/pc/moved75/Docs/X/Ünï.txt/notes
+file->dir C:/c2/m104/pc/moved75/Docs/X/Ünï.txt/d e.jpg
+edit C:/c2/m104/pc/moved75/Docs/notes
+==== step 81 2026-12-23 13:18:26.205231
+$ scan
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.07s
+history 12
+$ need
+0 of 0 files (0 bytes) have fewer than 3 copies in 3 places
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ at-risk
+goal: 3 copies in 3 places
+0 of 0 files are short of it (0 bytes)
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 3: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ status
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:17: 0 copied
+  last check:    2026-12-23 13:17 (every copy: nothing wrong found)
+  database copy: revision 17, written 2026-12-23 13:17
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    never
+  database copy: revision 28, written 2026-12-23 13:18
+  database:      1 copy of the database (13 KB; the newest 13 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Grey  [plugged in at W:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    never
+  database copy: revision 31, written 2026-12-23 13:18
+  database:      1 copy of the database (13 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:18: 0 copied
+  last check:    2026-12-23 13:17 (every copy: nothing wrong found)
+  database copy: revision 29, written 2026-12-23 13:18
+  database:      3 copies of the database (36 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 3: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.05s
+$ tree
+Docs  (C:/c2/m104/pc/moved75/Docs)  0 of 7 available, 7 not backed up
+ .   x/  (0 of 1 available, 1 not backed up)  [no copy]
+ .     k1  [no copy]
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   notes  [no copy]
+ .   y  [no copy]
+ .   Ünï.txt  v2  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Grey" is plugged in at W:\, "Red" at Z:\
+[0] 0.05s
+$ deleted
+no deleted files
+[0] 0.04s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 82 2026-12-23 13:18:28.489862
+mv C:/c2/m104/pc/moved75/Docs/X/Ünï.txt/d e.jpg/notes C:/c2/m104/pc/moved75/Docs/X/Ünï.txt/d e.jpg/y
+==== step 83 2026-12-23 13:18:28.542684
+cp C:/c2/m104/pc/moved75/Docs/X/Ünï.txt/d e.jpg/y C:/c2/m104/pc/moved75/Docs/X/Ünï.txt/d e.jpg/notes
+==== step 84 2026-12-23 13:18:28.595717
+$ scan
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.07s
+history 13
+$ need
+0 of 0 files (0 bytes) have fewer than 3 copies in 3 places
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.05s
+$ at-risk
+goal: 3 copies in 3 places
+0 of 0 files are short of it (0 bytes)
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 3: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ status
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:17: 0 copied
+  last check:    2026-12-23 13:17 (every copy: nothing wrong found)
+  database copy: revision 17, written 2026-12-23 13:17
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    never
+  database copy: revision 28, written 2026-12-23 13:18
+  database:      1 copy of the database (13 KB; the newest 13 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Grey  [plugged in at W:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    never
+  database copy: revision 31, written 2026-12-23 13:18
+  database:      1 copy of the database (13 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:18: 0 copied
+  last check:    2026-12-23 13:17 (every copy: nothing wrong found)
+  database copy: revision 29, written 2026-12-23 13:18
+  database:      3 copies of the database (36 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 3: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.05s
+$ tree
+Docs  (C:/c2/m104/pc/moved75/Docs)  0 of 7 available, 7 not backed up
+ .   x/  (0 of 1 available, 1 not backed up)  [no copy]
+ .     k1  [no copy]
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   notes  [no copy]
+ .   y  [no copy]
+ .   Ünï.txt  v2  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Grey" is plugged in at W:\, "Red" at Z:\
+[0] 0.05s
+$ deleted
+no deleted files
+[0] 0.04s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 85 2026-12-23 13:18:30.862613
+new C:/c2/m104/pc/moved75/Docs/X/Ünï.txt/d e.jpg/d e.jpg
+edit C:/c2/m104/pc/moved75/Docs/A.TXT/c.doc
+edit C:/c2/m104/pc/moved75/Docs/X/Ünï.txt/d e.jpg/notes
+==== step 86 2026-12-23 13:18:30.920207
+edit C:/c2/m104/pc/moved75/Docs/X/Ünï.txt/d e.jpg/notes
+edit C:/c2/m104/pc/moved75/Docs/A.TXT/c.doc
+==== step 87 2026-12-23 13:18:30.975018
+$ scan
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[0] 0.07s
+history 14
+$ need
+0 of 0 files (0 bytes) have fewer than 3 copies in 3 places
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.05s
+$ at-risk
+goal: 3 copies in 3 places
+0 of 0 files are short of it (0 bytes)
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 3: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ status
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:17: 0 copied
+  last check:    2026-12-23 13:17 (every copy: nothing wrong found)
+  database copy: revision 17, written 2026-12-23 13:17
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    never
+  database copy: revision 28, written 2026-12-23 13:18
+  database:      1 copy of the database (13 KB; the newest 13 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Grey  [plugged in at W:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    never
+  database copy: revision 31, written 2026-12-23 13:18
+  database:      1 copy of the database (13 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:18: 0 copied
+  last check:    2026-12-23 13:17 (every copy: nothing wrong found)
+  database copy: revision 29, written 2026-12-23 13:18
+  database:      3 copies of the database (36 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 3: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ tree
+Docs  (C:/c2/m104/pc/moved75/Docs)  0 of 7 available, 7 not backed up
+ .   x/  (0 of 1 available, 1 not backed up)  [no copy]
+ .     k1  [no copy]
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   notes  [no copy]
+ .   y  [no copy]
+ .   Ünï.txt  v2  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Grey" is plugged in at W:\, "Red" at Z:\
+[0] 0.05s
+$ deleted
+no deleted files
+[0] 0.04s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+==== step 88 2026-12-23 13:18:33.248830
+unplug Red
+==== step 89 2026-12-23 13:18:34.587172
+edit C:/c2/m104/pc/moved75/Docs/A.TXT/B.txt
+==== step 90 2026-12-23 13:18:34.641468
+edit C:/c2/m104/pc/moved75/Docs/A.TXT/B.txt
+del C:/c2/m104/pc/moved75/Docs/X/Ünï.txt/d e.jpg/notes
+edit C:/c2/m104/pc/moved75/Docs/notes
+new C:/c2/m104/pc/moved75/Docs/X/c.doc
+$ need
+0 of 0 files (0 bytes) have fewer than 3 copies in 3 places
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ at-risk
+goal: 3 copies in 3 places
+0 of 0 files are short of it (0 bytes)
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ pending
+Files short of the copies you want:
+  nothing
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ sets
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 3: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.03s
+$ status
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:17: 0 copied
+  last check:    2026-12-23 13:17 (every copy: nothing wrong found)
+  database copy: revision 17, written 2026-12-23 13:17
+  database:      1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Gold
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    never
+  database copy: revision 28, written 2026-12-23 13:18
+  database:      1 copy of the database (13 KB; the newest 13 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Grey  [plugged in at W:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   never
+  last check:    never
+  database copy: revision 31, written 2026-12-23 13:18
+  database:      1 copy of the database (13 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  stopped roots: 7 files (1 KB) in backup roots you stopped, not backed up any more
+  last backup:   2026-12-23 13:18: 0 copied
+  last check:    2026-12-23 13:17 (every copy: nothing wrong found)
+  database copy: revision 29, written 2026-12-23 13:18
+  database:      3 copies of the database (36 KB; the newest 13 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 3: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup root Docs (C:/c2/m104/pc/moved75/Docs) is stopped: its 7 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume C:/c2/m104/t.brodalf Docs backs it up again
+[0] 0.04s
+$ tree
+Docs  (C:/c2/m104/pc/moved75/Docs)  0 of 7 available, 7 not backed up
+ .   x/  (0 of 1 available, 1 not backed up)  [no copy]
+ .     k1  [no copy]
+ .   A.TXT  [no copy]
+ .   B.txt  [no copy]
+ .   c.doc  [no copy]
+ .   notes  [no copy]
+ .   y  [no copy]
+ .   Ünï.txt  v2  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+"Grey" is plugged in at W:\
+[0] 0.04s
+$ deleted
+no deleted files
+[0] 0.03s
+$ changed
+every file your drives hold is as it is now
+[0] 0.03s
+$ restore C:/c2/m104/r90_0 --before 2026-12-23 13:17:12
+restoring into C:/c2/m104/r90_0 (the files go straight in, in their folders)
+  C:\c2\m104\r90_0\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_0\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_0\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_0\Ünï.txt was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 4 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+"Grey" is plugged in at W:\
+[2] 0.13s
+$ restore C:/c2/m104/r90_1 --before 2026-12-23 13:17:14
+restoring into C:/c2/m104/r90_1 (the files go straight in, in their folders)
+  C:\c2\m104\r90_1\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_1\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_1\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_1\Ünï.txt was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 4 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+"Grey" is plugged in at W:\
+[2] 0.17s
+$ restore C:/c2/m104/r90_3 --before 2026-12-23 13:17:24
+restoring into C:/c2/m104/r90_3 (the files go straight in, in their folders)
+  C:\c2\m104\r90_3\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_3\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_3\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_3\Ünï.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_3\notes was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_3\y was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_3\x\k1 was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 7 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+"Grey" is plugged in at W:\
+[2] 0.14s
+$ restore C:/c2/m104/r90_5 --before 2026-12-23 13:17:45
+restoring into C:/c2/m104/r90_5 (the files go straight in, in their folders)
+  C:\c2\m104\r90_5\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_5\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_5\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_5\Ünï.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_5\notes was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_5\y was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_5\x\k1 was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 7 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+"Grey" is plugged in at W:\
+[2] 0.13s
+$ restore C:/c2/m104/r90_6 --before 2026-12-23 13:18:07
+restoring into C:/c2/m104/r90_6 (the files go straight in, in their folders)
+  C:\c2\m104\r90_6\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_6\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_6\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_6\Ünï.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_6\notes was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_6\y was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_6\x\k1 was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 7 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+"Grey" is plugged in at W:\
+[2] 0.14s
+$ restore C:/c2/m104/r90_7 --before 2026-12-23 13:18:08
+restoring into C:/c2/m104/r90_7 (the files go straight in, in their folders)
+  C:\c2\m104\r90_7\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_7\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_7\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_7\Ünï.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_7\notes was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_7\y was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_7\x\k1 was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 7 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+"Grey" is plugged in at W:\
+[2] 0.13s
+$ restore C:/c2/m104/r90_8 --before 2026-12-23 13:18:11
+restoring into C:/c2/m104/r90_8 (the files go straight in, in their folders)
+  C:\c2\m104\r90_8\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_8\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_8\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_8\Ünï.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_8\notes was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_8\y was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_8\x\k1 was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 7 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+"Grey" is plugged in at W:\
+[2] 0.14s
+$ restore C:/c2/m104/r90_9 --before 2026-12-23 13:18:18
+restoring into C:/c2/m104/r90_9 (the files go straight in, in their folders)
+  C:\c2\m104\r90_9\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_9\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_9\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_9\Ünï.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_9\notes was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_9\y was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_9\x\k1 was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 7 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+"Grey" is plugged in at W:\
+[2] 0.14s
+$ restore C:/c2/m104/r90_10 --before 2026-12-23 13:18:23
+restoring into C:/c2/m104/r90_10 (the files go straight in, in their folders)
+  C:\c2\m104\r90_10\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_10\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_10\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_10\Ünï.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_10\notes was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_10\y was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_10\x\k1 was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 7 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+"Grey" is plugged in at W:\
+[2] 0.14s
+$ restore C:/c2/m104/r90_11 --before 2026-12-23 13:18:27
+restoring into C:/c2/m104/r90_11 (the files go straight in, in their folders)
+  C:\c2\m104\r90_11\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_11\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_11\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_11\Ünï.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_11\notes was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_11\y was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_11\x\k1 was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 7 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+"Grey" is plugged in at W:\
+[2] 0.14s
+$ restore C:/c2/m104/r90_12 --before 2026-12-23 13:18:29
+restoring into C:/c2/m104/r90_12 (the files go straight in, in their folders)
+  C:\c2\m104\r90_12\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_12\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_12\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_12\Ünï.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_12\notes was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_12\y was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_12\x\k1 was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 7 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+"Grey" is plugged in at W:\
+[2] 0.13s
+$ restore C:/c2/m104/r90_13 --before 2026-12-23 13:18:32
+restoring into C:/c2/m104/r90_13 (the files go straight in, in their folders)
+  C:\c2\m104\r90_13\A.TXT was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_13\B.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_13\c.doc was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_13\Ünï.txt was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_13\notes was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_13\y was not backed up while it was as it was then, so it was not restored
+  C:\c2\m104\r90_13\x\k1 was not backed up while it was as it was then, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 7 never backed up as they were then, 0 failed
+every other file is as the scan of 2026-12-23 13:17 found it
+"Grey" is plugged in at W:\
+[2] 0.14s
+$ restore C:/c2/m104/n90
+restoring into C:/c2/m104/n90 (the files go straight in, in their folders)
+  C:\c2\m104\n90\A.TXT was never backed up, so it was not restored
+  C:\c2\m104\n90\B.txt was never backed up, so it was not restored
+  C:\c2\m104\n90\c.doc was never backed up, so it was not restored
+  C:\c2\m104\n90\Ünï.txt was never backed up, so it was not restored
+  C:\c2\m104\n90\notes was never backed up, so it was not restored
+  C:\c2\m104\n90\y was never backed up, so it was not restored
+  C:\c2\m104\n90\x\k1 was never backed up, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 7 never backed up, 0 failed
+"Grey" is plugged in at W:\
+[2] 0.14s
+$ restore C:/c2/m104/d90 --deleted
+restoring into C:/c2/m104/d90 (the files go straight in, in their folders)
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+nothing to restore: no file deleted from its folder is kept on your drives (deleted lists them)
+"Grey" is plugged in at W:\
+[0] 0.12s

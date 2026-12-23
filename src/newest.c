@@ -909,9 +909,9 @@ int64_t bd_media_keep_free(bd_catalog *cat, int64_t media_id)
      * checksum list. */
     bd_db_lock(cat);
     if (plain_drive(cat, media_id, &label) == 1)
-        keep += list_bytes(cat, "every path", 0, "SELECT SUM(3*LENGTH(rel_path)+200) FROM nodes WHERE is_dir=0 AND ?1=0") +
+        keep += list_bytes(cat, "every path", 0, "SELECT SUM(3*octet_length(rel_path)+200) FROM nodes WHERE is_dir=0 AND ?1=0") +
                 list_bytes(cat, "plain copies", media_id,
-                           "SELECT SUM(LENGTH(path_on_media)+68) FROM copies WHERE media_id=?1 AND state='ok' AND encrypted=0");
+                           "SELECT SUM(octet_length(path_on_media)+68) FROM copies WHERE +media_id=?1 AND state='ok' AND encrypted=0");
     bd_db_unlock(cat);
     free(label);
     char *root = bd_connected_root(cat, media_id);

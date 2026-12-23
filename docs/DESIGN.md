@@ -515,7 +515,9 @@ steps of a job is not lost when the next step clears the flag.
   reached through (`src/pagefile.c`): one write and one flush a commit. On
   Windows each write is a system call that costs about as much as the data
   it carries. A job commits in batches, and within a batch the flush waits
-  for the batch's end (`bd_pf_lazy`). The connection keeps up to 64 MB of
+  for the batch's end (`bd_pf_lazy`); a frame of the log says how many
+  before it a flush made sure of, so that one of those broken is damage and
+  any other is what a cut leaves. The connection keeps up to 64 MB of
   pages in memory (`cache_size=-65536`).
 - A file to hash or copy is first read into a buffer of 64 KB, and gets
   one of 1 MB only when it fills that. A buffer of 1 MB comes from the
@@ -533,6 +535,10 @@ steps of a job is not lost when the next step clears the flag.
   each (32 at least) are under way or wait their turn, and never more than
   one more than were done, so a drive unplugged in the first few files is noticed
   after a few; whether the drive is still there is asked once for all under way.
+  Copies up to 64 KB go to a thread in runs of up to eight and are hashed
+  together (`bd_hashfast_many`), since waking a thread takes longer than such
+  a file; when they take 20 microseconds each or less, being in the system's
+  memory, the calling thread reads them itself.
   A file over 1 MiB is read on its own but on an SSD. On Windows a small copy
   is read in one unbuffered read, so it comes from the drive and not from
   the PC's memory.

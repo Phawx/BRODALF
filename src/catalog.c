@@ -180,7 +180,8 @@ static const char *SCHEMA_SQL =
     "  written_ms INTEGER NOT NULL,"
     "  last_quick_check_ms INTEGER,"
     "  last_full_check_ms INTEGER,"
-    "  state TEXT NOT NULL DEFAULT 'ok' CHECK(state IN ('ok','missing','bad')),"
+    /* Not IN: SQLite makes a table of the list, anew for every row written. */
+    "  state TEXT NOT NULL DEFAULT 'ok' CHECK(state='ok' OR state='missing' OR state='bad'),"
     "  UNIQUE(media_id, path_on_media));"
     "CREATE UNIQUE INDEX copies_version ON copies(version_id, media_id);"
     /* Damaged and missing copies: few or none among very many, and asked

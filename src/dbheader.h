@@ -15,8 +15,8 @@
 #include <stdint.h>
 
 #define BD_DBH_SIZE 4096
-#define BD_DBH_FORMAT 2
-#define BD_DBH_ANCESTORS 64
+#define BD_DBH_FORMAT 3
+#define BD_DBH_ANCESTORS 32
 #define BD_DBH_KEY_BLOCK 96
 #define BD_DBH_ROOTS 64
 
@@ -29,9 +29,14 @@ enum {
     BD_DBH_TWIN = 16         /* the same as the other header, which was on the disk before this was written */
 };
 
+/* A save of another line that this file holds, with all it came from. Of
+ * that line it so holds the numbers up to sure, and the save last itself;
+ * those between are in doubt, when two files went on in one line (last ==
+ * sure: they are not). A line can be there more than once. */
 typedef struct {
     uint8_t line[16];
-    uint64_t last; /* the last number shared with it */
+    uint64_t sure, last;
+    uint8_t save[16]; /* zeros: not known */
 } bd_dbh_ancestor;
 
 typedef struct {
@@ -41,7 +46,7 @@ typedef struct {
     uint8_t line_id[16];
     uint64_t number;   /* saves in this line; only grows */
     int64_t saved_ms;  /* for showing, never for deciding which is newer */
-    uint32_t n_ancestors;     /* those given here, nearest first */
+    uint32_t n_ancestors;     /* those given here, the newest first */
     uint32_t ancestors_total; /* and how many there are in all */
     bd_dbh_ancestor ancestor[BD_DBH_ANCESTORS];
     uint8_t key_block[BD_DBH_KEY_BLOCK];

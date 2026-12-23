@@ -88,6 +88,10 @@ int bd_pf_open(const char *path, const uint8_t *key, int flags, bd_pf **out, bd_
  * bd_pf_close. After an SQLITE_IOERR, SQLITE_CORRUPT or SQLITE_NOTADB ask
  * bd_pf_damage. PRAGMA journal_mode, locking_mode and synchronous are fixed. */
 sqlite3 *bd_pf_db(bd_pf *pf);
+/* The database of of, open for reading, for the connection db to ask too, as
+ * "as.table". Outside a transaction; db's DETACH before of is closed. An
+ * SQLite code. */
+int bd_pf_attach(bd_pf *of, sqlite3 *db, const char *as);
 /* Folds the log into the file and removes it. Changes that could not be
  * folded stay in the log, safe, and the next opening takes them from there:
  * then the result is not OK, but the file is closed. BD_PF_BUSY: a statement

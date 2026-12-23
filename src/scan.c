@@ -984,6 +984,27 @@ static int64_t folder_node(bd_catalog *cat, int64_t source_id, const char *rel, 
     }
 }
 
+void bd_node_renamed(bd_catalog *cat, int64_t node_id, int64_t source_id, const char *rel)
+{
+    sqlite3_stmt *q;
+    int64_t parent = 0;
+    const char *slash = strrchr(rel, '/');
+    char *dir = slash ? bd_sprintf("%.*s", (int)(slash - rel), rel) : NULL, *fold = bd_path_key(rel);
+    if (dir) parent = folder_node(cat, source_id, dir, 0);
+    if ((!slash || parent) &&
+        sqlite3_prepare_v2(cat->db, "UPDATE OR IGNORE nodes SET rel_path=?2, name=?3, rel_fold=?4, parent_id=NULLIF(?5,0) WHERE id=?1", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, node_id);
+        sqlite3_bind_text(q, 2, rel, -1, SQLITE_STATIC);
+        sqlite3_bind_text(q, 3, bd_rel_basename(rel), -1, SQLITE_STATIC);
+        if (fold) sqlite3_bind_text(q, 4, fold, -1, SQLITE_STATIC);
+        sqlite3_bind_int64(q, 5, parent);
+        sqlite3_step(q);
+        sqlite3_finalize(q);
+    }
+    free(fold);
+    free(dir);
+}
+
 /* Root `in` becomes part of root `into`, in the catalog only: its files
  * and folders (with their versions and copies, which keep their place on
  * the drives), stars, encrypted folders and own skip list go to `into`
@@ -7596,7 +7617,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
             } else if (m == BD_OK && moves_left && bd_setting_del(cat, "moves_left") != 0) {
                 m = BD_ERR_DB;
             }
-            if (m == BD_OK && bd_behind_scan_end(cat, stats) != 0) m = bd_fail_db(cat, "record the files not brought up to date yet");
+            if (m == BD_OK && bd_behind_scan_end(cat, stats, log, log_ctx) != 0) m = bd_fail_db(cat, "record the files not brought up to date yet");
             if (m == BD_OK && bd_commit(cat) == 0) {
                 say_kind_changed(cat, log, log_ctx);
                 count_same_contents(cat, stats);

@@ -29,7 +29,7 @@
 
 /* The tables below. A file with other ones is of another version of
  * BRODALF, and is refused. */
-#define BD_SCHEMA_VERSION 100
+#define BD_SCHEMA_VERSION 101
 #define BD_STR2(x) #x
 #define BD_STR(x) BD_STR2(x)
 
@@ -208,7 +208,8 @@ static const char *SCHEMA_SQL =
     "  bytes_done INTEGER NOT NULL DEFAULT 0,"
     "  copies_made INTEGER,"             /* a backup: the copies it recorded, those it found there already too */
     "  changed INTEGER NOT NULL DEFAULT 0," /* it changed files (bd_commit): never dropped */
-    "  note TEXT);"
+    "  note TEXT,"
+    "  uid INTEGER NOT NULL DEFAULT (random()));" /* the same job in every copy of the database, whatever number it has there (takein.c) */
     /* Every scan of every root that went to its end or was stopped. */
     "CREATE TABLE root_scans("
     "  source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,"
@@ -275,15 +276,31 @@ static const char *SCHEMA_SQL =
     "  failed_revision INTEGER,"
     "  own_db_copies INTEGER, own_db_bytes INTEGER, own_db_newest INTEGER, own_db_plain INTEGER,"
     "  own_db_old_key INTEGER, own_other_bytes INTEGER, own_ms INTEGER, list_missing_rev INTEGER,"
-    "  save_id TEXT, key8 TEXT, recovery8 TEXT, sealed INTEGER, tried_revision INTEGER);"
-    /* The line of the database this is, the last row, and those it came from
-     * (lineage.c): up to which number of the one before it they are one. */
+    "  save_id TEXT, key8 TEXT, recovery8 TEXT, sealed INTEGER);"
+    /* The line of the database this is (own), and the saves of other lines
+     * it holds (lineage.c, bd_dbh_ancestor). */
     "CREATE TABLE lines("
     "  id INTEGER PRIMARY KEY,"
-    "  line_id TEXT NOT NULL UNIQUE,"
-    "  parent_last INTEGER,"            /* NULL: the first */
+    "  line_id TEXT NOT NULL,"
+    "  own INTEGER NOT NULL DEFAULT 0,"
+    "  sure INTEGER, last INTEGER, last_save TEXT," /* NULL of its own; last_save '' not known */
     "  began_ms INTEGER NOT NULL,"
-    "  why TEXT NOT NULL);"             /* 'created', 'recovered', 'used apart' */
+    "  why TEXT NOT NULL);"             /* 'created', 'recovered', 'used apart', 'taken in' */
+    /* The saves put on some drive that this database holds: its own, those
+     * of the ones it came from and of those it took in. A copy on a drive
+     * whose save is not here is another database's. */
+    "CREATE TABLE saves("
+    "  save_id TEXT PRIMARY KEY, line_id TEXT NOT NULL, number INTEGER NOT NULL) WITHOUT ROWID;"
+    /* What another copy of this database knew of a file here otherwise than
+     * this one (behind.c). kind: BD_PARTED_*. version_id: the contents it
+     * had there; rel_path: the name. */
+    "CREATE TABLE parted("
+    "  node_id INTEGER NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,"
+    "  kind INTEGER NOT NULL,"
+    "  version_id INTEGER REFERENCES versions(id) ON DELETE CASCADE,"
+    "  rel_path TEXT,"
+    "  PRIMARY KEY(node_id, kind)) WITHOUT ROWID;"
+    "CREATE INDEX parted_version ON parted(version_id) WHERE version_id IS NOT NULL;"
     /* Jobs that write or mark, while they run (jobcut.c). cut: one found
      * here when the database was opened, so it never ended. */
     "CREATE TABLE jobs_open("

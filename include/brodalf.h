@@ -1734,6 +1734,10 @@ typedef struct {
     int64_t older, missing;
     int64_t ready;        /* of both, those whose last version is on a drive plugged in now */
     int64_t ready_bytes;
+    int64_t lost;         /* of both, those whose last version no drive has: the next scan takes them as they are */
+    /* bd_list_parted: they stand as they are here, and backups take them. */
+    int64_t both, both_ready; /* changed here and elsewhere; those whose other version is on a drive plugged in now */
+    int64_t renamed, deleted;
 } bd_behind;
 typedef struct {
     int64_t node_id, source_id;
@@ -1752,20 +1756,49 @@ bd_status bd_behind_begin(bd_catalog *cat);
 bd_status bd_behind_get(bd_catalog *cat, int64_t source_id, bd_behind *out);
 bd_status bd_list_behind(bd_catalog *cat, int64_t source_id, bd_behind_fn fn, void *ctx);
 
+/* Files that are here as the person has them, and were otherwise on the PC
+ * the database, or another copy of it that was taken in (bd_take_in), comes
+ * from. */
+typedef enum {
+    BD_PARTED_BOTH = 1,   /* changed here, and there: another version than the one here is on the drives, never seen on this PC */
+    BD_PARTED_RENAMED,    /* renamed or moved there: here it has its earlier name */
+    BD_PARTED_GONE        /* deleted there: here it still is */
+} bd_parted_kind;
+typedef struct {
+    int64_t node_id, source_id;
+    const char *source_name, *rel_path;
+    int not_here;            /* BOTH: deleted here meanwhile */
+    bd_parted_kind kind;
+    const char *other_name;  /* RENAMED: its name there, in the same root; "" else */
+    /* BOTH: the version from there (bd_restore_version), and the one here. */
+    int64_t version_id, mtime_ns, size, mtime_here_ns;
+    int version_no, version_here;
+    int ready;
+    const char *drives;
+} bd_parted_info;
+typedef int (*bd_parted_fn)(void *ctx, const bd_parted_info *f);
+bd_status bd_list_parted(bd_catalog *cat, int64_t source_id, bd_parted_fn fn, void *ctx);
+
 typedef struct {
     int64_t files_done;    /* they are as they were backed up last now */
     int64_t files_kept;    /* of them, those whose older version stays beside as "<name>.brodalf-older": no drive holds
                               it, or it could not be removed (the log says which) */
     int64_t files_offline; /* on drives not plugged in */
     int64_t files_failed;  /* left as they were; the log says why */
+    int64_t files_renamed; /* they had an earlier name (BD_PARTED_RENAMED), and have their last one now */
 } bd_catch_up_stats;
 /* Brings them up to date from the drives plugged in, each in its folder.
  * The older file is taken away only when it still is what the scan read, a
  * drive holds a good copy of it, and the newer one is in its place. Scan
  * afterwards. */
 bd_status bd_catch_up(bd_catalog *cat, int64_t source_id, bd_catch_up_stats *stats, bd_log_fn log, void *log_ctx);
+/* Beside each file changed in both (BD_PARTED_BOTH) the version from there,
+ * from the drives plugged in, as "<name> (restored <day>).<ext>"; at its own
+ * name when nothing is there. Then it is not listed any more. stats:
+ * files_done, files_offline, files_failed. */
+bd_status bd_behind_beside(bd_catalog *cat, int64_t source_id, bd_catch_up_stats *stats, bd_log_fn log, void *log_ctx);
 /* They are right as they are here: the next scan takes them as changed and
- * deleted since the last backup. */
+ * deleted since the last backup, and nothing is listed by bd_list_parted. */
 bd_status bd_behind_keep(bd_catalog *cat, int64_t source_id);
 
 /* The files a backup would copy, one by one, for the Next backup tab.
@@ -1937,8 +1970,35 @@ bd_status bd_media_catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_c
  * files it says are backed up that the open one never heard of (new_files),
  * and those whose last contents there are a version the open one does not
  * know (newer_files). */
-typedef struct { int64_t new_files, newer_files; } bd_copy_lacks;
+typedef struct {
+    int64_t new_files, newer_files;
+    int anything; /* 0: that copy knows nothing at all that the open one does not, not of files nor of copies */
+} bd_copy_lacks;
 bd_status bd_catalog_copy_lacks(bd_catalog *cat, const char *path, bd_copy_lacks *out);
+
+/* The open database takes in what the copy of it at path (a packed copy on a
+ * drive) knows and it does not: files, versions, copies on drives, drives,
+ * roots, the past, whichever of the two is the newer. One transaction in the
+ * database, and nothing outside it is changed. After it, every backup made
+ * with either is known, and that copy is one the open database holds
+ * (bd_drive_catalog.newer and other_copy are 0 for it). A file changed only
+ * there is not brought up to date yet here, and one changed in both is
+ * named, both of its contents kept: bd_list_behind.
+ *
+ * BD_ERR_PASSPHRASE: that copy needs a passphrase the open database does not
+ * open with; ask, and give it as secret (recovery 1: a recovery key).
+ * BD_ERR_INVALID: it cannot be done, bd_catalog_error says why. */
+typedef struct {
+    int known;               /* 1: nothing was new in it */
+    int passphrase;          /* 1: the open database had none, and has that copy's now */
+    int64_t jobs;            /* backups it did not know */
+    int64_t files, versions, copies, drives, roots; /* new in the open database: files it never heard of, versions, copies ... */
+    int64_t older, missing;  /* files not brought up to date yet since: an older version is here, none is */
+    int64_t both;            /* changed there and here */
+    int64_t renamed, deleted; /* renamed or moved there, deleted there; here they are as they were */
+    int64_t never_backed;    /* files whose last contents there were on no drive */
+} bd_take_in_stats;
+bd_status bd_take_in(bd_catalog *cat, const char *path, const char *secret, int recovery, bd_take_in_stats *stats, bd_log_fn log, void *log_ctx);
 /* 1 if, this session, a copy of the database went beside another copy of
  * the same revision on that drive (see bd_drive_catalog.separate);
  * *revision is that revision. */

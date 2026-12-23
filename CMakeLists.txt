@@ -137,7 +137,7 @@ add_library(brodalf_core STATIC
     src/names.c
     src/newest.c
     src/pagefile.c
-    src/behind.c
+    src/behind.c src/takein.c
     src/history.c
     src/platform_posix.c
     src/platform_win32.c

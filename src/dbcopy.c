@@ -92,7 +92,7 @@ static int drive_heads(bd_catalog *cat, int64_t media_id, bd_copy_head *heads)
 
 /* media_catalog's row of a drive; zeros and "" when there is none. */
 typedef struct {
-    int64_t revision, tried, list_missing, written_ms;
+    int64_t revision, list_missing, written_ms;
     char save_id[37], key8[17], recovery8[17];
     int sealed, failed;
 } put_there;
@@ -102,7 +102,7 @@ static void put_read(bd_catalog *cat, int64_t media_id, put_there *p)
     sqlite3_stmt *q;
     memset(p, 0, sizeof(*p));
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT COALESCE(revision,0), COALESCE(tried_revision,0), COALESCE(list_missing_rev,0), COALESCE(save_id,''),"
+                           "SELECT COALESCE(revision,0), COALESCE(list_missing_rev,0), COALESCE(save_id,''),"
                            " COALESCE(key8,''), COALESCE(recovery8,''), COALESCE(sealed,0), failed_ms IS NOT NULL, COALESCE(written_ms,0)"
                            " FROM media_catalog WHERE media_id=?",
                            -1, &q, NULL) != SQLITE_OK)
@@ -110,14 +110,13 @@ static void put_read(bd_catalog *cat, int64_t media_id, put_there *p)
     sqlite3_bind_int64(q, 1, media_id);
     if (sqlite3_step(q) == SQLITE_ROW) {
         p->revision = sqlite3_column_int64(q, 0);
-        p->tried = sqlite3_column_int64(q, 1);
-        p->list_missing = sqlite3_column_int64(q, 2);
-        snprintf(p->save_id, sizeof(p->save_id), "%s", (const char *)sqlite3_column_text(q, 3));
-        snprintf(p->key8, sizeof(p->key8), "%s", (const char *)sqlite3_column_text(q, 4));
-        snprintf(p->recovery8, sizeof(p->recovery8), "%s", (const char *)sqlite3_column_text(q, 5));
-        p->sealed = sqlite3_column_int(q, 6);
-        p->failed = sqlite3_column_int(q, 7);
-        p->written_ms = sqlite3_column_int64(q, 8);
+        p->list_missing = sqlite3_column_int64(q, 1);
+        snprintf(p->save_id, sizeof(p->save_id), "%s", (const char *)sqlite3_column_text(q, 2));
+        snprintf(p->key8, sizeof(p->key8), "%s", (const char *)sqlite3_column_text(q, 3));
+        snprintf(p->recovery8, sizeof(p->recovery8), "%s", (const char *)sqlite3_column_text(q, 4));
+        p->sealed = sqlite3_column_int(q, 5);
+        p->failed = sqlite3_column_int(q, 6);
+        p->written_ms = sqlite3_column_int64(q, 7);
     }
     sqlite3_finalize(q);
 }
@@ -180,16 +179,17 @@ void bd_catalog_copy_is_own(bd_catalog *cat, const char *path, int64_t revision)
     free(dir);
 }
 
-/* A copy with a number of this very line that this database did not put on
- * the drive. */
-static int used_apart(const put_there *p, const bd_dbheader *mine, const bd_dbheader *h)
+int bd_foreign_copies(bd_catalog *cat, int64_t media_id, struct bd_copy_head *out, int max)
 {
-    char id[37];
-    if (memcmp(h->line_id, mine->line_id, 16) != 0) return 0;
-    if (h->number == mine->number && memcmp(h->save_id, mine->save_id, 16) == 0) return 0;
-    int64_t n = (int64_t)h->number, put = p->revision > p->tried ? p->revision : p->tried;
-    bd_id_text(h->save_id, id);
-    return n > put || (n == p->revision && p->save_id[0] && strcmp(p->save_id, id) != 0);
+    bd_copy_head heads[BD_COPY_HEADS];
+    int n = drive_heads(cat, media_id, heads), m = 0;
+    for (int i = 0; i < n; i++) {
+        if (m == max || bd_line_holds(cat, &heads[i].h)) continue;
+        out[m++] = heads[i];
+        heads[i].path = NULL;
+    }
+    bd_copy_heads_free(heads, n);
+    return m;
 }
 
 static bd_status catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_catalog *out, int origin)
@@ -203,25 +203,27 @@ static bd_status catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_cat
     free(root);
     bd_copy_head heads[BD_COPY_HEADS];
     bd_dbheader mine;
-    put_there p;
-    int n = drive_heads(cat, media_id, heads), use = 0;
+    int n = drive_heads(cat, media_id, heads), use = 0, foreign = 0;
     if (n && bd_line_now(cat, &mine) == 0) {
-        put_read(cat, media_id, &p);
-        /* One that is not from this database is what there is to tell, also
-         * once this one has a copy of its own there: what the other holds is
-         * nowhere else. */
-        int apart = 0, newer = 0;
-        for (int i = 0; origin && i < n && !apart && !newer; i++) {
-            const bd_dbheader *h = &heads[i].h;
-            int o = bd_dbh_order(h, &mine);
-            if (o == BD_DBH_NEWER) newer = 1;
-            else if (o == BD_DBH_APART) apart = 1;
-            else apart = used_apart(&p, &mine, h);
-            if (apart || newer) use = i;
+        /* One whose save this database does not hold is what there is to
+         * tell, also once this one has a copy of its own there: what the
+         * other knows is nowhere else. */
+        for (int i = 0; i < n && !foreign; i++) {
+            if (bd_line_holds(cat, &heads[i].h) || (!origin && i)) continue;
+            /* It may be another's and yet know nothing that is not here. */
+            bd_copy_lacks lacks;
+            bd_status r = origin ? bd_catalog_copy_lacks(cat, heads[i].path, &lacks) : BD_OK;
+            if (origin && r == BD_OK && !lacks.anything) {
+                int64_t before = cat->changes;
+                if (!cat->reading && !cat->read_only && bd_line_note_held(cat, &heads[i].h) == 0) bd_catalog_noted(cat, before);
+                continue;
+            }
+            foreign = 1;
+            use = i;
+            out->newer = bd_dbh_order(&heads[i].h, &mine) == BD_DBH_NEWER;
+            out->other_copy = origin && !out->newer;
         }
-        out->other_copy = apart;
-        out->newer = newer || (!origin && bd_dbh_order(&heads[0].h, &mine) == BD_DBH_NEWER);
-        for (int i = 0; i < n; i++)
+        for (int i = 0; foreign && i < n; i++)
             for (int k = 0; k < i; k++) out->separate |= heads[i].h.number == heads[k].h.number;
     }
     if (n) {
@@ -244,8 +246,9 @@ bd_status bd_media_catalog_newest(bd_catalog *cat, int64_t media_id, bd_drive_ca
     return catalog_compare(cat, media_id, out, 0);
 }
 
-/* Before a copy is put on the drive: when one there has a number of this
- * line and is not this database's, this one goes on as a line of its own. */
+/* Before a copy is put on the drive: when one of this line is there that this
+ * database does not hold, two files go on in it, and this one goes on as a
+ * line of its own. */
 static void part_from(bd_catalog *cat, int64_t media_id)
 {
     bd_copy_head heads[BD_COPY_HEADS];
@@ -256,11 +259,11 @@ static void part_from(bd_catalog *cat, int64_t media_id)
     int n = drive_heads(cat, media_id, heads);
     int64_t theirs = 0;
     for (int i = 0; i < n; i++)
-        if (used_apart(&p, &mine, &heads[i].h)) theirs = (int64_t)heads[i].h.number;
+        if (memcmp(heads[i].h.line_id, mine.line_id, 16) == 0 && !bd_line_holds(cat, &heads[i].h)) theirs = (int64_t)heads[i].h.number;
     bd_copy_heads_free(heads, n);
     if (!theirs) return;
-    /* What the two share ends before the first number there that is not from
-     * here; what this one put on other drives after that stays its own. */
+    /* What the two are sure to share ends before the first number there that
+     * is not from here. */
     int64_t shared = theirs > (int64_t)mine.number ? (int64_t)mine.number : theirs - 1;
     if (shared > p.revision && p.revision > 0) shared = p.revision;
     int64_t before = cat->changes;
@@ -715,7 +718,9 @@ static void put_begin(bd_catalog *cat, putting *p, const bd_dbheader *h)
         /* This very save is there already (a cut before it was noted). One
          * that does not read is left, and the caller tries a new number. */
         char *dir = copies_dir(cat, p->media_id), *path = dir ? bd_path_join(dir, p->rel) : NULL;
-        if (path && bd_catalog_copy_readable(cat, path) == BD_OK) p->done = 1;
+        bd_dbheader is;
+        int own = path && bd_dbh_read(path, &is) == BD_DBH_OK && memcmp(is.save_id, h->save_id, 16) == 0;
+        if (path && own && bd_catalog_copy_readable(cat, path) == BD_OK) p->done = 1;
         else put_fails(cat, p, bd_fail(cat, BD_ERR_FORMAT, "the copy of the database on the drive did not read back right (number %lld)", (long long)h->number));
         free(path);
         free(dir);
@@ -836,8 +841,11 @@ static void put_all(bd_catalog *cat, putting *p, int n)
     }
     /* Known before one is written, so that it is known as this database's
      * own whatever is cut from here on; the freeze puts it on the disk. */
-    for (int i = 0; i < n && s == BD_OK; i++)
-        put_note(cat, "UPDATE media_catalog SET tried_revision=?2 WHERE media_id=?1", p[i].media_id, bd_catalog_revision(cat), 0, NULL);
+    if (s == BD_OK) {
+        int64_t before = cat->changes;
+        if (bd_line_note_save(cat) != 0) s = bd_fail_db(cat, "note the copy of the database");
+        bd_catalog_noted(cat, before);
+    }
     if (s == BD_OK && bd_pf_freeze(cat->pf, &rep) != BD_PF_OK) {
         s = bd_db_trouble(cat, "read the database") ? BD_ERR_DB : bd_fail(cat, BD_ERR_IO, "the database cannot be written: %s", rep.text);
         cat->copy_not_saved = 1;

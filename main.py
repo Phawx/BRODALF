@@ -29,28 +29,32 @@ def write(p,mb,flags=0,flush=True):
     k.CloseHandle(h); return r
 def volflush(l):
     h=op("\\\\.\\"+l+":",0xC0000000,0); r=k.FlushFileBuffers(h); k.CloseHandle(h); return r
-for case in ("buffered","4KB pieces small files","writethrough","uncompressed file"):
+
+INV=ctypes.c_void_p(-1).value
+def drop(p):
+    h=k.CreateFileW(p,0x80000000,7,None,3,0x20000000,None); k.CloseHandle(h) if h!=INV else print("drop",ctypes.get_last_error())
+for case in ("drop after","small, drop after","compress after","compress after, drop","nobuffering"):
     d=Drive("Cmp",fs="ntfs",mb=2000); f=d.root+"BR"; os.mkdir(f); print("==",case,"compress",comp(f,True),info(d.root))
     try:
-        for i in range(8):
-            p=f+"\\f%d"%i
-            if case=="4KB pieces small files":
-                os.mkdir(p); r="ok"
-                for j in range(3000):
-                    try: open(p+"\\%d"%j,"wb").write(rnd[j*8192:j*8192+40000])
-                    except OSError as e: r=str(e); break
-                sz=sum(size(p+"\\%d"%j) for j in range(100))/100
-            elif case=="uncompressed file":
-                open(p,"wb").close(); comp(p,False); r=write(p,300) if False else None
-                h=k.CreateFileW(p,0xC0000000,7,None,3,0,None); buf=ctypes.create_string_buffer(rnd[:4*MB]); n=W.DWORD(); k.WriteFile.argtypes=[ctypes.c_void_p,ctypes.c_void_p,W.DWORD,ctypes.c_void_p,ctypes.c_void_p]
-                r=[bool(k.WriteFile(h,buf,4*MB,ctypes.byref(n),None)) for _ in range(75)].count(True); k.FlushFileBuffers(h); k.CloseHandle(h); sz=size(p)
-            else: r=write(p,300,0x80000000 if case=="writethrough" else 0); sz=size(p)
+        for i in range(7):
+            p=f+"\\f%d"%i; r=""
+            if case.startswith("small"):
+                os.mkdir(p)
+                try:
+                    for j in range(3000): open(p+"\\%d"%j,"wb").write(rnd[j*8192:j*8192+40000])
+                except OSError as e: r=str(e)
+                a=info(d.root); t=time.time()
+                for j in os.listdir(p): drop(p+"\\"+j)
+                print("   dropping took %.2f s; before %s"%(time.time()-t,a)); sz=0
+            elif case.startswith("compress after"):
+                open(p,"wb").close(); comp(p,False); h=k.CreateFileW(p,0xC0000000,7,None,3,0,None); buf=ctypes.create_string_buffer(rnd[:2*MB]+bytes(2*MB)); n=W.DWORD(); k.WriteFile.argtypes=[ctypes.c_void_p,ctypes.c_void_p,W.DWORD,ctypes.c_void_p,ctypes.c_void_p]
+                r=[bool(k.WriteFile(h,buf,4*MB,ctypes.byref(n),None)) for _ in range(75)].count(True); k.FlushFileBuffers(h); k.CloseHandle(h); a=info(d.root); t=time.time(); c=comp(p,True); print("   compressing took %.2f s: %s; before: %s"%(time.time()-t,c,a))
+                if "drop" in case: print("   ",info(d.root)); drop(p)
+                sz=size(p)
+            elif case=="nobuffering":
+                h=k.CreateFileW(p,0xC0000000,7,None,2,0x20000000,None); base=ctypes.create_string_buffer(4*MB+4096); ad=(ctypes.addressof(base)+4095)&~4095; ctypes.memmove(ad,rnd[:4*MB],4*MB); n=W.DWORD(); k.WriteFile.argtypes=[ctypes.c_void_p,ctypes.c_void_p,W.DWORD,ctypes.c_void_p,ctypes.c_void_p]
+                r=[bool(k.WriteFile(h,ctypes.c_void_p(ad),4*MB,ctypes.byref(n),None)) for _ in range(75)].count(True); k.CloseHandle(h); sz=size(p)
+            else:
+                t=time.time(); r=write(p,300); a=info(d.root); drop(p); print("   before drop",a,"%.1f s"%(time.time()-t)); sz=size(p)
             print(i,r,"on disk %.1f MB"%(sz/1e6),info(d.root),flush=True)
-        volflush(d.root[0]); print("volume flushed",info(d.root))
-        time.sleep(10); print("10 s later",info(d.root))
-        os.remove(f+"\\f0") if case!="4KB pieces small files" else None; print("one removed",info(d.root))
-        print(ps(f"fsutil fsinfo ntfsinfo {d.root[0]}:"))
-        d.unplug(); d.plug(); print("replugged",info(d.root))
-        for i in range(8,12):
-            if case!="4KB pieces small files": print(i,write(f+"\\f%d"%i,300),info(d.root))
     finally: d.delete()

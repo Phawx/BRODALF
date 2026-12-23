@@ -900,6 +900,16 @@ bd_status bd_catalog_set_passphrase(bd_catalog *cat, const char *passphrase)
     return s;
 }
 
+bd_status bd_catalog_drop_passphrase(bd_catalog *cat)
+{
+    static const uint8_t none[BD_KEY_BLOCK];
+    if (!bd_catalog_has_passphrase(cat)) return BD_OK;
+    if (bd_catalog_encrypts_any(cat)) return bd_fail(cat, BD_ERR_INVALID, "something is encrypted with this passphrase");
+    bd_status s = store_blocks(cat, none, NULL);
+    if (s == BD_OK) bd_catalog_lock_key(cat);
+    return s;
+}
+
 bd_status bd_catalog_unlock(bd_catalog *cat, const char *passphrase)
 {
     uint8_t block[BD_KEY_BLOCK], key[32];

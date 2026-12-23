@@ -75,7 +75,7 @@ def before(text, first, then, where, name):
 # ---- 4 -----------------------------------------------------------------------------------------------
 rec = body("recover_copy")
 has(rec, "bd_catalog_copies_pick(rp.c, rp.n, secret, recovery, &t.pk)", "recover_copy", "4")
-has(rec, "bd_catalog_recover(c->path, d8)", "recover_copy", "4")
+has(rec, "bd_catalog_recover_with(c->path, d8, secret, recovery)", "recover_copy", "4")
 has(rec, "if (!c->other_line || k == t.pk.best) continue;", "recover_copy", "4")
 has(rec, "of another line of it", "recover_copy", "4")
 lacks(rec, "from another drive: version", "recover_copy", "4")
@@ -107,18 +107,9 @@ has(body("away_earlier_cb"), "bd_media_opens_with_earlier(g_cat, m->media_id, 0)
 has(body("db_copies_take_new"), "Keep both passphrases until then", "db_copies_take_new", "23")
 
 # ---- 24 ----------------------------------------------------------------------------------------------
-save = body("save_here")
-has(save, "if (s != BD_ERR_PASSPHRASE || asked) return s;", "save_here", "24")
-has(save, "Enter the passphrase to save what was done.", "save_here", "24")
-start = body("start_next_job")
-# Asked in one place, for each way a backup starts (second fix round, i9).
-has(start, "backup_needs_db_key()", "start_next_job", "24")
-has(start, "backup_ask_db_key()", "start_next_job", "24")
-has(main, "g_cat && bd_catalog_file_encrypted(g_cat) && !bd_catalog_is_unlocked(g_cat)", "backup_needs_db_key", "24")
-has(body("backup_ask_db_key"), "Enter the passphrase to back up.", "backup_ask_db_key", "24")
-at = main.find("Passphrase forgotten. BRODALF will ask")
-lock = main[max(0, at - 900):at]
-before(lock, "save_here(0)", "bd_catalog_lock_key(g_cat)", "forgetting the passphrase", "24")
+# An encrypted database is written with the key it was opened with, also once
+# the passphrase is forgotten: saving never asks for it.
+lacks(body("save_here"), "passphrase", "save_here", "24")
 
 # ---- 33 ----------------------------------------------------------------------------------------------
 has(main, " %lld copy found damaged or missing by an earlier check was not read again now.", "gui/main.c", "33") # said once (second fix round, i5)

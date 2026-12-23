@@ -4755,10 +4755,6 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"%ls: the database %ls cannot be written: %ls"), 0},
     {"%s: the disk the database %p is on is full. Free up room on it",
      N_(L"%ls: the disk the database %ls is on is full. Free up room on it."), 0},
-    {"%p is not a BRODALF catalog this version can read", N_(L"%ls was made by a newer BRODALF, or is not a BRODALF database.")},
-    {"%p is not a BRODALF catalog", N_(L"%ls is not a BRODALF database.")},
-    {"%p is damaged: it has no catalog id", N_(L"%ls is damaged: it has no database ID.")},
-    {"%p is damaged: it does not start as a BRODALF catalog does", N_(L"%ls is damaged: it does not start as a BRODALF database does.")},
     {"the drive ID on %p belongs to a different catalog", N_(L"The drive ID on %ls belongs to another database.")},
     {"%p has no drive ID file for this catalog", N_(L"%ls has no drive ID file for this database.")},
     {"%p has no BRODALF drive ID for this catalog", N_(L"%ls has no BRODALF drive ID for this database.")},
@@ -4772,9 +4768,6 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"that file is not in the catalog", N_(L"That file is not in the database.")},
     {"no such file in the catalog", N_(L"That file is not in the database.")},
     {"%p is not in the catalog", N_(L"%ls is not in the database.")},
-    {"enter the passphrase to save an encrypted catalog", N_(L"Enter the passphrase to save the encrypted database.")},
-    {"cannot upgrade catalog", N_(L"The database could not be updated for this version of BRODALF.")},
-    {"cannot copy the catalog: %e", N_(L"The database could not be copied: %ls")},
     {"scanning %p", N_(L"Scanning %ls")},
     {"contents changed but size and time did not (damage?): %p",
      N_(L"Changed although its size and time did not (damage, or a program that keeps its dates?): %ls")},
@@ -5033,8 +5026,6 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"The database on this PC could not be saved, so no copy of it went to %ls: %ls"), 0},
     {"the catalog could not be copied to the drive, so no copy of it there knows what this backup copied: %e",
      N_(L"The database could not be copied to the drive, so no copy of it there knows what this backup copied: %ls")},
-    {"the catalog could not be copied to the drive: %e", N_(L"The database could not be copied to the drive: %ls")},
-    {"the catalog could not be copied to \"%s\": %e", N_(L"The database could not be copied to %ls: %ls")},
     {"the copy on \"%s\" is recorded at a path that could lead outside its folder, so it is not read: %p",
      N_(L"The copy on %ls is recorded at a path that could lead outside its folder, so it is not read: %ls")},
     {"restored %p from the copy on \"%s\"", N_(L"Restored %ls from the copy on %ls")},
@@ -5449,55 +5440,18 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"Could not write the recovered database at %ls: %ls. The database copies on the drive are not damaged: recover to a place "
         L"with room that can be written.")},
     {"cannot create lock file %p: %e", N_(L"Could not create the lock file %ls: %ls.")},
-    {"cannot create working copy %p: %e", N_(L"Could not create the working copy %ls: %ls.")},
-    {"cannot write working copy %p: %e", N_(L"Could not write the working copy %ls: %ls.")},
     {"cannot flush %p to disk: %e", N_(L"Could not write %ls to the disk to the end: %ls.")},
     {"cannot save the database at %p: a save needs about %s free there, and only %s is: the disk is full",
      N_(L"Could not save the database at %ls: a save needs about %ls free there, and only %ls is.")},
     {"cannot save the database at %p: %e", N_(L"Could not save the database at %ls: %ls.")},
     {"cannot save %p: %e", N_(L"Could not save %ls: %ls.")},
-    {"%s: the temp folder %p is full: its disk has no room for the database's working copy. Free up room on that disk",
-     N_(L"%ls: the temp folder %ls is full: its disk has no room for the database's working copy. Free up room on that disk.")},
-    {"%s: the temp folder %p, which holds the database's working copy, cannot be written: %e",
-     N_(L"%ls: the temp folder %ls, which holds the database's working copy, cannot be written: %ls.")},
-    {"The temp folder %p has no room for the database's working copy, so it is kept in memory while it is open.",
-     N_(L"The temp folder %ls has no room for the database's working copy, so the database is kept in memory while it is open.")},
     {"cannot create lock file %p", N_(L"Could not create the lock file %ls.")},
-    {"cannot create working copy %p", N_(L"Could not create the working copy %ls.")},
     {"out of memory", N_(L"There is not enough memory.")},
     {"%p is damaged", N_(L"%ls is damaged.")},
-    {"not enough memory to open %p", N_(L"There is not enough memory to open %ls.")},
-    {"cannot write working copy %p", N_(L"Could not write the working copy %ls.")},
     {"%p is damaged: it ends early, as a file cut short does", N_(L"%ls is damaged: it ends early, as a file that was cut short does.")},
-    {"cannot read snapshot %p", N_(L"Could not read the snapshot %ls.")},
-    {"compression failed: %e", N_(L"Compressing the database failed: %ls")},
-    {"cannot write catalog", N_(L"Could not write the database.")},
-    {"cannot snapshot catalog: a change to it is still being made",
-     N_(L"Could not save the database: a change to it is still being made.")},
-    {"not enough memory to save the catalog", N_(L"There is not enough memory to save the database.")},
-    {"not enough memory to keep the database in memory", N_(L"There is not enough memory to keep the database in memory.")},
-    {"the database is busy: try again once the running job has finished",
-     N_(L"The database is busy. Try again once the running job has finished.")},
-    {"cannot tell whether %p holds this save: the disk did not answer",
-     N_(L"Could not tell whether %ls holds this save: the disk did not answer.")},
-    {"the last save is in %p alone and cannot take its name; close the catalog and open it again, which "
-     "finishes that save",
-     N_(L"The last save is only in %ls and cannot take its name. Close the database and open it again, which "
-        L"finishes that save.")},
-    {"cannot set aside %p, left by an earlier save, on a drive that needs a check: check the drive (File "
-     "Explorer: right-click it, Properties, Tools, Check), then save again",
-     N_(L"Could not set aside %ls, left by an earlier save, on a drive that needs a check. Check the drive (in "
-        L"File Explorer: right-click it, Properties, Tools, Check), then save again.")},
-    {"cannot encrypt %p: out of memory, or the system gave no random numbers",
-     N_(L"Could not encrypt %ls: there is not enough memory, or the system gave no random numbers.")},
     {"cannot flush %p to disk", N_(L"Could not write %ls out to the disk.")},
-    {"cannot set aside %p on a drive that needs a check: check the drive (File Explorer: right-click it, "
-     "Properties, Tools, Check), then save again",
-     N_(L"Could not set aside %ls on a drive that needs a check. Check the drive (in File Explorer: right-click "
-        L"it, Properties, Tools, Check), then save again.")},
     {"%p already exists", N_(L"%ls already exists.")},
     {"%p is damaged: it is empty", N_(L"%ls is damaged: it is empty.")},
-    {"%p uses a newer format this build cannot read", N_(L"%ls uses a newer format that this version of BRODALF cannot read.")},
     {"%p is encrypted; enter its passphrase", N_(L"%ls is encrypted. Enter its passphrase.")},
     {"%p has no recovery key", N_(L"%ls has no recovery key. It may be from before the recovery key was made: use the passphrase, or a "
                                   L"copy from a drive backed up since then.")},
@@ -5508,26 +5462,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"The passphrase settings in this database are not ones BRODALF writes. The file may be damaged.")},
     {"wrong recovery key for %p", N_(L"That is not the recovery key of %ls.")},
     {"wrong passphrase for %p", N_(L"That is not the passphrase of %ls.")},
-    {"%p was made by a newer BRODALF", N_(L"%ls was made by a newer BRODALF.")},
-    {"cannot give %p, a save of %p that a power cut or a crash cut short, its name back",
-     N_(L"Could not give %ls, a save of %ls that a power cut or a crash cut short, its name back.")},
-    {"The last save of this database was cut short by a power cut or a crash. The whole save was there, so "
-     "BRODALF checked it and finished it: nothing was lost.",
-     N_(L"The last save of this database was cut short by a power cut or a crash. The whole save was there, so "
-        L"BRODALF checked it and finished it: nothing was lost.")},
-    {"cannot open %p: it is not there. A save of it was cut short, by a power cut or a crash, and what that "
-     "save left, %p, is not whole (%s), so it was left as it is. Recover the database from a copy on a backup "
-     "drive.",
-     N_(L"Could not open %ls: it is not there. A save of it was cut short by a power cut or a crash, and what "
-        L"that save left, %ls, is not whole (%ls), so it was left as it is. Recover the database from a copy on a "
-        L"backup drive.")},
-    {"%p uses a newer format", N_(L"%ls uses a newer format.")},
     {"enter the passphrase to read the encrypted copy %p", N_(L"Enter the passphrase to read the encrypted copy %ls.")},
     {"the database is damaged inside (SQLite's check found: %s)", N_(L"The database is damaged inside (SQLite's check found: %ls).")},
-    {"a save of a database at %p was cut short and left %p.saving: open %p, which finishes that save, or "
-     "recover to another file",
-     N_(L"A save of a database at %ls was cut short and left %ls.saving. Open %ls, which finishes that save, or "
-        L"recover the database to another file.")},
     {"that drive is not plugged in", N_(L"That drive is not plugged in.")},
     {"the drive did not confirm that the folder %p was changed", N_(L"The drive did not confirm that the folder %ls was changed.")},
     {"the drive did not confirm that %p was written; the next check reads it",
@@ -5742,8 +5678,6 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "they are. Recover the database from the newest copy on a drive (%s)",
      N_(L"The database on this PC is damaged, so it was not copied to the drive; the copies already there stay as "
         L"they are. Recover the database from the newest copy on a drive (%ls).")},
-    {"the copy of the catalog on the drive did not read back right (revision %n)",
-     N_(L"The copy of the database on the drive did not read back right (revision %ls).")},
     {"cannot write the list of newest copies: cannot write %%p",
      N_(L"Could not write the list of newest copies on the drive: could not write %ls.")},
     {"cannot write the list of newest copies: %e", N_(L"Could not write the list of newest copies on the drive: %ls")},
@@ -5826,10 +5760,6 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "or check the drive first (File Explorer: right-click it, Properties, Tools, Check)",
      N_(L"%ls is on a drive that needs a check, so BRODALF does not write over it. Choose another name or place, "
         L"or check the drive first (in File Explorer: right-click it, Properties, Tools, Check).")},
-    {"%p has a second name (a hard link): a save would give each name a database of its own. Copy it to a file of "
-     "its own and open that one; nothing was changed",
-     N_(L"%ls has a second name (a hard link): a save would give each name a database of its own. Copy it to a file "
-        L"of its own and open that one. Nothing was changed."), 0},
     {"%p is the database or one of its own files: give the file list another name",
      N_(L"%ls is the database or one of its own files. Give the file list another name."), 0},
     {"%p is a folder: give the file list a file name", N_(L"%ls is a folder. Give the file list a file name."), 0},
@@ -5846,12 +5776,6 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"give the recovery sheet a file name", N_(L"Give the recovery sheet a file name"), 0},
     {"cannot write %p: %e", N_(L"Could not write %ls: %ls.")},
     {"cannot write %p", N_(L"Could not write %ls.")},
-    {"cannot replace %p: no permission to change it. The file is set read-only or locked against changes, or another program "
-     "holds it: allow changes to it, then try again",
-     N_(L"Could not replace %ls: no permission to change it. The file is set read-only or locked against changes, or another "
-        L"program holds it: allow changes to it, then try again.")},
-    {"cannot replace %p: %e", N_(L"Could not replace %ls: %ls.")},
-    {"cannot replace %p", N_(L"Could not replace %ls.")},
     {"cannot copy %p to %p", N_(L"Could not copy %ls to %ls.")},
     {"cannot read %p", N_(L"Could not read %ls")},
     /* A failure of the database itself: what BRODALF was doing, as the
@@ -34747,8 +34671,7 @@ static void dpi_changed(HWND hwnd, int dpi, const RECT *want)
 static void close_database(void);
 
 /* Windows is shutting down or signing out (WM_ENDSESSION). The running job
- * is stopped and waited for, so what it did is saved, and the database is
- * saved and closed, which also removes its working copy. The next start
+ * is stopped and waited for, and the database is closed. The next start
  * says which job was cut short. */
 static void end_session(void)
 {

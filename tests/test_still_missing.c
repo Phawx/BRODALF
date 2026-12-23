@@ -220,10 +220,14 @@ static void test_other_copy(void)
     REQUIRE_OK(bd_media_catalog_compare(rec, old_id, &dc), rec);
     CHECK(dc.other_copy == 0 && dc.newer == 0);
     free(dc.path);
-    /* Once it puts its own copy on New, New's newest is its own. */
+    /* Once it puts its own copy on New, New's newest is its own; the other
+     * one's copy is still told, as what it holds is nowhere else. */
     REQUIRE_OK(bd_catalog_copy_to_media(rec, new_id), rec);
-    REQUIRE_OK(bd_media_catalog_compare(rec, new_id, &dc), rec);
+    REQUIRE_OK(bd_media_catalog_newest(rec, new_id, &dc), rec);
     CHECK(dc.other_copy == 0 && dc.revision == bd_catalog_revision(rec));
+    free(dc.path);
+    REQUIRE_OK(bd_media_catalog_compare(rec, new_id, &dc), rec);
+    CHECK(dc.other_copy == 1 && dc.revision == new_rev);
     free(dc.path);
     bd_catalog_close(rec);
 

@@ -285,8 +285,8 @@ if want("31"):
         bad("31: a command that only reads removed the test files")
     expect(0, "31: the next command removes them", "check", db, "One", any_="that a drive test cut short left on the drive",
            no_out="test files:")
-    expect(4, "31: nothing is backed up to it until then", "backup", db, "One", any_="waits to be read back")
-    expect(0, "31: read back what was written", "drive-test", db, "One", "read")
+    expect(2, "31: nothing is backed up to it until then", "backup", db, "One", any_="waits to be read back")
+    expect(2, "31: read back what was written", "drive-test", db, "One", "read", out="Not a full test")
     if test_files(ds["One"]):
         bad("31: the test files are still there")
     expect(0, "31: 1 MB kept free", "option", db, "reserve_mb", "1")

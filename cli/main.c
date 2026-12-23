@@ -1499,6 +1499,7 @@ static void cancel_cat(void)
 }
 
 /* Close the catalog, once Ctrl+C no longer reaches it. */
+static int g_first_pass; /* the first passphrase was set, for what this command is to encrypt */
 static int g_read_failed; /* a list of the database could not be read to its end: whatever the command says, exit 1 */
 
 static void close_cat(bd_catalog *cat)
@@ -1510,6 +1511,9 @@ static void close_cat(bd_catalog *cat)
         bd_applog("%s", unread);
     }
     if (cat == g_cat) set_cat(NULL);
+    /* What the first passphrase was set for was refused: it goes too, as
+     * nothing was changed. */
+    if (g_first_pass && !bd_catalog_encrypts_any(cat)) bd_catalog_drop_passphrase(cat);
     bd_catalog_close(cat);
 }
 
@@ -11096,7 +11100,7 @@ static int only_reads(const char *cmd, int argc, char **argv, int npos)
  * in on their own. */
 static int looks_at_copies(const char *cmd)
 {
-    static const char *const those[] = {"changed", "export", "largest", "old-versions", "places", "preview", "search", "stars", "tree", "versions"};
+    static const char *const those[] = {"changed", "drive-lost", "export", "largest", "old-versions", "places", "preview", "search", "stars", "tree", "versions"};
     for (size_t i = 0; i < sizeof(those) / sizeof(those[0]); i++)
         if (strcmp(cmd, those[i]) == 0) return 1;
     return 0;
@@ -11507,7 +11511,7 @@ static int run(int argc, char **argv)
      * another disk) changes what counts, and a command that only looks keeps
      * nothing of it for the next: each looks itself. What there is to say of
      * the drives, status and drives say. */
-    if (reading && looks_at_copies(cmd)) {
+    if (looks_at_copies(cmd)) {
         plug_roots r;
         memset(&r, 0, sizeof(r));
         plug_gather(cat, &r);
@@ -12269,7 +12273,7 @@ static int run(int argc, char **argv)
             bd_status s = bd_catalog_set_passphrase(cat, pass);
             memset(pass, 0, sizeof(pass));
             if (s != BD_OK) return fail(cat, s, "cannot set passphrase");
-            g_suggest_key = 1;
+            g_suggest_key = g_first_pass = 1;
         } else if (encrypt && ensure_unlocked(cat) != 0) {
             close_cat(cat);
             return 1;
@@ -13781,7 +13785,7 @@ static int run(int argc, char **argv)
             bd_status ps = bd_catalog_set_passphrase(cat, pass);
             memset(pass, 0, sizeof(pass));
             if (ps != BD_OK) return fail(cat, ps, "cannot set passphrase");
-            g_suggest_key = 1;
+            g_suggest_key = g_first_pass = 1;
         }
         bd_status s = star ? bd_star_set(cat, source_id, rel, on) : bd_encrypt_path_set(cat, source_id, rel, on);
         if (s == BD_ERR_NOT_FOUND && rel[0]) return refuse_no_such_path(cat, rel, pos[0]);
@@ -13943,7 +13947,7 @@ static int run(int argc, char **argv)
             bd_status ps = bd_catalog_set_passphrase(cat, pass);
             memset(pass, 0, sizeof(pass));
             if (ps != BD_OK) return fail(cat, ps, "cannot set passphrase");
-            g_suggest_key = 1;
+            g_suggest_key = g_first_pass = 1;
         } else if (encrypt && ensure_unlocked(cat) != 0) {
             close_cat(cat);
             return 1;

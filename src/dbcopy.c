@@ -207,17 +207,15 @@ static bd_status catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_cat
     int n = drive_heads(cat, media_id, heads), use = 0;
     if (n && bd_line_now(cat, &mine) == 0) {
         put_read(cat, media_id, &p);
-        /* One that is not from this database is what there is to tell, until
-         * this one put a copy of its own on the drive after it. */
+        /* One that is not from this database is what there is to tell, also
+         * once this one has a copy of its own there: what the other holds is
+         * nowhere else. */
         int apart = 0, newer = 0;
-        int64_t own_ms = 0;
-        for (int i = 0; i < n; i++)
-            if (memcmp(heads[i].h.line_id, mine.line_id, 16) == 0 && !used_apart(&p, &mine, &heads[i].h)) own_ms = heads[i].h.saved_ms;
         for (int i = 0; origin && i < n && !apart && !newer; i++) {
             const bd_dbheader *h = &heads[i].h;
             int o = bd_dbh_order(h, &mine);
             if (o == BD_DBH_NEWER) newer = 1;
-            else if (o == BD_DBH_APART) apart = !own_ms || h->saved_ms > own_ms;
+            else if (o == BD_DBH_APART) apart = 1;
             else apart = used_apart(&p, &mine, h);
             if (apart || newer) use = i;
         }

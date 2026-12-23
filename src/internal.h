@@ -97,7 +97,7 @@ struct bd_catalog {
 int bd_commit_bookkeeping(bd_catalog *cat, int64_t total);
 
 /* Step q to its next row: 1 there is one; 0 none is left, or the database
- * could not be read on (its working copy damaged, a disk that is full or
+ * could not be read on (its file damaged, a disk that is full or
  * gives errors, out of memory). That is no end of the list: it is counted
  * in cat->reads_failed, so what went through a list with bd_row can tell
  * (bd_rows_ok), and the program at the end of anything (bd_catalog_read_failed). */

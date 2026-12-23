@@ -567,15 +567,6 @@ msgstr ""
 "%ls: Der Datenträger mit der Datenbank %ls ist voll. Schaffen Sie dort Platz."
 
 #, c-format
-msgid "%ls was made by a newer BRODALF, or is not a BRODALF database."
-msgstr ""
-"%ls wurde von einem neueren BRODALF erstellt oder ist keine BRODALF-Datenbank."
-
-#, c-format
-msgid "%ls is damaged: it has no database ID."
-msgstr "%ls ist beschädigt: Es fehlt die Datenbankkennung."
-
-#, c-format
 msgid "The drive ID on %ls belongs to another database."
 msgstr "Die Laufwerkskennung auf %ls gehört zu einer anderen Datenbank."
 
@@ -617,14 +608,6 @@ msgstr "Diese Datei ist nicht in der Datenbank."
 #, c-format
 msgid "%ls is not in the database."
 msgstr "%ls ist nicht in der Datenbank."
-
-msgid "Enter the passphrase to save the encrypted database."
-msgstr ""
-"Geben Sie die Passphrase ein, um die verschlüsselte Datenbank zu speichern."
-
-msgid "The database could not be updated for this version of BRODALF."
-msgstr ""
-"Die Datenbank konnte nicht für diese Version von BRODALF aktualisiert werden."
 
 #, c-format
 msgid "Scanning %ls"
@@ -1257,14 +1240,6 @@ msgid ""
 "The database could not be copied to the drive, so no copy of it there knows what this backup copied: %ls"
 msgstr ""
 "Die Datenbank konnte nicht auf das Laufwerk kopiert werden, daher weiß keine Kopie dort, was diese Sicherung kopiert hat: %ls"
-
-#, c-format
-msgid "The database could not be copied to the drive: %ls"
-msgstr "Die Datenbank konnte nicht auf das Laufwerk kopiert werden: %ls"
-
-#, c-format
-msgid "The database could not be copied to %ls: %ls"
-msgstr "Die Datenbank konnte nicht auf %ls kopiert werden: %ls"
 
 #, c-format
 msgid ""
@@ -2178,14 +2153,6 @@ msgid "Could not create the lock file %ls: %ls."
 msgstr "Die Sperrdatei %ls konnte nicht angelegt werden: %ls."
 
 #, c-format
-msgid "Could not create the working copy %ls: %ls."
-msgstr "Die Arbeitskopie %ls konnte nicht angelegt werden: %ls."
-
-#, c-format
-msgid "Could not write the working copy %ls: %ls."
-msgstr "Die Arbeitskopie %ls konnte nicht geschrieben werden: %ls."
-
-#, c-format
 msgid "Could not write %ls to the disk to the end: %ls."
 msgstr ""
 "%ls konnte nicht vollständig auf den Datenträger geschrieben werden: %ls."
@@ -2205,30 +2172,8 @@ msgid "Could not save %ls: %ls."
 msgstr "%ls konnte nicht gespeichert werden: %ls."
 
 #, c-format
-msgid ""
-"%ls: the temp folder %ls is full: its disk has no room for the database's working copy. Free up room on that disk."
-msgstr ""
-"%ls: Der temporäre Ordner %ls ist voll: Sein Datenträger hat keinen Platz für die Arbeitskopie der Datenbank. Schaffen Sie Platz auf diesem Datenträger."
-
-#, c-format
-msgid ""
-"%ls: the temp folder %ls, which holds the database's working copy, cannot be written: %ls."
-msgstr ""
-"%ls: In den temporären Ordner %ls, der die Arbeitskopie der Datenbank enthält, kann nicht geschrieben werden: %ls."
-
-#, c-format
-msgid ""
-"The temp folder %ls has no room for the database's working copy, so the database is kept in memory while it is open."
-msgstr ""
-"Der temporäre Ordner %ls hat keinen Platz für die Arbeitskopie der Datenbank, daher wird die Datenbank im Arbeitsspeicher gehalten, solange sie geöffnet ist."
-
-#, c-format
 msgid "Could not create the lock file %ls."
 msgstr "Die Sperrdatei %ls konnte nicht angelegt werden."
-
-#, c-format
-msgid "Could not create the working copy %ls."
-msgstr "Die Arbeitskopie %ls konnte nicht angelegt werden."
 
 msgid "There is not enough memory."
 msgstr "Der Arbeitsspeicher reicht nicht aus."
@@ -2238,76 +2183,13 @@ msgid "%ls is damaged."
 msgstr "%ls ist beschädigt."
 
 #, c-format
-msgid "There is not enough memory to open %ls."
-msgstr "Der Arbeitsspeicher reicht nicht aus, um %ls zu öffnen."
-
-#, c-format
-msgid "Could not write the working copy %ls."
-msgstr "Die Arbeitskopie %ls konnte nicht geschrieben werden."
-
-#, c-format
 msgid "%ls is damaged: it ends early, as a file that was cut short does."
 msgstr ""
 "%ls ist beschädigt: Die Datei endet zu früh, wie eine abgeschnittene Datei."
 
 #, c-format
-msgid "Could not read the snapshot %ls."
-msgstr "Die Momentaufnahme %ls konnte nicht gelesen werden."
-
-#, c-format
-msgid "Compressing the database failed: %ls"
-msgstr "Das Komprimieren der Datenbank ist fehlgeschlagen: %ls"
-
-msgid "Could not write the database."
-msgstr "Die Datenbank konnte nicht geschrieben werden."
-
-msgid "Could not save the database: a change to it is still being made."
-msgstr ""
-"Die Datenbank konnte nicht gespeichert werden: Eine Änderung daran läuft noch."
-
-msgid "There is not enough memory to save the database."
-msgstr "Der Arbeitsspeicher reicht nicht aus, um die Datenbank zu speichern."
-
-msgid "There is not enough memory to keep the database in memory."
-msgstr ""
-"Der Arbeitsspeicher reicht nicht aus, um die Datenbank im Speicher zu halten."
-
-msgid "The database is busy. Try again once the running job has finished."
-msgstr ""
-"Die Datenbank ist beschäftigt. Versuchen Sie es erneut, wenn der laufende Auftrag fertig ist."
-
-#, c-format
-msgid "Could not tell whether %ls holds this save: the disk did not answer."
-msgstr ""
-"Es ließ sich nicht feststellen, ob %ls diese Speicherung enthält: Der Datenträger hat nicht geantwortet."
-
-#, c-format
-msgid ""
-"The last save is only in %ls and cannot take its name. Close the database and open it again, which finishes that save."
-msgstr ""
-"Die letzte Speicherung liegt nur in %ls und kann ihren Namen nicht übernehmen. Schließen Sie die Datenbank und öffnen Sie sie erneut; das schließt diese Speicherung ab."
-
-#, c-format
-msgid ""
-"Could not set aside %ls, left by an earlier save, on a drive that needs a check. Check the drive (in File Explorer: right-click it, Properties, Tools, Check), then save again."
-msgstr ""
-"%ls, von einer früheren Speicherung übrig, konnte auf einem Laufwerk, das geprüft werden muss, nicht beiseitegelegt werden. Prüfen Sie das Laufwerk (im Datei-Explorer: Rechtsklick darauf, Eigenschaften, Tools, Prüfen) und speichern Sie dann erneut."
-
-#, c-format
-msgid ""
-"Could not encrypt %ls: there is not enough memory, or the system gave no random numbers."
-msgstr ""
-"%ls konnte nicht verschlüsselt werden: Der Arbeitsspeicher reicht nicht aus, oder das System hat keine Zufallszahlen geliefert."
-
-#, c-format
 msgid "Could not write %ls out to the disk."
 msgstr "%ls konnte nicht auf den Datenträger geschrieben werden."
-
-#, c-format
-msgid ""
-"Could not set aside %ls on a drive that needs a check. Check the drive (in File Explorer: right-click it, Properties, Tools, Check), then save again."
-msgstr ""
-"%ls konnte auf einem Laufwerk, das geprüft werden muss, nicht beiseitegelegt werden. Prüfen Sie das Laufwerk (im Datei-Explorer: Rechtsklick darauf, Eigenschaften, Tools, Prüfen) und speichern Sie dann erneut."
 
 #, c-format
 msgid "%ls already exists."
@@ -2316,11 +2198,6 @@ msgstr "%ls existiert bereits."
 #, c-format
 msgid "%ls is damaged: it is empty."
 msgstr "%ls ist beschädigt: Die Datei ist leer."
-
-#, c-format
-msgid "%ls uses a newer format that this version of BRODALF cannot read."
-msgstr ""
-"%ls verwendet ein neueres Format, das diese BRODALF-Version nicht lesen kann."
 
 #, c-format
 msgid "%ls is encrypted. Enter its passphrase."
@@ -2356,31 +2233,6 @@ msgid "That is not the passphrase of %ls."
 msgstr "Das ist nicht die Passphrase von %ls."
 
 #, c-format
-msgid "%ls was made by a newer BRODALF."
-msgstr "%ls wurde mit einer neueren BRODALF-Version erstellt."
-
-#, c-format
-msgid ""
-"Could not give %ls, a save of %ls that a power cut or a crash cut short, its name back."
-msgstr ""
-"%ls, eine durch einen Stromausfall oder Absturz abgebrochene Speicherung von %ls, konnte ihren Namen nicht zurückbekommen."
-
-msgid ""
-"The last save of this database was cut short by a power cut or a crash. The whole save was there, so BRODALF checked it and finished it: nothing was lost."
-msgstr ""
-"Die letzte Speicherung dieser Datenbank wurde durch einen Stromausfall oder Absturz abgebrochen. Die ganze Speicherung war vorhanden, daher hat BRODALF sie geprüft und abgeschlossen: Nichts ging verloren."
-
-#, c-format
-msgid ""
-"Could not open %ls: it is not there. A save of it was cut short by a power cut or a crash, and what that save left, %ls, is not whole (%ls), so it was left as it is. Recover the database from a copy on a backup drive."
-msgstr ""
-"%ls konnte nicht geöffnet werden: Die Datei ist nicht da. Eine Speicherung davon wurde durch einen Stromausfall oder Absturz abgebrochen, und was sie hinterlassen hat, %ls, ist nicht vollständig (%ls), daher blieb es unverändert. Holen Sie die Datenbank aus einer Kopie auf einem Sicherungslaufwerk zurück."
-
-#, c-format
-msgid "%ls uses a newer format."
-msgstr "%ls verwendet ein neueres Format."
-
-#, c-format
 msgid "Enter the passphrase to read the encrypted copy %ls."
 msgstr ""
 "Geben Sie die Passphrase ein, um die verschlüsselte Kopie %ls zu lesen."
@@ -2389,12 +2241,6 @@ msgstr ""
 msgid "The database is damaged inside (SQLite's check found: %ls)."
 msgstr ""
 "Die Datenbank ist im Inneren beschädigt (die Prüfung von SQLite fand: %ls)."
-
-#, c-format
-msgid ""
-"A save of a database at %ls was cut short and left %ls.saving. Open %ls, which finishes that save, or recover the database to another file."
-msgstr ""
-"Eine Speicherung einer Datenbank unter %ls wurde abgebrochen und hat %ls.saving hinterlassen. Öffnen Sie %ls, was diese Speicherung abschließt, oder holen Sie die Datenbank in eine andere Datei zurück."
 
 msgid "That drive is not plugged in."
 msgstr "Dieses Laufwerk ist nicht angeschlossen."
@@ -2852,12 +2698,6 @@ msgstr ""
 
 #, c-format
 msgid ""
-"The copy of the database on the drive did not read back right (revision %ls)."
-msgstr ""
-"Die Kopie der Datenbank auf dem Laufwerk ließ sich nicht fehlerfrei zurücklesen (Version %ls)."
-
-#, c-format
-msgid ""
 "Could not write the list of newest copies on the drive: could not write %ls."
 msgstr ""
 "Die Liste der neuesten Kopien konnte nicht auf das Laufwerk geschrieben werden: %ls konnte nicht geschrieben werden."
@@ -3035,12 +2875,6 @@ msgstr ""
 
 #, c-format
 msgid ""
-"%ls has a second name (a hard link): a save would give each name a database of its own. Copy it to a file of its own and open that one. Nothing was changed."
-msgstr ""
-"%ls hat einen zweiten Namen (einen festen Link): Beim Speichern bekäme jeder Name eine eigene Datenbank. Kopieren Sie sie in eine eigene Datei und öffnen Sie diese. Nichts wurde geändert."
-
-#, c-format
-msgid ""
 "%ls is the database or one of its own files. Give the file list another name."
 msgstr ""
 "%ls ist die Datenbank oder eine ihrer eigenen Dateien. Geben Sie der Dateiliste einen anderen Namen."
@@ -3089,20 +2923,6 @@ msgstr "%ls konnte nicht geschrieben werden: %ls."
 #, c-format
 msgid "Could not write %ls."
 msgstr "%ls konnte nicht geschrieben werden."
-
-#, c-format
-msgid ""
-"Could not replace %ls: no permission to change it. The file is set read-only or locked against changes, or another program holds it: allow changes to it, then try again."
-msgstr ""
-"%ls konnte nicht ersetzt werden: keine Berechtigung, die Datei zu ändern. Sie ist schreibgeschützt oder gegen Änderungen gesperrt, oder ein anderes Programm hält sie geöffnet: Erlauben Sie Änderungen daran und versuchen Sie es dann erneut."
-
-#, c-format
-msgid "Could not replace %ls: %ls."
-msgstr "%ls konnte nicht ersetzt werden: %ls."
-
-#, c-format
-msgid "Could not replace %ls."
-msgstr "%ls konnte nicht ersetzt werden."
 
 #, c-format
 msgid "Could not copy %ls to %ls."
@@ -16298,3 +16118,153 @@ msgstr "Auch die Namen der Dateien und Ordner dort verbergen"
 
 msgid "Add it"
 msgstr "Hinzufügen"
+
+#~ msgid "%ls was made by a newer BRODALF, or is not a BRODALF database."
+#~ msgstr ""
+#~ "%ls wurde von einem neueren BRODALF erstellt oder ist keine BRODALF-Datenbank."
+
+#~ msgid "%ls is damaged: it has no database ID."
+#~ msgstr "%ls ist beschädigt: Es fehlt die Datenbankkennung."
+
+#~ msgid "Enter the passphrase to save the encrypted database."
+#~ msgstr ""
+#~ "Geben Sie die Passphrase ein, um die verschlüsselte Datenbank zu speichern."
+
+#~ msgid "The database could not be updated for this version of BRODALF."
+#~ msgstr ""
+#~ "Die Datenbank konnte nicht für diese Version von BRODALF aktualisiert werden."
+
+#~ msgid "The database could not be copied to the drive: %ls"
+#~ msgstr "Die Datenbank konnte nicht auf das Laufwerk kopiert werden: %ls"
+
+#~ msgid "The database could not be copied to %ls: %ls"
+#~ msgstr "Die Datenbank konnte nicht auf %ls kopiert werden: %ls"
+
+#~ msgid "Could not create the working copy %ls: %ls."
+#~ msgstr "Die Arbeitskopie %ls konnte nicht angelegt werden: %ls."
+
+#~ msgid "Could not write the working copy %ls: %ls."
+#~ msgstr "Die Arbeitskopie %ls konnte nicht geschrieben werden: %ls."
+
+#~ msgid ""
+#~ "%ls: the temp folder %ls is full: its disk has no room for the database's working copy. Free up room on that disk."
+#~ msgstr ""
+#~ "%ls: Der temporäre Ordner %ls ist voll: Sein Datenträger hat keinen Platz für die Arbeitskopie der Datenbank. Schaffen Sie Platz auf diesem Datenträger."
+
+#~ msgid ""
+#~ "%ls: the temp folder %ls, which holds the database's working copy, cannot be written: %ls."
+#~ msgstr ""
+#~ "%ls: In den temporären Ordner %ls, der die Arbeitskopie der Datenbank enthält, kann nicht geschrieben werden: %ls."
+
+#~ msgid ""
+#~ "The temp folder %ls has no room for the database's working copy, so the database is kept in memory while it is open."
+#~ msgstr ""
+#~ "Der temporäre Ordner %ls hat keinen Platz für die Arbeitskopie der Datenbank, daher wird die Datenbank im Arbeitsspeicher gehalten, solange sie geöffnet ist."
+
+#~ msgid "Could not create the working copy %ls."
+#~ msgstr "Die Arbeitskopie %ls konnte nicht angelegt werden."
+
+#~ msgid "There is not enough memory to open %ls."
+#~ msgstr "Der Arbeitsspeicher reicht nicht aus, um %ls zu öffnen."
+
+#~ msgid "Could not write the working copy %ls."
+#~ msgstr "Die Arbeitskopie %ls konnte nicht geschrieben werden."
+
+#~ msgid "Could not read the snapshot %ls."
+#~ msgstr "Die Momentaufnahme %ls konnte nicht gelesen werden."
+
+#~ msgid "Compressing the database failed: %ls"
+#~ msgstr "Das Komprimieren der Datenbank ist fehlgeschlagen: %ls"
+
+#~ msgid "Could not write the database."
+#~ msgstr "Die Datenbank konnte nicht geschrieben werden."
+
+#~ msgid "Could not save the database: a change to it is still being made."
+#~ msgstr ""
+#~ "Die Datenbank konnte nicht gespeichert werden: Eine Änderung daran läuft noch."
+
+#~ msgid "There is not enough memory to save the database."
+#~ msgstr "Der Arbeitsspeicher reicht nicht aus, um die Datenbank zu speichern."
+
+#~ msgid "There is not enough memory to keep the database in memory."
+#~ msgstr ""
+#~ "Der Arbeitsspeicher reicht nicht aus, um die Datenbank im Speicher zu halten."
+
+#~ msgid "The database is busy. Try again once the running job has finished."
+#~ msgstr ""
+#~ "Die Datenbank ist beschäftigt. Versuchen Sie es erneut, wenn der laufende Auftrag fertig ist."
+
+#~ msgid "Could not tell whether %ls holds this save: the disk did not answer."
+#~ msgstr ""
+#~ "Es ließ sich nicht feststellen, ob %ls diese Speicherung enthält: Der Datenträger hat nicht geantwortet."
+
+#~ msgid ""
+#~ "The last save is only in %ls and cannot take its name. Close the database and open it again, which finishes that save."
+#~ msgstr ""
+#~ "Die letzte Speicherung liegt nur in %ls und kann ihren Namen nicht übernehmen. Schließen Sie die Datenbank und öffnen Sie sie erneut; das schließt diese Speicherung ab."
+
+#~ msgid ""
+#~ "Could not set aside %ls, left by an earlier save, on a drive that needs a check. Check the drive (in File Explorer: right-click it, Properties, Tools, Check), then save again."
+#~ msgstr ""
+#~ "%ls, von einer früheren Speicherung übrig, konnte auf einem Laufwerk, das geprüft werden muss, nicht beiseitegelegt werden. Prüfen Sie das Laufwerk (im Datei-Explorer: Rechtsklick darauf, Eigenschaften, Tools, Prüfen) und speichern Sie dann erneut."
+
+#~ msgid ""
+#~ "Could not encrypt %ls: there is not enough memory, or the system gave no random numbers."
+#~ msgstr ""
+#~ "%ls konnte nicht verschlüsselt werden: Der Arbeitsspeicher reicht nicht aus, oder das System hat keine Zufallszahlen geliefert."
+
+#~ msgid ""
+#~ "Could not set aside %ls on a drive that needs a check. Check the drive (in File Explorer: right-click it, Properties, Tools, Check), then save again."
+#~ msgstr ""
+#~ "%ls konnte auf einem Laufwerk, das geprüft werden muss, nicht beiseitegelegt werden. Prüfen Sie das Laufwerk (im Datei-Explorer: Rechtsklick darauf, Eigenschaften, Tools, Prüfen) und speichern Sie dann erneut."
+
+#~ msgid "%ls uses a newer format that this version of BRODALF cannot read."
+#~ msgstr ""
+#~ "%ls verwendet ein neueres Format, das diese BRODALF-Version nicht lesen kann."
+
+#~ msgid "%ls was made by a newer BRODALF."
+#~ msgstr "%ls wurde mit einer neueren BRODALF-Version erstellt."
+
+#~ msgid ""
+#~ "Could not give %ls, a save of %ls that a power cut or a crash cut short, its name back."
+#~ msgstr ""
+#~ "%ls, eine durch einen Stromausfall oder Absturz abgebrochene Speicherung von %ls, konnte ihren Namen nicht zurückbekommen."
+
+#~ msgid ""
+#~ "The last save of this database was cut short by a power cut or a crash. The whole save was there, so BRODALF checked it and finished it: nothing was lost."
+#~ msgstr ""
+#~ "Die letzte Speicherung dieser Datenbank wurde durch einen Stromausfall oder Absturz abgebrochen. Die ganze Speicherung war vorhanden, daher hat BRODALF sie geprüft und abgeschlossen: Nichts ging verloren."
+
+#~ msgid ""
+#~ "Could not open %ls: it is not there. A save of it was cut short by a power cut or a crash, and what that save left, %ls, is not whole (%ls), so it was left as it is. Recover the database from a copy on a backup drive."
+#~ msgstr ""
+#~ "%ls konnte nicht geöffnet werden: Die Datei ist nicht da. Eine Speicherung davon wurde durch einen Stromausfall oder Absturz abgebrochen, und was sie hinterlassen hat, %ls, ist nicht vollständig (%ls), daher blieb es unverändert. Holen Sie die Datenbank aus einer Kopie auf einem Sicherungslaufwerk zurück."
+
+#~ msgid "%ls uses a newer format."
+#~ msgstr "%ls verwendet ein neueres Format."
+
+#~ msgid ""
+#~ "A save of a database at %ls was cut short and left %ls.saving. Open %ls, which finishes that save, or recover the database to another file."
+#~ msgstr ""
+#~ "Eine Speicherung einer Datenbank unter %ls wurde abgebrochen und hat %ls.saving hinterlassen. Öffnen Sie %ls, was diese Speicherung abschließt, oder holen Sie die Datenbank in eine andere Datei zurück."
+
+#~ msgid ""
+#~ "The copy of the database on the drive did not read back right (revision %ls)."
+#~ msgstr ""
+#~ "Die Kopie der Datenbank auf dem Laufwerk ließ sich nicht fehlerfrei zurücklesen (Version %ls)."
+
+#~ msgid ""
+#~ "%ls has a second name (a hard link): a save would give each name a database of its own. Copy it to a file of its own and open that one. Nothing was changed."
+#~ msgstr ""
+#~ "%ls hat einen zweiten Namen (einen festen Link): Beim Speichern bekäme jeder Name eine eigene Datenbank. Kopieren Sie sie in eine eigene Datei und öffnen Sie diese. Nichts wurde geändert."
+
+#~ msgid ""
+#~ "Could not replace %ls: no permission to change it. The file is set read-only or locked against changes, or another program holds it: allow changes to it, then try again."
+#~ msgstr ""
+#~ "%ls konnte nicht ersetzt werden: keine Berechtigung, die Datei zu ändern. Sie ist schreibgeschützt oder gegen Änderungen gesperrt, oder ein anderes Programm hält sie geöffnet: Erlauben Sie Änderungen daran und versuchen Sie es dann erneut."
+
+#~ msgid "Could not replace %ls: %ls."
+#~ msgstr "%ls konnte nicht ersetzt werden: %ls."
+
+#~ msgid "Could not replace %ls."
+#~ msgstr "%ls konnte nicht ersetzt werden."

@@ -2373,7 +2373,7 @@ typedef struct {
     int64_t files_read, prog_bytes, ahead_files, ahead_bytes;
 } batch_before;
 
-/* Wait for the database to take writes again (the disk its working copy is
+/* Wait for the database to take writes again (the disk it is
  * on was full), up to half a minute: 1 once it does, 0 not, or the job was
  * stopped. */
 int bd_test_db_wait_ms = 30000;

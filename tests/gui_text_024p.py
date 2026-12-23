@@ -124,7 +124,7 @@ for m in ("%ls%ls file in %ls is no longer backed up (its backup root is stopped
 
 # U208: the window app's new key's sheet removes this database's leftover
 # sheets under other names too, and says a leftover in a root in its words.
-has(main, "if (saved == KEYS_SAVED) bd_recovery_sheet_tidy(g_cat, p8); /* U208 */", "the new key's sheet", "U208")
+has(main, "bd_recovery_sheet_tidy(g_cat, p8); /* U208 */", "the new key's sheet", "U208")
 has(main, '{"%p is a recovery sheet that a write cut short left under a temporary name', "g_core_lines", "U208")
 translated("%ls is a recovery sheet that a write cut short left under a temporary name. It may hold a recovery key, so it "
            "is not backed up. Making the recovery sheet again removes it when it holds the same key; otherwise delete it "

@@ -506,14 +506,6 @@ msgid "%ls: the disk the database %ls is on is full. Free up room on it."
 msgstr ""
 
 #, c-format
-msgid "%ls was made by a newer BRODALF, or is not a BRODALF database."
-msgstr ""
-
-#, c-format
-msgid "%ls is damaged: it has no database ID."
-msgstr ""
-
-#, c-format
 msgid "The drive ID on %ls belongs to another database."
 msgstr ""
 
@@ -553,12 +545,6 @@ msgstr ""
 
 #, c-format
 msgid "%ls is not in the database."
-msgstr ""
-
-msgid "Enter the passphrase to save the encrypted database."
-msgstr ""
-
-msgid "The database could not be updated for this version of BRODALF."
 msgstr ""
 
 #, c-format
@@ -1103,14 +1089,6 @@ msgstr ""
 #, c-format
 msgid ""
 "The database could not be copied to the drive, so no copy of it there knows what this backup copied: %ls"
-msgstr ""
-
-#, c-format
-msgid "The database could not be copied to the drive: %ls"
-msgstr ""
-
-#, c-format
-msgid "The database could not be copied to %ls: %ls"
 msgstr ""
 
 #, c-format
@@ -1882,14 +1860,6 @@ msgid "Could not create the lock file %ls: %ls."
 msgstr ""
 
 #, c-format
-msgid "Could not create the working copy %ls: %ls."
-msgstr ""
-
-#, c-format
-msgid "Could not write the working copy %ls: %ls."
-msgstr ""
-
-#, c-format
 msgid "Could not write %ls to the disk to the end: %ls."
 msgstr ""
 
@@ -1907,26 +1877,7 @@ msgid "Could not save %ls: %ls."
 msgstr ""
 
 #, c-format
-msgid ""
-"%ls: the temp folder %ls is full: its disk has no room for the database's working copy. Free up room on that disk."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls: the temp folder %ls, which holds the database's working copy, cannot be written: %ls."
-msgstr ""
-
-#, c-format
-msgid ""
-"The temp folder %ls has no room for the database's working copy, so the database is kept in memory while it is open."
-msgstr ""
-
-#, c-format
 msgid "Could not create the lock file %ls."
-msgstr ""
-
-#, c-format
-msgid "Could not create the working copy %ls."
 msgstr ""
 
 msgid "There is not enough memory."
@@ -1937,66 +1888,11 @@ msgid "%ls is damaged."
 msgstr ""
 
 #, c-format
-msgid "There is not enough memory to open %ls."
-msgstr ""
-
-#, c-format
-msgid "Could not write the working copy %ls."
-msgstr ""
-
-#, c-format
 msgid "%ls is damaged: it ends early, as a file that was cut short does."
 msgstr ""
 
 #, c-format
-msgid "Could not read the snapshot %ls."
-msgstr ""
-
-#, c-format
-msgid "Compressing the database failed: %ls"
-msgstr ""
-
-msgid "Could not write the database."
-msgstr ""
-
-msgid "Could not save the database: a change to it is still being made."
-msgstr ""
-
-msgid "There is not enough memory to save the database."
-msgstr ""
-
-msgid "There is not enough memory to keep the database in memory."
-msgstr ""
-
-msgid "The database is busy. Try again once the running job has finished."
-msgstr ""
-
-#, c-format
-msgid "Could not tell whether %ls holds this save: the disk did not answer."
-msgstr ""
-
-#, c-format
-msgid ""
-"The last save is only in %ls and cannot take its name. Close the database and open it again, which finishes that save."
-msgstr ""
-
-#, c-format
-msgid ""
-"Could not set aside %ls, left by an earlier save, on a drive that needs a check. Check the drive (in File Explorer: right-click it, Properties, Tools, Check), then save again."
-msgstr ""
-
-#, c-format
-msgid ""
-"Could not encrypt %ls: there is not enough memory, or the system gave no random numbers."
-msgstr ""
-
-#, c-format
 msgid "Could not write %ls out to the disk."
-msgstr ""
-
-#, c-format
-msgid ""
-"Could not set aside %ls on a drive that needs a check. Check the drive (in File Explorer: right-click it, Properties, Tools, Check), then save again."
 msgstr ""
 
 #, c-format
@@ -2005,10 +1901,6 @@ msgstr ""
 
 #, c-format
 msgid "%ls is damaged: it is empty."
-msgstr ""
-
-#, c-format
-msgid "%ls uses a newer format that this version of BRODALF cannot read."
 msgstr ""
 
 #, c-format
@@ -2041,38 +1933,11 @@ msgid "That is not the passphrase of %ls."
 msgstr ""
 
 #, c-format
-msgid "%ls was made by a newer BRODALF."
-msgstr ""
-
-#, c-format
-msgid ""
-"Could not give %ls, a save of %ls that a power cut or a crash cut short, its name back."
-msgstr ""
-
-msgid ""
-"The last save of this database was cut short by a power cut or a crash. The whole save was there, so BRODALF checked it and finished it: nothing was lost."
-msgstr ""
-
-#, c-format
-msgid ""
-"Could not open %ls: it is not there. A save of it was cut short by a power cut or a crash, and what that save left, %ls, is not whole (%ls), so it was left as it is. Recover the database from a copy on a backup drive."
-msgstr ""
-
-#, c-format
-msgid "%ls uses a newer format."
-msgstr ""
-
-#, c-format
 msgid "Enter the passphrase to read the encrypted copy %ls."
 msgstr ""
 
 #, c-format
 msgid "The database is damaged inside (SQLite's check found: %ls)."
-msgstr ""
-
-#, c-format
-msgid ""
-"A save of a database at %ls was cut short and left %ls.saving. Open %ls, which finishes that save, or recover the database to another file."
 msgstr ""
 
 msgid "That drive is not plugged in."
@@ -2467,11 +2332,6 @@ msgstr ""
 
 #, c-format
 msgid ""
-"The copy of the database on the drive did not read back right (revision %ls)."
-msgstr ""
-
-#, c-format
-msgid ""
 "Could not write the list of newest copies on the drive: could not write %ls."
 msgstr ""
 
@@ -2626,11 +2486,6 @@ msgstr ""
 
 #, c-format
 msgid ""
-"%ls has a second name (a hard link): a save would give each name a database of its own. Copy it to a file of its own and open that one. Nothing was changed."
-msgstr ""
-
-#, c-format
-msgid ""
 "%ls is the database or one of its own files. Give the file list another name."
 msgstr ""
 
@@ -2674,19 +2529,6 @@ msgstr ""
 
 #, c-format
 msgid "Could not write %ls."
-msgstr ""
-
-#, c-format
-msgid ""
-"Could not replace %ls: no permission to change it. The file is set read-only or locked against changes, or another program holds it: allow changes to it, then try again."
-msgstr ""
-
-#, c-format
-msgid "Could not replace %ls: %ls."
-msgstr ""
-
-#, c-format
-msgid "Could not replace %ls."
 msgstr ""
 
 #, c-format

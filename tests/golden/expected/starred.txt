@@ -270,7 +270,7 @@ Blue  [plugged in at <W>/Blue]
   not on it:     12 files (16 KB)
   last backup:   never
   last check:    never
-  database copy: revision 6, written <today>
+  database copy: revision 5, written <today>
   database:      1 copy of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
 
@@ -281,7 +281,7 @@ Dropbox folder on the laptop  [plugged in at <W>/Dropbox]
   also holds:    0 deleted files, 1 older version (2.7 KB)
   last backup:   <today>: 9 copied
   last check:    never
-  database copy: revision 19, written <today>
+  database copy: revision 15, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   not read back: 9 copies written, not read back from the extra place yet
@@ -293,7 +293,7 @@ Red  [plugged in at <W>/Red]
   also holds:    0 deleted files, 1 older version (2.7 KB)
   last backup:   <today>: 11 copied
   last check:    never
-  database copy: revision 8, written <today>
+  database copy: revision 6, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   not read back: 11 copies written, not read back from the drive yet
@@ -340,7 +340,7 @@ $ status --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 6,
+  "catalog_revision": 5,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -392,7 +392,7 @@ $ status --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 19,
+  "catalog_revision": 15,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -444,7 +444,7 @@ $ status --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 8,
+  "catalog_revision": 6,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -473,7 +473,7 @@ Blue  [plugged in at <W>/Blue]
   not on it:     12 files (16 KB)
   last backup:   never
   last check:    never
-  database copy: revision 6, written <today>
+  database copy: revision 5, written <today>
   database:      1 copy of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
 
@@ -514,7 +514,7 @@ $ status Blue --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 6,
+  "catalog_revision": 5,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -544,7 +544,7 @@ Dropbox folder on the laptop  [plugged in at <W>/Dropbox]
   also holds:    0 deleted files, 1 older version (2.7 KB)
   last backup:   <today>: 9 copied
   last check:    never
-  database copy: revision 19, written <today>
+  database copy: revision 15, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   not read back: 9 copies written, not read back from the extra place yet
@@ -586,7 +586,7 @@ $ status Dropbox folder on the laptop --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 19,
+  "catalog_revision": 15,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -616,7 +616,7 @@ Red  [plugged in at <W>/Red]
   also holds:    0 deleted files, 1 older version (2.7 KB)
   last backup:   <today>: 11 copied
   last check:    never
-  database copy: revision 8, written <today>
+  database copy: revision 6, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   not read back: 11 copies written, not read back from the drive yet
@@ -658,7 +658,7 @@ $ status Red --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 8,
+  "catalog_revision": 6,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,

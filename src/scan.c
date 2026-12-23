@@ -2378,8 +2378,8 @@ static int is_own_store(const scan_ctx *c, const char *rel)
     return own;
 }
 
-/* The open database and the files kept beside it (its lock, a save or a
- * recovery under way, the working copy): a backup root that holds them
+/* The open database and the files kept beside it (its lock, its log and
+ * the file it is written anew to): a backup root that holds them
  * never backs them up, or every backup would add the whole database again.
  * That holds when the database was opened by another way to the same
  * folder (a mapped drive letter, a link): the key is then the one the file

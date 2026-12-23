@@ -149,23 +149,34 @@ if want("U210") and FAIL:
             bad("U210: %d bytes: left behind %s" % (room, os.listdir(dest)))
         shutil.rmtree(dest)
     # Room for the recovered database, not for what its scan finds: it is
-    # named, with how to finish it.
+    # named, with how to finish it. (How much that is, is tried.)
     os.makedirs(dest)
     expect(0, "U210: how large it is", "recover", red, os.path.join(dest, "rec.brodalf"))
     size = os.path.getsize(os.path.join(dest, "rec.brodalf"))
     shutil.rmtree(dest)
-    os.makedirs(dest)
+    named = 0
     before = reports()
-    expect(1, "U210: room for the copy, not its first save", "recover", red, os.path.join(dest, "rec.brodalf"),
-           env=fail_env(FULL_DIR=dest, FULL_BYTES=size + 20000),
-           err=["the recovered database is at", "what its scan found could not be written", "the disk is full",
-                "a scan finishes it"], no_any=lost + ["An error report"])
-    no_report("U210: first save", before)
-    left = sorted(os.listdir(dest))
-    if left != ["rec.brodalf"]:
-        bad("U210: first save: the folder holds %s, not the recovered database alone" % left)
-    expect(0, "U210: once there is room, the scan finishes it", "scan", os.path.join(dest, "rec.brodalf"))
-    shutil.rmtree(dest)
+    for more in range(0, 200000, 4096):
+        os.makedirs(dest)
+        rc, o, e = run("recover", red, os.path.join(dest, "rec.brodalf"), env=fail_env(FULL_DIR=dest, FULL_BYTES=size + more))
+        left = sorted(os.listdir(dest))
+        if rc == 0:
+            shutil.rmtree(dest)
+            break
+        if any(w in o + e for w in lost + ["An error report"]) or "the disk is full" not in e:
+            bad("U210: %d bytes more than it takes: exit %d\n%s%s" % (more, rc, o, e))
+        if left == ["rec.brodalf"]:
+            named += 1
+            for w in ("the recovered database is at", "what its scan found could not be written", "a scan finishes it"):
+                if w not in e:
+                    bad("U210: room for it, not for its scan: %r is not said\n%s%s" % (w, o, e))
+            expect(0, "U210: once there is room, the scan finishes it", "scan", os.path.join(dest, "rec.brodalf"))
+        elif left:
+            bad("U210: %d bytes more than it takes: the folder holds %s" % (more, left))
+        shutil.rmtree(dest)
+    if not named:
+        bad("U210: no size with room for the database alone (the test does not test)")
+    no_report("U210: room for it, not for its scan", before)
     # The disk says how little room it has: refused before anything is
     # written, with what it needs (brodalf-cli-hw reads the sizes given).
     os.makedirs(dest)

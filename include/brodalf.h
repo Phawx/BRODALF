@@ -52,8 +52,7 @@ typedef void (*bd_log_fn)(void *ctx, const char *message);
 /* ---- Catalog file ---------------------------------------------------- */
 
 /* Create a new, empty catalog file. Fails with BD_ERR_EXISTS if the file is
- * already there, or "<path>.saving" is (a database's last save, cut short,
- * which opening path finishes). The catalog stays open and locked. */
+ * already there. The catalog stays open and locked. */
 bd_status bd_catalog_create(const char *path, bd_catalog **out);
 
 /* Remove the catalog file at path, only when it holds no backup roots and
@@ -260,8 +259,8 @@ bd_status bd_catalog_copy_readable(bd_catalog *cat, const char *path);
 bd_status bd_catalog_check_sound(bd_catalog *cat);
 
 /* 1 if path is a copy of a catalog on a backup drive: named like one
- * (catalog-r<revision>.brodalf, catalog-backup.brodalf) or inside a
- * BRODALF/<catalog id> folder. Opening it would save over it, so it is
+ * (catalog-r<number>-<line>.brodalf) or inside a BRODALF/<catalog id>
+ * folder. Opening it would change it, so it is
  * recovered instead (bd_catalog_recover). */
 int bd_path_is_drive_copy(const char *path);
 /* The same of where path leads, through a link to a folder too (critique
@@ -390,6 +389,9 @@ int bd_catalog_is_unlocked(bd_catalog *cat);
 /* Set the first passphrase, or change it (the catalog must be unlocked).
  * At least 8 characters. Leaves the catalog unlocked. */
 bd_status bd_catalog_set_passphrase(bd_catalog *cat, const char *passphrase);
+/* Take back the first passphrase, set for a step that then could not be
+ * done: only while nothing is encrypted with it (BD_ERR_INVALID else). */
+bd_status bd_catalog_drop_passphrase(bd_catalog *cat);
 /* BD_ERR_PASSPHRASE if wrong. */
 bd_status bd_catalog_unlock(bd_catalog *cat, const char *passphrase);
 /* A recovery key is a second way to unlock, for when the passphrase is
@@ -444,8 +446,7 @@ int bd_catalog_has_kept_recovery_key(bd_catalog *cat);
 bd_status bd_catalog_kept_recovery_key(bd_catalog *cat, char out[BD_RECOVERY_KEY_SIZE]);
 /* Case, dashes and spaces do not matter. BD_ERR_PASSPHRASE if wrong. */
 bd_status bd_catalog_unlock_recovery(bd_catalog *cat, const char *recovery_key);
-/* 1 if the file at path is an encrypted catalog that a recovery key opens
- * (or "<path>.saving", as bd_catalog_file_needs_passphrase says). */
+/* 1 if the file at path is an encrypted catalog that a recovery key opens. */
 int bd_catalog_file_has_recovery_key(const char *path);
 /* Like bd_catalog_open_with, with the recovery key instead. */
 bd_status bd_catalog_open_with_recovery(const char *path, const char *recovery_key, bd_catalog **out);
@@ -455,11 +456,9 @@ bd_status bd_catalog_open_with_recovery(const char *path, const char *recovery_k
 bd_status bd_write_recovery_sheet(bd_catalog *cat, const char *path, const char *recovery_key);
 /* Forget the master key until the next unlock. */
 void bd_catalog_lock_key(bd_catalog *cat);
-/* Encrypt the .brodalf file from the next save on. Needs an unlocked
- * catalog to turn on. Turned on, the open catalog moves into memory at
- * once and its working copy is deleted (BD_ERR_DB if a job keeps the
- * database busy for more than a few seconds); turned off, it stays in
- * memory until it is closed. */
+/* Encrypt the .brodalf file, or no longer: it is written anew beside
+ * itself (<file>.new) and takes the place of the old one in one step. Needs
+ * an unlocked catalog to turn on; BD_ERR_DB while a job runs. */
 bd_status bd_catalog_set_file_encrypted(bd_catalog *cat, int on);
 int bd_catalog_file_encrypted(bd_catalog *cat);
 /* 1 when the passphrase encrypts something: the database file, a drive

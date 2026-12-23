@@ -1,0 +1,327 @@
+windows: [('my.brodalf - BRODALF', 'BrodalfMain')]
+
+======== tabs  [01:49:04]
+shot a-tab1
+shot a-tab2
+shot a-tab3
+shot a-tab4
+shot a-tab5
+shot a-tab6
+shot a-tab7
+shot a-tree
+
+======== kind  [01:49:18]
+--- b-kind
+shot b-kind
+
+    | 1:48:59 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+    | 1:48:59 AM   2 backup drives are plugged in.
+    | 1:48:59 AM   Blue (location: Box 2) is plugged in.
+    | 1:48:59 AM   Red (location: Box 1) is plugged in.
+    | 1:48:59 AM   Scanning C:\work\Documents
+    | 1:48:59 AM   Scanning C:\work\Photos
+    | 1:48:59 AM   Scan done: 154 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+    | 1:49:18 AM   Scanning C:\work\Documents
+    | 1:49:18 AM   Scanning C:\work\Photos
+    | 1:49:18 AM   A file is a folder now: y0\doc 000.txt. The file is kept as a deleted file, with its copies.
+    | 1:49:18 AM   Scan done: 154 files. Since the last scan: 1 new, 0 changed, 0 moved or renamed, 1 deleted; 12 bytes read.
+
+======== pull  [01:49:25]
+busy True
+shot c-pulled
+--- c-end
+shot c-end
+  DIALOG #32770 'BRODALF' enabled=True
+    Text: Blue was unplugged or stopped answering; the backup went on to Red
+    Text: Blue (location: Box 2): not finished, as it was unplugged or stopped answering. 16 files copied before that (512 MB).
+Red (location: Box 1): 40 files copied (1.3 GB), 0 already there, 0 failed.
+
+What was done until then is kept. Plug Blue in again, then back up to it again: a backup copies only what the drive is still missing.
+    Button: Show the app log
+    | 1:49:23 AM   Backing up to Blue (1 of 2).
+    | 1:49:23 AM   Backing up to Red (2 of 2).
+    | 1:49:23 AM   Blue (location: Box 2): 1 file copied (12 bytes), 0 already there, 0 failed.
+    | 1:49:23 AM   Red (location: Box 1): 1 file copied (12 bytes), 0 already there, 0 failed.
+    | 1:49:23 AM   Backup to 2 drives done, one after another: 2 files copied (24 bytes) in all, 0 failed. 2 went alongside older copies (under .versions): nothing there was overwritten.
+    | 1:49:37 AM   Scanning C:\work\Documents
+    | 1:49:37 AM   Scanning C:\work\Photos
+    | 1:49:37 AM   Scan done: 194 files. Since the last scan: 40 new, 0 changed, 0 moved or renamed, 0 deleted; 1.3 GB read.
+    | 1:49:41 AM   Backing up to Blue (1 of 2).
+    | 1:49:46 AM   Blue stopped answering or was unplugged, so nothing more is copied to it.
+    | 1:49:46 AM   Backing up to Red (2 of 2).
+    | 1:49:57 AM   Blue (location: Box 2): not finished, as it was unplugged or stopped answering. 16 files copied before that (512 MB).
+    | 1:49:57 AM   Red (location: Box 1): 40 files copied (1.3 GB), 0 already there, 0 failed.
+    | 1:49:57 AM   Blue was unplugged or stopped answering; the backup went on to Red. Blue (location: Box 2): not finished, as it was unplugged or stopped answering. 16 files copied before that (512 MB). Red (location: Box 1): 40 files copied (1.3 GB), 0 already there, 0 failed.
+CLEAR ['BRODALF']
+--- c-after
+shot c-after
+
+    | 1:49:59 AM   1 backup drive is plugged in.
+--- c-back
+shot c-back
+
+    | 1:50:02 AM   2 backup drives are plugged in.
+    | 1:50:02 AM   Blue (location: Box 2) is plugged in.
+--- c-again
+shot c-again
+
+    | 1:50:07 AM   Backing up to Blue (1 of 2).
+    | 1:50:14 AM   Backing up to Red (2 of 2).
+    | 1:50:14 AM   Blue (location: Box 2): 24 files copied (768 MB), 0 already there, 0 failed.
+    | 1:50:14 AM   Red (location: Box 1): already up to date, nothing needed copying.
+    | 1:50:14 AM   Backup to 2 drives done, one after another: 24 files copied (768 MB) in all, 0 failed.
+
+======== small  [01:50:16]
+shot d-small1
+shot d-small2
+shot d-small3
+shot d-small4
+shot d-small5
+shot d-small6
+shot d-small7
+$ brodalf-cli tree C:\work\my.brodalf
+"Blue" is plugged in at Y:\, "Red" at Z:\
+Documents  (C:\work\Documents)  120 of 120 available
+     y0/  (30 of 30 available)
+       doc 000.txt/  (1 of 1 available)
+         inside.txt
+ x     doc 000.txt  [deleted from source]
+       doc 004.txt
+       doc 008.txt
+       doc 012.txt
+       doc 016.txt
+       doc 020.txt
+       doc 024.txt
+       doc 028.txt
+       doc 032.txt
+       doc 036.txt
+       doc 040.txt
+       doc 044.txt
+       doc 048.txt
+       doc 052.txt
+       doc 056.txt
+       doc 060.txt
+       doc 064.txt
+       doc 068.txt
+       doc 072.txt
+       doc 076.txt
+       doc 080.txt
+       doc 084.txt
+       doc 088.txt
+       doc 092.txt
+       doc 096.txt
+       doc 100.txt
+       doc 104.txt
+       doc 108.txt
+       doc 112.txt
+       doc 116.txt
+     y1/  (30 of 30 available)
+       doc 001.txt
+       doc 005.txt
+       doc 009.txt
+       doc 013.txt
+       doc 017.txt
+       doc 021.txt
+       doc 025.txt
+       doc 029.txt
+       doc 033.txt
+       doc 037.txt
+       doc 041.txt
+       doc 045.txt
+       doc 049.txt
+       doc 053.txt
+       doc 057.txt
+       doc 061.txt
+       doc 065.txt
+       doc 069.txt
+       doc 073.txt
+       doc 077.txt
+       doc 081.txt
+       doc 085.txt
+       doc 089.txt
+       doc 093.txt
+       doc 097.txt
+       doc 101.txt
+       doc 105.txt
+       doc 109.txt
+       doc 113.txt
+       doc 117.txt
+     y2/  (30 of 30 available)
+       doc 002.txt
+       doc 006.txt
+       doc 010.txt
+       doc 014.txt
+       doc 018.txt
+       doc 022.txt
+       doc 026.txt
+       doc 030.txt
+       doc 034.txt
+       doc 038.txt
+       doc 042.txt
+       doc 046.txt
+       doc 050.txt
+       doc 054.txt
+       doc 058.txt
+       doc 062.txt
+       doc 066.txt
+       doc 070.txt
+       doc 074.txt
+       doc 078.txt
+       doc 082.txt
+       doc 086.txt
+       doc 090.txt
+       doc 094.txt
+       doc 098.txt
+       doc 102.txt
+       doc 106.txt
+       doc 110.txt
+       doc 114.txt
+       doc 118.txt
+     y3/  (30 of 30 available)
+       doc 003.txt
+       doc 007.txt
+       doc 011.txt
+       doc 015.txt
+       doc 019.txt
+       doc 023.txt
+       doc 027.txt
+       doc 031.txt
+       doc 035.txt
+       doc 039.txt
+       doc 043.txt
+       doc 047.txt
+       doc 051.txt
+       doc 055.txt
+       doc 059.txt
+       doc 063.txt
+       doc 067.txt
+       doc 071.txt
+       doc 075.txt
+       doc 079.txt
+       doc 083.txt
+       doc 087.txt
+       doc 091.txt
+       doc 095.txt
+       doc 099.txt
+       doc 103.txt
+       doc 107.txt
+       doc 111.txt
+       doc 115.txt
+       doc 119.txt
+Photos  (C:\work\Photos)  74 of 74 available
+     2024/  (30 of 30 available)
+       IMG_0000.jpg
+       IMG_0001.jpg
+       IMG_0002.jpg
+       IMG_0003.jpg
+       IMG_0004.jpg
+       IMG_0005.jpg
+       IMG_0006.jpg
+       IMG_0007.jpg
+       IMG_0008.jpg
+       IMG_0009.jpg
+       IMG_0010.jpg
+       IMG_0011.jpg
+       IMG_0012.jpg
+       IMG_0013.jpg
+       IMG_0014.jpg
+       IMG_0015.jpg
+       IMG_0016.jpg
+       IMG_0017.jpg
+       IMG_0018.jpg
+       IMG_0019.jpg
+       IMG_0020.jpg
+       IMG_0021.jpg
+       IMG_0022.jpg
+       IMG_0023.jpg
+       IMG_0024.jpg
+       IMG_0025.jpg
+       IMG_0026.jpg
+       IMG_0027.jpg
+       IMG_0028.jpg
+       IMG_0029.jpg
+     video/  (44 of 44 available)
+       clip00.mp4
+       clip01.mp4
+       clip02.mp4
+       clip03.mp4
+       more0.mp4
+       more1.mp4
+       more10.mp4
+       more11.mp4
+       more12.mp4
+       more13.mp4
+       more14.mp4
+       more15.mp4
+       more16.mp4
+       more17.mp4
+       more18.mp4
+       more19.mp4
+       more2.mp4
+       more20.mp4
+       more21.mp4
+       more22.mp4
+       more23.mp4
+       more24.mp4
+       more25.mp4
+       more26.mp4
+       more27.mp4
+       more28.mp4
+       more29.mp4
+       more3.mp4
+       more30.mp4
+       more31.mp4
+       more32.mp4
+       more33.mp4
+       more34.mp4
+       more35.mp4
+       more36.mp4
+       more37.mp4
+       more38.mp4
+       more39.mp4
+       more4.mp4
+       more5.mp4
+       more6.mp4
+       more7.mp4
+       more8.mp4
+       more9.mp4
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[exit 0]
+
+$ brodalf-cli status C:\work\my.brodalf
+Blue (kept in Box 2)  [plugged in at Y:\]
+  up to date:    194 files (1.4 GB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    1 deleted file, 0 older versions (0 bytes)
+  last backup:   2026-12-23 01:50: 24 copied
+  last check:    never
+  database copy: revision 17, written 2026-12-23 01:50
+  database:      4 copies of the database (141 KB; the newest 46 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 195 copies written, not read back from the drive yet
+
+Red (kept in Box 1)  [plugged in at Z:\]
+  up to date:    194 files (1.4 GB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    1 deleted file, 0 older versions (0 bytes)
+  last backup:   2026-12-23 01:50: 0 copied
+  last check:    never
+  database copy: revision 18, written 2026-12-23 01:50
+  database:      5 copies of the database (191 KB; the newest 46 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 195 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  194 of 194 files, 1.4 GB of 1.4 GB, on "Red"; 194 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  194 of 194 files, 1.4 GB of 1.4 GB, on "Blue"; 194 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\work\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli need C:\work\my.brodalf
+0 of 194 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+

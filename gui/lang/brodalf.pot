@@ -5084,6 +5084,12 @@ msgid "Backed up"
 msgstr ""
 
 #, c-format
+msgid "%ls of %ls file has a copy of its newest version that counts"
+msgid_plural "%ls of %ls files have a copy of their newest version that counts"
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
 msgid "%ls of %ls file has a copy of its newest version"
 msgid_plural "%ls of %ls files have a copy of their newest version"
 msgstr[0] ""

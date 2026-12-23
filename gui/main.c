@@ -12435,15 +12435,19 @@ static void show_detail(void)
                    TN(r->files_older_only, L"%ls file changed since its backup: only an older version of it is on a plugged-in drive",
                       L"%ls files changed since their backup: only older versions of them are on a plugged-in drive"),
                    count_str(r->files_older_only, c1));
+        int64_t not_counted = r->files_backed_up - r->files_counted;
         kv_row(g_detail, KV_FACT, T(L"Backed up"),
-               TN(r->files_total, L"%ls of %ls file has a copy of its newest version", L"%ls of %ls files have a copy of their newest version"),
+               not_counted > 0 ? TN(r->files_total, L"%ls of %ls file has a copy of its newest version that counts",
+                                    L"%ls of %ls files have a copy of their newest version that counts")
+                               : TN(r->files_total, L"%ls of %ls file has a copy of its newest version",
+                                    L"%ls of %ls files have a copy of their newest version"),
                count_str(r->files_counted, c1), count_str(r->files_total, c2));
-        if (r->files_backed_up > r->files_counted)
+        if (not_counted > 0 && r->files_counted > 0) /* with none that count, the State above says it */
             kv_row(g_detail, KV_FACT, T(L"Not counted"),
-                   TN(r->files_backed_up - r->files_counted,
+                   TN(not_counted,
                       L"%ls more file has one only on a drive whose copies do not count now. Local backups says why.",
                       L"%ls more files have one only on a drive whose copies do not count now. Local backups says why."),
-                   count_str(r->files_backed_up - r->files_counted, c1));
+                   count_str(not_counted, c1));
     }
     if (r->root && g_db_root_id && r->source_id == g_db_root_id)
         kv_row(g_detail, KV_FACT, T(L"Database"), L"%ls",

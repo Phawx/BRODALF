@@ -5812,6 +5812,12 @@ msgid "Backed up"
 msgstr "Con copia de seguridad"
 
 #, c-format
+msgid "%ls of %ls file has a copy of its newest version that counts"
+msgid_plural "%ls of %ls files have a copy of their newest version that counts"
+msgstr[0] "%ls de %ls archivo tiene una copia que cuenta de su versión más reciente"
+msgstr[1] "%ls de %ls archivos tienen una copia que cuenta de su versión más reciente"
+
+#, c-format
 msgid "%ls of %ls file has a copy of its newest version"
 msgid_plural "%ls of %ls files have a copy of their newest version"
 msgstr[0] "%ls de %ls archivo tiene copia de su versión más reciente"

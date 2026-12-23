@@ -1,0 +1,256 @@
+
+######## window: database disk pulled in a backup and back  (t=42s)
+windows: [('my.brodalf - BRODALF', 'BrodalfMain')]
+   [   0.0s] ' || '
+JOB scan ended after 1.5s; ws peakWS 39MB commit 13MB; log tail: '1:48:31 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n1:48:31 PM   2 backup drives are plugged in.\r\n1:48:31 PM   Ann is plugged in.\r\n1:48:31 PM   Eve is plugged in.\r\n1:48:31 PM   Scanning C:\\work\\Docs\r\n1:48:31 PM   Scan done: 5,004 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n'
+shot h-0
+CLICK big button: 0.05s
+db disk pulled
+shot dbgone-0
+shot dbgone-1
+shot dbgone-2
+shot dbgone-3
+shot dbgone-4
+shot dbgone-5
+LOG 1:48:31 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+1:48:31 PM   2 backup drives are plugged in.
+1:48:31 PM   Ann is plugged in.
+1:48:31 PM   Eve is plugged in.
+1:48:31 PM   Scanning C:\work\Docs
+1:48:31 PM   Scan done: 5,004 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+
+back
+shot dbback
+DIALOG 'BRODALF' #32770
+      0 Button on 'Show the app log'
+      0 Button on 'Close'
+      uia: '? was unplugged or stopped answering'
+      uia: 'What was done until then is kept. Plug ? in again, then back up to it again: a backup copies only what the drive is still missing.'
+   [   0.0s] ' || '
+   dialog came
+JOB goes-on ended after 0.0s; ws peakWS 67MB commit 42MB; log tail: 'ack up.\r\n1:48:31 PM   2 backup drives are plugged in.\r\n1:48:31 PM   Ann is plugged in.\r\n1:48:31 PM   Eve is plugged in.\r\n1:48:31 PM   Scanning C:\\work\\Docs\r\n1:48:31 PM   Scan done: 5,004 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n1:49:11 PM   The database Z:\\my.brodalf is on Z:, which is not there now. Plug in the disk (or connect the share) it is on, then try again.\r\n1:49:11 PM   The backup stops, because the database cannot be read or written. Once that is put right, back up again: what is on the drive already is found there and not copied again.\r\n1:49:11 PM   Ann stopped answering or was unplugged, so nothing more is copied to it.\r\n1:49:11 PM   The database failed (the disk that holds the database gave an error) while BRODALF tried to: list drives The database could not be written after it: Could not save the database: disk I/O error.\r\n'
+shot dbback2
+DIALOG 'BRODALF' #32770
+      0 Button on 'Show the app log'
+      0 Button on 'Close'
+      uia: '? was unplugged or stopped answering'
+      uia: 'What was done until then is kept. Plug ? in again, then back up to it again: a backup copies only what the drive is still missing.'
+LOG 1:48:31 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+1:48:31 PM   2 backup drives are plugged in.
+1:48:31 PM   Ann is plugged in.
+1:48:31 PM   Eve is plugged in.
+1:48:31 PM   Scanning C:\work\Docs
+1:48:31 PM   Scan done: 5,004 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+1:49:11 PM   The database Z:\my.brodalf is on Z:, which is not there now. Plug in the disk (or connect the share) it is on, then try again.
+1:49:11 PM   The backup stops, because the database cannot be read or written. Once that is put right, back up again: what is on the drive already is found there and not copied again.
+1:49:11 PM   Ann stopped answering or was unplugged, so nothing more is copied to it.
+1:49:11 PM   The database failed (the disk that holds the database gave an error) while BRODALF tried to: list drives The database could not be written after it: Could not save the database: disk I/O error.
+
+
+######## window: backup drive pulled mid big file, plugged again  (t=88s)
+shot h-1
+CLICK big button: 0.05s
+DIALOG 'BRODALF' #32770
+      0 Button on 'Recover it from a backup drive... (recommended)'
+      0 Button on 'Open another database...'
+      0 Button on 'Cancel'
+      uia: 'This database file is damaged'
+      uia: 'BRODALF cannot read Z:\\my.brodalf. Each of your backup drives keeps a copy of the database, and BRODALF can recover the newest one.'
+shot annpulled
+DIALOG 'BRODALF' #32770
+      0 Button on 'Recover it from a backup drive... (recommended)'
+      0 Button on 'Open another database...'
+      0 Button on 'Cancel'
+      uia: 'This database file is damaged'
+      uia: 'BRODALF cannot read Z:\\my.brodalf. Each of your backup drives keeps a copy of the database, and BRODALF can recover the newest one.'
+shot annback
+DIALOG 'BRODALF' #32770
+      0 Button on 'Recover it from a backup drive... (recommended)'
+      0 Button on 'Open another database...'
+      0 Button on 'Cancel'
+      uia: 'This database file is damaged'
+      uia: 'BRODALF cannot read Z:\\my.brodalf. Each of your backup drives keeps a copy of the database, and BRODALF can recover the newest one.'
+CLICK big button: 0.35s
+DIALOG 'Choose a folder to back up.' #32770
+      0 NamespaceTreeControl on 'Namespace Tree Control'
+      100 SysTreeView32 on 'Navigation Pane'
+      1121 SHELLDLL_DefView on 'ShellView'
+      0 Static on 'BRODALF will scan it and keep track of every file inside.'
+      1090 Static on 'Folder:'
+      1 Button on 'Choose this folder'
+      2 Button on 'Cancel'
+      0 ToolbarWindow32 on 'Navigation buttons'
+      0 ToolbarWindow32 on 'Up band'
+      1001 ToolbarWindow32 on 'Address: Documents'
+      0 ToolbarWindow32 on 'Address band'
+      uia: 'Name'
+      uia: 'Date modified'
+      uia: 'Type'
+      uia: 'Size'
+      uia: 'BRODALF will scan it and keep track of every file inside.'
+      uia: 'Folder:'
+      uia: 'Folder:'
+      uia: '\r'
+   [   0.0s] ' || '
+   dialog came
+JOB resume ended after 0.0s; ws peakWS 70MB commit 42MB; log tail: 'ged in.\r\n1:48:31 PM   Eve is plugged in.\r\n1:48:31 PM   Scanning C:\\work\\Docs\r\n1:48:31 PM   Scan done: 5,004 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n1:49:11 PM   The database Z:\\my.brodalf is on Z:, which is not there now. Plug in the disk (or connect the share) it is on, then try again.\r\n1:49:11 PM   The backup stops, because the database cannot be read or written. Once that is put right, back up again: what is on the drive already is found there and not copied again.\r\n1:49:11 PM   Ann stopped answering or was unplugged, so nothing more is copied to it.\r\n1:49:11 PM   The database failed (the disk that holds the database gave an error) while BRODALF tried to: list drives The database could not be written after it: Could not save the database: disk I/O error.\r\n1:49:16 PM   The disk with the database is back, and BRODALF goes on with it.\r\n'
+shot resumed
+DIALOG 'Choose a folder to back up.' #32770
+      0 NamespaceTreeControl on 'Namespace Tree Control'
+      100 SysTreeView32 on 'Navigation Pane'
+      1121 SHELLDLL_DefView on 'ShellView'
+      0 Static on 'BRODALF will scan it and keep track of every file inside.'
+      1090 Static on 'Folder:'
+      1 Button on 'Choose this folder'
+      2 Button on 'Cancel'
+      0 ToolbarWindow32 on 'Navigation buttons'
+      0 ToolbarWindow32 on 'Up band'
+      1001 ToolbarWindow32 on 'Address: Documents'
+      0 ToolbarWindow32 on 'Address band'
+      uia: 'Name'
+      uia: 'Date modified'
+      uia: 'Type'
+      uia: 'Size'
+      uia: 'BRODALF will scan it and keep track of every file inside.'
+      uia: 'Folder:'
+      uia: 'Folder:'
+      uia: '\r'
+LOG 1:48:31 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+1:48:31 PM   2 backup drives are plugged in.
+1:48:31 PM   Ann is plugged in.
+1:48:31 PM   Eve is plugged in.
+1:48:31 PM   Scanning C:\work\Docs
+1:48:31 PM   Scan done: 5,004 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+1:49:11 PM   The database Z:\my.brodalf is on Z:, which is not there now. Plug in the disk (or connect the share) it is on, then try again.
+1:49:11 PM   The backup stops, because the database cannot be read or written. Once that is put right, back up again: what is on the drive already is found there and not copied again.
+1:49:11 PM   Ann stopped answering or was unplugged, so nothing more is copied to it.
+1:49:11 PM   The database failed (the disk that holds the database gave an error) while BRODALF tried to: list drives The database could not be written after it: Could not save the database: disk I/O error.
+1:49:16 PM   The disk with the database is back, and BRODALF goes on with it.
+
+
+######## window: write protected, letters swapped, new disk plugged, clone  (t=108s)
+CLICK Scan now: 0.05s
+   [   0.0s] ' || '
+   dialog came
+JOB scan2 ended after 0.0s; ws peakWS 70MB commit 42MB; log tail: 's. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n1:49:11 PM   The database Z:\\my.brodalf is on Z:, which is not there now. Plug in the disk (or connect the share) it is on, then try again.\r\n1:49:11 PM   The backup stops, because the database cannot be read or written. Once that is put right, back up again: what is on the drive already is found there and not copied again.\r\n1:49:11 PM   Ann stopped answering or was unplugged, so nothing more is copied to it.\r\n1:49:11 PM   The database failed (the disk that holds the database gave an error) while BRODALF tried to: list drives The database could not be written after it: Could not save the database: disk I/O error.\r\n1:49:16 PM   The disk with the database is back, and BRODALF goes on with it.\r\n1:49:38 PM   2 backup drives are plugged in.\r\n1:49:38 PM   Ann is plugged in.\r\n1:49:38 PM   Eve is plugged in.\r\n'
+CLICK big button: 0.05s
+DIALOG 'BRODALF' #32770
+      0 Button on 'Set it up as a backup drive'
+      0 Button on 'Not now'
+      0 Button on 'Never ask about this drive'
+      uia: 'Use this drive for backups?'
+      uia: 'DbDisk (Z:\\) holds 999 MB, of which 22 MB is used. BRODALF does not know it as one of your backup drives.'
+   [   0.0s] ' || '
+   dialog came
+JOB wp ended after 0.0s; ws peakWS 70MB commit 42MB; log tail: 's. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n1:49:11 PM   The database Z:\\my.brodalf is on Z:, which is not there now. Plug in the disk (or connect the share) it is on, then try again.\r\n1:49:11 PM   The backup stops, because the database cannot be read or written. Once that is put right, back up again: what is on the drive already is found there and not copied again.\r\n1:49:11 PM   Ann stopped answering or was unplugged, so nothing more is copied to it.\r\n1:49:11 PM   The database failed (the disk that holds the database gave an error) while BRODALF tried to: list drives The database could not be written after it: Could not save the database: disk I/O error.\r\n1:49:16 PM   The disk with the database is back, and BRODALF goes on with it.\r\n1:49:38 PM   2 backup drives are plugged in.\r\n1:49:38 PM   Ann is plugged in.\r\n1:49:38 PM   Eve is plugged in.\r\n'
+shot wp
+DIALOG 'BRODALF' #32770
+      0 Button on 'Set it up as a backup drive'
+      0 Button on 'Not now'
+      0 Button on 'Never ask about this drive'
+      uia: 'Use this drive for backups?'
+      uia: 'DbDisk (Z:\\) holds 999 MB, of which 22 MB is used. BRODALF does not know it as one of your backup drives.'
+ACT Local: window answered again after 0.08s
+shot swapped
+shot newdisk
+DIALOG 'BRODALF' #32770
+      0 Button on 'Set it up as a backup drive'
+      0 Button on 'Not now'
+      0 Button on 'Never ask about this drive'
+      uia: 'Use this drive for backups?'
+      uia: 'HOLIDAY (W:\\) holds 895 MB, of which 12 KB is used. BRODALF does not know it as one of your backup drives.'
+shot newgone
+shot clone
+DIALOG 'BRODALF' #32770
+      0 Button on 'Make the disk at E:\\ a drive of its own'
+      0 Button on 'Not now'
+      uia: 'Is Eve a copy of another disk?'
+      uia: 'It is plugged in twice, at Y:\\ and at E:\\. One of the two disks is most likely a copy of the other, made by cloning it, and what BRODALF copies to one is not on the other. So its copies do not count for now.\n\nTo keep one of the two, unplug the other and check it. To keep both, make the copy a drive of its own.'
+shot clone2
+LOG ackup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+1:48:31 PM   2 backup drives are plugged in.
+1:48:31 PM   Ann is plugged in.
+1:48:31 PM   Eve is plugged in.
+1:48:31 PM   Scanning C:\work\Docs
+1:48:31 PM   Scan done: 5,004 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+1:49:11 PM   The database Z:\my.brodalf is on Z:, which is not there now. Plug in the disk (or connect the share) it is on, then try again.
+1:49:11 PM   The backup stops, because the database cannot be read or written. Once that is put right, back up again: what is on the drive already is found there and not copied again.
+1:49:11 PM   Ann stopped answering or was unplugged, so nothing more is copied to it.
+1:49:11 PM   The database failed (the disk that holds the database gave an error) while BRODALF tried to: list drives The database could not be written after it: Could not save the database: disk I/O error.
+1:49:16 PM   The disk with the database is back, and BRODALF goes on with it.
+1:49:38 PM   2 backup drives are plugged in.
+1:49:38 PM   Ann is plugged in.
+1:49:38 PM   Eve is plugged in.
+1:49:45 PM   2 backup drives are plugged in.
+1:49:45 PM   Ann is plugged in.
+1:49:46 PM   2 backup drives are plugged in.
+1:49:46 PM   Ann is plugged in.
+1:49:46 PM   Eve is plugged in.
+1:50:02 PM   2 backup drives are plugged in.  (×5)
+1:50:07 PM   1 backup drive is plugged in.
+1:50:17 PM   2 backup drives are plugged in.
+1:50:17 PM   Eve is plugged in.
+1:50:22 PM   Eve is plugged in at Y:\ and at E:\ at once: one of the two disks is most likely a copy of the other. Its copies do not count until every copy on it is checked, with the other one unplugged.
+1:50:22 PM   2 backup drives are plugged in.
+
+
+######## window: files in use, shadow copy, on C and exFAT  (t=165s)
+CLICK Scan now: 0.05s
+   [   0.0s] ' || '
+JOB scan3 ended after 1.5s; ws peakWS 71MB commit 42MB; log tail: 'gged in.\r\n1:49:45 PM   2 backup drives are plugged in.\r\n1:49:45 PM   Ann is plugged in.\r\n1:49:46 PM   2 backup drives are plugged in.\r\n1:49:46 PM   Ann is plugged in.\r\n1:49:46 PM   Eve is plugged in.\r\n1:50:02 PM   2 backup drives are plugged in.  (×5)\r\n1:50:07 PM   1 backup drive is plugged in.\r\n1:50:17 PM   2 backup drives are plugged in.\r\n1:50:17 PM   Eve is plugged in.\r\n1:50:22 PM   Eve is plugged in at Y:\\ and at E:\\ at once: one of the two disks is most likely a copy of the other. Its copies do not count until every copy on it is checked, with the other one unplugged.\r\n1:50:31 PM   2 backup drives are plugged in.  (×2)\r\n1:50:34 PM   Scanning C:\\work\\Docs\r\n1:50:34 PM   In use by another program, so it was skipped: outlook.pst\r\n1:50:34 PM   Scan done: 5,006 files. Since the last scan: 1 new, 0 changed, 0 moved or renamed, 0 deleted; 2 bytes read. 1 file is in use by another program.\r\n'
+shot inuse
+ACT in use list: window answered again after 0.05s
+shot inuse-list
+DIALOG 'BRODALF' #32770
+      0 Button on 'Read it from a snapshot'
+      0 Button on 'Not now'
+      uia: 'Read it from a snapshot now?'
+      uia: '1 file (293 KB) is in use by another program, so BRODALF could not read it:\n\n    C:\\work\\Docs/outlook.pst\n\nYou can close the program that has it open (an email program often keeps its mail files open) and scan again. Or Windows can take a snapshot of the files in use, which no program holds open, and BRODALF can read it from that. Windows will ask for administrator permission.'
+[BrodalfMain] 'my.brodalf - BRODALF'
+  id=107 Button enabled=True '&Scan now'
+  id=108 Button enabled=True '&Back up...'
+  id=109 Button enabled=True '&Check drive...'
+  id=110 Button enabled=True '&Restore...'
+  id=112 Button enabled=True '&Drives...'
+  id=111 Button enabled=True 'Settin&gs...'
+  id=113 Button enabled=True 'Files at ris&k (5,006)...'
+  id=122 BrodalfHeader enabled=True ''
+  id=125 Button enabled=True 'Back up to Ann'
+  id=707 Button enabled=True 'Change...'
+  id=705 Button enabled=True 'Add another drive...'
+  id=123 BrodalfWarnings enabled=True '-\tinuse:1:300000\n'
+  id=160 Button enabled=True '1 warning: show it'
+  id=0 BrodalfPage enabled=True ''
+  id=223 Button enabled=True 'Set up a drive...'
+  id=224 Button enabled=True 'Back up to it'
+  id=226 Button enabled=True 'Check every copy'
+  id=237 Button enabled=True 'More ▾'
+  id=238 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=239 Edit enabled=True 'Ann\r\n    Plugged in now at X:\\\r\n    Holds 1 GB of copies; 5,002 not checked yet (the oldest written 12/23/2026 1:48 PM)\r\n    Set up 12/23/2026 1:48 PM, 5,002 copies recorded\r\n\r\nWhere it stands\r\n    5,002 files as they are now (1 GB)\r\n    3 not on it at all (1 GB)\r\n    Last backup 12/23/2026 1:48 PM: did not finish (BRODALF was closed during it), 5,002 files copied\r\n    5,002 copies were never checked since they were written (Check drive...)\r\n    Database copy on it: version 4, written 12/23/2026 1:48 PM\r\n    Database copies: 1 (556 KB; one more at each backup, none is ever removed)\r\n    BRODALF\'s other files: 9.5 MB: the lists beside the database copies, the program and READ ME.txt\r\n\r\nDisk: Msft Virtual Disk, 5.9 GB, Virtual disk file\r\nVolume "Ann" (NTFS, serial 0C44-6E6F)\r\nRead from the drive 12/23/2026 1:49 PM\r\n4.3 GB free of 5.9 GB when last seen\r\n'
+  id=150 SysTabControl32 enabled=True ''
+  id=124 BrodalfJob enabled=True ''
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True '1:48:31 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n1:48:31 PM   2 backup drives are plugged in.\r\n1:48:31 PM   Ann is plugged in.\r\n1:48:31 PM   Eve is plugged in.\r\n1:48:31 PM   Scanning C:\\work\\Docs\r\n1:48:31 PM   Scan done: 5,004 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n1:49:11 PM   The database Z:\\my.brodalf is on Z:, which is not there now. Plug in the disk (or connect the share) it is on, then try again.\r\n1:49:11 PM   The backup stops, because the database cannot be read or written. Once that is put right, back up again: what is on the drive already is found there and not copied again.\r\n1:49:11 PM   Ann stopped answering or was unplugged, so nothing more is copied to it.\r\n1:49:11 PM   The database failed (the disk that holds the database gave an error) while BRODALF tried to: list drives The database could not be written after it: Could not save the database: disk I/O error.\r\n1:49:16 PM   The disk with the database is back, and BRODALF goes on with it.\r\n1:49:38 PM   2 backup drives are plugged in.\r\n1:49:38 PM   Ann is plugged in.\r\n1:49:38 PM   Eve is plugged in.\r\n1:49:45 PM   2 backup drives are plugged in.\r\n1:49:45 PM   Ann is plugged in.\r\n1:49:46 PM   2 backup drives are plugged in.\r\n1:49:46 PM   Ann is plugged in.\r\n1:49:46 PM   Eve is plugged in.\r\n1:50:02 PM   2 backup drives are plugged in.  (×5)\r\n1:50:07 PM   1 backup drive is plugged in.\r\n1:50:17 PM   2 backup drives are plugged in.\r\n1:50:17 PM   Eve is plugged in.\r\n1:50:22 PM   Eve is plugged in at Y:\\ and at E:\\ at once: one of the two disks is most likely a copy of the other. Its copies do not count until every copy on it is checked, with the other one unplugged.\r\n1:50:31 PM   2 backup drives are plugged in.  (×2)\r\n1:50:34 PM   Scanning C:\\work\\Docs\r\n1:50:34 PM   In use by another program, so it was skipped: outlook.pst\r\n1:50:34 PM   Scan done: 5,006 files. Since the last scan: 1 new, 0 changed, 0 moved or renamed, 0 deleted; 2 bytes read. 1 file is in use by another program.\r\n'
+  id=103 msctls_statusbar32 enabled=True 'Database: my.brodalf'
+
+######## window: check pulled; database held by another program; languages  (t=170s)
+CLICK Check menu: 0.05s
+shot chk0
+shot chk1
+DIALOG 'BRODALF' #32770
+      0 Button on 'Check every copy'
+      0 Button on 'Check copies not checked lately'
+      0 Button on 'Cancel'
+      uia: 'How should BRODALF check the drive?'
+      uia: 'None of the copies on Ann was checked since it was written (the oldest 12/23/2026 1:48 PM). Checking changes nothing there.'
+shot chkpulled
+shot allgone
+ACT restore: window answered again after 0.05s
+shot rest-allgone
+closed in 0.0890054702758789
+WORST ANSWERS {'big button': 0.33, 'wp': 0.27, 'Local': 0.24, 'Check menu': 0.17, 'Scan now': 0.11, 'resume': 0.11, 'goes-on': 0.08, 'restore': 0.02, 'close': 0.02, 'in use list': 0.01, 'scan': 0.0}
+windows: [('BRODALF', '#32770'), ('BRODALF', 'BrodalfMain')]
+shot dbheld
+[('BRODALF', ['', '', '', '', '', '', '', '', '', '', '', '', '', '', 'Show the app log', '', 'Close'])]

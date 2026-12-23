@@ -1,50 +1,49 @@
 from setup_db import *
-base,blue,red,tiny,green=make()
-def ok_extra(h):
-    x=[y for y in tops(APP["pid"]) if y[1]=="#32770" and y[0]!=h]
-    if x: front(x[0][0]); keys("{ENTER}",1)
-start([DB],5); close_all(); idle(30); time.sleep(1); close_all()
-def sett():
-    btn("Settings"); d=dlg(4); 
-    for v in ("0","99","","-3"):
-        set_edit(d[0],1125,v); keys("{ENTER}",1); look(f"copies-{v}")
-        ok_extra(d[0])
-        if not U.IsWindow(d[0]) or not U.IsWindowVisible(d[0]): btn("Settings"); d=dlg(4); print("reopened with", [wtext(c) for c in child(d[0],1125)], ctypes.create_unicode_buffer(8).value)
-    keys("{ESC}",1); main_text()
-step("settings values",sett)
-def skip():
-    front(APP["h"]); keys("^1",.8); btn("What to leave out"); time.sleep(1); print(menu_items()); shot("skip-press"); d=dlg(2)
-    if not d: keys("{DOWN}{ENTER}",1.5); d=dlg(3)
-    look("skip"); 
-    if d: set_edit(d[0],1040,"/\r\n   \r\n*.docx\r\n"); press(d[0],"OK") or press(d[0],"Save"); look("skip-bad"); 
-    close_all()
-step("skip",skip)
-def damage():
-    p=[os.path.join(a,f) for a,_,fs in os.walk(blue.root) for f in fs if f=="photo 10.jpg"][0]; st=os.stat(p); b=bytearray(open(p,"rb").read()); b[100]^=255; open(p,"wb").write(b); os.utime(p,ns=(st.st_atime_ns,st.st_mtime_ns)); print("damaged",p)
-    q=[os.path.join(a,f) for a,_,fs in os.walk(blue.root) for f in fs if f=="photo 20.jpg"][0]; os.remove(q)
-    front(APP["h"]); btn("Check drive"); time.sleep(.5); pop_menu("Blue WD","check-menu"); time.sleep(.5); print(menu_items()); answer("chk",[("Check every copy","Check every copy")],3,3); idle(90); time.sleep(1); look("check-damaged"); main_text(); answer("chk-end",[("zzz","")],3,2)
-    keys("^3",1); shot("local-damaged"); main_text(); btn("Back up to Blue WD") or btn("Back up to it"); time.sleep(2); answer("repair",[("Back up anyway","Back up anyway")],2,3); idle(90); time.sleep(1); look("repaired"); main_text()
-    print(ps(f"Get-ChildItem {blue.root}BRODALF -Recurse -Filter 'photo ?0*' | select FullName,Length | ft -auto | out-string -width 250"))
-step("damage",damage)
-def place():
-    front(APP["h"]); keys("^4",1); btn("Add an extra place"); os.makedirs(r"C:\Users\Public\OneDrive",exist_ok=True); picker(r"C:\Users\Public\OneDrive"); look("place"); d=dlg(3)
-    if d:
-        set_edit(d[0],1101,"One"); keys("{ENTER}",1); look("place-short"); ok_extra(d[0]); set_edit(d[0],1101,"OneDrive on the desktop PC"); press(d[0],"Encrypt") ; shot("place-enc"); front(d[0]); keys("{ENTER}",2); look("place-next"); answer("place-pass",[("assphrase",lambda h:(set_edit(h,1011,"wrong one 1"),keys("{ENTER}",3),look("wrong-pass"),set_edit(h,1011,"correct horse 9"),keys("{ENTER}",4)))],3,3)
-    idle(60); look("place-done"); main_text(); close_all()
-step("extra place",place)
-def enc():
-    front(APP["h"]); keys("^5",1); btn("Change the passphrase"); look("chpass"); d=dlg(3)
-    if d: keys("{ENTER}",1); look("chpass-empty"); ok_extra(d[0]); close_all()
-    btn("Make a new recovery key"); look("newkey"); close_all(); btn("Encrypt the database file"); look("encdb"); close_all(); btn("Set up an encrypted drive"); time.sleep(1); print(menu_items()); shot("encdrive"); keys("{ESC}{ESC}"); close_all()
-step("encryption",enc)
-def pull():
-    for i in range(6): open(base+rf"\Pictures\film {i}.mp4","wb").write(os.urandom(150_000_000))
-    front(APP["h"]); btn("Scan now"); time.sleep(3); idle(60); close_all(); 
-    btn("Back up"); time.sleep(.5); pop_menu("Green","bk-green") ; time.sleep(3); look("running"); green.unplug(); time.sleep(6); look("pulled"); answer("pulled",[("zzz","")],3,2); idle(30); look("pulled-end"); main_text(); green.plug(); time.sleep(4); look("replugged"); answer("replugged",[("zzz","")],3,2); main_text()
-step("pulled mid backup",pull)
+base,blue,red,tiny,green=make(); H=tree_hash(base)
+def clr():
+    d=dlg(1); n=0
+    while d and n<6: look("in-way"); front(d[0]); keys("{ESC}",1); d=dlg(1); n+=1
+start([DB],5); clr(); idle(30); clr()
+PW=lambda h:(set_edit(h,1011,"correct horse 9"),keys("{ENTER}",4))
+def allback():
+    os.makedirs(r"C:\Users\Public\Back",exist_ok=True); front(APP["h"]); keys("^6",1); btn("Restore everything"); time.sleep(1.5); look("rest"); 
+    answer("rest",[("Folder:",lambda h:picker(r"C:\Users\Public\Back")),("Enter the passphrase",PW),("Continue","Continue"),("Restore","Restore")],6,4); idle(120); time.sleep(1); look("rest-done"); main_text()
+    b=tree_hash(r"C:\Users\Public\Back"); print("restored",len(b),"of",len(H),"differs:",[k for k in H if b.get(k)!=H[k]][:10])
+step("restore all",allback); clr()
+def again():
+    front(APP["h"]); keys("^6",1); open(r"C:\Users\Public\Back\Documents\budget 9.docx","wb").write(b"mine"); btn("Restore everything"); time.sleep(1.5); answer("again",[("Folder:",lambda h:picker(r"C:\Users\Public\Back")),("Enter the passphrase",PW),("Restore","Restore")],6,4); idle(60); time.sleep(1); look("again-done"); main_text(); print(open(r"C:\Users\Public\Back\Documents\budget 9.docx","rb").read())
+step("restore again",again); clr()
+def one():
+    front(APP["h"]); btn("Restore everything") if 0 else None; keys("^6",1); btn("Restore deleted files"); time.sleep(1); d=dlg(4); L=child(d[0],1071)[0]; r=wintypes.RECT(); U.GetWindowRect(L,ctypes.byref(r)); click(r.left+160,r.top+42); time.sleep(.6); shot("del-sel"); btn("Restore selected files",d[0]); time.sleep(1.5); look("del-restore")
+    answer("del",[("Folder:",lambda h:picker(r"C:\Users\Public\One")) ,("Restore them","Restore them"),("Enter the passphrase",PW)],4,3); idle(); time.sleep(1); look("del-done"); main_text(); print(ps(r"Get-ChildItem C:\Users\Public\One,C:\Users\Public\Home\Documents\tax* -Recurse | select FullName | ft -auto | out-string -width 200"))
+step("deleted",one); clr()
 def lost():
-    front(APP["h"]); keys("^3",1); btn("Drives"); time.sleep(1); print(menu_items()); shot("drives-menu"); pop_menu("Red SanDisk"); time.sleep(1); print(menu_items()); shot("drive-sub"); keys("{ESC}{ESC}{ESC}"); look("red-details"); d=dlg(2)
-    if d: btn("Mark it lost",d[0]) or press(d[0],"Lost") ; look("mark-lost"); 
-    close_all()
-step("lost",lost)
-step("quit",quit_app); shot("end"); print(ps(r"Get-Content $env:LOCALAPPDATA\BRODALF\brodalf.log -Tail 100"))
+    keys("^3",1); btn("More"); time.sleep(.6); shot("more"); pop_menu("lost"); look("lost"); clr()
+    U.PostMessageW(APP["h"],0x111,0,0)
+    L=menu_list(); m=[(p,i) for p,i,g,r in L if "Mark it lost" in p and "Red" in p]; print(m); U.PostMessageW(APP["h"],0x111,m[0][1],0); time.sleep(1.5); look("lost-red"); answer("lost-red",[("Mark it lost","Mark it lost"),("Lost","Lost")],3,3); time.sleep(1); look("lost-done"); main_text()
+step("lost",lost); clr()
+def enc():
+    front(APP["h"]); keys("^5",1); btn("Change the passphrase"); d=dlg(3); look("chpass"); keys("{ENTER}",1); look("chpass-empty"); 
+    set_edit(d[0],1112,"nope nope"); set_edit(d[0],1011,"abc"); set_edit(d[0],1012,"abd"); shot("ch-bad"); keys("{ENTER}",3); look("ch-bad-ok"); clr()
+    btn("Make a new recovery key"); time.sleep(1); look("newkey-dialog"); clr(); btn("Encrypt the database file"); time.sleep(1); look("encdb"); clr(); btn("Choose a folder to encrypt"); time.sleep(1); shot("encfolder"); clr()
+step("encryption",enc); clr()
+def dbl():
+    # double clicks on everything pressable
+    front(APP["h"]); keys("^1",.5)
+    for t in ("Settings","Files at risk","Scan now"):
+        r=[]; 
+        c=[c for c in [x for x in range(100,114) for x in child(APP["h"],x)] if wtext(c).replace("&","").startswith(t)][0]; b=wintypes.RECT(); U.GetWindowRect(c,ctypes.byref(b)); click((b.left+b.right)//2,(b.top+b.bottom)//2,double=True); time.sleep(1.5); print(t,[x for x in tops(APP["pid"])]); clr()
+step("double clicks",dbl)
+def recov():
+    quit_app(); os.rename(DB,DB+".gone"); start([],5); look("no-db"); answer("nodb",[("Recover the database","Recover the database")],1,3); time.sleep(3); look("recover"); 
+    for i in range(6):
+        d=dlg(4)
+        if not d: break
+        t=dump(d[0])+td(d[0])
+        if "Enter the passphrase" in t: PW(d[0])
+        elif "Save" in t and child(d[0],1001): keys("{ENTER}",3)
+        else: keys("{ENTER}",2)
+        look(f"recover-{i}")
+    idle(60); look("recovered"); main_text()
+step("recover",recov)
+step("quit",quit_app); shot("end"); print(ps(r"Get-Content $env:LOCALAPPDATA\BRODALF\brodalf.log -Tail 60"))

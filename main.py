@@ -1,53 +1,77 @@
 from c1lib import *
-DB=U/"Documents"/"big.brodalf"; BIG=U/"Documents"/"Big"
-t=time.time()
-for d in range(60):
-    p=BIG/f"Folder {d:03d}"; p.mkdir(parents=True)
-    for i in range(1000): (p/f"document {i:04d} of {d}.txt").write_bytes(b"%d-%d"%(d,i)*5)
-p=BIG/"One huge folder"; p.mkdir()
-for i in range(30000): (p/f"picture {i:05d}.jpg").write_bytes(b"p%d"%i*3)
-P("made 90000 files",round(time.time()-t))
-cli("new",DB,BIG,quiet=True)
-R=Drive("Big",mb=3500); cli("drive",DB,R.root,"Big"); S={}
-def resp(a,what,f):
-    """longest time the window did not answer while f's effect settles"""
-    import ctypes
-    f(); t0=time.time(); worst=0; last=time.time()
-    res=ctypes.c_size_t()
-    quiet=0
-    while time.time()-t0<25:
-        s=time.time(); ctypes.windll.user32.SendMessageTimeoutW(a.win.handle,0,0,0,0,20000,ctypes.byref(res)); d=time.time()-s
-        worst=max(worst,d); quiet=0 if d>.05 else quiet+1
-        if quiet>30 : break
-        time.sleep(.05)
-    P("RESP",what,"longest freeze",round(worst,2),"s; settled",round(time.time()-t0-1.5,2))
+files(); DB=U/"Documents"/"family.brodalf"; D={}; S={}
+cli("new",DB,DOC,PIC,quiet=True); cli("scan",DB,quiet=True)
+for n in("Red","Blue"):
+    D[n]=Drive(n,mb=1500); cli("drive",DB,D[n].root,n,"--location","shelf "+n,quiet=True); cli("backup",DB,D[n].root,quiet=True)
+D["Blue"].unplug()
+v1=(DOC/"thesis.docx").read_bytes()
+def esc(a,n=4):
+    for _ in range(n):
+        if modal(a): a.keys("{ESC}"); time.sleep(.6)
+def walk(a,tag,prefs,dest=None,n=9):
+    for i in range(n):
+        idle(a,quiet=2.5); ms=modal(a)
+        if not ms: break
+        snap(a,f"{tag}-{i}",True)
+        if any(isfile(d) for d in ms):
+            if dest: filedlg(a,dest); continue
+            break
+        ts=[t for d in ms for c,t in bt(d)]
+        for x in prefs:
+            if any(t.startswith(x) for t in ts): ans(a,x,wait=2,must=False); break
+        else: P("no preferred button in",ts); break
+def click_tree(a,name):
+    from pywinauto import mouse
+    t=a.win.descendants(class_name="SysTreeView32")[0]; r=t.rectangle()
+    def go(n):
+        if n.text().startswith(name): return n
+        for c in n.children():
+            x=go(c)
+            if x: return x
+    for root in t.roots():
+        n=go(root)
+        if n: n.ensure_visible(); c=n.client_rect(); mouse.click(coords=(r.left+c.left+15,r.top+(c.top+c.bottom)//2+2)); time.sleep(.7); return
+def flist(a,i=129): return [x for x in a.win.descendants(class_name="SysListView32") if x.is_visible() and x.control_id()==i][0]
+def pick(a,name,i=129,button="left"):
+    l=flist(a,i)
+    for r in range(l.item_count()):
+        if l.get_item(r,0).text().startswith(name): l.get_item(r,0).ensure_visible(); l.get_item(r,0).click_input(button=button); time.sleep(.8); return True
+    P("not in list",name,l.item_count())
 @step
-def go():
-    t=time.time(); a=S['a']=App(DB,wait=2); idle(a,300,1.5); P("open+first scan",round(time.time()-t,1)); snap(a,"big-open",True)
-    if modal(a): a.keys("{ESC}")
-    t=time.time(); ts=[x for c,x in bt(a.win) if x.startswith("Back up to")]; P(ts); a.button(ts[0]); time.sleep(3); snap(a,"big-running"); idle(a,600,2); P("backup",round(time.time()-t,1)); snap(a,"big-done",True); main(a)
-    for _ in range(3):
-        if modal(a): a.keys("{ESC}"); time.sleep(.5)
+def older():
+    shift(2); (DOC/"thesis.docx").write_bytes(b"second version"*5000); a=S['a']=App(DB,wait=6); idle(a); esc(a)
+    a.button("Back up to Red"); walk(a,"b1",["OK","Close","Not now"]); a.keys("^1"); click_tree(a,"Work"); pick(a,"thesis"); snap(a,"thesis"); lnames(a)
+    l=flist(a,104)
+    for r in range(l.item_count()): 
+        if "ersion 1" in " ".join(l.get_item(r,c).text() for c in range(2)): l.get_item(r,1).click_input(button="right"); time.sleep(.8); break
+    snap(a,"version-menu"); a.keys("r"); Path("C:/old1").mkdir(exist_ok=True); walk(a,"old",["Restore","OK"],dest="C:\\old1"); snap(a,"old-end"); P("old version restored right:",[ (str(p),p.read_bytes()==v1) for p in Path("C:/old1").rglob("*") if p.is_file()]); print(log(a)[-900:])
 @step
-def views():
-    a=S['a']; a.win.set_focus()
-    for i in(2,3,4,5,6,1): resp(a,f"tab {i}",lambda: a.keys(f"^{i}"))
-    tr=a.win.descendants(class_name="SysTreeView32")[0]; tr.set_focus()
-    resp(a,"huge folder",lambda:a.keys("{HOME}{RIGHT}{END}")); snap(a,"huge"); lnames(a)
-    l=[x for x in a.win.descendants(class_name="SysListView32") if x.is_visible() and x.control_id()==129][0]; l.set_focus()
-    resp(a,"end of list",lambda:a.keys("{END}")); resp(a,"select all",lambda:a.keys("^a")); snap(a,"huge-end")
-    resp(a,"search common word",lambda:a.keys("^fpicture")); snap(a,"huge-search"); lnames(a); a.keys("{ESC}")
-    for i,n in((726+0,"x"),): pass
-    for k in("Status of every","Files at ris","Largest","Older versions","Deleted"):
-        it=[x for x in a.win.menu().items()[1].sub_menu().items() if k in x.text().replace("&","")][0]; resp(a,k,lambda:a.win.post_message(0x111,it.item_id(),0)); snap(a,"dlg-"+k[:8]); a.keys("{ESC}"); time.sleep(.5)
+def single():
+    a=S['a']; esc(a); a.keys("^1"); click_tree(a,"2024"); pick(a,"Bericht über Ärger 05"); a.button("Restore"); Path("C:/one").mkdir(exist_ok=True); walk(a,"one",["Restore what","Restore Bericht","Restore","OK"],dest="C:\\one"); snap(a,"one-end"); print([str(p) for p in Path("C:/one").rglob("*")]); print(log(a)[-600:])
 @step
-def mass():
-    a=S['a']; import itertools
-    for d in range(30): shutil.rmtree(BIG/f"Folder {d:03d}")
-    t=time.time(); a.button("Scan now"); idle(a,300,1.5); P("rescan after 30000 deleted",round(time.time()-t,1)); snap(a,"mass-del",True); main(a)
-    dump(a)
-    for _ in range(3):
-        if modal(a): a.keys("{ESC}"); time.sleep(.5)
-    it=[x for x in a.win.menu().items()[1].sub_menu().items() if "Deleted" in x.text().replace("&","")][0]; resp(a,"deleted list 30000",lambda:a.win.post_message(0x111,it.item_id(),0)); snap(a,"deleted-30000",True)
-    a.keys("{ESC}"); t=time.time(); a.close(); P("close",round(time.time()-t,1)); t=time.time(); a=App(DB,wait=1); idle(a,200,1); P("reopen + scan",round(time.time()-t,1)); snap(a,"reopen",True); a.close()
-R.delete()
+def deleted():
+    a=S['a']; esc(a); keep=tree(DOC/"2023"); shutil.rmtree(DOC/"2023"/"Rechnungen & Belege"); (DOC/"2024"/"Bericht über Ärger 07.docx").unlink()
+    a.button("Scan now"); walk(a,"del-scan",["Show","Deleted","OK"]); snap(a,"del-after",True); main(a); esc(a)
+    it=[x for x in a.win.menu().items()[1].sub_menu().items() if "Deleted" in x.text().replace("&","")][0]; a.win.post_message(0x111,it.item_id(),0); time.sleep(1.5); snap(a,"del-list",True); lnames(a); esc(a)
+    a.keys("^6"); time.sleep(.7); a.button("Restore deleted files"); walk(a,"del-rest",["Put","Restore","OK","Yes"],dest="C:\\one"); snap(a,"del-end"); print(log(a)[-900:]); cmp(keep,tree(DOC/"2023"),"2023 after restoring deleted"); a.button("Scan now"); walk(a,"del-rescan",["OK","Close"]); main(a)
+@step
+def ransom():
+    a=S['a']; esc(a); good=S['good']=tree(DOC); shift(1); n=0
+    for p in sorted(DOC.rglob("*")):
+        if p.is_file() and n<150: p.write_bytes(rnd.randbytes(p.stat().st_size+64)); n+=1
+    a.button("Scan now"); walk(a,"rs-scan",["OK","Close"]); snap(a,"rs-scanned",True); main(a); print(log(a)[-900:])
+    bs=[t for c,t in bt(a.win)]; P(bs)
+    a.menu("Tools->Back up to every plugged-in drive"); idle(a); snap(a,"rs-backup",True); ans(a,"Show the changed",wait=4,must=False); time.sleep(1.5); snap(a,"rs-changed",True)
+    ans(a,"Restore all of these",wait=4,must=False); Path("C:/clean").mkdir(exist_ok=True); walk(a,"rs-rest",["Restore","OK","Yes"],dest="C:\\clean"); snap(a,"rs-end",True); print(log(a)[-900:])
+    got=set(tree("C:/clean").values()); bad=tree(DOC); chg=[k for k in good if bad.get(k)!=good[k]]; P("changed files brought back as they were:",sum(good[k] in got for k in chg),"of",len(chg)); print([str(p) for p in Path("C:/clean").rglob("*")][:5])
+@step
+def hit():
+    a=S['a']; esc(a); a.close(); D["Red"].unplug(); D["Blue"].plug()
+    for p in list((Path(D["Blue"].root)/"BRODALF").rglob("*")):
+        if p.is_file() and p.suffix.lower() in(".docx",".pdf",".jpg"): p.write_bytes(rnd.randbytes(p.stat().st_size+64)); p.rename(str(p)+".locked")
+    a=S['a']=App(DB,wait=6); idle(a); snap(a,"hit",True); esc(a); main(a); ts=[t for c,t in bt(a.win) if t.startswith("Check every")]; a.button(ts[0]); time.sleep(1.2); snap(a,"hit-pressed-check",True); walk(a,"hit-check",["Check","OK","Close"]); snap(a,"hit-end",True); main(a)
+@step
+def dead():
+    a=S['a']; esc(a); D["Blue"].unplug(); D["Red"].plug(); time.sleep(7); esc(a); a.keys("^3"); time.sleep(1); pick(a,"Blue",238); a.button("More"); time.sleep(.7); a.keys("m"); time.sleep(1); snap(a,"lost-ask",True); ans(a,"It is broken"); walk(a,"lost",["OK","Not now","Close","Yes"]); snap(a,"lost-end"); main(a)
+    a.menu("View->Status of every drive..."); time.sleep(1); snap(a,"lost-status",True); esc(a); a.close()
+for d in D.values(): d.delete()

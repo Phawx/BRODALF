@@ -39,7 +39,9 @@ def ans(app,text,wait=15,must=True):
                 for c,t in bt(d):
                     if t.startswith((text,)+AL.get(text,())) and c.is_enabled():
                         P("press",repr(t),"in",repr(d.window_text())); 
-                        c.set_focus() if False else None
+                        
+                        try: d.set_focus()
+                        except Exception: pass
                         win32gui.PostMessage(c.handle,win32con.BM_CLICK,0,0); time.sleep(.9); return True
             except Exception as e: pass
         if time.time()>end:

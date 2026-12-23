@@ -72,28 +72,25 @@ the preview count the block each new folder takes too, where the drive's
 file system gives a folder one. The preview also
 counts the files whose copy on the drive is good and how many of them
 changed or were deleted since (moves aside); a changed file counts only
-while its contents now have no good copy on any drive (not an extra place
-or a drive marked lost), so a drive kept away from home is not tripped by
-edits already backed up to the others; a quarter or more of at least
-50, over all the backup roots together or over any one root on its own,
-is `mass_change`, and the GUI then asks before backing up, with a list
-of the changed files (`bd_list_changed`). A deleted file counts when
-a scan found it gone (`nodes.gone_ms`) since the last backup to that drive
-that went through began (`media.through_ms`; a refused, stopped or cut one
-did not) and since the user last accepted a change
-(`deletions_accepted_ms`), so ordinary deletions do not add up over weeks
-(critique 0.26.0, 11); over every drive, since the last one that went
-through to any drive holding the file, but one found in a mass change
-(`nodes.gone_held_ms`) as long as a drive holding it has not taken it in
-(`GONE_COUNTS`). One a skip rule left out never counts. That is for the
-warning alone: `restore --changed` also brings back the files deleted
-earlier, until they are marked as seen or a change is accepted
-(`GONE_COMES_BACK`), and `changed` and the window's list name them apart
-(`bd_list_gone_before`), as an attack may delete a few files first. A
-clock that was wrong for a while changes none of this: a deletion's
-`nodes.gone_mark` is its time, but later than every mark set before it, and
-a mark is never earlier than the deletions it covers. A mass
-change is remembered until the user accepts it (`versions.held_ms`, `bd_mass_change_hold`,
+while no backup ever copied its contents now, so neither a drive kept away
+from home nor copies that are lost or damaged since trip it; a quarter or
+more of at least 50, over all the backup roots together or over any one
+root on its own, is `mass_change`, and the GUI then asks before backing up,
+with a list of the changed files (`bd_list_changed`). A deleted file counts
+when the job that found it gone (`nodes.since`) came after the last backup
+to that drive that went through (`media.through_job`; a refused, stopped or
+cut one did not) and after the user last accepted a change
+(`alarms.accepted_job`), so ordinary deletions do not add up over weeks;
+over every drive, after the last one that went through to any drive holding
+the file, but one found in a mass change as long as a drive holding it has
+not taken it in (`GONE_COUNTS`). One a skip rule left out never counts.
+That is for the warning alone: `restore --changed` also brings back the
+files deleted earlier, until they are marked as seen or a change is
+accepted (`GONE_COMES_BACK`), and `changed` and the window's list name them
+apart (`bd_list_gone_before`), as an attack may delete a few files first.
+All of it goes by the order of the jobs, never by a time. A mass
+change is remembered until the user accepts it (a row in `alarms`: the first
+job of it, the job that found it, the root or every one; `bd_mass_change_hold`,
 set by a scan, a preview and any refused backup; `bd_mass_change_accept`, by
 `--accept-changes` or "Back up anyway"): until then a drive or extra place
 that would copy those contents trips too (`held_waiting`), also one that
@@ -136,9 +133,10 @@ runs.
 Versions belong to paths, so a renamed folder looks like deleted files plus
 new files with the same checksums. After every backup root is scanned, a
 file new to the catalog whose hash and size match exactly one file that went
-missing, and no other new file, is that file moved or renamed: the new node
-takes the old one's versions, and with them its copies wherever they are on
-the drives, `nodes.moved_from` records the old path, and the old node goes.
+missing, and no other new file, is that file moved or renamed: the old node,
+with its versions, its past and its copies wherever they are on the drives,
+takes the new one's place, and the new node goes. The names it had are in
+its past (see History), so each finds it.
 A file and a folder have a node each, also of one path, so a file that is
 moved into a folder of its own name takes nothing of that folder with it.
 Files with the same contents as others are matched by the folder that moved
@@ -174,7 +172,9 @@ A root is its folder structure: the files the catalog records at their
 paths inside it. `sources.path` is only where it was last, and nothing
 about the computer is kept. A root that moved as a whole (another user
 name, another drive letter) is pointed at its new place with
-`bd_source_relocate`, which changes only `sources.path`.
+`bd_source_relocate`, which changes only `sources.path`. What the folder there holds may be older
+than the last backup, so a backup leaves the root out until a scan has
+compared the two (see Files behind their last backup).
 
 ### Finding a root by its files
 
@@ -287,23 +287,14 @@ the disk; Stop between files flushes and names what was written, and a full
 or read-only disk found at the flush stops the restore. `bd_restore_version`
 restores one version of one file; it looks for a copy of it before it names
 a file in the way, says when no drive holds it, and names the drives not
-plugged in that do. With `before_ms` (`--before`) each file comes back as
-it was then, at the name it had then (`node_names`), as the scans before
-then saw it. The catalog keeps no history of when each version, name or
-deletion was current (answer 122): only each version's first scan, the
-order in which a file's versions were last current (`current_seq`), when a
-copy was written (a backup copies the version current then), since when it
-had each earlier name, and the first and last time it was gone and there
-again (`nodes.gap_*`). For most files that settles the date. For one that
-went back to earlier contents, was deleted and made again more than once, or
-was renamed back, `src/then.c` works out what follows from these
-(`temp.restore_then`); where that leaves more than one answer the file
-comes back as it most likely was (by its modified time where that helps) and is counted in `files_not_sure`, named
-with the commands that give another version, and the command exits 2, for
-`restore`, `restore-plan` and `--json`. One whose version
-current then has no copy comes back as an older one and is counted so
-(`files_older_version`), as in a plain restore. A run again over files
-already there counts them the same way. With `changed_only` (`--changed`)
+plugged in that do. With `before_ms` (`--before`) every file comes back as
+the last scan or backup that began before then left it, at the name, with
+the contents and the date it had then (`bd_state_at`, see History); files
+deleted since come too, those found since do not. One whose contents then
+no backup copied comes back as the last ones it had before that, counted in
+`files_older_version`, else it is one never backed up as it was then: both
+the restore and its plan name those and end with 2.
+With `changed_only` (`--changed`)
 the files a mass change counts come back as they were before it, also
 files found deleted while the change waits for the user's word and marked
 as seen since, and files whose contents now came from an earlier, smaller
@@ -320,7 +311,9 @@ restore is checked against what a bit-rot scan read
 A file with no copy of its own that can be read, whose contents another
 file's copy holds, comes back from that one, also when its own copies turn
 out damaged in that very run; the plan, `search`, `tree` and
-`versions` count it too (`BD_SQL_RESTORABLE`, `temp.same_now`). A file that
+`versions` count it too (`BD_SQL_RESTORABLE`, `temp.same_now`). That is for
+the version a restore is to give, never for falling back to an earlier one:
+a file caught empty for a moment is not taken for every other empty file. A file that
 comes back older because good copies of its newest contents are only on
 drives marked lost or broken is counted in `files_older_retired`, not as
 damaged. Holes of a sparse file are left out again where the destination
@@ -343,8 +336,49 @@ so nothing makes them hard to read or remove by hand. A restore that matches no 
 why (`bd_restore_nothing_get`), in `restore`, `restore-plan` and `--json`. A
 database that cannot be saved (its disk full or read-only) does not stop a
 restore. A destination is compared with the backup roots as a full path, so a
-relative one inside a root is warned about too. Restoring as of a date was taken out in
-0.7.0 and came back as `before_ms`.
+relative one inside a root is warned about too.
+
+While a mass change waits for the user's word, a restore of what is in the
+folders now, its plan and the Restore tab say first how many files are gone
+in that change and on the drives, and how to get them (`bd_restore_hit_get`:
+`--changed`, or the button). Files that came in it (`*.locked`) are counted
+apart (`files_came_since`), not as files without a copy.
+
+## History
+
+`src/history.c` keeps how every file was after every scan. The clock is the
+number of a job (`jobs.id`), which only goes up, whatever the PC's clock
+says.
+
+- `nodes.since` is the job since which a file or folder is as its row says.
+  For each time it was otherwise `past` has a row: from which job until
+  which, whether it was there, read or left out, its version, dates and,
+  where the place changed, its root and path.
+- TEMP triggers on `nodes` write `past`, so no code that changes a file can
+  forget to. `bd_job()` in SQL gives the job; a change outside a job is
+  refused. What is done by the user's word and is no scan or backup gets a
+  job of its own, kind `edit` (`bd_edit_begin`). Two changes in one job leave
+  no row for what was in between.
+- `versions.first_job` is the job that found a version, `copies.job` the one
+  that wrote a copy, `versions.taken_job` the first that did, kept when the
+  copies are forgotten. `root_scans` says which roots a scan went through,
+  and whether to the end.
+- `bd_state_at` puts how everything was after a job into `temp.then_state`.
+- A date becomes a job in one place, `bd_then_get`: the last job that began
+  before it. Since the clock may have been wrong for a while, the longest
+  run of jobs whose times go upward is taken to have the right time, and
+  one later than now never has. When a job beside the one chosen has a wrong
+  time and changed something, the answer is `unsure`, and the restore says
+  so and ends with 2.
+- A time is only shown. "Old" and "due" ask `bd_is_old`, for which a time in
+  the future is not known, so old: the scan is old, the check is due.
+- Jobs are dropped once there are 2,000 later ones, but none that changed a
+  file. The empty folders of the past are not kept once files that were in
+  them moved away, nor the marks (read-only, hidden) a file had.
+
+`bd_history_audit` (part of `bd_audit`) checks that the past of each file has
+no gap. `tests/r2_h1_history.c` makes random edits, moves, stopped scans and
+wrong clocks, notes what each scan saw and restores to each of them.
 
 ## Files in use
 
@@ -476,8 +510,9 @@ steps of a job is not lost when the next step clears the flag.
   of `last_seen_ms`. So a scan of an unchanged root writes almost nothing to
   the catalog (its log: 2.65 MB before, 16 KB after, for 20,000 files).
   `last_seen_ms` is written for those files only when a scan is stopped
-  (the next one carries on from it); a file marked deleted gets the time of
-  the last scan of its root that found it.
+  (the next one carries on from it). It is a mark that only goes up
+  (`sources.scan_mark`), not a time to show: when a deleted file was last
+  there follows from its past and `root_scans` (`BD_SQL_LAST_SEEN`).
 - A long scan keeps what it has read every five minutes, as a stopped scan
   does (`scan_checkpoint`): it commits, leaves the setting that tells the
   next scan to carry on, and saves the catalog. Nothing is marked deleted
@@ -548,7 +583,7 @@ files are safe asks `src/facts.c`.
 
 - Each file has a kind, `nodes.kind`. The table `kinds` has a row for each
   combination there is: the root, `situation` (deleted, left out, seen,
-  unread, in the cloud, never read, held: `BD_KIND_*`), `held` (the copies
+  unread, in the cloud, never read, behind, held, copied once: `BD_KIND_*`), `held` (the copies
   of the version it has now: `1gr,2gs` is a good copy on drive 1 that was
   read back and a good, encrypted one on drive 2; `b` damaged, `m` missing)
   and `older` (the same of each other version that has copies, the one
@@ -1404,15 +1439,15 @@ elsewhere, a wrong passphrase, a newer format and memory running out are
 not damage. The way back from damage is a copy on a drive (below): the
 command line says how, and makes no error report for it.
 
-Tables: `sources`, `nodes`, `versions`, `media`, `media_hardware`, `copies`,
-`space_log`, `jobs`, `settings`, `meta` (and `cloud_accounts` in catalogs
+Tables: `sources`, `nodes`, `past`, `versions`, `media`, `media_hardware`, `copies`,
+`space_log`, `jobs`, `root_scans`, `alarms`, `settings`, `meta` (and `cloud_accounts` in catalogs
 written by 0.3.0), `stars`, `encrypt_paths` and `damaged_files` (0.10.0:
 what the last bit-rot scan found, kept after BRODALF closes; it is created
 when a catalog opens and needs no new schema version). Schema version 8,
 or 9 once a drive or extra place hides names; see below.
 Version 6 added `nodes.rel_fold`, the
 case-folded path used on Windows. Version 7 (0.7.0) added
-`sources.active`, `nodes.deleted_ack`, `nodes.moved_from`,
+`sources.active`, `nodes.deleted_ack`,
 `nodes.btime_ns` (the file's creation time, given to copies and restored
 files on Windows) and `media.lost_why`,
 and the `revision` in `meta`. Version 8 (0.8.0) added `media.secondary`
@@ -1524,6 +1559,36 @@ how many of the files it checked are there); `bd_source_relocate` changes only
 their versions and copies. "I cannot find it" offers a restore of that root
 from the drives, with the drives it needs in order. Tools > "Change where
 a backup root is" does the same at any time.
+
+When a drive holds a copy of the database that is not the open one's, the
+question about it says how many files that copy knows the last backup of and
+the open one does not (`bd_catalog_copy_lacks`); then recovering is the
+default, and after "Keep the open database" a warning stays.
+
+### Files behind their last backup
+
+On a new PC the files may come from the drive at hand and the database from
+the one backed up last. What the first drive did not have is then neither
+changed nor deleted by anyone. `src/behind.c`: after a recovery
+(`bd_behind_begin`), or when a root is pointed at another folder, the setting
+`catch_up.<root>` holds the last job from before. The next whole scan takes a
+file nothing had happened to since that job, and that is now an older version
+or missing, as not brought up to date yet: its row stays as it was backed up
+last, and `nodes.unread` says `BD_UNREAD_OLDER` or `BD_UNREAD_MISSING`. A
+file's contents that only another file had before count as older too. After
+that scan only the files marked are looked at so; one the user edits is a
+changed file like any other. A root now the folder above or inside the one it
+was is left out of this.
+
+No backup copies such a file, nothing calls its copies missing, and
+`bd_unseen` counts it, so no view says that all is well. `bd_catch_up`
+restores the last versions into the root itself: an older file goes aside as
+`<name>.brodalf-older` first and is removed only when it was a recorded
+version, a drive has a good copy of it and the newer one is in its place;
+what a stop left aside the next run finishes. `bd_behind_keep` says that they
+are right as they are, and the next scan counts them as changed and deleted.
+A file renamed since the older backup keeps the name it has here.
+`tests/r2_h1_behind.c` tries it on random PCs.
 
 ## Copies wanted and full copies
 
@@ -1670,9 +1735,8 @@ and `--parallel` turns it on for one run.
 
 ## Deleted files
 
-A file removed from its backup root keeps its node (`deleted<>0`,
-`last_seen_ms` the time of the last scan of its root that found it) and its
-versions and copies.
+A file removed from its backup root keeps its node (`deleted<>0`), its past
+and its versions and copies.
 Nothing is dropped from the database without the user's say (answer 17).
 After a scan the GUI says how many files went since the user last looked
 (`nodes.deleted_ack=0`) and offers the deleted-files list, where the user
@@ -1814,7 +1878,7 @@ copies on an encrypted drive.
   like one on an encrypted drive. Copies written before a folder was
   chosen stay plain, since nothing on a drive is overwritten; new copies
   and new versions are sealed. A file moved or renamed into a chosen folder
-  after it was chosen (`nodes.moved_ms` at or after `encrypt_paths.added_ms`)
+  after it was chosen (its place is from a job after `encrypt_paths.after_job`)
   gets a sealed copy whatever the age of its plain one
   (`SQL_PLAIN_NOT_ENOUGH`). Taking a folder off the list makes the next
   new copies plain. A backup that would seal a copy needs the passphrase.

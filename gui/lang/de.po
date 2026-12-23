@@ -4204,10 +4204,10 @@ msgid "The open database knows all that %.200ls knows."
 msgstr "Die geöffnete Datenbank weiß alles, was %.200ls weiß."
 
 #, c-format
-msgid "%lld backup or other job"
-msgid_plural "%lld backups and other jobs"
-msgstr[0] "%lld Sicherung oder anderer Vorgang"
-msgstr[1] "%lld Sicherungen und andere Vorgänge"
+msgid "%lld backup"
+msgid_plural "%lld backups"
+msgstr[0] "%lld Sicherung"
+msgstr[1] "%lld Sicherungen"
 
 #, c-format
 msgid "%lld version of a file"
@@ -17176,3 +17176,8 @@ msgstr "Auch die Namen der Dateien und Ordner dort verbergen"
 
 msgid "Add it"
 msgstr "Hinzufügen"
+
+#~ msgid "%lld backup or other job"
+#~ msgid_plural "%lld backups and other jobs"
+#~ msgstr[0] "%lld Sicherung oder anderer Vorgang"
+#~ msgstr[1] "%lld Sicherungen und andere Vorgänge"

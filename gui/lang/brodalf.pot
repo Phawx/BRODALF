@@ -3658,8 +3658,8 @@ msgid "The open database knows all that %.200ls knows."
 msgstr ""
 
 #, c-format
-msgid "%lld backup or other job"
-msgid_plural "%lld backups and other jobs"
+msgid "%lld backup"
+msgid_plural "%lld backups"
 msgstr[0] ""
 msgstr[1] ""
 

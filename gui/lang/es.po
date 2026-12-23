@@ -4174,10 +4174,10 @@ msgid "The open database knows all that %.200ls knows."
 msgstr "La base de datos abierta sabe todo lo que sabe %.200ls."
 
 #, c-format
-msgid "%lld backup or other job"
-msgid_plural "%lld backups and other jobs"
-msgstr[0] "%lld copia de seguridad u otra tarea"
-msgstr[1] "%lld copias de seguridad y otras tareas"
+msgid "%lld backup"
+msgid_plural "%lld backups"
+msgstr[0] "%lld copia de seguridad"
+msgstr[1] "%lld copias de seguridad"
 
 #, c-format
 msgid "%lld version of a file"
@@ -17136,3 +17136,8 @@ msgstr "Ocultar también los nombres de los archivos y carpetas de allí"
 
 msgid "Add it"
 msgstr "Añadir"
+
+#~ msgid "%lld backup or other job"
+#~ msgid_plural "%lld backups and other jobs"
+#~ msgstr[0] "%lld copia de seguridad u otra tarea"
+#~ msgstr[1] "%lld copias de seguridad y otras tareas"

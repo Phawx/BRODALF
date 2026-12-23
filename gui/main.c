@@ -7628,7 +7628,7 @@ static void took_words(const job *j, const bd_take_in_stats *got, wchar_t *out, 
         swprintf(out, cap, T(L"The open database knows all that %.200ls knows."), name);
         return;
     }
-    swprintf(a, 120, TN(got->jobs, L"%lld backup or other job", L"%lld backups and other jobs"), (long long)got->jobs);
+    swprintf(a, 120, TN(got->jobs, L"%lld backup", L"%lld backups"), (long long)got->jobs);
     swprintf(b, 120, TN(got->versions, L"%lld version of a file", L"%lld versions of files"), (long long)got->versions);
     swprintf(out, cap, T(L"The open database knows now what %.200ls knew: %ls and %ls more. No file on this PC or on a drive was changed."), name, a, b);
     size_t n = wcslen(out);

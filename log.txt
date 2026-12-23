@@ -1,0 +1,72 @@
+$ brodalf-cli backup Z:\my.brodalf Ann
+backup: 1005 copied (2 GB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  1005 of 1005 files, 2 GB of 2 GB, on "Ann"; 1005 written, not read back yet
+backup 2: [....................]   0%  0 of 1005 files, 0 bytes of 2 GB
+  # read back from the drive, + written but not read back yet: verify Z:\my.brodalf "Ann" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+windows: [('my.brodalf - BRODALF', 'BrodalfMain')]
+   [   0.0s] ' || '
+JOB scan ended after 1.5s; ws peakWS 36MB commit 11MB; log tail: '4:25:51 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n4:25:51 PM   1 backup drive is plugged in.\r\n4:25:51 PM   Ann is plugged in.\r\n4:25:51 PM   Scanning C:\\work\\Docs\r\n4:25:51 PM   Scan done: 1,005 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n'
+
+######## window: check, database disk pulled  (t=47s)
+shot check-menu
+DIALOG '' #32768
+shot check-ask
+DIALOG 'BRODALF' #32770
+      0 Button on 'Check every copy'
+      0 Button on 'Check copies not checked lately'
+      0 Button on 'Cancel'
+      uia: 'How should BRODALF check the drive?'
+      uia: 'None of the copies on Ann was checked since it was written (the oldest 12/23/2026 4:25 PM). Checking changes nothing there.'
+shot check-run
+shot check-gone
+DIALOG 'BRODALF' #32770
+      0 Button on 'Try again'
+      0 Button on 'Open another database...'
+      0 Button on 'Recover it from a backup drive...'
+      0 Button on 'Cancel'
+      uia: 'The disk this database is on is not there'
+      uia: 'The database Z:\\my.brodalf is on Z:, which is not there now. Plug in the disk (or connect the share) it is on, then try again.\n\nWhat was done before the disk went away is in the database file on it.'
+back
+shot check-back
+   [   0.0s] ' || '
+JOB check-goes-on ended after 3.8s; ws peakWS 114MB commit 84MB; log tail: '4:25:51 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n4:25:51 PM   1 backup drive is plugged in.\r\n4:25:51 PM   Ann is plugged in.\r\n4:25:51 PM   Scanning C:\\work\\Docs\r\n4:25:51 PM   Scan done: 1,005 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n4:26:03 PM   The disk with the database went away.\r\n4:26:07 PM   The disk with the database is back, and BRODALF goes on with it.\r\n4:26:09 PM   1 backup drive is plugged in.\r\n4:26:09 PM   Ann is plugged in.\r\n4:26:14 PM   Check done: 1,005 copies checked, 1,005 good, 0 damaged, 0 missing. The newest copy of the database on it reads fine.\r\n'
+shot check-end
+LOG 4:25:51 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+4:25:51 PM   1 backup drive is plugged in.
+4:25:51 PM   Ann is plugged in.
+4:25:51 PM   Scanning C:\work\Docs
+4:25:51 PM   Scan done: 1,005 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+4:26:03 PM   The disk with the database went away.
+4:26:07 PM   The disk with the database is back, and BRODALF goes on with it.
+4:26:09 PM   1 backup drive is plugged in.
+4:26:09 PM   Ann is plugged in.
+4:26:14 PM   Check done: 1,005 copies checked, 1,005 good, 0 damaged, 0 missing. The newest copy of the database on it reads fine.
+
+closed in 0.061723947525024414
+WORST ANSWERS {'check': 0.19, 'check-goes-on': 0.13, 'close': 0.04}
+
+######## after  (t=68s)
+$ brodalf-cli status Z:\my.brodalf
+Ann  [plugged in at Y:\]
+  up to date:    1005 files (2 GB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-23 16:25: 1005 copied
+  last check:    2026-12-23 16:26 (every copy: nothing wrong found)
+  database copy: revision 5, written 2026-12-23 16:25
+  database:      2 copies of the database (263 KB; the newest 145 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [####################] 100%  1005 of 1005 files, 2 GB of 2 GB, on "Ann"
+backup 2: [....................]   0%  0 of 1005 files, 0 bytes of 2 GB
+[exit 0]
+
+$ brodalf-cli check Z:\my.brodalf Ann
+check: 1005 copies: 1005 read back ok, 0 damaged, 0 missing
+[exit 0]
+

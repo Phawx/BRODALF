@@ -1,0 +1,84 @@
+run 51338234440: success; results in /home/claude/blind/c5/B/result-1
+for-commit.txt
+log.txt
+setup.txt
+rc\x.csv: the disk is full
+TIME    0.30s peakWS     88MB commit     83MB exit 0 :: sheet C:\Src\big.brodalf C:\Src\s.html
+   | wrote the recovery sheet to C:\Src\s.html.
+   | This sheet has NO recovery key on it. There is no recovery key yet. To make one, with a sheet:  brodalf-cli recovery-key C:\Src\big.brodalf --sheet <new file>
+   | Keep the sheet somewhere safe, away from the drives and the PC, then delete the file.
+
+######## changes: edit 200, move a folder, delete 5k  (t=1529s)
+TIME    4.76s peakWS     78MB commit     81MB exit 0 :: scan C:\Src\big.brodalf
+   |   scanning C:\Src\Home
+   |   moved or renamed, copies kept: 5000 files from Home/tree/proj3 to Home/tree/proj3 renamed
+   | scanned 145002 files in 973 folders: 0 new, 200 changed, 5000 moved or renamed, 5000 deleted, 0 skipped, 0 errors
+   | 5000 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+   | see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+TIME    0.23s peakWS     71MB commit     70MB exit 0 :: preview C:\Src\big.brodalf One
+   | "One" is not plugged in: this goes by the room it had when last seen (2026-12-23 13:18)
+   | One:
+   | from the folder scan of 2026-12-23 13:27 (scan first to include changes since)
+   | to copy: 201 files (10 GB): 1 new to this drive, 200 changed since their copy here
+   | changed files go alongside their older copies, under .versions; nothing is overwritten
+   | free on the drive: 39 GB (as last seen), of which BRODALF keeps free 512 MB (reserve_mb), and 67 MB for its own files there
+TIME    0.02s peakWS     10MB commit      3MB exit 4 :: backup C:\Src\big.brodalf One
+   | brodalf: "One" is not plugged in where it was last seen (Y:\): plug it in, or give the folder it is plugged in at; nothing was done
+TIME    0.88s peakWS     78MB commit     78MB exit 0 :: scan C:\Src\big.brodalf
+   |   scanning C:\Src\Home
+   | scanned 145002 files in 973 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+TIME    0.04s peakWS     12MB commit      5MB exit 0 :: deleted C:\Src\big.brodalf
+   | * Home/tree/proj4/folder 0/document 0.dat (8.8 KB), last seen 2026-12-23 13:07: One
+   | * Home/tree/proj4/folder 0/document 1.dat (1.5 KB), last seen 202
+   | .....
+   |  One
+   | (* not marked as seen yet)
+   | keep them listed with deleted-ack, or stop tracking them with deleted-forget;
+   | restore them with restore --deleted
+
+######## restore  (t=1537s)
+TIME   15.92s peakWS     81MB commit     78MB exit 2 :: restore C:\Src\big.brodalf C:\Src\restored
+   | warning: this restore needs 5.2 GB, but only 62 MB is free there: files it has no room for are left out, and the others restored
+   | restoring into C:\Src\restored (the files go straight in, in their folders)
+   |   C:\Src\restored\video\b.mp4 was never backed up, so it was not restored
+   | restore: 0 restored (0 bytes), 0 already there, 145001 on drives that are not connected, 1 never backed up, 0 failed
+   | run the same restore again with the other drives (restore-plan says which); what is there is kept
+CMP : 145002 vs 0; missing 145002 ['onefolder\\IMG_000000.jpg', 'onefolder\\IMG_000001.jpg', 'onefolder\\IMG_000002.jpg', 'onefolder\\IMG_000003.jpg', 'onefolder\\IMG_000004.jpg', 'onefolder\\IMG_000005.jpg', 'onefolder\\IMG_000006.jpg', 'onefolder\\IMG_000007.jpg', 'onefolder\\IMG_000008.jpg', 'onefolder\\IMG_000009.jpg', 'onefolder\\IMG_000010.jpg', 'onefolder\\IMG_000011.jpg']; extra 0 []; differ 0 []
+cmp 182.0951509475708
+TIME    1.24s peakWS     64MB commit     61MB exit 2 :: restore C:\Src\big.brodalf C:\Src\r2 --path Home/onefolder/IMG_000100.jpg
+   | restoring into C:\Src\r2 (the files go straight in, in their folders)
+   | restore: 0 restored (0 bytes), 0 already there, 1 on drives that are not connected, 0 never backed up, 0 failed
+   | run the same restore again with the other drives (restore-plan says which); what is there is kept
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\t.py", line 9, in w
+    try: f()
+         ^^^
+  File "D:\a\BRODALF\BRODALF\main.py", line 72, in _
+    t=time.time();shutil.rmtree("C:\\Src\\restored");print("rmtree",time.time()-t)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\shutil.py", line 781, in rmtree
+    return _rmtree_unsafe(path, onexc)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\shutil.py", line 623, in _rmtree_unsafe
+    for dirpath, dirnames, filenames in results:
+                                        ^^^^^^^
+  File "<frozen os>", line 369, in walk
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\shutil.py", line 621, in onerror
+    onexc(os.scandir, err.filename, err)
+  File "<frozen os>", line 366, in walk
+FileNotFoundError: [WinError 3] The system cannot find the path specified: 'C:\\Src\\restored'
+
+######## verify/unread/recover  (t=1737s)
+TIME    0.03s peakWS     10MB commit      3MB exit 4 :: verify C:\Src\big.brodalf One --unread
+   | brodalf: "One" is not plugged in where it was last seen (Y:\): plug it in, or give the folder it is plugged in at; nothing was done
+TIME    0.01s peakWS      9MB commit      2MB exit 1 :: recover X:\ C:\Src\rec.brodalf
+   | brodalf: X:\ is not there: check the path (a drive not plugged in: plug it in first). Nothing was made
+TIME    0.01s peakWS      9MB commit      2MB exit 1 :: scan C:\Src\rec.brodalf
+   | brodalf: there is no database at C:\Src\rec.brodalf.
+   | If you lost it, recover it from a backup drive:  brodalf-cli recover <drive folder> C:\Src\rec.brodalf
+   | To start a new one:  brodalf-cli new C:\Src\rec.brodalf <folder to back up>
+TIME   41.75s peakWS    120MB commit    125MB exit 0 :: scan C:\Src\big.brodalf --bitrot
+   |   scanning C:\Src\Home
+   | scanned 145002 files in 973 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+   | no damaged files found
+END 1778.5892794132233

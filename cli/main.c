@@ -10391,6 +10391,15 @@ static const char *nothing_why(bd_catalog *cat, int64_t source_id, const char *r
     return why;
 }
 
+/* The date of --before is from before the first scan: mistyped, most likely,
+ * so that a restore of nothing is not all well. (Folders that were empty
+ * then are: nothing is what they held.) */
+static int before_any_scan(bd_catalog *cat, int64_t source_id, const bd_restore_opts *ro)
+{
+    bd_then t;
+    return ro->before_ms > 0 && (bd_then_get(cat, ro->before_ms, source_id, &t) != BD_OK || !t.scan_ms);
+}
+
 /* rel if files are at it in the root, or the database's own spelling of
  * it when it was typed in another Unicode form or (Windows) letter case
  * (U218); NULL if neither. */
@@ -14943,7 +14952,7 @@ static int run(int argc, char **argv)
         if (nothing && !g_json) {
             printf("nothing to restore: %s\n", nothing_why(cat, source_id, rel, &ro, g_before_text));
         }
-        if (nothing && ro.before_ms) problems = 1; /* a date mistyped, most likely */
+        if (nothing && before_any_scan(cat, source_id, &ro)) problems = 1;
         /* A file that came back older than it is, or could not be written,
          * is a problem too: a script can tell (critique 0.21.0, 38). */
         if (restore_left(&rs) || rs.files_older_version) problems = 1;
@@ -15090,7 +15099,7 @@ static int run(int argc, char **argv)
             say_lacks(cat, -1);
         }
         /* The restore would end with 2 for them, as it does. */
-        if (left || counts.files_older || (ro.before_ms && !total && !counts.files_checked)) problems = 1;
+        if (left || counts.files_older || (!total && !counts.files_checked && before_any_scan(cat, source_id, &ro))) problems = 1;
     } else if (strcmp(cmd, "need") == 0) {
         /* BRODALF_PASSPHRASE or --recovery-key unlocks first, as for
          * restore: what needs the passphrase is counted as it is then

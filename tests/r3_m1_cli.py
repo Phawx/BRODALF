@@ -253,6 +253,16 @@ w.run(2, "restore", os.path.join(w.w, "o5"), "--before", now, has="only on One, 
 w.run(2, "restore-plan", "--before", now, has="only on One, marked lost", lacks=["found it", "these cannot come back"], env=PASS)
 w.run(2, "restore-plan", env=PASS)
 
+w = World("empty", {"a": "a"})
+# A folder that was empty then: nothing to restore, and nothing amiss.
+os.makedirs(os.path.join(w.pc, "Empty"))
+w.run(0, "add", os.path.join(w.pc, "Empty"))
+w.run(0, "scan")
+time.sleep(1.1)
+then = time.strftime("%Y-%m-%d %H:%M:%S")
+w.run(0, "restore", os.path.join(w.w, "o3"), "--root", "Empty", "--before", then, has="nothing to restore")
+w.run(0, "restore-plan", "--root", "Empty", "--before", then, has="nothing to restore")
+
 # ---- places ---------------------------------------------------------------------------------
 w = World("places", {"s": "starred", "t": "plain"}, drives=("One", "Two"))
 w.run(0, "star", "Docs", "s")

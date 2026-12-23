@@ -1,0 +1,97 @@
+from lab import *
+import hashlib, traceback, random, shutil
+HOME=Path(os.environ["USERPROFILE"]); DOCS=HOME/"Documents"; PICS=HOME/"Pictures"
+n=[0]; T0=time.time()
+A=[None]
+def mk(p,size,seed):
+    p=Path(p); p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes(random.Random(seed).randbytes(size))
+def files(big=0):
+    for i in range(120): mk(DOCS/f"Work/2026/note {i:03}.docx",3000+i*37,i)
+    for i in range(30): mk(DOCS/f"Taxes/tax {i:02}.pdf",50000+i*999,1000+i)
+    mk(DOCS/"letter to Anna.docx",12345,5001); mk(DOCS/"Übersicht größer.xlsx",22345,5002)
+    for i in range(40): mk(PICS/f"Holiday/IMG_{i:04}.jpg",1500000+i*1111,2000+i)
+    for i in range(big): mk(PICS/f"Video/clip {i}.mp4",60_000_000,3000+i)
+def h(p): return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+def srcs():
+    r={}
+    for b in (DOCS,PICS):
+        for p in b.rglob("*"):
+            if p.is_file() and p.name.lower()!="desktop.ini":
+                try: r[str(p)]=h(p)
+                except Exception as e: r[str(p)]="ERR "+str(e)
+    return r
+def truth(*drives):
+    """for each source file: on how many of the plugged drives its exact bytes are"""
+    s=srcs(); on=[]
+    for d in drives:
+        hs={h(p) for p in (Path(d.root)/"BRODALF").rglob("*") if p.is_file() and not p.name.endswith((".exe",".tmp",".brodalf"))} if (Path(d.root)/"BRODALF").exists() else set()
+        miss=[k for k,v in s.items() if v not in hs]; on.append(miss)
+        print(f"  TRUTH {d.label}: {len(s)-len(miss)} of {len(s)} source files have their bytes on it; missing: {[Path(m).name for m in miss][:8]}")
+    print("  TRUTH files on all these drives:",sum(1 for k in s if not any(k in m for m in on)),"of",len(s))
+def dtext(w):
+    r=[]
+    try:
+        for c in w.descendants():
+            t=c.window_text()
+            if c.is_visible() and t and c.class_name() not in("ScrollBar",): r.append(f"  {c.class_name()}{'' if c.is_enabled() else '(grey)'}: {t!r}")
+    except Exception as e: r.append("err "+str(e))
+    if w.class_name()=="#32770":
+        try:
+            from pywinauto import Application
+            u=Application(backend="uia").connect(handle=w.handle).window(handle=w.handle)
+            for e in u.descendants():
+                if e.element_info.control_type in("Text","Edit","ListItem","CheckBox","Hyperlink") and e.window_text(): r.append("  uia "+e.element_info.control_type+": "+repr(e.window_text()))
+        except Exception as e: r.append("  uia err "+str(e)[:200])
+    return "\n".join(r[:150])
+last=[""]
+def see(name,main=True):
+    n[0]+=1; a=A[0]; print(f"--- [{time.time()-T0:.0f}s] {n[0]:02}-{name}")
+    try: a.shot(f"{n[0]:02}-{name}")
+    except Exception as e: print("shot err",e)
+    if not a.alive(): print("!!! APP IS DEAD", a.p.poll()); return
+    for w in a.dialogs(): print(f" DIALOG [{w.class_name()}] {w.window_text()!r}\n"+dtext(w))
+    if main:
+        t=dtext(a.win); print(" MAIN "+repr(a.win.window_text())+"\n"+t)
+    sys.stdout.flush()
+def press(t,main=True):
+    a=A[0]
+    for w in a.dialogs()+([a.win] if main else []):
+        for c in w.descendants():
+            try:
+                if c.class_name()=="Button" and c.is_visible() and c.window_text().replace("&","").startswith(t):
+                    if not c.is_enabled(): print(f" button {t!r} is GREY"); return False
+                    print(f" press {c.window_text()!r} in {w.window_text()!r}"); c.click(); time.sleep(1.2); return True
+            except Exception as e: print("press err",e)
+    print(f" !! no button {t!r}"); return False
+def has(t):
+    a=A[0]
+    return any(c.class_name()=="Button" and c.is_visible() and c.window_text().replace("&","").startswith(t) for w in a.dialogs()+[a.win] for c in w.descendants())
+def typepath(p,btn):
+    a=A[0]; ds=[w for w in a.dialogs() if w.class_name()=="#32770"]
+    for w in ds:
+        eds=[c for c in w.descendants(class_name="Edit") if c.is_visible() and c.is_enabled()]
+        bs=[c for c in w.descendants(class_name="Button") if c.window_text().replace("&","").startswith(btn)]
+        if eds and bs:
+            e=eds[-1]; print(" type",p,"among",[x.window_text() for x in eds]); e.set_edit_text(str(p)); time.sleep(.5); bs[0].click(); time.sleep(1.5); return True
+    print(" !! no path dialog for",btn); return False
+def idle(maxs=120):
+    """until no job: the Stop button is gone or grey for 2s"""
+    t=time.time(); q=0
+    while time.time()-t<maxs:
+        a=A[0]
+        if not a.alive(): print("!!! dead"); return
+        busy=False
+        try:
+            for c in a.win.descendants(class_name="Button"):
+                if c.is_visible() and c.is_enabled() and c.window_text().replace("&","").startswith("Stop"): busy=True
+        except Exception: busy=True
+        q=0 if busy else q+1
+        if q>=4 or a.dialogs(): break
+        time.sleep(.5)
+    print(f" idle after {time.time()-t:.1f}s")
+def tab(k): A[0].win.set_focus(); A[0].keys("^%d"%k); time.sleep(1)
+def step(f):
+    print(f"\n===== STEP {f.__name__} [{time.time()-T0:.0f}s]")
+    try: f()
+    except Exception: traceback.print_exc(file=sys.stdout); 
+    sys.stdout.flush()

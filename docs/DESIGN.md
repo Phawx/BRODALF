@@ -738,7 +738,7 @@ always the one read back from the drive after it was renamed into place, so
 a check compares the drive with itself: it works the same on drives that
 round times (FAT keeps 2 seconds).
 
-A drive can be marked lost or broken (`bd_media_mark_lost`, `media.lost_why`
+A drive can be marked lost or broken (`bd_media_mark_lost`, `media.standing`
 and `media.retired_ms`; a drive retired by 0.5.0's Replace drive opens as
 broken). Its copies stop counting (`BD_SQL_COUNTS`), so the full copies
 drop and the files it held are backed up again to other drives; nothing is

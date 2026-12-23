@@ -218,7 +218,7 @@ enum {
     ID_NEXT_TEXT,
     ID_NEXT_BACKUP,
     ID_NEXT_ALL,
-    ID_NEXT_CHANGED, NEXT_BEHIND,
+    ID_NEXT_CHANGED,
     ID_NEXT_RISK,
     ID_NEXT_REFRESH,
     ID_NEXT_LIST,
@@ -3289,6 +3289,13 @@ static int same_root8(const char *a, const char *b);
 static void add_disk_at(char *root);
 static void add_disk_at_ex(char *root, int id_aside);
 static void set_up_again(int64_t id);
+static const wchar_t *pending_own(int64_t source_id);
+static int pc_unclean(void);
+static int clean_first(void);
+static int clean_ask(void);
+static void unplug_drives_ui(void);
+static void alarm_what(wchar_t *out, size_t cap);
+static int alarm_ui(const wchar_t *head, const wchar_t *what, int64_t root);
 static int hit_at(const char *root);
 static bd_status run_shadow(job *j);
 static void free_conflicts(conflict_row *c, int n);
@@ -4452,7 +4459,7 @@ static wchar_t g_verdict[400], g_verdict_sub[600];
 static int g_next_kind; /* NEXT_*: what the header's button does */
 static int64_t g_next_id;
 enum { NEXT_NONE, NEXT_WIPED, NEXT_ADD_ROOT, NEXT_ADD_DRIVE, NEXT_BACKUP, NEXT_RISK, NEXT_SCAN, NEXT_SHEET, NEXT_CHECK, NEXT_CHANGED,
-       NEXT_ROOT, NEXT_SETTINGS };
+       NEXT_ROOT, NEXT_SETTINGS, NEXT_BEHIND, NEXT_UNPLUG, NEXT_CLEAN, NEXT_RESTORE_ROOT, NEXT_CONTINUE };
 static int64_t g_job_ids[16]; /* the drives the running job writes to or reads */
 static int g_njob_ids;
 static HWND g_goal_btn, g_add_drive_btn; /* links beside the goal */
@@ -4466,7 +4473,7 @@ static HWND g_header, g_warnbar, g_jobpanel, g_next_btn, g_log_btn;
 enum { WA_NONE, WA_CHANGED, WA_DAMAGED, WA_NEXT_TAB, WA_CHECK, WA_RELOCATE, WA_RESTORE_ROOT, WA_RISK, WA_LOCAL, WA_SCAN, WA_DELETED,
        WA_CUT_READ_BACK, WA_CUT_CHECK, WA_CUT_VERIFY, WA_CUT_TEST, WA_CUT_CONTINUE, WA_SHADOW_LEFT, WA_DISK_PROPS,
        WA_IN_USE_SHADOW, WA_IN_USE_QUIET, WA_LINKS_ADD, WA_LINKS_DECLINE, WA_TOO_BIG, WA_SET_UP_AT, WA_SETTINGS, WA_SET_UP_DRIVE,
-       WA_RECOVER_FROM };
+       WA_RECOVER_FROM, WA_UNPLUG, WA_CLEAN };
 static int64_t g_gone_new; /* files gone from the backup roots since the user last looked */
 static int64_t g_gone_no_copy; /* of those, files no drive or extra place holds any version of (never backed up) */
 static int64_t g_gone_only_lost; /* of g_gone_no_copy, those with good copies on drives marked lost or broken */
@@ -4923,10 +4930,16 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "Its files were removed, or it is another folder with the same name",
      N_(L"Backup root %ls is there, but %ls of the %ls files the database knows in it are not, so it was left as it was. Nothing was "
         L"marked deleted. Its files were removed, or it is another folder with the same name.")},
+    {"backup root %p: its restore is not finished, so its %n files that are not back yet are left as they were (nothing marked "
+     "deleted). Plug in the drive that holds them and continue the restore",
+     N_(L"Backup root %ls: its restore is not finished, so its %ls files that are not back yet are left as they were. Nothing was marked "
+        L"deleted. Plug in the drive that holds them and continue the restore."), 0},
     {"%n files the catalog does not know are in %p instead: that can mean ransomware encrypted the files and renamed them. If "
-     "you did not do this, restore this backup root from a drive into another folder; its copies are as they were",
+     "you did not do this, unplug your backup drives now, and plug one in only once this PC is clean; then restore this backup root "
+     "into another folder",
      N_(L"%ls files the database does not know are in %ls instead: that can mean ransomware encrypted the files and renamed them. "
-        L"If you did not do this, restore this backup root from a drive into another folder. Its copies are as they were."), 0},
+        L"If you did not do this, unplug your backup drives now, and plug one in only once this PC is clean. Then restore this backup "
+        L"root into another folder."), 0},
     {"backup root %p is now at %p: found it there by its files (%n of %n checked, and the contents of the smallest ones)",
      N_(L"Backup root %ls is now at %ls: BRODALF found its files there (%ls of the %ls it checked, and the contents of the smallest "
         L"ones).")},
@@ -8945,6 +8958,13 @@ static void stop_job(void)
 static void enqueue(job *j)
 {
     if (!j) return;
+    /* Every job of the person's that reads or writes a backup drive, whatever
+     * button or menu it comes from. */
+    if ((j->kind == JOB_BACKUP || j->kind == JOB_CHECK || j->kind == JOB_VERIFY || j->kind == JOB_RESTORE || j->kind == JOB_COMPRESS ||
+         j->kind == JOB_TEST) && !clean_first()) {
+        job_free(j);
+        return;
+    }
     /* One save waiting is enough. Any other job waiting runs after the
      * change and reads the figures itself. What a backup would copy changes
      * nothing, so it reads no figures, and a backup started after it does. */
@@ -9460,6 +9480,7 @@ typedef struct {
     int efs;              /* files: Windows encrypts it, see bd_node_info */
     int64_t data_bytes;   /* files with holes: the bytes that are data; -1 none */
     int left_out;         /* BD_STATE_DELETED, but left out by a skip rule and still in its folder (U142) */
+    int version_no, version_count;
 } node_ref;
 
 static void free_node_ref(node_ref *r)
@@ -9908,12 +9929,36 @@ static node_ref *ref_of_child(const node_ref *parent, const child *c)
     r->away = parent->away || (c->info.state == BD_STATE_DELETED && !r->left_out);
     set_ghost(r);
     set_marks(r);
+    r->version_no = c->info.version_no;
+    r->version_count = c->info.version_count;
+    return r;
+}
+
+/* A row's tooltip, made as it is first asked for: a folder can hold tens of
+ * thousands. */
+static const wchar_t *row_tip(node_ref *r)
+{
+    if (!r || r->tip) return r ? r->tip : NULL;
+    bd_node_info n;
+    memset(&n, 0, sizeof(n));
+    n.is_dir = r->is_dir;
+    n.state = r->state;
+    n.version_no = r->version_no;
+    n.version_count = r->version_count;
+    n.files_total = r->files_total;
+    n.files_available = r->files_available;
+    n.files_older_only = r->files_older_only;
+    n.files_backed_up = r->files_backed_up;
+    n.online_only = r->online_only;
+    n.unread = (bd_unread_why)r->unread;
+    n.left_out = r->left_out;
     wchar_t text[1600];
-    item_text(&c->info, c->name, NULL, text, COUNT_OF(text));
+    char *name = narrow(r->name);
+    item_text(&n, name, NULL, text, COUNT_OF(text));
+    free(name);
     add_marks(text, COUNT_OF(text), r->source_id, r->rel, r->is_dir);
     add_where(text, COUNT_OF(text), r);
-    r->tip = _wcsdup(text);
-    return r;
+    return r->tip = _wcsdup(text);
 }
 
 /* The tree holds the folders; the file list shows what is in the one
@@ -10182,9 +10227,10 @@ static void rebuild_tree(void)
 /* ---- File list -------------------------------------------------------------
  * What is in the folder selected in the tree, as Explorer shows a folder:
  * its folders, then its files, each with its state, the drives its copies
- * are on, when it was changed, its type and its size. Each row owns its
- * node_ref; a row's lParam is its place in g_file_refs, which sorting
- * leaves alone. */
+ * are on, when it was changed, its type and its size. The list holds no
+ * rows of its own (LVS_OWNERDATA): row i is g_file_refs[i], and it asks for
+ * the words of the few in sight (files_cell), so a folder of 50,000 files
+ * is filled as fast as it is read. */
 
 enum { FC_NAME, FC_STATUS, FC_COPIES, FC_DATE, FC_TYPE, FC_SIZE, FC_COUNT };
 
@@ -10241,16 +10287,7 @@ static const wchar_t *file_type(const node_ref *r)
     return fresh;
 }
 
-static node_ref *files_ref(int pos)
-{
-    if (!g_files || pos < 0) return NULL;
-    LVITEMW it;
-    memset(&it, 0, sizeof(it));
-    it.mask = LVIF_PARAM;
-    it.iItem = pos;
-    if (!SendMessageW(g_files, LVM_GETITEMW, 0, (LPARAM)&it)) return NULL;
-    return it.lParam >= 0 && it.lParam < g_file_n ? g_file_refs[it.lParam] : NULL;
-}
+static node_ref *files_ref(int pos) { return pos >= 0 && pos < g_file_n ? g_file_refs[pos] : NULL; }
 
 static node_ref *files_selected(void) { return g_files ? files_ref(ListView_GetNextItem(g_files, -1, LVNI_SELECTED)) : NULL; }
 
@@ -10264,7 +10301,10 @@ static node_ref *sel_ref(void)
 static void clear_files(void)
 {
     g_files_filling++;
-    if (g_files) ListView_DeleteAllItems(g_files);
+    if (g_files) {
+        ListView_SetItemState(g_files, -1, 0, LVIS_SELECTED | LVIS_FOCUSED);
+        ListView_SetItemCountEx(g_files, 0, 0);
+    }
     g_files_filling--;
     for (int i = 0; i < g_file_n; i++) free_node_ref(g_file_refs[i]);
     free(g_file_refs);
@@ -10273,36 +10313,61 @@ static void clear_files(void)
     g_files_active = 0;
 }
 
-static void files_insert(int idx)
+/* The words of a cell, for the list, the width of its columns and screen
+ * readers: the rows are drawn (files_paint_cells). */
+static void files_cell(const node_ref *r, int col, wchar_t *out, size_t cap)
 {
-    node_ref *r = g_file_refs[idx];
-    LVITEMW it;
-    memset(&it, 0, sizeof(it));
-    it.mask = LVIF_TEXT | LVIF_PARAM;
-    it.iItem = ListView_GetItemCount(g_files);
-    it.pszText = r->name ? r->name : (wchar_t *)L"";
-    it.lParam = idx;
-    int pos = (int)SendMessageW(g_files, LVM_INSERTITEMW, 0, (LPARAM)&it);
-    if (pos < 0) return;
-    /* The words of each column, for screen readers: the rows are drawn. */
-    wchar_t buf[300], when[64] = L"", size[64] = L"";
+    wchar_t buf[300];
     int tone;
-    const wchar_t *chip = list_chip(r, buf, COUNT_OF(buf), &tone);
-    /* What a screen reader reads for the Status column: the chip, and that
-     * it is not on this PC, which the row shows by fading. */
-    wchar_t spoken[400];
-    if (chip && wcscmp(chip, T(L"Not on this PC")) != 0 && !r->root && r->away && r->state != BD_STATE_DELETED) {
-        swprintf(spoken, COUNT_OF(spoken), T(L"%ls, not on this PC"), chip);
-        chip = spoken;
+    const wchar_t *w = L"";
+    buf[0] = 0;
+    switch (col) {
+    case FC_NAME: w = r->name; break;
+    case FC_STATUS:
+        w = list_chip(r, buf, COUNT_OF(buf), &tone);
+        /* The chip, and that it is not on this PC, which the row shows by fading. */
+        if (w && wcscmp(w, T(L"Not on this PC")) != 0 && !r->root && r->away && r->state != BD_STATE_DELETED) {
+            swprintf(out, cap, T(L"%ls, not on this PC"), w);
+            return;
+        }
+        break;
+    case FC_COPIES: w = r->copies_on; break;
+    case FC_DATE:
+        if (r->mtime_ns > 0) format_ns(r->mtime_ns, buf, 64);
+        w = buf;
+        break;
+    case FC_TYPE: w = file_type(r); break;
+    case FC_SIZE:
+        if (!r->is_dir) format_bytes(r->size, buf, 64);
+        w = buf;
+        break;
     }
-    ListView_SetItemText(g_files, pos, FC_STATUS, (wchar_t *)(chip ? chip : L""));
-    ListView_SetItemText(g_files, pos, FC_COPIES, r->copies_on && *r->copies_on ? r->copies_on : (wchar_t *)L"");
-    if (r->mtime_ns > 0) format_ns(r->mtime_ns, when, COUNT_OF(when));
-    ListView_SetItemText(g_files, pos, FC_DATE, when);
-    ListView_SetItemText(g_files, pos, FC_TYPE, (wchar_t *)file_type(r));
-    if (!r->is_dir) format_bytes(r->size, size, COUNT_OF(size));
-    ListView_SetItemText(g_files, pos, FC_SIZE, size);
-    if (r->ghost) ListView_SetItemState(g_files, pos, LVIS_CUT, LVIS_CUT);
+    swprintf(out, cap, L"%ls", w ? w : L"");
+}
+
+static void files_dispinfo(LVITEMW *it)
+{
+    const node_ref *r = files_ref(it->iItem);
+    if (it->mask & LVIF_TEXT && it->pszText && it->cchTextMax > 0) {
+        it->pszText[0] = 0;
+        if (r) files_cell(r, it->iSubItem, it->pszText, (size_t)it->cchTextMax);
+    }
+    if (it->mask & LVIF_IMAGE) it->iImage = 0;
+    if (it->mask & LVIF_STATE && it->stateMask & LVIS_CUT) it->state = r && r->ghost ? LVIS_CUT : 0;
+}
+
+/* Letters typed into the list: the next name that starts with them. */
+static LRESULT files_find(const NMLVFINDITEMW *f)
+{
+    if (!(f->lvfi.flags & (LVFI_STRING | LVFI_PARTIAL)) || !f->lvfi.psz || !g_file_n) return -1;
+    size_t n = wcslen(f->lvfi.psz);
+    int from = f->iStart < 0 || f->iStart >= g_file_n ? 0 : f->iStart;
+    for (int i = 0; i < g_file_n; i++) {
+        const node_ref *r = g_file_refs[(from + i) % g_file_n];
+        if (from + i >= g_file_n && !(f->lvfi.flags & LVFI_WRAP)) break;
+        if (r->name && _wcsnicmp(r->name, f->lvfi.psz, n) == 0) return (from + i) % g_file_n;
+    }
+    return -1;
 }
 
 /* The worse its state, the earlier it sorts. */
@@ -10318,11 +10383,9 @@ static int status_rank(const node_ref *r)
 
 /* Folders first, as in Explorer; names in the order Explorer gives them
  * (2 before 10), which also settles a tie in any other column. */
-static int CALLBACK files_cmp(LPARAM a, LPARAM b, LPARAM unused)
+static int files_cmp(const void *a, const void *b)
 {
-    (void)unused;
-    if (a < 0 || b < 0 || a >= g_file_n || b >= g_file_n) return 0;
-    const node_ref *x = g_file_refs[a], *y = g_file_refs[b];
+    const node_ref *x = *(node_ref *const *)a, *y = *(node_ref *const *)b;
     if (x->is_dir != y->is_dir) return x->is_dir ? -1 : 1;
     int d = 0;
     switch (g_files_sort) {
@@ -10340,13 +10403,15 @@ static int CALLBACK files_cmp(LPARAM a, LPARAM b, LPARAM unused)
     }
     if (!d) d = CompareStringW(LOCALE_USER_DEFAULT, NORM_IGNORECASE | SORT_DIGITSASNUMBERS, x->name ? x->name : L"", -1,
                                y->name ? y->name : L"", -1) - CSTR_EQUAL;
+    if (!d) d = x->node_id < y->node_id ? -1 : x->node_id > y->node_id;
     return g_files_desc ? -d : d;
 }
 
 static void files_sort(void)
 {
     if (!g_files) return;
-    ListView_SortItems(g_files, files_cmp, 0);
+    const node_ref *was = files_selected();
+    if (g_file_n > 1) qsort(g_file_refs, (size_t)g_file_n, sizeof(*g_file_refs), files_cmp);
     HWND hd = ListView_GetHeader(g_files);
     for (int c = 0; hd && c < FC_COUNT; c++) {
         HDITEMW hi;
@@ -10357,8 +10422,17 @@ static void files_sort(void)
         if (c == g_files_sort) hi.fmt |= g_files_desc ? HDF_SORTDOWN : HDF_SORTUP;
         SendMessageW(hd, HDM_SETITEMW, c, (LPARAM)&hi);
     }
-    int sel = ListView_GetNextItem(g_files, -1, LVNI_SELECTED);
-    if (sel >= 0) ListView_EnsureVisible(g_files, sel, FALSE);
+    /* What was selected stays so, in its new place. */
+    for (int i = 0; was && i < g_file_n; i++)
+        if (g_file_refs[i] == was) {
+            g_files_filling++;
+            ListView_SetItemState(g_files, -1, 0, LVIS_SELECTED);
+            ListView_SetItemState(g_files, i, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+            g_files_filling--;
+            ListView_EnsureVisible(g_files, i, FALSE);
+            break;
+        }
+    InvalidateRect(g_files, NULL, FALSE);
 }
 
 /* The columns fill the list: each as wide as what it holds, the name the
@@ -10375,7 +10449,7 @@ static void lv_widths(HWND lv, const int *want, int n)
         }
 }
 
-static int g_files_want_status, g_files_want_copies; /* what its rows need, once measured (files_measure) */
+static int g_files_want_name, g_files_want_status, g_files_want_copies; /* what its rows need, once measured (files_measure) */
 static int g_files_want_words;                       /* the widest state with no short form ("Changed since backup") */
 static int g_files_measured;                         /* the DPI they were measured at; 0: not yet */
 
@@ -10385,13 +10459,20 @@ static void files_measure(HDC dc)
 {
     if (g_files_measured == g_dpi) return;
     g_files_measured = g_dpi;
-    g_files_want_status = g_files_want_copies = g_files_want_words = 0;
+    g_files_want_name = g_files_want_status = g_files_want_copies = g_files_want_words = 0;
+    size_t longest = 0;
     const wchar_t *was_chip = NULL, *was_on = NULL;
     for (int i = 0; g_file_refs && i < g_file_n; i++) {
         const node_ref *r = g_file_refs[i];
         if (!r) continue;
         wchar_t buf[300], older[300];
         int tone;
+        size_t letters = r->name ? wcslen(r->name) : 0;
+        if (letters + 2 > longest) { /* those as long as the longest so far, or nearly */
+            int w = text_w(dc, g_font, r->name) + S(44); /* beside its icon and star */
+            if (w > g_files_want_name) g_files_want_name = w;
+            if (letters > longest) longest = letters;
+        }
         const wchar_t *chip = list_chip(r, buf, COUNT_OF(buf), &tone);
         if (chip && chip != was_chip) {
             int w = chip_w(dc, chip) + S(12);
@@ -10458,12 +10539,17 @@ static void files_fit_cols(void)
      * numbers), and the drives. The words are cut last: they say that an
      * edit has no copy yet ("Changed since backup"). */
     want[FC_NAME] = w * 32 / 100;
-    if (want[FC_NAME] < S(180)) want[FC_NAME] = S(180);
+    if (want[FC_NAME] < S(200)) want[FC_NAME] = S(200);
+    /* Names that differ only at their end ("Report 01", "Report 02") are told
+     * apart only whole: up to half the list for them. */
+    int names = min(max(want[FC_NAME], g_files_want_name), max(want[FC_NAME], w / 2));
+    want[FC_NAME] = names;
+    if (!g_files_want_status) want[FC_STATUS] = S(84); /* nothing to say in it */
     int total = 0;
     for (int c = 0; c < FC_COUNT; c++) total += want[c];
     const struct { int col, least; } order[] = {
-        {FC_TYPE, S(64)}, {FC_TYPE, 0}, {FC_NAME, S(150)},
-        {FC_STATUS, max(max(least_status, S(100)), g_files_want_words)}, {FC_COPIES, S(72)}, {FC_NAME, S(128)},
+        {FC_TYPE, S(64)}, {FC_TYPE, 0}, {FC_STATUS, max(max(least_status, S(100)), g_files_want_words)},
+        {FC_COPIES, S(100)}, {FC_NAME, min(names, S(200))}, {FC_COPIES, S(72)}, {FC_NAME, S(128)},
         {FC_STATUS, max(least_status, S(100))},
         {FC_STATUS, least_status}, {FC_NAME, S(110)}};
     for (int i = 0; i < COUNT_OF(order) && total > w; i++) {
@@ -10534,15 +10620,12 @@ static void fill_files(const node_ref *folder, int64_t select_node)
         g_file_refs = calloc((size_t)(l.n ? l.n : 1), sizeof(node_ref *));
         for (int i = 0; i < l.n; i++) {
             node_ref *r = g_file_refs ? ref_of_child(folder, &l.items[i]) : NULL;
-            if (r) {
-                g_file_refs[g_file_n] = r;
-                files_insert(g_file_n);
-                g_file_n++;
-            }
+            if (r) g_file_refs[g_file_n++] = r;
             free_child(&l.items[i]);
         }
         free(l.items);
         files_sort();
+        ListView_SetItemCountEx(g_files, g_file_n, 0);
         if (!g_file_n) swprintf(g_files_empty, COUNT_OF(g_files_empty), L"%ls", T(L"This folder is empty."));
         for (int pos = 0; select_node && pos < g_file_n; pos++) {
             node_ref *r = files_ref(pos);
@@ -10980,6 +11063,7 @@ static void add_drive_light(drive_list *l, int64_t id)
  * one connection is shared, and a job owns it while it runs, as before. */
 typedef struct {
     int tried_pv, has_pv, has_ms, has_ps, has_fit;
+    int built_in;              /* on the disk Windows is on: it cannot be unplugged */
     bd_backup_preview_info pv; /* a plugged-in drive: what a backup to it would copy */
     bd_backup_fit_info fit;    /* ... and of that, what fits and what brings files at risk closer to the goal */
     bd_media_status ms;        /* a drive: where it stands */
@@ -11013,6 +11097,10 @@ typedef struct figures {
     int64_t last_scan_ms;
     int64_t oldest_scan_ms; /* of the roots a backup takes from now: what is counted is as that scan found it */
     int64_t not_read; /* files no scan has read as they are now, online-only ones too: not backed up so (critique 0.23.0, U25; 0.26.0, 1) */
+    bd_ransom_info ransom; /* what looks like ransomware, and whether this PC was said to be clean since */
+    int mass;              /* many files changed at once, not accepted yet (bd_mass_change) */
+    int64_t mass_files;    /* ... how many */
+    wchar_t help_away_name[128]; /* of the drives that would help and are not plugged in, the one that helps most */
     int64_t held_id; /* no drive plugged in or not would help, but this one would once its test data is read back or
                         it is checked (bd_list_risk_held; critique 0.26.0, 28); 0 none */
     int held_check, held_connected; /* it needs a check; it is plugged in */
@@ -11264,7 +11352,12 @@ static int pend_keep_cb(void *ctx, const bd_pending_info *p)
  * the person can take (UX review 0.20.0, 1). */
 static int count_help_away_cb(void *ctx, const bd_risk_help *h)
 {
-    if (!h->connected) ++*(int *)ctx;
+    figures *f = ctx;
+    if (!h->connected && f->n_help_away++ == 0) {
+        wchar_t *w = widen(h->label);
+        swprintf(f->help_away_name, COUNT_OF(f->help_away_name), L"%ls", w ? w : L"");
+        free(w);
+    }
     return 0;
 }
 
@@ -11280,6 +11373,20 @@ static int held_drive_cb(void *ctx, const bd_risk_held *h)
 
 /* On the worker thread, with the catalog its own. next_rows: also the
  * Next backup tab's rows, for next_media. */
+static long disk_number_of(const wchar_t *path);
+
+static int on_windows_disk(const char *root)
+{
+    wchar_t win[MAX_PATH] = L"", *w = root && *root ? widen(root) : NULL;
+    long disk = -1;
+    if (w && w[0] != L'\\' && GetWindowsDirectoryW(win, MAX_PATH)) {
+        wchar_t top[4] = {w[0], L':', L'\\', 0};
+        if (GetDriveTypeW(top) != DRIVE_REMOTE) disk = disk_number_of(w);
+    }
+    free(w);
+    return disk >= 0 && disk == disk_number_of(win);
+}
+
 static figures *read_figures(int64_t next_media, int next_rows)
 {
     figures *f = calloc(1, sizeof(*f));
@@ -11302,6 +11409,12 @@ static figures *read_figures(int64_t next_media, int next_rows)
             g->has_pv = bd_backup_preview(g_cat, d->id, 0, &g->pv) == BD_OK;
         }
         g->has_ms = bd_media_status_get(g_cat, d->id, &g->ms) == BD_OK;
+        g->built_in = d->connected && on_windows_disk(d->root);
+    }
+    bd_ransom_get(g_cat, &f->ransom);
+    {
+        int64_t held = 0;
+        if (bd_mass_change(g_cat, &held, &f->mass_files, NULL, &f->mass) != BD_OK) f->mass = 0;
     }
     bd_safety safety;
     f->has_risk = bd_safety_get(g_cat, 0, &safety) == BD_OK;
@@ -11313,7 +11426,7 @@ static figures *read_figures(int64_t next_media, int next_rows)
         fig_folders fc = {f, 0};
         bd_folders_unread(g_cat, 0, fig_folder_cb, &fc);
     }
-    if (f->has_risk && f->risk.files_at_risk > 0) bd_list_risk_help(g_cat, count_help_away_cb, &f->n_help_away);
+    if (f->has_risk && f->risk.files_at_risk > 0) bd_list_risk_help(g_cat, count_help_away_cb, f);
     if (f->has_risk && f->risk.files_at_risk > 0) bd_list_risk_held(g_cat, held_drive_cb, f);
     if (f->has_risk && f->risk.files_at_risk > 0) bd_risk_roots_away(g_cat, fig_away_cb, f, &f->away_files);
     /* Those only a scan can help, none of them counted in away_files too. */
@@ -11563,11 +11676,76 @@ static int hit_here(const drive_snap *d)
     return d->hit && (d->connected || wiped_here(d) || hit_way(d) == 1);
 }
 
+/* A drive or a backup root looks hit by ransomware, and nobody said since
+ * that this PC is clean: until then every drive is to be unplugged, and none
+ * is checked, backed up to or restored from (clean_first). */
+static int pc_unclean(void) { return g_cat && g_figs && g_figs->ransom.unsaid; }
+
+/* The backup drives plugged in that can be unplugged: how many, one of them,
+ * and their names. */
+static int drives_in(const drive_snap **one, wchar_t *names, size_t cap)
+{
+    int n = 0;
+    if (one) *one = NULL;
+    if (names) names[0] = 0;
+    for (int i = 0; g_figs && i < g_figs->dl.n; i++) {
+        const drive_snap *d = &g_figs->dl.items[i];
+        if ((!d->connected && !hit_here(d)) || g_figs->d[i].built_in) continue;
+        /* The one that was hit first. */
+        if (one && (!*one || (d->hit && !(*one)->hit))) *one = d;
+        if (names) {
+            wchar_t *w = widen(d->label);
+            size_t len = wcslen(names);
+            swprintf(names + len, cap - len, L"%ls%.60ls", n ? L", " : L"", w ? w : L"");
+            free(w);
+        }
+        n++;
+    }
+    return n;
+}
+
+/* "Unplug Blue", or all of them: the button that comes before any other
+ * while pc_unclean(). 0 when none is plugged in. */
+static int unplug_button(wchar_t *out, size_t cap)
+{
+    const drive_snap *one;
+    int n = drives_in(&one, NULL, 0);
+    out[0] = 0;
+    if (n == 1) {
+        wchar_t *w = widen(one->label);
+        swprintf(out, cap, T(L"Unplug %ls"), w ? w : L"");
+        free(w);
+    } else if (n)
+        swprintf(out, cap, L"%ls", T(L"Unplug the backup drives"));
+    return n;
+}
+
+/* The same in a question about changed files. */
+static int unplug_choice(wchar_t *out, size_t cap)
+{
+    if (!drives_in(NULL, NULL, 0)) return 0;
+    swprintf(out, cap, L"%ls", T(L"I did not change them\nUnplug the backup drives now, then clean this PC."));
+    return 1;
+}
+
 /* What to do about it: unplug it first, and never another drive into a PC
  * that may still encrypt files. */
 static void hit_words(const drive_snap *d, wchar_t *out, size_t cap)
 {
     int way = hit_way(d);
+    if (!pc_unclean()) {
+        /* This PC was said to be clean: what is left to do. */
+        swprintf(out, cap, L"%ls",
+                 way == 2 ? T(L"None of its copies is left, and other files are in their place, so nothing on it counts. Set it up again: the "
+                              L"next backup copies its files to it.")
+                 : way == 1 ? T(L"Other files or contents are where its copies were, so they do not count, and nothing is written to it. Set it "
+                                L"up again and check it: the copies that are whole count again.")
+                 : d->connected ? T(L"Other files or contents are where its copies were, so they do not count, and nothing is written to it until "
+                                    L"every copy on it was checked. Those that are whole count again then, and the next backup writes the others again.")
+                                : T(L"Other files or contents are where its copies were, so they do not count, and nothing is written to it. Plug it "
+                                    L"in and check it: the copies that are whole count again, and the next backup writes the others again."));
+        return;
+    }
     swprintf(out, cap, L"%ls",
              way == 2 ? T(L"None of its copies is left, and other files are in their place, so nothing on it counts. Unplug it now, and "
                           L"plug in none of your other backup drives until this PC is clean. Then plug it in and set it up again: the "
@@ -13627,13 +13805,19 @@ static void update_drives_label(void)
                 /* First and alone: nothing else about it matters now. */
                 raw_swprintf(key, 80, L"hit:%lld", (long long)d->id);
                 if ((w = warn_add(TONE_BAD, GLYPH_CROSS, key)) != NULL) {
+                    int here = hit_here(d), way = hit_way(d);
+                    wchar_t unplug[120];
                     swprintf(w->title, 200, T(L"%ls looks hit by ransomware"), name);
                     /* What to do is in the headline over it, for the first. */
-                    if (hit_said || !hit_here(d) || !g_figs || !g_figs->has_risk || g_figs->n_missing) hit_words(d, w->text, 900);
+                    if (hit_said || !here || !g_figs || !g_figs->has_risk || g_figs->n_missing) hit_words(d, w->text, 900);
                     else swprintf(w->text, 900, L"%ls", T(L"Its copies do not count, and nothing is written to it."));
-                    hit_said |= hit_here(d);
-                    if (d->connected) warn_button(w, 0, WA_CHECK, d->id, L"%ls", T(L"Check every copy"));
-                    else if (hit_here(d)) warn_button(w, 0, WA_SET_UP_DRIVE, d->id, L"%ls", T(L"Set it up again..."));
+                    hit_said |= here;
+                    if (pc_unclean()) {
+                        int k = 0;
+                        if (unplug_button(unplug, 120)) warn_button(w, k++, WA_UNPLUG, 0, L"%ls", unplug);
+                        warn_button(w, k, WA_CLEAN, 0, L"%ls", T(L"This PC is clean..."));
+                    } else if (here && way) warn_button(w, 0, WA_SET_UP_DRIVE, d->id, L"%ls", T(L"Set it up again..."));
+                    else if (here) warn_button(w, 0, WA_CHECK, d->id, L"%ls", T(L"Check every copy"));
                 }
                 free(l);
                 continue;
@@ -13649,25 +13833,29 @@ static void update_drives_label(void)
                         swprintf(w->title, 200, L"%ls", T(L"Many files changed since the last backup"));
                         if (pv->held_everywhere)
                             swprintf(w->text, 900,
-                                     TN(chg + del, L"%lld file changed or was deleted since its copies were made, and %ls holds few of your files yet. That can mean ransomware: look at it before you back up to it.",
-                                        L"%lld files changed or were deleted since their copies were made, and %ls holds few of your files yet. That can mean ransomware: look at them before you back up to it."),
+                                     TN(chg + del, L"%lld file changed or was deleted since its copies were made, and %ls holds few of your files yet.",
+                                        L"%lld files changed or were deleted since their copies were made, and %ls holds few of your files yet."),
                                      chg + del, name);
                         else if (del > 0)
                             swprintf(w->text, 900,
-                                     TN(del, L"%lld changed and %lld was deleted since the last backup to %ls. That can mean ransomware: look at them before you back up.",
-                                        L"%lld changed and %lld were deleted since the last backup to %ls. That can mean ransomware: look at them before you back up."),
+                                     TN(del, L"%lld changed and %lld was deleted since the last backup to %ls.",
+                                        L"%lld changed and %lld were deleted since the last backup to %ls."),
                                      chg, del, name);
                         else
                             swprintf(w->text, 900,
-                                     TN(chg, L"%lld file changed since the last backup to %ls. That can mean ransomware: look at it before you back up.",
-                                        L"%lld files changed since the last backup to %ls. That can mean ransomware: look at them before you back up."),
+                                     TN(chg, L"%lld file changed since the last backup to %ls.", L"%lld files changed since the last backup to %ls."),
                                      chg, name);
+                        size_t used = wcslen(w->text);
+                        swprintf(w->text + used, 900 - used, L" %ls",
+                                 T(L"If it was not you, it can be ransomware: unplug your backup drives now, and plug one in only once this PC is clean. If it was, back up."));
                         {
                             wchar_t held[500];
                             size_t len = wcslen(w->text);
                             if (held_not_in_words(held, 500) && len + wcslen(held) + 2 < 900) swprintf(w->text + len, 900 - len, L" %ls", held);
                         }
                         warn_button(w, 0, WA_CHANGED, d->id, TN(chg + del, L"Review %lld file...", L"Review %lld files..."), chg + del);
+                        wchar_t unplug[120];
+                        if (unplug_button(unplug, 120)) warn_button(w, 1, WA_UNPLUG, 0, L"%ls", unplug);
                         g_warn_changed = d->id;
                     }
                 }
@@ -13684,11 +13872,14 @@ static void update_drives_label(void)
                     if ((w = warn_add(TONE_WARN, GLYPH_BANG, key)) != NULL) {
                         if (pv->nothing_fits) {
                             wchar_t why[600], what[200];
+                            /* Another of their drives has room: that one, before any setting. */
+                            int other = g_figs && g_figs->n_help_away > 0 && g_figs->help_away_name[0];
                             nothing_fits_words(pv, why, 600);
-                            nothing_fits_advice(pv, what, 200);
+                            if (other) swprintf(what, 200, T(L" Plug in %ls: it has room for them."), g_figs->help_away_name);
+                            else nothing_fits_advice(pv, what, 200);
                             swprintf(w->title, 200, T(L"Nothing fits on %ls"), name);
                             swprintf(w->text, 900, L"%ls%ls", why, what);
-                            if (reserve_that_fits(pv)) warn_button(w, 1, WA_SETTINGS, 0, L"%ls", T(L"Keep less free..."));
+                            if (!other && reserve_that_fits(pv)) warn_button(w, 1, WA_SETTINGS, 0, L"%ls", T(L"Keep less free..."));
                         } else {
                             swprintf(w->title, 200, T(L"Not everything fits on %ls"), name);
                             swprintf(w->text, 900, T(L"About %ls will not fit on it. That waits for another drive."), shortb);
@@ -13832,16 +14023,36 @@ static void update_drives_label(void)
             raw_swprintf(key, 80, L"missing:%lld", (long long)g_figs->missing_id[i]);
             warn_item *w = warn_add(TONE_BAD, GLYPH_CROSS, key);
             if (!w) break;
+            if (pending_own(g_figs->missing_id[i])) {
+                w->tone = TONE_WARN;
+                w->glyph = GLYPH_BANG;
+                swprintf(w->title, 200, T(L"The restore of %ls is not finished"), g_figs->missing_name[i]);
+                swprintf(w->text, 900, TN(g_figs->missing_gone[i], L"%lld of its files is not back yet. Nothing is marked deleted.",
+                                          L"%lld of its files are not back yet. Nothing is marked deleted."),
+                         (long long)g_figs->missing_gone[i]);
+                warn_button(w, 0, WA_CUT_CONTINUE, 0, L"%ls", T(L"Continue the restore"));
+                continue;
+            }
             if (bd_root_replaced(g_figs->missing_gone[i], g_figs->missing_new[i])) {
-                /* What ransomware that renames looks like: restoring is the way on. */
+                /* What ransomware that renames looks like: the drives out,
+                 * the PC clean, then a restore. */
+                wchar_t unplug[120];
+                int none = g_figs->missing_files[i] > 0 && !g_figs->missing_held[i];
                 swprintf(w->title, 200, T(L"%ls may have been hit by ransomware"), g_figs->missing_name[i]);
                 swprintf(w->text, 900,
-                         T(L"%lld of its files are gone from its folder, and %lld files BRODALF does not know are there instead: "
-                           L"ransomware that encrypts files and renames them looks like that. Nothing was marked deleted or backed "
-                           L"up, and its copies are as they were. If you did not do this, restore it into another folder."),
+                         pc_unclean() ? T(L"If you did not do this, unplug your backup drives now, and plug one in only once this PC is clean. %lld of its files "
+                                          L"are gone from its folder, and %lld files BRODALF does not know are there instead. Nothing was marked deleted or "
+                                          L"backed up.")
+                         : none ? T(L"%lld of its files are gone from its folder, and %lld files BRODALF does not know are there instead. No drive has a copy "
+                                    L"of any of them. Nothing was marked deleted.")
+                                : T(L"%lld of its files are gone from its folder, and %lld files BRODALF does not know are there instead. If you did not do "
+                                    L"this, restore it into a new folder. Nothing was marked deleted or backed up."),
                          (long long)g_figs->missing_gone[i], (long long)g_figs->missing_new[i]);
-                warn_button(w, 0, WA_RESTORE_ROOT, g_figs->missing_id[i], L"%ls", T(L"Restore it..."));
-                warn_button(w, 1, WA_RELOCATE, g_figs->missing_id[i], L"%ls", T(L"Other choices..."));
+                int k = 0;
+                if (!pc_unclean() && !none) warn_button(w, k++, WA_RESTORE_ROOT, g_figs->missing_id[i], L"%ls", T(L"Restore it..."));
+                else if (pc_unclean() && unplug_button(unplug, 120)) warn_button(w, k++, WA_UNPLUG, 0, L"%ls", unplug);
+                else if (pc_unclean()) warn_button(w, k++, WA_CLEAN, 0, L"%ls", T(L"This PC is clean..."));
+                warn_button(w, k, WA_RELOCATE, g_figs->missing_id[i], L"%ls", T(L"Other choices..."));
                 continue;
             }
             int no_copy = g_figs->missing_files[i] > 0 && !g_figs->missing_held[i];
@@ -15159,7 +15370,7 @@ static int64_t g_report_repair_id;
 static int repair_button_text(int64_t id, wchar_t *out, size_t cap)
 {
     out[0] = 0;
-    if (!id || !g_cat) return 0;
+    if (!id || !g_cat || pc_unclean()) return 0;
     drive_list dl = load_drive(id, 0);
     const drive_snap *d = find_drive(&dl, id);
     bd_media_status ms;
@@ -15476,6 +15687,22 @@ static void back_up_changes(int64_t media_id)
     g_changes_ok = media_id;
     drive_action(media_id, 0);
     g_changes_ok = 0;
+}
+
+/* The changed files, and what the person says of them: theirs, to back up
+ * to the drive (0: no drive is plugged in, and they are the person's own). */
+static void review_changed(int64_t media_id)
+{
+    if (media_id) {
+        if (show_changed(media_id)) back_up_changes(media_id);
+        return;
+    }
+    g_table_everywhere = 1;
+    int mine = show_changed_as(0, T(L"I changed these files myself"));
+    g_table_everywhere = 0;
+    if (!mine) return;
+    mass_change_said(1, 0);
+    figures_later(0);
 }
 
 /* ---- How a job ended ------------------------------------------------------ */
@@ -17053,7 +17280,7 @@ static void check_drive(int64_t id)
     media_get(id, 1, &o);
     if (!o.found) return;
     if (o.info.hit) { /* only a check of every copy tells what is whole */
-        enqueue_check(id);
+        enqueue_check(id); /* once this PC is clean (enqueue) */
         return;
     }
     wchar_t name[600], content[1400], since[64], verify[400];
@@ -17114,7 +17341,15 @@ static struct {
     char *rel, *dest;
     bd_restore_opts ro;
     int64_t offer_root; /* see job.offer_root */
+    wchar_t own[200];   /* a whole backup root back into its own folder: its name (pending_note_own); else "" */
 } g_pending;
+
+/* The backup root (0: any) that is being restored into its own folder and
+ * waits for another drive: its name, or NULL. */
+static const wchar_t *pending_own(int64_t source_id)
+{
+    return g_pending.active && g_pending.own[0] && (!source_id || g_pending.source_id == source_id) ? g_pending.own : NULL;
+}
 
 /* The same restore again: what, where and how. For a retry once the
  * passphrase is entered, or with keep_both for the files it left alone. */
@@ -17305,6 +17540,7 @@ static void backup_preview_later(job *b, int offer_scan, int asked_key, int chan
 static void start_backup(job *b, int offer_scan)
 {
     if (!b) return;
+    if (!clean_first()) { job_free(b); return; }
     if (b->label) { enqueue(b); return; } /* a new drive: there is nothing on it yet */
     if (!b->media_id && b->root) {
         int64_t id = 0;
@@ -17420,8 +17656,9 @@ static void backup_previewed(job *p)
         if (!pv.mass_change && !unscanned) { enqueue(b); return; }
         if (pv.mass_change) mass_change_said(0, b->media_id);
         wtext t = {NULL, 0, 0};
-        TASKDIALOG_BUTTON btn[2];
-        wchar_t title[700];
+        TASKDIALOG_BUTTON btn[3];
+        int nbtn = 2;
+        wchar_t title[700], unplug[300];
         if (pv.mass_change) {
             swprintf(title, 700, T(L"Many files changed since the last backup. Back up to %ls?"), name);
             if (pv.held_everywhere && pv.held_deleted > 0)
@@ -17443,17 +17680,23 @@ static void backup_previewed(job *p)
                 wadd(&t, T(L"%lld of the %lld files whose copies on this drive were up to date have changed since."),
                      (long long)pv.held_changed, (long long)pv.files_held);
             if (pv.held_everywhere)
-                wadd(&t, L" %ls", T(L"That many can mean ransomware encrypted your files.\n\nThis drive holds few or none of your files "
-                                   L"yet, so backing up now would put the changed files on it and count them toward your copies. If you did "
-                                   L"not change these files, look at them first, and restore from your other drives instead."));
+                wadd(&t, L" %ls", T(L"That many can mean ransomware encrypted your files. If you did not change them, unplug your backup "
+                                   L"drives now, and plug one in only once this PC is clean; then restore them.\n\nThis drive holds few or "
+                                   L"none of your files yet, so backing up now would put the changed files on it and count them toward your "
+                                   L"copies."));
             else
-                wadd(&t, L" %ls", T(L"That many can mean ransomware encrypted your files.\n\nBacking up overwrites nothing: the copies "
-                                   L"already on the drive stay as they are and the changed files go alongside them. If you did not change "
-                                   L"these files, look at them first, and restore from this drive instead."));
+                wadd(&t, L" %ls", T(L"That many can mean ransomware encrypted your files. If you did not change them, unplug your backup "
+                                   L"drives now, and plug one in only once this PC is clean; then restore them.\n\nBacking up overwrites "
+                                   L"nothing: the copies already on the drive stay as they are and the changed files go alongside them."));
             if (pv.held_deleted > 0) wadd(&t, L" %ls", T(g_accept_deletions));
             btn[0].nButtonID = 622;
             btn[0].pszButtonText = T(L"Show the changed files");
-            btn[1].nButtonID = 620;
+            if (unplug_choice(unplug, COUNT_OF(unplug))) {
+                btn[1].nButtonID = 623;
+                btn[1].pszButtonText = unplug;
+                nbtn = 3;
+            }
+            btn[nbtn - 1].nButtonID = 620;
             {
                 /* What "anyway" copies. */
                 static wchar_t anyway[400];
@@ -17463,7 +17706,7 @@ static void backup_previewed(job *p)
                                          L"Back up anyway: %lld files, %ls to %ls\nThe copies already on the drive are kept."),
                          (long long)pv.files_to_copy, size, dl && *dl ? dl : name);
                 free(dl);
-                btn[1].pszButtonText = anyway;
+                btn[nbtn - 1].pszButtonText = anyway;
             }
         } else {
             swprintf(title, 700, T(L"Scan your backup roots first?"));
@@ -17484,7 +17727,7 @@ static void backup_previewed(job *p)
         tc.pszMainIcon = pv.mass_change ? TD_WARNING_ICON : NULL;
         tc.pszMainInstruction = title;
         tc.pszContent = t.p ? t.p : L"";
-        tc.cButtons = 2;
+        tc.cButtons = (UINT)nbtn;
         tc.pButtons = btn;
         tc.nDefaultButton = pv.mass_change ? 622 : 621;
         int pressed = IDCANCEL;
@@ -17504,6 +17747,7 @@ static void backup_previewed(job *p)
             job_free(b);
             return;
         }
+        if (pressed == 623) unplug_drives_ui();
         if (pressed != 622) { job_free(b); return; }
         if (show_changed_known(b->media_id, pv.held_everywhere)) { enqueue(b); return; }
         if (g_table_restored) { job_free(b); return; }
@@ -17630,6 +17874,26 @@ static void clear_pending(void)
     memset(&g_pending, 0, sizeof(g_pending));
 }
 
+static int same_folder_text(const wchar_t *a, const wchar_t *b);
+
+static int pending_own_cb(void *ctx, const bd_source_info *info)
+{
+    (void)ctx;
+    if (info->source_id != g_pending.source_id) return 0;
+    wchar_t *path = widen(info->path ? info->path : ""), *dest = widen(g_pending.dest), *name = widen(info->name ? info->name : "");
+    if (path && dest && same_folder_text(path, dest)) swprintf(g_pending.own, COUNT_OF(g_pending.own), L"%ls", name ? name : L"");
+    free(path);
+    free(dest);
+    free(name);
+    return 1;
+}
+
+static void pending_note_own(void)
+{
+    g_pending.own[0] = 0;
+    if (g_pending.active && g_pending.source_id && g_pending.rel && !*g_pending.rel) bd_list_source_rows(g_cat, pending_own_cb, NULL);
+}
+
 /* What the job kept in the database as the restore that waits, or
  * finished of it, in the window too. */
 static void pending_from_job(const job *j)
@@ -17649,6 +17913,7 @@ static void pending_from_job(const job *j)
     g_pending.ro.with_deleted = j->with_deleted;
     g_pending.ro.keep_both = j->keep_both;
     g_pending.offer_root = j->offer_root;
+    pending_note_own();
 }
 
 /* Forget the restore that waits, here and in the database: another one
@@ -17660,7 +17925,7 @@ static void forget_pending(void)
     clear_pending();
 }
 
-static void offer_root_here(int64_t source_id, const char *dest);
+static void offer_root_here(int64_t source_id, const char *dest, int whole);
 
 /* The last restore, in words, for the Restore tab; restores that ran in a
  * row, a line each. */
@@ -17741,7 +18006,7 @@ static void after_restore(job *j)
                        : j->rest_conflict > 0 || j->only_lost > 0 || j->n_problems > 0
                            ? T(L"The restore that waited for drives is done, but not every file is back: the line above says which are not, and why.")
                            : T(L"The restore is complete: every file that has a copy is back."));
-        if (j->offer_root && j->rest_failed == 0 && j->rest_conflict == 0 && j->only_lost == 0) offer_root_here(j->offer_root, j->dest);
+        if (j->offer_root && j->rest_failed == 0) offer_root_here(j->offer_root, j->dest, j->rest_conflict == 0 && j->only_lost == 0);
         return;
     }
     if (j->need_pass > 0 && g_cat && bd_catalog_has_passphrase(g_cat) && !bd_catalog_is_unlocked(g_cat)) {
@@ -18903,9 +19168,10 @@ static int hit_at(const char *root)
     return hit;
 }
 
-static void say_hit_drives(void)
+static int say_hit_drives(int arrived)
 {
     drive_list dl = load_drives();
+    int stop = 0;
     for (int i = 0; i < dl.n; i++) {
         const drive_snap *d = &dl.items[i];
         int told = 0;
@@ -18919,10 +19185,24 @@ static void say_hit_drives(void)
         swprintf(msg, 1800, T(L"%ls looks hit by ransomware"), name);
         log_append(msg);
         log_append(words);
-        swprintf(msg, 1800, T(L"Unplug %ls now: it looks hit by ransomware.\n\n%ls"), name, words);
-        MessageBoxW(g_main, msg, APP_NAME, MB_ICONERROR);
+        if (pc_unclean()) {
+            alarm_ui(msg, T(L"Other files or contents are where its copies were, so they do not count, and nothing is written to it."), 0);
+            stop = 1;
+        } else if (d->connected && hit_way(d) == 0) {
+            swprintf(msg, 1800, T(L"Check every copy on %ls now?\n\n%ls"), name, words);
+            if (ask_verbs(g_main, msg, MB_ICONWARNING | MB_YESNO, T(L"Check every copy"), T(L"Not now")) == IDYES) enqueue_check(d->id);
+        }
     }
     free(dl.items);
+    /* Any other drive, plugged in before this PC is clean. */
+    const drive_snap *one;
+    if (!stop && arrived && pc_unclean() && drives_in(&one, NULL, 0)) {
+        wchar_t what[600];
+        alarm_what(what, COUNT_OF(what));
+        alarm_ui(T(L"Unplug the backup drives now"), what, 0);
+        stop = 1;
+    }
+    return stop || pc_unclean();
 }
 
 static void after_drives(job *j)
@@ -18950,7 +19230,8 @@ static void after_drives(job *j)
     advise_new_drives(j);
     note_unread_ids(j);
     update_drives_label();
-    say_hit_drives();
+    /* Until this PC is clean nothing else is asked about a drive. */
+    if (say_hit_drives(j->n_new > 0)) return;
     if (g_offer_pass_after_drives && g_cat) {
         g_offer_pass_after_drives = 0;
         offer_new_passphrase(g_main);
@@ -20294,10 +20575,14 @@ static int relocate_source(const source_place *sp)
     else swprintf(head, 512, T(L"\"%ls\" cannot be found"), sp->name);
     if (replaced)
         swprintf(body, MAX_PATH * 4 + 800,
-                 T(L"%lld of the %lld files BRODALF knows in %ls are gone, and %lld files it does not know are there instead. "
-                   L"Ransomware that encrypts files and renames them looks like that. If you did not do this, do not trust the files "
-                   L"there: restore this backup root into another folder. Its copies on your drives are as they were, and nothing "
-                   L"is marked deleted."),
+                 pc_unclean()
+                     ? T(L"%lld of the %lld files BRODALF knows in %ls are gone, and %lld files it does not know are there instead. "
+                         L"Ransomware that encrypts files and renames them looks like that. If you did not do this, unplug your backup "
+                         L"drives now, and plug one in only once this PC is clean. Then restore this backup root into a new folder. "
+                         L"Nothing is marked deleted.")
+                     : T(L"%lld of the %lld files BRODALF knows in %ls are gone, and %lld files it does not know are there instead. "
+                         L"If you did not do this, do not trust the files there: restore this backup root into a new folder. Nothing is "
+                         L"marked deleted."),
                  (long long)sp->gone, (long long)(sp->total > sp->gone ? sp->total : sp->gone), sp->path, (long long)sp->fresh);
     else if (emptied)
         swprintf(body, MAX_PATH * 4 + 800, TN(sp->gone, L"%ls is there, but %lld of the %lld files BRODALF knows in it is not, so it "
@@ -20356,8 +20641,9 @@ static int relocate_source(const source_place *sp)
     for (;;) {
         TASKDIALOG_BUTTON b[6 + PLACES_SHOWN];
         wchar_t some[500];
-        const wchar_t *restore_text = T(L"Restore it from my backup drives...\nBRODALF says which drives to plug in, then puts the files "
-                                        L"in a folder you choose.");
+        const wchar_t *restore_text = replaced ? T(L"Restore it from my backup drives...\nInto a new folder. BRODALF says which drives to plug in.")
+                                               : T(L"Restore it from my backup drives...\nBack where it was, or into a folder of its own. "
+                                                   L"BRODALF says which drives to plug in.");
         if (held < files) {
             swprintf(some, 500, TN(held, L"%ls Only %lld of its %lld files has a copy.", L"%ls Only %lld of its %lld files have a copy."), restore_text,
                      (long long)held, (long long)files);
@@ -20617,7 +20903,17 @@ static void ask_missing_roots(void)
          * there; an almost empty one is, though its folder is there (and
          * though it waits: the wait is for its disk, not other files). */
         if (!sp->active || !sp->missing || (sp->waiting && !sp->gone) || (is_folder(sp->path) && !sp->gone)) continue;
+        if (pending_own(sp->id)) continue; /* being restored there: the headline says how it goes on */
         if (root_asked(sp->id)) continue;
+        if (sp->gone > 0 && bd_root_replaced(sp->gone, sp->fresh) && pc_unclean()) {
+            /* First things first: the drives out, then the PC, then this. */
+            wchar_t head[512], what[600];
+            swprintf(head, 512, T(L"\"%ls\" may have been hit by ransomware"), sp->name);
+            swprintf(what, COUNT_OF(what), T(L"%lld files of %ls are gone, and %lld files BRODALF does not know are in their place: ransomware that encrypts "
+                                             L"files and renames them looks like that."),
+                     (long long)sp->gone, sp->name, (long long)sp->fresh);
+            if (!alarm_ui(head, what, sp->id)) continue;
+        }
         /* The other roots on the same disk, which is not plugged in: asked
          * about together (U191). */
         const source_place *grp[16];
@@ -20751,10 +21047,28 @@ static int same_folder_text(const wchar_t *a, const wchar_t *b)
     return na == nb && _wcsnicmp(a, b, na) == 0;
 }
 
-/* A whole backup root that could not be found is all back, restored into
- * dest: offer to back up that folder as the root from now on. Only asked:
- * the root keeps its old place until the user says. */
-static void offer_root_here(int64_t source_id, const char *dest)
+static int in_other_root_cb(void *ctx, int64_t id, const char *path)
+{
+    (void)path;
+    if (id != *(int64_t *)ctx) *(int64_t *)ctx = 0;
+    return 0;
+}
+
+/* The folder is another backup root, or in one, or holds one: it cannot be
+ * this one too. */
+static int in_other_root(int64_t source_id, const char *folder)
+{
+    int64_t own = source_id;
+    if (bd_restore_dest_check(g_cat, source_id, folder, NULL) != 0) return 1;
+    bd_roots_inside(g_cat, folder, in_other_root_cb, &own);
+    return own != source_id;
+}
+
+/* A backup root that could not be found was restored into dest. Into its own
+ * place: a scan finds it there. Elsewhere, and whole: offer to back up that
+ * folder as the root from now on. Only asked: the root keeps its old place
+ * until the user says. */
+static void offer_root_here(int64_t source_id, const char *dest, int whole)
 {
     if (!g_cat || !dest) return;
     source_places l;
@@ -20764,8 +21078,13 @@ static void offer_root_here(int64_t source_id, const char *dest)
     for (int i = 0; i < l.n; i++)
         if (l.items[i].id == source_id) sp = &l.items[i];
     wchar_t *d = widen(dest);
-    /* Restored into its own place, the next scan finds it there. */
-    if (sp && d && sp->active && sp->missing && !same_folder_text(sp->path, d)) {
+    if (sp && d && sp->active && sp->missing && same_folder_text(sp->path, d)) {
+        enqueue(new_job(JOB_SCAN));
+    } else if (sp && d && whole && sp->active && sp->missing && in_other_root(source_id, dest)) {
+        wchar_t line[MAX_PATH * 4 + 400];
+        swprintf(line, COUNT_OF(line), T(L"%ls is part of another backup root, so \"%ls\" is not backed up from there."), d, sp->name);
+        log_append(line);
+    } else if (sp && d && whole && sp->active && sp->missing) {
         wchar_t msg[MAX_PATH * 6 + 900];
         swprintf(msg, MAX_PATH * 6 + 900,
                  T(L"Back up this folder as \"%ls\" from now on?\n\nEvery file of \"%ls\" that has a copy is restored in %ls, and "
@@ -21932,7 +22251,7 @@ static void set_up_again(int64_t id)
 {
     drive_list dl = load_drive(id, 0);
     const drive_snap *d = find_drive(&dl, id);
-    if (d && *d->root) add_disk_at(xstrdup(d->root));
+    if (d && *d->root && clean_first()) add_disk_at(xstrdup(d->root));
     free(dl.items);
 }
 
@@ -22312,6 +22631,115 @@ static int ask_restore_hit(int64_t source_id, const char *rel)
  * encrypted ones. */
 static int ask_put_back(const int64_t *roots, int n, int64_t files, int folder);
 static char *root_path_of(int64_t source_id);
+static char *pick_dest(const char *dest, const char *root, int several);
+static void restore_day(wchar_t *out, size_t cap);
+
+/* A folder on this PC for path as another PC, or an older Windows, had it:
+ * path itself when its disk is there, under this user's name when that user
+ * is not here (*moved 1); NULL when it cannot be put there now. */
+static wchar_t *place_now(const wchar_t *path, int *moved)
+{
+    *moved = 0;
+    if (wcslen(path) < 3 || path[1] != L':' || path[2] != L'\\' || !iswalpha(path[0])) return NULL;
+    wchar_t top[4] = {path[0], L':', L'\\', 0};
+    if (GetDriveTypeW(top) != DRIVE_FIXED && !is_folder(path)) return NULL;
+    if (_wcsnicmp(path + 3, L"Users\\", 6) != 0) return _wcsdup(path);
+    const wchar_t *rest = wcschr(path + 9, L'\\');
+    wchar_t user[MAX_PATH], home[MAX_PATH] = L"";
+    if (!rest || rest - path >= MAX_PATH) return _wcsdup(path);
+    swprintf(user, MAX_PATH, L"%.*ls", (int)(rest - path), path);
+    if (is_folder(user)) return _wcsdup(path);
+    if (!GetEnvironmentVariableW(L"USERPROFILE", home, MAX_PATH) || !is_folder(home)) return NULL;
+    size_t cap = wcslen(home) + wcslen(rest) + 1;
+    wchar_t *out = malloc(cap * sizeof(wchar_t));
+    if (!out) return NULL;
+    swprintf(out, cap, L"%ls%ls", home, rest);
+    *moved = 1;
+    return out;
+}
+
+/* Where a whole backup root is restored to: its own place first when it is
+ * missing there, else a folder of its own name in the folder chosen, so that
+ * its files are never spilled among others, nor two roots into one folder.
+ * 1 its own place, 2 another folder, 0 nowhere. */
+static int ask_root_place(int64_t source_id, char **dest)
+{
+    source_places l;
+    int r = 0, moved = 0;
+    memset(&l, 0, sizeof(l));
+    *dest = NULL;
+    bd_list_source_rows(g_cat, source_place_cb, &l);
+    const source_place *sp = NULL;
+    for (int i = 0; i < l.n; i++)
+        if (l.items[i].id == source_id) sp = &l.items[i];
+    if (!sp) return 0;
+    int gone = sp->active && sp->missing, replaced = gone && bd_root_replaced(sp->gone, sp->fresh);
+    wchar_t *home = gone && !replaced ? place_now(sp->path, &moved) : NULL, day[16], beside[MAX_PATH * 4] = L"";
+    if (replaced) {
+        /* Not among the files that are there now: beside them. */
+        restore_day(day, 16);
+        size_t n = wcslen(sp->path);
+        while (n > 3 && sp->path[n - 1] == L'\\') n--;
+        if (n > 3) swprintf(beside, COUNT_OF(beside), T(L"%.*ls (restored %ls)"), (int)n, sp->path, day);
+    }
+    for (;;) {
+        int c = 2;
+        if (home || beside[0]) {
+            wchar_t head[512], first[MAX_PATH * 4 + 300], other[600];
+            TASKDIALOG_BUTTON b[2] = {{4601, first}, {4602, other}};
+            swprintf(head, 512, T(L"Where should \"%ls\" go?"), sp->name);
+            if (replaced)
+                swprintf(first, COUNT_OF(first), T(L"Into a new folder beside the old one\n%ls. The files in the old folder stay as they are."), beside);
+            else if (moved)
+                swprintf(first, COUNT_OF(first), T(L"Back where it was, under your user name on this PC\n%ls. Nothing there is overwritten."), home);
+            else
+                swprintf(first, COUNT_OF(first), T(L"Back where it was\n%ls. Nothing there is overwritten."), home);
+            swprintf(other, COUNT_OF(other), T(L"Into another folder...\nBRODALF makes the folder \"%ls\" in the folder you choose."), sp->name);
+            TASKDIALOGCONFIG tc;
+            memset(&tc, 0, sizeof(tc));
+            tc.cbSize = sizeof(tc);
+            tc.hwndParent = g_main;
+            tc.hInstance = g_inst;
+            tc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW;
+            tc.dwCommonButtons = TDCBF_CANCEL_BUTTON;
+            tc.pszWindowTitle = APP_NAME;
+            tc.pszMainInstruction = head;
+            tc.cButtons = 2;
+            tc.pButtons = b;
+            tc.nDefaultButton = 4601;
+            int pressed = IDCANCEL;
+            if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) pressed = 4602;
+            if (pressed != 4601 && pressed != 4602) break;
+            c = pressed == 4601 ? 1 : 2;
+        }
+        if (c == 1) {
+            *dest = narrow(home ? home : beside);
+            r = home && !moved ? 1 : 2;
+            break;
+        }
+        wchar_t title[700];
+        swprintf(title, 700, T(L"Choose the folder for \"%ls\". BRODALF makes the folder \"%ls\" in it; nothing there is overwritten."), sp->name, sp->name);
+        char *in = pick_folder(g_main, title), *name = narrow(sp->name);
+        if (!in) {
+            free(name);
+            if (home || beside[0]) continue;
+            break;
+        }
+        /* An empty folder of that name made for it is the one. */
+        wchar_t *win = widen(in);
+        const wchar_t *base = win ? wcsrchr(win, L'\\') : NULL;
+        int own = base && base[1] && _wcsicmp(base + 1, sp->name) == 0 && folder_is_empty(win);
+        *dest = own ? xstrdup(in) : pick_dest(in, name, 1);
+        r = *dest ? 2 : 0;
+        free(win);
+        free(in);
+        free(name);
+        break;
+    }
+    free(home);
+    source_places_free(&l);
+    return r;
+}
 
 /* changed: instead, every file a mass change counts, as it was before
  * (bd_restore_opts.changed_only). 1 if the restore started. */
@@ -22319,6 +22747,9 @@ static int restore_selection_as(int whole, int64_t source_id, int changed)
 {
     node_ref all = {0}, *r = whole ? &all : sel_ref();
     all.source_id = source_id;
+    /* Not into a PC that may still encrypt them, nor from drives it would
+     * encrypt too: also for files changed at once, until said since. */
+    if (changed && !(g_figs && g_figs->ransom.clean) ? !clean_ask() : !clean_first()) return 0;
     if (!r) {
         /* Say where the picking is done, and go there. */
         show_tab(TAB_DB);
@@ -22329,6 +22760,15 @@ static int restore_selection_as(int whole, int64_t source_id, int changed)
     const char *rel = r->rel ? r->rel : "";
     bd_restore_opts ro;
     memset(&ro, 0, sizeof(ro));
+    /* Everything, with one backup root: that root. */
+    if (whole && !changed && !all.source_id && root_count() == 1) {
+        source_places l;
+        memset(&l, 0, sizeof(l));
+        bd_list_source_rows(g_cat, source_place_cb, &l);
+        if (l.n == 1) all.source_id = l.items[0].id;
+        source_places_free(&l);
+    }
+    int one_root = !changed && r->source_id && !*rel; /* a whole backup root */
     if (!changed && (whole || (r->is_dir && r->state != BD_STATE_DELETED))) {
         int as = ask_restore_hit(r->source_id, rel);
         if (!as) return 0;
@@ -22390,12 +22830,24 @@ static int restore_selection_as(int whole, int64_t source_id, int changed)
     memset(&p, 0, sizeof(p));
     memset(&rc, 0, sizeof(rc));
     for (;;) {
-        dest = back == 1 ? root_path_of(r->source_id)
+        int home = 0; /* back into the backup root's own folder, which is missing */
+        if (one_root && back != 1) {
+            home = ask_root_place(r->source_id, &dest);
+            if (!home) return 0;
+        } else
+            dest = back == 1 ? root_path_of(r->source_id)
                          : pick_folder(g_main, changed ? T(L"Choose where to put the files as they were before the change. Folders inside keep their structure; nothing there is overwritten.")
                                               : flat ? T(L"Choose where to put the restored files. Folders inside keep their structure; nothing there is overwritten.")
                                                     : T(L"Choose where to put the restored files. Each backup root gets a folder named after it; nothing there is overwritten."));
         if (!dest) return 0;
-        if (back != 1 && !restore_dest_ok(r->source_id, dest)) { free(dest); return 0; }
+        if (back != 1 && home != 1 && !restore_dest_ok(r->source_id, dest)) { free(dest); return 0; }
+        /* A folder that holds files already: said with the plan. */
+        int others = 0;
+        if (one_root) {
+            wchar_t *w = widen(dest);
+            others = w && is_folder(w) && !folder_is_empty(w);
+            free(w);
+        }
 
         /* Which drives this needs, in order, and what is there already. */
         memset(&p, 0, sizeof(p));
@@ -22415,7 +22867,7 @@ static int restore_selection_as(int whole, int64_t source_id, int changed)
         version_note(whole ? NULL : r, older, 600);
         wchar_t held[500] = L"";
         if (changed) held_not_in_words(held, 500);
-        if (!(p.n > 1 || p.any_offline || none || older[0] || rc.files_older || rc.files_to_compare || rc.files_checked ||
+        if (!(p.n > 1 || p.any_offline || none || others || older[0] || rc.files_older || rc.files_to_compare || rc.files_checked ||
               rc.files_in_the_way || rc.files_link || held[0]))
             break; /* nothing to ask */
         wtext msg = {NULL, 0, 0};
@@ -22430,6 +22882,7 @@ static int restore_selection_as(int whole, int64_t source_id, int changed)
         /* A folder: how many come back older, as the restore will say
          * (critique 0.25.0, 42). */
         add_short_words(&msg, &rc, !older[0], 0);
+        if (others) wadd(&msg, L"\n%ls\n", T(L"That folder holds other files already: they stay as they are."));
         /* Left alone by the restore: said before it runs (U112, U129). */
         if (rc.files_link)
             wadd(&msg, TN(rc.files_link, L"\n%lld file would be left alone: on the way to where it goes, a folder is a link or junction "
@@ -22510,8 +22963,8 @@ static int restore_selection_as(int whole, int64_t source_id, int changed)
     swprintf(j->from, 300, L"%ls", p.rf.names);
     j->from_changes = bd_catalog_changes(g_cat);
     j->from_plugged = plugged_hash();
-    /* A whole root, restored because it could not be found. */
-    j->offer_root = whole ? source_id : 0;
+    /* A whole root: when it was missing, its place is settled after. */
+    j->offer_root = one_root ? r->source_id : 0;
     j->undo_changes = changed;
     if (!changed) forget_pending();
     enqueue(j);
@@ -23213,7 +23666,7 @@ static void cmd_deleted(void)
     int n = g_del_npick;
     g_del_pick = NULL;
     g_del_npick = 0;
-    if (r != IDOK || n <= 0) { del_rows_free(picks, n); return; }
+    if (r != IDOK || n <= 0 || !clean_first()) { del_rows_free(picks, n); return; }
 
     char *dest = NULL, **dests = NULL;
     del_plan *p = calloc(1, sizeof(del_plan));
@@ -23325,6 +23778,7 @@ out:
  * user picks, under the file's own name. */
 static void restore_version(int64_t version_id)
 {
+    if (!clean_first()) return;
     char *dest = pick_folder(g_main, T(L"Choose the folder to put this version in. It keeps the file's own name; nothing there is overwritten."));
     if (!dest) return;
     if (!restore_dest_ok(0, dest)) { free(dest); return; }
@@ -26318,13 +26772,20 @@ static void reveal_node(int64_t source_id, const char *rel)
     page_buttons_state();
 }
 
-/* Leave the results for the tree, keeping what was picked selected. */
-static void end_search(void)
+/* The folder's files again in place of the results. */
+static void leave_search(void)
 {
+    if (GetWindowTextLengthW(g_search) == 0) return;
     KillTimer(g_main, ID_SEARCH_TIMER);
     SetWindowTextW(g_search, L"");
     KillTimer(g_main, ID_SEARCH_TIMER);
     run_search();
+}
+
+/* Leave the results for the tree, keeping what was picked selected. */
+static void end_search(void)
+{
+    leave_search();
     HTREEITEM sel = TreeView_GetSelection(g_tree);
     if (sel) TreeView_EnsureVisible(g_tree, sel);
     int pos = g_files_active ? ListView_GetNextItem(g_files, -1, LVNI_SELECTED) : -1;
@@ -29880,6 +30341,7 @@ static void left_out_line(wchar_t *left, size_t cap, const drive_snap *d, const 
  * all at once (the parallel_copies option). */
 static void cmd_backup_all(int offer_scan)
 {
+    if (!clean_first()) return;
     drive_list dl = load_drives();
     int64_t ids[16], full_ids[16];
     int n = 0, places = 0, encrypted = 0, left_out = 0, tested = 0, nfull = 0;
@@ -30098,20 +30560,26 @@ static void backup_all_previewed(job *p)
     int accepted = 0;
     while (changed.p) {
         wtext q = {NULL, 0, 0};
-        wadd(&q, T(L"Since their copies were made:\n\n%ls\nThat many can mean ransomware encrypted your files. Backing up "
-                 L"overwrites nothing: the copies already on the drives stay as they are and the changed files go alongside them. "
-                 L"If you did not change these files, look at them first, and restore from a drive instead."),
+        wadd(&q, T(L"Since their copies were made:\n\n%ls\nThat many can mean ransomware encrypted your files. If you did not change them, "
+                 L"unplug your backup drives now, and plug one in only once this PC is clean; then restore them.\n\nBacking up overwrites "
+                 L"nothing: the copies already on the drives stay as they are and the changed files go alongside them."),
              changed.p);
         for (int i = 0; i < n; i++)
             if (pr->st[i] == BD_OK && pr->pv[i].mass_change && pr->pv[i].held_deleted > 0) {
                 wadd(&q, L" %ls", T(g_accept_deletions));
                 break;
             }
-        TASKDIALOG_BUTTON btn[2];
-        btn[0].nButtonID = 622;
-        btn[0].pszButtonText = T(L"Show the changed files");
-        btn[1].nButtonID = 620;
-        btn[1].pszButtonText = T(L"Back up anyway\nThe copies already on the drives are kept.");
+        TASKDIALOG_BUTTON btn[3];
+        wchar_t unplug[300];
+        int nbtn = 0;
+        btn[nbtn].nButtonID = 622;
+        btn[nbtn++].pszButtonText = T(L"Show the changed files");
+        if (unplug_choice(unplug, COUNT_OF(unplug))) {
+            btn[nbtn].nButtonID = 623;
+            btn[nbtn++].pszButtonText = unplug;
+        }
+        btn[nbtn].nButtonID = 620;
+        btn[nbtn++].pszButtonText = T(L"Back up anyway\nThe copies already on the drives are kept.");
         TASKDIALOGCONFIG tc;
         memset(&tc, 0, sizeof(tc));
         tc.cbSize = sizeof(tc);
@@ -30123,7 +30591,7 @@ static void backup_all_previewed(job *p)
         tc.pszMainIcon = TD_WARNING_ICON;
         tc.pszMainInstruction = T(L"Many files changed since the last backup. Back up to every plugged-in drive?");
         tc.pszContent = q.p ? q.p : L"";
-        tc.cButtons = 2;
+        tc.cButtons = (UINT)nbtn;
         tc.pButtons = btn;
         tc.nDefaultButton = 622;
         int pressed = IDCANCEL;
@@ -30139,6 +30607,7 @@ static void backup_all_previewed(job *p)
             continue;
         }
         free(changed.p);
+        if (pressed == 623) unplug_drives_ui();
         if (pressed != 620) return;
         accepted = 1;
         break;
@@ -30903,6 +31372,15 @@ static void next_root(const figures *f, int64_t id, wchar_t btn[200])
         g_next_id = id;
         return;
     }
+    if (id && id == f->away_id) {
+        /* Waiting for its disk, or pointed at the wrong folder: a scan
+         * changes nothing until that is put right. */
+        if (f->away_roots > 1) swprintf(btn, 200, T(L"Where is %.60ls now?..."), f->away_name);
+        else swprintf(btn, 200, L"%ls", T(L"Where is it now?..."));
+        g_next_kind = NEXT_ROOT;
+        g_next_id = id;
+        return;
+    }
     swprintf(btn, 200, L"%ls", T(L"Scan now"));
     g_next_kind = NEXT_SCAN;
 }
@@ -31136,6 +31614,14 @@ static void header_refresh(void)
      * reads them (critique 0.26.0, 1, 25). */
     int only_unread = f && f->has_risk && f->risk.files_at_risk <= f->risk.files_unread + f->risk.files_cloud + f->risk.files_behind;
     int said = 0; /* ALSO_*: what the headline and its line tell */
+    int alarm = 0; /* files replaced as ransomware does: nothing of less weight is added to it */
+    wchar_t hit_was[128] = L""; /* a drive found hit whose copies were all checked since */
+    for (int i = 0; f && i < f->dl.n; i++)
+        if (f->ransom.media_id && f->dl.items[i].id == f->ransom.media_id) {
+            wchar_t *w = widen(f->dl.items[i].label);
+            swprintf(hit_was, 128, L"%ls", w ? w : L"");
+            free(w);
+        }
     int hit = -1; /* a missing root that looks as ransomware that renames leaves it */
     for (int i = 0; f && i < f->n_missing && i < 4 && hit < 0; i++)
         if (bd_root_replaced(f->missing_gone[i], f->missing_new[i])) hit = i;
@@ -31186,27 +31672,97 @@ static void header_refresh(void)
                    L"again."));
         swprintf(btn, 200, L"%ls", T(L"Scan now"));
         g_next_kind = NEXT_SCAN;
-    } else if (hit >= 0) {
-        /* Before anything is backed up, scanned or plugged in. */
-        if (f->us.roots_not_found + f->us.roots_held + f->us.roots_to_scan == 1) said = ALSO_ROOTS;
+    } else if (f->ransom.unsaid) {
+        /* Ransomware, on a drive or in a backup root: the drives out, then
+         * the PC, and only then a check or a restore. */
+        wchar_t what[600];
+        const drive_snap *one;
+        int in = drives_in(&one, NULL, 0);
+        const wchar_t *who = hit >= 0 ? f->missing_name[hit] : hit_any[0] ? hit_any : hit_was;
+        alarm = 1;
+        said = hit >= 0 ? ALSO_ROOTS : ALSO_HIT;
         g_verdict_tone = TONE_BAD;
         g_verdict_glyph = GLYPH_CROSS;
-        swprintf(g_verdict, 400, T(L"%ls may have been hit by ransomware"), f->missing_name[hit]);
-        swprintf(g_verdict_sub, 600,
-                 T(L"%lld of its files are gone, with %lld files BRODALF does not know in their place. Its copies on your drives are as "
-                   L"they were. If you did not do this, restore it into another folder."),
-                 (long long)f->missing_gone[hit], (long long)f->missing_new[hit]);
-        next_root(f, f->missing_id[hit], btn);
+        if (hit >= 0)
+            swprintf(g_verdict, 400, in ? T(L"%ls may have been hit by ransomware: unplug your backup drives now")
+                                        : T(L"%ls may have been hit by ransomware: clean this PC first"), who);
+        else
+            swprintf(g_verdict, 400, in == 1 && one->hit ? T(L"%ls looks hit by ransomware: unplug it now")
+                                     : in ? T(L"%ls looks hit by ransomware: unplug your backup drives now")
+                                          : T(L"%ls looks hit by ransomware: clean this PC first"), who);
+        if (hit >= 0)
+            swprintf(what, 600, T(L"%lld of its files are gone, with %lld files BRODALF does not know in their place."), (long long)f->missing_gone[hit],
+                     (long long)f->missing_new[hit]);
+        else swprintf(what, 600, L"%ls", T(L"Other files or contents are where its copies were."));
+        swprintf(g_verdict_sub, 600, L"%ls %ls", what,
+                 in ? T(L"If it was not you, what did it may still run on this PC, and it encrypts every drive it finds. Plug none in again until this PC is "
+                        L"clean; then BRODALF checks the drives and restores your files.")
+                    : T(L"If it was not you, what did it may still run on this PC, and it encrypts every drive it finds: plug none in until this PC is clean. "
+                        L"Then say so here, and BRODALF checks the drives and restores your files."));
+        if (unplug_button(btn, 200)) g_next_kind = NEXT_UNPLUG;
+        else {
+            swprintf(btn, 200, L"%ls", T(L"This PC is clean..."));
+            g_next_kind = NEXT_CLEAN;
+        }
     } else if (hit_drive) {
+        int way = hit_way(hit_drive);
+        alarm = 1;
         said = ALSO_HIT;
         g_verdict_tone = TONE_BAD;
         g_verdict_glyph = GLYPH_CROSS;
-        swprintf(g_verdict, 400, T(L"%ls looks hit by ransomware: unplug it now"), hit_any);
+        swprintf(g_verdict, 400, way ? T(L"Files on %ls were replaced: set it up again") : T(L"Files on %ls were replaced: check every copy on it"), hit_any);
         hit_words(hit_drive, g_verdict_sub, 600);
-        swprintf(btn, 200, L"%ls", hit_drive->connected ? T(L"Check every copy") : T(L"Set it up again..."));
-        g_next_kind = hit_drive->connected ? NEXT_CHECK : NEXT_WIPED;
+        swprintf(btn, 200, L"%ls", way ? T(L"Set it up again...") : T(L"Check every copy"));
+        g_next_kind = way ? NEXT_WIPED : NEXT_CHECK;
         g_next_id = hit_drive->id;
-    } else if (f->us.files_older_here + f->us.files_missing_here > 0 && !mass_id) {
+    } else if (hit >= 0) {
+        int none = f->missing_files[hit] > 0 && !f->missing_held[hit];
+        if (f->us.roots_not_found + f->us.roots_held + f->us.roots_to_scan == 1) said = ALSO_ROOTS;
+        alarm = 1;
+        g_verdict_tone = TONE_BAD;
+        g_verdict_glyph = GLYPH_CROSS;
+        swprintf(g_verdict, 400, none ? T(L"The files of %ls were replaced: say where they are now") : T(L"The files of %ls were replaced: restore it into a new folder"),
+                 f->missing_name[hit]);
+        swprintf(g_verdict_sub, 600,
+                 none ? T(L"%lld of its files are gone, with %lld files BRODALF does not know in their place. No drive has a copy of any of them, so they "
+                          L"cannot be restored.")
+                      : T(L"%lld of its files are gone, with %lld files BRODALF does not know in their place. Do not trust the files there. BRODALF says "
+                          L"which drives the restore needs."),
+                 (long long)f->missing_gone[hit], (long long)f->missing_new[hit]);
+        swprintf(btn, 200, L"%ls", none ? T(L"Where is it now?...") : T(L"Restore it..."));
+        g_next_kind = none ? NEXT_ROOT : NEXT_RESTORE_ROOT;
+        g_next_id = f->missing_id[hit];
+    } else if (mass_id || (f->mass && f->us.files_older_here + f->us.files_missing_here == 0)) {
+        /* Many files changed at once, with or without a drive plugged in: the
+         * step is to look at them, not to back them up nor to plug in a drive
+         * (U118). */
+        wchar_t mc[COUNT_CAP];
+        int64_t many = mass_id ? mass_files : f->mass_files;
+        count_str(many, mc);
+        g_verdict_tone = TONE_WARN;
+        g_verdict_glyph = GLYPH_BANG;
+        swprintf(g_verdict, 400, L"%ls", T(L"Many files changed since the last backup: look at them first"));
+        if (many > 0)
+            swprintf(g_verdict_sub, 600,
+                     TN(many, L"%ls file changed or was deleted. If it was not you, it can be ransomware: unplug your backup drives now, and plug one in only once this PC is clean. The earlier version is on your drives.",
+                        L"%ls files changed or were deleted. If it was not you, it can be ransomware: unplug your backup drives now, and plug one in only once this PC is clean. The earlier versions are on your drives."),
+                     mc);
+        else
+            swprintf(g_verdict_sub, 600, L"%ls",
+                     T(L"If it was not you, it can be ransomware: unplug your backup drives now, and plug one in only once this PC is clean. The earlier versions are on your drives."));
+        swprintf(btn, 200, L"%ls", T(L"Review the changed files..."));
+        g_next_kind = NEXT_CHANGED;
+        g_next_id = mass_id;
+    } else if (pending_own(0)) {
+        /* Half of it is back: the step is the other half, not a scan. */
+        g_verdict_tone = TONE_WARN;
+        g_verdict_glyph = GLYPH_BANG;
+        said = ALSO_ROOTS;
+        swprintf(g_verdict, 400, T(L"The restore of %ls is not finished: continue it"), pending_own(0));
+        swprintf(g_verdict_sub, 600, L"%ls", T(L"The rest of its files is on another drive. BRODALF says which to plug in."));
+        swprintf(btn, 200, L"%ls", T(L"Continue the restore..."));
+        g_next_kind = NEXT_CONTINUE;
+    } else if (f->us.files_older_here + f->us.files_missing_here > 0) {
         /* Not green, and no backup: what is on this PC is not what was
          * backed up last. */
         int64_t left = f->us.files_older_here + f->us.files_missing_here;
@@ -31462,41 +32018,51 @@ static void header_refresh(void)
                              f->away_roots, f->away_all);
                 else if (f->away_why == BD_ROOT_WAITING)
                     swprintf(g_verdict_sub, 600,
-                             T(L"They are in %ls (%ls), which waits for its disk: no drive can take them until then. Plug in "
-                               L"the disk that holds it, then scan."),
+                             TN(n, L"It is in %ls (%ls), which waits for its disk: no drive can take it until then. Plug in "
+                                   L"the disk that holds it, then scan.",
+                                L"They are in %ls (%ls), which waits for its disk: no drive can take them until then. Plug in "
+                                L"the disk that holds it, then scan."),
                              f->away_name, f->away_path);
                 else if (f->away_why == BD_ROOT_HELD)
                     swprintf(g_verdict_sub, 600,
-                             T(L"They are in %ls (%ls), which the last scan held back: most of its files were not in its "
-                               L"folder. Restore them, or say where they are now."),
+                             TN(n, L"It is in %ls (%ls), which the last scan held back: most of its files were not in its "
+                                   L"folder. Restore them, or say where they are now.",
+                                L"They are in %ls (%ls), which the last scan held back: most of its files were not in its "
+                                L"folder. Restore them, or say where they are now."),
                              f->away_name, f->away_path);
                 else if (f->away_why == BD_ROOT_NOT_SCANNED)
-                    swprintf(g_verdict_sub, 600, T(L"They are in %ls (%ls), which is there again: scan it first."), f->away_name,
+                    swprintf(g_verdict_sub, 600, TN(n, L"It is in %ls (%ls), which is there again: scan it first.",
+                                                       L"They are in %ls (%ls), which is there again: scan it first."), f->away_name,
                              f->away_path);
                 else if (f->away_why == BD_ROOT_SKIP_AWAY)
                     swprintf(g_verdict_sub, 600,
-                             T(L"They are in %ls (%ls), which was pointed at a folder where its files are not as they were. Point "
-                               L"it at the folder that holds them with Change where a backup root is, or change What to leave out "
-                               L"for it, then scan."),
+                             TN(n, L"It is in %ls (%ls), which was pointed at a folder where its files are not as they were. Say where "
+                                   L"they are now, or change What to leave out for it, then scan.",
+                                L"They are in %ls (%ls), which was pointed at a folder where its files are not as they were. Say where "
+                                L"they are now, or change What to leave out for it, then scan."),
                              f->away_name, f->away_path);
                 else if (f->away_disk_there)
                     swprintf(g_verdict_sub, 600,
-                             T(L"They are in %ls (%ls), which cannot be found, though the disk or share it is on is there: it, or a "
-                               L"folder above it, was renamed or moved. Say where it is now with Change where a backup root is."),
+                             TN(n, L"It is in %ls (%ls), which cannot be found, though the disk or share it is on is there: it, or a "
+                                   L"folder above it, was renamed or moved. Say where it is now.",
+                                L"They are in %ls (%ls), which cannot be found, though the disk or share it is on is there: it, or a "
+                                L"folder above it, was renamed or moved. Say where it is now."),
                              f->away_name, f->away_path);
                 else
                     swprintf(g_verdict_sub, 600,
-                             T(L"They are in %ls (%ls), which cannot be found: no drive can take them until then. Plug in "
-                               L"the disk that holds it, then scan."),
+                             TN(n, L"It is in %ls (%ls), which cannot be found: no drive can take it until then. Say where it is now, or "
+                                   L"plug in the disk that holds it.",
+                                L"They are in %ls (%ls), which cannot be found: no drive can take them until then. Say where it is now, or "
+                                L"plug in the disk that holds it."),
                              f->away_name, f->away_path);
-                next_root(f, f->away_why == BD_ROOT_HELD || f->away_why == BD_ROOT_NOT_FOUND ? f->away_id : 0, btn);
+                next_root(f, f->away_why != BD_ROOT_NOT_SCANNED ? f->away_id : 0, btn);
                 said |= ALSO_ROOTS;
                 goto verdict_sub_done;
             }
             if (f->waits_scan > 0 && f->away_files + f->waits_scan >= n) {
                 /* Some in a root that is away, the others not read or in the
                  * cloud: another drive helps none of them. Each is told below. */
-                swprintf(g_verdict_sub, 600, L"%ls", T(L"No drive can take them as things are."));
+                swprintf(g_verdict_sub, 600, L"%ls", TN(n, L"No drive can take it as things are.", L"No drive can take them as things are."));
                 swprintf(btn, 200, L"%ls", T(L"Scan now"));
                 g_next_kind = NEXT_SCAN;
                 goto verdict_sub_done;
@@ -31551,6 +32117,13 @@ static void header_refresh(void)
                 goto verdict_sub_done;
             }
             const drive_fig *full_fig = full_id ? fig_of(full_id) : NULL;
+            if (full_id && f->n_help_away > 0 && f->help_away_name[0]) {
+                /* Before any setting or new drive: one of theirs has room. */
+                swprintf(g_verdict_sub, 600, T(L"Nothing more fits on %ls. Plug in %ls: it has room for them."), full_name, f->help_away_name);
+                swprintf(btn, 200, L"%ls", T(L"Which drive to plug in..."));
+                g_next_kind = NEXT_RISK;
+                goto verdict_sub_done;
+            }
             int keep_mb = full_fig && full_fig->has_pv ? reserve_that_fits(&full_fig->pv) : 0;
             if (keep_mb) {
                 /* Not another drive: what is kept free is more than this
@@ -31569,17 +32142,14 @@ static void header_refresh(void)
                 /* It has more free than is kept, only too little for any
                  * file (critique 0.26.0, 80). */
                 swprintf(g_verdict_sub, 600,
-                         f->n_help_away == 0
-                             ? T(L"Nothing fits on %ls: past the space BRODALF keeps free on each drive for its database copies, the "
-                                 L"room left is too little for any of the files. Set up a bigger drive.")
-                             : T(L"Nothing fits on %ls: past the space BRODALF keeps free on each drive for its database copies, the "
-                                 L"room left is too little for any of the files. Plug in another of your drives to back up."),
+                         T(L"Nothing fits on %ls: past the space BRODALF keeps free on each drive for its database copies, the "
+                           L"room left is too little for any of the files. Set up a bigger drive."),
                          full_name);
-                swprintf(btn, 200, L"%ls", f->n_help_away == 0 ? T(L"Set up a bigger drive...") : T(L"Which drive to plug in..."));
-                g_next_kind = f->n_help_away == 0 ? NEXT_ADD_DRIVE : NEXT_RISK;
+                swprintf(btn, 200, L"%ls", T(L"Set up a bigger drive..."));
+                g_next_kind = NEXT_ADD_DRIVE;
                 goto verdict_sub_done;
             }
-            if (full_id && f->n_help_away == 0) {
+            if (full_id) {
                 /* The drive plugged in is too small: a bigger one is the
                  * step, not a backup that copies nothing (critique 0.21.0, 2). */
                 swprintf(g_verdict_sub, 600,
@@ -31588,15 +32158,6 @@ static void header_refresh(void)
                          full_name);
                 swprintf(btn, 200, L"%ls", T(L"Set up a bigger drive..."));
                 g_next_kind = NEXT_ADD_DRIVE;
-                goto verdict_sub_done;
-            }
-            if (full_id) {
-                swprintf(g_verdict_sub, 600,
-                         T(L"Nothing fits on %ls: BRODALF keeps space free on each drive for its database copies, and it has less "
-                           L"free than that. Plug in another of your drives to back up."),
-                         full_name);
-                swprintf(btn, 200, L"%ls", T(L"Which drive to plug in..."));
-                g_next_kind = NEXT_RISK;
                 goto verdict_sub_done;
             }
             if (only > 0 && plugged > 0) {
@@ -31640,7 +32201,8 @@ static void header_refresh(void)
                             L"None of your backup drives are plugged in. Plug one in to back up."));
             else
                 swprintf(g_verdict_sub, 600, L"%ls",
-                         T(L"The drives plugged in already have them. Plug in another drive to give them their next copy."));
+                         TN(n, L"The drives plugged in already have it. Plug in another drive to give it its next copy.",
+                            L"The drives plugged in already have them. Plug in another drive to give them their next copy."));
             swprintf(btn, 200, L"%ls", T(L"Which drive to plug in..."));
             g_next_kind = NEXT_RISK;
         verdict_sub_done:;
@@ -31689,22 +32251,6 @@ static void header_refresh(void)
                 swprintf(g_verdict_sub + len, 600 - len, TN(none, L" %ls of them has no copy at all.", L" %ls of them have no copy at all."),
                          count_str(none, cn));
         }
-        if (mass_id) {
-            /* Many files changed at once: the files are changed since their
-             * last backup, not without a copy, and the step is to look at
-             * them, not to back them up (U118). */
-            wchar_t mc[COUNT_CAP];
-            count_str(mass_files, mc);
-            said = 0;
-            swprintf(g_verdict_sub, 600,
-                     TN(mass_files, L"%ls file changed or was deleted since its last backup, as did many others; its earlier version is on your drives. Look at the change before you back up: if you did not make it, restore the earlier version.",
-                        L"%ls files changed or were deleted since their last backup; their earlier versions are on your drives. Look at the change before you back up: if you did not make it, restore the earlier versions."),
-                     mc);
-            swprintf(btn, 200, L"%ls", T(L"Review the changed files..."));
-            g_next_kind = NEXT_CHANGED;
-            g_next_id = mass_id;
-            swprintf(g_verdict, 400, L"%ls", T(L"Many files changed since the last backup"));
-        }
         if (f->risk.roots_not_scanned > 0 && more == 1) {
             size_t len = wcslen(g_verdict_sub);
             said |= ALSO_NOT_SCANNED;
@@ -31716,7 +32262,7 @@ static void header_refresh(void)
     }
     /* Encrypted drives with nothing but the passphrase to open them
      * (UX review 3): never green, and the one thing to do is the sheet. */
-    if (f && f->keyless && n_enc == 0 && f->file_enc && g_verdict_tone != TONE_NEUTRAL) {
+    if (f && !alarm && f->keyless && n_enc == 0 && f->file_enc && g_verdict_tone != TONE_NEUTRAL) {
         /* No encrypted drive yet, but the database file is encrypted: the
          * warning stays after Not now to the sheet (UX review 0.19.0, 30). */
         if (g_verdict_tone == TONE_SAFE) {
@@ -31734,7 +32280,7 @@ static void header_refresh(void)
                      T(L"The encrypted database file has no recovery key yet: File > Save a recovery sheet to print... makes one."));
         }
     }
-    if (f && f->keyless && n_enc == 0 && !f->file_enc && f->sealed_keyless > 0 && g_verdict_tone != TONE_NEUTRAL) {
+    if (f && !alarm && f->keyless && n_enc == 0 && !f->file_enc && f->sealed_keyless > 0 && g_verdict_tone != TONE_NEUTRAL) {
         /* Encrypted folders, or an encrypted extra place, and no recovery
          * key: the same warning (full pass 0.23.0, U170). */
         if (g_verdict_tone == TONE_SAFE) {
@@ -31752,7 +32298,7 @@ static void header_refresh(void)
                      T(L"Encrypted copies have no recovery key yet: File > Save a recovery sheet to print... makes one."));
         }
     }
-    if (f && f->keyless && n_enc > 0 && g_verdict_tone != TONE_NEUTRAL) {
+    if (f && !alarm && f->keyless && n_enc > 0 && g_verdict_tone != TONE_NEUTRAL) {
         if (g_verdict_tone == TONE_SAFE) {
             g_verdict_tone = TONE_WARN;
             g_verdict_glyph = GLYPH_BANG;
@@ -31774,7 +32320,7 @@ static void header_refresh(void)
     }
     if (f && f->has_risk && f->n_roots > 0 && primaries > 0)
         verdict_also(f, said, hit_any, wiped_any, doubt_name, doubt_other);
-    if (f && f->has_risk && f->stopped_files > 0) {
+    if (f && !alarm && f->has_risk && f->stopped_files > 0) {
         /* A stopped root's files are left out of the counts above: say so,
          * rather than let them leave without a word (U148). */
         wchar_t sc[COUNT_CAP];
@@ -33398,7 +33944,9 @@ static void warn_action(int row, int k)
     case WA_CUT_VERIFY:
     case WA_CUT_TEST:
     case WA_CUT_CONTINUE: cut_act(w->act[k], arg); break;
-    case WA_CHANGED: if (show_changed(arg)) back_up_changes(arg); break;
+    case WA_CHANGED: review_changed(arg); break;
+    case WA_UNPLUG: unplug_drives_ui(); break;
+    case WA_CLEAN: clean_ask(); break;
     case WA_DAMAGED: cmd_table(TABLE_DAMAGED); break;
     case WA_RECOVER_FROM: offer_kept_again(arg); break;
     case WA_NEXT_TAB:
@@ -33406,7 +33954,7 @@ static void warn_action(int row, int k)
         g_page_stale[TAB_NEXT] = 1;
         show_tab(TAB_NEXT);
         break;
-    case WA_CHECK: enqueue_check(arg); break;
+    case WA_CHECK: check_drive(arg); break;
     case WA_RELOCATE: cmd_relocate_one(arg); break;
     case WA_RISK: cmd_risk(); break;
     case WA_LOCAL: select_media_row(arg, 0); break;
@@ -33965,6 +34513,42 @@ static int eject_offer(int64_t id, wchar_t *name, size_t cap)
     return ok && name[0];
 }
 
+/* Windows lets go of a drive: 1 done (or unplugged already), -1 it would
+ * not, 0 it cannot be asked to (a disk inside the computer, a network
+ * folder, or the disk the open database is on). */
+static int eject_drive(const drive_snap *d)
+{
+    if (!d) return 0;
+    if (!d->root[0] || (!d->connected && !hit_here(d))) return 1;
+    int done = 0, tried = 0;
+    wchar_t *root = widen(d->root);
+    DEVINST dev = root ? eject_device(root) : 0;
+    free(root);
+    HMODULE cm = dev ? LoadLibraryExW(L"cfgmgr32.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32) : NULL;
+    cm_eject_fn eject = cm ? (cm_eject_fn)(void *)GetProcAddress(cm, "CM_Request_Device_EjectW") : NULL;
+    if (eject) {
+        HCURSOR old = SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
+        /* Windows may still be writing out what it holds for the
+         * drive: a refusal is tried again, a few times. */
+        for (int i = 0; i < 3 && !done; i++) {
+            PNP_VETO_TYPE veto = PNP_VetoTypeUnknown;
+            wchar_t why[MAX_PATH] = L"";
+            CONFIGRET r = eject(dev, &veto, why, MAX_PATH, 0);
+            tried = 1;
+            done = r == CR_SUCCESS && veto == PNP_VetoTypeUnknown;
+            if (!done) {
+                char *w8 = narrow(why);
+                bd_applog("Windows did not eject the drive (result %lu, veto %d, %s)", (unsigned long)r, (int)veto, w8 ? w8 : "");
+                free(w8);
+                if (i < 2) Sleep(700);
+            }
+        }
+        SetCursor(old);
+    }
+    if (cm) FreeLibrary(cm);
+    return done ? 1 : tried ? -1 : 0;
+}
+
 /* "Eject X" was pressed: Windows lets go of the drive, or says it cannot. */
 static void eject_drive_ui(int k)
 {
@@ -33974,38 +34558,9 @@ static void eject_drive_ui(int k)
     const drive_snap *d = find_drive(&dl, id);
     wchar_t name[600], msg[1600];
     drive_name(d ? d->label : "the drive", d ? d->location : "", name, 600);
-    int done = 0, tried = 0;
-    if (d && d->connected && d->root[0]) {
-        wchar_t *root = widen(d->root);
-        DEVINST dev = root ? eject_device(root) : 0;
-        free(root);
-        HMODULE cm = dev ? LoadLibraryExW(L"cfgmgr32.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32) : NULL;
-        cm_eject_fn eject = cm ? (cm_eject_fn)(void *)GetProcAddress(cm, "CM_Request_Device_EjectW") : NULL;
-        if (eject) {
-            HCURSOR old = SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
-            /* Windows may still be writing out what it holds for the
-             * drive: a refusal is tried again, a few times. */
-            for (int i = 0; i < 3 && !done; i++) {
-                PNP_VETO_TYPE veto = PNP_VetoTypeUnknown;
-                wchar_t why[MAX_PATH] = L"";
-                CONFIGRET r = eject(dev, &veto, why, MAX_PATH, 0);
-                tried = 1;
-                done = r == CR_SUCCESS && veto == PNP_VetoTypeUnknown;
-                if (!done) {
-                    char *w8 = narrow(why);
-                    bd_applog("Windows did not eject the drive (result %lu, veto %d, %s)", (unsigned long)r, (int)veto, w8 ? w8 : "");
-                    free(w8);
-                    if (i < 2) Sleep(700);
-                }
-            }
-            SetCursor(old);
-        }
-        if (cm) FreeLibrary(cm);
-    } else if (d && !d->connected) {
-        done = 1; /* unplugged already */
-    }
+    int went = eject_drive(d);
     free(dl.items);
-    if (done) {
+    if (went > 0) {
         g_jp_act[k] = JA_NONE;
         SetWindowTextW(g_jp_btn[k], L"");
         swprintf(g_jp_title, 600, T(L"It is safe to unplug %ls now"), name);
@@ -34013,7 +34568,7 @@ static void eject_drive_ui(int k)
         layout();
         return;
     }
-    if (tried)
+    if (went < 0)
         swprintf(msg, 1600, T(L"Windows did not eject %ls: a program or window still uses it, such as a File Explorer window open on "
                               L"it. Close it and press Eject again. Do not unplug the drive until it is ejected."),
                  name);
@@ -34022,6 +34577,153 @@ static void eject_drive_ui(int k)
                               L"you unplug it."),
                  name);
     MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
+}
+
+/* ---- Files hit by ransomware: unplug, clean, then check and restore ------- */
+
+/* A task dialog with command links and Close; the button pressed. */
+static int ask_links(const wchar_t *head, const wchar_t *text, TASKDIALOG_BUTTON *b, int n, int first)
+{
+    TASKDIALOGCONFIG tc;
+    memset(&tc, 0, sizeof(tc));
+    tc.cbSize = sizeof(tc);
+    tc.hwndParent = g_main;
+    tc.hInstance = g_inst;
+    tc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW;
+    tc.dwCommonButtons = TDCBF_CLOSE_BUTTON;
+    tc.pszWindowTitle = APP_NAME;
+    tc.pszMainIcon = TD_WARNING_ICON;
+    tc.pszMainInstruction = head;
+    tc.pszContent = text;
+    tc.cButtons = (UINT)n;
+    tc.pButtons = b;
+    tc.nDefaultButton = first;
+    int pressed = IDCLOSE;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return IDCLOSE;
+    return pressed;
+}
+
+/* The person says whether this PC is clean: 1 it is, and remembered until
+ * something else looks hit. */
+static int clean_ask(void)
+{
+    if (!g_cat) return 0;
+    TASKDIALOG_BUTTON b[2] = {
+        {4501, T(L"Not yet\nThe backup drives stay unplugged until it is.")},
+        {4502, T(L"This PC is clean, or it was not ransomware\nBRODALF goes on with your drives.")},
+    };
+    if (ask_links(T(L"Is this PC clean?"),
+                  T(L"What encrypted the files may still run on this PC, and it encrypts every drive it finds. Before you say yes:\n\n"
+                    L"1. Leave every backup drive unplugged, and take this PC off the network.\n\n"
+                    L"2. Have Windows Security look for it: Virus & threat protection, Scan options, the offline scan. To be sure, install "
+                    L"Windows again.\n\n"
+                    L"3. Then plug in one backup drive at a time."),
+                  b, 2, 4501) != 4502)
+        return 0;
+    if (bd_ransom_clean(g_cat) != BD_OK) {
+        wchar_t *e = engine_words(g_cat);
+        MessageBoxW(g_main, e ? e : T(L"BRODALF could not save that in the database."), APP_NAME, MB_ICONWARNING);
+        free(e);
+        return 0;
+    }
+    if (g_figs) {
+        g_figs->ransom.unsaid = 0;
+        g_figs->ransom.clean = 1;
+        g_figs_gen++;
+    }
+    log_append(T(L"You said that this PC is clean: BRODALF goes on with your backup drives."));
+    ui_save();
+    update_drives_label();
+    return 1;
+}
+
+/* What was seen, in a sentence. */
+static void alarm_what(wchar_t *out, size_t cap)
+{
+    const figures *f = g_figs;
+    out[0] = 0;
+    for (int i = 0; f && i < f->n_missing && i < 4; i++)
+        if (bd_root_replaced(f->missing_gone[i], f->missing_new[i])) {
+            swprintf(out, cap, T(L"%lld files of %ls are gone, and %lld files BRODALF does not know are in their place: ransomware that encrypts "
+                                 L"files and renames them looks like that."),
+                     (long long)f->missing_gone[i], f->missing_name[i], (long long)f->missing_new[i]);
+            return;
+        }
+    for (int i = 0; f && i < f->dl.n; i++)
+        if (f->dl.items[i].hit || f->dl.items[i].id == f->ransom.media_id) {
+            wchar_t *w = widen(f->dl.items[i].label);
+            swprintf(out, cap, T(L"%ls looks hit by ransomware: other files or contents are where its copies were."), w ? w : L"");
+            free(w);
+            return;
+        }
+}
+
+/* Before a backup drive is used: 1 to go on. */
+static int clean_first(void) { return !pc_unclean() || clean_ask(); }
+
+/* Every backup drive plugged in is let go of, and what to do by hand is
+ * said for each; then what comes next. */
+static void unplug_drives_ui(void)
+{
+    if (!g_cat || !g_figs) return;
+    wtext t = {NULL, 0, 0};
+    int n = 0, by_hand = 0;
+    for (int i = 0; i < g_figs->dl.n; i++) {
+        const drive_snap *d = &g_figs->dl.items[i];
+        if ((!d->connected && !hit_here(d)) || g_figs->d[i].built_in) continue;
+        wchar_t name[600], *root = widen(d->root), top[4] = L"";
+        drive_name(d->label, d->location, name, 600);
+        if (root && root[0] && root[1] == L':') swprintf(top, 4, L"%lc:\\", root[0]);
+        int net = root && (root[0] == L'\\' || (top[0] && GetDriveTypeW(top) == DRIVE_REMOTE));
+        int db = root && !net && g_cat_path[0] && disk_number_of(root) >= 0 && disk_number_of(root) == disk_number_of(g_cat_path);
+        int went = net || db ? 0 : eject_drive(d);
+        free(root);
+        wadd(&t, went > 0 ? T(L"%ls: Windows let go of it. Pull it out now.\n")
+                 : net    ? T(L"%ls: it is on the network. Take this PC off the network now.\n")
+                 : db     ? T(L"%ls: the open database is on it. Close BRODALF, then pull it out.\n")
+                 : went < 0 ? T(L"%ls: a program still uses it. BRODALF writes nothing to it: pull it out now all the same.\n")
+                            : T(L"%ls: pull it out now. If it is built into this PC, switch the PC off and take the drive out.\n"),
+             name);
+        by_hand += went <= 0;
+        n++;
+    }
+    if (n) log_append(T(L"The backup drives are to be unplugged now."));
+    wadd(&t, L"\n%ls", T(L"Then clean this PC, and plug no backup drive into it before that. Once it is clean, press the button at the top "
+                         L"of the window: BRODALF then checks the drives and restores your files."));
+    TASKDIALOG_BUTTON b[1] = {{4502, T(L"This PC is clean, or it was not ransomware...")}};
+    if (ask_links(by_hand || !n ? T(L"Unplug the backup drives now") : T(L"Pull the backup drives out now"), t.p ? t.p : L"", b, 1, IDCLOSE) == 4502)
+        clean_ask();
+    free(t.p);
+    if (!g_busy) enqueue(new_job(JOB_DRIVES)); /* those that are gone */
+}
+
+/* The alarm in a message: as a drive is plugged in, or a scan found it. what
+ * was seen; root: the backup root it was seen in, 0 none. 1 when the person
+ * wants the other choices for that root. */
+static int alarm_ui(const wchar_t *head, const wchar_t *what, int64_t root)
+{
+    wchar_t text[2400], unplug[300];
+    TASKDIALOG_BUTTON b[3];
+    int n = 0;
+    swprintf(text, COUNT_OF(text), L"%ls\n\n%ls", what,
+             T(L"What did that may still run on this PC, and it encrypts every drive it finds. If it was not you, do this, in this order:\n\n"
+               L"1. Unplug every backup drive now.\n"
+               L"2. Clean this PC.\n"
+               L"3. Plug in one drive at a time: BRODALF checks it, and restores your files."));
+    if (unplug_button(unplug, COUNT_OF(unplug))) {
+        b[n].nButtonID = 4503;
+        b[n++].pszButtonText = unplug;
+    }
+    b[n].nButtonID = 4502;
+    b[n++].pszButtonText = T(L"This PC is clean, or it was not ransomware...");
+    if (root) {
+        b[n].nButtonID = 4504;
+        b[n++].pszButtonText = T(L"I did this myself: say where the files are, or that they were deleted...");
+    }
+    int r = ask_links(head, text, b, n, b[0].nButtonID);
+    if (r == 4503) unplug_drives_ui();
+    else if (r == 4502) clean_ask();
+    return r == 4504;
 }
 
 /* The job panel's buttons that name a drive, as the drive stands now:
@@ -34449,9 +35151,11 @@ static void header_next(void)
     case NEXT_CHECK: check_drive(g_next_id); break;
     case NEXT_SETTINGS: cmd_settings(); break;
     case NEXT_BEHIND: ask_behind(); break;
-    case NEXT_CHANGED:
-        if (show_changed(g_next_id)) back_up_changes(g_next_id);
-        break;
+    case NEXT_CHANGED: review_changed(g_next_id); break;
+    case NEXT_UNPLUG: unplug_drives_ui(); break;
+    case NEXT_CLEAN: clean_ask(); break;
+    case NEXT_RESTORE_ROOT: restore_selection(1, g_next_id); break;
+    case NEXT_CONTINUE: cmd_restore(); break; /* which drives, then on */
     }
 }
 
@@ -34985,15 +35689,15 @@ static LRESULT files_custom_draw(NMLVCUSTOMDRAW *cd)
     case CDDS_ITEMPREPAINT: {
         HWND lv = cd->nmcd.hdr.hwndFrom;
         int pos = (int)cd->nmcd.dwItemSpec;
-        LPARAM idx = cd->nmcd.lItemlParam;
-        if (idx < 0 || idx >= g_file_n) return CDRF_DODEFAULT;
+        const node_ref *r = files_ref(pos);
+        if (!r) return CDRF_DODEFAULT;
         RECT row;
         if (!ListView_GetItemRect(lv, pos, &row, LVIR_BOUNDS)) return CDRF_SKIPDEFAULT;
         int sel = (ListView_GetItemState(lv, pos, LVIS_SELECTED) & LVIS_SELECTED) != 0, focus = GetFocus() == lv;
         files_paint_bg(cd->nmcd.hdc, row, sel, focus);
         int cw[FC_COUNT];
         for (int c = 0; c < FC_COUNT; c++) cw[c] = ListView_GetColumnWidth(lv, c);
-        files_paint_cells(cd->nmcd.hdc, row, g_file_refs[idx], cw, sel);
+        files_paint_cells(cd->nmcd.hdc, row, r, cw, sel);
         if ((ListView_GetItemState(lv, pos, LVIS_FOCUSED) & LVIS_FOCUSED) && focus && !sel &&
             !(SendMessageW(lv, WM_QUERYUISTATE, 0, 0) & UISF_HIDEFOCUS)) {
             RECT fr = row;
@@ -35391,8 +36095,9 @@ static void create_children(HWND hwnd)
 
     /* What is in the folder selected in the tree, as Explorer's details view. */
     g_files = CreateWindowExW(WS_EX_CLIENTEDGE, WC_LISTVIEWW, L"",
-                              WS_CHILD | WS_VISIBLE | WS_TABSTOP | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS, 0, 0, 10, 10,
+                              WS_CHILD | WS_VISIBLE | WS_TABSTOP | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_OWNERDATA, 0, 0, 10, 10,
                               g_page[TAB_DB], (HMENU)ID_FILES, g_inst, NULL);
+    SendMessageW(g_files, LVM_SETCALLBACKMASK, LVIS_CUT, 0);
     SendMessageW(g_files, WM_SETFONT, (WPARAM)g_font, TRUE);
     ListView_SetExtendedListViewStyle(g_files, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_INFOTIP);
     SetWindowSubclass(g_files, files_proc, 7, 0);
@@ -35434,6 +36139,7 @@ static void create_children(HWND hwnd)
         static const int widths[] = {150, 130, 120, 110, 70, 320};
         lv_columns(g_results, cols, widths, 6);
     }
+    SetWindowPos(g_results, g_search, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); /* Tab from the box goes to them */
 
     /* What is selected, as a form: a label and its value on each row. */
     g_detail = CreateWindowExW(WS_EX_CLIENTEDGE, WC_LISTVIEWW, L"",
@@ -36261,6 +36967,8 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         if (nh->idFrom == ID_FILES && nh->hwndFrom == g_files) {
             switch (nh->code) {
             case NM_CUSTOMDRAW: return files_custom_draw((NMLVCUSTOMDRAW *)lp);
+            case LVN_GETDISPINFOW: files_dispinfo(&((NMLVDISPINFOW *)lp)->item); return 0;
+            case LVN_ODFINDITEMW: return files_find((const NMLVFINDITEMW *)lp);
             case LVN_ITEMCHANGED: {
                 NMLISTVIEW *lv = (NMLISTVIEW *)lp;
                 if (!g_files_filling && (lv->uChanged & LVIF_STATE) && ((lv->uNewState ^ lv->uOldState) & LVIS_SELECTED) && !g_filesel_posted) {
@@ -36301,17 +37009,18 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 if (!tip->pszText || tip->cchTextMax <= 0) return 0;
                 /* A cell cut short shows its whole text first (UX review 0.20.0, 7). */
                 int cut = lv_cut_cell_tip(tip);
-                if (cut == FC_NAME + 1 && r && r->tip) { /* the tooltip starts with the name anyway */
+                const wchar_t *whole = row_tip(r);
+                if (cut == FC_NAME + 1 && whole) { /* the tooltip starts with the name anyway */
                     cut = 0;
                     tip->pszText[0] = 0;
                 }
-                if (r && r->tip) {
+                if (whole) {
                     size_t len = wcslen(tip->pszText);
                     if (cut && len + 3 < (size_t)tip->cchTextMax) {
                         wcscpy(tip->pszText + len, L"\r\n\r\n");
                         len += 4;
                     }
-                    if (!cut || len + 4 < (size_t)tip->cchTextMax) lstrcpynW(tip->pszText + len, r->tip, tip->cchTextMax - (int)len);
+                    if (!cut || len + 4 < (size_t)tip->cchTextMax) lstrcpynW(tip->pszText + len, whole, tip->cchTextMax - (int)len);
                 }
                 return 0;
             }
@@ -36320,6 +37029,20 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         }
         if (nh->idFrom == ID_TREE) {
             if (nh->code == NM_CUSTOMDRAW) return tree_custom_draw((NMTVCUSTOMDRAW *)lp);
+            if (nh->code == NM_CLICK && GetWindowTextLengthW(g_search) > 0) {
+                /* The folder selected already, clicked under the results. */
+                TVHITTESTINFO ht;
+                memset(&ht, 0, sizeof(ht));
+                GetCursorPos(&ht.pt);
+                ScreenToClient(g_tree, &ht.pt);
+                HTREEITEM on = TreeView_HitTest(g_tree, &ht);
+                if (on && (ht.flags & (TVHT_ONITEM | TVHT_ONITEMRIGHT)) && on == TreeView_GetSelection(g_tree)) {
+                    leave_search();
+                    files_select_pos(-1);
+                    if (!g_busy) show_detail();
+                }
+                return 0;
+            }
             if (nh->code == NM_SETFOCUS && g_files_active) {
                 g_files_active = 0; /* the folder's details again */
                 if (!g_busy) show_detail();
@@ -36339,6 +37062,8 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             if (nh->code == TVN_SELCHANGEDW) {
                 PostMessageW(hwnd, WM_APP_TREE_X, 0, 0);
                 if (g_tree_building) return 0; /* rebuild_tree fills the list itself */
+                /* Picked in the tree, not by a result: the folder shows, not the results. */
+                if (((NMTREEVIEWW *)lp)->action != TVC_UNKNOWN) leave_search();
                 fill_files((node_ref *)((NMTREEVIEWW *)lp)->itemNew.lParam, 0);
                 if (!g_busy) show_detail();
                 g_page_stale[TAB_RESTORE] = 1;
@@ -36354,7 +37079,8 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             if (nh->code == TVN_GETINFOTIPW) {
                 NMTVGETINFOTIPW *tip = (NMTVGETINFOTIPW *)lp;
                 node_ref *r = (node_ref *)tip->lParam;
-                if (r && r->tip && tip->pszText && tip->cchTextMax > 0) lstrcpynW(tip->pszText, r->tip, tip->cchTextMax);
+                const wchar_t *whole = row_tip(r);
+                if (whole && tip->pszText && tip->cchTextMax > 0) lstrcpynW(tip->pszText, whole, tip->cchTextMax);
                 return 0;
             }
         }
@@ -37101,6 +37827,7 @@ static void database_opened(const wchar_t *path, int created, int recovered)
             g_pending.dest = was.dest;
             g_pending.ro = was.opts;
             g_pending.offer_root = was.offer_root;
+            pending_note_own();
         }
     }
     update_drives_label();

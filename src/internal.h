@@ -364,6 +364,11 @@ void bd_media_look_connected(bd_catalog *cat, int64_t media_id, const char *root
  * replaced as ransomware does; none of them left. */
 void bd_media_find_copies(bd_catalog *cat, int64_t media_id, const char *root, bd_copies_found *out);
 int bd_looks_replaced(const bd_copies_found *f);
+/* A drive (0: a backup root's folder) was just found to hold other files, as
+ * ransomware leaves it: this PC is no longer said to be clean. */
+void bd_ransom_raise(bd_catalog *cat, int64_t media_id);
+void bd_ransom_new_change(bd_catalog *cat); /* many files changed at once: nobody said since that this PC is clean */
+int bd_roots_replaced(bd_catalog *cat); /* the backup roots in use that are held so */
 int bd_none_left(const bd_copies_found *f);
 /* rel is there, of the size it was written with; dir ends in a slash. */
 int bd_copy_there(const char *dir, const char *rel, int64_t stored_size);
@@ -922,6 +927,10 @@ int64_t bd_media_free_now(bd_catalog *cat, int64_t media_id, int *current);
  * Kept in the catalog so a backup in a later session leaves the root out
  * too. */
 void bd_root_held_note(bd_catalog *cat, int64_t source_id, int64_t files_gone, int64_t files_new);
+int64_t bd_root_held(bd_catalog *cat, int64_t source_id, int64_t *files_new); /* what was noted; 0 it is not held */
+/* A restore of the whole root into its own folder waits for another drive:
+ * the files not there yet are not deleted ones. */
+int bd_restore_unfinished(bd_catalog *cat, int64_t source_id, const char *root);
 /* The scan held a root pointed with root-move where its files are not as
  * they were: lines_away > 0, that many lines of its skip list cannot
  * follow them (settings key held_move.<id>); 0, the hold ended (critique

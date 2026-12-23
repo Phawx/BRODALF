@@ -2291,6 +2291,32 @@ static void root_out_note(bd_catalog *cat, const char *prefix, int64_t source_id
     bd_setting_del(cat, key);
 }
 
+static int64_t root_out_noted(bd_catalog *cat, const char *what, int64_t source_id)
+{
+    char key[48], v[32];
+    snprintf(key, sizeof(key), "%s.%lld", what, (long long)source_id);
+    return bd_setting_get(cat, key, v, sizeof(v)) ? strtoll(v, NULL, 10) : 0;
+}
+
+int64_t bd_root_held(bd_catalog *cat, int64_t source_id, int64_t *files_new)
+{
+    *files_new = root_out_noted(cat, "held_new", source_id);
+    return root_out_noted(cat, "held_root", source_id);
+}
+
+int bd_roots_replaced(bd_catalog *cat)
+{
+    sqlite3_stmt *q;
+    int n = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT id FROM sources WHERE active<>0", -1, &q, NULL) != SQLITE_OK) return 0;
+    while (bd_row(cat, q)) {
+        int64_t id = sqlite3_column_int64(q, 0);
+        n += bd_root_replaced(root_out_noted(cat, "held_root", id), root_out_noted(cat, "held_new", id));
+    }
+    sqlite3_finalize(q);
+    return n;
+}
+
 void bd_root_held_note(bd_catalog *cat, int64_t source_id, int64_t files_gone, int64_t files_new)
 {
     root_out_note(cat, "held_root", source_id, files_gone);
@@ -4724,6 +4750,7 @@ static int alarm_raise(bd_catalog *cat, int64_t source_id, int64_t first)
     sqlite3_bind_int64(q, 4, id);
     int rc = sqlite3_step(q);
     sqlite3_finalize(q);
+    if (!id) bd_ransom_new_change(cat);
     return rc == SQLITE_DONE ? alarms_changed(cat, first) : -1;
 }
 
@@ -9236,6 +9263,23 @@ bd_status bd_restore_pending_clear(bd_catalog *cat)
     bd_exec(cat, "DELETE FROM restore_pending");
     bd_restore_checked_clear(cat);
     return BD_OK;
+}
+
+int bd_restore_unfinished(bd_catalog *cat, int64_t source_id, const char *root)
+{
+    bd_restore_pending p;
+    char err[sizeof(cat->err)];
+    memcpy(err, cat->err, sizeof(err)); /* none waiting is no failure of the caller's */
+    if (bd_restore_pending_get(cat, &p) != BD_OK) {
+        memcpy(cat->err, err, sizeof(err));
+        return 0;
+    }
+    size_t a = strlen(p.dest), b = strlen(root);
+    while (a > 1 && (p.dest[a - 1] == '/' || p.dest[a - 1] == '\\')) a--;
+    while (b > 1 && (root[b - 1] == '/' || root[b - 1] == '\\')) b--;
+    int is = p.source_id == source_id && !*p.rel_prefix && a == b && memcmp(p.dest, root, a) == 0;
+    bd_restore_pending_free(&p);
+    return is;
 }
 
 /* ---- Where a restore goes ---------------------------------------------- */

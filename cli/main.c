@@ -6543,7 +6543,8 @@ static int mass_warning(bd_catalog *cat)
     g_mass_said = 1;
     printf("WARNING: %lld of the %lld files your drives hold have different contents now or are gone from\n"
            "their folder, all since their last backup. That is what ransomware encrypting your files looks\n"
-           "like. If you did not expect it, do not back up: look at them with\n"
+           "like. If you did not do this, unplug your backup drives now, and plug one in only once this PC is\n"
+           "clean. Do not back up; look at them with\n"
            "  brodalf-cli changed %s\n",
            (long long)held_changed, (long long)held, CATT("<database>"));
     mass_change_hint(held_changed, held_deleted);
@@ -6698,13 +6699,15 @@ static void print_preview(bd_catalog *cat, const char *label, const bd_backup_pr
         if (p->held_everywhere)
             printf("WARNING: %lld of the %lld files your drives hold have different contents now or are gone from\n"
                    "their folder, and this drive holds too few of them to tell. That is what ransomware encrypting\n"
-                   "your files looks like. If you did not expect it, do not back up. Look at them with\n"
+                   "your files looks like. If you did not do this, unplug your backup drives now, and plug one in\n"
+                   "only once this PC is clean. Do not back up; look at them with\n"
                    "  brodalf-cli changed %s\n",
                    (long long)p->held_changed, (long long)p->files_held, CATT("<database>"));
         else
             printf("WARNING: %lld of the %lld files this drive holds have different contents now or are gone from\n"
-                   "their folder. That is what ransomware encrypting your files looks like. If you did not expect\n"
-                   "it, do not back up. Look at them with\n"
+                   "their folder. That is what ransomware encrypting your files looks like. If you did not do this,\n"
+                   "unplug your backup drives now, and plug one in only once this PC is clean. Do not back up; look\n"
+                   "at them with\n"
                    "  brodalf-cli changed %s \"%s\"\n",
                    (long long)p->held_changed, (long long)p->files_held, CATT("<database>"), name);
         mass_change_hint(p->held_changed, p->held_deleted);
@@ -7656,8 +7659,9 @@ static int print_held_root(void *ctx, const bd_root_left_out *r)
         /* What ransomware that renames looks like: restoring first. */
         printf("backup root %s (%s): %lld of its files are gone from the folder there, and %lld files the\n"
                "catalog does not know are there instead. That can mean ransomware encrypted your files and renamed them.\n"
-               "It is left out of backups, and its copies are as they were. If you did not do this, do not trust the\n"
-               "files there: restore this backup root from a drive into another folder:\n"
+               "It is left out of backups. If you did not do this, unplug your backup drives now, and plug one in only\n"
+               "once this PC is clean: what encrypted the files may still run, and encrypts every drive it finds. Then\n"
+               "restore this backup root into another folder, as the files there are not to be trusted:\n"
                "  brodalf-cli restore %s <folder to restore to> --root %s\n"
                "If they really were deleted:  brodalf-cli scan %s --gone %s\n"
                "If it is somewhere else now:  brodalf-cli root-move %s %s <its folder now>\n",
@@ -8073,7 +8077,8 @@ static int say_restore_hit(bd_catalog *cat, int64_t source_id, const char *rel, 
     if (ro->changed_only || ro->with_deleted || ro->deleted_only || ro->before_ms || bd_restore_hit_get(cat, source_id, rel, &h) != BD_OK || !h.gone) return 0;
     if (g_json) return 1;
     printf(CATF("%s gone from %s since the last backup, in a change of many files at once: that is what\n"
-                "ransomware encrypting files looks like. Your drives hold %s. A restore of the folders as they are\n"
+                "ransomware encrypting files looks like. If it was that, unplug your backup drives now, and restore\n"
+                "only once this PC is clean. Your drives hold %s. A restore of the folders as they are\n"
                 "now leaves %s out: get %s back as %s with\n"
                 "  brodalf-cli restore <database> <folder to restore to> --changed\n"),
            count_of(h.gone, "file is", "files are"), h.gone == 1 ? "its folder" : "their folders", h.gone == 1 ? "it" : "them",

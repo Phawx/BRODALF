@@ -605,6 +605,53 @@ int bd_media_hit(bd_catalog *cat, int64_t media_id)
     return cat && cat->db && bd_drive_stands(cat, media_id, BD_STAND_HIT);
 }
 
+/* ---- Is this PC clean? ---------------------------------------------------- */
+
+/* settings "ransom": the drive found hit last (0: a backup root); "clean"
+ * once the person said so, "clean before" when many files changed at once
+ * since then. */
+static int said_clean(const char *v) { return strncmp(v, "clean", 5) == 0; }
+
+void bd_ransom_raise(bd_catalog *cat, int64_t media_id)
+{
+    char v[32];
+    if (!media_id && bd_setting_get(cat, "ransom", v, sizeof(v)) && !said_clean(v)) return; /* raised already */
+    snprintf(v, sizeof(v), "%lld", (long long)media_id);
+    bd_setting_set(cat, "ransom", v);
+}
+
+void bd_ransom_new_change(bd_catalog *cat)
+{
+    char v[32];
+    if (bd_setting_get(cat, "ransom", v, sizeof(v)) && strcmp(v, "clean") == 0) bd_setting_set(cat, "ransom", "clean before");
+}
+
+bd_status bd_ransom_get(bd_catalog *cat, bd_ransom_info *out)
+{
+    memset(out, 0, sizeof(*out));
+    if (!cat || !cat->db) return BD_ERR_INVALID;
+    int64_t reads = cat->reads_failed;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "SELECT id, drive_hit(standing) FROM media WHERE retired_ms IS NULL", -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "look for drives hit by ransomware");
+    char v[32] = "";
+    int64_t last = bd_setting_get(cat, "ransom", v, sizeof(v)) && !said_clean(v) ? strtoll(v, NULL, 10) : 0;
+    while (bd_row(cat, q)) {
+        out->drives += sqlite3_column_int(q, 1) != 0;
+        if (last && sqlite3_column_int64(q, 0) == last) out->media_id = last;
+    }
+    sqlite3_finalize(q);
+    out->roots = bd_roots_replaced(cat);
+    out->clean = strcmp(v, "clean") == 0;
+    out->unsaid = !said_clean(v) && (out->drives || out->roots > 0 || out->media_id);
+    return bd_rows_ok(cat, reads, BD_OK);
+}
+
+bd_status bd_ransom_clean(bd_catalog *cat)
+{
+    return bd_setting_set(cat, "ransom", "clean") == 0 ? BD_OK : bd_fail_db(cat, "remember that this PC is clean");
+}
+
 /* ---- A disk with BRODALF's folder and no ID file -------------------------- */
 
 typedef struct { int64_t id; int here, is, some, score; bd_copies_found f; } unnamed_try;

@@ -5545,6 +5545,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
     }
     /* Found: scanned as usual. The wait stays until the user ends it, for
      * the next time the disk is unplugged. */
+    int64_t held_new = 0, held_gone = bd_root_held(cat, source_id, &held_new);
     if (!only) note_missing(cat, source_id, 0, 0, 0);
     if (!only) note_root_top(cat, source_id, root);
     bd_scan_stats before = *stats;
@@ -5815,12 +5816,22 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
     int64_t known = gone + seen - inserted;
     int64_t lost = gone - moved;
     int64_t kept = known - lost - changed;
-    if (s == BD_OK && lost > 0 && kept * 10 <= known && lost > changed && !take_accept_gone(cat, source_id)) {
+    int half = s == BD_OK && lost > 0 && bd_restore_unfinished(cat, source_id, root);
+    if (s == BD_OK && lost > 0 && (half || (kept * 10 <= known && lost > changed)) && !take_accept_gone(cat, source_id)) {
         bd_exec(cat, "ROLLBACK");
         *stats = before;
         stats->roots_missing++;
         stats->roots_emptied++;
+        if (half) {
+            note_missing(cat, source_id, 1, lost, 0);
+            bd_logf(log, log_ctx, "backup root %s: its restore is not finished, so its %lld files that are not back yet are left as they "
+                                  "were (nothing marked deleted). Plug in the drive that holds them and continue the restore",
+                    root, (long long)lost);
+            goto done;
+        }
         note_missing(cat, source_id, 1, lost, inserted);
+        /* Found so now, or more of its files than before. */
+        if (bd_root_replaced(lost, inserted) && (!bd_root_replaced(held_gone, held_new) || lost > held_gone)) bd_ransom_raise(cat, 0);
         /* Not "1 of the 1 files ... are not" (critique 0.25.0, 31). */
         if (known == 1 && lost == 1)
             bd_logf(log, log_ctx, "backup root %s is there, but the one file the catalog knows in it is not: left as it was "
@@ -5836,8 +5847,8 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
                     root, (long long)lost, (long long)known);
         if (bd_root_replaced(lost, inserted))
             bd_logf(log, log_ctx, "%lld files the catalog does not know are in %s instead: that can mean ransomware encrypted the "
-                                  "files and renamed them. If you did not do this, restore this backup root from a drive into "
-                                  "another folder; its copies are as they were",
+                                  "files and renamed them. If you did not do this, unplug your backup drives now, and plug one in "
+                                  "only once this PC is clean; then restore this backup root into another folder",
                     (long long)inserted, root);
         goto done;
     }

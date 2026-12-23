@@ -1,0 +1,36 @@
+import os,shutil,random,time,subprocess,re
+from lab import *
+r=random.Random(1); W=r"C:\s4"; os.makedirs(W); data=Drive("Daten","ntfs",900); D=data.root+"Dokumente"; F=data.root+"Fotos"; db=W+r"\f.brodalf"
+A=Drive("Klein","ntfs",900); B=Drive("Gross","ntfs",1600)
+def w(R,n,s):
+    os.makedirs(R,exist_ok=True)
+    with open(R+"\\"+n,"wb") as f: f.write(r.randbytes(s))
+def bad(ok,t): print(("ok   " if ok else "FAIL ")+t)
+for i in range(12): w(D,f"brief {i}.docx",5000+i); w(F,f"bild {i}.jpg",9000+i)
+cli("new",db,D,F); cli("scan",db); cli("drive",db,A.root,"Klein"); cli("drive",db,B.root,"Gross"); cli("backup",db,A.root); 
+w(D,"neu.docx",700); w(F,"neu.jpg",800); w(F+r"\Reise","tag1.jpg",900)
+cli("scan",db); cli("backup",db,B.root)
+B.unplug(); shutil.rmtree(D); shutil.rmtree(F); os.makedirs(D); os.makedirs(F)
+print("### restore, lower case path"); cli("restore",db,D.lower(),"--root","Dokumente"); cli("restore",db,F+"\\","--root","Fotos")
+c,o=cli("scan",db); bad(" 0 deleted" in o and "not brought up to date" in o,"scan")
+c,o=cli("need",db); bad(c==2 and "3 of 27" in o,"need"); cli("at-risk",db)
+app=App(db,wait=8); app.shot("window-waits"); print(app.texts()[:3000])
+try: app.button("Bring them"); time.sleep(3); app.shot("ask")
+except Exception as e: print("button:",e)
+app.close()
+c,o=cli("scan",db,quiet=True); bad(" 0 deleted" in o,"scan after the window")
+B.plug(); c,o=cli("restore",db,D,"--root","Dokumente"); bad(c==0 and "1 restored" in o,"Dokumente again")
+c,o=cli("restore",db,F,"--root","Fotos"); bad(c==0 and "2 restored" in o,"Fotos again")
+c,o=cli("scan",db); bad("not brought up" not in o and " 0 deleted" in o,"scan all back")
+print("### killed")
+for i in range(60): w(F,f"gross {i}.raw",6_000_000)
+cli("scan",db,quiet=True); cli("backup",db,B.root,quiet=True); shutil.rmtree(F); os.makedirs(F)
+p=subprocess.Popen([CLI,"restore",db,F,"--root","Fotos"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,stdin=subprocess.DEVNULL)
+t=time.time()+100
+while p.poll() is None and time.time()<t and not any(x.endswith(".raw") for x in os.listdir(F)): time.sleep(.002)
+p.kill(); p.wait(); left=75-sum(x.endswith((".raw",".jpg")) for _,_,n in os.walk(F) for x in n); print("not back:",left)
+c,o=cli("scan",db); bad(left>0 and " 0 deleted" in o and "ransom" not in o,"scan after kill")
+c,o=cli("restore",db,F,"--root","Fotos"); bad(c==0 and f"{left} restored" in o,"killed restore again")
+c,o=cli("scan",db); bad("not brought up" not in o and " 0 deleted" in o,"scan all back 2")
+os.remove(F+r"\bild 1.jpg"); c,o=cli("scan",db); bad(" 1 deleted" in o,"a deleted file is deleted")
+app=App(db,wait=6); app.shot("window-done"); app.close()

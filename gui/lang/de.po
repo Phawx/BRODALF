@@ -13132,9 +13132,9 @@ msgstr[0] "%lld gesicherte Datei ist nicht hier.\n"
 msgstr[1] "%lld gesicherte Dateien sind nicht hier.\n"
 
 msgid ""
-"They were backed up on another PC, or before the database was recovered or a backup root was pointed at another folder: BRODALF does not count them as changed or deleted by you."
+"They were backed up on another PC, or before the database was recovered or a backup root was pointed at another folder, or a restore has not brought them back yet: BRODALF does not count them as changed or deleted by you."
 msgstr ""
-"Sie wurden auf einem anderen PC gesichert, oder bevor die Datenbank zurückgeholt oder ein Quellordner auf einen anderen Ordner umgestellt wurde: BRODALF zählt sie nicht als von Ihnen geändert oder gelöscht."
+"Sie wurden auf einem anderen PC gesichert, oder bevor die Datenbank zurückgeholt oder ein Quellordner auf einen anderen Ordner umgestellt wurde, oder eine Wiederherstellung hat sie noch nicht zurückgebracht: BRODALF zählt sie nicht als von Ihnen geändert oder gelöscht."
 
 #, c-format
 msgid ""
@@ -13171,6 +13171,24 @@ msgstr[1] ""
 "\n"
 "\n"
 "Kein Laufwerk hat noch die letzten Versionen von %lld davon: Der nächste Scan nimmt sie, wie sie hier sind."
+
+#, c-format
+msgid ""
+"\n"
+"\n"
+"No drive has the last version of %lld of them, but the restore brings an older one: run it again."
+msgid_plural ""
+"\n"
+"\n"
+"No drive has the last versions of %lld of them, but the restore brings older ones: run it again."
+msgstr[0] ""
+"\n"
+"\n"
+"Kein Laufwerk hat die letzte Version von %lld davon, aber die Wiederherstellung bringt eine ältere: Führen Sie sie noch einmal aus."
+msgstr[1] ""
+"\n"
+"\n"
+"Kein Laufwerk hat die letzten Versionen von %lld davon, aber die Wiederherstellung bringt ältere: Führen Sie sie noch einmal aus."
 
 #, c-format
 msgid ""

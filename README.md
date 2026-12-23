@@ -1206,7 +1206,11 @@ another are reported together.
 When the files live on several drives, BRODALF first shows which drives it
 needs, in order, with where each is kept, and restores what the plugged-in
 drives hold. Plug in the next drive and press **Continue the restore** for
-the rest. It does not wait for a drive marked lost or broken: files only on
+the rest. When the files go back into the backup root itself, those not back
+yet do not count as deleted, however the restore ended: the top of the window
+and `status`, `need` and `at-risk` say that they are not here yet, until the
+same restore brings them, or you say that they are right as they are
+(`catch-up --keep`). It does not wait for a drive marked lost or broken: files only on
 such a drive are counted apart.
 Each file is read back from the first good copy that checks out: a copy
 that does not is marked damaged and the next drive's copy is tried. When a

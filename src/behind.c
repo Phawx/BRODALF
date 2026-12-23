@@ -400,7 +400,8 @@ bd_status bd_behind_get(bd_catalog *cat, int64_t source_id, bd_behind *out)
     memset(out, 0, sizeof(*out));
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db, "SELECT COALESCE(SUM(u=" BD_STR(BD_UNREAD_OLDER_NO) "),0), COUNT(*), COALESCE(SUM(r),0), COALESCE(SUM(CASE WHEN r THEN size END),0)"
-                                    ", COALESCE(SUM(NOT h),0) FROM (SELECT n.unread AS u, v.size AS size, " READY " AS r, " HAS_COPY("v.id") " AS h" BEHIND_FROM ")", -1, &q, NULL) != SQLITE_OK)
+                                    ", COALESCE(SUM(NOT h AND NOT w),0), COALESCE(SUM(NOT h AND w),0) FROM (SELECT n.unread AS u, v.size AS size, " READY " AS r, " HAS_COPY("v.id") " AS h,"
+                                    " EXISTS(SELECT 1 FROM restore_waits rw WHERE rw.node_id=n.id) AS w" BEHIND_FROM ")", -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "count the files not brought up to date yet");
     sqlite3_bind_int64(q, 1, source_id);
     if (bd_row(cat, q)) {
@@ -409,6 +410,7 @@ bd_status bd_behind_get(bd_catalog *cat, int64_t source_id, bd_behind *out)
         out->ready = sqlite3_column_int64(q, 2);
         out->ready_bytes = sqlite3_column_int64(q, 3);
         out->lost = sqlite3_column_int64(q, 4);
+        out->only_older = sqlite3_column_int64(q, 5);
     }
     sqlite3_finalize(q);
     if (sqlite3_prepare_v2(cat->db, "SELECT COALESCE(SUM(d.kind=1),0), COALESCE(SUM(d.kind=2),0), COALESCE(SUM(d.kind=3),0), COALESCE(SUM(d.kind=1 AND " PARTED_READY "),0)" PARTED_FROM, -1, &q, NULL) != SQLITE_OK)

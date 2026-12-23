@@ -26839,8 +26839,8 @@ static void ask_behind(void)
         wcscat(text, part);
     }
     if (n) {
-        swprintf(part, 600, L"\n%ls", T(L"They were backed up on another PC, or before the database was recovered or a backup root was pointed at another folder: "
-                                        L"BRODALF does not count them as changed or deleted by you."));
+        swprintf(part, 600, L"\n%ls", T(L"They were backed up on another PC, or before the database was recovered or a backup root was pointed at another folder, "
+                                        L"or a restore has not brought them back yet: BRODALF does not count them as changed or deleted by you."));
         wcscat(text, part);
     }
     if (a.files && a.names[0]) {
@@ -26851,6 +26851,11 @@ static void ask_behind(void)
     if (b.lost) {
         swprintf(part, 600, TN(b.lost, L"\n\nNo drive has the last version of %lld of them any more: the next scan takes it as it is here.",
                                L"\n\nNo drive has the last versions of %lld of them any more: the next scan takes them as they are here."), (long long)b.lost);
+        wcscat(text, part);
+    }
+    if (b.only_older) {
+        swprintf(part, 600, TN(b.only_older, L"\n\nNo drive has the last version of %lld of them, but the restore brings an older one: run it again.",
+                               L"\n\nNo drive has the last versions of %lld of them, but the restore brings older ones: run it again."), (long long)b.only_older);
         wcscat(text, part);
     }
     if (b.both) {

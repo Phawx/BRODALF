@@ -214,9 +214,9 @@ many as are gone, is what ransomware that renames leaves
 (`bd_root_replaced`): the ransomware alarm is raised (see
 [Ransomware](#ransomware)), and the restore goes into another folder first.
 Its files are not changed ones: the mass change list and
-`restore --changed` name the root as not included. A root being restored to
-its own place whose restore still waits for a drive (`bd_restore_unfinished`)
-is held as well: the files not back yet are not marked deleted.
+`restore --changed` name the root as not included. Files a restore has yet to
+bring back do not count here, and are not marked deleted (see
+[Files behind their last backup](#files-behind-their-last-backup)).
 
 ## What a folder's listing says
 
@@ -1784,6 +1784,19 @@ What a stop left aside, or half written, the next run finishes. The setting
 stays until a whole scan, so what a scan cut short recorded as changed is taken
 back by the next one, and goes along when a root becomes part of a larger one. `bd_behind_keep` says that they
 are right as they are, and the next scan counts them as changed and deleted.
+
+A restore into a backup root's own folder (one root, all of them into the
+folder they are in, or some files of one) notes the files it was asked for in
+the table `restore_waits` and saves that before it writes the first one
+(`restore_waits_note`). When it ends, however it ends, `bd_waits_settle` looks
+where each belongs: one that is there waits no more, one that is not and that
+a drive has is marked `BD_UNREAD_MISSING`. After a restore that was killed the
+next scan does that first. The scan leaves those not here yet, and the folders
+they are in, as they are, and still finds every other file that was deleted. A
+file stops waiting when a scan, a restore or `bd_catch_up` finds or puts it
+there, or when the person says that it is gone (`bd_behind_keep`,
+`bd_source_accept_gone`). One whose last version no drive has, but an older
+one, waits too (`bd_behind.only_older`): only the restore brings that.
 
 What a person has to settle, and not BRODALF, is in the table `parted`: a file
 changed here from an older version than its last (`BD_PARTED_CONTENTS`, with the

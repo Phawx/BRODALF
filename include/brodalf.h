@@ -1764,7 +1764,8 @@ typedef enum {
  * After a database was recovered (bd_behind_begin), or a backup root was
  * pointed at another folder, the next scan takes a file that is an older
  * version of what was backed up last, or is not there, as not restored yet:
- * not as changed or deleted. The database goes on saying what was backed up
+ * not as changed or deleted. So are the files that a restore into the backup
+ * root itself was asked for and has not brought back. The database goes on saying what was backed up
  * last, a restore gives that, no backup copies the older one, and
  * bd_unseen counts them until the files are brought up to date, by
  * bd_catch_up or by hand, or are said to be right as they are. */
@@ -1773,6 +1774,7 @@ typedef struct {
     int64_t ready;        /* of both, those whose last version is on a drive plugged in now */
     int64_t ready_bytes;
     int64_t lost;         /* of both, those whose last version no drive has: the next scan takes them as they are */
+    int64_t only_older;   /* ... but a restore into the root was asked for them and brings an older version: not in lost */
     /* bd_list_parted: they stand as they are here, and backups take them. */
     int64_t both, both_ready; /* changed here and elsewhere; those whose other version is on a drive plugged in now */
     int64_t renamed, deleted;

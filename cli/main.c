@@ -5595,11 +5595,17 @@ static void say_behind(bd_catalog *cat, int64_t root, int limit, FILE *out)
         if (b.lost)
             fprintf(out, "no drive has a good copy of the last version of %s: the next scan takes %s as %s here\n", b.lost == n ? n == 1 ? "it" : "them" : count_of(b.lost, "of these", "of these"),
                     b.lost == 1 ? "it" : "them", b.lost == 1 ? "it is" : "they are");
+        if (b.only_older)
+            fprintf(out, "no drive has the last version of %s, but the restore brings an older one: run it again with the other drives\n",
+                    b.only_older == n ? n == 1 ? "it" : "them" : count_of(b.only_older, "of these", "of these"));
+        int64_t none = b.lost + b.only_older;
+        if (none < n)
+            fprintf(out, "bring %s up to date%s:  brodalf-cli catch-up %s\n",
+                    n == 1 ? "it" : none ? "the others" : "them", b.ready == n - none ? "" : b.ready ? " (for the rest plug in the other drives)" : ", with the drive that has the newer ones plugged in",
+                    CATT("<database>"));
         if (b.lost < n)
-            fprintf(out, "bring %s up to date%s:  brodalf-cli catch-up %s\n"
-                         "or, if %s right as %s here:  brodalf-cli catch-up %s --keep\n",
-                    n == 1 ? "it" : b.lost ? "the others" : "them", b.ready == n - b.lost ? "" : b.ready ? " (for the rest plug in the other drives)" : ", with the drive that has the newer ones plugged in",
-                    CATT("<database>"), n == 1 ? "it is" : "they are", n == 1 ? "it is" : "they are", CATT("<database>"));
+            fprintf(out, "%s if %s right as %s here:  brodalf-cli catch-up %s --keep\n", none < n ? "or," : "or", n == 1 ? "it is" : "they are",
+                    n == 1 ? "it is" : "they are", CATT("<database>"));
     }
     const struct { bd_parted_kind kind; int64_t n; } list[] = {{BD_PARTED_BOTH, b.both}, {BD_PARTED_RENAMED, b.renamed}, {BD_PARTED_GONE, b.deleted}};
     for (int i = 0; i < 3; i++) {
@@ -12387,7 +12393,7 @@ static int run(int argc, char **argv)
             int64_t failed = cs.files_failed + bs.files_failed;
             if (failed) printf("%s left as %s: the lines above say why\n", count_of(failed, "file was", "files were"), failed == 1 ? "it was" : "they were");
             if (b.older + b.missing + b.both + b.renamed + b.deleted) {
-                if (b.older + b.missing > b.lost) puts("still to do, once the drives named are plugged in:");
+                if (b.older + b.missing > b.lost + b.only_older) puts("still to do, once the drives named are plugged in:");
                 say_behind(cat, source_id, 20, stdout);
             }
         }

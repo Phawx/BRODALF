@@ -11282,7 +11282,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid ""
-"They were backed up on another PC, or before the database was recovered or a backup root was pointed at another folder: BRODALF does not count them as changed or deleted by you."
+"They were backed up on another PC, or before the database was recovered or a backup root was pointed at another folder, or a restore has not brought them back yet: BRODALF does not count them as changed or deleted by you."
 msgstr ""
 
 #, c-format
@@ -11306,6 +11306,18 @@ msgid_plural ""
 "\n"
 "\n"
 "No drive has the last versions of %lld of them any more: the next scan takes them as they are here."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"\n"
+"\n"
+"No drive has the last version of %lld of them, but the restore brings an older one: run it again."
+msgid_plural ""
+"\n"
+"\n"
+"No drive has the last versions of %lld of them, but the restore brings older ones: run it again."
 msgstr[0] ""
 msgstr[1] ""
 

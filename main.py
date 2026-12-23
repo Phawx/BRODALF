@@ -1,64 +1,78 @@
 from c1lib import *
-files(); DB=U/"Documents"/"family.brodalf"
-cli("new",DB,DOC,PIC,quiet=True); cli("scan",DB,quiet=True)
-R=Drive("Red",mb=1500); B=Drive("Blue",mb=1500)
-cli("drive",DB,R.root,"Red","--location","shelf"); cli("backup",DB,R.root,quiet=True); R.unplug(); OLD=tree(DOC)
-shift(20); (DOC/"thesis.docx").write_bytes(b"newer"*9000); mk(DOC/"2025"/"brand new.docx"); os.remove(DOC/"2023"/"Bericht über Ärger 02.docx"); (DOC/"2024"/"Bericht über Ärger 10.docx").rename(DOC/"2024"/"moved.docx")
-cli("scan",DB,quiet=True); cli("drive",DB,B.root,"Blue"); cli("backup",DB,B.root); B.unplug(); NEW=tree(DOC); NEWP=tree(PIC)
-shift(1)
-# PC is gone
-os.remove(DB); shutil.rmtree(DOC); shutil.rmtree(PIC); shutil.rmtree(U/"AppData"/"Local"/"BRODALF",ignore_errors=True); ps("Remove-Item -Recurse HKCU:\\Software\\BRODALF -ErrorAction SilentlyContinue")
+files(); SRC_D=tree(DOC); SRC_P=tree(PIC); P("files",len(SRC_D),len(SRC_P))
+DB=U/"Documents"/"family.brodalf"
 S={}
-def words(a):
-    t=""
-    for d in modal(a):
-        if isfile(d): continue
-        try: t+=" ".join(x.window_text() for x in a.uia(d).descendants() if x.element_info.control_type=="Text")
-        except Exception: pass
-    return t
-def walk(a,tag,prefs,n=10):
-    for i in range(n):
-        idle(a,quiet=3)
-        ms=modal(a)
-        if not ms: break
-        snap(a,f"{tag}-{i}",True)
-        fd=[d for d in ms if isfile(d)]
-        if fd:
-            title=fd[0].window_text()
-            if "database" in title: S["nd"]=S.get("nd",0)+1; filedlg(a,U/"Documents"/f"family{S['nd']}.brodalf")
-            else: filedlg(a,S["dest"][S.get("root","Work")])
-            continue
-        w=words(a)
-        if '"Family"' in w: S["root"]="Family"
-        elif '"Work"' in w: S["root"]="Work"
-        ts=[t for d in ms for c,t in bt(d)]
-        for x in prefs:
-            if any(t.startswith(x) for t in ts): ans(a,x,wait=2,must=False); break
-        else: P("no preferred button in",ts); break
-def recover(tag):
-    a=S['a']=App(None,wait=4); snap(a,tag+"-start",True); main(a)
-    if modal(a): a.keys("{ESC}")
-    it=[x for x in a.win.menu().items()[0].sub_menu().items() if "ecover" in x.text()][0]; a.win.post_message(0x111,it.item_id(),0); time.sleep(3)
-    walk(a,tag+"-rec",["Recover it","Recover","Restore it from","Back it up from here","OK","Close"]); snap(a,tag+"-rec-after",True); main(a); print(log(a)[-3000:])
-def wipe():
-    for p in(DOC,PIC): shutil.rmtree(p,ignore_errors=True)
-    for p in (U/"Documents").glob("family*"): p.unlink()
-    shutil.rmtree(U/"AppData"/"Local"/"BRODALF",ignore_errors=True); ps("Remove-Item -Recurse HKCU:\\Software\\BRODALF -ErrorAction SilentlyContinue")
 @step
-def careful():
-    wipe(); R.plug(); DOC.mkdir(parents=True); PIC.mkdir(parents=True); S["dest"]={"Work":DOC,"Family":PIC}
-    recover("care"); a=S['a']; cmp(OLD,tree(DOC),"docs from the older drive"); cmp(NEWP,tree(PIC),"pics")
+def start():
+    a=S['a']=App(None,wait=4); snap(a,"first-start",True); print(a.menus()); main(a)
+a=S['a']
 @step
-def workolder():
-    a=S['a']; P("person works on the older files"); (DOC/"2024"/"Bericht über Ärger 20.docx").write_bytes(b"edited on new pc"*4000); mk(DOC/"made on new pc.docx")
-    a.button("Scan now"); walk(a,"np-scan",["OK","Close"]); snap(a,"np-scan",True)
-    bs=[t for c,t in bt(a.win) if t.startswith("Back up to Red")]; P(bs); a.button(bs[0]); walk(a,"np-backup",["OK","Close","Not now"]); snap(a,"np-backed",True); main(a); covered(DOC,R.root,"red after work on new pc"); R.unplug(); time.sleep(4); print(cli("status",DB.parent/"family1.brodalf")[0])
+def newdb():
+    cmd(a,0) 
+    try: a.menu("File->New database...")
+    except Exception as e: print("menu",e); a.keys("^n")
+    time.sleep(1); snap(a,"newdb",True)
+    ans(a,"Add"); snap(a,"newdb-add",True); filedlg(a,DOC); snap(a,"newdb-added",True)
+    ans(a,"Add"); filedlg(a,PIC); snap(a,"newdb-added2",True)
 @step
-def newer():
-    a=S['a']; B.plug(); time.sleep(8); walk(a,"newer",["Recover from","Recover","Bring them","Yes","OK"]); snap(a,"newer-end",True); main(a); print(log(a)[-3500:])
+def newdb2():
+    for b in("Next","OK","Create","Continue"):
+        if ans(a,b,wait=2,must=False): break
+    snap(a,"save-as",True); filedlg(a,DB); snap(a,"after-save",True); idle(a); snap(a,"scanned",True); main(a); print(log(a))
 @step
-def upto0():
-    a=S['a']; R.plug(); time.sleep(8); snap(a,"red-again",True); main(a); print(log(a)[-1500:])
-    if modal(a): walk(a,"redagain",["Recover from","Bring them","OK"]); snap(a,"redagain-end"); main(a)
-    B.unplug(); time.sleep(5); B.plug(); time.sleep(8); snap(a,"blue-again",True); main(a); print(log(a)[-1500:]); cmp(NEW,tree(DOC),"docs after ping-pong"); a.close()
-for d in(R,B): d.delete()
+def red():
+    S['red']=Drive("Red WD",mb=1300); time.sleep(6); snap(a,"red-in",True)
+    ans(a,"Set it up"); snap(a,"red-name",True); ans(a,"OK"); snap(a,"red-next",True); 
+    ans(a,"Back up now",wait=5); time.sleep(1); snap(a,"red-backing"); idle(a); snap(a,"red-done",True); print(log(a)[-3000:]); main(a)
+    covered(DOC,S['red'].root,"red doc"); covered(PIC,S['red'].root,"red pic")
+@step
+def red2():
+    for i in range(4):
+        m=modal(a)
+        if not m: break
+        dump(a); 
+        for b in("OK","Not now","Close","Later","No"):
+            if ans(a,b,wait=1,must=False): break
+    snap(a,"red-after"); 
+@step
+def tabs():
+    for i in range(1,7):
+        a.win.set_focus(); a.keys(f"^{i}"); time.sleep(1); snap(a,f"tab{i}"); lnames(a)
+@step
+def blue():
+    S['red'].unplug(); time.sleep(5); snap(a,"red-out",True)
+    S['blue']=Drive("Blue",mb=1300); time.sleep(6); snap(a,"blue-in"); ans(a,"Set it up"); ans(a,"OK"); ans(a,"Back up now",wait=5); idle(a); snap(a,"blue-done",True); main(a)
+    covered(DOC,S['blue'].root,"blue doc"); covered(PIC,S['blue'].root,"blue pic")
+    for b in("Not now","OK","Close","Later"):
+        if modal(a): ans(a,b,wait=1,must=False)
+@step
+def day2():
+    shift(1); (DOC/"thesis.docx").write_bytes(b"v2"*40000); mk(DOC/"new note.txt"); os.rename(DOC/"2023"/"Bericht über Ärger 00.docx",DOC/"2023"/"renamed.docx"); os.remove(DOC/"2024"/"Bericht über Ärger 01.docx")
+    snap(a,"day2-before"); a.button("Scan now"); idle(a); snap(a,"day2-scanned",True)
+    for b in("OK","Close","Not now"): 
+        if modal(a): ans(a,b,wait=1,must=False)
+    snap(a,"day2-scanned2"); main(a); print(log(a)[-2500:])
+@step
+def menus():
+    print(a.menus())
+@step
+def settings():
+    a.menu("Tools->Settings..."); snap(a,"settings",True); ans(a,"Cancel")
+    a.menu("Help->What the file list shows"); snap(a,"legend"); ans(a,"OK",must=False,wait=2) or ans(a,"Close")
+    a.menu("Help->About BRODALF"); snap(a,"about",True); ans(a,"OK",must=False,wait=2) or ans(a,"Close")
+@step
+def sheet():
+    it=[x for x in a.win.menu().items()[0].sub_menu().items() if "sheet" in x.text()][0]; it.select(); time.sleep(1.5); snap(a,"sheet",True)
+    if modal(a):
+        try: filedlg(a,U/"Documents"/"sheet.html")
+        except Exception as e: print(e)
+    snap(a,"sheet2",True)
+@step
+def close():
+    for i in range(3):
+        if modal(a): ans(a,"OK",wait=1,must=False) or ans(a,"Close",wait=1,must=False) or ans(a,"Cancel",wait=1,must=False)
+    a.close(); S['blue'].unplug()
+    b=App(None,wait=5); snap(b,"second-start",True); 
+    ans(b,"Open",wait=2,must=False); idle(b); snap(b,"second-start2",True)
+for d in("red","blue"):
+    if d in S: S[d].delete()

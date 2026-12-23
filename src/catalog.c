@@ -1342,6 +1342,9 @@ bd_status bd_catalog_recovered(const char *path, const uint8_t *key)
     /* A copy on an encrypted drive is sealed also when the database it is of
      * was not: that is as the person had it. */
     if (key && bd_setting_get(cat, "encrypt_catalog", v, sizeof(v)) && strcmp(v, "0") == 0) s = bd_catalog_set_file_encrypted(cat, 0);
+    /* The jobs that ran as the copy was made, the making of it too, were not
+     * cut short. */
+    if (s == BD_OK && bd_exec(cat, "DELETE FROM jobs_open") != 0) s = bd_fail_db(cat, "forget the jobs that ran");
     /* No number of its own yet: it is the save it was copied from. */
     if (s == BD_OK && bd_line_new(cat, bd_catalog_revision(cat), "recovered") != 0) s = bd_fail_db(cat, "begin a new line of the database");
     cat->numbered = cat->changes;

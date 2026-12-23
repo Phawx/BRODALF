@@ -1527,6 +1527,18 @@ static int die_why(bd_catalog *cat, const char *what, const char *why)
      * its cause, as no fault in BRODALF, so no error report (critique
      * 0.23.0, U37, U38, U207). */
     int disk = cat ? bd_catalog_failed_on_disk(cat) : bd_open_failed_on_disk();
+    /* Damage met in the database: no fault in BRODALF either, and a copy on
+     * a drive is the way back. */
+    if (!disk && cat && bd_catalog_damaged(cat)) {
+        fail_kind("damaged");
+        g_read_failed = 1; /* said here */
+        fprintf(stderr, "brodalf: %s\n"
+                        "To start again from the newest copy, recover it to a new database file:\n"
+                        "  brodalf-cli recover <drive> <new database file>\n", bd_catalog_error(cat));
+        bd_applog("%s: %s", what, bd_catalog_error(cat));
+        close_cat(cat);
+        return 1;
+    }
     if (disk) {
         fail_kind(disk == ENODEV ? "not_available" : "refused");
         fprintf(stderr, "brodalf: %s: %s\n", what, why);

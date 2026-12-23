@@ -448,6 +448,9 @@ msgstr ""
 msgid "Could not change the passphrase of %ls: %ls"
 msgstr ""
 
+msgid "Something is encrypted with this passphrase."
+msgstr ""
+
 #, c-format
 msgid "Nothing was changed, as the database could not be written: %ls"
 msgstr ""

@@ -4727,6 +4727,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"%ls is another database now than the one that was open."), 0},
     {"cannot change the passphrase of %p: %e",
      N_(L"Could not change the passphrase of %ls: %ls"), 0},
+    {"something is encrypted with this passphrase", N_(L"Something is encrypted with this passphrase."), 0},
     {"nothing was changed, as the database could not be written: %e",
      N_(L"Nothing was changed, as the database could not be written: %ls"), 0},
     {"cannot change the encryption of %p: %e",
@@ -8940,6 +8941,13 @@ static void ui_log(void *ctx, const char *message)
  * issue. Nothing is sent anywhere. */
 static void report_error(HWND owner, const wchar_t *what)
 {
+    /* The database's disk went away, or its file is damaged: no fault in
+     * BRODALF, and there is something to do about it. */
+    if (g_cat && (bd_catalog_lost(g_cat) || bd_catalog_damaged(g_cat))) {
+        log_append(what);
+        PostMessageW(g_main, WM_APP_DB_LOST, 0, 0);
+        return;
+    }
     char *u = narrow(what);
     bd_applog("ERROR: %s", u ? u : "");
     char *path = bd_report_save(u);
@@ -36222,9 +36230,21 @@ static int damaged_database(const wchar_t *path, const wchar_t *why)
     return pressed;
 }
 
-/* The disk or share the database is on is not there: Try again first, and
- * recovering, which would go on from an older copy, last. */
-static int database_unplugged(const wchar_t *why)
+/* As soon as the file is there again, Try again is pressed for the person. */
+static HRESULT CALLBACK unplugged_cb(HWND h, UINT msg, WPARAM wp, LPARAM lp, LONG_PTR data)
+{
+    (void)lp;
+    if (msg == TDN_TIMER && wp >= 1000) {
+        const wchar_t *path = (const wchar_t *)data;
+        if (GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES) PostMessageW(h, TDM_CLICK_BUTTON, CHOICE_AGAIN, 0);
+        return S_FALSE; /* count from here again */
+    }
+    return S_OK;
+}
+
+/* The disk or share the database at path is on is not there: Try again
+ * first, and recovering, which would go on from an older copy, last. */
+static int database_unplugged(const wchar_t *path, const wchar_t *why)
 {
     TASKDIALOG_BUTTON b[3] = {
         {CHOICE_AGAIN, T(L"Try again\nOnce the disk is plugged in, or the share connected")},
@@ -36241,6 +36261,9 @@ static int database_unplugged(const wchar_t *why)
     tc.pszWindowTitle = APP_NAME;
     tc.pszMainIcon = TD_WARNING_ICON;
     tc.pszMainInstruction = T(L"The disk this database is on is not there");
+    tc.dwFlags |= TDF_CALLBACK_TIMER;
+    tc.pfCallback = unplugged_cb;
+    tc.lpCallbackData = (LONG_PTR)path;
     tc.pszContent = why;
     tc.cButtons = 3;
     tc.pButtons = b;
@@ -36295,7 +36318,7 @@ static int try_open(const wchar_t *path)
     }
     if (s != BD_OK && bd_open_failed_on_disk() == ENODEV) {
         wchar_t *why = core_line(bd_open_error());
-        int c = database_unplugged(why ? why : T(L"The database could not be opened."));
+        int c = database_unplugged(path, why ? why : T(L"The database could not be opened."));
         free(why);
         if (c == CHOICE_AGAIN) return try_open(path);
         if (c == CHOICE_RECOVER) return recover_database_ui();
@@ -36358,7 +36381,7 @@ static void database_trouble_ui(void)
         swprintf(text, COUNT_OF(text), T(L"%ls\n\nWhat was done before the disk went away is in the database file on it."), why ? why : L"");
         text[COUNT_OF(text) - 1] = 0;
         free(why);
-        int c = database_unplugged(text);
+        int c = database_unplugged(path, text);
         if (c == CHOICE_AGAIN) continue;
         close_database();
         g_ui_depth--;

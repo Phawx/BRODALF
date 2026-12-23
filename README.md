@@ -1635,7 +1635,7 @@ what is timed), 20,000 small files, three runs each, before and after:
 | `tests/test_core.c` | End-to-end test |
 | `tests/test_crypto.c` | Encryption test |
 | `tests/test_memory.c` | An encrypted database is never on the disk unencrypted |
-| `tests/test_pagefile.c`, `tests/r2_rE_db.py` | The database file cut, refused and damaged at every place; reading side by side, a full disk, copies and lines through the command line |
+| `tests/test_pagefile.c`, `tests/r2_rE_db.py`, `tests/r2_rE_open.c` | The database file cut, refused and damaged at every place; reading side by side, a full disk, copies and lines through the command line |
 | `tests/test_blake3.c` | Checksum test vectors |
 | `tests/test_gaps.c`, `tests/test_flow_*.c` | The gaps found in 0.11.0, and the flows walked in 0.15.0 |
 | `tests/test_still_missing.c`, `tests/test_read_back.c`, `tests/test_drive_content.c` | What the review of 0.15.0 found |

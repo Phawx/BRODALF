@@ -1,0 +1,2599 @@
+$ brodalf-cli new C:\lab\my.brodalf C:\lab\Docs
+will back up C:\lab\Docs
+created C:\lab\my.brodalf (database c6eec01c-e715-44f8-8c11-91bc39e5c139)
+scan it next:  brodalf-cli scan C:\lab\my.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\lab\my.brodalf
+  scanning C:\lab\Docs
+scanned 1000 files in 21 folders: 1000 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:\lab\my.brodalf Z:\ Red
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\lab\my.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\lab\my.brodalf Y:\ Blue
+set up Y:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\lab\my.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli need C:\lab\my.brodalf
+1000 of 1000 files (9.1 KB) have fewer than 2 copies in 2 places
+back up to it next:
+  Blue: would help 1000 files (9.1 KB), 1.2 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\lab\my.brodalf "Blue"
+which files: brodalf-cli at-risk C:\lab\my.brodalf
+[exit 2]
+
+$ brodalf-cli backup C:\lab\my.brodalf Red
+backup: 1000 copied (9.1 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  1000 of 1000 files, 9.1 KB of 9.1 KB, on "Red"; 1000 written, not read back yet
+backup 2: [....................]   0%  0 of 1000 files, 0 bytes of 9.1 KB
+  # read back from the drive, + written but not read back yet: verify C:\lab\my.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli backup C:\lab\my.brodalf Blue
+backup: 1000 copied (9.1 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  1000 of 1000 files, 9.1 KB of 9.1 KB, on "Red"; 1000 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  1000 of 1000 files, 9.1 KB of 9.1 KB, on "Blue"; 1000 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\lab\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli need C:\lab\my.brodalf
+0 of 1000 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+$ brodalf-cli at-risk C:\lab\my.brodalf
+goal: 2 copies in 2 places
+0 of 1000 files are short of it (0 bytes)
+[exit 0]
+
+$ brodalf-cli pending C:\lab\my.brodalf
+Files short of the copies you want:
+  nothing
+[exit 0]
+
+$ brodalf-cli status C:\lab\my.brodalf
+Blue  [plugged in at Y:\]
+  up to date:    1000 files (9.1 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-23 04:31: 1000 copied
+  last check:    never
+  database copy: revision 10, written 2026-12-23 04:31
+  database:      2 copies of the database (302 KB; the newest 185 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 1000 copies written, not read back from the drive yet
+
+Red  [plugged in at Z:\]
+  up to date:    1000 files (9.1 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-23 04:31: 1000 copied
+  last check:    never
+  database copy: revision 8, written 2026-12-23 04:31
+  database:      2 copies of the database (271 KB; the newest 155 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 1000 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  1000 of 1000 files, 9.1 KB of 9.1 KB, on "Red"; 1000 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  1000 of 1000 files, 9.1 KB of 9.1 KB, on "Blue"; 1000 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\lab\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli sets C:\lab\my.brodalf
+backup 1: [++++++++++++++++++++] 100%  1000 of 1000 files, 9.1 KB of 9.1 KB, on "Red"; 1000 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  1000 of 1000 files, 9.1 KB of 9.1 KB, on "Blue"; 1000 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\lab\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+
+ Encrypting files in C:\lab\Docs\d4\
+
+f01.txt             [OK]
+
+1 file(s) [or directorie(s)] within 1 directorie(s) were encrypted.
+
+Converting files from plaintext to ciphertext may leave sections of old
+plaintext on the disk volume(s). It is recommended to use command
+CIPHER /W:directory to clean up the disk after all converting is done.
+
+processed file: C:\lab\Docs\d5
+Successfully processed 1 files; Failed processing 0 files
+
+$ brodalf-cli scan C:\lab\my.brodalf
+  scanning C:\lab\Docs
+  in use by another program, skipped: d6/f00.txt
+  moved or renamed, copies kept: 50 files from Docs/d2 to Docs/renamed
+scanned 996 files in 21 folders: 1 new, 20 changed, 50 moved or renamed, 5 deleted, 0 skipped, 0 errors
+5 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+1 file is in use by another program and was skipped; close it and run this again, or run this as
+administrator with --shadow-copy to read it from a shadow copy of its drive:
+  C:\lab\Docs/d6/f00.txt
+1 file is encrypted by Windows, but its copies on drives that are not encrypted would not be:
+set its folder to be encrypted with encrypt-folder
+[exit 2]
+
+$ brodalf-cli need C:\lab\my.brodalf
+22 of 996 files (193 bytes) have fewer than 2 copies in 2 places
+1 file changed since a scan last read it, and the scan could not read it now (in use, or no permission), so
+no drive holds it as it is now: close the program that has it open, or give permission, then scan
+  Docs/d6/f00.txt
+back up to it next:
+  Blue: would help 21 files (178 bytes), 1.1 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\lab\my.brodalf "Blue"
+which files: brodalf-cli at-risk C:\lab\my.brodalf
+[exit 2]
+
+$ brodalf-cli at-risk C:\lab\my.brodalf
+goal: 2 copies in 2 places
+22 of 996 files are short of it (193 bytes), 22 with no copy at all
+5 deleted files are kept on drives, 0 of them with fewer than 2 copies
+20 older versions are kept on drives, 0 of them with fewer than 2 copies
+  no copy: Docs/d0/f00.txt (8 bytes), changed since its last backup
+  no copy: Docs/d0/f01.txt (8 bytes), changed since its last backup
+  no copy: Docs/d0/f02.txt (8 bytes), changed since its last backup
+  no copy: Docs/d0/f03.txt (8 bytes), changed since its last backup
+  no copy: Docs/d0/f04.txt (8 bytes), changed since its last backup
+  no copy: Docs/d0/f05.txt (8 bytes), changed since its last backup
+  no copy: Docs/d0/f06.txt (8 bytes), changed since its last backup
+  no copy: Docs/d0/f07.txt (8 bytes), changed since its last backup
+  no copy: Docs/d0/f08.txt (8 bytes), changed since its last backup
+  no copy: Docs/d0/f09.txt (8 bytes), changed since its last backup
+  no copy: Docs/d0/f10.txt (9 bytes), changed since its last backup
+  no copy: Docs/d0/f11.txt (9 bytes), changed since its last backup
+  no copy: Docs/d0/f12.txt (9 bytes), changed since its last backup
+  no copy: Docs/d0/f13.txt (9 bytes), changed since its last backup
+  no copy: Docs/d0/f14.txt (9 bytes), changed since its last backup
+  no copy: Docs/d0/f15.txt (9 bytes), changed since its last backup
+  no copy: Docs/d0/f16.txt (9 bytes), changed since its last backup
+  no copy: Docs/d0/f17.txt (9 bytes), changed since its last backup
+  no copy: Docs/d0/f18.txt (9 bytes), changed since its last backup
+  no copy: Docs/d0/f19.txt (9 bytes), changed since its last backup
+  no copy: Docs/d3/copy of an edit.txt (8 bytes)
+  no copy as it is now: Docs/d6/f00.txt (15 bytes), changed since its last backup, in use, so the scan could not read it
+1 file changed since a scan last read it, and the scan could not read it now (in use, or no permission), so
+no drive holds it as it is now: close the program that has it open, or give permission, then scan
+back up to these next:
+  Blue: would help 21 files (178 bytes), 1.1 GB free, room for all of it  [connected]
+  Red: would help 21 files (178 bytes), 1.1 GB free, room for all of it  [connected]
+[exit 2]
+
+$ brodalf-cli pending C:\lab\my.brodalf
+Files short of the copies you want:
+  Docs/d0/f00.txt  8 bytes, 0 copies in 0 places
+  Docs/d0/f01.txt  8 bytes, 0 copies in 0 places
+  Docs/d0/f02.txt  8 bytes, 0 copies in 0 places
+  Docs/d0/f03.txt  8 bytes, 0 copies in 0 places
+  Docs/d0/f04.txt  8 bytes, 0 copies in 0 places
+  Docs/d0/f05.txt  8 bytes, 0 copies in 0 places
+  Docs/d0/f06.txt  8 bytes, 0 copies in 0 places
+  Docs/d0/f07.txt  8 bytes, 0 copies in 0 places
+  Docs/d0/f08.txt  8 bytes, 0 copies in 0 places
+  Docs/d0/f09.txt  8 bytes, 0 copies in 0 places
+  Docs/d0/f10.txt  9 bytes, 0 copies in 0 places
+  Docs/d0/f11.txt  9 bytes, 0 copies in 0 places
+  Docs/d0/f12.txt  9 bytes, 0 copies in 0 places
+  Docs/d0/f13.txt  9 bytes, 0 copies in 0 places
+  Docs/d0/f14.txt  9 bytes, 0 copies in 0 places
+  Docs/d0/f15.txt  9 bytes, 0 copies in 0 places
+  Docs/d0/f16.txt  9 bytes, 0 copies in 0 places
+  Docs/d0/f17.txt  9 bytes, 0 copies in 0 places
+  Docs/d0/f18.txt  9 bytes, 0 copies in 0 places
+  Docs/d0/f19.txt  9 bytes, 0 copies in 0 places
+  Docs/d3/copy of an edit.txt  8 bytes, 0 copies in 0 places
+1 file changed since a scan last read it, and the scan could not read it now (in use, or no permission), so
+no drive holds it as it is now: close the program that has it open, or give permission, then scan
+  Docs/d6/f00.txt
+[exit 2]
+
+$ brodalf-cli status C:\lab\my.brodalf
+Blue  [plugged in at Y:\]
+  up to date:    974 files (8.9 KB)
+  changed since: 21 files (178 bytes) have only an older version here
+  not on it:     1 file (8 bytes)
+  also holds:    5 deleted files, 20 older versions (170 bytes)
+  last backup:   2026-12-23 04:31: 1000 copied
+  last check:    never
+  database copy: revision 10, written 2026-12-23 04:31
+  database:      2 copies of the database (302 KB; the newest 185 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 1000 copies written, not read back from the drive yet
+
+Red  [plugged in at Z:\]
+  up to date:    974 files (8.9 KB)
+  changed since: 21 files (178 bytes) have only an older version here
+  not on it:     1 file (8 bytes)
+  also holds:    5 deleted files, 20 older versions (170 bytes)
+  last backup:   2026-12-23 04:31: 1000 copied
+  last check:    never
+  database copy: revision 8, written 2026-12-23 04:31
+  database:      2 copies of the database (271 KB; the newest 155 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 1000 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [+++++++++++++++++++.]  97%  974 of 996 files, 8.9 KB of 9.1 KB, on "Red"; 974 written, not read back yet
+backup 2: [+++++++++++++++++++.]  97%  974 of 996 files, 8.9 KB of 9.1 KB, on "Blue"; 974 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\lab\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+1 file changed since a scan last read it, and the scan could not read it now (in use, or no permission), so
+no drive holds it as it is now: close the program that has it open, or give permission, then scan
+  Docs/d6/f00.txt
+[exit 0]
+
+$ brodalf-cli roots C:\lab\my.brodalf
+Docs                      996 files 9.1 KB     scanned 2026-12-23 04:31 C:\lab\Docs
+[exit 0]
+
+$ brodalf-cli sets C:\lab\my.brodalf
+backup 1: [+++++++++++++++++++.]  97%  974 of 996 files, 8.9 KB of 9.1 KB, on "Red"; 974 written, not read back yet
+backup 2: [+++++++++++++++++++.]  97%  974 of 996 files, 8.9 KB of 9.1 KB, on "Blue"; 974 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\lab\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+1 file changed since a scan last read it, and the scan could not read it now (in use, or no permission), so
+no drive holds it as it is now: close the program that has it open, or give permission, then scan
+  Docs/d6/f00.txt
+[exit 0]
+
+$ brodalf-cli tree C:\lab\my.brodalf
+"Blue" is plugged in at Y:\, "Red" at Z:\
+Docs  (C:\lab\Docs)  995 of 996 available, 21 only as an older version
+ +   d0/  (50 of 50 available, 20 only as an older version)
+ ~     f00.txt  v2  [older version available]
+ ~     f01.txt  v2  [older version available]
+ ~     f02.txt  v2  [older version available]
+ ~     f03.txt  v2  [older version available]
+ ~     f04.txt  v2  [older version available]
+ ~     f05.txt  v2  [older version available]
+ ~     f06.txt  v2  [older version available]
+ ~     f07.txt  v2  [older version available]
+ ~     f08.txt  v2  [older version available]
+ ~     f09.txt  v2  [older version available]
+ ~     f10.txt  v2  [older version available]
+ ~     f11.txt  v2  [older version available]
+ ~     f12.txt  v2  [older version available]
+ ~     f13.txt  v2  [older version available]
+ ~     f14.txt  v2  [older version available]
+ ~     f15.txt  v2  [older version available]
+ ~     f16.txt  v2  [older version available]
+ ~     f17.txt  v2  [older version available]
+ ~     f18.txt  v2  [older version available]
+ ~     f19.txt  v2  [older version available]
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d1/  (45 of 45 available)
+ x     f00.txt  [deleted from source]
+ x     f01.txt  [deleted from source]
+ x     f02.txt  [deleted from source]
+ x     f03.txt  [deleted from source]
+ x     f04.txt  [deleted from source]
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d10/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d11/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d12/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d13/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d14/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d15/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d16/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d17/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d18/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d19/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+ +   d3/  (50 of 51 available)
+ .     copy of an edit.txt  [no copy]
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d4/  (50 of 50 available)
+       f00.txt
+       f01.txt  (encrypted by Windows)
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d5/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+ +   d6/  (50 of 50 available, 1 only as an older version)
+ ~     f00.txt  [older version available]
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d7/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d8/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d9/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     renamed/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[exit 0]
+
+$ brodalf-cli drives C:\lab\my.brodalf
+Blue  (connected)
+  last seen: at Y:\
+  space:     1.1 GB free of 1.2 GB (read 2026-12-23 04:31); 512 MB kept free for the database
+  read back: 1000 copies never read back yet (the oldest written 2026-12-23)
+  disk:      Msft Virtual Disk, 1.2 GB, Virtual disk file
+  volume:    Blue DE7D-089E exFAT
+  copies:    1000 (9.1 KB)
+  database:  2 copies of the database (302 KB; the newest 185 KB)
+             one more at each backup; none is ever removed, so they add up
+
+Red  (connected)
+  last seen: at Z:\
+  space:     1.1 GB free of 1.2 GB (read 2026-12-23 04:31); 512 MB kept free for the database
+  read back: 1000 copies never read back yet (the oldest written 2026-12-23)
+  disk:      Msft Virtual Disk, 1.2 GB, Virtual disk file
+  volume:    Red CC7B-CADA NTFS
+  copies:    1000 (9.1 KB)
+  database:  2 copies of the database (271 KB; the newest 155 KB)
+             one more at each backup; none is ever removed, so they add up
+[exit 0]
+
+$ brodalf-cli largest C:\lab\my.brodalf
+  no copy as it is now: Docs/d6/f00.txt (15 bytes), changed since its last backup, in use, so the scan could not read it
+  2 copies in 2 places: Docs/d19/f10.txt (10 bytes)
+  2 copies in 2 places: Docs/d19/f11.txt (10 bytes)
+  2 copies in 2 places: Docs/d19/f12.txt (10 bytes)
+  2 copies in 2 places: Docs/d19/f13.txt (10 bytes)
+  2 copies in 2 places: Docs/d19/f14.txt (10 bytes)
+  2 copies in 2 places: Docs/d19/f15.txt (10 bytes)
+  2 copies in 2 places: Docs/d19/f16.txt (10 bytes)
+  2 copies in 2 places: Docs/d19/f17.txt (10 bytes)
+  2 copies in 2 places: Docs/d19/f18.txt (10 bytes)
+  2 copies in 2 places: Docs/d19/f19.txt (10 bytes)
+  2 copies in 2 places: Docs/d19/f20.txt (10 bytes)
+  2 copies in 2 places: Docs/d19/f21.txt (10 bytes)
+  2 copies in 2 places: Docs/d19/f22.txt (10 bytes)
+  2 copies in 2 places: Docs/d19/f23.txt (10 bytes)
+  2 copies in 2 places: Docs/d19/f24.txt (10 bytes)
+  2 copies in 2 places: Docs/d19/f25.txt (10 bytes)
+  2 copies in 2 places: Docs/d19/f26.txt (10 bytes)
+  2 copies in 2 places: Docs/d19/f27.txt (10 bytes)
+  2 copies in 2 places: Docs/d19/f28.txt (10 bytes)
+[exit 0]
+
+$ brodalf-cli deleted C:\lab\my.brodalf
+* Docs/d1/f00.txt (8 bytes), last seen 2026-12-23 04:31: Blue, Red
+* Docs/d1/f01.txt (8 bytes), last seen 2026-12-23 04:31: Blue, Red
+* Docs/d1/f02.txt (8 bytes), last seen 2026-12-23 04:31: Blue, Red
+* Docs/d1/f03.txt (8 bytes), last seen 2026-12-23 04:31: Blue, Red
+* Docs/d1/f04.txt (8 bytes), last seen 2026-12-23 04:31: Blue, Red
+(* not marked as seen yet)
+keep them listed with deleted-ack, or stop tracking them with deleted-forget;
+restore them with restore --deleted
+[exit 0]
+
+$ brodalf-cli changed C:\lab\my.brodalf
+  Docs/d0/f00.txt: v1 on the drive, v2 now (8 bytes -> 8 bytes), changed 2026-12-23 04:31
+  Docs/d0/f01.txt: v1 on the drive, v2 now (8 bytes -> 8 bytes), changed 2026-12-23 04:31
+  Docs/d0/f02.txt: v1 on the drive, v2 now (8 bytes -> 8 bytes), changed 2026-12-23 04:31
+  Docs/d0/f03.txt: v1 on the drive, v2 now (8 bytes -> 8 bytes), changed 2026-12-23 04:31
+  Docs/d0/f04.txt: v1 on the drive, v2 now (8 bytes -> 8 bytes), changed 2026-12-23 04:31
+  Docs/d0/f05.txt: v1 on the drive, v2 now (8 bytes -> 8 bytes), changed 2026-12-23 04:31
+  Docs/d0/f06.txt: v1 on the drive, v2 now (8 bytes -> 8 bytes), changed 2026-12-23 04:31
+  Docs/d0/f07.txt: v1 on the drive, v2 now (8 bytes -> 8 bytes), changed 2026-12-23 04:31
+  Docs/d0/f08.txt: v1 on the drive, v2 now (8 bytes -> 8 bytes), changed 2026-12-23 04:31
+  Docs/d0/f09.txt: v1 on the drive, v2 now (8 bytes -> 8 bytes), changed 2026-12-23 04:31
+  Docs/d0/f10.txt: v1 on the drive, v2 now (9 bytes -> 9 bytes), changed 2026-12-23 04:31
+  Docs/d0/f11.txt: v1 on the drive, v2 now (9 bytes -> 9 bytes), changed 2026-12-23 04:31
+  Docs/d0/f12.txt: v1 on the drive, v2 now (9 bytes -> 9 bytes), changed 2026-12-23 04:31
+  Docs/d0/f13.txt: v1 on the drive, v2 now (9 bytes -> 9 bytes), changed 2026-12-23 04:31
+  Docs/d0/f14.txt: v1 on the drive, v2 now (9 bytes -> 9 bytes), changed 2026-12-23 04:31
+  Docs/d0/f15.txt: v1 on the drive, v2 now (9 bytes -> 9 bytes), changed 2026-12-23 04:31
+  Docs/d0/f16.txt: v1 on the drive, v2 now (9 bytes -> 9 bytes), changed 2026-12-23 04:31
+  Docs/d0/f17.txt: v1 on the drive, v2 now (9 bytes -> 9 bytes), changed 2026-12-23 04:31
+  Docs/d0/f18.txt: v1 on the drive, v2 now (9 bytes -> 9 bytes), changed 2026-12-23 04:31
+  Docs/d0/f19.txt: v1 on the drive, v2 now (9 bytes -> 9 bytes), changed 2026-12-23 04:31
+  Docs/d1/f00.txt: v1 on the drive, deleted from its folder, found gone 2026-12-23 04:31
+  Docs/d1/f01.txt: v1 on the drive, deleted from its folder, found gone 2026-12-23 04:31
+  Docs/d1/f02.txt: v1 on the drive, deleted from its folder, found gone 2026-12-23 04:31
+  Docs/d1/f03.txt: v1 on the drive, deleted from its folder, found gone 2026-12-23 04:31
+  Docs/d1/f04.txt: v1 on the drive, deleted from its folder, found gone 2026-12-23 04:31
+1 file changed since a scan last read it, and the scan could not read it now (in use, or no permission), so
+no drive holds it as it is now: close the program that has it open, or give permission, then scan
+  Docs/d6/f00.txt
+[exit 0]
+
+$ brodalf-cli search C:\lab\my.brodalf edit
+"Blue" is plugged in at Y:\, "Red" at Z:\
+Docs/d3/copy of an edit.txt  [no copy]  (no copies)
+[exit 0]
+
+$ brodalf-cli backup C:\lab\my.brodalf Red
+backup: 21 copied (178 bytes), 0 already there, 0 failed
+1 file changed since a scan last read it, and the scan could not read it now (in use, or no permission), so
+no drive holds it as it is now: close the program that has it open, or give permission, then scan
+  Docs/d6/f00.txt
+20 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [+++++++++++++++++++.]  99%  995 of 996 files, 9 KB of 9.1 KB, on "Red"; 995 written, not read back yet
+backup 2: [+++++++++++++++++++.]  97%  974 of 996 files, 8.9 KB of 9.1 KB, on "Blue"; 974 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\lab\my.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 2]
+
+$ brodalf-cli tree C:\lab\my.brodalf
+"Red" is plugged in at Z:\
+Docs  (C:\lab\Docs)  996 of 996 available, 1 only as an older version
+     d0/  (50 of 50 available)
+       f00.txt  v2
+       f01.txt  v2
+       f02.txt  v2
+       f03.txt  v2
+       f04.txt  v2
+       f05.txt  v2
+       f06.txt  v2
+       f07.txt  v2
+       f08.txt  v2
+       f09.txt  v2
+       f10.txt  v2
+       f11.txt  v2
+       f12.txt  v2
+       f13.txt  v2
+       f14.txt  v2
+       f15.txt  v2
+       f16.txt  v2
+       f17.txt  v2
+       f18.txt  v2
+       f19.txt  v2
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d1/  (45 of 45 available)
+ x     f00.txt  [deleted from source]
+ x     f01.txt  [deleted from source]
+ x     f02.txt  [deleted from source]
+ x     f03.txt  [deleted from source]
+ x     f04.txt  [deleted from source]
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d10/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d11/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d12/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d13/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d14/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d15/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d16/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d17/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d18/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d19/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d3/  (51 of 51 available)
+       copy of an edit.txt
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d4/  (50 of 50 available)
+       f00.txt
+       f01.txt  (encrypted by Windows)
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d5/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+ +   d6/  (50 of 50 available, 1 only as an older version)
+ ~     f00.txt  [older version available]
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d7/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d8/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     d9/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+     renamed/  (50 of 50 available)
+       f00.txt
+       f01.txt
+       f02.txt
+       f03.txt
+       f04.txt
+       f05.txt
+       f06.txt
+       f07.txt
+       f08.txt
+       f09.txt
+       f10.txt
+       f11.txt
+       f12.txt
+       f13.txt
+       f14.txt
+       f15.txt
+       f16.txt
+       f17.txt
+       f18.txt
+       f19.txt
+       f20.txt
+       f21.txt
+       f22.txt
+       f23.txt
+       f24.txt
+       f25.txt
+       f26.txt
+       f27.txt
+       f28.txt
+       f29.txt
+       f30.txt
+       f31.txt
+       f32.txt
+       f33.txt
+       f34.txt
+       f35.txt
+       f36.txt
+       f37.txt
+       f38.txt
+       f39.txt
+       f40.txt
+       f41.txt
+       f42.txt
+       f43.txt
+       f44.txt
+       f45.txt
+       f46.txt
+       f47.txt
+       f48.txt
+       f49.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[exit 0]
+
+$ brodalf-cli need C:\lab\my.brodalf
+22 of 996 files (193 bytes) have fewer than 2 copies in 2 places
+1 file changed since a scan last read it, and the scan could not read it now (in use, or no permission), so
+no drive holds it as it is now: close the program that has it open, or give permission, then scan
+  Docs/d6/f00.txt
+plug in next, and back up to it:
+  Blue: would help 21 files (178 bytes), 1.1 GB free, room for all of it
+  brodalf-cli backup C:\lab\my.brodalf "Blue"  (once it is plugged in)
+which files: brodalf-cli at-risk C:\lab\my.brodalf
+[exit 2]
+
+$ brodalf-cli restore-plan C:\lab\my.brodalf
+"Red" is plugged in at Z:\
+plug these in, in this order:
+  1. Red: 996 files (9.1 KB)  [connected]
+996 files to restore, 0 with no copy anywhere
+1 of them comes back only as an older version (its newest contents were never backed up or read by
+a scan, have no good copy left, or are only on drives marked lost or broken)
+[exit 0]
+
+status json Extra data: line 1 column 3 (char 2)
+sets json Extra data: line 1 column 3 (char 2)
+{'need': {'files_total': 996, 'files_at_risk': 22, 'bytes_at_risk': 193}, 'at-risk': {'files_total': 996, 'files_at_risk': 22, 'bytes_at_risk': 193}}
+processed file: C:\lab\Docs\d5
+Successfully processed 1 files; Failed processing 0 files
+
+$ brodalf-cli passphrase C:\lab\my.brodalf
+passphrase set
+If the passphrase is ever forgotten, a recovery key is the only other way in. Make one now and
+print its sheet:  brodalf-cli recovery-key C:\lab\my.brodalf --sheet recovery-sheet.html
+[exit 0]
+
+$ brodalf-cli encrypt-database C:\lab\my.brodalf on
+the database file is encrypted from now on, and so is every copy of it put on a drive or extra place from now on
+Every command now needs the passphrase to open the database. A script or scheduled task, with no
+terminal to ask on, needs BRODALF_PASSPHRASE set, or it stops and backs up nothing, also to plain
+drives.
+Earlier copies of the database on your drives and extra places stay as they were, not encrypted: BRODALF never overwrites or removes anything on a drive. Anyone who has one of those drives or folders can open them and read every file name in your backup roots and the drives that hold them. They are:
+  Blue: 2 copies
+  Red: 3 copies
+Removing them is up to you; BRODALF leaves them be.
+[exit 0]
+
+$ brodalf-cli scan C:\lab\my.brodalf
+  scanning C:\lab\Docs
+scanned 996 files in 21 folders: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file is encrypted by Windows, but its copies on drives that are not encrypted would not be:
+set its folder to be encrypted with encrypt-folder
+[exit 0]
+
+$ brodalf-cli backup C:\lab\my.brodalf --plugged
+"Blue" is plugged in at Y:\, "Red" at Z:\
+Blue: 22 copied (193 bytes), 0 already there, 0 failed
+21 went alongside an older copy (under .versions), so nothing was overwritten
+Red: 1 copied (15 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  996 of 996 files, 9.1 KB of 9.1 KB, on "Red"; 996 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  996 of 996 files, 9.1 KB of 9.1 KB, on "Blue"; 996 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\lab\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli need C:\lab\my.brodalf
+0 of 996 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+$ brodalf-cli status C:\lab\my.brodalf
+Blue  [plugged in at Y:\]
+  up to date:    996 files (9.1 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    5 deleted files, 21 older versions (178 bytes)
+  last backup:   2026-12-23 04:31: 22 copied
+  last check:    never
+  database copy: revision 18, written 2026-12-23 04:31
+  database:      3 copies of the database (498 KB; the newest 196 KB)
+                 one more at each backup; none is ever removed, so they add up
+                 2 of them are not encrypted: anyone with this drive can open them and read every file name in them
+  not read back: 1022 copies written, not read back from the drive yet
+
+Red  [plugged in at Z:\]
+  up to date:    996 files (9.1 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    5 deleted files, 21 older versions (178 bytes)
+  last backup:   2026-12-23 04:31: 1 copied
+  last check:    never
+  database copy: revision 20, written 2026-12-23 04:31
+  database:      4 copies of the database (658 KB; the newest 196 KB)
+                 one more at each backup; none is ever removed, so they add up
+                 3 of them are not encrypted: anyone with this drive can open them and read every file name in them
+  not read back: 1022 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  996 of 996 files, 9.1 KB of 9.1 KB, on "Red"; 996 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  996 of 996 files, 9.1 KB of 9.1 KB, on "Blue"; 996 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\lab\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli restore C:\lab\my.brodalf C:\lab\back
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into C:\lab\back (the files go straight in, in their folders)
+restore: 996 restored (9.1 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ brodalf-cli encrypt-database C:\lab\my.brodalf off
+the database file is no longer encrypted
+From now on the copies of the database put on the drives and extra places that are not encrypted are
+not encrypted either: anyone who has one can read every file name in your backup roots. They are: "Blue", "Red".
+[exit 0]
+
+$ brodalf-cli drive-lost C:\lab\my.brodalf Blue lost --yes
+"Blue" is marked lost; need says what to back up again, and to which drive
+996 files are then short of the copies you want and copied again.
+It also holds 21 older versions and 5 deleted files. A backup copies only the current versions
+of files still in their folders, so these are never backed up again: without it, each has one copy
+fewer; 26 are then short of the 2 copies you want, and 0 have no copy left that counts. What is left of them is on: "Red" (26).
+[exit 0]
+
+$ brodalf-cli need C:\lab\my.brodalf
+996 of 996 files (9.1 KB) have fewer than 2 copies in 2 places
+none of your drives can help: set up another drive, on another disk than your files (your goal
+is 2 copies of every file, each on a separate disk, but only 1 of your drives counts: 1 drive more)
+  brodalf-cli drive C:\lab\my.brodalf <drive folder> <name>
+(brodalf-cli drives C:\lab\my.brodalf says why a drive does not count)
+which files: brodalf-cli at-risk C:\lab\my.brodalf
+[exit 2]
+
+$ brodalf-cli drive-found C:\lab\my.brodalf Blue
+"Blue" counts again, its copies as they were when it went. They were never checked since they were written.
+To be sure they are still good, check every copy on it:
+  brodalf-cli check C:\lab\my.brodalf "Blue"
+[exit 0]
+
+$ brodalf-cli scan C:\lab\my.brodalf
+  scanning C:\lab\Docs
+scanned 996 files in 21 folders: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file is encrypted by Windows, but its copies on drives that are not encrypted would not be:
+set its folder to be encrypted with encrypt-folder
+[exit 0]
+
+windows: [('my.brodalf - BRODALF', 'BrodalfMain')]
+shot window
+shot window2
+[BrodalfMain] 'my.brodalf - BRODALF'
+  id=107 Button enabled=True '&Scan now'
+  id=108 Button enabled=True '&Back up...'
+  id=109 Button enabled=True '&Check drive...'
+  id=110 Button enabled=True '&Restore...'
+  id=112 Button enabled=True '&Drives...'
+  id=111 Button enabled=True 'Settin&gs...'
+  id=113 Button enabled=True 'Files at ris&k (1)...'
+  id=122 BrodalfHeader enabled=True ''
+  id=125 Button enabled=True 'Back up to Blue'
+  id=123 BrodalfWarnings enabled=True '-\tgone:5\n'
+  id=160 Button enabled=True '1 warning: show it'
+  id=0 BrodalfPage enabled=True ''
+  id=200 Button enabled=True 'Add backup root...'
+  id=201 Button enabled=True 'Star it'
+  id=202 Button enabled=True 'Encrypt it...'
+  id=205 Button enabled=True 'What to leave out...'
+  id=212 Button enabled=True 'More ▾'
+  id=130 Edit enabled=True 'C:\\lab\\Docs'
+  id=114 Edit enabled=True ''
+  id=100 SysTreeView32 enabled=True ''
+  id=129 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=131 Static enabled=True '20 items'
+  id=104 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=150 SysTabControl32 enabled=True ''
+  id=124 BrodalfJob enabled=True ''
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True '4:31:59 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n4:31:59 AM   2 backup drives are plugged in.\r\n4:31:59 AM   Blue is plugged in.\r\n4:31:59 AM   Red is plugged in.\r\n4:31:59 AM   Scanning C:\\lab\\Docs\r\n4:31:59 AM   Scan done: 996 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 file is encrypted by Windows, but its copies on drives that are not encrypted would not be. Set its folder to be encrypted by BRODALF (Encrypt it...) to keep them encrypted.\r\n'
+  id=103 msctls_statusbar32 enabled=True 'Database: my.brodalf'
+alive after close: False code 0
+$ brodalf-cli need C:\lab\my.brodalf
+1 of 996 files (13 bytes) has fewer than 2 copies in 2 places
+back up to it next:
+  Blue: would help 1 file (13 bytes), 1.1 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\lab\my.brodalf "Blue"
+which files: brodalf-cli at-risk C:\lab\my.brodalf
+[exit 2]
+
+ALL WELL

@@ -1,0 +1,105 @@
+$ brodalf-cli new C:\story\a.brodalf C:\story\Docs
+will back up C:\story\Docs
+created C:\story\a.brodalf (database e2c538cc-2811-4e7f-b3cb-71a6dafbe0ff)
+scan it next:  brodalf-cli scan C:\story\a.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\story\a.brodalf Z:\ Red
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\story\a.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli scan C:\story\a.brodalf
+  scanning C:\story\Docs
+scanned 6 files in 1 folder: 6 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli backup C:\story\a.brodalf Red
+backup: 6 copied (36 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  6 of 6 files, 36 bytes of 36 bytes, on "Red"; 6 written, not read back yet
+backup 2: [....................]   0%  0 of 6 files, 0 bytes of 36 bytes
+  # read back from the drive, + written but not read back yet: verify C:\story\a.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli backup C:\story\a.brodalf Red --scan
+  scanning C:\story\Docs
+scanned 7 files in 1 folder: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 1 copied (5 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  7 of 7 files, 41 bytes of 41 bytes, on "Red"; 7 written, not read back yet
+backup 2: [....................]   0%  0 of 7 files, 0 bytes of 41 bytes
+  # read back from the drive, + written but not read back yet: verify C:\story\a.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli drives C:\story\a.brodalf
+note: drive "Red" is plugged in at two places at once: Z:\, where it was seen first, and Y:\.
+One of the two disks is most likely a copy of the other, made by cloning it, and BRODALF cannot tell
+which, so its copies do not count. To keep one of them as "Red", unplug the other, then run
+  brodalf-cli check C:\story\a.brodalf <the folder you keep>
+To keep both, make the copy a drive of its own:
+  brodalf-cli drive C:\story\a.brodalf Y:\ <another name> --new
+Red  (connected)  [its ID was found on two disks, as when a drive is cloned: its copies do not count until it is checked]
+  last seen: at Z:\
+  space:     1.1 GB free of 1.2 GB (read 2026-12-23 17:16); 512 MB kept free for the database
+  read back: 7 copies never read back yet (the oldest written 2026-12-23)
+  disk:      Msft Virtual Disk, 1.2 GB, Virtual disk file
+  volume:    Red CC4B-221B NTFS
+  copies:    7 (41 bytes)
+  database:  3 copies of the database (31 KB; the newest 11 KB)
+             one more at each backup; none is ever removed, so they add up
+[exit 0]
+
+$ brodalf-cli drive C:\story\a.brodalf Y:\ Red 2 --new
+set up Y:\ as "Red 2", a drive of its own; its old drive ID file is kept as BRODALF.media.copied
+It holds 6 copies of "Red". They count once they were read back:
+  brodalf-cli check C:\story\a.brodalf "Red 2"
+The copies on "Red" count again.
+[exit 0]
+
+$ brodalf-cli check C:\story\a.brodalf Red 2
+check: 6 copies: 6 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli check C:\story\a.brodalf Red
+check: 7 copies: 7 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli drives C:\story\a.brodalf
+Red  (connected)
+  last seen: at Z:\
+  space:     1.1 GB free of 1.2 GB (read 2026-12-23 17:16); 512 MB kept free for the database
+  read back: the copy read back longest ago was read back 2026-12-23
+  disk:      Msft Virtual Disk, 1.2 GB, Virtual disk file
+  volume:    Red CC4B-221B NTFS
+  copies:    7 (41 bytes)
+  database:  3 copies of the database (31 KB; the newest 11 KB)
+             one more at each backup; none is ever removed, so they add up
+
+Red 2  (connected)
+  last seen: at Y:\
+  space:     1.1 GB free of 1.2 GB (read 2026-12-23 17:16); 512 MB kept free for the database
+  read back: the copy read back longest ago was read back 2026-12-23
+  disk:      Msft Virtual Disk, 1.2 GB, Virtual disk file
+  volume:    Clone 324C-6FDD NTFS
+  copies:    6 (36 bytes)
+  database:  3 copies of the database (32 KB; the newest 12 KB)
+             one more at each backup; none is ever removed, so they add up
+[exit 0]
+
+$ brodalf-cli backup C:\story\a.brodalf Red 2
+backup: 1 copied (5 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [####################] 100%  7 of 7 files, 41 bytes of 41 bytes, on "Red"
+backup 2: [#################+++] 100%  7 of 7 files, 41 bytes of 41 bytes, on "Red 2"; 1 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\story\a.brodalf "Red 2" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+windows: [('a.brodalf - BRODALF', 'BrodalfMain')]
+shot clone
+[]

@@ -1,0 +1,78 @@
+
+===== tests
+TEST r2_h1_behind.exe exit 0 75.2 s 
+TEST r2_k2_engine.exe exit 0 9.6 s 
+TEST r2_rS_copy.exe exit 0 111.6 s 
+TEST r2_sW_scan.exe exit 0 9.4 s 
+TEST r3_m5_engine.exe exit 0 5.0 s 
+TEST test_core.exe exit 0 46.7 s 
+TEST test_crypto.exe exit 0 14.1 s 
+TEST test_drive_fills.exe exit 0 0.0 s 
+TEST test_flow_drives.exe exit 0 13.5 s 
+TEST test_flow_main.exe exit 0 3.7 s 
+TEST test_flow_restore.exe exit 0 6.9 s 
+TEST test_flow_scan.exe exit 0 4.4 s 
+TEST test_misc.exe exit 0 8.4 s 
+TEST test_needs_check.exe exit 0 2.9 s 
+TEST test_power_jobs.exe exit 0 20.4 s 
+TEST test_read_back.exe exit 0 5.3 s 
+TEST test_walk.exe exit 0 4.9 s 
+TEST test_windows_volumes.exe exit 1 0.0 s EST_EXFAT does not name one
+4 GiB files and long paths: not tried on CI, they need both volumes
+which disk a drive is on: not tried on CI, it needs a volume and the share
+a backup root on a share: not tried on CI, BRODALF_TEST_SHARE and BRODALF_TEST_SHARE_DIR are not both set
+5 check(s) failed
+
+===== window
+$ brodalf-cli new C:/work/a.brodalf C:\work\code
+will back up C:\work\code
+created C:/work/a.brodalf (database e57bf826-dff5-4888-874d-d4ec6a1517c7)
+scan it next:  brodalf-cli scan C:/work/a.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:/work/a.brodalf Z:\ Red
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/work/a.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli backup C:/work/a.brodalf Z:\ --scan
+  scanning C:\work\code
+scanned 40000 files in 801 folders: 40000 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 40000 copied (0 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  40000 of 40000 files, 0 bytes of 0 bytes, on "Red"; 40000 written, not read back yet
+backup 2: [....................]   0%  0 of 40000 files, 0 bytes of 0 bytes
+  # read back from the drive, + written but not read back yet: verify C:/work/a.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+RESTORE of 40,000 empty: 41.9 s, exit 0 "Red" is plugged in at Z:\
+restoring into C:/back1 (the files go straight in, in their folders)
+restore: 40000 restored (0 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+
+RESTORE of 40,000 empty: 9.6 s, exit 0 "Red" is plugged in at Z:\
+restoring into C:/back1 (the files go straight in, in their folders)
+restore: 0 restored (0 bytes), 40000 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+
+windows: [('C:/work/a.brodalf - BRODALF', 'BrodalfMain')]
+shot 1-open
+
+===== <lambda>
+1.0 s: window NOT RESPONDING
+shot 4-at-0
+[]
+2.2 s: window answers
+shot 4-at-1
+[('BRODALF', '[#32770] \'BRODALF\'\n  id=0 DirectUIHWND enabled=True \'\'\n  id=0 CtrlNotifySink enabled=True \'\'\n  id=0 Button enabled=True \'Restore to back1\'\n  id=0 CtrlNotifySink enabled=True \'\'\n  id=0 Button enabled=True \'Choose another folder...\'\n  id=0 CtrlNotifySink enabled=True \'\'\n  id=0 Button enabled=True "Don\'t restore"')]
+shot 4-at-2
+[('BRODALF', '[#32770] \'BRODALF\'\n  id=0 DirectUIHWND enabled=True \'\'\n  id=0 CtrlNotifySink enabled=True \'\'\n  id=0 Button enabled=True \'Restore to back1\'\n  id=0 CtrlNotifySink enabled=True \'\'\n  id=0 Button enabled=True \'Choose another folder...\'\n  id=0 CtrlNotifySink enabled=True \'\'\n  id=0 Button enabled=True "Don\'t restore"')]
+shot 4-at-4
+[('BRODALF', '[#32770] \'BRODALF\'\n  id=0 DirectUIHWND enabled=True \'\'\n  id=0 CtrlNotifySink enabled=True \'\'\n  id=0 Button enabled=True \'Restore to back1\'\n  id=0 CtrlNotifySink enabled=True \'\'\n  id=0 Button enabled=True \'Choose another folder...\'\n  id=0 CtrlNotifySink enabled=True \'\'\n  id=0 Button enabled=True "Don\'t restore"')]
+shot 4-at-8
+[('BRODALF', '[#32770] \'BRODALF\'\n  id=0 DirectUIHWND enabled=True \'\'\n  id=0 CtrlNotifySink enabled=True \'\'\n  id=0 Button enabled=True \'Restore to back1\'\n  id=0 CtrlNotifySink enabled=True \'\'\n  id=0 Button enabled=True \'Choose another folder...\'\n  id=0 CtrlNotifySink enabled=True \'\'\n  id=0 Button enabled=True "Don\'t restore"')]
+shot 4-at-30
+[('BRODALF', '[#32770] \'BRODALF\'\n  id=0 DirectUIHWND enabled=True \'\'\n  id=0 CtrlNotifySink enabled=True \'\'\n  id=0 Button enabled=True \'Restore to back1\'\n  id=0 CtrlNotifySink enabled=True \'\'\n  id=0 Button enabled=True \'Choose another folder...\'\n  id=0 CtrlNotifySink enabled=True \'\'\n  id=0 Button enabled=True "Don\'t restore"')]
+shot 5-end
+did not close by itself

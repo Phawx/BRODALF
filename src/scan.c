@@ -884,6 +884,9 @@ static bd_status take_in(bd_catalog *cat, int64_t into, const inner_root *in)
     free(fold);
     static const char *const marks[] = {
         "UPDATE past SET source_id=?1, rel_path=CASE WHEN rel_path='' THEN ?2 ELSE ?2||'/'||rel_path END WHERE source_id=?3 AND rel_path IS NOT NULL",
+        /* Many files changed at once in it, and the user did not say yet that
+         * it was them. */
+        "UPDATE alarms SET source_id=?1 WHERE source_id=?3 AND ?2=?2",
         "UPDATE stars SET source_id=?1, rel_path=CASE WHEN rel_path='' THEN ?2 ELSE ?2||'/'||rel_path END WHERE source_id=?3",
         "UPDATE encrypt_paths SET source_id=?1, rel_path=CASE WHEN rel_path='' THEN ?2 ELSE ?2||'/'||rel_path END WHERE source_id=?3",
     };

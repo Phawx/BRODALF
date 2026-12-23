@@ -4263,7 +4263,12 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
     bd_progress_begin(cat, mode == CHECK_EVERY ? "check" : "verify", total_files, total_bytes);
     int64_t job = bd_job_start(cat, mode == CHECK_EVERY ? "check" : "read back", media_id);
 
-    if (bd_exec(cat, "BEGIN") != 0) { s = bd_fail_db(cat, "begin drive check"); goto done; }
+    if (bd_exec(cat, "BEGIN") != 0) {
+        s = bd_fail_db(cat, "begin drive check");
+        bd_job_finish(cat, job, "failed", 0, 0, 0);
+        bd_progress_end(cat);
+        goto done;
+    }
     sqlite3_bind_int64(q, 1, media_id);
     sqlite3_bind_int(q, 2, mode);
     sqlite3_bind_int64(q, 3, due_before);

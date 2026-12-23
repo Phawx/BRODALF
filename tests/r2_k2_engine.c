@@ -140,7 +140,15 @@ static void test_outer_root(void)
     char rel[300];
     const char *name = "outer";
     bd_catalog *cat = behind(name, &src);
+    /* ... with many files changed at once in it: that waits for the user's
+     * word still. */
+    char sql[200];
+    snprintf(sql, sizeof(sql), "INSERT INTO alarms(source_id, first_job, found_job) VALUES(%lld,1,1)", (long long)src);
+    CHECK(bd_exec(cat, sql) == 0);
     REQUIRE_OK(bd_source_add_holding(cat, at("outer/All"), &all), cat);
+    snprintf(sql, sizeof(sql), "SELECT COUNT(*) FROM alarms WHERE accepted_job IS NULL AND source_id=%lld", (long long)all);
+    CHECK(num(cat, sql) == 1);
+    CHECK(bd_exec(cat, "DELETE FROM alarms") == 0);
     bd_scan_stats ss;
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     CHECK(ss.files_older_here == 1 && ss.files_missing_here == 1 && ss.files_changed == 0 && ss.files_deleted == 0);

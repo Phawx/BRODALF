@@ -1,21 +1,17 @@
-import sys,time,traceback,os,shutil,hashlib
+import os,shutil,random,time
 from lab import *
-import lab, fuzz
-print(cli("--version",quiet=True)[1][:200])
-class WD:
-    def __init__(s,W,label,space=None):
-        s.d=Drive(label,fs={"Red":"ntfs","Blue":"exfat","Green":"ntfs","Vault":"ntfs","Tiny":"ntfs","White":"exfat","Black":"fat32"}[label],mb=(40 if label=="Tiny" else 600)); s.root=s.d.root; s.plugged=True; s.space=None; s.label=label
-    def unplug(s): s.d.unplug(); s.plugged=False
-    def plug(s): s.d.plug(); s.plugged=True
-    def where(s): return s.root
-T0=time.time()
-for k in ("BRODALF_PASSPHRASE","BRODALF_NEW_PASSPHRASE"): os.environ.pop(k,None)
-for seed in (201,202,203,204,205):
-    if time.time()-T0>540: break
-    W=rf"C:\fz{seed}"; os.makedirs(W); lab._given.clear()
-    f=fuzz.F(W,lab.CLI,seed,WD,open(OUT/f"wlog{seed}.txt","w",encoding="utf-8")); f.tmax=time.time()+130
-    try: f.go(130)
-    except Exception: traceback.print_exc()
-    for d in list(f.drv.values()):
-        try: d.d.delete()
-        except Exception as e: print("del",e)
+r=random.Random(1); W=r"C:\s4"; os.makedirs(W); data=Drive("Daten","ntfs",400); R=data.root+"Dokumente"; os.makedirs(R); db=W+r"\f.brodalf"
+A=Drive("Klein","ntfs",120); B=Drive("Gross","ntfs",1200)
+def w(n,s):
+    with open(R+"\\"+n,"wb") as f: f.write(r.randbytes(s))
+for i in range(12): w(f"brief {i}.docx",5000+i)
+w("Hochzeit.mp4",130_000_000)
+cli("new",db,R); cli("option",db,"reserve_mb","20"); cli("scan",db); cli("drive",db,A.root,"Klein"); cli("drive",db,B.root,"Gross"); cli("backup",db,B.root); cli("backup",db,A.root); cli("need",db)
+want=set(os.listdir(R)); B.unplug()
+print("### the data disk D: died and was replaced (its folder is gone); drive Gross is at another place")
+shutil.rmtree(R); os.makedirs(R)
+cli("restore-plan",db); cli("restore",db,R,"--root","Dokumente"); print(sorted(os.listdir(R)))
+print("### next day: a scan"); cli("scan",db); cli("need",db); cli("at-risk",db); cli("status",db)
+print("### drive Gross is fetched, the same restore again, as printed"); B.plug(); cli("restore",db,R,"--root","Dokumente"); cli("restore-plan",db); cli("restore",db,r"C:\neu"); cli("need",db)
+print("MISSING on the PC:",want-set(os.listdir(R)),"in the full restore:",want-set(os.listdir(r"C:\neu")))
+app=App(db,wait=6); app.shot("window"); app.close()

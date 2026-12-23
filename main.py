@@ -1,46 +1,52 @@
 from jj import *
 src=Path("C:/Users/anna/Files"); D=src/"Documents"; P=src/"Pictures"
-make(D); make(P,30,12,10)
-db=r"C:\Users\anna\family.brodalf"
+make(D); make(P,30,3,5)
+db=r"C:\Users\anna\family.brodalf"; PW="correct horse battery"
 cli("new",db,D,P,quiet=True); cli("scan",db,quiet=True)
-R=Drive("RED",mb=2500); cli("drive",db,R.root,"Red",quiet=True); cli("backup",db,R.root,quiet=True)
 def en(): return [w for w in dlg() if w.is_enabled()]
+def picker(): return any(c.class_name()=="DUIViewWndClassName" for w in dlg() for c in w.descendants())
+def pw():
+    for w in en():
+        es=[c for c in w.descendants() if c.is_visible() and c.is_enabled() and c.class_name()=="Edit"]
+        for e in es: e.set_edit_text(PW)
+    time.sleep(.5)
 setapp(App(db,5)); maxi(); idle(); closeall(); newlog()
-S=Drive("SMALL",mb=620)
-@step("small drive, follow Keep less free")
+R=Drive("RED",mb=1300)
+@step("encrypted, hidden")
 def _():
-    setup_drive(S,"Small","s"); press("Back up now"); time.sleep(1); idle(); shot("s1"); dd(); closeall(); tab(3); head(); body(); shot("s2")
-    for k in range(4):
-        big(); time.sleep(.8); shot(f"kf{k}"); dd()
-        w=[x for x in en() if x.window_text()=="Settings"]
-        if w:
-            cb=[c for c in w[0].descendants() if c.control_id()==1138][0]; print("   choices",cb.item_texts()); cb.select("256 MB" if k==0 else "128 MB"); press("OK"); time.sleep(1.2); dd(); closeall()
-        else: idle(60); closeall()
-        newlog(); head(); shot(f"kfa{k}")
-        if not [c for c in cur().win.descendants(class_name="Button") if c.is_visible() and c.control_id()==125 and not c.window_text().startswith("Check")]: break
-vis(S,src=src)
-@step("copies deleted in Explorer")
+    setup_drive(R,"Red secret","e",passw=PW,hide=True); pw(); press("Set passphrase"); time.sleep(1); press("Back up now"); time.sleep(1); press("Later"); end("e1"); closeall(); newlog()
+B=Drive("BLUE",mb=1300)
+@step("blue, then clone it")
 def _():
-    base=[p for p in Path(S.root+"BRODALF").iterdir() if p.is_dir()][0]; shutil.rmtree(base/"Documents"); S.unplug(); time.sleep(1); S.plug(); time.sleep(5); shot("gonecopies"); dd(); newlog(); closeall(); body(); head(); big(); time.sleep(1); idle(); dd(); closeall(); newlog(); head(); shot("gc2")
-vis(S,src=src)
-@step("whole BRODALF folder deleted while plugged in, then the ID file only")
-def _():
-    base=[p for p in Path(R.root+"BRODALF").iterdir() if p.is_dir()][0]; (base/"BRODALF.media").unlink(); R.unplug(); time.sleep(1); R.plug(); time.sleep(5); shot("noid"); dd(); newlog(); closeall(); body(); head(); shot("noid2")
-    press("Set it up again"); time.sleep(1)
-    for i in range(5):
-        if not en(): break
-        shot(f"again{i}"); dd()
-        press("Yes") or press("It is Red") or press("Its copies") or press("Set up drive") or press("Back up now") or press("OK"); time.sleep(1.2); idle()
-    newlog(); closeall(); body(); head(); shot("noid3")
-vis(R,S,src=src)
-@step("drive cloned")
-def _():
-    shutil.copytree; C=Drive("COPY",mb=2500); shutil.copytree(R.root+"BRODALF",C.root+"BRODALF"); time.sleep(1); C.unplug(); C.plug(); time.sleep(5); shot("clone"); dd(); newlog(); body(); head()
+    setup_drive(B,"Blue","b"); press("Back up now"); end("b1"); closeall()
+    C=Drive("COPY",mb=1300); time.sleep(4); dd(); closeall(); shutil.copytree(B.root+"BRODALF",C.root+"BRODALF"); C.unplug(); time.sleep(2); C.plug(); time.sleep(6); shot("clone"); dd(); newlog(); 
     for i in range(4):
         if not en(): break
-        press("Make") or press("Keep both") or press("Set up") or press("OK"); time.sleep(1.5); idle(); shot(f"clone{i}"); dd()
-    newlog(); closeall(); body(); head()
-@step("read-only drive and Not now, never ask")
+        if not (press("Make") or press("Yes") or press("Set it up as") or press("Keep both") or press("OK") or press("Set up drive")): break
+        time.sleep(1.5); idle(); shot(f"clone{i}"); dd()
+    newlog(); closeall(); tab(3); body(); head(); shot("clone end"); C.unplug(); time.sleep(3); newlog(); body(); head()
+@step("deleted folder restored from the window")
 def _():
-    closeall(); print(ps(f"Get-Partition -DriveLetter {S.letters[0]} | Get-Disk | Set-Disk -IsReadOnly $true")); (D/"new one.txt").write_text("x"*100); scan("ro"); closeall(); popup("Back up...","rom"); choose("Small"); time.sleep(1); idle(); shot("ro1"); dd(); newlog(); closeall(); head(); body()
-    print(ps(f"Get-Partition -DriveLetter {S.letters[0]} | Get-Disk | Set-Disk -IsReadOnly $false"))
+    T=tree(D/"Folder 4"); shutil.rmtree(D/"Folder 4"); scan("del"); closeall(); press("Review"); time.sleep(1)
+    for w in en():
+        for c in w.descendants():
+            if c.class_name()=="SysListView32": c.set_focus(); c.item(0).click_input(); cur().keys("^a"); cur().keys("+{END}")
+    time.sleep(.5); shot("sel"); press("Restore selected"); time.sleep(1); dd(); pick(D); time.sleep(1); shot("d2"); dd()
+    if en(): press("Restore")
+    time.sleep(1); idle(); newlog(); closeall(); shot("d3"); print("back:", os.path.exists(D/"Folder 4") and len(tree(D/"Folder 4")), [str(p) for p in Path(D).iterdir()]); scan("d4"); closeall(); head()
+@step("new PC, encrypted drive only")
+def _():
+    global T; T=tree(src); closeall(); cur().close(); os.remove(db); shutil.rmtree(src); B.unplug()
+    setapp(App(None)); maxi(); press("Recover the database") if en() else cur().menu("File->Recover the database from a backup drive..."); time.sleep(2)
+    for i in range(12):
+        for k in range(12):
+            if en(): break
+            time.sleep(.4)
+        idle(); 
+        if not en(): break
+        shot(f"n{i}"); dd(); ids=[c.control_id() for w in en() for c in w.descendants() if c.is_visible()]
+        if picker(): pick(r"C:\Users\anna\new.brodalf")
+        elif 1011 in ids: pw(); press("OK")
+        elif not (press("Recover it") or press("Leave it for now")): break
+        time.sleep(1.2)
+    newlog(); tab(6); press("Restore everything"); time.sleep(1); dd(); press("Only the files"); o=Path("C:/back"); o.mkdir(); pick(o); time.sleep(1); shot("r"); dd(); press("Restore 9") or press("Restore to"); time.sleep(1); idle(); newlog(); dd(); closeall(); head(); cmp(T,o)

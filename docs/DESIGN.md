@@ -263,7 +263,7 @@ through the index on `path_on_media`) and some others, 64 at most. One
 gone, or one met missing by a check, a restore or a backup since
 (`look_due:<drive>`), makes it look for every good copy and mark those gone
 `missing` and those of another size `bad`, never when the drive itself
-went. A drive in `media_suspect` is left to its check. A check (`bd_media_check`) reads every
+went. A drive in doubt (`bd_media_suspect`) is left to its check. A check (`bd_media_check`) reads every
 copy and compares its size, time and checksum; there is no quick check any
 more. A read back (`bd_media_verify`) does the same for the copies not read
 back in "verify_days" days (default 30; 0 every copy), so a full check can
@@ -668,21 +668,22 @@ half written when the drive was unplugged or the power went, and all of a
 test cut short in its first file) are removed as the drive is next plugged
 in, and said (`bd_drive_test_tidy`).
 
-What the test was to write is kept before its first file is made
-(`media_test.planned_bytes`, with the seed it belongs to in
-`planned_seed`, so a test an older BRODALF wrote since is not taken for
-it). When less was written, because the drive went away or was full before
-that, the part that reads back right proves nothing about the rest: the
-read ends with `cut_short`, records no result, leaves an earlier FAILED or
-passed as it was, removes the test files and asks for a new test. A part
-that reads back wrong still fails the drive. A test that passes but wrote less
-than the test the drive failed (over 1% less, or not up to its first
-fault) ends the same way, with `failed_covered`: the drive stays FAILED. A test written by 0.26.0 or
-older has no planned size: it counts as whole when its last file ends
-short of a full one (the write filled the room), and is held against the
-free space last seen otherwise. `written_plug` tells on Linux whether the
-drive was unplugged in between (the boot's ID and the disk's `diskseq`);
-Windows has no such number, so nothing is said there. The free space is
+Each test is a row of `drive_tests`, made before its first file is, with
+what it means to write (`planned`) and its seed, and never written over by
+a later one: `result` is `passed` or `failed` for a complete test, `short`
+for one that read back right but was cut short, `dropped` for one never
+read back, NULL while its data waits (one of a drive at most). How the drive
+stands goes by the last complete one (`stand_by_tests`). When less was
+written than planned, because the drive went away or was full before that,
+the part that reads back right proves nothing about the rest: the read ends
+with `cut_short`, leaves an earlier FAILED or passed as it was, removes the
+test files and asks for a new test. A part that reads back wrong still fails
+the drive. A test that passes but wrote less than any test the drive failed
+since it last passed one (over 1% less, or not up to the last one's first
+fault) ends the same way, with `failed_covered`: the drive stays FAILED.
+`plug` tells on Linux whether the drive was unplugged in between (the boot's
+ID and the disk's `diskseq`); Windows has no such number, so nothing is said
+there. The free space is
 read again after each step, so what the test files took is not taken for
 the drive being full.
 
@@ -1372,7 +1373,7 @@ elsewhere, a wrong passphrase, a newer format and memory running out are
 not damage. The way back from damage is a copy on a drive (below): the
 command line says how, and makes no error report for it.
 
-Tables: `sources`, `nodes`, `versions`, `media`, `media_hardware`, `copies`,
+Tables: `sources`, `nodes`, `versions`, `disks`, `media`, `media_hardware`, `drive_tests`, `copies`,
 `space_log`, `jobs`, `settings`, `meta` (and `cloud_accounts` in catalogs
 written by 0.3.0), `stars`, `encrypt_paths` and `damaged_files` (0.10.0:
 what the last bit-rot scan found, kept after BRODALF closes; it is created
@@ -1672,16 +1673,18 @@ copies, but they stay in the database and their copies restore.
 ## Drive hardware
 
 `media.location` holds the optional "where it is kept" text, a note only:
-it does not change how places are counted. Whether a drive's copies count
-is worked out once for each drive, not for each copy: the session table
-`drive_now` (`src/media.c`, never saved) holds its disk, `off` (lost, held
-back, on the files' own disk, wiped...) and `gone` (lost or wiped: nothing
-can be restored from it), triggers and `bd_refresh_uncounted` keep it, and
-`BD_SQL_COUNTS` and `BD_SQL_USABLE` (`src/internal.h`) read it. A drive held
-back until it is looked at is in `media_suspect`: 1 its ID is on two disks
-at once (the first one it was on stays in `other_root` and stays the one
-used while both are plugged in), 2 on another disk than before, 3 an older
-copy of itself. `bd_media_split` makes the copy a drive of its own: its ID
+it does not change how places are counted. How a drive stands is one number,
+`media.standing`, bits that can hold at once (`BD_STAND_...`,
+`src/disks.h`): lost, broken, looks wiped, its ID on two disks at once (the
+first one it was on stays in `doubt_other` and stays the one used while both
+are plugged in), on another disk than before, an older copy of itself,
+failing, failed the drive test, maybe wiped (which counts). Only
+`src/disks.c` says what they mean: `bd_drive_counts` in C, and for SQL the
+functions `drive_counts`, `drive_gone`, `drive_uncounted`, `drive_doubt`,
+`drive_lost_why`, `drive_wiped` over it. `BD_SQL_COUNTS` and
+`BD_SQL_USABLE` (`src/internal.h`) and the views `temp.drive_now`,
+`temp.uncounted` and `temp.same_disk` ask those as they are read, so
+nothing is kept twice. `bd_media_split` makes the copy a drive of its own: its ID
 file is renamed to `BRODALF.media.copied`, a new one written, and the
 records of the other drive's copies that are on it too (name and size) are
 given to it as `missing`, so a check or the next backup counts each once it
@@ -1694,9 +1697,8 @@ not itself any more is disconnected and, where its disk is still there,
 noted as wiped (`bd_media_note_wiped`). A job that loses a drive asks the
 same (`bd_media_look`, `bd_fail_drive_gone`), so it says "looks wiped" and
 "set it up again", not "plug it in again", when the drive was formatted.
-Found wiped replaces any
-other reason; the one before is kept beside it (`was_why` and the like) and
-holds again if the drive turns up. `media_hardware`
+Found wiped is said
+before any doubt, which holds again if the drive turns up. `media_hardware`
 holds the last reading of each drive, taken whenever it is plugged in
 (`src/drive_hw.c`): on Windows the volume is mapped to its physical disk
 (`IOCTL_STORAGE_GET_DEVICE_NUMBER`), then `IOCTL_STORAGE_QUERY_PROPERTY` gives
@@ -1723,17 +1725,55 @@ two folders on one block device (the same device number in
 `/sys/dev/block`) count as one disk too (critique 0.25.0, 28); a folder on
 none (tmpfs, overlay) has no identity, as before.
 The drive's identity stays the `BRODALF.media` UUID; a serial number that
-changes under the same UUID is logged. The disk each backup root is on
-(`root_disks`, so a drive on that disk does not count) is read only as far
-as its size (`bd_drive_hw_identity`: no health data), once per volume while
-the catalog is open; a volume that is not as it was then (another disk at
-the same drive letter: its mount point, GUID or serial number differ) is
-read again. A disk that says no serial number is known by its partition table's
-ID (`media_hardware.disk_id`: the MBR disk signature or GPT disk GUID from
-`IOCTL_DISK_GET_DRIVE_LAYOUT_EX`, udev's `ID_PART_TABLE_UUID` on Linux,
-with the disk's size), kept as the disk tag `g:<id>` of every drive and
-backup root on it; without one, the tag is learnt while two of them are
-plugged in at once, a root counting as always plugged in. A drive set up
+changes under the same UUID is logged.
+
+### Which disk a drive is on
+
+A physical disk is a row of `disks`; `media.disk_id` and `sources.disk_id`
+point at it, and two of them are on one disk when those are equal.
+`bd_disk_resolve` (`src/disks.c`) is the only place that sets them, when a
+drive is connected and at each scan that finds a root (a root held back
+because its files are gone keeps its disk). It goes by the first of these
+that tells:
+
+1. The device each is on now (`bd_drive_hw.disk_now`), against every other
+   drive whose ID file reads and every root there: one device is one disk,
+   and the rows of all on it are merged; two devices are two disks, and if
+   they had one row, or have one number, they are told apart for good
+   (`disks.twin`: that number tells neither from now on).
+2. The row it is on, while its disk reads as at its last reading.
+3. The serial number with model and size, unless several disks were seen to
+   have it.
+4. The partition table's ID (`bd_drive_hw.disk_id`: the MBR disk signature or
+   GPT disk GUID from `IOCTL_DISK_GET_DRIVE_LAYOUT_EX`, udev's
+   `ID_PART_TABLE_UUID` on Linux) with the size, which may differ by a
+   thousandth, 64 MB at most, as a USB case keeps or rounds it.
+5. The volume's serial number (`disks.sure` 0 when nothing else says so).
+6. A new row.
+
+How doubtful pairs are decided (`tests/test_disks.c` has them all, each
+alone and together, in either order):
+
+| Read one after the other | Decided | Said |
+|---|---|---|
+| one table ID, no serial number: partitions, or a sector copy | one | same disk as |
+| one volume number and nothing else | one | shares a volume serial number |
+| one serial number, model and size, two table IDs: two disks in one USB case, or one re-partitioned | one, until the first is back with its own table ID | same disk as |
+| one table ID, two serial numbers: one disk in two cases, or a clone set up as a new drive | two (`disks.maybe`) | may be on the same disk; `need` and `at-risk` end with 2 |
+| nothing that tells | two | cannot be told apart unless plugged in together |
+
+A drive whose own reading changed: with another serial number but the same
+table ID or volume number, size and nothing against it, it is in another USB
+case (or is a sector copy, which holds the same) and counts, unless the
+files copied last are missing on it (`note_older_disk`). Any other number
+that changed (size, volume, table ID with no serial number to go by) is
+another disk: it stops counting until a check.
+
+Only the identity of a root's disk is read (`bd_drive_hw_identity`: no health
+data). A disk that says its serial number is read once per volume while the
+catalog is open; a volume that is not as it was then (another disk at the
+same drive letter: its mount point, GUID or serial number differ) is read
+again, and one that says none at each scan. A drive set up
 again (`--wiped`, `--same`) keeps when (`media.setup_ms`, the new ID file's
 `created_ms`): an ID file written before is an old one and is never taken
 for the drive.

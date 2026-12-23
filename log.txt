@@ -1,0 +1,147 @@
+$ brodalf-cli new C:\s4\f.brodalf Z:\Dokumente
+will back up Z:\Dokumente
+created C:\s4\f.brodalf (database 44831eea-9378-4741-a96c-be28ab47bb78)
+scan it next:  brodalf-cli scan C:\s4\f.brodalf
+[exit 0]
+
+$ brodalf-cli option C:\s4\f.brodalf reserve_mb 20
+reserve_mb      20   space kept free on every drive so the newest database always fits there
+[exit 0]
+
+$ brodalf-cli scan C:\s4\f.brodalf
+  scanning Z:\Dokumente
+scanned 13 files in 1 folder: 13 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:\s4\f.brodalf Y:\ Klein
+set up Y:\ as "Klein"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\s4\f.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\s4\f.brodalf X:\ Gross
+set up X:\ as "Gross"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\s4\f.brodalf X:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\s4\f.brodalf X:\
+backup: 13 copied (124 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  13 of 13 files, 124 MB of 124 MB, on "Gross"; 13 written, not read back yet
+backup 2: [....................]   0%  0 of 13 files, 0 bytes of 124 MB
+  # read back from the drive, + written but not read back yet: verify C:\s4\f.brodalf "Gross" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli backup C:\s4\f.brodalf Y:\
+  the drive has no room for some of the files
+backup: 12 copied (59 KB), 0 already there, 0 failed
+1 file (124 MB) did not fit: this drive has no room for it, so it waits for another drive
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  13 of 13 files, 124 MB of 124 MB, on "Gross"; 13 written, not read back yet
+backup 2: [....................]   0%  12 of 13 files, 59 KB of 124 MB, on "Klein"; 12 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\s4\f.brodalf "Gross" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 2]
+
+$ brodalf-cli need C:\s4\f.brodalf
+1 of 13 files (124 MB) has fewer than 2 copies in 2 places
+none of your drives has the room for 1 file (124 MB): free some space on one, or set up a bigger drive, on
+another disk than your files:  brodalf-cli drive C:\s4\f.brodalf <drive folder> <name>
+which files: brodalf-cli at-risk C:\s4\f.brodalf
+[exit 2]
+
+### the data disk D: died and was replaced (its folder is gone); drive Gross is at another place
+$ brodalf-cli restore-plan C:\s4\f.brodalf
+"Klein" is plugged in at Y:\
+plug these in, in this order:
+  1. Klein: 12 files (59 KB)  [connected]
+  2. Gross: 1 file (124 MB)
+13 files to restore, 0 with no copy anywhere
+[exit 0]
+
+$ brodalf-cli restore C:\s4\f.brodalf Z:\Dokumente --root Dokumente
+"Klein" is plugged in at Y:\
+restoring into Z:\Dokumente (the files go straight in, in their folders)
+restore: 12 restored (59 KB), 0 already there, 1 on drives that are not connected, 0 never backed up, 0 failed
+run the same restore again with the other drives (restore-plan says which); what is there is kept
+[exit 2]
+
+['brief 0.docx', 'brief 1.docx', 'brief 10.docx', 'brief 11.docx', 'brief 2.docx', 'brief 3.docx', 'brief 4.docx', 'brief 5.docx', 'brief 6.docx', 'brief 7.docx', 'brief 8.docx', 'brief 9.docx']
+### next day: a scan
+$ brodalf-cli scan C:\s4\f.brodalf
+  scanning Z:\Dokumente
+scanned 12 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+[exit 0]
+
+$ brodalf-cli need C:\s4\f.brodalf
+0 of 12 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+$ brodalf-cli at-risk C:\s4\f.brodalf
+goal: 2 copies in 2 places
+0 of 12 files are short of it (0 bytes)
+1 deleted file is kept on drives, with fewer than 2 copies
+[exit 0]
+
+$ brodalf-cli status C:\s4\f.brodalf
+Gross
+  up to date:    12 files (59 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    1 deleted file, 0 older versions (0 bytes)
+  last backup:   2026-12-23 20:30: 13 copied
+  last check:    never
+  database copy: revision 7, written 2026-12-23 20:30
+  database:      2 copies of the database (24 KB; the newest 12 KB), as counted 2026-12-23
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 13 copies written, not read back from the drive yet
+
+Klein  [plugged in at Y:\]
+  up to date:    12 files (59 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-23 20:30: 12 copied
+  last check:    never
+  database copy: revision 8, written 2026-12-23 20:30
+  database:      2 copies of the database (24 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 12 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  12 of 12 files, 59 KB of 59 KB, on "Klein"; 12 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  12 of 12 files, 59 KB of 59 KB, on "Gross"; 12 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\s4\f.brodalf "Klein" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+### drive Gross is fetched, the same restore again, as printed
+$ brodalf-cli restore C:\s4\f.brodalf Z:\Dokumente --root Dokumente
+"Gross" is plugged in at X:\, "Klein" at Y:\
+restoring into Z:\Dokumente (the files go straight in, in their folders)
+restore: 0 restored (0 bytes), 12 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ brodalf-cli restore-plan C:\s4\f.brodalf
+"Gross" is plugged in at X:\, "Klein" at Y:\
+plug these in, in this order:
+  1. Klein: 12 files (59 KB)  [connected]
+12 files to restore, 0 with no copy anywhere
+[exit 0]
+
+$ brodalf-cli restore C:\s4\f.brodalf C:\neu
+"Gross" is plugged in at X:\, "Klein" at Y:\
+restoring into C:\neu (the files go straight in, in their folders)
+restore: 12 restored (59 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ brodalf-cli need C:\s4\f.brodalf
+0 of 12 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+MISSING on the PC: {'Hochzeit.mp4'} in the full restore: {'Hochzeit.mp4'}
+windows: [('f.brodalf - BRODALF', 'BrodalfMain')]
+shot window

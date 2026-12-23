@@ -49,18 +49,26 @@ def first(user):
     time.sleep(1.5)
     drive_dialogs(["Recover it","Restore it from my backup","Back it up from here"],nd,"family.brodalf",user+"-red")
     shot(user+"-redstate"); body(); head(); B.plug(); quiet_until(30); time.sleep(1)
-@step("A: recover from Blue when asked")
+
+@step("C: recover from Blue, then Restore it from my backup drives into the same folders")
 def _():
     first("anna")
-    drive_dialogs(["Recover from this drive","It is somewhere else"],nd,"family (from Blue).brodalf","annablue")
-    shot("A1"); body(); head(); state(nd,T,"A2")
-    big(); idle(); closeall(); popup("Back up...","A3"); choose("Every"); end("A4"); closeall(); state(nd,T,"A5"); newlog()
-    press("Review"); time.sleep(1); shot("A6"); dd(); closeall(); cur().close(); R.unplug(); B.unplug()
-@step("B: keep the open database")
+    drive_dialogs(["Recover from this drive","Restore to ","Restore it from my backup","Back it up from here"],nd,"family (from Blue).brodalf","annablue")
+    shot("C1"); body(); head(); state(nd,T,"C2"); tab(6); body(); shot("C3")
+    closeall(); cur().close(); R.unplug(); B.unplug()
+@step("D: both drives in at the start")
 def _():
-    first("carl")
-    dd(); press("Keep the open database"); time.sleep(1.5); idle(); newlog(); shot("B1"); body(); head(); tab(3); body(); 
-    popup("Back up...","B2"); choose("Blue"); end("B3"); closeall(); body(); head(); state(nd,T,"B4"); tab(3); body(); shot("B5")
-    print("newest thesis on Blue:", [str(p) for p in Path(B.root+"BRODALF").rglob("doc 000*")])
-    closeall(); cur().close()
-    cli("recover",B.root,r"C:\Users\carl\again.brodalf"); cli("versions",r"C:\Users\carl\again.brodalf","Documents","Folder 0/doc 000.txt"); cli("search",r"C:\Users\carl\again.brodalf","n0.txt")
+    global R,B,T,nd
+    R,B,T,nd=scenario("dora"); B.plug(); time.sleep(2)
+    setapp(App(None)); maxi(); time.sleep(1); press("Recover the database") if en() else cur().menu("File->Recover the database from a backup drive..."); time.sleep(1.5)
+    drive_dialogs(["Recover it","Restore to ","Restore it from my backup","Back it up from here"],nd,"family.brodalf","dora")
+    shot("D1"); body(); head(); state(nd,T,"D2"); cmp(T,str(nd/"Documents")); closeall(); cur().close(); R.unplug(); B.unplug()
+@step("E: Blue plugged in while Red's restore runs")
+def _():
+    global R,B,T,nd
+    R,B,T,nd=scenario("emma")
+    setapp(App(None)); maxi(); time.sleep(1); press("Recover the database") if en() else cur().menu("File->Recover the database from a backup drive..."); time.sleep(1.5)
+    dd(); press("Recover it"); time.sleep(1); pick(nd/"family.brodalf"); quiet_until(20); idle(); press("Leave it for now"); time.sleep(1); press("Leave it for now"); time.sleep(1); shot("E1"); newlog()
+    tab(6); press("Restore everything"); time.sleep(1); pick(nd); time.sleep(1); dd(); B.plug(); press("Restore 9") or press("Restore to"); time.sleep(1); shot("E2"); 
+    for i in range(5): idle(); time.sleep(1); shot(f"E3{i}"); dd(); newlog(); 
+    closeall(); time.sleep(3); newlog(); dd(); body(); head(); shot("E4")

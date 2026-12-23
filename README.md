@@ -20,6 +20,54 @@ Checking a drive).
 
 See [docs/DESIGN.md](docs/DESIGN.md) for the design.
 
+## Install
+
+Download BRODALF from its
+[Releases](https://github.com/Phawx/BRODALF/releases/latest) page. It runs
+on 64-bit Windows 10 and 11. Take one of:
+
+- **`brodalf-v...-windows-x64-setup.exe`**, the installer. It installs for you
+  only and needs no administrator rights: a Start menu entry, and a
+  double-click on a `.brodalf` file opens it in BRODALF. Remove it under
+  Windows' **Settings > Apps > Installed apps**; your databases and backups
+  stay.
+- **`brodalf-v...-windows-x64.zip`**, the programs alone. Unpack it anywhere
+  and run `brodalf.exe`; nothing is installed. `brodalf-cli.exe` is the
+  [command line](#try-it-from-the-command-line).
+
+The programs are not signed, so Windows warns the first time: "Windows
+protected your PC". Choose **More info**, then **Run anyway**, if you
+downloaded it from the page above.
+
+On Linux only the command line runs; see [Build](#build).
+
+## Your first backup
+
+You need at least one external drive; two are better, one of them kept in
+another place.
+
+1. Start BRODALF and choose **New database...**. Add the folders you want to
+   back up, **Documents** and **Pictures** for instance, then choose where to
+   save the **database**: a small file that lists your files and where their
+   copies are. BRODALF looks through the folders at once.
+2. Plug in the drive. BRODALF asks about it: choose **Set it up as a backup
+   drive**, give it the name on its label, and **Back up now**. What is on the
+   drive already stays as it is.
+3. When it is done, unplug the drive with **Eject** and do the same with the
+   second one. The top of the window says how many files do not have their two
+   copies yet, and what to do next.
+4. Choose **File > Save a recovery sheet to print...** and keep the page with
+   your papers. It says how to get your files back if this PC is gone.
+5. From then on: open BRODALF now and then, plug in a drive and press the big
+   button. Nothing is scheduled, and nothing runs while BRODALF is closed.
+
+To see that it works, pick a file on the **Files** tab, then **Restore what is
+selected in Files...** on the **Restore** tab, into a folder of its own. Every
+drive also holds a copy of the database: on a new PC, install BRODALF, plug a
+drive in and choose **File > Recover the database from a backup drive...**.
+
+![The window with a file selected: its copies and the drives they are on](docs/images/gui-files.png)
+
 ## Status
 
 Version **0.27.0** (2026-12-22) fixes all 111 findings of an independent
@@ -226,36 +274,11 @@ hand). See
 whole loop of scanning, backing up to a USB stick, checking, changing and
 renaming files, keeping old versions and restoring worked first time.
 
-The screenshots below are from 0.5.0 and older; the window has changed
-since, and 0.8.0 puts it in tabs.
-
-## Build
-
-You need CMake 3.16+ and a C compiler. Everything else is bundled in
-`third_party/`.
-
-```sh
-cmake -S . -B build
-cmake --build build --config Release
-ctest --test-dir build -C Release
-```
-
-On Windows this works with Visual Studio (open the folder, or use the commands
-above from a Developer Prompt) or MinGW-w64. To build a Windows `.exe` from
-Linux:
-
-```sh
-cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64-x86_64.cmake
-cmake --build build-win
-```
-
 ## The Windows app
-
-![The ghost tree before a backup](docs/images/gui-before-backup.png)
 
 ### Opening a database
 
-Run `brodalf.exe`, or double-click a `.brodalf` file after associating it.
+Start BRODALF, or double-click a `.brodalf` file (the installer sets that up).
 BRODALF offers the database you used last, which it remembers in
 `%LOCALAPPDATA%\BRODALF\last-database.txt`. Until one is open, only **Open
 database** and **New database** work: every other button and the **Tools**
@@ -388,7 +411,7 @@ leave out; **More** lists the deleted, damaged, in-use and largest files and
 older versions, checks for silent damage, changes where a backup root is,
 and exports the list as CSV.
 
-![A file whose drive is in a box](docs/images/gui-file-details.png)
+![A file whose drives are in their boxes: which one to fetch](docs/images/gui-file-details.png)
 
 **Next backup.** Pick a drive, an extra place, or **Any drive**. The table
 lists the files the next backup would copy there (for Any drive: every
@@ -427,7 +450,7 @@ room; BRODALF remembers both.
 The menus are **File** (new, open, recover the database, the recovery
 sheet, CSV export, exit), **View** (the six tabs, the status of every
 drive, files at risk, the largest, deleted, damaged and in-use files, the
-files the last restore left alone, Refresh, **Appearance** and
+files that restores left alone, Refresh, **Appearance** and
 **Language**), **Tools** (add a backup root,
 scan, the bit-rot scan, change where a root is, back up, back up to every
 plugged-in drive, check a drive, restore, set up a drive, add an extra
@@ -438,7 +461,7 @@ encrypt it; right-click a backup root to stop or resume backing it up,
 change what it leaves out, or say where it is now; right-click a version to
 restore just that version or open its copy on the drive.
 
-![Local backups menu](docs/images/gui-menus.png)
+![The Back up menu: what a backup to each drive would copy](docs/images/gui-back-up-menu.png)
 
 ### Appearance and language
 
@@ -449,8 +472,8 @@ blue tick or dot, greyed flat when they can't be changed), the status bar
 and BRODALF's own dialogs. Its questions (the ones whose buttons say what
 they do) are dark too: Windows only draws them light, so in dark mode
 BRODALF draws them itself, with the same words, buttons and keys, and falls
-back to Windows' own where it can't. Message boxes stay light. With high
-contrast on, BRODALF always uses the high-contrast colours.
+back to Windows' own where it can't. With high contrast on, BRODALF always
+uses the high-contrast colours.
 
 **View > Language** is **Like Windows** (its display language), English,
 Deutsch or Español, and takes effect the next time BRODALF opens. The
@@ -643,8 +666,6 @@ reads the same either way. A restore leaves the empty space out again where
 the disk it goes to allows it, and weighs the room by the data alone. When a
 file does not fit there, the ones after it that do are still restored.
 
-![Drive full](docs/images/gui-drive-full.png)
-
 ### Backing up to several drives at once
 
 With two or more drives plugged in, **Back up to every plugged-in drive**
@@ -752,7 +773,7 @@ would help most, with where each is kept. **Files at risk** on the
 **Next backup** and **Local backups** tabs opens the same list. **View > Largest files**
 lists the biggest files, which BRODALF backs up like any other.
 
-![Files at risk](docs/images/gui-at-risk.png)
+![Files at risk](docs/images/gui-files-at-risk.png)
 
 ### Drives
 
@@ -1084,6 +1105,9 @@ each its own folder there. **Nothing in the destination is overwritten**: a
 file already there with the right contents is skipped, and one that differs
 is left alone and listed on the **Restore** tab, with the backed-up and the
 existing file's size and modified time side by side, and which is newer.
+The list keeps what earlier restores left alone too, until those files are
+restored or you press **Clear this list**; restores that ran one after
+another are reported together.
 
 When the files live on several drives, BRODALF first shows which drives it
 needs, in order, with where each is kept, and restores what the plugged-in
@@ -1112,7 +1136,7 @@ streams*, extra data some programs attach to a file on an NTFS disk (such
 as the mark that it was downloaded). The copies on a drive are ordinary
 files: copied back by hand they are not hidden or read-only.
 
-![Restore plan](docs/images/gui-restore-plan.png)
+![What a restore says before it starts](docs/images/gui-restore-plan.png)
 
 ### Encryption
 
@@ -1127,7 +1151,9 @@ There are four kinds, each on its own, all on the **Encryption** tab:
   are encrypted on every drive and extra place, also the plain ones, and
   everything else stays plain files. Copies made before stay as they are,
   since nothing on a drive is overwritten; new copies and new versions are
-  encrypted. A file moved or renamed into such a folder later gets an
+  encrypted. While such plain copies are left, the tab says so in amber, with
+  the drives they are on, and so do a file's and a folder's details: look
+  there before you lend or give away a drive. A file moved or renamed into such a folder later gets an
   encrypted copy at the next backup to each drive, however old its plain
   copy there. **Stop encrypting it** makes the next new copies plain again.
 - **The database file itself** (**Encrypt the database file**). While
@@ -1202,7 +1228,7 @@ changed later, and without BRODALF and the passphrase the copies cannot be
 found by name. Once a drive hides names, BRODALF 0.8.0 and older can no
 longer open the database.
 
-![An encrypted drive in the versions panel](docs/images/gui-encryption.png)
+![The Encryption tab with an encrypted folder](docs/images/gui-encryption.png)
 
 ### Search
 
@@ -1574,6 +1600,26 @@ what is timed), 20,000 small files, three runs each, before and after:
 | Database copy and list on a drive, 100,000 files | 1.2 s | 0.46 to 0.6 s |
 | Save the catalog, 100,000 files | 0.72 s | 0.24 s |
 | Restore with every drive away, 100,000 files | 11 min | 1 s |
+
+## Build
+
+You need CMake 3.16+ and a C compiler. Everything else is bundled in
+`third_party/`.
+
+```sh
+cmake -S . -B build
+cmake --build build --config Release
+ctest --test-dir build -C Release
+```
+
+On Windows this works with Visual Studio (open the folder, or use the commands
+above from a Developer Prompt) or MinGW-w64. To build a Windows `.exe` from
+Linux:
+
+```sh
+cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64-x86_64.cmake
+cmake --build build-win
+```
 
 ## Layout
 
@@ -2223,6 +2269,10 @@ which describes the current implementation.
   app's log, or a step that does not get its window, dialog or job. The
   screenshots are kept as an artifact, and a run started by hand also puts
   them on the `ui-screenshots-images` branch.
+- The pictures in this README are taken by the same tool:
+  `tools/ui-screenshots/readme-pictures.ps1` on a throwaway Windows machine
+  makes a small database and writes `docs/images/`. Run it again when the
+  window changes.
 - `tests/bench_many.c` times a scan, a backup, a check and a restore of
   many small files and of a few big ones, and checks the counts; ctest
   runs it with a small number, and CI's **Benchmark** step with 20,000

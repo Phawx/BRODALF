@@ -90,7 +90,7 @@ Run-Cli encrypt-folder $Db Documents Taxes
 Run-Cli star $Db Documents Letters
 Run-Cli drive $Db "B:\" "Blue WD" --location "Desk drawer"
 Run-Cli drive $Db "R:\" "Red Seagate" --location "At my sister's"
-Run-Cli place $Db $cloud "OneDrive" --limit 2GB
+Run-Cli place $Db $cloud "OneDrive on this PC" --limit 2GB
 Run-Cli backup $Db "R:\" "B:\" $cloud
 Run-Cli check $Db "R:\"
 Run-Cli check $Db "B:\"

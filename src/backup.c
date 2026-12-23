@@ -2424,6 +2424,7 @@ typedef struct {
     int too_big_said;
     int64_t cluster;     /* its allocation unit: each copy takes a whole number of them */
     drive_folders folders; /* the folders there, and made by now */
+    int full_said;       /* that it has no room for some files was said */
     int no_room;         /* at the start its free space was no more than what is kept free on it: nothing fits */
     int left_cleared;    /* its half-written files from copies that stopped were looked for, as room ran short (U08) */
 } backup_dest;
@@ -2715,6 +2716,7 @@ typedef struct small_files {
     int64_t last_id;       /* the last listed */
     int end;               /* nothing is left to list */
     int alone;             /* one_by_one */
+    int drives;            /* how many the backup goes to */
     size_t read_bytes;     /* read ahead and waiting for their turn */
     size_t write_bytes;    /* being written */
     char *root;            /* the folder last read from, and the threads it bears */
@@ -3015,6 +3017,12 @@ static int small_writers(int sealed)
     return sealed ? bd_pool_size_for_files() : 2;
 }
 
+static void say_no_room(const backup_dest *d, int n, bd_log_fn log, void *log_ctx)
+{
+    if (n > 1) bd_logf(log, log_ctx, "\"%s\" has no room for some of the files: they wait for another drive", d->label);
+    else bd_logf(log, log_ctx, "the drive has no room for some of the files: they wait for another drive");
+}
+
 /* What became of a copy written from memory. */
 static void write_over(backup_sql *sq, backup_dest *d, pending_copy *p, bd_log_fn log, void *log_ctx)
 {
@@ -3054,6 +3062,13 @@ static void write_over(backup_sql *sq, backup_dest *d, pending_copy *p, bd_log_f
                 }
                 kept = !e;
             }
+        } else if (disk_full(e) && d->store->disk_full) {
+            /* A copy before it found the drive full: this one, on its way
+             * then, does not fit either, as those after it, which are not
+             * begun (critique 0.23.0, U79). */
+            d->stats->files_no_room++;
+            d->stats->bytes_no_room += it->version_size;
+            if (!d->full_said++) say_no_room(d, d->files->drives, log, log_ctx);
         } else {
             small_failed(d, p, e, log, log_ctx);
         }
@@ -3667,13 +3682,14 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
     int64_t files_read = 0, rehashed_total = 0, last_save_ms = bd_now_ms();
     int cancelled = 0, gone = 0, left = n;
     roots_gone gone_roots = {{0}, 0};
-    int full_said[MAX_DESTS] = {0}, limit_said[MAX_DESTS] = {0};
+    int limit_said[MAX_DESTS] = {0};
     int64_t biggest = bd_biggest_drive(cat); /* a file over it fits no drive you have */
     int low = bd_option_get(cat, "low_priority");
     small_files sf;
     memset(&sf, 0, sizeof(sf));
     sf.cat = cat;
     sf.alone = one_by_one();
+    sf.drives = n;
     sf.readers = bd_crew_new(todo_files > 1 ? 8 : 0, low);
     if (n > 1) sf.settlers = bd_pool_new(n, low);
     for (int k = 0; k < n; k++) {
@@ -3886,7 +3902,7 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
                             bd_logf(log, log_ctx, "%s is bigger than every backup drive you have: leave it out, or back it up to a bigger drive", it->rel);
                         stats[k].files_bigger_than_drives++;
                         stats[k].bytes_bigger_than_drives += it->version_size;
-                    } else if (!full_said[k]++) {
+                    } else if (!d->full_said++) {
                         if (d->no_room) {
                             /* Not full: smaller than what is kept free on
                              * it for the database's copies (UX review 2). */
@@ -3912,8 +3928,7 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
                             else
                                 bd_logf(log, log_ctx, "nothing fits on the drive: it has %s free, and BRODALF keeps %s free on each "
                                         "drive for its database copies", fr, kp);
-                        } else if (n > 1) bd_logf(log, log_ctx, "\"%s\" has no room for some of the files: they wait for another drive", d->label);
-                        else bd_logf(log, log_ctx, "the drive has no room for some of the files: they wait for another drive");
+                        } else say_no_room(d, n, log, log_ctx);
                     }
                     stats[k].files_no_room++;
                     stats[k].bytes_no_room += it->version_size;

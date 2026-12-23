@@ -315,8 +315,8 @@ the folder there holds other files, BRODALF asks where it is now. If you
 cannot find it, it offers to restore it from your backup drives instead,
 and says which drives to plug in. When a folder's files are all gone with
 about as many unknown ones in their place, as ransomware that renames what
-it encrypts leaves it, BRODALF says that first and offers to restore the
-backup root into another folder.
+it encrypts leaves it, BRODALF says that first: unplug the backup drives,
+clean the PC, then restore the backup root into a new folder.
 
 **The database file.** BRODALF works in the `.brodalf` file itself: what it
 does is on the disk as it is done, so there is nothing to save, and a crash
@@ -637,7 +637,8 @@ lists each one with what happened to it and when, and the files an
 earlier, smaller burst rewrote in the week before (too few to warn about
 then, and backed up as they are) and the files deleted earlier; if the
 changes are yours, **Back up these changes** in that list goes ahead. If they are not,
-**Restore all of these as they were...** brings back every one of them, as
+unplug the backup drives at once, and plug one in only once the PC is clean.
+Then **Restore all of these as they were...** brings back every one of them, as
 it was before the change, into a folder you choose (`restore --changed` on
 the command line), also files deleted before it that you have not marked as
 seen; nothing is overwritten. A backup root whose files are all gone, with
@@ -923,7 +924,10 @@ plugged in, and in red above the tabs; `need`, `status`, `drives` and
 `backup` name it (`need` and `backup` end with exit code 2). Then:
 
 1. Unplug the drive at once, and plug in none of your other backup drives
-   until the PC is clean: what encrypted this one may still be running.
+   until the PC is clean: what encrypted this one may still be running. The
+   window's button does it; until you say **This PC is clean...** there, it
+   starts no backup, check or restore. It is the same when a folder on the
+   PC was hit.
 2. Once the PC is clean, plug the drive in and check every copy on it
    (**Check every copy**; `check family.brodalf E:\`). The copies that are
    whole count again, and the next backup writes the others again, beside
@@ -1175,6 +1179,9 @@ stay in the database as they were.
 Select a file or folder and press **Restore**, or use the **Restore** tab,
 which restores what is selected, everything or the deleted files, shows
 which drives a restore needs, and carries on one that waits for a drive.
+A backup root that cannot be found is offered its old place first, by name;
+in any other folder it gets a folder of its own name. BRODALF scans it there
+afterwards by itself, or asks whether to back it up from the new place.
 Restoring one backup root
 puts its files straight into the folder you choose; restoring several gives
 each its own folder there. **Nothing in the destination is overwritten**: a
@@ -1199,7 +1206,8 @@ drive holds a file itself but one holds the same contents under another
 name, those are restored. A restore also runs when the disk the database is
 on is full or read-only: it then says that what it notes is not kept.
 **Restore deleted files** brings back deleted files as they were
-last seen, and right-clicking a version restores just that one.
+last seen, all of them (**Restore all...**) or those you select (Ctrl+A
+selects every one), and right-clicking a version restores just that one.
 
 After many files changed at once, as when ransomware renamed what it
 encrypted, the files that are gone are not in a restore of what is in the

@@ -208,9 +208,12 @@ same path are both held; a folder whose files were all edited is not.
 How many unknown files stand in a held root is kept beside the hold
 (`held_new.<id>`, `files_new_there`): five or more, and at least half as
 many as are gone, is what ransomware that renames leaves
-(`bd_root_replaced`), so that is said first, with a restore into another
-folder as the first choice. Its files are not changed ones: the mass change
-list and `restore --changed` name the root as not included.
+(`bd_root_replaced`): the ransomware alarm is raised (see
+[Ransomware](#ransomware)), and the restore goes into another folder first.
+Its files are not changed ones: the mass change list and
+`restore --changed` name the root as not included. A root being restored to
+its own place whose restore still waits for a drive (`bd_restore_unfinished`)
+is held as well: the files not back yet are not marked deleted.
 
 ## What a folder's listing says
 
@@ -299,6 +302,12 @@ deleted since come too, those found since do not. One whose contents then
 no backup copied comes back as the last ones it had before that, counted in
 `files_older_version`, else it is one never backed up as it was then: both
 the restore and its plan name those and end with 2.
+A backup root that cannot be found is offered its old place first, named; when
+that is under another user name, the same folder under this one is offered
+too. Any other folder gets a folder of the root's name in it, so two roots
+never mix. After it, the window scans the root at its old place by itself, or
+asks whether to back it up from the new one and scans it there. A root whose
+files were replaced goes into a new folder beside the old one.
 With `changed_only` (`--changed`)
 the files a mass change counts come back as they were before it, also
 files found deleted while the change waits for the user's word and marked
@@ -872,6 +881,26 @@ other files are in their place; with some left, those that are not right
 are marked. The command line and the window offer only the way on that is
 true: `--wiped` or "set it up again" with none left, `--same` with some, and
 a check after it when it was hit.
+
+### Ransomware
+
+Ransomware on this PC encrypts every drive plugged in, so the steps have one
+order everywhere: unplug the backup drives, clean the PC, and only then plug
+a drive in, check it and restore. The alarm is the setting `ransom`
+(`bd_ransom_raise`): the drive hit, or 0 for a backup root. It is raised when
+a drive newly stands as hit, as it is plugged in, before a backup, or by the
+quick look at the start of a check (`replaced_since`), and when a scan finds
+a root replaced or more of its files gone. It stays, over restarts, until the
+person says that the PC is clean (`bd_ransom_clean`); a new finding raises it
+again. While it stands the window starts no backup, check, restore,
+compression or drive test: each asks for the clean PC first (`clean_first`,
+and `enqueue` as the last gate), and a drive plugged in is asked to be
+unplugged again. The command line tells the same order in its warnings and
+starts what it is told to.
+
+A mass change may be the person's own work, so it does not close that gate:
+its question has "I changed these files myself", the unplugging, and the
+review of the files; a restore of them asks for the clean PC.
 
 ## Layout on a drive
 
@@ -2117,6 +2146,59 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
   page lower than `page_min_height` (its lists at three rows, its texts
   folded) gets a scroll bar, and the keyboard brings the control it moves
   to into sight.
+- The headline (`header_refresh`) is one sentence, a line under it and one
+  button. The button does what the sentence says, nothing the sentence warns
+  of is a click away, and a step only hands can do (plug in, unplug by hand)
+  has no button of another kind. The first state that holds is shown:
+
+  | The sentence | The button |
+  | --- | --- |
+  | No database is open | none: the start page has Open and New |
+  | Reading where your files stand... | none |
+  | Nothing to back up yet | Add a folder to back up... |
+  | *X* looks hit by ransomware: unplug it / your backup drives now | Unplug *X* / the backup drives |
+  | *root* may have been hit by ransomware: unplug your backup drives now | the same |
+  | the same two, no drive plugged in: clean this PC first | This PC is clean... |
+  | No backup drive yet | Set up a drive... |
+  | BRODALF could not tell how many copies your files have | Scan now (works them out again) |
+  | Files on *X* were replaced: check every copy on it | Check every copy |
+  | Files on *X* were replaced: set it up again (none of its copies is right) | Set it up again... |
+  | The files of *root* were replaced: restore it into a new folder | Restore it... |
+  | The files of *root* were replaced: say where they are now (no drive has any) | Where is it now?... |
+  | Many files changed since the last backup: look at them first | Review the changed files... |
+  | The restore of *root* is not finished: continue it | Continue the restore... |
+  | N files on this PC are not brought up to date yet | Bring them up to date... |
+  | N backup roots are not scanned yet | Scan now |
+  | No files found yet | Scan now |
+  | N files are not read yet, so they are not backed up | Scan now |
+  | N files could not be read (close the program or give the permission, then scan) | Scan now |
+  | N files are online-only (keep them on this device, then scan) | Scan now |
+  | N folders could not be looked into (give the permission, then scan) | Scan now |
+  | N backup roots are left out of backups | Restore it or say where it is... / Where is it now?...; Scan now when it is there again |
+  | Plug in *X* and *Y* at once to be sure of your copies | none: it is done by hand |
+  | Every file known at the last scan has N copies (that scan is old) | Scan now |
+  | Every file has N copies | none; Check *X* when copies on it were never read back |
+  | ... is encrypted and there is no recovery key yet | Make the recovery sheet... |
+  | N files have no copy / not N copies yet, and the line under it: | |
+  | - A backup to *X* copies N files | Back up to *X* |
+  | - They are in *root*, left out of backups | as for a root left out |
+  | - No drive can take them as things are (not read, online-only) | Scan now |
+  | - *X* looks wiped. Set it up again | Set it up again... |
+  | - The test data on *X* waits to be read back | Read back the test data |
+  | - Files on *X* were replaced; plug it in, then check it | none until it is plugged in |
+  | - *X* would help, but its copies do not count until checked | Check every copy; none until it is plugged in |
+  | - Nothing more fits on *X*. Plug in *Y*: it has room | Which drive to plug in... |
+  | - Nothing fits on *X*, as more is kept free than this database needs | Keep less free... |
+  | - Nothing fits on *X*. Set up a bigger drive | Set up a bigger drive... |
+  | - Their only copies are on a drive that does not count | Set up a drive... |
+  | - None of your drives would add a copy | Set up another drive... |
+  | - Your backup drives are not plugged in / have them already. Plug in one | Which drive to plug in... |
+
+  A warning bar never repeats the headline's button. A new state gets a row
+  here.
+- The Files list is virtual (`LVS_OWNERDATA`): it holds a reference per row
+  and makes text, colour and tooltip as a row is shown, so a folder of 50,000
+  files opens and sorts at once.
 - Dialogs: every dialog procedure calls `theme_dialog` first, which
   translates it, themes it and, as it is first shown, makes it fit
   (`dialog_fit`): cut-off text gets its room, then, if the dialog is larger

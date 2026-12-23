@@ -1,0 +1,41 @@
+import hashlib, os, subprocess, time, urllib.request, zipfile, traceback
+from pathlib import Path
+import lab
+from lab import *
+B = "https://github.com/Phawx/BRODALF/releases/download/v0.28.0/brodalf-v0.28.0-windows-x64"
+W = Path("C:/rel"); W.mkdir(exist_ok=True)
+def step(f):
+    print("=====", f.__name__)
+    try: f()
+    except Exception: traceback.print_exc(); print("STEP FAILED", f.__name__)
+sha = lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()
+def tree(r): return {str(p.relative_to(r)): sha(p) for p in Path(r).rglob("*") if p.is_file()}
+def download():
+    for e in (".zip", "-setup.exe"):
+        p = W / ("b" + e); urllib.request.urlretrieve(B + e, p); print("SHA", e, sha(p), p.stat().st_size)
+    zipfile.ZipFile(W / "b.zip").extractall(W / "zip"); print(sorted(p.name for p in (W / "zip").iterdir()))
+def install():
+    r = subprocess.run([str(W / "b-setup.exe"), "/S"]); print("setup exit", r.returncode); time.sleep(3)
+    print(ps(r"Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* | ? DisplayName -match brodalf | fl DisplayName,DisplayVersion,InstallLocation,UninstallString"))
+    print(ps(r"Get-ChildItem $env:LOCALAPPDATA\Programs -Recurse | select FullName,Length | ft -auto | out-string -width 200"))
+    print(ps(r"Get-ChildItem Registry::HKCU\Software\Classes | ? Name -match brodalf | % { $_.Name; (Get-ItemProperty $_.PSPath).'(default)' }"))
+    ex = [p for p in Path(os.environ["LOCALAPPDATA"]).rglob("brodalf.exe")]; print(ex)
+    for n in ("brodalf.exe", "brodalf-cli.exe"):
+        q = ex[0].parent / n; print("same as zip:", n, q.exists() and sha(q) == sha(W / "zip" / n))
+    lab.EXE = str(ex[0]); lab.CLI = str(W / "zip" / "brodalf-cli.exe"); cli("--version")
+def story():
+    s = Path("C:/story/Docs"); s.mkdir(parents=True)
+    for i in range(300): (s / f"d{i%7}").mkdir(exist_ok=True); (s / f"d{i%7}" / f"f{i}.bin").write_bytes(os.urandom(20000 + i * 97))
+    global a, b, db; a, b = Drive("Red", mb=600), Drive("Blue", fs="exfat", mb=600); db = Path("C:/story/f.brodalf")
+    cli("new", db, s); cli("drive", db, a.root, "Red", "--yes"); cli("drive", db, b.root, "Blue", "--yes")
+    cli("backup", db, "Red", "Blue", "--scan"); cli("at-risk", db); cli("check", db, "Red"); cli("check", db, "Blue")
+    cli("restore", db, "C:/story/out"); print("RESTORE SAME:", tree(s) == tree("C:/story/out"))
+    db.rename("C:/story/away.brodalf"); cli("recover", b.root, "C:/story/rec.brodalf"); cli("restore", "C:/story/rec.brodalf", "C:/story/out2"); print("RESTORE AFTER RECOVER SAME:", tree(s) == tree("C:/story/out2"))
+    Path("C:/story/away.brodalf").rename(db)
+def window():
+    ap = App(db, 6); ap.shot("window"); print(ap.win.window_text()); ap.close(); print("alive", ap.alive())
+def older():
+    Path("C:/old").mkdir(); u = B.replace("0.28.0", "0.27.0") + ".zip"; urllib.request.urlretrieve(u, "C:/old/z.zip"); zipfile.ZipFile("C:/old/z.zip").extractall("C:/old/z")
+    o = next(Path("C:/old/z").rglob("brodalf-cli.exe")); print(subprocess.run([str(o), "new", "C:/old/o.brodalf", "C:/story/Docs"], capture_output=True, text=True).stdout)
+    h = sha("C:/old/o.brodalf"); cli("status", "C:/old/o.brodalf"); print("OLD FILE UNTOUCHED:", h == sha("C:/old/o.brodalf"))
+for f in (download, install, story, window, older): step(f)

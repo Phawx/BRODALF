@@ -71,7 +71,19 @@ drive in and choose **File > Recover the database from a backup drive...**.
 
 ## Status
 
-Version **0.27.0** (2026-12-22) fixes all 111 findings of an independent
+Version **0.28.0** (2026-12-23) reworks how BRODALF keeps its database and
+works out what is safe. **Databases made with 0.27.0 or earlier do not open
+in it**: make a new one and back up again; the old backups on your drives
+stay as they are, and 0.27.0 still opens them. It fixes 161 findings of four
+rounds of independent reviews, all but part of one small one. Whether a file
+is safe is answered in one place for the window and every command; the
+`.brodalf` file is worked in directly, so a crash or power cut loses at most
+the last moment; restoring to a date is exact; two copies of a database that
+went separate ways can be brought together; and scans, lists, backups and
+restores are much faster. It was tested on Linux and on GitHub's Windows
+machines with virtual disks, not on a real Windows PC yet.
+
+0.27.0 (2026-12-22) fixes all 111 findings of an independent
 critique of 0.26.0 (5 high, 31 medium, 75 low), 3 fixes of 0.26.0 that
 held only in part, and what a review of these fixes found: a changed file
 or a folder that no scan could read no longer counts as backed up; files
@@ -2180,6 +2192,20 @@ on a local machine needs to pick the work up without the chat history.
   waits for the long runs of both. The database format is unchanged:
   0.17.0's command-line tool was seen scanning, checking and backing up a
   database 0.18.0 saved, and 0.18.0 then restoring every file as it was.
+- v0.28.0 (2026-12-23): 161 findings of four rounds of independent judges
+  (76, 35, 46 and 4; one small one, c5-11, in part) and a rebuild of the
+  core. Schema 102 and page format 3: older databases do not open. A file's
+  kind and what it is worth in one place (src/facts.c, queue.c, with pass.c
+  as the check on it); history in `past` and `root_scans` (history.c); disks
+  as rows (disks.c, drivelook.c); the database used in place with checked or
+  sealed pages (pagefile.c, dbheader.c, fastseal.c); lines of database
+  copies (lineage.c, dbcopy.c); take-in (takein.c) and catch-up (behind.c);
+  files a restore has yet to bring (`restore_waits`); a change time not
+  known means that the file is read (BD_CTIME_READ_AGAIN). Speed: a walk and
+  hashing on several threads (walk.c, hashfast.c, BLAKE3 1.8.9), copies,
+  restores and checks in groups. Tests: r1_*, r2_*, r3_* and r4_*, golden
+  outputs of every listing command, and the power-cut test in a part for
+  each command.
 - v0.27.0 (2026-12-22): the fixes for all 111 findings of the independent
   critique of 0.26.0 (brodalf/reviews/critique-0.26.0.md), K1-K3 of the
   0.26.0 fix check, and the faults four reviewers found in the merged

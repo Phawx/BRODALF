@@ -1,54 +1,35 @@
-Run the installer (`brodalf-v0.27.0-windows-x64-setup.exe`): it needs no administrator rights, adds BRODALF to the Start menu and, if you tick it, the desktop. Or unzip the zip anywhere and run `brodalf.exe`.
+**Databases made with 0.27.0 or earlier do not open in this version.** BRODALF says so and leaves the old file as it was. To move on, make a new database and back up again: your drives keep the old backups untouched, beside the new ones, so a drive needs room for both. The files in an old backup that is not encrypted can be copied back with Explorer; for the rest, keep [0.27.0](https://github.com/Phawx/BRODALF/releases/tag/v0.27.0), which still opens its own databases. Until 1.0, later versions may ask for this again.
+
+**Install:** run `brodalf-v0.28.0-windows-x64-setup.exe`. It needs no administrator rights, adds BRODALF to the Start menu and opens `.brodalf` files with it. Or unzip the zip anywhere and run `brodalf.exe`.
 
 **Windows SmartScreen** will warn that the app is from an unknown publisher, because it is not code-signed. Click **More info**, then **Run anyway**.
 
-**Nothing new in this build has been tried on a real Windows PC or on real USB drives yet.** It was built and tested on Linux, by Windows CI (where a test run drives the window app as a person would), and partly under Wine. Please try it on a test folder first.
+**How it was tested:** on Linux and on GitHub's Windows machines, with virtual disks that were pulled out, filled up and cut off mid-write. It has not been tried on real USB drives. Four rounds of independent reviews found 161 problems since 0.27.0. All but part of one small one are fixed; the fixes of the last four have tests of their own, but no new reviewer has looked at them.
 
-This build fixes all 111 findings of an independent critique of 0.26.0 (5 high, 31 medium, 75 low), 3 fixes of 0.26.0 that held only in part, and what a review of these fixes found. Everything settled before still holds: nothing on a backup drive is ever overwritten or deleted, except the drive test's own test files and BRODALF's own half-written files; nothing starts by itself except the scan when a database opens; every copy is still flushed before it counts.
+**Safer**
+- What makes a file safe is worked out in one place, so the window and every command give the same answer.
+- BRODALF works in the `.brodalf` file itself, and what it does is on the disk as it is done. A crash or power cut loses at most the last moment, and damage to the file is noticed.
+- A changed file that keeps its size and date is no longer missed after its folder moved or its disk got another drive letter.
+- After a restore that still waits for another drive, the files not back yet are no longer taken for deleted, and the same restore brings them.
+- Before a backup, BRODALF looks whether copies on the drive are gone or were changed there.
+- Files replaced all at once, on the PC or on a drive, are called possible ransomware, with the steps to take.
+- Copied (cloned), wiped and swapped drives are told apart better, and stop counting until that is settled.
+- `restore --before` gives every file as it was on that date, deleted ones included.
 
-**After updating, more may be shown as not safe than before.** That is most often a file or folder BRODALF could not read, which older versions counted as backed up.
+**New**
+- **Bring in what this drive knows** (`take-in`): two copies of a database that went separate ways become one again.
+- **Bring them up to date** (`catch-up`): on a new PC, files older than their last backup are brought up to date, not taken for changed.
+- The README starts with how to install BRODALF and make a first backup.
 
-**Files a scan could not read**
-- A changed file that is in use, not permitted or only online no longer counts as backed up with its old contents. `need`, `at-risk`, `status`, `restore` and the window app name it, and folders that could not be opened too.
-- Online-only cloud files get their own advice instead of "set up another drive".
-- Missing or held backup roots are shown wherever BRODALF says how safe your files are.
-- A left-out file or folder stays left out when it is renamed, where the line names that one item. A line with a wildcard in the name, like `*.part`, does not follow the new name.
+**Faster:** with 200,000 small files on Linux, compared with 0.27.0, scans took about 8 to 23 times less time, backups and restores 2 to 5 times less, and most lists 20 to 200 times less. Copying is held back by the drive.
 
-**Backing up and restoring**
-- On a full disk, a restore or backup could count files that were cut short as done (also in 0.26.0). They are now named as failed, and the cut files removed.
-- File names of 244 to 255 characters are backed up and restored.
-- `restore --before` names the files it can't be sure of and exits 2.
-- A restore goes on past files with no room, keeps the holes of sparse files, and says when a file comes back as an older version and why.
-- **Restore all of these as they were...** in the list of changed files brings back every file of a mass change, deleted ones included.
-- The mass-change warning no longer counts files you left out, or deletions from before the last backup. A PC clock that was wrong for a while does not switch it off.
-
-**Drives**
-- A drive test that was cut short no longer passes, and a smaller test does not clear a failed one. If you ever stopped a drive test, run it again.
-- A drive that looks wiped stops counting until it is set up again. `--wiped` refuses a disk that is not that drive.
-- A clone or an older image of a drive stops counting until every copy on it was checked.
-- Two drives that may share a disk are named, and `need` and `at-risk` exit 2 until that is settled.
-- Marking a drive lost says how many files have no other copy that counts.
-
-**Recovery and encryption**
-- Recover opens the copy of the database saved last and names any other line of it. If you recovered twice with 0.26.0, look at the note about another copy on your drives.
-- If the newest copy is damaged, every drive is searched, and a copy older than the open database is opened only after a question.
-- BRODALF asks for the passphrase when a save needs it, and names the drives that still open with the earlier one.
-- `encrypt-database off` says that the kept recovery key goes.
-
-**Speed:** the first scan of a big folder, renamed big folders, `deleted`, `at-risk`, `sets`, `status` and `drives` are much faster with many files.
-
-**The window app:** the headline names everything that is wrong, the most serious first. The full-copy bars are shown per drive. German and Spanish were read through and corrected, numbers and dates are written one way, and cut texts fit.
-
-**Changes for scripts**
-- `need`, `at-risk` and `backup` can exit 2 where they exited 0: files or folders not read, a wiped drive, or drives that may share a disk.
-- `verify` with nothing due records no check, and exits 2 while damage stands. `drive-test read` exits 2 for a test cut short.
-- `export` asks first; use `--yes` in scripts. `backup --json` always prints one array.
-- `restore` exits 2 when a file comes back as an older version because no scan could read the newest.
-- Drive names can't be only blanks or hold control characters. Impossible dates and empty restore folders are refused.
-- JSON output has new fields; none were renamed.
-
-**Database:** only new tables, columns and an index, added when an older database opens. 0.26.0 can still open a database this build used.
-
-**Known limits:** a file put back with its old date before a scan saw the change stays "not sure" for `restore --before`. A drive that an older version wrongly set up as wiped can't be taken back with `--same`. A sector-by-sector copy of a partitioned disk with no serial number is taken for the original when each is plugged in alone.
+**Known limits**
+- On a FAT or exFAT disk used as a backup root, a changed file that keeps its size and date is found only by a scan that reads every file (`scan --bitrot`). Containers and disk images there are read at every scan.
+- Before a backup only a few dozen copies on the drive are looked at, so files deleted or changed on it elsewhere may be noticed late. **Check drive** finds them all.
+- After Recover opened an older copy of the database, copies found damaged since count again until the next check. BRODALF says so.
+- `catch-up` says that everything is up to date also when the backup roots can't be reached.
+- `restore --before` does not name files you had BRODALF forget since (`deleted-forget`).
+- With a folder of 50,000 files open, the window's list pauses for about half a second when something changes.
+- For a new database, BRODALF may suggest a hidden folder (AppData). You can choose another place.
 
 German and Spanish are machine-translated and have not been checked by a speaker.

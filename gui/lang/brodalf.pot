@@ -6983,11 +6983,13 @@ msgid ""
 msgstr ""
 
 msgid ""
-"If you made these changes, back them up. If you did not, do not trust them as they are: restore all of them as they were, or the drive's copy of one."
+"If you did not make these changes, unplug your backup drives now, clean this PC, and only then restore all of them as they were."
 msgstr ""
 
-msgid ""
-"If you did not make these changes, do not trust them as they are: restore all of them as they were, or the drive's copy of one."
+msgid "If you did, back them up."
+msgstr ""
+
+msgid "If you did, say so here: the next backup takes them in."
 msgstr ""
 
 #, c-format
@@ -12815,20 +12817,6 @@ msgstr ""
 msgid "Add a folder to back up..."
 msgstr ""
 
-msgid "No backup drive yet"
-msgstr ""
-
-msgid ""
-"Your files have no copies yet. Set up a USB stick or another drive, and BRODALF copies every file to it."
-msgstr ""
-
-msgid "BRODALF could not tell how many copies your files have"
-msgstr ""
-
-msgid ""
-"Reading the figures from the database failed; the app log (Help > Show the app log) says why. Scan now works them out again."
-msgstr ""
-
 #, c-format
 msgid "%ls may have been hit by ransomware: unplug your backup drives now"
 msgstr ""
@@ -12858,11 +12846,25 @@ msgid "Other files or contents are where its copies were."
 msgstr ""
 
 msgid ""
-"If it was not you, what did it may still run on this PC, and it encrypts every drive it finds. Plug none in again until this PC is clean; then BRODALF checks the drives and restores your files."
+"If it was not you, ransomware may still run on this PC, and it encrypts every drive it finds. Plug none in again until this PC is clean; then BRODALF checks the drives and restores your files."
 msgstr ""
 
 msgid ""
-"If it was not you, what did it may still run on this PC, and it encrypts every drive it finds: plug none in until this PC is clean. Then say so here, and BRODALF checks the drives and restores your files."
+"If it was not you, ransomware may still run on this PC, and it encrypts every drive it finds: plug none in until this PC is clean. Then say so here, and BRODALF checks the drives and restores your files."
+msgstr ""
+
+msgid "No backup drive yet"
+msgstr ""
+
+msgid ""
+"Your files have no copies yet. Set up a USB stick or another drive, and BRODALF copies every file to it."
+msgstr ""
+
+msgid "BRODALF could not tell how many copies your files have"
+msgstr ""
+
+msgid ""
+"Reading the figures from the database failed; the app log (Help > Show the app log) says why. Scan now works them out again."
 msgstr ""
 
 #, c-format
@@ -13195,6 +13197,11 @@ msgid ""
 msgstr ""
 
 msgid "Read back the test data"
+msgstr ""
+
+#, c-format
+msgid ""
+"Files on %ls were replaced, so its copies do not count until every copy on it is checked. Plug it in, then check it."
 msgstr ""
 
 #, c-format
@@ -13769,7 +13776,7 @@ msgid "Is this PC clean?"
 msgstr ""
 
 msgid ""
-"What encrypted the files may still run on this PC, and it encrypts every drive it finds. Before you say yes:\n"
+"Ransomware may still run on this PC, and it encrypts every drive it finds. Before you say yes:\n"
 "\n"
 "1. Leave every backup drive unplugged, and take this PC off the network.\n"
 "\n"
@@ -13823,7 +13830,7 @@ msgid "Pull the backup drives out now"
 msgstr ""
 
 msgid ""
-"What did that may still run on this PC, and it encrypts every drive it finds. If it was not you, do this, in this order:\n"
+"If it was not you, ransomware may still run on this PC, and it encrypts every drive it finds. Do this, in this order:\n"
 "\n"
 "1. Unplug every backup drive now.\n"
 "2. Clean this PC.\n"

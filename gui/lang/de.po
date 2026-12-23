@@ -944,11 +944,13 @@ msgstr ""
 msgid ""
 "Backup root %ls: its restore is not finished, so its %ls files that are not back yet are left as they were. Nothing was marked deleted. Plug in the drive that holds them and continue the restore."
 msgstr ""
+"Quellordner %ls: Die Wiederherstellung ist nicht fertig, daher bleiben die %ls Dateien, die noch nicht zurück sind, wie sie waren. Nichts wurde als gelöscht markiert. Schließen Sie das Laufwerk an, auf dem sie sind, und setzen Sie die Wiederherstellung fort."
 
 #, c-format
 msgid ""
 "%ls files the database does not know are in %ls instead: that can mean ransomware encrypted the files and renamed them. If you did not do this, unplug your backup drives now, and plug one in only once this PC is clean. Then restore this backup root into another folder."
 msgstr ""
+"Stattdessen sind %ls Dateien, die die Datenbank nicht kennt, in %ls: Das kann heißen, dass Ransomware die Dateien verschlüsselt und umbenannt hat. Wenn Sie das nicht waren, trennen Sie Ihre Sicherungslaufwerke jetzt, und schließen Sie erst wieder eines an, wenn dieser PC sauber ist. Stellen Sie diesen Quellordner danach in einem anderen Ordner wieder her."
 
 #, c-format
 msgid ""
@@ -5673,31 +5675,37 @@ msgstr "%ls%ls von %ls frei beim letzten Anschluss\r\n"
 
 #, c-format
 msgid "Unplug %ls"
-msgstr ""
+msgstr "%ls trennen"
 
 msgid "Unplug the backup drives"
-msgstr ""
+msgstr "Sicherungslaufwerke trennen"
 
 msgid ""
 "I did not change them\n"
 "Unplug the backup drives now, then clean this PC."
 msgstr ""
+"Ich habe sie nicht geändert\n"
+"Jetzt die Sicherungslaufwerke trennen, dann diesen PC säubern."
 
 msgid ""
 "None of its copies is left, and other files are in their place, so nothing on it counts. Set it up again: the next backup copies its files to it."
 msgstr ""
+"Von seinen Kopien ist keine mehr da, und an ihrer Stelle sind andere Dateien, daher zählt nichts darauf. Richten Sie es wieder ein: Die nächste Sicherung kopiert seine Dateien darauf."
 
 msgid ""
 "Other files or contents are where its copies were, so they do not count, and nothing is written to it. Set it up again and check it: the copies that are whole count again."
 msgstr ""
+"Wo die Kopien waren, sind andere Dateien oder Inhalte, daher zählen sie nicht, und es wird nichts darauf geschrieben. Richten Sie es wieder ein und prüfen Sie es: Die unversehrten Kopien zählen dann wieder."
 
 msgid ""
 "Other files or contents are where its copies were, so they do not count, and nothing is written to it until every copy on it was checked. Those that are whole count again then, and the next backup writes the others again."
 msgstr ""
+"Wo die Kopien waren, sind andere Dateien oder Inhalte, daher zählen sie nicht, und es wird nichts darauf geschrieben, bis jede Kopie darauf geprüft ist. Die unversehrten zählen dann wieder, und die nächste Sicherung schreibt die anderen neu."
 
 msgid ""
 "Other files or contents are where its copies were, so they do not count, and nothing is written to it. Plug it in and check it: the copies that are whole count again, and the next backup writes the others again."
 msgstr ""
+"Wo die Kopien waren, sind andere Dateien oder Inhalte, daher zählen sie nicht, und es wird nichts darauf geschrieben. Schließen Sie es an und prüfen Sie es: Die unversehrten Kopien zählen dann wieder, und die nächste Sicherung schreibt die anderen neu."
 
 msgid ""
 "None of its copies is left, and other files are in their place, so nothing on it counts. Unplug it now, and plug in none of your other backup drives until this PC is clean. Then plug it in and set it up again: the next backup copies its files to it."
@@ -7010,7 +7018,7 @@ msgid "Its copies do not count, and nothing is written to it."
 msgstr "Seine Kopien zählen nicht, und es wird nichts darauf geschrieben."
 
 msgid "This PC is clean..."
-msgstr ""
+msgstr "Dieser PC ist sauber..."
 
 msgid "Set it up again..."
 msgstr "Wieder einrichten..."
@@ -7027,23 +7035,26 @@ msgid ""
 msgid_plural ""
 "%lld files changed or were deleted since their copies were made, and %ls holds few of your files yet."
 msgstr[0] ""
+"%lld Datei wurde geändert oder gelöscht, seit ihre Kopien gemacht wurden, und auf %ls sind erst wenige Ihrer Dateien."
 msgstr[1] ""
+"%lld Dateien wurden geändert oder gelöscht, seit ihre Kopien gemacht wurden, und auf %ls sind erst wenige Ihrer Dateien."
 
 #, c-format
 msgid "%lld changed and %lld was deleted since the last backup to %ls."
 msgid_plural "%lld changed and %lld were deleted since the last backup to %ls."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "%lld geändert und %lld gelöscht seit der letzten Sicherung auf %ls."
+msgstr[1] "%lld geändert und %lld gelöscht seit der letzten Sicherung auf %ls."
 
 #, c-format
 msgid "%lld file changed since the last backup to %ls."
 msgid_plural "%lld files changed since the last backup to %ls."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "%lld Datei hat sich seit der letzten Sicherung auf %ls geändert."
+msgstr[1] "%lld Dateien haben sich seit der letzten Sicherung auf %ls geändert."
 
 msgid ""
 "If it was not you, it can be ransomware: unplug your backup drives now, and plug one in only once this PC is clean. If it was, back up."
 msgstr ""
+"Wenn Sie das nicht waren, kann es Ransomware sein: Trennen Sie Ihre Sicherungslaufwerke jetzt, und schließen Sie erst wieder eines an, wenn dieser PC sauber ist. Waren Sie es selbst, sichern Sie."
 
 #, c-format
 msgid "Review %lld file..."
@@ -7053,7 +7064,7 @@ msgstr[1] "%lld Dateien ansehen..."
 
 #, c-format
 msgid " Plug in %ls: it has room for them."
-msgstr ""
+msgstr " Schließen Sie %ls an: Dort ist Platz dafür."
 
 #, c-format
 msgid "Nothing fits on %ls"
@@ -7240,13 +7251,15 @@ msgstr[1] ""
 
 #, c-format
 msgid "The restore of %ls is not finished"
-msgstr ""
+msgstr "Die Wiederherstellung von %ls ist nicht fertig"
 
 #, c-format
 msgid "%lld of its files is not back yet. Nothing is marked deleted."
 msgid_plural "%lld of its files are not back yet. Nothing is marked deleted."
 msgstr[0] ""
+"%lld seiner Dateien ist noch nicht zurück. Nichts wird als gelöscht markiert."
 msgstr[1] ""
+"%lld seiner Dateien sind noch nicht zurück. Nichts wird als gelöscht markiert."
 
 msgid "Continue the restore"
 msgstr "Wiederherstellung fortsetzen"
@@ -7259,16 +7272,19 @@ msgstr "%ls wurde vielleicht von Ransomware getroffen"
 msgid ""
 "If you did not do this, unplug your backup drives now, and plug one in only once this PC is clean. %lld of its files are gone from its folder, and %lld files BRODALF does not know are there instead. Nothing was marked deleted or backed up."
 msgstr ""
+"Wenn Sie das nicht waren, trennen Sie Ihre Sicherungslaufwerke jetzt, und schließen Sie erst wieder eines an, wenn dieser PC sauber ist. %lld seiner Dateien sind aus dem Ordner verschwunden, und stattdessen sind %lld Dateien da, die BRODALF nicht kennt. Nichts wurde als gelöscht markiert oder gesichert."
 
 #, c-format
 msgid ""
 "%lld of its files are gone from its folder, and %lld files BRODALF does not know are there instead. No drive has a copy of any of them. Nothing was marked deleted."
 msgstr ""
+"%lld seiner Dateien sind aus dem Ordner verschwunden, und stattdessen sind %lld Dateien da, die BRODALF nicht kennt. Kein Laufwerk hat eine Kopie davon. Nichts wurde als gelöscht markiert."
 
 #, c-format
 msgid ""
 "%lld of its files are gone from its folder, and %lld files BRODALF does not know are there instead. If you did not do this, restore it into a new folder. Nothing was marked deleted or backed up."
 msgstr ""
+"%lld seiner Dateien sind aus dem Ordner verschwunden, und stattdessen sind %lld Dateien da, die BRODALF nicht kennt. Wenn Sie das nicht waren, stellen Sie ihn in einem neuen Ordner wieder her. Nichts wurde als gelöscht markiert oder gesichert."
 
 msgid "Restore it..."
 msgstr "Wiederherstellen..."
@@ -7935,14 +7951,16 @@ msgstr ""
 "„Alle so wiederherstellen, wie sie waren...“ bringt auch geänderte und gelöschte Dateien zurück, die nur auf Ihren anderen Laufwerken sind."
 
 msgid ""
-"If you made these changes, back them up. If you did not, do not trust them as they are: restore all of them as they were, or the drive's copy of one."
+"If you did not make these changes, unplug your backup drives now, clean this PC, and only then restore all of them as they were."
 msgstr ""
-"Wenn Sie diese Änderungen selbst gemacht haben, sichern Sie sie. Wenn nicht, vertrauen Sie den Dateien in diesem Zustand nicht: Stellen Sie alle so wieder her, wie sie waren, oder nur bei einer die Kopie vom Laufwerk."
+"Wenn diese Änderungen nicht von Ihnen sind, trennen Sie Ihre Sicherungslaufwerke jetzt, säubern Sie diesen PC, und stellen Sie erst dann alle Dateien so wieder her, wie sie waren."
 
-msgid ""
-"If you did not make these changes, do not trust them as they are: restore all of them as they were, or the drive's copy of one."
+msgid "If you did, back them up."
+msgstr "Sind sie von Ihnen, sichern Sie sie."
+
+msgid "If you did, say so here: the next backup takes them in."
 msgstr ""
-"Wenn Sie diese Änderungen nicht selbst gemacht haben, vertrauen Sie den Dateien in diesem Zustand nicht: Stellen Sie alle so wieder her, wie sie waren, oder nur bei einer die Kopie vom Laufwerk."
+"Sind sie von Ihnen, sagen Sie es hier: Die nächste Sicherung nimmt sie auf."
 
 #, c-format
 msgid "Back up to %ls now to repair it"
@@ -8034,7 +8052,7 @@ msgstr ""
 "Wenn Sie trotzdem sichern, gelten auch die Löschungen als in Ordnung: Sie zählen nicht mehr für diese Warnung. Die Kopien der gelöschten Dateien bleiben auf Ihren Laufwerken."
 
 msgid "I changed these files myself"
-msgstr ""
+msgstr "Ich habe diese Dateien selbst geändert"
 
 msgid "Nothing was backed up: nothing fits on the drives"
 msgstr "Nichts wurde gesichert: Auf die Laufwerke passt nichts"
@@ -8822,12 +8840,18 @@ msgid ""
 "\n"
 "This drive holds few or none of your files yet, so backing up now would put the changed files on it and count them toward your copies."
 msgstr ""
+"So viele können heißen, dass Ransomware Ihre Dateien verschlüsselt hat. Wenn Sie sie nicht geändert haben, trennen Sie Ihre Sicherungslaufwerke jetzt, und schließen Sie erst wieder eines an, wenn dieser PC sauber ist; stellen Sie die Dateien danach wieder her.\n"
+"\n"
+"Auf diesem Laufwerk sind erst wenige oder keine Ihrer Dateien. Eine Sicherung würde jetzt die geänderten Dateien darauf bringen und sie als Ihre Kopien zählen."
 
 msgid ""
 "That many can mean ransomware encrypted your files. If you did not change them, unplug your backup drives now, and plug one in only once this PC is clean; then restore them.\n"
 "\n"
 "Backing up overwrites nothing: the copies already on the drive stay as they are and the changed files go alongside them."
 msgstr ""
+"So viele können heißen, dass Ransomware Ihre Dateien verschlüsselt hat. Wenn Sie sie nicht geändert haben, trennen Sie Ihre Sicherungslaufwerke jetzt, und schließen Sie erst wieder eines an, wenn dieser PC sauber ist; stellen Sie die Dateien danach wieder her.\n"
+"\n"
+"Eine Sicherung überschreibt nichts: Die Kopien, die schon auf dem Laufwerk liegen, bleiben, wie sie sind, und die geänderten Dateien kommen daneben."
 
 msgid "Show the changed files"
 msgstr "Geänderte Dateien anzeigen"
@@ -9493,6 +9517,7 @@ msgstr ""
 msgid ""
 "Other files or contents are where its copies were, so they do not count, and nothing is written to it."
 msgstr ""
+"Wo die Kopien waren, sind andere Dateien oder Inhalte, daher zählen sie nicht, und es wird nichts darauf geschrieben."
 
 #, c-format
 msgid ""
@@ -9500,9 +9525,12 @@ msgid ""
 "\n"
 "%ls"
 msgstr ""
+"Jetzt jede Kopie auf %ls prüfen?\n"
+"\n"
+"%ls"
 
 msgid "Unplug the backup drives now"
-msgstr ""
+msgstr "Trennen Sie jetzt die Sicherungslaufwerke"
 
 #, c-format
 msgid "Extra place found: %ls."
@@ -9979,11 +10007,13 @@ msgstr "„%ls“ wurde nicht gefunden"
 msgid ""
 "%lld of the %lld files BRODALF knows in %ls are gone, and %lld files it does not know are there instead. Ransomware that encrypts files and renames them looks like that. If you did not do this, unplug your backup drives now, and plug one in only once this PC is clean. Then restore this backup root into a new folder. Nothing is marked deleted."
 msgstr ""
+"%lld der %lld Dateien, die BRODALF in %ls kennt, sind verschwunden, und stattdessen sind %lld Dateien da, die es nicht kennt. So sieht Ransomware aus, die Dateien verschlüsselt und umbenennt. Wenn Sie das nicht waren, trennen Sie Ihre Sicherungslaufwerke jetzt, und schließen Sie erst wieder eines an, wenn dieser PC sauber ist. Stellen Sie diesen Quellordner danach in einem neuen Ordner wieder her. Nichts ist als gelöscht markiert."
 
 #, c-format
 msgid ""
 "%lld of the %lld files BRODALF knows in %ls are gone, and %lld files it does not know are there instead. If you did not do this, do not trust the files there: restore this backup root into a new folder. Nothing is marked deleted."
 msgstr ""
+"%lld der %lld Dateien, die BRODALF in %ls kennt, sind verschwunden, und stattdessen sind %lld Dateien da, die es nicht kennt. Wenn Sie das nicht waren, trauen Sie den Dateien dort nicht: Stellen Sie diesen Quellordner in einem neuen Ordner wieder her. Nichts ist als gelöscht markiert."
 
 #, c-format
 msgid ""
@@ -10062,11 +10092,15 @@ msgid ""
 "Restore it from my backup drives...\n"
 "Into a new folder. BRODALF says which drives to plug in."
 msgstr ""
+"Von meinen Sicherungslaufwerken wiederherstellen...\n"
+"In einen neuen Ordner. BRODALF sagt, welche Laufwerke anzuschließen sind."
 
 msgid ""
 "Restore it from my backup drives...\n"
 "Back where it was, or into a folder of its own. BRODALF says which drives to plug in."
 msgstr ""
+"Von meinen Sicherungslaufwerken wiederherstellen...\n"
+"An den alten Ort oder in einen eigenen Ordner. BRODALF sagt, welche Laufwerke anzuschließen sind."
 
 #, c-format
 msgid "%ls Only %lld of its %lld files has a copy."
@@ -10236,6 +10270,7 @@ msgstr ""
 msgid ""
 "%lld files of %ls are gone, and %lld files BRODALF does not know are in their place: ransomware that encrypts files and renames them looks like that."
 msgstr ""
+"%lld Dateien von %ls sind verschwunden, und an ihrer Stelle sind %lld Dateien, die BRODALF nicht kennt: So sieht Ransomware aus, die Dateien verschlüsselt und umbenennt."
 
 #, c-format
 msgid "Which folder is \"%ls\"?"
@@ -10274,6 +10309,7 @@ msgstr ""
 msgid ""
 "%ls is part of another backup root, so \"%ls\" is not backed up from there."
 msgstr ""
+"%ls gehört zu einem anderen Quellordner, daher wird „%ls“ nicht von dort gesichert."
 
 #, c-format
 msgid ""
@@ -11109,40 +11145,49 @@ msgstr ""
 
 #, c-format
 msgid "%.*ls (restored %ls)"
-msgstr ""
+msgstr "%.*ls (wiederhergestellt %ls)"
 
 #, c-format
 msgid "Where should \"%ls\" go?"
-msgstr ""
+msgstr "Wohin soll „%ls“?"
 
 #, c-format
 msgid ""
 "Into a new folder beside the old one\n"
 "%ls. The files in the old folder stay as they are."
 msgstr ""
+"In einen neuen Ordner neben dem alten\n"
+"%ls. Die Dateien im alten Ordner bleiben, wie sie sind."
 
 #, c-format
 msgid ""
 "Back where it was, under your user name on this PC\n"
 "%ls. Nothing there is overwritten."
 msgstr ""
+"An den alten Ort, unter Ihrem Benutzernamen auf diesem PC\n"
+"%ls. Dort wird nichts überschrieben."
 
 #, c-format
 msgid ""
 "Back where it was\n"
 "%ls. Nothing there is overwritten."
 msgstr ""
+"An den alten Ort\n"
+"%ls. Dort wird nichts überschrieben."
 
 #, c-format
 msgid ""
 "Into another folder...\n"
 "BRODALF makes the folder \"%ls\" in the folder you choose."
 msgstr ""
+"In einen anderen Ordner...\n"
+"BRODALF legt in dem Ordner, den Sie wählen, den Ordner „%ls“ an."
 
 #, c-format
 msgid ""
 "Choose the folder for \"%ls\". BRODALF makes the folder \"%ls\" in it; nothing there is overwritten."
 msgstr ""
+"Wählen Sie den Ordner für „%ls“. BRODALF legt darin den Ordner „%ls“ an; dort wird nichts überschrieben."
 
 msgid ""
 "Pick what to restore on the Files tab first: a backup root, a folder inside it, or a file. Then choose Restore again."
@@ -11232,7 +11277,7 @@ msgstr ""
 "So wie die Dinge stehen, wird kein Laufwerk benötigt: Für jede Datei liegt schon eine Datei dort, wo sie hinkäme, wie unten aufgeführt. „Beide behalten“ würde sie von den Laufwerken kopieren, die auf der Registerkarte „Wiederherstellung“ aufgeführt sind."
 
 msgid "That folder holds other files already: they stay as they are."
-msgstr ""
+msgstr "In dem Ordner sind schon andere Dateien: Sie bleiben, wie sie sind."
 
 #, c-format
 msgid ""
@@ -11429,7 +11474,7 @@ msgid "Restore selected files..."
 msgstr "Auswahl wiederherstellen..."
 
 msgid "Restore all..."
-msgstr ""
+msgstr "Alle wiederherstellen..."
 
 msgid "Mark as seen"
 msgstr "Als gesehen markieren"
@@ -11472,6 +11517,7 @@ msgstr[1] "%lld sind neu."
 msgid ""
 "Restore all of them, or select some (Ctrl+A for every one listed) to restore, mark as seen (they stay restorable) or forget (BRODALF stops tracking them; nothing on the drives is deleted)."
 msgstr ""
+"Stellen Sie alle wieder her, oder wählen Sie einige aus (Strg+A für alle aufgeführten), um sie wiederherzustellen, als gesehen zu markieren (sie bleiben wiederherstellbar) oder zu vergessen (BRODALF verfolgt sie nicht mehr; auf den Laufwerken wird nichts gelöscht)."
 
 msgid ""
 "It is still in its folder. To back it up again, take the rule away in What to leave out."
@@ -14489,6 +14535,12 @@ msgid ""
 "\n"
 "Backing up overwrites nothing: the copies already on the drives stay as they are and the changed files go alongside them."
 msgstr ""
+"Seit ihre Kopien gemacht wurden:\n"
+"\n"
+"%ls\n"
+"So viele können heißen, dass Ransomware Ihre Dateien verschlüsselt hat. Wenn Sie sie nicht geändert haben, trennen Sie Ihre Sicherungslaufwerke jetzt, und schließen Sie erst wieder eines an, wenn dieser PC sauber ist; stellen Sie die Dateien danach wieder her.\n"
+"\n"
+"Eine Sicherung überschreibt nichts: Die Kopien, die schon auf den Laufwerken liegen, bleiben, wie sie sind, und die geänderten Dateien kommen daneben."
 
 msgid ""
 "Back up anyway\n"
@@ -14860,6 +14912,49 @@ msgstr ""
 msgid "Add a folder to back up..."
 msgstr "Ordner zum Sichern hinzufügen..."
 
+#, c-format
+msgid "%ls may have been hit by ransomware: unplug your backup drives now"
+msgstr ""
+"%ls wurde vielleicht von Ransomware getroffen: Trennen Sie jetzt Ihre Sicherungslaufwerke"
+
+#, c-format
+msgid "%ls may have been hit by ransomware: clean this PC first"
+msgstr ""
+"%ls wurde vielleicht von Ransomware getroffen: Säubern Sie zuerst diesen PC"
+
+#, c-format
+msgid "%ls looks hit by ransomware: unplug it now"
+msgstr "%ls sieht aus wie von Ransomware getroffen: Trennen Sie es jetzt"
+
+#, c-format
+msgid "%ls looks hit by ransomware: unplug your backup drives now"
+msgstr ""
+"%ls sieht aus wie von Ransomware getroffen: Trennen Sie jetzt Ihre Sicherungslaufwerke"
+
+#, c-format
+msgid "%ls looks hit by ransomware: clean this PC first"
+msgstr ""
+"%ls sieht aus wie von Ransomware getroffen: Säubern Sie zuerst diesen PC"
+
+#, c-format
+msgid ""
+"%lld of its files are gone, with %lld files BRODALF does not know in their place."
+msgstr ""
+"%lld seiner Dateien sind verschwunden, und an ihrer Stelle sind %lld Dateien, die BRODALF nicht kennt."
+
+msgid "Other files or contents are where its copies were."
+msgstr "Wo die Kopien waren, sind andere Dateien oder Inhalte."
+
+msgid ""
+"If it was not you, ransomware may still run on this PC, and it encrypts every drive it finds. Plug none in again until this PC is clean; then BRODALF checks the drives and restores your files."
+msgstr ""
+"Wenn Sie das nicht waren, läuft vielleicht noch Ransomware auf diesem PC, und sie verschlüsselt jedes Laufwerk, das sie findet. Schließen Sie keines wieder an, bis dieser PC sauber ist; dann prüft BRODALF die Laufwerke und stellt Ihre Dateien wieder her."
+
+msgid ""
+"If it was not you, ransomware may still run on this PC, and it encrypts every drive it finds: plug none in until this PC is clean. Then say so here, and BRODALF checks the drives and restores your files."
+msgstr ""
+"Wenn Sie das nicht waren, läuft vielleicht noch Ransomware auf diesem PC, und sie verschlüsselt jedes Laufwerk, das sie findet: Schließen Sie keines an, bis dieser PC sauber ist. Sagen Sie es dann hier, und BRODALF prüft die Laufwerke und stellt Ihre Dateien wieder her."
+
 msgid "No backup drive yet"
 msgstr "Noch kein Sicherungslaufwerk"
 
@@ -14877,69 +14972,37 @@ msgstr ""
 "Das Lesen der Zahlen aus der Datenbank ist fehlgeschlagen; das App-Protokoll („Hilfe > App-Protokoll anzeigen“) nennt den Grund. „Jetzt scannen“ ermittelt sie neu."
 
 #, c-format
-msgid "%ls may have been hit by ransomware: unplug your backup drives now"
-msgstr ""
-
-#, c-format
-msgid "%ls may have been hit by ransomware: clean this PC first"
-msgstr ""
-
-#, c-format
-msgid "%ls looks hit by ransomware: unplug it now"
-msgstr "%ls sieht aus wie von Ransomware getroffen: Trennen Sie es jetzt"
-
-#, c-format
-msgid "%ls looks hit by ransomware: unplug your backup drives now"
-msgstr ""
-
-#, c-format
-msgid "%ls looks hit by ransomware: clean this PC first"
-msgstr ""
-
-#, c-format
-msgid ""
-"%lld of its files are gone, with %lld files BRODALF does not know in their place."
-msgstr ""
-
-msgid "Other files or contents are where its copies were."
-msgstr ""
-
-msgid ""
-"If it was not you, what did it may still run on this PC, and it encrypts every drive it finds. Plug none in again until this PC is clean; then BRODALF checks the drives and restores your files."
-msgstr ""
-
-msgid ""
-"If it was not you, what did it may still run on this PC, and it encrypts every drive it finds: plug none in until this PC is clean. Then say so here, and BRODALF checks the drives and restores your files."
-msgstr ""
-
-#, c-format
 msgid "Files on %ls were replaced: set it up again"
-msgstr ""
+msgstr "Dateien auf %ls wurden ersetzt: Richten Sie es wieder ein"
 
 #, c-format
 msgid "Files on %ls were replaced: check every copy on it"
-msgstr ""
+msgstr "Dateien auf %ls wurden ersetzt: Prüfen Sie jede Kopie darauf"
 
 #, c-format
 msgid "The files of %ls were replaced: say where they are now"
-msgstr ""
+msgstr "Die Dateien von %ls wurden ersetzt: Geben Sie an, wo sie jetzt sind"
 
 #, c-format
 msgid "The files of %ls were replaced: restore it into a new folder"
 msgstr ""
+"Die Dateien von %ls wurden ersetzt: Stellen Sie ihn in einem neuen Ordner wieder her"
 
 #, c-format
 msgid ""
 "%lld of its files are gone, with %lld files BRODALF does not know in their place. No drive has a copy of any of them, so they cannot be restored."
 msgstr ""
+"%lld seiner Dateien sind verschwunden, und an ihrer Stelle sind %lld Dateien, die BRODALF nicht kennt. Kein Laufwerk hat eine Kopie davon, daher lassen sie sich nicht wiederherstellen."
 
 #, c-format
 msgid ""
 "%lld of its files are gone, with %lld files BRODALF does not know in their place. Do not trust the files there. BRODALF says which drives the restore needs."
 msgstr ""
+"%lld seiner Dateien sind verschwunden, und an ihrer Stelle sind %lld Dateien, die BRODALF nicht kennt. Trauen Sie den Dateien dort nicht. BRODALF sagt, welche Laufwerke die Wiederherstellung braucht."
 
 msgid "Many files changed since the last backup: look at them first"
 msgstr ""
+"Viele Dateien haben sich seit der letzten Sicherung geändert: Sehen Sie sie zuerst an"
 
 #, c-format
 msgid ""
@@ -14947,25 +15010,29 @@ msgid ""
 msgid_plural ""
 "%ls files changed or were deleted. If it was not you, it can be ransomware: unplug your backup drives now, and plug one in only once this PC is clean. The earlier versions are on your drives."
 msgstr[0] ""
+"%ls Datei wurde geändert oder gelöscht. Wenn Sie das nicht waren, kann es Ransomware sein: Trennen Sie Ihre Sicherungslaufwerke jetzt, und schließen Sie erst wieder eines an, wenn dieser PC sauber ist. Die frühere Version ist auf Ihren Laufwerken."
 msgstr[1] ""
+"%ls Dateien wurden geändert oder gelöscht. Wenn Sie das nicht waren, kann es Ransomware sein: Trennen Sie Ihre Sicherungslaufwerke jetzt, und schließen Sie erst wieder eines an, wenn dieser PC sauber ist. Die früheren Versionen sind auf Ihren Laufwerken."
 
 msgid ""
 "If it was not you, it can be ransomware: unplug your backup drives now, and plug one in only once this PC is clean. The earlier versions are on your drives."
 msgstr ""
+"Wenn Sie das nicht waren, kann es Ransomware sein: Trennen Sie Ihre Sicherungslaufwerke jetzt, und schließen Sie erst wieder eines an, wenn dieser PC sauber ist. Die früheren Versionen sind auf Ihren Laufwerken."
 
 msgid "Review the changed files..."
 msgstr "Geänderte Dateien ansehen..."
 
 #, c-format
 msgid "The restore of %ls is not finished: continue it"
-msgstr ""
+msgstr "Die Wiederherstellung von %ls ist nicht fertig: Setzen Sie sie fort"
 
 msgid ""
 "The rest of its files is on another drive. BRODALF says which to plug in."
 msgstr ""
+"Die übrigen Dateien sind auf einem anderen Laufwerk. BRODALF sagt, welches anzuschließen ist."
 
 msgid "Continue the restore..."
-msgstr ""
+msgstr "Wiederherstellung fortsetzen..."
 
 #, c-format
 msgid ""
@@ -15222,7 +15289,9 @@ msgid ""
 msgid_plural ""
 "They are in %ls (%ls), which waits for its disk: no drive can take them until then. Plug in the disk that holds it, then scan."
 msgstr[0] ""
+"Sie ist in %ls (%ls), der auf seinen Datenträger wartet: Bis dahin kann kein Laufwerk sie aufnehmen. Schließen Sie den Datenträger an, auf dem er liegt, und scannen Sie dann."
 msgstr[1] ""
+"Sie sind in %ls (%ls), der auf seinen Datenträger wartet: Bis dahin kann kein Laufwerk sie aufnehmen. Schließen Sie den Datenträger an, auf dem er liegt, und scannen Sie dann."
 
 #, c-format
 msgid ""
@@ -15230,13 +15299,15 @@ msgid ""
 msgid_plural ""
 "They are in %ls (%ls), which the last scan held back: most of its files were not in its folder. Restore them, or say where they are now."
 msgstr[0] ""
+"Sie ist in %ls (%ls), den der letzte Scan zurückgehalten hat: Die meisten seiner Dateien waren nicht in seinem Ordner. Stellen Sie sie wieder her, oder geben Sie an, wo sie jetzt sind."
 msgstr[1] ""
+"Sie sind in %ls (%ls), den der letzte Scan zurückgehalten hat: Die meisten seiner Dateien waren nicht in seinem Ordner. Stellen Sie sie wieder her, oder geben Sie an, wo sie jetzt sind."
 
 #, c-format
 msgid "It is in %ls (%ls), which is there again: scan it first."
 msgid_plural "They are in %ls (%ls), which is there again: scan it first."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Sie ist in %ls (%ls), der wieder da ist: Scannen Sie ihn zuerst."
+msgstr[1] "Sie sind in %ls (%ls), der wieder da ist: Scannen Sie ihn zuerst."
 
 #, c-format
 msgid ""
@@ -15244,7 +15315,9 @@ msgid ""
 msgid_plural ""
 "They are in %ls (%ls), which was pointed at a folder where its files are not as they were. Say where they are now, or change What to leave out for it, then scan."
 msgstr[0] ""
+"Sie ist in %ls (%ls), der auf einen Ordner zeigt, in dem seine Dateien nicht so sind, wie sie waren. Geben Sie an, wo sie jetzt sind, oder ändern Sie dafür „Was ausgelassen wird“, und scannen Sie dann."
 msgstr[1] ""
+"Sie sind in %ls (%ls), der auf einen Ordner zeigt, in dem seine Dateien nicht so sind, wie sie waren. Geben Sie an, wo sie jetzt sind, oder ändern Sie dafür „Was ausgelassen wird“, und scannen Sie dann."
 
 #, c-format
 msgid ""
@@ -15252,7 +15325,9 @@ msgid ""
 msgid_plural ""
 "They are in %ls (%ls), which cannot be found, though the disk or share it is on is there: it, or a folder above it, was renamed or moved. Say where it is now."
 msgstr[0] ""
+"Sie ist in %ls (%ls), der nicht zu finden ist, obwohl der Datenträger oder die Freigabe da ist: Er oder ein Ordner darüber wurde umbenannt oder verschoben. Geben Sie an, wo er jetzt ist."
 msgstr[1] ""
+"Sie sind in %ls (%ls), der nicht zu finden ist, obwohl der Datenträger oder die Freigabe da ist: Er oder ein Ordner darüber wurde umbenannt oder verschoben. Geben Sie an, wo er jetzt ist."
 
 #, c-format
 msgid ""
@@ -15260,12 +15335,14 @@ msgid ""
 msgid_plural ""
 "They are in %ls (%ls), which cannot be found: no drive can take them until then. Say where it is now, or plug in the disk that holds it."
 msgstr[0] ""
+"Sie ist in %ls (%ls), der nicht zu finden ist: Bis dahin kann kein Laufwerk sie aufnehmen. Geben Sie an, wo er jetzt ist, oder schließen Sie den Datenträger an, auf dem er liegt."
 msgstr[1] ""
+"Sie sind in %ls (%ls), der nicht zu finden ist: Bis dahin kann kein Laufwerk sie aufnehmen. Geben Sie an, wo er jetzt ist, oder schließen Sie den Datenträger an, auf dem er liegt."
 
 msgid "No drive can take it as things are."
 msgid_plural "No drive can take them as things are."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "So, wie es ist, kann kein Laufwerk sie aufnehmen."
+msgstr[1] "So, wie es ist, kann kein Laufwerk sie aufnehmen."
 
 #, c-format
 msgid ""
@@ -15281,6 +15358,12 @@ msgstr ""
 
 msgid "Read back the test data"
 msgstr "Testdaten zurücklesen"
+
+#, c-format
+msgid ""
+"Files on %ls were replaced, so its copies do not count until every copy on it is checked. Plug it in, then check it."
+msgstr ""
+"Dateien auf %ls wurden ersetzt, daher zählen die Kopien darauf nicht, bis jede geprüft ist. Schließen Sie es an, und prüfen Sie es dann."
 
 #, c-format
 msgid ""
@@ -15303,6 +15386,7 @@ msgstr ""
 #, c-format
 msgid "Nothing more fits on %ls. Plug in %ls: it has room for them."
 msgstr ""
+"Auf %ls passt nichts mehr. Schließen Sie %ls an: Dort ist Platz dafür."
 
 msgid "Which drive to plug in..."
 msgstr "Welches Laufwerk anschließen..."
@@ -15370,7 +15454,9 @@ msgid ""
 msgid_plural ""
 "The drives plugged in already have them. Plug in another drive to give them their next copy."
 msgstr[0] ""
+"Die angeschlossenen Laufwerke haben sie schon. Schließen Sie ein anderes Laufwerk an, damit sie ihre nächste Kopie bekommt."
 msgstr[1] ""
+"Die angeschlossenen Laufwerke haben sie schon. Schließen Sie ein anderes Laufwerk an, damit sie ihre nächste Kopie bekommen."
 
 #, c-format
 msgid ""
@@ -15897,17 +15983,21 @@ msgid ""
 "Not yet\n"
 "The backup drives stay unplugged until it is."
 msgstr ""
+"Noch nicht\n"
+"Bis dahin bleiben die Sicherungslaufwerke getrennt."
 
 msgid ""
 "This PC is clean, or it was not ransomware\n"
 "BRODALF goes on with your drives."
 msgstr ""
+"Dieser PC ist sauber, oder es war keine Ransomware\n"
+"BRODALF macht mit Ihren Laufwerken weiter."
 
 msgid "Is this PC clean?"
-msgstr ""
+msgstr "Ist dieser PC sauber?"
 
 msgid ""
-"What encrypted the files may still run on this PC, and it encrypts every drive it finds. Before you say yes:\n"
+"Ransomware may still run on this PC, and it encrypts every drive it finds. Before you say yes:\n"
 "\n"
 "1. Leave every backup drive unplugged, and take this PC off the network.\n"
 "\n"
@@ -15915,62 +16005,81 @@ msgid ""
 "\n"
 "3. Then plug in one backup drive at a time."
 msgstr ""
+"Vielleicht läuft noch Ransomware auf diesem PC, und sie verschlüsselt jedes Laufwerk, das sie findet. Bevor Sie ja sagen:\n"
+"\n"
+"1. Lassen Sie alle Sicherungslaufwerke getrennt, und nehmen Sie diesen PC vom Netz.\n"
+"\n"
+"2. Lassen Sie die Windows-Sicherheit danach suchen: Viren- & Bedrohungsschutz, Scanoptionen, Offlineüberprüfung. Um sicherzugehen, installieren Sie Windows neu.\n"
+"\n"
+"3. Schließen Sie danach ein Sicherungslaufwerk nach dem anderen an."
 
 msgid ""
 "You said that this PC is clean: BRODALF goes on with your backup drives."
 msgstr ""
+"Sie haben angegeben, dass dieser PC sauber ist: BRODALF macht mit Ihren Sicherungslaufwerken weiter."
 
 #, c-format
 msgid ""
 "%ls looks hit by ransomware: other files or contents are where its copies were."
 msgstr ""
+"%ls sieht aus wie von Ransomware getroffen: Wo die Kopien waren, sind andere Dateien oder Inhalte."
 
 #, c-format
 msgid "%ls: Windows let go of it. Pull it out now.\n"
-msgstr ""
+msgstr "%ls: Windows hat es freigegeben. Ziehen Sie es jetzt ab.\n"
 
 #, c-format
 msgid "%ls: it is on the network. Take this PC off the network now.\n"
-msgstr ""
+msgstr "%ls: Es ist im Netzwerk. Nehmen Sie diesen PC jetzt vom Netz.\n"
 
 #, c-format
 msgid "%ls: the open database is on it. Close BRODALF, then pull it out.\n"
 msgstr ""
+"%ls: Die geöffnete Datenbank liegt darauf. Schließen Sie BRODALF, und ziehen Sie es dann ab.\n"
 
 #, c-format
 msgid ""
 "%ls: a program still uses it. BRODALF writes nothing to it: pull it out now all the same.\n"
 msgstr ""
+"%ls: Ein Programm benutzt es noch. BRODALF schreibt nichts darauf: Ziehen Sie es jetzt trotzdem ab.\n"
 
 #, c-format
 msgid ""
 "%ls: pull it out now. If it is built into this PC, switch the PC off and take the drive out.\n"
 msgstr ""
+"%ls: Ziehen Sie es jetzt ab. Ist es in diesen PC eingebaut, schalten Sie den PC aus und bauen Sie das Laufwerk aus.\n"
 
 msgid "The backup drives are to be unplugged now."
-msgstr ""
+msgstr "Die Sicherungslaufwerke sind jetzt zu trennen."
 
 msgid ""
 "Then clean this PC, and plug no backup drive into it before that. Once it is clean, press the button at the top of the window: BRODALF then checks the drives and restores your files."
 msgstr ""
+"Säubern Sie dann diesen PC, und schließen Sie vorher kein Sicherungslaufwerk daran an. Wenn er sauber ist, drücken Sie die Schaltfläche oben im Fenster: BRODALF prüft dann die Laufwerke und stellt Ihre Dateien wieder her."
 
 msgid "This PC is clean, or it was not ransomware..."
-msgstr ""
+msgstr "Dieser PC ist sauber, oder es war keine Ransomware..."
 
 msgid "Pull the backup drives out now"
-msgstr ""
+msgstr "Ziehen Sie jetzt die Sicherungslaufwerke ab"
 
 msgid ""
-"What did that may still run on this PC, and it encrypts every drive it finds. If it was not you, do this, in this order:\n"
+"If it was not you, ransomware may still run on this PC, and it encrypts every drive it finds. Do this, in this order:\n"
 "\n"
 "1. Unplug every backup drive now.\n"
 "2. Clean this PC.\n"
 "3. Plug in one drive at a time: BRODALF checks it, and restores your files."
 msgstr ""
+"Wenn Sie das nicht waren, läuft vielleicht noch Ransomware auf diesem PC, und sie verschlüsselt jedes Laufwerk, das sie findet. Tun Sie dies in dieser Reihenfolge:\n"
+"\n"
+"1. Trennen Sie jetzt alle Sicherungslaufwerke.\n"
+"2. Säubern Sie diesen PC.\n"
+"3. Schließen Sie ein Laufwerk nach dem anderen an: BRODALF prüft es und stellt Ihre Dateien wieder her."
 
 msgid ""
 "I did this myself: say where the files are, or that they were deleted..."
 msgstr ""
+"Das war ich selbst: angeben, wo die Dateien sind oder dass sie gelöscht wurden..."
 
 #, c-format
 msgid " Left out: %ls."
@@ -17250,153 +17359,11 @@ msgid "Add it"
 msgstr "Hinzufügen"
 
 #~ msgid ""
-#~ "%ls files the database does not know are in %ls instead: that can mean ransomware encrypted the files and renamed them. If you did not do this, restore this backup root from a drive into another folder. Its copies are as they were."
+#~ "If you made these changes, back them up. If you did not, do not trust them as they are: restore all of them as they were, or the drive's copy of one."
 #~ msgstr ""
-#~ "%ls Dateien, die die Datenbank nicht kennt, liegen stattdessen in %ls: Das kann bedeuten, dass Ransomware die Dateien verschlüsselt und umbenannt hat. Wenn Sie das nicht waren, stellen Sie diesen Quellordner von einem Laufwerk in einem anderen Ordner wieder her. Seine Kopien sind, wie sie waren."
+#~ "Wenn Sie diese Änderungen selbst gemacht haben, sichern Sie sie. Wenn nicht, vertrauen Sie den Dateien in diesem Zustand nicht: Stellen Sie alle so wieder her, wie sie waren, oder nur bei einer die Kopie vom Laufwerk."
 
 #~ msgid ""
-#~ "%lld file changed or was deleted since its copies were made, and %ls holds few of your files yet. That can mean ransomware: look at it before you back up to it."
-#~ msgid_plural ""
-#~ "%lld files changed or were deleted since their copies were made, and %ls holds few of your files yet. That can mean ransomware: look at them before you back up to it."
-#~ msgstr[0] ""
-#~ "%lld Datei wurde geändert oder gelöscht, seit ihre Kopien erstellt wurden, und %ls enthält noch wenige Ihrer Dateien. Das kann auf Ransomware hindeuten: Sehen Sie sie sich an, bevor Sie darauf sichern."
-#~ msgstr[1] ""
-#~ "%lld Dateien wurden geändert oder gelöscht, seit ihre Kopien erstellt wurden, und %ls enthält noch wenige Ihrer Dateien. Das kann auf Ransomware hindeuten: Sehen Sie sie sich an, bevor Sie darauf sichern."
-
-#~ msgid ""
-#~ "%lld changed and %lld was deleted since the last backup to %ls. That can mean ransomware: look at them before you back up."
-#~ msgid_plural ""
-#~ "%lld changed and %lld were deleted since the last backup to %ls. That can mean ransomware: look at them before you back up."
-#~ msgstr[0] ""
-#~ "%lld geändert und %lld gelöscht seit der letzten Sicherung auf %ls. Das kann auf Ransomware hindeuten: Sehen Sie sie sich an, bevor Sie sichern."
-#~ msgstr[1] ""
-#~ "%lld geändert und %lld gelöscht seit der letzten Sicherung auf %ls. Das kann auf Ransomware hindeuten: Sehen Sie sie sich an, bevor Sie sichern."
-
-#~ msgid ""
-#~ "%lld file changed since the last backup to %ls. That can mean ransomware: look at it before you back up."
-#~ msgid_plural ""
-#~ "%lld files changed since the last backup to %ls. That can mean ransomware: look at them before you back up."
-#~ msgstr[0] ""
-#~ "%lld Datei hat sich seit der letzten Sicherung auf %ls geändert. Das kann auf Ransomware hindeuten: Sehen Sie sie sich an, bevor Sie sichern."
-#~ msgstr[1] ""
-#~ "%lld Dateien haben sich seit der letzten Sicherung auf %ls geändert. Das kann auf Ransomware hindeuten: Sehen Sie sie sich an, bevor Sie sichern."
-
-#~ msgid ""
-#~ "%lld of its files are gone from its folder, and %lld files BRODALF does not know are there instead: ransomware that encrypts files and renames them looks like that. Nothing was marked deleted or backed up, and its copies are as they were. If you did not do this, restore it into another folder."
+#~ "If you did not make these changes, do not trust them as they are: restore all of them as they were, or the drive's copy of one."
 #~ msgstr ""
-#~ "%lld seiner Dateien fehlen in seinem Ordner, und %lld Dateien, die BRODALF nicht kennt, liegen stattdessen dort: So sieht es aus, wenn Ransomware Dateien verschlüsselt und umbenennt. Nichts wurde als gelöscht markiert oder gesichert, und die Kopien sind, wie sie waren. Wenn Sie das nicht waren, stellen Sie den Quellordner in einem anderen Ordner wieder her."
-
-#~ msgid ""
-#~ "That many can mean ransomware encrypted your files.\n"
-#~ "\n"
-#~ "This drive holds few or none of your files yet, so backing up now would put the changed files on it and count them toward your copies. If you did not change these files, look at them first, and restore from your other drives instead."
-#~ msgstr ""
-#~ "So viele können bedeuten, dass Ransomware Ihre Dateien verschlüsselt hat.\n"
-#~ "\n"
-#~ "Dieses Laufwerk enthält noch wenige oder keine Ihrer Dateien. Wenn Sie jetzt sichern, kommen die geänderten Dateien darauf und zählen zu Ihren Kopien. Wenn Sie diese Dateien nicht geändert haben, sehen Sie sie sich zuerst an und stellen Sie stattdessen von Ihren anderen Laufwerken wieder her."
-
-#~ msgid ""
-#~ "That many can mean ransomware encrypted your files.\n"
-#~ "\n"
-#~ "Backing up overwrites nothing: the copies already on the drive stay as they are and the changed files go alongside them. If you did not change these files, look at them first, and restore from this drive instead."
-#~ msgstr ""
-#~ "So viele können bedeuten, dass Ransomware Ihre Dateien verschlüsselt hat.\n"
-#~ "\n"
-#~ "Das Sichern überschreibt nichts: Die Kopien auf dem Laufwerk bleiben, wie sie sind, und die geänderten Dateien werden daneben abgelegt. Wenn Sie diese Dateien nicht geändert haben, sehen Sie sie sich zuerst an und stellen Sie sie stattdessen von diesem Laufwerk wieder her."
-
-#~ msgid ""
-#~ "Unplug %ls now: it looks hit by ransomware.\n"
-#~ "\n"
-#~ "%ls"
-#~ msgstr ""
-#~ "Trennen Sie %ls jetzt: Es sieht aus wie von Ransomware getroffen.\n"
-#~ "\n"
-#~ "%ls"
-
-#~ msgid ""
-#~ "%lld of the %lld files BRODALF knows in %ls are gone, and %lld files it does not know are there instead. Ransomware that encrypts files and renames them looks like that. If you did not do this, do not trust the files there: restore this backup root into another folder. Its copies on your drives are as they were, and nothing is marked deleted."
-#~ msgstr ""
-#~ "%lld der %lld Dateien, die BRODALF in %ls kennt, fehlen, und %lld Dateien, die es nicht kennt, liegen stattdessen dort. So sieht es aus, wenn Ransomware Dateien verschlüsselt und umbenennt. Wenn Sie das nicht waren, trauen Sie den Dateien dort nicht: Stellen Sie diesen Quellordner in einem anderen Ordner wieder her. Seine Kopien auf Ihren Laufwerken sind, wie sie waren, und nichts ist als gelöscht markiert."
-
-#~ msgid ""
-#~ "Restore it from my backup drives...\n"
-#~ "BRODALF says which drives to plug in, then puts the files in a folder you choose."
-#~ msgstr ""
-#~ "Von meinen Sicherungslaufwerken wiederherstellen...\n"
-#~ "BRODALF sagt, welche Laufwerke anzuschließen sind, und legt die Dateien dann in einen Ordner Ihrer Wahl."
-
-#~ msgid ""
-#~ "Select files to restore them, mark them as seen (they stay restorable, in the database and on your drives), or forget them (BRODALF stops tracking them; nothing on the drives is deleted)."
-#~ msgstr ""
-#~ "Wählen Sie Dateien aus, um sie wiederherzustellen, als gesehen zu markieren (sie bleiben wiederherstellbar, in der Datenbank und auf Ihren Laufwerken) oder zu vergessen (BRODALF verfolgt sie nicht mehr; auf den Laufwerken wird nichts gelöscht)."
-
-#~ msgid ""
-#~ "Since their copies were made:\n"
-#~ "\n"
-#~ "%ls\n"
-#~ "That many can mean ransomware encrypted your files. Backing up overwrites nothing: the copies already on the drives stay as they are and the changed files go alongside them. If you did not change these files, look at them first, and restore from a drive instead."
-#~ msgstr ""
-#~ "Seit ihre Kopien erstellt wurden:\n"
-#~ "\n"
-#~ "%ls\n"
-#~ "So viele können bedeuten, dass Ransomware Ihre Dateien verschlüsselt hat. Das Sichern überschreibt nichts: Die Kopien auf den Laufwerken bleiben, wie sie sind, und die geänderten Dateien kommen daneben. Wenn Sie diese Dateien nicht geändert haben, sehen Sie sie sich zuerst an und stellen Sie stattdessen von einem Laufwerk wieder her."
-
-#~ msgid ""
-#~ "%lld of its files are gone, with %lld files BRODALF does not know in their place. Its copies on your drives are as they were. If you did not do this, restore it into another folder."
-#~ msgstr ""
-#~ "%lld seiner Dateien fehlen, und an ihrer Stelle liegen %lld Dateien, die BRODALF nicht kennt. Seine Kopien auf Ihren Laufwerken sind, wie sie waren. Wenn Sie das nicht waren, stellen Sie den Quellordner in einem anderen Ordner wieder her."
-
-#~ msgid ""
-#~ "They are in %ls (%ls), which waits for its disk: no drive can take them until then. Plug in the disk that holds it, then scan."
-#~ msgstr ""
-#~ "Sie liegen in %ls (%ls), der auf seinen Datenträger wartet: Bis dahin kann kein Laufwerk sie aufnehmen. Schließen Sie den Datenträger an, auf dem er liegt, und scannen Sie dann."
-
-#~ msgid ""
-#~ "They are in %ls (%ls), which the last scan held back: most of its files were not in its folder. Restore them, or say where they are now."
-#~ msgstr ""
-#~ "Sie liegen in %ls (%ls), den der letzte Scan zurückgehalten hat: Die meisten seiner Dateien waren nicht in seinem Ordner. Stellen Sie sie wieder her oder geben Sie an, wo sie jetzt sind."
-
-#~ msgid "They are in %ls (%ls), which is there again: scan it first."
-#~ msgstr "Sie liegen in %ls (%ls), der wieder da ist: Scannen Sie ihn zuerst."
-
-#~ msgid ""
-#~ "They are in %ls (%ls), which was pointed at a folder where its files are not as they were. Point it at the folder that holds them with Change where a backup root is, or change What to leave out for it, then scan."
-#~ msgstr ""
-#~ "Sie liegen in %ls (%ls), der auf einen Ordner umgestellt wurde, in dem seine Dateien nicht so sind, wie sie waren. Stellen Sie ihn mit „Speicherort eines Quellordners ändern“ auf den Ordner um, der sie enthält, oder ändern Sie für ihn „Was ausgelassen wird“, und scannen Sie dann."
-
-#~ msgid ""
-#~ "They are in %ls (%ls), which cannot be found, though the disk or share it is on is there: it, or a folder above it, was renamed or moved. Say where it is now with Change where a backup root is."
-#~ msgstr ""
-#~ "Sie liegen in %ls (%ls), der nicht zu finden ist, obwohl sein Datenträger oder seine Freigabe da ist: Er oder ein Ordner darüber wurde umbenannt oder verschoben. Geben Sie mit „Speicherort eines Quellordners ändern“ an, wo er jetzt ist."
-
-#~ msgid ""
-#~ "They are in %ls (%ls), which cannot be found: no drive can take them until then. Plug in the disk that holds it, then scan."
-#~ msgstr ""
-#~ "Sie liegen in %ls (%ls), der nicht zu finden ist: Bis dahin kann kein Laufwerk sie aufnehmen. Schließen Sie den Datenträger an, auf dem er liegt, und scannen Sie dann."
-
-#~ msgid "No drive can take them as things are."
-#~ msgstr "So, wie es jetzt ist, kann kein Laufwerk sie aufnehmen."
-
-#~ msgid ""
-#~ "Nothing fits on %ls: past the space BRODALF keeps free on each drive for its database copies, the room left is too little for any of the files. Plug in another of your drives to back up."
-#~ msgstr ""
-#~ "Auf %ls passt nichts: Neben dem Platz, den BRODALF auf jedem Laufwerk für seine Kopien der Datenbank frei hält, reicht der übrige Platz für keine der Dateien. Schließen Sie zum Sichern ein anderes Ihrer Laufwerke an."
-
-#~ msgid ""
-#~ "Nothing fits on %ls: BRODALF keeps space free on each drive for its database copies, and it has less free than that. Plug in another of your drives to back up."
-#~ msgstr ""
-#~ "Auf %ls passt nichts: BRODALF hält auf jedem Laufwerk Platz für seine Kopien der Datenbank frei, und es hat weniger frei als das. Schließen Sie ein anderes Ihrer Laufwerke an, um zu sichern."
-
-#~ msgid ""
-#~ "The drives plugged in already have them. Plug in another drive to give them their next copy."
-#~ msgstr ""
-#~ "Die angeschlossenen Laufwerke haben sie bereits. Schließen Sie ein weiteres Laufwerk an, um ihnen die nächste Kopie zu geben."
-
-#~ msgid ""
-#~ "%ls file changed or was deleted since its last backup, as did many others; its earlier version is on your drives. Look at the change before you back up: if you did not make it, restore the earlier version."
-#~ msgid_plural ""
-#~ "%ls files changed or were deleted since their last backup; their earlier versions are on your drives. Look at the change before you back up: if you did not make it, restore the earlier versions."
-#~ msgstr[0] ""
-#~ "%ls Datei wurde seit ihrer letzten Sicherung geändert oder gelöscht, wie viele andere auch; ihre frühere Version liegt auf Ihren Laufwerken. Sehen Sie sich die Änderung an, bevor Sie sichern: Wenn Sie sie nicht selbst gemacht haben, stellen Sie die frühere Version wieder her."
-#~ msgstr[1] ""
-#~ "%ls Dateien wurden seit ihrer letzten Sicherung geändert oder gelöscht; ihre früheren Versionen liegen auf Ihren Laufwerken. Sehen Sie sich die Änderung an, bevor Sie sichern: Wenn Sie sie nicht selbst gemacht haben, stellen Sie die früheren Versionen wieder her."
+#~ "Wenn Sie diese Änderungen nicht selbst gemacht haben, vertrauen Sie den Dateien in diesem Zustand nicht: Stellen Sie alle so wieder her, wie sie waren, oder nur bei einer die Kopie vom Laufwerk."

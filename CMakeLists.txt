@@ -875,6 +875,10 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r1_e5_cli
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r1_e5_cli.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r1-e5-cli $<TARGET_FILE:r1_e5_clock>)
+            # What one command says no other takes back (round 3).
+            add_test(NAME r3_m1_cli
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r3_m1_cli.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r3-m1-cli $<TARGET_FILE:r1_e5_clock>)
             add_test(NAME r1_e5_gui
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r1_e5_gui.py ${CMAKE_CURRENT_SOURCE_DIR})
             # The second fix round after 0.26.0, group i: the window app's

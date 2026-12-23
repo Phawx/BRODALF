@@ -1734,7 +1734,9 @@ bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_d
         info.drives = names[0] ? names[0] : "";
         info.drives_plugged = names[1] ? names[1] : "";
         info.connected = info.drives_plugged[0] != '\0';
-        info.backed_up = info.drives[0] != '\0';
+        info.backed_up = 0;
+        for (int i = 0; info.drives[0] && i < f->n_copies; i++)
+            info.backed_up |= f->copies[i].ok && f->copies[i].version_id == f->current && bd_pass_counts(w, f, &f->copies[i]);
         info.acknowledged = f->deleted_ack;
         /* An older version where the last one has no copy (U163). */
         info.older_drives = info.drives[0] || !names[2] ? "" : names[2];

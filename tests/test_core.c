@@ -3539,7 +3539,9 @@ static void test_restore_fallback(void)
     va.after_files = 2;
     bd_catalog_set_progress(cat, vanish_progress, &va);
     bd_restore_stats rs;
+    bd_test_one_by_one = 1; /* else all four were read before it goes */
     bd_status st = bd_restore(cat, 0, NULL, at("rf/out1"), &rs, quiet, NULL);
+    bd_test_one_by_one = 0;
     bd_catalog_set_progress(cat, NULL, NULL);
     CHECK(va.fired && va.moved);
     CHECK(st == BD_ERR_DRIVE_GONE && strstr(bd_catalog_error(cat), "Drive One") != NULL);

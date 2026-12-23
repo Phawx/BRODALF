@@ -34,6 +34,7 @@
  * the next backup takes in what of it reached the drive. */
 #define GROUP_FILES 4096
 int bd_test_group_files = 0;
+int bd_test_one_by_one = 0;
 static int group_files(void)
 {
     return bd_test_group_files > 0 ? bd_test_group_files : GROUP_FILES;
@@ -2713,6 +2714,7 @@ typedef struct small_files {
     size_t start, n, cap, next; /* next: the first not yet asked to be read */
     int64_t last_id;       /* the last listed */
     int end;               /* nothing is left to list */
+    int alone;             /* one_by_one */
     size_t read_bytes;     /* read ahead and waiting for their turn */
     size_t write_bytes;    /* being written */
     char *root;            /* the folder last read from, and the threads it bears */
@@ -2739,6 +2741,13 @@ static void read_run_do(bd_task *t)
     }
     bd_hashfast_many(data, len, k, out);
     for (size_t j = 0; j < k; j++) bd_hash_hex(out[j], r->it[at[j]]->read_hash);
+}
+
+/* Tests: files go one by one, none read ahead, so that what is open when a
+ * drive goes or the program is killed is known. */
+static int one_by_one(void)
+{
+    return bd_test_one_by_one || getenv("BRODALF_TEST_ONE_BY_ONE") != NULL;
 }
 
 /* Can the file be read ahead and copied from memory? */
@@ -2818,7 +2827,7 @@ static int list_more(small_files *sf, sqlite3_stmt *q, int64_t source_id, size_t
 static void read_ahead(small_files *sf)
 {
     if (sf->read_bytes > AHEAD_BYTES / 4 && sf->next - sf->start > 256) return; /* in larger steps */
-    while (sf->next < sf->n && sf->read_bytes < AHEAD_BYTES / 2) {
+    while (!sf->alone && sf->next < sf->n && sf->read_bytes < AHEAD_BYTES / 2) {
         read_run *r = calloc(1, sizeof(*r));
         if (!r) return;
         r->task.fn = read_run_do;
@@ -3664,6 +3673,7 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
     small_files sf;
     memset(&sf, 0, sizeof(sf));
     sf.cat = cat;
+    sf.alone = one_by_one();
     sf.readers = bd_crew_new(todo_files > 1 ? 8 : 0, low);
     if (n > 1) sf.settlers = bd_pool_new(n, low);
     for (int k = 0; k < n; k++) {
@@ -7248,7 +7258,7 @@ static void restore_small_free(restore_small *f)
 static void restore_small_begin(bd_catalog *cat, restore_run *r)
 {
     int low = bd_option_get(cat, "low_priority");
-    if (bd_test_dest_read_only || bd_test_dest_room >= 0) return;
+    if (bd_test_dest_read_only || bd_test_dest_room >= 0 || one_by_one()) return;
     r->settler = bd_settler_open(r->dest_root);
     r->place = bd_store_folder(cat, r->dest_root);
     if (r->place) r->place->ops->writing(r->place);

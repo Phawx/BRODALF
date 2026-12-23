@@ -46,7 +46,19 @@ int rename(const char *a, const char *b)
     return rc;
 }
 
-/* A rename that must not replace is a link and an unlink (platform_posix.c):
+/* A rename that must not replace (platform_posix.c). */
+int renameat2(int da, const char *a, int db, const char *b, unsigned int flags)
+{
+    static int (*real)(int, const char *, int, const char *, unsigned int);
+    if (!real) real = (int (*)(int, const char *, int, const char *, unsigned int))dlsym(RTLD_NEXT, "renameat2");
+    int m = matches(b);
+    if (m && !after()) die();
+    int rc = real(da, a, db, b, flags);
+    if (m) die();
+    return rc;
+}
+
+/* The same where the file system has no such rename, a link and an unlink:
  * killed after it, the link is there and the old name too. */
 int link(const char *a, const char *b)
 {

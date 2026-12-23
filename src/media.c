@@ -1,7 +1,10 @@
 /* Storage targets. Each drive (or folder) used by a catalog holds
  * <root>/BRODALF/<catalog uuid>/BRODALF.media, a small text file naming the
  * media ID. BRODALF recognises drives by that ID, never by drive letter. */
+#include "crew.h"
+#include "hashfast.h"
 #include "store.h"
+#include "walk.h"
 
 #include <ctype.h>
 #include <stdlib.h>
@@ -4039,14 +4042,16 @@ bd_status bd_media_verify_unread(bd_catalog *cat, int64_t media_id, bd_check_sta
     " AND NOT (c.state='missing' AND EXISTS(SELECT 1 FROM jobs jw WHERE jw.media_id=?1 AND jw.kind='wiped'" \
     " AND jw.finished_ms>=COALESCE(c.last_quick_check_ms,0) AND jw.finished_ms>=COALESCE(c.last_full_check_ms,0)))"
 
-/* A check reads this many copies at once at most (CHECK_AHEAD files, or
- * about CHECK_AHEAD_BYTES), and a file over CHECK_SMALL on its own. */
-enum { CHECK_AHEAD = 64 };
-#define CHECK_AHEAD_BYTES (16 * 1024 * 1024)
+/* A check reads this many copies ahead at most, and one of up to
+ * CHECK_SMALL whole into memory, a bigger one in blocks. */
+enum { CHECK_AHEAD = 128, CHECK_THREADS = 16 };
 #define CHECK_SMALL (1024 * 1024)
 
 /* A copy a check reads back: what the catalog says, then what was found. */
 typedef struct {
+    bd_task task;
+    struct check_reads *c;
+    int asked; /* the drive was there when it was last asked for, after this was read */
     int64_t copy_id, stored_size;
     char *rel, *expected, *shown;
     int sealed, locked; /* locked: sealed, and no passphrase: not read */
@@ -4056,11 +4061,9 @@ typedef struct {
     char err[300];
 } check_item;
 
-typedef struct {
+typedef struct check_reads {
     bd_store *store;
     const uint8_t *key;
-    check_item *items;
-    check_item big; /* a big file read in the next round */
 } check_reads;
 
 static void check_items_free(check_item *items, size_t n)
@@ -4073,24 +4076,84 @@ static void check_items_free(check_item *items, size_t n)
     }
 }
 
-/* Read one copy back (on a pool thread: nothing here touches the catalog
- * or the store's shared error text). */
-static void check_read(void *ctx, size_t i)
+/* Read a small copy back whole: check_read's answers. */
+static void check_read_small(const check_reads *c, check_item *it, const char *path)
 {
-    check_reads *c = ctx;
-    check_item *it = &c->items[i];
+    size_t cap = (size_t)it->stored_size + 2 * BD_FRESH_ALIGN;
+    uint8_t *mem = malloc(cap + BD_FRESH_ALIGN);
+    if (!mem) {
+        it->hashed = 1;
+        it->hrc = -1;
+        return;
+    }
+    uint8_t *buf = mem + (BD_FRESH_ALIGN - (uintptr_t)mem % BD_FRESH_ALIGN) % BD_FRESH_ALIGN;
+    bd_stat_t fs;
+    size_t got = 0;
+    /* Read from the drive, not from what the PC kept of it when it was
+     * written: a copy written just now counts as read back only if the
+     * drive gives it back. */
+    int rc = bd_read_small(path, 1, it->stored_size, buf, cap, &fs, &got);
+    if (rc == 1 || (rc == 2 && !fs.is_file)) {
+        it->found = 1;
+    } else if (rc == -1) {
+        it->found = -1;
+        snprintf(it->err, sizeof(it->err), "cannot look at %s", path);
+    } else {
+        it->st.size = fs.size;
+        it->st.mtime_ns = fs.mtime_ns;
+        it->hashed = fs.size == it->stored_size;
+        it->hrc = rc ? -1 : 0;
+        if (!rc) {
+            const uint8_t *data = buf;
+            uint8_t *plain = NULL, h[32];
+            if (it->sealed) {
+                plain = malloc(got + 1);
+                int64_t n = plain ? bd_unseal_mem(c->key, buf, got, plain) : -1;
+                if (n < 0) it->hrc = (int)n;
+                else got = (size_t)n;
+                data = plain;
+            }
+            if (!it->hrc) {
+                bd_hashfast(NULL, data, got, h);
+                bd_hash_hex(h, it->hash);
+            }
+            if (plain) bd_wipe(plain, it->hrc ? 0 : got);
+            free(plain);
+        }
+        if (it->hashed) bd_io_tick(it->stored_size);
+    }
+    free(mem);
+}
+
+/* Read one copy back (on a thread of a crew: nothing here touches the
+ * catalog or the store's shared error text). */
+static void check_read(bd_task *t)
+{
+    check_item *it = (check_item *)t;
+    const check_reads *c = it->c;
     it->found = it->got = it->hrc = it->hashed = 0;
     it->hash[0] = it->err[0] = '\0';
+    memset(&it->st, 0, sizeof(it->st));
     if (it->locked) return;
+    if (bd_cancel_pending()) {
+        /* As one stopped while it is read. */
+        it->hashed = 1;
+        it->hrc = -4;
+        return;
+    }
     char *path = c->store->ops->local_path(c->store, it->rel);
     if (!path) {
         it->found = -1;
         snprintf(it->err, sizeof(it->err), "out of memory");
         return;
     }
+    if (it->stored_size >= 0 && it->stored_size <= CHECK_SMALL) {
+        check_read_small(c, it, path);
+        free(path);
+        return;
+    }
     bd_stat_t fs;
     int rc = bd_stat_ex(path, &fs);
-    memset(&it->st, 0, sizeof(it->st));
     if (rc < 0) {
         it->found = -1;
         snprintf(it->err, sizeof(it->err), "cannot look at %s", path);
@@ -4100,14 +4163,58 @@ static void check_read(void *ctx, size_t i)
         it->st.size = fs.size;
         it->st.mtime_ns = fs.mtime_ns;
         if (fs.size == it->stored_size) {
-            /* Read from the drive, not from what the PC kept of it when
-             * it was written: a copy written just now counts as read back
-             * only if the drive gives it back. */
             it->hashed = 1;
             it->hrc = bd_hash_copy_fresh(path, it->sealed ? c->key : NULL, it->hash, NULL);
         }
     }
     free(path);
+}
+
+/* How many copies are read at a time. A drive that turns is best read one
+ * file after the other, in the order they lie there; one that does not
+ * answers many at once as fast as one. What a drive is, it does not always
+ * say (behind a USB adapter), so the depth begins at what is known and is
+ * doubled as long as that reads clearly faster. */
+typedef struct {
+    int depth, most, settled;
+    int big_alone; /* a big file is read on its own: two at once make a disk that turns seek */
+    int64_t since;
+    double done, best; /* work since; the best rate so far */
+} read_depth;
+
+static void depth_begin(read_depth *d, const char *root)
+{
+    memset(d, 0, sizeof(*d));
+    d->since = bd_now_ms();
+    bd_walk_media on = bd_walk_media_of(root);
+    d->big_alone = on != BD_WALK_ON_SSD;
+    switch (on) {
+    case BD_WALK_ON_HDD: d->depth = 1; d->most = 4; break;
+    case BD_WALK_ON_FAT: d->depth = 2; d->most = 8; break;
+    default: d->depth = 4; d->most = CHECK_THREADS; break;
+    }
+}
+
+/* bytes more were read. 1: the depth changed. */
+static int depth_note(read_depth *d, int64_t bytes)
+{
+    if (d->settled) return 0;
+    d->done += (double)bytes + 32768; /* a file costs what so many bytes do */
+    int64_t ms = bd_now_ms() - d->since;
+    if (ms < 400) return 0;
+    double rate = d->done / (double)ms;
+    int was = d->depth;
+    if (rate > d->best * 1.15) {
+        d->best = rate;
+        if (d->depth >= d->most) d->settled = 1;
+        else d->depth *= 2;
+    } else {
+        d->depth /= 2; /* the one before was as good */
+        d->settled = 1;
+    }
+    d->done = 0;
+    d->since = bd_now_ms();
+    return d->depth != was;
 }
 
 /* A copy the catalog counts is not at its name, rel, but its temp file is
@@ -4248,75 +4355,68 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
      * the drive is still there then: a drive that drops out halfway leaves
      * every copy as it was. */
     bd_copy_marks marks = {NULL, 0, 0};
-    /* The copies are read back a few at once (check_read, on a pool of
-     * threads: small files cost the system more per file than per byte),
-     * then what was found is taken in the catalog's order, one by one, as
-     * if each had just been read. A big file is read on its own. The first
-     * rounds are small (1, 2, 4 ... files) so a drive that goes in the first
-     * few files is noticed after a few, as it was when they were read one
-     * at a time. */
+    /* The copies are read back several at once (check_read, on a crew:
+     * small files cost the system more per file than per byte), and what was
+     * found is taken in the catalog's order, one by one, as if each had just
+     * been read. No more are read ahead than were looked at before, so a
+     * drive that goes in the first few files is noticed after a few, as it
+     * was when they were read one at a time. */
     check_item *items = calloc(CHECK_AHEAD, sizeof(*items));
-    bd_pool *pool = bd_pool_new(bd_pool_size_for_files(), bd_option_get(cat, "low_priority"));
-    check_reads cr;
-    memset(&cr, 0, sizeof(cr));
-    cr.store = store;
-    cr.key = cat->key;
-    cr.items = items;
-    int more = items != NULL, carry = 0;
-    size_t ahead = 1;
+    bd_crew *crew = bd_crew_new(total_files > 1 ? CHECK_THREADS : 0, bd_option_get(cat, "low_priority"));
+    check_reads cr = {store, cat->key};
+    read_depth depth;
+    {
+        char *at = store->ops->local_path ? store->ops->local_path(store, "") : NULL;
+        depth_begin(&depth, at ? at : "");
+        free(at);
+    }
+    bd_crew_use(crew, depth.depth);
+    int more = items != NULL, row = 0; /* row: q stands on one not yet taken */
+    size_t head = 0, tail = 0; /* items[head..tail), a ring */
     if (!items) s = bd_fail(cat, BD_ERR_NOMEM, "out of memory");
-    while ((more || carry) && s == BD_OK) {
-        size_t ni = 0;
-        if (carry) {
-            /* The big file the last round stopped at: read on its own. */
-            items[0] = cr.big;
-            memset(&cr.big, 0, sizeof(cr.big));
-            carry = 0;
-            ni = 1;
-        } else {
-            int64_t chunk_bytes = 0;
-            while (ni < ahead && chunk_bytes < CHECK_AHEAD_BYTES) {
-                if (sqlite3_step(q) != SQLITE_ROW) { more = 0; break; }
-                check_item *it = &items[ni];
-                memset(it, 0, sizeof(*it));
-                it->copy_id = sqlite3_column_int64(q, 0);
-                it->rel = bd_strdup((const char *)sqlite3_column_text(q, 1));
-                it->stored_size = sqlite3_column_int64(q, 2);
-                it->expected = bd_strdup((const char *)sqlite3_column_text(q, 4));
-                /* What the user knows the file as: on a drive that hides
-                 * names the path there means nothing to them. */
-                it->shown = bd_strdup((const char *)sqlite3_column_text(q, hide ? 7 : 1));
-                /* On a plain drive, copies of folders set to be encrypted
-                 * are sealed one by one. Without the passphrase they are
-                 * left as they were and counted as skipped. */
-                it->sealed = encrypted || sqlite3_column_int(q, 6);
-                it->locked = it->sealed && !cat->have_key;
-                ni++;
-                if (!it->rel || !it->expected || !it->shown) { s = bd_fail(cat, BD_ERR_NOMEM, "out of memory"); break; }
-                if (it->stored_size > CHECK_SMALL && !it->locked) {
-                    if (ni == 1) break; /* alone */
-                    cr.big = *it; /* in the next round, on its own */
-                    memset(it, 0, sizeof(*it));
-                    ni--;
-                    carry = 1;
-                    break;
-                }
-                chunk_bytes += it->stored_size;
+    while (s == BD_OK) {
+        size_t ahead = (size_t)depth.depth * 6;
+        if (ahead > head + 1) ahead = head + 1;
+        if (ahead > CHECK_AHEAD) ahead = CHECK_AHEAD;
+        if (head < tail && depth.big_alone && items[head % CHECK_AHEAD].stored_size > CHECK_SMALL) ahead = 1;
+        while (more && tail - head < ahead) {
+            if (!row && sqlite3_step(q) != SQLITE_ROW) { more = 0; break; }
+            row = 1;
+            int big = depth.big_alone && sqlite3_column_int64(q, 2) > CHECK_SMALL;
+            if (big && head != tail) break;
+            row = 0;
+            check_item *it = &items[tail % CHECK_AHEAD];
+            memset(it, 0, sizeof(*it));
+            it->task.fn = check_read;
+            it->c = &cr;
+            it->copy_id = sqlite3_column_int64(q, 0);
+            it->rel = bd_strdup((const char *)sqlite3_column_text(q, 1));
+            it->stored_size = sqlite3_column_int64(q, 2);
+            it->expected = bd_strdup((const char *)sqlite3_column_text(q, 4));
+            /* What the user knows the file as: on a drive that hides
+             * names the path there means nothing to them. */
+            it->shown = bd_strdup((const char *)sqlite3_column_text(q, hide ? 7 : 1));
+            /* On a plain drive, copies of folders set to be encrypted
+             * are sealed one by one. Without the passphrase they are
+             * left as they were and counted as skipped. */
+            it->sealed = encrypted || sqlite3_column_int(q, 6);
+            it->locked = it->sealed && !cat->have_key;
+            if (!it->rel || !it->expected || !it->shown) {
+                check_items_free(it, 1);
+                s = bd_fail(cat, BD_ERR_NOMEM, "out of memory");
+                break;
             }
+            tail++;
+            bd_crew_put(crew, &it->task);
+            if (big) break;
         }
-        if (s != BD_OK) { check_items_free(items, ni); break; }
-        if (!ni) break;
-        if (bd_cancelled(cat)) { cancelled = 1; check_items_free(items, ni); break; }
-        bd_pool_run(pool, ni, check_read, &cr);
-        if (ahead < CHECK_AHEAD) ahead *= 2;
-        /* Whether the drive is still there is asked once a round, the first
-         * time a copy in it does not read back right: every copy of the
-         * round was read before that, so the answer holds for them all. A
-         * drive pulled after it is noticed in the next round. */
-        int present = -1;
-        size_t i;
-        for (i = 0; i < ni; i++) {
-            check_item *it = &items[i];
+        if (s != BD_OK || head == tail) break;
+        if (bd_cancelled(cat)) { cancelled = 1; break; }
+        /* Its result is taken in; the loop ends with a break. */
+        check_item *it = &items[head % CHECK_AHEAD];
+        bd_crew_wait(crew, &it->task);
+        int done = 0;
+        for (; !done; done = 1) {
             if (bd_cancelled(cat)) { cancelled = 1; break; }
             const char *expected = it->expected, *shown = it->shown;
             int64_t copy_id = it->copy_id, stored_size = it->stored_size;
@@ -4344,8 +4444,15 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
                 }
             }
             int good = hashed && got == 0 && hrc == 0 && strcmp(hash, expected) == 0;
-            if (!good && present < 0) present = bd_media_present(cat, media_id);
-            if (!good && !present) {
+            /* Whether the drive is still there is asked after this copy was
+             * read: the answer holds for every other read by then too. */
+            if (!good && !it->asked) {
+                if (bd_media_present(cat, media_id)) {
+                    for (size_t k = head; k < tail; k++)
+                        if (bd_crew_done(crew, &items[k % CHECK_AHEAD].task)) items[k % CHECK_AHEAD].asked = 1;
+                }
+            }
+            if (!good && !it->asked) {
                 /* Not there, or not readable, because the drive itself went
                  * (or another one is there now): not this copy's fault. */
                 stats->copies--;
@@ -4390,11 +4497,13 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
                 break;
             }
         }
-        check_items_free(items, ni);
-        if (i < ni || cancelled || gone || s != BD_OK) break;
+        if (!done) break;
+        if (it->hashed && depth_note(&depth, it->stored_size)) bd_crew_use(crew, depth.depth);
+        check_items_free(it, 1);
+        head++;
     }
-    if (carry) check_items_free(&cr.big, 1);
-    bd_pool_free(pool);
+    bd_crew_free(crew);
+    for (; head < tail; head++) check_items_free(&items[head % CHECK_AHEAD], 1);
     free(items);
     sqlite3_reset(q);
     if (s == BD_OK && !gone) {

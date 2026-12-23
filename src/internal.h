@@ -1146,6 +1146,8 @@ int bd_behind_scan_begin(bd_catalog *cat);
 int bd_behind_scan_end(bd_catalog *cat, bd_scan_stats *stats);
 /* Root source_id was pointed at another folder. 0, or -1. */
 int bd_behind_from_now(bd_catalog *cat, int64_t source_id);
+/* ... and back at the one it had, with no scan in between. */
+int bd_behind_moved_back(bd_catalog *cat, int64_t source_id);
 /* The restore of bd_catch_up: files that are behind, from drives plugged in,
  * to where they belong. */
 bd_status bd_restore_behind(bd_catalog *cat, int64_t source_id, const char *root, bd_restore_stats *stats, bd_log_fn log, void *log_ctx);

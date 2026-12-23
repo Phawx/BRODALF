@@ -34,8 +34,15 @@ int bd_behind_from_now(bd_catalog *cat, int64_t source_id)
     char key[48], v[32];
     snprintf(key, sizeof(key), KEY "%lld", (long long)source_id);
     if (bd_setting_get(cat, key, v, sizeof(v))) return 0; /* not scanned since: from the first of them */
-    snprintf(v, sizeof(v), "%lld", (long long)bd_last_job(cat));
+    snprintf(v, sizeof(v), "%lld moved", (long long)bd_last_job(cat));
     return bd_setting_set(cat, key, v);
+}
+
+int bd_behind_moved_back(bd_catalog *cat, int64_t source_id)
+{
+    char key[48], v[32];
+    snprintf(key, sizeof(key), KEY "%lld", (long long)source_id);
+    return bd_setting_get(cat, key, v, sizeof(v)) && strstr(v, "moved") ? bd_setting_del(cat, key) : 0;
 }
 
 bd_status bd_behind_begin(bd_catalog *cat)
@@ -60,6 +67,11 @@ int bd_behind_scan_begin(bd_catalog *cat)
 int bd_behind_scan_end(bd_catalog *cat, bd_scan_stats *stats)
 {
     static const char *const FIND[] = {
+        /* Contents recorded as new now that some file had before. */
+        "CREATE TEMP TABLE IF NOT EXISTS behind_known(hash TEXT PRIMARY KEY) WITHOUT ROWID",
+        "DELETE FROM temp.behind_known",
+        "INSERT INTO temp.behind_known(hash) SELECT DISTINCT ov.hash FROM versions ov WHERE ov.first_job<?1 AND ov.hash IN (SELECT v.hash FROM past p"
+        "  CROSS JOIN nodes n ON n.id=p.node_id JOIN versions v ON v.id=n.current_version_id WHERE p.to_job=?1 AND n.since=?1 AND v.first_job=?1 AND v.size>0)",
         "CREATE TEMP TABLE IF NOT EXISTS behind_now(id INTEGER PRIMARY KEY, why INTEGER NOT NULL, made INTEGER)",
         "DELETE FROM temp.behind_now",
         /* p: how it was until this job, as it was backed up last. What is
@@ -70,8 +82,8 @@ int bd_behind_scan_end(bd_catalog *cat, bd_scan_stats *stats)
         " CASE WHEN n.deleted=0 AND v.first_job=?1 THEN v.id END"
         " FROM past p CROSS JOIN nodes n ON n.id=p.node_id JOIN versions pv ON pv.id=p.version_id LEFT JOIN versions v ON v.id=n.current_version_id"
         " WHERE p.to_job=?1 AND n.since=?1 AND p.state=0 AND p.rel_path IS NULL AND n.is_dir=0 AND n.left_out=0"
-        " AND (n.deleted<>0 OR (v.id<>pv.id AND (v.first_job<?1 OR (v.first_job=?1 AND v.size>0"
-        "   AND EXISTS(SELECT 1 FROM versions ov WHERE ov.hash=v.hash AND ov.first_job<?1))) AND " BD_SQL_UNREAD("n") "=0 AND n.cloud=0))"
+        " AND (n.deleted<>0 OR (v.id<>pv.id AND (v.first_job<?1 OR (v.first_job=?1"
+        "   AND v.hash IN (SELECT hash FROM temp.behind_known))) AND " BD_SQL_UNREAD("n") "=0 AND n.cloud=0))"
         " AND (n.id IN (SELECT id FROM temp.behind_was)"
         "  OR (p.from_job<=(SELECT CAST(value AS INTEGER) FROM settings WHERE key='" KEY "'||n.source_id)"
         /* Pointed at the folder above it, or one inside it: what is outside
@@ -215,19 +227,24 @@ static void list_free(behind_list *l)
 }
 
 /* What the file at path holds is a version of some file: that version, one
- * a drive has if any, or 0. */
-static int64_t version_there(bd_catalog *cat, const char *path)
+ * a drive has if any, or 0. id: the file it should be of, 0 any. */
+static int64_t version_there(bd_catalog *cat, int64_t id, const char *path)
 {
     char hash[BD_HASH_HEX_LEN + 1];
-    sqlite3_stmt *q;
     int64_t v = 0;
-    if (bd_hash_file(path, NULL, hash, NULL) != 0 ||
-        sqlite3_prepare_v2(cat->db, "SELECT v.id FROM versions v WHERE v.hash=?1"
-                                    " ORDER BY " BD_SQL_RESTORABLE_OWN("v.id") " DESC LIMIT 1", -1, &q, NULL) != SQLITE_OK)
-        return 0;
-    sqlite3_bind_text(q, 1, hash, -1, SQLITE_STATIC);
-    if (sqlite3_step(q) == SQLITE_ROW) v = sqlite3_column_int64(q, 0);
-    sqlite3_finalize(q);
+    if (bd_hash_file(path, NULL, hash, NULL) != 0) return 0;
+    /* Of file id, as it nearly always is, before every version is looked at. */
+    for (int any = !id; any < 2 && !v; any++) {
+        sqlite3_stmt *q;
+        if (sqlite3_prepare_v2(cat->db, any ? "SELECT v.id FROM versions v WHERE v.hash=?1 AND ?2=?2 ORDER BY " BD_SQL_RESTORABLE_OWN("v.id") " DESC LIMIT 1"
+                                            : "SELECT v.id FROM versions v WHERE v.hash=?1 AND v.node_id=?2 ORDER BY " BD_SQL_RESTORABLE_OWN("v.id") " DESC LIMIT 1",
+                               -1, &q, NULL) != SQLITE_OK)
+            return 0;
+        sqlite3_bind_text(q, 1, hash, -1, SQLITE_STATIC);
+        sqlite3_bind_int64(q, 2, id);
+        if (sqlite3_step(q) == SQLITE_ROW) v = sqlite3_column_int64(q, 0);
+        sqlite3_finalize(q);
+    }
     return v;
 }
 
@@ -338,7 +355,7 @@ static bd_status catch_up_root(bd_catalog *cat, int64_t source_id, const char *r
     for (size_t i = 0; s == BD_OK && i < l.n && !bd_cancelled(cat); i++) {
         behind_file *f = &l.v[i];
         if (bd_stat(f->path, &st) != 0 || !st.is_file) continue;
-        int64_t v = version_there(cat, f->path);
+        int64_t v = version_there(cat, f->id, f->path);
         if (!f->id && !on_a_drive(cat, v)) {
             bd_logf(log, log_ctx, "%s is where a folder must go, and no drive holds it: left as it is", f->path);
             continue;
@@ -364,7 +381,7 @@ static bd_status catch_up_root(bd_catalog *cat, int64_t source_id, const char *r
         if (!f->path || !f->aside) continue;
         int aside = bd_stat(f->aside, &st) == 0 && st.is_file, there = bd_stat(f->path, &st) == 0 && st.is_file;
         if (!f->id) {
-            if (!aside || (bd_stat(f->path, &st) == 0 && st.is_dir && on_a_drive(cat, version_there(cat, f->aside)) && bd_remove(f->aside) == 0)) continue;
+            if (!aside || (bd_stat(f->path, &st) == 0 && st.is_dir && on_a_drive(cat, version_there(cat, f->id, f->aside)) && bd_remove(f->aside) == 0)) continue;
             if (bd_rename_noreplace(f->aside, f->path) != 0)
                 bd_logf(log, log_ctx, "%s could not be put back: it is %s now", f->path, f->aside);
             continue;
@@ -380,7 +397,7 @@ static bd_status catch_up_root(bd_catalog *cat, int64_t source_id, const char *r
             continue;
         }
         if (aside) {
-            if (on_a_drive(cat, version_there(cat, f->aside)) && bd_remove(f->aside) == 0) {
+            if (on_a_drive(cat, version_there(cat, f->id, f->aside)) && bd_remove(f->aside) == 0) {
             } else {
                 out->files_kept++;
                 bd_logf(log, log_ctx, "the older %s is on no drive: kept as %s", f->path, f->aside);

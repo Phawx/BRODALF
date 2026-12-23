@@ -101,10 +101,13 @@ bd_status bd_source_relocate(bd_catalog *cat, int64_t source_id, const char *new
      * Kept from the first of several moves before a scan. */
     if (s == BD_OK && bd_behind_from_now(cat, source_id) != 0) s = bd_fail_db(cat, "change the folder");
     if (s == BD_OK && was && *was) {
-        char key[48], cur[8];
+        char key[48], cur[4096];
         snprintf(key, sizeof(key), "root_moved.%lld", (long long)source_id);
-        if (!bd_setting_get(cat, key, cur, sizeof(cur)) && bd_setting_set(cat, key, was) != 0)
+        if (!bd_setting_get(cat, key, cur, sizeof(cur))) {
+            if (bd_setting_set(cat, key, was) != 0) s = bd_fail_db(cat, "change the folder");
+        } else if (strcmp(cur, path) == 0 && bd_behind_moved_back(cat, source_id) != 0) {
             s = bd_fail_db(cat, "change the folder");
+        }
     }
     free(was);
     free(path);

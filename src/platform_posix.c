@@ -1534,6 +1534,13 @@ int bd_fs_set_compressed(const char *path, int on)
     return -1;
 }
 
+int bd_file_set_compressed(FILE *f, int on)
+{
+    (void)f;
+    (void)on;
+    return -1;
+}
+
 int64_t bd_fs_size_on_disk(const char *path)
 {
     struct stat st;

@@ -288,7 +288,7 @@ static void settle_thread(void *arg)
         bd_mutex_unlock(c->m);
         if (i >= c->to) break;
         for (long k = i; k < i + 8 && k < c->to; k++) {
-            int e = bd_write_new(c->v[k - c->from].from, c->data, (size_t)size_of(k, c->avg), 1600000000000000000LL, 0, 1, &c->f[k - c->from]);
+            int e = bd_write_new(c->v[k - c->from].from, c->data, (size_t)size_of(k, c->avg), 1600000000000000000LL, 0, BD_NEW_KEEP, &c->f[k - c->from]);
             if (e) printf("write: %d\n", e);
         }
     }

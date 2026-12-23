@@ -862,6 +862,8 @@ static bd_status open_db(bd_catalog *cat, int recovered)
                      /* How the files and folders that are not now as they were after
                       * the job in then_job were then (bd_state_at). */
                      "CREATE TEMP TABLE IF NOT EXISTS then_job(job INTEGER PRIMARY KEY);"
+                     /* The files and folders one restore or plan (who) is of, when not of all. */
+                     "CREATE TEMP TABLE IF NOT EXISTS restore_pick(who INTEGER, node_id INTEGER, PRIMARY KEY(who, node_id)) WITHOUT ROWID;"
                      "CREATE TEMP TABLE IF NOT EXISTS then_state(node_id INTEGER PRIMARY KEY, state INTEGER NOT NULL, version_id INTEGER,"
                      " mtime_ns INTEGER, btime_ns INTEGER, source_id INTEGER, rel_path TEXT);"
                      /* A restore: the versions with a good copy by their contents, and

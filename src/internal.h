@@ -70,9 +70,11 @@ struct bd_catalog {
      * same_key - 1 (same_key 0: it did not); same_any 0: it is empty. */
     int64_t same_key;
     int same_any;
+    int same_asked; /* contents looked up for a view since then (bd_same_contents) */
     /* Who uses the TEMP tables of a restore now (restore_tables in
      * backup.c), and the restore that runs, with what it asked for. */
     int same_holds, restoring;
+    int64_t restore_whos; /* temp.restore_pick.who, the last given */
     bd_restore_opts restore_opts;
     int substitutes; /* files read from a shadow copy now (temp.substitute) */
     /* The disks of the backup roots, read once while the catalog is open
@@ -1439,6 +1441,12 @@ extern int bd_test_found_flush_errno;
  * written (bd_fs_set_compressed's -2) when bd_test_compress_flush_errno is
  * not 0. */
 extern int (*bd_test_fs_compressed)(const char *path);
+/* Is the folder compressed, so that what is made in it is too? And is a
+ * file, or all its data, worth compressing: would Windows save any room on
+ * it? From samples of it. */
+int bd_folder_packs(const char *path);
+int bd_data_packs(const void *data, size_t n);
+int bd_file_packs(const char *path, int64_t size);
 extern int (*bd_test_fs_set_compressed)(const char *path, int on);
 extern int bd_test_compress_flush_errno;
 

@@ -24046,7 +24046,7 @@ static int source_path_cb(void *ctx, const bd_source_info *info)
  * backup roots, so nothing changed after the permission prompt is used. */
 static bd_status run_shadow(job *j)
 {
-    in_use_list l = {NULL, 0, 0, 0};
+    in_use_list l = {NULL, 0, 0, 0, 0};
     bd_list_in_use(g_cat, in_use_cb, &l);
     if (!l.n) { swprintf(j->summary, SUMMARY_LEN, T(L"No files are in use any more.")); return BD_OK; }
     wchar_t tmp[MAX_PATH];
@@ -24183,7 +24183,7 @@ static void after_shadow(job *j)
  * a backup from the shadow copy goes. */
 static void show_in_use(int say_none, const job *after)
 {
-    in_use_list l = {NULL, 0, 0, 0};
+    in_use_list l = {NULL, 0, 0, 0, 0};
     bd_list_in_use(g_cat, in_use_cb, &l);
     if (!l.n) {
         if (say_none) MessageBoxW(g_main, T(L"No files were in use by another program at the last scan or backup."), APP_NAME, MB_ICONINFORMATION);
@@ -25562,7 +25562,7 @@ static void later_notes_clear(void)
 /* After a scan or backup: the files another program had open, as it left them. */
 static void note_in_use(const job *j)
 {
-    in_use_list l = {NULL, 0, 0, 0};
+    in_use_list l = {NULL, 0, 0, 0, 0};
     memset(&g_in_use_note, 0, sizeof(g_in_use_note));
     if (j->in_use) bd_list_in_use(g_cat, in_use_cb, &l);
     g_in_use_note.n = l.n;

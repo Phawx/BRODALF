@@ -2292,6 +2292,13 @@ int bd_read_small(const char *path, int fresh, int64_t want, void *buf, size_t c
     return rc;
 }
 
+static int set_compressed(HANDLE h, int on)
+{
+    USHORT format = on ? COMPRESSION_FORMAT_DEFAULT : COMPRESSION_FORMAT_NONE;
+    DWORD got = 0;
+    return DeviceIoControl(h, FSCTL_SET_COMPRESSION, &format, sizeof(format), NULL, 0, &got, NULL) ? 0 : -1;
+}
+
 int bd_write_new(const char *path, const void *data, size_t n, int64_t mtime_ns, int64_t btime_ns, int keep, bd_new_file *f)
 {
     f->h = -1;
@@ -2303,7 +2310,7 @@ int bd_write_new(const char *path, const void *data, size_t n, int64_t mtime_ns,
     DWORD e = 0;
     held_wait wait = {0, 0, 0};
     for (;;) {
-        h = CreateFileW(w, GENERIC_WRITE | DELETE | FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        h = CreateFileW(w, GENERIC_WRITE | DELETE | FILE_READ_ATTRIBUTES | (keep & BD_NEW_WHOLE ? FILE_READ_DATA : 0), FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                         NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
         if (h != INVALID_HANDLE_VALUE) break;
         e = GetLastError();
@@ -2316,12 +2323,14 @@ int bd_write_new(const char *path, const void *data, size_t n, int64_t mtime_ns,
     }
     held_over(&wait);
     e = 0;
+    if (keep & BD_NEW_WHOLE) set_compressed(h, 0);
     for (size_t at = 0; at < n && !e;) {
         DWORD take = n - at > (1u << 30) ? 1u << 30 : (DWORD)(n - at), k = 0;
         if (!WriteFile(h, (const char *)data + at, take, &k, NULL)) e = GetLastError();
         else if (!k) e = ERROR_DISK_FULL;
         at += k;
     }
+    if (!e && (keep & BD_NEW_PACK)) set_compressed(h, 1); /* or not: it is written */
     if (!e && mtime_ns != BD_NO_TIME) {
         /* A file that cannot take them is still a copy. */
         FILETIME mt, bt;
@@ -2333,7 +2342,7 @@ int bd_write_new(const char *path, const void *data, size_t n, int64_t mtime_ns,
         fill_from_attrs(fi.dwFileAttributes, 0, 0, fi.nFileSizeHigh, fi.nFileSizeLow, fi.ftLastWriteTime, fi.ftCreationTime, &f->st);
         f->volume = fi.dwVolumeSerialNumber;
     }
-    if (!e && keep) f->h = (intptr_t)h;
+    if (!e && (keep & BD_NEW_KEEP)) f->h = (intptr_t)h;
     else if (!CloseHandle(h) && !e) e = GetLastError();
     if (e) DeleteFileW(w);
     free(w);
@@ -3747,9 +3756,7 @@ int bd_fs_set_compressed(const char *path, int on)
                            OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
     int rc = -1;
     if (h != INVALID_HANDLE_VALUE) {
-        USHORT format = on ? COMPRESSION_FORMAT_DEFAULT : COMPRESSION_FORMAT_NONE;
-        DWORD got = 0;
-        if (DeviceIoControl(h, FSCTL_SET_COMPRESSION, &format, sizeof(format), NULL, 0, &got, NULL)) {
+        if (set_compressed(h, on) == 0) {
             /* The data rewritten in its new form is written out through
              * this handle, the one that has write access (a read-only file
              * cannot be opened so again once the flag is back). A folder
@@ -3767,6 +3774,13 @@ int bd_fs_set_compressed(const char *path, int on)
     if (ro) SetFileAttributesW(w, attrs);
     free(w);
     return rc;
+}
+
+int bd_file_set_compressed(FILE *f, int on)
+{
+    if (fflush(f) != 0) return -1;
+    HANDLE h = (HANDLE)_get_osfhandle(_fileno(f));
+    return h == INVALID_HANDLE_VALUE ? -1 : set_compressed(h, on);
 }
 
 int64_t bd_fs_size_on_disk(const char *path)

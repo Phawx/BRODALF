@@ -2301,6 +2301,11 @@ typedef struct {
      * when the catalog's jobs are, bd_catalog_cancel); a restore does not
      * look at it. */
     const volatile long *stop;
+    /* Only these files and folders of source_id (rel_prefix is then not
+     * looked at): one restore, or plan, of all of them takes far less than
+     * one for each. Not with before_ms. */
+    const char *const *picks;
+    int n_picks;
 } bd_restore_opts;
 
 /* 1 when what was at the time ms is at least age_ms ago, or when that is not

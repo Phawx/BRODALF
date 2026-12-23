@@ -77,6 +77,8 @@ Red  (connected)  [on the same disk as your files in Docs: its copies of them do
   database:  2 copies of the database (<size>; the newest <size>)
              one more at each backup; none is ever removed, so they add up
 
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ drives --json
 [exit 0]
@@ -346,6 +348,8 @@ $ drives --json
   }
  }
 ]
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ status
 [exit 0]
@@ -405,6 +409,8 @@ backup 1: [++++++++++++++++++++] 100%  11 of 11 files, 15 KB of 15 KB, on "Blue"
 backup 2: [++++++++++++++++++..]  94%  5 of 11 files, 14 KB of 15 KB, on "Red"; 5 written, not read back yet
   # read back from the drive, + written but not read back yet: verify <W>/my.brodalf "Blue" --unread
     reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ status --json
 [exit 0]
@@ -622,6 +628,8 @@ $ status --json
   "counted_ms": <now>
  }
 ]
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ status Blue
 [exit 0]
@@ -638,6 +646,8 @@ Blue  [plugged in at <W>/Blue]
                  on the two count as one
   not read back: 11 copies written, not read back from the drive yet
 
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ status Blue --json
 [exit 0]
@@ -696,6 +706,8 @@ $ status Blue --json
   "counted_ms": <now>
  }
 ]
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ status Green
 [exit 0]
@@ -712,6 +724,8 @@ Green  [plugged in at <W>/Green]
                  on the two count as one
   not read back: 11 copies written, not read back from the drive yet
 
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ status Green --json
 [exit 0]
@@ -770,6 +784,8 @@ $ status Green --json
   "counted_ms": <now>
  }
 ]
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ status Grey
 [exit 0]
@@ -785,6 +801,8 @@ Grey  [plugged in at <W>/Grey]
   drive test:    test data waits on it: unplug it, plug it in again and run
                  drive-test <W>/my.brodalf "Grey" read (nothing is backed up to it until then)
 
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ status Grey --json
 [exit 0]
@@ -843,6 +861,8 @@ $ status Grey --json
   "counted_ms": <now>
  }
 ]
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ status Red
 [exit 0]
@@ -859,6 +879,8 @@ Red  [plugged in at <W>/Red]
                  both: its copies of them do not count
   not read back: 11 copies written, not read back from the drive yet
 
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ status Red --json
 [exit 0]
@@ -917,6 +939,8 @@ $ status Red --json
   "counted_ms": <now>
  }
 ]
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ sets
 [exit 0]
@@ -924,6 +948,8 @@ backup 1: [++++++++++++++++++++] 100%  11 of 11 files, 15 KB of 15 KB, on "Blue"
 backup 2: [++++++++++++++++++..]  94%  5 of 11 files, 14 KB of 15 KB, on "Red"; 5 written, not read back yet
   # read back from the drive, + written but not read back yet: verify <W>/my.brodalf "Blue" --unread
     reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ sets --json
 [exit 0]
@@ -983,6 +1009,8 @@ $ sets --json
   ]
  }
 ]
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ need
 [exit 2]
@@ -990,6 +1018,8 @@ $ need
 "Grey" would help 6 files, but test data waits on it: unplug it, plug it in again and read it back:
   brodalf-cli drive-test <W>/my.brodalf "Grey" read
 which files: brodalf-cli at-risk <W>/my.brodalf
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ need --json
 [exit 2]
@@ -1031,6 +1061,8 @@ $ need --json
  ],
  "drives_copy_behind": []
 }
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ at-risk
 [exit 2]
@@ -1044,6 +1076,8 @@ goal: 2 copies in 2 places
   1 copy in 1 place: Docs/work/plan.md (63 bytes)
 "Grey" would help 6 files, but test data waits on it: unplug it, plug it in again and read it back:
   brodalf-cli drive-test <W>/my.brodalf "Grey" read
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ at-risk --json
 [exit 2]
@@ -1159,6 +1193,8 @@ $ at-risk --json
   }
  ]
 }
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ at-risk --all
 [exit 2]
@@ -1172,6 +1208,8 @@ goal: 2 copies in 2 places
   1 copy in 1 place: Docs/work/plan.md (63 bytes)
 "Grey" would help 6 files, but test data waits on it: unplug it, plug it in again and read it back:
   brodalf-cli drive-test <W>/my.brodalf "Grey" read
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ at-risk --all --json
 [exit 2]
@@ -1287,6 +1325,8 @@ $ at-risk --all --json
   }
  ]
 }
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ pending
 [exit 2]
@@ -1297,6 +1337,8 @@ Files short of the copies you want:
   Docs/work/old/2019.md  108 bytes, 1 copy in 1 place
   Docs/work/old/2020.md  98 bytes, 1 copy in 1 place
   Docs/work/plan.md  63 bytes, 1 copy in 1 place
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ pending --json
 [exit 2]
@@ -1395,6 +1437,8 @@ $ pending --json
  "roots_not_scanned": 0,
  "roots_held": 0
 }
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ pending --all
 [exit 2]
@@ -1405,6 +1449,8 @@ Files short of the copies you want:
   Docs/work/old/2019.md  108 bytes, 1 copy in 1 place
   Docs/work/old/2020.md  98 bytes, 1 copy in 1 place
   Docs/work/plan.md  63 bytes, 1 copy in 1 place
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ pending --all --json
 [exit 2]
@@ -1503,11 +1549,15 @@ $ pending --all --json
  "roots_not_scanned": 0,
  "roots_held": 0
 }
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ pending Blue --all
 [exit 0]
 The next backup to "Blue" copies:
   nothing
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ pending Blue --all --json
 [exit 0]
@@ -1530,11 +1580,15 @@ $ pending Blue --all --json
  "files_over_limit": 0,
  "mass_change": false
 }
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ pending Green --all
 [exit 0]
 The next backup to "Green" copies:
   nothing
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ pending Green --all --json
 [exit 0]
@@ -1557,10 +1611,14 @@ $ pending Green --all --json
  "files_over_limit": 0,
  "mass_change": false
 }
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ pending Grey --all
 [exit 0]
 The next backup to "Grey" copies nothing: it holds test data that waits to be read back (drive-test)
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ pending Grey --all --json
 [exit 0]
@@ -1569,11 +1627,15 @@ $ pending Grey --all --json
  "total": 0,
  "refused": "holds test data that waits to be read back (drive-test)"
 }
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ pending Red --all
 [exit 0]
 The next backup to "Red" copies:
   nothing
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ pending Red --all --json
 [exit 0]
@@ -1596,6 +1658,8 @@ $ pending Red --all --json
  "files_over_limit": 0,
  "mass_change": false
 }
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ preview Blue
 [exit 0]
@@ -1603,6 +1667,7 @@ Blue:
 up to date as of the scan of <today>
 to copy: 0 files (0 bytes): 0 new to this drive, 0 changed since their copy here
 free on the drive: <size>, of which BRODALF keeps free <size> for its own files there
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
 
 $ preview Blue --json
 [exit 0]
@@ -1646,6 +1711,7 @@ $ preview Blue --json
  "bytes_over_limit": 0,
  "roots_left_out": []
 }
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
 
 $ preview Green
 [exit 0]
@@ -1653,6 +1719,7 @@ Green:
 up to date as of the scan of <today>
 to copy: 0 files (0 bytes): 0 new to this drive, 0 changed since their copy here
 free on the drive: <size>, of which BRODALF keeps free <size> for its own files there
+! brodalf: warning: drive "Green" is on the same disk as the drive "Blue", so one disk failure would lose both: copies on the two count as one.
 
 $ preview Green --json
 [exit 0]
@@ -1696,6 +1763,7 @@ $ preview Green --json
  "bytes_over_limit": 0,
  "roots_left_out": []
 }
+! brodalf: warning: drive "Green" is on the same disk as the drive "Blue", so one disk failure would lose both: copies on the two count as one.
 
 $ preview Grey
 [exit 0]
@@ -1752,6 +1820,7 @@ Red:
 up to date as of the scan of <today>
 to copy: 0 files (0 bytes): 0 new to this drive, 0 changed since their copy here
 free on the drive: <size>, of which BRODALF keeps free <size> for its own files there
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ preview Red --json
 [exit 0]
@@ -1795,6 +1864,7 @@ $ preview Red --json
  "bytes_over_limit": 0,
  "roots_left_out": []
 }
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ changed
 [exit 0]
@@ -1839,18 +1909,26 @@ $ changed Red --json
 $ deleted
 [exit 0]
 no deleted files
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ deleted --json
 [exit 0]
 []
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ deleted --new
 [exit 0]
 no deleted files
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ deleted --new --json
 [exit 0]
 []
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ largest
 [exit 0]
@@ -2666,10 +2744,14 @@ $ stars --json
 $ places
 [exit 0]
 no extra places yet: add one with place, then star files with star
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ places --json
 [exit 0]
 []
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ encrypted-folders
 [exit 0]
@@ -2728,6 +2810,7 @@ $ option --json
 $ leftovers Blue
 [exit 0]
 no half-written files on "Blue"
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
 
 $ leftovers Blue --json
 [exit 0]
@@ -2737,10 +2820,12 @@ $ leftovers Blue --json
  "leftover_bytes": 0,
  "removed": 0
 }
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
 
 $ leftovers Green
 [exit 0]
 no half-written files on "Green"
+! brodalf: warning: drive "Green" is on the same disk as the drive "Blue", so one disk failure would lose both: copies on the two count as one.
 
 $ leftovers Green --json
 [exit 0]
@@ -2750,6 +2835,7 @@ $ leftovers Green --json
  "leftover_bytes": 0,
  "removed": 0
 }
+! brodalf: warning: drive "Green" is on the same disk as the drive "Blue", so one disk failure would lose both: copies on the two count as one.
 
 $ leftovers Grey
 [exit 0]
@@ -2767,6 +2853,7 @@ $ leftovers Grey --json
 $ leftovers Red
 [exit 0]
 no half-written files on "Red"
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ leftovers Red --json
 [exit 0]
@@ -2776,6 +2863,7 @@ $ leftovers Red --json
  "leftover_bytes": 0,
  "removed": 0
 }
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ export
 [exit 0]

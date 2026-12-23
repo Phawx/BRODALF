@@ -12744,14 +12744,14 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
                    L"%ls    %lld old copies went with the wipe: the next backup copies their files to it again\r\n"),
              indent, (long long)(ms.copies_wiped - ms.copies_wiped_old));
     if (bad_now(&ms))
-        wadd(t, TN(bad_now(&ms), L"%ls    %lld copy was missing or damaged when last checked: the next backup to it writes it again\r\n",
-                      L"%ls    %lld copies were missing or damaged when last checked: the next backup to it writes them again\r\n"),
+        wadd(t, TN(bad_now(&ms), L"%ls    %lld copy was missing or damaged when last looked at: the next backup to it writes it again\r\n",
+                      L"%ls    %lld copies were missing or damaged when last looked at: the next backup to it writes them again\r\n"),
              indent,
              (long long)bad_now(&ms));
     if (ms.copies_bad_old)
-        wadd(t, TN(ms.copies_bad_old, L"%ls    %lld copy of an older version (or of a deleted file) was missing or damaged when last checked: "
+        wadd(t, TN(ms.copies_bad_old, L"%ls    %lld copy of an older version (or of a deleted file) was missing or damaged when last looked at: "
                                       L"no backup writes it again\r\n",
-                      L"%ls    %lld copies of older versions (or of deleted files) were missing or damaged when last checked: "
+                      L"%ls    %lld copies of older versions (or of deleted files) were missing or damaged when last looked at: "
                       L"no backup writes them again\r\n"),
              indent, (long long)ms.copies_bad_old);
     if (ms.copies_never_read)
@@ -13053,14 +13053,14 @@ static void drive_form(HWND lv, const drive_snap *d)
                                                     L"%lld old copies went with the wipe: the next backup copies their files to it again"),
                        (long long)(ms.copies_wiped - ms.copies_wiped_old));
             if (bad_now(&ms))
-                kv_row(lv, KV_FACT, T(L"Damaged or missing"), TN(bad_now(&ms), L"%lld copy when last checked: the next backup to it writes it again",
-                                                                  L"%lld copies when last checked: the next backup to it writes them again"),
+                kv_row(lv, KV_FACT, T(L"Damaged or missing"), TN(bad_now(&ms), L"%lld copy when last looked at: the next backup to it writes it again",
+                                                                  L"%lld copies when last looked at: the next backup to it writes them again"),
                        (long long)bad_now(&ms));
             if (ms.copies_bad_old)
                 kv_row(lv, KV_FACT, T(L"Older versions"),
-                       TN(ms.copies_bad_old, L"%lld copy damaged or missing when last checked: no backup writes it again (Check drive... "
+                       TN(ms.copies_bad_old, L"%lld copy damaged or missing when last looked at: no backup writes it again (Check drive... "
                                              L"offers to stop listing it)",
-                          L"%lld copies damaged or missing when last checked: no backup writes them again (Check drive... "
+                          L"%lld copies damaged or missing when last looked at: no backup writes them again (Check drive... "
                           L"offers to stop listing them)"),
                        (long long)ms.copies_bad_old);
             if (ms.copies_never_read)
@@ -15576,10 +15576,10 @@ static void accept_old_ui(int64_t media_id)
     wchar_t name[600], msg[1600];
     media_name(media_id, name, 600);
     swprintf(msg, 1600,
-             TN(n, L"%lld copy on %ls of an older version (or of a deleted file) was damaged or missing when last checked. Only files as they "
+             TN(n, L"%lld copy on %ls of an older version (or of a deleted file) was damaged or missing when last looked at. Only files as they "
                    L"are now are backed up, so no backup writes it again.\n\nStop listing it as a problem? It stays as it is on the drive; "
                    L"nothing is deleted.",
-                L"%lld copies on %ls of older versions (or of deleted files) were damaged or missing when last checked. Only files as they "
+                L"%lld copies on %ls of older versions (or of deleted files) were damaged or missing when last looked at. Only files as they "
                 L"are now are backed up, so no backup writes them again.\n\nStop listing them as problems? They stay as they are on the "
                 L"drive; nothing is deleted."),
              (long long)n, name);

@@ -5474,17 +5474,17 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-"%ls    %lld copy was missing or damaged when last checked: the next backup to it writes it again\r\n"
+"%ls    %lld copy was missing or damaged when last looked at: the next backup to it writes it again\r\n"
 msgid_plural ""
-"%ls    %lld copies were missing or damaged when last checked: the next backup to it writes them again\r\n"
+"%ls    %lld copies were missing or damaged when last looked at: the next backup to it writes them again\r\n"
 msgstr[0] ""
 msgstr[1] ""
 
 #, c-format
 msgid ""
-"%ls    %lld copy of an older version (or of a deleted file) was missing or damaged when last checked: no backup writes it again\r\n"
+"%ls    %lld copy of an older version (or of a deleted file) was missing or damaged when last looked at: no backup writes it again\r\n"
 msgid_plural ""
-"%ls    %lld copies of older versions (or of deleted files) were missing or damaged when last checked: no backup writes them again\r\n"
+"%ls    %lld copies of older versions (or of deleted files) were missing or damaged when last looked at: no backup writes them again\r\n"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -5863,17 +5863,17 @@ msgid "Damaged or missing"
 msgstr ""
 
 #, c-format
-msgid "%lld copy when last checked: the next backup to it writes it again"
+msgid "%lld copy when last looked at: the next backup to it writes it again"
 msgid_plural ""
-"%lld copies when last checked: the next backup to it writes them again"
+"%lld copies when last looked at: the next backup to it writes them again"
 msgstr[0] ""
 msgstr[1] ""
 
 #, c-format
 msgid ""
-"%lld copy damaged or missing when last checked: no backup writes it again (Check drive... offers to stop listing it)"
+"%lld copy damaged or missing when last looked at: no backup writes it again (Check drive... offers to stop listing it)"
 msgid_plural ""
-"%lld copies damaged or missing when last checked: no backup writes them again (Check drive... offers to stop listing them)"
+"%lld copies damaged or missing when last looked at: no backup writes them again (Check drive... offers to stop listing them)"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -7116,11 +7116,11 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-"%lld copy on %ls of an older version (or of a deleted file) was damaged or missing when last checked. Only files as they are now are backed up, so no backup writes it again.\n"
+"%lld copy on %ls of an older version (or of a deleted file) was damaged or missing when last looked at. Only files as they are now are backed up, so no backup writes it again.\n"
 "\n"
 "Stop listing it as a problem? It stays as it is on the drive; nothing is deleted."
 msgid_plural ""
-"%lld copies on %ls of older versions (or of deleted files) were damaged or missing when last checked. Only files as they are now are backed up, so no backup writes them again.\n"
+"%lld copies on %ls of older versions (or of deleted files) were damaged or missing when last looked at. Only files as they are now are backed up, so no backup writes them again.\n"
 "\n"
 "Stop listing them as problems? They stay as they are on the drive; nothing is deleted."
 msgstr[0] ""

@@ -466,7 +466,7 @@ if want("19") or want("60"):
     write(copy, "ITS copy goes bad")
     os.utime(copy, ns=(st.st_atime_ns, st.st_mtime_ns))
     expect(2, "60: check", "check", db, "One")
-    expect(0, "68: drives counts good copies alone", "drives", db, out="and 1 copy found damaged when last checked")
+    expect(0, "68: drives counts good copies alone", "drives", db, out="and 1 copy found damaged when last read")
     os.unlink(os.path.join(r, "bad.txt"))
     expect(0, "60: scan", "scan", db, out="no good copy of it is left", no_out="never backed up")
     o, _ = expect(0, "60: deleted", "deleted", db)

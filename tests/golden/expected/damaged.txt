@@ -50,7 +50,7 @@ Red  (connected)
   disk:      Disk, 931 GB
   serial:    S-Red
   volume:    (no name) V-Red 
-  copies:    11 (13 KB), and 2 copies found damaged when last checked
+  copies:    11 (13 KB), and 2 copies found damaged when last read
   database:  3 copies of the database (<size>; the newest <size>)
              one more at each backup; none is ever removed, so they add up
 
@@ -216,7 +216,7 @@ Red  [plugged in at <W>/Red]
   database copy: revision 9, written <today>
   database:      3 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
-  problems:      4 copies missing or damaged when last checked
+  problems:      4 copies missing or damaged when last looked at
 
 Full copies
 backup 1: [##############++++++] 100%  13 of 13 files, 17 KB of 17 KB, on "Red", "Blue"; 4 written, not read back yet (on "Blue")
@@ -420,7 +420,7 @@ Red  [plugged in at <W>/Red]
   database copy: revision 9, written <today>
   database:      3 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
-  problems:      4 copies missing or damaged when last checked
+  problems:      4 copies missing or damaged when last looked at
 
 
 $ status Red --json

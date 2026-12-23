@@ -4,7 +4,7 @@ tests/test_drive_fills.c, as it needs a drive that fills up):
 
 - 30: a folder renamed is one line, with how many files, not one a file.
 - 31: status after --wiped: no check from before the wipe, and the copies
-  that went with it are not "missing or damaged when last checked".
+  that went with it are not "missing or damaged when last looked at".
 - 32: drive-test write says there is no room to test before asking for yes.
 - 33: on a terminal a passphrase too short, typed differently or wrong is
   asked for again (three tries); from the environment it fails at once.
@@ -212,7 +212,7 @@ os.makedirs(da)
 expect(0, "31: set Red up again, wiped", "drive", cat, da, "--wiped", "Red", "--yes")
 o, _ = expect(None, "31: status after the wipe", "status", cat, "Red",
               out=["last check:    none since it was set up again as wiped", "went with the wipe"],
-              no_out="missing or damaged when last checked")
+              no_out="missing or damaged when last looked at")
 o, _ = expect(None, "31: status --json", "status", cat, "Red", "--json")
 try:
     row = json.loads(o)[0]

@@ -1455,7 +1455,7 @@ static const char *shown_name(const char *s)
     return out;
 }
 
-static int g_reading; /* the database is open only to look at */
+static int g_only_looks; /* the database is open only to look at */
 
 static void log_line(void *ctx, const char *msg)
 {
@@ -1490,7 +1490,7 @@ static void log_line(void *ctx, const char *msg)
      * it found (close_cat): the copy does not count for what it says now. */
     char now[1200];
     static const char *const counts[][2] = {{": it no longer counts", ": it is not counted"}, {": they no longer count", ": they are not counted"}};
-    for (int i = 0; i < 2 && g_reading; i++) {
+    for (int i = 0; i < 2 && g_only_looks; i++) {
         const char *at = strstr(msg, counts[i][0]);
         if (!at) continue;
         snprintf(now, sizeof(now), "%.*s%s%s", (int)(at - msg), msg, counts[i][1], at + strlen(counts[i][0]));
@@ -6125,7 +6125,7 @@ static int print_drive(void *ctx, const bd_media_info *m)
     /* Good copies in both figures (critique 0.26.0, 68). */
     printf("  copies:    %lld (%s)", (long long)(m->copies - m->copies_damaged), held);
     if (m->copies_damaged)
-        printf(", and %s found damaged when last checked", count_of(m->copies_damaged, "copy", "copies"));
+        printf(", and %s found damaged when last read", count_of(m->copies_damaged, "copy", "copies"));
     putchar('\n');
     print_own(cat, m, 11);
     putchar('\n');
@@ -7187,12 +7187,18 @@ static int print_status(void *ctx, const bd_media_info *m)
         printf(CATF("  problems:      it failed the drive test: it holds less than it says, so its copies do not count\n"
                "                 and nothing is backed up to it (drive-lost <database> \"%s\" broken, or test it again)\n"),
                m->label);
-    if (!gone && st.copies_bad > st.copies_wiped + st.copies_bad_old)
-        printf("  problems:      %s missing or damaged when last checked\n",
+    if (!gone && st.copies_bad > st.copies_wiped + st.copies_bad_old) {
+        printf("  problems:      %s missing or damaged when last looked at\n",
                count_of(st.copies_bad - st.copies_wiped - st.copies_bad_old, "copy", "copies"));
+        /* Read by a look after the last check, or with none: that did not look
+         * at the others. */
+        if (strcmp(st.last_check_status, "partial") != 0 && !m->lost_ms)
+            printf(CATF("                 not found by a check, so others may be too. Check every copy: brodalf-cli check <database> %s\n"),
+                   sh_word(m->label));
+    }
     /* Of older versions: no backup writes them again (U30). */
     if (st.copies_bad_old)
-        printf(CATF("  older:         %s of older versions (or of deleted files) missing or damaged when last checked:\n"
+        printf(CATF("  older:         %s of older versions (or of deleted files) missing or damaged when last looked at:\n"
                "                 no backup writes them again; %lld of them %s a good copy on another drive. To stop\n"
                "                 listing them: brodalf-cli check <database> \"%s\" --accept-old\n"),
                count_of(st.copies_bad_old, "copy", "copies"), (long long)st.copies_bad_old_elsewhere,
@@ -11872,7 +11878,7 @@ static int run(int argc, char **argv)
         return 1;
     }
     int reading = only_reads(cmd, argc, argv, npos);
-    g_reading = reading;
+    g_only_looks = reading;
     bd_status os;
     if (bd_catalog_file_needs_passphrase(path)) {
         if (g_recovery && !bd_catalog_file_has_recovery_key(path))

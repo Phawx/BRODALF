@@ -149,7 +149,7 @@ for how, cmd in (("need", ("need",)), ("tree", ("tree",)), ("search", ("search",
         w.run(2, "need", has="1 of 60 files", lacks="just read")
     w.run(2, "at-risk", has="d5")
     w.run(2, "pending", has="d5")
-    w.run(0, "status", has="1 copy missing or damaged", lacks="up to date:    60 files")
+    w.run(0, "status", has=["1 copy missing or damaged when last looked at", "others may be too. Check every copy"], lacks="up to date:    60 files")
     w.run(2, "restore-plan", has="1 with no good copy left")
     if digest(w.db) != now:
         bad("kept: a command that found nothing new wrote to the database")

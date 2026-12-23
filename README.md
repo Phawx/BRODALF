@@ -13,7 +13,8 @@ that is plugged in right now.
 
 On the drives, copies are plain files and folders you can open in Explorer.
 BRODALF never overwrites or deletes anything it wrote to a drive, and it
-writes nothing on your own files or folders. The only thing it moves there
+writes nothing on your own files or folders but what you have it restore
+there. The only thing it moves there
 is a copy a check found damaged: the next backup to that drive sets it
 aside, whole, under `.versions` and writes the good copy in its place (see
 Checking a drive).

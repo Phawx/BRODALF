@@ -53,12 +53,14 @@ def write(path, text):
 
 def setup(tag):
     b = os.path.join(WORK, tag)
+    db = b + "/PC/c.brodalf"
     write(b + "/Home/a.txt", tag)
     os.makedirs(b + "/Amber")
-    expect(0, ["new", b + "/c.brodalf", b + "/Home"])
-    expect(0, ["scan", b + "/c.brodalf"])
-    expect(0, ["drive", b + "/c.brodalf", b + "/Amber", "Amber"])
-    return b, b + "/c.brodalf"
+    os.makedirs(b + "/PC")
+    expect(0, ["new", db, b + "/Home"])
+    expect(0, ["scan", db])
+    expect(0, ["drive", db, b + "/Amber", "Amber"])
+    return b, db
 
 
 # A root added after the last file copy, its disk away when the database is recovered.
@@ -67,20 +69,18 @@ expect(0, ["backup", db, b + "/Amber"])
 write(b + "/Stick/DCIM/1.jpg", "one")
 expect(0, ["add", db, b + "/Stick/DCIM"])
 expect(0, ["scan", db])
-expect(0, ["option", db, "reserve_mb", "0"])
-# The copy of the database on the drive knows the root, no drive has its files.
-expect(0, ["skip", db, "--root", "DCIM", "--add", "nothing-like-this"])
-shutil.copy(db, b + "/copy.brodalf")
 os.rename(b + "/Stick", b + "/Stick away")
-expect(0, ["recover", b + "/copy.brodalf", b + "/r1.brodalf"],
+# The copy of the database on the drive knows the root, no drive has its files.
+expect(2, ["backup", db, b + "/Amber", "--scan"])
+expect(0, ["recover", b + "/Amber", b + "/r1.brodalf"],
        has=["which is not there now (no drive has a copy of any of them)", "with root-move"], lacks=["or restore them from the drives"])
 os.rename(b + "/Home", b + "/Home away")
-expect(0, ["recover", b + "/copy.brodalf", b + "/r2.brodalf"], has=["or restore them from the drives"])
+expect(0, ["recover", b + "/Amber", b + "/r2.brodalf"], has=["or restore them from the drives"])
 
 # The save's own reason, not another program each time.
 b, db = setup("blame")
-expect(1, ["backup", db, b + "/Amber"], has=["the database on this PC could not be saved, so no copy of it went to the drive", "the disk is full"],
-       lacks=["Another program may have held"], LD_PRELOAD=FAIL, FAIL_RENAME="/blame/c.brodalf", FAIL_ERRNO="ENOSPC")
+expect(1, ["backup", db, b + "/Amber"], has=["is on is full"], lacks=["Another program may have held"], LD_PRELOAD=FAIL,
+       FULL_DIR=b + "/PC", FULL_BYTES=str(os.path.getsize(db) + 8000))
 
 # The sheet: with a key, with one printed earlier, with none.
 b, db = setup("sheet")

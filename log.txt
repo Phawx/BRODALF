@@ -1,0 +1,138 @@
+$ brodalf-cli new C:\Users\Public\F.brodalf C:\Users\Public\Home\Documents
+will back up C:\Users\Public\Home\Documents
+created C:\Users\Public\F.brodalf (database e4eda060-ddd5-4001-83f2-5cc02e65c377)
+scan it next:  brodalf-cli scan C:\Users\Public\F.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\Users\Public\F.brodalf
+  scanning C:\Users\Public\Home\Documents
+scanned 85 files in 2 folders: 85 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli star C:\Users\Public\F.brodalf Documents Taxes 2025
+starred Documents/Taxes 2025
+starred files also go to extra places, and you have none yet: set one up with
+  brodalf-cli place C:\Users\Public\F.brodalf <folder> <description>
+[exit 0]
+
+$ brodalf-cli place C:\Users\Public\F.brodalf C:\Users\Public\Home\Dropbox Dropbox folder on the laptop
+set up C:\Users\Public\Home\Dropbox as an extra place, "Dropbox folder on the laptop"
+it gets a second copy of your starred files (star adds them) when you back up to it;
+its copies never count toward the copies you want, since a synced folder is not a backup drive
+each backup to it also puts a copy of the database there, not encrypted, beside a copy of BRODALF;
+the database names every file in every backup root, not only the starred ones
+in a synced folder that ends up in the cloud too: use --encrypt to keep it, and your files there, encrypted
+[exit 0]
+
+$ brodalf-cli add C:\Users\Public\F.brodalf C:\Users\Public\Home --take-in
+brodalf: cannot add the folder: C:\Users\Public\Home holds the extra place "Dropbox folder on the laptop" (C:\Users\Public\Home\Dropbox), so it cannot be a backup root: its copies would be backed up as files; nothing was changed
+[exit 1]
+
+
+===== parent
+shot 01-parent-of-place
+--dialog 'BRODALF'
+[BRODALF]
+   0 Button 'Make it part of the new root'
+   0 Button 'Cancel'
+   Text: 'Back up all of C:\\Users\\Public\\Home, with the backup root inside it?'
+   Text: 'A folder can be in only one backup root, and this one is already backed up:\nC:\\Users\\Public\\Home\\Documents\n\nBRODALF can make it part of the new backup root. Its files keep their copies on your drives, and nothing on a drive is moved, so only the files that are new are copied.'
+   Button: 'Make it part of the new root'
+   Button: 'Cancel'
+   Button: 'Close'
+shot 02-p-0
+--dialog 'BRODALF'
+[BRODALF]
+   0 Button 'Make it part of the new root'
+   0 Button 'Cancel'
+   Text: 'Back up all of C:\\Users\\Public\\Home, with the backup root inside it?'
+   Text: 'A folder can be in only one backup root, and this one is already backed up:\nC:\\Users\\Public\\Home\\Documents\n\nBRODALF can make it part of the new backup root. Its files keep their copies on your drives, and nothing on a drive is moved, so only the files that are new are copied.'
+   Button: 'Make it part of the new root'
+   Button: 'Cancel'
+   Button: 'Close'
+UNANSWERED BRODALF
+
+===== quit
+$ brodalf-cli add C:\Users\Public\F.brodalf Z:\DCIM
+will back up Z:\DCIM
+[exit 0]
+
+$ brodalf-cli scan C:\Users\Public\F.brodalf
+  scanning C:\Users\Public\Home\Documents
+  scanning Z:\DCIM
+scanned 86 files in 3 folders: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+Z:\ Z:\
+$ brodalf-cli drive C:\Users\Public\F.brodalf Z:\ New disk
+brodalf: Z:\ holds the backup root Z:\DCIM, so it cannot be a backup drive: its copies would be lost with the files they back up, and every scan would find them. Choose a drive or folder outside your backup roots; nothing was set up
+[exit 1]
+
+
+===== reverse
+shot 03-open2
+--dialog 'BRODALF'
+[BRODALF]
+   0 Button 'It is somewhere else: choose where...'
+   0 Button 'Restore it from my backup drives...'
+   0 Button 'Leave it for now'
+   Image: 'MainInstructionIcon'
+   Text: '"DCIM" cannot be found'
+   Text: 'Z:\\DCIM was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.'
+   Button: 'It is somewhere else: choose where...'
+   Button: 'Restore it from my backup drives...'
+   Button: 'Leave it for now'
+   Button: 'Close'
+shot 04-o-0
+--dialog 'BRODALF'
+[BRODALF]
+   0 Button 'It is somewhere else: choose where...'
+   0 Button 'Restore it from my backup drives...'
+   0 Button 'Leave it for now'
+   Image: 'MainInstructionIcon'
+   Text: '"DCIM" cannot be found'
+   Text: 'Z:\\DCIM was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.'
+   Button: 'It is somewhere else: choose where...'
+   Button: 'Restore it from my backup drives...'
+   Button: 'Leave it for now'
+   Button: 'Close'
+UNANSWERED BRODALF
+['(grey) Choose a drive to back up to:', 'Temporary Storage (D:)  -  147 GB free of 150 GB', 'NEWDISK (Z:)  -  1.4 GB free of 1.5 GB  -  holds your files', '(grey) ', 'Other folder...']
+menu: ['Choose a drive to back up to:', 'Temporary Storage (D:)  -  147 GB free of 150 GB', 'NEWDISK (Z:)  -  1.4 GB free of 1.5 GB  -  holds your files', '', 'Other folder...']
+shot 05-menu
+shot 06-s-0
+--dialog 'BRODALF'
+[BRODALF]
+   0 Button 'OK'
+   Image: 'MainInstructionIcon'
+   Text: 'This folder cannot be a backup drive.\n\nZ:\\ holds the backup root Z:\\DCIM, so it cannot be a backup drive: its copies would be lost with the files they back up, and every scan would find them. Choose a drive or folder outside your backup roots. Nothing was set up.'
+   Button: 'OK'
+   Button: 'Close'
+UNANSWERED BRODALF
+shot 07-end-state
+[F.brodalf - BRODALF]
+   107 Button '&Scan now'
+   108 Button '&Back up...'
+   109 Button '&Check drive...'
+   110 Button '&Restore...'
+   112 Button '&Drives...'
+   111 Button 'Settin&gs...'
+   113 Button 'Files at ris&k (86)...'
+   125 Button 'Set up a drive...'
+   123 BrodalfWarnings '0\tmissing:2\n'
+   132 Button 'Where is it now?...'
+   133 Button 'Restore it...'
+   200 Button 'Add backup root...'
+   201 Button 'Star it'
+   202 Button 'Encrypt it...'
+   205 Button 'What to leave out...'
+   212 Button 'More ▾'
+   130 Edit 'Z:\\DCIM'
+   131 Static '1 item   ·   Not on this PC: restore it from the drives its copies are on   ·   1 faded: no drive that is plugged in has it'
+   126 Button 'Show what went wrong'
+   128 Button 'Hide the log'
+   161 Button 'Close'
+   102 Edit '3:13:00 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n3:13:00 AM   No backup drive is plugged in.\r\n3:13:01 AM   Extra place found: Dropbox folder on the laptop.\r\n3:13:01 AM   Scanning C:\\Users\\Public\\Home\\Documents\r\n3:13:01 AM   Scanning Z:\\DCIM\r\n3:13:01 AM   Backup root Z:\\DCIM cannot be reached, so it was skipped. Nothing in it was marked deleted.\r\n3:13:01 AM   1 backup root could not be found; nothing in it was marked deleted.\r\n3:13:01 AM   Scan finished with 1 problem. Scan done: 85 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.\r\n'
+   103 msctls_statusbar32 'Database: F.brodalf'
+
+===== quit

@@ -324,6 +324,9 @@ if want("U208") and KILL:
     def killed(what, at, *args, env=None, when="before"):
         e = dict(env or {})
         e.update(LD_PRELOAD=KILL, KILL_AT_RENAME=at, KILL_AT_RENAME_WHEN=when, KILL_AT_RENAME_SKIP="0")
+        if when == "flush":
+            e.pop("KILL_AT_RENAME")
+            e["KILL_AT_FLUSH"] = at
         rc, o, er = run(*args, env=e)
         if rc != -9:
             bad("%s: not killed (exit %d)\n%s%s" % (what, rc, o, er))
@@ -391,7 +394,8 @@ if want("U208") and KILL:
     if not k3 or not opens_with(cat, k3):
         bad("U208: no leftover sheet with the saved key (the test does not test)")
     s10 = os.path.join(sheets, "fourth.html")
-    killed("U208: another new key killed at the save", os.path.basename(cat), "recovery-key", cat, "--sheet", s10, "--yes", env=P)
+    killed("U208: another new key killed before it is the database's", os.path.basename(cat) + "-wal", "recovery-key", cat,
+           "--sheet", s10, "--yes", env=P, when="flush")
     if not tmps(s9):
         bad("U208: the only sheet of the saved key was removed by a run cut before its save")
     fifth = os.path.join(sheets, "fifth.html")

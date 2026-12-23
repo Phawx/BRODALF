@@ -236,46 +236,6 @@ if want("U111"):
     if "f050.txt: brought back as it was before" in o + e:
         bad("U111: the ordinary edit is named as from before a burst\n" + o + e)
 
-# ---- U40: what an upgraded database restores does not hang on plug order ---
-if want("U40") and FIXTURE:
-    def u40_setup(name):
-        base, src, cat, (red, blue) = setup(name, {"a.txt": "ORIGINAL"}, drives=("Red", "Blue"))
-        expect(0, name + ": back up v1", "backup", cat, "--plugged")
-        write(os.path.join(src, "a.txt"), "BAD EDIT", mtime=1700000100)
-        expect(0, name + ": back up v2", "backup", cat, "--plugged", "--scan")
-        # Put back, and only Blue gets the database that says so.
-        write(os.path.join(src, "a.txt"), "ORIGINAL", mtime=1700000200)
-        expect(0, name + ": back up v1 again to Blue", "backup", cat, "Blue", "--scan")
-        write(os.path.join(src, "a.txt"), "NEWER", mtime=1700000300)
-        expect(0, name + ": scan v3", "scan", cat)
-        if subprocess.run([FIXTURE, "pre-023", cat], env=ENV).returncode != 0:
-            bad(name + ": the fixture failed")
-        return base, cat, red, blue
-
-    # Both plugged in: Red is read first, Blue's newer copy tells.
-    base, cat, red, blue = u40_setup("u40a")
-    expect(None, "U40: restore with both", "restore", cat, os.path.join(base, "o"), no_any="is not known")
-    if read(os.path.join(base, "o", "a.txt")) != "ORIGINAL":
-        bad("U40: with both drives, restored %r" % read(os.path.join(base, "o", "a.txt")))
-
-    # Red alone first: not known, and Blue is named; nothing kept from it.
-    base, cat, red, blue = u40_setup("u40b")
-    os.rename(blue, blue + "-away")
-    expect(None, "U40: restore with Red alone", "restore", cat, os.path.join(base, "o1"), any_="is not known")
-    expect(0, "U40: versions with Red alone", "versions", cat, "R", "a.txt",
-           out=["is not known", 'drive "Blue" got a newer copy of the database'])
-    os.rename(blue + "-away", blue)
-    os.rename(red, red + "-away")
-    expect(None, "U40: restore with Blue alone after", "restore", cat, os.path.join(base, "o2"), no_any="is not known")
-    if read(os.path.join(base, "o2", "a.txt")) != "ORIGINAL":
-        bad("U40: Blue after Red restored %r" % read(os.path.join(base, "o2", "a.txt")))
-    # Kept now: Red alone gives the same.
-    os.rename(red + "-away", red)
-    os.rename(blue, blue + "-away")
-    expect(None, "U40: restore with Red alone at last", "restore", cat, os.path.join(base, "o3"), no_any="is not known")
-    if read(os.path.join(base, "o3", "a.txt")) != "ORIGINAL":
-        bad("U40: Red at last restored %r" % read(os.path.join(base, "o3", "a.txt")))
-
 # ---- U29: a file only on a drive marked broken, the drive plugged in --------
 if want("U29"):
     base, src, cat, (red,) = setup("u29", {"d/a.txt": "alpha", "d/b.txt": "beta", "gone.txt": "gone"})

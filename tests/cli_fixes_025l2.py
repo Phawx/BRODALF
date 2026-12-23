@@ -185,7 +185,7 @@ if want("47"):
         found = (j or {}).get("found") or []
         if not found or found[0].get("saved_ms", 0) < (time.time() - 86400 * 2) * 1000:
             bad("47: recover --json gives the file's date as saved_ms: %r" % j)
-    # An encrypted copy cannot be read for its time: it is said as the file's date.
+    # An encrypted copy says its time too: its header is readable without the key.
     base, src, db, _ = setup("c47e")
     expect(0, "47: passphrase", "passphrase", db, env={"BRODALF_NEW_PASSPHRASE": PASS})
     enc = os.path.join(base, "Enc")
@@ -193,7 +193,7 @@ if want("47"):
     expect(0, "47: encrypted drive", "drive", db, enc, "Enc", "--encrypt", env=P)
     expect(0, "47: backup to it", "backup", db, "Enc", env=P)
     o, e = expect(0, "47: recover the encrypted copy", "recover", enc, os.path.join(base, "new.brodalf"), env=P,
-                  any_="file dated")
+                  any_="saved %s" % time.strftime("%Y-%m-%d"))
 
 
 # ---- 40: recover never puts the new database among a drive's copies ---------------------------------

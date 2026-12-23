@@ -122,9 +122,9 @@ def not_the_drive():
     b, db = setup("blame")
     write(b + "/Home/new.txt", "new")
     expect(0, ["scan", db])
-    o = expect(1, ["backup", db, b + "/Amber"], has=["the database on this PC could not be saved"],
-               lacks=["write-protect", "it is read-only", "make it writable"], LD_PRELOAD=FAIL, FAIL_RENAME="/blame/c.brodalf",
-               FAIL_ERRNO="EACCES")
+    o = expect(1, ["backup", db, b + "/Amber"], has=["the database could not be written", "back up again"],
+               lacks=["the drive is write-protected", "it is read-only", "make it writable"], LD_PRELOAD=FAIL, FAIL_WRITE="/blame/c.brodalf-wal",
+               FAIL_WRITE_AFTER="/Amber/", FAIL_ERRNO="EACCES")
     o = expect(0, ["status", db], lacks=["no permission to write"])
     expect(0, ["backup", db, b + "/Amber"], has=["already there"])
 
@@ -215,7 +215,7 @@ def damaged_old_copy():
         expect(0, ["scan", db])
         expect(0, ["backup", db, b + "/Amber"])
     folder = b + "/Amber/BRODALF/" + next(d for d in os.listdir(b + "/Amber/BRODALF") if len(d) == 36)
-    copies = sorted(f for f in os.listdir(folder) if re.match(r"catalog-r\d+\.brodalf$", f))
+    copies = sorted(f for f in os.listdir(folder) if re.match(r"catalog-r\d+-[0-9a-f]{8}\.brodalf$", f))
 
     def damage(name):
         p = folder + "/" + name

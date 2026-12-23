@@ -159,18 +159,6 @@ static void test_cut_short(void)
         CHECK(st.passed && !st.cut_short);
     }
 
-    /* A database from before the columns gets them as it is opened. */
-    CHECK(bd_exec(cat, "ALTER TABLE media_test DROP COLUMN planned_bytes") == 0);
-    CHECK(bd_exec(cat, "ALTER TABLE media_test DROP COLUMN planned_seed") == 0);
-    CHECK(bd_exec(cat, "ALTER TABLE media_test DROP COLUMN written_plug") == 0);
-    bd_catalog_mark_changed(cat);
-    REQUIRE_OK(bd_catalog_save(cat), cat);
-    bd_catalog_close(cat);
-    REQUIRE_OK(bd_catalog_open(at("t/c.brodalf"), &cat), NULL);
-    REQUIRE_OK(bd_media_connect(cat, at("t/drive"), &drive, quiet, NULL), cat);
-    CHECK(info_of(cat, drive).state == BD_DRIVE_TEST_PASSED);
-    write_test(cat, drive, 3 * MB, 3 * MB);
-    CHECK(info_of(cat, drive).bytes_meant == 3 * MB);
     bd_catalog_close(cat);
     bd_test_free_bytes = -1;
     bd_test_drive_test_file_bytes = 0;

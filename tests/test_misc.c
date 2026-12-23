@@ -6,8 +6,8 @@
  * folder under one temp folder, which is removed at the end. */
 #include "brodalf.h"
 #include "internal.h"
+#include "db_names.h"
 #include "test_tree.h"
-#include "test_spawn.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -417,167 +417,6 @@ static void test_walk_error_disk_top(void)
     }
 }
 
-static int count_files(void *ctx, const char *rel, const bd_stat_t *st)
-{
-    (*(int *)ctx)++;
-    return st->is_dir ? BD_WALK_SKIP : 0;
-}
-
-#ifdef _WIN32
-/* The temp folder the catalogs see, as GetTempPath reads it. */
-static wchar_t saved_tmp[2][1100];
-static int had_tmp[2];
-
-static void use_temp_folder(const char *dir)
-{
-    const wchar_t *names[2] = {L"TMP", L"TEMP"};
-    wchar_t w[1100];
-    MultiByteToWideChar(CP_UTF8, 0, dir, -1, w, 1100);
-    for (wchar_t *q = w; *q; q++) if (*q == L'/') *q = L'\\';
-    for (int i = 0; i < 2; i++) {
-        had_tmp[i] = GetEnvironmentVariableW(names[i], saved_tmp[i], 1100) > 0;
-        SetEnvironmentVariableW(names[i], w);
-    }
-}
-
-static void restore_temp_folder(void)
-{
-    const wchar_t *names[2] = {L"TMP", L"TEMP"};
-    for (int i = 0; i < 2; i++) SetEnvironmentVariableW(names[i], had_tmp[i] ? saved_tmp[i] : NULL);
-}
-
-/* A second copy of this program holding marker open as a running BRODALF
- * holds its own, until it is ended. NULL if it did not get that far. */
-static HANDLE hold_marker(const char *marker, const char *ready)
-{
-    char *args = bd_sprintf("--hold-marker \"%s\" \"%s\"", marker, ready);
-    HANDLE h = args ? spawn_self(args) : NULL;
-    free(args);
-    if (h && wait_ready(h, ready, 30000) != 0) {
-        fprintf(stderr, "  the copy holding %s did not start\n", marker);
-        end_child(h);
-        h = NULL;
-    }
-    return h;
-}
-
-/* That copy: holds the marker the way bd_catalog_create does, and waits to
- * be ended. */
-static int hold_marker_child(const char *marker, const char *ready)
-{
-    void *h = NULL;
-    if (bd_work_owner_begin(marker, &h) != 0) return 2;
-    child_ready(ready, 0);
-    Sleep(120000);
-    return 3; /* never ended: the parent stopped waiting */
-}
-#endif
-
-/* Item 4: working copies left by a BRODALF that is gone are removed when a
- * catalog is opened; those of a running one, those without a marker (made
- * by 0.9.0) and anything not named like a working copy stay. */
-static void test_stale_work_files(void)
-{
-    begin("stale");
-    bd_mkdirs(at("tmp"));
-#ifndef _WIN32
-    const char *was = getenv("TMPDIR");
-    char *saved = was ? bd_strdup(was) : NULL;
-    setenv("TMPDIR", at("tmp"), 1);
-
-    pid_t child = fork();
-    if (child == 0) _exit(0);
-    waitpid(child, NULL, 0);
-    char dead[32], live[32];
-    snprintf(dead, sizeof(dead), "%ld\n", (long)child);
-    snprintf(live, sizeof(live), "%ld\n", (long)getpid());
-#endif
-
-    const char *gone = "tmp/brodalf-11111111-1111-4111-8111-111111111111.db";
-    const char *running = "tmp/brodalf-22222222-2222-4222-8222-222222222222.db";
-    const char *unknown = "tmp/brodalf-33333333-3333-4333-8333-333333333333.db";
-    const char *lone = "tmp/brodalf-44444444-4444-4444-8444-444444444444.db";
-    char p[256];
-    const char *parts[] = {"", "-wal", "-shm", ".snapshot"};
-    for (int i = 0; i < 4; i++) {
-        snprintf(p, sizeof(p), "%s%s", gone, parts[i]);
-        write_file(at(p), "x");
-        snprintf(p, sizeof(p), "%s%s", running, parts[i]);
-        write_file(at(p), "x");
-        snprintf(p, sizeof(p), "%s%s", unknown, parts[i]);
-        write_file(at(p), "x");
-    }
-#ifdef _WIN32
-    /* Windows tells whose a marker is by who holds it open: a running
-     * BRODALF holds its own for as long as it runs, and Windows closes it
-     * when that BRODALF ends, however it ends. Two copies of this program
-     * stand in: one ended the way a crash ends it, one still running. */
-    snprintf(p, sizeof(p), "%s.owner", gone);
-    HANDLE dead_one = hold_marker(at(p), at("dead.ready"));
-    CHECK(dead_one != NULL);
-    end_child(dead_one);
-    CHECK(exists(at(p))); /* left behind, as after a crash */
-    snprintf(p, sizeof(p), "%s.owner", running);
-    HANDLE live_one = hold_marker(at(p), at("live.ready"));
-    CHECK(live_one != NULL);
-    snprintf(p, sizeof(p), "%s.owner", lone);
-    write_file(at(p), "1\n");
-    use_temp_folder(at("tmp"));
-#else
-    snprintf(p, sizeof(p), "%s.owner", gone);
-    write_file(at(p), dead);
-    snprintf(p, sizeof(p), "%s.owner", running);
-    write_file(at(p), live);
-    snprintf(p, sizeof(p), "%s.owner", lone);
-    write_file(at(p), dead);
-#endif
-    /* Not BRODALF's names, whatever is beside them. */
-    const char *others[] = {"tmp/brodalf-11111111-1111-4111-8111-111111111111.dbx",
-                            "tmp/brodalf-11111111-1111-4111-8111-111111111111.db.old",
-                            "tmp/brodalf-1111111-1111-4111-8111-1111111111111.db",
-                            "tmp/brodalf-AAAAAAAA-1111-4111-8111-111111111111.db",
-                            "tmp/brodalf-test.db", "tmp/other.db"};
-    for (size_t i = 0; i < sizeof(others) / sizeof(others[0]); i++) write_file(at(others[i]), "x");
-    bd_mkdirs(at("tmp/brodalf-55555555-5555-4555-8555-555555555555.db-wal"));
-
-    bd_catalog *cat;
-    REQUIRE_OK(bd_catalog_create(at("test.brodalf"), &cat), NULL);
-    for (int i = 0; i < 4; i++) {
-        snprintf(p, sizeof(p), "%s%s", gone, parts[i]);
-        CHECK(!exists(at(p)));
-        snprintf(p, sizeof(p), "%s%s", running, parts[i]);
-        CHECK(exists(at(p)));
-        snprintf(p, sizeof(p), "%s%s", unknown, parts[i]);
-        CHECK(exists(at(p)));
-    }
-    snprintf(p, sizeof(p), "%s.owner", gone);
-    CHECK(!exists(at(p)));
-    snprintf(p, sizeof(p), "%s.owner", running);
-    CHECK(exists(at(p)));
-    snprintf(p, sizeof(p), "%s.owner", lone);
-    CHECK(!exists(at(p)));
-    for (size_t i = 0; i < sizeof(others) / sizeof(others[0]); i++) CHECK(exists(at(others[i])));
-    CHECK(exists(at("tmp/brodalf-55555555-5555-4555-8555-555555555555.db-wal")));
-
-    /* This catalog's own working copy and marker are there while it is
-     * open, and gone once it is closed. */
-    int open_n = 0, closed_n = 0;
-    bd_walk(at("tmp"), count_files, NULL, &open_n);
-    bd_catalog_close(cat);
-    bd_walk(at("tmp"), count_files, NULL, &closed_n);
-    CHECK(open_n >= closed_n + 2);
-    CHECK(closed_n == 5 + 4 + (int)(sizeof(others) / sizeof(others[0])) + 1);
-
-#ifdef _WIN32
-    restore_temp_folder();
-    end_child(live_one);
-#else
-    if (saved) setenv("TMPDIR", saved, 1);
-    else unsetenv("TMPDIR");
-    free(saved);
-#endif
-}
-
 static int64_t file_mtime(const char *path)
 {
     bd_stat_t st;
@@ -637,19 +476,13 @@ static void test_save_only_changes(void)
 
     /* A save that fails leaves the change unsaved for the next one. */
     CHECK(bd_exec(cat, "INSERT INTO settings VALUES('test_only', '1')") == 0);
-    bd_mkdirs(at("test.brodalf.saving"));
+    cat->read_only = EIO; /* as a disk that takes nothing more */
     CHECK(bd_catalog_save(cat) != BD_OK);
-    bd_rmdir_empty(at("test.brodalf.saving"));
+    cat->read_only = 0;
     CHECK(bd_catalog_unsaved(cat));
     REQUIRE_OK(bd_catalog_save(cat), cat);
     CHECK(!bd_catalog_unsaved(cat));
     rev = bd_catalog_revision(cat);
-
-    /* The file gone: written again. */
-    CHECK(bd_remove(at("test.brodalf")) == 0);
-    CHECK(bd_catalog_unsaved(cat));
-    REQUIRE_OK(bd_catalog_save(cat), cat);
-    CHECK(exists(at("test.brodalf")) && bd_catalog_revision(cat) == ++rev);
     bd_catalog_close(cat);
 
     /* Opened and saved with nothing changed: the same file. */
@@ -666,12 +499,7 @@ static void test_save_only_changes(void)
 
 static void copy_file(const char *from, const char *to)
 {
-    FILE *in = bd_fopen(from, "rb"), *out = bd_fopen(to, "wb");
-    if (!in || !out) { fprintf(stderr, "cannot copy %s\n", from); exit(1); }
-    char buf[8192];
-    for (size_t n; (n = fread(buf, 1, sizeof(buf), in)) > 0;) fwrite(buf, 1, n, out);
-    fclose(in);
-    fclose(out);
+    if (db_copy_as_cut(from, to) != 0) { fprintf(stderr, "cannot copy %s\n", from); exit(1); }
 }
 
 typedef struct { const char *part; int n; } part_count;
@@ -740,49 +568,6 @@ static void test_adopt_alongside(void)
     bs = backup(u.cat, u.drive);
     CHECK(bs.files_copied == 1 && bs.files_already_there == 0);
     CHECK(files_under(at("drive"), "/.versions/") == 3);
-    bd_catalog_close(u.cat);
-}
-
-typedef struct { bd_catalog *cat; int saves; } save_watch;
-
-static void stop_after_save(void *ctx, const char *msg)
-{
-    save_watch *w = ctx;
-    if (strncmp(msg, "catalog saved", 13) == 0 && ++w->saves == 1) bd_catalog_cancel(w->cat);
-}
-
-/* Item 5: a long backup saves the catalog between batches, so what it
- * copied before it was cut short is in the file. */
-static void test_periodic_save(void)
-{
-    begin("periodic");
-    char rel[64];
-    for (int i = 0; i < 600; i++) {
-        snprintf(rel, sizeof(rel), "src/f%03d.txt", i);
-        write_file(at(rel), rel);
-    }
-    setup u = make_setup();
-    scan(u.cat);
-    REQUIRE_OK(bd_catalog_save(u.cat), u.cat);
-    bd_test_save_every_ms = 1;
-    save_watch w = {u.cat, 0};
-    bd_backup_stats bs;
-    CHECK(bd_backup(u.cat, u.drive, 0, &bs, stop_after_save, &w) == BD_ERR_CANCELLED);
-    bd_test_save_every_ms = 0;
-    CHECK(w.saves == 1);
-    CHECK(bs.files_copied == 256);
-    /* Closed without a save, as if BRODALF had ended there. */
-    bd_catalog_close(u.cat);
-    REQUIRE_OK(bd_catalog_open(at("test.brodalf"), &u.cat), NULL);
-    bd_media_status ms;
-    REQUIRE_OK(bd_media_status_get(u.cat, u.drive, &ms), u.cat);
-    CHECK(ms.files_current == 256 && ms.files_not_here == 600 - 256);
-    CHECK(strcmp(ms.last_backup_status, "stopped") == 0 && ms.last_backup_files == 256);
-    /* The rest is copied by the next backup, nothing twice. */
-    REQUIRE_OK(bd_media_connect(u.cat, at("drive"), &u.drive, quiet, NULL), u.cat);
-    bs = backup(u.cat, u.drive);
-    CHECK(bs.files_copied == 600 - 256 && bs.files_failed == 0);
-    CHECK(files_under(at("drive"), "/.versions/") == 0);
     bd_catalog_close(u.cat);
 }
 
@@ -1362,14 +1147,8 @@ static void test_nfd_scripts(void)
     CHECK(!bd_skip_match("?.txt", "\xE1\x84\x92\xE1\x85\xA1\xE1\x86\xAB\xE1\x84\x80\xE1\x85\xB3\xE1\x86\xAF.txt", 0));
 }
 
-int main(int argc, char **argv)
+int main(void)
 {
-#ifdef _WIN32
-    if (argc == 4 && strcmp(argv[1], "--hold-marker") == 0) return hold_marker_child(argv[2], argv[3]);
-#else
-    (void)argc;
-    (void)argv;
-#endif
     char tmp[512], id[37];
     bd_temp_dir(tmp, sizeof(tmp));
     bd_uuid_v4(id);
@@ -1386,7 +1165,6 @@ int main(int argc, char **argv)
     test_mass_change();
     test_save_only_changes();
     test_adopt_alongside();
-    test_periodic_save();
     test_nested_roots();
     test_fat32();
     test_bitrot_kept();
@@ -1395,7 +1173,6 @@ int main(int argc, char **argv)
     test_csv_paths();
     test_walk_error();
     test_walk_error_disk_top();
-    test_stale_work_files();
     test_nfd_scripts();
     test_back_up_again();
 

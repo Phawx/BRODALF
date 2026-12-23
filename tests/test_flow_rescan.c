@@ -4,6 +4,7 @@
  * root. */
 #include "brodalf.h"
 #include "internal.h"
+#include "db_names.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -194,8 +195,7 @@ static void test_unchanged_rescan_saves_nothing(void)
     int64_t revision = bd_catalog_revision(cat);
     int64_t saved_scan = last_scan_of(cat, src);
 
-    /* As a program does that keeps it open (the window app). */
-    bd_catalog_defer_bookkeeping(cat, 1);
+
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     CHECK(ss.files_new == 0 && ss.files_changed == 0 && ss.files_deleted == 0 && ss.files_online_only == 1);
     CHECK(!bd_catalog_unsaved(cat)); /* 0.16.0: 1, every scan was saved */
@@ -205,17 +205,13 @@ static void test_unchanged_rescan_saves_nothing(void)
     int64_t noted = last_scan_of(cat, src);
     CHECK(noted > saved_scan);
 
-    /* A crash now loses only that: the file says the root was last
-     * scanned when it was last saved, never later than it was. */
-    REQUIRE_OK(bd_catalog_save(cat), cat);
-    bd_catalog_close(cat); /* as a crash: closed without saving */
+    /* It is in the file all the same, under the same number. */
+    bd_catalog_close(cat);
     REQUIRE_OK(bd_catalog_open(at("quiet/db.brodalf"), &cat), NULL);
-    CHECK(last_scan_of(cat, src) == saved_scan);
+    CHECK(last_scan_of(cat, src) == noted);
     CHECK(bd_catalog_revision(cat) == revision);
 
-    /* Scanned again with nothing changed, then a change: the next save
-     * writes both. */
-    bd_catalog_defer_bookkeeping(cat, 1);
+    /* Scanned again with nothing changed, then a change: that counts. */
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     CHECK(!bd_catalog_unsaved(cat));
     noted = last_scan_of(cat, src);
@@ -230,22 +226,7 @@ static void test_unchanged_rescan_saves_nothing(void)
     REQUIRE_OK(bd_catalog_open(at("quiet/db.brodalf"), &cat), NULL);
     CHECK(last_scan_of(cat, src) == noted);
 
-    /* Nothing changed again, then closed as the window app closes: saved. */
-    bd_catalog_defer_bookkeeping(cat, 1);
-    revision = bd_catalog_revision(cat);
-    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
-    CHECK(!bd_catalog_unsaved(cat));
-    noted = last_scan_of(cat, src);
-    REQUIRE_OK(bd_catalog_save_all(cat), cat);
-    CHECK(bd_catalog_revision(cat) == revision + 1);
-    REQUIRE_OK(bd_catalog_save_all(cat), cat);
-    CHECK(bd_catalog_revision(cat) == revision + 1); /* nothing more to save */
-    bd_catalog_close(cat);
-    REQUIRE_OK(bd_catalog_open(at("quiet/db.brodalf"), &cat), NULL);
-    CHECK(last_scan_of(cat, src) == noted);
-
     /* A root's first scan is a change, even with no files in it. */
-    bd_catalog_defer_bookkeeping(cat, 1);
     bd_mkdirs(at("quiet/Empty"));
     int64_t empty;
     REQUIRE_OK(bd_source_add(cat, at("quiet/Empty"), &empty), cat);
@@ -254,11 +235,6 @@ static void test_unchanged_rescan_saves_nothing(void)
     CHECK(last_scan_of(cat, empty) > 0);
     CHECK(bd_catalog_unsaved(cat));
     REQUIRE_OK(bd_catalog_save(cat), cat);
-    /* Without bd_catalog_defer_bookkeeping (the command line), every
-     * scan is saved as before. */
-    bd_catalog_defer_bookkeeping(cat, 0);
-    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
-    CHECK(bd_catalog_unsaved(cat));
     bd_test_online_only = NULL;
     bd_catalog_close(cat);
 }
@@ -330,18 +306,6 @@ static void test_copy_between_stopped_scans_kept(void)
 
 /* ---- Part 4: a scan cut short by a crash ----------------------------------- */
 
-static int copy_file(const char *from, const char *to)
-{
-    FILE *in = bd_fopen(from, "rb"), *out = in ? bd_fopen(to, "wb") : NULL;
-    char buf[65536];
-    size_t n;
-    int ok = in && out;
-    while (ok && (n = fread(buf, 1, sizeof(buf), in)) > 0) ok = fwrite(buf, 1, n, out) == n;
-    if (in) fclose(in);
-    if (out && fclose(out) != 0) ok = 0;
-    return ok ? 0 : -1;
-}
-
 /* What a crash leaves once the scan has read so many files: the .brodalf as
  * last saved, copied aside. */
 typedef struct { bd_catalog *cat; int64_t after_files; const char *from, *to; int taken; } crash_at;
@@ -351,7 +315,7 @@ static void crash_progress(void *ctx, const bd_progress *p)
     crash_at *c = ctx;
     c->cat->progress_last_ms = 0; /* every file */
     if (c->taken || p->done || strcmp(p->phase, "scan") != 0 || p->files_done < c->after_files) return;
-    c->taken = copy_file(c->from, c->to) == 0;
+    c->taken = db_copy_as_cut(c->from, c->to) == 0;
 }
 
 static void test_scan_saved_part_way(void)

@@ -5,14 +5,14 @@
  * that changed has its newer copies under .versions, a moved or renamed
  * file keeps its old name, a file in a folder set to be encrypted is a
  * sealed .bdenc, and deleted files are mixed in with the rest. So every
- * database copy gets a plain text file beside it, newest-copies-r<N>.txt,
+ * database copy gets a plain text file beside it, newest-copies-r<N>-<line>.txt,
  * naming each file whose newest copy on that drive is not in its own place,
  * and where that copy is. Like the database copies, none is ever
  * overwritten; a new one is written only when what it says changed since
  * the newest one there, which otherwise goes with the new database copy too
  * (the list to use has the highest number not above the copy's).
  *
- * Beside it goes checksums-r<N>.txt, every plain copy on the drive with
+ * Beside it goes checksums-r<N>-<line>.txt, every plain copy on the drive with
  * its BLAKE3 checksum in the form b3sum --check reads, so the copies can be
  * checked without BRODALF too; it too is written only when it changed.
  *
@@ -20,6 +20,7 @@
  * read only with BRODALF, and on a drive that hides names a list of names
  * would undo the hiding. Every drive gets BRODALF itself instead, in its
  * BRODALF folder, named for its version (bd_app_to_media). */
+#include "pagefile.h"
 #include "store.h"
 
 #include <stdio.h>
@@ -309,11 +310,11 @@ static bd_status write_file(bd_catalog *cat, int64_t media_id, const char *label
           "  each backup root's other files.\r\n"
           "- A backup writes a new list next to its copy of the database when what the list says changed:\r\n"
           "  use the list with the highest number that is not above that of the newest copy of the database\r\n"
-          "  here (catalog-r<number>.brodalf). A list that could not be written is a problem BRODALF shows\r\n"
+          "  here (catalog-r<number>-<letters>.brodalf). A list that could not be written is a problem BRODALF shows\r\n"
           "  for the drive until a backup writes one: until then the newest list misses what was backed up.\r\n"
-          "- checksums-r<number>.txt has every copy here that is not sealed, with its checksum: use the one\r\n"
+          "- checksums-r<number>-<letters>.txt has every copy here that is not sealed, with its checksum: use the one\r\n"
           "  with the highest number in the same way. To check the copies without BRODALF, run\r\n"
-          "  b3sum --check checksums-r<number>.txt  in this folder.\r\n"
+          "  b3sum --check checksums-r<number>-<letters>.txt  in this folder.\r\n"
           "\r\n"
           "Each line is the file in its backup root, a tab, its newest copy here (starting from this folder),\r\n"
           "a tab, and what it is.\r\n",
@@ -439,17 +440,17 @@ static int same_after(const char *a, const char *b, int skip)
     return same;
 }
 
-/* The list named prefix<number>.txt (no tag) with the highest number below
- * the one looked for. */
-typedef struct { const char *prefix; int64_t below, best; char *name; } list_before;
+/* The list of this line of the database (prefix<number>-<tag>.txt) with the
+ * highest number below the one looked for. */
+typedef struct { const char *prefix; char end[32]; int64_t below, best; char *name; } list_before;
 
 static int list_before_cb(void *ctx, const char *rel, const bd_stat_t *st)
 {
     list_before *l = ctx;
     if (st->is_dir) return BD_WALK_SKIP;
-    size_t pl = strlen(l->prefix), sl = strlen(LIST_SUFFIX), n = strlen(rel);
+    size_t pl = strlen(l->prefix), sl = strlen(l->end), n = strlen(rel);
     if (!st->is_file || n <= pl + sl || n - pl - sl > 18 || strncmp(rel, l->prefix, pl) != 0 ||
-        strcmp(rel + n - sl, LIST_SUFFIX) != 0)
+        strcmp(rel + n - sl, l->end) != 0)
         return 0;
     int64_t num = 0;
     for (size_t k = pl; k < n - sl; k++) {
@@ -473,7 +474,10 @@ static int as_list_before(bd_catalog *cat, bd_store *store, int64_t media_id, co
 {
     char *root = bd_connected_root(cat, media_id);
     char *dir = root ? bd_media_catalog_dir(cat, root) : NULL;
-    list_before l = {prefix, rev, 0, NULL};
+    list_before l = {prefix, "", rev, 0, NULL};
+    char tag[9];
+    bd_line_tag(cat, tag);
+    snprintf(l.end, sizeof(l.end), "-%s" LIST_SUFFIX, tag);
     if (dir) bd_walk(dir, list_before_cb, walk_quiet, &l);
     int same = 0;
     char *path = NULL;
@@ -503,19 +507,15 @@ static bd_status put_list(bd_catalog *cat, int64_t media_id, const char *prefix,
     bd_store *store = bd_store_open(cat, media_id);
     if (!store) { free(label); return BD_ERR_NOT_FOUND; }
     bd_status s = BD_OK;
-    /* Named as its copy of the database is, catalog-r<revision>[-<tag>]
-     * .brodalf: a copy put beside another of the same revision (media.c)
-     * gets a list of its own beside the other's. */
-    char rel[96], tmp[128], plain_name[64], plain_rel[96];
+    /* Named as its copy of the database is, catalog-r<number>-<line>
+     * .brodalf: one of another line gets a list of its own beside it. */
+    char rel[96], tmp[128], own_name[64], tag[9];
     int64_t rev = bd_catalog_revision(cat);
-    snprintf(plain_name, sizeof(plain_name), "catalog-r%08lld.brodalf", (long long)rev);
-    snprintf(plain_rel, sizeof(plain_rel), "%s%08lld" LIST_SUFFIX, prefix, (long long)rev);
-    const char *cn = catalog_name ? catalog_name : plain_name;
+    bd_line_tag(cat, tag);
+    snprintf(own_name, sizeof(own_name), "catalog-r%08lld-%s.brodalf", (long long)rev, tag);
+    const char *cn = catalog_name && *catalog_name ? catalog_name : own_name;
     size_t cl = strlen(cn), pl = strlen("catalog-r"), sl = strlen(".brodalf");
-    if (cl > pl + sl && strncmp(cn, "catalog-r", pl) == 0 && strcmp(cn + cl - sl, ".brodalf") == 0 && cl - pl - sl < 40)
-        snprintf(rel, sizeof(rel), "%s%.*s" LIST_SUFFIX, prefix, (int)(cl - pl - sl), cn + pl);
-    else
-        snprintf(rel, sizeof(rel), "%s", plain_rel);
+    snprintf(rel, sizeof(rel), "%s%.*s" LIST_SUFFIX, prefix, (int)(cl - pl - sl), cn + pl);
     snprintf(tmp, sizeof(tmp), "%s" BD_TMP_MARKER, rel);
     bd_remote_stat st;
     int there = store->ops->stat(store, rel, &st);
@@ -576,9 +576,8 @@ static bd_status put_list(bd_catalog *cat, int64_t media_id, const char *prefix,
     }
     /* Nothing it says changed since the newest list there: that one still
      * holds, and the lists are read as going with every database copy up to
-     * the next list. A copy beside another of the same revision always gets
-     * its own. */
-    int same = s == BD_OK && made && strcmp(rel, plain_rel) == 0 && as_list_before(cat, store, media_id, prefix, rev, skip, made);
+     * the next list. */
+    int same = s == BD_OK && made && as_list_before(cat, store, media_id, prefix, rev, skip, made);
     if (same && direct) {
         free(staged);
         staged = NULL;
@@ -710,7 +709,7 @@ static const char *const READ_ME[] = {
     "Without BRODALF: your files are in <database id>\\<backup root> in this folder, with their\n"
     "own names and folders, unless the backup was encrypted (files ending in .bdenc) or hides names.\n"
     "Each folder holds the first copy made of each file; newer versions are in .versions folders.\n"
-    "Beside the database copies in <database id>, the newest-copies-r<number>.txt with the highest\n"
+    "Beside the database copies in <database id>, the newest-copies-r<number>-<letters>.txt with the highest\n"
     "number lists each file whose newest copy is somewhere else on this drive, and where.\n",
 };
 
@@ -754,11 +753,25 @@ static int read_me_to(const char *top)
     return bad ? -1 : 0;
 }
 
+/* About as big as the next copy of the database is, packed: as the newest one
+ * on any drive, or, before there is one, by the database's size. */
+int64_t bd_db_copy_size(bd_catalog *cat)
+{
+    int64_t size = 0;
+    sqlite3_stmt *q;
+    if (!cat || !cat->pf) return 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT COALESCE(MAX(own_db_newest),0) FROM media_catalog", -1, &q, NULL) == SQLITE_OK) {
+        if (sqlite3_step(q) == SQLITE_ROW) size = sqlite3_column_int64(q, 0);
+        sqlite3_finalize(q);
+    }
+    int64_t guess = (int64_t)bd_pf_header(cat->pf)->n_pages * 600;
+    return size > guess / 2 ? size : guess;
+}
+
 int64_t bd_next_db_copy_room(bd_catalog *cat, int64_t newest_there)
 {
-    int64_t next = newest_there > 0 ? newest_there : 0;
-    bd_stat_t st;
-    if (cat && cat->path && bd_stat(cat->path, &st) == 0 && st.is_file && st.size > next) next = st.size;
+    int64_t next = newest_there > 0 ? newest_there : 0, size = bd_db_copy_size(cat);
+    if (size > next) next = size;
     return next ? next + next / 8 + 8192 : 0;
 }
 
@@ -897,9 +910,8 @@ int64_t bd_media_keep_free(bd_catalog *cat, int64_t media_id)
         sqlite3_finalize(q);
         if (place) {
             bd_media_own own;
-            bd_stat_t st;
             keep = bd_media_own_get(cat, media_id, &own) == BD_OK ? own.db_newest_bytes : 0;
-            if (keep <= 0 && cat->path && bd_stat(cat->path, &st) == 0 && st.is_file) keep = st.size;
+            if (keep <= 0) keep = bd_db_copy_size(cat);
         }
     }
     char *label = NULL;

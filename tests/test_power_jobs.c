@@ -4,6 +4,7 @@
  * after one: the catalog file as it was last saved, the drive as it is. */
 #include "brodalf.h"
 #include "internal.h"
+#include "db_names.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -53,17 +54,7 @@ static void write_file(const char *path, const char *text)
     fclose(f);
 }
 
-static int copy_file(const char *from, const char *to)
-{
-    FILE *in = bd_fopen(from, "rb"), *out = in ? bd_fopen(to, "wb") : NULL;
-    char buf[65536];
-    size_t n;
-    int ok = in && out;
-    while (ok && (n = fread(buf, 1, sizeof(buf), in)) > 0) ok = fwrite(buf, 1, n, out) == n;
-    if (in) fclose(in);
-    if (out && fclose(out) != 0) ok = 0;
-    return ok;
-}
+static int copy_file(const char *from, const char *to) { return db_copy_as_cut(from, to) == 0; }
 
 static int file_is(const char *path, const char *text)
 {
@@ -177,13 +168,8 @@ static void test_drive_test_cut(void)
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     REQUIRE_OK(bd_media_init(cat, at("dt/drive"), "Stick", 0, &drive), cat);
     bd_backup_stats bs;
-    /* A job whose results wait to be saved stays in its marker until that
-     * save (here the one that copies the catalog to the drive as the backup
-     * ends), and then the marker's removal is made to last (critique
-     * 0.22.0, 7). */
-    long removals = bd_test_removals_made_last;
     REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
-    CHECK(bd_test_removals_made_last == removals + 1 && !there(at("dt/c.brodalf.job")));
+    CHECK(!bd_jobs_running(cat));
     REQUIRE_OK(bd_catalog_save(cat), cat);
     bd_test_free_bytes = 3 * 1024 * 1024 + 4096;
     bd_test_drive_test_file_bytes = 1024 * 1024;
@@ -211,12 +197,10 @@ static void test_drive_test_cut(void)
           written == st.bytes_written && written > 0);
 
     /* The read back: the result is saved while the test files are still
-     * there. Saved before the job ends, so the marker's removal is made to
-     * last at once: no save comes after to do it. */
+     * there. */
     snap_at r = {"the drive passed", at("dt/c.brodalf"), at("dt/at-result.brodalf"), test_dir, 0, 0};
-    removals = bd_test_removals_made_last;
     REQUIRE_OK(bd_drive_test_read(cat, drive, &st, snap_log, &r), cat);
-    CHECK(bd_test_removals_made_last == removals + 1 && !there(at("dt/c.brodalf.job")));
+    CHECK(!bd_jobs_running(cat));
     CHECK(st.passed && !st.data_gone && st.files_left == 0);
     CHECK(r.taken && r.files_then == 4);
     CHECK(saved_test_state(at("dt/at-result.brodalf"), drive, NULL) == BD_DRIVE_TEST_PASSED);
@@ -289,16 +273,17 @@ static void test_drive_test_cut(void)
     REQUIRE_OK(bd_drive_test_get(cat, drive, &ti), cat);
     CHECK(ti.state == BD_DRIVE_TEST_FAILED);
 
-    /* Removing the test data: forgotten and saved first; a save the disk
-     * did not confirm removes no test file. */
+    /* Removing the test data: forgotten first; where the database cannot be
+     * written, no test file is removed. */
     REQUIRE_OK(bd_drive_test_write(cat, drive, &st, quiet, NULL), cat);
     int before = 0, after = 0;
     bd_walk(test_dir, count_test_files, NULL, &before);
     CHECK(before == 4);
-    bd_test_rename_unconfirmed = "/dt/c.brodalf";
+    cat->read_only = EIO;
+    bd_catalog_mark_changed(cat);
     int64_t removed = -1;
-    CHECK(bd_drive_test_remove(cat, drive, &removed) == BD_ERR_NOT_CONFIRMED);
-    bd_test_rename_unconfirmed = NULL;
+    CHECK(bd_drive_test_remove(cat, drive, &removed) == BD_ERR_IO);
+    cat->read_only = 0;
     bd_walk(test_dir, count_test_files, NULL, &after);
     CHECK(after == 4);
     REQUIRE_OK(bd_drive_test_remove(cat, drive, &removed), cat);

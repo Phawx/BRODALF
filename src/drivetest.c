@@ -893,7 +893,7 @@ void bd_drive_test_tidy(bd_catalog *cat, int64_t media_id, bd_log_fn log, void *
 {
     /* One that runs now, in this window or in another BRODALF that has the
      * database, writes to them. */
-    if (bd_catalog_read_only(cat) || cat->n_jobs_running) return;
+    if (bd_catalog_read_only(cat) || cat->reading || bd_jobs_running(cat)) return;
     char *root = bd_connected_root(cat, media_id);
     char *dir = root ? test_dir(cat, root) : NULL;
     bd_stat_t st;

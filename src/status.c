@@ -168,8 +168,9 @@ static bd_status media_status(bd_catalog *cat, int64_t media_id, int counts, bd_
     if (out->list_missing_rev > 0) {
         char *root = bd_connected_root(cat, media_id);
         char *dir = root ? bd_media_catalog_dir(cat, root) : NULL;
-        char name[64];
-        snprintf(name, sizeof(name), "newest-copies-r%08lld.txt", (long long)out->list_missing_rev);
+        char name[64], tag[9];
+        bd_line_tag(cat, tag);
+        snprintf(name, sizeof(name), "newest-copies-r%08lld-%s.txt", (long long)out->list_missing_rev, tag);
         char *p = dir ? bd_path_join(dir, name) : NULL;
         bd_stat_t st;
         if (p && bd_stat(p, &st) == 0 && st.is_file && st.size > 0) out->list_missing_rev = 0;
@@ -303,23 +304,23 @@ static int ends_with_ci(const char *s, const char *end)
 }
 
 /* 1 when path is the catalog's own file or one of the files it keeps
- * beside it (its save under way, lock, marker of jobs, working copy), by
+ * beside it (its log and its lock), by
  * name or as the same file under another name (a link): an export there
  * would spoil the database (full pass 0.23.0, U04). A name ending in
  * .brodalf is refused too: it is some database, never a file list. */
 static int export_target_refused(bd_catalog *cat, const char *path)
 {
-    static const char *const ends[] = {".brodalf", ".brodalf.saving", ".brodalf.lock", ".brodalf.job"};
+    static const char *const ends[] = {".brodalf", ".brodalf.lock", ".brodalf-wal", ".brodalf.new"};
     for (size_t i = 0; i < sizeof(ends) / sizeof(ends[0]); i++)
         if (ends_with_ci(path, ends[i])) return 1;
-    char *saving = cat->path ? bd_sprintf("%s.saving", cat->path) : NULL;
-    const char *own[] = {cat->path, saving, cat->lock_path, cat->job_path, cat->work_path, cat->owner_path};
+    char *log = bd_sprintf("%s-wal", cat->path);
+    const char *own[] = {cat->path, log, cat->lock_path};
     int hit = 0;
     for (size_t i = 0; i < sizeof(own) / sizeof(own[0]) && !hit; i++) {
         if (!own[i]) continue;
         if (strcmp(own[i], path) == 0 || bd_same_file(own[i], path) == 1) hit = 1;
     }
-    free(saving);
+    free(log);
     return hit;
 }
 

@@ -197,7 +197,7 @@ Blue  [plugged in at <W>/Blue]
   also holds:    0 deleted files, 2 older versions (330 bytes)
   last backup:   <today>: 11 copied
   last check:    never
-  database copy: revision 10, written <today>
+  database copy: revision 7, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   not read back: 11 copies written, not read back from the drive yet
@@ -209,7 +209,7 @@ Red  [plugged in at <W>/Red]
   also holds:    0 deleted files, 2 older versions (330 bytes)
   last backup:   <today>: 4 copied
   last check:    <today> (every copy: found damaged or missing copies)
-  database copy: revision 13, written <today>
+  database copy: revision 9, written <today>
   database:      3 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   problems:      4 copies missing or damaged when last checked
@@ -256,7 +256,7 @@ $ status --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 10,
+  "catalog_revision": 7,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -308,7 +308,7 @@ $ status --json
   "last_check_ms": <now>,
   "last_check_kind": "check",
   "last_check_status": "partial",
-  "catalog_revision": 13,
+  "catalog_revision": 9,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -338,7 +338,7 @@ Blue  [plugged in at <W>/Blue]
   also holds:    0 deleted files, 2 older versions (330 bytes)
   last backup:   <today>: 11 copied
   last check:    never
-  database copy: revision 10, written <today>
+  database copy: revision 7, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   not read back: 11 copies written, not read back from the drive yet
@@ -380,7 +380,7 @@ $ status Blue --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 10,
+  "catalog_revision": 7,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -410,7 +410,7 @@ Red  [plugged in at <W>/Red]
   also holds:    0 deleted files, 2 older versions (330 bytes)
   last backup:   <today>: 4 copied
   last check:    <today> (every copy: found damaged or missing copies)
-  database copy: revision 13, written <today>
+  database copy: revision 9, written <today>
   database:      3 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   problems:      4 copies missing or damaged when last checked
@@ -452,7 +452,7 @@ $ status Red --json
   "last_check_ms": <now>,
   "last_check_kind": "check",
   "last_check_status": "partial",
-  "catalog_revision": 13,
+  "catalog_revision": 9,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,

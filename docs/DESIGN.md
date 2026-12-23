@@ -487,18 +487,12 @@ steps of a job is not lost when the next step clears the flag.
   are matched within one run only: after a crash, a file moved from one
   root to another is copied again and the old one stays deleted with its
   copies.
-- The working copy of a plain catalog is opened through a small SQLite
-  file layer, `brodalf-walbuf` (`src/walbuf.c`), which gathers the log's
-  writes (SQLite writes it one page, 4 KB, and one 24-byte frame header at
-  a time) into writes of up to 1 MB. It writes them out at the end of each
-  commit (the commit's last frame and page), before any read of that part
-  of the log, before a sync, truncate or size check, when the log is
-  checkpointed and when the write lock is let go, so SQLite sees the log
-  as it wrote it. On Windows each write is a system call that costs about
-  as much as the data it carries, so a first scan of 20,000 files makes
-  200 writes instead of 5,581. The working copy keeps up to 64 MB of pages
-  in memory (`cache_size=-65536`), so a big transaction does not spill
-  pages into the log and write them again when they change.
+- The database's log is gathered into large writes by the layer the file is
+  reached through (`src/pagefile.c`): one write and one flush a commit. On
+  Windows each write is a system call that costs about as much as the data
+  it carries. A job commits in batches, and within a batch the flush waits
+  for the batch's end (`bd_pf_lazy`). The connection keeps up to 64 MB of
+  pages in memory (`cache_size=-65536`).
 - A file to hash or copy is first read into a buffer of 64 KB, and gets
   one of 1 MB only when it fills that. A buffer of 1 MB comes from the
   system each time (on Windows a fresh mapping, given back on free),
@@ -514,11 +508,6 @@ steps of a job is not lost when the next step clears the flag.
   drive unplugged in the first few files is noticed after a few, as when
   copies were read one at a time. For 20,000 small files on the Windows
   runner a check took 2.19 to 3.92 s before and 0.74 to 1.43 s after.
-- The working copy of the catalog is never flushed (`synchronous=OFF`):
-  with `NORMAL`, each time SQLite copied its log into the database it
-  waited for two full flushes of the system's disk, for a file that is
-  thrown away after a crash anyway. A first scan of 20,000 files on the
-  Windows runner: 0.93 to 1.74 s before, 0.73 to 1.22 s after.
 - What a view says of every file is worked out in one pass over them, not in
   subqueries for each: `src/pass.c` reads each file with its versions and
   their copies in the order of the paths, with the drives in memory, and
@@ -692,15 +681,16 @@ the drive being full.
 X:\BRODALF\<catalog id>\BRODALF.media
 X:\BRODALF\<catalog id>\<root name>\<path>              first copy of a file on this drive
 X:\BRODALF\<catalog id>\.versions\<root name>\<dir>\<stem>.v<N><ext>   later versions
-X:\BRODALF\<catalog id>\catalog-r<revision>[-<tag>].brodalf     copies of the database
-X:\BRODALF\<catalog id>\newest-copies-r<revision>[-<tag>].txt   where each file's newest copy is (plain drives)
+X:\BRODALF\<catalog id>\catalog-r<number>-<line>.brodalf           copies of the database
+X:\BRODALF\<catalog id>\newest-copies-r<number>-<line>.txt         where each file's newest copy is (plain drives)
 ```
 
 A root's folder holds the first copy made of each file on that drive; a
 version that finds its path taken goes to `.versions`, a moved or renamed
 file keeps its copies under the old name, and deleted files stay where they
 were. `bd_catalog_copy_to_media` therefore also writes
-`newest-copies-r<revision>.txt` (src/newest.c) on a drive that is neither
+`newest-copies-r<number>-<line>.txt` (src/newest.c; the 8 hex digits of the
+database's line, as in the copy's name) on a drive that is neither
 encrypted nor hides names: UTF-8 text with CRLF line ends, a short
 explanation, then per backup root a heading with its file counts and one
 line per file whose newest good copy on the drive is not at
@@ -709,9 +699,9 @@ an older version when the newest is not on this drive), then the root's
 deleted files with copies there, and a count of its files with no copy on
 the drive. It is written like the database copy (temp name, then a rename
 that never replaces), skipped when that revision's list is there or when,
-made on the PC first, it says what the newest untagged list there before
-it says (its first five lines aside: revision, date, database copy), and a
-failure to write it is not an error. `checksums-r<revision>.txt` is
+made on the PC first, it says what the newest list of the same line there
+before it says (its first five lines aside: number, date, database copy), and a
+failure to write it is not an error. `checksums-r<number>-<line>.txt` is
 skipped the same way, when it is the same as the one before it. So the
 list that goes with a database copy is the one with the highest number not
 above it. Root names matching the list's name
@@ -983,33 +973,12 @@ doesn't fit is counted as "no room" and skipped, and waits for another
 drive. Every drive gets whatever it is missing, so a large set of folders
 spreads across drives with no follow-up mode.
 
-At the end of every backup the database is saved and copied to the drive as
-`catalog-r<revision>.brodalf` (`bd_catalog_revision`: how many times the
-database has been saved), never over an existing copy. An encrypted drive
-always gets an encrypted copy. Two copies of one database used apart can
-reach the same revision: when the drive's copy of that revision is not this
-one's (each save has a `save_id`, kept in the copy), this one goes beside it
-as `catalog-r<revision>-<tag>.brodalf`, the tag being the first 8
-characters of its `save_id`, the clash is kept in table `media_catalog` and
-the window says the drive holds two. Its list of newest copies gets the
-same tag (`newest-copies-r<revision>-<tag>.txt`) and names the copy it goes
-with. Recovery takes the newest copy of the line saved last (see
-[Recovering a lost database](#recovering-a-lost-database)); 0.14.0 and
-older skip tagged names.
-
-A catalog recovered from an older copy and used on counts on from that
-copy's revision, so on a drive that holds the copies of the line it left,
-its own would sort below them. A backup to such a drive therefore first
-raises the catalog's next revision above them (`pass_other_line` in
-`src/media.c`), only when the copy with the highest revision there is
-surely another line's and was saved before this catalog's last save. The
-setting `other_line.<media id>` ("<their revision> <this one's then>") keeps
-the note that the drive holds another line's copies for as many saves as
-it would have taken to pass them. That note names the copy's own file, since
-`recover` with the drive takes the line saved last, and calls it newer only
-when it was saved after the open catalog. Which copies open with an earlier
-passphrase is told by the wrapped key in each, not by its revision
-(`own_count`): another line's numbers say nothing about it.
+At the end of every backup a copy of the database goes to the drive as
+`catalog-r<number>-<line>.brodalf`, never over an existing one, and not when
+the newest there already is this number (`bd_catalog_copy_to_media`; see
+[The .brodalf file](#the-brodalf-file) for numbers and lines). An encrypted
+drive always gets an encrypted copy. Its list of newest copies has the same
+number and line in its name.
 
 A scan also leaves out BRODALF's own store inside a backup root: a folder
 named `BRODALF` that holds this catalog's `BRODALF.media` (an extra place
@@ -1055,8 +1024,8 @@ how many points):
   systems without a log runs.
 - `power_cut.py` runs a scenario once with the recorder, then picks points
   in the record: always the start, the end and the moment right after
-  each barrier (each flush in the catalog's folder, each catalog save
-  renamed into place, each group's new names flushed), where a flush left
+  each barrier (each flush in the catalog's folder, so after each commit,
+  each group's new names flushed), where a flush left
   out shows and a sampled point rarely lands; and `--points` more,
   sampled (each moment a file got its real name in the catalog's folder
   or a destination, then moments around flushes and names on the drive).
@@ -1082,10 +1051,12 @@ how many points):
   nothing went wrong; after that a check is clean, the drive holds every
   file and a restore gives the roots back byte for byte; nothing that was
   on the drive or in the destination before is gone or changed (BRODALF
-  deletes only its own scratch files: `.brodalf-tmp`, `.saving`,
-  `.recovering`, `.lock`, `.snapshot` and the marker of jobs running,
-  `.job`); and cut at its very end, every file the run made is there for
-  good.
+  deletes only its own scratch files: `.brodalf-tmp`, and beside the
+  database `.lock`, `-wal` and `.new`); and cut at its very end, every file
+  the run made is there for good, and the database lists what it listed at
+  the end of the run. (The recorder sees SQLite's writes and flushes as any
+  other: the database file is cut in the middle of them too, plain and
+  encrypted.)
 - The second cut: for a few of the first cuts (`BRODALF_POWER_CUT_SECOND`,
   2 by default, spread over the barriers; `all` for every one) under
   `power`, `journal` and `drive-liar`, the state is rebuilt and the
@@ -1161,76 +1132,47 @@ happened.
 ### Jobs cut short
 
 While a job that writes or marks runs (a backup, a restore, a check, a
-read back, compressing or uncompressing a drive, the drive test; not a
-scan, which is simply run again), `<catalog file>.job` beside the catalog
-names it (`src/jobcut.c`). It is written to `<catalog file>.job.brodalf-tmp`,
-flushed and renamed into place as each job starts, rewritten as each of
-several ends and removed when the last one has ended, however it ended,
-and what they did is saved, so only a power cut, a crash or the program being ended leaves it. A marker
-that cannot be written or removed never stops a job; it is logged once.
-A job that ends with results not saved yet stays named in the marker
-until a save has them (`bd_jobs_saved`, from `bd_catalog_save`): a crash,
-the program being ended or a power cut between the job's end and that
-save leaves the marker, and the next open says the job was cut short,
-which for what was not saved it was (critique 0.22.0, 7: the marker used
-to go before the save, so a crash there lost the results and said
-nothing). Once the save is done, and for a job whose results were saved
-before it ended (as the drive test's are) or that changed nothing, the
-removal is made to last at once (`bd_removal_lasts`: the folder flushed;
-on Windows on FAT the volume whole, on a share the server's), and a cut
-later never says a job finished was cut short. A catalog closed with no
-save after a job (one whose save failed, which was said) removes the
-marker without that flush. A scan leaves the marker
-and its `.job.brodalf-tmp` alone, as the catalog's own files (with
-`.lock` and `.saving`), when the catalog is in a backup root.
-UTF-8 text, lines ending in `\n`:
+read back, compressing or uncompressing a drive, the drive test, a copy of
+the database to a drive; not a scan, which is simply run again), a row in
+the table `jobs_open` names it (`src/jobcut.c`): kind, drive, when it
+started, and for a restore the folder it writes to. The row is on the disk
+before the job does anything and goes when the job ends, however it ended,
+so only a power cut, a crash or the program being ended leaves one. In an
+encrypted database it is encrypted with the rest.
 
-    BRODALF jobs running, format 1
-    catalog<TAB><catalog id>
-    job<TAB><started, ms since 1970><TAB><kind><TAB><drive id><TAB><drive name><TAB><detail>
+A row found as the database is opened is marked as cut. The first one is
+`bd_catalog_job_cut` (with how many there are), the others
+`bd_catalog_job_cut_at`, so each is named with its own step (a backup cut
+short with the copy of the database it was putting on the drive names both,
+and the window counts only backups as more drives). They stay told until
+`bd_catalog_job_cut_seen`, so a job started before the person is told does
+not wipe them out. A database opened only to read tells them and leaves
+them. The command line says which job, when it started and what to run (a
+backup: read back what it wrote with `verify --unread`, as a drive that
+ignores flushes can lose what it was sent last; compressing: run it again,
+then `check`; a check or read back: run it again; a restore: the same
+restore, which leaves the files already there whole as they are; the drive
+test: where its test stands), and forgets it with the next command that
+changes the database, but not one with `--json`.
 
-one `job` line per job, in the order they started. kind is `backup`,
-`restore`, `check`, `read back`, `compress`, `uncompress` or
-`drive test`; a restore has no drive and its detail is the folder it
-writes to, every other detail is empty. In a field a backslash, tab, line
-feed and carriage return are written `\\`, `\t`, `\n` and `\r`. Beside an
-encrypted catalog the marker names nothing in plain text: the drive name
-is empty (the drive ID says which) and a restore's folder is
-`sealed:<hex>`, sealed with the master key, read once the catalog is
-unlocked. A reader
-takes the job lines it can read and skips other lines and fields after
-the sixth; a marker naming another catalog (one once at that path), or
-one that does not start with the first line, is left out and left be.
+What a commit means for a job: a copy is in the database only once its data
+and its name are flushed on the drive. A backup, a check and a restore
+commit in batches as they go, so Ctrl+C, a kill, a crash or a full disk
+keeps what the batches before it recorded, and the next backup finds the
+copies of the last batch on the drive and takes them up by their hash. When
+a batch cannot be written (the database's disk is full), the job waits up
+to half a minute for room (`bd_test_db_wait_ms`), then stops and says so;
+nothing on the drive is lost by it. When the database's disk goes away the
+job stops; the window waits for the disk (`bd_catalog_lost`,
+`bd_catalog_reopen`: the same file, the same database id, the key kept) and
+offers the job again. A command that cannot write the database says so
+before it starts anything (`bd_catalog_can_write`: the log is opened;
+`bd_catalog_can_save` before a long job looks at the room too).
 
-As a catalog opens, once its lock is held, the marker gives
-`bd_catalog_job_cut`: the first job cut short and how many, with the
-drive this catalog has under that drive ID (`media_id`, 0 when none), and
-`bd_catalog_job_cut_at` each of the others, so each is named with its own
-step (a backup cut short with the copy of the database it was putting on
-the drive names both, and the window counts only backups as more drives).
-They stay
-told, and stay in the marker (written with the jobs running), until
-`bd_catalog_job_cut_seen`, so a job started before the person is told
-does not wipe them out. The command line says which job, when it
-started and what to run (a backup: read back what it wrote with
-`verify --unread`, as a drive that ignores flushes can lose what it was
-sent last; compressing: run it again, then `check`; a check or read
-back: run it again; a restore: the same restore, which leaves the files
-already there whole as they are; the drive test: where its test
-stands), and forgets it once a command that changes the catalog has
-saved: never a command that only reads, nor one with `--json`.
-
-The command line saves before it says what a command changed (a backup,
-a check, the drive test, setting a drive up, drive-lost, drive-found,
-the target, a passphrase, a recovery key, encrypting the file), so a
-change said and then lost to a failed save is never believed done; a
-recovery key is shown only once the catalog keeping it is saved. A save
-the disk did not confirm (`BD_ERR_NOT_CONFIRMED`) is tried once more;
-when that is not confirmed either, the command says what it did is in the
-catalog file but may not last a power cut soon, that a scan saves the
-catalog again, and makes no error report (the disk's, not a fault in
-BRODALF); a change of keys is then not put back, since the file holds the
-new ones, and the key or sheet that goes with it is shown and kept. On
+The command line makes sure of the disk (`bd_catalog_save`) before it says
+what a command changed, so a change said is never lost; a recovery key is
+shown only once the database has it, marked `recovery_key_unshown` until it
+was shown, so that a cut between the two is told. On
 Windows Ctrl+Break, the console closing, signing out and shutting down
 stop a job between files as Ctrl+C does, and what it finished is saved.
 The handler reaches the open catalog under a lock that closing takes
@@ -1267,23 +1209,15 @@ and go on as usual. So:
   take the next free temp name (`x.1.brodalf-tmp` and on). A backup writes
   its copies as usual, and they count once written and checked; a folder
   on the drive that a move leaves empty stays.
-- The catalog still saves, every time. A `.saving` left by an earlier
-  save, and the catalog file itself unless this process saved it, are
-  set aside, renamed to the first free `<catalog file>.kept1` to `.kept99`
-  (renamed, so nothing is freed); the save then takes the name with no
-  replace. The process's later saves replace its own file as usual. Once
-  the volume no longer needs a check, the next save removes the kept
-  files (only `.kept` and digits). A scan of a backup root holding the
-  catalog skips them, as the catalog's other side files.
-- The marker of jobs running is written, rewritten and removed only when
-  this process wrote it; one left by an earlier run stays, logged once.
-  The `.lock` file is empty, holds no space, and is left as it is.
+- The database goes on as usual: it is written in place, its log is its own,
+  and nothing is renamed or removed but the log at closing, which this run
+  made. The `.lock` file is empty, holds no space, and is left as it is.
 - The drive test (write and remove), compressing or uncompressing a drive,
   the recovery sheet and the list of files over a file already there, and
   removing test data or the shadow copy's leftover list are refused,
   saying why. The app's own files: the last-database note is written only
   when there is none, the log is not rotated, an error report is a new
-  file, and stale working copies in the temp folder are left.
+  file.
 
 The command line says it once a command for the drive that holds the
 catalog and once for each drive used (`brodalf: drive "Stick" (E:\) was
@@ -1303,104 +1237,90 @@ a real stick, needs a real PC. Tests set `bd_test_volume_needs_check`
 
 ## The .brodalf file
 
-16-byte header (`BRODALF\x1a`, format version, flags) followed by one zstd
-stream of a SQLite database. While open, a plain catalog is unpacked to a
-working copy in the temp folder (WAL mode, never flushed to the disk: what
-lasts is the `.brodalf` a save writes, and after a crash or a power cut the
-next start deletes the working copy left behind and unpacks the `.brodalf`
-again). An encrypted one is unpacked into
-memory instead (`sqlite3_deserialize`), so nothing of it is ever written to the
-disk unencrypted, not even by a crash: the save serializes it under the
-connection's mutex (refused while a write transaction is open) and seals it
-straight from memory, `PRAGMA secure_delete` keeps its free pages zeroed (so
-they compress away without a VACUUM), and the memory database's 1 GiB limit is
-lifted. Turning encryption on moves an open catalog into memory and deletes its
-working copy. For every catalog SQLite keeps its scratch data in memory
-(`temp_store=MEMORY`; a memory database's journal is in memory too). The key's
-memory is locked out of the page file, and a process with a catalog in memory
-leaves the heap out of Windows Error Reporting's dumps (no core files
-elsewhere). On Windows a named mutex, `Local\BRODALF-catalog-<hash>` (the
-first 16 bytes of the BLAKE3 hash of the catalog's full path, made long,
-upper-cased and without the `\\?\` prefix), keeps a second BRODALF on the
-same PC from opening it, and `<file>.lock` is held open without sharing and
-deleted on close, which also keeps out a BRODALF on another PC when the
-catalog is on a share. Windows drops both when the process ends, so a crash
-leaves no stale lock. On other systems (tests, CLI) `<file>.lock` is opened
-(made if it is not there), held with `flock()`, and given the process ID and
-host name ("pid host"); it is removed on close. A process killed outright
-leaves the file behind, which is harmless: `flock()` ends with the process,
-and where the file system has no `flock()` the process ID and host name tell
-a live holder from a gone one (another computer's lock is not taken). The
-file is opened only once the lock is held, and a new catalog looks once more
-that its name is free, so no save of another BRODALF is missed or written
-over. When the catalog cannot be opened or saved and `bd_disk_gone` finds
-that the disk or share it is on is not there, that is the error
-(`bd_catalog_failed_on_disk` gives `ENODEV`), with no error report. A backup
-whose last save of the catalog fails says so of the PC's file
-(`bd_backup_stats.database_not_saved`) and notes no refusal of the drive.
-Saving
-writes a new file and swaps it in atomically: `<file>.saving`, flushed,
-then renamed over the file. On FAT and exFAT, where Windows replaces a
-file by removing it and then renaming the new one, a power cut or a crash
-between the two leaves `<file>.saving` alone. A save whose rename the disk
-did not confirm, or that cannot tell whether the file took the save,
-gives `BD_ERR_NOT_CONFIRMED` and leaves the catalog unsaved, so the next
-save writes it again: the file holds this save (or `<file>.saving` does,
-when the file that was there is gone and the save could not take its
-place: it is never removed then, and opening the catalog finishes it).
-`.saving` is removed only when the file at its place is still there or
-there was none before. A save to the catalog's own path first gives a
-lone `.saving` the catalog's name (never over a file), as an open does,
-so a save cut short is never written over. Opening a catalog that is
-not there but whose `.saving` is reads that save through (its header,
-every byte of its stream unpacked against its checksum, and SQLite's
-`quick_check`) and, only if all of that holds, gives it the catalog's
-name, never over a file, and says so (`bd_catalog_open_note`). An
-encrypted save needs its passphrase first, as the file would. A save that
-is not whole is left as it is, and the open fails as not found, naming
-it. `bd_catalog_create` refuses a path whose save is there, and
-`bd_catalog_file_needs_passphrase` looks at the save when the file is
-not there.
+A SQLite database behind two 4 KB headers, used in place; the bytes are
+described in the next section. While it is open `<file>-wal` holds the
+newest changes and `<file>.lock` says who has it.
+
+`bd_catalog_open` takes the file for itself; `bd_catalog_open_read` is for
+looking: it writes nothing on any disk, works from a folder that cannot be
+written and beside other readers, takes in a log a crash left without
+touching it, and keeps what the views note in memory. One that changes the
+database and one that reads do not go together ("in use", exit 4). On
+Windows a named mutex, `Local\BRODALF-catalog-<hash>` (the first 16 bytes
+of the BLAKE3 hash of the catalog's full path, made long, upper-cased and
+without the `\\?\` prefix), keeps a second BRODALF on the same PC from
+opening it, and `<file>.lock` is held open without sharing and deleted on
+close, which also keeps out a BRODALF on another PC when the catalog is on a
+share. Windows drops both when the process ends, so a crash leaves no stale
+lock. On other systems `<file>.lock` is held with `flock()` and given the
+process ID and host name ("pid host"); it is removed on close. A process
+killed outright leaves the file behind, which is harmless: `flock()` ends
+with the process, and where the file system has no `flock()` the process ID
+and host name tell a live holder from a gone one (another computer's lock is
+not taken).
+
+A change is in the file when its transaction commits. `bd_catalog_save`
+gives what changed since the last call a number: `meta` gets `revision`,
+`save_id` and `saved_ms` in one transaction, then the header gets the same
+(`bd_pf_set_header`), then the file is flushed. After opening, a header a
+cut left behind is set again from `meta`. Notes (when a drive was seen, its
+free space, that a scan ran and found nothing) do not count
+(`bd_catalog_noted`), so the number stands for what a copy on a drive should
+hold. A commit that failed where nobody looked makes the next
+`bd_catalog_save` fail.
+
+**Lines.** A database is one line of numbers with a random id (table
+`lines`, and in the header with up to 64 it came from). A recovered
+database, and one found to have been used apart (a copy on a drive has a
+number of this line that this database did not put there), begins a new line
+that names its parent and the last number the two share. So the headers of
+two copies say which holds the other, or that both went on apart
+(`bd_dbh_order`, `src/lineage.c`); no clock and no file date is asked, and
+no copy has to be opened. "Another copy of this database was used and backed
+up to that drive" is said for as long as a copy of the other line is among
+the newest there, as what it holds is nowhere else. `recover` itself, which
+says whether a newer copy than the one taken is around, calls a later copy
+of the line it recovered from newer, until a copy of the new line is on some
+drive (`bd_catalog_copy_line`).
+
+**Copies on the drives** (`src/dbcopy.c`): packed, sealed with the database's
+own key when it is encrypted (no passphrase is needed for that) or with the
+master key on an encrypted drive. `bd_catalog_copy_to_media_all` holds the
+folding of the log (`bd_pf_freeze`), packs once, writes to all drives at the
+same time, lets go, and reads each copy back whole before it gets its name.
+None is made for a drive whose newest copy has the database's number and
+save id. The key block in the copy's header says which passphrase opens it.
+
+A database that meets damage as it is read or written stops and says so
+(`bd_catalog_damaged`); the window offers to recover from the newest copy on
+a drive plugged in. When the catalog cannot be opened or written and
+`bd_disk_gone` finds that the disk or share it is on is not there, that is
+the error (`bd_catalog_failed_on_disk` gives `ENODEV`), with no error report.
+SQLite keeps its scratch data in memory (`temp_store=MEMORY`), and a process
+with an encrypted catalog leaves the heap out of Windows Error Reporting's
+dumps (no core files elsewhere). A file with a second name (a hard link) is
+not opened, as turning encryption on or off would part the two.
 
 An open that fails because of the file itself says so
-(`bd_open_damaged`): a file shorter than its header says, empty, or whose
-header is not BRODALF's though it is named `.brodalf` or starts as a
-catalog does; a stream that does not unpack whole or fails its checksum;
-a key block that is not whole; a database inside that SQLite finds
-malformed or not a database; an error reading it. Not there, open
+(`bd_open_damaged`): both headers damaged, a page that fails its check,
+empty, or a beginning that is not BRODALF's though it is named `.brodalf`; a
+log that does not belong to the file or that is missing though the header
+says it is needed is told apart, with what to do. Not there, open
 elsewhere, a wrong passphrase, a newer format and memory running out are
 not damage. The way back from damage is a copy on a drive (below): the
 command line says how, and makes no error report for it.
 
-Tables: `sources`, `nodes`, `versions`, `media`, `media_hardware`, `copies`,
-`space_log`, `jobs`, `settings`, `meta` (and `cloud_accounts` in catalogs
-written by 0.3.0), `stars`, `encrypt_paths` and `damaged_files` (0.10.0:
-what the last bit-rot scan found, kept after BRODALF closes; it is created
-when a catalog opens and needs no new schema version). Schema version 8,
-or 9 once a drive or extra place hides names; see below.
-Version 6 added `nodes.rel_fold`, the
-case-folded path used on Windows. Version 7 (0.7.0) added
-`sources.active`, `nodes.deleted_ack`, `nodes.moved_from`,
-`nodes.btime_ns` (the file's creation time, given to copies and restored
-files on Windows) and `media.lost_why`,
-and the `revision` in `meta`. Version 8 (0.8.0) added `media.secondary`
-and `media.limit_bytes` (extra places), `copies.encrypted` (whether that
-copy is sealed, since a plain drive can now hold encrypted copies), the
-`stars` and `encrypt_paths` tables and the "parallel_copies" option.
-Version 9 (0.9.0) adds `media.hide_names`; the column is added to every
-catalog 0.9.0 opens, but the catalog is still saved as version 8, which
-0.8.0 opens, until some drive or extra place hides names. An older catalog
-is upgraded in place when it is opened; the version before then refuses
-it as newer.
+The tables are in `SCHEMA_SQL` in `src/catalog.c`, each with what it holds.
+There is one schema, with one number: a file with another number, or in the
+format of another version, is refused with one sentence and left as it is.
 
 The database is kept small: no file data, only paths, sizes, times,
-checksums and where each copy is, compressed with zstd, so a search works
-with the database on its own.
+checksums and where each copy is, so a search works with the database on its
+own.
 
 ### The file as a database in place
 
-`src/pagefile.c` and `src/dbheader.c` open a `.brodalf` without unpacking it. Nothing uses them yet;
-the section above is what the apps do.
+`src/pagefile.c` and `src/dbheader.c` open a `.brodalf` where it is.
 
 The file is two 4 KB headers and a SQLite database behind them, in blocks of 4 KB. The headers can be
 read without a key: catalog, save and line ids, number in the line, ancestry (up to 64 lines), time,
@@ -1449,14 +1369,13 @@ and flips, swaps, cuts off and puts back every block.
 ## Recovering a lost database
 
 `bd_find_catalog_copies` lists, for each catalog folder on a drive, its
-highest `catalog-r<revision>.brodalf`, or `catalog-backup.brodalf`
-(revision 0) on a drive written by 0.6.0 or older. That is not always the
+`catalog-r<number>-<line>.brodalf` with the highest number. That is not always the
 newest: a catalog recovered from an older copy and used on made copies with
 lower revisions. So the CLI and the GUI give every copy of the catalog
 found (`bd_find_catalog_revisions`, in each folder and on each drive looked
-at) to `bd_catalog_copies_pick`, which takes the newest copy of the line
-saved last, by what the copies say of themselves (`saved_ms`, `save_ids`),
-and names the newest copy of each other line. A passphrase or recovery key
+at) to `bd_catalog_copies_pick`, which goes by their headers: a copy that
+another one comes from is older than it, and of lines that went apart the
+newest copy of each is named, the one saved last taken. A passphrase or recovery key
 is tried once on each different key block among the copies; the first that
 opens gives the master key, which reads them all, since a new passphrase
 wraps the same one. No line is judged that no key opens: then the encrypted
@@ -1475,12 +1394,8 @@ database from a backup drive" looks on every drive letter (C: to Z:, not
 CD drives), offers the newest copy of each catalog, or a folder the user
 picks, and `bd_catalog_recover` copies it to a new file the user names
 (never over an existing one, nor among a drive's catalog copies, through a
-link either; written as `<name>.recovering` and renamed at the end). Where `<name>.saving` is there, a save of a catalog at that
-name was cut short: the recover is refused (`BD_ERR_EXISTS`), since
-opening that catalog finishes the save and a recovered file in its place
-would keep it from doing so; the command line says to open it, or to
-recover to another name. A rename the disk did not confirm gives
-`BD_ERR_NOT_CONFIRMED`. It is then opened as usual (passphrase asked if the copy is
+link either; written as `<name>.new` and given its name at the end). The
+passphrase or recovery key of the copy opens it. It is then opened as usual (passphrase asked if the copy is
 encrypted), which scans the backup roots.
 
 A backup root whose folder is not there, and is not found by its files, is
@@ -1766,7 +1681,8 @@ copies on an encrypted drive.
 - A catalog can have one passphrase. It protects a random 32-byte master key:
   Argon2id (64 MiB, 3 passes) turns the passphrase into a key that wraps the
   master key with XChaCha20-Poly1305. The wrapped key (the 96-byte "key
-  block": salt, cost, nonce, MAC, wrapped key) is kept in `settings`. A wrong
+  block": salt, cost, nonce, MAC, wrapped key) is in the header of the
+  database file. A wrong
   passphrase fails to unwrap. Changing the passphrase rewraps the same master
   key, so nothing on the drives needs rewriting.
 - A drive set up as encrypted (`media.encrypted`, and `encrypted=1` in
@@ -1817,9 +1733,10 @@ copies on an encrypted drive.
   encrypted drive and one on a plain drive are the same version.
 - The key is needed to write, check or restore an encrypted copy, not to
   see it in the tree.
-- The `.brodalf` file can be encrypted too (flag bit 0 in the header). The
-  header is then followed by the key block, and the zstd stream is sealed with
-  the master key in the same chunk format. The database copy on an encrypted
+- The `.brodalf` file can be encrypted too: every page and every frame of the
+  log is sealed (see [the file in place](#the-file-as-a-database-in-place)).
+  Turning that on or off writes the file anew and swaps it in one step, so a
+  cut leaves the one or the other whole. The database copy on an encrypted
   drive is always written encrypted.
 - The master key, salts and nonces come from the system's random source
   (BCryptGenRandom, getrandom). If it fails, nothing is made or written: no
@@ -1838,27 +1755,21 @@ copies on an encrypted drive.
   once the database is unlocked. Turning the file's encryption off takes the
   kept key out, which the CLI and the GUI say. It wraps
   the same master key the same way as the passphrase (Argon2id with its own
-  salt, then XChaCha20-Poly1305); the block is kept as `recovery_block` in
-  `settings`, and an encrypted `.brodalf` file also carries it in the header
-  after the key block, with flag bit 1 set, so it opens a database copy
-  when the passphrase is lost. BRODALF before this change refuses such a file as a newer format.
+  salt, then XChaCha20-Poly1305); the block is in the
+  header beside the passphrase's, so it opens a database copy when the
+  passphrase is lost.
   Typed keys ignore case, dashes and spaces. A new recovery key replaces the
   old one; changing the passphrase keeps it.
 - `bd_media_opens_with_earlier`: whether what is encrypted on a drive opens
   only with an earlier passphrase, by the key block in its newest catalog
-  copy when it is plugged in, else by that copy's revision against
-  `passphrase_rev`. Nothing marks it, so a change cut short or refused by a
+  copy, as read there or as noted when it was put there. Nothing marks it, so a change cut short or refused by a
   drive shows too. `bd_media_status` carries it to every view of a drive.
-- A change of keys touches several settings at once (`key_block`,
-  `recovery_block`, `passphrase_rev`, `recovery_key_rev`,
-  `encrypt_catalog`, and `encrypt_catalog_rev`, the first revision whose
-  copies are encrypted) and the master key in memory, which cannot be undone
-  one by one. `bd_catalog_keys_snapshot` copies them all (taken right after
-  a save, just before the change) and `bd_catalog_keys_restore` writes them
-  all back in one SQLite savepoint, or none, and only then the key in
-  memory (unlocked or locked, as it was). So when the save after a change
-  fails, the catalog in memory goes back to the keys the file still has.
-  `bd_catalog_keys_free` wipes the copy.
+- A new passphrase or recovery key writes only the two key blocks, in one
+  header that counts whole or not at all; when it cannot be written, the
+  earlier ones still hold, in the file and in memory. Before a new recovery
+  key's block is written, `recovery_key_unshown` notes the start of it, and
+  the note goes once the key was shown or is on its sheet: after a cut in
+  between, `sheet` and `recovery-key` say that this key was never shown.
 
 ## Recovery sheet
 
@@ -2003,30 +1914,20 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
 - The detail panel lists every version and each copy: drive, state, last
   checked, size and path on the drive.
 - Scan, backup, check and restore run one at a time on a worker thread, which
-  reports progress and saves the catalog after each job that changed it
-  (`bd_catalog_save_changes`), unless all that changed is the note of which
-  copy of the database went on which drive, or what plugging a drive in read
-  off it (where it is, its free space, its health figures): those go with
-  the next save, or the one as the database closes, and if the PC loses
-  power first the drives still hold their copies. A copy that failed, a new
-  disk, failing health or a clone are always saved. A scan that found
-  nothing changed is no save of its own either (the window app calls
-  `bd_catalog_defer_bookkeeping`): when each root was last scanned, and the
-  scan's own record, go into the file with the next save, or when the
-  database is closed; a crash before then loses only that, and the catalog
-  then says the roots were last scanned at its last save. The tree is
+  reports progress. What a job did is in the database file as it goes; at its
+  end `bd_catalog_save` counts it and makes sure of the disk. What plugging a
+  drive in read off it, and a scan that found nothing changed, are kept too
+  but not counted (`bd_catalog_noted`). The tree is
   refreshed when a job ends and cannot be expanded while one runs, since the
   catalog belongs to the worker then. The reverse holds too: while the UI
   thread is in a command or in what follows a job (its end-of-job prompts),
   no job starts; a drive plugged in meanwhile is queued and handled when the
   UI is done.
-- Power cuts, crashes and saves that fail (0.17.x):
+- Power cuts, crashes and a database that cannot be written:
   - Opening: a file the engine calls damaged or cut short
     (`bd_open_damaged`) leads to recovering it from the copies on the
     drives, and recovery goes on to the next older copy when one is
-    damaged inside (`BD_ERR_DB`). A save the last session left cut short
-    and that opening finished (`bd_catalog_open_note`) is said once, in the
-    log and on the warnings bar.
+    damaged inside (`BD_ERR_DB`).
   - A job cut short (`bd_catalog_job_cut`) is said once as the database
     opens, in the log and on the warnings bar, with the step that makes
     sure of what it did: read back what a backup wrote, check a drive whose
@@ -2035,7 +1936,7 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
     nothing starts by itself. `bd_catalog_job_cut_seen` marks it told, and
     the note the registry keeps after a Windows shutdown is not told again
     for it. The drive is found by its ID (`bd_job_cut.media_id`, looked
-    up in the database as the marker is read); only when the database does
+    up in the database as it is read); only when the database does
     not know that ID (an older copy of it) by the name it had, ignoring
     case, and then only when no other drive has that name. Opening another
     database tells that database's own job cut short, if it has one.
@@ -2050,48 +1951,23 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
     all of these as they were..." in the changed files' list
     (`bd_restore_opts.changed_only`) is not kept waiting: which files it
     means changes with the next scan.
-  - A save that fails is never "kept". At a job's end the job panel says
-    "..., but not saved yet" with Save now; a save in the background asks
-    Try again or Not now. A decision that changes what counts or how copies
-    are written (a drive lost, found again or broken, a failed drive test,
-    a folder encrypted or not, a root no longer backed up) is saved on the
-    UI thread, with "Saving..." in the status bar, before the log says it
-    is done.
-    Marking a drive lost and encrypting a folder work out what they mean
-    with the change made and take it back at once, before asking, so a
-    shutdown while the question is up saves nothing.
-  - A save the disk did not confirm (`BD_ERR_NOT_CONFIRMED`: the save
-    reached its place, but the disk did not confirm that it lasts) is
-    neither a failed save nor a done one. It is said as its own thing everywhere a save
-    is reported: "The disk did not confirm the save", the job panel's
-    "..., but the save is not confirmed", what was done is in the database
-    file but a power cut soon could still lose it. The question offers Try
-    again ("saving again tries to make it last") and, as BRODALF or the
-    database closes, closing anyway. Nothing is taken back for it.
-  - Closing BRODALF, or opening or making another database, saves first;
-    if that fails the window stays unless the person says to close without
-    saving. A failed save as a database closes is written down.
-  - A change of keys (a passphrase set or changed, a new recovery key,
-    the database file encrypted or not) is all or nothing. Before a
-    passphrase or a recovery key changes, the window saves first (nothing
-    changes if that fails); then it takes a snapshot of the keys
-    (`bd_catalog_keys_snapshot`), makes the change and saves again, with
-    Try again. On Not now the snapshot is put back
-    (`bd_catalog_keys_restore`), so the database in the window has the keys
-    the file has, and the person is told nothing changed; a new recovery
-    sheet, whose key would open nothing, is removed. Only if the snapshot
-    cannot be put back does the change stay in the window unsaved, as
-    before: it says which passphrase or key opens the file now, puts no
-    copy on the drives, says where a new sheet is, and a first passphrase
-    not saved yet holds back backups and compression until it is. The CLI's
-    `passphrase`, `recovery-key` and `encrypt-catalog` put the snapshot back
-    the same way when the save fails, then close the catalog unsaved.
-    A key change whose save the disk did not confirm is already in the
-    file, so the snapshot is never put back and the sheet never removed,
-    then or after a later Try again that fails: the window says the new
-    passphrase or key opens the file, to keep both passphrases or both
-    sheets until a save is confirmed, and a first passphrase holds back
-    backups and compression until then.
+  - The database's disk away (`WM_APP_DB_LOST`, `database_trouble_ui`): the
+    window says which disk, and goes on by itself once it is there again,
+    with the passphrase it was opened with; or the person closes the
+    database. Damage met in it offers the newest copy on a drive plugged in.
+  - When the end of a job cannot be written (the disk is full), the job panel
+    says so with Try again; a decision (a drive lost, a folder encrypted)
+    is written before the log says it is done, with "Saving..." in the status
+    bar when that takes long. Closing BRODALF or the database with something
+    not written asks first.
+  - Marking a drive lost and encrypting a folder work out what they mean
+    with the change made in a transaction that is taken back before asking
+    (`bd_catalog_try`), so nothing of it reaches the file until the yes.
+  - A passphrase set or changed, a new recovery key, and the database file
+    encrypted or not, happen whole or not at all (see
+    [Encryption](#encryption)); the window says that nothing was changed
+    when it could not be written, and removes the sheet of a key that did
+    not become one.
   - A new recovery sheet is removed only if it is still the very file
     written: its volume serial number and file index are noted as it is
     written; to remove it, the path is opened for delete without following

@@ -175,6 +175,7 @@ if want("h1"):
     expect(0, "h1: backup", "backup", db, "A", "B", "C", "--scan")
     wipe(d["B"])
     need("h1: wiped", db, 0, drives_wiped=1)  # A and C have every file: none is short
+    expect(0, "h1: a command that keeps what it sees", "check", db, "A")
     away = d["B"] + "-disk"
     os.rename(d["B"], away)
     os.rename(d["C"], d["B"])
@@ -217,7 +218,8 @@ if want("h2"):
     expect(0, "h2: more", "backup", db, "A", "--scan")
     shutil.rmtree(a)
     os.rename(a + "-old", a)
-    run("need", db)
+    run("scan", db)
+    expect(0, "h2: an older image, seen by a backup", "backup", db, "A")
     wipe(a)
     expect(2, "h2: maybe wiped", "need", db, any_="Its copies do not count now", no_any="Its copies still count")
 

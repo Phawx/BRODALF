@@ -812,6 +812,8 @@ def check_state(case, wpc, wdr, k, variant, st, shown):
     for key, iid in shown.items():
         if model.inodes[iid].is_dir or is_scratch(key.lower()):
             continue
+        if key.startswith("CAT/") and key.lower().endswith(".brodalf"):
+            continue  # a database written in place: judged by opening it
         if key.startswith("DRIVE/") and (variant == "noflush" or name == "compress"):
             continue
         e = st.setter.get(key)
@@ -932,7 +934,7 @@ def check_state(case, wpc, wdr, k, variant, st, shown):
         now = tree(host, skip_scratch=True)
         for p, h in at_cut[lb].items():
             if lb == "CAT" and p.lower().endswith(".brodalf"):
-                continue  # the catalog itself is saved over
+                continue  # the catalog itself is written in place
             if now.get(p) != h and lb == "DRIVE" and p.rsplit("/", 1)[-1].lower() == "brodalf.media" and \
                     any(now.get(p + x) == h for x in [".damaged"] + [".damaged-%d" % i for i in range(2, 100)]):
                 continue  # a damaged drive ID file set aside, kept, when told to set the drive up again

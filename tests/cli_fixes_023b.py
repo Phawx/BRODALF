@@ -565,8 +565,10 @@ if want("U20"):
     j = json_out("places", db)
     p0 = (j or [{}])[0] if isinstance(j, list) else (j or {})
     used = p0.get("used_bytes", 0)
-    lim = used + os.path.getsize(db) // 2  # room for half a database copy more
+    held = [os.path.join(p, f) for p, _, fs in os.walk(pl) for f in fs if f.startswith("catalog-r")]
+    lim = used + os.path.getsize(sorted(held)[-1]) // 2  # room for half a database copy more
     expect(0, "U20: limit just past what is used", "place-limit", db, "Shelf on the NAS", str(lim))
+    expect(0, "U20: a change of the database alone", "option", db, "check_days", "41")
     expect(None, "U20: backup with nothing to copy", "backup", db, "Shelf on the NAS",
            any_="the database was not copied to the place")
     j = json_out("places", db)

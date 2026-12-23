@@ -148,20 +148,38 @@ if want("U210") and FAIL:
         if os.listdir(dest):
             bad("U210: %d bytes: left behind %s" % (room, os.listdir(dest)))
         shutil.rmtree(dest)
-    # Room for the copy and its lock file, not for the first save: the
-    # recovered database is named, with how to finish it.
+    # Room for the recovered database, not for what its scan finds: it is
+    # named, with how to finish it. (How much that is, is tried; the scan
+    # finds 300 files that the copy does not know.)
+    for i in range(300):
+        write(os.path.join(src, "later", "g%03d.txt" % i), "later %d\n" % i)
     os.makedirs(dest)
-    before = reports()
-    expect(1, "U210: room for the copy, not its first save", "recover", red, os.path.join(dest, "rec.brodalf"),
-           env=fail_env(FULL_DIR=dest, FULL_BYTES=size + 200),
-           err=["the recovered database is at", "could not be saved after its scan", "the disk is full",
-                "a scan finishes it"], no_any=lost + ["An error report"])
-    no_report("U210: first save", before)
-    left = sorted(os.listdir(dest))
-    if left != ["rec.brodalf"]:
-        bad("U210: first save: the folder holds %s, not the recovered database alone" % left)
-    expect(0, "U210: once there is room, the scan finishes it", "scan", os.path.join(dest, "rec.brodalf"))
+    expect(0, "U210: how large it is", "recover", red, os.path.join(dest, "rec.brodalf"))
+    size = os.path.getsize(os.path.join(dest, "rec.brodalf"))
     shutil.rmtree(dest)
+    named = 0
+    before = reports()
+    for more in range(0, 400000, 4096):
+        os.makedirs(dest)
+        rc, o, e = run("recover", red, os.path.join(dest, "rec.brodalf"), env=fail_env(FULL_DIR=dest, FULL_BYTES=size + more))
+        left = sorted(os.listdir(dest))
+        if rc == 0:
+            shutil.rmtree(dest)
+            break
+        if any(w in o + e for w in lost + ["An error report"]) or "is full" not in e:
+            bad("U210: %d bytes more than it takes: exit %d\n%s%s" % (more, rc, o, e))
+        if left in (["rec.brodalf"], ["rec.brodalf", "rec.brodalf-wal"]):  # what could not be folded in stays beside it
+            named += 1
+            for w in ("the recovered database is at", "what its scan found could not be written", "a scan finishes it"):
+                if w not in e:
+                    bad("U210: room for it, not for its scan: %r is not said\n%s%s" % (w, o, e))
+            expect(0, "U210: once there is room, the scan finishes it", "scan", os.path.join(dest, "rec.brodalf"))
+        elif left:
+            bad("U210: %d bytes more than it takes: the folder holds %s" % (more, left))
+        shutil.rmtree(dest)
+    if not named:
+        bad("U210: no size with room for the database alone (the test does not test)")
+    no_report("U210: room for it, not for its scan", before)
     # The disk says how little room it has: refused before anything is
     # written, with what it needs (brodalf-cli-hw reads the sizes given).
     os.makedirs(dest)
@@ -202,11 +220,11 @@ if want("U207") and FAIL:
 if want("U37") and FAIL:
     base, src, cat, (red,) = setup("u37", {"a.txt": "a", "b.txt": "b"})
     for errno_ in ("EPERM", "EACCES"):
-        locked = fail_env(FAIL_RENAME=os.path.basename(cat), FAIL_ERRNO=errno_)
+        locked = fail_env(FAIL_OPEN=os.path.basename(cat), FAIL_ERRNO=errno_)
         for args in (("star", cat, "R/a.txt"), ("option", cat, "reserve_mb", "3"), ("drive-rename", cat, "Red", "Rot")):
             before = reports()
             expect(1, "U37: %s, %s" % (args[0], errno_), *args, env=locked,
-                   err=["nothing was changed", "cannot replace", "no permission to change it", "locked against changes"],
+                   err=["nothing was changed", "cannot save the database", "permission"],
                    no_any=["An error report", "post it as a new issue"])
             no_report("U37: %s, %s" % (args[0], errno_), before)
     expect(0, "U37: nothing was changed", "drives", cat, out="Red", no_out="Rot")

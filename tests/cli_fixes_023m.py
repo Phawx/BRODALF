@@ -205,32 +205,6 @@ if want("U130"):
             bad("U130: search calls %s %r" % (name, r["state"]))
     expect(None, "U130: tree names Green for w0", "tree", cat, out="plug in Green")
 
-# ---- U40: the database copies on a drive say which version was current last --
-if want("U40") and FIXTURE:
-    base, src, cat, (red,) = setup("u40", {"a.txt": "ORIGINAL", "b.txt": "B1"})
-    expect(0, "U40: back up v1", "backup", cat, red)
-    write(os.path.join(src, "a.txt"), "BAD EDIT", mtime=1700000100)
-    write(os.path.join(src, "b.txt"), "B2", mtime=1700000100)
-    expect(0, "U40: back up v2", "backup", cat, red, "--scan")
-    write(os.path.join(src, "a.txt"), "ORIGINAL", mtime=1700000200)
-    expect(0, "U40: back up v1 again", "backup", cat, red, "--scan")
-    write(os.path.join(src, "a.txt"), "NEWER", mtime=1700000300)
-    write(os.path.join(src, "b.txt"), "B3", mtime=1700000300)
-    expect(0, "U40: scan v3", "scan", cat)
-    if subprocess.run([FIXTURE, "pre-023", cat], env=ENV).returncode != 0:
-        bad("U40: the fixture failed")
-    o, e = expect(None, "U40: restore after the upgrade", "restore", cat, os.path.join(base, "o1"), "--drive", "Red",
-                  no_any="is not known")
-    if read(os.path.join(base, "o1", "a.txt")) != "ORIGINAL":
-        bad("U40: restored %r, not the version current last" % read(os.path.join(base, "o1", "a.txt")))
-    if read(os.path.join(base, "o1", "b.txt")) != "B2":
-        bad("U40: b.txt restored %r" % read(os.path.join(base, "o1", "b.txt")))
-    expect(0, "U40: versions after", "versions", cat, "R", "a.txt", no_any="is not known")
-    # Kept: the next command, with the drive away, still knows.
-    os.rename(red, red + "-away")
-    expect(None, "U40: versions with the drive away", "versions", cat, "R", "a.txt", no_any="is not known")
-    os.rename(red + "-away", red)
-
 # ---- U71: a file not yet backed up under its name restores from the same contents
 if want("U71"):
     base, src, cat, (red,) = setup("u71", {"x.txt": "other", "dup1.txt": "same", "dup2.txt": "same"})

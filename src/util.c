@@ -110,31 +110,22 @@ int bd_catalog_failed_on_disk(const bd_catalog *cat)
     return cat ? cat->fail_errno : 0;
 }
 
-/* The working copy's disk (the temp folder's), as SQLite found it full or
- * read-only: said with the temp folder named, not as the database's own
- * disk (critique 0.23.0, U207). */
-static bd_status fail_work_disk(bd_catalog *cat, const char *what, int e)
-{
-    char tmp[1024] = "", buf[128];
-    if (bd_temp_dir(tmp, sizeof(tmp)) != 0) snprintf(tmp, sizeof(tmp), "(not known)");
-    if (e == ENOSPC)
-        bd_fail(cat, BD_ERR_DB, "%s: the temp folder %s is full: its disk has no room for the database's working copy. "
-                                "Free up room on that disk", what, tmp);
-    else
-        bd_fail(cat, BD_ERR_DB, "%s: the temp folder %s, which holds the database's working copy, cannot be written: %s",
-                what, tmp, bd_io_words(e, buf, sizeof(buf)));
-    cat->fail_errno = e;
-    return BD_ERR_DB;
-}
-
 bd_status bd_fail_db(bd_catalog *cat, const char *what)
 {
-    if (cat && cat->db && !cat->in_memory) {
-        int rc = sqlite3_extended_errcode(cat->db), sys = sqlite3_system_errno(cat->db);
-        if ((rc & 0xff) == SQLITE_FULL) return fail_work_disk(cat, what, ENOSPC);
-        if (((rc & 0xff) == SQLITE_IOERR || (rc & 0xff) == SQLITE_READONLY || (rc & 0xff) == SQLITE_CANTOPEN) &&
-            bd_io_on_disk(sys))
-            return fail_work_disk(cat, what, sys);
+    int rc = cat && cat->db ? sqlite3_extended_errcode(cat->db) & 0xff : SQLITE_OK;
+    /* The disk the database is on, as SQLite found it. */
+    if (rc == SQLITE_IOERR || rc == SQLITE_CORRUPT || rc == SQLITE_NOTADB || rc == SQLITE_CANTOPEN || rc == SQLITE_READONLY) {
+        if (bd_db_trouble(cat, what)) return BD_ERR_DB;
+        int sys = sqlite3_system_errno(cat->db);
+        if (bd_io_on_disk(sys)) {
+            bd_fail_io(cat, BD_ERR_DB, sys, "%s: the database %s cannot be written", what, cat->path);
+            return BD_ERR_DB;
+        }
+    }
+    if (rc == SQLITE_FULL) {
+        bd_fail(cat, BD_ERR_DB, "%s: the disk the database %s is on is full. Free up room on it", what, cat->path);
+        cat->fail_errno = ENOSPC;
+        return BD_ERR_DB;
     }
     return bd_fail(cat, BD_ERR_DB, "%s: %s", what, cat && cat->db ? sqlite3_errmsg(cat->db) : "no database");
 }
@@ -661,7 +652,6 @@ const char *bd_status_name(bd_status s)
     case BD_ERR_PASSPHRASE: return "passphrase needed or wrong";
     case BD_ERR_CANCELLED: return "stopped";
     case BD_ERR_DRIVE_GONE: return "drive unplugged or not answering";
-    case BD_ERR_NOT_CONFIRMED: return "saved, but the disk did not confirm it lasts";
     }
     return "unknown error";
 }

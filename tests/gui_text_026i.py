@@ -12,7 +12,6 @@ i6  a folder no scan could look into is said as that, everywhere.
 i7  whether a starred file is in an extra place goes by the place, not by
     a name that may hold ", ".
 i8  a file no scan could read is not told to be backed up.
-i9  the passphrase is asked for once when the database is encrypted.
 i10 what holds beside the headline is told after it, most serious first.
 j   what the last look found: a wiped drive is not "up to date" on Next
     backup, the list of one drive says that Restore all brings back more,
@@ -91,7 +90,7 @@ has(rec, "if (alone && rp.c[start].bad)", "recover_copy", "i1")
 has(rec, "gather_revs(path, &rp); /* every drive's", "recover_copy", "i1")
 lacks(rec, "bd_find_catalog_revisions(folder", "recover_copy", "i1")
 ask = rec.find("!recover_other_ok(c, exact)")
-if not 0 <= ask < rec.find("bd_catalog_recover(c->path, d8)"):
+if not 0 <= ask < rec.find("bd_catalog_recover_with("):
     bad("i1: recover_copy copies another drive's copy before it asks")
 has(body("recover_other_ok"), "ask_recover_older(", "recover_other_ok", "i1")
 
@@ -144,14 +143,6 @@ lacks(body("star_places_cb"), "name_listed", "star_places_cb", "i7")
 # ---- i8 ---------------------------------------------------------------------------------------------
 has(body("show_detail"), 'skips ? skips : T(L"Back up to put a copy on a drive.")', "show_detail", "i8")
 has(body("backup_skips_words"), "r->unread", "backup_skips_words", "i8")
-
-# ---- i9 ---------------------------------------------------------------------------------------------
-prev = body("backup_previewed")
-if not 0 <= prev.find("backup_ask_db_key()") < prev.find("%lld file to back up is in a folder"):
-    bad("i9: a backup to one drive offers to back up everything else first")
-every = body("cmd_backup_all")
-if not 0 <= every.find("if (!backup_ask_db_key()) return;") < every.find("BRODALF backs up what needs no passphrase"):
-    bad("i9: a backup to every drive offers to back up the rest first")
 
 # ---- i10 --------------------------------------------------------------------------------------------
 also = body("verdict_also")

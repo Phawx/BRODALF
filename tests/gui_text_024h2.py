@@ -69,24 +69,6 @@ def translated(msgid_start, name):
             bad("%s: gui/lang/%s.po does not translate %r" % (name, lang, msgid_start[:60]))
 
 
-# U99: the engine says when an encrypted copy cannot be told yet ...
-api = read("include", "brodalf.h")
-has(api, "int other_copy_locked;", "include/brodalf.h", "U99")
-# ... and the window app acts on it: asks for the passphrase, looks again,
-# and warns when it is not given.
-offer = body("offer_drive_database")
-has(offer, "dc.other_copy_locked", "offer_drive_database", "U99")
-has(offer, "unlock_ui(why)", "offer_drive_database", "U99")
-has(offer, "bd_media_catalog_compare(g_cat, id, &dc)", "offer_drive_database", "U99")
-has(offer, "if (dc.newer || dc.other_copy || maybe)", "offer_drive_database", "U99")
-has(offer, "has no record of saving: version", "offer_drive_database", "U99")
-has(offer, "This drive may have another copy of this database: recover from it?", "offer_drive_database", "U99")
-has(offer, "recover_copy(dc.path, 1)", "offer_drive_database", "U99")
-for start in ("%ls holds an encrypted copy of this database that the open one has no record of saving. Enter",
-              "%ls holds an encrypted copy of this database that the open one has no record of saving: version",
-              "This drive may have another copy of this database: recover from it?"):
-    translated(start, "U99")
-
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

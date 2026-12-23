@@ -120,12 +120,14 @@ add_library(brodalf_core STATIC
     src/catalog.c
     src/compress.c
     src/crypto.c
+    src/dbcopy.c
     src/dbheader.c
     src/drive_hw.c
     src/drivetest.c
     src/fastseal.c
     src/hashfast.c
     src/jobcut.c
+    src/lineage.c
     src/store_local.c
     src/marks.c
     src/media.c
@@ -144,7 +146,6 @@ add_library(brodalf_core STATIC
     src/sheet.c
     src/status.c
     src/util.c
-    src/walbuf.c
     src/walk.c)
 target_include_directories(brodalf_core PUBLIC include PRIVATE src)
 if(BRODALF_ARCH MATCHES "^(x86_64|amd64|x64)$" AND NOT BRODALF_BLAKE3_WIDE)
@@ -307,6 +308,11 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(test_r1_e4_busy PRIVATE brodalf_core)
     target_include_directories(test_r1_e4_busy PRIVATE src)
     add_test(NAME r1_e4_busy COMMAND test_r1_e4_busy)
+    # The open database: a change tried and taken back, its disk gone and back.
+    add_executable(test_r2_rE_open tests/r2_rE_open.c)
+    target_link_libraries(test_r2_rE_open PRIVATE brodalf_core)
+    target_include_directories(test_r2_rE_open PRIVATE src)
+    add_test(NAME r2_rE_open COMMAND test_r2_rE_open)
     add_executable(test_flow_016 tests/test_flow_016.c)
     target_link_libraries(test_flow_016 PRIVATE brodalf_core)
     target_include_directories(test_flow_016 PRIVATE src)
@@ -328,10 +334,11 @@ if(BRODALF_BUILD_TESTS)
     add_test(NAME cli_restore
              COMMAND ${CMAKE_COMMAND} -DCLI=$<TARGET_FILE:brodalf-cli> -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-restore
                      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_restore.cmake)
-    # After a power cut or a crash: jobs cut short, a save cut short, a
+    # After a power cut or a crash: jobs cut short, a
     # damaged catalog file.
     add_test(NAME cli_after_cut
-             COMMAND ${CMAKE_COMMAND} -DCLI=$<TARGET_FILE:brodalf-cli> -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-after-cut
+             COMMAND ${CMAKE_COMMAND} -DCLI=$<TARGET_FILE:brodalf-cli> -DFIXTURE=$<TARGET_FILE:cli_fixture>
+                     -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-after-cut
                      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_after_cut.cmake)
     # Puts a catalog in a state the command line cannot make (two drives
     # sharing a name, as an earlier version could leave them).
@@ -655,7 +662,8 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME cli_fixes_025l1
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_025l1.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-025l1
-                             --fail=$<TARGET_FILE:fail_io> --kill=$<TARGET_FILE:kill_at_rename>)
+                             --fail=$<TARGET_FILE:fail_io> --kill=$<TARGET_FILE:kill_at_rename>
+                             --fixture=$<TARGET_FILE:cli_fixture>)
             # Helper d of the 0.26.0 critique's fixes: long names, restores by
             # a date, the mass-change guard and restoring.
             add_test(NAME cli_fixes_026d
@@ -675,6 +683,12 @@ if(BRODALF_BUILD_TESTS)
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r1_e4_cli.py
                              $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/r1-e4-cli $<TARGET_FILE:fail_io>
                              $<TARGET_FILE:kill_at_rename>)
+            # The database used in place: reading, cuts, full disks, copies.
+            add_test(NAME r2_rE_db
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r2_rE_db.py
+                             $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/r2-rE-db $<TARGET_FILE:fail_io>
+                             $<TARGET_FILE:kill_at_rename>)
+            set_tests_properties(r2_rE_db PROPERTIES TIMEOUT 600)
             # Helper a of the 0.26.0 critique fixes: files and folders the
             # scans could not read, and what every view says of them.
             add_test(NAME cli_fixes_026a
@@ -876,15 +890,9 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME gui_text_026a
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_026a.py ${CMAKE_CURRENT_SOURCE_DIR})
         endif()
-        # A disk that does not confirm the catalog's save (a folder flush
-        # that fails, by tests/no_dir_flush.c): what the command line says
-        # and keeps.
+        # A folder flush that fails, for cli_fixes_023l.
         add_library(no_dir_flush SHARED tests/no_dir_flush.c)
         target_link_libraries(no_dir_flush PRIVATE ${CMAKE_DL_LIBS})
-        add_test(NAME cli_not_confirmed
-                 COMMAND ${CMAKE_COMMAND} -DCLI=$<TARGET_FILE:brodalf-cli> -DSHIM=$<TARGET_FILE:no_dir_flush>
-                         -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-not-confirmed
-                         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_not_confirmed.cmake)
     endif()
     # Power cuts on Windows: the recorder (tests/crashfs/crashfs_win.c, put
     # into brodalf-cli.exe before it runs by crashfs_win_run.exe), for

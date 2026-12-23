@@ -276,10 +276,16 @@ if want("31"):
     rc, out = cut_write(db, "One", ds["One"], 60 * MB, "kill")
     if not test_files(ds["One"]):
         bad("31: no test files left by the killed test")
-    # Nothing of it was recorded, so the next command that finds the drive
-    # plugged in removes them, says so, and they fill no backup.
-    expect(0, "31: the next command removes them", "status", db, any_="that a drive test cut short left on the drive",
-           no_out="test files:")
+    # What was written past the last file recorded goes with the next command
+    # that finds the drive plugged in (one that changes things: one that only
+    # reads leaves the drive as it is), and it says so. The files recorded
+    # wait to be read back, as after Ctrl+C, and fill no backup.
+    expect(0, "31: status leaves them", "status", db)
+    if not test_files(ds["One"]):
+        bad("31: a command that only reads removed the test files")
+    expect(0, "31: the next command that changes things", "check", db, "One", no_out="test files:")
+    expect(2, "31: nothing is backed up to it until then", "backup", db, "One", any_="waits to be read back")
+    expect(2, "31: read back what was written", "drive-test", db, "One", "read", out="Not a full test")
     if test_files(ds["One"]):
         bad("31: the test files are still there")
     expect(0, "31: 1 MB kept free", "option", db, "reserve_mb", "1")

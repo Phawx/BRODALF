@@ -197,7 +197,7 @@ Blue  [plugged in at <W>/Blue]
   not on it:     11 files (15 KB)
   last backup:   never
   last check:    never
-  database copy: revision 6, written <today>
+  database copy: revision 5, written <today>
   database:      1 copy of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
                  1 of them is not encrypted: anyone with this drive can open it and read every file name in it
@@ -208,7 +208,7 @@ Red  [plugged in at <W>/Red]
   not on it:     0 files (0 bytes)
   last backup:   <today>: 11 copied
   last check:    never
-  database copy: revision 8, written <today>
+  database copy: revision 6, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
                  2 of them are not encrypted: anyone with this drive can open them and read every file name in them
@@ -256,7 +256,7 @@ $ status --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 6,
+  "catalog_revision": 5,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -308,7 +308,7 @@ $ status --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 8,
+  "catalog_revision": 6,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -337,7 +337,7 @@ Blue  [plugged in at <W>/Blue]
   not on it:     11 files (15 KB)
   last backup:   never
   last check:    never
-  database copy: revision 6, written <today>
+  database copy: revision 5, written <today>
   database:      1 copy of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
                  1 of them is not encrypted: anyone with this drive can open it and read every file name in it
@@ -379,7 +379,7 @@ $ status Blue --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 6,
+  "catalog_revision": 5,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -408,7 +408,7 @@ Red  [plugged in at <W>/Red]
   not on it:     0 files (0 bytes)
   last backup:   <today>: 11 copied
   last check:    never
-  database copy: revision 8, written <today>
+  database copy: revision 6, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
                  2 of them are not encrypted: anyone with this drive can open them and read every file name in them
@@ -451,7 +451,7 @@ $ status Red --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 8,
+  "catalog_revision": 6,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,

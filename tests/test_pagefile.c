@@ -1575,6 +1575,50 @@ static void bench(const char *dir, int mb)
     }
 }
 
+/* A reader's own changes stay in memory; commits that need not be on the disk
+ * at once; and one that failed where nobody looked is told by the next flush. */
+static void test_notes(int enc)
+{
+    const char *p = in_dir("notes.brodalf");
+    bd_pf *pf;
+    bd_pf_report rep;
+    if (make_db(p, enc, &pf)) return;
+    CHECK(sqlite3_exec(bd_pf_db(pf), "CREATE TABLE notes(a); INSERT INTO notes VALUES(1)", NULL, NULL, NULL) == SQLITE_OK, "notes");
+    CHECK(bd_pf_lazy(pf, 1) == 0, "lazy already");
+    for (int i = 0; i < 20; i++) CHECK(sqlite3_exec(bd_pf_db(pf), "INSERT INTO notes VALUES(2)", NULL, NULL, NULL) == SQLITE_OK, "note %d", i);
+    CHECK(bd_pf_lazy(pf, 0) == 1, "lazy no more");
+    CHECK(bd_pf_flush(pf, &rep) == 0, "%s", rep.text);
+    CHECK(bd_pf_ready(pf) == 0 && bd_pf_there(pf), "ready");
+    /* Refused from here on. */
+    g_calls = 0;
+    g_fail_on = 1;
+    g_fail_at = 0;
+    CHECK(sqlite3_exec(bd_pf_db(pf), "INSERT INTO notes VALUES(3)", NULL, NULL, NULL) != SQLITE_OK, "written all the same");
+    g_fail_at = -1;
+    CHECK(bd_pf_flush(pf, &rep) != 0, "the commit that failed is not told");
+    CHECK(bd_pf_flush(pf, &rep) == 0, "told twice: %s", rep.text);
+    CHECK(sqlite3_exec(bd_pf_db(pf), "INSERT INTO notes VALUES(4)", NULL, NULL, NULL) == SQLITE_OK, "%s", sqlite3_errmsg(bd_pf_db(pf)));
+    CHECK(bd_pf_close(pf, &rep) == 0, "%s", rep.text);
+    image im = {0}, after = {0};
+    img_load(&im, p);
+    CHECK(bd_pf_open(p, enc ? g_key : NULL, BD_PF_READ | BD_PF_SCRATCH, &pf, &rep) == 0, "%s", rep.text);
+    CHECK(sqlite3_exec(bd_pf_db(pf), "DELETE FROM notes; INSERT INTO notes VALUES(5); CREATE TABLE more(b)", NULL, NULL, NULL) == SQLITE_OK, "%s",
+          sqlite3_errmsg(bd_pf_db(pf)));
+    CHECK(bd_pf_ready(pf) != 0, "a reader is ready to write");
+    CHECK(bd_pf_close(pf, &rep) == 0, "%s", rep.text);
+    img_load(&after, p);
+    CHECK(im.n == after.n && memcmp(im.b, after.b, im.n) == 0, "a reader changed the file");
+    CHECK(bd_pf_open(p, enc ? g_key : NULL, BD_PF_READ, &pf, &rep) == 0, "%s", rep.text);
+    sqlite3_stmt *q;
+    int n = -1;
+    if (sqlite3_prepare_v2(bd_pf_db(pf), "SELECT count(*) FROM notes", -1, &q, NULL) == SQLITE_OK && sqlite3_step(q) == SQLITE_ROW) n = sqlite3_column_int(q, 0);
+    sqlite3_finalize(q);
+    CHECK(n == 22, "%d notes", n);
+    bd_pf_close(pf, NULL);
+    img_free(&im);
+    img_free(&after);
+}
+
 int main(int argc, char **argv)
 {
     setvbuf(stdout, NULL, _IOLBF, 1024);
@@ -1624,6 +1668,7 @@ int main(int argc, char **argv)
     PART("beside", { test_beside(0); test_beside(1); })
     PART("clear", test_nothing_in_clear())
     PART("two", test_two())
+    PART("notes", { test_notes(0); test_notes(1); })
     PART("locks", test_lock_block())
     bd_test_pf_fan = 6;
     PART("damage", { test_damage(0); test_damage(1); })
@@ -1632,7 +1677,7 @@ int main(int argc, char **argv)
     PART("killed", { test_kill_then_cut(0, step == 1 ? 12 : 3); test_kill_then_cut(1, step == 1 ? 12 : 3); })
     static const char *left[] = {"use.brodalf", "copy.brodalf", "back.brodalf", "copy-damaged.brodalf", "clear.brodalf", "clear-copy.brodalf",
                                  "two.brodalf", "text.brodalf", "ro.brodalf", "ro-copy.brodalf", "ro-back.brodalf", "cut.brodalf",
-                                 "cut-now.brodalf", "full.brodalf", "bad.brodalf", "locks.brodalf"};
+                                 "cut-now.brodalf", "full.brodalf", "bad.brodalf", "locks.brodalf", "notes.brodalf"};
     if (!g_failed) {
         for (size_t i = 0; i < sizeof(left) / sizeof(left[0]); i++) gone(in_dir(left[i]));
         CHECK(bd_rmdir_empty(g_dir) == 0, "something is left over in %s", g_dir);

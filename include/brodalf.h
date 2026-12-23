@@ -35,9 +35,6 @@ typedef enum {
                           swapped for another, or it was formatted or emptied: the job
                           stopped, what it finished is kept, and nothing on that drive was
                           marked missing or damaged (bd_media_look says which it was) */
-    BD_ERR_NOT_CONFIRMED /* a save reached its place (the file there now holds it, and
-                            opens with it) but the disk did not confirm it lasts: nothing
-                            is to be taken back; saving again tries to make it last */
 } bd_status;
 
 /* What there is of a drive that was plugged in. */
@@ -55,8 +52,7 @@ typedef void (*bd_log_fn)(void *ctx, const char *message);
 /* ---- Catalog file ---------------------------------------------------- */
 
 /* Create a new, empty catalog file. Fails with BD_ERR_EXISTS if the file is
- * already there, or "<path>.saving" is (a database's last save, cut short,
- * which opening path finishes). The catalog stays open and locked. */
+ * already there. The catalog stays open and locked. */
 bd_status bd_catalog_create(const char *path, bd_catalog **out);
 
 /* Remove the catalog file at path, only when it holds no backup roots and
@@ -64,33 +60,57 @@ bd_status bd_catalog_create(const char *path, bd_catalog **out);
  * BD_ERR_INVALID if it holds any. */
 bd_status bd_catalog_remove_empty(const char *path);
 
-/* Open an existing catalog. It is unpacked to a working copy in the temp
- * folder and a "<path>.lock" file is created next to it. An encrypted
- * catalog file fails with BD_ERR_PASSPHRASE; use bd_catalog_open_with.
- * When path is not there but "<path>.saving" is, a save cut short by a
- * power cut or a crash, that save is checked through and, if whole, given
- * the catalog's name and opened (bd_catalog_open_note says so); if not
- * whole it is left as it is and the open fails with BD_ERR_NOT_FOUND. */
+/* Open an existing catalog, to read and to change it. The file is used in
+ * place, alone: another BRODALF that has it open, for reading too, gives
+ * BD_ERR_LOCKED, and "<path>.lock" is kept next to it meanwhile. A change is
+ * on the disk when it is made; until the catalog is closed the newest ones
+ * are in "<path>-wal" beside it, and stay there after a crash or a power cut
+ * for the next opening to take in. An encrypted catalog file fails with
+ * BD_ERR_PASSPHRASE; use bd_catalog_open_with. One of another version of
+ * BRODALF fails with BD_ERR_FORMAT and is left as it is. */
 bd_status bd_catalog_open(const char *path, bd_catalog **out);
 
-/* Open with a passphrase. For an encrypted catalog file the catalog comes
- * back unlocked, and it is unpacked into memory instead of the temp folder:
- * nothing of it is written to the disk unencrypted while it is open. For a
- * plain one the passphrase is ignored. */
+/* Open with a passphrase. An encrypted catalog file comes back unlocked;
+ * nothing of it is written to the disk unencrypted. For a plain one the
+ * passphrase is ignored. */
 bd_status bd_catalog_open_with(const char *path, const char *passphrase, bd_catalog **out);
 
+/* Open only to look at: nothing is written anywhere, in a folder that
+ * cannot be written too, and beside others that read (not beside one that
+ * changes it: BD_ERR_LOCKED). What the views note while it is open, and any
+ * change, stays in memory and is gone at closing; bd_catalog_save does
+ * nothing. secret: the passphrase, or with recovery the recovery key; NULL
+ * for a plain file. */
+bd_status bd_catalog_open_read(const char *path, const char *secret, int recovery, bd_catalog **out);
+
+/* From now on an open catalog is as one opened only to look at: for a job
+ * that is to run though the database cannot be written (a restore while its
+ * disk is full). */
+bd_status bd_catalog_keep_in_memory(bd_catalog *cat);
+
+/* 1 when the open catalog's file cannot be reached any more: its disk or
+ * share is not there, or went and came back. What was changed before is on
+ * it: bd_catalog_reopen. */
+int bd_catalog_lost(bd_catalog *cat);
+/* 1 when damage was met in the open catalog's file (bd_catalog_error says
+ * which): it is to be closed and recovered from a copy on a drive. */
+int bd_catalog_damaged(bd_catalog *cat);
+/* Open the same file again, once its disk is back: with the key it was open
+ * with. The drives are to be connected again (bd_media_connect). BD_ERR_IO
+ * while it is not there: try again, or close the catalog. Not while a job
+ * runs. */
+bd_status bd_catalog_reopen(bd_catalog *cat);
+
 /* Start again without the catalog file, from a copy of it a drive holds
- * (BRODALF\<catalog id>\catalog-r<revision>.brodalf, the highest
- * revision being the newest; drives written by 0.6.0 and older hold
- * catalog-backup.brodalf): copy it to dest_path,
- * which must not exist yet, then open dest_path as usual. Fails with
- * BD_ERR_FORMAT if backup_path is not a catalog; bd_open_error says why.
- * BD_ERR_EXISTS also when "<dest_path>.saving" is there (a save of a
- * database at dest_path cut short, which opening it finishes), as
- * bd_catalog_create. BD_ERR_NOT_CONFIRMED: the copy is at dest_path but
- * the disk did not confirm it lasts: open it, and save it (mark it
- * changed) to write it again. */
-bd_status bd_catalog_recover(const char *backup_path, const char *dest_path);
+ * (BRODALF\<catalog id>\catalog-r<number>-<line>.brodalf): made into a
+ * catalog at dest_path, which must not exist yet, and begun as a new line of
+ * the database (docs/DESIGN.md); then open dest_path as usual. secret: the
+ * passphrase the copy had, or with recovery its recovery key; NULL for a
+ * plain one. Every byte of the copy is checked. BD_ERR_FORMAT when it is
+ * damaged or no such copy, BD_ERR_PASSPHRASE when secret does not open it;
+ * bd_open_error says why. Nothing is left at dest_path when it fails. */
+bd_status bd_catalog_recover_with(const char *copy_path, const char *dest_path, const char *secret, int recovery);
+bd_status bd_catalog_recover(const char *copy_path, const char *dest_path); /* a plain one */
 /* After a bd_catalog_recover that failed: the errno of the write at the
  * destination that failed (ENOSPC: no room there), or 0 when the failure
  * was not the destination's. Its bd_open_error names the destination. A
@@ -239,8 +259,8 @@ bd_status bd_catalog_copy_readable(bd_catalog *cat, const char *path);
 bd_status bd_catalog_check_sound(bd_catalog *cat);
 
 /* 1 if path is a copy of a catalog on a backup drive: named like one
- * (catalog-r<revision>.brodalf, catalog-backup.brodalf) or inside a
- * BRODALF/<catalog id> folder. Opening it would save over it, so it is
+ * (catalog-r<number>-<line>.brodalf) or inside a BRODALF/<catalog id>
+ * folder. Opening it would change it, so it is
  * recovered instead (bd_catalog_recover). */
 int bd_path_is_drive_copy(const char *path);
 /* The same of where path leads, through a link to a folder too (critique
@@ -248,51 +268,37 @@ int bd_path_is_drive_copy(const char *path);
 int bd_path_leads_to_drive_copy(const char *path);
 
 /* 1 if the file at path is an encrypted catalog (needs a passphrase).
- * When there is no file at path but "<path>.saving" is there (a save that
- * a power cut cut short, which opening finishes: bd_catalog_open_note),
- * that file says. */
+ * Read from its header, as the next one is. */
 int bd_catalog_file_needs_passphrase(const char *path);
 
-/* Write the catalog back to the .brodalf file atomically, as a new
- * revision of the catalog, when anything changed since the catalog was
- * opened or last saved; with nothing to save it does nothing (no new
- * revision, the file is not rewritten) and returns BD_OK. Every committed
- * change to the catalog's own tables counts, however it was made, and so
- * does bd_catalog_mark_changed; a catalog file that is not there is always
- * written. A save that fails leaves the changes unsaved for the next one. */
+/* Every change is in the file when it is made; this counts what changed
+ * since the last call as a new number (bd_catalog_revision) and makes sure
+ * that all of it is on the disk. The copies of the database on the drives
+ * are told apart by these numbers, and are made again when it moved. With
+ * nothing changed it does nothing. Notes and readings (when a drive was
+ * seen, its free space, that a scan ran) do not count. */
 bd_status bd_catalog_save(bd_catalog *cat);
-/* bd_catalog_save, unless all that changed since the last save is notes
- * and readings: which copies of the database went on which drives, and
- * what plugging a drive in read off it (where it is, its free space, its
- * health figures). Those go with the next save, or are read again; until
- * then the database on a drive is still the one saved. A failed copy of
- * the database is always saved. */
-bd_status bd_catalog_save_changes(bd_catalog *cat);
-/* 1 if bd_catalog_save has something to write, 0 if not. */
+/* To see what a change would mean, and take it back: between the two calls
+ * nothing done to the catalog is written to its file. bd_catalog_try fails
+ * while a job writes (BD_ERR_DB). One thread, and nothing that waits for
+ * the person in between. */
+bd_status bd_catalog_try(bd_catalog *cat);
+void bd_catalog_try_undo(bd_catalog *cat);
+/* 1 if something changed since the last bd_catalog_save, 0 if not. */
 int bd_catalog_unsaved(bd_catalog *cat);
-/* For a change kept outside the catalog's tables: the next bd_catalog_save
- * writes the file even if nothing in the database changed. */
+/* The next bd_catalog_save counts a change though nothing in the database
+ * changed. */
 void bd_catalog_mark_changed(bd_catalog *cat);
-/* For a program that keeps the catalog open (the window app), on: a scan
- * that finds nothing changed is no change to save. What it still writes
- * (when each backup root was last scanned, the scan's own record) goes into
- * the file with the next save that has a change to write, or with
- * bd_catalog_save_all; a crash before then loses only that, and the
- * catalog then says the roots were last scanned when it was last saved.
- * Off when a catalog is opened. */
-void bd_catalog_defer_bookkeeping(bd_catalog *cat, int on);
-/* bd_catalog_save, also when only what bd_catalog_defer_bookkeeping left
- * waiting is there to save: before closing the catalog. */
-bd_status bd_catalog_save_all(bd_catalog *cat);
 /* How many times the catalog has been saved: its revision. The copy put on
  * a drive carries it in its name, and copies are never overwritten, so a
  * drive keeps every revision it was given. */
 int64_t bd_catalog_revision(bd_catalog *cat);
 /* When the open database was last saved (ms since 1970), as it says
- * itself; 0 for one last saved by an older BRODALF. */
+ * itself. */
 int64_t bd_catalog_saved_ms(bd_catalog *cat);
 
-/* Close without saving, remove the working copy (if any) and the lock. */
+/* Close: the changes beside the file are taken into it, and it is one file
+ * again. */
 void bd_catalog_close(bd_catalog *cat);
 
 /* 1 when the disk or share that path is on is not there now (a USB stick
@@ -312,8 +318,7 @@ int bd_own_file_rename(const char *from, const char *to);
 
 const char *bd_catalog_error(const bd_catalog *cat);
 /* Since it was opened, a list of the catalog could not be read to its end
- * (the disk of its working copy is full or gives errors, it is damaged, no
- * memory): why, in words. What was shown or counted may then leave
+ * (its disk gives errors, it is damaged, no memory): why, in words. What was shown or counted may then leave
  * something out. NULL: every list was read whole. */
 const char *bd_catalog_read_failed(const bd_catalog *cat);
 /* The last failure came from a disk that is full or read-only, or that
@@ -332,6 +337,8 @@ int bd_catalog_read_only(const bd_catalog *cat);
  * folder or the file cannot be written, or its disk has less room than a
  * save needs. */
 bd_status bd_catalog_can_save(bd_catalog *cat);
+/* The same without the room: before a small change. */
+bd_status bd_catalog_can_write(bd_catalog *cat);
 /* Why the last bd_catalog_create or bd_catalog_open failed. */
 const char *bd_open_error(void);
 /* After a bd_catalog_open, bd_catalog_open_with or bd_catalog_open_with_recovery
@@ -343,24 +350,13 @@ const char *bd_open_error(void);
  * bd_catalog_recover); 0 for any other reason (not there, open in another
  * BRODALF, a wrong passphrase, a newer format, out of memory). */
 int bd_open_damaged(void);
-/* What opening the catalog did that the person should be told, or NULL:
- * a save of it that a power cut or crash had cut short, finished (on a
- * drive where replacing a file is not one step, FAT and exFAT, a cut can
- * leave the catalog file gone and its whole new save beside it as
- * "<file>.saving"; opening checks that save through and gives it the
- * catalog's name, never over a file). */
-const char *bd_catalog_open_note(const bd_catalog *cat);
-
 /* ---- Jobs cut short ---------------------------------------------------
  * While a job that writes or marks runs (a backup, a restore, a check, a
- * read back, compressing a drive, the drive test), "<catalog file>.job"
- * beside the catalog file says so: it is written, and flushed, when the job
- * starts, and removed when the job ends, however it ends. Found when the
+ * read back, compressing a drive, the drive test) the catalog says so, from
+ * before it does anything until it ends, however it ends. Found when the
  * catalog opens, it means the job was cut short by a power cut, a crash, a
  * forced shutdown or the program being ended: nothing else leaves it.
- * Scans are not in it: a scan cut short is simply run again. Not being
- * able to write the file never stops a job (it is logged, once). The
- * file's format is in src/jobcut.c and docs/DESIGN.md. */
+ * Scans are not in it: a scan cut short is simply run again. */
 typedef struct {
     char kind[24];         /* "backup", "restore", "check", "read back", "compress", "uncompress", "drive test" */
     char media_uuid[64];   /* the drive's ID, "" for none (a restore, which can read from several drives) */
@@ -399,6 +395,9 @@ int bd_catalog_is_unlocked(bd_catalog *cat);
 /* Set the first passphrase, or change it (the catalog must be unlocked).
  * At least 8 characters. Leaves the catalog unlocked. */
 bd_status bd_catalog_set_passphrase(bd_catalog *cat, const char *passphrase);
+/* Take back the first passphrase, set for a step that then could not be
+ * done: only while nothing is encrypted with it (BD_ERR_INVALID else). */
+bd_status bd_catalog_drop_passphrase(bd_catalog *cat);
 /* BD_ERR_PASSPHRASE if wrong. */
 bd_status bd_catalog_unlock(bd_catalog *cat, const char *passphrase);
 /* A recovery key is a second way to unlock, for when the passphrase is
@@ -422,9 +421,8 @@ bd_status bd_catalog_keep_recovery_key(bd_catalog *cat, const char *recovery_key
 bd_status bd_catalog_new_recovery_sheet(bd_catalog *cat, const char *path, char out[BD_RECOVERY_KEY_SIZE]);
 /* The same, with the sheet left under a name of its own beside path
  * (*staged, to free) until bd_recovery_sheet_place puts it at path, once
- * the database keeping its key is saved: a run cut short before then
- * leaves no sheet at path whose key opens nothing (full pass 0.23.0,
- * U200). bd_recovery_sheet_drop removes a staged sheet that is not to be
+ * the database has its key: a run cut short before then leaves no sheet at
+ * path whose key opens nothing. bd_recovery_sheet_drop removes a staged sheet that is not to be
  * placed. */
 bd_status bd_catalog_new_recovery_sheet_staged(bd_catalog *cat, const char *path, char out[BD_RECOVERY_KEY_SIZE],
                                                char **staged);
@@ -433,16 +431,14 @@ void bd_recovery_sheet_drop(const char *staged);
 /* Removes BRODALF's own temporary sheets left beside path by earlier tries
  * cut short, and those of this database left under other names that hold
  * the key on the sheet at path, or no key (U208). Only once
- * the sheet at path holds the key the database was saved with, and the
- * save is confirmed: until then one of them may be the only sheet whose
- * key opens the database. */
+ * the sheet at path holds the key the database has: until then one of them
+ * may be the only sheet whose key opens the database. */
 void bd_recovery_sheet_tidy(bd_catalog *cat, const char *path);
-/* A recovery key made and kept but not shown yet: set (shown 0) in the
- * save that keeps it, cleared (shown 1) once it is on the screen or on its
- * sheet. bd_catalog_recovery_key_unshown: 1 when the recovery key the
- * database has now was never shown, as when the run that made it was cut
- * off between the save and showing it: nobody has it (U152). */
-void bd_catalog_set_recovery_key_shown(bd_catalog *cat, int shown);
+/* A new recovery key counts as not shown yet until it is said here that it
+ * is on the screen or on its sheet. bd_catalog_recovery_key_unshown: 1 when
+ * the recovery key the database has now was never shown, as when the run
+ * that made it was cut off before showing it: nobody has it. */
+void bd_catalog_set_recovery_key_shown(bd_catalog *cat);
 int bd_catalog_recovery_key_unshown(bd_catalog *cat);
 int bd_catalog_has_recovery_key(bd_catalog *cat);
 /* While the database file itself is encrypted (bd_catalog_set_file_encrypted),
@@ -456,8 +452,7 @@ int bd_catalog_has_kept_recovery_key(bd_catalog *cat);
 bd_status bd_catalog_kept_recovery_key(bd_catalog *cat, char out[BD_RECOVERY_KEY_SIZE]);
 /* Case, dashes and spaces do not matter. BD_ERR_PASSPHRASE if wrong. */
 bd_status bd_catalog_unlock_recovery(bd_catalog *cat, const char *recovery_key);
-/* 1 if the file at path is an encrypted catalog that a recovery key opens
- * (or "<path>.saving", as bd_catalog_file_needs_passphrase says). */
+/* 1 if the file at path is an encrypted catalog that a recovery key opens. */
 int bd_catalog_file_has_recovery_key(const char *path);
 /* Like bd_catalog_open_with, with the recovery key instead. */
 bd_status bd_catalog_open_with_recovery(const char *path, const char *recovery_key, bd_catalog **out);
@@ -467,11 +462,9 @@ bd_status bd_catalog_open_with_recovery(const char *path, const char *recovery_k
 bd_status bd_write_recovery_sheet(bd_catalog *cat, const char *path, const char *recovery_key);
 /* Forget the master key until the next unlock. */
 void bd_catalog_lock_key(bd_catalog *cat);
-/* Encrypt the .brodalf file from the next save on. Needs an unlocked
- * catalog to turn on. Turned on, the open catalog moves into memory at
- * once and its working copy is deleted (BD_ERR_DB if a job keeps the
- * database busy for more than a few seconds); turned off, it stays in
- * memory until it is closed. */
+/* Encrypt the .brodalf file, or no longer: it is written anew beside
+ * itself (<file>.new) and takes the place of the old one in one step. Needs
+ * an unlocked catalog to turn on; BD_ERR_DB while a job runs. */
 bd_status bd_catalog_set_file_encrypted(bd_catalog *cat, int on);
 int bd_catalog_file_encrypted(bd_catalog *cat);
 /* 1 when the passphrase encrypts something: the database file, a drive
@@ -479,27 +472,6 @@ int bd_catalog_file_encrypted(bd_catalog *cat);
  * copy written encrypted. 0 with no passphrase, or a passphrase that
  * encrypts nothing yet (critique 0.25.0, W3). */
 int bd_catalog_encrypts_any(bd_catalog *cat);
-/* A change of keys taken back whole. Setting or changing the passphrase,
- * making a recovery key (bd_catalog_make_recovery_key,
- * bd_catalog_new_recovery_sheet) and encrypting the catalog file or not
- * each change several things at once: the passphrase's and the recovery
- * key's wrapped master key, the revision from which a copy of the database
- * has each, whether the file is encrypted, and the master key in memory
- * (unlocked or not). None of them can be undone one by one. So take a
- * snapshot right after a save and before such a change; when the save
- * after the change fails, restore it, and the catalog in memory has the
- * keys the file on the disk still has: the passphrase and recovery key
- * that open it, encrypted or not as it is. A recovery key made since then
- * opens nothing (remove a sheet written with it). Nothing else in the
- * catalog is touched. bd_catalog_keys_snapshot: NULL when out of memory or
- * the database cannot be read (bd_catalog_error). bd_catalog_keys_restore:
- * BD_ERR_DB with nothing put back. bd_catalog_keys_free wipes and frees
- * (NULL is fine). A catalog turned to an encrypted file stays in memory
- * until it is closed, as when encryption is turned off. */
-typedef struct bd_keys_snapshot bd_keys_snapshot;
-bd_keys_snapshot *bd_catalog_keys_snapshot(bd_catalog *cat);
-bd_status bd_catalog_keys_restore(bd_catalog *cat, const bd_keys_snapshot *snap);
-void bd_catalog_keys_free(bd_keys_snapshot *snap);
 
 /* Progress for long jobs (scan, backup, check, restore), called at most
  * about ten times a second from the thread running the job, and once more
@@ -1843,29 +1815,23 @@ int64_t bd_media_copies_written_since(bd_catalog *cat, int64_t media_id, int64_t
 bd_status bd_media_note_write(bd_catalog *cat, int64_t media_id, int e);
 
 /* The newest copy of the database on a connected drive, next to the open
- * database. Read from the names and file times of the copies there; a copy
- * is opened only to tell who made it, when the open database's records do
- * not say (other_copy). When two copies of one database were used
- * separately and both reached the same revision, the second goes beside
- * the first as catalog-r<revision>-<8 letters and digits>.brodalf: nothing
- * is overwritten, nothing is skipped. */
+ * database. Told from the headers of the copies there, which need no
+ * passphrase: each says which line of the database it is of, its number in
+ * it and the lines it came from. A line begins when a database is recovered
+ * from a copy, and when two copies of one database turn out to have been
+ * used apart. */
 typedef struct {
     int64_t revision;     /* the newest copy's revision; -1 when the drive has none */
     int64_t written_ms;   /* when that copy was written to the drive */
     char *path;           /* that copy (free it); NULL when none */
-    int newer;            /* 1: a later revision than the open database: it may hold changes the open one lacks.
-                             0 when it was saved before the open one: another line's, whose numbers do not tell */
+    int newer;            /* 1: later than the open database, in its own line or one that goes on from it: it holds
+                             changes the open one lacks */
     int separate;         /* 1: the drive holds two different copies of that revision: two copies of this
                              database were changed separately */
-    int other_copy;       /* 1: the newest copy (or, where this database went on above another line's numbers,
-                             that line's newest one: revision and path are then its) was not saved by the open database or one it was saved from,
-                             whatever its revision: another copy of this database was used apart from this one
-                             (one recovered from an older drive, say) and backed up to this drive. 0 when it
-                             is the open database's own, or when that cannot be told (a copy from BRODALF
-                             0.14.0 or older, an encrypted copy while the passphrase is not entered). */
-    int other_copy_locked; /* 1: other_copy cannot be told yet: the newest copy is encrypted, the passphrase is
-                             not entered, and the open database has no record of putting that copy there, so it
-                             may be another copy's (full pass 0.23.0, U99). Entering the passphrase tells. */
+    int other_copy;       /* 1: the copy (revision and path are its) is of another line, which went apart from the
+                             open one: another copy of this database was used apart from this one (one recovered
+                             from an older drive, say) and backed up to this drive. 0 once the open database put a
+                             copy of its own there after it */
     int64_t open_revision;  /* the open database's revision, and when it was saved (0 if not known) */
     int64_t open_saved_ms;
 } bd_drive_catalog;
@@ -2108,11 +2074,6 @@ int bd_media_locked(bd_catalog *cat, const char *root, int64_t *media_id);
  * highest-numbered of two or more earlier versions whose order is not known,
  * as in a database kept by a BRODALF before 0.23.0. */
 int64_t bd_restore_version_of(bd_catalog *cat, int64_t node_id, int *order_unknown);
-/* The drive not plugged in (nor marked lost or broken) that got a newer
- * copy of the database than any drive plugged in: while which version was
- * current last is not known, its copies may tell, once it is plugged in
- * (U40). 1 with its name in label. */
-int bd_order_drive_away(bd_catalog *cat, char *label, size_t label_len);
 
 /* The drives nothing can be restored from, not plugged in now, that held a
  * good copy of a file: of node node_id, or (node_id 0) of any file under

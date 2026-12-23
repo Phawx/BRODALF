@@ -1,10 +1,11 @@
-/* The database's saves and its copies on the drives (reviews/flow-critique-0.16.md,
- * part 3): a drive's copy of the database is the file the save just wrote,
- * copied as it is, when that is what it would be; the note of which copy
- * went where, and what plugging a drive in reads, wait for the next save;
- * a drive gets new lists beside its copy only when what they say changed. */
+/* The database's numbers and its copies on the drives: a copy is a packed
+ * database of the number it is named by, one for all drives of a backup and
+ * sealed on an encrypted drive; the note of which copy went where, and what
+ * plugging a drive in reads, change nothing; a drive gets new lists beside
+ * its copy only when what they say changed. */
 #include "brodalf.h"
 #include "internal.h"
+#include "db_names.h"
 #include "test_tree.h"
 
 #include <stdio.h>
@@ -116,7 +117,7 @@ static char *in_folder(bd_catalog *cat, const char *root, const char *name)
 static char *copy_of_revision(bd_catalog *cat, const char *root)
 {
     char name[64];
-    snprintf(name, sizeof(name), "catalog-r%08lld.brodalf", (long long)bd_catalog_revision(cat));
+    snprintf(name, sizeof(name), "catalog-r%08lld-%s.brodalf", (long long)bd_catalog_revision(cat), db_tag(cat));
     return in_folder(cat, root, name);
 }
 
@@ -138,9 +139,17 @@ static bd_catalog *new_database(const char *rel, const char *src_rel, int files)
     return cat;
 }
 
-/* ---- 1d: the drive's copy is the file just saved -------------------------- */
+/* ---- 1d: what a drive's copy of the database is --------------------------- */
 
-static void test_copy_as_saved(void)
+static bd_dbheader header_of(const char *path)
+{
+    bd_dbheader h;
+    memset(&h, 0, sizeof(h));
+    CHECK(bd_dbh_read(path, &h) == BD_DBH_OK);
+    return h;
+}
+
+static void test_copies(void)
 {
     bd_mkdirs(at("d/A"));
     bd_mkdirs(at("d/B"));
@@ -152,16 +161,15 @@ static void test_copy_as_saved(void)
     REQUIRE_OK(bd_media_init(cat, at("d/B"), "B", 0, &b), cat);
     REQUIRE_OK(bd_media_init(cat, at("d/E"), "E", BD_MEDIA_ENCRYPTED, &e), cat);
 
-    /* A plain drive and a plain database: the drive's copy is the very file
-     * the save before it wrote on the PC. */
+    /* Packed, of the number in its name. */
     bd_backup_stats bs;
     REQUIRE_OK(bd_backup(cat, a, 0, &bs, quiet, NULL), cat);
     CHECK(!bs.catalog_copy_failed && bs.catalog_revision == bd_catalog_revision(cat));
-    CHECK(same_bytes(at("d/db.brodalf"), copy_of_revision(cat, at("d/A"))));
+    bd_dbheader h = header_of(copy_of_revision(cat, at("d/A")));
+    CHECK((h.flags & BD_DBH_PACKED) && !(h.flags & BD_DBH_ENCRYPTED) && (int64_t)h.number == bd_catalog_revision(cat));
     CHECK(bd_catalog_copy_readable(cat, copy_of_revision(cat, at("d/A"))) == BD_OK);
 
-    /* An encrypted drive and a plain database: made from the database,
-     * encrypted, as before. */
+    /* On an encrypted drive sealed, though the database is not. */
     write_file(at("d-src/Docs/new.txt"), "a new file");
     bd_scan_stats ss;
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
@@ -171,43 +179,42 @@ static void test_copy_as_saved(void)
     CHECK(!bd_catalog_file_needs_passphrase(at("d/db.brodalf")));
     CHECK(bd_catalog_copy_readable(cat, copy_of_revision(cat, at("d/E"))) == BD_OK);
 
-    /* Two drives at once: the first gets the saved file; the second, after
-     * the note of the first one's copy was made, a copy made from the
-     * database, which holds that note. */
+    /* Two drives at once: the same copy, made once, goes to both. */
     int64_t two[2] = {a, b};
     bd_backup_stats bs2[2];
     REQUIRE_OK(bd_backup_many(cat, two, 2, 0, bs2, quiet, NULL), cat);
-    CHECK(!bs2[0].catalog_copy_failed && !bs2[1].catalog_copy_failed);
-    CHECK(same_bytes(at("d/db.brodalf"), copy_of_revision(cat, at("d/A"))));
-    CHECK(!same_bytes(at("d/db.brodalf"), copy_of_revision(cat, at("d/B"))));
-    CHECK(bd_catalog_copy_readable(cat, copy_of_revision(cat, at("d/B"))) == BD_OK);
+    CHECK(!bs2[0].catalog_copy_failed && !bs2[1].catalog_copy_failed && bs2[0].catalog_revision == bs2[1].catalog_revision);
+    CHECK(same_bytes(copy_of_revision(cat, at("d/A")), copy_of_revision(cat, at("d/B"))));
 
-    /* An encrypted database: its saved file goes to the plain drive and the
-     * encrypted one as it is. */
+    /* An encrypted database's is encrypted on every drive, and needs no
+     * passphrase to be made: with it forgotten too. */
     REQUIRE_OK(bd_catalog_set_file_encrypted(cat, 1), cat);
-    REQUIRE_OK(bd_catalog_save(cat), cat);
+    bd_catalog_lock_key(cat);
     write_file(at("d-src/Docs/newer.txt"), "a newer file");
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
-    REQUIRE_OK(bd_backup(cat, e, 0, &bs, quiet, NULL), cat);
-    CHECK(!bs.catalog_copy_failed);
-    CHECK(same_bytes(at("d/db.brodalf"), copy_of_revision(cat, at("d/E"))));
-    CHECK(bd_catalog_copy_readable(cat, copy_of_revision(cat, at("d/E"))) == BD_OK);
     REQUIRE_OK(bd_backup(cat, a, 0, &bs, quiet, NULL), cat);
-    CHECK(same_bytes(at("d/db.brodalf"), copy_of_revision(cat, at("d/A"))));
+    CHECK(!bs.catalog_copy_failed);
     CHECK(bd_catalog_file_needs_passphrase(copy_of_revision(cat, at("d/A"))));
-    bd_catalog_close(cat);
-
-    /* It opens again, and so does the copy recovered from the drive. */
-    REQUIRE_OK(bd_catalog_open_with(at("d/db.brodalf"), PASS, &cat), NULL);
     char copy[2048];
     snprintf(copy, sizeof(copy), "%s", copy_of_revision(cat, at("d/A")));
+    int64_t rev = bd_catalog_revision(cat);
     bd_catalog_close(cat);
-    REQUIRE_OK(bd_catalog_recover(copy, at("d/recovered.brodalf")), NULL);
+
+    /* Recovered from the drive: with the passphrase alone, and as a line of
+     * its own that goes on from that copy. */
+    CHECK(bd_catalog_recover(copy, at("d/recovered.brodalf")) == BD_ERR_PASSPHRASE);
+    CHECK(!bd_catalog_file_needs_passphrase(at("d/recovered.brodalf")));
+    REQUIRE_OK(bd_catalog_recover_with(copy, at("d/recovered.brodalf"), PASS, 0), NULL);
+    h = header_of(copy);
+    bd_dbheader r = header_of(at("d/recovered.brodalf"));
+    CHECK(memcmp(h.line_id, r.line_id, 16) != 0 && memcmp(h.catalog_id, r.catalog_id, 16) == 0);
+    CHECK(r.n_ancestors == h.n_ancestors + 1 && memcmp(r.ancestor[0].line, h.line_id, 16) == 0 && (int64_t)r.ancestor[0].last == rev);
     REQUIRE_OK(bd_catalog_open_with(at("d/recovered.brodalf"), PASS, &cat), NULL);
+    CHECK(bd_catalog_revision(cat) >= rev && bd_catalog_check_sound(cat) == BD_OK);
     bd_catalog_close(cat);
 }
 
-/* ---- 1e: the note of which copy went where waits for the next save ------- */
+/* ---- 1e: the note of which copy went where is no change ------------------- */
 
 static void spoil(const char *path)
 {
@@ -220,7 +227,7 @@ static void spoil(const char *path)
     fclose(f);
 }
 
-static void test_note_waits(void)
+static void test_note_no_change(void)
 {
     bd_mkdirs(at("n/A"));
     bd_catalog *cat = new_database("n/db.brodalf", "n-src/Docs", 3);
@@ -231,32 +238,29 @@ static void test_note_waits(void)
     int64_t rev = bd_catalog_revision(cat);
     CHECK(!bs.catalog_copy_failed && bs.catalog_revision == rev);
 
-    /* The end of the job: all that is new is the note of the copy, so
-     * nothing is saved, and the file on the PC is the drive's copy. */
-    CHECK(bd_catalog_unsaved(cat));
-    REQUIRE_OK(bd_catalog_save_changes(cat), cat);
+    /* The end of the job: all that is new is the note of the copy, which is
+     * no change. */
+    CHECK(!bd_catalog_unsaved(cat));
+    REQUIRE_OK(bd_catalog_save(cat), cat);
     CHECK(bd_catalog_revision(cat) == rev);
-    CHECK(same_bytes(at("n/db.brodalf"), copy_of_revision(cat, at("n/A"))));
     bd_media_status ms;
     REQUIRE_OK(bd_media_status_get(cat, a, &ms), cat);
     CHECK(ms.catalog_revision == rev);
 
-    /* Lost, as when the PC loses power: the database is the one saved, and
-     * a backup to the drive goes on from it as before. */
+    /* Opened again: the same, and a backup to the drive goes on from it. */
     bd_catalog_close(cat);
     REQUIRE_OK(bd_catalog_open(at("n/db.brodalf"), &cat), NULL);
     CHECK(bd_catalog_revision(cat) == rev);
     REQUIRE_OK(bd_media_connect(cat, at("n/A"), &a, quiet, NULL), cat);
     /* Plugging the drive in is a reading: nothing to save either. */
-    REQUIRE_OK(bd_catalog_save_changes(cat), cat);
+    REQUIRE_OK(bd_catalog_save(cat), cat);
     CHECK(bd_catalog_revision(cat) == rev);
-    CHECK(same_bytes(at("n/db.brodalf"), copy_of_revision(cat, at("n/A"))));
     write_file(at("n-src/Docs/new.txt"), "a new file");
     bd_scan_stats ss;
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     REQUIRE_OK(bd_backup(cat, a, 0, &bs, quiet, NULL), cat);
     CHECK(!bs.catalog_copy_failed && bs.catalog_revision == rev + 1);
-    REQUIRE_OK(bd_catalog_save_changes(cat), cat);
+    REQUIRE_OK(bd_catalog_save(cat), cat);
     CHECK(bd_catalog_revision(cat) == rev + 1);
 
     /* Anything else is saved, the note with it. */
@@ -264,29 +268,29 @@ static void test_note_waits(void)
     bd_target_get(cat, &t);
     t.copies++;
     REQUIRE_OK(bd_target_set(cat, &t), cat);
-    REQUIRE_OK(bd_catalog_save_changes(cat), cat);
+    REQUIRE_OK(bd_catalog_save(cat), cat);
     CHECK(bd_catalog_revision(cat) == rev + 2);
     bd_catalog_close(cat);
     REQUIRE_OK(bd_catalog_open(at("n/db.brodalf"), &cat), NULL);
     REQUIRE_OK(bd_media_status_get(cat, a, &ms), cat);
     CHECK(ms.catalog_revision == rev + 1 && !ms.catalog_failed_ms);
 
-    /* The note goes with the save as the database closes, too. */
+    /* The note is in the file, too. */
     REQUIRE_OK(bd_media_connect(cat, at("n/A"), &a, quiet, NULL), cat);
     write_file(at("n-src/Docs/newer.txt"), "a newer file");
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     REQUIRE_OK(bd_backup(cat, a, 0, &bs, quiet, NULL), cat);
     CHECK(!bs.catalog_copy_failed && bs.catalog_revision == rev + 3);
-    REQUIRE_OK(bd_catalog_save_changes(cat), cat);
+    REQUIRE_OK(bd_catalog_save(cat), cat);
     CHECK(bd_catalog_revision(cat) == rev + 3);
     REQUIRE_OK(bd_catalog_save(cat), cat);
     bd_catalog_close(cat);
     REQUIRE_OK(bd_catalog_open(at("n/db.brodalf"), &cat), NULL);
     REQUIRE_OK(bd_media_status_get(cat, a, &ms), cat);
-    CHECK(bd_catalog_revision(cat) == rev + 4);
+    CHECK(bd_catalog_revision(cat) == rev + 3);
     CHECK(ms.catalog_revision == rev + 3 && !ms.catalog_failed_ms);
 
-    /* A copy that failed is saved at once: the drive's problem is not lost. */
+    /* A copy that failed is kept: the drive's problem is not lost. */
     REQUIRE_OK(bd_media_connect(cat, at("n/A"), &a, quiet, NULL), cat);
     write_file(at("n-src/Docs/newest.txt"), "the newest file");
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
@@ -294,9 +298,7 @@ static void test_note_waits(void)
     bd_backup(cat, a, 0, &bs, quiet, NULL);
     bd_test_spoil_catalog_copy = NULL;
     CHECK(bs.catalog_copy_failed);
-    int64_t failed_at = bd_catalog_revision(cat);
-    REQUIRE_OK(bd_catalog_save_changes(cat), cat);
-    CHECK(bd_catalog_revision(cat) == failed_at + 1);
+    REQUIRE_OK(bd_catalog_save(cat), cat);
     bd_catalog_close(cat);
     REQUIRE_OK(bd_catalog_open(at("n/db.brodalf"), &cat), NULL);
     REQUIRE_OK(bd_media_status_get(cat, a, &ms), cat);
@@ -316,7 +318,7 @@ static int exists(const char *path)
 static char *list_of(bd_catalog *cat, const char *root, const char *prefix, int64_t rev)
 {
     char name[128];
-    snprintf(name, sizeof(name), "%s%08lld.txt", prefix, (long long)rev);
+    snprintf(name, sizeof(name), "%s%08lld-%s.txt", prefix, (long long)rev, db_tag(cat));
     return in_folder(cat, root, name);
 }
 
@@ -362,8 +364,13 @@ static void test_lists_when_changed(void)
     free(rm);
     write_file(at("l/A/BRODALF/READ ME.txt"), "my own notes");
 
-    /* A backup that put nothing new there: its copy of the database, and
-     * no new lists. The ones before it go with that copy too. */
+    /* Nothing changed at all: no other copy of the database. */
+    REQUIRE_OK(bd_backup(cat, a, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.catalog_revision == r1);
+    /* A backup that put nothing new there: its copy of the database, as
+     * that changed, and no new lists. The ones before it go with that copy
+     * too. */
+    REQUIRE_OK(bd_option_set(cat, "check_days", 41), cat);
     REQUIRE_OK(bd_backup(cat, a, 0, &bs, quiet, NULL), cat);
     int64_t r2 = bs.catalog_revision;
     CHECK(r2 > r1 && !bs.catalog_copy_failed && !bs.newest_list_failed && !bd_media_list_failed(cat, a));
@@ -418,8 +425,8 @@ int main(void)
     for (char *p = base; *p; p++) if (*p == '\\') *p = '/';
     bd_mkdirs(base);
 
-    test_copy_as_saved();
-    test_note_waits();
+    test_copies();
+    test_note_no_change();
     test_lists_when_changed();
 
     remove_tree(base);

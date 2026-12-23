@@ -294,6 +294,29 @@ about as many unknown ones in their place, as ransomware that renames what
 it encrypts leaves it, BRODALF says that first and offers to restore the
 backup root into another folder.
 
+**The database file.** BRODALF works in the `.brodalf` file itself: what it
+does is on the disk as it is done, so there is nothing to save, and a crash
+or a power cut loses at most the last moment, never the database. While it
+is open there are two small files beside it, `<name>.brodalf-wal` with the
+newest changes and `<name>.brodalf.lock`; closing takes the changes in and
+removes both. After a crash the `-wal` file stays: leave it there, the next
+opening takes it in. To copy or move the database yourself, close BRODALF
+first. It is several times as big as the copies of it on the drives, which
+are packed. One BRODALF at a time can have it open to change it; commands
+that only look (`status`, `search`, `need` and the like) can run side by
+side, change nothing on any disk, and work from a folder that cannot be
+written.
+
+On a **network share** it works the same, only slower; when the share or the
+USB disk it is on goes away, BRODALF says so, waits, and goes on once it is
+back. In a **synced folder** (OneDrive, Dropbox, Google Drive) keep it only
+if one PC uses it, and close BRODALF before you expect it to be synced: the
+sync program copies the file while it changes, so what it has meanwhile may
+lack the newest changes. BRODALF tells such a copy when it opens it and says
+which file is missing, rather than show an older state. Used on two PCs,
+the sync program makes two databases of it, each knowing only its own
+backups. A backup drive always gets a whole copy, wherever the database is.
+
 ### The main window
 
 Along the top are the buttons **Scan now**, **Back up**, **Check
@@ -550,14 +573,14 @@ So a backup root's folder on a drive holds the first copy made of each
 file: newer versions are in `.versions`, a moved or renamed file keeps its
 old name there, and deleted files stay mixed in with the rest. To make the
 drive usable without BRODALF, every database copy on a plain drive gets a
-plain text list beside it, `newest-copies-r<revision>.txt`, naming each
+plain text list beside it, `newest-copies-r<number>-<letters>.txt`, naming each
 file whose newest copy on that drive is somewhere else and where that copy
 is (and which copies are sealed `.bdenc` files). None is ever written
 over, and a backup writes a new list only when what it says changed: use
 the one with the highest number that is not above that of the newest
 database copy. A list that cannot be written is a problem for that drive,
 as a database copy that cannot be written is: the backup says so, and the
-next backup writes one. `checksums-r<revision>.txt`, the one with the
+next backup writes one. `checksums-r<number>-<letters>.txt`, the one with the
 highest number in the same way, holds every copy on the drive that is not
 sealed with its BLAKE3 checksum, in the form `b3sum --check` reads, so the
 copies can be checked without BRODALF too. Encrypted drives, and drives
@@ -619,8 +642,12 @@ yet, and for the next copy of every other database backed up to the same
 drive (as big as its newest copy there). Files that don't fit wait for another drive, and each drive
 gets whatever it is missing, so a big folder spreads across as many drives
 as it needs. At the end of every backup, a copy of the database goes onto
-the drive as `catalog-r<revision>.brodalf`, next to the older ones, once
-SQLite's own check of the database finds it sound. A database damaged
+the drive as `catalog-r<number>-<letters>.brodalf`, next to the older ones,
+once SQLite's own check of the database finds it sound, and is read back;
+when nothing changed since the drive's last copy, none is made. The number
+goes up with each change; the letters stay the same until a database is
+recovered from a copy or used apart, so the copies of two that went separate
+ways are told apart by their names. A database damaged
 inside is not copied: the copies on the drive stay the last good ones, and
 the backup says so, so you can recover from one of them.
 
@@ -738,7 +765,7 @@ on another disk unless the two are plugged in together. A drive on a disk
 with no serial number that was last read by a BRODALF older than 0.26.0
 has no such ID on record: while another drive may be on the same disk, the
 window's headline, `need`, `at-risk`, `status` and `drives` say so (`need`
-and `at-risk` end with 2), until it is plugged in once.
+and `at-risk` end with 2), until it is plugged in for a backup or a check.
 
 Marking a drive lost or broken names the drives on the same disk: if the
 whole disk went, they went with it, and their copies count until they are
@@ -1097,7 +1124,7 @@ newest version that was is restored, and the summary counts those files.
 So it does when the newest is only on a drive marked lost or broken. When no
 drive holds a file itself but one holds the same contents under another
 name, those are restored. A restore also runs when the disk the database is
-on is full or read-only: it then says that what it noted was not saved.
+on is full or read-only: it then says that what it notes is not kept.
 **Restore deleted files** brings back deleted files as they were
 last seen, and right-clicking a version restores just that one.
 
@@ -1130,10 +1157,12 @@ There are four kinds, each on its own, all on the **Encryption** tab:
   encrypted. A file moved or renamed into such a folder later gets an
   encrypted copy at the next backup to each drive, however old its plain
   copy there. **Stop encrypting it** makes the next new copies plain again.
-- **The database file itself** (**Encrypt the database file**). While
-  BRODALF has it open it stays in memory, so nothing of it is written to
-  the disk unencrypted, not even by a crash or a power cut. A save or a
-  backup that needs the passphrase asks for it. While the file is
+- **The database file itself** (**Encrypt the database file**). Every page
+  of it is encrypted before it is written, the `-wal` file beside it too,
+  so nothing of it is on the disk unencrypted, not even after a crash or a
+  power cut. The passphrase is asked for when it opens, and not again to
+  keep what you do. Turning this on or off writes the file anew beside
+  itself and swaps the two in one step. While the file is
   encrypted it also keeps your recovery key; when you stop encrypting it,
   the key goes from it, so keep the sheet the key is on. BRODALF's log
   on the PC (see [When something goes wrong](#when-something-goes-wrong))
@@ -1325,7 +1354,7 @@ rather than offer to recover the database, which would go on from an older
 copy. When it goes away during a backup, the files copied are on the
 drives, and the next backup finds them there. On Windows, a virus scanner
 or sync program that reads the database, or a copy just written, does not
-stop a save or a backup: BRODALF waits a few seconds for it.
+stop a change or a backup: BRODALF waits a few seconds for it.
 
 Options may come anywhere, also before the database, and `--help` (or
 `-h`) after a command shows what that command takes. A mistyped command or
@@ -1434,8 +1463,9 @@ taken as the one it names (a relative path, a link or another drive letter
 on the way), and `--yes` does not answer it; without a terminal only
 `--key-in-backups` does. The window app warns the same way.
 `recover` takes the newest copy of the database in the folders and on the
-drives given, by when each was saved: after a recovery from an older copy
-that is not always the one with the highest number. When copies of the
+drives given, by which was made from which (each copy says so itself; no
+clock is asked): after a recovery from an older copy that is not always the
+one with the highest number. When copies of the
 database that were used apart are there, it says so and names the others.
 It asks for the passphrase (or recovery key) before it makes anything, so
 Ctrl+C there leaves nothing, and tries it on every different one the copies
@@ -1526,9 +1556,8 @@ Where the time went, and what changed (see the
   nothing for such a file (16 KB of log).
 - **SQLite wrote its log 4 KB at a time.** On Windows each write is a
   system call that costs about as much as the data, so the catalog's log
-  now goes through a small layer that gathers it into writes of up to
-  1 MB (`src/walbuf.c`), and 64 MB of the catalog stays in memory. The
-  same first scan through plain SQLite still takes 17 s on the runner.
+  now goes through a layer that gathers it into large writes
+  (`src/pagefile.c`), and 64 MB of the catalog stays in memory.
 - **Each file got a 1 MB buffer.** Reading a file to hash or copy it took
   a fresh 1 MB of memory from the system each time, which on Windows cost
   more than reading a small file. A file now starts with 64 KB.
@@ -1553,10 +1582,6 @@ after the other in the same job, three times each, in two jobs:
   back at once (64 files or 16 MB at a time), and what they find is taken
   in order as before. A drive unplugged in the first few files is still
   noticed after a few: the first rounds are of 1, 2, 4 ... files.
-- **The catalog's working copy waited on the disk.** SQLite flushed it
-  twice each time it moved its log into the file, though after a crash
-  BRODALF throws the working copy away and opens the saved `.brodalf`
-  again. It is no longer flushed; the save is, as before.
 - Backing up and restoring small files on the Windows runner take what
   they took in 0.16.0 (about 25 s each): the runner's disk writing each
   file out is the limit. Copying several files at once, and settling a
@@ -1580,7 +1605,10 @@ what is timed), 20,000 small files, three runs each, before and after:
 | Path | What |
 | --- | --- |
 | `include/brodalf.h` | Public API of the core library |
-| `src/catalog.c` | The `.brodalf` file format and schema |
+| `src/catalog.c` | Opening, counting and closing the database, its schema |
+| `src/pagefile.c`, `src/dbheader.c`, `src/fastseal.c` | The `.brodalf` file: a SQLite file layer with a check and, if wanted, encryption on every page, packed copies, headers |
+| `src/dbcopy.c`, `src/lineage.c` | Copies of the database on the drives, and which copy comes from which |
+| `src/jobcut.c` | Which job was cut short |
 | `src/scan.c` | Scanning backup roots, versions, moves, the bit-rot scan |
 | `src/media.c` | Drive IDs, connecting drives, lost and broken drives, checks and read-back |
 | `src/backup.c` | Backup (never overwriting), restore, one version restored |
@@ -1600,7 +1628,6 @@ what is timed), 20,000 small files, three runs each, before and after:
 | `src/sheet.c` | The recovery sheet |
 | `src/newest.c` | The list of each file's newest copy, written beside each database copy on a drive |
 | `src/report.c` | The app log and error reports |
-| `src/walbuf.c` | The catalog's log written in large pieces (a small SQLite file layer) |
 | `src/hashfast.c`, `src/hashjoin.c` | BLAKE3 on several threads, and of many small files at once |
 | `src/walk.c` | A folder tree read by several threads, told in one order |
 | `src/platform_*.c` | Windows and POSIX file system layer |
@@ -1611,6 +1638,7 @@ what is timed), 20,000 small files, three runs each, before and after:
 | `tests/test_core.c` | End-to-end test |
 | `tests/test_crypto.c` | Encryption test |
 | `tests/test_memory.c` | An encrypted database is never on the disk unencrypted |
+| `tests/test_pagefile.c`, `tests/r2_rE_db.py`, `tests/r2_rE_open.c` | The database file cut, refused and damaged at every place; reading side by side, a full disk, copies and lines through the command line |
 | `tests/test_blake3.c` | Checksum test vectors |
 | `tests/test_gaps.c`, `tests/test_flow_*.c` | The gaps found in 0.11.0, and the flows walked in 0.15.0 |
 | `tests/test_still_missing.c`, `tests/test_read_back.c`, `tests/test_drive_content.c` | What the review of 0.15.0 found |
@@ -2154,8 +2182,8 @@ The owner's answers of 2026-11-25 (in the project's files as
   copy is verified on connected storage. Clicking an entry shows its
   details in a second pane.
 - **A copy of the database goes onto each drive** at the end of every
-  backup to it, as `catalog-r<revision>.brodalf`, never over an older copy
-  (0.6.0 and older wrote `catalog-backup.brodalf`). Space is kept free on
+  backup to it, as `catalog-r<number>-<letters>.brodalf`, never over an older
+  copy. Space is kept free on
   every drive so it always fits (512 MB by default).
 - **Never overwrite, move or delete on a drive** (2026-11-25). Old versions
   are never pruned; a new version goes alongside the old under `.versions`.
@@ -2419,10 +2447,9 @@ A drive that was not closed properly (in 0.18.0, tested on Linux
 through a test hook only): a real FAT32 or exFAT stick pulled out
 while in use, then plugged in again, to see that Windows marks it as
 needing a check and that BRODALF says so (in the warnings bar and on the
-command line), removes nothing on it and still backs up and saves the
-database; the same after a power cut; the warning gone once the stick is
-checked in File Explorer, and the database's `.kept` files removed at the
-next save; and a drive on NTFS, whose mark should behave the same way.
+command line), removes nothing on it and still backs up, also with the
+database on it; the same after a power cut; the warning gone once the stick is
+checked in File Explorer; and a drive on NTFS, whose mark should behave the same way.
 
 Since 0.15.0 the Windows runner does these items from the lists below for
 real: a FAT32 volume with a file of 4 GB or more, exFAT and FAT32 modified
@@ -2557,10 +2584,9 @@ limits of the new work:
   `drives` and the drive's details warn once the free space comes near
   it, and say when no files fit any more. Remove old `catalog-r*.brodalf` files by hand if a drive needs the room.
 - Two copies of one database used apart (say, one brought back from a
-  drive while the other went on) can reach the same revision. The later
-  one then goes beside the other with a tag in its name,
-  `catalog-r<revision>-<tag>.brodalf`, and BRODALF says the drive holds two
-  of them. 0.14.0 and older do not see a copy with a tag when recovering.
+  drive while the other went on) each know only their own backups, and
+  BRODALF cannot join them. Their copies on a drive have other letters in
+  their names, and BRODALF says that the drive holds one of the other.
 - The list of newest copies beside a database copy is only written on
   plain drives: on an encrypted drive it would show what the encryption
   hides.
@@ -2572,17 +2598,11 @@ limits of the new work:
   of its reach. The read-back offer after a backup says to unplug and
   replug the drive first; Check drive's read back on a later day does
   prove it. Until a copy is read back, the full-copy bars show it striped.
-- An encrypted database is kept in memory while it is open, never on the
-  disk unencrypted, but Windows may still write memory to its page file,
-  or to `hiberfil.sys` when the PC hibernates. BitLocker on the system
-  drive covers both. Encrypting a database that was plain deletes its
-  unencrypted working copy, but, as with any deleted file, does not
-  overwrite the space it took on the disk. The database takes about its
-  own size in memory, and twice that for a moment while it is saved.
-- `brodalf-cli` errors that end the program (`die()`) do not save the
-  catalog; Ctrl+C does.
-- 0.4.0 and earlier refuse an encrypted catalog that has a recovery key, as
-  a newer format.
+- Nothing of an encrypted database is on the disk unencrypted, but Windows
+  may write what is in memory to its page file, or to `hiberfil.sys` when
+  the PC hibernates. BitLocker on the system drive covers both. Encrypting
+  a database that was plain writes it anew and deletes the plain file, but,
+  as with any deleted file, does not overwrite the space it took.
 - Case-insensitive matching keys (`nodes.rel_fold`) are only written by
   Windows builds, so files added to a catalog by a POSIX build have none.
 - The files are encrypted with one key that never changes. After a

@@ -135,17 +135,80 @@ if read(s1) != before:
     bad("U05: sheet wrote over the sheet holding the key")
 expect(0, "U05: sheet to a new name", "sheet", c05, os.path.join(sheets, "u05-s2.html"), env=P)
 
-# ---- U152: recovery-key cut off after its save -----------------------------------
+# ---- U152, U200: recovery-key cut off at every point it writes the database ----
+# Killed after each flush of the database file: the database opens with a key
+# that was shown (or is on a sheet, a temporary one too), or the next run says
+# that the key made was never shown, and makes one that works.
+def db_files(cat):
+    return {p: open(p, "rb").read() for p in glob.glob(glob.escape(cat) + "*")}
+
+
+def put_back(cat, was):
+    for p in glob.glob(glob.escape(cat) + "*"):
+        os.remove(p)
+    for p, b in was.items():
+        with open(p, "wb") as f:
+            f.write(b)
+
+
+def cut_at_each_flush(tag, cat, encrypted, first, sheet):
+    was = db_files(cat)
+    cuts = 0
+    for ends in (".brodalf-wal", ".brodalf"):
+        for skip in range(60):
+            put_back(cat, was)
+            for p in glob.glob(sheet + "*"):
+                os.remove(p)
+            e = dict(P, LD_PRELOAD=SHIM, KILL_AT_FLUSH=os.path.basename(cat)[:-8] + ends, KILL_AT_FLUSH_SKIP=str(skip))
+            args = ("--sheet", sheet) if tag == "U200" else ()
+            rc, o, er = run("recovery-key", cat, "--yes", *args, env=e)
+            if rc == 0:
+                break
+            if rc != -9:
+                bad("%s: flush %d of %s: exit %d\n%s%s" % (tag, skip, ends, rc, o, er))
+                break
+            cuts += 1
+            what = "%s: cut after flush %d of %s" % (tag, skip, ends)
+            shown = KEY_RE.findall(o) + [first]
+            for p in glob.glob(sheet + "*"):
+                shown += keys_in(p)
+            expect(0, what + ": it opens with the passphrase", "status", cat, env=P)
+            works = [k for k in shown if opens_with(cat, k)] if encrypted else []
+            if os.path.exists(sheet) and encrypted and not opens_with(cat, keys_in(sheet)[0]):
+                bad(what + ": a sheet whose key opens nothing is at --sheet")
+            told = os.path.join(sheets, "told.html")
+            if encrypted and works:
+                continue
+            o, er = expect(0, what + ": sheet", "sheet", cat, told, env=P)
+            never = "never shown" in o
+            if encrypted and any(opens_with(cat, k) for k in keys_in(told)):  # the sheet shows it now
+                os.remove(told)
+                if not never:
+                    bad(what + ": sheet does not say that this key was never shown\n" + o + er)
+                continue
+            never = never and "never shown" in read(told)
+            os.remove(told)
+            if encrypted and not never:
+                bad(what + ": no key that was shown opens it, and sheet does not say so\n" + o + er)
+            if never:
+                o, er = expect(0, what + ": the next run", "recovery-key", cat, env=P, no_any="still works",
+                               any_="never have been shown")
+                k = KEY_RE.findall(o)
+                if not k:
+                    bad(what + ": the next run made no key\n" + o + er)
+                elif encrypted and not opens_with(cat, k[0]):
+                    bad(what + ": the key the next run shows does not open the database")
+        else:
+            bad("%s: recovery-key flushes %s more than 60 times" % (tag, ends))
+    if cuts < 3:
+        bad("%s: only %d cuts (the test does not test)" % (tag, cuts))
+    put_back(cat, was)
+
+
 _, c152, (d152,) = new_db("u152", drives=("Kite",), encrypt_file=True)
 o, _ = expect(0, "U152: first key", "recovery-key", c152, env=P)
 k1 = KEY_RE.findall(o)
-o, e = killed("U152: killed after the save", os.path.basename(c152), "recovery-key", c152, "--yes", env=P, when="after")
-o, e = expect(0, "U152: the next run", "recovery-key", c152, env=P, no_any="still works", any_="never have been shown")
-k2 = KEY_RE.findall(o)
-if not k2:
-    bad("U152: the next run made no key\n%s%s" % (o, e))
-elif not opens_with(c152, k2[0]):
-    bad("U152: the key the next run shows does not open the database")
+cut_at_each_flush("U152", c152, True, k1[0], os.path.join(sheets, "u152.html"))
 # Killed after the copies to the drives: the key was shown before them, and
 # it opens the copy on the drive.
 o, e = killed("U152: killed after the drive copy", "*/catalog-r", "recovery-key", c152, "--yes", env=P, when="after")
@@ -157,23 +220,10 @@ else:
     expect(0, "U152: recover with the key shown", "recover", d152, r152, "--recovery-key",
            env={"BRODALF_RECOVERY_KEY": k3[0]})
 
-# ---- U200: recovery-key --sheet cut off at the save after the sheet ------------
 _, c200, _ = new_db("u200", encrypt_file=True)
 key1 = os.path.join(sheets, "u200-key1.html")
 expect(0, "U200: first key", "recovery-key", c200, "--sheet", key1, env=P)
-key2 = os.path.join(sheets, "u200-key2.html")
-killed("U200: killed at the save", os.path.basename(c200), "recovery-key", c200, "--sheet", key2, "--yes", env=P)
-if os.path.exists(key2):
-    bad("U200: a sheet whose key opens nothing is at --sheet")
-if not opens_with(c200, keys_in(key1)[0]):
-    bad("U200: the first key no longer opens the database")
-# U208: the temporary sheet is gone after the next run to the same name.
-expect(0, "U200: again", "recovery-key", c200, "--sheet", key2, "--yes", env=P)
-if not keys_in(key2) or not opens_with(c200, keys_in(key2)[0]):
-    bad("U200: the sheet made again does not open the database")
-left = glob.glob(os.path.join(sheets, "u200-key2.html*brodalf-tmp"))
-if left:
-    bad("U208: left beside the sheet: %r" % left)
+cut_at_each_flush("U200", c200, True, keys_in(key1)[0], os.path.join(sheets, "u200-key2.html"))
 
 # ---- U208: a sheet write cut short before its rename -----------------------------
 key7 = os.path.join(sheets, "u208-key7.html")
@@ -188,12 +238,8 @@ if left:
 # U152: on a database file that is not encrypted, sheet says the key made by
 # a run cut off was never shown, never "keep that one".
 _, c152b, _ = new_db("u152b")
-expect(0, "U152b: first key", "recovery-key", c152b, env=P)
-killed("U152b: killed after the save", os.path.basename(c152b), "recovery-key", c152b, "--yes", env=P, when="after")
-s152 = os.path.join(sheets, "u152b.html")
-expect(0, "U152b: sheet", "sheet", c152b, s152, env=P, out="never shown", no_out="keep that one")
-if "never shown" not in read(s152):
-    bad("U152b: the sheet does not say the key was never shown")
+o, _ = expect(0, "U152b: first key", "recovery-key", c152b, env=P)
+cut_at_each_flush("U152b", c152b, False, KEY_RE.findall(o)[0], os.path.join(sheets, "u152b.html"))
 
 # ---- U35: sheet with the key on it, into a backup root or onto a drive ---------
 src35, c35, (d35,) = new_db("u35", drives=("Red",), encrypt_file=True)

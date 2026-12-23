@@ -340,7 +340,7 @@ expect_text("widen: backup copies only the new file" "1 copied")
 
 # Commands that only read, given a drive, do not save the database: what
 # plugging the drive in read off it (where it is, its free space) is read
-# again next time. What changes whether its copies count is still saved.
+# again next time.
 set(wdb "${WORK}/wide/db.brodalf")
 set(wdrive "${WORK}/wide/drive")
 file(SHA256 "${wdb}" saved)
@@ -357,13 +357,13 @@ endif()
 run(0 "read only: status" status "${wdb}")
 expect_text("read only: status" "Wide")
 file(COPY "${wdrive}/" DESTINATION "${WORK}/wide/clone")
+# (What a check makes of it: the clone block of tests/r1_e2_drives.py.)
 run(0 "read only: a clone plugged in too" tree "${wdb}" --drive "${wdrive}" --drive "${WORK}/wide/clone")
+expect_text("read only: a clone plugged in too" "most likely a copy")
 file(SHA256 "${wdb}" after)
-if(after STREQUAL saved)
-    fail_check("a drive plugged in twice at once was not saved")
+if(NOT after STREQUAL saved)
+    fail_check("a command that only reads saved a drive plugged in twice")
 endif()
-run(0 "read only: the clone is remembered" tree "${wdb}" --drive "${wdrive}")
-expect_text("read only: the clone is remembered" "most likely a copy")
 
 file(REMOVE_RECURSE "${WORK}")
 if(failures GREATER 0)

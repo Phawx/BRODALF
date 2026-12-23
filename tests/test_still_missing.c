@@ -5,6 +5,7 @@
  * drive (9), and a database damaged inside (10). */
 #include "brodalf.h"
 #include "internal.h"
+#include "db_names.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -116,7 +117,7 @@ static int list_for(bd_catalog *cat, const char *root, const char *prefix, int64
 {
     for (int64_t r = rev; r > 0; r--) {
         char name[128];
-        snprintf(name, sizeof(name), "%s%08lld.txt", prefix, (long long)r);
+        snprintf(name, sizeof(name), "%s%08lld-%s.txt", prefix, (long long)r, db_tag(cat));
         snprintf(out, cap, "%s", in_folder(cat, root, name));
         if (exists(out)) return 1;
     }
@@ -219,19 +220,23 @@ static void test_other_copy(void)
     REQUIRE_OK(bd_media_catalog_compare(rec, old_id, &dc), rec);
     CHECK(dc.other_copy == 0 && dc.newer == 0);
     free(dc.path);
-    /* Once it puts its own copy on New, New's newest is its own. */
+    /* Once it puts its own copy on New, New's newest is its own; the other
+     * one's copy is still told, as what it holds is nowhere else. */
     REQUIRE_OK(bd_catalog_copy_to_media(rec, new_id), rec);
-    REQUIRE_OK(bd_media_catalog_compare(rec, new_id, &dc), rec);
+    REQUIRE_OK(bd_media_catalog_newest(rec, new_id, &dc), rec);
     CHECK(dc.other_copy == 0 && dc.revision == bd_catalog_revision(rec));
+    free(dc.path);
+    REQUIRE_OK(bd_media_catalog_compare(rec, new_id, &dc), rec);
+    CHECK(dc.other_copy == 1 && dc.revision == new_rev);
     free(dc.path);
     bd_catalog_close(rec);
 
     /* The database that was lost, found again: New's newest is the
-     * recovered one's, a later revision and not its own. */
+     * recovered one's: of a line that went apart from its own. */
     REQUIRE_OK(bd_catalog_open(at("i2/db.brodalf"), &cat), NULL);
     REQUIRE_OK(bd_media_connect(cat, at("i2/New"), &id, quiet, NULL), cat);
     REQUIRE_OK(bd_media_catalog_compare(cat, new_id, &dc), cat);
-    CHECK(dc.newer == 1 && dc.other_copy == 1);
+    CHECK(!dc.newer && dc.other_copy == 1);
     free(dc.path);
     bd_catalog_close(cat);
 }
@@ -244,7 +249,7 @@ static void block_lists(bd_catalog *cat, const char *root, int64_t from, int rem
 {
     for (int64_t r = from + 1; r <= from + 12; r++) {
         char name[128];
-        snprintf(name, sizeof(name), "newest-copies-r%08lld.txt" BD_TMP_MARKER, (long long)r);
+        snprintf(name, sizeof(name), "newest-copies-r%08lld-%s.txt" BD_TMP_MARKER, (long long)r, db_tag(cat));
         if (remove) bd_rmdir_empty(in_folder(cat, root, name));
         else bd_mkdirs(in_folder(cat, root, name));
     }
@@ -261,7 +266,7 @@ static void test_list_not_written(void)
     REQUIRE_OK(bd_backup(cat, a, 0, &bs, quiet, NULL), cat);
     CHECK(!bs.newest_list_failed && !bs.catalog_copy_failed);
     char name[128];
-    snprintf(name, sizeof(name), "newest-copies-r%08lld.txt", (long long)bs.catalog_revision);
+    snprintf(name, sizeof(name), "newest-copies-r%08lld-%s.txt", (long long)bs.catalog_revision, db_tag(cat));
     char *text = slurp(in_folder(cat, at("i3/A"), name));
     /* Which list to use: the newest one up to the newest database copy. */
     CHECK(strstr(text, "use the list with the highest number that is not above that of the newest copy") != NULL);
@@ -281,8 +286,8 @@ static void test_list_not_written(void)
     CHECK(bs.newest_list_failed == 1 && lc.n == 1); /* 0.15.0: nothing said, the list left out */
     CHECK(bd_media_list_failed(cat, a) == 1);
     char copy[64];
-    snprintf(copy, sizeof(copy), "catalog-r%08lld.brodalf", (long long)rev);
-    snprintf(name, sizeof(name), "newest-copies-r%08lld.txt", (long long)rev);
+    snprintf(copy, sizeof(copy), "catalog-r%08lld-%s.brodalf", (long long)rev, db_tag(cat));
+    snprintf(name, sizeof(name), "newest-copies-r%08lld-%s.txt", (long long)rev, db_tag(cat));
     CHECK(exists(in_folder(cat, at("i3/A"), copy)) && !exists(in_folder(cat, at("i3/A"), name)));
     /* Copied again by hand: the same. */
     bd_catalog_mark_changed(cat);
@@ -294,7 +299,7 @@ static void test_list_not_written(void)
     /* The next backup writes one, and the problem is gone. */
     REQUIRE_OK(bd_backup(cat, a, 0, &bs, quiet, NULL), cat);
     CHECK(!bs.newest_list_failed && bd_media_list_failed(cat, a) == 0);
-    snprintf(name, sizeof(name), "newest-copies-r%08lld.txt", (long long)bs.catalog_revision);
+    snprintf(name, sizeof(name), "newest-copies-r%08lld-%s.txt", (long long)bs.catalog_revision, db_tag(cat));
     CHECK(exists(in_folder(cat, at("i3/A"), name)));
 
     /* Room is kept for the lists on a plain drive; an encrypted one gets
@@ -496,9 +501,9 @@ static void test_app_and_checksums(void)
      * still hold. */
     REQUIRE_OK(bd_backup(cat, p, 0, &bs, quiet, NULL), cat);
     char name[128], sums[2048], newest[2048];
-    snprintf(name, sizeof(name), "checksums-r%08lld.txt", (long long)bs.catalog_revision);
+    snprintf(name, sizeof(name), "checksums-r%08lld-%s.txt", (long long)bs.catalog_revision, db_tag(cat));
     CHECK(!exists(in_folder(cat, at("i9/P"), name)));
-    snprintf(name, sizeof(name), "newest-copies-r%08lld.txt", (long long)bs.catalog_revision);
+    snprintf(name, sizeof(name), "newest-copies-r%08lld-%s.txt", (long long)bs.catalog_revision, db_tag(cat));
     CHECK(!exists(in_folder(cat, at("i9/P"), name)));
     CHECK(list_for(cat, at("i9/P"), "checksums-r", bs.catalog_revision, sums, sizeof(sums)));
     CHECK(list_for(cat, at("i9/P"), "newest-copies-r", bs.catalog_revision, newest, sizeof(newest)));
@@ -522,7 +527,7 @@ static void test_app_and_checksums(void)
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     REQUIRE_OK(bd_backup(cat, p, 0, &bs, quiet, NULL), cat);
     CHECK(size_of(sums) == was);
-    snprintf(name, sizeof(name), "checksums-r%08lld.txt", (long long)bs.catalog_revision);
+    snprintf(name, sizeof(name), "checksums-r%08lld-%s.txt", (long long)bs.catalog_revision, db_tag(cat));
     CHECK(size_of(in_folder(cat, at("i9/P"), name)) > was);
     CHECK(!file_starting(in_folder(cat, at("i9/E"), ""), "checksums-r")[0]);
     CHECK(!file_starting(in_folder(cat, at("i9/H"), ""), "checksums-r")[0]);
@@ -588,13 +593,12 @@ static void test_app_and_checksums(void)
 
 /* ---- 10: a database damaged inside ---------------------------------------- */
 
-/* Spoil the page of table in the open database (held in memory) so that
- * SQLite's own check finds it, as a fault in the PC's memory or disk
- * would. */
+/* Spoil the page of table in the open database, through the layer that
+ * reads and writes its file, so that SQLite's own check finds it, as a
+ * fault in the PC's memory would: every page has the checksum of what is
+ * in it. */
 static void spoil_table(bd_catalog *cat, const char *table)
 {
-    sqlite3_int64 size = 0;
-    unsigned char *image = sqlite3_serialize(cat->db, "main", &size, SQLITE_SERIALIZE_NOCOPY);
     sqlite3_stmt *q;
     int root = 0, page = 0;
     if (sqlite3_prepare_v2(cat->db, "SELECT rootpage FROM sqlite_schema WHERE name=?", -1, &q, NULL) == SQLITE_OK) {
@@ -606,11 +610,22 @@ static void spoil_table(bd_catalog *cat, const char *table)
         if (sqlite3_step(q) == SQLITE_ROW) page = sqlite3_column_int(q, 0);
         sqlite3_finalize(q);
     }
-    if (!image || root < 2 || page <= 0 || (sqlite3_int64)root * page > size) {
+    /* All of it in the file, none in the log. */
+    sqlite3_file *f = NULL;
+    unsigned char *b = page > 0 ? malloc((size_t)page) : NULL;
+    sqlite3_int64 at_ = (sqlite3_int64)(root - 1) * page;
+    if (!b || root < 2 || sqlite3_wal_checkpoint_v2(cat->db, "main", SQLITE_CHECKPOINT_TRUNCATE, NULL, NULL) != SQLITE_OK ||
+        sqlite3_file_control(cat->db, "main", SQLITE_FCNTL_FILE_POINTER, &f) != SQLITE_OK || !f ||
+        f->pMethods->xRead(f, b, page, at_) != SQLITE_OK) {
         fprintf(stderr, "cannot spoil the database for the test\n");
         exit(1);
     }
-    memset(image + (size_t)(root - 1) * page + 8, 0xA5, 16);
+    memset(b + 8, 0xA5, 16);
+    if (f->pMethods->xWrite(f, b, page, at_) != SQLITE_OK || f->pMethods->xSync(f, SQLITE_SYNC_NORMAL) != SQLITE_OK) {
+        fprintf(stderr, "cannot spoil the database for the test\n");
+        exit(1);
+    }
+    free(b);
     sqlite3_db_release_memory(cat->db);
 }
 
@@ -653,17 +668,19 @@ static void test_damaged_database(void)
     /* One that got onto a drive anyway (before this check, say): it opens,
      * but the check finds it damaged, and the next older one is sound. */
     char bad[64];
-    snprintf(bad, sizeof(bad), "catalog-r%08lld.brodalf", (long long)bd_catalog_revision(cat) + 5);
-    REQUIRE_OK(bd_catalog_save_to(cat, in_folder(cat, at("i10/A"), bad), 1), cat);
+    snprintf(bad, sizeof(bad), "catalog-r%08lld-%s.brodalf", (long long)bd_catalog_revision(cat) + 5, db_tag(cat));
+    bd_catalog_mark_changed(cat);
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    CHECK(db_pack_to(cat, in_folder(cat, at("i10/A"), bad)) == 0);
     copies_seen now = copies_on(cat, at("i10/A"));
     bd_catalog_close(cat);
     CHECK(now.n == before.n + 1 && strstr(now.paths[0], bad) != NULL);
-    REQUIRE_OK(bd_catalog_recover(now.paths[0], at("i10/r1.brodalf")), NULL);
+    REQUIRE_OK(bd_catalog_recover_with(now.paths[0], at("i10/r1.brodalf"), PASS, 0), NULL);
     bd_catalog *r1;
     REQUIRE_OK(bd_catalog_open_with(at("i10/r1.brodalf"), PASS, &r1), NULL);
     CHECK(bd_catalog_check_sound(r1) == BD_ERR_FORMAT);
     bd_catalog_close(r1);
-    REQUIRE_OK(bd_catalog_recover(now.paths[1], at("i10/r2.brodalf")), NULL);
+    REQUIRE_OK(bd_catalog_recover_with(now.paths[1], at("i10/r2.brodalf"), PASS, 0), NULL);
     REQUIRE_OK(bd_catalog_open_with(at("i10/r2.brodalf"), PASS, &r1), NULL);
     CHECK(bd_catalog_check_sound(r1) == BD_OK && bd_catalog_revision(r1) == good);
     bd_catalog_close(r1);

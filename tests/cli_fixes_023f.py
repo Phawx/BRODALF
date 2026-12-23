@@ -282,31 +282,6 @@ if want("U43"):
             bad("U43: the repair copied %s, %s over the limit" % (bj.get("files_copied"), bj.get("files_over_limit")))
         expect(None, "U43: check after", "check", cat, "Cloud folder here", any_="0 damaged", no_any="1 damaged")
 
-if want("U40") and FIXTURE:
-    # A file put back to earlier contents and then changed, in a database
-    # upgraded from 0.22.0: which earlier version was current last is not
-    # known, and restore says so.
-    base, src, cat, (red,) = setup("u40", {"a.txt": "ORIGINAL"})
-    expect(0, "U40: back up v1", "backup", cat, red)
-    write(os.path.join(src, "a.txt"), "BAD EDIT", mtime=1700000100)
-    expect(0, "U40: back up v2", "backup", cat, red, "--scan")
-    write(os.path.join(src, "a.txt"), "ORIGINAL", mtime=1700000200)
-    expect(0, "U40: back up v1 again", "backup", cat, red, "--scan")
-    write(os.path.join(src, "a.txt"), "NEWER", mtime=1700000300)
-    expect(0, "U40: scan v3", "scan", cat)
-    o, e = expect(None, "U40: restore in 0.23.0", "restore", cat, os.path.join(base, "o1"), "--drive", "Red")
-    if read(os.path.join(base, "o1", "a.txt")) != "ORIGINAL":
-        bad("U40: 0.23.0 state restored %r" % read(os.path.join(base, "o1", "a.txt")))
-    if subprocess.run([FIXTURE, "pre-023", cat], env=ENV).returncode != 0:
-        bad("U40: the fixture failed")
-    # With no copy of the database on the drive to tell (with one, family
-    # M's U40 test: cli_fixes_023m.py).
-    for c in glob.glob(os.path.join(red, "BRODALF", "*", "catalog-r*.brodalf")):
-        os.remove(c)
-    expect(None, "U40: restore after the upgrade", "restore", cat, os.path.join(base, "o2"), "--drive", "Red",
-           any_=["which of its earlier versions was current last is not known", "restore-version"])
-    expect(0, "U40: versions marks it", "versions", cat, "R/a.txt", out="what restore gives now")
-
 if want("U112"):
     # A link inside the folder restored into: nothing is written through it.
     base, src, cat, (red,) = setup("u112", {"research/a.txt": "a" * 50, "research/sub/b.txt": "b" * 50, "top.txt": "t"})

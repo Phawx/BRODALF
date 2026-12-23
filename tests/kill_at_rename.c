@@ -2,8 +2,10 @@
  * (SIGKILL, as a power cut or a closed console) at a rename whose new name
  * ends with KILL_AT_RENAME, or has it in it when it starts with '*'. KILL_AT_RENAME_SKIP=N lets the first N such
  * renames happen; KILL_AT_RENAME_WHEN=after kills just after the rename
- * instead of just before it. Everything else is as usual. For
- * tests/cli_critique_023e.py. */
+ * instead of just before it. KILL_AT_FLUSH=<end of a name>, with
+ * KILL_AT_FLUSH_SKIP=N, kills just after the flush (fsync) of a file whose
+ * name ends so, once N such flushes are done: a point where the database
+ * was written. Everything else is as usual. For tests/cli_critique_023e.py. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <signal.h>
@@ -57,5 +59,39 @@ int link(const char *a, const char *b)
     int rc = real(a, b);
     if (m && rc == 0) unlink(a);
     if (m) die();
+    return rc;
+}
+
+static void flushed(int fd)
+{
+    const char *want = getenv("KILL_AT_FLUSH");
+    if (!want || !*want) return;
+    char link_[64], at[4096];
+    snprintf(link_, sizeof(link_), "/proc/self/fd/%d", fd);
+    ssize_t n = readlink(link_, at, sizeof(at) - 1);
+    if (n <= 0) return;
+    at[n] = 0;
+    size_t lw = strlen(want);
+    if ((size_t)n < lw || strcmp(at + n - lw, want) != 0) return;
+    static int seen;
+    const char *skip = getenv("KILL_AT_FLUSH_SKIP");
+    if (seen++ >= (skip ? atoi(skip) : 0)) die();
+}
+
+int fsync(int fd)
+{
+    static int (*real)(int);
+    if (!real) real = (int (*)(int))dlsym(RTLD_NEXT, "fsync");
+    int rc = real(fd);
+    flushed(fd);
+    return rc;
+}
+
+int fdatasync(int fd)
+{
+    static int (*real)(int);
+    if (!real) real = (int (*)(int))dlsym(RTLD_NEXT, "fdatasync");
+    int rc = real(fd);
+    flushed(fd);
     return rc;
 }

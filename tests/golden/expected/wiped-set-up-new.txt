@@ -271,7 +271,7 @@ Blue  [plugged in at <W>/Blue]
   not on it:     0 files (0 bytes)
   last backup:   <today>: 11 copied
   last check:    never
-  database copy: revision 10, written <today>
+  database copy: revision 7, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   not read back: 11 copies written, not read back from the drive yet
@@ -291,7 +291,7 @@ Red two  [plugged in at <W>/Red]
   not on it:     0 files (0 bytes)
   last backup:   <today>: 11 copied
   last check:    never
-  database copy: revision 14, written <today>
+  database copy: revision 9, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   not read back: 11 copies written, not read back from the drive yet
@@ -338,7 +338,7 @@ $ status --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 10,
+  "catalog_revision": 7,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -390,7 +390,7 @@ $ status --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 8,
+  "catalog_revision": 6,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -442,7 +442,7 @@ $ status --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 14,
+  "catalog_revision": 9,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -473,7 +473,7 @@ Blue  [plugged in at <W>/Blue]
   not on it:     0 files (0 bytes)
   last backup:   <today>: 11 copied
   last check:    never
-  database copy: revision 10, written <today>
+  database copy: revision 7, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   not read back: 11 copies written, not read back from the drive yet
@@ -515,7 +515,7 @@ $ status Blue --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 10,
+  "catalog_revision": 7,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -586,7 +586,7 @@ $ status Red --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 8,
+  "catalog_revision": 6,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -617,7 +617,7 @@ Red two  [plugged in at <W>/Red]
   not on it:     0 files (0 bytes)
   last backup:   <today>: 11 copied
   last check:    never
-  database copy: revision 14, written <today>
+  database copy: revision 9, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   not read back: 11 copies written, not read back from the drive yet
@@ -659,7 +659,7 @@ $ status Red two --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 14,
+  "catalog_revision": 9,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,

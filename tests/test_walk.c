@@ -86,9 +86,9 @@ static int note(void *ctx, const char *rel, const bd_stat_t *s)
     size_t n = strlen(rel) + 200;
     char *l = malloc(n);
     if (!l) exit(1);
-    snprintf(l, n, "%s | %s%s%s%s%s%s %lld m%lld b%lld c%lld", rel, s->is_dir ? "dir" : "", s->is_file ? "file" : "", s->is_link ? "link" : "",
+    snprintf(l, n, "%s | %s%s%s%s%s%s %lld m%lld b%lld c%lld a%llx", rel, s->is_dir ? "dir" : "", s->is_file ? "file" : "", s->is_link ? "link" : "",
              s->online_only ? " cloud" : "", s->efs ? " efs" : "", s->sparse ? " sparse" : "", (long long)s->size, (long long)s->mtime_ns,
-             (long long)s->btime_ns, (long long)s->ctime_ns);
+             (long long)s->btime_ns, (long long)s->ctime_ns, (unsigned long long)s->attrs);
     line_add(t, l);
     t->entries++;
     if (t->stop_at && t->entries == t->stop_at) return 1;

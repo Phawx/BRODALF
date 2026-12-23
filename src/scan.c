@@ -2897,9 +2897,24 @@ static int is_sheet_leftover(scan_ctx *c, const char *rel)
     return is;
 }
 
+/* Can a file of this name be the one key is of (more: or one whose name goes
+ * on after that)? Tells nearly every file apart without its whole path being
+ * made a key. */
+static int name_like(const char *name, const char *key, int more)
+{
+    const char *k = bd_rel_basename(key);
+    if (has_high(name) || has_high(k)) return 1;
+    for (; *k; k++, name++)
+        if (lower_c((unsigned char)*k) != lower_c((unsigned char)*name)) return 0;
+    return more || !*name;
+}
+
 static int is_own_file(const scan_ctx *c, const char *rel)
 {
-    if (!c->n_own_keys && !c->kept_key) return 0;
+    const char *name = bd_rel_basename(rel);
+    int may = c->kept_key && name_like(name, c->kept_key, 1);
+    for (int i = 0; i < c->n_own_keys && !may; i++) may = name_like(name, c->own_keys[i], 0);
+    if (!may) return 0;
     char *full = bd_path_join(c->root, rel);
     char *k = full ? root_key(full) : NULL;
     int own = 0;

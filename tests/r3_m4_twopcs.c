@@ -411,7 +411,7 @@ static void two_pcs(int s, int rounds)
                 bd_list_behind(cat, 0, older_cb, &was_older);
                 REQUIRE_OK(bd_scan(cat, &ss, keep, NULL), cat);
                 if (ss.roots_missing) scan(cat, &ss);
-                else if (ss.files_changed + ss.files_deleted > b.lost || ss.files_new || ss.files_moved)
+                else if (ss.files_changed + ss.files_deleted + ss.files_moved > b.lost || ss.files_new)
                     FAIL("the scan after it: %lld changed, %lld new, %lld deleted, %lld moved", (long long)ss.files_changed, (long long)ss.files_new, (long long)ss.files_deleted, (long long)ss.files_moved);
                 bd_behind b2;
                 REQUIRE_OK(bd_behind_get(cat, 0, &b2), cat);

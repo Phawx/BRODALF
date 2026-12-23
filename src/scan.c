@@ -999,7 +999,17 @@ void bd_node_renamed(bd_catalog *cat, int64_t node_id, int64_t source_id, const 
         if (fold) sqlite3_bind_text(q, 4, fold, -1, SQLITE_STATIC);
         sqlite3_bind_int64(q, 5, parent);
         sqlite3_step(q);
+        int put = sqlite3_changes(cat->db) > 0;
         sqlite3_finalize(q);
+        /* Another file had that name once and has its row there: the next
+         * scan finds that one back, and this one is gone by no one's doing. */
+        if (!put && sqlite3_prepare_v2(cat->db, "UPDATE nodes SET deleted=1, deleted_ack=1 WHERE id=?1 AND EXISTS(SELECT 1 FROM nodes o WHERE o.source_id=?2 AND o.rel_path=?3 AND o.id<>?1)", -1, &q, NULL) == SQLITE_OK) {
+            sqlite3_bind_int64(q, 1, node_id);
+            sqlite3_bind_int64(q, 2, source_id);
+            sqlite3_bind_text(q, 3, rel, -1, SQLITE_STATIC);
+            sqlite3_step(q);
+            sqlite3_finalize(q);
+        }
     }
     free(fold);
     free(dir);

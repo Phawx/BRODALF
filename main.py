@@ -1,27 +1,49 @@
 from lab import *
 import shutil, traceback
-def run(*a, env=None, timeout=900):
+BASE="cbd74d2a4c0af35ab8fd64068a4830ff1ff262d7"
+def run(*a, env=None, timeout=900, only=None):
     r=subprocess.run([str(x) for x in a],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=timeout,env={**os.environ,**(env or {})})
     o=r.stdout.decode("utf8","replace").rstrip()
-    print("$",*[str(x) for x in a],env or ""); print(o,f"[exit {r.returncode}]\n",flush=True); return r.returncode,o
-print(ps("(Get-MpComputerStatus).RealTimeProtectionEnabled; (Get-CimInstance Win32_Processor).Name; Get-PhysicalDisk | ft FriendlyName,BusType,MediaType"))
-subprocess.run(["cmake","-S","src-app","-B","b2","-DBRODALF_BUILD_TESTS=ON"],stdout=subprocess.DEVNULL)
-r=subprocess.run(["cmake","--build","b2","--config","RelWithDebInfo","--parallel","--target","bench_copy"],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True); print(r.stdout[-1500:])
-B=str(HERE/"b2"/"RelWithDebInfo"/"bench_copy.exe")
+    if only: o="\n".join(l for l in o.splitlines() if any(x in l for x in only))
+    print("$",*[str(x) for x in a[1:]],env or ""); print(o,f"[exit {r.returncode}]\n",flush=True); return r.returncode,o
+def build(src,b):
+    subprocess.run(["cmake","-S",src,"-B",b,"-DBRODALF_BUILD_TESTS=ON"],stdout=subprocess.DEVNULL)
+    r=subprocess.run(["cmake","--build",b,"--config","Release","--parallel","--target","bench_copy"],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+    print("\n".join(l for l in r.stdout.splitlines() if "warning" in l or "error" in l)[-3000:])
+    return str(HERE/b/"Release"/"bench_copy.exe")
+subprocess.run(["git","init","-q","src-base"]); subprocess.run("git -C src-base fetch -q --depth 1 https://github.com/Phawx/brodalf "+BASE+" && git -C src-base checkout -q FETCH_HEAD",shell=True)
+NEW=build("src-app","b-new"); OLD=build("src-base","b-old")
 def t(f,*a):
     s=time.time()
     try: f(*a)
     except Exception: traceback.print_exc(file=sys.stdout)
-    print("---",f.__name__,round(time.time()-s,1),"s\n",flush=True)
-def fs_run(fs,n,avg,big):
-    w=Path("C:/bc")/fs; w.mkdir(parents=True,exist_ok=True)
-    d=Drive(fs,fs=fs,mb=6000)
-    run(B,"run",w/"src",d.root+"drv",w/"back",n,avg,big,env={"BRODALF_PROFILE":"1"})
-    if fs=="ntfs":
-        s=time.time(); subprocess.run(["robocopy",str(w/"src"),d.root+"robo","/E","/MT:16","/NFL","/NDL","/NP"],stdout=subprocess.DEVNULL); print("robocopy /MT:16 (not cold)",round(time.time()-s,2),"s",flush=True)
-        s=time.time(); subprocess.run(["robocopy",str(w/"src"),d.root+"robo1","/E","/NFL","/NDL","/NP"],stdout=subprocess.DEVNULL); print("robocopy (not cold)",round(time.time()-s,2),"s",flush=True)
-        run(B,"loop",w/"src",d.root+"loop1",1); run(B,"loop",w/"src",d.root+"loop8",8)
+    print("---",f.__name__,*a,round(time.time()-s,1),"s\n",flush=True)
+def filled(d,mb):
+    # the virtual disk's file grows as it is first written to: once, before anything is measured
+    b=os.urandom(1<<20)
+    with open(d.root+"fill","wb") as f:
+        for i in range(mb): f.write(b)
+    os.remove(d.root+"fill")
+def settle(fs):
+    d=Drive("S"+fs,fs=fs,mb=3000); filled(d,1500)
+    for r in range(2):
+        for th,g in ((1,4096),(2,4096),(4,4096),(1,256)):
+            run(NEW,"settle",d.root+f"s{r}{th}{g}",8192,8192,th,g)
+    d.delete()
+KEEP=("files/s","most","failed","copied","restored"," ok ")
+def ab(fs,n,avg,big,rounds=2,robo=False):
+    w=Path("C:/bc")/fs; shutil.rmtree(w,ignore_errors=True); w.mkdir(parents=True,exist_ok=True)
+    d=Drive("A"+fs,fs=fs,mb=5000); filled(d,2500)
+    src=w/"src"
+    for r in range(rounds):
+        for name,exe in (("old",OLD),("new",NEW)):
+            print("==",name); run(exe,"run",src,d.root+f"drv{name}{r}",w/f"back{name}{r}",n,avg,big,only=KEEP)
+            shutil.rmtree(d.root+f"drv{name}{r}"); shutil.rmtree(w/f"back{name}{r}")
+    if robo:
+        for th in (1,16):
+            s=time.time(); subprocess.run(["robocopy",str(src),d.root+f"robo{th}","/E",f"/MT:{th}","/NFL","/NDL","/NP"],stdout=subprocess.DEVNULL); print(f"robocopy /MT:{th}",round(time.time()-s,2),"s",flush=True)
+        run(NEW,"loop",src,d.root+"loop1",1)
     shutil.rmtree(w,ignore_errors=True); d.delete()
-def ways(fs):
-    d=Drive("W"+fs,fs=fs,mb=9000); run(B,"ways",d.root+"w",8192,8192); d.delete()
-t(ways,"ntfs"); t(fs_run,"ntfs",20000,8192,1024); t(fs_run,"exfat",5000,8192,512)
+t(settle,"ntfs"); t(ab,"ntfs",20000,8192,0,2,True); t(settle,"exfat"); t(ab,"exfat",10000,8192,0,1,True)
+print(ps("Set-MpPreference -DisableRealtimeMonitoring $false; Start-Sleep 5; (Get-MpComputerStatus).RealTimeProtectionEnabled"))
+t(settle,"ntfs"); t(ab,"ntfs",10000,8192,0,1,True)

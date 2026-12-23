@@ -198,20 +198,41 @@ bd_status bd_catalog_copy_readable(bd_catalog *cat, const char *path)
     return copy_status(cat, path, rc, &rep);
 }
 
+/* A packed copy unpacked beside the temp files, to ask it something. */
+typedef struct { char *tmp; bd_pf *pf; } look;
+
+static int look_open(const char *path, const uint8_t *key, look *l, bd_pf_report *rep)
+{
+    char dir[1024], id[37];
+    memset(l, 0, sizeof(*l));
+    memset(rep, 0, sizeof(*rep));
+    if (bd_temp_dir(dir, sizeof(dir)) != 0) {
+        snprintf(rep->text, sizeof(rep->text), "there is no temp folder");
+        return BD_PF_IO;
+    }
+    bd_uuid_v4(id);
+    l->tmp = bd_sprintf("%s%cbrodalf-look-%s.brodalf", dir, BD_SEP, id);
+    int rc = l->tmp ? bd_pf_unpack(path, key, l->tmp, rep) : BD_PF_NOMEM;
+    return rc == BD_PF_OK ? bd_pf_open(l->tmp, key, BD_PF_READ, &l->pf, rep) : rc;
+}
+
+static void look_close(look *l)
+{
+    if (l->pf) bd_pf_close(l->pf, NULL);
+    if (l->tmp) bd_remove(l->tmp);
+    free(l->tmp);
+}
+
 bd_status bd_catalog_copy_about(const char *path, char *roots, size_t cap, int *nroots, int64_t *files)
 {
     if (cap) roots[0] = '\0';
     if (nroots) *nroots = 0;
     if (files) *files = 0;
     if (bd_catalog_file_needs_passphrase(path)) return BD_ERR_PASSPHRASE;
-    char dir[1024], id[37];
-    if (bd_temp_dir(dir, sizeof(dir)) != 0) return BD_ERR_IO;
-    bd_uuid_v4(id);
-    char *tmp = bd_sprintf("%s%cbrodalf-look-%s.brodalf", dir, BD_SEP, id);
-    bd_pf *pf = NULL;
+    look l;
     bd_pf_report rep;
-    int rc = tmp ? bd_pf_unpack(path, NULL, tmp, &rep) : BD_PF_NOMEM;
-    if (rc == BD_PF_OK) rc = bd_pf_open(tmp, NULL, BD_PF_READ, &pf, &rep);
+    int rc = look_open(path, NULL, &l, &rep);
+    bd_pf *pf = l.pf;
     bd_status s = rc == BD_PF_OK ? BD_OK : rc == BD_PF_NOMEM ? BD_ERR_NOMEM : BD_ERR_FORMAT;
     sqlite3_stmt *q = NULL;
     size_t len = 0;
@@ -236,9 +257,46 @@ bd_status bd_catalog_copy_about(const char *path, char *roots, size_t cap, int *
         if (sqlite3_step(q) == SQLITE_ROW) *files = sqlite3_column_int64(q, 0);
         sqlite3_finalize(q);
     }
-    if (pf) bd_pf_close(pf, NULL);
-    if (tmp) bd_remove(tmp);
-    free(tmp);
+    look_close(&l);
+    return s;
+}
+
+bd_status bd_catalog_copy_lacks(bd_catalog *cat, const char *path, bd_copy_lacks *out)
+{
+    memset(out, 0, sizeof(*out));
+    look l;
+    bd_pf_report rep;
+    uint8_t key[32];
+    if (cat->have_key) memcpy(key, cat->key, sizeof(key));
+    int have = cat->have_key || (cat->pf && bd_pf_key(cat->pf, key));
+    int opened = look_open(path, have ? key : NULL, &l, &rep);
+    bd_wipe(key, sizeof(key));
+    bd_status s = copy_status(cat, path, opened, &rep);
+    sqlite3_stmt *q = NULL, *f = NULL;
+    int rc = SQLITE_ERROR;
+    if (s == BD_OK &&
+        sqlite3_prepare_v2(bd_pf_db(l.pf), "SELECT s.name, n.rel_path, v.hash FROM nodes n JOIN sources s ON s.id=n.source_id"
+                               " JOIN versions v ON v.id=n.current_version_id"
+                               " WHERE n.is_dir=0 AND n.deleted=0 AND EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.state='ok')",
+                           -1, &q, NULL) == SQLITE_OK &&
+        sqlite3_prepare_v2(cat->db, "SELECT EXISTS(SELECT 1 FROM versions v WHERE v.node_id=n.id AND v.hash=?3) FROM nodes n"
+                                    " WHERE n.source_id=(SELECT id FROM sources WHERE name=?1) AND n.rel_path=?2 AND n.is_dir=0",
+                           -1, &f, NULL) == SQLITE_OK)
+        while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
+            int known = 0, has = 0;
+            sqlite3_reset(f);
+            for (int i = 0; i < 3; i++) sqlite3_bind_value(f, i + 1, sqlite3_column_value(q, i));
+            while (sqlite3_step(f) == SQLITE_ROW) {
+                known = 1;
+                has |= sqlite3_column_int(f, 0);
+            }
+            if (!known) out->new_files++;
+            else if (!has) out->newer_files++;
+        }
+    if (s == BD_OK && rc != SQLITE_DONE) s = bd_fail(cat, BD_ERR_FORMAT, "the copy of the database cannot be read");
+    sqlite3_finalize(q);
+    sqlite3_finalize(f);
+    look_close(&l);
     return s;
 }
 

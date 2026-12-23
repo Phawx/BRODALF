@@ -110,7 +110,7 @@ Ada's big drive  [plugged in at <W>/Red]
   also holds:    0 deleted files, 2 older versions (2 bytes)
   last backup:   <today>: 13 copied
   last check:    never
-  database copy: revision 6, written <today>
+  database copy: revision 7, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   not read back: 13 copies written, not read back from the drive yet
@@ -157,7 +157,7 @@ $ status --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 6,
+  "catalog_revision": 7,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -187,7 +187,7 @@ Ada's big drive  [plugged in at <W>/Red]
   also holds:    0 deleted files, 2 older versions (2 bytes)
   last backup:   <today>: 13 copied
   last check:    never
-  database copy: revision 6, written <today>
+  database copy: revision 7, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   not read back: 13 copies written, not read back from the drive yet
@@ -229,7 +229,7 @@ $ status Ada's big drive --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 6,
+  "catalog_revision": 7,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -272,6 +272,8 @@ $ sets --json
   "files_not_read_yet": 0,
   "files_could_not_read": 0,
   "files_cloud_only": 0,
+  "files_older_here": 0,
+  "files_missing_here": 0,
   "folders_could_not_read": 0,
   "roots_not_found": 0,
   "roots_to_scan": 0,
@@ -297,6 +299,8 @@ $ sets --json
   "files_not_read_yet": 0,
   "files_could_not_read": 0,
   "files_cloud_only": 0,
+  "files_older_here": 0,
+  "files_missing_here": 0,
   "folders_could_not_read": 0,
   "roots_not_found": 0,
   "roots_to_scan": 0,
@@ -327,6 +331,8 @@ $ need --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -408,6 +414,8 @@ $ at-risk --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -421,6 +429,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -432,6 +441,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -443,6 +453,7 @@ $ at-risk --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -454,6 +465,7 @@ $ at-risk --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -465,6 +477,7 @@ $ at-risk --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -476,6 +489,7 @@ $ at-risk --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -487,6 +501,7 @@ $ at-risk --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -498,6 +513,7 @@ $ at-risk --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -509,6 +525,7 @@ $ at-risk --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -520,6 +537,7 @@ $ at-risk --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -531,6 +549,7 @@ $ at-risk --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -542,6 +561,7 @@ $ at-risk --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -553,6 +573,7 @@ $ at-risk --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -621,6 +642,8 @@ $ at-risk --all --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -634,6 +657,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -645,6 +669,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -656,6 +681,7 @@ $ at-risk --all --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -667,6 +693,7 @@ $ at-risk --all --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -678,6 +705,7 @@ $ at-risk --all --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -689,6 +717,7 @@ $ at-risk --all --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -700,6 +729,7 @@ $ at-risk --all --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -711,6 +741,7 @@ $ at-risk --all --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -722,6 +753,7 @@ $ at-risk --all --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -733,6 +765,7 @@ $ at-risk --all --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -744,6 +777,7 @@ $ at-risk --all --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -755,6 +789,7 @@ $ at-risk --all --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -766,6 +801,7 @@ $ at-risk --all --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -987,6 +1023,8 @@ $ pending --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -1191,6 +1229,8 @@ $ pending --all --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -1241,6 +1281,8 @@ $ pending Ada's big drive --all --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -1284,6 +1326,8 @@ $ preview Ada's big drive --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -1383,13 +1427,13 @@ $ largest
   1 copy in 1 place: Docs/--json (6 bytes)
   1 copy in 1 place: Docs/A.txt (5 bytes)
   1 copy in 1 place: Docs/end  (5 bytes)
-  1 copy in 1 place: Docs/café.txt (3 bytes)  [looks like another name here: its accents are separate characters]
   1 copy in 1 place: Docs/café.txt (3 bytes)  [looks like another name here: its accented letters are single characters]
+  1 copy in 1 place: Docs/café.txt (3 bytes)  [looks like another name here: its accents are separate characters]
   1 copy in 1 place: Docs/日本/猫.txt (3 bytes)
-  no copy: Docs/it's "quoted".txt (2 bytes), changed since its last backup
   no copy: Docs/two\nlines.txt (2 bytes), changed since its last backup
-  1 copy in 1 place: Docs/Straße/b.txt (1 byte)
+  no copy: Docs/it's "quoted".txt (2 bytes), changed since its last backup
   1 copy in 1 place: Docs/tab\there.txt (1 byte)
+  1 copy in 1 place: Docs/Straße/b.txt (1 byte)
 
 $ largest --json
 [exit 0]
@@ -1401,6 +1445,7 @@ $ largest --json
   "copies": 1,
   "places": 1,
   "changed_since_backup": false,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1412,6 +1457,7 @@ $ largest --json
   "copies": 1,
   "places": 1,
   "changed_since_backup": false,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1423,6 +1469,7 @@ $ largest --json
   "copies": 1,
   "places": 1,
   "changed_since_backup": false,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1434,6 +1481,7 @@ $ largest --json
   "copies": 1,
   "places": 1,
   "changed_since_backup": false,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1445,6 +1493,7 @@ $ largest --json
   "copies": 1,
   "places": 1,
   "changed_since_backup": false,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1456,17 +1505,7 @@ $ largest --json
   "copies": 1,
   "places": 1,
   "changed_since_backup": false,
-  "same_place": false,
-  "unknown_place": false,
-  "unread": ""
- },
- {
-  "root": "Docs",
-  "path": "café.txt",
-  "bytes": 3,
-  "copies": 1,
-  "places": 1,
-  "changed_since_backup": false,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1478,6 +1517,19 @@ $ largest --json
   "copies": 1,
   "places": 1,
   "changed_since_backup": false,
+  "backed_up_copies_gone": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Docs",
+  "path": "café.txt",
+  "bytes": 3,
+  "copies": 1,
+  "places": 1,
+  "changed_since_backup": false,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1489,17 +1541,7 @@ $ largest --json
   "copies": 1,
   "places": 1,
   "changed_since_backup": false,
-  "same_place": false,
-  "unknown_place": false,
-  "unread": ""
- },
- {
-  "root": "Docs",
-  "path": "it's \"quoted\".txt",
-  "bytes": 2,
-  "copies": 0,
-  "places": 0,
-  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1511,17 +1553,19 @@ $ largest --json
   "copies": 0,
   "places": 0,
   "changed_since_backup": true,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
  },
  {
   "root": "Docs",
-  "path": "Straße/b.txt",
-  "bytes": 1,
-  "copies": 1,
-  "places": 1,
-  "changed_since_backup": false,
+  "path": "it's \"quoted\".txt",
+  "bytes": 2,
+  "copies": 0,
+  "places": 0,
+  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1533,6 +1577,19 @@ $ largest --json
   "copies": 1,
   "places": 1,
   "changed_since_backup": false,
+  "backed_up_copies_gone": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Docs",
+  "path": "Straße/b.txt",
+  "bytes": 1,
+  "copies": 1,
+  "places": 1,
+  "changed_since_backup": false,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1555,6 +1612,7 @@ $ largest 3 --json
   "copies": 1,
   "places": 1,
   "changed_since_backup": false,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1566,6 +1624,7 @@ $ largest 3 --json
   "copies": 1,
   "places": 1,
   "changed_since_backup": false,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1577,6 +1636,7 @@ $ largest 3 --json
   "copies": 1,
   "places": 1,
   "changed_since_backup": false,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1588,8 +1648,8 @@ $ old-versions
 Every change to a file adds a whole copy of it to your drives, and BRODALF never removes one.
 These files' older versions take the most space, most first (the space they use is on all
 your drives together):
-  Docs/it's "quoted".txt: 1 older version uses 1 byte; size now 2 bytes
   Docs/two\nlines.txt: 1 older version uses 1 byte; size now 2 bytes
+  Docs/it's "quoted".txt: 1 older version uses 1 byte; size now 2 bytes
 None of them takes much space: there is nothing to gain by leaving one out of the backups.
 
 $ old-versions --json
@@ -1597,14 +1657,14 @@ $ old-versions --json
 [
  {
   "root": "Docs",
-  "path": "it's \"quoted\".txt",
+  "path": "two\nlines.txt",
   "old_versions": 1,
   "old_bytes": 1,
   "bytes": 2
  },
  {
   "root": "Docs",
-  "path": "two\nlines.txt",
+  "path": "it's \"quoted\".txt",
   "old_versions": 1,
   "old_bytes": 1,
   "bytes": 2
@@ -2011,11 +2071,12 @@ $ restore-plan --json
   }
  ],
  "files": 13,
+ "files_gone_in_change": 0,
+ "files_came_in_change": 0,
  "files_no_copy": 0,
  "files_retired": 0,
  "files_no_good_copy": 0,
- "files_older_version": 2,
- "files_not_sure": 0
+ "files_older_version": 2
 }
 ! "Ada's big drive" is plugged in at <W>/Red
 
@@ -2043,11 +2104,12 @@ $ restore-plan --root Docs --json
   }
  ],
  "files": 13,
+ "files_gone_in_change": 0,
+ "files_came_in_change": 0,
  "files_no_copy": 0,
  "files_retired": 0,
  "files_no_good_copy": 0,
- "files_older_version": 2,
- "files_not_sure": 0
+ "files_older_version": 2
 }
 ! "Ada's big drive" is plugged in at <W>/Red
 
@@ -2064,26 +2126,28 @@ $ restore-plan --deleted --json
 {
  "drives": [],
  "files": 0,
+ "files_gone_in_change": 0,
+ "files_came_in_change": 0,
  "files_no_copy": 0,
  "files_retired": 0,
  "files_no_good_copy": 0,
  "files_older_version": 0,
- "files_not_sure": 0,
  "nothing_to_restore": "no file deleted from its folder is kept on your drives (deleted lists them)"
 }
 ! "Ada's big drive" is plugged in at <W>/Red
 
 $ restore-plan --before 2100-01-01
-[exit 0]
+[exit 2]
 plug these in, in this order:
   1. Ada's big drive: 13 files (49 bytes)  [connected]
-13 files to restore, 0 with no copy anywhere
+13 files to restore, 0 never backed up as they were then
 2 of them come back only as an older version (their newest contents were never backed up or read by
 a scan, have no good copy left, or are only on drives marked lost or broken)
+every other file comes back as the scan of <today> found it
 ! "Ada's big drive" is plugged in at <W>/Red
 
 $ restore-plan --before 2100-01-01 --json
-[exit 0]
+[exit 2]
 {
  "drives": [
   {
@@ -2101,9 +2165,9 @@ $ restore-plan --before 2100-01-01 --json
  "files_retired": 0,
  "files_no_good_copy": 0,
  "files_older_version": 2,
- "files_not_sure": 0,
- "not_sure": [],
- "deletions_known_since_ms": 0
+ "as_of_scan_ms": <now>,
+ "as_of_not_sure": false,
+ "no_copy": []
 }
 ! "Ada's big drive" is plugged in at <W>/Red
 

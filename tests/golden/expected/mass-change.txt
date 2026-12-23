@@ -197,7 +197,7 @@ Blue  [plugged in at <W>/Blue]
   also holds:    8 deleted files, 52 older versions (22 KB)
   last backup:   <today>: 66 copied
   last check:    never
-  database copy: revision 7, written <today>
+  database copy: revision 10, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   not read back: 66 copies written, not read back from the drive yet
@@ -209,7 +209,7 @@ Red  [plugged in at <W>/Red]
   also holds:    8 deleted files, 52 older versions (22 KB)
   last backup:   <today>: 66 copied
   last check:    never
-  database copy: revision 5, written <today>
+  database copy: revision 6, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   not read back: 66 copies written, not read back from the drive yet
@@ -256,7 +256,7 @@ $ status --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 7,
+  "catalog_revision": 10,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -308,7 +308,7 @@ $ status --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 5,
+  "catalog_revision": 6,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -338,7 +338,7 @@ Blue  [plugged in at <W>/Blue]
   also holds:    8 deleted files, 52 older versions (22 KB)
   last backup:   <today>: 66 copied
   last check:    never
-  database copy: revision 7, written <today>
+  database copy: revision 10, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   not read back: 66 copies written, not read back from the drive yet
@@ -380,7 +380,7 @@ $ status Blue --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 7,
+  "catalog_revision": 10,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -410,7 +410,7 @@ Red  [plugged in at <W>/Red]
   also holds:    8 deleted files, 52 older versions (22 KB)
   last backup:   <today>: 66 copied
   last check:    never
-  database copy: revision 5, written <today>
+  database copy: revision 6, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   not read back: 66 copies written, not read back from the drive yet
@@ -452,7 +452,7 @@ $ status Red --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 5,
+  "catalog_revision": 6,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -495,6 +495,8 @@ $ sets --json
   "files_not_read_yet": 0,
   "files_could_not_read": 0,
   "files_cloud_only": 0,
+  "files_older_here": 0,
+  "files_missing_here": 0,
   "folders_could_not_read": 0,
   "roots_not_found": 0,
   "roots_to_scan": 0,
@@ -520,6 +522,8 @@ $ sets --json
   "files_not_read_yet": 0,
   "files_could_not_read": 0,
   "files_cloud_only": 0,
+  "files_older_here": 0,
+  "files_missing_here": 0,
   "folders_could_not_read": 0,
   "roots_not_found": 0,
   "roots_to_scan": 0,
@@ -558,6 +562,8 @@ $ need --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -685,6 +691,8 @@ $ at-risk --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -699,6 +707,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -710,6 +719,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -721,6 +731,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -732,6 +743,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -743,6 +755,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -754,6 +767,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -765,6 +779,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -776,6 +791,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -787,6 +803,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -798,6 +815,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -809,6 +827,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -820,6 +839,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -831,6 +851,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -842,6 +863,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -853,6 +875,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -864,6 +887,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -875,6 +899,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -886,6 +911,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -897,6 +923,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -908,6 +935,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -919,6 +947,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -930,6 +959,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -941,6 +971,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -952,6 +983,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -963,6 +995,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -974,6 +1007,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -985,6 +1019,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -996,6 +1031,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1007,6 +1043,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1018,6 +1055,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1029,6 +1067,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1040,6 +1079,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1051,6 +1091,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1062,6 +1103,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1073,6 +1115,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1084,6 +1127,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1095,6 +1139,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1106,6 +1151,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1117,6 +1163,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1128,6 +1175,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1139,6 +1187,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1150,6 +1199,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1161,6 +1211,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1172,6 +1223,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1183,6 +1235,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1194,6 +1247,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1205,6 +1259,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1216,6 +1271,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1227,6 +1283,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1238,6 +1295,7 @@ $ at-risk --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1366,6 +1424,8 @@ $ at-risk --all --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -1380,6 +1440,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1391,6 +1452,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1402,6 +1464,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1413,6 +1476,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1424,6 +1488,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1435,6 +1500,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1446,6 +1512,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1457,6 +1524,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1468,6 +1536,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1479,6 +1548,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1490,6 +1560,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1501,6 +1572,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1512,6 +1584,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1523,6 +1596,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1534,6 +1608,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1545,6 +1620,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1556,6 +1632,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1567,6 +1644,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1578,6 +1656,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1589,6 +1668,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1600,6 +1680,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1611,6 +1692,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1622,6 +1704,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1633,6 +1716,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1644,6 +1728,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1655,6 +1740,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1666,6 +1752,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1677,6 +1764,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1688,6 +1776,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1699,6 +1788,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1710,6 +1800,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1721,6 +1812,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1732,6 +1824,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1743,6 +1836,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1754,6 +1848,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1765,6 +1860,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1776,6 +1872,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1787,6 +1884,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1798,6 +1896,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1809,6 +1908,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1820,6 +1920,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1831,6 +1932,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1842,6 +1944,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1853,6 +1956,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1864,6 +1968,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1875,6 +1980,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1886,6 +1992,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1897,6 +2004,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1908,6 +2016,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1919,6 +2028,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1930,6 +2040,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -1941,6 +2052,7 @@ $ at-risk --all --json
    "copies": 0,
    "places": 0,
    "changed_since_backup": true,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -2695,6 +2807,8 @@ $ pending --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -3445,6 +3559,8 @@ $ pending --all --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -4200,6 +4316,8 @@ $ pending Blue --all --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -4958,6 +5076,8 @@ $ pending Red --all --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -5008,6 +5128,8 @@ $ preview Blue --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -5063,6 +5185,8 @@ $ preview Red --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -7378,158 +7502,38 @@ $ deleted --new --json
 
 $ largest
 [exit 0]
-  no copy: Photos/2010/p010.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2010/p015.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2010/p020.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2010/p025.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2010/p030.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2010/p035.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2010/p045.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2010/p050.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2010/p055.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2011/p041.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2011/p031.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2011/p046.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2011/p036.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2011/p026.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2011/p051.jpg (520 bytes), changed since its last backup
   no copy: Photos/2011/p011.jpg (520 bytes), changed since its last backup
   no copy: Photos/2011/p021.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2011/p026.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2011/p031.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2011/p036.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2011/p041.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2011/p046.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2011/p051.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2013/p018.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2013/p013.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2013/p053.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2013/p043.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2013/p058.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2013/p028.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2013/p038.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2013/p033.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2013/p023.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2012/p047.jpg (520 bytes), changed since its last backup
   no copy: Photos/2012/p012.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2012/p017.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2012/p022.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2012/p037.jpg (520 bytes), changed since its last backup
 
 $ largest --json
 [exit 0]
 [
  {
   "root": "Photos",
-  "path": "2010/p010.jpg",
+  "path": "2011/p041.jpg",
   "bytes": 520,
   "copies": 0,
   "places": 0,
   "changed_since_backup": true,
-  "same_place": false,
-  "unknown_place": false,
-  "unread": ""
- },
- {
-  "root": "Photos",
-  "path": "2010/p015.jpg",
-  "bytes": 520,
-  "copies": 0,
-  "places": 0,
-  "changed_since_backup": true,
-  "same_place": false,
-  "unknown_place": false,
-  "unread": ""
- },
- {
-  "root": "Photos",
-  "path": "2010/p020.jpg",
-  "bytes": 520,
-  "copies": 0,
-  "places": 0,
-  "changed_since_backup": true,
-  "same_place": false,
-  "unknown_place": false,
-  "unread": ""
- },
- {
-  "root": "Photos",
-  "path": "2010/p025.jpg",
-  "bytes": 520,
-  "copies": 0,
-  "places": 0,
-  "changed_since_backup": true,
-  "same_place": false,
-  "unknown_place": false,
-  "unread": ""
- },
- {
-  "root": "Photos",
-  "path": "2010/p030.jpg",
-  "bytes": 520,
-  "copies": 0,
-  "places": 0,
-  "changed_since_backup": true,
-  "same_place": false,
-  "unknown_place": false,
-  "unread": ""
- },
- {
-  "root": "Photos",
-  "path": "2010/p035.jpg",
-  "bytes": 520,
-  "copies": 0,
-  "places": 0,
-  "changed_since_backup": true,
-  "same_place": false,
-  "unknown_place": false,
-  "unread": ""
- },
- {
-  "root": "Photos",
-  "path": "2010/p045.jpg",
-  "bytes": 520,
-  "copies": 0,
-  "places": 0,
-  "changed_since_backup": true,
-  "same_place": false,
-  "unknown_place": false,
-  "unread": ""
- },
- {
-  "root": "Photos",
-  "path": "2010/p050.jpg",
-  "bytes": 520,
-  "copies": 0,
-  "places": 0,
-  "changed_since_backup": true,
-  "same_place": false,
-  "unknown_place": false,
-  "unread": ""
- },
- {
-  "root": "Photos",
-  "path": "2010/p055.jpg",
-  "bytes": 520,
-  "copies": 0,
-  "places": 0,
-  "changed_since_backup": true,
-  "same_place": false,
-  "unknown_place": false,
-  "unread": ""
- },
- {
-  "root": "Photos",
-  "path": "2011/p011.jpg",
-  "bytes": 520,
-  "copies": 0,
-  "places": 0,
-  "changed_since_backup": true,
-  "same_place": false,
-  "unknown_place": false,
-  "unread": ""
- },
- {
-  "root": "Photos",
-  "path": "2011/p021.jpg",
-  "bytes": 520,
-  "copies": 0,
-  "places": 0,
-  "changed_since_backup": true,
-  "same_place": false,
-  "unknown_place": false,
-  "unread": ""
- },
- {
-  "root": "Photos",
-  "path": "2011/p026.jpg",
-  "bytes": 520,
-  "copies": 0,
-  "places": 0,
-  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -7541,28 +7545,7 @@ $ largest --json
   "copies": 0,
   "places": 0,
   "changed_since_backup": true,
-  "same_place": false,
-  "unknown_place": false,
-  "unread": ""
- },
- {
-  "root": "Photos",
-  "path": "2011/p036.jpg",
-  "bytes": 520,
-  "copies": 0,
-  "places": 0,
-  "changed_since_backup": true,
-  "same_place": false,
-  "unknown_place": false,
-  "unread": ""
- },
- {
-  "root": "Photos",
-  "path": "2011/p041.jpg",
-  "bytes": 520,
-  "copies": 0,
-  "places": 0,
-  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -7574,6 +7557,31 @@ $ largest --json
   "copies": 0,
   "places": 0,
   "changed_since_backup": true,
+  "backed_up_copies_gone": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2011/p036.jpg",
+  "bytes": 520,
+  "copies": 0,
+  "places": 0,
+  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2011/p026.jpg",
+  "bytes": 520,
+  "copies": 0,
+  "places": 0,
+  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -7585,6 +7593,151 @@ $ largest --json
   "copies": 0,
   "places": 0,
   "changed_since_backup": true,
+  "backed_up_copies_gone": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2011/p011.jpg",
+  "bytes": 520,
+  "copies": 0,
+  "places": 0,
+  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2011/p021.jpg",
+  "bytes": 520,
+  "copies": 0,
+  "places": 0,
+  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2013/p018.jpg",
+  "bytes": 520,
+  "copies": 0,
+  "places": 0,
+  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2013/p013.jpg",
+  "bytes": 520,
+  "copies": 0,
+  "places": 0,
+  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2013/p053.jpg",
+  "bytes": 520,
+  "copies": 0,
+  "places": 0,
+  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2013/p043.jpg",
+  "bytes": 520,
+  "copies": 0,
+  "places": 0,
+  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2013/p058.jpg",
+  "bytes": 520,
+  "copies": 0,
+  "places": 0,
+  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2013/p028.jpg",
+  "bytes": 520,
+  "copies": 0,
+  "places": 0,
+  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2013/p038.jpg",
+  "bytes": 520,
+  "copies": 0,
+  "places": 0,
+  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2013/p033.jpg",
+  "bytes": 520,
+  "copies": 0,
+  "places": 0,
+  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2013/p023.jpg",
+  "bytes": 520,
+  "copies": 0,
+  "places": 0,
+  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2012/p047.jpg",
+  "bytes": 520,
+  "copies": 0,
+  "places": 0,
+  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -7596,28 +7749,19 @@ $ largest --json
   "copies": 0,
   "places": 0,
   "changed_since_backup": true,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
  },
  {
   "root": "Photos",
-  "path": "2012/p017.jpg",
+  "path": "2012/p037.jpg",
   "bytes": 520,
   "copies": 0,
   "places": 0,
   "changed_since_backup": true,
-  "same_place": false,
-  "unknown_place": false,
-  "unread": ""
- },
- {
-  "root": "Photos",
-  "path": "2012/p022.jpg",
-  "bytes": 520,
-  "copies": 0,
-  "places": 0,
-  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -7626,42 +7770,45 @@ $ largest --json
 
 $ largest 3
 [exit 0]
-  no copy: Photos/2010/p010.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2010/p015.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2010/p020.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2011/p041.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2011/p031.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2011/p046.jpg (520 bytes), changed since its last backup
 
 $ largest 3 --json
 [exit 0]
 [
  {
   "root": "Photos",
-  "path": "2010/p010.jpg",
+  "path": "2011/p041.jpg",
   "bytes": 520,
   "copies": 0,
   "places": 0,
   "changed_since_backup": true,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
  },
  {
   "root": "Photos",
-  "path": "2010/p015.jpg",
+  "path": "2011/p031.jpg",
   "bytes": 520,
   "copies": 0,
   "places": 0,
   "changed_since_backup": true,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
  },
  {
   "root": "Photos",
-  "path": "2010/p020.jpg",
+  "path": "2011/p046.jpg",
   "bytes": 520,
   "copies": 0,
   "places": 0,
   "changed_since_backup": true,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -7673,26 +7820,26 @@ $ old-versions
 Every change to a file adds a whole copy of it to your drives, and BRODALF never removes one.
 These files' older versions take the most space, most first (the space they use is on all
 your drives together):
-  Photos/2010/p010.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2010/p015.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2010/p020.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2010/p025.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2010/p030.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2010/p035.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2010/p045.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2010/p050.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2010/p055.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2011/p041.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2011/p031.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2011/p046.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2011/p036.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2011/p026.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2011/p051.jpg: 1 older version uses 880 bytes; size now 520 bytes
   Photos/2011/p011.jpg: 1 older version uses 880 bytes; size now 520 bytes
   Photos/2011/p021.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2011/p026.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2011/p031.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2011/p036.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2011/p041.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2011/p046.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2011/p051.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2013/p018.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2013/p013.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2013/p053.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2013/p043.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2013/p058.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2013/p028.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2013/p038.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2013/p033.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2013/p023.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2012/p047.jpg: 1 older version uses 880 bytes; size now 520 bytes
   Photos/2012/p012.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2012/p017.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2012/p022.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2012/p037.jpg: 1 older version uses 880 bytes; size now 520 bytes
 None of them takes much space: there is nothing to gain by leaving one out of the backups.
 
 $ old-versions --json
@@ -7700,63 +7847,42 @@ $ old-versions --json
 [
  {
   "root": "Photos",
-  "path": "2010/p010.jpg",
+  "path": "2011/p041.jpg",
   "old_versions": 1,
   "old_bytes": 880,
   "bytes": 520
  },
  {
   "root": "Photos",
-  "path": "2010/p015.jpg",
+  "path": "2011/p031.jpg",
   "old_versions": 1,
   "old_bytes": 880,
   "bytes": 520
  },
  {
   "root": "Photos",
-  "path": "2010/p020.jpg",
+  "path": "2011/p046.jpg",
   "old_versions": 1,
   "old_bytes": 880,
   "bytes": 520
  },
  {
   "root": "Photos",
-  "path": "2010/p025.jpg",
+  "path": "2011/p036.jpg",
   "old_versions": 1,
   "old_bytes": 880,
   "bytes": 520
  },
  {
   "root": "Photos",
-  "path": "2010/p030.jpg",
+  "path": "2011/p026.jpg",
   "old_versions": 1,
   "old_bytes": 880,
   "bytes": 520
  },
  {
   "root": "Photos",
-  "path": "2010/p035.jpg",
-  "old_versions": 1,
-  "old_bytes": 880,
-  "bytes": 520
- },
- {
-  "root": "Photos",
-  "path": "2010/p045.jpg",
-  "old_versions": 1,
-  "old_bytes": 880,
-  "bytes": 520
- },
- {
-  "root": "Photos",
-  "path": "2010/p050.jpg",
-  "old_versions": 1,
-  "old_bytes": 880,
-  "bytes": 520
- },
- {
-  "root": "Photos",
-  "path": "2010/p055.jpg",
+  "path": "2011/p051.jpg",
   "old_versions": 1,
   "old_bytes": 880,
   "bytes": 520
@@ -7777,42 +7903,70 @@ $ old-versions --json
  },
  {
   "root": "Photos",
-  "path": "2011/p026.jpg",
+  "path": "2013/p018.jpg",
   "old_versions": 1,
   "old_bytes": 880,
   "bytes": 520
  },
  {
   "root": "Photos",
-  "path": "2011/p031.jpg",
+  "path": "2013/p013.jpg",
   "old_versions": 1,
   "old_bytes": 880,
   "bytes": 520
  },
  {
   "root": "Photos",
-  "path": "2011/p036.jpg",
+  "path": "2013/p053.jpg",
   "old_versions": 1,
   "old_bytes": 880,
   "bytes": 520
  },
  {
   "root": "Photos",
-  "path": "2011/p041.jpg",
+  "path": "2013/p043.jpg",
   "old_versions": 1,
   "old_bytes": 880,
   "bytes": 520
  },
  {
   "root": "Photos",
-  "path": "2011/p046.jpg",
+  "path": "2013/p058.jpg",
   "old_versions": 1,
   "old_bytes": 880,
   "bytes": 520
  },
  {
   "root": "Photos",
-  "path": "2011/p051.jpg",
+  "path": "2013/p028.jpg",
+  "old_versions": 1,
+  "old_bytes": 880,
+  "bytes": 520
+ },
+ {
+  "root": "Photos",
+  "path": "2013/p038.jpg",
+  "old_versions": 1,
+  "old_bytes": 880,
+  "bytes": 520
+ },
+ {
+  "root": "Photos",
+  "path": "2013/p033.jpg",
+  "old_versions": 1,
+  "old_bytes": 880,
+  "bytes": 520
+ },
+ {
+  "root": "Photos",
+  "path": "2013/p023.jpg",
+  "old_versions": 1,
+  "old_bytes": 880,
+  "bytes": 520
+ },
+ {
+  "root": "Photos",
+  "path": "2012/p047.jpg",
   "old_versions": 1,
   "old_bytes": 880,
   "bytes": 520
@@ -7826,14 +7980,7 @@ $ old-versions --json
  },
  {
   "root": "Photos",
-  "path": "2012/p017.jpg",
-  "old_versions": 1,
-  "old_bytes": 880,
-  "bytes": 520
- },
- {
-  "root": "Photos",
-  "path": "2012/p022.jpg",
+  "path": "2012/p037.jpg",
   "old_versions": 1,
   "old_bytes": 880,
   "bytes": 520
@@ -8690,7 +8837,11 @@ $ tree --json
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
 $ restore-plan
-[exit 0]
+[exit 2]
+8 files are gone from their folders since the last backup, in a change of many files at once: that is what
+ransomware encrypting files looks like. Your drives hold them. A restore of the folders as they are
+now leaves them out: get them back as they were with
+  brodalf-cli restore <W>/my.brodalf <folder to restore to> --changed
 plug these in, in this order:
   1. Red: 58 files (23 KB)  [connected]
 58 files to restore, 0 with no copy anywhere
@@ -8699,7 +8850,7 @@ a scan, have no good copy left, or are only on drives marked lost or broken)
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
 $ restore-plan --json
-[exit 0]
+[exit 2]
 {
  "drives": [
   {
@@ -8713,11 +8864,12 @@ $ restore-plan --json
   }
  ],
  "files": 58,
+ "files_gone_in_change": 8,
+ "files_came_in_change": 0,
  "files_no_copy": 0,
  "files_retired": 0,
  "files_no_good_copy": 0,
- "files_older_version": 52,
- "files_not_sure": 0
+ "files_older_version": 52
 }
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
@@ -8743,11 +8895,12 @@ $ restore-plan --root Docs --json
   }
  ],
  "files": 6,
+ "files_gone_in_change": 0,
+ "files_came_in_change": 0,
  "files_no_copy": 0,
  "files_retired": 0,
  "files_no_good_copy": 0,
- "files_older_version": 0,
- "files_not_sure": 0
+ "files_older_version": 0
 }
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
@@ -8773,25 +8926,27 @@ $ restore-plan --deleted --json
   }
  ],
  "files": 8,
+ "files_gone_in_change": 8,
+ "files_came_in_change": 0,
  "files_no_copy": 0,
  "files_retired": 0,
  "files_no_good_copy": 0,
- "files_older_version": 0,
- "files_not_sure": 0
+ "files_older_version": 0
 }
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
 $ restore-plan --before 2100-01-01
-[exit 0]
+[exit 2]
 plug these in, in this order:
   1. Red: 58 files (23 KB)  [connected]
-58 files to restore, 0 with no copy anywhere
+58 files to restore, 0 never backed up as they were then
 52 of them come back only as an older version (their newest contents were never backed up or read by
 a scan, have no good copy left, or are only on drives marked lost or broken)
+every other file comes back as the scan of <today> found it
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
 $ restore-plan --before 2100-01-01 --json
-[exit 0]
+[exit 2]
 {
  "drives": [
   {
@@ -8809,9 +8964,9 @@ $ restore-plan --before 2100-01-01 --json
  "files_retired": 0,
  "files_no_good_copy": 0,
  "files_older_version": 52,
- "files_not_sure": 0,
- "not_sure": [],
- "deletions_known_since_ms": 0
+ "as_of_scan_ms": <now>,
+ "as_of_not_sure": false,
+ "no_copy": []
 }
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
@@ -8990,11 +9145,12 @@ $ restore-plan --changed --json
   }
  ],
  "files": 60,
+ "files_gone_in_change": 8,
+ "files_came_in_change": 0,
  "files_no_copy": 0,
  "files_retired": 0,
  "files_no_good_copy": 0,
- "files_older_version": 0,
- "files_not_sure": 0
+ "files_older_version": 0
 }
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 

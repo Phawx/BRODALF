@@ -13,7 +13,8 @@ that is plugged in right now.
 
 On the drives, copies are plain files and folders you can open in Explorer.
 BRODALF never overwrites or deletes anything it wrote to a drive, and it
-writes nothing on your own files or folders. The only thing it moves there
+writes nothing on your own files or folders but what you have it restore
+there. The only thing it moves there
 is a copy a check found damaged: the next backup to that drive sets it
 aside, whole, under `.versions` and writes the good copy in its place (see
 Checking a drive).
@@ -599,9 +600,9 @@ it; one that is there already is never written over. A copy that cannot
 be written does not fail the backup; BRODALF's log says so.
 
 If many of the files whose copies on that drive were up to date have
-changed since the last backup, and no drive holds their new contents yet,
-or are gone from their folder, BRODALF stops and asks first (edits already backed up to another drive do not count, so
-a drive kept away from home does not trip it when it comes back), since that is what
+changed and no backup has copied their new contents yet,
+or are gone from their folder, BRODALF stops and asks first (an edit some drive has taken in does not count, so
+a drive kept away from home does not trip it when it comes back, nor do copies lost with a drive), since that is what
 ransomware encrypting your files looks like. **Show the changed files**
 lists each one with what happened to it and when, and the files an
 earlier, smaller burst rewrote in the week before (too few to warn about
@@ -1140,6 +1141,29 @@ on is full or read-only: it then says that what it notes is not kept.
 **Restore deleted files** brings back deleted files as they were
 last seen, and right-clicking a version restores just that one.
 
+After many files changed at once, as when ransomware renamed what it
+encrypted, the files that are gone are not in a restore of what is in the
+folders now. Restore says so first, and **Restore the changed files as they
+were...** on the **Restore** tab brings all of them back.
+
+On the command line `restore --before` gives every file as the last scan or
+backup before a date found it: under the name it had then, with its contents
+and date then, files deleted since included. What no backup ever copied as
+it was then is named. If the PC's clock was wrong around that date, it says
+so.
+
+**On a new PC** you may have only an older drive at hand, restore from it,
+and get to the newer drive later. When BRODALF then recovers the database
+from the newer drive (it asks, and says how many files the open database
+does not know the last backup of), it finds which files on the PC are older
+than their last backup or missing. It does not take them as changed or
+deleted, backs none of them up, and the top of the window says that they are
+**not brought up to date yet**. **Bring them up to date...** (`catch-up`)
+puts the last versions in their folders from the drives plugged in. An older
+file is taken away only when a drive holds a good copy of it. If they are
+right as they are, say so there (`catch-up --keep`). The same goes for a
+backup root you point at another folder.
+
 When the disk you restore to is unplugged partway, the restore stops and
 says so; plug it in again and press **Continue the restore**.
 
@@ -1305,6 +1329,7 @@ brodalf-cli deleted-ack family.brodalf --all          # keep tracking them
 brodalf-cli scan    family.brodalf --bitrot           # find files damaged on this PC
 brodalf-cli skip    family.brodalf --root Pictures --add "Exports/"   # leave a folder out of one root
 brodalf-cli root-move family.brodalf Pictures "D:\Pictures"           # the root is somewhere else now
+brodalf-cli catch-up family.brodalf                   # after a recovery: files here that are older than their last backup
 brodalf-cli restore-plan family.brodalf --root Pictures --dest D:\restored   # which drives, in which order
 brodalf-cli restore family.brodalf D:\restored --deleted --drive E:\    # deleted files, as last seen
 brodalf-cli option  family.brodalf reserve_mb 1024    # keep 1 GB free on every drive
@@ -1329,7 +1354,7 @@ brodalf-cli backup  family.brodalf "Blue WD 4TB" --scan   # scan first, then bac
 brodalf-cli restore family.brodalf D:\restored --path "Pictures/2024"   # one folder, as search prints it
 brodalf-cli backup  family.brodalf E:\ --accept-changes   # back up even when many files changed at once
 brodalf-cli restore family.brodalf D:\restored --changed  # only the files changed at once, as they were before
-brodalf-cli restore family.brodalf D:\restored --before "2026-12-01 14:30"   # every file as it was then (one that went back to earlier contents since, and is not sure, is named)
+brodalf-cli restore family.brodalf D:\restored --before "2026-12-01 14:30"   # every file as the last scan before then found it, under the name it had
 brodalf-cli wait    family.brodalf Pictures on        # a root on a network share or USB disk waits for it, until "off"
 brodalf-cli add     family.brodalf "C:\Users\me" --take-in   # the roots inside it become part of it
 brodalf-cli restore family.brodalf D:\restored --keep-both --drive E:\   # keep both when a file is there

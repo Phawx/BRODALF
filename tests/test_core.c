@@ -1400,7 +1400,7 @@ static void test_cancel(void)
  * is; files gone are still found gone, and keep when they were last seen. */
 static int64_t rq_rows(bd_catalog *cat, const char *fmt, int64_t a)
 {
-    char sql[256];
+    char sql[1024];
     snprintf(sql, sizeof(sql), fmt, (long long)a);
     return count_rows(cat, sql);
 }
@@ -1452,13 +1452,13 @@ static void test_rescan_quiet(void)
     int64_t third = count_rows(cat, "SELECT last_scan_ms FROM sources");
     CHECK(third > second);
     CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted=1") == 1);
-    CHECK(rq_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted=1 AND rel_path='sub/f01.txt' AND last_seen_ms=%lld", second) == 1);
+    CHECK(rq_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted=1 AND rel_path='sub/f01.txt' AND " BD_SQL_LAST_SEEN("nodes") "=%lld", second) == 1);
     CHECK(rq_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted=0 AND last_seen_ms=%lld", first) == nodes - 1);
 
     /* Back again: found, with this scan's time. */
     write_file(at("rq/Src/sub/f01.txt"), "rq/Src/sub/f01.txt");
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
-    int64_t fourth = count_rows(cat, "SELECT last_scan_ms FROM sources");
+    int64_t fourth = count_rows(cat, "SELECT scan_mark FROM sources"); /* its time, or later when a scan had that */
     CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted<>0") == 0);
     CHECK(rq_rows(cat, "SELECT COUNT(*) FROM nodes WHERE rel_path='sub/f01.txt' AND last_seen_ms=%lld", fourth) == 1);
 
@@ -1469,7 +1469,7 @@ static void test_rescan_quiet(void)
     }
     CHECK(bd_rmdir_empty(at("rq/Src/top")) == 0);
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
-    CHECK(rq_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted=1 AND last_seen_ms=%lld", fourth) == 11);
+    CHECK(rq_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted=1 AND " BD_SQL_LAST_SEEN("nodes") "=%lld", fourth) == 11);
     int64_t fifth = count_rows(cat, "SELECT last_scan_ms FROM sources");
 
     /* Stopped part way, then gone: the stopped scan marks nothing deleted
@@ -1490,7 +1490,7 @@ static void test_rescan_quiet(void)
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted=1") == 12);
     CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted=0 AND is_dir=0") == 19);
-    CHECK(rq_rows(cat, "SELECT COUNT(*) FROM nodes WHERE rel_path='sub/f29.txt' AND deleted=1 AND last_seen_ms=%lld", fifth) == 1);
+    CHECK(rq_rows(cat, "SELECT COUNT(*) FROM nodes WHERE rel_path='sub/f29.txt' AND deleted=1 AND " BD_SQL_LAST_SEEN("nodes") "=%lld", fifth) == 1);
     bd_catalog_close(cat);
 }
 
@@ -3655,7 +3655,9 @@ static void test_unsafe_paths(void)
 
     /* What a doctored catalog could say: a file whose path climbs out of
      * the restore folder, and a copy recorded outside its drive folder. */
+    bd_edit_begin(cat);
     CHECK(bd_exec(cat, "UPDATE nodes SET rel_path='../escape.txt' WHERE name='a.txt'") == 0);
+    bd_edit_end(cat);
     CHECK(bd_exec(cat, "UPDATE copies SET path_on_media='../../../c.brodalf' WHERE path_on_media='Src/b.txt'") == 0);
     log_keep lk;
     memset(&lk, 0, sizeof(lk));

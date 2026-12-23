@@ -777,6 +777,20 @@ int bd_remove(const char *path)
     return ok ? 0 : -1;
 }
 
+int bd_remove_read_only(const char *path)
+{
+    wchar_t *w = to_wide(path);
+    if (!w) return -1;
+    DWORD attrs = GetFileAttributesW(w);
+    int ro = attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_READONLY) && !(attrs & FILE_ATTRIBUTE_DIRECTORY);
+    if (ro) SetFileAttributesW(w, attrs & ~(DWORD)FILE_ATTRIBUTE_READONLY);
+    int rc = bd_remove(path), e = errno;
+    if (rc && ro) SetFileAttributesW(w, attrs);
+    free(w);
+    errno = e;
+    return rc;
+}
+
 int bd_rmdir_empty(const char *path)
 {
     wchar_t *w = to_wide(path);
@@ -3175,7 +3189,7 @@ int64_t bd_now_ms(void)
 {
     FILETIME ft;
     GetSystemTimeAsFileTime(&ft);
-    return filetime_to_ns(ft) / 1000000;
+    return filetime_to_ns(ft) / 1000000 + bd_test_clock_ms;
 }
 
 int bd_temp_dir(char *out, size_t out_len)

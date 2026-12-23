@@ -186,6 +186,11 @@ if(OUT MATCHES "waits for its disk")
 endif()
 file(RENAME "${WORK}/disk/src" "${WORK}/src")
 run(0 "the root back where it was" root-move "${cat}" src "${WORK}/src")
+# What a folder holds that a root was pointed at is compared with the
+# database first: it may be older than what is backed up.
+run(2 "a backup before that scan" backup "${cat}" "${WORK}/E")
+expect_text("a backup before that scan" "scan it first")
+run(0 "scan with the root back where it was" scan "${cat}")
 
 # ---- Many files changed at once --------------------------------------------
 set(mc "${WORK}/mc.brodalf")

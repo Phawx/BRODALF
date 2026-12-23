@@ -56,7 +56,7 @@ static bd_status mark_set(bd_catalog *cat, const char *table, int64_t source_id,
             free(rel);
             rel = sp;
         }
-        snprintf(sql, sizeof(sql), "INSERT OR IGNORE INTO %s(source_id, rel_path, added_ms) VALUES(?,?,?)", table);
+        snprintf(sql, sizeof(sql), "INSERT OR IGNORE INTO %s(source_id, rel_path, added_ms, after_job) VALUES(?,?,?,(SELECT COALESCE(MAX(id),0) FROM jobs))", table);
     } else {
         snprintf(sql, sizeof(sql), "DELETE FROM %s WHERE source_id=? AND rel_path=?", table);
     }

@@ -84,14 +84,16 @@ static char *dump(bd_catalog *cat)
     size_t cap = 1 << 16, n = 0;
     char *out = malloc(cap);
     static const char *const sql[] = {
-        "SELECT n.rel_path, n.is_dir, n.name, n.size, n.mtime_ns, n.deleted, n.left_out, n.moved_from, n.btime_ns, n.attrs, n.unread,"
+        "SELECT n.rel_path, n.is_dir, n.name, n.size, n.mtime_ns, n.deleted, n.left_out, n.since, n.btime_ns, n.attrs, n.unread,"
         " n.cloud, n.ctime_ns, n.efs, n.data_size, n.data_bytes, n.rel_fold, p.rel_path, v.version_no, v.hash, k.situation, k.held, k.older"
         " FROM nodes n LEFT JOIN nodes p ON p.id=n.parent_id LEFT JOIN versions v ON v.id=n.current_version_id"
         " LEFT JOIN kinds k ON k.id=n.kind ORDER BY 1, 2",
         "SELECT n.rel_path, v.version_no, v.hash, v.size, v.mtime_ns, v.current_seq FROM versions v JOIN nodes n ON n.id=v.node_id ORDER BY 1, 2",
+        "SELECT n.rel_path, p.from_job, p.to_job, p.state, p.version_id IS NULL, p.mtime_ns, p.rel_path FROM past p JOIN nodes n ON n.id=p.node_id"
+        " ORDER BY 1, 2, n.is_dir",
         "SELECT situation, held, older, files, bytes, bytes_now FROM kinds ORDER BY 1, 2, 3",
     };
-    for (int s = 0; out && s < 3; s++) {
+    for (int s = 0; out && s < 4; s++) {
         sqlite3_stmt *q;
         if (sqlite3_prepare_v2(cat->db, sql[s], -1, &q, NULL) != SQLITE_OK) { fprintf(stderr, "%s\n", sqlite3_errmsg(cat->db)); exit(1); }
         while (sqlite3_step(q) == SQLITE_ROW)
@@ -246,7 +248,7 @@ static void test_all_ways_alike(void)
     CHECK(count_rows(cat[0], "SELECT COUNT(*) FROM nodes WHERE rel_path='a.txt' AND is_dir=0 AND deleted=1") == 1);
     CHECK(count_rows(cat[0], "SELECT COUNT(*) FROM nodes WHERE rel_path='a.txt' AND is_dir=1 AND deleted=0") == 1);
     CHECK(count_rows(cat[0], "SELECT COUNT(*) FROM nodes WHERE rel_path='a-' AND is_dir=0 AND deleted=0") == 1);
-    CHECK(count_rows(cat[0], "SELECT COUNT(*) FROM nodes WHERE rel_path LIKE 'Lot moved/%' AND moved_from IS NOT NULL") > 80);
+    CHECK(count_rows(cat[0], "SELECT COUNT(*) FROM nodes WHERE rel_path LIKE 'Lot moved/%' AND EXISTS(SELECT 1 FROM past p WHERE p.node_id=nodes.id AND p.rel_path IS NOT NULL)") > 80);
     for (int w = 0; w < N_WAYS; w++) bd_catalog_close(cat[w]);
 }
 

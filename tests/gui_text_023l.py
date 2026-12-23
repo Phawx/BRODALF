@@ -67,7 +67,7 @@ has(main, "bs.newest_list_failed + bs.files_unread;", "the backup's problems", "
 has(body("card_state"), "g_figs->not_read > 0", "card_state", "U25")
 # Since 0.26.1 such files are short of the goal in the database too, so the
 # verdict asks whether they are all that is (critique 0.26.0, 1).
-has(main, "int only_unread = f && f->has_risk && f->risk.files_at_risk <= f->risk.files_unread + f->risk.files_cloud;", "the verdict", "U25")
+has(main, "int only_unread = f && f->has_risk && f->risk.files_at_risk <= f->risk.files_unread + f->risk.files_cloud + f->risk.files_behind;", "the verdict", "U25")
 has(main, "} else if (only_unread && f->us.files_unreadable > 0) {", "the verdict", "U25")
 
 # U65: a limit below what the extra place already holds is said, when it is

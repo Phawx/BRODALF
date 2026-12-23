@@ -209,8 +209,8 @@ elif want("21"):
     expect(None, "21: scan with no failure", "scan", cat, out="left out still, where it is now: /Big/film.mkv")
     expect(0, "21: deleted names it where it is now", "deleted", cat, out=["R/Big/film.mkv", "Red"])
     os.rename(os.path.join(src, "Big", "film.mkv"), os.path.join(src, "Big", "film2.mkv"))
-    # A step after its versions are moved fails, as on a full disk.
-    db(cat, "CREATE TRIGGER fail_merge BEFORE UPDATE OF gone_ms ON nodes WHEN new.left_out=1 AND old.moved_from IS NOT NULL"
+    # Giving it its new place fails, after the row the scan made there went, as on a full disk.
+    db(cat, "CREATE TRIGGER fail_merge BEFORE UPDATE OF rel_path ON nodes WHEN new.left_out=1"
             " BEGIN SELECT RAISE(ABORT, 'injected failure'); END")
     expect(None, "21: scan with the failure", "scan", cat,
            out="Big/film2.mkv is left out, renamed or moved from R/Big/film.mkv, but the database could not move its history")

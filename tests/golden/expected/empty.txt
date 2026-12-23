@@ -57,6 +57,8 @@ $ sets --json
   "files_not_read_yet": 0,
   "files_could_not_read": 0,
   "files_cloud_only": 0,
+  "files_older_here": 0,
+  "files_missing_here": 0,
   "folders_could_not_read": 0,
   "roots_not_found": 0,
   "roots_to_scan": 0,
@@ -76,6 +78,8 @@ $ sets --json
   "files_not_read_yet": 0,
   "files_could_not_read": 0,
   "files_cloud_only": 0,
+  "files_older_here": 0,
+  "files_missing_here": 0,
   "folders_could_not_read": 0,
   "roots_not_found": 0,
   "roots_to_scan": 0,
@@ -100,6 +104,8 @@ $ need --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -152,6 +158,8 @@ $ at-risk --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -191,6 +199,8 @@ $ at-risk --all --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -217,6 +227,8 @@ $ pending --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -240,6 +252,8 @@ $ pending --all --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -396,11 +410,12 @@ $ restore-plan --json
 {
  "drives": [],
  "files": 0,
+ "files_gone_in_change": 0,
+ "files_came_in_change": 0,
  "files_no_copy": 0,
  "files_retired": 0,
  "files_no_good_copy": 0,
  "files_older_version": 0,
- "files_not_sure": 0,
  "nothing_to_restore": "no file is in the database yet: no scan has finished (scan finds the files)"
 }
 
@@ -416,11 +431,12 @@ $ restore-plan --root Docs --json
 {
  "drives": [],
  "files": 0,
+ "files_gone_in_change": 0,
+ "files_came_in_change": 0,
  "files_no_copy": 0,
  "files_retired": 0,
  "files_no_good_copy": 0,
  "files_older_version": 0,
- "files_not_sure": 0,
  "nothing_to_restore": "no file is in the database yet: no scan has finished (scan finds the files)"
 }
 
@@ -436,11 +452,12 @@ $ restore-plan --deleted --json
 {
  "drives": [],
  "files": 0,
+ "files_gone_in_change": 0,
+ "files_came_in_change": 0,
  "files_no_copy": 0,
  "files_retired": 0,
  "files_no_good_copy": 0,
  "files_older_version": 0,
- "files_not_sure": 0,
  "nothing_to_restore": "no file is in the database yet: no scan has finished (scan finds the files)"
 }
 
@@ -448,7 +465,7 @@ $ restore-plan --before 2100-01-01
 [exit 0]
 plug these in, in this order:
   (nothing to plug in)
-0 files to restore, 0 with no copy anywhere
+0 files to restore, 0 never backed up as they were then
 nothing to restore: no file is in the database yet: no scan has finished (scan finds the files)
 
 $ restore-plan --before 2100-01-01 --json
@@ -460,10 +477,10 @@ $ restore-plan --before 2100-01-01 --json
  "files_retired": 0,
  "files_no_good_copy": 0,
  "files_older_version": 0,
- "files_not_sure": 0,
  "nothing_to_restore": "no file is in the database yet: no scan has finished (scan finds the files)",
- "not_sure": [],
- "deletions_known_since_ms": 0
+ "as_of_scan_ms": 0,
+ "as_of_not_sure": false,
+ "no_copy": []
 }
 
 $ skip

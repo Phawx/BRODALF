@@ -136,7 +136,8 @@ add_library(brodalf_core STATIC
     src/names.c
     src/newest.c
     src/pagefile.c
-    src/then.c
+    src/behind.c
+    src/history.c
     src/platform_posix.c
     src/platform_win32.c
     src/query.c src/pass.c src/facts.c src/survey.c
@@ -302,6 +303,16 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(r2_sW_scan PRIVATE brodalf_core)
     target_include_directories(r2_sW_scan PRIVATE src)
     add_test(NAME r2_sW_scan COMMAND r2_sW_scan)
+    # Restores to every past scan of a random history, compared with what was there.
+    add_executable(r2_h1_history tests/r2_h1_history.c)
+    target_link_libraries(r2_h1_history PRIVATE brodalf_core)
+    target_include_directories(r2_h1_history PRIVATE src)
+    add_test(NAME r2_h1_history COMMAND r2_h1_history)
+
+    add_executable(r2_h1_behind tests/r2_h1_behind.c)
+    target_link_libraries(r2_h1_behind PRIVATE brodalf_core)
+    target_include_directories(r2_h1_behind PRIVATE src)
+    add_test(NAME r2_h1_behind COMMAND r2_h1_behind)
     add_executable(test_read_back tests/test_read_back.c)
     target_link_libraries(test_read_back PRIVATE brodalf_core)
     target_include_directories(test_read_back PRIVATE src)
@@ -704,6 +715,9 @@ if(BRODALF_BUILD_TESTS)
                              --fixture=$<TARGET_FILE:cli_fixture>)
             # Helper d of the 0.26.0 critique's fixes: long names, restores by
             # a date, the mass-change guard and restoring.
+            add_test(NAME r2_h1_past
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r2_h1_past.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r2-h1-past)
             add_test(NAME cli_fixes_026d
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_026d.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-026d

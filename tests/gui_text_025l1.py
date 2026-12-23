@@ -46,7 +46,8 @@ def po_has(lang, msgid):
 
 
 # ---- 37 ----------------------------------------------------------------------------
-if "started_ms>=?2" not in status or status.index("kind='wiped'") > status.index("kind='backup'"):
+# By the order of the jobs: the PC's clock may have been wrong for one.
+if "kind='backup' AND media_id=?1 AND id>COALESCE((SELECT MAX(id) FROM jobs WHERE media_id=?1 AND kind='wiped'),0)" not in status:
     bad("37: the last backup is not taken from after the drive was set up again as wiped (src/status.c)")
 for s in ("%ls    Not backed up to since it was set up again as wiped (%ls)\r\n",
           "None since it was set up again as wiped (%ls)"):

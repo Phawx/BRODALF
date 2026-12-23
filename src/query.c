@@ -456,7 +456,7 @@ static bd_status tree_children(bd_tree *t, int64_t parent_node_id, bd_tree_list 
         const bd_pass *w = bd_facts_drives(t->facts);
         n->online_only = f->online;
         n->left_out = deleted && sqlite3_column_int(q, 7);
-        n->unread = deleted ? 0 : f->online ? 4 : f->unread ? (bd_unread_why)sqlite3_column_int(q, 13) : f->current ? 0 : 1;
+        n->unread = deleted ? 0 : f->online ? 4 : f->unread || f->behind ? (bd_unread_why)sqlite3_column_int(q, 13) : f->current ? 0 : 1;
         n->state = file_state(f);
         if (n->state == BD_STATE_OFFLINE) n->offline_media_label = drive_for_file(w, f);
         n->copies_on = drives_of(w, f, 0);
@@ -672,18 +672,20 @@ char *bd_moved_to(bd_catalog *cat, int64_t source_id, const char *rel_path, int6
     /* The file itself, or the files under a folder: where they are now,
      * less what follows the folder in their old place. A file still there
      * comes first. Any name a file had before, not only the last
-     * (node_names, U183). */
+     * (past, U183). */
     char *out = NULL;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT CASE WHEN k.path=?1 THEN n.id ELSE 0 END, s.name||'/'||CASE WHEN k.path=?1 THEN n.rel_path"
-                           " ELSE substr(n.rel_path, 1, length(n.rel_path)-(length(k.path)-length(?1))) END,"
-                           " COALESCE(k.moved_ms,0)"
-                           " FROM node_names k JOIN nodes n ON n.id=k.node_id JOIN sources s ON s.id=n.source_id"
-                           " WHERE k.path=?1 OR (k.path>?1||'/' AND k.path<?1||'0'"
-                           "  AND substr(n.rel_path, length(n.rel_path)-(length(k.path)-length(?1))+1)"
-                           "   =substr(k.path, length(?1)+1))"
-                           " ORDER BY k.path<>?1, n.deleted, k.rowid DESC LIMIT 1",
+                           "SELECT CASE WHEN k.rest='' THEN n.id ELSE 0 END, s.name||'/'||substr(n.rel_path, 1, length(n.rel_path)-length(k.rest)),"
+                           " COALESCE(" BD_SQL_JOB_MS("k.to_job") ",0)"
+                           " FROM (SELECT p.node_id, p.to_job, p.source_id, p.rel_path, substr(p.rel_path, length(w.rel)+1) AS rest"
+                           "   FROM (SELECT id, substr(?1, length(name)+2) AS rel FROM sources WHERE substr(?1, 1, length(name)+1)=name||'/') w"
+                           "   CROSS JOIN past p ON p.source_id=w.id AND p.rel_path IS NOT NULL AND (p.rel_path=w.rel OR"
+                           "    (p.rel_path>w.rel||'/' AND p.rel_path<w.rel||'0'))) k"
+                           " JOIN nodes n ON n.id=k.node_id JOIN sources s ON s.id=n.source_id"
+                           " WHERE substr(n.rel_path, length(n.rel_path)-length(k.rest)+1)=k.rest"
+                           "  AND NOT (n.source_id=k.source_id AND n.rel_path=k.rel_path)"
+                           " ORDER BY k.rest<>'', n.deleted, k.to_job DESC LIMIT 1",
                            -1, &q, NULL) == SQLITE_OK) {
         sqlite3_bind_text(q, 1, was, -1, SQLITE_STATIC);
         if (sqlite3_step(q) == SQLITE_ROW) {
@@ -985,7 +987,7 @@ static int64_t col_num(sqlite3_stmt *q, int col)
 
 /* A drive's totals over its copies: how many, and how big, from the kinds
  * of files (survey.c), the oldest reading back from the ends of an index. */
-typedef struct { int64_t copies, damaged, bytes, unread, oldest_check, oldest_unread, oldest_read; } drive_total;
+typedef struct { int64_t copies, damaged, bytes, unread, oldest_check, oldest_unread, oldest_read; int time_unknown; } drive_total;
 
 static int64_t earlier(int64_t a, int64_t b)
 {
@@ -1010,12 +1012,17 @@ static int drive_totals(bd_catalog *cat, sqlite3_stmt **oldest, int64_t media_id
     if (!*oldest && sqlite3_prepare_v2(cat->db, "SELECT (SELECT MIN(last_full_check_ms) FROM copies INDEXED BY copies_times WHERE state='ok' AND stored_size>=0"
                                                 " AND media_id=?1 AND last_full_check_ms IS NOT NULL),"
                                                 " (SELECT MIN(written_ms) FROM copies INDEXED BY copies_times WHERE state='ok' AND stored_size>=0"
-                                                " AND media_id=?1 AND last_full_check_ms IS NULL)", -1, oldest, NULL) != SQLITE_OK)
+                                                " AND media_id=?1 AND last_full_check_ms IS NULL),"
+                                                /* Read back while the PC's clock was ahead: when is not known. */
+                                                " EXISTS(SELECT 1 FROM copies INDEXED BY copies_times WHERE state='ok' AND stored_size>=0"
+                                                " AND media_id=?1 AND last_full_check_ms>?2)", -1, oldest, NULL) != SQLITE_OK)
         return -1;
     sqlite3_bind_int64(*oldest, 1, media_id);
+    sqlite3_bind_int64(*oldest, 2, bd_now_ms() + 120000);
     if (sqlite3_step(*oldest) == SQLITE_ROW) {
         if (sqlite3_column_type(*oldest, 0) != SQLITE_NULL) t->oldest_read = sqlite3_column_int64(*oldest, 0);
         if (sqlite3_column_type(*oldest, 1) != SQLITE_NULL) t->oldest_unread = sqlite3_column_int64(*oldest, 1);
+        t->time_unknown = sqlite3_column_int(*oldest, 2);
     }
     t->oldest_check = earlier(t->oldest_read, t->oldest_unread);
     return sqlite3_reset(*oldest) == SQLITE_OK ? 0 : -1;
@@ -1034,11 +1041,10 @@ static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_me
      * went wrong in the writing shows up while the file is still on the PC. */
     int unread_days = check_days < BD_UNREAD_CHECK_DAYS ? check_days : BD_UNREAD_CHECK_DAYS;
     int64_t reserve = bd_reserve_bytes(cat);
-    int64_t now = bd_now_ms();
     while (bd_row(cat, q)) {
         bd_media_info info;
         info.media_id = sqlite3_column_int64(q, 0);
-        drive_total none = {0, 0, 0, 0, -1, -1, -1};
+        drive_total none = {0, 0, 0, 0, -1, -1, -1, 0};
         const drive_total *t = &none;
         if (totals && drive_totals(cat, &oldest, info.media_id, &none) != 0) { failed = 1; break; }
         info.label = (const char *)sqlite3_column_text(q, 1);
@@ -1092,8 +1098,8 @@ static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_me
         int64_t oldest_unread = t->oldest_unread;
         info.oldest_unread_ms = oldest_unread > 0 ? oldest_unread : 0;
         info.check_due = totals && check_days > 0 &&
-                         ((info.oldest_check_ms > 0 && now - info.oldest_check_ms >= (int64_t)check_days * 24 * 3600 * 1000) ||
-                          (oldest_unread > 0 && now - oldest_unread >= (int64_t)unread_days * 24 * 3600 * 1000));
+                         (bd_is_old(info.oldest_check_ms, (int64_t)check_days * 24 * 3600 * 1000) ||
+                          bd_is_old(oldest_unread, (int64_t)unread_days * 24 * 3600 * 1000) || t->time_unknown);
         bd_drive_hw hw;
         info.hw = NULL;
         info.hw_read_ms = 0;
@@ -1569,19 +1575,17 @@ bd_status bd_search(bd_catalog *cat, const char *text, int limit, bd_search_fn f
     if (sqlite3_prepare_v2(
             cat->db,
             "SELECT n.id, n.source_id, s.name, n.rel_path, n.name, n.is_dir, n.size, n.deleted,"
-            " n.kind, 0, 0, 0, 0, h.mt, n.mtime_ns, CASE WHEN n.moved_from IS NOT NULL AND bd_match(n.rel_path, n.name, ?1)=0 THEN"
-            "  (SELECT k.path||char(10)||COALESCE(k.moved_ms,0) FROM node_names k WHERE k.node_id=n.id"
-            "   AND bd_match(substr(k.path, instr(k.path,'/')+1), NULL, ?1)>0 ORDER BY k.rowid DESC LIMIT 1) END, n.unread,"
-            " COALESCE(n.moved_ms,0), n.deleted<>0 AND n.is_dir=0 AND n.left_out<>0"
+            " n.kind, 0, 0, 0, 0, h.mt, n.mtime_ns, CASE WHEN bd_match(n.rel_path, n.name, ?1)=0 THEN"
+            "  (SELECT ps.name||'/'||p.rel_path||char(10)||COALESCE(" BD_SQL_JOB_MS("p.to_job") ",0) FROM past p JOIN sources ps ON ps.id=p.source_id"
+            "   WHERE p.node_id=n.id AND p.rel_path IS NOT NULL AND bd_match(p.rel_path, NULL, ?1)>0 ORDER BY p.to_job DESC LIMIT 1) END, n.unread,"
+            " 0, n.deleted<>0 AND n.is_dir=0 AND n.left_out<>0"
             /* First which match, and of those the ones to show; only for
              * these where their copies are. */
-            " FROM (SELECT n.id AS id,"
-            /* Any name it had before, not only the last (node_names, U183);
-             * a file with one has moved_from. */
-            "  MAX(bd_match(n.rel_path, n.name, ?1),"
-            "   CASE WHEN n.moved_from IS NULL THEN 0 ELSE COALESCE((SELECT MAX(bd_match(substr(k.path, instr(k.path,'/')+1), NULL, ?1))"
-            "    FROM node_names k WHERE k.node_id=n.id), 0) END) AS mt"
-            "  FROM nodes n JOIN sources s ON s.id=n.source_id WHERE mt>0"
+            " FROM (SELECT n.id AS id, m.mt AS mt FROM (SELECT id, MAX(mt) AS mt FROM"
+            "   (SELECT id, bd_match(rel_path, name, ?1) AS mt FROM nodes WHERE mt>0"
+            /* Any name it had before, not only the last (U183). */
+            "    UNION ALL SELECT p.node_id, bd_match(p.rel_path, NULL, ?1) AS mt FROM past p WHERE p.rel_path IS NOT NULL AND mt>0)"
+            "   GROUP BY id) m CROSS JOIN nodes n ON n.id=m.id JOIN sources s ON s.id=n.source_id"
             "  ORDER BY mt DESC, n.deleted, n.is_dir DESC, s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE LIMIT ?2) h"
             " CROSS JOIN nodes n ON n.id=h.id JOIN sources s ON s.id=n.source_id"
             " ORDER BY h.mt DESC, n.deleted, n.is_dir DESC, s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE",
@@ -1730,9 +1734,9 @@ bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_d
     const bd_pass *w = bd_facts_drives(t);
     char *kinds = bd_kinds_json(t, deleted_want, &c);
     if (!kinds || sqlite3_prepare_v2(cat->db,
-                           "SELECT n.id, n.source_id, s.name, n.rel_path, n.size, n.last_seen_ms, n.kind"
+                           "SELECT n.id, n.source_id, s.name, n.rel_path, n.size, " BD_SQL_LAST_SEEN("n") ", n.kind"
                            " FROM json_each(?1) j CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=j.value JOIN sources s ON s.id=n.source_id"
-                           " ORDER BY n.last_seen_ms DESC, s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE",
+                           " ORDER BY n.since DESC, s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE",
                            -1, &q, NULL) != SQLITE_OK) {
         free(kinds);
         bd_facts_done(cat, t);

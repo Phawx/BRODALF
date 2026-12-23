@@ -110,6 +110,8 @@ int bd_catalog_failed_on_disk(const bd_catalog *cat)
     return cat ? cat->fail_errno : 0;
 }
 
+int64_t bd_test_clock_ms = 0;
+
 bd_status bd_fail_db(bd_catalog *cat, const char *what)
 {
     int rc = cat && cat->db ? sqlite3_extended_errcode(cat->db) & 0xff : SQLITE_OK;

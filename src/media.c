@@ -2426,8 +2426,8 @@ static int64_t give_copies(bd_catalog *cat, int64_t from, int64_t to, const char
         return -1;
     if (sqlite3_prepare_v2(cat->db,
                            "INSERT OR IGNORE INTO copies(version_id, media_id, path_on_media, encrypted, stored_size, stored_mtime_ns,"
-                           " written_ms, state) SELECT version_id, ?2, path_on_media, encrypted, stored_size, stored_mtime_ns, written_ms,"
-                           " 'missing' FROM copies WHERE id=?1",
+                           " written_ms, job, state) SELECT version_id, ?2, path_on_media, encrypted, stored_size, stored_mtime_ns, written_ms,"
+                           " job, 'missing' FROM copies WHERE id=?1",
                            -1, &i, NULL) != SQLITE_OK) {
         sqlite3_finalize(q);
         return -1;
@@ -3508,9 +3508,11 @@ bd_status bd_media_verify_unread(bd_catalog *cat, int64_t media_id, bd_check_sta
     return check_copies(cat, media_id, CHECK_UNREAD, 0, stats, log, log_ctx);
 }
 
-/* The copies a check reads (?1 drive, ?2 mode, ?3 due before). */
+/* The copies a check reads (?1 drive, ?2 mode, ?3 due before; ?4 now: one
+ * read back later than that was so while the PC's clock was wrong, and when
+ * is not known). */
 #define CHECK_WHERE                                                                                     \
-    " c.media_id=?1 AND (?2=0 OR (?2=1 AND (c.state='missing' OR COALESCE(c.last_full_check_ms,0)<?3))" \
+    " c.media_id=?1 AND (?2=0 OR (?2=1 AND (c.state='missing' OR COALESCE(c.last_full_check_ms,0)<?3 OR c.last_full_check_ms>?4))" \
     " OR (?2=2 AND c.last_full_check_ms IS NULL))"                                                       \
     /* Not the copies that went with a wipe (bd_media_erased) and were not  \
      * found since: they are known to be gone (critique 0.23.0, U122). */   \
@@ -3808,6 +3810,7 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
         sqlite3_bind_int64(t, 1, media_id);
         sqlite3_bind_int(t, 2, mode);
         sqlite3_bind_int64(t, 3, due_before);
+        sqlite3_bind_int64(t, 4, bd_now_ms() + 120000);
         if (sqlite3_step(t) == SQLITE_ROW) {
             total_files = sqlite3_column_int64(t, 0);
             total_bytes = sqlite3_column_int64(t, 1);
@@ -3824,6 +3827,7 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
     sqlite3_bind_int64(q, 1, media_id);
     sqlite3_bind_int(q, 2, mode);
     sqlite3_bind_int64(q, 3, due_before);
+    sqlite3_bind_int64(q, 4, bd_now_ms() + 120000);
     int64_t now = bd_now_ms();
     int cancelled = 0, gone = 0;
     /* Copies found missing or damaged are recorded at the end, and only if

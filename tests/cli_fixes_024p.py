@@ -269,7 +269,8 @@ if want("U183"):
     expect(0, "U183: versions by a middle name", "versions", cat, "R", names[2],
            out="it is R/%s now" % names[0])
     o, _ = expect(0, "U183: search final", "search", cat, "final", out="R/" + names[0])
-    # Not unbounded: 40 more renames keep the first name and the latest ones.
+    # However often it was renamed, every name it had finds it: the database
+    # keeps how each file was after every scan.
     cur = os.path.join(src, names[0])
     for i in range(40):
         nxt = os.path.join(src, "work", "n%02d.txt" % i)
@@ -279,7 +280,7 @@ if want("U183"):
     expect(0, "U183: versions by its first earlier name after many", "versions", cat, "R", names[1],
            out="it is R/work/n39.txt now")
     expect(0, "U183: versions by a recent name", "versions", cat, "R", "work/n30.txt", out="it is R/work/n39.txt now")
-    expect(1, "U183: a name long gone from the list", "versions", cat, "R", "work/n02.txt")
+    expect(0, "U183: versions by a name from long ago", "versions", cat, "R", "work/n02.txt", out="it is R/work/n39.txt now")
 
 
 if want("U148"):

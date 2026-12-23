@@ -673,6 +673,7 @@ typedef struct {
     int64_t files_new;
     int64_t files_changed;   /* a new version was recorded (the checksum changed) */
     int64_t files_deleted;   /* in the catalog but no longer on disk */
+    int64_t files_older_here, files_missing_here; /* neither changed nor deleted: not brought up to date yet (bd_list_behind) */
     int64_t files_moved;     /* moved or renamed: recognised by checksum, keeping their versions and copies */
     int64_t deleted_no_copy; /* of the files this scan found deleted, those no drive holds */
     /* The others, and those of them a drive in use has as they last were
@@ -1354,6 +1355,7 @@ typedef struct {
      * finished a scan: what is in them is not known, so a backup takes none
      * of it; the same for every drive (critique 0.26.0, 1, 8). */
     int64_t folders_unread, roots_not_scanned;
+    int64_t files_behind; /* left out: what is here is not their last version (bd_list_behind) */
     /* Files in folders set to be encrypted that were not copied because the
      * passphrase was not entered: they wait for it. Everything else was
      * backed up. */
@@ -1669,8 +1671,59 @@ typedef enum {
     BD_UNREAD_NOT_YET = 1, /* the scan was stopped before it came to it: the next one reads it */
     BD_UNREAD_FAILED,      /* no permission, or the disk could not read it */
     BD_UNREAD_IN_USE,      /* another program had it open */
-    BD_UNREAD_CLOUD        /* a cloud file not on this PC */
+    BD_UNREAD_CLOUD,       /* a cloud file not on this PC */
+    /* Read, but behind (bd_list_behind): what is backed up is newer than
+     * what is on this PC. Not in bd_files_unread. */
+    BD_UNREAD_OLDER,       /* the file here is an older version */
+    BD_UNREAD_MISSING      /* no file is here */
 } bd_unread_why;
+
+/* ---- Files not brought up to date yet ------------------------------------
+ *
+ * After a database was recovered (bd_behind_begin), or a backup root was
+ * pointed at another folder, the next scan takes a file that is an older
+ * version of what was backed up last, or is not there, as not restored yet:
+ * not as changed or deleted. The database goes on saying what was backed up
+ * last, a restore gives that, no backup copies the older one, and
+ * bd_unseen counts them until the files are brought up to date, by
+ * bd_catch_up or by hand, or are said to be right as they are. */
+typedef struct {
+    int64_t older, missing;
+    int64_t ready;        /* of both, those whose last version is on a drive plugged in now */
+    int64_t ready_bytes;
+} bd_behind;
+typedef struct {
+    int64_t node_id, source_id;
+    const char *source_name, *rel_path;
+    bd_unread_why why;    /* BD_UNREAD_OLDER or BD_UNREAD_MISSING */
+    int64_t size, mtime_ns; /* of the last version */
+    int version_no;
+    int ready;            /* a drive plugged in has it */
+    const char *drives;   /* the drives that have it, "a, b" */
+} bd_behind_info;
+typedef int (*bd_behind_fn)(void *ctx, const bd_behind_info *f);
+
+/* Right after opening a database recovered from a drive. */
+bd_status bd_behind_begin(bd_catalog *cat);
+/* source_id 0: every root still backed up. fn returning non-zero stops. */
+bd_status bd_behind_get(bd_catalog *cat, int64_t source_id, bd_behind *out);
+bd_status bd_list_behind(bd_catalog *cat, int64_t source_id, bd_behind_fn fn, void *ctx);
+
+typedef struct {
+    int64_t files_done;    /* they are as they were backed up last now */
+    int64_t files_kept;    /* of them, those whose older version stays beside as "<name>.brodalf-older": no drive holds
+                              it, or it could not be removed (the log says which) */
+    int64_t files_offline; /* on drives not plugged in */
+    int64_t files_failed;  /* left as they were; the log says why */
+} bd_catch_up_stats;
+/* Brings them up to date from the drives plugged in, each in its folder.
+ * The older file is taken away only when it still is what the scan read, a
+ * drive holds a good copy of it, and the newer one is in its place. Scan
+ * afterwards. */
+bd_status bd_catch_up(bd_catalog *cat, int64_t source_id, bd_catch_up_stats *stats, bd_log_fn log, void *log_ctx);
+/* They are right as they are here: the next scan takes them as changed and
+ * deleted since the last backup. */
+bd_status bd_behind_keep(bd_catalog *cat, int64_t source_id);
 
 /* The files a backup would copy, one by one, for the Next backup tab.
  * media_id > 0: what the next backup to that drive copies. media_id 0:
@@ -1728,6 +1781,8 @@ typedef struct {
     int64_t files_not_yet;     /* BD_UNREAD_NOT_YET */
     int64_t files_unreadable;  /* BD_UNREAD_FAILED and BD_UNREAD_IN_USE */
     int64_t files_cloud;       /* BD_UNREAD_CLOUD */
+    int64_t files_older_here;  /* BD_UNREAD_OLDER */
+    int64_t files_missing_here; /* BD_UNREAD_MISSING */
     int64_t folders;           /* bd_folders_unread */
     int64_t roots_not_scanned; /* never finished a scan */
     int64_t roots_not_found;   /* BD_ROOT_NOT_FOUND */
@@ -1835,6 +1890,12 @@ typedef struct {
     int64_t open_saved_ms;
 } bd_drive_catalog;
 bd_status bd_media_catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_catalog *out);
+/* What the copy of the database at path knows that the open one does not:
+ * files it says are backed up that the open one never heard of (new_files),
+ * and those whose last contents there are a version the open one does not
+ * know (newer_files). */
+typedef struct { int64_t new_files, newer_files; } bd_copy_lacks;
+bd_status bd_catalog_copy_lacks(bd_catalog *cat, const char *path, bd_copy_lacks *out);
 /* 1 if, this session, a copy of the database went beside another copy of
  * the same revision on that drive (see bd_drive_catalog.separate);
  * *revision is that revision. */
@@ -2117,10 +2178,9 @@ typedef struct {
                                    read the newest contents (in use, no permission, or online only) */
     int64_t files_before_burst; /* bd_restore_opts.changed_only: given as they were before an earlier burst of the
                                    change, whose contents are on a drive too (U111); the log names each one */
+    int64_t files_came_since; /* of files_no_copy: they came with a change of many files at once (bd_restore_hit) */
     int64_t files_no_room;    /* of files_cannot_write: their disk had no room for them (bd_list_restore_no_room) */
     int64_t files_not_named;  /* of files_no_room: past BD_NO_ROOM_NAMED, so not named in the log */
-    int64_t files_not_sure;   /* bd_restore_opts.before_ms: how they were then is not known for sure, so they are given
-                                 as they most likely were (bd_list_restore_not_sure names them) */
     int64_t drive_gone;       /* with BD_ERR_DRIVE_GONE: the drive the restore read from when it went; else 0 */
 } bd_restore_stats;
 
@@ -2174,17 +2234,43 @@ typedef struct {
      * deleted earlier too (bd_list_gone_before). Not
      * counted in files_older_version: that is what was asked for. */
     int changed_only;
-    /* > 0: every file as it was at this time (ms since 1970), by the scans
-     * before then: the version current then (without a copy to restore it
-     * from, the last one before it with one), files deleted since included,
-     * files first seen since left out. The catalog keeps no history of when
-     * each version was current: a file that went back to earlier contents,
-     * was deleted and made again, or was renamed back is given as it most
-     * likely was and counted in files_not_sure where that does not follow
-     * from what is kept (critique 0.26.0, 2). The other choices above are not looked
-     * at, but keep_both. Not counted in files_older_version either. */
+    /* For bd_catch_up. */
+    int behind_only;
+    /* > 0: every file and folder as it was at this time (ms since 1970):
+     * as the last scan or backup that began before then left it
+     * (bd_then_get), each under the name it had, with its contents and
+     * modified time then, files deleted since included, those found since
+     * left out. source_id and rel_prefix are then of the places they had; a
+     * file or folder under rel_prefix now comes too. Contents of then that
+     * have no copy: the ones the file had last before with one (counted in
+     * files_older_version), else it is one never backed up
+     * (files_no_copy). The other choices above are not looked at, but
+     * keep_both. */
     int64_t before_ms;
 } bd_restore_opts;
+
+/* 1 when what was at the time ms is at least age_ms ago, or when that is not
+ * known: a time later than now was taken from a PC clock that was wrong. 0
+ * too when ms is 0 (never). For whether a scan is old or a check due. */
+int bd_is_old(int64_t ms, int64_t age_ms);
+
+/* While many files changed at once and the user has not accepted that
+ * (bd_mass_change_hold), as after ransomware renamed the files it encrypted:
+ * how many files of the root (0: any) and folder are gone from it in that
+ * change that drives hold, which a restore of what is there now leaves out
+ * and one with changed_only brings back; and how many came in it that no
+ * drive holds. Both 0 when there is no such change. */
+typedef struct { int64_t gone, came; } bd_restore_hit;
+bd_status bd_restore_hit_get(bd_catalog *cat, int64_t source_id, const char *rel_prefix, bd_restore_hit *out);
+
+/* What a date (before_ms, as in bd_restore_opts) stands for. */
+typedef struct {
+    int64_t job;     /* the last job that began before it, in the order of the jobs; 0: none had */
+    int64_t scan_ms; /* when the last scan by then (of root source_id; 0: of any) began; 0: there was none */
+    int unsure;      /* the PC's clock was wrong around then: a scan or backup next to that one, which found changes, may
+                        have been before the date too, or this one after it */
+} bd_then;
+bd_status bd_then_get(bd_catalog *cat, int64_t before_ms, int64_t source_id, bd_then *out);
 
 /* Can a restore go to dest: not when it is empty (that would be the top of
  * the disk), nor when it is, or is under, a file. BD_ERR_INVALID says
@@ -2293,29 +2379,15 @@ typedef struct {
     int64_t files_older;      /* of files, those a restore brings back only as an older version: the newest (or, with
                                  before_ms, the one current then) was never backed up or has no good copy (critique
                                  0.25.0, 42) */
-    int64_t files_not_sure;   /* of files, as bd_restore_stats.files_not_sure */
     int64_t bytes_holes;      /* with dest_root: of the steps' bytes, holes that take no room there (critique 0.26.0, 32) */
 } bd_restore_counts;
 bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
                                  const bd_restore_opts *opts, bd_restore_step_fn fn, void *ctx, bd_restore_counts *counts);
 
-/* The files a restore to a date (opts->before_ms) gives back without
- * knowing for sure how they were then. */
-#define BD_THEN_CONTENTS 1 /* went back to earlier contents, when is not known */
-#define BD_THEN_THERE 2    /* deleted and there again: it may not have been there */
-#define BD_THEN_NAME 4     /* renamed back: it may have had another name */
-typedef struct {
-    int64_t node_id;
-    const char *source_name, *rel_path; /* where it is now (or was last) */
-    const char *then_path;  /* "<root name>/<path>" it is given at, when another */
-    int64_t version_no, versions; /* the version given, and how many the file has */
-    int why;                /* BD_THEN_*, one or more */
-} bd_not_sure_info;
-typedef int (*bd_not_sure_fn)(void *ctx, const bd_not_sure_info *info);
-/* *known_since_ms: since when the database keeps that a file was deleted
- * and made again (0: always); one from before cannot be told. */
-bd_status bd_list_restore_not_sure(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const bd_restore_opts *opts,
-                                   bd_not_sure_fn fn, void *ctx, int64_t *count, int64_t *known_since_ms);
+/* The files a restore cannot give back, as no drive has a good copy of what
+ * it would give: each by "<root name>/<path>", the place it would go. */
+bd_status bd_list_restore_no_copy(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const bd_restore_opts *opts,
+                                  int (*fn)(void *ctx, const char *path), void *ctx);
 
 /* A file whose contents now have no copy of their own to restore from, while
  * another file with the same contents has one (it was copied or renamed and
@@ -3213,6 +3285,8 @@ typedef struct {
                            Since 0.22.0 always 0: each separate physical drive is a
                            place of its own and a "kept in" text no longer merges
                            drives (critique 0.21.0, 15); kept for scripts */
+    int copies_gone;    /* a backup did copy the file as it is now, but each copy was found damaged or missing since, or
+                           is on a drive marked lost: it did not change since its last backup */
     int older_copies;   /* the current version has no good copy anywhere, but an
                            older version has: the file changed since its last backup */
     /* A cloud file that is online-only on this PC (OneDrive, Dropbox): 1
@@ -3260,6 +3334,9 @@ typedef struct {
      * (bd_risk_info.unread) and cloud files (online_only): no drive can
      * help them until then. */
     int64_t files_unread, files_cloud;
+    /* Of files_at_risk, those not brought up to date on this PC yet
+     * (bd_list_behind): no backup copies them until then. */
+    int64_t files_behind;
     /* Of files_no_copy, those changed since their last backup: no good copy
      * of the current version, but an older version has one, so they are not
      * files with "no copy" at all (critique 0.25.0, W7). */
@@ -3394,6 +3471,7 @@ typedef struct {
      * (bd_risk_info.unread), or for the cloud (online_only): in none of
      * the counts above, as no drive can take them until then. */
     int64_t files_unread, files_cloud;
+    int64_t files_behind; /* not brought up to date on this PC yet (bd_list_behind) */
 } bd_risk_unhelped_info;
 bd_status bd_risk_unhelped(bd_catalog *cat, bd_risk_unhelped_info *out);
 bd_status bd_risk_unhelped_root(bd_catalog *cat, int64_t source_id, bd_risk_unhelped_info *out); /* one root's files; 0: all */

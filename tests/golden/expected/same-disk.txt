@@ -351,7 +351,7 @@ Blue  [plugged in at <W>/Blue]
   not on it:     0 files (0 bytes)
   last backup:   <today>: 11 copied
   last check:    never
-  database copy: revision 14, written <today>
+  database copy: revision 9, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   problems:      it is on the same disk as the drive "Green", so one disk failure would lose both: copies
@@ -364,7 +364,7 @@ Green  [plugged in at <W>/Green]
   not on it:     0 files (0 bytes)
   last backup:   <today>: 11 copied
   last check:    never
-  database copy: revision 16, written <today>
+  database copy: revision 10, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   problems:      it is on the same disk as the drive "Blue", so one disk failure would lose both: copies
@@ -377,7 +377,7 @@ Grey  [plugged in at <W>/Grey]
   not on it:     11 files (15 KB)
   last backup:   never
   last check:    never
-  database copy: revision 10, written <today>
+  database copy: revision 7, written <today>
   database:      1 copy of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   drive test:    test data waits on it: unplug it, plug it in again and run
@@ -389,7 +389,7 @@ Red  [plugged in at <W>/Red]
   not on it:     0 files (0 bytes)
   last backup:   <today>: 11 copied
   last check:    never
-  database copy: revision 12, written <today>
+  database copy: revision 8, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   problems:      it is on the same disk as your files in Docs, so one disk failure would lose
@@ -440,7 +440,7 @@ $ status --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 14,
+  "catalog_revision": 9,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -492,7 +492,7 @@ $ status --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 16,
+  "catalog_revision": 10,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -544,7 +544,7 @@ $ status --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 10,
+  "catalog_revision": 7,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -596,7 +596,7 @@ $ status --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 12,
+  "catalog_revision": 8,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -627,7 +627,7 @@ Blue  [plugged in at <W>/Blue]
   not on it:     0 files (0 bytes)
   last backup:   <today>: 11 copied
   last check:    never
-  database copy: revision 14, written <today>
+  database copy: revision 9, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   problems:      it is on the same disk as the drive "Green", so one disk failure would lose both: copies
@@ -673,7 +673,7 @@ $ status Blue --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 14,
+  "catalog_revision": 9,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -704,7 +704,7 @@ Green  [plugged in at <W>/Green]
   not on it:     0 files (0 bytes)
   last backup:   <today>: 11 copied
   last check:    never
-  database copy: revision 16, written <today>
+  database copy: revision 10, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   problems:      it is on the same disk as the drive "Blue", so one disk failure would lose both: copies
@@ -750,7 +750,7 @@ $ status Green --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 16,
+  "catalog_revision": 10,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -781,7 +781,7 @@ Grey  [plugged in at <W>/Grey]
   not on it:     11 files (15 KB)
   last backup:   never
   last check:    never
-  database copy: revision 10, written <today>
+  database copy: revision 7, written <today>
   database:      1 copy of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   drive test:    test data waits on it: unplug it, plug it in again and run
@@ -826,7 +826,7 @@ $ status Grey --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 10,
+  "catalog_revision": 7,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -857,7 +857,7 @@ Red  [plugged in at <W>/Red]
   not on it:     0 files (0 bytes)
   last backup:   <today>: 11 copied
   last check:    never
-  database copy: revision 12, written <today>
+  database copy: revision 8, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   problems:      it is on the same disk as your files in Docs, so one disk failure would lose
@@ -903,7 +903,7 @@ $ status Red --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 12,
+  "catalog_revision": 8,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -1301,6 +1301,8 @@ Files short of the copies you want:
   Docs/work/old/2019.md  108 bytes, 1 copy in 1 place
   Docs/work/old/2020.md  98 bytes, 1 copy in 1 place
   Docs/work/plan.md  63 bytes, 1 copy in 1 place
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ pending --json
 [exit 2]
@@ -1397,6 +1399,8 @@ $ pending --json
  "roots_not_scanned": 0,
  "roots_held": 0
 }
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ pending --all
 [exit 2]
@@ -1407,6 +1411,8 @@ Files short of the copies you want:
   Docs/work/old/2019.md  108 bytes, 1 copy in 1 place
   Docs/work/old/2020.md  98 bytes, 1 copy in 1 place
   Docs/work/plan.md  63 bytes, 1 copy in 1 place
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ pending --all --json
 [exit 2]
@@ -1503,6 +1509,8 @@ $ pending --all --json
  "roots_not_scanned": 0,
  "roots_held": 0
 }
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
 $ pending Blue --all
 [exit 0]

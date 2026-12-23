@@ -278,6 +278,12 @@ int bd_catalog_file_needs_passphrase(const char *path);
  * nothing changed it does nothing. Notes and readings (when a drive was
  * seen, its free space, that a scan ran) do not count. */
 bd_status bd_catalog_save(bd_catalog *cat);
+/* To see what a change would mean, and take it back: between the two calls
+ * nothing done to the catalog is written to its file. bd_catalog_try fails
+ * while a job writes (BD_ERR_DB). One thread, and nothing that waits for
+ * the person in between. */
+bd_status bd_catalog_try(bd_catalog *cat);
+void bd_catalog_try_undo(bd_catalog *cat);
 /* 1 if something changed since the last bd_catalog_save, 0 if not. */
 int bd_catalog_unsaved(bd_catalog *cat);
 /* The next bd_catalog_save counts a change though nothing in the database

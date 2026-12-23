@@ -23787,8 +23787,10 @@ static void mark_lost_ui(const drive_snap *d)
      * person says which: a power cut or a shutdown while the question is
      * up leaves it as it was. Found it undoes it, so no tick box. */
     sets_snap before = read_sets();
+    int tried = bd_catalog_try(g_cat) == BD_OK;
     bd_status st = bd_media_mark_lost(g_cat, d->id, "lost");
     if (st != BD_OK) {
+        if (tried) bd_catalog_try_undo(g_cat);
         wchar_t *e = engine_words(g_cat);
         MessageBoxW(g_main, e ? e : T(L"The drive could not be marked."), APP_NAME, MB_ICONWARNING);
         free(e);
@@ -23838,7 +23840,8 @@ static void mark_lost_ui(const drive_snap *d)
         wadd(&t, TN(now.files_none, L"%ls file will have no copy that counts on any other drive until then.\n",
                     L"%ls files will have no copy that counts on any other drive until then.\n"), count_str(now.files_none, again_s));
     lost_impact_text(d->id, &t);
-    bd_media_found(g_cat, d->id);
+    if (tried) bd_catalog_try_undo(g_cat);
+    else bd_media_found(g_cat, d->id);
     /* The drives on its disk: if the whole disk went, they went with it,
      * and their copies count until they are marked too (critique 0.25.0,
      * W2; answer 64). */
@@ -28554,15 +28557,18 @@ static void set_encrypt(int64_t source_id, const char *rel, int on, int is_file)
      * yes, so a power cut or a shutdown while the question is up leaves
      * it as it was. */
     int had = bd_encrypt_marked(g_cat, source_id, rel) == 1;
+    int tried = bd_catalog_try(g_cat) == BD_OK;
     bd_status s = bd_encrypt_path_set(g_cat, source_id, rel, 1);
     if (s != BD_OK) {
+        if (tried) bd_catalog_try_undo(g_cat);
         save_or_say(s, T(L"Could not encrypt it."));
         free(w);
         return;
     }
     find_mark fm = {source_id, rel, 0, 0};
     bd_list_encrypt_paths(g_cat, find_mark_cb, &fm);
-    if (!had) bd_encrypt_path_set(g_cat, source_id, rel, 0);
+    if (tried) bd_catalog_try_undo(g_cat);
+    else if (!had) bd_encrypt_path_set(g_cat, source_id, rel, 0);
     wchar_t cost[1600], size[64];
     encrypt_cost_text(fm.bytes, cost, 1600);
     format_bytes(fm.bytes, size, 64);

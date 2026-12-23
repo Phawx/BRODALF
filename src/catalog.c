@@ -747,6 +747,16 @@ int bd_commit_bookkeeping(bd_catalog *cat, int64_t total)
     return rc;
 }
 
+bd_status bd_catalog_try(bd_catalog *cat)
+{
+    return bd_exec(cat, "BEGIN") == 0 ? BD_OK : bd_fail_db(cat, "try a change");
+}
+
+void bd_catalog_try_undo(bd_catalog *cat)
+{
+    if (!sqlite3_get_autocommit(cat->db)) bd_exec(cat, "ROLLBACK");
+}
+
 static int schema_make(bd_catalog *cat)
 {
     char created[32];

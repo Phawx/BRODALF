@@ -110,7 +110,7 @@ Ada's big drive  [plugged in at <W>/Red]
   also holds:    0 deleted files, 2 older versions (2 bytes)
   last backup:   <today>: 13 copied
   last check:    never
-  database copy: revision 7, written <today>
+  database copy: revision 6, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   not read back: 13 copies written, not read back from the drive yet
@@ -157,7 +157,7 @@ $ status --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 7,
+  "catalog_revision": 6,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -187,7 +187,7 @@ Ada's big drive  [plugged in at <W>/Red]
   also holds:    0 deleted files, 2 older versions (2 bytes)
   last backup:   <today>: 13 copied
   last check:    never
-  database copy: revision 7, written <today>
+  database copy: revision 6, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   not read back: 13 copies written, not read back from the drive yet
@@ -229,7 +229,7 @@ $ status Ada's big drive --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 7,
+  "catalog_revision": 6,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,

@@ -12,12 +12,23 @@ def go(drive,dest,env):
 def robo(dst,mt):
     t=time.time(); subprocess.run(["robocopy",SRC,dst,"/E",f"/MT:{mt}","/NFL","/NDL","/NJH","/NJS","/NP"],stdout=subprocess.DEVNULL); a=time.time()-t; ps(f"Write-VolumeCache {dst[0]}"); print(f"  robocopy {dst} /MT:{mt} {a*1000:.0f} ms, with flush {1000*(time.time()-t):.0f}",flush=True); rm(dst)
 av(False)
-go("D:\\drv0","D:\\r0",{"BENCH_AHEAD":"99999999","BENCH_WRITERS":"2"})
-OLD={"BENCH_AHEAD":"99999999","BENCH_WRITERS":"2"}
-V=[OLD,{"BENCH_AHEAD":"99999999","BENCH_WRITERS":"8"},{"BENCH_WRITERS":"8"},{"BENCH_WRITERS":"4"},{"BENCH_WRITERS":"16"},{"BENCH_WRITERS":"8","BENCH_READERS":"16"},{"BENCH_WRITERS":"8","BENCH_READERS":"32"},{"BENCH_WRITERS":"8","BENCH_AHEAD":"256"},{"BENCH_WRITERS":"8","BENCH_AHEAD":"1024"}]
-for rnd in range(2):
-    robo("D:\\t",8); x(RAW,SRC,"D:\\t",8,"raF",1); rm("D:\\t"); x(RAW,SRC,"D:\\t",8,"atgvlf",4096); rm("D:\\t")
-    for v in V: go("D:\\drv","D:\\r",v)
-for rnd in range(2):
-    robo("C:\\t",8); x(RAW,SRC,"C:\\t",8,"raF",1); rm("C:\\t"); x(RAW,SRC,"C:\\t",8,"atgvlf",4096); rm("C:\\t")
-    for v in (OLD,{"BENCH_WRITERS":"8"},{"BENCH_WRITERS":"16"}): go("D:\\drv","C:\\r",v)
+OLD={"BENCH_AHEAD":"99999999","BENCH_WRITERS":"2"}; W8={"BENCH_AHEAD":"99999999","BENCH_WRITERS":"8"}
+CPU={"BENCH_LOWMODE":"1"}; OFF={"BENCH_LOW":"0"}
+def raws(p):
+    robo(p,8); x(RAW,SRC,p,8,"raF",1); rm(p); x(RAW,SRC,p,8,"ratgvlf",4096); rm(p)
+go("D:\\drv","D:\\r",OLD)
+raws("D:\\t")
+for v in (OLD,{**OLD,**OFF},{**W8,**OFF},{**W8,**CPU},W8): go("D:\\drv","D:\\r",v)
+raws("C:\\t")
+for v in (OLD,{**OLD,**OFF},{**W8,**OFF},{**W8,**CPU}): go("D:\\drv","C:\\r",v)
+raws("C:\\t")
+for d in "CD":
+    with open(d+":\\big.bin","wb") as f:
+        z=random.randbytes(1<<26)
+        for k in range(16): f.write(z)
+def probe(d,what,fn):
+    os.makedirs(d+":\\pr",exist_ok=True); p=subprocess.Popen([str(HERE/"probe.exe"),d+":\\pr",d+":\\big.bin"],stdout=subprocess.PIPE); time.sleep(.5); fn(); open(d+":\\pr\\stop","w").close(); print("  PROBE",d,what,p.communicate()[0].decode().strip(),flush=True); time.sleep(1)
+for d in "DC":
+    probe(d,"idle",lambda: time.sleep(5))
+    for n,v in (("old",OLD),("8 writers, low off",{**W8,**OFF}),("8 writers, cpu low",{**W8,**CPU})): probe(d,n,lambda: go("D:\\drv",d+":\\r",v))
+    probe(d,"robocopy",lambda: robo(d+":\\t",8))

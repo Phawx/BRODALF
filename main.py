@@ -1,56 +1,32 @@
-"""A drive pulled in the middle of a backup: what the window says until the job ends."""
-import os, threading, time
+"""A drive in doubt (an older image of it put back): what the details say beside the headline."""
+import shutil, time
 from lab import *
-print = __import__("functools").partial(print, flush=True)
-src = Path("C:/work/Files"); src.mkdir(parents=True)
-for i in range(60): (src / f"clip {i:02d}.bin").write_bytes(os.urandom(1 << 20) * 45)
-other = Path("C:/work/More"); 
-red, blue = Drive("Red", mb=4000), Drive("Blue", mb=4000)
+src = Path("C:/work/Files/dir"); src.mkdir(parents=True)
+for i in range(13): (src / f"file {i:02d}.txt").write_text("x" * (1000 + i))
+blue = Drive("Blue")
 db = "C:/work/a.brodalf"
-cli("new", db, src); cli("scan", db); cli("drive", db, red.root, "Red"); cli("drive", db, blue.root, "Blue")
-app = App(db, wait=6)
-user32 = ctypes.windll.user32
-def text_of(h):
-    n = ctypes.create_unicode_buffer(4000); user32.SendMessageTimeoutW(h, 0x0D, 4000, n, 2, 1000, None); return n.value
-def snap(tag, shot=True):
-    out = []
-    for c in app.win.descendants():
-        try:
-            if c.is_visible() and c.class_name() in ("Edit", "RichEdit20W", "RICHEDIT50W"):
-                t = c.window_text() or text_of(c.handle)
-                if t.strip(): out.append(f"   {c.control_id()} {c.class_name()}: " + " | ".join(x.strip() for x in t.splitlines() if x.strip())[:260])
-        except Exception as e: out.append(repr(e))
-    print(f"--- {tag} {time.time()-T0:.1f}s"); print("\n".join(out))
-    if shot: app.shot(tag)
-T0 = time.time()
-print(app.texts())
-def tab(n):
-    for c in app.win.descendants(class_name="SysTabControl32"):
+cli("new", db, src.parent); cli("scan", db); cli("drive", db, blue.root, "Blue"); cli("backup", db, "Blue")
+blue.unplug(); shutil.copyfile(blue.vhd, "C:/lab-vhd/old.vhdx"); blue.plug()
+for i in range(13): (src / f"file {i:02d}.txt").write_text("y" * (2000 + i))
+cli("scan", db); cli("backup", db, "Blue")
+blue.unplug(); shutil.copyfile("C:/lab-vhd/old.vhdx", blue.vhd); blue.plug()
+for i in range(13): (src / f"file {i:02d}.txt").write_text("z" * (3000 + i))
+cli("scan", db); cli("backup", db, "Blue"); cli("status", db); cli("roots", db); cli("at-risk", db)
+app = App(db, wait=8)
+app.shot("root")
+for w in app.dialogs():
+    print(app.texts(w))
+app.keys("{ESC}"); time.sleep(1)
+def detail(tag):
+    for c in app.win.descendants(class_name="SysListView32"):
         if c.is_visible():
-            c.select(n); time.sleep(.5); return
-def copied(d): 
-    try: return sum(1 for p in Path(d.root).rglob("clip*.bin"))
-    except OSError: return -1
-def go(name, d, view, menu, row):
-    tab(view)
-    from pywinauto.controls.common_controls import ListViewWrapper
-    lv = next(c for c in app.win.descendants(class_name="SysListView32") if c.is_visible())
-    lv.set_focus(); app.keys("{HOME}" + "{DOWN}" * row); time.sleep(.5); snap(name + "-before")
-    user32.PostMessageW(app.win.handle, 0x111, menu, 0)
-    t = time.time()
-    while copied(d) < 8 and time.time() - t < 120: time.sleep(.05)
-    print("copied", copied(d))
-    snap(name + "-running")
-    th = threading.Thread(target=lambda: diskpart([f'select vdisk file="{d.vhd}"', "detach vdisk"])); th.start()
-    while os.path.exists(d.root): time.sleep(.05)
-    print("gone at", time.time() - T0)
-    for i in range(18):
-        snap(f"{name}-after-{i:02d}"); time.sleep(.4)
-    th.join()
-    for w in app.dialogs(): print("dialog", app.texts(w))
-import re, sys
-ids = dict(l.split("=") for l in Path("ids.txt").read_text().split())
-go("local", blue, 2, int(ids["ID_M_BACKUP_ALL"]), 0)
-time.sleep(25); snap("local-end")
-for w in app.dialogs(): print("dialog", app.texts(w))
+            for i in range(c.item_count()): print(tag, "|", c.item(i, 0).text(), "|", c.item(i, 1).text())
+    app.shot(tag)
+tree = next(c for c in app.win.descendants(class_name="SysTreeView32") if c.is_visible())
+r = tree.roots()[0]; r.select(); time.sleep(1); detail("root-selected")
+r.expand(); time.sleep(1)
+r.children()[0].select(); time.sleep(1); detail("folder-selected")
+r.children()[0].expand(); time.sleep(1)
+k = r.children()[0].children()
+if k: k[0].select(); time.sleep(1); detail("file-selected")
 app.close()

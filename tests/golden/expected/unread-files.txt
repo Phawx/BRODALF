@@ -205,6 +205,7 @@ Red  [plugged in at <W>/Red]
   up to date:    12 files (15 KB)
   changed since: 1 file (160 bytes) has only an older version here
   not on it:     0 files (0 bytes)
+  also holds:    0 deleted files, 1 older version (160 bytes)
   last backup:   <today>: 2 copied
   last check:    never
   database copy: revision 13, written <today>
@@ -296,8 +297,8 @@ $ status --json
   "bytes_stopped_roots": 0,
   "deleted_kept": 0,
   "left_out_kept": 0,
-  "old_versions": 0,
-  "old_bytes": 0,
+  "old_versions": 1,
+  "old_bytes": 160,
   "copies_bad": 0,
   "copies_wiped": 0,
   "copies_wiped_old": 0,
@@ -414,6 +415,7 @@ Red  [plugged in at <W>/Red]
   up to date:    12 files (15 KB)
   changed since: 1 file (160 bytes) has only an older version here
   not on it:     0 files (0 bytes)
+  also holds:    0 deleted files, 1 older version (160 bytes)
   last backup:   <today>: 2 copied
   last check:    never
   database copy: revision 13, written <today>
@@ -443,8 +445,8 @@ $ status Red --json
   "bytes_stopped_roots": 0,
   "deleted_kept": 0,
   "left_out_kept": 0,
-  "old_versions": 0,
-  "old_bytes": 0,
+  "old_versions": 1,
+  "old_bytes": 160,
   "copies_bad": 0,
   "copies_wiped": 0,
   "copies_wiped_old": 0,

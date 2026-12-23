@@ -147,7 +147,10 @@ static void count_held(make_ctx *m, const bd_pass_file *f, int not_current)
             d->bytes += c->size;
         } else {
             d->bytes += f->bytes;
-            if (f->deleted) {
+            if (not_current) { /* the file changed since: an older version, as in count_kept */
+                d->old_versions += n;
+                d->old_bytes += f->bytes;
+            } else if (f->deleted) {
                 d->deleted_kept += n;
                 if (f->left_out) d->left_out_kept += n;
             }

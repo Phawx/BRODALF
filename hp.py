@@ -3,6 +3,14 @@ import hashlib, traceback, random, shutil
 HOME=Path(os.environ["USERPROFILE"]); DOCS=HOME/"Documents"; PICS=HOME/"Pictures"
 n=[0]; T0=time.time()
 A=[None]
+import threading,faulthandler
+def _wd():
+    time.sleep(500); print("!!! WATCHDOG"); sys.stdout.flush(); faulthandler.dump_traceback(all_threads=True,file=sys.stdout); 
+    try:
+        from PIL import ImageGrab; ImageGrab.grab().save(OUT/"watchdog.png")
+    except Exception: pass
+    sys.stdout.flush(); os._exit(0)
+threading.Thread(target=_wd,daemon=True).start()
 def mk(p,size,seed):
     p=Path(p); p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes(random.Random(seed).randbytes(size))
 def files(big=0):
@@ -16,7 +24,7 @@ def srcs():
     r={}
     for b in (DOCS,PICS):
         for p in b.rglob("*"):
-            if p.is_file() and p.name.lower()!="desktop.ini":
+            if p.is_file() and p.name.lower()!="desktop.ini" and "My backups.brodalf" not in p.name and not {"My Music","My Pictures","My Videos"}&set(p.parts):
                 try: r[str(p)]=h(p)
                 except Exception as e: r[str(p)]="ERR "+str(e)
     return r
@@ -33,7 +41,8 @@ def dtext(w):
     try:
         for c in w.descendants():
             t=c.window_text()
-            if c.is_visible() and t and c.class_name() not in("ScrollBar",): r.append(f"  {c.class_name()}{'' if c.is_enabled() else '(grey)'}: {t!r}")
+            if c.is_visible() and len(t)>1500: t="..."+t[-1500:]
+            if c.is_visible() and t and c.class_name() not in("ScrollBar","ComboBox","ToolbarWindow32","SysTreeView32","NamespaceTreeControl","SHELLDLL_DefView"): r.append(f"  {c.class_name()}{'' if c.is_enabled() else '(grey)'}: {t!r}")
     except Exception as e: r.append("err "+str(e))
     if w.class_name()=="#32770":
         try:
@@ -57,7 +66,7 @@ def see(name,main=True):
             u=Application(backend="uia").connect(handle=a.win.handle).window(handle=a.win.handle)
             for e in u.descendants():
                 k=e.element_info.control_type
-                if k in("Text","ListItem","Hyperlink","TreeItem","ProgressBar","DataItem","Pane","Custom","Group") and e.window_text() and e.is_visible(): t+="\n  uia "+k+": "+repr(e.window_text()[:400])
+                if k in("ListItem","Hyperlink","TreeItem","ProgressBar","DataItem","Pane","Custom","Group") and e.window_text() and e.is_visible(): t+="\n  uia "+k+": "+repr(e.window_text()[:400])
         except Exception as e: t+="\n uia err "+str(e)[:200]
         print(" MAIN "+repr(a.win.window_text())+"\n"+t)
     sys.stdout.flush()
@@ -111,6 +120,7 @@ def flow(prefs, secs=60, tag="flow"):
         a=A[0]
         if not a.alive(): print("!!! APP DEAD"); return
         ds=a.dialogs()
+        if any(w.class_name()=="#32768" for w in ds): print(" popup menu up: Esc"); a.keys("{ESC}"); k+=1; continue
         if ds:
             quiet=0; k+=1; see(tag,False)
             for p in prefs:
@@ -135,7 +145,7 @@ def cmp(dst,what=None):
         if p.is_file(): hs.setdefault(h(p),[]).append(str(p.relative_to(dst)))
     miss=[k for k,v in s.items() if v not in hs]
     print(f"  RESTORED into {dst}: {sum(len(v) for v in hs.values())} files; {len(s)-len(miss)} of {len(s)} wanted contents there; missing {[Path(m).name for m in miss][:10]}")
-SETUP=["Set it up as a backup drive","Back up now","OK","Save","Not now"]
+SETUP=["Set it up as a backup drive","Set up drive","Back up now","OK","Save","Not now"]
 def newdb(paths,save=None):
     press("New database")
     for p in paths:
@@ -144,3 +154,5 @@ def newdb(paths,save=None):
     if save: typepath(save,"Save")
     else: see("save-default",False); press("Save",False)
     flow(["OK"],60,"after-save"); see("scanned")
+
+def every(): A[0].win.set_focus(); A[0].menu("Tools->Back up to every plugged-in drive")

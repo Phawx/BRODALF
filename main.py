@@ -8,7 +8,7 @@ def b_red_pull():
         ds=A[0].dialogs()
         if ds:
             see("setup-red",False)
-            for p in ("Set it up as a backup drive","Back up now","OK"):
+            for p in ("Set it up as a backup drive","Set up drive","Back up now","OK"):
                 if any(c.class_name()=="Button" and c.window_text().replace("&","").startswith(p) for w in ds for c in w.descendants()):
                     press(p,False); 
                     if p=="Back up now": pulled=True
@@ -26,7 +26,7 @@ def c_replug():
     flow(["OK","Close"],20); D["r"].plug(); time.sleep(5); see("replugged"); truth(D["r"])
     flow(["Continue","Back up now","Not now"],20,"replug-ask")
     tab(1)
-    if not (press("Back up to Red") or press("Back up")): pass
+    press("Back up to Red") or press("Continue") or every()
     see("resume",False); flow(["Back up anyway","OK"],100,"resume"); see("red-done"); truth(D["r"])
 def d_eject():
     press("Eject"); time.sleep(3); see("eject",False); flow(["OK"],10)
@@ -40,9 +40,9 @@ def f_change():
     press("Scan now"); flow(["OK","Close"],60,"scan"); see("changed"); truth(D["b"]); tab(2); see("next-backup")
     press("Files at risk"); see("at-risk",False); flow(["Close"],10)
 def g_backup2():
-    tab(1); press("Back up to Blue") or press("Back up"); see("bk2",False); flow(["Back up","OK"],60,"bk2"); see("blue-2"); truth(D["b"])
+    tab(1); press("Back up to Blue") or every(); see("bk2",False); flow(["Back up","OK"],60,"bk2"); see("blue-2"); truth(D["b"])
     D["r"].plug(); time.sleep(5); see("both-in"); truth(D["r"],D["b"]); flow(["Back up now","OK"],20,"red-in"); 
-    press("Back up to Red") or press("Back up"); flow(["Back up","OK"],60); see("both-done"); truth(D["r"],D["b"])
+    press("Back up to Red") or every(); flow(["Back up","OK"],60); see("both-done"); truth(D["r"],D["b"])
 def h_check():
     v=[p for p in (Path(D["b"].root)/"BRODALF").rglob("tax 05.pdf")][0]; b=bytearray(v.read_bytes()); b[100]^=255; st=v.stat(); v.write_bytes(b); os.utime(v,ns=(st.st_atime_ns,st.st_mtime_ns)); print("damaged",v)
     tab(3); see("before-check"); A[0].menu("Tools->Check a drive..."); see("check-menu",False)

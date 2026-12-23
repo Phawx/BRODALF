@@ -219,6 +219,7 @@ typedef struct {
     uint32_t folded;    /* in the file, for sure */
     uint32_t page1;     /* in a log a crash left: the frame with the newest first page, + 1 */
     int dirty, marked, grown;
+    int flush_failed;   /* since frame number flushed: the system may have given up what it was to write */
     uint8_t *buf;       /* GATHER blocks as they are on the disk: */
     uint32_t at, cnt, done; /* frames at.. at+cnt, of them done handed over */
     int asm_have;       /* a frame's header waits for its page */
@@ -528,6 +529,7 @@ static int guards_check(bd_pf *pf)
 /* ---- Pages -------------------------------------------------------------------------- */
 
 static int log_frame_get(bd_pf *pf, uint32_t frame, uint8_t *head, uint8_t *page);
+static int log_sync(bd_pf *pf);
 
 /* Page pgno as SQLite wants it. *absent: it was never written (zeros). */
 static int page_get(bd_pf *pf, uint32_t pgno, uint8_t *out, int *absent)
@@ -571,6 +573,9 @@ static int page_put(bd_pf *pf, uint32_t pgno, const uint8_t *in)
     guard *g;
     int rc;
     if (pgno == 0 || pgno > most_pages(pf)) return SQLITE_FULL;
+    /* A page is written in its place only when the log that has it whole is
+     * on the disk, also where commits are not flushed (bd_pf_lazy). */
+    if (pf->log.begun && pf->log.dirty && (rc = log_sync(pf)) != SQLITE_OK) return rc;
     if ((rc = leaf_get(pf, (pgno - 1) / pf->fan, &g)) != SQLITE_OK) return rc;
     if (!pf->w && !(pf->w = sqlite3_malloc64((sqlite3_uint64)GATHER * PAGE))) return SQLITE_NOMEM;
     uint64_t block = page_block(pf, pgno);
@@ -615,8 +620,6 @@ static int pages_cut(bd_pf *pf, uint32_t n)
 }
 
 /* ---- Making it last -------------------------------------------------------------------- */
-
-static int log_sync(bd_pf *pf);
 
 static int os_sync(bd_pf *pf, sqlite3_file *f, int *grown)
 {
@@ -967,6 +970,36 @@ static int log_begin(bd_pf *pf, const uint8_t head[WAL_HEAD])
     return SQLITE_OK;
 }
 
+/* A flush that failed may have been the only one for what it was to bring to
+ * the disk: a system can take those blocks for written, and the next flush
+ * then says nothing of them. So all since the last good one is written again:
+ * the log's head, and its frames from.. to. */
+static int log_again(bd_pf *pf, uint32_t from, uint32_t to)
+{
+    log_file *l = &pf->log;
+    uint8_t *b = sqlite3_malloc(LOG_HEAD), head[FRAME_HEAD];
+    if (!b) return SQLITE_NOMEM;
+    log_head h;
+    int rc = os_read(l->f, b, LOG_HEAD, 0);
+    if (rc == SQLITE_OK) { /* the one of the two that is whole */
+        uint8_t *other = b + LOG_COPY;
+        if (log_head_decode(pf, b, &h) == 1 && memcmp(h.id, l->id, 16) == 0) memcpy(other, b, LOG_HEAD_USED);
+        else if (log_head_decode(pf, other, &h) == 1 && memcmp(h.id, l->id, 16) == 0) memcpy(b, other, LOG_HEAD_USED);
+        else rc = SQLITE_IOERR_READ;
+    }
+    if (rc == SQLITE_OK) rc = os_write(l->f, b, LOG_HEAD, 0);
+    for (uint32_t i = from; i < to && rc == SQLITE_OK; i++) {
+        uint8_t *was = b + PAGE;
+        if ((rc = os_read(l->f, b, PAGE, frame_at(i))) != SQLITE_OK) break;
+        memcpy(was, b, PAGE);
+        if (frame_open(pf, i, b, head, NULL) != 0) rc = SQLITE_IOERR_READ;
+        else rc = os_write(l->f, was, PAGE, frame_at(i));
+    }
+    crypto_wipe(b, PAGE);
+    sqlite3_free(b);
+    return rc;
+}
+
 static int log_sync(bd_pf *pf)
 {
     log_file *l = &pf->log;
@@ -975,8 +1008,12 @@ static int log_sync(bd_pf *pf)
     /* A new log's head goes to the disk with the first commit: without it
      * there is no log, and nothing in it was promised. */
     if (l->fresh && l->n == 0) return SQLITE_OK;
-    if ((rc = log_hand_over(pf)) != SQLITE_OK || (rc = os_sync(pf, l->f, &l->grown)) != SQLITE_OK) return rc;
-    l->dirty = 0;
+    if ((rc = log_hand_over(pf)) != SQLITE_OK || (l->flush_failed && (rc = log_again(pf, l->flushed, l->n)) != SQLITE_OK)) return rc;
+    if ((rc = os_sync(pf, l->f, &l->grown)) != SQLITE_OK) {
+        l->flush_failed = 1;
+        return rc;
+    }
+    l->dirty = l->flush_failed = 0;
     l->fresh = 0;
     l->committed = l->flushed = l->commit_end; /* frames after it may be written again */
     if (l->committed > l->folded && !l->marked) mark_log_needed(pf);
@@ -988,6 +1025,9 @@ static int log_sync(bd_pf *pf)
 static int log_lazy(bd_pf *pf)
 {
     log_file *l = &pf->log;
+    /* A log begun anew over an old one: its head first, for good, or a cut
+     * leaves the old head over frames of both. */
+    if (l->begun && l->n == 0 && !l->fresh) return log_sync(pf);
     int rc = log_settle(pf);
     if (rc != SQLITE_OK || !l->open || !l->dirty || (rc = log_hand_over(pf)) != SQLITE_OK) return rc;
     l->committed = l->commit_end;
@@ -1080,7 +1120,7 @@ static int log_scan(bd_pf *pf, const bd_dbheader *with, bd_pf_report *rep)
                   (unsigned)commit, (unsigned)with->log_frames);
     if (rc == SQLITE_OK) {
         l->n = l->commit_end = l->committed = commit;
-        l->folded = l->flushed = 0; /* they may be in the system's memory only */
+        l->folded = l->flushed = 0; /* they may be in the system's memory only (state_again) */
         l->page1 = page1;
         if (rep) {
             rep->log_tail = whole > commit ? (int)(whole - commit) : 0;
@@ -1858,6 +1898,35 @@ static int verify_all(bd_pf *pf, int (*tick)(void *, int64_t, int64_t), void *ct
     return rc;
 }
 
+/* After a crash: what counts now is written once more where it is, and
+ * flushed. The program that wrote it may have ended at a flush that failed,
+ * and then the system can show blocks that no flush brings to the disk any
+ * more (log_again). Pages in the log are written with its next folding. */
+static int state_again(bd_pf *pf, int with_log)
+{
+    log_file *l = &pf->log;
+    int rc = SQLITE_OK, g = 1;
+    uint8_t b[BD_DBH_SIZE];
+    if (with_log) {
+        for (uint32_t i = 0; i < pf->n_leaf && rc == SQLITE_OK; i++) {
+            uint64_t at = pf->leaf[i].durable ? leaf_block(pf, i) + pf->leaf[i].durable - 1u : 0;
+            if (at && (rc = blocks_io(pf, 0, at, 1, pf->one)) == SQLITE_OK) rc = blocks_io(pf, 1, at, 1, pf->one);
+        }
+        for (uint32_t i = 0; i < BD_DBH_ROOTS && rc == SQLITE_OK; i++) {
+            uint64_t at = pf->node[i].durable ? node_block(pf, i) + pf->node[i].durable - 1u : 0;
+            if (at && (rc = blocks_io(pf, 0, at, 1, pf->one)) == SQLITE_OK) rc = blocks_io(pf, 1, at, 1, pf->one);
+        }
+    }
+    sqlite3_int64 at = (sqlite3_int64)pf->place * BD_DBH_SIZE;
+    if (rc == SQLITE_OK) rc = os_read(pf->f, b, sizeof(b), at);
+    if (rc == SQLITE_OK) rc = os_write(pf->f, b, sizeof(b), at);
+    if (rc == SQLITE_OK) rc = os_sync(pf, pf->f, &g);
+    g = 1;
+    if (rc == SQLITE_OK && with_log && l->committed && (rc = log_again(pf, 0, l->committed)) == SQLITE_OK) rc = os_sync(pf, l->f, &g);
+    if (rc == SQLITE_OK && with_log) l->flushed = l->committed;
+    return rc;
+}
+
 /* Which header counts, and what the log is. */
 static int find_state(bd_pf *pf, const uint8_t *key, int flags, bd_pf_report *rep)
 {
@@ -1978,6 +2047,7 @@ static int find_state(bd_pf *pf, const uint8_t *key, int flags, bd_pf_report *re
             }
         }
         if (rc != SQLITE_OK) return say_rc(pf, rep, rc, "reading the log");
+        if (!pf->ro && (rc = state_again(pf, 1)) != SQLITE_OK) return say_rc(pf, rep, rc, "flushing the database");
         if (pf->log.committed) {
             pf->log.begun = 1;
             pf->log.marked = (pf->on_disk.flags & BD_DBH_LOG_NEEDED) != 0;
@@ -1998,6 +2068,7 @@ static int find_state(bd_pf *pf, const uint8_t *key, int flags, bd_pf_report *re
             return say_rc(pf, rep, SQLITE_IOERR_DATA, "");
         }
     }
+    if (unclean && is != LOG_OURS && !pf->ro && (rc = state_again(pf, 0)) != SQLITE_OK) return say_rc(pf, rep, rc, "flushing the database");
     if (pf->salvage) {
         /* The header may be an older one: the first page knows the size. */
         uint8_t *b = pf->one;
@@ -2457,7 +2528,7 @@ int bd_pf_recrypt(bd_pf *pf, const bd_dbheader *new_h, const uint8_t *new_key, b
         pf->r_next = 0;
         pf->log.n = pf->log.commit_end = pf->log.committed = pf->log.flushed = pf->log.folded = pf->log.page1 = 0;
         pf->log.at = pf->log.cnt = pf->log.done = 0;
-        pf->log.dirty = pf->log.marked = pf->log.grown = pf->log.asm_have = pf->log.fresh = 0;
+        pf->log.dirty = pf->log.flush_failed = pf->log.marked = pf->log.grown = pf->log.asm_have = pf->log.fresh = 0;
         bd_pf_report again;
         memset(&again, 0, sizeof(again));
         int is = BD_PF_IO;

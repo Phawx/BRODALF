@@ -371,6 +371,12 @@ extern const char *bd_test_walk_fail;
  * frees; NULL when out of memory. */
 char *bd_fold_case(const char *s);
 
+#ifdef _WIN32
+/* A path as Windows' own calls take it: UTF-16, long paths prefixed.
+ * malloc'd; NULL when out of memory. */
+wchar_t *bd_wide_path(const char *path);
+#endif
+
 int bd_random_bytes(void *buf, size_t n);
 
 /* Keep secret bytes (an encryption key) out of the swap file: lock the

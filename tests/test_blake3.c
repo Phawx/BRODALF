@@ -1,5 +1,5 @@
 /* BLAKE3 checksums must not change with the SIMD paths: official test
- * vectors (BLAKE3 1.5.4, test_vectors/test_vectors.json, "hash" field, first
+ * vectors (BLAKE3 1.8.9, test_vectors/test_vectors.json, "hash" field, first
  * 32 bytes), hashed in one go, in odd-sized pieces and through
  * bd_hash_file; and every SIMD path the CPU has against the portable code. */
 #include "brodalf.h"

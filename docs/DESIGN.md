@@ -437,9 +437,26 @@ steps of a job is not lost when the next step clears the flag.
 ## Speed
 
 - BLAKE3 is built with its SSE2, SSE4.1, AVX2 and AVX-512 code on x86-64
-  (the C intrinsics files from BLAKE3 1.5.4) and picks the best the CPU has
-  at run time; other targets use the portable code. `tests/test_blake3.c`
-  checks the official test vectors and every path against the portable one.
+  (BLAKE3 1.8.9's assembly, or its C intrinsics files where there is no
+  assembler) and picks the best the CPU has at run time; other targets use the
+  portable code. `tests/test_blake3.c` checks the official test vectors and
+  every path against the portable one.
+- Ready to be used, by nothing yet: `src/hashfast.c` hashes blocks of 1 MiB
+  and more on the threads of a pool that many callers may share. BLAKE3 is a
+  tree and calls a hook where its two halves could be done side by side
+  (`src/hashjoin.c`, where BLAKE3 would have Intel's TBB); the result is the
+  same hash. Below 1 MiB waking a thread costs what it gains.
+  `bd_hashfast_many` hashes small files together: the first KiB of each at
+  once, then the second, so files of 1 to 12 KiB fill the wide SIMD paths they
+  are too small for alone.
+- Ready to be used, by nothing yet: `src/walk.c` reads a tree on several
+  threads and tells it folder by folder, always in one order (a folder, then
+  each folder in it, by name), with what `bd_walk` tells and each file's ID,
+  names and room on the disk too. Every folder not told yet is in one list in
+  that order; threads take the first that nobody has read, so what is read
+  ahead is what is told next, and stop at 32 MiB read ahead. Asking each file
+  of a big folder for its own size and times is shared out among them. An SSD
+  gets 4 to 8 threads, a hard disk 2, a network folder 8.
 - A copy longer than four 1 MiB blocks hands its blocks to a writer thread
   through a ring of three buffers (`bd_hash_copy`), so reading and hashing
   one block overlaps writing or sealing the previous one. Smaller files use

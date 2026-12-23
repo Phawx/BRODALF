@@ -491,7 +491,7 @@ int bd_pass_files(bd_pass *w, int64_t source_id, const char *under, int with_del
         c.version_no = sqlite3_column_int(q, 7);
         c.seq = sqlite3_column_int64(q, 8);
         c.drive = sqlite3_column_type(q, 9) == SQLITE_NULL ? -1 : drive_index(w, sqlite3_column_int64(q, 9));
-        c.ok = sqlite3_column_int(q, 9);
+        c.ok = sqlite3_column_int(q, 10);
         c.read_back = sqlite3_column_int(q, 11);
         c.stored_size = sqlite3_column_int64(q, 12);
         c.written_ms = sqlite3_column_int64(q, 13);

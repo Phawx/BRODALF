@@ -8287,7 +8287,7 @@ bd_status bd_list_restore_conflicts(bd_catalog *cat, bd_conflict_fn fn, void *ct
 
 typedef struct {
     int64_t id;
-    char *label, *kind, *location;
+    char *label, *location;
     int connected;
     int used;        /* picked: every copy on it is in the plan */
     int used_plain;  /* picked for its copies that need no passphrase */
@@ -8846,7 +8846,6 @@ done:
     sqlite3_finalize(xq);
     for (size_t i = 0; i < nm; i++) {
         free(media[i].label);
-        free(media[i].kind);
         free(media[i].location);
     }
     free(media);

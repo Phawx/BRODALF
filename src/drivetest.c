@@ -167,12 +167,11 @@ static bd_status drive_root(bd_catalog *cat, int64_t media_id, char **root)
 {
     *root = NULL;
     sqlite3_stmt *q;
-    if (sqlite3_prepare_v2(cat->db, "SELECT kind, secondary FROM media WHERE id=?", -1, &q, NULL) != SQLITE_OK)
+    if (sqlite3_prepare_v2(cat->db, "SELECT secondary FROM media WHERE id=?", -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "read the drive");
     sqlite3_bind_int64(q, 1, media_id);
     int found = sqlite3_step(q) == SQLITE_ROW;
-    int drive = found && sqlite3_column_text(q, 0) && !strcmp((const char *)sqlite3_column_text(q, 0), "drive") &&
-                !sqlite3_column_int(q, 1);
+    int drive = found && !sqlite3_column_int(q, 0);
     sqlite3_finalize(q);
     if (!found) return bd_fail(cat, BD_ERR_NOT_FOUND, "no such drive");
     if (!drive) return bd_fail(cat, BD_ERR_INVALID, "only a backup drive can be tested, not an extra place");

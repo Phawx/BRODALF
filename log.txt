@@ -1,0 +1,296 @@
+
+######## catch-up by command line: read-only, in use, long path, not plugged in, letter case
+$ brodalf-cli scan C:/Users/olga/o.brodalf
+  scanning C:\Users\olga\Docs
+scanned 23 files in 11 folders: 2 new, 6 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli backup C:/Users/olga/o.brodalf Y:\
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+backup: 8 copied (101 bytes), 0 already there, 0 failed
+6 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  23 of 23 files, 2 MB of 2 MB, on "Blue"; 23 written, not read back yet
+backup 2: [+++++++++++++++++++.]  99%  15 of 23 files, 2 MB of 2 MB, on "Red"; 15 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/Users/olga/o.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli recover Z:\ C:/Users/olga/old.brodalf
+looking for database copies in Z:\
+  database 07e69495-3195-4875-9067-0e6555032e96: revision 8, saved 2026-12-23 07:30 (Z:/BRODALF/07e69495-3195-4875-9067-0e6555032e96/catalog-r00000008.brodalf)
+    21 files in Docs
+  scanning C:\Users\olga\Docs
+  backup root C:\Users\olga\Docs is not reachable; skipped (nothing marked deleted)
+recovered the database to C:/Users/olga/old.brodalf from Z:/BRODALF/07e69495-3195-4875-9067-0e6555032e96/catalog-r00000008.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as it is not plugged in: "Blue". If it was backed up after 2026-12-23 07:30, it holds a newer
+copy of the database: plug it in and recover from it instead.
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check C:/Users/olga/old.brodalf "Blue"
+  brodalf-cli check C:/Users/olga/old.brodalf "Red"
+  Docs was at C:\Users\olga\Docs, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+$ brodalf-cli restore C:/Users/olga/old.brodalf C:/Users/olga/Home
+"Red" is plugged in at Z:\
+restoring into C:/Users/olga/Home (the files go straight in, in their folders)
+restore: 21 restored (2 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ brodalf-cli recover Y:\ C:/Users/olga/new.brodalf
+looking for database copies in Y:\
+  database 07e69495-3195-4875-9067-0e6555032e96: revision 13, saved 2026-12-23 07:30 (Y:/BRODALF/07e69495-3195-4875-9067-0e6555032e96/catalog-r00000013.brodalf)
+    23 files in Docs
+  scanning C:\Users\olga\Docs
+  backup root C:\Users\olga\Docs is not reachable; skipped (nothing marked deleted)
+recovered the database to C:/Users/olga/new.brodalf from Y:/BRODALF/07e69495-3195-4875-9067-0e6555032e96/catalog-r00000013.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+A check of copies done after the last backup is in no copy of the database (a check writes none to
+the drive): copies it found damaged count as good again. A check of each drive finds them again:
+  brodalf-cli check C:/Users/olga/new.brodalf "Blue"
+  brodalf-cli check C:/Users/olga/new.brodalf "Red"
+  Docs was at C:\Users\olga\Docs, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+$ brodalf-cli root-move C:/Users/olga/new.brodalf Docs C:/Users/olga/Home
+Docs is at C:/Users/olga/Home now; it keeps its name, versions and copies (scan next)
+[exit 0]
+
+$ brodalf-cli backup C:/Users/olga/new.brodalf Z:\
+  backup root C:/Users/olga/Home is left out of this backup: it was not scanned yet where it is now; scan it first
+backup: nothing to back up
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  23 of 23 files, 2 MB of 2 MB, on "Blue"; 23 written, not read back yet
+backup 2: [+++++++++++++++++++.]  99%  15 of 23 files, 2 MB of 2 MB, on "Red"; 15 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/Users/olga/new.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 2]
+
+$ brodalf-cli scan C:/Users/olga/new.brodalf
+  scanning C:/Users/olga/Home
+scanned 21 files in 8 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+8 files are not brought up to date yet: 6 are an older version, 2 are not here. That is since the database was
+recovered or a backup root pointed at another folder; nobody changed or deleted them
+  Docs/Folder 0/doc 000.txt: an older version is here, v2 is on Blue
+  Docs/Folder 1/doc 001.txt: an older version is here, v2 is on Blue
+  Docs/Folder 2/doc 002.txt: an older version is here, v2 is on Blue
+  Docs/Folder 3/doc 003.txt: an older version is here, v2 is on Blue
+  Docs/Folder 4/doc 004.txt: an older version is here, v2 is on Blue
+  Docs/Folder 5/doc 005.txt: an older version is here, v2 is on Blue
+  Docs/LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL/MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.txt: not here, v1 is on Blue
+  Docs/New/a.txt: not here, v1 is on Blue
+bring them up to date, with the drive that has the newer ones plugged in:  brodalf-cli catch-up C:/Users/olga/new.brodalf
+or, if they are right as they are here:  brodalf-cli catch-up C:/Users/olga/new.brodalf --keep
+[exit 0]
+
+$ brodalf-cli need C:/Users/olga/new.brodalf
+8 of 23 files (101 bytes) have fewer than 2 copies in 2 places
+8 files are not brought up to date yet: 6 are an older version, 2 are not here. That is since the database was
+recovered or a backup root pointed at another folder; nobody changed or deleted them
+  Docs/Folder 0/doc 000.txt: an older version is here, v2 is on Blue
+  Docs/Folder 1/doc 001.txt: an older version is here, v2 is on Blue
+  Docs/Folder 2/doc 002.txt: an older version is here, v2 is on Blue
+  Docs/Folder 3/doc 003.txt: an older version is here, v2 is on Blue
+  Docs/Folder 4/doc 004.txt: an older version is here, v2 is on Blue
+  ... and 3 more
+bring them up to date:  brodalf-cli catch-up C:/Users/olga/new.brodalf
+or, if they are right as they are here:  brodalf-cli catch-up C:/Users/olga/new.brodalf --keep
+[exit 2]
+
+$ brodalf-cli status C:/Users/olga/new.brodalf
+Blue  [plugged in at Y:\]
+  up to date:    23 files (2 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    0 deleted files, 6 older versions (2.2 KB)
+  last backup:   2026-12-23 07:30: 8 copied
+  last check:    never
+  database copy: revision 13, written 2026-12-23 07:30
+  database:      3 copies of the database (34 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 29 copies written, not read back from the drive yet
+
+Red  [plugged in at Z:\]
+  up to date:    15 files (2 MB)
+  changed since: 6 files (78 bytes) have only an older version here
+  not on it:     2 files (23 bytes)
+  also holds:    0 deleted files, 6 older versions (2.2 KB)
+  last backup:   2026-12-23 07:30: 0 copied
+  last check:    never
+  database copy: revision 16, written 2026-12-23 07:30
+  database:      3 copies of the database (33 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 21 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  23 of 23 files, 2 MB of 2 MB, on "Blue"; 23 written, not read back yet
+backup 2: [+++++++++++++++++++.]  99%  15 of 23 files, 2 MB of 2 MB, on "Red"; 15 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/Users/olga/new.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+8 files are not brought up to date yet: 6 are an older version, 2 are not here. That is since the database was
+recovered or a backup root pointed at another folder; nobody changed or deleted them
+  Docs/Folder 0/doc 000.txt: an older version is here, v2 is on Blue
+  Docs/Folder 1/doc 001.txt: an older version is here, v2 is on Blue
+  Docs/Folder 2/doc 002.txt: an older version is here, v2 is on Blue
+  Docs/Folder 3/doc 003.txt: an older version is here, v2 is on Blue
+  Docs/Folder 4/doc 004.txt: an older version is here, v2 is on Blue
+  ... and 3 more
+bring them up to date:  brodalf-cli catch-up C:/Users/olga/new.brodalf
+or, if they are right as they are here:  brodalf-cli catch-up C:/Users/olga/new.brodalf --keep
+[exit 0]
+
+$ brodalf-cli tree C:/Users/olga/new.brodalf
+"Blue" is plugged in at Y:\, "Red" at Z:\
+Docs  (C:/Users/olga/Home)  23 of 23 available
+     Big/  (1 of 1 available)
+       film 0.mp4
+     Folder 0/  (4 of 4 available)
+       doc 000.txt  v2
+       doc 006.txt
+       doc 012.txt
+       doc 018.txt
+     Folder 1/  (4 of 4 available)
+       doc 001.txt  v2
+       doc 007.txt
+       doc 013.txt
+       doc 019.txt
+     Folder 2/  (3 of 3 available)
+       doc 002.txt  v2
+       doc 008.txt
+       doc 014.txt
+     Folder 3/  (3 of 3 available)
+       doc 003.txt  v2
+       doc 009.txt
+       doc 015.txt
+     Folder 4/  (3 of 3 available)
+       doc 004.txt  v2
+       doc 010.txt
+       doc 016.txt
+     Folder 5/  (3 of 3 available)
+       doc 005.txt  v2
+       doc 011.txt
+       doc 017.txt
+     LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL/  (1 of 1 available)
+       MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM/  (1 of 1 available)
+         nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.txt
+     New/  (1 of 1 available)
+       a.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[exit 0]
+
+windows: [('BRODALF', '#32770'), ('C:/Users/olga/new.brodalf - BRODALF', 'BrodalfMain')]
+...	Ctrl+B
+  Back up to &every plugged-in drive
+  Chec&k a drive...
+  
+  &Restore what is selected...
+  Restore &deleted files...
+  
+  Set up an e&xternal or removable drive...
+  Add an extra &place for starred files...
+  S&tar or unstar what is selected
+  E&ncrypt what is selected, or stop...
+  Backup dr&ives and extra places
+    Blue  - plugged in
+      Plugged in now at Y:\, 1.2 GB free   (grey)
+         (grey)
+      Back up to it now
+      Check every copy on it
+      Check copies not checked lately
+      Open in Explorer
+      Compress the copies on it...
+      Test the drive...
+         (grey)
+      Where it stands, name, where it is kept, hardware details...
+      Mark it lost or broken...
+    Red  - plugged in
+      Plugged in now at Z:\, 1.2 GB free   (grey)
+         (grey)
+      Back up to it now
+      Check every copy on it
+      Check copies not checked lately
+      Open in Explorer
+      Compress the copies on it...
+      Test the drive...
+         (grey)
+      Where it stands, name, where it is kept, hardware details...
+      Mark it lost or broken...
+       (grey)
+    Set up an external or removable drive...
+    Add an extra place for starred files...
+    Back up to every plugged-in drive
+    Drives...
+    Status of every drive...
+    Files at risk, and which drive to plug in...
+  
+  Stop the running &job	Esc   (grey)
+  
+  &Settings...
+&Help
+  Show the app &log
+  Show saved error &reports
+  What the file list &shows
+  How long &encrypting takes
+  &About BRODALF
+menu View->Language->Deutsch
+shot 01-german
+  !! no button 'Auf den neuesten'
+shot 02-german-ask
+  (no dialog)
+$ brodalf-cli catch-up C:/Users/olga/new.brodalf
+  C:/Users/olga/Home/Folder 1/doc 001.txt could not be put aside: left as it is
+7 files are up to date now
+1 file was left as it was: the lines above say why
+[exit 2]
+
+left aside: []
+$ brodalf-cli scan C:/Users/olga/new.brodalf
+  scanning C:/Users/olga/Home
+scanned 23 files in 11 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file is not brought up to date yet: it is an older version. That is since the database was
+recovered or a backup root pointed at another folder; nobody changed or deleted it
+  Docs/Folder 1/doc 001.txt: an older version is here, v2 is on Blue
+bring it up to date, with the drive that has the newer ones plugged in:  brodalf-cli catch-up C:/Users/olga/new.brodalf
+or, if it is right as it is here:  brodalf-cli catch-up C:/Users/olga/new.brodalf --keep
+[exit 0]
+
+$ brodalf-cli catch-up C:/Users/olga/new.brodalf
+1 file is up to date now
+[exit 0]
+
+left aside: []
+$ brodalf-cli scan C:/Users/olga/new.brodalf
+  scanning C:/Users/olga/Home
+scanned 23 files in 11 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+as before the PC was lost: True []
+$ brodalf-cli backup C:/Users/olga/new.brodalf Z:\
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+backup: 8 copied (101 bytes), 0 already there, 0 failed
+6 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  23 of 23 files, 2 MB of 2 MB, on "Red"; 23 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  23 of 23 files, 2 MB of 2 MB, on "Blue"; 23 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/Users/olga/new.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli need C:/Users/olga/new.brodalf
+0 of 23 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+windows: [('C:/Users/olga/new.brodalf - BRODALF', 'BrodalfMain')]
+shot 03-green
+  LOG 07:30:53   Datenbank geöffnet. Ihre Quellordner werden gescannt, um Änderungen seit dem letzten Scan zu finden. Gesichert wird erst, wenn Sie auf „Sichern“ klicken.
+  LOG 07:30:53   2 Sicherungslaufwerke sind angeschlossen.
+  LOG 07:30:53   Blue ist angeschlossen.
+  LOG 07:30:53   Red ist angeschlossen.
+  LOG 07:30:53   Scannen: C:\Users\olga\Home
+  LOG 07:30:53   Scan abgeschlossen: 23 Dateien. Seit dem letzten Scan: 0 neu, 0 geändert, 0 verschoben oder umbenannt, 0 gelöscht; 0 Bytes gelesen.
+   (37.8s)

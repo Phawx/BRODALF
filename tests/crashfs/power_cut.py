@@ -99,8 +99,8 @@ Run as
 points always cut (below); 0: every point. --seeds: random states per
 point for the journal and drive-liar kinds (0: none of them; the second
 cut still takes one). Their defaults, 8 points, 1 seed and a second cut
-of 1, are what ctest runs (about 25 minutes on 4 cores; 30 points and 2
-second cuts take about 50); BRODALF_POWER_CUT_POINTS,
+of 1, are what ctest runs (about 75 minutes on 4 cores; the flushes of the
+database's log alone are some 30 points of a backup); BRODALF_POWER_CUT_POINTS,
 BRODALF_POWER_CUT_SEEDS and BRODALF_POWER_CUT_SECOND in the environment
 set others (CI's runs), and the options set others still. An unknown
 --scenario is an error.

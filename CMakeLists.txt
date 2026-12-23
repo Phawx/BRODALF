@@ -468,7 +468,7 @@ if(BRODALF_BUILD_TESTS)
     # finish (and, cut in turn, leave a catalog that opens), and a restore
     # give the files back (tests/crashfs/power_cut.py; run it by hand with
     # --points 0 for every point). 8 points, 1 seed and 1 second cut, about
-    # 25 minutes on 4 cores, unless BRODALF_POWER_CUT_POINTS,
+    # 75 minutes on 4 cores, unless BRODALF_POWER_CUT_POINTS,
     # BRODALF_POWER_CUT_SEEDS and BRODALF_POWER_CUT_SECOND say otherwise.
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         find_package(Python3 COMPONENTS Interpreter)
@@ -479,7 +479,7 @@ if(BRODALF_BUILD_TESTS)
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/crashfs/power_cut.py
                              --cli $<TARGET_FILE:brodalf-cli> --shim $<TARGET_FILE:crashfs>
                              --work ${CMAKE_CURRENT_BINARY_DIR}/power-cut)
-            set_tests_properties(power_cut PROPERTIES TIMEOUT 3600)
+            set_tests_properties(power_cut PROPERTIES TIMEOUT 9000)
             # The command line's dead ends (UX review 11): Ctrl+C at a
             # prompt, a lock left by a killed command, help and version,
             # mistakes that are not crashes, drives told apart.

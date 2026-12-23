@@ -1,65 +1,40 @@
 from flow import *
-# second stranger: messy folder names, small stick, dark mode, dialogs with wrong input
-print(ps(r"Set-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize AppsUseLightTheme 0"))
-base=r"D:\Work & Play" if os.path.exists("D:\\") else r"C:\Work & Play"
-random.seed(1)
-for i in range(120):
-    p=os.path.join(base,["Übersicht","a & b","2024 [final]","long "+"x"*60][i%4]); os.makedirs(p,exist_ok=True)
-    open(os.path.join(p,f"file & {i}.dat"),"wb").write(random.randbytes(12_000_000 if i%10==0 else 5000))
-one=Drive("Small", fs="fat32", mb=700)
-def a():
-    start(); look("start")
-    keys("^n",1.5); d=dlg(); 
-    press(d[0],"Add"); pick_folder(base); press(d[0],"Add"); pick_folder(base); look("same-twice"); 
-    x=dlg(1,(d[0],)); 
-    if x: keys("{ENTER}",1)
-    press(d[0],"Add"); pick_folder(base+r"\a & b"); look("nested"); 
-    x=dlg(1,(d[0],)); 
-    if x: keys("{ENTER}",1)
-    press(d[0],"Add"); pick_folder(one.root); look("stick-as-root")
-    x=dlg(1,(d[0],)); 
-    if x: keys("{ENTER}",1)
-    press(d[0],"Add"); pick_folder("C:\\"); look("whole-C")
-    x=dlg(1,(d[0],)); 
-    if x: keys("{ESC}",1)
-    look("list"); keys("{ESC}",1); look("esc-out")
-step("inputs",a)
+import lab
+base=own_files(); H=tree_hash(base)
+red=Drive("Red WD", mb=2500)
+def a(): start(); wiz([base+r"\Documents",base+r"\Pictures"], r"C:\Users\Public\My backups","wiz"); look("scanned")
+step("wizard",a)
+SET=[("Name this drive","Set up drive"),("Test it first","Back up now"),("Set it up as a backup drive","Set it up as a backup drive")]
 def b():
-    if not tops(APP["pid"])[0][1]=="BrodalfMain": print(tops(APP["pid"]))
-    wiz_new([base],one.root+"db on the stick","wiz")
-step("db on stick",b)
+    btn("Set up a drive"); time.sleep(1); shot("setup-press"); print(menu_items()); pop_menu("Red WD","setup-menu") ; answer("setup",SET); idle(120); time.sleep(1); look("backup1"); main_text(); table(0)
+step("first drive",b)
 def c():
-    for i in range(6):
-        d=dlg(4)
-        if not d: break
-        look(f"offer{i}"); front(d[0])
-        t=dump(d[0])+td(d[0])
-        if "Name this drive" in t:
-            U.SendMessageW(U.GetDlgItem(d[0],1001),0xC,0,ctypes.c_wchar_p("")); press(d[0],"Set up drive"); look("empty-name")
-            x=dlg(1,(d[0],)); 
-            if x: keys("{ENTER}",1)
-            U.SendMessageW(U.GetDlgItem(d[0],1001),0xC,0,ctypes.c_wchar_p("x"*300)); press(d[0],"Set up drive"); look("long-name")
-            x=dlg(1,(d[0],)); 
-            if x: keys("{ENTER}",1)
-            if U.IsWindowVisible(d[0]):
-                U.SendMessageW(U.GetDlgItem(d[0],1001),0xC,0,ctypes.c_wchar_p("Small & red")); press(d[0],"Encrypt the files"); look("enc-ticked"); press(d[0],"Set up drive")
-        elif "assphrase" in t:
-            keys("abc{TAB}abd",.5); look("bad-pass"); keys("{ENTER}",1); look("bad-pass-enter")
-            keys("+{TAB}^a",.2); typ("correct horse 9"); keys("{TAB}^a",.3); typ("correct horse 9"); look("good-pass"); keys("{ENTER}",3)
-        elif not press(d[0],"Set it up as a backup drive") and not press(d[0],"Back up now"): keys("{ENTER}",2)
-    idle(120); time.sleep(1); look("backup-done"); main_text()
-step("setup drive",c)
-def e():
-    d=dlg(2)
-    while d: look("late"); front(d[0]); keys("{ESC}",1); d=dlg(1)
-    for i in range(1,7): front(APP["h"]); keys("^%d"%i,1.2); look(f"dark-tab{i}")
-    btn("Settings"); look("dark-settings"); d=dlg(2)
-    U.SendMessageW(U.GetDlgItem(d[0],1125),0xC,0,ctypes.c_wchar_p("0")); keys("{ENTER}",1); look("copies-0"); 
-    x=dlg(1,(d[0],)); 
-    if x: keys("{ENTER}",1)
-    if U.IsWindowVisible(d[0]): U.SendMessageW(U.GetDlgItem(d[0],1125),0xC,0,ctypes.c_wchar_p("99")); keys("{ENTER}",1); look("copies-99")
-    x=dlg(1,(d[0],)); 
-    if x: keys("{ENTER}",1)
-    keys("{ESC}",1)
-step("dark",e)
-print(main_text()); step("quit",quit_app); shot("end")
+    global stick
+    stick=Drive("KINGSTON", fs="exfat", mb=1600); time.sleep(4); look("second-plugged"); answer("second",SET); idle(120); time.sleep(1); look("backup2"); main_text(); answer("second-after",[("zzz","zzz")],3)
+step("second drive",c)
+def tabs(tag):
+    for i in range(1,7): front(APP["h"]); keys("^%d"%i,1.2); shot(f"{tag}-tab{i}")
+step("tabs",tabs,"full")
+for r in (red.root,stick.root):
+    for p in Path(r).glob("BRODALF/READ ME.txt"): print(p, "\n", p.read_text("utf-8-sig","replace"))
+    got=set(tree_hash(r).values()); print(r,"every file there by hash:", all(v in got for v in H.values()))
+def d_():
+    front(APP["h"]); btn("Check drive"); time.sleep(.5); pop_menu("Red WD","check-menu"); answer("check",[("Check every copy","Check every copy")],3); idle(120); time.sleep(1); look("checked"); main_text()
+step("check",d_)
+def one():
+    front(APP["h"]); keys("^1",.5); os.remove(base+r"\Documents\budget 9.docx"); open(base+r"\Documents\budget 19.docx","ab").write(b"more"); 
+    btn("Scan now"); time.sleep(3); idle(); look("rescan"); answer("rescan",[("zzz","")],2,2); main_text()
+    keys("^6",1); shot("restore-tab"); main_text(); btn("Restore deleted files"); time.sleep(1); look("rest-del")
+    picker(r"C:\Users\Public\Restored"); answer("rest-del",[("Restore","Restore")],4,3); idle(); look("rest-del-done"); main_text()
+    keys("^1",1); 
+step("lose a file",one)
+def every():
+    front(APP["h"]); keys("^6",1); btn("Restore everything"); time.sleep(1); look("rest-all"); os.makedirs(r"C:\Users\Public\All",exist_ok=True); picker(r"C:\Users\Public\All"); answer("rest-all",[("Restore","Restore")],4,3); idle(120); time.sleep(1); look("rest-all-done"); main_text()
+    got=tree_hash(r"C:\Users\Public\All"); print(len(got), "restored;", sum(1 for k,v in got.items() if H.get(k)==v), "same as at first;", [k for k in got if H.get(k)!=got[k]])
+step("restore all",every)
+def reuse():
+    red.unplug(); time.sleep(3); look("red-away"); L=red.letters[0]; lab._given.discard(L); cam=Drive("CAMERA",fs="exfat",mb=600); print("camera at",cam.root,"red was",red.root)
+    os.makedirs(cam.root+"DCIM"); open(cam.root+r"DCIM\p1.jpg","wb").write(b"p"*9000); time.sleep(3); look("camera-plugged"); answer("camera",[("Never ask","Not now")],3,4)
+    front(APP["h"]); keys("^1",.8); btn("Add backup root"); picker(cam.root+"DCIM"); look("camera-root"); answer("camera-root",[("zzz","")],3,3); main_text()
+step("letter reused",reuse)
+step("quit",quit_app); shot("end"); print(ps(r"Get-Content $env:LOCALAPPDATA\BRODALF\brodalf.log -Tail 80"))

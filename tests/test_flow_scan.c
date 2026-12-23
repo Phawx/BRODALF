@@ -574,7 +574,11 @@ static void test_odd_name_kept(void)
     bd_backup_stats bs;
     REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
     CHECK(bs.files_copied == 2 && bs.files_failed == 0);
+    /* Both gone again: cmake, which clears the test folder, cannot remove such a name. */
     DeleteFileW(w);
+    char copy[2048];
+    snprintf(copy, sizeof(copy), "bad/drive/BRODALF/%s/Src/odd\xED\xA0\x80" "name.txt", bd_catalog_uuid(cat));
+    CHECK(bd_remove(at(copy)) == 0);
     bd_catalog_close(cat);
 }
 #endif

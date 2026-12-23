@@ -260,6 +260,16 @@ if want("same-size"):
     same("same-size", tree(home), dict(full, **{"n0.txt": "MADE LATER 0", "f003.txt": OLD % 3,
                                                 "f003.txt.brodalf-older": "from who knows when"}))
 
+if want("two-names"):
+    # Cut short in the middle of the rename: one file, both names.
+    b, home, db, ds, full = new_pc("twonames")
+    expect(0, "two-names: scan", "scan", db)
+    os.link(home + "/f000.txt", home + "/f000.txt.brodalf-older")
+    write(home + "/n0.txt.brodalf-tmp", "made la")
+    write(home + "/mine.brodalf-tmp", "not BRODALF's")
+    expect(0, "two-names: catch-up", "catch-up", db, out="5 files are up to date now")
+    same("two-names", tree(home), dict(full, **{"mine.brodalf-tmp": "not BRODALF's"}))
+
 if want("equal"):
     # Changed and changed back: two versions, one contents.
     def extra(r):

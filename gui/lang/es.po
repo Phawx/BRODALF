@@ -1978,12 +1978,41 @@ msgstr "No se puede leer la copia de la base de datos."
 
 #, c-format
 msgid ""
-"%ls is where a folder must go, and no drive holds it, so it was left as it is."
-msgstr "%ls está donde debe ir una carpeta, y ninguna unidad lo tiene, así que se dejó como está."
+"%ls is where a folder must go, and was never backed up, so it was left as it is."
+msgstr ""
+"%ls está donde debe ir una carpeta y nunca se copió, así que se dejó como está."
 
 #, c-format
 msgid "%ls changed since it was scanned, so it was left as it is."
 msgstr "%ls cambió desde el análisis, así que se dejó como está."
+
+#, c-format
+msgid "%ls was not brought up to date, because %ls is a link."
+msgstr ""
+"%ls no se puso al día, porque %ls es un enlace."
+
+#, c-format
+msgid "%ls cannot be read, so it was left as it is."
+msgstr ""
+"%ls no se puede leer, así que se dejó como está."
+
+#, c-format
+msgid ""
+"%ls is open in another program, so it was left as it is. Close it there and bring the files up to date again."
+msgstr ""
+"%ls está abierto en otro programa, así que se dejó como está. Ciérralo allí y vuelve a poner los archivos al día."
+
+#, c-format
+msgid ""
+"%ls was left as it is, because there is a %ls already. Move that one away and bring the files up to date again."
+msgstr ""
+"%ls se dejó como está, porque ya hay un %ls. Muévelo a otro sitio y vuelve a poner los archivos al día."
+
+#, c-format
+msgid ""
+"%ls is not there: its disk may have been unplugged. Nothing was changed."
+msgstr ""
+"%ls no está: puede que se haya desconectado su disco. No se cambió nada."
 
 #, c-format
 msgid "%ls is in use or cannot be renamed, so it was left as it is."
@@ -1995,13 +2024,40 @@ msgid "%ls could not be given its name back. It is %ls now."
 msgstr "No se pudo devolver su nombre a %ls. Ahora se llama %ls."
 
 #, c-format
-msgid "The older version of %ls could not be removed. It is %ls now."
-msgstr "No se pudo quitar la versión anterior de %ls. Ahora es %ls."
+msgid ""
+"The older version of %ls is kept as %ls, because the disk did not confirm that the newer one lasts. Delete it once you no longer need it."
+msgstr ""
+"La versión anterior de %ls se conserva como %ls, porque el disco no confirmó que la más nueva perdure. Bórrala cuando ya no la necesites."
 
 #, c-format
-msgid "The older version of %ls is on no drive, so it is kept as %ls."
+msgid ""
+"The older version of %ls is kept as %ls, because this was stopped. Delete it once you no longer need it."
 msgstr ""
-"La versión anterior de %ls no está en ninguna unidad, así que se conserva como %ls."
+"La versión anterior de %ls se conserva como %ls, porque esto se detuvo. Bórrala cuando ya no la necesites."
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because it cannot be read or removed. Delete it once you no longer need it."
+msgstr ""
+"La versión anterior de %ls se conserva como %ls, porque no se puede leer o quitar. Bórrala cuando ya no la necesites."
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because it changed since it was backed up. Delete it once you no longer need it."
+msgstr ""
+"La versión anterior de %ls se conserva como %ls, porque cambió desde que se copió. Bórrala cuando ya no la necesites."
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because no drive plugged in now has a copy of it that reads back right. Delete it once you no longer need it."
+msgstr ""
+"La versión anterior de %ls se conserva como %ls, porque ninguna unidad conectada tiene una copia suya que se lea bien. Bórrala cuando ya no la necesites."
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because another program has it open. Delete it once you no longer need it."
+msgstr ""
+"La versión anterior de %ls se conserva como %ls, porque otro programa la tiene abierta. Bórrala cuando ya no la necesites."
 
 #, c-format
 msgid "%ls was never backed up, so it was not restored."
@@ -4111,8 +4167,10 @@ msgid ""
 " The older version of %lld file stays beside the new one; the log says why."
 msgid_plural ""
 " The older versions of %lld files stay beside the new ones; the log says why."
-msgstr[0] " La versión anterior de %lld archivo se queda junto a la nueva; el registro dice por qué."
-msgstr[1] " Las versiones anteriores de %lld archivos se quedan junto a las nuevas; el registro dice por qué."
+msgstr[0] ""
+" La versión anterior de %lld archivo se queda junto a la nueva; el registro dice por qué."
+msgstr[1] ""
+" Las versiones anteriores de %lld archivos se quedan junto a las nuevas; el registro dice por qué."
 
 #, c-format
 msgid " %lld file could not be brought up to date; the log says why."
@@ -12631,10 +12689,10 @@ msgstr[1] ""
 
 msgid ""
 "Bring them up to date\n"
-"BRODALF puts the last version of each back in its folder, from the drives plugged in. An older file is taken away only when a drive holds a good copy of it."
+"BRODALF puts the last version of each back in its folder, from the drives plugged in. An older file is taken away only when a drive plugged in has a good copy of it; otherwise it stays beside, named .brodalf-older."
 msgstr ""
 "Ponerlos al día\n"
-"BRODALF devuelve la última versión de cada uno a su carpeta, desde las unidades conectadas. Un archivo anterior solo se quita cuando una unidad tiene una copia buena de él."
+"BRODALF devuelve la última versión de cada uno a su carpeta, desde las unidades conectadas. Un archivo anterior solo se quita cuando una unidad conectada tiene una copia buena de él; si no, se queda al lado, con el nombre .brodalf-older."
 
 msgid ""
 "They are right as they are\n"
@@ -16870,10 +16928,13 @@ msgid "Add it"
 msgstr "Añadir"
 
 #~ msgid ""
-#~ " The older version of %lld file is on no drive, so it is kept beside the new one; the log says which."
-#~ msgid_plural ""
-#~ " The older versions of %lld files are on no drive, so they are kept beside the new ones; the log says which."
-#~ msgstr[0] ""
-#~ " La versión anterior de %lld archivo no está en ninguna unidad, así que se conserva junto a la nueva; el registro dice cuál."
-#~ msgstr[1] ""
-#~ " Las versiones anteriores de %lld archivos no están en ninguna unidad, así que se conservan junto a las nuevas; el registro dice cuáles."
+#~ "%ls is where a folder must go, and no drive holds it, so it was left as it is."
+#~ msgstr ""
+#~ "%ls está donde debe ir una carpeta, y ninguna unidad lo tiene, así que se dejó como está."
+
+#~ msgid "The older version of %ls could not be removed. It is %ls now."
+#~ msgstr "No se pudo quitar la versión anterior de %ls. Ahora es %ls."
+
+#~ msgid "The older version of %ls is on no drive, so it is kept as %ls."
+#~ msgstr ""
+#~ "La versión anterior de %ls no está en ninguna unidad, así que se conserva como %ls."

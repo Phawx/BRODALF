@@ -5366,12 +5366,30 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"%p was not backed up while it was as it was then, so it was not restored",
      N_(L"%ls was not backed up while it was as it was then, so it was not restored."), 0},
     {"the copy of the database cannot be read", N_(L"The copy of the database cannot be read.")},
-    {"%p is where a folder must go, and no drive holds it: left as it is", N_(L"%ls is where a folder must go, and no drive holds it, so it was left as it is.")},
+    {"%p is where a folder must go, and was never backed up: left as it is", N_(L"%ls is where a folder must go, and was never backed up, so it was left as it is.")},
     {"%p changed since it was scanned: left as it is", N_(L"%ls changed since it was scanned, so it was left as it is.")},
+    {"%p is not brought up to date: %p is a link", N_(L"%ls was not brought up to date, because %ls is a link.")},
+    {"%p cannot be read: left as it is", N_(L"%ls cannot be read, so it was left as it is.")},
+    {"%p is open in another program: left as it is. Close it and do this again",
+     N_(L"%ls is open in another program, so it was left as it is. Close it there and bring the files up to date again.")},
+    {"%p is left as it is: there is a %p already. Move that away and do this again",
+     N_(L"%ls was left as it is, because there is a %ls already. Move that one away and bring the files up to date again.")},
+    {"%p is not there: its disk may have been unplugged. Nothing was changed",
+     N_(L"%ls is not there: its disk may have been unplugged. Nothing was changed.")},
     {"%p could not be put aside: left as it is", N_(L"%ls is in use or cannot be renamed, so it was left as it is.")},
     {"%p could not be put back: it is %p now", N_(L"%ls could not be given its name back. It is %ls now.")},
-    {"the older %p could not be removed: it is %p now", N_(L"The older version of %ls could not be removed. It is %ls now.")},
-    {"the older %p is on no drive: kept as %p", N_(L"The older version of %ls is on no drive, so it is kept as %ls.")},
+    {"the older version of %p is kept as %p, as the disk did not confirm that the newer one lasts. Delete it once you no longer need it",
+     N_(L"The older version of %ls is kept as %ls, because the disk did not confirm that the newer one lasts. Delete it once you no longer need it.")},
+    {"the older version of %p is kept as %p, as this was stopped. Delete it once you no longer need it",
+     N_(L"The older version of %ls is kept as %ls, because this was stopped. Delete it once you no longer need it.")},
+    {"the older version of %p is kept as %p, as it cannot be read or removed. Delete it once you no longer need it",
+     N_(L"The older version of %ls is kept as %ls, because it cannot be read or removed. Delete it once you no longer need it.")},
+    {"the older version of %p is kept as %p, as it changed since it was backed up. Delete it once you no longer need it",
+     N_(L"The older version of %ls is kept as %ls, because it changed since it was backed up. Delete it once you no longer need it.")},
+    {"the older version of %p is kept as %p, as no drive plugged in now has a copy of it that reads back right. Delete it once you no longer need it",
+     N_(L"The older version of %ls is kept as %ls, because no drive plugged in now has a copy of it that reads back right. Delete it once you no longer need it.")},
+    {"the older version of %p is kept as %p, as another program has it open. Delete it once you no longer need it",
+     N_(L"The older version of %ls is kept as %ls, because another program has it open. Delete it once you no longer need it.")},
     {"%p was never backed up, so it was not restored", N_(L"%ls was never backed up, so it was not restored."), 0},
     {"%p: every copy of it was found damaged or missing, so it was not restored",
      N_(L"%ls was not restored: every copy of it was found damaged or missing."), 0},
@@ -25741,7 +25759,7 @@ static void ask_behind(void)
     if (b.ready) {
         bt[k].nButtonID = 4300;
         bt[k++].pszButtonText = T(L"Bring them up to date\nBRODALF puts the last version of each back in its folder, from the drives plugged in. An older file is taken away only when "
-                                  L"a drive holds a good copy of it.");
+                                  L"a drive plugged in has a good copy of it; otherwise it stays beside, named .brodalf-older.");
     }
     bt[k].nButtonID = 4301;
     bt[k++].pszButtonText = T(L"They are right as they are\nThe scan then counts them as changed or deleted since their last backup.");

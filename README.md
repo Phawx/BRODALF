@@ -1118,7 +1118,11 @@ than their last backup or missing. It does not take them as changed or
 deleted, backs none of them up, and the top of the window says that they are
 **not brought up to date yet**. **Bring them up to date...** (`catch-up`)
 puts the last versions in their folders from the drives plugged in. An older
-file is taken away only when a drive holds a good copy of it. If they are
+file is first renamed to `<name>.brodalf-older`, and is taken away only once
+the last version is in its place and a copy of the older one was read whole
+from a drive plugged in just then; otherwise it stays beside, and BRODALF says
+so and why. A file that is open in another program, is a link, or was never
+backed up as it is now is left alone. If they are
 right as they are, say so there (`catch-up --keep`). The same goes for a
 backup root you point at another folder.
 

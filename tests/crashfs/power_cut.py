@@ -1234,7 +1234,10 @@ class CatchUp(Scenario):
             rc, out = case.cli_run(base, args, ctx.get("env"))
             if rc != 0:
                 bad.append("afterwards, %s: exit %d: %s" % (args[0], rc, out.strip()[-400:]))
-            elif args[0] == "scan" and (" 0 changed" not in out or "not brought up to date" in out):
+            # file-006.txt is a folder now, and the root was pointed at this
+            # state's folder: the scan asks about it.
+            elif args[0] == "scan" and (" 0 changed" not in out or "an older version is here" in out or
+                                        any("not here, v" in w and "file-006.txt" not in w for w in out.splitlines())):
                 bad.append("afterwards, the scan finds: %s" % out.strip()[-400:])
 
 

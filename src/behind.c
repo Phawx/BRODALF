@@ -401,6 +401,16 @@ static void put_aside(bd_catalog *cat, const char *root, const behind_file *f, b
         bd_logf(log, log_ctx, "%s is open in another program: left as it is. Close it and do this again", f->path);
         return;
     }
+    /* Cut short between the two halves of a rename, one file has both names:
+     * once the new one lasts, the old one goes. */
+    if (bd_same_file(f->path, f->aside) == 1) {
+        char *dir = bd_strdup(f->path);
+        size_t n = dir ? strlen(dir) - strlen(bd_rel_basename(dir)) : 0;
+        if (n > 1) dir[n - 1] = '\0';
+        int gone = n > 1 && bd_fsync_dir(dir) == 0 && bd_same_file(f->path, f->aside) == 1 && bd_remove(f->path) == 0;
+        free(dir);
+        if (gone) return;
+    }
     if (bd_stat(f->aside, &now) == 0) {
         bd_logf(log, log_ctx, "%s is left as it is: there is a %s already. Move that away and do this again", f->path, f->aside);
         return;
@@ -438,18 +448,25 @@ static void drop_aside(bd_catalog *cat, const behind_file *f, int lasts, bd_stor
 {
     bd_stat_t st, now;
     char hash[BD_HASH_HEX_LEN + 1];
-    const char *why = NULL;
-    if (!lasts) why = "the disk did not confirm that the newer one lasts";
-    else if (bd_cancelled(cat)) why = "this was stopped";
-    else if (bd_stat(f->aside, &st) != 0 || bd_hash_file(f->aside, NULL, hash, NULL) != 0) why = "it cannot be read";
-    else if (!known(cat, f->id, hash)) why = "it changed, and was never backed up like that";
-    else if (!bd_read_back_somewhere(cat, f->id, hash, st.size, store)) why = "no drive plugged in now has a copy of it that reads back right";
-    else if (bd_open_elsewhere(f->aside)) why = "another program has it open";
-    else if (bd_stat(f->aside, &now) != 0 || now.size != st.size || now.mtime_ns != st.mtime_ns || now.ctime_ns != st.ctime_ns) why = "it changed just now";
-    else if (bd_remove_read_only(f->aside) != 0) why = "it cannot be removed";
+    int why = !lasts                                                                                             ? 1
+              : bd_cancelled(cat)                                                                                 ? 2
+              : bd_stat(f->aside, &st) != 0 || bd_hash_file(f->aside, NULL, hash, NULL) != 0                      ? 3
+              : !known(cat, f->id, hash)                                                                          ? 4
+              : !bd_read_back_somewhere(cat, f->id, hash, st.size, store)                                         ? 5
+              : bd_open_elsewhere(f->aside)                                                                       ? 6
+              : bd_stat(f->aside, &now) != 0 || now.size != st.size || now.mtime_ns != st.mtime_ns || now.ctime_ns != st.ctime_ns ? 4
+              : bd_remove_read_only(f->aside) != 0                                                                ? 3
+                                                                                                                  : 0;
     if (!why) return;
     out->files_kept++;
-    bd_logf(log, log_ctx, "%s: the older version is kept beside it as %s, as %s. Delete it once you no longer need it", f->path, bd_rel_basename(f->aside), why);
+    bd_logf(log, log_ctx,
+            why == 1   ? "the older version of %s is kept as %s, as the disk did not confirm that the newer one lasts. Delete it once you no longer need it"
+            : why == 2 ? "the older version of %s is kept as %s, as this was stopped. Delete it once you no longer need it"
+            : why == 3 ? "the older version of %s is kept as %s, as it cannot be read or removed. Delete it once you no longer need it"
+            : why == 4 ? "the older version of %s is kept as %s, as it changed since it was backed up. Delete it once you no longer need it"
+            : why == 5 ? "the older version of %s is kept as %s, as no drive plugged in now has a copy of it that reads back right. Delete it once you no longer need it"
+                       : "the older version of %s is kept as %s, as another program has it open. Delete it once you no longer need it",
+            f->path, f->aside);
 }
 
 /* The folders from top down made for the file at path, where one was left

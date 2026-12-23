@@ -1802,6 +1802,7 @@ typedef struct {
      * alone are read again) nothing: then it is asked for each file. */
     bd_known known;
     int only_some;
+    int kept_out;  /* the folder scan_item looks at is not entered */
     int64_t *seen; /* only_some: the files found as they were */
     size_t n_seen, cap_seen;
     fresh_file *fresh;
@@ -3751,7 +3752,8 @@ static int scan_item(scan_ctx *c, const char *rel, const char *skey, const bd_st
         keep_left_out(c, rel, st);
         return st->is_dir ? BD_WALK_SKIP : 0;
     }
-    if (st->is_dir && (is_own_store(c, rel) || is_good_copy_folder(rel))) return BD_WALK_SKIP;
+    /* (What enter_folder kept out stays out: nothing in it is told.) */
+    if (st->is_dir && (c->kept_out || is_own_store(c, rel) || is_good_copy_folder(rel))) return BD_WALK_SKIP;
     if (st->is_file && is_own_file(c, rel)) return 0;
     if (st->is_file && is_sheet_leftover(c, rel)) return 0;
 
@@ -4053,6 +4055,7 @@ static int scan_folder(void *ctx, bd_walk_folder *f)
                 else if (!(it->flags & BD_KNOWN_DELETED)) other = it->id;
             }
         }
+        c->kept_out = !e->enter;
         int r = scan_item(c, rel, key, &e->st, &had, parent, other);
         if (r == BD_WALK_SKIP) e->enter = 0;
         else if (r) return 1;

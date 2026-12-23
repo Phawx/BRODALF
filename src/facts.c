@@ -28,6 +28,7 @@
  * commit with files left to do, so no writer can forget. bd_audit works
  * all of it out from the tables again (pass.c), and compares. */
 #include "internal.h"
+#include "known.h"
 
 #include <stddef.h>
 #include <stdlib.h>
@@ -243,7 +244,7 @@ int bd_dirty_begin(bd_catalog *cat)
     if (sqlite3_create_function_v2(cat->db, "bd_dirty", 1, SQLITE_UTF8, cat, dirty_fn, NULL, NULL, NULL) != SQLITE_OK ||
         sqlite3_create_function_v2(cat->db, "bd_dirty", 4, SQLITE_UTF8, cat, dirty_fn, NULL, NULL, NULL) != SQLITE_OK ||
         sqlite3_create_function_v2(cat->db, "bd_wrote", 1, SQLITE_UTF8, cat, wrote_fn, NULL, NULL, NULL) != SQLITE_OK ||
-        bd_facts_functions(cat) != 0 || ids_module(cat) != 0)
+        bd_facts_functions(cat) != 0 || bd_known_function(cat) != 0 || ids_module(cat) != 0)
         return -1;
     sqlite3_rollback_hook(cat->db, on_rollback, cat);
     return bd_exec(cat, TRIGGERS);

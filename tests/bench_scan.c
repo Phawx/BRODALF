@@ -10,7 +10,8 @@
  * no more than so many of each round (to look at one alone). Each
  * line says what a scan took, and what it found. Not a test: nothing is
  * checked but that. BENCH_WORKERS=n: hash on n threads; BENCH_COLD=1: the
- * files are not in the system's memory at the first scan. */
+ * files are not in the system's memory at the first scan; BENCH_WAIT=ms:
+ * before each scan, for the system to write out what was changed before. */
 #include "brodalf.h"
 #include "internal.h"
 #include "prof.h"
@@ -91,6 +92,7 @@ static void timed(bd_catalog *cat, const char *what)
 {
     bd_scan_stats s;
     if (done++ >= most) return;
+    if (getenv("BENCH_WAIT")) bd_sleep_ms(atoi(getenv("BENCH_WAIT")));
     int64_t t = bd_now_ms(), c = cpu_ms();
     if (bd_scan(cat, &s, quiet, NULL) != BD_OK) die("scan", cat);
     t = bd_now_ms() - t;

@@ -149,7 +149,7 @@ static int put_in_order(bd_known *k)
 /* The columns of a row, as LOAD hands them over. */
 enum { C_ID, C_PARENT, C_REL, C_DIR, C_SIZE, C_MTIME, C_VERSION, C_DELETED, C_LEFT_OUT, C_ACK, C_UNREAD, C_CLOUD, C_CTIME, C_TRAITS, C_BTIME,
        C_ATTRS, COLUMNS };
-static const char LOAD[] = "SELECT bd_known(id, parent_id, rel_path, is_dir, size, mtime_ns, current_version_id, deleted, left_out,"
+static const char LOAD[] = "SELECT bd_known(?2, id, parent_id, rel_path, is_dir, size, mtime_ns, current_version_id, deleted, left_out,"
                            " deleted_ack, unread, cloud, ctime_ns, efs<>0 OR data_bytes IS NOT NULL, btime_ns, attrs)"
                            " FROM nodes INDEXED BY nodes_parent WHERE source_id=?1";
 
@@ -204,7 +204,8 @@ static int take_row(bd_known *k, sqlite3_value **c)
 static void take_step(sqlite3_context *ctx, int argc, sqlite3_value **argv)
 {
     (void)argc;
-    if (take_row(sqlite3_user_data(ctx), argv) != 0) sqlite3_result_error_nomem(ctx);
+    bd_known *k = sqlite3_value_pointer(argv[0], "bd_known");
+    if (!k || take_row(k, argv + 1) != 0) sqlite3_result_error_nomem(ctx);
 }
 
 static void take_end(sqlite3_context *ctx)
@@ -212,19 +213,23 @@ static void take_end(sqlite3_context *ctx)
     sqlite3_result_int(ctx, 1);
 }
 
+int bd_known_function(bd_catalog *cat)
+{
+    return sqlite3_create_function_v2(cat->db, "bd_known", COLUMNS + 1, SQLITE_UTF8, NULL, NULL, take_step, take_end, NULL) == SQLITE_OK ? 0 : -1;
+}
+
 int bd_known_load(bd_catalog *cat, int64_t source_id, bd_known *k)
 {
     memset(k, 0, sizeof(*k));
     if (folder_at(k, "", 0) < 0) return -2;
-    if (sqlite3_create_function_v2(cat->db, "bd_known", COLUMNS, SQLITE_UTF8, k, NULL, take_step, take_end, NULL) != SQLITE_OK) return -1;
     sqlite3_stmt *q = NULL;
     int rc = sqlite3_prepare_v2(cat->db, LOAD, -1, &q, NULL);
     if (rc == SQLITE_OK) {
         sqlite3_bind_int64(q, 1, source_id);
+        sqlite3_bind_pointer(q, 2, k, "bd_known", NULL);
         rc = sqlite3_step(q);
     }
     sqlite3_finalize(q);
-    sqlite3_create_function_v2(cat->db, "bd_known", COLUMNS, SQLITE_UTF8, NULL, NULL, NULL, NULL, NULL);
     if (rc != SQLITE_ROW) return rc == SQLITE_NOMEM ? -2 : -1;
     return put_in_order(k);
 }

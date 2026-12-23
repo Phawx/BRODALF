@@ -61,6 +61,8 @@ typedef struct {
 /* Read the rows of source_id. 0; -1 the database could not be read, -2 out of
  * memory. k is to be freed whatever comes back. */
 int bd_known_load(bd_catalog *cat, int64_t source_id, bd_known *k);
+/* The function of SQLite's it reads them with, made as a database opens. */
+int bd_known_function(bd_catalog *cat);
 void bd_known_free(bd_known *k);
 
 /* The folder at path (path_len bytes), or NULL when the catalog has none

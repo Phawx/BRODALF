@@ -946,17 +946,41 @@ static int64_t folder_for(taking *k, int64_t root, const char *rel, int alive, i
     return parent;
 }
 
-/* How the file was when the two last had it alike: the last of s from a job
- * that both know; NULL when there is none. */
-static const was *alike(const story *s)
-{
-    const was *last = NULL;
-    for (size_t i = 0; i < s->n; i++)
-        if (!s->v[i].ours) last = &s->v[i];
-    return last;
-}
-
 static int there(const was *w) { return !(w->state & (BD_PAST_DELETED | BD_PAST_LEFT_OUT)); }
+
+/* What only this side did to the file since the two last had it alike. A job
+ * that both know may stand after one that only one of them knows, and then
+ * its row has what that one did too; so it is asked of each thing who did it
+ * last, and from what. */
+typedef struct {
+    int alike;     /* a job that both know saw it */
+    int changed;   /* its contents, or that it is there; to what they were: no change */
+    int moved;
+    int64_t from;  /* changed: the version before that, 0 when it was not there */
+} since_alike;
+
+static since_alike since_of(const story *s)
+{
+    since_alike r = {0, 0, 0, 0};
+    const was *before = NULL, *place = NULL;
+    for (size_t i = 0; i < s->n; i++) {
+        const was *w = &s->v[i], *prev = i ? w - 1 : NULL;
+        r.alike |= !w->ours;
+        if (!prev || prev->version != w->version || there(prev) != there(w)) {
+            if (!w->ours) r.changed = 0;
+            else if (!r.changed) r.changed = 1, before = prev;
+        }
+        if (!prev || !same_place(prev, w)) {
+            if (!w->ours) r.moved = 0;
+            else if (!r.moved) r.moved = 1, place = prev;
+        }
+    }
+    const was *last = s->n ? &s->v[s->n - 1] : NULL;
+    if (r.changed && before && there(before) == there(last) && before->version == last->version) r.changed = 0;
+    if (r.moved && place && same_place(place, last)) r.moved = 0;
+    r.from = r.changed && before && there(before) ? before->version : 0;
+    return r;
+}
 
 static bd_status file_take(taking *k, int64_t id, int is_dir)
 {
@@ -1002,7 +1026,7 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
     if (!is_dir && versions_take(k, id, node, &v, &nv, &added) != 0) goto fail;
 
     /* Their last contents that a drive has. */
-    const was *t_base = alike(&t), *m_base = alike(&m);
+    since_alike t_did = since_of(&t), m_did = since_of(&m);
     const their_version *last = version_of(v, nv, now.version), *want = last;
     if (last && !last->ok) {
         want = NULL;
@@ -1010,8 +1034,17 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
             if (v[i].ok && (!want || v[i].seq > want->seq)) want = &v[i];
         if (last->fresh && !last->copied && there(&now)) k->st->never_backed++;
     }
-    int64_t t_base_version = t_base ? t_base->version : 0;
-    int t_moved = t_base && !same_place(t_base, &now);
+    /* What the person there has not settled yet is no change of theirs: a file
+     * deleted or renamed on this PC, say, that is there as it was. */
+    char open_sql[200];
+    snprintf(open_sql, sizeof(open_sql), "SELECT COALESCE(SUM(1<<kind),0) FROM theirs.parted WHERE node_id=%lld AND kind IN (" BD_STR(BD_PARTED_NAME) "," BD_STR(BD_PARTED_DELETED) ")", (long long)id);
+    int64_t unsettled = one(cat, open_sql);
+    if (unsettled < 0) goto fail;
+    if (unsettled & (1 << BD_PARTED_NAME)) t_did.moved = 0;
+    if ((unsettled & (1 << BD_PARTED_DELETED)) && (!t_did.from || !last || t_did.from == last->id)) t_did.changed = 0;
+    int t_moved = t_did.alike && t_did.moved;
+    int t_changed = there(&now) && want && t_did.changed && t_did.from != want->id;
+    int t_gone = (now.state & BD_PAST_DELETED) && !(now.state & BD_PAST_LEFT_OUT) && t_did.changed;
 
     /* In numbers of here. */
     for (size_t i = 0; i < t.n; i++) {
@@ -1065,10 +1098,7 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
     snprintf(sql, sizeof(sql), "SELECT unread FROM main.nodes WHERE id=%lld", (long long)node);
     int unread = (int)one(cat, sql);
     behind = unread >= BD_UNREAD_OLDER_NO;
-    int m_changed = !m_base || m_base->version != here.version || there(m_base) != there(&here) || (here.state & ~(BD_PAST_DELETED | BD_PAST_LEFT_OUT)) != 0;
-    int m_moved = !m_base || !same_place(m_base, &here);
-    int t_changed = there(&now) && want && (!t_base || t_base_version != want->id || !there(t_base));
-    int t_gone = (now.state & BD_PAST_DELETED) && !(now.state & BD_PAST_LEFT_OUT) && (!t_base || there(t_base));
+    int m_changed = m_did.changed || (here.state & ~(BD_PAST_DELETED | BD_PAST_LEFT_OUT)) != 0, m_moved = m_did.moved;
     was end = here;
     int older = 0, both = 0;
     if (here.state & BD_PAST_LEFT_OUT) {

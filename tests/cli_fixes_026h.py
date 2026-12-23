@@ -345,27 +345,27 @@ if want("h9"):
     write(os.path.join(r, "after.txt"), "after")
     expect(0, "h9: the new line goes on", "backup", db, "Kilo", "--scan")
     plug(lima)
-    old = copies(lima)[-1]
-    o, e = expect(0, "h9: note", "drives", db, any_="brodalf-cli recover " + old, no_any="has a newer copy")
-    expect(0, "h9: a backup there", "backup", db, "Lima", "--scan")
-    o, e = expect(0, "h9: note after it", "drives", db)
-    line = [l for l in (o + e).splitlines() if "brodalf-cli recover " in l]
-    words = shlex.split(line[0][line[0].index("brodalf-cli recover "):].replace("<new database>", "X")) if line else []
-    if len(words) != 4 or words[2] != old:
-        bad("h9: the command: %r\n%s%s" % (words, o, e))
-    else:
-        rec = os.path.join(b, "look.brodalf")
-        expect(0, "h9: run it", "recover", words[2], rec)
-        o, _ = expect(None, "h9: that copy", "search", rec, "mid2")
-        if "Lima" not in o:
-            bad("h9: another copy was opened\n" + o)
+    # What only the other copy knows is brought in, whatever was put there
+    # since; no other database is opened for it.
+    for what in ("h9: note", "h9: note after a backup there"):
+        o, e = expect(0, what, "drives", db, any_="brodalf-cli take-in ", no_any=["has a newer copy", "brodalf-cli recover "])
+        line = [l for l in (o + e).splitlines() if "brodalf-cli take-in " in l]
+        words = shlex.split(line[0][line[0].index("brodalf-cli take-in "):]) if line else []
+        if words[2:] != [db, "Lima"]:
+            bad("%s: the command: %r\n%s%s" % (what, words, o, e))
+        expect(0, "h9: a backup there", "backup", db, "Lima", "--scan")
+    expect(0, "h9: run it", *words[1:])
+    o, _ = expect(None, "h9: it is known", "search", db, "mid2")
+    if "Lima" not in o:
+        bad("h9: the backups of the other copy are not known\n" + o)
+    expect(0, "h9: nothing more to say", "drives", db, no_any="take-in")
     # Encrypted, with the passphrase not given: not called newer either.
     b, r, db, kilo, lima, env = forked("h9e", 1)
     time.sleep(5.2)
     write(os.path.join(r, "after.txt"), "after")
     expect(0, "h9: encrypted, on", "backup", db, "Kilo", "--scan", env=env)
     plug(lima)
-    expect(None, "h9: encrypted", "drives", db, env=env, any_="that the open one did not save", no_any="has a newer copy")
+    expect(None, "h9: encrypted", "drives", db, env=env, any_="that was used apart from this one", no_any="has a newer copy")
 
 if want("h10"):
     for enc in (1, 0):  # sealed copies, and plain ones that hold the wrapped key all the same

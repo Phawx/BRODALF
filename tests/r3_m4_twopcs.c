@@ -168,6 +168,17 @@ static int parted_cb(void *ctx, const bd_parted_info *f)
     return 0;
 }
 
+static int older_cb(void *ctx, const bd_behind_info *f)
+{
+    state *s = ctx;
+    if (f->why != BD_UNREAD_OLDER) return 0;
+    if (s->n == s->cap) s->v = realloc(s->v, (s->cap = s->cap ? s->cap * 2 : 16) * sizeof(*s->v));
+    s->v[s->n].path = bd_sprintf("%s/%s", f->source_name, f->rel_path);
+    s->v[s->n].mtime = 0;
+    s->v[s->n++].hash[0] = '\0';
+    return 0;
+}
+
 static int say_parted_cb(void *ctx, const bd_parted_info *f)
 {
     char *t = ctx;
@@ -390,15 +401,34 @@ static void two_pcs(int s, int rounds)
                 REQUIRE_OK(bd_behind_get(cat, 0, &b), cat);
                 char names[4000] = "", names2[4000] = "";
                 bd_list_parted(cat, 0, say_parted_cb, names);
+                state was_older = {0};
+                bd_list_behind(cat, 0, older_cb, &was_older);
                 REQUIRE_OK(bd_scan(cat, &ss, keep, NULL), cat);
                 if (ss.roots_missing) scan(cat, &ss);
-                else if (ss.files_changed || ss.files_new || ss.files_deleted || ss.files_moved)
+                else if (ss.files_changed + ss.files_deleted > b.lost || ss.files_new || ss.files_moved)
                     FAIL("the scan after it: %lld changed, %lld new, %lld deleted, %lld moved", (long long)ss.files_changed, (long long)ss.files_new, (long long)ss.files_deleted, (long long)ss.files_moved);
                 bd_behind b2;
                 REQUIRE_OK(bd_behind_get(cat, 0, &b2), cat);
                 bd_list_parted(cat, 0, say_parted_cb, names2);
                 if (strcmp(names, names2) != 0 && getenv("R3_STOP")) exit(3);
                 if (strcmp(names, names2) != 0) fprintf(stderr, "named before the scan:\n%s  after it:\n%s", names, names2);
+                /* Older than what this one knew, it may be just what the other
+                 * went back to: that the scan sees. */
+                if (b2.older < b.older) {
+                    int back = 0;
+                    state_read(&now, at("src"));
+                    for (size_t i = 0; i < was_older.n; i++) {
+                        char sql[1200];
+                        sqlite3_snprintf(sizeof(sql), sql, "SELECT n.unread=0 AND v.hash=%Q FROM nodes n JOIN sources s ON s.id=n.source_id JOIN versions v ON v.id=n.current_version_id"
+                                                           " WHERE s.name||'/'||n.rel_path=%Q AND n.is_dir=0 AND n.deleted=0", hash_in(&now, was_older.v[i].path), was_older.v[i].path);
+                        back += number(cat->db, sql) == 1;
+                    }
+                    state_free(&now);
+                    if (b.older - b2.older == back) b.older = b2.older;
+                }
+                state_free(&was_older);
+                /* What no drive has any more is not waited for. */
+                if (b.lost && b2.older <= b.older && b2.missing <= b.missing && b.older + b.missing - b2.older - b2.missing <= b.lost) b.older = b2.older, b.missing = b2.missing;
                 if (b2.older != b.older || b2.missing != b.missing || b2.both != b.both || b2.renamed != b.renamed || b2.deleted != b.deleted)
                     FAIL("behind: %lld %lld, parted %lld %lld %lld; after a scan %lld %lld, %lld %lld %lld", (long long)b.older, (long long)b.missing, (long long)b.both, (long long)b.renamed, (long long)b.deleted,
                          (long long)b2.older, (long long)b2.missing, (long long)b2.both, (long long)b2.renamed, (long long)b2.deleted);

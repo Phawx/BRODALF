@@ -246,6 +246,16 @@ static void part_from(bd_catalog *cat, int64_t media_id)
     for (int i = 0; i < n; i++)
         if (memcmp(heads[i].h.line_id, mine.line_id, 16) == 0 && !bd_line_holds(cat, &heads[i].h)) theirs = (int64_t)heads[i].h.number;
     bd_copy_heads_free(heads, n);
+    /* The name that this one's copy would get, on a drive with copies of so
+     * many lines that not all were looked into. */
+    char tag[9], name[64], *dir = copies_dir(cat, media_id);
+    bd_line_tag(cat, tag);
+    snprintf(name, sizeof(name), "catalog-r%08lld-%s.brodalf", (long long)mine.number, tag);
+    char *path = dir ? bd_path_join(dir, name) : NULL;
+    bd_dbheader is;
+    if (path && bd_dbh_read(path, &is) == BD_DBH_OK && !bd_line_holds(cat, &is)) theirs = (int64_t)mine.number;
+    free(path);
+    free(dir);
     if (!theirs) return;
     /* What the two are sure to share ends before the first number there that
      * is not from here. */

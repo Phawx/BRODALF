@@ -2185,8 +2185,8 @@ msgid "%ls is a copy of another database, not of this one."
 msgstr "%ls ist eine Kopie einer anderen Datenbank, nicht dieser."
 
 msgid ""
-"Many files on this PC changed at once, and you did not say yet whether that was you. Review those files at the top of the window first, then bring in what the drive knows."
-msgstr "Viele Dateien auf diesem PC haben sich auf einmal geändert, und Sie haben noch nicht gesagt, ob Sie das waren. Sehen Sie sich diese Dateien zuerst oben im Fenster an und übernehmen Sie dann, was das Laufwerk weiß."
+"Many files on this PC changed since the last backup, and you did not say yet whether that was you. Review them at the top of the window first, then bring in what the drive knows."
+msgstr "Viele Dateien auf diesem PC haben sich seit der letzten Sicherung geändert, und Sie haben noch nicht gesagt, ob Sie das waren. Sehen Sie sich diese Dateien zuerst oben im Fenster an und übernehmen Sie dann, was das Laufwerk weiß."
 
 msgid ""
 "This database and the copy on the drive were each set to encrypt after they parted, with a key of its own. One database cannot open what both encrypted, so nothing was brought in. Keep both: this one, and the other one recovered into a file of its own (File > Recover the database from a backup drive...)."
@@ -4219,6 +4219,11 @@ msgstr[1] "%lld Versionen von Dateien"
 msgid ""
 "The open database knows now what %.200ls knew: %ls and %ls more. No file on this PC or on a drive was changed."
 msgstr "Die geöffnete Datenbank weiß jetzt, was %.200ls wusste: %ls und %ls mehr. Keine Datei auf diesem PC oder auf einem Laufwerk wurde geändert."
+
+#, c-format
+msgid ""
+"The open database knows now what %.200ls knew: %ls more. No file on this PC or on a drive was changed."
+msgstr "Die geöffnete Datenbank weiß jetzt, was %.200ls wusste: %ls mehr. Keine Datei auf diesem PC oder auf einem Laufwerk wurde geändert."
 
 #, c-format
 msgid " %lld more drive is listed."
@@ -17177,7 +17182,7 @@ msgstr "Auch die Namen der Dateien und Ordner dort verbergen"
 msgid "Add it"
 msgstr "Hinzufügen"
 
-#~ msgid "%lld backup or other job"
-#~ msgid_plural "%lld backups and other jobs"
-#~ msgstr[0] "%lld Sicherung oder anderer Vorgang"
-#~ msgstr[1] "%lld Sicherungen und andere Vorgänge"
+#~ msgid ""
+#~ "Many files on this PC changed at once, and you did not say yet whether that was you. Review those files at the top of the window first, then bring in what the drive knows."
+#~ msgstr ""
+#~ "Viele Dateien auf diesem PC haben sich auf einmal geändert, und Sie haben noch nicht gesagt, ob Sie das waren. Sehen Sie sich diese Dateien zuerst oben im Fenster an und übernehmen Sie dann, was das Laufwerk weiß."

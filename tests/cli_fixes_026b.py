@@ -273,7 +273,7 @@ if want("4"):
     expect(0, "4: back up to Lima with the recovered database", "backup", db, "Lima", "--scan")
     # Named by the line of the database too, its number is its own.
     o, e = expect(0, "4: the drive still is said to hold another line", "preview", db, "Lima",
-                  any_="has a copy of this database that the open one did not save: revision %d," % rev_of(old))
+                  any_=["has a copy of this database that was used apart from this one", "brodalf-cli take-in"])
     now = [c for c in copies(lima) if c not in were][-1]
     old = leave_behind(lima, old)
     for given in ((lima,), (kilo, lima), (lima, kilo)):
@@ -456,7 +456,7 @@ if want("34"):
         lose(db)
         expect(0, "34: recover", "recover", *(given + (db,)), env=pw(P1))
         for cmd in (("status", db), ("search", db, "f000"), ("restore-plan", db)):
-            expect(None, "34: %s after it" % cmd[0], *cmd, no_any=["no record of saving", "did not save"])
+            expect(None, "34: %s after it" % cmd[0], *cmd, no_any=["no record of saving", "used apart"])
 
 # ---- 20: recovered from an older copy, as the newest is damaged: later files
 # may be on the drive. No promise that a scan catches up without the folders.
@@ -610,10 +610,13 @@ if want("72"):
     write(os.path.join(r, "n.txt"), "n")
     expect(0, "72: back up the recovered one", "backup", rec, "D 3", "--scan")
     o, e = expect(None, "72: the first database", "preview", db, "D 3")
-    words = hint_after(o + e, "brodalf-cli recover ")
-    # That very copy, not the folder, where the newest line's would open (round 2, h9).
-    if not words or not words[2].startswith(d + os.sep) or not os.path.isfile(words[2]):
-        bad("72: the newer copy's command: %r\n%s" % (words, o + e))
+    # Not another database to open: what it knows is brought into this one.
+    words = hint_after(o + e, "brodalf-cli take-in ")
+    if not words or words[2:] != [db, "D 3"]:
+        bad("72: the other copy's command: %r\n%s" % (words, o + e))
+    else:
+        run_hint("72: take-in", words)
+        expect(None, "72: it is known now", "preview", db, "D 3", no_any="take-in")
 
 # ---- 73: a set-up that fails suggests no recovery key.
 if want("73"):

@@ -5460,8 +5460,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"wait until the job that runs is done", N_(L"Wait until the job that runs is done.")},
     {"%p is a copy of another database, not of this one", N_(L"%ls is a copy of another database, not of this one.")},
     {"many files on this PC changed at once, and you did not say yet whether that was you: answer that first",
-     N_(L"Many files on this PC changed at once, and you did not say yet whether that was you. Review those files at the top of the "
-        L"window first, then bring in what the drive knows.")},
+     N_(L"Many files on this PC changed since the last backup, and you did not say yet whether that was you. Review them at the top of "
+        L"the window first, then bring in what the drive knows.")},
     {"this database and the copy on the drive were each set to encrypt after they parted, with a key of its own. One database cannot "
      "open what both encrypted, so keep both: this one, and the other recovered into a file of its own",
      N_(L"This database and the copy on the drive were each set to encrypt after they parted, with a key of its own. One database cannot "
@@ -7630,7 +7630,10 @@ static void took_words(const job *j, const bd_take_in_stats *got, wchar_t *out, 
     }
     swprintf(a, 120, TN(got->jobs, L"%lld backup", L"%lld backups"), (long long)got->jobs);
     swprintf(b, 120, TN(got->versions, L"%lld version of a file", L"%lld versions of files"), (long long)got->versions);
-    swprintf(out, cap, T(L"The open database knows now what %.200ls knew: %ls and %ls more. No file on this PC or on a drive was changed."), name, a, b);
+    if (got->versions)
+        swprintf(out, cap, T(L"The open database knows now what %.200ls knew: %ls and %ls more. No file on this PC or on a drive was changed."), name, a, b);
+    else
+        swprintf(out, cap, T(L"The open database knows now what %.200ls knew: %ls more. No file on this PC or on a drive was changed."), name, a);
     size_t n = wcslen(out);
     if (got->drives) {
         swprintf(out + n, cap - n, TN(got->drives, L" %lld more drive is listed.", L" %lld more drives are listed."), (long long)got->drives);
@@ -7687,7 +7690,6 @@ static DWORD WINAPI worker(LPVOID arg)
             memset(&got, 0, sizeof(got));
             if ((s = take_in_all(j, &got)) != BD_OK) break;
             took_words(j, &got, took, COUNT_OF(took));
-            post_text(WM_APP_LOG, took);
         }
         if (j->catch_up) {
             s = j->catch_up == 1 ? bd_catch_up(g_cat, 0, &cu, job_log, j) : j->catch_up == 3 ? bd_behind_beside(g_cat, 0, &cu, job_log, j)
@@ -7695,6 +7697,7 @@ static DWORD WINAPI worker(LPVOID arg)
             if (s != BD_OK) break;
         }
         s = bd_scan_ex(g_cat, &so, &st, job_log, j);
+        if (s != BD_OK && took[0]) post_text(WM_APP_LOG, took); /* else the summary says it */
         bd_behind now;
         if (bd_behind_get(g_cat, 0, &now) == BD_OK) j->parted = now.both + now.renamed + now.deleted;
         j->behind = st.files_older_here + st.files_missing_here;

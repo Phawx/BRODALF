@@ -1890,7 +1890,7 @@ msgid "%ls is a copy of another database, not of this one."
 msgstr ""
 
 msgid ""
-"Many files on this PC changed at once, and you did not say yet whether that was you. Review those files at the top of the window first, then bring in what the drive knows."
+"Many files on this PC changed since the last backup, and you did not say yet whether that was you. Review them at the top of the window first, then bring in what the drive knows."
 msgstr ""
 
 msgid ""
@@ -3672,6 +3672,11 @@ msgstr[1] ""
 #, c-format
 msgid ""
 "The open database knows now what %.200ls knew: %ls and %ls more. No file on this PC or on a drive was changed."
+msgstr ""
+
+#, c-format
+msgid ""
+"The open database knows now what %.200ls knew: %ls more. No file on this PC or on a drive was changed."
 msgstr ""
 
 #, c-format

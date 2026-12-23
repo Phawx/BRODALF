@@ -253,12 +253,12 @@ if tests("copies"):
     os.rename(red, red + "-off")
     expect(0, "copies: recover", "recover", blue, db)
     os.rename(red + "-off", red)
-    expect(None, "copies: Red's is another line's", "drives", db, has=['"Red" has', "that the open one did not save"])
+    expect(None, "copies: Red's is another line's", "drives", db, has=['"Red" has', "that was used apart from this one"])
     write(os.path.join(b, "Docs", "more.txt"), "more\n")
     expect(0, "copies: on to Blue", "backup", db, "Blue", "--scan")
     if copies(blue)[-1].rsplit("-", 1)[1] == tag:
         bad("copies: a recovered database keeps the letters of the one it came from")
-    expect(None, "copies: Red's is another line's", "drives", db, has="that the open one did not save")
+    expect(None, "copies: Red's is another line's", "drives", db, has="that was used apart from this one")
     before = set(copies(red))
     expect(0, "copies: on to Red", "backup", db, "Red")
     if not before < set(copies(red)):

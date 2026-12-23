@@ -1961,7 +1961,7 @@ int bd_pf_open(const char *path, const uint8_t *key, int flags, bd_pf **out, bd_
     /* Exclusive before anything is read: then SQLite keeps the log's index
      * in memory. The last one reads, and takes in a log a crash left. */
     if (rc == SQLITE_OK && !pf->ro)
-        rc = db_exec(pf->db, "PRAGMA locking_mode=EXCLUSIVE; PRAGMA synchronous=FULL; "
+        rc = db_exec(pf->db, "PRAGMA locking_mode=EXCLUSIVE; PRAGMA synchronous=FULL; PRAGMA secure_delete=FAST; "
                              "PRAGMA journal_size_limit=67108864;");
     if (rc == SQLITE_OK && !pf->ro) rc = sqlite3_wal_autocheckpoint(pf->db, FOLD_AT);
     if (rc == SQLITE_OK) rc = db_exec(pf->db, "SELECT count(*) FROM sqlite_schema");

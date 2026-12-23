@@ -1278,6 +1278,54 @@ The database is kept small: no file data, only paths, sizes, times,
 checksums and where each copy is, compressed with zstd, so a search works
 with the database on its own.
 
+### The file as a database in place
+
+`src/pagefile.c` and `src/dbheader.c` open a `.brodalf` without unpacking it. Nothing uses them yet;
+the section above is what the apps do.
+
+The file is two 4 KB headers and a SQLite database behind them, in blocks of 4 KB. The headers can be
+read without a key: catalog, save and line ids, number in the line, ancestry (up to 64 lines), time,
+key blocks, and a BLAKE3 of it all (encrypted: a keyed one too). `bd_dbh_order` tells from two of them
+which file is newer, or that both went on apart; no clock is asked.
+
+SQLite reaches the file through a layer of its own (a VFS over the system's). 64 bytes of each page are
+kept from it: 40 hold the check, BLAKE3 or (encrypted) nonce and tag of XChaCha20-Poly1305, bound to
+the kind of block, its number and the file's id. Every 252 pages have a guard page with the first 15
+bytes of each one's check, every 252 guard pages one above them, and the header holds the checks of
+those: so also a page that is whole but old is seen. A guard page has two places and is written to the
+one that does not count yet, and so is the header.
+
+A commit goes to `<file>-wal`, one flush. That is SQLite's log, a block for each frame, sealed as pages
+are, with a random id that ties it to the state of the file it goes on from. The frame that belongs to
+an earlier log, another file or another place is none. Folding (every 16 MB, and at closing) flushes the
+log, writes the pages in place, then guards and header, and flushes once; until then the log stays, so
+whatever a cut leaves half written is in the log whole. Opening after a cut takes the newest header
+whose guards are all there. After closing there is one file. When the first commit of a log is on the
+disk the other header is marked "needs its log" (not flushed), so that a file copied while it was in
+use, or whose log was removed after a crash, says so instead of showing an older state.
+
+On FAT and exFAT the volume is flushed too when a file is new or got longer (`bd_fsync_volume`). The
+log is used the same way everywhere, on a share too: SQLite's rollback journal is never used, since the
+log needs no shared memory while one process has the file alone (`locking_mode=EXCLUSIVE`, the lock is
+taken at opening and kept). A second process gets "busy" at once, for reading too; several can read
+together. Reading only writes nothing, also when a crash left a log: the layer reads it itself.
+SQLite's temporary files are sealed under a random key that is never kept.
+
+The key block wraps the master key, so a new passphrase writes only the headers (both). Turning
+encryption on or off writes every page into `<file>.new`, which then takes the file's place. A packed
+copy (for a drive) is one header and pieces of up to 256 pages, each a zstd frame, sealed, bound to its
+number and to the header; free pages are left out. It is read from the file while folding is held off,
+so the database goes on being used beside it.
+
+`src/fastseal.c` gives the bytes Monocypher gives for XChaCha20-Poly1305, with AVX2 or AVX-512 where the
+processor has them (about 1.1 GB/s for 4 KB pages against 0.47; BLAKE3 does 1.05), so an encrypted
+database opens and scans as fast as a plain one.
+
+What it cannot see: a whole file put back as it was, for which the header's number is there, and in a
+log left by a crash whether its very end was never written or was damaged afterwards.
+`tests/test_pagefile.c` makes the files a power cut could leave at every write, refuses every write,
+and flips, swaps, cuts off and puts back every block.
+
 ## Recovering a lost database
 
 `bd_find_catalog_copies` lists, for each catalog folder on a drive, its

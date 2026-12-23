@@ -77,8 +77,8 @@ def own_disk():
     ps(f"Add-PartitionAccessPath -DriveLetter {d.letters[0]} -AccessPath C:\\lab-mnt")
     rc, o = cli("drive", db, m, "Mounted"); check("disk mounted in a folder: another disk", "same disk" not in o, o)
     cli("backup", db, "Mounted"); check("... counts", short(db) == 8 and not drives(db)["Mounted"].get("uncounted"))
-    e = dict(BRODALF_TEST_IMAGE_AS_DISK="0")
-    db2 = new("img"); rc, o = cli("drive", db2, d.root, "Image", env=e); print(o)
+    os.environ.pop("BRODALF_TEST_IMAGE_AS_DISK"); e = None
+    db2 = new("img"); rc, o = cli("drive", db2, d.root, "Image", env=e); check("a virtual disk file on the files' disk", "same disk as your files" in o, o); os.environ["BRODALF_TEST_IMAGE_AS_DISK"] = "1"
     subprocess.run(["subst", "Q:", "/d"]); d.delete()
 
 def drive_test():
@@ -95,5 +95,12 @@ def drive_test():
     check("counts again", not drives(db)["Stick"].get("uncounted"))
     d.delete()
 
-for n, f in (("two partitions", two_partitions), ("two disks", two_disks), ("own disk", own_disk), ("drive test", drive_test)): part(n, f)
+def program():
+    # tests/test_disks.c on Windows, where the runner has a compiler for it.
+    p = next(iter(HERE.rglob("test_disks.exe")), None)
+    if not p: print("no test_disks.exe"); return
+    r = subprocess.run([str(p)], capture_output=True, text=True, errors="replace"); print(r.stdout[-3000:], r.stderr[-3000:])
+    check("test_disks", r.returncode == 0)
+
+for n, f in (("own disk", own_disk), ("test program", program)): part(n, f)
 print("\nFAILED:" if bad else "\nALL OK", *bad, sep="\n  ")

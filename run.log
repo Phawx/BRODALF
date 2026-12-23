@@ -1,0 +1,118 @@
+run 51237321320: success; results in /home/claude/b/rC-lab/result-1
+duo.png
+for-commit.txt
+log.txt
+setup.txt
++++++++++++++++++] 100%  8 of 8 files, 3.1 KB of 3.1 KB, on "Mounted"; 8 written, not read back yet
+backup 2: [....................]   0%  0 of 8 files, 0 bytes of 3.1 KB
+  # read back from the drive, + written but not read back yet: verify C:/lab-own.brodalf "Mounted" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+   Mounted {'connected': True, 'uncounted': 0, 'uncounted_why': '', 'same_disk_as': '', 'maybe_same_disk_as': '', 'maybe_wiped': False, 'copies': 8}
+   Subst {'connected': True, 'uncounted': 1, 'uncounted_why': 'same_disk_as_files', 'same_disk_as': '', 'maybe_same_disk_as': '', 'maybe_wiped': False, 'copies': 8}
+ok   ... counts 
+$ brodalf-cli new C:/lab-img.brodalf C:\lab-src
+will back up C:\lab-src
+created C:/lab-img.brodalf (database ff90f57d-7b25-4ca9-9a77-a3f615e2ae23)
+scan it next:  brodalf-cli scan C:/lab-img.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:/lab-img.brodalf
+  scanning C:\lab-src
+scanned 8 files in 2 folders: 8 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:/lab-img.brodalf V:\ Image
+set up V:\ as "Image"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/lab-img.brodalf V:\ write
+[exit 0]
+
+set up V:\ as "Image"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/lab-img.brodalf V:\ write
+
+
+======== drive test
+$ brodalf-cli new C:/lab-test.brodalf C:\lab-src
+will back up C:\lab-src
+created C:/lab-test.brodalf (database f45331c4-af1e-4e87-8518-caa5d7e8b815)
+scan it next:  brodalf-cli scan C:/lab-test.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:/lab-test.brodalf
+  scanning C:\lab-src
+scanned 8 files in 2 folders: 8 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli option C:/lab-test.brodalf reserve_mb 100
+reserve_mb      100  space kept free on every drive so the newest database always fits there
+[exit 0]
+
+$ brodalf-cli drive C:/lab-test.brodalf U:\ Stick
+set up U:\ as "Stick"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/lab-test.brodalf U:\ write
+[exit 0]
+
+$ brodalf-cli drive-test C:/lab-test.brodalf Stick write --yes
+  writing 769 MB of test data in 1 file to U:/BRODALF/f45331c4-af1e-4e87-8518-caa5d7e8b815-drive-test
+  test data written: 769 MB in 1 file; unplug the drive, plug it in again and read it back
+wrote 769 MB of test data to "Stick" in 1 file.
+Now unplug the drive, plug it in again and read the test data back:
+  brodalf-cli drive-test C:/lab-test.brodalf "Stick" read
+Nothing is backed up to it until then (drive-test C:/lab-test.brodalf "Stick" remove takes the test data off).
+[exit 0]
+
+$ brodalf-cli drive-test C:/lab-test.brodalf Stick read
+  reading back 769 MB of test data in 1 file
+  the drive passed the test: all 769 MB of test data read back as written
+"Stick" passed the drive test: all 769 MB of test data read back as written, so it holds what it says.
+Its test data was removed.
+[exit 0]
+
+ok   drive test passes 
+$ brodalf-cli drive-test C:/lab-test.brodalf Stick write --yes
+  writing 769 MB of test data in 1 file to U:/BRODALF/f45331c4-af1e-4e87-8518-caa5d7e8b815-drive-test
+  test data written: 769 MB in 1 file; unplug the drive, plug it in again and read it back
+wrote 769 MB of test data to "Stick" in 1 file.
+Now unplug the drive, plug it in again and read the test data back:
+  brodalf-cli drive-test C:/lab-test.brodalf "Stick" read
+Nothing is backed up to it until then (drive-test C:/lab-test.brodalf "Stick" remove takes the test data off).
+[exit 0]
+
+$ brodalf-cli drive-test C:/lab-test.brodalf Stick read
+  reading back 769 MB of test data in 1 file
+  the drive failed the test: 512 bytes of the 769 MB of test data read back wrong or not at all, the first 4 KB into it; it holds less than it says, and its copies do not count
+"Stick" FAILED the drive test: 512 bytes of the 769 MB of test data read back wrong or not at all (the
+first 4 KB into it). The drive holds less than it says: its copies do not count and nothing is
+backed up to it. drive-lost C:/lab-test.brodalf "Stick" broken marks it broken. Its test data was removed.
+[exit 2]
+
+ok   drive test fails 
+   Stick {'connected': True, 'uncounted': 4, 'uncounted_why': 'failed_drive_test', 'same_disk_as': '', 'maybe_same_disk_as': '', 'maybe_wiped': False, 'copies': 0}
+ok   failed: does not count 
+$ brodalf-cli drive-test C:/lab-test.brodalf Stick write --yes
+  writing 769 MB of test data in 1 file to U:/BRODALF/f45331c4-af1e-4e87-8518-caa5d7e8b815-drive-test
+  test data written: 769 MB in 1 file; unplug the drive, plug it in again and read it back
+wrote 769 MB of test data to "Stick" in 1 file.
+Now unplug the drive, plug it in again and read the test data back:
+  brodalf-cli drive-test C:/lab-test.brodalf "Stick" read
+Nothing is backed up to it until then (drive-test C:/lab-test.brodalf "Stick" remove takes the test data off).
+[exit 0]
+
+$ brodalf-cli drive-test C:/lab-test.brodalf Stick read
+  reading back 769 MB of test data in 1 file
+  the drive passed the test: all 769 MB of test data read back as written
+"Stick" passed the drive test: all 769 MB of test data read back as written, so it holds what it says.
+Its test data was removed.
+note: "Stick" was not unplugged since the test data was written, so part of it may have come from the
+drive's own memory: test it again and unplug it before the read for a result to rely on
+[exit 0]
+
+ok   passes again 
+   Stick {'connected': True, 'uncounted': 0, 'uncounted_why': '', 'same_disk_as': '', 'maybe_same_disk_as': '', 'maybe_wiped': False, 'copies': 0}
+ok   counts again 
+
+ALL OK

@@ -2,6 +2,10 @@ from c1lib import *
 import sys, re
 LANG=""
 S={}
+import lab
+_del=Drive.delete
+def _d(s): _del(s); lab._given.difference_update(s.letters)
+Drive.delete=_d
 import ast, locale
 POT={}
 def load(lang):

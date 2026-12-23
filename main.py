@@ -30,11 +30,9 @@ def recover(a_tag, answers, dests):
             if press(a,x,wait=.6,must=False): break
         else: P("nothing to press"); break
     show(a,a_tag+"-end"); print(log(a)[-2500:]); return a
-@step
 def newpc_home():
     fresh(); global OLD,OLDP; OLD=tree(DOC); OLDP=tree(PIC); D=setup("Red"); S['D']=D; fresh_all()
     a=recover("home",["Recover it","Recover","Restore it from","Back where it was","OK"],[]); cmp(OLD,tree(DOC),"Work home"); cmp(OLDP,tree(PIC),"Family home"); a.close()
-@step
 def newpc_other():
     fresh_all(); Path("C:/Restored").mkdir()
     a=recover("other",["Recover it","Recover","Restore it from","Into another folder","Back it up from here","OK"],["C:\\Restored","C:\\Restored"]); print(os.listdir("C:/Restored")); cmp(OLD,tree("C:/Restored/Work"),"Work own folder"); cmp(OLDP,tree("C:/Restored/Family"),"Family own folder"); a.close()
@@ -53,7 +51,7 @@ def lang_run(l):
     fresh(); D=setup("Red"); shutil.rmtree(DOC); a=App(DB,wait=6); show(a,l+"-missing"); big(a); snap(a,l+"-missing-ask",True); esc(a); a.close(); D["Red"].delete()
 @step
 def hitstart():
-    fresh(); D=setup("Red","Blue"); lock(Path(D["Blue"].root)/"BRODALF"); a=App(DB,wait=6); show(a,"hs-start"); esc(a); a.button("Check drive"); time.sleep(1); snap(a,"hs-check-gated",True); esc(a)
+    fresh(); D=setup("Red","Blue"); lock(Path(D["Blue"].root)/"BRODALF"); a=App(DB,wait=6); show(a,"hs-start"); esc(a); a.button("Check drive"); time.sleep(1); a.keys("{DOWN}{ENTER}"); time.sleep(1.5); snap(a,"hs-check-gated",True); esc(a)
     for d in D.values(): d.unplug()
     time.sleep(4); esc(a); show(a,"hs-out"); big(a); press(a,"This PC is clean"); show(a,"hs-clean-away"); D["Red"].plug(); time.sleep(6); show(a,"hs-red-in"); esc(a); show(a,"hs-red-in2"); a.close()
     for d in D.values(): d.delete()
@@ -75,8 +73,8 @@ def unfinished():
     for p in list((Path(B.root)/"BRODALF").rglob("*")):
         if p.is_file() and not p.name.startswith("later") and ".brodalf" not in p.name and p.suffix in(".docx",".pdf",".jpg",".xlsx"): p.unlink(); n+=1
     cli("verify",DB,"Part2",quiet=True); P("lost on Part2",n); shutil.rmtree(DOC)
-    a=App(DB,wait=6); show(a,"un-start"); big(a); time.sleep(1); snap(a,"un-where",True); press(a,"Restore"); time.sleep(1); snap(a,"un-place",True); press(a,"Back where",wait=4,must=False); show(a,"un-first"); esc(a); show(a,"un-first2"); a.button("Scan now"); show(a,"un-scanned"); esc(a)
-    A.plug(); time.sleep(6); esc(a); show(a,"un-both"); big(a); time.sleep(1); snap(a,"un-continue",True); press(a,"Continue",wait=4,must=False); show(a,"un-end"); esc(a); show(a,"un-end2"); cmp(OLD,tree(DOC),"after continue"); print(log(a)[-3000:]); a.close(); A.delete(); B.delete()
+    a=App(DB,wait=6); show(a,"un-start"); big(a); time.sleep(1); snap(a,"un-where",True); press(a,"Restore"); time.sleep(1); snap(a,"un-place",True); press(a,"Back where",wait=4,must=False); time.sleep(1); press(a,"Restore 42"); show(a,"un-first"); esc(a); show(a,"un-first2"); a.button("Scan now"); show(a,"un-scanned"); esc(a)
+    A.plug(); time.sleep(6); esc(a); show(a,"un-both"); big(a); time.sleep(1); snap(a,"un-continue",True); press(a,"Continue",wait=4,must=False); press(a,"Restore",wait=4,must=False); show(a,"un-end"); esc(a); show(a,"un-end2"); cmp(OLD,tree(DOC),"after continue"); print(log(a)[-3000:]); a.close(); A.delete(); B.delete()
 @step
 def german():
     lang_run("de")

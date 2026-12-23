@@ -2550,6 +2550,40 @@ int bd_catalog_copy_line(bd_catalog *cat, const char *path, int64_t *revision, i
     return line;
 }
 
+bd_status bd_catalog_copy_lacks(bd_catalog *cat, const char *path, bd_copy_lacks *out)
+{
+    memset(out, 0, sizeof(*out));
+    sqlite3 *db;
+    bd_image image;
+    bd_status s = copy_image_open(cat, path, &db, &image);
+    if (s != BD_OK) return s;
+    sqlite3_stmt *q = NULL, *f = NULL;
+    int rc = SQLITE_ERROR;
+    if (sqlite3_prepare_v2(db, "SELECT s.name, n.rel_path, v.hash FROM nodes n JOIN sources s ON s.id=n.source_id JOIN versions v ON v.id=n.current_version_id"
+                               " WHERE n.is_dir=0 AND n.deleted=0 AND EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.state='ok')",
+                           -1, &q, NULL) == SQLITE_OK &&
+        sqlite3_prepare_v2(cat->db, "SELECT EXISTS(SELECT 1 FROM versions v WHERE v.node_id=n.id AND v.hash=?3) FROM nodes n"
+                                    " WHERE n.source_id=(SELECT id FROM sources WHERE name=?1) AND n.rel_path=?2 AND n.is_dir=0",
+                           -1, &f, NULL) == SQLITE_OK)
+        while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
+            int known = 0, has = 0;
+            sqlite3_reset(f);
+            for (int i = 0; i < 3; i++) sqlite3_bind_value(f, i + 1, sqlite3_column_value(q, i));
+            while (sqlite3_step(f) == SQLITE_ROW) {
+                known = 1;
+                has |= sqlite3_column_int(f, 0);
+            }
+            if (!known) out->new_files++;
+            else if (!has) out->newer_files++;
+        }
+    if (rc != SQLITE_DONE) s = bd_fail(cat, BD_ERR_FORMAT, "the copy of the database cannot be read");
+    sqlite3_finalize(q);
+    sqlite3_finalize(f);
+    sqlite3_close(db);
+    image_free(&image);
+    return s;
+}
+
 /* ---- Which copy to recover from ---------------------------------------- */
 
 /* Which copy of the database a recovery takes: not the one with the

@@ -69,7 +69,10 @@ int bd_behind_scan_end(bd_catalog *cat, bd_scan_stats *stats)
         " WHERE p.to_job=?1 AND n.since=?1 AND p.state=0 AND p.rel_path IS NULL AND n.is_dir=0 AND n.left_out=0"
         " AND (n.deleted<>0 OR (v.version_no<pv.version_no AND " BD_SQL_UNREAD("n") "=0 AND n.cloud=0))"
         " AND (n.id IN (SELECT id FROM temp.behind_was)"
-        "  OR p.from_job<=(SELECT CAST(value AS INTEGER) FROM settings WHERE key='" KEY "'||n.source_id))",
+        "  OR (p.from_job<=(SELECT CAST(value AS INTEGER) FROM settings WHERE key='" KEY "'||n.source_id)"
+        /* Pointed at the folder above it, or one inside it: what is outside
+         * it now was left out on purpose. */
+        "   AND n.source_id NOT IN (SELECT source_id FROM temp.root_shifts)))",
     };
     static const char *const TAKE[] = {
         "UPDATE nodes SET unread_ms=CASE WHEN nodes.id IN (SELECT w.id FROM temp.behind_was w) THEN nodes.unread_ms"

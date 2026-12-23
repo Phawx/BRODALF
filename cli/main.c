@@ -3142,6 +3142,11 @@ static void note_drive_database(bd_catalog *cat, int64_t id, const char *target)
                            "brodalf-cli recover %s <new database>\n",
                 label_of(cat, id), (long long)dc.revision, written, (long long)dc.open_revision, dc.open_saved_ms ? saved : "?",
                 sh_word(copy));
+    bd_copy_lacks la;
+    if ((dc.other_copy || dc.newer) && dc.path && bd_catalog_copy_lacks(cat, dc.path, &la) == BD_OK && la.new_files + la.newer_files)
+        fprintf(msg_out(), "note: the open database does not know the last backup of %s that the drive's copy knows: %lld new, %lld\n"
+                           "changed since. A restore from the open one misses them\n",
+                count_of(la.new_files + la.newer_files, "file", "files"), (long long)la.new_files, (long long)la.newer_files);
     if (dc.separate)
         fprintf(msg_out(), "note: drive \"%s\" holds two different copies of this database at revision %lld: two copies of it "
                            "were used separately, and each holds backups the other does not know of. Both stay on the drive.\n",

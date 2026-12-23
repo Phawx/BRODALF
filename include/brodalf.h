@@ -1924,6 +1924,12 @@ typedef struct {
     int64_t open_saved_ms;
 } bd_drive_catalog;
 bd_status bd_media_catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_catalog *out);
+/* What the copy of the database at path knows that the open one does not:
+ * files it says are backed up that the open one never heard of (new_files),
+ * and those whose last contents there are a version the open one does not
+ * know (newer_files). */
+typedef struct { int64_t new_files, newer_files; } bd_copy_lacks;
+bd_status bd_catalog_copy_lacks(bd_catalog *cat, const char *path, bd_copy_lacks *out);
 /* 1 if, this session, a copy of the database went beside another copy of
  * the same revision on that drive (see bd_drive_catalog.separate);
  * *revision is that revision. */

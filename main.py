@@ -1,96 +1,63 @@
 from t import *
-random.seed(3)
+random.seed(4)
 S=Path("C:/Users/Public/Src/Docs"); DB="C:/Users/Public/fam.brodalf"
-big=random.randbytes(1<<20)
-def popcli(*a):
-    print("START",*a);return subprocess.Popen([CLI,*map(str,a)],stdin=subprocess.DEVNULL,stdout=open("C:/pop.txt","wb"),stderr=subprocess.STDOUT)
-def fin(p,to=120,show=2500):
-    t=time.time()
-    try:p.wait(to)
-    except Exception:print("!!!! HANG after",to);p.kill();p.wait()
-    o=open("C:/pop.txt","rb").read().decode("utf8","replace");print(f"ended {p.returncode} {time.time()-t:.1f}s after pull; output {len(o)}");o=o.replace("\r","\n")
-    print("   | "+"\n   | ".join((o if len(o)<show else o[:show//3]+"\n....\n"+o[-show*2//3:]).splitlines()));return p.returncode
-def pull(d):
-    t=time.time();
-    # yank without dismount: offline the disk first is a dismount; detach is what a surprise removal looks like
-    diskpart([f'select vdisk file="{d.vhd}"',"detach vdisk noerr"]);print(f"pulled in {time.time()-t:.1f}s")
+def clock(y=0,d=0):
+    return ps(f"Set-Date ((Get-Date).AddYears({y}).AddDays({d}))").strip()
+k=ctypes.windll.kernel32;k.CreateFileW.restype=ctypes.c_void_p
 D={}
 @step("setup")
 def _():
-    for i in range(3000): wr(S/f"normal/d{i%17}/file {i}.txt",random.randbytes(random.randint(0,20000)),1.6e9+i*1000)
-    for i in range(6): wr(S/f"big/v{i}.bin",b"".join((big,)*400)+bytes([i]))
-    cli("new",DB,S,quiet=True); cli("scan",DB)
-    for n,fs,mb in(("Ann","ntfs",8000),("Eve","exfat",8000)):
+    print(ps("Stop-Service w32time,vmictimesync -Force; Get-Service w32time,vmictimesync|ft"))
+    for i in range(400): wr(S/f"normal/d{i%7}/file {i}.txt",random.randbytes(random.randint(0,20000)),1.6e9+i*1000)
+    cli("new",DB,S,quiet=True);cli("scan",DB)
+    for n,fs,mb in(("Ann","ntfs",3000),("Fay","fat32",3000)):
         D[n]=Drive(n,fs,mb);cli("drive",DB,D[n].root,n,quiet=True)
-@step("pull during backup, small and big")
+    cli("backup",DB,"--plugged")
+@step("time zone with FAT32 drive replugged, and FAT32 root")
 def _():
-    for n,w in(("Ann",1.0),("Ann",6),("Eve",3)):
-        p=popcli("backup",DB,n);time.sleep(w);pull(D[n]);fin(p);cli("status",DB,n);D[n].plug()
-    cli("backup",DB,"--plugged");cli("leftovers",DB,"Ann");cli("leftovers",DB,"Eve");cli("check",DB,"Ann")
-    have=set(tree(D["Ann"].root+"BRODALF").values());print("not on Ann:",[k for k,v in tree(S).items() if v not in have][:9])
-@step("pull during check")
+    R=D["R"]=Drive("Cam","fat32",1000)
+    for i in range(60):wr(R.root+f"DCIM/p{i}.jpg",random.randbytes(9000),1.7e9+i*86400*5)
+    cli("add",DB,R.root+"DCIM",quiet=True);cli("scan",DB);cli("backup",DB,"--plugged",quiet=True)
+    for tz in("Tokyo Standard Time","Eastern Standard Time"):
+        ps(f"tzutil /s '{tz}'");print("TZ",tz);D["Fay"].unplug();D["Fay"].plug();R.unplug();R.plug();cli("need",DB);cli("scan",DB);cli("changed",DB);cli("backup",DB,"--plugged");cli("check",DB,"Fay")
+        cli("restore",DB,f"C:/r-{tz[:3]}","--drive",D["Fay"].root,"--root","DCIM");p=f"C:/r-{tz[:3]}/p9.jpg";print("restored mtime",os.path.getmtime(p) if os.path.exists(p) else None,"wanted",1.7e9+9*86400*5,"source now",os.path.getmtime(R.root+"DCIM/p9.jpg"))
+    ps("tzutil /s 'UTC'")
+@step("clock 6 years ahead, then right again")
 def _():
-    p=popcli("check",DB,"Ann");time.sleep(1.5);pull(D["Ann"]);fin(p);cli("need",DB);cli("status",DB,"Ann");D["Ann"].plug();cli("need",DB)
-@step("pull source of restore; pull restore target")
+    print(clock(6));wr(S/"future1.txt","f1");cli("scan",DB);cli("backup",DB,"--plugged",quiet=True);cli("check",DB,"Ann");cli("status",DB,"Ann")
+    print(clock(-6));print(time.ctime());cli("status",DB);cli("need",DB);cli("drives",DB);cli("verify",DB,"Ann","--days","30")
+    print(clock(0,3));print(time.ctime());wr(S/"future2.txt","f2");cli("need",DB);cli("backup",DB,"Ann");cli("backup",DB,"Ann","--scan");cli("need",DB);cli("versions",DB,"Docs","future1.txt");cli("versions",DB,"Docs","future2.txt")
+    cli("restore",DB,"C:/rb","--before",time.strftime("%Y-%m-%d"));print(clock(0,-3))
+@step("clock 5 years behind")
 def _():
-    D["Eve"].unplug()
-    p=popcli("restore",DB,"C:/Users/Public/r1");time.sleep(2.5);pull(D["Ann"]);fin(p);D["Ann"].plug();cli("restore",DB,"C:/Users/Public/r1");cmp(S,"C:/Users/Public/r1","after replug")
-    shutil.rmtree("C:/Users/Public/r1")
-    T=Drive("Target","ntfs",8000);p=popcli("restore",DB,T.root+"back");time.sleep(3);pull(T);fin(p);T.plug();cli("restore",DB,T.root+"back");cmp(S,T.root+"back","target");
-    print("tmp left",[k for k in tree(T.root+"back") if "tmp" in k]); T.delete(); D["Eve"].plug()
-@step("root on a drive pulled during scan and backup")
+    print(clock(-5));wr(S/"past.txt","p");cli("scan",DB);cli("backup",DB,"--plugged",quiet=True);cli("check",DB,"Ann");cli("status",DB,"Ann");cli("need",DB);print(clock(5));cli("need",DB);cli("status",DB,"Ann");cli("verify",DB,"Ann","--days","30")
+@step("database locked, readonly, long, unicode")
 def _():
-    R=Drive("Rootdisk","ntfs",4000)
-    for i in range(3000):wr(R.root+f"Photos/p{i}.jpg",random.randbytes(9000))
-    for i in range(3):wr(R.root+f"Photos/v{i}.mov",big*300+bytes([i]))
-    cli("add",DB,R.root+"Photos",quiet=True);p=popcli("scan",DB);time.sleep(.6);pull(R);fin(p);cli("need",DB);cli("deleted",DB)
-    R.plug();cli("scan",DB);p=popcli("backup",DB,"Ann");time.sleep(1.5);pull(R);fin(p);cli("need",DB);cli("deleted",DB)
-    cli("scan",DB);cli("deleted",DB);cli("backup",DB,"Ann");R.plug();cli("scan",DB);cli("backup",DB,"--plugged");cli("need",DB)
-    p=popcli("scan",DB,"--bitrot");time.sleep(1);pull(R);fin(p);cli("need",DB);R.plug();cli("scan",DB,"--bitrot")
-@step("pull during drive-test, compress, parallel, recover")
+    h=k.CreateFileW(DB.replace("/","\\"),0xC0000000,0,None,3,0,None);cli("status",DB);cli("scan",DB);k.CloseHandle(ctypes.c_void_p(h))
+    ps(f'attrib +r "{DB}"');cli("status",DB);cli("scan",DB);cli("backup",DB,"Ann");ps(f'attrib -r "{DB}"')
+    L="C:/Users/Public/long/"+"/".join(["folder with a long name %d"%i for i in range(12)]);os.makedirs(LP(L));db=L+"/Müller 日本.brodalf"
+    cli("new",db,L);cli("scan",db);cli("drive",db,D["Ann"].root,"AnnL");cli("backup",db,"AnnL");cli("restore",db,L+"/rest");cli("export",db,L+"/x.csv");cli("sheet",db,L+"/s.html")
+@step("database on a disk pulled in the middle of a backup")
 def _():
-    X=Drive("Xen","ntfs",1500);D["Xen"]=X;cli("drive",DB,X.root,"Xen",quiet=True)
-    p=popcli("drive-test",DB,"Xen","write","--yes");time.sleep(1);pull(X);fin(p);X.plug();cli("drive-test",DB,"Xen");cli("drive-test",DB,"Xen","read");cli("drive-test",DB,"Xen","remove")
-    p=popcli("compress",DB,"Ann","on");time.sleep(1);pull(D["Ann"]);fin(p);D["Ann"].plug();cli("compress",DB,"Ann");cli("compress",DB,"Ann","on");cli("check",DB,"Ann")
-    for i in range(800): wr(S/f"new/n{i}.bin",random.randbytes(200000))
-    cli("scan",DB,quiet=True);p=popcli("backup",DB,"--plugged","--parallel");time.sleep(1.5);pull(D["Eve"]);fin(p);cli("need",DB);D["Eve"].plug();cli("backup",DB,"--plugged","--parallel");cli("need",DB)
-    p=popcli("recover",D["Ann"].root,"C:/Users/Public/rec.brodalf");time.sleep(.2);pull(D["Ann"]);fin(p);D["Ann"].plug();print(os.path.exists("C:/Users/Public/rec.brodalf"))
-    cli("recover",D["Ann"].root,"C:/Users/Public/rec2.brodalf")
-@step("subst, share, mounted folder")
+    X=Drive("DbDisk","ntfs",1000);db=X.root+"my.brodalf"
+    for i in range(4000):wr(f"C:/many/f{i%20}/{i}.bin",random.randbytes(8000))
+    cli("new",db,"C:/many",quiet=True);cli("scan",db,quiet=True);cli("drive",db,D["Ann"].root,"AnnDb",quiet=True)
+    p=subprocess.Popen([CLI,"backup",db,"AnnDb"],stdin=subprocess.DEVNULL,stdout=open("C:/p.txt","wb"),stderr=subprocess.STDOUT);time.sleep(2);X.unplug();t=time.time()
+    try:p.wait(40)
+    except Exception:print("still waiting after 40 s");
+    print(open("C:/p.txt","rb").read().decode("utf8","replace")[-1500:]);X.plug()
+    try:p.wait(60)
+    except Exception:print("HANG");p.kill()
+    print("after replug",time.time()-t,p.returncode,open("C:/p.txt","rb").read().decode("utf8","replace")[-2500:]);cli("status",db);cli("backup",db,"AnnDb");cli("check",db,"AnnDb")
+@step("restore targets")
 def _():
-    subprocess.run(["subst","B:","C:\\Users\\Public\\Src\\Docs"]);cli("add",DB,"B:\\");cli("add",DB,"B:\\normal")
-    print(ps("New-SmbShare -Name docs -Path C:\\Users\\Public\\Src -FullAccess Everyone|out-null; New-SmbShare -Name ann -Path "+D["Ann"].root+" -FullAccess Everyone|out-null; net use N: \\\\localhost\\docs"))
-    cli("add",DB,"N:\\Docs");cli("add",DB,"\\\\localhost\\docs\\Docs");cli("add",DB,"\\\\127.0.0.1\\docs\\Docs\\big")
-    cli("drives",DB);cli("backup",DB,"\\\\localhost\\ann\\");cli("drive",DB,"\\\\localhost\\ann\\sub","AnnShare")
-    os.makedirs("C:/mnt/eve2",exist_ok=True);print(ps(f"Get-Partition -DriveLetter {D['Eve'].letters[0]} | Add-PartitionAccessPath -AccessPath C:\\mnt\\eve2"))
-    cli("status",DB,"Eve");cli("backup",DB,"C:\\mnt\\eve2");
-    print(ps(f"Get-Partition -DriveLetter {D['Eve'].letters[0]} | Remove-PartitionAccessPath -AccessPath {D['Eve'].root}"));cli("status",DB,"Eve");wr(S/"mnt.txt","m");cli("backup",DB,"Eve","--scan");cli("backup",DB,"C:\\mnt\\eve2","--scan");cli("drives",DB)
-@step("two partitions, clone, vhd in a drive")
+    F=Drive("FatT","fat32",1000);cli("restore",DB,F.root,"--root","Docs");cmp(S,F.root,"fat root");b="\\\\?\\"+os.path.abspath(S)+"\\odd\\"
+    for n in ["trailing dot.","trailing space ","CON","aux.txt","NUL.tar.gz"]:wr(b+n,n)
+    wr(S/("n"*250+".txt"),"long")
+    cli("scan",DB,quiet=True);cli("backup",DB,"Ann","Fay");cli("restore",DB,F.root+"again","--root","Docs");cmp(S,F.root+"again","odd to fat32")
+    L="C:/Users/Public/lr/"+"/".join(["folder with a long name %d"%i for i in range(12)]);cli("restore",DB,L,"--root","Docs","--path","odd");print(os.listdir(LP(L)))
+    ps(f'attrib +r "{S}\\normal\\d0\\file 0.txt"');cli("restore",DB,S,"--root","Docs")
+@step("root letter swap")
 def _():
-    P=Drive("Pair","ntfs",4000,parts=2);cli("drive",DB,P.roots[0],"PairOne",quiet=True);cli("drive",DB,P.roots[1],"PairTwo");cli("drives",DB);cli("backup",DB,"PairOne","PairTwo");cli("need",DB);cli("sets",DB);P.unplug()
-    X=D["Xen"];cli("backup",DB,"Xen");X.unplug();v2=VH/"clone.vhdx";shutil.copy(X.vhd,v2);X.plug()
-    print(diskpart([f'select vdisk file="{v2}"',"attach vdisk"]));print(ps("Get-Disk|ft Number,OperationalStatus,OfflineReason,IsOffline; Get-Disk|? IsOffline|Set-Disk -IsOffline $false; Get-Volume|ft"))
-    cli("drives",DB);cli("need",DB);cli("backup",DB,"--plugged");cli("check",DB,"Xen")
-    diskpart([f'select vdisk file="{v2}"',"detach vdisk"]);cli("check",DB,"Xen");cli("need",DB)
-@step("ordinary user")
-def _():
-    print(ps("net user joe Str0ngPass.99 /add; net localgroup"))
-    shutil.copytree(os.path.dirname(CLI),"C:/app",dirs_exist_ok=True)
-    wr("C:/Users/Public/joe/docs/a.txt","joe a");wr("C:/Users/Public/joe/docs/closed.txt","joe closed");print(ps("icacls C:\\Users\\Public\\joe /grant joe:F /t; icacls C:\\Users\\Public\\joe\\docs\\closed.txt /deny 'joe:(R)'; icacls C:\\app /grant joe:RX /t | out-null; icacls C:\\Users\\Public\\fam.brodalf /inheritance:r /grant 'joe:R' /grant 'Administrators:F'"))
-    Path("C:/Users/Public/joe/run.cmd").write_text("\r\n".join(["cd /d C:\\Users\\Public\\joe","set C=C:\\app\\brodalf-cli.exe","whoami","%C% new j.brodalf docs","%C% scan j.brodalf","%C% drives j.brodalf",f"%C% drive j.brodalf {D['Ann'].root} Joey",f"%C% backup j.brodalf {D['Ann'].root}","%C% need j.brodalf",f"%C% check j.brodalf {D['Ann'].root}","%C% scan j.brodalf --shadow-copy",f"%C% status C:\\Users\\Public\\fam.brodalf","%C% new C:\\Windows\\x.brodalf docs","%C% restore j.brodalf C:\\Windows\\zz","%C% restore j.brodalf back","%C% drives j.brodalf"])+"\r\n")
-    print(ps("$p=ConvertTo-SecureString 'Str0ngPass.99' -AsPlainText -Force;$c=New-Object PSCredential('joe',$p);Start-Process cmd -ArgumentList '/c C:\\Users\\Public\\joe\\run.cmd > C:\\Users\\Public\\joe\\out.txt 2>&1' -Credential $c -WorkingDirectory C:\\Users\\Public\\joe -Wait"))
-    print(open("C:/Users/Public/joe/out.txt","rb").read().decode("utf8","replace"))
-@step("code pages")
-def _():
-    wr("C:/cp/dócs/Résumé – naïve 日本.txt","x")
-    for cp in(437,850,1252,65001,932):
-        r=subprocess.run(f'chcp {cp}>nul & "{CLI}" new C:\\cp\\{cp}.brodalf "C:\\cp\\dócs" & "{CLI}" scan C:\\cp\\{cp}.brodalf & "{CLI}" tree C:\\cp\\{cp}.brodalf & "{CLI}" search C:\\cp\\{cp}.brodalf Résumé',shell=True,capture_output=True);print(cp,r.stdout[-700:],r.stderr[-200:])
-
-@step("locked on exFAT root and C: together")
-def _():
-    X=Drive("ExRoot","exfat",1000);wr(X.root+"Stuff/lock1.bin","ex"*9000);wr("C:/Src2/lockc.bin","c"*9000);wr("C:/Src2/free.txt","f")
-    db="C:/Users/Public/two.brodalf";cli("new",db,"C:/Src2",X.root+"Stuff",quiet=True);cli("drive",db,D["Ann"].root,"AnnTwo",quiet=True)
-    k=ctypes.windll.kernel32;k.CreateFileW.restype=ctypes.c_void_p
-    hs=[k.CreateFileW(p,0xC0000000,0,None,3,0,None) for p in (X.root+"Stuff\\lock1.bin","C:\\Src2\\lockc.bin")]
-    cli("scan",db);cli("scan",db,"--shadow-copy");cli("backup",db,"AnnTwo","--shadow-copy","--scan");cli("need",db)
-    for h in hs:k.CloseHandle(ctypes.c_void_p(h))
+    R=D["R"];r=R.letters[0];Q=Drive("Other","ntfs",500);q=Q.letters[0];wr(Q.root+"DCIM/other.txt","not yours")
+    print(ps(f"Set-Partition -DriveLetter {r} -NewDriveLetter F; Set-Partition -DriveLetter {q} -NewDriveLetter {r}; Set-Partition -DriveLetter F -NewDriveLetter {q}"));cli("scan",DB);cli("roots",DB);cli("need",DB);cli("deleted",DB)

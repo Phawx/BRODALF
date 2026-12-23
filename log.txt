@@ -1,0 +1,587 @@
+
+######## C: recover from Blue, then Restore it from my backup drives into the same folders
+$ brodalf-cli scan C:\Users\annaold\family.brodalf
+  scanning C:\Users\annaold\Files\Documents
+  scanning C:\Users\annaold\Files\Pictures
+scanned 99 files in 17 folders: 4 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli backup C:\Users\annaold\family.brodalf Y:\
+backup: 5 copied (2.4 KB), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  99 of 99 files, 21 MB of 21 MB, on "Blue"; 99 written, not read back yet
+backup 2: [+++++++++++++++++++.]  99%  94 of 99 files, 21 MB of 21 MB, on "Red"; 94 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\annaold\family.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+windows: [('BRODALF', 'BrodalfMain')]
+shot 01-anna-red0
+DIALOG 'BRODALF' 
+    Static: 'Recover your database from the drive Red (Z:)?'
+    Static: 'The newest copy there is version 8, saved 12/23/2026 3:23 AM (today). BRODALF copies it to this PC and opens it; nothing on the drive changes. What was backed up after it was saved is not in it: the scan that follows finds what changed since.'
+    Button: 'Recover it'
+    Button: 'Cancel'
+    Button: 'Close'
+  -> press 'Recover it' in 'BRODALF' enabled=True
+shot 02-anna-red1
+FILE PICKER 'Choose where to keep your database on this PC' ['My backups (recovered)', '&Save', 'Cancel']
+  picked C:\Users\anna\Documents\family.brodalf
+shot 03-anna-red2
+DIALOG 'BRODALF' 
+    Image: 'MainInstructionIcon'
+    Static: '"Documents" cannot be found'
+    Static: 'C:\\Users\\annaold\\Files\\Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.'
+    Button: 'It is somewhere else: choose where...'
+    Button: 'Restore it from my backup drives...'
+    Button: 'Leave it for now'
+    Button: 'Close'
+  LOG 3:23:49 AM   Database recovered from the drive Red (Z:), the copy saved 12/23/2026 3:23 AM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.
+  LOG 3:23:49 AM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.
+  LOG 3:23:49 AM   1 backup drive is plugged in.
+  LOG 3:23:49 AM   Red is plugged in.
+  LOG 3:23:49 AM   Scanning C:\Users\annaold\Files\Documents
+  LOG 3:23:49 AM   Backup root C:\Users\annaold\Files\Documents cannot be reached, so it was skipped. Nothing in it was marked deleted.
+  LOG 3:23:49 AM   Scanning C:\Users\annaold\Files\Pictures
+  LOG 3:23:49 AM   Backup root C:\Users\annaold\Files\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted.
+  LOG 3:23:49 AM   2 backup roots could not be found; nothing in them was marked deleted.
+  LOG 3:23:49 AM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+  LOG 3:23:49 AM   Not looked at, as it is not plugged in: Blue. If it was backed up after 12/23/2026 3:23 AM, it holds a newer copy of the database: plug it in and recover from it instead.
+  !! no button 'Recover it'
+  -> press 'Restore it from my backup drives...' in 'BRODALF' enabled=True
+shot 04-anna-red3
+FILE PICKER 'Choose where to put the restored files.' ['Folders inside keep their structure; nothing there is overwritten.', 'Folder:', 'Choose this folder', 'Cancel']
+  picked C:\Users\anna\Documents\Documents
+shot 05-anna-red4
+DIALOG 'BRODALF' 
+    Image: 'MainInstructionIcon'
+    Static: '"Pictures" cannot be found'
+    Static: 'C:\\Users\\annaold\\Files\\Pictures was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.'
+    Button: 'It is somewhere else: choose where...'
+    Button: 'Restore it from my backup drives...'
+    Button: 'Leave it for now'
+    Button: 'Close'
+  !! no button 'Recover it'
+  -> press 'Restore it from my backup drives...' in 'BRODALF' enabled=True
+shot 06-anna-red5
+FILE PICKER 'Choose where to put the restored files.' ['Folders inside keep their structure; nothing there is overwritten.', 'Folder:', 'Choose this folder', 'Cancel']
+  picked C:\Users\anna\Documents\Pictures
+shot 07-anna-red6
+DIALOG 'BRODALF' 
+    Static: 'Back up this folder as "Documents" from now on?'
+    Static: 'Every file of "Documents" that has a copy is restored in C:\\Users\\anna\\Documents\\Documents, and BRODALF could not find it at its old place, C:\\Users\\annaold\\Files\\Documents. If you say yes, BRODALF backs up C:\\Users\\anna\\Documents\\Documents as "Documents": its files keep their versions and their copies on your drives.'
+    Button: 'Back it up from here'
+    Button: 'Not now'
+    Button: 'Close'
+  LOG 3:24:04 AM   Restored 62 files (6.1 MB) into C:\Users\anna\Documents\Documents.
+  !! no button 'Recover it'
+  !! no button 'Restore it from my backup'
+  -> press 'Back it up from here' in 'BRODALF' enabled=True
+shot 08-anna-red7
+DIALOG 'BRODALF' 
+    Static: 'Back up this folder as "Pictures" from now on?'
+    Static: 'Every file of "Pictures" that has a copy is restored in C:\\Users\\anna\\Documents\\Pictures, and BRODALF could not find it at its old place, C:\\Users\\annaold\\Files\\Pictures. If you say yes, BRODALF backs up C:\\Users\\anna\\Documents\\Pictures as "Pictures": its files keep their versions and their copies on your drives.'
+    Button: 'Back it up from here'
+    Button: 'Not now'
+    Button: 'Close'
+  LOG 3:24:06 AM   Backup root "Documents" is now at C:\Users\anna\Documents\Documents
+  LOG 3:24:07 AM   Restored 33 files (15 MB) into C:\Users\anna\Documents\Pictures.
+  !! no button 'Recover it'
+  !! no button 'Restore it from my backup'
+  -> press 'Back it up from here' in 'BRODALF' enabled=True
+  LOG 3:24:09 AM   Backup root "Pictures" is now at C:\Users\anna\Documents\Pictures
+  LOG 3:24:09 AM   Scanning C:\Users\anna\Documents\Documents
+  LOG 3:24:09 AM   Scanning C:\Users\anna\Documents\Pictures
+  LOG 3:24:09 AM   Scan done: 95 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+shot 09-anna-redstate
+  Button#107: '&Scan now'
+  Button#108: '&Back up...'
+  Button#109: '&Check drive...'
+  Button#110: '&Restore...'
+  Button#112: '&Drives...'
+  Button#111: 'Settin&gs...'
+  Button#113: 'Files at ris&k (95)...'
+  HEADBTN#125: 'Which drive to plug in...'
+  HEADBTN#707: 'Change...'
+  HEADBTN#705: 'Add another drive...'
+  BrodalfWa#123: '0\trecovered\n'
+  Button#163: 'Close'
+  Button#200: 'Add backup root...'
+  Button#201: 'Star it'
+  Button#202: 'Encrypt it...'
+  Button#205: 'What to leave out...'
+  Button#212: 'More ▾'
+  Edit#130: 'C:\\Users\\anna\\Documents\\Documents'
+     | Big | 2 of 2 on a plugged-in drive | Red |  | File folder | 
+     | Folder 0 | 10 of 10 on a plugged-in drive | Red |  | File folder | 
+     | Folder 1 | 10 of 10 on a plugged-in drive | Red |  | File folder | 
+     | Folder 2 | 10 of 10 on a plugged-in drive | Red |  | File folder | 
+     | Folder 3 | 10 of 10 on a plugged-in drive | Red |  | File folder | 
+     | Folder 4 | 10 of 10 on a plugged-in drive | Red |  | File folder | 
+     | Folder 5 | 10 of 10 on a plugged-in drive | Red |  | File folder | 
+     (7 rows)
+  Static#131: '7 items'
+     | Documents | 
+     | State | Backed up: a good copy is on a drive that is plugged in.
+     | Files | 62 of 62 have a copy on a plugged-in drive
+     | Backed up | 62 of 62 files have a copy of their newest version
+     | Copies on | Red
+     | Plugged in | Red
+     (6 rows)
+  Button#128: 'Hide the log'
+  Button#161: 'Close'
+  msctls_st#103: 'Database: family.brodalf'
+  HEAD#125: 'Which drive to plug in...'
+  HEAD#707: 'Change...'
+  HEAD#705: 'Add another drive...'
+shot 10-annablue0
+DIALOG 'BRODALF' 
+    Image: 'MainInstructionIcon'
+    Static: 'This drive has another copy of this database: recover from it?'
+    Static: "Blue holds a copy of this database that the open one did not save: version 13, written to the drive 12/23/2026 3:23 AM. The open database is version 15, saved 12/23/2026 3:24 AM.\n\nAnother copy of this database was used and backed up to this drive, for example the one used before the open one was recovered from an older drive. Backups made with that copy are only in the drive's copy, and a restore from the open one misses them."
+    Button: 'Recover from this drive'
+    Button: 'Keep the open database'
+    Button: 'Close'
+  LOG 3:24:19 AM   2 backup drives are plugged in.
+  LOG 3:24:19 AM   Blue is plugged in.
+  -> press 'Recover from this drive' in 'BRODALF' enabled=True
+shot 11-annablue1
+FILE PICKER 'Choose where to keep your database on this PC' ['My backups (recovered)', '&Save', 'Cancel']
+  picked C:\Users\anna\Documents\family (from Blue).brodalf
+shot 12-annablue2
+DIALOG 'BRODALF' 
+    Image: 'MainInstructionIcon'
+    Static: '"Documents" cannot be found'
+    Static: 'C:\\Users\\annaold\\Files\\Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.'
+    Button: 'It is somewhere else: choose where...'
+    Button: 'Restore it from my backup drives...'
+    Button: 'Leave it for now'
+    Button: 'Close'
+  LOG 3:24:26 AM   Database recovered from the drive Blue (Y:), the copy saved 12/23/2026 3:23 AM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.
+  LOG 3:24:26 AM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.
+  LOG 3:24:26 AM   2 backup drives are plugged in.
+  LOG 3:24:27 AM   Blue is plugged in.
+  LOG 3:24:27 AM   Red is plugged in.
+  LOG 3:24:27 AM   Scanning C:\Users\annaold\Files\Documents
+  LOG 3:24:27 AM   Backup root C:\Users\annaold\Files\Documents cannot be reached, so it was skipped. Nothing in it was marked deleted.
+  LOG 3:24:27 AM   Scanning C:\Users\annaold\Files\Pictures
+  LOG 3:24:27 AM   Backup root C:\Users\annaold\Files\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted.
+  LOG 3:24:27 AM   2 backup roots could not be found; nothing in them was marked deleted.
+  LOG 3:24:27 AM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+  !! no button 'Recover from this drive'
+  !! no button 'Restore to '
+  -> press 'Restore it from my backup drives...' in 'BRODALF' enabled=True
+shot 13-annablue3
+FILE PICKER 'Choose where to put the restored files.' ['Folders inside keep their structure; nothing there is overwritten.', 'Folder:', 'Choose this folder', 'Cancel']
+  picked C:\Users\anna\Documents\Documents
+shot 14-annablue4
+DIALOG 'BRODALF' 
+    Static: 'Restore into C:\\Users\\anna\\Documents\\Documents?'
+    Static: 'Restoring 4 files needs these drives:\n\n    1. Blue: 4 files (20 bytes), plugged in\n\n1 other file is already where a restored file would go. BRODALF never overwrites it: unless you tick Keep both, it is left alone and listed on the Restore tab, to compare.\n\n61 files of the same size are already where they go: the restore compares each with its backup, and leaves it as it is when it is the same.\n'
+    CheckBox: 'Keep both: restore it beside the file there, with "(restored 2026-12-23)" added to its name'
+    Button: 'Restore to Documents'
+    Button: 'Choose another folder...'
+    Button: "Don't restore"
+    Button: 'Close'
+  !! no button 'Recover from this drive'
+  -> press 'Restore to Documents' in 'BRODALF' enabled=True
+shot 15-annablue5
+DIALOG 'BRODALF' 
+    Image: 'MainInstructionIcon'
+    Static: '"Pictures" cannot be found'
+    Static: 'C:\\Users\\annaold\\Files\\Pictures was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.'
+    Button: 'It is somewhere else: choose where...'
+    Button: 'Restore it from my backup drives...'
+    Button: 'Leave it for now'
+    Button: 'Close'
+  !! no button 'Recover from this drive'
+  !! no button 'Restore to '
+  -> press 'Restore it from my backup drives...' in 'BRODALF' enabled=True
+shot 16-annablue6
+FILE PICKER 'Choose where to put the restored files.' ['Folders inside keep their structure; nothing there is overwritten.', 'Folder:', 'Choose this folder', 'Cancel']
+  picked C:\Users\anna\Documents\Pictures
+shot 17-annablue7
+DIALOG 'BRODALF' 
+    Static: 'Restore into C:\\Users\\anna\\Documents\\Pictures?'
+    Static: 'No drive is needed as things are: each file already has a file where it would go, as below. Keep both would copy them from the drives the Restore tab lists.\n\n33 files of the same size are already where they go: the restore compares each with its backup, and leaves it as it is when it is the same.\n'
+    Button: 'Restore to Pictures'
+    Button: 'Choose another folder...'
+    Button: "Don't restore"
+    Button: 'Close'
+  !! no button 'Recover from this drive'
+  -> press 'Restore to Pictures' in 'BRODALF' enabled=True
+shot 18-annablue8
+DIALOG 'BRODALF' 
+    Static: 'Back up this folder as "Pictures" from now on?'
+    Static: 'Every file of "Pictures" that has a copy is restored in C:\\Users\\anna\\Documents\\Pictures, and BRODALF could not find it at its old place, C:\\Users\\annaold\\Files\\Pictures. If you say yes, BRODALF backs up C:\\Users\\anna\\Documents\\Pictures as "Pictures": its files keep their versions and their copies on your drives.'
+    Button: 'Back it up from here'
+    Button: 'Not now'
+    Button: 'Close'
+  LOG 3:24:47 AM   Left alone, because something else is already at C:\Users\anna\Documents\Documents\Folder 0\doc 000.txt
+  LOG 3:24:47 AM   Restored 4 files (20 bytes) into C:\Users\anna\Documents\Documents. 61 were already there. 1 file left alone because another file was already there: nothing was overwritten.
+  LOG 3:24:47 AM   Restored 0 files (0 bytes) into C:\Users\anna\Documents\Pictures. 33 were already there.
+  !! no button 'Recover from this drive'
+  !! no button 'Restore to '
+  !! no button 'Restore it from my backup'
+  -> press 'Back it up from here' in 'BRODALF' enabled=True
+  LOG 3:24:49 AM   Backup root "Pictures" is now at C:\Users\anna\Documents\Pictures
+  LOG 3:24:49 AM   Scanning C:\Users\annaold\Files\Documents
+  LOG 3:24:49 AM   Backup root C:\Users\annaold\Files\Documents cannot be reached, so it was skipped. Nothing in it was marked deleted.
+  LOG 3:24:49 AM   Scanning C:\Users\anna\Documents\Pictures
+  LOG 3:24:49 AM   1 backup root could not be found; nothing in it was marked deleted.
+  LOG 3:24:49 AM   Scan finished with 1 problem. Scan done: 33 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.
+shot 19-C1
+  Button#113: 'Files at ris&k (5)...'
+  HEADBTN#125: 'Where is it now?...'
+  HEADBTN#707: 'Change...'
+  HEADBTN#705: 'Add another drive...'
+  BrodalfWa#123: '0\tmissing:1\n1\trecovered\n'
+  Button#132: 'Where is it now?...'
+  Button#133: 'Restore it...'
+  Button#164: 'Close'
+  Edit#130: 'C:\\Users\\annaold\\Files\\Documents'
+     | Big | 2 of 2 on a plugged-in drive, not on this PC | Blue, Red |  | File folder | 
+     | Folder 0 | 10 of 10 on a plugged-in drive, not on this PC | Blue, Red |  | File folder | 
+     | Folder 1 | 10 of 10 on a plugged-in drive, not on this PC | Blue, Red |  | File folder | 
+     | Folder 2 | 10 of 10 on a plugged-in drive, not on this PC | Blue, Red |  | File folder | 
+     | Folder 3 | 10 of 10 on a plugged-in drive, not on this PC | Blue, Red |  | File folder | 
+     | Folder 4 | 10 of 10 on a plugged-in drive, not on this PC | Blue, Red |  | File folder | 
+     | Folder 5 | 10 of 10 on a plugged-in drive, not on this PC | Blue, Red |  | File folder | 
+     | New | 4 of 4 on a plugged-in drive, not on this PC | Blue |  | File folder | 
+     (8 rows)
+  Static#131: '8 items   ·   Not on this PC: restore it from the drives its copies are on'
+     | Documents | 
+     | State | Backed up: a good copy is on a drive that is plugged in.
+     | On this PC | No: its backup root is not on this PC now
+     | Files | 66 of 66 have a copy on a plugged-in drive
+     | Backed up | 66 of 66 files have a copy of their newest version
+     | Copies on | Blue, Red
+     | Plugged in | Blue, Red
+     (7 rows)
+  Button#126: 'Show what went wrong'
+  msctls_st#103: 'Database: family (from Blue).brodalf'
+  HEAD#125: 'Where is it now?...'
+  HEAD#707: 'Change...'
+  HEAD#705: 'Add another drive...'
+shot 20-C2
+  HEADBTN#125: 'Where is it now?...'
+  HEADBTN#707: 'Change...'
+  HEADBTN#705: 'Add another drive...'
+  #123 (as before)
+  Edit#130: 'C:\\Users\\annaold\\Files\\Documents\\Folder 0'
+     | doc 000.txt | Not on this PC | Blue | 12/23/2026 3:23 AM | Text Document | 2.4 KB
+     | doc 006.txt | Not on this PC | Blue, Red | 12/23/2026 3:23 AM | Text Document | 566 bytes
+     | doc 012.txt | Not on this PC | Blue, Red | 12/23/2026 3:23 AM | Text Document | 723 bytes
+     | doc 018.txt | Not on this PC | Blue, Red | 12/23/2026 3:23 AM | Text Document | 854 bytes
+     | doc 024.txt | Not on this PC | Blue, Red | 12/23/2026 3:23 AM | Text Document | 987 bytes
+     | doc 030.txt | Not on this PC | Blue, Red | 12/23/2026 3:23 AM | Text Document | 1.1 KB
+     | doc 036.txt | Not on this PC | Blue, Red | 12/23/2026 3:23 AM | Text Document | 1.2 KB
+     | doc 042.txt | Not on this PC | Blue, Red | 12/23/2026 3:23 AM | Text Document | 1.3 KB
+     | doc 048.txt | Not on this PC | Blue, Red | 12/23/2026 3:23 AM | Text Document | 1.5 KB
+     (10 rows)
+  Static#131: '10 items   ·   Not on this PC: restore it from the drives its copies are on'
+     | doc 000.txt | 
+     | Folder | Documents\Folder 0
+     | State | Backed up: a good copy is on a drive that is
+     |  | plugged in.
+     | On this PC | No: its backup root is not on this PC now
+     | Size | 2.4 KB
+     | Modified | 12/23/2026 3:23 AM
+     | Version | 2 of 2, first seen 12/23/2026 3:23 AM
+     | Checksum (BLAKE3) | 02303fde5fedd4c58a5a97e39d2429d40cf07f3b2d5ba704189d282319ebf708
+     (19 rows)
+     | v2 (current) | 12/23/2026 3:23 AM | Blue | Good, plugged in; not checked yet |  | 2.4 KB | .versions/Documents/Folder 0/doc 000.v2.txt
+     | v1 | 12/23/2026 3:23 AM | Blue | Good, plugged in; not checked yet |  | 439 bytes | Documents/Folder 0/doc 000.txt
+     | v1 | 12/23/2026 3:23 AM | Red | Good, plugged in; not checked yet |  | 439 bytes | Documents/Folder 0/doc 000.txt
+     (3 rows)
+  #103 (as before)
+  HEAD#125: 'Where is it now?...'
+  HEAD#707: 'Change...'
+  HEAD#705: 'Add another drive...'
+doc 000 on the PC begins: document 0 Documents
+document  | New folder on the PC: True
+  HEADBTN#125: 'Where is it now?...'
+  HEADBTN#707: 'Change...'
+  HEADBTN#705: 'Add another drive...'
+  #123 (as before)
+  Static#266: 'Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.'
+  Button#267: 'Restore what is selected in Files...'
+  Button#268: 'Restore everything...'
+  Button#269: 'Restore deleted files...'
+  Button#270 (grey): 'Continue the restore that waits for drives'
+  Edit#271: 'Selected on the Files tab: C:\\Users\\annaold\\Files\\Documents\\Folder 0\\doc 000.txt\r\nRestoring it takes these drives, in this order:\r\n    1. Blue: 1 file (2.4 KB), plugged in\r\n\r\nLast restore, today at 3:24 AM: Restored 0 files (0 bytes) into C:\\Users\\anna\\Documents\\Pictures. 33 were already there.\r\n'
+  Static#272: 'Files the last restore left alone: none.'
+  Button#273 (grey): 'Open in Explorer'
+  Button#274 (grey): 'Show them in a window...'
+
+     (0 rows)
+  #103 (as before)
+shot 21-C3
+   (101.8s)
+
+######## D: both drives in at the start
+$ brodalf-cli scan C:\Users\doraold\family.brodalf
+  scanning C:\Users\doraold\Files\Documents
+  scanning C:\Users\doraold\Files\Pictures
+scanned 99 files in 17 folders: 4 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli backup C:\Users\doraold\family.brodalf W:\
+backup: 5 copied (2.4 KB), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  99 of 99 files, 21 MB of 21 MB, on "Blue"; 99 written, not read back yet
+backup 2: [+++++++++++++++++++.]  99%  94 of 99 files, 21 MB of 21 MB, on "Red"; 94 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\doraold\family.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+windows: [('BRODALF', '#32770'), ('BRODALF', 'BrodalfMain')]
+  -> press 'Recover the database from a backup drive...' in 'BRODALF' enabled=True
+shot 22-dora0
+DIALOG 'BRODALF' 
+    Static: 'Recover your database from the drive Blue (W:)?'
+    Static: 'The newest copy there is version 13, saved 12/23/2026 3:25 AM (today). BRODALF copies it to this PC and opens it; nothing on the drive changes. What was backed up after it was saved is not in it: the scan that follows finds what changed since.'
+    Button: 'Recover it'
+    Button: 'Cancel'
+    Button: 'Close'
+  -> press 'Recover it' in 'BRODALF' enabled=True
+shot 23-dora1
+FILE PICKER 'Choose where to keep your database on this PC' ['My backups (recovered)', '&Save', 'Cancel']
+  picked C:\Users\dora\Documents\family.brodalf
+shot 24-dora2
+DIALOG 'BRODALF' 
+    Image: 'MainInstructionIcon'
+    Static: '"Documents" cannot be found'
+    Static: 'C:\\Users\\doraold\\Files\\Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.'
+    Button: 'It is somewhere else: choose where...'
+    Button: 'Restore it from my backup drives...'
+    Button: 'Leave it for now'
+    Button: 'Close'
+  LOG 3:25:32 AM   Database recovered from the drive Blue (W:), the copy saved 12/23/2026 3:25 AM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.
+  LOG 3:25:32 AM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.
+  LOG 3:25:32 AM   2 backup drives are plugged in.
+  LOG 3:25:32 AM   Blue is plugged in.
+  LOG 3:25:32 AM   Red is plugged in.
+  LOG 3:25:32 AM   Scanning C:\Users\doraold\Files\Documents
+  LOG 3:25:32 AM   Backup root C:\Users\doraold\Files\Documents cannot be reached, so it was skipped. Nothing in it was marked deleted.
+  LOG 3:25:32 AM   Scanning C:\Users\doraold\Files\Pictures
+  LOG 3:25:32 AM   Backup root C:\Users\doraold\Files\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted.
+  LOG 3:25:32 AM   2 backup roots could not be found; nothing in them was marked deleted.
+  LOG 3:25:32 AM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+  !! no button 'Recover it'
+  !! no button 'Restore to '
+  -> press 'Restore it from my backup drives...' in 'BRODALF' enabled=True
+shot 25-dora3
+FILE PICKER 'Choose where to put the restored files.' ['Folders inside keep their structure; nothing there is overwritten.', 'Folder:', 'Choose this folder', 'Cancel']
+  picked C:\Users\dora\Documents\Documents
+shot 26-dora4
+FILE PICKER 'Choose where to put the restored files.' ['Folders inside keep their structure; nothing there is overwritten.', 'Folder:', 'C:\\Users\\dora\\Documents\\Documents', 'Choose this folder', 'Cancel']
+  picked C:\Users\dora\Documents\Documents
+shot 27-dora5
+DIALOG 'BRODALF' 
+    Image: 'MainInstructionIcon'
+    Static: '"Pictures" cannot be found'
+    Static: 'C:\\Users\\doraold\\Files\\Pictures was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.'
+    Button: 'It is somewhere else: choose where...'
+    Button: 'Restore it from my backup drives...'
+    Button: 'Leave it for now'
+    Button: 'Close'
+  !! no button 'Recover it'
+  !! no button 'Restore to '
+  -> press 'Restore it from my backup drives...' in 'BRODALF' enabled=True
+shot 28-dora6
+FILE PICKER 'Choose where to put the restored files.' ['Folders inside keep their structure; nothing there is overwritten.', 'Folder:', 'Choose this folder', 'Cancel']
+  picked C:\Users\dora\Documents\Pictures
+shot 29-dora7
+DIALOG 'BRODALF' 
+    Static: 'Back up this folder as "Documents" from now on?'
+    Static: 'Every file of "Documents" that has a copy is restored in C:\\Users\\dora\\Documents\\Documents, and BRODALF could not find it at its old place, C:\\Users\\doraold\\Files\\Documents. If you say yes, BRODALF backs up C:\\Users\\dora\\Documents\\Documents as "Documents": its files keep their versions and their copies on your drives.'
+    Button: 'Back it up from here'
+    Button: 'Not now'
+    Button: 'Close'
+  LOG 3:25:52 AM   Restored 66 files (6.1 MB) into C:\Users\dora\Documents\Documents.
+  !! no button 'Recover it'
+  !! no button 'Restore to '
+  !! no button 'Restore it from my backup'
+  -> press 'Back it up from here' in 'BRODALF' enabled=True
+shot 30-dora8
+DIALOG 'BRODALF' 
+    Static: 'Back up this folder as "Pictures" from now on?'
+    Static: 'Every file of "Pictures" that has a copy is restored in C:\\Users\\dora\\Documents\\Pictures, and BRODALF could not find it at its old place, C:\\Users\\doraold\\Files\\Pictures. If you say yes, BRODALF backs up C:\\Users\\dora\\Documents\\Pictures as "Pictures": its files keep their versions and their copies on your drives.'
+    Button: 'Back it up from here'
+    Button: 'Not now'
+    Button: 'Close'
+  LOG 3:25:54 AM   Backup root "Documents" is now at C:\Users\dora\Documents\Documents
+  LOG 3:25:55 AM   Restored 33 files (15 MB) into C:\Users\dora\Documents\Pictures.
+  !! no button 'Recover it'
+  !! no button 'Restore to '
+  !! no button 'Restore it from my backup'
+  -> press 'Back it up from here' in 'BRODALF' enabled=True
+  LOG 3:25:57 AM   Backup root "Pictures" is now at C:\Users\dora\Documents\Pictures
+  LOG 3:25:57 AM   Scanning C:\Users\dora\Documents\Documents
+  LOG 3:25:57 AM   Scanning C:\Users\dora\Documents\Pictures
+  LOG 3:25:57 AM   Scan done: 99 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+shot 31-D1
+  HEADBTN#125: 'Back up to Red'
+  HEADBTN#707: 'Change...'
+  HEADBTN#705: 'Add another drive...'
+  #123 (as before)
+  #266 (as before)
+  Edit#271: 'Selected on the Files tab: C:\\Users\\dora\\Documents\\Documents\r\nRestoring it takes these drives, in this order:\r\n    1. Blue: 66 files (6.1 MB), plugged in\r\n\r\nLast restore, today at 3:25 AM: Restored 33 files (15 MB) into C:\\Users\\dora\\Documents\\Pictures.\r\n'
+  #272 (as before)
+     (list as before)
+  #103 (as before)
+  HEAD#125: 'Back up to Red'
+  HEAD#707: 'Change...'
+  HEAD#705: 'Add another drive...'
+shot 32-D2
+  HEADBTN#125: 'Back up to Red'
+  HEADBTN#707: 'Change...'
+  HEADBTN#705: 'Add another drive...'
+  #123 (as before)
+  Edit#130: 'C:\\Users\\dora\\Documents\\Documents\\Folder 0'
+     | doc 000.txt |  | Blue | 12/23/2026 3:25 AM | Text Document | 2.4 KB
+     | doc 006.txt |  | Blue, Red | 12/23/2026 3:25 AM | Text Document | 564 bytes
+     | doc 012.txt |  | Blue, Red | 12/23/2026 3:25 AM | Text Document | 723 bytes
+     | doc 018.txt |  | Blue, Red | 12/23/2026 3:25 AM | Text Document | 854 bytes
+     | doc 024.txt |  | Blue, Red | 12/23/2026 3:25 AM | Text Document | 986 bytes
+     | doc 030.txt |  | Blue, Red | 12/23/2026 3:25 AM | Text Document | 1.1 KB
+     | doc 036.txt |  | Blue, Red | 12/23/2026 3:25 AM | Text Document | 1.2 KB
+     | doc 042.txt |  | Blue, Red | 12/23/2026 3:25 AM | Text Document | 1.3 KB
+     | doc 048.txt |  | Blue, Red | 12/23/2026 3:25 AM | Text Document | 1.5 KB
+     (10 rows)
+  Static#131: '10 items'
+     | doc 000.txt | 
+     | Folder | Documents\Folder 0
+     | State | Backed up: a good copy is on a drive that is
+     |  | plugged in.
+     | Size | 2.4 KB
+     | Modified | 12/23/2026 3:25 AM
+     | Version | 2 of 2, first seen 12/23/2026 3:25 AM
+     | Checksum (BLAKE3) | 02303fde5fedd4c58a5a97e39d2429d40cf07f3b2d5ba704189d282319ebf708
+     |  | 
+     (18 rows)
+     | v2 (current) | 12/23/2026 3:25 AM | Blue | Good, plugged in; not checked yet |  | 2.4 KB | .versions/Documents/Folder 0/doc 000.v2.txt
+     | v1 | 12/23/2026 3:25 AM | Blue | Good, plugged in; not checked yet |  | 438 bytes | Documents/Folder 0/doc 000.txt
+     | v1 | 12/23/2026 3:25 AM | Red | Good, plugged in; not checked yet |  | 438 bytes | Documents/Folder 0/doc 000.txt
+     (3 rows)
+  #103 (as before)
+  HEAD#125: 'Back up to Red'
+  HEAD#707: 'Change...'
+  HEAD#705: 'Add another drive...'
+doc 000 on the PC begins: THESIS final chapter, written  | New folder on the PC: True
+  TRUTH restore into C:\Users\dora\Documents\Documents: 66 files there; 66/99 contents present, 0 at the same path; missing ['Pictures\\Big\\film 0.mp4', 'Pictures\\Big\\film 1.mp4', 'Pictures\\Big\\film 2.mp4', 'Pictures\\Folder 0\\doc 000.txt', 'Pictures\\Folder 0\\doc 006.txt', 'Pictures\\Folder 0\\doc 012.txt', 'Pictures\\Folder 0\\doc 018.txt', 'Pictures\\Folder 0\\doc 024.txt']; extra ['Big\\film 0.mp4', 'Big\\film 1.mp4', 'Folder 0\\doc 000.txt', 'Folder 0\\doc 006.txt', 'Folder 0\\doc 012.txt', 'Folder 0\\doc 018.txt', 'Folder 0\\doc 024.txt', 'Folder 0\\doc 030.txt']
+   (66.5s)
+
+######## E: Blue plugged in while Red's restore runs
+$ brodalf-cli scan C:\Users\emmaold\family.brodalf
+  scanning C:\Users\emmaold\Files\Documents
+  scanning C:\Users\emmaold\Files\Pictures
+scanned 99 files in 17 folders: 4 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli backup C:\Users\emmaold\family.brodalf U:\
+backup: 5 copied (2.4 KB), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  99 of 99 files, 21 MB of 21 MB, on "Blue"; 99 written, not read back yet
+backup 2: [+++++++++++++++++++.]  99%  94 of 99 files, 21 MB of 21 MB, on "Red"; 94 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\emmaold\family.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+windows: [('BRODALF', '#32770'), ('BRODALF', 'BrodalfMain')]
+  -> press 'Recover the database from a backup drive...' in 'BRODALF' enabled=True
+DIALOG 'BRODALF' 
+    Static: 'Recover your database from the drive Red (V:)?'
+    Static: 'The newest copy there is version 8, saved 12/23/2026 3:26 AM (today). BRODALF copies it to this PC and opens it; nothing on the drive changes. What was backed up after it was saved is not in it: the scan that follows finds what changed since.'
+    Button: 'Recover it'
+    Button: 'Cancel'
+    Button: 'Close'
+  -> press 'Recover it' in 'BRODALF' enabled=True
+  picked C:\Users\emma\Documents\family.brodalf
+  -> press 'Leave it for now' in 'BRODALF' enabled=True
+  -> press 'Leave it for now' in 'BRODALF' enabled=True
+shot 33-E1
+  LOG 3:26:33 AM   Database recovered from the drive Red (V:), the copy saved 12/23/2026 3:26 AM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.
+  LOG 3:26:33 AM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.
+  LOG 3:26:33 AM   1 backup drive is plugged in.
+  LOG 3:26:33 AM   Red is plugged in.
+  LOG 3:26:34 AM   Scanning C:\Users\emmaold\Files\Documents
+  LOG 3:26:34 AM   Backup root C:\Users\emmaold\Files\Documents cannot be reached, so it was skipped. Nothing in it was marked deleted.
+  LOG 3:26:34 AM   Scanning C:\Users\emmaold\Files\Pictures
+  LOG 3:26:34 AM   Backup root C:\Users\emmaold\Files\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted.
+  LOG 3:26:34 AM   2 backup roots could not be found; nothing in them was marked deleted.
+  LOG 3:26:34 AM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+  LOG 3:26:34 AM   Not looked at, as it is not plugged in: Blue. If it was backed up after 12/23/2026 3:26 AM, it holds a newer copy of the database: plug it in and recover from it instead.
+  -> press 'Restore everything...' in 'family.brodalf - BRODALF' enabled=True
+  picked C:\Users\emma\Documents
+  (no dialog)
+  !! no button 'Restore 9'
+  !! no button 'Restore to'
+shot 34-E2
+shot 35-E30
+DIALOG 'BRODALF' 
+    Image: 'MainInstructionIcon'
+    Static: 'This drive has another copy of this database: recover from it?'
+    Static: "Blue holds a copy of this database that the open one did not save: version 13, written to the drive 12/23/2026 3:26 AM. The open database is version 11, saved 12/23/2026 3:26 AM.\n\nAnother copy of this database was used and backed up to this drive, for example the one used before the open one was recovered from an older drive. Backups made with that copy are only in the drive's copy, and a restore from the open one misses them."
+    Button: 'Recover from this drive'
+    Button: 'Keep the open database'
+    Button: 'Close'
+  LOG 3:26:46 AM   Restored 95 files (21 MB) into C:\Users\emma\Documents.
+  LOG 3:26:49 AM   2 backup drives are plugged in.
+  LOG 3:26:49 AM   Blue is plugged in.
+shot 36-E31
+DIALOG 'BRODALF' 
+    Image: 'MainInstructionIcon'
+    Static: 'This drive has another copy of this database: recover from it?'
+    Static: "Blue holds a copy of this database that the open one did not save: version 13, written to the drive 12/23/2026 3:26 AM. The open database is version 11, saved 12/23/2026 3:26 AM.\n\nAnother copy of this database was used and backed up to this drive, for example the one used before the open one was recovered from an older drive. Backups made with that copy are only in the drive's copy, and a restore from the open one misses them."
+    Button: 'Recover from this drive'
+    Button: 'Keep the open database'
+    Button: 'Close'
+shot 37-E32
+DIALOG 'BRODALF' 
+    Image: 'MainInstructionIcon'
+    Static: 'This drive has another copy of this database: recover from it?'
+    Static: "Blue holds a copy of this database that the open one did not save: version 13, written to the drive 12/23/2026 3:26 AM. The open database is version 11, saved 12/23/2026 3:26 AM.\n\nAnother copy of this database was used and backed up to this drive, for example the one used before the open one was recovered from an older drive. Backups made with that copy are only in the drive's copy, and a restore from the open one misses them."
+    Button: 'Recover from this drive'
+    Button: 'Keep the open database'
+    Button: 'Close'
+shot 38-E33
+DIALOG 'BRODALF' 
+    Image: 'MainInstructionIcon'
+    Static: 'This drive has another copy of this database: recover from it?'
+    Static: "Blue holds a copy of this database that the open one did not save: version 13, written to the drive 12/23/2026 3:26 AM. The open database is version 11, saved 12/23/2026 3:26 AM.\n\nAnother copy of this database was used and backed up to this drive, for example the one used before the open one was recovered from an older drive. Backups made with that copy are only in the drive's copy, and a restore from the open one misses them."
+    Button: 'Recover from this drive'
+    Button: 'Keep the open database'
+    Button: 'Close'
+shot 39-E34
+DIALOG 'BRODALF' 
+    Image: 'MainInstructionIcon'
+    Static: 'This drive has another copy of this database: recover from it?'
+    Static: "Blue holds a copy of this database that the open one did not save: version 13, written to the drive 12/23/2026 3:26 AM. The open database is version 11, saved 12/23/2026 3:26 AM.\n\nAnother copy of this database was used and backed up to this drive, for example the one used before the open one was recovered from an older drive. Backups made with that copy are only in the drive's copy, and a restore from the open one misses them."
+    Button: 'Recover from this drive'
+    Button: 'Keep the open database'
+    Button: 'Close'
+  (no dialog)
+  HEADBTN#125: 'Where is it now?...'
+  HEADBTN#707: 'Change...'
+  HEADBTN#705: 'Add another drive...'
+  BrodalfWa#123: '0\tmissing:1\n1\tmissing:2\n-\trecovered\n'
+  Button#134: 'Where is it now?...'
+  Button#135: 'Restore it...'
+  Button#160: '1 more warning'
+  #266 (as before)
+  Edit#271: 'Selected on the Files tab: C:\\Users\\emmaold\\Files\\Documents\r\nRestoring it takes these drives, in this order:\r\n    1. Red: 62 files (6.1 MB), plugged in\r\n\r\nLast restore, today at 3:26 AM: Restored 95 files (21 MB) into C:\\Users\\emma\\Documents.\r\n'
+  #272 (as before)
+
+     (0 rows)
+  Button#126: 'Open the folder'
+  #103 (as before)
+  HEAD#125: 'Where is it now?...'
+  HEAD#707: 'Change...'
+  HEAD#705: 'Add another drive...'
+shot 40-E4
+   (53.0s)

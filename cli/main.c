@@ -4657,7 +4657,7 @@ static int print_source(void *ctx, const bd_source_info *s)
      * (full pass 0.23.0, U98). */
     size_t name_cols = u8_letters(s->name);
     /* Since when, where it is known (critique 0.23.0, U148). */
-    char stopped[64] = "";
+    char stopped[96] = "";
     if (!s->active && s->stopped_ms) {
         char day[32];
         format_day(s->stopped_ms, day, sizeof(day));

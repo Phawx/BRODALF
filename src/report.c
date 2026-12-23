@@ -576,7 +576,7 @@ static void os_name(char *out, size_t cap)
 /* The report with at most keep_log bytes of log (from the end). */
 static char *build_body(const char *what, const char *log, size_t keep_log)
 {
-    char os[128];
+    char os[200];
     os_name(os, sizeof(os));
     sbuf b = {0};
     sb_str(&b, "**What went wrong**\n\n");

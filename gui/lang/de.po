@@ -10,18 +10,6 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-# German translation of the BRODALF window app, for 0.20.0.
-# Machine-translated by Claude (Anthropic), not reviewed by a native speaker.
-# Corrections are welcome.
-msgid ""
-msgstr ""
-"Project-Id-Version: BRODALF 0.20.0\n"
-"Language: de\n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
-"Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=2; plural=(n != 1);\n"
-
 msgid "never"
 msgstr "nie"
 
@@ -5803,6 +5791,11 @@ msgid "No files in it yet, so nothing to back up."
 msgstr "Noch keine Dateien darin, daher gibt es nichts zu sichern."
 
 msgid ""
+"Not safely backed up: the only copies are on drives whose copies do not count now. Local backups says why."
+msgstr ""
+"Nicht sicher gesichert: Die einzigen Kopien sind auf Laufwerken, deren Kopien zurzeit nicht zählen. Warum, steht unter „Lokale Sicherungen“."
+
+msgid ""
 "Left out by a skip rule: still in your folder, but no longer backed up. BRODALF still tracks its copies."
 msgstr ""
 "Durch eine Ausschlussregel ausgelassen: noch in Ihrem Ordner, wird aber nicht mehr gesichert. BRODALF verfolgt die Kopien weiterhin."
@@ -5860,6 +5853,19 @@ msgid "%ls of %ls file has a copy of its newest version"
 msgid_plural "%ls of %ls files have a copy of their newest version"
 msgstr[0] "%ls von %ls Datei hat eine Kopie ihrer neuesten Version"
 msgstr[1] "%ls von %ls Dateien haben eine Kopie ihrer neuesten Version"
+
+msgid "Not counted"
+msgstr "Nicht gezählt"
+
+#, c-format
+msgid ""
+"%ls more file has one only on a drive whose copies do not count now. Local backups says why."
+msgid_plural ""
+"%ls more files have one only on a drive whose copies do not count now. Local backups says why."
+msgstr[0] ""
+"%ls weitere Datei hat eine nur auf einem Laufwerk, dessen Kopien zurzeit nicht zählen. Warum, steht unter „Lokale Sicherungen“."
+msgstr[1] ""
+"%ls weitere Dateien haben eine nur auf einem Laufwerk, dessen Kopien zurzeit nicht zählen. Warum, steht unter „Lokale Sicherungen“."
 
 msgid ""
 "This database file is in this backup root. BRODALF leaves it out of the root's backups: every backup puts a copy of it on the drive instead."

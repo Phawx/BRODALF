@@ -34,7 +34,7 @@ static char top[600]; /* the test's own folder */
 
 static char *at(const char *rel)
 {
-    static char p[8][1200];
+    static char p[8][1600];
     static int i;
     i = (i + 1) % 8;
     snprintf(p[i], sizeof(p[i]), "%s/%s", top, rel);

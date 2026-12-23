@@ -214,7 +214,7 @@ bd_status bd_list_largest(bd_catalog *cat, int limit, bd_risk_fn fn, void *ctx)
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT n.id, n.source_id, s.name, n.rel_path, " SIZE_NOW("n") " AS now, n.current_version_id"
                            " FROM nodes n JOIN sources s ON s.id=n.source_id WHERE n.is_dir=0 AND n.deleted=0 AND " BD_SQL_ACTIVE("n")
-                           " ORDER BY now DESC LIMIT ?1",
+                           " ORDER BY now DESC, s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE LIMIT ?1",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list the largest files");
     bd_pass *w = bd_pass_open(cat);
@@ -265,7 +265,7 @@ bd_status bd_list_version_space(bd_catalog *cat, int limit, bd_version_space_fn 
                            " JOIN copies c ON c.version_id=v.id AND c.state<>'missing'"
                            " AND NOT EXISTS(SELECT 1 FROM media lm WHERE lm.id=c.media_id AND lm.retired_ms IS NOT NULL)"
                            " WHERE n.is_dir=0 AND n.deleted=0"
-                           " GROUP BY n.id ORDER BY used DESC, n.id LIMIT ?",
+                           " GROUP BY n.id ORDER BY used DESC, s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE LIMIT ?",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list the files whose older versions take the most space");
     sqlite3_bind_int(q, 1, limit);

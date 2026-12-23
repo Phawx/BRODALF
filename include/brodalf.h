@@ -2452,7 +2452,8 @@ typedef struct {
      * now. */
     const char *copies_on;
     const char *copies_on_plugged;
-    int64_t files_backed_up; /* live files with a good copy of the current version on a drive that counts */
+    int64_t files_backed_up; /* live files with a good copy of the current version on a drive (not marked lost or broken) */
+    int64_t files_counted;   /* of those, the ones with a copy that counts (bd_media_info.uncounted) */
     /* missing, but the folder is there: so many of its files were not
      * (bd_scan_stats.roots_emptied). 0 when the folder could not be found. */
     int64_t files_gone;
@@ -2496,7 +2497,9 @@ typedef struct {
     const char *copies_on_plugged; /* those of them plugged in now, the same way */
     const char *older_on;    /* files with no good copy of the current version, or in BD_STATE_AVAILABLE_OLDER:
                                 where an older one is; "" if none */
-    int64_t files_backed_up; /* folders: files inside with a good copy of the current version on a drive that counts */
+    int64_t files_backed_up; /* files inside (a file: itself, 0 or 1) with a good copy of the current version on a drive
+                                (not marked lost or broken) */
+    int64_t files_counted;   /* of those, the ones with a copy that counts (bd_media_info.uncounted) */
     int64_t subfolders;      /* folders: how many folders are directly in it, deleted ones too */
     /* Files: no scan has read it as it is now, and why (bd_files_unread);
      * folders: BD_UNREAD_FAILED when the last scan could not list it. */

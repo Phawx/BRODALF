@@ -81,46 +81,21 @@ def tab(app, name):
             if c.get_tab_text(i).startswith(name):
                 r = c.get_tab_rect(i).mid_point(); o = c.rectangle(); mouse.click(coords=(o.left + r.x, o.top + r.y)); time.sleep(1); return
     print("no tab", name)
-def german():
-    import winreg
-    red = Drive("Red", "ntfs"); b, db = story("de", red); hit(red, "same")
-    src = open(HERE / "probe.txt", "w") if False else None
-    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, "Software\\BRODALF") as k: winreg.SetValueEx(k, "Language", 0, winreg.REG_SZ, "de")
-    app = App(db, wait=9); msgs(app, "german"); dismiss(app); msgs(app, "german-after"); app.close()
-    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, "Software\\BRODALF") as k: winreg.SetValueEx(k, "Language", 0, winreg.REG_SZ, "es")
-    app = App(db, wait=9); msgs(app, "spanish"); dismiss(app); msgs(app, "spanish-after"); app.close()
-    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, "Software\\BRODALF") as k: winreg.DeleteValue(k, "Language")
-    red.delete()
-def win_part():
-    red, blue = Drive("Red", "ntfs"), Drive("Blue", "exfat"); b, db = story("win", red, blue)
-    # most encrypted, some left, the ID file gone
-    hit(blue, "some"); blue.unplug()
-    app = App(db, wait=5); blue.plug(); time.sleep(9); msgs(app, "some-plugged"); dismiss(app); msgs(app, "some-after")
-    for t in ("Local backups", "Next backup"):
-        try: tab(app, t); msgs(app, "some-" + t.split()[0])
-        except Exception as e: print("tab", e)
-    try: app.button("Back up..."); time.sleep(2); msgs(app, "back-up-pressed"); app.keys("{ESC}"); dismiss(app)
-    except Exception as e: print("back up", e)
-    try: app.button("Set it up again"); time.sleep(3); msgs(app, "some-set-up"); app.keys("{ENTER}"); time.sleep(4); msgs(app, "some-check-asked")
-    except Exception as e: print("no set up button", e)
-    app.keys("{ENTER}"); time.sleep(7); msgs(app, "some-checked"); print(app.texts()); dismiss(app)
-    app.close(); cli("need", db); cli("backup", db, blue.root); cli("need", db)
-    # emptied: the folder there, nothing in it
-    if 0: pass
-    hit(red, "empty"); app = App(db, wait=9); msgs(app, "empty"); print(app.texts()); dismiss(app)
-    try: app.button("Set it up again"); time.sleep(3); msgs(app, "empty-set-up"); app.keys("{ESC}")
-    except Exception as e: print("no set up button", e)
-    app.close(); cli("need", db)
-    # one all encrypted and one fine, a backup of both from the window
-    b, db = story("win2", red, blue); hit(red, "same"); open(b + "\\docs\\new.txt", "w").write("new")
-    app = App(db, wait=9); msgs(app, "both"); dismiss(app)
-    app.menu("File->#0") if False else None
-    tab(app, "Local backups"); msgs(app, "both-local"); print(app.texts())
-    app.keys("^b"); time.sleep(2); msgs(app, "both-ctrl-b"); app.close()
-    # a drive that is hit as BRODALF is open: the backup finds it
-    b, db = story("win3", blue); app = App(db, wait=6); dismiss(app); hit(blue, "encid"); open(b + "\\docs\\new.txt", "w").write("new")
-    try: app.button("Scan now"); time.sleep(4); msgs(app, "open-scan"); app.button("Back up to Blue"); time.sleep(6); msgs(app, "open-backup"); print(app.texts())
-    except Exception as e: print(e)
-    dismiss(app); msgs(app, "open-end"); app.close(); cli("need", db)
-    red.delete(); blue.delete()
-for f in (win_part, german): part(f)
+def letter_win():
+    red, cam = Drive("Red", "ntfs"), Drive("Cam", "exfat"); b, db = story("lw", red, n=6)
+    os.makedirs(cam.root + "DCIM"); [open(cam.root + f"DCIM\\p{i}.jpg", "w").write(f"pic {i}") for i in range(3)]
+    cli("add", db, cam.root + "DCIM"); cli("scan", db); L = cam.root[0]; cam.unplug()
+    new = Drive("NEWDISK", "ntfs"); print(ps(f"Get-Partition -DriveLetter {new.root[0]} | Set-Partition -NewDriveLetter {L}")); new.letters = [L]; time.sleep(2)
+    app = App(db, wait=9); msgs(app, "new-at-roots-letter"); dismiss(app)
+    tab(app, "Local backups"); app.button("Set up a drive"); time.sleep(1.5); msgs(app, "set-up-menu")
+    app.keys("{DOWN}{ENTER}"); time.sleep(3); msgs(app, "set-up-chosen"); app.keys("{ESC}"); dismiss(app); app.close()
+    # an encrypted drive, away as a new recovery key is made
+    env = {"BRODALF_PASSPHRASE": "one two three four", "BRODALF_NEW_PASSPHRASE": "one two three four"}
+    enc = Drive("Safe", "exfat")
+    for a in (("drive", db, enc.root, "Safe", "--encrypt"), ("recovery-key", db, "--yes"), ("backup", db, enc.root)): cli(*a, env=env)
+    enc.unplug(); cli("recovery-key", db, "--yes", env=env); cli("need", db, env=env); cli("status", db, "Safe", env=env)
+    app = App(db, wait=9); msgs(app, "key"); dismiss(app); tab(app, "Local backups")
+    app.keys("{TAB}"); app.menu("View->Status of every drive..."); time.sleep(2); ds = msgs(app, "key-table")
+    app.close()
+    for d in (red, new, enc): d.delete()
+part(letter_win)

@@ -4518,31 +4518,120 @@ msgstr ""
 msgid "the last scan could not read it, so it is not backed up as it is now"
 msgstr ""
 
+msgid "Backed up: a good copy is on a drive that is plugged in."
+msgstr ""
+
+msgid "On a plugged-in drive"
+msgstr ""
+
+msgid "Backed up, but the drive is not plugged in."
+msgstr ""
+
+msgid "drive not plugged in"
+msgstr ""
+
+msgid "Drive not plugged in"
+msgstr ""
+
+msgid ""
+"Changed since the last backup. Only an older version is on a plugged-in drive."
+msgstr ""
+
+msgid ""
+"Changed since its last backup: older versions of its files are on a plugged-in drive."
+msgstr ""
+
+msgid "changed since backup"
+msgstr ""
+
+msgid "Changed since backup"
+msgstr ""
+
+msgid ""
+"Changed since the last backup: no drive has it as it is now. Only an older version has a copy."
+msgstr ""
+
+msgid ""
+"Changed since its last backup: no drive has its files as they are now. Only older versions have copies."
+msgstr ""
+
+msgid ""
+"Not safe yet: its copies are only on drives that do not count. Back it up to another drive."
+msgstr ""
+
+msgid ""
+"Not safe yet: its files' copies are only on drives that do not count. Back it up to another drive."
+msgstr ""
+
+msgid "only on a drive that does not count"
+msgstr ""
+
+msgid "Copy does not count"
+msgstr ""
+
+msgid ""
+"Not backed up under this name yet. Another file with the same contents has a copy, and a restore takes it from there."
+msgstr ""
+
+msgid "not backed up"
+msgstr ""
+
+msgid "Not backed up"
+msgstr ""
+
+msgid "Not backed up yet."
+msgstr ""
+
+msgid ""
+"The copy on the plugged-in drive is missing or damaged. Back up again to fix it."
+msgstr ""
+
+msgid "copy damaged"
+msgstr ""
+
+msgid "Copy damaged"
+msgstr ""
+
+msgid "Deleted from your folder. BRODALF still tracks its copies."
+msgstr ""
+
+msgid "deleted"
+msgstr ""
+
+msgid "Deleted"
+msgstr ""
+
+msgid "Some files inside have a good copy on a drive that is plugged in."
+msgstr ""
+
+msgid "Some on a plugged-in drive"
+msgstr ""
+
+msgid ""
+"Only in an extra place: no drive has a copy of it, and copies in an extra place do not count."
+msgstr ""
+
+msgid ""
+"Only in an extra place: no drive has a copy of its files, and copies in an extra place do not count."
+msgstr ""
+
+msgid "only in an extra place, on no drive"
+msgstr ""
+
+msgid "Only in an extra place"
+msgstr ""
+
 msgid "changed in the cloud, newest version not backed up"
 msgstr ""
 
 msgid "online-only, not on this PC"
 msgstr ""
 
-msgid "drive not plugged in"
-msgstr ""
-
-msgid "changed since backup"
-msgstr ""
-
-msgid "copy damaged"
-msgstr ""
-
 msgid "left out by a skip rule, still in its folder"
 msgstr ""
 
-msgid "deleted"
-msgstr ""
-
-msgid "not backed up"
-msgstr ""
-
-msgid "only in an extra place, on no drive"
+#, c-format
+msgid "%ls of %ls on a plugged-in drive, %ls not backed up"
 msgstr ""
 
 #, c-format
@@ -4724,33 +4813,6 @@ msgid "no copy yet"
 msgstr ""
 
 msgid " (encrypted)"
-msgstr ""
-
-msgid "Backed up: a good copy is on a drive that is plugged in."
-msgstr ""
-
-msgid ""
-"Changed since the last backup. Only an older version is on a plugged-in drive."
-msgstr ""
-
-msgid "Backed up, but the drive is not plugged in."
-msgstr ""
-
-msgid "Not backed up yet."
-msgstr ""
-
-msgid ""
-"The copy on the plugged-in drive is missing or damaged. Back up again to fix it."
-msgstr ""
-
-msgid "Deleted from your folder. BRODALF still tracks its copies."
-msgstr ""
-
-msgid "Some files inside have a good copy on a drive that is plugged in."
-msgstr ""
-
-msgid ""
-"Only in an extra place: no drive has a copy of it, and copies in an extra place do not count."
 msgstr ""
 
 msgid "For example: desk drawer at home"
@@ -5014,15 +5076,7 @@ msgid ""
 msgstr ""
 
 msgid ""
-"Backed up, but the drive is not plugged in. An older version is on a plugged-in drive."
-msgstr ""
-
-msgid ""
-"Changed since its last backup: older versions of its files are on a plugged-in drive."
-msgstr ""
-
-msgid ""
-"Only in an extra place: no drive has a copy of its files, and copies in an extra place do not count."
+"Some files inside are backed up, on drives that are not plugged in. The others are not backed up as they are now."
 msgstr ""
 
 msgid "Not known: the last scan could not look into it."
@@ -5033,6 +5087,13 @@ msgstr ""
 
 msgid ""
 "Left out by a skip rule: still in your folder, but no longer backed up. BRODALF still tracks its copies."
+msgstr ""
+
+msgid "The same contents"
+msgstr ""
+
+#, c-format
+msgid "%ls, on %ls"
 msgstr ""
 
 msgid "Not looked into"
@@ -5080,8 +5141,8 @@ msgid "Backed up"
 msgstr ""
 
 #, c-format
-msgid "%ls of %ls file has a copy of its newest version"
-msgid_plural "%ls of %ls files have a copy of their newest version"
+msgid "%ls of %ls file, as it is now, on a drive that counts"
+msgid_plural "%ls of %ls files, as they are now, on a drive that counts"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -10721,38 +10782,18 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-msgid "On a plugged-in drive"
-msgstr ""
-
-msgid "Changed since backup"
-msgstr ""
-
-msgid "Drive not plugged in"
-msgstr ""
-
-msgid "Not backed up"
-msgstr ""
-
-msgid "Copy damaged"
-msgstr ""
-
-msgid "Deleted"
-msgstr ""
-
-msgid "Some on a plugged-in drive"
-msgstr ""
-
-msgid "Only in an extra place"
-msgstr ""
-
 #, c-format
 msgid "%ls (an older version: %ls)"
 msgstr ""
 
-msgid "(no copies)"
+#, c-format
+msgid "only an older version: %ls"
 msgstr ""
 
 msgid "Left out by a skip rule"
+msgstr ""
+
+msgid "(no copies)"
 msgstr ""
 
 msgid "No files or folders match."
@@ -11232,6 +11273,14 @@ msgid ""
 " %lld of them had its copy here found missing or damaged: it is written again at its place, and a damaged file is moved aside first."
 msgid_plural ""
 " %lld of them had their copies here found missing or damaged: they are written again at their places, and damaged files are moved aside first."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+" %lld of them is now to be encrypted: an encrypted copy goes beside the one that is not, which stays."
+msgid_plural ""
+" %lld of them are now to be encrypted: encrypted copies go beside those that are not, which stay."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -13380,6 +13429,10 @@ msgid "%d may be damaged"
 msgid_plural "%d may be damaged"
 msgstr[0] ""
 msgstr[1] ""
+
+#, c-format
+msgid "%ls of %ls on %ls"
+msgstr ""
 
 msgid "Blue"
 msgstr ""

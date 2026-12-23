@@ -1716,7 +1716,7 @@ typedef struct {
     void *log_ctx;
     sqlite3_stmt *find_node, *find_parent, *insert_node, *touch_node, *update_file;
     sqlite3_stmt *find_version, *next_version_no, *insert_version;
-    sqlite3_stmt *find_case, *rename_node, *note_new, *note_seen, *note_damaged, *clear_damaged;
+    sqlite3_stmt *find_case, *rename_node, *rename_under, *note_new, *note_seen, *note_damaged, *clear_damaged;
     sqlite3_stmt *note_online, *note_link, *set_ctime, *set_traits, *clear_traits, *find_online, *saw_online, *clear_racy;
     sqlite3_stmt *is_damaged, *other_kind, *other_kind_fold, *note_kind;
     int have_damaged; /* damaged_files has rows: a file read again may clear one */
@@ -3253,7 +3253,18 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
             if (h) snprintf(old_hash, sizeof(old_hash), "%s", h);
             had_ctime = sqlite3_column_type(c->find_case, 6) != SQLITE_NULL;
             old_ctime = sqlite3_column_int64(c->find_case, 6);
+            char *was = st->is_dir ? bd_strdup((const char *)sqlite3_column_text(c->find_case, 11)) : NULL;
             sqlite3_reset(c->find_case);
+            if (was) {
+                sqlite3_reset(c->rename_under);
+                sqlite3_bind_text(c->rename_under, 1, rel, -1, SQLITE_TRANSIENT);
+                sqlite3_bind_text(c->rename_under, 2, was, -1, SQLITE_TRANSIENT);
+                sqlite3_bind_int64(c->rename_under, 3, c->source_id);
+                int done = sqlite3_step(c->rename_under) == SQLITE_DONE;
+                sqlite3_reset(c->rename_under);
+                free(was);
+                if (!done) { free(key); c->db_error = 1; return 1; }
+            }
             sqlite3_reset(c->rename_node);
             sqlite3_bind_text(c->rename_node, 1, rel, -1, SQLITE_TRANSIENT);
             sqlite3_bind_text(c->rename_node, 2, bd_rel_basename(rel), -1, SQLITE_TRANSIENT);
@@ -4738,11 +4749,15 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
                          " VALUES(?,?,?,?,?,?,?,?,?)"},
         /* The same name in other letter case, not seen yet in this scan. */
         {&c.find_case, "SELECT n.id, n.size, n.mtime_ns, n.current_version_id, n.deleted*(1+n.left_out), v.hash, n.ctime_ns,"
-                       " n.efs<>0 OR n.data_bytes IS NOT NULL, n.efs, n.data_size, n.data_bytes FROM nodes n"
+                       " n.efs<>0 OR n.data_bytes IS NOT NULL, n.efs, n.data_size, n.data_bytes, n.rel_path FROM nodes n"
                        " LEFT JOIN versions v ON v.id=n.current_version_id"
                        " WHERE n.source_id=? AND n.rel_fold=? AND n.last_seen_ms<? AND n.is_dir=?"
                        " AND NOT EXISTS(SELECT 1 FROM temp.scan_seen s WHERE s.node_id=n.id) ORDER BY n.deleted, n.id LIMIT 1"},
         {&c.rename_node, "UPDATE nodes SET rel_path=?, name=? WHERE id=?"},
+        /* What is in a folder now written in other letter case, what was
+         * deleted from it too: every list and --path names it alike. */
+        {&c.rename_under, "UPDATE OR IGNORE nodes SET rel_path=?1||substr(rel_path,length(?2)+1) WHERE source_id=?3"
+                          " AND rel_path>?2||'/' AND rel_path<?2||'0'"},
         {&c.touch_node, "UPDATE nodes SET parent_id=?1, last_seen_ms=?2, deleted=0, deleted_ack=0,"
                         " btime_ns=CASE WHEN ?3<>0 THEN ?3 ELSE btime_ns END, attrs=?5 WHERE id=?4"},
         {&c.other_kind, "SELECT id, rel_path FROM nodes WHERE source_id=? AND rel_path=? AND is_dir=? AND deleted=0"},

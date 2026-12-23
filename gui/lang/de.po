@@ -10,18 +10,6 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-# German translation of the BRODALF window app, for 0.20.0.
-# Machine-translated by Claude (Anthropic), not reviewed by a native speaker.
-# Corrections are welcome.
-msgid ""
-msgstr ""
-"Project-Id-Version: BRODALF 0.20.0\n"
-"Language: de\n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
-"Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=2; plural=(n != 1);\n"
-
 msgid "never"
 msgstr "nie"
 
@@ -5240,32 +5228,133 @@ msgid "the last scan could not read it, so it is not backed up as it is now"
 msgstr ""
 "der letzte Scan konnte es nicht lesen, daher ist es im jetzigen Zustand nicht gesichert"
 
+msgid "Backed up: a good copy is on a drive that is plugged in."
+msgstr ""
+"Gesichert: Eine intakte Kopie liegt auf einem angeschlossenen Laufwerk."
+
+msgid "On a plugged-in drive"
+msgstr "Auf einem angeschlossenen Laufwerk"
+
+msgid "Backed up, but the drive is not plugged in."
+msgstr "Gesichert, aber das Laufwerk ist nicht angeschlossen."
+
+msgid "drive not plugged in"
+msgstr "Laufwerk nicht angeschlossen"
+
+msgid "Drive not plugged in"
+msgstr "Laufwerk nicht angeschlossen"
+
+msgid ""
+"Changed since the last backup. Only an older version is on a plugged-in drive."
+msgstr ""
+"Seit der letzten Sicherung geändert. Auf einem angeschlossenen Laufwerk liegt nur eine ältere Version."
+
+msgid ""
+"Changed since its last backup: older versions of its files are on a plugged-in drive."
+msgstr ""
+"Seit der letzten Sicherung geändert: Ältere Versionen seiner Dateien liegen auf einem angeschlossenen Laufwerk."
+
+msgid "changed since backup"
+msgstr "seit Sicherung geändert"
+
+msgid "Changed since backup"
+msgstr "Seit Sicherung geändert"
+
+msgid ""
+"Changed since the last backup: no drive has it as it is now. Only an older version has a copy."
+msgstr ""
+"Seit der letzten Sicherung geändert: Kein Laufwerk hat den jetzigen Stand. Nur eine ältere Version hat eine Kopie."
+
+msgid ""
+"Changed since its last backup: no drive has its files as they are now. Only older versions have copies."
+msgstr ""
+"Seit der letzten Sicherung geändert: Kein Laufwerk hat den jetzigen Stand der Dateien. Nur ältere Versionen haben Kopien."
+
+msgid ""
+"Not safe yet: its copies are only on drives that do not count. Back it up to another drive."
+msgstr ""
+"Noch nicht sicher: Die Kopien liegen nur auf Laufwerken, die nicht zählen. Sichere sie auf ein anderes Laufwerk."
+
+msgid ""
+"Not safe yet: its files' copies are only on drives that do not count. Back it up to another drive."
+msgstr ""
+"Noch nicht sicher: Die Kopien der Dateien liegen nur auf Laufwerken, die nicht zählen. Sichere sie auf ein anderes Laufwerk."
+
+msgid "only on a drive that does not count"
+msgstr "nur auf einem Laufwerk, das nicht zählt"
+
+msgid "Copy does not count"
+msgstr "Kopie zählt nicht"
+
+msgid ""
+"Not backed up under this name yet. Another file with the same contents has a copy, and a restore takes it from there."
+msgstr ""
+"Unter diesem Namen noch nicht gesichert. Eine andere Datei mit demselben Inhalt hat eine Kopie, und eine Wiederherstellung nimmt sie von dort."
+
+msgid "not backed up"
+msgstr "nicht gesichert"
+
+msgid "Not backed up"
+msgstr "Nicht gesichert"
+
+msgid "Not backed up yet."
+msgstr "Noch nicht gesichert."
+
+msgid ""
+"The copy on the plugged-in drive is missing or damaged. Back up again to fix it."
+msgstr ""
+"Die Kopie auf dem angeschlossenen Laufwerk fehlt oder ist beschädigt. Sichern Sie erneut, um das zu beheben."
+
+msgid "copy damaged"
+msgstr "Kopie beschädigt"
+
+msgid "Copy damaged"
+msgstr "Kopie beschädigt"
+
+msgid "Deleted from your folder. BRODALF still tracks its copies."
+msgstr "Aus Ihrem Ordner gelöscht. BRODALF verfolgt die Kopien weiterhin."
+
+msgid "deleted"
+msgstr "gelöscht"
+
+msgid "Deleted"
+msgstr "Gelöscht"
+
+msgid "Some files inside have a good copy on a drive that is plugged in."
+msgstr ""
+"Einige Dateien darin haben eine intakte Kopie auf einem angeschlossenen Laufwerk."
+
+msgid "Some on a plugged-in drive"
+msgstr "Teils auf einem angeschlossenen Laufwerk"
+
+msgid ""
+"Only in an extra place: no drive has a copy of it, and copies in an extra place do not count."
+msgstr ""
+"Nur an einem Zusatzort: Kein Laufwerk hat eine Kopie davon, und Kopien an einem Zusatzort zählen nicht."
+
+msgid ""
+"Only in an extra place: no drive has a copy of its files, and copies in an extra place do not count."
+msgstr ""
+"Nur an einem Zusatzort: Kein Laufwerk hat eine Kopie seiner Dateien, und Kopien an einem Zusatzort zählen nicht."
+
+msgid "only in an extra place, on no drive"
+msgstr "nur an einem Zusatzort, auf keinem Laufwerk"
+
+msgid "Only in an extra place"
+msgstr "Nur an einem Zusatzort"
+
 msgid "changed in the cloud, newest version not backed up"
 msgstr "in der Cloud geändert, neueste Version nicht gesichert"
 
 msgid "online-only, not on this PC"
 msgstr "nur online, nicht auf diesem PC"
 
-msgid "drive not plugged in"
-msgstr "Laufwerk nicht angeschlossen"
-
-msgid "changed since backup"
-msgstr "seit Sicherung geändert"
-
-msgid "copy damaged"
-msgstr "Kopie beschädigt"
-
 msgid "left out by a skip rule, still in its folder"
 msgstr "durch eine Ausschlussregel ausgelassen, noch in ihrem Ordner"
 
-msgid "deleted"
-msgstr "gelöscht"
-
-msgid "not backed up"
-msgstr "nicht gesichert"
-
-msgid "only in an extra place, on no drive"
-msgstr "nur an einem Zusatzort, auf keinem Laufwerk"
+#, c-format
+msgid "%ls of %ls on a plugged-in drive, %ls not backed up"
+msgstr "%ls von %ls auf einem angeschlossenen Laufwerk, %ls nicht gesichert"
 
 #, c-format
 msgid ""
@@ -5453,38 +5542,6 @@ msgstr "noch keine Kopie"
 
 msgid " (encrypted)"
 msgstr " (verschlüsselt)"
-
-msgid "Backed up: a good copy is on a drive that is plugged in."
-msgstr ""
-"Gesichert: Eine intakte Kopie liegt auf einem angeschlossenen Laufwerk."
-
-msgid ""
-"Changed since the last backup. Only an older version is on a plugged-in drive."
-msgstr ""
-"Seit der letzten Sicherung geändert. Auf einem angeschlossenen Laufwerk liegt nur eine ältere Version."
-
-msgid "Backed up, but the drive is not plugged in."
-msgstr "Gesichert, aber das Laufwerk ist nicht angeschlossen."
-
-msgid "Not backed up yet."
-msgstr "Noch nicht gesichert."
-
-msgid ""
-"The copy on the plugged-in drive is missing or damaged. Back up again to fix it."
-msgstr ""
-"Die Kopie auf dem angeschlossenen Laufwerk fehlt oder ist beschädigt. Sichern Sie erneut, um das zu beheben."
-
-msgid "Deleted from your folder. BRODALF still tracks its copies."
-msgstr "Aus Ihrem Ordner gelöscht. BRODALF verfolgt die Kopien weiterhin."
-
-msgid "Some files inside have a good copy on a drive that is plugged in."
-msgstr ""
-"Einige Dateien darin haben eine intakte Kopie auf einem angeschlossenen Laufwerk."
-
-msgid ""
-"Only in an extra place: no drive has a copy of it, and copies in an extra place do not count."
-msgstr ""
-"Nur an einem Zusatzort: Kein Laufwerk hat eine Kopie davon, und Kopien an einem Zusatzort zählen nicht."
 
 msgid "For example: desk drawer at home"
 msgstr "Zum Beispiel: Schreibtischschublade zu Hause"
@@ -5782,19 +5839,9 @@ msgstr ""
 "Wird nicht mehr gesichert: Die Sicherung seines Quellordners wurde beendet. Die Kopien auf Ihren Laufwerken lassen sich weiterhin wiederherstellen, aber seitdem gemachte Änderungen werden nicht gesichert."
 
 msgid ""
-"Backed up, but the drive is not plugged in. An older version is on a plugged-in drive."
+"Some files inside are backed up, on drives that are not plugged in. The others are not backed up as they are now."
 msgstr ""
-"Gesichert, aber das Laufwerk ist nicht angeschlossen. Auf einem angeschlossenen Laufwerk liegt eine ältere Version."
-
-msgid ""
-"Changed since its last backup: older versions of its files are on a plugged-in drive."
-msgstr ""
-"Seit der letzten Sicherung geändert: Ältere Versionen seiner Dateien liegen auf einem angeschlossenen Laufwerk."
-
-msgid ""
-"Only in an extra place: no drive has a copy of its files, and copies in an extra place do not count."
-msgstr ""
-"Nur an einem Zusatzort: Kein Laufwerk hat eine Kopie seiner Dateien, und Kopien an einem Zusatzort zählen nicht."
+"Einige Dateien darin sind gesichert, auf Laufwerken, die nicht angeschlossen sind. Die anderen sind in ihrem jetzigen Stand nicht gesichert."
 
 msgid "Not known: the last scan could not look into it."
 msgstr "Nicht bekannt: Der letzte Scan konnte nicht hineinsehen."
@@ -5806,6 +5853,13 @@ msgid ""
 "Left out by a skip rule: still in your folder, but no longer backed up. BRODALF still tracks its copies."
 msgstr ""
 "Durch eine Ausschlussregel ausgelassen: noch in Ihrem Ordner, wird aber nicht mehr gesichert. BRODALF verfolgt die Kopien weiterhin."
+
+msgid "The same contents"
+msgstr "Derselbe Inhalt"
+
+#, c-format
+msgid "%ls, on %ls"
+msgstr "%ls, auf %ls"
 
 msgid "Not looked into"
 msgstr "Nicht angesehen"
@@ -5856,10 +5910,11 @@ msgid "Backed up"
 msgstr "Gesichert"
 
 #, c-format
-msgid "%ls of %ls file has a copy of its newest version"
-msgid_plural "%ls of %ls files have a copy of their newest version"
-msgstr[0] "%ls von %ls Datei hat eine Kopie ihrer neuesten Version"
-msgstr[1] "%ls von %ls Dateien haben eine Kopie ihrer neuesten Version"
+msgid "%ls of %ls file, as it is now, on a drive that counts"
+msgid_plural "%ls of %ls files, as they are now, on a drive that counts"
+msgstr[0] "%ls von %ls Datei, wie sie jetzt ist, auf einem Laufwerk, das zählt"
+msgstr[1] ""
+"%ls von %ls Dateien, wie sie jetzt sind, auf einem Laufwerk, das zählt"
 
 msgid ""
 "This database file is in this backup root. BRODALF leaves it out of the root's backups: every backup puts a copy of it on the drive instead."
@@ -12504,39 +12559,19 @@ msgstr[1] ""
 "\n"
 "Jetzt anzeigen? Sichern Sie die Änderungen, die von Ihnen sind, und stellen Sie die intakten Kopien der anderen von Ihren Laufwerken wieder her."
 
-msgid "On a plugged-in drive"
-msgstr "Auf einem angeschlossenen Laufwerk"
-
-msgid "Changed since backup"
-msgstr "Seit Sicherung geändert"
-
-msgid "Drive not plugged in"
-msgstr "Laufwerk nicht angeschlossen"
-
-msgid "Not backed up"
-msgstr "Nicht gesichert"
-
-msgid "Copy damaged"
-msgstr "Kopie beschädigt"
-
-msgid "Deleted"
-msgstr "Gelöscht"
-
-msgid "Some on a plugged-in drive"
-msgstr "Teils auf einem angeschlossenen Laufwerk"
-
-msgid "Only in an extra place"
-msgstr "Nur an einem Zusatzort"
-
 #, c-format
 msgid "%ls (an older version: %ls)"
 msgstr "%ls (eine ältere Version: %ls)"
 
-msgid "(no copies)"
-msgstr "(keine Kopien)"
+#, c-format
+msgid "only an older version: %ls"
+msgstr "nur eine ältere Version: %ls"
 
 msgid "Left out by a skip rule"
 msgstr "Durch eine Ausschlussregel ausgelassen"
+
+msgid "(no copies)"
+msgstr "(keine Kopien)"
 
 msgid "No files or folders match."
 msgstr "Keine passenden Dateien oder Ordner."
@@ -13072,6 +13107,16 @@ msgstr[0] ""
 " Bei %lld davon wurde die Kopie hier als fehlend oder beschädigt erkannt: Sie wird an ihrem Platz neu geschrieben, und eine beschädigte Datei wird zuerst beiseitegelegt."
 msgstr[1] ""
 " Bei %lld davon wurden die Kopien hier als fehlend oder beschädigt erkannt: Sie werden an ihren Plätzen neu geschrieben, und beschädigte Dateien werden zuerst beiseitegelegt."
+
+#, c-format
+msgid ""
+" %lld of them is now to be encrypted: an encrypted copy goes beside the one that is not, which stays."
+msgid_plural ""
+" %lld of them are now to be encrypted: encrypted copies go beside those that are not, which stay."
+msgstr[0] ""
+" %lld davon soll jetzt verschlüsselt werden: Eine verschlüsselte Kopie kommt neben die unverschlüsselte, die bleibt."
+msgstr[1] ""
+" %lld davon sollen jetzt verschlüsselt werden: Verschlüsselte Kopien kommen neben die unverschlüsselten, die bleiben."
 
 #, c-format
 msgid ""
@@ -15500,6 +15545,10 @@ msgid_plural "%d may be damaged"
 msgstr[0] "%d möglicherweise beschädigt"
 msgstr[1] "%d möglicherweise beschädigt"
 
+#, c-format
+msgid "%ls of %ls on %ls"
+msgstr "%ls von %ls auf %ls"
+
 msgid "Blue"
 msgstr "Blau"
 
@@ -16589,3 +16638,14 @@ msgstr "Auch die Namen der Dateien und Ordner dort verbergen"
 
 msgid "Add it"
 msgstr "Hinzufügen"
+
+msgid ""
+"Backed up, but the drive is not plugged in. An older version is on a plugged-in drive."
+msgstr ""
+"Gesichert, aber das Laufwerk ist nicht angeschlossen. Auf einem angeschlossenen Laufwerk liegt eine ältere Version."
+
+#, c-format
+msgid "%ls of %ls file has a copy of its newest version"
+msgid_plural "%ls of %ls files have a copy of their newest version"
+msgstr[0] "%ls von %ls Datei hat eine Kopie ihrer neuesten Version"
+msgstr[1] "%ls von %ls Dateien haben eine Kopie ihrer neuesten Version"

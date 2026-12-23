@@ -16,9 +16,9 @@ def snap(app,name,texts=False):
 def dump(app, main=False):
     for d in app.dialogs(): 
         if d.class_name() in("tooltips_class32",):continue
-        t=app.texts(d); 
+        t=app.texts(d) if not isfile(d) else 'FILE DIALOG '+d.window_text()
         print(t[:3500])
-        if d.class_name()=="#32770":
+        if d.class_name()=="#32770" and not isfile(d):
             try:
                 for x in app.uia(d).descendants():
                     if x.element_info.control_type in("Text","Hyperlink") and x.window_text(): print("   UIA:",x.window_text()[:900])
@@ -55,22 +55,22 @@ def idle(app,t=120,quiet=2.0):
         if modal(app): time.sleep(.4); return True
         time.sleep(.25)
     P("still busy after",t); return False
-def filedlg(app,path,key="{ENTER}"):
-    """types a path in the open file dialog"""
-    time.sleep(1.0)
-    ds=[d for d in modal(app) if d.class_name()=="#32770"]
-    d=ds[0]
-    for x in ds:
-        if [e for e in x.descendants(class_name="Edit")]: d=x;break
-    P("filedlg",repr(d.window_text()))
+def isfile(d):
+    try: return bool(d.descendants(class_name="DUIViewWndClassName")) or bool(d.descendants(class_name="SHELLDLL_DefView"))
+    except Exception: return False
+def filedlg(app,path):
+    end=time.time()+8; d=None
+    while time.time()<end and not d:
+        for x in modal(app):
+            if isfile(x): d=x
+        time.sleep(.4)
+    if not d: P("no file dialog"); dump(app); return
+    time.sleep(.8)
     es=[e for e in d.descendants(class_name="Edit") if e.is_visible()]
-    e=es[-1] if len(es)>1 else es[0]
-    for c in es:
-        if c.control_id()in(1148,1001,1152): e=c
-    e.set_edit_text(str(path)); time.sleep(.3)
-    for c,t in bt(d):
-        if t.startswith(("Select Folder","Save","Open","OK","Ordner","Speichern","Öffnen")): win32gui.PostMessage(c.handle,win32con.BM_CLICK,0,0); break
-    time.sleep(1.3)
+    P("filedlg",repr(d.window_text()),"proposed",[e.window_text() for e in es])
+    e=[c for c in es if c.control_id() in(1148,1001,1152)] or es
+    e[0].set_edit_text(str(path)); time.sleep(.4)
+    c=[c for c,t in bt(d) if c.control_id()==1][0]; win32gui.PostMessage(c.handle,win32con.BM_CLICK,0,0); time.sleep(1.5)
 def log(app):
     for e in app.win.descendants(class_name="Edit"):
         t=e.window_text()

@@ -2968,9 +2968,14 @@ typedef struct {
     int64_t copies;
     int64_t older;               /* of copies, those of earlier versions and of deleted files */
     const char *lost_why;        /* "lost" or "broken"; NULL while it is in use */
+    int64_t media_id;
 } bd_plain_on;
 typedef int (*bd_plain_copies_fn)(void *ctx, const bd_plain_on *on);
 bd_status bd_encrypt_plain_media(bd_catalog *cat, bd_plain_copies_fn fn, void *ctx);
+/* The same for one file, or for all in one folder (is_dir; rel_path "" the
+ * whole backup root). Copies of files no longer tracked are not among them. */
+bd_status bd_encrypt_plain_media_in(bd_catalog *cat, int64_t source_id, const char *rel_path, int is_dir, bd_plain_copies_fn fn,
+                                    void *ctx);
 
 /* Files Windows itself encrypts (EFS), as the last scans found them: live
  * files of the backup roots still backed up (source_id 0: all of them).

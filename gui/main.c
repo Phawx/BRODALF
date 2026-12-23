@@ -261,6 +261,7 @@ enum {
     ID_ENC_INTRO,
     ID_ENC_STATE,
     ID_ENC_LABEL,
+    ID_ENC_PLAIN,
     ID_ENC_ADD,
     ID_ENC_PICK,
     ID_ENC_REMOVE,
@@ -275,6 +276,7 @@ enum {
     ID_REST_LABEL,
     ID_REST_OPEN,
     ID_REST_TABLE,
+    ID_REST_CLEAR,
     ID_REST_LIST,
     ID_PAGE_LAST,
     /* The menu bar. */
@@ -3103,6 +3105,7 @@ typedef struct {
     wchar_t *dest;
     int64_t want_size, want_mtime_ns, have_size, have_mtime_ns;
     int64_t version_id; /* what it was going to put there */
+    struct job *by;     /* the restore that left it alone, as g_redo has it */
 } conflict_row;
 
 static int64_t g_next_media; /* the Next backup tab's drive (see there) */
@@ -3191,6 +3194,7 @@ typedef struct job {
     wchar_t held_name[200];
     int pend;           /* restore: 1 kept as the restore that waits (in the database), 2 it finished the one that waited */
     int retried;        /* restore: run again once the passphrase was entered */
+    int in_row;         /* restore: another one ran or waited as it was asked for: they end as one result */
     int n_picks;        /* restore: these files or folders instead of source_id/rel */
     int64_t *pick_src;
     char **pick_rel;
@@ -6716,6 +6720,7 @@ static int conflict_cb(void *ctx, const bd_conflict_info *c)
         j->cap_conf = cap;
     }
     conflict_row *r = &j->conf[j->n_conf++];
+    r->by = NULL;
     size_t len = strlen(c->source_name) + strlen(c->rel_path) + 4;
     char *where = malloc(len);
     if (where) snprintf(where, len, "%s\\%s", c->source_name, c->rel_path);
@@ -8917,6 +8922,11 @@ static void enqueue(job *j)
                 job_free(j);
                 return;
             }
+    if (j->kind == JOB_RESTORE) {
+        if (g_busy && g_running_kind == JOB_RESTORE) j->in_row = 1;
+        for (job *q = g_queue; q; q = q->next)
+            if (q->kind == JOB_RESTORE) j->in_row = 1;
+    }
     job **tail = &g_queue;
     while (*tail) tail = &(*tail)->next;
     *tail = j;
@@ -9786,7 +9796,8 @@ static void set_marks(node_ref *r)
     r->damaged = damaged_in(r->source_id, r->rel, r->is_dir);
 }
 
-/* In a name's tooltip: a star when starred, [encrypted] when chosen,
+/* In a name's tooltip: a star when starred, [set to be encrypted] when
+ * chosen (that is the setting: the details say where plain copies are),
  * and what a bit-rot scan found damaged (Damaged files... lists it). */
 static void add_marks(wchar_t *text, size_t cap, int64_t source_id, const char *rel, int is_dir)
 {
@@ -9801,7 +9812,7 @@ static void add_marks(wchar_t *text, size_t cap, int64_t source_id, const char *
         swprintf(text + n, cap - n, T(L"   \x2605 starred"));
         n = wcslen(text);
     }
-    if (marks_has(&g_enc_keys, source_id, rel) && n < cap) swprintf(text + n, cap - n, T(L"   [encrypted]"));
+    if (marks_has(&g_enc_keys, source_id, rel) && n < cap) swprintf(text + n, cap - n, T(L"   [set to be encrypted]"));
 }
 
 /* The tree's icons are Windows' own, as in Explorer: from the file's
@@ -11979,6 +11990,35 @@ static void kv_fit_cols(HWND lv, int cap)
     }
 }
 
+/* The drives and places holding plain copies of files set to be
+ * encrypted: "Red (3), Dropbox (1)" (critique 0.25.0, 29), or with
+ * no_counts, for one file, "Red, Dropbox". */
+typedef struct {
+    wchar_t text[600];
+    int n, no_counts;
+    int64_t ids[64], copies[64]; /* of the first ones */
+} plain_on_text;
+
+static int plain_on_cb(void *ctx, const bd_plain_on *on)
+{
+    plain_on_text *p = ctx;
+    if (p->n < (int)COUNT_OF(p->ids)) {
+        p->ids[p->n] = on->media_id;
+        p->copies[p->n] = on->copies;
+    }
+    size_t len = wcslen(p->text);
+    int nth = p->n++;
+    if (nth == 8) swprintf(p->text + len, COUNT_OF(p->text) - len, L", ...");
+    if (nth >= 8) return 0;
+    wchar_t *w = widen(on->label ? on->label : ""), tail[120] = L"";
+    const wchar_t *lost = !on->lost_why ? L"" : strcmp(on->lost_why, "broken") == 0 ? T(L"marked broken") : T(L"marked lost");
+    if (!p->no_counts) swprintf(tail, 120, L" (%lld%ls%ls)", (long long)on->copies, on->lost_why ? L", " : L"", lost);
+    else if (on->lost_why) swprintf(tail, 120, L" (%ls)", lost);
+    swprintf(p->text + len, COUNT_OF(p->text) - len, L"%ls%ls%ls", nth ? L", " : L"", w ? w : L"", tail);
+    free(w);
+    return 0;
+}
+
 /* For one file whose newest version has no good copy anywhere: which
  * version a restore gives instead. Empty when it gives the file as it is. */
 static void version_note(const node_ref *r, wchar_t *out, size_t cap)
@@ -12506,9 +12546,20 @@ static void show_detail(void)
             kv_row(g_detail, KV_FACT, T(L"Starred"), L"%ls%ls", st == 1 ? T(L"Goes to your extra places.")
                                                                         : T(L"With its folder: goes to your extra places."), there);
         }
-        if (en)
-            kv_row(g_detail, KV_FACT, T(L"Encrypted"), L"%ls", en == 1 ? T(L"On every drive and extra place it is copied to")
-                                                                       : T(L"With its folder, on every drive and extra place it is copied to"));
+        if (en) {
+            /* What is so, not only what was set: a copy made before stays
+             * readable, and this is where one looks before lending a drive. */
+            plain_on_text po;
+            memset(&po, 0, sizeof(po));
+            po.no_counts = !r->is_dir;
+            bd_encrypt_plain_media_in(g_cat, r->source_id, mr, r->is_dir, plain_on_cb, &po);
+            if (po.text[0]) {
+                kv_row(g_detail, KV_FACT, T(L"Encrypted"), L"%ls", en == 1 ? T(L"New copies only") : T(L"New copies only, with its folder"));
+                kv_row(g_detail, KV_FACT, T(L"Not encrypted"), T(L"Copies made before are on: %ls. Anyone who has the drive can read them."), po.text);
+            } else
+                kv_row(g_detail, KV_FACT, T(L"Encrypted"), L"%ls", en == 1 ? T(L"On every drive and extra place it is copied to")
+                                                                           : T(L"With its folder, on every drive and extra place it is copied to"));
+        }
         /* Windows' own encryption stays on this PC: a copy is plain unless
          * BRODALF encrypts it. */
         if (!r->is_dir && r->efs)
@@ -14434,6 +14485,7 @@ enum { TABLE_DRIVES, TABLE_LARGEST, TABLE_DAMAGED, TABLE_CONFLICTS, TABLE_CHANGE
 /* What the engine reported during the last job that had problems. */
 static wchar_t **g_report;
 static int g_n_report;
+static int g_report_restore; /* they are from the restores that ran in a row last */
 static int64_t g_table_media; /* changed: the drive */
 static int g_table_everywhere; /* changed: the drive holds too few files to tell, so the list is over every drive */
 static void drive_name(const char *label, const char *location, wchar_t *out, size_t cap);
@@ -14477,7 +14529,9 @@ static void restore_damaged(int64_t node_id, int64_t version_id);
 static void restore_conflict(int row);
 static int g_table_n, g_table_pick;
 static int g_table_left_out; /* a file was left out from the table: scan again */
-/* The files the last restore left alone, from its job. */
+/* The files restores left alone, those of the newest restore first: kept
+ * until the same restore runs again, the file is restored some other way,
+ * or the person clears the list (keep_restore). */
 static conflict_row *g_conflicts;
 static int g_n_conflicts;
 
@@ -14931,10 +14985,10 @@ static void table_conflicts(HWND lv)
         table_add_version(c->version_id);
     }
     g_table_n = g_n_conflicts;
-    swprintf(g_table_empty, 400, L"%ls", T(L"The last restore left nothing alone."));
+    swprintf(g_table_empty, 400, L"%ls", T(L"No restore left anything alone."));
     lv_fit_all(lv, 1);
     SetDlgItemTextW(GetParent(lv), IDC_TABLE_TEXT,
-                    g_n_conflicts ? T(L"The last restore left these alone because another file was already where each would go: nothing "
+                    g_n_conflicts ? T(L"Restores left these alone because another file was already where each would go: nothing "
                                     L"was overwritten. Compare them, then pick one and press Restore the file... to put it beside "
                                     L"the one there, or in another folder.")
                                   : T(L"A file is left alone when a restore finds another file already where it would go."));
@@ -17117,8 +17171,109 @@ static job *restore_job_copy(const job *j)
     return r;
 }
 
-/* The last restore that left files alone, to run again keeping both. */
+/* The restores that left the files in g_conflicts alone, to run again
+ * keeping both (linked by next). */
 static job *g_redo;
+
+static int same_text(const char *a, const char *b) { return !strcmp(a ? a : "", b ? b : ""); }
+
+/* The same files into the same place, keeping both or not. */
+static int same_restore(const job *a, const job *b)
+{
+    if (a->source_id != b->source_id || a->version_id != b->version_id || a->undo_changes != b->undo_changes ||
+        a->deleted != b->deleted || a->n_picks != b->n_picks || !same_text(a->rel, b->rel) || !same_text(a->dest, b->dest))
+        return 0;
+    for (int i = 0; i < a->n_picks; i++)
+        if (a->pick_src[i] != b->pick_src[i] || !same_text(a->pick_rel[i], b->pick_rel[i]) ||
+            !same_text(a->pick_dest ? a->pick_dest[i] : NULL, b->pick_dest ? b->pick_dest[i] : NULL))
+            return 0;
+    return 1;
+}
+
+/* Forget the files restores left alone: all of them. */
+static void clear_conflicts(void)
+{
+    free_conflicts(g_conflicts, g_n_conflicts);
+    g_conflicts = NULL;
+    g_n_conflicts = 0;
+    while (g_redo) {
+        job *n = g_redo->next;
+        job_free(g_redo);
+        g_redo = n;
+    }
+}
+
+static int conflict_dest_cmp(const void *a, const void *b)
+{
+    return _wcsicmp(*(const wchar_t *const *)a, *(const wchar_t *const *)b);
+}
+
+/* Whether the file there now is the one the restore was going to put there
+ * (the other one was moved away and it was restored since). */
+static int conflict_solved(const conflict_row *c)
+{
+    WIN32_FILE_ATTRIBUTE_DATA a;
+    if (!c->dest || (c->have_size == c->want_size && c->have_mtime_ns == c->want_mtime_ns)) return 0;
+    if (!GetFileAttributesExW(c->dest, GetFileExInfoStandard, &a) || (a.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) return 0;
+    int64_t size = ((int64_t)a.nFileSizeHigh << 32) | a.nFileSizeLow;
+    int64_t t = (int64_t)(((ULONGLONG)a.ftLastWriteTime.dwHighDateTime << 32) | a.ftLastWriteTime.dwLowDateTime);
+    int64_t off = (t - 116444736000000000LL) - c->want_mtime_ns / 100;
+    return size == c->want_size && off > -20000000 && off < 20000000; /* FAT keeps 2 seconds */
+}
+
+/* A restore ended: the files it left alone go to the top of the list, with
+ * those that earlier restores left alone still under them. */
+static void keep_conflicts(job *j)
+{
+    int n = 0, new_n = j->n_conf;
+    conflict_row *all = calloc((size_t)(new_n + g_n_conflicts) + 1, sizeof(*all));
+    const wchar_t **dests = calloc((size_t)new_n + 1, sizeof(*dests));
+    job *by = new_n ? restore_job_copy(j) : NULL;
+    if (!all || !dests) {
+        free(all);
+        free(dests);
+        job_free(by);
+        return;
+    }
+    int nd = 0;
+    for (int i = 0; i < new_n; i++) {
+        j->conf[i].by = by;
+        if (j->conf[i].dest) dests[nd++] = j->conf[i].dest;
+        all[n++] = j->conf[i];
+    }
+    qsort(dests, (size_t)nd, sizeof(*dests), conflict_dest_cmp);
+    for (int i = 0; i < g_n_conflicts; i++) {
+        conflict_row *c = &g_conflicts[i];
+        const wchar_t *key = c->dest;
+        if ((c->by && same_restore(c->by, j)) || (j->version_id && j->version_id == c->version_id && j->restored > 0) ||
+            (key && nd && bsearch(&key, dests, (size_t)nd, sizeof(*dests), conflict_dest_cmp)) || conflict_solved(c)) {
+            free(c->where);
+            free(c->dest);
+        } else
+            all[n++] = *c;
+    }
+    free(dests);
+    free(g_conflicts);
+    g_conflicts = all;
+    g_n_conflicts = n;
+    free(j->conf);
+    j->conf = NULL;
+    j->n_conf = j->cap_conf = 0;
+    if (by) {
+        by->next = g_redo;
+        g_redo = by;
+    }
+    for (job **q = &g_redo; *q;) { /* restores none of whose files are listed any more */
+        int used = 0;
+        for (int i = 0; i < n && !used; i++) used = g_conflicts[i].by == *q;
+        if (used) q = &(*q)->next;
+        else {
+            job *drop = *q;
+            *q = drop->next;
+            job_free(drop);
+        }
+    }
+}
 
 /* A restore that ended with files only on encrypted copies, while the
  * passphrase is not entered: it asks for it once, then runs again. */
@@ -17546,9 +17701,34 @@ static void forget_pending(void)
 
 static void offer_root_here(int64_t source_id, const char *dest);
 
-/* The last restore, in words, for the Restore tab. */
-static wchar_t g_last_restore[SUMMARY_LEN];
+/* The last restore, in words, for the Restore tab; restores that ran in a
+ * row, a line each. */
+static wchar_t g_last_restore[SUMMARY_LEN * 2];
 static int64_t g_last_restore_ms;
+static int g_last_restore_n;
+
+/* How a restore ended, kept before the job panel says it. One that ran
+ * right after others goes with theirs: the files left alone, the problems
+ * and the lines, so the last one's end does not hide what the first left. */
+static void keep_restore(job *j)
+{
+    static int64_t problems;
+    FILETIME ft;
+    GetSystemTimeAsFileTime(&ft);
+    ULONGLONG t = ((ULONGLONG)ft.dwHighDateTime << 32) | ft.dwLowDateTime;
+    g_last_restore_ms = (int64_t)((t - 116444736000000000ULL) / 10000ULL);
+    size_t at = j->in_row ? wcslen(g_last_restore) : 0;
+    if (!at) {
+        problems = 0;
+        g_last_restore_n = 0;
+    }
+    if (at + 8 < COUNT_OF(g_last_restore))
+        swprintf(g_last_restore + at, COUNT_OF(g_last_restore) - at, L"%ls%.*ls", at ? L"\n    " : L"",
+                 (int)(COUNT_OF(g_last_restore) - at - 6), j->summary);
+    g_last_restore_n++;
+    j->n_problems = problems += j->n_problems;
+    keep_conflicts(j);
+}
 
 /* Restoring the changed files as they were is not kept to continue: how it
  * goes on once the other drive is there. */
@@ -17559,25 +17739,9 @@ static const wchar_t *undo_again_words(void)
 
 static void after_restore(job *j)
 {
-    {
-        FILETIME ft;
-        GetSystemTimeAsFileTime(&ft);
-        ULONGLONG t = ((ULONGLONG)ft.dwHighDateTime << 32) | ft.dwLowDateTime;
-        g_last_restore_ms = (int64_t)((t - 116444736000000000ULL) / 10000ULL);
-        swprintf(g_last_restore, SUMMARY_LEN, L"%ls", j->summary);
-    }
     /* Put back in their roots: a scan finds them there, so they are no
      * longer listed as deleted and the warning about them goes (UX review 7). */
     if (j->put_back && j->restored > 0) enqueue(new_job(JOB_SCAN));
-    /* What the restore left alone replaces the last restore's list. */
-    free_conflicts(g_conflicts, g_n_conflicts);
-    g_conflicts = j->conf;
-    g_n_conflicts = j->n_conf;
-    j->conf = NULL;
-    j->n_conf = j->cap_conf = 0;
-    /* Kept to run again keeping both (the table of them offers it). */
-    job_free(g_redo);
-    g_redo = j->rest_conflict > 0 ? restore_job_copy(j) : NULL;
     /* No question: the job panel offers to compare them, and the Restore
      * tab lists them. */
     if (j->version_id || j->n_picks || j->undo_changes) {
@@ -23228,10 +23392,10 @@ static void restore_damaged(int64_t node_id, int64_t version_id)
     enqueue(j);
 }
 
-/* A file the last restore left alone, picked in the table of them: restore
- * it beside the file that is there, all of them beside theirs (the last
- * restore again, keeping both), or it into another folder. Nothing is
- * overwritten either way. */
+/* A file a restore left alone, picked in the table of them: restore it
+ * beside the file that is there, all of them beside theirs (the restores
+ * that left them again, keeping both), or it into another folder. Nothing
+ * is overwritten either way. */
 static void restore_conflict(int row)
 {
     if (row < 0 || row >= g_n_conflicts) return;
@@ -23244,10 +23408,10 @@ static void restore_conflict(int row)
     wchar_t name[600], one[900], all[600];
     beside_name(vid, c->dest, name, 600);
     swprintf(one, 900, T(L"Restore it beside the file there\nAs \"%ls\", in the same folder. Nothing is overwritten."), name);
-    swprintf(all, 600, TN(g_n_conflicts, L"Restore all %d beside the files there\nThe last restore runs again and puts the file it left alone "
-                                         L"beside the one there. What it restored already is only compared, not copied again.",
-                          L"Restore all %d beside the files there\nThe last restore runs again and puts each file it left alone "
-                          L"beside the one there. What it restored already is only compared, not copied again."),
+    swprintf(all, 600, TN(g_n_conflicts, L"Restore all %d beside the files there\nThe restore runs again and puts the file it left alone beside the "
+                                         L"one there. What is restored already is only compared, not copied again.",
+                          L"Restore all %d beside the files there\nWhat left them alone runs again and puts each one beside the file "
+                          L"there. What is restored already is only compared, not copied again."),
              g_n_conflicts);
     TASKDIALOG_BUTTON b[3];
     int nb = 0;
@@ -23292,8 +23456,9 @@ static void restore_conflict(int row)
         j->keep_both = 1;
         enqueue(j);
     } else if (pressed == RB_BESIDE_ALL && g_redo) {
-        job *j = restore_job_copy(g_redo);
-        if (j) {
+        for (const job *q = g_redo; q; q = q->next) {
+            job *j = restore_job_copy(q);
+            if (!j) break;
             j->keep_both = 1;
             enqueue(j);
         }
@@ -24013,7 +24178,7 @@ static void create_menu_bar(HWND hwnd)
     AppendMenuW(g_menu_view, MF_STRING, ID_M_DELETED, T(L"Deleted f&iles..."));
     AppendMenuW(g_menu_view, MF_STRING, ID_M_DAMAGED, T(L"Da&maged files (found by the damage check)..."));
     AppendMenuW(g_menu_view, MF_STRING, ID_M_IN_USE, T(L"Files that were in &use at the last scan..."));
-    AppendMenuW(g_menu_view, MF_STRING, ID_M_CONFLICTS, T(L"Files t&he last restore left alone..."));
+    AppendMenuW(g_menu_view, MF_STRING, ID_M_CONFLICTS, T(L"Files t&hat restores left alone..."));
     AppendMenuW(g_menu_view, MF_SEPARATOR, 0, NULL);
     AppendMenuW(g_menu_view, MF_STRING, ID_M_REFRESH, T(L"&Refresh"));
     AppendMenuW(g_menu_view, MF_SEPARATOR, 0, NULL);
@@ -26039,7 +26204,7 @@ static const int g_place_btns[] = {ID_PLACE_ADD, ID_PLACE_BACKUP, ID_PLACE_LIMIT
 static const int g_enc_btns[] = {ID_ENC_PASS, ID_ENC_LOCK, ID_ENC_KEY, ID_ENC_SHEET, ID_ENC_DRIVE, ID_ENC_CATALOG};
 static const int g_enc_btns2[] = {ID_ENC_ADD, ID_ENC_PICK, ID_ENC_REMOVE, ID_ENC_SHOW};
 static const int g_rest_btns[] = {ID_REST_SEL, ID_REST_ALL, ID_REST_DELETED, ID_REST_CONTINUE};
-static const int g_rest_btns2[] = {ID_REST_OPEN, ID_REST_TABLE};
+static const int g_rest_btns2[] = {ID_REST_OPEN, ID_REST_TABLE, ID_REST_CLEAR};
 
 /* What each row of a page's list is. */
 /* adds_nothing: on the Next backup tab, a drive on the disk of a drive set
@@ -26124,9 +26289,14 @@ static LRESULT CALLBACK page_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             SetBkColor(dc, g_dark ? DARK_BG : GetSysColor(COLOR_WINDOW));
             return (LRESULT)(g_dark ? g_br_bg : GetSysColorBrush(COLOR_WINDOW));
         }
-        if (theme_ctlcolor(msg, wp, lp, &r)) return r;
+        /* A warning over the encrypted folders: plain copies of them. */
+        int warn = !g_hc && (HWND)lp == CTL(ID_ENC_PLAIN);
+        if (theme_ctlcolor(msg, wp, lp, &r)) {
+            if (warn) SetTextColor(dc, tone_text(TONE_WARN));
+            return r;
+        }
         /* Labels, check boxes and read-only text on the page's own colour. */
-        SetTextColor(dc, GetSysColor(COLOR_WINDOWTEXT));
+        SetTextColor(dc, warn ? tone_text(TONE_WARN) : GetSysColor(COLOR_WINDOWTEXT));
         SetBkColor(dc, GetSysColor(COLOR_WINDOW));
         return (LRESULT)GetSysColorBrush(COLOR_WINDOW);
     }
@@ -26508,6 +26678,24 @@ static int list_rows_need(HWND lv)
     return three - (font_h(g_font) + S(2)) * 2;
 }
 
+/* The same for a list whose rows are few: as many as it has, one at least
+ * and three at most, so that a text over it folds only for rows there are. */
+static int list_few_rows(HWND lv)
+{
+    int n = lv ? ListView_GetItemCount(lv) : 0, three = list_three_rows(lv);
+    RECT r;
+    if (n < 1 || n > 2 || !ListView_GetItemRect(lv, 0, &r, LVIR_BOUNDS) || r.bottom <= r.top) return n ? three : list_rows_need(lv);
+    return three - (3 - n) * (r.bottom - r.top);
+}
+
+/* How tall the warning over the encrypted folders is at width w: never
+ * folded, and nothing while there is none. */
+static int enc_plain_height(int w)
+{
+    HWND h = CTL(ID_ENC_PLAIN);
+    return GetWindowTextLengthW(h) > 0 ? text_height(h, w) + S(4) : 0;
+}
+
 /* Three lines of the details. */
 static int detail_three_lines(void)
 {
@@ -26560,8 +26748,8 @@ static int page_min_height(int tab, int w)
                line + S(2) + flow_height(g_place_btns, COUNT_OF(g_place_btns), iw) + gap + list_three_rows(CTL(ID_PLACE_LIST)) + pad;
     case TAB_ENCRYPT: {
         int state = list_three_rows(CTL(ID_ENC_STATE)), sneed = enc_state_need();
-        return pad + line + gap + flow_height(g_enc_btns, COUNT_OF(g_enc_btns), iw) + gap + (state < sneed ? state : sneed) + gap + line +
-               S(2) + flow_height(g_enc_btns2, COUNT_OF(g_enc_btns2), iw) + gap + list_three_rows(CTL(ID_ENC_LIST)) + pad;
+        return pad + line + gap + flow_height(g_enc_btns, COUNT_OF(g_enc_btns), iw) + gap + (state < sneed ? state : sneed) + gap +
+               enc_plain_height(iw) + line + S(2) + flow_height(g_enc_btns2, COUNT_OF(g_enc_btns2), iw) + gap + list_few_rows(CTL(ID_ENC_LIST)) + pad;
     }
     case TAB_RESTORE:
         return pad + line + gap + flow_height(g_rest_btns, COUNT_OF(g_rest_btns), iw) + gap + fh * 2 + S(8) + gap + line + S(2) +
@@ -26733,21 +26921,24 @@ static void layout_pages(void)
 
     page_area(TAB_ENCRYPT, &w, &h);
     iw = w - pad * 2;
-    /* Encryption: the table and the folders keep three rows each; in a
-     * low window the text at the top folds first, then the words over the
-     * folders (U82, U230). */
+    /* Encryption: the table keeps three rows and the folders as many as
+     * they have, up to three; in a low window the text at the top folds
+     * first, then the words over the folders (U82, U230). The warning that
+     * plain copies of them are left on drives never folds. */
     {
         HWND in = CTL(ID_ENC_INTRO), lb = CTL(ID_ENC_LABEL), sl = CTL(ID_ENC_STATE), el = CTL(ID_ENC_LIST);
-        int need = enc_state_need(), state = list_three_rows(sl), three = list_rows_need(el);
+        HWND pc = CTL(ID_ENC_PLAIN);
+        int need = enc_state_need(), state = list_three_rows(sl), three = list_few_rows(el), pch = enc_plain_height(iw);
         if (state > need) state = need;
+        put_shown(pc, pch > 0);
         int eb = flow_height(g_enc_btns, COUNT_OF(g_enc_btns), iw), eb2 = flow_height(g_enc_btns2, COUNT_OF(g_enc_btns2), iw);
-        int room = h - (pad + gap + eb + gap + state + gap + S(2) + eb2 + gap + three + pad);
+        int room = h - (pad + gap + eb + gap + state + gap + pch + S(2) + eb2 + gap + three + pad);
         int lh = fold_height(lb, iw, room - fold_height(in, iw, 0));
         int ih = fold_height(in, iw, room - lh);
         y = pad + fold_mv(in, pad, pad, iw, ih) + gap;
         y += flow(g_enc_btns, COUNT_OF(g_enc_btns), pad, y, iw) + gap;
         /* The table as tall as its rows, within reason; the folders get the rest. */
-        int left = h - y - pad - (gap + lh + S(2) + eb2 + gap);
+        int left = h - y - pad - (gap + pch + lh + S(2) + eb2 + gap);
         part = need;
         if (part > left * 60 / 100) part = left * 60 / 100;
         if (part < left * 30 / 100) part = left * 30 / 100;
@@ -26755,6 +26946,7 @@ static void layout_pages(void)
         if (part < state) part = state;
         y += mv(sl, pad, y, iw, part) + gap;
         lv_fit_all(sl, 2);
+        if (pch) y += fold_mv(pc, pad, y, iw, pch - S(4)) + S(4);
         y += fold_mv(lb, pad, y, iw, lh) + S(2);
         y += flow(g_enc_btns2, COUNT_OF(g_enc_btns2), pad, y, iw) + gap;
         mv(el, pad, y, iw, h - y - pad);
@@ -26907,6 +27099,7 @@ static void create_pages(HWND hwnd)
         ListView_SetExtendedListViewStyle(CTL(ID_ENC_STATE), LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_LABELTIP);
     }
     page_fold_label(TAB_ENCRYPT, ID_ENC_LABEL, T(L"Folders encrypted on every drive and extra place they are copied to:"));
+    page_fold_label(TAB_ENCRYPT, ID_ENC_PLAIN, L"");
     page_button(TAB_ENCRYPT, T(L"Encrypt what is selected in Files"), ID_ENC_ADD);
     page_button(TAB_ENCRYPT, T(L"Choose a folder to encrypt..."), ID_ENC_PICK);
     page_button(TAB_ENCRYPT, T(L"Stop encrypting it..."), ID_ENC_REMOVE);
@@ -26926,9 +27119,10 @@ static void create_pages(HWND hwnd)
     page_button(TAB_RESTORE, T(L"Restore deleted files..."), ID_REST_DELETED);
     page_button(TAB_RESTORE, T(L"Continue the restore that waits for drives"), ID_REST_CONTINUE);
     page_text(TAB_RESTORE, ID_REST_PLAN);
-    page_fold_label(TAB_RESTORE, ID_REST_LABEL, T(L"Files the last restore left alone"));
+    page_fold_label(TAB_RESTORE, ID_REST_LABEL, T(L"Files that restores left alone: none."));
     page_button(TAB_RESTORE, T(L"Open in Explorer"), ID_REST_OPEN);
     page_button(TAB_RESTORE, T(L"Show them in a window..."), ID_REST_TABLE);
+    page_button(TAB_RESTORE, T(L"Clear this list"), ID_REST_CLEAR);
     {
         static const wchar_t *cols[] = {N_(L"File"), N_(L"Where it would go"), N_(L"Backed-up size"), N_(L"Backed-up modified"), N_(L"Size there"),
                                         N_(L"Modified there"), N_(L"Newer")};
@@ -28417,27 +28611,6 @@ static int enc_row_cb(void *ctx, const bd_mark_info *m)
     return 0;
 }
 
-/* The drives and places holding plain copies of files set to be
- * encrypted: "Red (3), Dropbox (1)" (critique 0.25.0, 29). */
-typedef struct { wchar_t text[600]; int n; } plain_on_text;
-
-static int plain_on_cb(void *ctx, const bd_plain_on *on)
-{
-    plain_on_text *p = ctx;
-    size_t len = wcslen(p->text);
-    wchar_t *w = widen(on->label ? on->label : "");
-    if (p->n == 8) {
-        free(w);
-        swprintf(p->text + len, COUNT_OF(p->text) - len, L", ...");
-        return 1;
-    }
-    swprintf(p->text + len, COUNT_OF(p->text) - len, L"%ls%ls (%lld%ls%ls)", p->n++ ? L", " : L"", w ? w : L"",
-             (long long)on->copies, on->lost_why ? L", " : L"",
-             !on->lost_why ? L"" : strcmp(on->lost_why, "broken") == 0 ? T(L"marked broken") : T(L"marked lost"));
-    free(w);
-    return 0;
-}
-
 static void fill_encrypt(void)
 {
     HWND sl = CTL(ID_ENC_STATE), lv = CTL(ID_ENC_LIST);
@@ -28522,17 +28695,30 @@ static void fill_encrypt(void)
                                L"database file above to encrypt it."),
                   0, 0);
     int n_drives = 0;
+    plain_on_text po;
+    memset(&po, 0, sizeof(po));
+    if (es.plain_copies) bd_encrypt_plain_media(g_cat, plain_on_cb, &po);
     for (int i = 0; i < dl.n; i++) {
         const drive_snap *d = &dl.items[i];
         if (strcmp(d->kind, "drive") != 0) continue;
-        wchar_t name[600], what[700], note[900];
+        int64_t plain = 0; /* plain copies on it of what was set to be encrypted later */
+        for (int k = 0; k < po.n && k < (int)COUNT_OF(po.ids); k++)
+            if (po.ids[k] == d->id) plain = po.copies[k];
+        wchar_t name[600], what[700], note[900], left[400];
+        if (plain)
+            swprintf(left, 400, TN(plain, L"Plain copies. Only new copies of the folders you chose below are encrypted: %lld plain copy of "
+                                          L"them, made before, is still on it.",
+                                   L"Plain copies. Only new copies of the folders you chose below are encrypted: %lld plain copies of "
+                                   L"them, made before, are still on it."),
+                     (long long)plain);
         drive_name(d->label, d->location, name, 600);
         swprintf(what, 700, L"%ls%ls", name, d->secondary ? T(L" (extra place)") : L"");
         int old = drive_opens_with_earlier(d);
         swprintf(note, COUNT_OF(note), L"%ls%ls%ls",
                  old ? T(L"What is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then.") : L"",
                  old ? L" " : L"",
-                 !d->encrypted ? T(L"Plain copies, except the folders you chose below. It stays as it was set up.")
+                 plain ? left
+                 : !d->encrypted ? T(L"Plain copies, except the folders you chose below. It stays as it was set up.")
                  : d->hide_names ? T(L"Every copy on it is encrypted, and the names of its files and folders are hidden.")
                                  : T(L"Every copy on it is encrypted. Its file and folder names stay readable."));
         enc_state_row(sl, what, !d->encrypted ? T(L"Not encrypted") : d->hide_names ? T(L"Encrypted, names hidden") : T(L"Encrypted"),
@@ -28554,8 +28740,7 @@ static void fill_encrypt(void)
                 /* The warning first: in a low window this folds to a line
                  * (critique 0.25.0, W26). */
                 T(L"Keep your passphrase and your recovery sheet safe: without them, encrypted copies can never be read. "
-                  L"Encrypted copies, and an encrypted database file, cannot be read by anyone who finds or takes them. Nothing is "
-                  L"encrypted unless you choose it."),
+                  L"Nothing is encrypted unless you choose it."),
                 &changed);
 
     /* Over the folders' table: what is in them, how far it got, the time. */
@@ -28567,8 +28752,8 @@ static void fill_encrypt(void)
     else {
         format_bytes(es.bytes, a, 64);
         wadd(&lb, L" ");
-        wadd(&lb, TN(es.files, L"%lld file (%ls), encrypted wherever it is copied. Its name stays readable, with .bdenc after it.",
-                     L"%lld files (%ls), encrypted wherever they are copied. Their names stay readable, with .bdenc after them."),
+        wadd(&lb, TN(es.files, L"%lld file (%ls). New copies of it are encrypted; its name stays readable, with .bdenc after it.",
+                     L"%lld files (%ls). New copies of them are encrypted; their names stay readable, with .bdenc after them."),
              (long long)es.files, a);
         wchar_t sealed[200];
         swprintf(sealed, 200, TN(es.sealed_copies, L"%lld encrypted copy so far", L"%lld encrypted copies so far"), (long long)es.sealed_copies);
@@ -28592,29 +28777,26 @@ static void fill_encrypt(void)
                          L"their place on those drives until the files change."),
                  (long long)es.files_plain_only);
         }
-        if (es.plain_copies) {
-            wadd(&lb, L" ");
-            wadd(&lb, TN(es.plain_copies, L"%lld plain copy was made before you chose to encrypt them. It stays as it is, since BRODALF "
-                                          L"never overwrites or deletes anything on a drive.",
-                         L"%lld plain copies were made before you chose to encrypt them. They stay as they are, since BRODALF "
-                         L"never overwrites or deletes anything on a drive."),
-                 (long long)es.plain_copies);
-            plain_on_text po;
-            memset(&po, 0, sizeof(po));
-            bd_encrypt_plain_media(g_cat, plain_on_cb, &po);
-            if (po.text[0]) {
-                wadd(&lb, L" ");
-                wadd(&lb, T(L"Anyone who has the drive can read them. They are on: %ls."), po.text);
-            }
-            /* Of every version, and of deleted files (critique 0.26.0, 15);
-             * last, since a small window cuts the end. */
-            if (es.plain_older)
-                wadd(&lb, L" %ls", T(L"Copies of earlier versions and of deleted files are counted too."));
-        }
         wadd(&lb, L"\r\n%ls", cost);
     }
     set_text_if(ID_ENC_LABEL, lb.p ? lb.p : L"", &changed);
     free(lb.p);
+
+    /* What can still be read is said on its own, in amber, and never
+     * folded: it is what one looks for before giving a drive away. */
+    wchar_t left[1600] = L"";
+    if (es.plain_copies) {
+        swprintf(left, 1600, TN(es.plain_copies,
+                                L"%lld plain copy made before you chose to encrypt it stays on a drive, readable by anyone who has "
+                                L"the drive: %ls. BRODALF never deletes anything on a drive.",
+                                L"%lld plain copies made before you chose to encrypt them stay on your drives, readable by anyone who "
+                                L"has the drive: %ls. BRODALF never deletes anything on a drive."),
+                 (long long)es.plain_copies, po.text);
+        /* Of every version, and of deleted files (critique 0.26.0, 15). */
+        size_t n = wcslen(left);
+        if (es.plain_older) swprintf(left + n, 1600 - n, L" %ls", T(L"Copies of earlier versions and of deleted files are counted too."));
+    }
+    set_text_if(ID_ENC_PLAIN, left, &changed);
 
     if (sel < 0 && g_enc_nrows) sel = 0;
     lv_select(lv, sel);
@@ -28705,7 +28887,8 @@ static void fill_restore(void)
     if (g_last_restore[0]) {
         wchar_t when[96];
         friendly_time(g_last_restore_ms, when, 96);
-        wadd(&t, T(L"\nLast restore, %ls: %ls\n"), when, g_last_restore);
+        if (g_last_restore_n > 1) wadd(&t, T(L"\nLast restores, %ls:\n    %ls\n"), when, g_last_restore);
+        else wadd(&t, T(L"\nLast restore, %ls: %ls\n"), when, g_last_restore);
     }
     if (g_pending.active) {
         wchar_t *dest = widen(g_pending.dest);
@@ -28737,10 +28920,10 @@ static void fill_restore(void)
 
     wchar_t label[300];
     if (g_n_conflicts)
-        swprintf(label, 300, T(L"Files the last restore left alone (%d), because another file was already where each would go. "
+        swprintf(label, 300, T(L"Files that restores left alone (%d), because another file was already where each would go. "
                              L"Nothing was overwritten:"), g_n_conflicts);
     else
-        wcscpy(label, T(L"Files the last restore left alone: none."));
+        wcscpy(label, T(L"Files that restores left alone: none."));
     int changed = 0;
     set_text_if(ID_REST_LABEL, label, &changed);
     if (changed) layout_pages();
@@ -28869,6 +29052,7 @@ static void page_buttons_state(void)
     int cr = lv_selected(ID_REST_LIST);
     EnableWindow(CTL(ID_REST_OPEN), cr >= 0 && cr < g_n_conflicts);
     EnableWindow(CTL(ID_REST_TABLE), g_n_conflicts > 0);
+    EnableWindow(CTL(ID_REST_CLEAR), g_n_conflicts > 0);
     if (changed) layout_pages();
 }
 
@@ -29987,6 +30171,11 @@ static void page_command(int id, int code)
     case ID_REST_DELETED: cmd_deleted(); break;
     case ID_REST_CONTINUE: continue_restore(); break;
     case ID_REST_TABLE: cmd_table(TABLE_CONFLICTS); break;
+    case ID_REST_CLEAR: /* seen: the list only, no file is touched */
+        clear_conflicts();
+        fill_restore();
+        page_buttons_state();
+        break;
     case ID_REST_OPEN:
         r = lv_selected(ID_REST_LIST);
         if (r >= 0 && r < g_n_conflicts && g_conflicts[r].dest) show_in_explorer(g_conflicts[r].dest);
@@ -33656,6 +33845,12 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped)
     int k = (int)j->kind;
     if (k < 0 || k > JOB_REFRESH) k = JOB_REFRESH;
     swprintf(g_jp_line, SUMMARY_LEN + 400, L"%ls", j->summary);
+    if (j->kind == JOB_RESTORE && j->status == BD_OK && g_last_restore_n > 1) { /* restores that ran in a row: one result */
+        size_t n = 0;
+        for (const wchar_t *c = g_last_restore; *c && n + 1 < COUNT_OF(g_jp_line); c++)
+            if (*c != L' ' || !n || g_jp_line[n - 1] != L' ') g_jp_line[n++] = *c == L'\n' ? L' ' : *c;
+        g_jp_line[n] = 0;
+    }
     if (j->kind == JOB_BACKUP && j->many_left[0]) {
         /* Which plugged-in drives were left out, and why (U169, U216):
          * first, as the line is cut at its end (critique 0.26.0, 82). */
@@ -33842,19 +34037,20 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped)
         wchar_t *dw = widen(j->dest);
         swprintf(g_jp_dest, 600, L"%ls", dw ? dw : L"");
         free(dw);
+        int left = g_n_conflicts > 0 && (j->rest_conflict > 0 || g_last_restore_n > 1); /* it, or one it ran in a row with */
         int k2 = g_jp_act[0] == JA_NONE ? 0 : g_jp_act[1] == JA_NONE || g_jp_act[0] != JA_CONTINUE ? 1 : -1;
         if (k2 >= 0) {
             g_jp_act[k2] = JA_OPEN_DEST;
             SetWindowTextW(g_jp_btn[k2], T(L"Open the folder"));
         }
-        if (k2 == 0 && j->n_conf > 0) {
+        if (k2 == 0 && left) {
             wchar_t b[120];
-            swprintf(b, 120, TN(j->n_conf, L"Compare the %d left alone...", L"Compare the %d left alone..."), j->n_conf);
+            swprintf(b, 120, TN(g_n_conflicts, L"Compare the %d left alone...", L"Compare the %d left alone..."), g_n_conflicts);
             g_jp_act[1] = JA_CONFLICTS;
             SetWindowTextW(g_jp_btn[1], b);
         }
         /* No green tick while files are missing or left alone. */
-        if (g_jp_state == JP_OK && (j->n_conf > 0 || j->only_lost > 0)) g_jp_state = JP_PROBLEM; /* two lines: the summary says what was left alone */
+        if (g_jp_state == JP_OK && (left || j->only_lost > 0)) g_jp_state = JP_PROBLEM; /* two lines: the summary says what was left alone */
     }
     /* A backup to one drive, or the drive test's data written, ended
      * well: the drive can be ejected from here, to unplug it safely (UX
@@ -35055,7 +35251,7 @@ static void create_children(HWND hwnd)
         add_tip(g_stop);
         add_tip(g_readback);
         /* A tab's long text, when a low window folds it (U82). */
-        static const int folds[] = {ID_STAR_TEXT, ID_PLACE_LABEL, ID_ENC_INTRO, ID_ENC_LABEL, ID_REST_TEXT, ID_REST_LABEL};
+        static const int folds[] = {ID_STAR_TEXT, ID_PLACE_LABEL, ID_ENC_INTRO, ID_ENC_LABEL, ID_ENC_PLAIN, ID_REST_TEXT, ID_REST_LABEL};
         for (int i = 0; i < (int)COUNT_OF(folds); i++) add_tip(CTL(folds[i]));
     }
 }
@@ -36065,6 +36261,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         int64_t unchanged = j->unchanged && g_cat ? bd_catalog_changes(g_cat) : -1;
         hide_stop();
         j->summary[SUMMARY_LEN - 1] = 0;
+        if (j->kind == JOB_RESTORE && j->status == BD_OK) keep_restore(j);
         /* Problems first: "Backup finished with 3 problems. Backup done: ..." */
         wchar_t headline[300], line[SUMMARY_LEN + 1300];
         job_headline(j, headline, 300);
@@ -36091,13 +36288,25 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             jp_result(j, headline, stopped);
         status_state(L"");
         log_append(line);
+        if (j->kind != JOB_RESTORE || !j->in_row) g_report_restore = 0;
         if (j->n_report && (j->n_problems > 0 || j->status != BD_OK)) {
-            /* Kept for "Show what went wrong" until the next job with problems. */
-            for (int i = 0; i < g_n_report; i++) free(g_report[i]);
+            /* Kept for "Show what went wrong" until the next job with
+             * problems; restores in a row are one job here. */
+            wchar_t **both = j->kind == JOB_RESTORE && g_report_restore && g_n_report
+                                 ? malloc(sizeof(*both) * (size_t)(g_n_report + j->n_report)) : NULL;
+            if (both) {
+                memcpy(both, g_report, sizeof(*both) * (size_t)g_n_report);
+                memcpy(both + g_n_report, j->report, sizeof(*both) * (size_t)j->n_report);
+                free(j->report);
+                j->report = both;
+                j->n_report += g_n_report;
+            } else
+                for (int i = 0; i < g_n_report; i++) free(g_report[i]);
             free(g_report);
             g_report = j->report;
             g_n_report = j->n_report;
             g_report_repair_id = (j->kind == JOB_CHECK || j->kind == JOB_VERIFY) && j->n_problems > 0 ? j->media_id : 0;
+            g_report_restore = j->kind == JOB_RESTORE;
             j->report = NULL;
             j->n_report = j->cap_report = 0;
         }
@@ -36582,11 +36791,7 @@ static void close_database(void)
         g_queue = n;
     }
     clear_pending();
-    job_free(g_redo);
-    g_redo = NULL;
-    free_conflicts(g_conflicts, g_n_conflicts);
-    g_conflicts = NULL;
-    g_n_conflicts = 0;
+    clear_conflicts();
     g_last_restore[0] = 0;
     g_keys_unsaved = 0;
     memset(&g_cut, 0, sizeof(g_cut));

@@ -4685,10 +4685,13 @@ static int print_source(void *ctx, const bd_source_info *s)
     return 0;
 }
 
+typedef struct { int n; int64_t bytes; } plan_steps;
+
 static int print_plan_step(void *ctx, const bd_restore_step *st)
 {
-    int *n = ctx;
-    ++*n;
+    plan_steps *all = ctx;
+    int n = ++all->n;
+    all->bytes += st->bytes;
     if (g_json) {
         J_OBJ(NULL);
         j_str("drive", st->label);
@@ -4713,7 +4716,7 @@ static int print_plan_step(void *ctx, const bd_restore_step *st)
     if (st->files_sealed)
         snprintf(sealed, sizeof(sealed), "  [%lld of them %s the passphrase]", (long long)st->files_sealed,
                  st->files_sealed == 1 ? "needs" : "need");
-    printf("  %d. %s%s%s%s: %lld %s (%s)%s%s%s\n", *n, st->label, st->location[0] ? " (kept in " : "", st->location,
+    printf("  %d. %s%s%s%s: %lld %s (%s)%s%s%s\n", n, st->label, st->location[0] ? " (kept in " : "", st->location,
            st->location[0] ? ")" : "", (long long)st->files, st->files == 1 ? "file" : "files", size,
            st->connected ? "  [connected]" : "", sealed,
            doubt);
@@ -14726,8 +14729,9 @@ static int run(int argc, char **argv)
         }
         free(what);
         int64_t need = 0, freeb = -1;
-        if (bd_restore_room(cat, one ? 0 : source_id, rel, dest, &ro, version_id, &need, &freeb) == BD_OK &&
-            freeb >= 0 && need > freeb) {
+        bd_status room = bd_restore_room(cat, one ? 0 : source_id, rel, dest, &ro, version_id, &need, &freeb);
+        if (room == BD_ERR_CANCELLED) return stopped_more(cat, "restore", ": run the same restore again to carry on");
+        if (room == BD_OK && freeb >= 0 && need > freeb) {
             char a[32], b[32];
             human_bytes(need, a, sizeof(a));
             human_bytes(freeb, b, sizeof(b));
@@ -14827,7 +14831,7 @@ static int run(int argc, char **argv)
         int64_t source_id = root_opt(cat, argc, argv);
         if (source_id < 0) { close_cat(cat); return 1; }
         int64_t total = 0, none = 0;
-        int steps = 0;
+        plan_steps steps = {0, 0};
         bd_restore_opts ro;
         memset(&ro, 0, sizeof(ro));
         ro.deleted_only = has_flag(argc, argv, "--deleted");
@@ -14860,8 +14864,10 @@ static int run(int argc, char **argv)
         total = counts.files;
         none = counts.files_no_copy;
         int64_t need = 0, freeb = -1;
-        if (s == BD_OK && opt(argc, argv, "--dest"))
-            s = bd_restore_room(cat, source_id, rel, opt(argc, argv, "--dest"), &ro, 0, &need, &freeb);
+        if (s == BD_OK && opt(argc, argv, "--dest")) {
+            need = steps.bytes - counts.bytes_holes;
+            freeb = bd_free_space_at(opt(argc, argv, "--dest"));
+        }
         if (g_json) {
             J_END_ARR();
             j_int("files", total);
@@ -14889,9 +14895,15 @@ static int run(int argc, char **argv)
             lacks_json(cat);
             J_END();
         }
+        if (s == BD_ERR_CANCELLED) {
+            fail_kind("stopped");
+            fprintf(msg_out(), "stopped\n");
+            close_cat(cat);
+            return 3;
+        }
         if (s != BD_OK) return die(cat, "cannot plan the restore");
         if (!g_json) {
-            if (!steps) puts("  (nothing to plug in)");
+            if (!steps.n) puts("  (nothing to plug in)");
             /* Backed up, but every copy damaged or missing: not "no copy
              * anywhere" (U71). */
             bd_restore_hit rh = {0, 0}; /* said above */

@@ -5386,13 +5386,18 @@ bd_status bd_restore(bd_catalog *cat, int64_t source_id, const char *rel_prefix,
     return bd_restore_ex(cat, source_id, rel_prefix, dest_root, NULL, stats, log, log_ctx);
 }
 
-/* SQL: the versions with a good copy that have the contents of version ?1
- * (temp.same_contents). */
-#define SAME_VERSIONS_SQL                                                                               \
-    "SELECT sc.version_id FROM versions me JOIN temp.same_contents sc ON sc.hash=me.hash AND sc.size=me.size WHERE me.id=?1"
+/* SQL: the drives with a good copy of the contents of version ?1, its own
+ * copies and those of files alike. One row a drive for the files alike
+ * (temp.same_on): with a look at each of them, 6,000 empty files took a
+ * restore 36 s before its first file, and twice as many four times that. */
+#define DRIVES_WITH_SQL                                                                                 \
+    "SELECT c.media_id AS media_id, c.encrypted AS sealed FROM copies c WHERE c.version_id=?1 AND c.state='ok'"       \
+    " UNION ALL SELECT so.media_id, so.sealed FROM versions me JOIN temp.same_on so ON so.hash=me.hash AND so.size=me.size" \
+    " WHERE me.id=?1"
 
 /* temp.same_contents: the versions with a good copy whose contents another
  * version has too, by their contents;
+ * temp.same_on: the drives those copies are on, once for each contents;
  * temp.same_now: the versions without one to restore from whose contents
  * have one (BD_SQL_RESTORABLE). For one restore or plan: same_now_clear
  * when it ends, as what it says holds only for the copies and the drives
@@ -5447,14 +5452,14 @@ static int same_twice(bd_catalog *cat, int64_t **ids, size_t *n, size_t *all)
 
 static int same_now_fill(bd_catalog *cat)
 {
-    if (bd_exec(cat, "DELETE FROM temp.same_now; DELETE FROM temp.same_contents") != 0) return -1;
+    if (bd_exec(cat, "DELETE FROM temp.same_now; DELETE FROM temp.same_contents; DELETE FROM temp.same_on") != 0) return -1;
     /* Of one version, or, where many are of use, of all at once. */
     static const char *const fill[] = {
         "INSERT INTO temp.same_contents SELECT v.hash, v.size, v.id FROM versions v"
         " WHERE EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.state='ok')",
         "INSERT INTO temp.same_now SELECT v.id FROM versions v WHERE NOT " BD_SQL_RESTORABLE_OWN("v.id")
-        " AND EXISTS(SELECT 1 FROM temp.same_contents sc WHERE sc.hash=v.hash AND sc.size=v.size AND "
-        BD_SQL_RESTORABLE_OWN("sc.version_id") ")"};
+        " AND EXISTS(SELECT 1 FROM temp.same_on so WHERE so.hash=v.hash AND so.size=v.size AND (" BD_SQL_USABLE("so")
+        " OR EXISTS(SELECT 1 FROM temp.connected rk WHERE rk.media_id=so.media_id)))"};
     int64_t *ids;
     size_t n, all;
     if (same_twice(cat, &ids, &n, &all) != 0) return -1;
@@ -5471,6 +5476,9 @@ static int same_now_fill(bd_catalog *cat)
             sqlite3_reset(q);
         }
         sqlite3_finalize(q);
+        if (k == 0 && rc == 0)
+            rc = bd_exec(cat, "INSERT INTO temp.same_on SELECT sc.hash, sc.size, c.media_id, MIN(c.encrypted) FROM temp.same_contents sc"
+                              " JOIN copies c ON c.version_id=sc.version_id AND c.state='ok' GROUP BY sc.hash, sc.size, c.media_id");
     }
     free(ids);
     return rc;
@@ -5479,7 +5487,7 @@ static int same_now_fill(bd_catalog *cat)
 static void same_now_clear(bd_catalog *cat)
 {
     cat->same_key = 0;
-    bd_exec(cat, "DELETE FROM temp.same_now; DELETE FROM temp.same_contents");
+    bd_exec(cat, "DELETE FROM temp.same_now; DELETE FROM temp.same_contents; DELETE FROM temp.same_on");
 }
 
 /* 1 when ?1 gives a row for id. */
@@ -5504,7 +5512,7 @@ static int same_shown(bd_catalog *cat)
     if (key >= 0 && cat->same_key == key + 1) return cat->same_any;
     int64_t began = bd_own_begin(cat);
     int filled = same_now_fill(cat);
-    if (bd_exec(cat, "DELETE FROM temp.same_shown; INSERT INTO temp.same_shown SELECT version_id FROM temp.same_now;"
+    if (bd_exec(cat, "DELETE FROM temp.same_shown; DELETE FROM temp.same_told; INSERT INTO temp.same_shown SELECT version_id FROM temp.same_now;"
                      "DELETE FROM temp.same_now") != 0) filled = -1;
     cat->same_any = one_row(cat, "SELECT 1 FROM temp.same_shown WHERE ?1 LIMIT 1", 1);
     bd_own_end(cat, began);
@@ -5542,12 +5550,49 @@ int64_t bd_restore_version_of(bd_catalog *cat, int64_t node_id)
     return vid;
 }
 
+/* The first file with the contents of version ?1 that drives hold, and those
+ * drives, into temp.same_told: found once for all files alike. */
+static void same_tell(bd_catalog *cat, int64_t version_id)
+{
+    sqlite3_stmt *q, *ins;
+    char *path = NULL, drives[512] = "";
+    int64_t node = 0;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT o.id, s.name||'/'||o.rel_path, m.label FROM versions me JOIN temp.same_contents sc ON sc.hash=me.hash AND sc.size=me.size"
+                           " JOIN versions v ON v.id=sc.version_id JOIN nodes o ON o.id=v.node_id JOIN sources s ON s.id=o.source_id"
+                           " JOIN copies c ON c.version_id=v.id AND c.state='ok' JOIN media m ON m.id=c.media_id"
+                           " WHERE me.id=?1 AND (" BD_SQL_USABLE("c") " OR EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id))"
+                           " ORDER BY o.id, m.label",
+                           -1, &q, NULL) != SQLITE_OK)
+        return;
+    sqlite3_bind_int64(q, 1, version_id);
+    while (bd_row(cat, q)) {
+        const char *p = (const char *)sqlite3_column_text(q, 1), *label = (const char *)sqlite3_column_text(q, 2);
+        if (path && sqlite3_column_int64(q, 0) != node) break; /* one such file is enough to name */
+        node = sqlite3_column_int64(q, 0);
+        if (!path && !(path = bd_strdup(p ? p : ""))) break;
+        size_t n = strlen(drives);
+        snprintf(drives + n, sizeof(drives) - n, "%s%s", n ? ", " : "", label ? label : "");
+    }
+    sqlite3_finalize(q);
+    if (path && sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO temp.same_told SELECT hash, size, ?2, ?3 FROM versions WHERE id=?1", -1, &ins, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(ins, 1, version_id);
+        sqlite3_bind_text(ins, 2, path, -1, SQLITE_STATIC);
+        sqlite3_bind_text(ins, 3, drives, -1, SQLITE_STATIC);
+        int64_t began = bd_own_begin(cat);
+        sqlite3_step(ins);
+        sqlite3_finalize(ins);
+        bd_own_end(cat, began);
+    }
+    free(path);
+}
+
 int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_len, char *drives, size_t drives_len)
 {
     path[0] = drives[0] = '\0';
     sqlite3_stmt *q;
     int found = 0;
-    int64_t key = bd_memo_key(cat);
+    int64_t key = bd_memo_key(cat), version = 0;
     if (key < 0 || cat->same_key != key + 1) {
         /* One that has a copy of its own needs no other's; and is there one? */
         bd_facts *t = bd_facts_get(cat);
@@ -5556,26 +5601,25 @@ int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_l
         if (!borrows) return 0;
     }
     if (same_shown(cat) <= 0) return 0;
-    if (!one_row(cat, "SELECT 1 FROM nodes n JOIN temp.same_shown sn ON sn.version_id=n.current_version_id WHERE n.id=?1", node_id)) return 0;
-    if (sqlite3_prepare_v2(cat->db,
-                           "SELECT s.name||'/'||o.rel_path, m.label FROM nodes n JOIN temp.same_shown sn ON sn.version_id=n.current_version_id"
-                           " JOIN versions me ON me.id=sn.version_id JOIN temp.same_contents sc ON sc.hash=me.hash AND sc.size=me.size"
-                           " JOIN versions v ON v.id=sc.version_id JOIN nodes o ON o.id=v.node_id JOIN sources s ON s.id=o.source_id"
-                           " JOIN copies c ON c.version_id=v.id AND c.state='ok' JOIN media m ON m.id=c.media_id"
-                           " WHERE n.id=?1 AND (" BD_SQL_USABLE("c") " OR EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id))"
-                           " ORDER BY o.id, m.label",
+    if (sqlite3_prepare_v2(cat->db, "SELECT sn.version_id, st.path, st.drives FROM nodes n JOIN temp.same_shown sn ON sn.version_id=n.current_version_id"
+                                    " JOIN versions me ON me.id=sn.version_id LEFT JOIN temp.same_told st ON st.hash=me.hash AND st.size=me.size WHERE n.id=?1",
                            -1, &q, NULL) != SQLITE_OK)
         return 0;
     sqlite3_bind_int64(q, 1, node_id);
-    while (bd_row(cat, q)) {
-        const char *p = (const char *)sqlite3_column_text(q, 0), *label = (const char *)sqlite3_column_text(q, 1);
-        if (!found++) snprintf(path, path_len, "%s", p ? p : "");
-        else if (!p || strcmp(p, path) != 0) break; /* one such file is enough to name */
-        size_t n = strlen(drives);
-        snprintf(drives + n, drives_len - n, "%s%s", n ? ", " : "", label ? label : "");
+    for (int i = 0; i < 2 && !found && bd_row(cat, q); i++) {
+        const char *p = (const char *)sqlite3_column_text(q, 1), *d = (const char *)sqlite3_column_text(q, 2);
+        if (p) {
+            snprintf(path, path_len, "%s", p);
+            snprintf(drives, drives_len, "%s", d ? d : "");
+            found = 1;
+        } else {
+            version = sqlite3_column_int64(q, 0);
+            sqlite3_reset(q);
+            same_tell(cat, version);
+        }
     }
     sqlite3_finalize(q);
-    return found > 0;
+    return found;
 }
 
 /* The files a restore brings back (?4, restore_mode): 0 the latest
@@ -5967,9 +6011,7 @@ static int has_copy(sqlite3_stmt *has, int64_t version_id, int64_t node_id)
  * good copy of the version (?1): a file whose copies here cannot be read
  * back right waits for one of them. */
 #define ELSEWHERE_SQL                                                                                   \
-    "SELECT DISTINCT m.label FROM copies c JOIN media m ON m.id=c.media_id WHERE (c.version_id=?1"      \
-    " OR c.version_id IN (" SAME_VERSIONS_SQL "))"                                                       \
-    " AND c.state='ok' AND " BD_SQL_USABLE("c")                                                          \
+    "SELECT DISTINCT m.label FROM (" DRIVES_WITH_SQL ") c JOIN media m ON m.id=c.media_id WHERE " BD_SQL_USABLE("c") \
     " AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=c.media_id) ORDER BY m.label LIMIT 3"
 
 /* Kept in the catalog, in tables of their own that older versions leave
@@ -6963,6 +7005,7 @@ typedef struct {
     char *rel, *label;
     int64_t copy_id, media_id;
     int sealed;
+    int rank; /* in temp.same_copies; -1: a copy of the file's own */
 } restore_copy;
 
 /* Restore one version to dest. Its good copies on the connected drives and
@@ -7117,11 +7160,12 @@ static void restore_no_room(bd_catalog *cat, restore_run *r, const char *target,
     note_no_room(cat, target);
 }
 
-/* The copies on the drives plugged in of other versions with the contents
- * of it, added after those there are; *from: where the first was backed up
- * from. */
+/* The next few copies on the drives plugged in of other versions with the
+ * contents of it, after the last tried (*rank, *after), added to those there
+ * are; *from: where the first was backed up from. Encrypted ones that
+ * cannot be opened are given once for each kind of drive, to be said. */
 static void restore_same_copies(bd_catalog *cat, restore_run *r, const restore_file_item *it, restore_copy **copies, size_t *n,
-                                size_t *cap, int *nomem, char **from)
+                                size_t *cap, int *nomem, char **from, int *rank, int64_t *after)
 {
     sqlite3_stmt *same = it->hash ? same_contents_stmt(cat, r) : NULL;
     if (!same) return;
@@ -7129,6 +7173,8 @@ static void restore_same_copies(bd_catalog *cat, restore_run *r, const restore_f
     sqlite3_bind_text(same, 1, it->hash, -1, SQLITE_STATIC);
     sqlite3_bind_int64(same, 2, it->size);
     sqlite3_bind_int64(same, 3, it->version_id);
+    sqlite3_bind_int(same, 4, *rank);
+    sqlite3_bind_int64(same, 5, *after);
     while (bd_row(cat, same)) {
         if (*n == *cap) {
             size_t ncap = *cap ? *cap * 2 : 4;
@@ -7142,12 +7188,19 @@ static void restore_same_copies(bd_catalog *cat, restore_run *r, const restore_f
         c->media_id = sqlite3_column_int64(same, 1);
         c->sealed = sqlite3_column_int(same, 2);
         c->label = bd_strdup((const char *)sqlite3_column_text(same, 3));
-        c->copy_id = sqlite3_column_int64(same, 4);
+        c->copy_id = *after = sqlite3_column_int64(same, 4);
+        c->rank = *rank = sqlite3_column_int(same, 6);
         if (!c->rel || !c->label) *nomem = 1;
         if (!*from && sqlite3_column_text(same, 5)) *from = bd_strdup((const char *)sqlite3_column_text(same, 5));
+        if (c->sealed && !cat->have_key) {
+            *after = INT64_MAX;
+            break;
+        }
     }
     sqlite3_reset(same);
 }
+
+static void same_copy_drop(bd_catalog *cat, restore_run *r, const restore_file_item *it, const restore_copy *c);
 
 static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item *it, const char *dest,
                         bd_restore_stats *stats, bd_log_fn log, void *log_ctx)
@@ -7251,6 +7304,7 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
         c->sealed = sqlite3_column_int(r->find, 2);
         c->label = bd_strdup((const char *)sqlite3_column_text(r->find, 3));
         c->copy_id = sqlite3_column_int64(r->find, 4);
+        c->rank = -1;
         if (!c->rel || !c->label) nomem = 1;
     }
     sqlite3_reset(r->find);
@@ -7258,8 +7312,9 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
      * another file (U71). When it has some and none reads back right, they
      * are looked for then. */
     char *from = NULL;
-    int same_tried = nc == 0;
-    if (same_tried && !nomem) restore_same_copies(cat, r, it, &copies, &nc, &cap, &nomem, &from);
+    int same_tried = nc == 0, same_rank = -1;
+    int64_t same_after = 0;
+    if (same_tried && !nomem) restore_same_copies(cat, r, it, &copies, &nc, &cap, &nomem, &from, &same_rank, &same_after);
     if (nc && from)
         bd_logf(log, log_ctx, "%s has no copy of its own on the drives plugged in: it is restored from the copy of %s,"
                 " which has the same contents", target, from);
@@ -7301,11 +7356,11 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
             /* None of its own copies read back right (or needs no
              * passphrase): the same contents under another name, in this
              * run, not the next. */
-            if (same_tried) break;
+            int first = !same_tried;
             same_tried = 1;
-            restore_same_copies(cat, r, it, &copies, &nc, &cap, &nomem, &from);
+            restore_same_copies(cat, r, it, &copies, &nc, &cap, &nomem, &from, &same_rank, &same_after);
             if (nomem || i == nc) break;
-            if (from)
+            if (first && from)
                 bd_logf(log, log_ctx, "no copy of its own of %s could be read back right: it is restored from the copy of %s,"
                         " which has the same contents", target, from);
         }
@@ -7388,12 +7443,14 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
             int missing = got == 1;
             bd_logf(log, log_ctx, "the copy on \"%s\" is %s: %s%s", c->label, missing ? "missing" : "damaged", shown,
                     i + 1 < nc ? "; trying the next copy" : "");
+            same_copy_drop(cat, r, it, c);
             /* Out of memory only means it is not marked this time. */
             bd_copy_marks_add(&r->marks, c->copy_id, c->media_id, !missing, !missing);
         } else {
             bd_logf(log, log_ctx, "cannot restore %s from the copy on \"%s\"%s%s%s", target, c->label,
                     r->store && r->store->err[0] ? ": " : "", r->store ? r->store->err : "",
                     i + 1 < nc ? "; trying the next copy" : "");
+            same_copy_drop(cat, r, it, c);
         }
     }
     if (nomem) {
@@ -7484,27 +7541,52 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
     " ORDER BY " BD_SQL_READ_RANK("m.id") ", sealed, m.secondary, c.id"
 
 /* Good copies on a plugged-in drive of other versions with the same
- * contents (?1 hash, ?2 size, not version ?3), as FIND_COPY_SQL, with
- * where those contents were backed up from: a file copied or renamed and
- * not yet backed up under its new name restores from them (critique
- * 0.23.0, U71). */
+ * contents (?1 hash, ?2 size, not version ?3), in the order of
+ * FIND_COPY_SQL, a few at a time (those after ?4, ?5), with where those
+ * contents were backed up from: a file copied or renamed and not yet backed
+ * up under its new name restores from them (critique 0.23.0, U71). From a
+ * table made the first time a restore needs one: a copy that cannot be read
+ * back right goes from it, so that it is not read again for each file
+ * alike. */
+#define SAME_COPIES_FILL                                                                                \
+    "CREATE TEMP TABLE IF NOT EXISTS same_copies(hash TEXT, size INTEGER, rank INTEGER, copy_id INTEGER, version_id INTEGER," \
+    " PRIMARY KEY(hash, size, rank, copy_id)) WITHOUT ROWID;"                                            \
+    "DELETE FROM temp.same_copies;"                                                                     \
+    "INSERT INTO temp.same_copies SELECT sc.hash, sc.size, k.rank + 2*(c.encrypted<>0 OR k.sealed), c.id, c.version_id" \
+    " FROM temp.same_contents sc JOIN copies c ON c.version_id=sc.version_id JOIN (SELECT k.media_id AS media_id," \
+    "  m.encrypted<>0 AS sealed, 4*" BD_SQL_READ_RANK("m.id") "+(m.secondary<>0) AS rank FROM temp.connected k JOIN media m ON m.id=k.media_id) k" \
+    " ON k.media_id=c.media_id WHERE c.state='ok'"
 #define FIND_SAME_SQL                                                                                   \
-    "SELECT c.path_on_media, c.media_id, (c.encrypted<>0 OR m.encrypted<>0) AS sealed, m.label, c.id,"  \
+    "SELECT c.path_on_media, c.media_id, sc.rank/2%2 AS sealed, m.label, c.id,"                         \
     " (SELECT s.name||'/'||n.rel_path FROM versions v JOIN nodes n ON n.id=v.node_id"                    \
-    "  JOIN sources s ON s.id=n.source_id WHERE v.id=c.version_id)"                                       \
-    " FROM temp.same_contents sc JOIN copies c ON c.version_id=sc.version_id"                            \
-    " JOIN temp.connected k ON k.media_id=c.media_id JOIN media m ON m.id=c.media_id"                     \
-    " WHERE sc.hash=?1 AND sc.size=?2 AND sc.version_id<>?3 AND c.state='ok'"                             \
-    " ORDER BY " BD_SQL_READ_RANK("m.id") ", sealed, m.secondary, c.id"
+    "  JOIN sources s ON s.id=n.source_id WHERE v.id=c.version_id), sc.rank"                              \
+    " FROM temp.same_copies sc JOIN copies c ON c.id=sc.copy_id JOIN media m ON m.id=c.media_id"          \
+    " WHERE sc.hash=?1 AND sc.size=?2 AND (sc.rank>?4 OR (sc.rank=?4 AND sc.copy_id>?5)) AND sc.version_id<>?3" \
+    " ORDER BY sc.rank, sc.copy_id LIMIT 4"
 
 static sqlite3_stmt *same_contents_stmt(bd_catalog *cat, restore_run *r)
 {
     if (r->same || r->same_failed) return r->same;
-    if (sqlite3_prepare_v2(cat->db, FIND_SAME_SQL, -1, &r->same, NULL) != SQLITE_OK) {
+    if (bd_exec(cat, SAME_COPIES_FILL) != 0 || sqlite3_prepare_v2(cat->db, FIND_SAME_SQL, -1, &r->same, NULL) != SQLITE_OK) {
         r->same = NULL;
         r->same_failed = 1;
     }
     return r->same;
+}
+
+/* The copy at rank could not be read back right, or opened: not tried again
+ * for the next file alike. */
+static void same_copy_drop(bd_catalog *cat, restore_run *r, const restore_file_item *it, const restore_copy *c)
+{
+    sqlite3_stmt *q;
+    if (!r->same || c->rank < 0) return;
+    if (sqlite3_prepare_v2(cat->db, "DELETE FROM temp.same_copies WHERE hash=?1 AND size=?2 AND rank=?3 AND copy_id=?4", -1, &q, NULL) != SQLITE_OK) return;
+    sqlite3_bind_text(q, 1, it->hash, -1, SQLITE_STATIC);
+    sqlite3_bind_int64(q, 2, it->size);
+    sqlite3_bind_int(q, 3, c->rank);
+    sqlite3_bind_int64(q, 4, c->copy_id);
+    sqlite3_step(q);
+    sqlite3_finalize(q);
 }
 
 /* restore_checked made by BRODALF 0.15.0 has no ctime_ns: add it (its
@@ -8849,6 +8931,7 @@ static bd_status plan_each(bd_catalog *cat, int64_t source_id, const char *rel_p
     int mode = restore_mode(opts), keep_both = opts ? opts->keep_both : 0;
     int flat = restore_flat(cat, source_id);
     int then = restore_before(opts) > 0;
+    int was = bd_cancelled(cat); /* asked of a job before this */
     if (same_now_fill(cat) != 0 || restore_bursts_fill(cat, mode) != 0 || then_fill(cat, opts) != 0)
         return bd_fail_db(cat, "plan the restore");
     if (twins) *twins = one_row(cat, "SELECT 1 FROM temp.same_contents WHERE ?1 LIMIT 1", 1);
@@ -8888,9 +8971,7 @@ static bd_status plan_each(bd_catalog *cat, int64_t source_id, const char *rel_p
         /* A copy of the same contents backed up from another file counts
          * too: restore_file reads it when the file has none of its own
          * plugged in (U71). */
-        sqlite3_prepare_v2(cat->db, "SELECT media_id, MIN(encrypted) FROM copies WHERE state='ok' AND (version_id=?1 OR"
-                                    " version_id IN (" SAME_VERSIONS_SQL ")) GROUP BY media_id",
-                           -1, &cq, NULL) != SQLITE_OK) {
+        sqlite3_prepare_v2(cat->db, "SELECT media_id, MIN(sealed) FROM (" DRIVES_WITH_SQL ") GROUP BY media_id", -1, &cq, NULL) != SQLITE_OK) {
         s = bd_fail_db(cat, "plan the restore");
         goto done;
     }
@@ -8939,6 +9020,10 @@ static bd_status plan_each(bd_catalog *cat, int64_t source_id, const char *rel_p
     sqlite3_bind_int(fq, 4, mode);
     sqlite3_bind_int64(fq, 7, restore_before(opts));
     while (bd_row(cat, fq)) {
+        if (!was && bd_cancelled(cat)) {
+            s = bd_fail_cancelled(cat);
+            goto done;
+        }
         int64_t size = sqlite3_column_int64(fq, 3);
         if (dest_root && *dest_root) {
             /* Something already where it goes: known to be this file, or

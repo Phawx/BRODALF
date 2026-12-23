@@ -9,7 +9,7 @@
 #include "r2_h1_history.c"
 #undef main
 
-static int64_t n_older, n_missing;
+static int64_t n_older, n_missing, n_asked;
 
 static int has_contents(const state *s, const char *hash)
 {
@@ -157,10 +157,19 @@ static void new_pc(int s)
     bd_test_clock_ms = right + 3600000;
     bd_scan_stats ss;
     REQUIRE_OK(bd_scan(cat, &ss, keep, NULL), cat);
-    if (ss.roots_missing) { /* too little of it is there to be sure: asked about first */
+    if (ss.roots_missing) { /* too little of it is there to be sure: the user is asked, and says that they are gone */
         bd_source_accept_gone(cat, a);
         bd_source_accept_gone(cat, b);
         REQUIRE_OK(bd_scan(cat, &ss, keep, NULL), cat);
+        if (ss.files_missing_here && !ss.files_deleted) FAIL("files said to be gone are waited for");
+        n_asked++;
+        bd_catalog_close(cat);
+        for (size_t i = 0; i < n_states; i++) state_free(&states[i]);
+        state_free(&back);
+        state_free(&work);
+        bd_test_clock_ms = 0;
+        remove_all(base);
+        return;
     }
     if (ss.files_deleted) FAIL("%lld files are taken as deleted", (long long)ss.files_deleted);
     int64_t own = 0;
@@ -246,6 +255,6 @@ int main(int argc, char **argv)
         fprintf(stderr, "%d failed\n", failures);
         return 1;
     }
-    printf("ok: %d new PCs, %lld files older, %lld missing\n", n, (long long)n_older, (long long)n_missing);
+    printf("ok: %d new PCs, %lld files older, %lld missing; %lld held back by the scan\n", n, (long long)n_older, (long long)n_missing, (long long)n_asked);
     return n_older && n_missing ? 0 : 1;
 }

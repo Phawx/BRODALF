@@ -3747,7 +3747,9 @@ static int take_accept_gone(bd_catalog *cat, int64_t source_id)
     sqlite3_bind_int64(q, 1, source_id);
     sqlite3_step(q);
     sqlite3_finalize(q);
-    return sqlite3_changes(cat->db) > 0;
+    if (sqlite3_changes(cat->db) <= 0) return 0;
+    bd_behind_none(cat, source_id); /* so none of them waits to be brought back */
+    return 1;
 }
 
 bd_status bd_source_accept_gone(bd_catalog *cat, int64_t source_id)

@@ -38,6 +38,14 @@ int bd_behind_from_now(bd_catalog *cat, int64_t source_id)
     return bd_setting_set(cat, key, v);
 }
 
+void bd_behind_none(bd_catalog *cat, int64_t source_id)
+{
+    char key[48];
+    snprintf(key, sizeof(key), KEY "%lld", (long long)source_id);
+    bd_setting_del(cat, key);
+    run1(cat, "DELETE FROM temp.behind_was WHERE id IN (SELECT id FROM nodes WHERE source_id=?1)", source_id, 0);
+}
+
 int bd_behind_moved_back(bd_catalog *cat, int64_t source_id)
 {
     char key[48], v[32];

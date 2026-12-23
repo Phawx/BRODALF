@@ -218,11 +218,12 @@ A folder keeps a size and times of each file in it, and NTFS, ReFS, FAT and
 exFAT bring those up to date only when a program closes or flushes the file
 (on NTFS and ReFS, for a file with several names, only under the name it was
 written through). A log or a virtual disk that stays open would look
-unchanged for as long. So on those `bd_walk` asks each file of a listing for
-its own (`own_batch`, `src/platform_win32.c`): on NTFS and ReFS with
+unchanged for as long. So on those the walks (`bd_walk`, and `src/walk.c`
+for scans) ask each file of a listing for its own (`own_batch`,
+`src/platform_win32.c`; `ask_some`): on NTFS and ReFS with
 `NtQueryInformationByName`, elsewhere with `NtQueryFullAttributesFile`, by a
-few threads in a big folder. No file is opened. 50,000 files cost 0.2 to 0.4
-seconds of a rescan of about a second. A share of a Windows PC is asked too,
+few threads. No file is opened. It is most of what a scan with nothing
+changed takes. A share of a Windows PC is asked too,
 by more threads, but each file is a question over the network (some 6 seconds
 for 50,000, where the listing takes 1); a NAS makes its listings from the
 files, and is taken at its word. A file written through memory gets its date
@@ -450,7 +451,7 @@ steps of a job is not lost when the next step clears the flag.
   `bd_hashfast_many` hashes small files together: the first KiB of each at
   once, then the second, so files of 1 to 12 KiB fill the wide SIMD paths they
   are too small for alone.
-- Ready to be used, by nothing yet: `src/walk.c` reads a tree on several
+- `src/walk.c`, which scans use, reads a tree on several
   threads and tells it folder by folder, always in one order (a folder, then
   each folder in it, by name), with what `bd_walk` tells and each file's ID,
   names and room on the disk too. Every folder not told yet is in one list in
@@ -485,21 +486,39 @@ steps of a job is not lost when the next step clears the flag.
 - Memory: a backup holds at most 24 MB read ahead and 24 MB waiting to be
   written, a restore 12 and 24, a check 1 MB for each file it is reading (16 at
   most), a big file 16 MB.
+- A scan holds each folder against the catalog in memory. The rows of the
+  root are read once (`bd_known_load`, `src/known.c`: about 80 bytes and the
+  name for each file, on a thread of its own while the first folders are
+  read) and put in order folder by folder, by name, which is the order the
+  walk (`bd_walk_folders`) tells a folder in, so the two are gone through
+  side by side (`scan_folder`). A file found where it was and as it was
+  costs no statement, and is only marked in memory: its row is left as it
+  is, and `last_seen_ms` keeps the scan that last found it changed (it is
+  written for those files only when a scan is stopped, for the next one to
+  carry on from). What is not marked at the end is what is gone
+  (`find_gone`). So a scan of an unchanged root writes almost nothing. When
+  only the files in use are read again (`bd_scan_opts.in_use`), the catalog
+  is asked for each instead. Everything is applied by the scanning thread in
+  the walk's order; the threads that read ahead only decide whether a folder
+  is to be entered (`enter_folder`), from what does not change meanwhile.
 - A scan hashes new and changed files on a few worker threads (one fewer
-  than the processors, at most four, at least one), started with the first
-  file that needs hashing. Results come back in walk order through a
-  bounded ring of 64 slots and only the scanning thread writes the catalog,
-  so it ends up exactly as a one-at-a-time scan leaves it. Workers pass
-  their byte counts to the scanning thread (`bd_io_redirect`), which alone
-  calls the progress callback.
-- A scan writes nothing for a file found where it was and as it was: its
-  node's row is left as it is, and the node goes in `temp.scan_seen`, which
-  the search for moved files and the marking of deleted ones read instead
-  of `last_seen_ms`. So a scan of an unchanged root writes almost nothing to
-  the catalog (its log: 2.65 MB before, 16 KB after, for 20,000 files).
-  `last_seen_ms` is written for those files only when a scan is stopped
-  (the next one carries on from it); a file marked deleted gets the time of
-  the last scan of its root that found it.
+  than the processors, at most four, at least one; on an SSD up to 16, one
+  more each time the scan has to wait while files are left to read), started
+  with the first file that needs hashing. Files go to them, and are taken,
+  up to 32 at a time through a ring of 1,024; a worker reads its small ones
+  (to 64 KB) whole and hashes them together. Results come back in walk order
+  and only the scanning thread writes the catalog, so it ends up exactly as a
+  one-at-a-time scan leaves it. Workers pass their byte counts to the
+  scanning thread (`bd_io_redirect`), which alone calls the progress
+  callback.
+- A file new to the catalog gets its row and its first version once it is
+  read, with 2,047 others: one `INSERT ... SELECT` for each table goes
+  through them as the rows of a table that is not in the database
+  (`bd_fresh`, `fresh_flush` in `src/scan.c`). Its kind is known without
+  reading the row again (`bd_kind_fresh`). What is still gathered is written
+  before anything else of the scan asks for it: at a checkpoint, and when
+  the walk ends or is stopped. A new file that could not be read gets its row
+  at once, with why.
 - A long scan keeps what it has read every five minutes, as a stopped scan
   does (`scan_checkpoint`): it commits, leaves the setting that tells the
   next scan to carry on, and saves the catalog. Nothing is marked deleted

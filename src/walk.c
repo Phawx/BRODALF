@@ -370,6 +370,7 @@ static void from_stat(const struct stat *sb, bd_walk_entry *e)
 #endif
     e->allocated = (int64_t)sb->st_blocks * 512;
     st->sparse = st->is_file && st->size >= BD_HOLES_MIN && e->allocated + BD_HOLES_MIN <= st->size;
+    st->attrs = st->is_file || st->is_dir ? BD_ATTR_POSIX | (sb->st_mode & 0777) : 0;
     e->attrs = (uint32_t)sb->st_mode;
     e->links = (uint32_t)sb->st_nlink;
     e->volume = (uint64_t)sb->st_dev;
@@ -395,6 +396,7 @@ static int ask_statx(int dir, const char *name, bd_walk_entry *e)
     if (sx.stx_mask & STATX_BTIME) e->btime_ns = (int64_t)sx.stx_btime.tv_sec * 1000000000LL + sx.stx_btime.tv_nsec;
     e->allocated = (int64_t)sx.stx_blocks * 512;
     st->sparse = st->is_file && st->size >= BD_HOLES_MIN && e->allocated + BD_HOLES_MIN <= st->size;
+    st->attrs = st->is_file || st->is_dir ? BD_ATTR_POSIX | (sx.stx_mode & 0777) : 0;
     e->attrs = sx.stx_mode;
     e->links = sx.stx_nlink;
     e->volume = (uint64_t)makedev(sx.stx_dev_major, sx.stx_dev_minor);
@@ -810,6 +812,15 @@ static listing_kind listing_of(HANDLE dir, uint64_t *volume)
     return LISTING_TRUE;
 }
 
+/* The marks a restore sets again (bd_stat_t.attrs). */
+static void put_marks(bd_walk_entry *e)
+{
+    DWORD a = e->attrs;
+    int64_t marks = (a & FILE_ATTRIBUTE_READONLY ? BD_ATTR_READONLY : 0) | (a & FILE_ATTRIBUTE_HIDDEN ? BD_ATTR_HIDDEN : 0) |
+                    (a & FILE_ATTRIBUTE_SYSTEM ? BD_ATTR_SYSTEM : 0);
+    e->st.attrs = marks && !e->st.is_link ? BD_ATTR_WINDOWS | marks : 0;
+}
+
 /* What a listing says of an entry, or the file itself. */
 static void put_times(bd_walk_entry *e, DWORD attrs, LARGE_INTEGER size, LARGE_INTEGER mtime, LARGE_INTEGER btime)
 {
@@ -824,6 +835,7 @@ static void put_times(bd_walk_entry *e, DWORD attrs, LARGE_INTEGER size, LARGE_I
     st->online_only = st->is_file && (attrs & (RECALL_ON_DATA_ACCESS | RECALL_ON_OPEN | FILE_ATTRIBUTE_OFFLINE)) != 0;
     st->efs = st->is_file && (attrs & FILE_ATTRIBUTE_ENCRYPTED) != 0;
     st->sparse = st->is_file && (attrs & FILE_ATTRIBUTE_SPARSE_FILE) != 0;
+    put_marks(e);
 }
 
 /* One that cannot be asked (gone since, or its access denied) keeps what the
@@ -1074,6 +1086,7 @@ static int find_kids(walker *w, node *d)
                 e->st.is_link = 0;
                 e->st.is_dir = (e->attrs & FILE_ATTRIBUTE_DIRECTORY) != 0;
                 e->st.is_file = !e->st.is_dir;
+                put_marks(e);
             }
         }
 #endif
@@ -1275,6 +1288,7 @@ int bd_walk_folders(const char *root, const bd_walk_opts *o, bd_walk_folder_cb c
     if (threads <= 0) threads = bd_walk_threads_for(w->o.media ? w->o.media : bd_walk_media_of(root));
     if (threads > THREADS_MAX) threads = THREADS_MAX;
     w->max_started = threads - 1;
+    if (w->o.at_once) w->folders_read = ALONE_FOLDERS - 1;
     w->uhead = w->head;
 
     bd_mutex_lock(w->m);
@@ -1318,6 +1332,7 @@ int bd_walk_folders(const char *root, const bd_walk_opts *o, bd_walk_folder_cb c
         node_free(d);
         if (was_full && w->ahead < w->ahead_max) call_help(w, (size_t)threads);
     }
+    if (w->o.ended) *w->o.ended = !w->head && !w->oom;
     bd_flag_set(&w->stop, 1);
     bd_cond_broadcast(w->work);
     bd_mutex_unlock(w->m);

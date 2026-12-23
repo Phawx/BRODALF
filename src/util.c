@@ -602,8 +602,12 @@ void bd_progress_skip(bd_catalog *cat, int64_t bytes)
 void bd_report(bd_catalog *cat, int64_t files_done, const char *current, int force)
 {
     cat->prog_files = files_done;
-    snprintf(cat->prog_current, sizeof(cat->prog_current), "%s", current ? current : "");
     if (!cat->progress) return;
+    /* (Called for every file of a scan: no snprintf.) */
+    size_t n = current ? strlen(current) : 0;
+    if (n >= sizeof(cat->prog_current)) n = sizeof(cat->prog_current) - 1;
+    memcpy(cat->prog_current, current ? current : "", n);
+    cat->prog_current[n] = '\0';
     int64_t now = bd_now_ms();
     if (!force && now - cat->progress_last_ms < 100) return;
     cat->progress_last_ms = now;

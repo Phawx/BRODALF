@@ -148,6 +148,7 @@ add_library(brodalf_core STATIC
     src/sheet.c
     src/status.c
     src/util.c
+    src/known.c
     src/walk.c)
 target_include_directories(brodalf_core PUBLIC include PRIVATE src)
 if(BRODALF_ARCH MATCHES "^(x86_64|amd64|x64)$" AND NOT BRODALF_BLAKE3_WIDE)
@@ -202,6 +203,14 @@ if(BRODALF_BUILD_TESTS)
     add_executable(bench_hashwalk tests/bench_hashwalk.c)
     target_link_libraries(bench_hashwalk PRIVATE brodalf_core)
     target_include_directories(bench_hashwalk PRIVATE src)
+    # Scans timed (bench_scan.c); by hand.
+    add_executable(bench_scan tests/bench_scan.c)
+    target_link_libraries(bench_scan PRIVATE brodalf_core)
+    target_include_directories(bench_scan PRIVATE src)
+    if(WIN32)
+        target_sources(bench_scan PRIVATE tests/prof_win.c)
+        target_link_libraries(bench_scan PRIVATE dbghelp winmm psapi)
+    endif()
     add_executable(test_misc tests/test_misc.c)
     target_link_libraries(test_misc PRIVATE brodalf_core)
     target_include_directories(test_misc PRIVATE src)
@@ -288,6 +297,11 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(r2_rS_copy PRIVATE brodalf_core)
     target_include_directories(r2_rS_copy PRIVATE src)
     add_test(NAME r2_rS_copy COMMAND r2_rS_copy)
+    # Scans: no statement for an unchanged file, the same however files are read.
+    add_executable(r2_sW_scan tests/r2_sW_scan.c)
+    target_link_libraries(r2_sW_scan PRIVATE brodalf_core)
+    target_include_directories(r2_sW_scan PRIVATE src)
+    add_test(NAME r2_sW_scan COMMAND r2_sW_scan)
     add_executable(test_read_back tests/test_read_back.c)
     target_link_libraries(test_read_back PRIVATE brodalf_core)
     target_include_directories(test_read_back PRIVATE src)

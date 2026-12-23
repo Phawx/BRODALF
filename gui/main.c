@@ -11097,7 +11097,6 @@ typedef struct figures {
     int64_t last_scan_ms;
     int64_t oldest_scan_ms; /* of the roots a backup takes from now: what is counted is as that scan found it */
     int64_t not_read; /* files no scan has read as they are now, online-only ones too: not backed up so (critique 0.23.0, U25; 0.26.0, 1) */
-    bd_ransom_info ransom; /* what looks like ransomware, and whether this PC was said to be clean since */
     int mass;              /* many files changed at once, not accepted yet (bd_mass_change) */
     int64_t mass_files;    /* ... how many */
     wchar_t help_away_name[128]; /* of the drives that would help and are not plugged in, the one that helps most */
@@ -11411,7 +11410,6 @@ static figures *read_figures(int64_t next_media, int next_rows)
         g->has_ms = bd_media_status_get(g_cat, d->id, &g->ms) == BD_OK;
         g->built_in = d->connected && on_windows_disk(d->root);
     }
-    bd_ransom_get(g_cat, &f->ransom);
     {
         int64_t held = 0;
         if (bd_mass_change(g_cat, &held, &f->mass_files, NULL, &f->mass) != BD_OK) f->mass = 0;
@@ -11679,28 +11677,30 @@ static int hit_here(const drive_snap *d)
 /* A drive or a backup root looks hit by ransomware, and nobody said since
  * that this PC is clean: until then every drive is to be unplugged, and none
  * is checked, backed up to or restored from (clean_first). */
-static int pc_unclean(void) { return g_cat && g_figs && g_figs->ransom.unsaid; }
+static bd_ransom_info g_ransom; /* what the database said last (ransom_look) */
+static int pc_unclean(void) { return g_cat && g_ransom.unsaid; }
 
-/* The backup drives plugged in that can be unplugged: how many, one of them,
- * and their names. */
-static int drives_in(const drive_snap **one, wchar_t *names, size_t cap)
+/* Read from the database, as a job of any kind ended. */
+static void ransom_look(void)
 {
+    if (!g_cat || bd_ransom_get(g_cat, &g_ransom) != BD_OK) memset(&g_ransom, 0, sizeof(g_ransom));
+}
+
+/* The backup drives plugged in that can be unplugged: how many, and one of
+ * them. */
+static int drives_in(drive_snap *one)
+{
+    drive_list dl = load_drives();
     int n = 0;
-    if (one) *one = NULL;
-    if (names) names[0] = 0;
-    for (int i = 0; g_figs && i < g_figs->dl.n; i++) {
-        const drive_snap *d = &g_figs->dl.items[i];
-        if ((!d->connected && !hit_here(d)) || g_figs->d[i].built_in) continue;
+    for (int i = 0; i < dl.n; i++) {
+        const drive_snap *d = &dl.items[i];
+        const drive_fig *g = fig_of(d->id);
+        if ((!d->connected && !hit_here(d)) || (g ? g->built_in : on_windows_disk(d->root))) continue;
         /* The one that was hit first. */
-        if (one && (!*one || (d->hit && !(*one)->hit))) *one = d;
-        if (names) {
-            wchar_t *w = widen(d->label);
-            size_t len = wcslen(names);
-            swprintf(names + len, cap - len, L"%ls%.60ls", n ? L", " : L"", w ? w : L"");
-            free(w);
-        }
+        if (one && (!n || (d->hit && !one->hit))) *one = *d;
         n++;
     }
+    free(dl.items);
     return n;
 }
 
@@ -11708,11 +11708,11 @@ static int drives_in(const drive_snap **one, wchar_t *names, size_t cap)
  * while pc_unclean(). 0 when none is plugged in. */
 static int unplug_button(wchar_t *out, size_t cap)
 {
-    const drive_snap *one;
-    int n = drives_in(&one, NULL, 0);
+    drive_snap one;
+    int n = drives_in(&one);
     out[0] = 0;
     if (n == 1) {
-        wchar_t *w = widen(one->label);
+        wchar_t *w = widen(one.label);
         swprintf(out, cap, T(L"Unplug %ls"), w ? w : L"");
         free(w);
     } else if (n)
@@ -11723,7 +11723,7 @@ static int unplug_button(wchar_t *out, size_t cap)
 /* The same in a question about changed files. */
 static int unplug_choice(wchar_t *out, size_t cap)
 {
-    if (!drives_in(NULL, NULL, 0)) return 0;
+    if (!drives_in(NULL)) return 0;
     swprintf(out, cap, L"%ls", T(L"I did not change them\nUnplug the backup drives now, then clean this PC."));
     return 1;
 }
@@ -13813,9 +13813,8 @@ static void update_drives_label(void)
                     else swprintf(w->text, 900, L"%ls", T(L"Its copies do not count, and nothing is written to it."));
                     hit_said |= here;
                     if (pc_unclean()) {
-                        int k = 0;
-                        if (unplug_button(unplug, 120)) warn_button(w, k++, WA_UNPLUG, 0, L"%ls", unplug);
-                        warn_button(w, k, WA_CLEAN, 0, L"%ls", T(L"This PC is clean..."));
+                        /* The headline's button unplugs, or asks this. */
+                        if (unplug_button(unplug, 120)) warn_button(w, 0, WA_CLEAN, 0, L"%ls", T(L"This PC is clean..."));
                     } else if (here && way) warn_button(w, 0, WA_SET_UP_DRIVE, d->id, L"%ls", T(L"Set it up again..."));
                     else if (here) warn_button(w, 0, WA_CHECK, d->id, L"%ls", T(L"Check every copy"));
                 }
@@ -14050,8 +14049,7 @@ static void update_drives_label(void)
                          (long long)g_figs->missing_gone[i], (long long)g_figs->missing_new[i]);
                 int k = 0;
                 if (!pc_unclean() && !none) warn_button(w, k++, WA_RESTORE_ROOT, g_figs->missing_id[i], L"%ls", T(L"Restore it..."));
-                else if (pc_unclean() && unplug_button(unplug, 120)) warn_button(w, k++, WA_UNPLUG, 0, L"%ls", unplug);
-                else if (pc_unclean()) warn_button(w, k++, WA_CLEAN, 0, L"%ls", T(L"This PC is clean..."));
+                else if (pc_unclean() && unplug_button(unplug, 120)) warn_button(w, k++, WA_CLEAN, 0, L"%ls", T(L"This PC is clean..."));
                 warn_button(w, k, WA_RELOCATE, g_figs->missing_id[i], L"%ls", T(L"Other choices..."));
                 continue;
             }
@@ -15365,10 +15363,12 @@ static void table_changed(HWND lv)
         if (held_not_in_words(held, 500)) swprintf(text + len, 2000 - len, L" %ls", held);
         len = wcslen(text);
         swprintf(text + len, 2000 - len, L" %ls",
-                 g_table_backup_text[0] ? T(L"If you made these changes, back them up. If you did not, do not trust them as they are: restore all "
-                                            L"of them as they were, or the drive's copy of one.")
-                                        : T(L"If you did not make these changes, do not trust them as they are: restore all of them as they "
-                                            L"were, or the drive's copy of one."));
+                 T(L"If you did not make these changes, unplug your backup drives now, clean this PC, and only then restore all of them as they "
+                   L"were."));
+        if (g_table_backup_text[0]) {
+            len = wcslen(text);
+            swprintf(text + len, 2000 - len, L" %ls", g_table_media ? T(L"If you did, back them up.") : T(L"If you did, say so here: the next backup takes them in."));
+        }
     }
     SetDlgItemTextW(GetParent(lv), IDC_TABLE_TEXT, text);
 }
@@ -19209,8 +19209,7 @@ static int say_hit_drives(int arrived)
     }
     free(dl.items);
     /* Any other drive, plugged in before this PC is clean. */
-    const drive_snap *one;
-    if (!stop && arrived && pc_unclean() && drives_in(&one, NULL, 0)) {
+    if (!stop && arrived && pc_unclean() && drives_in(NULL)) {
         wchar_t what[600];
         alarm_what(what, COUNT_OF(what));
         alarm_ui(T(L"Unplug the backup drives now"), what, 0);
@@ -19221,6 +19220,7 @@ static int say_hit_drives(int arrived)
 
 static void after_drives(job *j)
 {
+    ransom_look();
     int64_t waiting[16], back[16];
     int n_waiting = 0, n_back = 0;
     for (int i = 0; i < j->n_new; i++) {
@@ -22763,7 +22763,7 @@ static int restore_selection_as(int whole, int64_t source_id, int changed)
     all.source_id = source_id;
     /* Not into a PC that may still encrypt them, nor from drives it would
      * encrypt too: also for files changed at once, until said since. */
-    if (changed && !(g_figs && g_figs->ransom.clean) ? !clean_ask() : !clean_first()) return 0;
+    if (changed && !g_ransom.clean ? !clean_ask() : !clean_first()) return 0;
     if (!r) {
         /* Say where the picking is done, and go there. */
         show_tab(TAB_DB);
@@ -26407,6 +26407,7 @@ static void ask_behind(void)
 
 static void after_scan(job *j)
 {
+    ransom_look();
     if (g_recover_scan && j->after_open && j->status == BD_OK) {
         /* What the recovered copy did not know, said where it stays in view. */
         g_recover_scan = 0;
@@ -31674,7 +31675,7 @@ static void header_refresh(void)
     int alarm = 0; /* files replaced as ransomware does: nothing of less weight is added to it */
     wchar_t hit_was[128] = L""; /* a drive found hit whose copies were all checked since */
     for (int i = 0; f && i < f->dl.n; i++)
-        if (f->ransom.media_id && f->dl.items[i].id == f->ransom.media_id) {
+        if (g_ransom.media_id && f->dl.items[i].id == g_ransom.media_id) {
             wchar_t *w = widen(f->dl.items[i].label);
             swprintf(hit_was, 128, L"%ls", w ? w : L"");
             free(w);
@@ -31710,6 +31711,38 @@ static void header_refresh(void)
                  T(L"Add a folder to back up. BRODALF keeps a list of every file in it and copies them to your backup drives."));
         swprintf(btn, 200, L"%ls", T(L"Add a folder to back up..."));
         g_next_kind = NEXT_ADD_ROOT;
+    } else if (pc_unclean()) {
+        /* Ransomware, on a drive or in a backup root: the drives out, then
+         * the PC, and only then a check or a restore. */
+        wchar_t what[600];
+        drive_snap one;
+        int in = drives_in(&one);
+        const wchar_t *who = hit >= 0 ? f->missing_name[hit] : hit_any[0] ? hit_any : hit_was;
+        alarm = 1;
+        said = hit >= 0 ? ALSO_ROOTS : ALSO_HIT;
+        g_verdict_tone = TONE_BAD;
+        g_verdict_glyph = GLYPH_CROSS;
+        if (hit >= 0)
+            swprintf(g_verdict, 400, in ? T(L"%ls may have been hit by ransomware: unplug your backup drives now")
+                                        : T(L"%ls may have been hit by ransomware: clean this PC first"), who);
+        else
+            swprintf(g_verdict, 400, in == 1 && one.hit ? T(L"%ls looks hit by ransomware: unplug it now")
+                                     : in ? T(L"%ls looks hit by ransomware: unplug your backup drives now")
+                                          : T(L"%ls looks hit by ransomware: clean this PC first"), who);
+        if (hit >= 0)
+            swprintf(what, 600, T(L"%lld of its files are gone, with %lld files BRODALF does not know in their place."), (long long)f->missing_gone[hit],
+                     (long long)f->missing_new[hit]);
+        else swprintf(what, 600, L"%ls", T(L"Other files or contents are where its copies were."));
+        swprintf(g_verdict_sub, 600, L"%ls %ls", what,
+                 in ? T(L"If it was not you, ransomware may still run on this PC, and it encrypts every drive it finds. Plug none in again until this PC "
+                        L"is clean; then BRODALF checks the drives and restores your files.")
+                    : T(L"If it was not you, ransomware may still run on this PC, and it encrypts every drive it finds: plug none in until this PC is clean. "
+                        L"Then say so here, and BRODALF checks the drives and restores your files."));
+        if (unplug_button(btn, 200)) g_next_kind = NEXT_UNPLUG;
+        else {
+            swprintf(btn, 200, L"%ls", T(L"This PC is clean..."));
+            g_next_kind = NEXT_CLEAN;
+        }
     } else if (primaries == 0) {
         g_verdict_tone = TONE_WARN;
         g_verdict_glyph = GLYPH_BANG;
@@ -31729,38 +31762,6 @@ static void header_refresh(void)
                    L"again."));
         swprintf(btn, 200, L"%ls", T(L"Scan now"));
         g_next_kind = NEXT_SCAN;
-    } else if (f->ransom.unsaid) {
-        /* Ransomware, on a drive or in a backup root: the drives out, then
-         * the PC, and only then a check or a restore. */
-        wchar_t what[600];
-        const drive_snap *one;
-        int in = drives_in(&one, NULL, 0);
-        const wchar_t *who = hit >= 0 ? f->missing_name[hit] : hit_any[0] ? hit_any : hit_was;
-        alarm = 1;
-        said = hit >= 0 ? ALSO_ROOTS : ALSO_HIT;
-        g_verdict_tone = TONE_BAD;
-        g_verdict_glyph = GLYPH_CROSS;
-        if (hit >= 0)
-            swprintf(g_verdict, 400, in ? T(L"%ls may have been hit by ransomware: unplug your backup drives now")
-                                        : T(L"%ls may have been hit by ransomware: clean this PC first"), who);
-        else
-            swprintf(g_verdict, 400, in == 1 && one->hit ? T(L"%ls looks hit by ransomware: unplug it now")
-                                     : in ? T(L"%ls looks hit by ransomware: unplug your backup drives now")
-                                          : T(L"%ls looks hit by ransomware: clean this PC first"), who);
-        if (hit >= 0)
-            swprintf(what, 600, T(L"%lld of its files are gone, with %lld files BRODALF does not know in their place."), (long long)f->missing_gone[hit],
-                     (long long)f->missing_new[hit]);
-        else swprintf(what, 600, L"%ls", T(L"Other files or contents are where its copies were."));
-        swprintf(g_verdict_sub, 600, L"%ls %ls", what,
-                 in ? T(L"If it was not you, what did it may still run on this PC, and it encrypts every drive it finds. Plug none in again until this PC is "
-                        L"clean; then BRODALF checks the drives and restores your files.")
-                    : T(L"If it was not you, what did it may still run on this PC, and it encrypts every drive it finds: plug none in until this PC is clean. "
-                        L"Then say so here, and BRODALF checks the drives and restores your files."));
-        if (unplug_button(btn, 200)) g_next_kind = NEXT_UNPLUG;
-        else {
-            swprintf(btn, 200, L"%ls", T(L"This PC is clean..."));
-            g_next_kind = NEXT_CLEAN;
-        }
     } else if (hit_drive) {
         int way = hit_way(hit_drive);
         alarm = 1;
@@ -32147,6 +32148,13 @@ static void header_refresh(void)
                 swprintf(btn, 200, L"%ls", T(L"Read back the test data"));
                 g_next_kind = NEXT_BACKUP; /* drive_action asks to read it back */
                 g_next_id = test_wait_id;
+                goto verdict_sub_done;
+            }
+            if (hit_any[0] && !hit_drive && f->n_help_away == 0) {
+                /* This PC was said to be clean (or the alarm would show). */
+                said |= ALSO_HIT;
+                swprintf(g_verdict_sub, 600,
+                         T(L"Files on %ls were replaced, so its copies do not count until every copy on it is checked. Plug it in, then check it."), hit_any);
                 goto verdict_sub_done;
             }
             /* A drive that would help once its test data is read back or it
@@ -34670,7 +34678,7 @@ static int clean_ask(void)
         {4502, T(L"This PC is clean, or it was not ransomware\nBRODALF goes on with your drives.")},
     };
     if (ask_links(T(L"Is this PC clean?"),
-                  T(L"What encrypted the files may still run on this PC, and it encrypts every drive it finds. Before you say yes:\n\n"
+                  T(L"Ransomware may still run on this PC, and it encrypts every drive it finds. Before you say yes:\n\n"
                     L"1. Leave every backup drive unplugged, and take this PC off the network.\n\n"
                     L"2. Have Windows Security look for it: Virus & threat protection, Scan options, the offline scan. To be sure, install "
                     L"Windows again.\n\n"
@@ -34683,11 +34691,8 @@ static int clean_ask(void)
         free(e);
         return 0;
     }
-    if (g_figs) {
-        g_figs->ransom.unsaid = 0;
-        g_figs->ransom.clean = 1;
-        g_figs_gen++;
-    }
+    ransom_look();
+    g_figs_gen++;
     log_append(T(L"You said that this PC is clean: BRODALF goes on with your backup drives."));
     ui_save();
     update_drives_label();
@@ -34707,7 +34712,7 @@ static void alarm_what(wchar_t *out, size_t cap)
             return;
         }
     for (int i = 0; f && i < f->dl.n; i++)
-        if (f->dl.items[i].hit || f->dl.items[i].id == f->ransom.media_id) {
+        if (f->dl.items[i].hit || f->dl.items[i].id == g_ransom.media_id) {
             wchar_t *w = widen(f->dl.items[i].label);
             swprintf(out, cap, T(L"%ls looks hit by ransomware: other files or contents are where its copies were."), w ? w : L"");
             free(w);
@@ -34722,12 +34727,14 @@ static int clean_first(void) { return !pc_unclean() || clean_ask(); }
  * said for each; then what comes next. */
 static void unplug_drives_ui(void)
 {
-    if (!g_cat || !g_figs) return;
+    if (!g_cat) return;
     wtext t = {NULL, 0, 0};
     int n = 0, by_hand = 0;
-    for (int i = 0; i < g_figs->dl.n; i++) {
-        const drive_snap *d = &g_figs->dl.items[i];
-        if ((!d->connected && !hit_here(d)) || g_figs->d[i].built_in) continue;
+    drive_list dl = load_drives();
+    for (int i = 0; i < dl.n; i++) {
+        const drive_snap *d = &dl.items[i];
+        const drive_fig *g = fig_of(d->id);
+        if ((!d->connected && !hit_here(d)) || (g ? g->built_in : on_windows_disk(d->root))) continue;
         wchar_t name[600], *root = widen(d->root), top[4] = L"";
         drive_name(d->label, d->location, name, 600);
         if (root && root[0] && root[1] == L':') swprintf(top, 4, L"%lc:\\", root[0]);
@@ -34744,6 +34751,7 @@ static void unplug_drives_ui(void)
         by_hand += went <= 0;
         n++;
     }
+    free(dl.items);
     if (n) log_append(T(L"The backup drives are to be unplugged now."));
     wadd(&t, L"\n%ls", T(L"Then clean this PC, and plug no backup drive into it before that. Once it is clean, press the button at the top "
                          L"of the window: BRODALF then checks the drives and restores your files."));
@@ -34763,7 +34771,7 @@ static int alarm_ui(const wchar_t *head, const wchar_t *what, int64_t root)
     TASKDIALOG_BUTTON b[3];
     int n = 0;
     swprintf(text, COUNT_OF(text), L"%ls\n\n%ls", what,
-             T(L"What did that may still run on this PC, and it encrypts every drive it finds. If it was not you, do this, in this order:\n\n"
+             T(L"If it was not you, ransomware may still run on this PC, and it encrypts every drive it finds. Do this, in this order:\n\n"
                L"1. Unplug every backup drive now.\n"
                L"2. Clean this PC.\n"
                L"3. Plug in one drive at a time: BRODALF checks it, and restores your files."));
@@ -37213,6 +37221,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         if (j->figs) {
             figures_free(g_figs);
             g_figs = j->figs;
+            ransom_look();
             j->figs = NULL;
             g_figs_gen++;
         }
@@ -37794,6 +37803,7 @@ static void close_database(void)
     later_notes_clear();
     figures_free(g_figs);
     g_figs = NULL;
+    memset(&g_ransom, 0, sizeof(g_ransom));
     g_figs_gen++;
     while (g_queue) {
         job *n = g_queue->next;

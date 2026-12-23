@@ -133,3 +133,12 @@ def lnames(app):
             print("   H:",[l.get_column(i)["text"] for i in range(nc)])
             for r in range(min(l.item_count(),12)): print("   ",[l.get_item(r,c).text() for c in range(nc)])
     sys.stdout.flush()
+
+def _close(self):
+    self.win.post_message(0x10); t=time.time()
+    try: self.p.wait(8); P("closed in",round(time.time()-t,1)); return
+    except Exception: pass
+    try: snap(self,"NOT-CLOSED",True)
+    except Exception as e: print(e)
+    self.p.kill(); self.p.wait()
+App.close=_close

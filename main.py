@@ -1,93 +1,105 @@
 from c1lib import *
-files(); DB=U/"Documents"/"family.brodalf"
-ORIG=tree(DOC)
+import dpi
+from pywinauto import mouse
+files()
+DB=U/"Documents"/"family.brodalf"
 cli("new",DB,DOC,PIC,quiet=True); cli("scan",DB,quiet=True)
-D={}
-for n,mb in(("Red",1700),("Blue",1400),("Green",1400)):
-    D[n]=Drive(n,mb=mb); cli("drive",DB,D[n].root,n,"--location","shelf "+n); cli("backup",DB,D[n].root)
-    if n!="Red": D[n].unplug()
+red=Drive("Red WD",mb=1500); cli("drive",DB,red.root,"Red WD","--location","Box 3, garage shelf"); cli("backup",DB,red.root,quiet=True)
 S={}
 def esc(a,n=4):
     for _ in range(n):
         if modal(a): a.keys("{ESC}"); time.sleep(.6)
+def click_tree(a,name):
+    from pywinauto import Application
+    t=a.win.descendants(class_name="SysTreeView32")[0]
+    r=t.rectangle()
+    def go(n):
+        if n.text().startswith(name): return n
+        for c in n.children():
+            x=go(c)
+            if x: return x
+    for root in t.roots():
+        n=go(root)
+        if n: n.ensure_visible(); c=n.client_rect(); mouse.click(coords=(r.left+c.left+15,r.top+(c.top+c.bottom)//2+2)); return
+KEY="Software\\BRODALF"
+def pref(lang=None,theme=None):
+    import winreg
+    k=winreg.CreateKey(winreg.HKEY_CURRENT_USER,KEY)
+    if lang: winreg.SetValueEx(k,"Language",0,winreg.REG_SZ,lang)
+    if theme is not None: winreg.SetValueEx(k,"Appearance",0,winreg.REG_DWORD,theme)
 @step
-def pull():
-    a=S['a']=App(DB,wait=6); idle(a); esc(a)
-    for i in range(300): mk(PIC/"Film"/f"clip{i:03d}.mov",1_500_000)
-    a.button("Scan now"); idle(a); snap(a,"pull-scanned"); esc(a)
-    a.keys("^2"); time.sleep(1); snap(a,"pull-next"); lnames(a)
-    P("buttons",[t for c,t in bt(a.win)])
-    [a.button(x) for x in [t for c,t in bt(a.win) if t.startswith("Back up to Red")][:1]]
-    time.sleep(1.2); snap(a,"pull-running"); D["Red"].unplug(); time.sleep(3); snap(a,"pull-pulled",True); esc(a); time.sleep(2); idle(a); snap(a,"pull-after"); print(log(a)[-2500:]); main(a)
-    D["Red"].plug(); time.sleep(6); snap(a,"pull-back",True); esc(a); print(cli("status",DB)[1][:0])
-    covered(PIC,D["Red"].root,"red pics after pull")
-    left=[p for p in Path(D["Red"].root).rglob("*.brodalf-tmp")]; P("tmp",left)
-    bs=[t for c,t in bt(a.win) if t.startswith("Back up to Red")]; 
-    if bs: a.button(bs[0])
-    idle(a); snap(a,"pull-finished",True); esc(a); covered(PIC,D["Red"].root,"red pics after 2nd"); P("tmp",[p for p in Path(D["Red"].root).rglob("*.brodalf-tmp")])
-a=S.get('a')
+def search():
+    a=S['a']=App(DB,wait=6); idle(a); esc(a); a.keys("^1^f"); a.keys("invoice 2023"); time.sleep(1.5); snap(a,"search")
+    click_tree(a,"Summer"); time.sleep(1.2); snap(a,"search-then-click-folder"); lnames(a)
+    a.keys("^f"); a.keys("{ESC}"); time.sleep(.5); snap(a,"search-esc")
 @step
-def full():
-    D["Small"]=Drive("Small",mb=680); time.sleep(6); snap(a,"full-in",True); ans(a,"Set it up"); snap(a,"full-name"); ans(a,"OK"); ans(a,"Back up now",wait=5,must=False); idle(a); snap(a,"full-done",True); print(log(a)[-2000:]); esc(a); snap(a,"full-done2"); main(a)
-    a.keys("^3"); time.sleep(1); snap(a,"full-local"); lnames(a); D["Small"].unplug(); time.sleep(4)
+def enc():
+    a=S['a']; a.keys("^5"); time.sleep(.6); a.button("Set a passphrase"); time.sleep(1); snap(a,"pass-dlg",True)
+    a.keys("short"); snap(a,"pass-short"); a.keys("{TAB}"); a.keys("x"); 
+    d=modal(a)[0]; es=[e for e in d.descendants(class_name="Edit") if e.is_visible()]
+    for e in es: e.set_edit_text("correct horse 9")
+    time.sleep(.5); snap(a,"pass-ok"); ans(a,"OK",must=False,wait=3) or ans(a,"Set"); time.sleep(2); snap(a,"pass-after",True); 
+    for b in("Save","Later","OK","Close"):
+        if modal(a) and ans(a,b,wait=1,must=False): break
+    time.sleep(1); snap(a,"pass-after2",True)
+    if modal(a) and any(isfile(d) for d in modal(a)): filedlg(a,U/"Documents"/"sheet.html"); snap(a,"sheet-after",True)
+    ans(a,"Keep the file",wait=6,must=False); time.sleep(1); esc(a); ps("Get-Process msedge,chrome,firefox -ErrorAction SilentlyContinue | Stop-Process -Force")
+    a.win.set_focus()
 @step
-def wiped():
-    D["Red"].unplug(); D["Blue"].plug(); L=D["Blue"].letters[0]; a.close()
-    ps(f"Format-Volume -DriveLetter {L} -FileSystem NTFS -NewFileSystemLabel 'NEUES' -Force -Confirm:$false"); D["Blue"].unplug()
-    S['a']=b=App(DB,wait=6); idle(b); esc(b); D["Blue"].plug(); time.sleep(7); snap(b,"wiped-in",True); esc(b); time.sleep(1); snap(b,"wiped-notnow"); main(b)
-    b.keys("^3"); time.sleep(1); snap(b,"wiped-local"); lnames(b)
-    if not ans(b,"Set it up again",wait=1,must=False):
-        try: b.button("Set it up again")
-        except Exception as e: print(e)
-    time.sleep(2); snap(b,"wiped-ask",True); ans(b,"Yes, it was wiped"); snap(b,"wiped-ask2",True); ans(b,"OK",wait=3,must=False); ans(b,"Back up now",wait=4,must=False); idle(b); snap(b,"wiped-done",True); esc(b); covered(DOC,D["Blue"].root,"blue after wipe"); snap(b,"wiped-done2")
+def encdrive():
+    a=S['a']; S['g']=g=Drive("Vault",mb=1400); time.sleep(6); snap(a,"vault-in"); ans(a,"Set it up"); snap(a,"vault-name",True)
+    ans(a,"Encrypt the files",wait=2,must=False); time.sleep(.5); ans(a,"Also hide",wait=2,must=False); snap(a,"vault-enc"); ans(a,"OK"); snap(a,"vault-next",True); ans(a,"Back up now",wait=5,must=False); idle(a); snap(a,"vault-done",True); print(log(a)[-2500:]); esc(a)
+    print("on vault:",[str(p.relative_to(g.root)) for p in list(Path(g.root).rglob("*"))[:14]])
+    main(a)
 @step
-def ransomdrive():
-    b=S['a']; D["Blue"].unplug(); D["Green"].plug(); b.close(); time.sleep(1)
-    n=0
-    for p in list((Path(D["Green"].root)/"BRODALF").rglob("*")):
-        if p.is_file() and p.suffix.lower() in(".docx",".pdf",".jpg",".mov"):
-            p.write_bytes(rnd.randbytes(p.stat().st_size+200)); p.rename(str(p)+".locked"); n+=1
-    P("encrypted on green",n); D["Green"].unplug(); D["Red"].plug()
-    S['a']=b=App(DB,wait=6); idle(b); esc(b); D["Green"].plug(); time.sleep(8); snap(b,"rdrive-in",True); esc(b); snap(b,"rdrive-in2"); main(b); b.keys("^3"); time.sleep(1); snap(b,"rdrive-local"); lnames(b)
-    D["Green"].unplug(); time.sleep(4); snap(b,"rdrive-out")
+def encfolder():
+    a=S['a']; a.keys("^1"); click_tree(a,"Taxes"); time.sleep(1); snap(a,"taxes"); a.button("Encrypt it"); time.sleep(1.2); snap(a,"taxes-ask",True); ans(a,"Encrypt",wait=2,must=False) or ans(a,"OK",must=False); time.sleep(1); snap(a,"taxes-after",True); esc(a); a.keys("^5"); time.sleep(1); snap(a,"enc-tab"); main(a)
+    mk(DOC/"Taxes"/"2025"/"new tax.pdf"); a.button("Scan now"); idle(a); esc(a); a.keys("^2"); time.sleep(1); snap(a,"enc-next"); lnames(a)
+    a.menu("Tools->Back up to every plugged-in drive"); idle(a); snap(a,"enc-backed",True); print(log(a)[-1800:]); esc(a); print([str(p) for p in Path(red.root).rglob("*") if "tax" in p.name.lower()])
 @step
-def ransompc():
-    b=S['a']; shift(3)
-    for p in list(DOC.rglob("*")):
-        if p.is_file(): d=p.read_bytes(); p.write_bytes(rnd.randbytes(len(d)+100)); p.rename(str(p)+".locked")
-    b.button("Scan now"); idle(b); snap(b,"rpc-scan",True); print(log(b)[-2500:]); 
-    S['dlg']=1
-    esc(b); snap(b,"rpc-scan2"); main(b)
-    b.button("Back up"); time.sleep(1); snap(b,"rpc-backupmenu"); b.keys("{ESC}"); 
-    b.keys("^2"); time.sleep(1); snap(b,"rpc-next"); bs=[t for c,t in bt(b.win) if t.startswith("Back up to")]; P(bs)
-    if bs: b.button(bs[0]); time.sleep(2); idle(b); snap(b,"rpc-backup-ask",True)
-    ans(b,"Show the changed",wait=3,must=False); time.sleep(1); snap(b,"rpc-changed",True); lnames(b) 
-    esc(b); b.keys("^6"); time.sleep(1); snap(b,"rpc-restoretab"); main(b)
-@step
-def ransomrestore():
-    b=S['a']; R=Path("C:/restored"); R.mkdir()
-    bs=[t for c,t in bt(b.win)]; P(bs)
-    for t in bs:
-        if "as they were" in t or t.startswith("Restore the changed"): b.button(t); break
-    else:
-        t=[t for t in bs if t.startswith("Restore everything")][0]; b.button(t)
-    time.sleep(1.5); snap(b,"rr-1",True)
-    for i in range(6):
-        ms=modal(b)
-        if not ms: idle(b)
-        if not modal(b): break
-        dump(b); snap(b,f"rr-step{i}")
-        if any(isfile(d) for d in ms): filedlg(b,R); idle(b); continue
+def reopen():
+    a=S['a']; a.close(); a=S['a']=App(DB,wait=6); snap(a,'reopened',True); idle(a); esc(a); R=Path("C:/r1"); R.mkdir()
+    red.unplug(); time.sleep(5); esc(a); snap(a,"only-vault"); a.keys("^6"); time.sleep(1); a.button("Restore everything"); time.sleep(1.5); snap(a,"vr-0",True)
+    for i in range(7):
+        idle(a); ms=modal(a)
+        if not ms: break
+        snap(a,f"vr-{i+1}",True)
+        if any(isfile(d) for d in ms): filedlg(a,R); continue
+        ed=[e for d in ms for e in d.descendants(class_name="Edit") if e.is_visible()]
+        if ed and i<6 and not S.get('w'): S['w']=1; ed[0].set_edit_text("wrong one here"); ans(a,"OK",wait=2,must=False); time.sleep(2); snap(a,"wrong-pass",True); ed[0].set_edit_text("correct horse 9"); ans(a,"OK",wait=2,must=False); continue
         for x in("Restore","Choose","Continue","OK","Yes"):
-            if ans(b,x,wait=1,must=False): break
-        else: esc(b,1)
-    snap(b,"rr-end",True); print(log(b)[-2500:]); got=tree(R); P("restored",len(got)); hs=set(got.values()); P("orig docs whose content came back",sum(h in hs for h in ORIG.values()),"of",len(ORIG),"names ok",sum(any(g.replace("\\","/").endswith(k.replace("\\","/")) for g in got) for k in list(ORIG)[:50]),"of 50"); print(list(got)[:5]); main(b)
+            if ans(a,x,wait=1,must=False): break
+        else: break
+    snap(a,"vr-end",True); print(log(a)[-2000:]); print(os.listdir(R)); got=tree(R); print(len(got)); 
+    if (R/"Work").exists(): cmp(tree(DOC),tree(R/"Work"),"docs restored from vault"); cmp(tree(PIC),tree(R/"Family"),"pics restored from vault")
+    esc(a); a.keys("^1"); time.sleep(.5)
 @step
-def lost():
-    b=S['a']; esc(b); b.keys("^3"); time.sleep(1); 
-    for l in b.win.descendants(class_name="SysListView32"):
-        if l.is_visible():
-            for r in range(l.item_count()):
-                if l.get_item(r,0).text().startswith("Green"): l.set_focus(); l.item(r).select(); l.item(r).click_input()
-    time.sleep(1); snap(b,"lost-sel"); b.button("More"); time.sleep(.7); snap(b,"lost-more"); b.keys("m"); time.sleep(1); snap(b,"lost-ask",True); esc(b); b.close()
-for d in D.values(): d.delete()
+def leftalone():
+    a=S['a']; esc(a); R=Path("C:/r1"); f=R/"Work"/"thesis.docx"
+    if f.exists(): f.write_bytes(b"mine now")
+    a.keys("^6"); time.sleep(.6); a.button("Restore everything"); time.sleep(1.2)
+    for i in range(6):
+        idle(a); ms=modal(a)
+        if not ms: break
+        if any(isfile(d) for d in ms): filedlg(a,R); continue
+        for x in("Restore","Choose","Continue","OK","Yes"):
+            if ans(a,x,wait=1,must=False): break
+        else: break
+    time.sleep(1); snap(a,"leftalone",True); esc(a); snap(a,"leftalone2"); lnames(a); print(f.read_bytes()[:20]); a.close()
+def tour(tag,ks):
+    ps('Get-Process brodalf -ErrorAction SilentlyContinue | Stop-Process -Force'); time.sleep(1)
+    a=App(DB,wait=6); idle(a); snap(a,tag+"-open"); esc(a)
+    for i in range(1,7): a.win.set_focus(); a.keys(f"^{i}"); time.sleep(.9); snap(a,f"{tag}-tab{i}")
+    for mi,k in ks:
+        try:
+            m=a.win.menu().items()[mi].sub_menu().items(); it=m[k]; P("menu",it.text()); a.win.post_message(0x111,it.item_id(),0); time.sleep(1.6); snap(a,f"{tag}-m{mi}-{k}"); esc(a)
+        except Exception as e: print(k,e)
+    return a
+red.plug()
+@step
+def de150():
+    P(dpi.set_scale(150)); time.sleep(3); pref("de",1); a=tour("de150",[(1,10),(1,11),(2,13),(2,21),(3,3)]); a.close()
+@step
+def en125():
+    P(dpi.set_scale(125)); time.sleep(3); pref("en",2); a=tour("en125d",[(1,11),(2,21),(2,13)]); P(dpi.set_scale(100)); time.sleep(3); snap(a,"live-125to100"); P(dpi.set_scale(150)); time.sleep(3); snap(a,"live-100to150"); a.close()
+red.delete(); S['g'].delete()

@@ -553,7 +553,8 @@ $ need
 60 of the 66 files your drives hold changed or were deleted since their last backup, so a
 backup stops for them until you look: see them with
   brodalf-cli changed <W>/my.brodalf
-If you did not make the change, put them back with
+If you did not make the change, unplug your backup drives now; once this PC is clean,
+put them back with
   brodalf-cli restore <W>/my.brodalf <folder to restore to> --changed
 If you did, back up with --accept-changes as below
 back up to it next:
@@ -5104,8 +5105,9 @@ to copy: 52 files (26 KB): 0 new to this drive, 52 changed since their copy here
 changed files go alongside their older copies, under .versions; nothing is overwritten
 free on the drive: <size>, of which BRODALF keeps free 512 MB (reserve_mb), and <size> for its own files there
 WARNING: 60 of the 66 files this drive holds have different contents now or are gone from
-their folder. That is what ransomware encrypting your files looks like. If you did not expect
-it, do not back up. Look at them with
+their folder. That is what ransomware encrypting your files looks like. If you did not do this,
+unplug your backup drives now, and plug one in only once this PC is clean. Do not back up; look
+at them with
   brodalf-cli changed <W>/my.brodalf "Blue"
 and put them back as they were before the change (only those files, from the drives that
 hold their earlier versions) with
@@ -5162,8 +5164,9 @@ to copy: 52 files (26 KB): 0 new to this drive, 52 changed since their copy here
 changed files go alongside their older copies, under .versions; nothing is overwritten
 free on the drive: <size>, of which BRODALF keeps free 512 MB (reserve_mb), and <size> for its own files there
 WARNING: 60 of the 66 files this drive holds have different contents now or are gone from
-their folder. That is what ransomware encrypting your files looks like. If you did not expect
-it, do not back up. Look at them with
+their folder. That is what ransomware encrypting your files looks like. If you did not do this,
+unplug your backup drives now, and plug one in only once this PC is clean. Do not back up; look
+at them with
   brodalf-cli changed <W>/my.brodalf "Red"
 and put them back as they were before the change (only those files, from the drives that
 hold their earlier versions) with
@@ -8980,7 +8983,8 @@ $ tree --json
 $ restore-plan
 [exit 2]
 8 files are gone from their folders since the last backup, in a change of many files at once: that is what
-ransomware encrypting files looks like. Your drives hold them. A restore of the folders as they are
+ransomware encrypting files looks like. If it was that, unplug your backup drives now, and restore
+only once this PC is clean. Your drives hold them. A restore of the folders as they are
 now leaves them out: get them back as they were with
   brodalf-cli restore <W>/my.brodalf <folder to restore to> --changed
 plug these in, in this order:

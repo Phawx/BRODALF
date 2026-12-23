@@ -4603,7 +4603,8 @@ static int status_left_out(void *ctx, const bd_source_info *s)
                s->name, s->path, db, sh_word(s->name));
     else if (left_replaced(s->source_id))
         printf("backup root %s (%s) is left out of backups: its files are gone, with others in their place, as\n"
-               "ransomware that renames files leaves it (need says how to restore it)\n", s->name, s->path);
+               "ransomware that renames files leaves it: if you did not do this, unplug your backup drives now (need says what\n"
+               "to do then)\n", s->name, s->path);
     else
         printf("backup root %s (%s) is left out of backups: %s (roots says more)\n", s->name, s->path,
                bd_root_out_text(why));
@@ -15081,7 +15082,8 @@ static int run(int argc, char **argv)
                            (long long)pw, pw == 1 ? "is in a folder" : "are in folders", pw == 1 ? "s" : "", pw == 1 ? "it" : "them");
                 if (mass) {
                     say_mass(m_held, m_changed, mass_on);
-                    printf("If you did not make the change, put them back with\n"
+                    printf("If you did not make the change, unplug your backup drives now; once this PC is clean,\n"
+                           "put them back with\n"
                            "  brodalf-cli restore %s <folder to restore to> --changed\n"
                            "If you did, back up with --accept-changes as below\n", CATT("<database>"));
                 }

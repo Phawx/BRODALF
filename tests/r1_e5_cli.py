@@ -93,7 +93,7 @@ for i in range(60):
     put(p("Pics", "p%02d.jpg" % i), os.urandom(200))
 run(None, "scan of an encrypted root", "scan", c, has=["60 files the database does not know are in", "ransomware encrypted the files"])
 run(None, "roots", "roots", c, has=["with others in their place: ransomware?"])
-o = run(2, "need", "need", c, has=["That can mean ransomware encrypted your files and renamed them", "restore this backup root from a drive"])
+o = run(2, "need", "need", c, has=["That can mean ransomware encrypted your files and renamed them", "unplug your backup drives now", "restore this backup root into another folder"])
 if o.find(" restore ") < 0 or o.find(" restore ") > o.find("--gone"):
     bad("need does not put the restore before --gone\n" + o)
 j = json.loads(run(None, "roots --json", "roots", c, "--json"))

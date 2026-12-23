@@ -1,0 +1,249 @@
+
+===== shadow
+$ brodalf-cli new C:/work/s.brodalf C:/Src2 Z:\Stuff
+will back up C:/Src2
+will back up Z:\Stuff
+created C:/work/s.brodalf (database d10f20e5-b334-4212-bcda-1e3b5b11a1fd)
+scan it next:  brodalf-cli scan C:/work/s.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:/work/s.brodalf Y:\ Ann
+set up Y:\ as "Ann"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/work/s.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli scan C:/work/s.brodalf
+  scanning C:\Src2
+  in use by another program, skipped: lockc.bin
+  scanning Z:\Stuff
+  in use by another program, skipped: lock1.bin
+scanned 3 files in 2 folders: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file is in use by another program and was skipped; close it and run this again, or run this as
+administrator with --shadow-copy to read it from a shadow copy of its drive:
+  C:/Src2/lockc.bin
+1 more file is in use by another program and was skipped; close it and run this again:
+  Z:\Stuff/lock1.bin
+[exit 2]
+
+$ brodalf-cli scan C:/work/s.brodalf --shadow-copy
+  scanning C:\Src2
+  in use by another program, skipped: lockc.bin
+  scanning Z:\Stuff
+  in use by another program, skipped: lock1.bin
+2 files are in use by another program: reading them from a shadow copy of their drive
+1 of them was copied from the shadow copy; reading that copy now
+brodalf: Windows cannot take a shadow copy of Z:, so files in use there are still not read
+  scanning C:\Src2
+  scanning Z:\Stuff
+  in use by another program, skipped: lock1.bin
+scanned 3 files in 2 folders: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file is in use by another program and was skipped; close it and run this again:
+  Z:\Stuff/lock1.bin
+[exit 2]
+
+$ brodalf-cli backup C:/work/s.brodalf Ann --shadow-copy --scan
+  scanning C:\Src2
+  scanning Z:\Stuff
+  in use by another program, skipped: lock1.bin
+1 file is in use by another program: reading it from a shadow copy of its drive
+brodalf: no shadow copy: Windows cannot take a shadow copy of Z:
+scanned 3 files in 2 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file is in use by another program and was skipped; close it and run this again:
+  Z:\Stuff/lock1.bin
+
+  in use by another program, skipped: C:\Src2\lockc.bin
+1 file is in use by another program: reading it from a shadow copy of its drive
+1 of them was copied from the shadow copy; reading that copy now
+brodalf: Windows cannot take a shadow copy of Z:, so files in use there are still not read
+  scanning C:\Src2
+  scanning Z:\Stuff
+  in use by another program, skipped: lock1.bin
+backup: 2 copied (8.8 KB), 0 already there, 0 failed
+1 file is never backed up: the scan could not read it (in use, or no permission); at-risk lists it
+  Stuff/lock1.bin
+the full copies now:
+backup 1: [++++++..............]  33%  2 of 3 files, 8.8 KB of 26 KB, on "Ann"; 2 written, not read back yet
+backup 2: [....................]   0%  0 of 3 files, 0 bytes of 26 KB
+  # read back from the drive, + written but not read back yet: verify C:/work/s.brodalf "Ann" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 2]
+
+$ brodalf-cli need C:/work/s.brodalf
+3 of 3 files (26 KB) have fewer than 2 copies in 2 places
+1 file is never backed up: the scan could not read it (in use, or no permission); at-risk lists it
+  Stuff/lock1.bin
+none of your drives can help: set up another drive, on another disk than your files (your goal
+is 2 copies of every file, each on a separate disk, but only 1 of your drives counts: 1 drive more)
+  brodalf-cli drive C:/work/s.brodalf <drive folder> <name>
+(brodalf-cli drives C:/work/s.brodalf says why a drive does not count)
+which files: brodalf-cli at-risk C:/work/s.brodalf
+[exit 2]
+
+$ brodalf-cli scan C:/work/s.brodalf
+  scanning C:\Src2
+  scanning Z:\Stuff
+  in use by another program, skipped: lock1.bin
+scanned 3 files in 2 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file is in use by another program and was skipped; close it and run this again:
+  Z:\Stuff/lock1.bin
+[exit 2]
+
+$ brodalf-cli backup C:/work/s.brodalf Ann --scan
+  scanning C:\Src2
+  scanning Z:\Stuff
+scanned 3 files in 2 folders: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 1 copied (18 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  3 of 3 files, 26 KB of 26 KB, on "Ann"; 3 written, not read back yet
+backup 2: [....................]   0%  0 of 3 files, 0 bytes of 26 KB
+  # read back from the drive, + written but not read back yet: verify C:/work/s.brodalf "Ann" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+
+===== old_dates
+$ brodalf-cli new C:/work/o.brodalf C:/Src3
+will back up C:/Src3
+created C:/work/o.brodalf (database 1ee8dd47-1a40-4d94-82ce-33d26362f4bd)
+scan it next:  brodalf-cli scan C:/work/o.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:/work/o.brodalf X:\ Old
+set up X:\ as "Old"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/work/o.brodalf X:\ write
+[exit 0]
+
+$ brodalf-cli backup C:/work/o.brodalf Old --scan
+  scanning C:\Src3
+scanned 2 files in 1 folder: 2 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 2 copied (6 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  2 of 2 files, 6 bytes of 6 bytes, on "Old"; 2 written, not read back yet
+backup 2: [....................]   0%  0 of 2 files, 0 bytes of 6 bytes
+  # read back from the drive, + written but not read back yet: verify C:/work/o.brodalf "Old" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli scan C:/work/o.brodalf
+  scanning C:\Src3
+scanned 2 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli check C:/work/o.brodalf Old
+check: 2 copies: 2 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli restore C:/work/o.brodalf C:/r3
+"Old" is plugged in at X:\
+restoring into C:/r3 (the files go straight in, in their folders)
+restore: 2 restored (6 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+
+FullName                                                                             LastWriteTime        
+--------                                                                             -------------        
+C:\Src3\a.txt                                                                        6/2/1601 12:00:00 AM 
+C:\Src3\b.txt                                                                        12/23/2026 4:57:01 PM
+C:\r3\a.txt                                                                          9/21/1677 12:12:43 AM
+C:\r3\b.txt                                                                          12/23/2026 4:57:01 PM
+X:\BRODALF\brodalf-0.27.0.exe                                                        12/23/2026 4:57:01 PM
+X:\BRODALF\brodalf-cli-0.27.0.exe                                                    12/23/2026 4:57:01 PM
+X:\BRODALF\READ ME.txt                                                               12/23/2026 4:57:01 PM
+X:\BRODALF\1ee8dd47-1a40-4d94-82ce-33d26362f4bd\BRODALF.media                        12/23/2026 4:57:01 PM
+X:\BRODALF\1ee8dd47-1a40-4d94-82ce-33d26362f4bd\catalog-r00000003-76931cd6.brodalf   12/23/2026 4:57:01 PM
+X:\BRODALF\1ee8dd47-1a40-4d94-82ce-33d26362f4bd\catalog-r00000005-76931cd6.brodalf   12/23/2026 4:57:01 PM
+X:\BRODALF\1ee8dd47-1a40-4d94-82ce-33d26362f4bd\checksums-r00000003-76931cd6.txt     12/23/2026 4:57:01 PM
+X:\BRODALF\1ee8dd47-1a40-4d94-82ce-33d26362f4bd\checksums-r00000005-76931cd6.txt     12/23/2026 4:57:01 PM
+X:\BRODALF\1ee8dd47-1a40-4d94-82ce-33d26362f4bd\newest-copies-r00000003-76931cd6.txt 12/23/2026 4:57:01 PM
+X:\BRODALF\1ee8dd47-1a40-4d94-82ce-33d26362f4bd\newest-copies-r00000005-76931cd6.txt 12/23/2026 4:57:01 PM
+X:\BRODALF\1ee8dd47-1a40-4d94-82ce-33d26362f4bd\Src3\a.txt                           9/21/1677 12:12:43 AM
+X:\BRODALF\1ee8dd47-1a40-4d94-82ce-33d26362f4bd\Src3\b.txt                           12/23/2026 4:57:01 PM
+
+
+
+
+$ brodalf-cli backup C:/work/o.brodalf Old
+backup: nothing new since the scan of 2026-12-23 16:57; to include later changes, run
+  brodalf-cli scan C:/work/o.brodalf
+first, or back up with --scan
+the full copies now:
+backup 1: [####################] 100%  2 of 2 files, 6 bytes of 6 bytes, on "Old"
+backup 2: [....................]   0%  0 of 2 files, 0 bytes of 6 bytes
+[exit 0]
+
+
+===== pack
+$ brodalf-cli new C:/work/p.brodalf D:/Src5
+will back up D:/Src5
+created C:/work/p.brodalf (database d7690812-0562-4da3-9005-64678eb8d28a)
+scan it next:  brodalf-cli scan C:/work/p.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:/work/p.brodalf W:\ Packed
+set up W:\ as "Packed"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/work/p.brodalf W:\ write
+[exit 0]
+
+$ brodalf-cli compress C:/work/p.brodalf Packed on
+  compressed: 3 files, 3 changed, 0 could not be
+compression on: 3 files, 3 changed, 0 could not be; 11 KB of copies take 9.8 KB on the drive
+copies made from now on are compressed too
+[exit 0]
+
+   free MB 3116.58496
+$ brodalf-cli backup C:/work/p.brodalf Packed --scan
+  scanning D:\Src5
+scanned 3307 files in 34 folders: 3307 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+  the drive has no room for some of the files: they wait for another drive
+backup: 3306 copied (2.2 GB), 0 already there, 0 failed
+1 file (400 MB) did not fit: this drive has no room for it, so it waits for another drive
+the full copies now:
+backup 1: [+++++++++++++++++...]  85%  3306 of 3307 files, 2.2 GB of 2.6 GB, on "Packed"; 3306 written, not read back yet
+backup 2: [....................]   0%  0 of 3307 files, 0 bytes of 2.6 GB
+  # read back from the drive, + written but not read back yet: verify C:/work/p.brodalf "Packed" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 2]
+
+took 28.40073800086975
+   free MB 948.9408
+2800 are compressed and 551 are not compressed.
+2,387,786,125 total bytes of data are stored in 2,171,867,533 bytes.
+The compression ratio is 1.1 to 1.
+
+
+$ brodalf-cli check C:/work/p.brodalf Packed
+check: 3306 copies: 3306 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+   free MB 949.858304
+$ brodalf-cli restore C:/work/p.brodalf D:/r5
+"Packed" is plugged in at W:\
+restoring into D:/r5 (the files go straight in, in their folders)
+  D:\r5\photo5.jpg was never backed up, so it was not restored
+restore: 3306 restored (2.2 GB), 0 already there, 0 on drives that are not connected, 1 never backed up, 0 failed
+[exit 2]
+
+fc: 
+	    New File  		 400.0 m	D:\Src5\photo5.jpg
+
+------------------------------------------------------------------------------
+
+               Total    Copied   Skipped  Mismatch    FAILED    Extras
+    Dirs :        34         0        34         0         0         0
+   Files :      3307         1      3306         0         0         0
+   Bytes :   2.604 g  400.00 m   2.213 g         0         0         0
+   Times :   0:00:00   0:00:00                       0:00:00   0:00:00
+   Ended : Wednesday, December 23, 2026 4:58:10 PM
+
+
+$ brodalf-cli compress C:/work/p.brodalf Packed off
+brodalf: "Packed" was unplugged or stopped answering: what was changed until then stays, and the next check reads it
+[exit 4]
+
+(4, 'brodalf: "Packed" was unplugged or stopped answering: what was changed until then stays, and the next check reads it\r\n')

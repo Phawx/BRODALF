@@ -1,0 +1,23 @@
++ read -r kind what
++ what=wip-m5
++ mkdir -p app
++ '[' branch = release ']'
++ '[' branch = branch ']'
++ git clone -q --depth 1 -b wip-m5 https://github.com/Phawx/BRODALF src-app
++ cmake -S src-app -B b -DCMAKE_BUILD_TYPE=Release -DBRODALF_BUILD_TESTS=OFF
+CMake Warning (unused-cli):
+  Manually-specified variables were not used by the project:
+
+    CMAKE_BUILD_TYPE
+
+
++ cmake --build b --config Release --parallel --target brodalf brodalf-cli
++ grep -iE 'error|warning C4[0-9]*:'
++ head -40
++ true
++ cp b/Release/brodalf-cli.exe b/Release/brodalf.exe app/
++ find app
+app
+app/brodalf-cli.exe
+app/brodalf.exe
++ sleep 1

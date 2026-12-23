@@ -28,6 +28,7 @@
  * commit with files left to do, so no writer can forget. bd_audit works
  * all of it out from the tables again (pass.c), and compares. */
 #include "internal.h"
+#include "known.h"
 
 #include <stddef.h>
 #include <stdlib.h>
@@ -55,6 +56,7 @@ struct bd_dirty {
     size_t n_kinds, cap_kinds;
     size_t *by_key, n_by_key, *by_id, n_by_id; /* kinds' index + 1 */
     int have_kinds;
+    int counted;            /* files counted by bd_kind_fresh and not written yet */
     int64_t next_kind;
     size_t last; /* the kind of the file before: files come in runs */
     sqlite3_stmt *read, *set;
@@ -86,7 +88,7 @@ static void kinds_forget(struct bd_dirty *d)
         free(d->kinds[i].older);
     }
     d->n_kinds = d->last = 0;
-    d->have_kinds = 0;
+    d->have_kinds = d->counted = 0;
     if (d->by_key) memset(d->by_key, 0, d->n_by_key * sizeof(*d->by_key));
     if (d->by_id) memset(d->by_id, 0, d->n_by_id * sizeof(*d->by_id));
 }
@@ -198,9 +200,10 @@ static void on_rollback(void *ctx)
 int bd_dirty_left(const bd_catalog *cat)
 {
     const struct bd_dirty *d = cat->dirty;
-    if (!d || !d->n) return 0;
+    if (!d || (!d->n && !d->counted)) return 0;
     /* A writer that did not end in bd_commit: a mistake in BRODALF. */
-    fprintf(stderr, "BRODALF: %lld file(s) changed, but not through bd_commit (file %lld): not saved\n", (long long)d->n, (long long)d->v[0].id);
+    fprintf(stderr, "BRODALF: %lld file(s) changed, but not through bd_commit (file %lld): not saved\n", (long long)(d->n ? d->n : 1),
+            (long long)(d->n ? d->v[0].id : 0));
     if (bd_audit_on()) abort();
     return 1;
 }
@@ -209,7 +212,8 @@ int bd_dirty_left(const bd_catalog *cat)
 #define WAS(r) "SELECT bd_dirty(" r ".id, COALESCE(" r ".kind,0), " r ".size, " NOW(r) ")"
 #define OF_VERSION(r) "SELECT bd_dirty((SELECT node_id FROM main.versions WHERE id=" r ".version_id))"
 static const char TRIGGERS[] =
-    "CREATE TEMP TRIGGER facts_file_new AFTER INSERT ON main.nodes WHEN NEW.is_dir=0"
+    /* With a kind: counted already (bd_kind_fresh). */
+    "CREATE TEMP TRIGGER facts_file_new AFTER INSERT ON main.nodes WHEN NEW.is_dir=0 AND NEW.kind IS NULL"
     " BEGIN SELECT bd_dirty(NEW.id, 0, 0, 0); END;"
     "CREATE TEMP TRIGGER facts_file BEFORE UPDATE OF source_id, is_dir, deleted, left_out, deleted_ack, unread, unread_size, cloud,"
     "  current_version_id, size ON main.nodes WHEN OLD.is_dir=0"
@@ -238,7 +242,7 @@ int bd_dirty_begin(bd_catalog *cat)
     if (sqlite3_create_function_v2(cat->db, "bd_dirty", 1, SQLITE_UTF8, cat, dirty_fn, NULL, NULL, NULL) != SQLITE_OK ||
         sqlite3_create_function_v2(cat->db, "bd_dirty", 4, SQLITE_UTF8, cat, dirty_fn, NULL, NULL, NULL) != SQLITE_OK ||
         sqlite3_create_function_v2(cat->db, "bd_wrote", 1, SQLITE_UTF8, cat, wrote_fn, NULL, NULL, NULL) != SQLITE_OK ||
-        bd_facts_functions(cat) != 0)
+        bd_facts_functions(cat) != 0 || bd_known_function(cat) != 0)
         return -1;
     sqlite3_rollback_hook(cat->db, on_rollback, cat);
     return bd_exec(cat, TRIGGERS);
@@ -473,7 +477,7 @@ static kind_row *kind_of(struct bd_dirty *d, int64_t source_id, int situation, c
 static int settle(bd_catalog *cat)
 {
     struct bd_dirty *d = cat->dirty;
-    if (!d || !d->n || d->settling) return 0;
+    if (!d || (!d->n && !d->counted) || d->settling) return 0;
     if (kinds_read(cat, d) != 0) return -1;
     if (!d->read &&
         sqlite3_prepare_v3(cat->db, "SELECT n.is_dir, n.source_id, n.deleted, n.left_out, n.deleted_ack, n.unread, n.cloud,"
@@ -612,11 +616,27 @@ static int settle(bd_catalog *cat)
     sqlite3_finalize(set);
     sqlite3_finalize(drop);
     d->settling = 0;
+    d->counted = 0;
     if (rc == 0) dirty_clear(d);
     /* A kind no file is of any more is gone; its number is not used again
      * while this catalog is open. */
     if (dropped || rc != 0) kinds_forget(d);
     return rc;
+}
+
+int64_t bd_kind_fresh(bd_catalog *cat, int64_t source_id, int64_t size)
+{
+    struct bd_dirty *d = cat->dirty;
+    if (!d || d->in_savepoint) return 0;
+    if (kinds_read(cat, d) != 0) return -1;
+    kind_row *r = kind_of(d, source_id, 0, "", "");
+    if (!r) return -1;
+    r->files++;
+    r->bytes += size;
+    r->now += size;
+    r->changed = 1;
+    d->counted = 1;
+    return r->id;
 }
 
 /* The kinds as of now, also inside a transaction (but not inside a

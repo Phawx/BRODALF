@@ -1,0 +1,10 @@
+
+== exfat r2_rS_copy exit 0
+ok: 8440 lines the same in 4 worlds
+== fat32 r2_rS_copy exit 0
+ok: 8451 lines the same in 4 worlds
+== ntfs r2_rS_copy exit 0
+ok: 8429 lines the same in 4 worlds
+== ntfs test_core exit 0
+working in X:/tmp/brodalf-test-bf2b8bb8
+all core checks passed

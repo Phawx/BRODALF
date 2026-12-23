@@ -1040,6 +1040,7 @@ static void test_kill_then_cut(int enc, int rounds)
         CHECK(is >= first, "%s", rep.text);
         while (g_ops > k) free(g_op[--g_ops].data);
         g_commits = is + 1;
+        if (g_acked[is] > k) g_acked[is] = -1; /* it never returned */
         g_recording = 1;
         for (int s = 0; s < 2; s++) {
             CHECK(bd_pf_open(p, enc ? g_key : NULL, 0, &pf, &rep) == 0, "%s", rep.text);

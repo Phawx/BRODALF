@@ -2507,7 +2507,11 @@ static int dest_temp_waiting(const void *ctx, const char *path)
         const char *a = name, *b = last_name(t);
         while (*a && *b && (unsigned char)(*a | *b) < 0x80 && tolower((unsigned char)*a) == tolower((unsigned char)*b)) a++, b++;
         if ((unsigned char)(*a | *b) < 0x80 && *a != *b) continue;
-        found = bd_same_file(path, t) != 0;
+        int same = bd_same_file(path, t);
+        /* One its writer has not made yet is not the file at path. */
+        bd_stat_t st;
+        if (same < 0) same = bd_stat_ex(t, &st) == 1 ? 0 : bd_same_file(path, t);
+        found = same != 0;
     }
     return found;
 }

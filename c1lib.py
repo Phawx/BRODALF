@@ -52,7 +52,7 @@ def idle(app,t=120,quiet=2.0):
     end=time.time()+t; q=None
     time.sleep(.7)
     while time.time()<end:
-        try: st=[c for c in app.win.descendants(class_name="Button") if c.is_visible() and c.window_text().replace("&","") in("Stop","Stopp","Stoppen","Anhalten")and c.is_enabled()]
+        try: st=[c for c in app.win.descendants(class_name="Button") if c.is_visible() and c.window_text().replace("&","") in("Stop","Parar","Detener","Stopp","Stoppen","Anhalten")and c.is_enabled()]
         except Exception: st=[1]
         if st: q=None
         else:

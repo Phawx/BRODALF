@@ -11,10 +11,14 @@ class Watch:
             if d>.25: s.w.append((round(t-T0,1),round(d,2)))
             time.sleep(.03)
     def end(s,msg): s.on=False; s.t.join(9); P("WATCH",msg,"longest",max([d for _,d in s.w] or [0]),s.w)
+def fresh_all():
+    for p in(DOC,PIC): shutil.rmtree(p,ignore_errors=True)
+    for p in (U/"Documents").glob("family*"): p.unlink()
+    shutil.rmtree(U/"AppData"/"Local"/"BRODALF",ignore_errors=True); ps("Remove-Item -Recurse HKCU:\\Software\\BRODALF -ErrorAction SilentlyContinue"); setlang(LANG) if LANG else 0
 def recover(a_tag, answers, dests):
     a=App(None,wait=4)
     if modal(a): a.keys("{ESC}")
-    it=[x for x in a.win.menu().items()[0].sub_menu().items() if "ecover" in x.text()][0]; a.win.post_message(0x111,it.item_id(),0); time.sleep(3)
+    it=[x for x in a.win.menu().items()[0].sub_menu().items() if any(y in x.text().replace("&","") for y in ("ecover the database","zurückholen","ecuperar la base"))][0]; a.win.post_message(0x111,it.item_id(),0); time.sleep(3)
     for i in range(14):
         idle(a,quiet=3); ms=modal(a)
         if not ms: break
@@ -35,42 +39,46 @@ def newpc_other():
     fresh_all(); Path("C:/Restored").mkdir()
     a=recover("other",["Recover it","Recover","Restore it from","Into another folder","Back it up from here","OK"],["C:\\Restored","C:\\Restored"]); print(os.listdir("C:/Restored")); cmp(OLD,tree("C:/Restored/Work"),"Work own folder"); cmp(OLDP,tree("C:/Restored/Family"),"Family own folder"); a.close()
     for d in S['D'].values(): d.delete()
-def fresh_all():
-    for p in(DOC,PIC): shutil.rmtree(p,ignore_errors=True)
-    for p in (U/"Documents").glob("family*"): p.unlink()
-    shutil.rmtree(U/"AppData"/"Local"/"BRODALF",ignore_errors=True); ps("Remove-Item -Recurse HKCU:\\Software\\BRODALF -ErrorAction SilentlyContinue")
+
+
+def lang_run(l):
+    import common; common.LANG=l; common.setlang(l)
+    fresh(); D=setup("Red","Blue"); D["Blue"].unplug(); lock(DOC); a=App(DB,wait=6); snap(a,l+"-pc-start",True); press(a,"Unplug"); show(a,l+"-pc-unplugged"); esc(a); D["Red"].unplug(); time.sleep(4); show(a,l+"-pc-out"); big(a); snap(a,l+"-clean-ask",True); press(a,"This PC is clean"); show(a,l+"-pc-clean")
+    D["Red"].plug(); time.sleep(6); show(a,l+"-red-in"); esc(a); big(a); snap(a,l+"-place",True); press(a,"Into a new folder"); time.sleep(1); show(a,l+"-restored"); press(a,"Restore",wait=2,must=False); show(a,l+"-restored2"); press(a,"Back it up from here",wait=4,must=False); show(a,l+"-end"); esc(a); a.close()
+    for d in D.values(): d.delete()
+    fresh(); D=setup("Red"); lock(DOC,rename=False); a=App(DB,wait=6); show(a,l+"-mass"); esc(a); big(a); snap(a,l+"-review",True); esc(a); a.close(); D["Red"].delete()
+    fresh(); D=setup("Red","Blue"); lock(Path(D["Blue"].root)/"BRODALF"); a=App(DB,wait=6); show(a,l+"-hit"); esc(a); a.close()
+    for d in D.values(): d.delete()
+    fresh(); D=setup("Red"); fresh_all(); a=recover(l+"-home",["Recover it","Recover","Restore it from","Back where it was","OK"],[]); a.close(); D["Red"].delete()
+    fresh(); D=setup("Red"); shutil.rmtree(DOC); a=App(DB,wait=6); show(a,l+"-missing"); big(a); snap(a,l+"-missing-ask",True); esc(a); a.close(); D["Red"].delete()
 @step
-def names():
-    fresh(); D=S['D']=setup("Red","Blue","Green",mb=700); a=S['a']=App(DB,wait=6); idle(a); esc(a); click_tree(a,"2024"); snap(a,"names"); 
-    e=[c for c in a.win.descendants(class_name="Edit") if c.control_id()==114][0]; e.click_input(); a.keys("invoice 2023"); time.sleep(1.5); snap(a,"search"); a.keys("{TAB}"); f=ctypes.windll.user32.GetForegroundWindow(); 
-    import win32process
-    ti=win32gui.GetForegroundWindow(); P("focus after tab:",a.win.get_focus().class_name(),a.win.get_focus().control_id())
-    click_tree(a,"2025"); time.sleep(.5); snap(a,"search-click"); l=flist(a); P("rows",l.item_count(),[l.get_item(i,0).text() for i in range(3)],"search box",repr(e.window_text()))
-    e.click_input(); a.keys("invoice 2023"); time.sleep(1.2); click_tree(a,"2025"); time.sleep(.5); snap(a,"search-click-same"); P("search box",repr(e.window_text()))
-    l=flist(a); l.set_focus(); a.keys("{HOME}{DOWN 3}"); snap(a,"list-keys"); a.keys("rech"); time.sleep(.5); P("typed rech:",[l.get_item(i,0).text() for i in range(l.item_count()) if l.get_item(i,0).is_selected()] if hasattr(l.get_item(0,0),"is_selected") else l.get_selected_count()); snap(a,"list-typed")
-@step
-def deleted():
-    a=S['a']; esc(a); keep=tree(DOC/"2023"); shutil.rmtree(DOC/"2023"/"Rechnungen & Belege"); a.button("Scan now"); show(a,"del-scan"); esc(a)
-    it=[x for x in a.win.menu().items()[1].sub_menu().items() if "Deleted" in x.text().replace("&","")][0]; a.win.post_message(0x111,it.item_id(),0); time.sleep(1.5); snap(a,"del-list",True)
-    d=modal(a)[0]; l=[x for x in d.descendants(class_name="SysListView32")][0]; l.set_focus(); a.keys("^a"); time.sleep(.5); P("selected with Ctrl+A",l.get_selected_count(),"of",l.item_count()); snap(a,"del-ctrla",True); press(a,"Restore selected"); time.sleep(1); snap(a,"del-where",True); esc(a)
-    a.win.post_message(0x111,it.item_id(),0); time.sleep(1.5); press(a,"Restore all"); time.sleep(1); snap(a,"del-all-where",True); press(a,"Put them back"); show(a,"del-end"); cmp(keep,tree(DOC/"2023"),"2023 after restore all")
-@step
-def full():
-    a=S['a']; esc(a); D=S['D']; D["Blue"].unplug(); D["Green"].unplug(); D["Red"].unplug(); time.sleep(4); a.close()
-    for i in range(300): mk(PIC/"Film"/f"clip{i:03d}.mov",1_500_000)
-    D["Big"]=Drive("Big",mb=1800); cli("scan",DB,quiet=True); cli("drive",DB,D["Big"].root,"Big",quiet=True); cli("backup",DB,D["Big"].root); D["Big2"]=Drive("Big2",mb=1800); cli("drive",DB,D["Big2"].root,"Big2",quiet=True); D["Big2"].unplug(); D["Big"].unplug()
-    D["Red"].plug(); cli("backup",DB,D["Red"].root); a=S['a']=App(DB,wait=6); show(a,"full")
-    D["Red"].unplug(); D["Big2"].plug(); time.sleep(5); esc(a); a.close(); cli("backup",DB,D["Big2"].root); mk(DOC/"one new file.docx"); cli("scan",DB,quiet=True); cli("backup",DB,D["Big2"].root)
-    a=App(DB,wait=6); show(a,"one-short"); a.close()
+def hitstart():
+    fresh(); D=setup("Red","Blue"); lock(Path(D["Blue"].root)/"BRODALF"); a=App(DB,wait=6); show(a,"hs-start"); esc(a); a.button("Check drive"); time.sleep(1); snap(a,"hs-check-gated",True); esc(a)
+    for d in D.values(): d.unplug()
+    time.sleep(4); esc(a); show(a,"hs-out"); big(a); press(a,"This PC is clean"); show(a,"hs-clean-away"); D["Red"].plug(); time.sleep(6); show(a,"hs-red-in"); esc(a); show(a,"hs-red-in2"); a.close()
     for d in D.values(): d.delete()
 @step
-def bigfolder():
-    B=Path("C:/BigHome"); 
-    for i in range(50000):
-        if i==0: (B/"onefolder").mkdir(parents=True); (B/"tree").mkdir()
-        (B/"onefolder"/f"IMG_{i:05d}.jpg").write_bytes(b"%d"%i*50)
-    fresh_all(); db=Path("C:/big.brodalf"); cli("new",db,B); cli("scan",db); R=Drive("Red",mb=3000); cli("drive",db,R.root,"Red",quiet=True)
-    a=App(db,wait=5); idle(a); esc(a); w=Watch(a); click_tree(a,"onefolder"); time.sleep(3); w.end("open folder of 50000"); snap(a,"big")
-    w=Watch(a); big(a); idle(a,t=500,quiet=4); w.end("backup with it open"); snap(a,"big-backed"); esc(a)
-    w=Watch(a); R.unplug(); time.sleep(6); w.end("drive unplugged"); w=Watch(a); R.plug(); time.sleep(8); w.end("plugged"); w=Watch(a); l=flist(a); h=l.get_header_control() if hasattr(l,"get_header_control") else None
-    a.button("Scan now"); time.sleep(5); w.end("scan"); snap(a,"big-end"); a.close(); R.delete()
+def hitcheck():
+    """replaced under its nose: the check itself finds it"""
+    fresh(); D=setup("Red","Blue"); a=App(DB,wait=6); idle(a); esc(a); lock(Path(D["Blue"].root)/"BRODALF",rename=False); a.button("Check drive"); time.sleep(1); snap(a,"hc-menu"); a.keys("{DOWN}{ENTER}"); time.sleep(1.5); snap(a,"hc-ask",True); a.keys("{ENTER}"); show(a,"hc-done"); esc(a); show(a,"hc-done2"); print(log(a)[-1500:]); a.close()
+    for d in D.values(): d.delete()
+@step
+def tworoots():
+    fresh(); D=setup("Red"); (DOC.parent/"Elsewhere").mkdir(exist_ok=True); shutil.rmtree(DOC); shutil.rmtree(PIC); a=App(DB,wait=6); show(a,"two-start"); big(a); time.sleep(1); snap(a,"two-pressed",True); esc(a); a.close(); D["Red"].delete()
+@step
+def unfinished():
+    fresh(); OLD=tree(DOC); cli("new",DB,DOC,quiet=True); cli("scan",DB,quiet=True); A=Drive("Part1",mb=1500); cli("drive",DB,A.root,"Part1",quiet=True); cli("backup",DB,A.root,quiet=True)
+    for i in range(40): mk(DOC/"New"/f"later{i}.txt",3000)
+    OLD=tree(DOC); cli("scan",DB,quiet=True); A.unplug(); B=Drive("Part2",mb=1500); cli("drive",DB,B.root,"Part2",quiet=True); cli("backup",DB,B.root,quiet=True)
+    # the old files of Part2 are lost to a wiped folder: so that both drives are needed
+    n=0
+    for p in list((Path(B.root)/"BRODALF").rglob("*")):
+        if p.is_file() and not p.name.startswith("later") and ".brodalf" not in p.name and p.suffix in(".docx",".pdf",".jpg",".xlsx"): p.unlink(); n+=1
+    cli("verify",DB,"Part2",quiet=True); P("lost on Part2",n); shutil.rmtree(DOC)
+    a=App(DB,wait=6); show(a,"un-start"); big(a); time.sleep(1); snap(a,"un-where",True); press(a,"Restore"); time.sleep(1); snap(a,"un-place",True); press(a,"Back where",wait=4,must=False); show(a,"un-first"); esc(a); show(a,"un-first2"); a.button("Scan now"); show(a,"un-scanned"); esc(a)
+    A.plug(); time.sleep(6); esc(a); show(a,"un-both"); big(a); time.sleep(1); snap(a,"un-continue",True); press(a,"Continue",wait=4,must=False); show(a,"un-end"); esc(a); show(a,"un-end2"); cmp(OLD,tree(DOC),"after continue"); print(log(a)[-3000:]); a.close(); A.delete(); B.delete()
+@step
+def german():
+    lang_run("de")
+@step
+def spanish(): lang_run("es")

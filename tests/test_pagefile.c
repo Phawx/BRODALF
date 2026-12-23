@@ -11,7 +11,8 @@
  *
  *   test_pagefile                 all tests, in a folder of its own
  *   test_pagefile -n PART         one part (names below)
- *   BRODALF_PAGEFILE_STEP=1       at every write, not every fifth; _SEED=N other mixes
+ *   BRODALF_PAGEFILE_STEP=1       at every write, not every fifth; _SEED=N other mixes;
+ *   _DIR=PATH where (else the temp folder)
  *   test_pagefile bench DIR [MB]  times (not a test)
  *   test_pagefile try PATH ro|rw  opens PATH: exit code is bd_pf_open's */
 #include "blake3.h"
@@ -1532,7 +1533,8 @@ int main(int argc, char **argv)
     if (seed) g_rnd ^= (uint64_t)strtoull(seed, NULL, 10) * 0x9e3779b97f4a7c15ull;
     int step = steps ? atoi(steps) : 5; /* of the calls and writes, every one with 1 */
     char tmp[900];
-    bd_temp_dir(tmp, sizeof(tmp));
+    if (getenv("BRODALF_PAGEFILE_DIR")) snprintf(tmp, sizeof(tmp), "%s", getenv("BRODALF_PAGEFILE_DIR"));
+    else bd_temp_dir(tmp, sizeof(tmp));
     uint32_t own = 0;
     bd_random_bytes(&own, sizeof(own));
     snprintf(g_dir, sizeof(g_dir), "%s%cbrodalf-pagefile-%08x", tmp, BD_SEP, own);

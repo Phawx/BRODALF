@@ -784,6 +784,8 @@ if(BRODALF_BUILD_TESTS)
             # The window app's side of the fix check of 0.26.0 (4, 20, W5).
             add_test(NAME gui_text_026k
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_026k.py ${CMAKE_CURRENT_SOURCE_DIR})
+            add_test(NAME gui_text_r2_g2
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_r2_g2.py ${CMAKE_CURRENT_SOURCE_DIR})
             # The window app's side of group P of the 0.24.0 fix check.
             add_test(NAME gui_text_024p
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_024p.py ${CMAKE_CURRENT_SOURCE_DIR})

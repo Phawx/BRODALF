@@ -1,0 +1,1038 @@
+$ brodalf-cli new C:\Users\Public\Family.brodalf C:\Users\Public\Home\Documents C:\Users\Public\Home\Pictures
+will back up C:\Users\Public\Home\Documents
+will back up C:\Users\Public\Home\Pictures
+created C:\Users\Public\Family.brodalf (database 07e1f1d6-142b-41f4-b9a3-c809122ccad9)
+scan it next:  brodalf-cli scan C:\Users\Public\Family.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\Users\Public\Family.brodalf
+  scanning C:\Users\Public\Home\Documents
+  scanning C:\Users\Public\Home\Pictures
+scanned 155 files in 4 folders: 155 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Public\Family.brodalf Z:\ Blue WD 4TB --location Box 3, garage shelf
+set up Z:\ as "Blue WD 4TB"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Users\Public\Family.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Public\Family.brodalf Y:\ Red SanDisk 64GB
+set up Y:\ as "Red SanDisk 64GB"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Users\Public\Family.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Public\Family.brodalf X:\ Tiny stick
+set up X:\ as "Tiny stick"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Users\Public\Family.brodalf X:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Public\Family.brodalf W:\ Green Vault --encrypt
+set up W:\ as "Green Vault", encrypted
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Users\Public\Family.brodalf W:\ write
+If the passphrase is ever forgotten, a recovery key is the only other way in. Make one now and
+print its sheet:  brodalf-cli recovery-key C:\Users\Public\Family.brodalf --sheet recovery-sheet.html
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\Family.brodalf Z:\
+backup: 155 copied (12 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  155 of 155 files, 12 MB of 12 MB, on "Blue WD 4TB"; 155 written, not read back yet
+backup 2: [....................]   0%  0 of 155 files, 0 bytes of 12 MB
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\Family.brodalf "Blue WD 4TB" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\Family.brodalf Y:\
+backup: 155 copied (12 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  155 of 155 files, 12 MB of 12 MB, on "Blue WD 4TB"; 155 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  155 of 155 files, 12 MB of 12 MB, on "Red SanDisk 64GB"; 155 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\Family.brodalf "Blue WD 4TB" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\Family.brodalf X:\
+backup: 155 copied (12 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  155 of 155 files, 12 MB of 12 MB, on "Blue WD 4TB"; 155 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  155 of 155 files, 12 MB of 12 MB, on "Red SanDisk 64GB"; 155 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\Family.brodalf "Blue WD 4TB" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli scan C:\Users\Public\Family.brodalf
+  scanning C:\Users\Public\Home\Documents
+  scanning C:\Users\Public\Home\Pictures
+scanned 154 files in 4 folders: 1 new, 3 changed, 0 moved or renamed, 2 deleted, 0 skipped, 0 errors
+2 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+[exit 0]
+
+$ brodalf-cli star C:\Users\Public\Family.brodalf Documents Taxes 2025
+starred Documents/Taxes 2025
+starred files also go to extra places, and you have none yet: set one up with
+  brodalf-cli place C:\Users\Public\Family.brodalf <folder> <description>
+[exit 0]
+
+$ brodalf-cli place C:\Users\Public\Family.brodalf C:\Users\Public\Dropbox Dropbox folder on the laptop --limit 2GB
+set up C:\Users\Public\Dropbox as an extra place, "Dropbox folder on the laptop"
+it gets a second copy of your starred files (star adds them) when you back up to it;
+its copies never count toward the copies you want, since a synced folder is not a backup drive
+each backup to it also puts a copy of the database there, not encrypted, beside a copy of BRODALF;
+the database names every file in every backup root, not only the starred ones, and those copies count against the limit
+in a synced folder that ends up in the cloud too: use --encrypt to keep it, and your files there, encrypted
+BRODALF itself is copied there only while it fits under the limit beside your starred files
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\Family.brodalf C:\Users\Public\Dropbox
+backup: 25 copied (962 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [+++++++++++++++++++.]  99%  150 of 154 files, 12 MB of 12 MB, on "Blue WD 4TB"; 150 written, not read back yet
+backup 2: [+++++++++++++++++++.]  99%  150 of 154 files, 12 MB of 12 MB, on "Red SanDisk 64GB"; 150 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\Family.brodalf "Blue WD 4TB" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli encrypt-folder C:\Users\Public\Family.brodalf Documents Taxes 2025
+Documents/Taxes 2025 is encrypted on every drive from its next copy on; copies made before stay as they are
+This PC encrypts about 430 MB a second, so the 962 KB set to be encrypted in all take under a second of extra work, done while each copy is written: a backup takes about as long as before. Checking and restoring them decrypt at about the same speed. Encrypted copies take about 0.1% more space and need the passphrase to restore.
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\Family.brodalf W:\
+backup: 154 copied (12 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  154 of 154 files, 12 MB of 12 MB, on "Green Vault"; 154 written, not read back yet
+backup 2: [+++++++++++++++++++.]  99%  150 of 154 files, 12 MB of 12 MB, on "Blue WD 4TB"; 150 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\Family.brodalf "Blue WD 4TB" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli check C:\Users\Public\Family.brodalf Z:\
+check: 155 copies: 155 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+
+===== restore all
+shot 01-rest
+--dialog 'BRODALF'
+[BRODALF]
+   0 Button 'Restore them too'
+   0 Button 'Only the files there now'
+   Text: 'Also restore 2 files that were deleted from your backup roots?'
+   Text: 'They were deleted from their folders after they were backed up. They come back as they were last seen.'
+   Button: 'Restore them too'
+   Button: 'Only the files there now'
+   Button: 'Close'
+shot 02-rest-0
+--dialog 'BRODALF'
+[BRODALF]
+   0 Button 'Restore them too'
+   0 Button 'Only the files there now'
+   Text: 'Also restore 2 files that were deleted from your backup roots?'
+   Text: 'They were deleted from their folders after they were backed up. They come back as they were last seen.'
+   Button: 'Restore them too'
+   Button: 'Only the files there now'
+   Button: 'Close'
+shot 03-rest-1
+--dialog 'Choose where to put the restored files.'
+[Choose where to put the restored files.]
+   0 NamespaceTreeControl 'Namespace Tree Control'
+   100 SysTreeView32 'Navigation Pane'
+   1121 SHELLDLL_DefView 'ShellView'
+   0 Static 'Each backup root gets a folder named after it; nothing there is overwritten.'
+   1090 Static 'Folder:'
+   1 Button 'Choose this folder'
+   2 Button 'Cancel'
+   0 ToolbarWindow32 'Navigation buttons'
+   0 ToolbarWindow32 'Up band'
+   1001 ToolbarWindow32 'Address: Documents'
+   0 ToolbarWindow32 'Address band'
+   ToolBar: 'Command Module'
+   Button: '&Help'
+   SplitButton: 'Details'
+   Button: 'View Slider'
+   Button: 'Organize'
+   Button: 'New folder'
+   Pane: 'Control Host'
+   Tree: 'Navigation Pane'
+   ScrollBar: 'Vertical'
+   Button: 'Line up'
+   Thumb: 'Position'
+   Button: 'Page down'
+   Button: 'Line down'
+   TreeItem: 'Desktop'
+   TreeItem: 'Home'
+   TreeItem: 'Start of Quick Access - Desktop (pinned)'
+   TreeItem: 'Downloads (pinned)'
+   TreeItem: 'Documents (pinned)'
+   TreeItem: 'Pictures (pinned)'
+   TreeItem: 'Music (pinned)'
+   TreeItem: 'End of Quick Access - Videos (pinned)'
+   TreeItem: 'This PC'
+   TreeItem: 'Temp (D:)'
+   TreeItem: 'Network'
+   Pane: 'Shell Folder View'
+   List: 'Items View'
+   Header: 'Header'
+   SplitButton: 'Name'
+   Button: 'Filter dropdown'
+   SplitButton: 'Date modified'
+   Button: 'Filter dropdown'
+   SplitButton: 'Type'
+   Button: 'Filter dropdown'
+   SplitButton: 'Size'
+   Button: 'Filter dropdown'
+   ListItem: 'Visual Studio 18'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   Tree: 'Application Controls'
+   Text: 'Each backup root gets a folder named after it; nothing there is overwritten.'
+   Text: 'Folder:'
+   Edit: 'Folder:'
+   Button: 'Choose this folder'
+   Button: 'Cancel'
+   ToolBar: 'Navigation buttons'
+   Button: 'Back (Alt + Left Arrow)'
+   Button: 'Forward (Alt + Right Arrow)'
+   Button: 'Recent locations'
+   ToolBar: 'Up band'
+   Button: 'Up to "Desktop" (Alt + Up Arrow)'
+   ProgressBar: 'Loading'
+   ToolBar: 'Address: Documents'
+   SplitButton: 'All locations'
+   SplitButton: 'Documents'
+   ToolBar: 'Address band'
+   Button: 'Previous Locations'
+   Button: 'Refresh "Documents" (F5)'
+   Edit: '\r'
+   Button: 'Search'
+   MenuBar: 'System'
+   MenuItem: 'System'
+   Button: 'Close'
+shot 04-rest-2
+--dialog 'BRODALF'
+[BRODALF]
+   0 Button 'Restore 156 files to Back'
+   0 Button 'Choose another folder...'
+   0 Button "Don't restore"
+   Text: 'Restore into C:\\Users\\Public\\Back?'
+   Text: 'Restoring 156 files needs these drives:\n\n    1. Blue WD 4TB (location: Box 3, garage shelf): 152 files (12 MB), plugged in\n    2. Green Vault: 4 files (4.9 KB), plugged in\n'
+   Button: 'Restore 156 files to Back'
+   Button: 'Choose another folder...'
+   Button: "Don't restore"
+   Button: 'Close'
+shot 05-rest-3
+--dialog 'Enter the passphrase'
+[Enter the passphrase]
+   1010 Static '4 files come from an encrypted drive. Enter the passphrase to restore them too. There is no recovery key: only the passphrase opens the encrypted copies.'
+   1110 Button 'Show'
+   1 Button 'OK'
+   2 Button 'Cancel'
+   Text: '4 files come from an encrypted drive. Enter the passphrase to restore them too. There is no recovery key: only the passphrase opens the encrypted copies.'
+   Edit: '4 files come from an encrypted drive. Enter the passphrase to restore them too. There is no recovery key: only the passphrase opens the encrypted copies.'
+   CheckBox: 'Show'
+   Button: 'OK'
+   Button: 'Cancel'
+   Button: 'Close'
+shot 06-rest-done
+[Family.brodalf - BRODALF]
+   107 Button '&Scan now'
+   108 Button '&Back up...'
+   109 Button '&Check drive...'
+   110 Button '&Restore...'
+   112 Button '&Drives...'
+   111 Button 'Settin&gs...'
+   113 Button 'Files at ris&k (4)...'
+   125 Button 'Back up to Blue WD 4TB'
+   123 BrodalfWarnings '-\tgone:2\n'
+   160 Button '1 warning: show it'
+   266 Static 'Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.'
+   267 Button 'Restore what is selected in Files...'
+   268 Button 'Restore everything...'
+   269 Button 'Restore deleted files...'
+   270 Button (grey) 'Continue the restore that waits for drives'
+   271 Edit 'Selected on the Files tab: C:\\Users\\Public\\Home\\Documents\r\nRestoring it takes these drives, in this order:\r\n    1. Green Vault: 84 files (1.8 MB), plugged in\r\n\r\nLast restore, today at 3:12 AM: Restored 156 files (12 MB) into C:\\Users\\Public\\Back.\r\n'
+   272 Static 'Files the last restore left alone: none.'
+   273 Button (grey) 'Open in Explorer'
+   274 Button (grey) 'Show them in a window...'
+   126 Button 'Open the folder'
+   128 Button 'Hide the log'
+   161 Button 'Close'
+   102 Edit '3:12:14 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n3:12:14 AM   3 backup drives are plugged in.\r\n3:12:14 AM   Blue WD 4TB (location: Box 3, garage shelf) is plugged in.\r\n3:12:14 AM   Extra place found: Dropbox folder on the laptop.\r\n3:12:14 AM   Green Vault is plugged in.\r\n3:12:14 AM   Tiny stick is plugged in.\r\n3:12:14 AM   Scanning C:\\Users\\Public\\Home\\Documents\r\n3:12:14 AM   Scanning C:\\Users\\Public\\Home\\Pictures\r\n3:12:14 AM   Scan done: 154 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n3:12:39 AM   Restored 156 files (12 MB) into C:\\Users\\Public\\Back.\r\n'
+   103 msctls_statusbar32 'Database: Family.brodalf'
+restored 156 of 154 differs: []
+
+===== restore again
+shot 07-again-0
+--dialog 'BRODALF'
+[BRODALF]
+   0 Button 'Restore them too'
+   0 Button 'Only the files there now'
+   Text: 'Also restore 2 files that were deleted from your backup roots?'
+   Text: 'They were deleted from their folders after they were backed up. They come back as they were last seen.'
+   Button: 'Restore them too'
+   Button: 'Only the files there now'
+   Button: 'Close'
+shot 08-again-1
+--dialog 'Choose where to put the restored files.'
+[Choose where to put the restored files.]
+   0 Static 'Each backup root gets a folder named after it; nothing there is overwritten.'
+   0 NamespaceTreeControl 'Namespace Tree Control'
+   100 SysTreeView32 'Navigation Pane'
+   1121 SHELLDLL_DefView 'ShellView'
+   1090 Static 'Folder:'
+   1 Button 'Choose this folder'
+   2 Button 'Cancel'
+   0 ToolbarWindow32 'Navigation buttons'
+   0 ToolbarWindow32 'Up band'
+   1001 ToolbarWindow32 'Address: C:\\Users\\Public\\Back'
+   0 ToolbarWindow32 'Address band'
+   ToolBar: 'Command Module'
+   Button: '&Help'
+   SplitButton: 'Details'
+   Button: 'View Slider'
+   Button: 'Organize'
+   Button: 'New folder'
+   Pane: 'Control Host'
+   Tree: 'Navigation Pane'
+   ScrollBar: 'Vertical'
+   Button: 'Line up'
+   Button: 'Page up'
+   Thumb: 'Position'
+   Button: 'Page down'
+   Button: 'Line down'
+   TreeItem: 'Desktop'
+   TreeItem: 'Home'
+   TreeItem: 'Start of Quick Access - Desktop (pinned)'
+   TreeItem: 'Downloads (pinned)'
+   TreeItem: 'Documents (pinned)'
+   TreeItem: 'Pictures (pinned)'
+   TreeItem: 'Music (pinned)'
+   TreeItem: 'End of Quick Access - Videos (pinned)'
+   TreeItem: 'This PC'
+   TreeItem: 'Temp (D:)'
+   TreeItem: 'Network'
+   Pane: 'Shell Folder View'
+   List: 'Items View'
+   Header: 'Header'
+   SplitButton: 'Name'
+   Button: 'Filter dropdown'
+   SplitButton: 'Date modified'
+   Button: 'Filter dropdown'
+   SplitButton: 'Type'
+   Button: 'Filter dropdown'
+   SplitButton: 'Size'
+   Button: 'Filter dropdown'
+   ListItem: 'Documents'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   ListItem: 'Pictures'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   Tree: 'Application Controls'
+   Text: 'Each backup root gets a folder named after it; nothing there is overwritten.'
+   Text: 'Folder:'
+   Edit: 'Folder:'
+   Button: 'Choose this folder'
+   Button: 'Cancel'
+   ToolBar: 'Navigation buttons'
+   Button: 'Back (Alt + Left Arrow)'
+   Button: 'Forward (Alt + Right Arrow)'
+   Button: 'Recent locations'
+   ToolBar: 'Up band'
+   Button: 'Up to "Public" (Alt + Up Arrow)'
+   ProgressBar: 'Loading'
+   ToolBar: 'Address: C:\\Users\\Public\\Back'
+   SplitButton: 'All locations'
+   SplitButton: 'This PC'
+   SplitButton: 'Windows (C:)'
+   SplitButton: '\u200eUsers'
+   SplitButton: '\u200ePublic'
+   SplitButton: '\u200eBack'
+   ToolBar: 'Address band'
+   Button: 'Previous Locations'
+   Button: 'Refresh "Back" (F5)'
+   Edit: '\r'
+   Button: 'Search'
+   MenuBar: 'System'
+   MenuItem: 'System'
+   Button: 'Close'
+shot 09-again-2
+--dialog 'BRODALF'
+[BRODALF]
+   0 Button 'Restore to Back'
+   0 Button 'Choose another folder...'
+   0 Button "Don't restore"
+   Text: 'Restore into C:\\Users\\Public\\Back?'
+   Text: 'No drive is needed as things are: each file already has a file where it would go, as below. Keep both would copy them from the drives the Restore tab lists.\n\n1 other file is already where a restored file would go. BRODALF never overwrites it: unless you tick Keep both, it is left alone and listed on the Restore tab, to compare.\n\n155 files of the same size are already where they go: the restore compares each with its backup, and leaves it as it is when it is the same.\n'
+   CheckBox: 'Keep both: restore it beside the file there, with "(restored 2026-12-23)" added to its name'
+   Button: 'Restore to Back'
+   Button: 'Choose another folder...'
+   Button: "Don't restore"
+   Button: 'Close'
+shot 10-again-done
+[Family.brodalf - BRODALF]
+   107 Button '&Scan now'
+   108 Button '&Back up...'
+   109 Button '&Check drive...'
+   110 Button '&Restore...'
+   112 Button '&Drives...'
+   111 Button 'Settin&gs...'
+   113 Button 'Files at ris&k (4)...'
+   125 Button 'Back up to Blue WD 4TB'
+   123 BrodalfWarnings '-\tgone:2\n'
+   160 Button '1 warning: show it'
+   266 Static 'Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.'
+   267 Button 'Restore what is selected in Files...'
+   268 Button 'Restore everything...'
+   269 Button 'Restore deleted files...'
+   270 Button (grey) 'Continue the restore that waits for drives'
+   271 Edit 'Selected on the Files tab: C:\\Users\\Public\\Home\\Documents\r\nRestoring it takes these drives, in this order:\r\n    1. Green Vault: 84 files (1.8 MB), plugged in\r\n\r\nLast restore, today at 3:13 AM: Restored 0 files (0 bytes) into C:\\Users\\Public\\Back. 155 were already there. 1 file left alone because another file was already there: nothing was overwritten.\r\n'
+   272 Static 'Files the last restore left alone (1), because another file was already where each would go. Nothing was overwritten:'
+   273 Button 'Open in Explorer'
+   274 Button 'Show them in a window...'
+   126 Button 'Open the folder'
+   127 Button 'Compare the 1 left alone...'
+   128 Button 'Hide the log'
+   161 Button 'Close'
+   102 Edit '3:12:14 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n3:12:14 AM   3 backup drives are plugged in.\r\n3:12:14 AM   Blue WD 4TB (location: Box 3, garage shelf) is plugged in.\r\n3:12:14 AM   Extra place found: Dropbox folder on the laptop.\r\n3:12:14 AM   Green Vault is plugged in.\r\n3:12:14 AM   Tiny stick is plugged in.\r\n3:12:14 AM   Scanning C:\\Users\\Public\\Home\\Documents\r\n3:12:14 AM   Scanning C:\\Users\\Public\\Home\\Pictures\r\n3:12:14 AM   Scan done: 154 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n3:12:39 AM   Restored 156 files (12 MB) into C:\\Users\\Public\\Back.\r\n3:13:04 AM   Left alone, because something else is already at C:\\Users\\Public\\Back\\Documents\\budget 9.docx\r\n3:13:04 AM   Restored 0 files (0 bytes) into C:\\Users\\Public\\Back. 155 were already there. 1 file left alone because another file was already there: nothing was overwritten.\r\n'
+   103 msctls_statusbar32 'Database: Family.brodalf'
+b'mine'
+
+===== deleted
+shot 11-del-sel
+shot 12-del-restore
+--dialog 'BRODALF'
+[BRODALF]
+   0 Button 'Put it back where it was'
+   0 Button 'Choose another folder...'
+   0 Button 'Cancel'
+   Text: 'Where should the 1 deleted file go?'
+   Button: 'Put it back where it was'
+   Button: 'Choose another folder...'
+   Button: 'Cancel'
+   Button: 'Close'
+shot 13-del-0
+--dialog 'BRODALF'
+[BRODALF]
+   0 Button 'Put it back where it was'
+   0 Button 'Choose another folder...'
+   0 Button 'Cancel'
+   Text: 'Where should the 1 deleted file go?'
+   Button: 'Put it back where it was'
+   Button: 'Choose another folder...'
+   Button: 'Cancel'
+   Button: 'Close'
+UNANSWERED BRODALF
+shot 14-del-done
+[Family.brodalf - BRODALF]
+   107 Button '&Scan now'
+   108 Button '&Back up...'
+   109 Button '&Check drive...'
+   110 Button '&Restore...'
+   112 Button '&Drives...'
+   111 Button 'Settin&gs...'
+   113 Button 'Files at ris&k (4)...'
+   125 Button 'Back up to Blue WD 4TB'
+   707 Button 'Change...'
+   705 Button 'Add another drive...'
+   266 Static 'Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.'
+   267 Button 'Restore what is selected in Files...'
+   268 Button 'Restore everything...'
+   269 Button 'Restore deleted files...'
+   270 Button (grey) 'Continue the restore that waits for drives'
+   271 Edit 'Selected on the Files tab: C:\\Users\\Public\\Home\\Documents\r\nRestoring it takes these drives, in this order:\r\n    1. Green Vault: 84 files (1.8 MB), plugged in\r\n\r\nLast restore, today at 3:13 AM: Restored 0 files (0 bytes) into C:\\Users\\Public\\Back. 155 were already there. 1 file left alone because another file was already there: nothing was overwritten.\r\n'
+   272 Static 'Files the last restore left alone (1), because another file was already where each would go. Nothing was overwritten:'
+   273 Button 'Open in Explorer'
+   274 Button 'Show them in a window...'
+   126 Button 'Open the folder'
+   127 Button 'Compare the 1 left alone...'
+   128 Button 'Hide the log'
+   161 Button 'Close'
+   102 Edit '3:12:14 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n3:12:14 AM   3 backup drives are plugged in.\r\n3:12:14 AM   Blue WD 4TB (location: Box 3, garage shelf) is plugged in.\r\n3:12:14 AM   Extra place found: Dropbox folder on the laptop.\r\n3:12:14 AM   Green Vault is plugged in.\r\n3:12:14 AM   Tiny stick is plugged in.\r\n3:12:14 AM   Scanning C:\\Users\\Public\\Home\\Documents\r\n3:12:14 AM   Scanning C:\\Users\\Public\\Home\\Pictures\r\n3:12:14 AM   Scan done: 154 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n3:12:39 AM   Restored 156 files (12 MB) into C:\\Users\\Public\\Back.\r\n3:13:04 AM   Left alone, because something else is already at C:\\Users\\Public\\Back\\Documents\\budget 9.docx\r\n3:13:04 AM   Restored 0 files (0 bytes) into C:\\Users\\Public\\Back. 155 were already there. 1 file left alone because another file was already there: nothing was overwritten.\r\n'
+   103 msctls_statusbar32 'Database: Family.brodalf'
+
+FullName                                            
+--------                                            
+C:\Users\Public\Home\Documents\Taxes 2025           
+C:\Users\Public\Home\Documents\Taxes 2025\tax 12.pdf
+C:\Users\Public\Home\Documents\Taxes 2025\tax 2.pdf 
+C:\Users\Public\Home\Documents\Taxes 2025\tax 22.pdf
+C:\Users\Public\Home\Documents\tax 22.docx          
+C:\Users\Public\Home\Documents\tax 32.docx          
+C:\Users\Public\Home\Documents\tax 42.docx          
+C:\Users\Public\Home\Documents\tax 52.docx          
+
+
+
+
+
+===== lost
+shot 15-more
+menu: ['Check copies not checked lately', 'Open in Explorer', 'Changed since its last backup...', 'Test the drive...', 'Compress copies...', 'Name and where it is kept...', 'Mark lost or broken...', '', 'Back up to every plugged-in drive', 'Back up to several drives at once', 'Status of every drive...', 'Files at risk...']
+shot 16-lost
+--dialog 'BRODALF'
+[BRODALF]
+   0 Button 'It is lost'
+   0 Button 'It is broken'
+   0 Button 'Cancel'
+   Text: 'What happened to Blue WD 4TB (location: Box 3, garage shelf)?'
+   Text: 'BRODALF stops counting its copies, so your full copies show what you really have, and backs up the current versions of its files again to your other drives. Nothing on any drive is deleted, and you can undo this with Found it.\n\nNo full copy changes: every file it held has enough good copies elsewhere.\nIt also holds 3 older versions and 2 deleted files. A backup copies only the current versions of files still in their folders, so these are never backed up again: without it, each has one copy fewer. What is left of them is on: Red SanDisk 64GB (5), Tiny stick (5).'
+   Button: 'It is lost'
+   Button: 'It is broken'
+   Button: 'Cancel'
+   Button: 'Close'
+shot 17-in-way
+--dialog 'BRODALF'
+[BRODALF]
+   0 Button 'It is lost'
+   0 Button 'It is broken'
+   0 Button 'Cancel'
+   Text: 'What happened to Blue WD 4TB (location: Box 3, garage shelf)?'
+   Text: 'BRODALF stops counting its copies, so your full copies show what you really have, and backs up the current versions of its files again to your other drives. Nothing on any drive is deleted, and you can undo this with Found it.\n\nNo full copy changes: every file it held has enough good copies elsewhere.\nIt also holds 3 older versions and 2 deleted files. A backup copies only the current versions of files still in their folders, so these are never backed up again: without it, each has one copy fewer. What is left of them is on: Red SanDisk 64GB (5), Tiny stick (5).'
+   Button: 'It is lost'
+   Button: 'It is broken'
+   Button: 'Cancel'
+   Button: 'Close'
+[(' > Tools > Backup drives and extra places > Red SanDisk 64GB > Mark it lost or broken...', 20021)]
+shot 18-lost-red
+--dialog 'BRODALF'
+[BRODALF]
+   0 Button 'It is lost'
+   0 Button 'It is broken'
+   0 Button 'Cancel'
+   Text: 'What happened to Red SanDisk 64GB?'
+   Text: 'BRODALF stops counting its copies, so your full copies show what you really have, and backs up the current versions of its files again to your other drives. Nothing on any drive is deleted, and you can undo this with Found it.\n\nNo full copy changes: every file it held has enough good copies elsewhere.\nIt also holds 3 older versions and 2 deleted files. A backup copies only the current versions of files still in their folders, so these are never backed up again: without it, each has one copy fewer. What is left of them is on: Blue WD 4TB (5), Tiny stick (5).'
+   Button: 'It is lost'
+   Button: 'It is broken'
+   Button: 'Cancel'
+   Button: 'Close'
+shot 19-lost-red-0
+--dialog 'BRODALF'
+[BRODALF]
+   0 Button 'It is lost'
+   0 Button 'It is broken'
+   0 Button 'Cancel'
+   Text: 'What happened to Red SanDisk 64GB?'
+   Text: 'BRODALF stops counting its copies, so your full copies show what you really have, and backs up the current versions of its files again to your other drives. Nothing on any drive is deleted, and you can undo this with Found it.\n\nNo full copy changes: every file it held has enough good copies elsewhere.\nIt also holds 3 older versions and 2 deleted files. A backup copies only the current versions of files still in their folders, so these are never backed up again: without it, each has one copy fewer. What is left of them is on: Blue WD 4TB (5), Tiny stick (5).'
+   Button: 'It is lost'
+   Button: 'It is broken'
+   Button: 'Cancel'
+   Button: 'Close'
+UNANSWERED BRODALF
+shot 20-lost-done
+[Family.brodalf - BRODALF]
+   107 Button '&Scan now'
+   108 Button '&Back up...'
+   109 Button '&Check drive...'
+   110 Button '&Restore...'
+   112 Button '&Drives...'
+   111 Button 'Settin&gs...'
+   113 Button 'Files at ris&k (4)...'
+   125 Button 'Back up to Blue WD 4TB'
+   707 Button 'Change...'
+   705 Button 'Add another drive...'
+   222 Button 'Set up a drive...'
+   223 Button 'Back up to it'
+   225 Button 'Check every copy'
+   236 Button 'More ▾'
+   238 Edit 'Blue WD 4TB\r\n    Kept in: Box 3, garage shelf\r\n    Plugged in now at Z:\\\r\n    Holds 12 MB of copies; the oldest was last checked 12/23/2026 3:12 AM\r\n    Set up 12/23/2026 3:12 AM, 155 copies recorded\r\n\r\nWhere it stands\r\n    150 files as they are now (12 MB)\r\n    3 changed since (39 bytes): only an older version is on it\r\n    1 not on it at all (4.9 KB)\r\n    2 deleted from their folders, still kept on it\r\n    3 older versions kept on it (55 KB)\r\n    Last backup 12/23/2026 3:12 AM: finished, 155 files copied\r\n    Last check 12/23/2026 3:12 AM: finished\r\n    Database copy on it: version 12, written 12/23/2026 3:12 AM\r\n    Database copies: 2 (64 KB; one more at each backup, none is ever removed)\r\n    BRODALF\'s other files: 9.3 MB: the lists beside the database copies, the program and READ ME.txt\r\n\r\nDisk: Msft Virtual Disk, 2.4 GB, Virtual disk file\r\nVolume "Blue WD" (NTFS, serial A45D-67E1)\r\nRead from the drive 12/23/2026 3:12 AM\r\n2.4 GB free of 2.4 GB when last seen\r\n'
+   126 Button 'Open the folder'
+   127 Button 'Compare the 1 left alone...'
+   128 Button 'Hide the log'
+   161 Button 'Close'
+   102 Edit '3:12:14 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n3:12:14 AM   3 backup drives are plugged in.\r\n3:12:14 AM   Blue WD 4TB (location: Box 3, garage shelf) is plugged in.\r\n3:12:14 AM   Extra place found: Dropbox folder on the laptop.\r\n3:12:14 AM   Green Vault is plugged in.\r\n3:12:14 AM   Tiny stick is plugged in.\r\n3:12:14 AM   Scanning C:\\Users\\Public\\Home\\Documents\r\n3:12:14 AM   Scanning C:\\Users\\Public\\Home\\Pictures\r\n3:12:14 AM   Scan done: 154 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n3:12:39 AM   Restored 156 files (12 MB) into C:\\Users\\Public\\Back.\r\n3:13:04 AM   Left alone, because something else is already at C:\\Users\\Public\\Back\\Documents\\budget 9.docx\r\n3:13:04 AM   Restored 0 files (0 bytes) into C:\\Users\\Public\\Back. 155 were already there. 1 file left alone because another file was already there: nothing was overwritten.\r\n'
+   103 msctls_statusbar32 'Database: Family.brodalf'
+
+===== encryption
+shot 21-chpass
+--dialog 'Change the passphrase'
+[Change the passphrase]
+   1010 Static 'The new passphrase replaces the current one. Write it down somewhere safe: without it, encrypted copies cannot be read, by you or anyone.'
+   1117 Static 'New passphrase:'
+   1110 Button 'Show'
+   -1 Static 'Type it again:'
+   1115 Static '• At least 8 characters'
+   1116 Static '• Both match'
+   1013 Button 'Also encrypt the database file (asks for the passphrase when it opens)'
+   1 Button (grey) 'Change it'
+   2 Button 'Cancel'
+   Text: 'The new passphrase replaces the current one. Write it down somewhere safe: without it, encrypted copies cannot be read, by you or anyone.'
+   Text: 'New passphrase:'
+   Edit: 'New passphrase:'
+   CheckBox: 'Show'
+   Text: 'Type it again:'
+   Edit: 'Type it again:'
+   Text: '• At least 8 characters'
+   Text: '• Both match'
+   CheckBox: 'Also encrypt the database file (asks for the passphrase when it opens)'
+   Button: 'Change it'
+   Button: 'Cancel'
+   Button: 'Close'
+shot 22-chpass-empty
+--dialog 'Change the passphrase'
+[Change the passphrase]
+   1010 Static 'The new passphrase replaces the current one. Write it down somewhere safe: without it, encrypted copies cannot be read, by you or anyone.'
+   1117 Static 'New passphrase:'
+   1110 Button 'Show'
+   -1 Static 'Type it again:'
+   1115 Static '• At least 8 characters'
+   1116 Static '• Both match'
+   1013 Button 'Also encrypt the database file (asks for the passphrase when it opens)'
+   1 Button (grey) 'Change it'
+   2 Button 'Cancel'
+   Text: 'The new passphrase replaces the current one. Write it down somewhere safe: without it, encrypted copies cannot be read, by you or anyone.'
+   Text: 'New passphrase:'
+   Edit: 'New passphrase:'
+   CheckBox: 'Show'
+   Text: 'Type it again:'
+   Edit: 'Type it again:'
+   Text: '• At least 8 characters'
+   Text: '• Both match'
+   CheckBox: 'Also encrypt the database file (asks for the passphrase when it opens)'
+   Button: 'Change it'
+   Button: 'Cancel'
+   Button: 'Close'
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\b4.py", line 13, in step
+    try: return f(*a, **k)
+                ^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\main.py", line 27, in enc
+    set_edit(d[0],1112,"nope nope"); set_edit(d[0],1011,"abc"); set_edit(d[0],1012,"abd"); shot("ch-bad"); keys("{ENTER}",3); look("ch-bad-ok"); clr()
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\flow.py", line 102, in set_edit
+    def set_edit(h,cid,s): U.SendMessageW(child(h,cid)[0],0xC,0,ctypes.create_unicode_buffer(s)); time.sleep(.2)
+                                          ~~~~~~~~~~~~^^^
+IndexError: list index out of range
+shot 23-ERR-encryption
+shot 24-in-way
+--dialog 'Change the passphrase'
+[Change the passphrase]
+   1010 Static 'The new passphrase replaces the current one. Write it down somewhere safe: without it, encrypted copies cannot be read, by you or anyone.'
+   1117 Static 'New passphrase:'
+   1110 Button 'Show'
+   -1 Static 'Type it again:'
+   1115 Static '• At least 8 characters'
+   1116 Static '• Both match'
+   1013 Button 'Also encrypt the database file (asks for the passphrase when it opens)'
+   1 Button (grey) 'Change it'
+   2 Button 'Cancel'
+   Text: 'The new passphrase replaces the current one. Write it down somewhere safe: without it, encrypted copies cannot be read, by you or anyone.'
+   Text: 'New passphrase:'
+   Edit: 'New passphrase:'
+   CheckBox: 'Show'
+   Text: 'Type it again:'
+   Edit: 'Type it again:'
+   Text: '• At least 8 characters'
+   Text: '• Both match'
+   CheckBox: 'Also encrypt the database file (asks for the passphrase when it opens)'
+   Button: 'Change it'
+   Button: 'Cancel'
+   Button: 'Close'
+
+===== double clicks
+Settings [(721740, '#32770', 'Settings'), (196984, 'BrodalfMain', 'Family.brodalf - BRODALF')]
+shot 25-in-way
+--dialog 'Settings'
+[Settings]
+   1124 Static 'Copies'
+   -1 Static 'Copies of every file to keep:'
+   1125 Edit '2'
+   -1 Static 'Each copy must be on a separate drive: folders on one disk count once.'
+   1129 Static 'With this goal, 4 files are short of copies now.'
+   1130 Static 'Checks'
+   -1 Static 'A plugged-in drive offers a check of its copies:'
+   1131 ComboBox 'Every 6 months'
+   -1 Static 'Check copies not checked lately reads:'
+   1132 ComboBox 'Copies not checked in a month'
+   1134 Static 'Backups'
+   1135 Button 'One drive after another (easier on this PC)'
+   1136 Button 'Several drives at once'
+   -1 Static 'Faster with two or more drives, but this PC works harder while it runs, other programs may be slower, and the backup goes at the pace of the slowest drive.'
+   1137 Button 'Let other programs come first while a job runs'
+   -1 Static "Space kept free on each drive for the database's copies:"
+   1138 ComboBox '512 MB'
+   1139 Button 'What to leave out... (takes effect now)'
+   1140 Static 'Passphrase'
+   1141 Static 'This database has a passphrase, and BRODALF has it now.'
+   1142 Button 'Change the passphrase... (takes effect now)'
+   1143 Button 'Encrypt the database file'
+   1144 Button "Don't keep the passphrase in memory; ask when needed"
+   1 Button 'OK'
+   2 Button 'Cancel'
+   Text: 'Copies'
+   Text: 'Copies of every file to keep:'
+   Edit: 'Copies of every file to keep:'
+   Button: 'More'
+   Button: 'Less'
+   Text: 'Each copy must be on a separate drive: folders on one disk count once.'
+   Text: 'With this goal, 4 files are short of copies now.'
+   Text: 'Checks'
+   Text: 'A plugged-in drive offers a check of its copies:'
+   ComboBox: 'A plugged-in drive offers a check of its copies:'
+   Text: 'A plugged-in drive offers a check of its copies:'
+   Button: 'Open'
+   Text: 'Check copies not checked lately reads:'
+   ComboBox: 'Check copies not checked lately reads:'
+   Text: 'Check copies not checked lately reads:'
+   Button: 'Open'
+   Text: 'Backups'
+   RadioButton: 'One drive after another (easier on this PC)'
+   RadioButton: 'Several drives at once'
+   Text: 'Faster with two or more drives, but this PC works harder while it runs, other programs may be slower, and the backup goes at the pace of the slowest drive.'
+   CheckBox: 'Let other programs come first while a job runs'
+   Text: "Space kept free on each drive for the database's copies:"
+   ComboBox: "Space kept free on each drive for the database's copies:"
+   Text: "Space kept free on each drive for the database's copies:"
+   Button: 'Open'
+   Button: 'What to leave out... (takes effect now)'
+   Text: 'Passphrase'
+   Text: 'This database has a passphrase, and BRODALF has it now.'
+   Button: 'Change the passphrase... (takes effect now)'
+   CheckBox: 'Encrypt the database file'
+   CheckBox: "Don't keep the passphrase in memory; ask when needed"
+   Button: 'OK'
+   Button: 'Cancel'
+   Button: 'Close'
+Files at risk [(787276, '#32770', 'Files at risk'), (196984, 'BrodalfMain', 'Family.brodalf - BRODALF')]
+shot 26-in-way
+--dialog 'Files at risk'
+[Files at risk]
+   1030 Static '4 of 154 files (4.9 KB) have fewer than 2 copies in 2 different places. Also kept: 2 deleted files (0 short of the goal) and 3 older versions (0 short).'
+   1032 Static 'Goal: 2 copies of every file, in 2 different places.'
+   1031 Button 'Change goal...'
+   1033 Static 'The drives that would fix the most, best first:'
+   1037 Button 'Back up to Blue WD 4TB'
+   1036 Static 'Files below your goal, fewest copies first:'
+   2 Button 'Close'
+   Text: '4 of 154 files (4.9 KB) have fewer than 2 copies in 2 different places. Also kept: 2 deleted files (0 short of the goal) and 3 older versions (0 short).'
+   Text: 'Goal: 2 copies of every file, in 2 different places.'
+   Button: 'Change goal...'
+   Text: 'The drives that would fix the most, best first:'
+   Button: 'Back up to Blue WD 4TB'
+   Header: 'Header Control'
+   HeaderItem: 'Drive'
+   HeaderItem: 'Kept in'
+   HeaderItem: 'Would fix'
+   HeaderItem: 'Size'
+   HeaderItem: 'Free space'
+   ListItem: 'Blue WD 4TB  (plugged in)'
+   Text: 'Blue WD 4TB  (plugged in)'
+   Text: 'Box 3, garage shelf'
+   Text: '4 files'
+   Text: '4.9 KB'
+   Text: '2.4 GB free, room for all of it'
+   ListItem: 'Tiny stick  (plugged in)'
+   Text: 'Tiny stick  (plugged in)'
+   Text: '(not set)'
+   Text: '4 files'
+   Text: '4.9 KB'
+   Text: '533 MB free, room for all of it'
+   ListItem: 'Red SanDisk 64GB'
+   Text: 'Red SanDisk 64GB'
+   Text: '(not set)'
+   Text: '4 files'
+   Text: '4.9 KB'
+   Text: '1.5 GB free, room for all of it'
+   Text: 'Files below your goal, fewest copies first:'
+   List: 'Files below your goal, fewest copies first:'
+   Header: 'Header Control'
+   HeaderItem: 'File'
+   HeaderItem: 'Copies'
+   HeaderItem: 'Places'
+   HeaderItem: 'Size'
+   HeaderItem: 'Note'
+   ListItem: 'Documents\\holiday 11.docx'
+   Text: 'Documents\\holiday 11.docx'
+   Text: '1 of 2'
+   Text: '1 of 2'
+   Text: '13 bytes'
+   ListItem: 'Documents\\holiday 21.docx'
+   Text: 'Documents\\holiday 21.docx'
+   Text: '1 of 2'
+   Text: '1 of 2'
+   Text: '13 bytes'
+   ListItem: 'Documents\\holiday 31.docx'
+   Text: 'Documents\\holiday 31.docx'
+   Text: '1 of 2'
+   Text: '1 of 2'
+   Text: '13 bytes'
+   ListItem: 'Documents\\new letter to the bank.docx'
+   Text: 'Documents\\new letter to the bank.docx'
+   Text: '1 of 2'
+   Text: '1 of 2'
+   Text: '4.9 KB'
+   Button: 'Close'
+   Button: 'Close'
+Scan now [(196984, 'BrodalfMain', 'Family.brodalf - BRODALF')]
+
+===== recover
+shot 27-no-db
+--dialog 'BRODALF'
+[BRODALF]
+   0 Button 'Find it...'
+   0 Button 'Open a database...'
+   0 Button 'Create a new database...'
+   0 Button 'Recover the database from a backup drive...'
+   0 Button 'Cancel'
+   Image: 'MainInstructionIcon'
+   Text: 'Your last database cannot be found'
+   Text: 'C:\\Users\\Public\\Family.brodalf was moved, renamed or deleted, or the drive it is on is not connected.'
+   Button: 'Find it...'
+   Button: 'Open a database...'
+   Button: 'Create a new database...'
+   Button: 'Recover the database from a backup drive...'
+   Button: 'Cancel'
+   Button: 'Close'
+shot 28-nodb-0
+--dialog 'BRODALF'
+[BRODALF]
+   0 Button 'Find it...'
+   0 Button 'Open a database...'
+   0 Button 'Create a new database...'
+   0 Button 'Recover the database from a backup drive...'
+   0 Button 'Cancel'
+   Image: 'MainInstructionIcon'
+   Text: 'Your last database cannot be found'
+   Text: 'C:\\Users\\Public\\Family.brodalf was moved, renamed or deleted, or the drive it is on is not connected.'
+   Button: 'Find it...'
+   Button: 'Open a database...'
+   Button: 'Create a new database...'
+   Button: 'Recover the database from a backup drive...'
+   Button: 'Cancel'
+   Button: 'Close'
+shot 29-recover
+--dialog 'BRODALF'
+[BRODALF]
+   0 Button 'Recover it'
+   0 Button 'Cancel'
+   Text: 'Recover your database from the drive Green Vault (W:)?'
+   Text: 'The copy there with the highest version is version 26; its file is dated 12/23/2026 3:12 AM (today). BRODALF copies the newest one to this PC and opens it; nothing on the drive changes. What was backed up after it was saved is not in it: the scan that follows finds what changed since.'
+   Button: 'Recover it'
+   Button: 'Cancel'
+   Button: 'Close'
+shot 30-recover-0
+--dialog 'Choose where to keep your database on this PC'
+[Choose where to keep your database on this PC]
+   0 ComboBox 'Family'
+   1001 Edit 'Family'
+   0 ComboBox 'BRODALF databases (*.brodalf)'
+   0 NamespaceTreeControl 'Namespace Tree Control'
+   100 SysTreeView32 'Navigation Pane'
+   1121 SHELLDLL_DefView 'ShellView'
+   1 Button '&Save'
+   2 Button 'Cancel'
+   0 ToolbarWindow32 'Navigation buttons'
+   0 ToolbarWindow32 'Up band'
+   1001 ToolbarWindow32 'Address: C:\\Users\\Public'
+   0 ToolbarWindow32 'Address band'
+   ToolBar: 'Command Module'
+   Button: '&Help'
+   SplitButton: 'Details'
+   Button: 'View Slider'
+   Button: 'Organize'
+   Button: 'New folder'
+   Pane: 'Control Host'
+   Tree: 'Navigation Pane'
+   ScrollBar: 'Vertical'
+   Button: 'Line up'
+   Button: 'Page up'
+   Thumb: 'Position'
+   Button: 'Page down'
+   Button: 'Line down'
+   TreeItem: 'Desktop'
+   TreeItem: 'Home'
+   TreeItem: 'Gallery'
+   TreeItem: 'Start of Quick Access - Desktop (pinned)'
+   TreeItem: 'Downloads (pinned)'
+   TreeItem: 'Documents (pinned)'
+   TreeItem: 'Pictures (pinned)'
+   TreeItem: 'Music (pinned)'
+   TreeItem: 'End of Quick Access - Videos (pinned)'
+   TreeItem: 'This PC'
+   TreeItem: 'Temp (D:)'
+   TreeItem: 'Network'
+   Pane: 'Shell Folder View'
+   List: 'Items View'
+   Header: 'Header'
+   SplitButton: 'Name'
+   Button: 'Filter dropdown'
+   SplitButton: 'Date modified'
+   Button: 'Filter dropdown'
+   SplitButton: 'Type'
+   Button: 'Filter dropdown'
+   SplitButton: 'Size'
+   Button: 'Filter dropdown'
+   ListItem: 'Back'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   ListItem: 'Dropbox'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   ListItem: 'Home'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   ListItem: 'Public Documents'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   ListItem: 'Public Downloads'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   ListItem: 'Public Music'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   ListItem: 'Public Pictures'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   ListItem: 'Public Videos'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   Text: 'File name:'
+   ComboBox: 'File name:'
+   Edit: 'File name:'
+   Button: 'Open'
+   Text: 'Save as type:'
+   ComboBox: 'Save as type:'
+   Button: 'Open'
+   Tree: 'Save Fields'
+   Tree: 'Application Controls'
+   Button: 'Hide Folders'
+   Button: 'Save'
+   Button: 'Cancel'
+   ToolBar: 'Navigation buttons'
+   Button: 'Back (Alt + Left Arrow)'
+   Button: 'Forward (Alt + Right Arrow)'
+   Button: 'Recent locations'
+   ToolBar: 'Up band'
+   Button: 'Up to "Users" (Alt + Up Arrow)'
+   ProgressBar: 'Loading'
+   ToolBar: 'Address: C:\\Users\\Public'
+   SplitButton: 'All locations'
+   SplitButton: 'This PC'
+   SplitButton: 'Windows (C:)'
+   SplitButton: '\u200eUsers'
+   SplitButton: '\u200ePublic'
+   ToolBar: 'Address band'
+   Button: 'Previous Locations'
+   Button: 'Refresh "Public" (F5)'
+   Edit: '\r'
+   Button: 'Search'
+   MenuBar: 'System'
+   MenuItem: 'System'
+   Button: 'Close'
+shot 31-recover-1
+--dialog 'Enter the passphrase'
+[Enter the passphrase]
+   1010 Static 'This copy of the database is encrypted, and it has no recovery key: only its passphrase opens it. If you made a recovery key after this copy was written, a drive backed up since then has a copy the key opens.'
+   1110 Button 'Show'
+   1 Button 'OK'
+   2 Button 'Cancel'
+   Text: 'This copy of the database is encrypted, and it has no recovery key: only its passphrase opens it. If you made a recovery key after this copy was written, a drive backed up since then has a copy the key opens.'
+   Edit: 'This copy of the database is encrypted, and it has no recovery key: only its passphrase opens it. If you made a recovery key after this copy was written, a drive backed up since then has a copy the key opens.'
+   CheckBox: 'Show'
+   Button: 'OK'
+   Button: 'Cancel'
+   Button: 'Close'
+shot 32-recover-2
+shot 33-recovered
+[Family.brodalf - BRODALF]
+   107 Button '&Scan now'
+   108 Button '&Back up...'
+   109 Button '&Check drive...'
+   110 Button '&Restore...'
+   112 Button '&Drives...'
+   111 Button 'Settin&gs...'
+   113 Button 'Files at ris&k (4)...'
+   125 Button 'Back up to Blue WD 4TB'
+   123 BrodalfWarnings '-\tgone:2\n-\trecovered\n'
+   160 Button '2 warnings: show them'
+   200 Button 'Add backup root...'
+   201 Button 'Star it'
+   202 Button 'Encrypt it...'
+   205 Button 'What to leave out...'
+   212 Button 'More ▾'
+   130 Edit 'C:\\Users\\Public\\Home\\Documents'
+   131 Static '62 items'
+   128 Button 'Hide the log'
+   161 Button 'Close'
+   102 Edit '3:14:17 AM   Database recovered from the drive Green Vault (W:), the copy saved 12/23/2026 3:12 AM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.\r\n3:14:17 AM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.\r\n3:14:17 AM   3 backup drives are plugged in.\r\n3:14:17 AM   Blue WD 4TB (location: Box 3, garage shelf) is plugged in.\r\n3:14:17 AM   Extra place found: Dropbox folder on the laptop.\r\n3:14:17 AM   Green Vault is plugged in.\r\n3:14:17 AM   Tiny stick is plugged in.\r\n3:14:17 AM   Scanning C:\\Users\\Public\\Home\\Documents\r\n3:14:17 AM   Scanning C:\\Users\\Public\\Home\\Pictures\r\n3:14:17 AM   Scan done: 154 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n3:14:17 AM   Not looked at, as it is not plugged in: Red SanDisk 64GB. If it was backed up after 12/23/2026 3:12 AM, it holds a newer copy of the database: plug it in and recover from it instead.\r\n'
+   103 msctls_statusbar32 'Database: Family.brodalf'
+
+===== quit
+shot 34-end
+2026-12-23 03:12:04  brodalf-cli 0.27.0: new C:\Users\Public\Family.brodalf
+2026-12-23 03:12:04  brodalf-cli 0.27.0: scan C:\Users\Public\Family.brodalf
+2026-12-23 03:12:04  scanning C:\Users\Public\Home\Documents
+2026-12-23 03:12:04  scanning C:\Users\Public\Home\Pictures
+2026-12-23 03:12:04  brodalf-cli 0.27.0: drive C:\Users\Public\Family.brodalf
+2026-12-23 03:12:05  brodalf-cli 0.27.0: drive C:\Users\Public\Family.brodalf
+2026-12-23 03:12:05  brodalf-cli 0.27.0: drive C:\Users\Public\Family.brodalf
+2026-12-23 03:12:05  brodalf-cli 0.27.0: drive C:\Users\Public\Family.brodalf
+2026-12-23 03:12:05  brodalf-cli 0.27.0: backup C:\Users\Public\Family.brodalf
+2026-12-23 03:12:06  brodalf-cli 0.27.0: backup C:\Users\Public\Family.brodalf
+2026-12-23 03:12:08  brodalf-cli 0.27.0: backup C:\Users\Public\Family.brodalf
+2026-12-23 03:12:09  brodalf-cli 0.27.0: scan C:\Users\Public\Family.brodalf
+2026-12-23 03:12:09  scanning C:\Users\Public\Home\Documents
+2026-12-23 03:12:09  scanning C:\Users\Public\Home\Pictures
+2026-12-23 03:12:09  brodalf-cli 0.27.0: star C:\Users\Public\Family.brodalf
+2026-12-23 03:12:09  brodalf-cli 0.27.0: place C:\Users\Public\Family.brodalf
+2026-12-23 03:12:10  brodalf-cli 0.27.0: backup C:\Users\Public\Family.brodalf
+2026-12-23 03:12:10  brodalf-cli 0.27.0: encrypt-folder C:\Users\Public\Family.brodalf
+2026-12-23 03:12:10  brodalf-cli 0.27.0: backup C:\Users\Public\Family.brodalf
+2026-12-23 03:12:12  brodalf-cli 0.27.0: check C:\Users\Public\Family.brodalf
+2026-12-23 03:12:13  BRODALF 0.27.0 started
+2026-12-23 03:12:14  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+2026-12-23 03:12:14  3 backup drives are plugged in.
+2026-12-23 03:12:14  Blue WD 4TB (location: Box 3, garage shelf) is plugged in.
+2026-12-23 03:12:14  Extra place found: Dropbox folder on the laptop.
+2026-12-23 03:12:14  Green Vault is plugged in.
+2026-12-23 03:12:14  Tiny stick is plugged in.
+2026-12-23 03:12:14  Scanning C:\Users\Public\Home\Documents
+2026-12-23 03:12:14  Scanning C:\Users\Public\Home\Pictures
+2026-12-23 03:12:14  Scan done: 154 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+2026-12-23 03:12:39  Restored 156 files (12 MB) into C:\Users\Public\Back.
+2026-12-23 03:13:04  Left alone, because something else is already at C:\Users\Public\Back\Documents\budget 9.docx
+2026-12-23 03:13:04  Restored 0 files (0 bytes) into C:\Users\Public\Back. 155 were already there. 1 file left alone because another file was already there: nothing was overwritten.
+2026-12-23 03:13:56  Scanning C:\Users\Public\Home\Documents
+2026-12-23 03:13:56  Scanning C:\Users\Public\Home\Pictures
+2026-12-23 03:13:56  Scan done: 154 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+2026-12-23 03:13:59  BRODALF 0.27.0 started
+2026-12-23 03:14:17  recovered the catalog from W:/BRODALF/07e1f1d6-142b-41f4-b9a3-c809122ccad9/catalog-r00000026.brodalf to C:\Users\Public\Family.brodalf
+2026-12-23 03:14:17  Database recovered from the drive Green Vault (W:), the copy saved 12/23/2026 3:12 AM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.
+2026-12-23 03:14:17  Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.
+2026-12-23 03:14:17  3 backup drives are plugged in.
+2026-12-23 03:14:17  Blue WD 4TB (location: Box 3, garage shelf) is plugged in.
+2026-12-23 03:14:17  Extra place found: Dropbox folder on the laptop.
+2026-12-23 03:14:17  Green Vault is plugged in.
+2026-12-23 03:14:17  Tiny stick is plugged in.
+2026-12-23 03:14:17  Scanning C:\Users\Public\Home\Documents
+2026-12-23 03:14:17  Scanning C:\Users\Public\Home\Pictures
+2026-12-23 03:14:17  Scan done: 154 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+2026-12-23 03:14:17  Not looked at, as it is not plugged in: Red SanDisk 64GB. If it was backed up after 12/23/2026 3:12 AM, it holds a newer copy of the database: plug it in and recover from it instead.
+

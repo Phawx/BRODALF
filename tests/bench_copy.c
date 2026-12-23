@@ -13,8 +13,7 @@
  *   bench_copy settle DIR FILES BYTES THREADS GROUP
  *       files written, flushed and named as a backup does it
  *
- * Not a test: run by hand (docs/DESIGN.md, "Speed of backup, check and
- * restore"). */
+ * Not a test: run by hand (docs/DESIGN.md, "Speed"). */
 #include "brodalf.h"
 #include "internal.h"
 #include "prof.h"

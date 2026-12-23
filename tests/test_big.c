@@ -82,7 +82,7 @@ static void timed(const char *what)
 static void exec_or_die(bd_catalog *cat, const char *sql)
 {
     char *err = NULL;
-    if (sqlite3_exec(cat->db, sql, NULL, NULL, &err) != SQLITE_OK) {
+    if ((strcmp(sql, "COMMIT") == 0 ? bd_commit(cat) : sqlite3_exec(cat->db, sql, NULL, NULL, &err)) != 0) {
         fprintf(stderr, "%s\n-> %s\n", sql, err ? err : "?");
         exit(1);
     }
@@ -174,6 +174,8 @@ int main(int argc, char **argv)
              " WHERE v.version_no=1 AND CAST(substr(n.name, 2, 7) AS INTEGER) %% 2 = 0;",
              (long long)blue, (long long)red);
     exec_or_die(cat, sql);
+    /* As a scan leaves it: a file has the size of its version now. */
+    exec_or_die(cat, "UPDATE nodes SET size=(SELECT v.size FROM versions v WHERE v.id=current_version_id) WHERE current_version_id IS NOT NULL");
     exec_or_die(cat, "COMMIT");
     bd_catalog_mark_changed(cat);
     timed("make the database in SQL");

@@ -51,7 +51,15 @@ def see(name,main=True):
     if not a.alive(): print("!!! APP IS DEAD", a.p.poll()); return
     for w in a.dialogs(): print(f" DIALOG [{w.class_name()}] {w.window_text()!r}\n"+dtext(w))
     if main:
-        t=dtext(a.win); print(" MAIN "+repr(a.win.window_text())+"\n"+t)
+        t="\n".join(l for l in dtext(a.win).split("\n") if not any(q in l for q in ("Scan now","'&Check drive","&Restore...","&Drives...","Settin&gs","Star it","Encrypt it...'","What to leave","More ▾")))
+        try:
+            from pywinauto import Application
+            u=Application(backend="uia").connect(handle=a.win.handle).window(handle=a.win.handle)
+            for e in u.descendants():
+                k=e.element_info.control_type
+                if k in("Text","ListItem","Hyperlink","TreeItem","ProgressBar","DataItem","Pane","Custom","Group") and e.window_text() and e.is_visible(): t+="\n  uia "+k+": "+repr(e.window_text()[:400])
+        except Exception as e: t+="\n uia err "+str(e)[:200]
+        print(" MAIN "+repr(a.win.window_text())+"\n"+t)
     sys.stdout.flush()
 def press(t,main=True):
     a=A[0]
@@ -95,3 +103,44 @@ def step(f):
     try: f()
     except Exception: traceback.print_exc(file=sys.stdout); 
     sys.stdout.flush()
+
+def flow(prefs, secs=60, tag="flow"):
+    """answers dialogs in turn; stops when idle and none is up"""
+    t=time.time(); quiet=0; k=0
+    while time.time()-t<secs and k<12:
+        a=A[0]
+        if not a.alive(): print("!!! APP DEAD"); return
+        ds=a.dialogs()
+        if ds:
+            quiet=0; k+=1; see(tag,False)
+            for p in prefs:
+                if has(p) and any(c.class_name()=="Button" and c.window_text().replace("&","").startswith(p) for w in a.dialogs() for c in w.descendants()):
+                    press(p,False); break
+            else:
+                print(" (no wanted answer: OK/Close)"); 
+                for p in ("OK","Close","Not now","Cancel"):
+                    if press(p,False): break
+            time.sleep(.8); continue
+        busy=any(c.is_visible() and c.is_enabled() and c.window_text().replace("&","").startswith("Stop") for c in a.win.descendants(class_name="Button"))
+        quiet=0 if busy else quiet+1
+        if quiet>5: break
+        time.sleep(.5)
+    print(f" flow done in {time.time()-t:.1f}s, {k} dialogs")
+def folder(p):
+    Path(p).mkdir(parents=True,exist_ok=True); r=typepath(p,"Choose this folder"); time.sleep(1); return r
+def cmp(dst,what=None):
+    dst=Path(dst); s=srcs() if what is None else what
+    hs={}
+    for p in dst.rglob("*"):
+        if p.is_file(): hs.setdefault(h(p),[]).append(str(p.relative_to(dst)))
+    miss=[k for k,v in s.items() if v not in hs]
+    print(f"  RESTORED into {dst}: {sum(len(v) for v in hs.values())} files; {len(s)-len(miss)} of {len(s)} wanted contents there; missing {[Path(m).name for m in miss][:10]}")
+SETUP=["Set it up as a backup drive","Back up now","OK","Save","Not now"]
+def newdb(paths,save=None):
+    press("New database")
+    for p in paths:
+        press("Add",False); typepath(p,"Choose this folder")
+    see("newdb",False); press("Next",False)
+    if save: typepath(save,"Save")
+    else: see("save-default",False); press("Save",False)
+    flow(["OK"],60,"after-save"); see("scanned")

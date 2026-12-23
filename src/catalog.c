@@ -293,13 +293,13 @@ static const char *SCHEMA_SQL =
     "  save_id TEXT PRIMARY KEY, line_id TEXT NOT NULL, number INTEGER NOT NULL) WITHOUT ROWID;"
     /* What another copy of this database knew of a file here otherwise than
      * this one (behind.c). kind: BD_PARTED_*. version_id: the contents it
-     * had there; rel_path: the name. */
+     * had there, one row for each when there are several; rel_path: the name. */
     "CREATE TABLE parted("
     "  node_id INTEGER NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,"
     "  kind INTEGER NOT NULL,"
     "  version_id INTEGER REFERENCES versions(id) ON DELETE CASCADE,"
-    "  rel_path TEXT,"
-    "  PRIMARY KEY(node_id, kind)) WITHOUT ROWID;"
+    "  rel_path TEXT);"
+    "CREATE UNIQUE INDEX parted_one ON parted(node_id, kind, COALESCE(version_id,0));"
     "CREATE INDEX parted_version ON parted(version_id) WHERE version_id IS NOT NULL;"
     /* Jobs that write or mark, while they run (jobcut.c). cut: one found
      * here when the database was opened, so it never ended. */

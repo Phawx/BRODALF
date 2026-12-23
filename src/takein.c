@@ -880,6 +880,19 @@ static int parted_set(taking *k, int64_t node, int kind, int64_t version, const 
     return done(q);
 }
 
+/* What was said of earlier contents of the very same file there. */
+static int parted_drop(taking *k, int64_t node, const their_version *v, size_t nv)
+{
+    for (size_t i = 0; i < nv; i++) {
+        sqlite3_stmt *q = st(k, Q_PARTED_DROP, "DELETE FROM main.parted WHERE node_id=?1 AND kind=" BD_STR(BD_PARTED_CONTENTS) " AND version_id=?2");
+        if (!q) return -1;
+        sqlite3_bind_int64(q, 1, node);
+        sqlite3_bind_int64(q, 2, v[i].mine);
+        if (done(q) != 0) return -1;
+    }
+    return 0;
+}
+
 /* A new row at a place, deleted until it is said to be otherwise; its id. */
 static int64_t node_add(taking *k, int64_t root, const char *rel, int is_dir, int64_t parent, int64_t since)
 {
@@ -1037,7 +1050,7 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
     /* What the person there has not settled yet is no change of theirs: a file
      * deleted or renamed on this PC, say, that is there as it was. */
     char open_sql[200];
-    snprintf(open_sql, sizeof(open_sql), "SELECT COALESCE(SUM(1<<kind),0) FROM theirs.parted WHERE node_id=%lld AND kind IN (" BD_STR(BD_PARTED_NAME) "," BD_STR(BD_PARTED_DELETED) ")", (long long)id);
+    snprintf(open_sql, sizeof(open_sql), "SELECT COALESCE(SUM(DISTINCT 1<<kind),0) FROM theirs.parted WHERE node_id=%lld AND kind IN (" BD_STR(BD_PARTED_NAME) "," BD_STR(BD_PARTED_DELETED) ")", (long long)id);
     int64_t unsettled = one(cat, open_sql);
     if (unsettled < 0) goto fail;
     if (unsettled & (1 << BD_PARTED_NAME)) t_did.moved = 0;
@@ -1138,14 +1151,10 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
         end.mtime = one(cat, sql);
         end.btime = now.btime;
         if (!behind) *(why == BD_UNREAD_OLDER_NO ? &k->st->older : &k->st->missing) += 1;
-        /* What was said of another version before. */
-        sqlite3_stmt *q = st(k, Q_PARTED_DROP, "DELETE FROM main.parted WHERE node_id=?1 AND kind=" BD_STR(BD_PARTED_CONTENTS));
-        if (!q) goto fail;
-        sqlite3_bind_int64(q, 1, node);
-        if (done(q) != 0) goto fail;
+        if (parted_drop(k, node, v, nv) != 0) goto fail;
     }
     if (both) {
-        if (parted_set(k, node, BD_PARTED_CONTENTS, want->mine, NULL) != 0) goto fail;
+        if (parted_drop(k, node, v, nv) != 0 || parted_set(k, node, BD_PARTED_CONTENTS, want->mine, NULL) != 0) goto fail;
         k->st->both++;
     }
     /* Nothing of it is here: then it is as it is there, its name too. */

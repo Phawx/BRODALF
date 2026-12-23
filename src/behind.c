@@ -340,7 +340,7 @@ bd_status bd_list_parted(bd_catalog *cat, int64_t source_id, bd_parted_fn fn, vo
                                     " COALESCE(v.mtime_ns,0), COALESCE(v.size,0), " PARTED_READY ", COALESCE((SELECT version_no FROM versions WHERE id=n.current_version_id),0), n.mtime_ns,"
                                     " (SELECT group_concat(label, ', ') FROM (SELECT DISTINCT m.label AS label FROM copies c JOIN media m ON m.id=c.media_id"
                                     "  WHERE c.version_id=d.version_id AND c.state='ok' AND " BD_SQL_USABLE("c") " ORDER BY m.label))"
-                                    PARTED_FROM " ORDER BY d.kind, s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE", -1, &q, NULL) != SQLITE_OK)
+                                    PARTED_FROM " ORDER BY d.kind, s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE, d.version_id", -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list the files changed in two places");
     sqlite3_bind_int64(q, 1, source_id);
     while (bd_row(cat, q)) {
@@ -758,17 +758,18 @@ bd_status bd_behind_beside(bd_catalog *cat, int64_t source_id, bd_catch_up_stats
     memset(stats, 0, sizeof(*stats));
     sqlite3_stmt *q;
     bd_status s = BD_OK;
-    int64_t last = 0;
+    int64_t last = 0, version = 0;
     bd_cancel_reset(cat);
-    if (sqlite3_prepare_v2(cat->db, "SELECT n.id, d.version_id, s.path, n.rel_path, " PARTED_READY PARTED_FROM " AND d.kind=" BD_STR(BD_PARTED_CONTENTS) " AND n.id>?2 ORDER BY n.id LIMIT 1", -1, &q, NULL) != SQLITE_OK)
+    if (sqlite3_prepare_v2(cat->db, "SELECT n.id, d.version_id, s.path, n.rel_path, " PARTED_READY PARTED_FROM " AND d.kind=" BD_STR(BD_PARTED_CONTENTS) " AND (n.id, d.version_id)>(?2, ?3) ORDER BY n.id, d.version_id LIMIT 1", -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list the files changed in two places");
     while (s == BD_OK && !bd_cancelled(cat)) {
         sqlite3_reset(q);
         sqlite3_bind_int64(q, 1, source_id);
         sqlite3_bind_int64(q, 2, last);
+        sqlite3_bind_int64(q, 3, version);
         if (!bd_row(cat, q)) break;
         last = sqlite3_column_int64(q, 0);
-        int64_t version = sqlite3_column_int64(q, 1);
+        version = sqlite3_column_int64(q, 1);
         char *root = bd_strdup((const char *)sqlite3_column_text(q, 2)), *rel = bd_strdup((const char *)sqlite3_column_text(q, 3));
         int ready = sqlite3_column_int(q, 4);
         sqlite3_reset(q);
@@ -801,7 +802,7 @@ bd_status bd_behind_beside(bd_catalog *cat, int64_t source_id, bd_catch_up_stats
             s = drive_went(cat, s, rs.drive_gone);
             if (s == BD_OK && rs.files_restored + rs.files_already_there > 0) {
                 stats->files_done++;
-                run1(cat, "DELETE FROM parted WHERE node_id=?1 AND kind=" BD_STR(BD_PARTED_CONTENTS), last, 0);
+                run1(cat, "DELETE FROM parted WHERE node_id=?1 AND kind=" BD_STR(BD_PARTED_CONTENTS) " AND version_id=?2", last, version);
             } else if (s == BD_OK) stats->files_failed++;
         }
         free(link);

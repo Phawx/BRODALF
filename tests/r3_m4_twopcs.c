@@ -373,13 +373,14 @@ static void two_pcs(int s, int rounds)
                 REQUIRE_OK(bd_catalog_recover(dc.path, at("probe.brodalf")), NULL);
                 REQUIRE_OK(bd_catalog_open(at("probe.brodalf"), &t), NULL);
                 state_of_db(t, &theirs);
-                bd_catalog_close(t);
-                char *fresh = calloc(theirs.n + 1, 1); /* contents this one never knew */
+                char *fresh = calloc(theirs.n + 1, 1); /* contents this one never knew, and a drive has */
                 for (size_t i = 0; i < theirs.n; i++) {
-                    char sql[200];
+                    char sql[200], held[200];
                     snprintf(sql, sizeof(sql), "SELECT NOT EXISTS(SELECT 1 FROM versions WHERE hash='%s')", theirs.v[i].hash);
-                    fresh[i] = (char)number(cat->db, sql);
+                    snprintf(held, sizeof(held), "SELECT EXISTS(SELECT 1 FROM versions v JOIN copies c ON c.version_id=v.id WHERE v.hash='%s' AND c.state='ok')", theirs.v[i].hash);
+                    fresh[i] = (char)(number(cat->db, sql) == 1 && number(t->db, held) == 1);
                 }
+                bd_catalog_close(t);
                 bd_take_in_stats ts;
                 later();
                 /* Many files changed at once, and no answer yet. */

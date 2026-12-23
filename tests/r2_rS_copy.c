@@ -199,6 +199,8 @@ static void play(lines *l)
         FILE *f = bd_fopen(at(name), "r+b");
         fputc('?', f);
         fputc('!', f);
+        fclose(f);
+        f = bd_fopen(at(name), "r+b"); /* exFAT gives a file written to the time it is closed */
         bd_set_mtime(f, st.mtime_ns);
         fclose(f);
     }

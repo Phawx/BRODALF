@@ -10579,7 +10579,8 @@ static void files_fit_cols(void)
     for (int c = 0; c < FC_COUNT; c++) total += want[c];
     const struct { int col, least; } order[] = {
         {FC_TYPE, S(64)}, {FC_TYPE, 0}, {FC_NAME, S(150)},
-        {FC_STATUS, max(max(least_status, S(100)), g_files_want_words)}, {FC_COPIES, S(72)}, {FC_STATUS, max(least_status, S(100))},
+        {FC_STATUS, max(max(least_status, S(100)), g_files_want_words)}, {FC_COPIES, S(72)}, {FC_NAME, S(128)},
+        {FC_STATUS, max(least_status, S(100))},
         {FC_STATUS, least_status}, {FC_NAME, S(110)}};
     for (int i = 0; i < COUNT_OF(order) && total > w; i++) {
         int c = order[i].col, cut = want[c] - order[i].least;

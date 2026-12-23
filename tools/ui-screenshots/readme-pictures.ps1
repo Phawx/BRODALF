@@ -10,8 +10,8 @@
 #       -Cli build\Release\brodalf-cli.exe -Shots .\shots.exe -Ids ids.txt -Out docs\images
 #
 # The pictures are of a made-up family's backups: two backup roots, a drive
-# that is plugged in, one that is at somebody else's home, an extra place,
-# an encrypted folder, and a few files changed since the last backup. Look
+# that is plugged in, one that is at somebody else's home, an encrypted
+# folder, and a few files changed since the last backup. Look
 # at them before they are committed.
 param(
     [Parameter(Mandatory = $true)] [string] $Exe,
@@ -61,10 +61,10 @@ function New-Disk {
     if (-not (Test-Path "${Letter}:\")) { throw "${Letter}: did not appear" }
 }
 
-$docs = Join-Path $People "Documents"; $pics = Join-Path $People "Pictures"; $cloud = Join-Path $People "OneDrive"
-foreach ($d in $docs, $pics, $cloud) { if (Test-Path $d) { Remove-Item -Recurse -Force $d } }
+$docs = Join-Path $People "Documents"; $pics = Join-Path $People "Pictures"
+foreach ($d in $docs, $pics) { if (Test-Path $d) { Remove-Item -Recurse -Force $d } }
 if (Test-Path $Db) { Remove-Item -Force "$Db*" }
-New-Item -ItemType Directory -Force -Path $People, $cloud, $VhdDir | Out-Null
+New-Item -ItemType Directory -Force -Path $People, $VhdDir | Out-Null
 
 # ---- The files --------------------------------------------------------------
 foreach ($y in 2023, 2024, 2025) {
@@ -87,11 +87,10 @@ Run-Cli new $Db $docs $pics
 Run-Cli passphrase $Db
 Run-Cli scan $Db
 Run-Cli encrypt-folder $Db Documents Taxes
-Run-Cli star $Db Documents Letters
-Run-Cli drive $Db "B:\" "Blue WD" --location "Desk drawer"
-Run-Cli drive $Db "R:\" "Red Seagate" --location "At my sister's"
-Run-Cli place $Db $cloud "OneDrive on this PC" --limit 2GB
-Run-Cli backup $Db "R:\" "B:\" $cloud
+Run-Cli drive $Db "B:\" "Blue" --location "Desk drawer"
+Run-Cli drive $Db "R:\" "Red" --location "At my sister's"
+Run-Cli recovery-key $Db --sheet (Join-Path $People "Recovery sheet.html")
+Run-Cli backup $Db "R:\" "B:\"
 Run-Cli check $Db "R:\"
 Run-Cli check $Db "B:\"
 Diskpart "detach-red-now.txt" @("select vdisk file=`"$(Join-Path $VhdDir 'red.vhdx')`"", "detach vdisk")

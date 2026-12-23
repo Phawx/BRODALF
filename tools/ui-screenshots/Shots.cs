@@ -1158,7 +1158,7 @@ static class Shots {
         Phase("readme", delegate {
             Registry("0");
             Start(db);
-            N.SetWindowPos(main, IntPtr.Zero, 60, 40, 1080, 760, 0x0004 | 0x0010); // SWP_NOZORDER | SWP_NOACTIVATE
+            N.SetWindowPos(main, IntPtr.Zero, 60, 40, 1120, 800, 0x0004 | 0x0010); // SWP_NOZORDER | SWP_NOACTIVATE
             WaitIdle("on-opening", 90000);
             Foreground(main);
             if (Select("Documents", "Letters", "Letter to the landlord")) Shot(main, "gui-files");
@@ -1198,7 +1198,7 @@ static class Shots {
                 IntPtr d = WaitDialog(8000, IntPtr.Zero);
                 for (int i = 0; i < 4 && d != IntPtr.Zero; i++) {
                     if (N.GetProp(d, "BrodalfRestorePlan") != IntPtr.Zero) { Shot(d, "gui-restore-plan"); Dismiss(d); return; }
-                    if (IsFolderPicker(d)) PickFolder(d, Path.Combine(Path.GetDirectoryName(db), "Restored"));
+                    if (IsFolderPicker(d)) { string to = Path.Combine(Path.GetDirectoryName(db), "Restored"); Directory.CreateDirectory(to); PickFolder(d, to); }
                     else Yes(d, true);
                     WaitGone(d, 5000);
                     d = WaitDialog(5000, IntPtr.Zero);

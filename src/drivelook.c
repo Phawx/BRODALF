@@ -690,7 +690,7 @@ int bd_media_unnamed(bd_catalog *cat, const char *root, bd_unnamed_drive *out)
     return 1;
 }
 
-int bd_media_note_unnamed(bd_catalog *cat, const char *root)
+static int note_unnamed(bd_catalog *cat, const char *root)
 {
     bd_unnamed_drive u;
     if (!bd_media_unnamed(cat, root, &u) || !u.media_id) return 0;
@@ -713,5 +713,14 @@ int bd_media_note_unnamed(bd_catalog *cat, const char *root)
         changed |= look(cat, u.media_id, root, 0, 1, NULL, NULL);
     }
     bd_drive_stand(cat, u.media_id, 0, BD_STAND_MAYBE_WIPED);
+    return changed;
+}
+
+int bd_media_note_unnamed(bd_catalog *cat, const char *root)
+{
+    if (!cat || !cat->db) return 0;
+    bd_looked_begin(cat);
+    int changed = note_unnamed(cat, root);
+    bd_looked_end(cat);
     return changed;
 }

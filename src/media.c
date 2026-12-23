@@ -1117,9 +1117,8 @@ static bd_status match_wiped(bd_catalog *cat, const char *root, int64_t *media_i
 }
 
 /* The drives not plugged in, in the folder each was last seen at. */
-void bd_media_note_wiped(bd_catalog *cat)
+static void note_wiped(bd_catalog *cat)
 {
-    if (!cat || !cat->db) return;
     /* A look, as at what is plugged in: no change that needs a save of its
      * own, unless a drive is found wiped now. */
     int64_t before = cat->changes;
@@ -1184,6 +1183,14 @@ void bd_media_note_wiped(bd_catalog *cat)
     for (int i = 0; i < n; i++) free(a[i].root);
     free(a);
     if (!found) bd_catalog_noted(cat, before);
+}
+
+void bd_media_note_wiped(bd_catalog *cat)
+{
+    if (!cat || !cat->db) return;
+    bd_looked_begin(cat);
+    note_wiped(cat);
+    bd_looked_end(cat);
 }
 
 static int media_there(bd_catalog *cat, int64_t media_id);
@@ -2282,7 +2289,7 @@ static int now_is_original(bd_catalog *cat, int64_t media_id, const char *first,
     return w->last_root && *w->last_root && bd_same_root(w->last_root, now) && !bd_same_root(w->last_root, first);
 }
 
-bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media_id, bd_log_fn log, void *log_ctx)
+static bd_status connect_at(bd_catalog *cat, const char *root, int64_t *out_media_id, bd_log_fn log, void *log_ctx)
 {
     int64_t before = cat->changes;
     char *path;
@@ -2387,6 +2394,14 @@ bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media
     bd_drive_test_tidy(cat, id, log, log_ctx);
     if (out_media_id) *out_media_id = id;
     return BD_OK;
+}
+
+bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media_id, bd_log_fn log, void *log_ctx)
+{
+    bd_looked_begin(cat);
+    bd_status s = connect_at(cat, root, out_media_id, log, log_ctx);
+    bd_looked_end(cat);
+    return s;
 }
 
 static int media_uuid_of(bd_catalog *cat, int64_t media_id, char *out, size_t cap)

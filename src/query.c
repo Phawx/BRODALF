@@ -1716,6 +1716,7 @@ bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_d
     }
     sqlite3_bind_text(q, 1, kinds, -1, SQLITE_STATIC);
     int stop = 0;
+    char same_as[4200], same_on[1000];
     while (!stop && bd_row(cat, q)) {
         const bd_held *h = bd_held_get(t, sqlite3_column_int64(q, 6));
         if (!h) continue;
@@ -1733,7 +1734,9 @@ bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_d
         info.drives = names[0] ? names[0] : "";
         info.drives_plugged = names[1] ? names[1] : "";
         info.connected = info.drives_plugged[0] != '\0';
-        info.backed_up = info.drives[0] != '\0';
+        info.backed_up = 0;
+        for (int i = 0; info.drives[0] && i < f->n_copies; i++)
+            info.backed_up |= f->copies[i].ok && f->copies[i].version_id == f->current && bd_pass_counts(w, f, &f->copies[i]);
         info.acknowledged = f->deleted_ack;
         /* An older version where the last one has no copy (U163). */
         info.older_drives = info.drives[0] || !names[2] ? "" : names[2];
@@ -1741,6 +1744,12 @@ bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_d
         info.copies_bad = f->n_copies > 0 && !f->cur_ok && !f->older_ok;
         info.last_unread = f->unread || f->online == 2;
         info.lost_drives = info.drives[0] || info.older_drives[0] || !names[3] ? "" : names[3];
+        info.same_as = same_as;
+        info.same_drives = same_on;
+        if (info.drives[0] || !bd_borrows(t, info.node_id) ||
+            !bd_same_contents(cat, info.node_id, same_as, sizeof(same_as), same_on, sizeof(same_on)))
+            same_as[0] = same_on[0] = '\0';
+        info.restorable = info.drives[0] || info.older_drives[0] || info.lost_drives[0] || same_as[0];
         stop = fn(ctx, &info) != 0;
         for (int i = 0; i < 4; i++) free(names[i]);
     }

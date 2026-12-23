@@ -465,7 +465,7 @@ if want("U139"):
     expect(0, "U139: back up", "backup", cat, red)
     write(os.path.join(src, "NOTE.txt"), "pay us")
     expect(0, "U139: scan", "scan", cat)
-    o, _ = expect(0, "U139: plan", "restore-plan", cat, "--dest", src, "--json")
+    o, _ = expect(2, "U139: plan", "restore-plan", cat, "--dest", src, "--json")
     pj = json.loads(o)
     if pj.get("files_to_compare") != 1 or pj.get("files_no_copy") != 1:
         bad("U139: plan compares %s, %s never backed up\n%s" % (pj.get("files_to_compare"), pj.get("files_no_copy"), o))

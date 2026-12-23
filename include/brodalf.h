@@ -309,6 +309,15 @@ int64_t bd_catalog_saved_ms(bd_catalog *cat);
 /* Close: the changes beside the file are taken into it, and it is one file
  * again. */
 void bd_catalog_close(bd_catalog *cat);
+/* The same for one opened to look at (bd_catalog_open_read). What the looks
+ * at the drives found that bears on what counts (a damaged copy, a wiped or
+ * cloned drive) is then put into the database, opened for writing for a
+ * moment: the next look reads other copies and may not find it. It waits
+ * for nobody. Not BD_OK: it could not be kept, and why; BD_ERR_LOCKED:
+ * another BRODALF (or program) has the database open, or changed it since;
+ * BD_ERR_FORMAT: the database is damaged. Nothing is put into one that was
+ * met damaged while it was looked at (bd_catalog_damaged). */
+bd_status bd_catalog_close_keeping(bd_catalog *cat, char *why, size_t cap);
 
 /* 1 when the disk or share that path is on is not there now (a USB stick
  * unplugged, a share not connected): its name in top ("X:",
@@ -2277,7 +2286,8 @@ bd_status bd_restore(bd_catalog *cat, int64_t source_id, const char *rel_prefix,
 
 typedef struct {
     /* Only files deleted from their folder, each as it was when last seen.
-     * See bd_list_deleted. */
+     * See bd_list_deleted. One no drive has a good copy of is counted and
+     * named as in any restore (files_no_copy, files_no_good_copy). */
     int deleted_only;
     /* With the files there now, also those deleted from their folder,
      * each as it was when last seen. */
@@ -2959,6 +2969,14 @@ typedef struct {
      * broken that hold a good copy of any version, ", " between them; "" if
      * none. bd_media_found brings those copies back. */
     const char *lost_drives;
+    /* When drives is "": another file whose copy holds the same contents,
+     * and the drives it is on (bd_same_contents): a restore takes them from
+     * there. Both "" if none. */
+    const char *same_as, *same_drives;
+    /* A restore can bring it back, now or once a drive is plugged in (or
+     * found): one of drives, older_drives, same_drives and lost_drives is
+     * not "". */
+    int restorable;
 } bd_deleted_info;
 typedef int (*bd_deleted_fn)(void *ctx, const bd_deleted_info *info);
 /* fn may be NULL to only count; *count may be NULL. */

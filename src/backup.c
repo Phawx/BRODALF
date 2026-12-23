@@ -3194,8 +3194,8 @@ static int small_writers(int sealed)
 
 static void say_no_room(const backup_dest *d, int n, bd_log_fn log, void *log_ctx)
 {
-    if (n > 1) bd_logf(log, log_ctx, "\"%s\" has no room for some of the files: they wait for another drive", d->label);
-    else bd_logf(log, log_ctx, "the drive has no room for some of the files: they wait for another drive");
+    if (n > 1) bd_logf(log, log_ctx, "\"%s\" has no room for some of the files", d->label);
+    else bd_logf(log, log_ctx, "the drive has no room for some of the files");
 }
 
 /* What became of a copy written from memory. */
@@ -5790,10 +5790,11 @@ int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_l
 /* The files a restore brings back (?4, restore_mode): 0 the latest
  * backed-up state of every file still in its folder; 1 only the files
  * deleted from it, each as it was when last seen; 2 both. */
-/* A deleted file no drive ever held is left out: nothing can bring it
- * back, so it is no file the restore failed at (U180). With ?7, unless
- * another file's copy holds the same contents: moved to another backup root
- * before its first backup, say. */
+/* A deleted file is one of them also when no drive holds a good copy of it:
+ * it may come back from another file's copy with the same contents, and one
+ * that cannot come back is counted and named, as the lists of deleted files
+ * have it. Not one a skip rule leaves out (it is still in its folder), nor a
+ * folder. */
 /* 3 (changed_only): only the files a mass change counts, changed (their
  * contents now never backed up) or deleted and not yet seen, those deleted
  * before it too (GONE_COMES_BACK). ?7 (before_ms > 0): every file and
@@ -5810,7 +5811,7 @@ int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_l
     "  WHEN ?4=4 THEN n.is_dir=0 AND n.deleted=0 AND " BD_SQL_BEHIND("n") " AND EXISTS(SELECT 1 FROM copies bc" \
     "   JOIN temp.connected bk ON bk.media_id=bc.media_id WHERE bc.version_id=n.current_version_id AND bc.state='ok')" \
     "  WHEN ?4=2 THEN 1 WHEN ?4<>0 THEN n.deleted<>0 ELSE n.deleted=0 END)"                                  \
-    " AND (?7>0 OR n.deleted=0 OR EXISTS(SELECT 1 FROM versions av JOIN copies ac ON ac.version_id=av.id"    \
+    " AND (?7>0 OR n.deleted=0 OR (n.is_dir=0 AND n.left_out=0) OR EXISTS(SELECT 1 FROM versions av JOIN copies ac ON ac.version_id=av.id" \
     "  WHERE av.node_id=n.id AND ac.state='ok'))"                                                           \
     " AND (((?1=0 OR n.source_id=?1) AND (?2='' OR n.rel_path=?2 OR substr(n.rel_path,1,length(?2)+1)=?2||'/')" \
     "   AND (?7<=0 OR ?2<>'' OR ts.node_id IS NULL))"                                                       \
@@ -8984,7 +8985,8 @@ static int plan_one_drive(bd_catalog *cat, int64_t source_id, const char *prefix
         const bd_held *h = bd_facts_at(t, i);
         const bd_pass_file *f = &h->f;
         /* As RESTORE_WHERE. */
-        if (!files[i] || (source_id && h->source_id != source_id) || (f->deleted ? !mode || (!f->cur_ok && !f->older_ok) : mode == 1))
+        if (!files[i] || (source_id && h->source_id != source_id) ||
+            (f->deleted ? !mode || (f->left_out && !f->cur_ok && !f->older_ok) : mode == 1))
             continue;
         if (!f->restore_version) { /* never read, so no version of it was ever backed up */
             counts->files += files[i];
@@ -9330,11 +9332,13 @@ static bd_status plan_each(bd_catalog *cat, int64_t source_id, const char *rel_p
     }
 
     /* Files no scan could read yet: no version, so no copy anywhere. */
-    if (mode != 1 && mode != 3 && !restore_before(opts)) {
+    if (mode != 3 && !restore_before(opts)) {
         sqlite3_stmt *nq;
         if (sqlite3_prepare_v2(cat->db, tables.who ? "SELECT COUNT(*) FROM temp.restore_pick rp CROSS JOIN nodes n ON n.id=rp.node_id"
-                                                     " WHERE rp.who=?2 AND n.is_dir=0 AND n.deleted=0 AND n.current_version_id IS NULL"
-                                                   : "SELECT COUNT(*) FROM nodes n WHERE n.is_dir=0 AND n.deleted=0 AND n.current_version_id IS NULL"
+                                                     " WHERE rp.who=?2 AND n.is_dir=0 AND n.current_version_id IS NULL"
+                                                     " AND CASE WHEN n.deleted=0 THEN ?3<>1 ELSE ?3 IN (1,2) AND n.left_out=0 END"
+                                                   : "SELECT COUNT(*) FROM nodes n WHERE n.is_dir=0 AND n.current_version_id IS NULL"
+                                                     " AND CASE WHEN n.deleted=0 THEN ?3<>1 ELSE ?3 IN (1,2) AND n.left_out=0 END"
                                                      " AND (?1=0 OR n.source_id=?1)",
                                -1, &nq, NULL) != SQLITE_OK) {
             s = bd_fail_db(cat, "plan the restore");
@@ -9342,6 +9346,7 @@ static bd_status plan_each(bd_catalog *cat, int64_t source_id, const char *rel_p
         }
         if (tables.who) sqlite3_bind_int64(nq, 2, tables.who);
         else sqlite3_bind_int64(nq, 1, source_id);
+        sqlite3_bind_int(nq, 3, mode);
         int64_t never = bd_row(cat, nq) ? sqlite3_column_int64(nq, 0) : 0;
         sqlite3_finalize(nq);
         counts->files += never;

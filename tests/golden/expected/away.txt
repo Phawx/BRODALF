@@ -1961,6 +1961,7 @@ $ versions Docs letter.txt --json
   "same_disk_as_files": false,
   "drive_not_counted": false,
   "extra_place": false,
+  "counts": true,
   "kept_in": ""
  },
  {
@@ -1982,6 +1983,7 @@ $ versions Docs letter.txt --json
   "same_disk_as_files": false,
   "drive_not_counted": false,
   "extra_place": false,
+  "counts": true,
   "kept_in": ""
  },
  {
@@ -2003,6 +2005,7 @@ $ versions Docs letter.txt --json
   "same_disk_as_files": false,
   "drive_not_counted": false,
   "extra_place": false,
+  "counts": true,
   "kept_in": ""
  }
 ]
@@ -2316,7 +2319,7 @@ $ tree --json
 ]
 
 $ restore-plan
-[exit 0]
+[exit 2]
 plug these in, in this order:
   1. Red: 13 files (17 KB)
 15 files to restore, 2 with no copy anywhere
@@ -2324,7 +2327,7 @@ plug these in, in this order:
 a scan, have no good copy left, or are only on drives marked lost or broken)
 
 $ restore-plan --json
-[exit 0]
+[exit 2]
 {
  "drives": [
   {
@@ -2348,7 +2351,7 @@ $ restore-plan --json
 }
 
 $ restore-plan --root Docs
-[exit 0]
+[exit 2]
 plug these in, in this order:
   1. Red: 7 files (1.4 KB)
 8 files to restore, 1 with no copy anywhere
@@ -2356,7 +2359,7 @@ plug these in, in this order:
 a scan, have no good copy left, or are only on drives marked lost or broken)
 
 $ restore-plan --root Docs --json
-[exit 0]
+[exit 2]
 {
  "drives": [
   {
@@ -2384,7 +2387,7 @@ $ restore-plan --deleted
 plug these in, in this order:
   (nothing to plug in)
 0 files to restore, 0 with no copy anywhere
-nothing to restore: no file deleted from its folder is kept on your drives (deleted lists them)
+nothing to restore: no file was deleted from its folder (deleted lists those that were)
 
 $ restore-plan --deleted --json
 [exit 0]
@@ -2397,7 +2400,7 @@ $ restore-plan --deleted --json
  "files_retired": 0,
  "files_no_good_copy": 0,
  "files_older_version": 0,
- "nothing_to_restore": "no file deleted from its folder is kept on your drives (deleted lists them)"
+ "nothing_to_restore": "no file was deleted from its folder (deleted lists those that were)"
 }
 
 $ restore-plan --before 2100-01-01
@@ -2988,7 +2991,7 @@ $ search e --drive <W>/Red in the cupboard --json
 ! connected <W>/Red in the cupboard as "Red"
 
 $ restore-plan --drive <W>/Red in the cupboard
-[exit 0]
+[exit 2]
 connected <W>/Red in the cupboard as "Red"
 plug these in, in this order:
   1. Red: 13 files (17 KB)  [connected]
@@ -2997,7 +3000,7 @@ plug these in, in this order:
 a scan, have no good copy left, or are only on drives marked lost or broken)
 
 $ restore-plan --drive <W>/Red in the cupboard --json
-[exit 0]
+[exit 2]
 {
  "drives": [
   {

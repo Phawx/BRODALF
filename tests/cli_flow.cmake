@@ -366,9 +366,14 @@ file(COPY "${wdrive}/" DESTINATION "${WORK}/wide/clone")
 run(0 "read only: a clone plugged in too" tree "${wdb}" --drive "${wdrive}" --drive "${WORK}/wide/clone")
 expect_text("read only: a clone plugged in too" "most likely a copy")
 file(SHA256 "${wdb}" after)
-if(NOT after STREQUAL saved)
-    fail_check("a command that only reads saved a drive plugged in twice")
+# What was found of what counts is kept, also by a command that only looks:
+# the next one finds the clone unplugged, and is to say the same.
+if(after STREQUAL saved)
+    fail_check("a command that only looks forgot that the drive has a clone")
 endif()
+file(REMOVE_RECURSE "${WORK}/wide/clone")
+run(0 "read only: the clone unplugged" status "${wdb}")
+expect_text("read only: the clone unplugged" "until a check")
 
 file(REMOVE_RECURSE "${WORK}")
 if(failures GREATER 0)

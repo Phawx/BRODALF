@@ -458,6 +458,7 @@ static bd_catalog *catalog_alloc(const char *path)
 static void close_db(bd_catalog *cat)
 {
     if (cat->pf) bd_audit_end(cat);
+    bd_looked_free(cat);
     bd_memo_free(cat);
     bd_survey_forget(cat);
     bd_queue_forget(cat);
@@ -1438,7 +1439,7 @@ bd_status bd_catalog_keep_in_memory(bd_catalog *cat)
     uint8_t key[32];
     int sealed = bd_pf_key(cat->pf, key);
     close_db(cat); /* what cannot be folded into the file stays in the log, and is read from there */
-    cat->reading = 1;
+    cat->reading = cat->in_memory = 1;
     bd_status s = open_pf(cat, sealed ? key : NULL);
     bd_wipe(key, sizeof(key));
     return s;
@@ -1447,6 +1448,48 @@ bd_status bd_catalog_keep_in_memory(bd_catalog *cat)
 void bd_catalog_close(bd_catalog *cat)
 {
     catalog_free(cat, 1);
+}
+
+/* What was learnt put into the database at path, opened for that alone. */
+static bd_status keep_looked(const char *path, const uint8_t *key, struct bd_looked *l, char *why, size_t cap)
+{
+    bd_catalog *cat = catalog_alloc(path);
+    bd_status s = cat ? BD_OK : BD_ERR_NOMEM;
+    if (cat && key) bd_catalog_set_key(cat, key);
+    if (s == BD_OK) s = take_lock(cat, 0);
+    int locked = s == BD_OK;
+    if (s == BD_OK) s = open_pf(cat, key);
+    if (s == BD_OK && (s = bd_catalog_can_write(cat)) == BD_OK) {
+        int rc = bd_looked_put(cat, l);
+        l = NULL;
+        s = rc == 0 ? bd_catalog_save(cat) : rc > 0 ? BD_ERR_LOCKED : bd_fail_db(cat, "cannot save the database");
+    }
+    bd_looked_drop(l);
+    if (s != BD_OK) snprintf(why, cap, "%s", cat && cat->err[0] ? cat->err : bd_status_name(s));
+    if (s != BD_OK && cat && (cat->damaged || (cat->pf && bd_pf_damage(cat->pf, NULL)))) s = BD_ERR_FORMAT;
+    catalog_free(cat, locked);
+    return s;
+}
+
+bd_status bd_catalog_close_keeping(bd_catalog *cat, char *why, size_t cap)
+{
+    if (cap) why[0] = '\0';
+    /* Nothing is written into a database met damaged, and none that is away
+     * can be: what was read of it may be wrong too. */
+    struct bd_looked *l = cat && cat->pf && cat->reading && !bd_db_broken(cat) ? bd_looked_take(cat) : NULL;
+    if (!l) {
+        catalog_free(cat, 1);
+        return BD_OK;
+    }
+    uint8_t key[32];
+    int sealed = bd_pf_key(cat->pf, key);
+    char *path = bd_strdup(cat->path);
+    catalog_free(cat, 1); /* for as long as it is read nobody can write it */
+    bd_status s = path ? keep_looked(path, sealed ? key : NULL, l, why, cap) : BD_ERR_NOMEM;
+    if (!path) bd_looked_drop(l);
+    bd_wipe(key, sizeof(key));
+    free(path);
+    return s;
 }
 
 const char *bd_catalog_error(const bd_catalog *cat)

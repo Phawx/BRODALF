@@ -918,6 +918,10 @@ how many are gone or have another size, and they stop counting; the next
 backup to that drive copies those files again. The newest copy of the
 database on the drive is looked at too: when it is gone or was written over,
 BRODALF says so, and a backup puts a new one there.
+Each look reads other copies, so what one finds stays in the database, also
+when it was a command that only looks (`need`, `tree`). If that cannot be
+written just then, as another BRODALF is using it, the command says so: check
+the drive, or run it again later.
 
 A drive on which many copies were encrypted, renamed or replaced by other
 files **looks hit by ransomware**. Nothing on it counts any more, and
@@ -1205,7 +1209,8 @@ drive holds a file itself but one holds the same contents under another
 name, those are restored. A restore also runs when the disk the database is
 on is full or read-only: it then says that what it notes is not kept.
 **Restore deleted files** brings back deleted files as they were
-last seen, and right-clicking a version restores just that one.
+last seen (one that no drive holds is named, and the command line ends
+with 2), and right-clicking a version restores just that one.
 
 After many files changed at once, as when ransomware renamed what it
 encrypted, the files that are gone are not in a restore of what is in the
@@ -1514,7 +1519,7 @@ The exit code says how it went, for scripts and the Task Scheduler:
 | ---: | --- |
 | 0 | done, and nothing was left undone |
 | 1 | an error: a mistyped command, a wrong passphrase, a name or file that is not there |
-| 2 | done, with problems to look at: files not read, copied or restored, files that did not fit on the drive while a file is short of the copies you want, files restored only as an older version (their newest contents were never backed up), encrypted drives left out without the passphrase, a drive named that is not plugged in or went away while others were backed up, a drive left out because many files changed or no room was left while the others were backed up and files are still short of the copies you want, copies missing or damaged, files short of the copies you want (`need`, `at-risk`, `pending`) |
+| 2 | done, with problems to look at: files not read, copied or restored, files that did not fit on the drive while a file is short of the copies you want, files restored only as an older version (their newest contents were never backed up), encrypted drives left out without the passphrase, a drive named that is not plugged in or went away while others were backed up, a drive left out because many files changed or no room was left while the others were backed up and files are still short of the copies you want, copies missing or damaged, files short of the copies you want (`need`, `at-risk`, `pending`), a `restore-plan` whose restore will leave files or bring some back only as an older version, `--before` a date from before the first scan |
 | 3 | stopped with Ctrl+C; what it finished is kept |
 | 4 | not possible now: the drive is not plugged in, it went away during the job (what was copied first is kept, and the command says how many files that was), the database is open elsewhere, or the disk or share the database is on is not there |
 | 5 | many files changed at once and nothing was backed up to any drive (look at them, then use `--accept-changes`); with several drives, only the drives it trips for are left out, each named with why, and the others are backed up (exit 2). Until you accept the change, it holds for every drive that would take the changed files, also one that holds none of them yet; a change large only on the drive left out holds for that drive, and `changed` and `restore --changed` keep listing and undoing it, though the other drives took it in |

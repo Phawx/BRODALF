@@ -1852,14 +1852,16 @@ static void format_time_ms(int64_t ms, wchar_t *out, size_t n)
 }
 
 /* How long ago, in whole days of this PC's calendar: "today",
- * "yesterday", "5 days ago". */
+ * "yesterday", "5 days ago"; from two months on in months, then in years. */
 static void format_ago_ms(int64_t ms, wchar_t *out, size_t n)
 {
     long long days = (long long)days_ago(ms);
     if (days < 0) days = 0;
     if (days == 0) swprintf(out, n, L"%ls", T(L"today"));
     else if (days == 1) swprintf(out, n, L"%ls", T(L"yesterday"));
-    else swprintf(out, n, TN(days, L"%lld day ago", L"%lld days ago"), days);
+    else if (days < 61) swprintf(out, n, TN(days, L"%lld day ago", L"%lld days ago"), days);
+    else if (days < 730) swprintf(out, n, TN(days * 100 / 3044, L"%lld month ago", L"%lld months ago"), days * 100 / 3044);
+    else swprintf(out, n, TN(days * 100 / 36525, L"%lld year ago", L"%lld years ago"), days * 100 / 36525);
 }
 
 /* The user's Documents folder, or "" (UX review 8, 15, 19: a save dialog
@@ -5048,7 +5050,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"%ls is FAT32 and cannot hold files of 4 GB or more; reformat it as exFAT or NTFS. Such files wait for another drive.")},
     {BD_WHY_FAT32 ". Such files wait for another drive",
      N_(L"This drive is FAT32 and cannot hold files of 4 GB or more; reformat it as exFAT or NTFS. Such files wait for another drive.")},
-    {"\"%s\" has no room for some of the files: they wait for another drive", N_(L"%ls has no room for some of the files. They wait for another drive."), 0},
+    {"\"%s\" has no room for some of the files", N_(L"%ls has no room for some of the files."), 0},
     {"nothing fits on \"%s\": it has %s free, and BRODALF keeps %s free on each drive for its database copies",
      N_(L"Nothing fits on %ls: it has %ls free, and BRODALF keeps %ls free on each drive for its database copies.")},
     {"no starred file fits on \"%s\": it has %s free, and BRODALF's own files there (the next copy of the database) take %s",
@@ -5155,7 +5157,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"files changed since the scan are read again and backed up as they are now", N_(L"Files changed since the scan are read again and backed up as they are now.")},
     {"files that are online-only (in the cloud, not on this PC) are skipped, not downloaded",
      N_(L"Files that are online only (in the cloud, not on this PC) are skipped, not downloaded.")},
-    {"the drive has no room for some of the files: they wait for another drive", N_(L"The drive has no room for some of the files. They wait for another drive."), 0},
+    {"the drive has no room for some of the files", N_(L"The drive has no room for some of the files."), 0},
     {"nothing fits on the drive: it has %s free, and BRODALF keeps %s free on each drive for its database copies",
      N_(L"Nothing fits on the drive: it has %ls free, and BRODALF keeps %ls free on each drive for its database copies.")},
     {"no starred file fits on the place: it has %s free, and BRODALF's own files there (the next copy of the database) take %s",
@@ -6248,12 +6250,12 @@ static void job_log(void *ctx, const char *message)
     /* "The drive is full" names the drive, as with several drives at once
      * (critique 0.22.0, 6). */
     char named[1200];
-    static const char full_line[] = "the drive has no room for some of the files: they wait for another drive";
+    static const char full_line[] = "the drive has no room for some of the files";
     static const char nothing_line[] = "nothing fits on the drive: ";
     if (j->log_drive > 0 && (!strcmp(message, full_line) || !strncmp(message, nothing_line, sizeof(nothing_line) - 1))) {
         char label[256] = "";
         if (bd_media_get(g_cat, j->log_drive, 0, media_label_cb, label) == BD_OK && label[0]) {
-            if (message[0] == 't') snprintf(named, sizeof(named), "\"%s\" has no room for some of the files: they wait for another drive", label);
+            if (message[0] == 't') snprintf(named, sizeof(named), "\"%s\" has no room for some of the files", label);
             else snprintf(named, sizeof(named), "nothing fits on \"%s\": %s", label, message + sizeof(nothing_line) - 1);
             message = named;
         }
@@ -12479,7 +12481,7 @@ static void show_detail(void)
                r->left_out ? T(L"Left out by a skip rule: still in your folder, but no longer backed up. BRODALF still tracks its "
                                L"copies.")
                            : says ? T(says) : L"");
-    if (r->state == BD_STATE_SAME) {
+    if (r->state == BD_STATE_SAME || (r->state == BD_STATE_DELETED && !r->is_dir)) {
         char path[2048], on[600];
         if (bd_same_contents(g_cat, r->node_id, path, sizeof(path), on, sizeof(on))) {
             wchar_t *wpath = widen(path), *won = widen(on);
@@ -12798,14 +12800,14 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
                    L"%ls    %lld old copies went with the wipe: the next backup copies their files to it again\r\n"),
              indent, (long long)(ms.copies_wiped - ms.copies_wiped_old));
     if (bad_now(&ms))
-        wadd(t, TN(bad_now(&ms), L"%ls    %lld copy was missing or damaged when last checked: the next backup to it writes it again\r\n",
-                      L"%ls    %lld copies were missing or damaged when last checked: the next backup to it writes them again\r\n"),
+        wadd(t, TN(bad_now(&ms), L"%ls    %lld copy was missing or damaged when last looked at: the next backup to it writes it again\r\n",
+                      L"%ls    %lld copies were missing or damaged when last looked at: the next backup to it writes them again\r\n"),
              indent,
              (long long)bad_now(&ms));
     if (ms.copies_bad_old)
-        wadd(t, TN(ms.copies_bad_old, L"%ls    %lld copy of an older version (or of a deleted file) was missing or damaged when last checked: "
+        wadd(t, TN(ms.copies_bad_old, L"%ls    %lld copy of an older version (or of a deleted file) was missing or damaged when last looked at: "
                                       L"no backup writes it again\r\n",
-                      L"%ls    %lld copies of older versions (or of deleted files) were missing or damaged when last checked: "
+                      L"%ls    %lld copies of older versions (or of deleted files) were missing or damaged when last looked at: "
                       L"no backup writes them again\r\n"),
              indent, (long long)ms.copies_bad_old);
     if (ms.copies_never_read)
@@ -13107,14 +13109,14 @@ static void drive_form(HWND lv, const drive_snap *d)
                                                     L"%lld old copies went with the wipe: the next backup copies their files to it again"),
                        (long long)(ms.copies_wiped - ms.copies_wiped_old));
             if (bad_now(&ms))
-                kv_row(lv, KV_FACT, T(L"Damaged or missing"), TN(bad_now(&ms), L"%lld copy when last checked: the next backup to it writes it again",
-                                                                  L"%lld copies when last checked: the next backup to it writes them again"),
+                kv_row(lv, KV_FACT, T(L"Damaged or missing"), TN(bad_now(&ms), L"%lld copy when last looked at: the next backup to it writes it again",
+                                                                  L"%lld copies when last looked at: the next backup to it writes them again"),
                        (long long)bad_now(&ms));
             if (ms.copies_bad_old)
                 kv_row(lv, KV_FACT, T(L"Older versions"),
-                       TN(ms.copies_bad_old, L"%lld copy damaged or missing when last checked: no backup writes it again (Check drive... "
+                       TN(ms.copies_bad_old, L"%lld copy damaged or missing when last looked at: no backup writes it again (Check drive... "
                                              L"offers to stop listing it)",
-                          L"%lld copies damaged or missing when last checked: no backup writes them again (Check drive... "
+                          L"%lld copies damaged or missing when last looked at: no backup writes them again (Check drive... "
                           L"offers to stop listing them)"),
                        (long long)ms.copies_bad_old);
             if (ms.copies_never_read)
@@ -15630,10 +15632,10 @@ static void accept_old_ui(int64_t media_id)
     wchar_t name[600], msg[1600];
     media_name(media_id, name, 600);
     swprintf(msg, 1600,
-             TN(n, L"%lld copy on %ls of an older version (or of a deleted file) was damaged or missing when last checked. Only files as they "
+             TN(n, L"%lld copy on %ls of an older version (or of a deleted file) was damaged or missing when last looked at. Only files as they "
                    L"are now are backed up, so no backup writes it again.\n\nStop listing it as a problem? It stays as it is on the drive; "
                    L"nothing is deleted.",
-                L"%lld copies on %ls of older versions (or of deleted files) were damaged or missing when last checked. Only files as they "
+                L"%lld copies on %ls of older versions (or of deleted files) were damaged or missing when last looked at. Only files as they "
                 L"are now are backed up, so no backup writes them again.\n\nStop listing them as problems? They stay as they are on the "
                 L"drive; nothing is deleted."),
              (long long)n, name);
@@ -22889,9 +22891,9 @@ static int deleted_cb(void *ctx, const bd_deleted_info *d)
     g_del[g_del_n].root = xstrdup(d->source_name);
     g_del[g_del_n].left_out = d->left_out;
     g_del[g_del_n].copies_bad = d->copies_bad;
-    g_del[g_del_n].only_lost = d->lost_drives[0] != 0;
+    g_del[g_del_n].only_lost = d->lost_drives[0] && !d->same_as[0];
     int older = !d->drives[0] && d->older_drives[0] != 0;
-    g_del[g_del_n].backed_up = d->backed_up || d->drives[0] || older; /* W16 */
+    g_del[g_del_n].backed_up = d->restorable && !g_del[g_del_n].only_lost; /* W16 */
     if (d->left_out) g_del_left_out++;
     g_del_n++;
     wchar_t *src = widen(d->source_name), *wrel = widen(d->rel_path);
@@ -22906,6 +22908,13 @@ static int deleted_cb(void *ctx, const bd_deleted_info *d)
     format_time_ms(d->last_seen_ms, when, 64);
     format_bytes(d->size, size, 64);
     if (d->drives[0]) deleted_on_text(d->drives, d->drives_plugged, on, 600);
+    else if (d->same_as[0]) {
+        wchar_t *w = widen(d->same_drives), *as = widen(d->same_as);
+        int len = swprintf(on, 600, L"%ls: ", T(L"The same contents"));
+        if (len > 0) swprintf(on + len, 600 - (size_t)len, T(L"%ls, on %ls"), as ? as : L"", w ? w : L"");
+        free(w);
+        free(as);
+    }
     else if (older) {
         wchar_t *w = widen(d->older_drives);
         swprintf(on, 600, T(L"An older version on %ls"), w ? w : L"");
@@ -25917,7 +25926,7 @@ static int gone_no_copy_cb(void *ctx, const bd_deleted_info *d)
      * marked lost or broken: Found it brings them back */
     int64_t *n = ctx;
     if (d->left_out) n[1]++;
-    else if (!d->drives[0] && !d->older_drives[0]) {
+    else if (!d->restorable || (d->lost_drives[0] && !d->same_as[0])) {
         n[0]++;
         if (d->lost_drives[0]) n[3]++;
         else n[2] += d->copies_bad > 0;

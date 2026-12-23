@@ -224,7 +224,10 @@ if want("U180"):
     os.remove(os.path.join(r, "x.locked"))
     expect(0, "u180: scan the delete", "scan", db)
     expect(0, "u180: deleted suggests no restore", "deleted", db, out="deleted-forget", no_out="restore --deleted")
-    expect(0, "u180: restore --deleted: nothing to restore", "restore", db, os.path.join(b, "out"), "--deleted")
+    # One that nothing can bring back is named, and the exit code says so: it
+    # was left out without a word before.
+    expect(2, "u180: restore --deleted: nothing to restore", "restore", db, os.path.join(b, "out"), "--deleted",
+           out=["x.locked was never backed up", "1 never backed up"])
     expect(0, "u180: ack", "deleted-ack", db, "--all", no_out="with the drives that hold them")
 
 # U26: every forget asks first; --all takes no other words.

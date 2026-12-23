@@ -1222,10 +1222,6 @@ msgstr ""
 "Esta unidad es FAT32 y no admite archivos de 4 GB o más; formatéala de nuevo como exFAT o NTFS. Esos archivos esperan otra unidad."
 
 #, c-format
-msgid "%ls has no room for some of the files. They wait for another drive."
-msgstr "%ls no tiene sitio para algunos archivos. Esperan a otra unidad."
-
-#, c-format
 msgid ""
 "Nothing fits on %ls: it has %ls free, and BRODALF keeps %ls free on each drive for its database copies."
 msgstr ""
@@ -1538,11 +1534,6 @@ msgid ""
 "Files that are online only (in the cloud, not on this PC) are skipped, not downloaded."
 msgstr ""
 "Los archivos que solo están en línea (en la nube, no en este PC) se omiten, no se descargan."
-
-msgid ""
-"The drive has no room for some of the files. They wait for another drive."
-msgstr ""
-"La unidad no tiene sitio para algunos archivos. Esperan a otra unidad."
 
 #, c-format
 msgid ""
@@ -6243,26 +6234,6 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-"%ls    %lld copy was missing or damaged when last checked: the next backup to it writes it again\r\n"
-msgid_plural ""
-"%ls    %lld copies were missing or damaged when last checked: the next backup to it writes them again\r\n"
-msgstr[0] ""
-"%ls    %lld copia faltaba o estaba dañada en la última comprobación: la próxima copia de seguridad en ella la volverá a escribir\r\n"
-msgstr[1] ""
-"%ls    %lld copias faltaban o estaban dañadas en la última comprobación: la próxima copia de seguridad en ella las volverá a escribir\r\n"
-
-#, c-format
-msgid ""
-"%ls    %lld copy of an older version (or of a deleted file) was missing or damaged when last checked: no backup writes it again\r\n"
-msgid_plural ""
-"%ls    %lld copies of older versions (or of deleted files) were missing or damaged when last checked: no backup writes them again\r\n"
-msgstr[0] ""
-"%ls    %lld copia de una versión anterior (o de un archivo eliminado) faltaba o estaba dañada en la última comprobación: ninguna copia de seguridad la volverá a escribir\r\n"
-msgstr[1] ""
-"%ls    %lld copias de versiones anteriores (o de archivos eliminados) faltaban o estaban dañadas en la última comprobación: ninguna copia de seguridad las volverá a escribir\r\n"
-
-#, c-format
-msgid ""
 "%ls    %lld copy was never checked since it was written (Check drive...)\r\n"
 msgid_plural ""
 "%ls    %lld copies were never checked since they were written (Check drive...)\r\n"
@@ -6670,25 +6641,6 @@ msgstr[1] ""
 
 msgid "Damaged or missing"
 msgstr "Dañadas o faltantes"
-
-#, c-format
-msgid "%lld copy when last checked: the next backup to it writes it again"
-msgid_plural ""
-"%lld copies when last checked: the next backup to it writes them again"
-msgstr[0] ""
-"%lld copia en la última comprobación: la próxima copia de seguridad en ella la volverá a escribir"
-msgstr[1] ""
-"%lld copias en la última comprobación: la próxima copia de seguridad en ella las volverá a escribir"
-
-#, c-format
-msgid ""
-"%lld copy damaged or missing when last checked: no backup writes it again (Check drive... offers to stop listing it)"
-msgid_plural ""
-"%lld copies damaged or missing when last checked: no backup writes them again (Check drive... offers to stop listing them)"
-msgstr[0] ""
-"%lld copia dañada o faltante en la última comprobación: ninguna copia de seguridad la volverá a escribir (\"Comprobar unidad...\" ofrece dejar de mostrarla)"
-msgstr[1] ""
-"%lld copias dañadas o faltantes en la última comprobación: ninguna copia de seguridad las volverá a escribir (\"Comprobar unidad...\" ofrece dejar de mostrarlas)"
 
 msgid "Never checked"
 msgstr "Nunca comprobadas"
@@ -8057,24 +8009,6 @@ msgid "Finished with %lld problem."
 msgid_plural "Finished with %lld problems."
 msgstr[0] "Terminado con %lld problema."
 msgstr[1] "Terminado con %lld problemas."
-
-#, c-format
-msgid ""
-"%lld copy on %ls of an older version (or of a deleted file) was damaged or missing when last checked. Only files as they are now are backed up, so no backup writes it again.\n"
-"\n"
-"Stop listing it as a problem? It stays as it is on the drive; nothing is deleted."
-msgid_plural ""
-"%lld copies on %ls of older versions (or of deleted files) were damaged or missing when last checked. Only files as they are now are backed up, so no backup writes them again.\n"
-"\n"
-"Stop listing them as problems? They stay as they are on the drive; nothing is deleted."
-msgstr[0] ""
-"%lld copia en %ls de una versión anterior (o de un archivo eliminado) estaba dañada o faltaba en la última comprobación. Solo se hace copia de seguridad de los archivos tal como están ahora, así que ninguna copia de seguridad la volverá a escribir.\n"
-"\n"
-"¿Dejar de mostrarla como problema? Se queda como está en la unidad; no se elimina nada."
-msgstr[1] ""
-"%lld copias en %ls de versiones anteriores (o de archivos eliminados) estaban dañadas o faltaban en la última comprobación. Solo se hace copia de seguridad de los archivos tal como están ahora, así que ninguna copia de seguridad las volverá a escribir.\n"
-"\n"
-"¿Dejar de mostrarlas como problemas? Se quedan como están en la unidad; no se elimina nada."
 
 msgid "Stop listing them"
 msgstr "Dejar de mostrarlas"
@@ -17033,3 +16967,79 @@ msgstr[0] ""
 "%ls (%ls). Windows no puede hacer una instantánea del disco en el que está: cierra el programa que lo tiene abierto y vuelve a analizar."
 msgstr[1] ""
 "%ls (%ls en total). Windows no puede hacer una instantánea del disco en el que están: cierra el programa que los tiene abiertos y vuelve a analizar."
+
+#, c-format
+msgid "%lld month ago"
+msgid_plural "%lld months ago"
+msgstr[0] "hace %lld mes"
+msgstr[1] "hace %lld meses"
+
+#, c-format
+msgid "%lld year ago"
+msgid_plural "%lld years ago"
+msgstr[0] "hace %lld año"
+msgstr[1] "hace %lld años"
+
+#, c-format
+msgid "%ls has no room for some of the files."
+msgstr "%ls no tiene sitio para algunos archivos."
+
+msgid "The drive has no room for some of the files."
+msgstr "La unidad no tiene sitio para algunos archivos."
+
+#, c-format
+msgid ""
+"%ls    %lld copy was missing or damaged when last looked at: the next backup to it writes it again\r\n"
+msgid_plural ""
+"%ls    %lld copies were missing or damaged when last looked at: the next backup to it writes them again\r\n"
+msgstr[0] ""
+"%ls    %lld copia faltaba o estaba dañada la última vez que se miró: la próxima copia de seguridad en ella la volverá a escribir\r\n"
+msgstr[1] ""
+"%ls    %lld copias faltaban o estaban dañadas la última vez que se miró: la próxima copia de seguridad en ella las volverá a escribir\r\n"
+
+#, c-format
+msgid ""
+"%ls    %lld copy of an older version (or of a deleted file) was missing or damaged when last looked at: no backup writes it again\r\n"
+msgid_plural ""
+"%ls    %lld copies of older versions (or of deleted files) were missing or damaged when last looked at: no backup writes them again\r\n"
+msgstr[0] ""
+"%ls    %lld copia de una versión anterior (o de un archivo eliminado) faltaba o estaba dañada la última vez que se miró: ninguna copia de seguridad la volverá a escribir\r\n"
+msgstr[1] ""
+"%ls    %lld copias de versiones anteriores (o de archivos eliminados) faltaban o estaban dañadas la última vez que se miró: ninguna copia de seguridad las volverá a escribir\r\n"
+
+#, c-format
+msgid "%lld copy when last looked at: the next backup to it writes it again"
+msgid_plural ""
+"%lld copies when last looked at: the next backup to it writes them again"
+msgstr[0] ""
+"%lld copia la última vez que se miró: la próxima copia de seguridad en ella la volverá a escribir"
+msgstr[1] ""
+"%lld copias la última vez que se miró: la próxima copia de seguridad en ella las volverá a escribir"
+
+#, c-format
+msgid ""
+"%lld copy damaged or missing when last looked at: no backup writes it again (Check drive... offers to stop listing it)"
+msgid_plural ""
+"%lld copies damaged or missing when last looked at: no backup writes them again (Check drive... offers to stop listing them)"
+msgstr[0] ""
+"%lld copia dañada o faltante la última vez que se miró: ninguna copia de seguridad la volverá a escribir (\"Comprobar unidad...\" ofrece dejar de mostrarla)"
+msgstr[1] ""
+"%lld copias dañadas o faltantes la última vez que se miró: ninguna copia de seguridad las volverá a escribir (\"Comprobar unidad...\" ofrece dejar de mostrarlas)"
+
+#, c-format
+msgid ""
+"%lld copy on %ls of an older version (or of a deleted file) was damaged or missing when last looked at. Only files as they are now are backed up, so no backup writes it again.\n"
+"\n"
+"Stop listing it as a problem? It stays as it is on the drive; nothing is deleted."
+msgid_plural ""
+"%lld copies on %ls of older versions (or of deleted files) were damaged or missing when last looked at. Only files as they are now are backed up, so no backup writes them again.\n"
+"\n"
+"Stop listing them as problems? They stay as they are on the drive; nothing is deleted."
+msgstr[0] ""
+"%lld copia en %ls de una versión anterior (o de un archivo eliminado) estaba dañada o faltaba la última vez que se miró. Solo se hace copia de seguridad de los archivos tal como están ahora, así que ninguna copia de seguridad la volverá a escribir.\n"
+"\n"
+"¿Dejar de mostrarla como problema? Se queda como está en la unidad; no se elimina nada."
+msgstr[1] ""
+"%lld copias en %ls de versiones anteriores (o de archivos eliminados) estaban dañadas o faltaban la última vez que se miró. Solo se hace copia de seguridad de los archivos tal como están ahora, así que ninguna copia de seguridad las volverá a escribir.\n"
+"\n"
+"¿Dejar de mostrarlas como problemas? Se quedan como están en la unidad; no se elimina nada."

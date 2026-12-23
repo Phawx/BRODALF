@@ -197,7 +197,7 @@ $ status
 Blue  [plugged in at <W>/Blue]
   up to date:    11 files (15 KB)
   changed since: 0 files (0 bytes) have only an older version here
-  not on it:     2 files (280 bytes)
+  not on it:     3 files (280 bytes)
   last backup:   <today>: 11 copied
   last check:    never
   database copy: revision 7, written <today>
@@ -208,7 +208,7 @@ Blue  [plugged in at <W>/Blue]
 Red  [plugged in at <W>/Red]
   up to date:    12 files (15 KB)
   changed since: 1 file (160 bytes) has only an older version here
-  not on it:     0 files (0 bytes)
+  not on it:     1 file (0 bytes)
   also holds:    0 deleted files, 1 older version (160 bytes)
   last backup:   <today>: 2 copied
   last check:    never
@@ -243,7 +243,7 @@ $ status --json
   "counts": true,
   "files_behind": 0,
   "bytes_behind": 0,
-  "files_not_here": 2,
+  "files_not_here": 3,
   "bytes_not_here": 280,
   "files_stopped_roots": 0,
   "bytes_stopped_roots": 0,
@@ -296,7 +296,7 @@ $ status --json
   "counts": true,
   "files_behind": 1,
   "bytes_behind": 160,
-  "files_not_here": 0,
+  "files_not_here": 1,
   "bytes_not_here": 0,
   "files_stopped_roots": 0,
   "bytes_stopped_roots": 0,
@@ -349,7 +349,7 @@ $ status Blue
 Blue  [plugged in at <W>/Blue]
   up to date:    11 files (15 KB)
   changed since: 0 files (0 bytes) have only an older version here
-  not on it:     2 files (280 bytes)
+  not on it:     3 files (280 bytes)
   last backup:   <today>: 11 copied
   last check:    never
   database copy: revision 7, written <today>
@@ -373,7 +373,7 @@ $ status Blue --json
   "counts": true,
   "files_behind": 0,
   "bytes_behind": 0,
-  "files_not_here": 2,
+  "files_not_here": 3,
   "bytes_not_here": 280,
   "files_stopped_roots": 0,
   "bytes_stopped_roots": 0,
@@ -421,7 +421,7 @@ $ status Red
 Red  [plugged in at <W>/Red]
   up to date:    12 files (15 KB)
   changed since: 1 file (160 bytes) has only an older version here
-  not on it:     0 files (0 bytes)
+  not on it:     1 file (0 bytes)
   also holds:    0 deleted files, 1 older version (160 bytes)
   last backup:   <today>: 2 copied
   last check:    never
@@ -446,7 +446,7 @@ $ status Red --json
   "counts": true,
   "files_behind": 1,
   "bytes_behind": 160,
-  "files_not_here": 0,
+  "files_not_here": 1,
   "bytes_not_here": 0,
   "files_stopped_roots": 0,
   "bytes_stopped_roots": 0,
@@ -1578,6 +1578,7 @@ $ versions Docs letter.txt --json
   "same_disk_as_files": false,
   "drive_not_counted": false,
   "extra_place": false,
+  "counts": true,
   "kept_in": ""
  },
  {
@@ -1599,6 +1600,7 @@ $ versions Docs letter.txt --json
   "same_disk_as_files": false,
   "drive_not_counted": false,
   "extra_place": false,
+  "counts": true,
   "kept_in": ""
  }
 ]
@@ -1866,7 +1868,7 @@ $ tree --json
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
 $ restore-plan
-[exit 0]
+[exit 2]
 plug these in, in this order:
   1. Red: 13 files (15 KB)  [connected]
 14 files to restore, 1 with no copy anywhere
@@ -1875,7 +1877,7 @@ a scan, have no good copy left, or are only on drives marked lost or broken)
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
 $ restore-plan --json
-[exit 0]
+[exit 2]
 {
  "drives": [
   {
@@ -1900,7 +1902,7 @@ $ restore-plan --json
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
 $ restore-plan --root Docs
-[exit 0]
+[exit 2]
 plug these in, in this order:
   1. Red: 7 files (1 KB)  [connected]
 8 files to restore, 1 with no copy anywhere
@@ -1909,7 +1911,7 @@ a scan, have no good copy left, or are only on drives marked lost or broken)
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
 $ restore-plan --root Docs --json
-[exit 0]
+[exit 2]
 {
  "drives": [
   {
@@ -1938,7 +1940,7 @@ $ restore-plan --deleted
 plug these in, in this order:
   (nothing to plug in)
 0 files to restore, 0 with no copy anywhere
-nothing to restore: no file deleted from its folder is kept on your drives (deleted lists them)
+nothing to restore: no file was deleted from its folder (deleted lists those that were)
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
 $ restore-plan --deleted --json
@@ -1952,7 +1954,7 @@ $ restore-plan --deleted --json
  "files_retired": 0,
  "files_no_good_copy": 0,
  "files_older_version": 0,
- "nothing_to_restore": "no file deleted from its folder is kept on your drives (deleted lists them)"
+ "nothing_to_restore": "no file was deleted from its folder (deleted lists those that were)"
 }
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
@@ -2179,6 +2181,7 @@ $ versions Docs locked.pst --json
   "same_disk_as_files": false,
   "drive_not_counted": false,
   "extra_place": false,
+  "counts": true,
   "kept_in": ""
  }
 ]

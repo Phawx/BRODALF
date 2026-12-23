@@ -1076,10 +1076,6 @@ msgid ""
 msgstr ""
 
 #, c-format
-msgid "%ls has no room for some of the files. They wait for another drive."
-msgstr ""
-
-#, c-format
 msgid ""
 "Nothing fits on %ls: it has %ls free, and BRODALF keeps %ls free on each drive for its database copies."
 msgstr ""
@@ -1348,10 +1344,6 @@ msgstr ""
 
 msgid ""
 "Files that are online only (in the cloud, not on this PC) are skipped, not downloaded."
-msgstr ""
-
-msgid ""
-"The drive has no room for some of the files. They wait for another drive."
 msgstr ""
 
 #, c-format
@@ -5484,22 +5476,6 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-"%ls    %lld copy was missing or damaged when last checked: the next backup to it writes it again\r\n"
-msgid_plural ""
-"%ls    %lld copies were missing or damaged when last checked: the next backup to it writes them again\r\n"
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid ""
-"%ls    %lld copy of an older version (or of a deleted file) was missing or damaged when last checked: no backup writes it again\r\n"
-msgid_plural ""
-"%ls    %lld copies of older versions (or of deleted files) were missing or damaged when last checked: no backup writes them again\r\n"
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid ""
 "%ls    %lld copy was never checked since it was written (Check drive...)\r\n"
 msgid_plural ""
 "%ls    %lld copies were never checked since they were written (Check drive...)\r\n"
@@ -5871,21 +5847,6 @@ msgstr[1] ""
 
 msgid "Damaged or missing"
 msgstr ""
-
-#, c-format
-msgid "%lld copy when last checked: the next backup to it writes it again"
-msgid_plural ""
-"%lld copies when last checked: the next backup to it writes them again"
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid ""
-"%lld copy damaged or missing when last checked: no backup writes it again (Check drive... offers to stop listing it)"
-msgid_plural ""
-"%lld copies damaged or missing when last checked: no backup writes them again (Check drive... offers to stop listing them)"
-msgstr[0] ""
-msgstr[1] ""
 
 msgid "Never checked"
 msgstr ""
@@ -7121,18 +7082,6 @@ msgstr ""
 #, c-format
 msgid "Finished with %lld problem."
 msgid_plural "Finished with %lld problems."
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid ""
-"%lld copy on %ls of an older version (or of a deleted file) was damaged or missing when last checked. Only files as they are now are backed up, so no backup writes it again.\n"
-"\n"
-"Stop listing it as a problem? It stays as it is on the drive; nothing is deleted."
-msgid_plural ""
-"%lld copies on %ls of older versions (or of deleted files) were damaged or missing when last checked. Only files as they are now are backed up, so no backup writes them again.\n"
-"\n"
-"Stop listing them as problems? They stay as they are on the drive; nothing is deleted."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -14718,5 +14667,67 @@ msgid ""
 "%ls (%ls). Windows cannot take a snapshot of the disk it is on: close the program that has it open, then scan again."
 msgid_plural ""
 "%ls (%ls in all). Windows cannot take a snapshot of the disk they are on: close the program that has them open, then scan again."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid "%lld month ago"
+msgid_plural "%lld months ago"
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid "%lld year ago"
+msgid_plural "%lld years ago"
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid "%ls has no room for some of the files."
+msgstr ""
+
+msgid "The drive has no room for some of the files."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls    %lld copy was missing or damaged when last looked at: the next backup to it writes it again\r\n"
+msgid_plural ""
+"%ls    %lld copies were missing or damaged when last looked at: the next backup to it writes them again\r\n"
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"%ls    %lld copy of an older version (or of a deleted file) was missing or damaged when last looked at: no backup writes it again\r\n"
+msgid_plural ""
+"%ls    %lld copies of older versions (or of deleted files) were missing or damaged when last looked at: no backup writes them again\r\n"
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid "%lld copy when last looked at: the next backup to it writes it again"
+msgid_plural ""
+"%lld copies when last looked at: the next backup to it writes them again"
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"%lld copy damaged or missing when last looked at: no backup writes it again (Check drive... offers to stop listing it)"
+msgid_plural ""
+"%lld copies damaged or missing when last looked at: no backup writes them again (Check drive... offers to stop listing them)"
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"%lld copy on %ls of an older version (or of a deleted file) was damaged or missing when last looked at. Only files as they are now are backed up, so no backup writes it again.\n"
+"\n"
+"Stop listing it as a problem? It stays as it is on the drive; nothing is deleted."
+msgid_plural ""
+"%lld copies on %ls of older versions (or of deleted files) were damaged or missing when last looked at. Only files as they are now are backed up, so no backup writes them again.\n"
+"\n"
+"Stop listing them as problems? They stay as they are on the drive; nothing is deleted."
 msgstr[0] ""
 msgstr[1] ""

@@ -259,9 +259,9 @@ if want("42"):
     expect(0, "42: back up", "backup", cat, "Red")
     write(os.path.join(src, "a.txt"), "second " * 10)
     expect(0, "42: scan the change", "scan", cat)
-    expect(0, "42: restore-plan", "restore-plan", cat, "--dest", os.path.join(base, "out"),
+    expect(2, "42: restore-plan", "restore-plan", cat, "--dest", os.path.join(base, "out"),
            out="1 of them comes back only as an older version")
-    o, _ = expect(0, "42: restore-plan --json", "restore-plan", cat, "--dest", os.path.join(base, "out"), "--json")
+    o, _ = expect(2, "42: restore-plan --json", "restore-plan", cat, "--dest", os.path.join(base, "out"), "--json")
     try:
         if json.loads(o).get("files_older_version") != 1:
             bad("42: JSON files_older_version is not 1\n" + o)

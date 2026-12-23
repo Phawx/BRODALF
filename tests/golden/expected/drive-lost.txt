@@ -2401,6 +2401,7 @@ $ versions Docs letter.txt --json
   "same_disk_as_files": false,
   "drive_not_counted": false,
   "extra_place": false,
+  "counts": true,
   "kept_in": ""
  },
  {
@@ -2422,6 +2423,7 @@ $ versions Docs letter.txt --json
   "same_disk_as_files": false,
   "drive_not_counted": false,
   "extra_place": false,
+  "counts": false,
   "kept_in": ""
  },
  {
@@ -2443,6 +2445,7 @@ $ versions Docs letter.txt --json
   "same_disk_as_files": false,
   "drive_not_counted": false,
   "extra_place": false,
+  "counts": false,
   "kept_in": ""
  }
 ]
@@ -2811,7 +2814,7 @@ $ restore-plan --deleted
 plug these in, in this order:
   (nothing to plug in)
 0 files to restore, 0 with no copy anywhere
-nothing to restore: no file deleted from its folder is kept on your drives (deleted lists them)
+nothing to restore: no file was deleted from its folder (deleted lists those that were)
 ! "Green" is plugged in at <W>/Green
 
 $ restore-plan --deleted --json
@@ -2825,7 +2828,7 @@ $ restore-plan --deleted --json
  "files_retired": 0,
  "files_no_good_copy": 0,
  "files_older_version": 0,
- "nothing_to_restore": "no file deleted from its folder is kept on your drives (deleted lists them)"
+ "nothing_to_restore": "no file was deleted from its folder (deleted lists those that were)"
 }
 ! "Green" is plugged in at <W>/Green
 

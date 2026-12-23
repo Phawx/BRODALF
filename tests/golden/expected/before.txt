@@ -1260,9 +1260,12 @@ $ deleted --json
   "drives": [
    "Red"
   ],
+  "drives_not_counting": [],
   "older_version_drives": [],
   "connected": true,
   "backed_up": true,
+  "restorable": true,
+  "no_good_copy_left": false,
   "seen": false,
   "left_out": false,
   "failed_drive_test": []
@@ -1287,9 +1290,12 @@ $ deleted --new --json
   "drives": [
    "Red"
   ],
+  "drives_not_counting": [],
   "older_version_drives": [],
   "connected": true,
   "backed_up": true,
+  "restorable": true,
+  "no_good_copy_left": false,
   "seen": false,
   "left_out": false,
   "failed_drive_test": []
@@ -1715,6 +1721,7 @@ $ versions Docs letter.txt --json
   "same_disk_as_files": false,
   "drive_not_counted": false,
   "extra_place": false,
+  "counts": true,
   "kept_in": ""
  },
  {
@@ -1736,6 +1743,7 @@ $ versions Docs letter.txt --json
   "same_disk_as_files": false,
   "drive_not_counted": false,
   "extra_place": false,
+  "counts": true,
   "kept_in": ""
  },
  {
@@ -1757,6 +1765,7 @@ $ versions Docs letter.txt --json
   "same_disk_as_files": false,
   "drive_not_counted": false,
   "extra_place": false,
+  "counts": true,
   "kept_in": ""
  }
 ]
@@ -2434,6 +2443,7 @@ $ versions Docs budget.csv --json
   "same_disk_as_files": false,
   "drive_not_counted": false,
   "extra_place": false,
+  "counts": true,
   "kept_in": ""
  }
 ]

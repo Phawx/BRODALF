@@ -108,8 +108,9 @@ if tests("gone"):
     run(0, "gone: before", "need", db, lacks="gone")
     shutil.rmtree(os.path.join(held(b, "Red"), "Home"))
     run(2, "gone: a folder", "need", db, has=['6 copies on "Red" are gone', "6 of 12 files"])
-    # A command that only reads keeps nothing, so each finds it again.
-    run(2, "gone: said again", "need", db, has=['6 copies on "Red" are gone', "6 of 12 files"])
+    # A command that only looks keeps what it found: the next one need not
+    # find it again.
+    run(2, "gone: kept", "need", db, has="6 of 12 files", lacks="are gone")
     run(0, "gone: copied again", "backup", db, "--plugged", has="6 copied")
     run(0, "gone: whole again", "need", db)
     os.remove(os.path.join(held(b, "Red"), "Pics", "Pics0.txt"))

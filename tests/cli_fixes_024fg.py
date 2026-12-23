@@ -247,7 +247,7 @@ if want("U29"):
     out = os.path.join(base, "out")
     expect(None, "U29: restore with Red there", "restore", cat, out,
            out=["0 on drives that are not connected", "2 only on drives marked lost or broken", "2 files are " + step])
-    expect(None, "U29: tree folder", "tree", cat, out="d/  (0 of 2 available, 2 not backed up)  [on no drive that counts: " + step, no_out="plug in Red")
+    expect(None, "U29: tree folder", "tree", cat, out="d/  (0 of 2 available, 2 on no drive that counts)  [on no drive that counts: " + step, no_out="plug in Red")
     expect(0, "U29: deleted", "deleted", cat, out="gone.txt (4 bytes), last seen", no_out="never backed up")
     o, _ = expect(0, "U29: deleted names the step", "deleted", cat, out=step)
     o, _ = expect(0, "U29: deleted --json", "deleted", cat, "--json")
@@ -321,9 +321,9 @@ if want("U112"):
     os.makedirs(dest4)
     os.makedirs(os.path.join(base, "elsewhere"))
     os.symlink(os.path.join(base, "elsewhere"), os.path.join(dest4, "d"))
-    o, _ = expect(0, "U112: restore-plan --dest with a link inside", "restore-plan", cat, "--dest", dest4,
+    o, _ = expect(2, "U112: restore-plan --dest with a link inside", "restore-plan", cat, "--dest", dest4,
                   out="1 of them would be left alone: on the way to where it goes, a folder is a link")
-    o, _ = expect(0, "U112: restore-plan --dest --json", "restore-plan", cat, "--dest", dest4, "--json")
+    o, _ = expect(2, "U112: restore-plan --dest --json", "restore-plan", cat, "--dest", dest4, "--json")
     if json.loads(o).get("files_link") != 1:
         bad("U112: JSON files_link\n" + o)
     expect(None, "U112: restore leaves it alone", "restore", cat, dest4, out="1 file was left alone")
@@ -361,7 +361,7 @@ if want("U129"):
     dest = os.path.join(base, "dest")
     write(os.path.join(dest, "a"), "a file where the folder a goes")
     os.makedirs(os.path.join(dest, "b.txt", "inside"))
-    o, _ = expect(0, "U129: restore-plan --dest", "restore-plan", cat, "--dest", dest,
+    o, _ = expect(2, "U129: restore-plan --dest", "restore-plan", cat, "--dest", dest,
                   out=["a file is where a folder must go", "1 of them has another file (or a folder) where it goes"])
     o, _ = expect(None, "U129: restore", "restore", cat, dest,
                   out=["b.txt: a folder is there", "1 file was left alone because"],

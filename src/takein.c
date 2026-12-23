@@ -896,7 +896,8 @@ static int parted_drop(taking *k, int64_t node, const their_version *v, size_t n
 /* A new row at a place, deleted until it is said to be otherwise; its id. */
 static int64_t node_add(taking *k, int64_t root, const char *rel, int is_dir, int64_t parent, int64_t since)
 {
-    sqlite3_stmt *q = st(k, Q_ADD_NODE, "INSERT INTO main.nodes(source_id, parent_id, rel_path, name, is_dir, last_seen_ms, rel_fold, since, deleted, deleted_ack) VALUES(?1,NULLIF(?2,0),?3,?4,?5,0,?6,?7,1,1)");
+    sqlite3_stmt *q = st(k, Q_ADD_NODE, "INSERT INTO main.nodes(source_id, parent_id, rel_path, name, is_dir, last_seen_ms, rel_fold, since, deleted, deleted_ack, ctime_ns)"
+                                    " VALUES(?1,NULLIF(?2,0),?3,?4,?5,0,?6,?7,1,1,CASE WHEN ?5 THEN NULL ELSE " BD_STR(BD_CTIME_READ_AGAIN) " END)");
     char *fold = bd_path_key(rel);
     if (!q) {
         free(fold);
@@ -1144,7 +1145,7 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
         snprintf(sql, sizeof(sql),
                  "UPDATE main.nodes SET unread_ms=CASE WHEN unread>=%d THEN unread_ms ELSE (SELECT started_ms FROM main.jobs WHERE id=%lld) END,"
                  " unread_size=CASE WHEN unread>=%d THEN unread_size WHEN deleted THEN NULL ELSE size END, unread=%d, deleted=0, deleted_ack=0, cloud=0,"
-                 " current_version_id=%lld, (size, mtime_ns)=(SELECT size, mtime_ns FROM main.versions WHERE id=%lld), btime_ns=%lld, ctime_ns=NULL, data_size=NULL, data_bytes=NULL WHERE id=%lld",
+                 " current_version_id=%lld, (size, mtime_ns)=(SELECT size, mtime_ns FROM main.versions WHERE id=%lld), btime_ns=%lld, ctime_ns=" BD_STR(BD_CTIME_READ_AGAIN) ", data_size=NULL, data_bytes=NULL WHERE id=%lld",
                  BD_UNREAD_OLDER_NO, (long long)k->job, BD_UNREAD_OLDER_NO, why, (long long)want->mine, (long long)want->mine, (long long)now.btime, (long long)node);
         if (bd_exec(cat, sql) != 0) goto fail;
         snprintf(sql, sizeof(sql), "SELECT mtime_ns FROM main.versions WHERE id=%lld", (long long)want->mine);

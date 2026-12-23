@@ -181,8 +181,9 @@ if not re.search(r'T\(L"Version"\), T\(L"Modified"\)', main):
 if "c->mtime_ns" not in body("add_copy_row"):
     bad("W19: the versions list does not show the version's own modified time")
 
-# W22: a backup with nothing to copy says the drive was already up to date.
-translated("W22", "Backup to %ls done: it was already up to date, so nothing needed copying.")
+# W22: a backup with nothing to copy says so, and what is known: the copies are
+# on record there (it looked at a few of them, and read fewer).
+translated("W22", "Backup to %ls done: nothing new to copy. Every copy that belongs there is on record; Check drive... reads the copies.")
 
 if failures:
     print("%d check(s) failed" % len(failures))

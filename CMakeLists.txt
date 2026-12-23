@@ -782,6 +782,11 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r2_k2_catchup
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r2_k2_catchup.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r2-k2-catchup)
+            # Contents changed with size and date kept: moved roots, older
+            # versions here, disks with no change times.
+            add_test(NAME r4_n2_unread
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r4_n2_unread.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r4-n2-unread)
             add_test(NAME r3_m4_cli
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r3_m4_cli.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r3-m4-cli)

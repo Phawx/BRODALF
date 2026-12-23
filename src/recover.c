@@ -78,13 +78,15 @@ bd_status bd_source_relocate(bd_catalog *cat, int64_t source_id, const char *new
             sqlite3_finalize(u);
         }
     }
-    /* The files there are other files on disk, with change times of their
-     * own: the next scan records them rather than reading every file again.
-     * So does what it finds about them.
+    /* The change times stay: a folder that was moved, or whose disk has
+     * another letter, keeps them, and nothing is read again. In a copy of it
+     * the files have others, so the next scan reads each once, which is the
+     * only way to know that it is as it was backed up. What the scan finds
+     * about how they are copied it finds anew.
      * Where the root was before is no longer worth a word. */
     if (s == BD_OK) {
         sqlite3_stmt *d;
-        if (sqlite3_prepare_v2(cat->db, "UPDATE nodes SET ctime_ns=NULL, efs=0, data_size=NULL, data_bytes=NULL WHERE source_id=? AND is_dir=0",
+        if (sqlite3_prepare_v2(cat->db, "UPDATE nodes SET efs=0, data_size=NULL, data_bytes=NULL WHERE source_id=? AND is_dir=0",
                                -1, &d, NULL) != SQLITE_OK) {
             s = bd_fail_db(cat, "change the folder");
         } else {

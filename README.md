@@ -2826,8 +2826,13 @@ limits of the new work:
   were, and BRODALF lists them. A new key for later copies would make the database unreadable
   by 0.11.0 and older, so it is not done.
 - A change that keeps a file's size and modified time is caught by its
-  change time, which NTFS keeps. Where a file system or share keeps none,
-  such a change is only caught by a bit-rot scan. So is one that a program
+  change time, which NTFS keeps. A backup root that was copied to another
+  folder or PC is therefore read once in full at its next scan; one that was
+  moved, or whose drive got another letter, is not. Where a file system or
+  share keeps no change time (exFAT, FAT32), each scan reads encrypted
+  containers and virtual disks again (`.hc`, `.tc`, `.vhd`, `.vhdx`, `.vmdk`,
+  `.vdi`, `.img`, `.qcow2`); any other file that changes and keeps its size
+  and date there is only caught by a bit-rot scan. So is a change that a program
   makes through memory while it keeps the file open, until it closes it.
 - The default skip list leaves out Windows' own busy profile files
   (`NTUSER.DAT`, `UsrClass.dat`) and the caches and temporary files in

@@ -1957,6 +1957,18 @@ its own copy, or from another file's with the same contents (`same_as`, which
 the list names too). One with no good copy is counted and named as in any
 restore; only one a skip rule leaves out, still in its folder, is not.
 
+A scan takes a file for unchanged when its size, modified time and change
+time (`nodes.ctime_ns`) are those it had when it was read. A change time that
+is not known on one side only means "read it", never "unchanged": so a root
+that was moved, or whose disk has another letter, keeps its change times and
+is not read again, and a copy of it is read once. `BD_CTIME_READ_AGAIN` there
+has the next scan read the file whatever else it finds: files of which an
+older version is or was here (`behind.c`, `takein.c`), and on FAT and exFAT
+those read within two seconds of their modified time. With no change time on
+either side (FAT, exFAT) size and modified time are all there is, but for the
+kinds of file known to keep both (`keeps_size_and_date`: containers and
+virtual disks), which every scan reads.
+
 A bit-rot scan (`bd_scan_ex` with `bitrot`) also reads files whose size and
 time did not change. One whose hash changed anyway is not taken as a new
 version; it is listed in `damaged_files` (`bd_list_damaged`) for the user to

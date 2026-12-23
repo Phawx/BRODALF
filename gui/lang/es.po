@@ -3927,8 +3927,10 @@ msgid "Backing up to %ls (%d of %d)"
 msgstr "Haciendo la copia de seguridad en %ls (%d de %d)"
 
 #, c-format
-msgid "%ls: already up to date, nothing needed copying."
-msgstr "%ls: ya estaba al día, no hacía falta copiar nada."
+msgid ""
+"%ls: nothing new to copy. Every copy that belongs there is on record."
+msgstr ""
+"%ls: nada nuevo que copiar. Constan todas las copias que deben estar allí."
 
 #, c-format
 msgid ""
@@ -4033,9 +4035,9 @@ msgstr "%ls y %ls"
 
 #, c-format
 msgid ""
-"Backup to %ls done: everything was already up to date, so nothing needed copying."
+"Backup to %ls done: nothing new to copy. Every copy that belongs there is on record; Check drive... reads the copies."
 msgstr ""
-"Copia de seguridad en %ls terminada: todo estaba ya al día, así que no hacía falta copiar nada."
+"Copia de seguridad en %ls terminada: nada nuevo que copiar. Constan todas las copias que deben estar allí; \"Comprobar unidad...\" lee las copias."
 
 #, c-format
 msgid "Backup to %ls %ls, %ls: %lld file copied (%ls) in all, %ls."
@@ -4552,12 +4554,6 @@ msgstr "Copiando los archivos destacados en %ls"
 #, c-format
 msgid "Backing up to %ls"
 msgstr "Haciendo la copia de seguridad en %ls"
-
-#, c-format
-msgid ""
-"Backup to %ls done: it was already up to date, so nothing needed copying."
-msgstr ""
-"Copia de seguridad en %ls terminada: ya estaba al día, así que no hacía falta copiar nada."
 
 #, c-format
 msgid "Backup to %ls done: %lld file copied (%ls), %ls."
@@ -13714,9 +13710,9 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-"This drive holds everything the scan %ls could read: the next backup to it copies nothing."
+"This drive has a copy on record of everything the scan %ls could read: the next backup to it copies nothing."
 msgstr ""
-"Esta unidad tiene todo lo que pudo leer el análisis (%ls): la próxima copia de seguridad en ella no tiene nada que copiar."
+"En esta unidad consta una copia de todo lo que pudo leer el análisis (%ls): la próxima copia de seguridad en ella no tiene nada que copiar."
 
 #, c-format
 msgid ""

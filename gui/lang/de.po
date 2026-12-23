@@ -3956,8 +3956,10 @@ msgid "Backing up to %ls (%d of %d)"
 msgstr "Sichern auf %ls (%d von %d)"
 
 #, c-format
-msgid "%ls: already up to date, nothing needed copying."
-msgstr "%ls: schon aktuell, es musste nichts kopiert werden."
+msgid ""
+"%ls: nothing new to copy. Every copy that belongs there is on record."
+msgstr ""
+"%ls: Nichts Neues zu kopieren. Jede Kopie, die dorthin gehört, ist verzeichnet."
 
 #, c-format
 msgid ""
@@ -4062,9 +4064,9 @@ msgstr "%ls und %ls"
 
 #, c-format
 msgid ""
-"Backup to %ls done: everything was already up to date, so nothing needed copying."
+"Backup to %ls done: nothing new to copy. Every copy that belongs there is on record; Check drive... reads the copies."
 msgstr ""
-"Sicherung auf %ls abgeschlossen: Alles war schon aktuell, daher musste nichts kopiert werden."
+"Sicherung auf %ls abgeschlossen: Nichts Neues zu kopieren. Jede Kopie, die dorthin gehört, ist verzeichnet; „Laufwerk prüfen...“ liest die Kopien."
 
 #, c-format
 msgid "Backup to %ls %ls, %ls: %lld file copied (%ls) in all, %ls."
@@ -4588,12 +4590,6 @@ msgstr "Dateien mit Stern werden nach %ls kopiert"
 #, c-format
 msgid "Backing up to %ls"
 msgstr "Sichern auf %ls"
-
-#, c-format
-msgid ""
-"Backup to %ls done: it was already up to date, so nothing needed copying."
-msgstr ""
-"Sicherung auf %ls abgeschlossen: Dort war schon alles aktuell, daher musste nichts kopiert werden."
 
 #, c-format
 msgid "Backup to %ls done: %lld file copied (%ls), %ls."
@@ -13758,9 +13754,9 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-"This drive holds everything the scan %ls could read: the next backup to it copies nothing."
+"This drive has a copy on record of everything the scan %ls could read: the next backup to it copies nothing."
 msgstr ""
-"Dieses Laufwerk enthält alles, was der Scan %ls lesen konnte: Die nächste Sicherung darauf kopiert nichts."
+"Auf diesem Laufwerk ist von allem, was der Scan %ls lesen konnte, eine Kopie verzeichnet: Die nächste Sicherung darauf kopiert nichts."
 
 #, c-format
 msgid ""

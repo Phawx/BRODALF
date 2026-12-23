@@ -502,6 +502,9 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
 #define BD_SQL_BEHIND(n) "(" n ".unread>=" BD_STR(BD_UNREAD_OLDER_NO) ")"
 #define BD_UNREAD_OLDER_NO 5 /* BD_UNREAD_OLDER and BD_UNREAD_MISSING, for SQL */
 #define BD_UNREAD_MISSING_NO 6
+/* nodes.ctime_ns of a file the next scan reads whatever its size and times
+ * say: what is there is not known to be the version on record. */
+#define BD_CTIME_READ_AGAIN (-1)
 /* parted.kind: what another copy of this database, or this one before it was
  * recovered, knew of a file otherwise than it is here. */
 #define BD_PARTED_CONTENTS 1 /* changed there too: version_id */

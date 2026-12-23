@@ -46,6 +46,7 @@
 #define KDF_MAX_PASSES 16u
 
 int bd_test_random_fail = 0;
+int bd_test_quick_kdf = 0;
 
 /* Random bytes for keys, salts and nonces. Never use the buffer if this
  * fails: a predictable key or a repeated nonce gives the data away. */
@@ -814,9 +815,10 @@ int bd_make_key_block(const char *pass, const uint8_t key[32], uint8_t block[BD_
 {
     uint8_t kek[32];
     if (random_bytes(block, 16) != 0) return -4;
-    put_u32(block + 16, KDF_MEM_KIB);
-    put_u32(block + 20, KDF_PASSES);
-    if (derive_kek(pass, block, KDF_MEM_KIB, KDF_PASSES, kek) != 0) return -1;
+    uint32_t mem = bd_test_quick_kdf ? KDF_MIN_MEM_KIB : KDF_MEM_KIB, passes = bd_test_quick_kdf ? KDF_MIN_PASSES : KDF_PASSES;
+    put_u32(block + 16, mem);
+    put_u32(block + 20, passes);
+    if (derive_kek(pass, block, mem, passes, kek) != 0) return -1;
     int rc = wrap_key(kek, key, block);
     crypto_wipe(kek, sizeof(kek));
     return rc;

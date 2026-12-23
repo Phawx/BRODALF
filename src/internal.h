@@ -946,6 +946,9 @@ int bd_unwrap_key_block(const char *pass, const uint8_t block[BD_KEY_BLOCK], uin
 #define BD_KEY_BLOCK_BAD "the passphrase settings in this catalog are not ones BRODALF writes; the file may be damaged"
 /* Tests only: random bytes for keys, salts and nonces fail. */
 extern int bd_test_random_fail;
+/* Tests only: new key blocks ask for the least work an opener takes (8 MiB,
+ * one pass), for a test that opens a database thousands of times. */
+extern int bd_test_quick_kdf;
 /* The master key wrapped by the recovery key, when there is one. 0 or -1. */
 int bd_catalog_recovery_block(bd_catalog *cat, uint8_t block[BD_KEY_BLOCK]);
 int bd_unwrap_recovery_block(const char *recovery_key, const uint8_t block[BD_KEY_BLOCK], uint8_t key[32]); /* -1 nomem, -3 wrong */
@@ -1327,7 +1330,7 @@ char *bd_nfd(const char *s);
 extern int bd_test_fold_case;
 /* Tests only: files in a backup's group (0: as in backup.c). */
 extern int bd_test_group_files;
-/* Tests only: a backup and a restore read and write one file at a time (as
+/* Tests only: a backup, a check and a restore read and write one file at a time (as
  * with BRODALF_TEST_ONE_BY_ONE set). */
 extern int bd_test_one_by_one;
 

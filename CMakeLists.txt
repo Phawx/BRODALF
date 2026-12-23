@@ -513,19 +513,32 @@ if(BRODALF_BUILD_TESTS)
     # must open, the drive check what the catalog counts, a second run
     # finish (and, cut in turn, leave a catalog that opens), and a restore
     # give the files back (tests/crashfs/power_cut.py; run it by hand with
-    # --points 0 for every point). 8 points, 1 seed and 1 second cut, about
-    # 80 to 130 minutes on 4 cores, unless BRODALF_POWER_CUT_POINTS,
-    # BRODALF_POWER_CUT_SEEDS and BRODALF_POWER_CUT_SECOND say otherwise.
+    # --points 0 for every point). A test for each command, power_cut_<name>;
+    # 8 points, 1 seed and 1 second cut unless BRODALF_POWER_CUT_POINTS,
+    # BRODALF_POWER_CUT_SEEDS and BRODALF_POWER_CUT_SECOND say otherwise. CI
+    # runs them apart from the other tests, on several machines (c-core.yml).
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         find_package(Python3 COMPONENTS Interpreter)
         if(Python3_Interpreter_FOUND)
             add_library(crashfs SHARED tests/crashfs/crashfs.c)
             target_link_libraries(crashfs PRIVATE ${CMAKE_DL_LIBS} Threads::Threads)
-            add_test(NAME power_cut
-                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/crashfs/power_cut.py
-                             --cli $<TARGET_FILE:brodalf-cli> --shim $<TARGET_FILE:crashfs>
-                             --work ${CMAKE_CURRENT_BINARY_DIR}/power-cut)
-            set_tests_properties(power_cut PROPERTIES TIMEOUT 14400)
+            # brodalf-cli, but a passphrase costs little to try (cut_hook.c).
+            add_executable(brodalf-cli-cut cli/main.c tests/crashfs/cut_hook.c)
+            target_link_libraries(brodalf-cli-cut PRIVATE brodalf_core)
+            target_include_directories(brodalf-cli-cut PRIVATE src)
+            set(POWER_CUT ${CMAKE_CURRENT_SOURCE_DIR}/tests/crashfs/power_cut.py)
+            set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${POWER_CUT})
+            execute_process(COMMAND ${Python3_EXECUTABLE} ${POWER_CUT} --list OUTPUT_VARIABLE POWER_CUT_SCENARIOS)
+            if(NOT POWER_CUT_SCENARIOS)
+                message(FATAL_ERROR "tests/crashfs/power_cut.py --list names no scenario")
+            endif()
+            foreach(scenario ${POWER_CUT_SCENARIOS})
+                add_test(NAME power_cut_${scenario}
+                         COMMAND ${Python3_EXECUTABLE} ${POWER_CUT} --scenario ${scenario} --jobs 2
+                                 --cli $<TARGET_FILE:brodalf-cli-cut> --shim $<TARGET_FILE:crashfs>
+                                 --work ${CMAKE_CURRENT_BINARY_DIR}/power-cut-${scenario})
+                set_tests_properties(power_cut_${scenario} PROPERTIES TIMEOUT 3600 PROCESSORS 2)
+            endforeach()
             # The command line's dead ends (UX review 11): Ctrl+C at a
             # prompt, a lock left by a killed command, help and version,
             # mistakes that are not crashes, drives told apart.

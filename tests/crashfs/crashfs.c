@@ -23,6 +23,12 @@
  * are free, so the drive test, which fills a drive's free space, writes a
  * few megabytes and not the whole disk the folders are on.
  *
+ * CRASHFS_QUICK=1: flushes are recorded and said to have worked, and not
+ * passed on: nothing here rests on what the real disk keeps (a cut is made
+ * from the record), and waiting for it was most of the test's time. Every
+ * disk not said to be FAT then says ext4, so that the folders may lie on
+ * any disk, one in memory too, with the same path taken.
+ *
  * A record is a line of fields separated by tabs; a write's bytes follow
  * its line. Calls it cannot follow on a watched file (mmap for writing,
  * fallocate, copy_file_range, sendfile, dup through fcntl) are recorded as
@@ -51,6 +57,7 @@
 static pthread_mutex_t g_lock = PTHREAD_RECURSIVE_MUTEX_INITIALIZER_NP;
 static int g_log = -1;
 static int g_fat = 0;
+static int g_quick = 0; /* CRASHFS_QUICK */
 static long long g_free = -1; /* CRASHFS_FREE_BYTES; -1: not set */
 static char *g_free_watch[MAX_WATCH]; /* the watched folders, for it */
 static size_t g_free_len[MAX_WATCH];
@@ -150,6 +157,9 @@ __attribute__((constructor)) static void crashfs_init(void)
     LOAD(posix_fallocate); LOAD(copy_file_range); LOAD(sendfile); LOAD(statvfs); LOAD(statvfs64);
     const char *log = getenv("CRASHFS_LOG"), *watch = getenv("CRASHFS_WATCH"), *fs = getenv("CRASHFS_FSTYPE");
     const char *free_bytes = getenv("CRASHFS_FREE_BYTES");
+    const char *quick = getenv("CRASHFS_QUICK");
+    g_quick = quick && *quick;
+    if (g_quick && !log && !free_bytes) return; /* only the flushes left out */
     if (!watch) die("CRASHFS_WATCH is needed");
     if (!log && !free_bytes) die("CRASHFS_LOG or CRASHFS_FREE_BYTES is needed");
     g_fat = fs && strcmp(fs, "fat") == 0;
@@ -528,12 +538,15 @@ int utimensat(int dirfd, const char *path, const struct timespec ts[2], int flag
 
 /* ---- Flushing ---------------------------------------------------------- */
 
+/* A flush not passed on: 0, or -1 (EBADF) when fd is not open. */
+static int open_fd(int fd) { return fcntl(fd, F_GETFD) < 0 ? -1 : 0; }
+
 int fsync(int fd)
 {
     INIT();
-    if (!fd_watched(fd)) return real_fsync(fd);
+    if (!fd_watched(fd)) return g_quick ? open_fd(fd) : real_fsync(fd);
     pthread_mutex_lock(&g_lock);
-    int rc = real_fsync(fd), e = errno;
+    int rc = g_quick ? open_fd(fd) : real_fsync(fd), e = errno;
     if (rc == 0) rec("FSYNC\t%d", fd);
     pthread_mutex_unlock(&g_lock);
     errno = e;
@@ -542,9 +555,9 @@ int fsync(int fd)
 int fdatasync(int fd)
 {
     INIT();
-    if (!fd_watched(fd)) return real_fdatasync(fd);
+    if (!fd_watched(fd)) return g_quick ? open_fd(fd) : real_fdatasync(fd);
     pthread_mutex_lock(&g_lock);
-    int rc = real_fdatasync(fd), e = errno;
+    int rc = g_quick ? open_fd(fd) : real_fdatasync(fd), e = errno;
     if (rc == 0) rec("FDATASYNC\t%d", fd);
     pthread_mutex_unlock(&g_lock);
     errno = e;
@@ -553,9 +566,9 @@ int fdatasync(int fd)
 int syncfs(int fd)
 {
     INIT();
-    if (!fd_watched(fd)) return real_syncfs(fd);
+    if (!fd_watched(fd)) return g_quick ? open_fd(fd) : real_syncfs(fd);
     pthread_mutex_lock(&g_lock);
-    int rc = real_syncfs(fd), e = errno;
+    int rc = g_quick ? open_fd(fd) : real_syncfs(fd), e = errno;
     if (rc == 0) rec("SYNCFS\t%d", fd);
     pthread_mutex_unlock(&g_lock);
     errno = e;
@@ -565,8 +578,8 @@ void sync(void)
 {
     INIT();
     pthread_mutex_lock(&g_lock);
-    real_sync();
-    rec("SYNC");
+    if (!g_quick) real_sync();
+    if (g_log >= 0) rec("SYNC");
     pthread_mutex_unlock(&g_lock);
 }
 
@@ -819,11 +832,13 @@ int fileno_unlocked(FILE *f) { return fileno(f); }
 /* ---- What the file system says it is ----------------------------------- */
 
 #define MSDOS_MAGIC 0x4d44
+#define EXT4_MAGIC 0xEF53
 int fstatfs(int fd, struct statfs *b)
 {
     INIT();
     int rc = real_fstatfs(fd, b);
     if (rc == 0 && g_fat && fd_watched(fd)) b->f_type = MSDOS_MAGIC;
+    else if (rc == 0 && g_quick) b->f_type = EXT4_MAGIC;
     return rc;
 }
 int fstatfs64(int fd, struct statfs64 *b)
@@ -831,6 +846,7 @@ int fstatfs64(int fd, struct statfs64 *b)
     INIT();
     int rc = real_fstatfs64(fd, b);
     if (rc == 0 && g_fat && fd_watched(fd)) b->f_type = MSDOS_MAGIC;
+    else if (rc == 0 && g_quick) b->f_type = EXT4_MAGIC;
     return rc;
 }
 int statfs(const char *p, struct statfs *b)
@@ -839,6 +855,7 @@ int statfs(const char *p, struct statfs *b)
     char abs[PATH_MAX];
     int rc = real_statfs(p, b);
     if (rc == 0 && g_fat && full_path(AT_FDCWD, p, abs) == 0 && watched(abs)) b->f_type = MSDOS_MAGIC;
+    else if (rc == 0 && g_quick) b->f_type = EXT4_MAGIC;
     return rc;
 }
 int statfs64(const char *p, struct statfs64 *b)
@@ -847,6 +864,7 @@ int statfs64(const char *p, struct statfs64 *b)
     char abs[PATH_MAX];
     int rc = real_statfs64(p, b);
     if (rc == 0 && g_fat && full_path(AT_FDCWD, p, abs) == 0 && watched(abs)) b->f_type = MSDOS_MAGIC;
+    else if (rc == 0 && g_quick) b->f_type = EXT4_MAGIC;
     return rc;
 }
 

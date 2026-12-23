@@ -214,7 +214,8 @@ typedef struct {
     uint64_t gen;
     uint32_t n;         /* frames in it */
     uint32_t commit_end; /* up to the last commit written, */
-    uint32_t committed; /* and up to the last on the disk for sure: it returned */
+    uint32_t committed; /* and up to the last that returned: on the disk, unless it may be lost (bd_pf_lazy) */
+    uint32_t flushed;   /* on the disk for sure, flushed since the file was opened: what later frames say of those before */
     uint32_t folded;    /* in the file, for sure */
     uint32_t page1;     /* in a log a crash left: the frame with the newest first page, + 1 */
     int dirty, marked, grown;
@@ -799,7 +800,7 @@ static int frame_seal(bd_pf *pf, uint32_t frame, const uint8_t *head, const uint
     uint8_t *h = b + USABLE;
     memcpy(h, head, 8);          /* page, pages after a commit */
     memcpy(h + 8, head + 16, 8); /* checksum; the salt between is the log head's */
-    put_le32(h + 16, pf->log.committed);
+    put_le32(h + 16, pf->log.flushed);
     put_le32(h + 20, 0);
     return seal(&pf->c, K_FRAME, frame, pf->log.id, b, BODY) == 0 ? SQLITE_OK : SQLITE_IOERR_WRITE;
 }
@@ -863,6 +864,7 @@ static int log_frame_put(bd_pf *pf, uint32_t frame, const uint8_t *head, const u
     l->dirty = 1;
     /* SQLite takes a commit back (it ran out of memory after it). */
     if (frame < l->committed) l->committed = frame;
+    if (frame < l->flushed) l->flushed = frame;
     if (frame < l->commit_end) l->commit_end = l->committed;
     if (frame >= l->n) l->n = frame + 1, l->grown = 1;
     if (be32(head + 4) != 0) { /* a commit goes to the system at once */
@@ -957,7 +959,7 @@ static int log_begin(bd_pf *pf, const uint8_t head[WAL_HEAD])
     memcpy(l->head, head, WAL_HEAD);
     memcpy(l->id, h.id, 16);
     l->gen = h.gen;
-    l->n = l->commit_end = l->committed = l->folded = l->page1 = 0;
+    l->n = l->commit_end = l->committed = l->flushed = l->folded = l->page1 = 0;
     l->at = l->cnt = l->done = 0;
     l->dirty = 1;
     l->grown = l->grown || l->fresh;
@@ -976,7 +978,7 @@ static int log_sync(bd_pf *pf)
     if ((rc = log_hand_over(pf)) != SQLITE_OK || (rc = os_sync(pf, l->f, &l->grown)) != SQLITE_OK) return rc;
     l->dirty = 0;
     l->fresh = 0;
-    l->committed = l->commit_end; /* frames after it may be written again */
+    l->committed = l->flushed = l->commit_end; /* frames after it may be written again */
     if (l->committed > l->folded && !l->marked) mark_log_needed(pf);
     return SQLITE_OK;
 }
@@ -1078,7 +1080,7 @@ static int log_scan(bd_pf *pf, const bd_dbheader *with, bd_pf_report *rep)
                   (unsigned)commit, (unsigned)with->log_frames);
     if (rc == SQLITE_OK) {
         l->n = l->commit_end = l->committed = commit;
-        l->folded = 0;
+        l->folded = l->flushed = 0; /* they may be in the system's memory only */
         l->page1 = page1;
         if (rep) {
             rep->log_tail = whole > commit ? (int)(whole - commit) : 0;
@@ -1407,7 +1409,7 @@ static int f_truncate(sqlite3_file *file, sqlite3_int64 size)
         log_file *l = &pf->log;
         if (size == 0) {
             if (!log_is_folded(pf)) rc = SQLITE_IOERR_TRUNCATE;
-            else if ((rc = l->f->pMethods->xTruncate(l->f, 0)) == SQLITE_OK) l->n = l->commit_end = l->committed = l->folded = l->at = l->cnt = l->done = 0, l->begun = 0;
+            else if ((rc = l->f->pMethods->xTruncate(l->f, 0)) == SQLITE_OK) l->n = l->commit_end = l->committed = l->flushed = l->folded = l->at = l->cnt = l->done = 0, l->begun = 0;
         } else {
             uint32_t n = (uint32_t)((size - WAL_HEAD + FRAME - 1) / FRAME);
             if (n >= l->commit_end) {
@@ -2453,7 +2455,7 @@ int bd_pf_recrypt(bd_pf *pf, const bd_dbheader *new_h, const uint8_t *new_key, b
         pf->have_key = pf->data_dirty = pf->staged = pf->twin_ok = pf->grown = 0;
         pf->w_n = pf->r_n = pf->r_run = 0;
         pf->r_next = 0;
-        pf->log.n = pf->log.commit_end = pf->log.committed = pf->log.folded = pf->log.page1 = 0;
+        pf->log.n = pf->log.commit_end = pf->log.committed = pf->log.flushed = pf->log.folded = pf->log.page1 = 0;
         pf->log.at = pf->log.cnt = pf->log.done = 0;
         pf->log.dirty = pf->log.marked = pf->log.grown = pf->log.asm_have = pf->log.fresh = 0;
         bd_pf_report again;

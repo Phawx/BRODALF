@@ -3192,6 +3192,14 @@ int64_t bd_now_ms(void)
     return filetime_to_ns(ft) / 1000000 + bd_test_clock_ms;
 }
 
+int64_t bd_ticks_us(void)
+{
+    LARGE_INTEGER n, a_second;
+    QueryPerformanceFrequency(&a_second);
+    QueryPerformanceCounter(&n);
+    return n.QuadPart / a_second.QuadPart * 1000000 + n.QuadPart % a_second.QuadPart * 1000000 / a_second.QuadPart;
+}
+
 int bd_temp_dir(char *out, size_t out_len)
 {
     wchar_t w[MAX_PATH + 1];

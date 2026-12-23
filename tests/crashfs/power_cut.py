@@ -93,13 +93,14 @@ after the last save is whole.
 Run as
   power_cut.py --cli build/brodalf-cli --shim build/libcrashfs.so --work DIR
                [--points N] [--seeds N] [--second N|all] [--jobs N]
-               [--scenario NAME]... [--fs ext4|fat]... [--keep]
+               [--scenario NAME]... [--fs ext4|fat]... [--shard K/N] [--keep]
+  power_cut.py --list      the scenarios' names
 
 --points: crash points per scenario and file system, sampled, beside the
 points always cut (below); 0: every point. --seeds: random states per
 point for the journal and drive-liar kinds (0: none of them; the second
 cut still takes one). Their defaults, 8 points, 1 seed and a second cut
-of 1, are what ctest runs (about 75 minutes on 4 cores; the flushes of the
+of 1, are what ctest runs (about 18 minutes on 4 cores; the flushes of the
 database's log alone are some 30 points of a backup); BRODALF_POWER_CUT_POINTS,
 BRODALF_POWER_CUT_SEEDS and BRODALF_POWER_CUT_SECOND in the environment
 set others (CI's runs), and the options set others still. An unknown
@@ -114,6 +115,12 @@ destination). A gap in the order of work (a copy counted before it lasts,
 a file named before its data lasts) shows there, and a sampled point
 rarely lands in that narrow window.
 
+A state that two points or kinds leave alike is given to BRODALF once; what
+the model alone tells (3 and 7) is checked for each. The recorder says each
+flush worked and passes none on to the disk that --work is on (CRASHFS_QUICK),
+which may be one in memory. --cli is brodalf-cli-cut, whose passphrases cost
+little to try (cut_hook.c); brodalf-cli itself does too, more slowly.
+
 The file system kinds: ext4 (BRODALF trusts syncfs there and flushes a group
 with one) and fat (the recorder says FAT, so BRODALF fsyncs each file and
 folder, as on FAT, exFAT and NTFS through FUSE).
@@ -126,6 +133,7 @@ sectors and bit rot (the check's own tests do those); Windows's file
 systems and calls; the GUI's own order of work.
 """
 import argparse
+import collections
 import glob
 import csv
 import hashlib
@@ -161,8 +169,39 @@ def in_place(path):
     return "/cat/" in path and path.endswith(".brodalf")
 
 
+class Kept:
+    """What was worked out last, by a key, up to so many bytes of it."""
+
+    def __init__(self, cap):
+        self.cap = cap
+        self.size = 0
+        self.of = collections.OrderedDict()
+
+    def get(self, key):
+        v = self.of.get(key)
+        if v is None:
+            return None
+        self.of.move_to_end(key)
+        return v[0]
+
+    def put(self, key, value, size):
+        self.of[key] = (value, size)
+        self.size += size
+        while self.size > self.cap and len(self.of) > 1:
+            self.size -= self.of.popitem(last=False)[1][1]
+
+
+SHAS = Kept(96 << 20)  # id of the bytes: them (so that the id stays theirs) and their hash
+
+
 def sha(b):
-    return hashlib.sha1(b).hexdigest()
+    if len(b) < 512 or not isinstance(b, bytes):
+        return hashlib.sha1(b).hexdigest()
+    was = SHAS.get(id(b))
+    if was is None:
+        was = (b, hashlib.sha1(b).hexdigest())
+        SHAS.put(id(b), was, len(b))
+    return was[1]
 
 
 class Fail(Exception):
@@ -220,6 +259,7 @@ class Model:
         self.inodes = {}
         self.names = {}
         self.next_id = 1
+        self.built = Kept(96 << 20)
         for r in roots:
             self._load(r, snap_of(r))
 
@@ -438,31 +478,7 @@ def make_state(model, effects, k, variant, seed):
         keep = len(drive_meta) if variant == "drive-liar-zeros" else rnd.randint(0, len(drive_meta))
         liar_upto = drive_meta[keep - 1] + 1 if keep else -1
 
-    def apply_write(iid, w, how):
-        d = content[iid]
-        if w[0] == "trunc":
-            n = w[1]
-            content[iid] = d[:n] if len(d) >= n else d + bytes(n - len(d))
-            return
-        off, payload = w[1], w[2]
-        end = off + len(payload)
-        if how == "zeros":
-            payload = bytes(len(payload))
-        elif how == "torn":
-            b = bytearray(d[off:end].ljust(len(payload), b"\0"))
-            keep_any = False
-            for s in range(0, len(payload), 4096):
-                if rnd.random() < 0.5:
-                    b[s:s + 4096] = payload[s:s + 4096]
-                    keep_any = True
-            if not keep_any and len(d) < end and rnd.random() < 0.5:
-                end = max(len(d), off)  # size not extended either
-                b = b[:max(0, end - off)]
-            payload = bytes(b)
-            end = off + len(payload)
-        if len(d) < off:
-            d = d + bytes(off - len(d))
-        content[iid] = d[:off] + payload + d[end:]
+    writes = {}  # inode: [(effect, how much of it stays)], in order
 
     for e in effects[:k]:
         kind = e["kind"]
@@ -514,10 +530,53 @@ def make_state(model, effects, k, variant, seed):
                     setter[p] = e
                     content.setdefault(v, b"")
         elif kind == "data":
-            apply_write(e["ino"], e["w"], take)
+            writes.setdefault(e["ino"], []).append((e["i"], take))
         elif kind == "attr":
             mtimes[e["ino"]] = e["mtime"]
+    for iid, done in writes.items():
+        content[iid] = written(model, effects, iid, done, seed)
     return names, content, mtimes, setter
+
+
+def written(model, effects, iid, done, seed):
+    """A file's bytes after the writes in done, each whole ("all"), torn or
+    as zeros. States share most of their files: each is made once."""
+    key = (iid, seed if any(how == "torn" for _, how in done) else None, tuple(done))
+    was = model.built.get(key)
+    if was is not None:
+        return was
+    d = bytearray(model.inodes[iid].data)
+    for i, how in done:
+        w = effects[i]["w"]
+        if w[0] == "trunc":
+            n = w[1]
+            if len(d) >= n:
+                del d[n:]
+            else:
+                d.extend(bytes(n - len(d)))
+            continue
+        off, payload = w[1], w[2]
+        end = off + len(payload)
+        if how == "zeros":
+            payload = bytes(len(payload))
+        elif how == "torn":
+            rnd = random.Random("%d %d" % (seed, i))
+            b = bytearray(d[off:end].ljust(len(payload), b"\0"))
+            keep_any = False
+            for s in range(0, len(payload), 4096):
+                if rnd.random() < 0.5:
+                    b[s:s + 4096] = payload[s:s + 4096]
+                    keep_any = True
+            if not keep_any and len(d) < end and rnd.random() < 0.5:
+                end = max(len(d), off)  # size not extended either
+                b = b[:max(0, end - off)]
+            payload = bytes(b)
+        if len(d) < off:
+            d.extend(bytes(off - len(d)))
+        d[off:off + len(payload)] = payload
+    d = bytes(d)
+    model.built.put(key, d, len(d))
+    return d
 
 
 def reachable(model, names):
@@ -533,18 +592,34 @@ def reachable(model, names):
     return out
 
 
-def fingerprint(model, shown, content, mtimes):
-    h = hashlib.sha1()
+def fingerprint(model, shown, content, mtimes, run, extra=()):
+    """What a state holds, whatever the point and the run (its folder is
+    left out of the names), and which names are one file."""
+    h = hashlib.sha1(repr(extra).encode())
+    first = {}
     for p in sorted(shown):
         iid = shown[p]
-        h.update(p.encode("utf-8", "surrogateescape"))
+        name = p[len(run):]
+        h.update(name.encode("utf-8", "surrogateescape"))
         if model.inodes[iid].is_dir:
             h.update(b"/")
+        elif iid in first:
+            h.update(b"=" + first[iid].encode("utf-8", "surrogateescape"))
         else:
-            h.update(sha(content[iid]).encode())
-            h.update(str(mtimes.get(iid)).encode())
-            h.update(str(iid).encode())
+            first[iid] = name
+            h.update(sha(content[iid]).encode() + str(mtimes.get(iid)).encode())
+        h.update(b"\n")
     return h.hexdigest()
+
+
+def claim(case, fp):
+    """Whether this state is the caller's to check: of the states alike,
+    in all of a case's processes, one is checked."""
+    try:
+        os.close(os.open(os.path.join(case.seen, fp), os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+        return True
+    except FileExistsError:
+        return False
 
 
 # ---- Running BRODALF -------------------------------------------------------
@@ -553,7 +628,9 @@ CAT = "cat/c.brodalf"
 OLD_PASS = "correct horse battery staple"
 NEW_PASS = "a new passphrase for the passphrase scenario"
 # Every variable these scripts and the recorder set, cleared before each run.
-OWN_VARS = ("LD_PRELOAD", "BRODALF_RECOVERY_KEY", "CRASHFS_LOG", "CRASHFS_WATCH", "CRASHFS_FSTYPE", "CRASHFS_FREE_BYTES")
+OWN_VARS = ("LD_PRELOAD", "BRODALF_RECOVERY_KEY", "CRASHFS_LOG", "CRASHFS_WATCH", "CRASHFS_FSTYPE", "CRASHFS_FREE_BYTES",
+            "CRASHFS_QUICK")
+SHIM = None  # the recorder, loaded into every run: it leaves the real disk's flushes out (CRASHFS_QUICK)
 
 
 def cli_env(base):
@@ -565,6 +642,9 @@ def cli_env(base):
     env["BRODALF_PASSPHRASE"] = env["BRODALF_NEW_PASSPHRASE"] = OLD_PASS
     for v in OWN_VARS:
         env.pop(v, None)
+    if SHIM:
+        env["LD_PRELOAD"] = SHIM
+        env["CRASHFS_QUICK"] = "1"
     return env
 
 
@@ -609,17 +689,49 @@ def json_of(out):
         return None
 
 
+ON_DISK = {}  # path: (what stat said, the hash, when it was hashed)
+
+
+def signature(st):
+    return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
+
+
+def hash_on_disk(p, st):
+    """The hash of the file at p. One hashed before is not read again while
+    stat says the same of it; its change time (which no program can set)
+    must have been well over a clock tick old when it was read."""
+    was = ON_DISK.get(p)
+    if was and was[0] == signature(st) and st.st_ctime_ns < was[2] - 50_000_000:
+        return was[1]
+    now = time.time_ns()
+    with open(p, "rb") as f:
+        h = hashlib.sha1(f.read()).hexdigest()
+    ON_DISK[p] = (signature(st), h, now)
+    return h
+
+
+def files_in(root):
+    """Every file under root (its path from there, with stat's answer) and
+    every folder."""
+    files, folders, todo = [], [], [""]
+    while todo:
+        at = todo.pop()
+        with os.scandir(os.path.join(root, at)) as it:
+            for e in it:
+                rel = at + "/" + e.name if at else e.name
+                if e.is_dir(follow_symlinks=False):
+                    folders.append(rel)
+                    todo.append(rel)
+                else:
+                    files.append((rel, e.stat()))
+    return files, folders
+
+
 def tree(root, skip_scratch=False):
-    out = {}
     if not os.path.isdir(root):
-        return out
-    for dp, dns, fns in os.walk(root):
-        for fn in fns:
-            p = os.path.join(dp, fn)
-            if skip_scratch and is_scratch(p):
-                continue
-            out[os.path.relpath(p, root)] = sha(open(p, "rb").read())
-    return out
+        return {}
+    return {rel: hash_on_disk(root + "/" + rel, st) for rel, st in files_in(root)[0]
+            if not (skip_scratch and is_scratch(root + "/" + rel))}
 
 
 def write_file(path, data, mtime_ns=None):
@@ -1567,6 +1679,7 @@ class Case(Run):
         self.run = os.path.join(self.dir, "run")
         self.src_dir = os.path.join(self.run, "src")
         self.snap = os.path.join(self.dir, "snap")
+        self.seen = os.path.join(self.dir, "seen")
         self.watch = [os.path.join(self.run, d) for d in ("cat", "drive", "dest")]
         self.recording = None
         self.keys = []
@@ -1598,6 +1711,7 @@ class Case(Run):
     def prepare(self):
         shutil.rmtree(self.dir, ignore_errors=True)
         os.makedirs(self.run)
+        os.makedirs(self.seen)
         self.scen.setup(self.run)
         for d in ("tmp", "state"):
             shutil.rmtree(os.path.join(self.run, d), ignore_errors=True)
@@ -1672,26 +1786,59 @@ class Rerun(Run):
         self.snap = base + "-snap"
 
 
+NEW_FILE_MODE = None  # what a file this script makes gets
+
+
 def materialize(case, base, shown, content, mtimes):
+    """Makes the folders in base what the state says. A file that is there
+    already, as it should be, from the state before, stays."""
+    global NEW_FILE_MODE
+    want, names_of = {}, {}
+    for p, iid in shown.items():
+        target = base + p[len(case.run):]
+        want[target] = iid
+        names_of.setdefault(iid, []).append(target)
+    is_dir = {iid: case.model.inodes[iid].is_dir for iid in names_of}
+    there = set()
     for w in case.watch:
         target = base + w[len(case.run):]
-        shutil.rmtree(target, ignore_errors=True)
-    first_path = {}
-    for p in sorted(shown, key=lambda s: (s.count("/"), s)):
-        iid = shown[p]
-        target = base + p[len(case.run):]
-        ino = case.model.inodes[iid]
-        if ino.is_dir:
+        if not os.path.isdir(target):
+            continue
+        files, folders = files_in(target)
+        for rel, st in files:
+            p = target + "/" + rel
+            iid = want.get(p)
+            if iid is not None and not is_dir[iid] and len(names_of[iid]) == 1 and st.st_nlink == 1 and \
+                    st.st_mode == NEW_FILE_MODE and st.st_mtime_ns == mtimes.get(iid) and st.st_size == len(content[iid]) and \
+                    hash_on_disk(p, st) == sha(content[iid]):
+                there.add(p)
+            else:
+                os.remove(p)
+        for rel in sorted(folders, reverse=True):
+            iid = want.get(target + "/" + rel)
+            if iid is None or not is_dir[iid]:
+                os.rmdir(target + "/" + rel)
+        if target not in want:
+            os.rmdir(target)
+    for target in sorted(want, key=lambda s: (s.count("/"), s)):
+        iid = want[target]
+        if is_dir[iid]:
             os.makedirs(target, exist_ok=True)
+        elif target in there:
             continue
-        if iid in first_path:
-            os.link(first_path[iid], target)
+        elif names_of[iid][0] != target:
             continue
-        with open(target, "wb") as f:
-            f.write(content[iid])
-        if mtimes.get(iid) is not None:
-            os.utime(target, ns=(mtimes[iid], mtimes[iid]))
-        first_path[iid] = target
+        else:
+            with open(target, "wb") as f:
+                f.write(content[iid])
+            if NEW_FILE_MODE is None:
+                NEW_FILE_MODE = os.stat(target).st_mode
+            if mtimes.get(iid) is not None:
+                os.utime(target, ns=(mtimes[iid], mtimes[iid]))
+    for names in names_of.values():
+        for other in names[1:]:
+            if not is_dir[want[other]]:
+                os.link(names[0], other)
     for d in ("tmp", "state", "restored", "rec", "liar-restored"):
         shutil.rmtree(os.path.join(base, d), ignore_errors=True)
     # src is shared, read only: link to the case's.
@@ -1716,14 +1863,10 @@ def moved_aside_to(q):
     parts = q.replace("\\", "/").split("/")
     return "BRODALF" in parts and all(HIDDEN_PART.match(x) for x in parts[parts.index("BRODALF") + 2:])
 
-def check_state(case, base, k, variant, shown, content, setter, level=1, run=None, ctx=None):
-    """The checks after one cut. Returns a list of problems. run is the run
-    cut: the first one (level 1) or a run again (level 2), which gets
-    checks 1, 2, 3, 6 and 7, not 4 and 5."""
-    scen = case.scen
-    run = run or case
+def model_checks(run, k, variant, shown, content, setter):
+    """The checks that take no run of BRODALF, only the model: done for
+    every point, whether or not another left the same state."""
     bad = []
-    ctx = dict(ctx or {}, variant=variant, k=k, level=level)
 
     # 3. Nothing torn under its real name (from the model alone); not on a
     # drive that ignored flushes, which holds what it likes.
@@ -1741,7 +1884,7 @@ def check_state(case, base, k, variant, shown, content, setter, level=1, run=Non
             bad.append("%s, there before the run, was changed" % p[len(run.run) + 1:])
 
     # 7. Cut at its end, the run leaves for good every file it made.
-    if k == len(run.effects) and variant in LASTING_AT_END:
+    if at_end(run, k, variant):
         for w in run.watch:
             b = os.path.basename(w)
             for rel, h in sorted(run.final_tree[b].items()):
@@ -1752,6 +1895,22 @@ def check_state(case, base, k, variant, shown, content, setter, level=1, run=Non
                     bad.append("the run ended, but %s/%s it left is %s after a cut at its end" %
                                (b, rel, "not there" if iid is None else "not as it left it"))
 
+    return bad
+
+
+def at_end(run, k, variant):
+    return k == len(run.effects) and variant in LASTING_AT_END
+
+
+def check_state(case, base, k, variant, level=1, run=None, ctx=None):
+    """The checks after one cut that run BRODALF. Returns a list of
+    problems. run is the run cut: the first one (level 1) or a run again
+    (level 2), which gets checks 1, 2 and 6, not 4 and 5."""
+    scen = case.scen
+    run = run or case
+    bad = []
+    ctx = dict(ctx or {}, variant=variant, k=k, level=level)
+
     # What the cut left, to check nothing of it goes afterwards.
     at_cut = {os.path.basename(w): tree(base + w[len(run.run):], skip_scratch=True) for w in run.watch}
     precious = {p: sha(open(os.path.join(case.snap, p.split("/", 1)[0], p.split("/", 1)[1]), "rb").read())
@@ -1761,7 +1920,7 @@ def check_state(case, base, k, variant, shown, content, setter, level=1, run=Non
     if not scen.opens(case, base, ctx, bad):
         return bad
     # 7, for the catalog: all that the run recorded in it is in it.
-    if level == 1 and k == len(run.effects) and variant in LASTING_AT_END:
+    if level == 1 and at_end(run, k, variant):
         now = listed(case, base, ctx.get("env"))
         if now != case.final_list:
             a, b = (now or "").splitlines(), (case.final_list or "").splitlines()
@@ -1805,28 +1964,24 @@ def state_at(run, k, variant, seed):
     return shown, content, mtimes, setter
 
 
-def worker(case, jobs, base, out_q):
-    results = []
-    seen = {}
-    for k, variant, seed in jobs:
-        try:
-            shown, content, mtimes, setter = state_at(case, k, variant, seed)
-            # A drive that ignored flushes is checked more loosely: a state
-            # it shares with a strict variant is checked for each.
-            fp = (fingerprint(case.model, shown, content, mtimes), is_liar(variant))
-            if fp in seen:
-                results.append((k, variant, seed, "same", seen[fp]))
-                continue
-            materialize(case, base, shown, content, mtimes)
-            bad = check_state(case, base, k, variant, shown, content, setter)
-            seen[fp] = (k, variant)
-            results.append((k, variant, seed, "checked", bad))
-        except Fail as e:
-            results.append((k, variant, seed, "checked", [str(e)]))
-        except Exception:  # a fault in this script: say where
-            import traceback
-            results.append((k, variant, seed, "checked", ["harness error: " + traceback.format_exc()]))
-    out_q.put(results)
+def first_cut(case, job, base, seeds):
+    k, variant, seed = job
+    try:
+        shown, content, mtimes, setter = state_at(case, k, variant, seed)
+        bad = model_checks(case, k, variant, shown, content, setter)
+        # A drive that ignored flushes is checked more loosely: a state
+        # it shares with a strict variant is checked for each; so is one
+        # at the run's end, where more is asked.
+        if not claim(case, fingerprint(case.model, shown, content, mtimes, case.run,
+                                       (is_liar(variant), at_end(case, k, variant)))):
+            return k, variant, seed, "same", bad
+        materialize(case, base, shown, content, mtimes)
+        return k, variant, seed, "checked", bad + check_state(case, base, k, variant)
+    except Fail as e:
+        return k, variant, seed, "checked", [str(e)]
+    except Exception:  # a fault in this script: say where
+        import traceback
+        return k, variant, seed, "checked", ["harness error: " + traceback.format_exc()]
 
 
 def record_again(case, base1, variant):
@@ -1867,46 +2022,39 @@ def record_again(case, base1, variant):
     return rr, bad + rr.problems
 
 
-def worker2(case, jobs, base, seeds, out_q):
-    """The second cut: each first state's run again, cut at its barriers and
+def second_cuts(case, job, base, seeds):
+    """The second cut: a first state's run again, cut at its barriers and
     its end."""
-    results = []
-    for k, variant, seed in jobs:
-        try:
-            shown, content, mtimes, setter = state_at(case, k, variant, seed)
-            b1 = os.path.join(base, "s1")
-            materialize(case, b1, shown, content, mtimes)
-            rr, problems = record_again(case, b1, variant)
-            if rr is None:
-                results.append((k, variant, seed, problems, 0, []))
-                continue
-            n2 = len(rr.effects)
-            seen = set()
-            checked = 0
-            fails = []
-            for k2 in sorted(rr.barriers() | {n2}):
-                v2s = [("power", 0)] + [("journal", int(sha(("%d %d %d" % (seed, k2, s)).encode())[:8], 16))
-                                        for s in range(max(1, seeds))]
-                for v2, s2 in v2s:
-                    shown2, content2, mtimes2, setter2 = state_at(rr, k2, v2, s2)
-                    fp = fingerprint(rr.model, shown2, content2, mtimes2)
-                    if fp in seen:
-                        continue
-                    seen.add(fp)
+    k, variant, seed = job
+    try:
+        shown, content, mtimes, setter = state_at(case, k, variant, seed)
+        b1 = os.path.join(base, "s1")
+        materialize(case, b1, shown, content, mtimes)
+        rr, problems = record_again(case, b1, variant)
+        if rr is None:
+            return k, variant, seed, problems, 0, []
+        checked = 0
+        fails = []
+        for k2 in sorted(rr.barriers() | {len(rr.effects)}):
+            v2s = [("power", 0)] + [("journal", int(sha(("%d %d %d" % (seed, k2, s)).encode())[:8], 16))
+                                    for s in range(max(1, seeds))]
+            for v2, s2 in v2s:
+                shown2, content2, mtimes2, setter2 = state_at(rr, k2, v2, s2)
+                bad = model_checks(rr, k2, v2, shown2, content2, setter2)
+                if claim(case, fingerprint(rr.model, shown2, content2, mtimes2, rr.run, (2, is_liar(variant), rr.keys))):
                     b2 = os.path.join(base, "s2")
                     materialize(rr, b2, shown2, content2, mtimes2)
-                    bad = check_state(case, b2, k2, v2, shown2, content2, setter2, level=2, run=rr,
-                                      ctx={"more_keys": list(rr.keys), "first_variant": variant})
+                    bad += check_state(case, b2, k2, v2, level=2, run=rr,
+                                       ctx={"more_keys": list(rr.keys), "first_variant": variant})
                     checked += 1
-                    if bad:
-                        fails.append((describe_point(rr, k2), v2, s2, bad))
-            results.append((k, variant, seed, problems, checked, fails))
-        except Fail as e:
-            results.append((k, variant, seed, [str(e)], 0, []))
-        except Exception:
-            import traceback
-            results.append((k, variant, seed, ["harness error: " + traceback.format_exc()], 0, []))
-    out_q.put(results)
+                if bad:
+                    fails.append((describe_point(rr, k2), v2, s2, bad))
+        return k, variant, seed, problems, checked, fails
+    except Fail as e:
+        return k, variant, seed, [str(e)], 0, []
+    except Exception:
+        import traceback
+        return k, variant, seed, ["harness error: " + traceback.format_exc()], 0, []
 
 
 def describe_point(run, k):
@@ -1941,15 +2089,28 @@ def env_count(name, default, all_ok=False):
     return n
 
 
-def run_pool(target, chunks, case, extra_args):
+def run_pool(jobs, count, case, seeds):
+    """Does jobs, a list of (function, its job), on count processes, each
+    taking the next when it is done with one. Returns what they gave."""
     q = multiprocessing.Queue()
-    procs = []
-    for i, ch in enumerate(chunks):
+    next_job = multiprocessing.Value("i", 0)
+
+    def run(i):
         base = os.path.join(case.dir, "w%d" % i)
         os.makedirs(base, exist_ok=True)
-        pr = multiprocessing.Process(target=target, args=(case, ch, base) + extra_args + (q,))
+        done = []
+        while True:
+            with next_job.get_lock():
+                at = next_job.value
+                next_job.value += 1
+            if at >= len(jobs):
+                break
+            what, job = jobs[at]
+            done.append((what.__name__, what(case, job, base, seeds)))
+        q.put(done)
+    procs = [multiprocessing.Process(target=run, args=(i,)) for i in range(max(1, min(count, len(jobs))))]
+    for pr in procs:
         pr.start()
-        procs.append(pr)
     results = []
     for _ in procs:
         results.extend(q.get())
@@ -1972,7 +2133,33 @@ def second_points(case, count):
     return sorted({bars[(i * len(bars)) // count + len(bars) // (2 * count)] for i in range(count)})
 
 
+# About how long each scenario takes beside the others (seconds on GitHub's
+# machine at the default points), for --shard; one not here counts as 30.
+LENGTHS = {"first-backup": 65, "next-backup": 52, "restore": 18, "check": 18, "drive-setup": 17, "recover": 13,
+           "encrypted-backup": 74, "drive-test-write": 34, "drive-test-read": 13, "drive-wiped": 7, "drive-same": 6,
+           "scan": 14, "passphrase": 43, "recovery-key": 66, "encrypt-catalog": 17, "place": 20, "verify-unread": 22,
+           "leftovers": 14, "restore-keep-both": 19, "compress": 76}  # compress: power_cut_win.py's
+
+
+def shard(todo, spec):
+    """The Kth of N parts of todo, "K/N": the longest first, each to the part
+    with the least to do yet."""
+    m = re.fullmatch(r"(\d+)/(\d+)", spec)
+    k, n = (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+    if not 1 <= k <= n:
+        sys.exit("power_cut.py: --shard is K/N, K from 1 to N, not %r" % spec)
+    parts = [[0, []] for _ in range(n)]
+    for i in sorted(range(len(todo)), key=lambda i: -LENGTHS.get(todo[i][0].name, 30)):
+        least = min(parts, key=lambda p: p[0])
+        least[0] += LENGTHS.get(todo[i][0].name, 30)
+        least[1].append(i)
+    return [todo[i] for i in sorted(parts[k - 1][1])]
+
+
 def main():
+    if sys.argv[1:] == ["--list"]:
+        print(";".join(s.name for s in SCENARIOS), end="")
+        return 0
     ap = argparse.ArgumentParser()
     ap.add_argument("--cli", required=True)
     ap.add_argument("--shim", required=True)
@@ -1984,6 +2171,7 @@ def main():
     ap.add_argument("--jobs", type=int, default=max(1, min(8, os.cpu_count() or 1)))
     ap.add_argument("--scenario", action="append")
     ap.add_argument("--fs", action="append", choices=["ext4", "fat"])
+    ap.add_argument("--shard", help="K/N: the Kth of N parts of the work, of about the same length, for N machines side by side")
     ap.add_argument("--keep", action="store_true")
     a = ap.parse_args()
     known = [s.name for s in SCENARIOS]
@@ -1998,100 +2186,102 @@ def main():
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(work)
     # Its own copy of the program: a build while this runs changes nothing.
+    global SHIM
     own = os.path.join(work, "bin")
     os.makedirs(own)
     shutil.copy2(cli, os.path.join(own, os.path.basename(cli)))
     shutil.copy2(shim, os.path.join(own, os.path.basename(shim)))
     cli = os.path.join(own, os.path.basename(cli))
     shim = os.path.join(own, os.path.basename(shim))
+    SHIM = shim
     names = a.scenario or [s.name for s in SCENARIOS]
     fss = a.fs or ["ext4", "fat"]
+    todo = [(cls, fs) for cls in SCENARIOS if cls.name in names for fs in fss]
+    if a.shard:
+        todo = shard(todo, a.shard)
     total_bad = 0
     t0 = time.time()
     summary = []
-    for cls in SCENARIOS:
-        if cls.name not in names:
+    for cls, fs in todo:
+        scen = cls(cli)
+        scen.shim = shim
+        case = Case(scen, fs, work, cli, shim)
+        t1 = time.time()
+        try:
+            case.prepare()
+        except Fail as e:
+            print("FAIL %s-%s: %s" % (cls.name, fs, e))
+            total_bad += 1
             continue
-        for fs in fss:
-            scen = cls(cli)
-            scen.shim = shim
-            case = Case(scen, fs, work, cli, shim)
-            t1 = time.time()
-            try:
-                case.prepare()
-            except Fail as e:
-                print("FAIL %s-%s: %s" % (cls.name, fs, e))
-                total_bad += 1
+        for p in case.problems:
+            print("FAIL %s-%s, in the run itself: %s" % (cls.name, fs, p))
+            total_bad += 1
+        rnd = random.Random("%s-%s" % (cls.name, fs))
+        pts = case.points(a.points, rnd)
+        jobs = []
+        for k in pts:
+            jobs.append((k, "kill", 0))
+            jobs.append((k, "power", 0))
+            jobs.append((k, "names", 0))
+            jobs.append((k, "drive-power", 0))
+            jobs.append((k, "drive-liar-zeros", 0))
+            for s in range(a.seeds):
+                seed = int(sha(("%s %s %d %d" % (cls.name, fs, k, s)).encode())[:8], 16)
+                jobs.append((k, "journal", seed))
+                jobs.append((k, "drive-journal", seed))
+                jobs.append((k, "drive-liar", seed))
+        # The second cut.
+        jobs2 = []
+        for k in second_points(case, a.second):
+            jobs2.append((k, "power", 0))
+            for s in range(max(1, a.seeds)):
+                seed = int(sha(("%s %s %d %d" % (cls.name, fs, k, s)).encode())[:8], 16)
+                jobs2.append((k, "journal", seed))
+                jobs2.append((k, "drive-liar", seed))
+        # The second cuts are long jobs, so they go first.
+        done = run_pool([(second_cuts, j) for j in jobs2] + [(first_cut, j) for j in jobs], a.jobs, case, a.seeds)
+        results = [r for what, r in done if what == "first_cut"]
+        results2 = [r for what, r in done if what == "second_cuts"]
+        checked = sum(1 for r in results if r[3] == "checked")
+        bad_here = 0
+        shown_kinds = {}
+        for k, variant, seed, how, bad in sorted(results, key=lambda r: (r[0], r[1])):
+            if not bad:
                 continue
-            for p in case.problems:
-                print("FAIL %s-%s, in the run itself: %s" % (cls.name, fs, p))
-                total_bad += 1
-            rnd = random.Random("%s-%s" % (cls.name, fs))
-            pts = case.points(a.points, rnd)
-            jobs = []
-            for k in pts:
-                jobs.append((k, "kill", 0))
-                jobs.append((k, "power", 0))
-                jobs.append((k, "names", 0))
-                jobs.append((k, "drive-power", 0))
-                jobs.append((k, "drive-liar-zeros", 0))
-                for s in range(a.seeds):
-                    seed = int(sha(("%s %s %d %d" % (cls.name, fs, k, s)).encode())[:8], 16)
-                    jobs.append((k, "journal", seed))
-                    jobs.append((k, "drive-journal", seed))
-                    jobs.append((k, "drive-liar", seed))
-            n = max(1, min(a.jobs, len(jobs)))
-            results = run_pool(worker, [jobs[i::n] for i in range(n)], case, ())
-            checked = sum(1 for r in results if r[3] == "checked")
-            bad_here = 0
-            shown_kinds = {}
-            for k, variant, seed, how, bad in sorted(results, key=lambda r: (r[0], r[1])):
-                if how != "checked" or not bad:
-                    continue
-                bad_here += 1
-                key = (variant, tuple(b[:60] for b in bad))
-                shown_kinds[key] = shown_kinds.get(key, 0) + 1
-                if shown_kinds[key] <= 2:
-                    print("FAIL %s-%s, cut %s, %s%s:" % (cls.name, fs, describe_point(case, k), variant,
-                                                         "" if variant in ("kill", "power", "names", "drive-power",
-                                                                           "drive-liar-zeros") else " (seed %d)" % seed))
+            bad_here += 1
+            key = (variant, tuple(b[:60] for b in bad))
+            shown_kinds[key] = shown_kinds.get(key, 0) + 1
+            if shown_kinds[key] <= 2:
+                print("FAIL %s-%s, cut %s, %s%s:" % (cls.name, fs, describe_point(case, k), variant,
+                                                     "" if variant in ("kill", "power", "names", "drive-power",
+                                                                       "drive-liar-zeros") else " (seed %d)" % seed))
+                for b in bad[:6]:
+                    print("    " + b)
+        reruns = checked2 = bad2 = 0
+        if results2:
+            for k, variant, seed, problems, nchecked, fails in sorted(results2, key=lambda r: (r[0], r[1])):
+                reruns += 1
+                checked2 += nchecked
+                where = "%s-%s, run again after a cut %s, %s" % (cls.name, fs, describe_point(case, k), variant)
+                for p in problems:
+                    print("FAIL %s: %s" % (where, p))
+                    bad2 += 1
+                for point, v2, s2, bad in fails[:3]:
+                    print("FAIL %s, then cut %s, %s:" % (where, point, v2))
                     for b in bad[:6]:
                         print("    " + b)
-            # The second cut.
-            jobs2 = []
-            for k in second_points(case, a.second):
-                jobs2.append((k, "power", 0))
-                for s in range(max(1, a.seeds)):
-                    seed = int(sha(("%s %s %d %d" % (cls.name, fs, k, s)).encode())[:8], 16)
-                    jobs2.append((k, "journal", seed))
-                    jobs2.append((k, "drive-liar", seed))
-            reruns = checked2 = bad2 = 0
-            if jobs2:
-                n2 = max(1, min(a.jobs, len(jobs2)))
-                results2 = run_pool(worker2, [jobs2[i::n2] for i in range(n2)], case, (a.seeds,))
-                for k, variant, seed, problems, nchecked, fails in sorted(results2, key=lambda r: (r[0], r[1])):
-                    reruns += 1
-                    checked2 += nchecked
-                    where = "%s-%s, run again after a cut %s, %s" % (cls.name, fs, describe_point(case, k), variant)
-                    for p in problems:
-                        print("FAIL %s: %s" % (where, p))
-                        bad2 += 1
-                    for point, v2, s2, bad in fails[:3]:
-                        print("FAIL %s, then cut %s, %s:" % (where, point, v2))
-                        for b in bad[:6]:
-                            print("    " + b)
-                    bad2 += len(fails)
-            bad_here += bad2
-            total_bad += bad_here
-            line = "%-18s %-4s %5d changes, %4d cut points, %5d states, %5d different checked; %2d runs again cut, " \
-                   "%4d states checked; %d failed, %.0f s" % (
-                       cls.name, fs, len(case.effects), len(pts), len(results), checked, reruns, checked2, bad_here,
-                       time.time() - t1)
-            print(line, flush=True)
-            summary.append(line)
-            if not a.keep:
-                for i in range(a.jobs):
-                    shutil.rmtree(os.path.join(case.dir, "w%d" % i), ignore_errors=True)
+                bad2 += len(fails)
+        bad_here += bad2
+        total_bad += bad_here
+        line = "%-18s %-4s %5d changes, %4d cut points, %5d states, %5d different checked; %2d runs again cut, " \
+               "%4d states checked; %d failed, %.0f s" % (
+                   cls.name, fs, len(case.effects), len(pts), len(results), checked, reruns, checked2, bad_here,
+                   time.time() - t1)
+        print(line, flush=True)
+        summary.append(line)
+        if not a.keep:
+            for i in range(a.jobs):
+                shutil.rmtree(os.path.join(case.dir, "w%d" % i), ignore_errors=True)
     print("\n".join(["", "Power cuts and crashes:"] + summary))
     print("%s in %.0f s" % ("all passed" if total_bad == 0 else "%d FAILED" % total_bad, time.time() - t0))
     if not a.keep and total_bad == 0:

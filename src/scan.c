@@ -1898,7 +1898,7 @@ typedef struct {
     bd_scan_stats *stats;
     bd_log_fn log;
     void *log_ctx;
-    sqlite3_stmt *find_node, *find_parent, *insert_node, *touch_node, *update_file;
+    sqlite3_stmt *find_node, *find_parent, *insert_node, *touch_node, *put_in, *update_file;
     sqlite3_stmt *find_version, *next_version_no, *insert_version;
     sqlite3_stmt *find_case, *rename_node, *note_new, *note_damaged, *clear_damaged, *find_hash, *find_traits;
     sqlite3_stmt *note_online, *note_link, *set_ctime, *set_traits, *clear_traits, *clear_racy;
@@ -3955,8 +3955,11 @@ static int scan_item(scan_ctx *c, const char *rel, const char *skey, const bd_st
     } else if (as_it_was) {
         if (note_as_it_was(c, had) != 0) { free(key); return 1; }
     } else {
+        sqlite3_reset(c->put_in);
+        bind_parent(c->put_in, 1, parent);
+        sqlite3_bind_int64(c->put_in, 2, node_id);
+        if (sqlite3_step(c->put_in) != SQLITE_DONE) { free(key); c->db_error = 1; return 1; }
         sqlite3_reset(c->touch_node);
-        bind_parent(c->touch_node, 1, parent);
         sqlite3_bind_int64(c->touch_node, 2, c->scan_ms);
         sqlite3_bind_int64(c->touch_node, 3, st->btime_ns);
         sqlite3_bind_int64(c->touch_node, 4, node_id);
@@ -5577,7 +5580,11 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
         /* The same name in other letter case, not seen yet in this scan. */
         {&c.find_case, SQL_HAD " WHERE source_id=? AND rel_fold=? AND last_seen_ms<? AND is_dir=? ORDER BY deleted, id"},
         {&c.rename_node, "UPDATE nodes SET rel_path=?, name=? WHERE id=?"},
-        {&c.touch_node, "UPDATE nodes SET parent_id=?1, last_seen_ms=?2, deleted=0, deleted_ack=0,"
+        /* Apart from touch_node: naming parent_id there, changed or not,
+         * makes SQLite write the row's entry in every index of nodes again
+         * (parent_id refers to nodes itself). */
+        {&c.put_in, "UPDATE nodes SET parent_id=?1 WHERE id=?2 AND parent_id IS NOT ?1"},
+        {&c.touch_node, "UPDATE nodes SET last_seen_ms=?2, deleted=0, deleted_ack=0,"
                         " btime_ns=CASE WHEN ?3<>0 THEN ?3 ELSE btime_ns END, attrs=?5 WHERE id=?4"},
         {&c.other_kind, "SELECT id, rel_path FROM nodes WHERE source_id=? AND rel_path=? AND is_dir=? AND deleted=0"},
         {&c.other_kind_fold, "SELECT id, rel_path FROM nodes WHERE source_id=? AND rel_fold=? AND is_dir=? AND deleted=0"},

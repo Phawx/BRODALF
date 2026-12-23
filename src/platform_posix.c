@@ -1239,6 +1239,13 @@ int64_t bd_now_ms(void)
     return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000 + bd_test_clock_ms;
 }
 
+int64_t bd_ticks_us(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (int64_t)ts.tv_sec * 1000000 + ts.tv_nsec / 1000;
+}
+
 int bd_temp_dir(char *out, size_t out_len)
 {
     const char *t = getenv("TMPDIR");

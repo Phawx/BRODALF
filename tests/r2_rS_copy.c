@@ -86,6 +86,19 @@ static void said(void *ctx, const char *msg)
     line(ctx, buf);
 }
 
+/* The same in a check, whose messages come in the order of the database,
+ * however many copies are read at a time. */
+static void said_in_turn(void *ctx, const char *msg)
+{
+    static const lines *of;
+    static int n;
+    char buf[4096];
+    if (of != ctx) n = 0;
+    of = ctx;
+    snprintf(buf, sizeof(buf), "check said %d: %s", n++, msg);
+    line(ctx, buf);
+}
+
 static int by_text(const void *a, const void *b)
 {
     return strcmp(*(char *const *)a, *(char *const *)b);
@@ -248,7 +261,7 @@ static void play(lines *l)
     bd_check_stats cs;
     char buf[512];
     for (int k = 0; k < 2; k++) {
-        s = bd_media_check(cat, both[k], &cs, said, l);
+        s = bd_media_check(cat, both[k], &cs, said_in_turn, l);
         snprintf(buf, sizeof(buf), "check %d: %s copies %lld ok %lld missing %lld bad %lld skipped %lld read %lld", k, bd_status_name(s),
                  (long long)cs.copies, (long long)cs.ok, (long long)cs.missing, (long long)cs.bad, (long long)cs.skipped, (long long)cs.rehashed);
         line(l, buf);

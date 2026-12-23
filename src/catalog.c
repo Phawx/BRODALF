@@ -113,7 +113,11 @@ static const char *SCHEMA_SQL =
     "  first_job INTEGER NOT NULL CHECK(first_job>0)," /* the job that found it */
     "  taken_job INTEGER,"              /* the first job that copied it, once no copy of that is recorded any more (copies.job; versions_taken) */
     "  current_seq INTEGER,"            /* the file's Nth change of current version (trigger versions_current) */
-    "  UNIQUE(node_id, hash), UNIQUE(node_id, version_no));"
+    /* A file has one row for each content it had. Whoever adds one looks for
+     * it first, among the file's few, by version_no's index: an index with
+     * the hashes in it was a fifth of the database, and a scan after an edit
+     * wrote a page of it for nearly every file. */
+    "  UNIQUE(node_id, version_no));"
     /* The physical disks (disks.c): two drives, or a drive and a backup
      * root, are on one disk when they point at one row. What the disk says
      * is as last read, NULL what it does not say. */
@@ -174,9 +178,10 @@ static const char *SCHEMA_SQL =
     "  job INTEGER NOT NULL CHECK(job>0)," /* the job that first recorded a copy of it there */
     "  last_quick_check_ms INTEGER,"
     "  last_full_check_ms INTEGER,"
-    "  state TEXT NOT NULL DEFAULT 'ok' CHECK(state IN ('ok','missing','bad')),"
-    "  UNIQUE(version_id, media_id), UNIQUE(media_id, path_on_media));"
-    "CREATE INDEX copies_version ON copies(version_id);"
+    /* Not IN: SQLite makes a table of the list, anew for every row written. */
+    "  state TEXT NOT NULL DEFAULT 'ok' CHECK(state='ok' OR state='missing' OR state='bad'),"
+    "  UNIQUE(media_id, path_on_media));"
+    "CREATE UNIQUE INDEX copies_version ON copies(version_id, media_id);"
     /* Damaged and missing copies: few or none among very many, and asked
      * for by most views. */
     "CREATE INDEX copies_bad ON copies(media_id) WHERE state<>'ok';"

@@ -27,6 +27,7 @@
 #include <dirent.h>
 #include <sys/stat.h>
 #include <sys/ioctl.h>
+#include <sys/select.h>
 #include <termios.h>
 #include <unistd.h>
 #endif
@@ -1960,6 +1961,20 @@ static void prompt_cancelled(void)
     exit(130);
 }
 
+/* A stop asked (Ctrl+C) since the prompt was printed: it may come before
+ * the read that waits for the answer has begun, which nothing would end. */
+static volatile sig_atomic_t g_stop_asked;
+
+/* A question put to the person at the terminal; prompt_read takes the answer. */
+static void prompt_show(const char *text, const char *more)
+{
+    g_stop_asked = 0;
+    g_no_note = 1;
+    fprintf(stderr, "%s%s", text, more);
+    g_no_note = 0;
+    fflush(stderr);
+}
+
 #ifndef _WIN32
 static volatile sig_atomic_t g_prompt_cut;
 static void on_prompt_signal(int sig)
@@ -2045,9 +2060,9 @@ static char *prompt_read(char *buf, int cap)
     DWORD mode;
     int console = GetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), &mode);
     prompt_wait_begin();
-    char *got = fgets(buf, cap, stdin);
+    char *got = g_stop_asked ? NULL : fgets(buf, cap, stdin);
     int cut = prompt_wait_end();
-    if (cut || (!got && console)) prompt_cancelled();
+    if (cut || g_stop_asked || (!got && console)) prompt_cancelled();
     return got;
 #else
     struct sigaction sa, o_int, o_term, o_hup;
@@ -2055,11 +2070,26 @@ static char *prompt_read(char *buf, int cap)
     sa.sa_handler = on_prompt_signal;
     sigemptyset(&sa.sa_mask);
     sa.sa_flags = 0; /* no SA_RESTART: the read returns */
-    g_prompt_cut = 0;
+    /* The signals are held back but while pselect waits, so that none
+     * comes between the look at g_stop_asked and the wait. */
+    sigset_t hold, was;
+    sigemptyset(&hold);
+    sigaddset(&hold, SIGINT);
+    sigaddset(&hold, SIGTERM);
+    sigaddset(&hold, SIGHUP);
+    sigprocmask(SIG_BLOCK, &hold, &was);
+    g_prompt_cut = g_stop_asked;
     sigaction(SIGINT, &sa, &o_int);
     sigaction(SIGTERM, &sa, &o_term);
     sigaction(SIGHUP, &sa, &o_hup);
-    char *got = fgets(buf, cap, stdin);
+    if (!g_prompt_cut) {
+        fd_set in;
+        FD_ZERO(&in);
+        FD_SET(STDIN_FILENO, &in);
+        pselect(STDIN_FILENO + 1, &in, NULL, NULL, NULL, &was);
+    }
+    sigprocmask(SIG_SETMASK, &was, NULL);
+    char *got = g_prompt_cut ? NULL : fgets(buf, cap, stdin);
     sigaction(SIGINT, &o_int, NULL);
     sigaction(SIGTERM, &o_term, NULL);
     sigaction(SIGHUP, &o_hup, NULL);
@@ -2079,10 +2109,7 @@ static int read_secret(const char *prompt, char *buf, size_t cap)
         buf[strcspn(buf, "\r\n")] = '\0';
         return buf[0] ? 0 : -1;
     }
-    g_no_note = 1;
-    fprintf(stderr, "%s", prompt);
-    g_no_note = 0;
-    fflush(stderr);
+    prompt_show(prompt, "");
 #ifdef _WIN32
     HANDLE in = GetStdHandle(STD_INPUT_HANDLE);
     DWORD mode = 0;
@@ -2092,7 +2119,7 @@ static int read_secret(const char *prompt, char *buf, size_t cap)
         wchar_t wbuf[512];
         DWORD n = 0;
         prompt_wait_begin();
-        BOOL ok = ReadConsoleW(in, wbuf, 511, &n, NULL);
+        BOOL ok = !g_stop_asked && ReadConsoleW(in, wbuf, 511, &n, NULL);
         int cut = prompt_wait_end();
         SetConsoleMode(in, mode);
         fputc('\n', stderr);
@@ -2161,10 +2188,7 @@ static int ask_typed_yes(const char *question, const char *no_terminal)
         return 0;
     }
     char buf[512];
-    g_no_note = 1;
-    fprintf(stderr, "%s\nType yes to go ahead: ", question);
-    g_no_note = 0;
-    fflush(stderr);
+    prompt_show(question, "\nType yes to go ahead: ");
     if (!prompt_read(buf, (int)sizeof(buf))) {
 #ifndef _WIN32
         if (g_prompt_cut) prompt_cancelled();
@@ -3013,11 +3037,8 @@ static int ask_maybe_erased(bd_catalog *cat, const char *root, const char *label
         return 1;
     }
     char buf[512];
-    g_no_note = 1;
-    fprintf(stderr, "Type the name of the drive it is, to mark its copies missing and back up to it again as that drive,\n"
-                    "or press Enter to set it up as a new drive: ");
-    g_no_note = 0;
-    fflush(stderr);
+    prompt_show("Type the name of the drive it is, to mark its copies missing and back up to it again as that drive,\n"
+                "or press Enter to set it up as a new drive: ", "");
     if (!prompt_read(buf, (int)sizeof(buf))) {
 #ifndef _WIN32
         if (g_prompt_cut) prompt_cancelled();
@@ -3925,6 +3946,7 @@ static void lost_impact_line(bd_catalog *cat, int64_t id, bd_lost_impact *li, ch
  * done the usual way. */
 static void on_interrupt(int sig)
 {
+    g_stop_asked = 1;
 #ifdef _WIN32
     /* The C library's console handler takes Ctrl+C before ours (it was set
      * later), so a read waiting at a prompt is ended from here too. */
@@ -3954,6 +3976,7 @@ static HANDLE g_run_done;
 
 static BOOL WINAPI on_console_event(DWORD type)
 {
+    if (type == CTRL_C_EVENT) g_stop_asked = 1;
     if (type == CTRL_C_EVENT && prompt_wait_cancel()) return TRUE; /* at a prompt: it ends the command */
     if (type == CTRL_C_EVENT || !g_catalog_open) return FALSE;      /* Ctrl+C: on_interrupt */
     cancel_cat();
@@ -4657,7 +4680,7 @@ static int print_source(void *ctx, const bd_source_info *s)
      * (full pass 0.23.0, U98). */
     size_t name_cols = u8_letters(s->name);
     /* Since when, where it is known (critique 0.23.0, U148). */
-    char stopped[64] = "";
+    char stopped[96] = "";
     if (!s->active && s->stopped_ms) {
         char day[32];
         format_day(s->stopped_ms, day, sizeof(day));

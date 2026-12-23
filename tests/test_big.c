@@ -5,8 +5,10 @@
  * 100,000 files) shows here as one that takes minutes, not a second.
  *
  * The number of files is the first argument (default 100000). Each check
- * must finish within the limit below on a slow CI runner; on a PC each
- * takes well under a second. */
+ * must take no more of the processor's time than the limit below, also on a
+ * slow CI runner; on a PC each takes well under a second or two. The clock
+ * is shown only: how busy the computer and its disk are says nothing about
+ * a query. */
 #include "brodalf.h"
 #include "internal.h"
 #include "test_tree.h"
@@ -14,6 +16,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <sys/resource.h>
+#endif
 
 static int failures = 0;
 
@@ -64,19 +71,39 @@ static int no_disk_known(const char *root, bd_drive_hw *hw)
     return -1;
 }
 
-static int64_t t0;
+/* The processor time this process took, all its threads, in ms. */
+static int64_t cpu_ms(void)
+{
+#ifdef _WIN32
+    FILETIME a, b, k, u;
+    if (!GetProcessTimes(GetCurrentProcess(), &a, &b, &k, &u)) return 0;
+    return (int64_t)((((uint64_t)k.dwHighDateTime << 32 | k.dwLowDateTime) + ((uint64_t)u.dwHighDateTime << 32 | u.dwLowDateTime)) / 10000);
+#else
+    struct rusage r;
+    getrusage(RUSAGE_SELF, &r);
+    return (int64_t)(r.ru_utime.tv_sec + r.ru_stime.tv_sec) * 1000 + (r.ru_utime.tv_usec + r.ru_stime.tv_usec) / 1000;
+#endif
+}
+
+static int64_t t0, cpu0;
+
+static void start_clock(void)
+{
+    t0 = bd_now_ms();
+    cpu0 = cpu_ms();
+}
 
 static void timed(const char *what)
 {
-    int64_t ms = bd_now_ms() - t0;
-    printf("%-34s %8lld ms\n", what, (long long)ms);
+    int64_t ms = cpu_ms() - cpu0;
+    printf("%-34s %8lld ms, %8lld ms of the clock\n", what, (long long)ms, (long long)(bd_now_ms() - t0));
     fflush(stdout);
     if (ms > LIMIT_MS) {
-        fprintf(stderr, "%s took %lld ms, more than %d ms: something reads the database once per file\n", what, (long long)ms,
+        fprintf(stderr, "%s took %lld ms of processor time, more than %d ms: something reads the database once per file\n", what, (long long)ms,
                 LIMIT_MS);
         failures++;
     }
-    t0 = bd_now_ms();
+    start_clock();
 }
 
 static void exec_or_die(bd_catalog *cat, const char *sql)
@@ -136,7 +163,7 @@ int main(int argc, char **argv)
      * deleted. Blue holds every version; Red the first version of every
      * other file. */
     char sql[4096];
-    t0 = bd_now_ms();
+    start_clock();
     exec_or_die(cat, "BEGIN");
     snprintf(sql, sizeof(sql),
              "WITH RECURSIVE c(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM c WHERE i<%ld)"

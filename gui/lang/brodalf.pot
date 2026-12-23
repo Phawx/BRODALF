@@ -5032,6 +5032,10 @@ msgid "No files in it yet, so nothing to back up."
 msgstr ""
 
 msgid ""
+"Not safely backed up: the only copies are on drives whose copies do not count now. Local backups says why."
+msgstr ""
+
+msgid ""
 "Left out by a skip rule: still in your folder, but no longer backed up. BRODALF still tracks its copies."
 msgstr ""
 
@@ -5080,8 +5084,25 @@ msgid "Backed up"
 msgstr ""
 
 #, c-format
+msgid "%ls of %ls file has a copy of its newest version that counts"
+msgid_plural "%ls of %ls files have a copy of their newest version that counts"
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
 msgid "%ls of %ls file has a copy of its newest version"
 msgid_plural "%ls of %ls files have a copy of their newest version"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Not counted"
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls more file has one only on a drive whose copies do not count now. Local backups says why."
+msgid_plural ""
+"%ls more files have one only on a drive whose copies do not count now. Local backups says why."
 msgstr[0] ""
 msgstr[1] ""
 

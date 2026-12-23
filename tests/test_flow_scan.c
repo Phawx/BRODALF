@@ -546,8 +546,10 @@ static void test_skip_patterns_unicode(void)
 }
 
 #ifdef _WIN32
-/* C16: a name that is not valid Unicode is named in the report. */
-static void test_bad_name_named(void)
+/* C16: a name that is not valid Unicode (half an emoji) is a name as any
+ * other: its file is scanned and backed up, and not reported as an error.
+ * (tests/test_r1_e1.c restores one.) */
+static void test_odd_name_kept(void)
 {
     bd_mkdirs(at("bad/Src"));
     write_file(at("bad/Src/good.txt"), "good");
@@ -563,11 +565,20 @@ static void test_bad_name_named(void)
     int64_t src;
     REQUIRE_OK(bd_source_add(cat, at("bad/Src"), &src), cat);
     bd_scan_stats ss;
-    log_count lc = {"odd\\uD800name.txt", 0};
-    REQUIRE_OK(bd_scan(cat, &ss, count_log, &lc), cat);
-    CHECK(lc.n == 1);
-    CHECK(ss.files_new == 1 && ss.errors >= 1);
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(ss.files_new == 2 && ss.errors == 0);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE CAST(name AS BLOB)=x'6F6464EDA0806E616D652E747874'") == 1);
+    bd_mkdirs(at("bad/drive"));
+    int64_t drive;
+    REQUIRE_OK(bd_media_init(cat, at("bad/drive"), "Odd", 0, &drive), cat);
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied == 2 && bs.files_failed == 0);
+    /* Both gone again: cmake, which clears the test folder, cannot remove such a name. */
     DeleteFileW(w);
+    char copy[2048];
+    snprintf(copy, sizeof(copy), "bad/drive/BRODALF/%s/Src/odd\xED\xA0\x80" "name.txt", bd_catalog_uuid(cat));
+    CHECK(bd_remove(at(copy)) == 0);
     bd_catalog_close(cat);
 }
 #endif
@@ -729,7 +740,7 @@ int main(void)
     test_network_root_waits();
 #endif
 #ifdef _WIN32
-    test_bad_name_named();
+    test_odd_name_kept();
 #endif
 
     if (failures) {

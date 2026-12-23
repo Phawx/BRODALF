@@ -2452,7 +2452,8 @@ typedef struct {
      * now. */
     const char *copies_on;
     const char *copies_on_plugged;
-    int64_t files_backed_up; /* live files with a good copy of the current version on a drive that counts */
+    int64_t files_backed_up; /* live files with a good copy of the current version on a drive (not marked lost or broken) */
+    int64_t files_counted;   /* of those, the ones with a copy that counts (bd_media_info.uncounted) */
     /* missing, but the folder is there: so many of its files were not
      * (bd_scan_stats.roots_emptied). 0 when the folder could not be found. */
     int64_t files_gone;
@@ -2496,7 +2497,9 @@ typedef struct {
     const char *copies_on_plugged; /* those of them plugged in now, the same way */
     const char *older_on;    /* files with no good copy of the current version, or in BD_STATE_AVAILABLE_OLDER:
                                 where an older one is; "" if none */
-    int64_t files_backed_up; /* folders: files inside with a good copy of the current version on a drive that counts */
+    int64_t files_backed_up; /* files inside (a file: itself, 0 or 1) with a good copy of the current version on a drive
+                                (not marked lost or broken) */
+    int64_t files_counted;   /* of those, the ones with a copy that counts (bd_media_info.uncounted) */
     int64_t subfolders;      /* folders: how many folders are directly in it, deleted ones too */
     /* Files: no scan has read it as it is now, and why (bd_files_unread);
      * folders: BD_UNREAD_FAILED when the last scan could not list it. */
@@ -3116,6 +3119,10 @@ void bd_eta_reset(bd_eta *e);
 void bd_eta_add(bd_eta *e, int64_t now_ms, int64_t files_done, int64_t bytes_done);
 int64_t bd_eta_left_ms(const bd_eta *e, int64_t files_left, int64_t bytes_left);
 int bd_eta_percent(int64_t files_done, int64_t files_total, int64_t bytes_done, int64_t bytes_total);
+/* The percent a bar shows for p; -1 when it is not known. At the end (done)
+ * a job whose total was only a guess (a scan's) is at 100, and one that
+ * ended early, as when its drive was unplugged, stays where it got to. */
+int bd_progress_percent(const bd_progress *p);
 
 /* ---- Options ------------------------------------------------------------ */
 

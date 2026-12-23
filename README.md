@@ -355,7 +355,10 @@ Double-click a folder to open it; Backspace goes up. The list has the
 columns **Name**, **Status**, **Copies on**, **Date modified**, **Type** and
 **Size**, where **Type** shows only when the list is wide enough (the icon
 says it too); click a heading to sort by it. **Copies on** names the drives that
-hold a copy of the newest version, in grey for those not plugged in.
+hold a copy of the newest version, in grey for those not plugged in. The
+details say of a folder how many of its files have a copy that counts, and
+how many more have one only on a drive whose copies do not count (one that
+failed the drive test, say).
 
 A file or folder that is not on this PC (its backup root is not here, or it
 was deleted from its folder) and that no plugged-in drive holds is drawn

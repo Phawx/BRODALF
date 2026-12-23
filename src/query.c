@@ -267,6 +267,7 @@ static bd_status list_sources(bd_catalog *cat, int counts, bd_source_fn fn, void
                 info.files_available = f->available;
                 info.files_older_only = f->older_only;
                 info.files_backed_up = f->backed_up;
+                info.files_counted = f->counted;
                 info.bytes_total = f->bytes;
                 info.state = folder_state(f->files, f->available - f->older_only, f->any_copy, f->older_only, f->place_only);
                 if (info.state == BD_STATE_OFFLINE) info.offline_media_label = drive_to_plug_in(w, f);
@@ -419,6 +420,7 @@ static void fill_folder(bd_tree *t, bd_node_info *n, int deleted)
         n->files_total = f->files;
         n->files_available = f->available;
         n->files_backed_up = f->backed_up;
+        n->files_counted = f->counted;
         n->files_older_only = f->older_only;
         /* Left out by a skip rule, still in its folder: a deleted folder
          * whose deleted files all are (fix check 0.24.0, U142). */
@@ -488,6 +490,8 @@ static bd_status tree_children(bd_tree *t, int64_t parent_node_id, bd_tree_list 
         n->unread = deleted ? 0 : f.online ? 4 : f.unread ? (bd_unread_why)f.unread_why : f.current ? 0 : 1;
         n->state = file_state(deleted, f.cur_available, f.restore_available, f.bad_connected, f.any_copy, f.place_only);
         if (n->state == BD_STATE_OFFLINE) n->offline_media_label = drive_for_file(t->walk, &f);
+        n->files_backed_up = f.cur_copy;
+        n->files_counted = f.cur_copy && f.copies_counted;
         n->copies_on = drives_of(t->walk, &f, 0);
         n->copies_on_plugged = drives_of(t->walk, &f, 1);
         /* Also when an older version is all a plugged-in drive holds (U73). */

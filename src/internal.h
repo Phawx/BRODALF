@@ -431,7 +431,7 @@ int bd_needs_check(const char *path);
  * was found missing on it since every copy was last looked for, all of them
  * are looked for, and those gone (or of another size) are marked so, as a
  * check marks them. For a drive just connected, and before a backup. */
-void bd_media_look(bd_catalog *cat, int64_t media_id, const char *root, bd_log_fn log, void *log_ctx);
+void bd_media_look_copies(bd_catalog *cat, int64_t media_id, const char *root, bd_log_fn log, void *log_ctx);
 /* Remove a leftover of Brodalf's own found on the disk (a file an earlier
  * run left, not one this run made): 0 removed, 1 kept as its volume needs a
  * check (bd_needs_check), -1 failed (as bd_remove, also when not there). */
@@ -727,6 +727,14 @@ int bd_media_lost(bd_catalog *cat, int64_t media_id);
  * drive. 0 if it was unplugged, stopped answering or another drive took
  * its place: then what cannot be found on it is not missing. */
 int bd_media_present(bd_catalog *cat, int64_t media_id);
+/* A drive's or extra place's name, malloc'd; "?" when it is not known. */
+char *bd_media_label_of(bd_catalog *cat, int64_t media_id);
+/* BD_ERR_DRIVE_GONE for a drive a job could not go on with. away: the
+ * message (a format with one %s, its name) when it was unplugged or stopped
+ * answering; one that is there but was formatted or emptied, or lost its ID
+ * file, is said so instead, with what to do (bd_media_look, whose answer
+ * goes in *now). Not inside a transaction. */
+bd_status bd_fail_drive_gone(bd_catalog *cat, int64_t media_id, const char *away, bd_drive_now *now);
 /* Tests only: called just before a backup group's copies are flushed and
  * named on the drive, as when a drive is pulled out right then. */
 extern void (*bd_test_before_settle)(void *ctx);
@@ -781,9 +789,11 @@ int64_t bd_media_free_now(bd_catalog *cat, int64_t media_id, int *current);
 
 /* What a scan found of a backup root's folder, for bd_list_roots_left_out:
  * files_gone > 0, the scan held the root back (most of its files were not
- * there; settings key held_root.<id>); 0, the scan finished it. Kept in the
- * catalog so a backup in a later session leaves the root out too. */
-void bd_root_held_note(bd_catalog *cat, int64_t source_id, int64_t files_gone);
+ * there; settings key held_root.<id>); 0, the scan finished it. files_new:
+ * the files it found there that the catalog does not know (held_new.<id>).
+ * Kept in the catalog so a backup in a later session leaves the root out
+ * too. */
+void bd_root_held_note(bd_catalog *cat, int64_t source_id, int64_t files_gone, int64_t files_new);
 /* The scan held a root pointed with root-move where its files are not as
  * they were: lines_away > 0, that many lines of its skip list cannot
  * follow them (settings key held_move.<id>); 0, the hold ended (critique

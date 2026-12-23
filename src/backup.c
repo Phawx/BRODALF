@@ -2145,10 +2145,13 @@ static void root_out_note(bd_catalog *cat, const char *prefix, int64_t source_id
     bd_setting_del(cat, key);
 }
 
-void bd_root_held_note(bd_catalog *cat, int64_t source_id, int64_t files_gone)
+void bd_root_held_note(bd_catalog *cat, int64_t source_id, int64_t files_gone, int64_t files_new)
 {
     root_out_note(cat, "held_root", source_id, files_gone);
+    root_out_note(cat, "held_new", source_id, files_new);
 }
+
+int bd_root_replaced(int64_t files_gone, int64_t files_new) { return files_new >= 5 && files_new * 2 >= files_gone && files_gone > 0; }
 
 void bd_root_skip_away_note(bd_catalog *cat, int64_t source_id, int64_t lines_away)
 {
@@ -2192,7 +2195,8 @@ static int64_t roots_left_out(bd_catalog *cat, int64_t source_id, const char *ta
                            "SELECT s.id, s.name, s.path, ms.source_id IS NOT NULL, COALESCE(ms.files_gone,0),"
                            " EXISTS(SELECT 1 FROM settings w WHERE w.key='wait_disk.'||s.id),"
                            " COALESCE((SELECT CAST(h.value AS INTEGER) FROM settings h WHERE h.key='held_root.'||s.id),0),"
-                           " COALESCE((SELECT CAST(h.value AS INTEGER) FROM settings h WHERE h.key='held_move.'||s.id),0)"
+                           " COALESCE((SELECT CAST(h.value AS INTEGER) FROM settings h WHERE h.key='held_move.'||s.id),0),"
+                           " COALESCE((SELECT CAST(h.value AS INTEGER) FROM settings h WHERE h.key='held_new.'||s.id),0)"
                            " FROM sources s LEFT JOIN temp.missing_sources ms ON ms.source_id=s.id"
                            " WHERE s.active<>0 AND (?1=0 OR s.id=?1) ORDER BY s.name COLLATE NOCASE, s.id",
                            -1, &q, NULL) != SQLITE_OK) {
@@ -2224,6 +2228,7 @@ static int64_t roots_left_out(bd_catalog *cat, int64_t source_id, const char *ta
         else if (gone_kept > 0) { r.why = BD_ROOT_HELD; r.files_gone = gone_kept; }
         else if (!there) r.why = waits ? BD_ROOT_WAITING : BD_ROOT_NOT_FOUND;
         else continue;
+        if (r.why == BD_ROOT_HELD) r.files_new = sqlite3_column_int64(q, 8);
         count++;
         if (ins) {
             int64_t own = bd_own_begin(cat);
@@ -2441,12 +2446,11 @@ static void make_empty_folders(bd_catalog *cat, bd_store *store, int64_t source_
     sqlite3_finalize(q);
 }
 
-static void say_gone(backup_dest *d, int n, bd_log_fn log, void *log_ctx)
+static void say_gone(backup_dest *d, bd_log_fn log, void *log_ctx)
 {
     if (d->gone) return;
     d->gone = 1;
-    if (n > 1) bd_logf(log, log_ctx, "\"%s\" stopped answering or was unplugged: nothing more is copied to it", d->label);
-    else bd_logf(log, log_ctx, "the drive stopped answering or was unplugged: the backup stops");
+    bd_logf(log, log_ctx, "\"%s\" stopped answering or was unplugged: nothing more is copied to it", d->label);
 }
 
 /* The drives still there: one that went is left out of what is still to
@@ -2554,17 +2558,17 @@ static int dest_fit_item(bd_catalog *cat, const backup_dest *d, const backup_ite
 
 /* Something failed on this drive (files_failed went up from before): if
  * the drive itself is gone, the backup stops there. 1 if it is gone. */
-static int dest_gone(bd_catalog *cat, backup_dest *d, int64_t failed_before, int n, bd_log_fn log, void *log_ctx)
+static int dest_gone(bd_catalog *cat, backup_dest *d, int64_t failed_before, bd_log_fn log, void *log_ctx)
 {
     if (!d->gone && d->stats->files_failed != failed_before && !bd_media_present(cat, d->media_id))
-        say_gone(d, n, log, log_ctx);
+        say_gone(d, log, log_ctx);
     return d->gone;
 }
 
 static void dest_flush(backup_sql *sq, backup_dest *d, int n, bd_log_fn log, void *log_ctx)
 {
     bd_catalog *cat = sq->cat;
-    if ((d->ng || d->found.n) && !d->gone && !bd_media_present(cat, d->media_id)) say_gone(d, n, log, log_ctx);
+    if ((d->ng || d->found.n) && !d->gone && !bd_media_present(cat, d->media_id)) say_gone(d, log, log_ctx);
     if (d->gone) {
         /* Nothing more is named, recorded or removed on a drive that is
          * gone (another drive may be in its place). A temp file left on it
@@ -2582,7 +2586,7 @@ static void dest_flush(backup_sql *sq, backup_dest *d, int n, bd_log_fn log, voi
         size_t had = d->ng + d->found.n;
         found_settle(sq, d->store, &d->found, d->stats, log, log_ctx);
         sync_group(sq, d->store, d->group, d->ng, d->stats, log, log_ctx);
-        dest_gone(cat, d, before, n, log, log_ctx);
+        dest_gone(cat, d, before, log, log_ctx);
         /* The copies are in the catalog now (in this batch's transaction):
          * the window can show the full copies growing. */
         if (had) bd_report_recorded(cat);
@@ -2667,8 +2671,83 @@ static void note_unread(bd_catalog *cat, bd_backup_stats *stats, int n)
     }
 }
 
+static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int64_t source_id, bd_backup_stats *stats,
+                           bd_log_fn log, void *log_ctx);
+
+/* BD_ERR_DRIVE_GONE for a backup that lost drives (stats[].went): each is
+ * looked at again, as one that is there but was formatted or emptied is said
+ * so, and all are named. */
+static bd_status fail_dests_gone(bd_catalog *cat, const int64_t *media_ids, bd_backup_stats *stats, int n)
+{
+    int gone = 0, other = 0;
+    char names[1200] = "";
+    for (int i = 0; i < n; i++) {
+        if (stats[i].went == BD_DRIVE_THERE) continue;
+        gone++;
+        bd_drive_now now = bd_media_look(cat, media_ids[i]);
+        stats[i].went = now == BD_DRIVE_THERE ? BD_DRIVE_AWAY : now;
+        if (stats[i].went != BD_DRIVE_AWAY) other = i + 1;
+        char *label = bd_media_label_of(cat, media_ids[i]);
+        size_t len = strlen(names);
+        snprintf(names + len, sizeof(names) - len, "%s%s", len ? ", " : "", label ? label : "?");
+        free(label);
+    }
+    if (gone == 1 || other) {
+        int i = other ? other - 1 : 0;
+        while (!other && stats[i].went == BD_DRIVE_THERE) i++;
+        return bd_fail_drive_gone(cat, media_ids[i],
+                                  n > gone ? "\"%s\" stopped answering or was unplugged during the backup, which went on to the other"
+                                             " drives. The copies finished on it before are kept and nothing on it was marked"
+                                             " missing; plug it in again and back up again"
+                                           : "\"%s\" stopped answering or was unplugged during the backup. The copies finished"
+                                             " before are kept and nothing on it was marked missing; plug it in again and back up"
+                                             " again",
+                                  NULL);
+    }
+    return bd_fail(cat, BD_ERR_DRIVE_GONE,
+                   "%d drives stopped answering or were unplugged during the backup: %s. The copies finished on them before are kept"
+                   " and nothing on them was marked missing; plug them in again and back up again",
+                   gone, names);
+}
+
+/* A drive that went away before its backup began is left out, and the
+ * backup goes on to the others, as when it goes during it. */
 bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64_t source_id,
                          bd_backup_stats *stats, bd_log_fn log, void *log_ctx)
+{
+    int gone[MAX_DESTS] = {0}, there = 0;
+    if (n > 1 && n <= MAX_DESTS && stats)
+        for (int i = 0; i < n; i++) {
+            char *root = bd_connected_root(cat, media_ids[i]);
+            gone[i] = root && !bd_media_present(cat, media_ids[i]);
+            free(root);
+            there += !gone[i];
+        }
+    if (n <= 1 || n > MAX_DESTS || !stats || there == n) return backup_to(cat, media_ids, n, source_id, stats, log, log_ctx);
+    int64_t ids[MAX_DESTS];
+    bd_backup_stats *st = there ? calloc((size_t)there, sizeof(*st)) : NULL;
+    if (there && !st) return BD_ERR_NOMEM;
+    int m = 0;
+    for (int i = 0; i < n; i++) {
+        memset(&stats[i], 0, sizeof(stats[i]));
+        if (!gone[i]) {
+            ids[m++] = media_ids[i];
+            continue;
+        }
+        stats[i].went = BD_DRIVE_AWAY;
+        char *label = bd_media_label_of(cat, media_ids[i]);
+        if (label) bd_logf(log, log_ctx, "\"%s\" stopped answering or was unplugged: nothing more is copied to it", label);
+        free(label);
+    }
+    bd_status s = m ? backup_to(cat, ids, m, source_id, st, log, log_ctx) : BD_OK;
+    for (int i = 0, k = 0; i < n; i++)
+        if (!gone[i]) stats[i] = st[k++];
+    free(st);
+    return s == BD_OK || s == BD_ERR_DRIVE_GONE ? fail_dests_gone(cat, media_ids, stats, n) : s;
+}
+
+static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int64_t source_id, bd_backup_stats *stats,
+                           bd_log_fn log, void *log_ctx)
 {
     bd_backup_stats local;
     int64_t through_ms = deletions_now(cat);
@@ -2754,7 +2833,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
      * now. */
     for (int i = 0; i < n; i++) {
         char *root = bd_connected_root(cat, dests[i].media_id);
-        if (root) bd_media_look(cat, dests[i].media_id, root, log, log_ctx);
+        if (root) bd_media_look_copies(cat, dests[i].media_id, root, log, log_ctx);
         free(root);
     }
 
@@ -2840,10 +2919,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
             return BD_ERR_NOT_FOUND;
         }
         if (!bd_media_present(cat, d->media_id)) {
-            if (n > 1)
-                bd_fail(cat, BD_ERR_DRIVE_GONE, "\"%s\" is not answering or was unplugged; plug it in again", d->label);
-            else
-                bd_fail(cat, BD_ERR_DRIVE_GONE, "the drive is not answering or was unplugged; plug it in again");
+            bd_fail_drive_gone(cat, d->media_id, "\"%s\" is not answering or was unplugged; plug it in again", &stats[i].went);
             for (int k = 0; k <= i; k++) dest_close(&dests[k]);
             free(dests);
             return BD_ERR_DRIVE_GONE;
@@ -3240,7 +3316,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                 int64_t failed_before = stats[k].files_failed;
                 temp_waiting waiting = {dest_temp_waiting, d};
                 if (!dest_prepare(&sql, d->store, key, it, p, &waiting, &d->marks, &d->found, &stats[k], log, log_ctx)) {
-                    if (dest_gone(cat, d, failed_before, n, log, log_ctx)) gone = 1;
+                    if (dest_gone(cat, d, failed_before, log, log_ctx)) gone = 1;
                     continue;
                 }
                 outs[nr] = p->out;
@@ -3264,7 +3340,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                 int r = dest_written(d->store, ps[j], rc, failed[j], sizes[j], hash, d->stats, &in_use_noted, &gone_roots, cat,
                                          log, log_ctx);
                 if (r == 2) cancelled = 1;
-                if (r == 0 && dest_gone(cat, d, failed_before, n, log, log_ctx)) gone = 1;
+                if (r == 0 && dest_gone(cat, d, failed_before, log, log_ctx)) gone = 1;
                 if (r != 1) continue;
                 if (changed_before && !in_use_noted) {
                     forget_copy_changed(cat, ps[j]->orig);
@@ -3387,7 +3463,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         if (dropped < 0) bd_logf(log, log_ctx, "cannot record the copies found gone: %s", sqlite3_errmsg(cat->db));
         if (txn) bd_exec(cat, dropped < 0 ? "ROLLBACK" : "COMMIT");
         if (dropped > 0) {
-            say_gone(d, n, log, log_ctx);
+            say_gone(d, log, log_ctx);
             gone = 1;
         }
     }
@@ -3455,7 +3531,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
             /* It went away after its last copy, or had nothing to copy: it
              * is said gone like a drive that went mid-copy, not as a
              * database copy that failed (critique 0.23.0, U78). */
-            say_gone(d, n, log, log_ctx);
+            say_gone(d, log, log_ctx);
             gone = 1;
             sqlite3_stmt *u;
             if (d->job && sqlite3_prepare_v2(cat->db, "UPDATE jobs SET status='failed' WHERE id=?", -1, &u, NULL) == SQLITE_OK) {
@@ -3514,21 +3590,9 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
     }
     bd_media_record_catalog_copies(cat);
     if (gone) {
-        const char *label = "";
-        int others = 0;
         for (int k = 0; k < n; k++)
-            if (dests[k].gone && !*label) label = dests[k].label;
-            else if (!dests[k].gone) others++;
-        bd_status r = n > 1 ? bd_fail(cat, BD_ERR_DRIVE_GONE,
-                                      others ? "\"%s\" stopped answering or was unplugged during the backup, which went on to the other"
-                                               " drives. The copies finished on it before are kept and nothing on it was marked missing;"
-                                               " plug it in again and back up again"
-                                             : "\"%s\" stopped answering or was unplugged during the backup. The copies finished"
-                                               " before are kept and nothing on it was marked missing; plug it in again and back up again",
-                                      label)
-                            : bd_fail(cat, BD_ERR_DRIVE_GONE,
-                                      "the drive stopped answering or was unplugged during the backup. The copies finished"
-                                      " before are kept and nothing on it was marked missing; plug it in again and back up again");
+            if (dests[k].gone) stats[k].went = BD_DRIVE_AWAY; /* fail_dests_gone looks which it was */
+        bd_status r = fail_dests_gone(cat, media_ids, stats, n);
         roots_gone_free(&gone_roots);
         free(dests);
         return r;
@@ -4585,7 +4649,7 @@ static int same_twice(bd_catalog *cat, int64_t **ids, size_t *n, size_t *all)
     *ids = NULL;
     *n = 0;
     if (sqlite3_prepare_v2(cat->db, "SELECT id, hash, size FROM versions", -1, &q, NULL) != SQLITE_OK) return -1;
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         const unsigned char *h = sqlite3_column_text(q, 1);
         if (!h) continue;
         if (have == cap) {
@@ -5135,7 +5199,7 @@ typedef struct {
     restore_checked_row *rows; /* found there or written, to note in restore_checked */
     size_t nrows, caprows;
     bd_copy_marks marks;       /* copies found missing or damaged, recorded at the end */
-    char gone[128];            /* the drive that went, if one did */
+    int64_t gone_id;           /* the drive that went, if one did */
     char *dest_root;           /* where the files go */
     int keep_both;             /* bd_restore_opts.keep_both */
     int wiped;                 /* a drive looks wiped (bd_drives_wiped) */
@@ -5885,7 +5949,7 @@ typedef struct {
  * this one is written beside it. A file that cannot be written where it
  * goes is the destination's fault, not the copy's: no other copy is tried.
  * 0 go on, 1 the job was stopped, 2 a drive went (unplugged or not
- * answering; its label is in r->gone), 3 nothing can be written where the
+ * answering; it is r->gone_id), 3 nothing can be written where the
  * files go (the disk is full or read-only, r->stop_errno says why): the
  * restore stops. */
 static sqlite3_stmt *same_contents_stmt(bd_catalog *cat, restore_run *r);
@@ -6254,7 +6318,7 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
         } else if (!bd_media_present(cat, c->media_id)) {
             /* Not readable because the drive itself went (or another one
              * is there now): nothing is said about the copy. */
-            snprintf(r->gone, sizeof(r->gone), "%s", c->label);
+            r->gone_id = c->media_id;
             result = 2;
             done = 1;
         } else if (got == 1 || rc == 1) {
@@ -6528,10 +6592,10 @@ static void restore_run_end(bd_catalog *cat, restore_run *r, bd_log_fn log, void
 
 static bd_status restore_gone(bd_catalog *cat, const restore_run *r)
 {
-    return bd_fail(cat, BD_ERR_DRIVE_GONE,
-                   "\"%s\" stopped answering or was unplugged during the restore. What was restored is kept, and nothing on"
-                   " the drive was marked missing or damaged; plug it in again and run the same restore again",
-                   r->gone);
+    return bd_fail_drive_gone(cat, r->gone_id,
+                              "\"%s\" stopped answering or was unplugged during the restore. What was restored is kept, and nothing on"
+                              " the drive was marked missing or damaged; plug it in again and run the same restore again",
+                              NULL);
 }
 
 /* The restore stopped: nothing can be written to where, for the reason e. */
@@ -6938,7 +7002,10 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
                   gone || full || unread ? "failed" : cancelled ? "stopped"
                   : stats->files_failed || stats->files_offline || stats->files_need_passphrase ? "partial" : "done",
                   stats->files_restored, stats->files_failed, stats->bytes_restored);
-    if (gone) s = restore_gone(cat, &run);
+    if (gone) {
+        stats->drive_gone = run.gone_id;
+        s = restore_gone(cat, &run);
+    }
     else if (full) s = restore_cannot_write(cat, &run, dest_root, stop_errno);
     else if (no_room && !cancelled)
         s = bd_fail(cat, BD_ERR_IO, "%s has no room for %lld of the files. The others were restored, and are kept; make room"
@@ -7022,7 +7089,10 @@ bd_status bd_restore_version_ex(bd_catalog *cat, int64_t version_id, const char 
                   r == 2 || r == 3 ? "failed" : r == 1 ? "stopped"
                   : stats->files_restored || stats->files_already_there ? "done" : "partial",
                   stats->files_restored, stats->files_failed, stats->bytes_restored);
-    if (r == 2) s = restore_gone(cat, &run);
+    if (r == 2) {
+        stats->drive_gone = run.gone_id;
+        s = restore_gone(cat, &run);
+    }
     else if (r == 3) s = restore_cannot_write(cat, &run, dest_folder, stop_errno);
     else if (r == 1) s = bd_fail_cancelled(cat);
     free(dest);

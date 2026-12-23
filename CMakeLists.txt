@@ -296,6 +296,11 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(test_fixes_026h PRIVATE brodalf_core)
     target_include_directories(test_fixes_026h PRIVATE src)
     add_test(NAME fixes_026h COMMAND test_fixes_026h)
+    # A drive formatted, emptied or pulled out while it is plugged in.
+    add_executable(test_r1_e5 tests/r1_e5.c)
+    target_link_libraries(test_r1_e5 PRIVATE brodalf_core)
+    target_include_directories(test_r1_e5 PRIVATE src)
+    add_test(NAME r1_e5_drives COMMAND test_r1_e5)
     # The counts the window app's words come from: files with only an older
     # version on a drive (critique 0.25.0, W7, W8).
     add_executable(test_gui_counts_025l4 tests/test_gui_counts_025l4.c)
@@ -663,6 +668,16 @@ if(BRODALF_BUILD_TESTS)
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r1-e2-drives)
             add_test(NAME gui_text_026h
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_026h.py ${CMAKE_CURRENT_SOURCE_DIR})
+            # The state of drives, scans and backup roots, in the command
+            # line's and the window app's words (tests/r1_e5_clock.c: a clock
+            # that is ahead).
+            add_library(r1_e5_clock SHARED tests/r1_e5_clock.c)
+            target_link_libraries(r1_e5_clock PRIVATE ${CMAKE_DL_LIBS})
+            add_test(NAME r1_e5_cli
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r1_e5_cli.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r1-e5-cli $<TARGET_FILE:r1_e5_clock>)
+            add_test(NAME r1_e5_gui
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r1_e5_gui.py ${CMAKE_CURRENT_SOURCE_DIR})
             # The second fix round after 0.26.0, group i: the window app's
             # headline, details, recovery and restores.
             add_test(NAME gui_text_026i

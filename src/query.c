@@ -176,6 +176,19 @@ static void drives_under(const bd_pass *w, const bd_folder_sum *f, int with_dele
     *plugged = p.p ? p.p : bd_strdup("");
 }
 
+static int oldest_scan_cb(void *ctx, const bd_source_info *s)
+{
+    int64_t *oldest = ctx;
+    if (s->active && !s->missing && s->last_scan_ms > 0 && (!*oldest || s->last_scan_ms < *oldest)) *oldest = s->last_scan_ms;
+    return 0;
+}
+
+int64_t bd_oldest_scan_ms(bd_catalog *cat)
+{
+    int64_t oldest = 0;
+    return cat && bd_list_source_rows(cat, oldest_scan_cb, &oldest) == BD_OK ? oldest : 0;
+}
+
 /* The first drive in a folder's files to plug in: one marked lost, or
  * wiped, only when no other holds any of it. */
 static const char *drive_to_plug_in(const bd_pass *w, const bd_folder_sum *f)
@@ -208,7 +221,8 @@ static bd_status list_sources(bd_catalog *cat, int counts, bd_source_fn fn, void
                            " EXISTS(SELECT 1 FROM settings st WHERE st.key='wait_disk.'||s.id),"
                            " CASE WHEN s.active=0 THEN COALESCE(s.stopped_ms,0) ELSE 0 END,"
                            " CASE WHEN NOT ?1 AND (s.active=0 OR EXISTS(SELECT 1 FROM temp.missing_sources ms WHERE ms.source_id=s.id))"
-                           "  THEN (SELECT COUNT(*) FROM nodes n WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0) ELSE 0 END"
+                           "  THEN (SELECT COUNT(*) FROM nodes n WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0) ELSE 0 END,"
+                           " COALESCE((SELECT ms.files_new FROM temp.missing_sources ms WHERE ms.source_id=s.id),0)"
                            " FROM sources s ORDER BY s.name COLLATE NOCASE",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list sources");
@@ -232,6 +246,7 @@ static bd_status list_sources(bd_catalog *cat, int counts, bd_source_fn fn, void
         info.wait_for_disk = sqlite3_column_int(q, 7);
         info.stopped_ms = sqlite3_column_int64(q, 8);
         info.files_total = sqlite3_column_int64(q, 9);
+        info.files_new_there = sqlite3_column_int64(q, 10);
         if (info.missing && info.wait_for_disk && info.path) {
             bd_stat_t sb;
             info.disk_there = !(bd_stat(info.path, &sb) == 0 && sb.is_dir) && bd_root_disk_there(cat, info.source_id, info.path);

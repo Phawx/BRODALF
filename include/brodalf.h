@@ -32,12 +32,23 @@ typedef enum {
     BD_ERR_PASSPHRASE, /* a passphrase is needed, or the one given is wrong */
     BD_ERR_CANCELLED,  /* stopped by bd_catalog_cancel; what was done until then is kept */
     BD_ERR_DRIVE_GONE, /* a drive the job was using was unplugged, stopped answering or was
-                          swapped for another: the job stopped, what it finished is kept,
-                          and nothing on that drive was marked missing or damaged */
+                          swapped for another, or it was formatted or emptied: the job
+                          stopped, what it finished is kept, and nothing on that drive was
+                          marked missing or damaged (bd_media_look says which it was) */
     BD_ERR_NOT_CONFIRMED /* a save reached its place (the file there now holds it, and
                             opens with it) but the disk did not confirm it lasts: nothing
                             is to be taken back; saving again tries to make it last */
 } bd_status;
+
+/* What there is of a drive that was plugged in. */
+typedef enum {
+    BD_DRIVE_THERE,       /* plugged in: its ID file reads */
+    BD_DRIVE_AWAY,        /* unplugged, not answering, or another disk is there now */
+    BD_DRIVE_WIPED,       /* its disk is there without its BRODALF folder: formatted or emptied. Its copies
+                             do not count (bd_media_note_wiped) */
+    BD_DRIVE_MAYBE_WIPED, /* a disk is there without its BRODALF folder, and says too little to tell whether it is it */
+    BD_DRIVE_NO_ID        /* its BRODALF folder is there, but its drive ID file is gone or damaged */
+} bd_drive_now;
 
 typedef void (*bd_log_fn)(void *ctx, const char *message);
 
@@ -1434,6 +1445,10 @@ typedef struct {
     /* To an extra place: stars that match nothing now (bd_list_stars_lost),
      * each named in the log; their files go to no extra place (U164). */
     int64_t stars_lost;
+    /* What became of the drive during the backup: BD_DRIVE_THERE, or why
+     * nothing more was copied to it. With several drives the backup went on
+     * to the others. */
+    bd_drive_now went;
 } bd_backup_stats;
 
 /* The size of the biggest backup drive that counts (not lost or broken,
@@ -1660,9 +1675,17 @@ typedef struct {
     const char *name;
     const char *path;
     bd_root_out_why why;
-    int64_t files_gone; /* BD_ROOT_HELD: how many of its files the scan did not find there */
+    int64_t files_gone; /* BD_ROOT_HELD: how many of its files the scan did not find there, */
+    int64_t files_new;  /* and how many files it found there that the catalog does not know (bd_root_replaced) */
     int64_t lines_away; /* BD_ROOT_SKIP_AWAY: how many lines of its skip list cannot follow its files */
 } bd_root_left_out;
+/* A held root whose files are gone with about as many unknown ones in their
+ * place: 1. Ransomware that encrypts files under new names looks so (and so
+ * does another folder with the same name that holds files): said as that
+ * first, with restoring it as the way on. A mass change (bd_mass_change)
+ * counts none of such a root's files, nor does a restore of only the changed
+ * ones: whoever shows either names these roots too. */
+int bd_root_replaced(int64_t files_gone, int64_t files_new);
 typedef int (*bd_root_left_out_fn)(void *ctx, const bd_root_left_out *root);
 /* source_id 0: every root still backed up. fn may be NULL; *count (may be
  * NULL) gets how many are left out. fn returning non-zero stops the list. */
@@ -1934,6 +1957,17 @@ bd_status bd_media_split(bd_catalog *cat, const char *root, const char *label, i
  * session (fix check 0.26.0, 20). */
 void bd_media_note_wiped(bd_catalog *cat);
 
+/* Looks at a plugged-in drive again: its ID file, one small file, is read.
+ * A drive formatted, emptied or pulled out since it was connected does not
+ * count as plugged in after it (nothing tells BRODALF of a format), and one
+ * found wiped does not count at all. For one that is not plugged in, says
+ * what there is where it was last. Not while a job uses the drive. */
+bd_drive_now bd_media_look(bd_catalog *cat, int64_t media_id);
+/* The same for every plugged-in drive and extra place; how many are not
+ * there any more. Run it before and after a job, and before what counts is
+ * shown as good. */
+int bd_media_look_all(bd_catalog *cat);
+
 /* A drive that is lost or broken (why: "lost" or "broken"). Its copies no
  * longer count toward the copies you want, so the progress toward N full
  * backups drops and the current versions of the files it held are backed
@@ -1990,13 +2024,14 @@ int bd_media_disk_partners(bd_catalog *cat, int64_t media_id, char *labels, size
  * this one: it is never taken for that drive (critique 0.25.0, 3). */
 int bd_media_id_old(bd_catalog *cat, const char *root);
 
-/* A disk at root that is not set up for this catalog, but whose model,
- * serial number and size match a known drive that is not plugged in now
- * and not marked lost or broken: most likely that drive, wiped or
- * reformatted. *media_id is that drive. BD_ERR_NOT_FOUND if none matches,
- * the disk says nothing about itself or its serial number is known to be
- * shared by other disks, BD_ERR_EXISTS if it is set up for this catalog.
- * Nothing is changed. */
+/* A disk at root that is not set up for this catalog, but is the disk of a
+ * known drive that is not plugged in now and not marked lost or broken:
+ * most likely that drive, wiped or reformatted. Told by its model, serial
+ * number and size, or, where those say too little, by the number of its
+ * partition table or volume, as a drive found wiped is. *media_id is that
+ * drive. BD_ERR_NOT_FOUND if none matches or the disk says nothing about
+ * itself, BD_ERR_EXISTS if it is set up for this catalog or holds its
+ * folder under another name. Nothing is changed. */
 bd_status bd_media_match_disk(bd_catalog *cat, const char *root, int64_t *media_id);
 /* Before a disk at root is set up as a new drive: a drive already set up
  * (not marked lost or broken, not an extra place) on the same physical
@@ -2128,6 +2163,7 @@ typedef struct {
     int64_t files_not_named;  /* of files_no_room: past BD_NO_ROOM_NAMED, so not named in the log */
     int64_t files_not_sure;   /* bd_restore_opts.before_ms: how they were then is not known for sure, so they are given
                                  as they most likely were (bd_list_restore_not_sure names them) */
+    int64_t drive_gone;       /* with BD_ERR_DRIVE_GONE: the drive the restore read from when it went; else 0 */
 } bd_restore_stats;
 
 /* Restore the latest backed-up state of every file in a backup root (0:
@@ -2420,6 +2456,7 @@ typedef struct {
     /* missing, but the folder is there: so many of its files were not
      * (bd_scan_stats.roots_emptied). 0 when the folder could not be found. */
     int64_t files_gone;
+    int64_t files_new_there; /* ... and so many files there are not known (bd_root_replaced) */
     /* The user said it is on a disk that is usually unplugged: while it
      * cannot be found, scans skip it without asking (bd_source_wait_for_disk). */
     int wait_for_disk;
@@ -2699,6 +2736,10 @@ typedef int (*bd_node_fn)(void *ctx, const bd_node_info *info);
 typedef int (*bd_copy_fn)(void *ctx, const bd_copy_info *info);
 
 bd_status bd_list_sources(bd_catalog *cat, bd_source_fn fn, void *ctx);
+/* When the backup root scanned longest ago was scanned, of those backed up
+ * and there at their last scan: what is known of the files, what a backup
+ * copies and how many copies each has, is as of then. 0 when none was. */
+int64_t bd_oldest_scan_ms(bd_catalog *cat);
 
 /* The backup roots by name, place and state, without what bd_list_sources
  * works out from every file in them: files_available, files_older_only,

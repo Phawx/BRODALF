@@ -1029,11 +1029,6 @@ msgstr ""
 "%ls hat die dafür festgelegte Größe erreicht; Dateien mit Stern darüber hinaus werden nicht dorthin kopiert."
 
 #, c-format
-msgid "%ls stopped answering or was unplugged, so the backup stops."
-msgstr ""
-"%ls antwortet nicht mehr oder wurde getrennt, daher endet die Sicherung."
-
-#, c-format
 msgid "Could not record the copies found gone: %ls"
 msgstr "Die verschwundenen Kopien konnten nicht vermerkt werden: %ls"
 
@@ -1347,15 +1342,6 @@ msgid ""
 "No starred file fits on the extra place: it has %ls free, and BRODALF's own files there (the next copy of the database) take %ls."
 msgstr ""
 "Keine Datei mit Stern passt auf den Zusatzort: Dort sind %ls frei, und BRODALFs eigene Dateien dort (die nächste Kopie der Datenbank) brauchen %ls."
-
-msgid "The drive stopped answering or was unplugged, so the backup stops."
-msgstr ""
-"Das Laufwerk antwortet nicht mehr oder wurde getrennt, daher endet die Sicherung."
-
-msgid ""
-"The drive stopped answering or was unplugged. Nothing on it was marked missing or damaged."
-msgstr ""
-"Das Laufwerk antwortet nicht mehr oder wurde getrennt. Nichts darauf wurde als fehlend oder beschädigt markiert."
 
 #, c-format
 msgid ""
@@ -1718,10 +1704,6 @@ msgstr "%ls ist nicht angeschlossen."
 msgid "%ls is not answering or was unplugged. Plug it in again."
 msgstr "%ls antwortet nicht oder wurde getrennt. Schließen Sie es wieder an."
 
-msgid "The drive is not answering or was unplugged. Plug it in again."
-msgstr ""
-"Das Laufwerk antwortet nicht oder wurde getrennt. Schließen Sie es wieder an."
-
 #, c-format
 msgid ""
 "The disk did not confirm the database's save during the backup (it is saved at the end): %ls"
@@ -1751,11 +1733,6 @@ msgid ""
 "%ls stopped answering or was unplugged during the backup. The copies finished before are kept, and nothing on it was marked missing. Plug it in again and back up again."
 msgstr ""
 "%ls antwortete während der Sicherung nicht mehr oder wurde getrennt. Die zuvor fertiggestellten Kopien bleiben erhalten, und nichts darauf wurde als fehlend markiert. Schließen Sie es wieder an und sichern Sie erneut."
-
-msgid ""
-"The drive stopped answering or was unplugged during the backup. The copies finished before are kept, and nothing on it was marked missing. Plug it in again and back up again."
-msgstr ""
-"Das Laufwerk antwortete während der Sicherung nicht mehr oder wurde getrennt. Die zuvor fertiggestellten Kopien bleiben erhalten, und nichts darauf wurde als fehlend markiert. Schließen Sie es wieder an und sichern Sie erneut."
 
 #, c-format
 msgid "Another file is already at %ls, so it was restored beside it as %ls"
@@ -2163,9 +2140,6 @@ msgid ""
 msgstr ""
 "Die Datenbank konnte nicht gespeichert werden, daher wurde auf dem Laufwerk nichts geändert: %ls"
 
-msgid "The drive was unplugged or stopped answering."
-msgstr "Das Laufwerk wurde getrennt oder antwortet nicht mehr."
-
 msgid ""
 "The drive did not confirm that BRODALF's folder on it was changed, so no copy was rewritten."
 msgstr ""
@@ -2173,11 +2147,6 @@ msgstr ""
 
 msgid "Could not change BRODALF's folder on the drive."
 msgstr "Der BRODALF-Ordner auf dem Laufwerk konnte nicht geändert werden."
-
-msgid ""
-"The drive was unplugged or stopped answering. What was changed until then stays, and the next check reads it."
-msgstr ""
-"Das Laufwerk wurde getrennt oder antwortet nicht mehr. Was bis dahin geändert wurde, bleibt, und die nächste Prüfung liest es."
 
 msgid "Use a passphrase of at least 8 characters."
 msgstr "Verwenden Sie eine Passphrase mit mindestens 8 Zeichen."
@@ -2369,11 +2338,6 @@ msgstr ""
 msgid "No test data waits to be read back on that drive."
 msgstr ""
 "Auf diesem Laufwerk warten keine Testdaten darauf, zurückgelesen zu werden."
-
-msgid ""
-"The drive stopped answering or was unplugged while the test data was read back."
-msgstr ""
-"Das Laufwerk antwortete nicht mehr oder wurde getrennt, während die Testdaten zurückgelesen wurden."
 
 msgid "That backup root is not in the database."
 msgstr "Dieser Quellordner ist nicht in der Datenbank."
@@ -2585,16 +2549,6 @@ msgid ""
 "The copy was on the drive under its temporary name (it had not taken its own name for good). It has its name now: %ls"
 msgstr ""
 "Die Kopie lag unter ihrem vorläufigen Namen auf dem Laufwerk (sie hatte ihren eigenen Namen noch nicht endgültig übernommen). Jetzt hat sie ihn: %ls"
-
-msgid ""
-"The drive stopped answering or was unplugged during the check, so nothing on it was marked missing or damaged. Plug it in again and run the check again."
-msgstr ""
-"Das Laufwerk antwortete während der Prüfung nicht mehr oder wurde getrennt, daher wurde nichts darauf als fehlend oder beschädigt markiert. Schließen Sie es wieder an und prüfen Sie erneut."
-
-msgid ""
-"The drive stopped answering or was unplugged during the read-back, so nothing on it was marked missing or damaged. Plug it in again and run the read-back again."
-msgstr ""
-"Das Laufwerk antwortete während des Zurücklesens nicht mehr oder wurde getrennt, daher wurde nichts darauf als fehlend oder beschädigt markiert. Schließen Sie es wieder an und lesen Sie erneut zurück."
 
 #, c-format
 msgid ""
@@ -4684,20 +4638,6 @@ msgid ""
 msgstr ""
 "Was getan wurde, ist in der Datenbankdatei, aber bei einem baldigen Stromausfall könnte es noch verloren gehen. BRODALF versucht es bei Ihrer nächsten Änderung erneut und wenn es geschlossen wird."
 
-msgid "A drive was unplugged or stopped answering during the job."
-msgstr ""
-"Während des Vorgangs wurde ein Laufwerk getrennt oder hat nicht mehr geantwortet."
-
-msgid ""
-"What was read back until then is kept. Plug the drive back in and run the check again."
-msgstr ""
-"Was bis dahin zurückgelesen wurde, bleibt erhalten. Schließen Sie das Laufwerk wieder an und starten Sie die Prüfung erneut."
-
-msgid ""
-"What was done until then is kept. Plug the drive back in and start the job again: a backup copies only what the drive is still missing."
-msgstr ""
-"Was bis dahin erledigt war, bleibt erhalten. Schließen Sie das Laufwerk wieder an und starten Sie den Vorgang erneut: Eine Sicherung kopiert nur, was dem Laufwerk noch fehlt."
-
 msgid "Show the app log"
 msgstr "App-Protokoll anzeigen"
 
@@ -5559,9 +5499,6 @@ msgstr "Kopien dieser Version"
 
 msgid "Good copy"
 msgstr "Intakte Kopie"
-
-msgid "Copy missing"
-msgstr "Kopie fehlt"
 
 msgid "None"
 msgstr "Keine"
@@ -8367,16 +8304,6 @@ msgstr ""
 msgid "Is this %ls, wiped?"
 msgstr "Ist das %ls, nur geleert?"
 
-#, c-format
-msgid ""
-"The disk plugged in at %ls is the same disk as your backup drive %ls: the same model, serial number and size. But BRODALF's folder on it is gone, so it was most likely reformatted or erased, and the %lld copy BRODALF recorded on it is gone with it."
-msgid_plural ""
-"The disk plugged in at %ls is the same disk as your backup drive %ls: the same model, serial number and size. But BRODALF's folder on it is gone, so it was most likely reformatted or erased, and the %lld copies BRODALF recorded on it are gone with them."
-msgstr[0] ""
-"Der unter %ls angeschlossene Datenträger ist derselbe wie Ihr Sicherungslaufwerk %ls: dasselbe Modell, dieselbe Seriennummer und dieselbe Größe. Aber der Ordner von BRODALF darauf ist weg. Wahrscheinlich wurde er neu formatiert oder geleert, und damit ist %lld Kopie verschwunden, die BRODALF darauf vermerkt hat."
-msgstr[1] ""
-"Der unter %ls angeschlossene Datenträger ist derselbe wie Ihr Sicherungslaufwerk %ls: dasselbe Modell, dieselbe Seriennummer und dieselbe Größe. Aber der Ordner von BRODALF darauf ist weg. Wahrscheinlich wurde er neu formatiert oder geleert, und damit sind %lld Kopien verschwunden, die BRODALF darauf vermerkt hat."
-
 msgid ""
 "Yes, it was wiped: back up to it again\n"
 "Its old copies stop counting. BRODALF puts its folder back and backs up to it; it keeps its name and where it is kept. Nothing else on the disk is touched."
@@ -8450,28 +8377,6 @@ msgid ""
 "This drive is too small for BRODALF: it has %ls free, and BRODALF keeps %ls free on each drive for its database copies, so none of your files would fit on it. Use a bigger drive, or keep less space free (Settings, under Backups)."
 msgstr ""
 "Dieses Laufwerk ist zu klein für BRODALF: Es hat %ls frei, und BRODALF hält auf jedem Laufwerk %ls für seine Kopien der Datenbank frei, daher würde keine Ihrer Dateien darauf passen. Verwenden Sie ein größeres Laufwerk oder halten Sie weniger Platz frei (Einstellungen, unter „Sicherungen“)."
-
-#, c-format
-msgid ""
-"%ls (%ls) holds %ls, of which %ls is used. It is not one of your backup drives."
-msgstr ""
-"%ls (%ls) fasst %ls, davon sind %ls belegt. Es gehört nicht zu Ihren Sicherungslaufwerken."
-
-#, c-format
-msgid ""
-"The drive at %ls holds %ls, of which %ls is used. It is not one of your backup drives."
-msgstr ""
-"Das Laufwerk unter %ls fasst %ls, davon sind %ls belegt. Es gehört nicht zu Ihren Sicherungslaufwerken."
-
-#, c-format
-msgid "\"%ls\" (%ls) was plugged in. It is not one of your backup drives."
-msgstr ""
-"„%ls“ (%ls) wurde angeschlossen. Das Laufwerk gehört nicht zu Ihren Sicherungslaufwerken."
-
-#, c-format
-msgid "The drive at %ls was plugged in. It is not one of your backup drives."
-msgstr ""
-"Das Laufwerk unter %ls wurde angeschlossen. Es gehört nicht zu Ihren Sicherungslaufwerken."
 
 msgid ""
 "Set it up anyway\n"
@@ -9852,12 +9757,6 @@ msgstr ""
 #, c-format
 msgid "Note: %ls."
 msgstr "Hinweis: %ls."
-
-#, c-format
-msgid ""
-"The same model, serial number and size as this disk. Last plugged in %ls."
-msgstr ""
-"Dasselbe Modell, dieselbe Seriennummer und dieselbe Größe wie dieser Datenträger. Zuletzt angeschlossen am %ls."
 
 #, c-format
 msgid "%ls. Last plugged in %ls."
@@ -13697,10 +13596,6 @@ msgid "Not read back yet on: %ls."
 msgstr "Noch nicht zurückgelesen auf: %ls."
 
 #, c-format
-msgid "%ls looks wiped"
-msgstr "%ls sieht geleert aus"
-
-#, c-format
 msgid "%lld file could not be read"
 msgid_plural "%lld files could not be read"
 msgstr[0] "%lld Datei konnte nicht gelesen werden"
@@ -13971,12 +13866,6 @@ msgid ""
 "They are in %ls (%ls), which waits for its disk: no drive can take them until then. Plug in the disk that holds it, then scan."
 msgstr ""
 "Sie liegen in %ls (%ls), der auf seinen Datenträger wartet: Bis dahin kann kein Laufwerk sie aufnehmen. Schließen Sie den Datenträger an, auf dem er liegt, und scannen Sie dann."
-
-#, c-format
-msgid ""
-"They are in %ls (%ls), which the last scan held back: most of its files were not in its folder. Say where it is now, or scan again."
-msgstr ""
-"Sie liegen in %ls (%ls), den der letzte Scan zurückgehalten hat: Die meisten seiner Dateien waren nicht in seinem Ordner. Geben Sie an, wo er jetzt ist, oder scannen Sie erneut."
 
 #, c-format
 msgid "They are in %ls (%ls), which is there again: scan it first."
@@ -14632,23 +14521,8 @@ msgstr ""
 msgid " Left out: %ls."
 msgstr " Außen vor: %ls."
 
-#, c-format
-msgid "%ls: %ls was unplugged or stopped answering"
-msgstr "%ls: %ls wurde getrennt oder antwortet nicht mehr"
-
-#, c-format
-msgid ""
-"What was done until then is kept. Plug %ls in again, then press Back up again: it copies only what the drive is still missing."
-msgstr ""
-"Was bis dahin erledigt war, bleibt erhalten. Schließen Sie %ls wieder an und klicken Sie dann auf „Erneut sichern“: Es wird nur kopiert, was dem Laufwerk noch fehlt."
-
 msgid "Back up again"
 msgstr "Erneut sichern"
-
-msgid ""
-"What was done until then is kept. Plug the drive in again and start it again."
-msgstr ""
-"Was bis dahin erledigt war, bleibt erhalten. Schließen Sie das Laufwerk wieder an und starten Sie erneut."
 
 msgid ""
 "BRODALF may not know about every new or changed file yet: a backup now copies what the scans so far found. Scan again when you can."
@@ -14755,11 +14629,6 @@ msgid ""
 "That drive cannot be backed up to now: it was marked lost or broken, is not plugged in, or has nothing left to repair. Local backups shows where it stands."
 msgstr ""
 "Auf dieses Laufwerk kann jetzt nicht gesichert werden: Es wurde als verloren oder defekt gemeldet, ist nicht angeschlossen oder hat nichts mehr zu reparieren. „Lokale Sicherungen“ zeigt, wie es darum steht."
-
-#, c-format
-msgid "Plug %ls in first, then press Back up again."
-msgstr ""
-"Schließen Sie zuerst %ls an und klicken Sie dann auf „Erneut sichern“."
 
 msgid "Hide the log"
 msgstr "Protokoll ausblenden"
@@ -16256,3 +16125,425 @@ msgstr ""
 
 msgid "The disk this database is on is not there"
 msgstr "Der Datenträger mit dieser Datenbank ist nicht da"
+
+#, c-format
+msgid ""
+"%ls files the database does not know are in %ls instead: that can mean ransomware encrypted the files and renamed them. If you did not do this, restore this backup root from a drive into another folder. Its copies are as they were."
+msgstr ""
+"%ls Dateien, die die Datenbank nicht kennt, liegen stattdessen in %ls: Das kann bedeuten, dass Ransomware die Dateien verschlüsselt und umbenannt hat. Wenn Sie das nicht waren, stellen Sie diesen Quellordner von einem Laufwerk in einem anderen Ordner wieder her. Seine Kopien sind, wie sie waren."
+
+#, c-format
+msgid ""
+"%ls stopped answering or was unplugged. Nothing on it was marked missing or damaged."
+msgstr ""
+"%ls antwortet nicht mehr oder wurde getrennt. Nichts darauf wurde als fehlend oder beschädigt markiert."
+
+#, c-format
+msgid ""
+"%ls looks wiped: its disk is there, but without its BRODALF folder, so its copies do not count. Set it up again, then back up to it."
+msgstr ""
+"%ls sieht geleert aus: Der Datenträger ist da, aber ohne den BRODALF-Ordner, daher zählen die Kopien nicht. Richten Sie das Laufwerk wieder ein und sichern Sie dann darauf."
+
+#, c-format
+msgid ""
+"The disk at %ls, where %ls was, is there without its BRODALF folder. If it was formatted or emptied, set it up again, then back up to it."
+msgstr ""
+"Der Datenträger unter %ls, wo %ls war, ist ohne den BRODALF-Ordner da. Wurde er formatiert oder geleert, richten Sie ihn wieder ein und sichern Sie dann darauf."
+
+#, c-format
+msgid ""
+"%ls is there, but its drive ID file (BRODALF.media) is gone or damaged, so nothing was done with it. Set it up again: its copies can stay."
+msgstr ""
+"%ls ist da, aber die Laufwerkskennungsdatei (BRODALF.media) fehlt oder ist beschädigt, daher wurde nichts damit getan. Richten Sie das Laufwerk wieder ein: Seine Kopien können bleiben."
+
+#, c-format
+msgid ""
+"%ls drives stopped answering or were unplugged during the backup: %ls. The copies finished on them before are kept, and nothing on them was marked missing. Plug them in again and back up again."
+msgstr ""
+"%ls Laufwerke antworteten während der Sicherung nicht mehr oder wurden getrennt: %ls. Die zuvor darauf fertiggestellten Kopien bleiben erhalten, und nichts darauf wurde als fehlend markiert. Schließen Sie sie wieder an und sichern Sie erneut."
+
+#, c-format
+msgid "%ls was unplugged or stopped answering."
+msgstr "%ls wurde getrennt oder antwortet nicht mehr."
+
+#, c-format
+msgid ""
+"%ls was unplugged or stopped answering. What was changed until then stays, and the next check reads it."
+msgstr ""
+"%ls wurde getrennt oder antwortet nicht mehr. Was bis dahin geändert wurde, bleibt, und die nächste Prüfung liest es."
+
+#, c-format
+msgid ""
+"%ls stopped answering or was unplugged while the test data was written."
+msgstr ""
+"%ls antwortete nicht mehr oder wurde getrennt, während die Testdaten geschrieben wurden."
+
+#, c-format
+msgid ""
+"%ls stopped answering or was unplugged while the test data was read back."
+msgstr ""
+"%ls antwortete nicht mehr oder wurde getrennt, während die Testdaten zurückgelesen wurden."
+
+#, c-format
+msgid ""
+"%ls stopped answering or was unplugged during the check, so nothing on it was marked missing or damaged. Plug it in again and run the check again."
+msgstr ""
+"%ls antwortete während der Prüfung nicht mehr oder wurde getrennt, daher wurde nichts darauf als fehlend oder beschädigt markiert. Schließen Sie das Laufwerk wieder an und prüfen Sie erneut."
+
+#, c-format
+msgid ""
+"%ls stopped answering or was unplugged during the read-back, so nothing on it was marked missing or damaged. Plug it in again and run the read-back again."
+msgstr ""
+"%ls antwortete während des Zurücklesens nicht mehr oder wurde getrennt, daher wurde nichts darauf als fehlend oder beschädigt markiert. Schließen Sie das Laufwerk wieder an und lesen Sie erneut zurück."
+
+#, c-format
+msgid "%ls was unplugged or stopped answering"
+msgid_plural "%ls were unplugged or stopped answering"
+msgstr[0] "%ls wurde getrennt oder antwortet nicht mehr"
+msgstr[1] "%ls wurden getrennt oder antworten nicht mehr"
+
+#, c-format
+msgid ""
+"%ls: not finished, as it was unplugged or stopped answering. %lld file copied before that (%ls)."
+msgid_plural ""
+"%ls: not finished, as it was unplugged or stopped answering. %lld files copied before that (%ls)."
+msgstr[0] ""
+"%ls: nicht fertig, da das Laufwerk getrennt wurde oder nicht mehr antwortet. Davor wurde %lld Datei kopiert (%ls)."
+msgstr[1] ""
+"%ls: nicht fertig, da das Laufwerk getrennt wurde oder nicht mehr antwortet. Davor wurden %lld Dateien kopiert (%ls)."
+
+#, c-format
+msgid ""
+"%ls: not finished, as its BRODALF folder or its drive ID file is gone. %lld file copied before that (%ls)."
+msgid_plural ""
+"%ls: not finished, as its BRODALF folder or its drive ID file is gone. %lld files copied before that (%ls)."
+msgstr[0] ""
+"%ls: nicht fertig, da der BRODALF-Ordner oder die Laufwerkskennungsdatei weg ist. Davor wurde %lld Datei kopiert (%ls)."
+msgstr[1] ""
+"%ls: nicht fertig, da der BRODALF-Ordner oder die Laufwerkskennungsdatei weg ist. Davor wurden %lld Dateien kopiert (%ls)."
+
+#, c-format
+msgid ""
+" Not restored: %lld file of %ls, whose folder holds other files now. Restore that backup root on its own."
+msgid_plural ""
+" Not restored: the %lld files of %ls, whose folder holds other files now. Restore that backup root on its own."
+msgstr[0] ""
+" Nicht wiederhergestellt: %lld Datei von %ls, dessen Ordner jetzt andere Dateien enthält. Stellen Sie diesen Quellordner einzeln wieder her."
+msgstr[1] ""
+" Nicht wiederhergestellt: die %lld Dateien von %ls, dessen Ordner jetzt andere Dateien enthält. Stellen Sie diesen Quellordner einzeln wieder her."
+
+#, c-format
+msgid ""
+" It copied your files as the scan %ls found them: what changed since is not in it. Scan, then back up again."
+msgstr ""
+" Kopiert wurden Ihre Dateien, wie der Scan %ls sie gefunden hat: Was sich seither geändert hat, ist nicht dabei. Scannen Sie und sichern Sie dann erneut."
+
+msgid "BRODALF could not go on with the drive."
+msgstr "BRODALF konnte mit dem Laufwerk nicht weitermachen."
+
+msgid "Drive failed the drive test: does not count"
+msgstr "Laufwerk hat den Test nicht bestanden: zählt nicht"
+
+msgid "Does not count until every copy on the drive is checked"
+msgstr "Zählt erst, wenn jede Kopie auf dem Laufwerk geprüft ist"
+
+msgid "Drive reports it is failing: does not count"
+msgstr "Laufwerk meldet, dass es ausfällt: zählt nicht"
+
+msgid "On the same disk as your files: does not count"
+msgstr "Auf demselben Datenträger wie Ihre Dateien: zählt nicht"
+
+#, c-format
+msgid "%ls    Its disk is plugged in at %ls, without its BRODALF folder\r\n"
+msgstr ""
+"%ls    Sein Datenträger ist unter %ls angeschlossen, ohne den BRODALF-Ordner\r\n"
+
+#, c-format
+msgid "its disk is plugged in at %ls, without its BRODALF folder"
+msgstr "sein Datenträger ist unter %ls angeschlossen, ohne den BRODALF-Ordner"
+
+msgid "Good copy, not checked yet"
+msgstr "Intakte Kopie, noch nicht geprüft"
+
+#, c-format
+msgid "Its disk is plugged in at %ls, without its BRODALF folder"
+msgstr "Sein Datenträger ist unter %ls angeschlossen, ohne den BRODALF-Ordner"
+
+#, c-format
+msgid ""
+"Not among them: the %lld files of %ls, whose folder holds other files now. Restore that backup root on its own."
+msgid_plural ""
+"Not among them: the %lld files of %ls, whose folders hold other files now. Restore those backup roots on their own."
+msgstr[0] ""
+"Nicht dabei: die %lld Dateien von %ls, dessen Ordner jetzt andere Dateien enthält. Stellen Sie diesen Quellordner einzeln wieder her."
+msgstr[1] ""
+"Nicht dabei: die %lld Dateien von %ls, deren Ordner jetzt andere Dateien enthalten. Stellen Sie diese Quellordner einzeln wieder her."
+
+#, c-format
+msgid "%ls may have been hit by ransomware"
+msgstr "%ls wurde vielleicht von Ransomware getroffen"
+
+#, c-format
+msgid ""
+"%lld of its files are gone from its folder, and %lld files BRODALF does not know are there instead: ransomware that encrypts files and renames them looks like that. Nothing was marked deleted or backed up, and its copies are as they were. If you did not do this, restore it into another folder."
+msgstr ""
+"%lld seiner Dateien fehlen in seinem Ordner, und %lld Dateien, die BRODALF nicht kennt, liegen stattdessen dort: So sieht es aus, wenn Ransomware Dateien verschlüsselt und umbenennt. Nichts wurde als gelöscht markiert oder gesichert, und die Kopien sind, wie sie waren. Wenn Sie das nicht waren, stellen Sie den Quellordner in einem anderen Ordner wieder her."
+
+#, c-format
+msgid ""
+"%ls looks wiped: its disk is plugged in, but without its BRODALF folder. Set it up again and it takes them."
+msgstr ""
+"%ls sieht geleert aus: Der Datenträger ist angeschlossen, aber ohne den BRODALF-Ordner. Richten Sie das Laufwerk wieder ein, dann nimmt es sie auf."
+
+#, c-format
+msgid ""
+"%ls looks wiped. Plug it in and set it up again and it takes them, or set up another drive."
+msgstr ""
+"%ls sieht geleert aus. Schließen Sie das Laufwerk an und richten Sie es wieder ein, dann nimmt es sie auf, oder richten Sie ein weiteres Laufwerk ein."
+
+#, c-format
+msgid ""
+"The last scan was %ls. A backup copies what that scan found: files you added or changed since then are not in it."
+msgstr ""
+"Der letzte Scan war %ls. Eine Sicherung kopiert, was dieser Scan gefunden hat: Dateien, die Sie seither hinzugefügt oder geändert haben, sind nicht dabei."
+
+msgid ""
+"Back up without a new scan\n"
+"What is new or changed since then waits for the next scan."
+msgstr ""
+"Ohne neuen Scan sichern\n"
+"Was seither neu oder geändert ist, wartet auf den nächsten Scan."
+
+#, c-format
+msgid ""
+"The disk plugged in at %ls is the disk of your backup drive %ls. But BRODALF's folder on it is gone, so it was most likely reformatted or erased, and the %lld copy BRODALF recorded on it is gone with it."
+msgid_plural ""
+"The disk plugged in at %ls is the disk of your backup drive %ls. But BRODALF's folder on it is gone, so it was most likely reformatted or erased, and the %lld copies BRODALF recorded on it are gone with them."
+msgstr[0] ""
+"Der unter %ls angeschlossene Datenträger ist der Ihres Sicherungslaufwerks %ls. Aber der Ordner von BRODALF darauf ist weg. Wahrscheinlich wurde er neu formatiert oder geleert, und damit ist %lld Kopie verschwunden, die BRODALF darauf vermerkt hat."
+msgstr[1] ""
+"Der unter %ls angeschlossene Datenträger ist der Ihres Sicherungslaufwerks %ls. Aber der Ordner von BRODALF darauf ist weg. Wahrscheinlich wurde er neu formatiert oder geleert, und damit sind %lld Kopien verschwunden, die BRODALF darauf vermerkt hat."
+
+#, c-format
+msgid ""
+"BRODALF's folder on %ls was renamed\n"
+"\n"
+"The folder of this database on it is called BRODALF\\%ls now, so BRODALF cannot find its copies there and does not use the drive. Rename that folder back to %ls, then unplug the drive and plug it in again."
+msgstr ""
+"Der BRODALF-Ordner auf %ls wurde umbenannt\n"
+"\n"
+"Der Ordner dieser Datenbank darauf heißt jetzt BRODALF\\%ls, daher findet BRODALF seine Kopien dort nicht und verwendet das Laufwerk nicht. Benennen Sie diesen Ordner wieder in %ls um, trennen Sie das Laufwerk und schließen Sie es wieder an."
+
+#, c-format
+msgid ""
+"%ls (%ls) holds %ls, of which %ls is used. BRODALF does not know it as one of your backup drives."
+msgstr ""
+"%ls (%ls) fasst %ls, davon sind %ls belegt. BRODALF kennt es nicht als eines Ihrer Sicherungslaufwerke."
+
+#, c-format
+msgid ""
+"The drive at %ls holds %ls, of which %ls is used. BRODALF does not know it as one of your backup drives."
+msgstr ""
+"Das Laufwerk unter %ls fasst %ls, davon sind %ls belegt. BRODALF kennt es nicht als eines Ihrer Sicherungslaufwerke."
+
+#, c-format
+msgid ""
+"\"%ls\" (%ls) was plugged in. BRODALF does not know it as one of your backup drives."
+msgstr ""
+"„%ls“ (%ls) wurde angeschlossen. BRODALF kennt das Laufwerk nicht als eines Ihrer Sicherungslaufwerke."
+
+#, c-format
+msgid ""
+"The drive at %ls was plugged in. BRODALF does not know it as one of your backup drives."
+msgstr ""
+"Das Laufwerk unter %ls wurde angeschlossen. BRODALF kennt es nicht als eines Ihrer Sicherungslaufwerke."
+
+#, c-format
+msgid "Its copies were last checked %ls, but %lld never was."
+msgid_plural "Its copies were last checked %ls, but %lld never were."
+msgstr[0] "Seine Kopien wurden zuletzt am %ls geprüft, aber %lld nie."
+msgstr[1] "Seine Kopien wurden zuletzt am %ls geprüft, aber %lld nie."
+
+#, c-format
+msgid "The drive ID file on %ls is missing"
+msgstr "Die Laufwerkskennungsdatei auf %ls fehlt"
+
+msgid ""
+"BRODALF cannot tell which of your drives it is, so it does not use it, and that drive shows as not plugged in. Set it up again and say which drive it is: its copies are still on it."
+msgstr ""
+"BRODALF kann nicht erkennen, welches Ihrer Laufwerke das ist, und verwendet es daher nicht; das Laufwerk erscheint als nicht angeschlossen. Richten Sie es wieder ein und geben Sie an, welches Laufwerk es ist: Seine Kopien sind noch darauf."
+
+#, c-format
+msgid "\"%ls\" may have been hit by ransomware"
+msgstr "„%ls“ wurde vielleicht von Ransomware getroffen"
+
+#, c-format
+msgid ""
+"%lld of the %lld files BRODALF knows in %ls are gone, and %lld files it does not know are there instead. Ransomware that encrypts files and renames them looks like that. If you did not do this, do not trust the files there: restore this backup root into another folder. Its copies on your drives are as they were, and nothing is marked deleted."
+msgstr ""
+"%lld der %lld Dateien, die BRODALF in %ls kennt, fehlen, und %lld Dateien, die es nicht kennt, liegen stattdessen dort. So sieht es aus, wenn Ransomware Dateien verschlüsselt und umbenennt. Wenn Sie das nicht waren, trauen Sie den Dateien dort nicht: Stellen Sie diesen Quellordner in einem anderen Ordner wieder her. Seine Kopien auf Ihren Laufwerken sind, wie sie waren, und nichts ist als gelöscht markiert."
+
+#, c-format
+msgid "%lld copy, %lld never checked"
+msgid_plural "%lld copies, %lld never checked"
+msgstr[0] "%lld Kopie, %lld nie geprüft"
+msgstr[1] "%lld Kopien, %lld nie geprüft"
+
+#, c-format
+msgid "It is this disk, by its own numbers. Last plugged in %ls."
+msgstr ""
+"Es ist dieser Datenträger, nach seinen eigenen Kennnummern. Zuletzt angeschlossen am %ls."
+
+msgid "Up to date as of the last scan"
+msgstr "Aktuell laut letztem Scan"
+
+#, c-format
+msgid "%lld copy was never checked."
+msgid_plural "%lld copies were never checked."
+msgstr[0] "%lld Kopie wurde nie geprüft."
+msgstr[1] "%lld Kopien wurden nie geprüft."
+
+#, c-format
+msgid ""
+"The last scan was %ls: what is new or changed since then is not on it."
+msgstr ""
+"Der letzte Scan war %ls: Was seither neu oder geändert ist, ist nicht darauf."
+
+msgid "Restore it or say where it is..."
+msgstr "Wiederherstellen oder Ort angeben..."
+
+#, c-format
+msgid "%ls looks wiped"
+msgid_plural "%ls look wiped"
+msgstr[0] "%ls sieht geleert aus"
+msgstr[1] "%ls sehen geleert aus"
+
+#, c-format
+msgid "%ls has lost its drive ID file"
+msgid_plural "%ls have lost their drive ID files"
+msgstr[0] "%ls hat seine Laufwerkskennungsdatei verloren"
+msgstr[1] "%ls haben ihre Laufwerkskennungsdateien verloren"
+
+#, c-format
+msgid "%ls may have been wiped"
+msgid_plural "%ls may have been wiped"
+msgstr[0] "%ls wurde vielleicht geleert"
+msgstr[1] "%ls wurden vielleicht geleert"
+
+#, c-format
+msgid "the backup went on to %ls"
+msgstr "die Sicherung lief weiter auf %ls"
+
+#, c-format
+msgid ""
+"What was done until then is kept. Plug %ls in again, then back up to it again: a backup copies only what the drive is still missing."
+msgid_plural ""
+"What was done until then is kept. Plug %ls in again, then back up to them again: a backup copies only what each drive is still missing."
+msgstr[0] ""
+"Was bis dahin erledigt war, bleibt erhalten. Schließen Sie %ls wieder an und sichern Sie dann erneut darauf: Eine Sicherung kopiert nur, was dem Laufwerk noch fehlt."
+msgstr[1] ""
+"Was bis dahin erledigt war, bleibt erhalten. Schließen Sie %ls wieder an und sichern Sie dann erneut darauf: Eine Sicherung kopiert nur, was jedem Laufwerk noch fehlt."
+
+#, c-format
+msgid ""
+"What was read back until then is kept, and nothing on it was marked missing or damaged. Plug %ls in again and run the check again."
+msgstr ""
+"Was bis dahin zurückgelesen wurde, bleibt erhalten, und nichts darauf wurde als fehlend oder beschädigt markiert. Schließen Sie %ls wieder an und starten Sie die Prüfung erneut."
+
+#, c-format
+msgid ""
+"What was restored until then is kept. Plug %ls in again and run the same restore again."
+msgstr ""
+"Was bis dahin wiederhergestellt wurde, bleibt erhalten. Schließen Sie %ls wieder an und starten Sie dieselbe Wiederherstellung erneut."
+
+#, c-format
+msgid ""
+"What was done until then is kept. Plug %ls in again and start it again."
+msgstr ""
+"Was bis dahin erledigt war, bleibt erhalten. Schließen Sie %ls wieder an und starten Sie erneut."
+
+#, c-format
+msgid ""
+"%ls%ls is there, but without its BRODALF folder, so its copies do not count any more. Set it up again, then back up to it."
+msgid_plural ""
+"%ls%ls are there, but without their BRODALF folders, so their copies do not count any more. Set them up again, then back up to them."
+msgstr[0] ""
+"%ls%ls ist da, aber ohne den BRODALF-Ordner, daher zählen die Kopien nicht mehr. Richten Sie das Laufwerk wieder ein und sichern Sie dann darauf."
+msgstr[1] ""
+"%ls%ls sind da, aber ohne ihre BRODALF-Ordner, daher zählen ihre Kopien nicht mehr. Richten Sie sie wieder ein und sichern Sie dann darauf."
+
+#, c-format
+msgid ""
+"%lsA disk is where %ls was, but without the BRODALF folder. If it was formatted or emptied, set it up again, then back up to it."
+msgstr ""
+"%lsWo %ls war, ist ein Datenträger ohne den BRODALF-Ordner. Wurde er formatiert oder geleert, richten Sie ihn wieder ein und sichern Sie dann darauf."
+
+#, c-format
+msgid ""
+"%ls%ls is there, but its drive ID file (BRODALF.media) is gone or damaged. Set it up again: its copies can stay."
+msgid_plural ""
+"%ls%ls are there, but their drive ID files (BRODALF.media) are gone or damaged. Set them up again: their copies can stay."
+msgstr[0] ""
+"%ls%ls ist da, aber die Laufwerkskennungsdatei (BRODALF.media) fehlt oder ist beschädigt. Richten Sie das Laufwerk wieder ein: Seine Kopien können bleiben."
+msgstr[1] ""
+"%ls%ls sind da, aber ihre Laufwerkskennungsdateien (BRODALF.media) fehlen oder sind beschädigt. Richten Sie sie wieder ein: Ihre Kopien können bleiben."
+
+#, c-format
+msgid ""
+"%lld of its files are gone, with %lld files BRODALF does not know in their place. Its copies on your drives are as they were. If you did not do this, restore it into another folder."
+msgstr ""
+"%lld seiner Dateien fehlen, und an ihrer Stelle liegen %lld Dateien, die BRODALF nicht kennt. Seine Kopien auf Ihren Laufwerken sind, wie sie waren. Wenn Sie das nicht waren, stellen Sie den Quellordner in einem anderen Ordner wieder her."
+
+#, c-format
+msgid ""
+"Every file known at the last scan has %d copies, in %d different places"
+msgstr ""
+"Jede beim letzten Scan bekannte Datei hat %d Kopien an %d getrennten Orten"
+
+#, c-format
+msgid "Every file known at the last scan has %d copy"
+msgid_plural "Every file known at the last scan has %d copies"
+msgstr[0] "Jede beim letzten Scan bekannte Datei hat %d Kopie"
+msgstr[1] "Jede beim letzten Scan bekannte Datei hat %d Kopien"
+
+#, c-format
+msgid ""
+"The last scan was %ls and found %ls file. What is new or changed since then is not known until the next scan. Last backup %ls."
+msgid_plural ""
+"The last scan was %ls and found %ls files. What is new or changed since then is not known until the next scan. Last backup %ls."
+msgstr[0] ""
+"Der letzte Scan war %ls und fand %ls Datei. Was seither neu oder geändert ist, zeigt erst der nächste Scan. Letzte Sicherung %ls."
+msgstr[1] ""
+"Der letzte Scan war %ls und fand %ls Dateien. Was seither neu oder geändert ist, zeigt erst der nächste Scan. Letzte Sicherung %ls."
+
+#, c-format
+msgid ""
+"They are in %ls (%ls), which the last scan held back: most of its files were not in its folder. Restore them, or say where they are now."
+msgstr ""
+"Sie liegen in %ls (%ls), den der letzte Scan zurückgehalten hat: Die meisten seiner Dateien waren nicht in seinem Ordner. Stellen Sie sie wieder her oder geben Sie an, wo sie jetzt sind."
+
+msgid "Unplugged: not finished"
+msgstr "Getrennt: nicht fertig"
+
+msgid "Looks wiped: not finished"
+msgstr "Sieht geleert aus: nicht fertig"
+
+msgid "Unplugged"
+msgstr "Getrennt"
+
+#, c-format
+msgid "Back up to %ls again"
+msgstr "Erneut auf %ls sichern"
+
+#, c-format
+msgid "Scan finished: %ls may have been hit by ransomware"
+msgstr "Scan abgeschlossen: %ls wurde vielleicht von Ransomware getroffen"
+
+#, c-format
+msgid "Restored, but not the files of %ls"
+msgstr "Wiederhergestellt, aber nicht die Dateien von %ls"
+
+#, c-format
+msgid "Plug %ls in first, then press the button again."
+msgstr ""
+"Schließen Sie zuerst %ls an und klicken Sie dann noch einmal auf die Schaltfläche."

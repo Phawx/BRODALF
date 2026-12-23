@@ -283,11 +283,16 @@ scan is the one thing BRODALF starts by itself**, because a backup is only
 as good as the last scan. The database is not tied to a computer: it keeps
 where each backup root was last, but a root is its files. If a root's
 folder is not there (another user name, another drive letter), BRODALF
-looks for it by its files, under your user folder and on your other
-drives, and carries on there when one folder holds them. If none does, or
+looks for its files in the same folder under your user name and on your
+other drive letters, and carries on there when one folder holds them. It
+does not search the PC for a folder that was renamed or moved elsewhere:
+if none of those places has it, or
 the folder there holds other files, BRODALF asks where it is now. If you
 cannot find it, it offers to restore it from your backup drives instead,
-and says which drives to plug in.
+and says which drives to plug in. When a folder's files are all gone with
+about as many unknown ones in their place, as ransomware that renames what
+it encrypts leaves it, BRODALF says that first and offers to restore the
+backup root into another folder.
 
 ### The main window
 
@@ -297,7 +302,8 @@ drive**, **Restore**, **Drives**, **Settings** and **Files at risk**.
 menu). The **Back up** menu says, for each plugged-in drive, how many
 files a backup to it would copy (and, when not all of them fit, how many
 do, with the room past the space kept free), and the **Check drive** menu how many
-copies a check reads and when the drive was last checked. A drive where
+copies a check reads and when the drive was last checked, or how many of
+them were never checked. A drive where
 nothing fits reads "nothing fits (no room past the 512 MB kept free)",
 with an amber mark under **Local backups**, and a backup to every
 plugged-in drive leaves it out, with one line in the log, and asks no
@@ -491,7 +497,10 @@ Press **Back up** and pick a plugged-in drive, or **All N of them** to back
 up to every plugged-in drive. A backup copies everything that drive does
 not hold yet, as the last scan found it. It does not ask first: the line
 beside the buttons and the **Next backup** tab already say what it will
-copy. If a file
+copy. Once the last scan is more than 4 hours old, every way to start a
+backup asks first whether to scan, and the window says "Every file known
+at the last scan has 2 copies", with **Scan now**, not a green "Every file
+has 2 copies". If a file
 changed since the scan, BRODALF reads it again and copies what is there now.
 If nothing has been scanned yet, it offers to scan first; if you stop a
 scan, it says that a backup now works from what the scans so far found, and
@@ -571,7 +580,9 @@ changes are yours, **Back up these changes** in that list goes ahead. If they ar
 **Restore all of these as they were...** brings back every one of them, as
 it was before the change, into a folder you choose (`restore --changed` on
 the command line), also files deleted before it that you have not marked as
-seen; nothing is overwritten. When some of them are on a
+seen; nothing is overwritten. A backup root whose files are all gone, with
+other files in their place, is not among them: the list and the restore
+name it, before and after, and it is restored on its own. When some of them are on a
 drive that is not plugged in, plug it in and choose it again, into the same
 folder: this restore is not kept to continue. **Back up
 anyway** says how many files it copies, and the copies already on the
@@ -638,7 +649,9 @@ while it runs: the USB ports, memory and processor are shared by every
 drive at once, so other programs may be slower, and the backup goes at the
 pace of the slowest drive. BRODALF says so before it turns the option on,
 and Settings says so beside the choice.
-A drive that fails to write a file does not stop the others.
+A drive that fails to write a file does not stop the others, and neither
+does one that is unplugged: the end says which drive went and how far each
+of them got, with **Back up to ... again** for the one that is not done.
 
 ### Starred files and extra places
 
@@ -846,7 +859,12 @@ table's ID, or its size with its volume's serial number, **looks wiped**:
 its copies stop counting, the window offers **Set it up again...**, and
 `need`, `at-risk`, `status`, `drives` and `backup --plugged` name it with
 the command. It ends `need`, `at-risk` and `backup --plugged` with 2 only
-while a file is short of the copies you want. Where
+while a file is short of the copies you want. The drives plugged in are
+looked at again before and after every scan, backup, check and restore, and
+when you come back to the window, so one formatted or emptied while BRODALF
+is open stops counting then. A drive whose ID file is damaged or missing
+shows as not plugged in; while its disk is there a bar above the tabs says
+so, with **Set it up again...**. Where
 the disk does not say which it is, such as a folder nothing is mounted at,
 they only ask, and its copies count. A drive that turns up again with its
 BRODALF folder counts again, as it did before.

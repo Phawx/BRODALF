@@ -200,13 +200,19 @@ After the walk, the files the catalog knew in the root are sorted into
 kept (where the catalog has them as it has them, or moved inside the root:
 their checksum and size are those of a file new in this scan of it,
 `temp.scan_new_hash`), changed (at their path, other contents) and lost
-(neither). Files new in the root count for nothing. When `lost > 0`,
+(neither). Files new in the root do not decide whether it is held. When `lost > 0`,
 `kept * 10 <= known` and `lost > changed`, the scan of that root is rolled
 back and it is listed like a missing root (`roots_emptied`,
 `bd_source_info.files_gone` = lost) until the user says where it is,
 restores it, or says the files were deleted (`bd_source_accept_gone`). An
 empty folder made under the same name and a folder of other files with the
 same path are both held; a folder whose files were all edited is not.
+How many unknown files stand in a held root is kept beside the hold
+(`held_new.<id>`, `files_new_there`): five or more, and at least half as
+many as are gone, is what ransomware that renames leaves
+(`bd_root_replaced`), so that is said first, with a restore into another
+folder as the first choice. Its files are not changed ones: the mass change
+list and `restore --changed` name the root as not included.
 
 ## What a folder's listing says
 
@@ -250,7 +256,7 @@ skipped, which would have left a synced folder unprotected.)
 ## Read-back (verify) pass
 
 Every copy row remembers when it was last fully read back (a copy written
-again starts as never read back). Between checks, `bd_media_look`
+again starts as never read back). Between checks, `bd_media_look_copies`
 looks at names and sizes alone when a drive is connected and before a
 backup to it: one copy from each folder near the top (found by skipping
 through the index on `path_on_media`) and some others, 64 at most. One
@@ -1607,7 +1613,15 @@ file is renamed to `BRODALF.media.copied`, a new one written, and the
 records of the other drive's copies that are on it too (name and size) are
 given to it as `missing`, so a check or the next backup counts each once it
 read back right. The other drive counts again at once when only its disk is
-the one read last time, else after a check. Found wiped replaces any
+the one read last time, else after a check. The ID file of each connected
+drive is read again (`bd_media_look_all`) before and after every job, at
+the end of a scan, when the window is activated and once a minute while it
+is in front, never from the list of what was plugged in; a drive that is
+not itself any more is disconnected and, where its disk is still there,
+noted as wiped (`bd_media_note_wiped`). A job that loses a drive asks the
+same (`bd_media_look`, `bd_fail_drive_gone`), so it says "looks wiped" and
+"set it up again", not "plug it in again", when the drive was formatted.
+Found wiped replaces any
 other reason; the one before is kept beside it (`was_why` and the like) and
 holds again if the drive turns up. `media_hardware`
 holds the last reading of each drive, taken whenever it is plugged in
@@ -2027,7 +2041,10 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
   set up as a new drive (the copies in the folder stay, counting for no
   drive). Cancel leaves the disk as it is. A job that stops because a
   drive was unplugged or stopped answering (`BD_ERR_DRIVE_GONE`,
-  compressing included) says so in the job panel, as in its message.
+  compressing included) names it in the job panel, as in its message; with
+  several drives the end says what each got. Which disks have a damaged or
+  missing ID file is kept from each look for drives (`g_unread_id`), for a
+  warning bar while they are plugged in.
 
 ## Installer
 

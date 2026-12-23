@@ -1384,17 +1384,6 @@ static int ends_with(const char *s, const char *end)
     return n >= m && !strcmp(s + n - m, end);
 }
 
-/* The drives that went away during a backup of several at once. */
-static char g_gone_labels[16][128];
-static int g_n_gone;
-
-static int went_away(const char *label)
-{
-    for (int i = 0; i < g_n_gone; i++)
-        if (label && !strcmp(g_gone_labels[i], label)) return 1;
-    return 0;
-}
-
 /* Half an emoji alone in a Windows name (bd_wide) at c: which, else 0. */
 static unsigned half_char(const unsigned char *c)
 {
@@ -1434,7 +1423,7 @@ static void log_line(void *ctx, const char *msg)
      * skips it) and the files a restore left alone (listed at the end). */
     /* A drive that went away during a backup: the command says it once at
      * the end, with how far the backup got (UX review 0.19.0, 20). */
-    if (!strcmp(msg, "the drive stopped answering or was unplugged: the backup stops")) return;
+    if (msg[0] == '"' && ends_with(msg, "\" stopped answering or was unplugged: nothing more is copied to it")) return;
     /* A drive cloned, or an older copy of itself: note_drive_suspect says
      * it, with what to do. */
     if (ends_with(msg, "so its copies do not count until a check of every copy on it") ||
@@ -1443,17 +1432,10 @@ static void log_line(void *ctx, const char *msg)
         ends_with(msg, "Its copies do not count until a check of every copy on it"))
         return;
     /* The same for a check or read-back: said once, by check_gone (U78). */
-    if (!strcmp(msg, "the drive stopped answering or was unplugged: nothing on it was marked missing or damaged")) return;
+    if (msg[0] == '"' && ends_with(msg, "\" stopped answering or was unplugged: nothing on it was marked missing or damaged")) return;
     /* Said once, by drive-test read, with what to do (full pass 0.23.0,
      * U123). */
     if (!strcmp(msg, "the test data is gone from the drive, so there is nothing to read back: the test is forgotten")) return;
-    if (msg[0] == '"' && ends_with(msg, "\" stopped answering or was unplugged: nothing more is copied to it")) {
-        if (g_n_gone < 16) {
-            size_t len = strlen(msg) - strlen("\" stopped answering or was unplugged: nothing more is copied to it") - 1;
-            snprintf(g_gone_labels[g_n_gone++], sizeof(g_gone_labels[0]), "%.*s", (int)len, msg + 1);
-        }
-        return;
-    }
     /* Files changed since the scan: the result says how many (critique
      * 0.22.0, 22). */
     if (!strcmp(msg, "files changed since the scan are read again and backed up as they are now")) return;
@@ -3010,7 +2992,7 @@ static int ask_maybe_erased(bd_catalog *cat, const char *root, const char *label
         if (label_count(cat, w[i].label) > 1) snprintf(id_s, sizeof(id_s), " (ID %lld)", (long long)ids[i]);
         fprintf(stderr, "  \"%s\"%s%s%s, last plugged in %s, %s%s\n", w[i].label, id_s, size[0] ? ", " : "", size,
                 w[i].last_seen_ms > 0 ? seen : "never", count_of(w[i].copies, "copy", "copies"),
-                ids[i] == hw_id ? " (the same model, serial number and size as this disk)" : "");
+                ids[i] == hw_id ? " (it is this disk, by the numbers the disk says of itself)" : "");
     }
     /* One found wiped does not count any more. */
     int counting = 0;
@@ -4024,6 +4006,38 @@ static void say_backup_stopped(bd_catalog *cat, const int64_t *ids, int n, const
     }
 }
 
+static int last_root_cb(void *ctx, const bd_media_info *m)
+{
+    snprintf(ctx, 1024, "%s", m->last_root ? m->last_root : "");
+    return 1;
+}
+
+/* A drive a job could not go on with that is not away: formatted or
+ * emptied, or without its ID file. What to do, with the command; 0 when it
+ * is simply not there. */
+static int say_held_not_in(bd_catalog *cat);
+static int drive_there_line(bd_catalog *cat, int64_t id, bd_drive_now now, char *out, size_t cap)
+{
+    if (now != BD_DRIVE_WIPED && now != BD_DRIVE_MAYBE_WIPED && now != BD_DRIVE_NO_ID) return 0;
+    char at[1024] = "", folder[2200], name[700];
+    bd_media_get(cat, id, 0, last_root_cb, at);
+    snprintf(folder, sizeof(folder), "%s", sh_word(at[0] ? at : "?"));
+    snprintf(name, sizeof(name), "%s", sh_word(label_of(cat, id)));
+    if (now == BD_DRIVE_WIPED)
+        snprintf(out, cap, CATF("\"%s\" looks wiped: its disk is at %s, but without its BRODALF folder, so its copies do not\n"
+                                "count. Set it up again as that drive, then back up to it:\n"
+                                "  brodalf-cli drive <database> %s --wiped %s"), label_of(cat, id), at, folder, name);
+    else if (now == BD_DRIVE_MAYBE_WIPED)
+        snprintf(out, cap, CATF("the disk at %s, where \"%s\" was, is there without its BRODALF folder. If it was formatted or\n"
+                                "emptied, set it up again as that drive, then back up to it:\n"
+                                "  brodalf-cli drive <database> %s --wiped %s"), at, label_of(cat, id), folder, name);
+    else
+        snprintf(out, cap, CATF("\"%s\" is at %s, but its drive ID file (BRODALF.media) is gone or damaged. Set it up again with its\n"
+                                "copies still on it:\n"
+                                "  brodalf-cli drive <database> %s --same %s"), label_of(cat, id), at, folder, name);
+    return 1;
+}
+
 /* A drive was unplugged or stopped answering during a job: what the job
  * finished is kept and nothing on the drive was taken for missing. Not a
  * fault in BRODALF, so no error report. */
@@ -4046,13 +4060,14 @@ static int check_gone(bd_catalog *cat, int verify, int64_t media_id, const char 
 {
     clear_progress();
     fail_kind("drive_gone");
-    char line[1800];
+    char line[4600];
     /* The command as it can be run again, with the database and the
      * drive (critique 0.25.0, 51). */
-    snprintf(line, sizeof(line),
-             CATF("the drive stopped answering or was unplugged during the %s, so nothing on it was marked missing or damaged; "
+    if (!drive_there_line(cat, media_id, bd_media_look(cat, media_id), line, sizeof(line)))
+        snprintf(line, sizeof(line),
+             CATF("\"%s\" stopped answering or was unplugged during the %s, so nothing on it was marked missing or damaged; "
                   "plug it in again and run it again:  brodalf-cli %s <database> %s%s"),
-             verify ? "read-back" : "check", verify ? "verify" : "check", sh_word(label_of(cat, media_id)), extra);
+             label_of(cat, media_id), verify ? "read-back" : "check", verify ? "verify" : "check", sh_word(label_of(cat, media_id)), extra);
     fprintf(stderr, "brodalf: %s\n", line);
     bd_applog("%s", line);
     set_cat(NULL);
@@ -4064,12 +4079,14 @@ static int check_gone(bd_catalog *cat, int verify, int64_t media_id, const char 
 
 /* The one line for a drive that went away during its backup, said once
  * instead of a line for each file it could not take (UX review 0.19.0, 20). */
-static void say_went_away(const char *label, const bd_backup_stats *bs, int64_t to_copy, int others)
+static void say_went_away(bd_catalog *cat, int64_t id, const bd_backup_stats *bs, int64_t to_copy, int others)
 {
+    const char *label = label_of(cat, id);
     clear_progress();
     if (to_copy < bs->files_copied) to_copy = bs->files_copied;
-    char line[700];
-    snprintf(line, sizeof(line), "\"%s\" went away; %lld of %lld file%s copied first%s", label, (long long)bs->files_copied,
+    char line[4600];
+    if (!drive_there_line(cat, id, bs->went, line, sizeof(line)))
+        snprintf(line, sizeof(line), "\"%s\" went away; %lld of %lld file%s copied first%s", label, (long long)bs->files_copied,
              (long long)to_copy, to_copy == 1 ? " was" : "s were",
              others                ? " (the backup went on to the other drives)"
              : bs->files_copied > 0 ? ". Plug it in again and back up again: what was copied is kept"
@@ -4082,7 +4099,7 @@ static void say_went_away(const char *label, const bd_backup_stats *bs, int64_t 
 static int backup_gone(bd_catalog *cat, int64_t id, const bd_backup_stats *bs, int64_t to_copy)
 {
     fail_kind("drive_gone");
-    say_went_away(label_of(cat, id), bs, to_copy, 0);
+    say_went_away(cat, id, bs, to_copy, 0);
     set_cat(NULL);
     if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save database");
     forget_cut(cat);
@@ -4507,7 +4524,7 @@ static int open_damaged(void)
 
 /* The roots a backup leaves out, and why: roots shows them as missing,
  * also in a session that did not scan them. */
-typedef struct { int n; int64_t id[256]; bd_root_out_why why[256]; } left_roots;
+typedef struct { int n; int64_t id[256]; bd_root_out_why why[256]; char replaced[256]; } left_roots;
 static left_roots g_left;
 
 static int collect_left(void *ctx, const bd_root_left_out *r)
@@ -4515,6 +4532,7 @@ static int collect_left(void *ctx, const bd_root_left_out *r)
     left_roots *l = ctx;
     if (l->n < 256) {
         l->id[l->n] = r->source_id;
+        l->replaced[l->n] = r->why == BD_ROOT_HELD && bd_root_replaced(r->files_gone, r->files_new);
         l->why[l->n++] = r->why;
     }
     return 0;
@@ -4540,6 +4558,14 @@ static int stopped_root_line(void *ctx, const bd_source_info *s)
     return 0;
 }
 
+/* Held with other files in the place of its own: what ransomware leaves. */
+static int left_replaced(int64_t source_id)
+{
+    for (int i = 0; i < g_left.n; i++)
+        if (g_left.id[i] == source_id) return g_left.replaced[i];
+    return 0;
+}
+
 /* status: the roots a backup leaves out that are a problem to look at
  * (not those waiting for a disk that is unplugged): g_left (U205). */
 static int status_left_out(void *ctx, const bd_source_info *s)
@@ -4557,6 +4583,9 @@ static int status_left_out(void *ctx, const bd_source_info *s)
         printf("backup root %s (%s) cannot be found: it is left out of backups. Plug in its drive, or say where\n"
                "it is now:  brodalf-cli root-move %s %s <its folder now>\n",
                s->name, s->path, db, sh_word(s->name));
+    else if (left_replaced(s->source_id))
+        printf("backup root %s (%s) is left out of backups: its files are gone, with others in their place, as\n"
+               "ransomware that renames files leaves it (need says how to restore it)\n", s->name, s->path);
     else
         printf("backup root %s (%s) is left out of backups: %s (roots says more)\n", s->name, s->path,
                bd_root_out_text(why));
@@ -4590,6 +4619,7 @@ static int print_source(void *ctx, const bd_source_info *s)
         if (!s->active && s->stopped_ms) j_int("stopped_ms", s->stopped_ms);
         j_bool("missing", missing);
         if (why) j_str("left_out", bd_root_out_text(why));
+        if (left_replaced(s->source_id)) j_bool("may_be_ransomware", 1);
         j_bool("wait_for_disk", s->wait_for_disk);
         if (why == BD_ROOT_NOT_FOUND && s->wait_for_disk) j_bool("disk_there", 1);
         if (there) j_str("files_found_in", there);
@@ -4603,6 +4633,8 @@ static int print_source(void *ctx, const bd_source_info *s)
     if (s->last_scan_ms) format_day(s->last_scan_ms, when, sizeof(when));
     const char *tag = !missing                   ? ""
                       /* Also an empty folder (critique 0.25.0, 39). */
+                      : left_replaced(s->source_id)
+                          ? "  [its files are gone, with others in their place: ransomware? left out of backups]"
                       : why == BD_ROOT_HELD        ? "  [its folder lacks most or all of its files: left out of backups]"
                       : why == BD_ROOT_WAITING     ? "  [waits for its disk: left out of backups]"
                       : why == BD_ROOT_NOT_SCANNED ? "  [found again: scan it before it is backed up]"
@@ -6216,6 +6248,17 @@ static void print_scan_age(int64_t last_scan_ms, int up_to_date, int64_t left_ou
                (long long)hours);
 }
 
+/* The counts of what has its copies are as the last scan found the files:
+ * said with them once that is a while ago, as before a backup. */
+static void say_scan_old(bd_catalog *cat)
+{
+    int64_t ms = bd_oldest_scan_ms(cat), hours = ms > 0 ? ((int64_t)time(NULL) * 1000 - ms) / 3600000 : 0;
+    if (hours < SCAN_OLD_HOURS) return;
+    char when[32];
+    format_day(ms, when, sizeof(when));
+    printf("this is as of the scan of %s, %lld hours ago: files changed since are not counted (scan first)\n", when, (long long)hours);
+}
+
 /* The backup roots a backup leaves out, and why. */
 static int print_left_out(void *ctx, const bd_root_left_out *r)
 {
@@ -6225,7 +6268,11 @@ static int print_left_out(void *ctx, const bd_root_left_out *r)
         j_str("root", r->name);
         j_str("path", r->path);
         j_str("why", bd_root_out_text(r->why));
-        if (r->why == BD_ROOT_HELD) j_int("files_gone", r->files_gone);
+        if (r->why == BD_ROOT_HELD) {
+            j_int("files_gone", r->files_gone);
+            j_int("files_unknown", r->files_new);
+            j_bool("may_be_ransomware", bd_root_replaced(r->files_gone, r->files_new));
+        }
         if (r->why == BD_ROOT_SKIP_AWAY) j_int("skip_lines_away", r->lines_away);
         J_END();
         return 0;
@@ -6332,6 +6379,7 @@ static void mass_change_hint(int64_t changed, int64_t deleted)
            "hold their earlier versions) with\n"
            "  brodalf-cli restore %s <folder to restore to> --changed\n",
            CATT("<database>"));
+    if (g_cat) say_held_not_in((bd_catalog *)g_cat);
     int64_t before = 0;
     if (g_cat && bd_list_gone_before((bd_catalog *)g_cat, 0, NULL, NULL, &before) == BD_OK && before)
         printf("It also puts back %s deleted from %s earlier, before backups that went through\n"
@@ -7450,6 +7498,19 @@ static int print_held_root(void *ctx, const bd_root_left_out *r)
                "until it is scanned:  brodalf-cli scan %s\n",
                r->name, r->path, db);
     if (r->why != BD_ROOT_HELD) return 0;
+    if (bd_root_replaced(r->files_gone, r->files_new)) {
+        /* What ransomware that renames looks like: restoring first. */
+        printf("backup root %s (%s): %lld of its files are gone from the folder there, and %lld files the\n"
+               "catalog does not know are there instead. That can mean ransomware encrypted your files and renamed them.\n"
+               "It is left out of backups, and its copies are as they were. If you did not do this, do not trust the\n"
+               "files there: restore this backup root from a drive into another folder:\n"
+               "  brodalf-cli restore %s <folder to restore to> --root %s\n"
+               "If they really were deleted:  brodalf-cli scan %s --gone %s\n"
+               "If it is somewhere else now:  brodalf-cli root-move %s %s <its folder now>\n",
+               r->name, r->path, (long long)r->files_gone, (long long)r->files_new, db, sh_word(r->name), db, sh_word(r->name), db,
+               sh_word(r->name));
+        return 0;
+    }
     printf("backup root %s (%s) is left out of backups: the last scan did not find %lld of its files in the folder\n"
            "there, so nothing in it is backed up, new files included. If they really were deleted:\n"
            "  brodalf-cli scan %s --gone %s\n"
@@ -7465,6 +7526,29 @@ static const char *few_of(int64_t kept, int64_t few, int64_t copies, char *buf, 
     if (kept == 1) snprintf(buf, cap, "with %s%lld %s", few ? "fewer than " : "at least ", (long long)copies, copies == 1 ? "copy" : "copies");
     else snprintf(buf, cap, "%lld of them with fewer than %lld %s", (long long)few, (long long)copies, copies == 1 ? "copy" : "copies");
     return buf;
+}
+
+/* A mass change counts, lists and undoes only files the scans saw changed
+ * or deleted: a root whose files all went at once is held instead, and none
+ * of them is among those (bd_root_replaced). Each is named, before and after
+ * restore --changed. */
+static int held_not_in_cb(void *ctx, const bd_root_left_out *r)
+{
+    int *n = ctx;
+    if (r->why != BD_ROOT_HELD || !bd_root_replaced(r->files_gone, r->files_new)) return 0;
+    ++*n;
+    fprintf(msg_out(), "not among them: backup root %s (%s): all or most of its files are gone too, with other files in their\n"
+                       "place, and restore --changed brings none of its %s back. Restore it on its own:\n"
+                       "  brodalf-cli restore %s <folder to restore to> --root %s\n",
+            r->name, r->path, count_of(r->files_gone, "file", "files"), sh_word(g_cat_path ? g_cat_path : "<database>"), sh_word(r->name));
+    return 0;
+}
+
+static int say_held_not_in(bd_catalog *cat)
+{
+    int n = 0;
+    bd_list_roots_left_out(cat, 0, held_not_in_cb, &n, NULL);
+    return n;
 }
 
 /* All of it, for a view that says none of it itself. */
@@ -7546,6 +7630,7 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all, int n_w
         j_int("target_places", t.places);
         j_int("files_total", st.files_total);
         j_int("files_at_risk", st.files_at_risk);
+        j_int("oldest_scan_ms", bd_oldest_scan_ms(cat));
         j_int("files_no_copy", st.files_no_copy);
         j_int("files_uncounted_only", st.files_uncounted_only);
         j_int("bytes_at_risk", st.bytes_at_risk);
@@ -7591,6 +7676,7 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all, int n_w
     if (st.files_uncounted_only)
         printf(", %lld with copies only on drives that do not count (drives says why)", (long long)st.files_uncounted_only);
     putchar('\n');
+    say_scan_old(cat);
     /* What those wait for is the passphrase, not a drive (critique 0.21.0, 12). */
     if (st.files_need_passphrase) say_key_env();
     if (st.files_need_passphrase)
@@ -11014,16 +11100,15 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
              * Exit 2 when one of them was backed up, 4 when all went away. */
             if (save_catalog(cat) != BD_OK) return die_save(cat, BACKUP_NOT_SAVED);
             int stayed = 0;
-            for (int i = 0; i < n; i++) stayed += !went_away(label_of(cat, ids[i]));
-            if (!g_n_gone) stayed = 0; /* which one is not known: as if all went */
+            for (int i = 0; i < n; i++) stayed += bs[i].went == BD_DRIVE_THERE;
             if (g_json && stayed) J_ARR(NULL);
             for (int i = 0; i < n; i++)
-                if (!went_away(label_of(cat, ids[i])) && (stayed || !g_json)) print_backup_result(cat, label_of(cat, ids[i]), ids[i], &bs[i]);
+                if (bs[i].went == BD_DRIVE_THERE) print_backup_result(cat, label_of(cat, ids[i]), ids[i], &bs[i]);
             for (int i = 0; i < n; i++)
-                if (went_away(label_of(cat, ids[i]))) {
+                if (bs[i].went != BD_DRIVE_THERE) {
                     /* "went on" only when it went with files still to copy
                      * (critique 0.23.0, U78). */
-                    say_went_away(label_of(cat, ids[i]), &bs[i], pv[i].files_to_copy,
+                    say_went_away(cat, ids[i], &bs[i], pv[i].files_to_copy,
                                   stayed && bs[i].files_copied < pv[i].files_to_copy);
                     if (g_json && stayed) {
                         J_OBJ(NULL);
@@ -11038,7 +11123,6 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
                 left_out_json();
                 J_END_ARR();
             }
-            if (!g_n_gone) return drive_gone(cat);
             if (stayed) {
                 *problems = 1;
                 return -1;
@@ -11083,7 +11167,7 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
         }
         if (s == BD_ERR_DRIVE_GONE) {
             /* That drive only: the next ones are still backed up. */
-            say_went_away(label_of(cat, ids[i]), &bs[i], pv[i].files_to_copy, i < n - 1);
+            say_went_away(cat, ids[i], &bs[i], pv[i].files_to_copy, i < n - 1);
             gone++;
             if (g_json) {
                 J_OBJ(NULL);
@@ -12809,7 +12893,8 @@ static int run(int argc, char **argv)
                             "  brodalf-cli check <database> \"%s\"\n"),
                        was.label, now.uncounted ? "is no longer marked lost" : "counts again",
                        ms.last_check_ms > 0 ? "They were last checked " : "They were never checked",
-                       ms.last_check_ms > 0 ? when : "", ms.last_check_ms > 0 ? "." : " since they were written.", was.label);
+                       ms.last_check_ms > 0 ? when : "",
+                       ms.last_check_ms > 0 ? (ms.copies_never_read ? ", but some never were." : ".") : " since they were written.", was.label);
                 if (now.uncounted == 1)
                     printf("Its copies still do not count: it is on the same disk as your files (drives says why).\n");
                 else if (now.uncounted == 2)
@@ -14497,6 +14582,7 @@ static int run(int argc, char **argv)
         g_rs_source = one ? 0 : source_id;
         g_rs_rel = one ? NULL : rel;
         g_rs_before = ro.before_ms;
+        if (ro.changed_only) say_held_not_in(cat); /* and again at the end, with the result */
         bd_status s = one ? bd_restore_version_ex(cat, version_id, dest, &ro, &rs, log_line, NULL)
                           : bd_restore_ex(cat, source_id, rel, dest, &ro, &rs, log_line, NULL);
         /* Some files wait for the passphrase after all (one version, or
@@ -14550,6 +14636,7 @@ static int run(int argc, char **argv)
                       !rs.files_failed && !rs.files_need_passphrase && !rs.files_conflict && !rs.files_cannot_write && !rs.files_link;
         if (nothing) g_rs_nothing = nothing_why(cat, source_id, rel, &ro, g_before_text);
         print_restore_stats(cat, &rs);
+        if (ro.changed_only && say_held_not_in(cat)) problems = 1; /* said before it ran too */
         if (nothing && !g_json) {
             printf("nothing to restore: %s\n", nothing_why(cat, source_id, rel, &ro, g_before_text));
         }
@@ -14735,6 +14822,7 @@ static int run(int argc, char **argv)
             if (mass && mass_on[0]) j_str("mass_change_drive", mass_on);
             j_int("files_total", rs.files_total);
             j_int("files_at_risk", rs.files_at_risk);
+            j_int("oldest_scan_ms", bd_oldest_scan_ms(cat));
             j_int("bytes_at_risk", rs.bytes_at_risk);
             j_int("roots_not_scanned", rs.roots_not_scanned);
             j_int("files_need_passphrase", rs.files_need_passphrase);
@@ -14770,6 +14858,7 @@ static int run(int argc, char **argv)
                 printf("%lld of %s (%s) %s fewer than %s in %s\n", (long long)rs.files_at_risk,
                        count_of(rs.files_total, "file", "files"), size, rs.files_at_risk == 1 ? "has" : "have",
                        count_of(t.copies, "copy", "copies"), count_of(t.places, "place", "places"));
+            say_scan_old(cat);
             /* g_left is empty here: only the stopped roots (U148). */
             bd_list_source_rows(cat, status_left_out, NULL);
             say_not_scanned(cat, rs.roots_not_scanned, stdout);

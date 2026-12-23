@@ -934,8 +934,8 @@ plugged in, and in red above the tabs; `need`, `status`, `drives` and
 1. Unplug the drive at once, and plug in none of your other backup drives
    until the PC is clean: what encrypted this one may still be running. The
    window's button does it; until you say **This PC is clean...** there, it
-   starts no backup, check or restore. It is the same when a folder on the
-   PC was hit.
+   starts no backup, check or restore, and brings in nothing from a drive.
+   It is the same when a folder on the PC was hit.
 2. Once the PC is clean, plug the drive in and check every copy on it
    (**Check every copy**; `check family.brodalf E:\`). The copies that are
    whole count again, and the next backup writes the others again, beside

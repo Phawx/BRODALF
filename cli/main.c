@@ -8826,7 +8826,7 @@ static int take_in(bd_catalog *cat, const char *target)
         return -1;
     }
     if (!n) {
-        puts("this database knows all that it knows: nothing to bring in");
+        puts("this database knows all that the copy knows: nothing to bring in");
         return -1;
     }
     printf("brought in: %s with %s and %s on the drives. No file on this PC or on a drive was changed\n", count_of(all.jobs, "backup", "backups"), count_of(all.versions, "version", "versions"),

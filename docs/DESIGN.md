@@ -899,7 +899,8 @@ a moment and the rows go into it (`bd_catalog_close_keeping`). Only when
 something was found that bears on what counts, only into the very state that
 was read (its save id), and without waiting for another BRODALF: when it
 cannot be written, the command says that what it found is not kept and that
-the drive needs a check. So a damaged copy, a drive found wiped or one
+the drive needs a check. Nothing goes into a database that was met damaged:
+the command says so and ends with 1. So a damaged copy, a drive found wiped or one
 plugged in with its clone counts for no later command either.
 
 The newest copy of the catalog on the drive is looked at with them: gone, or
@@ -926,9 +927,10 @@ quick look at the start of a check (`replaced_since`), and when a scan finds
 a root replaced or more of its files gone. It stays, over restarts, until the
 person says that the PC is clean (`bd_ransom_clean`); a new finding raises it
 again. While it stands the window starts no backup, check, restore,
-compression or drive test: each asks for the clean PC first (`clean_first`,
-and `enqueue` as the last gate), and a drive plugged in is asked to be
-unplugged again. The command line tells the same order in its warnings and
+compression or drive test, takes in nothing a drive's copy of the database
+knows and brings no file up to date: each asks for the clean PC first
+(`clean_first`, and `enqueue` as the last gate), and a drive plugged in is
+asked to be unplugged again. The command line tells the same order in its warnings and
 starts what it is told to.
 
 A mass change may be the person's own work, so it does not close that gate:

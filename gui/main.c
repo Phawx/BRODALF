@@ -11087,6 +11087,7 @@ typedef struct figures {
     bd_target target;                  /* the copies and places wanted */
     int n_roots, n_missing;            /* backup roots in use; those the last scan could not find */
     int n_waiting;                     /* of those, roots waiting for their disk (not in missing_id) */
+    int64_t skip_id;                   /* the first root pointed at a folder that does not hold its files (0: none) */
     int64_t missing_id[4];
     int64_t missing_gone[4];           /* the folder is there, but this many of its files are not */
     int64_t missing_new[4];            /* and this many the database does not know are (bd_root_replaced) */
@@ -11188,6 +11189,13 @@ static int fig_folder_cb(void *ctx, const bd_folder_unread *d)
     fig_folders *c = ctx;
     if (c->n < 3) fig_name_add(c->f->folder_names, COUNT_OF(c->f->folder_names), c->n, d->source_name, d->rel_path);
     return ++c->n >= 3;
+}
+
+static int fig_skip_cb(void *ctx, const bd_root_left_out *r)
+{
+    figures *f = ctx;
+    if (r->why == BD_ROOT_SKIP_AWAY && !f->skip_id) f->skip_id = r->source_id;
+    return f->skip_id != 0;
 }
 
 static int fig_away_cb(void *ctx, const bd_root_left_out *r, int64_t files, int64_t bytes)
@@ -11418,6 +11426,7 @@ static figures *read_figures(int64_t next_media, int next_rows)
     f->has_risk = bd_safety_get(g_cat, 0, &safety) == BD_OK;
     f->risk = safety.risk;
     f->us = safety.unseen;
+    if (f->us.roots_held) bd_list_roots_left_out(g_cat, 0, fig_skip_cb, f, NULL);
     f->not_read = f->us.files_unreadable + f->us.files_not_yet + f->us.files_cloud;
     if (f->us.files_unreadable) bd_files_unread(g_cat, fig_unread_cb, f);
     if (f->us.folders) {
@@ -31424,16 +31433,16 @@ static void next_root(const figures *f, int64_t id, wchar_t btn[200])
 {
     for (int i = 0; id && i < f->n_missing && i < 4; i++) {
         if (f->missing_id[i] != id) continue;
-        if (f->away_roots > 1) swprintf(btn, 200, T(L"Where is %.60ls now?..."), f->missing_name[i]); /* one of several: which */
+        if (f->away_roots > 1 || f->n_missing > 1) swprintf(btn, 200, T(L"Where is %.60ls now?..."), f->missing_name[i]); /* one of several: which */
         else swprintf(btn, 200, L"%ls", f->missing_gone[i] > 0 ? T(L"Restore it or say where it is...") : T(L"Where is it now?..."));
         g_next_kind = NEXT_ROOT;
         g_next_id = id;
         return;
     }
-    if (id && id == f->away_id) {
+    if (id && (id == f->away_id || id == f->skip_id)) {
         /* Waiting for its disk, or pointed at the wrong folder: a scan
          * changes nothing until that is put right. */
-        if (f->away_roots > 1) swprintf(btn, 200, T(L"Where is %.60ls now?..."), f->away_name);
+        if (f->away_roots > 1 && id == f->away_id) swprintf(btn, 200, T(L"Where is %.60ls now?..."), f->away_name);
         else swprintf(btn, 200, L"%ls", T(L"Where is it now?..."));
         g_next_kind = NEXT_ROOT;
         g_next_id = id;
@@ -31934,7 +31943,7 @@ static void header_refresh(void)
         swprintf(g_verdict_sub, 600, L"%ls",
                  TN(out, L"Its folder was not found as it was at the last scan, so new and changed files in it are not backed up. Every file known so far has its copies.",
                     L"Their folders were not found as they were at the last scan, so new and changed files in them are not backed up. Every file known so far has its copies."));
-        next_root(f, f->n_missing ? f->missing_id[0] : 0, btn);
+        next_root(f, f->n_missing ? f->missing_id[0] : f->skip_id, btn);
     } else if (f->risk.files_at_risk == 0 && doubt_name[0]) {
         /* Not green: two of the places may be one disk (fix check 0.26.0, 4). */
         said = ALSO_DOUBT;

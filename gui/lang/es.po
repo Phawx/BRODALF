@@ -17314,13 +17314,3 @@ msgstr "Ocultar también los nombres de los archivos y carpetas de allí"
 
 msgid "Add it"
 msgstr "Añadir"
-
-#~ msgid ""
-#~ "If you made these changes, back them up. If you did not, do not trust them as they are: restore all of them as they were, or the drive's copy of one."
-#~ msgstr ""
-#~ "Si hiciste tú estos cambios, haz la copia. Si no, no te fíes de ellos tal como están: restaura todos como estaban, o la copia de la unidad de uno."
-
-#~ msgid ""
-#~ "If you did not make these changes, do not trust them as they are: restore all of them as they were, or the drive's copy of one."
-#~ msgstr ""
-#~ "Si no hiciste tú estos cambios, no te fíes de ellos tal como están: restaura todos como estaban, o la copia de la unidad de uno."

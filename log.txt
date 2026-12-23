@@ -1,0 +1,885 @@
+
+===== STEP a_start [13s]
+windows: [('BRODALF', 'BrodalfMain')]
+ press '&New database...' in 'BRODALF'
+ press 'Add a folder...' in 'New database: what to back up'
+ typed C:\Users\runneradmin\Documents and pressed Choose this folder
+ press 'Add a folder...' in 'New database: what to back up'
+ typed C:\Users\runneradmin\Pictures and pressed Choose this folder
+ typed C:\Users\runneradmin\Pictures and pressed Choose this folder
+--- [30s] 01-newdb
+shot 01-newdb
+ DIALOG [#32770] 'New database: what to back up'
+  Static: 'Choose the folders to back up: these are your backup roots. BRODALF keeps track of every file and folder inside each one. You can add more later. Next you choose where to keep the database file.'
+  Button: 'Add a folder...'
+  Button(grey): 'Remove'
+  Button: 'Next...'
+  Button: 'Cancel'
+  uia Text: 'Choose the folders to back up: these are your backup roots. BRODALF keeps track of every file and folder inside each one. You can add more later. Next you choose where to keep the database file.'
+  uia ListItem: 'C:\\Users\\runneradmin\\Documents'
+  uia ListItem: 'C:\\Users\\runneradmin\\Pictures'
+ press 'Next...' in 'New database: what to back up'
+ typed C:\Users\runneradmin\Documents\My backups.brodalf and pressed Save
+--- [35s] 02-after-save
+shot 02-after-save
+ DIALOG [#32770] 'BRODALF'
+  Button: 'OK'
+  uia Text: "This database is inside the backup root C:\\Users\\runneradmin\\Documents. BRODALF leaves it out of that root's backups: every backup puts a copy of it on the drive instead."
+ press 'OK' in 'BRODALF'
+ flow done in 4.8s, 1 dialogs
+--- [39s] 03-scanned
+shot 03-scanned
+ MAIN 'My backups.brodalf - BRODALF'
+  Button: '&Back up...'
+  Button: 'Files at ris&k (205)...'
+  Button: 'Set up a drive...'
+  Button: 'Add backup root...'
+  Edit: 'C:\\Users\\runneradmin\\Documents'
+  Static: '5 items'
+  Button: 'Hide the log'
+  Button: 'Close'
+  Edit: "8:35:26 PM   New database. Scanning your backup roots for the first time. Nothing is backed up until you press Back up.\r\n8:35:26 PM   This database is inside the backup root C:\\Users\\runneradmin\\Documents. BRODALF leaves it out of that root's backups: every backup puts a copy of it on the drive instead.\r\n8:35:28 PM   No backup drive is plugged in.\r\n8:35:28 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n8:35:28 PM   Skipped a link: My Music\r\n8:35:28 PM   Skipped a link: My Pictures\r\n8:35:28 PM   Skipped a link: My Videos\r\n8:35:28 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n8:35:28 PM   Scan done: 205 files. Since the last scan: 205 new, 0 changed, 0 moved or renamed, 0 deleted; 804 MB read. 2 files were left out by the skip lists.\r\n"
+  msctls_statusbar32: 'Database: My backups.brodalf'
+  uia TreeItem: 'Documents'
+  uia TreeItem: 'Pictures'
+  uia ListItem: 'Taxes'
+  uia ListItem: 'Visual Studio 18'
+  uia ListItem: 'Work'
+  uia ListItem: 'letter to Anna.docx'
+  uia ListItem: 'Übersicht größer.xlsx'
+  uia ListItem: 'Documents'
+  uia ListItem: 'State'
+  uia ListItem: 'Files'
+  uia ListItem: 'Backed up'
+  uia ListItem: 'Database'
+
+===== STEP b_small [40s]
+--- [46s] 04-small
+shot 04-small
+ DIALOG [#32770] 'BRODALF'
+  Button: 'Set it up as a backup drive'
+  Button: 'Not now'
+  Button: 'Never ask about this drive'
+  uia Text: 'Use this drive for backups?'
+  uia Text: 'Small (Z:\\) holds 1.1 GB, of which 160 KB is used. BRODALF does not know it as one of your backup drives.'
+ press 'Set it up as a backup drive' in 'BRODALF'
+--- [48s] 05-small
+shot 05-small
+ DIALOG [#32770] 'Name this drive'
+  Static: 'Give the drive a name you will recognise on its label, like "Blue WD 4TB".'
+  Edit: 'Small'
+  Button: 'Encrypt the files on this drive (needs a passphrase)'
+  Button(grey): 'Also hide the names of the files and folders on it'
+  Static: 'Neither choice can be changed later for this drive.'
+  Button: 'Set up drive'
+  Button: 'Cancel'
+  uia Text: 'Give the drive a name you will recognise on its label, like "Blue WD 4TB".'
+  uia Edit: 'Give the drive a name you will recognise on its label, like "Blue WD 4TB".'
+  uia CheckBox: 'Encrypt the files on this drive (needs a passphrase)'
+  uia CheckBox: 'Also hide the names of the files and folders on it'
+  uia Text: 'Neither choice can be changed later for this drive.'
+ press 'Set up drive' in 'Name this drive'
+--- [51s] 06-small
+shot 06-small
+ DIALOG [#32770] 'BRODALF'
+  Button: 'Back up now'
+  Button: 'Test it first'
+  Button: 'Cancel'
+  uia Text: 'Back up to Small (Z:\\) now, or test it first?'
+  uia Text: 'Some drives say they are bigger than they are and lose what goes past their real size. The test fills the 1.1 GB free on the drive, less what BRODALF keeps free there, and reads it back, which takes hours on a big drive.'
+ press 'Back up now' in 'BRODALF'
+--- [56s] 07-small
+shot 07-small
+ DIALOG [#32770] 'BRODALF'
+  Button: 'OK'
+  uia Text: 'Small has no room for 5 files (286 MB). 5 files still short of the copies you want wait for another drive.\n\nPlug in another backup drive (or set up a new one with Back up... > Another drive or folder) and back up to it. Each drive gets whatever it is missing.'
+ press 'OK' in 'BRODALF'
+ flow done in 15.3s, 4 dialogs
+--- [61s] 08-small-done
+shot 08-small-done
+ MAIN 'My backups.brodalf - BRODALF'
+  Button: '&Back up...'
+  Button: 'Files at ris&k (205)...'
+  Button: 'Keep less free...'
+  BrodalfWarnings: '-\tshort:1\n'
+  Button: '1 warning: show it'
+  Button: 'Add backup root...'
+  Edit: 'C:\\Users\\runneradmin\\Documents'
+  Static: '5 items'
+  Button: 'Show what went wrong'
+  Button: 'Check what was just &written'
+  Button: 'Hide the log'
+  Button: 'Close'
+  Edit: "8:35:26 PM   New database. Scanning your backup roots for the first time. Nothing is backed up until you press Back up.\r\n8:35:26 PM   This database is inside the backup root C:\\Users\\runneradmin\\Documents. BRODALF leaves it out of that root's backups: every backup puts a copy of it on the drive instead.\r\n8:35:28 PM   No backup drive is plugged in.\r\n8:35:28 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n8:35:28 PM   Skipped a link: My Music\r\n8:35:28 PM   Skipped a link: My Pictures\r\n8:35:28 PM   Skipped a link: My Videos\r\n8:35:28 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n8:35:28 PM   Scan done: 205 files. Since the last scan: 205 new, 0 changed, 0 moved or renamed, 0 deleted; 804 MB read. 2 files were left out by the skip lists.\r\n8:35:35 PM   No backup drive is plugged in.  (×2)\r\n8:35:37 PM   1 disk that is not a backup drive yet is plugged in.\r\n8:35:48 PM   Small has no room for some of the files.\r\n8:35:49 PM   5 files did not fit and still lack the copies you want: they wait for another drive.\r\n8:35:49 PM   Backup finished: 5 files did not fit and still lack the copies you want. Backup to Small done: 200 files copied (518 MB), 0 already there, 0 failed. Small has no room for 5 files (286 MB), which wait for another drive.\r\n"
+  msctls_statusbar32: 'Database: My backups.brodalf'
+  uia Pane: '-\tshort:1\n'
+  uia TreeItem: 'Documents'
+  uia TreeItem: 'Pictures'
+  uia ListItem: 'Taxes'
+  uia ListItem: 'Visual Studio 18'
+  uia ListItem: 'Work'
+  uia ListItem: 'letter to Anna.docx'
+  uia ListItem: 'Übersicht größer.xlsx'
+  uia ListItem: 'Documents'
+  uia ListItem: 'State'
+  uia ListItem: 'Files'
+  uia ListItem: 'Backed up'
+  uia ListItem: 'Database'
+  uia ListItem: 'Copies on'
+  uia ListItem: 'Plugged in'
+  TRUTH Small: 200 of 205 source files have their bytes on it; missing: ['clip 5.mp4', 'clip 6.mp4', 'clip 7.mp4', 'clip 8.mp4', 'clip 9.mp4']
+  TRUTH files on all these drives: 200 of 205
+--- [66s] 09-small-next
+shot 09-small-next
+ MAIN 'My backups.brodalf - BRODALF'
+  Button: '&Back up...'
+  Button: 'Files at ris&k (205)...'
+  Button: 'Keep less free...'
+  BrodalfWarnings: '-\tshort:1\n'
+  Button: '1 warning: show it'
+  Static: 'What the next backup copies to:'
+  Edit: '205 of your 205 files (804 MB) do not have the 2 copies in 2 places you want yet, and 5 of them have no copy anywhere.\r\nEach Copy column is one full copy: ✓ means the file is in it, – that it is not.'
+  Button: 'Back up...'
+  Button(grey): 'Changed since its last backup...'
+  Button: 'Files at risk...'
+  Button: 'Refresh'
+  Button: 'Show what went wrong'
+  Button: 'Check what was just &written'
+  Button: 'Hide the log'
+  Button: 'Close'
+  Edit: "8:35:26 PM   New database. Scanning your backup roots for the first time. Nothing is backed up until you press Back up.\r\n8:35:26 PM   This database is inside the backup root C:\\Users\\runneradmin\\Documents. BRODALF leaves it out of that root's backups: every backup puts a copy of it on the drive instead.\r\n8:35:28 PM   No backup drive is plugged in.\r\n8:35:28 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n8:35:28 PM   Skipped a link: My Music\r\n8:35:28 PM   Skipped a link: My Pictures\r\n8:35:28 PM   Skipped a link: My Videos\r\n8:35:28 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n8:35:28 PM   Scan done: 205 files. Since the last scan: 205 new, 0 changed, 0 moved or renamed, 0 deleted; 804 MB read. 2 files were left out by the skip lists.\r\n8:35:35 PM   No backup drive is plugged in.  (×2)\r\n8:35:37 PM   1 disk that is not a backup drive yet is plugged in.\r\n8:35:48 PM   Small has no room for some of the files.\r\n8:35:49 PM   5 files did not fit and still lack the copies you want: they wait for another drive.\r\n8:35:49 PM   Backup finished: 5 files did not fit and still lack the copies you want. Backup to Small done: 200 files copied (518 MB), 0 already there, 0 failed. Small has no room for 5 files (286 MB), which wait for another drive.\r\n"
+  msctls_statusbar32: 'Database: My backups.brodalf'
+  uia Pane: '-\tshort:1\n'
+  uia ListItem: 'Documents\\letter to Anna.docx'
+  uia ListItem: 'Documents\\Taxes\\tax 00.pdf'
+  uia ListItem: 'Documents\\Taxes\\tax 01.pdf'
+  uia ListItem: 'Documents\\Taxes\\tax 02.pdf'
+  uia ListItem: 'Documents\\Taxes\\tax 03.pdf'
+  uia ListItem: 'Documents\\Taxes\\tax 04.pdf'
+  uia ListItem: 'Documents\\Taxes\\tax 05.pdf'
+  uia ListItem: 'Documents\\Taxes\\tax 06.pdf'
+  uia ListItem: 'Documents\\Taxes\\tax 07.pdf'
+  uia ListItem: 'Documents\\Taxes\\tax 08.pdf'
+
+===== STEP c_big [69s]
+--- [75s] 10-small-gone
+shot 10-small-gone
+ MAIN 'My backups.brodalf - BRODALF'
+  Button: '&Back up...'
+  Button: 'Files at ris&k (205)...'
+  Button: 'Set up another drive...'
+  Button: 'Change...'
+  Button: 'Add another drive...'
+  Button: 'Add backup root...'
+  Edit: 'C:\\Users\\runneradmin\\Documents'
+  Static: '5 items'
+  Button: 'Show what went wrong'
+  Button: 'Hide the log'
+  Button: 'Close'
+  Edit: "8:35:26 PM   New database. Scanning your backup roots for the first time. Nothing is backed up until you press Back up.\r\n8:35:26 PM   This database is inside the backup root C:\\Users\\runneradmin\\Documents. BRODALF leaves it out of that root's backups: every backup puts a copy of it on the drive instead.\r\n8:35:28 PM   No backup drive is plugged in.\r\n8:35:28 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n8:35:28 PM   Skipped a link: My Music\r\n8:35:28 PM   Skipped a link: My Pictures\r\n8:35:28 PM   Skipped a link: My Videos\r\n8:35:28 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n8:35:28 PM   Scan done: 205 files. Since the last scan: 205 new, 0 changed, 0 moved or renamed, 0 deleted; 804 MB read. 2 files were left out by the skip lists.\r\n8:35:35 PM   No backup drive is plugged in.  (×2)\r\n8:35:37 PM   1 disk that is not a backup drive yet is plugged in.\r\n8:35:48 PM   Small has no room for some of the files.\r\n8:35:49 PM   5 files did not fit and still lack the copies you want: they wait for another drive.\r\n8:35:49 PM   Backup finished: 5 files did not fit and still lack the copies you want. Backup to Small done: 200 files copied (518 MB), 0 already there, 0 failed. Small has no room for 5 files (286 MB), which wait for another drive.\r\n8:36:04 PM   No backup drive is plugged in.\r\n"
+  msctls_statusbar32: 'Database: My backups.brodalf'
+  uia TreeItem: 'Documents'
+  uia TreeItem: 'Pictures'
+  uia ListItem: 'Taxes'
+  uia ListItem: 'Visual Studio 18'
+  uia ListItem: 'Work'
+  uia ListItem: 'letter to Anna.docx'
+  uia ListItem: 'Übersicht größer.xlsx'
+  uia ListItem: 'Documents'
+  uia ListItem: 'State'
+  uia ListItem: 'Files'
+  uia ListItem: 'Backed up'
+  uia ListItem: 'Database'
+  uia ListItem: 'Copies on'
+  uia ListItem: 'Plugged in'
+--- [83s] 11-large
+shot 11-large
+ DIALOG [#32770] 'BRODALF'
+  Button: 'Set it up as a backup drive'
+  Button: 'Not now'
+  Button: 'Never ask about this drive'
+  uia Text: 'Use this drive for backups?'
+  uia Text: 'Large (Y:\\) holds 2.9 GB, of which 17 MB is used. BRODALF does not know it as one of your backup drives.'
+ press 'Set it up as a backup drive' in 'BRODALF'
+--- [85s] 12-large
+shot 12-large
+ DIALOG [#32770] 'Name this drive'
+  Static: 'Give the drive a name you will recognise on its label, like "Blue WD 4TB".'
+  Edit: 'Large'
+  Button: 'Encrypt the files on this drive (needs a passphrase)'
+  Button(grey): 'Also hide the names of the files and folders on it'
+  Static: 'Neither choice can be changed later for this drive.'
+  Button: 'Set up drive'
+  Button: 'Cancel'
+  uia Text: 'Give the drive a name you will recognise on its label, like "Blue WD 4TB".'
+  uia Edit: 'Give the drive a name you will recognise on its label, like "Blue WD 4TB".'
+  uia CheckBox: 'Encrypt the files on this drive (needs a passphrase)'
+  uia CheckBox: 'Also hide the names of the files and folders on it'
+  uia Text: 'Neither choice can be changed later for this drive.'
+ press 'Set up drive' in 'Name this drive'
+--- [87s] 13-large
+shot 13-large
+ DIALOG [#32770] 'BRODALF'
+  Button: 'Back up now'
+  Button: 'Test it first'
+  Button: 'Cancel'
+  uia Text: 'Back up to Large (Y:\\) now, or test it first?'
+  uia Text: 'Some drives say they are bigger than they are and lose what goes past their real size. The test fills the 2.9 GB free on the drive, less what BRODALF keeps free there, and reads it back, which takes hours on a big drive.'
+ press 'Back up now' in 'BRODALF'
+ flow done in 14.5s, 3 dialogs
+--- [97s] 14-large-done
+shot 14-large-done
+ MAIN 'My backups.brodalf - BRODALF'
+  Button: '&Back up...'
+  Button: 'Files at ris&k (5)...'
+  Button: 'Set up another drive...'
+  Button: 'Change...'
+  Button: 'Add another drive...'
+  Button: 'Add backup root...'
+  Edit: 'C:\\Users\\runneradmin\\Documents'
+  Static: '5 items'
+  Button: 'Check what was just &written'
+  Button: 'Hide the log'
+  Button: 'Close'
+  Edit: "8:35:26 PM   New database. Scanning your backup roots for the first time. Nothing is backed up until you press Back up.\r\n8:35:26 PM   This database is inside the backup root C:\\Users\\runneradmin\\Documents. BRODALF leaves it out of that root's backups: every backup puts a copy of it on the drive instead.\r\n8:35:28 PM   No backup drive is plugged in.\r\n8:35:28 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n8:35:28 PM   Skipped a link: My Music\r\n8:35:28 PM   Skipped a link: My Pictures\r\n8:35:28 PM   Skipped a link: My Videos\r\n8:35:28 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n8:35:28 PM   Scan done: 205 files. Since the last scan: 205 new, 0 changed, 0 moved or renamed, 0 deleted; 804 MB read. 2 files were left out by the skip lists.\r\n8:35:35 PM   No backup drive is plugged in.  (×2)\r\n8:35:37 PM   1 disk that is not a backup drive yet is plugged in.\r\n8:35:48 PM   Small has no room for some of the files.\r\n8:35:49 PM   5 files did not fit and still lack the copies you want: they wait for another drive.\r\n8:35:49 PM   Backup finished: 5 files did not fit and still lack the copies you want. Backup to Small done: 200 files copied (518 MB), 0 already there, 0 failed. Small has no room for 5 files (286 MB), which wait for another drive.\r\n8:36:11 PM   No backup drive is plugged in.  (×3)\r\n8:36:14 PM   1 disk that is not a backup drive yet is plugged in.\r\n8:36:27 PM   Backup to Large done: 205 files copied (804 MB), 0 already there, 0 failed.\r\n"
+  msctls_statusbar32: 'Database: My backups.brodalf'
+  uia TreeItem: 'Documents'
+  uia TreeItem: 'Pictures'
+  uia ListItem: 'Taxes'
+  uia ListItem: 'Visual Studio 18'
+  uia ListItem: 'Work'
+  uia ListItem: 'letter to Anna.docx'
+  uia ListItem: 'Übersicht größer.xlsx'
+  uia ListItem: 'Documents'
+  uia ListItem: 'State'
+  uia ListItem: 'Files'
+  uia ListItem: 'Backed up'
+  uia ListItem: 'Database'
+  uia ListItem: 'Copies on'
+  uia ListItem: 'Plugged in'
+  TRUTH Large: 205 of 205 source files have their bytes on it; missing: []
+  TRUTH files on all these drives: 205 of 205
+
+===== STEP d_small_again [100s]
+--- [106s] 15-both
+shot 15-both
+ MAIN 'My backups.brodalf - BRODALF'
+  Button: '&Back up...'
+  Button: 'Files at ris&k (5)...'
+  Button: 'Keep less free...'
+  Button: 'Change...'
+  Button: 'Add another drive...'
+  BrodalfWarnings: '-\tshort:1\n'
+  Button: '1 warning: show it'
+  Button: 'Add backup root...'
+  Edit: 'C:\\Users\\runneradmin\\Documents'
+  Static: '5 items'
+  Button: 'Hide the log'
+  Button: 'Close'
+  Edit: "... your backup roots for the first time. Nothing is backed up until you press Back up.\r\n8:35:26 PM   This database is inside the backup root C:\\Users\\runneradmin\\Documents. BRODALF leaves it out of that root's backups: every backup puts a copy of it on the drive instead.\r\n8:35:28 PM   No backup drive is plugged in.\r\n8:35:28 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n8:35:28 PM   Skipped a link: My Music\r\n8:35:28 PM   Skipped a link: My Pictures\r\n8:35:28 PM   Skipped a link: My Videos\r\n8:35:28 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n8:35:28 PM   Scan done: 205 files. Since the last scan: 205 new, 0 changed, 0 moved or renamed, 0 deleted; 804 MB read. 2 files were left out by the skip lists.\r\n8:35:35 PM   No backup drive is plugged in.  (×2)\r\n8:35:37 PM   1 disk that is not a backup drive yet is plugged in.\r\n8:35:48 PM   Small has no room for some of the files.\r\n8:35:49 PM   5 files did not fit and still lack the copies you want: they wait for another drive.\r\n8:35:49 PM   Backup finished: 5 files did not fit and still lack the copies you want. Backup to Small done: 200 files copied (518 MB), 0 already there, 0 failed. Small has no room for 5 files (286 MB), which wait for another drive.\r\n8:36:11 PM   No backup drive is plugged in.  (×3)\r\n8:36:14 PM   1 disk that is not a backup drive yet is plugged in.\r\n8:36:27 PM   Backup to Large done: 205 files copied (804 MB), 0 already there, 0 failed.\r\n8:36:34 PM   2 backup drives are plugged in.\r\n8:36:34 PM   Small is plugged in.\r\n"
+  msctls_statusbar32: 'Database: My backups.brodalf'
+  uia Pane: '-\tshort:1\n'
+  uia TreeItem: 'Documents'
+  uia TreeItem: 'Pictures'
+  uia ListItem: 'Taxes'
+  uia ListItem: 'Visual Studio 18'
+  uia ListItem: 'Work'
+  uia ListItem: 'letter to Anna.docx'
+  uia ListItem: 'Übersicht größer.xlsx'
+  uia ListItem: 'Documents'
+  uia ListItem: 'State'
+  uia ListItem: 'Files'
+  uia ListItem: 'Backed up'
+  uia ListItem: 'Database'
+  uia ListItem: 'Copies on'
+  uia ListItem: 'Plugged in'
+
+===== STEP e_third [108s]
+--- [115s] 16-third
+shot 16-third
+ DIALOG [#32770] 'BRODALF'
+  Button: 'Set it up as a backup drive'
+  Button: 'Not now'
+  Button: 'Never ask about this drive'
+  uia Text: 'Use this drive for backups?'
+  uia Text: 'Third (X:\\) holds 1.1 GB, of which 15 MB is used. BRODALF does not know it as one of your backup drives.'
+ press 'Set it up as a backup drive' in 'BRODALF'
+--- [117s] 17-third
+shot 17-third
+ DIALOG [#32770] 'Name this drive'
+  Static: 'Give the drive a name you will recognise on its label, like "Blue WD 4TB".'
+  Edit: 'Third'
+  Button: 'Encrypt the files on this drive (needs a passphrase)'
+  Button(grey): 'Also hide the names of the files and folders on it'
+  Static: 'Neither choice can be changed later for this drive.'
+  Button: 'Set up drive'
+  Button: 'Cancel'
+  uia Text: 'Give the drive a name you will recognise on its label, like "Blue WD 4TB".'
+  uia Edit: 'Give the drive a name you will recognise on its label, like "Blue WD 4TB".'
+  uia CheckBox: 'Encrypt the files on this drive (needs a passphrase)'
+  uia CheckBox: 'Also hide the names of the files and folders on it'
+  uia Text: 'Neither choice can be changed later for this drive.'
+ press 'Set up drive' in 'Name this drive'
+--- [119s] 18-third
+shot 18-third
+ DIALOG [#32770] 'BRODALF'
+  Button: 'Back up now'
+  Button: 'Test it first'
+  Button: 'Cancel'
+  uia Text: 'Back up to Third (X:\\) now, or test it first?'
+  uia Text: 'Some drives say they are bigger than they are and lose what goes past their real size. The test fills the 1.1 GB free on the drive, less what BRODALF keeps free there, and reads it back, which takes hours on a big drive.'
+ press 'Back up now' in 'BRODALF'
+ flow done in 12.6s, 3 dialogs
+--- [127s] 19-third-done
+shot 19-third-done
+ MAIN 'My backups.brodalf - BRODALF'
+  Button: '&Back up...'
+  Button: 'Files at ris&k (none)...'
+  Button: 'Check Large'
+  Button: 'Change...'
+  Button: 'Add another drive...'
+  Button(grey): 'Back up to it'
+  Button: 'Set up a drive...'
+  Button: 'Check every copy'
+  Edit: 'Small\r\n    Plugged in now at Z:\\\r\n    Holds 518 MB of copies; 200 not checked yet (the oldest written 12/23/2026 8:35 PM)\r\n    Set up 12/23/2026 8:35 PM, 200 copies recorded\r\n\r\nWhere it stands\r\n    200 files as they are now (518 MB)\r\n    5 not on it at all (286 MB)\r\n    Last backup 12/23/2026 8:35 PM: finished, 200 files copied\r\n    200 copies were never checked since they were written (Check drive...)\r\n    Database copy on it: version 5, written 12/23/2026 8:35 PM\r\n    Database copies: 1 (43 KB; one more at each backup, none is ever removed)\r\n    BRODALF\'s other files: 9.9 MB: the lists beside the database copies, the program and READ ME.txt\r\n\r\nDisk: Msft Virtual Disk, 1.1 GB, Virtual disk file\r\nVolume "Small" (exFAT, serial C829-7628)\r\nRead from the drive 12/23/2026 8:36 PM\r\n564 MB free of 1.1 GB when last seen\r\n'
+  Button: 'Check what was just &written'
+  Button: 'Hide the log'
+  Button: 'Close'
+  Edit: '...lugged in.\r\n8:35:28 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n8:35:28 PM   Skipped a link: My Music\r\n8:35:28 PM   Skipped a link: My Pictures\r\n8:35:28 PM   Skipped a link: My Videos\r\n8:35:28 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n8:35:28 PM   Scan done: 205 files. Since the last scan: 205 new, 0 changed, 0 moved or renamed, 0 deleted; 804 MB read. 2 files were left out by the skip lists.\r\n8:35:35 PM   No backup drive is plugged in.  (×2)\r\n8:35:37 PM   1 disk that is not a backup drive yet is plugged in.\r\n8:35:48 PM   Small has no room for some of the files.\r\n8:35:49 PM   5 files did not fit and still lack the copies you want: they wait for another drive.\r\n8:35:49 PM   Backup finished: 5 files did not fit and still lack the copies you want. Backup to Small done: 200 files copied (518 MB), 0 already there, 0 failed. Small has no room for 5 files (286 MB), which wait for another drive.\r\n8:36:11 PM   No backup drive is plugged in.  (×3)\r\n8:36:14 PM   1 disk that is not a backup drive yet is plugged in.\r\n8:36:27 PM   Backup to Large done: 205 files copied (804 MB), 0 already there, 0 failed.\r\n8:36:34 PM   2 backup drives are plugged in.\r\n8:36:34 PM   Small is plugged in.\r\n8:36:46 PM   2 backup drives are plugged in.  (×3)\r\n8:36:57 PM   Third has no room for some of the files.\r\n8:36:57 PM   Backup to Third done: 200 files copied (518 MB), 0 already there, 0 failed. Third has no room for 5 files (286 MB). Every file already has the copies you want, so that is no problem.\r\n'
+  msctls_statusbar32: 'Database: My backups.brodalf'
+  uia Group: 'Plugged in (3)'
+  uia ListItem: 'Large'
+  uia ListItem: 'Small'
+  uia ListItem: 'Third'
+  TRUTH Small: 200 of 205 source files have their bytes on it; missing: ['clip 5.mp4', 'clip 6.mp4', 'clip 7.mp4', 'clip 8.mp4', 'clip 9.mp4']
+  TRUTH Large: 205 of 205 source files have their bytes on it; missing: []
+  TRUTH Third: 200 of 205 source files have their bytes on it; missing: ['clip 11.mp4', 'clip 12.mp4', 'clip 2.mp4', 'clip 3.mp4', 'clip 4.mp4']
+  TRUTH files on all these drives: 195 of 205
+
+===== STEP f_changes [134s]
+ press '&Scan now' in 'My backups.brodalf - BRODALF'
+ flow done in 2.5s, 0 dialogs
+--- [138s] 20-changed-scanned
+shot 20-changed-scanned
+ MAIN 'My backups.brodalf - BRODALF'
+  Button: '&Back up...'
+  Button: 'Files at ris&k (10)...'
+  Button: 'Back up to Large'
+  Button: 'Change...'
+  Button: 'Add another drive...'
+  BrodalfWarnings: '-\tshort:1\n-\tshort:3\n-\tgone:1\n'
+  Button: '3 warnings: show them'
+  Button: 'Set up a drive...'
+  Button: 'Back up to it'
+  Button: 'Check every copy'
+  Edit: 'Small\r\n    Plugged in now at Z:\\\r\n    Holds 518 MB of copies; 200 not checked yet (the oldest written 12/23/2026 8:35 PM)\r\n    Set up 12/23/2026 8:35 PM, 200 copies recorded\r\n\r\nWhere it stands\r\n    189 files as they are now (461 MB)\r\n    10 changed since (352 KB): only an older version is on it\r\n    5 not on it at all (286 MB)\r\n    1 deleted from its folder, still kept on it\r\n    10 older versions kept on it (532 KB)\r\n    Last backup 12/23/2026 8:35 PM: finished, 200 files copied\r\n    200 copies were never checked since they were written (Check drive...)\r\n    Database copy on it: version 5, written 12/23/2026 8:35 PM\r\n    Database copies: 1 (43 KB; one more at each backup, none is ever removed)\r\n    BRODALF\'s other files: 9.9 MB: the lists beside the database copies, the program and READ ME.txt\r\n\r\nDisk: Msft Virtual Disk, 1.1 GB, Virtual disk file\r\nVolume "Small" (exFAT, serial C829-7628)\r\nRead from the drive 12/23/2026 8:36 PM\r\n564 MB free of 1.1 GB when last seen\r\n'
+  Button: 'Hide the log'
+  Button: 'Close'
+  Edit: '...t is plugged in.\r\n8:35:48 PM   Small has no room for some of the files.\r\n8:35:49 PM   5 files did not fit and still lack the copies you want: they wait for another drive.\r\n8:35:49 PM   Backup finished: 5 files did not fit and still lack the copies you want. Backup to Small done: 200 files copied (518 MB), 0 already there, 0 failed. Small has no room for 5 files (286 MB), which wait for another drive.\r\n8:36:11 PM   No backup drive is plugged in.  (×3)\r\n8:36:14 PM   1 disk that is not a backup drive yet is plugged in.\r\n8:36:27 PM   Backup to Large done: 205 files copied (804 MB), 0 already there, 0 failed.\r\n8:36:34 PM   2 backup drives are plugged in.\r\n8:36:34 PM   Small is plugged in.\r\n8:36:46 PM   2 backup drives are plugged in.  (×3)\r\n8:36:57 PM   Third has no room for some of the files.\r\n8:36:57 PM   Backup to Third done: 200 files copied (518 MB), 0 already there, 0 failed. Third has no room for 5 files (286 MB). Every file already has the copies you want, so that is no problem.\r\n8:37:07 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n8:37:07 PM   Skipped a link: My Music\r\n8:37:07 PM   Skipped a link: My Pictures\r\n8:37:07 PM   Skipped a link: My Videos\r\n8:37:07 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n8:37:07 PM   Moved or renamed; their copies are kept: 40 files from Pictures\\Holiday to Documents\\Holiday moved\r\n8:37:07 PM   Scan done: 204 files. Since the last scan: 0 new, 10 changed, 40 moved or renamed, 1 deleted; 58 MB read. 2 files were left out by the skip lists.\r\n'
+  msctls_statusbar32: 'Database: My backups.brodalf'
+  uia Pane: '-\tshort:1\n-\tshort:3\n-\tgone:1\n'
+  uia Group: 'Plugged in (3)'
+  uia ListItem: 'Large'
+  uia ListItem: 'Small'
+  uia ListItem: 'Third'
+ press '&Back up...' in 'My backups.brodalf - BRODALF'
+--- [139s] 21-menu
+shot 21-menu
+ DIALOG [#32768] ''
+
+ flow done in 3.1s, 0 dialogs
+--- [144s] 22-every-done
+shot 22-every-done
+ MAIN 'My backups.brodalf - BRODALF'
+  Button: '&Back up...'
+  Button: 'Files at ris&k (none)...'
+  Button: 'Check Large'
+  Button: 'Change...'
+  Button: 'Add another drive...'
+  BrodalfWarnings: '-\tgone:1\n'
+  Button: '1 warning: show it'
+  Button(grey): 'Back up to it'
+  Button: 'Set up a drive...'
+  Button: 'Check every copy'
+  Edit: 'Small\r\n    Plugged in now at Z:\\\r\n    Holds 519 MB of copies; 210 not checked yet (the oldest written 12/23/2026 8:35 PM)\r\n    Set up 12/23/2026 8:35 PM, 210 copies recorded\r\n\r\nWhere it stands\r\n    199 files as they are now (461 MB)\r\n    5 not on it at all (286 MB)\r\n    1 deleted from its folder, still kept on it\r\n    10 older versions kept on it (532 KB)\r\n    Last backup 12/23/2026 8:37 PM: finished, 10 files copied\r\n    210 copies were never checked since they were written (Check drive...)\r\n    Database copy on it: version 12, written 12/23/2026 8:37 PM\r\n    Database copies: 2 (102 KB; one more at each backup, none is ever removed)\r\n    BRODALF\'s other files: 9.9 MB: the lists beside the database copies, the program and READ ME.txt\r\n    Warning: Almost full: only 51 MB free past the 512 MB kept free for the database. Once that is used, no more files fit on it. Set up a bigger drive or free some space on it.\r\n\r\nDisk: Msft Virtual Disk, 1.1 GB, Virtual disk file\r\nVolume "Small" (exFAT, serial C829-7628)\r\nRead from the drive 12/23/2026 8:36 PM\r\n563 MB free of 1.1 GB when last seen\r\n'
+  Button: 'Check what was just &written'
+  Button: 'Hide the log'
+  Button: 'Close'
+  Edit: '...r some of the files.\r\n8:36:57 PM   Backup to Third done: 200 files copied (518 MB), 0 already there, 0 failed. Third has no room for 5 files (286 MB). Every file already has the copies you want, so that is no problem.\r\n8:37:07 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n8:37:07 PM   Skipped a link: My Music\r\n8:37:07 PM   Skipped a link: My Pictures\r\n8:37:07 PM   Skipped a link: My Videos\r\n8:37:07 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n8:37:07 PM   Moved or renamed; their copies are kept: 40 files from Pictures\\Holiday to Documents\\Holiday moved\r\n8:37:07 PM   Scan done: 204 files. Since the last scan: 0 new, 10 changed, 40 moved or renamed, 1 deleted; 58 MB read. 2 files were left out by the skip lists.\r\n8:37:13 PM   Backing up to Large (1 of 3).\r\n8:37:13 PM   Backing up to Small (2 of 3).\r\n8:37:14 PM   Small has no room for some of the files.\r\n8:37:14 PM   Backing up to Third (3 of 3).\r\n8:37:14 PM   Third has no room for some of the files.\r\n8:37:14 PM   Large: 10 files copied (352 KB), 0 already there, 0 failed.\r\n8:37:14 PM   Small: 10 files copied (352 KB), 0 already there, 0 failed, some did not fit.\r\n8:37:14 PM   Third: 10 files copied (352 KB), 0 already there, 0 failed, some did not fit.\r\n8:37:14 PM   Backup to 3 drives done, one after another: 30 files copied (1 MB) in all, 0 failed. 30 went alongside older copies (under .versions): nothing there was overwritten. 10 copies (572 MB) did not fit. Every file already has the copies you want, so that is no problem.\r\n'
+  msctls_statusbar32: 'Database: My backups.brodalf'
+  uia Pane: '-\tgone:1\n'
+  uia Group: 'Plugged in (3)'
+  uia ListItem: 'Large'
+  uia ListItem: 'Small'
+  uia ListItem: 'Third'
+  TRUTH Small: 199 of 204 source files have their bytes on it; missing: ['clip 5.mp4', 'clip 6.mp4', 'clip 7.mp4', 'clip 8.mp4', 'clip 9.mp4']
+  TRUTH Large: 204 of 204 source files have their bytes on it; missing: []
+  TRUTH Third: 199 of 204 source files have their bytes on it; missing: ['clip 11.mp4', 'clip 12.mp4', 'clip 2.mp4', 'clip 3.mp4', 'clip 4.mp4']
+  TRUTH files on all these drives: 194 of 204
+
+===== STEP g_lost [148s]
+--- [153s] 23-large-unplugged
+shot 23-large-unplugged
+ MAIN 'My backups.brodalf - BRODALF'
+  Button: '&Back up...'
+  Button: 'Files at ris&k (none)...'
+  Button: 'Check Small'
+  Button: 'Change...'
+  Button: 'Add another drive...'
+  BrodalfWarnings: '-\tgone:1\n'
+  Button: '1 warning: show it'
+  Button(grey): 'Back up to it'
+  Button: 'Set up a drive...'
+  Button: 'Check every copy'
+  Edit: 'Small\r\n    Plugged in now at Z:\\\r\n    Holds 519 MB of copies; 210 not checked yet (the oldest written 12/23/2026 8:35 PM)\r\n    Set up 12/23/2026 8:35 PM, 210 copies recorded\r\n\r\nWhere it stands\r\n    199 files as they are now (461 MB)\r\n    5 not on it at all (286 MB)\r\n    1 deleted from its folder, still kept on it\r\n    10 older versions kept on it (532 KB)\r\n    Last backup 12/23/2026 8:37 PM: finished, 10 files copied\r\n    210 copies were never checked since they were written (Check drive...)\r\n    Database copy on it: version 12, written 12/23/2026 8:37 PM\r\n    Database copies: 2 (102 KB; one more at each backup, none is ever removed)\r\n    BRODALF\'s other files: 9.9 MB: the lists beside the database copies, the program and READ ME.txt\r\n    Warning: Almost full: only 51 MB free past the 512 MB kept free for the database. Once that is used, no more files fit on it. Set up a bigger drive or free some space on it.\r\n\r\nDisk: Msft Virtual Disk, 1.1 GB, Virtual disk file\r\nVolume "Small" (exFAT, serial C829-7628)\r\nRead from the drive 12/23/2026 8:36 PM\r\n563 MB free of 1.1 GB when last seen\r\n'
+  Button: 'Hide the log'
+  Button: 'Close'
+  Edit: '...hird done: 200 files copied (518 MB), 0 already there, 0 failed. Third has no room for 5 files (286 MB). Every file already has the copies you want, so that is no problem.\r\n8:37:07 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n8:37:07 PM   Skipped a link: My Music\r\n8:37:07 PM   Skipped a link: My Pictures\r\n8:37:07 PM   Skipped a link: My Videos\r\n8:37:07 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n8:37:07 PM   Moved or renamed; their copies are kept: 40 files from Pictures\\Holiday to Documents\\Holiday moved\r\n8:37:07 PM   Scan done: 204 files. Since the last scan: 0 new, 10 changed, 40 moved or renamed, 1 deleted; 58 MB read. 2 files were left out by the skip lists.\r\n8:37:13 PM   Backing up to Large (1 of 3).\r\n8:37:13 PM   Backing up to Small (2 of 3).\r\n8:37:14 PM   Small has no room for some of the files.\r\n8:37:14 PM   Backing up to Third (3 of 3).\r\n8:37:14 PM   Third has no room for some of the files.\r\n8:37:14 PM   Large: 10 files copied (352 KB), 0 already there, 0 failed.\r\n8:37:14 PM   Small: 10 files copied (352 KB), 0 already there, 0 failed, some did not fit.\r\n8:37:14 PM   Third: 10 files copied (352 KB), 0 already there, 0 failed, some did not fit.\r\n8:37:14 PM   Backup to 3 drives done, one after another: 30 files copied (1 MB) in all, 0 failed. 30 went alongside older copies (under .versions): nothing there was overwritten. 10 copies (572 MB) did not fit. Every file already has the copies you want, so that is no problem.\r\n8:37:22 PM   2 backup drives are plugged in.\r\n'
+  msctls_statusbar32: 'Database: My backups.brodalf'
+  uia Pane: '-\tgone:1\n'
+  uia Group: 'Plugged in (2)'
+  uia ListItem: 'Small'
+  uia ListItem: 'Third'
+  uia Group: 'Not plugged in (1)'
+  uia ListItem: 'Large'
+--- [155s] 24-local
+shot 24-local
+ MAIN 'My backups.brodalf - BRODALF'
+  Button: '&Back up...'
+  Button: 'Files at ris&k (none)...'
+  Button: 'Check Small'
+  Button: 'Change...'
+  Button: 'Add another drive...'
+  BrodalfWarnings: '-\tgone:1\n'
+  Button: '1 warning: show it'
+  Button(grey): 'Back up to it'
+  Button: 'Set up a drive...'
+  Button: 'Check every copy'
+  Edit: 'Small\r\n    Plugged in now at Z:\\\r\n    Holds 519 MB of copies; 210 not checked yet (the oldest written 12/23/2026 8:35 PM)\r\n    Set up 12/23/2026 8:35 PM, 210 copies recorded\r\n\r\nWhere it stands\r\n    199 files as they are now (461 MB)\r\n    5 not on it at all (286 MB)\r\n    1 deleted from its folder, still kept on it\r\n    10 older versions kept on it (532 KB)\r\n    Last backup 12/23/2026 8:37 PM: finished, 10 files copied\r\n    210 copies were never checked since they were written (Check drive...)\r\n    Database copy on it: version 12, written 12/23/2026 8:37 PM\r\n    Database copies: 2 (102 KB; one more at each backup, none is ever removed)\r\n    BRODALF\'s other files: 9.9 MB: the lists beside the database copies, the program and READ ME.txt\r\n    Warning: Almost full: only 51 MB free past the 512 MB kept free for the database. Once that is used, no more files fit on it. Set up a bigger drive or free some space on it.\r\n\r\nDisk: Msft Virtual Disk, 1.1 GB, Virtual disk file\r\nVolume "Small" (exFAT, serial C829-7628)\r\nRead from the drive 12/23/2026 8:36 PM\r\n563 MB free of 1.1 GB when last seen\r\n'
+  Button: 'Hide the log'
+  Button: 'Close'
+  Edit: '...hird done: 200 files copied (518 MB), 0 already there, 0 failed. Third has no room for 5 files (286 MB). Every file already has the copies you want, so that is no problem.\r\n8:37:07 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n8:37:07 PM   Skipped a link: My Music\r\n8:37:07 PM   Skipped a link: My Pictures\r\n8:37:07 PM   Skipped a link: My Videos\r\n8:37:07 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n8:37:07 PM   Moved or renamed; their copies are kept: 40 files from Pictures\\Holiday to Documents\\Holiday moved\r\n8:37:07 PM   Scan done: 204 files. Since the last scan: 0 new, 10 changed, 40 moved or renamed, 1 deleted; 58 MB read. 2 files were left out by the skip lists.\r\n8:37:13 PM   Backing up to Large (1 of 3).\r\n8:37:13 PM   Backing up to Small (2 of 3).\r\n8:37:14 PM   Small has no room for some of the files.\r\n8:37:14 PM   Backing up to Third (3 of 3).\r\n8:37:14 PM   Third has no room for some of the files.\r\n8:37:14 PM   Large: 10 files copied (352 KB), 0 already there, 0 failed.\r\n8:37:14 PM   Small: 10 files copied (352 KB), 0 already there, 0 failed, some did not fit.\r\n8:37:14 PM   Third: 10 files copied (352 KB), 0 already there, 0 failed, some did not fit.\r\n8:37:14 PM   Backup to 3 drives done, one after another: 30 files copied (1 MB) in all, 0 failed. 30 went alongside older copies (under .versions): nothing there was overwritten. 10 copies (572 MB) did not fit. Every file already has the copies you want, so that is no problem.\r\n8:37:22 PM   2 backup drives are plugged in.\r\n'
+  msctls_statusbar32: 'Database: My backups.brodalf'
+  uia Pane: '-\tgone:1\n'
+  uia Group: 'Plugged in (2)'
+  uia ListItem: 'Small'
+  uia ListItem: 'Third'
+  uia Group: 'Not plugged in (1)'
+  uia ListItem: 'Large'
+
+===== STEP h_newpc [155s]
+windows: [('BRODALF', '#32770'), ('BRODALF', 'BrodalfMain')]
+--- [160s] 25-newpc
+shot 25-newpc
+ DIALOG [#32770] 'BRODALF'
+  Button: 'Find it...'
+  Button: 'Open a database...'
+  Button: 'Create a new database...'
+  Button: 'Recover the database from a backup drive...'
+  Button: 'Cancel'
+  uia Text: 'Your last database cannot be found'
+  uia Text: 'C:\\Users\\runneradmin\\Documents\\My backups.brodalf was moved, renamed or deleted, or the drive it is on is not connected.'
+ MAIN 'BRODALF'
+  Button(grey): '&Back up...'
+  Button(grey): 'Files at ris&k...'
+  Button: '&Open a database...'
+  Button: '&New database...'
+  Button(grey): 'Set up a drive...'
+  Button(grey): 'Back up to it'
+  Button(grey): 'Check every copy'
+  Button: 'Hide the log'
+  msctls_statusbar32: 'No database open'
+ press 'Recover the database from a backup drive...' in 'BRODALF'
+--- [166s] 26-recover
+shot 26-recover
+ DIALOG [#32770] 'BRODALF'
+  Button: 'Recover it'
+  Button: 'Cancel'
+  uia Text: 'Recover your database from the drive Third (X:)?'
+  uia Text: 'The newest copy there is version 13, saved 12/23/2026 8:37 PM (today). BRODALF copies it to this PC and opens it; nothing on the drive changes. What was backed up after it was saved is not in it: the scan that follows finds what changed since.'
+--- [166s] 27-recover
+shot 27-recover
+ DIALOG [#32770] 'BRODALF'
+  Button: 'Recover it'
+  Button: 'Cancel'
+  uia Text: 'Recover your database from the drive Third (X:)?'
+  uia Text: 'The newest copy there is version 13, saved 12/23/2026 8:37 PM (today). BRODALF copies it to this PC and opens it; nothing on the drive changes. What was backed up after it was saved is not in it: the scan that follows finds what changed since.'
+ press 'Recover it' in 'BRODALF'
+--- [168s] 28-recover
+shot 28-recover
+ DIALOG [#32770] 'Choose where to keep your database on this PC'
+  Edit: 'My backups'
+  Button: '&Save'
+  Button: 'Cancel'
+  uia Text: 'No items match your search.'
+  uia Text: 'File name:'
+  uia Edit: 'File name:'
+  uia Text: 'Save as type:'
+  uia Edit: '\r'
+ press '&Save' in 'Choose where to keep your database on this PC'
+--- [171s] 29-recover
+shot 29-recover
+ DIALOG [#32770] 'BRODALF'
+  Button: 'OK'
+  uia Text: "This database is inside the backup root C:\\Users\\runneradmin\\Documents. BRODALF leaves it out of that root's backups: every backup puts a copy of it on the drive instead."
+ press 'OK' in 'BRODALF'
+--- [173s] 30-recover
+shot 30-recover
+ DIALOG [#32770] 'BRODALF'
+  Button: 'It is somewhere else: choose where...'
+  Button: 'Restore it from my backup drives...'
+  Button: 'The files really were deleted'
+  Button: 'Leave it for now'
+  uia Text: '"Documents" does not hold its files'
+  uia Text: 'C:\\Users\\runneradmin\\Documents is there, but 192 of the 192 files BRODALF knows in it are not, so it may be another folder with the same name. Nothing is marked deleted. If the files are somewhere else, choose where. To get them back, restore them from your backup drives.'
+ press 'Restore it from my backup drives...' in 'BRODALF'
+--- [176s] 31-recover
+shot 31-recover
+ DIALOG [#32770] 'BRODALF'
+  Button: 'Back where it was'
+  Button: 'Into another folder...'
+  Button: 'Cancel'
+  uia Text: 'Where should "Documents" go?'
+ press 'Back where it was' in 'BRODALF'
+--- [178s] 32-recover
+shot 32-recover
+ DIALOG [#32770] 'BRODALF'
+  Button: 'Restore 192 files to Documents'
+  Button: 'Choose another folder...'
+  Button: "Don't restore"
+  uia Text: 'Restore into C:\\Users\\runneradmin\\Documents?'
+  uia Text: 'Restoring 192 files needs these drives:\n\n    1. Small: 192 files (60 MB), plugged in\n\nThat folder holds other files already: they stay as they are.\n'
+ (no wanted answer: OK/Close)
+ !! no button 'OK'
+ !! no button 'Close'
+ !! no button 'Not now'
+ !! no button 'Cancel'
+--- [179s] 33-recover
+shot 33-recover
+ DIALOG [#32770] 'BRODALF'
+  Button: 'Restore 192 files to Documents'
+  Button: 'Choose another folder...'
+  Button: "Don't restore"
+  uia Text: 'Restore into C:\\Users\\runneradmin\\Documents?'
+  uia Text: 'Restoring 192 files needs these drives:\n\n    1. Small: 192 files (60 MB), plugged in\n\nThat folder holds other files already: they stay as they are.\n'
+ (no wanted answer: OK/Close)
+ !! no button 'OK'
+ !! no button 'Close'
+ !! no button 'Not now'
+ !! no button 'Cancel'
+--- [180s] 34-recover
+shot 34-recover
+ DIALOG [#32770] 'BRODALF'
+  Button: 'Restore 192 files to Documents'
+  Button: 'Choose another folder...'
+  Button: "Don't restore"
+  uia Text: 'Restore into C:\\Users\\runneradmin\\Documents?'
+  uia Text: 'Restoring 192 files needs these drives:\n\n    1. Small: 192 files (60 MB), plugged in\n\nThat folder holds other files already: they stay as they are.\n'
+ (no wanted answer: OK/Close)
+ !! no button 'OK'
+ !! no button 'Close'
+ !! no button 'Not now'
+ !! no button 'Cancel'
+--- [181s] 35-recover
+shot 35-recover
+ DIALOG [#32770] 'BRODALF'
+  Button: 'Restore 192 files to Documents'
+  Button: 'Choose another folder...'
+  Button: "Don't restore"
+  uia Text: 'Restore into C:\\Users\\runneradmin\\Documents?'
+  uia Text: 'Restoring 192 files needs these drives:\n\n    1. Small: 192 files (60 MB), plugged in\n\nThat folder holds other files already: they stay as they are.\n'
+ (no wanted answer: OK/Close)
+ !! no button 'OK'
+ !! no button 'Close'
+ !! no button 'Not now'
+ !! no button 'Cancel'
+--- [182s] 36-recover
+shot 36-recover
+ DIALOG [#32770] 'BRODALF'
+  Button: 'Restore 192 files to Documents'
+  Button: 'Choose another folder...'
+  Button: "Don't restore"
+  uia Text: 'Restore into C:\\Users\\runneradmin\\Documents?'
+  uia Text: 'Restoring 192 files needs these drives:\n\n    1. Small: 192 files (60 MB), plugged in\n\nThat folder holds other files already: they stay as they are.\n'
+ (no wanted answer: OK/Close)
+ !! no button 'OK'
+ !! no button 'Close'
+ !! no button 'Not now'
+ !! no button 'Cancel'
+--- [183s] 37-recover
+shot 37-recover
+ DIALOG [#32770] 'BRODALF'
+  Button: 'Restore 192 files to Documents'
+  Button: 'Choose another folder...'
+  Button: "Don't restore"
+  uia Text: 'Restore into C:\\Users\\runneradmin\\Documents?'
+  uia Text: 'Restoring 192 files needs these drives:\n\n    1. Small: 192 files (60 MB), plugged in\n\nThat folder holds other files already: they stay as they are.\n'
+ (no wanted answer: OK/Close)
+ !! no button 'OK'
+ !! no button 'Close'
+ !! no button 'Not now'
+ !! no button 'Cancel'
+--- [184s] 38-recover
+shot 38-recover
+ DIALOG [#32770] 'BRODALF'
+  Button: 'Restore 192 files to Documents'
+  Button: 'Choose another folder...'
+  Button: "Don't restore"
+  uia Text: 'Restore into C:\\Users\\runneradmin\\Documents?'
+  uia Text: 'Restoring 192 files needs these drives:\n\n    1. Small: 192 files (60 MB), plugged in\n\nThat folder holds other files already: they stay as they are.\n'
+ (no wanted answer: OK/Close)
+ !! no button 'OK'
+ !! no button 'Close'
+ !! no button 'Not now'
+ !! no button 'Cancel'
+ flow done in 19.4s, 12 dialogs
+--- [185s] 39-recovered
+shot 39-recovered
+ DIALOG [#32770] 'BRODALF'
+  Button: 'Restore 192 files to Documents'
+  Button: 'Choose another folder...'
+  Button: "Don't restore"
+  uia Text: 'Restore into C:\\Users\\runneradmin\\Documents?'
+  uia Text: 'Restoring 192 files needs these drives:\n\n    1. Small: 192 files (60 MB), plugged in\n\nThat folder holds other files already: they stay as they are.\n'
+ MAIN 'My backups.brodalf - BRODALF'
+  Button(grey): '&Back up...'
+  Button(grey): 'Files at ris&k (none)...'
+  Button: 'Where is Documents now?...'
+  BrodalfWarnings: '0\tmissing:1\n1\tmissing:2\n-\trecovered\n'
+  Button: 'Restore it...'
+  Button: 'Restore it...'
+  Button: 'Other choices...'
+  Button: '1 more warning'
+  Button(grey): 'Set up a drive...'
+  Button(grey): 'Back up to it'
+  Button(grey): 'Check every copy'
+  Edit: 'Large\r\n    Not plugged in. Last seen 12/23/2026 8:37 PM at Y:\\\r\n    Holds 805 MB of copies; 215 not checked yet (the oldest written 12/23/2026 8:36 PM)\r\n    Set up 12/23/2026 8:36 PM, 215 copies recorded\r\n\r\nWhere it stands\r\n    204 files as they are now (747 MB)\r\n    1 deleted from its folder, still kept on it\r\n    10 older versions kept on it (532 KB)\r\n    Last backup 12/23/2026 8:37 PM: finished, 10 files copied\r\n    215 copies were never checked since they were written (Check drive...)\r\n    Database copy on it: version 11, written 12/23/2026 8:37 PM\r\n    Database copies: 2 (110 KB; one more at each backup, none is ever removed); as counted 12/23/2026 8:37 PM\r\n    BRODALF\'s other files: 9.9 MB: the lists beside the database copies, the program and READ ME.txt\r\n\r\nDisk: Msft Virtual Disk, 2.9 GB, Virtual disk file\r\nVolume "Large" (NTFS, serial D23F-4773)\r\nRead from the drive 12/23/2026 8:36 PM\r\n2.1 GB free of 2.9 GB when last seen\r\n'
+  Button: 'Show what went wrong'
+  Button: 'Hide the log'
+  Button: 'Close'
+  Edit: "...database is inside the backup root C:\\Users\\runneradmin\\Documents. BRODALF leaves it out of that root's backups: every backup puts a copy of it on the drive instead.\r\n8:37:44 PM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.\r\n8:37:44 PM   2 backup drives are plugged in.\r\n8:37:44 PM   Small is plugged in.\r\n8:37:44 PM   Third is plugged in.\r\n8:37:44 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n8:37:44 PM   Backup root C:\\Users\\runneradmin\\Documents is there, but none of the 192 files the database knows in it are, so it was left as it was. Nothing was marked deleted. Its files were removed, or it is another folder with the same name.\r\n8:37:44 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n8:37:44 PM   Backup root C:\\Users\\runneradmin\\Pictures is there, but none of the 12 files the database knows in it are, so it was left as it was. Nothing was marked deleted. Its files were removed, or it is another folder with the same name.\r\n8:37:44 PM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots' folders do not hold their files, so nothing in them was marked deleted.\r\n8:37:45 PM   Not looked at, as it is not plugged in: Large. If it was backed up after 12/23/2026 8:37 PM, it holds a newer copy of the database: plug it in, and BRODALF offers to bring in what it knows.\r\n"
+  msctls_statusbar32: 'Database: My backups.brodalf'
+  uia Pane: '0\tmissing:1\n1\tmissing:2\n-\trecovered\n'
+  uia Group: 'Plugged in (2)'
+  uia ListItem: 'Small'
+  uia ListItem: 'Third'
+  uia Group: 'Not plugged in (1)'
+  uia ListItem: 'Large'
+
+===== STEP i_restore [186s]
+--- [188s] 40-in-place
+shot 40-in-place
+ DIALOG [#32770] 'BRODALF'
+  Button: 'Restore 192 files to Documents'
+  Button: 'Choose another folder...'
+  Button: "Don't restore"
+  uia Text: 'Restore into C:\\Users\\runneradmin\\Documents?'
+  uia Text: 'Restoring 192 files needs these drives:\n\n    1. Small: 192 files (60 MB), plugged in\n\nThat folder holds other files already: they stay as they are.\n'
+ press 'Restore 192 files to Documents' in 'BRODALF'
+--- [190s] 41-in-place
+shot 41-in-place
+ DIALOG [#32770] 'BRODALF'
+  Button: 'It is somewhere else: choose where...'
+  Button: 'Restore it from my backup drives...'
+  Button: 'The files really were deleted'
+  Button: 'Leave it for now'
+  uia Text: '"Pictures" does not hold its files'
+  uia Text: 'C:\\Users\\runneradmin\\Pictures is there, but 12 of the 12 files BRODALF knows in it are not, so it may be another folder with the same name. Nothing is marked deleted. If the files are somewhere else, choose where. To get them back, restore them from your backup drives.'
+ press 'Restore it from my backup drives...' in 'BRODALF'
+--- [192s] 42-in-place
+shot 42-in-place
+ DIALOG [#32770] 'BRODALF'
+  Button: 'Restore it too'
+  Button: 'Only the files there now'
+  uia Text: 'Also restore 1 file that was deleted from your backup roots?'
+  uia Text: 'It was deleted from its folder after it was backed up. It comes back as it was last seen.'
+ press 'Restore it too' in 'BRODALF'
+--- [195s] 43-in-place
+shot 43-in-place
+ DIALOG [#32770] 'BRODALF'
+  Button: 'Back where it was'
+  Button: 'Into another folder...'
+  Button: 'Cancel'
+  uia Text: 'Where should "Pictures" go?'
+ press 'Back where it was' in 'BRODALF'
+--- [197s] 44-in-place
+shot 44-in-place
+ DIALOG [#32770] 'BRODALF'
+  Button: 'Restore 13 files to Pictures'
+  Button: 'Choose another folder...'
+  Button: "Don't restore"
+  uia Text: 'Restore into C:\\Users\\runneradmin\\Pictures?'
+  uia Text: 'Restoring 13 files needs these drives:\n\n    1. Small: 8 files (458 MB), plugged in\n    2. Third: 5 files (286 MB), plugged in\n'
+ press 'Restore 13 files to Pictures' in 'BRODALF'
+--- [205s] 45-in-place
+shot 45-in-place
+ DIALOG [#32770] 'BRODALF'
+  Button: 'They are right as they are here'
+  Button: 'Not now'
+  uia Text: '1 file was changed, renamed or deleted in two places'
+  uia Text: '1 file was deleted in the other place, and is still here. BRODALF does not delete it; do that yourself if it is to go:\n    Pictures\\Video\\clip 1.mp4'
+ press 'Not now' in 'BRODALF'
+ flow done in 22.1s, 6 dialogs
+--- [210s] 46-in-place-done
+shot 46-in-place-done
+ MAIN 'My backups.brodalf - BRODALF'
+  Button: '&Back up...'
+  Button: 'Files at ris&k (none)...'
+  Button: 'Check Small'
+  Button: 'Change...'
+  Button: 'Add another drive...'
+  BrodalfWarnings: '-\tgone:1\n-\tparted:1\n-\trecovered\n'
+  Button: '3 warnings: show them'
+  Button: 'Set up a drive...'
+  Button(grey): 'Back up to it'
+  Button(grey): 'Check every copy'
+  Edit: 'Large\r\n    Not plugged in. Last seen 12/23/2026 8:37 PM at Y:\\\r\n    Holds 805 MB of copies; 215 not checked yet (the oldest written 12/23/2026 8:36 PM)\r\n    Set up 12/23/2026 8:36 PM, 215 copies recorded\r\n\r\nWhere it stands\r\n    205 files as they are now (804 MB)\r\n    10 older versions kept on it (532 KB)\r\n    Last backup 12/23/2026 8:37 PM: finished, 10 files copied\r\n    215 copies were never checked since they were written (Check drive...)\r\n    Database copy on it: version 11, written 12/23/2026 8:37 PM\r\n    Database copies: 2 (110 KB; one more at each backup, none is ever removed); as counted 12/23/2026 8:37 PM\r\n    BRODALF\'s other files: 9.9 MB: the lists beside the database copies, the program and READ ME.txt\r\n\r\nDisk: Msft Virtual Disk, 2.9 GB, Virtual disk file\r\nVolume "Large" (NTFS, serial D23F-4773)\r\nRead from the drive 12/23/2026 8:36 PM\r\n2.1 GB free of 2.9 GB when last seen\r\n'
+  Button: 'Hide the log'
+  Button: 'Close'
+  Edit: "...44 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n8:37:44 PM   Backup root C:\\Users\\runneradmin\\Documents is there, but none of the 192 files the database knows in it are, so it was left as it was. Nothing was marked deleted. Its files were removed, or it is another folder with the same name.\r\n8:37:44 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n8:37:44 PM   Backup root C:\\Users\\runneradmin\\Pictures is there, but none of the 12 files the database knows in it are, so it was left as it was. Nothing was marked deleted. Its files were removed, or it is another folder with the same name.\r\n8:37:44 PM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots' folders do not hold their files, so nothing in them was marked deleted.\r\n8:37:45 PM   Not looked at, as it is not plugged in: Large. If it was backed up after 12/23/2026 8:37 PM, it holds a newer copy of the database: plug it in, and BRODALF offers to bring in what it knows.\r\n8:38:12 PM   Restored 192 files (60 MB) into C:\\Users\\runneradmin\\Documents.\r\n8:38:17 PM   Restored 13 files (744 MB) into C:\\Users\\runneradmin\\Pictures.\r\n8:38:17 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n8:38:17 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n8:38:18 PM   Scan done: 205 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 804 MB read. 1 file was changed, renamed or deleted in two places. 1 deleted file is back as it was.\r\n"
+  msctls_statusbar32: 'Database: My backups.brodalf'
+  uia Pane: '-\tgone:1\n-\tparted:1\n-\trecovered\n'
+  uia Group: 'Plugged in (2)'
+  uia ListItem: 'Small'
+  uia ListItem: 'Third'
+  uia Group: 'Not plugged in (1)'
+  uia ListItem: 'Large'
+--- [210s] 47-restored
+shot 47-restored
+ MAIN 'My backups.brodalf - BRODALF'
+  Button: '&Back up...'
+  Button: 'Files at ris&k (none)...'
+  Button: 'Check Small'
+  Button: 'Change...'
+  Button: 'Add another drive...'
+  BrodalfWarnings: '-\tgone:1\n-\tparted:1\n-\trecovered\n'
+  Button: '3 warnings: show them'
+  Button: 'Set up a drive...'
+  Button(grey): 'Back up to it'
+  Button(grey): 'Check every copy'
+  Edit: 'Large\r\n    Not plugged in. Last seen 12/23/2026 8:37 PM at Y:\\\r\n    Holds 805 MB of copies; 215 not checked yet (the oldest written 12/23/2026 8:36 PM)\r\n    Set up 12/23/2026 8:36 PM, 215 copies recorded\r\n\r\nWhere it stands\r\n    205 files as they are now (804 MB)\r\n    10 older versions kept on it (532 KB)\r\n    Last backup 12/23/2026 8:37 PM: finished, 10 files copied\r\n    215 copies were never checked since they were written (Check drive...)\r\n    Database copy on it: version 11, written 12/23/2026 8:37 PM\r\n    Database copies: 2 (110 KB; one more at each backup, none is ever removed); as counted 12/23/2026 8:37 PM\r\n    BRODALF\'s other files: 9.9 MB: the lists beside the database copies, the program and READ ME.txt\r\n\r\nDisk: Msft Virtual Disk, 2.9 GB, Virtual disk file\r\nVolume "Large" (NTFS, serial D23F-4773)\r\nRead from the drive 12/23/2026 8:36 PM\r\n2.1 GB free of 2.9 GB when last seen\r\n'
+  Button: 'Hide the log'
+  Button: 'Close'
+  Edit: "...44 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n8:37:44 PM   Backup root C:\\Users\\runneradmin\\Documents is there, but none of the 192 files the database knows in it are, so it was left as it was. Nothing was marked deleted. Its files were removed, or it is another folder with the same name.\r\n8:37:44 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n8:37:44 PM   Backup root C:\\Users\\runneradmin\\Pictures is there, but none of the 12 files the database knows in it are, so it was left as it was. Nothing was marked deleted. Its files were removed, or it is another folder with the same name.\r\n8:37:44 PM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots' folders do not hold their files, so nothing in them was marked deleted.\r\n8:37:45 PM   Not looked at, as it is not plugged in: Large. If it was backed up after 12/23/2026 8:37 PM, it holds a newer copy of the database: plug it in, and BRODALF offers to bring in what it knows.\r\n8:38:12 PM   Restored 192 files (60 MB) into C:\\Users\\runneradmin\\Documents.\r\n8:38:17 PM   Restored 13 files (744 MB) into C:\\Users\\runneradmin\\Pictures.\r\n8:38:17 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n8:38:17 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n8:38:18 PM   Scan done: 205 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 804 MB read. 1 file was changed, renamed or deleted in two places. 1 deleted file is back as it was.\r\n"
+  msctls_statusbar32: 'Database: My backups.brodalf'
+  uia Pane: '-\tgone:1\n-\tparted:1\n-\trecovered\n'
+  uia Group: 'Plugged in (2)'
+  uia ListItem: 'Small'
+  uia ListItem: 'Third'
+  uia Group: 'Not plugged in (1)'
+  uia ListItem: 'Large'
+--- [212s] 48-restored-tab
+shot 48-restored-tab
+ MAIN 'My backups.brodalf - BRODALF'
+  Button: '&Back up...'
+  Button: 'Files at ris&k (none)...'
+  Button: 'Check Small'
+  Button: 'Change...'
+  Button: 'Add another drive...'
+  BrodalfWarnings: '-\tgone:1\n-\tparted:1\n-\trecovered\n'
+  Button: '3 warnings: show them'
+  Static: 'Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.'
+  Button: 'Restore what is selected in Files...'
+  Button: 'Restore everything...'
+  Button: 'Restore deleted files...'
+  Button(grey): 'Restore the changed files as they were...'
+  Button(grey): 'Continue the restore that waits for drives'
+  Edit: 'Selected on the Files tab: C:\\Users\\runneradmin\\Documents\r\nRestoring it takes these drives, in this order:\r\n    1. Small: 192 files (60 MB), plugged in\r\n\r\nLast restores, today at 8:38 PM:\r\n    Restored 192 files (60 MB) into C:\\Users\\runneradmin\\Documents.\r\n    Restored 13 files (744 MB) into C:\\Users\\runneradmin\\Pictures.\r\n'
+  Static: 'Files that restores left alone: none.'
+  Button(grey): 'Open in Explorer'
+  Button(grey): 'Show them in a window...'
+  Button(grey): 'Clear this list'
+  Button: 'Hide the log'
+  Button: 'Close'
+  Edit: "...44 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n8:37:44 PM   Backup root C:\\Users\\runneradmin\\Documents is there, but none of the 192 files the database knows in it are, so it was left as it was. Nothing was marked deleted. Its files were removed, or it is another folder with the same name.\r\n8:37:44 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n8:37:44 PM   Backup root C:\\Users\\runneradmin\\Pictures is there, but none of the 12 files the database knows in it are, so it was left as it was. Nothing was marked deleted. Its files were removed, or it is another folder with the same name.\r\n8:37:44 PM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots' folders do not hold their files, so nothing in them was marked deleted.\r\n8:37:45 PM   Not looked at, as it is not plugged in: Large. If it was backed up after 12/23/2026 8:37 PM, it holds a newer copy of the database: plug it in, and BRODALF offers to bring in what it knows.\r\n8:38:12 PM   Restored 192 files (60 MB) into C:\\Users\\runneradmin\\Documents.\r\n8:38:17 PM   Restored 13 files (744 MB) into C:\\Users\\runneradmin\\Pictures.\r\n8:38:17 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n8:38:17 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n8:38:18 PM   Scan done: 205 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 804 MB read. 1 file was changed, renamed or deleted in two places. 1 deleted file is back as it was.\r\n"
+  msctls_statusbar32: 'Database: My backups.brodalf'
+  uia Pane: '-\tgone:1\n-\tparted:1\n-\trecovered\n'
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\hp.py", line 123, in step
+    try: f()
+         ^^^
+  File "D:\a\BRODALF\BRODALF\main.py", line 36, in i_restore
+    see("restored"); tab(6); see("restored-tab"); cmp(DOCS,s); cmp(PICS,s);
+                                                 ^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\hp.py", line 156, in cmp
+    if p.is_file(): hs.setdefault(h(p),[]).append(str(p.relative_to(dst)))
+                                  ^^^^
+  File "D:\a\BRODALF\BRODALF\hp.py", line 22, in h
+    def h(p): return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+                                    ^^^^^^^^^^^^^^^^^^^^
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\pathlib.py", line 1019, in read_bytes
+    with self.open(mode='rb') as f:
+         ^^^^^^^^^^^^^^^^^^^^
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [Errno 13] Permission denied: 'C:\\Users\\runneradmin\\Documents\\My backups.brodalf.lock'
+
+===== STEP j_after [212s]
+ press '&Scan now' in 'My backups.brodalf - BRODALF'
+ flow done in 2.5s, 0 dialogs
+--- [218s] 49-rescan
+shot 49-rescan
+ MAIN 'My backups.brodalf - BRODALF'
+  Button: '&Back up...'
+  Button: 'Files at ris&k (none)...'
+  Button: 'Check Small'
+  Button: 'Change...'
+  Button: 'Add another drive...'
+  BrodalfWarnings: '-\tgone:1\n-\tparted:1\n-\trecovered\n'
+  Button: '3 warnings: show them'
+  Button: 'Add backup root...'
+  Edit: 'C:\\Users\\runneradmin\\Documents'
+  Static: '6 items'
+  Button: 'Hide the log'
+  Button: 'Close'
+  Edit: "... same name.\r\n8:37:44 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n8:37:44 PM   Backup root C:\\Users\\runneradmin\\Pictures is there, but none of the 12 files the database knows in it are, so it was left as it was. Nothing was marked deleted. Its files were removed, or it is another folder with the same name.\r\n8:37:44 PM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots' folders do not hold their files, so nothing in them was marked deleted.\r\n8:37:45 PM   Not looked at, as it is not plugged in: Large. If it was backed up after 12/23/2026 8:37 PM, it holds a newer copy of the database: plug it in, and BRODALF offers to bring in what it knows.\r\n8:38:12 PM   Restored 192 files (60 MB) into C:\\Users\\runneradmin\\Documents.\r\n8:38:17 PM   Restored 13 files (744 MB) into C:\\Users\\runneradmin\\Pictures.\r\n8:38:17 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n8:38:17 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n8:38:18 PM   Scan done: 205 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 804 MB read. 1 file was changed, renamed or deleted in two places. 1 deleted file is back as it was.\r\n8:38:27 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n8:38:27 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n8:38:27 PM   Scan done: 205 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 file was changed, renamed or deleted in two places.\r\n"
+  msctls_statusbar32: 'Database: My backups.brodalf'
+  uia Pane: '-\tgone:1\n-\tparted:1\n-\trecovered\n'
+  uia TreeItem: 'Documents'
+  uia TreeItem: 'Holiday moved'
+  uia TreeItem: 'Taxes'
+  uia TreeItem: 'Visual Studio 18'
+  uia TreeItem: 'Work'
+  uia TreeItem: 'Pictures'
+  uia TreeItem: 'Video'
+  uia ListItem: 'Holiday moved'
+  uia ListItem: 'Taxes'
+  uia ListItem: 'Visual Studio 18'
+  uia ListItem: 'Work'
+  uia ListItem: 'letter to Anna.docx'
+  uia ListItem: 'Übersicht größer.xlsx'
+  uia ListItem: 'Documents'
+  uia ListItem: 'State'
+  uia ListItem: 'Files'
+  uia ListItem: 'Backed up'
+  uia ListItem: 'Database'
+  uia ListItem: 'Copies on'
+  uia ListItem: 'Plugged in'
+--- [220s] 50-local
+shot 50-local
+ MAIN 'My backups.brodalf - BRODALF'
+  Button: '&Back up...'
+  Button: 'Files at ris&k (none)...'
+  Button: 'Check Small'
+  Button: 'Change...'
+  Button: 'Add another drive...'
+  BrodalfWarnings: '-\tgone:1\n-\tparted:1\n-\trecovered\n'
+  Button: '3 warnings: show them'
+  Button: 'Set up a drive...'
+  Button(grey): 'Back up to it'
+  Button(grey): 'Check every copy'
+  Edit: 'Large\r\n    Not plugged in. Last seen 12/23/2026 8:37 PM at Y:\\\r\n    Holds 805 MB of copies; 215 not checked yet (the oldest written 12/23/2026 8:36 PM)\r\n    Set up 12/23/2026 8:36 PM, 215 copies recorded\r\n\r\nWhere it stands\r\n    205 files as they are now (804 MB)\r\n    10 older versions kept on it (532 KB)\r\n    Last backup 12/23/2026 8:37 PM: finished, 10 files copied\r\n    215 copies were never checked since they were written (Check drive...)\r\n    Database copy on it: version 11, written 12/23/2026 8:37 PM\r\n    Database copies: 2 (110 KB; one more at each backup, none is ever removed); as counted 12/23/2026 8:37 PM\r\n    BRODALF\'s other files: 9.9 MB: the lists beside the database copies, the program and READ ME.txt\r\n\r\nDisk: Msft Virtual Disk, 2.9 GB, Virtual disk file\r\nVolume "Large" (NTFS, serial D23F-4773)\r\nRead from the drive 12/23/2026 8:36 PM\r\n2.1 GB free of 2.9 GB when last seen\r\n'
+  Button: 'Hide the log'
+  Button: 'Close'
+  Edit: "... same name.\r\n8:37:44 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n8:37:44 PM   Backup root C:\\Users\\runneradmin\\Pictures is there, but none of the 12 files the database knows in it are, so it was left as it was. Nothing was marked deleted. Its files were removed, or it is another folder with the same name.\r\n8:37:44 PM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots' folders do not hold their files, so nothing in them was marked deleted.\r\n8:37:45 PM   Not looked at, as it is not plugged in: Large. If it was backed up after 12/23/2026 8:37 PM, it holds a newer copy of the database: plug it in, and BRODALF offers to bring in what it knows.\r\n8:38:12 PM   Restored 192 files (60 MB) into C:\\Users\\runneradmin\\Documents.\r\n8:38:17 PM   Restored 13 files (744 MB) into C:\\Users\\runneradmin\\Pictures.\r\n8:38:17 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n8:38:17 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n8:38:18 PM   Scan done: 205 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 804 MB read. 1 file was changed, renamed or deleted in two places. 1 deleted file is back as it was.\r\n8:38:27 PM   Scanning C:\\Users\\runneradmin\\Documents\r\n8:38:27 PM   Scanning C:\\Users\\runneradmin\\Pictures\r\n8:38:27 PM   Scan done: 205 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 file was changed, renamed or deleted in two places.\r\n"
+  msctls_statusbar32: 'Database: My backups.brodalf'
+  uia Pane: '-\tgone:1\n-\tparted:1\n-\trecovered\n'
+  uia Group: 'Plugged in (2)'
+  uia ListItem: 'Small'
+  uia ListItem: 'Third'
+  uia Group: 'Not plugged in (1)'
+  uia ListItem: 'Large'
+  TRUTH Small: 200 of 205 source files have their bytes on it; missing: ['clip 5.mp4', 'clip 6.mp4', 'clip 7.mp4', 'clip 8.mp4', 'clip 9.mp4']
+  TRUTH Third: 200 of 205 source files have their bytes on it; missing: ['clip 11.mp4', 'clip 12.mp4', 'clip 2.mp4', 'clip 3.mp4', 'clip 4.mp4']
+  TRUTH files on all these drives: 195 of 205

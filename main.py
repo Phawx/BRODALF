@@ -18,8 +18,9 @@ def build():
 def T(x,n="asm"): return B[n]/(x+".exe")
 def tests(): run(T("test_walk")); run(T("test_hashfast")); run(T("test_hashfast","intr"))
 def hashes():
-    run("wmic","cpu","get","name"); run(T("bench_hashwalk"),"hash",256); run(T("bench_hashwalk","intr"),"hash",256)
+    print(ps("(Get-CimInstance Win32_Processor).Name")); run(T("bench_hashwalk"),"hash",256); run(T("bench_hashwalk","intr"),"hash",256)
 def bigfile():
+    W.mkdir(exist_ok=True)
     p=Path("C:/big.bin"); b=os.urandom(1<<20)
     with open(p,"wb") as f:
         for i in range(2048): f.write(b)
@@ -60,8 +61,8 @@ def others():
         for f in keep: f.close()
         run(T("bench_hashwalk"),"make",d.root+"t",20000); run(T("bench_hashwalk"),"walk",d.root+"t"); compare(d.root+"t"); d.delete()
 def big(root):
-    run(T("bench_hashwalk"),"make",root,200000); run(T("bench_hashwalk"),"walk",root)
-    for e in ({"LAB_NOASK":"1"},{"LAB_FULL":"1"},{"LAB_FULL":"1","LAB_NOASK":"1"},{"LAB_BATCH":"256"},{"LAB_BATCH":"16"}): run(T("lab"),"walk",root,env=e)
+    run(T("bench_hashwalk"),"make",root,200000); print(ps("Get-PhysicalDisk | ft DeviceId,FriendlyName,BusType,MediaType; (Get-MpComputerStatus).RealTimeProtectionEnabled")); run(T("openlab"),root); run(T("bench_hashwalk"),"walk",root)
+    for e in ({"LAB_NOASK":"1"},{"LAB_FULL":"1"},{"LAB_BATCH":"256"}): run(T("lab"),"walk",root,env=e)
 def flat(root):
     p=Path(root); p.mkdir()
     for i in range(50000): open(p/f"file number {i}.txt","w").close()
@@ -71,11 +72,17 @@ def cold():
     for w in ("1","2","4","8","old"):
         d.unplug(); d.plug(); run(T("lab"),"once",d.root+"t",w)
     d.delete()
-def share(): run(T("bench_hashwalk"),"walk","\\\\localhost\\C$\\w\\t")
+def share():
+    run(T("bench_hashwalk"),"make","C:\\w\\s",10000)
+    for w in ("old","1","2","4","8","16","32"): run(T("lab"),"once","\\\\localhost\\C$\\w\\s",w)
+    run(T("lab"),"once","\\\\localhost\\C$\\w\\s","4",env={"LAB_NOASK":"1"})
 def real():
     for p in ("C:\\Program Files (x86)","C:\\Users","C:\\ProgramData"): compare(p)
 if __name__=="__main__":
     step(build); step(tests)
+    STEPS=(HERE/"steps.txt").read_text().split()
+    for x in STEPS: step(globals()[x],*{"big":["C:\\w\\t"],"flat":["C:\\w\\flat"]}.get(x,[]))
+    sys.exit()
     for s in (sys.argv[1:] or os.environ.get("STEPS","").split() or ["ntfs_odd","others","hashes","bigfile"]): step(globals()[s])
     for s,a in ((big,"C:\\w\\t"),(flat,"C:\\w\\flat")): step(s,a)
     step(share); step(cold); step(real)

@@ -1242,8 +1242,8 @@ int bd_walk_threads_for(bd_walk_media media)
 {
     int cpus = bd_cpu_count();
     if (media == BD_WALK_ON_NETWORK) return 8;
-    if (media == BD_WALK_ON_HDD) return 2;
-    return cpus < 2 ? 2 : cpus > 8 ? 8 : cpus;
+    if (media == BD_WALK_ON_HDD || media == BD_WALK_ON_FAT) return 2;
+    return cpus < 4 ? 4 : cpus > 8 ? 8 : cpus; /* a drive answers several at once, whatever the processors */
 }
 
 int bd_walk_folders(const char *root, const bd_walk_opts *o, bd_walk_folder_cb cb, void *ctx)
@@ -1390,7 +1390,9 @@ bd_walk_media bd_walk_media_of(const char *path)
     HANDLE h = CreateFileW(w, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
     if (h != INVALID_HANDLE_VALUE) {
         FILE_REMOTE_PROTOCOL_INFO ri;
+        uint64_t volume_no;
         if (GetFileInformationByHandleEx(h, FileRemoteProtocolInfo, &ri, sizeof(ri))) media = BD_WALK_ON_NETWORK;
+        else if (listing_of(h, &volume_no) == LISTING_FAT) media = BD_WALK_ON_FAT;
         CloseHandle(h);
     }
     if (media == BD_WALK_ON_UNKNOWN) {
@@ -1461,6 +1463,7 @@ bd_walk_media bd_walk_media_of(const char *path)
     struct stat sb;
     int r = -1;
     if (stat(path, &sb) != 0) return BD_WALK_ON_UNKNOWN;
+    if (statfs(path, &sf) == 0 && ((unsigned long)sf.f_type == 0x4d44ul || (unsigned long)sf.f_type == 0x2011bab0ul)) return BD_WALK_ON_FAT;
     r = rotational(major(sb.st_dev), minor(sb.st_dev));
     if (r < 0 && statfs(path, &sf) == 0) {
         for (size_t i = 0; i < sizeof(net) / sizeof(net[0]); i++)

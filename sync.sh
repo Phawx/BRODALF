@@ -9,8 +9,9 @@ p='src/platform.h'; s=open(p).read(); a='int bd_random_bytes(void *buf, size_t n
 s=s.replace(a,'#ifdef _WIN32\nwchar_t *bd_wide_path(const char *path);\n#endif\n'+a); open(p,'w').write(s)
 # variants for measuring
 s=open('src/walk.c').read()
-s=s.replace('enum { DIR_BATCH = 64 * 1024 };','#define DIR_BATCH (getenv("LAB_BATCH") ? atoi(getenv("LAB_BATCH")) * 1024 : 64 * 1024)\nenum { D_ = 1 };')
-s=s.replace('        if (first && d->fresh) d->listing = listing_of(d->dir, &d->volume);','        if (first && d->fresh) d->listing = getenv("LAB_NOASK") ? LISTING_TRUE : listing_of(d->dir, &d->volume);')
-s=s.replace('    size_t asks = 0;\n    DWORD werr = 0;','    size_t asks = 0;\n    DWORD werr = 0;\n    if (getenv("LAB_FULL")) d->how = HOW_FULL;')
+s=s.replace('enum { DIR_BATCH = 64 * 1024 };','static int lab_batch, lab_noask, lab_full;\n#define DIR_BATCH ((size_t)lab_batch)')
+s=s.replace('        if (first && d->fresh) d->listing = listing_of(d->dir, &d->volume);','        if (first && d->fresh) d->listing = lab_noask ? LISTING_TRUE : listing_of(d->dir, &d->volume);')
+s=s.replace('    size_t asks = 0;\n    DWORD werr = 0;','    size_t asks = 0;\n    DWORD werr = 0;\n    if (lab_full) d->how = HOW_FULL;')
+s=s.replace('    nt_look();\n','    nt_look();\n    lab_batch = (getenv("LAB_BATCH") ? atoi(getenv("LAB_BATCH")) : 64) * 1024;\n    lab_noask = getenv("LAB_NOASK") != NULL;\n    lab_full = getenv("LAB_FULL") != NULL;\n')
 open('src/walk_lab.c','w').write(s)
 P

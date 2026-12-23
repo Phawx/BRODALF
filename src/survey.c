@@ -107,7 +107,7 @@ typedef struct {
     /* Of the files counted now, those starred and those in folders set to
      * be encrypted: a file is one or not, of a kind some may be. */
     int64_t star_files, star_bytes, sealed_files;
-    int64_t all_files[2], all_bytes[2], starred_files[2], starred_bytes[2]; /* live with a version, by root backed up or not */
+    int64_t all_files[2], all_bytes[2], starred_files[2], starred_bytes[2]; /* live, by root backed up or not */
     int failed;
 } make_ctx;
 
@@ -157,7 +157,8 @@ static void count_held(make_ctx *m, const bd_pass_file *f, int not_current)
         }
         if (!f->deleted && f->current && m->held[c->drive] < 1 + cur) m->held[c->drive] = 1 + cur;
     }
-    if (f->deleted || !f->current) return;
+    if (f->deleted) return;
+    /* One no scan could read is on no drive either. */
     int out = !m->root->active;
     m->all_files[out] += n;
     m->all_bytes[out] += f->bytes;

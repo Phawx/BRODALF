@@ -1382,7 +1382,6 @@ static bd_status keep_looked(const char *path, const uint8_t *key, struct bd_loo
 {
     bd_catalog *cat = catalog_alloc(path);
     bd_status s = cat ? BD_OK : BD_ERR_NOMEM;
-    snprintf(why, cap, "out of memory");
     if (cat && key) bd_catalog_set_key(cat, key);
     if (s == BD_OK) s = take_lock(cat, 0);
     int locked = s == BD_OK;
@@ -1390,13 +1389,10 @@ static bd_status keep_looked(const char *path, const uint8_t *key, struct bd_loo
     if (s == BD_OK && (s = bd_catalog_can_write(cat)) == BD_OK) {
         int rc = bd_looked_put(cat, l);
         l = NULL;
-        s = rc == 0  ? bd_catalog_save(cat)
-            : rc > 0 ? bd_fail(cat, BD_ERR_DB, "another BRODALF changed the database meanwhile")
-                     : bd_fail_db(cat, "cannot write to it");
+        s = rc == 0 ? bd_catalog_save(cat) : rc > 0 ? BD_ERR_LOCKED : bd_fail_db(cat, "cannot save the database");
     }
     bd_looked_drop(l);
-    if (s == BD_ERR_LOCKED) snprintf(why, cap, "another BRODALF has the database open");
-    else if (cat && s != BD_OK) snprintf(why, cap, "%s", cat->err[0] ? cat->err : bd_status_name(s));
+    if (s != BD_OK) snprintf(why, cap, "%s", cat && cat->err[0] ? cat->err : bd_status_name(s));
     catalog_free(cat, locked);
     return s;
 }

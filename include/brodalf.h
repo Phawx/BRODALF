@@ -305,7 +305,8 @@ void bd_catalog_close(bd_catalog *cat);
  * at the drives found that bears on what counts (a damaged copy, a wiped or
  * cloned drive) is then put into the database, opened for writing for a
  * moment: the next look reads other copies and may not find it. It waits
- * for nobody. Not BD_OK: it could not be kept, and why. */
+ * for nobody. Not BD_OK: it could not be kept, and why; BD_ERR_LOCKED:
+ * another BRODALF has the database open, or changed it since. */
 bd_status bd_catalog_close_keeping(bd_catalog *cat, char *why, size_t cap);
 
 /* 1 when the disk or share that path is on is not there now (a USB stick

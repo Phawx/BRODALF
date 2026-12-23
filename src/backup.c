@@ -3172,8 +3172,8 @@ static int small_writers(int sealed)
 
 static void say_no_room(const backup_dest *d, int n, bd_log_fn log, void *log_ctx)
 {
-    if (n > 1) bd_logf(log, log_ctx, "\"%s\" has no room for some of the files: they wait for another drive", d->label);
-    else bd_logf(log, log_ctx, "the drive has no room for some of the files: they wait for another drive");
+    if (n > 1) bd_logf(log, log_ctx, "\"%s\" has no room for some of the files", d->label);
+    else bd_logf(log, log_ctx, "the drive has no room for some of the files");
 }
 
 /* What became of a copy written from memory. */

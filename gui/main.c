@@ -1840,14 +1840,16 @@ static void format_time_ms(int64_t ms, wchar_t *out, size_t n)
 }
 
 /* How long ago, in whole days of this PC's calendar: "today",
- * "yesterday", "5 days ago". */
+ * "yesterday", "5 days ago"; from two months on in months, then in years. */
 static void format_ago_ms(int64_t ms, wchar_t *out, size_t n)
 {
     long long days = (long long)days_ago(ms);
     if (days < 0) days = 0;
     if (days == 0) swprintf(out, n, L"%ls", T(L"today"));
     else if (days == 1) swprintf(out, n, L"%ls", T(L"yesterday"));
-    else swprintf(out, n, TN(days, L"%lld day ago", L"%lld days ago"), days);
+    else if (days < 61) swprintf(out, n, TN(days, L"%lld day ago", L"%lld days ago"), days);
+    else if (days < 730) swprintf(out, n, TN(days * 100 / 3044, L"%lld month ago", L"%lld months ago"), days * 100 / 3044);
+    else swprintf(out, n, TN(days * 100 / 36525, L"%lld year ago", L"%lld years ago"), days * 100 / 36525);
 }
 
 /* The user's Documents folder, or "" (UX review 8, 15, 19: a save dialog
@@ -5027,7 +5029,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"%ls is FAT32 and cannot hold files of 4 GB or more; reformat it as exFAT or NTFS. Such files wait for another drive.")},
     {BD_WHY_FAT32 ". Such files wait for another drive",
      N_(L"This drive is FAT32 and cannot hold files of 4 GB or more; reformat it as exFAT or NTFS. Such files wait for another drive.")},
-    {"\"%s\" has no room for some of the files: they wait for another drive", N_(L"%ls has no room for some of the files. They wait for another drive."), 0},
+    {"\"%s\" has no room for some of the files", N_(L"%ls has no room for some of the files."), 0},
     {"nothing fits on \"%s\": it has %s free, and BRODALF keeps %s free on each drive for its database copies",
      N_(L"Nothing fits on %ls: it has %ls free, and BRODALF keeps %ls free on each drive for its database copies.")},
     {"no starred file fits on \"%s\": it has %s free, and BRODALF's own files there (the next copy of the database) take %s",
@@ -5134,7 +5136,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"files changed since the scan are read again and backed up as they are now", N_(L"Files changed since the scan are read again and backed up as they are now.")},
     {"files that are online-only (in the cloud, not on this PC) are skipped, not downloaded",
      N_(L"Files that are online only (in the cloud, not on this PC) are skipped, not downloaded.")},
-    {"the drive has no room for some of the files: they wait for another drive", N_(L"The drive has no room for some of the files. They wait for another drive."), 0},
+    {"the drive has no room for some of the files", N_(L"The drive has no room for some of the files."), 0},
     {"nothing fits on the drive: it has %s free, and BRODALF keeps %s free on each drive for its database copies",
      N_(L"Nothing fits on the drive: it has %ls free, and BRODALF keeps %ls free on each drive for its database copies.")},
     {"no starred file fits on the place: it has %s free, and BRODALF's own files there (the next copy of the database) take %s",
@@ -6227,12 +6229,12 @@ static void job_log(void *ctx, const char *message)
     /* "The drive is full" names the drive, as with several drives at once
      * (critique 0.22.0, 6). */
     char named[1200];
-    static const char full_line[] = "the drive has no room for some of the files: they wait for another drive";
+    static const char full_line[] = "the drive has no room for some of the files";
     static const char nothing_line[] = "nothing fits on the drive: ";
     if (j->log_drive > 0 && (!strcmp(message, full_line) || !strncmp(message, nothing_line, sizeof(nothing_line) - 1))) {
         char label[256] = "";
         if (bd_media_get(g_cat, j->log_drive, 0, media_label_cb, label) == BD_OK && label[0]) {
-            if (message[0] == 't') snprintf(named, sizeof(named), "\"%s\" has no room for some of the files: they wait for another drive", label);
+            if (message[0] == 't') snprintf(named, sizeof(named), "\"%s\" has no room for some of the files", label);
             else snprintf(named, sizeof(named), "nothing fits on \"%s\": %s", label, message + sizeof(nothing_line) - 1);
             message = named;
         }
@@ -12423,7 +12425,7 @@ static void show_detail(void)
                r->left_out ? T(L"Left out by a skip rule: still in your folder, but no longer backed up. BRODALF still tracks its "
                                L"copies.")
                            : says ? T(says) : L"");
-    if (r->state == BD_STATE_SAME) {
+    if (r->state == BD_STATE_SAME || (r->state == BD_STATE_DELETED && !r->is_dir)) {
         char path[2048], on[600];
         if (bd_same_contents(g_cat, r->node_id, path, sizeof(path), on, sizeof(on))) {
             wchar_t *wpath = widen(path), *won = widen(on);
@@ -22733,7 +22735,8 @@ static int deleted_cb(void *ctx, const bd_deleted_info *d)
     if (d->drives[0]) deleted_on_text(d->drives, d->drives_plugged, on, 600);
     else if (d->same_as[0]) {
         wchar_t *w = widen(d->same_drives), *as = widen(d->same_as);
-        swprintf(on, 600, T(L"%ls, as %ls (the same contents)"), w ? w : L"", as ? as : L"");
+        int len = swprintf(on, 600, L"%ls: ", T(L"The same contents"));
+        if (len > 0) swprintf(on + len, 600 - (size_t)len, T(L"%ls, on %ls"), as ? as : L"", w ? w : L"");
         free(w);
         free(as);
     }

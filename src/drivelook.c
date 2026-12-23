@@ -507,13 +507,9 @@ static int look_every(looker *k, bd_copy_marks *marks)
     return stopped ? -1 : 0;
 }
 
-/* reading: whether it can be kept is not known yet (looked.c), so it is not
- * said that they count no more. */
 static void say_look(const looker *k, const char *label, int hit, bd_log_fn log, void *log_ctx)
 {
     long long gone = k->f.gone, sized = k->f.longer + k->f.shorter, wrong = k->f.wrong;
-    const char *not_it = k->cat->reading ? "it is not counted" : "it no longer counts";
-    const char *not_they = k->cat->reading ? "they are not counted" : "they no longer count";
     if (hit) {
         bd_logf(log, log_ctx,
                 "\"%s\" looks hit by ransomware: at least %lld of its %lld copies are gone, encrypted or replaced by other files",
@@ -521,23 +517,23 @@ static void say_look(const looker *k, const char *label, int hit, bd_log_fn log,
         return;
     }
     if (gone == 1)
-        bd_logf(log, log_ctx, "1 copy on \"%s\" is gone: %s; the next backup to it copies that file again if you still have it", label,
-                not_it);
+        bd_logf(log, log_ctx, "1 copy on \"%s\" is gone: it no longer counts; the next backup to it copies that file again if you still "
+                              "have it", label);
     else if (gone)
-        bd_logf(log, log_ctx, "%lld copies on \"%s\" are gone: %s; the next backup to it copies the files you still have again", gone,
-                label, not_they);
+        bd_logf(log, log_ctx, "%lld copies on \"%s\" are gone: they no longer count; the next backup to it copies the files you still "
+                              "have again", gone, label);
     if (sized == 1)
-        bd_logf(log, log_ctx, "1 copy on \"%s\" has another size than it was written with: %s; the next backup to it copies that file "
-                              "again if you still have it", label, not_it);
+        bd_logf(log, log_ctx, "1 copy on \"%s\" has another size than it was written with: it no longer counts; the next backup to it "
+                              "copies that file again if you still have it", label);
     else if (sized)
-        bd_logf(log, log_ctx, "%lld copies on \"%s\" have another size than they were written with: %s; the next backup to it copies "
-                              "the files you still have again", sized, label, not_they);
+        bd_logf(log, log_ctx, "%lld copies on \"%s\" have another size than they were written with: they no longer count; the next "
+                              "backup to it copies the files you still have again", sized, label);
     if (wrong == 1)
-        bd_logf(log, log_ctx, "1 copy just read on \"%s\" is damaged: %s. Others on it may be too: check every copy on it", label,
-                not_it);
+        bd_logf(log, log_ctx, "1 copy just read on \"%s\" is damaged: it no longer counts. Others on it may be too: check every copy on it",
+                label);
     else if (wrong)
-        bd_logf(log, log_ctx, "%lld copies just read on \"%s\" are damaged: %s. Others on it may be too: check every copy on it", wrong,
-                label, not_they);
+        bd_logf(log, log_ctx, "%lld copies just read on \"%s\" are damaged: they no longer count. Others on it may be too: check every "
+                              "copy on it", wrong, label);
 }
 
 /* connecting: just plugged in. unnamed: the disk has no ID file that reads, and is

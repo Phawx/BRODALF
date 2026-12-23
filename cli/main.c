@@ -1455,6 +1455,8 @@ static const char *shown_name(const char *s)
     return out;
 }
 
+static int g_reading; /* the database is open only to look at */
+
 static void log_line(void *ctx, const char *msg)
 {
     (void)ctx;
@@ -1484,12 +1486,22 @@ static void log_line(void *ctx, const char *msg)
         ends_with(msg, " left alone because something else was already there") ||
         (!strncmp(msg, "something else is already at ", 29) && ends_with(msg, "; left alone")))
         return;
+    /* A command that only looks does not know yet whether it can keep what
+     * it found (close_cat): the copy does not count for what it says now. */
+    char now[1200];
+    static const char *const counts[][2] = {{": it no longer counts", ": it is not counted"}, {": they no longer count", ": they are not counted"}};
+    for (int i = 0; i < 2 && g_reading; i++) {
+        const char *at = strstr(msg, counts[i][0]);
+        if (!at) continue;
+        snprintf(now, sizeof(now), "%.*s%s%s", (int)(at - msg), msg, counts[i][1], at + strlen(counts[i][0]));
+        msg = now;
+    }
     /* In a backup to several drives in turn, the drive the line is about
      * is named, as with all at once (full pass 0.23.0, U125). */
     char named[1200];
     static const char nothing_line[] = "nothing fits on the drive: ";
-    if (g_log_drive[0] && !strcmp(msg, "the drive has no room for some of the files: they wait for another drive")) {
-        snprintf(named, sizeof(named), "\"%s\" has no room for some of the files: they wait for another drive", g_log_drive);
+    if (g_log_drive[0] && !strcmp(msg, "the drive has no room for some of the files")) {
+        snprintf(named, sizeof(named), "\"%s\" has no room for some of the files", g_log_drive);
         msg = named;
     } else if (g_log_drive[0] && !strncmp(msg, nothing_line, sizeof(nothing_line) - 1)) {
         snprintf(named, sizeof(named), "nothing fits on \"%s\": %s", g_log_drive, msg + sizeof(nothing_line) - 1);
@@ -1549,7 +1561,9 @@ static void close_cat(bd_catalog *cat)
      * nothing was changed. */
     if (g_first_pass && !bd_catalog_encrypts_any(cat)) bd_catalog_drop_passphrase(cat);
     char why[1200];
-    if (bd_catalog_close_keeping(cat, why, sizeof(why)) == BD_OK) return;
+    bd_status s = bd_catalog_close_keeping(cat, why, sizeof(why));
+    if (s == BD_OK) return;
+    if (s == BD_ERR_LOCKED) snprintf(why, sizeof(why), "another BRODALF is using the database");
     clear_progress();
     fflush(stdout);
     fprintf(stderr, CATF("brodalf: what this command just found on the drives could not be kept: %s.\n"
@@ -6153,15 +6167,18 @@ static void print_children(const tree_ctx *up, int64_t node_id)
 /* tree: of the files counted as available, those of which only an older
  * version is there; and of all, the others no drive that counts holds as
  * they are now. */
-static const char *older_words(int64_t older, int64_t files, int64_t backed_up)
+static const char *older_words(int64_t older, int64_t files, int64_t backed_up, int64_t not_counted)
 {
-    static char buf[128];
+    static char buf[192];
+    size_t n = 0;
+    int64_t rest = files - backed_up - older;
     buf[0] = '\0';
-    if (older > 0) snprintf(buf, sizeof(buf), ", %lld only as an older version", (long long)older);
-    if (files - backed_up > older) {
-        size_t n = strlen(buf);
-        snprintf(buf + n, sizeof(buf) - n, ", %lld not backed up", (long long)(files - backed_up - older));
-    }
+    if (older > 0) n += (size_t)snprintf(buf, sizeof(buf), ", %lld only as an older version", (long long)older);
+    /* Copied, but only to a drive whose copies do not count: it may be here. */
+    if (not_counted > rest) not_counted = rest;
+    if (not_counted > 0) n += (size_t)snprintf(buf + n, sizeof(buf) - n, ", %lld on no drive that counts", (long long)not_counted);
+    else not_counted = 0;
+    if (rest > not_counted) snprintf(buf + n, sizeof(buf) - n, ", %lld not backed up", (long long)(rest - not_counted));
     return buf;
 }
 
@@ -6210,9 +6227,9 @@ static void print_node(const tree_ctx *t, const bd_node_info *n)
         printf("  (could not be opened at the last scan: nothing in it is backed up)");
     else if (n->is_dir && n->unread)
         printf("  (could not be opened at the last scan; of the %s known from before, %lld available%s)",
-               count_of(n->files_total, "file", "files"), (long long)n->files_available, older_words(n->files_older_only, n->files_total, n->files_backed_up));
+               count_of(n->files_total, "file", "files"), (long long)n->files_available, older_words(n->files_older_only, n->files_total, n->files_backed_up, n->files_not_counted));
     else if (n->is_dir)
-        printf("  (%lld of %lld available%s)", (long long)n->files_available, (long long)n->files_total, older_words(n->files_older_only, n->files_total, n->files_backed_up));
+        printf("  (%lld of %lld available%s)", (long long)n->files_available, (long long)n->files_total, older_words(n->files_older_only, n->files_total, n->files_backed_up, n->files_not_counted));
     if (!n->is_dir && n->version_count > 1) printf("  v%d", n->version_no);
     if (!n->is_dir && n->efs) printf("  (encrypted by Windows)");
     if (!n->is_dir && n->data_bytes >= 0) {
@@ -6277,12 +6294,12 @@ static int print_tree_source(void *ctx, const bd_source_info *info)
         return 0;
     }
     printf("%s  (%s)  %lld of %lld available%s", info->name, info->path, (long long)info->files_available,
-           (long long)info->files_total, older_words(info->files_older_only, info->files_total, info->files_backed_up));
+           (long long)info->files_total, older_words(info->files_older_only, info->files_total, info->files_backed_up, info->files_not_counted));
     bd_unseen us;
     if (bd_unseen_get(cat, info->source_id, &us) == BD_OK && us.folders)
         printf(", and %s could not be opened: what is in %s now is not known", count_of(us.folders, "folder", "folders"),
                us.folders == 1 ? "it" : "them");
-    if (info->offline_media_label) printf(", copies on %s", info->offline_media_label);
+    if (info->offline_media_label && info->state == BD_STATE_OFFLINE) printf(", copies on %s", info->offline_media_label);
     printf("\n");
     same_disk_names sd;
     memset(&sd, 0, sizeof(sd));
@@ -6421,13 +6438,24 @@ static int find_version_cb(void *ctx, const bd_copy_info *c)
  * date, so scanning first is suggested (never done by itself). */
 #define SCAN_OLD_HOURS 4
 
+/* How long ago the time ms was, in the unit that says it best: hours, from
+ * two days on days, then months, then years. */
+static const char *age_words(int64_t ms)
+{
+    int64_t days = ((int64_t)time(NULL) * 1000 - ms) / 86400000;
+    if (days < 2) return count_of(((int64_t)time(NULL) * 1000 - ms) / 3600000, "hour", "hours");
+    if (days < 61) return count_of(days, "day", "days");
+    if (days < 730) return count_of(days * 100 / 3044, "month", "months");
+    return count_of(days * 100 / 36525, "year", "years");
+}
+
 /* Such a scan: how old it is, in words; 0 when it is not. */
 static const char *scan_old_words(int64_t scan_ms)
 {
     static char out[96];
     if (!bd_is_old(scan_ms, SCAN_OLD_HOURS * 3600000LL)) return NULL;
     int64_t hours = ((int64_t)time(NULL) * 1000 - scan_ms) / 3600000;
-    if (hours >= SCAN_OLD_HOURS) snprintf(out, sizeof(out), "%lld hours old", (long long)hours);
+    if (hours >= SCAN_OLD_HOURS) snprintf(out, sizeof(out), "%s old", age_words(scan_ms));
     else snprintf(out, sizeof(out), "of a time not known (the clock of this PC was wrong then)");
     return out;
 }
@@ -6458,7 +6486,7 @@ static void say_scan_old(bd_catalog *cat)
     char when[32];
     format_day(ms, when, sizeof(when));
     if (hours >= SCAN_OLD_HOURS)
-        printf("this is as of the scan of %s, %lld hours ago: files changed since are not counted (scan first)\n", when, (long long)hours);
+        printf("this is as of the scan of %s, %s ago: files changed since are not counted (scan first)\n", when, age_words(ms));
     else
         printf("this is as of a scan %s: files changed since are not counted (scan first)\n", old);
 }
@@ -6617,6 +6645,27 @@ static int mass_warning(bd_catalog *cat)
 
 /* label: the drive's name, when there are several; cat: to list the
  * roots left out (NULL: not listed). */
+/* No file to copy, of n, fits on a drive: "... on it" follows. */
+static const char *none_fit_words(int64_t n)
+{
+    static char b[80];
+    if (n == 1) snprintf(b, sizeof(b), "the 1 file to copy does not fit");
+    else snprintf(b, sizeof(b), "none of the %lld files to copy fits", (long long)n);
+    return b;
+}
+
+/* What comes of the files that do not fit on a drive: nothing, when every
+ * file has its copies already. They are called what: "it" or "they", or
+ * "the files" and the like. */
+static int every_file_at_goal(bd_catalog *cat);
+static const char *no_room_then(bd_catalog *cat, const char *what)
+{
+    static char b[160];
+    if (cat && every_file_at_goal(cat)) snprintf(b, sizeof(b), "every file has the copies you want on your other drives, so nothing waits");
+    else snprintf(b, sizeof(b), "%s wait%s for another drive", what, strcmp(what, "it") == 0 ? "s" : "");
+    return b;
+}
+
 static void print_preview(bd_catalog *cat, const char *label, const bd_backup_preview_info *p)
 {
     if (g_json) {
@@ -6706,11 +6755,11 @@ static void print_preview(bd_catalog *cat, const char *label, const bd_backup_pr
         if (p->no_file_fits) {
             human_bytes(p->room_bytes, room_s, sizeof(room_s));
             printf("free on the drive: %s%s, of which BRODALF keeps free %s;\n"
-                   "the %s left is too little for any of the files, so nothing will fit: the files wait for another drive\n",
-                   free_s, p->free_is_current ? "" : " (as last seen)", res, room_s);
+                   "the %s left is too little for any of the files, so nothing will fit: %s\n",
+                   free_s, p->free_is_current ? "" : " (as last seen)", res, room_s, no_room_then(cat, "the files"));
         } else if (p->nothing_fits)
             printf("free on the drive: %s%s, but BRODALF keeps free %s, so nothing will fit:\n"
-                   "the files wait for another drive\n", free_s, p->free_is_current ? "" : " (as last seen)", res);
+                   "%s\n", free_s, p->free_is_current ? "" : " (as last seen)", res, no_room_then(cat, "the files"));
         else
             printf("free on the drive: %s%s, of which BRODALF keeps free %s\n", free_s,
                    p->free_is_current ? "" : " (as last seen)", res);
@@ -6725,11 +6774,11 @@ static void print_preview(bd_catalog *cat, const char *label, const bd_backup_pr
         /* As the backup says what did not fit (critique 0.23.0, U61). */
         if (p->files_wont_fit > 0) {
             human_bytes(p->bytes_wont_fit, size, sizeof(size));
-            printf("%lld file%s (%s) will not fit and wait%s for another drive\n", (long long)p->files_wont_fit,
-                   PL(p->files_wont_fit), size, p->files_wont_fit == 1 ? "s" : "");
+            printf("%lld file%s (%s) will not fit: %s\n", (long long)p->files_wont_fit,
+                   PL(p->files_wont_fit), size, no_room_then(cat, p->files_wont_fit == 1 ? "it" : "they"));
         } else {
             human_bytes(p->bytes_short, size, sizeof(size));
-            printf("about %s will not fit: those files wait for another drive\n", size);
+            printf("about %s will not fit: %s\n", size, no_room_then(cat, "those files"));
         }
     }
     if (p->files_over_limit) {
@@ -9415,7 +9464,6 @@ static int media_is_place(bd_catalog *cat, int64_t id);
 static int g_unread_said;
 
 /* The JSON fields or the lines for one drive's backup. */
-static int every_file_at_goal(bd_catalog *cat);
 /* Drives the run still backs up to after the one whose result is printed. */
 static int g_drives_to_come;
 
@@ -9569,7 +9617,7 @@ static void print_backup_result(bd_catalog *cat, const char *label, int64_t medi
         human_bytes(bs->bytes_no_room, size, sizeof(size));
         printf("%s (%s) did not fit (%s): the drive%s after it in this backup may take %s\n",
                count_of(bs->files_no_room, "file", "files"), size,
-               bs->nothing_fits ? "nothing fits after the space kept free for the database" : "no room for it on this drive",
+               bs->nothing_fits ? "nothing fits after the space kept free for the database" : bs->files_no_room == 1 ? "no room for it on this drive" : "no room for them on this drive",
                g_drives_to_come == 1 ? "" : "s", bs->files_no_room == 1 ? "it" : "them");
     } else if (bs->files_no_room) {
         /* Too big for FAT32 whatever room there is: said below, not here. */
@@ -11040,10 +11088,9 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
                 if (!pv[i].refused_why && !media_is_place(cat, ids[i]) && p->files_to_copy > 0 &&
                     (p->nothing_fits || p->no_file_fits || p->files_wont_fit >= p->files_to_copy)) {
                     if (!g_json)
-                        fprintf(msg_out(), CATF("\"%s\" is left out: none of the %s to copy fit%s on it (brodalf-cli preview "
+                        fprintf(msg_out(), CATF("\"%s\" is left out: %s on it (brodalf-cli preview "
                                                 "<database> %s says why)\n"),
-                                label_of(cat, ids[i]), count_of(p->files_to_copy, "file", "files"),
-                                p->files_to_copy == 1 ? "s" : "", sh_word(label_of(cat, ids[i])));
+                                label_of(cat, ids[i]), none_fit_words(p->files_to_copy), sh_word(label_of(cat, ids[i])));
                     left_out_of_backup(label_of(cat, ids[i]), "no file fits", p);
                     continue;
                 }
@@ -11816,6 +11863,7 @@ static int run(int argc, char **argv)
         return 1;
     }
     int reading = only_reads(cmd, argc, argv, npos);
+    g_reading = reading;
     bd_status os;
     if (bd_catalog_file_needs_passphrase(path)) {
         if (g_recovery && !bd_catalog_file_has_recovery_key(path))
@@ -14525,9 +14573,9 @@ static int run(int argc, char **argv)
             } else {
                 /* The preview of this drive, so it runs as printed
                  * (critique 0.25.0, 24). */
-                printf("The next backup to \"%s\" copies nothing: none of the %lld file%s to copy fit%s on it\n"
+                printf("The next backup to \"%s\" copies nothing: %s on it\n"
                        "(brodalf-cli preview %s \"%s\" says why)\n",
-                       dl, (long long)pv.files_to_copy, PL(pv.files_to_copy), pv.files_to_copy == 1 ? "s" : "",
+                       dl, none_fit_words(pv.files_to_copy),
                        CATT("<database>"), dl);
             }
         } else if (media_id && pv.mass_change && !g_json) {

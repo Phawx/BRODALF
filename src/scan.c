@@ -25,7 +25,7 @@ static char *sanitize_name(const char *folder)
     return name;
 }
 
-/* catalog-r<digits>.brodalf: the copies of the catalog on a drive. */
+/* catalog-r<digits>-<letters>.brodalf: the copies of the catalog on a drive. */
 static int catalog_copy_name(const char *name)
 {
     static const char pre[] = "catalog-r", post[] = ".brodalf";
@@ -33,8 +33,11 @@ static int catalog_copy_name(const char *name)
     if (n <= a + b) return 0;
     for (k = 0; k < a; k++) if ((name[k] | 0x20) != pre[k]) return 0;
     for (k = 0; k < b; k++) if ((name[n - b + k] | 0x20) != post[k]) return 0;
-    for (k = a; k < n - b; k++) if (name[k] < '0' || name[k] > '9') return 0;
-    return 1;
+    for (k = a; k < n - b && name[k] >= '0' && name[k] <= '9'; k++) {}
+    if (k == a) return 0;
+    if (k < n - b && name[k] == '-')
+        for (k++; k < n - b && ((name[k] >= '0' && name[k] <= '9') || ((name[k] | 0x20) >= 'a' && (name[k] | 0x20) <= 'z')); k++) {}
+    return k == n - b;
 }
 
 /* Names next to the backup roots on a drive that are BRODALF's own. */

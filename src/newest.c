@@ -5,14 +5,14 @@
  * that changed has its newer copies under .versions, a moved or renamed
  * file keeps its old name, a file in a folder set to be encrypted is a
  * sealed .bdenc, and deleted files are mixed in with the rest. So every
- * database copy gets a plain text file beside it, newest-copies-r<N>.txt,
+ * database copy gets a plain text file beside it, newest-copies-r<N>-<line>.txt,
  * naming each file whose newest copy on that drive is not in its own place,
  * and where that copy is. Like the database copies, none is ever
  * overwritten; a new one is written only when what it says changed since
  * the newest one there, which otherwise goes with the new database copy too
  * (the list to use has the highest number not above the copy's).
  *
- * Beside it goes checksums-r<N>.txt, every plain copy on the drive with
+ * Beside it goes checksums-r<N>-<line>.txt, every plain copy on the drive with
  * its BLAKE3 checksum in the form b3sum --check reads, so the copies can be
  * checked without BRODALF too; it too is written only when it changed.
  *
@@ -709,7 +709,7 @@ static const char *const READ_ME[] = {
     "Without BRODALF: your files are in <database id>\\<backup root> in this folder, with their\n"
     "own names and folders, unless the backup was encrypted (files ending in .bdenc) or hides names.\n"
     "Each folder holds the first copy made of each file; newer versions are in .versions folders.\n"
-    "Beside the database copies in <database id>, the newest-copies-r<number>.txt with the highest\n"
+    "Beside the database copies in <database id>, the newest-copies-r<number>-<letters>.txt with the highest\n"
     "number lists each file whose newest copy is somewhere else on this drive, and where.\n",
 };
 

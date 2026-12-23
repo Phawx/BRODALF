@@ -8305,7 +8305,7 @@ static int cmd_recover(int argc, char **argv)
                 return refuse(NULL, m);
             }
             return refuse(NULL, "no database copy was found there: a backup drive keeps them as "
-                                "BRODALF/<database ID>/catalog-r<revision>.brodalf");
+                                "BRODALF/<database ID>/catalog-r<number>-<letters>.brodalf");
         }
         if (f.catalogs > 1) {
             if (g_json) J_END();

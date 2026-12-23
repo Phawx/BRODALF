@@ -973,33 +973,12 @@ doesn't fit is counted as "no room" and skipped, and waits for another
 drive. Every drive gets whatever it is missing, so a large set of folders
 spreads across drives with no follow-up mode.
 
-At the end of every backup the database is saved and copied to the drive as
-`catalog-r<revision>.brodalf` (`bd_catalog_revision`: how many times the
-database has been saved), never over an existing copy. An encrypted drive
-always gets an encrypted copy. Two copies of one database used apart can
-reach the same revision: when the drive's copy of that revision is not this
-one's (each save has a `save_id`, kept in the copy), this one goes beside it
-as `catalog-r<revision>-<tag>.brodalf`, the tag being the first 8
-characters of its `save_id`, the clash is kept in table `media_catalog` and
-the window says the drive holds two. Its list of newest copies gets the
-same tag (`newest-copies-r<revision>-<tag>.txt`) and names the copy it goes
-with. Recovery takes the newest copy of the line saved last (see
-[Recovering a lost database](#recovering-a-lost-database)); 0.14.0 and
-older skip tagged names.
-
-A catalog recovered from an older copy and used on counts on from that
-copy's revision, so on a drive that holds the copies of the line it left,
-its own would sort below them. A backup to such a drive therefore first
-raises the catalog's next revision above them (`pass_other_line` in
-`src/media.c`), only when the copy with the highest revision there is
-surely another line's and was saved before this catalog's last save. The
-setting `other_line.<media id>` ("<their revision> <this one's then>") keeps
-the note that the drive holds another line's copies for as many saves as
-it would have taken to pass them. That note names the copy's own file, since
-`recover` with the drive takes the line saved last, and calls it newer only
-when it was saved after the open catalog. Which copies open with an earlier
-passphrase is told by the wrapped key in each, not by its revision
-(`own_count`): another line's numbers say nothing about it.
+At the end of every backup a copy of the database goes to the drive as
+`catalog-r<number>-<line>.brodalf`, never over an existing one, and not when
+the newest there already is this number (`bd_catalog_copy_to_media`; see
+[The .brodalf file](#the-brodalf-file) for numbers and lines). An encrypted
+drive always gets an encrypted copy. Its list of newest copies has the same
+number and line in its name.
 
 A scan also leaves out BRODALF's own store inside a backup root: a folder
 named `BRODALF` that holds this catalog's `BRODALF.media` (an extra place

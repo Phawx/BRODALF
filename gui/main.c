@@ -1543,7 +1543,7 @@ static const wchar_t *const g_drive_words[] = {
     N_(L"Without BRODALF: your files are in <database id>\\<backup root> in this folder, with their\nown "
        L"names and folders, unless the backup was encrypted (files ending in .bdenc) or hides names.\nEach "
        L"folder holds the first copy made of each file; newer versions are in .versions folders.\nBeside the "
-       L"database copies in <database id>, the newest-copies-r<number>.txt with the highest\nnumber lists "
+       L"database copies in <database id>, the newest-copies-r<number>-<letters>.txt with the highest\nnumber lists "
        L"each file whose newest copy is somewhere else on this drive, and where.\n"),
 };
 

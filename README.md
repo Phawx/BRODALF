@@ -2179,8 +2179,8 @@ The owner's answers of 2026-11-25 (in the project's files as
   copy is verified on connected storage. Clicking an entry shows its
   details in a second pane.
 - **A copy of the database goes onto each drive** at the end of every
-  backup to it, as `catalog-r<revision>.brodalf`, never over an older copy
-  (0.6.0 and older wrote `catalog-backup.brodalf`). Space is kept free on
+  backup to it, as `catalog-r<number>-<letters>.brodalf`, never over an older
+  copy. Space is kept free on
   every drive so it always fits (512 MB by default).
 - **Never overwrite, move or delete on a drive** (2026-11-25). Old versions
   are never pruned; a new version goes alongside the old under `.versions`.
@@ -2444,10 +2444,9 @@ A drive that was not closed properly (in 0.18.0, tested on Linux
 through a test hook only): a real FAT32 or exFAT stick pulled out
 while in use, then plugged in again, to see that Windows marks it as
 needing a check and that BRODALF says so (in the warnings bar and on the
-command line), removes nothing on it and still backs up and saves the
-database; the same after a power cut; the warning gone once the stick is
-checked in File Explorer, and the database's `.kept` files removed at the
-next save; and a drive on NTFS, whose mark should behave the same way.
+command line), removes nothing on it and still backs up, also with the
+database on it; the same after a power cut; the warning gone once the stick is
+checked in File Explorer; and a drive on NTFS, whose mark should behave the same way.
 
 Since 0.15.0 the Windows runner does these items from the lists below for
 real: a FAT32 volume with a file of 4 GB or more, exFAT and FAT32 modified
@@ -2582,10 +2581,9 @@ limits of the new work:
   `drives` and the drive's details warn once the free space comes near
   it, and say when no files fit any more. Remove old `catalog-r*.brodalf` files by hand if a drive needs the room.
 - Two copies of one database used apart (say, one brought back from a
-  drive while the other went on) can reach the same revision. The later
-  one then goes beside the other with a tag in its name,
-  `catalog-r<revision>-<tag>.brodalf`, and BRODALF says the drive holds two
-  of them. 0.14.0 and older do not see a copy with a tag when recovering.
+  drive while the other went on) each know only their own backups, and
+  BRODALF cannot join them. Their copies on a drive have other letters in
+  their names, and BRODALF says that the drive holds one of the other.
 - The list of newest copies beside a database copy is only written on
   plain drives: on an encrypted drive it would show what the encryption
   hides.
@@ -2597,17 +2595,11 @@ limits of the new work:
   of its reach. The read-back offer after a backup says to unplug and
   replug the drive first; Check drive's read back on a later day does
   prove it. Until a copy is read back, the full-copy bars show it striped.
-- An encrypted database is kept in memory while it is open, never on the
-  disk unencrypted, but Windows may still write memory to its page file,
-  or to `hiberfil.sys` when the PC hibernates. BitLocker on the system
-  drive covers both. Encrypting a database that was plain deletes its
-  unencrypted working copy, but, as with any deleted file, does not
-  overwrite the space it took on the disk. The database takes about its
-  own size in memory, and twice that for a moment while it is saved.
-- `brodalf-cli` errors that end the program (`die()`) do not save the
-  catalog; Ctrl+C does.
-- 0.4.0 and earlier refuse an encrypted catalog that has a recovery key, as
-  a newer format.
+- Nothing of an encrypted database is on the disk unencrypted, but Windows
+  may write what is in memory to its page file, or to `hiberfil.sys` when
+  the PC hibernates. BitLocker on the system drive covers both. Encrypting
+  a database that was plain writes it anew and deletes the plain file, but,
+  as with any deleted file, does not overwrite the space it took.
 - Case-insensitive matching keys (`nodes.rel_fold`) are only written by
   Windows builds, so files added to a catalog by a POSIX build have none.
 - The files are encrypted with one key that never changes. After a

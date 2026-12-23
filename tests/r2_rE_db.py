@@ -243,7 +243,9 @@ if tests("copies"):
     if copies(red) != a or copies(blue) != z:
         bad("copies: another copy though nothing changed: %s" % copies(red)[len(a):])
     expect(0, "copies: a change", "option", db, "check_days", "44")
-    expect(0, "copies: backup again", "backup", db, "Red")
+    # A setting alone is nothing that another copy lacks: a file too.
+    write(os.path.join(b, "Docs", "onred.txt"), "on Red\n")
+    expect(0, "copies: backup again", "backup", db, "Red", "--scan")
     if len(copies(red)) != len(a) + 1:
         bad("copies: %d new copies after a change" % (len(copies(red)) - len(a)))
     # Recovered from the older copy on Blue: another line, under other names;
@@ -253,12 +255,12 @@ if tests("copies"):
     os.rename(red, red + "-off")
     expect(0, "copies: recover", "recover", blue, db)
     os.rename(red + "-off", red)
-    expect(None, "copies: Red's is another line's", "drives", db, has=['"Red" has', "that the open one did not save"])
+    expect(None, "copies: Red's is another line's", "drives", db, has=['"Red" has', "that was used apart from this one"])
     write(os.path.join(b, "Docs", "more.txt"), "more\n")
     expect(0, "copies: on to Blue", "backup", db, "Blue", "--scan")
     if copies(blue)[-1].rsplit("-", 1)[1] == tag:
         bad("copies: a recovered database keeps the letters of the one it came from")
-    expect(None, "copies: Red's is another line's", "drives", db, has="that the open one did not save")
+    expect(None, "copies: Red's is another line's", "drives", db, has="that was used apart from this one")
     before = set(copies(red))
     expect(0, "copies: on to Red", "backup", db, "Red")
     if not before < set(copies(red)):

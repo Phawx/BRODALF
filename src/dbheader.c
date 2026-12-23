@@ -4,7 +4,7 @@
  *     16  catalog id             32  save id       48  line id
  *     64  number                 72  saved, ms
  *     80  ancestors given        84  ancestors in all
- *     88  64 times line id (16) and last number shared (8)
+ *     88  32 times line id (16), numbers sure and last (8 each), save id (16)
  *   1624  key block (96)       1720  recovery key block (96)
  *   1816  file id              1832  id of the file before it
  *   1848  sequence number      1856  page size    1860  fan
@@ -49,7 +49,7 @@ static void mac_of(const uint8_t *in, const uint8_t key[32], uint8_t out[32])
 {
     uint8_t k[32];
     blake3_hasher h;
-    blake3_hasher_init_derive_key(&h, "BRODALF database header, format 2");
+    blake3_hasher_init_derive_key(&h, "BRODALF database header, format 3");
     blake3_hasher_update(&h, key, 32);
     blake3_hasher_finalize(&h, k, 32);
     blake3_hasher_init_keyed(&h, k);
@@ -74,8 +74,11 @@ void bd_dbh_encode(const bd_dbheader *h, const uint8_t *key, uint8_t out[BD_DBH_
     p32(out + 80, n);
     p32(out + 84, h->ancestors_total);
     for (uint32_t i = 0; i < n; i++) {
-        memcpy(out + 88 + 24 * i, h->ancestor[i].line, 16);
-        p64(out + 104 + 24 * i, h->ancestor[i].last);
+        uint8_t *a = out + 88 + 48 * i;
+        memcpy(a, h->ancestor[i].line, 16);
+        p64(a + 16, h->ancestor[i].sure);
+        p64(a + 24, h->ancestor[i].last);
+        memcpy(a + 32, h->ancestor[i].save, 16);
     }
     memcpy(out + 1624, h->key_block, 96);
     memcpy(out + 1720, h->recovery_block, 96);
@@ -113,8 +116,11 @@ int bd_dbh_decode(const uint8_t in[BD_DBH_SIZE], bd_dbheader *h)
     if (h->n_ancestors > BD_DBH_ANCESTORS || (!(h->flags & BD_DBH_ENCRYPTED) && memcmp(in + MAC_AT, none, 32) != 0))
         return BD_DBH_DAMAGED;
     for (uint32_t i = 0; i < h->n_ancestors; i++) {
-        memcpy(h->ancestor[i].line, in + 88 + 24 * i, 16);
-        h->ancestor[i].last = g64(in + 104 + 24 * i);
+        const uint8_t *a = in + 88 + 48 * i;
+        memcpy(h->ancestor[i].line, a, 16);
+        h->ancestor[i].sure = g64(a + 16);
+        h->ancestor[i].last = g64(a + 24);
+        memcpy(h->ancestor[i].save, a + 32, 16);
     }
     memcpy(h->key_block, in + 1624, 96);
     memcpy(h->recovery_block, in + 1720, 96);
@@ -162,11 +168,16 @@ int bd_dbh_read(const char *path, bd_dbheader *out)
     return BD_DBH_OK;
 }
 
-/* Is save number n of line in what h's file came from? */
-static int came_from(const bd_dbheader *h, const uint8_t line[16], uint64_t n)
+/* Is the save that a's file is part of what h's file came from? */
+static int came_from(const bd_dbheader *h, const bd_dbheader *a)
 {
-    for (uint32_t i = 0; i < h->n_ancestors; i++)
-        if (memcmp(h->ancestor[i].line, line, 16) == 0) return n <= h->ancestor[i].last;
+    static const uint8_t none[16];
+    for (uint32_t i = 0; i < h->n_ancestors; i++) {
+        const bd_dbh_ancestor *x = &h->ancestor[i];
+        if (memcmp(x->line, a->line_id, 16) != 0) continue;
+        if (a->number <= x->sure) return 1;
+        if (a->number == x->last && (memcmp(x->save, a->save_id, 16) == 0 || memcmp(x->save, none, 16) == 0)) return 1;
+    }
     return 0;
 }
 
@@ -178,7 +189,7 @@ int bd_dbh_order(const bd_dbheader *a, const bd_dbheader *b)
         /* One number saved twice: the file was copied and both were used. */
         return memcmp(a->save_id, b->save_id, 16) == 0 ? BD_DBH_SAME : BD_DBH_APART;
     }
-    if (came_from(b, a->line_id, a->number)) return BD_DBH_OLDER;
-    if (came_from(a, b->line_id, b->number)) return BD_DBH_NEWER;
+    if (came_from(b, a)) return BD_DBH_OLDER;
+    if (came_from(a, b)) return BD_DBH_NEWER;
     return BD_DBH_APART;
 }

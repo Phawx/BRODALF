@@ -151,7 +151,7 @@ def u99_case(tag, enc_args, b_first, more_drives=()):
     return db, vault, others
 
 
-NOTE = 'drive "Vault" has a copy of this database that the open one did not save'
+NOTE = 'drive "Vault" has a copy of this database that was used apart from this one'
 MAYBE = 'drive "Vault" has an encrypted copy of this database that the open one has no record of saving'
 
 
@@ -168,11 +168,11 @@ if want("U99"):
         # No passphrase at hand: what can be told without it is said.
         for cmd in commands(db, vault):
             expect(None, "U99%s: %s, no passphrase" % (tag, cmd[0]), *cmd,
-                   any_=[NOTE, "brodalf-cli recover " + vault], no_any=MAYBE)
+                   any_=[NOTE, "brodalf-cli take-in %s Vault" % db], no_any=MAYBE)
         # With the passphrase given: it is told for sure.
         for cmd in commands(db, vault):
             expect(None, "U99%s: %s, passphrase given" % (tag, cmd[0]), *cmd, env=P,
-                   any_=[NOTE, "brodalf-cli recover " + vault], no_any=MAYBE)
+                   any_=[NOTE, "brodalf-cli take-in %s Vault" % db], no_any=MAYBE)
         # A backup is told before it writes the stale line's copy there,
         # and leaves line B's copies where they are.
         expect(None, "U99%s: backup to Vault" % tag, "backup", db, vault, env=P, any_=NOTE, no_any=MAYBE)
@@ -185,9 +185,9 @@ if want("U99"):
     blue = others[0]
     os.rename(blue + ".away", blue)
     expect(None, "U99p: status, Vault and Blue, no passphrase", "status", db,
-           any_=[NOTE, 'drive "Blue" has a copy of this database that the open one did not save'])
+           any_=[NOTE, 'drive "Blue" has a copy of this database that was used apart from this one'])
     expect(None, "U99p: status, Vault and Blue, passphrase", "status", db, env=P,
-           any_=[NOTE, 'drive "Blue" has a copy of this database that the open one did not save'], no_any=MAYBE)
+           any_=[NOTE, 'drive "Blue" has a copy of this database that was used apart from this one'], no_any=MAYBE)
 
     # The open database's own encrypted copy: no note, with or without it.
     base = folder("u99own")
@@ -203,7 +203,7 @@ if want("U99"):
     write(os.path.join(src, "y.txt"), "y\n")
     expect(0, "U99own: scan again", "scan", db)
     for e in (None, P):
-        expect(None, "U99own: status", "status", db, "Vault", env=e, no_any=["no record of saving", "did not save"])
+        expect(None, "U99own: status", "status", db, "Vault", env=e, no_any=["no record of saving", "used apart"])
 
 
 # ---- A made-up /sys and /dev/disk/by-uuid (U104, U223) --------------------------------------------

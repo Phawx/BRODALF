@@ -138,7 +138,7 @@ add_library(brodalf_core STATIC
     src/names.c
     src/newest.c
     src/pagefile.c
-    src/behind.c
+    src/behind.c src/takein.c
     src/history.c
     src/platform_posix.c
     src/platform_win32.c
@@ -326,6 +326,11 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(r2_h1_behind PRIVATE brodalf_core)
     target_include_directories(r2_h1_behind PRIVATE src)
     add_test(NAME r2_h1_behind COMMAND r2_h1_behind)
+    # Two PCs with a copy of one database each and shared drives, in any order.
+    add_executable(r3_m4_twopcs tests/r3_m4_twopcs.c)
+    target_link_libraries(r3_m4_twopcs PRIVATE brodalf_core)
+    target_include_directories(r3_m4_twopcs PRIVATE src)
+    add_test(NAME r3_m4_twopcs COMMAND r3_m4_twopcs)
     # Every view's word for every kind of file; what the figures after a job
     # take with many drives; a folder renamed only in letter case.
     add_executable(r2_g3_says tests/r2_g3_says.c)
@@ -772,6 +777,9 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r2_k2_catchup
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r2_k2_catchup.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r2-k2-catchup)
+            add_test(NAME r3_m4_cli
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r3_m4_cli.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r3-m4-cli)
             add_test(NAME cli_fixes_026d
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_026d.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-026d
@@ -946,6 +954,8 @@ if(BRODALF_BUILD_TESTS)
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_026k.py ${CMAKE_CURRENT_SOURCE_DIR})
             add_test(NAME gui_text_r2_g2
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_r2_g2.py ${CMAKE_CURRENT_SOURCE_DIR})
+            add_test(NAME r3_m4_gui
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r3_m4_gui.py ${CMAKE_CURRENT_SOURCE_DIR})
             # The window app's side of group P of the 0.24.0 fix check.
             add_test(NAME gui_text_024p
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_024p.py ${CMAKE_CURRENT_SOURCE_DIR})

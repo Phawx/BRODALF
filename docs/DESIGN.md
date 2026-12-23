@@ -871,8 +871,10 @@ this catalog's folder and no ID file that reads:
 With at least 3 copies replaced (gone with unknown files beside them, or
 longer than they were) that are 20 or a tenth of all, or at least 3 of the
 ones read wrong and a tenth of those, it looks hit by ransomware
-(`bd_looks_replaced`): `BD_STAND_HIT`. Shorter copies and zeros are not
-that: a disk pulled out while it was written leaves those. A drive that
+(`bd_looks_replaced`): `BD_STAND_HIT`. A few shorter copies and zeros are not
+that: a disk pulled out while it was written leaves those. But at least 20
+spoilt in any way that are half of those looked at are held the same way,
+and the message says that a failing disk can look like that too. A drive that
 stands so counts for nothing (`uncounted` 6) and nothing is written to it:
 no backup (`bd_backup_many` leaves it out and goes on; `went` is
 `BD_DRIVE_HIT`), no copy of the catalog, no test data. A check of every copy
@@ -1521,16 +1523,24 @@ free space, that a scan ran and found nothing) do not count
 hold. A commit that failed where nobody looked makes the next
 `bd_catalog_save` fail.
 
-**Lines.** A database is one line of numbers with a random id (table
-`lines`, and in the header with up to 64 it came from). A recovered
-database, and one found to have been used apart (a copy on a drive has a
-number of this line that this database did not put there), begins a new line
-that names its parent and the last number the two share. So the headers of
-two copies say which holds the other, or that both went on apart
-(`bd_dbh_order`, `src/lineage.c`); no clock and no file date is asked, and
-no copy has to be opened. "Another copy of this database was used and backed
-up to that drive" is said for as long as a copy of the other line is among
-the newest there, as what it holds is nowhere else. `recover` itself, which
+**Lines** (`src/lineage.c`). A database is one line of numbers with a random
+id (table `lines`), and each save has a random id of its own (`saves`). A
+recovered database, and one found to have been used apart (a copy on a drive
+has a number of this line that this database did not put there), begins a new
+line. For each line it came from it knows up to which number it holds
+everything (`sure`), and the last save it holds with its id (`last`), which
+may be one of two with the same number. The header has the nearest 32 of
+those. So the headers of two copies say which holds the other, or that both
+went on apart (`bd_dbh_order`); no clock and no file date is asked, and no
+copy has to be opened. After a take-in (below) the lines of both are lines it
+came from, and each of the other's saves is noted as held.
+
+A copy on a drive whose save the open database does not hold
+(`bd_line_holds`) is looked into once (`bd_catalog_copy_lacks`): when it
+knows nothing that is not here, as a copy that a clone or a recovery left
+without a change of its own, its save is noted as held and nobody is asked.
+Else the drive "knows backups that the open database does not" until it was
+taken in. `recover` itself, which
 says whether a newer copy than the one taken is around, calls a later copy
 of the line it recovered from newer, until a copy of the new line is on some
 drive (`bd_catalog_copy_line`).
@@ -1575,7 +1585,7 @@ own.
 `src/pagefile.c` and `src/dbheader.c` open a `.brodalf` where it is.
 
 The file is two 4 KB headers and a SQLite database behind them, in blocks of 4 KB. The headers can be
-read without a key: catalog, save and line ids, number in the line, ancestry (up to 64 lines), time,
+read without a key: catalog, save and line ids, number in the line, ancestry (up to 32 lines), time,
 key blocks, and a BLAKE3 of it all (encrypted: a keyed one too). `bd_dbh_order` tells from two of them
 which file is newer, or that both went on apart; no clock is asked.
 
@@ -1669,10 +1679,47 @@ their versions and copies. "I cannot find it" offers a restore of that root
 from the drives, with the drives it needs in order. Tools > "Change where
 a backup root is" does the same at any time.
 
-When a drive holds a copy of the database that is not the open one's, the
-question about it says how many files that copy knows the last backup of and
-the open one does not (`bd_catalog_copy_lacks`); then recovering is the
-default, and after "Keep the open database" a warning stays.
+### Taking in another copy of the database
+
+Two copies of one database that each know backups the other lacks (two PCs
+with drives they share, or a database recovered from an older copy and the
+drive that has the newer one) are made one again by `bd_take_in`
+(`src/takein.c`): `take-in` on the command line, "Bring in what this drive
+knows" in the window, offered as the drive is plugged in and in a warning
+until it is done.
+
+The copy on the drive is unpacked among the temp files (sealed when it was
+sealed there) and attached as `theirs`. All is one transaction; no file on the
+PC or a drive is touched, and a stop leaves the database as it was. What is the same in both is known by
+what never changes: jobs by `jobs.uid`, drives by their id, roots by when they
+were added or by name, files by the job that found them first and where (else by
+their place), contents by checksum.
+
+- Jobs that this database lacks get numbers between its own: after those they
+  came after there, and by time beside those of here. So a file's history is
+  one list, in which each step is what the last job until then found, on
+  either PC. Restoring to a date gives that.
+- What this database says is on this PC stays so. Of each file they changed it
+  is asked how it was when both last had it alike. Changed only there: its row
+  takes their last version, and it is behind (below), older here or missing.
+  Changed in both: this one's version stays the last, theirs is a version of the
+  same file, and `parted` names it. Moved or deleted only there: `parted` says
+  so. A file that is not here at all is as it is there.
+- Copies, drives with what was found of them, stars and folders set to be
+  encrypted: those of both. Settings and skip lists are this database's; a root
+  that it did not have comes with its own.
+
+A warning that many files changed at once stands: what the other copy had
+backed up before that is no part of it any more, all else still is.
+
+Not taken in: two copies with different master
+keys (each set to encrypt after they parted), since what one sealed the other's key
+does not open. That is said, and nothing is changed. When only the other has
+a passphrase, this database gets it with its key.
+
+`tests/r3_m4_twopcs.c` goes through random stories of two PCs and three
+drives, in any order, and holds what comes out against the versions, copies and files
+that each of them made.
 
 ### Files behind their last backup
 
@@ -1706,7 +1753,17 @@ What a stop left aside, or half written, the next run finishes. The setting
 stays until a whole scan, so what a scan cut short recorded as changed is taken
 back by the next one, and goes along when a root becomes part of a larger one. `bd_behind_keep` says that they
 are right as they are, and the next scan counts them as changed and deleted.
-A file renamed since the older backup keeps the name it has here.
+
+What a person has to settle, and not BRODALF, is in the table `parted`: a file
+changed here from an older version than its last (`BD_PARTED_CONTENTS`, with the
+last one's id), one that has an earlier name here (`BD_PARTED_NAME`; its older
+contents are found at that name, and it is that file, not a new one), and one
+deleted later that is here (`BD_PARTED_DELETED`). Backups take them as they are.
+`bd_catch_up` gives renamed files their last names, `bd_behind_beside` restores
+the other version beside, and `bd_behind_keep` clears the marks; each goes by
+itself once it no longer says anything. A file that waits for a version that no
+drive has a good copy of any more waits for nothing: the next scan takes it as
+it is and says so.
 `tests/r2_h1_behind.c` tries it on random PCs.
 
 ## Copies wanted and full copies

@@ -72,6 +72,7 @@ enum {
     BD_STAND_HIT = 512        /* many of its copies were found replaced by other files or contents, as ransomware leaves
                                  them: nothing is written to it until every copy on it was checked, or it is set up again */
 };
+#define BD_STAND_TEST_FAILED_NO 128 /* for SQL */
 #define BD_STAND_DOUBT (BD_STAND_TWICE | BD_STAND_OTHER_DISK | BD_STAND_OLDER)
 /* Set and clear bits: 1 when that changed anything. */
 int bd_drive_stand(bd_catalog *cat, int64_t media_id, int set, int clear);

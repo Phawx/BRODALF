@@ -924,7 +924,7 @@ written just then, as another BRODALF is using it, the command says so: check
 the drive, or run it again later.
 
 A drive on which many copies were encrypted, renamed or replaced by other
-files **looks hit by ransomware**. Nothing on it counts any more, and
+files, or most were cut short, **looks hit by ransomware**. Nothing on it counts any more, and
 BRODALF writes nothing to it: a backup to every drive leaves it out and
 goes on to the others. The window says so in a message as the drive is
 plugged in, and in red above the tabs; `need`, `status`, `drives` and
@@ -1146,7 +1146,8 @@ changes the root's own line that names it. Where a line for that name in
 any folder (`Private/`) or a line for every root left it out, the root's
 own list gets a new line for it; take that line off to back it up. While
 the file is still at its old path too, the new one is a second name of it
-(a hard link) and is backed up. A name with a wildcard (`*.part`, `*.wip`)
+(a hard link) and is backed up. Moved into another backup root, it is backed
+up there: that is where files go that are to be backed up. A name with a wildcard (`*.part`, `*.wip`)
 does not follow: such names are for files as they are worked on, and
 `thesis.wip` that gets its real name, `thesis.docx`, is backed up. If a root is pointed somewhere with **Change where a backup root
 is** (`root-move`) and its files are found in a folder inside the new one,
@@ -1223,14 +1224,20 @@ and date then, files deleted since included. What no backup ever copied as
 it was then is named. If the PC's clock was wrong around that date, it says
 so.
 
-**On a new PC** you may have only an older drive at hand, restore from it,
-and get to the newer drive later. When BRODALF then recovers the database
-from the newer drive (it asks, and says how many files the open database
-does not know the last backup of), it finds which files on the PC are older
-than their last backup or missing. It does not take them as changed or
+**On a new PC** you may have only an older drive at hand, recover the
+database and restore from it, and get to the newer drive later. Or two PCs
+each go on with a copy of the database, and back up to the same drives. As
+soon as a drive is plugged in whose copy of the database knows backups that
+the open one does not, BRODALF says so and offers **Bring in what this drive
+knows** (`take-in <database> <drive>`): the open database then knows every
+backup, version, copy, drive and deletion that either of the two did, and the
+copies that both made are in one list. Nothing on the PC or on a drive is
+changed by that, and no drive asks about it again. Then files on this PC can
+be older than their last backup, or missing. BRODALF does not take those as changed or
 deleted, backs none of them up, and the top of the window says that they are
 **not brought up to date yet**. **Bring them up to date...** (`catch-up`)
-puts the last versions in their folders from the drives plugged in. An older
+puts the last versions in their folders from the drives plugged in, and gives
+renamed files their last names. An older
 file is first renamed to `<name>.brodalf-older`, and is taken away only once
 the last version is in its place and a copy of the older one was read whole
 from a drive plugged in just then; otherwise it stays beside, and BRODALF says
@@ -1238,6 +1245,16 @@ so and why. A file that is open in another program, is a link, or was never
 backed up as it is now is left alone. If they are
 right as they are, say so there (`catch-up --keep`). The same goes for a
 backup root you point at another folder.
+
+A file changed in both places is named: yours stays, is backed up as it is,
+and the other version is kept with its history; **Put the other version
+beside mine** (`catch-up --both`) restores it next to yours. So are files
+renamed or deleted in the other place that are here as they were; BRODALF
+deletes none of them.
+
+One thing it cannot do: two copies that were each set to encrypt only after
+they went separate ways have different keys, so they stay two databases, and
+BRODALF says so.
 
 Working out what a restore needs can take a while with very many files. The
 window stays usable meanwhile and says what it does, with a **Cancel**;
@@ -1415,7 +1432,8 @@ brodalf-cli deleted-ack family.brodalf --all          # keep tracking them
 brodalf-cli scan    family.brodalf --bitrot           # find files damaged on this PC
 brodalf-cli skip    family.brodalf --root Pictures --add "Exports/"   # leave a folder out of one root
 brodalf-cli root-move family.brodalf Pictures "D:\Pictures"           # the root is somewhere else now
-brodalf-cli catch-up family.brodalf                   # after a recovery: files here that are older than their last backup
+brodalf-cli take-in family.brodalf E:\                 # bring in the backups that another copy of this database on E: knows
+brodalf-cli catch-up family.brodalf                   # after that or a recovery: files here that are older than their last backup
 brodalf-cli restore-plan family.brodalf --root Pictures --dest D:\restored   # which drives, in which order
 brodalf-cli restore family.brodalf D:\restored --deleted --drive E:\    # deleted files, as last seen
 brodalf-cli option  family.brodalf reserve_mb 1024    # keep 1 GB free on every drive
@@ -1594,7 +1612,8 @@ on the way), and `--yes` does not answer it; without a terminal only
 drives given, by which was made from which (each copy says so itself; no
 clock is asked): after a recovery from an older copy that is not always the
 one with the highest number. When copies of the
-database that were used apart are there, it says so and names the others.
+database that were used apart are there, it says so and names the others;
+`take-in` then brings in what they know.
 It asks for the passphrase (or recovery key) before it makes anything, so
 Ctrl+C there leaves nothing, and tries it on every different one the copies
 have.
@@ -1809,6 +1828,7 @@ cmake --build build-win
 | `tests/test_crypto.c` | Encryption test |
 | `tests/test_memory.c` | An encrypted database is never on the disk unencrypted |
 | `tests/test_pagefile.c`, `tests/r2_rE_db.py`, `tests/r2_rE_open.c` | The database file cut, refused and damaged at every place; reading side by side, a full disk, copies and lines through the command line |
+| `tests/r3_m4_twopcs.c`, `tests/r3_m4_cli.py`, `tests/r3_m4_gui.py` | Two PCs with a copy of one database each and drives they share, at random: what one knows is brought into the other |
 | `tests/test_blake3.c` | Checksum test vectors |
 | `tests/test_gaps.c`, `tests/test_flow_*.c` | The gaps found in 0.11.0, and the flows walked in 0.15.0 |
 | `tests/test_still_missing.c`, `tests/test_read_back.c`, `tests/test_drive_content.c` | What the review of 0.15.0 found |
@@ -2762,10 +2782,10 @@ limits of the new work:
   is ever overwritten or deleted. The space kept free is for the newest;
   `drives` and the drive's details warn once the free space comes near
   it, and say when no files fit any more. Remove old `catalog-r*.brodalf` files by hand if a drive needs the room.
-- Two copies of one database used apart (say, one brought back from a
-  drive while the other went on) each know only their own backups, and
-  BRODALF cannot join them. Their copies on a drive have other letters in
-  their names, and BRODALF says that the drive holds one of the other.
+- Two PCs that use a copy of one database each know the other's backups only
+  once a drive the other backed up to was plugged in and brought in. Two
+  copies that were each set to encrypt after they went separate ways cannot
+  be brought together.
 - The list of newest copies beside a database copy is only written on
   plain drives: on an encrypted drive it would show what the encryption
   hides.

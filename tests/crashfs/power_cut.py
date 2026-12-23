@@ -21,6 +21,8 @@ order they took effect. The scenarios (--scenario NAME):
                                what was there is there, under its name or
                                beside it, or whole on the drive with the
                                last version in its place
+  take-in                      what another copy of the database on the drive
+                               knows brought in: all of it or nothing
   leftovers                    leftovers --remove --yes: only .brodalf-tmp
                                files go, never a copy of a file so named
   drive-test-write, drive-test-read   the drive test (the recorder tells
@@ -1390,6 +1392,39 @@ class CatchUp(Scenario):
                 bad.append("afterwards, the scan finds: %s" % out.strip()[-400:])
 
 
+class TakeIn(Scenario):
+    """Another copy of the database backed up to the drive too: what it knows
+    is brought in whole or not at all, and only the catalog changes."""
+    name = "take-in"
+
+    def setup(self, run):
+        first_backup_setup(self.cli, run)
+        must(self.cli, run, ["backup", CAT, "drive"])
+        other = "cat/other.brodalf"
+        must(self.cli, run, ["recover", "drive", other])
+        change_sources(os.path.join(run, "src"), random.Random(2))
+        must(self.cli, run, ["backup", other, "drive", "--scan"])
+        for p in glob.glob(os.path.join(run, "cat", "other*")):
+            os.remove(p)
+
+    def cmd(self, base):
+        return ["take-in", CAT, os.path.join(base, "drive")]
+
+    def state(self, case, base, variant, bad):
+        if tree(os.path.join(base, "drive")) != tree(os.path.join(case.snap, "drive")):
+            bad.append("the drive changed")
+
+    def afterwards(self, case, base, ctx, bad):
+        rc, out = case.cli_run(base, self.cmd(base), ctx.get("env"))
+        if rc != 0 or "nothing to bring in" not in out:
+            bad.append("afterwards there is more to bring in: exit %d: %s" % (rc, out.strip()[-300:]))
+        # The backup root is already as the other copy left it.
+        rc, out = case.cli_run(base, ["scan", CAT], ctx.get("env"))
+        if rc != 0 or "not brought up to date" in out or " 0 new, 0 changed" not in out:
+            bad.append("afterwards, the scan finds: exit %d: %s" % (rc, out.strip()[-400:]))
+        standard_after(case, base, ctx, bad, backup_first=True)
+
+
 class Leftovers(Scenario):
     """leftovers --remove --yes removes the half-written .brodalf-tmp files
     BRODALF left on the drive and nothing else: not a copy of the user's
@@ -1709,7 +1744,7 @@ class EncryptCatalog(PassphraseScenario):
 
 
 SCENARIOS = [FirstBackup, NextBackup, Restore, Check, DriveSetup, Recover, EncryptedBackup,
-             DriveTestWrite, DriveTestRead, Wiped, Same, Scan, CatchUp, Passphrase, RecoveryKey, EncryptCatalog, Place, Verify,
+             DriveTestWrite, DriveTestRead, Wiped, Same, Scan, CatchUp, TakeIn, Passphrase, RecoveryKey, EncryptCatalog, Place, Verify,
              Leftovers, KeepBoth]
 
 

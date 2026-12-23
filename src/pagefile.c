@@ -2176,6 +2176,13 @@ int bd_pf_open(const char *path, const uint8_t *key, int flags, bd_pf **out, bd_
 }
 
 sqlite3 *bd_pf_db(bd_pf *pf) { return pf->db; }
+
+int bd_pf_attach(bd_pf *of, sqlite3 *db, const char *as)
+{
+    char sql[128];
+    sqlite3_snprintf(sizeof(sql), sql, "ATTACH 'brodalf-%d' AS %s; SELECT count(*) FROM %s.sqlite_schema", of->id, as, as);
+    return db_exec(db, sql);
+}
 const bd_dbheader *bd_pf_header(bd_pf *pf) { return &pf->h; }
 
 int bd_pf_damage(bd_pf *pf, bd_pf_report *rep)

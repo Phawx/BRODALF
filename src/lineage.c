@@ -2,20 +2,25 @@
  *
  * A database is used in one place at a time, and counts its saves: its line.
  * A new line begins when it is made, when it is recovered from a copy, and
- * when a backup finds on a drive a copy with a number of this line that this
- * database did not put there: the file was copied, and both were used (or it
- * was put back as it once was, and used on). The table lines keeps the lines
- * it came from, each with the last number shared, and the header of the file
- * and of every copy says the same without being opened (dbheader.h). So
- * which of two is the newer, or that each has something the other lacks, is
- * told from their headers alone, sealed or not, and never by a clock: times
- * are only shown, and decide between lines that went on apart.
+ * when two that went on apart in one line are found out. The table lines
+ * keeps which saves of other lines it holds, and the header of the file and
+ * of every copy says the same without being opened (dbheader.h). So which of
+ * two is the newer, or that each has something the other lacks, is told from
+ * their headers alone, sealed or not, and never by a clock: times are only
+ * shown, and decide between lines that went on apart.
+ *
+ * The open database knows more: the table saves has each save that was put on
+ * a drive and is part of it, its own and those it came from or took in
+ * (takein.c). A copy on a drive is held in it if its save is there, and only
+ * then; numbers are not asked, which two files of one line may both have
+ * given out.
  *
  * Here too: what the copies found on the drives say of themselves, which one
  * a recovery takes (bd_catalog_copies_pick), and the recovery itself. */
 #include "internal.h"
 
 #include "dbheader.h"
+#include "look.h"
 #include "pagefile.h"
 
 #include "blake3.h"
@@ -26,33 +31,48 @@
 
 /* ---- The lines of the open database -------------------------------------- */
 
-static int line_add(bd_catalog *cat, const uint8_t id[16], int64_t parent_last, const char *why)
+static int run3(bd_catalog *cat, const char *sql, const char *a, int64_t b, const char *c)
 {
-    char text[37];
     sqlite3_stmt *q;
-    bd_id_text(id, text);
-    if (sqlite3_prepare_v2(cat->db, "INSERT INTO lines(line_id, parent_last, began_ms, why) VALUES(?,?,?,?)", -1, &q, NULL) != SQLITE_OK)
-        return -1;
-    sqlite3_bind_text(q, 1, text, -1, SQLITE_STATIC);
-    if (parent_last >= 0) sqlite3_bind_int64(q, 2, parent_last);
-    sqlite3_bind_int64(q, 3, bd_now_ms());
-    sqlite3_bind_text(q, 4, why, -1, SQLITE_STATIC);
+    if (sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) return -1;
+    int n = sqlite3_bind_parameter_count(q);
+    if (n > 0) sqlite3_bind_text(q, 1, a, -1, SQLITE_STATIC);
+    if (n > 1) sqlite3_bind_int64(q, 2, b);
+    if (n > 2) sqlite3_bind_text(q, 3, c, -1, SQLITE_STATIC);
     int rc = sqlite3_step(q) == SQLITE_DONE ? 0 : -1;
     sqlite3_finalize(q);
     return rc;
 }
 
-int bd_line_begin(bd_catalog *cat, const bd_dbheader *h, const char *why) { return line_add(cat, h->line_id, -1, why); }
-
-int bd_line_new(bd_catalog *cat, int64_t shared, const char *why)
+int bd_line_begin(bd_catalog *cat, const bd_dbheader *h, const char *why)
 {
     char text[37];
-    uint8_t id[16];
+    bd_id_text(h->line_id, text);
+    return run3(cat, "INSERT INTO lines(line_id, own, began_ms, why) VALUES(?1,1,?2,?3)", text, bd_now_ms(), why);
+}
+
+int bd_line_note_save(bd_catalog *cat)
+{
+    bd_dbheader h;
+    return bd_line_now(cat, &h) == 0 ? bd_line_note_held(cat, &h) : -1;
+}
+
+int bd_line_new(bd_catalog *cat, int64_t sure, const char *why)
+{
+    char text[37], save[37];
+    bd_dbheader h, was;
+    if (bd_line_now(cat, &was) != 0 || bd_line_note_save(cat) != 0) return -1;
+    if (sure < 0) sure = 0;
+    if (sure > (int64_t)was.number) sure = (int64_t)was.number;
+    bd_id_text(was.save_id, save);
+    char sql[128];
+    snprintf(sql, sizeof(sql), "UPDATE lines SET own=0, sure=%lld, last=?2, last_save=?1 WHERE own<>0", (long long)sure);
+    if (run3(cat, sql, save, (int64_t)was.number, NULL) != 0) return -1;
+    h = was;
     bd_uuid_v4(text);
-    bd_id_bytes(text, id);
-    if (line_add(cat, id, shared < 0 ? 0 : shared, why) != 0) return -1;
-    bd_applog("a new line of this database begins (%s): it shares what was saved up to number %lld with the one before", why,
-              (long long)shared);
+    bd_id_bytes(text, h.line_id);
+    if (bd_line_begin(cat, &h, why) != 0) return -1;
+    bd_applog("a new line of this database begins (%s): it holds what was saved up to number %lld in the one before", why, (long long)was.number);
     return bd_line_header(cat);
 }
 
@@ -64,31 +84,96 @@ int bd_line_now(bd_catalog *cat, bd_dbheader *h)
     h->number = (uint64_t)bd_catalog_revision(cat);
     h->saved_ms = bd_catalog_saved_ms(cat);
     if (bd_catalog_save_id(cat, v, sizeof(v))) bd_id_bytes(v, h->save_id);
-    if (sqlite3_prepare_v2(cat->db, "SELECT line_id, parent_last FROM lines ORDER BY id DESC", -1, &q, NULL) != SQLITE_OK) return -1;
-    int64_t last = 0;
-    uint32_t n = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT line_id, own, sure, last, COALESCE(last_save,'') FROM lines ORDER BY own DESC, id DESC", -1, &q, NULL) != SQLITE_OK) return -1;
+    int own = 0, rc;
     h->n_ancestors = h->ancestors_total = 0;
     memset(h->ancestor, 0, sizeof(h->ancestor));
-    int rc;
     while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
         const char *id = (const char *)sqlite3_column_text(q, 0);
-        if (n == 0) {
+        if (sqlite3_column_int(q, 1)) {
             bd_id_bytes(id, h->line_id);
-        } else {
-            if (n <= BD_DBH_ANCESTORS) {
-                bd_id_bytes(id, h->ancestor[n - 1].line);
-                h->ancestor[n - 1].last = (uint64_t)last;
-                h->n_ancestors = n;
-            }
-            h->ancestors_total = n;
+            own = 1;
+            continue;
         }
-        /* Of a line further back no more is shared than of the one between. */
-        int64_t up = sqlite3_column_int64(q, 1);
-        last = n == 0 || up < last ? up : last;
-        n++;
+        if (h->ancestors_total++ >= BD_DBH_ANCESTORS) continue;
+        bd_dbh_ancestor *a = &h->ancestor[h->n_ancestors++];
+        bd_id_bytes(id, a->line);
+        a->sure = (uint64_t)sqlite3_column_int64(q, 2);
+        a->last = (uint64_t)sqlite3_column_int64(q, 3);
+        if (sqlite3_column_bytes(q, 4)) bd_id_bytes((const char *)sqlite3_column_text(q, 4), a->save);
     }
     sqlite3_finalize(q);
-    return rc == SQLITE_DONE && n ? 0 : -1;
+    return rc == SQLITE_DONE && own ? 0 : -1;
+}
+
+int bd_line_holds(bd_catalog *cat, const bd_dbheader *h)
+{
+    char id[37], mine[64];
+    sqlite3_stmt *q;
+    if (memcmp(h->catalog_id, bd_pf_header(cat->pf)->catalog_id, 16) != 0) return 0;
+    bd_id_text(h->save_id, id);
+    if (bd_catalog_save_id(cat, mine, sizeof(mine)) && strcmp(mine, id) == 0) return 1;
+    if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM saves WHERE save_id=?", -1, &q, NULL) != SQLITE_OK) return 0;
+    sqlite3_bind_text(q, 1, id, -1, SQLITE_STATIC);
+    int yes = sqlite3_step(q) == SQLITE_ROW;
+    sqlite3_finalize(q);
+    return yes;
+}
+
+int bd_line_note_held(bd_catalog *cat, const bd_dbheader *h)
+{
+    char save[37], line[37];
+    bd_id_text(h->save_id, save);
+    bd_id_text(h->line_id, line);
+    return run3(cat, "INSERT OR IGNORE INTO saves(save_id, number, line_id) VALUES(?1,?2,?3)", save, (int64_t)h->number, line);
+}
+
+int bd_line_took(bd_catalog *cat, const bd_dbheader *h)
+{
+    bd_dbheader mine;
+    char line[37], save[37], sql[600];
+    if (bd_line_now(cat, &mine) != 0) return -1;
+    /* The last number the two had alike in the line both went on in. */
+    int64_t alike = 0;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "SELECT COALESCE(MAX(a.number),0) FROM saves a JOIN temp.took_saves b ON b.save_id=a.save_id WHERE a.line_id=?1", -1, &q, NULL) != SQLITE_OK) return -1;
+    bd_id_text(mine.line_id, line);
+    sqlite3_bind_text(q, 1, line, -1, SQLITE_STATIC);
+    if (sqlite3_step(q) == SQLITE_ROW) alike = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    /* It went on in this very line, from here or from an earlier state of
+     * it: its numbers are, or will be, given out twice. */
+    int in_mine = memcmp(h->line_id, mine.line_id, 16) == 0;
+    for (uint32_t i = 0; i < h->n_ancestors; i++) in_mine |= memcmp(h->ancestor[i].line, mine.line_id, 16) == 0 && h->ancestor[i].last > mine.number;
+    if (in_mine && bd_line_new(cat, alike, "used apart") != 0) return -1;
+    bd_id_text(h->line_id, line);
+    bd_id_text(h->save_id, save);
+    /* Of one line, a later save holds the earlier ones. */
+    static const char ADD[] =
+        "DELETE FROM lines WHERE own=0 AND line_id='%s' AND sure=last AND last<=%lld AND %lld<=%lld;"
+        " INSERT INTO lines(line_id, own, sure, last, last_save, began_ms, why) SELECT '%s',0,%lld,%lld,'%s',%lld,'taken in'"
+        "  WHERE NOT EXISTS(SELECT 1 FROM lines x WHERE x.line_id='%s' AND (x.own<>0 OR x.sure>=%lld OR (x.last=%lld AND x.last_save='%s')))";
+    for (int64_t i = (int64_t)h->n_ancestors; i >= 0; i--) {
+        int64_t sure, last;
+        if (i == 0) {
+            last = (int64_t)h->number;
+            sure = in_mine && memcmp(h->line_id, mine.line_id, 16) == 0 ? alike : last;
+        } else {
+            const bd_dbh_ancestor *a = &h->ancestor[i - 1];
+            bd_id_text(a->line, line);
+            bd_id_text(a->save, save);
+            last = (int64_t)a->last;
+            sure = (int64_t)a->sure;
+        }
+        if (i == 0) {
+            bd_id_text(h->line_id, line);
+            bd_id_text(h->save_id, save);
+        }
+        snprintf(sql, sizeof(sql), ADD, line, (long long)last, (long long)last, (long long)sure, line, (long long)sure, (long long)last, save, (long long)bd_now_ms(),
+                 line, (long long)last, (long long)last, save);
+        if (bd_exec(cat, sql) != 0) return -1;
+    }
+    return bd_exec(cat, "INSERT OR IGNORE INTO saves(save_id, line_id, number) SELECT save_id, line_id, number FROM temp.took_saves") != 0 ? -1 : bd_line_header(cat);
 }
 
 int bd_line_header(bd_catalog *cat)
@@ -154,7 +239,8 @@ int bd_catalog_copy_line(bd_catalog *cat, const char *path, int64_t *revision, i
     if (!cat || !cat->db || bd_dbh_read(path, &h) != BD_DBH_OK || bd_line_now(cat, &mine) != 0) return -1;
     if (revision) *revision = (int64_t)h.number;
     if (saved_ms) *saved_ms = h.saved_ms;
-    int o = bd_dbh_order(&h, &mine);
+    if (bd_line_holds(cat, &h)) return 1;
+    int o = bd_dbh_order(&h, &mine) == BD_DBH_NEWER ? BD_DBH_NEWER : BD_DBH_APART;
     /* Recovered from an earlier copy of that line, and no drive has a copy
      * of this one yet: what the other has after it is simply newer. */
     if (o == BD_DBH_APART && mine.n_ancestors && memcmp(mine.ancestor[0].line, h.line_id, 16) == 0) {
@@ -167,12 +253,12 @@ int bd_catalog_copy_line(bd_catalog *cat, const char *path, int64_t *revision, i
         }
         if (!used) return 2;
     }
-    return o == BD_DBH_NEWER ? 2 : o == BD_DBH_APART ? 0 : 1;
+    return o == BD_DBH_NEWER ? 2 : 0;
 }
 
 /* A packed copy at path read through: what it is called, or what is wrong
  * with it. */
-static bd_status copy_status(bd_catalog *cat, const char *path, int rc, const bd_pf_report *rep)
+bd_status bd_copy_status(bd_catalog *cat, const char *path, int rc, const bd_pf_report *rep)
 {
     switch (rc) {
     case BD_PF_OK: return BD_OK;
@@ -195,13 +281,10 @@ bd_status bd_catalog_copy_readable(bd_catalog *cat, const char *path)
     int have = cat->have_key || (cat->pf && bd_pf_key(cat->pf, key));
     int rc = bd_pf_unpack(path, have ? key : NULL, NULL, &rep);
     bd_wipe(key, sizeof(key));
-    return copy_status(cat, path, rc, &rep);
+    return bd_copy_status(cat, path, rc, &rep);
 }
 
-/* A packed copy unpacked beside the temp files, to ask it something. */
-typedef struct { char *tmp; bd_pf *pf; } look;
-
-static int look_open(const char *path, const uint8_t *key, look *l, bd_pf_report *rep)
+int bd_look_open(const char *path, const uint8_t *key, bd_look *l, bd_pf_report *rep)
 {
     char dir[1024], id[37];
     memset(l, 0, sizeof(*l));
@@ -216,7 +299,7 @@ static int look_open(const char *path, const uint8_t *key, look *l, bd_pf_report
     return rc == BD_PF_OK ? bd_pf_open(l->tmp, key, BD_PF_READ, &l->pf, rep) : rc;
 }
 
-static void look_close(look *l)
+void bd_look_close(bd_look *l)
 {
     if (l->pf) bd_pf_close(l->pf, NULL);
     if (l->tmp) bd_remove(l->tmp);
@@ -229,9 +312,9 @@ bd_status bd_catalog_copy_about(const char *path, char *roots, size_t cap, int *
     if (nroots) *nroots = 0;
     if (files) *files = 0;
     if (bd_catalog_file_needs_passphrase(path)) return BD_ERR_PASSPHRASE;
-    look l;
+    bd_look l;
     bd_pf_report rep;
-    int rc = look_open(path, NULL, &l, &rep);
+    int rc = bd_look_open(path, NULL, &l, &rep);
     bd_pf *pf = l.pf;
     bd_status s = rc == BD_PF_OK ? BD_OK : rc == BD_PF_NOMEM ? BD_ERR_NOMEM : BD_ERR_FORMAT;
     sqlite3_stmt *q = NULL;
@@ -257,21 +340,52 @@ bd_status bd_catalog_copy_about(const char *path, char *roots, size_t cap, int *
         if (sqlite3_step(q) == SQLITE_ROW) *files = sqlite3_column_int64(q, 0);
         sqlite3_finalize(q);
     }
-    look_close(&l);
+    bd_look_close(&l);
     return s;
+}
+
+/* 1 when the database theirs has a job that changed a file, or recorded a
+ * copy, that the open one does not know; -1 on an error. */
+static int knows_more(bd_catalog *cat, sqlite3 *theirs)
+{
+    sqlite3_stmt *q = NULL, *add = NULL;
+    int rc = SQLITE_ERROR, more = -1;
+    if (sqlite3_exec(theirs, "CREATE TEMP TABLE known_jobs(uid INTEGER PRIMARY KEY)", NULL, NULL, NULL) == SQLITE_OK &&
+        sqlite3_prepare_v2(cat->db, "SELECT uid FROM jobs", -1, &q, NULL) == SQLITE_OK &&
+        sqlite3_prepare_v2(theirs, "INSERT OR IGNORE INTO temp.known_jobs VALUES(?)", -1, &add, NULL) == SQLITE_OK) {
+        sqlite3_exec(theirs, "BEGIN", NULL, NULL, NULL);
+        while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
+            sqlite3_bind_int64(add, 1, sqlite3_column_int64(q, 0));
+            if (sqlite3_step(add) != SQLITE_DONE) break;
+            sqlite3_reset(add);
+        }
+        sqlite3_finalize(add);
+        add = NULL;
+        sqlite3_exec(theirs, "COMMIT", NULL, NULL, NULL);
+    }
+    sqlite3_finalize(q);
+    sqlite3_finalize(add);
+    q = NULL;
+    if (rc == SQLITE_DONE &&
+        sqlite3_prepare_v2(theirs, "SELECT EXISTS(SELECT 1 FROM jobs j WHERE j.uid NOT IN (SELECT uid FROM temp.known_jobs)"
+                                   "  AND (j.changed<>0 OR j.id IN (SELECT job FROM copies)))", -1, &q, NULL) == SQLITE_OK &&
+        sqlite3_step(q) == SQLITE_ROW)
+        more = sqlite3_column_int(q, 0);
+    sqlite3_finalize(q);
+    return more;
 }
 
 bd_status bd_catalog_copy_lacks(bd_catalog *cat, const char *path, bd_copy_lacks *out)
 {
     memset(out, 0, sizeof(*out));
-    look l;
+    bd_look l;
     bd_pf_report rep;
     uint8_t key[32];
     if (cat->have_key) memcpy(key, cat->key, sizeof(key));
     int have = cat->have_key || (cat->pf && bd_pf_key(cat->pf, key));
-    int opened = look_open(path, have ? key : NULL, &l, &rep);
+    int opened = bd_look_open(path, have ? key : NULL, &l, &rep);
     bd_wipe(key, sizeof(key));
-    bd_status s = copy_status(cat, path, opened, &rep);
+    bd_status s = bd_copy_status(cat, path, opened, &rep);
     sqlite3_stmt *q = NULL, *f = NULL;
     int rc = SQLITE_ERROR;
     if (s == BD_OK &&
@@ -296,7 +410,8 @@ bd_status bd_catalog_copy_lacks(bd_catalog *cat, const char *path, bd_copy_lacks
     if (s == BD_OK && rc != SQLITE_DONE) s = bd_fail(cat, BD_ERR_FORMAT, "the copy of the database cannot be read");
     sqlite3_finalize(q);
     sqlite3_finalize(f);
-    look_close(&l);
+    if (s == BD_OK && (out->anything = knows_more(cat, bd_pf_db(l.pf))) < 0) s = bd_fail(cat, BD_ERR_FORMAT, "the copy of the database cannot be read");
+    bd_look_close(&l);
     return s;
 }
 

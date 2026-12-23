@@ -984,6 +984,37 @@ static int64_t folder_node(bd_catalog *cat, int64_t source_id, const char *rel, 
     }
 }
 
+void bd_node_renamed(bd_catalog *cat, int64_t node_id, int64_t source_id, const char *rel)
+{
+    sqlite3_stmt *q;
+    int64_t parent = 0;
+    const char *slash = strrchr(rel, '/');
+    char *dir = slash ? bd_sprintf("%.*s", (int)(slash - rel), rel) : NULL, *fold = bd_path_key(rel);
+    if (dir) parent = folder_node(cat, source_id, dir, 0);
+    if ((!slash || parent) &&
+        sqlite3_prepare_v2(cat->db, "UPDATE OR IGNORE nodes SET rel_path=?2, name=?3, rel_fold=?4, parent_id=NULLIF(?5,0) WHERE id=?1", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, node_id);
+        sqlite3_bind_text(q, 2, rel, -1, SQLITE_STATIC);
+        sqlite3_bind_text(q, 3, bd_rel_basename(rel), -1, SQLITE_STATIC);
+        if (fold) sqlite3_bind_text(q, 4, fold, -1, SQLITE_STATIC);
+        sqlite3_bind_int64(q, 5, parent);
+        sqlite3_step(q);
+        int put = sqlite3_changes(cat->db) > 0;
+        sqlite3_finalize(q);
+        /* Another file had that name once and has its row there: the next
+         * scan finds that one back, and this one is gone by no one's doing. */
+        if (!put && sqlite3_prepare_v2(cat->db, "UPDATE nodes SET deleted=1, deleted_ack=1 WHERE id=?1 AND EXISTS(SELECT 1 FROM nodes o WHERE o.source_id=?2 AND o.rel_path=?3 AND o.id<>?1)", -1, &q, NULL) == SQLITE_OK) {
+            sqlite3_bind_int64(q, 1, node_id);
+            sqlite3_bind_int64(q, 2, source_id);
+            sqlite3_bind_text(q, 3, rel, -1, SQLITE_STATIC);
+            sqlite3_step(q);
+            sqlite3_finalize(q);
+        }
+    }
+    free(fold);
+    free(dir);
+}
+
 /* Root `in` becomes part of root `into`, in the catalog only: its files
  * and folders (with their versions and copies, which keep their place on
  * the drives), stars, encrypted folders and own skip list go to `into`
@@ -3543,19 +3574,20 @@ static int renamed_left_out(scan_ctx *c, const char *rel, const bd_stat_t *st)
     free(full);
     if (!known) return 0;
     char *line = NULL;
-    int own = 0, from_here = 0, again = 0;
+    int own = 0, again = 0;
     sqlite3_reset(c->was_find);
     sqlite3_bind_text(c->was_find, 1, id, -1, SQLITE_TRANSIENT);
     while (!line && bd_row(c->cat, c->was_find)) {
         if (sqlite3_column_int(c->was_find, 2) != st->is_dir || sqlite3_column_int64(c->was_find, 0) != made ||
             sqlite3_column_int64(c->was_find, 1) != left_out_mtime(st, made))
             continue;
+        /* In another backup root it was put where files are backed up: that
+         * is taken as meant. */
         int64_t src = sqlite3_column_int64(c->was_find, 3);
-        if (src == c->source_id) {
-            /* Where it was: its line was taken off the list since. */
-            if (!pk[0]) bd_text_key(rel, pk);
-            if (strcmp((const char *)sqlite3_column_text(c->was_find, 4), pk) == 0) continue;
-        }
+        if (src != c->source_id) continue;
+        /* Where it was: its line was taken off the list since. */
+        if (!pk[0]) bd_text_key(rel, pk);
+        if (strcmp((const char *)sqlite3_column_text(c->was_find, 4), pk) == 0) continue;
         /* Still there under its old name: this is another name of it. */
         if (still_there(c->cat, src, (const char *)sqlite3_column_text(c->was_find, 7), id, made)) continue;
         own = sqlite3_column_int(c->was_find, 5);
@@ -3563,7 +3595,6 @@ static int renamed_left_out(scan_ctx *c, const char *rel, const bd_stat_t *st)
         const char *l = (const char *)sqlite3_column_text(c->was_find, 6);
         char *list = own ? bd_source_skip_get(c->cat, src) : bd_skip_list_get(c->cat);
         if (list && l && *l && skip_has_line(list, l, strlen(l))) line = bd_strdup(l);
-        from_here = src == c->source_id;
         free(list);
     }
     sqlite3_reset(c->was_find);
@@ -3581,7 +3612,7 @@ static int renamed_left_out(scan_ctx *c, const char *rel, const bd_stat_t *st)
     r->rel = copy;
     r->line = line;
     r->is_dir = st->is_dir;
-    r->own = own && from_here && names_path(line);
+    r->own = own && names_path(line);
     r->again = again;
     r->read = r->own;
     return !r->read;
@@ -7596,7 +7627,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
             } else if (m == BD_OK && moves_left && bd_setting_del(cat, "moves_left") != 0) {
                 m = BD_ERR_DB;
             }
-            if (m == BD_OK && bd_behind_scan_end(cat, stats) != 0) m = bd_fail_db(cat, "record the files not brought up to date yet");
+            if (m == BD_OK && bd_behind_scan_end(cat, stats, log, log_ctx) != 0) m = bd_fail_db(cat, "record the files not brought up to date yet");
             if (m == BD_OK && bd_commit(cat) == 0) {
                 say_kind_changed(cat, log, log_ctx);
                 count_same_contents(cat, stats);

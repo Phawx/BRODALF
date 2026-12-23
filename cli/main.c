@@ -169,10 +169,16 @@ static const char g_usage_text[] =
          "  root-stop   <database> <root>              stop backing up a root (its copies stay and still restore)\n"
          "  root-resume <database> <root>              back a stopped root up again\n"
          "  root-move   <database> <root> <folder>     the root is somewhere else now (another user name, drive letter)\n"
-         "  catch-up <database> [--root ROOT] [--keep] files here that are older than their last backup, or missing,\n"
-         "                                             since the database was recovered or a root was moved: bring\n"
-         "                                             them up to date from the drives plugged in; --keep: they are\n"
-         "                                             right as they are\n"
+         "  catch-up <database> [--root ROOT] [--both] [--keep]\n"
+         "                                             files here that are older than their last backup, or missing,\n"
+         "                                             since the database was recovered, took in what another copy of it\n"
+         "                                             knew, or a root was moved: bring them up to date from the drives\n"
+         "                                             plugged in; --both: put the other version beside each file changed\n"
+         "                                             in both places; --keep: all are right as they are\n"
+         "  take-in  <database> <drive>                this database was used on another PC too, or recovered from an older\n"
+         "                                             drive: bring in what the copy of it on the drive knows (backups,\n"
+         "                                             versions, copies, moves). No file on this PC or the drive changes.\n"
+         "                                             Instead of the drive, the copy itself can be given\n"
          "  wait     <database> <root> on|off          on: the root is on a disk or share that is often not there; scans\n"
          "                                             skip it without a word while it cannot be found, and it is never\n"
          "                                             pointed at another folder by its files. It stays on, for the next\n"
@@ -427,7 +433,7 @@ static const char *const g_commands[] = {
     "encrypt-database", "encrypt-folder", "encrypted-folders", "export", "largest", "leftovers", "need", "new",
     "old-versions", "option", "passphrase", "pending", "place", "place-limit", "places", "plain-folder", "preview",
     "recover", "recovery-key", "restore", "restore-plan", "restore-version", "root-move", "root-resume", "root-stop",
-    "roots", "scan", "search", "sets", "sheet", "skip", "sources", "star", "stars", "status", "target", "tree", "unstar",
+    "roots", "scan", "search", "sets", "sheet", "skip", "sources", "star", "stars", "status", "take-in", "target", "tree", "unstar",
     "verify", "versions", "wait"};
 #define N_COMMANDS (sizeof(g_commands) / sizeof(g_commands[0]))
 
@@ -594,7 +600,8 @@ static const struct { const char *cmd, *opts; } g_command_options[] = {
     {"new", "--take-in"},
     {"add", "--take-in"},
     {"scan", "--bitrot --accept --shadow-copy --gone"},
-    {"catch-up", "--root --source --keep"},
+    {"catch-up", "--root --source --both --keep"},
+    {"take-in", "--id"},
     {"deleted", "--new --root --source"},
     {"deleted-ack", "--all"},
     {"deleted-forget", "--all --yes"},
@@ -1821,7 +1828,7 @@ static int positional_max(const char *cmd)
         {"roots", 0}, {"sources", 0}, {"scan", 0}, {"catch-up", 0}, {"deleted", 0}, {"skip", 0}, {"drives", 0}, {"sets", 0},
         {"at-risk", 0}, {"need", 0}, {"stars", 0}, {"places", 0}, {"encrypted-folders", 0}, {"tree", 0},
         {"restore-plan", 0}, {"recovery-key", 0}, {"passphrase", 0},
-        {"root-stop", 1}, {"root-resume", 1}, {"status", 1}, {"drive-found", 1}, {"leftovers", 1}, {"preview", 1},
+        {"root-stop", 1}, {"root-resume", 1}, {"status", 1}, {"drive-found", 1}, {"leftovers", 1}, {"take-in", 1}, {"preview", 1},
         {"changed", 1}, {"pending", 1}, {"check", 1}, {"verify", 1}, {"largest", 1}, {"old-versions", 1},
         {"restore", 1}, {"export", 1}, {"sheet", 1}, {"encrypt-catalog", 1}, {"encrypt-database", 1},
         {"root-move", 2}, {"wait", 2}, {"deleted-ack", 2}, {"deleted-forget", 2}, {"drive", 2}, {"drive-location", 2},
@@ -3122,47 +3129,37 @@ static void print_when(const char *what, int64_t ms)
     printf("%s%s", what, when);
 }
 
-/* What the drive's newest copy of the database says next to the open
- * database: a later revision (the open one may be an older copy, for
- * example recovered from a drive that missed the last backups), or two
- * copies of it used separately. Said only, and once a command for each
- * drive; nothing changes. */
+static int g_taking_in; /* the take-in command, which is what the next note tells of */
+
+/* A copy of the database on the drive knows what the open one does not: it
+ * was used on another PC, or the open one is an older copy (recovered from a
+ * drive that missed the last backups). Said only, and once a command for
+ * each drive. */
 static void note_drive_database(bd_catalog *cat, int64_t id, const char *target)
 {
     static int64_t told[64];
     static int n_told;
+    if (g_taking_in) return;
     for (int i = 0; i < n_told; i++)
         if (told[i] == id) return;
     if (n_told < 64) told[n_told++] = id;
     bd_drive_catalog dc;
     if (bd_media_catalog_compare(cat, id, &dc) != BD_OK) return;
-    /* That very copy: the drive's folder would open the newest one there. */
-    const char *copy = dc.path ? dc.path : target;
-    char written[32], saved[32];
+    char written[32];
     format_day(dc.written_ms, written, sizeof(written));
-    format_day(dc.open_saved_ms, saved, sizeof(saved));
-    if (dc.other_copy)
-        fprintf(msg_out(), "note: drive \"%s\" has a copy of this database that the open one did not save: revision %lld, "
-                           "written %s; the open one is revision %lld, saved %s. Another copy of this database was used and "
-                           "backed up to that drive, and backups made with it are only in the drive's copy. To use that copy "
-                           "instead: brodalf-cli recover %s <new database>\n",
-                label_of(cat, id), (long long)dc.revision, written, (long long)dc.open_revision, dc.open_saved_ms ? saved : "?",
-                sh_word(copy));
-    else if (dc.newer)
-        fprintf(msg_out(), "note: drive \"%s\" has a newer copy of this database: revision %lld, written %s; the open one is "
-                           "revision %lld, saved %s. If the open one is an older copy, recover from the drive instead: "
-                           "brodalf-cli recover %s <new database>\n",
-                label_of(cat, id), (long long)dc.revision, written, (long long)dc.open_revision, dc.open_saved_ms ? saved : "?",
-                sh_word(copy));
-    bd_copy_lacks la;
-    if ((dc.other_copy || dc.newer) && dc.path && bd_catalog_copy_lacks(cat, dc.path, &la) == BD_OK && la.new_files + la.newer_files)
-        fprintf(msg_out(), "note: the open database does not know the last backup of %s that the drive's copy knows: %lld new, %lld\n"
-                           "changed since. A restore from the open one misses them\n",
-                count_of(la.new_files + la.newer_files, "file", "files"), (long long)la.new_files, (long long)la.newer_files);
-    if (dc.separate)
-        fprintf(msg_out(), "note: drive \"%s\" holds two different copies of this database at revision %lld: two copies of it "
-                           "were used separately, and each holds backups the other does not know of. Both stay on the drive.\n",
-                label_of(cat, id), (long long)dc.revision);
+    (void)target;
+    if (dc.path && (dc.other_copy || dc.newer)) {
+        bd_copy_lacks la;
+        memset(&la, 0, sizeof(la));
+        fprintf(msg_out(), dc.newer ? "note: drive \"%s\" has a newer copy of this database, written %s: it knows backups that this one does not.\n"
+                                    : "note: drive \"%s\" has a copy of this database that was used apart from this one, on another PC or before\n"
+                                      "this one was recovered (written %s): it knows backups that this one does not.\n",
+                label_of(cat, id), written);
+        if (bd_catalog_copy_lacks(cat, dc.path, &la) == BD_OK && la.new_files + la.newer_files)
+            fprintf(msg_out(), "This one does not know the last backup of %s there (%lld new, %lld changed since).\n", count_of(la.new_files + la.newer_files, "file", "files"),
+                    (long long)la.new_files, (long long)la.newer_files);
+        fprintf(msg_out(), "Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in %s %s\n", CATT("<database>"), sh_word(label_of(cat, id)));
+    }
     free(dc.path);
 }
 
@@ -5510,6 +5507,38 @@ static void unseen_json(const bd_unseen *u)
     j_int("roots_to_scan", u->roots_to_scan);
 }
 
+/* Files changed on two PCs, or otherwise here than when they were last
+ * backed up (bd_behind_get, bd_list_parted). */
+static int parted_json(void *ctx, const bd_parted_info *f)
+{
+    if (f->kind != *(const bd_parted_kind *)ctx) return 0;
+    J_OBJ(NULL);
+    j_str("root", f->source_name);
+    j_str("path", f->rel_path);
+    if (f->kind == BD_PARTED_BOTH) {
+        j_bool("deleted_here", f->not_here);
+        j_int("other_version", f->version_no);
+        j_int("version_here", f->version_here);
+        j_str("drives", f->drives);
+    } else if (f->kind == BD_PARTED_RENAMED) {
+        j_str("last_path", f->other_name);
+    }
+    J_END();
+    return 0;
+}
+
+static void behind_json(bd_catalog *cat, int64_t root)
+{
+    static const struct { bd_parted_kind kind; const char *key; } K[] = {
+        {BD_PARTED_BOTH, "changed_in_both"}, {BD_PARTED_RENAMED, "earlier_name_here"}, {BD_PARTED_GONE, "deleted_elsewhere"}};
+    for (int i = 0; i < 3; i++) {
+        bd_parted_kind k = K[i].kind;
+        J_ARR(K[i].key);
+        bd_list_parted(cat, root, parted_json, &k);
+        J_END_ARR();
+    }
+}
+
 /* Files older here than their last backup, or not here (bd_list_behind). */
 typedef struct { int shown, limit; FILE *out; char drives[300]; int more_drives; } behind_print;
 
@@ -5526,30 +5555,65 @@ static int print_behind(void *ctx, const bd_behind_info *f)
     return 0;
 }
 
+typedef struct { int shown, limit; bd_parted_kind kind; FILE *out; } parted_print;
+
+static int print_parted(void *ctx, const bd_parted_info *f)
+{
+    parted_print *p = ctx;
+    if (f->kind != p->kind || p->shown >= p->limit) return 0;
+    p->shown++;
+    if (f->kind == BD_PARTED_BOTH)
+        fprintf(p->out, "  %s/%s: v%d is from there, %s%s; %s\n", f->source_name, f->rel_path, f->version_no, f->drives[0] ? "on " : "and no drive has a good copy", f->drives,
+                f->not_here ? "here it was deleted" : f->version_here ? "yours stays" : "yours was not read yet");
+    else if (f->kind == BD_PARTED_RENAMED) fprintf(p->out, "  %s/%s: was called %s\n", f->source_name, f->rel_path, f->other_name);
+    else fprintf(p->out, "  %s/%s\n", f->source_name, f->rel_path);
+    return 0;
+}
+
 static void say_behind(bd_catalog *cat, int64_t root, int limit, FILE *out)
 {
     bd_behind b;
-    if (bd_behind_get(cat, root, &b) != BD_OK || b.older + b.missing == 0) return;
+    if (bd_behind_get(cat, root, &b) != BD_OK) return;
     int64_t n = b.older + b.missing;
-    char parts[128];
-    if (b.older && b.missing)
-        snprintf(parts, sizeof(parts), "%lld %s an older version, %lld %s not here", (long long)b.older, b.older == 1 ? "is" : "are",
-                 (long long)b.missing, b.missing == 1 ? "is" : "are");
-    else
-        snprintf(parts, sizeof(parts), "%s %s", n == 1 ? "it" : "they", b.older ? n == 1 ? "is an older version" : "are older versions" : n == 1 ? "is not here" : "are not here");
-    fprintf(out, "%s not brought up to date yet: %s. That is since the database was\n"
-                 "recovered or a backup root pointed at another folder; nobody changed or deleted %s\n",
-            count_of(n, "file is", "files are"), parts, n == 1 ? "it" : "them");
-    behind_print p;
-    memset(&p, 0, sizeof(p));
-    p.limit = limit;
-    p.out = out;
-    bd_list_behind(cat, root, print_behind, &p);
-    if (n > p.shown) fprintf(out, p.shown ? "  ... and %lld more\n" : "  %lld in all\n", (long long)(n - p.shown));
-    fprintf(out, "bring %s up to date%s:  brodalf-cli catch-up %s\n"
-                 "or, if %s right as %s here:  brodalf-cli catch-up %s --keep\n",
-            n == 1 ? "it" : "them", b.ready == n ? "" : b.ready ? " (for the rest plug in the other drives)" : ", with the drive that has the newer ones plugged in",
-            CATT("<database>"), n == 1 ? "it is" : "they are", n == 1 ? "it is" : "they are", CATT("<database>"));
+    if (n) {
+        char parts[128];
+        if (b.older && b.missing)
+            snprintf(parts, sizeof(parts), "%lld %s an older version, %lld %s not here", (long long)b.older, b.older == 1 ? "is" : "are",
+                     (long long)b.missing, b.missing == 1 ? "is" : "are");
+        else
+            snprintf(parts, sizeof(parts), "%s %s", n == 1 ? "it" : "they", b.older ? n == 1 ? "is an older version" : "are older versions" : n == 1 ? "is not here" : "are not here");
+        fprintf(out, "%s not brought up to date yet: %s. The last version was backed up elsewhere,\n"
+                     "or before the database was recovered or a backup root moved; nobody changed or deleted %s here\n",
+                count_of(n, "file is", "files are"), parts, n == 1 ? "it" : "them");
+        behind_print p;
+        memset(&p, 0, sizeof(p));
+        p.limit = limit;
+        p.out = out;
+        bd_list_behind(cat, root, print_behind, &p);
+        if (n > p.shown) fprintf(out, p.shown ? "  ... and %lld more\n" : "  %lld in all\n", (long long)(n - p.shown));
+        if (b.lost)
+            fprintf(out, "no drive has a good copy of the last version of %s: the next scan takes %s as %s here\n", b.lost == n ? n == 1 ? "it" : "them" : count_of(b.lost, "of these", "of these"),
+                    b.lost == 1 ? "it" : "them", b.lost == 1 ? "it is" : "they are");
+        if (b.lost < n)
+            fprintf(out, "bring %s up to date%s:  brodalf-cli catch-up %s\n"
+                         "or, if %s right as %s here:  brodalf-cli catch-up %s --keep\n",
+                    n == 1 ? "it" : b.lost ? "the others" : "them", b.ready == n - b.lost ? "" : b.ready ? " (for the rest plug in the other drives)" : ", with the drive that has the newer ones plugged in",
+                    CATT("<database>"), n == 1 ? "it is" : "they are", n == 1 ? "it is" : "they are", CATT("<database>"));
+    }
+    const struct { bd_parted_kind kind; int64_t n; } list[] = {{BD_PARTED_BOTH, b.both}, {BD_PARTED_RENAMED, b.renamed}, {BD_PARTED_GONE, b.deleted}};
+    for (int i = 0; i < 3; i++) {
+        if (!list[i].n) continue;
+        int64_t k = list[i].n;
+        if (i == 0) fprintf(out, "%s changed here, and elsewhere too, to a version that was never on this PC. Both are kept:\n", count_of(k, "file was", "files were"));
+        else if (i == 1) fprintf(out, "%s an earlier name here than when last backed up:\n", count_of(k, "file has", "files have"));
+        else fprintf(out, "%s here though deleted before the last backup. Delete %s here too if you do not want %s:\n", count_of(k, "file is still", "files are still"), k == 1 ? "it" : "them", k == 1 ? "it" : "them");
+        parted_print p = {0, limit, list[i].kind, out};
+        bd_list_parted(cat, root, print_parted, &p);
+        if (k > p.shown) fprintf(out, p.shown ? "  ... and %lld more\n" : "  %lld in all\n", (long long)(k - p.shown));
+        if (i == 0) fprintf(out, "put the other version beside %s%s:  brodalf-cli catch-up %s --both\n", k == 1 ? "it" : "each", b.both_ready == k ? "" : ", with the drive that has it plugged in", CATT("<database>"));
+        if (i == 1 && !n) fprintf(out, "give %s the last name:  brodalf-cli catch-up %s\n", k == 1 ? "it" : "them", CATT("<database>"));
+    }
+    if (!n && b.both + b.renamed + b.deleted) fprintf(out, "if all is right as it is here:  brodalf-cli catch-up %s --keep\n", CATT("<database>"));
 }
 
 typedef struct { int shown, limit; const char *none_words; } risk_print;
@@ -6781,7 +6845,7 @@ static void print_preview(bd_catalog *cat, const char *label, const bd_backup_pr
     print_scan_age(p->scanned_ms, p->files_to_copy == 0 && p->roots_left_out == 0 && !unseen_any(&us), p->roots_left_out);
     if (p->scanned_ms > 0) say_not_scanned(cat, us.roots_not_scanned, stdout);
     if (us.files_not_yet || us.files_unreadable || us.files_cloud || us.folders) say_unread(cat, 0, 5, stdout);
-    if (us.files_older_here || us.files_missing_here) say_behind(cat, 0, 5, stdout);
+    if (cat) say_behind(cat, 0, 5, stdout);
     if (cat && p->roots_left_out) bd_list_roots_left_out(cat, 0, print_left_out, NULL, NULL);
     printf("to copy: %lld file%s (%s): %lld new to this drive, %lld changed since their copy here",
            (long long)p->files_to_copy, PL(p->files_to_copy), size, (long long)p->files_new, (long long)p->files_changed);
@@ -7886,7 +7950,7 @@ static void say_unseen(bd_catalog *cat, const bd_unseen *u, int limit, FILE *out
     if (roots_away(u) && !g_json) bd_list_roots_left_out(cat, 0, print_held_root, NULL, NULL);
     else if (roots_away(u)) fprintf(out, "%s left out of backups (roots says why)\n", count_of(roots_away(u), "backup root is", "backup roots are"));
     if (u->files_not_yet || u->files_unreadable || u->files_cloud || u->folders) say_unread(cat, 0, limit, out);
-    if (u->files_older_here || u->files_missing_here) say_behind(cat, 0, limit, out);
+    say_behind(cat, 0, limit, out);
 }
 
 /* The change many files made at once that stops the backup the user is
@@ -8645,25 +8709,20 @@ static int recover_notes(bd_catalog *cat, int64_t rev, int64_t saved_ms, const c
 
 /* A copy of another line of the database (a copy of it used apart, such as
  * the database as it was before it was recovered from an older copy), at
- * path on drive: saved before the open one, it was not used; saved after
- * it, it may be the one to use (full pass 0.23.0, U99). Neither is offered
- * in place of the open one by removing it. */
+ * path on drive: the recovery took the one saved last, and this one can be
+ * taken in. */
 static void say_other_line(const char *drive, const char *path, int64_t rev, int64_t ms, int64_t mine_ms)
 {
     char when[32], mine[32];
     format_day(ms, when, sizeof(when));
     format_day(mine_ms, mine, sizeof(mine));
-    if (mine_ms > 0 && ms > mine_ms)
-        fprintf(msg_out(), "note: %s holds a copy of this database saved later than this one: revision %lld, saved %s. It is\n"
-                           "another line of the database (a copy of it used apart), so this one lacks what was done with it.\n"
-                           "To look at it, recover it to another new database:  brodalf-cli recover %s <another new database>\n",
-                drive, (long long)rev, when, sh_word(path));
-    else
-        fprintf(msg_out(), "note: %s holds revision %lld of this database, saved %s: another line of it (a copy of it\n"
-                           "used apart, such as the database before an earlier recovery), saved before this one (saved %s),\n"
-                           "so it was not used, whatever its revision. To look at it, recover it to another new database:\n"
-                           "  brodalf-cli recover %s <another new database>\n",
-                drive, (long long)rev, when, mine, sh_word(path));
+    fprintf(msg_out(), mine_ms > 0 && ms > mine_ms
+                           ? "note: %s holds a copy of this database saved later than this one (revision %lld, saved %s; this\n"
+                             "one %s). It was used apart from this one, and each knows backups that the other does not.\n"
+                           : "note: %s holds another copy of this database (revision %lld, saved %s; this one %s): it was used\n"
+                             "apart from this one, on another PC or before an earlier recovery, and may know backups that this one does not.\n",
+            drive, (long long)rev, when, mine_ms > 0 ? mine : "?");
+    fprintf(msg_out(), "Bring in what it knows:  brodalf-cli take-in %s %s\n", CATT("<database>"), sh_word(path));
 }
 
 /* The errno of a write the place for the recovered database refused: its
@@ -8673,6 +8732,107 @@ static int recover_dest_refused(int e)
 {
     return e == ENOSPC || e == EROFS || e == EACCES || e == EPERM || e == ENOTDIR || e == EEXIST || e == EISDIR ||
            e == ENAMETOOLONG || e == EINVAL || e == ENOENT;
+}
+
+/* The copies of the database on the drive that know what this one does not
+ * (or the one copy given) are taken in. -1 done; else the exit code, with the
+ * database closed. */
+static int connect_plugged_as(bd_catalog *cat, int64_t *ids, int cap, int quiet);
+
+static int take_in(bd_catalog *cat, const char *target)
+{
+    int64_t media = 0;
+    size_t len = strlen(target);
+    int one_copy = !is_folder(target) && path_exists(target) && len > 8 && strcmp(target + len - 8, ".brodalf") == 0, n = 0;
+    bd_take_in_stats all;
+    memset(&all, 0, sizeof(all));
+    if (!one_copy) {
+        g_taking_in = 1;
+        bd_status cs = connect_target(cat, target, &media);
+        if (cs != BD_OK) return drive_refused(cat, cs);
+    }
+    /* What copies are on is known by the drives plugged in too. */
+    int64_t plugged[64];
+    connect_plugged_as(cat, plugged, 64, 1);
+    if (bd_catalog_has_passphrase(cat) && !bd_catalog_is_unlocked(cat) && ensure_unlocked(cat) != 0) {
+        close_cat(cat);
+        return 1;
+    }
+    char secret[512] = "";
+    for (int i = 0; i < 16; i++) {
+        bd_drive_catalog dc;
+        memset(&dc, 0, sizeof(dc));
+        if (one_copy) dc.path = NULL;
+        else if (bd_media_catalog_compare(cat, media, &dc) != BD_OK) return die(cat, "cannot read the copies of the database on the drive");
+        else if (!dc.newer && !dc.other_copy) {
+            free(dc.path);
+            break;
+        }
+        const char *path = one_copy ? target : dc.path;
+        bd_take_in_stats st;
+        bd_status s = bd_take_in(cat, path, secret[0] ? secret : NULL, g_recovery, &st, log_line, NULL);
+        if (s == BD_ERR_PASSPHRASE && !secret[0]) {
+            fprintf(stderr, "%s opens with a passphrase that this database does not have\n", path);
+            if ((g_recovery ? get_recovery_key(secret, sizeof(secret)) : get_passphrase(secret, sizeof(secret))) != 0) {
+                free(dc.path);
+                close_cat(cat);
+                return 1;
+            }
+            s = bd_take_in(cat, path, secret, g_recovery, &st, log_line, NULL);
+        }
+        clear_progress();
+        free(dc.path);
+        if (s != BD_OK) memset(secret, 0, sizeof(secret));
+        if (s == BD_ERR_INVALID || s == BD_ERR_PASSPHRASE || s == BD_ERR_FORMAT || s == BD_ERR_NOT_FOUND) {
+            char m[1200];
+            snprintf(m, sizeof(m), "%s. Nothing was changed", bd_catalog_error(cat));
+            return refuse(cat, m);
+        }
+        if (s != BD_OK) return fail(cat, s, "cannot bring in what the drive knows");
+        n += !st.known;
+        all.passphrase |= st.passphrase;
+        all.jobs += st.jobs;
+        all.files += st.files;
+        all.versions += st.versions;
+        all.copies += st.copies;
+        all.drives += st.drives;
+        all.roots += st.roots;
+        all.never_backed += st.never_backed;
+        if (one_copy) break;
+    }
+    memset(secret, 0, sizeof(secret));
+    bd_behind b;
+    memset(&b, 0, sizeof(b));
+    bd_behind_get(cat, 0, &b);
+    if (g_json) {
+        J_OBJ(NULL);
+        j_int("copies_of_the_database", n);
+        j_int("backups", all.jobs);
+        j_int("files_new", all.files);
+        j_int("versions_new", all.versions);
+        j_int("copies_new", all.copies);
+        j_int("drives_new", all.drives);
+        j_int("roots_new", all.roots);
+        j_int("never_backed_up_there", all.never_backed);
+        j_int("files_older_here", b.older);
+        j_int("files_missing_here", b.missing);
+        behind_json(cat, 0);
+        J_END();
+        return -1;
+    }
+    if (!n) {
+        puts("this database knows all that it knows: nothing to bring in");
+        return -1;
+    }
+    printf("brought in: %s with %s and %s on the drives. No file on this PC or on a drive was changed\n", count_of(all.jobs, "backup", "backups"), count_of(all.versions, "version", "versions"),
+           count_of(all.copies, "copy", "copies"));
+    if (all.drives) printf("%s known now (drives lists them)\n", count_of(all.drives, "more drive is", "more drives are"));
+    if (all.roots) printf("%s known now (roots lists them): a scan says which are here\n", count_of(all.roots, "more backup root is", "more backup roots are"));
+    if (all.passphrase) puts("this database has the passphrase of the other one now, as that encrypted copies with it");
+    if (all.never_backed)
+        printf("%s changed there after the last backup, so what %s last held there is on no drive\n", count_of(all.never_backed, "file was", "files were"), all.never_backed == 1 ? "it" : "they");
+    say_behind(cat, 0, 20, stdout);
+    return -1;
 }
 
 static int cmd_recover(int argc, char **argv)
@@ -9206,7 +9366,7 @@ static int cmd_recover(int argc, char **argv)
         if (fell_back && !say_lacks(cat, st.roots_missing > 0))
             printf("the backup roots it lists are all here: the next backup records again what was backed up from them after\n"
                    "%s (a backup root added after that is not in it: add it again)\n", this_when);
-        if (st.files_older_here + st.files_missing_here) say_behind(cat, 0, 20, stdout);
+        say_behind(cat, 0, 20, stdout);
         mass_warning(cat);
         recover_notes(cat, from_rev, from_saved_ms, given, ngiven, dest, fell_back, from_path);
     }
@@ -9643,7 +9803,7 @@ static void print_backup_result(bd_catalog *cat, const char *label, int64_t medi
      * 0.26.0, 1). */
     if (!g_unread_said) {
         if (bs->files_unread || bs->folders_unread) say_unread(cat, 0, 3, stdout);
-        if (bs->files_behind) say_behind(cat, 0, 5, stdout);
+        say_behind(cat, 0, 5, stdout);
         say_not_scanned(cat, bs->roots_not_scanned, stdout);
         g_unread_said = 1; /* once, not for each drive */
     }
@@ -10272,10 +10432,9 @@ static int recover_notes(bd_catalog *cat, int64_t rev, int64_t saved_ms, const c
         } else {
             fprintf(msg_out(), "A newer copy of the database is on %s, which was not given: revision %lld, saved %s.\n"
                                "This one (revision %lld, saved %s) lacks what changed after it was saved: drives set up, backups,\n"
-                               "checks of copies, a passphrase or recovery key made or changed. To use the newer one instead,\n"
-                               "remove %s and run\n"
-                               "  brodalf-cli recover %s %s\n",
-                    at, (long long)new_rev, when, (long long)rev, then, sh_word(dest), sh_word(at), sh_word(dest));
+                               "checks of copies, a passphrase or recovery key made or changed. Bring that in:\n"
+                               "  brodalf-cli take-in %s %s\n",
+                    at, (long long)new_rev, when, (long long)rev, then, CATT("<database>"), sh_word(at));
         }
         say_check_hint(cat, dest, 0);
         return 1;
@@ -10294,8 +10453,8 @@ static int recover_notes(bd_catalog *cat, int64_t rev, int64_t saved_ms, const c
                 u.n_no_id == 1 ? "it counts as not plugged in" : "they count as not plugged in", u.no_id);
     if (u.n && !g_json)
         fprintf(msg_out(), "Not looked at, as %s not plugged in: %s. If %s backed up after %s, it holds a newer\n"
-                           "copy of the database: plug it in and recover from it instead.\n",
-                u.n == 1 ? "it is" : "they are", u.names, u.n == 1 ? "it was" : "one was", then);
+                           "copy of the database: plug it in, and bring in what that knows:  brodalf-cli take-in %s <drive>\n",
+                u.n == 1 ? "it is" : "they are", u.names, u.n == 1 ? "it was" : "one was", then, CATT("<database>"));
     say_check_hint(cat, dest, !u.n && !older);
     return 0;
 }
@@ -10947,7 +11106,7 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
         if (st.roots_waiting)
             printf("%lld backup root%s for %s disk to be plugged in\n", (long long)st.roots_waiting,
                    st.roots_waiting == 1 ? " waits" : "s wait", st.roots_waiting == 1 ? "its" : "their");
-        if (st.files_older_here + st.files_missing_here) say_behind(cat, 0, 20, stdout);
+        say_behind(cat, 0, 20, stdout);
         /* While the file may still be in the trash: what a restore cannot
          * bring back as it was (critique 0.26.0, 19). */
         if (st.files_deleted) {
@@ -11976,7 +12135,7 @@ static int run(int argc, char **argv)
         return 1;
     }
     int reading = only_reads(cmd, argc, argv, npos);
-    static const char *const jobs[] = {"backup", "catch-up", "check", "compress", "restore", "restore-version", "scan", "verify"};
+    static const char *const jobs[] = {"backup", "catch-up", "check", "compress", "restore", "restore-version", "scan", "take-in", "verify"};
     for (size_t i = 0; i < sizeof(jobs) / sizeof(jobs[0]) && !reading; i++)
         if (!strcmp(cmd, jobs[i])) g_job = jobs[i];
     g_only_looks = reading;
@@ -12166,47 +12325,72 @@ static int run(int argc, char **argv)
         connect_plugged_as(cat, plugged, 64, 1);
         bd_behind b;
         if (bd_behind_get(cat, source_id, &b) != BD_OK) return die(cat, "cannot list the files");
-        int64_t n = b.older + b.missing;
-        int keep = has_flag(argc, argv, "--keep");
-        bd_catch_up_stats cs;
+        int64_t n = b.older + b.missing, all = n + b.both + b.renamed + b.deleted;
+        int keep = has_flag(argc, argv, "--keep"), both = has_flag(argc, argv, "--both");
+        if (keep && both) return refuse(cat, "give --both or --keep, not both");
+        bd_catch_up_stats cs, bs;
         memset(&cs, 0, sizeof(cs));
-        if (n && !keep) {
-            bd_status s = bd_catch_up(cat, source_id, &cs, log_line, NULL);
+        memset(&bs, 0, sizeof(bs));
+        if (all && !keep) {
+            bd_status s = both ? BD_OK : bd_catch_up(cat, source_id, &cs, log_line, NULL);
+            if (both) s = bd_behind_beside(cat, source_id, &bs, log_line, NULL);
             clear_progress();
-            if (s != BD_OK) {
-                bd_catalog_save(cat);
-                return fail(cat, s, "cannot bring the files up to date");
+            if (s != BD_OK) bd_catalog_save(cat);
+            if (s == BD_ERR_CANCELLED) return stopped(cat, "catch-up");
+            if (s == BD_ERR_DRIVE_GONE) {
+                fail_kind("drive_gone");
+                fprintf(stderr, "brodalf: %s:\n  brodalf-cli catch-up %s%s\n", bd_catalog_error(cat), CATT("<database>"), both ? " --both" : "");
+                bd_applog("%s", bd_catalog_error(cat));
+                set_cat(NULL);
+                forget_cut(cat);
+                close_cat(cat);
+                return 4;
             }
-        } else if (n) {
+            if (s != BD_OK) return fail(cat, s, "cannot bring the files up to date");
+        } else if (all) {
             if (bd_behind_keep(cat, source_id) != BD_OK) return die(cat, "cannot keep the files as they are");
         }
-        if (n) SAVE_FIRST();
+        if (all) SAVE_FIRST();
+        if (bd_behind_get(cat, source_id, &b) != BD_OK) return die(cat, "cannot list the files");
         if (g_json) {
             J_OBJ(NULL);
             j_int("files", n);
             j_bool("kept_as_they_are", keep);
             j_int("files_brought_up_to_date", cs.files_done);
             j_int("older_kept_beside", cs.files_kept);
-            j_int("files_offline", cs.files_offline);
-            j_int("files_failed", cs.files_failed);
+            j_int("files_renamed", cs.files_renamed);
+            j_int("put_beside", bs.files_done);
+            j_int("files_offline", cs.files_offline + bs.files_offline);
+            j_int("files_failed", cs.files_failed + bs.files_failed);
+            behind_json(cat, source_id);
             J_END();
-        } else if (!n) {
+        } else if (!all) {
             puts("every file here is up to date with its last backup, or changed since");
         } else if (keep) {
-            printf(CATF("%s kept as %s here: the next scan counts %s as changed or deleted since the last backup\n"
-                        "  brodalf-cli scan <database>\n"),
-                   count_of(n, "file is", "files are"), n == 1 ? "it is" : "they are", n == 1 ? "it" : "them");
+            if (n)
+                printf(CATF("%s kept as %s here: the next scan counts %s as changed or deleted since the last backup\n"
+                            "  brodalf-cli scan <database>\n"),
+                       count_of(n, "file is", "files are"), n == 1 ? "it is" : "they are", n == 1 ? "it" : "them");
+            else puts("all is right as it is here: nothing is listed any more");
         } else {
-            printf("%s up to date now\n", count_of(cs.files_done, "file is", "files are"));
+            if (both) printf("the other version was put beside %s\n", count_of(bs.files_done, "file", "files"));
+            else if (n) printf("%s up to date now\n", count_of(cs.files_done, "file is", "files are"));
+            if (cs.files_renamed) printf("%s the last name again\n", count_of(cs.files_renamed, "file has", "files have"));
             if (cs.files_kept)
                 printf("%s older version stays beside the new one, named .brodalf-older: the lines above say why\n", count_of(cs.files_kept, "file's", "files'"));
-            if (cs.files_failed) printf("%s left as %s: the lines above say why\n", count_of(cs.files_failed, "file was", "files were"), cs.files_failed == 1 ? "it was" : "they were");
-            if (cs.files_offline) {
-                puts("still to do, once these drives are plugged in:");
+            int64_t failed = cs.files_failed + bs.files_failed;
+            if (failed) printf("%s left as %s: the lines above say why\n", count_of(failed, "file was", "files were"), failed == 1 ? "it was" : "they were");
+            if (b.older + b.missing + b.both + b.renamed + b.deleted) {
+                if (b.older + b.missing > b.lost) puts("still to do, once the drives named are plugged in:");
                 say_behind(cat, source_id, 20, stdout);
             }
         }
-        if (cs.files_failed || cs.files_offline) problems = 1;
+        if (cs.files_failed || cs.files_offline || bs.files_failed || bs.files_offline) problems = 1;
+        save = 1;
+    } else if (strcmp(cmd, "take-in") == 0) {
+        if (npos < 1) { usage(); close_cat(cat); return 1; }
+        int res = take_in(cat, pos[0]);
+        if (res >= 0) return res;
         save = 1;
     } else if (strcmp(cmd, "deleted") == 0) {
         int64_t source_id = root_opt(cat, argc, argv);

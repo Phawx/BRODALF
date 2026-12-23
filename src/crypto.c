@@ -924,6 +924,22 @@ static bd_status store_blocks(bd_catalog *cat, const uint8_t block[BD_KEY_BLOCK]
     return bd_fail_io(cat, BD_ERR_IO, rc == BD_PF_FULL ? ENOSPC : EIO, "nothing was changed, as the database could not be written");
 }
 
+/* The setting key_id tells whether two databases have one master key, with
+ * neither passphrase (takein.c). It is made from the key and gives nothing
+ * of it away. */
+static void note_key_id(bd_catalog *cat)
+{
+    uint8_t id[16];
+    char hex[33];
+    blake3_hasher h;
+    blake3_hasher_init_derive_key(&h, "BRODALF which master key a database has");
+    blake3_hasher_update(&h, cat->key, sizeof(cat->key));
+    blake3_hasher_finalize(&h, id, sizeof(id));
+    crypto_wipe(&h, sizeof(h));
+    to_hex(id, sizeof(id), hex);
+    bd_setting_set(cat, "key_id", hex);
+}
+
 bd_status bd_catalog_set_passphrase(bd_catalog *cat, const char *passphrase)
 {
     if (!passphrase || strlen(passphrase) < 8)
@@ -943,7 +959,10 @@ bd_status bd_catalog_set_passphrase(bd_catalog *cat, const char *passphrase)
                         : bd_fail(cat, BD_ERR_NOMEM, "not enough memory to derive the key");
     }
     bd_status s = store_blocks(cat, block, bd_catalog_recovery_block(cat, recovery) == 0 ? recovery : NULL);
-    if (s == BD_OK) bd_catalog_set_key(cat, key);
+    if (s == BD_OK) {
+        bd_catalog_set_key(cat, key);
+        note_key_id(cat);
+    }
     crypto_wipe(key, sizeof(key));
     return s;
 }

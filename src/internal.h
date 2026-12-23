@@ -497,6 +497,11 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
 #define BD_SQL_BEHIND(n) "(" n ".unread>=" BD_STR(BD_UNREAD_OLDER_NO) ")"
 #define BD_UNREAD_OLDER_NO 5 /* BD_UNREAD_OLDER and BD_UNREAD_MISSING, for SQL */
 #define BD_UNREAD_MISSING_NO 6
+/* parted.kind: what another copy of this database, or this one before it was
+ * recovered, knew of a file otherwise than it is here. */
+#define BD_PARTED_CONTENTS 1 /* changed there too: version_id */
+#define BD_PARTED_NAME 2     /* renamed or moved there: rel_path */
+#define BD_PARTED_DELETED 3  /* deleted there */
 /* A file's size as last found, also when it could not be read then. */
 #define BD_SQL_SIZE_NOW(n) "(CASE WHEN " BD_SQL_UNREAD(n) " THEN COALESCE(" n ".unread_size," n ".size) ELSE " n ".size END)"
 /* How many bytes of file n (its version of size bytes) are holes; 0 when
@@ -1119,9 +1124,19 @@ int64_t bd_catalog_saved_ms(bd_catalog *cat);
 /* ---- lineage.c: the line of the database, and the copies' ---------------- */
 
 int bd_line_begin(bd_catalog *cat, const bd_dbheader *h, const char *why); /* the first; inside the transaction that makes the tables */
-/* From here on a line of its own, that shares what was saved up to the
- * number shared with the one it leaves. 0, or -1. */
-int bd_line_new(bd_catalog *cat, int64_t shared, const char *why);
+/* From here on a line of its own, that holds the last save of the one it
+ * leaves; sure: the last number there that no other file gave out too. 0, or
+ * -1. */
+int bd_line_new(bd_catalog *cat, int64_t sure, const char *why);
+/* The save the database is now goes on a drive, or it goes on from it. 0, or -1. */
+int bd_line_note_save(bd_catalog *cat);
+/* All that the copy with header h knows is in the open database. 0, or -1. */
+int bd_line_note_held(bd_catalog *cat, const bd_dbheader *h);
+/* 1 when all that the copy with header h knows is in the open database. */
+int bd_line_holds(bd_catalog *cat, const bd_dbheader *h);
+/* What the copy with header h knows was taken in; temp.took_saves(save_id,
+ * line_id, number): the saves it holds, itself too. 0, or -1. */
+int bd_line_took(bd_catalog *cat, const bd_dbheader *h);
 int bd_line_now(bd_catalog *cat, bd_dbheader *h); /* the header the database has now; 0, or -1 */
 int bd_line_header(bd_catalog *cat);              /* and given to the file, when its own differs */
 void bd_line_tag(bd_catalog *cat, char out[9]);   /* the start of the line's id, as in the names of its copies */
@@ -1133,7 +1148,7 @@ int64_t bd_copy_name(const char *name, char *line, size_t cap);
  * last first: more than one when the database went on in several lines. Only
  * the newest names of each line are looked into. out: max, zeroed; freed by
  * bd_copy_heads_free. */
-typedef struct {
+typedef struct bd_copy_head {
     bd_dbheader h;
     char *path;
     char line[17];
@@ -1164,7 +1179,12 @@ void bd_recover_lacks_scanned(bd_catalog *cat);
 /* behind.c: before a scan looks at the files, and in the transaction that
  * matches moved files, after that. 0, or -1. */
 int bd_behind_scan_begin(bd_catalog *cat);
-int bd_behind_scan_end(bd_catalog *cat, bd_scan_stats *stats);
+int bd_behind_scan_end(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn log, void *log_ctx);
+/* What is no longer so of the table parted goes. In a transaction; 0, or -1. */
+int bd_behind_marks_tidy(bd_catalog *cat);
+/* The file has another name in its root now: its row gets that place, in the
+ * job that runs. When a row has it already, the next scan tells (scan.c). */
+void bd_node_renamed(bd_catalog *cat, int64_t node_id, int64_t source_id, const char *rel);
 /* Root source_id was pointed at another folder. 0, or -1. */
 int bd_behind_from_now(bd_catalog *cat, int64_t source_id);
 /* ... and back at the one it had, with no scan in between. */

@@ -1431,15 +1431,28 @@ class RecoveryKey(PassphraseScenario):
     def again(self, case, base, ctx, bad):
         first = self.sheets(base)[0]
         if os.path.lexists(os.path.join(base, first)):
-            # The same command first: it must refuse and change nothing.
-            before = {d: tree(os.path.join(base, d)) for d in ("cat", "drive", "dest")}
-            rc, out = case.main(base, self.cmd(base, first), split=True)
-            if rc[0] != 1 or "no recovery key was made" not in out:
-                bad.append("a new recovery key with --sheet naming the sheet there: exit %d, expected 1: %s" %
-                           (rc[0], (rc[1] + out).strip()[-300:]))
-            remove_locks(base)
-            if {d: tree(os.path.join(base, d)) for d in ("cat", "drive", "dest")} != before:
-                bad.append("a new recovery key with --sheet naming the sheet there changed something")
+            # The same command first: it must refuse and change nothing but
+            # what the cut left to finish: opening the database to change it
+            # takes in the log beside it and closes the job cut short. Run
+            # once more, not a byte changes.
+            def there():
+                return {d: tree(os.path.join(base, d)) for d in ("cat", "drive", "dest")}
+
+            def works():
+                return [k for k in self.keys(case, ctx) if self.opens_key(case, base, k)]
+            before, key = there(), works()
+            settled = not os.path.exists(os.path.join(base, CAT + "-wal"))
+            for n in range(1 if settled else 2):
+                rc, out = case.main(base, self.cmd(base, first), split=True)
+                if rc[0] != 1 or "no recovery key was made" not in out:
+                    bad.append("a new recovery key with --sheet naming the sheet there: exit %d, expected 1: %s" %
+                               (rc[0], (rc[1] + out).strip()[-300:]))
+                remove_locks(base)
+                now = there()
+                if now["drive"] != before["drive"] or now["dest"] != before["dest"] or \
+                        (settled or n) and now != before or works() != key:
+                    bad.append("a new recovery key with --sheet naming the sheet there changed something")
+                before = now
         sheet = self.sheet(base)
         rc, out = case.main(base, self.cmd(base, sheet), split=True)
         if rc[0] != case.code:

@@ -133,6 +133,13 @@ static int same(const char *what, const char *root, const char *skip)
     lines old = {0}, first = {0};
     int ok = 1;
     old.skip = first.skip = skip;
+#ifdef _WIN32
+    /* The times a folder keeps of the folders in it come up to date when those
+     * are next opened: let that be done, so that all walks see one state. */
+    for (int i = 0; i < 2; i++) bd_walk_ahead(root, NULL, note, note_error, &first);
+    lines_free(&first);
+    first.skip = skip;
+#endif
     CHECK(bd_walk(root, note, note_error, &old) == 0);
     if (old.n) qsort(old.l, old.n, sizeof(*old.l), by_text);
     static const int threads[] = {1, 2, 4, 9};

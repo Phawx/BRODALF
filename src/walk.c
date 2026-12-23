@@ -736,7 +736,9 @@ static int mount_to_enter(walker *w, node *d, const char *name, volume_in **in)
  * up to date only when a program closes or flushes it, NTFS and ReFS only
  * under the name it was written through. Nothing in the listing says which
  * file that is, so each is asked for its own, by name, without opening it
- * (docs/DESIGN.md, "What a folder's listing says"). */
+ * (docs/DESIGN.md, "What a folder's listing says"). NtQueryInformationByName
+ * takes 5 microseconds a file on NTFS and 9 on ReFS, NtQueryFullAttributesFile
+ * 9 and 4. */
 
 typedef struct {
     LONG status;
@@ -784,7 +786,8 @@ static void nt_look(void)
 
 typedef enum {
     LISTING_TRUE,  /* taken at its word: a NAS makes its listings from the files */
-    LISTING_NTFS,  /* NTFS, ReFS: lags; the files are asked by name */
+    LISTING_NTFS,  /* lags; the files are asked by name */
+    LISTING_REFS,  /* lags; there the older call is the faster (it opens the file either way) */
     LISTING_FAT,   /* FAT, exFAT: lags; no change times */
     LISTING_SHARE, /* a Windows PC's share of such a volume: lags */
 } listing_kind;
@@ -800,8 +803,9 @@ static listing_kind listing_of(HANDLE dir, uint64_t *volume)
     *volume = GetFileInformationByHandleEx(dir, FileIdInfo, &id, sizeof(id)) ? (uint64_t)id.VolumeSerialNumber : serial;
     FILE_REMOTE_PROTOCOL_INFO ri;
     int remote = GetFileInformationByHandleEx(dir, FileRemoteProtocolInfo, &ri, sizeof(ri)) != 0;
-    if (_wcsicmp(fs, L"NTFS") == 0 || _wcsicmp(fs, L"ReFS") == 0 || _wcsicmp(fs, L"CSVFS") == 0)
-        return !remote ? LISTING_NTFS : (flags & FILE_SUPPORTS_HARD_LINKS) ? LISTING_SHARE : LISTING_TRUE;
+    int refs = _wcsicmp(fs, L"ReFS") == 0;
+    if (refs || _wcsicmp(fs, L"NTFS") == 0 || _wcsicmp(fs, L"CSVFS") == 0)
+        return !remote ? (refs ? LISTING_REFS : LISTING_NTFS) : (flags & FILE_SUPPORTS_HARD_LINKS) ? LISTING_SHARE : LISTING_TRUE;
     if (!remote && (_wcsicmp(fs, L"FAT") == 0 || _wcsicmp(fs, L"FAT32") == 0 || _wcsicmp(fs, L"exFAT") == 0)) return LISTING_FAT;
     return LISTING_TRUE;
 }
@@ -1242,8 +1246,9 @@ int bd_walk_threads_for(bd_walk_media media)
 {
     int cpus = bd_cpu_count();
     if (media == BD_WALK_ON_NETWORK) return 8;
-    if (media == BD_WALK_ON_HDD) return 2;
-    return cpus < 2 ? 2 : cpus > 8 ? 8 : cpus;
+    if (media == BD_WALK_ON_HDD || media == BD_WALK_ON_FAT) return 2;
+    if (media == BD_WALK_ON_UNKNOWN) return 4;
+    return cpus < 4 ? 4 : cpus > 8 ? 8 : cpus; /* a drive answers several at once, whatever the processors */
 }
 
 int bd_walk_folders(const char *root, const bd_walk_opts *o, bd_walk_folder_cb cb, void *ctx)
@@ -1390,7 +1395,9 @@ bd_walk_media bd_walk_media_of(const char *path)
     HANDLE h = CreateFileW(w, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
     if (h != INVALID_HANDLE_VALUE) {
         FILE_REMOTE_PROTOCOL_INFO ri;
+        uint64_t volume_no;
         if (GetFileInformationByHandleEx(h, FileRemoteProtocolInfo, &ri, sizeof(ri))) media = BD_WALK_ON_NETWORK;
+        else if (listing_of(h, &volume_no) == LISTING_FAT) media = BD_WALK_ON_FAT;
         CloseHandle(h);
     }
     if (media == BD_WALK_ON_UNKNOWN) {
@@ -1405,6 +1412,15 @@ bd_walk_media bd_walk_media_of(const char *path)
             q.QueryType = PropertyStandardQuery;
             if (DeviceIoControl(h, IOCTL_STORAGE_QUERY_PROPERTY, &q, sizeof(q), &s, sizeof(s), &got, NULL) && got >= sizeof(s))
                 media = s.IncursSeekPenalty ? BD_WALK_ON_HDD : BD_WALK_ON_SSD;
+            else if (GetLastError() != ERROR_ACCESS_DENIED) {
+                /* Virtual disks and some USB bridges do not say; what takes
+                 * TRIM is no hard disk with one head. */
+                DEVICE_TRIM_DESCRIPTOR trim = {0};
+                q.PropertyId = StorageDeviceTrimProperty;
+                if (DeviceIoControl(h, IOCTL_STORAGE_QUERY_PROPERTY, &q, sizeof(q), &trim, sizeof(trim), &got, NULL) &&
+                    got >= sizeof(trim) && trim.TrimEnabled)
+                    media = BD_WALK_ON_SSD;
+            }
             CloseHandle(h);
         }
     }
@@ -1461,6 +1477,7 @@ bd_walk_media bd_walk_media_of(const char *path)
     struct stat sb;
     int r = -1;
     if (stat(path, &sb) != 0) return BD_WALK_ON_UNKNOWN;
+    if (statfs(path, &sf) == 0 && ((unsigned long)sf.f_type == 0x4d44ul || (unsigned long)sf.f_type == 0x2011bab0ul)) return BD_WALK_ON_FAT;
     r = rotational(major(sb.st_dev), minor(sb.st_dev));
     if (r < 0 && statfs(path, &sf) == 0) {
         for (size_t i = 0; i < sizeof(net) / sizeof(net[0]); i++)

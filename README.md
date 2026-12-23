@@ -1504,6 +1504,8 @@ what is timed), 20,000 small files, three runs each, before and after:
 | `src/newest.c` | The list of each file's newest copy, written beside each database copy on a drive |
 | `src/report.c` | The app log and error reports |
 | `src/walbuf.c` | The catalog's log written in large pieces (a small SQLite file layer) |
+| `src/hashfast.c`, `src/hashjoin.c` | BLAKE3 on several threads, and of many small files at once |
+| `src/walk.c` | A folder tree read by several threads, told in one order |
 | `src/platform_*.c` | Windows and POSIX file system layer |
 | `gui/` | The Win32 app, `brodalf.exe` |
 | `gui/lang/` | Its translations (`de.po`, `es.po`) and the text to translate (`brodalf.pot`) |

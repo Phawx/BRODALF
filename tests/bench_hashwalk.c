@@ -267,7 +267,7 @@ static int new_cb(void *ctx, bd_walk_folder *f)
 
 static int walk(const char *top)
 {
-    static const char *media[] = {"not known", "SSD", "hard disk", "network"};
+    static const char *media[] = {"not known", "SSD", "hard disk", "FAT", "network"};
     printf("on: %s\n%-34s %8s %8s %9s\n", media[bd_walk_media_of(top)], "", "seconds", "cpu", "entries");
     for (int way = 0; way < 9; way++) {
         static const int threads[] = {-1, 1, 2, 3, 4, 6, 8, 16, 0};

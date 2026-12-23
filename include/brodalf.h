@@ -301,6 +301,12 @@ int64_t bd_catalog_saved_ms(bd_catalog *cat);
 /* Close: the changes beside the file are taken into it, and it is one file
  * again. */
 void bd_catalog_close(bd_catalog *cat);
+/* The same for one opened to look at (bd_catalog_open_read). What the looks
+ * at the drives found that bears on what counts (a damaged copy, a wiped or
+ * cloned drive) is then put into the database, opened for writing for a
+ * moment: the next look reads other copies and may not find it. It waits
+ * for nobody. Not BD_OK: it could not be kept, and why. */
+bd_status bd_catalog_close_keeping(bd_catalog *cat, char *why, size_t cap);
 
 /* 1 when the disk or share that path is on is not there now (a USB stick
  * unplugged, a share not connected): its name in top ("X:",

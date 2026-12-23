@@ -87,6 +87,11 @@ struct bd_catalog {
     /* Opened to read (bd_catalog_open_read): nothing is written, and no lock
      * file made. */
     int reading;
+    /* While it is: what looks at the drives have learnt (looked.c), to be put
+     * in the database once the command is done (bd_catalog_close_keeping).
+     * in_memory: it is to be written nowhere (bd_catalog_keep_in_memory). */
+    struct bd_looked *looked;
+    int in_memory;
     /* It was to be opened for writing and its folder or file cannot be
      * written: open as for reading (bd_catalog_read_only). The errno met. */
     int read_only;
@@ -368,6 +373,17 @@ int bd_none_left(const bd_copies_found *f);
 /* rel is there, of the size it was written with; dir ends in a slash. */
 int bd_copy_there(const char *dir, const char *rel, int64_t stored_size);
 /* media.c's, for drivelook.c. */
+/* Around each look at a drive (looked.c): what it writes to the database is
+ * noted while that is open only to read. They may be nested. */
+void bd_looked_begin(bd_catalog *cat);
+void bd_looked_end(bd_catalog *cat);
+void bd_looked_free(bd_catalog *cat);
+/* The rows a look wrote, taken out of a database open to read, and put into
+ * the same one open for writing: NULL when there is nothing to keep; 0, 1
+ * when the database is not as it was then, or -1. Freed by bd_looked_put. */
+struct bd_looked *bd_looked_take(bd_catalog *cat);
+int bd_looked_put(bd_catalog *cat, struct bd_looked *l);
+void bd_looked_drop(struct bd_looked *l);
 int bd_look_due(bd_catalog *cat, int64_t media_id);
 void bd_look_due_set(bd_catalog *cat, int64_t media_id, int due);
 void bd_note_older_disk(bd_catalog *cat, int64_t media_id, const char *root, bd_log_fn log, void *log_ctx);

@@ -1548,7 +1548,14 @@ static void close_cat(bd_catalog *cat)
     /* What the first passphrase was set for was refused: it goes too, as
      * nothing was changed. */
     if (g_first_pass && !bd_catalog_encrypts_any(cat)) bd_catalog_drop_passphrase(cat);
-    bd_catalog_close(cat);
+    char why[1200];
+    if (bd_catalog_close_keeping(cat, why, sizeof(why)) == BD_OK) return;
+    clear_progress();
+    fflush(stdout);
+    fprintf(stderr, CATF("brodalf: what this command just found on the drives could not be kept: %s.\n"
+                         "The next command may count copies again that this one found bad, until the drive is checked:\n"
+                         "  brodalf-cli check <database> <drive>\n"), why);
+    bd_applog("what the command found on the drives could not be kept: %s", why);
 }
 
 /* Print the error, save a report file and say how to post it. */
@@ -11798,16 +11805,17 @@ static int run(int argc, char **argv)
             return die(cat, job ? "nothing was started" : "nothing was changed");
     }
     /* What a drive plugged in tells of itself (it was wiped, it is a copy of
-     * another disk) changes what counts, and a command that only looks keeps
-     * nothing of it for the next: each looks itself. What there is to say of
-     * the drives, status and drives say. */
+     * another disk, a copy on it is bad) changes what counts: each command
+     * looks itself, and keeps what it found (close_cat). A copy just found
+     * bad is said; what else there is to say of the drives, status and
+     * drives say. */
     if (looks_at_copies(cmd)) {
         plug_roots r;
         memset(&r, 0, sizeof(r));
         plug_gather(cat, &r);
         for (int i = 0; i < r.n; i++) {
             int64_t id;
-            if (has_drive_id(cat, r.roots[i])) bd_media_connect(cat, r.roots[i], &id, NULL, NULL);
+            if (has_drive_id(cat, r.roots[i])) bd_media_connect(cat, r.roots[i], &id, log_line, NULL);
             free(r.roots[i]);
         }
         bd_media_note_wiped(cat);

@@ -8,6 +8,16 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* 1 when the question has a row for an answer, or could not be asked. */
+static int any_row(bd_catalog *cat, const char *sql)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) return 1;
+    int any = sqlite3_step(q) != SQLITE_DONE;
+    sqlite3_finalize(q);
+    return any;
+}
+
 static char *sanitize_name(const char *folder)
 {
     size_t len = strlen(folder);
@@ -5904,6 +5914,7 @@ static char *mark_name(bd_catalog *cat, int64_t src, const char *rel)
 static void pairs_from_deleted(bd_catalog *cat, int64_t src, const char *g, mv_pairs *out)
 {
     sqlite3_stmt *q;
+    if (!any_row(cat, "SELECT 1 FROM temp.mv_new LIMIT 1")) return;
     if (sqlite3_prepare_v2(cat->db,
                            "WITH o AS MATERIALIZED (SELECT MIN(d.id) AS id, v.hash AS hash, v.size AS size FROM nodes d"
                            "  CROSS JOIN versions v ON v.id=d.current_version_id WHERE d.source_id=?1 AND d.deleted=1 AND d.is_dir=0"
@@ -6224,7 +6235,7 @@ static int on_disk(const char *root, const char *rel, int dir_only)
 static void follow_skip_lines(bd_catalog *cat, const mv_pairs *moved, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)
 {
     sqlite3_stmt *q;
-    if (sqlite3_prepare_v2(cat->db, "SELECT s.id, s.path, EXISTS(SELECT 1 FROM temp.scan_new w JOIN nodes n ON n.id=w.node_id"
+    if (sqlite3_prepare_v2(cat->db, "SELECT s.id, s.path, EXISTS(SELECT 1 FROM temp.scan_new w CROSS JOIN nodes n ON n.id=w.node_id"
                                     " WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0) FROM sources s WHERE s.active=1"
                                     " AND NOT EXISTS(SELECT 1 FROM temp.missing_sources m WHERE m.source_id=s.id)"
                                     " AND NOT EXISTS(SELECT 1 FROM temp.root_shifts h WHERE h.source_id=s.id AND h.up<0)",
@@ -6705,8 +6716,14 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
                      "INSERT INTO temp.mv_gone(node_id,hash,size) SELECT n.id, COALESCE(d.found_hash, v.hash), v.size"
                      " FROM temp.scan_gone g CROSS JOIN nodes n ON n.id=g.node_id JOIN versions v ON v.id=n.current_version_id"
                      " LEFT JOIN damaged_files d ON d.node_id=n.id AND d.version_id=n.current_version_id"
-                     " WHERE n.is_dir=0 AND n.deleted=1;"
-                     /* A file new to the catalog has one version, never copied. One
+                     " WHERE n.is_dir=0 AND n.deleted=1;") != 0)
+        return bd_fail_db(cat, "find moved files");
+    /* (kinds.situation 2: BD_KIND_LEFT_OUT.) The new files are looked at only where there is something to hold them
+     * against: a file gone or left out they may be, or, for
+     * count_same_contents, a copy. On a first scan that is nothing. */
+    if (any_row(cat, "SELECT 1 FROM temp.scan_new WHERE EXISTS(SELECT 1 FROM temp.mv_gone) OR EXISTS(SELECT 1 FROM copies)"
+                     " OR EXISTS(SELECT 1 FROM kinds WHERE situation&2) LIMIT 1") &&
+        bd_exec(cat, /* A file new to the catalog has one version, never copied. One
                       * a stopped scan found (resumed scans count it new) may have
                       * been backed up or changed since: its versions and copies
                       * stay, so it is not taken for another file moved. */
@@ -6740,7 +6757,7 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
         return bd_fail_db(cat, "find moved files");
     s = pair_in_folders(cat, began_ms);
     if (s != BD_OK) return s == BD_ERR_CANCELLED ? s : bd_fail_db(cat, "find moved files");
-    int64_t live = live_files(cat);
+    int64_t live = any_row(cat, "SELECT 1 FROM temp.mv_pair LIMIT 1") ? live_files(cat) : 0;
     if (sqlite3_prepare_v2(cat->db, "SELECT p.to_id, p.from_id, w.before, g.before FROM temp.mv_pair p"
                                     " JOIN temp.scan_new w ON w.node_id=p.to_id JOIN temp.scan_gone g ON g.node_id=p.from_id",
                            -1, &q, NULL) != SQLITE_OK ||
@@ -7196,7 +7213,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
     /* The last scan's count is the best guess of how many files there are. */
     int64_t expect = only_in_use ? (int64_t)iu.n : 0, expect_bytes = only_in_use ? iu.bytes : 0;
     if (!only_in_use &&
-        sqlite3_prepare_v2(cat->db, "SELECT COUNT(*), COALESCE(SUM(size),0) FROM nodes n WHERE is_dir=0 AND deleted=0 AND " BD_SQL_ACTIVE("n"),
+        sqlite3_prepare_v2(cat->db, "SELECT COALESCE(SUM(files),0), COALESCE(SUM(bytes),0) FROM kinds n WHERE NOT situation&1 AND " BD_SQL_ACTIVE("n"),
                            -1, &q, NULL) == SQLITE_OK) {
         if (sqlite3_step(q) == SQLITE_ROW) {
             expect = sqlite3_column_int64(q, 0);

@@ -1383,13 +1383,13 @@ $ largest
   1 copy in 1 place: Docs/--json (6 bytes)
   1 copy in 1 place: Docs/A.txt (5 bytes)
   1 copy in 1 place: Docs/end  (5 bytes)
-  1 copy in 1 place: Docs/café.txt (3 bytes)  [looks like another name here: its accented letters are single characters]
   1 copy in 1 place: Docs/café.txt (3 bytes)  [looks like another name here: its accents are separate characters]
+  1 copy in 1 place: Docs/café.txt (3 bytes)  [looks like another name here: its accented letters are single characters]
   1 copy in 1 place: Docs/日本/猫.txt (3 bytes)
-  no copy: Docs/two\nlines.txt (2 bytes), changed since its last backup
   no copy: Docs/it's "quoted".txt (2 bytes), changed since its last backup
-  1 copy in 1 place: Docs/tab\there.txt (1 byte)
+  no copy: Docs/two\nlines.txt (2 bytes), changed since its last backup
   1 copy in 1 place: Docs/Straße/b.txt (1 byte)
+  1 copy in 1 place: Docs/tab\there.txt (1 byte)
 
 $ largest --json
 [exit 0]
@@ -1462,7 +1462,7 @@ $ largest --json
  },
  {
   "root": "Docs",
-  "path": "café.txt",
+  "path": "café.txt",
   "bytes": 3,
   "copies": 1,
   "places": 1,
@@ -1473,7 +1473,7 @@ $ largest --json
  },
  {
   "root": "Docs",
-  "path": "café.txt",
+  "path": "café.txt",
   "bytes": 3,
   "copies": 1,
   "places": 1,
@@ -1495,17 +1495,6 @@ $ largest --json
  },
  {
   "root": "Docs",
-  "path": "two\nlines.txt",
-  "bytes": 2,
-  "copies": 0,
-  "places": 0,
-  "changed_since_backup": true,
-  "same_place": false,
-  "unknown_place": false,
-  "unread": ""
- },
- {
-  "root": "Docs",
   "path": "it's \"quoted\".txt",
   "bytes": 2,
   "copies": 0,
@@ -1517,7 +1506,18 @@ $ largest --json
  },
  {
   "root": "Docs",
-  "path": "tab\there.txt",
+  "path": "two\nlines.txt",
+  "bytes": 2,
+  "copies": 0,
+  "places": 0,
+  "changed_since_backup": true,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Docs",
+  "path": "Straße/b.txt",
   "bytes": 1,
   "copies": 1,
   "places": 1,
@@ -1528,7 +1528,7 @@ $ largest --json
  },
  {
   "root": "Docs",
-  "path": "Straße/b.txt",
+  "path": "tab\there.txt",
   "bytes": 1,
   "copies": 1,
   "places": 1,
@@ -1588,8 +1588,8 @@ $ old-versions
 Every change to a file adds a whole copy of it to your drives, and BRODALF never removes one.
 These files' older versions take the most space, most first (the space they use is on all
 your drives together):
-  Docs/two\nlines.txt: 1 older version uses 1 byte; size now 2 bytes
   Docs/it's "quoted".txt: 1 older version uses 1 byte; size now 2 bytes
+  Docs/two\nlines.txt: 1 older version uses 1 byte; size now 2 bytes
 None of them takes much space: there is nothing to gain by leaving one out of the backups.
 
 $ old-versions --json
@@ -1597,14 +1597,14 @@ $ old-versions --json
 [
  {
   "root": "Docs",
-  "path": "two\nlines.txt",
+  "path": "it's \"quoted\".txt",
   "old_versions": 1,
   "old_bytes": 1,
   "bytes": 2
  },
  {
   "root": "Docs",
-  "path": "it's \"quoted\".txt",
+  "path": "two\nlines.txt",
   "old_versions": 1,
   "old_bytes": 1,
   "bytes": 2

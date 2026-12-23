@@ -440,6 +440,8 @@ void bd_secret_unlock(void *p, size_t n);
 void bd_no_crash_dumps_of_memory(void);
 
 int64_t bd_now_ms(void);
+/* A clock that only goes on, from no time in particular: for how long a thing took. */
+int64_t bd_ticks_us(void);
 void bd_sleep_ms(int ms);
 
 /* Writes the system temp directory (no trailing separator). 0 on success. */

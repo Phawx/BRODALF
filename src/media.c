@@ -3521,8 +3521,9 @@ bd_status bd_media_verify_unread(bd_catalog *cat, int64_t media_id, bd_check_sta
  * CHECK_SMALL whole into memory, a bigger one in blocks. Of those up to
  * CHECK_TINY, a thread is given up to CHECK_RUN at once: waking a thread, and
  * being woken by it, costs more than such a file takes to read when the
- * system has it in memory. */
-enum { CHECK_AHEAD = 128, CHECK_THREADS = 16, CHECK_RUN = 8 };
+ * system has it in memory. When it shows that they take no longer than
+ * CHECK_QUICK_US each, they are not handed over at all. */
+enum { CHECK_AHEAD = 128, CHECK_THREADS = 16, CHECK_RUN = 8, CHECK_QUICK_US = 20 };
 #define CHECK_SMALL (1024 * 1024)
 #define CHECK_TINY (64 * 1024)
 
@@ -3531,6 +3532,8 @@ typedef struct check_item {
     bd_task task;          /* of the first of a run: reads run copies, from this one on */
     struct check_item *by; /* the first of its run, until that was waited for */
     size_t run;
+    bd_crew *crew;         /* who reads it; NULL: the thread of the check, when it comes to it */
+    int64_t us;            /* how long a file of the run took */
     struct check_reads *c;
     int asked; /* the drive was there when it was last asked for, after this was read */
     int64_t copy_id, stored_size;
@@ -3634,6 +3637,7 @@ static void check_read(bd_task *t)
     check_item *first = (check_item *)t;
     const check_reads *c = first->c;
     size_t at = (size_t)(first - c->items), room = 0;
+    int64_t began = bd_ticks_us();
     check_item *run[CHECK_RUN];
     check_bytes got[CHECK_RUN];
     memset(got, 0, sizeof(got));
@@ -3692,16 +3696,19 @@ static void check_read(bd_task *t)
         free(got[i].plain);
     }
     free(mem);
+    first->us = (bd_ticks_us() - began) / (int64_t)first->run;
     if (read) bd_io_tick(read);
 }
 
 /* Until a copy was read. The whole run then was, and is not waited for
- * again: its first may be out of the ring before its last. */
-static void check_wait(bd_crew *crew, check_item *items, check_item *it)
+ * again: its first may be out of the ring before its last. *quick: how many
+ * runs in a row were read quickly. */
+static void check_wait(check_item *items, check_item *it, int *quick)
 {
     check_item *first = it->by;
     if (!first) return;
-    bd_crew_wait(crew, &first->task);
+    bd_crew_wait(first->crew, &first->task);
+    *quick = first->us <= CHECK_QUICK_US ? *quick + 1 : 0;
     size_t at = (size_t)(first - items), n = first->run;
     for (size_t i = 0; i < n; i++) items[(at + i) % CHECK_AHEAD].by = NULL;
 }
@@ -3907,6 +3914,7 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
         free(at);
     }
     bd_crew_use(crew, depth.depth);
+    int quick = 0;
     int more = items != NULL, row = 0; /* row: q stands on one not yet taken */
     size_t head = 0, tail = 0; /* items[head..tail), a ring */
     if (!items) s = bd_fail(cat, BD_ERR_NOMEM, "out of memory");
@@ -3933,6 +3941,7 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
             it->task.fn = check_read;
             it->by = it;
             it->run = 1;
+            it->crew = quick >= 4 && it->stored_size <= CHECK_TINY ? NULL : crew;
             it->c = &cr;
             it->copy_id = sqlite3_column_int64(q, 0);
             it->rel = bd_strdup((const char *)sqlite3_column_text(q, 1));
@@ -3957,21 +3966,21 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
                 it->by = run;
                 run->run++;
             } else {
-                if (run) bd_crew_put(crew, &run->task);
+                if (run) bd_crew_put(run->crew, &run->task);
                 run = it;
             }
             if (!tiny || run->run == CHECK_RUN) {
-                bd_crew_put(crew, &run->task);
+                bd_crew_put(run->crew, &run->task);
                 run = NULL;
             }
             if (big) break;
         }
-        if (run) bd_crew_put(crew, &run->task);
+        if (run) bd_crew_put(run->crew, &run->task);
         if (s != BD_OK || head == tail) break;
         if (bd_cancelled(cat)) { cancelled = 1; break; }
         /* Its result is taken in; the loop ends with a break. */
         check_item *it = &items[head % CHECK_AHEAD];
-        check_wait(crew, items, it);
+        check_wait(items, it, &quick);
         int done = 0;
         for (; !done; done = 1) {
             if (bd_cancelled(cat)) { cancelled = 1; break; }
@@ -4004,7 +4013,7 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
             /* Whether the drive is still there is asked once those on their
              * way are read: the answer holds for all of them. */
             if (!good && !it->asked) {
-                for (size_t k = head + 1; k < tail; k++) check_wait(crew, items, &items[k % CHECK_AHEAD]);
+                for (size_t k = head + 1; k < tail; k++) check_wait(items, &items[k % CHECK_AHEAD], &quick);
                 if (bd_media_present(cat, media_id))
                     for (size_t k = head; k < tail; k++) items[k % CHECK_AHEAD].asked = 1;
             }

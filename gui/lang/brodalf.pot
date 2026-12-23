@@ -2933,9 +2933,6 @@ msgstr ""
 msgid "could not ask programs to get ready"
 msgstr ""
 
-msgid "this drive could not have a shadow copy"
-msgstr ""
-
 msgid "Windows could not take the shadow copy"
 msgstr ""
 
@@ -14695,3 +14692,31 @@ msgstr ""
 
 msgid "Add it"
 msgstr ""
+
+#, c-format
+msgid "Windows cannot take a snapshot of %ls"
+msgstr ""
+
+msgid "Looking at what this restore needs..."
+msgstr ""
+
+msgid ""
+"BRODALF works out which drives hold the files and what is already there. With very many files this can take a while. Nothing is restored yet."
+msgstr ""
+
+msgid ""
+"\n"
+"Windows cannot take a snapshot of the disk it is on. Close the program that has it open, then press Scan now, and Back up if you were backing up."
+msgid_plural ""
+"\n"
+"Windows cannot take a snapshot of the disk they are on. Close the program that has them open, then press Scan now, and Back up if you were backing up."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"%ls (%ls). Windows cannot take a snapshot of the disk it is on: close the program that has it open, then scan again."
+msgid_plural ""
+"%ls (%ls in all). Windows cannot take a snapshot of the disk they are on: close the program that has them open, then scan again."
+msgstr[0] ""
+msgstr[1] ""

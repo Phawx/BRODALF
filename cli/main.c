@@ -1672,11 +1672,15 @@ static int refuse(bd_catalog *cat, const char *msg)
     return 1;
 }
 
+static int drive_gone(bd_catalog *cat);
+
 /* What failed: a name or path that is not there, a value that is not
- * right, a wrong passphrase are mistakes to say (exit 1, no report); the
- * rest is a fault, with a report. */
+ * right, a wrong passphrase are mistakes to say (exit 1, no report); a
+ * drive that went away is said, whatever the command (exit 4, no report);
+ * the rest is a fault, with a report. */
 static int fail(bd_catalog *cat, bd_status s, const char *what)
 {
+    if (cat && s == BD_ERR_DRIVE_GONE) return drive_gone(cat);
     if (s == BD_ERR_NOT_FOUND || s == BD_ERR_INVALID || s == BD_ERR_EXISTS || s == BD_ERR_PASSPHRASE) {
         const char *why = cat ? bd_catalog_error(cat) : bd_open_error();
         char *msg = malloc(strlen(what) + strlen(why) + 3);
@@ -4729,10 +4733,13 @@ static int print_source(void *ctx, const bd_source_info *s)
     return 0;
 }
 
+typedef struct { int n; int64_t bytes; } plan_steps;
+
 static int print_plan_step(void *ctx, const bd_restore_step *st)
 {
-    int *n = ctx;
-    ++*n;
+    plan_steps *all = ctx;
+    int n = ++all->n;
+    all->bytes += st->bytes;
     if (g_json) {
         J_OBJ(NULL);
         j_str("drive", st->label);
@@ -4757,7 +4764,7 @@ static int print_plan_step(void *ctx, const bd_restore_step *st)
     if (st->files_sealed)
         snprintf(sealed, sizeof(sealed), "  [%lld of them %s the passphrase]", (long long)st->files_sealed,
                  st->files_sealed == 1 ? "needs" : "need");
-    printf("  %d. %s%s%s%s: %lld %s (%s)%s%s%s\n", *n, st->label, st->location[0] ? " (kept in " : "", st->location,
+    printf("  %d. %s%s%s%s: %lld %s (%s)%s%s%s\n", n, st->label, st->location[0] ? " (kept in " : "", st->location,
            st->location[0] ? ")" : "", (long long)st->files, st->files == 1 ? "file" : "files", size,
            st->connected ? "  [connected]" : "", sealed,
            doubt);
@@ -7969,6 +7976,8 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all, int n_w
     return short_of;
 }
 
+static int g_shadow_tried; /* --shadow-copy was given, and one was taken or tried */
+
 /* --shadow-copy: the files in use the step just met are copied out of a
  * shadow copy (this needs administrator rights), so the step can run again
  * and read those copies. 1 if any is ready (unstage afterwards), 0 if not. */
@@ -7978,13 +7987,17 @@ static int shadow_stage(bd_catalog *cat, int64_t in_use, char **dir)
     if (!in_use) return 0;
     fprintf(msg_out(), "%lld file%s in use by another program: reading %s from a shadow copy of %s drive\n",
             (long long)in_use, in_use == 1 ? " is" : "s are", in_use == 1 ? "it" : "them", in_use == 1 ? "its" : "their");
+    g_shadow_tried = 1;
     int ready = bd_shadow_stage(cat, dir);
     if (ready < 0) {
         fprintf(stderr, "brodalf: no shadow copy: %s\n", bd_catalog_error(cat));
         return 0;
     }
     if (ready == 0) { bd_shadow_unstage(cat, *dir); free(*dir); *dir = NULL; return 0; }
-    fprintf(msg_out(), "%d of them were copied from the shadow copy; reading those copies now\n", ready);
+    fprintf(msg_out(), "%d of them %s copied from the shadow copy; reading %s now\n", ready, ready == 1 ? "was" : "were",
+            ready == 1 ? "that copy" : "those copies");
+    /* Some drive could not have one: the files on it stay unread. */
+    if (bd_catalog_error(cat)[0]) fprintf(stderr, "brodalf: %s, so files in use there are still not read\n", bd_catalog_error(cat));
     return 1;
 }
 
@@ -8005,6 +8018,22 @@ static void add_read_again(bd_scan_stats *st, const bd_scan_stats *again)
     st->files_in_use = again->files_in_use;
 }
 
+/* The files in use a shadow copy could help with (can), or could not:
+ * counted, or printed. */
+typedef struct { int can, n, show; } in_use_pick;
+
+static int print_in_use_of(void *ctx, const char *path, int64_t size)
+{
+    in_use_pick *p = ctx;
+    if (bd_shadow_possible(path) != p->can) return 0;
+    if (!p->show) {
+        p->n++;
+        return 0;
+    }
+    int shown = 0;
+    return print_in_use(&shown, path, size);
+}
+
 /* After a scan or a backup: files another program kept open. */
 static void report_in_use(bd_catalog *cat, int64_t count)
 {
@@ -8016,15 +8045,24 @@ static void report_in_use(bd_catalog *cat, int64_t count)
         J_END_ARR();
         return;
     }
-#ifdef _WIN32
-    printf("%lld file%s in use by another program and %s skipped; close it and run this again, or run this as\n"
-           "administrator with --shadow-copy to read %s from a shadow copy of %s drive:\n", (long long)count,
-           count == 1 ? " is" : "s are", count == 1 ? "was" : "were", count == 1 ? "it" : "them", count == 1 ? "its" : "their");
-#else
-    printf("%lld file%s in use by another program and %s skipped; close it and run this again:\n", (long long)count,
+    /* A shadow copy is named only for files on a drive that can have one,
+     * and not once it was tried. */
+    in_use_pick can = {1, 0}, cannot = {0, 0};
+    if (!g_shadow_tried) bd_list_in_use(cat, print_in_use_of, &can);
+    if (can.n) {
+        printf("%d file%s in use by another program and %s skipped; close it and run this again, or run this as\n"
+               "administrator with --shadow-copy to read %s from a shadow copy of %s drive:\n", can.n,
+               can.n == 1 ? " is" : "s are", can.n == 1 ? "was" : "were", can.n == 1 ? "it" : "them", can.n == 1 ? "its" : "their");
+        can.show = 1;
+        bd_list_in_use(cat, print_in_use_of, &can);
+        if (count <= can.n) return;
+        count -= can.n;
+        cannot.show = 1;
+    }
+    printf("%lld %sfile%s in use by another program and %s skipped; close it and run this again:\n", (long long)count, can.n ? "more " : "",
            count == 1 ? " is" : "s are", count == 1 ? "was" : "were");
-#endif
-    bd_list_in_use(cat, print_in_use, &n);
+    if (can.n) bd_list_in_use(cat, print_in_use_of, &cannot);
+    else bd_list_in_use(cat, print_in_use, &n);
 }
 
 /* What the restore was of, for the drives marked lost or broken that hold
@@ -9516,36 +9554,34 @@ static void print_backup_result(bd_catalog *cat, const char *label, int64_t medi
                bs->files_online_only == 1 ? "it" : "them");
     /* Every file has its copies already: nothing waits for another drive
      * (full pass 0.23.0, U123). */
-    if (bs->files_no_room && every_file_at_goal(cat)) {
-        human_bytes(bs->bytes_no_room, size, sizeof(size));
+    /* Too big for FAT32, whatever room there is: said below, and not here
+     * too. */
+    int64_t no_room = bs->files_no_room - bs->files_too_big;
+    human_bytes(bs->bytes_no_room - bs->bytes_too_big, size, sizeof(size));
+    if (no_room <= 0) {
+        /* nothing to say here */
+    } else if (every_file_at_goal(cat)) {
         printf("%s (%s) did not fit on this drive, but every file has the copies you want on your other drives,\n"
                "so nothing waits for another drive\n",
-               count_of(bs->files_no_room, "file", "files"), size);
-    } else if (bs->files_no_room && g_drives_to_come && !media_is_place(cat, media_id)) {
+               count_of(no_room, "file", "files"), size);
+    } else if (g_drives_to_come && !media_is_place(cat, media_id)) {
         /* Not "wait for another drive": the drives after it in this run may
          * take them (critique 0.26.0, 45). */
-        human_bytes(bs->bytes_no_room, size, sizeof(size));
         printf("%s (%s) did not fit (%s): the drive%s after it in this backup may take %s\n",
-               count_of(bs->files_no_room, "file", "files"), size,
+               count_of(no_room, "file", "files"), size,
                bs->nothing_fits ? "nothing fits after the space kept free for the database" : "no room for it on this drive",
-               g_drives_to_come == 1 ? "" : "s", bs->files_no_room == 1 ? "it" : "them");
-    } else if (bs->files_no_room) {
-        /* Too big for FAT32 whatever room there is: said below, not here. */
-        int64_t n = bs->files_no_room - bs->files_too_big, nb = bs->bytes_no_room - bs->bytes_too_big;
-        human_bytes(bs->nothing_fits ? bs->bytes_no_room : nb, size, sizeof(size));
-        if (bs->nothing_fits && media_is_place(cat, media_id))
-            printf("%s (%s) did not fit: none fits on this extra place after the room BRODALF's own files take\n"
-                   "there, so %s for another place\n",
-                   count_of(bs->files_no_room, "starred file", "starred files"), size,
-                   bs->files_no_room == 1 ? "it waits" : "they wait");
-        else if (bs->nothing_fits)
-            printf("%lld file%s (%s) did not fit: nothing fits on this drive after the space kept free on it for the database,\n"
-                   "so %s for another drive\n",
-                   (long long)bs->files_no_room, bs->files_no_room == 1 ? "" : "s", size,
-                   bs->files_no_room == 1 ? "it waits" : "they wait");
-        else if (n > 0)
-            printf("%lld file%s (%s) did not fit: this drive has no room for %s, so %s for another drive\n",
-                   (long long)n, n == 1 ? "" : "s", size, n == 1 ? "it" : "them", n == 1 ? "it waits" : "they wait");
+               g_drives_to_come == 1 ? "" : "s", no_room == 1 ? "it" : "them");
+    } else if (bs->nothing_fits && media_is_place(cat, media_id)) {
+        printf("%s (%s) did not fit: none fits on this extra place after the room BRODALF's own files take\n"
+               "there, so %s for another place\n",
+               count_of(no_room, "starred file", "starred files"), size, no_room == 1 ? "it waits" : "they wait");
+    } else if (bs->nothing_fits) {
+        printf("%lld file%s (%s) did not fit: nothing fits on this drive after the space kept free on it for the database,\n"
+               "so %s for another drive\n",
+               (long long)no_room, no_room == 1 ? "" : "s", size, no_room == 1 ? "it waits" : "they wait");
+    } else {
+        printf("%lld file%s (%s) did not fit: this drive has no room for %s, so %s for another drive\n",
+               (long long)no_room, no_room == 1 ? "" : "s", size, no_room == 1 ? "it" : "them", no_room == 1 ? "it waits" : "they wait");
     }
     /* The room is taken by BRODALF's own test files: not a drive to
      * replace (critique 0.26.0, 31). */
@@ -14790,8 +14826,9 @@ static int run(int argc, char **argv)
         }
         free(what);
         int64_t need = 0, freeb = -1;
-        if (bd_restore_room(cat, one ? 0 : source_id, rel, dest, &ro, version_id, &need, &freeb) == BD_OK &&
-            freeb >= 0 && need > freeb) {
+        bd_status room = bd_restore_room(cat, one ? 0 : source_id, rel, dest, &ro, version_id, &need, &freeb);
+        if (room == BD_ERR_CANCELLED) return stopped_more(cat, "restore", ": run the same restore again to carry on");
+        if (room == BD_OK && freeb >= 0 && need > freeb) {
             char a[32], b[32];
             human_bytes(need, a, sizeof(a));
             human_bytes(freeb, b, sizeof(b));
@@ -14891,7 +14928,7 @@ static int run(int argc, char **argv)
         int64_t source_id = root_opt(cat, argc, argv);
         if (source_id < 0) { close_cat(cat); return 1; }
         int64_t total = 0, none = 0;
-        int steps = 0;
+        plan_steps steps = {0, 0};
         bd_restore_opts ro;
         memset(&ro, 0, sizeof(ro));
         ro.deleted_only = has_flag(argc, argv, "--deleted");
@@ -14924,8 +14961,10 @@ static int run(int argc, char **argv)
         total = counts.files;
         none = counts.files_no_copy;
         int64_t need = 0, freeb = -1;
-        if (s == BD_OK && opt(argc, argv, "--dest"))
-            s = bd_restore_room(cat, source_id, rel, opt(argc, argv, "--dest"), &ro, 0, &need, &freeb);
+        if (s == BD_OK && opt(argc, argv, "--dest")) {
+            need = steps.bytes - counts.bytes_holes;
+            freeb = bd_free_space_at(opt(argc, argv, "--dest"));
+        }
         if (g_json) {
             J_END_ARR();
             j_int("files", total);
@@ -14953,9 +14992,15 @@ static int run(int argc, char **argv)
             lacks_json(cat);
             J_END();
         }
+        if (s == BD_ERR_CANCELLED) {
+            fail_kind("stopped");
+            fprintf(msg_out(), "stopped\n");
+            close_cat(cat);
+            return 3;
+        }
         if (s != BD_OK) return die(cat, "cannot plan the restore");
         if (!g_json) {
-            if (!steps) puts("  (nothing to plug in)");
+            if (!steps.n) puts("  (nothing to plug in)");
             /* Backed up, but every copy damaged or missing: not "no copy
              * anywhere" (U71). */
             bd_restore_hit rh = {0, 0}; /* said above */

@@ -83,14 +83,19 @@ struct folder {
     uint64_t hash;
     int state;     /* what follows */
     int asked;     /* how often, before it was listed */
+    size_t held;   /* how many names it had when they were forgotten (names_forget) */
     char **names;  /* folded; open addressing */
     size_t n, cap;
 };
 enum { F_THERE, F_LISTED, F_ABSENT, F_UNKNOWN };
 /* A folder is listed when this many copies go to it: one or two are asked
- * for by name, however many files it holds. */
+ * for by name, however many files it holds. One whose names were forgotten
+ * is listed again only once as much was asked for by name as a listing
+ * costs: else a folder of 300,000 files, with copies going to it and to
+ * others by turns, was listed whole for every few of them. */
 #define LIST_AFTER 3
-/* Forgotten and begun anew past this many names and folders: some 100 bytes each. */
+#define NAMES_AN_ASK 64
+/* Forgotten and begun anew past this many names, or folders: some 100 bytes each. */
 #define NAMES_MOST 300000
 
 static uint64_t text_hash(const char *s, size_t n)
@@ -115,6 +120,24 @@ static void l_forget(bd_store *s)
     free(l->folders);
     l->folders = NULL;
     l->cap = l->nfolders = l->names = 0;
+}
+
+/* Past NAMES_MOST names: what each folder holds goes, not that it is there. */
+static void names_forget(local_impl *l)
+{
+    for (size_t i = 0; i < l->cap; i++)
+        for (struct folder *f = l->folders[i]; f; f = f->next) {
+            for (size_t k = 0; k < f->cap; k++) free(f->names[k]);
+            free(f->names);
+            f->names = NULL;
+            if (f->state == F_LISTED) {
+                f->held = f->n;
+                f->asked = 0;
+                f->state = F_THERE;
+            }
+            f->n = f->cap = 0;
+        }
+    l->names = 0;
 }
 
 static char **name_slot(const struct folder *f, const char *name)
@@ -161,7 +184,8 @@ static struct folder *folder_find(local_impl *l, const char *rel, size_t n)
 static struct folder *folder_new(bd_store *s, const char *rel, size_t n)
 {
     local_impl *l = s->impl;
-    if (l->names + l->nfolders > NAMES_MOST) l_forget(s);
+    if (l->nfolders > NAMES_MOST) l_forget(s);
+    else if (l->names > NAMES_MOST) names_forget(l);
     if (l->nfolders >= l->cap) {
         size_t cap = l->cap ? l->cap * 2 : 256;
         struct folder **v = calloc(cap, sizeof(*v));
@@ -253,7 +277,7 @@ static int l_nothing_at(bd_store *s, const char *rel)
         f->state = folder_state(s, f->rel);
     }
     if (f->state == F_ABSENT) return 1;
-    if (f->state == F_THERE && ++f->asked >= LIST_AFTER) {
+    if (f->state == F_THERE && ++f->asked >= LIST_AFTER && (size_t)f->asked >= f->held / NAMES_AN_ASK) {
         char *p = full(s, f->rel);
         listing g = {l, f, 0};
         f->state = p && bd_list_names(p, listed_name, &g) == 0 && !g.failed ? F_LISTED : F_UNKNOWN;

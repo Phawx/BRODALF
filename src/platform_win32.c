@@ -328,10 +328,16 @@ char *bd_real_path(const char *path)
     return bd_link_target(path, NULL);
 }
 
+/* t: as Windows counts, in 100 ns since 1601. */
+static int64_t ns_of_100(int64_t t)
+{
+    t -= BD_EPOCH_DIFF;
+    return t <= BD_TIME_FIRST / 100 ? BD_TIME_FIRST : t >= BD_TIME_LAST / 100 ? BD_TIME_LAST : t * 100;
+}
+
 static int64_t filetime_to_ns(FILETIME ft)
 {
-    int64_t t = ((int64_t)ft.dwHighDateTime << 32) | ft.dwLowDateTime;
-    return (t - BD_EPOCH_DIFF) * 100;
+    return ns_of_100(((int64_t)ft.dwHighDateTime << 32) | ft.dwLowDateTime);
 }
 
 #define BD_RECALL_ON_OPEN 0x00040000u        /* FILE_ATTRIBUTE_RECALL_ON_OPEN */
@@ -1179,12 +1185,22 @@ int bd_set_times(FILE *f, int64_t mtime_ns, int64_t btime_ns)
 static volatile LONG power_depth = 0;
 static volatile LONG job_low = 0; /* the running job steps aside: so do its helper threads */
 
+/* The processor goes to other programs first. Not Windows' background mode
+ * (THREAD_MODE_BACKGROUND_BEGIN), whose reads and writes also wait until
+ * the disk has nothing else to do, each on its own: on a disk that takes
+ * some 500 a second a restore of small files took 56 s in place of 17, and
+ * the reads of other programs waited longer meanwhile, not shorter. */
+void bd_thread_low_priority(void)
+{
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_LOWEST);
+}
+
 void bd_job_power_begin(int low)
 {
     InterlockedExchange(&job_low, low ? 1 : 0);
     if (InterlockedIncrement(&power_depth) == 1)
         SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
-    if (low) SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
+    if (low) bd_thread_low_priority();
     else SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_NORMAL);
 }
 
@@ -1195,16 +1211,11 @@ int bd_job_is_low(void)
 
 void bd_job_power_end(void)
 {
-    SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_END);
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_NORMAL);
     if (InterlockedDecrement(&power_depth) <= 0) {
         power_depth = 0;
         SetThreadExecutionState(ES_CONTINUOUS);
     }
-}
-
-void bd_thread_low_priority(void)
-{
-    SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
 }
 
 /* NtFlushBuffersFileEx (Windows 8 and later) can write a file's data and
@@ -2051,7 +2062,7 @@ static DWORD WINAPI settle_open_worker(LPVOID arg)
 
 static DWORD WINAPI settle_open_thread(LPVOID arg)
 {
-    if (job_low) SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
+    if (job_low) bd_thread_low_priority();
     return settle_open_worker(arg);
 }
 
@@ -2286,6 +2297,13 @@ int bd_read_small(const char *path, int fresh, int64_t want, void *buf, size_t c
     return rc;
 }
 
+static int set_compressed(HANDLE h, int on)
+{
+    USHORT format = on ? COMPRESSION_FORMAT_DEFAULT : COMPRESSION_FORMAT_NONE;
+    DWORD got = 0;
+    return DeviceIoControl(h, FSCTL_SET_COMPRESSION, &format, sizeof(format), NULL, 0, &got, NULL) ? 0 : -1;
+}
+
 int bd_write_new(const char *path, const void *data, size_t n, int64_t mtime_ns, int64_t btime_ns, int keep, bd_new_file *f)
 {
     f->h = -1;
@@ -2297,7 +2315,7 @@ int bd_write_new(const char *path, const void *data, size_t n, int64_t mtime_ns,
     DWORD e = 0;
     held_wait wait = {0, 0, 0};
     for (;;) {
-        h = CreateFileW(w, GENERIC_WRITE | DELETE | FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        h = CreateFileW(w, GENERIC_WRITE | DELETE | FILE_READ_ATTRIBUTES | (keep & BD_NEW_WHOLE ? FILE_READ_DATA : 0), FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                         NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
         if (h != INVALID_HANDLE_VALUE) break;
         e = GetLastError();
@@ -2310,12 +2328,14 @@ int bd_write_new(const char *path, const void *data, size_t n, int64_t mtime_ns,
     }
     held_over(&wait);
     e = 0;
+    if (keep & BD_NEW_WHOLE) set_compressed(h, 0);
     for (size_t at = 0; at < n && !e;) {
         DWORD take = n - at > (1u << 30) ? 1u << 30 : (DWORD)(n - at), k = 0;
         if (!WriteFile(h, (const char *)data + at, take, &k, NULL)) e = GetLastError();
         else if (!k) e = ERROR_DISK_FULL;
         at += k;
     }
+    if (!e && (keep & BD_NEW_PACK)) set_compressed(h, 1); /* or not: it is written */
     if (!e && mtime_ns != BD_NO_TIME) {
         /* A file that cannot take them is still a copy. */
         FILETIME mt, bt;
@@ -2327,7 +2347,7 @@ int bd_write_new(const char *path, const void *data, size_t n, int64_t mtime_ns,
         fill_from_attrs(fi.dwFileAttributes, 0, 0, fi.nFileSizeHigh, fi.nFileSizeLow, fi.ftLastWriteTime, fi.ftCreationTime, &f->st);
         f->volume = fi.dwVolumeSerialNumber;
     }
-    if (!e && keep) f->h = (intptr_t)h;
+    if (!e && (keep & BD_NEW_KEEP)) f->h = (intptr_t)h;
     else if (!CloseHandle(h) && !e) e = GetLastError();
     if (e) DeleteFileW(w);
     free(w);
@@ -2407,7 +2427,7 @@ static DWORD WINAPI light_worker(LPVOID arg)
 
 static DWORD WINAPI light_thread(LPVOID arg)
 {
-    if (((light_run *)arg)->low) SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
+    if (((light_run *)arg)->low) bd_thread_low_priority();
     return light_worker(arg);
 }
 
@@ -2576,7 +2596,7 @@ void bd_settle_new(bd_settler *s, bd_settle_item *v, size_t n, int low)
         v[i].ctime_ns = 0;
         if (v[i].result == 0 && !fat && v[i].file->h > 0 &&
             GetFileInformationByHandleEx((HANDLE)v[i].file->h, FileBasicInfo, &bi, sizeof(bi)) && bi.ChangeTime.QuadPart > 0)
-            v[i].ctime_ns = (bi.ChangeTime.QuadPart - BD_EPOCH_DIFF) * 100;
+            v[i].ctime_ns = ns_of_100(bi.ChangeTime.QuadPart);
         bd_new_file_close(v[i].file);
         if (v[i].result != 0) continue;
         if (!ok) v[i].result = -2;
@@ -3741,9 +3761,7 @@ int bd_fs_set_compressed(const char *path, int on)
                            OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
     int rc = -1;
     if (h != INVALID_HANDLE_VALUE) {
-        USHORT format = on ? COMPRESSION_FORMAT_DEFAULT : COMPRESSION_FORMAT_NONE;
-        DWORD got = 0;
-        if (DeviceIoControl(h, FSCTL_SET_COMPRESSION, &format, sizeof(format), NULL, 0, &got, NULL)) {
+        if (set_compressed(h, on) == 0) {
             /* The data rewritten in its new form is written out through
              * this handle, the one that has write access (a read-only file
              * cannot be opened so again once the flag is back). A folder
@@ -3760,6 +3778,19 @@ int bd_fs_set_compressed(const char *path, int on)
     }
     if (ro) SetFileAttributesW(w, attrs);
     free(w);
+    return rc;
+}
+
+int bd_file_set_compressed(FILE *f, int on)
+{
+    if (fflush(f) != 0) return -1;
+    HANDLE h = (HANDLE)_get_osfhandle(_fileno(f));
+    if (h == INVALID_HANDLE_VALUE) return -1;
+    /* It takes the right to read, which a file made to write does not have. */
+    HANDLE both = ReOpenFile(h, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, 0);
+    if (both == INVALID_HANDLE_VALUE) return -1;
+    int rc = set_compressed(both, on);
+    CloseHandle(both);
     return rc;
 }
 

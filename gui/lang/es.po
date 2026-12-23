@@ -3358,9 +3358,6 @@ msgstr "no se pudo preparar una instantánea"
 msgid "could not ask programs to get ready"
 msgstr "no se pudo pedir a los programas que se preparen"
 
-msgid "this drive could not have a shadow copy"
-msgstr "esta unidad no admite instantáneas"
-
 msgid "Windows could not take the shadow copy"
 msgstr "Windows no pudo hacer la instantánea"
 
@@ -17001,3 +16998,38 @@ msgstr "Ocultar también los nombres de los archivos y carpetas de allí"
 
 msgid "Add it"
 msgstr "Añadir"
+
+#, c-format
+msgid "Windows cannot take a snapshot of %ls"
+msgstr "Windows no puede hacer una instantánea de %ls"
+
+msgid "Looking at what this restore needs..."
+msgstr "Comprobando qué necesita esta restauración..."
+
+msgid ""
+"BRODALF works out which drives hold the files and what is already there. With very many files this can take a while. Nothing is restored yet."
+msgstr ""
+"BRODALF averigua qué unidades tienen los archivos y qué hay ya en el destino. Con muchísimos archivos puede tardar. Todavía no se restaura nada."
+
+msgid ""
+"\n"
+"Windows cannot take a snapshot of the disk it is on. Close the program that has it open, then press Scan now, and Back up if you were backing up."
+msgid_plural ""
+"\n"
+"Windows cannot take a snapshot of the disk they are on. Close the program that has them open, then press Scan now, and Back up if you were backing up."
+msgstr[0] ""
+"\n"
+"Windows no puede hacer una instantánea del disco en el que está. Cierra el programa que lo tiene abierto y pulsa \"Analizar ahora\", y luego \"Hacer copia de seguridad\" si estabas haciendo una copia de seguridad."
+msgstr[1] ""
+"\n"
+"Windows no puede hacer una instantánea del disco en el que están. Cierra el programa que los tiene abiertos y pulsa \"Analizar ahora\", y luego \"Hacer copia de seguridad\" si estabas haciendo una copia de seguridad."
+
+#, c-format
+msgid ""
+"%ls (%ls). Windows cannot take a snapshot of the disk it is on: close the program that has it open, then scan again."
+msgid_plural ""
+"%ls (%ls in all). Windows cannot take a snapshot of the disk they are on: close the program that has them open, then scan again."
+msgstr[0] ""
+"%ls (%ls). Windows no puede hacer una instantánea del disco en el que está: cierra el programa que lo tiene abierto y vuelve a analizar."
+msgstr[1] ""
+"%ls (%ls en total). Windows no puede hacer una instantánea del disco en el que están: cierra el programa que los tiene abiertos y vuelve a analizar."

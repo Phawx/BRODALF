@@ -361,12 +361,12 @@ static void from_stat(const struct stat *sb, bd_walk_entry *e)
     st->is_link = S_ISLNK(sb->st_mode);
     st->size = st->is_file ? (int64_t)sb->st_size : 0;
 #if defined(__APPLE__)
-    st->mtime_ns = (int64_t)sb->st_mtimespec.tv_sec * 1000000000LL + sb->st_mtimespec.tv_nsec;
-    e->btime_ns = st->btime_ns = (int64_t)sb->st_birthtimespec.tv_sec * 1000000000LL + sb->st_birthtimespec.tv_nsec;
-    st->ctime_ns = (int64_t)sb->st_ctimespec.tv_sec * 1000000000LL + sb->st_ctimespec.tv_nsec;
+    st->mtime_ns = bd_time_ns((int64_t)sb->st_mtimespec.tv_sec, sb->st_mtimespec.tv_nsec);
+    e->btime_ns = st->btime_ns = bd_time_ns((int64_t)sb->st_birthtimespec.tv_sec, sb->st_birthtimespec.tv_nsec);
+    st->ctime_ns = bd_time_ns((int64_t)sb->st_ctimespec.tv_sec, sb->st_ctimespec.tv_nsec);
 #else
-    st->mtime_ns = (int64_t)sb->st_mtim.tv_sec * 1000000000LL + sb->st_mtim.tv_nsec;
-    st->ctime_ns = (int64_t)sb->st_ctim.tv_sec * 1000000000LL + sb->st_ctim.tv_nsec;
+    st->mtime_ns = bd_time_ns((int64_t)sb->st_mtim.tv_sec, sb->st_mtim.tv_nsec);
+    st->ctime_ns = bd_time_ns((int64_t)sb->st_ctim.tv_sec, sb->st_ctim.tv_nsec);
 #endif
     e->allocated = (int64_t)sb->st_blocks * 512;
     st->sparse = st->is_file && st->size >= BD_HOLES_MIN && e->allocated + BD_HOLES_MIN <= st->size;
@@ -391,9 +391,9 @@ static int ask_statx(int dir, const char *name, bd_walk_entry *e)
     st->is_file = S_ISREG(sx.stx_mode);
     st->is_link = S_ISLNK(sx.stx_mode);
     st->size = st->is_file ? (int64_t)sx.stx_size : 0;
-    st->mtime_ns = (int64_t)sx.stx_mtime.tv_sec * 1000000000LL + sx.stx_mtime.tv_nsec;
-    st->ctime_ns = (int64_t)sx.stx_ctime.tv_sec * 1000000000LL + sx.stx_ctime.tv_nsec;
-    if (sx.stx_mask & STATX_BTIME) e->btime_ns = (int64_t)sx.stx_btime.tv_sec * 1000000000LL + sx.stx_btime.tv_nsec;
+    st->mtime_ns = bd_time_ns((int64_t)sx.stx_mtime.tv_sec, sx.stx_mtime.tv_nsec);
+    st->ctime_ns = bd_time_ns((int64_t)sx.stx_ctime.tv_sec, sx.stx_ctime.tv_nsec);
+    if (sx.stx_mask & STATX_BTIME) e->btime_ns = bd_time_ns((int64_t)sx.stx_btime.tv_sec, sx.stx_btime.tv_nsec);
     e->allocated = (int64_t)sx.stx_blocks * 512;
     st->sparse = st->is_file && st->size >= BD_HOLES_MIN && e->allocated + BD_HOLES_MIN <= st->size;
     st->attrs = st->is_file || st->is_dir ? BD_ATTR_POSIX | (sx.stx_mode & 0777) : 0;
@@ -571,7 +571,8 @@ static void volumes_free(walker *w)
 
 static int64_t unix_ns(LARGE_INTEGER t)
 {
-    return (t.QuadPart - EPOCH_DIFF) * 100;
+    int64_t n = t.QuadPart - EPOCH_DIFF; /* as bd_time_ns: the first or last time there is for one before or after */
+    return n <= BD_TIME_FIRST / 100 ? BD_TIME_FIRST : n >= BD_TIME_LAST / 100 ? BD_TIME_LAST : n * 100;
 }
 
 /* UTF-16 as UTF-8 at out, which has room for 3 bytes a unit. A surrogate

@@ -910,6 +910,8 @@ static bd_status open_db(bd_catalog *cat, int recovered)
                      /* How the files and folders that are not now as they were after
                       * the job in then_job were then (bd_state_at). */
                      "CREATE TEMP TABLE IF NOT EXISTS then_job(job INTEGER PRIMARY KEY);"
+                     /* The files and folders one restore or plan (who) is of, when not of all. */
+                     "CREATE TEMP TABLE IF NOT EXISTS restore_pick(who INTEGER, node_id INTEGER, PRIMARY KEY(who, node_id)) WITHOUT ROWID;"
                      "CREATE TEMP TABLE IF NOT EXISTS then_state(node_id INTEGER PRIMARY KEY, state INTEGER NOT NULL, version_id INTEGER,"
                      " mtime_ns INTEGER, btime_ns INTEGER, source_id INTEGER, rel_path TEXT);"
                      /* A restore: the versions with a good copy by their contents, and
@@ -917,9 +919,16 @@ static bd_status open_db(bd_catalog *cat, int recovered)
                       * (same_now_fill). */
                      "CREATE TEMP TABLE IF NOT EXISTS same_contents(hash TEXT, size INTEGER, version_id INTEGER);"
                      "CREATE INDEX IF NOT EXISTS temp.same_contents_h ON same_contents(hash, size);"
+                     /* ... and the drives with a good copy of those contents, a row for
+                      * each however many files hold them: what is asked for each file
+                      * goes by this, not by the files alike. */
+                     "CREATE TEMP TABLE IF NOT EXISTS same_on(hash TEXT, size INTEGER, media_id INTEGER, sealed INTEGER,"
+                     " PRIMARY KEY(hash, size, media_id)) WITHOUT ROWID;"
                      "CREATE TEMP TABLE IF NOT EXISTS same_now(version_id INTEGER PRIMARY KEY);"
                      /* The same for a view that names such a file (bd_same_contents). */
                      "CREATE TEMP TABLE IF NOT EXISTS same_shown(version_id INTEGER PRIMARY KEY);"
+                     "CREATE TEMP TABLE IF NOT EXISTS same_told(hash TEXT, size INTEGER, path TEXT, drives TEXT,"
+                     " PRIMARY KEY(hash, size)) WITHOUT ROWID;"
                      /* During a backup: the drives it writes to. */
                      "CREATE TEMP TABLE IF NOT EXISTS bk_dests(media_id INTEGER PRIMARY KEY, secondary INTEGER NOT NULL);") != 0 ||
         bd_drives_sql(cat) != 0)

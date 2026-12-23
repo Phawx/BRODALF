@@ -35,6 +35,7 @@
  * the next backup takes in what of it reached the drive. */
 #define GROUP_FILES 4096
 int bd_test_group_files = 0;
+int bd_test_writers = 0, bd_test_readers = 0;
 int bd_test_one_by_one = 0;
 static int group_files(void)
 {
@@ -849,6 +850,7 @@ typedef struct {
     FILE *out;  /* open while the copy is written */
     bd_new_file file; /* written from memory (write_run): kept for its group's flush */
     const uint8_t *key; /* ... sealed with this */
+    int packs;        /* the drive's copies are to be compressed (bd_store.packs) */
     int dropped;      /* it did not come to be: nothing of it is left, and it is counted */
     int werr;         /* why it could not be written (errno), 0 it was */
     int64_t room, budget; /* what was taken off the drive's room and limit for it */
@@ -1648,6 +1650,7 @@ static int dest_place(backup_sql *sq, bd_store *store, const uint8_t *key, backu
     p->orig = it->orig;
     p->file.h = -1;
     p->key = key;
+    p->packs = store->packs;
     p->sealed = key != NULL;
     const char *src = it->orig;
     store->err[0] = '\0'; /* not what it said of an earlier file */
@@ -1867,6 +1870,7 @@ static int dest_open(backup_sql *sq, bd_store *store, pending_copy *p, const tem
         pending_free(p);
         return 0;
     }
+    if (p->packs) bd_file_set_compressed(p->out, 0); /* until all of it is written (dest_written) */
     return 1;
 }
 
@@ -1966,7 +1970,10 @@ static int dest_written(bd_store *store, pending_copy *p, int rc, int failed, in
     if (rc == 0 && !failed) {
         errno = 0;
         if (fflush(p->out) != 0) { closed = 0; close_err = errno; }
-        else bd_set_mtime(p->out, it->node_mtime);
+        else {
+            if (p->packs && !p->sealed && bd_file_packs(it->read_from ? it->read_from : it->orig, it->node_size)) bd_file_set_compressed(p->out, 1);
+            bd_set_mtime(p->out, it->node_mtime);
+        }
     }
     errno = 0;
     if (fclose(p->out) != 0 && closed) { closed = 0; close_err = errno; }
@@ -2920,6 +2927,7 @@ static int reads_ahead(const small_files *sf, const backup_item *it)
  * the order they lie on a disk that turns, many on one that does not. */
 static int readers_for(const char *root)
 {
+    if (bd_test_readers > 0) return bd_test_readers;
     switch (bd_walk_media_of(root)) {
     case BD_WALK_ON_HDD: return 2;
     case BD_WALK_ON_FAT: return 4;
@@ -3108,7 +3116,10 @@ static void write_run_do(bd_task *t)
         const void *data = copy_bytes(p, &n, &made);
         if (!data && n) p->werr = ENOMEM;
         else if (bd_test_write_fail_at > 0 && (int64_t)n > bd_test_write_fail_at) p->werr = WERR_UNSAID;
-        else p->werr = bd_write_new(p->local_tmp, data, n, p->it->node_mtime, 0, 1, &p->file);
+        else {
+            int how = !p->packs ? 0 : p->key || !bd_data_packs(data, n) ? BD_NEW_WHOLE : BD_NEW_WHOLE | BD_NEW_PACK;
+            p->werr = bd_write_new(p->local_tmp, data, n, p->it->node_mtime, 0, BD_NEW_KEEP | how, &p->file);
+        }
         free(made);
     }
 }
@@ -3165,12 +3176,20 @@ static int write_later(backup_dest *d, pending_copy *p)
  * waited for. */
 #define WRITES_BEHIND 64
 
-/* How many files are written to a drive at a time: a file system makes new
- * files one after the other whoever asks, so more than two help only with
- * the sealing of encrypted ones. */
+/* How many files are written to a drive at a time. On Linux a file system
+ * makes new files one after the other whoever asks, so more than two help
+ * only with the sealing of encrypted ones; NTFS makes them side by side,
+ * and each takes a while in the filters that Windows puts before it. */
 static int small_writers(int sealed)
 {
-    return sealed ? bd_pool_size_for_files() : 2;
+    if (bd_test_writers > 0) return bd_test_writers;
+#ifdef _WIN32
+    enum { WRITERS = 8 };
+#else
+    enum { WRITERS = 2 };
+#endif
+    int n = sealed ? bd_pool_size_for_files() : WRITERS;
+    return n < WRITERS ? WRITERS : n;
 }
 
 static void say_no_room(const backup_dest *d, int n, bd_log_fn log, void *log_ctx)
@@ -3737,6 +3756,9 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
             return bd_fail(cat, BD_ERR_NOMEM, "out of memory");
         }
         if (d->store->ops->writing) d->store->ops->writing(d->store);
+        char *top = d->store->ops->local_path ? d->store->ops->local_path(d->store, "") : NULL;
+        d->store->packs = top && bd_folder_packs(top);
+        free(top);
         char *root = bd_connected_root(cat, d->media_id);
         d->max_file = bd_drive_file_limit(cat, d->media_id, root);
         d->holes = bd_drive_keeps_holes(root);
@@ -5395,13 +5417,18 @@ bd_status bd_restore(bd_catalog *cat, int64_t source_id, const char *rel_prefix,
     return bd_restore_ex(cat, source_id, rel_prefix, dest_root, NULL, stats, log, log_ctx);
 }
 
-/* SQL: the versions with a good copy that have the contents of version ?1
- * (temp.same_contents). */
-#define SAME_VERSIONS_SQL                                                                               \
-    "SELECT sc.version_id FROM versions me JOIN temp.same_contents sc ON sc.hash=me.hash AND sc.size=me.size WHERE me.id=?1"
+/* SQL: the drives with a good copy of the contents of version ?1, its own
+ * copies and those of files alike. One row a drive for the files alike
+ * (temp.same_on): with a look at each of them, 6,000 empty files took a
+ * restore 36 s before its first file, and twice as many four times that. */
+#define DRIVES_WITH_SQL                                                                                 \
+    "SELECT c.media_id AS media_id, c.encrypted AS sealed FROM copies c WHERE c.version_id=?1 AND c.state='ok'"       \
+    " UNION ALL SELECT so.media_id, so.sealed FROM versions me JOIN temp.same_on so ON so.hash=me.hash AND so.size=me.size" \
+    " WHERE me.id=?1"
 
 /* temp.same_contents: the versions with a good copy whose contents another
  * version has too, by their contents;
+ * temp.same_on: the drives those copies are on, once for each contents;
  * temp.same_now: the versions without one to restore from whose contents
  * have one (BD_SQL_RESTORABLE). For one restore or plan: same_now_clear
  * when it ends, as what it says holds only for the copies and the drives
@@ -5456,14 +5483,14 @@ static int same_twice(bd_catalog *cat, int64_t **ids, size_t *n, size_t *all)
 
 static int same_now_fill(bd_catalog *cat)
 {
-    if (bd_exec(cat, "DELETE FROM temp.same_now; DELETE FROM temp.same_contents") != 0) return -1;
+    if (bd_exec(cat, "DELETE FROM temp.same_now; DELETE FROM temp.same_contents; DELETE FROM temp.same_on") != 0) return -1;
     /* Of one version, or, where many are of use, of all at once. */
     static const char *const fill[] = {
         "INSERT INTO temp.same_contents SELECT v.hash, v.size, v.id FROM versions v"
         " WHERE EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.state='ok')",
         "INSERT INTO temp.same_now SELECT v.id FROM versions v WHERE NOT " BD_SQL_RESTORABLE_OWN("v.id")
-        " AND EXISTS(SELECT 1 FROM temp.same_contents sc WHERE sc.hash=v.hash AND sc.size=v.size AND "
-        BD_SQL_RESTORABLE_OWN("sc.version_id") ")"};
+        " AND EXISTS(SELECT 1 FROM temp.same_on so WHERE so.hash=v.hash AND so.size=v.size AND (" BD_SQL_USABLE("so")
+        " OR EXISTS(SELECT 1 FROM temp.connected rk WHERE rk.media_id=so.media_id)))"};
     int64_t *ids;
     size_t n, all;
     if (same_twice(cat, &ids, &n, &all) != 0) return -1;
@@ -5480,15 +5507,151 @@ static int same_now_fill(bd_catalog *cat)
             sqlite3_reset(q);
         }
         sqlite3_finalize(q);
+        if (k == 0 && rc == 0)
+            rc = bd_exec(cat, "INSERT INTO temp.same_on SELECT sc.hash, sc.size, c.media_id, MIN(c.encrypted) FROM temp.same_contents sc"
+                              " JOIN copies c ON c.version_id=sc.version_id AND c.state='ok' GROUP BY sc.hash, sc.size, c.media_id");
     }
     free(ids);
     return rc;
 }
 
+/* What RESTORE_WHERE and the like are asked of: ts, how the file was at the
+ * date asked for (?7), NULL when it is as it was then. */
+#define RESTORE_FROM "nodes n LEFT JOIN temp.then_state ts ON ?7>0 AND ts.node_id=n.id"
+/* ... of the files and folders picked alone (restore_pick, ?9; those after
+ * ?3), found through an index: a restore of one file out of 200,000 does not
+ * go through the others. ?2 is then ''. */
+#define RESTORE_FROM_PICK                                                                                   \
+    "(SELECT node_id FROM temp.restore_pick WHERE who=?9 AND node_id>?3) rp CROSS JOIN nodes n ON n.id=rp.node_id" \
+    " LEFT JOIN temp.then_state ts ON 0"
+
+/* What a restore and its plan go by in TEMP tables: same_now_fill's, and
+ * how the files were (restore_burst, then_state), which depend on what is
+ * asked for. The window plans one restore, or shows a file or a list, while
+ * another runs on a thread of its own: the contents alike are made for the
+ * first of them and go with the last, and one that needs the other two
+ * otherwise than the restore that runs has the database for itself until it
+ * puts them back. Each on its own used to empty them under the one running,
+ * whose files then had no copy anywhere, or came back as another version. */
+typedef struct { int held, runs, lent; int64_t who; /* temp.restore_pick, 0: of everything, or by ?2 */ } restore_tables;
+
+static void same_now_clear(bd_catalog *cat);
+
+static int restore_bursts_fill(bd_catalog *cat, int mode);
+static int then_fill(bd_catalog *cat, const bd_restore_opts *opts);
+static int restore_mode(const bd_restore_opts *opts);
+static int64_t restore_before(const bd_restore_opts *opts);
+
+static int same_hold(bd_catalog *cat)
+{
+    bd_db_lock(cat);
+    int rc = cat->same_holds ? 0 : same_now_fill(cat);
+    cat->same_holds++;
+    bd_db_unlock(cat);
+    return rc;
+}
+
+static void same_let_go(bd_catalog *cat)
+{
+    bd_db_lock(cat);
+    if (!--cat->same_holds) same_now_clear(cat);
+    bd_db_unlock(cat);
+}
+
+/* How the files are to be looked at depends on more than the files as they
+ * are now. */
+static int restore_special(const bd_restore_opts *opts) { return restore_mode(opts) == 3 || restore_before(opts) > 0; }
+
+/* runs: the restore itself, not its plan or a list. 0, or -1; let go of by
+ * restore_tables_end either way, on the same thread. */
+static int restore_tables_begin(bd_catalog *cat, restore_tables *t, const bd_restore_opts *opts, int runs)
+{
+    static const bd_restore_opts plain;
+    memset(t, 0, sizeof(*t));
+    if (!opts) opts = &plain;
+    int rc = same_hold(cat);
+    t->held = 1;
+    bd_db_lock(cat);
+    int other = !runs && cat->restoring && (restore_special(opts) || restore_special(&cat->restore_opts));
+    if (runs && !cat->restoring) {
+        cat->restoring = t->runs = 1;
+        cat->restore_opts = *opts;
+    }
+    if (rc == 0 && (runs || other || !cat->restoring) && (restore_bursts_fill(cat, restore_mode(opts)) != 0 || then_fill(cat, opts) != 0)) rc = -1;
+    if (other) t->lent = 1; /* the lock is kept */
+    else bd_db_unlock(cat);
+    return rc;
+}
+
+/* What is restored is not everything, but prefix, or what opts picks: noted
+ * in temp.restore_pick. The prefix to go by in RESTORE_WHERE then: '' with
+ * them noted. NULL when it fails. */
+static const char *restore_tables_pick(bd_catalog *cat, restore_tables *t, int64_t source_id, const char *prefix, const bd_restore_opts *opts)
+{
+    if (restore_before(opts)) return prefix; /* by the names of then */
+    int n = opts && opts->picks ? opts->n_picks : *prefix ? 1 : 0, ok = 1;
+    if (!n) return prefix;
+    for (int i = 0; opts && opts->picks && i < n; i++)
+        if (!opts->picks[i][0]) return ""; /* the whole root */
+    static const char *const add[] = {
+        "INSERT OR IGNORE INTO temp.restore_pick SELECT ?3, id FROM nodes WHERE source_id IN (SELECT id FROM sources WHERE ?1=0 OR id=?1) AND rel_path=?2",
+        "INSERT OR IGNORE INTO temp.restore_pick SELECT ?3, id FROM nodes WHERE source_id IN (SELECT id FROM sources WHERE ?1=0 OR id=?1)"
+        " AND rel_path>?2||'/' AND rel_path<?2||'0'"};
+    bd_db_lock(cat);
+    t->who = ++cat->restore_whos;
+    bd_db_unlock(cat);
+    for (int k = 0; k < 2 && ok; k++) {
+        sqlite3_stmt *q;
+        if (sqlite3_prepare_v2(cat->db, add[k], -1, &q, NULL) != SQLITE_OK) return NULL;
+        for (int i = 0; i < n && ok; i++) {
+            char *p = bd_strdup(opts && opts->picks ? opts->picks[i] : prefix);
+            for (char *c = p; c && *c; c++) if (*c == '\\') *c = '/';
+            for (size_t len = p ? strlen(p) : 0; len > 0 && p[len - 1] == '/'; len--) p[len - 1] = '\0';
+            sqlite3_bind_int64(q, 1, source_id);
+            sqlite3_bind_text(q, 2, p, -1, SQLITE_STATIC);
+            sqlite3_bind_int64(q, 3, t->who);
+            ok = p && sqlite3_step(q) == SQLITE_DONE;
+            sqlite3_reset(q);
+            free(p);
+        }
+        sqlite3_finalize(q);
+    }
+    return ok ? "" : NULL;
+}
+
+/* select ... FROM the files of the restore ... rest: made over all of them or
+ * those picked, whose number is bound (?9). 0, or -1. */
+static int restore_prepare(bd_catalog *cat, const restore_tables *t, const char *select, const char *rest, sqlite3_stmt **q)
+{
+    char *sql = bd_sprintf("%s%s%s", select, t->who ? RESTORE_FROM_PICK : RESTORE_FROM, rest);
+    int rc = sql && sqlite3_prepare_v2(cat->db, sql, -1, q, NULL) == SQLITE_OK ? 0 : -1;
+    free(sql);
+    if (rc == 0 && t->who) sqlite3_bind_int64(*q, 9, t->who);
+    return rc;
+}
+
+static void restore_tables_end(bd_catalog *cat, restore_tables *t)
+{
+    if (!t->held) return;
+    if (t->lent) {
+        restore_bursts_fill(cat, restore_mode(&cat->restore_opts));
+        then_fill(cat, &cat->restore_opts);
+        bd_db_unlock(cat);
+    }
+    if (t->runs) cat->restoring = 0;
+    if (t->who) {
+        char del[80];
+        snprintf(del, sizeof(del), "DELETE FROM temp.restore_pick WHERE who=%lld", (long long)t->who);
+        bd_exec(cat, del);
+    }
+    same_let_go(cat);
+    memset(t, 0, sizeof(*t));
+}
+
 static void same_now_clear(bd_catalog *cat)
 {
     cat->same_key = 0;
-    bd_exec(cat, "DELETE FROM temp.same_now; DELETE FROM temp.same_contents");
+    bd_exec(cat, "DELETE FROM temp.same_now; DELETE FROM temp.same_contents; DELETE FROM temp.same_on");
 }
 
 /* 1 when ?1 gives a row for id. */
@@ -5511,16 +5674,21 @@ static int same_shown(bd_catalog *cat)
 {
     int64_t key = bd_memo_key(cat);
     if (key >= 0 && cat->same_key == key + 1) return cat->same_any;
+    bd_db_lock(cat);
     int64_t began = bd_own_begin(cat);
-    int filled = same_now_fill(cat);
-    if (bd_exec(cat, "DELETE FROM temp.same_shown; INSERT INTO temp.same_shown SELECT version_id FROM temp.same_now;"
-                     "DELETE FROM temp.same_now") != 0) filled = -1;
-    cat->same_any = one_row(cat, "SELECT 1 FROM temp.same_shown WHERE ?1 LIMIT 1", 1);
+    int filled = cat->same_holds ? 0 : same_now_fill(cat); /* a restore has them made */
+    if (bd_exec(cat, "DELETE FROM temp.same_shown; DELETE FROM temp.same_told; INSERT INTO temp.same_shown SELECT version_id FROM temp.same_now") != 0 ||
+        (!cat->same_holds && bd_exec(cat, "DELETE FROM temp.same_now") != 0)) filled = -1;
+    int any = cat->same_any = one_row(cat, "SELECT 1 FROM temp.same_shown WHERE ?1 LIMIT 1", 1);
     bd_own_end(cat, began);
-    if (filled != 0) return -1;
-    cat->same_key = bd_memo_key(cat) + 1;
-    return cat->same_any;
+    if (filled == 0) cat->same_key = bd_memo_key(cat) + 1;
+    cat->same_asked = 0;
+    bd_db_unlock(cat);
+    return filled ? -1 : any;
 }
+
+/* Asked about more files than this since something changed: a list. */
+enum { SAME_ASKED_MANY = 20 };
 
 int64_t bd_restore_version_of(bd_catalog *cat, int64_t node_id)
 {
@@ -5530,6 +5698,8 @@ int64_t bd_restore_version_of(bd_catalog *cat, int64_t node_id)
      * version it has now has none of its own. */
     int borrow = !one_row(cat, "SELECT 1 FROM nodes n WHERE n.id=?1 AND " BD_SQL_RESTORABLE_OWN("n.current_version_id"), node_id) &&
                  same_shown(cat) > 0;
+    bd_db_lock(cat);
+    if (cat->same_holds) borrow = 0; /* they are in there */
     int64_t began = borrow ? bd_own_begin(cat) : 0;
     if (borrow && sqlite3_prepare_v2(cat->db, "INSERT INTO temp.same_now SELECT v.id FROM versions v JOIN temp.same_shown sn ON sn.version_id=v.id"
                                               " WHERE v.node_id=?1", -1, &q, NULL) == SQLITE_OK) {
@@ -5548,7 +5718,35 @@ int64_t bd_restore_version_of(bd_catalog *cat, int64_t node_id)
         bd_exec(cat, "DELETE FROM temp.same_now");
         bd_own_end(cat, began);
     }
+    bd_db_unlock(cat);
     return vid;
+}
+
+/* The first file with the contents of each file of temp.same_shown (or of
+ * version ?1 alone) that drives hold, and those drives, into temp.same_told:
+ * found once for all files alike. */
+static void same_tell(bd_catalog *cat, int64_t version_id)
+{
+    char *sql = bd_sprintf(
+        "INSERT OR IGNORE INTO temp.same_told(hash, size, path, drives)"
+        " WITH want AS MATERIALIZED (SELECT DISTINCT me.hash, me.size FROM %s),"
+        /* A bare column goes with the least node: the first such file. */
+        "  first AS MATERIALIZED (SELECT w.hash, w.size, MIN(v.node_id) AS node_id, v.id AS version_id FROM want w JOIN temp.same_contents sc"
+        "   ON sc.hash=w.hash AND sc.size=w.size JOIN versions v ON v.id=sc.version_id WHERE " BD_SQL_RESTORABLE_OWN("v.id") " GROUP BY w.hash, w.size)"
+        " SELECT f.hash, f.size, s.name||'/'||o.rel_path, (SELECT group_concat(label, ', ') FROM (SELECT m.label AS label FROM copies c"
+        "   JOIN media m ON m.id=c.media_id WHERE c.version_id=f.version_id AND c.state='ok' AND (" BD_SQL_USABLE("c")
+        "   OR EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id)) ORDER BY m.label))"
+        " FROM first f JOIN nodes o ON o.id=f.node_id JOIN sources s ON s.id=o.source_id",
+        version_id ? "versions me WHERE me.id=?1" : "temp.same_shown sn CROSS JOIN versions me ON me.id=sn.version_id");
+    sqlite3_stmt *q;
+    if (sql && sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) == SQLITE_OK) {
+        int64_t began = bd_own_begin(cat);
+        if (version_id) sqlite3_bind_int64(q, 1, version_id);
+        sqlite3_step(q);
+        sqlite3_finalize(q);
+        bd_own_end(cat, began);
+    }
+    free(sql);
 }
 
 int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_len, char *drives, size_t drives_len)
@@ -5564,27 +5762,29 @@ int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_l
         bd_facts_done(cat, t);
         if (!borrows) return 0;
     }
-    if (same_shown(cat) <= 0) return 0;
-    if (!one_row(cat, "SELECT 1 FROM nodes n JOIN temp.same_shown sn ON sn.version_id=n.current_version_id WHERE n.id=?1", node_id)) return 0;
-    if (sqlite3_prepare_v2(cat->db,
-                           "SELECT s.name||'/'||o.rel_path, m.label FROM nodes n JOIN temp.same_shown sn ON sn.version_id=n.current_version_id"
-                           " JOIN versions me ON me.id=sn.version_id JOIN temp.same_contents sc ON sc.hash=me.hash AND sc.size=me.size"
-                           " JOIN versions v ON v.id=sc.version_id JOIN nodes o ON o.id=v.node_id JOIN sources s ON s.id=o.source_id"
-                           " JOIN copies c ON c.version_id=v.id AND c.state='ok' JOIN media m ON m.id=c.media_id"
-                           " WHERE n.id=?1 AND (" BD_SQL_USABLE("c") " OR EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id))"
-                           " ORDER BY o.id, m.label",
-                           -1, &q, NULL) != SQLITE_OK)
-        return 0;
-    sqlite3_bind_int64(q, 1, node_id);
-    while (bd_row(cat, q)) {
-        const char *p = (const char *)sqlite3_column_text(q, 0), *label = (const char *)sqlite3_column_text(q, 1);
-        if (!found++) snprintf(path, path_len, "%s", p ? p : "");
-        else if (!p || strcmp(p, path) != 0) break; /* one such file is enough to name */
-        size_t n = strlen(drives);
-        snprintf(drives + n, drives_len - n, "%s%s", n ? ", " : "", label ? label : "");
+    bd_db_lock(cat);
+    if (same_shown(cat) > 0 &&
+        sqlite3_prepare_v2(cat->db, "SELECT sn.version_id, st.path, st.drives FROM nodes n JOIN temp.same_shown sn ON sn.version_id=n.current_version_id"
+                                    " JOIN versions me ON me.id=sn.version_id LEFT JOIN temp.same_told st ON st.hash=me.hash AND st.size=me.size WHERE n.id=?1",
+                           -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, node_id);
+        for (int i = 0; i < 2 && !found && bd_row(cat, q); i++) {
+            const char *p = (const char *)sqlite3_column_text(q, 1), *d = (const char *)sqlite3_column_text(q, 2);
+            if (p) {
+                snprintf(path, path_len, "%s", p);
+                snprintf(drives, drives_len, "%s", d ? d : "");
+                found = 1;
+            } else if (!i) {
+                int64_t version = sqlite3_column_int64(q, 0);
+                sqlite3_reset(q);
+                /* Asked of a few, one by one; of a list, all at once. */
+                same_tell(cat, ++cat->same_asked < SAME_ASKED_MANY ? version : 0);
+            }
+        }
+        sqlite3_finalize(q);
     }
-    sqlite3_finalize(q);
-    return found > 0;
+    bd_db_unlock(cat);
+    return found;
 }
 
 /* The files a restore brings back (?4, restore_mode): 0 the latest
@@ -5616,9 +5816,6 @@ int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_l
     "   AND (?7<=0 OR ?2<>'' OR ts.node_id IS NULL))"                                                       \
     "  OR (?7>0 AND (?1=0 OR ts.source_id=?1)"                                                              \
     "   AND (?2='' OR ts.rel_path=?2 OR substr(ts.rel_path,1,length(?2)+1)=?2||'/')))"
-/* What RESTORE_WHERE and the like are asked of: ts, how the file was at the
- * date asked for (?7), NULL when it is as it was then. */
-#define RESTORE_FROM "nodes n LEFT JOIN temp.then_state ts ON ?7>0 AND ts.node_id=n.id"
 
 /* SQL: the contents node n has now came from an earlier burst of the
  * change (temp.restore_burst, restore_bursts_fill: empty but for a restore
@@ -5855,9 +6052,19 @@ static char *older_kinds(bd_catalog *cat, int deleted)
 bd_status bd_list_earlier_burst(bd_catalog *cat, bd_changed_fn fn, void *ctx, int64_t *count)
 {
     if (count) *count = 0;
-    if (restore_bursts_fill(cat, 3) != 0) return bd_fail_db(cat, "list the files of an earlier burst");
+    restore_tables t;
+    bd_restore_opts changed;
+    memset(&changed, 0, sizeof(changed));
+    changed.changed_only = 1;
+    if (restore_tables_begin(cat, &t, &changed, 0) != 0) {
+        restore_tables_end(cat, &t);
+        return bd_fail_db(cat, "list the files of an earlier burst");
+    }
     sqlite3_stmt *q;
-    if (!one_row(cat, "SELECT 1 FROM temp.restore_burst WHERE ?1 LIMIT 1", 1)) return BD_OK; /* there was none */
+    if (!one_row(cat, "SELECT 1 FROM temp.restore_burst WHERE ?1 LIMIT 1", 1)) { /* there was none */
+        restore_tables_end(cat, &t);
+        return BD_OK;
+    }
     char *kinds = older_kinds(cat, 0);
     if (!kinds || sqlite3_prepare_v2(cat->db,
                            "SELECT n.id, s.name, n.rel_path, v.version_no, cv.version_no, v.size, cv.size, cv.first_seen_ms, v.id"
@@ -5868,6 +6075,7 @@ bd_status bd_list_earlier_burst(bd_catalog *cat, bd_changed_fn fn, void *ctx, in
                            -1, &q, NULL) != SQLITE_OK) {
         free(kinds);
         bd_exec(cat, "DELETE FROM temp.restore_burst");
+        restore_tables_end(cat, &t);
         return bd_fail_db(cat, "list the files of an earlier burst");
     }
     sqlite3_bind_text(q, 20, kinds, -1, SQLITE_STATIC);
@@ -5893,6 +6101,7 @@ bd_status bd_list_earlier_burst(bd_catalog *cat, bd_changed_fn fn, void *ctx, in
     sqlite3_finalize(q);
     free(kinds);
     bd_exec(cat, "DELETE FROM temp.restore_burst");
+    restore_tables_end(cat, &t);
     return rc == SQLITE_DONE ? BD_OK : bd_fail_db(cat, "list the files of an earlier burst");
 }
 
@@ -5976,9 +6185,7 @@ static int has_copy(sqlite3_stmt *has, int64_t version_id, int64_t node_id)
  * good copy of the version (?1): a file whose copies here cannot be read
  * back right waits for one of them. */
 #define ELSEWHERE_SQL                                                                                   \
-    "SELECT DISTINCT m.label FROM copies c JOIN media m ON m.id=c.media_id WHERE (c.version_id=?1"      \
-    " OR c.version_id IN (" SAME_VERSIONS_SQL "))"                                                       \
-    " AND c.state='ok' AND " BD_SQL_USABLE("c")                                                          \
+    "SELECT DISTINCT m.label FROM (" DRIVES_WITH_SQL ") c JOIN media m ON m.id=c.media_id WHERE " BD_SQL_USABLE("c") \
     " AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=c.media_id) ORDER BY m.label LIMIT 3"
 
 /* Kept in the catalog, in tables of their own that older versions leave
@@ -6972,6 +7179,7 @@ typedef struct {
     char *rel, *label;
     int64_t copy_id, media_id;
     int sealed;
+    int rank; /* in temp.same_copies; -1: a copy of the file's own */
 } restore_copy;
 
 /* Restore one version to dest. Its good copies on the connected drives and
@@ -7126,11 +7334,12 @@ static void restore_no_room(bd_catalog *cat, restore_run *r, const char *target,
     note_no_room(cat, target);
 }
 
-/* The copies on the drives plugged in of other versions with the contents
- * of it, added after those there are; *from: where the first was backed up
- * from. */
+/* The next few copies on the drives plugged in of other versions with the
+ * contents of it, after the last tried (*rank, *after), added to those there
+ * are; *from: where the first was backed up from. Encrypted ones that
+ * cannot be opened are given once for each kind of drive, to be said. */
 static void restore_same_copies(bd_catalog *cat, restore_run *r, const restore_file_item *it, restore_copy **copies, size_t *n,
-                                size_t *cap, int *nomem, char **from)
+                                size_t *cap, int *nomem, char **from, int *rank, int64_t *after)
 {
     sqlite3_stmt *same = it->hash ? same_contents_stmt(cat, r) : NULL;
     if (!same) return;
@@ -7138,6 +7347,8 @@ static void restore_same_copies(bd_catalog *cat, restore_run *r, const restore_f
     sqlite3_bind_text(same, 1, it->hash, -1, SQLITE_STATIC);
     sqlite3_bind_int64(same, 2, it->size);
     sqlite3_bind_int64(same, 3, it->version_id);
+    sqlite3_bind_int(same, 4, *rank);
+    sqlite3_bind_int64(same, 5, *after);
     while (bd_row(cat, same)) {
         if (*n == *cap) {
             size_t ncap = *cap ? *cap * 2 : 4;
@@ -7151,12 +7362,19 @@ static void restore_same_copies(bd_catalog *cat, restore_run *r, const restore_f
         c->media_id = sqlite3_column_int64(same, 1);
         c->sealed = sqlite3_column_int(same, 2);
         c->label = bd_strdup((const char *)sqlite3_column_text(same, 3));
-        c->copy_id = sqlite3_column_int64(same, 4);
+        c->copy_id = *after = sqlite3_column_int64(same, 4);
+        c->rank = *rank = sqlite3_column_int(same, 6);
         if (!c->rel || !c->label) *nomem = 1;
         if (!*from && sqlite3_column_text(same, 5)) *from = bd_strdup((const char *)sqlite3_column_text(same, 5));
+        if (c->sealed && !cat->have_key) {
+            *after = INT64_MAX;
+            break;
+        }
     }
     sqlite3_reset(same);
 }
+
+static void same_copy_drop(bd_catalog *cat, restore_run *r, const restore_file_item *it, const restore_copy *c);
 
 static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item *it, const char *dest,
                         bd_restore_stats *stats, bd_log_fn log, void *log_ctx)
@@ -7260,6 +7478,7 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
         c->sealed = sqlite3_column_int(r->find, 2);
         c->label = bd_strdup((const char *)sqlite3_column_text(r->find, 3));
         c->copy_id = sqlite3_column_int64(r->find, 4);
+        c->rank = -1;
         if (!c->rel || !c->label) nomem = 1;
     }
     sqlite3_reset(r->find);
@@ -7267,8 +7486,9 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
      * another file (U71). When it has some and none reads back right, they
      * are looked for then. */
     char *from = NULL;
-    int same_tried = nc == 0;
-    if (same_tried && !nomem) restore_same_copies(cat, r, it, &copies, &nc, &cap, &nomem, &from);
+    int same_tried = nc == 0, same_rank = -1;
+    int64_t same_after = 0;
+    if (same_tried && !nomem) restore_same_copies(cat, r, it, &copies, &nc, &cap, &nomem, &from, &same_rank, &same_after);
     if (nc && from)
         bd_logf(log, log_ctx, "%s has no copy of its own on the drives plugged in: it is restored from the copy of %s,"
                 " which has the same contents", target, from);
@@ -7310,11 +7530,11 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
             /* None of its own copies read back right (or needs no
              * passphrase): the same contents under another name, in this
              * run, not the next. */
-            if (same_tried) break;
+            int first = !same_tried;
             same_tried = 1;
-            restore_same_copies(cat, r, it, &copies, &nc, &cap, &nomem, &from);
+            restore_same_copies(cat, r, it, &copies, &nc, &cap, &nomem, &from, &same_rank, &same_after);
             if (nomem || i == nc) break;
-            if (from)
+            if (first && from)
                 bd_logf(log, log_ctx, "no copy of its own of %s could be read back right: it is restored from the copy of %s,"
                         " which has the same contents", target, from);
         }
@@ -7397,12 +7617,14 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
             int missing = got == 1;
             bd_logf(log, log_ctx, "the copy on \"%s\" is %s: %s%s", c->label, missing ? "missing" : "damaged", shown,
                     i + 1 < nc ? "; trying the next copy" : "");
+            same_copy_drop(cat, r, it, c);
             /* Out of memory only means it is not marked this time. */
             bd_copy_marks_add(&r->marks, c->copy_id, c->media_id, !missing, !missing);
         } else {
             bd_logf(log, log_ctx, "cannot restore %s from the copy on \"%s\"%s%s%s", target, c->label,
                     r->store && r->store->err[0] ? ": " : "", r->store ? r->store->err : "",
                     i + 1 < nc ? "; trying the next copy" : "");
+            same_copy_drop(cat, r, it, c);
         }
     }
     if (nomem) {
@@ -7493,27 +7715,52 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
     " ORDER BY " BD_SQL_READ_RANK("m.id") ", sealed, m.secondary, c.id"
 
 /* Good copies on a plugged-in drive of other versions with the same
- * contents (?1 hash, ?2 size, not version ?3), as FIND_COPY_SQL, with
- * where those contents were backed up from: a file copied or renamed and
- * not yet backed up under its new name restores from them (critique
- * 0.23.0, U71). */
+ * contents (?1 hash, ?2 size, not version ?3), in the order of
+ * FIND_COPY_SQL, a few at a time (those after ?4, ?5), with where those
+ * contents were backed up from: a file copied or renamed and not yet backed
+ * up under its new name restores from them (critique 0.23.0, U71). From a
+ * table made the first time a restore needs one: a copy that cannot be read
+ * back right goes from it, so that it is not read again for each file
+ * alike. */
+#define SAME_COPIES_FILL                                                                                \
+    "CREATE TEMP TABLE IF NOT EXISTS same_copies(hash TEXT, size INTEGER, rank INTEGER, copy_id INTEGER, version_id INTEGER," \
+    " PRIMARY KEY(hash, size, rank, copy_id)) WITHOUT ROWID;"                                            \
+    "DELETE FROM temp.same_copies;"                                                                     \
+    "INSERT INTO temp.same_copies SELECT sc.hash, sc.size, k.rank + 2*(c.encrypted<>0 OR k.sealed), c.id, c.version_id" \
+    " FROM temp.same_contents sc JOIN copies c ON c.version_id=sc.version_id JOIN (SELECT k.media_id AS media_id," \
+    "  m.encrypted<>0 AS sealed, 4*" BD_SQL_READ_RANK("m.id") "+(m.secondary<>0) AS rank FROM temp.connected k JOIN media m ON m.id=k.media_id) k" \
+    " ON k.media_id=c.media_id WHERE c.state='ok'"
 #define FIND_SAME_SQL                                                                                   \
-    "SELECT c.path_on_media, c.media_id, (c.encrypted<>0 OR m.encrypted<>0) AS sealed, m.label, c.id,"  \
+    "SELECT c.path_on_media, c.media_id, sc.rank/2%2 AS sealed, m.label, c.id,"                         \
     " (SELECT s.name||'/'||n.rel_path FROM versions v JOIN nodes n ON n.id=v.node_id"                    \
-    "  JOIN sources s ON s.id=n.source_id WHERE v.id=c.version_id)"                                       \
-    " FROM temp.same_contents sc JOIN copies c ON c.version_id=sc.version_id"                            \
-    " JOIN temp.connected k ON k.media_id=c.media_id JOIN media m ON m.id=c.media_id"                     \
-    " WHERE sc.hash=?1 AND sc.size=?2 AND sc.version_id<>?3 AND c.state='ok'"                             \
-    " ORDER BY " BD_SQL_READ_RANK("m.id") ", sealed, m.secondary, c.id"
+    "  JOIN sources s ON s.id=n.source_id WHERE v.id=c.version_id), sc.rank"                              \
+    " FROM temp.same_copies sc JOIN copies c ON c.id=sc.copy_id JOIN media m ON m.id=c.media_id"          \
+    " WHERE sc.hash=?1 AND sc.size=?2 AND (sc.rank>?4 OR (sc.rank=?4 AND sc.copy_id>?5)) AND sc.version_id<>?3" \
+    " ORDER BY sc.rank, sc.copy_id LIMIT 4"
 
 static sqlite3_stmt *same_contents_stmt(bd_catalog *cat, restore_run *r)
 {
     if (r->same || r->same_failed) return r->same;
-    if (sqlite3_prepare_v2(cat->db, FIND_SAME_SQL, -1, &r->same, NULL) != SQLITE_OK) {
+    if (bd_exec(cat, SAME_COPIES_FILL) != 0 || sqlite3_prepare_v2(cat->db, FIND_SAME_SQL, -1, &r->same, NULL) != SQLITE_OK) {
         r->same = NULL;
         r->same_failed = 1;
     }
     return r->same;
+}
+
+/* The copy at rank could not be read back right, or opened: not tried again
+ * for the next file alike. */
+static void same_copy_drop(bd_catalog *cat, restore_run *r, const restore_file_item *it, const restore_copy *c)
+{
+    sqlite3_stmt *q;
+    if (!r->same || c->rank < 0) return;
+    if (sqlite3_prepare_v2(cat->db, "DELETE FROM temp.same_copies WHERE hash=?1 AND size=?2 AND rank=?3 AND copy_id=?4", -1, &q, NULL) != SQLITE_OK) return;
+    sqlite3_bind_text(q, 1, it->hash, -1, SQLITE_STATIC);
+    sqlite3_bind_int64(q, 2, it->size);
+    sqlite3_bind_int(q, 3, c->rank);
+    sqlite3_bind_int64(q, 4, c->copy_id);
+    sqlite3_step(q);
+    sqlite3_finalize(q);
 }
 
 /* restore_checked made by BRODALF 0.15.0 has no ctime_ns: add it (its
@@ -7636,7 +7883,7 @@ static void restore_write_do(bd_task *t)
         restore_small *f = r->v[i];
         f->werr = bd_test_write_fail_at > 0 && (int64_t)f->got > bd_test_write_fail_at
                       ? EIO
-                      : bd_write_new(f->tmp, f->data, f->got, f->it.mtime, f->it.btime, 1, &f->file);
+                      : bd_write_new(f->tmp, f->data, f->got, f->it.mtime, f->it.btime, BD_NEW_KEEP, &f->file);
     }
 }
 
@@ -8163,6 +8410,8 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
 
     sqlite3_stmt *q = NULL;
     restore_run run;
+    restore_tables tables = {0, 0, 0, 0};
+    const char *in = "";
     memset(&run, 0, sizeof(run));
     char *place = checked_place(flat, dest_root);
     bd_status s = place ? restore_run_begin(cat, &run, dest_root, opts, place) : BD_ERR_NOMEM;
@@ -8170,36 +8419,37 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
     if (s != BD_OK) goto done;
     run.grouped = 1;
     run.then = restore_before(opts) > 0;
-    if (same_now_fill(cat) != 0 || restore_bursts_fill(cat, mode) != 0 || then_fill(cat, opts) != 0) {
+    if (restore_tables_begin(cat, &tables, opts, 1) != 0 || !(in = restore_tables_pick(cat, &tables, source_id, prefix, opts))) {
         s = bd_fail_db(cat, "prepare restore");
         goto done;
     }
-    if (sqlite3_prepare_v2(cat->db,
-                           "SELECT n.id, n.rel_path, n.is_dir, s.name, v.id, v.hash, v.size,"
-                           /* The date it had when it last held that. */
-                           " CASE WHEN ?7>0 AND ts.node_id IS NOT NULL AND v.id IS ts.version_id THEN ts.mtime_ns"
-                           "  WHEN v.id IS n.current_version_id AND (?7<=0 OR ts.node_id IS NULL) THEN n.mtime_ns ELSE"
-                           "  COALESCE((SELECT pp.mtime_ns FROM past pp WHERE pp.node_id=n.id AND pp.version_id=v.id"
-                           "   AND (?7<=0 OR pp.to_job<=(SELECT job FROM temp.then_job)) ORDER BY pp.to_job DESC LIMIT 1), v.mtime_ns) END,"
-                           " CASE WHEN ?7>0 AND ts.node_id IS NOT NULL THEN COALESCE(ts.btime_ns, n.btime_ns) ELSE n.btime_ns END,"
-                           /* With ?7 (before_ms), older than the version it had then
-                            * (critique 0.25.0, 12), else than the current one. */
-                           " " RESTORE_OLDER ","
-                           /* Said of those alone. */
-                           " CASE WHEN NOT " RESTORE_OLDER " THEN 0 WHEN " NEWEST_UNREAD("v") " THEN 3 WHEN EXISTS(SELECT 1 FROM copies xc WHERE xc.version_id=CASE WHEN ?7>0 THEN " THEN_VERSION
-                           "  ELSE n.current_version_id END AND xc.state='ok') THEN 2"
-                           " ELSE EXISTS(SELECT 1 FROM copies xc WHERE xc.version_id=CASE WHEN ?7>0 THEN " THEN_VERSION
-                           "  ELSE n.current_version_id END) END,"
-                           " CASE WHEN " RESTORE_OLDER " THEN strftime('%Y-%m-%d %H:%M', CASE WHEN v.mtime_ns>0 THEN v.mtime_ns/1000000000"
-                           "  ELSE v.first_seen_ms/1000 END, 'unixepoch', 'localtime') END,"
-                           /* The version given is from before an earlier burst of the change: when that was. */
-                           " (SELECT strftime('%Y-%m-%d %H:%M', bj.started_ms/1000, 'unixepoch', 'localtime') FROM jobs bj WHERE bj.id=(SELECT MIN(bx.first_job)"
-                           "  FROM versions bx JOIN temp.restore_burst rb ON rb.job=bx.first_job WHERE bx.node_id=n.id"
-                           "  AND NOT " BD_SQL_HELD("bx", "n") " AND bx.first_job>v.first_job)),"
-                           " " THEN_PATH ", n.attrs FROM " RESTORE_FROM
-                           " JOIN sources s ON s.id=n.source_id LEFT JOIN versions v ON v.id=" RESTORE_VERSION
-                           " WHERE" RESTORE_WHERE " AND n.id>?3 ORDER BY n.id LIMIT ?8",
-                           -1, &q, NULL) != SQLITE_OK) {
+    static const char cols[] =
+                                "SELECT n.id, n.rel_path, n.is_dir, s.name, v.id, v.hash, v.size,"
+                                /* The date it had when it last held that. */
+                                " CASE WHEN ?7>0 AND ts.node_id IS NOT NULL AND v.id IS ts.version_id THEN ts.mtime_ns"
+                                "  WHEN v.id IS n.current_version_id AND (?7<=0 OR ts.node_id IS NULL) THEN n.mtime_ns ELSE"
+                                "  COALESCE((SELECT pp.mtime_ns FROM past pp WHERE pp.node_id=n.id AND pp.version_id=v.id"
+                                "   AND (?7<=0 OR pp.to_job<=(SELECT job FROM temp.then_job)) ORDER BY pp.to_job DESC LIMIT 1), v.mtime_ns) END,"
+                                " CASE WHEN ?7>0 AND ts.node_id IS NOT NULL THEN COALESCE(ts.btime_ns, n.btime_ns) ELSE n.btime_ns END,"
+                                /* With ?7 (before_ms), older than the version it had then
+                                 * (critique 0.25.0, 12), else than the current one. */
+                                " " RESTORE_OLDER ","
+                                /* Said of those alone. */
+                                " CASE WHEN NOT " RESTORE_OLDER " THEN 0 WHEN " NEWEST_UNREAD("v") " THEN 3 WHEN EXISTS(SELECT 1 FROM copies xc WHERE xc.version_id=CASE WHEN ?7>0 THEN " THEN_VERSION
+                                "  ELSE n.current_version_id END AND xc.state='ok') THEN 2"
+                                " ELSE EXISTS(SELECT 1 FROM copies xc WHERE xc.version_id=CASE WHEN ?7>0 THEN " THEN_VERSION
+                                "  ELSE n.current_version_id END) END,"
+                                " CASE WHEN " RESTORE_OLDER " THEN strftime('%Y-%m-%d %H:%M', CASE WHEN v.mtime_ns>0 THEN v.mtime_ns/1000000000"
+                                "  ELSE v.first_seen_ms/1000 END, 'unixepoch', 'localtime') END,"
+                                /* The version given is from before an earlier burst of the change: when that was. */
+                                " (SELECT strftime('%Y-%m-%d %H:%M', bj.started_ms/1000, 'unixepoch', 'localtime') FROM jobs bj WHERE bj.id=(SELECT MIN(bx.first_job)"
+                                "  FROM versions bx JOIN temp.restore_burst rb ON rb.job=bx.first_job WHERE bx.node_id=n.id"
+                                "  AND NOT " BD_SQL_HELD("bx", "n") " AND bx.first_job>v.first_job)),"
+                                " " THEN_PATH ", n.attrs FROM ";
+    static const char where[] =
+                                " JOIN sources s ON s.id=n.source_id LEFT JOIN versions v ON v.id=" RESTORE_VERSION
+                                " WHERE" RESTORE_WHERE " AND n.id>?3 ORDER BY n.id LIMIT ?8";
+    if (restore_prepare(cat, &tables, cols, where, &q) != 0) {
         s = bd_fail_db(cat, "prepare restore");
         goto done;
     }
@@ -8207,12 +8457,10 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
     /* Totals for the progress bar. */
     sqlite3_stmt *t;
     int64_t total_files = 0, total_bytes = 0;
-    if (sqlite3_prepare_v2(cat->db,
-                           "SELECT COUNT(*), COALESCE(SUM(v.size),0) FROM " RESTORE_FROM " LEFT JOIN versions v ON v.id=" RESTORE_VERSION
-                           " WHERE n.is_dir=0 AND" RESTORE_WHERE " AND ?3=?3",
-                           -1, &t, NULL) == SQLITE_OK) {
+    if (restore_prepare(cat, &tables, "SELECT COUNT(*), COALESCE(SUM(v.size),0) FROM ",
+                        " LEFT JOIN versions v ON v.id=" RESTORE_VERSION " WHERE n.is_dir=0 AND" RESTORE_WHERE " AND ?3=?3", &t) == 0) {
         sqlite3_bind_int64(t, 1, source_id);
-        sqlite3_bind_text(t, 2, prefix, -1, SQLITE_STATIC);
+        sqlite3_bind_text(t, 2, in, -1, SQLITE_STATIC);
         sqlite3_bind_int64(t, 3, 0);
         sqlite3_bind_int(t, 4, mode);
         sqlite3_bind_int64(t, 7, restore_before(opts));
@@ -8243,7 +8491,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
         size_t n = 0, ahead = 0;
         sqlite3_reset(q);
         sqlite3_bind_int64(q, 1, source_id);
-        sqlite3_bind_text(q, 2, prefix, -1, SQLITE_STATIC);
+        sqlite3_bind_text(q, 2, in, -1, SQLITE_STATIC);
         sqlite3_bind_int64(q, 3, last_id);
         sqlite3_bind_int(q, 4, mode);
         sqlite3_bind_int64(q, 7, restore_before(opts));
@@ -8440,7 +8688,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
 done:
     sqlite3_finalize(q);
     restore_run_end(cat, &run, log, log_ctx);
-    same_now_clear(cat);
+    restore_tables_end(cat, &tables);
     free(prefix);
     return s;
 }
@@ -8470,7 +8718,8 @@ bd_status bd_restore_version_ex(bd_catalog *cat, int64_t version_id, const char 
     sqlite3_stmt *q = NULL;
     restore_run run;
     bd_status s = restore_run_begin(cat, &run, dest_folder, opts, NULL);
-    if (s == BD_OK && same_now_fill(cat) != 0) s = bd_fail_db(cat, "prepare restore");
+    int held = s == BD_OK;
+    if (held && same_hold(cat) != 0) s = bd_fail_db(cat, "prepare restore");
     if (s != BD_OK) goto done;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT v.hash, v.size, CASE WHEN v.id=n.current_version_id AND n.deleted=0 THEN n.mtime_ns ELSE v.mtime_ns END,"
@@ -8526,7 +8775,7 @@ bd_status bd_restore_version_ex(bd_catalog *cat, int64_t version_id, const char 
     else if (r == 1) s = bd_fail_cancelled(cat);
     free(dest);
 done:
-    same_now_clear(cat);
+    if (held) same_let_go(cat);
     sqlite3_finalize(q);
     restore_run_end(cat, &run, log, log_ctx);
     return s;
@@ -8665,18 +8914,18 @@ bd_status bd_list_restore_no_copy(bd_catalog *cat, int64_t source_id, const char
     while (plen > 0 && prefix[plen - 1] == '/') prefix[--plen] = '\0';
     sqlite3_stmt *q = NULL;
     bd_status s = BD_OK;
-    if (same_now_fill(cat) != 0 || restore_bursts_fill(cat, mode) != 0 || then_fill(cat, opts) != 0 ||
-        sqlite3_prepare_v2(cat->db,
-                           "SELECT COALESCE(" THEN_PATH ", s.name||'/'||n.rel_path) AS path FROM " RESTORE_FROM
+    restore_tables tables;
+    const char *in = "";
+    if (restore_tables_begin(cat, &tables, opts, 0) != 0 || !(in = restore_tables_pick(cat, &tables, source_id, prefix, opts)) ||
+        restore_prepare(cat, &tables, "SELECT COALESCE(" THEN_PATH ", s.name||'/'||n.rel_path) AS path FROM ",
                            " JOIN sources s ON s.id=n.source_id LEFT JOIN versions v ON v.id=" RESTORE_VERSION
                            " WHERE n.is_dir=0 AND" RESTORE_WHERE " AND ?3=?3 AND (v.id IS NULL OR NOT (EXISTS(SELECT 1 FROM copies c"
                            "  WHERE c.version_id=v.id AND c.state='ok') OR EXISTS(SELECT 1 FROM temp.same_now sn WHERE sn.version_id=v.id)))"
-                           " ORDER BY path",
-                           -1, &q, NULL) != SQLITE_OK) {
+                           " ORDER BY path", &q) != 0) {
         s = bd_fail_db(cat, "list the files no drive holds");
     } else {
         sqlite3_bind_int64(q, 1, source_id);
-        sqlite3_bind_text(q, 2, prefix, -1, SQLITE_STATIC);
+        sqlite3_bind_text(q, 2, in, -1, SQLITE_STATIC);
         sqlite3_bind_int64(q, 3, 0);
         sqlite3_bind_int(q, 4, mode);
         sqlite3_bind_int64(q, 7, restore_before(opts));
@@ -8684,7 +8933,7 @@ bd_status bd_list_restore_no_copy(bd_catalog *cat, int64_t source_id, const char
         s = bd_rows_ok(cat, reads, BD_OK);
     }
     sqlite3_finalize(q);
-    same_now_clear(cat);
+    restore_tables_end(cat, &tables);
     free(prefix);
     return s;
 }
@@ -8822,7 +9071,7 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
     bd_restore_step step;
     int mode = restore_mode(opts);
     if (!counts) counts = &own;
-    if ((dest_root && *dest_root) || mode == 3 || restore_before(opts)) return plan_each(cat, source_id, rel_prefix, dest_root, opts, fn, ctx, counts, NULL);
+    if ((dest_root && *dest_root) || mode == 3 || restore_before(opts) || (opts && opts->picks)) return plan_each(cat, source_id, rel_prefix, dest_root, opts, fn, ctx, counts, NULL);
     char *prefix = bd_strdup(rel_prefix ? rel_prefix : "");
     if (!prefix) return BD_ERR_NOMEM;
     for (char *p = prefix; *p; p++) if (*p == '\\') *p = '/';
@@ -8859,12 +9108,20 @@ static bd_status plan_each(bd_catalog *cat, int64_t source_id, const char *rel_p
     int mode = restore_mode(opts), keep_both = opts ? opts->keep_both : 0;
     int flat = restore_flat(cat, source_id);
     int then = restore_before(opts) > 0;
-    if (same_now_fill(cat) != 0 || restore_bursts_fill(cat, mode) != 0 || then_fill(cat, opts) != 0)
+    int was = bd_cancelled(cat); /* asked of a job before this */
+    restore_tables tables;
+    const char *in = "";
+    if (restore_tables_begin(cat, &tables, opts, 0) != 0) {
+        restore_tables_end(cat, &tables);
         return bd_fail_db(cat, "plan the restore");
+    }
     if (twins) *twins = one_row(cat, "SELECT 1 FROM temp.same_contents WHERE ?1 LIMIT 1", 1);
     memset(counts, 0, sizeof(*counts));
     char *prefix = bd_strdup(rel_prefix ? rel_prefix : "");
-    if (!prefix) return BD_ERR_NOMEM;
+    if (!prefix) {
+        restore_tables_end(cat, &tables);
+        return BD_ERR_NOMEM;
+    }
     for (char *p = prefix; *p; p++) if (*p == '\\') *p = '/';
     size_t plen = strlen(prefix);
     while (plen > 0 && prefix[plen - 1] == '/') prefix[--plen] = '\0';
@@ -8886,21 +9143,20 @@ static bd_status plan_each(bd_catalog *cat, int64_t source_id, const char *rel_p
                            ", " BD_SQL_READ_RANK("m.id") ", drive_uncounted(m.standing), COALESCE(drive_lost_why(m.standing),'') FROM media m"
                            " WHERE NOT drive_gone(m.standing) OR on_now ORDER BY m.id",
                            -1, &mq, NULL) != SQLITE_OK ||
-        sqlite3_prepare_v2(cat->db,
+        !(in = restore_tables_pick(cat, &tables, source_id, prefix, opts)) ||
+        restore_prepare(cat, &tables,
                            "SELECT n.id, n.rel_path, s.name, v.size, v.id, " THEN_PATH ","
                            /* Comes back as an older version, as the restore
                             * counts it (critique 0.25.0, 42). */
-                           " " RESTORE_OLDER
-                           " FROM " RESTORE_FROM " JOIN sources s ON s.id=n.source_id"
+                           " " RESTORE_OLDER " FROM ",
+                           " JOIN sources s ON s.id=n.source_id"
                            " LEFT JOIN versions v ON v.id=" RESTORE_VERSION
                            " WHERE n.is_dir=0 AND (?7>0 OR v.id IS NOT NULL) AND" RESTORE_WHERE " AND ?3=?3 ORDER BY n.id",
-                           -1, &fq, NULL) != SQLITE_OK ||
+                           &fq) != 0 ||
         /* A copy of the same contents backed up from another file counts
          * too: restore_file reads it when the file has none of its own
          * plugged in (U71). */
-        sqlite3_prepare_v2(cat->db, "SELECT media_id, MIN(encrypted) FROM copies WHERE state='ok' AND (version_id=?1 OR"
-                                    " version_id IN (" SAME_VERSIONS_SQL ")) GROUP BY media_id",
-                           -1, &cq, NULL) != SQLITE_OK) {
+        sqlite3_prepare_v2(cat->db, "SELECT media_id, MIN(sealed) FROM (" DRIVES_WITH_SQL ") GROUP BY media_id", -1, &cq, NULL) != SQLITE_OK) {
         s = bd_fail_db(cat, "plan the restore");
         goto done;
     }
@@ -8944,11 +9200,15 @@ static bd_status plan_each(bd_catalog *cat, int64_t source_id, const char *rel_p
     if (dest_root && *dest_root && dest_keeps_holes(dest_root) && sqlite3_prepare_v2(cat->db, TRAITS_SQL, -1, &xq, NULL) != SQLITE_OK)
         xq = NULL;
     sqlite3_bind_int64(fq, 1, source_id);
-    sqlite3_bind_text(fq, 2, prefix, -1, SQLITE_STATIC);
+    sqlite3_bind_text(fq, 2, in, -1, SQLITE_STATIC);
     sqlite3_bind_int64(fq, 3, 0);
     sqlite3_bind_int(fq, 4, mode);
     sqlite3_bind_int64(fq, 7, restore_before(opts));
     while (bd_row(cat, fq)) {
+        if ((!was && bd_cancelled(cat)) || (opts && opts->stop && *opts->stop)) {
+            s = bd_fail_cancelled(cat);
+            goto done;
+        }
         int64_t size = sqlite3_column_int64(fq, 3);
         if (dest_root && *dest_root) {
             /* Something already where it goes: known to be this file, or
@@ -9072,14 +9332,16 @@ static bd_status plan_each(bd_catalog *cat, int64_t source_id, const char *rel_p
     /* Files no scan could read yet: no version, so no copy anywhere. */
     if (mode != 1 && mode != 3 && !restore_before(opts)) {
         sqlite3_stmt *nq;
-        if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM nodes n WHERE n.is_dir=0 AND n.deleted=0 AND n.current_version_id IS NULL"
-                                        " AND (?1=0 OR n.source_id=?1) AND (?2='' OR n.rel_path=?2 OR (n.rel_path>?2||'/' AND n.rel_path<?2||'0'))",
+        if (sqlite3_prepare_v2(cat->db, tables.who ? "SELECT COUNT(*) FROM temp.restore_pick rp CROSS JOIN nodes n ON n.id=rp.node_id"
+                                                     " WHERE rp.who=?2 AND n.is_dir=0 AND n.deleted=0 AND n.current_version_id IS NULL"
+                                                   : "SELECT COUNT(*) FROM nodes n WHERE n.is_dir=0 AND n.deleted=0 AND n.current_version_id IS NULL"
+                                                     " AND (?1=0 OR n.source_id=?1)",
                                -1, &nq, NULL) != SQLITE_OK) {
             s = bd_fail_db(cat, "plan the restore");
             goto done;
         }
-        sqlite3_bind_int64(nq, 1, source_id);
-        sqlite3_bind_text(nq, 2, prefix, -1, SQLITE_STATIC);
+        if (tables.who) sqlite3_bind_int64(nq, 2, tables.who);
+        else sqlite3_bind_int64(nq, 1, source_id);
         int64_t never = bd_row(cat, nq) ? sqlite3_column_int64(nq, 0) : 0;
         sqlite3_finalize(nq);
         counts->files += never;
@@ -9169,7 +9431,7 @@ done:
     free(pm);
     free(psealed);
     free(prefix);
-    same_now_clear(cat);
+    restore_tables_end(cat, &tables);
     return bd_rows_ok(cat, reads, s);
 }
 

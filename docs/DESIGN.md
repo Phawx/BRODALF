@@ -121,9 +121,12 @@ Free space is tracked in `space_log(media_id, at_ms, total_bytes,
 free_bytes, event)`, written when a drive is plugged in and before and
 after every backup to it (the last 100 for each drive); `media` carries the latest reading.
 
-With "low_priority" (the default) a job's threads run in Windows'
-background mode (`THREAD_MODE_BACKGROUND_BEGIN`: low CPU, I/O and memory
-priority), so the PC stays usable. Every job keeps the PC awake while it
+With "low_priority" (the default) a job's threads run at the lowest
+priority for the processor on Windows (`bd_thread_low_priority`), so the PC
+stays usable. Not in Windows' background mode: there each read and write
+also waits until the disk is idle, which on a slow disk made a restore of
+small files three times as long, and other programs, which had to
+share the disk with it for that long, waited no less for theirs. Every job keeps the PC awake while it
 runs.
 
 ## Moves and renames
@@ -316,7 +319,15 @@ restore is checked against what a bit-rot scan read
 A file with no copy of its own that can be read, whose contents another
 file's copy holds, comes back from that one, also when its own copies turn
 out damaged in that very run; the plan, `search`, `tree` and
-`versions` count it too (`BD_SQL_RESTORABLE`, `temp.same_now`). That is for
+`versions` count it too (`BD_SQL_RESTORABLE`, `temp.same_now`). Which drives
+hold the same contents is worked out once for all files alike
+(`temp.same_on`), never by going from each file to every other. These TEMP
+tables are made for the first restore, plan or view that needs them and go
+with the last (`restore_tables_begin`), so a plan made in the window while a
+restore runs takes nothing from under it. Picked files and folders are one
+plan and one restore for each root (`bd_restore_opts.picks`,
+`temp.restore_pick`), and a plan stops when `bd_restore_opts.stop` says so.
+Giving back the contents of a file alike is for
 the version a restore is to give, never for falling back to an earlier one:
 a file caught empty for a moment is not taken for every other empty file. A file that
 comes back older because good copies of its newest contents are only on
@@ -430,7 +441,9 @@ elevated (`ShellExecuteEx` with `runas`) as `brodalf.exe --shadow-copy
 the list against the hash on its command line, accepts only plain
 `X:\...` paths inside the backup roots the list names (no `.`/`..`, no
 streams, no links or junctions leading elsewhere), makes a shadow copy of
-just the volumes involved, copies the files into a folder of its own that
+just the volumes involved that can have one (NTFS and ReFS; one that is
+refused is left out and named, and when the set fails, each volume is tried
+on its own), copies the files into a folder of its own that
 only administrators can write, writes a result file and lets VSS delete
 the snapshot. The app then reads those files again, and only those, each
 from its copy (`bd_substitute_add`, `bd_scan_opts.in_use`: each file's
@@ -506,7 +519,8 @@ steps of a job is not lost when the next step clears the flag.
   once. Threads (`bd_crew`, `src/crew.c`) read and hash the next files, eight
   to a hand-over, as far ahead as 24 MB; the job's own thread decides file by file,
   in order, what becomes of each (already there, a name taken, no room), the
-  only one that touches the catalog; other threads, two for each drive (four
+  only one that touches the catalog; other threads, eight for each drive on
+  Windows, where NTFS makes files side by side, and two elsewhere (four
   when it is encrypted), write the copies under their temp names, up to
   64 files or 24 MB behind. A file that turns out not to be plain (it
   changed while it was read, a file is at the name, a write fails) goes down
@@ -623,10 +637,13 @@ steps of a job is not lost when the next step clears the flag.
   JSON, on 24 made databases; `tests/bench_cmds.py` times every command on
   one of many files.
 - Tried and left out, as they gained nothing on the Windows runner:
-  settling each group on a thread of its own while the next one is copied;
+  settling each group, or parts of it, on a thread of its own while the
+  next files are written (the flush of the volume and the new files wait for
+  each other: 9.0 s in place of 6.8);
   writing copies unbuffered or written through (85 to 100 files/s against
-  about 1,000 with one flush for the group); more than two threads that
-  write to one drive.
+  about 1,000 with one flush for the group); giving a new file its size or
+  its room before it is written (a fifth more writes to the disk); groups of
+  more than 4,096 files; renaming on several threads.
 - `tests/bench_copy.c` times a backup, a check and a restore of files of any
   size, a plain copy loop beside them, and the ways to settle a group.
 - Measured by `tests/bench_many.c` on CI (20,000 small files; on Windows
@@ -1774,8 +1791,12 @@ Optional, and only when the person asks (0.9.0, `src/compress.c`):
 `bd_media_set_compression` turns Windows' own NTFS compression on or off
 for `<drive>/BRODALF/<catalog uuid>` and every folder and file in it
 (`FSCTL_SET_COMPRESSION`). The copies stay ordinary files any Windows PC
-reads; a compressed folder makes files copied into it later compressed
-too, so later backups need nothing more. It walks the folder twice, once
+reads. NTFS sets the room of the whole file aside besides what it takes
+for one that is written while it is compressed, and gives it back only when
+the drive is plugged in again; writes fail for lack of it. So a backup
+to a compressed folder writes each copy uncompressed and compresses it once
+it is whole, when samples of it say that this saves room (`bd_data_packs`,
+`bd_file_packs`), which keeps nothing aside. It walks the folder twice, once
 to count for the progress bar, then to change and measure each file
 (size on disk), and records a "compress" or "uncompress" job. A file
 another program holds open is counted as failed and left as it was. It

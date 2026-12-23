@@ -3,10 +3,11 @@
  * BRODALF uses Windows' own file compression (NTFS): the copies stay
  * ordinary files that any Windows PC reads without BRODALF, and Windows
  * makes them smaller on the drive and whole again as they are read. It is
- * set on BRODALF's folder on the drive and on every folder and file in it;
- * a compressed folder makes the files later copied into it compressed
- * too, so backups after that need nothing more. Nothing here runs by
- * itself.
+ * set on BRODALF's folder on the drive and on every folder and file in it.
+ * A copy a backup writes there later is compressed once it is written, when
+ * that saves room (bd_file_packs): compressed while it is written, it would
+ * take the room of the whole file besides until the drive is unplugged
+ * (bd_file_set_compressed). Nothing here runs by itself.
  *
  * An encrypted drive is left out: encrypted copies look like random data,
  * which cannot be made smaller. So are drives formatted exFAT or FAT32,
@@ -21,6 +22,8 @@
  * when the drive goes, it stops there. */
 #include "internal.h"
 
+#include "zstd.h"
+
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
@@ -31,6 +34,56 @@ int (*bd_test_fs_set_compressed)(const char *path, int on) = NULL;
 static int fs_compressed(const char *path)
 {
     return bd_test_fs_compressed ? bd_test_fs_compressed(path) : bd_fs_compressed(path);
+}
+
+int bd_folder_packs(const char *path) { return fs_compressed(path) == 1; }
+
+/* NTFS compresses 4 KB at a time, 64 KB making a piece, and saves whole
+ * clusters of 4 KB: so does this, on up to 64 KB. A little is added, as its
+ * way of compressing gains less than this one. */
+enum { PACK_STEP = 4096, PACK_SAMPLE = 65536 };
+
+int bd_data_packs(const void *data, size_t n)
+{
+    char out[PACK_STEP + 512];
+    size_t at = n > PACK_SAMPLE ? (n - PACK_SAMPLE) / 2 : 0, end = n > PACK_SAMPLE ? at + PACK_SAMPLE : n, small = 0;
+    if (n <= PACK_STEP) return 0;
+    ZSTD_CCtx *c = ZSTD_createCCtx();
+    if (!c) return 1;
+    for (size_t i = at; i < end; i += PACK_STEP) {
+        size_t k = end - i < PACK_STEP ? end - i : PACK_STEP, got = ZSTD_compressCCtx(c, out, sizeof(out), (const char *)data + i, k, 1);
+        got += got / 5;
+        small += ZSTD_isError(got) || got > k ? k : got;
+    }
+    ZSTD_freeCCtx(c);
+    return (small + PACK_STEP - 1) / PACK_STEP < (end - at + PACK_STEP - 1) / PACK_STEP;
+}
+
+static int seek_to(FILE *f, int64_t at)
+{
+#ifdef _WIN32
+    return _fseeki64(f, at, SEEK_SET);
+#else
+    return fseeko(f, (off_t)at, SEEK_SET);
+#endif
+}
+
+int bd_file_packs(const char *path, int64_t size)
+{
+    enum { PLACES = 4 };
+    char *buf = size > PACK_STEP ? malloc(PACK_SAMPLE) : NULL;
+    FILE *f = buf ? bd_fopen(path, "rb") : NULL;
+    int yes = 0;
+    if (f) setvbuf(f, NULL, _IONBF, 0);
+    for (int i = 0; f && i < PLACES && !yes; i++) {
+        int64_t at = size > PACK_SAMPLE ? (size - PACK_SAMPLE) / (PLACES - 1) * i : 0;
+        size_t n = seek_to(f, at) == 0 ? fread(buf, 1, PACK_SAMPLE, f) : 0;
+        yes = bd_data_packs(buf, n);
+        if (size <= PACK_SAMPLE) break;
+    }
+    if (f) fclose(f);
+    free(buf);
+    return yes;
 }
 
 int bd_test_compress_flush_errno = 0;

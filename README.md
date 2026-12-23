@@ -540,8 +540,9 @@ it is plugged in. A plugged-in
 drive that is due for a check offers one, which you can turn down. Close
 BRODALF and nothing of it runs.
 
-By default a running job lets other programs come first, so the PC stays
-usable (**Settings > Let other programs come first while a job runs**).
+By default a running job lets other programs come first: it uses the
+processor when they do not need it, so the PC stays usable (**Settings > Let
+other programs come first while a job runs**).
 
 **Settings** opens one window with every setting of the open database, in
 four parts: **Copies** (how many copies of every file, each on a drive of
@@ -1020,8 +1021,8 @@ was on it already, so test a drive before you rely on it.
 the copies on it** (a drive's menu, or **Compress copies** on the Local
 backups tab) turns on Windows' own file compression for BRODALF's folder on
 the drive. The copies stay ordinary files that any Windows PC reads without
-BRODALF; they just take less room, and backups after that are compressed
-too. Documents often shrink to half or less; photos, videos, music and zip
+BRODALF; they just take less room, and backups after that compress the
+copies they write where that saves room. Documents often shrink to half or less; photos, videos, music and zip
 files barely shrink. It takes about as long as reading and writing every
 copy, and the same menu turns it off again. Encrypted drives are left out,
 since encrypted copies cannot be made smaller, and so are exFAT and FAT32
@@ -1092,7 +1093,9 @@ until the database is opened again). It is only offered, never started by
 itself. On the button, Windows
 asks for administrator permission, BRODALF copies just those files out of
 the snapshot, scans them, backs them up again where the backup was going,
-and deletes its copies; Windows deletes the snapshot. **View > Files that
+and deletes its copies; Windows deletes the snapshot. Windows takes one only
+of NTFS and ReFS disks of this PC: files in use on another (exFAT, FAT32, a
+network folder) are named, to be closed first, and the rest are read. **View > Files that
 were in use at the last scan** shows the list again and makes the same
 offer.
 
@@ -1231,6 +1234,10 @@ backed up as it is now is left alone. If they are
 right as they are, say so there (`catch-up --keep`). The same goes for a
 backup root you point at another folder.
 
+Working out what a restore needs can take a while with very many files. The
+window stays usable meanwhile and says what it does, with a **Cancel**;
+Ctrl+C stops it on the command line. Nothing is restored until it is done.
+
 When the disk you restore to is unplugged partway, the restore stops and
 says so; plug it in again and press **Continue the restore**.
 
@@ -1238,7 +1245,8 @@ A drive marked broken, one whose disk is failing and one that failed the
 drive test are read only for what no other drive has; the plan says so
 beside the drive.
 
-A restored file gets back its modified and created times and, on Windows,
+A restored file gets back its modified and created times (from September
+1677 to April 2262; an earlier or later one is held at that end) and, on Windows,
 its read-only, hidden and system marks (on Linux, its permissions), as the
 last scan found them; a folder the restore makes gets its marks too. Not kept are
 who owns a file and who may open it on Windows, and *alternate data
@@ -1644,15 +1652,15 @@ and 154. On Linux: back up 184 and 274, restore 176 and 261. Writing
 through to the disk is the limit there.
 
 On exFAT and FAT32, the usual formats of USB sticks, small files take
-longer than on NTFS with any program. 10,000 files of 500 bytes on
+longer than on NTFS with any program. 10,000 files of 8 KB on average on
 Windows, on virtual disks of one machine; `robocopy` leaves its files in
 the PC's memory, so the time to get them onto the disk is given with it:
 
 | 10,000 small files | `robocopy`, then a flush | BRODALF, back up | BRODALF, restore onto it |
 | --- | ---: | ---: | ---: |
-| NTFS | 6 s + 2 s | 20 s | 22 s |
-| exFAT | 61 s + 20 s | 114 s | 151 s |
-| FAT32 | 10 s + 86 s | 128 s | 107 s |
+| NTFS | 6 s + 2 s | 7 s | 8 s |
+| exFAT | 4 s + 2 s | 9 s | 10 s |
+| FAT32 | 10 s + 3 s | 12 s | 11 s |
 
 Where the time went, and what changed (see the
 [design notes](docs/DESIGN.md#speed)):
@@ -1683,6 +1691,25 @@ Where the time went, and what changed (see the
 
 Nothing about what is kept changed: the catalog, the layout on the drive
 and the copies are as before, and a drive backed up by 0.15.0 carries on.
+
+### Small files on Windows
+
+A job that lets other programs come first (the default) gives way to them
+for the processor. It no longer runs in Windows' background mode, where each
+read and write waits until the disk is idle: on a slow disk that was most of
+a backup's and a restore's time. And eight files are written at a time, not two.
+100,000 files of 8 KB on average, on GitHub's Windows runner:
+
+| 100,000 small files | Before | Now | `robocopy /MT:8`, then a flush |
+| --- | ---: | ---: | ---: |
+| Back up from D: to a virtual disk on C: | 135 s | 65 s | 55 s |
+| Restore from it to C: | 399 s | 133 s | 80 s, read from D: |
+| Back up from D: to D: | 39 s | 33 s | 28 s |
+| Restore from D: to D: | 42 s | 35 s | 28 s |
+
+`robocopy` copies each file under its own name at once; BRODALF writes it
+under another, has it on the disk, and then names it, so that no file under
+its own name is ever half there. That is the rest of the difference.
 
 ### Since 0.16.0
 

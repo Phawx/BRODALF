@@ -356,10 +356,26 @@ typedef struct {
 
 /* Make the file path new, never one already there, write data to it and set
  * its times (bd_set_times; mtime_ns BD_NO_TIME: leave them). keep: where
- * that saves work the file stays open, for bd_settle_new. 0, or why not (an
+ * that saves work (BD_NEW_KEEP) the file stays open, for bd_settle_new; in a
+ * folder set to compressed (bd_file_set_compressed), BD_NEW_WHOLE leaves its
+ * data as it is, and with BD_NEW_PACK too it is compressed once written.
+ * 0, or why not (an
  * errno value, EEXIST when something has the name): then nothing of it is
  * left there. */
 #define BD_NO_TIME INT64_MIN
+enum { BD_NEW_KEEP = 1, BD_NEW_WHOLE = 2, BD_NEW_PACK = 4 };
+/* Times are kept in nanoseconds since 1970, which reach from September 1677
+ * to April 2262: an earlier or later one is held at the end of that, not
+ * carried over to the other (a file dated 1601, Windows' zero, was given
+ * back dated 2185). Multiples of 100, as NTFS keeps them. */
+#define BD_TIME_FIRST (-9223372036854775800LL)
+#define BD_TIME_LAST 9223372036854775800LL
+static inline int64_t bd_time_ns(int64_t s, int64_t ns)
+{
+    if (s <= BD_TIME_FIRST / 1000000000LL) return BD_TIME_FIRST;
+    if (s >= BD_TIME_LAST / 1000000000LL) return BD_TIME_LAST;
+    return s * 1000000000LL + ns;
+}
 int bd_write_new(const char *path, const void *data, size_t n, int64_t mtime_ns, int64_t btime_ns, int keep, bd_new_file *f);
 /* Close it as it is. */
 void bd_new_file_close(bd_new_file *f);
@@ -533,6 +549,14 @@ int bd_volume_here(const char *path, char *out, size_t cap);
 int bd_fs_compressed(const char *path);
 int bd_fs_set_compressed(const char *path, int on);
 int64_t bd_fs_size_on_disk(const char *path);
+/* The open file f, just made in a folder set to compressed, has its data
+ * written as it is (on 0, while it is empty), or what is in it is made
+ * small now (on 1, all of it written; the caller flushes it). NTFS keeps
+ * 64 KB more of the drive for each 64 KB written into a file that is
+ * compressed as it is written, until the drive is unplugged: 1.6 GB of
+ * photos took 3.2 GB of a drive. Written whole and then compressed, or left
+ * as it is, a file takes what it takes. 0, or -1 when nothing changed. */
+int bd_file_set_compressed(FILE *f, int on);
 
 /* 1 if the file this thread opened last with bd_fopen could not be opened,
  * or not read (bd_note_read_error), because another program has it open and

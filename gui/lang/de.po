@@ -3383,9 +3383,6 @@ msgstr "eine Schattenkopie konnte nicht vorbereitet werden"
 msgid "could not ask programs to get ready"
 msgstr "die Programme konnten nicht gebeten werden, sich vorzubereiten"
 
-msgid "this drive could not have a shadow copy"
-msgstr "von diesem Laufwerk ist keine Schattenkopie möglich"
-
 msgid "Windows could not take the shadow copy"
 msgstr "Windows konnte die Schattenkopie nicht erstellen"
 
@@ -17041,3 +17038,38 @@ msgstr "Auch die Namen der Dateien und Ordner dort verbergen"
 
 msgid "Add it"
 msgstr "Hinzufügen"
+
+#, c-format
+msgid "Windows cannot take a snapshot of %ls"
+msgstr "Windows kann von %ls keine Momentaufnahme machen"
+
+msgid "Looking at what this restore needs..."
+msgstr "Es wird geprüft, was diese Wiederherstellung braucht ..."
+
+msgid ""
+"BRODALF works out which drives hold the files and what is already there. With very many files this can take a while. Nothing is restored yet."
+msgstr ""
+"BRODALF ermittelt, welche Laufwerke die Dateien enthalten und was schon vorhanden ist. Bei sehr vielen Dateien kann das dauern. Noch wird nichts wiederhergestellt."
+
+msgid ""
+"\n"
+"Windows cannot take a snapshot of the disk it is on. Close the program that has it open, then press Scan now, and Back up if you were backing up."
+msgid_plural ""
+"\n"
+"Windows cannot take a snapshot of the disk they are on. Close the program that has them open, then press Scan now, and Back up if you were backing up."
+msgstr[0] ""
+"\n"
+"Windows kann von dem Datenträger, auf dem sie liegt, keine Momentaufnahme machen. Schließen Sie das Programm, das sie geöffnet hat, und klicken Sie dann auf „Jetzt scannen“ und, falls Sie gerade gesichert haben, auf „Sichern“."
+msgstr[1] ""
+"\n"
+"Windows kann von dem Datenträger, auf dem sie liegen, keine Momentaufnahme machen. Schließen Sie das Programm, das sie geöffnet hat, und klicken Sie dann auf „Jetzt scannen“ und, falls Sie gerade gesichert haben, auf „Sichern“."
+
+#, c-format
+msgid ""
+"%ls (%ls). Windows cannot take a snapshot of the disk it is on: close the program that has it open, then scan again."
+msgid_plural ""
+"%ls (%ls in all). Windows cannot take a snapshot of the disk they are on: close the program that has them open, then scan again."
+msgstr[0] ""
+"%ls (%ls). Windows kann von dem Datenträger, auf dem sie liegt, keine Momentaufnahme machen: Schließen Sie das Programm, das sie geöffnet hat, und scannen Sie dann erneut."
+msgstr[1] ""
+"%ls (%ls insgesamt). Windows kann von dem Datenträger, auf dem sie liegen, keine Momentaufnahme machen: Schließen Sie das Programm, das sie geöffnet hat, und scannen Sie dann erneut."

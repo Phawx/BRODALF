@@ -1017,13 +1017,7 @@ static const wchar_t *file_filter(wchar_t *out, size_t n, int count, ...)
 
 static wchar_t *widen(const char *s)
 {
-    if (!s) s = "";
-    int n = MultiByteToWideChar(CP_UTF8, 0, s, -1, NULL, 0);
-    wchar_t *w = malloc(sizeof(wchar_t) * (size_t)(n > 0 ? n : 1));
-    if (!w) return NULL;
-    if (n > 0) MultiByteToWideChar(CP_UTF8, 0, s, -1, w, n);
-    else w[0] = 0;
-    return w;
+    return bd_wide(s);
 }
 
 /* A buffer for a question with a path in it: room for its own text, at
@@ -1042,13 +1036,7 @@ static wchar_t *question_buf(size_t *cap, const wchar_t *path)
 
 static char *narrow(const wchar_t *w)
 {
-    if (!w) w = L"";
-    int n = WideCharToMultiByte(CP_UTF8, 0, w, -1, NULL, 0, NULL, NULL);
-    char *s = malloc((size_t)(n > 0 ? n : 1));
-    if (!s) return NULL;
-    if (n > 0) WideCharToMultiByte(CP_UTF8, 0, w, -1, s, n, NULL, NULL);
-    else s[0] = 0;
-    return s;
+    return bd_utf8(w);
 }
 
 static char *xstrdup(const char *s)
@@ -4123,6 +4111,14 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     /* Always 2 or more files (critique 0.21.0, 30); before the line for one. */
     {"moved or renamed, copies kept: %n files from %p to %p", N_(L"Moved or renamed; their copies are kept: %ls files from %ls to %ls")},
     {"moved or renamed, copies kept: %p", N_(L"Moved or renamed; its copies are kept: %ls")},
+    {"a program is writing to it, so its new contents count as a change, not as damage: %p",
+     N_(L"A program is writing to it, so its new contents count as a change, not as damage: %ls"), 0},
+    {"stopped while moved files were matched with where they were: the next scan does that",
+     N_(L"Stopped while moved files were matched with where they were. The next scan does that."), 0},
+    {"moved files could not be matched with where they were, so they count as new and are copied again; please report this",
+     N_(L"Moved files could not be matched with where they were, so they count as new and are copied again. Please report this."), 0},
+    {"%p holds %n files, and the database could not take in all of them; nothing of this scan was kept. Please report this",
+     N_(L"%ls holds %ls files, and the database could not take in all of them. Nothing of this scan was kept. Please report this."), 0},
     {"a file is a folder now: %p; the file is kept as a deleted file, with its copies",
      N_(L"A file is a folder now: %ls. The file is kept as a deleted file, with its copies."), 0},
     /* Settings that follow a renamed or moved folder (0.23.0 full pass, U154, U202, U203). */
@@ -5152,8 +5148,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
 /* What went wrong on a drive (the %e of a line). */
 static const struct { const char *pat; const wchar_t *say; } g_core_errs[] = {
     {"cannot open folder", N_(L"the folder could not be opened")},
-    {"a name in this folder is not valid Unicode and cannot be read",
-     N_(L"a name in this folder is not valid Unicode, so it cannot be read")},
+    {"the disk mounted in this folder is not plugged in, or cannot be read",
+     N_(L"the disk mounted in this folder is not plugged in, or cannot be read")},
     /* Why the disk is most likely not the drive it is to be set up again as
      * (bd_media_setup_again_check). */
     {"the disk at %p says serial number %s, and \"%s\" was on a disk with serial number %s",
@@ -5181,10 +5177,6 @@ static const struct { const char *pat; const wchar_t *say; } g_core_errs[] = {
     {"cannot create the folder for %p", N_(L"could not create the folder for %ls")},
     {"cannot write %p", N_(L"could not write %ls")},
     {"cannot move %p to %p", N_(L"could not move %ls to %ls")},
-    {"the name \"%s\" in this folder is not valid Unicode, so it cannot be read",
-     N_(L"the name \"%ls\" in this folder is not valid Unicode, so it cannot be read. Rename it to back it up")},
-    {"these names in this folder are not valid Unicode, so they cannot be read: %s (%n in all)",
-     N_(L"these names in this folder are not valid Unicode, so they cannot be read: %ls (%ls in all). Rename them to back them up")},
     {"the folder could not be read to the end (error %n)", N_(L"the folder could not be read to the end (error %ls)")},    {"the disk is full", N_(L"the disk is full")},
     {"the disk is read-only", N_(L"the disk is read-only")},
     {"no permission to write there, or the disk is write-protected", N_(L"no permission to write there, or the disk is write-protected")},
@@ -11263,9 +11255,9 @@ static void show_detail(void)
     if (unseen > 0)
         kv_row(g_detail, KV_FACT, T(L"Not looked into"),
                TN(unseen, L"%lld folder: the last scan could not look into it, so what is new or changed there is not known, and not backed up. "
-                          L"Give BRODALF permission to open it, then scan again.",
+                          L"Give BRODALF permission to open it (or plug in the disk mounted there), then scan again.",
                   L"%lld folders: the last scan could not look into them, so what is new or changed there is not known, and not backed up. "
-                  L"Give BRODALF permission to open them, then scan again."),
+                  L"Give BRODALF permission to open them (or plug in the disks mounted there), then scan again."),
                (long long)unseen);
     if (root_stopped_ms(r->source_id)) {
         wchar_t since[128];
@@ -29219,9 +29211,9 @@ static void header_refresh(void)
                                     L"%lld folders could not be looked into at the last scan"),
                  (long long)f->us.folders);
         swprintf(g_verdict_sub, 600, L"%ls",
-                 TN(f->us.folders, L"What is new or changed in it is not known, so it is not backed up. Give BRODALF permission to open it, then scan again. "
+                 TN(f->us.folders, L"What is new or changed in it is not known, so it is not backed up. Give BRODALF permission to open it (or plug in the disk mounted there), then scan again. "
                                    L"Every other file has its copies.",
-                    L"What is new or changed in them is not known, so it is not backed up. Give BRODALF permission to open them, then scan again. "
+                    L"What is new or changed in them is not known, so it is not backed up. Give BRODALF permission to open them (or plug in the disks mounted there), then scan again. "
                     L"Every other file has its copies."));
         swprintf(btn, 200, L"%ls", T(L"Scan now"));
         g_next_kind = NEXT_SCAN;

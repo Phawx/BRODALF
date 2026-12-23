@@ -1600,6 +1600,7 @@ $ search 2020 --json
 
 $ search *.txt
 [exit 0]
+Docs/letter.txt/  [available]  Red
 Docs/letter.txt/inside.txt  [available]  Red
 Docs/short lived.txt  [available]  Blue; Red
 Docs/letter.txt  [deleted from source]  Blue; Red
@@ -1609,6 +1610,17 @@ Docs/very short lived.txt  [deleted from source]  (no copies)
 $ search *.txt --json
 [exit 0]
 [
+ {
+  "root": "Docs",
+  "path": "letter.txt",
+  "folder": true,
+  "bytes": 0,
+  "state": "available",
+  "drives": [
+   "Red"
+  ],
+  "drives_not_counting": []
+ },
  {
   "root": "Docs",
   "path": "letter.txt/inside.txt",
@@ -1753,9 +1765,8 @@ $ versions Docs no such file --json
 $ tree
 [exit 0]
 Docs  (<W>/Docs)  6 of 6 available
-     letter.txt/  [looks like another name here: its accents are separate characters]  (1 of 1 available)
+     letter.txt/  (1 of 1 available)
        inside.txt
- x   letter.txt  [looks like another name here: its accents are separate characters]  [deleted from source]
      scratch/  (0 of 0 available)
  -     a.bak  [left out by a skip rule: still in its folder, no longer backed up]
  -     b.bak  [left out by a skip rule: still in its folder, no longer backed up]
@@ -1765,6 +1776,7 @@ Docs  (<W>/Docs)  6 of 6 available
          2020.md
        notes.md  v2
  x   budget.csv  [deleted from source]
+ x   letter.txt  [deleted from source]
      plan now.md
      short lived.txt
  x   very short lived.txt  [deleted from source]
@@ -1807,14 +1819,6 @@ $ tree --json
       "versions": 1
      }
     ]
-   },
-   {
-    "name": "letter.txt",
-    "folder": false,
-    "state": "deleted from source",
-    "bytes": 180,
-    "version": 1,
-    "versions": 1
    },
    {
     "name": "scratch",
@@ -1890,6 +1894,14 @@ $ tree --json
     "folder": false,
     "state": "deleted from source",
     "bytes": 300,
+    "version": 1,
+    "versions": 1
+   },
+   {
+    "name": "letter.txt",
+    "folder": false,
+    "state": "deleted from source",
+    "bytes": 180,
     "version": 1,
     "versions": 1
    },

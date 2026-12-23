@@ -92,12 +92,6 @@ static bd_node_state unlisted_state(bd_node_state st, int64_t total)
 #define NAMED_DRIVE \
     "(NOT EXISTS(SELECT 1 FROM temp.drive_now dn WHERE dn.media_id=m.id AND dn.gone) OR EXISTS(SELECT 1 FROM temp.connected rk WHERE rk.media_id=m.id))"
 
-/* SQL: node n is a deleted file whose name a folder has now: the files in
- * that folder are under the same node (U03). */
-#define FOLDER_NOW(n)                                                                                       \
-    "(" n ".is_dir=0 AND " n ".deleted<>0 AND EXISTS(SELECT 1 FROM nodes ic WHERE ic.source_id=" n ".source_id" \
-    " AND ic.parent_id=" n ".id AND ic.deleted=0))"
-
 /* Names, ", " between them, built up one at a time. */
 typedef struct { char *p; size_t len, cap; } name_list;
 
@@ -276,13 +270,12 @@ static bd_status tree_open(bd_catalog *cat, int64_t source_id, int whole, bd_tre
                            "SELECT n.id, n.is_dir, n.name, n.rel_path, n.size, n.deleted, n.mtime_ns, n.left_out, n.current_version_id,"
                            " COALESCE(t.efs,0), CASE WHEN t.data_bytes IS NOT NULL AND t.size=n.size AND t.size-t.data_bytes>=" BD_HOLES_MIN_SQL
                            "  THEN t.data_bytes ELSE -1 END,"
-                           " " FOLDER_NOW("n") ","
-                           " (n.is_dir OR n.deleted<>0) AND EXISTS(SELECT 1 FROM unread_folders f WHERE f.source_id=n.source_id"
+                           " n.is_dir AND EXISTS(SELECT 1 FROM unread_folders f WHERE f.source_id=n.source_id"
                            "   AND f.rel_path=n.rel_path),"
-                           " CASE WHEN ?3 AND (n.is_dir OR " FOLDER_NOW("n") ") THEN (SELECT COUNT(*) FROM nodes d WHERE d.source_id=n.source_id"
-                           "   AND d.parent_id=n.id AND (d.is_dir=1 OR " FOLDER_NOW("d") ")) ELSE 0 END"
+                           " CASE WHEN ?3 AND n.is_dir THEN (SELECT COUNT(*) FROM nodes d WHERE d.source_id=n.source_id"
+                           "   AND d.parent_id=n.id AND d.is_dir=1) ELSE 0 END"
                            " FROM nodes n LEFT JOIN file_traits t ON t.node_id=n.id WHERE n.source_id=?1 AND n.parent_id IS ?2"
-                           " ORDER BY n.is_dir OR " FOLDER_NOW("n") " DESC, n.name COLLATE NOCASE",
+                           " ORDER BY n.is_dir DESC, n.name COLLATE NOCASE",
                            -1, &t->q, NULL) != SQLITE_OK) {
         bd_status s = bd_fail_db(cat, "list folder");
         bd_tree_close(t);
@@ -406,48 +399,43 @@ static bd_status tree_children(bd_tree *t, int64_t parent_node_id, bd_tree_list 
         f.size = sqlite3_column_int64(q, 4);
         f.current = sqlite3_column_int64(q, 8);
         if (!is_dir && bd_pass_one(t->walk, &f) != 0) { s = bd_fail_db(t->cat, "list folder"); break; }
-        /* A deleted file whose name a folder took is two entries: the folder
-         * as it is now, and the file (critique 0.26.0, 58). */
-        for (int as_folder = !is_dir && sqlite3_column_int(q, 11); as_folder >= 0; as_folder--) {
-            if (out->n == cap) {
-                size_t c = cap ? cap * 2 : 32;
-                bd_node_info *p = realloc(out->v, c * sizeof(*p));
-                if (!p) { s = bd_fail(t->cat, BD_ERR_NOMEM, "out of memory"); break; }
-                out->v = p;
-                cap = c;
-            }
-            bd_node_info *n = &out->v[out->n++];
-            memset(n, 0, sizeof(*n));
-            n->node_id = f.node_id;
-            n->source_id = t->source_id;
-            n->is_dir = is_dir || as_folder;
-            n->name = bd_strdup((const char *)sqlite3_column_text(q, 2));
-            n->rel_path = bd_strdup((const char *)sqlite3_column_text(q, 3));
-            n->size = as_folder ? 0 : f.size;
-            n->version_no = f.version_no;
-            n->version_count = f.n_versions;
-            n->efs = sqlite3_column_int(q, 9);
-            n->data_bytes = sqlite3_column_int64(q, 10);
-            n->mtime_ns = n->is_dir || !f.version_mtime_ns ? sqlite3_column_int64(q, 6) : f.version_mtime_ns;
-            int gone = deleted && !as_folder;
-            if (n->is_dir) {
-                /* The sums come after the rows, once, when there is a folder. */
-                folders = 1;
-                n->state = gone ? BD_STATE_DELETED : BD_STATE_NO_COPY;
-                n->subfolders = sqlite3_column_int64(q, 13);
-                n->unread = !gone && sqlite3_column_int(q, 12) ? BD_UNREAD_FAILED : 0;
-                continue;
-            }
-            n->online_only = f.online;
-            n->left_out = gone && sqlite3_column_int(q, 7);
-            n->unread = gone ? 0 : f.online ? 4 : f.unread ? (bd_unread_why)f.unread_why : f.current ? 0 : 1;
-            n->state = file_state(gone, f.cur_available, f.restore_available, f.bad_connected, f.any_copy, f.place_only);
-            if (n->state == BD_STATE_OFFLINE) n->offline_media_label = drive_for_file(t->walk, &f);
-            n->copies_on = drives_of(t->walk, &f, 0);
-            n->copies_on_plugged = drives_of(t->walk, &f, 1);
-            /* Also when an older version is all a plugged-in drive holds (U73). */
-            n->older_on = !n->copies_on || !n->copies_on[0] || n->state == BD_STATE_AVAILABLE_OLDER ? drives_of(t->walk, &f, 2) : bd_strdup("");
+        if (out->n == cap) {
+            size_t c = cap ? cap * 2 : 32;
+            bd_node_info *p = realloc(out->v, c * sizeof(*p));
+            if (!p) { s = bd_fail(t->cat, BD_ERR_NOMEM, "out of memory"); break; }
+            out->v = p;
+            cap = c;
         }
+        bd_node_info *n = &out->v[out->n++];
+        memset(n, 0, sizeof(*n));
+        n->node_id = f.node_id;
+        n->source_id = t->source_id;
+        n->is_dir = is_dir;
+        n->name = bd_strdup((const char *)sqlite3_column_text(q, 2));
+        n->rel_path = bd_strdup((const char *)sqlite3_column_text(q, 3));
+        n->size = f.size;
+        n->version_no = f.version_no;
+        n->version_count = f.n_versions;
+        n->efs = sqlite3_column_int(q, 9);
+        n->data_bytes = sqlite3_column_int64(q, 10);
+        n->mtime_ns = is_dir || !f.version_mtime_ns ? sqlite3_column_int64(q, 6) : f.version_mtime_ns;
+        if (is_dir) {
+            /* The sums come after the rows, once, when there is a folder. */
+            folders = 1;
+            n->state = deleted ? BD_STATE_DELETED : BD_STATE_NO_COPY;
+            n->subfolders = sqlite3_column_int64(q, 12);
+            n->unread = !deleted && sqlite3_column_int(q, 11) ? BD_UNREAD_FAILED : 0;
+            continue;
+        }
+        n->online_only = f.online;
+        n->left_out = deleted && sqlite3_column_int(q, 7);
+        n->unread = deleted ? 0 : f.online ? 4 : f.unread ? (bd_unread_why)f.unread_why : f.current ? 0 : 1;
+        n->state = file_state(deleted, f.cur_available, f.restore_available, f.bad_connected, f.any_copy, f.place_only);
+        if (n->state == BD_STATE_OFFLINE) n->offline_media_label = drive_for_file(t->walk, &f);
+        n->copies_on = drives_of(t->walk, &f, 0);
+        n->copies_on_plugged = drives_of(t->walk, &f, 1);
+        /* Also when an older version is all a plugged-in drive holds (U73). */
+        n->older_on = !n->copies_on || !n->copies_on[0] || n->state == BD_STATE_AVAILABLE_OLDER ? drives_of(t->walk, &f, 2) : bd_strdup("");
     }
     if (sqlite3_reset(q) != SQLITE_OK && s == BD_OK) s = bd_fail_db(t->cat, "list folder");
     if (s != BD_OK || !folders) return s;
@@ -498,6 +486,24 @@ bd_status bd_list_children(bd_catalog *cat, int64_t source_id, int64_t parent_no
     return s;
 }
 
+/* One more that fits rel, in found: 1 when it is another name than out,
+ * so that none is meant for sure. A file and a folder of one name (one of
+ * them deleted) are one name; the file, which comes first, is meant, as
+ * the one with versions. */
+static int fits_too(sqlite3_stmt *q, int *found, char **out, int64_t *node_id)
+{
+    const char *rel = (const char *)sqlite3_column_text(q, 1);
+    if (*found && *out && rel && strcmp(*out, rel) == 0) return 0;
+    if ((*found)++) {
+        free(*out);
+        *out = NULL;
+        return 1;
+    }
+    *node_id = sqlite3_column_int64(q, 0);
+    *out = bd_strdup(rel);
+    return 0;
+}
+
 /* rel as the catalog spells it: the same, or, where names ignore case, in
  * other letter case, or in another Unicode form (U218); the one file or
  * folder that fits. NULL if none or more than one does. */
@@ -506,7 +512,7 @@ static char *spelled(bd_catalog *cat, int64_t source_id, const char *rel, int64_
     sqlite3_stmt *q;
     char *out = NULL;
     int found = 0;
-    if (sqlite3_prepare_v2(cat->db, "SELECT id, rel_path FROM nodes WHERE source_id=? AND rel_path=?", -1, &q, NULL) != SQLITE_OK)
+    if (sqlite3_prepare_v2(cat->db, "SELECT id, rel_path FROM nodes WHERE source_id=? AND rel_path=? ORDER BY is_dir LIMIT 1", -1, &q, NULL) != SQLITE_OK)
         return NULL;
     sqlite3_bind_int64(q, 1, source_id);
     sqlite3_bind_text(q, 2, rel, -1, SQLITE_STATIC);
@@ -517,15 +523,12 @@ static char *spelled(bd_catalog *cat, int64_t source_id, const char *rel, int64_
     sqlite3_finalize(q);
     if (out) return out;
     char *key = bd_path_key(rel);
-    if (key && sqlite3_prepare_v2(cat->db, "SELECT id, rel_path FROM nodes WHERE source_id=? AND rel_fold=? LIMIT 2", -1, &q,
+    if (key && sqlite3_prepare_v2(cat->db, "SELECT id, rel_path FROM nodes WHERE source_id=? AND rel_fold=? ORDER BY is_dir", -1, &q,
                                   NULL) == SQLITE_OK) {
         sqlite3_bind_int64(q, 1, source_id);
         sqlite3_bind_text(q, 2, key, -1, SQLITE_STATIC);
-        while (sqlite3_step(q) == SQLITE_ROW) {
-            if (found++) { free(out); out = NULL; break; }
-            *node_id = sqlite3_column_int64(q, 0);
-            out = bd_strdup((const char *)sqlite3_column_text(q, 1));
-        }
+        while (sqlite3_step(q) == SQLITE_ROW)
+            if (fits_too(q, &found, &out, node_id)) break;
         sqlite3_finalize(q);
     }
     free(key);
@@ -537,7 +540,7 @@ static char *spelled(bd_catalog *cat, int64_t source_id, const char *rel, int64_
     char *want = high ? bd_nfd(rel) : NULL;
     char *want_key = want ? bd_path_key(want) : NULL;
     if (want && sqlite3_prepare_v2(cat->db, "SELECT id, rel_path FROM nodes WHERE source_id=?"
-                                            " AND length(rel_path)<>length(CAST(rel_path AS BLOB))", -1, &q, NULL) == SQLITE_OK) {
+                                            " AND length(rel_path)<>length(CAST(rel_path AS BLOB)) ORDER BY is_dir", -1, &q, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(q, 1, source_id);
         while (sqlite3_step(q) == SQLITE_ROW) {
             char *have = bd_nfd((const char *)sqlite3_column_text(q, 1));
@@ -545,10 +548,7 @@ static char *spelled(bd_catalog *cat, int64_t source_id, const char *rel, int64_
             int same = have && (want_key ? have_key && strcmp(have_key, want_key) == 0 : strcmp(have, want) == 0);
             free(have);
             free(have_key);
-            if (!same) continue;
-            if (found++) { free(out); out = NULL; break; }
-            *node_id = sqlite3_column_int64(q, 0);
-            out = bd_strdup((const char *)sqlite3_column_text(q, 1));
+            if (same && fits_too(q, &found, &out, node_id)) break;
         }
         sqlite3_finalize(q);
     }
@@ -558,8 +558,9 @@ static char *spelled(bd_catalog *cat, int64_t source_id, const char *rel, int64_
 }
 
 /* The path with the \n, \t, \r and \xNN the command line prints for a
- * control character in a name read back as that character, or NULL when it
- * holds none (what was left of critique 0.25.0, 46). */
+ * control character in a name, and the \uD83D it prints for half an emoji,
+ * read back as that character, or NULL when it holds none (what was left of
+ * critique 0.25.0, 46). */
 static char *shown_back(const char *shown)
 {
     char *out = bd_strdup(shown ? shown : "");
@@ -575,6 +576,15 @@ static char *shown_back(const char *shown)
                 v > 0 && (v < 0x20 || v == 0x7f)) {
                 c = (int)v;
                 skip = 3;
+            }
+            if (p[1] == 'u' && toupper((unsigned char)p[2]) == 'D' && isxdigit((unsigned char)p[3]) && isxdigit((unsigned char)p[4]) &&
+                isxdigit((unsigned char)p[5]) && sscanf(p + 2, "%4x", &v) == 1 && v >= 0xD800) {
+                out[o++] = (char)0xED;
+                out[o++] = (char)(0x80 | ((v >> 6) & 0x3F));
+                out[o++] = (char)(0x80 | (v & 0x3F));
+                p += 5;
+                found = 1;
+                continue;
             }
         }
         out[o++] = c >= 0 ? (char)c : *p;
@@ -670,7 +680,7 @@ bd_status bd_find_node(bd_catalog *cat, int64_t source_id, const char *rel_path,
 
     sqlite3_stmt *q;
     bd_status s = BD_OK;
-    if (sqlite3_prepare_v2(cat->db, "SELECT id FROM nodes WHERE source_id=? AND rel_path=?", -1, &q, NULL) != SQLITE_OK) {
+    if (sqlite3_prepare_v2(cat->db, "SELECT id FROM nodes WHERE source_id=? AND rel_path=? ORDER BY is_dir LIMIT 1", -1, &q, NULL) != SQLITE_OK) {
         free(rel);
         return bd_fail_db(cat, "find file");
     }
@@ -1823,26 +1833,6 @@ bd_status bd_deleted_forget(bd_catalog *cat, int64_t node_id, int64_t *forgotten
         sqlite3_bind_int64(q, 1, node_id);
         if (sqlite3_step(q) == SQLITE_ROW) n = sqlite3_column_int64(q, 0);
         sqlite3_finalize(q);
-    }
-    /* A file that is a folder now (U03) holds the folder's files: only the
-     * file is forgotten, with its versions, and its row is the folder's. */
-    static const char *const keep_folder[] = {
-        "DELETE FROM versions WHERE node_id IN (SELECT n.id FROM nodes n WHERE n.deleted<>0 AND n.is_dir=0 AND (?1=0 OR n.id=?1)"
-        " AND EXISTS(SELECT 1 FROM nodes c WHERE c.parent_id=n.id AND c.deleted=0))",
-        "UPDATE nodes SET is_dir=1, deleted=0, deleted_ack=0, current_version_id=NULL, size=0, mtime_ns=0"
-        " WHERE deleted<>0 AND is_dir=0 AND (?1=0 OR id=?1) AND EXISTS(SELECT 1 FROM nodes c WHERE c.parent_id=nodes.id AND c.deleted=0)",
-    };
-    for (size_t k = 0; k < sizeof(keep_folder) / sizeof(keep_folder[0]); k++) {
-        int krc = SQLITE_ERROR;
-        if (sqlite3_prepare_v2(cat->db, keep_folder[k], -1, &q, NULL) == SQLITE_OK) {
-            sqlite3_bind_int64(q, 1, node_id);
-            krc = sqlite3_step(q);
-            sqlite3_finalize(q);
-        }
-        if (krc != SQLITE_DONE) {
-            sqlite3_exec(cat->db, "ROLLBACK", NULL, NULL, NULL);
-            return bd_fail_db(cat, "forget deleted files");
-        }
     }
     if (sqlite3_prepare_v2(cat->db, "DELETE FROM nodes WHERE deleted<>0 AND (?1=0 OR id=?1)", -1, &q, NULL) != SQLITE_OK) {
         sqlite3_exec(cat->db, "ROLLBACK", NULL, NULL, NULL);

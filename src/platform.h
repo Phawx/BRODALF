@@ -314,9 +314,15 @@ void bd_catalog_lock_release(void *handle, const char *lock_path);
  * with '/'. Return BD_WALK_SKIP for a folder to leave out what is inside it,
  * any other non-zero value to stop the walk. Entries that cannot be read
  * are reported through err_cb and skipped; so is a folder that cannot be
- * opened or read to the end, or that holds a name that cannot be turned
- * into UTF-8 (Windows), with the folder's path (on Windows its search
- * pattern, the path with a backslash and a star added). */
+ * opened or read to the end, with the folder's path. An entry gone again
+ * before it was looked at is left out without a word.
+ * Links are handed over and never followed. A folder a volume is mounted
+ * in is a folder, on Windows too (bd_stat says the same), except where the
+ * walk is in that volume already: that one is handed over as a link.
+ * On Windows a file's size and times are the file's own, not those the
+ * folder keeps of it, which NTFS and ReFS bring up to date only when a
+ * program closes the file (and through one of its names only, for a file
+ * with several). */
 #define BD_WALK_SKIP 2
 typedef int (*bd_walk_cb)(void *ctx, const char *rel_path, const bd_stat_t *st);
 typedef void (*bd_walk_err_cb)(void *ctx, const char *path, const char *message);
@@ -407,11 +413,21 @@ int bd_fs_compressed(const char *path);
 int bd_fs_set_compressed(const char *path, int on);
 int64_t bd_fs_size_on_disk(const char *path);
 
-/* 1 if the last bd_fopen on this thread failed because another program has
- * the file open and does not let others read it (Windows sharing or lock
+/* 1 if the file this thread opened last with bd_fopen could not be opened,
+ * or not read (bd_note_read_error), because another program has it open and
+ * does not let others read it, or part of it (Windows: a sharing or lock
  * violation). Files are opened for reading with every sharing mode, so only
  * files locked against reading fail. */
 int bd_open_was_in_use(void);
+/* To be called as soon as a read of a file from bd_fopen fails, on the
+ * thread that opened and read it: a program that locks a part of a file (a
+ * mail store, a database) lets it be opened, and reading that part fails. */
+void bd_note_read_error(void);
+/* 1 if another program has the file at path open to write to it (so what it
+ * holds may be new though its dates are not: a file written through memory
+ * gets its date when it is closed), 0 if none has, -1 if the system does not
+ * say (POSIX: Linux tells it to the file's owner). */
+int bd_open_to_write_elsewhere(const char *path);
 
 /* Threads, for the few places that overlap work (a big copy, hashing during
  * a scan). Objects are heap-allocated; the functions returning pointers give

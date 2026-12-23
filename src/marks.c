@@ -107,7 +107,9 @@ static bd_status mark_list(bd_catalog *cat, const char *table, bd_mark_fn fn, vo
              "   WHERE n.source_id=k.source_id AND" LIVE_FILES
              "   AND (k.rel_path='' OR n.rel_path=k.rel_path OR substr(n.rel_path,1,length(k.rel_path)+1)=k.rel_path||'/'))"
              " FROM %s k JOIN sources s ON s.id=k.source_id"
-             " LEFT JOIN nodes m ON m.source_id=k.source_id AND m.rel_path=k.rel_path"
+             /* A file and a folder of that name: the one that is there. */
+             " LEFT JOIN nodes m ON m.id=(SELECT f.id FROM nodes f WHERE f.source_id=k.source_id AND f.rel_path=k.rel_path"
+             "  ORDER BY f.deleted, f.is_dir LIMIT 1)"
              " ORDER BY s.name COLLATE NOCASE, k.rel_path COLLATE NOCASE",
              table);
     sqlite3_stmt *q;

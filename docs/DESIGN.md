@@ -139,6 +139,15 @@ file new to the catalog whose hash and size match exactly one file that went
 missing, and no other new file, is that file moved or renamed: the new node
 takes the old one's versions, and with them its copies wherever they are on
 the drives, `nodes.moved_from` records the old path, and the old node goes.
+A file and a folder have a node each, also of one path, so a file that is
+moved into a folder of its own name takes nothing of that folder with it.
+Files with the same contents as others are matched by the folder that moved
+with them; those are found by contents and the end of the path in one index
+(`temp.mv_new`), so the time grows with the files, not with their square.
+After matching, as many files must be in the catalog as before, and after
+each root's walk as many as the walk met; else it is undone and said. Ctrl+C
+stops the matching too: the scan's files stay as new and deleted, and the
+next scan matches them (`moves_left`).
 Nothing on a drive is moved (answer 74): the copy keeps its old path on the
 drive and the catalog records it, so nothing is copied again. Pairs that are
 not unique are left as a delete plus a new file.
@@ -199,11 +208,39 @@ restores it, or says the files were deleted (`bd_source_accept_gone`). An
 empty folder made under the same name and a folder of other files with the
 same path are both held; a folder whose files were all edited is not.
 
+## What a folder's listing says
+
+A folder keeps a size and times of each file in it, and NTFS, ReFS, FAT and
+exFAT bring those up to date only when a program closes or flushes the file
+(on NTFS and ReFS, for a file with several names, only under the name it was
+written through). A log or a virtual disk that stays open would look
+unchanged for as long. So on those `bd_walk` asks each file of a listing for
+its own (`own_batch`, `src/platform_win32.c`): on NTFS and ReFS with
+`NtQueryInformationByName`, elsewhere with `NtQueryFullAttributesFile`, by a
+few threads in a big folder. No file is opened. 50,000 files cost 0.2 to 0.4
+seconds of a rescan of about a second. A share of a Windows PC is asked too,
+by more threads, but each file is a question over the network (some 6 seconds
+for 50,000, where the listing takes 1); a NAS makes its listings from the
+files, and is taken at its word. A file written through memory gets its date
+only when the program closes or flushes it: until then only a bit-rot scan
+sees the change.
+
+A name on Windows may hold half an emoji (a UTF-16 surrogate alone). It is
+kept as the three bytes UTF-8's scheme gives that half, so it goes to the
+drives and back like any other name (`bd_wide`, `bd_utf8`); the command line
+prints and reads it as `\uD83D`.
+
 ## Links and reparse points
 
 The scan never follows links. On Windows only a reparse point that stands
 in for another path (a symbolic link or a junction, the "name surrogate"
-tags) is a link; every other reparse point is an ordinary file or folder
+tags) is a link. A folder a volume is mounted in has a junction's tag, but
+its data name a volume and not a folder (`mounted_volume`): it is a folder,
+walked, and good as a backup root or a drive, as on Linux. A walk that is in
+that volume already does not go in again and hands it over as a link, or a
+disk mounted inside itself would never end. With its disk not plugged in,
+`bd_stat` cannot look at it, and what the catalog knows in it stays. Every
+other reparse point is an ordinary file or folder
 with extra plumbing behind it, above all OneDrive and Dropbox placeholders,
 which carry the attribute even when fully downloaded. `bd_walk` reads the
 tag from `WIN32_FIND_DATA.dwReserved0`; `bd_stat` asks `FindFirstFile` for
@@ -287,7 +324,8 @@ relative one inside a root is warned about too. Restoring as of a date was taken
 ## Files in use
 
 Opening a file for reading shares read, write and delete. A sharing or lock
-violation is reported through `bd_open_was_in_use()`, the scan or backup
+violation is reported through `bd_open_was_in_use()`, also when the file opens and
+only a part of it is locked (`bd_note_read_error`), the scan or backup
 records the path in the temp table `in_use` and leaves the catalog as it
 was; `bd_list_in_use` lists them and the GUI says to close the program that
 holds them and scan again. That table goes with the session, so what a scan
@@ -1469,8 +1507,13 @@ copies stay on the drives). A file that comes back clears its mark.
 
 A bit-rot scan (`bd_scan_ex` with `bitrot`) also reads files whose size and
 time did not change. One whose hash changed anyway is not taken as a new
-version; it is listed in `temp.damaged` (`bd_list_damaged`) for the user to
+version; it is listed in `damaged_files` (`bd_list_damaged`) for the user to
 restore from a drive or accept as changed on purpose (`bd_damaged_accept`).
+Unless a program is changing it: its size or times moved since the walk, or a
+program has it open to write (`bd_open_to_write_elsewhere`); then it is a
+changed file like any other. Where no change time is known (FAT, exFAT) every
+scan reads the listed files again, as putting the right contents back with
+the old date leaves no other sign.
 Those it could not read are in `temp.bitrot_unread` (`bd_list_bitrot_unread`).
 A backup that reads other contents than the catalog has from a file whose
 size and dates are still those of the last scan does not call it in use by a

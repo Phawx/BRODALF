@@ -667,6 +667,32 @@ msgstr "Verschoben oder umbenannt; die Kopien bleiben erhalten: %ls"
 #: gui/main.c:4127
 #, c-format
 msgid ""
+"A program is writing to it, so its new contents count as a change, not as damage: %ls"
+msgstr ""
+"Ein Programm schreibt gerade darin, daher gilt der neue Inhalt als Änderung, nicht als Schaden: %ls"
+
+#: gui/main.c:4127
+msgid ""
+"Stopped while moved files were matched with where they were. The next scan does that."
+msgstr ""
+"Abgebrochen, während verschobene Dateien ihrem früheren Ort zugeordnet wurden. Der nächste Scan holt das nach."
+
+#: gui/main.c:4127
+msgid ""
+"Moved files could not be matched with where they were, so they count as new and are copied again. Please report this."
+msgstr ""
+"Verschobene Dateien konnten ihrem früheren Ort nicht zugeordnet werden. Sie gelten als neu und werden noch einmal kopiert. Bitte melden Sie das."
+
+#: gui/main.c:4127
+#, c-format
+msgid ""
+"%ls holds %ls files, and the database could not take in all of them. Nothing of this scan was kept. Please report this."
+msgstr ""
+"%ls enthält %ls Dateien, und die Datenbank konnte nicht alle aufnehmen. Von diesem Scan wurde nichts behalten. Bitte melden Sie das."
+
+#: gui/main.c:4127
+#, c-format
+msgid ""
 "A file is a folder now: %ls. The file is kept as a deleted file, with its copies."
 msgstr ""
 "Aus einer Datei ist jetzt ein Ordner geworden: %ls. Die Datei bleibt als gelöschte Datei erhalten, mit ihren Kopien."
@@ -3520,10 +3546,9 @@ msgstr ""
 msgid "the folder could not be opened"
 msgstr "der Ordner konnte nicht geöffnet werden"
 
-#: gui/main.c:5156
-msgid "a name in this folder is not valid Unicode, so it cannot be read"
-msgstr ""
-"ein Name in diesem Ordner ist kein gültiges Unicode, daher kann er nicht gelesen werden"
+#: gui/main.c:5154
+msgid "the disk mounted in this folder is not plugged in, or cannot be read"
+msgstr "der in diesem Ordner eingebundene Datenträger ist nicht angeschlossen oder nicht lesbar"
 
 #: gui/main.c:5160
 #, c-format
@@ -3613,20 +3638,6 @@ msgstr "%ls konnte nicht geschrieben werden"
 #, c-format
 msgid "could not move %ls to %ls"
 msgstr "%ls konnte nicht nach %ls verschoben werden"
-
-#: gui/main.c:5185
-#, c-format
-msgid ""
-"the name \"%ls\" in this folder is not valid Unicode, so it cannot be read. Rename it to back it up"
-msgstr ""
-"der Name „%ls“ in diesem Ordner ist kein gültiges Unicode und kann daher nicht gelesen werden. Benennen Sie ihn um, um ihn zu sichern"
-
-#: gui/main.c:5187
-#, c-format
-msgid ""
-"these names in this folder are not valid Unicode, so they cannot be read: %ls (%ls in all). Rename them to back them up"
-msgstr ""
-"diese Namen in diesem Ordner sind kein gültiges Unicode und können daher nicht gelesen werden: %ls (insgesamt %ls). Benennen Sie sie um, um sie zu sichern"
 
 #: gui/main.c:5188
 #, c-format
@@ -6515,13 +6526,13 @@ msgstr "Nicht angesehen"
 #: gui/main.c:11265
 #, c-format
 msgid ""
-"%lld folder: the last scan could not look into it, so what is new or changed there is not known, and not backed up. Give BRODALF permission to open it, then scan again."
+"%lld folder: the last scan could not look into it, so what is new or changed there is not known, and not backed up. Give BRODALF permission to open it (or plug in the disk mounted there), then scan again."
 msgid_plural ""
-"%lld folders: the last scan could not look into them, so what is new or changed there is not known, and not backed up. Give BRODALF permission to open them, then scan again."
+"%lld folders: the last scan could not look into them, so what is new or changed there is not known, and not backed up. Give BRODALF permission to open them (or plug in the disks mounted there), then scan again."
 msgstr[0] ""
-"%lld Ordner: Der letzte Scan konnte nicht hineinsehen, daher ist nicht bekannt, was dort neu oder geändert ist, und es ist nicht gesichert. Geben Sie BRODALF die Berechtigung, ihn zu öffnen, und scannen Sie dann erneut."
+"%lld Ordner: Der letzte Scan konnte nicht hineinsehen, daher ist nicht bekannt, was dort neu oder geändert ist, und es ist nicht gesichert. Geben Sie BRODALF die Berechtigung, ihn zu öffnen (oder schließen Sie den dort eingebundenen Datenträger an), und scannen Sie dann erneut."
 msgstr[1] ""
-"%lld Ordner: Der letzte Scan konnte nicht hineinsehen, daher ist nicht bekannt, was dort neu oder geändert ist, und es ist nicht gesichert. Geben Sie BRODALF die Berechtigung, sie zu öffnen, und scannen Sie dann erneut."
+"%lld Ordner: Der letzte Scan konnte nicht hineinsehen, daher ist nicht bekannt, was dort neu oder geändert ist, und es ist nicht gesichert. Geben Sie BRODALF die Berechtigung, sie zu öffnen (oder schließen Sie die dort eingebundenen Datenträger an), und scannen Sie dann erneut."
 
 #: gui/main.c:11273
 msgid "Stopped on"
@@ -16658,13 +16669,13 @@ msgstr[1] ""
 
 #: gui/main.c:29222
 msgid ""
-"What is new or changed in it is not known, so it is not backed up. Give BRODALF permission to open it, then scan again. Every other file has its copies."
+"What is new or changed in it is not known, so it is not backed up. Give BRODALF permission to open it (or plug in the disk mounted there), then scan again. Every other file has its copies."
 msgid_plural ""
-"What is new or changed in them is not known, so it is not backed up. Give BRODALF permission to open them, then scan again. Every other file has its copies."
+"What is new or changed in them is not known, so it is not backed up. Give BRODALF permission to open them (or plug in the disks mounted there), then scan again. Every other file has its copies."
 msgstr[0] ""
-"Was darin neu oder geändert ist, ist nicht bekannt und wird daher nicht gesichert. Erteilen Sie BRODALF die Berechtigung, ihn zu öffnen, und scannen Sie dann erneut. Jede andere Datei hat ihre Kopien."
+"Was darin neu oder geändert ist, ist nicht bekannt und wird daher nicht gesichert. Erteilen Sie BRODALF die Berechtigung, ihn zu öffnen (oder schließen Sie den dort eingebundenen Datenträger an), und scannen Sie dann erneut. Jede andere Datei hat ihre Kopien."
 msgstr[1] ""
-"Was darin neu oder geändert ist, ist nicht bekannt und wird daher nicht gesichert. Erteilen Sie BRODALF die Berechtigung, sie zu öffnen, und scannen Sie dann erneut. Jede andere Datei hat ihre Kopien."
+"Was darin neu oder geändert ist, ist nicht bekannt und wird daher nicht gesichert. Erteilen Sie BRODALF die Berechtigung, sie zu öffnen (oder schließen Sie die dort eingebundenen Datenträger an), und scannen Sie dann erneut. Jede andere Datei hat ihre Kopien."
 
 #: gui/main.c:29237
 msgid ""

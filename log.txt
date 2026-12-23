@@ -1,0 +1,22 @@
+
+==== power cuts
+-- exfat drive-setup exit 0 132 s
+exFAT probe: a flush of the top folder wrote a new file's data and both new entries, 3 times of 3: whole
+exFAT: a flush of the top folder is taken to do: whole
+drive-setup-exfat: 26 states to check, 4 at a time
+drive-setup       exfat   148 changes,    7 cut points,    49 states,    26 different checked, 0 failed, 130 s
+
+Power cuts and crashes on exfat (a flush of the top folder taken as whole):
+drive-setup       exfat   148 changes,    7 cut points,    49 states,    26 different checked, 0 failed, 130 s
+all passed in 130 s
+
+-- exfat next-backup exit 0 160 s
+exFAT probe: a flush of the top folder wrote a new file's data and both new entries, 3 times of 3: whole
+exFAT: a flush of the top folder is taken to do: whole
+next-backup-exfat: 27 states to check, 4 at a time
+next-backup       exfat   272 changes,    7 cut points,    49 states,    27 different checked, 0 failed, 158 s
+
+Power cuts and crashes on exfat (a flush of the top folder taken as whole):
+next-backup       exfat   272 changes,    7 cut points,    49 states,    27 different checked, 0 failed, 158 s
+all passed in 159 s
+

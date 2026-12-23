@@ -1,0 +1,125 @@
+===== download
+SHA .zip 192fd595cf4c615e633fdac470c01d60c904ec46c50d40559b6d35904d6b5a74 4349766
+SHA -setup.exe e5869b32549be26dd39f11fb8316f22010801df29366dee6cefa4e772226f433 2520558
+['README.md', 'THIRD-PARTY-NOTICES.txt', 'brodalf-cli.exe', 'brodalf.exe']
+===== install
+setup exit 0
+
+
+DisplayName     : BRODALF
+DisplayVersion  : 0.28.0
+InstallLocation : C:\Users\runneradmin\AppData\Local\Programs\BRODALF
+UninstallString : "C:\Users\runneradmin\AppData\Local\Programs\BRODALF\uninstall.exe"
+
+
+
+
+
+FullName                                                                    Length 
+--------                                                                    ------ 
+C:\Users\runneradmin\AppData\Local\Programs\BRODALF                                
+C:\Users\runneradmin\AppData\Local\Programs\BRODALF\brodalf-cli.exe         3718656
+C:\Users\runneradmin\AppData\Local\Programs\BRODALF\brodalf.exe             6669824
+C:\Users\runneradmin\AppData\Local\Programs\BRODALF\THIRD-PARTY-NOTICES.txt 30814  
+C:\Users\runneradmin\AppData\Local\Programs\BRODALF\uninstall.exe           151785 
+
+
+
+
+HKEY_CURRENT_USER\Software\Classes\.brodalf
+BRODALF.Database
+HKEY_CURRENT_USER\Software\Classes\BRODALF.Database
+BRODALF database
+
+same as zip: brodalf.exe True
+same as zip: brodalf-cli.exe True
+$ brodalf-cli --version
+brodalf-cli 0.28.0 (07553de)
+[exit 0]
+
+===== story
+$ brodalf-cli new C:\story\f.brodalf C:\story\Docs
+will back up C:\story\Docs
+created C:\story\f.brodalf (database b439a3b6-6350-4a81-9d0f-fc3ebb34c623)
+scan it next:  brodalf-cli scan C:\story\f.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\story\f.brodalf Z:\ Red --yes
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\story\f.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\story\f.brodalf Y:\ Blue --yes
+set up Y:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\story\f.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\story\f.brodalf Red Blue --scan
+  scanning C:\story\Docs
+scanned 300 files in 8 folders: 300 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Red: 300 copied (9.9 MB), 0 already there, 0 failed
+Blue: 300 copied (9.9 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  300 of 300 files, 9.9 MB of 9.9 MB, on "Red"; 300 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  300 of 300 files, 9.9 MB of 9.9 MB, on "Blue"; 300 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\story\f.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli at-risk C:\story\f.brodalf
+goal: 2 copies in 2 places
+0 of 300 files are short of it (0 bytes)
+[exit 0]
+
+$ brodalf-cli check C:\story\f.brodalf Red
+check: 300 copies: 300 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli check C:\story\f.brodalf Blue
+check: 300 copies: 300 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli restore C:\story\f.brodalf C:/story/out
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into C:/story/out (the files go straight in, in their folders)
+restore: 300 restored (9.9 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+RESTORE SAME: True
+$ brodalf-cli recover Y:\ C:/story/rec.brodalf
+looking for database copies in Y:\
+  database b439a3b6-6350-4a81-9d0f-fc3ebb34c623: revision 7, saved 2026-12-23 22:48 (Y:/BRODALF/b439a3b6-6350-4a81-9d0f-fc3ebb34c623/catalog-r00000007-8cd02282.brodalf)
+    300 files in Docs
+  scanning C:\story\Docs
+recovered the database to C:/story/rec.brodalf from Y:/BRODALF/b439a3b6-6350-4a81-9d0f-fc3ebb34c623/catalog-r00000007-8cd02282.brodalf
+scanned 300 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+A check of copies done after the last backup is in no copy of the database (a check writes none to
+the drive): copies it found damaged count as good again. A check of each drive finds them again:
+  brodalf-cli check C:/story/rec.brodalf "Blue"
+  brodalf-cli check C:/story/rec.brodalf "Red"
+[exit 0]
+
+$ brodalf-cli restore C:/story/rec.brodalf C:/story/out2
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into C:/story/out2 (the files go straight in, in their folders)
+restore: 300 restored (9.9 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+RESTORE AFTER RECOVER SAME: True
+===== window
+windows: [('f.brodalf - BRODALF', 'BrodalfMain')]
+shot window
+f.brodalf - BRODALF
+alive False
+===== double_click
+
+
+Path            : C:\Users\runneradmin\AppData\Local\Programs\BRODALF\brodalf.exe
+MainWindowTitle : f.brodalf - BRODALF
+
+
+
+

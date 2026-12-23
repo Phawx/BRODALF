@@ -1434,6 +1434,18 @@ static char *narrow(const wchar_t *w)
     return bd_utf8(w);
 }
 
+/* GetFileAttributesW, also for a path longer than Windows' own calls take. */
+static DWORD attributes_of(const wchar_t *path)
+{
+    char *p = path ? narrow(path) : NULL;
+    wchar_t *w = p ? bd_wide_path(p) : NULL;
+    DWORD a = w ? GetFileAttributesW(w) : INVALID_FILE_ATTRIBUTES, e = GetLastError();
+    free(w);
+    free(p);
+    SetLastError(e);
+    return a;
+}
+
 static char *xstrdup(const char *s)
 {
     if (!s) return NULL;
@@ -1896,7 +1908,7 @@ static const wchar_t *synced_service(const wchar_t *path)
  * not there, so a proposed name is never one that is refused. */
 static void free_file_name(wchar_t *path, size_t cap)
 {
-    if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES) return;
+    if (attributes_of(path) == INVALID_FILE_ATTRIBUTES) return;
     wchar_t base[MAX_PATH * 2], ext[64] = L"";
     swprintf(base, MAX_PATH * 2, L"%ls", path);
     wchar_t *dot = wcsrchr(base, L'.'), *sep = wcsrchr(base, L'\\');
@@ -1906,7 +1918,7 @@ static void free_file_name(wchar_t *path, size_t cap)
     }
     for (int i = 2; i < 1000; i++) {
         raw_swprintf(path, cap, L"%ls (%d)%ls", base, i, ext);
-        if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES) return;
+        if (attributes_of(path) == INVALID_FILE_ATTRIBUTES) return;
     }
 }
 
@@ -6523,7 +6535,7 @@ static int is_brodalf_drive(const char *root)
     size_t n = strlen(root);
     snprintf(path, sizeof(path), "%s%sBRODALF\\%s\\BRODALF.media", root, (n && root[n - 1] == '\\') ? "" : "\\", bd_catalog_uuid(g_cat));
     wchar_t *w = widen(path);
-    int ok = w && GetFileAttributesW(w) != INVALID_FILE_ATTRIBUTES;
+    int ok = w && attributes_of(w) != INVALID_FILE_ATTRIBUTES;
     free(w);
     return ok;
 }
@@ -6536,7 +6548,7 @@ static int has_db_folder(const char *root)
     size_t n = strlen(root);
     snprintf(path, sizeof(path), "%s%sBRODALF\\%s", root, (n && root[n - 1] == '\\') ? "" : "\\", bd_catalog_uuid(g_cat));
     wchar_t *w = widen(path);
-    DWORD a = w ? GetFileAttributesW(w) : INVALID_FILE_ATTRIBUTES;
+    DWORD a = w ? attributes_of(w) : INVALID_FILE_ATTRIBUTES;
     free(w);
     return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY) && !(a & FILE_ATTRIBUTE_REPARSE_POINT);
 }
@@ -9276,7 +9288,9 @@ static int ask_save_failed(HWND owner, const wchar_t *why, int closing, int can_
 }
 
 static void jp_saved(void);
-static void database_trouble_ui(void);
+static void database_trouble_ui(job *again);
+static void job_lost_database(job *j, int stopped);
+static int database_disk_gone(const wchar_t *path, wchar_t *top, size_t cap);
 static void log_append(const wchar_t *text);
 static void enqueue(job *j);
 static job *new_job(job_kind kind);
@@ -9871,7 +9885,7 @@ static int folder_here(const wchar_t *path)
         if (GetDriveTypeW(drv) == DRIVE_REMOTE) return 1;
     }
     UINT old = SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX);
-    DWORD a = GetFileAttributesW(path);
+    DWORD a = attributes_of(path);
     SetErrorMode(old);
     return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
 }
@@ -11149,7 +11163,7 @@ static int fig_source_cb(void *ctx, const bd_source_info *s)
         /* Its disk came back since the scan: no longer "cannot be found";
          * the verdict says to scan it (critique 0.23.0, U191). */
         wchar_t *p = widen(s->path);
-        DWORD a = p ? GetFileAttributesW(p) : INVALID_FILE_ATTRIBUTES;
+        DWORD a = p ? attributes_of(p) : INVALID_FILE_ATTRIBUTES;
         back = a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
         free(p);
     }
@@ -12174,7 +12188,7 @@ static int wiped_here(const drive_snap *d)
 {
     if (d->lost_ms || d->secondary || d->uncounted != 5 || *d->wiped_place || !*d->root) return 0;
     wchar_t *at = widen(d->root);
-    int there = at && GetFileAttributesW(at) != INVALID_FILE_ATTRIBUTES;
+    int there = at && attributes_of(at) != INVALID_FILE_ATTRIBUTES;
     free(at);
     return there;
 }
@@ -15767,7 +15781,7 @@ static char *pick_folder_at(HWND owner, const wchar_t *title, const wchar_t *sta
         size_t n = wcslen(at);
         if (n > 3 && at[n - 1] == L'\\') at[n - 1] = 0;
         while (at[0]) {
-            DWORD a = GetFileAttributesW(at);
+            DWORD a = attributes_of(at);
             if (a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY)) break;
             size_t len = wcslen(at);
             wchar_t *cut = wcsrchr(at, L'\\');
@@ -19991,7 +20005,7 @@ static void cmd_sheet(int with_key)
         }
         /* A file there may be the only sheet with the recovery key that
          * works now: never written over (U05). */
-        if (GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES) {
+        if (attributes_of(path) != INVALID_FILE_ATTRIBUTES) {
             MessageBoxW(g_main, T(L"That file is already there, and may be the sheet of the recovery key that works now. Choose a "
                                   L"name that is not there yet."),
                         APP_NAME, MB_ICONWARNING);
@@ -20127,7 +20141,7 @@ static void cmd_sheet(int with_key)
 
 static int is_folder(const wchar_t *p)
 {
-    DWORD a = GetFileAttributesW(p);
+    DWORD a = attributes_of(p);
     return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
 }
 
@@ -20137,7 +20151,11 @@ static int folder_is_empty(const wchar_t *dir)
     size_t n = wcslen(dir);
     if (swprintf(pat, MAX_PATH * 4 + 4, n && dir[n - 1] == L'\\' ? L"%ls*" : L"%ls\\*", dir) < 0) return 0;
     WIN32_FIND_DATAW fd;
-    HANDLE h = FindFirstFileW(pat, &fd);
+    char *u = narrow(pat);
+    wchar_t *w = u ? bd_wide_path(u) : NULL;
+    HANDLE h = w ? FindFirstFileW(w, &fd) : INVALID_HANDLE_VALUE;
+    free(w);
+    free(u);
     if (h == INVALID_HANDLE_VALUE) return 1;
     int empty = 1;
     do {
@@ -23393,7 +23411,7 @@ static void restore_damaged(int64_t node_id, int64_t version_id)
         for (int k = 1; k < 100; k++) {
             if (k == 1) swprintf(aside, COUNT_OF(aside), L"%.*ls (damaged %ls)%ls", upto, full, day, dot);
             else raw_swprintf(aside, COUNT_OF(aside), L"%.*ls (damaged %ls, %d)%ls", upto, full, day, k, dot);
-            if (GetFileAttributesW(aside) == INVALID_FILE_ATTRIBUTES) break;
+            if (attributes_of(aside) == INVALID_FILE_ATTRIBUTES) break;
         }
     }
     const wchar_t *aside_name = wcsrchr(aside, L'\\');
@@ -23751,7 +23769,7 @@ done:
     free(outs);
     if (ho != INVALID_HANDLE_VALUE) CloseHandle(ho);
     CloseHandle(hd);
-    if (r > 0 && GetFileAttributesW(dir) != INVALID_FILE_ATTRIBUTES) r = 0;
+    if (r > 0 && attributes_of(dir) != INVALID_FILE_ATTRIBUTES) r = 0;
     return r;
 }
 
@@ -23762,7 +23780,7 @@ done:
 static int shadow_left_folder(const wchar_t *dir, int remove, int64_t *bytes)
 {
     if (remove) return shadow_left_remove_folder(dir);
-    DWORD a = GetFileAttributesW(dir);
+    DWORD a = attributes_of(dir);
     if (a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_DIRECTORY) || (a & FILE_ATTRIBUTE_REPARSE_POINT)) return 0;
     wchar_t out[MAX_PATH + 8];
     swprintf(out, MAX_PATH + 8, L"%ls\\out", dir);
@@ -25731,6 +25749,10 @@ static int newer_away_cb(void *ctx, const bd_media_info *m)
 {
     newer_away *a = ctx;
     if (m->secondary || m->lost_ms || m->connected) return 0;
+    if (bd_media_look(g_cat, m->media_id) == BD_DRIVE_NO_ID) { /* its folder is there, and was looked at */
+        if (g_n_recovered_looked < (int)COUNT_OF(g_recovered_looked)) g_recovered_looked[g_n_recovered_looked++] = m->media_id;
+        return 0;
+    }
     size_t len = wcslen(a->names);
     wchar_t *w = widen(m->label);
     if (a->n < 5) swprintf(a->names + len, COUNT_OF(a->names) - len, L"%ls%ls", a->n ? L", " : L"", w ? w : L"?");
@@ -33221,6 +33243,20 @@ static void cut_fill(bd_job_cut *c)
  * is taken. */
 static void cut_check(void)
 {
+    const char *aside = bd_catalog_log_aside(g_cat);
+    if (aside) {
+        wchar_t *end = widen(aside);
+        size_t cap = 2 * wcslen(g_cat_path) + 700;
+        wchar_t *line = malloc(cap * sizeof(wchar_t));
+        if (line) {
+            swprintf(line, cap, T(L"The file %ls-wal beside the database belonged to another database, so it was not used: it is %ls%ls now, "
+                                  L"and can go once you are sure you do not need it."),
+                     g_cat_path, g_cat_path, end ? end : L"");
+            log_append(line);
+        }
+        free(line);
+        free(end);
+    }
     memset(&g_cut, 0, sizeof(g_cut));
     bd_job_cut c;
     memset(&c, 0, sizeof(c));
@@ -34351,6 +34387,24 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped)
         g_jp_act[0] = JA_SAVE;
         SetWindowTextW(g_jp_btn[0], T(L"Try again"));
     }
+    layout();
+}
+
+/* The disk with the database went away under a job of kind k. */
+static void jp_database_away(int k, int goes_on)
+{
+    if (k < 0 || k > JOB_REFRESH) k = JOB_REFRESH;
+    KillTimer(g_jobpanel, JP_TIMER);
+    g_jp_lost_check = 0;
+    g_jp_file[0] = 0;
+    g_jp_act[0] = g_jp_act[1] = JA_NONE;
+    SetWindowTextW(g_jp_btn[0], L"");
+    SetWindowTextW(g_jp_btn[1], L"");
+    g_jp_unsaved = 0;
+    g_jp_state = JP_FAILED;
+    swprintf(g_jp_title, 600, L"%ls: %ls", T(g_job_cut_title[k]), T(L"the disk with the database went away"));
+    swprintf(g_jp_line, SUMMARY_LEN + 400, L"%ls", goes_on ? T(L"What was done until then is kept. Plug that disk in again (or connect the share), and BRODALF goes on.")
+                                                          : T(L"What was done until then is kept. Plug that disk in again (or connect the share), then start it again."));
     layout();
 }
 
@@ -35714,7 +35768,7 @@ static void say_interrupted(void)
 static void say_read_failed(void)
 {
     static char told[512];
-    const char *why = g_cat ? bd_catalog_read_failed(g_cat) : NULL;
+    const char *why = g_cat && !bd_catalog_lost(g_cat) ? bd_catalog_read_failed(g_cat) : NULL;
     if (!why || strcmp(why, told) == 0) return;
     snprintf(told, sizeof(told), "%s", why);
     bd_applog("%s", why);
@@ -35810,7 +35864,7 @@ static DWORD WINAPI look_thread(LPVOID arg)
     DWORD old = 0;
     SetThreadErrorMode(SEM_FAILCRITICALERRORS, &old);
     for (int i = 0; i < l->n; i++) {
-        if (l->file[i] && GetFileAttributesW(l->file[i]) == INVALID_FILE_ATTRIBUTES) l->ids[gone++] = l->ids[i];
+        if (l->file[i] && attributes_of(l->file[i]) == INVALID_FILE_ATTRIBUTES) l->ids[gone++] = l->ids[i];
         free(l->file[i]);
     }
     l->n = gone;
@@ -35972,7 +36026,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         }
         break;
     case WM_APP_DB_LOST:
-        if (!g_busy && !g_ui_depth && g_cat && !g_session_end) database_trouble_ui();
+        if (!g_busy && !g_ui_depth && g_cat && !g_session_end) database_trouble_ui(NULL);
         return 0;
     case WM_APP_KICK:
         start_next_job();
@@ -36423,6 +36477,12 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             job_free(j);
             return 0;
         }
+        /* The disk with the database went away while it ran: whatever else
+         * the job or its figures say comes from that. */
+        if (g_cat && !g_close_after && bd_catalog_lost(g_cat)) {
+            job_lost_database(j, g_stopping != 0);
+            return 0;
+        }
         int stopping = g_stopping != 0, look_again = j->look_again;
         /* A drive test that was stopped is marked on its card until it
          * runs again (UX review 13). */
@@ -36660,6 +36720,13 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                     g_locked &= ~((DEV_BROADCAST_VOLUME *)hdr)->dbcv_unitmask;
                     g_asked_letters &= ~((DEV_BROADCAST_VOLUME *)hdr)->dbcv_unitmask; /* plugged in again: asked again */
                     drives_left(((DEV_BROADCAST_VOLUME *)hdr)->dbcv_unitmask, NULL, 0);
+                    /* The disk with the database: the job stops now, not when
+                     * it next writes to it, and what is so is said then. */
+                    wchar_t top[1024];
+                    if (g_busy && g_cat && g_cat_path[1] == L':' && iswalpha(g_cat_path[0]) &&
+                        (((DEV_BROADCAST_VOLUME *)hdr)->dbcv_unitmask >> (towupper(g_cat_path[0]) - L'A') & 1) &&
+                        database_disk_gone(g_cat_path, top, COUNT_OF(top)))
+                        bd_catalog_cancel(g_cat);
                 }
                 /* A root's folder there again: no longer "cannot be found" (U191). */
                 if (wp == DBT_DEVICEARRIVAL && (((DEV_BROADCAST_VOLUME *)hdr)->dbcv_unitmask & g_root_letters)) roots_back_now();
@@ -36809,7 +36876,7 @@ static int save_dialog(wchar_t *out, DWORD cap, const wchar_t *title)
         of.lpstrTitle = title;
         of.Flags = OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_HIDEREADONLY;
         if (!GetSaveFileNameW(&of)) return 0;
-        if (GetFileAttributesW(out) == INVALID_FILE_ATTRIBUTES) {
+        if (attributes_of(out) == INVALID_FILE_ATTRIBUTES) {
             /* On a backup drive the database is lost with the drive. */
             char *p = narrow(out);
             char *drive = p ? bd_backup_drive_holding(p) : NULL;
@@ -37232,11 +37299,14 @@ static int damaged_database(const wchar_t *path, const wchar_t *why)
 /* As soon as the file is there again, Try again is pressed for the person. */
 static HRESULT CALLBACK unplugged_cb(HWND h, UINT msg, WPARAM wp, LPARAM lp, LONG_PTR data)
 {
+    static int away; /* it was seen not to be there: one that is there and does not read is the person's to try again */
     (void)lp;
-    if (msg == TDN_TIMER && wp >= 1000) {
+    if (msg == TDN_CREATED) away = 0;
+    if (msg == TDN_CREATED || (msg == TDN_TIMER && wp >= 1000)) {
         const wchar_t *path = (const wchar_t *)data;
-        if (GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES) PostMessageW(h, TDM_CLICK_BUTTON, CHOICE_AGAIN, 0);
-        return S_FALSE; /* count from here again */
+        if (attributes_of(path) == INVALID_FILE_ATTRIBUTES) away = 1;
+        else if (away) PostMessageW(h, TDM_CLICK_BUTTON, CHOICE_AGAIN, 0);
+        return msg == TDN_CREATED ? S_OK : S_FALSE; /* count from here again */
     }
     return S_OK;
 }
@@ -37259,7 +37329,8 @@ static int database_unplugged(const wchar_t *path, const wchar_t *why)
     tc.dwCommonButtons = TDCBF_CANCEL_BUTTON;
     tc.pszWindowTitle = APP_NAME;
     tc.pszMainIcon = TD_WARNING_ICON;
-    tc.pszMainInstruction = T(L"The disk this database is on is not there");
+    tc.pszMainInstruction = attributes_of(path) == INVALID_FILE_ATTRIBUTES ? T(L"The disk this database is on is not there")
+                                                                                : T(L"The disk this database is on gave an error");
     tc.dwFlags |= TDF_CALLBACK_TIMER;
     tc.pfCallback = unplugged_cb;
     tc.lpCallbackData = (LONG_PTR)path;
@@ -37341,18 +37412,81 @@ static int try_open(const wchar_t *path)
     return 1;
 }
 
+/* The same work once more, for a job that lost the database under it; NULL
+ * for one that is not begun again by itself. */
+static job *job_copy(const job *j)
+{
+    if (j->kind == JOB_RESTORE) return j->damaged_path ? NULL : restore_job_copy(j);
+    if (j->from_shadow || (j->kind != JOB_BACKUP && j->kind != JOB_CHECK && j->kind != JOB_VERIFY && j->kind != JOB_SCAN &&
+                           j->kind != JOB_COMPRESS && j->kind != JOB_TEST))
+        return NULL;
+    job *r = new_job(j->kind);
+    if (!r) return NULL;
+    r->media_id = j->media_id;
+    r->source_id = j->source_id;
+    /* With an id, a new drive is set up already. */
+    if (!j->media_id) {
+        r->root = xstrdup(j->root);
+        r->label = xstrdup(j->label);
+        r->location = xstrdup(j->location);
+        r->flags = j->flags;
+    }
+    memcpy(r->many, j->many, sizeof(j->many));
+    r->n_many = j->n_many;
+    r->many_places = j->many_places;
+    r->bitrot = j->bitrot;
+    r->after_open = j->after_open;
+    r->then_backup = j->then_backup;
+    r->then_all = j->then_all;
+    r->catch_up = j->catch_up;
+    r->compress_on = j->compress_on;
+    r->just_written = j->just_written;
+    r->id_back = j->id_back;
+    r->test_step = j->test_step;
+    return r;
+}
+
+/* A job ended because the disk with the database went away. Only that is
+ * said: not the job's own words, which would blame a drive or the file, and
+ * not its figures, which were read from nothing. The question about the disk
+ * comes up at once, and when the disk is back the job starts again. */
+static void job_lost_database(job *j, int stopped)
+{
+    job *again = stopped ? NULL : job_copy(j);
+    int k = (int)j->kind;
+    if (j->kind == JOB_TEST && j->media_id) test_stopped_mark(j->media_id, 1);
+    InterlockedExchange(&g_busy, 0);
+    hide_stop();
+    status_state(L"");
+    if (j->kind != JOB_REFRESH && j->kind != JOB_DRIVES) jp_database_away(k, again != NULL);
+    log_append(T(L"The disk with the database went away."));
+    job_free(j);
+    if (g_shadow_dir[0] && !shadow_still_needed()) shadow_cleanup();
+    hold_begin();
+    set_busy(0);
+    hold_end();
+    database_trouble_ui(again);
+}
+
 /* The open database cannot be used on. Its disk went away: it is opened again
  * as soon as the disk is there, without the passphrase being asked again,
  * and until then the person is told and asked. Or its file is damaged: the
  * newest copy on a drive is offered. */
-static void database_trouble_ui(void)
+static void database_trouble_ui(job *again)
 {
     static wchar_t told[MAX_PATH * 2];
+    static int at_once; /* times in a row its disk failed though it was there */
+    int waited = 0;
     wchar_t path[MAX_PATH * 2];
-    if (!g_cat) return;
+    if (!g_cat) {
+        job_free(again);
+        return;
+    }
     wcscpy(path, g_cat_path);
+    int lost = bd_catalog_lost(g_cat);
+    if (!lost && !bd_catalog_damaged(g_cat)) return; /* it was opened again since this was asked for */
     g_ui_depth++;
-    if (!bd_catalog_lost(g_cat)) {
+    if (!lost) {
         int c = IDCANCEL;
         if (wcscmp(told, path) != 0) {
             wcscpy(told, path);
@@ -37371,17 +37505,20 @@ static void database_trouble_ui(void)
         if (bd_catalog_failed_on_disk(g_cat) != ENODEV) {
             /* It is there and does not open: closed here, and what is wrong
              * is said as when one is opened. */
+            job_free(again);
             close_database();
             g_ui_depth--;
             try_open(path);
             return;
         }
+        waited = 1;
         wchar_t *why = engine_words(g_cat), text[MAX_PATH * 4 + 800];
         swprintf(text, COUNT_OF(text), T(L"%ls\n\nWhat was done before the disk went away is in the database file on it."), why ? why : L"");
         text[COUNT_OF(text) - 1] = 0;
         free(why);
         int c = database_unplugged(path, text);
         if (c == CHOICE_AGAIN) continue;
+        job_free(again);
         close_database();
         g_ui_depth--;
         log_append(T(L"The database is closed, as the disk it is on is not there."));
@@ -37392,6 +37529,15 @@ static void database_trouble_ui(void)
     }
     g_ui_depth--;
     database_back();
+    at_once = waited ? 0 : at_once + 1;
+    if (again && at_once > 3) {
+        log_append(T(L"The disk with the database fails again and again, so the job is not started again: look after that disk first."));
+        job_free(again);
+    } else if (again) { /* after the look for the drives: what it did before is found and kept */
+        g_ui_depth++;
+        enqueue(again);
+        g_ui_depth--;
+    }
     rebuild_tree();
     show_detail();
     refresh_pages();
@@ -37968,7 +38114,7 @@ static int root_id_cb(void *ctx, const bd_source_info *info)
  * next scan would back it up as a new file. Offer to leave it out. */
 static void ask_leave_old_out(const wchar_t *old, const wchar_t *dest)
 {
-    if (!old[0] || _wcsicmp(old, dest) == 0 || GetFileAttributesW(old) == INVALID_FILE_ATTRIBUTES) return;
+    if (!old[0] || _wcsicmp(old, dest) == 0 || attributes_of(old) == INVALID_FILE_ATTRIBUTES) return;
     char *o8 = narrow(old);
     char *root = o8 ? bd_root_holding(g_cat, o8) : NULL;
     size_t rl = root ? strlen(root) : 0;
@@ -38192,7 +38338,7 @@ static int recover_copy(const char *path, int exact)
         wcscpy(dir, old_last);
         wchar_t *cut = wcsrchr(dir, L'\\');
         if (cut) *cut = 0;
-        if (old_last[0] && cut && GetFileAttributesW(old_last) == INVALID_FILE_ATTRIBUTES && is_folder(dir)) {
+        if (old_last[0] && cut && attributes_of(old_last) == INVALID_FILE_ATTRIBUTES && is_folder(dir)) {
             wcscpy(dest, old_last);
         } else {
             /* Outside the open database's backup roots, when one is open
@@ -38551,7 +38697,7 @@ static void open_database_ask(int choice)
         wchar_t last[MAX_PATH * 2], missing[MAX_PATH * 2] = L"";
         reg_get_last(last, MAX_PATH * 2);
         /* The last database is gone: say so, and offer to look for it. */
-        if (last[0] && GetFileAttributesW(last) == INVALID_FILE_ATTRIBUTES) {
+        if (last[0] && attributes_of(last) == INVALID_FILE_ATTRIBUTES) {
             wcscpy(missing, last);
             last[0] = 0;
         }
@@ -38566,13 +38712,13 @@ static void open_database_ask(int choice)
             if (try_open(last)) return;
         } else if (choice == CHOICE_AGAIN && missing[0]) {
             /* Still not there: the question again, as it is now. */
-            if (GetFileAttributesW(missing) != INVALID_FILE_ATTRIBUTES && try_open(missing)) return;
+            if (attributes_of(missing) != INVALID_FILE_ATTRIBUTES && try_open(missing)) return;
         } else if (choice == CHOICE_FIND && missing[0]) {
             wchar_t dir[MAX_PATH * 2];
             wcscpy(dir, missing);
             wchar_t *cut = wcsrchr(dir, L'\\');
             if (cut) *cut = 0;
-            if (GetFileAttributesW(dir) == INVALID_FILE_ATTRIBUTES) dir[0] = 0;
+            if (attributes_of(dir) == INVALID_FILE_ATTRIBUTES) dir[0] = 0;
             if (open_dialog_in(path, MAX_PATH * 2, dir) && try_open(path)) return;
         } else if (choice == CHOICE_OPEN) {
             if (open_dialog(path, MAX_PATH * 2) && try_open(path)) return;
@@ -38748,7 +38894,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
     if (!(argc > 1 && argv[1][0] && try_open(argv[1]))) {
         wchar_t last[MAX_PATH * 2];
         reg_get_last(last, MAX_PATH * 2);
-        if (!(open_last_on() && last[0] && GetFileAttributesW(last) != INVALID_FILE_ATTRIBUTES && try_open(last))) open_database_ui(0);
+        if (!(open_last_on() && last[0] && attributes_of(last) != INVALID_FILE_ATTRIBUTES && try_open(last))) open_database_ui(0);
     }
     say_interrupted();
     g_ui_depth--;

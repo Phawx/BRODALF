@@ -273,6 +273,7 @@ struct bd_pf {
     int lazy;            /* commits are not flushed one by one */
     int lost_rc;         /* the last commit that failed since bd_pf_flush: SQLite's code */
     int dead;            /* the file could not be opened again (bd_pf_recrypt) */
+    int away;            /* reading or writing it failed, and not for want of room or a right: bd_pf_away */
     int scratch;         /* read-only, but what is changed is kept here, */
     uint8_t **over;      /* page by page, */
     uint32_t over_n;
@@ -315,6 +316,23 @@ static int hurt(bd_pf *pf, uint32_t page, const char *fmt, ...)
     return SQLITE_IOERR_DATA;
 }
 
+/* rc of a read, write or flush asked for by SQLite. One the disk refused for
+ * another cause than its room or a right leaves the file as a disk pulled out
+ * does: the handle may never work again, also when the disk is back. */
+static int asked(bd_pf *pf, int rc)
+{
+    if ((rc & 0xff) != SQLITE_IOERR || rc == SQLITE_IOERR_SHORT_READ || rc == SQLITE_IOERR_DATA || pf->away) return rc;
+    int e = pf->os->xGetLastError ? pf->os->xGetLastError(pf->os, 0, NULL) : 0;
+#ifdef _WIN32
+    /* ERROR_ACCESS_DENIED, _WRITE_PROTECT, _SHARING_VIOLATION, _LOCK_VIOLATION, _HANDLE_DISK_FULL, _DISK_FULL */
+    if (e == 5 || e == 19 || e == 32 || e == 33 || e == 39 || e == 112) return rc;
+#else
+    if (e == ENOSPC || e == EACCES || e == EPERM || e == EROFS) return rc;
+#endif
+    pf->away = 1;
+    return rc;
+}
+
 /* What a step's SQLite code means for the caller. */
 static int say_rc(bd_pf *pf, bd_pf_report *rep, int rc, const char *doing)
 {
@@ -328,6 +346,8 @@ static int say_rc(bd_pf *pf, bd_pf_report *rep, int rc, const char *doing)
         return BD_PF_DAMAGED;
     }
     int e = pf && pf->os->xGetLastError ? pf->os->xGetLastError(pf->os, 0, NULL) : 0;
+    /* What SQLite makes of a page it could not read is no word on the file. */
+    if (pf && pf->away && rc != SQLITE_FULL && rc != SQLITE_NOMEM) rc = SQLITE_IOERR;
     switch (rc & 0xff) {
     case SQLITE_NOMEM: return say(rep, BD_PF_NOMEM, "out of memory");
     case SQLITE_FULL: return say(rep, BD_PF_FULL, "the disk is full (%s)", doing);
@@ -1364,7 +1384,7 @@ static int f_read(sqlite3_file *file, void *out, int amt, sqlite3_int64 off)
     if (f->kind != F_TEMP) {
         if (f->pf->dead) return SQLITE_IOERR_READ;
         sqlite3_mutex_enter(f->pf->m);
-        rc = f->kind == F_MAIN ? main_read(f->pf, out, amt, off) : log_read(f->pf, out, amt, off);
+        rc = asked(f->pf, f->kind == F_MAIN ? main_read(f->pf, out, amt, off) : log_read(f->pf, out, amt, off));
         if (rc != SQLITE_OK && rc != SQLITE_IOERR_SHORT_READ && f->kind == F_LOG) log_failed(f->pf, rc);
         sqlite3_mutex_leave(f->pf->m);
         return rc;
@@ -1396,7 +1416,7 @@ static int f_write(sqlite3_file *file, const void *data, int amt, sqlite3_int64 
         /* Once a page was found damaged, what was looked up may have been
          * missed: nothing decided from it goes into the file any more. */
         rc = f->pf->damaged && !f->pf->ro ? SQLITE_IOERR_WRITE :
-             f->kind == F_MAIN ? main_write(f->pf, data, amt, off) : log_write(f->pf, data, amt, off);
+             asked(f->pf, f->kind == F_MAIN ? main_write(f->pf, data, amt, off) : log_write(f->pf, data, amt, off));
         if (rc != SQLITE_OK && f->kind == F_LOG) log_failed(f->pf, rc);
         sqlite3_mutex_leave(f->pf->m);
         return rc;
@@ -1477,6 +1497,7 @@ static int f_sync(sqlite3_file *file, int flags)
     else if (pf->frozen) rc = SQLITE_BUSY;
     /* The end of a folding: SQLite has written every page of the log. */
     else if ((rc = make_last(pf, 0)) == SQLITE_OK) pf->log.folded = pf->log.committed;
+    asked(pf, rc);
     sqlite3_mutex_leave(pf->m);
     return rc;
 }
@@ -1740,6 +1761,7 @@ static int set_log_aside(const char *path, bd_pf_report *rep)
         char *to = sqlite3_mprintf("%s-wal-unused-%d", path, i);
         bd_stat_t st;
         if (to && bd_stat_ex(to, &st) == 1) rc = bd_rename_noreplace(from, to);
+        if (rc == 0 && rep) rep->log_aside = i;
         sqlite3_free(to);
     }
     sqlite3_free(from);
@@ -1969,7 +1991,7 @@ static int find_state(bd_pf *pf, const uint8_t *key, int flags, bd_pf_report *re
     int twins = good[0] && good[1] && (h[top].flags & BD_DBH_TWIN) && h[1 - top].seq + 1 == h[top].seq;
 
     /* The log. */
-    int is = LOG_NONE;
+    int is = LOG_NONE, told = 0; /* told: whose log it is is beyond doubt */
     log_head lh, l2;
     int there = 0;
     rc = pf->os->xAccess(pf->os, pf->log_name, SQLITE_ACCESS_EXISTS, &there);
@@ -1981,8 +2003,12 @@ static int find_state(bd_pf *pf, const uint8_t *key, int flags, bd_pf_report *re
         int a1 = log_head_decode(pf, b, &lh), a2 = log_head_decode(pf, b + LOG_COPY, &l2);
         if (a2 == 1 && (a1 != 1 || l2.gen > lh.gen)) lh = l2, a1 = 1;
         if (a1 == 1) is = log_relation(&lh, &h[top]);
-        else if (a1 == -2 || a2 == -2) is = memcmp((a1 == -2 ? &lh : &l2)->file_id, h[top].prev_file_id, 16) ? LOG_OTHER : LOG_OLD;
-        else if ((a1 == -1 || a2 == -1) && !(flags & BD_PF_WITHOUT_LOG))
+        told = a1 == 1 || (a1 == -2 && a2 == -2 && memcmp(lh.file_id, l2.file_id, 16) == 0);
+        if (a1 == 1) {
+        } else if (a1 == -2 || a2 == -2) {
+            if (a1 != -2) lh = l2;
+            is = memcmp(lh.file_id, h[top].prev_file_id, 16) ? LOG_OTHER : LOG_OLD;
+        } else if ((a1 == -1 || a2 == -1) && !(flags & BD_PF_WITHOUT_LOG))
             return say(rep, BD_PF_DAMAGED, "the log beside the database is damaged at its start: the newest changes cannot be read");
         /* Neither was ever written: a cut before the first commit; no log. */
 
@@ -1996,12 +2022,17 @@ static int find_state(bd_pf *pf, const uint8_t *key, int flags, bd_pf_report *re
     }
     int unclean = is == LOG_OURS || !twins;
 
-    if ((flags & BD_PF_WITHOUT_LOG) && (is == LOG_OURS || is == LOG_OTHER)) {
+    /* A log of another database altogether, beside one that says it needs
+     * none: one that was recovered, say, and given the name of the one that
+     * was here. It has nothing to do with this file. */
+    int strange = is == LOG_OTHER && told && memcmp(lh.file_id, h[top].file_id, 16) != 0 && !(h[top].flags & BD_DBH_LOG_NEEDED);
+    if (((flags & BD_PF_WITHOUT_LOG) && (is == LOG_OURS || is == LOG_OTHER)) || strange) {
         log_close(pf);
         if (!pf->ro && (rc = set_log_aside(pf->path, rep)) != BD_PF_OK) return rc;
         is = LOG_NONE;
-        one_broken = 1; /* look at everything */
+        if (!strange) one_broken = 1; /* look at everything */
     }
+    if (rep) rep->log_needed = (h[top].flags & BD_DBH_LOG_NEEDED) != 0;
     if (is == LOG_OTHER)
         return say(rep, BD_PF_LOG_FOREIGN, "the file ending in -wal beside the database belongs to another state of it: one of the two was replaced");
 
@@ -2237,12 +2268,14 @@ int bd_pf_ready(bd_pf *pf)
     return e;
 }
 
+int bd_pf_away(bd_pf *pf) { return pf->dead || pf->away; }
+
 int bd_pf_there(bd_pf *pf)
 {
     uint8_t b[16];
-    if (pf->dead) return 0;
+    if (pf->dead || pf->away) return 0;
     sqlite3_mutex_enter(pf->m);
-    int rc = pf->f->pMethods->xRead(pf->f, b, sizeof(b), 0);
+    int rc = asked(pf, pf->f->pMethods->xRead(pf->f, b, sizeof(b), 0));
     sqlite3_mutex_leave(pf->m);
     return rc == SQLITE_OK;
 }
@@ -2257,7 +2290,7 @@ int bd_pf_flush(bd_pf *pf, bd_pf_report *rep)
     sqlite3_mutex_enter(pf->m);
     int rc = pf->lost_rc;
     pf->lost_rc = SQLITE_OK;
-    if (rc == SQLITE_OK && pf->log.open && pf->log.dirty && pf->log.commit_end) rc = log_sync(pf);
+    if (rc == SQLITE_OK && pf->log.open && pf->log.dirty && pf->log.commit_end) rc = asked(pf, log_sync(pf));
     sqlite3_mutex_leave(pf->m);
     sqlite3_mutex_leave(m);
     return rc == SQLITE_OK ? BD_PF_OK : say_rc(pf, rep, rc, "flushing the log");

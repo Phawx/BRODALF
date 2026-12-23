@@ -389,7 +389,8 @@ static void put_aside(bd_catalog *cat, const char *root, const behind_file *f, b
         return;
     }
     if (bd_hash_file(f->path, NULL, hash, NULL) != 0) {
-        bd_logf(log, log_ctx, "%s cannot be read: left as it is", f->path);
+        bd_logf(log, log_ctx, bd_open_was_in_use() ? "%s is open in another program: left as it is. Close it and do this again"
+                                                   : "%s cannot be read: left as it is", f->path);
         return;
     }
     if (f->hash && strcmp(hash, f->hash) == 0) return; /* up to date */

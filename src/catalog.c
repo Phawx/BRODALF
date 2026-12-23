@@ -509,7 +509,7 @@ static void open_error_clear(void)
 /* SQLite found the database damaged inside, or not a database at all. */
 static int db_damaged(bd_catalog *cat)
 {
-    if (!cat->db) return 0;
+    if (!cat->db || bd_db_away(cat)) return 0;
     int rc = sqlite3_extended_errcode(cat->db) & 0xff;
     if (rc == SQLITE_CORRUPT || rc == SQLITE_NOTADB) return 1;
     const char *m = sqlite3_errmsg(cat->db);
@@ -519,6 +519,7 @@ static int db_damaged(bd_catalog *cat)
 /* The database could not be opened or saved: when that is because the disk
  * or share it is on is not there now, that is said, with what to do, and
  * is no fault in BRODALF (fail_errno). 1 if so. */
+static bd_status fail_disk(bd_catalog *cat, const char *name);
 static int say_disk_gone(bd_catalog *cat)
 {
     char top[1024];
@@ -535,6 +536,8 @@ static int say_disk_gone(bd_catalog *cat)
  * whether the file itself is what failed. */
 static bd_status fail_open(bd_catalog *cat, bd_status s, int owns_lock)
 {
+    /* What was made of pages that could not be read is no word on the file. */
+    if (bd_db_away(cat)) s = fail_disk(cat, cat->path);
     if (s == BD_ERR_NOT_FOUND || s == BD_ERR_IO) say_disk_gone(cat);
     if (cat->err[0]) snprintf(g_open_error, sizeof(g_open_error), "%s", cat->err);
     else snprintf(g_open_error, sizeof(g_open_error), "%s: %s", cat->path, bd_status_name(s));
@@ -569,6 +572,8 @@ int bd_open_failed_on_disk(void)
 {
     return g_open_errno;
 }
+
+const char *bd_catalog_log_aside(const bd_catalog *cat) { return cat && cat->log_aside[0] ? cat->log_aside : NULL; }
 
 int bd_catalog_read_only(const bd_catalog *cat)
 {
@@ -609,6 +614,7 @@ static bd_status take_lock(bd_catalog *cat, int may_read_only)
         cat->lock = NULL;
         return BD_OK;
     }
+    if (rc != 0 && (e == 0 || e == EIO || e == ENXIO || e == ENODEV || e == ENOENT)) return fail_disk(cat, cat->path);
     if (rc != 0) return bd_fail_io(cat, BD_ERR_IO, e, "cannot create lock file %s", cat->lock_path);
     return BD_OK;
 }
@@ -649,6 +655,30 @@ static int64_t scalar(bd_catalog *cat, const char *sql)
     return v;
 }
 
+/* Another program (a sync client, a virus scanner, a backup of the whole PC)
+ * has the file to itself for now. */
+static bd_status fail_held(bd_catalog *cat, const char *name)
+{
+    return bd_fail(cat, BD_ERR_LOCKED,
+                   "cannot open the database at %s: another program has the file open (a sync, virus or other backup program, say). "
+                   "Close that program, or wait a moment, then try again",
+                   name);
+}
+
+/* The disk the database is on is there and gives errors: a loose cable, a
+ * share that dropped, or a disk that fails. */
+static bd_status fail_disk(bd_catalog *cat, const char *name)
+{
+    if (say_disk_gone(cat)) return BD_ERR_IO;
+    bd_fail(cat, BD_ERR_IO,
+            "the database %s cannot be read: the disk it is on gave an error or went away. Unplug that disk and plug it in again (or "
+            "connect the share again), then try again. Only if that does not help, recover the database from a backup drive",
+            name);
+    cat->fail_errno = ENODEV;
+    cat->damaged = 0;
+    return BD_ERR_IO;
+}
+
 /* What the page layer said of the file at name, as an error of the catalog. */
 static bd_status fail_pf(bd_catalog *cat, int rc, const bd_pf_report *rep, const char *name)
 {
@@ -658,14 +688,7 @@ static bd_status fail_pf(bd_catalog *cat, int rc, const bd_pf_report *rep, const
     case BD_PF_NOT_FOUND: return bd_fail(cat, BD_ERR_NOT_FOUND, "cannot open %s", name);
     case BD_PF_EXISTS: return bd_fail(cat, BD_ERR_EXISTS, "%s already exists", name);
     case BD_PF_BUSY:
-        if (strncmp(rep->text, "another program", 15) == 0) {
-            bd_fail(cat, BD_ERR_IO,
-                    "cannot open the database at %s: another program has the file open. Close that program, or wait until it is "
-                    "done, then try again",
-                    name);
-            cat->fail_errno = EACCES;
-            return BD_ERR_IO;
-        }
+        if (strncmp(rep->text, "another program", 15) == 0) return fail_held(cat, name);
         return bd_fail(cat, BD_ERR_LOCKED,
                        "%s is in use by another BRODALF command or window. Wait for it to finish, or stop it, and try again.", name);
     case BD_PF_NEEDS_KEY: return bd_fail(cat, BD_ERR_PASSPHRASE, "%s is encrypted; enter its passphrase", name);
@@ -679,18 +702,29 @@ static bd_status fail_pf(bd_catalog *cat, int rc, const bd_pf_report *rep, const
                        "beside it. Put that file back beside it if you have it, then open it again",
                        name, name);
     case BD_PF_LOG_FOREIGN:
-        cat->damaged = 1;
+        if (rep->log_needed) {
+            cat->damaged = 1;
+            return bd_fail(cat, BD_ERR_FORMAT,
+                           "%s lacks its newest changes: BRODALF was cut short while it was open, and they are in a file ending in -wal "
+                           "that is not here; %s-wal is another database's. Put the right one back if you have it, then open it again",
+                           name, name);
+        }
         return bd_fail(cat, BD_ERR_FORMAT,
-                       "%s and %s-wal beside it do not belong together: one of the two was put there from somewhere else. Put the "
-                       "two back as they were, then open it again",
+                       "%s and %s-wal beside it do not belong together: one of the two was put there from somewhere else. If you put "
+                       "this database here yourself in the place of another, move the file ending in -wal to another folder and open "
+                       "it again: the database is then as it was when it was last closed. If not, put the two back as they were. "
+                       "Nothing was changed",
                        name, name);
     case BD_PF_DAMAGED:
         cat->damaged = 1;
         return bd_fail(cat, BD_ERR_FORMAT, "%s is damaged: %s", name, rep->text);
     case BD_PF_FULL: return bd_fail_io(cat, BD_ERR_IO, ENOSPC, "cannot write %s", name);
     }
-    if (say_disk_gone(cat)) return BD_ERR_IO;
-    return bd_fail(cat, rc == BD_PF_IO || rc == BD_PF_NO_ACCESS ? BD_ERR_IO : BD_ERR_DB, "%s: %s", name, rep->text);
+    if (rc == BD_PF_IO) {
+        bd_applog("%s: %s", name, rep->text);
+        return fail_disk(cat, name);
+    }
+    return bd_fail(cat, rc == BD_PF_NO_ACCESS ? BD_ERR_IO : BD_ERR_DB, "%s: %s", name, rep->text);
 }
 
 int bd_db_trouble(bd_catalog *cat, const char *what)
@@ -705,7 +739,21 @@ int bd_db_trouble(bd_catalog *cat, const char *what)
                 what, cat->path, rep.text);
         return 1;
     }
-    return say_disk_gone(cat);
+    return bd_fail_away(cat);
+}
+
+int bd_fail_away(bd_catalog *cat)
+{
+    if (!cat || !cat->pf) return 0;
+    if (say_disk_gone(cat)) return 1;
+    if (!bd_db_away(cat)) return 0;
+    bd_fail(cat, BD_ERR_DB,
+            "the disk with the database %s went away, or gave an error: the database has to be opened again. What was done until then "
+            "is in it",
+            cat->path);
+    cat->fail_errno = ENODEV;
+    cat->damaged = 0;
+    return 1;
 }
 
 /* Called as each transaction commits. A transaction that wrote to the
@@ -1111,19 +1159,18 @@ static bd_status fail_header(bd_catalog *cat, const char *path, int why)
 {
     uint8_t b[16];
     FILE *f = bd_fopen_own(path);
-    int e = errno;
+    int e = errno, held = !f && bd_open_was_in_use();
+    if (held) return fail_held(cat, path);
     if (!f) {
         bd_stat_t st;
+        if (e == EIO) return fail_disk(cat, path);
         if (bd_stat(path, &st) != 0) return bd_fail(cat, BD_ERR_NOT_FOUND, "cannot open %s", path);
         return bd_fail_io(cat, BD_ERR_IO, e, "cannot open %s", path);
     }
     size_t n = fread(b, 1, sizeof(b), f);
     int unread = ferror(f);
     fclose(f);
-    if (unread || why == BD_DBH_CANNOT_READ) {
-        cat->damaged = 1;
-        return bd_fail(cat, BD_ERR_IO, "cannot read %s", path);
-    }
+    if (unread || why == BD_DBH_CANNOT_READ) return fail_disk(cat, path);
     int ours = memcmp(b, "BRODALF\x1a", n < 8 ? n : 8) == 0;
     if (why == BD_DBH_OTHER_FORMAT && n == sizeof(b)) return bd_fail(cat, BD_ERR_FORMAT, OTHER_VERSION, path);
     /* Damaged rather than some other file: it is empty, it starts as a
@@ -1164,6 +1211,11 @@ static bd_status open_pf(bd_catalog *cat, const uint8_t *key)
     }
     if (rc == BD_PF_NO_ACCESS) rc = bd_pf_open(cat->path, key, BD_PF_READ | BD_PF_SCRATCH, &cat->pf, &rep);
     if (rc != BD_PF_OK) return fail_pf(cat, rc, &rep, cat->path);
+    cat->log_aside[0] = 0;
+    if (rep.log_aside) {
+        snprintf(cat->log_aside, sizeof(cat->log_aside), "-wal-unused-%d", rep.log_aside);
+        bd_applog("%s-wal belonged to another database: it is %s%s now", cat->path, cat->path, cat->log_aside);
+    }
     return open_db(cat, rep.recovered && !cat->reading && !cat->read_only);
 }
 
@@ -1190,7 +1242,7 @@ static bd_status open_with_secret_at(const char *path, const char *secret, int r
         bd_wipe(key, sizeof(key));
     }
     if (s == BD_OK) s = open_pf(cat, cat->have_key ? cat->key : NULL);
-    if (s != BD_OK) return fail_open(cat, s, 1);
+    if (s != BD_OK || bd_db_away(cat)) return fail_open(cat, s, 1);
     bd_media_note_cut_copies(cat);
     *out = cat;
     return BD_OK;
@@ -1287,9 +1339,11 @@ bd_status bd_catalog_open_read(const char *path, const char *secret, int recover
 
 int bd_catalog_lost(bd_catalog *cat)
 {
-    char top[1024];
-    return cat && cat->pf && !cat->reading && (bd_disk_gone(cat->path, top, sizeof(top)) || !bd_pf_there(cat->pf));
+    if (cat && cat->went_away) return 1;
+    return cat && cat->pf && (bd_db_away(cat) || bd_disk_gone(cat->path, NULL, 0) || !bd_pf_there(cat->pf)) && bd_fail_away(cat);
 }
+
+int bd_catalog_went_away(const bd_catalog *cat) { return bd_db_away(cat); }
 
 int bd_catalog_damaged(bd_catalog *cat)
 {
@@ -1325,8 +1379,14 @@ bd_status bd_catalog_reopen(bd_catalog *cat)
     if (!cat || !cat->path) return BD_ERR_INVALID;
     /* Looked at first: while its disk is away the catalog stays as it is. */
     bd_stat_t st;
+    if (bd_db_away(cat)) cat->went_away = 1;
     if (bd_stat(cat->path, &st) != 0) {
         if (say_disk_gone(cat)) return BD_ERR_IO;
+        if (cat->went_away) { /* it was there a moment ago: not deleted, away */
+            bd_fail(cat, BD_ERR_IO, "the database %s is not there: plug in the disk (or connect the share) it is on, then try again", cat->path);
+            cat->fail_errno = ENODEV;
+            return BD_ERR_IO;
+        }
         return bd_fail(cat, BD_ERR_NOT_FOUND, "cannot open %s", cat->path);
     }
     /* With the key the file had, also when the passphrase is forgotten since
@@ -1342,19 +1402,23 @@ bd_status bd_catalog_reopen(bd_catalog *cat)
     cat->damaged = cat->fail_errno = 0;
     char was[sizeof(cat->uuid)];
     snprintf(was, sizeof(was), "%s", cat->uuid);
-    bd_status s = take_lock(cat, 0);
+    bd_status s = cat->reading ? BD_OK : take_lock(cat, 0);
     if (s == BD_OK) {
         s = open_pf(cat, sealed ? key : NULL);
         if (s == BD_OK && strcmp(was, cat->uuid) != 0)
             s = bd_fail(cat, BD_ERR_NOT_FOUND, "%s is another database now than the one that was open", cat->path);
         if (s != BD_OK && cat->pf) close_db(cat);
-        if (s != BD_OK) {
+        if (s != BD_OK && cat->lock) {
             bd_catalog_lock_release(cat->lock, cat->lock_path);
             cat->lock = NULL;
         }
     }
     bd_wipe(key, sizeof(key));
-    if (s == BD_OK) bd_media_note_cut_copies(cat);
+    if (s == BD_OK) {
+        cat->went_away = 0;
+        cat->reads_failed = 0; /* what could not be read is asked for again */
+        bd_media_note_cut_copies(cat);
+    }
     return s;
 }
 

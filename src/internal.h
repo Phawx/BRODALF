@@ -1216,7 +1216,7 @@ char *bd_nfd(const char *s);
 extern int bd_test_fold_case;
 /* Tests only: files in a backup's group (0: as in backup.c). */
 extern int bd_test_group_files;
-/* Tests only: a backup and a restore read and write one file at a time (as
+/* Tests only: a backup, a check and a restore read and write one file at a time (as
  * with BRODALF_TEST_ONE_BY_ONE set). */
 extern int bd_test_one_by_one;
 

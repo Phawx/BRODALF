@@ -3,94 +3,18 @@ on:
   push:
     branches: ['wip-k1']
 jobs:
-  power-cut:
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2, 3, 4]
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - name: What changed
-        id: changed
-        env:
-          EVENT: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before }}
-          AFTER: ${{ github.sha }}
-          FORCED: ${{ github.event.forced }}
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: >-
-          bash .github/changed.sh
-          'core=src/|cli/|third_party/|tests/crashfs/|cmake/|CMakeLists\.txt$|\.github/changed\.sh$|\.github/workflows/c-core\.yml$!src/platform_win32\.c$'
-      - name: How much
-        id: how
-        env:
-          CORE_CHANGED: ${{ steps.changed.outputs.core }}
-          PART: ${{ matrix.part }}
-        run: |
-          if [ "$CORE_CHANGED" != false ]; then echo "args=--shard $PART/4" >> "$GITHUB_OUTPUT"
-          elif [ "$PART" -le 2 ]; then echo "args=--shard $PART/2 --points 4 --seeds 0 --second 0" >> "$GITHUB_OUTPUT"; fi
-      - name: Build
-        if: steps.how.outputs.args
-        run: |
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release "-DBRODALF_BUILD_ID=${{ github.sha }}"
-          cmake --build build --parallel --target brodalf-cli-cut crashfs
-      - name: Power cuts
-        if: steps.how.outputs.args
-        run: >-
-          python3 tests/crashfs/power_cut.py --cli build/brodalf-cli-cut --shim build/libcrashfs.so
-          --work "$RUNNER_TEMP/power-cut" ${{ steps.how.outputs.args }}
-
-  power-cut-deep:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2, 3, 4, 5]
-    timeout-minutes: 180
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build
-        run: |
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release "-DBRODALF_BUILD_ID=${{ github.sha }}"
-          cmake --build build --parallel --target brodalf-cli-cut crashfs
-      - name: Power cuts at 100 points, 2 seeds and 4 second cuts
-        run: >-
-          python3 tests/crashfs/power_cut.py --cli build/brodalf-cli-cut --shim build/libcrashfs.so
-          --work "$RUNNER_TEMP/power-cut" --points 100 --seeds 2 --second 4 --shard ${{ matrix.part }}/5
-
   bench:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - name: Build
-        shell: bash
         run: |
-          git worktree add ../oldc 546b0c6; git worktree add ../olds 0a54a23; git worktree add ../news 0a54a23
-          python .github/k1edit.py ../news
-          for d in ../oldc:bench_copy .:bench_copy ../olds:bench_scan ../news:bench_scan; do
-            cmake -S ${d%:*} -B ${d%:*}/b -DCMAKE_BUILD_TYPE=Release > /dev/null
-            cmake --build ${d%:*}/b --config Release --parallel --target ${d#*:} 2>&1 | tail -2; done
+          git worktree add ../w1-before ff7a4f8; git worktree add ../w2-ahead 546b0c6; git worktree add ../w3-run8 HEAD; git worktree add ../w4-run16 HEAD
+          sed -i 's/CHECK_RUN = 8/CHECK_RUN = 16/' ../w4-run16/src/media.c
+          for d in ../w*; do cmake -S $d -B $d/b -DCMAKE_BUILD_TYPE=Release > /dev/null; cmake --build $d/b --parallel --target bench_many 2>&1 | tail -1; done
       - name: Check
-        shell: bash
         run: |
-          x() { if [ -x $1/b/Release/$2.exe ]; then echo $1/b/Release/$2.exe; else echo $1/b/$2; fi; }
-          for at in "$RUNNER_TEMP/bc" $([ -d /dev/shm ] && echo /dev/shm/bc); do mkdir -p "$at"; echo "== $at"
-          for bytes in 2048 12000; do mkdir -p "$at/$bytes"
-          for r in 1 2 3; do for w in ../oldc .; do
-            rm -rf "$at/$bytes/drive" "$at/$bytes/dest"; mkdir -p "$at/$bytes/drive" "$at/$bytes/dest"
-            echo "$bytes $w $($(x $w bench_copy) run "$at/$bytes/src" "$at/$bytes/drive" "$at/$bytes/dest" 20000 $bytes 0 2>&1 | grep '^check')"
-          done; done; done; done
-      - name: Scan
-        shell: bash
-        run: |
-          x() { if [ -x $1/b/Release/$2.exe ]; then echo $1/b/Release/$2.exe; else echo $1/b/$2; fi; }
-          mkdir -p "$RUNNER_TEMP/bs"
-          for r in 1 2 3; do for w in ../olds ../news; do echo "== $w"; $(x $w bench_scan) "$RUNNER_TEMP/bs" 200000 64 0 | cut -c1-80; done; done
+          for at in /dev/shm/bm "$RUNNER_TEMP/bm"; do mkdir -p "$at"; echo "== $at"
+          for r in 1 2 3; do for w in ../w*; do echo "$w $(TMPDIR=$at $w/b/bench_many 20000 0 2>&1 | grep -i check | tr '\n' ' ')"; done; done; done

@@ -3898,7 +3898,7 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
      * drive that goes in the first few files is noticed after a few, as it
      * was when they were read one at a time. */
     check_item *items = calloc(CHECK_AHEAD, sizeof(*items));
-    bd_crew *crew = bd_crew_new(total_files > 1 ? CHECK_THREADS : 0, bd_option_get(cat, "low_priority"));
+    bd_crew *crew = bd_crew_new(total_files > 1 && !bd_test_one_by_one ? CHECK_THREADS : 0, bd_option_get(cat, "low_priority"));
     check_reads cr = {store, cat->key, items};
     read_depth depth;
     {
@@ -3915,6 +3915,7 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
         if (ahead < 32) ahead = 32; /* also what one question whether the drive is there answers for */
         if (ahead > head + 1) ahead = head + 1;
         if (ahead > CHECK_AHEAD) ahead = CHECK_AHEAD;
+        if (bd_test_one_by_one) ahead = 1;
         if (head < tail && depth.big_alone && items[head % CHECK_AHEAD].stored_size > CHECK_SMALL) ahead = 1;
         /* Not for the one place that the copy just taken in left, or every
          * run would be of one. */

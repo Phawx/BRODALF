@@ -1515,9 +1515,6 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
         stats->known = 1;
         return BD_OK;
     }
-    /* Which of the many files the changes are of would not be told apart. */
-    if (one(cat, "SELECT EXISTS(SELECT 1 FROM main.alarms WHERE accepted_job IS NULL)") != 0)
-        return bd_fail(cat, BD_ERR_INVALID, "many files on this PC changed at once, and you did not say yet whether that was you: answer that first");
     if ((s = key_for(cat, copy, &h, secret, recovery, key, &have)) != BD_OK) return s;
     int rc = bd_look_open(copy, have ? key : NULL, &l, &rep);
     s = bd_copy_status(cat, copy, rc, &rep);

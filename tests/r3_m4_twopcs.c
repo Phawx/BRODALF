@@ -382,8 +382,13 @@ static void two_pcs(int s, int rounds)
                 }
                 bd_take_in_stats ts;
                 later();
+                /* Many files changed at once, and no answer yet. */
+                int alarm = pick(3) == 0;
+                if (alarm) sqlite3_exec(cat->db, "INSERT INTO alarms(first_job, found_job) SELECT MAX(1,MAX(id)-6), MAX(id)-2 FROM jobs", NULL, NULL, NULL);
                 REQUIRE_OK(bd_take_in(cat, dc.path, NULL, 0, &ts, keep, NULL), cat);
                 n_taken++;
+                if (alarm && number(cat->db, "SELECT COUNT(*) FROM alarms WHERE accepted_job IS NULL AND first_job<=found_job") < 1) FAIL("a warning is gone");
+                if (alarm) bd_mass_change_accept(cat);
                 state_read(&now, at("src"));
                 if (!same_state(&mine, &now)) FAIL("taking in changed a file on the PC");
                 state_free(&now);

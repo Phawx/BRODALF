@@ -1241,8 +1241,7 @@ beside mine** (`catch-up --both`) restores it next to yours. So are files
 renamed or deleted in the other place that are here as they were; BRODALF
 deletes none of them.
 
-Two things are not brought in: while you have not said yet whether many files
-that changed at once were changed by you, that comes first; and two copies
+One thing it cannot do: two copies
 that were each set to encrypt only after they went separate ways have
 different keys, so they stay two databases, and BRODALF says so.
 

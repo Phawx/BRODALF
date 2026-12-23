@@ -5459,9 +5459,6 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"enter the passphrase of the copy of the database on the drive", N_(L"Enter the passphrase of the copy of the database on the drive.")},
     {"wait until the job that runs is done", N_(L"Wait until the job that runs is done.")},
     {"%p is a copy of another database, not of this one", N_(L"%ls is a copy of another database, not of this one.")},
-    {"many files on this PC changed at once, and you did not say yet whether that was you: answer that first",
-     N_(L"Many files on this PC changed since the last backup, and you did not say yet whether that was you. Review them at the top of "
-        L"the window first, then bring in what the drive knows.")},
     {"this database and the copy on the drive were each set to encrypt after they parted, with a key of its own. One database cannot "
      "open what both encrypted, so keep both: this one, and the other recovered into a file of its own",
      N_(L"This database and the copy on the drive were each set to encrypt after they parted, with a key of its own. One database cannot "

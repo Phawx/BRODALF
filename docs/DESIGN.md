@@ -1661,10 +1661,12 @@ their place), contents by checksum.
   encrypted: those of both. Settings and skip lists are this database's; a root
   that it did not have comes with its own.
 
-Not taken in: a database while many files that changed at once wait for the
-person's word, since its counts would hide them; two copies with different master
+A warning that many files changed at once stands: what the other copy had
+backed up before that is no part of it any more, all else still is.
+
+Not taken in: two copies with different master
 keys (each set to encrypt after they parted), since what one sealed the other's key
-does not open. Both are said, and nothing is changed. When only the other has
+does not open. That is said, and nothing is changed. When only the other has
 a passphrase, this database gets it with its key.
 
 `tests/r3_m4_twopcs.c` goes through random stories of two PCs and three

@@ -353,6 +353,31 @@ if want("intact"):
     db2 = os.path.join(b, "new.brodalf")
     expect(None, "intact: recover", "recover", ds["Red"], db2, no_out=["elsewhere", "not brought up to date"])
 
+if want("many-changed"):
+    # The database alone was lost and recovered from the older drive: many files
+    # seem changed at once, until the newer one says what they are.
+    for hit in (0, 1):
+        t = "many%d" % hit
+        b, r, db, ds = setup(t, ("Red", "Blue"), n=100)
+        expect(0, t + ": both", "backup", db, "Red", "Blue", "--scan")
+        for i in range(60):
+            write(r + "/f%03d.txt" % i, "changed by the person %d" % i)
+        expect(None, t + ": Blue", "backup", db, "Blue", "--scan", "--accept-changes")
+        unplug(ds["Blue"])
+        if hit:
+            for i in range(100):
+                write(r + "/f%03d.txt" % i, "locked, pay %d" % i)
+        db2 = os.path.join(b, "new.brodalf")
+        expect(None, t + ": recover from Red", "recover", ds["Red"], db2)
+        expect(5, t + ": a warning", "backup", db2, "Red", "--scan", any_="many files changed")
+        plug(ds["Blue"])
+        expect(0, t + ": take in", "take-in", db2, ds["Blue"], out="brought in:")
+        if hit:
+            expect(5, t + ": the warning stands", "backup", db2, "Red", "--scan", any_="many files changed")
+        else:
+            expect(0, t + ": no warning", "backup", db2, "Red", "--scan", no_any="many files changed")
+        expect(0, t + ": nothing more", "take-in", db2, "Blue", out="nothing to bring in")
+
 if want("never-backed"):
     b, r, db, ds = setup("never", ("Red",), n=12)
     expect(0, "never: first", "backup", db, ds["Red"], "--scan")

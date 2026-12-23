@@ -745,6 +745,12 @@ static bd_status drive_went(bd_catalog *cat, bd_status s, int64_t media_id)
                               NULL);
 }
 
+static void cut_to_folder(char *path)
+{
+    size_t len = strlen(path) - strlen(bd_rel_basename(path));
+    if (len > 1) path[len - 1] = '\0';
+}
+
 bd_status bd_behind_beside(bd_catalog *cat, int64_t source_id, bd_catch_up_stats *stats, bd_log_fn log, void *log_ctx)
 {
     bd_catch_up_stats local;
@@ -776,11 +782,17 @@ bd_status bd_behind_beside(bd_catalog *cat, int64_t source_id, bd_catch_up_stats
         } else {
             /* In its folder; where a file has the place of that here, in the
              * one above. */
-            size_t top = strlen(root), len;
-            do {
-                len = strlen(path) - strlen(bd_rel_basename(path));
-                if (len > 1) path[len - 1] = '\0';
-            } while (strlen(path) > top && bd_stat(path, &st) == 0 && !st.is_dir);
+            size_t top = strlen(root);
+            char *up = NULL;
+            cut_to_folder(path);
+            for (up = bd_strdup(path); up && strlen(up) > top; cut_to_folder(up)) {
+                if (bd_stat(up, &st) != 0) continue; /* the restore makes it */
+                if (st.is_dir) break;
+                cut_to_folder(up);
+                memcpy(path, up, strlen(up) + 1);
+                break;
+            }
+            free(up);
             bd_restore_opts opts;
             bd_restore_stats rs;
             memset(&opts, 0, sizeof(opts));

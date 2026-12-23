@@ -1890,10 +1890,6 @@ msgid "%ls is a copy of another database, not of this one."
 msgstr ""
 
 msgid ""
-"Many files on this PC changed since the last backup, and you did not say yet whether that was you. Review them at the top of the window first, then bring in what the drive knows."
-msgstr ""
-
-msgid ""
 "This database and the copy on the drive were each set to encrypt after they parted, with a key of its own. One database cannot open what both encrypted, so nothing was brought in. Keep both: this one, and the other one recovered into a file of its own (File > Recover the database from a backup drive...)."
 msgstr ""
 

@@ -367,14 +367,16 @@ records the path in the temp table `in_use` and leaves the catalog as it
 was; `bd_list_in_use` lists them and the GUI says to close the program that
 holds them and scan again. That table goes with the session, so what a scan
 could not read is kept in the database as well, until a scan reads it:
-`unread_files` (why, `bd_unread_why`: in use, no permission, in the cloud, or
-a scan was stopped before it; the size it has now, when it was found) and
-`unread_folders` (folders that could not be listed). A file in
-`unread_files` has no copy that counts, whatever its older versions have:
-`BD_SQL_UNREAD` and `BD_SQL_NOT_CURRENT` (`src/internal.h`) are in every
-query of current copies, risk, sets, pending and the next backup, and
-`bd_files_unread`, `bd_folders_unread` and `bd_unseen_get` say what is
-there. The tree and the search never show such a folder as available. An older BRODALF does not read these tables, and counts as it did. (0.5.0 read such files from a VSS shadow copy
+`nodes.unread` (why, `bd_unread_why`: in use, no permission, or a scan was
+stopped before it), `unread_size` and `unread_ms` (the size it has now, when
+it was found), and `nodes.cloud` (1 online-only, 2 changed since it was
+read). On a folder's row `unread` says that it could not be listed; one that
+the database does not know yet is noted on the nearest folder above it that
+it does, a root that has no row in `sources.unlisted_ms`. A file with one of
+these has no copy that counts, whatever its older versions have, in every
+view ([One answer](#one-answer-to-is-this-file-safe)); `bd_files_unread`,
+`bd_folders_unread` and `bd_unseen_get` say what is there. The tree and the
+search never show such a folder as available. (0.5.0 read such files from a VSS shadow copy
 through an elevated helper; 0.6.0 took that out, and 0.9.0 brings it back
 as an offer, below.)
 
@@ -508,22 +510,12 @@ steps of a job is not lost when the next step clears the flag.
   drive unplugged in the first few files is noticed after a few, as when
   copies were read one at a time. For 20,000 small files on the Windows
   runner a check took 2.19 to 3.92 s before and 0.74 to 1.43 s after.
-- What a view says of every file is worked out in one pass over them, not in
-  subqueries for each: `src/pass.c` reads each file with its versions and
-  their copies in the order of the paths, with the drives in memory, and
-  gives what follows (which copies count, what a restore brings back, what
-  only an extra place holds), the same as the SQL macros of those names in
-  `internal.h`. A change to one of those rules is made in both. The tree
-  and the roots add up each folder once from it (`bd_sums`); `src/survey.c`
-  counts the files at risk, the full copies, what each drive holds and the
-  mass change check in the same pass, and leaves the files at risk in
-  `temp.risk_files`, those alike to every drive as one row of
-  `temp.risk_groups`, so which drive helps is asked once a group.
-- What a pass found is kept while nothing changes: `bd_memo_key` is SQLite's
-  count of changed rows less BRODALF's own notes in TEMP tables
-  (`bd_own_begin`), and nothing is kept inside a transaction, which could be
-  rolled back. So a command that asks for several of these reads the files
-  once. `bd_list_source_rows` looks a root up without counting its files.
+- No view goes through the files to count them: they are counted by kind as
+  they change ([below](#one-answer-to-is-this-file-safe)). What was worked
+  out is kept while nothing changes: `bd_memo_key` is SQLite's count of
+  changed rows less BRODALF's own notes in TEMP tables (`bd_own_begin`), and
+  a transaction taken back counts as a change. `bd_list_source_rows` looks a
+  root up without counting its files.
 - `tests/golden` keeps what every listing command says, as text and as
   JSON, on 24 made databases; `tests/bench_cmds.py` times every command on
   one of many files.
@@ -537,6 +529,46 @@ steps of a job is not lost when the next step clears the flag.
   with Defender on, as a runner has it), before the speed work
   (672e568) and after (fab6ea5): see the README's
   [Speed](../README.md#speed).
+
+## One answer to "is this file safe"
+
+Every view, every headline number and every exit code that says whether
+files are safe asks `src/facts.c`.
+
+- Each file has a kind, `nodes.kind`. The table `kinds` has a row for each
+  combination there is: the root, `situation` (deleted, left out, seen,
+  unread, in the cloud, never read, held: `BD_KIND_*`), `held` (the copies
+  of the version it has now: `1gr,2gs` is a good copy on drive 1 that was
+  read back and a good, encrypted one on drive 2; `b` damaged, `m` missing)
+  and `older` (the same of each other version that has copies, the one
+  current last first), with how many files and bytes are so. 200,000 files
+  are a few dozen kinds.
+- TEMP triggers on `nodes`, `versions` and `copies` note each file whose kind
+  may change. `bd_commit` works those out again, and then commits;
+  `bd_exec(cat, "COMMIT")` is the same thing. A change to these tables is
+  made between `bd_begin` and `bd_end`, with `bd_step_change` for one
+  statement, or through `bd_exec`. A commit by any other way with files
+  still noted is refused (SQLite's commit hook), so a number cannot be left
+  behind.
+- What depends on the drives as they are now (plugged in, lost, wiped, on
+  the same disk) is not kept: `bd_facts_get` works it out for each kind
+  (`bd_pass_settle` in `src/pass.c`), once, until something changes.
+  `bd_held_get` gives what follows for a kind; `bd_held_file` for one file,
+  which differs only when another file's copy has what it holds now. In SQL,
+  `bd_fact(kind, what)` and `json_each(list of kinds)` do the same.
+- `src/survey.c` adds the kinds up into the figures the views show: files at
+  risk, full copies, what each drive holds, the mass change check.
+  `bd_safety_get` is the verdict: `problem` when a file is short of copies or
+  something in the folders is not known, `to_do` unless all of that only
+  waits for its root's disk.
+- `bd_audit` counts again file by file from the rows (`bd_pass_files`, a way
+  of its own) and compares. With `BRODALF_AUDIT=1` in the environment, as in
+  every test, each database is audited as it is closed, and the program
+  stops at the first difference.
+
+Moving a database into memory (`sqlite3_deserialize`) throws away the schema
+that TEMP triggers and SQLite's built-in table functions point into:
+`bd_dirty_pause` drops them before it, `bd_dirty_again` makes them after.
 
 ## Ghost tree states
 

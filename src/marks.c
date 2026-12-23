@@ -179,11 +179,24 @@ bd_status bd_list_stars_lost(bd_catalog *cat, bd_mark_fn fn, void *ctx, int64_t 
     return bd_rows_ok(cat, reads, BD_OK);
 }
 
+/* 1 when something is marked in table: without it no file need be asked. */
+static int any_marked(bd_catalog *cat, const char *table)
+{
+    char sql[80];
+    sqlite3_stmt *q;
+    snprintf(sql, sizeof(sql), "SELECT 1 FROM %s LIMIT 1", table);
+    if (sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) return 1;
+    int any = sqlite3_step(q) != SQLITE_DONE;
+    sqlite3_finalize(q);
+    return any;
+}
+
 bd_status bd_starred_totals(bd_catalog *cat, int64_t *files, int64_t *bytes)
 {
     sqlite3_stmt *q;
     if (files) *files = 0;
     if (bytes) *bytes = 0;
+    if (!any_marked(cat, "stars")) return BD_OK;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT COUNT(*), COALESCE(SUM(v.size),0) FROM nodes n JOIN versions v ON v.id=n.current_version_id"
                            " WHERE" LIVE_FILES " AND " BD_SQL_MARKED("stars", "n"),
@@ -251,6 +264,7 @@ bd_status bd_encrypt_stats_get(bd_catalog *cat, bd_encrypt_stats *out)
 {
     memset(out, 0, sizeof(*out));
     sqlite3_stmt *q;
+    if (!any_marked(cat, "encrypt_paths")) goto drives;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT COUNT(*), COALESCE(SUM(v.size),0),"
                            " COALESCE(SUM((SELECT COUNT(*) FROM copies c WHERE" SEALED_COPY ")),0),"
@@ -294,6 +308,7 @@ bd_status bd_encrypt_stats_get(bd_catalog *cat, bd_encrypt_stats *out)
         out->plain_lost = sqlite3_column_int64(q, 2);
     }
     sqlite3_finalize(q);
+drives:
     if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM media WHERE encrypted<>0 AND retired_ms IS NULL", -1, &q, NULL) == SQLITE_OK) {
         if (sqlite3_step(q) == SQLITE_ROW) out->drives_encrypted = sqlite3_column_int64(q, 0);
         sqlite3_finalize(q);
@@ -306,6 +321,7 @@ bd_status bd_encrypt_plain_media(bd_catalog *cat, bd_plain_copies_fn fn, void *c
 {
     int64_t reads = cat ? cat->reads_failed : 0;
     sqlite3_stmt *q;
+    if (!any_marked(cat, "encrypt_paths")) return BD_OK;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT m.label, m.secondary<>0, COUNT(*), SUM(p.older),"
                            " drive_lost_why(m.standing)" PLAIN_ON
@@ -385,8 +401,8 @@ bd_status bd_efs_files(bd_catalog *cat, int64_t source_id, int64_t *files, int64
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT COUNT(*), COALESCE(SUM(NOT " BD_SQL_MARKED("encrypt_paths", "n") "),0)"
-                           " FROM file_traits t JOIN nodes n ON n.id=t.node_id"
-                           " WHERE t.efs<>0 AND n.is_dir=0 AND n.deleted=0 AND (?1=0 OR n.source_id=?1) AND " BD_SQL_ACTIVE("n"),
+                           " FROM nodes n INDEXED BY nodes_efs"
+                           " WHERE n.efs<>0 AND n.is_dir=0 AND n.deleted=0 AND (?1=0 OR n.source_id=?1) AND " BD_SQL_ACTIVE("n"),
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "count the files Windows encrypts");
     sqlite3_bind_int64(q, 1, source_id);

@@ -107,8 +107,8 @@ static void fill(bd_catalog *cat)
              at("R"), FILES);
     if (bd_exec(cat, sql) != 0 ||
         bd_exec(cat, "INSERT INTO copies(version_id, media_id, path_on_media, stored_size, stored_mtime_ns, written_ms)"
-                     " SELECT v.id, m.id, 'R/f'||v.id, 10, 1, 1 FROM versions v JOIN media m ON m.label IN ('A','B') AND (m.label='A' OR v.id%2=0);"
-                     "COMMIT") != 0) {
+                     " SELECT v.id, m.id, 'R/f'||v.id, 10, 1, 1 FROM versions v JOIN media m ON m.label IN ('A','B') AND (m.label='A' OR v.id%2=0)") != 0 ||
+        bd_commit(cat) != 0) {
         fprintf(stderr, "cannot fill the database: %s\n", sqlite3_errmsg(cat->db));
         exit(1);
     }

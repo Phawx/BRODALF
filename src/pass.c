@@ -16,9 +16,9 @@
 
 int64_t bd_memo_key(bd_catalog *cat)
 {
-    /* Inside a transaction a rollback could take back what was read. */
-    if (!cat->db || !sqlite3_get_autocommit(cat->db)) return -1;
-    return (int64_t)sqlite3_total_changes64(cat->db) - cat->memo_own;
+    if (!cat->db) return -1;
+    /* A rollback takes back what was read: it counts as a change. */
+    return (int64_t)sqlite3_total_changes64(cat->db) - cat->memo_own + cat->memo_rolled;
 }
 
 void bd_db_lock(bd_catalog *cat)
@@ -133,28 +133,24 @@ static int cmp_by_id(const void *a, const void *b)
     return x < y ? -1 : x > y;
 }
 
-/* A row for a file that has one in unread_files or online_only. */
-struct pass_note { int64_t node_id, version_id, size; int no_version, why; };
-
 struct bd_pass {
     bd_catalog *cat;
     bd_pass_drive *drives; /* sorted by name */
-    int n_drives, last;
-    struct pass_note *unread, *online;
-    size_t n_unread, n_online;
+    int n_drives;
     int64_t *same_now, *same_disk; /* same_disk: pairs of media_id, source_id */
     size_t n_same_now, n_same_disk;
     bd_pass_copy *copies;
     int cap;
-    sqlite3_stmt *one;
 };
+
+static int drive_index(const bd_pass *w, int64_t media_id);
+int bd_pass_drive_index(const bd_pass *w, int64_t media_id) { return drive_index(w, media_id); }
 
 int bd_pass_drives(const bd_pass *w) { return w->n_drives; }
 const bd_pass_drive *bd_pass_drive_at(const bd_pass *w, int i) { return &w->drives[i]; }
 
-static int drive_index(bd_pass *w, int64_t media_id)
+static int drive_index(const bd_pass *w, int64_t media_id)
 {
-    if (w->last < w->n_drives && w->drives[w->drives[w->last].slot].id == media_id) return w->drives[w->last].slot;
     int lo = 0, hi = w->n_drives;
     while (lo < hi) {
         int mid = (lo + hi) / 2;
@@ -162,7 +158,6 @@ static int drive_index(bd_pass *w, int64_t media_id)
         else hi = mid;
     }
     if (lo >= w->n_drives || w->drives[lo].by_id != media_id) return -1;
-    w->last = lo;
     return w->drives[lo].slot;
 }
 
@@ -186,50 +181,15 @@ static int load_ids(bd_catalog *cat, const char *sql, int cols, int64_t **out, s
     return sqlite3_finalize(q) == SQLITE_OK ? 0 : -1;
 }
 
-static int load_notes(bd_catalog *cat, const char *sql, struct pass_note **out, size_t *n)
-{
-    sqlite3_stmt *q;
-    size_t cap = 0;
-    if (sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) return -1;
-    while (bd_row(cat, q)) {
-        if (*n == cap) {
-            size_t c = cap ? cap * 2 : 64;
-            struct pass_note *p = realloc(*out, c * sizeof(*p));
-            if (!p) { sqlite3_finalize(q); return -1; }
-            *out = p;
-            cap = c;
-        }
-        struct pass_note *w = &(*out)[(*n)++];
-        w->node_id = sqlite3_column_int64(q, 0);
-        w->no_version = sqlite3_column_type(q, 1) == SQLITE_NULL;
-        w->version_id = sqlite3_column_int64(q, 1);
-        w->why = sqlite3_column_int(q, 2);
-        w->size = sqlite3_column_int64(q, 3);
-    }
-    return sqlite3_finalize(q) == SQLITE_OK ? 0 : -1;
-}
-
-/* The note on a file that is still about its current version. */
-static const struct pass_note *note_of(const struct pass_note *v, size_t n, int64_t node_id, int64_t current)
-{
-    size_t lo = 0, hi = n;
-    while (lo < hi) {
-        size_t mid = (lo + hi) / 2;
-        if (v[mid].node_id < node_id) lo = mid + 1;
-        else hi = mid;
-    }
-    if (lo >= n || v[lo].node_id != node_id) return NULL;
-    return (v[lo].no_version ? current == 0 : current != 0 && v[lo].version_id == current) ? &v[lo] : NULL;
-}
-
 void bd_pass_close(bd_pass *w)
 {
     if (!w) return;
-    for (int i = 0; i < w->n_drives; i++) free(w->drives[i].label);
-    sqlite3_finalize(w->one);
+    for (int i = 0; i < w->n_drives; i++) {
+        free(w->drives[i].label);
+        free(w->drives[i].location);
+        free(w->drives[i].lost_why);
+    }
     free(w->drives);
-    free(w->unread);
-    free(w->online);
     free(w->same_now);
     free(w->same_disk);
     free(w->copies);
@@ -244,21 +204,24 @@ bd_pass *bd_pass_open(bd_catalog *cat)
     w->cat = cat;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT m.id, m.label, m.secondary<>0, EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id),"
-                           " NOT (" BD_SQL_COUNTS_MEDIA("m.id") "),"
-                           " EXISTS(SELECT 1 FROM temp.drive_now dn WHERE dn.media_id=m.id AND dn.gone), " BD_SQL_DISK("m.id") ","
-                           " EXISTS(SELECT 1 FROM temp.uncounted uc WHERE uc.media_id=m.id), m.retired_ms IS NOT NULL"
+                           " m.secondary<>0 OR NOT drive_counts(m.standing), drive_gone(m.standing), COALESCE(m.disk_id,-m.id),"
+                           " drive_uncounted(m.standing), m.retired_ms IS NOT NULL,"
+                           " MAX(COALESCE(m.through_ms,0),COALESCE((SELECT CAST(value AS INTEGER) FROM settings"
+                           "  WHERE key='deletions_accepted_ms'),0)), m.kind='drive',"
+                           " CASE WHEN " BD_SQL_TEST_FAILED("m.id") " THEN 1 WHEN " BD_SQL_TEST_WAITS("m.id") " THEN 2 ELSE 0 END,"
+                           " trim(COALESCE(m.location,'')), COALESCE(drive_lost_why(m.standing),'')"
                            " FROM media m ORDER BY m.label COLLATE NOCASE, m.id",
                            -1, &q, NULL) != SQLITE_OK) {
         free(w);
         return NULL;
     }
-    char **disks = NULL;
+    int64_t *disks = NULL;
     int cap = 0, ok = 1;
     while (ok && bd_row(cat, q)) {
         if (w->n_drives == cap) {
             int c = cap ? cap * 2 : 16;
             bd_pass_drive *p = realloc(w->drives, (size_t)c * sizeof(*p));
-            char **d = p ? realloc(disks, (size_t)c * sizeof(*d)) : NULL;
+            int64_t *d = p ? realloc(disks, (size_t)c * sizeof(*d)) : NULL;
             if (p) w->drives = p;
             if (d) disks = d;
             if (!p || !d) { ok = 0; break; }
@@ -275,15 +238,17 @@ bd_pass *bd_pass_open(bd_catalog *cat)
         d->gone = sqlite3_column_int(q, 5);
         d->uncounted = sqlite3_column_int(q, 7);
         d->retired = sqlite3_column_int(q, 8);
-        const char *disk = (const char *)sqlite3_column_text(q, 6);
-        disks[w->n_drives] = bd_strdup(disk ? disk : "");
-        for (d->disk = 0; d->disk < w->n_drives; d->disk++)
-            if (disks[d->disk] && disks[w->n_drives] && strcmp(disks[d->disk], disks[w->n_drives]) == 0) break;
-        if (!d->label || !disks[w->n_drives]) ok = 0;
+        d->through_ms = sqlite3_column_int64(q, 9);
+        d->is_drive = sqlite3_column_int(q, 10);
+        d->test = sqlite3_column_int(q, 11);
+        d->location = bd_strdup((const char *)sqlite3_column_text(q, 12));
+        d->lost_why = bd_strdup((const char *)sqlite3_column_text(q, 13));
+        disks[w->n_drives] = sqlite3_column_int64(q, 6);
+        for (d->disk = 0; disks[d->disk] != disks[w->n_drives];) d->disk++;
+        if (!d->label || !d->location || !d->lost_why) ok = 0;
         w->n_drives++;
     }
     if (sqlite3_finalize(q) != SQLITE_OK) ok = 0;
-    for (int i = 0; i < w->n_drives; i++) free(disks[i]);
     free(disks);
     if (ok && w->n_drives) {
         /* by_id and slot: the drives by ID, each saying where it is. */
@@ -299,9 +264,7 @@ bd_pass *bd_pass_open(bd_catalog *cat)
             free(t);
         }
     }
-    if (!ok || load_notes(cat, "SELECT node_id, version_id, why, size FROM unread_files ORDER BY node_id", &w->unread, &w->n_unread) != 0 ||
-        load_notes(cat, "SELECT node_id, version_id, changed, 0 FROM online_only ORDER BY node_id", &w->online, &w->n_online) != 0 ||
-        load_ids(cat, "SELECT version_id FROM temp.same_now ORDER BY version_id", 1, &w->same_now, &w->n_same_now) != 0 ||
+    if (!ok || load_ids(cat, "SELECT version_id FROM temp.same_now ORDER BY version_id", 1, &w->same_now, &w->n_same_now) != 0 ||
         load_ids(cat, "SELECT media_id, source_id FROM temp.same_disk ORDER BY media_id, source_id", 2, &w->same_disk, &w->n_same_disk) != 0) {
         bd_pass_close(w);
         return NULL;
@@ -338,16 +301,13 @@ int bd_pass_counts(const bd_pass *w, const bd_pass_file *f, const bd_pass_copy *
 }
 
 /* What the copies of f say. */
-static void settle(bd_pass *w, bd_pass_file *f)
+void bd_pass_settle(const bd_pass *w, bd_pass_file *f, const bd_pass_copy *cs, int n)
 {
-    const bd_pass_copy *cs = w->copies;
     f->copies = cs;
-    const struct pass_note *u = w->n_unread ? note_of(w->unread, w->n_unread, f->node_id, f->current) : NULL;
-    const struct pass_note *o = w->n_online ? note_of(w->online, w->n_online, f->node_id, f->current) : NULL;
-    f->unread = u != NULL;
-    f->unread_why = u ? u->why : 0;
-    f->size_now = u ? u->size : f->size;
-    f->online = o ? o->why + 1 : 0;
+    f->n_copies = n;
+    f->unread = f->unread_why != 0;
+    f->size_now = f->unread && f->unread_size >= 0 ? f->unread_size : f->size;
+    f->backed_up = f->restorable = 0;
     f->cur_available = f->cur_copy = f->bad_connected = f->any_copy = f->cur_ok = f->older_ok = f->copies_counted = 0;
     int cur_drive = 0, any_ok = 0, any_available = 0, cur_restorable = 0, best_available = 0;
     int64_t best = 0, best_seq = -1;
@@ -374,6 +334,7 @@ static void settle(bd_pass *w, bd_pass_file *f)
                 if (is_cur) {
                     cur_drive = 1;
                     if (!d->gone) f->cur_copy = 1;
+                    if (!d->retired && !f->cur_held) f->backed_up = 1;
                 }
             }
             if (is_cur && bd_pass_counts(w, f, &cs[j])) {
@@ -414,46 +375,33 @@ static void settle(bd_pass *w, bd_pass_file *f)
     f->restore_available = best_available;
     f->place_only = !cur_drive && (f->cur_ok || (any_ok && !f->any_copy));
     if (f->unread) f->cur_available = f->cur_copy = 0;
+    f->restorable = cur_restorable || best;
+    f->cur_restorable = cur_restorable;
+    f->oo = f->online ? f->online : !f->current ? 4 : f->unread ? 3 : 0;
+    f->cp = f->oo >= 2 ? 0 : f->copies_counted;
+    f->older_only = f->oo >= 2 ? f->cur_ok || f->older_ok : !f->cur_ok && f->older_ok;
 }
 
-int bd_pass_one(bd_pass *w, bd_pass_file *f)
+int bd_gone_counts(const bd_pass *w, const bd_pass_file *f, int64_t mark, int in_mass_change, int drive, int every)
 {
-    if (!w->one && sqlite3_prepare_v2(w->cat->db,
-                                      "SELECT v.id, v.version_no, COALESCE(v.current_seq,0), v.mtime_ns, c.media_id, c.state='ok',"
-                                      " c.last_full_check_ms IS NOT NULL FROM versions v"
-                                      " LEFT JOIN copies c INDEXED BY copies_version ON c.version_id=v.id WHERE v.node_id=?1"
-                                      " ORDER BY v.version_no",
-                                      -1, &w->one, NULL) != SQLITE_OK)
-        return -1;
-    sqlite3_stmt *q = w->one;
-    sqlite3_bind_int64(q, 1, f->node_id);
-    f->n_copies = f->n_versions = f->version_no = 0;
-    f->version_mtime_ns = 0;
-    int64_t was = 0;
-    int bad = 0;
-    while (bd_row(w->cat, q)) {
-        bd_pass_copy c;
-        c.version_id = sqlite3_column_int64(q, 0);
-        c.version_no = sqlite3_column_int(q, 1);
-        c.seq = sqlite3_column_int64(q, 2);
-        c.drive = sqlite3_column_type(q, 4) == SQLITE_NULL ? -1 : drive_index(w, sqlite3_column_int64(q, 4));
-        c.ok = sqlite3_column_int(q, 5);
-        c.read_back = sqlite3_column_int(q, 6);
-        c.stored_size = c.written_ms = 0;
-        c.held = 0;
-        if (c.version_id != was) {
-            f->n_versions++;
-            was = c.version_id;
-            if (c.version_id == f->current) {
-                f->version_no = c.version_no;
-                f->version_mtime_ns = sqlite3_column_int64(q, 3);
-            }
-        }
-        if (add_copy(w, f, &c) != 0) { bad = 1; break; }
+    if (!f->deleted || f->left_out || f->deleted_ack) return 0;
+    if (!every) return drive >= 0 && mark > w->drives[drive].through_ms;
+    int before = 0, since = 0; /* a drive that holds it had its last backup go through before, or since */
+    for (int i = 0; i < f->n_copies; i++) {
+        const bd_pass_copy *c = &f->copies[i];
+        if (!c->ok || c->drive < 0 || w->drives[c->drive].secondary) continue;
+        if (w->drives[c->drive].through_ms < mark) before = 1;
+        else since = 1;
     }
-    if (sqlite3_reset(q) != SQLITE_OK || bad) return -1;
-    settle(w, f);
-    return 0;
+    return in_mass_change ? before : !since;
+}
+
+static void done_with(bd_pass *w, bd_pass_file *f)
+{
+    f->files = 1;
+    f->bytes = f->size;
+    bd_pass_settle(w, f, w->copies, f->n_copies);
+    f->bytes_now = f->size_now;
 }
 
 /* ---- every file --------------------------------------------------------- */
@@ -478,13 +426,15 @@ int bd_pass_files(bd_pass *w, int64_t source_id, const char *under, int with_del
     if (sqlite3_prepare_v2(w->cat->db,
                            len ? "SELECT n.id, n.rel_path, n.size, n.deleted, n.left_out, n.current_version_id, v.id, v.version_no,"
                                  " COALESCE(v.current_seq,0), c.media_id, c.state='ok', c.last_full_check_ms IS NOT NULL,"
-                                 " c.stored_size, c.written_ms, v.held_ms IS NOT NULL, n.deleted_ack FROM nodes n LEFT JOIN versions v ON v.node_id=n.id"
+                                 " c.stored_size, c.written_ms, v.held_ms IS NOT NULL, n.deleted_ack, n.unread, COALESCE(n.unread_size,-1), n.cloud,"
+                                 " " BD_SQL_GONE_MARK("n") ", n.gone_held_ms IS NOT NULL, c.state='missing', c.encrypted<>0, v.size FROM nodes n LEFT JOIN versions v ON v.node_id=n.id"
                                  " LEFT JOIN copies c INDEXED BY copies_version ON c.version_id=v.id"
                                  " WHERE n.source_id=?1 AND n.is_dir=0 AND (n.deleted=0 OR ?2) AND n.rel_path>?3 AND n.rel_path<?4"
                                  " ORDER BY n.rel_path"
                                : "SELECT n.id, n.rel_path, n.size, n.deleted, n.left_out, n.current_version_id, v.id, v.version_no,"
                                  " COALESCE(v.current_seq,0), c.media_id, c.state='ok', c.last_full_check_ms IS NOT NULL,"
-                                 " c.stored_size, c.written_ms, v.held_ms IS NOT NULL, n.deleted_ack FROM nodes n LEFT JOIN versions v ON v.node_id=n.id"
+                                 " c.stored_size, c.written_ms, v.held_ms IS NOT NULL, n.deleted_ack, n.unread, COALESCE(n.unread_size,-1), n.cloud,"
+                                 " " BD_SQL_GONE_MARK("n") ", n.gone_held_ms IS NOT NULL, c.state='missing', c.encrypted<>0, v.size FROM nodes n LEFT JOIN versions v ON v.node_id=n.id"
                                  " LEFT JOIN copies c INDEXED BY copies_version ON c.version_id=v.id"
                                  " WHERE n.source_id=?1 AND n.is_dir=0 AND (n.deleted=0 OR ?2) ORDER BY n.rel_path",
                            -1, &q, NULL) != SQLITE_OK) {
@@ -509,7 +459,7 @@ int bd_pass_files(bd_pass *w, int64_t source_id, const char *under, int with_del
         int64_t id = sqlite3_column_int64(q, 0);
         if (id != f.node_id) {
             if (f.node_id) {
-                settle(w, &f);
+                done_with(w, &f);
                 if (fn(ctx, w, &f)) { stop = 1; f.node_id = 0; break; }
             }
             memset(&f, 0, sizeof(f));
@@ -530,6 +480,11 @@ int bd_pass_files(bd_pass *w, int64_t source_id, const char *under, int with_del
             f.left_out = sqlite3_column_int(q, 4);
             f.current = sqlite3_column_int64(q, 5);
             f.deleted_ack = sqlite3_column_int(q, 15);
+            f.unread_why = sqlite3_column_int(q, 16);
+            f.unread_size = sqlite3_column_int64(q, 17);
+            f.online = sqlite3_column_int(q, 18);
+            f.gone_mark = sqlite3_column_int64(q, 19);
+            f.gone_held = sqlite3_column_int(q, 20);
         }
         if (sqlite3_column_type(q, 6) == SQLITE_NULL) continue;
         bd_pass_copy c;
@@ -542,10 +497,14 @@ int bd_pass_files(bd_pass *w, int64_t source_id, const char *under, int with_del
         c.stored_size = sqlite3_column_int64(q, 12);
         c.written_ms = sqlite3_column_int64(q, 13);
         c.held = sqlite3_column_int(q, 14);
+        c.missing = sqlite3_column_int(q, 21);
+        c.sealed = sqlite3_column_int(q, 22);
+        c.size = sqlite3_column_int64(q, 23);
+        if (f.current && c.version_id == f.current) f.cur_held = c.held;
         if (add_copy(w, &f, &c) != 0) bad = 1;
     }
     if (!bad && !stop && f.node_id) {
-        settle(w, &f);
+        done_with(w, &f);
         fn(ctx, w, &f);
     }
     if (sqlite3_finalize(q) != SQLITE_OK) bad = 1;
@@ -625,7 +584,6 @@ static bd_folder_sum *sums_add(bd_sums *s, const char *path, size_t n)
     f->path = malloc(n + 1);
     f->on = calloc((size_t)s->words * 2, sizeof(*f->on));
     f->words = s->words;
-    f->drive_named = f->drive_any = -1;
     if (!f->path || !f->on) {
         free(f->path);
         free(f->on);
@@ -685,9 +643,33 @@ static int sums_open(sums_ctx *c, const char *path, size_t len)
     return 0;
 }
 
-static int sums_file(void *ctx, bd_pass *w, const bd_pass_file *f)
+/* One more file, or all of a kind, in a folder. */
+static void sum_add(bd_folder_sum *s, const bd_pass_file *f)
 {
-    sums_ctx *c = ctx;
+    int64_t n = f->files;
+    if (f->deleted) {
+        s->deleted += n;
+        if (f->left_out) s->left_out += n;
+    } else {
+        s->files += n;
+        s->bytes += f->bytes;
+        if (f->cur_available || f->restore_available) s->available += n;
+        if (!f->cur_available && f->restore_available) s->older_only += n;
+        if (f->any_copy) s->any_copy += n;
+        if (f->cur_copy) s->backed_up += n;
+        if (f->cur_copy && f->copies_counted) s->counted += n;
+        if (f->place_only) s->place_only += n;
+    }
+    if (!f->current || !f->cur_ok) return;
+    uint64_t *on = s->on + (f->deleted ? s->words : 0);
+    for (int i = 0; i < f->n_copies; i++) {
+        const bd_pass_copy *c = &f->copies[i];
+        if (c->ok && c->drive >= 0 && c->version_id == f->current) on[c->drive / 64] |= (uint64_t)1 << (c->drive % 64);
+    }
+}
+
+static int sums_file(sums_ctx *c, bd_pass_file *f)
+{
     const char *slash = strrchr(f->rel_path, '/');
     size_t len = slash ? (size_t)(slash - f->rel_path) : 0;
     if (len != c->last_len || (len && memcmp(c->last, f->rel_path, len) != 0)) {
@@ -706,53 +688,51 @@ static int sums_file(void *ctx, bd_pass *w, const bd_pass_file *f)
         memcpy(c->last, f->rel_path, len);
         c->last_len = len;
     }
-    bd_folder_sum *s = &c->s->v[c->open[c->depth - 1]];
-    if (f->deleted) {
-        s->deleted++;
-        if (f->left_out) s->left_out++;
-        for (int i = 0; i < f->n_copies; i++)
-            if (f->copies[i].ok && f->copies[i].drive >= 0 && f->copies[i].version_id == f->current)
-                s->on[s->words + f->copies[i].drive / 64] |= (uint64_t)1 << (f->copies[i].drive % 64);
-        return 0;
-    }
-    s->files++;
-    s->bytes += f->size;
-    if (f->cur_available || f->restore_available) s->available++;
-    if (!f->cur_available && f->restore_available) s->older_only++;
-    if (f->any_copy) s->any_copy++;
-    if (f->cur_copy) s->backed_up++;
-    if (f->cur_copy && f->copies_counted) s->counted++;
-    if (f->place_only) s->place_only++;
-    if (f->current && f->cur_ok)
-        for (int i = 0; i < f->n_copies; i++) {
-            if (!f->copies[i].ok || f->copies[i].drive < 0 || f->copies[i].version_id != f->current) continue;
-            int d = f->copies[i].drive;
-            const bd_pass_drive *dr = bd_pass_drive_at(w, d);
-            s->on[d / 64] |= (uint64_t)1 << (d % 64);
-            if (dr->secondary) continue;
-            /* The first in the order of the paths, for each folder it is in. */
-            for (size_t k = c->depth; k-- > 0;) {
-                bd_folder_sum *up = &c->s->v[c->open[k]];
-                int named = !dr->gone || dr->connected;
-                if (up->drive_any >= 0 && (up->drive_named >= 0 || !named)) break;
-                if (up->drive_any < 0) up->drive_any = d;
-                if (named && up->drive_named < 0) up->drive_named = d;
-            }
-        }
+    f->files = 1;
+    f->bytes = f->size;
+    sum_add(&c->s->v[c->open[c->depth - 1]], f);
     return 0;
 }
 
-bd_sums *bd_sums_make(bd_pass *w, int64_t source_id, const char *under)
+/* The files of source_id, or of the folder under in it, in the order of
+ * their paths, each with what follows for its kind. 0, or -1. */
+static int sums_files(bd_catalog *cat, bd_facts *t, int64_t source_id, const char *under, sums_ctx *c)
+{
+    sqlite3_stmt *q;
+    int some = under && *under;
+    if (sqlite3_prepare_v2(cat->db, some ? "SELECT rel_path, size, kind, id FROM nodes WHERE source_id=?1 AND is_dir=0 AND rel_path>?2||'/'"
+                                           " AND rel_path<?2||'0' ORDER BY rel_path"
+                                         : "SELECT rel_path, size, kind, id FROM nodes WHERE source_id=?1 AND is_dir=0 ORDER BY rel_path",
+                           -1, &q, NULL) != SQLITE_OK)
+        return -1;
+    sqlite3_bind_int64(q, 1, source_id);
+    if (some) sqlite3_bind_text(q, 2, under, -1, SQLITE_STATIC);
+    const bd_held *h = NULL;
+    while (!c->failed && bd_row(cat, q)) {
+        int64_t kind = sqlite3_column_int64(q, 2);
+        if (!h || h->kind != kind) h = bd_held_get(t, kind);
+        const char *p = (const char *)sqlite3_column_text(q, 0);
+        if (!h || !p) { c->failed = 1; break; }
+        bd_pass_file f, own;
+        f = *bd_held_file(t, h, sqlite3_column_int64(q, 3), &own);
+        f.rel_path = p;
+        f.size = sqlite3_column_int64(q, 1);
+        sums_file(c, &f);
+    }
+    return sqlite3_finalize(q) == SQLITE_OK ? 0 : -1;
+}
+
+bd_sums *bd_sums_make(bd_catalog *cat, bd_facts *t, int64_t source_id, const char *under)
 {
     bd_sums *s = calloc(1, sizeof(*s));
     if (!s) return NULL;
     s->users = 1;
-    s->words = (bd_pass_drives(w) + 63) / 64;
+    s->words = (bd_pass_drives(bd_facts_drives(t)) + 63) / 64;
     if (!s->words) s->words = 1;
     sums_ctx c;
     memset(&c, 0, sizeof(c));
     c.s = s;
-    if (sums_open(&c, "", 0) != 0 || bd_pass_files(w, source_id, under, 1, sums_file, &c) != 0) c.failed = 1;
+    if (sums_open(&c, "", 0) != 0 || sums_files(cat, t, source_id, under, &c) != 0) c.failed = 1;
     while (!c.failed && c.depth) sums_close(&c);
     free(c.open);
     free(c.lens);
@@ -760,6 +740,23 @@ bd_sums *bd_sums_make(bd_pass *w, int64_t source_id, const char *under)
     if (!c.failed) return s;
     bd_sums_free(s);
     return NULL;
+}
+
+int bd_root_sum(bd_facts *t, int64_t source_id, bd_folder_sum *s)
+{
+    memset(s, 0, sizeof(*s));
+    s->words = (bd_pass_drives(bd_facts_drives(t)) + 63) / 64;
+    if (!s->words) s->words = 1;
+    s->on = calloc((size_t)s->words * 2, sizeof(*s->on));
+    if (!s->on) return -1;
+    for (size_t i = 0; i < bd_facts_count(t); i++)
+        if (bd_facts_at(t, i)->source_id == source_id) {
+            int64_t borrow = bd_held_borrow(t, bd_facts_at(t, i), NULL);
+            sum_add(s, &bd_facts_at(t, i)->f);
+            s->available -= borrow;
+            s->older_only -= borrow;
+        }
+    return 0;
 }
 
 bd_sums *bd_sums_kept(bd_catalog *cat, int64_t source_id)

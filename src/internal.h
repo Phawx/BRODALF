@@ -57,7 +57,9 @@ struct bd_catalog {
      * view, which change no answer (bd_memo_key). */
     struct bd_memo *memo;
     struct bd_survey *survey; /* survey.c */
-    int64_t memo_own;
+    int64_t memo_own, memo_rolled; /* rolled: transactions taken back */
+    struct bd_dirty *dirty; /* files changed since the last commit (facts.c) */
+    struct bd_facts *facts; /* what follows for each kind of file, as things are now (facts.c) */
     /* temp.same_now is as bd_same_contents filled it when bd_memo_key was
      * same_key - 1 (same_key 0: it did not); same_any 0: it is empty. */
     int64_t same_key;
@@ -446,13 +448,17 @@ int bd_restore_then_fill(bd_catalog *cat, int64_t before_ms);
 #define BD_SQL_ACTIVE(n) "NOT EXISTS(SELECT 1 FROM sources xs WHERE xs.id=" n ".source_id AND xs.active=0)"
 
 /* The file has changed since its current version and the scan could not
- * read it (unread_files; critique 0.26.0, 1), or it changed in the cloud
- * (online_only): no copy of that version is the file as it is now. */
-#define BD_SQL_UNREAD(n) \
-    "EXISTS(SELECT 1 FROM unread_files uf WHERE uf.node_id=" n ".id AND uf.version_id IS " n ".current_version_id)"
-#define BD_SQL_NOT_CURRENT(n) \
-    "(" BD_SQL_UNREAD(n) " OR EXISTS(SELECT 1 FROM online_only xo WHERE xo.node_id=" n ".id AND xo.changed<>0"  \
-    " AND xo.version_id IS " n ".current_version_id))"
+ * read it (nodes.unread; critique 0.26.0, 1), or it changed in the cloud
+ * (nodes.cloud): no copy of that version is the file as it is now. */
+#define BD_SQL_UNREAD(n) "(" n ".unread<>0)"
+#define BD_SQL_NOT_CURRENT(n) "(" n ".unread<>0 OR " n ".cloud=2)"
+/* A file's size as last found, also when it could not be read then. */
+#define BD_SQL_SIZE_NOW(n) "(CASE WHEN " n ".unread<>0 THEN COALESCE(" n ".unread_size," n ".size) ELSE " n ".size END)"
+/* How many bytes of file n (its version of size bytes) are holes; 0 when
+ * none are known. */
+#define BD_SQL_HOLES(n, size)                                                                              \
+    "(CASE WHEN " n ".data_bytes IS NOT NULL AND " n ".data_size=" size " AND " n ".data_size-" n ".data_bytes>=" BD_HOLES_MIN_SQL \
+    " THEN " n ".data_size-" n ".data_bytes ELSE 0 END)"
 
 /* 1 when so many files changed that bd_mass_change_hold has something to
  * mark (or that could not be told). */
@@ -461,8 +467,8 @@ int bd_mass_change_large(bd_catalog *cat);
 /* ---- pass.c: one pass over the files, each with all its copies ---------- */
 
 /* The same number twice means nothing was written in between, to the
- * database or to a TEMP table a view reads (which drives are plugged in);
- * -1 inside a transaction, where nothing may be kept. */
+ * database or to a TEMP table a view reads (which drives are plugged in),
+ * and nothing taken back; -1 without a database. */
 int64_t bd_memo_key(bd_catalog *cat);
 void bd_memo_free(bd_catalog *cat);
 /* The database's own lock, which a thread may take again: what is kept and
@@ -477,10 +483,13 @@ void bd_own_end(bd_catalog *cat, int64_t began);
 
 typedef struct {
     int64_t id;
-    char *label;
+    char *label, *location, *lost_why; /* "" when there is none */
     int secondary, connected;
     int off;  /* none of its copies count (not BD_SQL_COUNTS_MEDIA) */
-    int uncounted; /* in temp.uncounted */
+    int uncounted; /* temp.uncounted.why, or 0 */
+    int is_drive;  /* no cloud account of old */
+    int test;      /* the drive test: 1 failed, 2 its data waits to be read back */
+    int64_t through_ms; /* deletions count toward a mass change for it since then */
     int retired;   /* marked lost or broken */
     int gone; /* nothing can come from it (not BD_SQL_USABLE) */
     int disk; /* the same number for drives on one disk (BD_SQL_DISK) */
@@ -495,22 +504,26 @@ typedef struct {
     int version_no;
     int drive; /* bd_pass_drive_at, or -1 */
     int ok, read_back;
-    int64_t stored_size, written_ms; /* bd_pass_files only, as held */
+    int64_t stored_size, written_ms, size; /* bd_pass_files only; size: its version's */
     int held; /* the version was found in a mass change not yet accepted (versions.held_ms) */
+    int missing, sealed; /* of those not ok: not there; encrypted */
 } bd_pass_copy;
 
 typedef struct {
     int64_t node_id, source_id, current; /* current: its current version, or 0 */
-    const char *rel_path;
+    const char *rel_path; /* "" for a kind (facts.c) */
+    int64_t files, bytes, bytes_now; /* 1 file; of a kind, all of them */
     int64_t size, size_now; /* size_now: also when the scan could not read it */
     int deleted, left_out, deleted_ack; /* deleted_ack: bd_pass_files only */
-    int unread, unread_why; /* BD_SQL_UNREAD */
-    int online;             /* online only: 1 never read, 2 changed in the cloud */
+    int unread, unread_why; /* BD_SQL_UNREAD; nodes.unread */
+    int64_t unread_size;    /* its size then, or -1 */
+    int online;             /* nodes.cloud: 1 a cloud file not on this PC, 2 changed in the cloud */
+    int cur_held; /* its current version was found in a mass change not yet accepted */
+    int64_t gone_mark; /* bd_pass_files only: BD_SQL_GONE_MARK, and gone_held_ms is set */
+    int gone_held;
     int n_copies;
     const bd_pass_copy *copies;
-    /* bd_pass_one only. */
-    int n_versions, version_no;
-    int64_t version_mtime_ns;
+    int version_no; /* of the current one, where it is known */
     /* A good copy ... */
     int cur_available;     /* of the file as it is now, on a plugged-in drive */
     int any_available;     /* of any version, on a plugged-in drive */
@@ -522,6 +535,15 @@ typedef struct {
     int copies_counted;    /* disks holding the current version that count */
     int bad_connected;     /* a damaged or missing copy on a plugged-in drive */
     int64_t restore_version; /* BD_SQL_RESTORE_VERSION, or 0 */
+    int restorable;        /* some version can be restored */
+    int cur_restorable;    /* ... the current one, from a copy of its own */
+    int backed_up;         /* a backup to some drive took in its contents now (CURRENT_BACKED_UP in backup.c) */
+    /* Toward the copies wanted: oo why no copy is the file as it is now: 1
+     * a cloud file never on this PC, 2 one changed in the cloud, 3 one
+     * changed here and not read, 4 any other never read, 0 none of these;
+     * cp the copies that count, 0 from oo 2 on; older_only: only an older
+     * version has a good copy, anywhere. */
+    int oo, cp, older_only;
 } bd_pass_file;
 
 typedef struct bd_pass bd_pass;
@@ -537,20 +559,31 @@ int bd_pass_files(bd_pass *w, int64_t source_id, const char *under, int with_del
  * on the disk of a root (temp.same_disk). */
 int bd_pass_counts(const bd_pass *w, const bd_pass_file *f, const bd_pass_copy *c);
 int bd_pass_same_disk(const bd_pass *w, int64_t media_id, int64_t source_id);
-/* One file: node_id, source_id, current and size set by the caller. */
-int bd_pass_one(bd_pass *w, bd_pass_file *f);
-
+/* What follows from the n copies cs of f, whose own fields are set. */
+void bd_pass_settle(const bd_pass *w, bd_pass_file *f, const bd_pass_copy *cs, int n);
+int bd_pass_drive_index(const bd_pass *w, int64_t media_id); /* -1: no such drive */
+/* 1 when f, a deleted file (mark: BD_SQL_GONE_MARK, in_mass_change:
+ * gone_held_ms is set), counts toward a mass change for a drive (its index
+ * in w), or with every over all drives: see GONE_COUNTS in backup.c. */
+int bd_gone_counts(const bd_pass *w, const bd_pass_file *f, int64_t mark, int in_mass_change, int drive, int every);
+/* What a drive (its index in w; -1: all of them, but for contents found in
+ * a mass change not accepted yet) has of f: 0 no good copy of any version, 1
+ * the newest it has is its contents now, or some drive has those, 2 it
+ * changed or was deleted since (survey.c; HELD_CTE in backup.c). */
+int bd_changed_on(const bd_pass *w, const bd_pass_file *f, int drive);
 /* What is in a folder, at any depth. */
 typedef struct {
     char *path;
     int64_t files, bytes, available, any_copy, backed_up, counted, older_only, place_only; /* live files; counted: of backed_up, with a copy that counts */
     int64_t deleted, left_out; /* left_out: of deleted */
-    int drive_named, drive_any; /* the first drive found that holds a current version, -1 none; named: not a gone one */
     int words;
     uint64_t *on; /* the drives holding a current version: of live files, then of deleted ones */
 } bd_folder_sum;
 typedef struct bd_sums bd_sums;
-bd_sums *bd_sums_make(bd_pass *w, int64_t source_id, const char *under); /* "": all of it */
+typedef struct bd_facts bd_facts;
+bd_sums *bd_sums_make(bd_catalog *cat, bd_facts *t, int64_t source_id, const char *under); /* NULL: all of it */
+/* The sum of a whole root, without a look at its files (s->on: to free). */
+int bd_root_sum(bd_facts *t, int64_t source_id, bd_folder_sum *s);
 void bd_sums_free(bd_sums *s);
 const bd_folder_sum *bd_sums_find(const bd_sums *s, const char *path); /* NULL: no file in it */
 int bd_sum_holds(const bd_folder_sum *f, int drive, int with_deleted);
@@ -567,6 +600,115 @@ void bd_sums_keep(bd_catalog *cat, int64_t source_id, int64_t key, bd_sums *s);
 const void *bd_memo_get(bd_catalog *cat, const char *name, int64_t id, int64_t id2, size_t *n);
 void bd_memo_put(bd_catalog *cat, const char *name, int64_t id, int64_t id2, int64_t key, const void *p, size_t n);
 
+/* ---- facts.c: whether files are safe ------------------------------------ */
+
+/* Every change of a file (nodes, versions, copies) goes in a transaction
+ * that ends here: what each file is worth and every count is brought up to
+ * date first. The commit hook refuses one that ends otherwise. 0, or -1
+ * (nothing committed; the caller rolls back). */
+int bd_commit(bd_catalog *cat);
+/* Several changes that count only together, or one that may be outside a
+ * transaction: bd_txn_begin begins one (1) unless one is open (0), -1 when
+ * it cannot; bd_txn_end with what it gave commits it, or with ok 0 takes it
+ * back. 0 when the change is made, else -1. */
+int bd_txn_begin(bd_catalog *cat);
+int bd_txn_end(bd_catalog *cat, int own, int ok);
+/* q, one such change, done so: SQLITE_DONE, or what went wrong. */
+int bd_step_change(bd_catalog *cat, sqlite3_stmt *q);
+/* bd_exec's own. */
+int bd_savepoint(bd_catalog *cat, const char *sql);
+/* As the database opens and closes; 1 while files changed that no
+ * bd_commit has seen, which the commit hook refuses. */
+int bd_dirty_begin(bd_catalog *cat);
+void bd_dirty_end(bd_catalog *cat);
+int bd_dirty_left(const bd_catalog *cat);
+/* How many copies were recorded on a drive since bd_wrote_begin. */
+void bd_wrote_begin(bd_catalog *cat, int64_t media_id);
+int64_t bd_wrote(bd_catalog *cat, int64_t media_id);
+
+/* kinds.situation */
+enum {
+    BD_KIND_DELETED = 1, BD_KIND_LEFT_OUT = 2, /* deleted: no, left out by a skip rule */
+    BD_KIND_SEEN = 4,           /* deleted_ack */
+    BD_KIND_UNREAD = 8, BD_KIND_CLOUD = 16, BD_KIND_CLOUD_CHANGED = 32, BD_KIND_NEVER_READ = 64,
+    BD_KIND_HELD = 128          /* its contents now were found in a mass change not accepted yet */
+};
+int bd_situation(const bd_pass_file *f);
+/* In a kind's bd_pass_file, its current version; the older ones with copies
+ * follow, the one current last first (bd_restore_version_at). */
+#define BD_KIND_CURRENT 1
+
+/* The files of one kind, and what follows for each of them as the drives
+ * stand now. f: as a file of that kind has it, but for its path, size and
+ * versions; files, bytes and bytes_now of all of them. */
+typedef struct {
+    int64_t kind, source_id;
+    int situation;
+    int active; /* its root is backed up */
+    bd_pass_file f;
+} bd_held;
+
+/* Every kind of file there is, as of now: made again when anything changed.
+ * It stays as it is until bd_facts_done. NULL when it cannot be read. */
+bd_facts *bd_facts_get(bd_catalog *cat);
+void bd_facts_done(bd_catalog *cat, bd_facts *f);
+void bd_facts_forget(bd_catalog *cat);
+bd_pass *bd_facts_drives(const bd_facts *f);
+size_t bd_facts_count(const bd_facts *f);
+const bd_held *bd_facts_at(const bd_facts *f, size_t i);
+const bd_held *bd_held_get(const bd_facts *f, int64_t kind); /* by nodes.kind; NULL: no such kind */
+/* What follows for one file of the kind h: the same for all of them, but
+ * for one that a restore gives from the copy of another file with the same
+ * contents (then *own, filled in). bd_held_borrow: how many of the kind are
+ * so, in the folder under (NULL or "": all of the root). */
+const bd_pass_file *bd_held_file(bd_facts *t, const bd_held *h, int64_t node_id, bd_pass_file *own);
+int bd_borrows(bd_facts *t, int64_t node_id); /* 1: what the file holds now only another file's copy has */
+int64_t bd_held_borrow(bd_facts *t, const bd_held *h, const char *under);
+/* What one drive has of a kind's files: of the current version a good copy,
+ * or a damaged or missing one; any copy at all, a good one of another
+ * version; sealed: its copy of the current one is encrypted. */
+typedef struct { unsigned good : 1, bad : 1, any : 1, older : 1, sealed : 1; } bd_drive_part;
+bd_drive_part bd_held_on(const bd_facts *t, const bd_held *h, int64_t media_id);
+/* The version of a file that a kind's restore_version (or any version in
+ * its copies) stands for (query.c). */
+int64_t bd_restore_version_at(bd_catalog *cat, int64_t node_id, int64_t kind_version);
+
+/* The kinds want says 1 for: their numbers as a JSON list, for
+ * "json_each(?) j CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=j.value"
+ * (to free); and how many files they are. */
+typedef int (*bd_kind_fn)(void *ctx, const bd_facts *t, const bd_held *h);
+char *bd_kinds_json(const bd_facts *f, bd_kind_fn want, void *ctx);
+int64_t bd_kinds_files(const bd_facts *f, bd_kind_fn want, void *ctx, int64_t *bytes);
+
+/* SQL: one of these of the kind of file n (as bd_facts_get gave them last:
+ * call it first), arg: a drive. */
+#define BD_FACT_CP 1        /* the copies that count toward those wanted (cp) */
+#define BD_FACT_COPIES 2    /* the same, also for one changed since */
+#define BD_FACT_OLDER 3     /* only an older version has a copy */
+#define BD_FACT_OO 4
+#define BD_FACT_ANY_ON 5    /* drive arg has a copy of some version, good or not */
+#define BD_FACT_AGAIN_ON 6  /* ... a damaged or missing one of the current version */
+#define BD_FACT_BACKED_UP 7
+#define BD_FACT_RESTORABLE 8
+#define BD_FACT_RESTORE_RANK 9 /* the version a restore gives: 0 the current one, else which older one with copies */
+#define BD_FACT_DISK 10     /* a copy that counts is on the disk of drive arg */
+#define BD_FACT_GOOD_ON 11  /* drive arg has a good copy of the current version */
+#define BD_FACT_HELD 12     /* its contents now were found in a mass change not accepted yet */
+#define BD_TEXT(x) BD_TEXT_(x)
+#define BD_TEXT_(x) #x
+#define BD_SQL_FACT(n, what) "bd_fact(" n ".kind," BD_TEXT(what) ")"
+#define BD_SQL_FACT_ON(n, what, arg) "bd_fact(" n ".kind," BD_TEXT(what) "," arg ")"
+int bd_facts_functions(bd_catalog *cat);
+
+/* Everything facts.c keeps worked out again from the tables, and compared:
+ * 0 when it is the same, else why says the first difference. With
+ * BRODALF_AUDIT=1 in the environment, as in the tests, every catalog is
+ * audited as it closes, and a difference ends the program. */
+int bd_audit(bd_catalog *cat, char *differs, size_t cap);
+int bd_audit_on(void);
+void bd_audit_end(bd_catalog *cat);
+int bd_survey_audit(bd_catalog *cat, char *differs, size_t cap); /* survey.c's part */
+
 /* ---- survey.c: what all files together come to ----------------------------- */
 
 typedef struct {
@@ -581,8 +723,9 @@ typedef struct {
     int64_t media_id;
     int64_t files_current, bytes_current, files_behind, bytes_behind, files_not_here, bytes_not_here, files_stopped, bytes_stopped;
     int64_t deleted_kept, left_out_kept, old_versions, old_bytes, never_read;
-    int64_t backup_ms, backup_end_ms; /* its last backup, 0 when none ended */
-    int64_t written_then;             /* good copies written during it */
+    /* Of its copies: how many but those missing, how many of them damaged,
+     * and the size of the files in the good ones. */
+    int64_t copies, damaged, bytes;
     int64_t extra_files[2], extra_bytes[2]; /* survey.c's own: files it holds that are not starred */
 } bd_survey_drive;
 
@@ -597,26 +740,14 @@ typedef struct {
 typedef struct bd_survey bd_survey;
 /* Made now, or as it was while nothing changed; good until the next call
  * that changes anything, so use it under the database's lock. NULL when it
- * fails. With it come
- *   temp.risk_files: every file short of the copies wanted: id, source_id,
- *     size, v (its current version), oo (why no copy holds it as it is: 1
- *     to 4, survey.c; 0 else), cp (its copies), older (only an older
- *     version has any), g (the group it is in),
- *   temp.risk_groups: those alike to every drive: g, source_id, cp, oo, v
- *     (the version of one of them), files, bytes. */
+ * fails. */
 const bd_survey *bd_survey_get(bd_catalog *cat);
 void bd_survey_forget(bd_catalog *cat);
 /* Of the files a drive holds (media_id 0: any), in one root: how many, how
  * many changed, how many of those are gone from their folder, as the mass
- * change check counts them (MASS_COUNT_SQL in backup.c). i: the root's
+ * change check counts them (HELD_CTE in backup.c). i: the root's
  * number, from 0; 0 when there is none. A stopped root counts nothing. */
 int bd_survey_mass(const bd_survey *s, int i, int64_t media_id, int64_t *source_id, int64_t *held, int64_t *changed, int64_t *deleted);
-/* The survey if one was made and nothing changed since, or NULL. */
-const bd_survey *bd_survey_kept(bd_catalog *cat);
-/* 1 when node_id, a deleted file, counts toward a mass change for drive
- * media_id (GONE_COUNTS in backup.c); *q is kept by the caller, who
- * finalizes it. */
-int bd_gone_counts(bd_catalog *cat, sqlite3_stmt **q, int64_t node_id, int64_t media_id);
 /* The files short of copies copies, in one root (0: all). 0, or -1. */
 int bd_survey_risk(bd_catalog *cat, int copies, int64_t source_id, bd_risk_stats *out);
 const bd_survey_drive *bd_survey_drive_of(const bd_survey *s, int64_t media_id);
@@ -971,6 +1102,8 @@ int64_t bd_media_keep_free(bd_catalog *cat, int64_t media_id);
 /* The backup roots a backup leaves out (waiting for their disk, not found,
  * held back), into temp.pv_out: how many, or -1. */
 int64_t bd_roots_left_out_fill(bd_catalog *cat);
+/* The same as a list (to free): how many, or -1. */
+int64_t bd_roots_left_out_ids(bd_catalog *cat, int64_t source_id, int64_t **ids);
 
 /* Media root directory for this catalog: <root>/BRODALF/<uuid>. */
 char *bd_media_catalog_dir(const bd_catalog *cat, const char *root);
@@ -978,12 +1111,6 @@ char *bd_media_catalog_dir(const bd_catalog *cat, const char *root);
 char *bd_connected_root(bd_catalog *cat, int64_t media_id);
 
 int bd_exec(bd_catalog *cat, const char *sql);
-/* Several changes that count only together (each commit is in the file at
- * once): bd_txn_begin gives 1 when it began a transaction, 0 inside one or
- * when it cannot; bd_txn_end ends that one, kept when ok. 0, or -1 when it
- * could not be kept (nothing of it is). */
-int bd_txn_begin(bd_catalog *cat);
-int bd_txn_end(bd_catalog *cat, int began, int ok);
 
 /* Record a drive's space (media.total_bytes/free_bytes) and log it in
  * space_log with what was happening ("plugged in", "before backup"...). */

@@ -1751,7 +1751,7 @@ bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root)
     }
     sqlite3_bind_int64(u, 1, media_id);
     sqlite3_bind_int64(u, 2, now);
-    int rc = sqlite3_step(u);
+    int rc = bd_step_change(cat, u);
     sqlite3_finalize(u);
     /* When, so its status says no check since and that those copies went
      * with the wipe, not that a check found them missing (critique
@@ -1905,7 +1905,7 @@ bd_status bd_media_id_rewrite(bd_catalog *cat, int64_t media_id, const char *roo
         return bd_fail_db(cat, "mark the copies for a read back");
     }
     sqlite3_bind_int64(u, 1, media_id);
-    int rc = sqlite3_step(u);
+    int rc = bd_step_change(cat, u);
     sqlite3_finalize(u);
     if (rc != SQLITE_DONE) {
         free(path);
@@ -2442,6 +2442,7 @@ static int64_t give_copies(bd_catalog *cat, int64_t from, int64_t to, const char
         return -1;
     }
     sqlite3_bind_int64(q, 1, from);
+    int own = bd_txn_begin(cat);
     while (n >= 0 && bd_row(cat, q)) {
         if (copy_there(dir, (const char *)sqlite3_column_text(q, 1), sqlite3_column_int64(q, 2)) != 0) continue;
         sqlite3_reset(i);
@@ -2451,7 +2452,7 @@ static int64_t give_copies(bd_catalog *cat, int64_t from, int64_t to, const char
     }
     if (sqlite3_finalize(q) != SQLITE_OK) n = -1;
     sqlite3_finalize(i);
-    return n;
+    return bd_txn_end(cat, own, n >= 0) == 0 ? n : -1;
 }
 
 bd_status bd_media_split(bd_catalog *cat, const char *root, const char *label, int64_t *new_id, int64_t *copies)
@@ -2593,7 +2594,7 @@ static void seen_now(bd_catalog *cat)
         sqlite3_step(q);
         sqlite3_finalize(q);
     }
-    if (began && bd_exec(cat, "COMMIT") != 0) bd_exec(cat, "ROLLBACK");
+    if (began && bd_commit(cat) != 0) bd_exec(cat, "ROLLBACK");
 }
 
 void bd_media_seen_saving(bd_catalog *cat)
@@ -2681,6 +2682,7 @@ int64_t bd_copy_marks_apply(bd_catalog *cat, bd_copy_marks *m)
                                    " last_full_check_ms=CASE WHEN ?3 THEN ?2 ELSE last_full_check_ms END WHERE id=?4",
                                    -1, &u, NULL) != SQLITE_OK)
         dropped = -1;
+    int own = m->n ? bd_txn_begin(cat) : 0;
     for (size_t i = 0; dropped >= 0 && i < m->n; i++) {
         const bd_copy_mark *k = &m->v[i];
         /* Each drive is looked at once, now that the job is over. */
@@ -2709,7 +2711,7 @@ int64_t bd_copy_marks_apply(bd_catalog *cat, bd_copy_marks *m)
     sqlite3_finalize(was);
     sqlite3_finalize(u);
     bd_copy_marks_free(m);
-    return dropped;
+    return bd_txn_end(cat, own, dropped >= 0) == 0 ? dropped : -1;
 }
 
 void bd_copy_marks_free(bd_copy_marks *m)
@@ -2792,7 +2794,7 @@ static int some_copy_gone(bd_catalog *cat, int64_t media_id, const char *dir)
     for (int f = 0; f < nf; f++) free(folders[f]);
     if (gone) return 1;
     int64_t lo = 0, hi = 0;
-    if (sqlite3_prepare_v2(cat->db, "SELECT MIN(id), MAX(id) FROM copies", -1, &q, NULL) == SQLITE_OK) {
+    if (sqlite3_prepare_v2(cat->db, "SELECT (SELECT MIN(id) FROM copies), (SELECT MAX(id) FROM copies)", -1, &q, NULL) == SQLITE_OK) {
         if (sqlite3_step(q) == SQLITE_ROW) {
             lo = sqlite3_column_int64(q, 0);
             hi = sqlite3_column_int64(q, 1);
@@ -2800,8 +2802,10 @@ static int some_copy_gone(bd_catalog *cat, int64_t media_id, const char *dir)
         sqlite3_finalize(q);
     }
     if (hi < lo || sqlite3_prepare_v2(cat->db,
-                                      /* The first of its own in the next 1,000, by the number alone. */
-                                      "SELECT path_on_media, stored_size FROM copies WHERE id>=?2 AND id<?2+1000"
+                                      /* The first of its own in the next 64, by the number alone: a
+                                       * drive's copies lie together, or among those of the drives
+                                       * backed up with it. */
+                                      "SELECT path_on_media, stored_size FROM copies WHERE id>=?2 AND id<?2+64"
                                       " AND +media_id=?1 AND +state='ok' ORDER BY id LIMIT 1",
                                       -1, &q, NULL) != SQLITE_OK)
         return 0;
@@ -3899,7 +3903,7 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
         s = BD_ERR_DRIVE_GONE;
     }
     /* Copies checked before a stop keep what was found. */
-    if ((s == BD_OK || s == BD_ERR_DRIVE_GONE) && bd_exec(cat, "COMMIT") != 0) s = bd_fail_db(cat, "commit drive check");
+    if ((s == BD_OK || s == BD_ERR_DRIVE_GONE) && bd_commit(cat) != 0) s = bd_fail_db(cat, "commit drive check");
     if (s != BD_OK && s != BD_ERR_DRIVE_GONE) bd_exec(cat, "ROLLBACK");
     if (s == BD_ERR_DRIVE_GONE)
         s = bd_fail_drive_gone(cat, media_id,

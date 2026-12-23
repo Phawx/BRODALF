@@ -255,14 +255,14 @@ bd_status bd_media_set_compression(bd_catalog *cat, int64_t media_id, int on, bd
         return bd_fail_db(cat, "mark the copies to read back");
     }
     sqlite3_bind_int64(w.unread, 1, media_id);
-    int txn = bd_exec(cat, "BEGIN") == 0;
+    int txn = bd_txn_begin(cat);
     int walked = bd_walk(dir, compress_cb, NULL, &w);
     sqlite3_finalize(w.unread);
     sqlite3_finalize(w.unread_id);
     bd_copy_folds_free(w.folds);
     w.unread = w.unread_id = NULL;
     w.folds = NULL;
-    if (txn && bd_exec(cat, w.db_failed || walked != 0 ? "ROLLBACK" : "COMMIT") != 0) w.db_failed = 1;
+    if (bd_txn_end(cat, txn, !w.db_failed && walked == 0) != 0 && walked == 0) w.db_failed = 1;
     if (w.db_failed || walked != 0) {
         free(dir);
         return w.db_failed ? bd_fail_db(cat, "mark the copies to read back") : bd_fail(cat, BD_ERR_NOMEM, "out of memory");

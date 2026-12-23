@@ -420,7 +420,7 @@ static void keep_list_missing(bd_catalog *cat, int64_t media_id, int64_t rev)
         sqlite3_step(q);
         sqlite3_finalize(q);
     }
-    if (bd_exec(cat, "COMMIT") != 0) bd_exec(cat, "ROLLBACK");
+    if (bd_commit(cat) != 0) bd_exec(cat, "ROLLBACK");
 }
 
 int64_t bd_media_list_missing(bd_catalog *cat, int64_t media_id)

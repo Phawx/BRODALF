@@ -204,7 +204,7 @@ static void grow(bd_catalog *cat, const char *tag)
         snprintf(key, sizeof(key), "test.%s.%d", tag, i);
         CHECK(bd_setting_set(cat, key, value) == 0);
     }
-    CHECK(bd_exec(cat, "COMMIT") == 0);
+    CHECK(bd_commit(cat) == 0);
 }
 
 /* ---- The parts ------------------------------------------------------------ */
@@ -374,7 +374,7 @@ static void writer(void *arg)
             snprintf(key, sizeof(key), "test.thread.%d.%d", round % 3, i);
             bd_setting_set(w->cat, key, value);
         }
-        bd_exec(w->cat, "COMMIT");
+        bd_commit(w->cat);
         bd_sleep_ms(1);
     }
 }

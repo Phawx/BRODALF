@@ -138,7 +138,7 @@ add_library(brodalf_core STATIC
     src/then.c
     src/platform_posix.c
     src/platform_win32.c
-    src/query.c src/pass.c src/survey.c
+    src/query.c src/pass.c src/facts.c src/survey.c
     src/recover.c
     src/report.c
     src/risk.c
@@ -278,6 +278,11 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(r1_e3_engine PRIVATE brodalf_core)
     target_include_directories(r1_e3_engine PRIVATE src)
     add_test(NAME r1_e3_engine COMMAND r1_e3_engine)
+    # What each file's kind says is what its rows say, after changes in any order.
+    add_executable(r2_rA_facts tests/r2_rA_facts.c)
+    target_link_libraries(r2_rA_facts PRIVATE brodalf_core)
+    target_include_directories(r2_rA_facts PRIVATE src)
+    add_test(NAME r2_rA_facts COMMAND r2_rA_facts)
     add_executable(test_read_back tests/test_read_back.c)
     target_link_libraries(test_read_back PRIVATE brodalf_core)
     target_include_directories(test_read_back PRIVATE src)
@@ -938,6 +943,12 @@ if(BRODALF_BUILD_TESTS)
     set_tests_properties(power_jobs needs_check PROPERTIES
                          FIXTURES_REQUIRED brodalf_test_tmp
                          ENVIRONMENT "TMPDIR=${BRODALF_TEST_TMP};TMP=${BRODALF_TEST_TMP};TEMP=${BRODALF_TEST_TMP}")
+    # Every database a test closes is counted again from its tables and
+    # compared with what the views go by (bd_audit in src/facts.c).
+    get_property(BRODALF_TESTS DIRECTORY PROPERTY TESTS)
+    foreach(t ${BRODALF_TESTS})
+        set_property(TEST ${t} APPEND PROPERTY ENVIRONMENT "BRODALF_AUDIT=1")
+    endforeach()
 endif()
 
 if(WIN32)

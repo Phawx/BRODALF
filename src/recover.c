@@ -64,7 +64,7 @@ bd_status bd_source_relocate(bd_catalog *cat, int64_t source_id, const char *new
     if (s == BD_OK && same) s = bd_fail(cat, BD_ERR_EXISTS, "%s is already a backup root", path);
     if (s == BD_OK) s = bd_root_drive_check(cat, path);
 
-    int txn = s == BD_OK && bd_txn_begin(cat);
+    int txn = s == BD_OK ? bd_txn_begin(cat) : 0;
     if (s == BD_OK) {
         sqlite3_stmt *u;
         if (sqlite3_prepare_v2(cat->db, "UPDATE sources SET path=? WHERE id=?", -1, &u, NULL) != SQLITE_OK) {
@@ -78,22 +78,11 @@ bd_status bd_source_relocate(bd_catalog *cat, int64_t source_id, const char *new
     }
     /* The files there are other files on disk, with change times of their
      * own: the next scan records them rather than reading every file again.
+     * So does what it finds about them.
      * Where the root was before is no longer worth a word. */
     if (s == BD_OK) {
         sqlite3_stmt *d;
-        if (sqlite3_prepare_v2(cat->db, "DELETE FROM file_change_times WHERE node_id IN (SELECT id FROM nodes WHERE source_id=?)",
-                               -1, &d, NULL) != SQLITE_OK) {
-            s = bd_fail_db(cat, "change the folder");
-        } else {
-            sqlite3_bind_int64(d, 1, source_id);
-            if (sqlite3_step(d) != SQLITE_DONE) s = bd_fail_db(cat, "change the folder");
-            sqlite3_finalize(d);
-        }
-    }
-    /* Likewise what a scan found about them (file_traits): found again there. */
-    if (s == BD_OK) {
-        sqlite3_stmt *d;
-        if (sqlite3_prepare_v2(cat->db, "DELETE FROM file_traits WHERE node_id IN (SELECT id FROM nodes WHERE source_id=?)",
+        if (sqlite3_prepare_v2(cat->db, "UPDATE nodes SET ctime_ns=NULL, efs=0, data_size=NULL, data_bytes=NULL WHERE source_id=? AND is_dir=0",
                                -1, &d, NULL) != SQLITE_OK) {
             s = bd_fail_db(cat, "change the folder");
         } else {
@@ -117,7 +106,7 @@ bd_status bd_source_relocate(bd_catalog *cat, int64_t source_id, const char *new
         if (!bd_setting_get(cat, key, cur, sizeof(cur)) && bd_setting_set(cat, key, was) != 0)
             s = bd_fail_db(cat, "change the folder");
     }
-    if (bd_txn_end(cat, txn, s == BD_OK) != 0) s = bd_fail_db(cat, "change the folder");
+    if (bd_txn_end(cat, txn, s == BD_OK) != 0 && s == BD_OK) s = bd_fail_db(cat, "change the folder");
     free(was);
     free(path);
     return s;

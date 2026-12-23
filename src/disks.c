@@ -627,7 +627,10 @@ bd_status bd_disk_resolve(bd_catalog *cat, int64_t media_id, int64_t source_id, 
             run_ids(cat, "UPDATE disks SET maybe=NULL WHERE (id=?1 AND maybe=?2) OR (id=?2 AND maybe=?1)", row, other);
         }
         if (own_row != row) drop_empty(cat, own_row);
-        if (bd_exec(cat, "RELEASE disk") != 0) bd_exec(cat, "ROLLBACK TO disk; RELEASE disk");
+        if (bd_exec(cat, "RELEASE disk") != 0) {
+            bd_exec(cat, "ROLLBACK TO disk");
+            bd_exec(cat, "RELEASE disk");
+        }
         out->disk = row;
     }
     near_free(&l);

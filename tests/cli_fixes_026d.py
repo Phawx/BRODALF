@@ -496,7 +496,7 @@ if want("14") and FIXTURE:
             f.seek(100)
             f.write(b"rot")
         os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
-        q = subprocess.run([FIXTURE, "sql", db, "UPDATE file_change_times SET ctime_ns=%d WHERE node_id=(SELECT id FROM nodes"
+        q = subprocess.run([FIXTURE, "sql", db, "UPDATE nodes SET ctime_ns=%d WHERE id=(SELECT id FROM nodes"
                             " WHERE rel_path='%s')" % (os.stat(p).st_ctime_ns, name)], env=ENV, capture_output=True, text=True)
         if q.returncode:
             bad("14: fixture: " + q.stdout + q.stderr)

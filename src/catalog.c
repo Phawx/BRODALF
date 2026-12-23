@@ -44,7 +44,8 @@ static const char *SCHEMA_SQL =
     "  last_scan_ms INTEGER,"
     "  active INTEGER NOT NULL DEFAULT 1," /* 0: no longer backed up; its files stay in the catalog */
     "  disk_id INTEGER REFERENCES disks(id) ON DELETE SET NULL," /* the disk it is on, as the last scan that found it read it */
-    "  stopped_ms INTEGER);"            /* when active last became 0 (sources_stopped); NULL if not known */
+    "  stopped_ms INTEGER,"             /* when active last became 0 (sources_stopped); NULL if not known */
+    "  unlisted_ms INTEGER);"           /* when a scan could not list the folder itself; NULL: it could */
     "CREATE TABLE nodes("
     "  id INTEGER PRIMARY KEY,"
     "  source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,"
@@ -70,6 +71,30 @@ static const char *SCHEMA_SQL =
     "  gap_from_ms INTEGER, gap_to_ms INTEGER, gap_n INTEGER NOT NULL DEFAULT 0,"
     "  gone_mark INTEGER,"              /* which deletions are newer than a mark (BD_SQL_GONE_MARK; nodes_gone_mark) */
     "  gone_held_ms INTEGER,"           /* found deleted in a mass change not yet accepted (bd_mass_change_hold) */
+    /* Why its current version is not the file as it is now, if so (a file
+     * whose current version changes has neither, whoever changes it):
+     * unread, a bd_unread_why, a new or changed file no scan has read yet,
+     * unread_size and unread_ms as and when it was found; cloud, 1 not on
+     * this PC and not changed that is known, 2 the cloud has a newer
+     * version than this. Of a folder, unread is that the last scan could not
+     * list it (of the root itself: sources.unlisted_ms). */
+    "  unread INTEGER NOT NULL DEFAULT 0, unread_size INTEGER, unread_ms INTEGER,"
+    "  cloud INTEGER NOT NULL DEFAULT 0,"
+    /* Its change time (POSIX st_ctime, NTFS ChangeTime) when a scan last
+     * read or recorded it. A file whose change time moved is read again
+     * though its size and modified time are the same: a program can put a
+     * modified time back, not a change time. NULL: recorded by the next
+     * scan, not read. -1: no change time is known (FAT, exFAT) and the
+     * file was read within its modified-time step of when it was last
+     * modified, so it is read again at the next scan. */
+    "  ctime_ns INTEGER,"
+    /* What the last scan found that matters when it is copied: efs 1 when
+     * Windows encrypts the file itself (EFS), whose copies on a drive that
+     * is not encrypted are then not encrypted; data_bytes, for a file that
+     * may have holes (empty ranges that take no room, as in a virtual
+     * disk), how much of it is data, measured when it was data_size bytes. */
+    "  efs INTEGER NOT NULL DEFAULT 0, data_size INTEGER, data_bytes INTEGER,"
+    "  kind INTEGER,"                   /* a file: which of kinds it is one of (facts.c); written by bd_commit alone */
     /* A file and a folder that had one name, one after the other, have a
      * row each: at most one of them is not deleted. */
     "  UNIQUE(source_id, rel_path, is_dir));"
@@ -159,6 +184,8 @@ static const char *SCHEMA_SQL =
      * for by most views. So are the contents found in a mass change
      * (versions_held). */
     "CREATE INDEX copies_bad ON copies(media_id) WHERE state<>'ok';"
+    /* When a drive's copies were read back, and written while they were not. */
+    "CREATE INDEX copies_times ON copies(media_id, last_full_check_ms, written_ms) WHERE state='ok' AND stored_size>=0;"
     "CREATE TABLE space_log("  /* each drive's space when plugged in and around each backup */
     "  media_id INTEGER NOT NULL REFERENCES media(id) ON DELETE CASCADE,"
     "  at_ms INTEGER NOT NULL,"
@@ -176,6 +203,7 @@ static const char *SCHEMA_SQL =
     "  files_done INTEGER NOT NULL DEFAULT 0,"
     "  files_failed INTEGER NOT NULL DEFAULT 0,"
     "  bytes_done INTEGER NOT NULL DEFAULT 0,"
+    "  copies_made INTEGER,"             /* a backup: the copies it recorded, those it found there already too */
     "  note TEXT);"
     /* Files and folders the user starred: they also go to the extra
      * places. rel_path '' is the whole backup root; a folder covers
@@ -191,28 +219,6 @@ static const char *SCHEMA_SQL =
     "  rel_path TEXT NOT NULL,"
     "  added_ms INTEGER NOT NULL,"
     "  PRIMARY KEY(source_id, rel_path));"
-    /* Each file's change time (POSIX st_ctime, NTFS ChangeTime) when a
-     * scan last read or recorded it. A file whose change time moved is read
-     * again though its size and modified time are the same: a program can
-     * put a modified time back, not a change time. A file with no row (the
-     * first scan by a BRODALF that keeps them) is recorded, not read.
-     * Written only when it changed. -1: no change time is known (FAT,
-     * exFAT) and the file was read within its modified-time step of when
-     * it was last modified, so it is read again at the next scan. */
-    "CREATE TABLE file_change_times("
-    "  node_id INTEGER PRIMARY KEY REFERENCES nodes(id) ON DELETE CASCADE,"
-    "  ctime_ns INTEGER NOT NULL);"
-    /* What the last scan found about a file that matters when it is
-     * copied, for files where it found something: efs 1 when Windows
-     * encrypts the file itself (EFS), whose copies on a drive that is not
-     * encrypted are then not encrypted; data_bytes, for a file that may
-     * have holes (empty ranges that take no room, as in a virtual disk),
-     * how much of it is data, measured when it was size bytes. */
-    "CREATE TABLE file_traits("
-    "  node_id INTEGER PRIMARY KEY REFERENCES nodes(id) ON DELETE CASCADE,"
-    "  efs INTEGER NOT NULL DEFAULT 0,"
-    "  size INTEGER NOT NULL DEFAULT 0,"
-    "  data_bytes INTEGER);"
     /* Files a bit-rot scan found changed while their size and time were
      * not, until the user accepts the change or a scan finds the file
      * right again. version_id is the version on record when it was found:
@@ -255,16 +261,6 @@ static const char *SCHEMA_SQL =
     "  detail TEXT NOT NULL,"
     "  started_ms INTEGER NOT NULL,"
     "  cut INTEGER NOT NULL DEFAULT 0);"
-    /* What the last scan found, kept so that a later run knows it too
-     * (each command-line command is a run of its own). Cloud files not on
-     * this PC: changed 1 if the cloud has a newer version than the
-     * catalog's; version_id is the file's version when the scan saw it,
-     * and the entry stands only while that is still the file's version.
-     * Each scan of a root replaces its entries. */
-    "CREATE TABLE online_only("
-    "  node_id INTEGER PRIMARY KEY REFERENCES nodes(id) ON DELETE CASCADE,"
-    "  changed INTEGER NOT NULL,"
-    "  version_id INTEGER);"
     /* What a line of the skip lists that the user added left out at the last
      * scan, so that it stays left out when it is renamed or moved on the
      * same disk (critique 0.26.0, 9): the file or folder by its number
@@ -282,23 +278,22 @@ static const char *SCHEMA_SQL =
     "  line TEXT NOT NULL,"
     "  rel_path TEXT,"
     "  PRIMARY KEY(source_id, path_key)) WITHOUT ROWID;"
-    /* What the scans could not read, until one does (critique 0.26.0, 1):
-     * files found new or changed (why, bd_unread_why; size as found), and
-     * folders that could not be listed (rel_path '' the root itself).
-     * version_id is the file's version then, NULL for a file never read:
-     * the entry stands only while that is still the file's version, and
-     * until then no copy counts as the file as it is now. */
-    "CREATE TABLE unread_files("
-    "  node_id INTEGER PRIMARY KEY REFERENCES nodes(id) ON DELETE CASCADE,"
-    "  why INTEGER NOT NULL,"
-    "  size INTEGER NOT NULL,"
-    "  version_id INTEGER,"
-    "  found_ms INTEGER NOT NULL);"
-    "CREATE TABLE unread_folders("
-    "  source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,"
-    "  rel_path TEXT NOT NULL,"
-    "  found_ms INTEGER NOT NULL,"
-    "  PRIMARY KEY(source_id, rel_path));"
+    /* Every file is one of a few kinds: those of one root, in one
+     * situation, whose copies are on the same drives in the same condition
+     * (facts.c says how it is written). How many files each kind has is
+     * where every headline comes from; which kind a file is, nodes.kind.
+     * bytes: their sizes as recorded, bytes_now as last found. */
+    "CREATE TABLE kinds("
+    "  id INTEGER PRIMARY KEY,"
+    "  source_id INTEGER NOT NULL, situation INTEGER NOT NULL, held TEXT NOT NULL, older TEXT NOT NULL,"
+    "  files INTEGER NOT NULL, bytes INTEGER NOT NULL, bytes_now INTEGER NOT NULL,"
+    "  UNIQUE(source_id, situation, held, older));"
+    "CREATE INDEX nodes_kind ON nodes(kind) WHERE kind IS NOT NULL;"
+    /* No "is_dir=1" in the WHERE: SQLite would prepare a statement with
+     * "is_dir=?" again each time it is run. */
+    "CREATE INDEX nodes_unread ON nodes(is_dir, source_id) WHERE unread<>0;"
+    "CREATE INDEX nodes_cloud ON nodes(source_id) WHERE cloud<>0;"
+    "CREATE INDEX nodes_efs ON nodes(source_id) WHERE efs<>0;"
     /* Damaged or missing copies of older versions (or of deleted files),
      * which no backup writes again, that the user said to stop listing
      * (bd_media_accept_old_bad). */
@@ -467,11 +462,14 @@ static bd_catalog *catalog_alloc(const char *path)
  * yet gets its number first. */
 static void close_db(bd_catalog *cat)
 {
+    if (cat->pf) bd_audit_end(cat);
     bd_memo_free(cat);
     bd_survey_forget(cat);
+    bd_facts_forget(cat);
     if (!cat->pf) return;
     bd_pf_report rep;
     if (!cat->read_only && !cat->reading && sqlite3_get_autocommit(cat->db)) bd_catalog_save(cat);
+    bd_dirty_end(cat);
     /* A statement somebody left open would keep the file open. */
     for (sqlite3_stmt *st; (st = sqlite3_next_stmt(cat->db, NULL)) != NULL;) sqlite3_finalize(st);
     int rc = bd_pf_close(cat->pf, &rep);
@@ -723,6 +721,7 @@ static int on_commit(void *ctx)
 {
     bd_catalog *cat = ctx;
     if (sqlite3_txn_state(cat->db, "main") != SQLITE_TXN_WRITE) return 0;
+    if (bd_dirty_left(cat)) return 1; /* not through bd_commit: refused */
     /* Only bookkeeping, and nothing written since it was counted. */
     if (cat->quiet_total >= 0 && sqlite3_total_changes64(cat->db) == cat->quiet_total) return 0;
     cat->changes++;
@@ -732,19 +731,9 @@ static int on_commit(void *ctx)
 int bd_commit_bookkeeping(bd_catalog *cat, int64_t total)
 {
     cat->quiet_total = total;
-    int rc = bd_exec(cat, "COMMIT");
+    int rc = bd_commit(cat);
     cat->quiet_total = -1;
     return rc;
-}
-
-int bd_txn_begin(bd_catalog *cat) { return sqlite3_get_autocommit(cat->db) && bd_exec(cat, "BEGIN") == 0; }
-
-int bd_txn_end(bd_catalog *cat, int began, int ok)
-{
-    if (!began) return 0;
-    if (ok && bd_exec(cat, "COMMIT") == 0) return 0;
-    if (!sqlite3_get_autocommit(cat->db)) bd_exec(cat, "ROLLBACK");
-    return ok ? -1 : 0;
 }
 
 bd_status bd_catalog_try(bd_catalog *cat)
@@ -765,7 +754,7 @@ static int schema_make(bd_catalog *cat)
     int rc = bd_exec(cat, SCHEMA_SQL) != 0 || bd_exec(cat, TRIGGERS_SQL) != 0 || meta_set(cat, "catalog_uuid", cat->uuid) != 0 ||
              meta_set(cat, "schema_version", BD_STR(BD_SCHEMA_VERSION)) != 0 || meta_set(cat, "created_ms", created) != 0 ||
              bd_line_begin(cat, bd_pf_header(cat->pf), "created") != 0;
-    if (rc || bd_exec(cat, "COMMIT") != 0) {
+    if (rc || bd_commit(cat) != 0) {
         bd_fail_db(cat, "cannot create the database's tables");
         bd_exec(cat, "ROLLBACK");
         return -1;
@@ -888,10 +877,13 @@ static bd_status open_db(bd_catalog *cat, int recovered)
                      "CREATE TEMP TABLE IF NOT EXISTS same_contents(hash TEXT, size INTEGER, version_id INTEGER);"
                      "CREATE INDEX IF NOT EXISTS temp.same_contents_h ON same_contents(hash, size);"
                      "CREATE TEMP TABLE IF NOT EXISTS same_now(version_id INTEGER PRIMARY KEY);"
+                     /* The same for a view that names such a file (bd_same_contents). */
+                     "CREATE TEMP TABLE IF NOT EXISTS same_shown(version_id INTEGER PRIMARY KEY);"
                      /* During a backup: the drives it writes to. */
                      "CREATE TEMP TABLE IF NOT EXISTS bk_dests(media_id INTEGER PRIMARY KEY, secondary INTEGER NOT NULL);") != 0 ||
         bd_drives_now_fill(cat) != 0)
         return bd_fail_db(cat, "cannot create session tables");
+    if (bd_dirty_begin(cat) != 0) return bd_fail_db(cat, "cannot create session tables");
     return BD_OK;
 }
 
@@ -949,7 +941,7 @@ bd_status bd_catalog_save(bd_catalog *cat)
         if (rc == 0) {
             counted = cat->changes;
             rc = meta_set(cat, "revision", n) != 0 || meta_set(cat, "save_id", id) != 0 || meta_set(cat, "saved_ms", when) != 0 ||
-                 bd_exec(cat, "COMMIT") != 0;
+                 bd_commit(cat) != 0;
             if (rc) {
                 bd_fail_db(cat, "cannot save the database");
                 bd_exec(cat, "ROLLBACK");

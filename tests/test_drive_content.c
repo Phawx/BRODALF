@@ -514,7 +514,7 @@ static void test_efs(void)
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     REQUIRE_OK(bd_efs_files(cat, 0, &files, &not_sealed), cat);
     CHECK(files == 0 && not_sealed == 0);
-    CHECK(count_rows(cat, "SELECT COUNT(*) FROM file_traits") == 0);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE efs<>0 OR data_bytes IS NOT NULL") == 0);
     bd_catalog_close(cat);
 }
 

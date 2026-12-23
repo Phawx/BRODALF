@@ -1,0 +1,42 @@
+== C:\
+cached, then flush            1 threads: write   0.01 s, flush   7.47 s, all   7.48 s  bad 0
+write-through                 4 threads: write   7.35 s, flush   0.00 s, all   7.35 s  bad 0
+write-through                16 threads: write   7.24 s, flush   0.00 s, all   7.24 s  bad 0
+write-through                32 threads: write   7.52 s, flush   0.00 s, all   7.52 s  bad 0
+no buffering                 16 threads: write   7.61 s, flush   0.00 s, all   7.61 s  bad 0
+no buffering                 32 threads: write   7.60 s, flush   0.00 s, all   7.60 s  bad 0
+no buffering+write-through   16 threads: write   7.67 s, flush   0.00 s, all   7.67 s  bad 0
+cached, then flush            1 threads: write   0.01 s, flush   7.48 s, all   7.50 s  bad 0
+write-through                 8 threads: write   7.35 s, flush   0.00 s, all   7.35 s  bad 0
+write-through                16 threads: write   7.25 s, flush   0.00 s, all   7.25 s  bad 0
+no buffering                 16 threads: write   7.36 s, flush   0.00 s, all   7.37 s  bad 0
+cached, then flush            1 threads: write   0.01 s, flush   7.28 s, all   7.29 s  bad 0
+ 
+== Z:\
+cached, then flush            1 threads: write   0.01 s, flush   7.36 s, all   7.37 s  bad 0
+write-through                 4 threads: write   7.47 s, flush   0.00 s, all   7.47 s  bad 0
+write-through                16 threads: write   7.42 s, flush   0.00 s, all   7.43 s  bad 0
+write-through                32 threads: write   7.70 s, flush   0.00 s, all   7.70 s  bad 0
+no buffering                 16 threads: write   7.81 s, flush   0.00 s, all   7.82 s  bad 0
+no buffering                 32 threads: write   7.70 s, flush   0.00 s, all   7.71 s  bad 0
+no buffering+write-through   16 threads: write   7.79 s, flush   0.00 s, all   7.79 s  bad 0
+cached, then flush            1 threads: write   0.01 s, flush   7.29 s, all   7.30 s  bad 0
+write-through                 8 threads: write   7.30 s, flush   0.00 s, all   7.30 s  bad 0
+write-through                16 threads: write   7.79 s, flush   0.00 s, all   7.79 s  bad 0
+no buffering                 16 threads: write   7.73 s, flush   0.00 s, all   7.74 s  bad 0
+cached, then flush            1 threads: write   0.01 s, flush   7.36 s, all   7.37 s  bad 0
+ 
+== C:\
+cached, then flush            1 threads: write   0.01 s, flush   7.53 s, all   7.55 s  bad 0
+write-through                 4 threads: write   7.60 s, flush   0.00 s, all   7.60 s  bad 0
+write-through                16 threads: write   7.63 s, flush   0.00 s, all   7.63 s  bad 0
+write-through                32 threads: write   7.70 s, flush   0.00 s, all   7.70 s  bad 0
+no buffering                 16 threads: write   7.45 s, flush   0.00 s, all   7.45 s  bad 0
+no buffering                 32 threads: write   7.53 s, flush   0.00 s, all   7.53 s  bad 0
+no buffering+write-through   16 threads: write   7.41 s, flush   0.00 s, all   7.41 s  bad 0
+cached, then flush            1 threads: write   0.01 s, flush   7.32 s, all   7.33 s  bad 0
+write-through                 8 threads: write   7.20 s, flush   0.00 s, all   7.20 s  bad 0
+write-through                16 threads: write   7.53 s, flush   0.00 s, all   7.53 s  bad 0
+no buffering                 16 threads: write   7.56 s, flush   0.00 s, all   7.56 s  bad 0
+cached, then flush            1 threads: write   0.01 s, flush   7.40 s, all   7.42 s  bad 0
+ 

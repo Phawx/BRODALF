@@ -5560,7 +5560,7 @@ static int same_now_fill(bd_catalog *cat)
  * otherwise than the restore that runs has the database for itself until it
  * puts them back. Each on its own used to empty them under the one running,
  * whose files then had no copy anywhere, or came back as another version. */
-typedef struct { int held, runs, lent; int64_t who; /* temp.restore_pick, 0: of everything, or by ?2 */ } restore_tables;
+typedef struct { int held, alike, runs, lent; int64_t who; /* temp.restore_pick, 0: of everything, or by ?2 */ } restore_tables;
 
 static void same_now_clear(bd_catalog *cat);
 
@@ -5589,15 +5589,19 @@ static void same_let_go(bd_catalog *cat)
  * are now. */
 static int restore_special(const bd_restore_opts *opts) { return restore_mode(opts) == 3 || restore_before(opts) > 0; }
 
-/* runs: the restore itself, not its plan or a list. 0, or -1; let go of by
- * restore_tables_end either way, on the same thread. */
+/* runs: the restore itself (1), its plan or a list (0), or a list that asks
+ * for the contents alike only once it has something to list (-1,
+ * restore_tables_alike). 0, or -1; let go of by restore_tables_end either
+ * way, on the same thread. */
 static int restore_tables_begin(bd_catalog *cat, restore_tables *t, const bd_restore_opts *opts, int runs)
 {
     static const bd_restore_opts plain;
     memset(t, 0, sizeof(*t));
     if (!opts) opts = &plain;
-    int rc = same_hold(cat);
+    int rc = runs < 0 ? 0 : same_hold(cat);
     t->held = 1;
+    t->alike = runs >= 0;
+    runs = runs > 0;
     bd_db_lock(cat);
     int other = !runs && cat->restoring && (restore_special(opts) || restore_special(&cat->restore_opts));
     if (runs && !cat->restoring) {
@@ -5608,6 +5612,12 @@ static int restore_tables_begin(bd_catalog *cat, restore_tables *t, const bd_res
     if (other) t->lent = 1; /* the lock is kept */
     else bd_db_unlock(cat);
     return rc;
+}
+
+static int restore_tables_alike(bd_catalog *cat, restore_tables *t)
+{
+    t->alike = 1;
+    return same_hold(cat);
 }
 
 /* What is restored is not everything, but prefix, or what opts picks: noted
@@ -5671,7 +5681,7 @@ static void restore_tables_end(bd_catalog *cat, restore_tables *t)
         snprintf(del, sizeof(del), "DELETE FROM temp.restore_pick WHERE who=%lld", (long long)t->who);
         bd_exec(cat, del);
     }
-    same_let_go(cat);
+    if (t->alike) same_let_go(cat);
     memset(t, 0, sizeof(*t));
 }
 
@@ -6084,7 +6094,7 @@ bd_status bd_list_earlier_burst(bd_catalog *cat, bd_changed_fn fn, void *ctx, in
     bd_restore_opts changed;
     memset(&changed, 0, sizeof(changed));
     changed.changed_only = 1;
-    if (restore_tables_begin(cat, &t, &changed, 0) != 0) {
+    if (restore_tables_begin(cat, &t, &changed, -1) != 0) {
         restore_tables_end(cat, &t);
         return bd_fail_db(cat, "list the files of an earlier burst");
     }
@@ -6093,7 +6103,7 @@ bd_status bd_list_earlier_burst(bd_catalog *cat, bd_changed_fn fn, void *ctx, in
         restore_tables_end(cat, &t);
         return BD_OK;
     }
-    char *kinds = older_kinds(cat, 0);
+    char *kinds = restore_tables_alike(cat, &t) == 0 ? older_kinds(cat, 0) : NULL;
     if (!kinds || sqlite3_prepare_v2(cat->db,
                            "SELECT n.id, s.name, n.rel_path, v.version_no, cv.version_no, v.size, cv.size, cv.first_seen_ms, v.id"
                            " FROM json_each(?20) tk CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=tk.value JOIN sources s ON s.id=n.source_id JOIN versions cv ON cv.id=n.current_version_id"
@@ -8438,7 +8448,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
 
     sqlite3_stmt *q = NULL;
     restore_run run;
-    restore_tables tables = {0, 0, 0, 0};
+    restore_tables tables = {0, 0, 0, 0, 0};
     const char *in = "";
     memset(&run, 0, sizeof(run));
     char *place = checked_place(flat, dest_root);

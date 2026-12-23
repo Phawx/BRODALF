@@ -822,13 +822,17 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r3_m3_damage
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r3_m3_damage.py
                              $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/r3-m3-damage)
+            # ... nor is what a look found put into one met damaged.
+            add_test(NAME r3_i_kept_damaged
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r3_i_kept_damaged.py
+                             $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/r3-i-kept-damaged)
             add_test(NAME r3_m3_cuts
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r3_m3_cuts.py
                              $<TARGET_FILE:brodalf-cli-cut> $<TARGET_FILE:r3_m3_cut> ${CMAKE_CURRENT_BINARY_DIR}/r3-m3-cuts 30)
             add_test(NAME r3_m3_names
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r3_m3_names.py
                              $<TARGET_FILE:brodalf-cli-cut> $<TARGET_FILE:r3_m3_cut> ${CMAKE_CURRENT_BINARY_DIR}/r3-m3-names)
-            set_tests_properties(r3_m3_db_away r3_m3_damage r3_m3_cuts r3_m3_names PROPERTIES TIMEOUT 900)
+            set_tests_properties(r3_m3_db_away r3_m3_damage r3_i_kept_damaged r3_m3_cuts r3_m3_names PROPERTIES TIMEOUT 900)
             # What recover, a backup that could not save, the sheet, help
             # and READ ME.txt say.
             add_test(NAME r2_g1_cli

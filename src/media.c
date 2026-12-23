@@ -16,7 +16,7 @@
 int bd_media_file_read(const char *path, bd_media_file *mf)
 {
     memset(mf, 0, sizeof(*mf));
-    FILE *f = bd_fopen(path, "rb");
+    FILE *f = bd_fopen_own(path);
     if (!f) return -1;
     char line[512];
     int magic = 0;
@@ -67,7 +67,7 @@ int bd_media_file_state(const char *path, bd_media_file *mf)
         return 0;
     }
     /* There, but it did not read as one: torn, or it could not be read. */
-    FILE *f = bd_fopen(path, "rb");
+    FILE *f = bd_fopen_own(path);
     if (!f) return -2;
     char buf[512];
     while (fread(buf, 1, sizeof(buf), f) == sizeof(buf)) {
@@ -4808,11 +4808,22 @@ int bd_media_copy_has_key(bd_catalog *cat, int64_t media_id, int recovery)
     return rev >= since;
 }
 
+/* The drive has encrypted copies of files. */
+static int has_encrypted_copies(bd_catalog *cat, int64_t media_id)
+{
+    sqlite3_stmt *q;
+    int any = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM copies WHERE media_id=? AND encrypted<>0 AND state='ok' LIMIT 1", -1, &q, NULL) ==
+        SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, media_id);
+        any = sqlite3_step(q) == SQLITE_ROW;
+        sqlite3_finalize(q);
+    }
+    return any;
+}
+
 int bd_media_opens_with_earlier(bd_catalog *cat, int64_t media_id, int recovery)
 {
-    /* A copy that is not encrypted opens without either: one from before the
-     * first passphrase, or from before the database file was encrypted, on a
-     * drive that is not. */
     uint8_t now[BD_KEY_BLOCK], there[BD_KEY_BLOCK];
     if (!block_now(cat, recovery, now)) return 0;
     char *path = last_copy_on(cat, media_id);
@@ -4820,15 +4831,21 @@ int bd_media_opens_with_earlier(bd_catalog *cat, int64_t media_id, int recovery)
     int has = sealed ? bd_catalog_copy_block(path, recovery, there, NULL) : -1;
     free(path);
     if (has >= 0) return !has || memcmp(now, there, sizeof(now)) != 0;
-    if (known) return 0; /* plain, or it cannot be read */
-    int sealed_drive = bd_media_encrypted(cat, media_id);
-    if (!bd_catalog_file_encrypted(cat) && !sealed_drive) return 0;
-    if (bd_media_copy_has_key(cat, media_id, recovery) != 0) return 0;
+    if (sealed) return 0; /* it cannot be read */
+    /* A copy in plain, or one not at hand: by its revision (a plain one
+     * would have to be unpacked whole to read the key in it). */
     char v[32];
     int64_t rev = known_copy_revision(cat, media_id);
+    int64_t since = bd_setting_get(cat, recovery ? "recovery_key_rev" : "passphrase_rev", v, sizeof(v)) ? atoll(v) : 0;
+    if (rev <= 0 || rev >= since) return 0;
     if (bd_setting_get(cat, "passphrase_first_rev", v, sizeof(v)) && rev < atoll(v)) return 0;
-    if (!sealed_drive && bd_setting_get(cat, "encrypt_catalog_rev", v, sizeof(v)) && rev < atoll(v)) return 0;
-    return 1;
+    /* One in plain opens without either (from before the database file was
+     * encrypted, on a drive that is not), but the key in it, locked by the
+     * passphrase of its time, is what opens the encrypted copies there. */
+    int plain = known || (!bd_media_encrypted(cat, media_id) &&
+                          (!bd_catalog_file_encrypted(cat) ||
+                           (bd_setting_get(cat, "encrypt_catalog_rev", v, sizeof(v)) && rev < atoll(v))));
+    return !plain || has_encrypted_copies(cat, media_id);
 }
 
 /* Drives whose last copy of the database this session went on without
@@ -5017,7 +5034,7 @@ static int own_copy_cb(void *ctx, const bd_catalog_copy_info *info)
     if (c->o->db_copies == 0) c->o->db_newest_bytes = st.size; /* newest first */
     c->o->db_copies++;
     c->o->db_bytes += st.size;
-    FILE *in = bd_fopen(info->path, "rb");
+    FILE *in = bd_fopen_own(info->path);
     unsigned char header[16];
     uint8_t block[BD_KEY_BLOCK];
     int sealed = -1, has = 0;
@@ -5215,7 +5232,7 @@ static int media_file_relabel(bd_catalog *cat, int64_t media_id)
         return 0;
     }
     char *tmp = bd_sprintf("%s" BD_TMP_MARKER, path);
-    FILE *in = bd_fopen(path, "rb"), *out = NULL;
+    FILE *in = bd_fopen_own(path), *out = NULL;
     if (tmp && in) {
         bd_remove(tmp);
         out = bd_fopen_new(tmp);
@@ -5281,6 +5298,7 @@ bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
     if (pass_other_line(cat, media_id)) only_noted = 0;
     if (!only_noted) space_ahead(cat, media_id);
     bd_status s = only_noted ? BD_OK : bd_catalog_save(cat);
+    cat->copy_not_saved = s != BD_OK;
     /* A database damaged inside is not put on a drive: the copies there
      * stay the last good ones, to recover from. */
     int damaged = 0;
@@ -5301,6 +5319,7 @@ bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
          * an older one when the newest will not open. */
         bd_catalog_mark_changed(cat);
         s = bd_catalog_save(cat);
+        cat->copy_not_saved = s != BD_OK;
         if (s == BD_OK) s = put_catalog_copy(cat, media_id, name, sizeof(name));
     }
     /* The copy is there: from here on a cut leaves only its list behind

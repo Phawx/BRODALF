@@ -160,6 +160,14 @@ typedef struct {
     int other_lines;   /* how many have other_line */
 } bd_copies_pick;
 bd_status bd_catalog_copies_pick(bd_copy_try *copies, int n, const char *secret, int recovery, bd_copies_pick *out);
+/* Whether c was saved later than the copy taken (its revision, and when it
+ * was saved): of a higher number, or where the numbers do not tell (another
+ * line has the highest, pick->switched), of a later file date. */
+int bd_copy_later(const bd_copy_try *c, const bd_copies_pick *pick, int64_t revision, int64_t saved_ms);
+/* The newest copy that did not open (bad) and was later than the one
+ * taken: what it held is lost to the database. -1 none: a damaged older
+ * copy costs nothing. *count (or NULL) gets how many there are. */
+int bd_copies_later_bad(const bd_copy_try *copies, int n, const bd_copies_pick *pick, int64_t revision, int64_t saved_ms, int *count);
 
 /* A copy of the database (revision, the copy file's modified time) found
  * damaged when recovering from it: kept in the database, so a drive's
@@ -275,6 +283,21 @@ int64_t bd_catalog_saved_ms(bd_catalog *cat);
 
 /* Close without saving, remove the working copy (if any) and the lock. */
 void bd_catalog_close(bd_catalog *cat);
+
+/* 1 when the disk or share that path is on is not there now (a USB stick
+ * unplugged, a share not connected): its name in top ("X:",
+ * "\\\\server\\share", "/media/me/STICK"). Asked once something at path
+ * could not be found or written, before it is taken for lost. 0 when it is
+ * there, or cannot be told. A database that cannot be opened or saved for
+ * that reason says so, and bd_catalog_failed_on_disk (or
+ * bd_open_failed_on_disk) is then ENODEV. */
+int bd_disk_gone(const char *path, char *top, size_t cap);
+
+/* Delete a file, or rename one (never over another), that BRODALF made or
+ * was asked to move. On Windows a virus scanner or sync client that has it
+ * open for a moment is waited for. 0, or -1. */
+int bd_own_file_remove(const char *path);
+int bd_own_file_rename(const char *from, const char *to);
 
 const char *bd_catalog_error(const bd_catalog *cat);
 /* Since it was opened, a list of the catalog could not be read to its end
@@ -527,6 +550,15 @@ bd_status bd_source_add(bd_catalog *cat, const char *folder, int64_t *out_source
 /* The backup root whose folder this is, however it is spelled or reached
  * (a link, a mapped drive), stopped or not; 0 if none. */
 int64_t bd_source_at(bd_catalog *cat, const char *folder);
+/* The backup root named by the first len characters of name; where file
+ * names ignore letter case (Windows), another case names it too, unless a
+ * root has exactly that name. 0 if none. */
+int64_t bd_source_named(bd_catalog *cat, const char *name, size_t len);
+/* The backup root whose folder is or holds the file or folder at path (a
+ * path on this PC, as bd_source_at takes one; it need not be there any
+ * more): its id, and in *rest where the path inside the root begins in
+ * path (its end for the root itself). 0 if none. */
+int64_t bd_source_of_path(bd_catalog *cat, const char *path, size_t *rest);
 /* A backup drive is never a backup root, inside one or holding one (as a
  * home folder that is backed up would hold it): its copies would be lost
  * with the files they back up. BD_ERR_EXISTS, with a message naming the
@@ -1363,6 +1395,10 @@ typedef struct {
      * room), EROFS (read-only), EACCES or EPERM (no permission); else 0.
      * The database on the PC is as it was (critique 0.23.0, U62). */
     int catalog_copy_errno;
+    /* 1 with catalog_copy_failed when nothing was wrong with the drive: the
+     * database on this PC could not be saved at the end of the backup, so
+     * there was nothing to copy (catalog_copy_errno is 0). */
+    int database_not_saved;
     /* The drive took no file and no copy of the database: it is read-only
      * or gives no permission to write (EROFS, EACCES, EPERM); 0 else (U160). */
     int drive_read_only;
@@ -1822,10 +1858,11 @@ int bd_media_copy_clash(bd_catalog *cat, int64_t media_id, int64_t *revision);
  * gets a copy with the new one at its next backup, or from
  * bd_catalog_copy_to_media. */
 int bd_media_copy_has_key(bd_catalog *cat, int64_t media_id, int recovery);
-/* 1 when that copy is encrypted and opens only with the passphrase (or, of
- * the two keys, the recovery key) the database had before: it cannot be
- * recovered from with the one of now until its next backup (critique
- * 0.26.0, 23). */
+/* 1 when what is encrypted on the drive opens only with the passphrase (or,
+ * of the two keys, the recovery key) the database had before: that copy
+ * itself, or, where it is plain, the encrypted copies of files there. With
+ * this PC lost, the one of now does not open them until the drive's next
+ * backup (critique 0.26.0, 23). */
 int bd_media_opens_with_earlier(bd_catalog *cat, int64_t media_id, int recovery);
 
 /* What BRODALF's own files take on a drive or an extra place, beside the
@@ -2944,6 +2981,14 @@ typedef struct {
     int64_t catalog_written_ms;
     int64_t catalog_failed_ms;
     int64_t catalog_failed_revision;
+    /* 1 with catalog_failed_ms when the copy there was written after the
+     * last backup ended, so it knows all that backup copied: what failed
+     * was a later one, of a change such as a new passphrase. */
+    int catalog_failed_later;
+    /* 1 when what is encrypted on it opens only with an earlier passphrase
+     * until its next backup (bd_media_opens_with_earlier): with this PC
+     * lost, the passphrase of now does not open this drive. */
+    int opens_with_earlier;
     /* The revision since which the list of newest copies on it is missing
      * or behind (its write failed, or was cut short); 0 when the list there
      * is the newest (critique 0.23.0, U206). */

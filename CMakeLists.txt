@@ -231,6 +231,12 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(test_r1_e1 PRIVATE brodalf_core)
     target_include_directories(test_r1_e1 PRIVATE src)
     add_test(NAME r1_e1 COMMAND test_r1_e1)
+    # BRODALF's own files while another program holds them, a database whose
+    # disk is not there, roots by any letter case, quoted paths.
+    add_executable(test_r1_e4_busy tests/r1_e4_busy.c)
+    target_link_libraries(test_r1_e4_busy PRIVATE brodalf_core)
+    target_include_directories(test_r1_e4_busy PRIVATE src)
+    add_test(NAME r1_e4_busy COMMAND test_r1_e4_busy)
     add_executable(test_flow_016 tests/test_flow_016.c)
     target_link_libraries(test_flow_016 PRIVATE brodalf_core)
     target_include_directories(test_flow_016 PRIVATE src)
@@ -588,6 +594,12 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME cli_fixes_026c
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_026c.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-026c)
+            # The database file: its lock, its disk gone, saves that fail,
+            # the earlier passphrase, damaged old copies, files by full path.
+            add_test(NAME r1_e4_cli
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r1_e4_cli.py
+                             $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/r1-e4-cli $<TARGET_FILE:fail_io>
+                             $<TARGET_FILE:kill_at_rename>)
             # Helper a of the 0.26.0 critique fixes: files and folders the
             # scans could not read, and what every view says of them.
             add_test(NAME cli_fixes_026a

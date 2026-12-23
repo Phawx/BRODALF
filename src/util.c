@@ -95,6 +95,16 @@ bd_status bd_fail_io(bd_catalog *cat, bd_status status, int e, const char *fmt, 
     return status;
 }
 
+int bd_own_file_remove(const char *path)
+{
+    return bd_remove(path);
+}
+
+int bd_own_file_rename(const char *from, const char *to)
+{
+    return bd_rename_noreplace(from, to) == -1 ? -1 : 0; /* -2: renamed, only not confirmed */
+}
+
 int bd_catalog_failed_on_disk(const bd_catalog *cat)
 {
     return cat ? cat->fail_errno : 0;

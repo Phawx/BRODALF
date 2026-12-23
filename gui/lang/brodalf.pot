@@ -6704,14 +6704,6 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-"The copy of the database on %ls opens only with the earlier passphrase until its next backup. Keep both passphrases until then: if this PC were lost, the new one would not open that drive."
-msgid_plural ""
-"The copies of the database on %ls open only with the earlier passphrase until their next backup. Keep both passphrases until then: if this PC were lost, the new one would not open those drives."
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid ""
 "Not plugged in now: %ls. It gets a copy of the database with the new passphrase at its next backup; until then, its copy opens with the earlier passphrase."
 msgid_plural ""
 "Not plugged in now: %ls. Each gets a copy of the database with the new passphrase at its next backup; until then, its copy opens with the earlier passphrase."
@@ -13934,4 +13926,107 @@ msgstr[1] ""
 #, c-format
 msgid ""
 "The database could not be read to its end, so the lists here may leave something out. Close BRODALF and open it again; if this comes back, recover the database from a backup drive. (%ls)"
+msgstr ""
+
+msgid ""
+"what is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then"
+msgstr ""
+
+#, c-format
+msgid ""
+"The database at %ls cannot be saved: another program has the file open. Close that program, or wait until it is done, then try again."
+msgstr ""
+
+#, c-format
+msgid ""
+"The database %ls is on %ls, which is not there now. Plug in the disk (or connect the share) it is on, then try again."
+msgstr ""
+
+#, c-format
+msgid ""
+"The database on this PC could not be saved, so no copy of it went to the drive: %ls"
+msgstr ""
+
+#, c-format
+msgid ""
+"The database on this PC could not be saved, so no copy of it went to %ls: %ls"
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls: the database on this PC could not be saved at the end of the backup, so no copy of it went there. Nothing is wrong with the drive. Another program may have held the database: back up again."
+msgstr ""
+
+msgid ""
+" The database on this PC could not be saved at the end of the backup, so no copy of it went to the drives. Nothing is wrong with the drives. Another program may have held the database: back up again."
+msgstr ""
+
+msgid ""
+" The database on this PC could not be saved at the end of the backup, so no copy of it went to the drive. Nothing is wrong with the drive. Another program may have held the database: back up again."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls    The latest change to the database could not be copied to it %ls. Its next backup puts a new copy there\r\n"
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls    What is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then\r\n"
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls: the latest change to the database is not on it. Its next backup puts a new copy there"
+msgstr ""
+
+msgid ""
+"What is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then"
+msgstr ""
+
+msgid ""
+"opens only with the earlier passphrase until its next backup: keep both"
+msgstr ""
+
+#, c-format
+msgid ""
+"What is encrypted on %ls opens only with the earlier passphrase until its next backup. Keep both passphrases until then: if this PC were lost, the new one would not open that drive."
+msgid_plural ""
+"What is encrypted on %ls opens only with the earlier passphrase until their next backup. Keep both passphrases until then: if this PC were lost, the new one would not open those drives."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"Keep the earlier passphrase too, until the next backup to %ls: what is encrypted there opens only with that one. BRODALF can encrypt, and read encrypted copies, until you press \"Don't keep the passphrase in memory\" or close it."
+msgstr ""
+
+#, c-format
+msgid ""
+"Keep the earlier passphrase too, until the next backup to %ls: what is encrypted there opens only with that one. Not entered now: BRODALF asks for the passphrase when a job needs it."
+msgstr ""
+
+msgid ""
+"What is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then."
+msgstr ""
+
+msgid ""
+"Try again\n"
+"Once the disk is plugged in, or the share connected"
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls is on %ls, which is not there now. Plug in that disk, or connect the share. Recover the database from a backup drive only if the disk is lost: that goes on from an older copy."
+msgstr ""
+
+msgid "The disk your last database is on is not there"
+msgstr ""
+
+msgid ""
+"Recover it from a backup drive...\n"
+"Only if that disk is lost: BRODALF goes on from an older copy"
+msgstr ""
+
+msgid "The disk this database is on is not there"
 msgstr ""

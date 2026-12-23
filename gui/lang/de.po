@@ -7606,16 +7606,6 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-"The copy of the database on %ls opens only with the earlier passphrase until its next backup. Keep both passphrases until then: if this PC were lost, the new one would not open that drive."
-msgid_plural ""
-"The copies of the database on %ls open only with the earlier passphrase until their next backup. Keep both passphrases until then: if this PC were lost, the new one would not open those drives."
-msgstr[0] ""
-"Die Kopie der Datenbank auf %ls öffnet sich bis zur nächsten Sicherung dort nur mit der früheren Passphrase. Behalten Sie bis dahin beide Passphrasen: Ginge dieser PC verloren, würde die neue dieses Laufwerk nicht öffnen."
-msgstr[1] ""
-"Die Kopien der Datenbank auf %ls öffnen sich bis zur nächsten Sicherung dort nur mit der früheren Passphrase. Behalten Sie bis dahin beide Passphrasen: Ginge dieser PC verloren, würde die neue diese Laufwerke nicht öffnen."
-
-#, c-format
-msgid ""
 "Not plugged in now: %ls. It gets a copy of the database with the new passphrase at its next backup; until then, its copy opens with the earlier passphrase."
 msgid_plural ""
 "Not plugged in now: %ls. Each gets a copy of the database with the new passphrase at its next backup; until then, its copy opens with the earlier passphrase."
@@ -16140,3 +16130,129 @@ msgid ""
 "The database could not be read to its end, so the lists here may leave something out. Close BRODALF and open it again; if this comes back, recover the database from a backup drive. (%ls)"
 msgstr ""
 "Die Datenbank ließ sich nicht bis zum Ende lesen, daher kann in den Listen hier etwas fehlen. Schließen Sie BRODALF und öffnen Sie es wieder. Wenn das wiederkommt, stellen Sie die Datenbank von einem Sicherungslaufwerk wieder her. (%ls)"
+
+msgid ""
+"what is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then"
+msgstr ""
+"Verschlüsseltes darauf öffnet sich bis zur nächsten Sicherung darauf nur mit der früheren Passphrase: Behalten Sie bis dahin beide Passphrasen"
+
+#, c-format
+msgid ""
+"The database at %ls cannot be saved: another program has the file open. Close that program, or wait until it is done, then try again."
+msgstr ""
+"Die Datenbank %ls kann nicht gespeichert werden: Ein anderes Programm hat die Datei geöffnet. Schließen Sie dieses Programm oder warten Sie, bis es fertig ist, und versuchen Sie es dann erneut."
+
+#, c-format
+msgid ""
+"The database %ls is on %ls, which is not there now. Plug in the disk (or connect the share) it is on, then try again."
+msgstr ""
+"Die Datenbank %ls liegt auf %ls, und das ist jetzt nicht da. Schließen Sie den Datenträger an (oder verbinden Sie die Freigabe) und versuchen Sie es dann erneut."
+
+#, c-format
+msgid ""
+"The database on this PC could not be saved, so no copy of it went to the drive: %ls"
+msgstr ""
+"Die Datenbank auf diesem PC konnte nicht gespeichert werden, daher kam keine Kopie davon auf das Laufwerk: %ls"
+
+#, c-format
+msgid ""
+"The database on this PC could not be saved, so no copy of it went to %ls: %ls"
+msgstr ""
+"Die Datenbank auf diesem PC konnte nicht gespeichert werden, daher kam keine Kopie davon auf %ls: %ls"
+
+#, c-format
+msgid ""
+"%ls: the database on this PC could not be saved at the end of the backup, so no copy of it went there. Nothing is wrong with the drive. Another program may have held the database: back up again."
+msgstr ""
+"%ls: Die Datenbank auf diesem PC konnte am Ende der Sicherung nicht gespeichert werden, daher kam keine Kopie davon dorthin. Mit dem Laufwerk ist alles in Ordnung. Vielleicht hatte ein anderes Programm die Datenbank gerade geöffnet: Sichern Sie erneut."
+
+msgid ""
+" The database on this PC could not be saved at the end of the backup, so no copy of it went to the drives. Nothing is wrong with the drives. Another program may have held the database: back up again."
+msgstr ""
+" Die Datenbank auf diesem PC konnte am Ende der Sicherung nicht gespeichert werden, daher kam keine Kopie davon auf die Laufwerke. Mit den Laufwerken ist alles in Ordnung. Vielleicht hatte ein anderes Programm die Datenbank gerade geöffnet: Sichern Sie erneut."
+
+msgid ""
+" The database on this PC could not be saved at the end of the backup, so no copy of it went to the drive. Nothing is wrong with the drive. Another program may have held the database: back up again."
+msgstr ""
+" Die Datenbank auf diesem PC konnte am Ende der Sicherung nicht gespeichert werden, daher kam keine Kopie davon auf das Laufwerk. Mit dem Laufwerk ist alles in Ordnung. Vielleicht hatte ein anderes Programm die Datenbank gerade geöffnet: Sichern Sie erneut."
+
+#, c-format
+msgid ""
+"%ls    The latest change to the database could not be copied to it %ls. Its next backup puts a new copy there\r\n"
+msgstr ""
+"%ls    Die letzte Änderung an der Datenbank konnte nicht darauf kopiert werden (%ls). Die nächste Sicherung darauf legt dort eine neue Kopie ab\r\n"
+
+#, c-format
+msgid ""
+"%ls    What is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then\r\n"
+msgstr ""
+"%ls    Verschlüsseltes darauf öffnet sich bis zur nächsten Sicherung darauf nur mit der früheren Passphrase: Behalten Sie bis dahin beide Passphrasen\r\n"
+
+#, c-format
+msgid ""
+"%ls: the latest change to the database is not on it. Its next backup puts a new copy there"
+msgstr ""
+"%ls: Die letzte Änderung an der Datenbank ist nicht darauf. Die nächste Sicherung darauf legt dort eine neue Kopie ab"
+
+msgid ""
+"What is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then"
+msgstr ""
+"Verschlüsseltes darauf öffnet sich bis zur nächsten Sicherung darauf nur mit der früheren Passphrase: Behalten Sie bis dahin beide Passphrasen"
+
+msgid ""
+"opens only with the earlier passphrase until its next backup: keep both"
+msgstr ""
+"öffnet sich bis zur nächsten Sicherung nur mit der früheren Passphrase: beide behalten"
+
+#, c-format
+msgid ""
+"What is encrypted on %ls opens only with the earlier passphrase until its next backup. Keep both passphrases until then: if this PC were lost, the new one would not open that drive."
+msgid_plural ""
+"What is encrypted on %ls opens only with the earlier passphrase until their next backup. Keep both passphrases until then: if this PC were lost, the new one would not open those drives."
+msgstr[0] ""
+"Verschlüsseltes auf %ls öffnet sich bis zur nächsten Sicherung dort nur mit der früheren Passphrase. Behalten Sie bis dahin beide Passphrasen: Ginge dieser PC verloren, würde die neue dieses Laufwerk nicht öffnen."
+msgstr[1] ""
+"Verschlüsseltes auf %ls öffnet sich bis zur jeweils nächsten Sicherung dort nur mit der früheren Passphrase. Behalten Sie bis dahin beide Passphrasen: Ginge dieser PC verloren, würde die neue diese Laufwerke nicht öffnen."
+
+#, c-format
+msgid ""
+"Keep the earlier passphrase too, until the next backup to %ls: what is encrypted there opens only with that one. BRODALF can encrypt, and read encrypted copies, until you press \"Don't keep the passphrase in memory\" or close it."
+msgstr ""
+"Behalten Sie bis zur nächsten Sicherung auf %ls auch die frühere Passphrase: Verschlüsseltes dort öffnet sich nur mit ihr. BRODALF kann verschlüsseln und verschlüsselte Kopien lesen, bis Sie „Passphrase nicht im Speicher behalten“ drücken oder BRODALF schließen."
+
+#, c-format
+msgid ""
+"Keep the earlier passphrase too, until the next backup to %ls: what is encrypted there opens only with that one. Not entered now: BRODALF asks for the passphrase when a job needs it."
+msgstr ""
+"Behalten Sie bis zur nächsten Sicherung auf %ls auch die frühere Passphrase: Verschlüsseltes dort öffnet sich nur mit ihr. Jetzt nicht eingegeben: BRODALF fragt nach der Passphrase, wenn ein Vorgang sie braucht."
+
+msgid ""
+"What is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then."
+msgstr ""
+"Verschlüsseltes darauf öffnet sich bis zur nächsten Sicherung darauf nur mit der früheren Passphrase: Behalten Sie bis dahin beide Passphrasen."
+
+msgid ""
+"Try again\n"
+"Once the disk is plugged in, or the share connected"
+msgstr ""
+"Erneut versuchen\n"
+"Sobald der Datenträger angeschlossen oder die Freigabe verbunden ist"
+
+#, c-format
+msgid ""
+"%ls is on %ls, which is not there now. Plug in that disk, or connect the share. Recover the database from a backup drive only if the disk is lost: that goes on from an older copy."
+msgstr ""
+"%ls liegt auf %ls, und das ist jetzt nicht da. Schließen Sie den Datenträger an oder verbinden Sie die Freigabe. Holen Sie die Datenbank nur dann von einem Sicherungslaufwerk zurück, wenn der Datenträger verloren ist: Damit geht es mit einer älteren Kopie weiter."
+
+msgid "The disk your last database is on is not there"
+msgstr "Der Datenträger mit Ihrer letzten Datenbank ist nicht da"
+
+msgid ""
+"Recover it from a backup drive...\n"
+"Only if that disk is lost: BRODALF goes on from an older copy"
+msgstr ""
+"Von einem Sicherungslaufwerk zurückholen...\n"
+"Nur wenn dieser Datenträger verloren ist: BRODALF macht mit einer älteren Kopie weiter"
+
+msgid "The disk this database is on is not there"
+msgstr "Der Datenträger mit dieser Datenbank ist nicht da"

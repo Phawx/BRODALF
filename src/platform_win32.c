@@ -569,11 +569,156 @@ int bd_mkdirs(const char *path)
     return rc;
 }
 
+/* ---- Files another program holds for a moment ----------------------------
+ * A virus scanner, an indexer or a sync client opens a file just after it
+ * was written, and Windows then refuses to rename, delete, replace or write
+ * it until that program lets go, mostly well within a second. So what
+ * BRODALF does to its own files is tried again for a while when that is why
+ * it failed, and only then: a file that is read-only, or a folder nobody
+ * may write to, is refused at once. */
+#define HELD_WAIT_MS 6000
+/* For a minute after a wait ran out the next ones are short, unless one
+ * succeeds, so that many files held for good do not each cost the whole
+ * wait. */
+#define HELD_WAIT_SHORT_MS 300
+#define HELD_SHORT_FOR_MS 60000
+
+typedef struct {
+    ULONGLONG since; /* 0: not waited yet */
+    DWORD most, step;
+} held_wait;
+static volatile LONG64 held_ran_out; /* when (GetTickCount64), 0 none */
+
+/* Wait a little before the next try: 1 try again, 0 the time is up. */
+static int held_again(held_wait *h)
+{
+    ULONGLONG now = GetTickCount64();
+    if (!h->since) {
+        h->since = now ? now : 1;
+        if (!h->most) {
+            ULONGLONG out = (ULONGLONG)InterlockedCompareExchange64(&held_ran_out, 0, 0);
+            h->most = out && now - out < HELD_SHORT_FOR_MS ? HELD_WAIT_SHORT_MS : HELD_WAIT_MS;
+        }
+        h->step = 5;
+    }
+    if (now - h->since >= h->most) {
+        InterlockedExchange64(&held_ran_out, (LONG64)now);
+        return 0;
+    }
+    Sleep(h->step);
+    if (h->step < 160) h->step *= 2;
+    return 1;
+}
+
+/* It worked: after a wait, the next one may be long again. */
+static void held_over(const held_wait *h)
+{
+    if (h->since) InterlockedExchange64(&held_ran_out, 0);
+}
+
+/* The name is of a file already deleted that a program still has open: it
+ * is gone, and the name free, once that program closes it. */
+static int name_going(const wchar_t *w)
+{
+    if (GetFileAttributesW(w) != INVALID_FILE_ATTRIBUTES) return 0;
+    DWORD e = GetLastError();
+    return e == ERROR_ACCESS_DENIED || e == ERROR_DELETE_PENDING || e == ERROR_SHARING_VIOLATION;
+}
+
+/* Why e came when w was opened, deleted, or a file renamed to it: another
+ * program holds the file (1), or something that waiting does not change. */
+static int held_now(DWORD e, const wchar_t *w)
+{
+    if (e == ERROR_SHARING_VIOLATION || e == ERROR_LOCK_VIOLATION || e == ERROR_USER_MAPPED_FILE || e == ERROR_DELETE_PENDING)
+        return 1;
+    return e == ERROR_ACCESS_DENIED && w && name_going(w);
+}
+
+/* The same for a file to be replaced: Windows also says "access denied"
+ * while any program has it open. A file set read-only, and one this account
+ * may not delete, stay so. */
+static int held_now_target(DWORD e, const wchar_t *w)
+{
+    if (held_now(e, w)) return 1;
+    if (e != ERROR_ACCESS_DENIED || !w) return 0;
+    DWORD attr = GetFileAttributesW(w);
+    if (attr == INVALID_FILE_ATTRIBUTES || (attr & (FILE_ATTRIBUTE_READONLY | FILE_ATTRIBUTE_DIRECTORY))) return 0;
+    HANDLE h = CreateFileW(w, DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+                           FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+    if (h == INVALID_HANDLE_VALUE) return GetLastError() == ERROR_SHARING_VIOLATION;
+    CloseHandle(h);
+    return 1;
+}
+
+/* CreateFileW for one of BRODALF's own files that is there, waiting while
+ * another program holds it. */
+static HANDLE open_held(const wchar_t *w, DWORD access, DWORD share, DWORD flags)
+{
+    held_wait wait = {0, 0, 0};
+    for (;;) {
+        HANDLE h = CreateFileW(w, access, share, NULL, OPEN_EXISTING, flags, NULL);
+        if (h != INVALID_HANDLE_VALUE) {
+            held_over(&wait);
+            return h;
+        }
+        DWORD e = GetLastError();
+        if (!held_now(e, w) || !held_again(&wait)) {
+            SetLastError(e);
+            return h;
+        }
+    }
+}
+
+/* Rename a to b, replacing b, the way POSIX does it (NTFS, Windows 10 and
+ * later): also while other programs have b open for reading; they keep
+ * reading the old file. 0 when the system or the drive does not do that, or
+ * it failed: MoveFileEx then says why. */
+static int rename_posix(const wchar_t *a, const wchar_t *b)
+{
+    /* FILE_RENAME_INFO with its Flags, which older headers lack. */
+    typedef struct {
+        DWORD flags;
+        HANDLE root;
+        DWORD name_bytes;
+        WCHAR name[1];
+    } rename_ex;
+    enum { FLAG_REPLACE = 1, FLAG_POSIX = 2, INFO_RENAME_EX = 22 };
+    DWORD n = GetFullPathNameW(b, 0, NULL, NULL);
+    size_t size = sizeof(rename_ex) + ((size_t)n + 1) * sizeof(wchar_t);
+    rename_ex *ri = n ? calloc(1, size) : NULL;
+    if (!ri) return 0;
+    DWORD got = GetFullPathNameW(b, n, ri->name, NULL);
+    int ok = 0;
+    if (got > 0 && got < n) {
+        ri->flags = FLAG_REPLACE | FLAG_POSIX;
+        ri->name_bytes = (DWORD)(got * sizeof(wchar_t));
+        HANDLE h = CreateFileW(a, DELETE | SYNCHRONIZE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                               OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_WRITE_THROUGH, NULL);
+        if (h != INVALID_HANDLE_VALUE) {
+            ok = SetFileInformationByHandle(h, (FILE_INFO_BY_HANDLE_CLASS)INFO_RENAME_EX, ri, (DWORD)size) != 0;
+            CloseHandle(h);
+        }
+    }
+    free(ri);
+    return ok;
+}
+
 static int do_move(const char *from, const char *to, DWORD flags)
 {
     wchar_t *a = to_wide(from), *b = to_wide(to);
-    BOOL ok = (a && b) ? MoveFileExW(a, b, flags) : FALSE;
-    DWORD e = ok ? 0 : (a && b) ? GetLastError() : ERROR_NOT_ENOUGH_MEMORY;
+    BOOL ok = FALSE;
+    DWORD e = ERROR_NOT_ENOUGH_MEMORY;
+    int replace = (flags & MOVEFILE_REPLACE_EXISTING) != 0;
+    /* What is replaced is the database's file and the like: always the
+     * whole wait. */
+    held_wait wait = {0, replace ? HELD_WAIT_MS : 0, 0};
+    while (a && b) {
+        ok = (replace && rename_posix(a, b)) || MoveFileExW(a, b, flags);
+        if (ok) break;
+        e = GetLastError();
+        if (!(replace ? held_now_target(e, b) : held_now(e, b)) || !held_again(&wait)) break;
+    }
+    if (ok) held_over(&wait);
     free(a);
     free(b);
     if (!ok) errno = win_errno(e);
@@ -611,8 +756,19 @@ int bd_remove(const char *path)
 {
     wchar_t *w = to_wide(path);
     if (!w) return -1;
-    BOOL ok = DeleteFileW(w);
+    held_wait wait = {0, 0, 0};
+    BOOL ok;
+    DWORD e = 0;
+    for (;;) {
+        ok = DeleteFileW(w);
+        if (ok) break;
+        e = GetLastError();
+        /* Deleted already, and going once the last program closes it. */
+        if (e != ERROR_SHARING_VIOLATION || !held_again(&wait)) break;
+    }
+    if (ok) held_over(&wait);
     free(w);
+    if (!ok) errno = win_errno(e);
     return ok ? 0 : -1;
 }
 
@@ -682,10 +838,36 @@ FILE *bd_fopen(const char *path, const char *mode)
     size_t i = 0;
     for (; mode[i] && i < 7; i++) wmode[i] = (wchar_t)mode[i];
     wmode[i] = 0;
-    FILE *f = _wfopen(w, wmode);
-    if (!f) t_in_use = GetLastError() == ERROR_SHARING_VIOLATION;
+    /* Written: one of BRODALF's own files, the database's among them:
+     * always the whole wait. */
+    held_wait wait = {0, HELD_WAIT_MS, 0};
+    FILE *f;
+    int why = 0;
+    for (;;) {
+        SetLastError(0);
+        f = _wfopen(w, wmode);
+        if (f) break;
+        why = errno;
+        DWORD e = GetLastError();
+        t_in_use = e == ERROR_SHARING_VIOLATION;
+        /* The log goes on without a line rather than hold everything up. */
+        if (mode[0] == 'a' || !held_now(e, w) || !held_again(&wait)) break;
+        t_in_use = 0;
+    }
+    if (f) held_over(&wait);
     free(w);
+    if (!f) errno = why;
     return f;
+}
+
+FILE *bd_fopen_own(const char *path)
+{
+    held_wait wait = {0, 0, 0};
+    for (;;) {
+        FILE *f = bd_fopen(path, "rb");
+        if (f) held_over(&wait);
+        if (f || !t_in_use || !held_again(&wait)) return f;
+    }
 }
 
 /* A file's identity: its volume and its ID there (128 bits where the
@@ -791,10 +973,25 @@ FILE *bd_fopen_new(const char *path)
     wchar_t *w = to_wide(path);
     if (!w) return NULL;
     /* The C library sets errno (EEXIST when the name is taken). */
-    int fd = _wopen(w, _O_WRONLY | _O_CREAT | _O_EXCL | _O_BINARY | _O_NOINHERIT, _S_IREAD | _S_IWRITE);
-    if (fd < 0) t_in_use = GetLastError() == ERROR_SHARING_VIOLATION;
+    held_wait wait = {0, 0, 0};
+    int fd, why = 0;
+    for (;;) {
+        SetLastError(0);
+        fd = _wopen(w, _O_WRONLY | _O_CREAT | _O_EXCL | _O_BINARY | _O_NOINHERIT, _S_IREAD | _S_IWRITE);
+        if (fd >= 0) break;
+        why = errno;
+        DWORD e = GetLastError();
+        t_in_use = e == ERROR_SHARING_VIOLATION;
+        /* Only a name about to be free (name_going) is waited for. */
+        if (why == EEXIST || !held_now(e, w) || !held_again(&wait)) break;
+        t_in_use = 0;
+    }
+    if (fd >= 0) held_over(&wait);
     free(w);
-    if (fd < 0) return NULL;
+    if (fd < 0) {
+        errno = why;
+        return NULL;
+    }
     FILE *f = _fdopen(fd, "wb");
     if (!f) {
         int e = errno;
@@ -832,7 +1029,7 @@ FILE *bd_fopen_uncached(const char *path)
      * instead would need whole sectors read into memory aligned to them,
      * which the hashing and the sealed-copy reader do not do. */
     bd_drop_cached(path);
-    return bd_fopen(path, "rb");
+    return bd_fopen_own(path);
 }
 
 int bd_set_mtime(FILE *f, int64_t mtime_ns)
@@ -915,9 +1112,10 @@ static HANDLE open_for_flush(const char *path)
     if (!w) return INVALID_HANDLE_VALUE;
     /* FlushFileBuffers needs write access; it flushes everything cached for
      * the file, whichever handle wrote it. */
-    HANDLE h = CreateFileW(w, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
-                           FILE_ATTRIBUTE_NORMAL, NULL);
+    HANDLE h = open_held(w, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, FILE_ATTRIBUTE_NORMAL);
+    DWORD e = GetLastError();
     free(w);
+    SetLastError(e);
     return h;
 }
 
@@ -1635,14 +1833,10 @@ static int rename_written_through(const char *from, const char *to, int *e)
     bd_stat_t st;
     *e = 0;
     if (bd_stat(to, &st) == 0) return 1;
-    wchar_t *a = to_wide(from), *b = to_wide(to);
-    BOOL ok = (a && b) ? MoveFileExW(a, b, MOVEFILE_WRITE_THROUGH) : FALSE;
-    DWORD why = ok ? 0 : (a && b) ? GetLastError() : ERROR_NOT_ENOUGH_MEMORY;
-    free(a);
-    free(b);
-    if (ok) return 0;
+    if (do_move(from, to, MOVEFILE_WRITE_THROUGH) == 0) return 0;
+    int why = errno;
     if (bd_stat(to, &st) == 0) return 1;
-    *e = win_errno(why);
+    *e = why;
     return -1;
 }
 
@@ -1700,8 +1894,7 @@ static int settle_open_init(settle_open *s, char **paths, size_t n, DWORD access
 static void settle_open_one(settle_open *s, size_t i)
 {
     wchar_t *w = to_wide(s->paths[i]);
-    HANDLE h = w ? CreateFileW(w, s->access, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
-                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL)
+    HANDLE h = w ? open_held(w, s->access, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, FILE_ATTRIBUTE_NORMAL)
                  : INVALID_HANDLE_VALUE;
     DWORD e = w ? GetLastError() : ERROR_NOT_ENOUGH_MEMORY;
     free(w);
@@ -2677,6 +2870,51 @@ static int volume_path(const char *path, wchar_t *vol)
     return ok || volume_here(path, vol, MAX_PATH + 8) == 0 ? 0 : -1;
 }
 
+/* What GetLastError gives for a volume BitLocker keeps locked
+ * (FVE_E_LOCKED_VOLUME, "This drive is locked by BitLocker Drive
+ * Encryption"): its file system cannot be read, not even its name. */
+#define BD_FVE_E_LOCKED_VOLUME 0x80310000UL
+
+int bd_disk_gone(const char *path, char *top, size_t cap)
+{
+    if (cap) top[0] = '\0';
+    char *full = path && *path ? bd_full_path(path) : NULL;
+    if (!full) return 0;
+    for (char *c = full; *c; c++)
+        if (*c == '/') *c = '\\';
+    size_t n = 0; /* how much of full names the drive or share */
+    if (full[0] && full[1] == ':') {
+        n = 2;
+    } else if (full[0] == '\\' && full[1] == '\\' && full[2] != '?' && full[2] != '.') {
+        int seps = 0;
+        for (n = 2; full[n] && !(full[n] == '\\' && ++seps == 2);) n++;
+        if (seps == 0) n = 0; /* no share named */
+    }
+    int gone = 0;
+    if (n) {
+        full[n] = '\0';
+        wchar_t *w = unprefix_unc(to_wide(full)), root[MAX_PATH + 8];
+        if (w && wcslen(w) < MAX_PATH) {
+            wcscpy(root, w);
+            wcscat(root, L"\\");
+            /* No "insert a disk" question from Windows. */
+            DWORD mode = 0;
+            BOOL quiet = SetThreadErrorMode(SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX, &mode);
+            if (GetFileAttributesW(root) == INVALID_FILE_ATTRIBUTES) {
+                DWORD e = GetLastError();
+                /* There, but not to be read by this account, or locked by
+                 * BitLocker: not gone. */
+                gone = e != ERROR_ACCESS_DENIED && e != ERROR_SHARING_VIOLATION && e != (DWORD)BD_FVE_E_LOCKED_VOLUME;
+            }
+            if (quiet) SetThreadErrorMode(mode, NULL);
+        }
+        free(w);
+        if (gone) snprintf(top, cap, "%s", full);
+    }
+    free(full);
+    return gone;
+}
+
 int bd_on_ram_disk(const char *path)
 {
     wchar_t vol[MAX_PATH + 8];
@@ -2817,11 +3055,6 @@ int bd_fs_name(const char *path, char *out, size_t cap)
     free(u);
     return rc;
 }
-
-/* What GetLastError gives for a volume BitLocker keeps locked
- * (FVE_E_LOCKED_VOLUME, "This drive is locked by BitLocker Drive
- * Encryption"): its file system cannot be read, not even its name. */
-#define BD_FVE_E_LOCKED_VOLUME 0x80310000UL
 
 int bd_volume_locked(const char *path)
 {
@@ -3233,8 +3466,18 @@ int bd_catalog_lock_take(const char *catalog_path, const char *lock_path, void *
      * out a BRODALF on another computer when the catalog is on a share. */
     wchar_t *wl = to_wide(lock_path);
     if (!wl) { CloseHandle(m); return -1; }
-    HANDLE f = CreateFileW(wl, GENERIC_WRITE | DELETE, 0, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_DELETE_ON_CLOSE, NULL);
-    err = GetLastError();
+    /* Held for a moment by a virus scanner or sync client, or going (the
+     * last BRODALF let it go while such a program had it open): tried again
+     * for two seconds. Held longer, it is another BRODALF's. */
+    held_wait wait = {0, 2000, 0};
+    HANDLE f;
+    for (;;) {
+        f = CreateFileW(wl, GENERIC_WRITE | DELETE, 0, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_DELETE_ON_CLOSE, NULL);
+        err = GetLastError();
+        if (f != INVALID_HANDLE_VALUE || !held_now(err, wl)) break;
+        if (err != ERROR_LOCK_VIOLATION) err = ERROR_SHARING_VIOLATION;
+        if (!held_again(&wait)) break;
+    }
     free(wl);
     if (f == INVALID_HANDLE_VALUE) {
         CloseHandle(m);

@@ -137,6 +137,13 @@ int bd_rename_replace(const char *from, const char *to);
 /* Rename, failing if the target exists. 0, -1 or -2, as
  * bd_rename_replace. */
 int bd_rename_noreplace(const char *from, const char *to);
+/* On Windows a program that has a file open keeps others from renaming,
+ * replacing, deleting or writing it. A virus scanner or sync client does so
+ * for a moment with every new file, so bd_rename_*, bd_remove, bd_fopen for
+ * writing, bd_fopen_new, bd_fopen_own, bd_fsync_paths and bd_settle_files
+ * try again for some seconds when that is why they failed (never when a
+ * file is read-only or access to it is denied), and bd_rename_replace
+ * replaces a file others are reading where the drive can do that. */
 
 /* Tests only: a bd_rename_replace or bd_rename_noreplace whose target's
  * path ends with this renames and then gives -2, as if the flush after it
@@ -148,7 +155,13 @@ int bd_remove(const char *path);
 /* Remove a directory only if it is empty. 0 on success. */
 int bd_rmdir_empty(const char *path);
 
+/* "rb" does not wait for a program that holds the file to itself (see
+ * bd_open_was_in_use): a scan goes on to the next file. */
 FILE *bd_fopen(const char *path, const char *mode);
+/* The same as "rb" for one of BRODALF's own files (the database, what it
+ * keeps on a drive): on Windows it waits some seconds for a program that
+ * holds the file to itself. */
+FILE *bd_fopen_own(const char *path);
 
 /* Are a and b one file (two names that lead to it: on a drive that
  * ignores letter case, Makefile and makefile)? 1 yes, 0 no, -1 cannot

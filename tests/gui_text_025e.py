@@ -63,7 +63,7 @@ pb = body("put_back_good_copy")
 if pb:
     r = pb.find("bd_restore_version_ex")
     chk = pb.find("bd_damaged_good_at")
-    mv = pb.find("MoveFileW(full, aside)")
+    mv = pb.find("move_file(full, aside)")
     if r < 0 or chk < 0 or mv < 0 or not (r < chk < mv):
         bad("W6: put_back_good_copy must restore, then check, then rename the damaged file (in that order)")
     if "DeleteFile" in pb:

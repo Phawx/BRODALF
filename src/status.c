@@ -196,6 +196,9 @@ static bd_status media_status(bd_catalog *cat, int64_t media_id, int counts, bd_
         free(dc.path);
     }
     free(root);
+    out->catalog_failed_later = out->catalog_failed_ms && out->last_backup_end_ms && out->catalog_revision &&
+                                out->catalog_written_ms >= out->last_backup_end_ms;
+    out->opens_with_earlier = bd_media_opens_with_earlier(cat, media_id, 0);
     return BD_OK;
 }
 

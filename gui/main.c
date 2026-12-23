@@ -1129,6 +1129,7 @@ static const wchar_t *const g_drive_words[] = {
     N_(L"its database copy gets this key as this sheet is made"),
     N_(L"its database copy does not have this key yet: back up to it once"),
     N_(L"its database copy has this key"),
+    N_(L"what is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then"),
     N_(L"Drive"),
     N_(L"Where it is kept"),
     N_(L"Size"),
@@ -4083,6 +4084,10 @@ enum { CL_ROOTS_MISSING = 1, CL_CONFLICTS, CL_SAVED_SO_FAR, CL_COMPRESSED, CL_UN
        CL_LONG_PATHS, CL_LONG_PATHS_ON, CL_REVIVED };
 static const struct { const char *pat; const wchar_t *say; int plural; } g_core_lines[] = {
     /* The engine says "catalog"; the window says "database" (UX review 9). */
+    {"cannot save the database at %p: another program has the file open. Close that program, or wait until it is done, then try again",
+     N_(L"The database at %ls cannot be saved: another program has the file open. Close that program, or wait until it is done, then try again.")},
+    {"the database %p is on %p, which is not there now: plug in the disk (or connect the share) it is on, then try again",
+     N_(L"The database %ls is on %ls, which is not there now. Plug in the disk (or connect the share) it is on, then try again.")},
     {"%p is not a BRODALF catalog this version can read", N_(L"%ls was made by a newer BRODALF, or is not a BRODALF database.")},
     {"%p is not a BRODALF catalog", N_(L"%ls is not a BRODALF database.")},
     {"%p is damaged: it has no catalog id", N_(L"%ls is damaged: it has no database ID.")},
@@ -4355,6 +4360,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"The database could not be saved during the backup (it is saved at the end): %ls")},
     {"the catalog could not be copied to \"%s\", so no copy of it there knows what this backup copied: %e",
      N_(L"The database could not be copied to %ls, so no copy of it there knows what this backup copied: %ls")},
+    {"the database on this PC could not be saved, so no copy of it went to the drive: %e",
+     N_(L"The database on this PC could not be saved, so no copy of it went to the drive: %ls")},
+    {"the database on this PC could not be saved, so no copy of it went to \"%s\": %e",
+     N_(L"The database on this PC could not be saved, so no copy of it went to %ls: %ls")},
     {"the catalog could not be copied to the drive, so no copy of it there knows what this backup copied: %e",
      N_(L"The database could not be copied to the drive, so no copy of it there knows what this backup copied: %ls")},
     {"the catalog could not be copied to the drive: %e", N_(L"The database could not be copied to the drive: %ls")},
@@ -6360,7 +6369,7 @@ static bd_status run_backup_many(job *j)
     }
     g_job_dest[0] = 0;
     int64_t damaged_pc = 0, copied = 0, bytes = 0, failed = 0, no_room = 0, no_room_bytes = 0, alongside = 0, repaired = 0, need_key = 0, roots_out = 0,
-            no_catalog = 0, no_list = 0, damaged = 0, over_n = 0, stars_lost = 0;
+            no_catalog = 0, not_saved = 0, no_list = 0, damaged = 0, over_n = 0, stars_lost = 0;
     int all_full = done > 0, n_current = 0;
     wchar_t name[600], size[64];
     for (int i = 0; i < done; i++) {
@@ -6369,6 +6378,7 @@ static bd_status run_backup_many(job *j)
         if (bs[i].roots_left_out > roots_out) roots_out = bs[i].roots_left_out;
         j->many_copied[i] = bs[i].files_copied;
         no_catalog += bs[i].catalog_copy_failed;
+        not_saved += bs[i].database_not_saved;
         no_list += bs[i].newest_list_failed;
         if (bs[i].stars_lost > stars_lost) stars_lost = bs[i].stars_lost;
         damaged |= bs[i].catalog_damaged;
@@ -6395,7 +6405,11 @@ static bd_status run_backup_many(job *j)
         if (bs[i].catalog_copy_failed) {
             /* The drive's doing, named: the database on the PC is fine
              * (critique 0.23.0, U62, U160). */
-            if (bs[i].catalog_copy_errno == ENOSPC)
+            if (bs[i].database_not_saved)
+                swprintf(line, 700, T(L"%ls: the database on this PC could not be saved at the end of the backup, so no copy of it went "
+                                      L"there. Nothing is wrong with the drive. Another program may have held the database: back up again."),
+                         name);
+            else if (bs[i].catalog_copy_errno == ENOSPC)
                 swprintf(line, 700, T(L"%ls is full, so the database could not be copied to it: the copy there misses this backup. The database "
                                       L"on this PC is fine. Free some space on it, then back up to it again."), name);
             else if (bs[i].catalog_copy_errno)
@@ -6460,6 +6474,9 @@ static bd_status run_backup_many(job *j)
     if (damaged)
         say(j, T(L" The database on this PC is damaged, so it was not copied to the drives: the copies already on them stay "
                  L"as they were. Recover it from a drive with File > Recover the database from a backup drive..."));
+    else if (not_saved == no_catalog && not_saved)
+        say(j, T(L" The database on this PC could not be saved at the end of the backup, so no copy of it went to the drives. "
+                 L"Nothing is wrong with the drives. Another program may have held the database: back up again."));
     else if (no_catalog)
         say(j, TN(no_catalog, L" The database could not be copied to %lld drive: back up to it again to put one there.",
                   L" The database could not be copied to %lld drives: back up to them again to put one there."),
@@ -6609,6 +6626,17 @@ static void put_back_say(job *j)
     if (w[0]) say(j, L" %ls", w);
 }
 
+/* Rename a file, never over another; one that a virus scanner has open for
+ * a moment is waited for. 1 renamed. */
+static int move_file(const wchar_t *from, const wchar_t *to)
+{
+    char *a = narrow(from), *b = narrow(to);
+    int ok = a && b && bd_own_file_rename(a, b) == 0;
+    free(a);
+    free(b);
+    return ok;
+}
+
 /* Puts the good copy of a damaged file back in its place: restored into a
  * folder of its own beside it, checked against the contents on record, and
  * only then is the damaged file renamed aside and the good copy moved in.
@@ -6649,8 +6677,8 @@ static bd_status put_back_good_copy(job *j, const bd_restore_opts *ro, bd_restor
         swprintf(good, COUNT_OF(good), L"%ls\\%ls", j->put_back_where, name ? name + 1 : full);
         char *good8 = narrow(good);
         if (!good8 || bd_damaged_good_at(g_cat, j->damaged_node, good8) != BD_OK) j->put_back_end = PUT_BACK_NO_MATCH;
-        else if (!MoveFileW(full, aside)) j->put_back_end = PUT_BACK_NOT_RENAMED;
-        else if (!MoveFileW(good, full)) j->put_back_end = MoveFileW(aside, full) ? PUT_BACK_NOT_RENAMED : PUT_BACK_STUCK;
+        else if (!move_file(full, aside)) j->put_back_end = PUT_BACK_NOT_RENAMED;
+        else if (!move_file(good, full)) j->put_back_end = move_file(aside, full) ? PUT_BACK_NOT_RENAMED : PUT_BACK_STUCK;
         else {
             j->put_back_end = PUT_BACK_DONE;
             const wchar_t *an = wcsrchr(aside, L'\\');
@@ -7034,6 +7062,9 @@ static DWORD WINAPI worker(LPVOID arg)
             if (bs.catalog_damaged)
                 say(j, T(L" The database on this PC is damaged, so it was not copied to the drive: the copies already on it stay "
                          L"as they were. Recover it from the drive with File > Recover the database from a backup drive..."));
+            else if (bs.database_not_saved)
+                say(j, T(L" The database on this PC could not be saved at the end of the backup, so no copy of it went to the drive. "
+                         L"Nothing is wrong with the drive. Another program may have held the database: back up again."));
             else if (bs.catalog_copy_failed && bs.catalog_copy_errno == ENOSPC)
                 say(j, T(L" The drive is full, so the database could not be copied to it: the copy there misses this backup. The "
                          L"database on this PC is fine. Free some space on the drive, then back up to it again."));
@@ -10420,6 +10451,16 @@ static const drive_fig *fig_of(int64_t id)
     return NULL;
 }
 
+/* The database copy on the drive opens only with an earlier passphrase:
+ * from the figures, or read now when they are not there yet. */
+static int drive_opens_with_earlier(const drive_snap *d)
+{
+    if (d->lost_ms || strcmp(d->kind, "drive") != 0) return 0;
+    const drive_fig *g = fig_of(d->id);
+    if (g && g->has_ms) return g->ms.opens_with_earlier;
+    return !g_busy && g_cat && bd_media_opens_with_earlier(g_cat, d->id, 0);
+}
+
 /* The files short of the copies you want that a backup to a plugged-in
  * drive gives a copy that counts; 0 when it takes none or is not read. */
 static int64_t helps_now(const drive_snap *d)
@@ -11672,6 +11713,9 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
         wadd(t, ms.write_refused == EROFS ? T(L"%ls    It was read-only at its last backup (%ls): nothing could be written to it. Make it writable, then back up to it\r\n")
                                           : T(L"%ls    It gave no permission to write at its last backup (%ls): nothing could be written to it. Make it writable, then back up to it\r\n"),
              indent, when);
+    } else if (ms.catalog_failed_ms && ms.catalog_failed_later) {
+        format_time_ms(ms.catalog_failed_ms, when, 64);
+        wadd(t, T(L"%ls    The latest change to the database could not be copied to it %ls. Its next backup puts a new copy there\r\n"), indent, when);
     } else if (ms.catalog_failed_ms && ms.write_refused == ENOSPC) {
         format_time_ms(ms.catalog_failed_ms, when, 64);
         wadd(t, T(L"%ls    It was full at its last backup (%ls), so the database could not be copied to it. Free some space on it, then back up to it\r\n"),
@@ -11680,6 +11724,9 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
         format_time_ms(ms.catalog_failed_ms, when, 64);
         wadd(t, T(L"%ls    The database could not be copied to it %ls: back up to it again to put one there\r\n"), indent, when);
     }
+    if (ms.opens_with_earlier)
+        wadd(t, T(L"%ls    What is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then\r\n"),
+             indent);
     if (ms.list_missing_rev && !ms.catalog_failed_ms)
         wadd(t, T(L"%ls    Its list of where each file's newest copy is misses version %lld of the database: back up to it again to write one\r\n"),
              indent, (long long)ms.list_missing_rev);
@@ -11977,6 +12024,11 @@ static void drive_form(HWND lv, const drive_snap *d)
                        ms.write_refused == EROFS ? T(L"%ls: it was read-only, so nothing could be written to it. Make it writable, then back up to it")
                                                  : T(L"%ls: it gave no permission to write, so nothing could be written to it. Make it writable, then back up to it"),
                        when);
+            } else if (ms.catalog_failed_ms && ms.catalog_failed_later) {
+                /* No backup's: a new passphrase, a new name, ... */
+                format_time_ms(ms.catalog_failed_ms, when, 64);
+                kv_row(lv, KV_FACT, T(L"Database copy failed"),
+                       T(L"%ls: the latest change to the database is not on it. Its next backup puts a new copy there"), when);
             } else if (ms.catalog_failed_ms && ms.write_refused == ENOSPC) {
                 /* Critique 0.23.0, U62. */
                 format_time_ms(ms.catalog_failed_ms, when, 64);
@@ -11986,6 +12038,10 @@ static void drive_form(HWND lv, const drive_snap *d)
                 format_time_ms(ms.catalog_failed_ms, when, 64);
                 kv_row(lv, KV_FACT, T(L"Database copy failed"), T(L"%ls: back up to it again to put one there"), when);
             }
+            if (ms.opens_with_earlier && !d->lost_ms)
+                kv_row(lv, KV_FACT, T(L"Passphrase"),
+                       L"%ls", T(L"What is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases "
+                                 L"until then"));
             if (ms.list_missing_rev && !ms.catalog_failed_ms)
                 /* Critique 0.23.0, U206. */
                 kv_row(lv, KV_FACT, T(L"List of newest copies"),
@@ -13465,6 +13521,8 @@ static void drive_problems(const drive_snap *d, const bd_media_status *ms, wchar
         problem_add(out, cap, ms->write_refused == EROFS ? T(L"read-only at its last backup") : T(L"no permission to write at its last backup"));
     else if (ms && ms->write_refused == ENOSPC && ms->catalog_failed_ms)
         problem_add(out, cap, T(L"full at its last backup: the database could not be copied to it"));
+    if (ms && ms->opens_with_earlier && !d->lost_ms)
+        problem_add(out, cap, T(L"opens only with the earlier passphrase until its next backup: keep both"));
 }
 
 static void table_drives(HWND lv)
@@ -15115,9 +15173,9 @@ static void db_copies_take_new(int pass, int had_key)
     away_names old = {{NULL, 0, 0}, 0};
     bd_list_media(g_cat, away_earlier_cb, &old);
     if (old.n) {
-        const wchar_t *fmt = TN(old.n, L"The copy of the database on %ls opens only with the earlier passphrase until its next backup. "
+        const wchar_t *fmt = TN(old.n, L"What is encrypted on %ls opens only with the earlier passphrase until its next backup. "
                                        L"Keep both passphrases until then: if this PC were lost, the new one would not open that drive.",
-                                L"The copies of the database on %ls open only with the earlier passphrase until their next backup. "
+                                L"What is encrypted on %ls opens only with the earlier passphrase until their next backup. "
                                 L"Keep both passphrases until then: if this PC were lost, the new one would not open those drives.");
         size_t n = wcslen(fmt) + (old.t.p ? wcslen(old.t.p) : 0) + 16;
         wchar_t *line = malloc(n * sizeof(wchar_t));
@@ -18761,7 +18819,10 @@ static void cmd_sheet(int with_key)
         int pressed = 4302;
         if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) pressed = 4302;
         if (pressed == 4301) {
-            if (DeleteFileW(path)) {
+            char *sheet8 = narrow(path);
+            int deleted = sheet8 && bd_own_file_remove(sheet8) == 0; /* also while a scanner still reads it */
+            free(sheet8);
+            if (deleted) {
                 log_append(T(L"The recovery sheet file was deleted after printing."));
             } else {
                 wchar_t msg[MAX_PATH * 2 + 300];
@@ -23526,7 +23587,7 @@ static void drive_action(int64_t id, int action)
     free(dl.items);
 }
 
-enum { CHOICE_LAST = 100, CHOICE_OPEN, CHOICE_NEW, CHOICE_RECOVER, CHOICE_FIND };
+enum { CHOICE_LAST = 100, CHOICE_OPEN, CHOICE_NEW, CHOICE_RECOVER, CHOICE_FIND, CHOICE_AGAIN };
 static void open_database_ui(int choice);
 static void cmd_bitrot(void);
 
@@ -27003,11 +27064,33 @@ static void fill_encrypt(void)
     free(keep.rel);
 
     /* The table: the passphrase, this file, every drive and extra place. */
+    drive_list dl = load_drives();
     if (!has)
         enc_state_row(sl, T(L"Passphrase"), T(L"Not set"), 0, T(L"Each kind of encryption needs one: Set a passphrase... above."), 0, ID_ENC_PASS);
     else {
+        /* Drives whose database copy a passphrase changed since does not
+         * open yet: both are needed until each one's next backup. */
+        wchar_t earlier[1400] = L"";
+        away_names old = {{NULL, 0, 0}, 0};
+        for (int i = 0; i < dl.n; i++) {
+            if (!drive_opens_with_earlier(&dl.items[i])) continue;
+            wchar_t name[600];
+            drive_name(dl.items[i].label, dl.items[i].location, name, 600);
+            wadd(&old.t, old.n ? L", %ls" : L"%ls", name);
+            old.n++;
+        }
+        if (old.n)
+            swprintf(earlier, COUNT_OF(earlier),
+                     unlocked ? T(L"Keep the earlier passphrase too, until the next backup to %ls: what is encrypted there opens only with "
+                                  L"that one. BRODALF can encrypt, and read encrypted copies, until you press \"Don't keep the passphrase "
+                                  L"in memory\" or close it.")
+                              : T(L"Keep the earlier passphrase too, until the next backup to %ls: what is encrypted there opens only with "
+                                  L"that one. Not entered now: BRODALF asks for the passphrase when a job needs it."),
+                     old.t.p ? old.t.p : L"");
+        free(old.t.p);
         enc_state_row(sl, T(L"Passphrase"), unlocked ? T(L"Set, entered for now") : T(L"Set"), 1,
-                      unlocked ? T(L"BRODALF can encrypt, and read encrypted copies, until you press \"Don't keep the passphrase in memory\" or close it. "
+                      old.n ? earlier
+                      : unlocked ? T(L"BRODALF can encrypt, and read encrypted copies, until you press \"Don't keep the passphrase in memory\" or close it. "
                                    L"The key your encrypted drives use is kept in this database, locked by the passphrase: you "
                                    L"only need to remember the passphrase.")
                                : T(L"Not entered now: BRODALF asks for it when a job needs it. The key your encrypted drives use is "
@@ -27034,20 +27117,22 @@ static void fill_encrypt(void)
                            : T(L"The list of your files and where their copies are. Set a passphrase first, then tick Encrypt the "
                                L"database file above to encrypt it."),
                   0, 0);
-    drive_list dl = load_drives();
     int n_drives = 0;
     for (int i = 0; i < dl.n; i++) {
         const drive_snap *d = &dl.items[i];
         if (strcmp(d->kind, "drive") != 0) continue;
-        wchar_t name[600], what[700];
+        wchar_t name[600], what[700], note[900];
         drive_name(d->label, d->location, name, 600);
         swprintf(what, 700, L"%ls%ls", name, d->secondary ? T(L" (extra place)") : L"");
+        int old = drive_opens_with_earlier(d);
+        swprintf(note, COUNT_OF(note), L"%ls%ls%ls",
+                 old ? T(L"What is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then.") : L"",
+                 old ? L" " : L"",
+                 !d->encrypted ? T(L"Plain copies, except the folders you chose below. It stays as it was set up.")
+                 : d->hide_names ? T(L"Every copy on it is encrypted, and the names of its files and folders are hidden.")
+                                 : T(L"Every copy on it is encrypted. Its file and folder names stay readable."));
         enc_state_row(sl, what, !d->encrypted ? T(L"Not encrypted") : d->hide_names ? T(L"Encrypted, names hidden") : T(L"Encrypted"),
-                      d->encrypted,
-                      !d->encrypted ? T(L"Plain copies, except the folders you chose below. It stays as it was set up.")
-                      : d->hide_names ? T(L"Every copy on it is encrypted, and the names of its files and folders are hidden.")
-                                      : T(L"Every copy on it is encrypted. Its file and folder names stay readable."),
-                      d->id, 0);
+                      d->encrypted, note, d->id, 0);
         n_drives++;
     }
     free(dl.items);
@@ -34466,11 +34551,31 @@ static int save_dialog(wchar_t *out, DWORD cap, const wchar_t *title)
     }
 }
 
+/* The disk or share a database that is not there is on, when that is what
+ * is not there (bd_disk_gone); 0 when it is, so the file itself is gone. */
+static int database_disk_gone(const wchar_t *path, wchar_t *top, size_t cap)
+{
+    char t[1024], *p = narrow(path);
+    int gone = p && bd_disk_gone(p, t, sizeof(t));
+    free(p);
+    wchar_t *w = gone ? widen(t) : NULL;
+    swprintf(top, cap, L"%ls", w ? w : L"");
+    free(w);
+    return gone;
+}
+
 static int ask_database_choice(const wchar_t *last, const wchar_t *missing)
 {
-    wchar_t last_btn[MAX_PATH * 2 + 64], gone[MAX_PATH * 2 + 300];
-    TASKDIALOG_BUTTON buttons[5];
+    wchar_t last_btn[MAX_PATH * 2 + 64], gone[MAX_PATH * 4 + 400], top[1024];
+    TASKDIALOG_BUTTON buttons[6];
     int n = 0;
+    /* On a stick or share that is not there: not lost, so first the way to
+     * have it back. */
+    int unplugged = missing[0] && database_disk_gone(missing, top, COUNT_OF(top));
+    if (unplugged) {
+        buttons[n].nButtonID = CHOICE_AGAIN;
+        buttons[n++].pszButtonText = T(L"Try again\nOnce the disk is plugged in, or the share connected");
+    }
     if (missing[0]) {
         buttons[n].nButtonID = CHOICE_FIND;
         buttons[n++].pszButtonText = T(L"Find it...\nLook for it in another folder or on another drive");
@@ -34500,9 +34605,14 @@ static int ask_database_choice(const wchar_t *last, const wchar_t *missing)
     tc.pszContent = T(L"A database records every file in your backup roots and which drives hold a copy of it. It never holds the "
                     L"files themselves.");
     if (missing[0]) {
-        swprintf(gone, MAX_PATH * 2 + 300, T(L"%ls was moved, renamed or deleted, or the drive it is on is not connected."), missing);
+        if (unplugged)
+            swprintf(gone, COUNT_OF(gone), T(L"%ls is on %ls, which is not there now. Plug in that disk, or connect the share. Recover the "
+                                             L"database from a backup drive only if the disk is lost: that goes on from an older copy."),
+                     missing, top);
+        else
+            swprintf(gone, COUNT_OF(gone), T(L"%ls was moved, renamed or deleted, or the drive it is on is not connected."), missing);
         tc.pszMainIcon = TD_WARNING_ICON;
-        tc.pszMainInstruction = T(L"Your last database cannot be found");
+        tc.pszMainInstruction = unplugged ? T(L"The disk your last database is on is not there") : T(L"Your last database cannot be found");
         tc.pszContent = gone;
     }
     tc.cButtons = (UINT)n;
@@ -34844,6 +34954,37 @@ static int damaged_database(const wchar_t *path, const wchar_t *why)
     return pressed;
 }
 
+/* The disk or share the database is on is not there: Try again first, and
+ * recovering, which would go on from an older copy, last. */
+static int database_unplugged(const wchar_t *why)
+{
+    TASKDIALOG_BUTTON b[3] = {
+        {CHOICE_AGAIN, T(L"Try again\nOnce the disk is plugged in, or the share connected")},
+        {CHOICE_OPEN, T(L"Open another database...")},
+        {CHOICE_RECOVER, T(L"Recover it from a backup drive...\nOnly if that disk is lost: BRODALF goes on from an older copy")},
+    };
+    TASKDIALOGCONFIG tc;
+    memset(&tc, 0, sizeof(tc));
+    tc.cbSize = sizeof(tc);
+    tc.hwndParent = g_main;
+    tc.hInstance = g_inst;
+    tc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION;
+    tc.dwCommonButtons = TDCBF_CANCEL_BUTTON;
+    tc.pszWindowTitle = APP_NAME;
+    tc.pszMainIcon = TD_WARNING_ICON;
+    tc.pszMainInstruction = T(L"The disk this database is on is not there");
+    tc.pszContent = why;
+    tc.cButtons = 3;
+    tc.pButtons = b;
+    tc.nDefaultButton = CHOICE_AGAIN;
+    int pressed = IDCANCEL;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) {
+        MessageBoxW(g_main, why, APP_NAME, MB_ICONWARNING);
+        return IDCANCEL;
+    }
+    return pressed;
+}
+
 static int recover_copy(const char *path, int exact);
 
 static int try_open(const wchar_t *path)
@@ -34877,6 +35018,18 @@ static int try_open(const wchar_t *path)
         wcsncpy(g_damaged_db, path, MAX_PATH * 2 - 1);
         int c = damaged_database(path, why);
         free(why);
+        if (c == CHOICE_RECOVER) return recover_database_ui();
+        if (c == CHOICE_OPEN) {
+            wchar_t other[MAX_PATH * 2] = L"";
+            return open_dialog(other, MAX_PATH * 2) && try_open(other);
+        }
+        return 0;
+    }
+    if (s != BD_OK && bd_open_failed_on_disk() == ENODEV) {
+        wchar_t *why = core_line(bd_open_error());
+        int c = database_unplugged(why ? why : T(L"The database could not be opened."));
+        free(why);
+        if (c == CHOICE_AGAIN) return try_open(path);
         if (c == CHOICE_RECOVER) return recover_database_ui();
         if (c == CHOICE_OPEN) {
             wchar_t other[MAX_PATH * 2] = L"";
@@ -35825,7 +35978,7 @@ static int recover_copy(const char *path, int exact)
          * better (critique 0.23.0, U210). */
         if (s == BD_ERR_IO && bd_recover_write_failed()) gone_on = 0;
         if (gone_on) bd_applog("the catalog copy %s did not open: %s", c->path, bd_open_error());
-        if (made) DeleteFileW(dest); /* only the copy just made; the drive's is untouched */
+        if (made) bd_own_file_remove(d8); /* only the copy just made; the drive's is untouched */
         if (!gone_on) break;
         rp.c[t.pk.best].bad = 1;
     }
@@ -35852,15 +36005,12 @@ static int recover_copy(const char *path, int exact)
          * holds a newer copy (U31); those of this database are known as its
          * own (critique 0.26.0, 34). The newest that did not open and was
          * later than the one that did: what it held is lost to the database. */
-        int lost = -1;
         for (int i = 0; i < rp.n; i++) {
             const bd_copy_try *c = &rp.c[i];
             if (c->bad && c->revision >= 0) bd_catalog_copy_damaged(g_cat, c->revision, c->file_ms);
             if (!c->bad && c->line == 1) bd_catalog_copy_is_own(g_cat, c->path, c->revision);
-            if (!c->bad || c->revision == used->revision) continue;
-            if (t.pk.switched ? c->file_ms <= used_saved : c->revision < used->revision && c->file_ms <= used_saved) continue;
-            if (lost < 0 || c->file_ms > rp.c[lost].file_ms) lost = i;
         }
+        int n_later = 0, lost = bd_copies_later_bad(rp.c, rp.n, &t.pk, used->revision, used_saved, &n_later);
         if (lost >= 0) bd_recover_lacks_set(g_cat, used_saved, rp.c[lost].path);
         /* Which copy it was, said in the log and, after the scan, with what
          * changed since (UX review 8). */
@@ -35904,7 +36054,7 @@ static int recover_copy(const char *path, int exact)
         g_recovered_lacks = later[0] != 0;
         if (lost >= 0) {
             swprintf(msg, COUNT_OF(msg),
-                     TN(n_bad, L"The newest copy of your database is damaged, so BRODALF opened the newest one that opens, from %ls: "
+                     TN(n_later, L"The newest copy of your database is damaged, so BRODALF opened the newest one that opens, from %ls: "
                                L"version %lld, saved %ls.\n\nWhat was backed up after it was saved is not in it. The scan that follows "
                                L"finds it again where the files are still in their folders on this PC.\n\n%ls",
                         L"The newest copies of your database are damaged, so BRODALF opened the newest one that opens, from %ls: "
@@ -35926,7 +36076,7 @@ static int recover_copy(const char *path, int exact)
                      T(L"The copy you chose is damaged, so BRODALF opened the newest one that opens, from %ls: version %lld, saved %ls."),
                      where, (long long)used_rev, when);
             MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
-        } else if (n_bad && other) {
+        } else if (other && rp.c[start].bad) {
             /* Another copy of the same version: nothing is missing from it. */
             swprintf(msg, COUNT_OF(msg),
                      T(L"The copy of your database BRODALF found first is damaged, so it opened another copy of the same "
@@ -36067,6 +36217,9 @@ static void open_database_ask(int choice)
         wchar_t path[MAX_PATH * 2] = L"";
         if (choice == CHOICE_LAST && last[0]) {
             if (try_open(last)) return;
+        } else if (choice == CHOICE_AGAIN && missing[0]) {
+            /* Still not there: the question again, as it is now. */
+            if (GetFileAttributesW(missing) != INVALID_FILE_ATTRIBUTES && try_open(missing)) return;
         } else if (choice == CHOICE_FIND && missing[0]) {
             wchar_t dir[MAX_PATH * 2];
             wcscpy(dir, missing);

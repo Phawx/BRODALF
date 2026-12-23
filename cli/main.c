@@ -2,6 +2,9 @@
  * command runs once, when you run it; nothing starts by itself. --json
  * prints the result as one JSON value for scripts. */
 #include "brodalf.h"
+#ifdef _WIN32
+#include "winargs.h"
+#endif
 
 #include <signal.h>
 #include <ctype.h>
@@ -1024,19 +1027,31 @@ static int copy_behind_cb(void *ctx, const bd_media_info *m)
     copy_behind *c = ctx;
     bd_media_status ws;
     if (m->lost_ms || bd_media_status_light(c->cat, m->media_id, &ws) != BD_OK) return 0;
-    if (!ws.catalog_failed_ms && !ws.list_missing_rev) return 0;
+    if (!ws.catalog_failed_ms && !ws.list_missing_rev && !ws.opens_with_earlier) return 0;
     c->n++;
     if (g_json) {
         J_OBJ(NULL);
         j_str("drive", m->label);
         j_bool("database_copy_failed", ws.catalog_failed_ms != 0);
         j_int("list_missing_revision", ws.catalog_failed_ms ? 0 : ws.list_missing_rev);
+        j_bool("opens_with_earlier_passphrase", ws.opens_with_earlier);
         J_END();
+        return 0;
+    }
+    if (ws.opens_with_earlier)
+        printf(CATF("\"%s\": what is encrypted on it opens only with the earlier passphrase until its next backup: keep "
+                    "both passphrases until then, and back up to it\n  brodalf-cli backup <database> \"%s\"\n"),
+               m->label, m->label);
+    if (ws.catalog_failed_ms && ws.catalog_failed_later) {
+        if (!ws.opens_with_earlier)
+            printf(CATF("\"%s\": the latest change to the database could not be copied to it: back up to it again\n"
+                        "  brodalf-cli backup <database> \"%s\"\n"),
+                   m->label, m->label);
     } else if (ws.catalog_failed_ms) {
         printf(CATF("\"%s\": the database could not be copied to it at its last backup, so no copy there knows what that "
                     "backup copied: back up to it again\n  brodalf-cli backup <database> \"%s\"\n"),
                m->label, m->label);
-    } else {
+    } else if (ws.list_missing_rev) {
         printf(CATF("\"%s\": its list of where each file's newest copy is misses revision %lld of the database: back up to "
                     "it again\n  brodalf-cli backup <database> \"%s\"\n"),
                m->label, (long long)ws.list_missing_rev, m->label);
@@ -1083,7 +1098,10 @@ static int parent_missing(const char *path)
 #ifdef _WIN32
     char *back = strrchr(g_parent, '\\');
     if (back && (!slash || back > slash)) slash = back;
-    if (slash && slash == g_parent + 2 && g_parent[1] == ':') return 0; /* C:\file */
+    if (slash && slash == g_parent + 2 && g_parent[1] == ':') { /* C:\file: the drive's top folder */
+        slash[1] = '\0';
+        return !is_folder(g_parent);
+    }
 #endif
     if (!slash || slash == g_parent) return 0;
     *slash = '\0';
@@ -1156,13 +1174,7 @@ static int found_copy_cb(void *ctx, const bd_catalog_copy_info *info)
 /* Remove a file this command made itself. */
 static void remove_made(const char *path)
 {
-#ifdef _WIN32
-    wchar_t *w = wide_path(path);
-    if (w) DeleteFileW(w);
-    free(w);
-#else
-    remove(path);
-#endif
+    bd_own_file_remove(path);
 }
 
 /* ---- Progress on the terminal -------------------------------------------- */
@@ -1523,11 +1535,13 @@ static int die_why(bd_catalog *cat, const char *what, const char *why)
      * 0.23.0, U37, U38, U207). */
     int disk = cat ? bd_catalog_failed_on_disk(cat) : bd_open_failed_on_disk();
     if (disk) {
-        fail_kind("refused");
+        fail_kind(disk == ENODEV ? "not_available" : "refused");
         fprintf(stderr, "brodalf: %s: %s\n", what, why);
         bd_applog("%s: %s", what, why);
         if (cat) close_cat(cat);
-        return 1;
+        /* The disk the database is on is not there (bd_disk_gone): as for a
+         * drive not plugged in, it can be tried again later. */
+        return disk == ENODEV ? 4 : 1;
     }
     fail_kind("failed");
     fprintf(stderr, "brodalf: %s: %s\n", what, why);
@@ -1818,6 +1832,28 @@ static int extra_words(const char *cmd, const char **pos, int npos)
     fail_kind("usage");
     return 1;
 }
+
+#ifdef _WIN32
+/* A quote mark in a path, which no path on Windows can hold: a backslash
+ * before a closing quote mark was read as part of the name (winargs.h has
+ * the cases that are clear). Said, not looked for on the disk. */
+static int quote_in_path(int argc, char **argv)
+{
+    for (int i = 2; i < argc; i++) {
+        const char *a = argv[i], *q = strchr(a, '"');
+        int path = i == 2 || (((a[0] >= 'A' && a[0] <= 'Z') || (a[0] >= 'a' && a[0] <= 'z')) && a[1] == ':') ||
+                   (a[0] == '\\' && a[1] == '\\');
+        if (!q || !path) continue;
+        int len = (int)(q - a);
+        fprintf(stderr, "brodalf: a path cannot have a quote mark in it: %s\n"
+                        "Windows reads \\\" as a quote mark, not as the end of the quoted path. Write \"%.*s\\\\\" or %.*s; nothing was done\n",
+                a, len, a, len, a);
+        fail_kind("usage");
+        return 1;
+    }
+    return 0;
+}
+#endif
 
 /* A whole number, all of s ("12", "-3"): 1 and *out, or 0 for anything
  * else ("1GB", "abc", "1.5", "") so a mistake is never saved as some other
@@ -2383,13 +2419,6 @@ static char g_root_name[512];
 
 typedef struct { const char *name; int64_t id; } find_source_ctx;
 
-static int find_source_cb(void *ctx, const bd_source_info *info)
-{
-    find_source_ctx *f = ctx;
-    if (strcmp(info->name, f->name) == 0) { f->id = info->source_id; return 1; }
-    return 0;
-}
-
 static int name_of_source_cb(void *ctx, const bd_source_info *info)
 {
     find_source_ctx *f = ctx;
@@ -2426,16 +2455,10 @@ static int root_near_cb(void *ctx, const bd_source_info *info)
 
 static int64_t source_id_by_name(bd_catalog *cat, const char *name)
 {
-    find_source_ctx f = {name, 0};
-    bd_list_source_rows(cat, find_source_cb, &f);
+    find_source_ctx f = {name, bd_source_named(cat, name, strlen(name))};
     snprintf(g_root_name, sizeof(g_root_name), "%s", name);
-    if (!f.id && (strchr(name, '/') || strchr(name, '\\'))) {
-        f.id = bd_source_at(cat, name);
-        if (f.id) {
-            find_source_ctx g = {NULL, f.id};
-            bd_list_source_rows(cat, name_of_source_cb, &g);
-        }
-    }
+    if (!f.id && (strchr(name, '/') || strchr(name, '\\'))) f.id = bd_source_at(cat, name);
+    if (f.id) bd_list_source_rows(cat, name_of_source_cb, &f); /* its name as it is */
     if (!f.id) {
         if (strchr(name, '/') || strchr(name, '\\'))
             fprintf(stderr, "brodalf: no backup root is named \"%s\" or has that folder (roots lists them, with their names\n"
@@ -2460,14 +2483,17 @@ static int64_t root_arg(bd_catalog *cat, const char **arg)
     return id;
 }
 
-typedef struct { const char *arg; size_t best; } root_prefix_ctx;
-
-static int root_prefix_cb(void *ctx, const bd_source_info *info)
+/* The root arg begins with, as ROOT/PATH, and where the path in it begins:
+ * the longest name that is one. 0 if none. */
+static int64_t root_of_name(bd_catalog *cat, const char *arg, size_t *rest)
 {
-    root_prefix_ctx *r = ctx;
-    size_t n = strlen(info->name);
-    if (n && n > r->best && strncmp(r->arg, info->name, n) == 0 && (r->arg[n] == '/' || r->arg[n] == '\\') && r->arg[n + 1])
-        r->best = n;
+    for (size_t at = strlen(arg); at > 0; at--) {
+        if ((arg[at] != '/' && arg[at] != '\\') || !arg[at + 1]) continue;
+        int64_t id = bd_source_named(cat, arg, at);
+        if (!id) continue;
+        *rest = at + 1;
+        return id;
+    }
     return 0;
 }
 
@@ -2547,7 +2573,8 @@ static marks_below_ctx marks_below(bd_catalog *cat, int star, int64_t source_id,
 /* ROOT/PATH as one argument, as deleted, search, check and the other lists
  * print a file, where a command takes the root and the path apart: split at
  * the end of the longest root name it starts with. pos has room for one
- * more. The new count (UX review D). */
+ * more. The full path of a file or folder in a root is split at its
+ * folder. The new count, or -1 when it is in no root (said) (UX review D). */
 typedef struct { int64_t id; int active; } root_active_ctx;
 
 static int root_active_cb(void *ctx, const bd_source_info *info)
@@ -2568,18 +2595,34 @@ static int root_active(bd_catalog *cat, int64_t source_id)
 
 static int split_root_path(bd_catalog *cat, const char **pos, int npos)
 {
-    if (npos < 1) return npos;
-    find_source_ctx f = {pos[0], 0};
-    bd_list_source_rows(cat, find_source_cb, &f);
-    if (f.id) return npos; /* a root's own name */
-    root_prefix_ctx r = {pos[0], 0};
-    bd_list_source_rows(cat, root_prefix_cb, &r);
-    if (!r.best) return npos;
-    char *root = malloc(r.best + 1);
+    if (npos < 1 || (!strchr(pos[0], '/') && !strchr(pos[0], '\\'))) return npos;
+    if (bd_source_named(cat, pos[0], strlen(pos[0]))) return npos; /* a root's own name */
+    size_t at = 0;
+    int64_t id = root_of_name(cat, pos[0], &at);
+    /* Or the file's own path on this computer. */
+    if (!id) id = bd_source_of_path(cat, pos[0], &at);
+    if (!id) {
+        /* Which root was looked for, and the one likely meant. */
+        char first[512];
+        snprintf(first, sizeof(first), "%.*s", (int)strcspn(pos[0], "/\\"), pos[0]);
+        root_near_ctx r = {first, "", strlen(first) <= 4 ? 3 : 4};
+        if (*first) bd_list_source_rows(cat, root_near_cb, &r);
+        clear_progress();
+        fail_kind("refused");
+        if (r.best[0])
+            fprintf(stderr, "brodalf: no backup root is named \"%s\": did you mean \"%s%s\"? (roots lists them)\n", first, r.best,
+                    pos[0] + strlen(first));
+        else
+            fprintf(stderr, "brodalf: \"%s\" is in no backup root: give it as ROOT/PATH, as search prints it, or with its full\n"
+                            "path on this computer (roots lists the backup roots, with their names and folders)\n", pos[0]);
+        return -1;
+    }
+    if (!pos[0][at]) return npos; /* a root's own folder */
+    find_source_ctx f = {NULL, id};
+    bd_list_source_rows(cat, name_of_source_cb, &f);
+    char *root = fmt_new("%s", g_root_name);
     if (!root) return npos;
-    memcpy(root, pos[0], r.best);
-    root[r.best] = '\0';
-    const char *rest = pos[0] + r.best + 1;
+    const char *rest = pos[0] + at;
     for (int i = npos; i > 1; i--) pos[i] = pos[i - 1];
     pos[0] = root; /* kept until the command ends */
     pos[1] = rest;
@@ -3749,8 +3792,8 @@ static int plain_drive_json_cb(void *ctx, const bd_media_info *m)
     return 0;
 }
 
-/* The drives and places whose newest copy of the database is encrypted and
- * opens only with an earlier passphrase: until their next backup that one
+/* The drives and places where what is encrypted opens only with an earlier
+ * passphrase (bd_media_opens_with_earlier): until their next backup that one
  * is the only way in, should this computer be lost (critique 0.26.0, 23). */
 typedef struct { not_plugged_ctx u; bd_catalog *cat; int json; } earlier_pass;
 
@@ -3781,7 +3824,7 @@ static int say_earlier_pass(bd_catalog *cat)
     bd_list_media_light(cat, earlier_pass_cb, &e);
     if (g_json) J_END_ARR();
     if (e.u.n)
-        fprintf(msg_out(), "note: %s: the copy of the database there opens only with the earlier passphrase until %s next backup.\n"
+        fprintf(msg_out(), "note: %s: what is encrypted there opens only with the earlier passphrase until %s next backup.\n"
                            "Keep both passphrases until then: with this computer lost, the new one does not open %s.\n",
                 names, e.u.n == 1 ? "its" : "their", e.u.n == 1 ? "that drive" : "those drives");
     return e.u.n;
@@ -5225,7 +5268,7 @@ static void unseen_json(const bd_unseen *u)
 {
     /* Roots you stopped: their files are in none of the counts. */
     int stopped = 0;
-    if (g_cat) bd_list_sources((bd_catalog *)g_cat, count_stopped_roots, &stopped);
+    if (g_cat) bd_list_source_rows((bd_catalog *)g_cat, count_stopped_roots, &stopped);
     j_int("roots_stopped", stopped);
     j_int("files_not_read_yet", u->files_not_yet);
     j_int("files_could_not_read", u->files_unreadable);
@@ -5701,6 +5744,7 @@ static int print_drive(void *ctx, const bd_media_info *m)
         j_str("drive_test", drive_test_name(m->drive_test));
         j_str("same_disk_as", m->same_disk_as ? m->same_disk_as : "");
         own_json(cat, m->media_id);
+        j_bool("opens_with_earlier_passphrase", cat && !m->lost_ms && bd_media_opens_with_earlier(cat, m->media_id, 0));
         if (m->hw) hw_json(m->hw);
         J_END();
         return 0;
@@ -5794,12 +5838,18 @@ static int print_drive(void *ctx, const bd_media_info *m)
         else if (ws.write_refused && ws.write_refused != ENOSPC)
             printf("  problem:   %s at its last backup (%s): nothing could be written to it; make it writable\n",
                    ws.write_refused == EROFS ? "read-only" : "no permission to write", when);
+        else if (ws.catalog_failed_ms && ws.catalog_failed_later)
+            /* No backup's: a new passphrase, a new name, ... */
+            printf("  problem:   the latest change to the database could not be copied to it: back up to it again\n");
         else if (ws.catalog_failed_ms)
             /* A copy that failed or was cut short (critique 0.24.0, U36). */
             printf("  problem:   the database could not be copied to it at its last backup: back up to it again\n");
         if (ws.list_missing_rev && !ws.catalog_failed_ms)
             printf("  problem:   its list of newest copies misses revision %lld of the database: back up to it again\n",
                    (long long)ws.list_missing_rev);
+        if (ws.opens_with_earlier && !m->lost_ms)
+            printf("  problem:   what is encrypted on it opens only with the earlier passphrase until its next backup:\n"
+                   "             keep both passphrases until then\n");
     }
     if (m->drive_test == BD_DRIVE_TEST_WAITING && !m->lost_ms)
         printf(CATF("  test:      test data waits on it to be read back: unplug it, plug it in again and run\n"
@@ -6652,6 +6702,7 @@ static int print_status(void *ctx, const bd_media_info *m)
         j_int("catalog_written_ms", st.catalog_written_ms);
         j_int("catalog_failed_ms", st.catalog_failed_ms);
         j_int("list_missing_revision", st.list_missing_rev);
+        j_bool("opens_with_earlier_passphrase", st.opens_with_earlier && !m->lost_ms);
         j_str("last_write_refused", st.write_refused == ENOSPC  ? "full"
                                     : st.write_refused == EROFS ? "read_only"
                                     : st.write_refused          ? "no_permission"
@@ -6754,6 +6805,10 @@ static int print_status(void *ctx, const bd_media_info *m)
                    st.write_refused_ms);
         printf("): nothing could be written to it.\n"
                "                 Make it writable (a write-protect switch, or the disk's settings), then back up to it\n");
+    } else if (st.catalog_failed_ms && st.catalog_failed_later) {
+        print_when("  problems:      the latest change to the database could not be copied to it ", st.catalog_failed_ms);
+        printf("%s: the\n                 copy there is from before that change. Its next backup puts a new one there\n",
+               st.write_refused == ENOSPC ? " (it was full)" : "");
     } else if (st.write_refused == ENOSPC && st.catalog_failed_ms) {
         print_when("  problems:      it was full at its last backup (", st.write_refused_ms);
         printf("): the database could not be copied to it, so no copy there\n"
@@ -6762,6 +6817,9 @@ static int print_status(void *ctx, const bd_media_info *m)
         print_when("  problems:      the database could not be copied to it ", st.catalog_failed_ms);
         printf(", so no copy there knows what that backup copied\n");
     }
+    if (st.opens_with_earlier && !m->lost_ms)
+        printf("  problems:      what is encrypted on it opens only with the earlier passphrase until its next backup:\n"
+               "                 keep both passphrases until then. With this computer lost, the new one does not open it\n");
     if (st.list_missing_rev && !st.catalog_failed_ms)
         /* Critique 0.23.0, U206: what someone with the drive alone reads. */
         printf("  problems:      the list of where each file's newest copy is was not written to it with the database's\n"
@@ -7234,6 +7292,19 @@ static int count_damaged(void *ctx, const bd_damaged_info *d)
     return 0;
 }
 
+/* 1 when arg is that file: ROOT/PATH, or its full path on this computer. */
+static int names_file(bd_catalog *cat, const char *arg, const char *root, const char *rel)
+{
+    size_t at = 0;
+    int64_t id = root_of_name(cat, arg, &at);
+    if (!id) id = bd_source_of_path(cat, arg, &at);
+    if (!id || bd_source_named(cat, root, strlen(root)) != id) return 0;
+    char *as = bd_node_spelling(cat, id, arg + at);
+    int same = strcmp(as ? as : arg + at, rel) == 0;
+    free(as);
+    return same;
+}
+
 static int print_damaged(void *ctx, const bd_damaged_info *d)
 {
     damaged_ctx *dc = ctx;
@@ -7242,7 +7313,7 @@ static int print_damaged(void *ctx, const bd_damaged_info *d)
         if (strcmp(dc->argv[i], "--accept") != 0) continue;
         char full[2048];
         snprintf(full, sizeof(full), "%s/%s", d->source_name, d->rel_path);
-        if (strcmp(full, dc->argv[i + 1]) == 0 && bd_damaged_accept(dc->cat, d->node_id) == BD_OK) {
+        if (names_file(dc->cat, dc->argv[i + 1], d->source_name, d->rel_path) && bd_damaged_accept(dc->cat, d->node_id) == BD_OK) {
             if (dc->accepted < 16) dc->done[dc->accepted] = dc->argv[i + 1];
             dc->accepted++;
             fprintf(msg_out(), "recorded %s as changed on purpose: it is a new version now\n", full);
@@ -8180,6 +8251,13 @@ static int cmd_recover(int argc, char **argv)
                                "computer. Nothing was made", dest);
         return refuse(NULL, m);
     }
+    char top[1024];
+    if (parent_missing(dest) && bd_disk_gone(dest, top, sizeof(top))) {
+        char m[4600];
+        snprintf(m, sizeof(m), "%s is not there now: give the new database a place on a disk that is there. If the database was on "
+                               "that disk and it is not lost, plug it in instead. Nothing was made", top);
+        return not_available(NULL, m);
+    }
     /* A database there may be the one an earlier recover made before it
      * was stopped: its ID is then that of the copies, said below once they
      * are found (critique 0.23.0, U221). */
@@ -8333,14 +8411,18 @@ static int cmd_recover(int argc, char **argv)
             RECOVER_ENDS();
             return die(NULL, s == BD_ERR_NOMEM ? "not enough memory to read the database copies" : "cannot read the database copies");
         }
-        int now_bad = 0;
+        int64_t best_ms = pk.best < 0 ? 0 : ct[pk.best].saved_ms > 0 ? ct[pk.best].saved_ms : ct[pk.best].file_ms;
         for (int i = 0; i < f.ntries; i++) {
             if (!ct[i].bad || f.tries[i].bad) continue;
             char said[4200];
             f.tries[i].bad = 1;
-            now_bad = 1;
-            fprintf(stderr, "brodalf: %s does not open: %s\n", copy_said(&f.tries[i], said, sizeof(said)), ct[i].why);
+            /* Every copy is looked at to find the newest: one that is only
+             * an older copy costs nothing, and is said so. */
+            int older = pk.best >= 0 && !bd_copy_later(&ct[i], &pk, ct[pk.best].revision, best_ms);
+            fprintf(stderr, "brodalf: %s does not open: %s%s\n", copy_said(&f.tries[i], said, sizeof(said)), ct[i].why,
+                    older ? " (it is an older copy: a newer one opens, so it is not needed)" : "");
         }
+        int now_bad = pk.best >= 0 && bd_copies_later_bad(ct, f.ntries, &pk, ct[pk.best].revision, best_ms, NULL) >= 0;
         if (pk.best < 0 && pk.need_secret) {
             const copy_try *t = &f.tries[0];
             for (int i = 0; i < f.ntries; i++) if (!ct[i].bad) { t = &f.tries[i]; break; }
@@ -8530,13 +8612,7 @@ static int cmd_recover(int argc, char **argv)
     /* The newest copy that did not open and was later than this one: of a
      * higher number, or where the numbers do not tell (another line has the
      * highest), of a later file date. */
-    int lost = -1;
-    for (int i = 0; i < f.ntries; i++) {
-        const copy_try *t = &f.tries[i];
-        if (!t->bad || t->revision == from_rev) continue;
-        if (pk.switched ? t->saved_ms <= from_saved_ms : t->revision < from_rev && t->saved_ms <= from_saved_ms) continue;
-        if (lost < 0 || t->saved_ms > f.tries[lost].saved_ms) lost = i;
-    }
+    int lost = bd_copies_later_bad(ct, f.ntries, &pk, from_rev, from_saved_ms, NULL);
     int fell_back = lost >= 0;
     char this_when[32];
     format_day(from_saved_ms, this_when, sizeof(this_when));
@@ -9073,6 +9149,7 @@ static void print_backup_result(bd_catalog *cat, const char *label, int64_t medi
                                   : bs->catalog_copy_errno == EROFS ? "read_only"
                                   : bs->catalog_copy_errno          ? "no_permission"
                                                                     : "");
+        j_bool("database_not_saved", bs->database_not_saved);
         j_bool("drive_read_only", bs->drive_read_only != 0);
         j_bool("newest_list_failed", bs->newest_list_failed);
         j_bool("catalog_damaged", bs->catalog_damaged);
@@ -9249,6 +9326,11 @@ static void print_backup_result(bd_catalog *cat, const char *label, int64_t medi
     if (bs->catalog_damaged)
         printf("the database on this PC is damaged, so it was not copied to the drive: the copies already there stay as "
                "they were. Recover it from a drive: brodalf-cli recover <drive> <new database>\n");
+    else if (bs->database_not_saved)
+        printf("the database on this PC could not be saved at the end of the backup, so no copy of it went to %s%s%s. Nothing is "
+               "wrong with the drive, and the files copied to it are there. Another program may have held the database: back up "
+               "again\n",
+               label ? "\"" : "the drive", label ? label : "", label ? "\"" : "");
     else if (bs->catalog_copy_failed && bs->catalog_copy_errno == ENOSPC)
         /* The drive's doing, said as such: the database on the PC is fine
          * (critique 0.23.0, U62). */
@@ -9994,6 +10076,19 @@ static int known_later(bd_catalog *cat, int nr, const int64_t *ids, int64_t sour
 static int restore_path(bd_catalog *cat, int64_t *source_id, const char **rel, const bd_restore_opts *ro, const char *verb)
 {
     if (!*rel || !(*rel)[0]) return 0;
+    /* The full path the file or folder has on this computer. */
+    if ((*rel)[0] == '/' || (*rel)[0] == '\\' || (*rel)[1] == ':') {
+        size_t at = 0;
+        int64_t id = bd_source_of_path(cat, *rel, &at);
+        if (id && (!*source_id || *source_id == id)) {
+            *source_id = id;
+            *rel += at;
+            if (!(*rel)[0]) {
+                *rel = NULL;
+                return 0;
+            }
+        }
+    }
     /* "ROOT/" as stars prints it, "/sub", "sub/" and "." (all of it) are
      * paths too (critique 0.23.0, U181). */
     static char trimmed[4096];
@@ -10011,17 +10106,9 @@ static int restore_path(bd_catalog *cat, int64_t *source_id, const char **rel, c
     memset(&r, 0, sizeof(r));
     bd_list_source_rows(cat, root_names_cb, &r);
     /* ROOT/PATH: the root it starts with, and the rest. */
-    int64_t split_id = 0;
-    const char *split_rest = NULL;
-    size_t best = 0;
-    for (int i = 0; i < r.n; i++) {
-        size_t n = strlen(r.name[i]);
-        if (n && n > best && strncmp(*rel, r.name[i], n) == 0 && ((*rel)[n] == '/' || (*rel)[n] == '\\') && (*rel)[n + 1]) {
-            best = n;
-            split_id = r.id[i];
-            split_rest = *rel + n + 1;
-        }
-    }
+    size_t split_at = 0;
+    int64_t split_id = root_of_name(cat, *rel, &split_at);
+    const char *split_rest = split_id ? *rel + split_at : NULL;
     int64_t hit_id[65];
     const char *hit_rel[65];
     int hits = 0;
@@ -10039,12 +10126,12 @@ static int restore_path(bd_catalog *cat, int64_t *source_id, const char **rel, c
         hit_rel[hits++] = split_as;
     }
     /* A root's own name: all of it. */
-    for (int i = 0; !hits && i < r.n; i++)
-        if (!strcmp(*rel, r.name[i]) && (!*source_id || r.id[i] == *source_id)) {
-            *source_id = r.id[i];
-            *rel = NULL;
-            return 0;
-        }
+    int64_t whole = hits ? 0 : bd_source_named(cat, *rel, strlen(*rel));
+    if (whole && (!*source_id || whole == *source_id)) {
+        *source_id = whole;
+        *rel = NULL;
+        return 0;
+    }
     if (hits == 1) {
         *source_id = hit_id[0];
         *rel = hit_rel[0];
@@ -11176,6 +11263,9 @@ static int run(int argc, char **argv)
     const char **pos = g_pos;
     int npos = positional(argc, argv, pos, argc);
     g_npos = npos;
+#ifdef _WIN32
+    if (quote_in_path(argc, argv)) return 1;
+#endif
     if (!options_known(argc, argv)) return 1;
 #ifndef _WIN32
     /* Shadow copies are Windows' own (critique 0.22.0, 29). */
@@ -11240,6 +11330,13 @@ static int run(int argc, char **argv)
                                    "next recover would take it for a copy. Give the new database a place on this computer. "
                                    "Nothing was made", file);
             return refuse(NULL, m);
+        }
+        char top[1024];
+        if (file && parent_missing(file) && bd_disk_gone(file, top, sizeof(top))) {
+            char m[1400];
+            snprintf(m, sizeof(m), "%s is not there now: plug in the disk (or connect the share), or give a file on one that is "
+                                   "there; nothing was %s", top, strcmp(cmd, "new") == 0 ? "made" : "written");
+            return not_available(NULL, m);
         }
         if (file && parent_missing(file)) {
             char m[1400];
@@ -11373,6 +11470,16 @@ static int run(int argc, char **argv)
         fail_kind("refused");
         return 1;
     }
+    char top[1024];
+    if (!path_exists(path) && !cut_save && bd_disk_gone(path, top, sizeof(top))) {
+        /* Not lost: not plugged in. Recovering now would start a second
+         * line of it from an older copy. */
+        char m[3600];
+        snprintf(m, sizeof(m), "the database %s is on %s, which is not there now: plug in the disk (or connect the share) it is\n"
+                               "on, then run this again. Only if that disk is lost, recover the database from a backup drive to\n"
+                               "a new place:  brodalf-cli recover <drive folder> <new database>", path, top);
+        return not_available(NULL, m);
+    }
     if (!path_exists(path) && !cut_save) {
         fprintf(stderr, "brodalf: there is no database at %s.\n"
                         "If you lost it, recover it from a backup drive:  brodalf-cli recover <drive folder> %s\n"
@@ -11448,7 +11555,9 @@ static int run(int argc, char **argv)
         strcmp(cmd, "restore-version") == 0 || strcmp(cmd, "star") == 0 || strcmp(cmd, "unstar") == 0 ||
         strcmp(cmd, "encrypt-folder") == 0 || strcmp(cmd, "plain-folder") == 0)
     {
-        npos = g_npos = split_root_path(cat, pos, npos);
+        npos = split_root_path(cat, pos, npos);
+        if (npos < 0) { close_cat(cat); return 1; }
+        g_npos = npos;
         /* ROOT/PATH and a word more: the word was never used. */
         if (extra_words(cmd, pos, npos)) { close_cat(cat); return 1; }
     }
@@ -11457,7 +11566,7 @@ static int run(int argc, char **argv)
         if (!npos) { usage(); close_cat(cat); return 1; }
         int rc = add_roots(cat, pos, npos, has_flag(argc, argv, "--take-in"));
         if (rc) { free(g_added_said); g_added_said = NULL; return rc; }
-        if (save_first(cat)) { free(g_added_said); g_added_said = NULL; return 1; }
+        if ((rc = save_first(cat)) != 0) { free(g_added_said); g_added_said = NULL; return rc; }
         say_added();
         if (g_json) { J_OBJ(NULL); j_int("added", npos); J_END(); }
         save = 1;
@@ -12382,7 +12491,7 @@ static int run(int argc, char **argv)
             print_sets(sets, n < 16 ? n : 16);
         }
         if (unseen_any(&us)) say_unseen(cat, &us, 5, msg_out());
-        if (!g_json) bd_list_sources(cat, stopped_root_line, NULL);
+        if (!g_json) bd_list_source_rows(cat, stopped_root_line, NULL);
     } else if (strcmp(cmd, "at-risk") == 0) {
         /* BRODALF_PASSPHRASE or --recovery-key unlocks first, as for
          * restore: what needs the passphrase is counted as it is then
@@ -12405,7 +12514,7 @@ static int run(int argc, char **argv)
                                     "up again:  brodalf-cli root-resume <database> %s\n"),
                     rs.name, sh_word(rs.name));
         if (print_risk_stats(cat, source_id, has_flag(argc, argv, "--all"), doubt.wiped) || doubts) problems = 1;
-        if (!g_json && !source_id) bd_list_sources(cat, stopped_root_line, NULL);
+        if (!g_json && !source_id) bd_list_source_rows(cat, stopped_root_line, NULL);
         save = SAVE_CHANGES;
     } else if (strcmp(cmd, "largest") == 0) {
         long long n = 20;
@@ -14146,7 +14255,7 @@ static int run(int argc, char **argv)
         if (!g_json) {
             if (!total && !(media_id && ((pv.nothing_fits && pv.files_to_copy > 0) || pv.refused_why))) puts("  nothing");
             else if (!all && total > 50) printf("  ... and %lld more (--all lists them all)\n", (long long)(total - 50));
-            bd_list_sources(cat, stopped_root_line, NULL);
+            bd_list_source_rows(cat, stopped_root_line, NULL);
         }
         /* Files no scan has read as they are now, in no backup to any drive
          * (critique 0.23.0, U25; 0.26.0, 1), folders and roots the database
@@ -14974,7 +15083,8 @@ static int run(int argc, char **argv)
         if (st == BD_ERR_INVALID) { free(list); return refuse(cat, bd_catalog_error(cat)); }
         if (st != BD_OK) { free(list); return die(cat, "cannot change the skip list"); }
         if (add || file || reset) {
-            if (save_first(cat)) { free(list); return 1; }
+            int sf = save_first(cat);
+            if (sf) { free(list); return sf; }
             free(list);
             list = root ? bd_source_skip_get(cat, root) : bd_skip_list_get(cat);
             save = 1;
@@ -15030,7 +15140,9 @@ int main(void)
 {
     SetConsoleOutputCP(CP_UTF8);
     int argc;
-    wchar_t **wargv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    wchar_t *line = winargs_paths(GetCommandLineW());
+    wchar_t **wargv = CommandLineToArgvW(line ? line : GetCommandLineW(), &argc);
+    free(line);
     char **argv = calloc((size_t)argc + 1, sizeof(char *));
     for (int i = 0; wargv && argv && i < argc; i++) {
         argv[i] = bd_utf8(wargv[i]);

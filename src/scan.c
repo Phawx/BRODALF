@@ -423,6 +423,48 @@ int64_t bd_source_at(bd_catalog *cat, const char *folder)
     return same;
 }
 
+int64_t bd_source_named(bd_catalog *cat, const char *name, size_t len)
+{
+    char *want = bd_sprintf("%.*s", (int)len, name), *key = want ? bd_path_key(want) : NULL;
+    int64_t exact = 0, other = 0;
+    sqlite3_stmt *q;
+    if (want && *want && sqlite3_prepare_v2(cat->db, "SELECT id, name FROM sources ORDER BY id", -1, &q, NULL) == SQLITE_OK) {
+        while (!exact && sqlite3_step(q) == SQLITE_ROW) {
+            const char *n = (const char *)sqlite3_column_text(q, 1);
+            if (!n) continue;
+            if (strcmp(n, want) == 0) exact = sqlite3_column_int64(q, 0);
+            char *k = key && !exact && !other ? bd_path_key(n) : NULL;
+            if (k && strcmp(k, key) == 0) other = sqlite3_column_int64(q, 0);
+            free(k);
+        }
+        sqlite3_finalize(q);
+    }
+    free(key);
+    free(want);
+    return exact ? exact : other;
+}
+
+int64_t bd_source_of_path(bd_catalog *cat, const char *path, size_t *rest)
+{
+    /* The folder itself first, then each one above it. */
+    int64_t id = 0;
+    size_t len = strlen(path);
+    char *cut = bd_strdup(path);
+    for (size_t at = len; cut && at > 0 && !id;) {
+        cut[at] = '\0';
+        if ((id = bd_source_at(cat, cut)) != 0) {
+            while (path[at] == '/' || path[at] == BD_SEP) at++;
+            *rest = at;
+            break;
+        }
+        while (at > 0 && path[at - 1] != '/' && path[at - 1] != BD_SEP) at--;
+        while (at > 0 && (path[at - 1] == '/' || path[at - 1] == BD_SEP)) at--;
+        if (at == 2 && path[1] == ':') break; /* "C:" is a drive's current folder, not its top */
+    }
+    free(cut);
+    return id;
+}
+
 static char *root_path(const char *folder);
 
 bd_status bd_drive_root_check(bd_catalog *cat, const char *folder)

@@ -342,6 +342,18 @@ relative one inside a root is warned about too. Restoring as of a date was taken
 
 ## Files in use
 
+BRODALF's own files (the catalog, its marker and lock, what it writes on a
+drive) are waited for when another program holds them: on Windows a virus
+scanner, an indexer or a sync client opens a new file for a moment, and a
+rename, delete, flush or open of it then fails. `platform_win32.c` tries
+again for up to 6 seconds, only while the reason is a file held open or
+deleted and not gone yet; a read-only file or a denied folder is refused at
+once, and for a minute after a wait ran out the next ones are short
+(0.3 s), but for the files a save writes. `bd_rename_replace` first renames
+with POSIX semantics (`FileRenameInfoEx`, NTFS), which replaces a file that
+others are reading. `bd_fopen_own` is `bd_fopen(path, "rb")` with that
+wait; the scan's own opens do not wait.
+
 Opening a file for reading shares read, write and delete. A sharing or lock
 violation is reported through `bd_open_was_in_use()`, also when the file opens and
 only a part of it is locked (`bd_note_read_error`), the scan or backup
@@ -1288,7 +1300,15 @@ leaves no stale lock. On other systems (tests, CLI) `<file>.lock` is opened
 host name ("pid host"); it is removed on close. A process killed outright
 leaves the file behind, which is harmless: `flock()` ends with the process,
 and where the file system has no `flock()` the process ID and host name tell
-a live holder from a gone one (another computer's lock is not taken). Saving
+a live holder from a gone one (another computer's lock is not taken). The
+file is opened only once the lock is held, and a new catalog looks once more
+that its name is free, so no save of another BRODALF is missed or written
+over. When the catalog cannot be opened or saved and `bd_disk_gone` finds
+that the disk or share it is on is not there, that is the error
+(`bd_catalog_failed_on_disk` gives `ENODEV`), with no error report. A backup
+whose last save of the catalog fails says so of the PC's file
+(`bd_backup_stats.database_not_saved`) and notes no refusal of the drive.
+Saving
 writes a new file and swaps it in atomically: `<file>.saving`, flushed,
 then renamed over the file. On FAT and exFAT, where Windows replaces a
 file by removing it and then renaming the new one, a power cut or a crash
@@ -1734,6 +1754,11 @@ copies on an encrypted drive.
   when the passphrase is lost. BRODALF before this change refuses such a file as a newer format.
   Typed keys ignore case, dashes and spaces. A new recovery key replaces the
   old one; changing the passphrase keeps it.
+- `bd_media_opens_with_earlier`: whether what is encrypted on a drive opens
+  only with an earlier passphrase, by the key block in its newest catalog
+  copy when it is plugged in, else by that copy's revision against
+  `passphrase_rev`. Nothing marks it, so a change cut short or refused by a
+  drive shows too. `bd_media_status` carries it to every view of a drive.
 - A change of keys touches several settings at once (`key_block`,
   `recovery_block`, `passphrase_rev`, `recovery_key_rev`,
   `encrypt_catalog`, and `encrypt_catalog_rev`, the first revision whose

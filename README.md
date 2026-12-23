@@ -1151,7 +1151,11 @@ copy decrypt it at about the same speed. Encrypted copies take about 0.1%
 more space.
 
 **Write the passphrase down somewhere safe.** Without it, nobody can read the
-encrypted copies, including you.
+encrypted copies, including you. After you change it, keep the earlier one
+too until every encrypted drive was backed up to again: with this PC lost,
+a drive that was away still opens only with the earlier one. Until its next
+backup that is said wherever the drive is shown (its details, the
+Encryption tab, `status`, `drives`, `need`) and on the recovery sheet.
 
 **Files Windows encrypts** (a file or folder with *Encrypt contents to
 secure data* ticked in its properties) are readable only by you on this
@@ -1290,6 +1294,14 @@ at a terminal is not part of that message, and no answer (Ctrl+D) is a no.
 In JSON, the drives holding a file (`search`, `deleted`) are a list of
 names.
 
+A database may be on a USB stick or a share. While that disk is not there,
+BRODALF says so and asks for it (exit 4; the window has **Try again**)
+rather than offer to recover the database, which would go on from an older
+copy. When it goes away during a backup, the files copied are on the
+drives, and the next backup finds them there. On Windows, a virus scanner
+or sync program that reads the database, or a copy just written, does not
+stop a save or a backup: BRODALF waits a few seconds for it.
+
 Options may come anywhere, also before the database, and `--help` (or
 `-h`) after a command shows what that command takes. A mistyped command or
 option is refused with the nearest match, an option the command does
@@ -1327,7 +1339,7 @@ The exit code says how it went, for scripts and the Task Scheduler:
 | 1 | an error: a mistyped command, a wrong passphrase, a name or file that is not there |
 | 2 | done, with problems to look at: files not read, copied or restored, files that did not fit on the drive while a file is short of the copies you want, files restored only as an older version (their newest contents were never backed up), encrypted drives left out without the passphrase, a drive named that is not plugged in or went away while others were backed up, a drive left out because many files changed or no room was left while the others were backed up and files are still short of the copies you want, copies missing or damaged, files short of the copies you want (`need`, `at-risk`, `pending`) |
 | 3 | stopped with Ctrl+C; what it finished is kept |
-| 4 | not possible now: the drive is not plugged in, it went away during the job (what was copied first is kept, and the command says how many files that was), or the database is open elsewhere |
+| 4 | not possible now: the drive is not plugged in, it went away during the job (what was copied first is kept, and the command says how many files that was), the database is open elsewhere, or the disk or share the database is on is not there |
 | 5 | many files changed at once and nothing was backed up to any drive (look at them, then use `--accept-changes`); with several drives, only the drives it trips for are left out, each named with why, and the others are backed up (exit 2). Until you accept the change, it holds for every drive that would take the changed files, also one that holds none of them yet; a change large only on the drive left out holds for that drive, and `changed` and `restore --changed` keep listing and undoing it, though the other drives took it in |
 | 130 | Ctrl+C (or the terminal closed) while a question waited for an answer, such as a yes or a passphrase: nothing more was done |
 
@@ -1366,8 +1378,10 @@ A command that takes a drive's folder also takes its name, when the drive
 is plugged in where it was last seen; one that takes a drive's name also
 takes the folder it is plugged in at, and says the drive by its name. One
 that takes a backup root and a path apart also takes the file as the lists
-print it (`root/folder/file`, one argument). `restore --path` takes it
-that way too, or a path inside `--root`; a path in more than one root
+print it (`root/folder/file`, one argument), or the full path the file has
+on this PC. On Windows the letter case of a root's name does not matter,
+and a quoted folder may end in a backslash (`"G:\"`). `restore --path`
+takes a file in these ways too, or a path inside `--root`; a path in more than one root
 restores nothing and lists them. A restore of `--root`, or of everything
 when there is one backup root, puts the files straight into the
 destination, in their folders. With several roots, each root's files go
@@ -1404,7 +1418,8 @@ have.
 `recover` says when a newer copy of the database is on a drive it was not
 given, or which drives it could not look at, and what an older copy lacks;
 when a later copy was damaged, also the folder and the list that name the
-files backed up after it.
+files backed up after it. A damaged copy older than the one taken is named
+as not needed.
 When the newest copy does not open with the passphrase (or recovery key)
 given, as after a change, and only an older one does, it makes nothing and
 says which revision needs the newer one; to take the older copy all the
@@ -1576,6 +1591,7 @@ what is timed), 20,000 small files, three runs each, before and after:
 | `tests/test_windows_volumes.c` | FAT32, exFAT, long paths and a share, on the Windows CI runner |
 | `tests/test_needs_check.c`, `tests/needs_check_hook.c` | A drive that needs a check: nothing left there removed or written over (a test hook, no Windows needed) |
 | `tests/cli_*.cmake`, `tests/cli_fixture.c` | The command line: exit codes and the flows (the fixture makes what the command line cannot) |
+| `tests/r1_e4_busy.c`, `tests/r1_e4_cli.py` | BRODALF's own files while other programs hold them, the database's lock and disk, which passphrase opens a drive, files named by full path |
 | `tests/crashfs/` | Power cuts in a model of the disk: a recorder put in front of `brodalf-cli` and the script that cuts and checks (`power_cut`) |
 | `tests/bench_many.c` | Many files: timings and counts (`bench_many 1000000` by hand); see [Speed](#speed) |
 | `tests/bench_cmds.py` | How long every command of `brodalf-cli` takes on a database of many files (Linux and Windows) |

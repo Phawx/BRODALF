@@ -205,7 +205,7 @@ static char *last_database_file(void) { return bd_state_file("last-database.txt"
 char *bd_last_database(void)
 {
     char *file = last_database_file();
-    FILE *f = file ? bd_fopen(file, "rb") : NULL;
+    FILE *f = file ? bd_fopen_own(file) : NULL;
     free(file);
     if (!f) return NULL;
     char buf[4096];

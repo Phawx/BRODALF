@@ -772,7 +772,7 @@ $ versions Docs letter.txt --json
  {
   "version": 1,
   "current": true,
-  "restore_gives": true,
+  "restore_gives": false,
   "bytes": 180,
   "checksum": "d42ed4913e4a6aab5a2005036969d0be78b07feacebc400a6df0a9b412758c1b",
   "modified_ms": 1614600000000,

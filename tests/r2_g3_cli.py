@@ -255,6 +255,19 @@ p = w.json("restore-plan")
 if p["files_older_version"] or [d["drive"] for d in p["drives"]] != ["Blue"]:
     bad("same: the plan counts an older version: %r" % p)
 
+w = World("same-older", {"a.txt": "alike", "b.txt": "alike too"}, target=1, drives=("Red",))
+w.write("b.txt", "alike")
+w.ok("scan")
+w.write("b.txt", "only here")
+w.write("c.txt", "never copied")
+os.rename(os.path.join(w.root, "b.txt"), os.path.join(w.w, "b.txt"))
+w.run("backup", "Red") # b.txt is not there just then
+os.rename(os.path.join(w.w, "b.txt"), os.path.join(w.root, "b.txt"))
+w.ok("scan")
+gives = {f: [v["version"] for v in w.json("versions", "T/" + f) if v["restore_gives"]] for f in ("a.txt", "b.txt", "c.txt")}
+if gives != {"a.txt": [1], "b.txt": [2], "c.txt": []} or w.json("restore-plan")["files_older_version"] != 1:
+    bad("same, an older version: versions says a restore gives %r, the plan %r" % (gives, w.json("restore-plan")))
+
 # ---- broken --------------------------------------------------------------------------------------
 w = World("broken", {"f%d.txt" % i: "file %d" % i for i in range(5)})
 w.ok("backup", "Red", "Blue")

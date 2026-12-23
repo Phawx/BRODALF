@@ -4713,31 +4713,73 @@ static int one_row(bd_catalog *cat, const char *sql, int64_t id)
     return yes;
 }
 
+/* temp.same_shown: what same_now_fill says, for the views, kept until
+ * something changes. 1 when it holds any, 0 when none, -1 when it fails.
+ * It is beside temp.same_now, as left there it would change what every view
+ * asked for next takes as the version to restore. */
+static int same_shown(bd_catalog *cat)
+{
+    int64_t key = bd_memo_key(cat);
+    if (key >= 0 && cat->same_key == key + 1) return cat->same_any;
+    int64_t began = bd_own_begin(cat);
+    int filled = same_now_fill(cat);
+    if (bd_exec(cat, "DELETE FROM temp.same_shown; INSERT INTO temp.same_shown SELECT version_id FROM temp.same_now;"
+                     "DELETE FROM temp.same_now") != 0) filled = -1;
+    cat->same_any = one_row(cat, "SELECT 1 FROM temp.same_shown WHERE ?1 LIMIT 1", 1);
+    bd_own_end(cat, began);
+    if (filled != 0) return -1;
+    cat->same_key = bd_memo_key(cat) + 1;
+    return cat->same_any;
+}
+
+int64_t bd_restore_version_of(bd_catalog *cat, int64_t node_id, int *order_unknown)
+{
+    if (order_unknown) *order_unknown = 0;
+    sqlite3_stmt *q;
+    int64_t vid = 0;
+    /* As the restore takes it: from another file's copy too, where the
+     * version it has now has none of its own. */
+    int borrow = !one_row(cat, "SELECT 1 FROM nodes n WHERE n.id=?1 AND " BD_SQL_RESTORABLE_OWN("n.current_version_id"), node_id) &&
+                 same_shown(cat) > 0;
+    int64_t began = borrow ? bd_own_begin(cat) : 0;
+    if (borrow && sqlite3_prepare_v2(cat->db, "INSERT INTO temp.same_now SELECT v.id FROM versions v JOIN temp.same_shown sn ON sn.version_id=v.id"
+                                              " WHERE v.node_id=?1", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, node_id);
+        sqlite3_step(q);
+        sqlite3_finalize(q);
+    }
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT v.id, CASE WHEN v.id<>n.current_version_id THEN " BD_SQL_ORDER_UNKNOWN("v", "n") " ELSE 0 END"
+                           " FROM nodes n JOIN versions v ON v.id=" BD_SQL_RESTORE_VERSION("n") " WHERE n.id=? AND " BD_SQL_RESTORABLE("v.id"),
+                           -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, node_id);
+        if (sqlite3_step(q) == SQLITE_ROW) {
+            vid = sqlite3_column_int64(q, 0);
+            if (order_unknown) *order_unknown = sqlite3_column_int(q, 1);
+        }
+        sqlite3_finalize(q);
+    }
+    if (borrow) {
+        bd_exec(cat, "DELETE FROM temp.same_now");
+        bd_own_end(cat, began);
+    }
+    return vid;
+}
+
 int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_len, char *drives, size_t drives_len)
 {
     path[0] = drives[0] = '\0';
     sqlite3_stmt *q;
     int found = 0;
     int64_t key = bd_memo_key(cat);
-    if (key >= 0 && cat->same_key == key + 1) {
-        if (!cat->same_any) return 0; /* no file has what is asked: said for each file of a tree */
-    } else {
+    if (key < 0 || cat->same_key != key + 1) {
         /* One that has a copy of its own needs no other's; and is there one? */
         bd_facts *t = bd_facts_get(cat);
         int borrows = t && bd_borrows(t, node_id);
         bd_facts_done(cat, t);
         if (!borrows) return 0;
-        int64_t began = bd_own_begin(cat);
-        int filled = same_now_fill(cat);
-        /* Kept beside temp.same_now: left there, it would change what every
-         * view asked for next takes as the version to restore. */
-        if (bd_exec(cat, "DELETE FROM temp.same_shown; INSERT INTO temp.same_shown SELECT version_id FROM temp.same_now;"
-                         "DELETE FROM temp.same_now") != 0) filled = -1;
-        cat->same_any = one_row(cat, "SELECT 1 FROM temp.same_shown WHERE ?1 LIMIT 1", 1);
-        bd_own_end(cat, began);
-        if (filled != 0) return 0;
-        cat->same_key = bd_memo_key(cat) + 1;
     }
+    if (same_shown(cat) <= 0) return 0;
     if (!one_row(cat, "SELECT 1 FROM nodes n JOIN temp.same_shown sn ON sn.version_id=n.current_version_id WHERE n.id=?1", node_id)) return 0;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT s.name||'/'||o.rel_path, m.label FROM nodes n JOIN temp.same_shown sn ON sn.version_id=n.current_version_id"

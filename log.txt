@@ -1,0 +1,95 @@
+Defender on: False
+ -- exfat drive, restore onto it before {'BENCH_AHEAD': '99999999', 'BENCH_WRITERS': '2', 'BENCH_LOWMODE': '0'}
+  first scan                              260 ms     38462 files/s    300.5 MB/s
+  back up                               66803 ms       150 files/s      1.2 MB/s
+  check                                  2804 ms      3566 files/s     27.9 MB/s
+  restore                               70824 ms       141 files/s      1.1 MB/s
+ -- exfat drive, restore onto it after {'BENCH_WRITERS': '2'}
+  first scan                              299 ms     33445 files/s    261.3 MB/s
+  back up                                9015 ms      1109 files/s      8.7 MB/s
+  check                                  3157 ms      3168 files/s     24.7 MB/s
+  restore                               10109 ms       989 files/s      7.7 MB/s
+ -- exfat drive, restore onto it after {'BENCH_WRITERS': '8'}
+  first scan                              296 ms     33784 files/s    263.9 MB/s
+  back up                                9186 ms      1089 files/s      8.5 MB/s
+  check                                  3089 ms      3237 files/s     25.3 MB/s
+  restore                               10664 ms       938 files/s      7.3 MB/s
+ -- exfat drive, restore onto it after {'BENCH_WRITERS': '2'}
+  first scan                              302 ms     33113 files/s    258.7 MB/s
+  back up                                8983 ms      1113 files/s      8.7 MB/s
+  check                                  2991 ms      3343 files/s     26.1 MB/s
+  restore                               10480 ms       954 files/s      7.5 MB/s
+ -- exfat drive, restore onto it after {'BENCH_WRITERS': '8'}
+  first scan                              304 ms     32895 files/s    257.0 MB/s
+  back up                                9408 ms      1063 files/s      8.3 MB/s
+  check                                  2934 ms      3408 files/s     26.6 MB/s
+  restore                               10232 ms       977 files/s      7.6 MB/s
+  robocopy D:\src Z:\t /MT:8 3737 ms, with flush 5865
+ -- fat32 drive, restore onto it before {'BENCH_AHEAD': '99999999', 'BENCH_WRITERS': '2', 'BENCH_LOWMODE': '0'}
+  first scan                              330 ms     30303 files/s    236.7 MB/s
+  back up                               78748 ms       127 files/s      1.0 MB/s
+  check                                  2708 ms      3693 files/s     28.8 MB/s
+  restore                               59985 ms       167 files/s      1.3 MB/s
+ -- fat32 drive, restore onto it after {'BENCH_WRITERS': '2'}
+  first scan                              313 ms     31949 files/s    249.6 MB/s
+  back up                               11845 ms       844 files/s      6.6 MB/s
+  check                                  3218 ms      3108 files/s     24.3 MB/s
+  restore                               11290 ms       886 files/s      6.9 MB/s
+ -- fat32 drive, restore onto it after {'BENCH_WRITERS': '8'}
+  first scan                              313 ms     31949 files/s    249.6 MB/s
+  back up                               11807 ms       847 files/s      6.6 MB/s
+  check                                  3067 ms      3261 files/s     25.5 MB/s
+  restore                               11141 ms       898 files/s      7.0 MB/s
+ -- fat32 drive, restore onto it after {'BENCH_WRITERS': '2'}
+  first scan                              331 ms     30211 files/s    236.0 MB/s
+  back up                               12098 ms       827 files/s      6.5 MB/s
+  check                                  3313 ms      3018 files/s     23.6 MB/s
+  restore                               11033 ms       906 files/s      7.1 MB/s
+ -- fat32 drive, restore onto it after {'BENCH_WRITERS': '8'}
+  first scan                              394 ms     25381 files/s    198.3 MB/s
+  back up                               11788 ms       848 files/s      6.6 MB/s
+  check                                  3437 ms      2910 files/s     22.7 MB/s
+  restore                               11388 ms       878 files/s      6.9 MB/s
+  robocopy D:\src Y:\t /MT:8 9843 ms, with flush 12441
+ -- ntfs drive, restore onto it before {'BENCH_AHEAD': '99999999', 'BENCH_WRITERS': '2', 'BENCH_LOWMODE': '0'}
+  first scan                              414 ms     24155 files/s    188.7 MB/s
+  back up                               18863 ms       530 files/s      4.1 MB/s
+  check                                  2219 ms      4507 files/s     35.2 MB/s
+  restore                               21674 ms       461 files/s      3.6 MB/s
+ -- ntfs drive, restore onto it after {'BENCH_WRITERS': '2'}
+  first scan                              267 ms     37453 files/s    292.6 MB/s
+  back up                                7813 ms      1280 files/s     10.0 MB/s
+  check                                  2358 ms      4241 files/s     33.1 MB/s
+  restore                                8459 ms      1182 files/s      9.2 MB/s
+ -- ntfs drive, restore onto it after {'BENCH_WRITERS': '8'}
+  first scan                              308 ms     32468 files/s    253.6 MB/s
+  back up                                7165 ms      1396 files/s     10.9 MB/s
+  check                                  2391 ms      4182 files/s     32.7 MB/s
+  restore                                8348 ms      1198 files/s      9.4 MB/s
+ -- ntfs drive, restore onto it after {'BENCH_WRITERS': '2'}
+  first scan                              306 ms     32680 files/s    255.3 MB/s
+  back up                                7959 ms      1256 files/s      9.8 MB/s
+  check                                  2369 ms      4221 files/s     33.0 MB/s
+  restore                                8615 ms      1161 files/s      9.1 MB/s
+ -- ntfs drive, restore onto it after {'BENCH_WRITERS': '8'}
+  first scan                              291 ms     34364 files/s    268.5 MB/s
+  back up                                7129 ms      1403 files/s     11.0 MB/s
+  check                                  2364 ms      4230 files/s     33.0 MB/s
+  restore                                8715 ms      1147 files/s      9.0 MB/s
+  robocopy D:\src X:\t /MT:8 6086 ms, with flush 7825
+ -- source on C:, all on C: before {'BENCH_AHEAD': '99999999', 'BENCH_WRITERS': '2', 'BENCH_LOWMODE': '0'}
+  first scan                             1300 ms     15385 files/s    120.2 MB/s
+  back up                              133018 ms       150 files/s      1.2 MB/s
+  check                                  5940 ms      3367 files/s     26.3 MB/s
+  restore                              101358 ms       197 files/s      1.5 MB/s
+ -- source on C:, all on C: after {}
+  first scan                              952 ms     21008 files/s    164.1 MB/s
+  back up                               26081 ms       767 files/s      6.0 MB/s
+  check                                  4340 ms      4608 files/s     36.0 MB/s
+  restore                               24759 ms       808 files/s      6.3 MB/s
+ -- source on C:, all on C: after {'BENCH_WRITERS': '16'}
+  first scan                              875 ms     22857 files/s    178.6 MB/s
+  back up                               23842 ms       839 files/s      6.6 MB/s
+  check                                  4492 ms      4452 files/s     34.8 MB/s
+  restore                               23003 ms       869 files/s      6.8 MB/s
+  robocopy C:\src C:\t /MT:8 19060 ms, with flush 20928

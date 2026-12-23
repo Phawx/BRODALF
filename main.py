@@ -1,70 +1,95 @@
 from jj import *
 src=Path("C:/Users/anna/Files"); D=src/"Documents"; P=src/"Pictures"
-make(D); make(P,30,3,5); (D/"Empty folder").mkdir()
-db="C:/Users/anna/family.brodalf"
+make(D); make(P,30,3,5)
+db="C:/Users/anna/family.brodalf"; PW="correct horse battery"
 cli("new",db,D,P,quiet=True); cli("scan",db,quiet=True)
-R=Drive("RED",mb=1300); B=Drive("BLUE",mb=1300)
-cli("drive",db,R.root,"Red"); cli("drive",db,B.root,"Blue"); cli("backup",db,R.root,B.root)
-v1=sha(D/"Folder 0"/"doc 000.txt")
-wfile(D/"Folder 0"/"doc 000.txt","edited v2"); (P/"Folder 2").rename(P/"Holiday 2026"); (D/"Folder 3"/"doc 003.txt").unlink()
-for i in range(4): wfile(D/"New"/f"n{i}.txt",f"new {i}")
-cli("scan",db); cli("backup",db,B.root)     # only Blue has the latest
-T=tree(src)
 setapp(App(db,5)); maxi(); idle()
-@step("restore a folder in place, some there")
+R=Drive("RED",mb=1300)
+def edits(w,vals):
+    es=[c for c in w.descendants() if c.is_visible() and c.is_enabled() and c.class_name()=="Edit"]
+    print("   edits",[(e.control_id()) for e in es])
+    for e,v in zip(es,vals): e.set_edit_text(v)
+def passes(maxn=4,name="p"):
+    for i in range(maxn):
+        d=[w for w in dlg() if w.is_enabled()]
+        if not d: return
+        w=d[0]; ids=[c.control_id() for c in w.descendants() if c.is_visible()]
+        shot(f"{name}{i}"); dd()
+        if 1011 in ids: edits(w,[PW,PW]); time.sleep(.6); shot(f"{name}{i}f"); press("Set passphrase",w) or press("OK",w) or press("Set",w) or press("Unlock",w) or press("Continue",w)
+        else:
+            if not (press("Back up now",w) or press("Later",w) or press("Not now",w) or press("OK",w) or press("Close",w) or press("Continue",w)): return
+        time.sleep(1.2); idle(40)
+@step("encrypted drive by window")
 def _():
-    shot("open"); dd(); closeall()
-    (D/"Folder 0"/"doc 006.txt").unlink(); wfile(D/"Folder 0"/"doc 012.txt","I spoiled this one")
-    tab(1); treesel("Documents"); lvselect(129,"Folder 0"); press("Restore..."); time.sleep(1); shot("r1"); dd()
-    pick(D); time.sleep(1); shot("r2"); dd()
-    end("r3"); 
-    for t in ("Restore","Continue","OK","Close"):
-        if dlg(): press(t)
-    time.sleep(1); end("r4"); closeall(); tab(6); shot("restore tab"); body(allb=True); head()
-    print(ps(f"Get-ChildItem -Recurse '{D}' | ? Name -like 'doc 0*' | ? FullName -like '*Folder 0*' | select -exp FullName"))
-@step("restore everything elsewhere, only Red in")
+    setup_drive(R,"Red locked","enc",passw=PW,hide=False); passes(6,"e"); end("enc done"); closeall(); body(); head(); shot("enc main")
+print("plain contents on drive:", len(set(tree(src).values()) & onsum(R)), "of", len(tree(src)))
+print(ps(f"Get-ChildItem -Recurse -Depth 3 {R.root} | select -exp FullName | select -first 25"))
+B=Drive("BLUE",mb=1300)
+@step("plain blue")
 def _():
-    B.unplug(); time.sleep(2); tab(6); body(); press("Restore everything"); time.sleep(1); shot("e1"); dd()
-    out=Path("C:/restored"); out.mkdir(); pick(out); time.sleep(1); shot("e2"); dd()
+    setup_drive(B,"Blue","blue"); press("Back up now"); passes(3,"b"); end("blue done"); closeall(); tab(5); shot("encryption tab"); body(allb=True); tab(3); body()
+vis(B,src=src)
+@step("recovery sheet offered?")
+def _():
+    tab(5); press("Save the recovery sheet"); time.sleep(1); shot("sheet"); dd(); pick("C:/Users/anna/sheet.txt"); time.sleep(1); shot("sheet2"); dd(); closeall()
+    for p in Path("C:/Users/anna").glob("*"): 
+        if p.suffix not in (".brodalf",): print(p, p.stat().st_size if p.is_file() else "")
+@step("star + place")
+def _():
+    tab(1); treesel("Documents"); lvselect(129,"Folder 0"); press("Star it"); time.sleep(.5); shot("starred"); dd(); 
+    treesel("Pictures"); lvselect(129,"Big"); press("Star it"); dd(); tab(4); body()
+    os.makedirs("D:/Dropbox")
+    press("Add an extra place"); time.sleep(1); shot("place1"); dd()
+    pick("D:/Dropbox"); time.sleep(1); shot("place2"); dd()
+    for w in dlg():
+        if w.is_enabled(): 
+            es=[c for c in w.descendants() if c.is_visible() and c.class_name()=="Edit"]
+            print([(e.control_id(),e.window_text()) for e in es]); 
+            if es: es[0].set_edit_text("Dropbox folder on the laptop")
+            if len(es)>1: es[-1].set_edit_text("0.01")
+    shot("place3"); press("Add") or press("OK") or press("Set up"); time.sleep(1); shot("place4"); dd(); passes(3,"pl"); end("place done"); closeall(); tab(4); shot("star tab"); body(allb=True); head()
+    print(ps("Get-ChildItem -Recurse D:\\Dropbox | select -exp FullName | select -first 40"))
+@step("raise limit")
+def _():
+    lvselect(None,"Dropbox"); press("Change its size limit"); time.sleep(.6); shot("limit"); dd()
+    for w in dlg():
+        es=[c for c in w.descendants() if c.is_visible() and c.class_name()=="Edit"]
+        if es: es[-1].set_edit_text("1")
+    press("OK") or press("Save"); time.sleep(.6); dd(); press("Back up starred files"); time.sleep(1); passes(3,"q"); end("place2 done"); closeall(); body(); shot("star tab2")
+print(ps("Get-ChildItem -Recurse D:\\Dropbox | select -exp FullName | select -first 60"))
+@step("place gone")
+def _():
+    os.rename("D:/Dropbox","D:/Dropbox moved"); time.sleep(1); cur().win.minimize(); time.sleep(.5); cur().win.restore(); cur().win.set_focus(); press("Refresh"); time.sleep(2); shot("gone"); dd(); body(); head()
+    os.rename("D:/Dropbox moved","D:/Dropbox")
+@step("encrypt a folder on plain drive")
+def _():
+    tab(1); treesel("Documents"); lvselect(129,"Folder 1"); press("Encrypt it"); time.sleep(1); shot("encf"); dd(); 
+    press("Encrypt") if dlg() else None; time.sleep(1); shot("encf2"); dd(); closeall(); tab(5); body(); tab(2); body()
+    wfile(D/"Folder 1"/"doc 001.txt","secret new"); scan("s"); closeall(); popup("Back up...","mb"); choose("Every") ; passes(3,"z"); end("bk"); closeall(); body(); head()
+print("plain secret on blue?", hashlib.sha256(b"secret new").hexdigest() in onsum(B))
+@step("reopen; new pc with encrypted only")
+def _():
+    closeall(); cur().close(); T=tree(src); 
+    global TT; TT=T
+    os.rename(db,db+".old"); shutil.rmtree(os.path.expandvars(r"%LOCALAPPDATA%\BRODALF"),ignore_errors=True); B.unplug(); os.rename(src,"C:/Users/anna/hidden")
+    setapp(App(None)); maxi(); cur().menu("File->Recover the database from a backup drive..."); time.sleep(2); shot("n0"); dd()
+    for i in range(6):
+        d=[w for w in dlg() if w.is_enabled()]
+        if not d: break
+        ids=[c.control_id() for c in d[0].descendants() if c.is_visible()]
+        if any(c.class_name()=="DUIViewWndClassName" for w in d for c in w.descendants()): pick("C:/Users/anna/new.brodalf")
+        elif 1011 in ids: edits(d[0],[PW]); press("OK",d[0]) or press("Unlock",d[0]) or press("Open",d[0])
+        else: press("Open it") or press("Recover") or press("Use") or press("OK") or press("Yes") or press("Save") or press("Not now") or press("Close")
+        time.sleep(1.5); idle(); shot(f"n1{i}"); dd()
+    closeall(); body(); head(); shot("n2")
+@step("restore all")
+def _():
+    tab(6); press("Restore everything"); time.sleep(1); dd(); o=Path("C:/back"); o.mkdir(); pick(o); time.sleep(1); shot("nr"); 
     for i in range(3):
-        if dlg(): press("Restore") or press("Continue") or press("OK"); time.sleep(1); idle(); shot(f"e3{i}"); dd()
-    end("e4"); closeall(); body(); head(); cmp(T,out)
-    B.plug(); time.sleep(4); shot("blue back"); dd(); body(); head()
-    press("Continue the restore") if not dlg() else None
-    time.sleep(1); end("e5"); 
-    for i in range(3):
-        if dlg(): press("Restore") or press("Continue") or press("OK"); time.sleep(1); idle(); shot(f"e6{i}"); dd()
-    closeall(); body(); cmp(T,out)
-@step("one older version")
-def _():
-    tab(1); treesel("Documents"); lvselect(129,"Folder 0"); cur().keys("{ENTER}"); time.sleep(1); lvselect(129,"doc 000"); body()
-    lvselect(104,"v1"); 
-    from pywinauto import mouse
-    cur().keys("+{F10}"); time.sleep(.8); shot("version menu"); menupop(); choose("Restore"); time.sleep(1); shot("vr"); dd()
-    o=Path("C:/oldver"); o.mkdir(); pick(o); end("vr2"); closeall(); print(tree(o), "v1 is", v1)
-@step("new PC: no database, other user, only Red")
-def _():
-    closeall(); cur().close(); os.remove(db); shutil.rmtree(os.path.expandvars(r"%LOCALAPPDATA%\BRODALF"),ignore_errors=True)
-    shutil.rmtree(src); B.unplug()
-    setapp(App(None)); maxi(); shot("np0"); dd()
-    cur().menu("File->Recover the database from a backup drive..."); time.sleep(2); shot("np1"); dd()
-    if not dlg(): return
-    nd=Path("C:/Users/bob/Documents"); nd.mkdir(parents=True,exist_ok=True)
-    for i in range(5):
-        if any(c.class_name()=="DUIViewWndClassName" for w in dlg() for c in w.descendants()): pick(nd/"family.brodalf")
-        else: press("Open it") or press("Recover") or press("Use") or press("OK") or press("Yes") or press("Save")
-        time.sleep(1.5); idle(); shot(f"np2{i}"); dd()
-        if not dlg(): break
-    closeall(); body(); head(); tab(6); body(); shot("np restore")
-@step("then blue")
-def _():
-    B.plug(); time.sleep(5); shot("np blue"); dd(); body(); head()
-@step("restore all on the new pc")
-def _():
-    press("Restore everything"); time.sleep(1); shot("nr1"); dd(); o=Path("C:/Users/bob/Back"); o.mkdir(); pick(o); time.sleep(1); shot("nr2"); dd()
-    for i in range(3):
-        if dlg(): press("Restore") or press("Continue") or press("OK"); time.sleep(1); idle(); shot(f"nr3{i}"); dd()
-    end("nr4"); body(); head(); cmp(T,o)
-@step("scan after")
-def _():
-    closeall(); scan("ns"); closeall(); body(); head(); tab(1); shot("nsf"); body()
+        d=[w for w in dlg() if w.is_enabled()]
+        if not d: break
+        dd(); ids=[c.control_id() for c in d[0].descendants() if c.is_visible()]
+        if 1011 in ids: edits(d[0],[PW]); press("OK",d[0]) or press("Unlock",d[0]) or press("Restore",d[0])
+        else: press("Restore") or press("Continue") or press("OK")
+        time.sleep(1); idle(); shot(f"nr{i}")
+    end("nrend"); closeall(); body(); cmp(TT,o)

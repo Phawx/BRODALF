@@ -285,3 +285,26 @@ def dd():
                 if c.class_name()=="SysListView32": print("   LIST:"); print(lv(c,25))
                 elif c.window_text(): print(f"    {c.class_name()[:8]}{'' if c.is_enabled() else '(grey)'}: {c.window_text()[:1500]!r}")
     return ds
+def closemenu():
+    from pywinauto import Desktop
+    for i in range(4):
+        if not Desktop(backend="win32").windows(class_name="#32768"): return
+        A.keys("{ESC}")
+_closeall=closeall
+def closeall():
+    closemenu()
+    for i in range(6):
+        d=[w for w in dlg() if w.is_enabled()]
+        if not d: return
+        try: d[0].set_focus()
+        except Exception: pass
+        A.keys("{ESC}")
+def ondrive(d, note=""):
+    "what is truly on the drive now, vs src"
+    pass
+LV=[None]
+_lv=lv
+def lv(c,maxn=40):
+    t=_lv(c,maxn)
+    if t==LV[0]: return "     (list as before)"
+    LV[0]=t; return t

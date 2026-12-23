@@ -14457,7 +14457,7 @@ static int run(int argc, char **argv)
             return rc;
         }
         int order_unknown = 0;
-        static same_as sv; /* first, so that what restore gives goes by it */
+        static same_as sv;
         sv.yes = bd_same_contents(cat, node_id, sv.path, sizeof(sv.path), sv.drives, sizeof(sv.drives));
         g_restore_vid = bd_restore_version_of(cat, node_id, &order_unknown);
         if (g_json) J_ARR(NULL);

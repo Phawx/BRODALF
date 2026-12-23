@@ -10,6 +10,7 @@ same     a file whose contents another file's copy has.
 broken   restore and its plan read a drive marked broken last.
 aside    a damaged copy of a newer version is moved aside too.
 unread   a file no scan could read is in the plan and in versions.
+before   a file deleted since, whose contents another file's copy holds.
 small    a file to be encrypted now; at-risk's heading; a full disk.
 
 Run as  r2_g3_cli.py <brodalf-cli-hw> <r2_g3_says> <libfail_io.so> <source folder> <empty work folder>  (POSIX only).
@@ -21,6 +22,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 
 CLI, SAYS, FAIL_IO, SRC, WORK = map(os.path.abspath, sys.argv[1:6])
 failures = []
@@ -244,6 +246,9 @@ w.says("same: tree", "tree", has=["plan.txt  v2  [no copy of its own: its conten
 w.says("same: search", "search", "plan", has=["[no copy of its own]  its contents are those of T/budget.txt, on Blue, Red"])
 if tree_file(w.json("tree"), "plan.txt")["same_contents_as"] != "T/budget.txt":
     bad("same: tree --json")
+w.says("same: versions", "versions", "T/plan.txt", has=["restore gives them from there"], lacks=["what restore gives now"])
+if [v["version"] for v in w.json("versions", "T/plan.txt") if v["restore_gives"]] != [2]:
+    bad("same: versions --json does not say that a restore gives version 2")
 w.ok("drive-lost", "Red", "broken", "--yes")
 w.says("same, a drive marked broken: tree", "tree", has=["plan.txt  v2  [no copy of its own"], lacks=["marked broken"])
 p = w.json("restore-plan")
@@ -291,6 +296,21 @@ w.says("unread: scan", "scan", code=2, has=["cannot read mail.lck"], BRODALF_TES
 w.says("unread: backup", "backup", "Red", code=2, has=["1 copied"])
 w.says("unread: plan", "restore-plan", has=["2 files to restore, 1 with no copy anywhere"])
 w.says("unread: versions", "versions", "T/mail.lck", has=["no scan has read this file yet", "no version and no copy"])
+
+# ---- before: deleted before it had a copy, but another file has the same contents ------------------
+w = World("before", {"a.txt": "never copied", "m.txt": "moved away", "k.txt": "k"}, target=1, drives=("Red",))
+os.makedirs(os.path.join(w.w, "PC", "U"))
+w.ok("add", os.path.join(w.w, "PC", "U"))
+time.sleep(1.1)
+then = time.strftime("%Y-%m-%d %H:%M:%S")
+time.sleep(1.1)
+os.remove(os.path.join(w.root, "a.txt"))
+os.rename(os.path.join(w.root, "m.txt"), os.path.join(w.w, "PC", "U", "n.txt"))
+w.ok("backup", "Red", "--scan")
+w.says("before: plan", "restore-plan", "--before", then, has=["1. Red: 2 files"])
+w.says("before: restore", "restore", os.path.join(w.w, "out"), "--before", then, code=0, has=["restore: 2 restored"])
+if sorted(f for _, _, fn in os.walk(os.path.join(w.w, "out")) for f in fn) != ["k.txt", "m.txt"]:
+    bad("before: restored others than k.txt and m.txt")
 
 # ---- small ---------------------------------------------------------------------------------------
 w = World("small", {"a.txt": "a", "Taxes/t.txt": "t"}, target=1, drives=("Red",))

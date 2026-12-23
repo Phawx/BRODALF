@@ -721,6 +721,12 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r1_e7_speed
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r1_e7_speed.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r1-e7-speed)
+            # What the command line and the window say of a file whose contents
+            # no drive that counts holds; restores with a drive in doubt.
+            add_test(NAME r2_g3_cli
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r2_g3_cli.py
+                             $<TARGET_FILE:brodalf-cli-hw> $<TARGET_FILE:r2_g3_says> $<TARGET_FILE:fail_io>
+                             ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR}/r2-g3-cli)
             # What every listing command says on some 25 made databases, as
             # text and as JSON, against tests/golden/expected. A difference
             # that is meant: run it with --update and commit the diff.

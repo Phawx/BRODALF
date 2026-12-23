@@ -741,6 +741,18 @@ int64_t bd_restore_version_of(bd_catalog *cat, int64_t node_id, int *order_unkno
         if (order_unknown) *order_unknown = sqlite3_column_int(q, 1);
     }
     sqlite3_finalize(q);
+    /* What it holds now has no copy under this name, but another file's copy
+     * holds the same: a restore takes it from there. */
+    char path[4], on[4];
+    if (bd_same_contents(cat, node_id, path, sizeof(path), on, sizeof(on)) &&
+        sqlite3_prepare_v2(cat->db, "SELECT current_version_id FROM nodes WHERE id=?", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, node_id);
+        if (sqlite3_step(q) == SQLITE_ROW) {
+            vid = sqlite3_column_int64(q, 0);
+            if (order_unknown) *order_unknown = 0;
+        }
+        sqlite3_finalize(q);
+    }
     return vid;
 }
 

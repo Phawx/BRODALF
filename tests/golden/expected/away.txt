@@ -1981,10 +1981,10 @@ Docs  (<W>/Docs)  0 of 8 available, 3 not backed up, copies on Red
  .     old/  (0 of 2 available)  [offline: plug in Red, or give its folder with --drive]
  .       2019.md  [offline: plug in Red, or give its folder with --drive]
  .       2020.md  [offline: plug in Red, or give its folder with --drive]
- ~     notes.md  v3  [changed since backup: only an older version has a copy, on Red]
+ ~     notes.md  v3  [changed since backup: only an older version has a copy, on Red; to restore that, plug in Red]
  .     plan.md  [offline: plug in Red, or give its folder with --drive]
  .   budget.csv  [offline: plug in Red, or give its folder with --drive]
- ~   letter.txt  v3  [changed since backup: only an older version has a copy, on Red]
+ ~   letter.txt  v3  [changed since backup: only an older version has a copy, on Red; to restore that, plug in Red]
  .   new 1.txt  [offline: plug in Red, or give its folder with --drive]
  .   new 2.txt  [no copy]
 Photos  (<W>/Photos)  0 of 7 available, 1 not backed up, copies on Red

@@ -4764,7 +4764,9 @@ int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_l
  * backed-up state of every file still in its folder; 1 only the files
  * deleted from it, each as it was when last seen; 2 both. */
 /* A deleted file no drive ever held is left out: nothing can bring it
- * back, so it is no file the restore failed at (U180). */
+ * back, so it is no file the restore failed at (U180). With ?7, unless
+ * another file's copy holds the same contents: moved to another backup root
+ * before its first backup, say. */
 /* 3 (changed_only): only the files a mass change counts, changed (their
  * contents now never backed up) or deleted and not yet seen, those deleted
  * before it too (GONE_COMES_BACK). ?7 (before_ms
@@ -4782,7 +4784,8 @@ int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_l
     "  OR (n.deleted=0 AND " FROM_EARLIER_BURST("n") "))"                                                  \
     "  WHEN ?4=2 THEN 1 WHEN ?4<>0 THEN n.deleted<>0 ELSE n.deleted=0 END)"                                  \
     " AND (n.deleted=0 OR EXISTS(SELECT 1 FROM versions av JOIN copies ac ON ac.version_id=av.id"            \
-    "  WHERE av.node_id=n.id AND ac.state='ok'))"                                                           \
+    "  WHERE av.node_id=n.id AND ac.state='ok')"                                                            \
+    "  OR (?7>0 AND EXISTS(SELECT 1 FROM versions sv JOIN temp.same_now sn ON sn.version_id=sv.id WHERE sv.node_id=n.id)))" \
     " AND (?1=0 OR n.source_id=?1) AND (?2='' OR n.rel_path=?2 OR substr(n.rel_path,1,length(?2)+1)=?2||'/')"
 
 /* SQL: the contents node n has now came from an earlier burst of the

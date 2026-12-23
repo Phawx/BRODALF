@@ -3077,6 +3077,9 @@ typedef struct {
      * until its next backup (bd_media_opens_with_earlier): with this PC
      * lost, the passphrase of now does not open this drive. */
     int opens_with_earlier;
+    /* 1 when the newest recovery key does not open it until its next
+     * backup: the sheet from before is needed until then. */
+    int opens_with_old_key;
     /* The revision since which the list of newest copies on it is missing
      * or behind (its write failed, or was cut short); 0 when the list there
      * is the newest (critique 0.23.0, U206). */

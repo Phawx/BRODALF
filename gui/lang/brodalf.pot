@@ -171,6 +171,10 @@ msgid ""
 "what is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then"
 msgstr ""
 
+msgid ""
+"the newest recovery key does not open what is encrypted on it until its next backup: keep the sheet from before until then"
+msgstr ""
+
 msgid "Drive"
 msgstr ""
 
@@ -5468,6 +5472,11 @@ msgstr ""
 
 #, c-format
 msgid ""
+"%ls    The newest recovery key does not open what is encrypted on it until its next backup: keep the sheet from before until then\r\n"
+msgstr ""
+
+#, c-format
+msgid ""
 "%ls    Its list of where each file's newest copy is misses version %lld of the database: back up to it again to write one\r\n"
 msgstr ""
 
@@ -5869,6 +5878,10 @@ msgstr ""
 
 msgid ""
 "What is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then"
+msgstr ""
+
+msgid ""
+"The newest one does not open what is encrypted on it until its next backup: keep the sheet from before until then"
 msgstr ""
 
 msgid "List of newest copies"
@@ -6577,6 +6590,10 @@ msgstr ""
 
 msgid ""
 "opens only with the earlier passphrase until its next backup: keep both"
+msgstr ""
+
+msgid ""
+"the newest recovery key does not open it until its next backup: keep the sheet from before"
 msgstr ""
 
 msgid "Problems"

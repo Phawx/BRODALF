@@ -1027,7 +1027,7 @@ static int copy_behind_cb(void *ctx, const bd_media_info *m)
     copy_behind *c = ctx;
     bd_media_status ws;
     if (m->lost_ms || bd_media_status_light(c->cat, m->media_id, &ws) != BD_OK) return 0;
-    if (!ws.catalog_failed_ms && !ws.list_missing_rev && !ws.opens_with_earlier) return 0;
+    if (!ws.catalog_failed_ms && !ws.list_missing_rev && !ws.opens_with_earlier && !ws.opens_with_old_key) return 0;
     c->n++;
     if (g_json) {
         J_OBJ(NULL);
@@ -1035,6 +1035,7 @@ static int copy_behind_cb(void *ctx, const bd_media_info *m)
         j_bool("database_copy_failed", ws.catalog_failed_ms != 0);
         j_int("list_missing_revision", ws.catalog_failed_ms ? 0 : ws.list_missing_rev);
         j_bool("opens_with_earlier_passphrase", ws.opens_with_earlier);
+        j_bool("newest_recovery_key_does_not_open_it", ws.opens_with_old_key);
         J_END();
         return 0;
     }
@@ -1042,8 +1043,12 @@ static int copy_behind_cb(void *ctx, const bd_media_info *m)
         printf(CATF("\"%s\": what is encrypted on it opens only with the earlier passphrase until its next backup: keep "
                     "both passphrases until then, and back up to it\n  brodalf-cli backup <database> \"%s\"\n"),
                m->label, m->label);
+    if (ws.opens_with_old_key)
+        printf(CATF("\"%s\": the newest recovery key does not open what is encrypted on it until its next backup: keep the "
+                    "sheet from before until then, and back up to it\n  brodalf-cli backup <database> \"%s\"\n"),
+               m->label, m->label);
     if (ws.catalog_failed_ms && ws.catalog_failed_later) {
-        if (!ws.opens_with_earlier)
+        if (!ws.opens_with_earlier && !ws.opens_with_old_key)
             printf(CATF("\"%s\": the latest change to the database could not be copied to it: back up to it again\n"
                         "  brodalf-cli backup <database> \"%s\"\n"),
                    m->label, m->label);
@@ -3527,11 +3532,12 @@ static int unidentified_at(bd_catalog *cat, const char *root, const char *name)
     else if (name) snprintf(named, sizeof(named), "\"%s\"", name);
     g_target_kind = TARGET_OURS_NO_ID;
     if (u.media_id && u.hit) {
-        char words[4000];
-        hit_words(cat, u.media_id, root, u.none_left ? 2 : 1, words, sizeof(words));
-        words[0] = 'D';
-        snprintf(g_target_what, sizeof(g_target_what), "%s holds this database's BRODALF folder, but no drive ID file that reads; nothing was done.\n%s",
-                 root, words);
+        int len = snprintf(g_target_what, sizeof(g_target_what),
+                           "%s holds this database's BRODALF folder, but no drive ID file that reads; nothing was done.\n", root);
+        if (len > 0 && (size_t)len + 1 < sizeof(g_target_what)) {
+            hit_words(cat, u.media_id, root, u.none_left ? 2 : 1, g_target_what + len, sizeof(g_target_what) - (size_t)len);
+            g_target_what[len] = 'D';
+        }
         return 1;
     }
     if (u.media_id && u.none_left) {
@@ -3602,6 +3608,8 @@ static int drive_without_id(bd_catalog *cat, const bd_media_info *m)
         return 0;
     int kind = g_target_kind, yes = unidentified_at(cat, m->last_root, m->label);
     g_target_kind = kind;
+    /* The disk there now may be another drive's: the place says nothing. */
+    if (yes && g_target_id != m->media_id) yes = 0;
     return !yes ? 0 : bd_media_id_damaged(cat, m->last_root) == 1 ? 2 : 1;
 }
 
@@ -5858,6 +5866,7 @@ static int print_drive(void *ctx, const bd_media_info *m)
         j_str("same_disk_as", m->same_disk_as ? m->same_disk_as : "");
         own_json(cat, m->media_id);
         j_bool("opens_with_earlier_passphrase", cat && !m->lost_ms && bd_media_opens_with_earlier(cat, m->media_id, 0));
+        j_bool("newest_recovery_key_does_not_open_it", cat && !m->lost_ms && bd_media_opens_with_earlier(cat, m->media_id, 1));
         if (m->hw) hw_json(m->hw);
         J_END();
         return 0;
@@ -5964,6 +5973,9 @@ static int print_drive(void *ctx, const bd_media_info *m)
         if (ws.opens_with_earlier && !m->lost_ms)
             printf("  problem:   what is encrypted on it opens only with the earlier passphrase until its next backup:\n"
                    "             keep both passphrases until then\n");
+        if (ws.opens_with_old_key && !m->lost_ms)
+            printf("  problem:   the newest recovery key does not open what is encrypted on it until its next backup:\n"
+                   "             keep the sheet from before until then\n");
     }
     if (m->drive_test == BD_DRIVE_TEST_WAITING && !m->lost_ms)
         printf(CATF("  test:      test data waits on it to be read back: unplug it, plug it in again and run\n"
@@ -6833,6 +6845,7 @@ static int print_status(void *ctx, const bd_media_info *m)
         j_int("catalog_failed_ms", st.catalog_failed_ms);
         j_int("list_missing_revision", st.list_missing_rev);
         j_bool("opens_with_earlier_passphrase", st.opens_with_earlier && !m->lost_ms);
+        j_bool("newest_recovery_key_does_not_open_it", st.opens_with_old_key && !m->lost_ms);
         j_str("last_write_refused", st.write_refused == ENOSPC  ? "full"
                                     : st.write_refused == EROFS ? "read_only"
                                     : st.write_refused          ? "no_permission"
@@ -6950,6 +6963,9 @@ static int print_status(void *ctx, const bd_media_info *m)
     if (st.opens_with_earlier && !m->lost_ms)
         printf("  problems:      what is encrypted on it opens only with the earlier passphrase until its next backup:\n"
                "                 keep both passphrases until then. With this computer lost, the new one does not open it\n");
+    if (st.opens_with_old_key && !m->lost_ms)
+        printf("  problems:      the newest recovery key does not open what is encrypted on it until its next backup:\n"
+               "                 keep the sheet from before until then\n");
     if (st.list_missing_rev && !st.catalog_failed_ms)
         /* Critique 0.23.0, U206: what someone with the drive alone reads. */
         printf("  problems:      the list of where each file's newest copy is was not written to it with the database's\n"

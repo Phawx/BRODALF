@@ -1521,6 +1521,7 @@ static const wchar_t *const g_drive_words[] = {
     N_(L"its database copy does not have this key yet: back up to it once"),
     N_(L"its database copy has this key"),
     N_(L"what is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then"),
+    N_(L"the newest recovery key does not open what is encrypted on it until its next backup: keep the sheet from before until then"),
     N_(L"Drive"),
     N_(L"Where it is kept"),
     N_(L"Size"),
@@ -12830,6 +12831,9 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
     if (ms.opens_with_earlier)
         wadd(t, T(L"%ls    What is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then\r\n"),
              indent);
+    if (ms.opens_with_old_key)
+        wadd(t, T(L"%ls    The newest recovery key does not open what is encrypted on it until its next backup: keep the sheet from before until then\r\n"),
+             indent);
     if (ms.list_missing_rev && !ms.catalog_failed_ms)
         wadd(t, T(L"%ls    Its list of where each file's newest copy is misses version %lld of the database: back up to it again to write one\r\n"),
              indent, (long long)ms.list_missing_rev);
@@ -13145,6 +13149,10 @@ static void drive_form(HWND lv, const drive_snap *d)
             if (ms.opens_with_earlier && !d->lost_ms)
                 kv_row(lv, KV_FACT, T(L"Passphrase"),
                        L"%ls", T(L"What is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases "
+                                 L"until then"));
+            if (ms.opens_with_old_key && !d->lost_ms)
+                kv_row(lv, KV_FACT, T(L"Recovery key"),
+                       L"%ls", T(L"The newest one does not open what is encrypted on it until its next backup: keep the sheet from before "
                                  L"until then"));
             if (ms.list_missing_rev && !ms.catalog_failed_ms)
                 /* Critique 0.23.0, U206. */
@@ -14720,6 +14728,8 @@ static void drive_problems(const drive_snap *d, const bd_media_status *ms, wchar
         problem_add(out, cap, T(L"full at its last backup: the database could not be copied to it"));
     if (ms && ms->opens_with_earlier && !d->lost_ms)
         problem_add(out, cap, T(L"opens only with the earlier passphrase until its next backup: keep both"));
+    if (ms && ms->opens_with_old_key && !d->lost_ms)
+        problem_add(out, cap, T(L"the newest recovery key does not open it until its next backup: keep the sheet from before"));
 }
 
 static void table_drives(HWND lv)

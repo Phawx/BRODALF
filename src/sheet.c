@@ -126,6 +126,12 @@ static int drive_row(void *ctx, const bd_media_info *m)
         fputs(W("what is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then"), f);
         fputs("</b></small>", f);
     }
+    /* The same for the key, on a sheet that says nothing of it above. */
+    if (!m->lost_ms && !key_note && bd_media_opens_with_earlier(c->cat, m->media_id, 1)) {
+        fputs("<br><small><b>", f);
+        fputs(W("the newest recovery key does not open what is encrypted on it until its next backup: keep the sheet from before until then"), f);
+        fputs("</b></small>", f);
+    }
     fputs("</td><td>", f);
     if (m->location && *m->location) put_html(f, m->location);
     else {

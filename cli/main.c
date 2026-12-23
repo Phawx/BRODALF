@@ -5578,7 +5578,7 @@ static int print_risk_help(void *ctx, const bd_risk_help *h)
 /* The drives that help, printed; the first a backup can write to is the
  * one to suggest, as bd_suggest_drive gives it: working out what helps
  * takes seconds with 200,000 files, so it is done once. */
-typedef struct { int n, have; bd_risk_help best; char label[256]; } help_print;
+typedef struct { int n, have; bd_risk_help best; char label[256]; const char *heading; /* printed before the first */ } help_print;
 
 static int print_help_best(void *ctx, const bd_risk_help *h)
 {
@@ -5590,6 +5590,7 @@ static int print_help_best(void *ctx, const bd_risk_help *h)
         p->best.label = p->label;
         p->best.kind = p->best.location = "";
     }
+    if (!p->n && p->heading) puts(p->heading);
     return print_risk_help(&p->n, h);
 }
 
@@ -6189,6 +6190,16 @@ static int media_lost_why(int64_t media_id)
     return w.broken;
 }
 
+/* versions: why no scan has read a file yet. */
+typedef struct { int64_t node_id; bd_unread_why why; } unread_find;
+
+static int unread_find_cb(void *ctx, const bd_pending_info *p)
+{
+    unread_find *u = ctx;
+    if (p->node_id == u->node_id) u->why = p->unread;
+    return u->why != 0;
+}
+
 /* versions: the version a restore brings back now (U40, U41). */
 static int64_t g_restore_vid;
 typedef struct { int64_t vid; int no, cur_no, unread; } vno_find; /* unread: cur_no, when the file changed since unread */
@@ -6463,6 +6474,7 @@ static void print_preview(bd_catalog *cat, const char *label, const bd_backup_pr
         j_int("files_new", p->files_new);
         j_int("files_changed", p->files_changed);
         j_int("files_again", p->files_again);
+        j_int("files_to_encrypt", p->files_to_encrypt);
         j_int("free_bytes", p->free_bytes);
         j_int("leftover_bytes", p->leftover_bytes);
         j_bool("free_is_current", p->free_is_current);
@@ -6516,6 +6528,7 @@ static void print_preview(bd_catalog *cat, const char *label, const bd_backup_pr
     printf("to copy: %lld file%s (%s): %lld new to this drive, %lld changed since their copy here",
            (long long)p->files_to_copy, PL(p->files_to_copy), size, (long long)p->files_new, (long long)p->files_changed);
     if (p->files_again) printf(", %lld whose copy here was found missing or damaged", (long long)p->files_again);
+    if (p->files_to_encrypt) printf(", %lld whose copy here is not encrypted, as it is now to be", (long long)p->files_to_encrypt);
     putchar('\n');
     /* A sparse file "fits" in far less room than its size: said why
      * (critique 0.25.0, 32). */
@@ -6527,6 +6540,7 @@ static void print_preview(bd_catalog *cat, const char *label, const bd_backup_pr
                data_s, holes_s);
     }
     if (p->files_changed) puts("changed files go alongside their older copies, under .versions; nothing is overwritten");
+    if (p->files_to_encrypt) puts("an encrypted copy goes beside one that is not, which stays: nothing on the drive is deleted");
     if (p->files_again)
         puts("copies found missing or damaged are written again at their place; a damaged one is moved aside first, under .versions");
     if (p->free_bytes >= 0) {
@@ -7763,9 +7777,9 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all, int n_w
             if (!away) puts("no drive can take them until then");
             return short_of;
         }
-        puts("back up to these next:");
         help_print hp;
         memset(&hp, 0, sizeof(hp));
+        hp.heading = "back up to these next:";
         bd_list_risk_help_root(cat, source_id, print_help_best, &hp);
         int helps = hp.n;
         /* A mass change held: a backup to them stops until it is accepted,
@@ -7780,7 +7794,7 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all, int n_w
             printf(CATF("If you made the change, back up with --accept-changes, as in\n"
                         "  brodalf-cli backup <database> %s --accept-changes\n"), drv);
         }
-        risk_held_ctx held_drives = {"  ", 0, 0, 0};
+        risk_held_ctx held_drives = {helps ? "  " : "", 0, 0, 0};
         /* Not where a drive above takes them all. */
         if (!hp.have || hp.best.files_fit < st.files_at_risk)
             bd_list_risk_held_root(cat, source_id, print_risk_held, &held_drives);
@@ -7788,16 +7802,16 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all, int n_w
             media_count mc = {0, 0};
             bd_list_media_light(cat, media_count_cb, &mc);
             if (!mc.drives)
-                puts(CATT("  no backup drive yet: set one up, on another disk than your files:\n"
+                puts(CATT("no backup drive yet: set one up, on another disk than your files:\n"
                           "  brodalf-cli drive <database> <drive folder> <name>"));
             else if (uh.files_no_room && !uh.files_no_drive)
                 say_no_room(&uh);
             else if (n_wiped)
                 /* The wiped drive said first is the one to use again (fix
                  * check 0.26.0, 20). */
-                puts("  the wiped drive, once it is set up again as said above");
+                puts("back up next to the wiped drive, once it is set up again as said above");
             else
-                puts(CATT("  none of your drives: set up another drive, on another disk than your files:\n"
+                puts(CATT("none of your drives can take them: set up another drive, on another disk than your files:\n"
                           "  brodalf-cli drive <database> <drive folder> <name>\n"
                           "  (brodalf-cli drives <database> says why a drive does not count)"));
         }
@@ -14428,7 +14442,9 @@ static int run(int argc, char **argv)
          * list (full pass 0.23.0, U98). */
         int64_t copies_n = 0, children = 0;
         bd_list_copies(cat, node_id, count_copy_cb, &copies_n);
-        if (!copies_n && bd_list_children(cat, source_id, node_id, count_node_cb, &children) == BD_OK && children) {
+        unread_find uf = {node_id, 0};
+        if (!copies_n) bd_files_unread_root(cat, source_id, unread_find_cb, &uf);
+        if (!copies_n && !uf.why && bd_list_children(cat, source_id, node_id, count_node_cb, &children) == BD_OK && children) {
             char *m = fmt_new("%s/%s is a folder: versions takes a file in it; nothing was listed", pos[0], pos[1]);
             int rc = refuse(cat, m ? m : "that is a folder: versions takes a file");
             free(m);
@@ -14442,6 +14458,11 @@ static int run(int argc, char **argv)
         g_list_cat = cat;
         bd_list_copies(cat, node_id, print_copy, NULL);
         if (g_json) J_END_ARR();
+        if (!g_json && !copies_n) {
+            const char *why = uf.why == BD_UNREAD_NOT_YET ? "the scan was stopped before it" : uf.why == BD_UNREAD_CLOUD ? "a cloud file not on this PC"
+                              : uf.why == BD_UNREAD_IN_USE ? "in use by another program" : "in use, or no permission";
+            printf("no scan has read this file yet (%s), so it has no version and no copy\n", why);
+        }
         /* Which of them restore brings back, when not the current one (U40, U41). */
         vno_find vf = {g_restore_vid, 0, 0, 0};
         if (!g_json) bd_list_copies(cat, node_id, vno_cb, &vf);

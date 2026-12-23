@@ -1505,6 +1505,8 @@ typedef struct {
     int64_t files_changed;     /* of those, an older version is: the new one goes alongside it */
     int64_t files_again;       /* of those, this version's copy there was found missing or damaged: written again
                                 * at its place (a damaged one is moved aside first); not counted in files_new or files_changed */
+    int64_t files_to_encrypt;  /* of those, its contents now are there in a copy that is not encrypted, as it is now to be:
+                                * an encrypted one goes beside it; not counted in the three above */
     int64_t free_bytes;        /* now when plugged in, else as last seen; -1 unknown */
     int free_is_current;       /* read just now */
     int64_t reserve_bytes;     /* kept free on every drive for the catalog's copies */

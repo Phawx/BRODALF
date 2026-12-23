@@ -285,7 +285,7 @@ static int ensure_parent_dir(const char *path)
  * once used, so none is left running between uses, and sql_end finalizes
  * them when the backup ends. What they do, and the transactions they run
  * in, are as before. */
-enum { SQL_CLAIMED, SQL_RECORD, SQL_BY_CASE, SQL_HELD, SQL_MISSING, SQL_AT_PATH, SQL_LEFT, SQL_COUNT };
+enum { SQL_CLAIMED, SQL_RECORD, SQL_BY_CASE, SQL_HELD, SQL_MISSING, SQL_AT_PATH, SQL_LEFT, SQL_OWN_BAD, SQL_COUNT };
 
 static const char *const SQL_TEXT[SQL_COUNT] = {
     /* SQL_CLAIMED: path_claimed */
@@ -314,6 +314,8 @@ static const char *const SQL_TEXT[SQL_COUNT] = {
     " SELECT c.media_id, c.path_on_media, v.id, n.source_id, n.rel_path FROM copies c JOIN versions v ON v.id=c.version_id"
     " JOIN nodes n ON n.id=v.node_id JOIN media m ON m.id=c.media_id AND m.encrypted=0"
     " WHERE c.version_id=? AND c.media_id=? AND c.path_on_media<>? AND c.encrypted=0 AND c.state<>'missing'",
+    /* SQL_OWN_BAD: damaged_alongside */
+    "SELECT path_on_media FROM copies WHERE version_id=? AND media_id=? AND state='bad' AND encrypted=? AND path_on_media<>?",
 };
 
 typedef struct {
@@ -1524,6 +1526,55 @@ static int kind_blocked(bd_store *store, const char *rel)
     return blocked;
 }
 
+/* This version's copy at from was found damaged by a check: moved aside,
+ * whole, to .versions as <name>.damaged<ext>, so that the good copy goes
+ * back to its place. Written alongside, it would leave the damaged file
+ * where anyone copying the drive by hand (or following the recovery sheet)
+ * takes it. Nothing is deleted or changed. 1 when from is free; 0 when the
+ * move cannot be done: the good copy goes alongside. A cut after the move
+ * leaves the place empty and the copy recorded there (damaged), and it is
+ * written again there next time. */
+static int damaged_aside(backup_sql *sq, bd_store *store, const backup_item *it, const char *main_rel, const char *from, int sealed,
+                         const char *shown, bd_log_fn log, void *log_ctx)
+{
+    char *aside = tagged_free_path(sq, store, main_rel, "damaged");
+    int mv = aside ? store->ops->move(store, from, aside, 0) : -1;
+    if (mv == 0) {
+        if (!sealed) bd_plain_left_add(sq->cat, it->version_id, store->media_id, aside);
+        bd_logf(log, log_ctx, "the copy found damaged was moved aside, under .versions, to make room for a good one: %s", shown);
+    } else if (mv == -2) {
+        bd_logf(log, log_ctx, "the drive did not confirm that the damaged copy of %s was moved aside; the good copy goes alongside it",
+                shown);
+    } else {
+        bd_logf(log, log_ctx, "cannot move the damaged copy of %s aside%s%s; the good copy goes alongside it", shown,
+                aside ? ": " : "", aside ? store->err : "");
+    }
+    free(aside);
+    return mv == 0;
+}
+
+/* The place under .versions where this version's own copy was found damaged,
+ * free now for the good one; NULL when there is none, or it is not free. */
+static char *damaged_alongside(backup_sql *sq, bd_store *store, const backup_item *it, const char *main_rel, const char *main_disk, int sealed,
+                               bd_log_fn log, void *log_ctx)
+{
+    char *at = NULL;
+    sqlite3_stmt *q = sql_get(sq, SQL_OWN_BAD);
+    if (!q) return NULL;
+    sqlite3_bind_int64(q, 1, it->version_id);
+    sqlite3_bind_int64(q, 2, store->media_id);
+    sqlite3_bind_int(q, 3, sealed ? 1 : 0);
+    sqlite3_bind_text(q, 4, main_disk, -1, SQLITE_STATIC);
+    if (sqlite3_step(q) == SQLITE_ROW) at = bd_strdup((const char *)sqlite3_column_text(q, 0));
+    sql_done(q);
+    if (!at) return NULL;
+    bd_remote_stat st;
+    int there = store->ops->stat(store, at, &st);
+    if (there == 1 || (there == 0 && damaged_aside(sq, store, it, main_rel, at, sealed, store->hide_names ? it->orig : at, log, log_ctx))) return at;
+    free(at);
+    return NULL;
+}
+
 static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, backup_item *it, pending_copy *p,
                         const temp_waiting *waiting, bd_copy_marks *marks, found_list *found, bd_backup_stats *stats,
                         bd_log_fn log, void *log_ctx)
@@ -1628,33 +1679,11 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
             if (row_copy && row_bad) p->repaired = 1;
         }
     } else if (row_copy && row_bad && row_version == it->version_id) {
-        /* This version's own copy is here, and a check found it damaged.
-         * Writing the good copy alongside would leave the damaged file
-         * where anyone copying the drive by hand (or following the
-         * recovery sheet) takes it. So the damaged file is moved aside,
-         * whole, to .versions as <name>.damaged<ext>, and the good copy
-         * goes back to the usual place. Nothing is deleted or changed. If
-         * the move cannot be done, the good copy goes alongside as
-         * before. A cut after the move leaves the usual place empty, and
-         * the copy recorded there (damaged) is written again there next
-         * time. */
-        char *aside = tagged_free_path(sq, store, main_rel, "damaged");
-        int mv = aside ? store->ops->move(store, main_disk, aside, 0) : -1;
-        const char *shown = store->hide_names ? it->orig : main_rel;
-        if (mv == 0) {
+        /* This version's own copy is here, and a check found it damaged. */
+        if (damaged_aside(sq, store, it, main_rel, main_disk, row_sealed, store->hide_names ? it->orig : main_rel, log, log_ctx)) {
             use_main = 1;
             p->repaired = 1;
-            if (!row_sealed) bd_plain_left_add(cat, it->version_id, media_id, aside);
-            bd_logf(log, log_ctx, "the copy found damaged was moved aside, under .versions, to make room for a good one: %s",
-                    shown);
-        } else if (mv == -2) {
-            bd_logf(log, log_ctx, "the drive did not confirm that the damaged copy of %s was moved aside; the good copy goes alongside it",
-                    shown);
-        } else {
-            bd_logf(log, log_ctx, "cannot move the damaged copy of %s aside%s%s; the good copy goes alongside it", shown,
-                    aside ? ": " : "", aside ? store->err : "");
         }
-        free(aside);
     } else if (!row_copy && !blocked && !tracked_by_case(sq, media_id, it, main_disk) &&
                !(ignores_case(store) && path_claimed(sq, media_id, main_disk))) {
         /* (Not the copy of another file of the backup root whose name
@@ -1696,8 +1725,10 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
         p->dest_rel = main_disk;
         free(main_rel);
     } else {
-        p->dest_rel = alongside_path(sq, store, main_rel, it->version_no);
-        p->alongside = 1;
+        p->dest_rel = damaged_alongside(sq, store, it, main_rel, main_disk, key != NULL, log, log_ctx);
+        if (p->dest_rel) p->repaired = 1;
+        else p->dest_rel = alongside_path(sq, store, main_rel, it->version_no);
+        p->alongside = !p->repaired;
         free(main_rel);
         free(main_disk);
         if (!p->dest_rel) {
@@ -4094,11 +4125,12 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
                            " COALESCE(SUM(t.held),0),"
                            " MIN(CASE WHEN t.big=0 THEN t.size + CASE WHEN ?5<>0 OR t.enc THEN t.size/1024 + 4096 ELSE 0 END END),"
                            " MIN(CASE WHEN t.big=0 THEN t.size + CASE WHEN ?5<>0 OR t.enc THEN t.size/1024 + 4096 ELSE -t.holes END END),"
-                           " COALESCE(SUM(CASE WHEN t.big=0 THEN (t.st + ?7 - 1) / ?7 * ?7 - t.st END),0)"
-                           " FROM (SELECT size, size + CASE WHEN ?5<>0 OR enc THEN size/1024 + 4096 WHEN ?6<>0 THEN -holes ELSE 0 END AS st, older AND NOT again AS older, enc, holes, again, held,"
+                           " COALESCE(SUM(CASE WHEN t.big=0 THEN (t.st + ?7 - 1) / ?7 * ?7 - t.st END),0), COALESCE(SUM(t.good),0)"
+                           " FROM (SELECT size, size + CASE WHEN ?5<>0 OR enc THEN size/1024 + 4096 WHEN ?6<>0 THEN -holes ELSE 0 END AS st, older AND NOT again AND NOT good AS older, good, enc, holes, again, held,"
                            "  ?4>=0 AND size + CASE WHEN ?5<>0 OR enc THEN size/1024 + 4096 ELSE 0 END > ?4 AS big FROM ("
                            " SELECT n.size AS size, " BD_SQL_FACT("n", BD_FACT_HELD) " AS held,"
                            " " BD_SQL_FACT_ON("n", BD_FACT_ANY_ON, "?1") " AS older, " BD_SQL_FACT_ON("n", BD_FACT_AGAIN_ON, "?1") " AS again,"
+                           " " BD_SQL_FACT_ON("n", BD_FACT_GOOD_ON, "?1") " AS good,"
                            " " BD_SQL_MARKED("encrypt_paths", "n") " AS enc,"
                            " " BD_SQL_HOLES("n", "n.size") " AS holes"
                            TODO_FROM " WHERE" TODO_WHERE ")) t",
@@ -4119,7 +4151,6 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
         out->files_to_copy = sqlite3_column_int64(q, 0);
         out->bytes_to_copy = sqlite3_column_int64(q, 1);
         out->files_changed = sqlite3_column_int64(q, 2);
-        out->files_new = out->files_to_copy - out->files_changed;
         sealed_files = sqlite3_column_int64(q, 3);
         sealed_bytes = sqlite3_column_int64(q, 4);
         out->files_too_big = sqlite3_column_int64(q, 5);
@@ -4128,7 +4159,8 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
         big_sealed_bytes = sqlite3_column_int64(q, 8);
         holes = sqlite3_column_int64(q, 9); /* in plain copies */
         out->files_again = sqlite3_column_int64(q, 10);
-        out->files_new = out->files_to_copy - out->files_changed - out->files_again;
+        out->files_to_encrypt = sqlite3_column_int64(q, 15);
+        out->files_new = out->files_to_copy - out->files_changed - out->files_again - out->files_to_encrypt;
         out->held_waiting = sqlite3_column_int64(q, 11);
         smallest = sqlite3_column_type(q, 12) == SQLITE_NULL ? -1 : sqlite3_column_int64(q, 12);
         smallest_holes = sqlite3_column_type(q, 13) == SQLITE_NULL ? -1 : sqlite3_column_int64(q, 13);

@@ -1,48 +1,68 @@
 from jj import *
 src=Path("C:/Users/anna/Files"); D=src/"Documents"; P=src/"Pictures"
 make(D); make(P,30,3,5)
-db=r"C:\Users\anna\family.brodalf"
+db=r"C:\Users\anna\family.brodalf"; PW="correct horse battery"
 cli("new",db,D,P,quiet=True); cli("scan",db,quiet=True)
-R=Drive("RED",mb=1500); B=Drive("BLUE",mb=1500)
-cli("drive",db,R.root,"Red",quiet=True); cli("drive",db,B.root,"Blue","--location","Parents' house",quiet=True); cli("backup",db,R.root,B.root,quiet=True); cli("check",db,"Red"); cli("check",db,"Blue",quiet=True)
-B.unplug()
-@step("400 days on, Blue away all the time, Red used")
+R=Drive("RED",mb=1300); cli("drive",db,R.root,"Red",quiet=True); cli("backup",db,R.root,quiet=True)
+cli("star",db,"Documents","Folder 0"); cli("star",db,"Pictures","Big")
+setapp(App(db,5)); maxi(); idle(); closeall()
+def en(): return [w for w in dlg() if w.is_enabled()]
+@step("place with a limit")
 def _():
-    print(ps("Stop-Service w32time -ErrorAction SilentlyContinue; Set-Date (Get-Date).AddDays(400)"))
-    try:
-        setapp(App(db,5)); maxi(); idle(); time.sleep(1); shot("y1"); dd(); newlog(); closeall(); body(); head()
-        press("Check Red"); time.sleep(1); dd(); press("Check every copy"); end("y1 checked"); closeall(); 
-        wfile(D/"Folder 0"/"doc 000.txt","edited a year later"); scan("y1scan"); closeall(); popup("Back up...","y1m"); choose("Red"); end("y1b"); closeall()
-        tab(3); shot("y1 drives"); body(); head(); press("Files at risk"); shot("y1 risk"); dd(); closeall(); tab(1); lvselect(129,"Folder 0"); cur().keys("{ENTER}"); time.sleep(1); lvselect(129,"doc 006"); shot("y1 file"); body()
-        cur().menu("View->Status of every drive..."); time.sleep(1); shot("y1 status"); dd(); closeall()
-        # undo the edit, so that nothing at all waits
-        closeall(); cur().close()
-    finally: print(ps("Set-Date (Get-Date).AddDays(-400)"))
-@step("take in the parent")
+    os.makedirs("D:/Dropbox"); tab(4); press("Add an extra place"); time.sleep(1); pick("D:/Dropbox"); time.sleep(1)
+    for w in en():
+        for c in w.descendants():
+            if c.control_id()==1101: c.set_edit_text("Dropbox folder on the laptop")
+            if c.control_id()==1102: c.set_edit_text("0.012")
+    press("Add it"); time.sleep(1); shot("lim1"); dd(); press("Back up now"); end("lim2"); closeall(); tab(4); body(); shot("lim3"); head()
+    print(sum(p.stat().st_size for p in Path("D:/Dropbox").rglob("*") if p.is_file())/1e6,"MB really there", [str(p) for p in Path("D:/Dropbox").rglob("*.mp4")])
+    lvselect(None,"Dropbox"); press("Change its size limit"); time.sleep(.6)
+    for w in en():
+        for c in w.descendants():
+            if c.class_name()=="Edit" and c.is_visible(): c.set_edit_text("0.05")
+    press("Save"); time.sleep(1); dd(); press("Back up starred"); end("lim4"); closeall(); body(); shot("lim5")
+    print(sum(p.stat().st_size for p in Path("D:/Dropbox").rglob("*") if p.is_file())/1e6,"MB really there")
+B=Drive("BLUE",mb=1300)
+@step("test first")
 def _():
-    B.plug(); time.sleep(2); setapp(App(db,5)); maxi(); idle(); closeall(); newlog(); big(); end("b0"); closeall()
-    make(src/"Letters",10,0); tab(1); press("Add backup root"); pick(src); time.sleep(1); press("Make them part"); time.sleep(1); idle(); shot("taken"); dd(); closeall(); body(); head(); tab(2); body()
-    popup("Back up...","mm"); choose("Every"); end("bk"); closeall(); head(); tab(1); body(); shot("taken2")
+    setup_drive(B,"Blue","blue"); press("Test it first"); time.sleep(1.5); dd(); 
+    for i in range(3):
+        if en() : shot(f"t{i}"); dd(); press("Test") or press("Start") or press("OK") or press("Fill")
+        time.sleep(1); idle(110)
+    newlog(); shot("tw"); dd(); body(); head()
+    closeall(); B.unplug(); time.sleep(2); B.plug(); time.sleep(4); shot("tr"); dd(); press("Read") ; time.sleep(1); idle(110); shot("tr2"); dd(); newlog()
+    press("Back up"); time.sleep(1); idle(); closeall(); newlog(); body(); head(); shot("tdone")
+vis(B,src=src)
+@step("file in use and a file that shrinks")
+def _():
+    f=D/"Folder 2"/"doc 002.txt"; f.write_text("changed while open"); 
+    import ctypes
+    h=ctypes.windll.kernel32.CreateFileW(str(f),0x80000000|0x40000000,0,None,3,0,None)
+    scan("use"); shot("inuse"); dd(); closeall(); body(); head(); tab(1); 
+    popup("Back up...","u"); choose("Every"); end("ub"); closeall(); head(); tab(2); body()
+    ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(h)); scan("free"); closeall(); head(); big(); idle(); big(); idle(); closeall(); head(); shot("freed")
 vis(R,B,src=src)
-for d in (R,B): print(sorted(set(tree(d.root+"BRODALF").values()).__len__() for _ in [0]), sum(1 for p in Path(d.root+"BRODALF").rglob("*") if p.is_file()))
-@step("stop a root / rename file by case / long names / odd names")
+@step("deleted files: review, forget, restore")
 def _():
-    (src/"Letters"/"Folder 0").rename(src/"Letters"/"FOLDER 0"); wfile(src/"Letters"/"Grüße ß 日本 & co.txt","x"); 
-    os.rename(D/"Folder 1"/"doc 001.txt", D/"Folder 1"/"DOC 001.TXT")
-    scan("case"); closeall(); body(); popup("Back up...","mm2"); choose("Every"); end("bk2"); closeall(); head()
-@step("two small drives that share the load")
+    shutil.rmtree(D/"Folder 4"); (P/"Big"/"film 1.mp4").unlink(); scan("del"); closeall(); head(); press("Review"); time.sleep(1); shot("rev"); dd(); 
+    press("Restore") ; time.sleep(1); shot("rev2"); dd(); closeall(); tab(6); press("Restore deleted files"); time.sleep(1); shot("rd"); dd(); 
+    for i in range(3):
+        if not en(): break
+        if any(c.class_name()=="DUIViewWndClassName" for w in dlg() for c in w.descendants()): o=Path("C:/undel"); o.mkdir(exist_ok=True); pick(o)
+        else: press("Restore") or press("OK") or press("Close")
+        time.sleep(1); idle(); dd(); newlog()
+    print(len(tree("C:/undel")) if os.path.exists("C:/undel") else None, "restored of 11")
+@step("hidden names drive")
 def _():
-    R.unplug(); B.unplug(); time.sleep(1); closeall(); cur().close()
-    s2=Path("C:/Users/eva/Videos"); 
-    for i in range(45): wfile(s2/f"clip {i:02d}.mp4", rnd(10<<20))
-    db2=r"C:\Users\eva\eva.brodalf"; cli("new",db2,s2,quiet=True); cli("scan",db2,quiet=True); cli("target",db2,"1")
-    setapp(App(db2,5)); maxi(); idle(); closeall()
-    A1=Drive("ONE",mb=800); setup_drive(A1,"One","one"); press("Back up now"); end("one done"); closeall(); body(); head()
-    A1.unplug(); time.sleep(2); shot("one out"); head()
-    A2=Drive("TWO",mb=800); setup_drive(A2,"Two","two"); press("Back up now"); end("two done"); closeall(); tab(3); body(); head(); shot("two main")
-    vis(A1 if False else A2,src=s2)
-    tab(6); press("Restore everything"); time.sleep(1); o=Path("C:/evaback"); o.mkdir(); pick(o); dd(); press("Restore"); end("eva r1"); closeall(); body()
-    A2.unplug(); A1.plug(); time.sleep(4); shot("one in"); dd(); press("Restore..."); time.sleep(1); shot("rbtn"); dd(); press("Continue the restore"); end("eva r2"); closeall(); body(); cmp(tree(s2),o)
-    # now the bigger drive
-    A3=Drive("THREE",mb=2500); setup_drive(A3,"Three big","three"); press("Back up now"); end("three done"); closeall(); tab(3); body(); head(); shot("three")
-    lvselect(None,"One"); popup("More","mo"); choose("Mark lost"); time.sleep(1); shot("lost one"); dd(); press("Cancel")
+    closeall(); G=Drive("GREEN",mb=1300); setup_drive(G,"Green secret","g",passw=PW,hide=True)
+    for w in en():
+        es=[c for c in w.descendants() if c.is_visible() and c.is_enabled() and c.class_name()=="Edit"]
+        for e in es: e.set_edit_text(PW)
+    time.sleep(.5); press("Set passphrase"); time.sleep(1); dd(); press("Back up now"); time.sleep(1); dd(); press("Later"); end("g done"); closeall(); body(); head()
+    names=[p.name for p in Path(G.root+"BRODALF").rglob("*")]; print("names readable:", [n for n in names if "doc" in n or "film" in n][:5], names[:12])
+@step("small window")
+def _():
+    a=cur(); a.win.restore(); a.win.move_window(20,20,1000,640); time.sleep(1)
+    for i in range(1,7): tab(i); shot(f"small{i}")
+    a.menu("View->Appearance->Dark"); time.sleep(1); 
+    for i in (1,3,5): tab(i); shot(f"dark{i}")

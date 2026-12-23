@@ -121,6 +121,7 @@ static int old_names(bd_catalog *cat, bd_scan_stats *stats)
     int rc, bad = 0;
     if (run1(cat, "CREATE TEMP TABLE IF NOT EXISTS behind_name(id INTEGER PRIMARY KEY, found INTEGER NOT NULL UNIQUE, rel_path TEXT NOT NULL)", 0, 0) != 0 ||
         run1(cat, "DELETE FROM temp.behind_name", 0, 0) != 0 ||
+        run1(cat, "CREATE TEMP TABLE IF NOT EXISTS behind_place AS SELECT source_id, parent_id, rel_path, name, rel_fold, attrs, last_seen_ms, size FROM nodes WHERE 0", 0, 0) != 0 ||
         run1(cat, "INSERT OR IGNORE INTO temp.behind_name SELECT b.id, f.id, n.rel_path FROM temp.behind_now b JOIN nodes n ON n.id=b.id"
                   " JOIN past e ON e.node_id=n.id AND e.rel_path IS NOT NULL AND e.source_id=n.source_id"
                   " JOIN nodes f ON f.source_id=n.source_id AND f.rel_path=e.rel_path AND f.is_dir=0 AND f.deleted=0 AND f.id<>n.id"
@@ -132,12 +133,11 @@ static int old_names(bd_catalog *cat, bd_scan_stats *stats)
     while (!bad && (rc = sqlite3_step(q)) == SQLITE_ROW) {
         int64_t id = sqlite3_column_int64(q, 0), found = sqlite3_column_int64(q, 1);
         bad = run1(cat, "INSERT OR REPLACE INTO parted(node_id, kind, rel_path) SELECT id, " BD_STR(BD_PARTED_NAME) ", rel_path FROM temp.behind_name WHERE id=?1", id, 0) != 0 ||
-              run1(cat, "CREATE TEMP TABLE behind_place AS SELECT source_id, parent_id, rel_path, name, rel_fold, attrs, last_seen_ms, size FROM nodes WHERE ?1 AND 0", 0, 0) != 0 ||
+              run1(cat, "DELETE FROM temp.behind_place", 0, 0) != 0 ||
               run1(cat, "INSERT INTO temp.behind_place SELECT source_id, parent_id, rel_path, name, rel_fold, attrs, last_seen_ms, size FROM nodes WHERE id=?1", found, 0) != 0 ||
               run1(cat, "DELETE FROM nodes WHERE id=?1", found, 0) != 0 || run1(cat, "DELETE FROM temp.scan_new WHERE node_id=?1", found, 0) != 0 ||
               run1(cat, "UPDATE nodes SET (source_id, parent_id, rel_path, name, rel_fold, attrs, last_seen_ms, unread_size)="
-                        "(SELECT source_id, parent_id, rel_path, name, rel_fold, attrs, last_seen_ms, size FROM temp.behind_place), unread=" BD_STR(BD_UNREAD_OLDER_NO) " WHERE id=?1", id, 0) != 0 ||
-              run1(cat, "DROP TABLE temp.behind_place", 0, 0) != 0;
+                        "(SELECT source_id, parent_id, rel_path, name, rel_fold, attrs, last_seen_ms, size FROM temp.behind_place), unread=" BD_STR(BD_UNREAD_OLDER_NO) " WHERE id=?1", id, 0) != 0;
         stats->files_new--;
         stats->files_missing_here--;
         stats->files_older_here++;
@@ -712,6 +712,16 @@ static bd_status rename_as_last(bd_catalog *cat, int64_t source_id, const char *
     return s;
 }
 
+/* A drive went while it was read: s, said as what was going on. */
+static bd_status drive_went(bd_catalog *cat, bd_status s, int64_t media_id)
+{
+    if (s != BD_ERR_DRIVE_GONE || !media_id) return s;
+    return bd_fail_drive_gone(cat, media_id,
+                              "\"%s\" stopped answering or was unplugged while files were brought up to date. No file was lost, and nothing on"
+                              " the drive was marked missing or damaged; plug it in again and bring the files up to date again",
+                              NULL);
+}
+
 bd_status bd_behind_beside(bd_catalog *cat, int64_t source_id, bd_catch_up_stats *stats, bd_log_fn log, void *log_ctx)
 {
     bd_catch_up_stats local;
@@ -741,13 +751,19 @@ bd_status bd_behind_beside(bd_catalog *cat, int64_t source_id, bd_catch_up_stats
             stats->files_failed++;
             bd_logf(log, log_ctx, "nothing was put beside %s: %s is a link", path, link);
         } else {
-            size_t len = strlen(path) - strlen(bd_rel_basename(path));
-            if (len > 1) path[len - 1] = '\0';
+            /* In its folder; where a file has the place of that here, in the
+             * one above. */
+            size_t top = strlen(root), len;
+            do {
+                len = strlen(path) - strlen(bd_rel_basename(path));
+                if (len > 1) path[len - 1] = '\0';
+            } while (strlen(path) > top && bd_stat(path, &st) == 0 && !st.is_dir);
             bd_restore_opts opts;
             bd_restore_stats rs;
             memset(&opts, 0, sizeof(opts));
             opts.keep_both = 1;
             s = bd_restore_version_ex(cat, version, path, &opts, &rs, log, log_ctx);
+            s = drive_went(cat, s, rs.drive_gone);
             if (s == BD_OK && rs.files_restored + rs.files_already_there > 0) {
                 stats->files_done++;
                 run1(cat, "DELETE FROM parted WHERE node_id=?1 AND kind=" BD_STR(BD_PARTED_CONTENTS), last, 0);
@@ -797,7 +813,10 @@ static bd_status catch_up_root(bd_catalog *cat, int64_t source_id, const char *r
     }
     bd_restore_stats rs;
     memset(&rs, 0, sizeof(rs));
-    if (s == BD_OK && l.n && !bd_cancelled(cat)) s = bd_restore_behind(cat, source_id, root, &rs, log, log_ctx);
+    if (s == BD_OK && l.n && !bd_cancelled(cat)) {
+        s = bd_restore_behind(cat, source_id, root, &rs, log, log_ctx);
+        s = drive_went(cat, s, rs.drive_gone);
+    }
     /* What came of it, whatever stopped it. */
     bd_stat_t st;
     bd_store *store = NULL;

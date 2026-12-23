@@ -5368,8 +5368,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "nothing is written to it until every copy on it was checked",
      N_(L"%ls looks hit by ransomware: other files or contents are where its copies were. Unplug it now. Its copies do not count, and "
         L"nothing is written to it until every copy on it was checked."), 0},
-    {"\"%s\" looks hit by ransomware: at least %n of its %n copies are gone, encrypted or replaced by other files",
-     N_(L"%ls looks hit by ransomware: at least %ls of its %ls copies are gone, encrypted or replaced by other files."), 0},
+    {"\"%s\" looks hit by ransomware: at least %n of its %n copies are gone, cut short, encrypted or replaced by other files. A disk that is failing can look like that too",
+     N_(L"%ls looks hit by ransomware: at least %ls of its %ls copies are gone, cut short, encrypted or replaced by other files. A disk that is failing can look like that too."), 0},
     {"\"%s\" looks hit by ransomware, so the database was not copied to it",
      N_(L"%ls looks hit by ransomware, so the database was not copied to it."), 0},
     {"the drive was not tested: it looks hit by ransomware, so nothing is written to it until every copy on it was checked",
@@ -5481,6 +5481,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"Half-written files that a restore cut short had left there were removed: %ls."), 0},
     {"removed %n half-written file the restore cut short before left there",
      N_(L"Half-written files that a restore cut short had left there were removed: %ls."), 0},
+    {"\"%s\" stopped answering or was unplugged while files were brought up to date. No file was lost, and nothing on the drive was marked "
+     "missing or damaged; plug it in again and bring the files up to date again",
+     N_(L"%ls stopped answering or was unplugged while files were brought up to date. No file was lost, and nothing on the drive was marked "
+        L"missing or damaged. Plug it in again and bring the files up to date again."), 0},
     {"\"%s\" stopped answering or was unplugged during the restore. What was restored is kept, and nothing on "
      "the drive was marked missing or damaged; plug it in again and run the same restore again",
      N_(L"%ls stopped answering or was unplugged during the restore. What was restored is kept, and nothing on "

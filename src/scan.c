@@ -3564,19 +3564,20 @@ static int renamed_left_out(scan_ctx *c, const char *rel, const bd_stat_t *st)
     free(full);
     if (!known) return 0;
     char *line = NULL;
-    int own = 0, from_here = 0, again = 0;
+    int own = 0, again = 0;
     sqlite3_reset(c->was_find);
     sqlite3_bind_text(c->was_find, 1, id, -1, SQLITE_TRANSIENT);
     while (!line && bd_row(c->cat, c->was_find)) {
         if (sqlite3_column_int(c->was_find, 2) != st->is_dir || sqlite3_column_int64(c->was_find, 0) != made ||
             sqlite3_column_int64(c->was_find, 1) != left_out_mtime(st, made))
             continue;
+        /* In another backup root it was put where files are backed up: that
+         * is taken as meant. */
         int64_t src = sqlite3_column_int64(c->was_find, 3);
-        if (src == c->source_id) {
-            /* Where it was: its line was taken off the list since. */
-            if (!pk[0]) bd_text_key(rel, pk);
-            if (strcmp((const char *)sqlite3_column_text(c->was_find, 4), pk) == 0) continue;
-        }
+        if (src != c->source_id) continue;
+        /* Where it was: its line was taken off the list since. */
+        if (!pk[0]) bd_text_key(rel, pk);
+        if (strcmp((const char *)sqlite3_column_text(c->was_find, 4), pk) == 0) continue;
         /* Still there under its old name: this is another name of it. */
         if (still_there(c->cat, src, (const char *)sqlite3_column_text(c->was_find, 7), id, made)) continue;
         own = sqlite3_column_int(c->was_find, 5);
@@ -3584,7 +3585,6 @@ static int renamed_left_out(scan_ctx *c, const char *rel, const bd_stat_t *st)
         const char *l = (const char *)sqlite3_column_text(c->was_find, 6);
         char *list = own ? bd_source_skip_get(c->cat, src) : bd_skip_list_get(c->cat);
         if (list && l && *l && skip_has_line(list, l, strlen(l))) line = bd_strdup(l);
-        from_here = src == c->source_id;
         free(list);
     }
     sqlite3_reset(c->was_find);
@@ -3602,7 +3602,7 @@ static int renamed_left_out(scan_ctx *c, const char *rel, const bd_stat_t *st)
     r->rel = copy;
     r->line = line;
     r->is_dir = st->is_dir;
-    r->own = own && from_here && names_path(line);
+    r->own = own && names_path(line);
     r->again = again;
     r->read = r->own;
     return !r->read;

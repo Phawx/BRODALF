@@ -380,8 +380,12 @@ static void look_inside(looker *k, int want, int64_t max_ms, bd_copy_marks *mark
 
 int bd_looks_replaced(const bd_copies_found *f)
 {
-    /* Shorter ones and zeros are what a pulled drive or a dying one leaves. */
-    int64_t inside = f->wrong - f->zeros;
+    /* Shorter ones and zeros are what a pulled drive leaves, of what was
+     * written last. Most of the copies at once it does not: that is a program
+     * that wipes files, or a disk that falls apart, and nothing is to be
+     * written to either. */
+    int64_t inside = f->wrong - f->zeros, spoilt = f->shorter + f->longer + inside;
+    if (spoilt >= 20 && spoilt * 2 >= f->looked) return 1;
     int64_t n = (f->gone < f->strangers ? f->gone : f->strangers) + f->longer;
     if (inside >= 3 && inside * 10 >= f->read) return 1;
     n += inside;
@@ -512,7 +516,7 @@ static void say_look(const looker *k, const char *label, int hit, bd_log_fn log,
     long long gone = k->f.gone, sized = k->f.longer + k->f.shorter, wrong = k->f.wrong;
     if (hit) {
         bd_logf(log, log_ctx,
-                "\"%s\" looks hit by ransomware: at least %lld of its %lld copies are gone, encrypted or replaced by other files",
+                "\"%s\" looks hit by ransomware: at least %lld of its %lld copies are gone, cut short, encrypted or replaced by other files. A disk that is failing can look like that too",
                 label, gone + sized + wrong, (long long)k->f.looked);
         return;
     }

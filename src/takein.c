@@ -35,7 +35,7 @@
 
 /* ---- jobs ------------------------------------------------------------------ */
 
-typedef struct { int64_t id, uid, ms, to; int changed, known; } job_row; /* to: its number in the end */
+typedef struct { int64_t id, uid, ms, to; int changed, known, added; } job_row; /* to: its number in the end */
 typedef struct { job_row *v; size_t n; } job_list;
 
 typedef struct {
@@ -49,7 +49,7 @@ typedef struct {
 enum {
     Q_T_PAST, Q_T_NODE, Q_M_PAST, Q_M_NODE, Q_FIND_ID, Q_FIND_BIRTH, Q_FIND_AT, Q_FIND_FOLD, Q_MAP_NODE, Q_MAPPED_NODE, Q_T_VERSIONS, Q_M_VERSION, Q_VERSION_NO,
     Q_ADD_VERSION, Q_MAP_VERSION, Q_MAPPED_VERSION, Q_T_COPY, Q_ADD_NODE, Q_PAST_DROP, Q_PAST_ADD, Q_SINCE, Q_ROW, Q_PARTED, Q_PARTED_DROP, Q_OLDER_JOB, Q_ORDER,
-    Q_SEQ, Q_NO, Q_M_ORDER
+    Q_PLACE
 };
 
 static bd_status fails(taking *k) { return bd_fail_db(k->cat, "take in what the other copy of the database knows"); }
@@ -170,7 +170,7 @@ static int jobs_shift(taking *k)
     if (first == k->mine.n) return 0;
     int64_t from = k->mine.v[first].id, far = k->mine.v[k->mine.n - 1].to + k->mine.v[k->mine.n - 1].id + 1000;
     sqlite3_stmt *q;
-    if (bd_exec(cat, "DROP TABLE IF EXISTS temp.job_shift; CREATE TEMP TABLE job_shift(id INTEGER PRIMARY KEY, more INTEGER NOT NULL)") != 0 ||
+    if (bd_exec(cat, "DROP TABLE IF EXISTS temp.job_shift; CREATE TEMP TABLE job_shift(at_job INTEGER PRIMARY KEY, more INTEGER NOT NULL)") != 0 ||
         sqlite3_prepare_v2(cat->db, "INSERT INTO temp.job_shift VALUES(?,?)", -1, &q, NULL) != SQLITE_OK)
         return -1;
     int rc = 0;
@@ -180,7 +180,7 @@ static int jobs_shift(taking *k)
         rc = done(q);
     }
     sqlite3_finalize(q);
-#define SHIFTED(col) "%s+(SELECT s.more FROM temp.job_shift s WHERE s.id<=%s ORDER BY s.id DESC LIMIT 1)"
+#define SHIFTED(col) "%s+(SELECT s.more FROM temp.job_shift s WHERE s.at_job<=%s ORDER BY s.at_job DESC LIMIT 1)"
     char sql[600];
     /* What is unique goes far up first, so that none meets another on the way. */
     for (size_t i = 0; i < sizeof(JOB_COLUMNS) / sizeof(JOB_COLUMNS[0]) && !rc; i++) {
@@ -270,7 +270,10 @@ static int jobs_join(taking *k)
             continue;
         }
         if (b < t->n && (a == m->n || after[b] <= a)) {
-            if (t->v[b].to >= 0) t->v[b].to = ++last;
+            if (t->v[b].to >= 0) {
+                t->v[b].to = ++last;
+                t->v[b].added = 1;
+            }
             b++;
             continue;
         }
@@ -279,8 +282,7 @@ static int jobs_join(taking *k)
     }
     for (size_t i = 0; i < t->n; i++) {
         if (t->v[i].known) t->v[i].to = m->v[after[i] - 1].to;
-        else if (t->v[i].to < 0) t->v[i].to = i && t->v[i - 1].to > 0 ? t->v[i - 1].to : 1;
-        else after[i] = 0; /* new */
+        else if (!t->v[i].added) t->v[i].to = i && t->v[i - 1].to > 0 ? t->v[i - 1].to : 1;
     }
     /* The order of the two differs: never backwards. */
     for (size_t i = 1; i < t->n; i++)
@@ -291,10 +293,9 @@ static int jobs_join(taking *k)
                 sqlite3_prepare_v2(cat->db, "INSERT INTO temp.take_jobs VALUES(?,?,?)", -1, &q, NULL) != SQLITE_OK))
         rc = -1;
     for (size_t i = 0; i < t->n && !rc; i++) {
-        int is_new = !t->v[i].known && !after[i];
         sqlite3_bind_int64(q, 1, t->v[i].id);
         sqlite3_bind_int64(q, 2, t->v[i].to);
-        sqlite3_bind_int(q, 3, is_new);
+        sqlite3_bind_int(q, 3, t->v[i].added);
         rc = done(q);
     }
     sqlite3_finalize(q);
@@ -665,9 +666,18 @@ static int story_ends(taking *k, story *s, const was *now)
 {
     was w = *now;
     w.job = k->job;
-    const was *last = s->n ? &s->v[s->n - 1] : NULL;
+    was *last = s->n ? &s->v[s->n - 1] : NULL;
     if (last && same_contents(last, now) && same_place(last, now)) return 0;
-    return story_add(s, &w) ? 0 : -1;
+    if (!last || last->job != k->job) return story_add(s, &w) ? 0 : -1;
+    /* Once more in this job: as it is in the end. */
+    if (!(w.rel = bd_strdup(now->rel))) return -1;
+    free(last->rel);
+    *last = w;
+    if (s->n > 1 && same_contents(last, last - 1) && same_place(last, last - 1)) {
+        free(last->rel);
+        s->n--;
+    }
+    return 0;
 }
 
 /* ---- which file here is which of theirs ---------------------------------------- */
@@ -1108,11 +1118,39 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
         if (parted_set(k, node, BD_PARTED_CONTENTS, want->mine, NULL) != 0) goto fail;
         k->st->both++;
     }
-    if (how != HOW_BESIDE && there(&here) && !older && t_gone && !m_changed && !behind) {
+    /* Nothing of it is here: then it is as it is there, its name too. */
+    int not_here = how != HOW_BESIDE && ((older && !there(&here)) || (behind && unread == BD_UNREAD_MISSING_NO));
+    if (not_here && t_gone && !m_changed) {
+        snprintf(sql, sizeof(sql), "UPDATE main.nodes SET unread=0, unread_ms=NULL, unread_size=NULL, deleted=1, deleted_ack=1 WHERE id=%lld", (long long)node);
+        if (bd_exec(cat, sql) != 0) goto fail;
+        end.state = BD_PAST_DELETED;
+        k->st->missing -= !behind;
+    } else if (not_here && there(&now) && t_moved && !m_moved && !same_place(&here, &now)) {
+        int64_t parent = node_at(k, now.root, now.rel, 0) ? -1 : folder_for(k, now.root, now.rel, 1, k->job, &bad);
+        int64_t dir = node_at(k, now.root, now.rel, 1);
+        if (bad) goto fail;
+        if (parent >= 0 && !(dir && live(k, dir))) {
+            sqlite3_stmt *q = st(k, Q_PLACE, "UPDATE main.nodes SET source_id=?2, parent_id=NULLIF(?3,0), rel_path=?4, name=?5, rel_fold=?6 WHERE id=?1");
+            char *fold = bd_path_key(now.rel);
+            if (!q) goto fail;
+            sqlite3_bind_int64(q, 1, node);
+            sqlite3_bind_int64(q, 2, now.root);
+            sqlite3_bind_int64(q, 3, parent);
+            sqlite3_bind_text(q, 4, now.rel, -1, SQLITE_STATIC);
+            sqlite3_bind_text(q, 5, bd_rel_basename(now.rel), -1, SQLITE_STATIC);
+            if (fold) sqlite3_bind_text(q, 6, fold, -1, SQLITE_STATIC);
+            bad = done(q) != 0;
+            free(fold);
+            if (bad) goto fail;
+            end.root = now.root;
+            end.rel = now.rel; /* theirs, which outlives it */
+        }
+    }
+    if (how != HOW_BESIDE && there(&here) && !not_here && t_gone && !m_changed) {
         if (parted_set(k, node, BD_PARTED_DELETED, here.version, NULL) != 0) goto fail;
         k->st->deleted++;
     }
-    if (how != HOW_BESIDE && there(&here) && there(&now) && t_moved && !m_moved && !same_place(&here, &now) && now.root == here.root) {
+    if (how != HOW_BESIDE && there(&here) && !not_here && there(&now) && t_moved && !m_moved && !same_place(&here, &now) && now.root == here.root) {
         int64_t file = node_at(k, now.root, now.rel, 0), dir = node_at(k, now.root, now.rel, 1);
         if (!((file && file != node && live(k, file)) || (dir && live(k, dir)))) {
             if (parted_set(k, node, BD_PARTED_NAME, 0, now.rel) != 0) goto fail;

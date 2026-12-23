@@ -1,0 +1,46 @@
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+[  20.4] === STEP wiped
+[  20.5] closed in 0.1
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+[  48.0] press 'Yes, it was wiped: back up to it again' in 'BRODALF'
+shot 001-wipe-0
+[#32770] 'BRODALF'
+   0 Button  'Set it up again'
+   0 Button  'Cancel'
+   UIA: Set this disk up again as Blue (location: shelf Blue)?
+   UIA: Its 289 old copies went with the wipe: they stop counting toward the copies you want, and the next backup copies those files to the disk again. Older versions and deleted files that only it held are gone for good. If the disk was not wiped after all, choose Cancel.
+[  51.2] press 'Set it up again' in 'BRODALF'
+shot 002-wipe-end
+MAIN 'family.brodalf - BRODALF' | buttons: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (none)...', 'Check Blue', 'Change...', 'Add another drive...', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Check what was just written', 'Hide the log', 'Close']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 items'
+    msctls_statusbar32 'Database: family.brodalf'
+[  56.8] DRIVE blue doc after wipe holds 244 of 244 lacks []
+[  57.3] DRIVE blue pics after wipe holds 45 of 45 lacks []
+shot 003-wipe-local
+LIST id 238 rows 2
+   H: ['Drive', 'State', 'Copies on it', 'Space', 'Health', 'Last checked']
+    ['Blue (location: shelf Blue)', 'Up to date', '289 copies · 92 MB', '1.3 GB free of 1.5 GB', 'Not reported', 'Never, Copies not read back yet']
+    ['Red (location: shelf Red)', 'Not plugged in', '289 copies · 92 MB', '1.3 GB free of 1.5 GB', 'Not reported', 'Never, Copies not read back yet']
+[  58.7] === STEP checkall
+shot 004-check-dam
+[#32770] 'BRODALF'
+   0 Button  'Show what went wrong'
+   0 Button  'Back up to Blue now to repair them'
+   0 Button  'Close'
+   UIA: Check finished with 2 problems.
+   UIA: Check done: 289 copies checked, 287 good, 2 damaged, 0 missing. The next backup to this drive writes them again. The newest copy of the database on it reads fine.
+shot 005-rep-0
+[#32770] 'BRODALF'
+   0 Button  'Show what went wrong'
+   0 Button  'Back up to Blue now to repair them'
+   0 Button  'Close'
+   UIA: Check finished with 2 problems.
+   UIA: Check done: 289 copies checked, 287 good, 2 damaged, 0 missing. The next backup to this drive writes them again. The newest copy of the database on it reads fine.
+[  63.1] press 'Back up to Blue now to repair them' in 'BRODALF'
+shot 006-check-rep
+MAIN 'family.brodalf - BRODALF' | buttons: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (none)...', 'Check Blue', 'Change...', 'Add another drive...', 'Set up a drive...', 'Check every copy', 'Back up to it', 'More ▾', 'Check what was just written', 'Hide the log', 'Close']
+    msctls_statusbar32 'Database: family.brodalf'
+[  68.1] DRIVE pics after repair holds 45 of 45 lacks []
+[  68.1] damaged kept ['IMG_0001.damaged.JPG', 'IMG_0002.damaged.JPG']
+[  68.2] closed in 0.1

@@ -3300,7 +3300,12 @@ static void vanish_progress(void *ctx, const bd_progress *p)
     v->cat->progress_last_ms = 0; /* report every file */
     if (v->fired || p->done || strcmp(p->phase, v->phase) != 0 || p->files_done < v->after_files) return;
     v->fired = 1;
-    v->moved = bd_rename_noreplace(v->from, v->to) == 0;
+    /* Windows moves no folder a file is open in: those read ahead are closed
+     * in a moment. */
+    for (int i = 0; i < 200 && !v->moved; i++) {
+        v->moved = bd_rename_noreplace(v->from, v->to) == 0;
+        if (!v->moved) bd_sleep_ms(10);
+    }
 }
 
 static void vanish_now(void *ctx)
@@ -3476,7 +3481,13 @@ static void test_drive_gone(void)
     bd_test_before_settle = vanish_now;
     bd_test_before_settle_ctx = &va;
     memset(&gone_log, 0, sizeof(gone_log));
+#ifdef _WIN32
+    /* Copies written together stay open until they have their names, and
+     * Windows moves no folder a file is open in (a drive can be pulled). */
+    bd_test_one_by_one = 1;
+#endif
     st = bd_backup(cat, drive, 0, &bs, keep_log, &gone_log);
+    bd_test_one_by_one = 0;
     bd_test_before_settle = NULL;
     CHECK(va.moved);
     CHECK(st == BD_ERR_DRIVE_GONE);

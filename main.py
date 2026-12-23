@@ -56,7 +56,7 @@ def damaged_db_window():
             a.p.kill(); a.p.wait()
         except Exception as e: print("page",pg,e)
 def pull_catchup():
-    D=P/"Big"; D.mkdir(); B=G["Blue"]; db=P/"b.brodalf"
+    D=P/"Big"; D.mkdir(); B=G["Blue"]=Drive("Blue",mb=900); db=P/"b.brodalf"
     for i in range(20): (D/f"b{i}.bin").write_bytes(rnd.randbytes(9_000_000))
     q("new",db,D); q("option",db,"reserve_mb","40"); q("scan",db); shutil.copytree(D,P/"bv1")
     for i in range(20): (D/f"b{i}.bin").write_bytes(rnd.randbytes(9_000_000))
@@ -68,7 +68,7 @@ def pull_catchup():
         B.plug(); print(q("need",P/"brec.brodalf")[1][:700])
     cli("catch-up",P/"brec.brodalf"); now=tree(D); print("v2",sum(now.get(k)==v2[k] for k in v2),len(now)); cli("scan",P/"brec.brodalf"); cli("need",P/"brec.brodalf")
 def stick_db_pull():
-    S=G["Stick"]=Drive("Stick",fs="fat32",mb=400); B=G["Green"]; db=S.root+"on.brodalf"; src=P/"many"; src.mkdir()
+    S=G["Stick"]=Drive("Stick",fs="fat32",mb=400); B=G["Green"]=Drive("Green",mb=700); db=S.root+"on.brodalf"; src=P/"many"; src.mkdir()
     for i in range(4000): (src/f"m{i}.bin").write_bytes(rnd.randbytes(3000))
     q("new",db,src); q("option",db,"reserve_mb","40"); q("drive",db,B.root,"Green2","--new")
     for t in (1.0,2.0):
@@ -96,4 +96,24 @@ def secrets():
                 except Exception: pass
         print("found",pat[:4]+"...",hits)
     E_.unplug(); b=E_.vhd.read_bytes(); print("raw disk:",[p[:4] for p in (pw,"UNIQUENAMExyz","UNIQUECONTENTxyz") if p.encode() in b or p.encode("utf-16le") in b])
-for f in (failed_test_catchup,pull_catchup,stick_db_pull,secrets,damaged_db_window): step(f)
+
+def window_kill_and_pull():
+    # the window: pulled database disk in mid backup, then the drive pulled in mid backup, then the program ended in mid backup
+    S=G["Stick"]; B=G["Green"]; db=S.root+"on.brodalf"; src=P/"many"
+    for i in range(4000): (src/f"m{i}.bin").write_bytes(rnd.randbytes(3001))
+    cli("backup",db,"Green2","--scan",quiet=True)
+    for what in ("dbdisk","drive","kill"):
+        for i in range(4000): (src/f"{what}{i}.bin").write_bytes(rnd.randbytes(3002))
+        a=App(db,wait=9); dlg(a); a.shot(f"k-{what}-0")
+        a.button("Back up"); time.sleep(.5); a.keys("{DOWN}{ENTER}"); time.sleep(1.5); a.shot(f"k-{what}-1")
+        if what=="dbdisk": S.unplug()
+        elif what=="drive": B.unplug()
+        else: a.p.kill(); a.p.wait()
+        if what!="kill":
+            time.sleep(9); a.shot(f"k-{what}-2"); dlg(a); print(log_of(a))
+            (S if what=="dbdisk" else B).plug(); time.sleep(8); a.shot(f"k-{what}-3"); dlg(a); print(log_of(a)); a.keys("{ESC}"); a.close()
+        else:
+            a=App(db,wait=9); a.shot("k-kill-2"); dlg(a); print(log_of(a)); a.close()
+        print(cli("status",db,quiet=True)[1][:900])
+    cli("backup",db,"Green2","--scan"); cli("check",db,"Green2"); dst=P/"wr"; q("restore",db,dst); print("restore same", tree(dst)==tree(src))
+for f in (pull_catchup,stick_db_pull,window_kill_and_pull): step(f)

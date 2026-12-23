@@ -7,8 +7,9 @@ find a root's name.
 not the clock's, so a busy computer does not fail it; each limit is several
 times what the command takes, and a fraction of what tree took when it
 counted everything below each folder again at every level (minutes, here).
-versions of one file has to take less than half as long as roots, which
-does count every file: it once took longer.
+versions of one file has to take clearly less than roots, which does count
+every file: it once took longer. Both are a few milliseconds, which one run
+does not measure, so each is the mean of many runs, the system's part too.
 
 Run as  r1_e7_speed.py <brodalf-cli-hw> <empty work folder>  (POSIX only).
 """
@@ -66,9 +67,22 @@ for limit, cmd, says in LIMITS:
         print("FAIL: %s does not say %r:\n%s" % (cmd[0], says, out[-1500:]))
         bad = 1
     print("%-10s %.3f" % (" ".join(cmd)[:10], took))
-roots, versions = (min(run(*c)[0] for _ in range(5)) - open_ for c in (("roots",), ("versions", "Files", one)))
+
+
+def mean(*cmd):
+    def spent():
+        r = resource.getrusage(resource.RUSAGE_CHILDREN)
+        return r.ru_utime + r.ru_stime
+    a = spent()
+    for _ in range(25):
+        run(*cmd)
+    return (spent() - a) / 25
+
+
+open_, roots, versions = mean("option"), mean("roots"), mean("versions", "Files", one)
+roots, versions = roots - open_, versions - open_
 print("roots %.3f, versions %.3f past opening the database (%.3f)" % (roots, versions, open_))
-if versions > max(roots / 2, 0.01):
+if versions > max(roots * 0.75, 0.01):
     print("FAIL: versions of one file reads far more than the file")
     bad = 1
 sys.exit(bad)

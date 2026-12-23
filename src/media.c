@@ -3317,8 +3317,9 @@ static int some_copy_gone(bd_catalog *cat, int64_t media_id, const char *dir)
         sqlite3_finalize(q);
     }
     if (hi < lo || sqlite3_prepare_v2(cat->db,
-                                      "SELECT path_on_media, stored_size FROM (SELECT * FROM copies WHERE id>=?2 ORDER BY id LIMIT 1000)"
-                                      " WHERE media_id=?1 AND state='ok' LIMIT 1",
+                                      /* The first of its own in the next 1,000, by the number alone. */
+                                      "SELECT path_on_media, stored_size FROM copies WHERE id>=?2 AND id<?2+1000"
+                                      " AND +media_id=?1 AND +state='ok' ORDER BY id LIMIT 1",
                                       -1, &q, NULL) != SQLITE_OK)
         return 0;
     for (int i = looked; i < LOOK_COPIES && !gone; i++) {

@@ -2,9 +2,10 @@
  * database of many files and many drives, made in SQL. They must not take
  * files times drives: with twelve drives plugged in they may take little
  * more than with one. Usage: r2_g3_figures [files] [drives]; prints what
- * each step took. With a folder and a state (0 to 3) after them it makes
+ * each step took of the processor's time. With a folder and a state (0 to 3) after them it makes
  * only that database there, and leaves it. */
 #include "brodalf.h"
+#include "cpu_ms.h"
 #include "internal.h"
 #include "test_tree.h"
 
@@ -67,11 +68,11 @@ static int say = 1;
 
 static void timed(const char *what)
 {
-    int64_t ms = bd_now_ms() - t0;
+    int64_t ms = cpu_ms() - t0;
     if (say) printf("  %-40s %8lld ms\n", what, (long long)ms);
     fflush(stdout);
     all_ms += ms;
-    t0 = bd_now_ms();
+    t0 = cpu_ms();
 }
 
 static void run(bd_catalog *cat, const char *sql)
@@ -94,7 +95,7 @@ static int64_t figures(bd_catalog *cat, const int64_t *drives, int n)
 {
     int64_t count = 0;
     all_ms = 0;
-    t0 = bd_now_ms();
+    t0 = cpu_ms();
     REQUIRE_OK(bd_list_media(cat, count_media, &count), cat);
     timed("the drives, with their totals");
     CHECK(count == n);

@@ -400,11 +400,6 @@ msgstr ""
 
 #, c-format
 msgid ""
-"The database at %ls cannot be saved: another program has the file open. Close that program, or wait until it is done, then try again."
-msgstr ""
-
-#, c-format
-msgid ""
 "The database %ls is on %ls, which is not there now. Plug in the disk (or connect the share) it is on, then try again."
 msgstr ""
 

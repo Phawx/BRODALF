@@ -183,8 +183,6 @@ static bd_status catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_cat
 {
     memset(out, 0, sizeof(*out));
     out->revision = -1;
-    out->open_revision = bd_catalog_revision(cat);
-    out->open_saved_ms = bd_catalog_saved_ms(cat);
     char *root = bd_connected_root(cat, media_id);
     if (!root) return bd_fail(cat, BD_ERR_NOT_FOUND, "that drive is not connected");
     free(root);

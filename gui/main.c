@@ -4743,8 +4743,6 @@ enum { CL_ROOTS_MISSING = 1, CL_CONFLICTS, CL_SAVED_SO_FAR, CL_COMPRESSED, CL_UN
 #endif
 static const struct { const char *pat; const wchar_t *say; int plural; } g_core_lines[] = {
     /* The engine says "catalog"; the window says "database" (UX review 9). */
-    {"cannot save the database at %p: another program has the file open. Close that program, or wait until it is done, then try again",
-     N_(L"The database at %ls cannot be saved: another program has the file open. Close that program, or wait until it is done, then try again."), 0},
     {"the database %p is on %p, which is not there now: plug in the disk (or connect the share) it is on, then try again",
      N_(L"The database %ls is on %ls, which is not there now. Plug in the disk (or connect the share) it is on, then try again."), 0},
     {"cannot save the database at %p: it needs about %s free there, and only %s is: the disk is full",

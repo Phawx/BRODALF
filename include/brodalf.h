@@ -94,8 +94,6 @@ bd_status bd_catalog_keep_in_memory(bd_catalog *cat);
  * was changed before is on it: bd_catalog_reopen. A job stops there by itself,
  * and what it says of its files or drives after that means nothing. */
 int bd_catalog_lost(bd_catalog *cat);
-/* The same, when a read or a write met it already: asks nothing of the disk. */
-int bd_catalog_went_away(const bd_catalog *cat);
 /* The file <database>-wal that lay beside the database when it was opened was
  * another database's (a recovered database was given the name of an old one,
  * say): it was kept as <database> with this at its end ("-wal-unused-1").
@@ -1811,7 +1809,7 @@ typedef struct {
     bd_parted_kind kind;
     const char *other_name;  /* RENAMED: its name there, in the same root; "" else */
     /* BOTH: the version from there (bd_restore_version), and the one here. */
-    int64_t version_id, mtime_ns, size, mtime_here_ns;
+    int64_t version_id, mtime_ns, size;
     int version_no, version_here;
     int ready;
     const char *drives;
@@ -2000,8 +1998,6 @@ typedef struct {
                              open one: another copy of this database was used apart from this one (one recovered
                              from an older drive, say) and backed up to this drive. 0 once the open database put a
                              copy of its own there after it */
-    int64_t open_revision;  /* the open database's revision, and when it was saved (0 if not known) */
-    int64_t open_saved_ms;
 } bd_drive_catalog;
 bd_status bd_media_catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_catalog *out);
 /* What the copy of the database at path knows that the open one does not:

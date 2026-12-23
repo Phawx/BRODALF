@@ -13,6 +13,7 @@
  * files are not in the system's memory at the first scan; BENCH_WAIT=ms:
  * before each scan, for the system to write out what was changed before. */
 #include "brodalf.h"
+#include "cpu_ms.h"
 #include "internal.h"
 #include "prof.h"
 
@@ -21,8 +22,6 @@
 #include <string.h>
 
 #ifdef _WIN32
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
 #include <psapi.h>
 #pragma comment(lib, "psapi.lib")
 static double peak_mb(void)
@@ -31,20 +30,8 @@ static double peak_mb(void)
     m.cb = sizeof(m);
     return GetProcessMemoryInfo(GetCurrentProcess(), &m, sizeof(m)) ? (double)m.PeakWorkingSetSize / 1048576.0 : 0;
 }
-static int64_t cpu_ms(void)
-{
-    FILETIME a, b, k, u;
-    if (!GetProcessTimes(GetCurrentProcess(), &a, &b, &k, &u)) return 0;
-    return (int64_t)((((uint64_t)k.dwHighDateTime << 32 | k.dwLowDateTime) + ((uint64_t)u.dwHighDateTime << 32 | u.dwLowDateTime)) / 10000);
-}
 #else
 #include <sys/resource.h>
-static int64_t cpu_ms(void)
-{
-    struct rusage u;
-    if (getrusage(RUSAGE_SELF, &u) != 0) return 0;
-    return (int64_t)(u.ru_utime.tv_sec + u.ru_stime.tv_sec) * 1000 + (u.ru_utime.tv_usec + u.ru_stime.tv_usec) / 1000;
-}
 static double peak_mb(void)
 {
     struct rusage u;

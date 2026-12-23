@@ -337,7 +337,7 @@ bd_status bd_list_parted(bd_catalog *cat, int64_t source_id, bd_parted_fn fn, vo
     int64_t reads = cat->reads_failed;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db, "SELECT n.id, n.source_id, s.name, n.rel_path, n.deleted, d.kind, COALESCE(d.rel_path,''), COALESCE(d.version_id,0), COALESCE(v.version_no,0),"
-                                    " COALESCE(v.mtime_ns,0), COALESCE(v.size,0), " PARTED_READY ", COALESCE((SELECT version_no FROM versions WHERE id=n.current_version_id),0), n.mtime_ns,"
+                                    " COALESCE(v.mtime_ns,0), COALESCE(v.size,0), " PARTED_READY ", COALESCE((SELECT version_no FROM versions WHERE id=n.current_version_id),0),"
                                     " (SELECT group_concat(label, ', ') FROM (SELECT DISTINCT m.label AS label FROM copies c JOIN media m ON m.id=c.media_id"
                                     "  WHERE c.version_id=d.version_id AND c.state='ok' AND " BD_SQL_USABLE("c") " ORDER BY m.label))"
                                     PARTED_FROM " ORDER BY d.kind, s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE, d.version_id", -1, &q, NULL) != SQLITE_OK)
@@ -359,8 +359,7 @@ bd_status bd_list_parted(bd_catalog *cat, int64_t source_id, bd_parted_fn fn, vo
         f.size = sqlite3_column_int64(q, 10);
         f.ready = sqlite3_column_int(q, 11);
         f.version_here = sqlite3_column_int(q, 12);
-        f.mtime_here_ns = sqlite3_column_int64(q, 13);
-        f.drives = sqlite3_column_type(q, 14) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 14);
+        f.drives = sqlite3_column_type(q, 13) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 13);
         if (fn(ctx, &f) != 0) break;
     }
     sqlite3_finalize(q);

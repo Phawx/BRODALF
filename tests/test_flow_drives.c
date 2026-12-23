@@ -176,7 +176,7 @@ static void test_two_copies_same_revision(void)
     bd_drive_catalog dc;
     REQUIRE_OK(bd_media_catalog_compare(old, a, &dc), old);
     CHECK(dc.newer == 1 && dc.revision == newest);
-    CHECK(dc.open_revision < newest && dc.open_saved_ms > 0 && dc.written_ms > 0);
+    CHECK(bd_catalog_revision(old) < newest && dc.written_ms > 0);
     CHECK(dc.path && strstr(dc.path, "catalog-r") != NULL);
     free(dc.path);
 

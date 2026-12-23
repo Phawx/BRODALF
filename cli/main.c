@@ -3135,7 +3135,7 @@ static int g_taking_in; /* the take-in command, which is what the next note tell
  * was used on another PC, or the open one is an older copy (recovered from a
  * drive that missed the last backups). Said only, and once a command for
  * each drive. */
-static void note_drive_database(bd_catalog *cat, int64_t id, const char *target)
+static void note_drive_database(bd_catalog *cat, int64_t id)
 {
     static int64_t told[64];
     static int n_told;
@@ -3147,7 +3147,6 @@ static void note_drive_database(bd_catalog *cat, int64_t id, const char *target)
     if (bd_media_catalog_compare(cat, id, &dc) != BD_OK) return;
     char written[32];
     format_day(dc.written_ms, written, sizeof(written));
-    (void)target;
     if (dc.path && (dc.other_copy || dc.newer)) {
         bd_copy_lacks la;
         memset(&la, 0, sizeof(la));
@@ -3612,7 +3611,7 @@ static int drive_without_id(bd_catalog *cat, const bd_media_info *m)
 static void connected_target(bd_catalog *cat, int64_t id, const char *root)
 {
     g_target_locked = g_target_damaged = g_target_kind = 0;
-    note_drive_database(cat, id, root);
+    note_drive_database(cat, id);
     note_drive_suspect(cat, id);
     tell_drive_needs_check(cat, id, root);
     tell_drive_does_not_count(cat, id);
@@ -3713,7 +3712,7 @@ by_folder:;
         return BD_ERR_NOT_FOUND;
     }
     if (s == BD_ERR_NOT_FOUND && !g_target_locked && !g_target_damaged) target_classify(cat, target);
-    if (s == BD_OK) note_drive_database(cat, *id, target);
+    if (s == BD_OK) note_drive_database(cat, *id);
     if (s == BD_OK) note_drive_suspect(cat, *id);
     if (s == BD_OK) tell_drive_needs_check(cat, *id, target);
     if (s == BD_OK) tell_drive_does_not_count(cat, *id);

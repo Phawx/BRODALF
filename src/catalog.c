@@ -1370,8 +1370,6 @@ int bd_catalog_lost(bd_catalog *cat)
     return cat && cat->pf && (bd_db_away(cat) || bd_disk_gone(cat->path, NULL, 0) || !bd_pf_there(cat->pf)) && bd_fail_away(cat);
 }
 
-int bd_catalog_went_away(const bd_catalog *cat) { return bd_db_away(cat); }
-
 int bd_catalog_damaged(bd_catalog *cat)
 {
     return cat && cat->pf && bd_pf_damage(cat->pf, NULL) && bd_db_trouble(cat, "BRODALF cannot go on");

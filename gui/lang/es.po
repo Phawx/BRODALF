@@ -447,12 +447,6 @@ msgstr ""
 
 #, c-format
 msgid ""
-"The database at %ls cannot be saved: another program has the file open. Close that program, or wait until it is done, then try again."
-msgstr ""
-"No se puede guardar la base de datos %ls: otro programa tiene el archivo abierto. Cierra ese programa o espera a que termine y vuelve a intentarlo."
-
-#, c-format
-msgid ""
 "The database %ls is on %ls, which is not there now. Plug in the disk (or connect the share) it is on, then try again."
 msgstr ""
 "La base de datos %ls está en %ls, que ahora no está disponible. Conecta el disco (o el recurso compartido) en el que está y vuelve a intentarlo."

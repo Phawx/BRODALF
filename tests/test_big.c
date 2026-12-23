@@ -10,17 +10,13 @@
  * is shown only: how busy the computer and its disk are says nothing about
  * a query. */
 #include "brodalf.h"
+#include "cpu_ms.h"
 #include "internal.h"
 #include "test_tree.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#ifdef _WIN32
-#include <windows.h>
-#else
-#include <sys/resource.h>
-#endif
 
 static int failures = 0;
 
@@ -69,20 +65,6 @@ static int no_disk_known(const char *root, bd_drive_hw *hw)
     (void)root;
     memset(hw, 0, sizeof(*hw));
     return -1;
-}
-
-/* The processor time this process took, all its threads, in ms. */
-static int64_t cpu_ms(void)
-{
-#ifdef _WIN32
-    FILETIME a, b, k, u;
-    if (!GetProcessTimes(GetCurrentProcess(), &a, &b, &k, &u)) return 0;
-    return (int64_t)((((uint64_t)k.dwHighDateTime << 32 | k.dwLowDateTime) + ((uint64_t)u.dwHighDateTime << 32 | u.dwLowDateTime)) / 10000);
-#else
-    struct rusage r;
-    getrusage(RUSAGE_SELF, &r);
-    return (int64_t)(r.ru_utime.tv_sec + r.ru_stime.tv_sec) * 1000 + (r.ru_utime.tv_usec + r.ru_stime.tv_usec) / 1000;
-#endif
 }
 
 static int64_t t0, cpu0;

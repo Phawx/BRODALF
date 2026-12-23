@@ -11,6 +11,7 @@ older    the newest contents were never backed up, the older ones are away
 parent   every root at once, into the folder that they are all in
 keep     the person says that they are gone: catch-up --keep
 done     nothing is left over: a file deleted after a whole restore is deleted
+pass     the passphrase was missing
 other    a restore into another folder notes nothing
 catch    catch-up brings them as well
 
@@ -268,6 +269,24 @@ same(want)
 missing(0)
 os.remove(p("pc", "Docs", "new.txt"))
 scan(deleted=1)
+
+# ---- pass
+begin("pass")
+BASE["BRODALF_NEW_PASSPHRASE"] = BASE["BRODALF_PASSPHRASE"] = "a long pass phrase"
+run("passphrase", "f.brodalf", code=0)
+run("encrypt-folder", "f.brodalf", "Docs", "deep", code=0)
+put(p("pc", "Docs", "deep", "s.txt"), b"secret" * 9)
+want = files(p("pc"))
+run("backup", "f.brodalf", "--plugged", "--scan", code=0)
+del BASE["BRODALF_NEW_PASSPHRASE"], BASE["BRODALF_PASSPHRASE"]
+lose("Docs")
+run("restore", "f.brodalf", "pc/Docs", "--root", "Docs", has=["17 restored"])
+scan(missing=1)
+BASE["BRODALF_PASSPHRASE"] = "a long pass phrase"
+run("restore", "f.brodalf", "pc/Docs", "--root", "Docs", code=0, has=["1 restored"])
+same(want)
+scan()
+del BASE["BRODALF_PASSPHRASE"]
 
 # ---- done
 want = begin("done")

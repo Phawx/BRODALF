@@ -17510,8 +17510,13 @@ static int plan_text_cb(void *ctx, const bd_restore_step *st)
     wchar_t name[600], size[64];
     drive_name(st->label, st->location, name, 600);
     format_bytes(st->bytes, size, 64);
-    wadd(&p->t, TN(st->files, L"    %d. %ls: %lld file (%ls)%ls\n", L"    %d. %ls: %lld files (%ls)%ls\n"), ++p->n, name,
-         (long long)st->files, size, st->connected ? T(L", plugged in") : L"");
+    /* Why it is read after the others (bd_restore_step.rank). */
+    const wchar_t *doubt = !st->rank ? L"" : st->rank == 1 ? T(L", its copies do not count")
+                           : st->test_failed ? T(L", failed the drive test: only for what no other drive has")
+                           : st->uncounted == 2 ? T(L", its disk is failing: only for what no other drive has")
+                                                : T(L", marked broken: only for what no other drive has");
+    wadd(&p->t, TN(st->files, L"    %d. %ls: %lld file (%ls)%ls%ls\n", L"    %d. %ls: %lld files (%ls)%ls%ls\n"), ++p->n, name,
+         (long long)st->files, size, st->connected ? T(L", plugged in") : L"", doubt);
     if (st->connected) p->now_files += st->files;
     if (!st->connected) p->any_offline = 1;
     else if (st->files > 0 && media_encryption(st->media_id).encrypted) p->enc_files += st->files;

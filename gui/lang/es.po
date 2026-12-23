@@ -8741,11 +8741,26 @@ msgid ""
 msgstr ""
 "Conecta otra unidad de copia de seguridad (o configura una nueva con \"Hacer copia de seguridad... > Otra unidad o carpeta\") y haz la copia de seguridad en ella. Cada unidad recibe lo que le falte."
 
+msgid ", its copies do not count"
+msgstr ", sus copias no cuentan"
+
+msgid ", failed the drive test: only for what no other drive has"
+msgstr ""
+", no superó la prueba de unidad: solo para lo que no tiene ninguna otra unidad"
+
+msgid ", its disk is failing: only for what no other drive has"
+msgstr ""
+", su disco está a punto de fallar: solo para lo que no tiene ninguna otra unidad"
+
+msgid ", marked broken: only for what no other drive has"
+msgstr ""
+", marcada como averiada: solo para lo que no tiene ninguna otra unidad"
+
 #, c-format
-msgid "    %d. %ls: %lld file (%ls)%ls\n"
-msgid_plural "    %d. %ls: %lld files (%ls)%ls\n"
-msgstr[0] "    %d. %ls: %lld archivo (%ls)%ls\n"
-msgstr[1] "    %d. %ls: %lld archivos (%ls)%ls\n"
+msgid "    %d. %ls: %lld file (%ls)%ls%ls\n"
+msgid_plural "    %d. %ls: %lld files (%ls)%ls%ls\n"
+msgstr[0] "    %d. %ls: %lld archivo (%ls)%ls%ls\n"
+msgstr[1] "    %d. %ls: %lld archivos (%ls)%ls%ls\n"
 
 msgid ", plugged in"
 msgstr ", conectada"
@@ -11331,6 +11346,12 @@ msgstr[0] ""
 msgstr[1] ""
 "Para restaurar %lld archivos eliminados hacen falta estas unidades:\n"
 "\n"
+
+#, c-format
+msgid "    %d. %ls: %lld file (%ls)%ls\n"
+msgid_plural "    %d. %ls: %lld files (%ls)%ls\n"
+msgstr[0] "    %d. %ls: %lld archivo (%ls)%ls\n"
+msgstr[1] "    %d. %ls: %lld archivos (%ls)%ls\n"
 
 msgid ""
 "\n"
@@ -16599,14 +16620,3 @@ msgstr "Ocultar también los nombres de los archivos y carpetas de allí"
 
 msgid "Add it"
 msgstr "Añadir"
-
-msgid ""
-"Backed up, but the drive is not plugged in. An older version is on a plugged-in drive."
-msgstr ""
-"Tiene copia de seguridad, pero la unidad no está conectada. Hay una versión anterior en una unidad conectada."
-
-#, c-format
-msgid "%ls of %ls file has a copy of its newest version"
-msgid_plural "%ls of %ls files have a copy of their newest version"
-msgstr[0] "%ls de %ls archivo tiene copia de su versión más reciente"
-msgstr[1] "%ls de %ls archivos tienen copia de su versión más reciente"

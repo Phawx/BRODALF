@@ -7666,9 +7666,21 @@ msgid ""
 "Plug in another backup drive (or set up a new one with Back up... > Another drive or folder) and back up to it. Each drive gets whatever it is missing."
 msgstr ""
 
+msgid ", its copies do not count"
+msgstr ""
+
+msgid ", failed the drive test: only for what no other drive has"
+msgstr ""
+
+msgid ", its disk is failing: only for what no other drive has"
+msgstr ""
+
+msgid ", marked broken: only for what no other drive has"
+msgstr ""
+
 #, c-format
-msgid "    %d. %ls: %lld file (%ls)%ls\n"
-msgid_plural "    %d. %ls: %lld files (%ls)%ls\n"
+msgid "    %d. %ls: %lld file (%ls)%ls%ls\n"
+msgid_plural "    %d. %ls: %lld files (%ls)%ls%ls\n"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -9761,6 +9773,12 @@ msgid ""
 msgid_plural ""
 "Restoring %lld deleted files needs these drives:\n"
 "\n"
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid "    %d. %ls: %lld file (%ls)%ls\n"
+msgid_plural "    %d. %ls: %lld files (%ls)%ls\n"
 msgstr[0] ""
 msgstr[1] ""
 

@@ -8780,11 +8780,25 @@ msgid ""
 msgstr ""
 "Schließen Sie ein anderes Sicherungslaufwerk an (oder richten Sie mit „Sichern... > Anderes Laufwerk oder Ordner“ ein neues ein) und sichern Sie darauf. Jedes Laufwerk bekommt, was ihm fehlt."
 
+msgid ", its copies do not count"
+msgstr ", seine Kopien zählen nicht"
+
+msgid ", failed the drive test: only for what no other drive has"
+msgstr ""
+", Laufwerkstest nicht bestanden: nur für das, was kein anderes Laufwerk hat"
+
+msgid ", its disk is failing: only for what no other drive has"
+msgstr ""
+", seiner Festplatte droht der Ausfall: nur für das, was kein anderes Laufwerk hat"
+
+msgid ", marked broken: only for what no other drive has"
+msgstr ", als defekt gemeldet: nur für das, was kein anderes Laufwerk hat"
+
 #, c-format
-msgid "    %d. %ls: %lld file (%ls)%ls\n"
-msgid_plural "    %d. %ls: %lld files (%ls)%ls\n"
-msgstr[0] "    %d. %ls: %lld Datei (%ls)%ls\n"
-msgstr[1] "    %d. %ls: %lld Dateien (%ls)%ls\n"
+msgid "    %d. %ls: %lld file (%ls)%ls%ls\n"
+msgid_plural "    %d. %ls: %lld files (%ls)%ls%ls\n"
+msgstr[0] "    %d. %ls: %lld Datei (%ls)%ls%ls\n"
+msgstr[1] "    %d. %ls: %lld Dateien (%ls)%ls%ls\n"
 
 msgid ", plugged in"
 msgstr ", angeschlossen"
@@ -11371,6 +11385,12 @@ msgstr[0] ""
 msgstr[1] ""
 "Zum Wiederherstellen von %lld gelöschten Dateien werden diese Laufwerke benötigt:\n"
 "\n"
+
+#, c-format
+msgid "    %d. %ls: %lld file (%ls)%ls\n"
+msgid_plural "    %d. %ls: %lld files (%ls)%ls\n"
+msgstr[0] "    %d. %ls: %lld Datei (%ls)%ls\n"
+msgstr[1] "    %d. %ls: %lld Dateien (%ls)%ls\n"
 
 msgid ""
 "\n"
@@ -16638,14 +16658,3 @@ msgstr "Auch die Namen der Dateien und Ordner dort verbergen"
 
 msgid "Add it"
 msgstr "Hinzufügen"
-
-msgid ""
-"Backed up, but the drive is not plugged in. An older version is on a plugged-in drive."
-msgstr ""
-"Gesichert, aber das Laufwerk ist nicht angeschlossen. Auf einem angeschlossenen Laufwerk liegt eine ältere Version."
-
-#, c-format
-msgid "%ls of %ls file has a copy of its newest version"
-msgid_plural "%ls of %ls files have a copy of their newest version"
-msgstr[0] "%ls von %ls Datei hat eine Kopie ihrer neuesten Version"
-msgstr[1] "%ls von %ls Dateien haben eine Kopie ihrer neuesten Version"

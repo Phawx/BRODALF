@@ -1,4 +1,6 @@
 from g import *
+import lab
+lab.VH=Path("D:/lab-vhd");lab.VH.mkdir(exist_ok=True)
 rb=random.Random(5);pool=rb.randbytes(1<<22)
 S="C:\\Src\\Home";DB="C:\\Src\\big.brodalf"
 def mk(i,d):

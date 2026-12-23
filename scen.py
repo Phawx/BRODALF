@@ -46,3 +46,6 @@ def first(user):
     setapp(App(None)); maxi(); time.sleep(1); 
     press("Recover the database") if en() else cur().menu("File->Recover the database from a backup drive...")
     time.sleep(1.5)
+    drive_dialogs(["Recover it","Restore it from my backup","Back it up from here"],nd,"family.brodalf",user+"-red")
+    shot(user+"-redstate"); body(); head(); B.plug(); quiet_until(30); time.sleep(1)
+

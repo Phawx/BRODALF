@@ -976,7 +976,7 @@ bd_status bd_catalog_save(bd_catalog *cat)
 const char *bd_save_failed_words(bd_status s)
 {
     (void)s;
-    return "the database could not be written";
+    return "the catalog could not be saved";
 }
 
 /* The folder path is in, with the separator; "." for none. malloc'd. */
@@ -1300,7 +1300,12 @@ bd_status bd_catalog_open_read(const char *path, const char *secret, int recover
 int bd_catalog_lost(bd_catalog *cat)
 {
     char top[1024];
-    return cat && cat->db && !cat->reading && bd_disk_gone(cat->path, top, sizeof(top));
+    return cat && cat->pf && !cat->reading && (bd_disk_gone(cat->path, top, sizeof(top)) || !bd_pf_there(cat->pf));
+}
+
+int bd_catalog_damaged(bd_catalog *cat)
+{
+    return cat && cat->pf && bd_pf_damage(cat->pf, NULL) && bd_db_trouble(cat, "BRODALF cannot go on");
 }
 
 bd_status bd_catalog_recovered(const char *path, const uint8_t *key)
@@ -1327,21 +1332,26 @@ bd_status bd_catalog_recovered(const char *path, const uint8_t *key)
 bd_status bd_catalog_reopen(bd_catalog *cat)
 {
     if (!cat || !cat->path) return BD_ERR_INVALID;
-    if (cat->pf) {
-        cat->numbered = cat->changes; /* nothing is written to what is gone */
-        close_db(cat);
-        if (cat->lock) bd_catalog_lock_release(cat->lock, cat->lock_path);
-        cat->lock = NULL;
-    }
-    cat->damaged = cat->fail_errno = 0;
+    /* Looked at first: while its disk is away the catalog stays as it is. */
     bd_stat_t st;
     if (bd_stat(cat->path, &st) != 0) {
         if (say_disk_gone(cat)) return BD_ERR_IO;
         return bd_fail(cat, BD_ERR_NOT_FOUND, "cannot open %s", cat->path);
     }
+    if (cat->pf) {
+        cat->numbered = cat->changes; /* nothing is written to what was gone */
+        close_db(cat);
+        if (cat->lock) bd_catalog_lock_release(cat->lock, cat->lock_path);
+        cat->lock = NULL;
+    }
+    cat->damaged = cat->fail_errno = 0;
+    char was[sizeof(cat->uuid)];
+    snprintf(was, sizeof(was), "%s", cat->uuid);
     bd_status s = take_lock(cat, 0);
     if (s == BD_OK) {
         s = open_pf(cat);
+        if (s == BD_OK && strcmp(was, cat->uuid) != 0)
+            s = bd_fail(cat, BD_ERR_NOT_FOUND, "%s is another database now than the one that was open", cat->path);
         if (s != BD_OK && cat->pf) close_db(cat);
         if (s != BD_OK) {
             bd_catalog_lock_release(cat->lock, cat->lock_path);

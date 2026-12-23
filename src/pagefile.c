@@ -2128,6 +2128,16 @@ int bd_pf_lazy(bd_pf *pf, int on)
     return was;
 }
 
+int bd_pf_there(bd_pf *pf)
+{
+    uint8_t b[16];
+    if (pf->dead) return 0;
+    sqlite3_mutex_enter(pf->m);
+    int rc = pf->f->pMethods->xRead(pf->f, b, sizeof(b), 0);
+    sqlite3_mutex_leave(pf->m);
+    return rc == SQLITE_OK;
+}
+
 int bd_pf_flush(bd_pf *pf, bd_pf_report *rep)
 {
     if (rep) memset(rep, 0, sizeof(*rep));

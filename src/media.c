@@ -1277,7 +1277,7 @@ bd_status bd_media_mark_lost(bd_catalog *cat, int64_t media_id, const char *why)
 bd_status bd_media_found(bd_catalog *cat, int64_t media_id)
 {
     sqlite3_stmt *u;
-    if (sqlite3_prepare_v2(cat->db, "UPDATE media SET retired_ms=NULL, lost_why=NULL, replaced_by=NULL WHERE id=?", -1, &u, NULL) != SQLITE_OK)
+    if (sqlite3_prepare_v2(cat->db, "UPDATE media SET retired_ms=NULL, lost_why=NULL WHERE id=?", -1, &u, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "mark the drive");
     sqlite3_bind_int64(u, 1, media_id);
     int rc = sqlite3_step(u);

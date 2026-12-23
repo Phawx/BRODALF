@@ -105,6 +105,8 @@ int bd_pf_verify(bd_pf *pf, int (*tick)(void *ctx, int64_t done, int64_t total),
  * where nobody looked. */
 int bd_pf_lazy(bd_pf *pf, int on);
 int bd_pf_flush(bd_pf *pf, bd_pf_report *rep);
+/* 0 when the file cannot be read any more: its disk went away. */
+int bd_pf_there(bd_pf *pf);
 /* The log into the file now (after a big job, before a copy is made). */
 int bd_pf_fold(bd_pf *pf, bd_pf_report *rep);
 

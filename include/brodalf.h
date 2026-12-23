@@ -35,9 +35,6 @@ typedef enum {
                           swapped for another, or it was formatted or emptied: the job
                           stopped, what it finished is kept, and nothing on that drive was
                           marked missing or damaged (bd_media_look says which it was) */
-    BD_ERR_NOT_CONFIRMED /* a save reached its place (the file there now holds it, and
-                            opens with it) but the disk did not confirm it lasts: nothing
-                            is to be taken back; saving again tries to make it last */
 } bd_status;
 
 /* What there is of a drive that was plugged in. */
@@ -92,9 +89,13 @@ bd_status bd_catalog_open_read(const char *path, const char *secret, int recover
  * disk is full). */
 bd_status bd_catalog_keep_in_memory(bd_catalog *cat);
 
-/* 1 when the disk or share the open catalog is on is not there now. What was
- * changed before is on it. */
+/* 1 when the open catalog's file cannot be reached any more: its disk or
+ * share is not there, or went and came back. What was changed before is on
+ * it: bd_catalog_reopen. */
 int bd_catalog_lost(bd_catalog *cat);
+/* 1 when damage was met in the open catalog's file (bd_catalog_error says
+ * which): it is to be closed and recovered from a copy on a drive. */
+int bd_catalog_damaged(bd_catalog *cat);
 /* Open the same file again, once its disk is back: with the key it was open
  * with. The drives are to be connected again (bd_media_connect). BD_ERR_IO
  * while it is not there: try again, or close the catalog. Not while a job

@@ -513,7 +513,9 @@ static void new_line(bd_dbheader *h, const uint8_t line_id[16])
     uint32_t n = h->n_ancestors < BD_DBH_ANCESTORS ? h->n_ancestors : BD_DBH_ANCESTORS - 1;
     memmove(h->ancestor + 1, h->ancestor, n * sizeof(h->ancestor[0]));
     memcpy(h->ancestor[0].line, h->line_id, 16);
+    h->ancestor[0].sure = h->number - 1; /* the save it began from, and all before it */
     h->ancestor[0].last = h->number;
+    memcpy(h->ancestor[0].save, h->save_id, 16);
     h->n_ancestors = n + 1;
     h->ancestors_total++;
     memcpy(h->line_id, line_id, 16);
@@ -545,7 +547,7 @@ static void test_header(void)
         new_line(&h, l);
         h.number++;
     }
-    CHECK(h.n_ancestors == 64 && h.ancestors_total == 70 && h.ancestor[0].line[0] == 0x40 + 68 && h.ancestor[0].last == 76, "%u %u", h.n_ancestors, h.ancestors_total);
+    CHECK(h.n_ancestors == BD_DBH_ANCESTORS && h.ancestors_total == 70 && h.ancestor[0].line[0] == 0x40 + 68 && h.ancestor[0].last == 76, "%u %u", h.n_ancestors, h.ancestors_total);
     h.seq = 5;
     h.root[63][15] = 2;
     bd_dbh_encode(&h, g_key, b);
@@ -571,6 +573,11 @@ static void test_header(void)
     new_line(&c, line2);
     c.number = 6;
     CHECK(bd_dbh_order(&a, &c) == BD_DBH_OLDER && bd_dbh_order(&c, &a) == BD_DBH_NEWER, "line that came from it");
+    a.save_id[0] ^= 1;
+    CHECK(bd_dbh_order(&a, &c) == BD_DBH_APART && bd_dbh_order(&c, &a) == BD_DBH_APART, "a save beside the one it began from");
+    a.save_id[0] ^= 1;
+    a.number = 4;
+    CHECK(bd_dbh_order(&a, &c) == BD_DBH_OLDER, "a save before the one it began from");
     a.number = 9;
     CHECK(bd_dbh_order(&a, &c) == BD_DBH_APART && bd_dbh_order(&c, &a) == BD_DBH_APART, "both went on");
     bd_dbheader e = c;

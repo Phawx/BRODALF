@@ -1111,10 +1111,6 @@ void bd_line_tag(bd_catalog *cat, char out[9]);   /* the start of the line's id,
 void bd_key_mark(const uint8_t block[BD_KEY_BLOCK], char out[17]);
 /* catalog-r<number>[-<line>].brodalf: the number, or -1 (recover.c). */
 int64_t bd_copy_name(const char *name, char *line, size_t cap);
-struct bd_copy_head;
-/* Those on the plugged-in drive whose save the open database does not hold,
- * the last saved first (dbcopy.c). */
-int bd_foreign_copies(bd_catalog *cat, int64_t media_id, struct bd_copy_head *out, int max);
 /* The copies in a folder that no other there is newer than, the one saved
  * last first: more than one when the database went on in several lines. Only
  * the newest names of each line are looked into. out: max, zeroed; freed by

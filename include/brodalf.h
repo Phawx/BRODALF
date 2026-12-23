@@ -1956,8 +1956,6 @@ typedef struct {
     char *path;           /* that copy (free it); NULL when none */
     int newer;            /* 1: later than the open database, in its own line or one that goes on from it: it holds
                              changes the open one lacks */
-    int separate;         /* 1: the drive holds two different copies of that revision: two copies of this
-                             database were changed separately */
     int other_copy;       /* 1: the copy (revision and path are its) is of another line, which went apart from the
                              open one: another copy of this database was used apart from this one (one recovered
                              from an older drive, say) and backed up to this drive. 0 once the open database put a
@@ -2000,7 +1998,7 @@ typedef struct {
 } bd_take_in_stats;
 bd_status bd_take_in(bd_catalog *cat, const char *path, const char *secret, int recovery, bd_take_in_stats *stats, bd_log_fn log, void *log_ctx);
 /* 1 if, this session, a copy of the database went beside another copy of
- * the same revision on that drive (see bd_drive_catalog.separate);
+ * the same revision on that drive (two copies of this database were used apart);
  * *revision is that revision. */
 int bd_media_copy_clash(bd_catalog *cat, int64_t media_id, int64_t *revision);
 /* Whether the newest copy of the database known to be on the drive opens

@@ -263,7 +263,9 @@ static void test_damaged(void)
     bd_catalog_close(cat);
 
     /* Encrypted: no passphrase or a wrong one is not damage; its sealed
-     * stream cut short, or its key block, is. */
+     * stream cut short, or its key block, is. (Cut by half: a page cut at the
+     * very end is found when it is read, and which page is last depends on
+     * the tables there are.) */
     cat = new_database("a/enc.brodalf", "a-src/Enc", 3);
     REQUIRE_OK(bd_catalog_set_passphrase(cat, PASS), cat);
     REQUIRE_OK(bd_catalog_set_file_encrypted(cat, 1), cat);
@@ -274,7 +276,7 @@ static void test_damaged(void)
     CHECK(try_open(at("a/enc.brodalf"), "not the passphrase") == BD_ERR_PASSPHRASE && bd_open_damaged() == 0);
     size_t en;
     unsigned char *enc = slurp(at("a/enc.brodalf"), &en);
-    write_bytes(at("a/enc-cut.brodalf"), enc, en - 40);
+    write_bytes(at("a/enc-cut.brodalf"), enc, en / 2);
     CHECK(try_open(at("a/enc-cut.brodalf"), PASS) != BD_OK);
     CHECK(bd_open_damaged() == 1);
     write_bytes(at("a/enc-key.brodalf"), enc, 16 + 50);

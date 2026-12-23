@@ -1989,9 +1989,8 @@ msgstr ""
 
 #, c-format
 msgid ""
-"%ls looks hit by ransomware: at least %ls of its %ls copies are gone, encrypted or replaced by other files."
-msgstr ""
-"%ls parece afectada por ransomware: al menos %ls de sus %ls copias faltan, están cifradas o se reemplazaron por otros archivos."
+"%ls looks hit by ransomware: at least %ls of its %ls copies are gone, cut short, encrypted or replaced by other files. A disk that is failing can look like that too."
+msgstr "%ls parece afectada por ransomware: al menos %ls de sus %ls copias faltan, están cortadas, cifradas o sustituidas por otros archivos. Un disco que está fallando también puede verse así."
 
 #, c-format
 msgid "%ls looks hit by ransomware, so the database was not copied to it."
@@ -2132,8 +2131,80 @@ msgid "The copy of the database cannot be read."
 msgstr "No se puede leer la copia de la base de datos."
 
 #, c-format
+msgid ""
+"%ls is where a folder must go, and was never backed up, so it was left as it is."
+msgstr ""
+"%ls está donde debe ir una carpeta y nunca se copió, así que se dejó como está."
+
+#, c-format
 msgid "%ls changed since it was scanned, so it was left as it is."
 msgstr "%ls cambió desde el análisis, así que se dejó como está."
+
+#, c-format
+msgid ""
+"%ls is not here, and no drive has a good copy of its last version any more, so it counts as deleted."
+msgstr "%ls no está aquí, y ninguna unidad tiene ya una copia buena de su última versión, así que cuenta como eliminado."
+
+#, c-format
+msgid ""
+"No drive has a good copy of the last version of %ls any more, so what is here is taken as it is."
+msgstr "Ninguna unidad tiene ya una copia buena de la última versión de %ls, así que se toma lo que hay aquí tal como está."
+
+#, c-format
+msgid ""
+"%ls was called %ls when it was backed up last, and keeps its earlier name: %ls."
+msgstr "%ls se llamaba %ls en su última copia de seguridad y conserva su nombre anterior: %ls."
+
+#, c-format
+msgid "Nothing was put beside %ls, because %ls is a link."
+msgstr "No se puso nada junto a %ls, porque %ls es un enlace."
+
+msgid "That does not open the copy of the database on the drive."
+msgstr "Eso no abre la copia de la base de datos de la unidad."
+
+msgid "Enter the passphrase of the copy of the database on the drive."
+msgstr "Escribe la frase de contraseña de la copia de la base de datos de la unidad."
+
+msgid "Wait until the job that runs is done."
+msgstr "Espera a que termine la tarea en curso."
+
+#, c-format
+msgid "%ls is a copy of another database, not of this one."
+msgstr "%ls es una copia de otra base de datos, no de esta."
+
+msgid ""
+"Many files on this PC changed at once, and you did not say yet whether that was you. Review those files at the top of the window first, then bring in what the drive knows."
+msgstr "Muchos archivos de este PC cambiaron a la vez, y aún no has dicho si fuiste tú. Revisa primero esos archivos en la parte superior de la ventana y luego incorpora lo que sabe la unidad."
+
+msgid ""
+"This database and the copy on the drive were each set to encrypt after they parted, with a key of its own. One database cannot open what both encrypted, so nothing was brought in. Keep both: this one, and the other one recovered into a file of its own (File > Recover the database from a backup drive...)."
+msgstr "En esta base de datos y en la copia de la unidad se activó el cifrado cuando ya estaban separadas, cada una con su propia clave. Una sola base de datos no puede abrir lo que cifraron ambas, así que no se incorporó nada. Conserva las dos: esta, y la otra recuperada en un archivo propio (\"Archivo > Recuperar la base de datos de una unidad de copia de seguridad...\")."
+
+#, c-format
+msgid "%ls was not brought up to date, because %ls is a link."
+msgstr "%ls no se puso al día, porque %ls es un enlace."
+
+#, c-format
+msgid "%ls cannot be read, so it was left as it is."
+msgstr "%ls no se puede leer, así que se dejó como está."
+
+#, c-format
+msgid ""
+"%ls is open in another program, so it was left as it is. Close it there and bring the files up to date again."
+msgstr ""
+"%ls está abierto en otro programa, así que se dejó como está. Ciérralo allí y vuelve a poner los archivos al día."
+
+#, c-format
+msgid ""
+"%ls was left as it is, because there is a %ls already. Move that one away and bring the files up to date again."
+msgstr ""
+"%ls se dejó como está, porque ya hay un %ls. Muévelo a otro sitio y vuelve a poner los archivos al día."
+
+#, c-format
+msgid ""
+"%ls is not there: its disk may have been unplugged. Nothing was changed."
+msgstr ""
+"%ls no está: puede que se haya desconectado su disco. No se cambió nada."
 
 #, c-format
 msgid "%ls is in use or cannot be renamed, so it was left as it is."
@@ -2143,6 +2214,42 @@ msgstr ""
 #, c-format
 msgid "%ls could not be given its name back. It is %ls now."
 msgstr "No se pudo devolver su nombre a %ls. Ahora se llama %ls."
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because the disk did not confirm that the newer one lasts. Delete it once you no longer need it."
+msgstr ""
+"La versión anterior de %ls se conserva como %ls, porque el disco no confirmó que la más nueva perdure. Bórrala cuando ya no la necesites."
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because this was stopped. Delete it once you no longer need it."
+msgstr ""
+"La versión anterior de %ls se conserva como %ls, porque esto se detuvo. Bórrala cuando ya no la necesites."
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because it cannot be read or removed. Delete it once you no longer need it."
+msgstr ""
+"La versión anterior de %ls se conserva como %ls, porque no se puede leer o quitar. Bórrala cuando ya no la necesites."
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because it changed since it was backed up. Delete it once you no longer need it."
+msgstr ""
+"La versión anterior de %ls se conserva como %ls, porque cambió desde que se copió. Bórrala cuando ya no la necesites."
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because no drive plugged in now has a copy of it that reads back right. Delete it once you no longer need it."
+msgstr ""
+"La versión anterior de %ls se conserva como %ls, porque ninguna unidad conectada tiene una copia suya que se lea bien. Bórrala cuando ya no la necesites."
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because another program has it open. Delete it once you no longer need it."
+msgstr ""
+"La versión anterior de %ls se conserva como %ls, porque otro programa la tiene abierta. Bórrala cuando ya no la necesites."
 
 #, c-format
 msgid "%ls was never backed up, so it was not restored."
@@ -2186,6 +2293,11 @@ msgid ""
 "Half-written files that a restore cut short had left there were removed: %ls."
 msgstr ""
 "Se quitaron archivos a medio escribir que una restauración interrumpida había dejado allí: %ls."
+
+#, c-format
+msgid ""
+"%ls stopped answering or was unplugged while files were brought up to date. No file was lost, and nothing on the drive was marked missing or damaged. Plug it in again and bring the files up to date again."
+msgstr "%ls dejó de responder o se desconectó mientras se ponían archivos al día. No se perdió ningún archivo, y nada en la unidad se marcó como faltante o dañado. Vuelve a conectarla y pon los archivos al día otra vez."
 
 #, c-format
 msgid ""
@@ -3081,6 +3193,24 @@ msgstr ""
 msgid "The database failed (no database is open) while BRODALF tried to: %ls"
 msgstr ""
 "La base de datos falló (no hay ninguna base de datos abierta) cuando BRODALF intentaba: %ls"
+
+msgid "its last name cannot be used"
+msgstr "su último nombre no se puede usar"
+
+msgid "it changed since it was scanned"
+msgstr "cambió después del análisis"
+
+msgid "there is a link on the way"
+msgstr "hay un enlace en el camino"
+
+msgid "another program has it open"
+msgstr "otro programa lo tiene abierto"
+
+msgid "something else has that name"
+msgstr "otra cosa tiene ese nombre"
+
+msgid "the disk did not take the name"
+msgstr "el disco no aceptó el nombre"
 
 msgid "the folder could not be opened"
 msgstr "no se pudo abrir la carpeta"
@@ -4040,6 +4170,51 @@ msgstr ""
 "El archivo dañado %ls se renombró a %ls, para volver a poner la copia buena en su lugar."
 
 #, c-format
+msgid "The open database knows all that %.200ls knows."
+msgstr "La base de datos abierta sabe todo lo que sabe %.200ls."
+
+#, c-format
+msgid "%lld backup or other job"
+msgid_plural "%lld backups and other jobs"
+msgstr[0] "%lld copia de seguridad u otra tarea"
+msgstr[1] "%lld copias de seguridad y otras tareas"
+
+#, c-format
+msgid "%lld version of a file"
+msgid_plural "%lld versions of files"
+msgstr[0] "%lld versión de un archivo"
+msgstr[1] "%lld versiones de archivos"
+
+#, c-format
+msgid ""
+"The open database knows now what %.200ls knew: %ls and %ls more. No file on this PC or on a drive was changed."
+msgstr "La base de datos abierta sabe ahora lo que sabía %.200ls: %ls y %ls más. No se cambió ningún archivo de este PC ni de ninguna unidad."
+
+#, c-format
+msgid " %lld more drive is listed."
+msgid_plural " %lld more drives are listed."
+msgstr[0] " Hay %lld unidad más en la lista."
+msgstr[1] " Hay %lld unidades más en la lista."
+
+#, c-format
+msgid " %lld more backup root is listed."
+msgid_plural " %lld more backup roots are listed."
+msgstr[0] " Hay %lld carpeta de origen más en la lista."
+msgstr[1] " Hay %lld carpetas de origen más en la lista."
+
+#, c-format
+msgid ""
+" %lld file changed there after its last backup: what it held last is on no drive."
+msgid_plural ""
+" %lld files changed there after their last backup: what they held last is on no drive."
+msgstr[0] " %lld archivo cambió allí después de su última copia de seguridad: su último contenido no está en ninguna unidad."
+msgstr[1] " %lld archivos cambiaron allí después de su última copia de seguridad: su último contenido no está en ninguna unidad."
+
+msgid ""
+"This database has the passphrase of the other one now, as that encrypted copies with it."
+msgstr "Esta base de datos tiene ahora la frase de contraseña de la otra, porque esa cifró copias con ella."
+
+#, c-format
 msgid "Files in use read from a snapshot: %ls new, %ls changed; %ls read."
 msgstr ""
 "Archivos en uso leídos desde una instantánea: %ls nuevos, %ls cambiados; %ls leídos."
@@ -4063,6 +4238,24 @@ msgstr[0] " Se puso al día %lld archivo."
 msgstr[1] " Se pusieron al día %lld archivos."
 
 #, c-format
+msgid " %lld file has its last name now."
+msgid_plural " %lld files have their last names now."
+msgstr[0] " %lld archivo tiene ahora su último nombre."
+msgstr[1] " %lld archivos tienen ahora su último nombre."
+
+#, c-format
+msgid " The other version of %lld file is beside yours now."
+msgid_plural " The other versions of %lld files are beside yours now."
+msgstr[0] " La otra versión de %lld archivo está ahora junto a la tuya."
+msgstr[1] " Las otras versiones de %lld archivos están ahora junto a las tuyas."
+
+#, c-format
+msgid " That of %lld more is on a drive that is not plugged in."
+msgid_plural " Those of %lld more are on drives that are not plugged in."
+msgstr[0] " La de %lld más está en una unidad que no está conectada."
+msgstr[1] " Las de %lld más están en unidades que no están conectadas."
+
+#, c-format
 msgid ""
 " The older version of %lld file stays beside the new one; the log says why."
 msgid_plural ""
@@ -4071,6 +4264,12 @@ msgstr[0] ""
 " La versión anterior de %lld archivo se queda junto a la nueva; el registro dice por qué."
 msgstr[1] ""
 " Las versiones anteriores de %lld archivos se quedan junto a las nuevas; el registro dice por qué."
+
+#, c-format
+msgid " That of %lld file could not be put there; the log says why."
+msgid_plural " Those of %lld files could not be put there; the log says why."
+msgstr[0] " La de %lld archivo no se pudo poner allí; el registro dice por qué."
+msgstr[1] " Las de %lld archivos no se pudieron poner allí; el registro dice por qué."
 
 #, c-format
 msgid " %lld file could not be brought up to date; the log says why."
@@ -4087,6 +4286,12 @@ msgstr[0] ""
 " %lld archivo aún no está al día: aquí es más antiguo que su última copia de seguridad, o no está."
 msgstr[1] ""
 " %lld archivos aún no están al día: aquí son más antiguos que su última copia de seguridad, o no están."
+
+#, c-format
+msgid " %lld file was changed, renamed or deleted in two places."
+msgid_plural " %lld files were changed, renamed or deleted in two places."
+msgstr[0] " %lld archivo se cambió, renombró o eliminó en dos lugares."
+msgstr[1] " %lld archivos se cambiaron, renombraron o eliminaron en dos lugares."
 
 #, c-format
 msgid " %lld deleted file is back as it was."
@@ -4965,6 +5170,10 @@ msgstr "Calculando qué hay que copiar..."
 #, c-format
 msgid "Checking what was just written to %ls..."
 msgstr "Comprobando lo recién escrito en %ls..."
+
+#, c-format
+msgid "Bringing in what %ls knows, then scanning your backup roots..."
+msgstr "Incorporando lo que sabe %ls; después se analizan tus carpetas de origen..."
 
 #, c-format
 msgid "Reading the test data back from %ls..."
@@ -9100,96 +9309,58 @@ msgstr[0] ""
 msgstr[1] ""
 "%lld más se escribieron en los últimos minutos, así que se quedan por ahora: puede que una copia aún los esté escribiendo."
 
-#, c-format
 msgid ""
-"%ls holds a newer version of this database: version %lld, written to the drive %ls. The open database is version %lld, saved %ls.\n"
-"\n"
-"The open one may be an older copy, for example one recovered from a drive that missed the last backups. Then backups made since are only in the drive's copy, and a restore from the open one misses them."
-msgstr ""
-"%ls tiene una versión más reciente de esta base de datos: versión %lld, escrita en la unidad el %ls. La base de datos abierta es la versión %lld, guardada el %ls.\n"
-"\n"
-"La abierta puede ser una copia más antigua, por ejemplo una recuperada de una unidad a la que le faltaban las últimas copias de seguridad. Entonces las copias de seguridad hechas desde entonces solo están en la copia de la unidad, y una restauración desde la abierta no las tiene en cuenta."
+"This database is encrypted. Enter its passphrase to bring in what the drive knows."
+msgstr "Esta base de datos está cifrada. Escribe su frase de contraseña para incorporar lo que sabe la unidad."
 
 #, c-format
 msgid ""
-"%ls holds a copy of this database that the open one did not save: version %lld, written to the drive %ls. The open database is version %lld, saved %ls.\n"
-"\n"
-"Another copy of this database was used and backed up to this drive, for example the one used before the open one was recovered from an older drive. Backups made with that copy are only in the drive's copy, and a restore from the open one misses them."
-msgstr ""
-"%ls tiene una copia de esta base de datos que la abierta no guardó: versión %lld, escrita en la unidad el %ls. La base de datos abierta es la versión %lld, guardada el %ls.\n"
-"\n"
-"Se usó otra copia de esta base de datos y con ella se hicieron copias de seguridad en esta unidad, por ejemplo la que se usaba antes de recuperar la abierta de una unidad con una copia más antigua. Las copias de seguridad hechas con esa copia solo están en la copia de la unidad, y una restauración desde la abierta no las tiene en cuenta."
+"That recovery key does not open the copy of the database on %ls. Try again."
+msgstr "Esa clave de recuperación no abre la copia de la base de datos de %ls. Inténtalo de nuevo."
 
+#, c-format
 msgid ""
-"\n"
-"\n"
-"The drive also holds two different copies of that version: two copies of this database were used separately."
-msgstr ""
-"\n"
-"\n"
-"La unidad tiene además dos copias distintas de esa versión: dos copias de esta base de datos se usaron por separado."
+"That passphrase does not open the copy of the database on %ls. Try again."
+msgstr "Esa frase de contraseña no abre la copia de la base de datos de %ls. Inténtalo de nuevo."
+
+#, c-format
+msgid ""
+"The copy of the database on %ls opens with another passphrase than this one. Enter that one to bring in what it knows."
+msgstr "La copia de la base de datos de %ls se abre con otra frase de contraseña que esta. Escribe esa para incorporar lo que sabe."
+
+#, c-format
+msgid ""
+"%ls holds a copy of this database, written there %ls, that was not made by the open one: it was used on another PC, say, or before the open one was recovered from an older drive."
+msgstr "%ls contiene una copia de esta base de datos, escrita allí el %ls, que no hizo la que está abierta: se usó en otro PC, por ejemplo, o antes de que la abierta se recuperara de una unidad más antigua."
 
 #, c-format
 msgid ""
 "\n"
 "\n"
-"The open one does not know the last backup of %lld file (%lld new, %lld changed since). If the file here was restored from another drive, it is an older version."
+"The open one does not know the last backup of %lld file (%lld new, %lld changed since)."
 msgid_plural ""
 "\n"
 "\n"
-"The open one does not know the last backup of %lld files (%lld new, %lld changed since). If the files here were restored from another drive, they are older versions."
-msgstr[0] ""
-"\n"
-"\n"
-"La abierta no conoce la última copia de seguridad de %lld archivo (%lld nuevos, %lld cambiados desde entonces). Si el archivo de aquí se restauró desde otra unidad, es una versión anterior."
-msgstr[1] ""
-"\n"
-"\n"
-"La abierta no conoce la última copia de seguridad de %lld archivos (%lld nuevos, %lld cambiados desde entonces). Si los archivos de aquí se restauraron desde otra unidad, son versiones anteriores."
+"The open one does not know the last backup of %lld files (%lld new, %lld changed since)."
+msgstr[0] "\n\nLa abierta no conoce la última copia de seguridad de %lld archivo (%lld nuevos, %lld cambiados desde entonces)."
+msgstr[1] "\n\nLa abierta no conoce la última copia de seguridad de %lld archivos (%lld nuevos, %lld cambiados desde entonces)."
 
 msgid ""
-"The open one knows the last backup of every file that the drive's copy lists."
-msgstr ""
-"La abierta conoce la última copia de seguridad de cada archivo que figura en la copia de la unidad."
+"The open one knows the last backup of every file it lists, but not all of its older versions, copies or drives."
+msgstr "La abierta conoce la última copia de seguridad de todos los archivos que figuran en ella, pero no todas sus versiones anteriores, copias o unidades."
 
 msgid ""
-"Recover from this drive\n"
-"BRODALF copies its database to this PC and opens it in place of the one open now. The open one stays on this PC as it is, and nothing on the drive is changed."
-msgstr ""
-"Recuperar de esta unidad\n"
-"BRODALF copia su base de datos a este PC y la abre en lugar de la que está abierta ahora. La abierta se queda en este PC tal como está, y no se cambia nada en la unidad."
+"Bring in what this drive knows\n"
+"The open database then knows its backups too. No file on this PC or on a drive is changed. What is newer on a drive than here is named after it, and so are files changed in both places."
+msgstr "Incorporar lo que sabe esta unidad\nLa base de datos abierta conoce entonces también esas copias de seguridad. No se cambia ningún archivo de este PC ni de ninguna unidad. Después se indica qué es más nuevo en una unidad que aquí y qué archivos se cambiaron en ambos lugares."
 
 msgid ""
-"Keep the open database\n"
-"BRODALF does not ask again until it is opened again."
-msgstr ""
-"Quedarse con la base de datos abierta\n"
-"BRODALF no vuelve a preguntar hasta que se vuelva a abrir."
+"Not now\n"
+"A restore from the open database misses those backups until then. The top of the window says so."
+msgstr "Ahora no\nHasta entonces, a una restauración desde la base de datos abierta le faltan esas copias de seguridad. La parte superior de la ventana lo indica."
 
-msgid "This drive has another copy of this database: recover from it?"
-msgstr ""
-"Esta unidad tiene otra copia de esta base de datos: ¿recuperar de ella?"
-
-msgid "This drive has a newer database: recover from it?"
-msgstr "Esta unidad tiene una base de datos más reciente: ¿recuperar de ella?"
-
-#, c-format
-msgid ""
-"%ls holds two different copies of version %lld of this database: two copies of it were used separately, for example one on this PC and one recovered or carried elsewhere. Each holds backups the other does not know of.\n"
-"\n"
-"Both stay on the drive; nothing was overwritten. To see what the other one holds, use File > Recover the database from a backup drive... and choose that drive."
-msgstr ""
-"%ls tiene dos copias distintas de la versión %lld de esta base de datos: dos copias de ella se usaron por separado, por ejemplo una en este PC y otra recuperada o llevada a otro sitio. Cada una tiene copias de seguridad que la otra no conoce.\n"
-"\n"
-"Las dos se quedan en la unidad; no se sobrescribió nada. Para ver lo que tiene la otra, usa \"Archivo > Recuperar la base de datos de una unidad de copia de seguridad...\" y elige esa unidad."
-
-#, c-format
-msgid "Plug in %ls first."
-msgstr "Conecta primero %ls."
-
-#, c-format
-msgid "%ls no longer holds a newer copy of this database."
-msgstr "%ls ya no tiene una copia más reciente de esta base de datos."
+msgid "This drive knows backups that the open database does not"
+msgstr "Esta unidad conoce copias de seguridad que la base de datos abierta no conoce"
 
 #, c-format
 msgid "Is %ls a copy of another disk?"
@@ -12448,6 +12619,30 @@ msgstr[1] ""
 "%ls. No se sabe qué hay de nuevo o cambiado en ellas, así que no tiene copia de seguridad."
 
 #, c-format
+msgid "%lld file was changed here and in another place too"
+msgid_plural "%lld files were changed here and in another place too"
+msgstr[0] "%lld archivo se cambió aquí y también en otro lugar"
+msgstr[1] "%lld archivos se cambiaron aquí y también en otro lugar"
+
+#, c-format
+msgid ""
+"%lld file was renamed or deleted in another place, and is as it was here"
+msgid_plural ""
+"%lld files were renamed or deleted in another place, and are as they were here"
+msgstr[0] "%lld archivo se renombró o eliminó en otro lugar, y aquí está como estaba"
+msgstr[1] "%lld archivos se renombraron o eliminaron en otro lugar, y aquí están como estaban"
+
+msgid ""
+"Yours stays as it is and is backed up. The other version is kept on your drives."
+msgstr "La tuya se queda como está y entra en la copia de seguridad. La otra versión se conserva en tus unidades."
+
+msgid "Nothing was changed here. Look which they are, and say what is right."
+msgstr "Aquí no se cambió nada. Mira cuáles son y di qué es lo correcto."
+
+msgid "Look at them..."
+msgstr "Verlos..."
+
+#, c-format
 msgid "%d file was in use by another program, so it was not read"
 msgid_plural "%d files were in use by another program, so they were not read"
 msgstr[0] "%d archivo estaba en uso por otro programa, así que no se leyó"
@@ -12536,13 +12731,11 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-"Not looked at, as it is not plugged in: %ls. If it was backed up after %ls, it holds a newer copy of the database: plug it in and recover from it instead."
+"Not looked at, as it is not plugged in: %ls. If it was backed up after %ls, it holds a newer copy of the database: plug it in, and BRODALF offers to bring in what it knows."
 msgid_plural ""
-"Not looked at, as they are not plugged in: %ls. If one was backed up after %ls, it holds a newer copy of the database: plug it in and recover from it instead."
-msgstr[0] ""
-"No se ha mirado, porque no está conectada: %ls. Si se hizo copia de seguridad en ella después del %ls, tiene una copia más reciente de la base de datos: conéctala y recupera la base de datos desde ella."
-msgstr[1] ""
-"No se han mirado, porque no están conectadas: %ls. Si se hizo copia de seguridad en alguna después del %ls, esa tiene una copia más reciente de la base de datos: conéctala y recupera la base de datos desde ella."
+"Not looked at, as they are not plugged in: %ls. If one was backed up after %ls, it holds a newer copy of the database: plug it in, and BRODALF offers to bring in what it knows."
+msgstr[0] "No se miró, porque no está conectada: %ls. Si se hizo una copia de seguridad en ella después del %ls, contiene una copia más nueva de la base de datos: conéctala y BRODALF ofrecerá incorporar lo que sabe."
+msgstr[1] "No se miraron, porque no están conectadas: %ls. Si se hizo una copia de seguridad en alguna después del %ls, contiene una copia más nueva de la base de datos: conéctala y BRODALF ofrecerá incorporar lo que sabe."
 
 #, c-format
 msgid ""
@@ -12595,10 +12788,22 @@ msgstr ""
 "Puede haber en la unidad archivos copiados después aunque esta base de datos no los incluya; el registro dice dónde."
 
 #, c-format
+msgid ""
+"\n"
+"    %.120ls (there: %.60ls)"
+msgstr "\n    %.120ls (allí: %.60ls)"
+
+#, c-format
 msgid "%lld file on this PC is not brought up to date yet"
 msgid_plural "%lld files on this PC are not brought up to date yet"
 msgstr[0] "%lld archivo de este PC aún no está al día"
 msgstr[1] "%lld archivos de este PC aún no están al día"
+
+#, c-format
+msgid "%lld file was changed, renamed or deleted in two places"
+msgid_plural "%lld files were changed, renamed or deleted in two places"
+msgstr[0] "%lld archivo se cambió, renombró o eliminó en dos lugares"
+msgstr[1] "%lld archivos se cambiaron, renombraron o eliminaron en dos lugares"
 
 #, c-format
 msgid "%lld file is an older version than its last backup.\n"
@@ -12615,9 +12820,8 @@ msgstr[0] "%lld archivo con copia de seguridad no está aquí.\n"
 msgstr[1] "%lld archivos con copia de seguridad no están aquí.\n"
 
 msgid ""
-"That is since the database was recovered, or a backup root was pointed at another folder: BRODALF does not count them as changed or deleted by you."
-msgstr ""
-"Es así desde que se recuperó la base de datos o se indicó otra carpeta para una carpeta de origen: BRODALF no los cuenta como cambiados o eliminados por ti."
+"They were backed up on another PC, or before the database was recovered or a backup root was pointed at another folder: BRODALF does not count them as changed or deleted by you."
+msgstr "Se copiaron en otro PC, o antes de que se recuperara la base de datos o se apuntara una carpeta de origen a otra carpeta: BRODALF no los cuenta como cambiados o eliminados por ti."
 
 #, c-format
 msgid ""
@@ -12637,6 +12841,57 @@ msgstr[1] ""
 "\n"
 "Conecta las unidades que tienen las últimas versiones de %lld de ellos: %ls."
 
+#, c-format
+msgid ""
+"\n"
+"\n"
+"No drive has the last version of %lld of them any more: the next scan takes it as it is here."
+msgid_plural ""
+"\n"
+"\n"
+"No drive has the last versions of %lld of them any more: the next scan takes them as they are here."
+msgstr[0] "\n\nNinguna unidad tiene ya la última versión de %lld de ellos: el próximo análisis lo toma como está aquí."
+msgstr[1] "\n\nNinguna unidad tiene ya las últimas versiones de %lld de ellos: el próximo análisis los toma como están aquí."
+
+#, c-format
+msgid ""
+"%lld file was changed here and in another place too. Yours stays; the other version is kept on your drives:"
+msgid_plural ""
+"%lld files were changed here and in another place too. Yours stay; the other versions are kept on your drives:"
+msgstr[0] "%lld archivo se cambió aquí y también en otro lugar. El tuyo se queda; la otra versión se conserva en tus unidades:"
+msgstr[1] "%lld archivos se cambiaron aquí y también en otro lugar. Los tuyos se quedan; las otras versiones se conservan en tus unidades:"
+
+#, c-format
+msgid ""
+"%lld file was renamed or moved in the other place, and has its earlier name here:"
+msgid_plural ""
+"%lld files were renamed or moved in the other place, and have their earlier names here:"
+msgstr[0] "%lld archivo se renombró o movió en el otro lugar, y aquí tiene su nombre anterior:"
+msgstr[1] "%lld archivos se renombraron o movieron en el otro lugar, y aquí tienen sus nombres anteriores:"
+
+#, c-format
+msgid ""
+"%lld file was deleted in the other place, and is still here. BRODALF does not delete it; do that yourself if it is to go:"
+msgid_plural ""
+"%lld files were deleted in the other place, and are still here. BRODALF does not delete them; do that yourself if they are to go:"
+msgstr[0] "%lld archivo se eliminó en el otro lugar y aquí sigue estando. BRODALF no lo elimina; hazlo tú si sobra:"
+msgstr[1] "%lld archivos se eliminaron en el otro lugar y aquí siguen estando. BRODALF no los elimina; hazlo tú si sobran:"
+
+msgid ""
+"Bring them up to date\n"
+"BRODALF puts the last version of each back in its folder, from the drives plugged in, and gives renamed files their last names. An older file is taken away only when a drive plugged in has a good copy of it; otherwise it stays beside, named .brodalf-older."
+msgstr "Ponerlos al día\nBRODALF devuelve la última versión de cada uno a su carpeta, desde las unidades conectadas, y da a los archivos renombrados su último nombre. Un archivo anterior solo se quita cuando una unidad conectada tiene una copia buena de él; si no, se queda al lado, con el nombre .brodalf-older."
+
+msgid ""
+"Give the renamed files their last names\n"
+"Nothing in them changes."
+msgstr "Dar a los archivos renombrados su último nombre\nSu contenido no cambia."
+
+msgid ""
+"Put the other version beside mine\n"
+"For each file changed in both places, from the drives plugged in. Its name says that it was restored; yours is not changed."
+msgstr "Poner la otra versión junto a la mía\nPara cada archivo cambiado en ambos lugares, desde las unidades conectadas. Su nombre dice que se restauró; la tuya no cambia."
+
 msgid ""
 "They are right as they are\n"
 "The scan then counts them as changed or deleted since their last backup."
@@ -12645,11 +12900,21 @@ msgstr ""
 "El análisis los cuenta entonces como cambiados o eliminados desde su última copia de seguridad."
 
 msgid ""
+"They are right as they are here\n"
+"They are not named again. The versions from the other place stay on your drives."
+msgstr "Están bien como están aquí\nNo se vuelven a indicar. Las versiones del otro lugar se quedan en tus unidades."
+
+msgid ""
 "Not now\n"
 "Backups leave them out until then. The top of the window says so."
 msgstr ""
 "Ahora no\n"
 "Las copias de seguridad los dejan fuera hasta entonces. La parte superior de la ventana lo indica."
+
+msgid ""
+"Not now\n"
+"The top of the window says so until then."
+msgstr "Ahora no\nLa parte superior de la ventana lo indica hasta entonces."
 
 #, c-format
 msgid ""
@@ -15420,8 +15685,8 @@ msgid "Your database was recovered from a backup drive"
 msgstr "Tu base de datos se ha recuperado de una unidad de copia de seguridad"
 
 #, c-format
-msgid "%.120ls holds another copy of this database"
-msgstr "%.120ls tiene otra copia de esta base de datos"
+msgid "%.120ls knows backups that the open database does not"
+msgstr "%.120ls conoce copias de seguridad que la base de datos abierta no conoce"
 
 #, c-format
 msgid ""
@@ -15434,12 +15699,11 @@ msgstr[1] ""
 "La base de datos abierta no conoce la última copia de seguridad de %lld archivos. Lo que hay en este PC pueden ser versiones anteriores, y a una restauración desde la base de datos abierta le faltan las más recientes."
 
 msgid ""
-"You kept the open database. What was backed up with the drive's copy may be in no list here, and a restore from the open one misses it."
-msgstr ""
-"Conservaste la base de datos abierta. Lo que se copió con la copia de la unidad puede no estar en ninguna lista de aquí, y una restauración desde la abierta no lo recupera."
+"Older versions, copies or drives. A restore from the open database misses them."
+msgstr "Versiones anteriores, copias o unidades. A una restauración desde la base de datos abierta le faltan."
 
-msgid "Recover from it..."
-msgstr "Recuperar de ella..."
+msgid "Bring in what this drive knows"
+msgstr "Incorporar lo que sabe esta unidad"
 
 #, c-format
 msgid ""
@@ -15605,6 +15869,9 @@ msgstr ""
 msgid "Setting up the drive failed"
 msgstr "No se pudo configurar la unidad"
 
+msgid "What the drive knows was not brought in"
+msgstr "No se incorporó lo que sabe la unidad"
+
 #, c-format
 msgid "Scan finished: %ls may have been hit by ransomware"
 msgstr "Análisis terminado: %ls puede haber sufrido un ataque de ransomware"
@@ -15669,6 +15936,10 @@ msgid "No damaged files found in %ls file"
 msgid_plural "No damaged files found in %ls files"
 msgstr[0] "No se encontró ningún daño en %ls archivo"
 msgstr[1] "No se encontraron daños en %ls archivos"
+
+#, c-format
+msgid "The open database knows now what %.500ls knew"
+msgstr "La base de datos abierta sabe ahora lo que sabía %.500ls"
 
 msgid "Open the folder"
 msgstr "Abrir la carpeta"
@@ -16610,11 +16881,8 @@ msgstr[1] ""
 msgid ""
 "Your drives hold copies of two lines of this database: one was used on after the database was recovered from an older copy (or a copy of it was used apart). BRODALF opened the newest copy of the line saved last, from %ls: version %lld, saved %ls.\n"
 "\n"
-"The log names the other copies; they stay on the drives as they are."
-msgstr ""
-"Tus unidades tienen copias de dos líneas de esta base de datos: una se siguió usando después de recuperar la base de datos de una copia más antigua (o se usó aparte una copia de ella). BRODALF abrió la copia más reciente de la línea guardada en último lugar, de %ls: versión %lld, guardada el %ls.\n"
-"\n"
-"El registro indica las demás copias; se quedan en las unidades tal como están."
+"The log names the other copies. BRODALF offers next to bring in what they know."
+msgstr "Tus unidades tienen copias de dos líneas de esta base de datos: una se siguió usando después de recuperar la base de datos de una copia más antigua (o se usó aparte una copia de ella). BRODALF abrió la copia más reciente de la línea guardada en último lugar, de %ls: versión %lld, guardada el %ls.\n\nEl registro indica las demás copias. BRODALF ofrece a continuación incorporar lo que saben."
 
 #, c-format
 msgid ""
@@ -16868,78 +17136,3 @@ msgstr "Ocultar también los nombres de los archivos y carpetas de allí"
 
 msgid "Add it"
 msgstr "Añadir"
-
-#, c-format
-msgid ""
-"%ls is where a folder must go, and was never backed up, so it was left as it is."
-msgstr ""
-"%ls está donde debe ir una carpeta y nunca se copió, así que se dejó como está."
-
-#, c-format
-msgid "%ls was not brought up to date, because %ls is a link."
-msgstr "%ls no se puso al día, porque %ls es un enlace."
-
-#, c-format
-msgid "%ls cannot be read, so it was left as it is."
-msgstr "%ls no se puede leer, así que se dejó como está."
-
-#, c-format
-msgid ""
-"%ls is open in another program, so it was left as it is. Close it there and bring the files up to date again."
-msgstr ""
-"%ls está abierto en otro programa, así que se dejó como está. Ciérralo allí y vuelve a poner los archivos al día."
-
-#, c-format
-msgid ""
-"%ls was left as it is, because there is a %ls already. Move that one away and bring the files up to date again."
-msgstr ""
-"%ls se dejó como está, porque ya hay un %ls. Muévelo a otro sitio y vuelve a poner los archivos al día."
-
-#, c-format
-msgid ""
-"%ls is not there: its disk may have been unplugged. Nothing was changed."
-msgstr ""
-"%ls no está: puede que se haya desconectado su disco. No se cambió nada."
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because the disk did not confirm that the newer one lasts. Delete it once you no longer need it."
-msgstr ""
-"La versión anterior de %ls se conserva como %ls, porque el disco no confirmó que la más nueva perdure. Bórrala cuando ya no la necesites."
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because this was stopped. Delete it once you no longer need it."
-msgstr ""
-"La versión anterior de %ls se conserva como %ls, porque esto se detuvo. Bórrala cuando ya no la necesites."
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because it cannot be read or removed. Delete it once you no longer need it."
-msgstr ""
-"La versión anterior de %ls se conserva como %ls, porque no se puede leer o quitar. Bórrala cuando ya no la necesites."
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because it changed since it was backed up. Delete it once you no longer need it."
-msgstr ""
-"La versión anterior de %ls se conserva como %ls, porque cambió desde que se copió. Bórrala cuando ya no la necesites."
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because no drive plugged in now has a copy of it that reads back right. Delete it once you no longer need it."
-msgstr ""
-"La versión anterior de %ls se conserva como %ls, porque ninguna unidad conectada tiene una copia suya que se lea bien. Bórrala cuando ya no la necesites."
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because another program has it open. Delete it once you no longer need it."
-msgstr ""
-"La versión anterior de %ls se conserva como %ls, porque otro programa la tiene abierta. Bórrala cuando ya no la necesites."
-
-msgid ""
-"Bring them up to date\n"
-"BRODALF puts the last version of each back in its folder, from the drives plugged in. An older file is taken away only when a drive plugged in has a good copy of it; otherwise it stays beside, named .brodalf-older."
-msgstr ""
-"Ponerlos al día\n"
-"BRODALF devuelve la última versión de cada uno a su carpeta, desde las unidades conectadas. Un archivo anterior solo se quita cuando una unidad conectada tiene una copia buena de él; si no, se queda al lado, con el nombre .brodalf-older."

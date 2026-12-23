@@ -208,7 +208,7 @@ static void test_other_copy(void)
     REQUIRE_OK(bd_media_catalog_compare(rec, new_id, &dc), rec);
     /* 0.15.0: newer 0 and nothing else: the backups only New's copy knows
      * of went unmentioned. */
-    CHECK(dc.revision == new_rev && dc.newer == 0 && dc.separate == 0);
+    CHECK(dc.revision == new_rev && dc.newer == 0);
     CHECK(dc.other_copy == 1);
     free(dc.path);
     /* Asked again: the same, from what was read the first time. */
@@ -232,11 +232,12 @@ static void test_other_copy(void)
     bd_catalog_close(rec);
 
     /* The database that was lost, found again: New's newest is the
-     * recovered one's: of a line that went apart from its own. */
+     * recovered one's, of a line that went apart from its own; it knows
+     * nothing that this one does not, so there is nothing to tell. */
     REQUIRE_OK(bd_catalog_open(at("i2/db.brodalf"), &cat), NULL);
     REQUIRE_OK(bd_media_connect(cat, at("i2/New"), &id, quiet, NULL), cat);
     REQUIRE_OK(bd_media_catalog_compare(cat, new_id, &dc), cat);
-    CHECK(!dc.newer && dc.other_copy == 1);
+    CHECK(!dc.newer && !dc.other_copy);
     free(dc.path);
     bd_catalog_close(cat);
 }

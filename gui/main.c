@@ -3204,7 +3204,13 @@ typedef struct job {
     int n_conf, cap_conf;
     int64_t in_use;     /* scan/backup: files another program had open */
     int from_shadow;    /* scan/backup: reads files in use from a shadow copy; the copy is removed after the last one */
-    int catch_up;       /* scan: first bring the files that are behind up to date (1), or take them as they are here (2) */
+    int catch_up;       /* scan: first bring the files that are behind up to date (1), take them as they are here (2), or put
+                           the other versions of files changed in both places beside them (3) */
+    int64_t take_from;  /* scan: first bring in what the copies of the database on this drive know (bd_take_in) */
+    char *take_secret;  /* its passphrase, or recovery key, when the open database cannot open it */
+    int take_recovery;
+    int n_took;         /* copies brought in */
+    int64_t parted;     /* scan: files changed, renamed or deleted in two places (bd_list_parted) */
     int64_t behind;     /* scan: files older here than their last backup, or not here (bd_list_behind) */
     int in_use_only;    /* scan: only the files in use, from the shadow copy (bd_scan_opts.in_use) */
     int compress_on;    /* compress: turn compression on (else off) */
@@ -4466,7 +4472,7 @@ static HWND g_header, g_warnbar, g_jobpanel, g_next_btn, g_log_btn;
 enum { WA_NONE, WA_CHANGED, WA_DAMAGED, WA_NEXT_TAB, WA_CHECK, WA_RELOCATE, WA_RESTORE_ROOT, WA_RISK, WA_LOCAL, WA_SCAN, WA_DELETED,
        WA_CUT_READ_BACK, WA_CUT_CHECK, WA_CUT_VERIFY, WA_CUT_TEST, WA_CUT_CONTINUE, WA_SHADOW_LEFT, WA_DISK_PROPS,
        WA_IN_USE_SHADOW, WA_IN_USE_QUIET, WA_LINKS_ADD, WA_LINKS_DECLINE, WA_TOO_BIG, WA_SET_UP_AT, WA_SETTINGS, WA_SET_UP_DRIVE,
-       WA_RECOVER_FROM };
+       WA_TAKE_IN, WA_BEHIND };
 static int64_t g_gone_new; /* files gone from the backup roots since the user last looked */
 static int64_t g_gone_no_copy; /* of those, files no drive or extra place holds any version of (never backed up) */
 static int64_t g_gone_only_lost; /* of g_gone_no_copy, those with good copies on drives marked lost or broken */
@@ -4503,12 +4509,12 @@ static int g_recovered_told;
 static int64_t g_recovered_new, g_recovered_changed, g_recovered_deleted;
 static int64_t g_recovered_looked[64];
 static int g_n_recovered_looked;
-/* Drives with another copy of this database, for which the person chose to
- * keep the open one: said in a warning until it is closed. lacks: files
- * whose last backup the open one does not know. */
-static struct { int64_t id, lacks; } g_kept_open[8];
-static int g_n_kept_open;
-static int64_t g_behind_asked; /* files not brought up to date yet, as last asked about (ask_behind) */
+/* Drives whose copy of this database knows what the open one does not, and
+ * the person did not want it brought in now: said in a warning until it is.
+ * lacks: files whose last backup the open one does not know. */
+static struct { int64_t id, lacks; } g_not_taken[8];
+static int g_n_not_taken;
+static int64_t g_behind_asked; /* what ask_behind asks about, as it was asked last */
 /* Plugged-in disks with this database's folder whose drive ID file is
  * damaged or missing, as the last look for drives found them: which drive
  * each is cannot be told, so that one shows as not plugged in, and a bar
@@ -4626,6 +4632,7 @@ static void warn_sort(void)
 }
 
 
+static void free_secret(char *p);
 static void job_free(job *j)
 {
     if (!j) return;
@@ -4637,6 +4644,7 @@ static void job_free(job *j)
     free(j->dest);
     free(j->damaged_path);
     free(j->damaged_aside);
+    free_secret(j->take_secret);
     for (int i = 0; i < j->n_damaged_id; i++) free(j->damaged_id[i]);
     for (int i = 0; i < j->n_no_id; i++) free(j->no_id[i]);
     for (int i = 0; i < j->n_picks; i++) {
@@ -5440,6 +5448,25 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"the copy of the database cannot be read", N_(L"The copy of the database cannot be read.")},
     {"%p is where a folder must go, and was never backed up: left as it is", N_(L"%ls is where a folder must go, and was never backed up, so it was left as it is.")},
     {"%p changed since it was scanned: left as it is", N_(L"%ls changed since it was scanned, so it was left as it is.")},
+    {"%p is not here, and no drive has a good copy of its last version any more: it counts as deleted",
+     N_(L"%ls is not here, and no drive has a good copy of its last version any more, so it counts as deleted.")},
+    {"no drive has a good copy of the last version of %p any more: what is here is taken as it is",
+     N_(L"No drive has a good copy of the last version of %ls any more, so what is here is taken as it is.")},
+    {"%p was called %p when it was backed up last, and keeps its earlier name: %e",
+     N_(L"%ls was called %ls when it was backed up last, and keeps its earlier name: %ls.")},
+    {"nothing was put beside %p: %p is a link", N_(L"Nothing was put beside %ls, because %ls is a link.")},
+    {"that does not open the copy of the database on the drive", N_(L"That does not open the copy of the database on the drive.")},
+    {"enter the passphrase of the copy of the database on the drive", N_(L"Enter the passphrase of the copy of the database on the drive.")},
+    {"wait until the job that runs is done", N_(L"Wait until the job that runs is done.")},
+    {"%p is a copy of another database, not of this one", N_(L"%ls is a copy of another database, not of this one.")},
+    {"many files on this PC changed at once, and you did not say yet whether that was you: answer that first",
+     N_(L"Many files on this PC changed at once, and you did not say yet whether that was you. Review those files at the top of the "
+        L"window first, then bring in what the drive knows.")},
+    {"this database and the copy on the drive were each set to encrypt after they parted, with a key of its own. One database cannot "
+     "open what both encrypted, so keep both: this one, and the other recovered into a file of its own",
+     N_(L"This database and the copy on the drive were each set to encrypt after they parted, with a key of its own. One database cannot "
+        L"open what both encrypted, so nothing was brought in. Keep both: this one, and the other one recovered into a file of its own "
+        L"(File > Recover the database from a backup drive...).")},
     {"%p is not brought up to date: %p is a link", N_(L"%ls was not brought up to date, because %ls is a link.")},
     {"%p cannot be read: left as it is", N_(L"%ls cannot be read, so it was left as it is.")},
     {"%p is open in another program: left as it is. Close it and do this again",
@@ -5881,6 +5908,12 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
 
 /* What went wrong on a drive (the %e of a line). */
 static const struct { const char *pat; const wchar_t *say; } g_core_errs[] = {
+    {"its last name cannot be used", N_(L"its last name cannot be used")},
+    {"it changed since it was scanned", N_(L"it changed since it was scanned")},
+    {"there is a link on the way", N_(L"there is a link on the way")},
+    {"another program has it open", N_(L"another program has it open")},
+    {"something else has that name", N_(L"something else has that name")},
+    {"the disk did not take the name", N_(L"the disk did not take the name")},
     {"cannot open folder", N_(L"the folder could not be opened")},
     {"the disk mounted in this folder is not plugged in, or cannot be read",
      N_(L"the disk mounted in this folder is not plugged in, or cannot be read")},
@@ -7558,6 +7591,64 @@ out:
     return s;
 }
 
+/* What each copy of the database on the drive knows that the open one does
+ * not, taken in one after another. */
+static bd_status take_in_all(job *j, bd_take_in_stats *all)
+{
+    for (int i = 0; i < 16; i++) {
+        bd_drive_catalog dc;
+        bd_take_in_stats st;
+        bd_status s = bd_media_catalog_compare(g_cat, j->take_from, &dc);
+        if (s != BD_OK) return s;
+        if (!dc.path || (!dc.newer && !dc.other_copy)) {
+            free(dc.path);
+            return BD_OK;
+        }
+        s = bd_take_in(g_cat, dc.path, j->take_secret, j->take_recovery, &st, job_log, j);
+        free(dc.path);
+        if (s != BD_OK) return s;
+        j->n_took += !st.known;
+        all->passphrase |= st.passphrase;
+        all->jobs += st.jobs;
+        all->files += st.files;
+        all->versions += st.versions;
+        all->copies += st.copies;
+        all->drives += st.drives;
+        all->roots += st.roots;
+        all->never_backed += st.never_backed;
+    }
+    return BD_OK;
+}
+
+static void took_words(const job *j, const bd_take_in_stats *got, wchar_t *out, size_t cap)
+{
+    wchar_t name[600], a[120], b[120];
+    media_name(j->take_from, name, 600);
+    if (!j->n_took) {
+        swprintf(out, cap, T(L"The open database knows all that %.200ls knows."), name);
+        return;
+    }
+    swprintf(a, 120, TN(got->jobs, L"%lld backup or other job", L"%lld backups and other jobs"), (long long)got->jobs);
+    swprintf(b, 120, TN(got->versions, L"%lld version of a file", L"%lld versions of files"), (long long)got->versions);
+    swprintf(out, cap, T(L"The open database knows now what %.200ls knew: %ls and %ls more. No file on this PC or on a drive was changed."), name, a, b);
+    size_t n = wcslen(out);
+    if (got->drives) {
+        swprintf(out + n, cap - n, TN(got->drives, L" %lld more drive is listed.", L" %lld more drives are listed."), (long long)got->drives);
+        n = wcslen(out);
+    }
+    if (got->roots) {
+        swprintf(out + n, cap - n, TN(got->roots, L" %lld more backup root is listed.", L" %lld more backup roots are listed."), (long long)got->roots);
+        n = wcslen(out);
+    }
+    if (got->never_backed) {
+        swprintf(out + n, cap - n, TN(got->never_backed, L" %lld file changed there after its last backup: what it held last is on no drive.",
+                                      L" %lld files changed there after their last backup: what they held last is on no drive."), (long long)got->never_backed);
+        n = wcslen(out);
+    }
+    if (got->passphrase)
+        swprintf(out + n, cap - n, L" %ls", T(L"This database has the passphrase of the other one now, as that encrypted copies with it."));
+}
+
 static DWORD WINAPI worker(LPVOID arg)
 {
     job *j = arg;
@@ -7589,12 +7680,23 @@ static DWORD WINAPI worker(LPVOID arg)
         so.bitrot = j->bitrot;
         so.in_use = j->in_use_only;
         bd_catch_up_stats cu;
+        wchar_t took[1200] = L"";
         memset(&cu, 0, sizeof(cu));
+        if (j->take_from) {
+            bd_take_in_stats got;
+            memset(&got, 0, sizeof(got));
+            if ((s = take_in_all(j, &got)) != BD_OK) break;
+            took_words(j, &got, took, COUNT_OF(took));
+            post_text(WM_APP_LOG, took);
+        }
         if (j->catch_up) {
-            s = j->catch_up == 1 ? bd_catch_up(g_cat, 0, &cu, job_log, j) : bd_behind_keep(g_cat, 0);
+            s = j->catch_up == 1 ? bd_catch_up(g_cat, 0, &cu, job_log, j) : j->catch_up == 3 ? bd_behind_beside(g_cat, 0, &cu, job_log, j)
+                                                                                             : bd_behind_keep(g_cat, 0);
             if (s != BD_OK) break;
         }
         s = bd_scan_ex(g_cat, &so, &st, job_log, j);
+        bd_behind now;
+        if (bd_behind_get(g_cat, 0, &now) == BD_OK) j->parted = now.both + now.renamed + now.deleted;
         j->behind = st.files_older_here + st.files_missing_here;
         j->scan_new = st.files_new;
         j->scan_changed = st.files_changed;
@@ -7608,13 +7710,31 @@ static DWORD WINAPI worker(LPVOID arg)
             swprintf(j->summary, SUMMARY_LEN, T(L"%ls done: %ls files. Since the last scan: %ls new, %ls changed, %ls moved or renamed, %ls deleted; %ls read."),
                      j->bitrot ? T(L"Check files for damage") : T(L"Scan"), count_str(st.files_seen, c1), count_str(st.files_new, c2),
                      count_str(st.files_changed, c3), count_str(st.files_moved, c4), count_str(st.files_deleted, c5), size);
-        if (j->catch_up == 1)
+        size_t took_len = wcslen(took), done_len = wcslen(j->summary);
+        if (took_len && took_len + done_len + 2 < SUMMARY_LEN) { /* first: that is what was asked for */
+            wmemmove(j->summary + took_len + 1, j->summary, done_len + 1);
+            wmemcpy(j->summary, took, took_len);
+            j->summary[took_len] = L' ';
+        }
+        if (j->catch_up == 1 && (cu.files_done || !cu.files_renamed))
             say(j, TN(cu.files_done, L" %lld file was brought up to date.", L" %lld files were brought up to date."), (long long)cu.files_done);
+        if (cu.files_renamed)
+            say(j, TN(cu.files_renamed, L" %lld file has its last name now.", L" %lld files have their last names now."), (long long)cu.files_renamed);
+        if (j->catch_up == 3)
+            say(j, TN(cu.files_done, L" The other version of %lld file is beside yours now.", L" The other versions of %lld files are beside yours now."),
+                (long long)cu.files_done);
+        if (j->catch_up == 3 && cu.files_offline)
+            say(j, TN(cu.files_offline, L" That of %lld more is on a drive that is not plugged in.", L" Those of %lld more are on drives that are not plugged in."),
+                (long long)cu.files_offline);
         if (cu.files_kept)
             say(j, TN(cu.files_kept, L" The older version of %lld file stays beside the new one; the log says why.",
                       L" The older versions of %lld files stay beside the new ones; the log says why."),
                 (long long)cu.files_kept);
-        if (cu.files_failed)
+        if (cu.files_failed && j->catch_up == 3)
+            say(j, TN(cu.files_failed, L" That of %lld file could not be put there; the log says why.",
+                      L" Those of %lld files could not be put there; the log says why."),
+                (long long)cu.files_failed);
+        else if (cu.files_failed)
             say(j, TN(cu.files_failed, L" %lld file could not be brought up to date; the log says why.",
                       L" %lld files could not be brought up to date; the log says why."),
                 (long long)cu.files_failed);
@@ -7622,6 +7742,9 @@ static DWORD WINAPI worker(LPVOID arg)
             say(j, TN(j->behind, L" %lld file is not brought up to date yet: it is older here than its last backup, or not here.",
                       L" %lld files are not brought up to date yet: they are older here than their last backup, or not here."),
                 (long long)j->behind);
+        if (j->parted)
+            say(j, TN(j->parted, L" %lld file was changed, renamed or deleted in two places.", L" %lld files were changed, renamed or deleted in two places."),
+                (long long)j->parted);
         /* Not new: the same checksum is no new file (critique 0.22.0, 30). */
         int64_t back_same = st.files_back - st.files_back_older - st.files_back_left_out;
         if (back_same)
@@ -8863,6 +8986,12 @@ static void start_next_job(void)
         swprintf(what_buf, 700, T(L"Checking what was just written to %ls..."), name);
         what = what_buf;
     }
+    if (j->take_from) {
+        wchar_t name[600];
+        media_name(j->take_from, name, 600); /* the worker has not started yet */
+        swprintf(what_buf, 700, T(L"Bringing in what %ls knows, then scanning your backup roots..."), name);
+        what = what_buf;
+    }
     if (j->kind == JOB_TEST) {
         wchar_t name[600];
         if (j->label) {
@@ -8980,7 +9109,7 @@ static void enqueue(job *j)
                 return;
             }
     /* Likewise folder scans: one waiting to run covers this one. */
-    if (j->kind == JOB_SCAN)
+    if (j->kind == JOB_SCAN && !j->catch_up && !j->take_from) /* those do more than a scan */
         for (job *q = g_queue; q; q = q->next)
             if (q->kind == JOB_SCAN && q->bitrot >= j->bitrot) {
                 if (j->then_backup && !q->then_backup) q->then_backup = j->then_backup;
@@ -11021,6 +11150,7 @@ typedef struct figures {
                         it is checked (bd_list_risk_held; critique 0.26.0, 28); 0 none */
     int held_check, held_connected; /* it needs a check; it is plugged in */
     bd_unseen us;     /* those by kind, folders the scan could not list, roots away */
+    bd_behind parted; /* files changed, renamed or deleted in two places */
     int64_t waits_scan; /* files short of the goal that only a scan can help: not read, or online-only; none in away_files */
     int n_unread_named;          /* of those that could not be read, the first by name */
     int64_t unread_failed;       /* those not in use, but unreadable */
@@ -11311,6 +11441,7 @@ static figures *read_figures(int64_t next_media, int next_rows)
     f->has_risk = bd_safety_get(g_cat, 0, &safety) == BD_OK;
     f->risk = safety.risk;
     f->us = safety.unseen;
+    if (bd_behind_get(g_cat, 0, &f->parted) != BD_OK) memset(&f->parted, 0, sizeof(f->parted));
     f->not_read = f->us.files_unreadable + f->us.files_not_yet + f->us.files_cloud;
     if (f->us.files_unreadable) bd_files_unread(g_cat, fig_unread_cb, f);
     if (f->us.folders) {
@@ -18425,154 +18556,115 @@ static int dbcopy_offered(int64_t id)
     return 0;
 }
 
-/* The copies of other lines of the database that the recovery it was opened
- * by looked at, did not take and named: not offered again right after it
- * (critique 0.26.0, 4). Forgotten as the database closes. */
-static char *g_named_copies[64];
-static int g_n_named_copies;
-
-static int copy_named(const char *path, int add)
+/* What the copies of the database on this drive know, brought into the open
+ * one, and a scan after it. secret (freed here): opens them, when the open
+ * database cannot. 1 when it was started. */
+static int take_in_from(int64_t id, char *secret, int recovery)
 {
-    for (int i = 0; i < g_n_named_copies; i++) {
-        const char *a = g_named_copies[i], *b = path;
-        while (*a && *b && (tolower((unsigned char)*a) == tolower((unsigned char)*b) || ((*a == '\\' || *a == '/') && (*b == '\\' || *b == '/'))))
-            a++, b++;
-        if (!*a && !*b) return 1;
+    if (!unlock_ui(T(L"This database is encrypted. Enter its passphrase to bring in what the drive knows."))) {
+        free_secret(secret);
+        return 0;
     }
-    if (add && g_n_named_copies < 64 && (g_named_copies[g_n_named_copies] = xstrdup(path)) != NULL) g_n_named_copies++;
-    return 0;
+    job *j = new_job(JOB_SCAN);
+    if (!j) {
+        free_secret(secret);
+        return 0;
+    }
+    j->take_from = id;
+    j->take_secret = secret;
+    j->take_recovery = recovery;
+    enqueue(j);
+    return 1;
 }
 
-static void copies_named_clear(void)
+/* It opens with a passphrase that the open database does not have. */
+static void take_in_ask_secret(const job *j)
 {
-    while (g_n_named_copies > 0) free(g_named_copies[--g_n_named_copies]);
+    wchar_t name[600], text[900];
+    int recovery = 0;
+    media_name(j->take_from, name, 600);
+    if (j->take_secret)
+        swprintf(text, 900, j->take_recovery ? T(L"That recovery key does not open the copy of the database on %ls. Try again.")
+                                             : T(L"That passphrase does not open the copy of the database on %ls. Try again."), name);
+    else
+        swprintf(text, 900, T(L"The copy of the database on %ls opens with another passphrase than this one. Enter that one to bring in what it knows."), name);
+    char *p = ask_unlock_secret(g_main, text, 1, &recovery);
+    if (p) take_in_from(j->take_from, p, recovery);
 }
 
-/* A drive whose copy of the database was not taken, though that one knows
- * backups the open one does not: a warning stays until it is. */
+static void not_taken_forget(int64_t id)
+{
+    int n = 0;
+    for (int i = 0; i < g_n_not_taken; i++)
+        if (g_not_taken[i].id != id) g_not_taken[n++] = g_not_taken[i];
+    g_n_not_taken = n;
+}
 
-/* The newest copy of the database on a plugged-in drive, next to the open
- * one: a later revision (the open database may be an older copy, recovered
- * from a drive that missed the last backups), or two copies of the
- * database used separately. BRODALF offers; it never switches by itself. */
+/* A plugged-in drive whose copy of the database knows backups that the open
+ * one does not: it was used on another PC, or the open one was recovered
+ * from an older copy. Offered to be brought in, once each time BRODALF runs;
+ * a warning stays until it is. 1 if it is brought in now. */
 static int offer_drive_database(int64_t id)
 {
     if (dbcopy_offered(id)) return 0;
     bd_drive_catalog dc;
     if (bd_media_catalog_compare(g_cat, id, &dc) != BD_OK) return 0;
-    if ((!dc.newer && !dc.separate && !dc.other_copy) || (dc.other_copy && dc.path && copy_named(dc.path, 0))) {
+    if (!dc.path || (!dc.newer && !dc.other_copy)) {
         free(dc.path);
         return 0;
     }
-    int recovered = 0;
     if (g_n_dbcopy_offered < 64) g_dbcopy_offered[g_n_dbcopy_offered++] = id;
-    wchar_t name[600], written[64], saved[64], content[2000];
+    wchar_t name[600], written[64], content[2000];
     media_name(id, name, 600);
     format_time_ms(dc.written_ms, written, 64);
-    format_time_ms(dc.open_saved_ms, saved, 64);
-    if (dc.newer || dc.other_copy) {
-        swprintf(content, 2000, T(L"%ls holds a newer version of this database: version %lld, written to the drive %ls. The open database "
-                                L"is version %lld, saved %ls.\n\nThe open one may be an older copy, for example one recovered from a "
-                                L"drive that missed the last backups. Then backups made since are only in the drive's copy, and a "
-                                L"restore from the open one misses them."),
-                 name, (long long)dc.revision, written, (long long)dc.open_revision, saved);
-        if (dc.other_copy) /* whatever its revision: its number does not tell */
-            swprintf(content, 2000, T(L"%ls holds a copy of this database that the open one did not save: version %lld, written to the "
-                                    L"drive %ls. The open database is version %lld, saved %ls.\n\nAnother copy of this database "
-                                    L"was used and backed up to this drive, for example the one used before the open one was "
-                                    L"recovered from an older drive. Backups made with that copy are only in the drive's copy, and a "
-                                    L"restore from the open one misses them."),
-                     name, (long long)dc.revision, written, (long long)dc.open_revision, saved);
-        if (dc.separate)
-            wcsncat(content, T(L"\n\nThe drive also holds two different copies of that version: two copies of this database were used "
-                               L"separately."), 1999 - wcslen(content));
-        /* What a restore from the open one would miss, and what the files
-         * here may be behind. */
-        bd_copy_lacks la;
-        memset(&la, 0, sizeof(la));
-        int told = dc.path && bd_catalog_copy_lacks(g_cat, dc.path, &la) == BD_OK;
-        int64_t lacks = la.new_files + la.newer_files;
-        if (lacks) {
-            size_t len = wcslen(content);
-            swprintf(content + len, 2000 - len,
-                     TN(lacks, L"\n\nThe open one does not know the last backup of %lld file (%lld new, %lld changed since). If the file here was "
-                               L"restored from another drive, it is an older version.",
-                        L"\n\nThe open one does not know the last backup of %lld files (%lld new, %lld changed since). If the files here were "
-                        L"restored from another drive, they are older versions."),
-                     (long long)lacks, (long long)la.new_files, (long long)la.newer_files);
-        } else if (told) {
-            size_t len = wcslen(content);
-            swprintf(content + len, 2000 - len, L"\n\n%ls", T(L"The open one knows the last backup of every file that the drive's copy lists."));
-        }
-        int recover_first = lacks > 0 || (dc.newer && !told);
-        TASKDIALOG_BUTTON b[2] = {
-            {4200, T(L"Recover from this drive\nBRODALF copies its database to this PC and opens it in place of the one open now. "
-                     L"The open one stays on this PC as it is, and nothing on the drive is changed.")},
-            {4201, T(L"Keep the open database\nBRODALF does not ask again until it is opened again.")},
-        };
-        TASKDIALOGCONFIG tc;
-        memset(&tc, 0, sizeof(tc));
-        tc.cbSize = sizeof(tc);
-        tc.hwndParent = g_main;
-        tc.hInstance = g_inst;
-        tc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION;
-        tc.pszWindowTitle = APP_NAME;
-        tc.pszMainIcon = TD_WARNING_ICON;
-        tc.pszMainInstruction = dc.other_copy ? T(L"This drive has another copy of this database: recover from it?")
-                                              : T(L"This drive has a newer database: recover from it?");
-        tc.pszContent = content;
-        tc.cButtons = 2;
-        tc.pButtons = b;
-        tc.nDefaultButton = recover_first ? 4200 : 4201;
-        int pressed = 4201;
-        if (SUCCEEDED(task_dialog(&tc, &pressed, NULL, NULL)) && pressed == 4200 && dc.path) recovered = recover_copy(dc.path, 1);
-        if (!recovered && g_n_kept_open < (int)COUNT_OF(g_kept_open)) {
-            g_kept_open[g_n_kept_open].id = id;
-            g_kept_open[g_n_kept_open++].lacks = lacks;
-        }
-    } else {
-        swprintf(content, 2000, T(L"%ls holds two different copies of version %lld of this database: two copies of it were used "
-                                L"separately, for example one on this PC and one recovered or carried elsewhere. Each holds backups "
-                                L"the other does not know of.\n\nBoth stay on the drive; nothing was overwritten. To see what the "
-                                L"other one holds, use File > Recover the database from a backup drive... and choose that drive."),
-                 name, (long long)dc.revision);
-        log_append(content);
-        MessageBoxW(g_main, content, APP_NAME, MB_ICONWARNING);
-    }
+    bd_copy_lacks la;
+    memset(&la, 0, sizeof(la));
+    int told = bd_catalog_copy_lacks(g_cat, dc.path, &la) == BD_OK;
     free(dc.path);
-    return recovered;
-}
-
-/* From the warning that the open database was kept: the same question. */
-static void offer_kept_again(int64_t id)
-{
-    bd_drive_catalog dc;
-    wchar_t name[600], line[900];
-    media_name(id, name, 600);
-    if (bd_media_catalog_compare(g_cat, id, &dc) != BD_OK || !dc.path) {
-        swprintf(line, 900, T(L"Plug in %ls first."), name);
-        MessageBoxW(g_main, line, APP_NAME, MB_ICONINFORMATION);
-        return;
+    int64_t lacks = la.new_files + la.newer_files;
+    swprintf(content, 2000, T(L"%ls holds a copy of this database, written there %ls, that was not made by the open one: it was used on another PC, say, "
+                            L"or before the open one was recovered from an older drive."),
+             name, written);
+    size_t len = wcslen(content);
+    if (lacks)
+        swprintf(content + len, 2000 - len,
+                 TN(lacks, L"\n\nThe open one does not know the last backup of %lld file (%lld new, %lld changed since).",
+                    L"\n\nThe open one does not know the last backup of %lld files (%lld new, %lld changed since)."),
+                 (long long)lacks, (long long)la.new_files, (long long)la.newer_files);
+    else if (told)
+        swprintf(content + len, 2000 - len, L"\n\n%ls",
+                 T(L"The open one knows the last backup of every file it lists, but not all of its older versions, copies or drives."));
+    TASKDIALOG_BUTTON b[2] = {
+        {4200, T(L"Bring in what this drive knows\nThe open database then knows its backups too. No file on this PC or on a drive is changed. What is "
+                 L"newer on a drive than here is named after it, and so are files changed in both places.")},
+        {4201, T(L"Not now\nA restore from the open database misses those backups until then. The top of the window says so.")},
+    };
+    TASKDIALOGCONFIG tc;
+    memset(&tc, 0, sizeof(tc));
+    tc.cbSize = sizeof(tc);
+    tc.hwndParent = g_main;
+    tc.hInstance = g_inst;
+    tc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION;
+    tc.pszWindowTitle = APP_NAME;
+    tc.pszMainIcon = TD_INFORMATION_ICON;
+    tc.pszMainInstruction = T(L"This drive knows backups that the open database does not");
+    tc.pszContent = content;
+    tc.cButtons = 2;
+    tc.pButtons = b;
+    tc.nDefaultButton = 4200;
+    int pressed = 4201;
+    not_taken_forget(id);
+    /* Until it is in, also when that fails or is stopped. */
+    if (g_n_not_taken < (int)COUNT_OF(g_not_taken)) {
+        g_not_taken[g_n_not_taken].id = id;
+        g_not_taken[g_n_not_taken++].lacks = lacks;
     }
-    free(dc.path);
-    int n = 0;
-    for (int i = 0; i < g_n_dbcopy_offered; i++)
-        if (g_dbcopy_offered[i] != id) g_dbcopy_offered[n++] = g_dbcopy_offered[i];
-    g_n_dbcopy_offered = n;
-    n = 0;
-    for (int i = 0; i < g_n_kept_open; i++)
-        if (g_kept_open[i].id != id) g_kept_open[n++] = g_kept_open[i];
-    g_n_kept_open = n;
-    if (offer_drive_database(id)) return;
-    if (g_n_kept_open == n) {
-        swprintf(line, 900, T(L"%ls no longer holds a newer copy of this database."), name);
-        log_append(line);
-    }
-    update_drives_label();
+    return SUCCEEDED(task_dialog(&tc, &pressed, NULL, NULL)) && pressed == 4200 && take_in_from(id, NULL, 0);
 }
 
 /* Each plugged-in drive's copy of the database: see offer_drive_database.
- * 1 if one was recovered in place of the open database. */
+ * One at a time: what it brings in may be all that the next one knows, which
+ * is asked about once it is in (after_scan). 1 if one is brought in now. */
 static int offer_drive_databases(void)
 {
     id_list l = {{0}, 0};
@@ -18960,7 +19052,7 @@ static void after_drives(job *j)
         offer_new_passphrase(g_main);
     }
     for (int i = 0; i < j->n_new; i++)
-        if (offer_drive_database(j->new_ids[i])) return; /* recovered in its place: the rest was for the one closed */
+        if (offer_drive_database(j->new_ids[i])) break; /* the others once that is in (after_scan) */
     /* Every drive plugged in, not only the new ones: a clone plugged in
      * beside its drive is no new drive. */
     {
@@ -25564,10 +25656,33 @@ static void unread_warnings(void)
     }
 }
 
+/* A file here is otherwise than on another PC, or than before the database was
+ * recovered, and that is for the person to settle; nothing is lost by it. */
+static void parted_warning(void)
+{
+    if (!g_figs) return;
+    const bd_behind *b = &g_figs->parted;
+    int64_t n = b->both + b->renamed + b->deleted;
+    if (!n) return;
+    wchar_t key[80];
+    raw_swprintf(key, 80, L"parted:%lld", (long long)n);
+    warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
+    if (!w) return;
+    if (b->both)
+        swprintf(w->title, 200, TN(b->both, L"%lld file was changed here and in another place too", L"%lld files were changed here and in another place too"), (long long)b->both);
+    else
+        swprintf(w->title, 200, TN(n, L"%lld file was renamed or deleted in another place, and is as it was here",
+                                   L"%lld files were renamed or deleted in another place, and are as they were here"), (long long)n);
+    swprintf(w->text, 900, L"%ls",
+             b->both ? T(L"Yours stays as it is and is backed up. The other version is kept on your drives.") : T(L"Nothing was changed here. Look which they are, and say what is right."));
+    warn_button(w, 0, WA_BEHIND, 0, L"%ls", T(L"Look at them..."));
+}
+
 static void later_warnings(void)
 {
     wchar_t key[80];
     unread_warnings();
+    parted_warning();
     if (g_in_use_note.n && !in_use_quiet()) {
         raw_swprintf(key, 80, L"inuse:%d:%lld", g_in_use_note.n, (long long)g_in_use_note.bytes);
         warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
@@ -25752,9 +25867,9 @@ static void away_newer_words(const newer_away *a, wchar_t *out, size_t cap)
     format_time_ms(g_recovered_saved, when, 64);
     swprintf(out, cap,
              TN(a->n, L"Not looked at, as it is not plugged in: %ls. If it was backed up after %ls, it holds a newer copy of the "
-                     L"database: plug it in and recover from it instead.",
+                     L"database: plug it in, and BRODALF offers to bring in what it knows.",
                 L"Not looked at, as they are not plugged in: %ls. If one was backed up after %ls, it holds a newer copy of the "
-                L"database: plug it in and recover from it instead."),
+                L"database: plug it in, and BRODALF offers to bring in what it knows."),
              a->names, when);
 }
 
@@ -25836,20 +25951,60 @@ static int behind_away_cb(void *ctx, const bd_behind_info *f)
     return 0;
 }
 
+/* The first files of one kind of bd_list_parted, by name. */
+typedef struct { bd_parted_kind kind; int n; wchar_t names[700]; } parted_names;
+
+static int parted_names_cb(void *ctx, const bd_parted_info *f)
+{
+    parted_names *p = ctx;
+    if (f->kind != p->kind) return 0;
+    if (p->n++ >= 4) return 0;
+    wchar_t *src = widen(f->source_name), *rel = widen(f->rel_path), *to = widen(f->other_name && f->other_name[0] ? f->other_name : ""), file[1200];
+    root_path(src, rel, file, 1200);
+    size_t len = wcslen(p->names);
+    const wchar_t *last = to ? wcsrchr(to, L'/') : NULL;
+    if (to && to[0]) swprintf(p->names + len, COUNT_OF(p->names) - len, T(L"\n    %.120ls (there: %.60ls)"), file, last ? last + 1 : to);
+    else swprintf(p->names + len, COUNT_OF(p->names) - len, L"\n    %.150ls", file);
+    p->names[COUNT_OF(p->names) - 1] = 0;
+    free(src);
+    free(rel);
+    free(to);
+    return 0;
+}
+
+static void parted_add(wchar_t *text, size_t cap, bd_parted_kind kind, const wchar_t *what)
+{
+    parted_names p;
+    memset(&p, 0, sizeof(p));
+    p.kind = kind;
+    bd_list_parted(g_cat, 0, parted_names_cb, &p);
+    size_t len = wcslen(text);
+    swprintf(text + len, cap - len, L"%ls%ls%ls%ls", len ? L"\n\n" : L"", what, p.names, p.n > 4 ? L"\n    ..." : L"");
+    text[cap - 1] = 0;
+}
+
 /* Files on this PC that are older than their last backup, or not there,
- * since the database was recovered or a root pointed at another folder:
- * bring them up to date, or say that they are right (bd_list_behind). */
+ * since the database was recovered, a root pointed at another folder or what
+ * a drive knows brought in: bring them up to date, or say that they are
+ * right (bd_list_behind); and those changed, renamed or deleted in two
+ * places (bd_list_parted). */
 static void ask_behind(void)
 {
+    static wchar_t text[6000];
     bd_behind b;
-    if (!g_cat || bd_behind_get(g_cat, 0, &b) != BD_OK || b.older + b.missing == 0) return;
-    int64_t n = b.older + b.missing;
-    wchar_t title[300], text[1600], part[600];
+    if (!g_cat || bd_behind_get(g_cat, 0, &b) != BD_OK) return;
+    int64_t n = b.older + b.missing, parted = b.both + b.renamed + b.deleted;
+    if (!n && !parted) return;
+    wchar_t title[300], part[600];
     behind_away a;
     memset(&a, 0, sizeof(a));
-    bd_list_behind(g_cat, 0, behind_away_cb, &a);
-    swprintf(title, 300, TN(n, L"%lld file on this PC is not brought up to date yet", L"%lld files on this PC are not brought up to date yet"), (long long)n);
     text[0] = 0;
+    if (n) {
+        bd_list_behind(g_cat, 0, behind_away_cb, &a);
+        swprintf(title, 300, TN(n, L"%lld file on this PC is not brought up to date yet", L"%lld files on this PC are not brought up to date yet"), (long long)n);
+    } else {
+        swprintf(title, 300, TN(parted, L"%lld file was changed, renamed or deleted in two places", L"%lld files were changed, renamed or deleted in two places"), (long long)parted);
+    }
     if (b.older) {
         swprintf(part, 600, TN(b.older, L"%lld file is an older version than its last backup.\n", L"%lld files are older versions than their last backup.\n"), (long long)b.older);
         wcscat(text, part);
@@ -25858,25 +26013,57 @@ static void ask_behind(void)
         swprintf(part, 600, TN(b.missing, L"%lld backed-up file is not here.\n", L"%lld backed-up files are not here.\n"), (long long)b.missing);
         wcscat(text, part);
     }
-    swprintf(part, 600, L"\n%ls", T(L"That is since the database was recovered, or a backup root was pointed at another folder: BRODALF does not count them as "
-                                    L"changed or deleted by you."));
-    wcscat(text, part);
+    if (n) {
+        swprintf(part, 600, L"\n%ls", T(L"They were backed up on another PC, or before the database was recovered or a backup root was pointed at another folder: "
+                                        L"BRODALF does not count them as changed or deleted by you."));
+        wcscat(text, part);
+    }
     if (a.files && a.names[0]) {
         swprintf(part, 600, TN(a.files, L"\n\nPlug in the drive that has the last version of %lld of them: %ls.",
                                L"\n\nPlug in the drives that have the last versions of %lld of them: %ls."), (long long)a.files, a.names);
         wcscat(text, part);
     }
-    TASKDIALOG_BUTTON bt[3];
-    int k = 0;
+    if (b.lost) {
+        swprintf(part, 600, TN(b.lost, L"\n\nNo drive has the last version of %lld of them any more: the next scan takes it as it is here.",
+                               L"\n\nNo drive has the last versions of %lld of them any more: the next scan takes them as they are here."), (long long)b.lost);
+        wcscat(text, part);
+    }
+    if (b.both) {
+        swprintf(part, 600, TN(b.both, L"%lld file was changed here and in another place too. Yours stays; the other version is kept on your drives:",
+                               L"%lld files were changed here and in another place too. Yours stay; the other versions are kept on your drives:"), (long long)b.both);
+        parted_add(text, COUNT_OF(text), BD_PARTED_BOTH, part);
+    }
+    if (b.renamed) {
+        swprintf(part, 600, TN(b.renamed, L"%lld file was renamed or moved in the other place, and has its earlier name here:",
+                               L"%lld files were renamed or moved in the other place, and have their earlier names here:"), (long long)b.renamed);
+        parted_add(text, COUNT_OF(text), BD_PARTED_RENAMED, part);
+    }
+    if (b.deleted) {
+        swprintf(part, 600, TN(b.deleted, L"%lld file was deleted in the other place, and is still here. BRODALF does not delete it; do that yourself if it is to go:",
+                               L"%lld files were deleted in the other place, and are still here. BRODALF does not delete them; do that yourself if they are to go:"), (long long)b.deleted);
+        parted_add(text, COUNT_OF(text), BD_PARTED_GONE, part);
+    }
+    TASKDIALOG_BUTTON bt[4];
+    int k = 0, first = 4302;
     if (b.ready) {
+        bt[k].nButtonID = first = 4300;
+        bt[k++].pszButtonText = T(L"Bring them up to date\nBRODALF puts the last version of each back in its folder, from the drives plugged in, and gives renamed files "
+                                  L"their last names. An older file is taken away only when a drive plugged in has a good copy of it; otherwise it stays beside, "
+                                  L"named .brodalf-older.");
+    } else if (b.renamed) {
         bt[k].nButtonID = 4300;
-        bt[k++].pszButtonText = T(L"Bring them up to date\nBRODALF puts the last version of each back in its folder, from the drives plugged in. An older file is taken away only when "
-                                  L"a drive plugged in has a good copy of it; otherwise it stays beside, named .brodalf-older.");
+        bt[k++].pszButtonText = T(L"Give the renamed files their last names\nNothing in them changes.");
+    }
+    if (b.both_ready) {
+        bt[k].nButtonID = 4303;
+        bt[k++].pszButtonText = T(L"Put the other version beside mine\nFor each file changed in both places, from the drives plugged in. Its name says that it was restored; "
+                                  L"yours is not changed.");
     }
     bt[k].nButtonID = 4301;
-    bt[k++].pszButtonText = T(L"They are right as they are\nThe scan then counts them as changed or deleted since their last backup.");
+    bt[k++].pszButtonText = n ? T(L"They are right as they are\nThe scan then counts them as changed or deleted since their last backup.")
+                              : T(L"They are right as they are here\nThey are not named again. The versions from the other place stay on your drives.");
     bt[k].nButtonID = 4302;
-    bt[k++].pszButtonText = T(L"Not now\nBackups leave them out until then. The top of the window says so.");
+    bt[k++].pszButtonText = n ? T(L"Not now\nBackups leave them out until then. The top of the window says so.") : T(L"Not now\nThe top of the window says so until then.");
     TASKDIALOGCONFIG tc;
     memset(&tc, 0, sizeof(tc));
     tc.cbSize = sizeof(tc);
@@ -25889,12 +26076,12 @@ static void ask_behind(void)
     tc.pszContent = text;
     tc.cButtons = (UINT)k;
     tc.pButtons = bt;
-    tc.nDefaultButton = b.ready ? 4300 : 4302;
+    tc.nDefaultButton = first;
     int pressed = 4302;
-    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL)) || (pressed != 4300 && pressed != 4301)) return;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL)) || (pressed != 4300 && pressed != 4301 && pressed != 4303)) return;
     job *s = new_job(JOB_SCAN);
     if (!s) return;
-    s->catch_up = pressed == 4300 ? 1 : 2;
+    s->catch_up = pressed == 4300 ? 1 : pressed == 4303 ? 3 : 2;
     enqueue(s);
 }
 
@@ -25917,11 +26104,17 @@ static void after_scan(job *j)
     }
     if (j->roots_missing) ask_missing_roots();
     if (j->roots_back) ask_old_places();
+    if (j->take_from) {
+        not_taken_forget(j->take_from);
+        update_drives_label();
+        offer_drive_databases(); /* another drive may know more still */
+    }
     /* Asked once for the same files; the headline goes on saying it. */
-    if (j->behind && j->behind != g_behind_asked && !g_queue && !j->catch_up) {
-        g_behind_asked = j->behind;
+    int64_t ask = j->behind * 1000000 + j->parted;
+    if (ask && ask != g_behind_asked && !g_queue && !j->catch_up) {
+        g_behind_asked = ask;
         ask_behind();
-    } else if (!j->behind) {
+    } else if (!ask) {
         g_behind_asked = 0;
     }
     note_links(); /* waits in the warning bar */
@@ -33129,25 +33322,24 @@ static void cut_warning(void)
         swprintf(w->title, 200, L"%ls", T(L"Your database was recovered from a backup drive"));
         swprintf(w->text, 900, L"%.899ls", rec);
     }
-    for (int i = 0; g_figs && i < g_n_kept_open; i++) {
+    for (int i = 0; g_figs && i < g_n_not_taken; i++) {
         const drive_snap *d = NULL;
         for (int k = 0; k < g_figs->dl.n; k++)
-            if (g_figs->dl.items[k].id == g_kept_open[i].id) d = &g_figs->dl.items[k];
+            if (g_figs->dl.items[k].id == g_not_taken[i].id) d = &g_figs->dl.items[k];
         wchar_t key[80];
-        raw_swprintf(key, 80, L"keptopen:%lld", (long long)g_kept_open[i].id);
+        raw_swprintf(key, 80, L"keptopen:%lld", (long long)g_not_taken[i].id);
         if (!d || (w = warn_add(TONE_WARN, GLYPH_BANG, key)) == NULL) continue;
         wchar_t *name = widen(d->label);
-        swprintf(w->title, 200, T(L"%.120ls holds another copy of this database"), name ? name : L"");
-        int64_t lacks = g_kept_open[i].lacks;
+        swprintf(w->title, 200, T(L"%.120ls knows backups that the open database does not"), name ? name : L"");
+        int64_t lacks = g_not_taken[i].lacks;
         if (lacks)
             swprintf(w->text, 900, TN(lacks, L"The open database does not know the last backup of %lld file. What is on this PC may be an older version, and a restore from the open database misses the newer one.",
                                       L"The open database does not know the last backup of %lld files. What is on this PC may be older versions, and a restore from the open database misses the newer ones."),
                      (long long)lacks);
         else
             swprintf(w->text, 900, L"%ls",
-                     T(L"You kept the open database. What was backed up with the drive's copy may be in no list here, and a restore from "
-                       L"the open one misses it."));
-        if (d->connected) warn_button(w, 0, WA_RECOVER_FROM, d->id, L"%ls", T(L"Recover from it..."));
+                     T(L"Older versions, copies or drives. A restore from the open database misses them."));
+        if (d->connected) warn_button(w, 0, WA_TAKE_IN, d->id, L"%ls", T(L"Bring in what this drive knows"));
         free(name);
     }
     if (!g_cut.active || (w = warn_add(TONE_WARN, GLYPH_BANG, g_cut.key)) == NULL) return;
@@ -33404,7 +33596,8 @@ static void warn_action(int row, int k)
     case WA_CUT_CONTINUE: cut_act(w->act[k], arg); break;
     case WA_CHANGED: if (show_changed(arg)) back_up_changes(arg); break;
     case WA_DAMAGED: cmd_table(TABLE_DAMAGED); break;
-    case WA_RECOVER_FROM: offer_kept_again(arg); break;
+    case WA_TAKE_IN: take_in_from(arg, NULL, 0); break;
+    case WA_BEHIND: ask_behind(); break;
     case WA_NEXT_TAB:
         g_next_media = arg;
         g_page_stale[TAB_NEXT] = 1;
@@ -34166,7 +34359,8 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped)
         g_jp_state = JP_FAILED;
         /* It failed as the drive was set up: not "Backup failed", as no
          * backup started (UX review 0.20.0, 2). */
-        swprintf(g_jp_title, 600, L"%ls", j->setup_failed ? T(L"Setting up the drive failed") : T(g_job_fail_title[k]));
+        swprintf(g_jp_title, 600, L"%ls", j->setup_failed ? T(L"Setting up the drive failed")
+                                              : j->take_from && !j->n_took ? T(L"What the drive knows was not brought in") : T(g_job_fail_title[k]));
         /* Not "Show the log": the button beside it shows and hides the log
          * under the tabs (UX review 18). This one opens the list of what
          * went wrong, or else the app log file. */
@@ -34292,6 +34486,10 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped)
             wchar_t c[COUNT_CAP];
             swprintf(g_jp_title, 600, TN(j->scan_read, L"No damaged files found in %ls file", L"No damaged files found in %ls files"),
                      count_str(j->scan_read, c));
+        } else if (j->n_took) {
+            wchar_t name[600];
+            media_name(j->take_from, name, 600);
+            swprintf(g_jp_title, 600, T(L"The open database knows now what %.500ls knew"), name);
         }
     }
     if (j->kind == JOB_RESTORE && j->status == BD_OK && !stopped && !drive_gone && j->dest && j->dest[0]) {
@@ -36596,6 +36794,8 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 } else if (j->n_tell > j->need_pass) {
                     show_job_problems(j, headline);
                 }
+            } else if (j->take_from && j->status == BD_ERR_PASSPHRASE) {
+                take_in_ask_secret(j);
             } else if (j->kind == JOB_RESTORE && j->status == BD_ERR_IO) {
                 /* The folder chosen is full or cannot be written: the
                  * message says which, and why. Nothing went wrong in BRODALF. */
@@ -37030,12 +37230,11 @@ static void close_database(void)
     g_behind_asked = 0;
     g_recovered_told = 0;
     g_n_recovered_looked = 0;
-    g_n_kept_open = 0;
+    g_n_not_taken = 0;
     g_recover_scan = 0;
     g_recovered_lacks = 0;
     g_sb_state[0] = 0;
     g_n_dbcopy_offered = 0;
-    copies_named_clear();
     needs_check_forget();
     g_n_suspect_offered = 0;
     g_not_wiped_id = 0;
@@ -38388,7 +38587,6 @@ static int recover_copy(const char *path, int exact)
                        L"used, whatever its version."),
                      where, (long long)(c->own_revision > 0 ? c->own_revision : c->revision), when);
             log_append(line);
-            copy_named(c->path, 1);
             other_lines++;
         }
         /* A check writes no copy of the database to the drive: one done
@@ -38417,8 +38615,8 @@ static int recover_copy(const char *path, int exact)
             swprintf(msg, COUNT_OF(msg),
                      T(L"Your drives hold copies of two lines of this database: one was used on after the database was "
                        L"recovered from an older copy (or a copy of it was used apart). BRODALF opened the newest copy of "
-                       L"the line saved last, from %ls: version %lld, saved %ls.\n\nThe log names the other copies; they "
-                       L"stay on the drives as they are."),
+                       L"the line saved last, from %ls: version %lld, saved %ls.\n\nThe log names the other copies. BRODALF "
+                       L"offers next to bring in what they know."),
                      where, (long long)used_rev, when);
             MessageBoxW(g_main, msg, APP_NAME, MB_ICONINFORMATION);
         } else if (n_bad && other && rp.c[start].bad && used_rev != rp.c[start].revision) {

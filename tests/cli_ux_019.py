@@ -255,7 +255,7 @@ write(os.path.join(qsrc, "m.txt"), "more")
 expect(0, "35a: back up to Delta alone", "backup", pcat, "Delta", "--scan")
 r1 = os.path.join(WORK, "r1.brodalf")
 expect(0, "35a: recover from the older drive", "recover", dA, r1,
-       out=["A newer copy of the database is on %s, which was not given" % dB, "brodalf-cli recover %s %s" % (dB, r1)])
+       out=["A newer copy of the database is on %s, which was not given" % dB, "brodalf-cli take-in %s %s" % (r1, dB)])
 os.rename(dB, dB + "-away")
 expect(0, "35a: recover with a drive not plugged in", "recover", dA, os.path.join(WORK, "r2.brodalf"),
        out='Not looked at, as it is not plugged in: "Delta"')

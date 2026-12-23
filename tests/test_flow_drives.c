@@ -175,7 +175,7 @@ static void test_two_copies_same_revision(void)
     REQUIRE_OK(bd_media_connect(old, at("d3/A"), &id, quiet, NULL), old);
     bd_drive_catalog dc;
     REQUIRE_OK(bd_media_catalog_compare(old, a, &dc), old);
-    CHECK(dc.newer == 1 && dc.revision == newest && dc.separate == 0);
+    CHECK(dc.newer == 1 && dc.revision == newest);
     CHECK(dc.open_revision < newest && dc.open_saved_ms > 0 && dc.written_ms > 0);
     CHECK(dc.path && strstr(dc.path, "catalog-r") != NULL);
     free(dc.path);
@@ -212,7 +212,7 @@ static void test_two_copies_same_revision(void)
     int64_t rev = 0;
     CHECK(bd_media_copy_clash(old, a, &rev) == 1 && rev == newest);
     REQUIRE_OK(bd_media_catalog_compare(old, a, &dc), old);
-    CHECK(dc.separate == 1 && dc.newer == 0 && dc.revision == newest);
+    CHECK(dc.other_copy == 1 && dc.newer == 0 && dc.revision == newest);
     free(dc.path);
     /* Copied again unchanged: no third copy. */
     REQUIRE_OK(bd_catalog_copy_to_media(old, a), old);

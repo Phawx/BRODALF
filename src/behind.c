@@ -37,6 +37,18 @@ static int run1(bd_catalog *cat, const char *sql, int64_t a, int64_t b)
     return rc == SQLITE_DONE ? 0 : -1;
 }
 
+/* The number the SQL finds with ?1; -1 on an error, 0 for nothing. */
+static int64_t one(bd_catalog *cat, const char *sql, int64_t a)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) return -1;
+    sqlite3_bind_int64(q, 1, a);
+    int rc = sqlite3_step(q);
+    int64_t v = rc == SQLITE_ROW ? sqlite3_column_int64(q, 0) : rc == SQLITE_DONE ? 0 : -1;
+    sqlite3_finalize(q);
+    return v;
+}
+
 int bd_behind_from_now(bd_catalog *cat, int64_t source_id)
 {
     char key[48], v[32];
@@ -74,6 +86,12 @@ int bd_behind_into(bd_catalog *cat, int64_t from, int64_t into)
 
 int bd_behind_marks_tidy(bd_catalog *cat)
 {
+    /* None: nothing is written, so a scan that finds nothing is no change. */
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM parted LIMIT 1", -1, &q, NULL) != SQLITE_OK) return -1;
+    int any = sqlite3_step(q) == SQLITE_ROW;
+    sqlite3_finalize(q);
+    if (!any) return 0;
     return bd_exec(cat,
                    "DELETE FROM parted WHERE kind=" BD_STR(BD_PARTED_CONTENTS) " AND (NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=parted.version_id AND c.state='ok')"
                    "  OR EXISTS(SELECT 1 FROM nodes n WHERE n.id=parted.node_id AND n.deleted=0 AND n.current_version_id=parted.version_id));"
@@ -121,7 +139,7 @@ static int old_names(bd_catalog *cat, bd_scan_stats *stats)
     int rc, bad = 0;
     if (run1(cat, "CREATE TEMP TABLE IF NOT EXISTS behind_name(id INTEGER PRIMARY KEY, found INTEGER NOT NULL UNIQUE, rel_path TEXT NOT NULL)", 0, 0) != 0 ||
         run1(cat, "DELETE FROM temp.behind_name", 0, 0) != 0 ||
-        run1(cat, "CREATE TEMP TABLE IF NOT EXISTS behind_place AS SELECT source_id, parent_id, rel_path, name, rel_fold, attrs, last_seen_ms, size FROM nodes WHERE 0", 0, 0) != 0 ||
+        run1(cat, "CREATE TEMP TABLE IF NOT EXISTS behind_place AS SELECT source_id, parent_id, rel_path, name, rel_fold, attrs, last_seen_ms, size, mtime_ns, btime_ns, current_version_id FROM nodes WHERE 0", 0, 0) != 0 ||
         run1(cat, "INSERT OR IGNORE INTO temp.behind_name SELECT b.id, f.id, n.rel_path FROM temp.behind_now b JOIN nodes n ON n.id=b.id"
                   " JOIN past e ON e.node_id=n.id AND e.rel_path IS NOT NULL AND e.source_id=n.source_id"
                   " JOIN nodes f ON f.source_id=n.source_id AND f.rel_path=e.rel_path AND f.is_dir=0 AND f.deleted=0 AND f.id<>n.id"
@@ -134,13 +152,18 @@ static int old_names(bd_catalog *cat, bd_scan_stats *stats)
         int64_t id = sqlite3_column_int64(q, 0), found = sqlite3_column_int64(q, 1);
         bad = run1(cat, "INSERT OR REPLACE INTO parted(node_id, kind, rel_path) SELECT id, " BD_STR(BD_PARTED_NAME) ", rel_path FROM temp.behind_name WHERE id=?1", id, 0) != 0 ||
               run1(cat, "DELETE FROM temp.behind_place", 0, 0) != 0 ||
-              run1(cat, "INSERT INTO temp.behind_place SELECT source_id, parent_id, rel_path, name, rel_fold, attrs, last_seen_ms, size FROM nodes WHERE id=?1", found, 0) != 0 ||
+              run1(cat, "INSERT INTO temp.behind_place SELECT source_id, parent_id, rel_path, name, rel_fold, attrs, last_seen_ms, size, mtime_ns, btime_ns, current_version_id FROM nodes WHERE id=?1", found, 0) != 0;
+        /* Only renamed since: then it is here, and nothing waits. */
+        int same = !bad && one(cat, "SELECT EXISTS(SELECT 1 FROM temp.behind_place p JOIN versions f ON f.id=p.current_version_id JOIN nodes n ON n.id=?1"
+                                    " JOIN versions v ON v.id=n.current_version_id AND v.hash=f.hash)", id) == 1;
+        bad = bad ||
               run1(cat, "DELETE FROM nodes WHERE id=?1", found, 0) != 0 || run1(cat, "DELETE FROM temp.scan_new WHERE node_id=?1", found, 0) != 0 ||
               run1(cat, "UPDATE nodes SET (source_id, parent_id, rel_path, name, rel_fold, attrs, last_seen_ms, unread_size)="
-                        "(SELECT source_id, parent_id, rel_path, name, rel_fold, attrs, last_seen_ms, size FROM temp.behind_place), unread=" BD_STR(BD_UNREAD_OLDER_NO) " WHERE id=?1", id, 0) != 0;
+                        "(SELECT source_id, parent_id, rel_path, name, rel_fold, attrs, last_seen_ms, size FROM temp.behind_place), unread=" BD_STR(BD_UNREAD_OLDER_NO) " WHERE id=?1", id, 0) != 0 ||
+              (same && run1(cat, "UPDATE nodes SET unread=0, unread_ms=NULL, unread_size=NULL, (mtime_ns, btime_ns)=(SELECT mtime_ns, btime_ns FROM temp.behind_place) WHERE id=?1", id, 0) != 0);
         stats->files_new--;
         stats->files_missing_here--;
-        stats->files_older_here++;
+        stats->files_older_here += !same;
     }
     sqlite3_finalize(q);
     return bad || rc != SQLITE_DONE ? -1 : 0;
@@ -229,13 +252,12 @@ int bd_behind_scan_end(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn log, voi
     };
     sqlite3_stmt *q;
     int64_t job = cat->job_top;
-    if (bd_behind_marks_tidy(cat) != 0) return -1;
     if (sqlite3_prepare_v2(cat->db, "SELECT 1 WHERE EXISTS(SELECT 1 FROM sources s JOIN settings k ON k.key='" KEY "'||s.id WHERE s.active<>0) OR EXISTS(SELECT 1 FROM temp.behind_was)",
                            -1, &q, NULL) != SQLITE_OK)
         return -1;
     int any = sqlite3_step(q) == SQLITE_ROW;
     sqlite3_finalize(q);
-    if (!any) return 0;
+    if (!any) return bd_behind_marks_tidy(cat);
     for (size_t i = 0; i < sizeof(FIND) / sizeof(FIND[0]); i++)
         if (run1(cat, FIND[i], job, 0) != 0) return -1;
     if (sqlite3_prepare_v2(cat->db, "SELECT COALESCE(SUM(why=" BD_STR(BD_UNREAD_OLDER_NO) "),0), COUNT(*),"
@@ -258,6 +280,7 @@ int bd_behind_scan_end(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn log, voi
     stats->files_changed -= older_now;
     stats->files_deleted -= all_now - older_now;
     if (all_now > older_now && old_names(cat, stats) != 0) return -1;
+    if (bd_behind_marks_tidy(cat) != 0) return -1; /* now that each file that waits has its last version again */
     if (sqlite3_prepare_v2(cat->db, "SELECT s.name||'/'||n.rel_path, n.deleted FROM temp.behind_lost l JOIN nodes n ON n.id=l.id JOIN sources s ON s.id=n.source_id ORDER BY 1 LIMIT 20", -1, &q, NULL) != SQLITE_OK) return -1;
     while (sqlite3_step(q) == SQLITE_ROW)
         bd_logf(log, log_ctx, sqlite3_column_int(q, 1) ? "%s is not here, and no drive has a good copy of its last version any more: it counts as deleted"

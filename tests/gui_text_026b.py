@@ -82,8 +82,10 @@ lacks(rec, "from another drive: version", "recover_copy", "4")
 has(body("found_settle"), "bd_catalog_copies_pick(rp.c, rp.n, NULL, 0, &pk)", "found_settle", "4")
 has(rec, "bd_catalog_copy_is_own(g_cat, c->path, c->revision)", "recover_copy", "34")
 
-has(rec, "copy_named(c->path, 1);", "recover_copy", "4")
-has(body("offer_drive_database"), "copy_named(dc.path, 0)", "offer_drive_database", "4")
+# Named there and offered after it: what another line knows is brought in
+# (bd_take_in), not opened in place of the one just recovered.
+has(body("offer_drive_database"), "take_in_from(id", "offer_drive_database", "4")
+lacks(body("offer_drive_database"), "recover_copy(", "offer_drive_database", "4")
 
 # ---- 20 ----------------------------------------------------------------------------------------------
 has(rec, "bd_recover_lacks_set(g_cat, used_saved, rp.c[lost].path)", "recover_copy", "20")

@@ -179,19 +179,6 @@ void bd_catalog_copy_is_own(bd_catalog *cat, const char *path, int64_t revision)
     free(dir);
 }
 
-int bd_foreign_copies(bd_catalog *cat, int64_t media_id, struct bd_copy_head *out, int max)
-{
-    bd_copy_head heads[BD_COPY_HEADS];
-    int n = drive_heads(cat, media_id, heads), m = 0;
-    for (int i = 0; i < n; i++) {
-        if (m == max || bd_line_holds(cat, &heads[i].h)) continue;
-        out[m++] = heads[i];
-        heads[i].path = NULL;
-    }
-    bd_copy_heads_free(heads, n);
-    return m;
-}
-
 static bd_status catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_catalog *out, int origin)
 {
     memset(out, 0, sizeof(*out));
@@ -223,8 +210,6 @@ static bd_status catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_cat
             out->newer = bd_dbh_order(&heads[i].h, &mine) == BD_DBH_NEWER;
             out->other_copy = origin && !out->newer;
         }
-        for (int i = 0; foreign && i < n; i++)
-            for (int k = 0; k < i; k++) out->separate |= heads[i].h.number == heads[k].h.number;
     }
     if (n) {
         out->path = heads[use].path;

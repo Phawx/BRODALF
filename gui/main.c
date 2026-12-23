@@ -7284,7 +7284,7 @@ static bd_status run_backup_many(job *j)
         format_bytes(bs[i].bytes_copied, size, 64);
         int current = was_up_to_date(j->many[i], &bs[i]);
         n_current += current;
-        if (current && bs[i].went == BD_DRIVE_THERE) swprintf(line, 700, T(L"%ls: already up to date, nothing needed copying."), name);
+        if (current && bs[i].went == BD_DRIVE_THERE) swprintf(line, 700, T(L"%ls: nothing new to copy. Every copy that belongs there is on record."), name);
         else if (bs[i].went != BD_DRIVE_THERE)
             /* Not "22 failed": those wait for the drive. */
             swprintf(line, 700, bs[i].went == BD_DRIVE_AWAY
@@ -7362,7 +7362,7 @@ static bd_status run_backup_many(job *j)
     wchar_t failed_count[64];
     swprintf(failed_count, 64, TN(failed, L"%lld failed", L"%lld failed"), (long long)failed);
     if (s == BD_OK && done && n_current == done)
-        swprintf(j->summary, SUMMARY_LEN, T(L"Backup to %ls done: everything was already up to date, so nothing needed copying."), what);
+        swprintf(j->summary, SUMMARY_LEN, T(L"Backup to %ls done: nothing new to copy. Every copy that belongs there is on record; Check drive... reads the copies."), what);
     else swprintf(j->summary, SUMMARY_LEN,
              TN(copied, L"Backup to %ls %ls, %ls: %lld file copied (%ls) in all, %ls.",
                 L"Backup to %ls %ls, %ls: %lld files copied (%ls) in all, %ls."),
@@ -8000,7 +8000,7 @@ static DWORD WINAPI worker(LPVOID arg)
             wchar_t to[600];
             media_name(id, to, 600);
             if (s == BD_OK && was_up_to_date(id, &bs))
-                swprintf(j->summary, SUMMARY_LEN, T(L"Backup to %ls done: it was already up to date, so nothing needed copying."), to);
+                swprintf(j->summary, SUMMARY_LEN, T(L"Backup to %ls done: nothing new to copy. Every copy that belongs there is on record; Check drive... reads the copies."), to);
             else
                 swprintf(j->summary, SUMMARY_LEN,
                          TN(bs.files_copied, L"Backup to %ls done: %lld file copied (%ls), %ls.",
@@ -28804,7 +28804,7 @@ static void fill_next(void)
                     /* A backup root not there, or waiting for its disk:
                      * not "up to date", as the cards say (U214). */
                     const figures *f = g_figs;
-                    wadd(&t, T(L"This drive holds everything the scan %ls could read: the next backup to it copies nothing."), when);
+                    wadd(&t, T(L"This drive has a copy on record of everything the scan %ls could read: the next backup to it copies nothing."), when);
                     /* Files the scan could not read have no copies (U25). */
                     for (int i = 0; f && i < 3; i++) {
                         wchar_t line[400];

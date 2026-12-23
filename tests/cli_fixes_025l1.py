@@ -408,7 +408,7 @@ if want("62"):
     expect(0, "62: back up", "backup", db, "D", "--scan")
     os.rename(r2, r2 + "-moved")
     o, e = expect(2, "62: back up with R2 gone", "backup", db, "D", "--scan",
-                  no_any="it holds every file as the scan just now found it")
+                  no_any="a copy of every file is on record there")
     if "nothing new" not in o or "left out" not in o.split("nothing new", 1)[1].split("\n")[0]:
         bad("62: the nothing-new line does not say roots were left out\n" + o + e)
     os.rename(r2 + "-moved", r2)

@@ -9797,10 +9797,10 @@ static void print_backup_result(bd_catalog *cat, const char *label, int64_t medi
             printf("%s: nothing new to back up\n", pre);
         /* Not "every file" when roots were left out (critique 0.25.0, 62). */
         else if (g_scanned_now && bs->roots_left_out)
-            printf("%s: nothing new to back up, but %s left out (above) %s not backed up: it holds %s of the\n"
-                   "others as the scan just now found it\n",
+            printf("%s: nothing new to back up, but %s left out (above) %s not backed up: a copy of %s of\n"
+                   "the others is on record there (brodalf-cli check reads the copies)\n",
                    pre, count_of(bs->roots_left_out, "backup root", "backup roots"), bs->roots_left_out == 1 ? "is" : "are", every);
-        else if (g_scanned_now) printf("%s: nothing new to back up: it holds %s as the scan just now found it\n", pre, every);
+        else if (g_scanned_now) printf("%s: nothing new to back up: a copy of %s is on record there (brodalf-cli check reads the copies)\n", pre, every);
         else
             printf(CATF("%s: nothing new since the scan of %s; to include later changes, run\n"
                         "  brodalf-cli scan <database>\n"

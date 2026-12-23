@@ -1830,9 +1830,10 @@ int bd_skip_match(const char *patterns, const char *rel_path, int is_dir)
 /* The modified-time step of a file system that gives no change time (FAT
  * and exFAT keep modified times to 2 seconds). */
 #define RACY_STEP_MS 2000
-/* nodes.ctime_ns for a file read too soon after it was last
- * modified to be sure of it (racy_after_read): read again next scan. */
-#define CTIME_RACY (-1)
+/* nodes.ctime_ns for a file read again at the next scan whatever its size
+ * and times say: it was read too soon after it was last modified to be sure
+ * of it (racy_after_read), or was never read as it is there. */
+#define CTIME_RACY BD_CTIME_READ_AGAIN
 
 int bd_test_scan_workers = 0;
 int64_t bd_test_scan_save_every_ms = 0;
@@ -1852,6 +1853,24 @@ static int bd_rel_ends_with(const char *rel, const char *tail)
 {
     size_t a = strlen(rel), b = strlen(tail);
     return a >= b && strcmp(rel + a - b, tail) == 0;
+}
+
+/* Encrypted containers and virtual disks: programs write inside them and
+ * keep their size, and often their modified time too. */
+static int keeps_size_and_date(const char *rel)
+{
+    static const char *const ends[] = {".hc", ".tc", ".vhd", ".vhdx", ".vmdk", ".vdi", ".img", ".qcow2"};
+    size_t n = strlen(rel);
+    for (size_t i = 0; i < sizeof(ends) / sizeof(ends[0]); i++) {
+        size_t m = strlen(ends[i]), k = 0;
+        if (n <= m) continue;
+        for (; k < m; k++) {
+            char ch = rel[n - m + k];
+            if ((ch >= 'A' && ch <= 'Z' ? ch + 32 : ch) != ends[i][k]) break;
+        }
+        if (k == m) return 1;
+    }
+    return 0;
 }
 
 typedef struct {
@@ -1928,6 +1947,7 @@ typedef struct {
     const skip_list *skip;      /* the catalog's list */
     const skip_list *own_skip;  /* this backup root's own list */
     int bitrot;
+    int on_fat; /* the root's disk is FAT or exFAT: a change time there says nothing sure */
     int64_t source_id;
     const char *root;
     int64_t scan_ms; /* this scan's sources.scan_mark: no time to show */
@@ -1938,7 +1958,7 @@ typedef struct {
     sqlite3_stmt *find_node, *find_parent, *insert_node, *touch_node, *put_in, *update_file;
     sqlite3_stmt *find_version, *next_version_no, *insert_version;
     sqlite3_stmt *find_case, *rename_node, *note_new, *note_damaged, *clear_damaged, *find_hash, *find_traits;
-    sqlite3_stmt *note_online, *note_link, *set_ctime, *set_traits, *clear_traits, *clear_racy;
+    sqlite3_stmt *note_online, *note_link, *set_ctime, *set_traits, *clear_traits, *clear_ctime;
     sqlite3_stmt *fresh_nodes, *fresh_versions, *fresh_new;
     /* Folders now written in other letter case, in the order they were met:
      * was, is, was, is (recased_write). */
@@ -2208,17 +2228,18 @@ static int racy_after_read(const hash_job *j)
     return mtime_ms > j->read_ms - 2 * RACY_STEP_MS && mtime_ms < j->read_ms + 3600 * 1000;
 }
 
-/* Keep or drop the mark that has a file read again (CTIME_RACY). 0, or -1
- * (db_error set) on a database error. */
+/* Read where no change time is known: keep or drop the mark that has a file
+ * read again (CTIME_RACY), and drop a change time kept from another disk. 0,
+ * or -1 (db_error set) on a database error. */
 static int racy_mark(scan_ctx *c, const hash_job *j)
 {
     int marked = j->had_ctime && j->old_ctime == CTIME_RACY;
     int racy = racy_after_read(j);
     if (racy && !marked) return note_ctime(c, j->node_id, CTIME_RACY);
-    if (!racy && marked) {
-        sqlite3_reset(c->clear_racy);
-        sqlite3_bind_int64(c->clear_racy, 1, j->node_id);
-        if (sqlite3_step(c->clear_racy) != SQLITE_DONE) { c->db_error = 1; return -1; }
+    if (!racy && j->had_ctime) {
+        sqlite3_reset(c->clear_ctime);
+        sqlite3_bind_int64(c->clear_ctime, 1, j->node_id);
+        if (sqlite3_step(c->clear_ctime) != SQLITE_DONE) { c->db_error = 1; return -1; }
     }
     return 0;
 }
@@ -4016,6 +4037,10 @@ static int scan_item(scan_ctx *c, const char *rel, const char *skey, const bd_st
     int bitrot = 0;
     char on_record[BD_HASH_HEX_LEN + 1];
     int64_t ctime_ns = bd_test_no_change_time ? 0 : st->ctime_ns;
+    /* Its change time is not the one it had when it was read. One not known
+     * then, or not known now, says as little: that is no sign that nothing
+     * changed. Not known either time (FAT, exFAT) is all there is. */
+    int ctime_moved = ctime_ns ? !had_ctime || old_ctime != ctime_ns : had_ctime;
     /* What matters when it is copied, kept for it; a cloud file not on
      * this PC is left as it was. */
     int efs = st->efs || (bd_test_efs && bd_rel_ends_with(rel, bd_test_efs));
@@ -4024,26 +4049,22 @@ static int scan_item(scan_ctx *c, const char *rel, const char *skey, const bd_st
         traits_row traits = {0, 0, 0, -1};
         if (had->flags & BD_KNOWN_TRAITS) read_traits(c, node_id, &traits);
         data = data_of(c, rel, st, &traits,
-                       is_new || had->size != st->size || had->mtime_ns != st->mtime_ns || (ctime_ns && had_ctime && old_ctime != ctime_ns));
+                       is_new || had->size != st->size || had->mtime_ns != st->mtime_ns || ctime_moved);
         if (node_id && note_traits(c, node_id, st->size, &traits, data, efs) != 0) { free(key); return 1; }
     }
     if (!is_new && had->size == st->size && had->mtime_ns == st->mtime_ns) {
         /* The same size and modified time. If its change time moved, the
          * contents may have changed with the modified time put back (some
          * programs do that, VeraCrypt containers by default): read it again
-         * as a changed file. The same checksum is no new version. A file
-         * whose change time was never kept (scanned by an older BRODALF) is
-         * only recorded now; a cloud file is never read here. One marked
-         * as read too soon after it was modified (racy_after_read) is read
-         * again too. */
-        int ctime_moved = ((ctime_ns && had_ctime && old_ctime != ctime_ns) || (had_ctime && old_ctime == CTIME_RACY)) &&
-                          !st->online_only;
-        if (!ctime_moved) {
-            if (ctime_ns && !had_ctime && !st->online_only) {
-                if (note_ctime(c, node_id, ctime_ns) != 0) { free(key); return 1; }
-                had_ctime = 1;
-                old_ctime = ctime_ns;
-            }
+         * as a changed file. The same checksum is no new version. So is one
+         * with the mark that says so (CTIME_RACY), one of which an older
+         * version was here, and, on a disk that keeps none, one of a kind
+         * that keeps its size and date (few, but big). A cloud file is never
+         * read here. */
+        const unread_row *waits = had->flags & BD_KNOWN_UNREAD ? unread_find(c, node_id) : NULL;
+        int read_now = !st->online_only && (ctime_moved || (waits && waits->why >= BD_UNREAD_OLDER_NO) ||
+                                             ((!ctime_ns || c->on_fat) && keeps_size_and_date(rel)));
+        if (!read_now) {
             if ((had->flags & BD_KNOWN_UNREAD) && unread_clear(c, node_id) != 0) { free(key); return 1; }
             /* One found damaged: where no change time is known, putting the
              * right contents back with the old date leaves no other sign, so
@@ -5639,6 +5660,8 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
     c.bitrot = bitrot;
     c.source_id = source_id;
     c.root = root;
+    char fs[16];
+    c.on_fat = bd_fs_name(root, fs, sizeof(fs)) == 0 && (strncmp(fs, "FAT", 3) == 0 || strcmp(fs, "exFAT") == 0);
     c.scan_ms = scan_ms;
     c.now_ms = now_ms;
     c.stats = stats;
@@ -5701,7 +5724,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
         {&c.kept_now, "INSERT OR IGNORE INTO temp.left_out_now(path_key) VALUES(?)"},
         {&c.note_rot_unread, "INSERT OR IGNORE INTO temp.bitrot_unread(node_id) VALUES(?)"},
         {&c.clear_unread, "UPDATE nodes SET unread=0 WHERE id=?"},
-        {&c.clear_racy, "UPDATE nodes SET ctime_ns=NULL WHERE id=? AND ctime_ns=-1"}, /* CTIME_RACY */
+        {&c.clear_ctime, "UPDATE nodes SET ctime_ns=NULL WHERE id=?"},
         {&c.set_traits, "UPDATE nodes SET efs=?2, data_size=?3, data_bytes=?4 WHERE id=?1"},
         {&c.clear_traits, "UPDATE nodes SET efs=0, data_size=NULL, data_bytes=NULL WHERE id=?"},
     };

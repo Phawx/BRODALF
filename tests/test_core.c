@@ -2544,6 +2544,7 @@ static void test_damaged_put_back(void)
     bd_backup_stats bs;
     REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
     bd_test_no_change_time = 1;
+    bd_exec(cat, "UPDATE nodes SET ctime_ns=NULL"); /* none known before either */
     rot_byte(at("pb/S/a.txt"));
     bd_scan_opts so = {1};
     REQUIRE_OK(bd_scan_ex(cat, &so, &ss, quiet, NULL), cat);
@@ -2586,8 +2587,10 @@ static void test_bitrot_and_sizes(void)
     CHECK(bs.files_copied == 3);
 
     /* A plain scan trusts size and time; the bit-rot scan reads everything.
-     * Bit rot leaves the change time as it was, which a test can't do. */
+     * Bit rot leaves the change time as it was, which a test can't do: so
+     * none is known, before or after. */
     bd_test_no_change_time = 1;
+    bd_exec(cat, "UPDATE nodes SET ctime_ns=NULL");
     rot_byte(at("br/S/a.txt"));
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     CHECK(ss.files_changed == 0 && ss.files_damaged == 0);

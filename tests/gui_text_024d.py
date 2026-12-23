@@ -73,13 +73,13 @@ if not m:
     bad("U214: the Back up menu's line for a waiting root is not 'up to date with what the scan could read'")
 nb = body("fill_next")
 has(nb, "if ((g_figs && g_figs->not_read > 0) || roots_unread_now()) {", "fill_next", "U214")
-has(nb, 'T(L"This drive holds everything the scan %ls could read: the next backup to it copies nothing."), when);', "fill_next", "U214")
+has(nb, 'T(L"This drive has a copy on record of everything the scan %ls could read: the next backup to it copies nothing."), when);', "fill_next", "U214")
 i, j = nb.find("if ((g_figs && g_figs->not_read > 0) || roots_unread_now()) {"), nb.find('T(L"This drive is up to date as of the scan %ls')
 if i < 0 or j < 0 or j < i:
     bad("U214: the Next backup tab says 'up to date as of the scan' before looking at the roots not read")
 for po in ("de", "es"):
     text = read("gui", "lang", po + ".po")
-    if 'msgid ""\n"This drive holds everything the scan %ls could read: the next backup to it copies nothing."\nmsgstr ""\n"' not in text:
+    if 'msgid ""\n"This drive has a copy on record of everything the scan %ls could read: the next backup to it copies nothing."\nmsgstr ""\n"' not in text:
         bad("U214: gui/lang/%s.po does not translate the Next backup tab's line" % po)
 
 # U121: the engine's line for a root left as an empty folder is in the

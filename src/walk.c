@@ -867,7 +867,6 @@ static void ask_some(walker *w, node *d, size_t from, size_t to)
             ((a.attrs ^ e->attrs) & FILE_ATTRIBUTE_REPARSE_POINT))
             continue;
         put_times(e, a.attrs, a.size, a.written, a.created);
-        /* FAT and exFAT keep no change time, and make one up here. */
         if (d->listing != LISTING_FAT) e->st.ctime_ns = a.changed.QuadPart > 0 ? unix_ns(a.changed) : 0;
         e->allocated = a.allocated.QuadPart;
     }
@@ -924,7 +923,8 @@ static int take_batch(node *d, const unsigned char *batch, size_t *asks, int fai
             if (f->FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)
                 it->e.reparse_tag = x && x->ReparsePointTag ? x->ReparsePointTag : f->EaSize;
             put_times(&it->e, f->FileAttributes, f->EndOfFile, f->LastWriteTime, f->CreationTime);
-            it->e.st.ctime_ns = f->ChangeTime.QuadPart > 0 ? unix_ns(f->ChangeTime) : 0;
+            /* (FAT and exFAT keep none, and make one up.) */
+            it->e.st.ctime_ns = f->ChangeTime.QuadPart > 0 && d->listing != LISTING_FAT ? unix_ns(f->ChangeTime) : 0;
             it->e.allocated = f->AllocationSize.QuadPart;
             if (x) memcpy(it->e.id, &x->FileId, sizeof(it->e.id));
             if (d->listing != LISTING_TRUE && to_be_asked(d, it, name, len, asks) != 0) return -1;

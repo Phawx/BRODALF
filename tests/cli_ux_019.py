@@ -164,7 +164,7 @@ try:
         bad("8: backup --scan --json: %r" % d)
 except (ValueError, KeyError, TypeError):
     bad("8: backup --scan --json is not one object with scan and backup: %r" % o)
-expect(0, "8: backup right after --scan", "backup", pcat, "Beta", "--scan", out="it holds every file as the scan just now found it")
+expect(0, "8: backup right after --scan", "backup", pcat, "Beta", "--scan", out="a copy of every file is on record there")
 
 # 18: the command line says database.
 o, _ = expect(0, "18: help", "help")

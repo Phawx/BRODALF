@@ -3439,10 +3439,6 @@ msgid "Backing up to %ls (%d of %d)"
 msgstr ""
 
 #, c-format
-msgid "%ls: already up to date, nothing needed copying."
-msgstr ""
-
-#, c-format
 msgid ""
 "%ls: not finished, as it was unplugged or stopped answering. %lld file copied before that (%ls)."
 msgid_plural ""
@@ -3527,11 +3523,6 @@ msgstr[1] ""
 
 #, c-format
 msgid "%ls and %ls"
-msgstr ""
-
-#, c-format
-msgid ""
-"Backup to %ls done: everything was already up to date, so nothing needed copying."
 msgstr ""
 
 #, c-format
@@ -3979,11 +3970,6 @@ msgstr ""
 
 #, c-format
 msgid "Backing up to %ls"
-msgstr ""
-
-#, c-format
-msgid ""
-"Backup to %ls done: it was already up to date, so nothing needed copying."
 msgstr ""
 
 #, c-format
@@ -11838,11 +11824,6 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-"This drive holds everything the scan %ls could read: the next backup to it copies nothing."
-msgstr ""
-
-#, c-format
-msgid ""
 "%d backup root could not be found at the last scan, so its new and changed files are not counted."
 msgid_plural ""
 "%d backup roots could not be found at the last scan, so their new and changed files are not counted."
@@ -15276,4 +15257,18 @@ msgid "Also hide the names of the files and folders there"
 msgstr ""
 
 msgid "Add it"
+msgstr ""
+
+#, c-format
+msgid "%ls: nothing new to copy. Every copy that belongs there is on record."
+msgstr ""
+
+#, c-format
+msgid ""
+"Backup to %ls done: nothing new to copy. Every copy that belongs there is on record; Check drive... reads the copies."
+msgstr ""
+
+#, c-format
+msgid ""
+"This drive has a copy on record of everything the scan %ls could read: the next backup to it copies nothing."
 msgstr ""

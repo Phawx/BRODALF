@@ -80,10 +80,11 @@ static const char *SCHEMA_SQL =
     /* Its change time (POSIX st_ctime, NTFS ChangeTime) when a scan last
      * read or recorded it. A file whose change time moved is read again
      * though its size and modified time are the same: a program can put a
-     * modified time back, not a change time. NULL: recorded by the next
-     * scan, not read. -1: no change time is known (FAT, exFAT) and the
-     * file was read within its modified-time step of when it was last
-     * modified, so it is read again at the next scan. */
+     * modified time back, not a change time. NULL: none was known when it
+     * was read (FAT, exFAT); on a disk that has them it is read again. -1
+     * (BD_CTIME_READ_AGAIN): it is read again at the next scan, as no change
+     * time was known and it was read within its modified-time step of when it
+     * was last modified, or as an older version of it is or was here. */
     "  ctime_ns INTEGER,"
     /* What the last scan found that matters when it is copied: efs 1 when
      * Windows encrypts the file itself (EFS), whose copies on a drive that

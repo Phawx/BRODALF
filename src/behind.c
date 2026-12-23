@@ -316,7 +316,7 @@ int bd_behind_scan_end(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn log, voi
     static const char *const TAKE[] = {
         "UPDATE nodes SET unread_ms=CASE WHEN nodes.id IN (SELECT w.id FROM temp.behind_was w) THEN nodes.unread_ms"
         "  ELSE (SELECT j.started_ms FROM jobs j WHERE j.id=?1) END,"
-        " unread_size=CASE WHEN nodes.deleted THEN NULL ELSE nodes.size END, unread=b.why, size=v.size, ctime_ns=NULL, data_size=NULL, data_bytes=NULL,"
+        " unread_size=CASE WHEN nodes.deleted THEN NULL ELSE nodes.size END, unread=b.why, size=v.size, ctime_ns=" BD_STR(BD_CTIME_READ_AGAIN) ", data_size=NULL, data_bytes=NULL,"
         TAKE_BACK
         " FROM temp.behind_now b JOIN past p ON p.node_id=b.id JOIN versions v ON v.id=p.version_id WHERE nodes.id=b.id AND p.to_job=nodes.since",
         "DELETE FROM past WHERE ?1 AND node_id IN (SELECT id FROM temp.behind_now) AND from_job=(SELECT n.since FROM nodes n WHERE n.id=past.node_id)",
@@ -494,7 +494,7 @@ bd_status bd_behind_keep(bd_catalog *cat, int64_t source_id)
 {
     if (bd_exec(cat, "BEGIN IMMEDIATE") != 0) return bd_fail_db(cat, "keep the files as they are");
     bd_history_as(cat, -1);
-    int rc = run1(cat, "UPDATE nodes SET unread=0, unread_size=NULL, unread_ms=NULL, ctime_ns=NULL WHERE is_dir=0 AND " BD_SQL_BEHIND("nodes")
+    int rc = run1(cat, "UPDATE nodes SET unread=0, unread_size=NULL, unread_ms=NULL, ctime_ns=" BD_STR(BD_CTIME_READ_AGAIN) " WHERE is_dir=0 AND " BD_SQL_BEHIND("nodes")
                        " AND (?1=0 OR source_id=?1)", source_id, 0) ||
              run1(cat, "DELETE FROM parted WHERE ?1=0 OR node_id IN (SELECT id FROM nodes WHERE source_id=?1)", source_id, 0);
     bd_history_as(cat, 0);
@@ -956,7 +956,7 @@ static bd_status catch_up_root(bd_catalog *cat, int64_t source_id, const char *r
     bd_store *store = NULL;
     sqlite3_stmt *u = NULL;
     bd_history_as(cat, -1);
-    if (sqlite3_prepare_v2(cat->db, "UPDATE nodes SET unread=0, unread_size=NULL, unread_ms=NULL, ctime_ns=NULL WHERE id=?1", -1, &u, NULL) != SQLITE_OK && s == BD_OK)
+    if (sqlite3_prepare_v2(cat->db, "UPDATE nodes SET unread=0, unread_size=NULL, unread_ms=NULL, ctime_ns=" BD_STR(BD_CTIME_READ_AGAIN) " WHERE id=?1", -1, &u, NULL) != SQLITE_OK && s == BD_OK)
         s = bd_fail_db(cat, "record the files brought up to date");
     int began = bd_exec(cat, "BEGIN") == 0;
     for (size_t i = 0; i < l.n; i++) {

@@ -761,7 +761,7 @@ def liar_counted_whole(case, base, ctx, bad):
 def drive_gets_in(case, base, tries, bad, what="before running again"):
     """The person can get in from the drive alone: a catalog recovered from
     it opens with one of the secrets in tries ((env, extra args) pairs)."""
-    rec = os.path.join(base, "rec")
+    rec, said = os.path.join(base, "rec"), []
     for env, extra in tries:
         shutil.rmtree(rec, ignore_errors=True)
         os.makedirs(rec)
@@ -769,8 +769,18 @@ def drive_gets_in(case, base, tries, bad, what="before running again"):
         if rc == 0:
             shutil.rmtree(rec, ignore_errors=True)
             return True
+        said.append(out.strip()[-600:])
+        # The newest copy needs the other secret, which found it damaged (a
+        # drive that lied): the older one this secret opens, as it is told.
+        m = re.search(r"give that copy:\s+brodalf-cli recover (\S+\.brodalf) ", out)
+        if m:
+            rc, out = case.cli_run(base, ["recover", m.group(1), "rec/r.brodalf"] + extra, env)
+            if rc == 0:
+                shutil.rmtree(rec, ignore_errors=True)
+                return True
+            said.append(out.strip()[-600:])
     shutil.rmtree(rec, ignore_errors=True)
-    bad.append("%s, no catalog copy on the drive opens with any secret the person has: %s" % (what, out.strip()[-300:]))
+    bad.append("%s, no catalog copy on the drive opens with any secret the person has: %s" % (what, "\n    and: ".join(said)))
     return False
 
 
@@ -1583,7 +1593,7 @@ class Case(Run):
             shutil.copytree(w, os.path.join(self.snap, os.path.basename(w)), copy_function=shutil.copy2)
         self.src_tree = tree(self.src_dir)
         self.recording = Recording(self.dir, self.watch)
-        self.code, out, err = self.cli_run(self.run, self.scen.cmd(self.run), split=True)
+        self.code, out, err = self.cli_run(self.run, self.scen.cmd(self.run), self.scen.main_env(self, self.run, {}), split=True)
         rec, self.recording = self.recording, None
         self.first_out = out + err
         if self.code not in (0, 2):

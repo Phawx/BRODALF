@@ -324,7 +324,9 @@ or a power cut loses at most the last moment, never the database. While it
 is open there are two small files beside it, `<name>.brodalf-wal` with the
 newest changes and `<name>.brodalf.lock`; closing takes the changes in and
 removes both. After a crash the `-wal` file stays: leave it there, the next
-opening takes it in. To copy or move the database yourself, close BRODALF
+opening takes it in. When you put a recovered database in the place of the
+old one, under its name, that file is the old one's: BRODALF sees that,
+keeps it as `<name>.brodalf-wal-unused-1` and says so. To copy or move the database yourself, close BRODALF
 first. It is several times as big as the copies of it on the drives, which
 are packed. One BRODALF at a time can have it open to change it; commands
 that only look (`status`, `search`, `need` and the like) can run side by
@@ -332,8 +334,9 @@ side, change nothing on any disk, and work from a folder that cannot be
 written.
 
 On a **network share** it works the same, only slower; when the share or the
-USB disk it is on goes away, BRODALF says so, waits, and goes on once it is
-back. In a **synced folder** (OneDrive, Dropbox, Google Drive) keep it only
+USB disk it is on goes away, a running job stops, BRODALF says so, waits, and
+starts the job again by itself once the disk is back: what was done before is
+found and kept (the command line waits 10 minutes, then ends with exit 4). In a **synced folder** (OneDrive, Dropbox, Google Drive) keep it only
 if one PC uses it, and close BRODALF before you expect it to be synced: the
 sync program copies the file while it changes, so what it has meanwhile may
 lack the newest changes. BRODALF tells such a copy when it opens it and says
@@ -1460,10 +1463,13 @@ now.
 A database may be on a USB stick or a share. While that disk is not there,
 BRODALF says so and asks for it (exit 4; the window has **Try again**)
 rather than offer to recover the database, which would go on from an older
-copy. When it goes away during a backup, the files copied are on the
-drives, and the next backup finds them there. On Windows, a virus scanner
-or sync program that reads the database, or a copy just written, does not
-stop a change or a backup: BRODALF waits a few seconds for it.
+copy. When it goes away during a job, the job stops there, is started again
+once the disk is back, and finds what it had copied on the drives. On
+Windows, a virus scanner or sync program that reads the database, or a copy
+just written, does not stop a change or a backup: BRODALF waits a few
+seconds for it, then says that another program has the file open (exit 4).
+Damage met in the database file is always said, also by a command that only
+looks: it then ends with 1, as its list may be too short.
 
 Options may come anywhere, also before the database, and `--help` (or
 `-h`) after a command shows what that command takes. A mistyped command or
@@ -1779,6 +1785,8 @@ cmake --build build-win
 | `tests/test_needs_check.c`, `tests/needs_check_hook.c` | A drive that needs a check: nothing left there removed or written over (a test hook, no Windows needed) |
 | `tests/cli_*.cmake`, `tests/cli_fixture.c` | The command line: exit codes and the flows (the fixture makes what the command line cannot) |
 | `tests/r1_e4_busy.c`, `tests/r1_e4_cli.py` | BRODALF's own files while other programs hold them, the database's lock and disk, which passphrase opens a drive, files named by full path |
+| `tests/test_pagefile.c` | The database file: a cut at every write, every write refused, every block damaged, and long random stories of commits, kills, failed flushes and cuts (`BRODALF_PAGEFILE_STORIES`, `BRODALF_PAGEFILE_SEED`) |
+| `tests/r3_m3_*` | The database's disk pulled out in any job, damage met by any command, cuts that lose any block not flushed, a database under another's name |
 | `tests/r2_rS_copy.c` | Files copied one at a time and many at once give the same database, drive, counts and messages |
 | `tests/crashfs/` | Power cuts in a model of the disk: a recorder put in front of `brodalf-cli` and the script that cuts and checks (`power_cut_*`) |
 | `tests/bench_many.c` | Many files: timings and counts (`bench_many 1000000` by hand); see [Speed](#speed) |

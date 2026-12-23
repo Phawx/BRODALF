@@ -305,6 +305,11 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(r2_rS_copy PRIVATE brodalf_core)
     target_include_directories(r2_rS_copy PRIVATE src)
     add_test(NAME r2_rS_copy COMMAND r2_rS_copy)
+    # Restores beside a plan, of picked files, stopped; dates past the ends.
+    add_executable(r3_m5_engine tests/r3_m5_engine.c)
+    target_link_libraries(r3_m5_engine PRIVATE brodalf_core)
+    target_include_directories(r3_m5_engine PRIVATE src)
+    add_test(NAME r3_m5_engine COMMAND r3_m5_engine)
     # Scans: no statement for an unchanged file, the same however files are read.
     add_executable(r2_sW_scan tests/r2_sW_scan.c)
     target_link_libraries(r2_sW_scan PRIVATE brodalf_core)
@@ -760,6 +765,9 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r3_m5_many
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r3_m5_many.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r3-m5-many)
+            add_test(NAME r3_m5_cli
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r3_m5_cli.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r3-m5-cli)
             add_test(NAME r2_k2_catchup
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r2_k2_catchup.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r2-k2-catchup)

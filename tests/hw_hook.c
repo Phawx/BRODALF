@@ -224,6 +224,25 @@ static int listed_plug(const char *root, char *out, size_t cap)
     return key && *key ? 0 : -1;
 }
 
+static int never_compressed(const char *path)
+{
+    (void)path;
+    return 0;
+}
+
+static int compress_goes(const char *path, int on)
+{
+    static int n;
+    const char *drive = getenv("BRODALF_TEST_COMPRESS_GOES");
+    char gone[4096];
+    (void)path;
+    (void)on;
+    if (++n < 3) return 0;
+    snprintf(gone, sizeof(gone), "%s.gone", drive);
+    rename(drive, gone);
+    return -1;
+}
+
 __attribute__((constructor)) static void set_hw_hook(void)
 {
     bd_test_plugged_key = listed_plug;
@@ -246,5 +265,17 @@ __attribute__((constructor)) static void set_hw_hook(void)
     if (free_bytes && *free_bytes) {
         bd_test_free_bytes = strtoll(free_bytes, NULL, 10);
         bd_test_drive_test_file_bytes = 65536;
+    }
+    /* BRODALF_TEST_FAT=<bytes>: every drive is FAT32, for files up to that. */
+    const char *fat = getenv("BRODALF_TEST_FAT");
+    if (fat && *fat) {
+        bd_test_fs_name = "FAT32";
+        bd_test_fat_limit = strtoll(fat, NULL, 10);
+    }
+    /* BRODALF_TEST_COMPRESS_GOES=<drive>: drives can be compressed, and this
+     * one is unplugged (renamed to <drive>.gone) at the third file. */
+    if (getenv("BRODALF_TEST_COMPRESS_GOES")) {
+        bd_test_fs_compressed = never_compressed;
+        bd_test_fs_set_compressed = compress_goes;
     }
 }

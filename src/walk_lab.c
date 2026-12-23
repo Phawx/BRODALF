@@ -1245,6 +1245,7 @@ int bd_walk_threads_for(bd_walk_media media)
     int cpus = bd_cpu_count();
     if (media == BD_WALK_ON_NETWORK) return 8;
     if (media == BD_WALK_ON_HDD || media == BD_WALK_ON_FAT) return 2;
+    if (media == BD_WALK_ON_UNKNOWN) return 4;
     return cpus < 4 ? 4 : cpus > 8 ? 8 : cpus; /* a drive answers several at once, whatever the processors */
 }
 
@@ -1412,6 +1413,15 @@ bd_walk_media bd_walk_media_of(const char *path)
             q.QueryType = PropertyStandardQuery;
             if (DeviceIoControl(h, IOCTL_STORAGE_QUERY_PROPERTY, &q, sizeof(q), &s, sizeof(s), &got, NULL) && got >= sizeof(s))
                 media = s.IncursSeekPenalty ? BD_WALK_ON_HDD : BD_WALK_ON_SSD;
+            else if (GetLastError() != ERROR_ACCESS_DENIED) {
+                /* Virtual disks and some USB bridges do not say; what takes
+                 * TRIM is no hard disk with one head. */
+                DEVICE_TRIM_DESCRIPTOR trim = {0};
+                q.PropertyId = StorageDeviceTrimProperty;
+                if (DeviceIoControl(h, IOCTL_STORAGE_QUERY_PROPERTY, &q, sizeof(q), &trim, sizeof(trim), &got, NULL) &&
+                    got >= sizeof(trim) && trim.TrimEnabled)
+                    media = BD_WALK_ON_SSD;
+            }
             CloseHandle(h);
         }
     }

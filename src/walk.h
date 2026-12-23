@@ -18,7 +18,7 @@
 
 /* What a folder is on, as far as reading it by several threads goes. */
 typedef enum {
-    BD_WALK_ON_UNKNOWN,
+    BD_WALK_ON_UNKNOWN, /* four */
     BD_WALK_ON_SSD,     /* no seeks: a thread a processor, 4 to 8 */
     BD_WALK_ON_HDD,     /* one head: two */
     BD_WALK_ON_FAT,     /* FAT, exFAT, whatever the drive: the system does one thing at a time there: two */

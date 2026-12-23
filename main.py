@@ -77,7 +77,10 @@ def share():
     for w in ("old","1","2","4","8","16","32"): run(T("lab"),"once","\\\\localhost\\C$\\w\\s",w)
     run(T("lab"),"once","\\\\localhost\\C$\\w\\s","4",env={"LAB_NOASK":"1"})
 def real():
-    for p in ("C:\\Program Files (x86)","C:\\Users","C:\\ProgramData"): compare(p)
+    for p in ("C:\\Program Files\\Git","C:\\Windows\\System32\\drivers","C:\\Users\\runneradmin\\AppData","C:\\Program Files (x86)\\Windows Kits"): run(T("test_walk"),"compare",p,timeout=200)
+def asks():
+    W.mkdir(exist_ok=True); run(T("bench_hashwalk"),"make","C:\\w\\a",100000); run(T("asklab"),"C:\\w\\a"); run(T("bench_hashwalk"),"walk","C:\\w\\a")
+    d=Drive("Refs",fs="refs",mb=6000); run(T("bench_hashwalk"),"make",d.root+"a",20000); run(T("asklab"),d.root+"a"); d.delete()
 if __name__=="__main__":
     step(build); step(tests)
     STEPS=(HERE/"steps.txt").read_text().split()

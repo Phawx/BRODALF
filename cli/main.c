@@ -5129,7 +5129,9 @@ static const char *state_where(bd_catalog *cat, bd_node_state st, int64_t source
     same_as sa;
     char marked[2048];
     out[0] = '\0';
-    int retired = st == BD_STATE_NOT_COUNTED || st == BD_STATE_CHANGED ? retired_find(cat, is_dir ? source_id : 0, is_dir ? rel : NULL, node_id, &rn) : 0;
+    /* Asked for only where no drive is named: a question for each file. */
+    int unnamed = (st == BD_STATE_NOT_COUNTED && (!on || !*on)) || (st == BD_STATE_CHANGED && (!older || !*older));
+    int retired = unnamed ? retired_find(cat, is_dir ? source_id : 0, is_dir ? rel : NULL, node_id, &rn) : 0;
     if (st == BD_STATE_SAME && same_find(cat, node_id, &sa)) {
         snprintf(out, sizeof(out), "its contents are those of %s, on %s: restore gives them from there", sa.path, sa.drives);
         if (older && *older) {

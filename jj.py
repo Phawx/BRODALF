@@ -251,3 +251,60 @@ def big():
     print("  no big button"); return False
 def scan(n="scan"):
     press("Scan now"); end(n)
+def treesel(name):
+    for c in A.win.descendants():
+        if c.class_name()=="SysTreeView32" and c.is_visible():
+            for r in c.roots():
+                if r.text().startswith(name): r.click_input(); time.sleep(.8); return True
+    print("  !! no tree",name); return False
+def answer(*seq, name="a"):
+    "press these in turn, dumping each time"
+    for i,t in enumerate(seq):
+        shot(f"{name}{i}"); dd(); 
+        if t and not press(t): print("   (stopped answering)"); return False
+        time.sleep(1)
+    return True
+def cmp(src_t, dst):
+    d=tree(dst); have=set(d.values()); m=[k for k,v in src_t.items() if v not in have]
+    same=[k for k in src_t if d.get(k)==src_t[k]]
+    print(f"  TRUTH restore into {dst}: {len(d)} files there; {len(src_t)-len(m)}/{len(src_t)} contents present, {len(same)} at the same path; missing {m[:8]}; extra {[k for k in d if k not in src_t][:8]}")
+_dd=dd
+def dd():
+    "skip file pickers' noise"
+    ds=dlg()
+    if not ds: print("  (no dialog)")
+    for w in ds:
+        if any(c.window_text() in("Navigation Pane","Address Band Root","Search Box") or c.class_name() in("Address Band Root","DUIViewWndClassName") for c in w.descendants()):
+            st=[c.window_text() for c in w.descendants() if c.is_visible() and c.class_name() in("Static","Button","Edit") and c.window_text()]
+            print("FILE PICKER",repr(w.window_text()),st); continue
+        print("DIALOG",repr(w.window_text()), "" if w.is_enabled() else "(behind)")
+        if any(c.class_name()=="DirectUIHWND" for c in w.children()) : print(uiatext(w))
+        else:
+            for c in w.descendants():
+                if not c.is_visible(): continue
+                if c.class_name()=="SysListView32": print("   LIST:"); print(lv(c,25))
+                elif c.window_text(): print(f"    {c.class_name()[:8]}{'' if c.is_enabled() else '(grey)'}: {c.window_text()[:1500]!r}")
+    return ds
+def closemenu():
+    from pywinauto import Desktop
+    for i in range(4):
+        if not Desktop(backend="win32").windows(class_name="#32768"): return
+        A.keys("{ESC}")
+_closeall=closeall
+def closeall():
+    closemenu()
+    for i in range(6):
+        d=[w for w in dlg() if w.is_enabled()]
+        if not d: return
+        try: d[0].set_focus()
+        except Exception: pass
+        A.keys("{ESC}")
+def ondrive(d, note=""):
+    "what is truly on the drive now, vs src"
+    pass
+LV=[None]
+_lv=lv
+def lv(c,maxn=40):
+    t=_lv(c,maxn)
+    if t==LV[0]: return "     (list as before)"
+    LV[0]=t; return t

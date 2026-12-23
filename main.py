@@ -1,14 +1,14 @@
 from jj import *
 src=Path("C:/Users/Public/Anna"); D=src/"Documents"; P=src/"Pictures"
-make(D); make(P,30,40,10)   # 400 MB of films
+make(D); make(P,30,50,10)   # 500 MB of films
 db=str(src.parent/"family.brodalf")
 cli("new",db,D,P,quiet=True); cli("scan",db)
-R=Drive("OLDRED",mb=900)
 setapp(App(db,5)); maxi(); idle()
+R=Drive("OLDRED",mb=900)
 @step("small drive")
 def _():
     shot("open"); dd(); 
-    if dlg(): setup_drive(R,"Old Red","red")
+    setup_drive(R,"Old Red","red")
     press("Back up now"); end("red-done"); closeall(); tab(3); shot("drives"); body(); head()
 vis(R,src=src)
 B=Drive("BLUE",mb=2500)
@@ -18,7 +18,7 @@ def _():
 vis(R,B,src=src)
 @step("follow big button")
 def _():
-    big(); shot("big1"); dd(); menupop()
+    big(); shot("big1"); dd(); menupop(); closemenu()
     end("big1b"); closeall(); body(); head()
 G=Drive("GREEN",mb=2500)
 @step("green")
@@ -32,7 +32,7 @@ def _():
     for i in range(3):
         if dlg(): press("Broken") or press("It is broken") or press("Mark") or press("OK"); time.sleep(1); shot(f"mark3{i}"); dd()
     closeall(); body(); head(); shot("after mark")
-    cli("need",db); cli("sets",db); cli("drives",db)
+    
 @step("found again")
 def _():
     R.plug(); time.sleep(4); shot("red back"); dd(); newlog(); closeall(); body(); head()
@@ -48,7 +48,7 @@ def _():
                 os.utime(p,ns=(st.st_atime_ns,st.st_mtime_ns)); n+=1; print("corrupted",p)
             elif f.startswith("doc 01") and n<4: os.remove(p); n+=1; print("removed",p)
     popup("Check drive","check menu"); choose("Blue"); time.sleep(1); shot("check"); dd(); menupop()
-    choose("Check every") if not dlg() else press("Check every"); end("checked"); closeall(); body(); head(); shot("after check")
+    press("Check every") if dlg() else choose("Check every"); end("checked"); closeall(); body(); head(); shot("after check")
     tab(2); shot("next"); body()
     big(); shot("big fix"); dd(); end("fixed"); closeall(); head(); body()
 vis(B,G,src=src)
@@ -62,4 +62,4 @@ def _():
 vis(R,B,G,src=src)
 @step("end")
 def _():
-    cli("sets",db); cli("status",db); cur().close()
+    closeall(); cur().close(); cli("sets",db); cli("status",db)

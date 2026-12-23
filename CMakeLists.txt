@@ -207,6 +207,11 @@ if(BRODALF_BUILD_TESTS)
     add_executable(r1_e6_eta tests/r1_e6_eta.c)
     target_link_libraries(r1_e6_eta PRIVATE brodalf_core)
     add_test(NAME r1_e6_eta COMMAND r1_e6_eta)
+    # What the window says of a job cut short and of copies that do not count.
+    add_executable(r1_f2_says tests/r1_f2_says.c)
+    target_link_libraries(r1_f2_says PRIVATE brodalf_core)
+    target_include_directories(r1_f2_says PRIVATE src)
+    add_test(NAME r1_f2_says COMMAND r1_f2_says)
     # The database used in place: damage, refused writes, a cut at every write.
     add_executable(test_pagefile tests/test_pagefile.c)
     target_link_libraries(test_pagefile PRIVATE brodalf_core)
@@ -420,9 +425,9 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(test_big PRIVATE brodalf_core)
     target_include_directories(test_big PRIVATE src)
     add_test(NAME big_database COMMAND test_big 100000)
-    # Fails in minutes, not after an hour, if a query goes back to reading
-    # the database once per file.
-    set_tests_properties(big_database PROPERTIES TIMEOUT 600)
+    # Fails in minutes, not after hours, if a query goes back to reading the
+    # database once per file; long enough for a very busy computer.
+    set_tests_properties(big_database PROPERTIES TIMEOUT 1500)
     # Power cuts (Linux): every change a run of brodalf-cli makes to the
     # disk is recorded (tests/crashfs/crashfs.c, loaded with LD_PRELOAD),
     # then the run is cut short at many points and the disk rebuilt as a

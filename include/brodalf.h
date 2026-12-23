@@ -3119,6 +3119,10 @@ void bd_eta_reset(bd_eta *e);
 void bd_eta_add(bd_eta *e, int64_t now_ms, int64_t files_done, int64_t bytes_done);
 int64_t bd_eta_left_ms(const bd_eta *e, int64_t files_left, int64_t bytes_left);
 int bd_eta_percent(int64_t files_done, int64_t files_total, int64_t bytes_done, int64_t bytes_total);
+/* The percent a bar shows for p; -1 when it is not known. At the end (done)
+ * a job whose total was only a guess (a scan's) is at 100, and one that
+ * ended early, as when its drive was unplugged, stays where it got to. */
+int bd_progress_percent(const bd_progress *p);
 
 /* ---- Options ------------------------------------------------------------ */
 

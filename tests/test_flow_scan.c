@@ -572,7 +572,7 @@ static void test_odd_name_kept(void)
     REQUIRE_OK(bd_media_init(cat, at("bad/drive"), "Odd", 0, &drive), cat);
     bd_backup_stats bs;
     REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
-    CHECK(bs.files_copied == 2 && bs.errors == 0);
+    CHECK(bs.files_copied == 2 && bs.files_failed == 0);
     DeleteFileW(w);
     bd_catalog_close(cat);
 }

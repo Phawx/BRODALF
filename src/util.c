@@ -897,3 +897,11 @@ int bd_eta_percent(int64_t files_done, int64_t files_total, int64_t bytes_done, 
     double p = ((double)bytes_done + (double)files_done * BD_ETA_FILE_BYTES) * 100.0 / all;
     return p < 0 ? 0 : p > 100 ? 100 : (int)p;
 }
+
+int bd_progress_percent(const bd_progress *p)
+{
+    if (p->done && (p->bytes_total <= 0 || p->files_done >= p->files_total)) return 100;
+    if (p->bytes_total > 0) return bd_eta_percent(p->files_done, p->files_total, p->bytes_done, p->bytes_total);
+    if (p->files_total <= 0) return -1;
+    return p->files_done >= p->files_total ? 100 : (int)(p->files_done * 100 / p->files_total);
+}

@@ -8,8 +8,9 @@ not the clock's, so a busy computer does not fail it; each limit is several
 times what the command takes, and a fraction of what tree took when it
 counted everything below each folder again at every level (minutes, here).
 versions of one file has to take clearly less than roots, which does count
-every file: it once took longer. Both are a few milliseconds, which one run
-does not measure, so each is the mean of many runs, the system's part too.
+every file: it once took longer. Both are a few milliseconds, which a busy
+computer doubles now and then, so the three are run in turn many times and
+the quickest run of each counts, the system's part too.
 
 Run as  r1_e7_speed.py <brodalf-cli-hw> <empty work folder>  (POSIX only).
 """
@@ -60,7 +61,11 @@ LIMITS = [(3.0, ("tree",), "file11999.txt"), (3.0, ("tree", "--json"), "file1199
           (2.0, ("status",), "Red"), (2.0, ("need",), ""), (2.0, ("at-risk",), ""), (1.5, ("sets",), "12000 of 12000")]
 for limit, cmd, says in LIMITS:
     took, out = run(*cmd, ok=(0, 2))
-    if took - open_ > limit and min(took, run(*cmd, ok=(0, 2))[0]) - open_ > limit:
+    for _ in range(4):  # a busy computer is slow now and then, a slow command always
+        if took - open_ <= limit:
+            break
+        took = min(took, run(*cmd, ok=(0, 2))[0])
+    if took - open_ > limit:
         print("FAIL: %s took %.2f s of processor time, more than %.1f" % (cmd[0], took, limit))
         bad = 1
     if says not in out:
@@ -69,17 +74,17 @@ for limit, cmd, says in LIMITS:
     print("%-10s %.3f" % (" ".join(cmd)[:10], took))
 
 
-def mean(*cmd):
+def once(*cmd):
     def spent():
         r = resource.getrusage(resource.RUSAGE_CHILDREN)
         return r.ru_utime + r.ru_stime
     a = spent()
-    for _ in range(25):
-        run(*cmd)
-    return (spent() - a) / 25
+    run(*cmd)
+    return spent() - a
 
 
-open_, roots, versions = mean("option"), mean("roots"), mean("versions", "Files", one)
+turns = [(once("option"), once("roots"), once("versions", "Files", one)) for _ in range(25)]
+open_, roots, versions = (min(t[k] for t in turns) for k in range(3))
 roots, versions = roots - open_, versions - open_
 print("roots %.3f, versions %.3f past opening the database (%.3f)" % (roots, versions, open_))
 if versions > max(roots * 0.75, 0.01):

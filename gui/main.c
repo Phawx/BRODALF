@@ -6458,22 +6458,16 @@ static void job_progress(void *ctx, const bd_progress *p)
         format_bytes(p->bytes_total, total, 64);
         if (!p->done && (p->bytes_total > p->bytes_done || p->files_total > p->files_done))
             format_left(bd_eta_left_ms(&g_eta, p->files_total - p->files_done, p->bytes_total - p->bytes_done), left, 64);
-        m->percent = bd_eta_percent(p->files_done, p->files_total, p->bytes_done, p->bytes_total);
         swprintf(m->text, 1024, T(L"%ls: %lld of %lld %ls, %ls of %ls%ls%ls%ls."), verb, (long long)p->files_done,
                  (long long)p->files_total, unit, done, total, *rate ? L", " : L"", rate, left);
     } else if (p->files_total > 0) {
-        m->percent = (int)(p->files_done * 100 / p->files_total);
         swprintf(m->text, 1024, T(L"%ls: %lld of about %lld %ls, %ls read%ls%ls."), verb, (long long)p->files_done,
                  (long long)p->files_total, unit, done, *rate ? T(L" at ") : L"", rate);
     } else {
-        m->percent = -1;
         swprintf(m->text, 1024, T(L"%ls: %lld %ls, %ls read%ls%ls."), verb, (long long)p->files_done, unit, done,
                  *rate ? T(L" at ") : L"", rate);
     }
-    /* A job that ends early (its drive was unplugged) stays where it got to;
-     * a total that was a guess (a scan's) is reached at the end. */
-    if (p->done && (p->bytes_total <= 0 || p->files_done >= p->files_total)) m->percent = 100;
-    if (m->percent > 100) m->percent = 100;
+    m->percent = bd_progress_percent(p);
     m->file_percent = -1;
     if (c && *c) {
         if (p->file_bytes_total > 0) {

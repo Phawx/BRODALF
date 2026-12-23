@@ -378,8 +378,9 @@ if want("U57"):
         said = b""
         sent = False
         while True:
-            r, _, _ = select.select([fd], [], [], 10)
-            if not r:
+            r, _, _ = select.select([fd], [], [], 100)
+            if not r: # it would wait for an answer for good
+                os.kill(pid, 9)
                 break
             try:
                 chunk = os.read(fd, 4096)
@@ -432,8 +433,9 @@ if want("U67"):
     import pty, select, fcntl, termios, struct, unicodedata
     db, base = fresh("u67", files=1)
     src = os.path.join(base, "src")
-    # Enough for a second or so on a fast computer: a line comes four times a second.
-    for i in range(6000):
+    # A line comes four times a second at most, and this backup may take less than
+    # that: it is let run for moments only, a quarter of a second of the clock apart.
+    for i in range(3000):
         write(os.path.join(src, "mail-%04d.eml" % i), "x" * 32768)
     write(os.path.join(src, "\u6587\u4ef6\u540d\u5b57\u5f88\u957f\u7684\u4e00\u4e2a\u6587\u4ef6-%s.txt" % ("\u6c49" * 30)), "y" * 100)
     expect(0, "U67: scan", "scan", db)
@@ -441,6 +443,7 @@ if want("U67"):
     expect(0, "U67: drive", "drive", db, d, "One")
 
     def pty_run(*args):
+        import signal, time
         pid, fd = pty.fork()
         if pid == 0:
             os.chdir(WORK)
@@ -448,9 +451,12 @@ if want("U67"):
         fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
         said = b""
         while True:
-            r, _, _ = select.select([fd], [], [], 60)
+            r, _, _ = select.select([fd], [], [], 0.003)
             if not r:
-                break
+                os.kill(pid, signal.SIGSTOP) # no error once it has ended: it is not waited for yet
+                time.sleep(0.26)
+                os.kill(pid, signal.SIGCONT)
+                continue
             try:
                 chunk = os.read(fd, 65536)
             except OSError:

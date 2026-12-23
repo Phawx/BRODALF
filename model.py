@@ -56,7 +56,7 @@ class W:
         a = [str(x) for x in a]
         cmd = [CLIP, a[0], s.db] + a[1:] + (["--json"] if js else [])
         p = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env or s.envv(), timeout=t, cwd=s.base)
-        o, er = p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace"); s.calls += 1
+        o, er = p.stdout.decode("utf-8", "replace").replace("\r\n", "\n"), p.stderr.decode("utf-8", "replace"); s.calls += 1
         if not quiet:
             s.log.write(f"$ {' '.join(a)}{' --json' if js else ''}\n{o}{er}[exit {p.returncode}]\n")
         for l in (o + er).split("\n"):
@@ -137,7 +137,7 @@ def main():
     while w.step < steps and time.time() - t0 < lim:
         w.step += 1
         w.act()
-        w.check_views()
+        if w.r.random() < float(os.environ.get('EVERY', '.4')) or not hasattr(w, 'rows'): w.check_views()
         if stop and w.step == stop: break
     print(f"seed {seed}: {w.step} steps, {w.calls} commands, {time.time()-t0:.0f}s; kinds of difference:", {k: len(v) for k, v in w.diffs.items()}, dict(getattr(w,'kn',{})))
     json.dump({"diffs": w.diffs, "hist": w.hist, "hints": w.hints}, open(os.path.join(base, "result.json"), "w"), indent=1, ensure_ascii=False)

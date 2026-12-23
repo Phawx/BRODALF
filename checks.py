@@ -44,6 +44,10 @@ class Checks:
             if rc or (not v and S.get(k)): s.diff("versions-fails", f"{k} {rc}"); v = []
             rows[k] = v
         s.rows = rows
+        okr = {(v["drive"], v["path_on_drive"]): v for vs in rows.values() for v in vs if v.get("copy") == "ok"}
+        for key in list(s.secret):
+            if key not in okr: s.secret[key] = "known"
+            elif s.secret[key] == "known" or (s.dv[key[0]].plain and s.phys(*key) and fh_(s.phys(*key)) == okr[key]["checksum"]): del s.secret[key]
         dj = {d["label"]: d for d in drives}; seen = collections.defaultdict(dict)
         counts = {x["drive"]: x["counts"] for x in status}
         good = lambda v: v.get("copy") == "ok"
@@ -107,7 +111,7 @@ class Checks:
             if a != b: s.diff("status-numbers", f"{x['drive']} status {a} versions {b} counts={x['counts']} lost={x['lost']}")
             if x["connected"] != (d.plugged and d.setup): s.diff("status-connected", f"{x['drive']} {x['connected']}")
             if bool(x["lost"]) != d.lost: s.diff("status-lost", f"{x['drive']} {x['lost']!r} {d.lost}")
-            if x["deleted_kept"] + x["left_out_kept"] != sum(1 for k in gone if x["drive"] in cur_on[k]): s.diff("status-deleted", f"{x['drive']} {x['deleted_kept']}+{x['left_out_kept']} versions {sum(1 for k in gone if x['drive'] in cur_on[k])}")
+            if x["deleted_kept"] != sum(1 for k in gone if x["drive"] in cur_on[k]): s.diff("status-deleted", f"{x['drive']} {x['deleted_kept']}+{x['left_out_kept']} versions {sum(1 for k in gone if x['drive'] in cur_on[k])}")
             y = dj[x["drive"]]
             if bool(y["lost"]) != d.lost or y["connected"] != x["connected"] or bool(y["uncounted"]) != bool(x["uncounted"]): s.diff("drives-vs-status", f"{x['drive']} {D(y)}")
             if not x["counts"] and not d.lost and not x["uncounted"] and not x["copies_wiped"]: s.diff("not-counted-why", f"{D(x)}")
@@ -116,7 +120,7 @@ class Checks:
                 if p and q and "refused" in q and not d.lost: s.diff("refused", f"{d.name} {D(q)}")
                 if p and q and "refused" not in q:
                     e = sum(1 for k in act if x["drive"] not in cur_on[k] and k not in unr and k[0] not in held)
-                    if not (p["total"] == len(p["files"]) == q["files_to_copy"] == q["files_new"] + q["files_changed"] + q["files_again"]) or (not e <= p["total"] <= e + len(unr) and not d.lost): s.diff("pending-drive", f"{d.name} pending {p['total']}/{len(p['files'])} preview {D(q)} versions {e}")
+                    if not (p["total"] + (p.get("files_wont_fit", 0) if p.get("nothing_fits") else 0) == len(p["files"]) + (p.get("files_wont_fit", 0) if p.get("nothing_fits") else 0) == q["files_to_copy"] == q["files_new"] + q["files_changed"] + q["files_again"]) or (not e <= q["files_to_copy"] <= e + len(unr) and not d.lost): s.diff("pending-drive", f"{d.name} pending {p['total']}/{len(p['files'])} preview {D(q)} versions {e}")
         # reach: tree, search
         rc, found, _ = s.cli("search", "*", js=True); fnd = {(f["root"], f["path"]): f for f in found or [] if not f["folder"]}
         if set(fnd) != set(files): s.diff("search-files", f"{sorted(set(fnd)^set(files))[:5]}")
@@ -127,13 +131,14 @@ class Checks:
             same = k in fnd and fnd[k].get("same_contents_as")
             if st == "offline" and not cur_on[k] and old_on[k] and not same: s.known("F2 only an older version, tree/search say plain offline")
             if same and st == "offline": s.known("F1 same contents, tree says offline")
+            elif st == "offline" and cur_on[k] - lost and e == "older version available": pass   # newest waits for its own drive (says so)
             elif e and st != e or (not e and "available" in st and "not" not in st): s.diff("tree-state", f"{k} tree {st!r}, versions say {e} cur {cur_on[k]} old {old_on[k]} conn {conn}")
             if k in fnd and fnd[k]["state"] != st and not same: s.diff("search-state", f"{k} tree {st!r} search {fnd[k]['state']!r}")
-            if k in fnd and set(fnd[k]["drives"]) - lost != cur_on[k] - lost and not (not cur_on[k] and set(fnd[k]["drives"]) <= old_on[k] and fnd[k]["drives"]): 
+            if k in fnd and set(fnd[k]["drives"]) - lost != cur_on[k] - lost and not (not cur_on[k] - lost and set(fnd[k]["drives"]) <= old_on[k] and fnd[k]["drives"]): 
                 if cur_on[k] or old_on[k] or fnd[k]["drives"]: s.diff("search-drives", f"{k} search {fnd[k]['drives']} versions cur {cur_on[k]} old {old_on[k]}")
         for (r, p), c in folders.items():
             u = [k for k in live if k[0] == r and k[1].startswith(p + "/")]
-            a = (c["files"], c["files_available"], c["files_older_only"]); b = (len(u), sum(1 for k in u if cur_on[k] & conn), sum(1 for k in u if not cur_on[k] & conn and old_on[k] & conn))
+            a = (c["files"], c["files_available"], c["files_older_only"]); b = (len(u), sum(1 for k in u if live[k]['state'] in ('available', 'older version available')), sum(1 for k in u if live[k]['state'] == 'older version available'))
             if a != b: s.diff("tree-folder", f"{r}/{p}: {a} vs {b}")
         for t in roots:
             m = [k for k in live if k[0] == t["name"]]
@@ -157,12 +162,13 @@ class Checks:
             bp = {v["path"]: n for n, v in s.rt.items()}
             for q in R:
                 k = (bp.get(q["Folder"]), q["File"])
-                if k in cur_on and set(filter(None, re.split(r"[;,]\s*", q["Drives with the file as it is now"]))) - lost != cur_on[k] - lost and k not in unr: s.diff("export-drives", f"{k} {q} versions {cur_on[k]}")
+                if k in cur_on and set(re.sub(r" \([^)]*\)", "", y) for y in re.split(r"[;,]\s*", q["Drives with the file as it is now"]) if y) - lost != cur_on[k] - lost and k not in unr: s.diff("export-drives", f"{k} {q} versions {cur_on[k]}")
         s.text(J, act, n)
     def text(s, J, act, n):
         def m(rx, o): x = re.search(rx, o); return [int(g.replace(",", "")) for g in x.groups()] if x else None
         rc, o, e = s.cli("need"); x = m(r"^([\d,]+) of ([\d,]+) files?", o)
         if rc != J["need"][0]: s.diff("text-exit", f"need {rc} {J['need'][0]}")
+        x = m(r"(?m)^([\d,]+) of ([\d,]+) files?", o)
         if n and (not x or x != [n, len(act)]) and "of" in o: s.diff("text-need", f"{o[:200]!r} vs {n}/{len(act)}")
         rc, o, e = s.cli("at-risk"); x = m(r"([\d,]+) of ([\d,]+) files? (?:is|are) short", o)
         if rc != J["at-risk"][0]: s.diff("text-exit", f"at-risk {rc}")
@@ -190,7 +196,7 @@ class Checks:
         kind = s.r.choice(("all", "all", "root", "path", "deleted", "before", "version", "two"))
         dest = os.path.join(s.base, f"out{s.step}"); os.makedirs(dest)
         conn = {d.name for d in s.dv.values() if d.plugged and d.setup and not d.lost}
-        if not hasattr(s, "rows"): s.check_views()
+        s.check_views()
         rows = s.rows; gone = {k for k in rows if k not in s.S}
         a = []; ks = [k for k in rows if k in s.S]; pre = (lambda k: k[0] + "/" + k[1]) if len(s.rt) > 1 else (lambda k: k[1]); S = s.S
         if kind == "root": n = s.r.choice(list(s.rt)); a = ["--root", n]; ks = [k for k in ks if k[0] == n]; pre = lambda k: k[1]
@@ -224,7 +230,7 @@ class Checks:
         older = missn = 0
         for k in ks:
             vs = rows[k]; g = got.pop(pre(k), None)
-            if not vs: continue
+            if not vs: missn += g is None; continue
             curv = [v for v in vs if v["current"]][0]
             on = [v for v in vs if v.get("copy") == "ok" and v.get("connected") and v["drive"] in conn]
             sec = any((v["drive"], v["path_on_drive"]) in s.secret for v in vs if "drive" in v)

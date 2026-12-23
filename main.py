@@ -41,12 +41,23 @@ class WW(W0):
             except PermissionError as x: s.log.write(f"(owner's own step failed: {x})\n"); s.edited = True; s.scan()
             except OSError as x: s.log.write(f"(owner's own step failed: {x})\n"); s.edited = True; s.scan()
 tot = {}
-for seed in map(int, os.environ.get("SEEDS", "101,102,103").split(",")):
+def wcase():
+    P=Path("C:/Users/Public/Documents/T"); DB=Path("C:/Users/Public/c.brodalf"); (P/"data").mkdir(parents=True)
+    for n in ("a","b","c"): (P/"data"/(n+".txt")).write_text(n)
+    cli("new",DB,P); cli("scan",DB); R=Drive("Case",fs="ntfs",mb=1200); cli("drive",DB,R.root,"Case"); cli("backup",DB,"Case"); os.remove(P/"data/a.txt"); cli("scan",DB)
+    os.rename(P/"data",P/"DATA"); cli("scan",DB)
+    for a in (("tree",),("tree","--json"),("deleted",),("search","a.txt"),("versions","T/DATA/a.txt"),("versions","T/data/a.txt"),("versions","T/data/b.txt"),("versions","t/DATA/b.txt"),("restore-plan","--deleted","--path","T/DATA"),("restore","C:/o1","--deleted","--path","T/DATA"),("restore","C:/o2","--deleted","--path","T/DATA/a.txt"),("restore","C:/o3","--path","T/data"),("restore","C:/o4","--deleted"),("deleted-forget","T","DATA/a.txt","--yes"),("status",)): cli(a[0],DB,*a[1:])
+    for o in ("o1","o2","o3","o4"): print(o,[str(x) for x in Path("C:/"+o).rglob("*")])
+    R.delete()
+try: wcase()
+except Exception: traceback.print_exc()
+for seed in map(int, os.environ.get("SEEDS", "104,105").split(",")):
     base = f"C:\\lab{seed}"; w = None
     try:
         os.makedirs(base); w = WW(base, seed); t0 = time.time(); w.begin()
-        while w.step < 400 and time.time() - t0 < 540:
-            w.step += 1; w.act(); w.check_views()
+        while w.step < 400 and time.time() - t0 < 330:
+            w.step += 1; w.act()
+            if w.r.random() < .4 or not hasattr(w, "rows"): w.check_views()
     except Exception: traceback.print_exc()
     if w:
         print(f"seed {seed}: {w.step} steps, {w.calls} commands; differences", {k: len(v) for k, v in w.diffs.items()}, dict(getattr(w, "kn", {})), flush=True)

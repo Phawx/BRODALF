@@ -23,7 +23,7 @@ class Owner:
         return rc, j
     def after_scan(s, j, rc, a):
         pats = s.pats(); old = s.S; new = {}
-        s.gone_now = set()
+        s.gone_now = set(); lo = {x['name']: x.get('left_out') for x in s.cli('roots', js=True, quiet=True)[1] or []}
         for n, v in s.rt.items():
             mine = {k: x for k, x in old.items() if k[0] == n}
             if v["stopped"] or not os.path.isdir(v["path"]): new.update(mine); continue
@@ -37,11 +37,13 @@ class Owner:
                 now[k] = fh_(p)
             gone = [k for k in mine if k not in now]
             v["held"] = False
-            if j and j.get("roots_emptied") and "--gone" not in a and mine and len(gone) >= max(1, len(mine) * .5): v["held"] = True; now = mine
+            if lo.get(n):
+                v["held"] = True; now_c = set(now.values()); lost_ = [k for k in gone if mine[k] is None or mine[k] not in now_c]
+                if len(lost_) < len(mine) * .5: s.diff("held-why", f"{n} held though only {len(lost_)} of {len(mine)} are gone")
+                now = mine
+            elif not now and len(mine) > 1 and "--gone" not in a: s.diff("not-held", f"{n} is empty, had {len(mine)}, not held")
             new.update(now)
         s.S = new
-        if j is not None:
-            if j.get("roots_emptied", 0) != sum(v["held"] for v in s.rt.values() if not v["stopped"]): s.diff("held-roots", f"scan says {j.get('roots_emptied')} emptied, I expect {[n for n in s.rt if s.rt[n]['held']]}")
         if s.r.random() < .25:
             time.sleep(1.05); s.snaps.append((time.strftime("%Y-%m-%d %H:%M:%S"), dict(s.S), {k: 1 for k in old})); time.sleep(1.05)
     # ---- drives
@@ -223,11 +225,11 @@ class Owner:
         return (d.name, "pulled" if pull else "killed", rc)
     def o_killscan(s): rc = s._killrun(["scan"]); s.scan(); return rc
     def o_wipe(s):
-        L = [d for d in s.plugged() if not d.place]
+        L = [d for d in s.plugged() if not d.place and not d.lost]
         if not L: return
         d = s.r.choice(L); shutil.rmtree(os.path.join(s.dpath(d), "BRODALF")); d.gen += 1; s.log.write(f"(wiped {d.name})\n"); s.forget_secret(d)
-        s.check_views()
-        rc, o, er = s.cli("drive", s.dpath(d), d.name, "--wiped", d.name)
+        d.setup = False; s.wiped = d.name; s.check_views(); d.setup = True; s.wiped = None
+        rc, o, er = s.cli("drive", s.dpath(d), d.name, "--wiped", d.name, "--yes")
         if rc: s.diff("wiped-refused", f"{d.name} {rc} {o}{er}"); d.setup = False
         d.lost = False
         return d.name
@@ -273,7 +275,7 @@ class Owner:
         return
     def o_target(s): s.target = s.r.choice((1, 2, 2, 3)); s.cli("target", s.target); return s.target
     def o_ack(s): s.cli("deleted-ack", "--all")
-    def o_forget(s): s.cli("deleted-forget", "--all", "--yes")
+    def o_forget(s): s.cli("deleted-forget", "--all", "--yes"); s.snaps = []
     def o_drename(s): pass
     def o_clone(s):
         L = [d for d in s.plugged() if not d.lost]

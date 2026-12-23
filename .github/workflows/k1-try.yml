@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6]
+        part: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -29,7 +29,7 @@ jobs:
           CORE_CHANGED: ${{ steps.changed.outputs.core }}
           PART: ${{ matrix.part }}
         run: |
-          if [ "$CORE_CHANGED" != false ]; then echo "args=--shard $PART/6" >> "$GITHUB_OUTPUT"
+          if [ "$CORE_CHANGED" != false ]; then echo "args=--shard $PART/4" >> "$GITHUB_OUTPUT"
           elif [ "$PART" -le 2 ]; then echo "args=--shard $PART/2 --points 4 --seeds 0 --second 0" >> "$GITHUB_OUTPUT"; fi
       - name: Build
         if: steps.how.outputs.args
@@ -42,21 +42,37 @@ jobs:
           python3 tests/crashfs/power_cut.py --cli build/brodalf-cli-cut --shim build/libcrashfs.so
           --work "$RUNNER_TEMP/power-cut" ${{ steps.how.outputs.args }}
 
-  power-cut-deep:
-    runs-on: ubuntu-latest
+  bench:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-    timeout-minutes: 180
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - name: Build
+        shell: bash
         run: |
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release "-DBRODALF_BUILD_ID=${{ github.sha }}"
-          cmake --build build --parallel --target brodalf-cli-cut crashfs
-      - name: Power cuts at 100 points, 2 seeds and 4 second cuts
-        run: >-
-          python3 tests/crashfs/power_cut.py --cli build/brodalf-cli-cut --shim build/libcrashfs.so
-          --work "$RUNNER_TEMP/power-cut" --points 100 --seeds 2 --second 4 --shard ${{ matrix.part }}/10
-
+          git worktree add ../oldc 546b0c6; git worktree add ../olds 0a54a23; git worktree add ../news 0a54a23
+          python .github/k1edit.py ../news
+          for d in ../oldc:bench_copy .:bench_copy ../olds:bench_scan ../news:bench_scan; do
+            cmake -S ${d%:*} -B ${d%:*}/b -DCMAKE_BUILD_TYPE=Release > /dev/null
+            cmake --build ${d%:*}/b --config Release --parallel --target ${d#*:} 2>&1 | tail -2; done
+      - name: Check
+        shell: bash
+        run: |
+          x() { if [ -x $1/b/Release/$2.exe ]; then echo $1/b/Release/$2.exe; else echo $1/b/$2; fi; }
+          for at in "$RUNNER_TEMP/bc" $([ -d /dev/shm ] && echo /dev/shm/bc); do mkdir -p "$at"; echo "== $at"
+          for bytes in 2048 12000; do mkdir -p "$at/$bytes"
+          for r in 1 2 3; do for w in ../oldc .; do
+            rm -rf "$at/$bytes/drive" "$at/$bytes/dest"; mkdir -p "$at/$bytes/drive" "$at/$bytes/dest"
+            echo "$bytes $w $($(x $w bench_copy) run "$at/$bytes/src" "$at/$bytes/drive" "$at/$bytes/dest" 20000 $bytes 0 2>&1 | grep '^check')"
+          done; done; done; done
+      - name: Scan
+        shell: bash
+        run: |
+          x() { if [ -x $1/b/Release/$2.exe ]; then echo $1/b/Release/$2.exe; else echo $1/b/$2; fi; }
+          mkdir -p "$RUNNER_TEMP/bs"
+          for r in 1 2 3; do for w in ../olds ../news; do echo "== $w"; $(x $w bench_scan) "$RUNNER_TEMP/bs" 200000 64 0 | cut -c1-80; done; done

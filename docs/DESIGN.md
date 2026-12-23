@@ -1073,8 +1073,8 @@ scan says so.
 ## Power cuts and crashes
 
 `tests/crashfs/` cuts the power under BRODALF, in a model, on Linux (the
-`power_cut` test, run by ctest and so on every CI push, see below for
-how many points):
+`power_cut_*` tests of ctest, one for each command, run by CI on every
+push, see below for how many points):
 
 - `crashfs.c` is put in front of `brodalf-cli` (`LD_PRELOAD`) and records,
   in order, every change it makes in the folders watched (the drive, a
@@ -1145,15 +1145,21 @@ how many points):
   ctest samples 8 points, 1 seed (random states per point for the
   journal and drive-liar kinds) and 1 second cut, or what
   `BRODALF_POWER_CUT_POINTS`, `BRODALF_POWER_CUT_SEEDS` and
-  `BRODALF_POWER_CUT_SECOND` say: about 25 minutes on a 4-core Linux
-  machine (at 30 points and 2 second cuts about 50; the seven scenarios
-  there were before took 11 at 30 points). CI's Linux job runs 4 points,
-  no seeds and no second cut (the barriers and a few more, about 10
-  minutes) unless the C core, the command line, third-party code, the
-  test or the build changed, and then the defaults; once a week, and
-  before a release, which is not published unless it passed, 100 points,
-  2 seeds and 4 second cuts, ext4 and FAT in two jobs side by side (about
-  90 minutes each, estimated). `--points 0` takes every point.
+  `BRODALF_POWER_CUT_SECOND` say: about 18 minutes in all on a 4-core
+  Linux machine. CI shares it out (`--shard K/N`) over four machines,
+  about 5 minutes each; unless the C core, the command line, third-party
+  code, the test or the build changed, at 4 points, no seeds and no
+  second cut (the barriers and a few more). Once a week, and before a
+  release, which is not published unless it passed, it runs at 100
+  points, 2 seeds and 4 second cuts on ten machines. `--points 0` takes
+  every point.
+- What makes it quick, without a state less: the recorder says a flush
+  worked and does not pass it on to the disk the test runs on
+  (`CRASHFS_QUICK`; the states come from the record, so nothing rests on
+  that disk); a passphrase costs little to try (`brodalf-cli-cut`, with
+  `cut_hook.c`); of states that are alike, one is given to BRODALF, while
+  the checks that need only the model are made for each; and a file that
+  is as the next state has it stays where it is.
 
 What it found in 0.16.0, both on Linux and macOS only (Windows renamed
 written through already; that turned out not to be enough for folders

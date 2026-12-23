@@ -93,13 +93,14 @@ after the last save is whole.
 Run as
   power_cut.py --cli build/brodalf-cli --shim build/libcrashfs.so --work DIR
                [--points N] [--seeds N] [--second N|all] [--jobs N]
-               [--scenario NAME]... [--fs ext4|fat]... [--keep]
+               [--scenario NAME]... [--fs ext4|fat]... [--shard K/N] [--keep]
+  power_cut.py --list      the scenarios' names
 
 --points: crash points per scenario and file system, sampled, beside the
 points always cut (below); 0: every point. --seeds: random states per
 point for the journal and drive-liar kinds (0: none of them; the second
 cut still takes one). Their defaults, 8 points, 1 seed and a second cut
-of 1, are what ctest runs (about 75 minutes on 4 cores; the flushes of the
+of 1, are what ctest runs (about 18 minutes on 4 cores; the flushes of the
 database's log alone are some 30 points of a backup); BRODALF_POWER_CUT_POINTS,
 BRODALF_POWER_CUT_SEEDS and BRODALF_POWER_CUT_SECOND in the environment
 set others (CI's runs), and the options set others still. An unknown
@@ -113,6 +114,12 @@ drive), and each group's new names flushed (on the drive or a restore's
 destination). A gap in the order of work (a copy counted before it lasts,
 a file named before its data lasts) shows there, and a sampled point
 rarely lands in that narrow window.
+
+A state that two points or kinds leave alike is given to BRODALF once; what
+the model alone tells (3 and 7) is checked for each. The recorder says each
+flush worked and passes none on to the disk that --work is on (CRASHFS_QUICK),
+which may be one in memory. --cli is brodalf-cli-cut, whose passphrases cost
+little to try (cut_hook.c); brodalf-cli itself does too, more slowly.
 
 The file system kinds: ext4 (BRODALF trusts syncfs there and flushes a group
 with one) and fat (the recorder says FAT, so BRODALF fsyncs each file and
@@ -2128,7 +2135,10 @@ def second_points(case, count):
 
 # About how long each scenario takes beside the others (seconds on GitHub's
 # machine at the default points), for --shard; one not here counts as 30.
-LENGTHS = {}
+LENGTHS = {"first-backup": 65, "next-backup": 52, "restore": 18, "check": 18, "drive-setup": 17, "recover": 13,
+           "encrypted-backup": 74, "drive-test-write": 34, "drive-test-read": 13, "drive-wiped": 7, "drive-same": 6,
+           "scan": 14, "passphrase": 43, "recovery-key": 66, "encrypt-catalog": 17, "place": 20, "verify-unread": 22,
+           "leftovers": 14, "restore-keep-both": 19, "compress": 76}  # compress: power_cut_win.py's
 
 
 def shard(todo, spec):

@@ -3518,13 +3518,19 @@ bd_status bd_media_verify_unread(bd_catalog *cat, int64_t media_id, bd_check_sta
     " AND jw.finished_ms>=COALESCE(c.last_quick_check_ms,0) AND jw.finished_ms>=COALESCE(c.last_full_check_ms,0)))"
 
 /* A check reads this many copies ahead at most, and one of up to
- * CHECK_SMALL whole into memory, a bigger one in blocks. */
-enum { CHECK_AHEAD = 128, CHECK_THREADS = 16 };
+ * CHECK_SMALL whole into memory, a bigger one in blocks. Of those up to
+ * CHECK_TINY, a thread is given up to CHECK_RUN at once: waking a thread, and
+ * being woken by it, costs more than such a file takes to read when the
+ * system has it in memory. */
+enum { CHECK_AHEAD = 128, CHECK_THREADS = 16, CHECK_RUN = 8 };
 #define CHECK_SMALL (1024 * 1024)
+#define CHECK_TINY (64 * 1024)
 
 /* A copy a check reads back: what the catalog says, then what was found. */
-typedef struct {
-    bd_task task;
+typedef struct check_item {
+    bd_task task;          /* of the first of a run: reads run copies, from this one on */
+    struct check_item *by; /* the first of its run, until that was waited for */
+    size_t run;
     struct check_reads *c;
     int asked; /* the drive was there when it was last asked for, after this was read */
     int64_t copy_id, stored_size;
@@ -3539,6 +3545,7 @@ typedef struct {
 typedef struct check_reads {
     bd_store *store;
     const uint8_t *key;
+    check_item *items; /* the ring they are in */
 } check_reads;
 
 static void check_items_free(check_item *items, size_t n)
@@ -3551,82 +3558,58 @@ static void check_items_free(check_item *items, size_t n)
     }
 }
 
-/* Read a small copy back whole: check_read's answers. */
-static void check_read_small(const check_reads *c, check_item *it, const char *path)
+/* What a small copy holds, between reading and hashing it. */
+typedef struct {
+    check_item *it;     /* NULL: nothing to hash */
+    const uint8_t *data;
+    uint8_t *plain;     /* data, when it was sealed */
+    size_t n;
+} check_bytes;
+
+static size_t small_room(const check_item *it) { return (size_t)it->stored_size + 3 * BD_FRESH_ALIGN; }
+
+/* Read a small copy back whole, into buf (small_room of it, at a multiple of
+ * BD_FRESH_ALIGN). What it holds is in *got, still to be hashed. */
+static void check_read_small(const check_reads *c, check_item *it, const char *path, uint8_t *buf, check_bytes *got)
 {
-    size_t cap = (size_t)it->stored_size + 2 * BD_FRESH_ALIGN;
-    uint8_t *mem = malloc(cap + BD_FRESH_ALIGN);
-    if (!mem) {
-        it->hashed = 1;
-        it->hrc = -1;
-        return;
-    }
-    uint8_t *buf = mem + (BD_FRESH_ALIGN - (uintptr_t)mem % BD_FRESH_ALIGN) % BD_FRESH_ALIGN;
     bd_stat_t fs;
-    size_t got = 0;
+    size_t n = 0;
     /* Read from the drive, not from what the PC kept of it when it was
      * written: a copy written just now counts as read back only if the
      * drive gives it back. */
-    int rc = bd_read_small(path, 1, it->stored_size, buf, cap, &fs, &got);
+    int rc = bd_read_small(path, 1, it->stored_size, buf, (size_t)it->stored_size + 2 * BD_FRESH_ALIGN, &fs, &n);
     if (rc == 1 || (rc == 2 && !fs.is_file)) {
         it->found = 1;
-    } else if (rc == -1) {
+        return;
+    }
+    if (rc == -1) {
         it->found = -1;
         snprintf(it->err, sizeof(it->err), "cannot look at %s", path);
-    } else {
-        it->st.size = fs.size;
-        it->st.mtime_ns = fs.mtime_ns;
-        it->hashed = fs.size == it->stored_size;
-        it->hrc = rc ? -1 : 0;
-        if (!rc) {
-            const uint8_t *data = buf;
-            uint8_t *plain = NULL, h[32];
-            if (it->sealed) {
-                plain = malloc(got + 1);
-                int64_t n = plain ? bd_unseal_mem(c->key, buf, got, plain) : -1;
-                if (n < 0) it->hrc = (int)n;
-                else got = (size_t)n;
-                data = plain;
-            }
-            if (!it->hrc) {
-                bd_hashfast(NULL, data, got, h);
-                bd_hash_hex(h, it->hash);
-            }
-            if (plain) bd_wipe(plain, it->hrc ? 0 : got);
-            free(plain);
-        }
-        if (it->hashed) bd_io_tick(it->stored_size);
+        return;
     }
-    free(mem);
+    it->st.size = fs.size;
+    it->st.mtime_ns = fs.mtime_ns;
+    it->hashed = fs.size == it->stored_size;
+    it->hrc = rc ? -1 : 0;
+    if (rc) return;
+    got->data = buf;
+    got->n = n;
+    if (it->sealed) {
+        got->plain = malloc(n + 1);
+        int64_t k = got->plain ? bd_unseal_mem(c->key, buf, n, got->plain) : -1;
+        if (k < 0) {
+            it->hrc = (int)k;
+            return;
+        }
+        got->data = got->plain;
+        got->n = (size_t)k;
+    }
+    got->it = it;
 }
 
-/* Read one copy back (on a thread of a crew: nothing here touches the
- * catalog or the store's shared error text). */
-static void check_read(bd_task *t)
+/* A copy that is not read whole into memory: looked at, and hashed in blocks. */
+static void check_read_big(const check_reads *c, check_item *it, const char *path)
 {
-    check_item *it = (check_item *)t;
-    const check_reads *c = it->c;
-    it->found = it->got = it->hrc = it->hashed = 0;
-    it->hash[0] = it->err[0] = '\0';
-    memset(&it->st, 0, sizeof(it->st));
-    if (it->locked) return;
-    if (bd_cancel_pending()) {
-        /* As one stopped while it is read. */
-        it->hashed = 1;
-        it->hrc = -4;
-        return;
-    }
-    char *path = c->store->ops->local_path(c->store, it->rel);
-    if (!path) {
-        it->found = -1;
-        snprintf(it->err, sizeof(it->err), "out of memory");
-        return;
-    }
-    if (it->stored_size >= 0 && it->stored_size <= CHECK_SMALL) {
-        check_read_small(c, it, path);
-        free(path);
-        return;
-    }
     bd_stat_t fs;
     int rc = bd_stat_ex(path, &fs);
     if (rc < 0) {
@@ -3642,7 +3625,85 @@ static void check_read(bd_task *t)
             it->hrc = bd_hash_copy_fresh(path, it->sealed ? c->key : NULL, it->hash, NULL);
         }
     }
-    free(path);
+}
+
+/* Read a run of copies back (on a thread of a crew: nothing here touches the
+ * catalog or the store's shared error text). */
+static void check_read(bd_task *t)
+{
+    check_item *first = (check_item *)t;
+    const check_reads *c = first->c;
+    size_t at = (size_t)(first - c->items), room = 0;
+    check_item *run[CHECK_RUN];
+    check_bytes got[CHECK_RUN];
+    memset(got, 0, sizeof(got));
+    for (size_t i = 0; i < first->run; i++) {
+        check_item *it = run[i] = &c->items[(at + i) % CHECK_AHEAD];
+        it->found = it->got = it->hrc = it->hashed = 0;
+        it->hash[0] = it->err[0] = '\0';
+        memset(&it->st, 0, sizeof(it->st));
+        if (!it->locked && it->stored_size >= 0 && it->stored_size <= CHECK_SMALL) room += small_room(it);
+    }
+    uint8_t *mem = room ? malloc(room + BD_FRESH_ALIGN) : NULL;
+    uint8_t *buf = mem ? mem + (BD_FRESH_ALIGN - (uintptr_t)mem % BD_FRESH_ALIGN) % BD_FRESH_ALIGN : NULL;
+    int64_t read = 0;
+    for (size_t i = 0; i < first->run; i++) {
+        check_item *it = run[i];
+        if (it->locked) continue;
+        if (bd_cancel_pending()) {
+            /* As one stopped while it is read. */
+            it->hashed = 1;
+            it->hrc = -4;
+            continue;
+        }
+        char *path = c->store->ops->local_path(c->store, it->rel);
+        if (!path) {
+            it->found = -1;
+            snprintf(it->err, sizeof(it->err), "out of memory");
+        } else if (it->stored_size < 0 || it->stored_size > CHECK_SMALL) {
+            check_read_big(c, it, path);
+        } else if (!mem) {
+            it->hashed = 1;
+            it->hrc = -1;
+        } else {
+            check_read_small(c, it, path, buf, &got[i]);
+            buf += small_room(it) / BD_FRESH_ALIGN * BD_FRESH_ALIGN;
+            if (it->hashed) read += it->stored_size;
+        }
+        free(path);
+    }
+    /* Hashed together: files smaller than what BLAKE3 takes at once then
+     * take much less than one after the other. */
+    const void *data[CHECK_RUN];
+    size_t size[CHECK_RUN], n = 0;
+    check_item *of[CHECK_RUN];
+    uint8_t h[CHECK_RUN][32];
+    for (size_t i = 0; i < first->run; i++) {
+        if (!got[i].it) continue;
+        data[n] = got[i].data;
+        size[n] = got[i].n;
+        of[n++] = got[i].it;
+    }
+    if (n == 1) bd_hashfast(NULL, data[0], size[0], h[0]);
+    else if (n) bd_hashfast_many(data, size, n, h);
+    for (size_t i = 0; i < n; i++) bd_hash_hex(h[i], of[i]->hash);
+    for (size_t i = 0; i < first->run; i++) {
+        if (got[i].plain) bd_wipe(got[i].plain, got[i].it ? got[i].n : 0);
+        free(got[i].plain);
+    }
+    free(mem);
+    if (read) bd_io_tick(read);
+}
+
+/* Until a copy was read. The whole run then was, and is not waited for
+ * again: its first may be out of the ring before its last. */
+static void check_wait(bd_crew *crew, check_item *items, check_item *it)
+{
+    check_item *first = it->by;
+    if (!first) return;
+    bd_crew_wait(crew, &first->task);
+    size_t at = (size_t)(first - items), n = first->run;
+    for (size_t i = 0; i < n; i++) items[(at + i) % CHECK_AHEAD].by = NULL;
 }
 
 /* How many copies are read at a time. A drive that turns is best read one
@@ -3838,7 +3899,7 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
      * was when they were read one at a time. */
     check_item *items = calloc(CHECK_AHEAD, sizeof(*items));
     bd_crew *crew = bd_crew_new(total_files > 1 ? CHECK_THREADS : 0, bd_option_get(cat, "low_priority"));
-    check_reads cr = {store, cat->key};
+    check_reads cr = {store, cat->key, items};
     read_depth depth;
     {
         char *at = store->ops->local_path ? store->ops->local_path(store, "") : NULL;
@@ -3855,6 +3916,11 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
         if (ahead > head + 1) ahead = head + 1;
         if (ahead > CHECK_AHEAD) ahead = CHECK_AHEAD;
         if (head < tail && depth.big_alone && items[head % CHECK_AHEAD].stored_size > CHECK_SMALL) ahead = 1;
+        /* Not for the one place that the copy just taken in left, or every
+         * run would be of one. */
+        size_t few = ahead / 4 < CHECK_RUN ? ahead / 4 : CHECK_RUN;
+        check_item *run = NULL; /* of small copies, not handed over yet */
+        if (head != tail && tail - head + few > ahead) ahead = 0;
         while (more && tail - head < ahead) {
             if (!row && sqlite3_step(q) != SQLITE_ROW) { more = 0; break; }
             row = 1;
@@ -3864,6 +3930,8 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
             check_item *it = &items[tail % CHECK_AHEAD];
             memset(it, 0, sizeof(*it));
             it->task.fn = check_read;
+            it->by = it;
+            it->run = 1;
             it->c = &cr;
             it->copy_id = sqlite3_column_int64(q, 0);
             it->rel = bd_strdup((const char *)sqlite3_column_text(q, 1));
@@ -3883,14 +3951,26 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
                 break;
             }
             tail++;
-            bd_crew_put(crew, &it->task);
+            int tiny = it->stored_size >= 0 && it->stored_size <= CHECK_TINY;
+            if (run && tiny) {
+                it->by = run;
+                run->run++;
+            } else {
+                if (run) bd_crew_put(crew, &run->task);
+                run = it;
+            }
+            if (!tiny || run->run == CHECK_RUN) {
+                bd_crew_put(crew, &run->task);
+                run = NULL;
+            }
             if (big) break;
         }
+        if (run) bd_crew_put(crew, &run->task);
         if (s != BD_OK || head == tail) break;
         if (bd_cancelled(cat)) { cancelled = 1; break; }
         /* Its result is taken in; the loop ends with a break. */
         check_item *it = &items[head % CHECK_AHEAD];
-        bd_crew_wait(crew, &it->task);
+        check_wait(crew, items, it);
         int done = 0;
         for (; !done; done = 1) {
             if (bd_cancelled(cat)) { cancelled = 1; break; }
@@ -3923,7 +4003,7 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
             /* Whether the drive is still there is asked once those on their
              * way are read: the answer holds for all of them. */
             if (!good && !it->asked) {
-                for (size_t k = head + 1; k < tail; k++) bd_crew_wait(crew, &items[k % CHECK_AHEAD].task);
+                for (size_t k = head + 1; k < tail; k++) check_wait(crew, items, &items[k % CHECK_AHEAD]);
                 if (bd_media_present(cat, media_id))
                     for (size_t k = head; k < tail; k++) items[k % CHECK_AHEAD].asked = 1;
             }

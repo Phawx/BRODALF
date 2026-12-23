@@ -999,6 +999,7 @@ def main():
     ap.add_argument("--barriers", type=int, default=0)
     ap.add_argument("--jobs", type=int, default=max(1, min(4, os.cpu_count() or 1)))
     ap.add_argument("--scenario", action="append")
+    ap.add_argument("--shard", help="K/N: the Kth of N parts of the scenarios, for N machines side by side")
     ap.add_argument("--variant", action="append", choices=list(wm.VARIANTS))
     ap.add_argument("--exfat-top", default="none", choices=["whole", "device", "none", "probe"])
     ap.add_argument("--keep", action="store_true")
@@ -1041,6 +1042,8 @@ def main():
         exfat_top = "none"
     variants = a.variant or list(wm.VARIANTS)
     names = a.scenario or [s.name for s in SCENARIOS]
+    if a.shard:
+        names = [cls.name for cls, _ in pc.shard([(s, a.fs) for s in SCENARIOS if s.name in names], a.shard)]
     total_bad = 0
     planned = 0
     t0 = time.time()

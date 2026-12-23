@@ -6,7 +6,7 @@ name: C core
 #
 # What a push or pull request changed (.github/changed.sh) decides how much
 # of the slow work runs: the power-cut test at its default (8 points, 1
-# seed, 1 second cut, on six machines side by side) only when the C core,
+# seed, 1 second cut, on four machines side by side) only when the C core,
 # the command line, the test itself or the build changed, and its short run
 # otherwise; the benchmark
 # only when the code, the build or the benchmark changed. When what changed
@@ -175,7 +175,7 @@ jobs:
             build/Release/brodalf.exe
             build/Release/brodalf-cli.exe
 
-  # The power-cut test (tests/crashfs/power_cut.py), shared out over six
+  # The power-cut test (tests/crashfs/power_cut.py), shared out over four
   # machines. When "core" changed (the C core but platform_win32.c, which
   # Linux does not build, the command line, third-party code, the test or
   # the build) or that cannot be told, at its default: 8 points, 1 seed and
@@ -186,7 +186,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6]
+        part: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -208,7 +208,7 @@ jobs:
           CORE_CHANGED: ${{ steps.changed.outputs.core }}
           PART: ${{ matrix.part }}
         run: |
-          if [ "$CORE_CHANGED" != false ]; then echo "args=--shard $PART/6" >> "$GITHUB_OUTPUT"
+          if [ "$CORE_CHANGED" != false ]; then echo "args=--shard $PART/4" >> "$GITHUB_OUTPUT"
           elif [ "$PART" -le 2 ]; then echo "args=--shard $PART/2 --points 4 --seeds 0 --second 0" >> "$GITHUB_OUTPUT"; fi
       - name: Build
         if: steps.how.outputs.args
@@ -253,17 +253,18 @@ jobs:
   # deep one once a week and when run by hand. A release is published only
   # when the deep run passed on every file system for the same commit.
   #
-  # Time, not yet measured on a runner: the short run checks about 200
-  # different states on each file system (about 240 on NTFS, which also
-  # turns compression on), the deep one about 2,700 (3,300); at the 2 to 4
-  # s a state they took under wine, 4 at a time, about 3 and 40 minutes
-  # beside the build (about 5). Each run's summary gives the real times;
-  # --plan with the same options counts the states without checking them.
+  # Time: the short run checks about 260 different states on each file
+  # system (about 300 on NTFS, which also turns compression on), in 3
+  # minutes (6 on NTFS); the deep one about 2,700 (3,300), an estimated 15
+  # to 35 minutes for each half of it. Each run's summary gives the real
+  # times; --plan with the same options counts the states without checking
+  # them.
   power-cut-windows:
     strategy:
       fail-fast: false
       matrix:
         fs: [ntfs, refs, fat32, exfat]
+        part: [1, 2] # a deep run in two halves; the first does all of a short one
     runs-on: windows-latest
     timeout-minutes: 330
     env:
@@ -290,13 +291,14 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           WINCORE: ${{ steps.changed.outputs.wincore }}
+          PART: ${{ matrix.part }}
         run: |
           if [ "$EVENT" = schedule ] || [ "$EVENT" = workflow_dispatch ]; then m=deep
-          elif [ "$WINCORE" = false ]; then m=none
+          elif [ "$WINCORE" = false ] || [ "$PART" != 1 ]; then m=none
           else m=short; fi
           echo "mode=$m" >> "$GITHUB_OUTPUT"
           echo "Power cuts on Windows: $m"
-          if [ $m = none ]; then echo "Nothing the Windows power-cut test covers changed: not run." >> "$GITHUB_STEP_SUMMARY"; fi
+          if [ $m = none ] && [ "$PART" = 1 ]; then echo "Nothing the Windows power-cut test covers changed: not run." >> "$GITHUB_STEP_SUMMARY"; fi
       - name: Build
         if: steps.mode.outputs.mode != 'none'
         run: |
@@ -360,10 +362,11 @@ jobs:
         env:
           MODE: ${{ steps.mode.outputs.mode }}
           FS: ${{ matrix.fs }}
+          PART: ${{ matrix.part }}
           BRODALF_TEST_IMAGE_AS_DISK: "1" # the drive is a virtual disk file on this PC's disk
         run: |
           set +e
-          if [ "$MODE" = deep ]; then how="--points 100 --seeds 2"; else how="--points 4 --barriers 6 --seeds 1"; fi
+          if [ "$MODE" = deep ]; then how="--points 100 --seeds 2 --shard $PART/2"; else how="--points 4 --barriers 6 --seeds 1"; fi
           python tests/crashfs/power_cut_win.py --cli build/Release/brodalf-cli.exe \
             --pc-root "$RUNNER_TEMP\\pcw" --drive-root "$PCW_DRIVE" --fs "$FS" \
             $how --jobs 4 --exfat-top probe 2>&1 | tee "$RUNNER_TEMP/pcw.log"

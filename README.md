@@ -1661,7 +1661,7 @@ what is timed), 20,000 small files, three runs each, before and after:
 | `tests/cli_*.cmake`, `tests/cli_fixture.c` | The command line: exit codes and the flows (the fixture makes what the command line cannot) |
 | `tests/r1_e4_busy.c`, `tests/r1_e4_cli.py` | BRODALF's own files while other programs hold them, the database's lock and disk, which passphrase opens a drive, files named by full path |
 | `tests/r2_rS_copy.c` | Files copied one at a time and many at once give the same database, drive, counts and messages |
-| `tests/crashfs/` | Power cuts in a model of the disk: a recorder put in front of `brodalf-cli` and the script that cuts and checks (`power_cut`) |
+| `tests/crashfs/` | Power cuts in a model of the disk: a recorder put in front of `brodalf-cli` and the script that cuts and checks (`power_cut_*`) |
 | `tests/bench_many.c` | Many files: timings and counts (`bench_many 1000000` by hand); see [Speed](#speed) |
 | `tests/bench_copy.c` | Copying alone: backup, check and restore of files of any size against a plain copy loop, and ways to flush a group |
 | `tests/bench_cmds.py` | How long every command of `brodalf-cli` takes on a database of many files (Linux and Windows) |
@@ -2233,12 +2233,12 @@ which describes the current implementation.
   `cli_needs_check` (GCC and Clang, not Windows); `many_files`;
   `big_database` (100,000 files: every whole-database step a backup or
   the window takes must stay under 10 s); the review of 0.15.0:
-  `still_missing`, `read_back`, `drive_content`; `power_cut` (Linux:
+  `still_missing`, `read_back`, `drive_content`; `power_cut_*` (Linux:
   power cuts and kills in the middle of a backup, restore, check, a
   drive's setup and a recovery, in a model of the disk, see
-  [Power cuts](docs/DESIGN.md#power-cuts-and-crashes); 30 points, about
-  10 minutes; `BRODALF_POWER_CUT_POINTS` and `BRODALF_POWER_CUT_SEEDS`
-  set others);
+  [Power cuts](docs/DESIGN.md#power-cuts-and-crashes); a test for each
+  command, 8 points, about 18 minutes in all; `BRODALF_POWER_CUT_POINTS`
+  and `BRODALF_POWER_CUT_SEEDS` set others);
   and `version_match` (the window app's version in `gui/brodalf.rc` and
   `gui/brodalf.manifest` is the one in `CMakeLists.txt`). A check
   that cannot be set up says "not tried", and fails on CI.
@@ -2249,13 +2249,14 @@ which describes the current implementation.
   them every time. It uploads `brodalf.exe` and `brodalf-cli.exe` as the
   `brodalf-windows` artifact. What a push or pull request changed
   (`.github/changed.sh`, plain git, everything when it cannot tell)
-  decides the slow parts: `power_cut` runs short (4 points beside the
-  points it always cuts, about 3 minutes) unless `src/` (but
-  `platform_win32.c`), `cli/`, `third_party/`, `tests/crashfs/`, `cmake/`
-  or `CMakeLists.txt` changed, and then at 30 points; the **Benchmark**
+  decides the slow parts: `power_cut_*`, in jobs of their own side by
+  side, run short (4 points beside the points they always cut) unless
+  `src/` (but `platform_win32.c`), `cli/`, `third_party/`,
+  `tests/crashfs/`, `cmake/` or `CMakeLists.txt` changed, and then at 8
+  points with a second cut, about 5 minutes; the **Benchmark**
   step runs only when the code, the build or the benchmark changed. Once
   a week (Mondays, 03:17 UTC) everything runs, the profile too, and
-  `power_cut` at 100 points and 2 seeds; a release runs that too and is
+  `power_cut_*` at 100 points and 2 seeds; a release runs that too and is
   not published unless it passed.
 - `.github/workflows/ui-screenshots.yml` (**Window app**) drives the
   window app with `tools/ui-screenshots/` through its tabs, menus, dialogs

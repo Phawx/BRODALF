@@ -9,6 +9,7 @@
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <signal.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,9 +21,9 @@ static int matches(const char *to)
     if (!want || !*want || !to) return 0;
     size_t lt = strlen(to), lw = strlen(want);
     if (want[0] == '*' ? !strstr(to, want + 1) : lt < lw || strcmp(to + lt - lw, want) != 0) return 0;
-    static int seen;
+    static atomic_int seen; /* the names are given by several threads */
     const char *skip = getenv("KILL_AT_RENAME_SKIP");
-    return seen++ >= (skip ? atoi(skip) : 0);
+    return atomic_fetch_add(&seen, 1) >= (skip ? atoi(skip) : 0);
 }
 
 static int after(void)
@@ -85,7 +86,7 @@ static void flushed(int fd)
     at[n] = 0;
     size_t lw = strlen(want);
     if ((size_t)n < lw || strcmp(at + n - lw, want) != 0) return;
-    static int seen;
+    static atomic_int seen; /* the names are given by several threads */
     const char *skip = getenv("KILL_AT_FLUSH_SKIP");
     if (seen++ >= (skip ? atoi(skip) : 0)) die();
 }

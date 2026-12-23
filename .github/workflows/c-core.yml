@@ -111,7 +111,7 @@ jobs:
             "BRODALF_TEST_EXFAT=$($free[1]):\", "BRODALF_TEST_EXFAT_UNIT=32768",
             "BRODALF_TEST_SHARE=\\localhost\BrodalfTest", "BRODALF_TEST_SHARE_DIR=$share")
       # The power-cut test (tests/crashfs/power_cut.py) cuts at 8 points,
-      # 1 seed and 1 second cut, its default (about 25 minutes), when
+      # 1 seed and 1 second cut, its default (about 90 minutes), when
       # "core" changed; otherwise at 4, no seeds and no second cut, beside
       # the points it always cuts (the start, the end and right after each
       # flush), which still catch a flush left out, in about 10 minutes.

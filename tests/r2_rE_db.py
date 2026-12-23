@@ -151,7 +151,8 @@ if tests("read"):
 if tests("cut"):
     b, db = setup("cut", n=4700)  # one full group of 4,096 copies, and more
     red = os.path.join(b, "Red")
-    kill = {"LD_PRELOAD": KILL, "KILL_AT_RENAME": "/f4690.txt"}
+    # Counted, not one named: which file is copied when is the folder's order.
+    kill = {"LD_PRELOAD": KILL, "KILL_AT_RENAME": ".txt", "KILL_AT_RENAME_SKIP": "4600"}
     rc, o = run("backup", db, "Red", **kill)
     if rc != -9:
         bad("cut: the backup was not killed (exit %d)\n%s" % (rc, o))

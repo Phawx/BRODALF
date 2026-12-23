@@ -1646,15 +1646,15 @@ and 154. On Linux: back up 184 and 274, restore 176 and 261. Writing
 through to the disk is the limit there.
 
 On exFAT and FAT32, the usual formats of USB sticks, small files take
-longer than on NTFS with any program. 10,000 files of 500 bytes on
+longer than on NTFS with any program. 10,000 files of 8 KB on average on
 Windows, on virtual disks of one machine; `robocopy` leaves its files in
 the PC's memory, so the time to get them onto the disk is given with it:
 
 | 10,000 small files | `robocopy`, then a flush | BRODALF, back up | BRODALF, restore onto it |
 | --- | ---: | ---: | ---: |
-| NTFS | 6 s + 2 s | 20 s | 22 s |
-| exFAT | 61 s + 20 s | 114 s | 151 s |
-| FAT32 | 10 s + 86 s | 128 s | 107 s |
+| NTFS | 6 s + 2 s | 7 s | 8 s |
+| exFAT | 4 s + 2 s | 9 s | 10 s |
+| FAT32 | 10 s + 3 s | 12 s | 11 s |
 
 Where the time went, and what changed (see the
 [design notes](docs/DESIGN.md#speed)):
@@ -1685,6 +1685,25 @@ Where the time went, and what changed (see the
 
 Nothing about what is kept changed: the catalog, the layout on the drive
 and the copies are as before, and a drive backed up by 0.15.0 carries on.
+
+### Small files on Windows
+
+A job that lets other programs come first (the default) gives way to them
+for the processor. It no longer runs in Windows' background mode, where each
+read and write waits until the disk is idle: on a slow disk that was most of
+a backup's and a restore's time. And eight files are written at a time, not two.
+100,000 files of 8 KB on average, on GitHub's Windows runner:
+
+| 100,000 small files | Before | Now | `robocopy /MT:8`, then a flush |
+| --- | ---: | ---: | ---: |
+| Back up from D: to a virtual disk on C: | 135 s | 65 s | 55 s |
+| Restore from it to C: | 399 s | 133 s | 80 s, read from D: |
+| Back up from D: to D: | 39 s | 33 s | 28 s |
+| Restore from D: to D: | 42 s | 35 s | 28 s |
+
+`robocopy` copies each file under its own name at once; BRODALF writes it
+under another, has it on the disk, and then names it, so that no file under
+its own name is ever half there. That is the rest of the difference.
 
 ### Since 0.16.0
 

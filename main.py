@@ -4,7 +4,7 @@ BASE = "C:\\lab"; os.makedirs(BASE, exist_ok=True)
 
 def files(top, keep=()):
     return sorted(os.path.join(r, f) for r, _, ff in os.walk(top) for f in ff if f not in keep and "System Volume" not in r)
-def held(d): return max(glob.glob(d.root + "BRODALF\\*-*-*"), key=os.path.getctime)
+def held(d): return max((p for p in glob.glob(d.root + "BRODALF\\*-*-*-*-*") if os.path.isdir(p)), key=os.path.getctime)
 def hit(d, how):
     top = held(d)
     for k, f in enumerate(files(top, ("BRODALF.media",) if how in ("same", "encid") else ())):
@@ -123,4 +123,4 @@ def win_part():
     except Exception as e: print(e)
     dismiss(app); msgs(app, "open-end"); app.close(); cli("need", db)
     red.delete(); blue.delete()
-for f in (letters_part, win_part, german): part(f)
+for f in (win_part, german): part(f)

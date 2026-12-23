@@ -2608,15 +2608,25 @@ int bd_volume_top(const char *path, char **top, int *detachable)
     return *top ? 0 : -1;
 }
 
+static int volume_here(const char *path, wchar_t *out, DWORD cap);
+
+/* The top of the volume holding path, as "X:\\", a mount folder or
+ * "\\\\server\\share\\"; through a subst drive letter, which
+ * GetVolumePathNameW does not take, "\\\\?\\Volume{...}\\". vol holds
+ * MAX_PATH + 8. 0, or -1. */
+static int volume_path(const char *path, wchar_t *vol)
+{
+    wchar_t *w = path && *path ? unprefix_unc(to_wide(path)) : NULL;
+    if (!w) return -1;
+    BOOL ok = GetVolumePathNameW(w, vol, MAX_PATH + 8);
+    free(w);
+    return ok || volume_here(path, vol, MAX_PATH + 8) == 0 ? 0 : -1;
+}
+
 int bd_on_ram_disk(const char *path)
 {
-    if (!path || !*path) return -1;
-    wchar_t *w = unprefix_unc(to_wide(path));
-    if (!w) return -1;
-    wchar_t vol[MAX_PATH + 1];
-    BOOL ok = GetVolumePathNameW(w, vol, MAX_PATH + 1);
-    free(w);
-    if (!ok) return -1;
+    wchar_t vol[MAX_PATH + 8];
+    if (volume_path(path, vol) != 0) return -1;
     return GetDriveTypeW(vol) == DRIVE_RAMDISK;
 }
 
@@ -2644,12 +2654,9 @@ int bd_fs_folders_take_room(const char *dir)
 
 int64_t bd_fs_cluster_bytes(const char *path)
 {
-    wchar_t *w = unprefix_unc(to_wide(path)), vol[MAX_PATH + 8];
-    if (!w) return 0;
-    BOOL ok = GetVolumePathNameW(w, vol, MAX_PATH + 8);
-    free(w);
+    wchar_t vol[MAX_PATH + 8];
     DWORD per_cluster = 0, sector = 0, free_clusters = 0, clusters = 0;
-    if (!ok || !GetDiskFreeSpaceW(vol, &per_cluster, &sector, &free_clusters, &clusters)) return 0;
+    if (volume_path(path, vol) != 0 || !GetDiskFreeSpaceW(vol, &per_cluster, &sector, &free_clusters, &clusters)) return 0;
     return (int64_t)per_cluster * (int64_t)sector;
 }
 
@@ -2708,12 +2715,9 @@ int bd_file_skip(FILE *f, int64_t n)
 
 int bd_fs_keeps_holes(const char *path)
 {
-    wchar_t *w = unprefix_unc(to_wide(path)), vol[MAX_PATH + 8];
-    if (!w) return 0;
-    BOOL ok = GetVolumePathNameW(w, vol, MAX_PATH + 8);
-    free(w);
+    wchar_t vol[MAX_PATH + 8];
     DWORD flags = 0;
-    if (!ok || !GetVolumeInformationW(vol, NULL, 0, NULL, NULL, &flags, NULL, 0)) return 0;
+    if (volume_path(path, vol) != 0 || !GetVolumeInformationW(vol, NULL, 0, NULL, NULL, &flags, NULL, 0)) return 0;
     return (flags & FILE_SUPPORTS_SPARSE_FILES) != 0;
 }
 
@@ -2741,23 +2745,17 @@ int64_t bd_change_time(const char *path)
 
 int bd_fs_can_compress(const char *path)
 {
-    wchar_t *w = unprefix_unc(to_wide(path)), vol[MAX_PATH + 8];
-    if (!w) return 0;
-    BOOL ok = GetVolumePathNameW(w, vol, MAX_PATH + 8);
-    free(w);
+    wchar_t vol[MAX_PATH + 8];
     DWORD flags = 0;
-    if (!ok || !GetVolumeInformationW(vol, NULL, 0, NULL, NULL, &flags, NULL, 0)) return 0;
+    if (volume_path(path, vol) != 0 || !GetVolumeInformationW(vol, NULL, 0, NULL, NULL, &flags, NULL, 0)) return 0;
     return (flags & FILE_FILE_COMPRESSION) != 0;
 }
 
 int bd_fs_name(const char *path, char *out, size_t cap)
 {
     if (cap) out[0] = '\0';
-    wchar_t *w = unprefix_unc(to_wide(path)), vol[MAX_PATH + 8], fs[MAX_PATH + 1];
-    if (!w) return -1;
-    BOOL ok = GetVolumePathNameW(w, vol, MAX_PATH + 8);
-    free(w);
-    if (!ok || !GetVolumeInformationW(vol, NULL, 0, NULL, NULL, NULL, fs, MAX_PATH + 1)) return -1;
+    wchar_t vol[MAX_PATH + 8], fs[MAX_PATH + 1];
+    if (volume_path(path, vol) != 0 || !GetVolumeInformationW(vol, NULL, 0, NULL, NULL, NULL, fs, MAX_PATH + 1)) return -1;
     char *u = to_utf8(fs);
     if (!u) return -1;
     int rc = strlen(u) < cap ? 0 : -1;
@@ -2797,32 +2795,167 @@ int bd_volume_locked(const char *path)
 #define VOLUME_IS_DIRTY 0x00000001
 #endif
 
-/* The volume holding path, opened with no access at all (which needs no
- * administrator rights and keeps nobody from using it, Check included):
- * by its GUID path (\\?\Volume{...} without the backslash at its end,
- * which would open its top folder instead), or \\.\X: for a drive letter
- * that has none. Its file system, whichever it is, answers
- * FSCTL_IS_VOLUME_DIRTY (FILE_ANY_ACCESS). A share, a subst drive letter
- * or anything else that is not a volume of this PC fails on the way:
- * cannot tell. */
+/* 1 when server, the name in a network path, is this PC: localhost, a
+ * 127.x address, or one of the names this PC has. */
+static int server_is_here(const wchar_t *server, size_t len)
+{
+    wchar_t name[300];
+    if (!len || len >= 300) return 0;
+    memcpy(name, server, len * sizeof(wchar_t));
+    name[len] = 0;
+    if (_wcsicmp(name, L"localhost") == 0 || wcsncmp(name, L"127.", 4) == 0 || _wcsicmp(name, L"--1.ipv6-literal.net") == 0) return 1;
+    static const COMPUTER_NAME_FORMAT kinds[] = {ComputerNameNetBIOS, ComputerNameDnsHostname, ComputerNameDnsFullyQualified,
+                                                 ComputerNamePhysicalNetBIOS, ComputerNamePhysicalDnsHostname,
+                                                 ComputerNamePhysicalDnsFullyQualified};
+    for (size_t i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++) {
+        wchar_t own[300];
+        DWORD cap = 300;
+        if (GetComputerNameExW(kinds[i], own, &cap) && _wcsicmp(own, name) == 0) return 1;
+    }
+    return 0;
+}
+
+/* The volume of this PC that the folder open as h, reached through the
+ * network path unc ("server\\share\\..."), is on: a share of this PC's own
+ * folder, whatever the server is called there (its name, an address, an
+ * alias). A volume with the share's serial number is it when this PC is the
+ * server named, or when the folder is found on it by its file ID with the
+ * same creation time while both say the same free space (two PCs set up
+ * from one disk image share serial numbers, IDs and times, but not that).
+ * vol gets "\\?\Volume{...}\". 0, or -1 when it is no folder of this PC. */
+static int share_volume(HANDLE h, const wchar_t *unc, wchar_t *vol, DWORD cap)
+{
+    DWORD serial = 0;
+    BY_HANDLE_FILE_INFORMATION there;
+    if (!GetVolumeInformationByHandleW(h, NULL, 0, &serial, NULL, NULL, NULL, 0) || !serial) return -1;
+    int by_id = GetFileInformationByHandle(h, &there) && (there.nFileIndexHigh || there.nFileIndexLow);
+    int here = server_is_here(unc, wcscspn(unc, L"\\")), found = 0, same_serial = 0;
+    wchar_t v[MAX_PATH + 1];
+    DWORD old = 0;
+    SetThreadErrorMode(SEM_FAILCRITICALERRORS, &old); /* no "insert a disk" for an empty card reader */
+    HANDLE f = FindFirstVolumeW(v, MAX_PATH + 1);
+    BOOL more = f != INVALID_HANDLE_VALUE;
+    for (; more && !found; more = !found && FindNextVolumeW(f, v, MAX_PATH + 1)) {
+        DWORD s = 0;
+        if (!GetVolumeInformationW(v, NULL, 0, &s, NULL, NULL, NULL, 0) || s != serial || wcslen(v) >= cap) continue;
+        if (by_id) {
+            HANDLE top = CreateFileW(v, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+                                     FILE_FLAG_BACKUP_SEMANTICS, NULL);
+            FILE_ID_DESCRIPTOR id;
+            memset(&id, 0, sizeof(id));
+            id.dwSize = sizeof(id);
+            id.Type = FileIdType;
+            id.FileId.LowPart = there.nFileIndexLow;
+            id.FileId.HighPart = (LONG)there.nFileIndexHigh;
+            HANDLE o = top == INVALID_HANDLE_VALUE ? top
+                                                   : OpenFileById(top, &id, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                                                  NULL, FILE_FLAG_BACKUP_SEMANTICS);
+            BY_HANDLE_FILE_INFORMATION mine;
+            if (o != INVALID_HANDLE_VALUE && GetFileInformationByHandle(o, &mine) &&
+                CompareFileTime(&mine.ftCreationTime, &there.ftCreationTime) == 0) {
+                found = here;
+                wchar_t *net = malloc((wcslen(unc) + 4) * sizeof(wchar_t));
+                if (net) {
+                    swprintf(net, wcslen(unc) + 4, L"\\\\%ls\\", unc);
+                    for (int i = 0; !found && i < 5; i++) {
+                        ULARGE_INTEGER a, b;
+                        if (!GetDiskFreeSpaceExW(net, NULL, NULL, &a) || !GetDiskFreeSpaceExW(v, NULL, NULL, &b)) break;
+                        found = a.QuadPart == b.QuadPart;
+                    }
+                    free(net);
+                }
+            }
+            if (o != INVALID_HANDLE_VALUE) CloseHandle(o);
+            if (top != INVALID_HANDLE_VALUE) CloseHandle(top);
+        }
+        if (found || (here && !same_serial++)) swprintf(vol, cap, L"%ls", v);
+    }
+    if (f != INVALID_HANDLE_VALUE) FindVolumeClose(f);
+    SetThreadErrorMode(old, NULL);
+    /* FAT and exFAT open nothing by an ID: the one volume with the serial. */
+    return found || same_serial == 1 ? 0 : -1;
+}
+
+/* The volume of this PC that holds path, seen through what stands for a
+ * folder of it: a subst drive letter, a junction or link, a folder a disk
+ * is mounted at, and a share of this PC, mapped to a letter or not. out
+ * (cap wide characters, at least MAX_PATH + 1) gets "\\?\Volume{...}\", or
+ * "X:\" for a drive the system has no such name for. 0; 1 it is on
+ * another computer; -1 it cannot be told. */
+static int volume_here(const char *path, wchar_t *out, DWORD cap)
+{
+    wchar_t *w = to_wide(path);
+    if (!w) return -1;
+    int rc = -1;
+    HANDLE h = CreateFileW(w, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS,
+                           NULL);
+    if (h != INVALID_HANDLE_VALUE) {
+        static const DWORD kinds[2] = {VOLUME_NAME_GUID, VOLUME_NAME_DOS};
+        for (int k = 0; k < 2 && rc < 0; k++) {
+            DWORD need = GetFinalPathNameByHandleW(h, NULL, 0, FILE_NAME_OPENED | kinds[k]);
+            wchar_t *full = need ? malloc(((size_t)need + 1) * sizeof(wchar_t)) : NULL;
+            DWORD got = full ? GetFinalPathNameByHandleW(h, full, need + 1, FILE_NAME_OPENED | kinds[k]) : 0;
+            if (got && got <= need) {
+                wchar_t *end = wcsstr(full, L"}\\");
+                if (k == 0 && wcsncmp(full, L"\\\\?\\Volume{", 11) == 0 && end && (DWORD)(end - full) + 3 <= cap) {
+                    end[2] = 0;
+                    swprintf(out, cap, L"%ls", full);
+                    rc = 0;
+                } else if (k == 1 && _wcsnicmp(full, L"\\\\?\\UNC\\", 8) == 0) {
+                    rc = share_volume(h, full + 8, out, cap) == 0 ? 0 : 1;
+                } else if (k == 1 && wcsncmp(full, L"\\\\?\\", 4) == 0 && full[4] && full[5] == L':') {
+                    swprintf(out, cap, L"%lc:\\", full[4]);
+                    rc = 0;
+                }
+            }
+            free(full);
+        }
+        CloseHandle(h);
+    }
+    if (rc < 0) {
+        /* Not there now, or it does not open: by its letter alone. */
+        wchar_t vol[MAX_PATH + 8];
+        unprefix_unc(w);
+        if (GetVolumePathNameW(w, vol, MAX_PATH + 8)) {
+            if (GetDriveTypeW(vol) == DRIVE_REMOTE) rc = 1;
+            else if (GetVolumeNameForVolumeMountPointW(vol, out, cap)) rc = 0;
+            else if (vol[0] && vol[1] == L':' && vol[2] == L'\\' && !vol[3]) {
+                swprintf(out, cap, L"%ls", vol);
+                rc = 0;
+            }
+        }
+    }
+    free(w);
+    return rc;
+}
+
+int bd_volume_here(const char *path, char *out, size_t cap)
+{
+    wchar_t vol[MAX_PATH + 1];
+    if (cap) out[0] = '\0';
+    if (!path || !path[0]) return -1;
+    int rc = volume_here(path, vol, MAX_PATH + 1);
+    if (rc == 0 && !WideCharToMultiByte(CP_UTF8, 0, vol, -1, out, (int)cap, NULL, NULL)) return -1;
+    return rc;
+}
+
+/* The volume holding path (bd_volume_here), opened with the right to pass
+ * through its folders and no other: that opens its file system, which
+ * answers FSCTL_IS_VOLUME_DIRTY, and an ordinary user has it on the
+ * system's drive too (the right to read is refused there; with no access
+ * at all only the device is opened, which does not know). It keeps nobody
+ * from using the volume, Check included. By its name without the backslash
+ * at its end, which would open its top folder instead. A share of another
+ * computer: cannot tell. */
 int bd_volume_needs_check(const char *path)
 {
     if (!path || !path[0]) return -1;
-    wchar_t *w = unprefix_unc(to_wide(path)), vol[MAX_PATH + 8], dev[MAX_PATH + 8];
-    if (!w) return -1;
-    BOOL ok = GetVolumePathNameW(w, vol, MAX_PATH + 8);
-    free(w);
-    if (!ok) return -1;
-    if (GetVolumeNameForVolumeMountPointW(vol, dev, MAX_PATH + 8)) {
-        size_t n = wcslen(dev);
-        if (n && dev[n - 1] == L'\\') dev[n - 1] = 0;
-    } else if (((vol[0] >= L'A' && vol[0] <= L'Z') || (vol[0] >= L'a' && vol[0] <= L'z')) && vol[1] == L':' &&
-               vol[2] == L'\\' && !vol[3]) {
-        swprintf(dev, MAX_PATH + 8, L"\\\\.\\%lc:", vol[0]);
-    } else {
-        return -1;
-    }
-    HANDLE h = CreateFileW(dev, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
+    wchar_t vol[MAX_PATH + 1], dev[MAX_PATH + 8];
+    if (volume_here(path, vol, MAX_PATH + 1) != 0) return -1;
+    size_t n = wcslen(vol);
+    if (n && vol[n - 1] == L'\\') vol[n - 1] = 0;
+    swprintf(dev, MAX_PATH + 8, vol[1] == L':' ? L"\\\\.\\%ls" : L"%ls", vol);
+    HANDLE h = CreateFileW(dev, FILE_TRAVERSE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
     if (h == INVALID_HANDLE_VALUE) return -1;
     ULONG flags = 0;
     DWORD got = 0;

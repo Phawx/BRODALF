@@ -182,7 +182,7 @@ if want("U158"):
         elif case == "folder":
             os.makedirs(idf)
         expect(None, "U158 (%s): need" % case, "need", db,
-               out=["it is plugged in, but cannot be used", "--same \"Kestrel\""], no_out="once it is plugged in")
+               out=["it is plugged in, but cannot be used", "--same Kestrel"], no_out="once it is plugged in")
         j = json_out("need", db)
         if j and "--same" not in (j.get("plug_in_problem") or ""):
             bad("U158 (%s): need --json does not say what is wrong: %s" % (case, j))

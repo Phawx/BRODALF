@@ -32,7 +32,10 @@ $ roots --json
 
 $ drives
 [exit 0]
-note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 Blue  (connected)
   last seen: at <W>/Blue
   space:     <size> free (read <today>); 512 MB kept free for the database
@@ -44,7 +47,7 @@ Blue  (connected)
   database:  2 copies of the database (<size>; the newest <size>)
              one more at each backup; none is ever removed, so they add up
 
-Red  (connected)  [its ID is on another disk too, or it is an older copy of the drive: its copies do not count until it is checked]
+Red  (connected)  [on a different disk than before, as when a drive is cloned: its copies do not count until it is checked]
   last seen: at <W>/Red copy
   space:     <size> free (read <today>); 512 MB kept free for the database
   read back: 12 copies never read back yet (the oldest written <today>)
@@ -86,6 +89,7 @@ $ drives --json
   "uncounted": 0,
   "uncounted_why": "",
   "maybe_wiped": false,
+  "plugged_in_without_id_file": false,
   "wiped": false,
   "wiped_disk_is_now": "",
   "maybe_same_disk_as": "",
@@ -148,6 +152,7 @@ $ drives --json
   "uncounted": 3,
   "uncounted_why": "id_on_another_disk",
   "maybe_wiped": false,
+  "plugged_in_without_id_file": false,
   "wiped": false,
   "wiped_disk_is_now": "",
   "maybe_same_disk_as": "",
@@ -184,11 +189,17 @@ $ drives --json
   }
  }
 ]
-! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+!   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! If you keep the other disk too, make this one a drive of its own:
+!   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 
 $ status
 [exit 0]
-note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 Blue  [plugged in at <W>/Blue]
   up to date:    11 files (15 KB)
   changed since: 0 files (0 bytes) have only an older version here
@@ -201,7 +212,7 @@ Blue  [plugged in at <W>/Blue]
   not read back: 11 copies written, not read back from the drive yet
 
 Red  [plugged in at <W>/Red copy]
-  up to date:    12 files (15 KB)
+  held, but not counted: 12 files (15 KB)
   changed since: 0 files (0 bytes) have only an older version here
   not on it:     0 files (0 bytes)
   last backup:   <today>: 1 copied
@@ -209,8 +220,8 @@ Red  [plugged in at <W>/Red copy]
   database copy: revision 13, written <today>
   database:      3 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
-  problems:      its ID turned up on another disk too, as when a drive is cloned, or it is an older copy of
-                 the drive: its copies do not count until check reads every copy on it
+  problems:      its ID turned up on another disk too, as when a drive is cloned: its copies do not count
+                 until check reads every copy on it
   not read back: 12 copies written, not read back from the drive yet
 
 Full copies
@@ -229,6 +240,9 @@ $ status --json
   "lost": "",
   "files_current": 11,
   "bytes_current": 15199,
+  "files_held": 11,
+  "bytes_held": 15199,
+  "counts": true,
   "files_behind": 0,
   "bytes_behind": 0,
   "files_not_here": 1,
@@ -259,6 +273,7 @@ $ status --json
   "last_write_refused": "",
   "last_write_refused_ms": 0,
   "uncounted": 0,
+  "plugged_in_without_id_file": false,
   "same_disk_as": "",
   "drive_test": "none",
   "database_copies": 2,
@@ -274,8 +289,11 @@ $ status --json
   "kept_in": "",
   "connected": true,
   "lost": "",
-  "files_current": 12,
-  "bytes_current": 15204,
+  "files_current": 0,
+  "bytes_current": 0,
+  "files_held": 12,
+  "bytes_held": 15204,
+  "counts": false,
   "files_behind": 0,
   "bytes_behind": 0,
   "files_not_here": 0,
@@ -306,6 +324,7 @@ $ status --json
   "last_write_refused": "",
   "last_write_refused_ms": 0,
   "uncounted": 3,
+  "plugged_in_without_id_file": false,
   "same_disk_as": "",
   "drive_test": "none",
   "database_copies": 3,
@@ -317,11 +336,17 @@ $ status --json
   "counted_ms": <now>
  }
 ]
-! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+!   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! If you keep the other disk too, make this one a drive of its own:
+!   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 
 $ status Blue
 [exit 0]
-note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 Blue  [plugged in at <W>/Blue]
   up to date:    11 files (15 KB)
   changed since: 0 files (0 bytes) have only an older version here
@@ -344,6 +369,9 @@ $ status Blue --json
   "lost": "",
   "files_current": 11,
   "bytes_current": 15199,
+  "files_held": 11,
+  "bytes_held": 15199,
+  "counts": true,
   "files_behind": 0,
   "bytes_behind": 0,
   "files_not_here": 1,
@@ -374,6 +402,7 @@ $ status Blue --json
   "last_write_refused": "",
   "last_write_refused_ms": 0,
   "uncounted": 0,
+  "plugged_in_without_id_file": false,
   "same_disk_as": "",
   "drive_test": "none",
   "database_copies": 2,
@@ -385,13 +414,19 @@ $ status Blue --json
   "counted_ms": <now>
  }
 ]
-! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+!   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! If you keep the other disk too, make this one a drive of its own:
+!   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 
 $ status Red
 [exit 0]
-note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 Red  [plugged in at <W>/Red copy]
-  up to date:    12 files (15 KB)
+  held, but not counted: 12 files (15 KB)
   changed since: 0 files (0 bytes) have only an older version here
   not on it:     0 files (0 bytes)
   last backup:   <today>: 1 copied
@@ -399,8 +434,8 @@ Red  [plugged in at <W>/Red copy]
   database copy: revision 13, written <today>
   database:      3 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
-  problems:      its ID turned up on another disk too, as when a drive is cloned, or it is an older copy of
-                 the drive: its copies do not count until check reads every copy on it
+  problems:      its ID turned up on another disk too, as when a drive is cloned: its copies do not count
+                 until check reads every copy on it
   not read back: 12 copies written, not read back from the drive yet
 
 
@@ -412,8 +447,11 @@ $ status Red --json
   "kept_in": "",
   "connected": true,
   "lost": "",
-  "files_current": 12,
-  "bytes_current": 15204,
+  "files_current": 0,
+  "bytes_current": 0,
+  "files_held": 12,
+  "bytes_held": 15204,
+  "counts": false,
   "files_behind": 0,
   "bytes_behind": 0,
   "files_not_here": 0,
@@ -444,6 +482,7 @@ $ status Red --json
   "last_write_refused": "",
   "last_write_refused_ms": 0,
   "uncounted": 3,
+  "plugged_in_without_id_file": false,
   "same_disk_as": "",
   "drive_test": "none",
   "database_copies": 3,
@@ -455,11 +494,17 @@ $ status Red --json
   "counted_ms": <now>
  }
 ]
-! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+!   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! If you keep the other disk too, make this one a drive of its own:
+!   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 
 $ sets
 [exit 0]
-note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 backup 1: [+++++++++++++++++++.]  99%  11 of 12 files, 15 KB of 15 KB, on "Blue"; 11 written, not read back yet
 backup 2: [....................]   0%  0 of 12 files, 0 bytes of 15 KB
   # read back from the drive, + written but not read back yet: verify <W>/my.brodalf "Blue" --unread
@@ -476,6 +521,7 @@ $ sets --json
   "bytes_total": 15204,
   "roots_not_scanned": 0,
   "roots_held": 0,
+  "roots_stopped": 0,
   "files_not_read_yet": 0,
   "files_could_not_read": 0,
   "files_cloud_only": 0,
@@ -500,6 +546,7 @@ $ sets --json
   "bytes_total": 15204,
   "roots_not_scanned": 0,
   "roots_held": 0,
+  "roots_stopped": 0,
   "files_not_read_yet": 0,
   "files_could_not_read": 0,
   "files_cloud_only": 0,
@@ -511,11 +558,17 @@ $ sets --json
   "drives": []
  }
 ]
-! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+!   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! If you keep the other disk too, make this one a drive of its own:
+!   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 
 $ need
 [exit 2]
-note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 12 of 12 files (15 KB) have fewer than 2 copies in 2 places
 back up to it next:
   Blue: would help 1 file (5 bytes), <size> free, room for all of it  [connected]
@@ -530,6 +583,7 @@ $ need --json
 {
  "mass_change": false,
  "roots_held": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -550,6 +604,7 @@ $ need --json
  "drives_wiped_set_up_new": 0,
  "drives_maybe_wiped": 0,
  "drives_maybe_one_disk": 0,
+ "drives_without_id_file": 0,
  "plug_in": {
   "drive": "Blue",
   "kept_in": "",
@@ -574,11 +629,17 @@ $ need --json
  ],
  "drives_copy_behind": []
 }
-! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+!   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! If you keep the other disk too, make this one a drive of its own:
+!   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 
 $ at-risk
 [exit 2]
-note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 goal: 2 copies in 2 places
 12 of 12 files are short of it (15 KB), 1 with copies only on drives that do not count (drives says why)
   copies only on drives that do not count: Docs/later.txt (5 bytes)
@@ -616,6 +677,7 @@ $ at-risk --json
  "old_versions_short": 0,
  "roots_not_scanned": 0,
  "roots_held": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -783,11 +845,17 @@ $ at-risk --json
   }
  ]
 }
-! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+!   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! If you keep the other disk too, make this one a drive of its own:
+!   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 
 $ at-risk --all
 [exit 2]
-note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 goal: 2 copies in 2 places
 12 of 12 files are short of it (15 KB), 1 with copies only on drives that do not count (drives says why)
   copies only on drives that do not count: Docs/later.txt (5 bytes)
@@ -825,6 +893,7 @@ $ at-risk --all --json
  "old_versions_short": 0,
  "roots_not_scanned": 0,
  "roots_held": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -992,7 +1061,10 @@ $ at-risk --all --json
   }
  ]
 }
-! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+!   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! If you keep the other disk too, make this one a drive of its own:
+!   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 
 $ pending
 [exit 2]
@@ -1173,6 +1245,7 @@ $ pending --json
  ],
  "total": 12,
  "files_unread": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -1362,6 +1435,7 @@ $ pending --all --json
  ],
  "total": 12,
  "files_unread": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -1374,7 +1448,10 @@ $ pending --all --json
 
 $ pending Blue --all
 [exit 0]
-note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 The next backup to "Blue" copies:
   Docs/later.txt  5 bytes, 0 copies in 0 places
 
@@ -1398,6 +1475,7 @@ $ pending Blue --all --json
  ],
  "total": 1,
  "files_unread": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -1410,11 +1488,17 @@ $ pending Blue --all --json
  "files_over_limit": 0,
  "mass_change": false
 }
-! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+!   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! If you keep the other disk too, make this one a drive of its own:
+!   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 
 $ pending Red --all
 [exit 0]
-note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 The next backup to "Red" copies:
   nothing
 
@@ -1424,6 +1508,7 @@ $ pending Red --all --json
  "files": [],
  "total": 0,
  "files_unread": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -1436,7 +1521,10 @@ $ pending Red --all --json
  "files_over_limit": 0,
  "mass_change": false
 }
-! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+!   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! If you keep the other disk too, make this one a drive of its own:
+!   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 
 $ preview Blue
 [exit 0]
@@ -1466,6 +1554,7 @@ $ preview Blue --json
  "bytes_wont_fit": 0,
  "last_scan_ms": <now>,
  "roots_not_scanned": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -1486,7 +1575,10 @@ $ preview Blue --json
 
 $ preview Red
 [exit 0]
-note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 Red:
 up to date as of the scan of <today>
 to copy: 0 files (0 bytes): 0 new to this drive, 0 changed since their copy here
@@ -1513,6 +1605,7 @@ $ preview Red --json
  "bytes_wont_fit": 0,
  "last_scan_ms": <now>,
  "roots_not_scanned": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -1530,7 +1623,10 @@ $ preview Red --json
  "bytes_over_limit": 0,
  "roots_left_out": []
 }
-! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+!   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! If you keep the other disk too, make this one a drive of its own:
+!   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 
 $ changed
 [exit 0]
@@ -1558,23 +1654,35 @@ $ changed Red --json
 
 $ deleted
 [exit 0]
-note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 no deleted files
 
 $ deleted --json
 [exit 0]
 []
-! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+!   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! If you keep the other disk too, make this one a drive of its own:
+!   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 
 $ deleted --new
 [exit 0]
-note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 no deleted files
 
 $ deleted --new --json
 [exit 0]
 []
-! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+!   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! If you keep the other disk too, make this one a drive of its own:
+!   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 
 $ largest
 [exit 0]
@@ -1782,7 +1890,10 @@ $ old-versions --json
 
 $ search 2020
 [exit 0]
-note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 Photos/2020/  [available]  Blue; Red (does not count)
 Docs/work/old/2020.md  [available]  Blue; Red (does not count)
 Photos/2020/beach.jpg  [available]  Blue; Red (does not count)
@@ -1849,12 +1960,18 @@ $ search 2020 --json
   ]
  }
 ]
-! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+!   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! If you keep the other disk too, make this one a drive of its own:
+!   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
 
 $ search *.txt
 [exit 0]
-note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 Docs/later.txt  [available]  Red (does not count)
 Docs/letter.txt  [available]  Blue; Red (does not count)
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
@@ -1890,24 +2007,36 @@ $ search *.txt --json
   ]
  }
 ]
-! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+!   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! If you keep the other disk too, make this one a drive of its own:
+!   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
 
 $ search nothing like it
 [exit 0]
-note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 nothing matches
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
 
 $ search nothing like it --json
 [exit 0]
 []
-! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+!   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! If you keep the other disk too, make this one a drive of its own:
+!   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
 
 $ versions Docs letter.txt
 [exit 0]
-note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 v1   current          180 bytes  d42ed4913e4a6aab...  on Blue (ok, connected, not read back yet) Docs/letter.txt
 v1   current          180 bytes  d42ed4913e4a6aab...  on Red (ok, connected, not read back yet, does not count (drives says why)) Docs/letter.txt
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
@@ -1954,12 +2083,18 @@ $ versions Docs letter.txt --json
   "kept_in": ""
  }
 ]
-! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+!   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! If you keep the other disk too, make this one a drive of its own:
+!   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
 
 $ versions Docs work
 [exit 1]
-note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
 ! brodalf: Docs/work is a folder: versions takes a file in it; nothing was listed
 
@@ -1972,13 +2107,19 @@ $ versions Docs work --json
   "message": "Docs/work is a folder: versions takes a file in it; nothing was listed"
  }
 }
-! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+!   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! If you keep the other disk too, make this one a drive of its own:
+!   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
 ! brodalf: Docs/work is a folder: versions takes a file in it; nothing was listed
 
 $ versions Docs no such file
 [exit 1]
-note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
 ! brodalf: cannot find the file: no such file is not in the database
 
@@ -1991,13 +2132,19 @@ $ versions Docs no such file --json
   "message": "cannot find the file: no such file is not in the database"
  }
 }
-! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+!   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! If you keep the other disk too, make this one a drive of its own:
+!   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
 ! brodalf: cannot find the file: no such file is not in the database
 
 $ tree
 [exit 0]
-note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 Docs  (<W>/Docs)  7 of 7 available
      work/  (4 of 4 available)
        old/  (2 of 2 available)
@@ -2028,6 +2175,7 @@ $ tree --json
   "path": "<W>/Docs",
   "files": 7,
   "files_available": 7,
+  "files_older_only": 0,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -2037,6 +2185,7 @@ $ tree --json
     "state": "available",
     "files": 4,
     "files_available": 4,
+    "files_older_only": 0,
     "children": [
      {
       "name": "old",
@@ -2044,6 +2193,7 @@ $ tree --json
       "state": "available",
       "files": 2,
       "files_available": 2,
+      "files_older_only": 0,
       "children": [
        {
         "name": "2019.md",
@@ -2112,6 +2262,7 @@ $ tree --json
   "path": "<W>/Photos",
   "files": 5,
   "files_available": 5,
+  "files_older_only": 0,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -2121,6 +2272,7 @@ $ tree --json
     "state": "available",
     "files": 2,
     "files_available": 2,
+    "files_older_only": 0,
     "children": [
      {
       "name": "beach.jpg",
@@ -2146,6 +2298,7 @@ $ tree --json
     "state": "available",
     "files": 2,
     "files_available": 2,
+    "files_older_only": 0,
     "children": [
      {
       "name": "copy of snow.jpg",
@@ -2176,12 +2329,18 @@ $ tree --json
   ]
  }
 ]
-! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+!   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! If you keep the other disk too, make this one a drive of its own:
+!   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
 
 $ restore-plan
 [exit 0]
-note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 plug these in, in this order:
   1. Red: 12 files (15 KB)  [connected]
 12 files to restore, 0 with no copy anywhere
@@ -2208,12 +2367,18 @@ $ restore-plan --json
  "files_older_version": 0,
  "files_not_sure": 0
 }
-! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+!   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! If you keep the other disk too, make this one a drive of its own:
+!   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
 
 $ restore-plan --root Docs
 [exit 0]
-note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 plug these in, in this order:
   1. Red: 7 files (904 bytes)  [connected]
 7 files to restore, 0 with no copy anywhere
@@ -2240,12 +2405,18 @@ $ restore-plan --root Docs --json
  "files_older_version": 0,
  "files_not_sure": 0
 }
-! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+!   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! If you keep the other disk too, make this one a drive of its own:
+!   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
 
 $ restore-plan --deleted
 [exit 0]
-note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 plug these in, in this order:
   (nothing to plug in)
 0 files to restore, 0 with no copy anywhere
@@ -2264,12 +2435,18 @@ $ restore-plan --deleted --json
  "files_not_sure": 0,
  "nothing_to_restore": "no file deleted from its folder is kept on your drives (deleted lists them)"
 }
-! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+!   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! If you keep the other disk too, make this one a drive of its own:
+!   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
 
 $ restore-plan --before 2100-01-01
 [exit 0]
-note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 plug these in, in this order:
   1. Red: 12 files (15 KB)  [connected]
 12 files to restore, 0 with no copy anywhere
@@ -2298,7 +2475,10 @@ $ restore-plan --before 2100-01-01 --json
  "not_sure": [],
  "deletions_known_since_ms": 0
 }
-! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+!   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! If you keep the other disk too, make this one a drive of its own:
+!   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
 
 $ skip
@@ -2368,13 +2548,19 @@ $ stars --json
 
 $ places
 [exit 0]
-note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 no extra places yet: add one with place, then star files with star
 
 $ places --json
 [exit 0]
 []
-! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+!   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! If you keep the other disk too, make this one a drive of its own:
+!   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 
 $ encrypted-folders
 [exit 0]
@@ -2445,7 +2631,10 @@ $ leftovers Blue --json
 
 $ leftovers Red
 [exit 0]
-note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 no half-written files on "Red"
 
 $ leftovers Red --json
@@ -2456,7 +2645,10 @@ $ leftovers Red --json
  "leftover_bytes": 0,
  "removed": 0
 }
-! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+!   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! If you keep the other disk too, make this one a drive of its own:
+!   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 
 $ export
 [exit 0]

@@ -250,7 +250,14 @@ skipped, which would have left a synced folder unprotected.)
 ## Read-back (verify) pass
 
 Every copy row remembers when it was last fully read back (a copy written
-again starts as never read back). A check (`bd_media_check`) reads every
+again starts as never read back). Between checks, `bd_media_look`
+looks at names and sizes alone when a drive is connected and before a
+backup to it: one copy from each folder near the top (found by skipping
+through the index on `path_on_media`) and some others, 64 at most. One
+gone, or one met missing by a check, a restore or a backup since
+(`look_due:<drive>`), makes it look for every good copy and mark those gone
+`missing` and those of another size `bad`, never when the drive itself
+went. A drive in `media_suspect` is left to its check. A check (`bd_media_check`) reads every
 copy and compares its size, time and checksum; there is no quick check any
 more. A read back (`bd_media_verify`) does the same for the copies not read
 back in "verify_days" days (default 30; 0 every copy), so a full check can
@@ -1179,8 +1186,10 @@ volume is checked (File Explorer: the drive's Properties, Tools, Check;
 
 `bd_volume_needs_check(path)` reads that mark for the volume holding path:
 1 it needs a check, 0 it does not, -1 not known (Windows:
-`FSCTL_IS_VOLUME_DIRTY` on the volume, opened with no access to its
-data; elsewhere always -1, taken as not). The rule, `bd_needs_check`
+`FSCTL_IS_VOLUME_DIRTY` on the volume, opened with `FILE_TRAVERSE`: that
+opens its file system, which answers, where no access at all opens only
+the device, and an ordinary user has it also on the system's drive;
+elsewhere always -1, taken as not). The rule, `bd_needs_check`
 asked at each step: on a volume that needs a check BRODALF removes,
 truncates or writes over none of its own leftovers or scratch files,
 and makes no rename that replaces a file, unless this same run made
@@ -1389,6 +1398,20 @@ disk: of two drives on one physical disk (two partitions) only one copy is
 taken, the one read back, else the oldest drive's, so a partition whose
 disk already gave a file its copy is never named for a further full copy
 (critique 0.22.0, 2).
+Which disk a folder is on (`bd_drive_hw_read`, `drive_hw.c`) goes by the
+folder as opened, not as written: `bd_volume_here` asks for the volume of
+the open folder, which sees through subst letters and links. A network path
+is a folder of this PC when a volume here has its serial number and either
+the server named is this PC or the folder is found on it by its file ID,
+with the same creation time and free space. A disk that is a virtual disk
+file (`GetStorageDependencyInformation`) is taken for the disk of the volume
+that holds the file, and so on down; on Linux, `/sys/dev/block` is followed
+through LVM, LUKS and RAID (`slaves`) and loop devices (`backing_file`), and
+a btrfs folder by the device it is mounted from. The volume's name and
+serial number stay the drive's own. Not seen through: Storage Spaces (a
+pool's disks), and, of a volume spread over disks, all but the first.
+Tests that make their drives as image files on one disk set
+`BRODALF_TEST_IMAGE_AS_DISK=1`, which takes each for a disk of its own.
 `bd_media_info.same_disk_id` names the drive set up first on the same disk;
 the window shows a drive set up after it as "Same disk as ..." in amber,
 and `bd_media_same_disk` lets it ask before a second partition is set up.
@@ -1533,7 +1556,15 @@ is worked out once for each drive, not for each copy: the session table
 back, on the files' own disk, wiped...) and `gone` (lost or wiped: nothing
 can be restored from it), triggers and `bd_refresh_uncounted` keep it, and
 `BD_SQL_COUNTS` and `BD_SQL_USABLE` (`src/internal.h`) read it. A drive held
-back until it is looked at is in `media_suspect`. Found wiped replaces any
+back until it is looked at is in `media_suspect`: 1 its ID is on two disks
+at once (the first one it was on stays in `other_root` and stays the one
+used while both are plugged in), 2 on another disk than before, 3 an older
+copy of itself. `bd_media_split` makes the copy a drive of its own: its ID
+file is renamed to `BRODALF.media.copied`, a new one written, and the
+records of the other drive's copies that are on it too (name and size) are
+given to it as `missing`, so a check or the next backup counts each once it
+read back right. The other drive counts again at once when only its disk is
+the one read last time, else after a check. Found wiped replaces any
 other reason; the one before is kept beside it (`was_why` and the like) and
 holds again if the drive turns up. `media_hardware`
 holds the last reading of each drive, taken whenever it is plugged in

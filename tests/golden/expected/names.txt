@@ -62,6 +62,7 @@ $ drives --json
   "uncounted": 0,
   "uncounted_why": "",
   "maybe_wiped": false,
+  "plugged_in_without_id_file": false,
   "wiped": false,
   "wiped_disk_is_now": "",
   "maybe_same_disk_as": "",
@@ -129,6 +130,9 @@ $ status --json
   "lost": "",
   "files_current": 11,
   "bytes_current": 47,
+  "files_held": 11,
+  "bytes_held": 47,
+  "counts": true,
   "files_behind": 2,
   "bytes_behind": 4,
   "files_not_here": 0,
@@ -159,6 +163,7 @@ $ status --json
   "last_write_refused": "",
   "last_write_refused_ms": 0,
   "uncounted": 0,
+  "plugged_in_without_id_file": false,
   "same_disk_as": "",
   "drive_test": "none",
   "database_copies": 2,
@@ -196,6 +201,9 @@ $ status Ada's big drive --json
   "lost": "",
   "files_current": 11,
   "bytes_current": 47,
+  "files_held": 11,
+  "bytes_held": 47,
+  "counts": true,
   "files_behind": 2,
   "bytes_behind": 4,
   "files_not_here": 0,
@@ -226,6 +234,7 @@ $ status Ada's big drive --json
   "last_write_refused": "",
   "last_write_refused_ms": 0,
   "uncounted": 0,
+  "plugged_in_without_id_file": false,
   "same_disk_as": "",
   "drive_test": "none",
   "database_copies": 2,
@@ -256,6 +265,7 @@ $ sets --json
   "bytes_total": 51,
   "roots_not_scanned": 0,
   "roots_held": 0,
+  "roots_stopped": 0,
   "files_not_read_yet": 0,
   "files_could_not_read": 0,
   "files_cloud_only": 0,
@@ -280,6 +290,7 @@ $ sets --json
   "bytes_total": 51,
   "roots_not_scanned": 0,
   "roots_held": 0,
+  "roots_stopped": 0,
   "files_not_read_yet": 0,
   "files_could_not_read": 0,
   "files_cloud_only": 0,
@@ -309,6 +320,7 @@ $ need --json
 {
  "mass_change": false,
  "roots_held": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -329,6 +341,7 @@ $ need --json
  "drives_wiped_set_up_new": 0,
  "drives_maybe_wiped": 0,
  "drives_maybe_one_disk": 0,
+ "drives_without_id_file": 0,
  "plug_in": {
   "drive": "Ada's big drive",
   "kept_in": "",
@@ -386,6 +399,7 @@ $ at-risk --json
  "old_versions_short": 2,
  "roots_not_scanned": 0,
  "roots_held": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -597,6 +611,7 @@ $ at-risk --all --json
  "old_versions_short": 2,
  "roots_not_scanned": 0,
  "roots_held": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -962,6 +977,7 @@ $ pending --json
  ],
  "total": 13,
  "files_unread": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -1165,6 +1181,7 @@ $ pending --all --json
  ],
  "total": 13,
  "files_unread": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -1214,6 +1231,7 @@ $ pending Ada's big drive --all --json
  ],
  "total": 2,
  "files_unread": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -1256,6 +1274,7 @@ $ preview Ada's big drive --json
  "bytes_wont_fit": 0,
  "last_scan_ms": <now>,
  "roots_not_scanned": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -1801,7 +1820,7 @@ $ versions Docs no such file --json
 
 $ tree
 [exit 0]
-Docs  (<W>/Docs)  13 of 13 available
+Docs  (<W>/Docs)  13 of 13 available, 2 only as an older version
      Straße/  (1 of 1 available)
        b.txt
      日本/  (1 of 1 available)
@@ -1829,6 +1848,7 @@ $ tree --json
   "path": "<W>/Docs",
   "files": 13,
   "files_available": 13,
+  "files_older_only": 2,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -1838,6 +1858,7 @@ $ tree --json
     "state": "available",
     "files": 1,
     "files_available": 1,
+    "files_older_only": 0,
     "children": [
      {
       "name": "b.txt",
@@ -1855,6 +1876,7 @@ $ tree --json
     "state": "available",
     "files": 1,
     "files_available": 1,
+    "files_older_only": 0,
     "children": [
      {
       "name": "猫.txt",

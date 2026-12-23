@@ -613,6 +613,7 @@ static void test_cloned_drive(void)
     /* The clone alone gets a new file, then the original comes back. */
     char *gone = bd_sprintf("%s-away", at("d8/disk-ORIG"));
     CHECK(rename(at("d8/disk-ORIG"), gone) == 0);
+    REQUIRE_OK(bd_media_connect(cat, at("d8/disk-CLONE"), &id, quiet, NULL), cat);
     REQUIRE_OK(bd_media_check(cat, a, &cs, quiet, NULL), cat);
     CHECK(cs.missing == 0 && cs.ok == 4);
     CHECK(bd_media_suspect(cat, a, NULL, NULL) == 0);

@@ -700,7 +700,14 @@ is unplugged, or too full). The **Next backup** tab for it says so
 first, and how many of the files a backup would copy gain a copy that
 counts; when none would, it says that instead of the usual count and its
 **Back up to** button is greyed, as for a drive where nothing fits (a
-drive on the same disk as your files is treated the same way). A disk that says no serial number is
+drive on the same disk as your files is treated the same way). The disk is
+looked for through what stands for it: a `subst` drive letter, a link, a
+share of this PC (by any of its names, mapped to a letter or not), and a
+disk in a file (a VHD or VHDX, also one inside another; on Linux a file
+mounted through a loop device), which is on the disk that holds the file.
+What cannot be seen through: a share of another computer, two drives in one
+Storage Spaces pool, and, of a volume spread over several disks, all but
+the first. A disk that says no serial number is
 told by its partition table's own ID (the MBR disk signature or GPT disk
 GUID, with the disk's size), so two of its partitions count once also
 when they were never plugged in together, and a drive on the same disk as
@@ -806,6 +813,24 @@ A drive on which the files copied last are missing, while the newest copy of
 the database on it is from before them, is an older copy of itself (a clone,
 or an older image put back): its copies stop counting until a check has read
 every one of them.
+
+When a drive is plugged in, and before each backup to it, BRODALF looks
+whether its copies are still there, by name and size: one from each folder
+near the top and a few dozen others. When one is gone, it looks for all of
+them, says how many are gone, and they stop counting; the next backup to
+that drive copies those files again.
+
+A drive copied to another disk (cloned) has the same drive ID on both. With
+both plugged in, or when the drive turns up on another disk than before,
+BRODALF says so once and its copies stop counting, as the two may differ.
+To keep one of them, unplug the other and check it. To keep both, make the
+copy a drive of its own: the window offers it, and on the command line it
+is `drive family.brodalf X:\ "Second drive" --new`. The copies on it are
+not copied again: they count once they were read back (the window reads
+them at once; `check "Second drive"` on the command line). Its old ID file
+stays beside the new one as `BRODALF.media.copied`. The other disk goes on
+as the drive it was. A drive that hides file names cannot be split this
+way.
 After a wiped drive is set up again, its next backup writes each file's
 current version at its own plain path again; an older version whose copy
 went with the wipe is listed at its `.versions` name, still missing.
@@ -819,7 +844,8 @@ A drive whose own disk is found so, by its serial number, its partition
 table's ID, or its size with its volume's serial number, **looks wiped**:
 its copies stop counting, the window offers **Set it up again...**, and
 `need`, `at-risk`, `status`, `drives` and `backup --plugged` name it with
-the command (`need`, `at-risk` and `backup --plugged` end with 2). Where
+the command. It ends `need`, `at-risk` and `backup --plugged` with 2 only
+while a file is short of the copies you want. Where
 the disk does not say which it is, such as a folder nothing is mounted at,
 they only ask, and its copies count. A drive that turns up again with its
 BRODALF folder counts again, as it did before.
@@ -827,8 +853,7 @@ Nothing waits for a drive that looks wiped: a restore, `restore-plan`,
 `tree`, `search` and `versions` say which files were only on it instead of
 asking for it, and `preview` says that a backup copies its files again once
 it is set up. If its disk is set up as a new drive instead, the old drive's
-copies are gone for good; mark that one lost (`drive-lost`). While no file
-is short of the copies you want, it is not a problem to look at.
+copies are gone for good; mark that one lost (`drive-lost`).
 
 On Linux, as on Windows, a drive folder on the same file system as your
 files counts as the same disk (its file system UUID, read from
@@ -857,8 +882,9 @@ that covers as much of it as the one it failed (free up room on it first).
 A test whose writing was cut short (the drive went away, or was full well
 before its free space said) can fail a drive but not pass it: what is there
 is read back, BRODALF says how much of the planned size that was, and an
-earlier result stays until a full test. On Linux the command line also says
-when the drive was not unplugged between the two steps.
+earlier result stays until a full test. When the drive was not unplugged
+between the two steps, or the system does not tell, the result says so: a
+pass then says less, as the drive may have answered from its own memory.
 On a drive that holds less than it says, the test data can overwrite what
 was on it already, so test a drive before you rely on it.
 

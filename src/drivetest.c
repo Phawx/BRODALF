@@ -212,18 +212,20 @@ static int waiting(bd_catalog *cat, int64_t media_id, uint64_t *seed, int64_t *w
     return r;
 }
 
-/* The drive was not unplugged since the test data that waits was written,
- * as far as the system tells (critique 0.26.0, 46). */
+/* 1 when the drive was not unplugged since the test data that waits was
+ * written, 0 when it was (or the PC was started again), -1 when the system
+ * does not tell (critique 0.26.0, 46). */
 static int same_plug(bd_catalog *cat, int64_t media_id, const char *root)
 {
     char now[160];
-    if (bd_drive_plugged_key(root, now, sizeof(now)) != 0) return 0;
+    if (bd_drive_plugged_key(root, now, sizeof(now)) != 0) return -1;
     sqlite3_stmt *q;
-    int same = 0;
-    if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM media_test WHERE media_id=?1 AND written_plug=?2", -1, &q, NULL) == SQLITE_OK) {
+    int same = -1;
+    if (sqlite3_prepare_v2(cat->db, "SELECT written_plug=?2 FROM media_test WHERE media_id=?1 AND written_plug IS NOT NULL", -1, &q,
+                           NULL) == SQLITE_OK) {
         sqlite3_bind_int64(q, 1, media_id);
         sqlite3_bind_text(q, 2, now, -1, SQLITE_STATIC);
-        same = sqlite3_step(q) == SQLITE_ROW;
+        if (sqlite3_step(q) == SQLITE_ROW) same = sqlite3_column_int(q, 0);
         sqlite3_finalize(q);
     }
     return same;
@@ -673,7 +675,9 @@ bd_status bd_drive_test_read(bd_catalog *cat, int64_t media_id, bd_drive_test_st
         free(root);
         return s;
     }
-    stats->same_plug = same_plug(cat, media_id, root);
+    int plug = same_plug(cat, media_id, root);
+    stats->same_plug = plug == 1;
+    stats->plug_unknown = plug < 0;
     int64_t nfiles = (written + fb - 1) / fb, missing = 0;
     stats->bytes_planned = written;
     stats->bytes_meant = meant;

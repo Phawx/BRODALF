@@ -85,6 +85,7 @@ $ drives --json
   "uncounted": 0,
   "uncounted_why": "",
   "maybe_wiped": false,
+  "plugged_in_without_id_file": false,
   "wiped": false,
   "wiped_disk_is_now": "",
   "maybe_same_disk_as": "",
@@ -147,6 +148,7 @@ $ drives --json
   "uncounted": 0,
   "uncounted_why": "",
   "maybe_wiped": false,
+  "plugged_in_without_id_file": false,
   "wiped": false,
   "wiped_disk_is_now": "",
   "maybe_same_disk_as": "",
@@ -226,6 +228,9 @@ $ status --json
   "lost": "",
   "files_current": 9,
   "bytes_current": 14869,
+  "files_held": 9,
+  "bytes_held": 14869,
+  "counts": true,
   "files_behind": 2,
   "bytes_behind": 817,
   "files_not_here": 4,
@@ -256,6 +261,7 @@ $ status --json
   "last_write_refused": "",
   "last_write_refused_ms": 0,
   "uncounted": 0,
+  "plugged_in_without_id_file": false,
   "same_disk_as": "",
   "drive_test": "none",
   "database_copies": 2,
@@ -273,6 +279,9 @@ $ status --json
   "lost": "",
   "files_current": 11,
   "bytes_current": 16901,
+  "files_held": 11,
+  "bytes_held": 16901,
+  "counts": true,
   "files_behind": 2,
   "bytes_behind": 817,
   "files_not_here": 2,
@@ -303,6 +312,7 @@ $ status --json
   "last_write_refused": "",
   "last_write_refused_ms": 0,
   "uncounted": 0,
+  "plugged_in_without_id_file": false,
   "same_disk_as": "",
   "drive_test": "none",
   "database_copies": 3,
@@ -340,6 +350,9 @@ $ status Blue --json
   "lost": "",
   "files_current": 9,
   "bytes_current": 14869,
+  "files_held": 9,
+  "bytes_held": 14869,
+  "counts": true,
   "files_behind": 2,
   "bytes_behind": 817,
   "files_not_here": 4,
@@ -370,6 +383,7 @@ $ status Blue --json
   "last_write_refused": "",
   "last_write_refused_ms": 0,
   "uncounted": 0,
+  "plugged_in_without_id_file": false,
   "same_disk_as": "",
   "drive_test": "none",
   "database_copies": 2,
@@ -407,6 +421,9 @@ $ status Red --json
   "lost": "",
   "files_current": 11,
   "bytes_current": 16901,
+  "files_held": 11,
+  "bytes_held": 16901,
+  "counts": true,
   "files_behind": 2,
   "bytes_behind": 817,
   "files_not_here": 2,
@@ -437,6 +454,7 @@ $ status Red --json
   "last_write_refused": "",
   "last_write_refused_ms": 0,
   "uncounted": 0,
+  "plugged_in_without_id_file": false,
   "same_disk_as": "",
   "drive_test": "none",
   "database_copies": 3,
@@ -467,6 +485,7 @@ $ sets --json
   "bytes_total": 19782,
   "roots_not_scanned": 0,
   "roots_held": 0,
+  "roots_stopped": 0,
   "files_not_read_yet": 0,
   "files_could_not_read": 0,
   "files_cloud_only": 0,
@@ -491,6 +510,7 @@ $ sets --json
   "bytes_total": 19782,
   "roots_not_scanned": 0,
   "roots_held": 0,
+  "roots_stopped": 0,
   "files_not_read_yet": 0,
   "files_could_not_read": 0,
   "files_cloud_only": 0,
@@ -522,6 +542,7 @@ $ need --json
 {
  "mass_change": false,
  "roots_held": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -542,6 +563,7 @@ $ need --json
  "drives_wiped_set_up_new": 0,
  "drives_maybe_wiped": 0,
  "drives_maybe_one_disk": 0,
+ "drives_without_id_file": 0,
  "plug_in": {
   "drive": "Blue",
   "kept_in": "",
@@ -593,6 +615,7 @@ $ at-risk --json
  "old_versions_short": 2,
  "roots_not_scanned": 0,
  "roots_held": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -735,6 +758,7 @@ $ at-risk --all --json
  "old_versions_short": 2,
  "roots_not_scanned": 0,
  "roots_held": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -939,6 +963,7 @@ $ pending --json
  ],
  "total": 6,
  "files_unread": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -1044,6 +1069,7 @@ $ pending --all --json
  ],
  "total": 6,
  "files_unread": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -1149,6 +1175,7 @@ $ pending Blue --all --json
  ],
  "total": 6,
  "files_unread": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -1229,6 +1256,7 @@ $ pending Red --all --json
  ],
  "total": 4,
  "files_unread": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -1272,6 +1300,7 @@ $ preview Blue --json
  "bytes_wont_fit": 0,
  "last_scan_ms": <now>,
  "roots_not_scanned": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -1321,6 +1350,7 @@ $ preview Red --json
  "bytes_wont_fit": 0,
  "last_scan_ms": <now>,
  "roots_not_scanned": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -1960,6 +1990,7 @@ $ tree --json
   "path": "<W>/Docs",
   "files": 8,
   "files_available": 0,
+  "files_older_only": 0,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -1969,6 +2000,7 @@ $ tree --json
     "state": "offline",
     "files": 4,
     "files_available": 0,
+    "files_older_only": 0,
     "plug_in": "Red",
     "children": [
      {
@@ -1977,6 +2009,7 @@ $ tree --json
       "state": "offline",
       "files": 2,
       "files_available": 0,
+      "files_older_only": 0,
       "plug_in": "Red",
       "children": [
        {
@@ -2061,6 +2094,7 @@ $ tree --json
   "path": "<W>/Photos",
   "files": 7,
   "files_available": 0,
+  "files_older_only": 0,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -2070,6 +2104,7 @@ $ tree --json
     "state": "offline",
     "files": 2,
     "files_available": 0,
+    "files_older_only": 0,
     "plug_in": "Red",
     "children": [
      {
@@ -2098,6 +2133,7 @@ $ tree --json
     "state": "offline",
     "files": 2,
     "files_available": 0,
+    "files_older_only": 0,
     "plug_in": "Red",
     "children": [
      {
@@ -2126,6 +2162,7 @@ $ tree --json
     "state": "offline",
     "files": 1,
     "files_available": 0,
+    "files_older_only": 0,
     "plug_in": "Red",
     "children": [
      {
@@ -2145,6 +2182,7 @@ $ tree --json
     "state": "no copy",
     "files": 1,
     "files_available": 0,
+    "files_older_only": 0,
     "children": [
      {
       "name": "lake.jpg",
@@ -2445,8 +2483,8 @@ $ leftovers Red --json
 $ tree --drive <W>/Red in the cupboard
 [exit 0]
 connected <W>/Red in the cupboard as "Red"
-Docs  (<W>/Docs)  7 of 8 available
- +   work/  (4 of 4 available)
+Docs  (<W>/Docs)  7 of 8 available, 2 only as an older version
+ +   work/  (4 of 4 available, 1 only as an older version)
        old/  (2 of 2 available)
          2019.md
          2020.md
@@ -2479,6 +2517,7 @@ $ tree --drive <W>/Red in the cupboard --json
   "path": "<W>/Docs",
   "files": 8,
   "files_available": 7,
+  "files_older_only": 2,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -2488,6 +2527,7 @@ $ tree --drive <W>/Red in the cupboard --json
     "state": "partly available",
     "files": 4,
     "files_available": 4,
+    "files_older_only": 1,
     "children": [
      {
       "name": "old",
@@ -2495,6 +2535,7 @@ $ tree --drive <W>/Red in the cupboard --json
       "state": "available",
       "files": 2,
       "files_available": 2,
+      "files_older_only": 0,
       "children": [
        {
         "name": "2019.md",
@@ -2571,6 +2612,7 @@ $ tree --drive <W>/Red in the cupboard --json
   "path": "<W>/Photos",
   "files": 7,
   "files_available": 6,
+  "files_older_only": 0,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -2580,6 +2622,7 @@ $ tree --drive <W>/Red in the cupboard --json
     "state": "available",
     "files": 2,
     "files_available": 2,
+    "files_older_only": 0,
     "children": [
      {
       "name": "beach.jpg",
@@ -2605,6 +2648,7 @@ $ tree --drive <W>/Red in the cupboard --json
     "state": "available",
     "files": 2,
     "files_available": 2,
+    "files_older_only": 0,
     "children": [
      {
       "name": "copy of snow.jpg",
@@ -2630,6 +2674,7 @@ $ tree --drive <W>/Red in the cupboard --json
     "state": "available",
     "files": 1,
     "files_available": 1,
+    "files_older_only": 0,
     "children": [
      {
       "name": "lake.jpg",
@@ -2647,6 +2692,7 @@ $ tree --drive <W>/Red in the cupboard --json
     "state": "no copy",
     "files": 1,
     "files_available": 0,
+    "files_older_only": 0,
     "children": [
      {
       "name": "lake.jpg",

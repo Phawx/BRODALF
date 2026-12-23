@@ -22,6 +22,7 @@
  */
 #include "brodalf.h"
 #include "internal.h"
+#include "platform.h"
 
 #include <stddef.h>
 #include <stdio.h>
@@ -116,10 +117,26 @@ static void parse_nvme_health(bd_drive_hw *hw, const unsigned char *log)
     if (log[0] != 0) snprintf(hw->health, sizeof(hw->health), "warning"); /* critical warning bits */
 }
 
+/* Tests on one PC make their backup drives as disk image files (VHDX, or
+ * Linux loop devices) on its own disk: with BRODALF_TEST_IMAGE_AS_DISK set,
+ * each is taken for a disk of its own. */
+static int image_as_disk(void)
+{
+#ifdef _WIN32
+    size_t n = 0;
+    return getenv_s(&n, NULL, 0, "BRODALF_TEST_IMAGE_AS_DISK") == 0 && n > 1;
+#else
+    const char *v = getenv("BRODALF_TEST_IMAGE_AS_DISK");
+    return v && *v;
+#endif
+}
+
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <winioctl.h>
+#include <cfgmgr32.h>
+#include <devpropdef.h>
 
 /* Declared here so older SDK and MinGW headers are not a problem. */
 typedef struct {
@@ -179,6 +196,7 @@ typedef struct {
 #define BD_NVME_LOG_PAGE 2
 #define BD_NVME_HEALTH_LOG 2
 #define BD_BUS_USB 7
+#define BD_BUS_VIRTUAL_FILE 15
 #define BD_BUS_NVME 17
 
 static const char *bus_name(int t)
@@ -310,14 +328,17 @@ static int read_ata_smart_admin(HANDLE h, bd_drive_hw *hw, BYTE drive_no)
     return 1;
 }
 
-/* The physical disk number for a volume path like "E:\". */
-static int disk_number(const wchar_t *volume_path, DWORD *number)
+/* The physical disk number of a volume, as bd_volume_here names it
+ * ("\\?\Volume{...}\" or "E:\"). Of a volume spread over several disks, the
+ * first. */
+static int disk_number(const char *volume, DWORD *number)
 {
-    wchar_t guid[MAX_PATH];
-    if (!GetVolumeNameForVolumeMountPointW(volume_path, guid, MAX_PATH)) return -1;
-    size_t n = wcslen(guid);
-    if (n && guid[n - 1] == L'\\') guid[n - 1] = 0; /* open the volume, not its root folder */
-    HANDLE v = CreateFileW(guid, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    wchar_t dev[MAX_PATH + 8];
+    int at = volume[0] && volume[1] == ':' ? swprintf(dev, 8, L"\\\\.\\") : 0;
+    if (!MultiByteToWideChar(CP_UTF8, 0, volume, -1, dev + at, MAX_PATH)) return -1;
+    size_t n = wcslen(dev);
+    if (n && dev[n - 1] == L'\\') dev[n - 1] = 0; /* open the volume, not its root folder */
+    HANDLE v = CreateFileW(dev, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
     if (v == INVALID_HANDLE_VALUE) return -1;
     int rc = -1;
     STORAGE_DEVICE_NUMBER dn;
@@ -380,18 +401,19 @@ static int volume_of(const char *root, wchar_t *volume)
 }
 
 /* A disk that is a virtual disk file (VHD, VHDX) mounted as a drive: the
- * number of the physical disk its file is stored on, and that volume's
- * serial, so that a drive kept in a file on the disk of your files is
- * told to be on that disk (critique 0.23.0, U166). 0, or -1. */
+ * volume its file is stored on, as bd_volume_here names one, in out. 0; 1
+ * when it is on another computer; -1 when it cannot be told. */
 typedef DWORD(WINAPI *dependency_fn)(HANDLE, DWORD, ULONG, void *, PULONG);
-static int host_of_virtual(HANDLE disk, DWORD *host, char *host_volume_serial, size_t cap)
+static int host_of_virtual(HANDLE disk, char *out, size_t cap)
 {
     HMODULE m = LoadLibraryW(L"virtdisk.dll");
     if (!m) return -1;
     dependency_fn get = (dependency_fn)(void (*)(void))GetProcAddress(m, "GetStorageDependencyInformation");
     int rc = -1;
     /* STORAGE_DEPENDENCY_INFO version 2: a version, a count, then entries
-     * whose HostVolumeName names the volume the file is on. */
+     * whose HostVolumeName names the volume the file is on: "\\?\Volume{...}"
+     * or, for a file on a share, "\\server\share", without a backslash at
+     * the end. */
     typedef struct {
         DWORD DependencyTypeFlags, ProviderSpecificFlags;
         struct { DWORD DeviceId; GUID VendorId; } VirtualStorageType;
@@ -399,31 +421,20 @@ static int host_of_virtual(HANDLE disk, DWORD *host, char *host_volume_serial, s
         PWSTR DependencyDeviceName, HostVolumeName, DependentVolumeName, DependentVolumeRelativePath;
     } dep_v2;
     typedef struct { DWORD Version, NumberEntries; dep_v2 Entries[1]; } dep_info;
-    union { dep_info info; unsigned char raw[8192]; } buf;
+    union { dep_info info; unsigned char raw[16384]; } buf;
     memset(&buf, 0, sizeof(buf));
     buf.info.Version = 2;
     ULONG used = 0;
-    /* GET_STORAGE_DEPENDENCY_FLAG_DISK_HANDLE (2): the handle is a disk's. */
-    if (get && get(disk, 2, (ULONG)sizeof(buf), &buf, &used) == ERROR_SUCCESS && buf.info.NumberEntries > 0 &&
+    /* GET_STORAGE_DEPENDENCY_FLAG_HOST_VOLUMES (1), which asks for the
+     * names, and _DISK_HANDLE (2): the handle is a disk's. Without the first
+     * it answers "invalid parameter". */
+    if (get && get(disk, 1 | 2, (ULONG)sizeof(buf), &buf, &used) == ERROR_SUCCESS && buf.info.NumberEntries > 0 &&
         buf.info.Entries[0].HostVolumeName) {
-        wchar_t vol[MAX_PATH + 1];
-        _snwprintf(vol, MAX_PATH, L"%ls", buf.info.Entries[0].HostVolumeName);
-        vol[MAX_PATH] = 0;
-        DWORD vserial = 0;
-        if (GetVolumeInformationW(vol, NULL, 0, &vserial, NULL, NULL, NULL, 0))
-            snprintf(host_volume_serial, cap, "%04lX-%04lX", (unsigned long)(vserial >> 16), (unsigned long)(vserial & 0xFFFF));
-        size_t n = wcslen(vol);
-        if (n && vol[n - 1] == L'\\') vol[n - 1] = 0;
-        HANDLE v = CreateFileW(vol, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
-        if (v != INVALID_HANDLE_VALUE) {
-            STORAGE_DEVICE_NUMBER dn;
-            DWORD got = 0;
-            if (DeviceIoControl(v, IOCTL_STORAGE_GET_DEVICE_NUMBER, NULL, 0, &dn, sizeof(dn), &got, NULL)) {
-                *host = dn.DeviceNumber;
-                rc = 0;
-            }
-            CloseHandle(v);
-        }
+        char host[3 * MAX_PATH + 2];
+        narrow_into(buf.info.Entries[0].HostVolumeName, host, sizeof(host) - 1);
+        size_t n = strlen(host);
+        if (n && host[n - 1] != '\\') snprintf(host + n, sizeof(host) - n, "\\");
+        if (n) rc = bd_volume_here(host, out, cap);
     }
     FreeLibrary(m);
     return rc;
@@ -457,18 +468,31 @@ static void read_disk_id(HANDLE h, bd_drive_hw *hw)
 /* "disk:<number>@<volume>": the physical disk, then the volume on it, as
  * media.c's same_disk_now reads it (the Linux reader's
  * "blk:<disk>@<volume>"), the same whether or not the disk itself opened. */
-static void disk_now_of(bd_drive_hw *hw, DWORD disk, const wchar_t *volume)
+static void disk_now_of(bd_drive_hw *hw, DWORD disk, const char *volume)
 {
-    char vol[MAX_PATH + 1];
-    narrow_into(volume, vol, sizeof(vol));
-    snprintf(hw->disk_now, sizeof(hw->disk_now), "disk:%lu@%s", (unsigned long)disk, vol);
+    snprintf(hw->disk_now, sizeof(hw->disk_now), "disk:%lu@%s", (unsigned long)disk, volume);
 }
 
+static HANDLE open_disk(DWORD disk, DWORD access)
+{
+    wchar_t path[64];
+    swprintf(path, 64, L"\\\\.\\PhysicalDrive%lu", (unsigned long)disk);
+    return CreateFileW(path, access, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+}
+
+/* root's volume and the disk under it, each looked for through what stands
+ * for it (bd_volume_here), and a virtual disk file's through the volume the
+ * file is stored on, however deep: what fails with the disk named is lost
+ * with it. The volume's name, serial number and file system are the
+ * drive's own. */
 static int hw_read(const char *root, bd_drive_hw *hw, int health)
 {
     hw_clear(hw);
+    char vol[3 * MAX_PATH + 1];
     wchar_t volume[MAX_PATH + 1];
-    if (volume_of(root, volume) != 0) return -1;
+    int where = bd_volume_here(root, vol, sizeof(vol));
+    if (where == 0) MultiByteToWideChar(CP_UTF8, 0, vol, -1, volume, MAX_PATH + 1);
+    else if (volume_of(root, volume) != 0) return -1;
 
     int known = 0;
     wchar_t vname[MAX_PATH + 1], fs[MAX_PATH + 1];
@@ -480,46 +504,48 @@ static int hw_read(const char *root, bd_drive_hw *hw, int health)
                  (unsigned long)(vserial & 0xFFFF));
         known = 1;
     }
-    if (GetDriveTypeW(volume) == DRIVE_REMOTE) {
+    if (where == 1) {
         snprintf(hw->note, sizeof(hw->note), "a network share; the disk behind it cannot be read");
         snprintf(hw->bus, sizeof(hw->bus), "Network");
         return known ? 0 : -1;
     }
     DWORD disk;
-    if (disk_number(volume, &disk) != 0) {
+    if (where != 0 || disk_number(vol, &disk) != 0) {
         snprintf(hw->note, sizeof(hw->note), "Windows did not say which disk this is");
         return known ? 0 : -1;
     }
-    wchar_t dev_path[64];
-    swprintf(dev_path, 64, L"\\\\.\\PhysicalDrive%lu", (unsigned long)disk);
-    HANDLE h = CreateFileW(dev_path, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
-    if (h == INVALID_HANDLE_VALUE) {
-        snprintf(hw->note, sizeof(hw->note), "cannot open disk %lu", (unsigned long)disk);
-        /* Which disk it is, all the same: two volumes of disk N plugged in
-         * together are on one disk (fix check 0.24.0, U104). */
-        disk_now_of(hw, disk, volume);
-        return known ? 0 : -1;
-    }
-    int bus = 0;
-    read_identity(h, hw, &bus);
-    /* A virtual disk file: the disk that holds the file is the one it
-     * fails with. Read that one instead. */
-    DWORD host;
-    char host_vol[40] = "";
-    if (bus == 15 && host_of_virtual(h, &host, host_vol, sizeof(host_vol)) == 0) {
-        CloseHandle(h);
-        disk = host;
-        swprintf(dev_path, 64, L"\\\\.\\PhysicalDrive%lu", (unsigned long)disk);
-        h = CreateFileW(dev_path, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    int bus = 0, virtual_file = 0;
+    HANDLE h;
+    for (int depth = 0;; depth++) {
+        h = open_disk(disk, 0);
         if (h == INVALID_HANDLE_VALUE) {
-            snprintf(hw->note, sizeof(hw->note), "a virtual disk file stored on disk %lu, which cannot be opened", (unsigned long)disk);
+            snprintf(hw->note, sizeof(hw->note), virtual_file ? "a virtual disk file stored on disk %lu, which cannot be opened" : "cannot open disk %lu",
+                     (unsigned long)disk);
+            /* Which disk it is, all the same: two volumes of disk N plugged in
+             * together are on one disk (fix check 0.24.0, U104). */
+            disk_now_of(hw, disk, vol);
             return known ? 0 : -1;
         }
         hw->vendor[0] = hw->model[0] = hw->serial[0] = hw->firmware[0] = '\0';
         read_identity(h, hw, &bus);
-        if (host_vol[0]) snprintf(hw->volume_serial, sizeof(hw->volume_serial), "%s", host_vol);
+        /* A virtual disk file: the disk that holds the file is the one it
+         * fails with. Read that one instead. */
+        if (bus != BD_BUS_VIRTUAL_FILE || depth >= 8 || image_as_disk()) break;
+        char host[3 * MAX_PATH + 1];
+        DWORD host_disk;
+        int on = host_of_virtual(h, host, sizeof(host));
+        if (on != 0 || disk_number(host, &host_disk) != 0) {
+            if (on == 1) snprintf(hw->note, sizeof(hw->note), "a virtual disk file on a network share; the disk behind it cannot be read");
+            break;
+        }
+        CloseHandle(h);
+        snprintf(vol, sizeof(vol), "%s", host);
+        disk = host_disk;
+        virtual_file = 1;
         snprintf(hw->note, sizeof(hw->note), "a virtual disk file; the disk named is the one that holds it");
     }
+    hw->virtual_file = virtual_file;
+    if (virtual_file) snprintf(hw->bus, sizeof(hw->bus), "%s", bus_name(BD_BUS_VIRTUAL_FILE));
     if (hw->model[0] || hw->serial[0]) known = 1;
     DISK_GEOMETRY_EX geo;
     DWORD got = 0;
@@ -529,7 +555,7 @@ static int hw_read(const char *root, bd_drive_hw *hw, int health)
     /* Kept also when the disk tells nothing else (known 0): the callers
      * then tell two volumes of one disk by it while both are plugged in
      * (fix check 0.24.0, U104). */
-    disk_now_of(hw, disk, volume);
+    disk_now_of(hw, disk, vol);
     if (!health) {
         CloseHandle(h);
         return known ? 0 : -1;
@@ -550,11 +576,11 @@ static int hw_read(const char *root, bd_drive_hw *hw, int health)
 
     if (hw->power_on_hours < 0 && bus != BD_BUS_NVME) {
         /* Try the administrator-only way. */
-        HANDLE rw = CreateFileW(dev_path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+        HANDLE rw = open_disk(disk, GENERIC_READ | GENERIC_WRITE);
         if (rw != INVALID_HANDLE_VALUE) {
             read_ata_smart_admin(rw, hw, (BYTE)disk);
             CloseHandle(rw);
-        } else if (bus != BD_BUS_USB) {
+        } else if (bus != BD_BUS_USB && !hw->note[0]) {
             snprintf(hw->note, sizeof(hw->note), "run BRODALF as administrator once to read this drive's SMART details");
         }
     }
@@ -562,6 +588,57 @@ static int hw_read(const char *root, bd_drive_hw *hw, int health)
         snprintf(hw->note, sizeof(hw->note), "this USB enclosure does not pass SMART health data through");
     set_health(hw, predicted);
     return known ? 0 : -1;
+}
+
+/* The number of the disk whose device (CM instance ID) is id. 0, or -1. */
+static int device_disk_number(wchar_t *id, DWORD *number)
+{
+    /* GUID_DEVINTERFACE_DISK, as ntddstor.h has it. */
+    GUID disks = {0x53f56307, 0xb6bf, 0x11d0, {0x94, 0xf2, 0x00, 0xa0, 0xc9, 0x1e, 0xfb, 0x8b}};
+    wchar_t path[1024];
+    path[0] = 0;
+    if (CM_Get_Device_Interface_ListW(&disks, id, path, 1024, CM_GET_DEVICE_INTERFACE_LIST_PRESENT) != CR_SUCCESS || !path[0]) return -1;
+    HANDLE h = CreateFileW(path, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return -1;
+    STORAGE_DEVICE_NUMBER dn;
+    DWORD got = 0;
+    BOOL ok = DeviceIoControl(h, IOCTL_STORAGE_GET_DEVICE_NUMBER, NULL, 0, &dn, sizeof(dn), &got, NULL);
+    CloseHandle(h);
+    if (!ok) return -1;
+    *number = dn.DeviceNumber;
+    return 0;
+}
+
+/* When Windows last saw disk number arrive in the system
+ * (DEVPKEY_Device_LastArrivalDate). 0, or -1. Needs no administrator. */
+static int disk_arrival(DWORD number, FILETIME *at)
+{
+    /* The device class of disks (GUID_DEVCLASS_DISKDRIVE), and the property,
+     * as devpkey.h has it. */
+    static const wchar_t *const cls = L"{4d36e967-e325-11ce-bfc1-08002be10318}";
+    static const DEVPROPKEY arrival = {{0x83da6326, 0x97a6, 0x4088, {0x94, 0x53, 0xa1, 0x92, 0x3f, 0x57, 0x3b, 0x29}}, 102};
+    const ULONG present = CM_GETIDLIST_FILTER_CLASS | CM_GETIDLIST_FILTER_PRESENT;
+    ULONG len = 0;
+    if (CM_Get_Device_ID_List_SizeW(&len, cls, present) != CR_SUCCESS || len < 2) return -1;
+    len += 1024; /* one plugged in meanwhile */
+    wchar_t *list = calloc(len, sizeof(wchar_t));
+    int rc = -1;
+    if (list && CM_Get_Device_ID_ListW(cls, list, len, present) == CR_SUCCESS) {
+        for (wchar_t *id = list; *id; id += wcslen(id) + 1) {
+            DWORD n = 0;
+            if (device_disk_number(id, &n) != 0 || n != number) continue;
+            DEVPROPTYPE type = 0;
+            ULONG size = sizeof(*at);
+            DEVINST dev;
+            if (CM_Locate_DevNodeW(&dev, id, CM_LOCATE_DEVNODE_NORMAL) == CR_SUCCESS &&
+                CM_Get_DevNode_PropertyW(dev, &arrival, &type, (PBYTE)at, &size, 0) == CR_SUCCESS && size == sizeof(*at) &&
+                (at->dwHighDateTime || at->dwLowDateTime))
+                rc = 0;
+            break;
+        }
+    }
+    free(list);
+    return rc;
 }
 
 int bd_drive_hw_read(const char *root, bd_drive_hw *hw)
@@ -578,7 +655,9 @@ int bd_drive_volume_key(const char *root, char *out, size_t cap)
 {
     if (cap) out[0] = '\0';
     wchar_t volume[MAX_PATH + 1], guid[MAX_PATH + 1];
-    if (volume_of(root, volume) != 0) return -1;
+    char here[3 * MAX_PATH + 1];
+    if (bd_volume_here(root, here, sizeof(here)) == 0) MultiByteToWideChar(CP_UTF8, 0, here, -1, volume, MAX_PATH + 1);
+    else if (volume_of(root, volume) != 0) return -1;
     DWORD vserial = 0;
     if (!GetVolumeInformationW(volume, NULL, 0, &vserial, NULL, NULL, NULL, 0)) return -1;
     if (!GetVolumeNameForVolumeMountPointW(volume, guid, MAX_PATH)) guid[0] = 0;
@@ -675,6 +754,100 @@ static int first_slave(char *dev)
     return 1;
 }
 
+/* What a path's mount point stands on when its device number names no block
+ * device (btrfs gives each subvolume a made-up one): the device named in
+ * /proc/self/mountinfo. 0, or -1. */
+static int mount_source(const char *path, unsigned *maj, unsigned *min)
+{
+    char real[PATH_MAX], line[PATH_MAX * 2 + 1024], src[PATH_MAX] = "";
+    size_t best = 0;
+    if (!realpath(path, real)) return -1;
+    FILE *f = fopen("/proc/self/mountinfo", "r");
+    if (!f) return -1;
+    while (fgets(line, sizeof(line), f)) {
+        char at[PATH_MAX], from[PATH_MAX];
+        const char *dash = strstr(line, " - ");
+        if (!dash || sscanf(line, "%*s %*s %*s %*s %4095s", at) != 1 || sscanf(dash, " - %*s %4095s", from) != 1) continue;
+        /* Written with \040 for a space and the like. */
+        char *o = at;
+        for (const char *c = at; *c; c++) {
+            if (c[0] == '\\' && c[1] >= '0' && c[1] <= '3' && c[2] >= '0' && c[2] <= '7' && c[3] >= '0' && c[3] <= '7') {
+                *o++ = (char)((c[1] - '0') * 64 + (c[2] - '0') * 8 + (c[3] - '0'));
+                c += 3;
+            } else {
+                *o++ = *c;
+            }
+        }
+        *o = '\0';
+        size_t n = strlen(at);
+        while (n > 1 && at[n - 1] == '/') n--;
+        if (n >= best && (n == 1 || (strncmp(real, at, n) == 0 && (!real[n] || real[n] == '/')))) {
+            best = n;
+            snprintf(src, sizeof(src), "%s", from);
+        }
+    }
+    fclose(f);
+    struct stat st;
+    if (strncmp(src, "/dev/", 5) != 0 || stat(src, &st) != 0 || !S_ISBLK(st.st_mode)) return -1;
+    *maj = major(st.st_rdev);
+    *min = minor(st.st_rdev);
+    return 0;
+}
+
+/* The block device path is on. 0, or -1 when it cannot be looked at. */
+static int device_of(const char *path, unsigned *maj, unsigned *min)
+{
+    struct stat st;
+    char link[64];
+    if (stat(path, &st) != 0) return -1;
+    *maj = major(st.st_dev);
+    *min = minor(st.st_dev);
+    snprintf(link, sizeof(link), "/sys/dev/block/%u:%u", *maj, *min);
+    if (access(link, F_OK) != 0) mount_source(path, maj, min);
+    return 0;
+}
+
+/* dev (a sysfs device folder, PATH_MAX) is a loop device: the device the
+ * file mounted through it is on, in its place. 1 if so. */
+static int loop_host(char *dev)
+{
+    char dir[PATH_MAX + 16], file[PATH_MAX], link[64], to[PATH_MAX];
+    snprintf(dir, sizeof(dir), "%s/loop", dev);
+    unsigned maj, min;
+    if (read_sys(dir, "backing_file", file, sizeof(file)) != 0 || device_of(file, &maj, &min) != 0) return 0;
+    snprintf(link, sizeof(link), "/sys/dev/block/%u:%u", maj, min);
+    if (!realpath(link, to)) return 0;
+    snprintf(dev, PATH_MAX, "%s", to);
+    return 1;
+}
+
+/* From a partition to its disk. */
+static void whole_disk(char *dev)
+{
+    char probe[PATH_MAX + 16];
+    struct stat st;
+    snprintf(probe, sizeof(probe), "%s/partition", dev);
+    char *slash = stat(probe, &st) == 0 ? strrchr(dev, '/') : NULL;
+    if (slash) *slash = '\0';
+}
+
+/* The disk a device stands on in the end, through LVM, LUKS, RAID and files
+ * mounted through a loop device, each through the first one under it, in
+ * place of dev (a sysfs device folder, PATH_MAX). 1 when there was a file
+ * on the way. */
+static int bottom_disk(char *dev, int files)
+{
+    int file = 0;
+    for (int depth = 0; depth < 16; depth++) {
+        if (first_slave(dev)) continue;
+        whole_disk(dev);
+        if (first_slave(dev)) continue; /* a partition of a RAID */
+        if (!files || !loop_host(dev)) break;
+        file = 1;
+    }
+    return file;
+}
+
 /* The partition table's ID of the whole disk devno ("major:minor"), as
  * udev keeps it in its database (udev: "/run/udev/data"), with the disk's
  * size: bd_drive_hw.disk_id (critique 0.25.0, 4). Nothing when udev has no
@@ -712,25 +885,17 @@ int bd_drive_hw_read_dev(unsigned maj, unsigned min, const char *sys, const char
     const char *kname = in_sys ? strrchr(dev, '/') : NULL;
     read_fs_uuid(makedev(maj, min), uuids, kname ? kname + 1 : NULL, by_name, hw->volume_serial, sizeof(hw->volume_serial));
     if (!in_sys) return hw->volume_serial[0] ? 0 : -1;
-    /* Vendor, model, serial and size are the volume's own disk's, as
-     * before; the disk it stands on, through LVM, LUKS or RAID, only names
-     * the disk as plugged in now (fix check 0.24.0, U104). */
-    char under[PATH_MAX];
-    snprintf(under, sizeof(under), "%s", dev);
-    for (int depth = 0; depth < 8 && first_slave(under); depth++) {}
-    char probe[PATH_MAX + 16];
-    struct stat ps;
-    snprintf(probe, sizeof(probe), "%s/partition", dev);
-    if (stat(probe, &ps) == 0) { char *slash = strrchr(dev, '/'); if (slash) *slash = '\0'; }
-    snprintf(probe, sizeof(probe), "%s/partition", under);
-    if (stat(probe, &ps) == 0) { char *slash = strrchr(under, '/'); if (slash) *slash = '\0'; }
+    /* All of it is of the disk the volume stands on in the end: two volumes
+     * on it are lost together, whatever lies between (fix check 0.24.0,
+     * U104). */
+    hw->virtual_file = bottom_disk(dev, !by_name && !image_as_disk());
     char device[PATH_MAX + 16], size[32], devno[32] = "";
     /* The whole disk as plugged in now: its block device number, then
      * the volume's, so that two partitions of one disk are told to be on
      * one disk even when it says no model, no serial and no volume serial
      * (fix check 0.24.0, U104), and two folders on one volume too
      * (critique 0.25.0, 28). */
-    if (read_sys(under, "dev", devno, sizeof(devno)) == 0)
+    if (read_sys(dev, "dev", devno, sizeof(devno)) == 0)
         snprintf(hw->disk_now, sizeof(hw->disk_now), "blk:%s@%u:%u", devno, maj, min);
     snprintf(device, sizeof(device), "%s/device", dev);
     read_sys(device, "vendor", hw->vendor, sizeof(hw->vendor));
@@ -738,17 +903,10 @@ int bd_drive_hw_read_dev(unsigned maj, unsigned min, const char *sys, const char
     read_sys(device, "rev", hw->firmware, sizeof(hw->firmware));
     if (read_sys(device, "serial", hw->serial, sizeof(hw->serial)) != 0) read_sys(dev, "serial", hw->serial, sizeof(hw->serial));
     if (read_sys(dev, "size", size, sizeof(size)) == 0) hw->disk_bytes = strtoll(size, NULL, 10) * 512;
-    /* Of the disk under LVM, LUKS or RAID too, as disk_now: what lasts
-     * about the disk the volume is on, with that disk's size. */
-    if (udev && devno[0]) {
-        char under_size[32];
-        int64_t keep = hw->disk_bytes;
-        if (read_sys(under, "size", under_size, sizeof(under_size)) == 0) hw->disk_bytes = strtoll(under_size, NULL, 10) * 512;
-        read_udev_disk_id(udev, devno, hw);
-        hw->disk_bytes = keep;
-    }
+    if (udev && devno[0]) read_udev_disk_id(udev, devno, hw);
     snprintf(hw->bus, sizeof(hw->bus), "%s", strstr(dev, "/usb") ? "USB" : strstr(dev, "/nvme") ? "NVMe" : strstr(dev, "/ata") ? "SATA" : "");
-    snprintf(hw->note, sizeof(hw->note), "SMART health is read on Windows");
+    snprintf(hw->note, sizeof(hw->note), "%s", hw->virtual_file ? "a disk image file; the disk named is the one that holds it"
+                                                                                : "SMART health is read on Windows");
     /* -1 still when nothing tells the disk for good: disk_now is then all
      * there is, and the callers use it while the disk is plugged in. */
     return hw->model[0] || hw->serial[0] || hw->volume_serial[0] || hw->disk_id[0] ? 0 : -1;
@@ -757,9 +915,9 @@ int bd_drive_hw_read_dev(unsigned maj, unsigned min, const char *sys, const char
 int bd_drive_hw_read(const char *root, bd_drive_hw *hw)
 {
     hw_clear(hw);
-    struct stat st;
-    if (stat(root, &st) != 0) return -1;
-    return bd_drive_hw_read_dev(major(st.st_dev), minor(st.st_dev), "/sys", "/dev/disk/by-uuid", "/run/udev/data", 0, hw);
+    unsigned maj, min;
+    if (device_of(root, &maj, &min) != 0) return -1;
+    return bd_drive_hw_read_dev(maj, min, "/sys", "/dev/disk/by-uuid", "/run/udev/data", 0, hw);
 }
 
 int bd_drive_hw_identity(const char *root, bd_drive_hw *hw)
@@ -790,22 +948,39 @@ int bd_drive_plugged_key(const char *root, char *out, size_t cap)
 #ifdef __linux__
     /* The start of the system, and the disk's number in the order disks
      * turned up since: a disk plugged in again gets a new one. */
-    struct stat st;
-    char link[64], dev[PATH_MAX], probe[PATH_MAX + 16], boot[64], seq[32];
-    if (stat(root, &st) != 0) return -1;
-    snprintf(link, sizeof(link), "/sys/dev/block/%u:%u", major(st.st_dev), minor(st.st_dev));
+    char link[64], dev[PATH_MAX], boot[64], seq[32];
+    unsigned maj, min;
+    if (device_of(root, &maj, &min) != 0) return -1;
+    snprintf(link, sizeof(link), "/sys/dev/block/%u:%u", maj, min);
     if (!realpath(link, dev)) return -1;
-    for (int depth = 0; depth < 8 && first_slave(dev); depth++) {}
-    snprintf(probe, sizeof(probe), "%s/partition", dev);
-    if (stat(probe, &st) == 0) { char *slash = strrchr(dev, '/'); if (slash) *slash = '\0'; }
+    bottom_disk(dev, 1);
     if (read_sys(dev, "diskseq", seq, sizeof(seq)) != 0 ||
         read_sys("/proc/sys/kernel/random", "boot_id", boot, sizeof(boot)) != 0)
         return -1;
     int w = snprintf(out, cap, "%s/%s", boot, seq);
     return w > 0 && (size_t)w < cap ? 0 : -1;
+#elif defined(_WIN32)
+    /* When Windows last saw the disk arrive (plugged in, or there at its
+     * start), and how often what is in it was changed, for a card in a
+     * reader that stays plugged in. */
+    char vol[3 * MAX_PATH + 1];
+    DWORD disk;
+    if (bd_volume_here(root, vol, sizeof(vol)) != 0 || disk_number(vol, &disk) != 0) return -1;
+    FILETIME at;
+    if (disk_arrival(disk, &at) != 0) return -1;
+    DWORD changes = 0, got = 0;
+    HANDLE h = open_disk(disk, 0);
+    if (h != INVALID_HANDLE_VALUE) {
+        if (!DeviceIoControl(h, IOCTL_STORAGE_CHECK_VERIFY2, NULL, 0, &changes, sizeof(changes), &got, NULL) || got < sizeof(changes))
+            changes = 0;
+        CloseHandle(h);
+    }
+    int w = snprintf(out, cap, "arrived:%08lx%08lx/%lu", (unsigned long)at.dwHighDateTime, (unsigned long)at.dwLowDateTime,
+                     (unsigned long)changes);
+    return w > 0 && (size_t)w < cap ? 0 : -1;
 #else
     (void)root;
-    return -1; /* Windows says nothing sure of it */
+    return -1;
 #endif
 }
 

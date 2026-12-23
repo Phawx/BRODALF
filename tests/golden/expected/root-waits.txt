@@ -100,6 +100,7 @@ $ drives --json
   "uncounted": 0,
   "uncounted_why": "",
   "maybe_wiped": false,
+  "plugged_in_without_id_file": false,
   "wiped": false,
   "wiped_disk_is_now": "",
   "maybe_same_disk_as": "",
@@ -162,6 +163,7 @@ $ drives --json
   "uncounted": 0,
   "uncounted_why": "",
   "maybe_wiped": false,
+  "plugged_in_without_id_file": false,
   "wiped": false,
   "wiped_disk_is_now": "",
   "maybe_same_disk_as": "",
@@ -246,6 +248,9 @@ $ status --json
   "lost": "",
   "files_current": 5,
   "bytes_current": 14300,
+  "files_held": 5,
+  "bytes_held": 14300,
+  "counts": true,
   "files_behind": 0,
   "bytes_behind": 0,
   "files_not_here": 1,
@@ -276,6 +281,7 @@ $ status --json
   "last_write_refused": "",
   "last_write_refused_ms": 0,
   "uncounted": 0,
+  "plugged_in_without_id_file": false,
   "same_disk_as": "",
   "drive_test": "none",
   "database_copies": 2,
@@ -293,6 +299,9 @@ $ status --json
   "lost": "",
   "files_current": 5,
   "bytes_current": 14300,
+  "files_held": 5,
+  "bytes_held": 14300,
+  "counts": true,
   "files_behind": 0,
   "bytes_behind": 0,
   "files_not_here": 1,
@@ -323,6 +332,7 @@ $ status --json
   "last_write_refused": "",
   "last_write_refused_ms": 0,
   "uncounted": 0,
+  "plugged_in_without_id_file": false,
   "same_disk_as": "",
   "drive_test": "none",
   "database_copies": 2,
@@ -361,6 +371,9 @@ $ status Blue --json
   "lost": "",
   "files_current": 5,
   "bytes_current": 14300,
+  "files_held": 5,
+  "bytes_held": 14300,
+  "counts": true,
   "files_behind": 0,
   "bytes_behind": 0,
   "files_not_here": 1,
@@ -391,6 +404,7 @@ $ status Blue --json
   "last_write_refused": "",
   "last_write_refused_ms": 0,
   "uncounted": 0,
+  "plugged_in_without_id_file": false,
   "same_disk_as": "",
   "drive_test": "none",
   "database_copies": 2,
@@ -428,6 +442,9 @@ $ status Red --json
   "lost": "",
   "files_current": 5,
   "bytes_current": 14300,
+  "files_held": 5,
+  "bytes_held": 14300,
+  "counts": true,
   "files_behind": 0,
   "bytes_behind": 0,
   "files_not_here": 1,
@@ -458,6 +475,7 @@ $ status Red --json
   "last_write_refused": "",
   "last_write_refused_ms": 0,
   "uncounted": 0,
+  "plugged_in_without_id_file": false,
   "same_disk_as": "",
   "drive_test": "none",
   "database_copies": 2,
@@ -479,6 +497,8 @@ backup 2: [++++++++++++++++++..]  93%  5 of 6 files, 14 KB of 15 KB, on "Blue"; 
 backup root Photos (<W>/Photos) cannot be found: it is left out of backups, so nothing in it is backed up, new
 files included. Plug in its drive, or say where it is now:
   brodalf-cli root-move <W>/my.brodalf Photos <its folder now>
+backup root Docs (<W>/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume <W>/my.brodalf Docs backs it up again
 
 $ sets --json
 [exit 0]
@@ -491,6 +511,7 @@ $ sets --json
   "bytes_total": 15300,
   "roots_not_scanned": 0,
   "roots_held": 0,
+  "roots_stopped": 1,
   "files_not_read_yet": 0,
   "files_could_not_read": 0,
   "files_cloud_only": 0,
@@ -515,6 +536,7 @@ $ sets --json
   "bytes_total": 15300,
   "roots_not_scanned": 0,
   "roots_held": 0,
+  "roots_stopped": 1,
   "files_not_read_yet": 0,
   "files_could_not_read": 0,
   "files_cloud_only": 0,
@@ -552,6 +574,7 @@ $ need --json
 {
  "mass_change": false,
  "roots_held": 0,
+ "roots_stopped": 1,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -572,6 +595,7 @@ $ need --json
  "drives_wiped_set_up_new": 0,
  "drives_maybe_wiped": 0,
  "drives_maybe_one_disk": 0,
+ "drives_without_id_file": 0,
  "plug_in": {
   "drive": "Blue",
   "kept_in": "",
@@ -601,6 +625,8 @@ files included. Plug in its drive, or say where it is now:
 back up to these next:
   Blue: would help 1 file (1 KB), <size> free, room for all of it  [connected]
   Red: would help 1 file (1 KB), <size> free, room for all of it  [connected]
+backup root Docs (<W>/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume <W>/my.brodalf Docs backs it up again
 
 $ at-risk --json
 [exit 2]
@@ -620,6 +646,7 @@ $ at-risk --json
  "old_versions_short": 0,
  "roots_not_scanned": 0,
  "roots_held": 0,
+ "roots_stopped": 1,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -685,6 +712,8 @@ files included. Plug in its drive, or say where it is now:
 back up to these next:
   Blue: would help 1 file (1 KB), <size> free, room for all of it  [connected]
   Red: would help 1 file (1 KB), <size> free, room for all of it  [connected]
+backup root Docs (<W>/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume <W>/my.brodalf Docs backs it up again
 
 $ at-risk --all --json
 [exit 2]
@@ -704,6 +733,7 @@ $ at-risk --all --json
  "old_versions_short": 0,
  "roots_not_scanned": 0,
  "roots_held": 0,
+ "roots_stopped": 1,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -762,6 +792,8 @@ $ pending
 [exit 2]
 Files short of the copies you want:
   Music/song.ogg  1 KB, 0 copies in 0 places
+backup root Docs (<W>/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume <W>/my.brodalf Docs backs it up again
 backup root Photos (<W>/Photos) cannot be found: it is left out of backups, so nothing in it is backed up, new
 files included. Plug in its drive, or say where it is now:
   brodalf-cli root-move <W>/my.brodalf Photos <its folder now>
@@ -786,6 +818,7 @@ $ pending --json
  ],
  "total": 1,
  "files_unread": 0,
+ "roots_stopped": 1,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -800,6 +833,8 @@ $ pending --all
 [exit 2]
 Files short of the copies you want:
   Music/song.ogg  1 KB, 0 copies in 0 places
+backup root Docs (<W>/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume <W>/my.brodalf Docs backs it up again
 backup root Photos (<W>/Photos) cannot be found: it is left out of backups, so nothing in it is backed up, new
 files included. Plug in its drive, or say where it is now:
   brodalf-cli root-move <W>/my.brodalf Photos <its folder now>
@@ -824,6 +859,7 @@ $ pending --all --json
  ],
  "total": 1,
  "files_unread": 0,
+ "roots_stopped": 1,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -838,6 +874,8 @@ $ pending Blue --all
 [exit 2]
 The next backup to "Blue" copies:
   Music/song.ogg  1 KB, 0 copies in 0 places
+backup root Docs (<W>/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume <W>/my.brodalf Docs backs it up again
 backup root Photos (<W>/Photos) cannot be found: it is left out of backups, so nothing in it is backed up, new
 files included. Plug in its drive, or say where it is now:
   brodalf-cli root-move <W>/my.brodalf Photos <its folder now>
@@ -862,6 +900,7 @@ $ pending Blue --all --json
  ],
  "total": 1,
  "files_unread": 0,
+ "roots_stopped": 1,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -879,6 +918,8 @@ $ pending Red --all
 [exit 2]
 The next backup to "Red" copies:
   Music/song.ogg  1 KB, 0 copies in 0 places
+backup root Docs (<W>/Docs) is stopped: its 6 files are no longer backed up and not in the counts above;
+  brodalf-cli root-resume <W>/my.brodalf Docs backs it up again
 backup root Photos (<W>/Photos) cannot be found: it is left out of backups, so nothing in it is backed up, new
 files included. Plug in its drive, or say where it is now:
   brodalf-cli root-move <W>/my.brodalf Photos <its folder now>
@@ -903,6 +944,7 @@ $ pending Red --all --json
  ],
  "total": 1,
  "files_unread": 0,
+ "roots_stopped": 1,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -945,6 +987,7 @@ $ preview Blue --json
  "bytes_wont_fit": 0,
  "last_scan_ms": <now>,
  "roots_not_scanned": 0,
+ "roots_stopped": 1,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -998,6 +1041,7 @@ $ preview Red --json
  "bytes_wont_fit": 0,
  "last_scan_ms": <now>,
  "roots_not_scanned": 0,
+ "roots_stopped": 1,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -1415,6 +1459,7 @@ $ tree --json
   "path": "<W>/Docs",
   "files": 6,
   "files_available": 6,
+  "files_older_only": 0,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -1424,6 +1469,7 @@ $ tree --json
     "state": "available",
     "files": 4,
     "files_available": 4,
+    "files_older_only": 0,
     "children": [
      {
       "name": "old",
@@ -1431,6 +1477,7 @@ $ tree --json
       "state": "available",
       "files": 2,
       "files_available": 2,
+      "files_older_only": 0,
       "children": [
        {
         "name": "2019.md",
@@ -1491,6 +1538,7 @@ $ tree --json
   "path": "<W>/Music",
   "files": 1,
   "files_available": 0,
+  "files_older_only": 0,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -1509,6 +1557,7 @@ $ tree --json
   "path": "<W>/Photos",
   "files": 5,
   "files_available": 5,
+  "files_older_only": 0,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -1518,6 +1567,7 @@ $ tree --json
     "state": "available",
     "files": 2,
     "files_available": 2,
+    "files_older_only": 0,
     "children": [
      {
       "name": "beach.jpg",
@@ -1543,6 +1593,7 @@ $ tree --json
     "state": "available",
     "files": 2,
     "files_available": 2,
+    "files_older_only": 0,
     "children": [
      {
       "name": "copy of snow.jpg",

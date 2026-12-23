@@ -11,6 +11,9 @@ param(
     [int] $MinutesEach = 30
 )
 $ErrorActionPreference = "Stop"
+# The sample's drives are virtual disk files on this PC's disk: each counts as
+# a disk of its own here.
+$env:BRODALF_TEST_IMAGE_AS_DISK = "1"
 $Root = "C:\BrodalfDemo"
 $Pristine = "C:\BrodalfPristine"
 $VhdDir = "C:\BrodalfVHD"

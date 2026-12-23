@@ -85,6 +85,7 @@ $ drives --json
   "uncounted": 0,
   "uncounted_why": "",
   "maybe_wiped": false,
+  "plugged_in_without_id_file": false,
   "wiped": false,
   "wiped_disk_is_now": "",
   "maybe_same_disk_as": "",
@@ -147,6 +148,7 @@ $ drives --json
   "uncounted": 0,
   "uncounted_why": "",
   "maybe_wiped": false,
+  "plugged_in_without_id_file": false,
   "wiped": false,
   "wiped_disk_is_now": "",
   "maybe_same_disk_as": "",
@@ -226,6 +228,9 @@ $ status --json
   "lost": "",
   "files_current": 6,
   "bytes_current": 899,
+  "files_held": 6,
+  "bytes_held": 899,
+  "counts": true,
   "files_behind": 52,
   "bytes_behind": 26720,
   "files_not_here": 0,
@@ -256,6 +261,7 @@ $ status --json
   "last_write_refused": "",
   "last_write_refused_ms": 0,
   "uncounted": 0,
+  "plugged_in_without_id_file": false,
   "same_disk_as": "",
   "drive_test": "none",
   "database_copies": 2,
@@ -273,6 +279,9 @@ $ status --json
   "lost": "",
   "files_current": 6,
   "bytes_current": 899,
+  "files_held": 6,
+  "bytes_held": 899,
+  "counts": true,
   "files_behind": 52,
   "bytes_behind": 26720,
   "files_not_here": 0,
@@ -303,6 +312,7 @@ $ status --json
   "last_write_refused": "",
   "last_write_refused_ms": 0,
   "uncounted": 0,
+  "plugged_in_without_id_file": false,
   "same_disk_as": "",
   "drive_test": "none",
   "database_copies": 2,
@@ -340,6 +350,9 @@ $ status Blue --json
   "lost": "",
   "files_current": 6,
   "bytes_current": 899,
+  "files_held": 6,
+  "bytes_held": 899,
+  "counts": true,
   "files_behind": 52,
   "bytes_behind": 26720,
   "files_not_here": 0,
@@ -370,6 +383,7 @@ $ status Blue --json
   "last_write_refused": "",
   "last_write_refused_ms": 0,
   "uncounted": 0,
+  "plugged_in_without_id_file": false,
   "same_disk_as": "",
   "drive_test": "none",
   "database_copies": 2,
@@ -407,6 +421,9 @@ $ status Red --json
   "lost": "",
   "files_current": 6,
   "bytes_current": 899,
+  "files_held": 6,
+  "bytes_held": 899,
+  "counts": true,
   "files_behind": 52,
   "bytes_behind": 26720,
   "files_not_here": 0,
@@ -437,6 +454,7 @@ $ status Red --json
   "last_write_refused": "",
   "last_write_refused_ms": 0,
   "uncounted": 0,
+  "plugged_in_without_id_file": false,
   "same_disk_as": "",
   "drive_test": "none",
   "database_copies": 2,
@@ -467,6 +485,7 @@ $ sets --json
   "bytes_total": 27619,
   "roots_not_scanned": 0,
   "roots_held": 0,
+  "roots_stopped": 0,
   "files_not_read_yet": 0,
   "files_could_not_read": 0,
   "files_cloud_only": 0,
@@ -491,6 +510,7 @@ $ sets --json
   "bytes_total": 27619,
   "roots_not_scanned": 0,
   "roots_held": 0,
+  "roots_stopped": 0,
   "files_not_read_yet": 0,
   "files_could_not_read": 0,
   "files_cloud_only": 0,
@@ -528,6 +548,7 @@ $ need --json
 {
  "mass_change": true,
  "roots_held": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -549,6 +570,7 @@ $ need --json
  "drives_wiped_set_up_new": 0,
  "drives_maybe_wiped": 0,
  "drives_maybe_one_disk": 0,
+ "drives_without_id_file": 0,
  "plug_in": {
   "drive": "Blue",
   "kept_in": "",
@@ -651,6 +673,7 @@ $ at-risk --json
  "old_versions_short": 0,
  "roots_not_scanned": 0,
  "roots_held": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -1330,6 +1353,7 @@ $ at-risk --all --json
  "old_versions_short": 0,
  "roots_not_scanned": 0,
  "roots_held": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -2658,6 +2682,7 @@ $ pending --json
  ],
  "total": 52,
  "files_unread": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -3407,6 +3432,7 @@ $ pending --all --json
  ],
  "total": 52,
  "files_unread": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -4161,6 +4187,7 @@ $ pending Blue --all --json
  ],
  "total": 52,
  "files_unread": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -4918,6 +4945,7 @@ $ pending Red --all --json
  ],
  "total": 52,
  "files_unread": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -4967,6 +4995,7 @@ $ preview Blue --json
  "bytes_wont_fit": 0,
  "last_scan_ms": <now>,
  "roots_not_scanned": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -5021,6 +5050,7 @@ $ preview Red --json
  "bytes_wont_fit": 0,
  "last_scan_ms": <now>,
  "roots_not_scanned": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -7952,8 +7982,8 @@ Docs  (<W>/Docs)  6 of 6 available
        plan.md
      budget.csv
      letter.txt
-Photos  (<W>/Photos)  52 of 52 available
- ~   2010/  (10 of 10 available)  [older version available]
+Photos  (<W>/Photos)  52 of 52 available, 52 only as an older version
+ ~   2010/  (10 of 10 available, 10 only as an older version)  [older version available]
  x     p000.jpg  [deleted from source]
  ~     p005.jpg  v2  [older version available]
  ~     p010.jpg  v2  [older version available]
@@ -7966,7 +7996,7 @@ Photos  (<W>/Photos)  52 of 52 available
  ~     p045.jpg  v2  [older version available]
  ~     p050.jpg  v2  [older version available]
  ~     p055.jpg  v2  [older version available]
- ~   2011/  (10 of 10 available)  [older version available]
+ ~   2011/  (10 of 10 available, 10 only as an older version)  [older version available]
  ~     p001.jpg  v2  [older version available]
  ~     p006.jpg  v2  [older version available]
  ~     p011.jpg  v2  [older version available]
@@ -7979,7 +8009,7 @@ Photos  (<W>/Photos)  52 of 52 available
  ~     p046.jpg  v2  [older version available]
  ~     p051.jpg  v2  [older version available]
  x     p056.jpg  [deleted from source]
- ~   2012/  (11 of 11 available)  [older version available]
+ ~   2012/  (11 of 11 available, 11 only as an older version)  [older version available]
  ~     p002.jpg  v2  [older version available]
  ~     p007.jpg  v2  [older version available]
  ~     p012.jpg  v2  [older version available]
@@ -7992,7 +8022,7 @@ Photos  (<W>/Photos)  52 of 52 available
  ~     p047.jpg  v2  [older version available]
  ~     p052.jpg  v2  [older version available]
  ~     p057.jpg  v2  [older version available]
- ~   2013/  (10 of 10 available)  [older version available]
+ ~   2013/  (10 of 10 available, 10 only as an older version)  [older version available]
  ~     p003.jpg  v2  [older version available]
  x     p008.jpg  [deleted from source]
  ~     p013.jpg  v2  [older version available]
@@ -8005,7 +8035,7 @@ Photos  (<W>/Photos)  52 of 52 available
  x     p048.jpg  [deleted from source]
  ~     p053.jpg  v2  [older version available]
  ~     p058.jpg  v2  [older version available]
- ~   2014/  (11 of 11 available)  [older version available]
+ ~   2014/  (11 of 11 available, 11 only as an older version)  [older version available]
  ~     p004.jpg  v2  [older version available]
  ~     p009.jpg  v2  [older version available]
  ~     p014.jpg  v2  [older version available]
@@ -8030,6 +8060,7 @@ $ tree --json
   "path": "<W>/Docs",
   "files": 6,
   "files_available": 6,
+  "files_older_only": 0,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -8039,6 +8070,7 @@ $ tree --json
     "state": "available",
     "files": 4,
     "files_available": 4,
+    "files_older_only": 0,
     "children": [
      {
       "name": "old",
@@ -8046,6 +8078,7 @@ $ tree --json
       "state": "available",
       "files": 2,
       "files_available": 2,
+      "files_older_only": 0,
       "children": [
        {
         "name": "2019.md",
@@ -8106,6 +8139,7 @@ $ tree --json
   "path": "<W>/Photos",
   "files": 52,
   "files_available": 52,
+  "files_older_only": 52,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -8115,6 +8149,7 @@ $ tree --json
     "state": "older version available",
     "files": 10,
     "files_available": 10,
+    "files_older_only": 10,
     "children": [
      {
       "name": "p000.jpg",
@@ -8220,6 +8255,7 @@ $ tree --json
     "state": "older version available",
     "files": 10,
     "files_available": 10,
+    "files_older_only": 10,
     "children": [
      {
       "name": "p001.jpg",
@@ -8325,6 +8361,7 @@ $ tree --json
     "state": "older version available",
     "files": 11,
     "files_available": 11,
+    "files_older_only": 11,
     "children": [
      {
       "name": "p002.jpg",
@@ -8430,6 +8467,7 @@ $ tree --json
     "state": "older version available",
     "files": 10,
     "files_available": 10,
+    "files_older_only": 10,
     "children": [
      {
       "name": "p003.jpg",
@@ -8535,6 +8573,7 @@ $ tree --json
     "state": "older version available",
     "files": 11,
     "files_available": 11,
+    "files_older_only": 11,
     "children": [
      {
       "name": "p004.jpg",

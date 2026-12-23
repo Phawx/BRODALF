@@ -51,8 +51,6 @@ Red  [looks wiped: its BRODALF folder is gone; its copies do not count]
   serial:    S-Red
   volume:    (no name) V-Red 
   copies:    11 (15 KB)
-  database:  2 copies of the database (<size>; the newest <size>), as counted <today>
-             one more at each backup; none is ever removed, so they add up
 
 
 $ drives --json
@@ -85,6 +83,7 @@ $ drives --json
   "uncounted": 0,
   "uncounted_why": "",
   "maybe_wiped": false,
+  "plugged_in_without_id_file": false,
   "wiped": false,
   "wiped_disk_is_now": "",
   "maybe_same_disk_as": "",
@@ -147,6 +146,7 @@ $ drives --json
   "uncounted": 5,
   "uncounted_why": "wiped",
   "maybe_wiped": false,
+  "plugged_in_without_id_file": false,
   "wiped": true,
   "wiped_disk_is_now": "",
   "maybe_same_disk_as": "",
@@ -201,17 +201,13 @@ Blue  [plugged in at <W>/Blue]
   not read back: 11 copies written, not read back from the drive yet
 
 Red
-  up to date:    11 files (15 KB)
+  held, but not counted: 11 files (15 KB)
   changed since: 0 files (0 bytes) have only an older version here
   not on it:     0 files (0 bytes)
   last backup:   <today>: 11 copied
   last check:    never
-  database copy: revision 8, written <today>
-  database:      2 copies of the database (<size>; the newest <size>), as counted <today>
-                 one more at each backup; none is ever removed, so they add up
   problems:      it looks wiped: its disk is there without its BRODALF folder, so its copies do not count
                  (brodalf-cli drive <W>/my.brodalf <W>/Red --wiped Red sets it up again)
-  not read back: 11 copies written, not read back from the drive yet
 
 Full copies
 backup 1: [++++++++++++++++++++] 100%  11 of 11 files, 15 KB of 15 KB, on "Blue"; 11 written, not read back yet
@@ -229,6 +225,9 @@ $ status --json
   "lost": "",
   "files_current": 11,
   "bytes_current": 15199,
+  "files_held": 11,
+  "bytes_held": 15199,
+  "counts": true,
   "files_behind": 0,
   "bytes_behind": 0,
   "files_not_here": 0,
@@ -259,6 +258,7 @@ $ status --json
   "last_write_refused": "",
   "last_write_refused_ms": 0,
   "uncounted": 0,
+  "plugged_in_without_id_file": false,
   "same_disk_as": "",
   "drive_test": "none",
   "database_copies": 2,
@@ -274,8 +274,11 @@ $ status --json
   "kept_in": "",
   "connected": false,
   "lost": "",
-  "files_current": 11,
-  "bytes_current": 15199,
+  "files_current": 0,
+  "bytes_current": 0,
+  "files_held": 11,
+  "bytes_held": 15199,
+  "counts": false,
   "files_behind": 0,
   "bytes_behind": 0,
   "files_not_here": 0,
@@ -306,6 +309,7 @@ $ status --json
   "last_write_refused": "",
   "last_write_refused_ms": 0,
   "uncounted": 5,
+  "plugged_in_without_id_file": false,
   "same_disk_as": "",
   "drive_test": "none",
   "database_copies": 2,
@@ -345,6 +349,9 @@ $ status Blue --json
   "lost": "",
   "files_current": 11,
   "bytes_current": 15199,
+  "files_held": 11,
+  "bytes_held": 15199,
+  "counts": true,
   "files_behind": 0,
   "bytes_behind": 0,
   "files_not_here": 0,
@@ -375,6 +382,7 @@ $ status Blue --json
   "last_write_refused": "",
   "last_write_refused_ms": 0,
   "uncounted": 0,
+  "plugged_in_without_id_file": false,
   "same_disk_as": "",
   "drive_test": "none",
   "database_copies": 2,
@@ -393,17 +401,13 @@ note: drive "Red" looks wiped: its disk was found at <W>/Red without its BRODALF
 copies do not count. Set it up again as that drive, and the next backup copies its files to it:
   brodalf-cli drive <W>/my.brodalf <W>/Red --wiped Red
 Red
-  up to date:    11 files (15 KB)
+  held, but not counted: 11 files (15 KB)
   changed since: 0 files (0 bytes) have only an older version here
   not on it:     0 files (0 bytes)
   last backup:   <today>: 11 copied
   last check:    never
-  database copy: revision 8, written <today>
-  database:      2 copies of the database (<size>; the newest <size>), as counted <today>
-                 one more at each backup; none is ever removed, so they add up
   problems:      it looks wiped: its disk is there without its BRODALF folder, so its copies do not count
                  (brodalf-cli drive <W>/my.brodalf <W>/Red --wiped Red sets it up again)
-  not read back: 11 copies written, not read back from the drive yet
 
 
 $ status Red --json
@@ -414,8 +418,11 @@ $ status Red --json
   "kept_in": "",
   "connected": false,
   "lost": "",
-  "files_current": 11,
-  "bytes_current": 15199,
+  "files_current": 0,
+  "bytes_current": 0,
+  "files_held": 11,
+  "bytes_held": 15199,
+  "counts": false,
   "files_behind": 0,
   "bytes_behind": 0,
   "files_not_here": 0,
@@ -446,6 +453,7 @@ $ status Red --json
   "last_write_refused": "",
   "last_write_refused_ms": 0,
   "uncounted": 5,
+  "plugged_in_without_id_file": false,
   "same_disk_as": "",
   "drive_test": "none",
   "database_copies": 2,
@@ -476,6 +484,7 @@ $ sets --json
   "bytes_total": 15199,
   "roots_not_scanned": 0,
   "roots_held": 0,
+  "roots_stopped": 0,
   "files_not_read_yet": 0,
   "files_could_not_read": 0,
   "files_cloud_only": 0,
@@ -500,6 +509,7 @@ $ sets --json
   "bytes_total": 15199,
   "roots_not_scanned": 0,
   "roots_held": 0,
+  "roots_stopped": 0,
   "files_not_read_yet": 0,
   "files_could_not_read": 0,
   "files_cloud_only": 0,
@@ -526,6 +536,7 @@ $ need --json
 {
  "mass_change": false,
  "roots_held": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -546,6 +557,7 @@ $ need --json
  "drives_wiped_set_up_new": 0,
  "drives_maybe_wiped": 0,
  "drives_maybe_one_disk": 0,
+ "drives_without_id_file": 0,
  "drives_held": [],
  "drives_copy_behind": []
 }
@@ -589,6 +601,7 @@ $ at-risk --json
  "old_versions_short": 0,
  "roots_not_scanned": 0,
  "roots_held": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -763,6 +776,7 @@ $ at-risk --all --json
  "old_versions_short": 0,
  "roots_not_scanned": 0,
  "roots_held": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -1063,6 +1077,7 @@ $ pending --json
  ],
  "total": 11,
  "files_unread": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -1238,6 +1253,7 @@ $ pending --all --json
  ],
  "total": 11,
  "files_unread": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -1259,6 +1275,7 @@ $ pending Blue --all --json
  "files": [],
  "total": 0,
  "files_unread": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -1312,6 +1329,7 @@ $ preview Blue --json
  "bytes_wont_fit": 0,
  "last_scan_ms": <now>,
  "roots_not_scanned": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -1358,6 +1376,7 @@ $ preview Red --json
  "bytes_wont_fit": 0,
  "last_scan_ms": <now>,
  "roots_not_scanned": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -1814,6 +1833,7 @@ $ tree --json
   "path": "<W>/Docs",
   "files": 6,
   "files_available": 6,
+  "files_older_only": 0,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -1823,6 +1843,7 @@ $ tree --json
     "state": "available",
     "files": 4,
     "files_available": 4,
+    "files_older_only": 0,
     "children": [
      {
       "name": "old",
@@ -1830,6 +1851,7 @@ $ tree --json
       "state": "available",
       "files": 2,
       "files_available": 2,
+      "files_older_only": 0,
       "children": [
        {
         "name": "2019.md",
@@ -1890,6 +1912,7 @@ $ tree --json
   "path": "<W>/Photos",
   "files": 5,
   "files_available": 5,
+  "files_older_only": 0,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -1899,6 +1922,7 @@ $ tree --json
     "state": "available",
     "files": 2,
     "files_available": 2,
+    "files_older_only": 0,
     "children": [
      {
       "name": "beach.jpg",
@@ -1924,6 +1948,7 @@ $ tree --json
     "state": "available",
     "files": 2,
     "files_available": 2,
+    "files_older_only": 0,
     "children": [
      {
       "name": "copy of snow.jpg",

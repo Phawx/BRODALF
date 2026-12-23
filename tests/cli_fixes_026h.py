@@ -174,12 +174,12 @@ if want("h1"):
     b, r, db, d = setup("h1o", ("A", "B", "C"))
     expect(0, "h1: backup", "backup", db, "A", "B", "C", "--scan")
     wipe(d["B"])
-    need("h1: wiped", db, 2, drives_wiped=1)
+    need("h1: wiped", db, 0, drives_wiped=1)  # A and C have every file: none is short
     away = d["B"] + "-disk"
     os.rename(d["B"], away)
     os.rename(d["C"], d["B"])
     disk(d["B"], "h1oC")
-    expect(2, "h1: another drive there", "need", db, any_=['"C" is at that place now', "<its folder> --wiped B"],
+    expect(0, "h1: another drive there", "need", db, any_=['"C" is at that place now', "<its folder> --wiped B"],
            no_any="%s --wiped" % d["B"])
 
 # ---- h2

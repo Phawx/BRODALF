@@ -3946,15 +3946,16 @@ int main(void)
     CHECK(file_equals(at(pb), "world"));
     CHECK(lookup(cat, src, sub.node_id, "b.txt").state == BD_STATE_AVAILABLE);
 
-    /* The copy of b vanishes, then b changes: the new version goes next to
-     * where the old one was, and the old one stays recorded as missing. */
+    /* The copy of b vanishes, then b changes: the backup sees that the old
+     * one is gone, so the new version takes its place, and the old one stays
+     * recorded as missing. */
     bd_remove(at(pb));
     write_file(at("src/Photos/sub/b.txt"), "world, version two");
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
     CHECK(bs.files_copied == 1);
     CHECK(bs.files_failed == 0);
-    CHECK(!exists(at(pb)));
+    CHECK(file_equals(at(pb), "world, version two"));
     CHECK(lookup(cat, src, sub.node_id, "b.txt").state == BD_STATE_AVAILABLE);
 
     /* Restore everything: with one backup root its files go straight into

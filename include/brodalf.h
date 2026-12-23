@@ -1023,6 +1023,9 @@ typedef struct {
     /* bd_media_check only: good copies on the drive whose full path there
      * is over BD_LONG_PATH characters (bd_media_long_paths). */
     int64_t long_paths;
+    /* bd_media_check only: another disk with the drive's ID is plugged in
+     * too (bd_media_twice_now), so its copies still do not count. */
+    int twice;
 } bd_check_stats;
 
 bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media_id, bd_log_fn log, void *log_ctx);
@@ -1202,8 +1205,8 @@ typedef struct {
     int64_t bytes_meant;    /* read: what the test meant to write; more than bytes_planned (what it wrote)
                                when it was cut short */
     int same_plug;          /* read: the drive was not unplugged since the test data was written, so what it
-                               kept in its own memory may have answered; 0 also when the system does not
-                               tell (Windows) */
+                               kept in its own memory may have answered */
+    int plug_unknown;       /* read: the system does not tell whether it was unplugged since (same_plug 0) */
     int cut_short;          /* read: all that was written read back right, but the test was cut short (the
                                drive went away or was full before its time): not a pass, nothing is
                                recorded, an earlier result stays and the drive should be tested again */
@@ -1857,6 +1860,23 @@ int bd_room_for_copies(int64_t free_bytes, int64_t reserve_bytes, int64_t db_cop
  * them), 0 neither. Until bd_media_check reads every copy
  * on it, its copies do not count (bd_media_info.uncounted 3). */
 int bd_media_suspect(bd_catalog *cat, int64_t media_id, char **root, char **other_root);
+/* The folder the drive is plugged in at now, as it is used; NULL when it is
+ * not (free it). */
+char *bd_media_place(bd_catalog *cat, int64_t media_id);
+/* 1 while the drive is plugged in at two places now, with its ID on both
+ * (bd_media_suspect 1): *other_root (may be NULL; free it) is the one that
+ * is not used as the drive. A check then clears nothing. */
+int bd_media_twice_now(bd_catalog *cat, int64_t media_id, char **other_root);
+/* On the person's yes: the disk at root, which holds the ID of a drive that
+ * another disk holds too (or bd_media_suspect), is made a drive of its own
+ * called label. Its ID file is moved aside as BRODALF.media.copied (kept,
+ * never deleted) and a new one written; nothing else on it is touched. The
+ * copies on it that the other drive's records name (*copies, may be NULL)
+ * count for it once bd_media_check, or a backup to it, read them back. The
+ * other drive counts again at once when its disk is the one it was on
+ * before, else after a check. BD_ERR_INVALID when no other disk holds the
+ * ID, for an extra place, and for a drive that hides names. */
+bd_status bd_media_split(bd_catalog *cat, const char *root, const char *label, int64_t *new_id, int64_t *copies);
 
 /* Looks at the folder each drive that is not plugged in was last seen at,
  * after the plugged-in ones were connected: a disk there with nothing of
@@ -2488,6 +2508,10 @@ typedef struct {
      * partition of one disk, plugged in together or not (critique 0.25.0,
      * 4). "" when the disk has no partition table or it cannot be read. */
     char disk_id[96];
+    /* The drive is in a virtual disk file (Windows: a VHD or VHDX; Linux: a
+     * file mounted through a loop device): the disk named is the one that
+     * holds the file. Not kept. */
+    int virtual_file;
 } bd_drive_hw;
 
 typedef struct {
@@ -2539,6 +2563,9 @@ typedef struct {
      * in, a root's disk at the last scan that found the root (kept in the
      * catalog, so a later run knows it without scanning). */
     int uncounted;
+    /* Why uncounted 3 (bd_media_suspect): 1 on two disks at once, 2 on
+     * another disk than before, 3 an older copy of itself; 0 no such. */
+    int suspect;
     /* Another drive on the same physical disk (two partitions of one disk):
      * its label, "" if none, and its id, 0 if none; the one set up first
      * when there are more. Copies on both count as one. A drive whose

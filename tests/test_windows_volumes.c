@@ -26,10 +26,13 @@
  * group's data, once for the names written through. A file of 4 GiB
  * planned out of a FAT32 drive, never written, but not out of an exFAT
  * one. A path near 260 characters whose copy on the drive and restore are
- * longer. A backup root on the share found, then missing when the share
+ * longer. Which disk each is on: the one that holds the virtual disk files
+ * and the shared folder. The mark of a volume that needs a check. A backup
+ * root on the share found, then missing when the share
  * is removed (nothing marked deleted), and found again. */
 #include "brodalf.h"
 #include "internal.h"
+#include "platform.h"
 #include "test_tree.h"
 
 #include <stdio.h>
@@ -672,6 +675,76 @@ static void test_share(const char *share, const char *share_dir)
     free(root);
 }
 
+/* The physical disk of a reading: disk_now up to the volume. */
+static int one_disk(const bd_drive_hw *a, const bd_drive_hw *b)
+{
+    size_t n = strcspn(a->disk_now, "@");
+    return n && n == strcspn(b->disk_now, "@") && strncmp(a->disk_now, b->disk_now, n) == 0;
+}
+
+static int run_quiet(const char *cmd)
+{
+    char line[600];
+    snprintf(line, sizeof(line), "%s >nul 2>&1", cmd);
+    return system(line);
+}
+
+/* A drive is on the disk what stands for it is on: a virtual disk file, a
+ * share of this PC (by its name and by an address), a subst letter. dir is a
+ * folder on that disk, where the virtual disk files are too. */
+static void test_which_disk(const char *volume, const char *share, const char *dir)
+{
+    begin("which-disk");
+    bd_drive_hw here, there;
+    CHECK(bd_drive_hw_identity(dir, &here) == 0 && here.disk_now[0] && !here.virtual_file);
+    CHECK(bd_drive_hw_identity(volume, &there) == 0);
+    printf("  %s: %s, %s; %s: %s, %s\n", dir, here.disk_now, here.volume_serial, volume, there.disk_now, there.volume_serial);
+    CHECK(there.virtual_file && one_disk(&here, &there) && strcmp(here.serial, there.serial) == 0);
+    CHECK(strcmp(here.volume_serial, there.volume_serial) != 0);
+    char addr[300];
+    const char *name = strrchr(share, '\\');
+    snprintf(addr, sizeof(addr), "\\\\127.0.0.1%s", name ? name : "");
+    const char *ways[2] = {share, addr};
+    for (int i = 0; i < 2; i++) {
+        CHECK(bd_drive_hw_identity(ways[i], &there) == 0);
+        printf("  %s: %s, %s\n", ways[i], there.disk_now, there.volume_serial);
+        CHECK(one_disk(&here, &there) && strcmp(here.volume_serial, there.volume_serial) == 0);
+    }
+    wchar_t folder[1100];
+    int n = MultiByteToWideChar(CP_UTF8, 0, top, -1, folder, 1100);
+    for (int i = 0; i < n; i++) if (folder[i] == L'/') folder[i] = L'\\';
+    if (DefineDosDeviceW(0, L"B:", folder)) {
+        char fs[32] = "", fs2[32] = "";
+        CHECK(bd_drive_hw_identity(top, &here) == 0 && bd_drive_hw_identity("B:\\", &there) == 0);
+        CHECK(one_disk(&here, &there) && strcmp(here.volume_serial, there.volume_serial) == 0);
+        CHECK(bd_fs_name("B:\\", fs, sizeof(fs)) == 0 && bd_fs_name(top, fs2, sizeof(fs2)) == 0 && strcmp(fs, fs2) == 0);
+        CHECK(bd_volume_needs_check("B:\\") == bd_volume_needs_check(top));
+        DefineDosDeviceW(DDD_REMOVE_DEFINITION, L"B:", folder);
+    } else {
+        not_tried("a subst drive letter", "B: could not be made");
+    }
+    char a[160], b[160];
+    CHECK(bd_drive_plugged_key(volume, a, sizeof(a)) == 0 && bd_drive_plugged_key(volume, b, sizeof(b)) == 0 && strcmp(a, b) == 0);
+}
+
+/* The mark Windows keeps on a volume that needs a check is read, and goes
+ * with the check. root: "F:\" (administrator). */
+static void test_dirty(const char *root)
+{
+    char cmd[200];
+    begin("dirty");
+    CHECK(bd_volume_needs_check(root) == 0);
+    snprintf(cmd, sizeof(cmd), "fsutil dirty set %.2s", root);
+    if (run_quiet(cmd) != 0) {
+        not_tried("a volume that needs a check", "fsutil could not mark it");
+        return;
+    }
+    CHECK(bd_volume_needs_check(root) == 1);
+    snprintf(cmd, sizeof(cmd), "chkdsk %.2s /f /x", root);
+    run_quiet(cmd);
+    CHECK(bd_volume_needs_check(root) == 0);
+}
+
 int main(void)
 {
     char tmp[512], id[37];
@@ -698,6 +771,10 @@ int main(void)
     } else {
         not_tried("4 GiB files and long paths", "they need both volumes");
     }
+    if (fat && share && *share && share_dir && *share_dir) test_which_disk(fat, share, share_dir);
+    else not_tried("which disk a drive is on", "it needs a volume and the share");
+    if (fat) test_dirty(fat);
+    if (exfat) test_dirty(exfat);
     if (share && *share && share_dir && *share_dir) test_share(share, share_dir);
     else not_tried("a backup root on a share", "BRODALF_TEST_SHARE and BRODALF_TEST_SHARE_DIR are not both set");
     free(fat);

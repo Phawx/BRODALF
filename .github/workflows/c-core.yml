@@ -329,6 +329,7 @@ jobs:
         env:
           MODE: ${{ steps.mode.outputs.mode }}
           FS: ${{ matrix.fs }}
+          BRODALF_TEST_IMAGE_AS_DISK: "1" # the drive is a virtual disk file on this PC's disk
         run: |
           set +e
           if [ "$MODE" = deep ]; then how="--points 100 --seeds 2"; else how="--points 4 --barriers 6 --seeds 1"; fi

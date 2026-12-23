@@ -50,6 +50,7 @@ $ sets --json
   "bytes_total": 899,
   "roots_not_scanned": 0,
   "roots_held": 0,
+  "roots_stopped": 0,
   "files_not_read_yet": 0,
   "files_could_not_read": 0,
   "files_cloud_only": 0,
@@ -68,6 +69,7 @@ $ sets --json
   "bytes_total": 899,
   "roots_not_scanned": 0,
   "roots_held": 0,
+  "roots_stopped": 0,
   "files_not_read_yet": 0,
   "files_could_not_read": 0,
   "files_cloud_only": 0,
@@ -93,6 +95,7 @@ $ need --json
 {
  "mass_change": false,
  "roots_held": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -113,6 +116,7 @@ $ need --json
  "drives_wiped_set_up_new": 0,
  "drives_maybe_wiped": 0,
  "drives_maybe_one_disk": 0,
+ "drives_without_id_file": 0,
  "drives_held": [],
  "drives_copy_behind": []
 }
@@ -149,6 +153,7 @@ $ at-risk --json
  "old_versions_short": 0,
  "roots_not_scanned": 0,
  "roots_held": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -261,6 +266,7 @@ $ at-risk --all --json
  "old_versions_short": 0,
  "roots_not_scanned": 0,
  "roots_held": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -436,6 +442,7 @@ $ pending --json
  ],
  "total": 6,
  "files_unread": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -541,6 +548,7 @@ $ pending --all --json
  ],
  "total": 6,
  "files_unread": 0,
+ "roots_stopped": 0,
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
@@ -820,6 +828,7 @@ $ tree --json
   "path": "<W>/Docs",
   "files": 6,
   "files_available": 0,
+  "files_older_only": 0,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -829,6 +838,7 @@ $ tree --json
     "state": "no copy",
     "files": 4,
     "files_available": 0,
+    "files_older_only": 0,
     "children": [
      {
       "name": "old",
@@ -836,6 +846,7 @@ $ tree --json
       "state": "no copy",
       "files": 2,
       "files_available": 0,
+      "files_older_only": 0,
       "children": [
        {
         "name": "2019.md",

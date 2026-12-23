@@ -13341,7 +13341,7 @@ msgstr ""
 
 #, c-format
 msgid ""
-"It started %ls and did not finish: a power cut, a crash or BRODALF being shut down cut it short. What it finished and saved before then is kept."
+"It started %ls and did not finish: a power cut, a crash, the disk with the database going away or BRODALF being shut down cut it short. What it finished and saved before then is kept."
 msgstr ""
 
 msgid ""

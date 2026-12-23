@@ -736,7 +736,7 @@ static void test_use(int enc)
     bd_dbheader nh;
     header_for(&nh, !enc);
     CHECK(recrypt_at(p, enc ? g_key : NULL, &nh, enc ? NULL : g_key, &rep) == 0, "%s", rep.text);
-    CHECK(bd_dbh_read(p, &seen) == 0 && !(seen.flags & BD_DBH_ENCRYPTED) == enc && seen.number == 2, "flags %u", seen.flags);
+    CHECK(bd_dbh_read(p, &seen) == 0 && ((seen.flags & BD_DBH_ENCRYPTED) == 0) == enc && seen.number == 2, "flags %u", seen.flags);
     CHECK(state_of(p, !enc, 0, &rep, 1) == g_commits - 1, "%s", rep.text);
 }
 

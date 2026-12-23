@@ -9309,6 +9309,7 @@ static job *new_job(job_kind kind);
 static void database_back(void)
 {
     log_append(T(L"The disk with the database is back, and BRODALF goes on with it."));
+    bd_catalog_job_cut_seen(g_cat); /* said as it was cut, with its cause: not at the next start as a power cut */
     g_ui_depth++; /* queued, not started here */
     enqueue(new_job(JOB_DRIVES));
     g_ui_depth--;
@@ -16811,6 +16812,7 @@ static int disk_holds_files(const char *path)
 }
 
 static int volume_holds_root(const char *root8);
+static int volume_holds_database(const char *root8);
 
 /* Setting up the whole drive at root, named label: test it first? 1 test
  * it, 0 back up without, -1 cancel. Not asked for a network drive. */
@@ -18312,6 +18314,12 @@ static void offer_new_disk(const wchar_t *root)
      * backup drive: copies there would not count (critique 0.23.0, U190;
      * owner's answer 57 offers each new removable disk but this one). */
     if (root8 && !has_db_folder(root8) && volume_holds_root(root8)) {
+        free(root8);
+        return;
+    }
+    /* Nor the disk this database is on, plugged back in: the question would
+     * hold up the job that goes on then. Add a drive still takes it. */
+    if (root8 && !has_db_folder(root8) && volume_holds_database(root8)) {
         free(root8);
         return;
     }
@@ -21873,6 +21881,15 @@ static int volume_holds_root(const char *root8)
     if (!f.serial) return 0;
     bd_list_source_rows(g_cat, same_volume_cb, &f);
     return f.name[0] != 0;
+}
+
+static int volume_holds_database(const char *root8)
+{
+    char *at = narrow(g_cat_path);
+    DWORD serial = volume_serial_of(root8);
+    int same = at && serial && volume_serial_of(at) == serial;
+    free(at);
+    return same;
 }
 
 /* Before a new drive is set up (UX review 5): one on the same volume as
@@ -33050,7 +33067,7 @@ static void cut_words(wchar_t *title, size_t tcap, wchar_t *text, size_t xcap, i
         swprintf(title, tcap, L"%ls", T(L"A job was cut short"));
         break;
     }
-    swprintf(text, xcap, T(L"It started %ls and did not finish: a power cut, a crash or BRODALF being shut down cut it short. What it "
+    swprintf(text, xcap, T(L"It started %ls and did not finish: a power cut, a crash, the disk with the database going away or BRODALF being shut down cut it short. What it "
                            L"finished and saved before then is kept."),
              when);
     size_t k = wcslen(text);

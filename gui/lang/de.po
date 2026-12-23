@@ -15504,9 +15504,9 @@ msgstr "Ein Vorgang wurde unterbrochen"
 
 #, c-format
 msgid ""
-"It started %ls and did not finish: a power cut, a crash or BRODALF being shut down cut it short. What it finished and saved before then is kept."
+"It started %ls and did not finish: a power cut, a crash, the disk with the database going away or BRODALF being shut down cut it short. What it finished and saved before then is kept."
 msgstr ""
-"Begonnen %ls und nicht beendet: unterbrochen durch einen Stromausfall, einen Absturz oder das Beenden von BRODALF. Was bis dahin abgeschlossen und gespeichert war, bleibt erhalten."
+"Begonnen %ls und nicht beendet: unterbrochen durch einen Stromausfall, einen Absturz, das Verschwinden des Datenträgers mit der Datenbank oder das Beenden von BRODALF. Was bis dahin abgeschlossen und gespeichert war, bleibt erhalten."
 
 msgid ""
 " Some drives lose what was written to them last when the power goes, so read back the copies on them that were not read back yet."

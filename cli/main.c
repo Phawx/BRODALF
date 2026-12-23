@@ -4500,7 +4500,7 @@ static void tell_cut_job(bd_catalog *cat, const bd_job_cut *cut, int nth)
     if (nth > 0)
         snprintf(line, sizeof(line), "brodalf: %s, started %s, was cut short too.", what, when);
     else
-        snprintf(line, sizeof(line), "brodalf: %s, started %s, was cut short, by a power cut, a crash or BRODALF being ended.%s",
+        snprintf(line, sizeof(line), "brodalf: %s, started %s, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.%s",
                  what, when, others);
     say_line(line);
     const char *name = jc.media_label[0] ? jc.media_label : "<drive>";
@@ -15499,6 +15499,7 @@ static int wait_for_database(bd_catalog *cat)
                 fprintf(stderr, "brodalf: the disk with the database fails again and again: look after that disk first\n");
                 return 0;
             }
+            bd_catalog_job_cut_seen(cat); /* the job goes on: not told as cut short by a power cut */
             fprintf(msg_out(), "the database is open again: %s goes on\n", g_job);
             bd_applog("the database is open again: %s goes on", g_job);
             return 1;

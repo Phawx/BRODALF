@@ -15458,9 +15458,9 @@ msgstr "Se interrumpió una tarea"
 
 #, c-format
 msgid ""
-"It started %ls and did not finish: a power cut, a crash or BRODALF being shut down cut it short. What it finished and saved before then is kept."
+"It started %ls and did not finish: a power cut, a crash, the disk with the database going away or BRODALF being shut down cut it short. What it finished and saved before then is kept."
 msgstr ""
-"Empezó %ls y no terminó: se interrumpió por un corte de luz, un fallo o el cierre de BRODALF. Se conserva lo que terminó y guardó hasta entonces."
+"Empezó %ls y no terminó: se interrumpió por un corte de luz, un fallo, la desaparición del disco con la base de datos o el cierre de BRODALF. Se conserva lo que terminó y guardó hasta entonces."
 
 msgid ""
 " Some drives lose what was written to them last when the power goes, so read back the copies on them that were not read back yet."

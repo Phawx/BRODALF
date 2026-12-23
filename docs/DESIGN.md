@@ -1349,8 +1349,9 @@ the database to a drive; not a scan, which is simply run again), a row in
 the table `jobs_open` names it (`src/jobcut.c`): kind, drive, when it
 started, and for a restore the folder it writes to. The row is on the disk
 before the job does anything and goes when the job ends, however it ended,
-so only a power cut, a crash or the program being ended leaves one. In an
-encrypted database it is encrypted with the rest.
+so only a power cut, a crash, the program being ended or the disk with the
+database going away leaves one; a job that goes on when that disk is back
+clears it. In an encrypted database it is encrypted with the rest.
 
 A row found as the database is opened is marked as cut. The first one is
 `bd_catalog_job_cut` (with how many there are), the others

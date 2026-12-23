@@ -87,6 +87,7 @@ for enc in (0, 1):
             if rc == 4 and 'cannot open database' in o:
                 continue # it went as the database was being opened: nothing was begun
             check(rc in ok, '%s: exit %d' % (name, rc), o)
+            check('was cut short, by' not in o, name + ': the job that went on is told as cut short by a power cut', o)
             check('goes on' in o and 'went away' in o or 'is not there' in o, name + ': not said', o)
     steps = 0
     job('scan', 'scan', db, tries=(2, 5))

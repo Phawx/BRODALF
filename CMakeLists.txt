@@ -86,14 +86,17 @@ add_library(brodalf_core STATIC
     src/catalog.c
     src/compress.c
     src/crypto.c
+    src/dbheader.c
     src/drive_hw.c
     src/drivetest.c
+    src/fastseal.c
     src/jobcut.c
     src/store_local.c
     src/marks.c
     src/media.c
     src/names.c
     src/newest.c
+    src/pagefile.c
     src/then.c
     src/platform_posix.c
     src/platform_win32.c
@@ -108,6 +111,11 @@ add_library(brodalf_core STATIC
     src/util.c
     src/walbuf.c)
 target_include_directories(brodalf_core PUBLIC include PRIVATE src)
+if(BRODALF_ARCH MATCHES "^(x86_64|amd64|x64)$" AND NOT BRODALF_BLAKE3_WIDE)
+    set_source_files_properties(src/fastseal.c PROPERTIES COMPILE_DEFINITIONS BD_NO_FASTSEAL)
+elseif(BRODALF_AVX_FLAGS)
+    set_source_files_properties(src/fastseal.c PROPERTIES COMPILE_OPTIONS "${BRODALF_AVX_FLAGS}")
+endif()
 target_link_libraries(brodalf_core PUBLIC brodalf_sqlite brodalf_blake3 brodalf_zstd brodalf_monocypher)
 target_compile_definitions(brodalf_core PRIVATE
     BRODALF_VERSION="${PROJECT_VERSION}"
@@ -147,6 +155,11 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(test_misc PRIVATE brodalf_core)
     target_include_directories(test_misc PRIVATE src)
     add_test(NAME misc COMMAND test_misc)
+    # The database used in place: damage, refused writes, a cut at every write.
+    add_executable(test_pagefile tests/test_pagefile.c)
+    target_link_libraries(test_pagefile PRIVATE brodalf_core)
+    target_include_directories(test_pagefile PRIVATE src)
+    add_test(NAME pagefile COMMAND test_pagefile)
     add_executable(test_memory tests/test_memory.c)
     target_link_libraries(test_memory PRIVATE brodalf_core)
     target_include_directories(test_memory PRIVATE src)

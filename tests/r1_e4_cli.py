@@ -215,7 +215,7 @@ def damaged_old_copy():
         expect(0, ["scan", db])
         expect(0, ["backup", db, b + "/Amber"])
     folder = b + "/Amber/BRODALF/" + next(d for d in os.listdir(b + "/Amber/BRODALF") if len(d) == 36)
-    copies = sorted(f for f in os.listdir(folder) if re.match(r"catalog-r\d+\.brodalf$", f))
+    copies = sorted(f for f in os.listdir(folder) if re.match(r"catalog-r\d+-[0-9a-f]{8}\.brodalf$", f))
 
     def damage(name):
         p = folder + "/" + name

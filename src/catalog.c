@@ -664,10 +664,6 @@ static int64_t scalar(bd_catalog *cat, const char *sql)
     return v;
 }
 
-int bd_meta_get(bd_catalog *cat, const char *key, char *out, size_t cap) { return meta_get(cat, key, out, cap); }
-int bd_meta_set(bd_catalog *cat, const char *key, const char *value) { return meta_set(cat, key, value); }
-
-
 /* What the page layer said of the file at name, as an error of the catalog. */
 static bd_status fail_pf(bd_catalog *cat, int rc, const bd_pf_report *rep, const char *name)
 {
@@ -1354,6 +1350,15 @@ bd_status bd_catalog_reopen(bd_catalog *cat)
     }
     if (s == BD_OK) bd_media_note_cut_copies(cat);
     return s;
+}
+
+bd_status bd_catalog_keep_in_memory(bd_catalog *cat)
+{
+    if (!cat || !cat->pf) return BD_ERR_INVALID;
+    if (cat->reading) return BD_OK;
+    close_db(cat); /* what cannot be folded into the file stays in the log, and is read from there */
+    cat->reading = 1;
+    return open_pf(cat);
 }
 
 void bd_catalog_close(bd_catalog *cat)

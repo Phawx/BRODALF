@@ -1,6 +1,7 @@
 /* Encryption: passphrase, encrypted drives, encrypted catalog file. */
 #include "brodalf.h"
 #include "internal.h"
+#include "db_names.h"
 #include "test_tree.h"
 #include "sqlite3.h"
 
@@ -213,8 +214,8 @@ static void test_recovery_key(void)
     /* On a new PC: the catalog backup on the drive opens with the recovery key. */
     char backup[1400];
     REQUIRE_OK(bd_catalog_open_with(at("rk/k.brodalf"), "second passphrase", &cat), NULL);
-    snprintf(backup, sizeof(backup), "rk/vault/BRODALF/%s/catalog-r%08lld.brodalf", bd_catalog_uuid(cat),
-             (long long)bd_catalog_revision(cat));
+    snprintf(backup, sizeof(backup), "rk/vault/BRODALF/%s/catalog-r%08lld-%s.brodalf", bd_catalog_uuid(cat),
+             (long long)bd_catalog_revision(cat), db_tag(cat));
     bd_catalog_close(cat);
     REQUIRE_OK(bd_catalog_recover(at(backup), at("rk/new.brodalf")), NULL);
     REQUIRE_OK(bd_catalog_open_with_recovery(at("rk/new.brodalf"), key, &cat), NULL);
@@ -288,8 +289,8 @@ static void test_kept_recovery_key(void)
     REQUIRE_OK(bd_catalog_save(cat), cat);
     REQUIRE_OK(bd_catalog_copy_to_media(cat, vault), cat);
     char backup[1400];
-    snprintf(backup, sizeof(backup), "kk/vault/BRODALF/%s/catalog-r%08lld.brodalf", bd_catalog_uuid(cat),
-             (long long)bd_catalog_revision(cat));
+    snprintf(backup, sizeof(backup), "kk/vault/BRODALF/%s/catalog-r%08lld-%s.brodalf", bd_catalog_uuid(cat),
+             (long long)bd_catalog_revision(cat), db_tag(cat));
     bd_catalog_close(cat);
     CHECK(!contains(at("kk/k.brodalf"), key2));
     REQUIRE_OK(bd_catalog_open_with(at("kk/k.brodalf"), PASS2, &cat), NULL);
@@ -373,95 +374,68 @@ static int media_hidden_cb(void *ctx, const bd_media_info *m)
     return 0;
 }
 
-/* The settings a change of keys touches, as one string, to compare. */
-static void key_settings(bd_catalog *cat, char *out, size_t cap)
+/* Each change of keys is in the file when the call returns, with no save after
+ * it: opened as it is on the disk at that moment, the new ones open it and
+ * the earlier ones do not. */
+static int copy_whole(const char *from, const char *to)
 {
-    static const char *const keys[] = {"key_block", "recovery_block", "passphrase_rev", "recovery_key_rev", "encrypt_catalog",
-                                       "recovery_key_kept"};
-    size_t n = 0;
-    out[0] = '\0';
-    for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
-        char v[1024];
-        int there = bd_setting_get(cat, keys[i], v, sizeof(v));
-        n += (size_t)snprintf(out + n, n < cap ? cap - n : 0, "%s=%s;", keys[i], there ? v : "(none)");
-    }
+    FILE *in = bd_fopen(from, "rb"), *out = in ? bd_fopen(to, "wb") : NULL;
+    char buf[65536];
+    size_t n;
+    int rc = out ? 0 : -1;
+    while (rc == 0 && (n = fread(buf, 1, sizeof(buf), in)) > 0) if (fwrite(buf, 1, n, out) != n) rc = -1;
+    if (in) fclose(in);
+    if (out && fclose(out) != 0) rc = -1;
+    return rc;
 }
 
-/* A change of keys whose save failed is taken back whole: the catalog has
- * the keys the file still has, and saved so, it opens as before. */
-static void test_keys_snapshot(void)
+static void key_state(const char *from, const char *name, const char *pass, const char *not_pass, const char *key, const char *not_key)
 {
-    char before[4096], now[4096];
+    char *to = bd_sprintf("%s/%s", at("ks"), name), *wal = bd_sprintf("%s-wal", from), *to_wal = bd_sprintf("%s-wal", to);
+    CHECK(copy_whole(from, to) == 0);
+    bd_stat_t st;
+    if (bd_stat(wal, &st) == 0) CHECK(copy_whole(wal, to_wal) == 0);
+    bd_catalog *c = NULL;
+    CHECK(bd_catalog_file_needs_passphrase(to));
+    CHECK(bd_catalog_open_with(to, not_pass, &c) == BD_ERR_PASSPHRASE);
+    CHECK(bd_catalog_open_with_recovery(to, not_key, &c) == BD_ERR_PASSPHRASE);
+    REQUIRE_OK(bd_catalog_open_with_recovery(to, key, &c), NULL);
+    bd_catalog_close(c);
+    REQUIRE_OK(bd_catalog_open_with(to, pass, &c), NULL);
+    bd_catalog_close(c);
+    free(to);
+    free(wal);
+    free(to_wal);
+}
+
+static void test_keys_at_once(void)
+{
     bd_catalog *cat;
-    bd_catalog_keys_free(NULL);
-    bd_mkdirs(at("ks"));
-
-    /* No passphrase yet: a first passphrase, a recovery key and an
-     * encrypted file, all taken back. */
-    REQUIRE_OK(bd_catalog_create(at("ks/k.brodalf"), &cat), NULL);
-    REQUIRE_OK(bd_catalog_save(cat), cat);
-    key_settings(cat, before, sizeof(before));
-    bd_keys_snapshot *snap = bd_catalog_keys_snapshot(cat);
-    CHECK(snap != NULL);
-    REQUIRE_OK(bd_catalog_set_passphrase(cat, PASS), cat);
-    char key[BD_RECOVERY_KEY_SIZE];
-    REQUIRE_OK(bd_catalog_make_recovery_key(cat, key), cat);
-    REQUIRE_OK(bd_catalog_set_file_encrypted(cat, 1), cat);
-    key_settings(cat, now, sizeof(now));
-    CHECK(strcmp(before, now) != 0);
-    REQUIRE_OK(bd_catalog_keys_restore(cat, snap), cat);
-    bd_catalog_keys_free(snap);
-    key_settings(cat, now, sizeof(now));
-    CHECK(strcmp(before, now) == 0);
-    CHECK(!bd_catalog_has_passphrase(cat) && !bd_catalog_is_unlocked(cat) && !bd_catalog_has_recovery_key(cat));
-    CHECK(!bd_catalog_file_encrypted(cat));
-    REQUIRE_OK(bd_catalog_save(cat), cat);
-    bd_catalog_close(cat);
-    CHECK(!bd_catalog_file_needs_passphrase(at("ks/k.brodalf")));
-    REQUIRE_OK(bd_catalog_open(at("ks/k.brodalf"), &cat), NULL);
-    CHECK(!bd_catalog_has_passphrase(cat));
-
-    /* A passphrase, a recovery key and an encrypted file: a new
-     * passphrase, a new recovery sheet and the file no longer encrypted,
-     * all taken back. */
     char key1[BD_RECOVERY_KEY_SIZE], key2[BD_RECOVERY_KEY_SIZE];
+    bd_mkdirs(at("ks"));
+    char path[2048];
+    snprintf(path, sizeof(path), "%s", at("ks/k.brodalf"));
+    REQUIRE_OK(bd_catalog_create(path, &cat), NULL);
     REQUIRE_OK(bd_catalog_set_passphrase(cat, PASS), cat);
     REQUIRE_OK(bd_catalog_make_recovery_key(cat, key1), cat);
+    /* Made and not said to be shown: a run cut off now says so later. */
+    CHECK(bd_catalog_recovery_key_unshown(cat));
+    bd_catalog_set_recovery_key_shown(cat);
+    CHECK(!bd_catalog_recovery_key_unshown(cat));
+    CHECK(!bd_catalog_file_needs_passphrase(path));
     REQUIRE_OK(bd_catalog_set_file_encrypted(cat, 1), cat);
-    REQUIRE_OK(bd_catalog_save(cat), cat);
-    key_settings(cat, before, sizeof(before));
-    snap = bd_catalog_keys_snapshot(cat);
-    CHECK(snap != NULL);
+    key_state(path, "a.brodalf", PASS, PASS2, key1, "AAAAA-AAAAA-AAAAA-AAAAA-AAAAA-AAAAA");
     REQUIRE_OK(bd_catalog_set_passphrase(cat, PASS2), cat);
+    key_state(path, "b.brodalf", PASS2, PASS, key1, "AAAAA-AAAAA-AAAAA-AAAAA-AAAAA-AAAAA");
     REQUIRE_OK(bd_catalog_new_recovery_sheet(cat, at("ks/sheet.html"), key2), cat);
+    key_state(path, "c.brodalf", PASS2, PASS, key2, key1);
     REQUIRE_OK(bd_catalog_set_file_encrypted(cat, 0), cat);
-    REQUIRE_OK(bd_catalog_keys_restore(cat, snap), cat);
-    key_settings(cat, now, sizeof(now));
-    CHECK(strcmp(before, now) == 0);
-    CHECK(bd_catalog_has_passphrase(cat) && bd_catalog_is_unlocked(cat) && bd_catalog_file_encrypted(cat));
-    /* Restored twice is the same. */
-    REQUIRE_OK(bd_catalog_keys_restore(cat, snap), cat);
-    key_settings(cat, now, sizeof(now));
-    CHECK(strcmp(before, now) == 0);
-    bd_catalog_keys_free(snap);
-    REQUIRE_OK(bd_catalog_save(cat), cat);
+    CHECK(!bd_catalog_file_needs_passphrase(path));
     bd_catalog_close(cat);
-    CHECK(bd_catalog_file_needs_passphrase(at("ks/k.brodalf")));
-    CHECK(bd_catalog_open_with(at("ks/k.brodalf"), PASS2, &cat) == BD_ERR_PASSPHRASE);
-    CHECK(bd_catalog_open_with_recovery(at("ks/k.brodalf"), key2, &cat) == BD_ERR_PASSPHRASE);
-    REQUIRE_OK(bd_catalog_open_with_recovery(at("ks/k.brodalf"), key1, &cat), NULL);
-    bd_catalog_close(cat);
-    REQUIRE_OK(bd_catalog_open_with(at("ks/k.brodalf"), PASS, &cat), NULL);
-
-    /* Locked when the snapshot was taken: locked again, the key wiped. */
-    bd_catalog_lock_key(cat);
-    snap = bd_catalog_keys_snapshot(cat);
-    CHECK(snap != NULL);
-    REQUIRE_OK(bd_catalog_unlock(cat, PASS), cat);
-    CHECK(bd_catalog_is_unlocked(cat));
-    REQUIRE_OK(bd_catalog_keys_restore(cat, snap), cat);
-    CHECK(!bd_catalog_is_unlocked(cat));
-    bd_catalog_keys_free(snap);
+    REQUIRE_OK(bd_catalog_open(path, &cat), NULL);
+    CHECK(bd_catalog_has_passphrase(cat) && bd_catalog_has_recovery_key(cat) && !bd_catalog_is_unlocked(cat));
+    CHECK(bd_catalog_unlock(cat, PASS) == BD_ERR_PASSPHRASE);
+    REQUIRE_OK(bd_catalog_unlock(cat, PASS2), cat);
     bd_catalog_close(cat);
 }
 
@@ -620,7 +594,7 @@ int main(void)
     /* The catalog backup on an encrypted drive is encrypted. */
     REQUIRE_OK(bd_catalog_copy_to_media(cat, vault), cat);
     char p_catbak[1400];
-    snprintf(p_catbak, sizeof(p_catbak), "%s/catalog-r%08lld.brodalf", vdir, (long long)bd_catalog_revision(cat));
+    snprintf(p_catbak, sizeof(p_catbak), "%s/catalog-r%08lld-%s.brodalf", vdir, (long long)bd_catalog_revision(cat), db_tag(cat));
     CHECK(bd_catalog_file_needs_passphrase(at(p_catbak)));
     CHECK(!bd_catalog_file_needs_passphrase(at("c.brodalf")));
 
@@ -706,7 +680,7 @@ int main(void)
     bd_catalog_close(cat);
     test_recovery_key();
     test_kept_recovery_key();
-    test_keys_snapshot();
+    test_keys_at_once();
     test_hidden_names();
 
     /* No random numbers for a new key: nothing is made or stored. */

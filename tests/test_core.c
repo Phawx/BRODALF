@@ -2,6 +2,7 @@
  * keep the old version, detect a missing copy, restore. */
 #include "brodalf.h"
 #include "internal.h"
+#include "db_names.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -1494,39 +1495,9 @@ static void test_rescan_quiet(void)
     bd_catalog_close(cat);
 }
 
-/* The working copy's log is written in large pieces (walbuf.c): what a
- * commit wrote is on disk when it returns, for anyone reading the file. */
-static int64_t other_count(const char *path, const char *sql)
-{
-    sqlite3 *db;
-    int64_t n = -1;
-    if (sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK) {
-        sqlite3_stmt *q;
-        if (sqlite3_prepare_v2(db, sql, -1, &q, NULL) == SQLITE_OK) {
-            if (sqlite3_step(q) == SQLITE_ROW) n = sqlite3_column_int64(q, 0);
-            sqlite3_finalize(q);
-        }
-    }
-    sqlite3_close(db);
-    return n;
-}
-
-static int other_ok(const char *path)
-{
-    sqlite3 *db;
-    int ok = 0;
-    if (sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK) {
-        sqlite3_stmt *q;
-        if (sqlite3_prepare_v2(db, "PRAGMA integrity_check", -1, &q, NULL) == SQLITE_OK) {
-            ok = sqlite3_step(q) == SQLITE_ROW && !strcmp((const char *)sqlite3_column_text(q, 0), "ok");
-            sqlite3_finalize(q);
-        }
-    }
-    sqlite3_close(db);
-    return ok;
-}
-
-static void test_walbuf(void)
+/* A change of several MB in one transaction, many small ones, and the log
+ * folded into the file between them. */
+static void test_big_changes(void)
 {
     char name[96], text[128];
     for (int i = 0; i < 3000; i++) {
@@ -1536,21 +1507,14 @@ static void test_walbuf(void)
     }
     bd_catalog *cat;
     REQUIRE_OK(bd_catalog_create(at("wb/c.brodalf"), &cat), NULL);
-    char vfs[64] = "";
-    char *vn = NULL;
-    if (sqlite3_file_control(cat->db, "main", SQLITE_FCNTL_VFSNAME, &vn) == SQLITE_OK && vn) {
-        snprintf(vfs, sizeof(vfs), "%s", vn);
-        sqlite3_free(vn);
-    }
-    CHECK(strncmp(vfs, "brodalf-walbuf/", 15) == 0);
     int64_t src;
     REQUIRE_OK(bd_source_add(cat, at("wb/Src"), &src), cat);
     bd_scan_stats ss;
     /* One transaction of several MB: past the buffer many times over. */
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
-    CHECK(other_count(cat->work_path, "SELECT COUNT(*) FROM nodes WHERE is_dir=0") == 3000);
-    CHECK(other_count(cat->work_path, "SELECT COUNT(*) FROM versions") == 3000);
-    CHECK(other_ok(cat->work_path));
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE is_dir=0") == 3000);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM versions") == 3000);
+    CHECK(bd_catalog_check_sound(cat) == BD_OK);
     /* Small transactions, one after another. */
     for (int i = 0; i < 20; i++) {
         snprintf(name, sizeof(name), "wb/Src/d%02d/a file with a long name to fill pages %04d.txt", i, i);
@@ -1558,9 +1522,9 @@ static void test_walbuf(void)
         write_file(at(name), text);
         REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
         CHECK(ss.files_changed == 1);
-        CHECK(other_count(cat->work_path, "SELECT COUNT(*) FROM versions") == 3001 + i);
+        CHECK(count_rows(cat, "SELECT COUNT(*) FROM versions") == 3001 + i);
     }
-    CHECK(other_ok(cat->work_path));
+    CHECK(bd_catalog_check_sound(cat) == BD_OK);
     /* Copied into the database, then written again from the start of the log. */
     CHECK(sqlite3_wal_checkpoint_v2(cat->db, NULL, SQLITE_CHECKPOINT_TRUNCATE, NULL, NULL) == SQLITE_OK);
     for (int i = 0; i < 3000; i += 7) {
@@ -1568,8 +1532,8 @@ static void test_walbuf(void)
         CHECK(bd_remove(at(name)) == 0);
     }
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
-    CHECK(other_count(cat->work_path, "SELECT COUNT(*) FROM nodes WHERE is_dir=0 AND deleted=1") == 429);
-    CHECK(other_ok(cat->work_path));
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE is_dir=0 AND deleted=1") == 429);
+    CHECK(bd_catalog_check_sound(cat) == BD_OK);
     REQUIRE_OK(bd_catalog_save(cat), cat);
     bd_catalog_close(cat);
     REQUIRE_OK(bd_catalog_open(at("wb/c.brodalf"), &cat), NULL);
@@ -2067,7 +2031,7 @@ static void test_recover_and_relocate(void)
     REQUIRE_OK(bd_catalog_copy_to_media(cat, d1), cat);
     char uuid[64], backup[1200];
     snprintf(uuid, sizeof(uuid), "%s", bd_catalog_uuid(cat));
-    snprintf(backup, sizeof(backup), "r/d1/BRODALF/%s/catalog-r%08lld.brodalf", uuid, (long long)bd_catalog_revision(cat));
+    snprintf(backup, sizeof(backup), "r/d1/BRODALF/%s/catalog-r%08lld-%s.brodalf", uuid, (long long)bd_catalog_revision(cat), db_tag(cat));
     bd_catalog_close(cat);
 
     /* Copy it back as a new catalog; never over an existing file, never from something else. */
@@ -4120,7 +4084,7 @@ int main(void)
     REQUIRE_OK(bd_catalog_save(cat), cat);
     REQUIRE_OK(bd_catalog_copy_to_media(cat, drive), cat);
     char pc[1200];
-    snprintf(pc, sizeof(pc), "%s/catalog-r%08lld.brodalf", drive_dir, (long long)bd_catalog_revision(cat));
+    snprintf(pc, sizeof(pc), "%s/catalog-r%08lld-%s.brodalf", drive_dir, (long long)bd_catalog_revision(cat), db_tag(cat));
     CHECK(exists(at(pc)));
     {
         char dd[1200];
@@ -4152,7 +4116,7 @@ int main(void)
     test_restore_groups();
     test_rescan_quiet();
     test_case_collide();
-    test_walbuf();
+    test_big_changes();
     test_case_rename();
     test_compression();
     test_reserved_source_names();

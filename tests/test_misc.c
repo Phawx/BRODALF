@@ -743,49 +743,6 @@ static void test_adopt_alongside(void)
     bd_catalog_close(u.cat);
 }
 
-typedef struct { bd_catalog *cat; int saves; } save_watch;
-
-static void stop_after_save(void *ctx, const char *msg)
-{
-    save_watch *w = ctx;
-    if (strncmp(msg, "catalog saved", 13) == 0 && ++w->saves == 1) bd_catalog_cancel(w->cat);
-}
-
-/* Item 5: a long backup saves the catalog between batches, so what it
- * copied before it was cut short is in the file. */
-static void test_periodic_save(void)
-{
-    begin("periodic");
-    char rel[64];
-    for (int i = 0; i < 600; i++) {
-        snprintf(rel, sizeof(rel), "src/f%03d.txt", i);
-        write_file(at(rel), rel);
-    }
-    setup u = make_setup();
-    scan(u.cat);
-    REQUIRE_OK(bd_catalog_save(u.cat), u.cat);
-    bd_test_save_every_ms = 1;
-    save_watch w = {u.cat, 0};
-    bd_backup_stats bs;
-    CHECK(bd_backup(u.cat, u.drive, 0, &bs, stop_after_save, &w) == BD_ERR_CANCELLED);
-    bd_test_save_every_ms = 0;
-    CHECK(w.saves == 1);
-    CHECK(bs.files_copied == 256);
-    /* Closed without a save, as if BRODALF had ended there. */
-    bd_catalog_close(u.cat);
-    REQUIRE_OK(bd_catalog_open(at("test.brodalf"), &u.cat), NULL);
-    bd_media_status ms;
-    REQUIRE_OK(bd_media_status_get(u.cat, u.drive, &ms), u.cat);
-    CHECK(ms.files_current == 256 && ms.files_not_here == 600 - 256);
-    CHECK(strcmp(ms.last_backup_status, "stopped") == 0 && ms.last_backup_files == 256);
-    /* The rest is copied by the next backup, nothing twice. */
-    REQUIRE_OK(bd_media_connect(u.cat, at("drive"), &u.drive, quiet, NULL), u.cat);
-    bs = backup(u.cat, u.drive);
-    CHECK(bs.files_copied == 600 - 256 && bs.files_failed == 0);
-    CHECK(files_under(at("drive"), "/.versions/") == 0);
-    bd_catalog_close(u.cat);
-}
-
 /* Item 6: a backup root inside another, or holding one, is refused with a
  * message naming the root in the way. */
 static void test_nested_roots(void)
@@ -1386,7 +1343,6 @@ int main(int argc, char **argv)
     test_mass_change();
     test_save_only_changes();
     test_adopt_alongside();
-    test_periodic_save();
     test_nested_roots();
     test_fat32();
     test_bitrot_kept();

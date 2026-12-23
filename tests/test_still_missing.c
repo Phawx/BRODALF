@@ -5,6 +5,7 @@
  * drive (9), and a database damaged inside (10). */
 #include "brodalf.h"
 #include "internal.h"
+#include "db_names.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -116,7 +117,7 @@ static int list_for(bd_catalog *cat, const char *root, const char *prefix, int64
 {
     for (int64_t r = rev; r > 0; r--) {
         char name[128];
-        snprintf(name, sizeof(name), "%s%08lld.txt", prefix, (long long)r);
+        snprintf(name, sizeof(name), "%s%08lld-%s.txt", prefix, (long long)r, db_tag(cat));
         snprintf(out, cap, "%s", in_folder(cat, root, name));
         if (exists(out)) return 1;
     }
@@ -244,7 +245,7 @@ static void block_lists(bd_catalog *cat, const char *root, int64_t from, int rem
 {
     for (int64_t r = from + 1; r <= from + 12; r++) {
         char name[128];
-        snprintf(name, sizeof(name), "newest-copies-r%08lld.txt" BD_TMP_MARKER, (long long)r);
+        snprintf(name, sizeof(name), "newest-copies-r%08lld-%s.txt" BD_TMP_MARKER, (long long)r, db_tag(cat));
         if (remove) bd_rmdir_empty(in_folder(cat, root, name));
         else bd_mkdirs(in_folder(cat, root, name));
     }
@@ -261,7 +262,7 @@ static void test_list_not_written(void)
     REQUIRE_OK(bd_backup(cat, a, 0, &bs, quiet, NULL), cat);
     CHECK(!bs.newest_list_failed && !bs.catalog_copy_failed);
     char name[128];
-    snprintf(name, sizeof(name), "newest-copies-r%08lld.txt", (long long)bs.catalog_revision);
+    snprintf(name, sizeof(name), "newest-copies-r%08lld-%s.txt", (long long)bs.catalog_revision, db_tag(cat));
     char *text = slurp(in_folder(cat, at("i3/A"), name));
     /* Which list to use: the newest one up to the newest database copy. */
     CHECK(strstr(text, "use the list with the highest number that is not above that of the newest copy") != NULL);
@@ -281,8 +282,8 @@ static void test_list_not_written(void)
     CHECK(bs.newest_list_failed == 1 && lc.n == 1); /* 0.15.0: nothing said, the list left out */
     CHECK(bd_media_list_failed(cat, a) == 1);
     char copy[64];
-    snprintf(copy, sizeof(copy), "catalog-r%08lld.brodalf", (long long)rev);
-    snprintf(name, sizeof(name), "newest-copies-r%08lld.txt", (long long)rev);
+    snprintf(copy, sizeof(copy), "catalog-r%08lld-%s.brodalf", (long long)rev, db_tag(cat));
+    snprintf(name, sizeof(name), "newest-copies-r%08lld-%s.txt", (long long)rev, db_tag(cat));
     CHECK(exists(in_folder(cat, at("i3/A"), copy)) && !exists(in_folder(cat, at("i3/A"), name)));
     /* Copied again by hand: the same. */
     bd_catalog_mark_changed(cat);
@@ -294,7 +295,7 @@ static void test_list_not_written(void)
     /* The next backup writes one, and the problem is gone. */
     REQUIRE_OK(bd_backup(cat, a, 0, &bs, quiet, NULL), cat);
     CHECK(!bs.newest_list_failed && bd_media_list_failed(cat, a) == 0);
-    snprintf(name, sizeof(name), "newest-copies-r%08lld.txt", (long long)bs.catalog_revision);
+    snprintf(name, sizeof(name), "newest-copies-r%08lld-%s.txt", (long long)bs.catalog_revision, db_tag(cat));
     CHECK(exists(in_folder(cat, at("i3/A"), name)));
 
     /* Room is kept for the lists on a plain drive; an encrypted one gets
@@ -496,9 +497,9 @@ static void test_app_and_checksums(void)
      * still hold. */
     REQUIRE_OK(bd_backup(cat, p, 0, &bs, quiet, NULL), cat);
     char name[128], sums[2048], newest[2048];
-    snprintf(name, sizeof(name), "checksums-r%08lld.txt", (long long)bs.catalog_revision);
+    snprintf(name, sizeof(name), "checksums-r%08lld-%s.txt", (long long)bs.catalog_revision, db_tag(cat));
     CHECK(!exists(in_folder(cat, at("i9/P"), name)));
-    snprintf(name, sizeof(name), "newest-copies-r%08lld.txt", (long long)bs.catalog_revision);
+    snprintf(name, sizeof(name), "newest-copies-r%08lld-%s.txt", (long long)bs.catalog_revision, db_tag(cat));
     CHECK(!exists(in_folder(cat, at("i9/P"), name)));
     CHECK(list_for(cat, at("i9/P"), "checksums-r", bs.catalog_revision, sums, sizeof(sums)));
     CHECK(list_for(cat, at("i9/P"), "newest-copies-r", bs.catalog_revision, newest, sizeof(newest)));
@@ -522,7 +523,7 @@ static void test_app_and_checksums(void)
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     REQUIRE_OK(bd_backup(cat, p, 0, &bs, quiet, NULL), cat);
     CHECK(size_of(sums) == was);
-    snprintf(name, sizeof(name), "checksums-r%08lld.txt", (long long)bs.catalog_revision);
+    snprintf(name, sizeof(name), "checksums-r%08lld-%s.txt", (long long)bs.catalog_revision, db_tag(cat));
     CHECK(size_of(in_folder(cat, at("i9/P"), name)) > was);
     CHECK(!file_starting(in_folder(cat, at("i9/E"), ""), "checksums-r")[0]);
     CHECK(!file_starting(in_folder(cat, at("i9/H"), ""), "checksums-r")[0]);
@@ -653,8 +654,10 @@ static void test_damaged_database(void)
     /* One that got onto a drive anyway (before this check, say): it opens,
      * but the check finds it damaged, and the next older one is sound. */
     char bad[64];
-    snprintf(bad, sizeof(bad), "catalog-r%08lld.brodalf", (long long)bd_catalog_revision(cat) + 5);
-    REQUIRE_OK(bd_catalog_save_to(cat, in_folder(cat, at("i10/A"), bad), 1), cat);
+    snprintf(bad, sizeof(bad), "catalog-r%08lld-%s.brodalf", (long long)bd_catalog_revision(cat) + 5, db_tag(cat));
+    bd_catalog_mark_changed(cat);
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    CHECK(db_pack_to(cat, in_folder(cat, at("i10/A"), bad)) == 0);
     copies_seen now = copies_on(cat, at("i10/A"));
     bd_catalog_close(cat);
     CHECK(now.n == before.n + 1 && strstr(now.paths[0], bad) != NULL);

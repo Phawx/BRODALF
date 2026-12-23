@@ -1,16 +1,13 @@
-/* An encrypted catalog is never on the disk unencrypted: while it is open
- * its database lives in memory, and nothing of it goes to a file but the
- * encrypted catalog itself. Checked three ways: SQLite opens no file at all
- * while an encrypted catalog is open (its file opening is counted), the
- * temp folder stays empty, and no file anywhere in the test's folders holds
- * a SQLite database or a name only the catalog knows. Also: turning
- * encryption on moves an open catalog into memory, a crash leaves nothing
- * behind, files written the 0.10.1 way still open (and 0.10.1's way opens
- * the new ones), an in-memory catalog grows past SQLite's memory database
- * limit, and a save taken while another thread writes is a whole database.
+/* An encrypted catalog is never on the disk unencrypted. Checked three ways
+ * while one is open and after a crash: SQLite opens no file but the catalog,
+ * its log and the new file made when encryption is turned on or off (its
+ * file opening is watched), the temp folder stays empty, and no file anywhere
+ * in the test's folders holds a SQLite database or a name only the catalog
+ * knows. Also: a copy packed while another thread writes is a whole database.
  * Everything is made in one temp folder, removed at the end. */
 #include "brodalf.h"
 #include "internal.h"
+#include "db_names.h"
 #include "test_tree.h"
 #include "test_spawn.h"
 
@@ -91,16 +88,18 @@ static void quiet(void *ctx, const char *msg)
 
 /* ---- Every file SQLite opens ------------------------------------------- */
 
-/* The system's own file layer, which every SQLite file goes through
- * (in-memory databases hand theirs to it too): its open is counted. */
+/* The system's own file layer, which every SQLite file goes through: its open
+ * is counted, for any file but a catalog's own. */
 static int (*os_open)(sqlite3_vfs *, const char *, sqlite3_file *, int, int *);
 static volatile long file_opens = 0;
 static char last_open[600];
 
 static int counting_open(sqlite3_vfs *vfs, const char *name, sqlite3_file *f, int flags, int *out)
 {
-    file_opens++;
-    snprintf(last_open, sizeof(last_open), "%s (flags 0x%x)", name ? name : "a temporary file", (unsigned)flags);
+    if (!name || !strstr(name, ".brodalf")) {
+        file_opens++;
+        snprintf(last_open, sizeof(last_open), "%s (flags 0x%x)", name ? name : "a temporary file", (unsigned)flags);
+    }
     return os_open(vfs, name, f, flags, out);
 }
 
@@ -194,8 +193,7 @@ static int64_t count_rows(bd_catalog *cat, const char *sql)
 
 #define SECRET_ROWS "SELECT count(*) FROM nodes WHERE name='" SECRET_NAME "'"
 
-/* About 2 MB of settings: more than the in-memory limit this test sets
- * for SQLite (256 KiB), which the catalog has to lift. */
+/* About 2 MB of settings, through the log and into the file. */
 static void grow(bd_catalog *cat, const char *tag)
 {
     char key[64], value[1100];
@@ -211,9 +209,7 @@ static void grow(bd_catalog *cat, const char *tag)
 
 /* ---- The parts ------------------------------------------------------------ */
 
-/* A plain catalog uses a working copy as before; turning encryption on
- * moves it into memory there and then, and from then on SQLite opens no
- * file, whatever the catalog does. */
+/* Encryption turned on in an open catalog: from then on nothing readable. */
 static void test_switch_on(void)
 {
     begin("switch");
@@ -222,7 +218,6 @@ static void test_switch_on(void)
     bd_mkdirs(at("drive"));
     bd_catalog *cat;
     REQUIRE_OK(bd_catalog_create(at("c.brodalf"), &cat), NULL);
-    CHECK(files_in(tmp) >= 1); /* the plain catalog's working copy */
     int64_t src;
     REQUIRE_OK(bd_source_add(cat, at("src"), &src), cat);
     bd_scan_stats ss;
@@ -231,8 +226,7 @@ static void test_switch_on(void)
 
     REQUIRE_OK(bd_catalog_set_passphrase(cat, PASS), cat);
     REQUIRE_OK(bd_catalog_set_file_encrypted(cat, 1), cat);
-    CHECK(cat->in_memory);
-    CHECK(files_in(tmp) == 0); /* the working copy and its marker are gone */
+    CHECK(files_in(tmp) == 0);
     count_opens_from_now();
     REQUIRE_OK(bd_catalog_save(cat), cat);
     CHECK(bd_catalog_file_needs_passphrase(at("c.brodalf")));
@@ -260,7 +254,7 @@ static void test_switch_on(void)
     CHECK_NOTHING_READABLE();
 }
 
-/* Opened again: straight into memory, and still nothing on the disk. */
+/* Opened again: still nothing readable on the disk. */
 static void test_reopen(void)
 {
     snprintf(base, sizeof(base), "%s/switch", top);
@@ -269,7 +263,6 @@ static void test_reopen(void)
     bd_catalog *cat;
     CHECK(bd_catalog_open(at("c.brodalf"), &cat) == BD_ERR_PASSPHRASE);
     REQUIRE_OK(bd_catalog_open_with(at("c.brodalf"), PASS, &cat), NULL);
-    CHECK(cat->in_memory);
     CHECK(files_in(tmp) == 0);
     CHECK(count_rows(cat, SECRET_ROWS) == 1);
     char v[32];
@@ -278,22 +271,21 @@ static void test_reopen(void)
     REQUIRE_OK(bd_catalog_save(cat), cat);
     CHECK_NO_OPENS();
     CHECK_NOTHING_READABLE();
-    /* Turned off, it stays in memory until it is closed, and is saved
-     * plain; opened again, it has a working copy as any plain catalog. */
+    /* Turned off, it is plain at once, and opens with no passphrase. */
     REQUIRE_OK(bd_catalog_set_file_encrypted(cat, 0), cat);
     REQUIRE_OK(bd_catalog_save(cat), cat);
     CHECK(!bd_catalog_file_needs_passphrase(at("c.brodalf")));
     CHECK(files_in(tmp) == 0);
     bd_catalog_close(cat);
     REQUIRE_OK(bd_catalog_open(at("c.brodalf"), &cat), NULL);
-    CHECK(!cat->in_memory && files_in(tmp) >= 1);
     CHECK(bd_setting_get(cat, "test.reopen.0", v, sizeof(v)));
     bd_catalog_close(cat);
     CHECK(files_in(tmp) == 0);
 }
 
 /* What the crashing BRODALF does: opens the encrypted catalog, scans,
- * saves, changes one more thing and ends there, the catalog still open.
+ * saves, changes one more thing and ends there, the catalog still open: that
+ * change is on the disk too, as every change is once it is made.
  * 0 when all went as expected. */
 static int crash_child(void)
 {
@@ -303,12 +295,12 @@ static int crash_child(void)
     if (bd_scan(c, &ss, quiet, NULL) != BD_OK) return 3;
     grow(c, "crash");
     if (bd_catalog_save(c) != BD_OK) return 4;
-    if (bd_setting_set(c, "test.after-save", "lost") != 0) return 5;
+    if (bd_setting_set(c, "test.after-save", "kept") != 0) return 5;
     return files_in(tmp) == 0 ? 0 : 6;
 }
 
 /* A BRODALF that ends without closing its encrypted catalog (a crash, a
- * power cut) leaves nothing readable: there was nothing on the disk. On
+ * power cut) leaves nothing readable: its log is encrypted as it is. On
  * Windows a second copy of this program is ended by TerminateProcess, as
  * Windows ends a crashed program; elsewhere a forked child ends with
  * _exit. */
@@ -350,62 +342,16 @@ static void test_crash(void)
     CHECK_NOTHING_READABLE();
     remove(at("c.brodalf.lock")); /* left by the crash, as on any system but Windows */
 #endif
-    /* What was saved is there; what came after the save is not. */
+    /* What was saved is there, and what came after the save. */
     REQUIRE_OK(bd_catalog_open_with(at("c.brodalf"), PASS, &cat), NULL);
     char v[32];
     CHECK(count_rows(cat, SECRET_ROWS) == 1);
     CHECK(bd_setting_get(cat, "test.crash.1999", v, sizeof(v)));
-    CHECK(!bd_setting_get(cat, "test.after-save", v, sizeof(v)));
+    CHECK(bd_setting_get(cat, "test.after-save", v, sizeof(v)));
     bd_catalog_close(cat);
 }
 
-/* Encrypted files written the way 0.10.1 wrote them (from a working copy
- * in WAL mode, VACUUM INTO) open into memory, and 0.10.1's way of opening
- * reads the files saved from memory. */
-static void test_old_files(void)
-{
-    begin("old");
-    write_file(at("src/" SECRET_NAME), "ordinary text");
-    bd_test_work_on_disk = 1;
-    bd_catalog *cat;
-    REQUIRE_OK(bd_catalog_create(at("c.brodalf"), &cat), NULL);
-    int64_t src;
-    REQUIRE_OK(bd_source_add(cat, at("src"), &src), cat);
-    bd_scan_stats ss;
-    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
-    REQUIRE_OK(bd_catalog_set_passphrase(cat, PASS), cat);
-    REQUIRE_OK(bd_catalog_set_file_encrypted(cat, 1), cat);
-    CHECK(!cat->in_memory && files_in(tmp) >= 1);
-    REQUIRE_OK(bd_setting_set(cat, "test.written-by", "old") == 0 ? BD_OK : BD_ERR_DB, cat);
-    REQUIRE_OK(bd_catalog_save(cat), cat);
-    bd_catalog_close(cat);
-    bd_test_work_on_disk = 0;
-    CHECK(files_in(tmp) == 0);
-
-    count_opens_from_now();
-    REQUIRE_OK(bd_catalog_open_with(at("c.brodalf"), PASS, &cat), NULL);
-    CHECK(cat->in_memory);
-    char v[32] = "";
-    CHECK(bd_setting_get(cat, "test.written-by", v, sizeof(v)) && strcmp(v, "old") == 0);
-    CHECK(count_rows(cat, SECRET_ROWS) == 1);
-    CHECK(count_rows(cat, "SELECT count(*) FROM pragma_integrity_check WHERE integrity_check='ok'") == 1);
-    REQUIRE_OK(bd_setting_set(cat, "test.written-by", "new") == 0 ? BD_OK : BD_ERR_DB, cat);
-    REQUIRE_OK(bd_catalog_save(cat), cat);
-    bd_catalog_close(cat);
-    CHECK_NO_OPENS();
-    CHECK_NOTHING_READABLE();
-
-    bd_test_work_on_disk = 1;
-    REQUIRE_OK(bd_catalog_open_with(at("c.brodalf"), PASS, &cat), NULL);
-    CHECK(!cat->in_memory);
-    CHECK(bd_setting_get(cat, "test.written-by", v, sizeof(v)) && strcmp(v, "new") == 0);
-    CHECK(count_rows(cat, SECRET_ROWS) == 1);
-    CHECK(count_rows(cat, "SELECT count(*) FROM pragma_integrity_check WHERE integrity_check='ok'") == 1);
-    bd_catalog_close(cat);
-    bd_test_work_on_disk = 0;
-}
-
-/* Saves taken while another thread writes: each one is a whole database. */
+/* Copies packed while another thread writes: each one is a whole database. */
 typedef struct { bd_catalog *cat; sqlite3_mutex *lock; int stop; } writer_ctx;
 
 static int stopped(writer_ctx *w)
@@ -449,7 +395,7 @@ static void test_threads(void)
     int saved = 0;
     for (int tries = 0; saved < 6 && tries < 5000; tries++) {
         char *dest = bd_sprintf("%s/snap-%d.brodalf", base, saved);
-        if (bd_catalog_save_to(cat, dest, 1) == BD_OK) saved++;
+        if (db_pack_to(cat, dest) == 0) saved++;
         else bd_sleep_ms(1);
         free(dest);
     }
@@ -461,8 +407,10 @@ static void test_threads(void)
     CHECK(saved == 6);
     bd_catalog_close(cat);
     for (int i = 0; i < saved; i++) {
-        char *p = bd_sprintf("%s/snap-%d.brodalf", base, i);
+        char *copy = bd_sprintf("%s/snap-%d.brodalf", base, i), *p = bd_sprintf("%s/from-%d.brodalf", base, i);
         bd_catalog *c;
+        REQUIRE_OK(bd_catalog_recover_with(copy, p, PASS, 0), NULL);
+        free(copy);
         REQUIRE_OK(bd_catalog_open_with(p, PASS, &c), NULL);
         CHECK(count_rows(c, "SELECT count(*) FROM pragma_integrity_check WHERE integrity_check='ok'") == 1);
         /* No half of a writer's transaction: whole rounds of 400 only. */
@@ -483,9 +431,6 @@ int main(int argc, char **argv)
     (void)argc;
     (void)argv;
 #endif
-    /* SQLite's in-memory databases stop at 256 KiB here, unless the
-     * catalog lifts the limit, as it must. */
-    sqlite3_config(SQLITE_CONFIG_MEMDB_MAXSIZE, (sqlite3_int64)256 * 1024);
     sqlite3_initialize();
     sqlite3_vfs *vfs = sqlite3_vfs_find(NULL);
     os_open = vfs->xOpen;
@@ -526,7 +471,6 @@ int main(int argc, char **argv)
     test_switch_on();
     test_reopen();
     test_crash();
-    test_old_files();
     test_threads();
 
     remove_tree(top);

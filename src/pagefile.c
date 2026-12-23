@@ -269,6 +269,7 @@ struct bd_pf {
 
     sqlite3 *db;
     int lazy;            /* commits are not flushed one by one */
+    int lost_rc;         /* the last commit that failed since bd_pf_flush: SQLite's code */
     int dead;            /* the file could not be opened again (bd_pf_recrypt_open) */
     int scratch;         /* read-only, but what is changed is kept here, */
     uint8_t **over;      /* page by page, */
@@ -987,6 +988,7 @@ static int log_lazy(bd_pf *pf)
 static int log_failed(bd_pf *pf, int rc)
 {
     log_file *l = &pf->log;
+    pf->lost_rc = rc;
     if (!l->open || !l->begun || l->commit_end <= l->committed) return rc;
     l->commit_end = l->committed;
     l->asm_have = 0;
@@ -2134,8 +2136,9 @@ int bd_pf_flush(bd_pf *pf, bd_pf_report *rep)
     sqlite3_mutex *m = sqlite3_db_mutex(pf->db);
     sqlite3_mutex_enter(m); /* no commit is half written */
     sqlite3_mutex_enter(pf->m);
-    int rc = SQLITE_OK;
-    if (pf->log.open && pf->log.dirty && pf->log.commit_end) rc = log_sync(pf);
+    int rc = pf->lost_rc;
+    pf->lost_rc = SQLITE_OK;
+    if (rc == SQLITE_OK && pf->log.open && pf->log.dirty && pf->log.commit_end) rc = log_sync(pf);
     sqlite3_mutex_leave(pf->m);
     sqlite3_mutex_leave(m);
     return rc == SQLITE_OK ? BD_PF_OK : say_rc(pf, rep, rc, "flushing the log");

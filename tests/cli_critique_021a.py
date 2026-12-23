@@ -215,17 +215,17 @@ try:
 
     # ---- 18: recover from one copy file ---------------------------------------------
     copies = sorted(p for p in (os.path.join(t, f) for t, _, fs in os.walk(d1) for f in fs)
-                    if re.search(r"catalog-r(\d+)\.brodalf$", p))
+                    if re.search(r"catalog-r(\d+)-[0-9a-f]{8}\.brodalf$", p))
     if not copies:
         bad("18: no database copy on the drive")
     else:
         newest = copies[-1]
-        rev = int(re.search(r"catalog-r(\d+)\.brodalf$", newest).group(1))
+        rev = int(re.search(r"catalog-r(\d+)-[0-9a-f]{8}\.brodalf$", newest).group(1))
         expect(0, "18: recover from the newest copy file", "recover", newest, os.path.join(WORK, "r18.brodalf"),
                no_out=["1970", "newer copy"], no_err=["1970", "newer copy"])
         if len(copies) > 1:
             older = copies[0]
-            orev = int(re.search(r"catalog-r(\d+)\.brodalf$", older).group(1))
+            orev = int(re.search(r"catalog-r(\d+)-[0-9a-f]{8}\.brodalf$", older).group(1))
             o, e = expect(None, "18: recover from an older copy file", "recover", older,
                           os.path.join(WORK, "r18-old.brodalf"), no_out="1970", no_err="1970")
             if "revision %d" % orev not in o + e or "revision %d" % rev not in o + e:

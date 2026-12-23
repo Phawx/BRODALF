@@ -872,8 +872,8 @@ static bd_status store_blocks(bd_catalog *cat, const uint8_t block[BD_KEY_BLOCK]
         bd_catalog_mark_changed(cat);
         return BD_OK;
     }
-    if (bd_db_trouble(cat, "change the passphrase")) return BD_ERR_DB;
-    return bd_fail(cat, BD_ERR_IO, "the passphrase was not changed, as the database could not be written: %s", rep.text);
+    if (bd_db_trouble(cat, "cannot change the keys")) return BD_ERR_DB;
+    return bd_fail_io(cat, BD_ERR_IO, rc == BD_PF_FULL ? ENOSPC : EIO, "nothing was changed, as the database could not be written");
 }
 
 bd_status bd_catalog_set_passphrase(bd_catalog *cat, const char *passphrase)
@@ -1059,19 +1059,7 @@ int bd_catalog_has_recovery_key(bd_catalog *cat)
  * block, so the mark speaks only of the key it was set for. */
 #define UNSHOWN_CHARS 32
 
-void bd_catalog_set_recovery_key_shown(bd_catalog *cat, int shown)
-{
-    char hex[BD_KEY_BLOCK * 2 + 1];
-    if (!shown && recovery_hex(cat, hex) && strlen(hex) > UNSHOWN_CHARS) {
-        hex[UNSHOWN_CHARS] = '\0';
-        bd_setting_set(cat, "recovery_key_unshown", hex);
-        return;
-    }
-    sqlite3_stmt *q;
-    if (sqlite3_prepare_v2(cat->db, "DELETE FROM settings WHERE key='recovery_key_unshown'", -1, &q, NULL) != SQLITE_OK) return;
-    sqlite3_step(q);
-    sqlite3_finalize(q);
-}
+void bd_catalog_set_recovery_key_shown(bd_catalog *cat) { bd_setting_del(cat, "recovery_key_unshown"); }
 
 int bd_catalog_recovery_key_unshown(bd_catalog *cat)
 {
@@ -1201,6 +1189,11 @@ bd_status bd_catalog_keep_recovery_key(bd_catalog *cat, const char *recovery_key
     char hex[BD_KEY_BLOCK * 2 + 1];
     to_hex(block, BD_KEY_BLOCK, hex);
     if (bd_catalog_key_block(cat, pass) != 0) return bd_fail(cat, BD_ERR_INVALID, "set a passphrase first");
+    /* Marked as not shown first: a cut before the key is stored leaves a
+     * mark that speaks of no key. */
+    char mark[UNSHOWN_CHARS + 1];
+    snprintf(mark, sizeof(mark), "%.*s", UNSHOWN_CHARS, hex);
+    if (bd_setting_set(cat, "recovery_key_unshown", mark) != 0) return bd_fail_db(cat, "cannot keep the recovery key");
     bd_status s = store_blocks(cat, pass, block);
     if (s != BD_OK) return s;
     /* In an encrypted database file the key itself is kept too, so the
@@ -1229,74 +1222,5 @@ bd_status bd_catalog_unlock_recovery(bd_catalog *cat, const char *recovery_key)
     if (rc != 0) return bd_fail(cat, BD_ERR_PASSPHRASE, "wrong recovery key");
     bd_catalog_set_key(cat, key);
     crypto_wipe(key, sizeof(key));
-    return BD_OK;
-}
-
-/* ---- A change of keys taken back ------------------------------------------ *
- * Setting or changing the passphrase, making a recovery key and encrypting
- * the catalog file or not are each done at once and last; what goes with
- * them (a sheet to print, a second change) may still fail. A snapshot keeps
- * the wrapped keys, whether the file is encrypted, the recovery key kept in
- * an encrypted file and the master key in memory, so that all of it can be
- * taken back. */
-
-static const char *const KEY_SETTINGS[] = {"recovery_key_kept", "recovery_key_unshown"};
-#define KEY_SETTINGS_N (sizeof(KEY_SETTINGS) / sizeof(KEY_SETTINGS[0]))
-
-struct bd_keys_snapshot {
-    char value[KEY_SETTINGS_N][BD_KEY_BLOCK * 2 + 1]; /* "": the setting was not there */
-    uint8_t block[BD_KEY_BLOCK], recovery[BD_KEY_BLOCK];
-    int has_recovery, encrypted;
-    uint8_t key[32];
-    int have_key;
-};
-
-void bd_catalog_keys_free(bd_keys_snapshot *snap)
-{
-    if (!snap) return;
-    crypto_wipe(snap, sizeof(*snap));
-    free(snap);
-}
-
-bd_keys_snapshot *bd_catalog_keys_snapshot(bd_catalog *cat)
-{
-    if (!cat || !cat->db) return NULL;
-    bd_keys_snapshot *snap = calloc(1, sizeof(*snap));
-    if (!snap) {
-        bd_fail(cat, BD_ERR_NOMEM, "out of memory");
-        return NULL;
-    }
-    for (size_t i = 0; i < KEY_SETTINGS_N; i++) bd_setting_get(cat, KEY_SETTINGS[i], snap->value[i], sizeof(snap->value[i]));
-    bd_catalog_key_block(cat, snap->block);
-    snap->has_recovery = bd_catalog_recovery_block(cat, snap->recovery) == 0;
-    snap->encrypted = bd_catalog_file_encrypted(cat);
-    memcpy(snap->key, cat->key, sizeof(snap->key));
-    snap->have_key = cat->have_key;
-    return snap;
-}
-
-bd_status bd_catalog_keys_restore(bd_catalog *cat, const bd_keys_snapshot *snap)
-{
-    if (!cat || !cat->db || !snap) return BD_ERR_INVALID;
-    uint8_t now[BD_KEY_BLOCK], rec[BD_KEY_BLOCK];
-    bd_status s = BD_OK;
-    /* Encrypted or not first: that needs the key there is now. */
-    if (snap->encrypted != bd_catalog_file_encrypted(cat)) s = bd_catalog_set_file_encrypted(cat, snap->encrypted);
-    bd_catalog_key_block(cat, now);
-    int has = bd_catalog_recovery_block(cat, rec) == 0;
-    if (s == BD_OK && (memcmp(now, snap->block, sizeof(now)) != 0 || has != snap->has_recovery ||
-                       (has && memcmp(rec, snap->recovery, sizeof(rec)) != 0)))
-        s = store_blocks(cat, snap->block, snap->has_recovery ? snap->recovery : NULL);
-    for (size_t i = 0; i < KEY_SETTINGS_N && s == BD_OK; i++) {
-        char v[BD_KEY_BLOCK * 2 + 1] = "";
-        bd_setting_get(cat, KEY_SETTINGS[i], v, sizeof(v));
-        if (strcmp(v, snap->value[i]) == 0) continue;
-        if ((snap->value[i][0] ? bd_setting_set(cat, KEY_SETTINGS[i], snap->value[i]) : bd_setting_del(cat, KEY_SETTINGS[i])) != 0)
-            s = bd_fail_db(cat, "put the keys back");
-    }
-    /* Only once the rest is back: the key in memory goes with it. */
-    if (s != BD_OK) return s;
-    if (snap->have_key) bd_catalog_set_key(cat, snap->key);
-    else bd_catalog_lock_key(cat);
     return BD_OK;
 }

@@ -87,6 +87,11 @@ bd_status bd_catalog_open_with(const char *path, const char *passphrase, bd_cata
  * for a plain file. */
 bd_status bd_catalog_open_read(const char *path, const char *secret, int recovery, bd_catalog **out);
 
+/* From now on an open catalog is as one opened only to look at: for a job
+ * that is to run though the database cannot be written (a restore while its
+ * disk is full). */
+bd_status bd_catalog_keep_in_memory(bd_catalog *cat);
+
 /* 1 when the disk or share the open catalog is on is not there now. What was
  * changed before is on it. */
 int bd_catalog_lost(bd_catalog *cat);
@@ -405,9 +410,8 @@ bd_status bd_catalog_keep_recovery_key(bd_catalog *cat, const char *recovery_key
 bd_status bd_catalog_new_recovery_sheet(bd_catalog *cat, const char *path, char out[BD_RECOVERY_KEY_SIZE]);
 /* The same, with the sheet left under a name of its own beside path
  * (*staged, to free) until bd_recovery_sheet_place puts it at path, once
- * the database keeping its key is saved: a run cut short before then
- * leaves no sheet at path whose key opens nothing (full pass 0.23.0,
- * U200). bd_recovery_sheet_drop removes a staged sheet that is not to be
+ * the database has its key: a run cut short before then leaves no sheet at
+ * path whose key opens nothing. bd_recovery_sheet_drop removes a staged sheet that is not to be
  * placed. */
 bd_status bd_catalog_new_recovery_sheet_staged(bd_catalog *cat, const char *path, char out[BD_RECOVERY_KEY_SIZE],
                                                char **staged);
@@ -416,16 +420,14 @@ void bd_recovery_sheet_drop(const char *staged);
 /* Removes BRODALF's own temporary sheets left beside path by earlier tries
  * cut short, and those of this database left under other names that hold
  * the key on the sheet at path, or no key (U208). Only once
- * the sheet at path holds the key the database was saved with, and the
- * save is confirmed: until then one of them may be the only sheet whose
- * key opens the database. */
+ * the sheet at path holds the key the database has: until then one of them
+ * may be the only sheet whose key opens the database. */
 void bd_recovery_sheet_tidy(bd_catalog *cat, const char *path);
-/* A recovery key made and kept but not shown yet: set (shown 0) in the
- * save that keeps it, cleared (shown 1) once it is on the screen or on its
- * sheet. bd_catalog_recovery_key_unshown: 1 when the recovery key the
- * database has now was never shown, as when the run that made it was cut
- * off between the save and showing it: nobody has it (U152). */
-void bd_catalog_set_recovery_key_shown(bd_catalog *cat, int shown);
+/* A new recovery key counts as not shown yet until it is said here that it
+ * is on the screen or on its sheet. bd_catalog_recovery_key_unshown: 1 when
+ * the recovery key the database has now was never shown, as when the run
+ * that made it was cut off before showing it: nobody has it. */
+void bd_catalog_set_recovery_key_shown(bd_catalog *cat);
 int bd_catalog_recovery_key_unshown(bd_catalog *cat);
 int bd_catalog_has_recovery_key(bd_catalog *cat);
 /* While the database file itself is encrypted (bd_catalog_set_file_encrypted),
@@ -462,27 +464,6 @@ int bd_catalog_file_encrypted(bd_catalog *cat);
  * copy written encrypted. 0 with no passphrase, or a passphrase that
  * encrypts nothing yet (critique 0.25.0, W3). */
 int bd_catalog_encrypts_any(bd_catalog *cat);
-/* A change of keys taken back whole. Setting or changing the passphrase,
- * making a recovery key (bd_catalog_make_recovery_key,
- * bd_catalog_new_recovery_sheet) and encrypting the catalog file or not
- * each change several things at once: the passphrase's and the recovery
- * key's wrapped master key, the revision from which a copy of the database
- * has each, whether the file is encrypted, and the master key in memory
- * (unlocked or not). None of them can be undone one by one. So take a
- * snapshot right after a save and before such a change; when the save
- * after the change fails, restore it, and the catalog in memory has the
- * keys the file on the disk still has: the passphrase and recovery key
- * that open it, encrypted or not as it is. A recovery key made since then
- * opens nothing (remove a sheet written with it). Nothing else in the
- * catalog is touched. bd_catalog_keys_snapshot: NULL when out of memory or
- * the database cannot be read (bd_catalog_error). bd_catalog_keys_restore:
- * BD_ERR_DB with nothing put back. bd_catalog_keys_free wipes and frees
- * (NULL is fine). A catalog turned to an encrypted file stays in memory
- * until it is closed, as when encryption is turned off. */
-typedef struct bd_keys_snapshot bd_keys_snapshot;
-bd_keys_snapshot *bd_catalog_keys_snapshot(bd_catalog *cat);
-bd_status bd_catalog_keys_restore(bd_catalog *cat, const bd_keys_snapshot *snap);
-void bd_catalog_keys_free(bd_keys_snapshot *snap);
 
 /* Progress for long jobs (scan, backup, check, restore), called at most
  * about ten times a second from the thread running the job, and once more

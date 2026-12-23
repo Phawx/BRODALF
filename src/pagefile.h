@@ -100,7 +100,9 @@ int bd_pf_verify(bd_pf *pf, int (*tick)(void *ctx, int64_t done, int64_t total),
 /* While on, a commit returns before it is on the disk: a cut may lose it, and
  * those after it, never one that was flushed. For notes that are read again
  * anyway. Off again, the next commit flushes all; bd_pf_flush does so at once.
- * Gives what it was. */
+ * Gives what it was. bd_pf_flush also gives, once, the error of a commit that
+ * failed since it was last called: something may not have been written, also
+ * where nobody looked. */
 int bd_pf_lazy(bd_pf *pf, int on);
 int bd_pf_flush(bd_pf *pf, bd_pf_report *rep);
 /* The log into the file now (after a big job, before a copy is made). */

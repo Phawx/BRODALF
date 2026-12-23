@@ -7554,6 +7554,30 @@ out:
     return s;
 }
 
+/* The first of n picks (files or folders to restore) from the root of
+ * roots[i]: all the picks from that root, set in opts, so that they are
+ * planned or restored in one go; each on its own looks through the database
+ * for every one of them. NULL when they went with an earlier one, or out of
+ * memory; else to be freed after use. */
+static int first_from_root(const int64_t *roots, int i)
+{
+    for (int k = 0; k < i; k++)
+        if (roots[k] == roots[i]) return 0;
+    return 1;
+}
+
+static const char **picks_of_root(const int64_t *roots, char *const *rels, int n, int i, bd_restore_opts *opts)
+{
+    if (!first_from_root(roots, i)) return NULL;
+    const char **out = malloc((size_t)n * sizeof(*out));
+    int k = 0;
+    for (int j = i; out && j < n; j++)
+        if (roots[j] == roots[i]) out[k++] = rels[j] ? rels[j] : "";
+    opts->picks = out;
+    opts->n_picks = k;
+    return out;
+}
+
 static DWORD WINAPI worker(LPVOID arg)
 {
     job *j = arg;
@@ -8240,10 +8264,14 @@ static DWORD WINAPI worker(LPVOID arg)
             } else {
                 if (!j->version_id && !j->n_picks)
                     bd_restore_plan_ex(g_cat, j->source_id, j->rel ? j->rel : "", j->dest, &ro, restore_from_cb, &rf, NULL, NULL);
-                for (int i = 0; i < j->n_picks; i++)
-                    bd_restore_plan_ex(g_cat, j->pick_src[i], j->pick_rel[i] ? j->pick_rel[i] : "",
-                                       j->pick_dest && j->pick_dest[i] ? j->pick_dest[i] : j->dest, &ro, restore_from_cb, &rf, NULL,
-                                       NULL);
+                for (int i = 0; i < j->n_picks; i++) {
+                    bd_restore_opts some = ro;
+                    const char **rels = picks_of_root(j->pick_src, j->pick_rel, j->n_picks, i, &some);
+                    if (rels)
+                        bd_restore_plan_ex(g_cat, j->pick_src[i], "", j->pick_dest && j->pick_dest[i] ? j->pick_dest[i] : j->dest, &some,
+                                           restore_from_cb, &rf, NULL, NULL);
+                    free(rels);
+                }
             }
             wchar_t *dw = widen(j->dest);
             if (rf.names[0]) swprintf(g_job_dest, 400, T(L"Restoring from %ls into %ls"), rf.names, dw ? dw : L"");
@@ -8299,7 +8327,11 @@ static DWORD WINAPI worker(LPVOID arg)
             bd_restore_stats one;
             memset(&one, 0, sizeof(one));
             const char *to = j->pick_dest && j->pick_dest[i] ? j->pick_dest[i] : j->dest;
-            s = bd_restore_ex(g_cat, j->pick_src[i], j->pick_rel[i], to, &ro, &one, job_log, j);
+            bd_restore_opts some = ro;
+            const char **rels = picks_of_root(j->pick_src, j->pick_rel, j->n_picks, i, &some);
+            if (!rels) continue; /* with those before */
+            s = bd_restore_ex(g_cat, j->pick_src[i], "", to, &some, &one, job_log, j);
+            free(rels);
             /* Each restore starts its list of conflicts afresh: keep them all. */
             if (s == BD_OK) collect_conflicts(j);
             rs.files_restored += one.files_restored;
@@ -17778,7 +17810,7 @@ static void after_restore(job *j)
 /* A restore's plan (bd_restore_plan_counts) for a question the person waits
  * for: it looks at every file and at what is there already, which takes a
  * while with many, so it is made on a thread of its own, and past half a
- * second a message says what goes on, with a Stop. BD_ERR_CANCELLED when it
+ * second a message says what goes on, with Cancel. BD_ERR_CANCELLED when it
  * was pressed: the question is not asked, and nothing was started. */
 typedef struct {
     int64_t source_id;
@@ -17829,7 +17861,6 @@ static bd_status restore_plan_wait(int64_t source_id, const char *rel, const cha
         return a.s;
     }
     if (WaitForSingleObject(a.thread, 500) == WAIT_TIMEOUT) {
-        TASKDIALOG_BUTTON b[1] = {{IDCANCEL, T(L"Stop")}};
         TASKDIALOGCONFIG tc;
         memset(&tc, 0, sizeof(tc));
         tc.cbSize = sizeof(tc);
@@ -17840,8 +17871,7 @@ static bd_status restore_plan_wait(int64_t source_id, const char *rel, const cha
         tc.pszMainInstruction = T(L"Looking at what this restore needs...");
         tc.pszContent = T(L"BRODALF works out which drives hold the files and what is already there. With very many files this can take "
                           L"a while. Nothing is restored yet.");
-        tc.cButtons = 1;
-        tc.pButtons = b;
+        tc.dwCommonButtons = TDCBF_CANCEL_BUTTON;
         tc.pfCallback = plan_ask_cb;
         tc.lpCallbackData = (LONG_PTR)&a;
         int pressed = IDOK;
@@ -23266,6 +23296,7 @@ static int ask_put_back(const int64_t *roots, int n, int64_t files, int folder)
      * (full pass 0.23.0, U233). */
     if (files < 1) files = n;
     for (int i = 0; i < n; i++) {
+        if (!first_from_root(roots, i)) continue;
         char *p = root_path_of(roots[i]);
         if (!p) return 2; /* a root that is not there: only another folder */
         free(p);
@@ -23318,22 +23349,24 @@ static void cmd_deleted(void)
 
     char *dest = NULL, **dests = NULL;
     del_plan *p = calloc(1, sizeof(del_plan));
-    if (!p) goto out;
+    int64_t *srcs = calloc((size_t)n, sizeof(int64_t)); /* each pick's root and path, as a job has them */
+    char **prels = calloc((size_t)n, sizeof(char *));
+    if (!p || !srcs || !prels) goto out;
+    for (int i = 0; i < n; i++) {
+        srcs[i] = picks[i].source_id;
+        prels[i] = picks[i].rel;
+    }
     int several = 0;
     for (int i = 1; i < n; i++) if (picks[i].source_id != picks[0].source_id) several = 1;
-    int back = 0;
-    {
-        int64_t *roots = calloc((size_t)n, sizeof(int64_t));
-        if (!roots) goto out;
-        for (int i = 0; i < n; i++) roots[i] = picks[i].source_id;
-        back = ask_put_back(roots, n, n, 0);
-        free(roots);
-    }
+    int back = ask_put_back(srcs, n, n, 0);
     if (!back) goto out;
     dests = calloc((size_t)n, sizeof(char *));
     if (!dests) goto out;
     if (back == 1) {
-        for (int i = 0; i < n; i++) dests[i] = root_path_of(picks[i].source_id);
+        for (int i = 0; i < n; i++)
+            for (int k = 0; k <= i && !dests[i]; k++)
+                if (k == i) dests[i] = root_path_of(srcs[i]);
+                else if (srcs[k] == srcs[i]) { dests[i] = xstrdup(dests[k]); break; }
         dest = xstrdup(dests[0]);
     } else {
         dest = pick_folder(g_main, several ? T(L"Choose where to put the restored files. Each backup root gets a folder named after it; nothing there is overwritten.")
@@ -23350,8 +23383,13 @@ static void cmd_deleted(void)
     ro.deleted_only = 1;
     for (int i = 0; i < n; i++) {
         bd_restore_counts one;
+        bd_restore_opts some = ro;
         memset(&one, 0, sizeof(one));
-        if (dests[i]) bd_restore_plan_counts(g_cat, picks[i].source_id, picks[i].rel, dests[i], &ro, del_plan_cb, p, &one);
+        const char **rels = dests[i] ? picks_of_root(srcs, prels, n, i, &some) : NULL;
+        if (!rels) continue;
+        bd_status ps = restore_plan_wait(picks[i].source_id, "", dests[i], &some, del_plan_cb, p, &one);
+        free(rels);
+        if (ps == BD_ERR_CANCELLED) goto out;
         sum.files += one.files;
         sum.files_no_copy += one.files_no_copy;
         sum.files_no_good_copy += one.files_no_good_copy;
@@ -23417,6 +23455,8 @@ out:
         for (int i = 0; i < n; i++) free(dests[i]);
         free(dests);
     }
+    free(srcs);
+    free(prels);
     free(p);
     free(dest);
     del_rows_free(picks, n);

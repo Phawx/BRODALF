@@ -1849,7 +1849,35 @@ msgid "The copy of the database cannot be read."
 msgstr ""
 
 #, c-format
+msgid ""
+"%ls is where a folder must go, and was never backed up, so it was left as it is."
+msgstr ""
+
+#, c-format
 msgid "%ls changed since it was scanned, so it was left as it is."
+msgstr ""
+
+#, c-format
+msgid "%ls was not brought up to date, because %ls is a link."
+msgstr ""
+
+#, c-format
+msgid "%ls cannot be read, so it was left as it is."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls is open in another program, so it was left as it is. Close it there and bring the files up to date again."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls was left as it is, because there is a %ls already. Move that one away and bring the files up to date again."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls is not there: its disk may have been unplugged. Nothing was changed."
 msgstr ""
 
 #, c-format
@@ -1858,6 +1886,36 @@ msgstr ""
 
 #, c-format
 msgid "%ls could not be given its name back. It is %ls now."
+msgstr ""
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because the disk did not confirm that the newer one lasts. Delete it once you no longer need it."
+msgstr ""
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because this was stopped. Delete it once you no longer need it."
+msgstr ""
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because it cannot be read or removed. Delete it once you no longer need it."
+msgstr ""
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because it changed since it was backed up. Delete it once you no longer need it."
+msgstr ""
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because no drive plugged in now has a copy of it that reads back right. Delete it once you no longer need it."
+msgstr ""
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because another program has it open. Delete it once you no longer need it."
 msgstr ""
 
 #, c-format
@@ -2851,7 +2909,8 @@ msgstr ""
 msgid "could not ask programs to get ready"
 msgstr ""
 
-msgid "this drive could not have a shadow copy"
+#, c-format
+msgid "Windows cannot take a snapshot of %ls"
 msgstr ""
 
 msgid "Windows could not take the shadow copy"
@@ -7743,6 +7802,13 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "Looking at what this restore needs..."
+msgstr ""
+
+msgid ""
+"BRODALF works out which drives hold the files and what is already there. With very many files this can take a while. Nothing is restored yet."
+msgstr ""
+
 #, c-format
 msgid ""
 "This restore needs %ls, but only %ls is free where it goes (%ls).\n"
@@ -9967,6 +10033,15 @@ msgstr ""
 
 msgid ""
 "\n"
+"Windows cannot take a snapshot of the disk it is on. Close the program that has it open, then press Scan now, and Back up if you were backing up."
+msgid_plural ""
+"\n"
+"Windows cannot take a snapshot of the disk they are on. Close the program that has them open, then press Scan now, and Back up if you were backing up."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid ""
+"\n"
 "You can close the program that has it open (an email program often keeps its mail files open) and scan again. Or Windows can take a snapshot of the files in use, which no program holds open, and BRODALF can read it from that. Windows will ask for administrator permission.\n"
 "\n"
 "Read it from a snapshot now?"
@@ -10729,6 +10804,14 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
+"%ls (%ls). Windows cannot take a snapshot of the disk it is on: close the program that has it open, then scan again."
+msgid_plural ""
+"%ls (%ls in all). Windows cannot take a snapshot of the disk they are on: close the program that has them open, then scan again."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
 "%ls (%ls). The snapshot could not read it either. Close the program that has it open, then scan again."
 msgid_plural ""
 "%ls (%ls in all). The snapshot could not read them either. Close the program that has them open, then scan again."
@@ -10880,6 +10963,11 @@ msgid_plural ""
 "Plug in the drives that have the last versions of %lld of them: %ls."
 msgstr[0] ""
 msgstr[1] ""
+
+msgid ""
+"Bring them up to date\n"
+"BRODALF puts the last version of each back in its folder, from the drives plugged in. An older file is taken away only when a drive plugged in has a good copy of it; otherwise it stays beside, named .brodalf-older."
+msgstr ""
 
 msgid ""
 "They are right as they are\n"
@@ -14581,67 +14669,4 @@ msgid "Also hide the names of the files and folders there"
 msgstr ""
 
 msgid "Add it"
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls is where a folder must go, and was never backed up, so it was left as it is."
-msgstr ""
-
-#, c-format
-msgid "%ls was not brought up to date, because %ls is a link."
-msgstr ""
-
-#, c-format
-msgid "%ls cannot be read, so it was left as it is."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls is open in another program, so it was left as it is. Close it there and bring the files up to date again."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls was left as it is, because there is a %ls already. Move that one away and bring the files up to date again."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls is not there: its disk may have been unplugged. Nothing was changed."
-msgstr ""
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because the disk did not confirm that the newer one lasts. Delete it once you no longer need it."
-msgstr ""
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because this was stopped. Delete it once you no longer need it."
-msgstr ""
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because it cannot be read or removed. Delete it once you no longer need it."
-msgstr ""
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because it changed since it was backed up. Delete it once you no longer need it."
-msgstr ""
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because no drive plugged in now has a copy of it that reads back right. Delete it once you no longer need it."
-msgstr ""
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because another program has it open. Delete it once you no longer need it."
-msgstr ""
-
-msgid ""
-"Bring them up to date\n"
-"BRODALF puts the last version of each back in its folder, from the drives plugged in. An older file is taken away only when a drive plugged in has a good copy of it; otherwise it stays beside, named .brodalf-older."
 msgstr ""

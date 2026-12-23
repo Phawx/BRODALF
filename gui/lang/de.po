@@ -2143,9 +2143,42 @@ msgid "The copy of the database cannot be read."
 msgstr "Die Kopie der Datenbank kann nicht gelesen werden."
 
 #, c-format
+msgid ""
+"%ls is where a folder must go, and was never backed up, so it was left as it is."
+msgstr ""
+"%ls ist da, wo ein Ordner hin muss, und wurde nie gesichert, daher wurde sie so gelassen."
+
+#, c-format
 msgid "%ls changed since it was scanned, so it was left as it is."
 msgstr ""
 "%ls hat sich seit dem Scan geändert und wurde daher so gelassen, wie sie ist."
+
+#, c-format
+msgid "%ls was not brought up to date, because %ls is a link."
+msgstr ""
+"%ls wurde nicht auf den neuesten Stand gebracht, weil %ls eine Verknüpfung ist."
+
+#, c-format
+msgid "%ls cannot be read, so it was left as it is."
+msgstr "%ls kann nicht gelesen werden und wurde daher so gelassen."
+
+#, c-format
+msgid ""
+"%ls is open in another program, so it was left as it is. Close it there and bring the files up to date again."
+msgstr ""
+"%ls ist in einem anderen Programm geöffnet und wurde daher so gelassen. Schließen Sie die Datei dort und bringen Sie die Dateien noch einmal auf den neuesten Stand."
+
+#, c-format
+msgid ""
+"%ls was left as it is, because there is a %ls already. Move that one away and bring the files up to date again."
+msgstr ""
+"%ls wurde so gelassen, weil es schon %ls gibt. Verschieben Sie diese Datei und bringen Sie die Dateien noch einmal auf den neuesten Stand."
+
+#, c-format
+msgid ""
+"%ls is not there: its disk may have been unplugged. Nothing was changed."
+msgstr ""
+"%ls ist nicht da: Vielleicht wurde das Laufwerk abgezogen. Es wurde nichts geändert."
 
 #, c-format
 msgid "%ls is in use or cannot be renamed, so it was left as it is."
@@ -2155,6 +2188,42 @@ msgstr ""
 #, c-format
 msgid "%ls could not be given its name back. It is %ls now."
 msgstr "%ls konnte ihren Namen nicht zurückbekommen. Sie heißt jetzt %ls."
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because the disk did not confirm that the newer one lasts. Delete it once you no longer need it."
+msgstr ""
+"Die ältere Version von %ls bleibt als %ls erhalten, weil das Laufwerk nicht bestätigt hat, dass die neuere bleibt. Löschen Sie sie, wenn Sie sie nicht mehr brauchen."
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because this was stopped. Delete it once you no longer need it."
+msgstr ""
+"Die ältere Version von %ls bleibt als %ls erhalten, weil dies abgebrochen wurde. Löschen Sie sie, wenn Sie sie nicht mehr brauchen."
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because it cannot be read or removed. Delete it once you no longer need it."
+msgstr ""
+"Die ältere Version von %ls bleibt als %ls erhalten, weil sie nicht gelesen oder entfernt werden kann. Löschen Sie sie, wenn Sie sie nicht mehr brauchen."
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because it changed since it was backed up. Delete it once you no longer need it."
+msgstr ""
+"Die ältere Version von %ls bleibt als %ls erhalten, weil sie sich seit der Sicherung geändert hat. Löschen Sie sie, wenn Sie sie nicht mehr brauchen."
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because no drive plugged in now has a copy of it that reads back right. Delete it once you no longer need it."
+msgstr ""
+"Die ältere Version von %ls bleibt als %ls erhalten, weil kein angeschlossenes Laufwerk eine Kopie davon hat, die sich fehlerfrei lesen lässt. Löschen Sie sie, wenn Sie sie nicht mehr brauchen."
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because another program has it open. Delete it once you no longer need it."
+msgstr ""
+"Die ältere Version von %ls bleibt als %ls erhalten, weil ein anderes Programm sie geöffnet hat. Löschen Sie sie, wenn Sie sie nicht mehr brauchen."
 
 #, c-format
 msgid "%ls was never backed up, so it was not restored."
@@ -3286,8 +3355,9 @@ msgstr "eine Schattenkopie konnte nicht vorbereitet werden"
 msgid "could not ask programs to get ready"
 msgstr "die Programme konnten nicht gebeten werden, sich vorzubereiten"
 
-msgid "this drive could not have a shadow copy"
-msgstr "von diesem Laufwerk ist keine Schattenkopie möglich"
+#, c-format
+msgid "Windows cannot take a snapshot of %ls"
+msgstr "Windows kann von %ls keine Momentaufnahme machen"
 
 msgid "Windows could not take the shadow copy"
 msgstr "Windows konnte die Schattenkopie nicht erstellen"
@@ -8867,6 +8937,14 @@ msgstr[1] ""
 "%lld Dateien liegen auf Laufwerken, die nicht angeschlossen sind. Schließen Sie diese nacheinander an und klicken Sie jeweils danach auf „Wiederherstellen...“, um fortzufahren:\r\n"
 "%ls"
 
+msgid "Looking at what this restore needs..."
+msgstr "Es wird geprüft, was diese Wiederherstellung braucht ..."
+
+msgid ""
+"BRODALF works out which drives hold the files and what is already there. With very many files this can take a while. Nothing is restored yet."
+msgstr ""
+"BRODALF ermittelt, welche Laufwerke die Dateien enthalten und was schon vorhanden ist. Bei sehr vielen Dateien kann das dauern. Noch wird nichts wiederhergestellt."
+
 #, c-format
 msgid ""
 "This restore needs %ls, but only %ls is free where it goes (%ls).\n"
@@ -11624,6 +11702,19 @@ msgstr "    ... und %d weitere\n"
 
 msgid ""
 "\n"
+"Windows cannot take a snapshot of the disk it is on. Close the program that has it open, then press Scan now, and Back up if you were backing up."
+msgid_plural ""
+"\n"
+"Windows cannot take a snapshot of the disk they are on. Close the program that has them open, then press Scan now, and Back up if you were backing up."
+msgstr[0] ""
+"\n"
+"Windows kann von dem Datenträger, auf dem sie liegt, keine Momentaufnahme machen. Schließen Sie das Programm, das sie geöffnet hat, und klicken Sie dann auf „Jetzt scannen“ und, falls Sie gerade gesichert haben, auf „Sichern“."
+msgstr[1] ""
+"\n"
+"Windows kann von dem Datenträger, auf dem sie liegen, keine Momentaufnahme machen. Schließen Sie das Programm, das sie geöffnet hat, und klicken Sie dann auf „Jetzt scannen“ und, falls Sie gerade gesichert haben, auf „Sichern“."
+
+msgid ""
+"\n"
 "You can close the program that has it open (an email program often keeps its mail files open) and scan again. Or Windows can take a snapshot of the files in use, which no program holds open, and BRODALF can read it from that. Windows will ask for administrator permission.\n"
 "\n"
 "Read it from a snapshot now?"
@@ -12501,6 +12592,16 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
+"%ls (%ls). Windows cannot take a snapshot of the disk it is on: close the program that has it open, then scan again."
+msgid_plural ""
+"%ls (%ls in all). Windows cannot take a snapshot of the disk they are on: close the program that has them open, then scan again."
+msgstr[0] ""
+"%ls (%ls). Windows kann von dem Datenträger, auf dem sie liegt, keine Momentaufnahme machen: Schließen Sie das Programm, das sie geöffnet hat, und scannen Sie dann erneut."
+msgstr[1] ""
+"%ls (%ls insgesamt). Windows kann von dem Datenträger, auf dem sie liegen, keine Momentaufnahme machen: Schließen Sie das Programm, das sie geöffnet hat, und scannen Sie dann erneut."
+
+#, c-format
+msgid ""
 "%ls (%ls). The snapshot could not read it either. Close the program that has it open, then scan again."
 msgid_plural ""
 "%ls (%ls in all). The snapshot could not read them either. Close the program that has them open, then scan again."
@@ -12679,6 +12780,13 @@ msgstr[1] ""
 "\n"
 "\n"
 "Schließen Sie die Laufwerke an, die die letzten Versionen von %lld davon haben: %ls."
+
+msgid ""
+"Bring them up to date\n"
+"BRODALF puts the last version of each back in its folder, from the drives plugged in. An older file is taken away only when a drive plugged in has a good copy of it; otherwise it stays beside, named .brodalf-older."
+msgstr ""
+"Auf den neuesten Stand bringen\n"
+"BRODALF legt die letzte Version jeder Datei von den angeschlossenen Laufwerken wieder in ihren Ordner. Eine ältere Datei wird nur entfernt, wenn ein angeschlossenes Laufwerk eine intakte Kopie von ihr hat; sonst bleibt sie daneben, mit der Endung .brodalf-older."
 
 msgid ""
 "They are right as they are\n"
@@ -16908,78 +17016,5 @@ msgstr "Auch die Namen der Dateien und Ordner dort verbergen"
 msgid "Add it"
 msgstr "Hinzufügen"
 
-#, c-format
-msgid ""
-"%ls is where a folder must go, and was never backed up, so it was left as it is."
-msgstr ""
-"%ls ist da, wo ein Ordner hin muss, und wurde nie gesichert, daher wurde sie so gelassen."
-
-#, c-format
-msgid "%ls was not brought up to date, because %ls is a link."
-msgstr ""
-"%ls wurde nicht auf den neuesten Stand gebracht, weil %ls eine Verknüpfung ist."
-
-#, c-format
-msgid "%ls cannot be read, so it was left as it is."
-msgstr "%ls kann nicht gelesen werden und wurde daher so gelassen."
-
-#, c-format
-msgid ""
-"%ls is open in another program, so it was left as it is. Close it there and bring the files up to date again."
-msgstr ""
-"%ls ist in einem anderen Programm geöffnet und wurde daher so gelassen. Schließen Sie die Datei dort und bringen Sie die Dateien noch einmal auf den neuesten Stand."
-
-#, c-format
-msgid ""
-"%ls was left as it is, because there is a %ls already. Move that one away and bring the files up to date again."
-msgstr ""
-"%ls wurde so gelassen, weil es schon %ls gibt. Verschieben Sie diese Datei und bringen Sie die Dateien noch einmal auf den neuesten Stand."
-
-#, c-format
-msgid ""
-"%ls is not there: its disk may have been unplugged. Nothing was changed."
-msgstr ""
-"%ls ist nicht da: Vielleicht wurde das Laufwerk abgezogen. Es wurde nichts geändert."
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because the disk did not confirm that the newer one lasts. Delete it once you no longer need it."
-msgstr ""
-"Die ältere Version von %ls bleibt als %ls erhalten, weil das Laufwerk nicht bestätigt hat, dass die neuere bleibt. Löschen Sie sie, wenn Sie sie nicht mehr brauchen."
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because this was stopped. Delete it once you no longer need it."
-msgstr ""
-"Die ältere Version von %ls bleibt als %ls erhalten, weil dies abgebrochen wurde. Löschen Sie sie, wenn Sie sie nicht mehr brauchen."
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because it cannot be read or removed. Delete it once you no longer need it."
-msgstr ""
-"Die ältere Version von %ls bleibt als %ls erhalten, weil sie nicht gelesen oder entfernt werden kann. Löschen Sie sie, wenn Sie sie nicht mehr brauchen."
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because it changed since it was backed up. Delete it once you no longer need it."
-msgstr ""
-"Die ältere Version von %ls bleibt als %ls erhalten, weil sie sich seit der Sicherung geändert hat. Löschen Sie sie, wenn Sie sie nicht mehr brauchen."
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because no drive plugged in now has a copy of it that reads back right. Delete it once you no longer need it."
-msgstr ""
-"Die ältere Version von %ls bleibt als %ls erhalten, weil kein angeschlossenes Laufwerk eine Kopie davon hat, die sich fehlerfrei lesen lässt. Löschen Sie sie, wenn Sie sie nicht mehr brauchen."
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because another program has it open. Delete it once you no longer need it."
-msgstr ""
-"Die ältere Version von %ls bleibt als %ls erhalten, weil ein anderes Programm sie geöffnet hat. Löschen Sie sie, wenn Sie sie nicht mehr brauchen."
-
-msgid ""
-"Bring them up to date\n"
-"BRODALF puts the last version of each back in its folder, from the drives plugged in. An older file is taken away only when a drive plugged in has a good copy of it; otherwise it stays beside, named .brodalf-older."
-msgstr ""
-"Auf den neuesten Stand bringen\n"
-"BRODALF legt die letzte Version jeder Datei von den angeschlossenen Laufwerken wieder in ihren Ordner. Eine ältere Datei wird nur entfernt, wenn ein angeschlossenes Laufwerk eine intakte Kopie von ihr hat; sonst bleibt sie daneben, mit der Endung .brodalf-older."
+#~ msgid "Stop"
+#~ msgstr "Stoppen"

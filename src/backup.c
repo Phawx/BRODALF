@@ -5572,6 +5572,8 @@ static const char *restore_tables_pick(bd_catalog *cat, restore_tables *t, int64
     if (restore_before(opts)) return prefix; /* by the names of then */
     int n = opts && opts->picks ? opts->n_picks : *prefix ? 1 : 0, ok = 1;
     if (!n) return prefix;
+    for (int i = 0; opts && opts->picks && i < n; i++)
+        if (!opts->picks[i][0]) return ""; /* the whole root */
     static const char *const add[] = {
         "INSERT OR IGNORE INTO temp.restore_pick SELECT ?3, id FROM nodes WHERE source_id IN (SELECT id FROM sources WHERE ?1=0 OR id=?1) AND rel_path=?2",
         "INSERT OR IGNORE INTO temp.restore_pick SELECT ?3, id FROM nodes WHERE source_id IN (SELECT id FROM sources WHERE ?1=0 OR id=?1)"
@@ -9049,7 +9051,7 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
     bd_restore_step step;
     int mode = restore_mode(opts);
     if (!counts) counts = &own;
-    if ((dest_root && *dest_root) || mode == 3 || restore_before(opts)) return plan_each(cat, source_id, rel_prefix, dest_root, opts, fn, ctx, counts, NULL);
+    if ((dest_root && *dest_root) || mode == 3 || restore_before(opts) || (opts && opts->picks)) return plan_each(cat, source_id, rel_prefix, dest_root, opts, fn, ctx, counts, NULL);
     char *prefix = bd_strdup(rel_prefix ? rel_prefix : "");
     if (!prefix) return BD_ERR_NOMEM;
     for (char *p = prefix; *p; p++) if (*p == '\\') *p = '/';

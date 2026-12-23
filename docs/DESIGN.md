@@ -119,7 +119,7 @@ formula.
 
 Free space is tracked in `space_log(media_id, at_ms, total_bytes,
 free_bytes, event)`, written when a drive is plugged in and before and
-after every backup to it; `media` carries the latest reading.
+after every backup to it (the last 100 for each drive); `media` carries the latest reading.
 
 With "low_priority" (the default) a job's threads run in Windows'
 background mode (`THREAD_MODE_BACKGROUND_BEGIN`: low CPU, I/O and memory
@@ -328,9 +328,12 @@ restored; the restore then ends as failed and says how many had none. A
 destination that is empty, a file, below a file, or on a drive that is not
 there is refused before anything else (`bd_restore_dest_ok`), and its folder
 is made at the start, so one that cannot be made is said once, with why.
-When the disk it is on goes away (its folder is not there, or another
-volume is: `restore_dest_gone`, asked before each group's flush, before a
-folder is made and after a failed write), the restore stops there, says so
+The folder is held open (`bd_hold_folder`), so when the disk it is on goes away
+(its folder is not there, or is another one: `restore_dest_gone`, asked before
+each group's flush, before a folder is made, as soon as a file is made and
+after a failed write) nothing lands on the disk under its mount point: folders
+are made from the one held, never that one itself or above it, and a file made
+elsewhere goes at once. The restore stops there, says so
 once and waits to be continued, as for a full disk. What half-written files it left is noted
 (`restore_left_in`) and they are removed once a restore to that folder is
 done. A file's marks (read-only, hidden, system on Windows; the permission
@@ -1640,10 +1643,20 @@ was is left out of this.
 
 No backup copies such a file, nothing calls its copies missing, and
 `bd_unseen` counts it, so no view says that all is well. `bd_catch_up`
-restores the last versions into the root itself: an older file goes aside as
-`<name>.brodalf-older` first and is removed only when it was a recorded
-version, a drive has a good copy of it and the newer one is in its place;
-what a stop left aside the next run finishes. `bd_behind_keep` says that they
+restores the last versions into the root itself, the one thing that writes in
+the person's own folders. An older file is read (a version the database knows,
+no link, open nowhere else: `bd_open_elsewhere`, a write lease on Linux, an
+open that shares nothing on Windows) and renamed to `<name>.brodalf-older`,
+which lasts before anything else is done. The restore gives the last version
+the name, over nothing, once it is read back and flushed. Then the older one is
+read again, and removed only if a copy of the same contents is read whole from
+a drive plugged in now (`bd_read_back_somewhere`); else it stays, and the log
+says why. What was not restored gets its older file back. So at every moment
+what was there is there under one of two names, or was just read from a drive;
+the scenario `catch-up` of `tests/crashfs/power_cut.py` cuts it everywhere.
+What a stop left aside, or half written, the next run finishes. The setting
+stays until a whole scan, so what a scan cut short recorded as changed is taken
+back by the next one, and goes along when a root becomes part of a larger one. `bd_behind_keep` says that they
 are right as they are, and the next scan counts them as changed and deleted.
 A file renamed since the older backup keeps the name it has here.
 `tests/r2_h1_behind.c` tries it on random PCs.

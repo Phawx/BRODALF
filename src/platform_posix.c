@@ -501,6 +501,95 @@ int bd_rmdir_empty(const char *path)
     return rc == 0 ? 0 : -1;
 }
 
+int bd_open_elsewhere(const char *path)
+{
+    int open_elsewhere = 0;
+#if defined(__linux__) && defined(F_SETLEASE)
+    /* A lease to write is given only when nobody else has the file open. */
+    char *p = dup_native(path);
+    int fd = p ? open(p, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK) : -1;
+    struct statfs fs;
+    if (fd >= 0 && fstatfs(fd, &fs) == 0) {
+        unsigned long type = (unsigned long)fs.f_type & 0xffffffffUL;
+        int net = type == 0x6969UL || type == 0x517BUL || type == 0xFF534D42UL || type == 0xFE534D42UL; /* NFS, SMB */
+        if (!net) fcntl(fd, F_SETSIG, SIGURG); /* who opens it meanwhile sends one that is ignored */
+        errno = 0;
+        if (!net && fcntl(fd, F_SETLEASE, F_WRLCK) == 0) fcntl(fd, F_SETLEASE, F_UNLCK);
+        else if (!net && (errno == EAGAIN || errno == EBUSY)) open_elsewhere = 1;
+    }
+    if (fd >= 0) close(fd);
+    free(p);
+#else
+    (void)path;
+#endif
+    return open_elsewhere;
+}
+
+#ifdef O_PATH
+#define FOLDER_AT (O_PATH | O_DIRECTORY | O_CLOEXEC) /* also one that may not be listed */
+#else
+#define FOLDER_AT (O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+#endif
+
+struct bd_held_folder {
+    int fd;
+    struct stat st;
+    char *path;
+};
+
+bd_held_folder *bd_hold_folder(const char *path)
+{
+    bd_held_folder *h = calloc(1, sizeof(*h));
+    if (!h) return NULL;
+    h->path = dup_native(path);
+    h->fd = h->path ? open(h->path, FOLDER_AT) : -1;
+    if (h->fd >= 0 && fstat(h->fd, &h->st) == 0) return h;
+    bd_release_folder(h);
+    return NULL;
+}
+
+void bd_release_folder(bd_held_folder *h)
+{
+    if (!h) return;
+    if (h->fd >= 0) close(h->fd);
+    free(h->path);
+    free(h);
+}
+
+int bd_held_there(const bd_held_folder *h)
+{
+    struct stat now;
+    return stat(h->path, &now) == 0 && now.st_dev == h->st.st_dev && now.st_ino == h->st.st_ino;
+}
+
+int bd_held_mkdirs(const bd_held_folder *h, const char *path)
+{
+    char *p = dup_native(path);
+    if (!p) return -1;
+    size_t top = strlen(h->path);
+    while (top > 1 && h->path[top - 1] == '/') top--;
+    if (strncmp(p, h->path, top) != 0) {
+        free(p);
+        errno = EINVAL;
+        return -1;
+    }
+    int at = h->fd, rc = 0;
+    char *save = NULL;
+    for (char *name = strtok_r(p + top, "/", &save); name; name = strtok_r(NULL, "/", &save)) {
+        int next = mkdirat(at, name, 0777) == 0 || errno == EEXIST ? openat(at, name, FOLDER_AT | O_NOFOLLOW) : -1;
+        int e = errno;
+        if (at != h->fd) close(at);
+        at = next;
+        errno = e;
+        if (at < 0) { rc = -1; break; }
+    }
+    int e = errno;
+    if (at >= 0 && at != h->fd) close(at);
+    free(p);
+    errno = e;
+    return rc;
+}
+
 FILE *bd_fopen(const char *path, const char *mode)
 {
     char *p = dup_native(path);

@@ -656,23 +656,40 @@ static FILE *new_temp(const char *dest, char **tmp_out)
     return bd_fopen_temp(dest, tmp_out);
 }
 
+static char *parent_folder(const char *path);
+
+/* The folder dest goes in, made if it is not there. */
+static int dest_folder(const bd_held_folder *held, const char *dest)
+{
+    if (!held) return ensure_parent_dir(dest);
+    char *dir = parent_folder(dest);
+    bd_stat_t st;
+    int rc = !dir ? -1 : bd_stat(dir, &st) == 0 && st.is_dir ? 0 : bd_held_mkdirs(held, dir);
+    int e = errno;
+    free(dir);
+    errno = e;
+    return rc;
+}
+
 /* Copy src (size bytes) to a temp file next to dest while hashing; keep
  * the temp file only if the hash matches. src_key decrypts the source,
  * dst_key encrypts the copy. sync: flushed to the disk before it is
  * closed; otherwise the caller flushes it (restore_settle). holes: empty
- * ranges take no room in the copy. Returns 0 and sets *tmp_out on success, 1 on
+ * ranges take no room in the copy. held: the folder all go in (NULL: not
+ * held), whose disk alone may get the file; dest's folder is there then.
+ * Returns 0 and sets *tmp_out on success, 1 on
  * hash mismatch or a damaged encrypted source, -1 when the source cannot
  * be read, -2 when dest's folder cannot be written (*werr: the errno that
  * says why, 0 when the system did not say), -4 if the job was stopped
  * (the temp file is removed in every case but success). */
 static int copy_verified(const char *src, const uint8_t *src_key, const char *dest, const uint8_t *dst_key,
                          const char *expected, int64_t size, int64_t mtime_ns, int64_t btime_ns, int sync, int holes,
-                         char **tmp_out, int64_t *bytes, int *werr)
+                         const bd_held_folder *held, char **tmp_out, int64_t *bytes, int *werr)
 {
     *tmp_out = NULL;
     *werr = 0;
     errno = 0;
-    if (bd_test_dest_read_only || ensure_parent_dir(dest) != 0) {
+    if (bd_test_dest_read_only || dest_folder(held, dest) != 0) {
         *werr = bd_test_dest_read_only ? EROFS : errno;
         return -2;
     }
@@ -682,6 +699,14 @@ static int copy_verified(const char *src, const uint8_t *src_key, const char *de
     if (!out) {
         if (errno == ENOMEM) return -1;
         *werr = errno;
+        return -2;
+    }
+    /* Made just now on another disk than the one it is for. */
+    if (held && !bd_held_there(held)) {
+        fclose(out);
+        bd_remove(tmp);
+        free(tmp);
+        *werr = ENODEV;
         return -2;
     }
     char hash[BD_HASH_HEX_LEN + 1];
@@ -736,6 +761,9 @@ int64_t bd_job_start(bd_catalog *cat, const char *kind, int64_t media_id)
     return bd_job_start_ex(cat, kind, media_id, NULL);
 }
 
+/* How long what a restore found or wrote is kept for going on with it. */
+#define CHECKED_KEPT_MS (30 * 86400000LL)
+
 int64_t bd_job_start_ex(bd_catalog *cat, const char *kind, int64_t media_id, const char *detail)
 {
     /* That a job ran is no change that makes a drive's copy of the database
@@ -757,13 +785,19 @@ int64_t bd_job_start_ex(bd_catalog *cat, const char *kind, int64_t media_id, con
     if (strcmp(kind, "backup") == 0) bd_wrote_begin(cat, media_id);
     bd_jobs_running_add(cat, id, kind, media_id, detail, now);
     bd_job_power_begin(bd_option_get(cat, "low_priority"));
-    /* Only each drive's last backup and check are shown, and what a job
-     * changed is said by its number (history.c): older rows are dropped, but
-     * for those. */
+    /* A restore nobody went on with. */
+    char left[32];
+    if (strcmp(kind, "restore") != 0 && bd_setting_get(cat, "restore_checked_ms", left, sizeof(left)) &&
+        bd_is_old(strtoll(left, NULL, 10), CHECKED_KEPT_MS))
+        bd_restore_checked_clear(cat);
+    /* Only each drive's last backup and check are shown, and the last whole
+     * scan of each root, and what a job changed is said by its number
+     * (history.c): older rows are dropped, but for those. */
     if (id > 2000) {
-        char sql[192];
+        char sql[288];
         snprintf(sql, sizeof(sql),
-                 "DELETE FROM jobs WHERE id<=%lld AND changed=0 AND id NOT IN (SELECT MAX(id) FROM jobs GROUP BY media_id, kind)",
+                 "DELETE FROM jobs WHERE id<=%lld AND changed=0 AND id NOT IN (SELECT MAX(id) FROM jobs GROUP BY media_id, kind)"
+                 " AND id NOT IN (SELECT MAX(job_id) FROM root_scans WHERE whole<>0 GROUP BY source_id)",
                  (long long)(id - 2000));
         bd_exec(cat, sql);
     }
@@ -777,6 +811,7 @@ void bd_job_finish(bd_catalog *cat, int64_t job_id, const char *status, int64_t 
     bd_job_ended(cat);
     int64_t before = cat->changes;
     sqlite3_stmt *u;
+    int txn = bd_txn_begin(cat);
     if (job_id && sqlite3_prepare_v2(cat->db, "UPDATE jobs SET finished_ms=?, status=?, files_done=?, files_failed=?, bytes_done=? WHERE id=?", -1, &u, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(u, 1, bd_now_ms());
         sqlite3_bind_text(u, 2, status, -1, SQLITE_STATIC);
@@ -800,6 +835,7 @@ void bd_job_finish(bd_catalog *cat, int64_t job_id, const char *status, int64_t 
         sqlite3_step(u);
         sqlite3_finalize(u);
     }
+    bd_txn_end(cat, txn, 1);
     bd_jobs_running_remove(cat, job_id);
     bd_catalog_noted(cat, before);
 }
@@ -5922,7 +5958,8 @@ bd_status bd_list_gone_before(bd_catalog *cat, int64_t media_id, bd_changed_fn f
  * time, so such a file is compared again. ctime_ns is 0 where the file
  * system keeps no change time (then size and modified time are all there
  * is), and NULL in a row an older BRODALF wrote: that file is compared
- * again too. */
+ * again too. Both go when the restore has nothing left to do, or was left
+ * for CHECKED_KEPT_MS. */
 #define RESTORE_TABLES                                                                                  \
     "CREATE TABLE IF NOT EXISTS restore_checked(node_id INTEGER PRIMARY KEY, version_id INTEGER NOT NULL," \
     " size INTEGER NOT NULL, mtime_ns INTEGER NOT NULL, ctime_ns INTEGER);"                             \
@@ -5998,6 +6035,7 @@ static char *checked_place(int flat, const char *dest_root)
 }
 
 static int path_up(char *p);
+static int checked_table_ctime(bd_catalog *cat);
 
 typedef struct restore_file_item {
     int64_t version_id, size, mtime, btime;
@@ -6074,7 +6112,8 @@ typedef struct {
     restore_there *there;      /* found already there, waiting for their group's flush */
     size_t nthere, capthere;
     char *link_said;           /* the last link named by restore_link_in_way */
-    char dest_volume[1024];    /* the volume the files go to (bd_drive_volume_key), "" not known */
+    bd_held_folder *held;      /* dest_root, held open: the disk the files go to (NULL: could not be) */
+    char dest_volume[1024];    /* its volume (bd_drive_volume_key), "" not known */
     int dest_gone;             /* the disk they go to went away: the restore stopped */
     int then;                  /* the files as they were at a date (before_ms) */
     int64_t no_copy;           /* files no drive holds a good copy of, the first NO_COPY_NAMED of them named */
@@ -6092,21 +6131,21 @@ static int restore_dest_gone(restore_run *r)
     bd_stat_t st;
     if (r->dest_gone || !r->dest_root[0]) return r->dest_gone;
     int there = bd_stat(r->dest_root, &st) == 0 && st.is_dir;
-    if (!there) r->dest_gone = 1;
+    if (!there || (r->held && !bd_held_there(r->held))) r->dest_gone = 1;
     else if (r->dest_volume[0] && bd_drive_volume_key(r->dest_root, now, sizeof(now)) == 0 && strcmp(now, r->dest_volume) != 0)
         r->dest_gone = 1;
     return r->dest_gone;
 }
 
 /* bd_mkdirs for a folder where the files go, the folders it makes kept in
- * r->made. */
+ * r->made. Never the folder they all go in, which is there from the start:
+ * gone with its disk, it would be made again on the disk under its mount
+ * point. */
 static int restore_mkdirs(restore_run *r, const char *dir)
 {
     bd_stat_t st;
     size_t from = r->nmade;
     if (bd_stat(dir, &st) == 0 && st.is_dir) return 0;
-    /* Not the folder they all go in, which is there from the start: gone
-     * with its disk, it would be made again under the mount point. */
     if (restore_dest_gone(r)) return -1;
     /* Those that are not there, from it up. */
     char *p = bd_strdup(dir);
@@ -6124,7 +6163,8 @@ static int restore_mkdirs(restore_run *r, const char *dir)
     }
     free(p);
     errno = 0;
-    int rc = bd_mkdirs(dir), e = errno;
+    int rc = r->held ? bd_held_mkdirs(r->held, dir) : bd_mkdirs(dir), e = errno;
+    if (rc != 0) restore_dest_gone(r);
     while (rc != 0 && r->nmade > from) free(r->made[--r->nmade]);
     errno = e;
     return rc;
@@ -6140,6 +6180,17 @@ static int cmp_text(const void *a, const void *b)
  * NULL if none. A restore writes nothing through one, so nothing lands
  * outside the folder chosen, or in a backup root (critique 0.23.0,
  * U112). */
+static char *link_on_way(const char *root, const char *path, int *is_file);
+
+char *bd_link_on_way(const char *root, const char *path)
+{
+    int is_file = 0;
+    char *link = link_on_way(root, path, &is_file);
+    if (!is_file) return link;
+    free(link);
+    return NULL;
+}
+
 static char *link_on_way(const char *root, const char *path, int *is_file)
 {
     if (is_file) *is_file = 0;
@@ -6254,6 +6305,92 @@ static void checked_flush(bd_catalog *cat, restore_run *r)
         sqlite3_finalize(u);
     }
     r->nrows = 0;
+}
+
+int bd_restored_there(bd_catalog *cat, int64_t node_id, int64_t version_id, const char *path)
+{
+    sqlite3_stmt *q;
+    bd_stat_t st;
+    if (bd_stat(path, &st) != 0 || !st.is_file || sqlite3_prepare_v2(cat->db, CHECKED_SQL, -1, &q, NULL) != SQLITE_OK) return 0;
+    sqlite3_bind_int64(q, 1, node_id);
+    sqlite3_bind_int64(q, 2, version_id);
+    sqlite3_bind_int64(q, 3, st.size);
+    sqlite3_bind_int64(q, 4, st.mtime_ns);
+    sqlite3_bind_int64(q, 5, checked_ctime(path, &st));
+    int yes = sqlite3_step(q) == SQLITE_ROW;
+    sqlite3_finalize(q);
+    return yes;
+}
+
+/* A restore with nothing left to do: what is known of its files is kept while
+ * the program runs, in a table of the same name that SQLite finds first, and
+ * the database holds it no more. */
+static void checked_finished(bd_catalog *cat)
+{
+    int began = bd_txn_begin(cat);
+    int ok = bd_exec(cat, "CREATE TEMP TABLE IF NOT EXISTS restore_checked(node_id INTEGER PRIMARY KEY, version_id INTEGER NOT NULL,"
+                          " size INTEGER NOT NULL, mtime_ns INTEGER NOT NULL, ctime_ns INTEGER)") == 0 &&
+             bd_exec(cat, "INSERT OR REPLACE INTO temp.restore_checked SELECT node_id, version_id, size, mtime_ns, ctime_ns FROM main.restore_checked") == 0 &&
+             bd_exec(cat, "DELETE FROM main.restore_checked") == 0 && bd_exec(cat, "DELETE FROM settings WHERE key='restore_checked_ms'") == 0;
+    bd_txn_end(cat, began, ok);
+}
+
+/* A restore begins: in the database again, for going on with it. */
+static int checked_begin(bd_catalog *cat)
+{
+    if (bd_exec(cat, RESTORE_TABLES) != 0 || checked_table_ctime(cat) != 0) return -1;
+    if (!one_row(cat, "SELECT 1 FROM temp.sqlite_master WHERE name='restore_checked' AND ?1", 1)) return 0;
+    int began = bd_txn_begin(cat);
+    int ok = bd_exec(cat, "INSERT OR REPLACE INTO main.restore_checked(node_id, version_id, size, mtime_ns, ctime_ns)"
+                          " SELECT node_id, version_id, size, mtime_ns, ctime_ns FROM temp.restore_checked") == 0 &&
+             bd_exec(cat, "DROP TABLE temp.restore_checked") == 0;
+    return bd_txn_end(cat, began, ok);
+}
+
+void bd_restore_checked_clear(bd_catalog *cat)
+{
+    /* A table never made has nothing to forget. */
+    bd_exec(cat, "DROP TABLE IF EXISTS temp.restore_checked");
+    bd_exec(cat, "DELETE FROM main.restore_checked; DELETE FROM settings WHERE key IN ('restore_checked_for','restore_checked_ms')");
+}
+
+static int read_back_of(bd_catalog *cat, int64_t node_id, const char *hash, int64_t size, struct bd_store **store)
+{
+    sqlite3_stmt *q;
+    int right = 0;
+    if (sqlite3_prepare_v2(cat->db, node_id ?
+                           "SELECT c.path_on_media, c.media_id, (c.encrypted<>0 OR m.encrypted<>0) AS sealed FROM versions v JOIN copies c ON c.version_id=v.id"
+                           " JOIN temp.connected k ON k.media_id=c.media_id JOIN media m ON m.id=c.media_id"
+                           " WHERE v.node_id=?3 AND v.hash=?1 AND v.size=?2 AND c.state='ok' ORDER BY sealed, c.media_id" :
+                           "SELECT c.path_on_media, c.media_id, (c.encrypted<>0 OR m.encrypted<>0) AS sealed FROM versions v JOIN copies c ON c.version_id=v.id"
+                           " JOIN temp.connected k ON k.media_id=c.media_id JOIN media m ON m.id=c.media_id"
+                           " WHERE v.hash=?1 AND v.size=?2 AND c.state='ok' ORDER BY sealed, c.media_id", -1, &q, NULL) != SQLITE_OK)
+        return 0;
+    sqlite3_bind_text(q, 1, hash, -1, SQLITE_STATIC);
+    sqlite3_bind_int64(q, 2, size);
+    if (node_id) sqlite3_bind_int64(q, 3, node_id);
+    while (!right && bd_row(cat, q)) {
+        const char *rel = (const char *)sqlite3_column_text(q, 0);
+        int64_t media = sqlite3_column_int64(q, 1);
+        int sealed = sqlite3_column_int(q, 2), temp = 0;
+        char *path = NULL, have[BD_HASH_HEX_LEN + 1];
+        if (!rel || !bd_stored_path_safe(rel) || (sealed && !cat->have_key)) continue;
+        if (!*store || (*store)->media_id != media) {
+            bd_store_close(*store);
+            *store = bd_store_open(cat, media);
+        }
+        if (*store && bd_store_fetch(*store, rel, &path, &temp) == 0) {
+            right = bd_hash_copy_fresh(path, sealed ? cat->key : NULL, have, NULL) == 0 && strcmp(have, hash) == 0;
+            bd_store_release(path, temp);
+        }
+    }
+    sqlite3_finalize(q);
+    return right;
+}
+
+int bd_read_back_somewhere(bd_catalog *cat, int64_t node_id, const char *hash, int64_t size, struct bd_store **store)
+{
+    return (node_id && read_back_of(cat, node_id, hash, size, store)) || read_back_of(cat, 0, hash, size, store);
 }
 
 /* Cut the last name off the path p, in place ("C:\a\b" to "C:\a", "/a"
@@ -7187,7 +7324,7 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
             bd_stat_t cs;
             int holes = data >= 0 || (r->holes && it->size >= BD_HOLES_MIN && !c->sealed && bd_stat(src, &cs) == 0 && cs.sparse);
             rc = copy_verified(src, c->sealed ? cat->key : NULL, target, NULL, it->hash, it->size, it->mtime, it->btime,
-                               !r->grouped, holes, &tmp, &bytes, &w);
+                               !r->grouped, holes, r->held, &tmp, &bytes, &w);
             if (rc == 0) {
                 restore_pending p = {{-1, {0}, 0}, tmp, (char *)target, (char *)dest, (char *)it->hash, (char *)it->source_name,
                                      (char *)it->rel, (char *)it->when, tried > 1 ? c->label : NULL, it->version_id,
@@ -7357,11 +7494,11 @@ static sqlite3_stmt *same_contents_stmt(bd_catalog *cat, restore_run *r)
 static int checked_table_ctime(bd_catalog *cat)
 {
     sqlite3_stmt *probe;
-    if (sqlite3_prepare_v2(cat->db, "SELECT ctime_ns FROM restore_checked LIMIT 0", -1, &probe, NULL) == SQLITE_OK) {
+    if (sqlite3_prepare_v2(cat->db, "SELECT ctime_ns FROM main.restore_checked LIMIT 0", -1, &probe, NULL) == SQLITE_OK) {
         sqlite3_finalize(probe);
         return 0;
     }
-    return bd_exec(cat, "ALTER TABLE restore_checked ADD COLUMN ctime_ns INTEGER");
+    return bd_exec(cat, "ALTER TABLE main.restore_checked ADD COLUMN ctime_ns INTEGER");
 }
 
 bd_status bd_restore_dest_ok(bd_catalog *cat, const char *dest)
@@ -7676,6 +7813,8 @@ static bd_status restore_run_begin(bd_catalog *cat, restore_run *r, const char *
     bd_stat_t dst;
     if (bd_stat(dest_root, &dst) != 0) {
         errno = 0;
+        if (opts && opts->behind_only)
+            return bd_fail(cat, BD_ERR_IO, "%s is not there: its disk may have been unplugged. Nothing was changed", dest_root);
         if (bd_mkdirs(dest_root) != 0) {
             char buf[96];
             int e = errno;
@@ -7684,11 +7823,12 @@ static bd_status restore_run_begin(bd_catalog *cat, restore_run *r, const char *
         }
         r->dest_made = 1;
     }
+    r->held = bd_hold_folder(dest_root);
     if (bd_drive_volume_key(dest_root, r->dest_volume, sizeof(r->dest_volume)) != 0) r->dest_volume[0] = '\0';
     beside_day(r->day, sizeof(r->day));
     /* What was found there counts for one place: a restore to another
      * forgets it first. Without the table it is only not used. */
-    if (place && bd_exec(cat, RESTORE_TABLES) == 0 && checked_table_ctime(cat) == 0) {
+    if (place && checked_begin(cat) == 0) {
         sqlite3_stmt *q;
         int same = 0;
         if (sqlite3_prepare_v2(cat->db, CHECKED_FOR_SQL, -1, &q, NULL) == SQLITE_OK) {
@@ -7697,6 +7837,9 @@ static bd_status restore_run_begin(bd_catalog *cat, restore_run *r, const char *
             sqlite3_finalize(q);
         }
         if (same || (bd_exec(cat, "DELETE FROM restore_checked") == 0 && bd_setting_set(cat, "restore_checked_for", place) == 0)) {
+            char now[32];
+            snprintf(now, sizeof(now), "%lld", (long long)bd_now_ms());
+            bd_setting_set(cat, "restore_checked_ms", now);
             if (sqlite3_prepare_v2(cat->db, CHECKED_SQL, -1, &r->checked, NULL) != SQLITE_OK) r->checked = NULL;
         }
     }
@@ -7743,6 +7886,8 @@ static void restore_run_end(bd_catalog *cat, restore_run *r, bd_log_fn log, void
     free(r->made);
     r->made = NULL;
     r->nmade = r->capmade = 0;
+    bd_release_folder(r->held);
+    r->held = NULL;
     if (r->dest_root && r->dest_made && !r->dest_gone) bd_rmdir_empty(r->dest_root); /* nothing went into it */
     free(r->dest_root);
     free(r->link_said);
@@ -8223,6 +8368,10 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
                   gone || full || unread ? "failed" : cancelled ? "stopped"
                   : stats->files_failed || stats->files_offline || stats->files_need_passphrase ? "partial" : "done",
                   stats->files_restored, stats->files_failed, stats->bytes_restored);
+    /* Nothing is left to do there: what was found need not be known again. */
+    if (mode != 4 && !gone && !full && !unread && !cancelled && !stats->files_failed && !stats->files_offline && !stats->files_need_passphrase &&
+        !stats->files_conflict && !stats->files_link)
+        checked_finished(cat);
     if (gone) {
         stats->drive_gone = run.gone_id;
         s = restore_gone(cat, &run);
@@ -9050,8 +9199,7 @@ bd_status bd_restore_pending_clear(bd_catalog *cat)
 {
     /* Tables never made have nothing to forget. */
     bd_exec(cat, "DELETE FROM restore_pending");
-    bd_exec(cat, "DELETE FROM restore_checked");
-    bd_exec(cat, "DELETE FROM settings WHERE key='restore_checked_for'");
+    bd_restore_checked_clear(cat);
     return BD_OK;
 }
 

@@ -1431,6 +1431,7 @@ static void test_rescan_quiet(void)
     bd_scan_stats ss;
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     int64_t first = count_rows(cat, "SELECT last_scan_ms FROM sources");
+    int64_t first_mark = count_rows(cat, "SELECT scan_mark FROM sources"); /* a tick before, when the job began then */
     int64_t nodes = count_rows(cat, "SELECT COUNT(*) FROM nodes");
     CHECK(first > 0 && nodes == 32);
 
@@ -1441,7 +1442,7 @@ static void test_rescan_quiet(void)
     sqlite3_update_hook(cat->db, NULL, NULL);
     int64_t second = count_rows(cat, "SELECT last_scan_ms FROM sources");
     CHECK(second > first && ss.files_seen == 30 && ss.files_new == 0 && ss.files_changed == 0);
-    CHECK(rq_rows(cat, "SELECT COUNT(*) FROM nodes WHERE last_seen_ms=%lld AND deleted=0", first) == nodes);
+    CHECK(rq_rows(cat, "SELECT COUNT(*) FROM nodes WHERE last_seen_ms=%lld AND deleted=0", first_mark) == nodes);
     CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted<>0") == 0);
     /* The root's scan time and the job's record: no file's row. */
     CHECK(w.nodes == 0 && w.rows <= 6);
@@ -1453,12 +1454,13 @@ static void test_rescan_quiet(void)
     CHECK(third > second);
     CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted=1") == 1);
     CHECK(rq_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted=1 AND rel_path='sub/f01.txt' AND " BD_SQL_LAST_SEEN("nodes") "=%lld", second) == 1);
-    CHECK(rq_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted=0 AND last_seen_ms=%lld", first) == nodes - 1);
+    CHECK(rq_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted=0 AND last_seen_ms=%lld", first_mark) == nodes - 1);
 
     /* Back again: found, with this scan's time. */
     write_file(at("rq/Src/sub/f01.txt"), "rq/Src/sub/f01.txt");
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     int64_t fourth = count_rows(cat, "SELECT scan_mark FROM sources"); /* its time, or later when a scan had that */
+    int64_t fourth_ms = count_rows(cat, "SELECT last_scan_ms FROM sources"); /* its time, a tick later when the job began then */
     CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted<>0") == 0);
     CHECK(rq_rows(cat, "SELECT COUNT(*) FROM nodes WHERE rel_path='sub/f01.txt' AND last_seen_ms=%lld", fourth) == 1);
 
@@ -1469,7 +1471,7 @@ static void test_rescan_quiet(void)
     }
     CHECK(bd_rmdir_empty(at("rq/Src/top")) == 0);
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
-    CHECK(rq_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted=1 AND " BD_SQL_LAST_SEEN("nodes") "=%lld", fourth) == 11);
+    CHECK(rq_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted=1 AND " BD_SQL_LAST_SEEN("nodes") "=%lld", fourth_ms) == 11);
     int64_t fifth = count_rows(cat, "SELECT last_scan_ms FROM sources");
 
     /* Stopped part way, then gone: the stopped scan marks nothing deleted

@@ -171,10 +171,14 @@ bd_status bd_media_record_connected(bd_catalog *cat, int64_t media_id, const cha
     return rc == SQLITE_DONE ? BD_OK : bd_fail_db(cat, "record connected drive");
 }
 
+/* Rows of space_log kept for each drive. */
+#define SPACE_LOG_KEPT 100
+
 void bd_media_note_space(bd_catalog *cat, int64_t media_id, int64_t total, int64_t free_bytes, const char *event)
 {
     sqlite3_stmt *u;
     int64_t now = bd_now_ms(), before = cat->changes; /* a reading: no change to count */
+    int txn = bd_txn_begin(cat);
     if (sqlite3_prepare_v2(cat->db, "UPDATE media SET total_bytes=?, free_bytes=? WHERE id=?", -1, &u, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(u, 1, total);
         sqlite3_bind_int64(u, 2, free_bytes);
@@ -192,6 +196,13 @@ void bd_media_note_space(bd_catalog *cat, int64_t media_id, int64_t total, int64
         sqlite3_step(u);
         sqlite3_finalize(u);
     }
+    if (sqlite3_prepare_v2(cat->db, "DELETE FROM space_log WHERE rowid IN (SELECT rowid FROM space_log WHERE media_id=? ORDER BY at_ms DESC, rowid DESC"
+                                    " LIMIT -1 OFFSET " BD_STR(SPACE_LOG_KEPT) ")", -1, &u, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(u, 1, media_id);
+        sqlite3_step(u);
+        sqlite3_finalize(u);
+    }
+    bd_txn_end(cat, txn, 1);
     bd_catalog_noted(cat, before);
 }
 
@@ -206,15 +217,18 @@ void bd_media_space_again(bd_catalog *cat, int64_t media_id, int64_t less)
         "UPDATE space_log SET total_bytes=?2, free_bytes=?3 WHERE rowid=(SELECT rowid FROM space_log WHERE media_id=?1"
         " ORDER BY at_ms DESC, rowid DESC LIMIT 1)",
     };
-    for (int i = 0; read && i < 2; i++) {
+    if (!read) return;
+    int began = bd_txn_begin(cat);
+    for (int i = 0; i < 2; i++) {
         sqlite3_stmt *u;
-        if (sqlite3_prepare_v2(cat->db, sql[i], -1, &u, NULL) != SQLITE_OK) return;
+        if (sqlite3_prepare_v2(cat->db, sql[i], -1, &u, NULL) != SQLITE_OK) break;
         sqlite3_bind_int64(u, 1, media_id);
         sqlite3_bind_int64(u, 2, total);
         sqlite3_bind_int64(u, 3, free_bytes > less ? free_bytes - less : 0);
         sqlite3_step(u);
         sqlite3_finalize(u);
     }
+    bd_txn_end(cat, began, 1);
 }
 
 int64_t bd_media_id_for_uuid(bd_catalog *cat, const char *uuid)
@@ -519,25 +533,43 @@ int bd_media_needs_check(bd_catalog *cat, int64_t media_id)
 static bd_status fail_locked(bd_catalog *cat, const char *root);
 static bd_status fail_id_file(bd_catalog *cat, const char *root, int state);
 
-static void read_hardware(bd_catalog *cat, int64_t media_id, const char *root, bd_log_fn log, void *log_ctx)
+/* What the disk a drive is on says of itself, kept with the drive. */
+static void keep_hardware(bd_catalog *cat, int64_t media_id, const char *root, int read, const bd_drive_hw *hw, bd_log_fn log, void *log_ctx)
 {
-    bd_drive_hw hw;
-    int rc = bd_test_hw_read ? bd_test_hw_read(root, &hw) : bd_drive_hw_read(root, &hw);
-    if (rc == 0) bd_media_store_hw(cat, media_id, &hw, log, log_ctx);
+    if (read) bd_media_store_hw(cat, media_id, hw, log, log_ctx);
     /* A disk that says nothing but which one it is now. */
-    else if (hw.disk_now[0]) {
+    else if (hw->disk_now[0]) {
         char *at = bd_connected_root(cat, media_id);
-        bd_disk_resolve(cat, media_id, 0, at, &hw, 1, NULL);
+        bd_disk_resolve(cat, media_id, 0, at, hw, 1, NULL);
         free(at);
     }
     /* Set up or plugged in: said each time, to the job's log, or where
      * there is none (setting a drive up) to the app's. */
     const char *cache = "this drive does not say it can write out its cache on request; a power cut or pulling it out "
                         "right after a backup can lose its last copies";
-    if (rc == 0 && hw.cache_no_flush) {
+    if (read && hw->cache_no_flush) {
         if (log) bd_logf(log, log_ctx, "%s: %s", root, cache);
         else bd_applog("%s: %s", root, cache);
     }
+}
+
+/* The drive is plugged in at root now, with its ID file there (so not
+ * wiped after all: what was in doubt of it before that is again), and what
+ * its disk says of itself. */
+static bd_status plugged_in(bd_catalog *cat, int64_t media_id, const char *root, bd_log_fn log, void *log_ctx)
+{
+    /* Asked first: a disk can take seconds to answer, and nothing else is to
+     * wait for the database meanwhile. */
+    bd_drive_hw hw;
+    int read = (bd_test_hw_read ? bd_test_hw_read(root, &hw) : bd_drive_hw_read(root, &hw)) == 0;
+    int txn = bd_txn_begin(cat);
+    bd_status s = bd_media_record_connected(cat, media_id, root);
+    if (s == BD_OK) {
+        bd_drive_stand(cat, media_id, 0, BD_STAND_WIPED | BD_STAND_MAYBE_WIPED);
+        keep_hardware(cat, media_id, root, read, &hw, log, log_ctx);
+    }
+    if (bd_txn_end(cat, txn, s == BD_OK) != 0 && s == BD_OK) s = bd_fail_db(cat, "record connected drive");
+    return s;
 }
 
 static bd_status set_text(bd_catalog *cat, const char *sql, int64_t media_id, const char *text)
@@ -753,9 +785,10 @@ bd_status bd_media_init(bd_catalog *cat, const char *root, const char *label, un
     mf.secondary = secondary;
     mf.hide_names = hide_names;
 
-    /* In the database once its ID file lasts, never before: cut in between,
-     * the disk is known by that file when it is next connected; the other
-     * way round it would be taken for the drive, wiped. */
+    /* In the database, with what is known of it, once its ID file lasts,
+     * never before: cut in between, the disk is known by that file when it
+     * is next connected; the other way round it would be taken for the
+     * drive, wiped. */
     int txn = bd_txn_begin(cat);
     int64_t id = bd_media_insert(cat, mf.media_uuid, mf.label, encrypted);
     if (!id) {
@@ -767,12 +800,9 @@ bd_status bd_media_init(bd_catalog *cat, const char *root, const char *label, un
     if (secondary) media_set_secondary(cat, id);
     if (hide_names) media_set_hide_names(cat, id);
     int wrote = bd_media_file_write(path, &mf);
+    free(path);
     if (wrote != 0) {
-        free(path);
         bd_txn_end(cat, txn, 0);
-        /* Not known to the catalog until its ID file lasts: one that is
-         * there but not confirmed is known again (re-registered) when the
-         * drive is next connected. */
         if (wrote == -2)
             return bd_fail(cat, BD_ERR_IO,
                            "the disk at %s did not confirm that its new drive ID file lasts, so it was not set up; once it "
@@ -780,10 +810,8 @@ bd_status bd_media_init(bd_catalog *cat, const char *root, const char *label, un
                            root, mf.label);
         return bd_fail(cat, BD_ERR_IO, "cannot write the drive ID file on %s", root);
     }
-    free(path);
-    if (bd_txn_end(cat, txn, 1) != 0) return bd_fail_db(cat, "add drive");
-    bd_status s = bd_media_record_connected(cat, id, root);
-    if (s == BD_OK) read_hardware(cat, id, root, NULL, NULL);
+    bd_status s = plugged_in(cat, id, root, NULL, NULL);
+    if (bd_txn_end(cat, txn, s == BD_OK) != 0 && s == BD_OK) s = bd_fail_db(cat, "add drive");
     if (s == BD_OK && out_media_id) *out_media_id = id;
     /* Every drive gets the latest catalog as soon as it is added. A copy
      * that fails here is put there by the next backup. */
@@ -1794,9 +1822,7 @@ bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root)
         return bd_fail(cat, BD_ERR_IO, "cannot write the drive ID file on %s; its copies stay marked missing", root);
     }
     free(path);
-    s = bd_media_record_connected(cat, media_id, root);
-    if (s == BD_OK) read_hardware(cat, media_id, root, NULL, NULL);
-    return s;
+    return plugged_in(cat, media_id, root, NULL, NULL);
 }
 
 bd_status bd_media_id_rewrite(bd_catalog *cat, int64_t media_id, const char *root)
@@ -1902,10 +1928,8 @@ bd_status bd_media_id_rewrite(bd_catalog *cat, int64_t media_id, const char *roo
                        "\"%s\", and its copies are due for a read back",
                        root, mf.label);
     if (wrote != 0) return bd_fail(cat, BD_ERR_IO, "cannot write the drive ID file on %s; its copies are due for a read back", root);
-    s = bd_media_record_connected(cat, media_id, root);
+    s = plugged_in(cat, media_id, root, NULL, NULL);
     if (s != BD_OK) return s;
-    bd_drive_stand(cat, media_id, 0, BD_STAND_WIPED | BD_STAND_MAYBE_WIPED);
-    read_hardware(cat, media_id, root, NULL, NULL);
     /* Those of its copies that are not right do not count. */
     bd_media_look_copies(cat, media_id, root, NULL, NULL);
     return BD_OK;
@@ -2340,16 +2364,12 @@ bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media
         }
     }
     free(was);
-    bd_status s = bd_media_record_connected(cat, id, root);
+    bd_status s = plugged_in(cat, id, root, log, log_ctx);
     if (s != BD_OK) { sqlite3_free(state); return s; }
-    /* It is here with its ID file: not wiped after all. What was in doubt
-     * of it before that is again. */
-    bd_drive_stand(cat, id, 0, BD_STAND_WIPED | BD_STAND_MAYBE_WIPED);
     /* A rename in the app stays in the catalog: the ID file keeps the name
      * the drive was set up with. Writing it again would replace it, which
      * on FAT and exFAT is a delete and then a rename, and a power cut in
      * between would leave the drive with no ID file at all. */
-    read_hardware(cat, id, root, log, log_ctx);
     /* Where it is, its free space and its health figures are readings, to
      * be taken again next time: no change that needs saving of its own.
      * One that changes what counts on it (a new disk, failing health, a
@@ -2519,8 +2539,7 @@ bd_status bd_media_split(bd_catalog *cat, const char *root, const char *label, i
     if (original) bd_drive_doubt_over(cat, from);
     if (at) bd_media_connect(cat, at, NULL, NULL, NULL);
     free(at);
-    s = bd_media_record_connected(cat, id, root);
-    if (s == BD_OK) read_hardware(cat, id, root, NULL, NULL);
+    s = plugged_in(cat, id, root, NULL, NULL);
     if (s == BD_OK && new_id) *new_id = id;
     if (s == BD_OK) bd_catalog_copy_to_media(cat, id);
     return given < 0 ? bd_fail_db(cat, "record what is on the drive") : s;
@@ -2555,13 +2574,10 @@ static void seen_now(bd_catalog *cat)
     while (n < 256 && bd_row(cat, q)) ids[n++] = sqlite3_column_int64(q, 0);
     sqlite3_finalize(q);
     int64_t now = bd_now_ms();
-    int began = 0;
+    int txn = 0;
     for (int i = 0; i < n; i++) {
         if (!media_there(cat, ids[i])) continue;
-        if (!began) {
-            if (bd_exec(cat, "BEGIN") != 0) return;
-            began = 1;
-        }
+        if (!txn && (txn = bd_txn_begin(cat)) < 0) return;
         if (sqlite3_prepare_v2(cat->db, "UPDATE media SET last_seen_ms=? WHERE id=? AND COALESCE(last_seen_ms,0)<?", -1, &q, NULL) !=
             SQLITE_OK)
             break;
@@ -2571,7 +2587,7 @@ static void seen_now(bd_catalog *cat)
         sqlite3_step(q);
         sqlite3_finalize(q);
     }
-    if (began && bd_commit(cat) != 0) bd_exec(cat, "ROLLBACK");
+    bd_txn_end(cat, txn, 1);
 }
 
 void bd_media_seen_saving(bd_catalog *cat)
@@ -3703,7 +3719,12 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
     bd_progress_begin(cat, mode == CHECK_EVERY ? "check" : "verify", total_files, total_bytes);
     int64_t job = bd_job_start(cat, mode == CHECK_EVERY ? "check" : "read back", media_id);
 
-    if (bd_exec(cat, "BEGIN") != 0) { s = bd_fail_db(cat, "begin drive check"); goto done; }
+    if (bd_exec(cat, "BEGIN") != 0) {
+        s = bd_fail_db(cat, "begin drive check");
+        bd_job_finish(cat, job, "failed", 0, 0, 0);
+        bd_progress_end(cat);
+        goto done;
+    }
     sqlite3_bind_int64(q, 1, media_id);
     sqlite3_bind_int(q, 2, mode);
     sqlite3_bind_int64(q, 3, due_before);

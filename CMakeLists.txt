@@ -334,6 +334,10 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(r2_g3_case PRIVATE brodalf_core)
     target_include_directories(r2_g3_case PRIVATE src)
     add_test(NAME r2_g3_case COMMAND r2_g3_case)
+    add_executable(r2_k2_engine tests/r2_k2_engine.c)
+    target_link_libraries(r2_k2_engine PRIVATE brodalf_core)
+    target_include_directories(r2_k2_engine PRIVATE src)
+    add_test(NAME r2_k2_engine COMMAND r2_k2_engine)
     add_executable(test_read_back tests/test_read_back.c)
     target_link_libraries(test_read_back PRIVATE brodalf_core)
     target_include_directories(test_read_back PRIVATE src)
@@ -752,6 +756,9 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r2_h1_past
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r2_h1_past.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r2-h1-past)
+            add_test(NAME r2_k2_catchup
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r2_k2_catchup.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r2-k2-catchup)
             add_test(NAME cli_fixes_026d
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_026d.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-026d

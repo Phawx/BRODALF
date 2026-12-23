@@ -292,7 +292,7 @@ if tests("place"):
         run(0, "place: backup", "backup", db, box, has="1 copied")
         run(0, "place: scan again", "scan", db)
         o = run(0, "place: tree", "tree", db, "--json")
-        if "BRODALF" in o:
+        if '"name":"BRODALF' in o.replace('": "', '":"'): # the folder's own path may hold the word
             bad("place, %s first: its copies are backed up as files\n%s" % (order, o))
 
 if tests("key"):

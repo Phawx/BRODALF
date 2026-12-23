@@ -501,7 +501,8 @@ static int note_new_folder(const wchar_t *w);
 static void making_folders(int start);
 static int name_lasts(const char *path);
 
-int bd_mkdirs(const char *path)
+/* top: a folder above that must be there, not made; "" for none. */
+static int mkdirs_below(const char *top, const char *path)
 {
     char *p = strdup(path);
     if (!p) return -1;
@@ -525,6 +526,9 @@ int bd_mkdirs(const char *path)
         int seps = 0;
         for (start = 2; start < len && seps < 2; start++) if (p[start] == '\\') seps++;
     }
+    size_t skip = strlen(top);
+    while (skip > 0 && (top[skip - 1] == '/' || top[skip - 1] == '\\')) skip--;
+    if (start < skip + 1 && skip) start = skip + 1;
     int rc = 0, why = 0;
     wchar_t *last = NULL; /* the last folder made */
     making_folders(1);
@@ -572,6 +576,11 @@ int bd_mkdirs(const char *path)
     free(p);
     if (rc) errno = why ? why : EIO;
     return rc;
+}
+
+int bd_mkdirs(const char *path)
+{
+    return mkdirs_below("", path);
 }
 
 /* ---- Files another program holds for a moment ----------------------------
@@ -798,6 +807,73 @@ int bd_rmdir_empty(const char *path)
     BOOL ok = RemoveDirectoryW(w); /* fails when anything is left inside */
     free(w);
     return ok ? 0 : -1;
+}
+
+int bd_open_elsewhere(const char *path)
+{
+    wchar_t *w = to_wide(path);
+    if (!w) return 0;
+    HANDLE h = CreateFileW(w, GENERIC_READ, 0, NULL, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+    int elsewhere = h == INVALID_HANDLE_VALUE && GetLastError() == ERROR_SHARING_VIOLATION;
+    if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+    free(w);
+    return elsewhere;
+}
+
+struct bd_held_folder {
+    HANDLE h;
+    DWORD serial;
+    char *path;
+};
+
+/* The serial number of the volume it is on. 0; -1 when it does not answer. */
+static int volume_of(HANDLE h, DWORD *serial)
+{
+    BY_HANDLE_FILE_INFORMATION i;
+    if (!GetFileInformationByHandle(h, &i)) return -1;
+    *serial = i.dwVolumeSerialNumber;
+    return i.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY ? 0 : -1;
+}
+
+static HANDLE open_folder(const char *path, DWORD access, DWORD share)
+{
+    wchar_t *w = to_wide(path);
+    HANDLE h = w ? CreateFileW(w, access, share, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL) : INVALID_HANDLE_VALUE;
+    free(w);
+    return h;
+}
+
+bd_held_folder *bd_hold_folder(const char *path)
+{
+    bd_held_folder *f = calloc(1, sizeof(*f));
+    if (!f) return NULL;
+    f->path = strdup(path);
+    f->h = f->path ? open_folder(path, FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE) : INVALID_HANDLE_VALUE;
+    if (f->h != INVALID_HANDLE_VALUE && volume_of(f->h, &f->serial) == 0) return f;
+    bd_release_folder(f);
+    return NULL;
+}
+
+void bd_release_folder(bd_held_folder *f)
+{
+    if (!f) return;
+    if (f->h != INVALID_HANDLE_VALUE) CloseHandle(f->h);
+    free(f->path);
+    free(f);
+}
+
+int bd_held_there(const bd_held_folder *f)
+{
+    DWORD held, now;
+    HANDLE h = open_folder(f->path, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE);
+    int same = h != INVALID_HANDLE_VALUE && volume_of(h, &now) == 0 && volume_of(f->h, &held) == 0 && now == f->serial && held == now;
+    if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+    return same;
+}
+
+int bd_held_mkdirs(const bd_held_folder *f, const char *path)
+{
+    return mkdirs_below(f->path, path);
 }
 
 #ifdef _MSC_VER

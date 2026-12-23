@@ -18799,10 +18799,10 @@ static void unread_id_warnings(void)
 static char *g_damaged_told[16];
 static int g_n_damaged_told;
 
-/* Disks a look for drives found with a damaged drive ID file for this
- * database: one just plugged in is asked about (moved aside on a yes and
- * set up again); one plugged in already is said in the log, once. */
-static void after_damaged_id(const job *j)
+/* The places a look for drives found with this database's folder and no
+ * drive ID file that reads (g_unread_id); 1 when they are not those of
+ * before. */
+static int note_unread_ids(const job *j)
 {
     int n = 0, changed = 0;
     for (int i = 0; i < j->n_damaged_id + j->n_no_id && n < (int)COUNT_OF(g_unread_id); i++, n++) {
@@ -18814,7 +18814,14 @@ static void after_damaged_id(const job *j)
     }
     if (n != g_n_unread_id) changed = 1;
     g_n_unread_id = n;
-    if (changed) update_drives_label();
+    return changed;
+}
+
+/* Disks a look for drives found with a damaged drive ID file for this
+ * database: one just plugged in is asked about (moved aside on a yes and
+ * set up again); one plugged in already is said in the log, once. */
+static void after_damaged_id(const job *j)
+{
     for (int i = 0; i < j->n_damaged_id; i++) {
         const char *root = j->damaged_id[i];
         int bit = (root[0] >= 'A' && root[0] <= 'Z') || (root[0] >= 'a' && root[0] <= 'z') ? (root[0] & 0x1f) - 1 : -1;
@@ -18909,6 +18916,7 @@ static void after_drives(job *j)
         log_append(line);
     }
     advise_new_drives(j);
+    note_unread_ids(j);
     update_drives_label();
     say_hit_drives();
     if (g_offer_pass_after_drives && g_cat) {

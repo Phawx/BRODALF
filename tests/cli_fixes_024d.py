@@ -149,23 +149,26 @@ if want("U210") and FAIL:
             bad("U210: %d bytes: left behind %s" % (room, os.listdir(dest)))
         shutil.rmtree(dest)
     # Room for the recovered database, not for what its scan finds: it is
-    # named, with how to finish it. (How much that is, is tried.)
+    # named, with how to finish it. (How much that is, is tried; the scan
+    # finds 300 files that the copy does not know.)
+    for i in range(300):
+        write(os.path.join(src, "later", "g%03d.txt" % i), "later %d\n" % i)
     os.makedirs(dest)
     expect(0, "U210: how large it is", "recover", red, os.path.join(dest, "rec.brodalf"))
     size = os.path.getsize(os.path.join(dest, "rec.brodalf"))
     shutil.rmtree(dest)
     named = 0
     before = reports()
-    for more in range(0, 200000, 4096):
+    for more in range(0, 400000, 4096):
         os.makedirs(dest)
         rc, o, e = run("recover", red, os.path.join(dest, "rec.brodalf"), env=fail_env(FULL_DIR=dest, FULL_BYTES=size + more))
         left = sorted(os.listdir(dest))
         if rc == 0:
             shutil.rmtree(dest)
             break
-        if any(w in o + e for w in lost + ["An error report"]) or "the disk is full" not in e:
+        if any(w in o + e for w in lost + ["An error report"]) or "is full" not in e:
             bad("U210: %d bytes more than it takes: exit %d\n%s%s" % (more, rc, o, e))
-        if left == ["rec.brodalf"]:
+        if left in (["rec.brodalf"], ["rec.brodalf", "rec.brodalf-wal"]):  # what could not be folded in stays beside it
             named += 1
             for w in ("the recovered database is at", "what its scan found could not be written", "a scan finishes it"):
                 if w not in e:

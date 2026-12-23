@@ -364,8 +364,13 @@ static void test_lists_when_changed(void)
     free(rm);
     write_file(at("l/A/BRODALF/READ ME.txt"), "my own notes");
 
-    /* A backup that put nothing new there: its copy of the database, and
-     * no new lists. The ones before it go with that copy too. */
+    /* Nothing changed at all: no other copy of the database. */
+    REQUIRE_OK(bd_backup(cat, a, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.catalog_revision == r1);
+    /* A backup that put nothing new there: its copy of the database, as
+     * that changed, and no new lists. The ones before it go with that copy
+     * too. */
+    REQUIRE_OK(bd_option_set(cat, "check_days", 41), cat);
     REQUIRE_OK(bd_backup(cat, a, 0, &bs, quiet, NULL), cat);
     int64_t r2 = bs.catalog_revision;
     CHECK(r2 > r1 && !bs.catalog_copy_failed && !bs.newest_list_failed && !bd_media_list_failed(cat, a));

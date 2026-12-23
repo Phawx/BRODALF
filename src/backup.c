@@ -14,6 +14,7 @@
  *
  * On an encrypted drive each copy is sealed with the catalog's master key
  * and named <name>.bdenc; names stay readable. */
+#include "pagefile.h"
 #include "store.h"
 
 #include <ctype.h>
@@ -30,9 +31,6 @@
 int64_t bd_test_free_bytes = -1;
 int64_t bd_test_cluster_bytes = 0;
 int bd_test_folders_free = 0;
-
-/* How often a long backup notes in its job how far it is. */
-#define SAY_EVERY_MS (60 * 1000)
 
 const char *bd_test_fs_name = NULL;
 int64_t bd_test_fat_limit = 0;
@@ -3044,7 +3042,7 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
     bd_progress_begin(cat, "backup", todo_files - ahead_files, todo_bytes - ahead_bytes);
 
     backup_item items[BATCH];
-    int64_t last_id = 0, files_read = 0, rehashed_total = 0, last_noted_ms = bd_now_ms();
+    int64_t last_id = 0, files_read = 0, rehashed_total = 0;
     int cancelled = 0, gone = 0, left = n;
     roots_gone gone_roots = {{0}, 0};
     int full_said[MAX_DESTS] = {0}, limit_said[MAX_DESTS] = {0};
@@ -3417,11 +3415,12 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
         }
         /* What was copied is recorded, on the disk, group by group: a backup
          * cut short keeps it. Its job says how far it came. */
-        if (!cancelled && !unrecorded && bd_now_ms() - last_noted_ms >= SAY_EVERY_MS) {
+        if (!cancelled && !unrecorded) {
             int64_t before = cat->changes;
+            int lazy = bd_pf_lazy(cat->pf, 1); /* on the disk with the next group */
             for (int k = 0; k < n; k++) note_job_progress(cat, dests[k].job, &stats[k]);
+            bd_pf_lazy(cat->pf, lazy);
             bd_catalog_noted(cat, before);
-            last_noted_ms = bd_now_ms();
         }
     }
     if (unrecorded) {

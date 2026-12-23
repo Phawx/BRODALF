@@ -3120,11 +3120,14 @@ static int media_there(bd_catalog *cat, int64_t media_id)
     bd_media_file mf;
     if (root && bd_media_file_path(cat, root, &path) == BD_OK && bd_media_file_read(path, &mf) == 0 &&
         same_text_nocase(mf.catalog_uuid, cat->uuid) && !id_file_stale(cat, &mf, NULL)) {
+        /* A database that cannot be read (its disk went) is not the drive's
+         * going: the ID file is there. */
         sqlite3_stmt *q;
+        same = 1;
         if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM media WHERE id=? AND uuid=? COLLATE NOCASE", -1, &q, NULL) == SQLITE_OK) {
             sqlite3_bind_int64(q, 1, media_id);
             sqlite3_bind_text(q, 2, mf.media_uuid, -1, SQLITE_STATIC);
-            same = sqlite3_step(q) == SQLITE_ROW;
+            same = sqlite3_step(q) != SQLITE_DONE;
             sqlite3_finalize(q);
         }
     }

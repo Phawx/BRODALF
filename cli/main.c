@@ -3986,6 +3986,8 @@ static void say_went_away(bd_catalog *cat, int64_t id, const bd_backup_stats *bs
 /* A backup to one drive that went away: exit 4, what was copied kept. */
 static int backup_gone(bd_catalog *cat, int64_t id, const bd_backup_stats *bs, int64_t to_copy)
 {
+    /* The disk of the database, not the drive. */
+    if (bd_catalog_lost(cat) && bd_catalog_can_write(cat) != BD_OK) return die_backup(cat);
     fail_kind("drive_gone");
     say_went_away(cat, id, bs, to_copy, 0);
     set_cat(NULL);
@@ -8728,8 +8730,8 @@ static int cmd_recover(int argc, char **argv)
          * recovered database is there, and a scan once there is room
          * finishes it (U210). No error report: the disk's. */
         char m[2400];
-        snprintf(m, sizeof(m), "the recovered database is at %s, but what its scan found could not be written: %s. Free some room "
-                               "there (or make it writable), then a scan finishes it:  brodalf-cli scan \"%s\"",
+        snprintf(m, sizeof(m), "the recovered database is at %s, but what its scan found could not be written: %s. Once it can be "
+                               "written, a scan finishes it:  brodalf-cli scan \"%s\"",
                  dest, bd_catalog_error(cat), dest);
         close_cat(cat);
         return refuse(NULL, m);

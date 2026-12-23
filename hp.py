@@ -3,6 +3,14 @@ import hashlib, traceback, random, shutil
 HOME=Path(os.environ["USERPROFILE"]); DOCS=HOME/"Documents"; PICS=HOME/"Pictures"
 n=[0]; T0=time.time()
 A=[None]
+import threading,faulthandler
+def _wd():
+    time.sleep(500); print("!!! WATCHDOG"); sys.stdout.flush(); faulthandler.dump_traceback(all_threads=True,file=sys.stdout); 
+    try:
+        from PIL import ImageGrab; ImageGrab.grab().save(OUT/"watchdog.png")
+    except Exception: pass
+    sys.stdout.flush(); os._exit(0)
+threading.Thread(target=_wd,daemon=True).start()
 def mk(p,size,seed):
     p=Path(p); p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes(random.Random(seed).randbytes(size))
 def files(big=0):
@@ -112,6 +120,7 @@ def flow(prefs, secs=60, tag="flow"):
         a=A[0]
         if not a.alive(): print("!!! APP DEAD"); return
         ds=a.dialogs()
+        if any(w.class_name()=="#32768" for w in ds): print(" popup menu up: Esc"); a.keys("{ESC}"); k+=1; continue
         if ds:
             quiet=0; k+=1; see(tag,False)
             for p in prefs:
@@ -145,3 +154,5 @@ def newdb(paths,save=None):
     if save: typepath(save,"Save")
     else: see("save-default",False); press("Save",False)
     flow(["OK"],60,"after-save"); see("scanned")
+
+def every(): A[0].win.set_focus(); A[0].menu("Tools->Back up to every plugged-in drive")

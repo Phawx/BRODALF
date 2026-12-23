@@ -6242,6 +6242,7 @@ static int print_copy(void *ctx, const bd_copy_info *c)
             j_bool("failed_drive_test", c->test_failed);
             j_bool("same_disk_as_files", c->same_disk);
             j_bool("drive_not_counted", c->uncounted != 0);
+            j_bool("extra_place", c->extra_place);
             j_str("kept_in", c->media_location);
         }
         J_END();
@@ -6260,6 +6261,7 @@ static int print_copy(void *ctx, const bd_copy_info *c)
                c->test_failed ? ", drive failed the drive test: does not count" : "",
                /* As export says it (critique 0.25.0, 41). */
                c->media_lost || c->test_failed ? ""
+               : c->extra_place                ? ", extra place: does not count"
                : c->same_disk                  ? ", same disk as your files: does not count"
                : c->uncounted == 5             ? ", drive looks wiped"
                : c->uncounted                  ? ", does not count (drives says why)"

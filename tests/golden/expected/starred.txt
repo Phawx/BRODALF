@@ -2441,7 +2441,7 @@ $ search nothing like it --json
 
 $ versions Docs letter.txt
 [exit 0]
-v1   current          180 bytes  d42ed4913e4a6aab...  modified 2021-03-01 12:00:00, found <today>  on Dropbox folder on the laptop (ok, connected, not read back yet) Docs/letter.txt
+v1   current          180 bytes  d42ed4913e4a6aab...  modified 2021-03-01 12:00:00, found <today>  on Dropbox folder on the laptop (ok, connected, not read back yet, extra place: does not count) Docs/letter.txt
 v1   current          180 bytes  d42ed4913e4a6aab...  modified 2021-03-01 12:00:00, found <today>  on Red (ok, connected, not read back yet) Docs/letter.txt
 ! "Blue" is plugged in at <W>/Blue, "Dropbox folder on the laptop" at <W>/Dropbox, "Red" at <W>/Red
 
@@ -2466,6 +2466,7 @@ $ versions Docs letter.txt --json
   "failed_drive_test": false,
   "same_disk_as_files": false,
   "drive_not_counted": false,
+  "extra_place": true,
   "kept_in": ""
  },
  {
@@ -2486,6 +2487,7 @@ $ versions Docs letter.txt --json
   "failed_drive_test": false,
   "same_disk_as_files": false,
   "drive_not_counted": false,
+  "extra_place": false,
   "kept_in": ""
  }
 ]
@@ -3109,7 +3111,7 @@ $ leftovers Red --json
 
 $ versions Docs tax.txt
 [exit 0]
-v1   current           60 bytes  5ce5544823426cd6...  modified 2021-03-02 12:00:00, found <today>  on Dropbox folder on the laptop (ok, connected, not read back yet) Docs/tax.txt
+v1   current           60 bytes  5ce5544823426cd6...  modified 2021-03-02 12:00:00, found <today>  on Dropbox folder on the laptop (ok, connected, not read back yet, extra place: does not count) Docs/tax.txt
 ! "Blue" is plugged in at <W>/Blue, "Dropbox folder on the laptop" at <W>/Dropbox, "Red" at <W>/Red
 
 $ versions Docs tax.txt --json
@@ -3133,6 +3135,7 @@ $ versions Docs tax.txt --json
   "failed_drive_test": false,
   "same_disk_as_files": false,
   "drive_not_counted": false,
+  "extra_place": true,
   "kept_in": ""
  }
 ]

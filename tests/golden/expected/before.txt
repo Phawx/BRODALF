@@ -1659,6 +1659,7 @@ $ versions Docs letter.txt --json
   "failed_drive_test": false,
   "same_disk_as_files": false,
   "drive_not_counted": false,
+  "extra_place": false,
   "kept_in": ""
  },
  {
@@ -1679,6 +1680,7 @@ $ versions Docs letter.txt --json
   "failed_drive_test": false,
   "same_disk_as_files": false,
   "drive_not_counted": false,
+  "extra_place": false,
   "kept_in": ""
  },
  {
@@ -1699,6 +1701,7 @@ $ versions Docs letter.txt --json
   "failed_drive_test": false,
   "same_disk_as_files": false,
   "drive_not_counted": false,
+  "extra_place": false,
   "kept_in": ""
  }
 ]
@@ -2369,6 +2372,7 @@ $ versions Docs budget.csv --json
   "failed_drive_test": false,
   "same_disk_as_files": false,
   "drive_not_counted": false,
+  "extra_place": false,
   "kept_in": ""
  }
 ]

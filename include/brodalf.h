@@ -2570,6 +2570,7 @@ typedef struct {
     int uncounted;           /* that drive does not count by its disk (bd_media_info.uncounted), 0 when it does */
     int changed_unread;      /* is_current: the last version a scan read, but the file changed since and none could
                                 read it (in use, no permission, or online only), so it is an older one */
+    int extra_place;         /* in an extra place: the copy does not count */
 } bd_copy_info;
 
 /* What a drive says about itself, read whenever it is plugged in. Strings

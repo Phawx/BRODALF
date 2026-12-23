@@ -5273,12 +5273,12 @@ msgstr ""
 msgid ""
 "Not safe yet: its copies are only on drives that do not count. Back it up to another drive."
 msgstr ""
-"Noch nicht sicher: Die Kopien liegen nur auf Laufwerken, die nicht zählen. Sichere sie auf ein anderes Laufwerk."
+"Noch nicht sicher: Die Kopien liegen nur auf Laufwerken, die nicht zählen. Sichern Sie sie auf ein anderes Laufwerk."
 
 msgid ""
 "Not safe yet: its files' copies are only on drives that do not count. Back it up to another drive."
 msgstr ""
-"Noch nicht sicher: Die Kopien der Dateien liegen nur auf Laufwerken, die nicht zählen. Sichere sie auf ein anderes Laufwerk."
+"Noch nicht sicher: Die Kopien der Dateien liegen nur auf Laufwerken, die nicht zählen. Sichern Sie sie auf ein anderes Laufwerk."
 
 msgid "only on a drive that does not count"
 msgstr "nur auf einem Laufwerk, das nicht zählt"
@@ -5507,6 +5507,9 @@ msgstr "Zählt erst, wenn jede Kopie auf dem Laufwerk geprüft ist"
 
 msgid "Drive reports it is failing: does not count"
 msgstr "Laufwerk meldet, dass es ausfällt: zählt nicht"
+
+msgid "In an extra place: does not count"
+msgstr "An einem Zusatzort: zählt nicht"
 
 msgid "On the same disk as your files: does not count"
 msgstr "Auf demselben Datenträger wie Ihre Dateien: zählt nicht"

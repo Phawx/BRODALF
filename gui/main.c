@@ -10783,6 +10783,7 @@ static void copy_state_words(const bd_copy_info *c, int plug, wchar_t *out, size
     else if (c->test_failed || c->uncounted == 4) w = T(L"Drive failed the drive test: does not count");
     else if (c->uncounted == 3) w = T(L"Does not count until every copy on the drive is checked");
     else if (c->uncounted == 2) w = T(L"Drive reports it is failing: does not count");
+    else if (c->extra_place) w = T(L"In an extra place: does not count");
     else if (c->same_disk) w = T(L"On the same disk as your files: does not count");
     else if (!plug) w = c->read_back ? T(L"Good copy") : T(L"Good copy, not checked yet");
     else if (!c->read_back) w = c->connected ? T(L"Good, plugged in; not checked yet") : T(L"Good, drive not plugged in; not checked yet");

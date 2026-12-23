@@ -5471,6 +5471,9 @@ msgstr "No cuenta hasta que se compruebe cada copia de la unidad"
 msgid "Drive reports it is failing: does not count"
 msgstr "La unidad avisa de que está fallando: no cuenta"
 
+msgid "In an extra place: does not count"
+msgstr "En un lugar adicional: no cuenta"
+
 msgid "On the same disk as your files: does not count"
 msgstr "En el mismo disco que tus archivos: no cuenta"
 

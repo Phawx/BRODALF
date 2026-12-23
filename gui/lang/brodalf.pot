@@ -4780,6 +4780,9 @@ msgstr ""
 msgid "Drive reports it is failing: does not count"
 msgstr ""
 
+msgid "In an extra place: does not count"
+msgstr ""
+
 msgid "On the same disk as your files: does not count"
 msgstr ""
 

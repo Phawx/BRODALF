@@ -821,7 +821,7 @@ bd_status bd_list_copies(bd_catalog *cat, int64_t node_id, bd_copy_fn fn, void *
                            " " BD_SQL_TEST_FAILED("c.media_id") ","
                            " EXISTS(SELECT 1 FROM temp.same_disk sd WHERE sd.media_id=c.media_id AND sd.source_id=n.source_id),"
                            " COALESCE((SELECT uc.why FROM temp.uncounted uc WHERE uc.media_id=c.media_id),0),"
-                           " v.id=n.current_version_id AND " BD_SQL_NOT_CURRENT("n")
+                           " v.id=n.current_version_id AND " BD_SQL_NOT_CURRENT("n") ", COALESCE(m.secondary,0)<>0"
                            " FROM versions v JOIN nodes n ON n.id=v.node_id"
                            " LEFT JOIN copies c ON c.version_id=v.id LEFT JOIN media m ON m.id=c.media_id"
                            " LEFT JOIN temp.connected k ON k.media_id=c.media_id"
@@ -852,6 +852,7 @@ bd_status bd_list_copies(bd_catalog *cat, int64_t node_id, bd_copy_fn fn, void *
         info.same_disk = info.media_id ? sqlite3_column_int(q, 18) : 0;
         info.uncounted = info.media_id ? sqlite3_column_int(q, 19) : 0;
         info.changed_unread = sqlite3_column_int(q, 20);
+        info.extra_place = sqlite3_column_int(q, 21);
         if (fn(ctx, &info) != 0) break;
     }
     sqlite3_finalize(q);

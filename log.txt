@@ -1,0 +1,148 @@
+$ brodalf-cli new C:\Users\Public\c.brodalf C:\Users\Public\Documents\T
+will back up C:\Users\Public\Documents\T
+created C:\Users\Public\c.brodalf (database e2be58a8-44d8-4d6d-984e-810994feff6d)
+scan it next:  brodalf-cli scan C:\Users\Public\c.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\Users\Public\c.brodalf
+  scanning C:\Users\Public\Documents\T
+scanned 3 files in 2 folders: 3 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Public\c.brodalf Z:\ Case
+set up Z:\ as "Case"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Users\Public\c.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\c.brodalf Case
+backup: 3 copied (3 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  3 of 3 files, 3 bytes of 3 bytes, on "Case"; 3 written, not read back yet
+backup 2: [....................]   0%  0 of 3 files, 0 bytes of 3 bytes
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\c.brodalf "Case" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli scan C:\Users\Public\c.brodalf
+  scanning C:\Users\Public\Documents\T
+scanned 2 files in 2 folders: 0 new, 0 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+[exit 0]
+
+$ brodalf-cli scan C:\Users\Public\c.brodalf
+  scanning C:\Users\Public\Documents\T
+scanned 2 files in 2 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli tree C:\Users\Public\c.brodalf
+"Case" is plugged in at Z:\
+T  (C:\Users\Public\Documents\T)  2 of 2 available
+     DATA/  (2 of 2 available)
+ x     a.txt  [deleted from source]
+       b.txt
+       c.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[exit 0]
+
+$ brodalf-cli tree C:\Users\Public\c.brodalf --json
+"Case" is plugged in at Z:\
+[{"root":"T","path":"C:\\Users\\Public\\Documents\\T","files":2,"files_available":2,"files_older_only":0,"copies_on_same_disk_drive":false,"folders_not_opened":0,"children":[{"name":"DATA","folder":true,"state":"available","files":2,"files_available":2,"files_older_only":0,"children":[{"name":"a.txt","folder":false,"state":"deleted from source","bytes":1,"version":1,"versions":1},{"name":"b.txt","folder":false,"state":"available","bytes":1,"version":1,"versions":1},{"name":"c.txt","folder":false,"state":"available","bytes":1,"version":1,"versions":1}]}]}]
+[exit 0]
+
+$ brodalf-cli deleted C:\Users\Public\c.brodalf
+* T/data/a.txt (1 byte), last seen 2026-12-23 03:16: Case
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[exit 0]
+
+$ brodalf-cli search C:\Users\Public\c.brodalf a.txt
+"Case" is plugged in at Z:\
+T/data/a.txt  [deleted from source]  Case
+[exit 0]
+
+$ brodalf-cli versions C:\Users\Public\c.brodalf T/DATA/a.txt
+"Case" is plugged in at Z:\
+v1   current            1 bytes  17762fddd969a453...  modified 2026-12-23 03:16:00, found 2026-12-23 03:16  on Case (ok, connected, not read back yet) T/data/a.txt
+[exit 0]
+
+$ brodalf-cli versions C:\Users\Public\c.brodalf T/data/a.txt
+"Case" is plugged in at Z:\
+v1   current            1 bytes  17762fddd969a453...  modified 2026-12-23 03:16:00, found 2026-12-23 03:16  on Case (ok, connected, not read back yet) T/data/a.txt
+[exit 0]
+
+$ brodalf-cli versions C:\Users\Public\c.brodalf T/data/b.txt
+"Case" is plugged in at Z:\
+v1   current            1 bytes  10e5cf3d3c8a4f9f...  modified 2026-12-23 03:16:00, found 2026-12-23 03:16  on Case (ok, connected, not read back yet) T/data/b.txt
+[exit 0]
+
+$ brodalf-cli versions C:\Users\Public\c.brodalf t/DATA/b.txt
+"Case" is plugged in at Z:\
+v1   current            1 bytes  10e5cf3d3c8a4f9f...  modified 2026-12-23 03:16:00, found 2026-12-23 03:16  on Case (ok, connected, not read back yet) T/data/b.txt
+[exit 0]
+
+$ brodalf-cli restore-plan C:\Users\Public\c.brodalf --deleted --path T/DATA
+"Case" is plugged in at Z:\
+brodalf: no deleted file in the database is at that --path, so nothing was planned:
+give it as search prints it (ROOT/PATH), or a path inside --root (deleted lists them)
+[exit 1]
+
+$ brodalf-cli restore C:\Users\Public\c.brodalf C:/o1 --deleted --path T/DATA
+"Case" is plugged in at Z:\
+brodalf: no deleted file in the database is at that --path, so nothing was restored:
+give it as search prints it (ROOT/PATH), or a path inside --root (deleted lists them)
+[exit 1]
+
+$ brodalf-cli restore C:\Users\Public\c.brodalf C:/o2 --deleted --path T/DATA/a.txt
+"Case" is plugged in at Z:\
+restoring into C:/o2 (the files go straight in, in their folders)
+restore: 1 restored (1 byte), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ brodalf-cli restore C:\Users\Public\c.brodalf C:/o3 --path T/data
+"Case" is plugged in at Z:\
+restoring into C:/o3 (the files go straight in, in their folders)
+restore: 2 restored (2 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ brodalf-cli restore C:\Users\Public\c.brodalf C:/o4 --deleted
+"Case" is plugged in at Z:\
+restoring into C:/o4 (the files go straight in, in their folders)
+restore: 1 restored (1 byte), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ brodalf-cli deleted-forget C:\Users\Public\c.brodalf T DATA/a.txt --yes
+stopped tracking 1 deleted file; its copies stay on the drives (but not restorable with BRODALF from an
+encrypted drive)
+[exit 0]
+
+$ brodalf-cli status C:\Users\Public\c.brodalf
+Case  [plugged in at Z:\]
+  up to date:    2 files (2 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-23 03:16: 3 copied
+  last check:    never
+  database copy: revision 6, written 2026-12-23 03:16
+  database:      2 copies of the database (13 KB; the newest 6.6 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 2 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  2 of 2 files, 2 bytes of 2 bytes, on "Case"; 2 written, not read back yet
+backup 2: [....................]   0%  0 of 2 files, 0 bytes of 2 bytes
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\c.brodalf "Case" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+o1 []
+o2 ['C:\\o2\\data', 'C:\\o2\\data\\a.txt']
+o3 ['C:\\o3\\DATA', 'C:\\o3\\DATA\\b.txt', 'C:\\o3\\DATA\\c.txt']
+o4 ['C:\\o4\\data', 'C:\\o4\\data\\a.txt']
+[104/92] before-extra: ['--before', '2026-12-23 03:17:08'] ['Docs/data/2024 NEW/photo 1.jpg'] {'files_restored': 7, 'bytes_restored': 151900, 'files_offline': 2}   after: ['found ', "backup (['--plugged', '--accept-changes'], 0)", 'plug Grey', "skip (['--root', 'Docs'], '/a.txt') +scan"]
+[104/92] before-missing: ['--before', '2026-12-23 03:17:08'] ['Docs/Résumé.doc', 'Docs/z.lck', 'Docs/data/2024 new/photo 1.jpg', 'Docs/data/data/old stuff/photo 1.jpg'] of 13; told {'files_restored': 7, 'bytes_restored': 151900, 'files_offline': 2}   after: ['found ', "backup (['--plugged', '--accept-changes'], 0)", 'plug Grey', "skip (['--root', 'Docs'], '/a.txt') +scan"]
+seed 104: 118 steps, 2852 commands; differences {'before-extra': 1, 'before-missing': 1} {}
+seed 105: 145 steps, 3503 commands; differences {} {'F2 only an older version, tree/search say plain offline': 62, 'F1 same contents, tree says offline': 8}

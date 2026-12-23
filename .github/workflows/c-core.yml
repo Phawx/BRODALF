@@ -6,8 +6,9 @@ name: C core
 #
 # What a push or pull request changed (.github/changed.sh) decides how much
 # of the slow work runs: the power-cut test at its default (8 points, 1
-# seed, 1 second cut) only when the C core, the command line, the test
-# itself or the build changed, and its short run otherwise; the benchmark
+# seed, 1 second cut, on six machines side by side) only when the C core,
+# the command line, the test itself or the build changed, and its short run
+# otherwise; the benchmark
 # only when the code, the build or the benchmark changed. When what changed
 # cannot be told, everything runs. Once a week (Mondays, 03:17 UTC)
 # everything runs, the Windows profile too, with the power-cut test at 100
@@ -37,12 +38,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      # "core": the C core (but platform_win32.c, which Linux does not
-      # build), the command line, third-party code, the power-cut test or
-      # the build; "bench": the code, the build or the benchmark (and both
-      # when this workflow or changed.sh changed). Either is true when
-      # what changed cannot be told (a new branch, a force push, a run by
-      # hand or on a schedule).
+      # "bench": the code, the build or the benchmark (or this workflow or
+      # changed.sh) changed, or what changed cannot be told (a new branch, a
+      # force push, a run by hand or on a schedule).
       - name: What changed
         id: changed
         shell: bash
@@ -54,7 +52,6 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: >-
           bash .github/changed.sh
-          'core=src/|cli/|third_party/|tests/crashfs/|cmake/|CMakeLists\.txt$|\.github/changed\.sh$|\.github/workflows/c-core\.yml$!src/platform_win32\.c$'
           'bench=src/|cli/|third_party/|tests/bench_many\.c$|tests/prof|cmake/|CMakeLists\.txt$|\.github/changed\.sh$|\.github/workflows/c-core\.yml$'
       - name: Check the translations
         if: runner.os == 'Linux'
@@ -110,20 +107,10 @@ jobs:
             "BRODALF_TEST_FAT32=$($free[0]):\", "BRODALF_TEST_FAT32_UNIT=4096",
             "BRODALF_TEST_EXFAT=$($free[1]):\", "BRODALF_TEST_EXFAT_UNIT=32768",
             "BRODALF_TEST_SHARE=\\localhost\BrodalfTest", "BRODALF_TEST_SHARE_DIR=$share")
-      # The power-cut test (tests/crashfs/power_cut.py) cuts at 8 points,
-      # 1 seed and 1 second cut, its default (80 to 130 minutes), when
-      # "core" changed; otherwise at 4, no seeds and no second cut, beside
-      # the points it always cuts (the start, the end and right after each
-      # flush), which still catch a flush left out, in about 10 minutes.
+      # The power-cut tests run in jobs of their own (power-cut, below).
       - name: Test
         if: runner.os == 'Linux'
-        env:
-          CORE_CHANGED: ${{ steps.changed.outputs.core }}
-        run: |
-          if [ "$CORE_CHANGED" = false ]; then
-            export BRODALF_POWER_CUT_POINTS=4 BRODALF_POWER_CUT_SEEDS=0 BRODALF_POWER_CUT_SECOND=0
-          fi
-          ctest --test-dir build -C Release --output-on-failure -j "$(nproc)"
+        run: ctest --test-dir build -C Release --output-on-failure -j "$(nproc)" -E "^power_cut_"
       # On Windows the checks of real disks, volumes, the share and shadow
       # copies run on their own, with all they print, which says what this
       # machine's disks, volumes and share are.
@@ -188,28 +175,72 @@ jobs:
             build/Release/brodalf.exe
             build/Release/brodalf-cli.exe
 
-  # The power-cut test at 100 points, 2 seeds and 4 second cuts: once a
-  # week, and for a release, which is published only when this passed for
-  # the same commit. The drive as ext4 and as FAT run side by side.
+  # The power-cut test (tests/crashfs/power_cut.py), shared out over six
+  # machines. When "core" changed (the C core but platform_win32.c, which
+  # Linux does not build, the command line, third-party code, the test or
+  # the build) or that cannot be told, at its default: 8 points, 1 seed and
+  # 1 second cut. Otherwise at 4 points, no seeds and no second cut, beside
+  # the points it always cuts (the start, the end and right after each
+  # flush), which still catch a flush left out, on two of them.
+  power-cut:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: What changed
+        id: changed
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          FORCED: ${{ github.event.forced }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: >-
+          bash .github/changed.sh
+          'core=src/|cli/|third_party/|tests/crashfs/|cmake/|CMakeLists\.txt$|\.github/changed\.sh$|\.github/workflows/c-core\.yml$!src/platform_win32\.c$'
+      - name: How much
+        id: how
+        env:
+          CORE_CHANGED: ${{ steps.changed.outputs.core }}
+          PART: ${{ matrix.part }}
+        run: |
+          if [ "$CORE_CHANGED" != false ]; then echo "args=--shard $PART/6" >> "$GITHUB_OUTPUT"
+          elif [ "$PART" -le 2 ]; then echo "args=--shard $PART/2 --points 4 --seeds 0 --second 0" >> "$GITHUB_OUTPUT"; fi
+      - name: Build
+        if: steps.how.outputs.args
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release "-DBRODALF_BUILD_ID=${{ github.sha }}"
+          cmake --build build --parallel --target brodalf-cli-cut crashfs
+      - name: Power cuts
+        if: steps.how.outputs.args
+        run: >-
+          python3 tests/crashfs/power_cut.py --cli build/brodalf-cli-cut --shim build/libcrashfs.so
+          --work "$RUNNER_TEMP/power-cut" ${{ steps.how.outputs.args }}
+
+  # The same at 100 points, 2 seeds and 4 second cuts: once a week, and for
+  # a release, which is published only when this passed for the same commit.
   power-cut-deep:
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.release)
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        fs: [ext4, fat]
-    # Estimated at about 90 minutes each on a 4-core Linux machine.
-    timeout-minutes: 300
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - name: Build
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release "-DBRODALF_BUILD_ID=${{ github.sha }}"
-          cmake --build build --parallel --target brodalf-cli crashfs
-      - name: Power cuts at 100 points, 2 seeds and 4 second cuts, the drive as ${{ matrix.fs }}
+          cmake --build build --parallel --target brodalf-cli-cut crashfs
+      - name: Power cuts at 100 points, 2 seeds and 4 second cuts
         run: >-
-          python3 tests/crashfs/power_cut.py --cli build/brodalf-cli --shim build/libcrashfs.so
-          --work "$RUNNER_TEMP/power-cut" --points 100 --seeds 2 --second 4 --fs ${{ matrix.fs }}
+          python3 tests/crashfs/power_cut.py --cli build/brodalf-cli-cut --shim build/libcrashfs.so
+          --work "$RUNNER_TEMP/power-cut" --points 100 --seeds 2 --second 4 --shard ${{ matrix.part }}/10
 
   # The power-cut test on Windows (tests/crashfs/power_cut_win.py): every
   # change and flush brodalf-cli.exe makes under the catalog's folder, a
@@ -348,7 +379,7 @@ jobs:
   # on Windows, all passed.
   release:
     if: github.event_name == 'workflow_dispatch' && inputs.release
-    needs: [build, power-cut-deep, power-cut-windows]
+    needs: [build, power-cut, power-cut-deep, power-cut-windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write

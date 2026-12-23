@@ -5,7 +5,7 @@ n=[0]; T0=time.time()
 A=[None]
 import threading,faulthandler
 def _wd():
-    time.sleep(500); print("!!! WATCHDOG"); sys.stdout.flush(); faulthandler.dump_traceback(all_threads=True,file=sys.stdout); 
+    time.sleep(330); print("!!! WATCHDOG"); sys.stdout.flush(); faulthandler.dump_traceback(all_threads=True,file=sys.stdout); 
     try:
         from PIL import ImageGrab; ImageGrab.grab().save(OUT/"watchdog.png")
     except Exception: pass
@@ -84,12 +84,23 @@ def has(t):
     a=A[0]
     return any(c.class_name()=="Button" and c.is_visible() and c.window_text().replace("&","").startswith(t) for w in a.dialogs()+[a.win] for c in w.descendants())
 def typepath(p,btn):
-    a=A[0]; ds=[w for w in a.dialogs() if w.class_name()=="#32770"]
-    for w in ds:
-        eds=[c for c in w.descendants(class_name="Edit") if c.is_visible() and c.is_enabled()]
-        bs=[c for c in w.descendants(class_name="Button") if c.window_text().replace("&","").startswith(btn)]
-        if eds and bs:
-            e=eds[-1]; print(" type",p,"among",[x.window_text() for x in eds]); e.set_edit_text(str(p)); time.sleep(.5); bs[0].click(); time.sleep(1.5); return True
+    a=A[0]; t=time.time(); done=False
+    while time.time()-t<25:
+        hit=None
+        for w in a.dialogs():
+            if w.class_name()!="#32770": continue
+            try:
+                bs=[c for c in w.descendants(class_name="Button") if c.window_text().replace("&","").startswith(btn)]
+                eds=[c for c in w.descendants(class_name="Edit") if c.is_visible() and c.is_enabled()]
+                if bs and eds: hit=(w,bs[0],eds[-1])
+            except Exception as e: print("tp",e)
+        if not hit:
+            if done: return True
+            if time.time()-t>6: break
+            time.sleep(.4); continue
+        try:
+            time.sleep(1); hit[2].set_edit_text(str(p)); time.sleep(.6); hit[1].click(); print(" typed",p,"and pressed",btn); done=True; time.sleep(1.5)
+        except Exception as e: print("tp2",e)
     print(" !! no path dialog for",btn); return False
 def idle(maxs=120):
     """until no job: the Stop button is gone or grey for 2s"""

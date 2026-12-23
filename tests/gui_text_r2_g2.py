@@ -90,6 +90,7 @@ has(after, "hit_at(", "after_drives", "hit")
 has(body("copy_state_words"), "c->uncounted == 6", "copy_state_words", "hit")
 has(body("went_title"), "BD_DRIVE_HIT", "went_title", "hit")
 has(body("went_next"), "BD_DRIVE_HIT", "went_next", "hit")
+has(body("backup_went"), "bd_media_hit(", "backup_went", "hit")
 # A disk with no ID file: what is on it decides what is offered.
 has(body("run_drives"), "bd_media_note_unnamed(g_cat, j->no_id[i])", "run_drives", "noid")
 has(body("offer_id_missing"), "bd_media_unnamed(", "offer_id_missing", "noid")

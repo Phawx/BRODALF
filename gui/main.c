@@ -6740,6 +6740,14 @@ static void job_went(job *j, int64_t id, bd_drive_now now)
     j->went[j->n_went++] = now;
 }
 
+/* What became of a drive a backup to it failed on: one that is there may
+ * have been found hit by ransomware as the backup began. */
+static bd_drive_now backup_went(int64_t id)
+{
+    bd_drive_now now = bd_media_look(g_cat, id);
+    return now == BD_DRIVE_THERE && bd_media_hit(g_cat, id) ? BD_DRIVE_HIT : now;
+}
+
 static int conflict_cb(void *ctx, const bd_conflict_info *c)
 {
     job *j = ctx;
@@ -7160,7 +7168,7 @@ static bd_status run_backup_many(job *j)
             if (one == BD_ERR_CANCELLED || one == BD_ERR_PASSPHRASE) { s = one; break; }
             if (one != BD_OK) {
                 /* That drive only: the next ones are still backed up. */
-                if (bs[i].went == BD_DRIVE_THERE) bs[i].went = bd_media_look(g_cat, j->many[i]);
+                if (bs[i].went == BD_DRIVE_THERE) bs[i].went = backup_went(j->many[i]);
                 job_went(j, j->many[i], bs[i].went);
                 InterlockedExchange(&g_job_went[i], (LONG)bs[i].went);
                 if (first_err == BD_OK) {
@@ -8456,7 +8464,7 @@ static DWORD WINAPI worker(LPVOID arg)
          * or formatted or emptied. */
         if (!j->n_many && j->media_id && !j->setup_failed && !j->id_damaged &&
             (j->kind == JOB_BACKUP || j->kind == JOB_CHECK || j->kind == JOB_VERIFY || j->kind == JOB_COMPRESS || j->kind == JOB_TEST)) {
-            bd_drive_now now = bd_media_look(g_cat, j->media_id);
+            bd_drive_now now = j->kind == JOB_BACKUP ? backup_went(j->media_id) : bd_media_look(g_cat, j->media_id);
             job_went(j, j->media_id, now == BD_DRIVE_THERE && s == BD_ERR_DRIVE_GONE ? BD_DRIVE_AWAY : now);
         }
     }

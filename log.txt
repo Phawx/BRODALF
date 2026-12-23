@@ -1,0 +1,138 @@
+
+###### empty
+$ brodalf-cli new C:\Users\Public\e.brodalf C:\Users\Public\Documents\E
+will back up C:\Users\Public\Documents\E
+created C:\Users\Public\e.brodalf (database 78717a12-2172-4c6e-9a83-00117b8f1e5f)
+scan it next:  brodalf-cli scan C:\Users\Public\e.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\Users\Public\e.brodalf
+  scanning C:\Users\Public\Documents\E
+scanned 2 files in 1 folder: 2 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Public\e.brodalf Z:\ Red
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Users\Public\e.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Public\e.brodalf Y:\ Blue
+set up Y:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Users\Public\e.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\e.brodalf --plugged
+"Blue" is plugged in at Y:\, "Red" at Z:\
+Blue: 2 copied (9 bytes), 0 already there, 0 failed
+Red: 2 copied (9 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  2 of 2 files, 9 bytes of 9 bytes, on "Red"; 2 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  2 of 2 files, 9 bytes of 9 bytes, on "Blue"; 2 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\e.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli scan C:\Users\Public\e.brodalf
+  scanning C:\Users\Public\Documents\E
+scanned 2 files in 1 folder: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli scan C:\Users\Public\e.brodalf
+  scanning C:\Users\Public\Documents\E
+scanned 2 files in 1 folder: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli tree C:\Users\Public\e.brodalf
+"Blue" is plugged in at Y:\, "Red" at Z:\
+E  (C:\Users\Public\Documents\E)  1 of 2 available
+     empty.log
+ .   thesis.txt  v3  [offline: plug in Blue, or give its folder with --drive]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[exit 0]
+
+$ brodalf-cli search C:\Users\Public\e.brodalf thesis
+"Blue" is plugged in at Y:\, "Red" at Z:\
+E/thesis.txt  [older version available on Blue; Red: restore-version]  the version restore gives is on no drive
+[exit 0]
+
+$ brodalf-cli versions C:\Users\Public\e.brodalf E/thesis.txt
+"Blue" is plugged in at Y:\, "Red" at Z:\
+v3   current           19 bytes  0f773b9e6ee94032...  modified 2026-12-23 03:32:07, found 2026-12-23 03:32  no copy
+v2                      0 bytes  af1349b9f5f9a1a6...  modified 2026-12-23 03:32:07, found 2026-12-23 03:32  no copy
+v1                      9 bytes  1bdddc955bc35758...  modified 2026-12-23 03:32:02, found 2026-12-23 03:32  on Blue (ok, connected, not read back yet) E/thesis.txt
+v1                      9 bytes  1bdddc955bc35758...  modified 2026-12-23 03:32:02, found 2026-12-23 03:32  on Red (ok, connected, not read back yet) E/thesis.txt
+what restore gives now: v2 (v3, the current one, has no good copy to restore from)
+[exit 0]
+
+$ brodalf-cli restore-plan C:\Users\Public\e.brodalf
+"Blue" is plugged in at Y:\, "Red" at Z:\
+plug these in, in this order:
+  1. Red: 2 files (0 bytes)  [connected]
+2 files to restore, 0 with no copy anywhere
+1 of them comes back only as an older version (its newest contents were never backed up or read by
+a scan, have no good copy left, or are only on drives marked lost or broken)
+[exit 0]
+
+$ brodalf-cli restore C:\Users\Public\e.brodalf C:/o1
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into C:/o1 (the files go straight in, in their folders)
+  C:/o1/thesis.txt has no copy of its own on the drives plugged in: it is restored from the copy of E/empty.log, which has the same contents
+  C:/o1/thesis.txt: restored the version from 2026-12-23 03:32; the newer one was never backed up
+restore: 2 restored (0 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+1 file came back as an older version: its newest contents were never backed up (each is named above)
+[exit 2]
+
+RESTORED: b''
+
+###### before
+$ brodalf-cli new C:\Users\Public\f.brodalf C:\Users\Public\Documents\F
+will back up C:\Users\Public\Documents\F
+created C:\Users\Public\f.brodalf (database 3a5c0421-33bf-4824-9fd9-10cb9a9bb2c7)
+scan it next:  brodalf-cli scan C:\Users\Public\f.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\Users\Public\f.brodalf
+  scanning C:\Users\Public\Documents\F
+scanned 3 files in 1 folder: 3 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli scan C:\Users\Public\f.brodalf
+  scanning C:\Users\Public\Documents\F
+scanned 2 files in 1 folder: 0 new, 1 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it was never backed up); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Public\f.brodalf X:\ Red2
+set up X:\ as "Red2"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Users\Public\f.brodalf X:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\f.brodalf Red2
+backup: 2 copied (12 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  2 of 2 files, 12 bytes of 12 bytes, on "Red2"; 2 written, not read back yet
+backup 2: [....................]   0%  0 of 2 files, 0 bytes of 12 bytes
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\f.brodalf "Red2" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli restore-plan C:\Users\Public\f.brodalf --before 2026-12-23 03:32:14
+"Red2" is plugged in at X:\
+plug these in, in this order:
+  1. Red2: 1 file (7 bytes)  [connected]
+2 files to restore, 0 with no copy anywhere
+[exit 0]
+
+$ brodalf-cli restore C:\Users\Public\f.brodalf C:/o2 --before 2026-12-23 03:32:14
+"Red2" is plugged in at X:\
+restoring into C:/o2 (the files go straight in, in their folders)
+restore: 1 restored (7 bytes), 0 already there, 1 on drives that are not connected, 0 never backed up, 0 failed
+run the same restore again with the other drives (restore-plan says which); what is there is kept
+[exit 2]
+
+['C:\\o2\\c.txt']

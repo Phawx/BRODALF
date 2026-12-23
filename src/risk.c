@@ -297,8 +297,7 @@ bd_status bd_list_version_space(bd_catalog *cat, int limit, bd_version_space_fn 
     "m.kind='drive' AND m.retired_ms IS NULL AND m.secondary=0 AND r.oo=0"                                         \
     " AND NOT EXISTS(SELECT 1 FROM temp.uncounted uc WHERE uc.media_id=m.id)"                                     \
     " AND NOT EXISTS(SELECT 1 FROM temp.same_disk sd WHERE sd.media_id=m.id AND sd.source_id=r.source_id)"       \
-    " AND NOT EXISTS(SELECT 1 FROM media_test mt WHERE mt.media_id=m.id"                                           \
-    "   AND (mt.result='failed' OR (mt.seed IS NOT NULL AND COALESCE(mt.written_bytes,0)>0)))"                    \
+    " AND NOT " BD_SQL_TEST_WAITS("m.id")                                                                         \
     " AND NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=r.v AND c.state='ok'"                               \
     "   AND (c.media_id=m.id OR (" BD_SQL_COUNTS("c") " AND " BD_SQL_DISK("c.media_id") "=" BD_SQL_DISK("m.id") ")))" \
     " AND (r.cp<?1 OR NOT EXISTS(SELECT 1 FROM copies c JOIN media m2 ON m2.id=c.media_id"                         \
@@ -525,10 +524,9 @@ bd_status bd_list_risk_held_root(bd_catalog *cat, int64_t source_id, bd_risk_hel
                                      "  EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id) AS plugged"
                                      "  FROM media m WHERE m.kind='drive' AND m.retired_ms IS NULL AND m.secondary=0"
                                      "  AND NOT EXISTS(SELECT 1 FROM temp.uncounted uc WHERE uc.media_id=m.id AND uc.why<>3)"
-                                     "  AND NOT EXISTS(SELECT 1 FROM media_test mt WHERE mt.media_id=m.id AND mt.result='failed')"
+                                     "  AND NOT " BD_SQL_TEST_FAILED("m.id")
                                      "  AND (EXISTS(SELECT 1 FROM temp.uncounted uc WHERE uc.media_id=m.id)"
-                                     "   OR EXISTS(SELECT 1 FROM media_test mt WHERE mt.media_id=m.id AND mt.seed IS NOT NULL"
-                                     "    AND COALESCE(mt.written_bytes,0)>0)))"
+                                     "   OR " BD_SQL_TEST_WAITS("m.id") "))"
                                      " SELECT h.id, h.label, h.plugged, h.chk, SUM(r.files) FROM h JOIN temp.risk_groups r WHERE r.oo=0"
                                      " AND (?3=0 OR r.source_id=?3)"
                                      " AND NOT EXISTS(SELECT 1 FROM temp.pv_out lo WHERE lo.source_id=r.source_id)"

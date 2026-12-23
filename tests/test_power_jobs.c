@@ -188,7 +188,7 @@ static void test_drive_test_cut(void)
     {
         bd_catalog *c;
         REQUIRE_OK(bd_catalog_open(at("dt/at-write.brodalf"), &c), NULL);
-        CHECK(count_rows(c, "SELECT COUNT(*) FROM media_test WHERE seed IS NOT NULL") == 1);
+        CHECK(count_rows(c, "SELECT COUNT(*) FROM drive_tests WHERE result IS NULL") == 1);
         bd_catalog_close(c);
     }
     /* ...and with what it wrote once it is written, without the caller's save. */

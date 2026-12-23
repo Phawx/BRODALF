@@ -3,6 +3,7 @@
  * that do not count (it failed the drive test, or is in doubt) are told
  * apart from those that do. */
 #include "brodalf.h"
+#include "disks.h"
 #include "internal.h"
 
 #include <stdio.h>
@@ -153,9 +154,8 @@ int main(void)
     expect_counts(cat, src, 1, 1);
 
     /* One failed its drive test: its copies are there, and do not count. */
-    snprintf(sql, sizeof(sql), "INSERT INTO media_test(media_id, result) VALUES(%lld,'failed')", (long long)d1);
+    snprintf(sql, sizeof(sql), "UPDATE media SET standing=standing|%d WHERE id=%lld", BD_STAND_TEST_FAILED, (long long)d1);
     CHECK(bd_exec(cat, sql) == 0);
-    bd_refresh_uncounted(cat);
     expect_counts(cat, src, 1, 0);
     bd_risk_stats rs;
     REQUIRE_OK(bd_list_at_risk(cat, 0, NULL, NULL, &rs), cat);

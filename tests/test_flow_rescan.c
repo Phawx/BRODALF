@@ -130,23 +130,23 @@ static void test_root_disk_read_once(void)
     char serial[64];
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     CHECK(g_disk_reads == 1);
-    text_of(cat, "SELECT serial FROM root_disks", serial, sizeof(serial));
+    text_of(cat, "SELECT d.serial FROM sources s JOIN disks d ON d.id=s.disk_id", serial, sizeof(serial));
     CHECK(strcmp(serial, "WD-AAAA1111") == 0);
 
     /* Scanned again: the disk is not read again, its row not written. */
     REQUIRE_OK(bd_catalog_save(cat), cat);
-    int64_t was = count_rows(cat, "SELECT read_ms FROM root_disks");
+    int64_t was = count_rows(cat, "SELECT disk_id FROM sources");
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     CHECK(g_disk_reads == 1);
-    CHECK(count_rows(cat, "SELECT read_ms FROM root_disks") == was);
+    CHECK(count_rows(cat, "SELECT disk_id FROM sources") == was);
 
     /* Another disk at the same drive letter: another volume, read. */
     snprintf(g_disk_serial, sizeof(g_disk_serial), "SG-BBBB2222");
     snprintf(g_volume, sizeof(g_volume), "E:|volume-2");
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     CHECK(g_disk_reads == 2);
-    text_of(cat, "SELECT serial FROM root_disks", serial, sizeof(serial));
+    text_of(cat, "SELECT d.serial FROM sources s JOIN disks d ON d.id=s.disk_id", serial, sizeof(serial));
     CHECK(strcmp(serial, "SG-BBBB2222") == 0);
 
     /* Opened again: read again, once. */

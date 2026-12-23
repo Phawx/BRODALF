@@ -264,16 +264,16 @@ static void test_tidy(void)
     snprintf(dir, sizeof(dir), "tidy/drive/BRODALF/%s-drive-test", cat->uuid);
     snprintf(path, sizeof(path), "%s/test-00001.bin", dir);
     write_file(at(path), "half of it");
-    snprintf(sql, sizeof(sql), "INSERT INTO media_test(media_id, seed, file_bytes, written_bytes) VALUES(%lld,'00000000000000aa',1024,0)",
+    snprintf(sql, sizeof(sql), "INSERT INTO drive_tests(media_id, seed, file_bytes, planned, began_ms, written) VALUES(%lld,'00000000000000aa',1024,4096,1,0)",
              (long long)drive);
     CHECK(bd_exec(cat, sql) == 0);
     said[0] = '\0';
     REQUIRE_OK(bd_media_connect(cat, at("tidy/drive"), &id, keep, NULL), cat);
     CHECK(!exists(at(path)) && !exists(at(dir)));
     CHECK(strstr(said, "removed 1 test file") != NULL);
-    CHECK(rows(cat, "SELECT COUNT(*) FROM media_test") == 0);
+    CHECK(rows(cat, "SELECT COUNT(*) FROM drive_tests WHERE result IS NULL") == 0);
     /* Two files written, the third not finished; and a file of the user's. */
-    snprintf(sql, sizeof(sql), "INSERT INTO media_test(media_id, seed, file_bytes, written_bytes) VALUES(%lld,'00000000000000aa',1024,2048)",
+    snprintf(sql, sizeof(sql), "INSERT INTO drive_tests(media_id, seed, file_bytes, planned, began_ms, written) VALUES(%lld,'00000000000000aa',1024,4096,1,2048)",
              (long long)drive);
     CHECK(bd_exec(cat, sql) == 0);
     for (int i = 1; i <= 3; i++) {
@@ -288,7 +288,7 @@ static void test_tidy(void)
         snprintf(path, sizeof(path), "%s/test-%05d.bin", dir, i);
         CHECK(exists(at(path)) == (i < 3));
     }
-    CHECK(rows(cat, "SELECT written_bytes FROM media_test") == 2048);
+    CHECK(rows(cat, "SELECT written FROM drive_tests WHERE result IS NULL") == 2048);
     bd_catalog_close(cat);
 }
 

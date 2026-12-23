@@ -5191,12 +5191,6 @@ msgid ""
 msgstr ""
 "Es liegt auf demselben Datenträger wie %ls, das als verloren oder defekt gemeldet ist. Ist dieser Datenträger verloren oder defekt, dann auch dieses Laufwerk: Melden Sie es ebenfalls, denn bis dahin zählen seine Kopien."
 
-#, c-format
-msgid ""
-"It may be on the same disk as %ls: neither says a serial number, and an older BRODALF read this one last. Plug it in once to tell. Until then, copies on the two count as two places."
-msgstr ""
-"Es liegt vielleicht auf demselben Datenträger wie %ls: Keines der beiden nennt eine Seriennummer, und dieses hier hat zuletzt eine ältere BRODALF-Version gelesen. Schließen Sie es einmal an, um es zu klären. Bis dahin zählen Kopien auf den beiden als zwei Orte."
-
 msgid ""
 "Where it was last seen, there is no BRODALF folder now, and the disk there does not say which it is. If it is this drive, wiped, set it up again: its copies count until then."
 msgstr ""
@@ -6967,11 +6961,6 @@ msgstr ""
 msgid "it looks wiped: its copies do not count until it is set up again"
 msgstr ""
 "es sieht geleert aus: Seine Kopien zählen nicht, bis es wieder eingerichtet ist"
-
-#, c-format
-msgid "it may be on the same disk as %ls: plug it in once to tell"
-msgstr ""
-"es liegt vielleicht auf demselben Datenträger wie %ls: Schließen Sie es einmal an, um es zu klären"
 
 msgid ""
 "it is an older copy of the drive, or lost what was copied last: its copies do not count until every copy on it is checked"
@@ -13937,16 +13926,6 @@ msgstr[1] ""
 "Ihre Ordner wurden beim letzten Scan nicht so gefunden, wie sie waren, daher werden neue und geänderte Dateien darin nicht gesichert. Jede bisher bekannte Datei hat ihre Kopien."
 
 #, c-format
-msgid "Plug in %ls once to be sure of your copies"
-msgstr "Schließen Sie %ls einmal an, um Ihrer Kopien sicher zu sein"
-
-#, c-format
-msgid ""
-"%ls may be on the same disk as %ls: neither says a serial number, and an older BRODALF read it last. If they share one disk, your files have a copy fewer than counted now."
-msgstr ""
-"%ls liegt vielleicht auf demselben Datenträger wie %ls: Keines der beiden nennt eine Seriennummer, und eine ältere BRODALF-Version hat es zuletzt gelesen. Liegen sie auf einem Datenträger, haben Ihre Dateien eine Kopie weniger, als jetzt gezählt wird."
-
-#, c-format
 msgid ""
 "Every file known at the last scan has %d copies, in %d different places"
 msgstr ""
@@ -16157,3 +16136,31 @@ msgstr "Die Datenbank ist geschlossen, weil ihr Datenträger nicht da ist."
 
 msgid "not known"
 msgstr "nicht bekannt"
+
+#, c-format
+msgid ""
+"%ls is in another USB case than last time, or this is a copy of its whole disk. Its copies count as long as what was copied to it last is on it."
+msgstr ""
+"%ls steckt in einem anderen USB-Gehäuse als beim letzten Mal, oder dies ist eine Kopie des ganzen Datenträgers. Seine Kopien zählen, solange das zuletzt Kopierte darauf ist."
+
+#, c-format
+msgid ""
+"It may be on the same disk as %ls: their disks have the same ID, as one disk has in two USB cases, or a disk and its clone. Plug both in at once to tell. Until then, copies on the two count as two places."
+msgstr ""
+"Es liegt vielleicht auf demselben Datenträger wie %ls: Ihre Datenträger haben dieselbe Kennung, wie ein Datenträger in zwei USB-Gehäusen oder ein Datenträger und sein Klon. Schließen Sie beide gleichzeitig an, um es zu klären. Bis dahin zählen Kopien auf den beiden als zwei Orte."
+
+#, c-format
+msgid "it may be on the same disk as %ls: plug both in at once to tell"
+msgstr ""
+"es liegt vielleicht auf demselben Datenträger wie %ls: Schließen Sie beide gleichzeitig an, um es zu klären"
+
+#, c-format
+msgid "Plug in %ls and %ls at once to be sure of your copies"
+msgstr ""
+"Schließen Sie %ls und %ls gleichzeitig an, um Ihrer Kopien sicher zu sein"
+
+#, c-format
+msgid ""
+"%ls may be on the same disk as %ls: their disks have the same ID, as one disk has in two USB cases, or a disk and its clone. If they are one disk, your files have a copy fewer than counted now."
+msgstr ""
+"%ls liegt vielleicht auf demselben Datenträger wie %ls: Ihre Datenträger haben dieselbe Kennung, wie ein Datenträger in zwei USB-Gehäusen oder ein Datenträger und sein Klon. Ist es ein und derselbe, haben Ihre Dateien eine Kopie weniger, als jetzt gezählt wird."

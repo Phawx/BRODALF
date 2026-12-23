@@ -1,4 +1,4 @@
-#include "internal.h"
+#include "disks.h"
 
 #include <ctype.h>
 #include <stddef.h>
@@ -917,7 +917,7 @@ static bd_status take_in(bd_catalog *cat, int64_t into, const inner_root *in)
     }
     static const char *const gone[] = {
         "DELETE FROM temp.missing_sources WHERE source_id=?", "DELETE FROM temp.accept_gone WHERE source_id=?",
-        "DELETE FROM root_disks WHERE source_id=?",           "DELETE FROM temp.links WHERE source_id=?",
+        "DELETE FROM temp.links WHERE source_id=?",
         "DELETE FROM sources WHERE id=?",
     };
     for (size_t i = 0; s == BD_OK && i < sizeof(gone) / sizeof(gone[0]); i++)
@@ -1358,8 +1358,6 @@ bd_status bd_source_set_active(bd_catalog *cat, int64_t source_id, int active)
     sqlite3_finalize(u);
     if (rc != SQLITE_DONE) return bd_fail_db(cat, "change the backup root");
     if (sqlite3_changes(cat->db) == 0) return bd_fail(cat, BD_ERR_NOT_FOUND, "no such backup root");
-    /* A stopped root's disk no longer keeps a drive's copies from counting. */
-    bd_refresh_uncounted(cat);
     return BD_OK;
 }
 
@@ -6355,16 +6353,11 @@ bd_status bd_scan(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn log, void *lo
     return bd_scan_ex(cat, NULL, stats, log, log_ctx);
 }
 
-/* The disk each backup root is on, read at every scan that finds the root
- * and kept in the catalog (a root not found keeps what was read before): a
- * drive on the same disk does not count as a copy (bd_refresh_uncounted). */
 /* A disk's own identity, as read this session for the volume key. */
 struct disk_seen {
     char *key;
     int rc;
-    char model[128], serial[128], volume_serial[64];
-    int64_t disk_bytes;
-    bd_drive_hw hw; /* the reading itself, for the disk tag (bd_media_root_disk_tag) */
+    bd_drive_hw hw;
 };
 
 int (*bd_test_volume_key)(const char *root, char *out, size_t cap) = NULL;
@@ -6377,24 +6370,17 @@ void bd_scan_forget_disks(bd_catalog *cat)
     cat->n_disks_seen = 0;
 }
 
-/* The disk each backup root is on (root_disks): a drive on the same disk
- * does not count as a copy. Only the disk's identity (model, serial, size,
- * and the volume's serial number for a disk that does not tell its own) is read, no health, and once per volume while the catalog is open: a
- * volume that is not as it was (another disk at the same drive letter) is
- * read again. A row is written only when it changes. */
+/* The disk each backup root is on (sources.disk_id): a drive on the same
+ * disk does not count as a copy. A root not found keeps the one it was on.
+ * Only what the disk says of itself is read, no health. A disk that says its
+ * serial number is read once while the catalog is open, for as long as the
+ * volume is as it was (another one at the same drive letter is read again);
+ * one that says none goes by what is plugged in beside it now, so it is read
+ * each time. */
 static void note_root_disks(bd_catalog *cat, const void *roots, size_t n)
 {
     typedef struct { int64_t id; char *path; } src;
     const src *list = roots;
-    sqlite3_stmt *put = NULL, *get = NULL;
-    if (sqlite3_prepare_v2(cat->db, "INSERT OR REPLACE INTO root_disks(source_id, model, serial, disk_bytes, read_ms, volume_serial, disk_tag)"
-                                    " VALUES(?,?,?,?,?,?,?)",
-                           -1, &put, NULL) != SQLITE_OK ||
-        sqlite3_prepare_v2(cat->db, "SELECT model, serial, disk_bytes, volume_serial, disk_tag FROM root_disks WHERE source_id=?", -1, &get,
-                           NULL) != SQLITE_OK) {
-        sqlite3_finalize(put);
-        return;
-    }
     /* A root held back because its folder lacks its files (emptied, or a
      * disk not mounted there): the disk read there now is not the root's,
      * so the one it was on is kept (critique 0.25.0, 61). */
@@ -6415,23 +6401,15 @@ static void note_root_disks(bd_catalog *cat, const void *roots, size_t n)
         char key[1024];
         int keyed = (bd_test_volume_key ? bd_test_volume_key(list[i].path, key, sizeof(key))
                                         : bd_drive_volume_key(list[i].path, key, sizeof(key))) == 0;
-        struct disk_seen *d = NULL;
+        struct disk_seen *d = NULL, now;
         for (size_t k = 0; keyed && k < cat->n_disks_seen; k++)
             if (strcmp(cat->disks_seen[k].key, key) == 0) d = &cat->disks_seen[k];
-        struct disk_seen now;
         if (!d) {
-            bd_drive_hw hw;
             memset(&now, 0, sizeof(now));
-            now.rc = bd_test_hw_read ? bd_test_hw_read(list[i].path, &hw) : bd_drive_hw_identity(list[i].path, &hw);
-            now.hw = hw;
-            if (now.rc == 0 && hw.serial[0]) {
-                snprintf(now.model, sizeof(now.model), "%s", hw.model);
-                snprintf(now.serial, sizeof(now.serial), "%s", hw.serial);
-                now.disk_bytes = hw.disk_bytes;
-            }
-            if (now.rc == 0) snprintf(now.volume_serial, sizeof(now.volume_serial), "%s", hw.volume_serial);
+            now.rc = bd_test_hw_read ? bd_test_hw_read(list[i].path, &now.hw) : bd_drive_hw_identity(list[i].path, &now.hw);
             d = &now;
-            struct disk_seen *more = keyed ? realloc(cat->disks_seen, (cat->n_disks_seen + 1) * sizeof(*more)) : NULL;
+            struct disk_seen *more = keyed && now.rc == 0 && bd_serial_tells(now.hw.serial)
+                                         ? realloc(cat->disks_seen, (cat->n_disks_seen + 1) * sizeof(*more)) : NULL;
             if (more) {
                 cat->disks_seen = more;
                 more[cat->n_disks_seen] = now;
@@ -6439,56 +6417,9 @@ static void note_root_disks(bd_catalog *cat, const void *roots, size_t n)
                 if (more[cat->n_disks_seen].key) d = &more[cat->n_disks_seen++];
             }
         }
-        int known = d->rc == 0 && d->serial[0], vol = d->rc == 0 && d->volume_serial[0];
-        /* As the row has it already: nothing to write. A disk that says no
-         * serial number is tagged as a drive's is: by its partition table's
-         * ID, or by a drive plugged in now on the same disk (critique
-         * 0.25.0, W1). */
-        char tag[128] = "";
-        sqlite3_reset(get);
-        sqlite3_bind_int64(get, 1, list[i].id);
-        int had = sqlite3_step(get) == SQLITE_ROW;
-        bd_media_root_disk_tag(cat, &d->hw, had ? (const char *)sqlite3_column_text(get, 4) : NULL, tag, sizeof(tag));
-        sqlite3_reset(get);
-        sqlite3_bind_int64(get, 1, list[i].id);
-        if (sqlite3_step(get) == SQLITE_ROW) {
-            const char *m = (const char *)sqlite3_column_text(get, 0), *sn = (const char *)sqlite3_column_text(get, 1);
-            const char *vs = (const char *)sqlite3_column_text(get, 3);
-            const char *tg = (const char *)sqlite3_column_text(get, 4);
-            int null_bytes = sqlite3_column_type(get, 2) == SQLITE_NULL;
-            int64_t b = sqlite3_column_int64(get, 2);
-            int same = known ? m && sn && strcmp(m, d->model) == 0 && strcmp(sn, d->serial) == 0 &&
-                                   (d->disk_bytes >= 0 ? !null_bytes && b == d->disk_bytes : null_bytes)
-                             : !m && !sn && null_bytes;
-            if (same) same = vol ? vs && strcmp(vs, d->volume_serial) == 0 : !vs;
-            if (same) same = tag[0] ? tg && strcmp(tg, tag) == 0 : !tg;
-            sqlite3_reset(get);
-            if (same) continue;
-        }
-        sqlite3_reset(get);
-        sqlite3_reset(put);
-        sqlite3_bind_int64(put, 1, list[i].id);
-        if (known) {
-            sqlite3_bind_text(put, 2, d->model, -1, SQLITE_TRANSIENT);
-            sqlite3_bind_text(put, 3, d->serial, -1, SQLITE_TRANSIENT);
-            if (d->disk_bytes >= 0) sqlite3_bind_int64(put, 4, d->disk_bytes);
-            else sqlite3_bind_null(put, 4);
-        } else {
-            sqlite3_bind_null(put, 2);
-            sqlite3_bind_null(put, 3);
-            sqlite3_bind_null(put, 4);
-        }
-        sqlite3_bind_int64(put, 5, bd_now_ms());
-        if (vol) sqlite3_bind_text(put, 6, d->volume_serial, -1, SQLITE_TRANSIENT);
-        else sqlite3_bind_null(put, 6);
-        if (tag[0]) sqlite3_bind_text(put, 7, tag, -1, SQLITE_TRANSIENT);
-        else sqlite3_bind_null(put, 7);
-        sqlite3_step(put);
+        if (d->rc == 0 || d->hw.disk_now[0]) bd_disk_resolve(cat, 0, list[i].id, list[i].path, &d->hw, 1, NULL);
     }
-    sqlite3_finalize(put);
-    sqlite3_finalize(get);
     sqlite3_finalize(held);
-    bd_refresh_uncounted(cat);
 }
 
 /* A file whose place a folder of the same name took, and that is found

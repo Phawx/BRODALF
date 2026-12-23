@@ -5199,6 +5199,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"%n copies marked missing are there again as they were, so they count again", NULL, CL_REVIVED},
     {"\"%s\" is plugged in at %p, with its drive ID file, so the disk at %p is another one; nothing was changed",
      N_(L"\"%ls\" is plugged in at %ls, with its drive ID file, so the disk at %ls is another one. Nothing was changed.")},
+    {"\"%s\" is in another USB case than last time, or this is a copy of its whole disk: its copies count as long as what was copied "
+     "to it last is on it",
+     N_(L"%ls is in another USB case than last time, or this is a copy of its whole disk. Its copies count as long as what was copied "
+        L"to it last is on it."), 0},
     {"\"%s\" is on a different disk than last time (another size), and the disk says no serial number to tell it by",
      N_(L"%ls is on a different disk than last time (another size), and the disk says no serial number to tell it by.")},
     {"\"%s\" is on a different disk than last time (another volume serial), and the disk says no serial number to tell it by",
@@ -11370,8 +11374,8 @@ static const wchar_t *count_note(const drive_snap *d, wchar_t *buf, size_t n)
     }
     if (*d->maybe_same_disk) {
         wchar_t *other = widen(d->maybe_same_disk);
-        swprintf(buf, n, T(L"It may be on the same disk as %ls: neither says a serial number, and an older BRODALF read this one last. "
-                           L"Plug it in once to tell. Until then, copies on the two count as two places."),
+        swprintf(buf, n, T(L"It may be on the same disk as %ls: their disks have the same ID, as one disk has in two USB cases, or a disk and its clone. "
+                           L"Plug both in at once to tell. Until then, copies on the two count as two places."),
                  other);
         free(other);
         return buf;
@@ -14329,7 +14333,7 @@ static void drive_problems(const drive_snap *d, const bd_media_status *ms, wchar
     } else if (d->uncounted == 5) problem_add(out, cap, T(L"it looks wiped: its copies do not count until it is set up again"));
     if (*d->maybe_same_disk) {
         wchar_t buf[400], *w = widen(d->maybe_same_disk);
-        swprintf(buf, 400, T(L"it may be on the same disk as %ls: plug it in once to tell"), w ? w : L"");
+        swprintf(buf, 400, T(L"it may be on the same disk as %ls: plug both in at once to tell"), w ? w : L"");
         free(w);
         problem_add(out, cap, buf);
     }
@@ -30422,9 +30426,9 @@ static void header_refresh(void)
         said = ALSO_DOUBT;
         g_verdict_tone = TONE_WARN;
         g_verdict_glyph = GLYPH_BANG;
-        swprintf(g_verdict, 400, T(L"Plug in %ls once to be sure of your copies"), doubt_name);
+        swprintf(g_verdict, 400, T(L"Plug in %ls and %ls at once to be sure of your copies"), doubt_name, doubt_other);
         swprintf(g_verdict_sub, 600,
-                 T(L"%ls may be on the same disk as %ls: neither says a serial number, and an older BRODALF read it last. If they share one "
+                 T(L"%ls may be on the same disk as %ls: their disks have the same ID, as one disk has in two USB cases, or a disk and its clone. If they are one "
                    L"disk, your files have a copy fewer than counted now."),
                  doubt_name, doubt_other);
     } else if (f->risk.files_at_risk == 0 && scan_is_old(f->oldest_scan_ms)) {

@@ -755,17 +755,25 @@ disk in a file (a VHD or VHDX, also one inside another; on Linux a file
 mounted through a loop device), which is on the disk that holds the file.
 What cannot be seen through: a share of another computer, two drives in one
 Storage Spaces pool, and, of a volume spread over several disks, all but
-the first. A disk that says no serial number is
-told by its partition table's own ID (the MBR disk signature or GPT disk
-GUID, with the disk's size), so two of its partitions count once also
-when they were never plugged in together, and a drive on the same disk as
-your files does not count for them. Where a disk tells neither, `drives`
-says that a drive on another partition of it cannot be told apart from one
-on another disk unless the two are plugged in together. A drive on a disk
-with no serial number that was last read by a BRODALF older than 0.26.0
-has no such ID on record: while another drive may be on the same disk, the
-window's headline, `need`, `at-risk`, `status` and `drives` say so (`need`
-and `at-risk` end with 2), until it is plugged in for a backup or a check.
+the first. Two drives plugged in
+together are told by the device each is on, whatever their disks say of
+themselves. Otherwise a disk is told by its serial number (with its model
+and size), else by its partition table's own ID (the MBR disk signature or
+GPT disk GUID, with the disk's size), else by the serial number of the
+volume, so two of its partitions count once also when they were never
+plugged in together, and a drive on the same disk as your files does not
+count for them. In doubt two are taken for one, as a copy too few is safer
+than one too many: a disk and its sector-by-sector copy, or two disks used
+one after the other in a USB case that gives every disk the same number,
+count once until both are plugged in at once. A disk with the same
+partition table ID but another serial number (one disk in two USB cases, or
+a disk and its clone) counts as another one, and the window's headline,
+`need`, `at-risk`, `status` and `drives` say that the two may be one
+(`need` and `at-risk` end with 2) until both are plugged in at once for a
+backup or a check. Where
+a disk tells nothing of all this, `drives` says that a drive on another
+partition of it cannot be told apart from one on another disk unless the two
+are plugged in together. What was learnt once is kept.
 
 Marking a drive lost or broken names the drives on the same disk: if the
 whole disk went, they went with it, and their copies count until they are
@@ -871,6 +879,10 @@ that drive copies those files again.
 A drive copied to another disk (cloned) has the same drive ID on both. With
 both plugged in, or when the drive turns up on another disk than before,
 BRODALF says so once and its copies stop counting, as the two may differ.
+A drive in another USB case, which gives it another serial number, is known
+by its partition table and its volume and goes on counting; so does a
+sector-by-sector copy plugged in instead of it, as long as the files copied
+to the drive last are on it.
 To keep one of them, unplug the other and check it. To keep both, make the
 copy a drive of its own: the window offers it, and on the command line it
 is `drive family.brodalf X:\ "Second drive" --new`. The copies on it are
@@ -2658,12 +2670,15 @@ limits of the new work:
   backup root inside another stays refused, whichever way it is reached.
 - A disk that says no serial number is told apart by its partition
   table's ID. A sector-by-sector copy of a partitioned disk has the same
-  one: plugged in together the two are told apart, but each read alone
-  is taken for the other, so their copies count once (never twice). A
-  disk with no partition table (most "superfloppy" sticks) and no serial
-  number is told only while plugged in with another drive, as `drives`
-  says. Windows reads the partition table without administrator rights;
-  on Linux it comes from udev's database (`/run/udev/data`).
+  one, and so has a volume copied with its serial number: they count once
+  until both are plugged in at once, and from then on apart. Two disks used
+  in turn in a USB case that gives each the same serial number count once
+  too, until both are plugged in at once or the first is back with its own
+  partition table ID. A disk with no partition table (most "superfloppy"
+  sticks) and no serial number is told only while plugged in with another
+  drive, as `drives` says. Windows reads the partition table without
+  administrator rights; on Linux it comes from udev's database
+  (`/run/udev/data`).
 
 ### Backlog: suggested but not yet asked for
 

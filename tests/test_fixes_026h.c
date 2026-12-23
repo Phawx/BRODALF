@@ -70,13 +70,18 @@ static int64_t one(bd_catalog *cat, const char *sql)
     return n;
 }
 
-/* Drives whose row of temp.drive_now is not what their tables say now. */
+/* Drives that temp.drive_now and bd_drive_counts say another thing of. */
 static int64_t stale_rows(bd_catalog *cat)
 {
-    return one(cat, "SELECT (SELECT COUNT(*) FROM media)<>(SELECT COUNT(*) FROM temp.drive_now)") +
-           one(cat, "SELECT COUNT(*) FROM media m JOIN temp.drive_now d ON d.media_id=m.id WHERE d.disk IS NOT " BD_SQL_DISK_READ("m.id")
-                    " OR d.off<>(m.retired_ms IS NOT NULL OR m.secondary<>0 OR EXISTS(SELECT 1 FROM temp.uncounted u WHERE u.media_id=m.id))"
-                    " OR d.gone<>(m.retired_ms IS NOT NULL OR EXISTS(SELECT 1 FROM media_suspect s WHERE s.media_id=m.id AND s.why=4))");
+    int64_t wrong = one(cat, "SELECT (SELECT COUNT(*) FROM media)<>(SELECT COUNT(*) FROM temp.drive_now)") +
+                    one(cat, "SELECT COUNT(*) FROM media m JOIN temp.drive_now d ON d.media_id=m.id WHERE d.gone<>(m.retired_ms IS NOT NULL)"
+                             " OR d.disk<>COALESCE(m.disk_id,-m.id)");
+    for (int64_t id = 1; id <= 3; id++) {
+        char sql[120];
+        snprintf(sql, sizeof(sql), "SELECT off FROM temp.drive_now WHERE media_id=%lld", (long long)id);
+        wrong += one(cat, sql) == bd_drive_counts(cat, id);
+    }
+    return wrong;
 }
 
 static int64_t g_steps;
@@ -148,21 +153,15 @@ int main(void)
     CHECK(drives <= 40);
     CHECK(help <= 1000);
 
-    /* Each change to a drive, and to its disk, is in temp.drive_now. */
+    /* Each change to a drive, and to its disk, counts at once. */
     REQUIRE_OK(bd_media_mark_lost(cat, b, "lost"), cat);
     CHECK(stale_rows(cat) == 0);
     CHECK(bd_list_at_risk(cat, 0, NULL, NULL, &st) == BD_OK && st.files_at_risk == FILES);
     REQUIRE_OK(bd_media_found(cat, b), cat);
     CHECK(stale_rows(cat) == 0);
     CHECK(bd_list_at_risk(cat, 0, NULL, NULL, &st) == BD_OK && st.files_at_risk == FILES / 2);
-    /* INSERT OR IGNORE fires the trigger with its own OR IGNORE. */
-    CHECK(bd_exec(cat, "DELETE FROM media_hardware WHERE media_id=2") == 0 && stale_rows(cat) == 0);
-    CHECK(bd_exec(cat, "INSERT OR IGNORE INTO media_hardware(media_id, read_ms, disk_tag) VALUES(2, 1, 'p:x')") == 0 && stale_rows(cat) == 0);
-    CHECK(bd_exec(cat, "UPDATE media_hardware SET disk_tag='p:y' WHERE media_id=2") == 0 && stale_rows(cat) == 0);
     /* B on A's disk: one copy, not two. */
-    CHECK(bd_exec(cat, "INSERT OR REPLACE INTO media_hardware(media_id, read_ms, model, serial, disk_bytes)"
-                       " SELECT 2, 1, model, serial, disk_bytes FROM media_hardware WHERE media_id=1") == 0 &&
-          stale_rows(cat) == 0);
+    CHECK(bd_exec(cat, "UPDATE media SET disk_id=(SELECT disk_id FROM media WHERE id=1) WHERE id=2") == 0 && stale_rows(cat) == 0);
     CHECK(bd_list_at_risk(cat, 0, NULL, NULL, &st) == BD_OK && st.files_at_risk == FILES);
     bd_catalog_close(cat);
 

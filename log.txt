@@ -1,0 +1,110 @@
+
+######## letter
+$ brodalf-cli new C:\t\let.brodalf X:\Docs
+will back up X:\Docs
+created C:\t\let.brodalf (database 63fcb8fc-c465-45a8-9d78-c0dd489b6831)
+scan it next:  brodalf-cli scan C:\t\let.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\t\let.brodalf Z:\ letA
+set up Z:\ as "letA"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\t\let.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\t\let.brodalf Y:\ letB
+set up Y:\ as "letB"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\t\let.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli option C:\t\let.brodalf reserve_mb 20
+reserve_mb      20   space kept free on every drive so the newest database always fits there
+[exit 0]
+
+$ brodalf-cli backup C:\t\let.brodalf letA letB --scan
+  scanning X:\Docs
+scanned 7 files in 1 folder: 7 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+letA: 7 copied (1.9 MB), 0 already there, 0 failed
+letB: 7 copied (1.9 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  7 of 7 files, 1.9 MB of 1.9 MB, on "letA"; 7 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  7 of 7 files, 1.9 MB of 1.9 MB, on "letB"; 7 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\t\let.brodalf "letA" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+vault now 4d4020e000d3bdad
+
+letters X -> M True 4d4020e000d3bdad
+$ brodalf-cli backup C:\t\let.brodalf letA letB --scan
+  backup root X:\Docs is now at M:\Docs: found it there by its files (7 of 7 checked, and the contents of the smallest ones)
+  scanning M:\Docs
+scanned 7 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 backup root was not where it was and was found by its files (the log says where)
+
+letA: nothing new to back up: it holds every file as the scan just now found it
+letB: nothing new to back up: it holds every file as the scan just now found it
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  7 of 7 files, 1.9 MB of 1.9 MB, on "letA"; 7 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  7 of 7 files, 1.9 MB of 1.9 MB, on "letB"; 7 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\t\let.brodalf "letA" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli roots C:\t\let.brodalf
+Docs                        7 files 1.9 MB     scanned 2026-12-23 20:27 M:\Docs
+[exit 0]
+
+$ brodalf-cli at-risk C:\t\let.brodalf
+goal: 2 copies in 2 places
+0 of 7 files are short of it (0 bytes)
+[exit 0]
+
+$ brodalf-cli restore C:\t\let.brodalf C:\t\rest5
+"letA" is plugged in at Z:\, "letB" at Y:\
+restoring into C:\t\rest5 (the files go straight in, in their folders)
+restore: 7 restored (1.9 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+vault now 4d4020e000d3bdad restored a8defdef84d810aa
+
+######## letter_control
+$ brodalf-cli new C:\t\lec.brodalf W:\Docs
+will back up W:\Docs
+created C:\t\lec.brodalf (database 188ea2a4-2462-4f2b-a3be-a7e39ed918db)
+scan it next:  brodalf-cli scan C:\t\lec.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\t\lec.brodalf Z:\ lecA
+set up Z:\ as "lecA"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\t\lec.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\t\lec.brodalf Y:\ lecB
+set up Y:\ as "lecB"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\t\lec.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli option C:\t\lec.brodalf reserve_mb 20
+reserve_mb      20   space kept free on every drive so the newest database always fits there
+[exit 0]
+
+$ brodalf-cli backup C:\t\lec.brodalf lecA lecB --scan
+  scanning W:\Docs
+scanned 7 files in 1 folder: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+lecA: 1 copied (1.9 MB), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+lecB: 1 copied (1.9 MB), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  7 of 7 files, 1.9 MB of 1.9 MB, on "lecA"; 7 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  7 of 7 files, 1.9 MB of 1.9 MB, on "lecB"; 7 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\t\lec.brodalf "lecA" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+

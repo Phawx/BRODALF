@@ -135,7 +135,7 @@ add_library(brodalf_core STATIC
     src/then.c
     src/platform_posix.c
     src/platform_win32.c
-    src/query.c src/pass.c src/facts.c src/survey.c
+    src/query.c src/pass.c src/facts.c src/queue.c src/survey.c
     src/recover.c
     src/report.c
     src/risk.c
@@ -276,6 +276,10 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(r2_rA_facts PRIVATE brodalf_core)
     target_include_directories(r2_rA_facts PRIVATE src)
     add_test(NAME r2_rA_facts COMMAND r2_rA_facts)
+    add_executable(r2_g3_figures tests/r2_g3_figures.c)
+    target_link_libraries(r2_g3_figures PRIVATE brodalf_core)
+    target_include_directories(r2_g3_figures PRIVATE src)
+    add_test(NAME r2_g3_figures COMMAND r2_g3_figures 20000 12)
     add_executable(test_read_back tests/test_read_back.c)
     target_link_libraries(test_read_back PRIVATE brodalf_core)
     target_include_directories(test_read_back PRIVATE src)

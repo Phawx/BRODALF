@@ -71,6 +71,7 @@ struct bd_catalog {
     int64_t memo_own, memo_rolled; /* rolled: transactions taken back */
     struct bd_dirty *dirty; /* files changed since the last commit (facts.c) */
     struct bd_facts *facts; /* what follows for each kind of file, as things are now (facts.c) */
+    struct bd_queue *queue; /* the files some drive has yet to get (queue.c) */
     /* temp.same_now is as bd_same_contents filled it when bd_memo_key was
      * same_key - 1 (same_key 0: it did not); same_any 0: it is empty. */
     int64_t same_key;
@@ -826,6 +827,33 @@ int bd_audit(bd_catalog *cat, char *differs, size_t cap);
 int bd_audit_on(void);
 void bd_audit_end(bd_catalog *cat);
 int bd_survey_audit(bd_catalog *cat, char *differs, size_t cap); /* survey.c's part */
+
+/* ---- queue.c: what a backup to a drive copies, and what fits -------------- */
+
+typedef struct bd_queue bd_queue;
+void bd_queue_forget(bd_catalog *cat);
+/* How a drive takes copies. */
+typedef struct {
+    int sealed, keeps_holes;
+    int64_t max_file; /* the biggest file its file system holds, -1: any */
+    int64_t cluster;  /* its allocation unit, at least 1 */
+} bd_queue_drive;
+/* What a backup to it copies, as bd_backup_preview_info has it. enc: files
+ * in folders set to be encrypted; big: over max_file (none of them in the
+ * last three); smallest: -1 none. */
+typedef struct {
+    int64_t files, bytes, changed, again, to_encrypt, held;
+    int64_t enc_files, enc_bytes, big_files, big_bytes, big_enc_files, big_enc_bytes;
+    int64_t holes, slack, smallest;
+} bd_queue_sum;
+int bd_queue_count(bd_catalog *cat, int64_t media_id, int64_t source_id, const bd_queue_drive *d, bd_queue_sum *s); /* 0, or -1 */
+/* What of it fits in room (-1: not known; none: nothing does), taken in the
+ * order a backup copies it, each new folder folder_unit (0: not counted).
+ * Files short of the goal are counted in the root short_of only (0: in
+ * all). fn: each file that does not fit. 0, or -1. */
+int bd_queue_fit(bd_catalog *cat, int64_t media_id, int64_t short_of, const bd_queue_drive *d, int64_t room, int none, int64_t folder_unit,
+                 bd_backup_fit_info *out, bd_wont_fit_fn fn, void *ctx);
+int64_t bd_folders_all(bd_catalog *cat); /* how many folders the roots have */
 
 /* ---- survey.c: what all files together come to ----------------------------- */
 

@@ -200,18 +200,6 @@ static int64_t folders_room(drive_folders *f, int64_t node_id, int make)
     return room;
 }
 
-/* The most all the folders of the roots could take there. */
-static int64_t folders_most(bd_catalog *cat, int64_t unit)
-{
-    sqlite3_stmt *q;
-    int64_t n = 0;
-    if (unit <= 1 || sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM nodes WHERE is_dir=1 AND deleted=0", -1, &q, NULL) != SQLITE_OK)
-        return 0;
-    if (sqlite3_step(q) == SQLITE_ROW) n = sqlite3_column_int64(q, 0);
-    sqlite3_finalize(q);
-    return n * unit;
-}
-
 /* "206 MB", as BRODALF says sizes everywhere (bd_size_text). */
 static void room_text(int64_t n, char *out, size_t cap)
 {
@@ -4109,70 +4097,25 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
     int64_t cluster = bd_test_cluster_bytes > 0 ? bd_test_cluster_bytes
                       : bd_test_free_bytes >= 0 || !root ? 0 : bd_fs_cluster_bytes(root);
     if (cluster < 1) cluster = 1;
-    char *kinds = todo_kinds(cat, &media_id, 1, source_id, 0, NULL);
-
-    /* What it copies, and of that what is changed: an older version of the
-     * file is on the drive, so the new one goes alongside it. And what is
-     * too big for the drive's file system (?4, -1 no limit), sealed copies
-     * (?5: every copy on this drive) with their few extra bytes, as the
-     * backup counts them. */
-    if (!kinds || sqlite3_prepare_v2(cat->db,
-                           "SELECT COUNT(*), COALESCE(SUM(t.size),0), COALESCE(SUM(t.older),0),"
-                           " COALESCE(SUM(t.enc),0), COALESCE(SUM(t.enc*t.size),0),"
-                           " COALESCE(SUM(t.big),0), COALESCE(SUM(t.big*t.size),0),"
-                           " COALESCE(SUM(t.big*t.enc),0), COALESCE(SUM(t.big*t.enc*t.size),0),"
-                           " COALESCE(SUM(CASE WHEN t.big=0 AND t.enc=0 AND ?5=0 THEN t.holes ELSE 0 END),0), COALESCE(SUM(t.again),0),"
-                           " COALESCE(SUM(t.held),0),"
-                           " MIN(CASE WHEN t.big=0 THEN t.size + CASE WHEN ?5<>0 OR t.enc THEN t.size/1024 + 4096 ELSE 0 END END),"
-                           " MIN(CASE WHEN t.big=0 THEN t.size + CASE WHEN ?5<>0 OR t.enc THEN t.size/1024 + 4096 ELSE -t.holes END END),"
-                           " COALESCE(SUM(CASE WHEN t.big=0 THEN (t.st + ?7 - 1) / ?7 * ?7 - t.st END),0), COALESCE(SUM(t.good),0)"
-                           " FROM (SELECT size, size + CASE WHEN ?5<>0 OR enc THEN size/1024 + 4096 WHEN ?6<>0 THEN -holes ELSE 0 END AS st, older AND NOT again AND NOT good AS older, good, enc, holes, again, held,"
-                           "  ?4>=0 AND size + CASE WHEN ?5<>0 OR enc THEN size/1024 + 4096 ELSE 0 END > ?4 AS big FROM ("
-                           " SELECT n.size AS size, " BD_SQL_FACT("n", BD_FACT_HELD) " AS held,"
-                           " " BD_SQL_FACT_ON("n", BD_FACT_ANY_ON, "?1") " AS older, " BD_SQL_FACT_ON("n", BD_FACT_AGAIN_ON, "?1") " AS again,"
-                           " " BD_SQL_FACT_ON("n", BD_FACT_GOOD_ON, "?1") " AS good,"
-                           " " BD_SQL_MARKED("encrypt_paths", "n") " AS enc,"
-                           " " BD_SQL_HOLES("n", "n.size") " AS holes"
-                           TODO_FROM " WHERE" TODO_WHERE ")) t",
-                           -1, &q, NULL) != SQLITE_OK) {
+    bd_queue_drive takes = {drive_sealed, keeps_holes, max_file, cluster};
+    bd_queue_sum sum;
+    if (bd_queue_count(cat, media_id, source_id, &takes, &sum) != 0) {
         free(root);
-        free(kinds);
         return bd_fail_db(cat, "work out what the backup would copy");
     }
-    sqlite3_bind_int64(q, 1, media_id);
-    sqlite3_bind_text(q, 20, kinds, -1, SQLITE_STATIC);
-    sqlite3_bind_int64(q, 4, max_file);
-    sqlite3_bind_int(q, 5, drive_sealed);
-    sqlite3_bind_int(q, 6, keeps_holes);
-    sqlite3_bind_int64(q, 7, cluster);
-    int64_t sealed_files = 0, sealed_bytes = 0, big_sealed_files = 0, big_sealed_bytes = 0, holes = 0, slack = 0;
-    int64_t smallest = -1, smallest_holes = -1; /* the least room a file to copy takes there */
-    if (sqlite3_step(q) == SQLITE_ROW) {
-        out->files_to_copy = sqlite3_column_int64(q, 0);
-        out->bytes_to_copy = sqlite3_column_int64(q, 1);
-        out->files_changed = sqlite3_column_int64(q, 2);
-        sealed_files = sqlite3_column_int64(q, 3);
-        sealed_bytes = sqlite3_column_int64(q, 4);
-        out->files_too_big = sqlite3_column_int64(q, 5);
-        out->bytes_too_big = sqlite3_column_int64(q, 6);
-        big_sealed_files = sqlite3_column_int64(q, 7);
-        big_sealed_bytes = sqlite3_column_int64(q, 8);
-        holes = sqlite3_column_int64(q, 9); /* in plain copies */
-        out->files_again = sqlite3_column_int64(q, 10);
-        out->files_to_encrypt = sqlite3_column_int64(q, 15);
-        out->files_new = out->files_to_copy - out->files_changed - out->files_again - out->files_to_encrypt;
-        out->held_waiting = sqlite3_column_int64(q, 11);
-        smallest = sqlite3_column_type(q, 12) == SQLITE_NULL ? -1 : sqlite3_column_int64(q, 12);
-        smallest_holes = sqlite3_column_type(q, 13) == SQLITE_NULL ? -1 : sqlite3_column_int64(q, 13);
-        slack = sqlite3_column_int64(q, 14);
-    }
-    /* Holes take no room on a drive that keeps them. */
-    if (!keeps_holes) holes = 0;
-    else smallest = smallest_holes;
+    out->files_to_copy = sum.files;
+    out->bytes_to_copy = sum.bytes;
+    out->files_changed = sum.changed;
+    out->files_again = sum.again;
+    out->files_to_encrypt = sum.to_encrypt;
+    out->files_new = sum.files - sum.changed - sum.again - sum.to_encrypt;
+    out->files_too_big = sum.big_files;
+    out->bytes_too_big = sum.big_bytes;
+    out->held_waiting = sum.held;
+    int64_t sealed_files = sum.enc_files, sealed_bytes = sum.enc_bytes, big_sealed_files = sum.big_enc_files, big_sealed_bytes = sum.big_enc_bytes;
+    int64_t holes = drive_sealed ? 0 : sum.holes, slack = sum.slack, smallest = sum.smallest; /* the least room a file to copy takes there */
     if (smallest > 0) smallest = (smallest + cluster - 1) / cluster * cluster;
     out->holes_bytes = holes;
-    sqlite3_finalize(q);
-    free(kinds);
     if (out->files_too_big) out->too_big_why = BD_WHY_FAT32;
     if (!cat->have_key) out->files_need_passphrase = drive_sealed ? out->files_to_copy : sealed_files;
 
@@ -4272,7 +4215,7 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
         /* The files alone fit, but with the folders made for them maybe
          * not: weighed file by file (critique 0.25.0, 26). */
         if (need <= room && !out->nothing_fits && out->files_to_copy > out->files_too_big && cluster > 1 &&
-            need > room - folders_most(cat, cluster)) {
+            need > room - bd_folders_all(cat) * cluster) {
             bd_backup_fit_info fi;
             if (bd_backup_fit(cat, media_id, out, &fi) == BD_OK && fi.files_fit < out->files_to_copy - out->files_too_big)
                 out->bytes_short = out->bytes_to_copy - fi.bytes_fit;
@@ -4341,10 +4284,6 @@ static bd_status fit_walk(bd_catalog *cat, int64_t media_id, int64_t short_of, c
     int64_t reads = cat ? cat->reads_failed : 0;
     memset(out, 0, sizeof(*out));
     if (!pv || pv->files_to_copy <= 0) return BD_OK;
-    bd_target t;
-    bd_target_get(cat, &t);
-    char *kinds = todo_kinds(cat, &media_id, 1, 0, 0, NULL);
-    if (!kinds) return bd_rows_failed(cat, reads, "work out what fits on the drive");
     char *root = bd_connected_root(cat, media_id);
     int64_t max_file = bd_drive_file_limit(cat, media_id, root);
     int drive_sealed = bd_media_encrypted(cat, media_id), holes_kept = bd_drive_keeps_holes(root);
@@ -4361,76 +4300,12 @@ static bd_status fit_walk(bd_catalog *cat, int64_t media_id, int64_t short_of, c
      * even an empty file, so none counts as fitting (critique 0.25.0, 9). */
     int none = pv->nothing_fits || (pv->free_bytes >= 0 && room < 0);
     if (room < 0 && pv->free_bytes >= 0) room = 0;
-    /* Whether a copy here counts at all (not an extra place, not lost or
-     * broken, not on a backup root's disk). */
-    int counts = one_row(cat, "SELECT 1 WHERE " BD_SQL_COUNTS_MEDIA("?1"), media_id);
-    sqlite3_stmt *q;
-    /* Each file a backup to it copies, in the order it copies them
-     * (starred files, then those with no copy that counts, then the
-     * smaller before the bigger): its
-     * size as stored there, and whether it is short of the copies you want
-     * with none of its copies that count on this drive's disk, so a copy
-     * here is one more that counts (?6 copies, ?7 places). */
-    if (sqlite3_prepare_v2(cat->db,
-                           /* Made once (its counts are read in several
-                            * places); each disk with a copy is a place. */
-                           "WITH f AS MATERIALIZED ("
-                           " SELECT n.id AS nid, n.source_id AS sid,"
-                           /* Changed and not read: a copy here is not the
-                            * file as it is now (critique 0.26.0, 1). */
-                           " " BD_SQL_NOT_CURRENT("n") " AS stale,"
-                           " EXISTS(SELECT 1 FROM temp.same_disk sd WHERE sd.media_id=?1 AND sd.source_id=n.source_id) AS ondisk, n.size AS size, " BD_SQL_MARKED("encrypt_paths", "n") " AS enc,"
-                           " " BD_SQL_MARKED("stars", "n") " AS star,"
-                           " " BD_SQL_HOLES("n", "n.size") " AS holes, " BD_SQL_FACT("n", BD_FACT_COPIES) " AS cp,"
-                           " " BD_SQL_FACT_ON("n", BD_FACT_DISK, "?1") " AS here"
-                           TODO_FROM " WHERE" TODO_WHERE ")"
-                           " SELECT size + CASE WHEN ?5<>0 OR enc THEN size/1024 + 4096 ELSE 0 END"
-                           "  - CASE WHEN ?5=0 AND NOT enc AND ?9<>0 THEN holes ELSE 0 END,"
-                           " ?4>=0 AND size + CASE WHEN ?5<>0 OR enc THEN size/1024 + 4096 ELSE 0 END > ?4,"
-                           " ?10<>0 AND (cp<?6 OR cp<?7) AND NOT here AND NOT ondisk AND NOT stale AND (?11=0 OR sid=?11), size, nid,"
-                           " CASE WHEN ?5=0 AND NOT enc AND ?9<>0 THEN holes ELSE 0 END FROM f ORDER BY star DESC, cp>=?6, cp>0, size, nid",
-                           -1, &q, NULL) != SQLITE_OK) {
-        free(kinds);
-        return bd_fail_db(cat, "work out what fits on the drive");
-    }
-    sqlite3_bind_int64(q, 1, media_id);
-    sqlite3_bind_text(q, 20, kinds, -1, SQLITE_STATIC);
-    sqlite3_bind_int64(q, 4, max_file);
-    sqlite3_bind_int(q, 5, drive_sealed);
-    sqlite3_bind_int(q, 6, t.copies);
-    sqlite3_bind_int(q, 7, t.places);
-    sqlite3_bind_int(q, 9, holes_kept);
-    sqlite3_bind_int(q, 10, counts);
     drive_folders folders;
-    folders_begin(cat, &folders, media_id, room >= 0 && !none && folders_most(cat, cluster) > 0 ? cluster : 0);
-    sqlite3_bind_int64(q, 11, short_of);
-    /* As the backup goes: a file that would eat into the space kept free
-     * waits, and smaller ones after it are still copied. */
-    while (bd_row(cat, q)) {
-        int64_t need = sqlite3_column_int64(q, 0), size = sqlite3_column_int64(q, 3);
-        int big = sqlite3_column_int(q, 1), is_short = sqlite3_column_int(q, 2);
-        if (need < 0) need = 0;
-        if (cluster > 1 && need > 0) need = (need + cluster - 1) / cluster * cluster;
-        out->files_short += is_short;
-        int64_t nid = sqlite3_column_int64(q, 4);
-        if (!none && !big && room >= 0 && need <= room) need += folders_room(&folders, nid, 0);
-        if (none || big || (room >= 0 && need > room)) {
-            if (fn && fn(ctx, sqlite3_column_int64(q, 4), 0)) break;
-            continue;
-        }
-        if (room >= 0) {
-            room -= need;
-            folders_room(&folders, nid, 1);
-        }
-        out->files_fit++;
-        out->bytes_fit += size;
-        out->files_short_fit += is_short;
-        if (is_short) out->holes_short += sqlite3_column_int64(q, 5);
-    }
-    sqlite3_finalize(q);
-    free(kinds);
+    folders_begin(cat, &folders, media_id, cluster);
+    bd_queue_drive takes = {drive_sealed, holes_kept, max_file, cluster > 0 ? cluster : 1};
+    int rc = bd_queue_fit(cat, media_id, short_of, &takes, room, none, folders.unit, out, fn, ctx);
     folders_end(&folders);
-    return bd_rows_ok(cat, reads, BD_OK);
+    return rc == 0 ? bd_rows_ok(cat, reads, BD_OK) : bd_rows_failed(cat, reads, "work out what fits on the drive");
 }
 
 bd_status bd_list_changed_on_media(bd_catalog *cat, int64_t media_id, bd_changed_fn fn, void *ctx)

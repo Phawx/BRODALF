@@ -527,6 +527,7 @@ static void catalog_free(bd_catalog *cat, int owns_lock)
     }
     bd_memo_free(cat);
     bd_survey_forget(cat);
+    bd_queue_forget(cat);
     bd_facts_forget(cat);
     bd_dirty_end(cat);
     if (cat->db) sqlite3_close(cat->db);

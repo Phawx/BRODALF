@@ -737,6 +737,11 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r1_e2_drives
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r1_e2_drives.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r1-e2-drives)
+            # What a plugged-in drive really holds decides what counts:
+            # ransomware on it, copies gone; places are no identity.
+            add_test(NAME r2_g2_drives
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r2_g2_drives.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r2-g2-drives)
             add_test(NAME gui_text_026h
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_026h.py ${CMAKE_CURRENT_SOURCE_DIR})
             # The state of drives, scans and backup roots, in the command

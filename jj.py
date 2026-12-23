@@ -113,3 +113,56 @@ def log():
     "log text"
     for c in A.win.descendants():
         if c.class_name().lower().startswith(("edit","richedit")) and len(c.window_text())>40: print("LOG",c.control_id(),c.window_text()[-2500:])
+def cur(): return A
+def pick(path):
+    "type a path in the front file/folder dialog"
+    time.sleep(1.2)
+    A.keys("%d" if False else "")if False else None
+    for w in dlg():
+        if not w.is_enabled(): continue
+        ed=[c for c in w.descendants(class_name="Edit") if c.is_visible() and c.is_enabled()]
+        bt=[c for c in w.descendants(class_name="Button") if c.is_visible() and c.window_text().replace("&","") in("Select Folder","Save","Open")]
+        if ed and bt:
+            e=[c for c in ed if c.control_id() in (1152,1148,1001)] or ed
+            e[-1].set_edit_text(str(path)); time.sleep(.5); bt[0].click(); time.sleep(1.5)
+            print("  picked",path); return True
+    print("  !! no file dialog"); return False
+BORING={"&Scan now","&Check drive...","&Restore...","&Drives...","Settin&gs...","&Refresh"}
+def body():
+    "the tab's texts, short"
+    for c in A.win.descendants():
+        if not c.is_visible(): continue
+        cn=c.class_name(); t=c.window_text()
+        if cn=="SysListView32": print("   LIST:"); print(lv(c))
+        elif cn=="SysTreeView32" or cn=="SysHeader32": pass
+        elif t and t not in BORING:
+            print(f"  {cn[:9]}#{c.control_id()}{'' if c.is_enabled() else ' (grey)'}: {t[-1500:]!r}")
+def tab(n): 
+    A.win.set_focus(); A.keys("^%d"%n); time.sleep(.8)
+def go(seq, prefix="", maxn=8, wait=60):
+    "answer dialogs in order: seq of button starts; dump each"
+    for i,t in enumerate(seq):
+        dd(); shot(f"{prefix}{i}")
+        if t: press(t)
+        time.sleep(.8)
+def menupop():
+    "text of the popup menu open now"
+    from pywinauto import Desktop
+    from pywinauto import Application
+    r=[]
+    for w in Desktop(backend="uia").windows(class_name="#32768"):
+        for e in w.descendants(): r.append("    M: "+e.window_text())
+    print("\n".join(r) or "  (no popup)")
+def toolbar(text):
+    "press a toolbar button that opens a menu (post, not send)"
+    for c in A.win.descendants(class_name="Button"):
+        if c.is_visible() and c.window_text().replace("&","").startswith(text):
+            c.click_input(); time.sleep(.8); return
+    print("  !! no",text)
+def closeall():
+    for i in range(6):
+        d=dlg()
+        if not d: return
+        A.keys("{ESC}")
+def maxi(): 
+    A.win.maximize(); time.sleep(.6)

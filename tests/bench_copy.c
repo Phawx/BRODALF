@@ -10,8 +10,8 @@
  *       and before the restore.
  *   bench_copy loop SRC DST THREADS
  *       a plain copy loop, no flush but one of the system's own at the end
- *   bench_copy ways DIR FILES BYTES   (Windows)
- *       ways to write many files so that they last
+ *   bench_copy settle DIR FILES BYTES THREADS GROUP
+ *       files written, flushed and named as a backup does it
  *
  * Not a test: run by hand (docs/DESIGN.md, "Speed of backup, check and
  * restore"). */
@@ -275,154 +275,80 @@ static int loop(char **a)
     return 0;
 }
 
-#ifdef _WIN32
-typedef LONG(WINAPI *flush_ex_fn)(HANDLE, ULONG, PVOID, ULONG, void *);
-typedef struct { long n, avg, group; int how; const char *dir; HANDLE *h; volatile LONG next; long from, to; int stage; flush_ex_fn fx; double ms[5]; } ways;
-enum { HOW_NOW, HOW_KEEP, HOW_NB, HOW_WT, HOW_NONE, HOW_ONE };
+/* bench_copy settle DIR FILES BYTES THREADS GROUP: files made, flushed and
+ * named as a backup does it, without the backup. */
+typedef struct { bd_settle_item *v; bd_new_file *f; const char *dir; long avg, from, to, next; bd_mutex *m; void *data; } settle_ctx;
 
-static void way_name(ways *w, long i, const char *suffix, wchar_t **out)
+static void settle_thread(void *arg)
 {
-    char *p = bd_sprintf("%s/d%05ld/file number %07ld.txt%s", w->dir, i / 50, i, suffix);
-    *out = bd_wide_path(p);
-    free(p);
-}
-
-static DWORD WINAPI way_thread(LPVOID arg)
-{
-    ways *w = arg;
-    unsigned char *buf = VirtualAlloc(NULL, 1 << 20, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-    memset(buf, 'x', 1 << 20);
+    settle_ctx *c = arg;
     for (;;) {
-        long i = InterlockedIncrement(&w->next) - 1;
-        if (i >= w->to) break;
-        wchar_t *p;
-        DWORD got;
-        if (w->stage == 0) {
-            way_name(w, i, ".brodalf-tmp", &p);
-            DWORD fl = w->how == HOW_NB ? FILE_FLAG_NO_BUFFERING | FILE_FLAG_WRITE_THROUGH : w->how == HOW_WT ? FILE_FLAG_WRITE_THROUGH : 0;
-            HANDLE h = CreateFileW(p, GENERIC_WRITE | DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, CREATE_NEW, fl, NULL);
-            if (h == INVALID_HANDLE_VALUE) { printf("create %lu\n", GetLastError()); exit(1); }
-            DWORD size = (DWORD)size_of(i, w->avg), put = w->how == HOW_NB ? (size + 4095) / 4096 * 4096 : size;
-            memcpy(buf, &i, sizeof(i));
-            if (put && !WriteFile(h, buf, put, &got, NULL)) printf("write %lu\n", GetLastError());
-            if (put != size) {
-                FILE_END_OF_FILE_INFO e;
-                e.EndOfFile.QuadPart = size;
-                if (!SetFileInformationByHandle(h, FileEndOfFileInfo, &e, sizeof(e))) printf("eof %lu\n", GetLastError());
-            }
-            FILETIME ft = {0, 30000000};
-            SetFileTime(h, NULL, NULL, &ft);
-            if (w->how == HOW_NONE || w->how == HOW_NOW) { CloseHandle(h); h = NULL; }
-            w->h[i] = h;
-            free(p);
-        } else if (w->stage == 1) {
-            struct { void *s; ULONG_PTR i; } io;
-            if (w->how == HOW_KEEP && w->fx(w->h[i], 2, NULL, 0, &io) < 0) printf("flush\n");
-        } else if (w->stage == 2) {
-            way_name(w, i, "", &p);
-            size_t len = wcslen(p), size = sizeof(FILE_RENAME_INFO) + len * 2;
-            FILE_RENAME_INFO *ri = calloc(1, size);
-            ri->FileNameLength = (DWORD)(len * 2);
-            memcpy(ri->FileName, p, len * 2);
-            if (!SetFileInformationByHandle(w->h[i], FileRenameInfo, ri, (DWORD)size)) printf("rename %lu\n", GetLastError());
-            free(ri);
-            free(p);
-        } else {
-            CloseHandle(w->h[i]);
+        bd_mutex_lock(c->m);
+        long i = c->next;
+        c->next += 8;
+        bd_mutex_unlock(c->m);
+        if (i >= c->to) break;
+        for (long k = i; k < i + 8 && k < c->to; k++) {
+            int e = bd_write_new(c->v[k - c->from].from, c->data, (size_t)size_of(k, c->avg), 1600000000000000000LL, 0, 1, &c->f[k - c->from]);
+            if (e) printf("write: %d\n", e);
         }
     }
-    VirtualFree(buf, 0, MEM_RELEASE);
-    return 0;
 }
 
-static double now_ms(void)
+static int settle(char **a)
 {
-    LARGE_INTEGER a, f;
-    QueryPerformanceCounter(&a);
-    QueryPerformanceFrequency(&f);
-    return (double)a.QuadPart * 1000 / (double)f.QuadPart;
-}
-
-static void stage(ways *w, int s, int threads)
-{
-    HANDLE t[64];
-    double at = now_ms();
-    w->stage = s;
-    w->next = w->from;
-    for (int i = 0; i < threads; i++) t[i] = CreateThread(NULL, 0, way_thread, w, 0, NULL);
-    WaitForMultipleObjects((DWORD)threads, t, TRUE, INFINITE);
-    for (int i = 0; i < threads; i++) CloseHandle(t[i]);
-    w->ms[s] += now_ms() - at;
-}
-
-static int ways_run(char **a)
-{
-    static const char *const names[] = {"as now", "kept open, light flush", "unbuffered", "written through", "no flush", "?"};
-    static const int hows[][3] = {{HOW_NONE, 1, 4096}, {HOW_NONE, 4, 4096}, {HOW_NONE, 8, 4096}, {HOW_NOW, 1, 256}, {HOW_NOW, 1, 4096},
-                                  {HOW_KEEP, 1, 256},  {HOW_KEEP, 4, 4096}, {HOW_KEEP, 8, 4096},
-                                  {HOW_KEEP, 16, 4096}, {HOW_NB, 1, 4096}, {HOW_NB, 4, 4096}, {HOW_NB, 8, 4096}, {HOW_NB, 16, 4096}, {HOW_NB, 32, 4096},
-                                  {HOW_WT, 8, 4096}};
-    long n = atol(a[1]);
-    for (size_t k = 0; k < sizeof(hows) / sizeof(hows[0]); k++) {
-        ways w;
-        memset(&w, 0, sizeof(w));
-        w.dir = bd_sprintf("%s/w%02d", a[0], (int)k);
-        w.n = n;
-        w.avg = atol(a[2]);
-        w.how = hows[k][0];
-        w.h = calloc((size_t)n, sizeof(HANDLE));
-        w.fx = (flush_ex_fn)(void (*)(void))GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtFlushBuffersFileEx");
-        for (long i = 0; i < n; i += 50) {
-            char *p = bd_sprintf("%s/d%05ld", w.dir, i / 50);
-            bd_mkdirs(p);
-            free(p);
-        }
-        double at = now_ms();
-        for (w.from = 0; w.from < n; w.from = w.to) {
-            w.to = w.from + hows[k][2] < n ? w.from + hows[k][2] : n;
-            stage(&w, 0, hows[k][1]);
-            if (w.how == HOW_NONE) continue;
-            if (w.how == HOW_NOW) {
-                size_t m = (size_t)(w.to - w.from);
-                char **from = calloc(m, sizeof(char *)), **to = calloc(m, sizeof(char *));
-                int *r = calloc(m, sizeof(int)), *e = calloc(m, sizeof(int));
-                for (size_t i = 0; i < m; i++) {
-                    to[i] = bd_sprintf("%s/d%05ld/file number %07ld.txt", w.dir, (w.from + (long)i) / 50, w.from + (long)i);
-                    from[i] = bd_sprintf("%s.brodalf-tmp", to[i]);
-                }
-                double s = now_ms();
-                if (bd_settle_files(from, to, m, r, e)) printf("settle\n");
-                w.ms[1] += now_ms() - s;
-                continue;
-            }
-            stage(&w, 1, hows[k][1]);
-            double s = now_ms();
-            if (!FlushFileBuffers(w.h[w.to - 1])) printf("flush %lu\n", GetLastError());
-            w.ms[4] += now_ms() - s;
-            stage(&w, 2, hows[k][1] > 4 ? 4 : hows[k][1]);
-            s = now_ms();
-            if (!FlushFileBuffers(w.h[w.to - 1])) printf("flush %lu\n", GetLastError());
-            w.ms[4] += now_ms() - s;
-            stage(&w, 3, hows[k][1] > 4 ? 4 : hows[k][1]);
-        }
-        double all = now_ms() - at;
-        printf("%-24s %2d threads, groups of %4d: %7.0f ms %7.0f files/s | write %.0f flush each %.0f rename %.0f close %.0f flush all %.0f\n",
-               names[w.how], hows[k][1], hows[k][2], all, (double)n * 1000 / all, w.ms[0], w.ms[1], w.ms[2], w.ms[3], w.ms[4]);
-        fflush(stdout);
-        Sleep(1500);
+    long n = atol(a[1]), avg = atol(a[2]), group = atol(a[4]);
+    int threads = atoi(a[3]);
+    settle_ctx c = {0};
+    c.dir = a[0];
+    c.avg = avg;
+    c.m = bd_mutex_new();
+    c.data = malloc((size_t)avg * 5);
+    memset(c.data, 'x', (size_t)avg * 5);
+    c.v = calloc((size_t)group, sizeof(*c.v));
+    c.f = calloc((size_t)group, sizeof(*c.f));
+    for (long i = 0; i < n; i += 50) {
+        char *p = bd_sprintf("%s/d%05ld", a[0], i / 50);
+        bd_mkdirs(p);
+        free(p);
     }
+    bd_settler *s = bd_settler_open(a[0]);
+    int64_t w = 0, f = 0;
+    for (c.from = 0; c.from < n; c.from = c.to) {
+        c.to = c.from + group < n ? c.from + group : n;
+        c.next = c.from;
+        for (long k = c.from; k < c.to; k++) {
+            bd_settle_item *t = &c.v[k - c.from];
+            memset(t, 0, sizeof(*t));
+            t->to = bd_sprintf("%s/d%05ld/file number %07ld.txt", a[0], k / 50, k);
+            t->from = bd_sprintf("%s.brodalf-tmp", t->to);
+            t->file = &c.f[k - c.from];
+        }
+        int64_t at = bd_now_ms();
+        bd_thread *t[32];
+        for (int i = 0; i < threads; i++) t[i] = bd_thread_start(settle_thread, &c);
+        for (int i = 0; i < threads; i++) bd_thread_join(t[i]);
+        w += bd_now_ms() - at;
+        at = bd_now_ms();
+        bd_settle_new(s, c.v, (size_t)(c.to - c.from), 0);
+        f += bd_now_ms() - at;
+        for (long k = 0; k < c.to - c.from; k++) {
+            if (c.v[k].result) printf("result %d\n", c.v[k].result);
+            free(c.v[k].from);
+            free(c.v[k].to);
+        }
+    }
+    printf("%d writers, groups of %4ld: %6.0f files/s (write %lld ms, flush and name %lld ms)\n", threads, group,
+           (double)n * 1000 / (double)(w + f + 1), (long long)w, (long long)f);
     return 0;
 }
-#endif
 
 int main(int argc, char **argv)
 {
     prof_start();
     if (argc == 8 && !strcmp(argv[1], "run")) return run(argv + 2);
     if (argc == 5 && !strcmp(argv[1], "loop")) return loop(argv + 2);
-#ifdef _WIN32
-    if (argc == 5 && !strcmp(argv[1], "ways")) return ways_run(argv + 2);
-#endif
+    if (argc == 7 && !strcmp(argv[1], "settle")) return settle(argv + 2);
     puts("bench_copy run SRC DRIVE DEST FILES BYTES BIGMB\nbench_copy loop SRC DST THREADS");
     return 2;
 }

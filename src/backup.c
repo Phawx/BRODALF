@@ -2480,23 +2480,31 @@ static int db_takes_writes(bd_catalog *cat)
     }
 }
 
+/* The last name of a path as the system takes it. */
+static const char *last_name(const char *path)
+{
+    const char *name = bd_rel_basename(path);
+#ifdef _WIN32
+    const char *b = strrchr(name, '\\');
+    if (b) name = b + 1;
+#endif
+    return name;
+}
+
 /* temp_waiting for a drive: the copies in its group not yet flushed. */
 static int dest_temp_waiting(const void *ctx, const char *path)
 {
     const backup_dest *d = ctx;
-    /* By the letters first: thousands may wait. */
-    int plain = 1, found = 0;
-    for (const char *c = path; *c; c++) plain &= (unsigned char)*c < 0x80;
+    /* By the last name first: thousands may wait. (Two folder names can
+     * lead to one folder, so the rest of the path tells nothing.) */
+    const char *name = last_name(path);
+    int found = 0;
     for (size_t i = 0; i < d->ng && !found; i++) {
         const char *t = d->group[i].local_tmp;
         if (!t || &d->group[i] == d->opening) continue;
-        int same_len = strlen(t) == strlen(path);
-        if (plain && !same_len) continue; /* letter case alone does not change the length */
-        if (plain) {
-            size_t k = 0;
-            while (t[k] && tolower((unsigned char)t[k]) == tolower((unsigned char)path[k])) k++;
-            if (t[k] && (unsigned char)t[k] < 0x80) continue;
-        }
+        const char *a = name, *b = last_name(t);
+        while (*a && *b && (unsigned char)(*a | *b) < 0x80 && tolower((unsigned char)*a) == tolower((unsigned char)*b)) a++, b++;
+        if ((unsigned char)(*a | *b) < 0x80 && *a != *b) continue;
         found = bd_same_file(path, t) != 0;
     }
     return found;

@@ -713,9 +713,11 @@ static void put_begin(bd_catalog *cat, putting *p, const bd_dbheader *h)
     int there = p->store->ops->stat(p->store, p->rel, &st);
     if (there == 0) {
         /* This very save is there already (a cut before it was noted). One
-         * that does not read is left, and the caller tries a new number. */
+         * that does not read, or is another save under that number, is left,
+         * and the caller tries a new number. */
         char *dir = copies_dir(cat, p->media_id), *path = dir ? bd_path_join(dir, p->rel) : NULL;
-        if (path && bd_catalog_copy_readable(cat, path) == BD_OK) p->done = 1;
+        bd_dbheader is;
+        if (path && bd_dbh_read(path, &is) == BD_DBH_OK && memcmp(is.save_id, h->save_id, 16) == 0 && bd_catalog_copy_readable(cat, path) == BD_OK) p->done = 1;
         else put_fails(cat, p, bd_fail(cat, BD_ERR_FORMAT, "the copy of the database on the drive did not read back right (number %lld)", (long long)h->number));
         free(path);
         free(dir);
@@ -873,7 +875,15 @@ static void put_all(bd_catalog *cat, putting *p, int n)
         }
         if (t) bd_thread_join(t);
         else sound_run(&sound);
-        if (rc != BD_PF_OK || sound.s != BD_OK) {
+        if (bd_fail_away(cat)) { /* its disk went: no word on the database itself */
+            s = BD_ERR_DB;
+            for (int i = 0; i < n; i++)
+                if (!p[i].done) put_fails(cat, &p[i], s);
+        } else if (rc != BD_PF_OK && rc != BD_PF_DAMAGED && sound.s == BD_OK) {
+            s = bd_fail(cat, rc == BD_PF_NOMEM ? BD_ERR_NOMEM : BD_ERR_IO, "the copy of the database could not be made: %s", rep.text);
+            for (int i = 0; i < n; i++)
+                if (!p[i].done) put_fails(cat, &p[i], s);
+        } else if (rc != BD_PF_OK || sound.s != BD_OK) {
             char why[sizeof(cat->err)];
             snprintf(why, sizeof(why), "%s", sound.s != BD_OK ? sound.why : rep.text);
             s = bd_fail(cat, BD_ERR_FORMAT,

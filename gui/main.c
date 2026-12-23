@@ -4783,6 +4783,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"The copy of the database on the drive did not read back right (%ls)."), 0},
     {"cannot copy the database: %e",
      N_(L"The database could not be copied: %ls"), 0},
+    {"the copy of the database could not be made: %e", N_(L"The copy of the database could not be made: %ls"), 0},
     {"the database cannot be written: %e",
      N_(L"The database cannot be written: %ls"), 0},
     {"enter the passphrase to put a copy of the database on an encrypted drive",

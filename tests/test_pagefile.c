@@ -321,6 +321,13 @@ static void gone(const char *path)
     if (bd_stat_ex(path, &st) == 0) bd_remove(path);
     snprintf(w, sizeof(w), "%s-wal", path);
     if (bd_stat_ex(w, &st) == 0) bd_remove(w);
+    /* Logs of another file: what the bytes of an old one, lying where a new
+     * one was to come, look like. */
+    for (int i = 1; i < 1000; i++) {
+        snprintf(w, sizeof(w), "%s-wal-unused-%d", path, i);
+        if (bd_stat_ex(w, &st) != 0) break;
+        bd_remove(w);
+    }
 }
 
 static void header_for(bd_dbheader *h, int enc)
@@ -1896,6 +1903,29 @@ static int test_story(int enc, int steps)
                 if (rnd(3) == 0) {
                     story_say(&s, "vacuum");
                     sql(s.pf, "VACUUM");
+                } else if (!g_die_in && !g_bad_flush && rnd(4) == 0) {
+                    /* Written anew, encrypted or not from now on: a cut in it
+                     * is power_cut.py's; here the life goes on from it. */
+                    bd_dbheader nh = *bd_pf_header(s.pf);
+                    nh.flags = s.enc ? 0 : BD_DBH_ENCRYPTED;
+                    story_say(&s, "recrypt");
+                    g_recording = 0;
+                    int rc = bd_pf_recrypt(s.pf, &nh, s.enc ? NULL : g_key, &rep);
+                    CHECK(rc == 0, "recrypt: %d %s", rc, rep.text);
+                    if (rc == 0) s.enc = !s.enc;
+                    s.lazy = bd_pf_lazy(s.pf, 0);
+                    bd_pf_lazy(s.pf, s.lazy);
+                    record_clear();
+                    g_recording = 1;
+                    img_load(&s.start[0], s.p);
+                    img_load(&s.start[1], s.w);
+                    s.from = 0;
+                    for (int c = g_commits - 1; c >= s.first; c--) /* the last that is there; all of it lasts */
+                        if (g_acked[c] != -1) {
+                            s.first = c;
+                            break;
+                        }
+                    g_acked[s.first] = 0;
                 }
                 break;
             case 8:
@@ -1904,9 +1934,17 @@ static int test_story(int enc, int steps)
                 s.pf = NULL;
                 break;
             case 9:
-                story_say(&s, "badflush");
-                g_bad_flush = 1;
+                if (rnd(2)) {
+                    story_say(&s, "badflush");
+                    g_bad_flush = 1;
+                } else { /* one call refused, as by a disk that is full or fails once */
+                    story_say(&s, "refused");
+                    g_fail_on = 0;
+                    g_fail_at = g_calls + (int)rnd(8);
+                }
                 story_change(&s);
+                if (rnd(3) == 0 && bd_pf_fold(s.pf, &rep) == 0) story_sure();
+                g_fail_at = -1;
                 break;
             default: {
                 char c[2] = {s.lazy ? 'l' : 'c', 0};

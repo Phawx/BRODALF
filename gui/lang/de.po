@@ -453,22 +453,26 @@ msgstr ""
 #, c-format
 msgid ""
 "The database at %ls cannot be opened: another program has the file open (a sync, virus or other backup program, say). Close that program, or wait a moment, then try again."
-msgstr "Die Datenbank unter %ls kann nicht geöffnet werden: Ein anderes Programm hat die Datei offen (etwa ein Synchronisations-, Viren- oder anderes Sicherungsprogramm). Schließen Sie es oder warten Sie einen Moment, und versuchen Sie es dann erneut."
+msgstr ""
+"Die Datenbank unter %ls kann nicht geöffnet werden: Ein anderes Programm hat die Datei offen (etwa ein Synchronisations-, Viren- oder anderes Sicherungsprogramm). Schließen Sie es oder warten Sie einen Moment, und versuchen Sie es dann erneut."
 
 #, c-format
 msgid ""
 "The database %ls cannot be read: the disk it is on gave an error or went away. Unplug that disk and plug it in again (or connect the share again), then try again. Only if that does not help, recover the database from a backup drive."
-msgstr "Die Datenbank %ls kann nicht gelesen werden: Ihr Datenträger meldete einen Fehler oder ist nicht mehr da. Ziehen Sie ihn ab und schließen Sie ihn wieder an (oder verbinden Sie die Freigabe neu), und versuchen Sie es dann erneut. Nur wenn das nicht hilft, stellen Sie die Datenbank von einem Sicherungslaufwerk wieder her."
+msgstr ""
+"Die Datenbank %ls kann nicht gelesen werden: Ihr Datenträger meldete einen Fehler oder ist nicht mehr da. Ziehen Sie ihn ab und schließen Sie ihn wieder an (oder verbinden Sie die Freigabe neu), und versuchen Sie es dann erneut. Nur wenn das nicht hilft, stellen Sie die Datenbank von einem Sicherungslaufwerk wieder her."
 
 #, c-format
 msgid ""
 "The database %ls is not there. Plug in the disk (or connect the share) it is on, then try again."
-msgstr "Die Datenbank %ls ist nicht da. Schließen Sie ihren Datenträger an (oder verbinden Sie die Freigabe) und versuchen Sie es dann erneut."
+msgstr ""
+"Die Datenbank %ls ist nicht da. Schließen Sie ihren Datenträger an (oder verbinden Sie die Freigabe) und versuchen Sie es dann erneut."
 
 #, c-format
 msgid ""
 "The disk with the database %ls went away, or gave an error, so the database has to be opened again. What was done until then is in it."
-msgstr "Der Datenträger mit der Datenbank %ls ist nicht mehr da oder meldete einen Fehler, daher muss die Datenbank erneut geöffnet werden. Was bis dahin getan wurde, steht darin."
+msgstr ""
+"Der Datenträger mit der Datenbank %ls ist nicht mehr da oder meldete einen Fehler, daher muss die Datenbank erneut geöffnet werden. Was bis dahin getan wurde, steht darin."
 
 #, c-format
 msgid "%ls is damaged: its beginning does not fit its passphrase."
@@ -483,12 +487,14 @@ msgstr ""
 #, c-format
 msgid ""
 "%ls lacks its newest changes. BRODALF was cut short while it was open, and they are in a file ending in -wal that is not here: %ls-wal is another database's. If you have the right one, put it back, then open the database again."
-msgstr "In %ls fehlen die neuesten Änderungen. BRODALF wurde unterbrochen, während die Datenbank offen war; sie stehen in einer Datei mit der Endung -wal, die nicht hier ist: %ls-wal gehört zu einer anderen Datenbank. Wenn Sie die richtige haben, legen Sie sie zurück und öffnen Sie die Datenbank erneut."
+msgstr ""
+"In %ls fehlen die neuesten Änderungen. BRODALF wurde unterbrochen, während die Datenbank offen war; sie stehen in einer Datei mit der Endung -wal, die nicht hier ist: %ls-wal gehört zu einer anderen Datenbank. Wenn Sie die richtige haben, legen Sie sie zurück und öffnen Sie die Datenbank erneut."
 
 #, c-format
 msgid ""
 "%ls and %ls-wal beside it do not belong together: one of the two was put there from somewhere else. If you put this database here yourself in the place of another, move the file ending in -wal to another folder and open the database again: it is then as it was when it was last closed. If not, put the two back as they were. Nothing was changed."
-msgstr "%ls und %ls-wal daneben gehören nicht zusammen: Eine der beiden Dateien stammt von woanders. Wenn Sie diese Datenbank selbst an die Stelle einer anderen gelegt haben, verschieben Sie die Datei mit der Endung -wal in einen anderen Ordner und öffnen Sie die Datenbank erneut: Sie ist dann so, wie sie zuletzt geschlossen wurde. Wenn nicht, stellen Sie beide wieder so her, wie sie waren. Es wurde nichts geändert."
+msgstr ""
+"%ls und %ls-wal daneben gehören nicht zusammen: Eine der beiden Dateien stammt von woanders. Wenn Sie diese Datenbank selbst an die Stelle einer anderen gelegt haben, verschieben Sie die Datei mit der Endung -wal in einen anderen Ordner und öffnen Sie die Datenbank erneut: Sie ist dann so, wie sie zuletzt geschlossen wurde. Wenn nicht, stellen Sie beide wieder so her, wie sie waren. Es wurde nichts geändert."
 
 #, c-format
 msgid ""
@@ -575,6 +581,10 @@ msgstr ""
 #, c-format
 msgid "The database could not be copied: %ls"
 msgstr "Die Datenbank konnte nicht kopiert werden: %ls"
+
+#, c-format
+msgid "The copy of the database could not be made: %ls"
+msgstr "Die Kopie der Datenbank konnte nicht erstellt werden: %ls"
 
 #, c-format
 msgid "The database cannot be written: %ls"
@@ -15583,7 +15593,8 @@ msgstr "Davon zurückholen..."
 #, c-format
 msgid ""
 "The file %ls-wal beside the database belonged to another database, so it was not used: it is %ls%ls now, and can go once you are sure you do not need it."
-msgstr "Die Datei %ls-wal neben der Datenbank gehörte zu einer anderen Datenbank und wurde deshalb nicht verwendet: Sie heißt jetzt %ls%ls und kann weg, sobald Sie sicher sind, dass Sie sie nicht brauchen."
+msgstr ""
+"Die Datei %ls-wal neben der Datenbank gehörte zu einer anderen Datenbank und wurde deshalb nicht verwendet: Sie heißt jetzt %ls%ls und kann weg, sobald Sie sicher sind, dass Sie sie nicht brauchen."
 
 #, c-format
 msgid ""
@@ -15844,11 +15855,13 @@ msgstr "der Datenträger mit der Datenbank ist nicht mehr da"
 
 msgid ""
 "What was done until then is kept. Plug that disk in again (or connect the share), and BRODALF goes on."
-msgstr "Was bis dahin getan wurde, bleibt erhalten. Schließen Sie diesen Datenträger wieder an (oder verbinden Sie die Freigabe), und BRODALF macht weiter."
+msgstr ""
+"Was bis dahin getan wurde, bleibt erhalten. Schließen Sie diesen Datenträger wieder an (oder verbinden Sie die Freigabe), und BRODALF macht weiter."
 
 msgid ""
 "What was done until then is kept. Plug that disk in again (or connect the share), then start it again."
-msgstr "Was bis dahin getan wurde, bleibt erhalten. Schließen Sie diesen Datenträger wieder an (oder verbinden Sie die Freigabe), und starten Sie den Vorgang dann erneut."
+msgstr ""
+"Was bis dahin getan wurde, bleibt erhalten. Schließen Sie diesen Datenträger wieder an (oder verbinden Sie die Freigabe), und starten Sie den Vorgang dann erneut."
 
 msgid ""
 "That drive cannot be backed up to now: it was marked lost or broken, is not plugged in, or has nothing left to repair. Local backups shows where it stands."
@@ -16454,7 +16467,8 @@ msgstr "Die Datenbank ist geschlossen, weil ihr Datenträger nicht da ist."
 
 msgid ""
 "The disk with the database fails again and again, so the job is not started again: look after that disk first."
-msgstr "Der Datenträger mit der Datenbank fällt immer wieder aus, daher wird der Vorgang nicht erneut gestartet: Kümmern Sie sich zuerst um diesen Datenträger."
+msgstr ""
+"Der Datenträger mit der Datenbank fällt immer wieder aus, daher wird der Vorgang nicht erneut gestartet: Kümmern Sie sich zuerst um diesen Datenträger."
 
 #, c-format
 msgid ""
@@ -17027,13 +17041,3 @@ msgstr "Auch die Namen der Dateien und Ordner dort verbergen"
 
 msgid "Add it"
 msgstr "Hinzufügen"
-
-#~ msgid ""
-#~ "The database at %ls cannot be opened: another program has the file open. Close that program, or wait until it is done, then try again."
-#~ msgstr ""
-#~ "Die Datenbank unter %ls kann nicht geöffnet werden: Ein anderes Programm hat die Datei offen. Schließen Sie es oder warten Sie, bis es fertig ist, und versuchen Sie es dann erneut."
-
-#~ msgid ""
-#~ "%ls and %ls-wal beside it do not belong together: one of the two was put there from somewhere else. Put the two back as they were, then open the database again."
-#~ msgstr ""
-#~ "%ls und %ls-wal daneben gehören nicht zusammen: Eine der beiden Dateien stammt von woanders. Stellen Sie beide wieder so her, wie sie waren, und öffnen Sie die Datenbank erneut."

@@ -517,6 +517,10 @@ msgid "The database could not be copied: %ls"
 msgstr ""
 
 #, c-format
+msgid "The copy of the database could not be made: %ls"
+msgstr ""
+
+#, c-format
 msgid "The database cannot be written: %ls"
 msgstr ""
 

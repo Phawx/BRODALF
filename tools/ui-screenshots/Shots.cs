@@ -26,6 +26,8 @@
 //   shots.exe --exe brodalf.exe --db "C:\BrodalfDemo\My backups.brodalf" --ids ids.txt
 //             --out shots\en-light --lang en --theme light --pass PASSPHRASE
 //             --vhd-dir C:\BrodalfVHD [--extras]
+// With --readme it takes only the pictures README.md shows (ReadmePictures;
+// readme-pictures.ps1 makes the database for them and runs it).
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -161,7 +163,7 @@ static class Shots {
 
     static Dictionary<string, int> ids = new Dictionary<string, int>();
     static string exe, db, outDir, lang = "en", theme = "light", pass = "", vhdDir = "";
-    static bool extras;
+    static bool extras, readme; // readme: pictures named as README.md names them
     static Process proc;
     static IntPtr main;
     static int shotNo;
@@ -190,7 +192,7 @@ static class Shots {
                 else if (args[i] == "--vhd-dir") vhdDir = args[++i];
                 else if (args[i] == "--ids") LoadIds(args[++i]);
             }
-            foreach (string a in args) if (a == "--extras") extras = true;
+            foreach (string a in args) if (a == "--extras") extras = true; else if (a == "--readme") readme = true;
             Directory.CreateDirectory(outDir);
             manifest = new StreamWriter(Path.Combine(outDir, "manifest.tsv"), false, new UTF8Encoding(false));
             log = new StreamWriter(Path.Combine(outDir, "driver.log"), false, new UTF8Encoding(false));
@@ -376,7 +378,7 @@ static class Shots {
     static void Save(Rectangle r, string name, string kind, IntPtr h) {
         r = OnScreen(r);
         if (r.Width < 8 || r.Height < 8) { Fail("nothing on the screen to capture for " + name); return; }
-        string file = string.Format("{0:000}-{1}.png", ++shotNo, Slug(name));
+        string file = readme && name.StartsWith("gui-") ? name + ".png" : string.Format("{0:000}-{1}.png", ++shotNo, Slug(name));
         using (Bitmap bmp = new Bitmap(r.Width, r.Height, PixelFormat.Format24bppRgb)) {
             using (Graphics g = Graphics.FromImage(bmp)) g.CopyFromScreen(r.Left, r.Top, 0, 0, r.Size);
             bmp.Save(Path.Combine(outDir, file), ImageFormat.Png);
@@ -1150,8 +1152,71 @@ static class Shots {
 
     // ---- The run --------------------------------------------------------------------------
 
+    // The pictures in README.md, of a window small enough that its text can
+    // be read there.
+    static void ReadmePictures() {
+        Phase("readme", delegate {
+            Registry("0");
+            Start(db);
+            N.SetWindowPos(main, IntPtr.Zero, 60, 40, 1080, 760, 0x0004 | 0x0010); // SWP_NOZORDER | SWP_NOACTIVATE
+            WaitIdle("on-opening", 90000);
+            Foreground(main);
+            if (Select("Documents", "Letters", "Letter to the landlord")) Shot(main, "gui-files");
+            Step("search", delegate {
+                IntPtr search = Control(Id("ID_SEARCH"), "Edit");
+                SetText(search, "tax 2025");
+                Thread.Sleep(1500);
+                Shot(main, "gui-search");
+                SetText(search, "");
+                Thread.Sleep(1000);
+            });
+            Tab(1);
+            Shot(main, "gui-next-backup");
+            Tab(2);
+            if (ListSelect("ID_LOCAL_LIST", "Blue")) Shot(main, "gui-local-backups");
+            Step("back-up-menu", delegate {
+                Click("ID_BTN_BACKUP");
+                if (!WaitMenu(5000)) { Fail("no menu of drives"); return; }
+                Thread.Sleep(500);
+                // The top of the window with the menu, not all of it.
+                Rectangle w = Bounds(main), m = Bounds(Windows("#32768")[0]);
+                Save(Rectangle.FromLTRB(w.Left, w.Top, Math.Max(w.Right, m.Right), Math.Max(w.Top + 330, m.Bottom + 12)), "gui-back-up-menu", "menu", IntPtr.Zero);
+                CloseMenus();
+                WaitIdle("back-up-menu-after", 10000);
+            }, CloseMenus);
+            DialogStep("gui-drive-details", "ID_LOCAL_EDIT", false);
+            DialogStep("gui-files-at-risk", "ID_BTN_RISK", true);
+            Tab(4);
+            Shot(main, "gui-encryption");
+            // Red comes back from the sister's: what a restore of the photos
+            // asks before it starts.
+            Step("restore-plan", delegate {
+                Tab(0);
+                if (!TreeSelect("Pictures")) return;
+                Tab(5);
+                Click("ID_REST_SEL");
+                IntPtr d = WaitDialog(8000, IntPtr.Zero);
+                for (int i = 0; i < 4 && d != IntPtr.Zero; i++) {
+                    if (N.GetProp(d, "BrodalfRestorePlan") != IntPtr.Zero) { Shot(d, "gui-restore-plan"); Dismiss(d); return; }
+                    if (IsFolderPicker(d)) PickFolder(d, Path.Combine(Path.GetDirectoryName(db), "Restored"));
+                    else Yes(d, true);
+                    WaitGone(d, 5000);
+                    d = WaitDialog(5000, IntPtr.Zero);
+                }
+                Fail("no restore plan came up");
+            });
+            // Every drive in its box: a file still says which one to fetch.
+            Plug("detach-blue.txt", @"B:\", false);
+            Thread.Sleep(3000);
+            WaitIdle("blue-unplugged", 60000);
+            Tab(0);
+            if (Select("Pictures", "2025 Holiday", "IMG_0001")) Shot(main, "gui-file-details");
+        });
+    }
+
     static void Run() {
         N.SetCursorPos(N.GetSystemMetrics(0) - 2, N.GetSystemMetrics(1) / 2);
+        if (readme) { ReadmePictures(); return; }
         Log(string.Format("{0} {1}, screen {2}x{3}", lang, theme, N.GetSystemMetrics(0), N.GetSystemMetrics(1)));
         string here = Path.GetDirectoryName(db);
 

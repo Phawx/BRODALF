@@ -1,0 +1,394 @@
+[   0.0] === STEP deleted_all
+$ brodalf-cli scan C:\Users\runneradmin\Documents\family.brodalf
+  scanning C:\Users\runneradmin\Documents\Work
+  scanning C:\Users\runneradmin\Pictures\Family
+scanned 281 files in 15 folders: 0 new, 0 changed, 0 moved or renamed, 8 deleted, 0 skipped, 0 errors
+8 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+[exit 0]
+
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+shot 001-del-list
+[#32770] 'Deleted files'
+   1070 Static  '8 files deleted from your backup roots, most recently deleted first. 8 are new. Restore all of them, or select some (Ctrl+A for every one listed) to restore, mark as seen (they stay restorable) or forget (BRODALF stops tracking them; nothing on the drives is deleted).'
+   1072 Button  'Restore all...'
+   1073 Button (grey) 'Restore their folders...'
+   1074 Button  'Mark all new as seen'
+   1075 Button (grey) 'Forget selected...'
+   2 Button  'Close'
+   UIA: 8 files deleted from your backup roots, most recently deleted first. 8 are new. Restore all of them, or select some (Ctrl+A for every one listed) to restore, mark as seen (they stay restorable) or forget (BRODALF stops tracking them; nothing on the drives is deleted).
+   UIA: New
+   UIA: Work\2024\Bericht über Ärger 00.docx
+   UIA: 12/23/2026 7:05 PM
+   UIA: 43 KB
+   UIA: Red (plugged in)
+   UIA: New
+   UIA: Work\2024\Bericht über Ärger 01.docx
+   UIA: 12/23/2026 7:05 PM
+   UIA: 44 KB
+   UIA: Red (plugged in)
+   UIA: New
+   UIA: Work\2024\Bericht über Ärger 02.docx
+   UIA: 12/23/2026 7:05 PM
+   UIA: 46 KB
+   UIA: Red (plugged in)
+   UIA: New
+   UIA: Work\2024\Bericht über Ärger 03.docx
+   UIA: 12/23/2026 7:05 PM
+   UIA: 25 KB
+   UIA: Red (plugged in)
+   UIA: New
+   UIA: Work\2024\Bericht über Ärger 04.docx
+   UIA: 12/23/2026 7:05 PM
+[  21.1] press link 'Restore all...'
+shot 002-del-where
+[#32770] 'BRODALF'
+   0 Button  'Put them back where they were'
+   0 Button  'Choose another folder...'
+   0 Button  'Cancel'
+   UIA: Where should the 8 deleted files go?
+[  22.4] press link 'Put them back where they were'
+shot 003-del-done
+MAIN 'family.brodalf - BRODALF' | buttons: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (289)...', 'Set up another drive...', 'Change...', 'Add another drive...', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Hide the log', 'Close']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 items'
+    msctls_statusbar32 'Database: family.brodalf'
+7:05:34 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+7:05:34 PM   1 backup drive is plugged in.
+7:05:34 PM   Red (location: shelf Red) is plugged in.
+7:05:34 PM   Scanning C:\Users\runneradmin\Documents\Work
+7:05:34 PM   Scanning C:\Users\runneradmin\Pictures\Family
+7:05:34 PM   Scan done: 281 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+7:05:47 PM   Putting deleted files back where they were.
+7:05:47 PM   Put 8 files (310 KB) back where they were.
+7:05:47 PM   Scanning C:\Users\runneradmin\Documents\Work
+7:05:47 PM   Scanning C:\Users\runneradmin\Pictures\Family
+7:05:47 PM   Scan done: 289 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 310 KB read. 8 deleted files are back as they were.
+
+[  27.0] Work after restore all same 244 missing [] 0 differs [] 0 extra [] 0
+[  27.0] Family untouched same 45 missing [] 0 differs [] 0 extra [] 0
+shot 004-fol-list
+[#32770] 'Deleted files'
+   1070 Static  '95 files deleted from your backup roots, most recently deleted first. 95 are new. Restore all of them, or select some (Ctrl+A for every one listed) to restore, mark as seen (they stay restorable) or forget (BRODALF stops tracking them; nothing on the drives is deleted).'
+   1072 Button  'Restore selected files...'
+   1073 Button  'Restore their folders...'
+   1074 Button  'Mark as seen'
+   1075 Button  'Forget selected...'
+   2 Button  'Close'
+   UIA: 95 files deleted from your backup roots, most recently deleted first. 95 are new. Restore all of them, or select some (Ctrl+A for every one listed) to restore, mark as seen (they stay restorable) or forget (BRODALF stops tracking them; nothing on the drives is deleted).
+   UIA: New
+   UIA: Family\Baby\IMG_0000.JPG
+   UIA: 12/23/2026 7:05 PM
+   UIA: 1.8 MB
+   UIA: Red (plugged in)
+   UIA: New
+   UIA: Family\Baby\IMG_0001.JPG
+   UIA: 12/23/2026 7:05 PM
+   UIA: 2.1 MB
+   UIA: Red (plugged in)
+   UIA: New
+   UIA: Family\Baby\IMG_0002.JPG
+   UIA: 12/23/2026 7:05 PM
+   UIA: 1.8 MB
+   UIA: Red (plugged in)
+   UIA: New
+   UIA: Family\Baby\IMG_0003.JPG
+   UIA: 12/23/2026 7:05 PM
+   UIA: 1.2 MB
+   UIA: Red (plugged in)
+   UIA: New
+   UIA: Family\Baby\IMG_0004.JPG
+   UIA: 12/23/2026 7:05 PM
+[  35.3] press link 'Restore their folders...'
+shot 005-fol-where
+[#32770] 'BRODALF'
+   0 Button  'Put them back where they were'
+   0 Button  'Choose another folder...'
+   0 Button  'Cancel'
+   UIA: Where should the 95 deleted files go?
+[  36.5] press link 'Put them back where they were'
+shot 006-fol-done
+MAIN 'family.brodalf - BRODALF' | buttons: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (289)...', 'Set up another drive...', 'Change...', 'Add another drive...', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Hide the log', 'Close']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 items'
+    msctls_statusbar32 'Database: family.brodalf'
+:34 PM   Scanning C:\Users\runneradmin\Pictures\Family
+7:05:34 PM   Scan done: 281 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+7:05:47 PM   Putting deleted files back where they were.
+7:05:47 PM   Put 8 files (310 KB) back where they were.
+7:05:47 PM   Scanning C:\Users\runneradmin\Documents\Work
+7:05:47 PM   Scanning C:\Users\runneradmin\Pictures\Family
+7:05:47 PM   Scan done: 289 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 310 KB read. 8 deleted files are back as they were.
+7:05:52 PM   Scanning C:\Users\runneradmin\Documents\Work
+7:05:52 PM   Scanning C:\Users\runneradmin\Pictures\Family
+7:05:52 PM   Scan done: 194 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 95 deleted; 0 bytes read.
+7:06:01 PM   Putting deleted files back where they were.
+7:06:02 PM   Put 95 files (31 MB) back where they were.
+7:06:02 PM   Scanning C:\Users\runneradmin\Documents\Work
+7:06:02 PM   Scanning C:\Users\runneradmin\Pictures\Family
+7:06:02 PM   Scan done: 289 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 31 MB read. 95 deleted files are back as they were.
+
+[  41.1] Work after folders same 244 missing [] 0 differs [] 0 extra [] 0
+[  41.1] Family after folders same 45 missing [] 0 differs [] 0 extra [] 0
+[  41.2] closed in 0.1
+[  42.6] === STEP two_pcs
+$ brodalf-cli backup C:\Users\runneradmin\Documents\family-laptop.brodalf Z:\
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+backup: 4 copied (4 KB), 0 already there, 0 failed
+3 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  290 of 290 files, 100 MB of 100 MB, on "Red"; 290 written, not read back yet
+backup 2: [+++++++++++++++++++.]  99%  286 of 290 files, 100 MB of 100 MB, on "Blue"; 286 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\runneradmin\Documents\family-laptop.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+[  54.5] encrypted 293 in Y:\BRODALF
+windows: [('BRODALF', '#32770'), ('family.brodalf - BRODALF', 'BrodalfMain')]
+shot 007-tk-blue-hit
+[#32770] 'BRODALF'
+   0 Button  'Unplug Blue'
+   0 Button  'This PC is clean, or it was not ransomware...'
+   0 Button  '&Close'
+   UIA: Blue (location: shelf Blue) looks hit by ransomware
+   UIA: Other files or contents are where its copies were, so they do not count, and nothing is written to it.
+
+If it was not you, ransomware may still run on this PC, and it encrypts every drive it finds. Do this, in this order:
+
+1. Unplug every backup drive now.
+2. Clean this PC.
+3. Plug in one drive at a time: BRODALF checks it, and restores your files.
+MAIN 'family.brodalf - BRODALF' | buttons: ['~Scan now', '~Back up...', '~Check drive...', '~Restore...', '~Drives...', '~Settings...', '~Files at risk...', 'Change...', 'This PC is clean...', '~Add backup root...', '~Star it', '~Encrypt it...', '~What to leave out...', '~More ▾', 'Hide the log']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 items'
+    msctls_statusbar32 'Database: family.brodalf'
+   UIA BrodalfWarnings 0	hit:2
+
+shot 008-tk-red-in
+[#32770] 'BRODALF'
+   0 Button  'Unplug the backup drives'
+   0 Button  'This PC is clean, or it was not ransomware...'
+   0 Button  '&Close'
+   UIA: Unplug the backup drives now
+   UIA: Blue looks hit by ransomware: other files or contents are where its copies were.
+
+If it was not you, ransomware may still run on this PC, and it encrypts every drive it finds. Do this, in this order:
+
+1. Unplug every backup drive now.
+2. Clean this PC.
+3. Plug in one drive at a time: BRODALF checks it, and restores your files.
+MAIN 'family.brodalf - BRODALF' | buttons: ['~Scan now', '~Back up...', '~Check drive...', '~Restore...', '~Drives...', '~Settings...', 'Files at risk (289)...', 'Unplug the backup drives', 'This PC is clean...', '~Add backup root...', '~Star it', '~Encrypt it...', '~What to leave out...', '~More ▾', 'Hide the log', 'Close']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 items'
+    msctls_statusbar32 'Database: family.brodalf'
+   UIA BrodalfWarnings 0	hit:2
+
+shot 009-tk-red-in-main
+MAIN 'family.brodalf - BRODALF' | buttons: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (289)...', 'Unplug the backup drives', 'This PC is clean...', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Hide the log', 'Close']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 items'
+    msctls_statusbar32 'Database: family.brodalf'
+   UIA BrodalfWarnings 0	hit:2
+
+[  85.0] BIG BUTTON 'This PC is clean...'
+[  86.4] press link 'This PC is clean, or it was not ransomware'
+shot 010-tk-clean
+MAIN 'family.brodalf - BRODALF' | buttons: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (289)...', 'Which drive to plug in...', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Hide the log', 'Close']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 items'
+    msctls_statusbar32 'Database: family.brodalf'
+   UIA BrodalfWarnings 0	hit:2
+
+shot 011-tk-offer
+[#32770] 'BRODALF'
+   0 Button  'Bring in what this drive knows'
+   0 Button  'Not now'
+   UIA: This drive knows backups that the open database does not
+   UIA: Red (location: shelf Red) holds a copy of this database, written there 12/23/2026 7:06 PM, that was not made by the open one: it was used on another PC, say, or before the open one was recovered from an older drive.
+
+The open one does not know the last backup of 5 files (2 new, 3 changed since).
+MAIN 'family.brodalf - BRODALF' | buttons: ['~Scan now', '~Back up...', '~Check drive...', '~Restore...', '~Drives...', '~Settings...', 'Files at risk (289)...', 'Back up to Red', '~Add backup root...', '~Star it', '~Encrypt it...', '~What to leave out...', '~More ▾', 'Hide the log', 'Close']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 items'
+    msctls_statusbar32 'Database: family.brodalf'
+   UIA BrodalfWarnings 0	hit:2
+
+[ 100.6] press link 'Bring in what this drive knows'
+shot 012-tk-took
+[#32770] 'BRODALF'
+   0 Button  'Bring them up to date'
+   0 Button  'Put the other version beside mine'
+   0 Button  'They are right as they are'
+   0 Button  'Not now'
+   UIA: 3 files on this PC are not brought up to date yet
+   UIA: 2 files are older versions than their last backup.
+1 backed-up file is not here.
+
+They were backed up on another PC, or before the database was recovered or a backup root was pointed at another folder: BRODALF does not count them as changed or deleted by you.
+
+1 file was changed here and in another place too. Yours stays; the other version is kept on your drives:
+    Work\2025\Bericht über Ärger 00.docx
+
+1 file was renamed or moved in the other place, and has its earlier name here:
+    Work\2025\Bericht über Ärger 03.docx (there: Renamed on the laptop.docx)
+MAIN 'family.brodalf - BRODALF' | buttons: ['~Scan now', '~Back up...', '~Check drive...', '~Restore...', '~Drives...', '~Settings...', 'Files at risk (290)...', 'Bring them up to date...', '1 more warning', '~Add backup root...', '~Star it', '~Encrypt it...', '~What to leave out...', '~More ▾', 'Hide the log', 'Close']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 items'
+    msctls_statusbar32 'Database: family.brodalf'
+   UIA BrodalfWarnings 0	hit:2
+-	parted:2
+
+7:06:19 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+7:06:20 PM   Blue looks hit by ransomware: at least 289 of its 289 copies are gone, cut short, encrypted or replaced by other files. A disk that is failing can look like that too.
+7:06:20 PM   1 backup drive is plugged in.
+7:06:20 PM   Blue (location: shelf Blue) is plugged in.
+7:06:20 PM   Blue (location: shelf Blue) looks hit by ransomware
+7:06:20 PM   Other files or contents are where its copies were, so they do not count, and nothing is written to it. Unplug it now, and plug in none of your other backup drives until this PC is clean. Then plug it in and check it: the copies that are whole count again, and the next backup writes the others again.
+7:06:28 PM   Scanning C:\Users\runneradmin\Documents\Work
+7:06:28 PM   Scanning C:\Users\runneradmin\Pictures\Family
+7:06:28 PM   Scan done: 289 files. Since the last scan: 0 new, 1 changed, 0 moved or renamed, 0 deleted; 140 KB read.
+7:06:30 PM   2 backup drives are plugged in.
+7:06:30 PM   Red (location: shelf Red) is plugged in.
+7:06:44 PM   1 backup drive is plugged in.
+7:06:46 PM   No backup drive is plugged in.
+7:06:51 PM   You said that this PC is clean: BRODALF goes on with your backup drives.
+7:06:57 PM   1 backup drive is plugged in.
+7:06:57 PM   Red (location: shelf Red) is plugged in.
+7:07:05 PM   Scanning C:\Users\runneradmin\Documents\Work
+7:07:05 PM   Scanning C:\Users\runneradmin\Pictures\Family
+7:07:05 PM   The open database knows now what Red (location: shelf Red) knew: 1 backup and 4 versions of files more. No file on this PC or on a drive was changed. Scan done: 289 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 41 KB read. 3 files are not brought up to date yet: they are older here than their last backup, or not here. 2 files were changed, renamed or deleted in two places.
+
+[ 105.1] press link 'Put the other version beside mine'
+shot 013-tk-both
+MAIN 'family.brodalf - BRODALF' | buttons: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (291)...', 'Bring them up to date...', '1 more warning', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Hide the log', 'Close']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 items'
+    msctls_statusbar32 'Database: family.brodalf'
+   UIA BrodalfWarnings 0	hit:2
+-	parted:1
+
+shot 014-tk-both-main
+MAIN 'family.brodalf - BRODALF' | buttons: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (291)...', 'Bring them up to date...', '1 more warning', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Hide the log', 'Close']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 items'
+    msctls_statusbar32 'Database: family.brodalf'
+   UIA BrodalfWarnings 0	hit:2
+-	parted:1
+
+encrypted or replaced by other files. A disk that is failing can look like that too.
+7:06:20 PM   1 backup drive is plugged in.
+7:06:20 PM   Blue (location: shelf Blue) is plugged in.
+7:06:20 PM   Blue (location: shelf Blue) looks hit by ransomware
+7:06:20 PM   Other files or contents are where its copies were, so they do not count, and nothing is written to it. Unplug it now, and plug in none of your other backup drives until this PC is clean. Then plug it in and check it: the copies that are whole count again, and the next backup writes the others again.
+7:06:28 PM   Scanning C:\Users\runneradmin\Documents\Work
+7:06:28 PM   Scanning C:\Users\runneradmin\Pictures\Family
+7:06:28 PM   Scan done: 289 files. Since the last scan: 0 new, 1 changed, 0 moved or renamed, 0 deleted; 140 KB read.
+7:06:30 PM   2 backup drives are plugged in.
+7:06:30 PM   Red (location: shelf Red) is plugged in.
+7:06:44 PM   1 backup drive is plugged in.
+7:06:46 PM   No backup drive is plugged in.
+7:06:51 PM   You said that this PC is clean: BRODALF goes on with your backup drives.
+7:06:57 PM   1 backup drive is plugged in.
+7:06:57 PM   Red (location: shelf Red) is plugged in.
+7:07:05 PM   Scanning C:\Users\runneradmin\Documents\Work
+7:07:05 PM   Scanning C:\Users\runneradmin\Pictures\Family
+7:07:05 PM   The open database knows now what Red (location: shelf Red) knew: 1 backup and 4 versions of files more. No file on this PC or on a drive was changed. Scan done: 289 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 41 KB read. 3 files are not brought up to date yet: they are older here than their last backup, or not here. 2 files were changed, renamed or deleted in two places.
+7:07:10 PM   Another file is already at C:\Users\runneradmin\Documents\Work\2025\Bericht über Ärger 00.docx, so it was restored beside it as C:\Users\runneradmin\Documents\Work\2025\Bericht über Ärger 00 (restored 2026-12-23).docx
+7:07:10 PM   Scanning C:\Users\runneradmin\Documents\Work
+7:07:10 PM   Scanning C:\Users\runneradmin\Pictures\Family
+7:07:10 PM   Scan done: 290 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 41 KB read. The other version of 1 file is beside yours now. 3 files are not brought up to date yet: they are older here than their last backup, or not here. 1 file was changed, renamed or deleted in two places. 1 file is not new: it is the same as a file already backed up. It gets a copy of its own at the next backup.
+
+['Bericht über Ärger 00 (restored 2026-12-23).docx', 'Rechnungen & Belege']
+[ 113.0] BIG BUTTON 'Bring them up to date...'
+shot 015-tk-next
+[#32770] 'BRODALF'
+   0 Button  'Bring them up to date'
+   0 Button  'They are right as they are'
+   0 Button  'Not now'
+   UIA: 3 files on this PC are not brought up to date yet
+   UIA: 2 files are older versions than their last backup.
+1 backed-up file is not here.
+
+They were backed up on another PC, or before the database was recovered or a backup root was pointed at another folder: BRODALF does not count them as changed or deleted by you.
+
+1 file was renamed or moved in the other place, and has its earlier name here:
+    Work\2025\Bericht über Ärger 03.docx (there: Renamed on the laptop.docx)
+[ 115.5] press link 'Bring them up to date'
+shot 016-tk-uptodate
+MAIN 'family.brodalf - BRODALF' | buttons: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (291)...', 'Back up to Red', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Hide the log', 'Close']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 items'
+    msctls_statusbar32 'Database: family.brodalf'
+   UIA BrodalfWarnings 0	hit:2
+
+its copies were, so they do not count, and nothing is written to it. Unplug it now, and plug in none of your other backup drives until this PC is clean. Then plug it in and check it: the copies that are whole count again, and the next backup writes the others again.
+7:06:28 PM   Scanning C:\Users\runneradmin\Documents\Work
+7:06:28 PM   Scanning C:\Users\runneradmin\Pictures\Family
+7:06:28 PM   Scan done: 289 files. Since the last scan: 0 new, 1 changed, 0 moved or renamed, 0 deleted; 140 KB read.
+7:06:30 PM   2 backup drives are plugged in.
+7:06:30 PM   Red (location: shelf Red) is plugged in.
+7:06:44 PM   1 backup drive is plugged in.
+7:06:46 PM   No backup drive is plugged in.
+7:06:51 PM   You said that this PC is clean: BRODALF goes on with your backup drives.
+7:06:57 PM   1 backup drive is plugged in.
+7:06:57 PM   Red (location: shelf Red) is plugged in.
+7:07:05 PM   Scanning C:\Users\runneradmin\Documents\Work
+7:07:05 PM   Scanning C:\Users\runneradmin\Pictures\Family
+7:07:05 PM   The open database knows now what Red (location: shelf Red) knew: 1 backup and 4 versions of files more. No file on this PC or on a drive was changed. Scan done: 289 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 41 KB read. 3 files are not brought up to date yet: they are older here than their last backup, or not here. 2 files were changed, renamed or deleted in two places.
+7:07:10 PM   Another file is already at C:\Users\runneradmin\Documents\Work\2025\Bericht über Ärger 00.docx, so it was restored beside it as C:\Users\runneradmin\Documents\Work\2025\Bericht über Ärger 00 (restored 2026-12-23).docx
+7:07:10 PM   Scanning C:\Users\runneradmin\Documents\Work
+7:07:10 PM   Scanning C:\Users\runneradmin\Pictures\Family
+7:07:10 PM   Scan done: 290 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 41 KB read. The other version of 1 file is beside yours now. 3 files are not brought up to date yet: they are older here than their last backup, or not here. 1 file was changed, renamed or deleted in two places. 1 file is not new: it is the same as a file already backed up. It gets a copy of its own at the next backup.
+7:07:20 PM   Scanning C:\Users\runneradmin\Documents\Work
+7:07:20 PM   Scanning C:\Users\runneradmin\Pictures\Family
+7:07:20 PM   Scan done: 291 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 14 KB read. 3 files were brought up to date. 1 file has its last name now.
+
+['Bericht über Ärger 00 (restored 2026-12-23).docx', 'Rechnungen & Belege', 'Renamed on the laptop.docx', 'new on the laptop.docx']
+[ 119.9] home edit stays b'edited at home'
+[ 120.0] closed in 0.1
+$ brodalf-cli drives C:\Users\runneradmin\Documents\family.brodalf
+Blue  [looks hit by ransomware: unplug it; its copies do not count, and nothing is written to it]
+  kept in:   shelf Blue
+  last seen: at Y:\
+  space:     1.3 GB free of 1.5 GB (read 2026-12-23 19:06); 512 MB kept free for the database
+  disk:      Msft Virtual Disk, 1.5 GB, Virtual disk file
+  volume:    Blue 14AE-DAAC NTFS
+  copies:    0 (0 bytes)
+  database:  2 copies of the database (119 KB; the newest 65 KB), as counted 2026-12-23
+             one more at each backup; none is ever removed, so they add up
+
+Red  (connected)
+  kept in:   shelf Red
+  last seen: at Z:\
+  space:     1.3 GB free of 1.5 GB (read 2026-12-23 19:07); 512 MB kept free for the database
+  read back: 293 copies never read back yet (the oldest written 2026-12-23)
+  disk:      Msft Virtual Disk, 1.5 GB, Virtual disk file
+  volume:    Red 08AC-2569 NTFS
+  copies:    293 (100 MB)
+  database:  3 copies of the database (165 KB; the newest 66 KB)
+             one more at each backup; none is ever removed, so they add up
+[exit 0]
+
+$ brodalf-cli need C:\Users\runneradmin\Documents\family.brodalf Z:\
+brodalf: need: unexpected extra words: Z:\; nothing was done. Put names with spaces in quotes. It takes:
+  need     <database>                        what needs backing up, and the drive to plug in
+  also:
+    --recovery-key    unlock the database with the recovery key instead of the passphrase
+[exit 1]
+
+$ brodalf-cli take-in C:\Users\runneradmin\Documents\family.brodalf Red
+this database knows all that it knows: nothing to bring in
+[exit 0]
+
+[ 122.7] === STEP folder_restore
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+shot 017-fr-also
+[#32770] 'BRODALF'
+   0 Button  'Restore them too'
+   0 Button  'Only the files there now'
+   UIA: Also restore 5 files that were deleted from it?
+   UIA: They were deleted from their folders after they were backed up. They come back as they were last seen.
+[ 139.9] press link 'Restore them too'
+shot 018-fr-where
+FILE DIALOG Choose the folder for "Work".
+[ 143.1] closed in 0.0

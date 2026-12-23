@@ -125,15 +125,17 @@ for where, start, cond in (("Next backup list", "static int left_out_line_cb(", 
         texts = None
         if i >= 0:
             part = re.split(r"\n\s*else", main[i + len(cond):], maxsplit=1)[0]
-            texts = [c_strings(m.group(1)) for m in re.finditer(r'T\(((?:L"(?:[^"\\]|\\.)*"\s*)+)\)', part)]
+            # TN(n, one, many): the button under it asks where the files are.
+            texts = [c_strings(m.group(1)) for m in re.finditer(r'((?:L"(?:[^"\\]|\\.)*"\s*)+)[,)]', part)]
     if not texts:
         bad("1: the %s does not name a root held after root-move" % where)
         continue
     for t in texts:
-        if "Change where a backup root is" not in t or "What to leave out" not in t:
+        ask = "Say where they are now" if where == "verdict" else "Change where a backup root is"
+        if ask not in t or "What to leave out" not in t:
             bad("1: the %s does not give the way on: %r" % (where, t))
         for po in ("de.po", "es.po"):
-            if not po_has(po, t):
+            if t not in read("gui", "lang", po) if where == "verdict" else not po_has(po, t):
                 bad("1: %s has no translation of %r" % (po, t))
 
 # ---- 21: a left-out file's history that could not follow it.

@@ -106,7 +106,7 @@ for fn in ("item_text", "tree_chip"):
 # W9: while a drive's test data waits to be read back, the verdict's main
 # button reads it back, not "Set up a bigger drive...".
 m = header.find("Read back the test data")
-fid = header.find("if (full_id && f->n_help_away == 0)")
+fid = header.find("Set up a bigger drive...")
 if m < 0 or fid < 0 or m > fid:
     bad("W9: a drive test waiting to be read back does not come before \"Set up a bigger drive...\" in the verdict")
 translated("W9", "Read back the test data",

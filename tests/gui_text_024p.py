@@ -80,7 +80,7 @@ def translated(msgid, name):
 
 # U205: a root set to wait whose disk is there is not shown as waiting, in
 # the tree, its tip, the header's count and the verdict; the warning and the
-# verdict send to Change where a backup root is.
+# verdict ask where it is now, as their buttons do.
 has(main, "!l.items[i].files_gone && !l.items[i].disk_there;", "the tree's waiting mark", "U205")
 has(main, "int waits = l.items[i].missing && l.items[i].wait_for_disk && !l.items[i].disk_there;", "the root's tip", "U205")
 has(body("fig_source_cb"), "!s->files_gone && !s->disk_there) f->n_waiting++;", "fig_source_cb", "U205")
@@ -90,8 +90,10 @@ has(main, "else if (f->away_disk_there)", "the verdict", "U205")
 translated("   - not found, though its disk or share is there: renamed or moved?", "U205")
 translated("It waits for its disk, but the disk or share it is on is there: its folder, or one above it, was "
            "renamed or moved, and its new files are not backed up. Say where it is now.", "U205")
-translated("They are in %ls (%ls), which cannot be found, though the disk or share it is on is there: it, or a "
-           "folder above it, was renamed or moved. Say where it is now with Change where a backup root is.", "U205")
+# One text for one file and for more: lang.py check --strict looks at both.
+for lang, text in po.items():
+    has(text, "They are in %ls (%ls), which cannot be found, though the disk or share it is on is there: it, or a "
+              "folder above it, was renamed or moved. Say where it is now.", "gui/lang/%s.po" % lang, "U205")
 
 # U164: a star that matches nothing is said with what to do on Starred
 # files and extra places, an extra place's details, and after a backup to a
@@ -113,7 +115,7 @@ for m in ("Starred, but gone", "None: what you starred is gone",
 # header's verdict says they are not in its counts; a stopped root's
 # Backups row comes before its State row.
 has(body("fig_source_cb"), "f->stopped_files += s->files_total;", "fig_source_cb", "U148")
-has(body("header_refresh"), "if (f && f->has_risk && f->stopped_files > 0) {", "the header's verdict", "U148")
+has(body("header_refresh"), "if (f && !alarm && f->has_risk && f->stopped_files > 0) {", "the header's verdict", "U148")
 d = main.find('T(L"Backups"), L"%ls",')
 st = main.find('kv_row(g_detail, KV_FACT, T(L"State")', d - 3000)
 if d < 0 or st < 0 or st < d:

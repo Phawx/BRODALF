@@ -128,6 +128,7 @@ add_library(brodalf_core STATIC
     src/jobcut.c
     src/store_local.c
     src/marks.c
+    src/disks.c
     src/media.c
     src/names.c
     src/newest.c

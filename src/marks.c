@@ -308,7 +308,7 @@ bd_status bd_encrypt_plain_media(bd_catalog *cat, bd_plain_copies_fn fn, void *c
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT m.label, m.secondary<>0, COUNT(*), SUM(p.older),"
-                           " CASE WHEN m.retired_ms IS NOT NULL THEN COALESCE(m.lost_why,'lost') END" PLAIN_ON
+                           " drive_lost_why(m.standing)" PLAIN_ON
                            " GROUP BY m.id ORDER BY m.retired_ms IS NOT NULL, m.secondary, m.label COLLATE NOCASE",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list the plain copies");

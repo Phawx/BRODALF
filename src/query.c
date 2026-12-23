@@ -1,6 +1,6 @@
 /* Read-only queries behind the ghost tree. "Connected" means the drive was
  * passed to bd_media_connect in this session (temp.connected). */
-#include "internal.h"
+#include "disks.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -792,14 +792,14 @@ bd_status bd_list_retired_holding(bd_catalog *cat, int64_t source_id, const char
     /* Of one file, from its versions: by drive it would read all a drive
      * holds, for each file of a list. */
     static const char one[] =
-        "SELECT m.label, CASE WHEN m.retired_ms IS NULL THEN 'wiped' ELSE COALESCE(m.lost_why,'broken') END FROM media m"
+        "SELECT m.label, COALESCE(drive_lost_why(m.standing),'wiped') FROM media m"
         " WHERE m.id IN (SELECT c.media_id FROM versions v CROSS JOIN copies c ON c.version_id=v.id"
         "   WHERE v.node_id=?3 AND c.state='ok')"
         " AND EXISTS(SELECT 1 FROM temp.drive_now dn WHERE dn.media_id=m.id AND dn.gone)"
         " AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id)"
         " ORDER BY m.label COLLATE NOCASE";
     if (sqlite3_prepare_v2(cat->db, node_id ? one :
-                           "SELECT m.label, CASE WHEN m.retired_ms IS NULL THEN 'wiped' ELSE COALESCE(m.lost_why,'broken') END FROM media m"
+                           "SELECT m.label, COALESCE(drive_lost_why(m.standing),'wiped') FROM media m"
                            " WHERE EXISTS(SELECT 1 FROM temp.drive_now dn WHERE dn.media_id=m.id AND dn.gone)"
                            " AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id)"
                            " AND EXISTS(SELECT 1 FROM copies c JOIN versions v ON v.id=c.version_id JOIN nodes n ON n.id=v.node_id"
@@ -900,7 +900,7 @@ static int64_t col_num(sqlite3_stmt *q, int col)
  * out: their copies never count, so sharing a disk with one takes nothing
  * from a drive (full pass 0.23.0, U64). So is a drive found wiped: nothing
  * of it is on that disk any more, which may be the other, set up new. */
-#define NONE_WIPED "NOT EXISTS(SELECT 1 FROM media_suspect ws WHERE ws.media_id IN (o.id, m.id) AND ws.why=4)"
+#define NONE_WIPED "NOT drive_wiped(o.standing) AND NOT drive_wiped(m.standing)"
 #define SAME_DISK_OTHER                                                                                          \
     "o.id<>m.id AND o.kind='drive' AND o.retired_ms IS NULL AND m.kind='drive'"                                  \
     " AND o.secondary=0 AND m.secondary=0 AND " NONE_WIPED                                                       \
@@ -914,34 +914,30 @@ static int64_t col_num(sqlite3_stmt *q, int col)
     " AND o.secondary=0 AND m.secondary=0 AND " NONE_WIPED                                                       \
     " AND " BD_SQL_DISK("o.id") "=" BD_SQL_DISK("m.id")
 
-/* SQL: o may be on the same physical disk as the drive m, not plugged in
- * since a BRODALF that did not read partition table IDs yet (disk_id NULL,
- * not ""): neither disk says a serial number, and nothing of what they do
- * say tells them apart. Told once m is plugged in (fix check 0.26.0, 4).
- * An o whose disk has no partition table holds no second partition. */
+/* SQL: o may be on the same physical disk as the drive m, set up or read
+ * after it: their disks have the same partition table's ID but two serial
+ * numbers, as one disk in two USB cases has, and a disk and its sector copy;
+ * or a serial number that several disks have (disks.maybe). Told once both
+ * are plugged in at once. */
 #define MAYBE_SAME_DISK                                                                                          \
     "o.id<>m.id AND o.kind='drive' AND o.retired_ms IS NULL AND m.kind='drive' AND m.retired_ms IS NULL"         \
-    " AND o.secondary=0 AND m.secondary=0 AND k.media_id IS NULL AND h.media_id IS NOT NULL AND h.disk_id IS NULL" \
-    " AND " BD_SQL_HW_KEY("h") " IS NULL AND " BD_SQL_DISK("o.id") "<>" BD_SQL_DISK("m.id")                       \
-    " AND EXISTS(SELECT 1 FROM copies mc WHERE mc.media_id=m.id AND mc.state='ok')"                              \
-    " AND EXISTS(SELECT 1 FROM media_hardware oh WHERE oh.media_id=o.id AND " BD_SQL_HW_KEY("oh") " IS NULL"      \
-    "  AND COALESCE(oh.disk_id,'?')<>'' AND lower(trim(COALESCE(oh.model,'')))=lower(trim(COALESCE(h.model,'')))" \
-    "  AND (COALESCE(oh.disk_bytes,0)<=0 OR COALESCE(h.disk_bytes,0)<=0 OR oh.disk_bytes=h.disk_bytes))"
+    " AND o.secondary=0 AND m.secondary=0 AND " NONE_WIPED                                                       \
+    " AND o.disk_id=(SELECT md.maybe FROM disks md WHERE md.id=m.disk_id)"                                       \
+    " AND EXISTS(SELECT 1 FROM copies mc WHERE mc.media_id=m.id AND mc.state='ok')"
 
 /* Every drive's row, or one drive's (?1 its id, 0 for all). The totals over
  * a drive's copies are not in it: drive_totals reads them. */
-/* SQL: o is another drive of yours where the drive m, found wiped (ws), was
+/* SQL: o is another drive of yours where the drive m, found wiped, was
  * last seen, there since: m cannot be set up again there while o is. */
 #define WIPED_PLACE_TAKEN                                                                                        \
-    "ws.media_id=m.id AND ws.why=4 AND o.last_root=m.last_root AND o.id<>m.id AND o.kind='drive' AND o.secondary=0" \
+    "drive_wiped(m.standing) AND o.last_root=m.last_root AND o.id<>m.id AND o.kind='drive' AND o.secondary=0"     \
     " AND o.retired_ms IS NULL AND COALESCE(o.last_seen_ms,0)>=COALESCE(m.last_seen_ms,0)"                         \
-    " AND NOT EXISTS(SELECT 1 FROM media_suspect os WHERE os.media_id=o.id AND os.why=4)"                         \
-    " ORDER BY o.last_seen_ms DESC, o.id LIMIT 1"
+    " AND NOT drive_wiped(o.standing) ORDER BY o.last_seen_ms DESC, o.id LIMIT 1"
 /* SQL: ... and it is on m's own disk: the wiped disk set up as a new drive.
  * Where a disk tells nothing, by when it was set up. */
 #define WIPED_DISK_TAKEN                                                                                         \
-    "(" BD_SQL_DISK("o.id") "=" BD_SQL_DISK("m.id") " OR ((" BD_SQL_DISK("o.id") " LIKE 'm:%' OR "                \
-    BD_SQL_DISK("m.id") " LIKE 'm:%') AND o.added_ms>=ws.found_ms))"
+    "(o.disk_id IS m.disk_id AND o.disk_id IS NOT NULL"                                                          \
+    " OR ((o.disk_id IS NULL OR m.disk_id IS NULL) AND o.added_ms>=m.wiped_ms))"
 
 #define MEDIA_SQL                                                                                              \
     "SELECT m.id, m.label, m.kind, COALESCE(k.root, m.last_root), k.media_id IS NOT NULL,"                       \
@@ -952,31 +948,30 @@ static int64_t col_num(sqlite3_stmt *q, int col)
     " h.pending, h.uncorrectable, h.percent_used, h.note,"                                                       \
     " NULL,"                                                                                         \
     " (SELECT MAX(l.at_ms) FROM space_log l WHERE l.media_id=m.id),"                                              \
-    " m.retired_ms, COALESCE(m.lost_why,''),"                                                                     \
+    " m.retired_ms, COALESCE(drive_lost_why(m.standing),''),"                                                                     \
     " 0,"                                                                                           \
     " m.secondary, COALESCE(m.limit_bytes,0), m.hide_names,"                                                      \
     " NULL,"                                                                                        \
-    " COALESCE((SELECT u.why FROM temp.uncounted u WHERE u.media_id=m.id),"                                       \
+    " COALESCE(NULLIF(drive_uncounted(m.standing),0),"                                                            \
     "  (SELECT 1 FROM temp.same_disk sd WHERE sd.media_id=m.id LIMIT 1),0),"                                       \
     " (SELECT o.label FROM media o WHERE " SAME_DISK_OTHER " ORDER BY o.id LIMIT 1),"                              \
-    " (SELECT CASE WHEN t.seed IS NOT NULL AND COALESCE(t.written_bytes,0)>0 THEN 'written' ELSE t.result END"    \
-    "   FROM media_test t"                                                                                         \
-    "   WHERE t.media_id=m.id),"                                                                                 \
+    " CASE WHEN " BD_SQL_TEST_WAITS("m.id") " THEN 'written' ELSE (SELECT t.result FROM drive_tests t"             \
+    "   WHERE t.media_id=m.id AND t.result IN ('passed','failed') ORDER BY t.id DESC LIMIT 1) END,"               \
     " 0, NULL,"                                                                              \
     " (SELECT o.id FROM media o WHERE " SAME_DISK_OTHER " ORDER BY o.id LIMIT 1),"                                \
-    " " BD_SQL_DISK("m.id") " LIKE 'v:%',"                                                                       \
+    " EXISTS(SELECT 1 FROM disks md WHERE md.id=m.disk_id AND md.sure=0),"                                        \
     " (SELECT group_concat(name, ', ') FROM (SELECT s.name AS name FROM temp.same_disk sd JOIN sources s"           \
     "   ON s.id=sd.source_id WHERE sd.media_id=m.id ORDER BY s.name COLLATE NOCASE)),"                             \
     " NOT EXISTS(SELECT 1 FROM sources s WHERE s.active<>0 AND NOT EXISTS(SELECT 1 FROM temp.same_disk sd"         \
     "   WHERE sd.media_id=m.id AND sd.source_id=s.id)),"                                                           \
-    " h.disk_id,"                                                                                                 \
+    " h.table_id,"                                                                                                \
     " (SELECT o.label FROM media o WHERE " SAME_DISK_LOST " ORDER BY o.id LIMIT 1),"                                \
     " (SELECT o.label FROM media o WHERE " MAYBE_SAME_DISK " ORDER BY o.id LIMIT 1),"                               \
-    " EXISTS(SELECT 1 FROM temp.maybe_wiped w WHERE w.media_id=m.id), 0,"                                         \
-    " EXISTS(SELECT 1 FROM media_suspect ws WHERE ws.media_id=m.id AND ws.why=4),"                                 \
-    " (SELECT o.label FROM media o JOIN media_suspect ws WHERE " WIPED_PLACE_TAKEN "),"                              \
-    " (SELECT " WIPED_DISK_TAKEN " FROM media o JOIN media_suspect ws WHERE " WIPED_PLACE_TAKEN "),"                 \
-    " COALESCE((SELECT ws.why FROM media_suspect ws WHERE ws.media_id=m.id AND ws.why<>4),0)"                      \
+    " drive_maybe_wiped(m.standing), 0,"                                                                          \
+    " drive_wiped(m.standing),"                                                                                   \
+    " (SELECT o.label FROM media o WHERE " WIPED_PLACE_TAKEN "),"                                                 \
+    " (SELECT " WIPED_DISK_TAKEN " FROM media o WHERE " WIPED_PLACE_TAKEN "),"                                    \
+    " drive_doubt(m.standing)"                                                                                    \
     " FROM media m LEFT JOIN temp.connected k ON k.media_id=m.id LEFT JOIN media_hardware h ON h.media_id=m.id"
 
 /* A drive's totals over its copies. */
@@ -1164,12 +1159,8 @@ static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_me
             info.hw = &hw;
         }
         {
-            /* A serial number tells the disk when it has 4 characters or
-             * more and not only zeros (BD_SQL_HW_KEY). */
-            const char *sn = info.hw ? hw.serial : "";
-            size_t len = strlen(sn), zeros = strspn(sn, "0 ");
             info.disk_untold = !info.secondary && strcmp(info.kind, "drive") == 0 && (!info.hw || !hw.disk_id[0]) &&
-                               (len < 4 || zeros == len);
+                               !bd_serial_tells(info.hw ? hw.serial : "");
         }
         if (found) *found = 1;
         if (fn(ctx, &info) != 0) break;

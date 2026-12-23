@@ -2777,9 +2777,8 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
         if (sqlite3_prepare_v2(cat->db,
                                "SELECT label, encrypted, secondary, COALESCE(limit_bytes,0), retired_ms IS NOT NULL,"
                                " (SELECT COALESCE(SUM(stored_size),0) FROM copies WHERE media_id=media.id AND state='ok'),"
-                               " (SELECT CASE WHEN result='failed' THEN 'failed' WHEN seed IS NOT NULL AND COALESCE(written_bytes,0)>0"
-                               "  THEN 'written' END"
-                               "   FROM media_test WHERE media_id=media.id)"
+                               " CASE WHEN " BD_SQL_TEST_FAILED("media.id") " THEN 'failed' WHEN " BD_SQL_TEST_WAITS("media.id")
+                               " THEN 'written' END"
                                " FROM media WHERE id=?",
                                -1, &q, NULL) == SQLITE_OK) {
             sqlite3_bind_int64(q, 1, d->media_id);
@@ -3954,9 +3953,8 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
      * U114). */
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT retired_ms IS NOT NULL,"
-                           " (SELECT CASE WHEN result='failed' THEN 1 WHEN seed IS NOT NULL AND COALESCE(written_bytes,0)>0 THEN 2 ELSE 0 END"
-                           "   FROM media_test WHERE media_id=media.id), secondary<>0,"
-                           " EXISTS(SELECT 1 FROM media_suspect ws WHERE ws.media_id=media.id AND ws.why=4)"
+                           " CASE WHEN " BD_SQL_TEST_FAILED("media.id") " THEN 1 WHEN " BD_SQL_TEST_WAITS("media.id") " THEN 2 ELSE 0 END,"
+                           " secondary<>0, drive_wiped(standing)"
                            " FROM media WHERE id=?",
                            -1, &q, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(q, 1, media_id);
@@ -4240,7 +4238,7 @@ static bd_status fit_walk(bd_catalog *cat, int64_t media_id, int64_t short_of, c
     /* Whether a copy here counts at all (not an extra place, not lost or
      * broken, not on a backup root's disk), and its disk. */
     int counts = 0;
-    char disk[300] = "";
+    int64_t disk = 0;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT " BD_SQL_COUNTS_MEDIA("?1") ", " BD_SQL_DISK("?1"),
@@ -4249,7 +4247,7 @@ static bd_status fit_walk(bd_catalog *cat, int64_t media_id, int64_t short_of, c
     sqlite3_bind_int64(q, 1, media_id);
     if (sqlite3_step(q) == SQLITE_ROW) {
         counts = sqlite3_column_int(q, 0) > 0;
-        snprintf(disk, sizeof(disk), "%s", sqlite3_column_text(q, 1) ? (const char *)sqlite3_column_text(q, 1) : "");
+        disk = sqlite3_column_int64(q, 1);
     }
     sqlite3_finalize(q);
     /* Each file a backup to it copies, in the order it copies them
@@ -4289,7 +4287,7 @@ static bd_status fit_walk(bd_catalog *cat, int64_t media_id, int64_t short_of, c
     sqlite3_bind_int(q, 5, drive_sealed);
     sqlite3_bind_int(q, 6, t.copies);
     sqlite3_bind_int(q, 7, t.places);
-    sqlite3_bind_text(q, 8, disk, -1, SQLITE_STATIC);
+    sqlite3_bind_int64(q, 8, disk);
     sqlite3_bind_int(q, 9, holes_kept);
     sqlite3_bind_int(q, 10, counts);
     drive_folders folders;

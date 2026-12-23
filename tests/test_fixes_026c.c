@@ -102,6 +102,16 @@ static void write_test(bd_catalog *cat, int64_t drive, int64_t written, int64_t 
     bd_test_free_bytes = free_then;
 }
 
+static int64_t rows_of(bd_catalog *cat, const char *sql)
+{
+    sqlite3_stmt *q;
+    int64_t n = -1;
+    if (sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) return n;
+    if (sqlite3_step(q) == SQLITE_ROW) n = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    return n;
+}
+
 static void test_cut_short(void)
 {
     write_file(at("t/Src/a.txt"), "alpha");
@@ -117,7 +127,7 @@ static void test_cut_short(void)
     /* A drive full before the planned size: no pass, nothing recorded, the
      * test files gone, and the drive can be tested again. */
     write_test(cat, drive, 3 * MB, 3 * MB);
-    CHECK(bd_exec(cat, "UPDATE media_test SET planned_bytes=9*1024*1024") == 0);
+    CHECK(bd_exec(cat, "UPDATE drive_tests SET planned=9*1024*1024 WHERE result IS NULL") == 0);
     CHECK(info_of(cat, drive).bytes_meant == 9 * MB && info_of(cat, drive).bytes_written == 3 * MB);
     REQUIRE_OK(bd_drive_test_read(cat, drive, &st, quiet, NULL), cat);
     CHECK(st.cut_short && !st.passed && st.bytes_meant == 9 * MB && st.bytes_good == 3 * MB && !st.files_left);
@@ -125,7 +135,7 @@ static void test_cut_short(void)
 
     /* What reads back wrong fails it all the same... */
     write_test(cat, drive, 3 * MB, 3 * MB);
-    CHECK(bd_exec(cat, "UPDATE media_test SET planned_bytes=9*1024*1024") == 0);
+    CHECK(bd_exec(cat, "UPDATE drive_tests SET planned=9*1024*1024 WHERE result IS NULL") == 0);
     write_file(first_file(cat, "t/drive"), "not the test data");
     REQUIRE_OK(bd_drive_test_read(cat, drive, &st, quiet, NULL), cat);
     CHECK(!st.passed && !st.cut_short && st.bytes_bad == MB);
@@ -133,42 +143,17 @@ static void test_cut_short(void)
     /* ... and a test cut short after it leaves it failed; a whole one that
      * reads back right passes. */
     write_test(cat, drive, 3 * MB, 3 * MB);
-    CHECK(bd_exec(cat, "UPDATE media_test SET planned_bytes=9*1024*1024") == 0);
+    CHECK(bd_exec(cat, "UPDATE drive_tests SET planned=9*1024*1024 WHERE result IS NULL") == 0);
     REQUIRE_OK(bd_drive_test_read(cat, drive, &st, quiet, NULL), cat);
     CHECK(st.cut_short && info_of(cat, drive).state == BD_DRIVE_TEST_FAILED && info_of(cat, drive).failed);
     write_test(cat, drive, 3 * MB, 3 * MB);
     REQUIRE_OK(bd_drive_test_read(cat, drive, &st, quiet, NULL), cat);
     CHECK(st.passed && info_of(cat, drive).state == BD_DRIVE_TEST_PASSED && !info_of(cat, drive).failed);
 
-    /* A test BRODALF 0.26.0 left waiting: no plan of its own, or that of a
-     * test before it. What was free then tells a cut one... */
-    static const char *const older[] = {"UPDATE media_test SET planned_bytes=NULL, planned_seed=NULL",
-                                        "UPDATE media_test SET planned_bytes=2*1024*1024, planned_seed='00'"};
-    for (int i = 0; i < 2; i++) {
-        write_test(cat, drive, 3 * MB, 8 * MB);
-        CHECK(bd_exec(cat, older[i]) == 0 && bd_exec(cat, "UPDATE media_test SET free_bytes=8*1024*1024") == 0);
-        CHECK(info_of(cat, drive).bytes_meant == 8 * MB);
-        REQUIRE_OK(bd_drive_test_read(cat, drive, &st, quiet, NULL), cat);
-        CHECK(st.cut_short && !st.passed);
-        /* ... and a last file smaller than the others a whole one, whatever
-         * is kept free by now. */
-        write_test(cat, drive, 3 * MB + 4096, 8 * MB);
-        CHECK(bd_exec(cat, older[i]) == 0 && bd_exec(cat, "UPDATE media_test SET free_bytes=8*1024*1024") == 0);
-        CHECK(info_of(cat, drive).bytes_meant == 3 * MB + 4096);
-        REQUIRE_OK(bd_drive_test_read(cat, drive, &st, quiet, NULL), cat);
-        CHECK(st.passed && !st.cut_short);
-    }
-
-    /* A database from before the columns gets them as it is opened. */
-    CHECK(bd_exec(cat, "ALTER TABLE media_test DROP COLUMN planned_bytes") == 0);
-    CHECK(bd_exec(cat, "ALTER TABLE media_test DROP COLUMN planned_seed") == 0);
-    CHECK(bd_exec(cat, "ALTER TABLE media_test DROP COLUMN written_plug") == 0);
-    bd_catalog_mark_changed(cat);
-    REQUIRE_OK(bd_catalog_save(cat), cat);
-    bd_catalog_close(cat);
-    REQUIRE_OK(bd_catalog_open(at("t/c.brodalf"), &cat), NULL);
-    REQUIRE_OK(bd_media_connect(cat, at("t/drive"), &drive, quiet, NULL), cat);
-    CHECK(info_of(cat, drive).state == BD_DRIVE_TEST_PASSED);
+    /* Each test is kept: what one found is not written over by the next. */
+    CHECK(rows_of(cat, "SELECT COUNT(*) FROM drive_tests WHERE result='short'") == 2);
+    CHECK(rows_of(cat, "SELECT COUNT(*) FROM drive_tests WHERE result='failed'") == 1);
+    CHECK(rows_of(cat, "SELECT COUNT(*) FROM drive_tests WHERE result='passed'") == 1);
     write_test(cat, drive, 3 * MB, 3 * MB);
     CHECK(info_of(cat, drive).bytes_meant == 3 * MB);
     bd_catalog_close(cat);

@@ -1,0 +1,88 @@
+/* Which physical disk each drive and backup root is on (the table disks),
+ * and how each drive stands: whether its copies count (media.standing).
+ * docs/DESIGN.md, "Which disk a drive is on". */
+#ifndef BD_DISKS_H
+#define BD_DISKS_H
+
+#include "internal.h"
+
+/* What a disk says about itself, and the volume read on it. "" and 0: it
+ * does not say. */
+typedef struct {
+    char model[128], serial[128], volume[64], table[96]; /* table: bd_drive_hw.disk_id */
+    int64_t bytes;
+} bd_disk_ident;
+
+void bd_disk_ident_of(const bd_drive_hw *hw, bd_disk_ident *out);
+/* A serial number that tells one disk from another: 4 characters or more,
+ * and not only zeros. */
+int bd_serial_tells(const char *s);
+int bd_same_serial(const char *a, const char *b);
+/* Two sizes that can be of one disk: a USB case may keep a little of it, or
+ * round it down to bigger sectors. 1 too when one is not known. */
+int bd_disk_sizes_fit(int64_t a, int64_t b);
+
+/* Two readings against each other. one_drive 1: both are of one drive, with
+ * its ID file, at two times; 0: of two drives or folders. */
+typedef enum {
+    BD_DISK_OTHER = -1,  /* two disks (or, one_drive, not the volume it was) */
+    BD_DISK_UNTOLD = 0,  /* they say too little */
+    BD_DISK_CASE = 1,    /* one disk in two USB cases, or a disk and its sector copy: another serial number, but the
+                            partition table's ID (or, one_drive, the volume) is the same */
+    BD_DISK_VOLUME = 2,  /* one volume, or a sector copy of it: the volume's serial number */
+    BD_DISK_TABLE = 3,   /* the same partition table's ID */
+    BD_DISK_SERIAL = 4   /* the same serial number */
+} bd_disk_same;
+bd_disk_same bd_disk_compare(const bd_disk_ident *a, const bd_disk_ident *b, int one_drive);
+
+/* Decide which disk a drive (media_id), a backup root (source_id) or a
+ * folder not set up yet (both 0) at root is on, hw being what is read there
+ * now. With write 1 the answer is kept: rows found to be one disk are
+ * merged, those found to be two are told apart. This is the only place that
+ * decides it. */
+typedef struct {
+    int64_t disk;     /* the row of disks; 0 a disk not known yet (write 0 only) */
+    int moved;        /* a drive: it is not on the disk it was on at the last reading */
+    int other_case;   /* a drive: BD_DISK_CASE against its last reading */
+    int64_t beside;   /* a drive plugged in now on the same device, or 0 */
+} bd_disk_where;
+bd_status bd_disk_resolve(bd_catalog *cat, int64_t media_id, int64_t source_id, const char *root, const bd_drive_hw *hw, int write,
+                          bd_disk_where *out);
+/* The drive is on no disk known: before its disk is read as if for the
+ * first time (set up again). */
+void bd_disk_forget(bd_catalog *cat, int64_t media_id);
+/* The drives' own readings of a serial number that several disks have, as
+ * some USB cases give every disk in them one: 1 if ident's is such. */
+int bd_serial_shared(bd_catalog *cat, const bd_disk_ident *ident);
+/* The last reading of a drive: 1, 0 when it was never read. */
+int bd_disk_last(bd_catalog *cat, int64_t media_id, bd_disk_ident *out);
+
+/* How a drive stands. Several can hold at once. */
+enum {
+    BD_STAND_LOST = 1,        /* marked lost ... */
+    BD_STAND_BROKEN = 2,      /* ... or broken (media.retired_ms: when) */
+    BD_STAND_WIPED = 4,       /* its disk was found without its BRODALF folder (wiped_ms: when) */
+    BD_STAND_TWICE = 8,       /* its ID is on two disks at once (doubt_root, doubt_other) */
+    BD_STAND_OTHER_DISK = 16, /* it turned up on another disk than before */
+    BD_STAND_OLDER = 32,      /* files copied to it last are not on it: an older copy of it */
+    BD_STAND_FAILING = 64,    /* its health data says so */
+    BD_STAND_TEST_FAILED = 128, /* it holds less than it says */
+    BD_STAND_MAYBE_WIPED = 256  /* as last looked: a disk is where it was, without its folder, that does not say which
+                                   it is; its copies count */
+};
+#define BD_STAND_DOUBT (BD_STAND_TWICE | BD_STAND_OTHER_DISK | BD_STAND_OLDER)
+/* Set and clear bits: 1 when that changed anything. */
+int bd_drive_stand(bd_catalog *cat, int64_t media_id, int set, int clear);
+/* 1 if drive has any of these. */
+int bd_drive_stands(bd_catalog *cat, int64_t media_id, int bits);
+
+/* Its ID turned up where it should not: BD_STAND_TWICE, _OTHER_DISK or
+ * _OLDER, at root (and other_root). 1 when that is news. */
+int bd_drive_doubt(bd_catalog *cat, int64_t media_id, int bit, const char *root, const char *other_root);
+/* A check read every copy, or it was set up again: nothing is in doubt. */
+void bd_drive_doubt_over(bd_catalog *cat, int64_t media_id);
+
+/* media.c's, for disks.c. */
+int bd_same_root(const char *a, const char *b);
+int bd_holds_media_id(bd_catalog *cat, const char *root, const char *uuid);
+#endif

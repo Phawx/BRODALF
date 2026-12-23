@@ -51,6 +51,7 @@ static const char *SCHEMA_SQL =
     "  added_ms INTEGER NOT NULL,"
     "  last_scan_ms INTEGER,"
     "  active INTEGER NOT NULL DEFAULT 1," /* 0: no longer backed up; its files stay in the catalog */
+    "  disk_id INTEGER REFERENCES disks(id) ON DELETE SET NULL," /* the disk it is on, as the last scan that found it read it */
     "  stopped_ms INTEGER);"            /* when active last became 0 (sources_stopped); NULL if not known */
     "CREATE TABLE IF NOT EXISTS nodes("
     "  id INTEGER PRIMARY KEY,"
@@ -96,6 +97,18 @@ static const char *SCHEMA_SQL =
     "  current_seq INTEGER,"            /* the file's Nth change of current version (trigger versions_current) */
     "  held_ms INTEGER,"                /* found in a mass change not yet accepted (bd_mass_change_hold) */
     "  UNIQUE(node_id, hash), UNIQUE(node_id, version_no));"
+    /* The physical disks (disks.c): two drives, or a drive and a backup
+     * root, are on one disk when they point at one row. What the disk says
+     * is as last read, NULL what it does not say. */
+    "CREATE TABLE IF NOT EXISTS disks("
+    "  id INTEGER PRIMARY KEY,"
+    "  model TEXT, serial TEXT, bytes INTEGER,"
+    "  table_id TEXT,"                   /* its partition table's own ID (bd_drive_hw.disk_id) */
+    "  volume_serial TEXT,"              /* of a volume on it: tells a disk that says neither */
+    "  sure INTEGER NOT NULL DEFAULT 0," /* 1: told by its serial number or table ID, or plugged in beside the others; 0: what is
+                                          * on it shares a volume serial number at most */
+    "  twin INTEGER NOT NULL DEFAULT 0," /* 1: another disk with its numbers was seen, so they do not tell it */
+    "  maybe INTEGER);"                  /* a row that may be this disk all the same: their numbers contradict each other */
     "CREATE TABLE IF NOT EXISTS media("
     "  id INTEGER PRIMARY KEY,"
     "  uuid TEXT NOT NULL UNIQUE,"      /* stored in BRODALF.media on the drive */
@@ -108,9 +121,11 @@ static const char *SCHEMA_SQL =
     "  last_seen_ms INTEGER,"
     "  encrypted INTEGER NOT NULL DEFAULT 0,"
     "  location TEXT,"
-    "  retired_ms INTEGER,"              /* marked lost or broken: its copies no longer count */
-    "  replaced_by INTEGER,"             /* 0.5.0 and 0.6.0 only (Replace drive); unused */
-    "  lost_why TEXT,"                   /* "lost" or "broken" */
+    "  disk_id INTEGER REFERENCES disks(id) ON DELETE SET NULL," /* the disk it is on; NULL: its disk was never read */
+    "  standing INTEGER NOT NULL DEFAULT 0," /* BD_STAND_..., only disks.c reads it (drive_counts, bd_drive_counts) */
+    "  retired_ms INTEGER,"              /* when it was marked lost or broken */
+    "  doubt_root TEXT, doubt_other TEXT," /* where its ID was found when it is in doubt (bd_media_suspect) */
+    "  wiped_ms INTEGER,"                /* when it was found wiped */
     "  secondary INTEGER NOT NULL DEFAULT 0," /* an extra place for starred files (Dropbox folder, share): not one of the N copies */
     "  limit_bytes INTEGER,"             /* an extra place: at most this much of starred files; NULL no limit */
     "  hide_names INTEGER NOT NULL DEFAULT 0," /* encrypted drive whose file and folder names are hidden (names.c) */
@@ -121,7 +136,8 @@ static const char *SCHEMA_SQL =
      * old one, on another disk or a copy, and is not taken for the drive
      * (critique 0.25.0, 3). NULL: never set up again. */
     "  setup_ms INTEGER,"
-    "  through_ms INTEGER);"             /* when the last backup to it that went through began (BD_SQL_THROUGH) */
+    "  through_ms INTEGER,"              /* when the last backup to it that went through began (BD_SQL_THROUGH) */
+    "  CHECK((retired_ms IS NOT NULL)=((standing & 3)<>0)));"
     "CREATE TABLE IF NOT EXISTS media_hardware("  /* last reading when plugged in */
     "  media_id INTEGER PRIMARY KEY REFERENCES media(id) ON DELETE CASCADE,"
     "  read_ms INTEGER NOT NULL,"
@@ -129,13 +145,7 @@ static const char *SCHEMA_SQL =
     "  volume_name TEXT, volume_serial TEXT, filesystem TEXT,"
     "  smart INTEGER, health TEXT, temperature_c INTEGER, power_on_hours INTEGER, power_cycles INTEGER,"
     "  reallocated INTEGER, pending INTEGER, uncorrectable INTEGER, percent_used INTEGER, note TEXT,"
-    /* A disk that says no serial number: the same tag for drives found on
-     * one physical disk while plugged in together, another for drives
-     * found on two disks that share a volume serial (as a clone does).
-     * NULL when not known (BD_SQL_VOL_KEY). A disk with a partition
-     * table's own ID (disk_id, bd_drive_hw) is tagged by it: "g:" and the
-     * ID, the same for each of its partitions whenever it is read. */
-    "  disk_tag TEXT, disk_id TEXT);"
+    "  table_id TEXT);"                  /* bd_drive_hw.disk_id; "" when it has none */
     "CREATE TABLE IF NOT EXISTS copies("
     "  id INTEGER PRIMARY KEY,"
     "  version_id INTEGER NOT NULL REFERENCES versions(id) ON DELETE CASCADE,"
@@ -233,21 +243,6 @@ static const char *SCHEMA_SQL =
     "  failed_revision INTEGER,"
     "  own_db_copies INTEGER, own_db_bytes INTEGER, own_db_newest INTEGER, own_db_plain INTEGER,"
     "  own_db_old_key INTEGER, own_other_bytes INTEGER, own_ms INTEGER, list_missing_rev INTEGER);"
-    /* Drives whose ID turned up where it should not: on two disks at once
-     * (why 1) or on a disk with another serial number (why 2), as when a
-     * drive is cloned, or on one without the files copied to it last (why
-     * 3). Their copies do not count until a check of every copy on the
-     * drive. Why 4: found wiped, until it is set up again or turns up; was_
-     * is then what it was suspect for before, which holds again when it
-     * turns up. Earlier versions of BRODALF do not know this table, or
-     * those columns, and leave them be. */
-    "CREATE TABLE IF NOT EXISTS media_suspect("
-    "  media_id INTEGER PRIMARY KEY REFERENCES media(id) ON DELETE CASCADE,"
-    "  why INTEGER NOT NULL,"
-    "  found_ms INTEGER NOT NULL,"
-    "  root TEXT,"
-    "  other_root TEXT,"
-    "  was_why INTEGER, was_found_ms INTEGER, was_root TEXT, was_other_root TEXT);"
     /* This database's own saves (meta save_id), the last SAVE_HISTORY of
      * them: a copy of the database on a drive whose save id is not here
      * was saved by another copy of this database (media.c), whatever its
@@ -262,19 +257,12 @@ static const char *SCHEMA_SQL =
      * this PC: changed 1 if the cloud has a newer version than the
      * catalog's; version_id is the file's version when the scan saw it,
      * and the entry stands only while that is still the file's version.
-     * Each scan of a root replaces its entries. And the physical disk each
-     * backup root is on (bd_refresh_uncounted), as the last scan that
-     * found the root read it (read_ms); a NULL serial when the disk cannot
-     * be told. Earlier versions of BRODALF do not know these tables and
-     * leave them be. */
+     * Each scan of a root replaces its entries. Earlier versions of BRODALF
+     * do not know this table and leave it be. */
     "CREATE TABLE IF NOT EXISTS online_only("
     "  node_id INTEGER PRIMARY KEY REFERENCES nodes(id) ON DELETE CASCADE,"
     "  changed INTEGER NOT NULL,"
     "  version_id INTEGER);"
-    "CREATE TABLE IF NOT EXISTS root_disks("
-    "  source_id INTEGER PRIMARY KEY REFERENCES sources(id) ON DELETE CASCADE,"
-    "  model TEXT, serial TEXT, disk_bytes INTEGER,"
-    "  read_ms INTEGER NOT NULL, volume_serial TEXT, disk_tag TEXT);"
     /* What a line of the skip lists that the user added left out at the last
      * scan, so that it stays left out when it is renamed or moved on the
      * same disk (critique 0.26.0, 9): the file or folder by its number
@@ -325,26 +313,30 @@ static const char *SCHEMA_SQL =
     "CREATE TABLE IF NOT EXISTS copy_changed("
     "  path TEXT PRIMARY KEY,"
     "  times INTEGER NOT NULL);"
-    /* Drive tests (drivetest.c): test data written across a drive's free
-     * space, read back after the drive was unplugged. result is the last
-     * test read back: a drive that failed holds less than it says, and its
-     * copies do not count until it passes one. seed is set while test data
-     * waits on the drive to be read back. Earlier versions of BRODALF do
-     * not know this table and leave it be. */
-    "CREATE TABLE IF NOT EXISTS media_test("
-    "  media_id INTEGER PRIMARY KEY REFERENCES media(id) ON DELETE CASCADE,"
-    "  result TEXT,"                     /* 'passed', 'failed'; NULL none read back yet */
-    "  tested_ms INTEGER,"
-    "  tested_bytes INTEGER,"            /* test data that test wrote */
-    "  good_bytes INTEGER,"
-    "  bad_bytes INTEGER,"
+    /* Drive tests (drivetest.c), a row for each, never written over: test
+     * data written across a drive's free space, read back after the drive was
+     * unplugged. The last that passed or failed says how the drive stands
+     * (BD_STAND_TEST_FAILED). */
+    "CREATE TABLE IF NOT EXISTS drive_tests("
+    "  id INTEGER PRIMARY KEY,"
+    "  media_id INTEGER NOT NULL REFERENCES media(id) ON DELETE CASCADE,"
+    "  seed TEXT NOT NULL,"              /* what its test data is made from */
+    "  planned INTEGER NOT NULL,"        /* how much it means to write */
+    "  file_bytes INTEGER NOT NULL,"     /* size of each test file but the last */
+    "  began_ms INTEGER NOT NULL,"
+    "  free_bytes INTEGER,"              /* free space before it was written */
+    "  plug TEXT,"                       /* the plugging in it was written in (bd_drive_plugged_key) */
+    "  written INTEGER NOT NULL DEFAULT 0,"
+    /* NULL: written, or being written, and not read back yet; at most one
+     * of a drive. 'passed' and 'failed' are complete tests. 'short': read
+     * back right, but it was cut short, or covers less than the test the
+     * drive failed. 'dropped': nothing was read back. */
+    "  result TEXT CHECK(result IN ('passed','failed','short','dropped')),"
+    "  ended_ms INTEGER,"
+    "  good INTEGER, bad INTEGER,"
     "  first_bad INTEGER,"               /* offset in the test data of the first wrong block; NULL none */
-    "  why TEXT,"                        /* failed: 'read' wrong or missing, 'write' refused, 'unreadable' */
-    "  seed TEXT,"                       /* the test data waiting on the drive: what it is made from */
-    "  file_bytes INTEGER,"              /* size of each test file but the last */
-    "  written_bytes INTEGER,"
-    "  written_ms INTEGER,"
-    "  free_bytes INTEGER);"             /* free space before it was written */
+    "  why TEXT);"                       /* failed: 'read' wrong or missing, 'write' refused, 'unreadable' */
+    "CREATE INDEX IF NOT EXISTS drive_tests_of ON drive_tests(media_id);"
     /* The copies of files the user stopped tracking (bd_deleted_forget):
      * they stay on the drives, and a backup that finds one where a new
      * file of the same name goes says what it is (U219). Earlier versions
@@ -527,6 +519,7 @@ static void catalog_free(bd_catalog *cat, int owns_lock)
     if (!cat) return;
     bd_cancel_forget(cat);
     bd_scan_forget_disks(cat);
+    bd_drives_before_free(cat);
     if (cat->db && cat->in_memory) {
         /* Its pages, so they do not linger in freed memory. */
         sqlite3_int64 n = 0;
@@ -867,7 +860,7 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
      * Earlier versions ignore them, so the schema version stays. */
     if (sqlite3_prepare_v2(cat->db, "SELECT retired_ms FROM media LIMIT 0", -1, &probe, NULL) == SQLITE_OK)
         sqlite3_finalize(probe);
-    else if (bd_exec(cat, "ALTER TABLE media ADD COLUMN retired_ms INTEGER; ALTER TABLE media ADD COLUMN replaced_by INTEGER") != 0)
+    else if (bd_exec(cat, "ALTER TABLE media ADD COLUMN retired_ms INTEGER") != 0)
         return bd_fail_db(cat, "cannot upgrade catalog");
     /* Schema 6 catalogs (0.6.0 and before) lack these. */
     static const struct { const char *probe, *add; } ADD[] = {
@@ -876,19 +869,17 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
         {"SELECT moved_from FROM nodes LIMIT 0", "ALTER TABLE nodes ADD COLUMN moved_from TEXT"},
         {"SELECT btime_ns FROM nodes LIMIT 0", "ALTER TABLE nodes ADD COLUMN btime_ns INTEGER NOT NULL DEFAULT 0"},
         {"SELECT attrs FROM nodes LIMIT 0", "ALTER TABLE nodes ADD COLUMN attrs INTEGER NOT NULL DEFAULT 0"},
-        {"SELECT lost_why FROM media LIMIT 0", "ALTER TABLE media ADD COLUMN lost_why TEXT"},
+        {"SELECT standing, disk_id FROM media LIMIT 0",
+         "ALTER TABLE media ADD COLUMN disk_id INTEGER; ALTER TABLE media ADD COLUMN standing INTEGER NOT NULL DEFAULT 0;"
+         " ALTER TABLE media ADD COLUMN doubt_root TEXT; ALTER TABLE media ADD COLUMN doubt_other TEXT;"
+         " ALTER TABLE media ADD COLUMN wiped_ms INTEGER; UPDATE media SET standing=2 WHERE retired_ms IS NOT NULL"},
+        {"SELECT disk_id FROM sources LIMIT 0", "ALTER TABLE sources ADD COLUMN disk_id INTEGER"},
+        {"SELECT table_id FROM media_hardware LIMIT 0", "ALTER TABLE media_hardware ADD COLUMN table_id TEXT"},
         /* Schema 7 (0.7.0) lacks these. */
         {"SELECT secondary FROM media LIMIT 0", "ALTER TABLE media ADD COLUMN secondary INTEGER NOT NULL DEFAULT 0"},
         {"SELECT limit_bytes FROM media LIMIT 0", "ALTER TABLE media ADD COLUMN limit_bytes INTEGER"},
         /* Schema 8 (0.8.0) lacks this. */
         {"SELECT hide_names FROM media LIMIT 0", "ALTER TABLE media ADD COLUMN hide_names INTEGER NOT NULL DEFAULT 0"},
-        /* Before 0.19.0 a root's disk was told only by its serial number.
-         * An older BRODALF leaves the column be (it names its columns). */
-        {"SELECT volume_serial FROM root_disks LIMIT 0", "ALTER TABLE root_disks ADD COLUMN volume_serial TEXT"},
-        /* Before 0.24.0 two drives on one disk that says no serial number
-         * were not told apart from two disks (media_hardware.disk_tag). */
-        {"SELECT disk_tag FROM media_hardware LIMIT 0", "ALTER TABLE media_hardware ADD COLUMN disk_tag TEXT"},
-        {"SELECT disk_tag FROM root_disks LIMIT 0", "ALTER TABLE root_disks ADD COLUMN disk_tag TEXT"},
         /* Before 0.24.0 a mass change was not remembered: a backup to a
          * drive that held none of the changed files took them in, and from
          * then on they counted as backed up (bd_mass_change_hold). */
@@ -922,11 +913,6 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
          * it whoever marks the file deleted; one deleted before the
          * upgrade has no date. */
         {"SELECT gone_ms FROM nodes LIMIT 0", "ALTER TABLE nodes ADD COLUMN gone_ms INTEGER"},
-        /* Before the fixes of the 0.25.0 critique two partitions of a disk that says no serial number
-         * were one disk only once seen plugged in together, and an old ID
-         * file of a drive set up again on another disk was taken for it
-         * (critique 0.25.0, 3, 4). An older BRODALF leaves both be. */
-        {"SELECT disk_id FROM media_hardware LIMIT 0", "ALTER TABLE media_hardware ADD COLUMN disk_id TEXT"},
         {"SELECT setup_ms FROM media LIMIT 0", "ALTER TABLE media ADD COLUMN setup_ms INTEGER"},
         /* Before the fixes of the 0.26.0 critique nothing kept that a file
          * was deleted and made again: a restore to a date in between
@@ -948,22 +934,6 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
         /* In which order deletions, backups and accepted changes came,
          * whatever the clock said (BD_SQL_GONE_MARK). */
         {"SELECT gone_mark FROM nodes LIMIT 0", "ALTER TABLE nodes ADD COLUMN gone_mark INTEGER"},
-        /* Before the fixes of the 0.26.0 critique a drive test cut off partway passed: nothing said how
-         * much it meant to write. planned_seed is the seed of the test
-         * that planned_bytes is of: an older BRODALF leaves both be when it
-         * starts a test (critique 0.26.0, 3). */
-        {"SELECT planned_seed FROM media_test LIMIT 0",
-         "ALTER TABLE media_test ADD COLUMN planned_bytes INTEGER; ALTER TABLE media_test ADD COLUMN planned_seed TEXT"},
-        /* Which plugging in of the drive its test data was written in
-         * (bd_drive_plugged_key; critique 0.26.0, 46). */
-        {"SELECT written_plug FROM media_test LIMIT 0", "ALTER TABLE media_test ADD COLUMN written_plug TEXT"},
-        /* What a drive found wiped was suspect for before (media.c). */
-        {"SELECT was_why FROM media_suspect LIMIT 0",
-         "ALTER TABLE media_suspect ADD COLUMN was_why INTEGER; ALTER TABLE media_suspect ADD COLUMN was_found_ms INTEGER;"
-         " ALTER TABLE media_suspect ADD COLUMN was_root TEXT; ALTER TABLE media_suspect ADD COLUMN was_other_root TEXT"},
-        /* The most a test the drive failed covered, until it passes one
-         * that covers as much. */
-        {"SELECT failed_bytes FROM media_test LIMIT 0", "ALTER TABLE media_test ADD COLUMN failed_bytes INTEGER"},
         {"SELECT rel_path FROM left_out_items LIMIT 0", "ALTER TABLE left_out_items ADD COLUMN rel_path TEXT"},
     };
     for (size_t i = 0; i < sizeof(ADD) / sizeof(ADD[0]); i++) {
@@ -971,6 +941,8 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
         else if (bd_exec(cat, ADD[i].add) != 0) return bd_fail_db(cat, "cannot upgrade catalog");
     }
     if (bd_exec(cat, "CREATE INDEX IF NOT EXISTS versions_held ON versions(held_ms) WHERE held_ms IS NOT NULL") != 0)
+        return bd_fail_db(cat, "cannot upgrade catalog");
+    if (bd_exec(cat, "CREATE INDEX IF NOT EXISTS sources_disk ON sources(disk_id)") != 0)
         return bd_fail_db(cat, "cannot upgrade catalog");
     if (split_file_and_folder(cat) != 0) return bd_fail_db(cat, "cannot upgrade catalog");
     /* Before 0.23.0 nothing said which version of a file was current most
@@ -1057,11 +1029,6 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
                      "  AND rowid NOT IN (SELECT rowid FROM node_names WHERE node_id=NEW.id ORDER BY rowid DESC LIMIT 31)"
                      "  AND rowid<>(SELECT MIN(rowid) FROM node_names WHERE node_id=NEW.id); END;") != 0)
         return bd_fail_db(cat, "cannot upgrade catalog");
-    /* A drive retired to be replaced (0.5.0, 0.6.0) was taken out of use
-     * for good: it is lost or broken now. */
-    if (bd_exec(cat, "UPDATE media SET lost_why='broken' WHERE retired_ms IS NOT NULL AND lost_why IS NULL") != 0)
-        return bd_fail_db(cat, "cannot upgrade catalog");
-    if (sqlite3_changes(cat->db) > 0) cat->open_upgraded = 1;
     /* Before 0.8.0 only whole drives were encrypted and copies.encrypted
      * was never set: every copy on an encrypted drive is sealed. */
     if (bd_exec(cat, "UPDATE copies SET encrypted=1 WHERE encrypted=0 AND media_id IN (SELECT id FROM media WHERE encrypted<>0)") != 0)
@@ -1094,23 +1061,6 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
                      "CREATE TEMP TABLE IF NOT EXISTS missing_sources(source_id INTEGER PRIMARY KEY, files_gone INTEGER NOT NULL DEFAULT 0, files_new INTEGER NOT NULL DEFAULT 0);"
                      /* Roots whose files the user said really were deleted: the next scan marks them. */
                      "CREATE TEMP TABLE IF NOT EXISTS accept_gone(source_id INTEGER PRIMARY KEY);"
-                     /* The drives whose copies do not count by their disk: why 1
-                     * on a backup root's disk (root_disks), 2 failing, 3 its ID
-                     * on another disk too, 5 found wiped. Worked out from the catalog when it
-                     * opens and whenever one of those changes
-                     * (bd_refresh_uncounted). (Cloud files not on this PC, the
-                     * disks of the backup roots and files that changed while a
-                     * backup copied them are kept in the catalog.) */
-                     "CREATE TEMP TABLE IF NOT EXISTS uncounted(media_id INTEGER PRIMARY KEY, why INTEGER NOT NULL);"
-                     /* Drives that may have been wiped (bd_media_note_wiped). */
-                     "CREATE TEMP TABLE IF NOT EXISTS maybe_wiped(media_id INTEGER PRIMARY KEY);"
-                     /* The drives on the same physical disk as a backup root
-                      * that is backed up: their copies of that root's files do
-                      * not count, as one disk failure would lose both; copies
-                      * of other roots' files there do (critique 0.23.0, U10).
-                      * Worked out with temp.uncounted. */
-                     "CREATE TEMP TABLE IF NOT EXISTS same_disk(media_id INTEGER NOT NULL, source_id INTEGER NOT NULL,"
-                     " PRIMARY KEY(media_id, source_id)) WITHOUT ROWID;"
                      /* The last scan: links it did not follow whose target no
                      * backup root holds. */
                      "CREATE TEMP TABLE IF NOT EXISTS links(source_id INTEGER NOT NULL, rel_path TEXT NOT NULL, target TEXT NOT NULL,"
@@ -1176,7 +1126,6 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
                      "CREATE TEMP TABLE IF NOT EXISTS bk_dests(media_id INTEGER PRIMARY KEY, secondary INTEGER NOT NULL);") != 0 ||
         bd_drives_now_fill(cat) != 0)
         return bd_fail_db(cat, "cannot create session tables");
-    bd_refresh_uncounted(cat);
     return BD_OK;
 }
 

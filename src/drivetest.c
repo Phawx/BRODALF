@@ -16,8 +16,12 @@
  * data and the test's seed, and the rest is made from those: a block that
  * turns up where another should be (a drive that wraps around) is told
  * apart from the right one. Once read back, the test files are removed,
- * and so is their folder. Nothing here runs by itself. */
-#include "internal.h"
+ * and so is their folder. Nothing here runs by itself.
+ *
+ * Each test is a row of drive_tests, and stays: what an earlier one found is
+ * never written over by one that comes after it and ends early. How the
+ * drive stands goes by the last complete one (stand_by_tests). */
+#include "disks.h"
 
 #include <errno.h>
 #include <stdlib.h>
@@ -189,29 +193,16 @@ static int64_t plan_of(bd_catalog *cat, int64_t free_bytes)
     return plan - plan % SECTOR;
 }
 
-/* How much test data the test that waits meant to write, never less than
- * it wrote: more, and the test was cut short (critique 0.26.0, 3). BRODALF
- * 0.26.0 and earlier did not record it (nor clear it: it is of this test
- * only with this test's seed). Then a last file smaller than the others
- * shows that all was written, since only whole files are ever recorded;
- * else it is what was free then, less what a test leaves free. */
-static int64_t meant_bytes(bd_catalog *cat, int64_t written, int64_t file_bytes, int64_t free_bytes, const char *seed,
-                           const char *planned_seed, int64_t planned)
-{
-    if (!planned_seed || !seed || strcmp(planned_seed, seed) != 0)
-        planned = file_bytes > 0 && written % file_bytes ? written : plan_of(cat, free_bytes);
-    return planned > written ? planned : written;
-}
+/* SQL: the test of drive ?1 whose test data waits, or is being written. */
+#define OPEN_TEST " FROM drive_tests WHERE media_id=?1 AND result IS NULL ORDER BY id DESC LIMIT 1"
 
 /* The test data waiting on the drive: 1 with its seed, size and file size,
- * and how much was meant to be written; 0 none, -1 on a database error. */
+ * and how much was meant to be written (more than was: the test was cut
+ * short, critique 0.26.0, 3); 0 none, -1 on a database error. */
 static int waiting(bd_catalog *cat, int64_t media_id, uint64_t *seed, int64_t *written, int64_t *file_bytes, int64_t *meant)
 {
     sqlite3_stmt *q;
-    if (sqlite3_prepare_v2(cat->db, "SELECT seed, COALESCE(written_bytes,0), COALESCE(file_bytes,0), COALESCE(free_bytes,0),"
-                                    " planned_seed, COALESCE(planned_bytes,0) FROM media_test"
-                                    " WHERE media_id=? AND seed IS NOT NULL",
-                           -1, &q, NULL) != SQLITE_OK)
+    if (sqlite3_prepare_v2(cat->db, "SELECT seed, written, file_bytes, MAX(planned, written)" OPEN_TEST, -1, &q, NULL) != SQLITE_OK)
         return -1;
     sqlite3_bind_int64(q, 1, media_id);
     int r = 0;
@@ -220,10 +211,7 @@ static int waiting(bd_catalog *cat, int64_t media_id, uint64_t *seed, int64_t *w
         if (seed) *seed = strtoull((const char *)sqlite3_column_text(q, 0), NULL, 16);
         if (written) *written = sqlite3_column_int64(q, 1);
         if (file_bytes) *file_bytes = sqlite3_column_int64(q, 2);
-        if (meant)
-            *meant = meant_bytes(cat, sqlite3_column_int64(q, 1), sqlite3_column_int64(q, 2), sqlite3_column_int64(q, 3),
-                                 (const char *)sqlite3_column_text(q, 0), (const char *)sqlite3_column_text(q, 4),
-                                 sqlite3_column_int64(q, 5));
+        if (meant) *meant = sqlite3_column_int64(q, 3);
     }
     sqlite3_finalize(q);
     return r;
@@ -238,25 +226,55 @@ static int same_plug(bd_catalog *cat, int64_t media_id, const char *root)
     if (bd_drive_plugged_key(root, now, sizeof(now)) != 0) return -1;
     sqlite3_stmt *q;
     int same = -1;
-    if (sqlite3_prepare_v2(cat->db, "SELECT written_plug=?2 FROM media_test WHERE media_id=?1 AND written_plug IS NOT NULL", -1, &q,
-                           NULL) == SQLITE_OK) {
+    if (sqlite3_prepare_v2(cat->db, "SELECT plug=?2" OPEN_TEST, -1, &q, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(q, 1, media_id);
         sqlite3_bind_text(q, 2, now, -1, SQLITE_STATIC);
-        if (sqlite3_step(q) == SQLITE_ROW) same = sqlite3_column_int(q, 0);
+        if (sqlite3_step(q) == SQLITE_ROW && sqlite3_column_type(q, 0) != SQLITE_NULL) same = sqlite3_column_int(q, 0);
         sqlite3_finalize(q);
     }
     return same;
 }
 
-/* No test data waits any more: a drive never read back is forgotten. */
+/* The drive's copies count unless the last complete test failed. */
+static void stand_by_tests(bd_catalog *cat, int64_t media_id)
+{
+    sqlite3_stmt *q;
+    int failed = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT " BD_SQL_TEST_FAILED("?1"), -1, &q, NULL) != SQLITE_OK) return;
+    sqlite3_bind_int64(q, 1, media_id);
+    if (sqlite3_step(q) == SQLITE_ROW) failed = sqlite3_column_int(q, 0);
+    sqlite3_finalize(q);
+    bd_drive_stand(cat, media_id, failed ? BD_STAND_TEST_FAILED : 0, failed ? 0 : BD_STAND_TEST_FAILED);
+}
+
+/* The test whose data waits ends with this result, or, with none waiting
+ * and nothing complete about it, nothing is recorded. 0, or -1. */
+static int end_test(bd_catalog *cat, int64_t media_id, const char *result, const char *why, int64_t good, int64_t bad, int64_t first_bad)
+{
+    sqlite3_stmt *u;
+    if (sqlite3_prepare_v2(cat->db, "UPDATE drive_tests SET result=?2, ended_ms=?3, good=?4, bad=?5, first_bad=NULLIF(?6,-1), why=?7"
+                                    " WHERE media_id=?1 AND result IS NULL",
+                           -1, &u, NULL) != SQLITE_OK)
+        return -1;
+    sqlite3_bind_int64(u, 1, media_id);
+    sqlite3_bind_text(u, 2, result, -1, SQLITE_STATIC);
+    sqlite3_bind_int64(u, 3, bd_now_ms());
+    sqlite3_bind_int64(u, 4, good);
+    sqlite3_bind_int64(u, 5, bad);
+    sqlite3_bind_int64(u, 6, first_bad < 0 ? -1 : first_bad);
+    if (why) sqlite3_bind_text(u, 7, why, -1, SQLITE_STATIC);
+    int rc = sqlite3_step(u);
+    sqlite3_finalize(u);
+    if (rc != SQLITE_DONE) return -1;
+    stand_by_tests(cat, media_id);
+    return 0;
+}
+
+/* No test data waits any more, and it was not read back: an earlier result
+ * stays. */
 static void forget_waiting(bd_catalog *cat, int64_t media_id)
 {
-    char sql[256];
-    snprintf(sql, sizeof(sql),
-             "UPDATE media_test SET seed=NULL, file_bytes=NULL, written_bytes=NULL, written_ms=NULL, free_bytes=NULL"
-             " WHERE media_id=%lld; DELETE FROM media_test WHERE media_id=%lld AND result IS NULL;",
-             (long long)media_id, (long long)media_id);
-    bd_exec(cat, sql);
+    end_test(cat, media_id, "dropped", NULL, 0, 0, -1);
 }
 
 /* How much test data the test the drive failed was to cover, when it still
@@ -268,11 +286,15 @@ static int64_t failed_covers_more(bd_catalog *cat, int64_t media_id, int64_t byt
 {
     sqlite3_stmt *q;
     int64_t before = 0;
-    if (sqlite3_prepare_v2(cat->db, "SELECT MAX(COALESCE(tested_bytes,0), COALESCE(failed_bytes,0)), COALESCE(first_bad,-1) FROM media_test"
-                                    " WHERE media_id=? AND result='failed'", -1, &q, NULL) != SQLITE_OK)
+    /* The most any test it failed covered since it last passed one. */
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT MAX(CASE WHEN f.why='write' THEN f.planned ELSE f.written END), (SELECT COALESCE(l.first_bad,-1) FROM drive_tests l WHERE l.media_id=?1"
+                           " AND l.result='failed' ORDER BY l.id DESC LIMIT 1) FROM drive_tests f WHERE f.media_id=?1 AND f.result='failed'"
+                           " AND f.id>COALESCE((SELECT MAX(p.id) FROM drive_tests p WHERE p.media_id=?1 AND p.result='passed'),0)",
+                           -1, &q, NULL) != SQLITE_OK)
         return 0;
     sqlite3_bind_int64(q, 1, media_id);
-    if (sqlite3_step(q) == SQLITE_ROW) {
+    if (sqlite3_step(q) == SQLITE_ROW && sqlite3_column_type(q, 0) != SQLITE_NULL) {
         before = sqlite3_column_int64(q, 0);
         if (bytes >= before - before / 100 && bytes > sqlite3_column_int64(q, 1)) before = 0;
     }
@@ -296,48 +318,19 @@ static bd_status save_now(bd_catalog *cat, const char *what)
     return s;
 }
 
-/* Record a test read back (or one that could not be), and forget the
- * test data: a failed drive's copies stop counting, a passed one's count
- * again. */
-static bd_status record_result(bd_catalog *cat, int64_t media_id, int passed, const char *why, int64_t tested, int64_t good,
-                               int64_t bad, int64_t first_bad)
+/* Record a test read back (or one that could not be): a failed drive's
+ * copies stop counting, a passed one's count again. */
+static bd_status record_result(bd_catalog *cat, int64_t media_id, int passed, const char *why, int64_t good, int64_t bad,
+                               int64_t first_bad)
 {
-    sqlite3_stmt *u;
-    if (sqlite3_prepare_v2(cat->db,
-                           "INSERT OR IGNORE INTO media_test(media_id) VALUES(?1)", -1, &u, NULL) != SQLITE_OK)
-        return bd_fail_db(cat, "record the drive test");
-    sqlite3_bind_int64(u, 1, media_id);
-    sqlite3_step(u);
-    sqlite3_finalize(u);
-    if (sqlite3_prepare_v2(cat->db,
-                           "UPDATE media_test SET result=?2, tested_ms=?3, tested_bytes=?4, good_bytes=?5, bad_bytes=?6, first_bad=?7,"
-                           " failed_bytes=CASE WHEN ?2='failed' THEN MAX(?4, COALESCE(failed_bytes,0),"
-                           "  CASE WHEN result='failed' THEN COALESCE(tested_bytes,0) ELSE 0 END) END,"
-                           " why=?8, seed=NULL, file_bytes=NULL, written_bytes=NULL, written_ms=NULL, free_bytes=NULL"
-                           " WHERE media_id=?1",
-                           -1, &u, NULL) != SQLITE_OK)
-        return bd_fail_db(cat, "record the drive test");
-    sqlite3_bind_int64(u, 1, media_id);
-    sqlite3_bind_text(u, 2, passed ? "passed" : "failed", -1, SQLITE_STATIC);
-    sqlite3_bind_int64(u, 3, bd_now_ms());
-    sqlite3_bind_int64(u, 4, tested);
-    sqlite3_bind_int64(u, 5, good);
-    sqlite3_bind_int64(u, 6, bad);
-    if (first_bad >= 0) sqlite3_bind_int64(u, 7, first_bad);
-    else sqlite3_bind_null(u, 7);
-    if (why) sqlite3_bind_text(u, 8, why, -1, SQLITE_STATIC);
-    else sqlite3_bind_null(u, 8);
-    int rc = sqlite3_step(u);
-    sqlite3_finalize(u);
-    if (rc != SQLITE_DONE) return bd_fail_db(cat, "record the drive test");
-    bd_refresh_uncounted(cat);
-    return BD_OK;
+    return end_test(cat, media_id, passed ? "passed" : "failed", why, good, bad, first_bad) == 0
+               ? BD_OK : bd_fail_db(cat, "record the drive test");
 }
 
 static void set_written(bd_catalog *cat, int64_t media_id, int64_t written)
 {
     sqlite3_stmt *u;
-    if (sqlite3_prepare_v2(cat->db, "UPDATE media_test SET written_bytes=? WHERE media_id=?", -1, &u, NULL) != SQLITE_OK) return;
+    if (sqlite3_prepare_v2(cat->db, "UPDATE drive_tests SET written=? WHERE media_id=? AND result IS NULL", -1, &u, NULL) != SQLITE_OK) return;
     sqlite3_bind_int64(u, 1, written);
     sqlite3_bind_int64(u, 2, media_id);
     sqlite3_step(u);
@@ -453,10 +446,8 @@ bd_status bd_drive_test_write(bd_catalog *cat, int64_t media_id, bd_drive_test_s
     snprintf(seed_hex, sizeof(seed_hex), "%016llx", (unsigned long long)seed);
     sqlite3_stmt *u;
     if (sqlite3_prepare_v2(cat->db,
-                           "INSERT INTO media_test(media_id, seed, file_bytes, written_bytes, written_ms, free_bytes, planned_bytes,"
-                           " planned_seed, written_plug) VALUES(?1,?2,?3,0,?4,?5,?6,?2,?7) ON CONFLICT(media_id) DO UPDATE SET seed=?2,"
-                           " file_bytes=?3, written_bytes=0, written_ms=?4, free_bytes=?5, planned_bytes=?6, planned_seed=?2,"
-                           " written_plug=?7",
+                           "INSERT INTO drive_tests(media_id, seed, file_bytes, began_ms, free_bytes, planned, plug)"
+                           " VALUES(?1,?2,?3,?4,?5,?6,?7)",
                            -1, &u, NULL) != SQLITE_OK) {
         free(dir);
         free(root);
@@ -610,8 +601,7 @@ bd_status bd_drive_test_write(bd_catalog *cat, int64_t media_id, bd_drive_test_s
     } else if (stats->write_failed) {
         bd_logf(log, log_ctx, "the drive refused the test data after %s: it failed the test",
                 size_text(stats->bytes_written, sz, sizeof(sz)));
-        s = record_result(cat, media_id, 0, "write", plan, stats->bytes_written, plan - stats->bytes_written,
-                          stats->bytes_written);
+        s = record_result(cat, media_id, 0, "write", stats->bytes_written, plan - stats->bytes_written, stats->bytes_written);
         /* The result lasts before its test data goes. */
         if (s == BD_OK) s = save_now(cat, "the test data stays on the drive");
         if (s == BD_OK) remove_test_files(dir, &old, &stats->files_left);
@@ -796,7 +786,7 @@ bd_status bd_drive_test_read(bd_catalog *cat, int64_t media_id, bd_drive_test_st
          * That is no pass: nothing is recorded, an earlier result stays,
          * and the drive can be tested again (critique 0.26.0, 3). */
         stats->cut_short = 1;
-        forget_waiting(cat, media_id);
+        end_test(cat, media_id, "short", NULL, stats->bytes_good, 0, -1);
         s = save_now(cat, "the test data stays on the drive");
         if (s == BD_OK) {
             bd_logf(log, log_ctx,
@@ -813,7 +803,7 @@ bd_status bd_drive_test_read(bd_catalog *cat, int64_t media_id, bd_drive_test_st
         /* A smaller test than the one the drive failed says nothing of the
          * part where the fault may be: it stays failed. */
         stats->cut_short = 1;
-        forget_waiting(cat, media_id);
+        end_test(cat, media_id, "short", NULL, stats->bytes_good, 0, -1);
         s = save_now(cat, "the test data stays on the drive");
         if (s == BD_OK) {
             bd_logf(log, log_ctx,
@@ -826,8 +816,8 @@ bd_status bd_drive_test_read(bd_catalog *cat, int64_t media_id, bd_drive_test_st
         }
     } else {
         stats->passed = stats->bytes_bad == 0 && stats->bytes_good == written;
-        s = record_result(cat, media_id, stats->passed, stats->passed ? NULL : "read", written, stats->bytes_good,
-                          stats->bytes_bad, stats->first_bad_at);
+        s = record_result(cat, media_id, stats->passed, stats->passed ? NULL : "read", stats->bytes_good, stats->bytes_bad,
+                          stats->first_bad_at);
         /* The result lasts before the test data goes: a saved catalog
          * that still waited for test data no longer there would find it
          * gone, and the test would have to be made again. */
@@ -925,7 +915,7 @@ bd_status bd_drive_test_unreadable(bd_catalog *cat, int64_t media_id)
     int w = waiting(cat, media_id, NULL, &written, NULL, NULL);
     if (w < 0) return bd_fail_db(cat, "read the drive test");
     if (w == 0) return bd_fail(cat, BD_ERR_NOT_FOUND, "no test data waits to be read back on that drive");
-    return record_result(cat, media_id, 0, "unreadable", written, 0, written, 0);
+    return record_result(cat, media_id, 0, "unreadable", 0, written, 0);
 }
 
 bd_status bd_drive_test_get(bd_catalog *cat, int64_t media_id, bd_drive_test_info *out)
@@ -934,36 +924,36 @@ bd_status bd_drive_test_get(bd_catalog *cat, int64_t media_id, bd_drive_test_inf
     out->first_bad_at = -1;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT result, COALESCE(tested_ms,0), COALESCE(tested_bytes,0), COALESCE(good_bytes,0),"
-                           " COALESCE(bad_bytes,0), first_bad, COALESCE(why,''), seed IS NOT NULL AND COALESCE(written_bytes,0)>0,"
-                           " COALESCE(written_ms,0),"
-                           " COALESCE(written_bytes,0), COALESCE(free_bytes,0), COALESCE(file_bytes,0), seed, planned_seed,"
-                           " COALESCE(planned_bytes,0) FROM media_test WHERE media_id=?",
+                           "SELECT result, COALESCE(ended_ms,0), CASE WHEN why='write' THEN planned ELSE written END, COALESCE(good,0),"
+                           " COALESCE(bad,0), COALESCE(first_bad,-1), COALESCE(why,'') FROM drive_tests"
+                           " WHERE media_id=? AND result IN ('passed','failed') ORDER BY id DESC LIMIT 1",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "read the drive test");
     sqlite3_bind_int64(q, 1, media_id);
     if (sqlite3_step(q) == SQLITE_ROW) {
-        const char *result = (const char *)sqlite3_column_text(q, 0);
         const char *why = (const char *)sqlite3_column_text(q, 6);
-        out->failed = result && !strcmp(result, "failed");
-        out->state = sqlite3_column_int(q, 7) ? BD_DRIVE_TEST_WAITING
-                     : out->failed           ? BD_DRIVE_TEST_FAILED
-                     : result                ? BD_DRIVE_TEST_PASSED
-                                             : BD_DRIVE_TEST_NONE;
+        out->failed = !strcmp((const char *)sqlite3_column_text(q, 0), "failed");
+        out->state = out->failed ? BD_DRIVE_TEST_FAILED : BD_DRIVE_TEST_PASSED;
         out->tested_ms = sqlite3_column_int64(q, 1);
         out->bytes_tested = sqlite3_column_int64(q, 2);
         out->bytes_good = sqlite3_column_int64(q, 3);
         out->bytes_bad = sqlite3_column_int64(q, 4);
-        if (sqlite3_column_type(q, 5) != SQLITE_NULL) out->first_bad_at = sqlite3_column_int64(q, 5);
+        out->first_bad_at = sqlite3_column_int64(q, 5);
         out->write_failed = out->failed && !strcmp(why, "write");
         out->unreadable = out->failed && !strcmp(why, "unreadable");
-        out->written_ms = sqlite3_column_int64(q, 8);
-        out->bytes_written = sqlite3_column_int64(q, 9);
-        out->free_bytes = sqlite3_column_int64(q, 10);
-        if (out->state == BD_DRIVE_TEST_WAITING)
-            out->bytes_meant = meant_bytes(cat, out->bytes_written, sqlite3_column_int64(q, 11), out->free_bytes,
-                                           (const char *)sqlite3_column_text(q, 12), (const char *)sqlite3_column_text(q, 13),
-                                           sqlite3_column_int64(q, 14));
+    }
+    sqlite3_finalize(q);
+    if (sqlite3_prepare_v2(cat->db, "SELECT written, began_ms, COALESCE(free_bytes,0), planned" OPEN_TEST, -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "read the drive test");
+    sqlite3_bind_int64(q, 1, media_id);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        out->bytes_written = sqlite3_column_int64(q, 0);
+        out->written_ms = sqlite3_column_int64(q, 1);
+        out->free_bytes = sqlite3_column_int64(q, 2);
+        if (out->bytes_written > 0) {
+            out->state = BD_DRIVE_TEST_WAITING;
+            out->bytes_meant = sqlite3_column_int64(q, 3) > out->bytes_written ? sqlite3_column_int64(q, 3) : out->bytes_written;
+        }
     }
     sqlite3_finalize(q);
     char *root = bd_connected_root(cat, media_id);

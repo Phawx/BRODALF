@@ -78,6 +78,9 @@ struct bd_catalog {
      * (scan.c, by the volume each root is on). */
     struct disk_seen *disks_seen;
     size_t n_disks_seen;
+    /* Where each drive was before it was plugged in in this session (media.c). */
+    struct drive_before *drives_before;
+    size_t n_drives_before;
     /* With defer_bookkeeping (bd_catalog_defer_bookkeeping), a commit that
      * wrote only bookkeeping (bd_commit_bookkeeping) is no change to save
      * of its own: quiet_changes counts those, quiet_saved is what it was
@@ -302,36 +305,14 @@ int64_t bd_drive_file_limit(bd_catalog *cat, int64_t media_id, const char *root)
  * one of the N full sets. */
 #define BD_SQL_COUNTS_MEDIA(mid) \
     "NOT EXISTS(SELECT 1 FROM temp.drive_now dn WHERE dn.media_id=" mid " AND dn.off)"
-/* +sd.source_id: the copy's root is looked up only for a drive on some
+/* Nor is a copy counted that is on the physical disk of its file's backup
+ * root, as one disk failure would lose both; c must have version_id and
+ * media_id. +ds.id: the copy's root is looked up only for a drive on some
  * root's disk, not for every copy. */
 #define BD_SQL_COUNTS(c) \
-    BD_SQL_COUNTS_MEDIA(c ".media_id") \
-    " AND NOT EXISTS(SELECT 1 FROM temp.same_disk sd WHERE sd.media_id=" c ".media_id AND +sd.source_id=" \
-    "(SELECT sn.source_id FROM versions sv JOIN nodes sn ON sn.id=sv.node_id WHERE sv.id=" c ".version_id))"
-/* Nor while it does not count by its disk (temp.uncounted, see
- * bd_refresh_uncounted): its health data says it is failing, its ID is on
- * two disks, it failed a drive test. Nor is a copy counted that is on the
- * same physical disk as its file's backup root (temp.same_disk), as one
- * disk failure would lose both; c must have version_id and media_id. */
-/* SQL: the physical disk a hardware reading h (media_hardware, or
- * root_disks) names, or NULL when it says too little to tell. */
-#define BD_SQL_HW_KEY(h)                                                                                  \
-    "(CASE WHEN length(trim(" h ".serial))>=4 AND trim(" h ".serial,'0 ')<>''"                             \
-    " THEN 'd:'||lower(trim(COALESCE(" h ".model,'')))||'|'||upper(trim(" h ".serial))||'|'||COALESCE(" h ".disk_bytes,0) END)"
-/* SQL: the physical disk a drive is on, as last read: two drives that are
- * partitions of one disk share it, and count as one copy. A drive whose
- * disk cannot be told is a disk of its own. */
-/* SQL: where a drive or backup root is, to tell two that one disk failure
- * would lose together: its physical disk when the disk's serial number
- * can be read; else the volume it is on, by the volume's serial number (two
- * folders on one volume, the case where the disk says nothing about itself,
- * UX review 5). Between the two, a disk that says no serial number but was
- * seen plugged in with another drive (disk_tag): one tag for one disk, two
- * for two disks that share a volume serial (critique 0.23.0, U104, U223).
- * NULL when none can be told. */
-#define BD_SQL_VOL_KEY(h)                                                                                     \
-    "COALESCE(" BD_SQL_HW_KEY(h) ", " h ".disk_tag, CASE WHEN length(trim(COALESCE(" h ".volume_serial,'')))>=4" \
-    " AND trim(" h ".volume_serial,'0- ')<>'' THEN 'v:'||upper(trim(" h ".volume_serial)) END)"
+    "NOT EXISTS(SELECT 1 FROM media dm WHERE dm.id=" c ".media_id AND (dm.secondary<>0 OR NOT drive_counts(dm.standing)" \
+    " OR EXISTS(SELECT 1 FROM sources ds WHERE ds.disk_id=dm.disk_id AND ds.active<>0 AND +ds.id=" \
+    "(SELECT sn.source_id FROM versions sv JOIN nodes sn ON sn.id=sv.node_id WHERE sv.id=" c ".version_id))))"
 /* SQL: copy c of node n's version is not enough on its drive: it is plain,
  * and n is in a folder that was already set to be encrypted when c was
  * written, or n was moved (or renamed) since the folder was set: moved
@@ -353,27 +334,24 @@ int bd_plain_left_add(bd_catalog *cat, int64_t version_id, int64_t media_id, con
 struct bd_store;
 void bd_plain_left_check(bd_catalog *cat, struct bd_store *store, int64_t media_id);
 
-/* SQL: drive mid's disk, worked out once for each drive (temp.drive_now,
- * bd_drives_now_fill) and not again for every copy: with 200,000 files
- * that took most of at-risk, sets and status. */
-#define BD_SQL_DISK(mid) \
-    "COALESCE((SELECT dn.disk FROM temp.drive_now dn WHERE dn.media_id=" mid "),'m:'||" mid ")"
-/* ... from its row in media_hardware. */
-#define BD_SQL_DISK_READ(mid) \
-    "COALESCE((SELECT " BD_SQL_VOL_KEY("dh") " FROM media_hardware dh WHERE dh.media_id=" mid "),'m:'||" mid ")"
-/* temp.drive_now: for each drive its disk, off 1 when none of its copies
- * count (BD_SQL_COUNTS_MEDIA), gone 1 when nothing can come from it
- * (BD_SQL_USABLE). Made when the database opens; kept right by triggers on
- * media and media_hardware and by bd_refresh_uncounted. 0, or -1. */
+/* SQL: the physical disk drive mid is on (disks.c), a number; one of its own
+ * for a drive whose disk was never read. */
+#define BD_SQL_DISK(mid) "(SELECT dn.disk FROM temp.drive_now dn WHERE dn.media_id=" mid ")"
+/* Whether the copies on a drive count at all (it is no extra place, not
+ * lost, broken, wiped, failing, in doubt, and passed its last test; whether
+ * it is on the disk of the files is BD_SQL_COUNTS' part). The one answer to
+ * that, from media.standing. */
+int bd_drive_counts(bd_catalog *cat, int64_t media_id);
+/* The SQL functions that say what media.standing means (drive_counts,
+ * drive_gone, drive_uncounted, drive_doubt, drive_lost_why, drive_wiped,
+ * drive_maybe_wiped), and the views over them that others ask:
+ * temp.drive_now (media_id, disk, off: none of its copies count, gone:
+ * nothing can come from it), temp.uncounted (media_id, why:
+ * bd_media_info.uncounted) and temp.same_disk (media_id, source_id: on the
+ * disk of that backup root). When the database opens. 0, or -1. */
 int bd_drives_now_fill(bd_catalog *cat);
 /* How many distinct disks hold the copies c (an aggregate). */
 #define BD_SQL_COPIES(c) "COUNT(DISTINCT " BD_SQL_DISK(c ".media_id") ")"
-/* The disk tag of a backup root's disk (root_disks.disk_tag) as hw reads
- * it, old_tag the one it had: "" when its disk tells its serial number or
- * nothing is known (media.c). */
-void bd_media_root_disk_tag(bd_catalog *cat, const bd_drive_hw *hw, const char *old_tag, char *tag, size_t cap);
-/* Work out again which drives do not count by their disk (temp.uncounted). */
-void bd_refresh_uncounted(bd_catalog *cat);
 /* For tests: stands in for bd_drive_hw_read (and bd_drive_hw_identity) when set. */
 extern int (*bd_test_hw_read)(const char *root, bd_drive_hw *hw);
 /* What bd_drive_hw_read reads up to the disk's size (vendor, model, serial,
@@ -400,6 +378,7 @@ extern int (*bd_test_plugged_key)(const char *root, char *out, size_t cap);
 extern int (*bd_test_volume_key)(const char *root, char *out, size_t cap);
 /* Forget the disks of the backup roots read while the catalog was open. */
 void bd_scan_forget_disks(bd_catalog *cat);
+void bd_drives_before_free(bd_catalog *cat);
 
 /* The folder, relative to root, that a walk error at path names (scan.c;
  * allocated, NULL when out of memory). */
@@ -470,7 +449,12 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
     "NOT EXISTS(SELECT 1 FROM temp.drive_now dn WHERE dn.media_id=" c ".media_id AND dn.gone)"
 /* SQL: the drive with id m failed the drive test: it holds less than it
  * says, so its copies are read last (critique 0.23.0, U113). */
-#define BD_SQL_TEST_FAILED(m) "EXISTS(SELECT 1 FROM media_test tf WHERE tf.media_id=" m " AND tf.result='failed')"
+#define BD_SQL_TEST_FAILED(m) \
+    "COALESCE((SELECT tf.result='failed' FROM drive_tests tf WHERE tf.media_id=" m " AND tf.result IN ('passed','failed')" \
+    " ORDER BY tf.id DESC LIMIT 1),0)"
+/* SQL: test data waits on it to be read back. */
+#define BD_SQL_TEST_WAITS(m) \
+    "EXISTS(SELECT 1 FROM drive_tests tw WHERE tw.media_id=" m " AND tw.result IS NULL AND tw.written>0)"
 /* SQL: version vid can be restored from: it has a good copy on a drive not
  * marked lost or broken, or on one plugged in now. */
 #define BD_SQL_RESTORABLE_OWN(vid)                                                                     \

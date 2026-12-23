@@ -1,0 +1,72 @@
+
+======== own disk
+$ brodalf-cli new C:/lab-own.brodalf C:\lab-src
+will back up C:\lab-src
+created C:/lab-own.brodalf (database 1ff1ef57-f890-4fd8-ad52-3e835a4d122d)
+scan it next:  brodalf-cli scan C:/lab-own.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:/lab-own.brodalf
+  scanning C:\lab-src
+scanned 8 files in 2 folders: 8 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:/lab-own.brodalf Q:\ Subst
+brodalf: warning: drive "Subst" is on the same disk as your files (lab-src), so one disk failure would lose both: its copies do not count as a backup. Use a drive on another disk.
+set up Q:\ as "Subst"
+[exit 0]
+
+ok   subst folder on the files' disk 
+$ brodalf-cli backup C:/lab-own.brodalf Subst
+brodalf: warning: drive "Subst" is on the same disk as your files (lab-src), so one disk failure would lose both: its copies do not count as a backup. Use a drive on another disk.
+backup: 8 copied (3.1 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [....................]   0%  0 of 8 files, 0 bytes of 3.1 KB
+backup 2: [....................]   0%  0 of 8 files, 0 bytes of 3.1 KB
+[exit 0]
+
+   Subst {'connected': True, 'uncounted': 1, 'uncounted_why': 'same_disk_as_files', 'same_disk_as': '', 'maybe_same_disk_as': '', 'maybe_wiped': False, 'copies': 8}
+ok   ... does not count 
+$ brodalf-cli drive C:/lab-own.brodalf C:\lab-mnt Mounted
+set up C:\lab-mnt as "Mounted"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/lab-own.brodalf C:\lab-mnt write
+[exit 0]
+
+ok   disk mounted in a folder: another disk 
+$ brodalf-cli backup C:/lab-own.brodalf Mounted
+backup: 8 copied (3.1 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  8 of 8 files, 3.1 KB of 3.1 KB, on "Mounted"; 8 written, not read back yet
+backup 2: [....................]   0%  0 of 8 files, 0 bytes of 3.1 KB
+  # read back from the drive, + written but not read back yet: verify C:/lab-own.brodalf "Mounted" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+   Mounted {'connected': True, 'uncounted': 0, 'uncounted_why': '', 'same_disk_as': '', 'maybe_same_disk_as': '', 'maybe_wiped': False, 'copies': 8}
+   Subst {'connected': True, 'uncounted': 1, 'uncounted_why': 'same_disk_as_files', 'same_disk_as': '', 'maybe_same_disk_as': '', 'maybe_wiped': False, 'copies': 8}
+ok   ... counts 
+$ brodalf-cli new C:/lab-img.brodalf C:\lab-src
+will back up C:\lab-src
+created C:/lab-img.brodalf (database 38656d90-998e-4e35-a92f-362d589623f6)
+scan it next:  brodalf-cli scan C:/lab-img.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:/lab-img.brodalf
+  scanning C:\lab-src
+scanned 8 files in 2 folders: 8 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:/lab-img.brodalf Z:\ Image
+brodalf: warning: drive "Image" is on the same disk as your files (lab-src), so one disk failure would lose both: its copies do not count as a backup. Use a drive on another disk.
+set up Z:\ as "Image"
+[exit 0]
+
+ok   a virtual disk file on the files' disk 
+
+======== test program
+4362 checks, 0 failed
+ 
+ok   test_disks 
+
+ALL OK

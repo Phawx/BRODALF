@@ -598,7 +598,7 @@ static bd_status take_lock(bd_catalog *cat, int may_read_only)
                        "%s is in use by BRODALF on another computer. If BRODALF is not running there, delete %s and try again.",
                        cat->path, cat->lock_path);
 #endif
-    if (rc != 0 && may_read_only && (e == EROFS || e == EACCES || e == EPERM)) {
+    if (rc != 0 && may_read_only && (e == EROFS || e == EACCES || e == EPERM || e == ENOSPC)) {
         cat->read_only = e;
         cat->lock = NULL;
         return BD_OK;

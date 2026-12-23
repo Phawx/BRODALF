@@ -5112,6 +5112,7 @@ $ preview Blue --json
  "files_new": 0,
  "files_changed": 52,
  "files_again": 0,
+ "files_to_encrypt": 0,
  "free_bytes": <size>,
  "leftover_bytes": 0,
  "free_is_current": true,
@@ -5169,6 +5170,7 @@ $ preview Red --json
  "files_new": 0,
  "files_changed": 52,
  "files_again": 0,
+ "files_to_encrypt": 0,
  "free_bytes": <size>,
  "leftover_bytes": 0,
  "free_is_current": true,
@@ -8005,7 +8007,8 @@ $ search 2020 --json
    "Blue",
    "Red"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  }
 ]
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
@@ -8028,7 +8031,8 @@ $ search *.txt --json
    "Blue",
    "Red"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  }
 ]
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
@@ -8070,6 +8074,7 @@ $ versions Docs letter.txt --json
   "failed_drive_test": false,
   "same_disk_as_files": false,
   "drive_not_counted": false,
+  "extra_place": false,
   "kept_in": ""
  },
  {
@@ -8090,6 +8095,7 @@ $ versions Docs letter.txt --json
   "failed_drive_test": false,
   "same_disk_as_files": false,
   "drive_not_counted": false,
+  "extra_place": false,
   "kept_in": ""
  }
 ]
@@ -8219,6 +8225,7 @@ $ tree --json
   "files": 6,
   "files_available": 6,
   "files_older_only": 0,
+  "files_backed_up": 6,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -8229,6 +8236,7 @@ $ tree --json
     "files": 4,
     "files_available": 4,
     "files_older_only": 0,
+    "files_backed_up": 4,
     "children": [
      {
       "name": "old",
@@ -8237,12 +8245,14 @@ $ tree --json
       "files": 2,
       "files_available": 2,
       "files_older_only": 0,
+      "files_backed_up": 2,
       "children": [
        {
         "name": "2019.md",
         "folder": false,
         "state": "available",
         "bytes": 108,
+        "connected": true,
         "version": 1,
         "versions": 1
        },
@@ -8251,6 +8261,7 @@ $ tree --json
         "folder": false,
         "state": "available",
         "bytes": 98,
+        "connected": true,
         "version": 1,
         "versions": 1
        }
@@ -8261,6 +8272,7 @@ $ tree --json
       "folder": false,
       "state": "available",
       "bytes": 150,
+      "connected": true,
       "version": 1,
       "versions": 1
      },
@@ -8269,6 +8281,7 @@ $ tree --json
       "folder": false,
       "state": "available",
       "bytes": 63,
+      "connected": true,
       "version": 1,
       "versions": 1
      }
@@ -8279,6 +8292,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 300,
+    "connected": true,
     "version": 1,
     "versions": 1
    },
@@ -8287,6 +8301,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 180,
+    "connected": true,
     "version": 1,
     "versions": 1
    }
@@ -8298,6 +8313,7 @@ $ tree --json
   "files": 52,
   "files_available": 52,
   "files_older_only": 52,
+  "files_backed_up": 0,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -8308,12 +8324,14 @@ $ tree --json
     "files": 10,
     "files_available": 10,
     "files_older_only": 10,
+    "files_backed_up": 0,
     "children": [
      {
       "name": "p000.jpg",
       "folder": false,
       "state": "deleted from source",
       "bytes": 400,
+      "connected": true,
       "version": 1,
       "versions": 1
      },
@@ -8322,62 +8340,77 @@ $ tree --json
       "folder": false,
       "state": "older version available",
       "bytes": 480,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p010.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p015.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p020.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p025.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p030.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p035.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p040.jpg",
       "folder": false,
       "state": "deleted from source",
       "bytes": 440,
+      "connected": true,
       "version": 1,
       "versions": 1
      },
@@ -8386,24 +8419,30 @@ $ tree --json
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p050.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p055.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      }
     ]
    },
@@ -8414,36 +8453,44 @@ $ tree --json
     "files": 10,
     "files_available": 10,
     "files_older_only": 10,
+    "files_backed_up": 0,
     "children": [
      {
       "name": "p001.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 480,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p006.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 480,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p011.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p016.jpg",
       "folder": false,
       "state": "deleted from source",
       "bytes": 440,
+      "connected": true,
       "version": 1,
       "versions": 1
      },
@@ -8452,62 +8499,77 @@ $ tree --json
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p026.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p031.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p036.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p041.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p046.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p051.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p056.jpg",
       "folder": false,
       "state": "deleted from source",
       "bytes": 440,
+      "connected": true,
       "version": 1,
       "versions": 1
      }
@@ -8520,60 +8582,74 @@ $ tree --json
     "files": 11,
     "files_available": 11,
     "files_older_only": 11,
+    "files_backed_up": 0,
     "children": [
      {
       "name": "p002.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 480,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p007.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 480,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p012.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p017.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p022.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p027.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p032.jpg",
       "folder": false,
       "state": "deleted from source",
       "bytes": 440,
+      "connected": true,
       "version": 1,
       "versions": 1
      },
@@ -8582,40 +8658,50 @@ $ tree --json
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p042.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p047.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p052.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p057.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      }
     ]
    },
@@ -8626,20 +8712,24 @@ $ tree --json
     "files": 10,
     "files_available": 10,
     "files_older_only": 10,
+    "files_backed_up": 0,
     "children": [
      {
       "name": "p003.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 480,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p008.jpg",
       "folder": false,
       "state": "deleted from source",
       "bytes": 400,
+      "connected": true,
       "version": 1,
       "versions": 1
      },
@@ -8648,62 +8738,77 @@ $ tree --json
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p018.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p023.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p028.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p033.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p038.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p043.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p048.jpg",
       "folder": false,
       "state": "deleted from source",
       "bytes": 440,
+      "connected": true,
       "version": 1,
       "versions": 1
      },
@@ -8712,16 +8817,20 @@ $ tree --json
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p058.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      }
     ]
    },
@@ -8732,44 +8841,54 @@ $ tree --json
     "files": 11,
     "files_available": 11,
     "files_older_only": 11,
+    "files_backed_up": 0,
     "children": [
      {
       "name": "p004.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 480,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p009.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 480,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p014.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p019.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p024.jpg",
       "folder": false,
       "state": "deleted from source",
       "bytes": 440,
+      "connected": true,
       "version": 1,
       "versions": 1
      },
@@ -8778,56 +8897,70 @@ $ tree --json
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p034.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p039.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p044.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p049.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p054.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "p059.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 520,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      }
     ]
    }
@@ -8860,7 +8993,8 @@ $ restore-plan --json
    "files": 58,
    "bytes": 23459,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
  "files": 58,
@@ -8891,7 +9025,8 @@ $ restore-plan --root Docs --json
    "files": 6,
    "bytes": 899,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
  "files": 6,
@@ -8922,7 +9057,8 @@ $ restore-plan --deleted --json
    "files": 8,
    "bytes": 3440,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
  "files": 8,
@@ -8956,7 +9092,8 @@ $ restore-plan --before 2100-01-01 --json
    "files": 58,
    "bytes": 23459,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
  "files": 58,
@@ -9141,7 +9278,8 @@ $ restore-plan --changed --json
    "files": 60,
    "bytes": 26000,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
  "files": 60,

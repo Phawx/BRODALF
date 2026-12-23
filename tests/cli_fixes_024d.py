@@ -136,12 +136,12 @@ if want("U210") and FAIL:
     size = os.path.getsize(newest_copy(red))
     dest = os.path.join(base, "small")
     lost = ["may all be damaged", "may be damaged", "does not open", "trying an older copy", "lock file"]
-    # Room for the copy, not for its lock file, at several sizes: the
-    # destination is named, the copies are not blamed, nothing is left.
-    for room in (size, size + 2):
+    # Not even room for the copy: the destination is named, the copies are
+    # not blamed, nothing is left.
+    for room in (size // 2, size - 1):
         os.makedirs(dest, exist_ok=True)
         before = reports()
-        expect(1, "U210: %d bytes, room for the copy only" % room, "recover", red, os.path.join(dest, "rec.brodalf"),
+        expect(1, "U210: %d bytes, too few for the copy" % room, "recover", red, os.path.join(dest, "rec.brodalf"),
                env=fail_env(FULL_DIR=dest, FULL_BYTES=room),
                err=["cannot write the recovered database at", "the disk is full", "are not damaged"], no_any=lost)
         no_report("U210: %d bytes" % room, before)

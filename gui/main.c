@@ -9342,8 +9342,8 @@ typedef struct {
     /* What the file list shows (Explorer's columns, and where the copies are). */
     wchar_t *name;
     int64_t mtime_ns;                 /* when it was last changed (files: the newest version) */
-    int64_t files_backed_up;          /* folders: files in it with a copy of their newest version; a file: 1 if it has one */
-    int64_t files_counted;            /* of those, with a copy that counts */
+    int64_t files_backed_up;          /* files in it (a file: itself) whose contents now are on a drive that counts */
+    int64_t files_not_counted;        /* ... on drives, but on none that counts */
     int64_t subfolders;               /* folders: the folders directly in it */
     wchar_t *copies_on, *copies_plugged, *older_on; /* drives and extra places, ", " between: see bd_node_info */
     int away;  /* not on this PC: its backup root is not there now, or it was deleted from its folder */
@@ -9419,6 +9419,56 @@ static const wchar_t *unread_note(int why)
     return NULL;
 }
 
+/* All the window says of a state (bd_node_state): file and folder are the
+ * details' State, tip goes after the name in its tooltip, chip in the Status
+ * column and in the search results, whose first two have words of their own
+ * (found). Only a state whose contents a drive that counts holds may say
+ * "backed up": available and offline (tests/r2_g3_says.py). */
+typedef struct { const wchar_t *file, *folder, *tip, *chip, *found; int tone, rank; /* the worse, the earlier it sorts */ } state_says;
+
+static const state_says *says_of(bd_node_state s)
+{
+    static const state_says SAYS[BD_STATE_COUNT] = {
+        [BD_STATE_AVAILABLE] = {N_(L"Backed up: a good copy is on a drive that is plugged in."),
+                                N_(L"Backed up: a good copy is on a drive that is plugged in."), NULL, NULL, N_(L"On a plugged-in drive"),
+                                TONE_NEUTRAL, 7},
+        [BD_STATE_OFFLINE] = {N_(L"Backed up, but the drive is not plugged in."), N_(L"Backed up, but the drive is not plugged in."),
+                              N_(L"drive not plugged in"), N_(L"Drive not plugged in"), N_(L"Drive not plugged in"), TONE_NEUTRAL, 5},
+        [BD_STATE_AVAILABLE_OLDER] = {N_(L"Changed since the last backup. Only an older version is on a plugged-in drive."),
+                                      N_(L"Changed since its last backup: older versions of its files are on a plugged-in drive."),
+                                      N_(L"changed since backup"), N_(L"Changed since backup"), N_(L"Changed since backup"), TONE_WARN, 3},
+        [BD_STATE_CHANGED] = {N_(L"Changed since the last backup: no drive has it as it is now. Only an older version has a copy."),
+                              N_(L"Changed since its last backup: no drive has its files as they are now. Only older versions have copies."),
+                              N_(L"changed since backup"), N_(L"Changed since backup"), N_(L"Changed since backup"), TONE_WARN, 3},
+        [BD_STATE_NOT_COUNTED] = {N_(L"Not safe yet: its copies are only on drives that do not count. Back it up to another drive."),
+                                  N_(L"Not safe yet: its files' copies are only on drives that do not count. Back it up to another drive."),
+                                  N_(L"only on a drive that does not count"), N_(L"Copy does not count"), N_(L"Copy does not count"), TONE_WARN, 2},
+        [BD_STATE_SAME] = {N_(L"Not backed up under this name yet. Another file with the same contents has a copy, and a restore takes it from there."),
+                           NULL, N_(L"not backed up"), N_(L"Not backed up"), N_(L"Not backed up"), TONE_WARN, 2},
+        [BD_STATE_NO_COPY] = {N_(L"Not backed up yet."), N_(L"Not backed up yet."), N_(L"not backed up"), N_(L"Not backed up"), N_(L"Not backed up"),
+                              TONE_WARN, 2},
+        [BD_STATE_BAD] = {N_(L"The copy on the plugged-in drive is missing or damaged. Back up again to fix it."), NULL, N_(L"copy damaged"),
+                          N_(L"Copy damaged"), N_(L"Copy damaged"), TONE_BAD, 0},
+        [BD_STATE_DELETED] = {N_(L"Deleted from your folder. BRODALF still tracks its copies."),
+                              N_(L"Deleted from your folder. BRODALF still tracks its copies."), N_(L"deleted"), N_(L"Deleted"), N_(L"Deleted"),
+                              TONE_NEUTRAL, 6},
+        [BD_STATE_PARTIAL] = {NULL, N_(L"Some files inside have a good copy on a drive that is plugged in."), NULL, NULL,
+                              N_(L"Some on a plugged-in drive"), TONE_NEUTRAL, 4},
+        [BD_STATE_PLACE_ONLY] = {N_(L"Only in an extra place: no drive has a copy of it, and copies in an extra place do not count."),
+                                 N_(L"Only in an extra place: no drive has a copy of its files, and copies in an extra place do not count."),
+                                 N_(L"only in an extra place, on no drive"), N_(L"Only in an extra place"), N_(L"Only in an extra place"), TONE_WARN, 3},
+    };
+    static const state_says none = {0};
+    return (unsigned)s < BD_STATE_COUNT ? &SAYS[s] : &none;
+}
+
+static const wchar_t *state_chip(bd_node_state s, int *tone)
+{
+    const state_says *w = says_of(s);
+    *tone = w->tone;
+    return w->chip ? T(w->chip) : NULL;
+}
+
 /* The words that say a name's state in its tooltip, as its chip, colour
  * and font do in the tree, for screen readers; NULL for a good copy on a
  * plugged-in drive, and for a folder whose count says it. */
@@ -9427,30 +9477,25 @@ static const wchar_t *state_suffix(const bd_node_info *n, const char *label)
     if (!n->is_dir && n->online_only == 2) return T(L"changed in the cloud, newest version not backed up");
     if (!n->is_dir && n->online_only == 1) return T(L"online-only, not on this PC");
     if (n->state != BD_STATE_DELETED && unread_note(n->unread)) return unread_note(n->unread);
-    switch (n->state) {
-    case BD_STATE_AVAILABLE_OLDER:
-        /* The newest version is backed up too, on a drive not plugged in. */
-        if (!n->is_dir && n->copies_on && *n->copies_on) return T(L"drive not plugged in");
-        return T(L"changed since backup");
-    case BD_STATE_BAD: return T(L"copy damaged");
-    case BD_STATE_DELETED: return n->left_out ? T(L"left out by a skip rule, still in its folder") : T(L"deleted");
-    case BD_STATE_NO_COPY: return n->is_dir ? NULL : T(L"not backed up");
-    case BD_STATE_OFFLINE: return n->is_dir || label ? NULL : T(L"drive not plugged in"); /* else "on <drive>" says it */
-    case BD_STATE_PLACE_ONLY: return T(L"only in an extra place, on no drive");
-    default: return NULL;
-    }
+    if (n->left_out) return T(L"left out by a skip rule, still in its folder");
+    if (n->is_dir && (n->state == BD_STATE_NO_COPY || n->state == BD_STATE_OFFLINE)) return NULL;
+    if (n->state == BD_STATE_OFFLINE && label) return NULL; /* "on <drive>" says it */
+    const wchar_t *tip = says_of(n->state)->tip;
+    return tip ? T(tip) : NULL;
 }
 
 /* "N of M on a plugged-in drive", saying how many of the N are there only
  * as an older version: changed since their backup, so not backed up as
  * they are now (critique 0.25.0, W8; the details said it, the count did
- * not). */
-static const wchar_t *on_drive_words(int64_t available, int64_t total, int64_t older, wchar_t *out, size_t cap)
+ * not); or, when that is not all, how many of the M are not backed up. */
+static const wchar_t *on_drive_words(int64_t available, int64_t total, int64_t older, int64_t backed_up, wchar_t *out, size_t cap)
 {
     wchar_t c1[COUNT_CAP], c2[COUNT_CAP], c3[COUNT_CAP];
     count_str(available, c1);
     count_str(total, c2);
-    if (older > 0)
+    if (total - backed_up > older)
+        swprintf(out, cap, T(L"%ls of %ls on a plugged-in drive, %ls not backed up"), c1, c2, count_str(total - backed_up, c3));
+    else if (older > 0)
         swprintf(out, cap, TN(older, L"%ls of %ls on a plugged-in drive (%ls of them only as an older version)",
                               L"%ls of %ls on a plugged-in drive (%ls of them only as older versions)"),
                  c1, c2, count_str(older, c3));
@@ -9464,9 +9509,9 @@ static void item_text(const bd_node_info *n, const char *name, const char *label
     wchar_t *wn = widen(name), *wl = widen(label);
     if (n->is_dir && n->state == BD_STATE_OFFLINE && label) {
         swprintf(out, cap, T(L"%ls   (0 of %lld on a plugged-in drive, copies on %ls)"), wn, (long long)n->files_total, wl);
-    } else if (n->is_dir && n->files_older_only > 0) {
+    } else if (n->is_dir && n->files_backed_up < n->files_total) {
         wchar_t on[300];
-        swprintf(out, cap, L"%ls   (%ls)", wn, on_drive_words(n->files_available, n->files_total, n->files_older_only, on, 300));
+        swprintf(out, cap, L"%ls   (%ls)", wn, on_drive_words(n->files_available, n->files_total, n->files_older_only, n->files_backed_up, on, 300));
     } else if (n->is_dir) {
         swprintf(out, cap, T(L"%ls   (%lld of %lld on a plugged-in drive)"), wn, (long long)n->files_available, (long long)n->files_total);
     } else if (n->state == BD_STATE_OFFLINE && label) {
@@ -9740,7 +9785,7 @@ static node_ref *ref_of_child(const node_ref *parent, const child *c)
     r->files_available = c->info.files_available;
     r->files_older_only = c->info.files_older_only;
     r->files_backed_up = c->info.files_backed_up;
-    r->files_counted = c->info.files_counted;
+    r->files_not_counted = c->info.files_not_counted;
     r->subfolders = c->info.subfolders;
     r->copies_on = widen(c->on);
     r->copies_plugged = widen(c->plugged);
@@ -9951,7 +9996,7 @@ static void rebuild_tree(void)
             r->files_available = l.items[i].files_available;
             r->files_older_only = l.items[i].files_older_only;
             r->files_backed_up = l.items[i].files_backed_up;
-            r->files_counted = l.items[i].files_counted;
+            r->files_not_counted = l.items[i].files_not_counted;
             r->path = widen(l.paths[i]);
             r->copies_on = widen(l.items[i].copies_on);
             r->copies_plugged = widen(l.items[i].copies_on_plugged);
@@ -9970,6 +10015,7 @@ static void rebuild_tree(void)
         as_folder.files_total = l.items[i].files_total;
         as_folder.files_available = l.items[i].files_available;
         as_folder.files_older_only = l.items[i].files_older_only;
+        as_folder.files_backed_up = l.items[i].files_backed_up;
         wchar_t counts[512], text[1600];
         item_text(&as_folder, l.names[i], NULL, counts, 512);
         wchar_t *wp = widen(l.paths[i]);
@@ -10154,17 +10200,8 @@ static void files_insert(int idx)
 /* The worse its state, the earlier it sorts. */
 static int status_rank(const node_ref *r)
 {
-    if (r->state == BD_STATE_BAD) return 0;
-    if (r->damaged && r->state != BD_STATE_DELETED) return 1;
-    switch (r->state) {
-    case BD_STATE_NO_COPY: return 2;
-    case BD_STATE_AVAILABLE_OLDER: return 3;
-    case BD_STATE_PARTIAL: return 4;
-    case BD_STATE_PLACE_ONLY: return 3;
-    case BD_STATE_OFFLINE: return 5;
-    case BD_STATE_DELETED: return 6;
-    default: return 7;
-    }
+    if (r->damaged && r->state != BD_STATE_DELETED && r->state != BD_STATE_BAD) return 1;
+    return says_of(r->state)->rank;
 }
 
 #ifndef SORT_DIGITSASNUMBERS
@@ -10525,6 +10562,7 @@ static void copy_state_words(const bd_copy_info *c, int plug, wchar_t *out, size
     else if (c->test_failed || c->uncounted == 4) w = T(L"Drive failed the drive test: does not count");
     else if (c->uncounted == 3) w = T(L"Does not count until every copy on the drive is checked");
     else if (c->uncounted == 2) w = T(L"Drive reports it is failing: does not count");
+    else if (c->extra_place) w = T(L"In an extra place: does not count");
     else if (c->same_disk) w = T(L"On the same disk as your files: does not count");
     else if (!plug) w = c->read_back ? T(L"Good copy") : T(L"Good copy, not checked yet");
     else if (!c->read_back) w = c->connected ? T(L"Good, plugged in; not checked yet") : T(L"Good, drive not plugged in; not checked yet");
@@ -10589,22 +10627,6 @@ static int add_copy_row(void *ctx, const bd_copy_info *c)
     free(path);
     (*row)++;
     return 0;
-}
-
-static const wchar_t *state_words(bd_node_state s)
-{
-    switch (s) {
-    case BD_STATE_AVAILABLE: return T(L"Backed up: a good copy is on a drive that is plugged in.");
-    case BD_STATE_AVAILABLE_OLDER: return T(L"Changed since the last backup. Only an older version is on a plugged-in drive.");
-    case BD_STATE_OFFLINE: return T(L"Backed up, but the drive is not plugged in.");
-    case BD_STATE_NO_COPY: return T(L"Not backed up yet.");
-    case BD_STATE_BAD: return T(L"The copy on the plugged-in drive is missing or damaged. Back up again to fix it.");
-    case BD_STATE_DELETED: return T(L"Deleted from your folder. BRODALF still tracks its copies.");
-    case BD_STATE_PARTIAL: return T(L"Some files inside have a good copy on a drive that is plugged in.");
-    case BD_STATE_PLACE_ONLY:
-        return T(L"Only in an extra place: no drive has a copy of it, and copies in an extra place do not count.");
-    }
-    return L"";
 }
 
 /* A copy of what bd_list_media reports, kept past the callback. */
@@ -12155,30 +12177,30 @@ static void show_detail(void)
                            L"changes.")
                        : T(L"No longer backed up: its backup root was stopped. The copies on your drives still restore, but "
                            L"changes made since are not backed up."));
-    if (!r->is_dir && r->state == BD_STATE_AVAILABLE_OLDER && r->copies_on && *r->copies_on)
-        kv_row(g_detail, KV_FACT, T(L"State"), L"%ls", T(L"Backed up, but the drive is not plugged in. An older version is on a plugged-in drive."));
-    else if (r->is_dir && r->state == BD_STATE_AVAILABLE_OLDER)
-        /* Every file in it changed since its backup (critique 0.23.0, U116). */
+    const wchar_t *says = r->is_dir ? says_of(r->state)->folder : says_of(r->state)->file;
+    if (r->is_dir && r->state == BD_STATE_OFFLINE && r->files_backed_up < r->files_total)
         kv_row(g_detail, KV_FACT, T(L"State"), L"%ls",
-               T(L"Changed since its last backup: older versions of its files are on a plugged-in drive."));
-    else if (r->is_dir && r->state == BD_STATE_PLACE_ONLY)
-        kv_row(g_detail, KV_FACT, T(L"State"), L"%ls",
-               T(L"Only in an extra place: no drive has a copy of its files, and copies in an extra place do not count."));
+               T(L"Some files inside are backed up, on drives that are not plugged in. The others are not backed up as they are now."));
     else if (r->is_dir && r->files_total == 0 && r->state == BD_STATE_AVAILABLE && unseen > 0)
         kv_row(g_detail, KV_FACT, T(L"State"), L"%ls", T(L"Not known: the last scan could not look into it."));
     else if (r->is_dir && r->files_total == 0 && r->state == BD_STATE_AVAILABLE)
         /* No file in it (yet: a first scan may still be listing it), so
          * nothing in it is "backed up" (critique 0.21.0, 21). */
         kv_row(g_detail, KV_FACT, T(L"State"), L"%ls", T(L"No files in it yet, so nothing to back up."));
-    else if (r->files_backed_up > 0 && !r->files_counted && r->state != BD_STATE_DELETED)
-        /* As the headline has it, which counts only copies that count. */
-        kv_row(g_detail, KV_FACT, T(L"State"), L"%ls",
-               T(L"Not safely backed up: the only copies are on drives whose copies do not count now. Local backups says why."));
     else
         kv_row(g_detail, KV_FACT, T(L"State"), L"%ls",
                r->left_out ? T(L"Left out by a skip rule: still in your folder, but no longer backed up. BRODALF still tracks its "
                                L"copies.")
-                           : state_words(r->state));
+                           : says ? T(says) : L"");
+    if (r->state == BD_STATE_SAME) {
+        char path[2048], on[600];
+        if (bd_same_contents(g_cat, r->node_id, path, sizeof(path), on, sizeof(on))) {
+            wchar_t *wpath = widen(path), *won = widen(on);
+            kv_row(g_detail, KV_FACT, T(L"The same contents"), T(L"%ls, on %ls"), wpath ? wpath : L"", won ? won : L"");
+            free(wpath);
+            free(won);
+        }
+    }
     if (unseen > 0)
         kv_row(g_detail, KV_FACT, T(L"Not looked into"),
                TN(unseen, L"%lld folder: the last scan could not look into it, so what is new or changed there is not known, and not backed up. "
@@ -12205,19 +12227,15 @@ static void show_detail(void)
                    TN(r->files_older_only, L"%ls file changed since its backup: only an older version of it is on a plugged-in drive",
                       L"%ls files changed since their backup: only older versions of them are on a plugged-in drive"),
                    count_str(r->files_older_only, c1));
-        int64_t not_counted = r->files_backed_up - r->files_counted;
         kv_row(g_detail, KV_FACT, T(L"Backed up"),
-               not_counted > 0 ? TN(r->files_total, L"%ls of %ls file has a copy of its newest version that counts",
-                                    L"%ls of %ls files have a copy of their newest version that counts")
-                               : TN(r->files_total, L"%ls of %ls file has a copy of its newest version",
-                                    L"%ls of %ls files have a copy of their newest version"),
-               count_str(r->files_counted, c1), count_str(r->files_total, c2));
-        if (not_counted > 0 && r->files_counted > 0) /* with none that count, the State above says it */
+               TN(r->files_total, L"%ls of %ls file, as it is now, on a drive that counts", L"%ls of %ls files, as they are now, on a drive that counts"),
+               count_str(r->files_backed_up, c1), count_str(r->files_total, c2));
+        if (r->files_not_counted > 0 && r->files_backed_up > 0) /* with none that count, the State above says it */
             kv_row(g_detail, KV_FACT, T(L"Not counted"),
-                   TN(not_counted,
+                   TN(r->files_not_counted,
                       L"%ls more file has one only on a drive whose copies do not count now. Local backups says why.",
                       L"%ls more files have one only on a drive whose copies do not count now. Local backups says why."),
-                   count_str(not_counted, c1));
+                   count_str(r->files_not_counted, c1));
     }
     if (r->root && g_db_root_id && r->source_id == g_db_root_id)
         kv_row(g_detail, KV_FACT, T(L"Database"), L"%ls",
@@ -17192,8 +17210,13 @@ static int plan_text_cb(void *ctx, const bd_restore_step *st)
     wchar_t name[600], size[64];
     drive_name(st->label, st->location, name, 600);
     format_bytes(st->bytes, size, 64);
-    wadd(&p->t, TN(st->files, L"    %d. %ls: %lld file (%ls)%ls\n", L"    %d. %ls: %lld files (%ls)%ls\n"), ++p->n, name,
-         (long long)st->files, size, st->connected ? T(L", plugged in") : L"");
+    /* Why it is read after the others (bd_restore_step.rank). */
+    const wchar_t *doubt = !st->rank ? L"" : st->rank == 1 ? T(L", its copies do not count")
+                           : st->test_failed ? T(L", failed the drive test: only for what no other drive has")
+                           : st->uncounted == 2 ? T(L", its disk is failing: only for what no other drive has")
+                                                : T(L", marked broken: only for what no other drive has");
+    wadd(&p->t, TN(st->files, L"    %d. %ls: %lld file (%ls)%ls%ls\n", L"    %d. %ls: %lld files (%ls)%ls%ls\n"), ++p->n, name,
+         (long long)st->files, size, st->connected ? T(L", plugged in") : L"", doubt);
     if (st->connected) p->now_files += st->files;
     if (!st->connected) p->any_offline = 1;
     else if (st->files > 0 && media_encryption(st->media_id).encrypted) p->enc_files += st->files;
@@ -25347,21 +25370,6 @@ static void clear_hits(void)
     g_hit_n = 0;
 }
 
-static const wchar_t *short_state(bd_node_state s)
-{
-    switch (s) {
-    case BD_STATE_AVAILABLE: return T(L"On a plugged-in drive");
-    case BD_STATE_AVAILABLE_OLDER: return T(L"Changed since backup");
-    case BD_STATE_OFFLINE: return T(L"Drive not plugged in");
-    case BD_STATE_NO_COPY: return T(L"Not backed up");
-    case BD_STATE_BAD: return T(L"Copy damaged");
-    case BD_STATE_DELETED: return T(L"Deleted");
-    case BD_STATE_PARTIAL: return T(L"Some on a plugged-in drive");
-    case BD_STATE_PLACE_ONLY: return T(L"Only in an extra place");
-    }
-    return L"";
-}
-
 /* The results' columns. */
 enum { HC_NAME, HC_FOLDER, HC_STATE, HC_DATE, HC_SIZE, HC_WHERE, HC_COUNT };
 
@@ -25408,8 +25416,10 @@ static int search_cb(void *ctx, const bd_search_info *r)
     /* The drive plugged in that holds the older version, apart from where
      * the version Restore gives is (U73). */
     wchar_t *older = r->older_where && r->older_where[0] ? widen(r->older_where) : NULL, both[1400];
-    if (older) swprintf(both, 1400, T(L"%ls (an older version: %ls)"), where && *where ? where : T(L"(no copies)"), older);
-    const wchar_t *cells[HC_COUNT] = {shown, folder, r->left_out ? T(L"Left out by a skip rule") : short_state(r->state), when, size,
+    if (older && where && *where) swprintf(both, 1400, T(L"%ls (an older version: %ls)"), where, older);
+    else if (older) swprintf(both, 1400, T(L"only an older version: %ls"), older);
+    const wchar_t *state = says_of(r->state)->found;
+    const wchar_t *cells[HC_COUNT] = {shown, folder, r->left_out ? T(L"Left out by a skip rule") : state ? T(state) : L"", when, size,
                                       older ? both : where && *where ? where : T(L"(no copies)")};
     lv_row(g_results, cells, HC_COUNT);
     free(name);
@@ -27169,6 +27179,10 @@ static void fill_next(void)
                 wadd(&t, TN(pv.files_again, L" %lld of them had its copy here found missing or damaged: it is written again at its place, and a damaged file is moved aside first.",
                             L" %lld of them had their copies here found missing or damaged: they are written again at their places, and damaged files are moved aside first."),
                      (long long)pv.files_again);
+            if (pv.files_to_encrypt && !o->held && !pv.nothing_fits && !adds_nothing)
+                wadd(&t, TN(pv.files_to_encrypt, L" %lld of them is now to be encrypted: an encrypted copy goes beside the one that is not, which stays.",
+                            L" %lld of them are now to be encrypted: encrypted copies go beside those that are not, which stay."),
+                     (long long)pv.files_to_encrypt);
             if (pv.free_bytes >= 0) {
                 format_bytes(pv.free_bytes, b, 64);
                 wadd(&t, T(L"\r\nFree on it: %ls%ls."), b, pv.free_is_current ? T(L" (read just now)") : T(L" (when it was last plugged in)"));
@@ -34029,7 +34043,7 @@ static const wchar_t *tree_chip(const node_ref *r, wchar_t *buf, size_t cap, int
     if (r->root && r->inactive) return T(L"No longer backed up");
     if (!r->root && root_stopped(r->source_id) && r->state != BD_STATE_DELETED) return T(L"No longer backed up");
     if (!r->is_dir) {
-        if (r->state == BD_STATE_BAD) { *tone = TONE_BAD; return T(L"Copy damaged"); }
+        if (r->state == BD_STATE_BAD) return state_chip(r->state, tone);
         if (r->online_only == 2 && r->state != BD_STATE_DELETED) { *tone = TONE_WARN; return T(L"Changed in the cloud"); }
         if (r->online_only == 1 && r->state != BD_STATE_DELETED) { *tone = TONE_WARN; return T(L"Online-only"); }
         if (r->unread && r->state != BD_STATE_DELETED) {
@@ -34038,38 +34052,31 @@ static const wchar_t *tree_chip(const node_ref *r, wchar_t *buf, size_t cap, int
                  : r->unread == BD_UNREAD_NOT_YET ? T(L"Not read yet") : T(L"Could not be read");
         }
         if (r->damaged && r->state != BD_STATE_DELETED) { *tone = TONE_WARN; return T(L"May be damaged"); }
-        switch (r->state) {
-        case BD_STATE_AVAILABLE_OLDER:
-            /* Backed up, on a drive not plugged in; an older version is on one that is. */
-            if (r->copies_on && *r->copies_on) return T(L"Drive not plugged in");
-            *tone = TONE_WARN;
-            return T(L"Changed since backup");
-        case BD_STATE_NO_COPY: *tone = TONE_WARN; return T(L"Not backed up");
-        case BD_STATE_PLACE_ONLY: *tone = TONE_WARN; return T(L"Only in an extra place");
-        case BD_STATE_DELETED: return r->left_out ? T(L"Left out") : T(L"Deleted");
-        case BD_STATE_OFFLINE:
-            if (!r->drive) return T(L"Drive not plugged in");
+        if (r->state == BD_STATE_DELETED && r->left_out) return T(L"Left out");
+        if (r->state == BD_STATE_OFFLINE && r->drive) {
             swprintf(buf, cap, T(L"On %ls"), r->drive);
             return buf;
-        default: return NULL;
         }
+        return state_chip(r->state, tone);
     }
     if (r->damaged) {
         *tone = TONE_WARN;
         swprintf(buf, cap, TN(r->damaged, L"%d may be damaged", L"%d may be damaged"), r->damaged);
         return buf;
     }
-    if (r->state == BD_STATE_NO_COPY && r->files_total > 0) { *tone = TONE_WARN; return T(L"Not backed up"); }
-    if (r->state == BD_STATE_PLACE_ONLY && r->files_total > 0) { *tone = TONE_WARN; return T(L"Only in an extra place"); }
-    if (r->state == BD_STATE_AVAILABLE_OLDER && r->files_total > 0) { *tone = TONE_WARN; return T(L"Changed since backup"); }
+    if (r->state == BD_STATE_DELETED || r->files_total <= 0) return NULL;
+    /* Some not backed up as they are now: amber, as Changed since backup (W8). */
+    int short_of = r->files_backed_up < r->files_total;
     if (r->state == BD_STATE_OFFLINE && r->drive) {
-        swprintf(buf, cap, T(L"On %ls"), r->drive);
+        wchar_t c1[COUNT_CAP], c2[COUNT_CAP];
+        if (short_of) *tone = TONE_WARN;
+        if (short_of) swprintf(buf, cap, T(L"%ls of %ls on %ls"), count_str(r->files_backed_up, c1), count_str(r->files_total, c2), r->drive);
+        else swprintf(buf, cap, T(L"On %ls"), r->drive);
         return buf;
     }
-    if (r->files_total <= 0) return NULL;
-    /* Some only as older versions: amber, as Changed since backup (W8). */
-    if (r->files_older_only > 0) *tone = TONE_WARN;
-    return on_drive_words(r->files_available, r->files_total, r->files_older_only, buf, cap);
+    if (r->state != BD_STATE_AVAILABLE && r->state != BD_STATE_PARTIAL && r->state != BD_STATE_OFFLINE) return state_chip(r->state, tone);
+    if (short_of) *tone = TONE_WARN;
+    return on_drive_words(r->files_available, r->files_total, r->files_older_only, r->files_backed_up, buf, cap);
 }
 
 /* What the Status column of the file list says: as the tree's state, but a
@@ -34212,7 +34219,7 @@ static void files_paint_cells(HDC dc, RECT row, const node_ref *r, const int *cw
                 wchar_t c1[COUNT_CAP], c2[COUNT_CAP], full[300];
                 count_str(r->files_available, c1);
                 count_str(r->files_total, c2);
-                on_drive_words(r->files_available, r->files_total, r->files_older_only, full, COUNT_OF(full));
+                on_drive_words(r->files_available, r->files_total, r->files_older_only, r->files_backed_up, full, COUNT_OF(full));
                 if (!wcscmp(full, chip)) swprintf(buf, COUNT_OF(buf), L"%ls / %ls", c1, c2);
             }
             if (chip) draw_chip_fit(dc, cell.left, cy, ch, chip, tone, cell.right - cell.left);
@@ -34568,7 +34575,7 @@ static INT_PTR CALLBACK legend_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         r[5].state = BD_STATE_BAD; r[5].size = 2400000; r[5].copies_on = r[5].copies_plugged = on;
         r[6].state = BD_STATE_DELETED; r[6].size = 19700; r[6].copies_on = r[6].copies_plugged = on;
         r[7].state = BD_STATE_AVAILABLE; r[7].damaged = 1; r[7].size = 5300000; r[7].copies_on = r[7].copies_plugged = on;
-        r[8].state = BD_STATE_AVAILABLE; r[8].is_dir = 1; r[8].files_total = 10; r[8].files_available = 3; r[8].copies_on = r[8].copies_plugged = on;
+        r[8].state = BD_STATE_AVAILABLE; r[8].is_dir = 1; r[8].files_total = r[8].files_backed_up = 10; r[8].files_available = 3; r[8].copies_on = r[8].copies_plugged = on;
         r[9].state = BD_STATE_AVAILABLE; r[9].starred = 1; r[9].encrypted = 1; r[9].size = 310000; r[9].copies_on = r[9].copies_plugged = on;
         for (int i = 0; i < LEGEND_N; i++) {
             r[i].name = (wchar_t *)rows[i].name;

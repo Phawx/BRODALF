@@ -138,8 +138,7 @@ goal: 2 copies in 2 places
   no copy: Docs/work/old/2019.md (108 bytes)
   no copy: Docs/work/old/2020.md (98 bytes)
   no copy: Docs/work/plan.md (63 bytes)
-back up to these next:
-  no backup drive yet: set one up, on another disk than your files:
+no backup drive yet: set one up, on another disk than your files:
   brodalf-cli drive <W>/my.brodalf <drive folder> <name>
 
 $ at-risk --json
@@ -260,8 +259,7 @@ goal: 2 copies in 2 places
   no copy: Docs/work/old/2019.md (108 bytes)
   no copy: Docs/work/old/2020.md (98 bytes)
   no copy: Docs/work/plan.md (63 bytes)
-back up to these next:
-  no backup drive yet: set one up, on another disk than your files:
+no backup drive yet: set one up, on another disk than your files:
   brodalf-cli drive <W>/my.brodalf <drive folder> <name>
 
 $ at-risk --all --json
@@ -767,7 +765,8 @@ $ search 2020 --json
   "bytes": 98,
   "state": "no copy",
   "drives": [],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": false
  }
 ]
 
@@ -785,7 +784,8 @@ $ search *.txt --json
   "bytes": 180,
   "state": "no copy",
   "drives": [],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": false
  }
 ]
 
@@ -807,7 +807,7 @@ $ versions Docs letter.txt --json
  {
   "version": 1,
   "current": true,
-  "restore_gives": true,
+  "restore_gives": false,
   "bytes": 180,
   "checksum": "d42ed4913e4a6aab5a2005036969d0be78b07feacebc400a6df0a9b412758c1b",
   "modified_ms": 1614600000000,
@@ -847,9 +847,9 @@ $ versions Docs no such file --json
 
 $ tree
 [exit 0]
-Docs  (<W>/Docs)  0 of 6 available
- .   work/  (0 of 4 available)  [no copy]
- .     old/  (0 of 2 available)  [no copy]
+Docs  (<W>/Docs)  0 of 6 available, 6 not backed up
+ .   work/  (0 of 4 available, 4 not backed up)  [no copy]
+ .     old/  (0 of 2 available, 2 not backed up)  [no copy]
  .       2019.md  [no copy]
  .       2020.md  [no copy]
  .     notes.md  [no copy]
@@ -868,6 +868,7 @@ $ tree --json
   "files": 6,
   "files_available": 0,
   "files_older_only": 0,
+  "files_backed_up": 0,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -878,6 +879,7 @@ $ tree --json
     "files": 4,
     "files_available": 0,
     "files_older_only": 0,
+    "files_backed_up": 0,
     "children": [
      {
       "name": "old",
@@ -886,12 +888,14 @@ $ tree --json
       "files": 2,
       "files_available": 0,
       "files_older_only": 0,
+      "files_backed_up": 0,
       "children": [
        {
         "name": "2019.md",
         "folder": false,
         "state": "no copy",
         "bytes": 108,
+        "connected": false,
         "version": 1,
         "versions": 1
        },
@@ -900,6 +904,7 @@ $ tree --json
         "folder": false,
         "state": "no copy",
         "bytes": 98,
+        "connected": false,
         "version": 1,
         "versions": 1
        }
@@ -910,6 +915,7 @@ $ tree --json
       "folder": false,
       "state": "no copy",
       "bytes": 150,
+      "connected": false,
       "version": 1,
       "versions": 1
      },
@@ -918,6 +924,7 @@ $ tree --json
       "folder": false,
       "state": "no copy",
       "bytes": 63,
+      "connected": false,
       "version": 1,
       "versions": 1
      }
@@ -928,6 +935,7 @@ $ tree --json
     "folder": false,
     "state": "no copy",
     "bytes": 300,
+    "connected": false,
     "version": 1,
     "versions": 1
    },
@@ -936,6 +944,7 @@ $ tree --json
     "folder": false,
     "state": "no copy",
     "bytes": 180,
+    "connected": false,
     "version": 1,
     "versions": 1
    }

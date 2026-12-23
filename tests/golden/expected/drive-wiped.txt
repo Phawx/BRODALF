@@ -593,8 +593,7 @@ goal: 2 copies in 2 places
   1 copy in 1 place: Photos/2021/copy of snow.jpg (3.1 KB)
   1 copy in 1 place: Photos/2021/snow.jpg (3.1 KB)
   1 copy in 1 place: Photos/cover.jpg (1.5 KB)
-back up to these next:
-  the wiped drive, once it is set up again as said above
+back up next to the wiped drive, once it is set up again as said above
 
 $ at-risk --json
 [exit 2]
@@ -782,8 +781,7 @@ goal: 2 copies in 2 places
   1 copy in 1 place: Photos/2021/copy of snow.jpg (3.1 KB)
   1 copy in 1 place: Photos/2021/snow.jpg (3.1 KB)
   1 copy in 1 place: Photos/cover.jpg (1.5 KB)
-back up to these next:
-  the wiped drive, once it is set up again as said above
+back up next to the wiped drive, once it is set up again as said above
 
 $ at-risk --all --json
 [exit 2]
@@ -1364,6 +1362,7 @@ $ preview Blue --json
  "files_new": 0,
  "files_changed": 0,
  "files_again": 0,
+ "files_to_encrypt": 0,
  "free_bytes": <size>,
  "leftover_bytes": 0,
  "free_is_current": true,
@@ -1413,6 +1412,7 @@ $ preview Red --json
  "files_new": 0,
  "files_changed": 0,
  "files_again": 0,
+ "files_to_encrypt": 0,
  "free_bytes": <size>,
  "leftover_bytes": 0,
  "free_is_current": false,
@@ -1724,7 +1724,8 @@ $ search 2020 --json
   "drives": [
    "Blue"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  },
  {
   "root": "Photos",
@@ -1735,7 +1736,8 @@ $ search 2020 --json
   "drives": [
    "Blue"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  },
  {
   "root": "Photos",
@@ -1746,7 +1748,8 @@ $ search 2020 --json
   "drives": [
    "Blue"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  }
 ]
 ! "Blue" is plugged in at <W>/Blue
@@ -1768,7 +1771,8 @@ $ search *.txt --json
   "drives": [
    "Blue"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  }
 ]
 ! "Blue" is plugged in at <W>/Blue
@@ -1810,6 +1814,7 @@ $ versions Docs letter.txt --json
   "failed_drive_test": false,
   "same_disk_as_files": false,
   "drive_not_counted": false,
+  "extra_place": false,
   "kept_in": ""
  },
  {
@@ -1830,6 +1835,7 @@ $ versions Docs letter.txt --json
   "failed_drive_test": false,
   "same_disk_as_files": false,
   "drive_not_counted": true,
+  "extra_place": false,
   "kept_in": ""
  }
 ]
@@ -1901,6 +1907,7 @@ $ tree --json
   "files": 6,
   "files_available": 6,
   "files_older_only": 0,
+  "files_backed_up": 6,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -1911,6 +1918,7 @@ $ tree --json
     "files": 4,
     "files_available": 4,
     "files_older_only": 0,
+    "files_backed_up": 4,
     "children": [
      {
       "name": "old",
@@ -1919,12 +1927,14 @@ $ tree --json
       "files": 2,
       "files_available": 2,
       "files_older_only": 0,
+      "files_backed_up": 2,
       "children": [
        {
         "name": "2019.md",
         "folder": false,
         "state": "available",
         "bytes": 108,
+        "connected": true,
         "version": 1,
         "versions": 1
        },
@@ -1933,6 +1943,7 @@ $ tree --json
         "folder": false,
         "state": "available",
         "bytes": 98,
+        "connected": true,
         "version": 1,
         "versions": 1
        }
@@ -1943,6 +1954,7 @@ $ tree --json
       "folder": false,
       "state": "available",
       "bytes": 150,
+      "connected": true,
       "version": 1,
       "versions": 1
      },
@@ -1951,6 +1963,7 @@ $ tree --json
       "folder": false,
       "state": "available",
       "bytes": 63,
+      "connected": true,
       "version": 1,
       "versions": 1
      }
@@ -1961,6 +1974,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 300,
+    "connected": true,
     "version": 1,
     "versions": 1
    },
@@ -1969,6 +1983,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 180,
+    "connected": true,
     "version": 1,
     "versions": 1
    }
@@ -1980,6 +1995,7 @@ $ tree --json
   "files": 5,
   "files_available": 5,
   "files_older_only": 0,
+  "files_backed_up": 5,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -1990,12 +2006,14 @@ $ tree --json
     "files": 2,
     "files_available": 2,
     "files_older_only": 0,
+    "files_backed_up": 2,
     "children": [
      {
       "name": "beach.jpg",
       "folder": false,
       "state": "available",
       "bytes": 2800,
+      "connected": true,
       "version": 1,
       "versions": 1
      },
@@ -2004,6 +2022,7 @@ $ tree --json
       "folder": false,
       "state": "available",
       "bytes": 3600,
+      "connected": true,
       "version": 1,
       "versions": 1
      }
@@ -2016,12 +2035,14 @@ $ tree --json
     "files": 2,
     "files_available": 2,
     "files_older_only": 0,
+    "files_backed_up": 2,
     "children": [
      {
       "name": "copy of snow.jpg",
       "folder": false,
       "state": "available",
       "bytes": 3200,
+      "connected": true,
       "version": 1,
       "versions": 1
      },
@@ -2030,6 +2051,7 @@ $ tree --json
       "folder": false,
       "state": "available",
       "bytes": 3200,
+      "connected": true,
       "version": 1,
       "versions": 1
      }
@@ -2040,6 +2062,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 1500,
+    "connected": true,
     "version": 1,
     "versions": 1
    }
@@ -2066,7 +2089,8 @@ $ restore-plan --json
    "files": 11,
    "bytes": 15199,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
  "files": 11,
@@ -2097,7 +2121,8 @@ $ restore-plan --root Docs --json
    "files": 6,
    "bytes": 899,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
  "files": 6,
@@ -2152,7 +2177,8 @@ $ restore-plan --before 2100-01-01 --json
    "files": 11,
    "bytes": 15199,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
  "files": 11,

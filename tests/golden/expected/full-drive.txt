@@ -604,7 +604,6 @@ goal: 2 copies in 2 places
   1 copy in 1 place: Films/film03.mkv (293 KB)
   1 copy in 1 place: Films/film04.mkv (293 KB)
   1 copy in 1 place: Films/film05.mkv (293 KB)
-back up to these next:
 none of your drives has the room for 18 files (3.4 MB): free some space on one, or set up a bigger drive, on
 another disk than your files:  brodalf-cli drive <W>/my.brodalf <drive folder> <name>
 
@@ -882,7 +881,6 @@ goal: 2 copies in 2 places
   1 copy in 1 place: Films/film03.mkv (293 KB)
   1 copy in 1 place: Films/film04.mkv (293 KB)
   1 copy in 1 place: Films/film05.mkv (293 KB)
-back up to these next:
 none of your drives has the room for 18 files (3.4 MB): free some space on one, or set up a bigger drive, on
 another disk than your files:  brodalf-cli drive <W>/my.brodalf <drive folder> <name>
 
@@ -1735,6 +1733,7 @@ $ preview Red --json
  "files_new": 6,
  "files_changed": 0,
  "files_again": 0,
+ "files_to_encrypt": 0,
  "free_bytes": <size>,
  "leftover_bytes": 0,
  "free_is_current": true,
@@ -1786,6 +1785,7 @@ $ preview Tiny --json
  "files_new": 18,
  "files_changed": 0,
  "files_again": 0,
+ "files_to_encrypt": 0,
  "free_bytes": <size>,
  "leftover_bytes": 0,
  "free_is_current": true,
@@ -2173,7 +2173,8 @@ $ search 2020 --json
   "drives": [
    "Red"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  }
 ]
 ! "Red" is plugged in at <W>/Red, "Tiny" at <W>/Tiny
@@ -2195,7 +2196,8 @@ $ search *.txt --json
   "drives": [
    "Red"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  }
 ]
 ! "Red" is plugged in at <W>/Red, "Tiny" at <W>/Tiny
@@ -2236,6 +2238,7 @@ $ versions Docs letter.txt --json
   "failed_drive_test": false,
   "same_disk_as_files": false,
   "drive_not_counted": false,
+  "extra_place": false,
   "kept_in": ""
  }
 ]
@@ -2286,7 +2289,7 @@ Docs  (<W>/Docs)  6 of 6 available
        plan.md
      budget.csv
      letter.txt
-Films  (<W>/Films)  6 of 12 available
+Films  (<W>/Films)  6 of 12 available, 6 not backed up
      film00.mkv
      film01.mkv
      film02.mkv
@@ -2312,6 +2315,7 @@ $ tree --json
   "files": 6,
   "files_available": 6,
   "files_older_only": 0,
+  "files_backed_up": 6,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -2322,6 +2326,7 @@ $ tree --json
     "files": 4,
     "files_available": 4,
     "files_older_only": 0,
+    "files_backed_up": 4,
     "children": [
      {
       "name": "old",
@@ -2330,12 +2335,14 @@ $ tree --json
       "files": 2,
       "files_available": 2,
       "files_older_only": 0,
+      "files_backed_up": 2,
       "children": [
        {
         "name": "2019.md",
         "folder": false,
         "state": "available",
         "bytes": 108,
+        "connected": true,
         "version": 1,
         "versions": 1
        },
@@ -2344,6 +2351,7 @@ $ tree --json
         "folder": false,
         "state": "available",
         "bytes": 98,
+        "connected": true,
         "version": 1,
         "versions": 1
        }
@@ -2354,6 +2362,7 @@ $ tree --json
       "folder": false,
       "state": "available",
       "bytes": 150,
+      "connected": true,
       "version": 1,
       "versions": 1
      },
@@ -2362,6 +2371,7 @@ $ tree --json
       "folder": false,
       "state": "available",
       "bytes": 63,
+      "connected": true,
       "version": 1,
       "versions": 1
      }
@@ -2372,6 +2382,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 300,
+    "connected": true,
     "version": 1,
     "versions": 1
    },
@@ -2380,6 +2391,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 180,
+    "connected": true,
     "version": 1,
     "versions": 1
    }
@@ -2391,6 +2403,7 @@ $ tree --json
   "files": 12,
   "files_available": 6,
   "files_older_only": 0,
+  "files_backed_up": 6,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -2399,6 +2412,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 300000,
+    "connected": true,
     "version": 1,
     "versions": 1
    },
@@ -2407,6 +2421,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 300001,
+    "connected": true,
     "version": 1,
     "versions": 1
    },
@@ -2415,6 +2430,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 300002,
+    "connected": true,
     "version": 1,
     "versions": 1
    },
@@ -2423,6 +2439,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 300003,
+    "connected": true,
     "version": 1,
     "versions": 1
    },
@@ -2431,6 +2448,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 300004,
+    "connected": true,
     "version": 1,
     "versions": 1
    },
@@ -2439,6 +2457,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 300005,
+    "connected": true,
     "version": 1,
     "versions": 1
    },
@@ -2447,6 +2466,7 @@ $ tree --json
     "folder": false,
     "state": "no copy",
     "bytes": 300006,
+    "connected": false,
     "version": 1,
     "versions": 1
    },
@@ -2455,6 +2475,7 @@ $ tree --json
     "folder": false,
     "state": "no copy",
     "bytes": 300007,
+    "connected": false,
     "version": 1,
     "versions": 1
    },
@@ -2463,6 +2484,7 @@ $ tree --json
     "folder": false,
     "state": "no copy",
     "bytes": 300008,
+    "connected": false,
     "version": 1,
     "versions": 1
    },
@@ -2471,6 +2493,7 @@ $ tree --json
     "folder": false,
     "state": "no copy",
     "bytes": 300009,
+    "connected": false,
     "version": 1,
     "versions": 1
    },
@@ -2479,6 +2502,7 @@ $ tree --json
     "folder": false,
     "state": "no copy",
     "bytes": 300010,
+    "connected": false,
     "version": 1,
     "versions": 1
    },
@@ -2487,6 +2511,7 @@ $ tree --json
     "folder": false,
     "state": "no copy",
     "bytes": 300011,
+    "connected": false,
     "version": 1,
     "versions": 1
    }
@@ -2513,7 +2538,8 @@ $ restore-plan --json
    "files": 12,
    "bytes": 1800914,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
  "files": 18,
@@ -2544,7 +2570,8 @@ $ restore-plan --root Docs --json
    "files": 6,
    "bytes": 899,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
  "files": 6,
@@ -2606,7 +2633,8 @@ $ restore-plan --before 2100-01-01 --json
    "files": 12,
    "bytes": 1800914,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
  "files": 18,

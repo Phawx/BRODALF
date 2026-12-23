@@ -147,7 +147,10 @@ static void count_held(make_ctx *m, const bd_pass_file *f, int not_current)
             d->bytes += c->size;
         } else {
             d->bytes += f->bytes;
-            if (f->deleted) {
+            if (not_current) { /* the file changed since: an older version, as in count_kept */
+                d->old_versions += n;
+                d->old_bytes += f->bytes;
+            } else if (f->deleted) {
                 d->deleted_kept += n;
                 if (f->left_out) d->left_out_kept += n;
             }
@@ -350,7 +353,7 @@ static int survey_one(make_ctx *m, bd_pass *w, const bd_pass_file *f, int64_t ki
     if (f->cp) return 0;
     r->files_no_copy += f->files;
     if (f->older_only) r->files_older_only += f->files;
-    for (int i = 0; (f->oo < 2 || f->oo == 5) && i < f->n_copies; i++) {
+    for (int i = 0; BD_OO_KNOWN(f->oo) && i < f->n_copies; i++) {
         const bd_pass_copy *c = &f->copies[i];
         if (!f->current || c->version_id != f->current || !c->ok || c->drive < 0) continue;
         const bd_pass_drive *d = bd_pass_drive_at(w, c->drive);

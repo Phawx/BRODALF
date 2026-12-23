@@ -77,7 +77,7 @@ run(0 "the same restore with it" "1 restored" restore "${cat}" "${WORK}/out1" --
 must_exist("then the encrypted one too" "${WORK}/out1/secret/s.txt")
 
 # R11: search connects --drive (0.14.0: ignored, so everything was offline).
-run(0 "search with the drive" "plain.txt  \\[available\\]  Drive" search "${cat}" plain --drive "${WORK}/drive")
+run(0 "search with the drive" "plain.txt  \\[on no drive that counts\\]  only on Drive .same disk as your files, does not count., plugged in" search "${cat}" plain --drive "${WORK}/drive")
 run(0 "search with a pattern" "secret/s.txt" search "${cat}" "*.TXT")
 
 # C11: --keep-both writes the backed-up file beside the one in the way.

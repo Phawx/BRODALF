@@ -2056,6 +2056,63 @@ msgstr ""
 "%ls: Von Version %ls ist auf keinem Laufwerk mehr eine intakte Kopie übrig, daher lässt sie sich nicht wiederherstellen."
 
 #, c-format
+msgid ""
+"%ls file was not restored: it came with the change of many files at once, so it was never backed up."
+msgstr ""
+"%ls Datei wurde nicht wiederhergestellt: Sie kam mit der Änderung vieler Dateien auf einmal und wurde daher nie gesichert."
+
+#, c-format
+msgid ""
+"%ls files were not restored: they came with the change of many files at once, so they were never backed up."
+msgstr ""
+"%ls Dateien wurden nicht wiederhergestellt: Sie kamen mit der Änderung vieler Dateien auf einmal und wurden daher nie gesichert."
+
+#, c-format
+msgid ""
+"%ls: every copy of what it held then was found damaged or missing, so it was not restored."
+msgstr ""
+"%ls: Jede Kopie des damaligen Inhalts wurde beschädigt oder gar nicht mehr gefunden, daher wurde die Datei nicht wiederhergestellt."
+
+#, c-format
+msgid ""
+"%ls was not backed up while it was as it was then, so it was not restored."
+msgstr ""
+"%ls wurde in dem damaligen Zustand nie gesichert und daher nicht wiederhergestellt."
+
+msgid "The copy of the database cannot be read."
+msgstr "Die Kopie der Datenbank kann nicht gelesen werden."
+
+#, c-format
+msgid ""
+"%ls is where a folder must go, and no drive holds it, so it was left as it is."
+msgstr ""
+"%ls ist da, wo ein Ordner hin muss, und kein Laufwerk hat die Datei, daher wurde sie so gelassen."
+
+#, c-format
+msgid "%ls changed since it was scanned, so it was left as it is."
+msgstr ""
+"%ls hat sich seit dem Scan geändert und wurde daher so gelassen, wie sie ist."
+
+#, c-format
+msgid "%ls is in use or cannot be renamed, so it was left as it is."
+msgstr ""
+"%ls ist in Benutzung oder kann nicht umbenannt werden und wurde daher so gelassen."
+
+#, c-format
+msgid "%ls could not be given its name back. It is %ls now."
+msgstr "%ls konnte ihren Namen nicht zurückbekommen. Sie heißt jetzt %ls."
+
+#, c-format
+msgid "The older version of %ls could not be removed. It is %ls now."
+msgstr ""
+"Die ältere Version von %ls konnte nicht entfernt werden. Sie heißt jetzt %ls."
+
+#, c-format
+msgid "The older version of %ls is on no drive, so it is kept as %ls."
+msgstr ""
+"Die ältere Version von %ls ist auf keinem Laufwerk und bleibt daher als %ls erhalten."
+
+#, c-format
 msgid "%ls was never backed up, so it was not restored."
 msgstr "%ls wurde nie gesichert und daher nicht wiederhergestellt."
 
@@ -3495,6 +3552,16 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
+" %lld file is left out until it is brought up to date: it is older here than its last backup, or not here."
+msgid_plural ""
+" %lld files are left out until they are brought up to date: they are older here than their last backup, or not here."
+msgstr[0] ""
+" %lld Datei wird ausgelassen, bis sie auf den neuesten Stand gebracht ist: Sie ist hier älter als ihre letzte Sicherung oder nicht hier."
+msgstr[1] ""
+" %lld Dateien werden ausgelassen, bis sie auf den neuesten Stand gebracht sind: Sie sind hier älter als ihre letzte Sicherung oder nicht hier."
+
+#, c-format
+msgid ""
 " %lld folder could not be looked into by the scan, so what is new or changed in it is not backed up; the log says which."
 msgid_plural ""
 " %lld folders could not be looked into by the scan, so what is new or changed in them is not backed up; the log says which."
@@ -3940,6 +4007,40 @@ msgstr "Schadensprüfung"
 
 msgid "Scan"
 msgstr "Scan"
+
+#, c-format
+msgid " %lld file was brought up to date."
+msgid_plural " %lld files were brought up to date."
+msgstr[0] " %lld Datei wurde auf den neuesten Stand gebracht."
+msgstr[1] " %lld Dateien wurden auf den neuesten Stand gebracht."
+
+#, c-format
+msgid ""
+" The older version of %lld file stays beside the new one; the log says why."
+msgid_plural ""
+" The older versions of %lld files stay beside the new ones; the log says why."
+msgstr[0] ""
+" Die ältere Version von %lld Datei bleibt neben der neuen; das Protokoll nennt den Grund."
+msgstr[1] ""
+" Die älteren Versionen von %lld Dateien bleiben neben den neuen; das Protokoll nennt den Grund."
+
+#, c-format
+msgid " %lld file could not be brought up to date; the log says why."
+msgid_plural " %lld files could not be brought up to date; the log says why."
+msgstr[0] ""
+" %lld Datei konnte nicht auf den neuesten Stand gebracht werden; das Protokoll nennt den Grund."
+msgstr[1] ""
+" %lld Dateien konnten nicht auf den neuesten Stand gebracht werden; das Protokoll nennt den Grund."
+
+#, c-format
+msgid ""
+" %lld file is not brought up to date yet: it is older here than its last backup, or not here."
+msgid_plural ""
+" %lld files are not brought up to date yet: they are older here than their last backup, or not here."
+msgstr[0] ""
+" %lld Datei ist noch nicht auf dem neuesten Stand: Sie ist hier älter als ihre letzte Sicherung oder nicht hier."
+msgstr[1] ""
+" %lld Dateien sind noch nicht auf dem neuesten Stand: Sie sind hier älter als ihre letzte Sicherung oder nicht hier."
 
 #, c-format
 msgid " %lld deleted file is back as it was."
@@ -5008,32 +5109,139 @@ msgid "the last scan could not read it, so it is not backed up as it is now"
 msgstr ""
 "der letzte Scan konnte es nicht lesen, daher ist es im jetzigen Zustand nicht gesichert"
 
+msgid "an older version is here: not brought up to date yet"
+msgstr "hier ist eine ältere Version: noch nicht auf dem neuesten Stand"
+
+msgid "not here: not brought up to date yet"
+msgstr "nicht hier: noch nicht auf dem neuesten Stand"
+
+msgid "Backed up: a good copy is on a drive that is plugged in."
+msgstr ""
+"Gesichert: Eine intakte Kopie liegt auf einem angeschlossenen Laufwerk."
+
+msgid "On a plugged-in drive"
+msgstr "Auf einem angeschlossenen Laufwerk"
+
+msgid "Backed up, but the drive is not plugged in."
+msgstr "Gesichert, aber das Laufwerk ist nicht angeschlossen."
+
+msgid "drive not plugged in"
+msgstr "Laufwerk nicht angeschlossen"
+
+msgid "Drive not plugged in"
+msgstr "Laufwerk nicht angeschlossen"
+
+msgid ""
+"Changed since the last backup. Only an older version is on a plugged-in drive."
+msgstr ""
+"Seit der letzten Sicherung geändert. Auf einem angeschlossenen Laufwerk liegt nur eine ältere Version."
+
+msgid ""
+"Changed since its last backup: older versions of its files are on a plugged-in drive."
+msgstr ""
+"Seit der letzten Sicherung geändert: Ältere Versionen seiner Dateien liegen auf einem angeschlossenen Laufwerk."
+
+msgid "changed since backup"
+msgstr "seit Sicherung geändert"
+
+msgid "Changed since backup"
+msgstr "Seit Sicherung geändert"
+
+msgid ""
+"Changed since the last backup: no drive has it as it is now. Only an older version has a copy."
+msgstr ""
+"Seit der letzten Sicherung geändert: Kein Laufwerk hat den jetzigen Stand. Nur eine ältere Version hat eine Kopie."
+
+msgid ""
+"Changed since its last backup: no drive has its files as they are now. Only older versions have copies."
+msgstr ""
+"Seit der letzten Sicherung geändert: Kein Laufwerk hat den jetzigen Stand der Dateien. Nur ältere Versionen haben Kopien."
+
+msgid ""
+"Not safe yet: its copies are only on drives that do not count. Back it up to another drive."
+msgstr ""
+"Noch nicht sicher: Die Kopien liegen nur auf Laufwerken, die nicht zählen. Sichern Sie sie auf ein anderes Laufwerk."
+
+msgid ""
+"Not safe yet: its files' copies are only on drives that do not count. Back it up to another drive."
+msgstr ""
+"Noch nicht sicher: Die Kopien der Dateien liegen nur auf Laufwerken, die nicht zählen. Sichern Sie sie auf ein anderes Laufwerk."
+
+msgid "only on a drive that does not count"
+msgstr "nur auf einem Laufwerk, das nicht zählt"
+
+msgid "Copy does not count"
+msgstr "Kopie zählt nicht"
+
+msgid ""
+"Not backed up under this name yet. Another file with the same contents has a copy, and a restore takes it from there."
+msgstr ""
+"Unter diesem Namen noch nicht gesichert. Eine andere Datei mit demselben Inhalt hat eine Kopie, und eine Wiederherstellung nimmt sie von dort."
+
+msgid "not backed up"
+msgstr "nicht gesichert"
+
+msgid "Not backed up"
+msgstr "Nicht gesichert"
+
+msgid "Not backed up yet."
+msgstr "Noch nicht gesichert."
+
+msgid ""
+"The copy on the plugged-in drive is missing or damaged. Back up again to fix it."
+msgstr ""
+"Die Kopie auf dem angeschlossenen Laufwerk fehlt oder ist beschädigt. Sichern Sie erneut, um das zu beheben."
+
+msgid "copy damaged"
+msgstr "Kopie beschädigt"
+
+msgid "Copy damaged"
+msgstr "Kopie beschädigt"
+
+msgid "Deleted from your folder. BRODALF still tracks its copies."
+msgstr "Aus Ihrem Ordner gelöscht. BRODALF verfolgt die Kopien weiterhin."
+
+msgid "deleted"
+msgstr "gelöscht"
+
+msgid "Deleted"
+msgstr "Gelöscht"
+
+msgid "Some files inside have a good copy on a drive that is plugged in."
+msgstr ""
+"Einige Dateien darin haben eine intakte Kopie auf einem angeschlossenen Laufwerk."
+
+msgid "Some on a plugged-in drive"
+msgstr "Teils auf einem angeschlossenen Laufwerk"
+
+msgid ""
+"Only in an extra place: no drive has a copy of it, and copies in an extra place do not count."
+msgstr ""
+"Nur an einem Zusatzort: Kein Laufwerk hat eine Kopie davon, und Kopien an einem Zusatzort zählen nicht."
+
+msgid ""
+"Only in an extra place: no drive has a copy of its files, and copies in an extra place do not count."
+msgstr ""
+"Nur an einem Zusatzort: Kein Laufwerk hat eine Kopie seiner Dateien, und Kopien an einem Zusatzort zählen nicht."
+
+msgid "only in an extra place, on no drive"
+msgstr "nur an einem Zusatzort, auf keinem Laufwerk"
+
+msgid "Only in an extra place"
+msgstr "Nur an einem Zusatzort"
+
 msgid "changed in the cloud, newest version not backed up"
 msgstr "in der Cloud geändert, neueste Version nicht gesichert"
 
 msgid "online-only, not on this PC"
 msgstr "nur online, nicht auf diesem PC"
 
-msgid "drive not plugged in"
-msgstr "Laufwerk nicht angeschlossen"
-
-msgid "changed since backup"
-msgstr "seit Sicherung geändert"
-
-msgid "copy damaged"
-msgstr "Kopie beschädigt"
-
 msgid "left out by a skip rule, still in its folder"
 msgstr "durch eine Ausschlussregel ausgelassen, noch in ihrem Ordner"
 
-msgid "deleted"
-msgstr "gelöscht"
-
-msgid "not backed up"
-msgstr "nicht gesichert"
-
-msgid "only in an extra place, on no drive"
-msgstr "nur an einem Zusatzort, auf keinem Laufwerk"
+#, c-format
+msgid "%ls of %ls on a plugged-in drive, %ls not backed up"
+msgstr "%ls von %ls auf einem angeschlossenen Laufwerk, %ls nicht gesichert"
 
 #, c-format
 msgid ""
@@ -5187,6 +5395,9 @@ msgstr "Zählt erst, wenn jede Kopie auf dem Laufwerk geprüft ist"
 msgid "Drive reports it is failing: does not count"
 msgstr "Laufwerk meldet, dass es ausfällt: zählt nicht"
 
+msgid "In an extra place: does not count"
+msgstr "An einem Zusatzort: zählt nicht"
+
 msgid "On the same disk as your files: does not count"
 msgstr "Auf demselben Datenträger wie Ihre Dateien: zählt nicht"
 
@@ -5221,38 +5432,6 @@ msgstr "noch keine Kopie"
 
 msgid " (encrypted)"
 msgstr " (verschlüsselt)"
-
-msgid "Backed up: a good copy is on a drive that is plugged in."
-msgstr ""
-"Gesichert: Eine intakte Kopie liegt auf einem angeschlossenen Laufwerk."
-
-msgid ""
-"Changed since the last backup. Only an older version is on a plugged-in drive."
-msgstr ""
-"Seit der letzten Sicherung geändert. Auf einem angeschlossenen Laufwerk liegt nur eine ältere Version."
-
-msgid "Backed up, but the drive is not plugged in."
-msgstr "Gesichert, aber das Laufwerk ist nicht angeschlossen."
-
-msgid "Not backed up yet."
-msgstr "Noch nicht gesichert."
-
-msgid ""
-"The copy on the plugged-in drive is missing or damaged. Back up again to fix it."
-msgstr ""
-"Die Kopie auf dem angeschlossenen Laufwerk fehlt oder ist beschädigt. Sichern Sie erneut, um das zu beheben."
-
-msgid "Deleted from your folder. BRODALF still tracks its copies."
-msgstr "Aus Ihrem Ordner gelöscht. BRODALF verfolgt die Kopien weiterhin."
-
-msgid "Some files inside have a good copy on a drive that is plugged in."
-msgstr ""
-"Einige Dateien darin haben eine intakte Kopie auf einem angeschlossenen Laufwerk."
-
-msgid ""
-"Only in an extra place: no drive has a copy of it, and copies in an extra place do not count."
-msgstr ""
-"Nur an einem Zusatzort: Kein Laufwerk hat eine Kopie davon, und Kopien an einem Zusatzort zählen nicht."
 
 msgid "For example: desk drawer at home"
 msgstr "Zum Beispiel: Schreibtischschublade zu Hause"
@@ -5503,6 +5682,11 @@ msgstr ""
 "Der Scan wurde vor ihr abgebrochen, daher übergeht eine Sicherung sie: Scannen Sie erneut und sichern Sie dann."
 
 msgid ""
+"What is on this PC is not its last version, so a backup skips it until it is brought up to date (see the top of the window)."
+msgstr ""
+"Auf diesem PC ist nicht ihre letzte Version, daher überspringt eine Sicherung sie, bis sie auf den neuesten Stand gebracht ist (siehe oben im Fenster)."
+
+msgid ""
 "The last scan could not read it (in use, or no permission), so a backup skips it: close the program that has it open or give the permission, then scan again."
 msgstr ""
 "Der letzte Scan konnte sie nicht lesen (in Benutzung oder keine Berechtigung), daher übergeht eine Sicherung sie: Schließen Sie das Programm, das sie geöffnet hat, oder erteilen Sie die Berechtigung und scannen Sie dann erneut."
@@ -5539,19 +5723,9 @@ msgstr ""
 "Wird nicht mehr gesichert: Die Sicherung seines Quellordners wurde beendet. Die Kopien auf Ihren Laufwerken lassen sich weiterhin wiederherstellen, aber seitdem gemachte Änderungen werden nicht gesichert."
 
 msgid ""
-"Backed up, but the drive is not plugged in. An older version is on a plugged-in drive."
+"Some files inside are backed up, on drives that are not plugged in. The others are not backed up as they are now."
 msgstr ""
-"Gesichert, aber das Laufwerk ist nicht angeschlossen. Auf einem angeschlossenen Laufwerk liegt eine ältere Version."
-
-msgid ""
-"Changed since its last backup: older versions of its files are on a plugged-in drive."
-msgstr ""
-"Seit der letzten Sicherung geändert: Ältere Versionen seiner Dateien liegen auf einem angeschlossenen Laufwerk."
-
-msgid ""
-"Only in an extra place: no drive has a copy of its files, and copies in an extra place do not count."
-msgstr ""
-"Nur an einem Zusatzort: Kein Laufwerk hat eine Kopie seiner Dateien, und Kopien an einem Zusatzort zählen nicht."
+"Einige Dateien darin sind gesichert, auf Laufwerken, die nicht angeschlossen sind. Die anderen sind in ihrem jetzigen Stand nicht gesichert."
 
 msgid "Not known: the last scan could not look into it."
 msgstr "Nicht bekannt: Der letzte Scan konnte nicht hineinsehen."
@@ -5560,14 +5734,16 @@ msgid "No files in it yet, so nothing to back up."
 msgstr "Noch keine Dateien darin, daher gibt es nichts zu sichern."
 
 msgid ""
-"Not safely backed up: the only copies are on drives whose copies do not count now. Local backups says why."
-msgstr ""
-"Nicht sicher gesichert: Die einzigen Kopien sind auf Laufwerken, deren Kopien zurzeit nicht zählen. Warum, steht unter „Lokale Sicherungen“."
-
-msgid ""
 "Left out by a skip rule: still in your folder, but no longer backed up. BRODALF still tracks its copies."
 msgstr ""
 "Durch eine Ausschlussregel ausgelassen: noch in Ihrem Ordner, wird aber nicht mehr gesichert. BRODALF verfolgt die Kopien weiterhin."
+
+msgid "The same contents"
+msgstr "Derselbe Inhalt"
+
+#, c-format
+msgid "%ls, on %ls"
+msgstr "%ls, auf %ls"
 
 msgid "Not looked into"
 msgstr "Nicht angesehen"
@@ -5618,17 +5794,11 @@ msgid "Backed up"
 msgstr "Gesichert"
 
 #, c-format
-msgid "%ls of %ls file has a copy of its newest version that counts"
-msgid_plural "%ls of %ls files have a copy of their newest version that counts"
-msgstr[0] "%ls von %ls Datei hat eine Kopie ihrer neuesten Version, die zählt"
+msgid "%ls of %ls file, as it is now, on a drive that counts"
+msgid_plural "%ls of %ls files, as they are now, on a drive that counts"
+msgstr[0] "%ls von %ls Datei, wie sie jetzt ist, auf einem Laufwerk, das zählt"
 msgstr[1] ""
-"%ls von %ls Dateien haben eine Kopie ihrer neuesten Version, die zählt"
-
-#, c-format
-msgid "%ls of %ls file has a copy of its newest version"
-msgid_plural "%ls of %ls files have a copy of their newest version"
-msgstr[0] "%ls von %ls Datei hat eine Kopie ihrer neuesten Version"
-msgstr[1] "%ls von %ls Dateien haben eine Kopie ihrer neuesten Version"
+"%ls von %ls Dateien, wie sie jetzt sind, auf einem Laufwerk, das zählt"
 
 msgid "Not counted"
 msgstr "Nicht gezählt"
@@ -5766,6 +5936,12 @@ msgstr "Noch keiner"
 
 msgid "Back up to put a copy on a drive."
 msgstr "Sichern Sie, um eine Kopie auf ein Laufwerk zu bringen."
+
+msgid "An older version. The last one is on your drives."
+msgstr "Eine ältere Version. Die letzte ist auf Ihren Laufwerken."
+
+msgid "Not there. The last version is on your drives."
+msgstr "Nicht da. Die letzte Version ist auf Ihren Laufwerken."
 
 msgid "Newest contents"
 msgstr "Neuester Inhalt"
@@ -6910,6 +7086,12 @@ msgid "Online-only, never on this PC: set it to Always keep on this device. "
 msgstr ""
 "Nur online, nie auf diesem PC: Stellen Sie es auf „Immer auf diesem Gerät beibehalten“. "
 
+msgid "An older version is here: not brought up to date yet. "
+msgstr "Hier ist eine ältere Version: noch nicht auf dem neuesten Stand. "
+
+msgid "Not here: not brought up to date yet. "
+msgstr "Nicht hier: noch nicht auf dem neuesten Stand. "
+
 msgid "Changed since its last backup, and the scan could not read it. "
 msgstr ""
 "Seit der letzten Sicherung geändert, und der Scan konnte es nicht lesen. "
@@ -6919,6 +7101,11 @@ msgstr "Noch nicht gelesen: Der Scan wurde vorher abgebrochen. "
 
 msgid "The scan could not read it. "
 msgstr "Der Scan konnte es nicht lesen. "
+
+msgid ""
+"Backed up, but its copies were found damaged or missing, or are on a lost drive. "
+msgstr ""
+"Gesichert, aber die Kopien wurden beschädigt oder gar nicht mehr gefunden oder sind auf einem verlorenen Laufwerk. "
 
 msgid "Changed since its last backup. "
 msgstr "Seit der letzten Sicherung geändert. "
@@ -8431,11 +8618,25 @@ msgid ""
 msgstr ""
 "Schließen Sie ein anderes Sicherungslaufwerk an (oder richten Sie mit „Sichern... > Anderes Laufwerk oder Ordner“ ein neues ein) und sichern Sie darauf. Jedes Laufwerk bekommt, was ihm fehlt."
 
+msgid ", its copies do not count"
+msgstr ", seine Kopien zählen nicht"
+
+msgid ", failed the drive test: only for what no other drive has"
+msgstr ""
+", Laufwerkstest nicht bestanden: nur für das, was kein anderes Laufwerk hat"
+
+msgid ", its disk is failing: only for what no other drive has"
+msgstr ""
+", seiner Festplatte droht der Ausfall: nur für das, was kein anderes Laufwerk hat"
+
+msgid ", marked broken: only for what no other drive has"
+msgstr ", als defekt gemeldet: nur für das, was kein anderes Laufwerk hat"
+
 #, c-format
-msgid "    %d. %ls: %lld file (%ls)%ls\n"
-msgid_plural "    %d. %ls: %lld files (%ls)%ls\n"
-msgstr[0] "    %d. %ls: %lld Datei (%ls)%ls\n"
-msgstr[1] "    %d. %ls: %lld Dateien (%ls)%ls\n"
+msgid "    %d. %ls: %lld file (%ls)%ls%ls\n"
+msgid_plural "    %d. %ls: %lld files (%ls)%ls%ls\n"
+msgstr[0] "    %d. %ls: %lld Datei (%ls)%ls%ls\n"
+msgstr[1] "    %d. %ls: %lld Dateien (%ls)%ls%ls\n"
 
 msgid ", plugged in"
 msgstr ", angeschlossen"
@@ -8808,6 +9009,29 @@ msgstr ""
 "\n"
 "Das Laufwerk enthält außerdem zwei verschiedene Kopien dieser Version: Zwei Kopien dieser Datenbank wurden getrennt benutzt."
 
+#, c-format
+msgid ""
+"\n"
+"\n"
+"The open one does not know the last backup of %lld file (%lld new, %lld changed since). If the file here was restored from another drive, it is an older version."
+msgid_plural ""
+"\n"
+"\n"
+"The open one does not know the last backup of %lld files (%lld new, %lld changed since). If the files here were restored from another drive, they are older versions."
+msgstr[0] ""
+"\n"
+"\n"
+"Die geöffnete kennt die letzte Sicherung von %lld Datei nicht (%lld neu, %lld seitdem geändert). Wurde die Datei hier von einem anderen Laufwerk wiederhergestellt, ist sie eine ältere Version."
+msgstr[1] ""
+"\n"
+"\n"
+"Die geöffnete kennt die letzte Sicherung von %lld Dateien nicht (%lld neu, %lld seitdem geändert). Wurden die Dateien hier von einem anderen Laufwerk wiederhergestellt, sind sie ältere Versionen."
+
+msgid ""
+"The open one knows the last backup of every file that the drive's copy lists."
+msgstr ""
+"Die geöffnete kennt die letzte Sicherung jeder Datei, die in der Kopie auf dem Laufwerk steht."
+
 msgid ""
 "Recover from this drive\n"
 "BRODALF copies its database to this PC and opens it in place of the one open now. The open one stays on this PC as it is, and nothing on the drive is changed."
@@ -8838,6 +9062,10 @@ msgstr ""
 "%ls enthält zwei verschiedene Kopien von Version %lld dieser Datenbank: Zwei Kopien davon wurden getrennt benutzt, zum Beispiel eine auf diesem PC und eine zurückgeholte oder anderswohin mitgenommene. Jede enthält Sicherungen, von denen die andere nichts weiß.\n"
 "\n"
 "Beide bleiben auf dem Laufwerk; nichts wurde überschrieben. Um zu sehen, was die andere enthält, wählen Sie „Datei > Datenbank von einem Sicherungslaufwerk zurückholen...“ und dann dieses Laufwerk."
+
+#, c-format
+msgid "Plug in %ls first."
+msgstr "Schließen Sie zuerst %ls an."
 
 #, c-format
 msgid "Is %ls a copy of another disk?"
@@ -10396,6 +10624,51 @@ msgstr[0] ""
 msgstr[1] ""
 "Keine der %lld Dateien hier hat auf einem Laufwerk eine Kopie, daher können sie nicht wiederhergestellt werden."
 
+#, c-format
+msgid "%lld file is gone from here, in a change of many files at once"
+msgid_plural "%lld files are gone from here, in a change of many files at once"
+msgstr[0] ""
+"%lld Datei ist von hier verschwunden, bei einer Änderung vieler Dateien auf einmal"
+msgstr[1] ""
+"%lld Dateien sind von hier verschwunden, bei einer Änderung vieler Dateien auf einmal"
+
+msgid ""
+"That is what ransomware encrypting your files looks like. Your drives hold the files as they were at their last backup. A restore of what is in the folders now leaves them out."
+msgstr ""
+"So sieht es aus, wenn Ransomware Ihre Dateien verschlüsselt. Ihre Laufwerke haben die Dateien, wie sie bei ihrer letzten Sicherung waren. Eine Wiederherstellung dessen, was jetzt in den Ordnern ist, lässt sie aus."
+
+#, c-format
+msgid ""
+"\n"
+"\n"
+"%lld new file came in that change. No drive holds it."
+msgid_plural ""
+"\n"
+"\n"
+"%lld new files came in that change. No drive holds them."
+msgstr[0] ""
+"\n"
+"\n"
+"%lld neue Datei kam mit dieser Änderung. Kein Laufwerk hat sie."
+msgstr[1] ""
+"\n"
+"\n"
+"%lld neue Dateien kamen mit dieser Änderung. Kein Laufwerk hat sie."
+
+msgid ""
+"Restore the files as they were before the change\n"
+"Every file that changed or is gone, from the drives, into a folder you choose. Nothing there is overwritten."
+msgstr ""
+"Die Dateien so wiederherstellen, wie sie vor der Änderung waren\n"
+"Jede Datei, die geändert wurde oder verschwunden ist, von den Laufwerken in einen Ordner, den Sie wählen. Dort wird nichts überschrieben."
+
+msgid ""
+"Restore what is in the folders now\n"
+"Without the files that are gone."
+msgstr ""
+"Wiederherstellen, was jetzt in den Ordnern ist\n"
+"Ohne die verschwundenen Dateien."
+
 msgid ""
 "Pick what to restore on the Files tab first: a backup root, a folder inside it, or a file. Then choose Restore again."
 msgstr ""
@@ -10888,6 +11161,12 @@ msgstr[0] ""
 msgstr[1] ""
 "Zum Wiederherstellen von %lld gelöschten Dateien werden diese Laufwerke benötigt:\n"
 "\n"
+
+#, c-format
+msgid "    %d. %ls: %lld file (%ls)%ls\n"
+msgid_plural "    %d. %ls: %lld files (%ls)%ls\n"
+msgstr[0] "    %d. %ls: %lld Datei (%ls)%ls\n"
+msgstr[1] "    %d. %ls: %lld Dateien (%ls)%ls\n"
 
 msgid ""
 "\n"
@@ -12002,6 +12281,68 @@ msgstr[1] ""
 "Nicht angesehen, weil nicht angeschlossen: %ls. Falls auf eines davon nach dem %ls gesichert wurde, enthält es eine neuere Kopie der Datenbank: Schließen Sie es an und holen Sie die Datenbank stattdessen von dort zurück."
 
 #, c-format
+msgid "%lld file on this PC is not brought up to date yet"
+msgid_plural "%lld files on this PC are not brought up to date yet"
+msgstr[0] "%lld Datei auf diesem PC ist noch nicht auf dem neuesten Stand"
+msgstr[1] "%lld Dateien auf diesem PC sind noch nicht auf dem neuesten Stand"
+
+#, c-format
+msgid "%lld file is an older version than its last backup.\n"
+msgid_plural "%lld files are older versions than their last backup.\n"
+msgstr[0] "%lld Datei ist eine ältere Version als ihre letzte Sicherung.\n"
+msgstr[1] "%lld Dateien sind ältere Versionen als ihre letzte Sicherung.\n"
+
+#, c-format
+msgid "%lld backed-up file is not here.\n"
+msgid_plural "%lld backed-up files are not here.\n"
+msgstr[0] "%lld gesicherte Datei ist nicht hier.\n"
+msgstr[1] "%lld gesicherte Dateien sind nicht hier.\n"
+
+msgid ""
+"That is since the database was recovered, or a backup root was pointed at another folder: BRODALF does not count them as changed or deleted by you."
+msgstr ""
+"Das ist so, seit die Datenbank vom Laufwerk geholt oder ein Quellordner auf einen anderen Ordner gerichtet wurde: BRODALF zählt sie nicht als von Ihnen geändert oder gelöscht."
+
+#, c-format
+msgid ""
+"\n"
+"\n"
+"Plug in the drive that has the last version of %lld of them: %ls."
+msgid_plural ""
+"\n"
+"\n"
+"Plug in the drives that have the last versions of %lld of them: %ls."
+msgstr[0] ""
+"\n"
+"\n"
+"Schließen Sie das Laufwerk an, das die letzte Version von %lld davon hat: %ls."
+msgstr[1] ""
+"\n"
+"\n"
+"Schließen Sie die Laufwerke an, die die letzten Versionen von %lld davon haben: %ls."
+
+msgid ""
+"Bring them up to date\n"
+"BRODALF puts the last version of each back in its folder, from the drives plugged in. An older file is taken away only when a drive holds a good copy of it."
+msgstr ""
+"Auf den neuesten Stand bringen\n"
+"BRODALF legt die letzte Version jeder Datei von den angeschlossenen Laufwerken wieder in ihren Ordner. Eine ältere Datei wird nur entfernt, wenn ein Laufwerk eine intakte Kopie von ihr hat."
+
+msgid ""
+"They are right as they are\n"
+"The scan then counts them as changed or deleted since their last backup."
+msgstr ""
+"Sie sind richtig, wie sie sind\n"
+"Der Scan zählt sie dann als seit ihrer letzten Sicherung geändert oder gelöscht."
+
+msgid ""
+"Not now\n"
+"Backups leave them out until then. The top of the window says so."
+msgstr ""
+"Jetzt nicht\n"
+"Sicherungen lassen sie bis dahin aus. Oben im Fenster steht es."
+
+#, c-format
 msgid "%lld new file"
 msgid_plural "%lld new files"
 msgstr[0] "%lld neue Datei"
@@ -12028,6 +12369,16 @@ msgstr[0] ""
 "Sie stammt von %ls. %lld Quellordner wurde nicht gefunden, daher ist nicht bekannt, was sich darin seitdem geändert hat."
 msgstr[1] ""
 "Sie stammt von %ls. %lld Quellordner wurden nicht gefunden, daher ist nicht bekannt, was sich darin seitdem geändert hat."
+
+#, c-format
+msgid ""
+"It came from %ls. %lld file on this PC is not brought up to date yet: do that before you back up."
+msgid_plural ""
+"It came from %ls. %lld files on this PC are not brought up to date yet: do that before you back up."
+msgstr[0] ""
+"Sie kam von %ls. %lld Datei auf diesem PC ist noch nicht auf dem neuesten Stand: Holen Sie das nach, bevor Sie sichern."
+msgstr[1] ""
+"Sie kam von %ls. %lld Dateien auf diesem PC sind noch nicht auf dem neuesten Stand: Holen Sie das nach, bevor Sie sichern."
 
 #, c-format
 msgid ""
@@ -12058,39 +12409,19 @@ msgstr[1] ""
 "\n"
 "Jetzt anzeigen? Sichern Sie die Änderungen, die von Ihnen sind, und stellen Sie die intakten Kopien der anderen von Ihren Laufwerken wieder her."
 
-msgid "On a plugged-in drive"
-msgstr "Auf einem angeschlossenen Laufwerk"
-
-msgid "Changed since backup"
-msgstr "Seit Sicherung geändert"
-
-msgid "Drive not plugged in"
-msgstr "Laufwerk nicht angeschlossen"
-
-msgid "Not backed up"
-msgstr "Nicht gesichert"
-
-msgid "Copy damaged"
-msgstr "Kopie beschädigt"
-
-msgid "Deleted"
-msgstr "Gelöscht"
-
-msgid "Some on a plugged-in drive"
-msgstr "Teils auf einem angeschlossenen Laufwerk"
-
-msgid "Only in an extra place"
-msgstr "Nur an einem Zusatzort"
-
 #, c-format
 msgid "%ls (an older version: %ls)"
 msgstr "%ls (eine ältere Version: %ls)"
 
-msgid "(no copies)"
-msgstr "(keine Kopien)"
+#, c-format
+msgid "only an older version: %ls"
+msgstr "nur eine ältere Version: %ls"
 
 msgid "Left out by a skip rule"
 msgstr "Durch eine Ausschlussregel ausgelassen"
+
+msgid "(no copies)"
+msgstr "(keine Kopien)"
 
 msgid "No files or folders match."
 msgstr "Keine passenden Dateien oder Ordner."
@@ -12317,6 +12648,9 @@ msgstr "Alles wiederherstellen..."
 msgid "Restore deleted files..."
 msgstr "Gelöschte Dateien wiederherstellen..."
 
+msgid "Restore the changed files as they were..."
+msgstr "Geänderte Dateien wiederherstellen, wie sie waren..."
+
 msgid "Continue the restore that waits for drives"
 msgstr "Auf Laufwerke wartende Wiederherstellung fortsetzen"
 
@@ -12489,6 +12823,16 @@ msgstr[1] ""
 " %ls davon warten darauf, dass ein Scan sie liest: Bis dahin kann kein Laufwerk sie aufnehmen."
 
 #, c-format
+msgid ""
+" %lld file on this PC is not brought up to date yet, so a backup leaves it out."
+msgid_plural ""
+" %lld files on this PC are not brought up to date yet, so a backup leaves them out."
+msgstr[0] ""
+" %lld Datei auf diesem PC ist noch nicht auf dem neuesten Stand, daher lässt eine Sicherung sie aus."
+msgstr[1] ""
+" %lld Dateien auf diesem PC sind noch nicht auf dem neuesten Stand, daher lässt eine Sicherung sie aus."
+
+#, c-format
 msgid " %lld backup root is left out of backups."
 msgid_plural " %lld backup roots are left out of backups."
 msgstr[0] " %lld Quellordner wird bei Sicherungen ausgelassen."
@@ -12626,6 +12970,16 @@ msgstr[0] ""
 " Bei %lld davon wurde die Kopie hier als fehlend oder beschädigt erkannt: Sie wird an ihrem Platz neu geschrieben, und eine beschädigte Datei wird zuerst beiseitegelegt."
 msgstr[1] ""
 " Bei %lld davon wurden die Kopien hier als fehlend oder beschädigt erkannt: Sie werden an ihren Plätzen neu geschrieben, und beschädigte Dateien werden zuerst beiseitegelegt."
+
+#, c-format
+msgid ""
+" %lld of them is now to be encrypted: an encrypted copy goes beside the one that is not, which stays."
+msgid_plural ""
+" %lld of them are now to be encrypted: encrypted copies go beside those that are not, which stay."
+msgstr[0] ""
+" %lld davon soll jetzt verschlüsselt werden: Eine verschlüsselte Kopie kommt neben die unverschlüsselte, die bleibt."
+msgstr[1] ""
+" %lld davon sollen jetzt verschlüsselt werden: Verschlüsselte Kopien kommen neben die unverschlüsselten, die bleiben."
 
 #, c-format
 msgid ""
@@ -13141,6 +13495,22 @@ msgstr ""
 #, c-format
 msgid "Selected on the Files tab: %ls\n"
 msgstr "Ausgewählt auf der Registerkarte „Dateien“: %ls\n"
+
+#, c-format
+msgid ""
+"%lld file is gone from it, in a change of many files at once, as ransomware leaves it. Your drives hold it: press Restore the changed files as they were... to get it back.\n"
+msgid_plural ""
+"%lld files are gone from it, in a change of many files at once, as ransomware leaves it. Your drives hold them: press Restore the changed files as they were... to get them back.\n"
+msgstr[0] ""
+"%lld Datei ist daraus verschwunden, bei einer Änderung vieler Dateien auf einmal, wie Ransomware sie hinterlässt. Ihre Laufwerke haben sie: Wählen Sie „Geänderte Dateien wiederherstellen, wie sie waren...“, um sie zurückzuholen.\n"
+msgstr[1] ""
+"%lld Dateien sind daraus verschwunden, bei einer Änderung vieler Dateien auf einmal, wie Ransomware sie hinterlässt. Ihre Laufwerke haben sie: Wählen Sie „Geänderte Dateien wiederherstellen, wie sie waren...“, um sie zurückzuholen.\n"
+
+#, c-format
+msgid "%lld new file came in that change. No drive holds it.\n"
+msgid_plural "%lld new files came in that change. No drive holds them.\n"
+msgstr[0] "%lld neue Datei kam mit dieser Änderung. Kein Laufwerk hat sie.\n"
+msgstr[1] "%lld neue Dateien kamen mit dieser Änderung. Kein Laufwerk hat sie.\n"
 
 msgid "    There is nothing in it to restore.\n"
 msgstr "    Darin gibt es nichts wiederherzustellen.\n"
@@ -13995,6 +14365,15 @@ msgid ""
 msgstr ""
 "%lld seiner Dateien fehlen, und an ihrer Stelle liegen %lld Dateien, die BRODALF nicht kennt. Seine Kopien auf Ihren Laufwerken sind, wie sie waren. Wenn Sie das nicht waren, stellen Sie den Quellordner in einem anderen Ordner wieder her."
 
+#, c-format
+msgid ""
+"Older than their last backup: %lld. Not here: %lld. Your drives have the last versions. Bring the files up to date before you back up."
+msgstr ""
+"Älter als ihre letzte Sicherung: %lld. Nicht hier: %lld. Ihre Laufwerke haben die letzten Versionen. Bringen Sie die Dateien auf den neuesten Stand, bevor Sie sichern."
+
+msgid "Bring them up to date..."
+msgstr "Auf den neuesten Stand bringen..."
+
 msgid ""
 "Its files are counted once a scan of it finishes. A scan you stop keeps what it read, and the next one goes on from there."
 msgid_plural ""
@@ -14709,6 +15088,23 @@ msgid "Your database was recovered from a backup drive"
 msgstr "Ihre Datenbank wurde von einem Sicherungslaufwerk zurückgeholt"
 
 #, c-format
+msgid "%.100ls has a newer copy of this database"
+msgstr "%.100ls hat eine neuere Kopie dieser Datenbank"
+
+#, c-format
+msgid ""
+"The open database does not know the last backup of %lld file. What is on this PC may be an older version, and a restore from the open database misses the newer one."
+msgid_plural ""
+"The open database does not know the last backup of %lld files. What is on this PC may be older versions, and a restore from the open database misses the newer ones."
+msgstr[0] ""
+"Die geöffnete Datenbank kennt die letzte Sicherung von %lld Datei nicht. Auf diesem PC ist womöglich eine ältere Version, und einer Wiederherstellung aus der geöffneten Datenbank fehlt die neuere."
+msgstr[1] ""
+"Die geöffnete Datenbank kennt die letzte Sicherung von %lld Dateien nicht. Auf diesem PC sind womöglich ältere Versionen, und einer Wiederherstellung aus der geöffneten Datenbank fehlen die neueren."
+
+msgid "Recover from this drive..."
+msgstr "Von diesem Laufwerk holen..."
+
+#, c-format
 msgid ""
 "Removed %lld half-written file the restore left in %ls (ending in .brodalf-tmp, BRODALF's own)."
 msgid_plural ""
@@ -15011,6 +15407,12 @@ msgstr "In der Cloud geändert"
 msgid "Online-only"
 msgstr "Nur online"
 
+msgid "Older version here"
+msgstr "Ältere Version hier"
+
+msgid "Not here yet"
+msgstr "Noch nicht hier"
+
 msgid "Could not be read"
 msgstr "Nicht lesbar"
 
@@ -15029,6 +15431,10 @@ msgid "%d may be damaged"
 msgid_plural "%d may be damaged"
 msgstr[0] "%d möglicherweise beschädigt"
 msgstr[1] "%d möglicherweise beschädigt"
+
+#, c-format
+msgid "%ls of %ls on %ls"
+msgstr "%ls von %ls auf %ls"
 
 msgid "Blue"
 msgstr "Blau"
@@ -16119,337 +16525,3 @@ msgstr "Auch die Namen der Dateien und Ordner dort verbergen"
 
 msgid "Add it"
 msgstr "Hinzufügen"
-
-#, c-format
-msgid ""
-"%ls file was not restored: it came with the change of many files at once, so it was never backed up."
-msgstr ""
-"%ls Datei wurde nicht wiederhergestellt: Sie kam mit der Änderung vieler Dateien auf einmal und wurde daher nie gesichert."
-
-#, c-format
-msgid ""
-"%ls files were not restored: they came with the change of many files at once, so they were never backed up."
-msgstr ""
-"%ls Dateien wurden nicht wiederhergestellt: Sie kamen mit der Änderung vieler Dateien auf einmal und wurden daher nie gesichert."
-
-#, c-format
-msgid ""
-"%ls: every copy of what it held then was found damaged or missing, so it was not restored."
-msgstr ""
-"%ls: Jede Kopie des damaligen Inhalts wurde beschädigt oder gar nicht mehr gefunden, daher wurde die Datei nicht wiederhergestellt."
-
-#, c-format
-msgid ""
-"%ls was not backed up while it was as it was then, so it was not restored."
-msgstr ""
-"%ls wurde in dem damaligen Zustand nie gesichert und daher nicht wiederhergestellt."
-
-msgid "The copy of the database cannot be read."
-msgstr "Die Kopie der Datenbank kann nicht gelesen werden."
-
-#, c-format
-msgid ""
-"%ls is where a folder must go, and no drive holds it, so it was left as it is."
-msgstr ""
-"%ls ist da, wo ein Ordner hin muss, und kein Laufwerk hat die Datei, daher wurde sie so gelassen."
-
-#, c-format
-msgid "%ls changed since it was scanned, so it was left as it is."
-msgstr ""
-"%ls hat sich seit dem Scan geändert und wurde daher so gelassen, wie sie ist."
-
-#, c-format
-msgid "%ls is in use or cannot be renamed, so it was left as it is."
-msgstr ""
-"%ls ist in Benutzung oder kann nicht umbenannt werden und wurde daher so gelassen."
-
-#, c-format
-msgid "%ls could not be given its name back. It is %ls now."
-msgstr "%ls konnte ihren Namen nicht zurückbekommen. Sie heißt jetzt %ls."
-
-#, c-format
-msgid "The older version of %ls could not be removed. It is %ls now."
-msgstr ""
-"Die ältere Version von %ls konnte nicht entfernt werden. Sie heißt jetzt %ls."
-
-#, c-format
-msgid "The older version of %ls is on no drive, so it is kept as %ls."
-msgstr ""
-"Die ältere Version von %ls ist auf keinem Laufwerk und bleibt daher als %ls erhalten."
-
-#, c-format
-msgid ""
-" %lld file is left out until it is brought up to date: it is older here than its last backup, or not here."
-msgid_plural ""
-" %lld files are left out until they are brought up to date: they are older here than their last backup, or not here."
-msgstr[0] ""
-" %lld Datei wird ausgelassen, bis sie auf den neuesten Stand gebracht ist: Sie ist hier älter als ihre letzte Sicherung oder nicht hier."
-msgstr[1] ""
-" %lld Dateien werden ausgelassen, bis sie auf den neuesten Stand gebracht sind: Sie sind hier älter als ihre letzte Sicherung oder nicht hier."
-
-#, c-format
-msgid " %lld file was brought up to date."
-msgid_plural " %lld files were brought up to date."
-msgstr[0] " %lld Datei wurde auf den neuesten Stand gebracht."
-msgstr[1] " %lld Dateien wurden auf den neuesten Stand gebracht."
-
-#, c-format
-msgid ""
-" The older version of %lld file stays beside the new one; the log says why."
-msgid_plural ""
-" The older versions of %lld files stay beside the new ones; the log says why."
-msgstr[0] ""
-" Die ältere Version von %lld Datei bleibt neben der neuen; das Protokoll nennt den Grund."
-msgstr[1] ""
-" Die älteren Versionen von %lld Dateien bleiben neben den neuen; das Protokoll nennt den Grund."
-
-#, c-format
-msgid " %lld file could not be brought up to date; the log says why."
-msgid_plural " %lld files could not be brought up to date; the log says why."
-msgstr[0] ""
-" %lld Datei konnte nicht auf den neuesten Stand gebracht werden; das Protokoll nennt den Grund."
-msgstr[1] ""
-" %lld Dateien konnten nicht auf den neuesten Stand gebracht werden; das Protokoll nennt den Grund."
-
-#, c-format
-msgid ""
-" %lld file is not brought up to date yet: it is older here than its last backup, or not here."
-msgid_plural ""
-" %lld files are not brought up to date yet: they are older here than their last backup, or not here."
-msgstr[0] ""
-" %lld Datei ist noch nicht auf dem neuesten Stand: Sie ist hier älter als ihre letzte Sicherung oder nicht hier."
-msgstr[1] ""
-" %lld Dateien sind noch nicht auf dem neuesten Stand: Sie sind hier älter als ihre letzte Sicherung oder nicht hier."
-
-msgid "an older version is here: not brought up to date yet"
-msgstr "hier ist eine ältere Version: noch nicht auf dem neuesten Stand"
-
-msgid "not here: not brought up to date yet"
-msgstr "nicht hier: noch nicht auf dem neuesten Stand"
-
-msgid ""
-"What is on this PC is not its last version, so a backup skips it until it is brought up to date (see the top of the window)."
-msgstr ""
-"Auf diesem PC ist nicht ihre letzte Version, daher überspringt eine Sicherung sie, bis sie auf den neuesten Stand gebracht ist (siehe oben im Fenster)."
-
-msgid "An older version. The last one is on your drives."
-msgstr "Eine ältere Version. Die letzte ist auf Ihren Laufwerken."
-
-msgid "Not there. The last version is on your drives."
-msgstr "Nicht da. Die letzte Version ist auf Ihren Laufwerken."
-
-msgid "An older version is here: not brought up to date yet. "
-msgstr "Hier ist eine ältere Version: noch nicht auf dem neuesten Stand. "
-
-msgid "Not here: not brought up to date yet. "
-msgstr "Nicht hier: noch nicht auf dem neuesten Stand. "
-
-msgid ""
-"Backed up, but its copies were found damaged or missing, or are on a lost drive. "
-msgstr ""
-"Gesichert, aber die Kopien wurden beschädigt oder gar nicht mehr gefunden oder sind auf einem verlorenen Laufwerk. "
-
-#, c-format
-msgid ""
-"\n"
-"\n"
-"The open one does not know the last backup of %lld file (%lld new, %lld changed since). If the file here was restored from another drive, it is an older version."
-msgid_plural ""
-"\n"
-"\n"
-"The open one does not know the last backup of %lld files (%lld new, %lld changed since). If the files here were restored from another drive, they are older versions."
-msgstr[0] ""
-"\n"
-"\n"
-"Die geöffnete kennt die letzte Sicherung von %lld Datei nicht (%lld neu, %lld seitdem geändert). Wurde die Datei hier von einem anderen Laufwerk wiederhergestellt, ist sie eine ältere Version."
-msgstr[1] ""
-"\n"
-"\n"
-"Die geöffnete kennt die letzte Sicherung von %lld Dateien nicht (%lld neu, %lld seitdem geändert). Wurden die Dateien hier von einem anderen Laufwerk wiederhergestellt, sind sie ältere Versionen."
-
-msgid ""
-"The open one knows the last backup of every file that the drive's copy lists."
-msgstr ""
-"Die geöffnete kennt die letzte Sicherung jeder Datei, die in der Kopie auf dem Laufwerk steht."
-
-#, c-format
-msgid "Plug in %ls first."
-msgstr "Schließen Sie zuerst %ls an."
-
-#, c-format
-msgid "%lld file is gone from here, in a change of many files at once"
-msgid_plural "%lld files are gone from here, in a change of many files at once"
-msgstr[0] ""
-"%lld Datei ist von hier verschwunden, bei einer Änderung vieler Dateien auf einmal"
-msgstr[1] ""
-"%lld Dateien sind von hier verschwunden, bei einer Änderung vieler Dateien auf einmal"
-
-msgid ""
-"That is what ransomware encrypting your files looks like. Your drives hold the files as they were at their last backup. A restore of what is in the folders now leaves them out."
-msgstr ""
-"So sieht es aus, wenn Ransomware Ihre Dateien verschlüsselt. Ihre Laufwerke haben die Dateien, wie sie bei ihrer letzten Sicherung waren. Eine Wiederherstellung dessen, was jetzt in den Ordnern ist, lässt sie aus."
-
-#, c-format
-msgid ""
-"\n"
-"\n"
-"%lld new file came in that change. No drive holds it."
-msgid_plural ""
-"\n"
-"\n"
-"%lld new files came in that change. No drive holds them."
-msgstr[0] ""
-"\n"
-"\n"
-"%lld neue Datei kam mit dieser Änderung. Kein Laufwerk hat sie."
-msgstr[1] ""
-"\n"
-"\n"
-"%lld neue Dateien kamen mit dieser Änderung. Kein Laufwerk hat sie."
-
-msgid ""
-"Restore the files as they were before the change\n"
-"Every file that changed or is gone, from the drives, into a folder you choose. Nothing there is overwritten."
-msgstr ""
-"Die Dateien so wiederherstellen, wie sie vor der Änderung waren\n"
-"Jede Datei, die geändert wurde oder verschwunden ist, von den Laufwerken in einen Ordner, den Sie wählen. Dort wird nichts überschrieben."
-
-msgid ""
-"Restore what is in the folders now\n"
-"Without the files that are gone."
-msgstr ""
-"Wiederherstellen, was jetzt in den Ordnern ist\n"
-"Ohne die verschwundenen Dateien."
-
-#, c-format
-msgid "%lld file on this PC is not brought up to date yet"
-msgid_plural "%lld files on this PC are not brought up to date yet"
-msgstr[0] "%lld Datei auf diesem PC ist noch nicht auf dem neuesten Stand"
-msgstr[1] "%lld Dateien auf diesem PC sind noch nicht auf dem neuesten Stand"
-
-#, c-format
-msgid "%lld file is an older version than its last backup.\n"
-msgid_plural "%lld files are older versions than their last backup.\n"
-msgstr[0] "%lld Datei ist eine ältere Version als ihre letzte Sicherung.\n"
-msgstr[1] "%lld Dateien sind ältere Versionen als ihre letzte Sicherung.\n"
-
-#, c-format
-msgid "%lld backed-up file is not here.\n"
-msgid_plural "%lld backed-up files are not here.\n"
-msgstr[0] "%lld gesicherte Datei ist nicht hier.\n"
-msgstr[1] "%lld gesicherte Dateien sind nicht hier.\n"
-
-msgid ""
-"That is since the database was recovered, or a backup root was pointed at another folder: BRODALF does not count them as changed or deleted by you."
-msgstr ""
-"Das ist so, seit die Datenbank vom Laufwerk geholt oder ein Quellordner auf einen anderen Ordner gerichtet wurde: BRODALF zählt sie nicht als von Ihnen geändert oder gelöscht."
-
-#, c-format
-msgid ""
-"\n"
-"\n"
-"Plug in the drive that has the last version of %lld of them: %ls."
-msgid_plural ""
-"\n"
-"\n"
-"Plug in the drives that have the last versions of %lld of them: %ls."
-msgstr[0] ""
-"\n"
-"\n"
-"Schließen Sie das Laufwerk an, das die letzte Version von %lld davon hat: %ls."
-msgstr[1] ""
-"\n"
-"\n"
-"Schließen Sie die Laufwerke an, die die letzten Versionen von %lld davon haben: %ls."
-
-msgid ""
-"Bring them up to date\n"
-"BRODALF puts the last version of each back in its folder, from the drives plugged in. An older file is taken away only when a drive holds a good copy of it."
-msgstr ""
-"Auf den neuesten Stand bringen\n"
-"BRODALF legt die letzte Version jeder Datei von den angeschlossenen Laufwerken wieder in ihren Ordner. Eine ältere Datei wird nur entfernt, wenn ein Laufwerk eine intakte Kopie von ihr hat."
-
-msgid ""
-"They are right as they are\n"
-"The scan then counts them as changed or deleted since their last backup."
-msgstr ""
-"Sie sind richtig, wie sie sind\n"
-"Der Scan zählt sie dann als seit ihrer letzten Sicherung geändert oder gelöscht."
-
-msgid ""
-"Not now\n"
-"Backups leave them out until then. The top of the window says so."
-msgstr ""
-"Jetzt nicht\n"
-"Sicherungen lassen sie bis dahin aus. Oben im Fenster steht es."
-
-#, c-format
-msgid ""
-"It came from %ls. %lld file on this PC is not brought up to date yet: do that before you back up."
-msgid_plural ""
-"It came from %ls. %lld files on this PC are not brought up to date yet: do that before you back up."
-msgstr[0] ""
-"Sie kam von %ls. %lld Datei auf diesem PC ist noch nicht auf dem neuesten Stand: Holen Sie das nach, bevor Sie sichern."
-msgstr[1] ""
-"Sie kam von %ls. %lld Dateien auf diesem PC sind noch nicht auf dem neuesten Stand: Holen Sie das nach, bevor Sie sichern."
-
-msgid "Restore the changed files as they were..."
-msgstr "Geänderte Dateien wiederherstellen, wie sie waren..."
-
-#, c-format
-msgid ""
-" %lld file on this PC is not brought up to date yet, so a backup leaves it out."
-msgid_plural ""
-" %lld files on this PC are not brought up to date yet, so a backup leaves them out."
-msgstr[0] ""
-" %lld Datei auf diesem PC ist noch nicht auf dem neuesten Stand, daher lässt eine Sicherung sie aus."
-msgstr[1] ""
-" %lld Dateien auf diesem PC sind noch nicht auf dem neuesten Stand, daher lässt eine Sicherung sie aus."
-
-#, c-format
-msgid ""
-"%lld file is gone from it, in a change of many files at once, as ransomware leaves it. Your drives hold it: press Restore the changed files as they were... to get it back.\n"
-msgid_plural ""
-"%lld files are gone from it, in a change of many files at once, as ransomware leaves it. Your drives hold them: press Restore the changed files as they were... to get them back.\n"
-msgstr[0] ""
-"%lld Datei ist daraus verschwunden, bei einer Änderung vieler Dateien auf einmal, wie Ransomware sie hinterlässt. Ihre Laufwerke haben sie: Wählen Sie „Geänderte Dateien wiederherstellen, wie sie waren...“, um sie zurückzuholen.\n"
-msgstr[1] ""
-"%lld Dateien sind daraus verschwunden, bei einer Änderung vieler Dateien auf einmal, wie Ransomware sie hinterlässt. Ihre Laufwerke haben sie: Wählen Sie „Geänderte Dateien wiederherstellen, wie sie waren...“, um sie zurückzuholen.\n"
-
-#, c-format
-msgid "%lld new file came in that change. No drive holds it.\n"
-msgid_plural "%lld new files came in that change. No drive holds them.\n"
-msgstr[0] "%lld neue Datei kam mit dieser Änderung. Kein Laufwerk hat sie.\n"
-msgstr[1] "%lld neue Dateien kamen mit dieser Änderung. Kein Laufwerk hat sie.\n"
-
-#, c-format
-msgid ""
-"Older than their last backup: %lld. Not here: %lld. Your drives have the last versions. Bring the files up to date before you back up."
-msgstr ""
-"Älter als ihre letzte Sicherung: %lld. Nicht hier: %lld. Ihre Laufwerke haben die letzten Versionen. Bringen Sie die Dateien auf den neuesten Stand, bevor Sie sichern."
-
-msgid "Bring them up to date..."
-msgstr "Auf den neuesten Stand bringen..."
-
-#, c-format
-msgid "%.100ls has a newer copy of this database"
-msgstr "%.100ls hat eine neuere Kopie dieser Datenbank"
-
-#, c-format
-msgid ""
-"The open database does not know the last backup of %lld file. What is on this PC may be an older version, and a restore from the open database misses the newer one."
-msgid_plural ""
-"The open database does not know the last backup of %lld files. What is on this PC may be older versions, and a restore from the open database misses the newer ones."
-msgstr[0] ""
-"Die geöffnete Datenbank kennt die letzte Sicherung von %lld Datei nicht. Auf diesem PC ist womöglich eine ältere Version, und einer Wiederherstellung aus der geöffneten Datenbank fehlt die neuere."
-msgstr[1] ""
-"Die geöffnete Datenbank kennt die letzte Sicherung von %lld Dateien nicht. Auf diesem PC sind womöglich ältere Versionen, und einer Wiederherstellung aus der geöffneten Datenbank fehlen die neueren."
-
-msgid "Recover from this drive..."
-msgstr "Von diesem Laufwerk holen..."
-
-msgid "Older version here"
-msgstr "Ältere Version hier"
-
-msgid "Not here yet"
-msgstr "Noch nicht hier"

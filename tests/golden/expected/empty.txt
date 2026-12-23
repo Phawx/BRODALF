@@ -392,6 +392,7 @@ $ tree --json
   "files": 0,
   "files_available": 0,
   "files_older_only": 0,
+  "files_backed_up": 0,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": []

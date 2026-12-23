@@ -1195,6 +1195,7 @@ $ preview Blue --json
  "files_new": 1,
  "files_changed": 2,
  "files_again": 0,
+ "files_to_encrypt": 0,
  "free_bytes": <size>,
  "leftover_bytes": 0,
  "free_is_current": true,
@@ -1252,6 +1253,7 @@ $ preview Red --json
  "files_new": 1,
  "files_changed": 2,
  "files_again": 0,
+ "files_to_encrypt": 0,
  "free_bytes": <size>,
  "leftover_bytes": 0,
  "free_is_current": true,
@@ -1691,7 +1693,8 @@ $ search 2020 --json
    "Blue",
    "Red"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  },
  {
   "root": "Photos",
@@ -1703,7 +1706,8 @@ $ search 2020 --json
    "Blue",
    "Red"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  },
  {
   "root": "Photos",
@@ -1715,14 +1719,15 @@ $ search 2020 --json
    "Blue",
    "Red"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  }
 ]
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
 $ search *.txt
 [exit 0]
-Docs/letter.txt  [older version available]  Blue; Red
+Docs/letter.txt  [older version available]  only an older version is on Blue; Red
 Docs/new 1.txt  [no copy]  (no copies)
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
@@ -1735,11 +1740,10 @@ $ search *.txt --json
   "folder": false,
   "bytes": 352,
   "state": "older version available",
-  "drives": [
-   "Blue",
-   "Red"
-  ],
-  "drives_not_counting": []
+  "drives": [],
+  "drives_not_counting": [],
+  "connected": false,
+  "older_version_on": "Blue; Red"
  },
  {
   "root": "Docs",
@@ -1748,7 +1752,8 @@ $ search *.txt --json
   "bytes": 28,
   "state": "no copy",
   "drives": [],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": false
  }
 ]
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
@@ -1801,6 +1806,7 @@ $ versions Docs letter.txt --json
   "failed_drive_test": false,
   "same_disk_as_files": false,
   "drive_not_counted": false,
+  "extra_place": false,
   "kept_in": ""
  },
  {
@@ -1821,6 +1827,7 @@ $ versions Docs letter.txt --json
   "failed_drive_test": false,
   "same_disk_as_files": false,
   "drive_not_counted": false,
+  "extra_place": false,
   "kept_in": ""
  }
 ]
@@ -1862,7 +1869,7 @@ $ versions Docs no such file --json
 
 $ tree
 [exit 0]
-Docs  (<W>/Docs)  6 of 7 available, 2 only as an older version
+Docs  (<W>/Docs)  6 of 7 available, 2 only as an older version, 1 not backed up
  +   work/  (4 of 4 available, 1 only as an older version)
        old/  (2 of 2 available)
          2019.md
@@ -1872,14 +1879,14 @@ Docs  (<W>/Docs)  6 of 7 available, 2 only as an older version
      budget.csv
  ~   letter.txt  v2  [older version available]
  .   new 1.txt  [no copy]
-Photos  (<W>/Photos)  5 of 6 available
+Photos  (<W>/Photos)  5 of 6 available, 1 not backed up
      2020/  (2 of 2 available)
        beach.jpg
        hills.jpg
      2021/  (2 of 2 available)
        copy of snow.jpg
        snow.jpg
- .   2022/  (0 of 1 available)  [no copy]
+ .   2022/  (0 of 1 available, 1 not backed up)  [no copy]
  .     lake.jpg  [no copy]
      cover.jpg
 
@@ -1895,6 +1902,7 @@ $ tree --json
   "files": 7,
   "files_available": 6,
   "files_older_only": 2,
+  "files_backed_up": 4,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -1905,6 +1913,7 @@ $ tree --json
     "files": 4,
     "files_available": 4,
     "files_older_only": 1,
+    "files_backed_up": 3,
     "children": [
      {
       "name": "old",
@@ -1913,12 +1922,14 @@ $ tree --json
       "files": 2,
       "files_available": 2,
       "files_older_only": 0,
+      "files_backed_up": 2,
       "children": [
        {
         "name": "2019.md",
         "folder": false,
         "state": "available",
         "bytes": 108,
+        "connected": true,
         "version": 1,
         "versions": 1
        },
@@ -1927,6 +1938,7 @@ $ tree --json
         "folder": false,
         "state": "available",
         "bytes": 98,
+        "connected": true,
         "version": 1,
         "versions": 1
        }
@@ -1937,14 +1949,17 @@ $ tree --json
       "folder": false,
       "state": "older version available",
       "bytes": 465,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Blue, Red"
      },
      {
       "name": "plan.md",
       "folder": false,
       "state": "available",
       "bytes": 63,
+      "connected": true,
       "version": 1,
       "versions": 1
      }
@@ -1955,6 +1970,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 300,
+    "connected": true,
     "version": 1,
     "versions": 1
    },
@@ -1963,14 +1979,17 @@ $ tree --json
     "folder": false,
     "state": "older version available",
     "bytes": 352,
+    "connected": false,
     "version": 2,
-    "versions": 2
+    "versions": 2,
+    "older_version_on": "Blue, Red"
    },
    {
     "name": "new 1.txt",
     "folder": false,
     "state": "no copy",
     "bytes": 28,
+    "connected": false,
     "version": 1,
     "versions": 1
    }
@@ -1982,6 +2001,7 @@ $ tree --json
   "files": 6,
   "files_available": 5,
   "files_older_only": 0,
+  "files_backed_up": 5,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -1992,12 +2012,14 @@ $ tree --json
     "files": 2,
     "files_available": 2,
     "files_older_only": 0,
+    "files_backed_up": 2,
     "children": [
      {
       "name": "beach.jpg",
       "folder": false,
       "state": "available",
       "bytes": 2800,
+      "connected": true,
       "version": 1,
       "versions": 1
      },
@@ -2006,6 +2028,7 @@ $ tree --json
       "folder": false,
       "state": "available",
       "bytes": 3600,
+      "connected": true,
       "version": 1,
       "versions": 1
      }
@@ -2018,12 +2041,14 @@ $ tree --json
     "files": 2,
     "files_available": 2,
     "files_older_only": 0,
+    "files_backed_up": 2,
     "children": [
      {
       "name": "copy of snow.jpg",
       "folder": false,
       "state": "available",
       "bytes": 3200,
+      "connected": true,
       "version": 1,
       "versions": 1
      },
@@ -2032,6 +2057,7 @@ $ tree --json
       "folder": false,
       "state": "available",
       "bytes": 3200,
+      "connected": true,
       "version": 1,
       "versions": 1
      }
@@ -2044,12 +2070,14 @@ $ tree --json
     "files": 1,
     "files_available": 0,
     "files_older_only": 0,
+    "files_backed_up": 0,
     "children": [
      {
       "name": "lake.jpg",
       "folder": false,
       "state": "no copy",
       "bytes": 2004,
+      "connected": false,
       "version": 1,
       "versions": 1
      }
@@ -2060,6 +2088,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 1500,
+    "connected": true,
     "version": 1,
     "versions": 1
    }
@@ -2088,7 +2117,8 @@ $ restore-plan --json
    "files": 11,
    "bytes": 15199,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
  "files": 13,
@@ -2121,7 +2151,8 @@ $ restore-plan --root Docs --json
    "files": 6,
    "bytes": 899,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
  "files": 7,
@@ -2181,7 +2212,8 @@ $ restore-plan --before 2100-01-01 --json
    "files": 11,
    "bytes": 15199,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
  "files": 13,

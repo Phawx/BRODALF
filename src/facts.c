@@ -919,22 +919,29 @@ const bd_held *bd_held_get(const bd_facts *f, int64_t kind)
 
 /* ---- files whose contents another file's copy has ------------------------- */
 
-/* What it holds now has no copy of its own to restore from. */
+/* What it holds now is known, and has no copy of its own to restore from. */
+static int borrower_kind(const bd_held *h)
+{
+    return h->f.current && !h->f.cur_restorable && BD_OO_KNOWN(h->f.oo);
+}
+
 static int may_borrow(void *ctx, const bd_facts *t, const bd_held *h)
 {
     (void)ctx;
     (void)t;
-    return h->f.current && !h->f.cur_restorable;
+    return borrower_kind(h);
 }
 
-/* ... and an older version is on a drive plugged in: a restore gives that
- * one, unless another file's copy has what it holds now. */
-static int older_given(const bd_held *h)
+/* Some file of the kind has a copy that can be read now, or once its drive
+ * is plugged in: with none there is nothing to borrow. */
+static int may_lend(void *ctx, const bd_facts *t, const bd_held *h)
 {
-    return !h->f.deleted && h->f.current && !h->f.cur_restorable && h->f.restore_available;
+    (void)ctx;
+    (void)t;
+    return h->f.restorable;
 }
 
-typedef struct { borrower b; uint64_t key; char hash[BD_HASH_HEX_LEN + 1]; int found; } wanted;
+typedef struct { borrower b; uint64_t key; int64_t version_id; char hash[BD_HASH_HEX_LEN + 1]; int found; } wanted;
 
 /* Of a file's contents, enough to look for them. */
 static uint64_t contents_key(const char *hash, int64_t size)
@@ -959,9 +966,10 @@ static void borrow_fill(bd_facts *t)
     sqlite3_stmt *q = NULL, *own = NULL;
     if (t->borrow_known) return;
     t->borrow_known = 1;
+    if (!bd_kinds_files(t, may_lend, NULL, NULL)) return;
     char *kinds = bd_kinds_json(t, may_borrow, NULL);
     if (!kinds || strcmp(kinds, "[]") == 0) goto done;
-    if (sqlite3_prepare_v2(cat->db, "SELECT n.id, n.kind, n.rel_path, v.size, v.hash FROM json_each(?1) j CROSS JOIN nodes n INDEXED BY nodes_kind"
+    if (sqlite3_prepare_v2(cat->db, "SELECT n.id, n.kind, n.rel_path, v.size, v.hash, v.id FROM json_each(?1) j CROSS JOIN nodes n INDEXED BY nodes_kind"
                                     " ON n.kind=j.value CROSS JOIN versions v ON v.id=n.current_version_id",
                            -1, &q, NULL) != SQLITE_OK)
         goto done;
@@ -981,6 +989,7 @@ static void borrow_fill(bd_facts *t)
         x->b.node_id = sqlite3_column_int64(q, 0);
         x->b.kind = sqlite3_column_int64(q, 1);
         x->key = contents_key(hash, sqlite3_column_int64(q, 3));
+        x->version_id = sqlite3_column_int64(q, 5);
         snprintf(x->hash, sizeof(x->hash), "%s", hash);
         if (!(x->b.path = bd_strdup(p))) goto done;
         n++;
@@ -1006,7 +1015,7 @@ static void borrow_fill(bd_facts *t)
         size_t at = (size_t)key & mask;
         while (slots[at] && v[slots[at] - 1].key != key) at = (at + 1) & mask;
         wanted *x = slots[at] ? &v[slots[at] - 1] : NULL;
-        if (!x || x->found || strcmp(x->hash, hash) != 0) continue;
+        if (!x || x->found || strcmp(x->hash, hash) != 0 || x->version_id == sqlite3_column_int64(q, 0)) continue;
         sqlite3_bind_int64(own, 1, sqlite3_column_int64(q, 0));
         x->found = sqlite3_step(own) == SQLITE_ROW;
         sqlite3_reset(own);
@@ -1044,19 +1053,25 @@ int bd_borrows(bd_facts *t, int64_t node_id)
     return t->n_borrow && bsearch(&key, t->borrow, t->n_borrow, sizeof(key), cmp_borrower) != NULL;
 }
 
-const bd_pass_file *bd_held_file(bd_facts *t, const bd_held *h, int64_t node_id, bd_pass_file *own)
+const bd_pass_file *bd_held_same(const bd_held *h, bd_pass_file *own)
 {
-    if (!older_given(h) || !bd_borrows(t, node_id)) return &h->f;
     /* A restore gives its contents now, from where the other file's are. */
     *own = h->f;
+    own->same = 1;
     own->restore_version = own->current;
     own->restore_available = 0;
     return own;
 }
 
+const bd_pass_file *bd_held_file(bd_facts *t, const bd_held *h, int64_t node_id, bd_pass_file *own)
+{
+    if (!borrower_kind(h) || !bd_borrows(t, node_id)) return &h->f;
+    return bd_held_same(h, own);
+}
+
 int64_t bd_held_borrow(bd_facts *t, const bd_held *h, const char *under)
 {
-    if (!older_given(h)) return 0;
+    if (!borrower_kind(h)) return 0;
     bd_db_lock(t->cat);
     borrow_fill(t);
     bd_db_unlock(t->cat);
@@ -1065,6 +1080,36 @@ int64_t bd_held_borrow(bd_facts *t, const bd_held *h, const char *under)
     for (size_t i = 0; i < t->n_borrow; i++)
         k += t->borrow[i].kind == h->kind && (!len || (strncmp(t->borrow[i].path, under, len) == 0 && t->borrow[i].path[len] == '/'));
     return k;
+}
+
+/* ---- in one word -------------------------------------------------------- */
+
+bd_node_state bd_state_of(const bd_pass_file *f)
+{
+    if (f->deleted) return BD_STATE_DELETED;
+    int on_drive = BD_OO_KNOWN(f->oo) && f->cur_drive;
+    if (f->cur_available) return f->cp > 0 ? BD_STATE_AVAILABLE : BD_STATE_NOT_COUNTED;
+    if (f->same) return BD_STATE_SAME;
+    if (f->place_only) return BD_STATE_PLACE_ONLY;
+    if (f->restore_available) return BD_STATE_AVAILABLE_OLDER;
+    if (f->bad_connected) return BD_STATE_BAD;
+    if (f->cp > 0) return BD_STATE_OFFLINE;
+    if (on_drive) return BD_STATE_NOT_COUNTED;
+    if (f->cur_ok || f->older_ok) return BD_STATE_CHANGED;
+    return BD_STATE_NO_COPY;
+}
+
+/* Files with only an older version on a plugged-in drive come before those
+ * backed up on one that is not, so a folder whose files all changed since
+ * their backup is not called backed up (critique 0.23.0, U116). */
+bd_node_state bd_state_of_folder(const bd_folder_sum *s)
+{
+    static const bd_node_state FIRST[] = {BD_STATE_AVAILABLE_OLDER, BD_STATE_OFFLINE, BD_STATE_NOT_COUNTED, BD_STATE_CHANGED, BD_STATE_PLACE_ONLY};
+    if (!s || s->as[BD_STATE_AVAILABLE] == s->files) return BD_STATE_AVAILABLE;
+    if (s->as[BD_STATE_AVAILABLE] > 0) return BD_STATE_PARTIAL;
+    for (size_t i = 0; i < sizeof(FIRST) / sizeof(FIRST[0]); i++)
+        if (s->as[FIRST[i]] > 0) return FIRST[i];
+    return BD_STATE_NO_COPY;
 }
 
 /* A drive's part in a kind: see bd_drive_part. */
@@ -1143,10 +1188,6 @@ static void fact_fn(sqlite3_context *ctx, int argc, sqlite3_value **argv)
         p = bd_held_on(t, h, arg);
         sqlite3_result_int(ctx, p.any);
         break;
-    case BD_FACT_AGAIN_ON:
-        p = bd_held_on(t, h, arg);
-        sqlite3_result_int(ctx, p.bad);
-        break;
     case BD_FACT_GOOD_ON:
         p = bd_held_on(t, h, arg);
         sqlite3_result_int(ctx, p.good);
@@ -1156,17 +1197,6 @@ static void fact_fn(sqlite3_context *ctx, int argc, sqlite3_value **argv)
     case BD_FACT_BACKED_UP: sqlite3_result_int(ctx, h->f.backed_up); break;
     case BD_FACT_RESTORABLE: sqlite3_result_int(ctx, h->f.restorable); break;
     case BD_FACT_RESTORE_RANK: sqlite3_result_int64(ctx, h->f.restore_version - BD_KIND_CURRENT); break;
-    case BD_FACT_DISK: {
-        /* A copy that counts is on the disk of drive arg. */
-        int d = bd_pass_drive_index(t->w, arg), yes = 0;
-        for (int i = 0; d >= 0 && i < h->f.n_copies && !yes; i++) {
-            const bd_pass_copy *c = &h->f.copies[i];
-            yes = c->version_id == h->f.current && bd_pass_counts(t->w, &h->f, c) &&
-                  bd_pass_drive_at(t->w, c->drive)->disk == bd_pass_drive_at(t->w, d)->disk;
-        }
-        sqlite3_result_int(ctx, yes);
-        break;
-    }
     default: break;
     }
 }
@@ -1266,7 +1296,7 @@ static int audit_file(void *ctx, bd_pass *w, const bd_pass_file *f)
     /* What follows, from its rows and from its kind. */
     static const struct { const char *name; size_t off; } SAME[] = {
 #define F(x) {#x, offsetof(bd_pass_file, x)}
-        F(deleted), F(unread), F(online), F(cur_available), F(any_available), F(restore_available), F(cur_copy), F(copies_gone), F(behind), F(any_copy), F(place_only),
+        F(deleted), F(unread), F(online), F(cur_available), F(any_available), F(restore_available), F(cur_copy), F(copies_gone), F(behind), F(cur_drive), F(any_copy), F(place_only),
         F(cur_ok), F(older_ok), F(copies_counted), F(bad_connected), F(oo), F(cp), F(older_only), F(backed_up), F(cur_held), F(restorable)
 #undef F
     };

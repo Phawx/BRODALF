@@ -1310,6 +1310,7 @@ $ preview Ada's big drive --json
  "files_new": 0,
  "files_changed": 2,
  "files_again": 0,
+ "files_to_encrypt": 0,
  "free_bytes": <size>,
  "leftover_bytes": 0,
  "free_is_current": true,
@@ -1689,10 +1690,10 @@ Docs/A.txt  [available]  Ada's big drive
 Docs/a.txt  [available]  Ada's big drive
 Docs/café.txt  [looks like another name here: its accents are separate characters]  [available]  Ada's big drive
 Docs/café.txt  [looks like another name here: its accented letters are single characters]  [available]  Ada's big drive
-Docs/it's "quoted".txt  [older version available]  Ada's big drive
+Docs/it's "quoted".txt  [older version available]  only an older version is on Ada's big drive
 Docs/Straße/b.txt  [available]  Ada's big drive
 Docs/tab\there.txt  [available]  Ada's big drive
-Docs/two\nlines.txt  [older version available]  Ada's big drive
+Docs/two\nlines.txt  [older version available]  only an older version is on Ada's big drive
 Docs/日本/猫.txt  [available]  Ada's big drive
 ! "Ada's big drive" is plugged in at <W>/Red
 
@@ -1708,7 +1709,8 @@ $ search *.txt --json
   "drives": [
    "Ada's big drive"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  },
  {
   "root": "Docs",
@@ -1719,7 +1721,8 @@ $ search *.txt --json
   "drives": [
    "Ada's big drive"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  },
  {
   "root": "Docs",
@@ -1730,7 +1733,8 @@ $ search *.txt --json
   "drives": [
    "Ada's big drive"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  },
  {
   "root": "Docs",
@@ -1741,7 +1745,8 @@ $ search *.txt --json
   "drives": [
    "Ada's big drive"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  },
  {
   "root": "Docs",
@@ -1752,7 +1757,8 @@ $ search *.txt --json
   "drives": [
    "Ada's big drive"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  },
  {
   "root": "Docs",
@@ -1763,7 +1769,8 @@ $ search *.txt --json
   "drives": [
    "Ada's big drive"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  },
  {
   "root": "Docs",
@@ -1771,10 +1778,10 @@ $ search *.txt --json
   "folder": false,
   "bytes": 2,
   "state": "older version available",
-  "drives": [
-   "Ada's big drive"
-  ],
-  "drives_not_counting": []
+  "drives": [],
+  "drives_not_counting": [],
+  "connected": false,
+  "older_version_on": "Ada's big drive"
  },
  {
   "root": "Docs",
@@ -1785,7 +1792,8 @@ $ search *.txt --json
   "drives": [
    "Ada's big drive"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  },
  {
   "root": "Docs",
@@ -1796,7 +1804,8 @@ $ search *.txt --json
   "drives": [
    "Ada's big drive"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  },
  {
   "root": "Docs",
@@ -1804,10 +1813,10 @@ $ search *.txt --json
   "folder": false,
   "bytes": 2,
   "state": "older version available",
-  "drives": [
-   "Ada's big drive"
-  ],
-  "drives_not_counting": []
+  "drives": [],
+  "drives_not_counting": [],
+  "connected": false,
+  "older_version_on": "Ada's big drive"
  },
  {
   "root": "Docs",
@@ -1818,7 +1827,8 @@ $ search *.txt --json
   "drives": [
    "Ada's big drive"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  }
 ]
 ! "Ada's big drive" is plugged in at <W>/Red
@@ -1915,6 +1925,7 @@ $ tree --json
   "files": 13,
   "files_available": 13,
   "files_older_only": 2,
+  "files_backed_up": 11,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -1925,12 +1936,14 @@ $ tree --json
     "files": 1,
     "files_available": 1,
     "files_older_only": 0,
+    "files_backed_up": 1,
     "children": [
      {
       "name": "b.txt",
       "folder": false,
       "state": "available",
       "bytes": 1,
+      "connected": true,
       "version": 1,
       "versions": 1
      }
@@ -1943,12 +1956,14 @@ $ tree --json
     "files": 1,
     "files_available": 1,
     "files_older_only": 0,
+    "files_backed_up": 1,
     "children": [
      {
       "name": "猫.txt",
       "folder": false,
       "state": "available",
       "bytes": 3,
+      "connected": true,
       "version": 1,
       "versions": 1
      }
@@ -1959,6 +1974,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 6,
+    "connected": true,
     "version": 1,
     "versions": 1
    },
@@ -1967,6 +1983,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 6,
+    "connected": true,
     "version": 1,
     "versions": 1
    },
@@ -1975,6 +1992,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 7,
+    "connected": true,
     "version": 1,
     "versions": 1
    },
@@ -1983,6 +2001,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 5,
+    "connected": true,
     "version": 1,
     "versions": 1
    },
@@ -1991,6 +2010,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 7,
+    "connected": true,
     "version": 1,
     "versions": 1
    },
@@ -1999,6 +2019,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 3,
+    "connected": true,
     "version": 1,
     "versions": 1
    },
@@ -2007,6 +2028,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 3,
+    "connected": true,
     "version": 1,
     "versions": 1
    },
@@ -2015,6 +2037,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 5,
+    "connected": true,
     "version": 1,
     "versions": 1
    },
@@ -2023,14 +2046,17 @@ $ tree --json
     "folder": false,
     "state": "older version available",
     "bytes": 2,
+    "connected": false,
     "version": 2,
-    "versions": 2
+    "versions": 2,
+    "older_version_on": "Ada's big drive"
    },
    {
     "name": "tab\there.txt",
     "folder": false,
     "state": "available",
     "bytes": 1,
+    "connected": true,
     "version": 1,
     "versions": 1
    },
@@ -2039,8 +2065,10 @@ $ tree --json
     "folder": false,
     "state": "older version available",
     "bytes": 2,
+    "connected": false,
     "version": 2,
-    "versions": 2
+    "versions": 2,
+    "older_version_on": "Ada's big drive"
    }
   ]
  }
@@ -2067,7 +2095,8 @@ $ restore-plan --json
    "files": 13,
    "bytes": 49,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
  "files": 13,
@@ -2100,7 +2129,8 @@ $ restore-plan --root Docs --json
    "files": 13,
    "bytes": 49,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
  "files": 13,
@@ -2157,7 +2187,8 @@ $ restore-plan --before 2100-01-01 --json
    "files": 13,
    "bytes": 49,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
  "files": 13,
@@ -2337,6 +2368,7 @@ $ versions Docs café.txt --json
   "failed_drive_test": false,
   "same_disk_as_files": false,
   "drive_not_counted": false,
+  "extra_place": false,
   "kept_in": ""
  }
 ]
@@ -2379,6 +2411,7 @@ $ versions Docs two\nlines.txt --json
   "failed_drive_test": false,
   "same_disk_as_files": false,
   "drive_not_counted": false,
+  "extra_place": false,
   "kept_in": ""
  }
 ]

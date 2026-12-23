@@ -67,14 +67,14 @@ static int no_disk_known(const char *root, bd_drive_hw *hw)
     return -1;
 }
 
-typedef struct { int seen; int64_t backed_up, counted; } counts;
+typedef struct { int seen; int64_t backed_up, not_counted; } counts;
 
 static int source_cb(void *ctx, const bd_source_info *s)
 {
     counts *c = ctx;
     c->seen++;
     c->backed_up = s->files_backed_up;
-    c->counted = s->files_counted;
+    c->not_counted = s->files_not_counted;
     return 0;
 }
 
@@ -84,18 +84,18 @@ static int node_cb(void *ctx, const bd_node_info *n)
     c += !n->is_dir;
     c->seen++;
     c->backed_up = n->files_backed_up;
-    c->counted = n->files_counted;
+    c->not_counted = n->files_not_counted;
     return 0;
 }
 
-static void expect_counts(bd_catalog *cat, int64_t src, int64_t backed_up, int64_t counted)
+static void expect_counts(bd_catalog *cat, int64_t src, int64_t backed_up, int64_t not_counted)
 {
     counts s = {0, 0, 0}, n[2] = {{0, 0, 0}, {0, 0, 0}};
     REQUIRE_OK(bd_list_sources(cat, source_cb, &s), cat);
     REQUIRE_OK(bd_list_children(cat, src, 0, node_cb, n), cat);
-    CHECK(s.seen == 1 && s.backed_up == 3 * backed_up && s.counted == 3 * counted);
-    CHECK(n[0].seen == 1 && n[0].backed_up == 2 * backed_up && n[0].counted == 2 * counted);
-    CHECK(n[1].seen == 1 && n[1].backed_up == backed_up && n[1].counted == counted);
+    CHECK(s.seen == 1 && s.backed_up == 3 * backed_up && s.not_counted == 3 * not_counted);
+    CHECK(n[0].seen == 1 && n[0].backed_up == 2 * backed_up && n[0].not_counted == 2 * not_counted);
+    CHECK(n[1].seen == 1 && n[1].backed_up == backed_up && n[1].not_counted == not_counted);
 }
 
 static void percents(void)
@@ -151,12 +151,12 @@ int main(void)
     expect_counts(cat, src, 0, 0);
     bd_backup_stats bs;
     REQUIRE_OK(bd_backup(cat, d1, 0, &bs, quiet, NULL), cat);
-    expect_counts(cat, src, 1, 1);
+    expect_counts(cat, src, 1, 0);
 
     /* One failed its drive test: its copies are there, and do not count. */
     snprintf(sql, sizeof(sql), "UPDATE media SET standing=standing|%d WHERE id=%lld", BD_STAND_TEST_FAILED, (long long)d1);
     CHECK(bd_exec(cat, sql) == 0);
-    expect_counts(cat, src, 1, 0);
+    expect_counts(cat, src, 0, 1);
     bd_risk_stats rs;
     REQUIRE_OK(bd_list_at_risk(cat, 0, NULL, NULL, &rs), cat);
     CHECK(rs.files_no_copy == 3); /* as the headline says it */
@@ -164,7 +164,7 @@ int main(void)
     /* Another drive has them too: they count there. */
     REQUIRE_OK(bd_media_init(cat, at("d2"), "Two", 0, &d2), cat);
     REQUIRE_OK(bd_backup(cat, d2, 0, &bs, quiet, NULL), cat);
-    expect_counts(cat, src, 1, 1);
+    expect_counts(cat, src, 1, 0);
     bd_catalog_close(cat);
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

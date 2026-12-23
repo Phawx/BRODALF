@@ -1788,6 +1788,10 @@ typedef struct {
     sqlite3_stmt *find_case, *rename_node, *note_new, *note_damaged, *clear_damaged, *find_hash, *find_traits;
     sqlite3_stmt *note_online, *note_link, *set_ctime, *set_traits, *clear_traits, *clear_racy;
     sqlite3_stmt *fresh_nodes, *fresh_versions, *fresh_new;
+    /* Folders now written in other letter case, in the order they were met:
+     * was, is, was, is (recased_write). */
+    char **recased;
+    size_t n_recased, cap_recased;
     sqlite3_stmt *is_damaged, *other_kind, *other_kind_fold, *note_kind;
     int have_damaged; /* damaged_files has rows: a file read again may clear one */
     /* This root's files the last scans could not read, by id (nodes.unread):
@@ -3645,9 +3649,50 @@ static void had_read(had_row *h, sqlite3_stmt *q, int is_dir)
                (sqlite3_column_type(q, 6) != SQLITE_NULL ? BD_KNOWN_CTIME : 0) | (sqlite3_column_int(q, 13) ? BD_KNOWN_TRAITS : 0);
 }
 
+/* The folder is is the one the catalog had as was. 0, or -1 without memory. */
+static int recased_add(scan_ctx *c, const char *was, const char *is)
+{
+    if (c->n_recased + 2 > c->cap_recased) {
+        size_t cap = c->cap_recased ? c->cap_recased * 2 : 16;
+        char **v = realloc(c->recased, cap * sizeof(*v));
+        if (!v) return -1;
+        c->recased = v;
+        c->cap_recased = cap;
+    }
+    char *a = bd_strdup(was), *b = bd_strdup(is);
+    if (!a || !b) { free(a); free(b); return -1; }
+    c->recased[c->n_recased++] = a;
+    c->recased[c->n_recased++] = b;
+    return 0;
+}
+
+/* What is in a folder now written in other letter case and was not met there,
+ * as it was deleted, say, follows: every list and --path names it alike.
+ * After the walk, which knows them by the paths they had (c->known). 0, or
+ * -1 (db_error set). */
+static int recased_write(scan_ctx *c)
+{
+    sqlite3_stmt *q = NULL;
+    if (!c->n_recased) return 0;
+    int ok = sqlite3_prepare_v2(c->cat->db, "UPDATE OR IGNORE nodes SET rel_path=?1||substr(rel_path,length(?2)+1) WHERE source_id=?3"
+                                            " AND rel_path>?2||'/' AND rel_path<?2||'0'", -1, &q, NULL) == SQLITE_OK;
+    for (size_t i = 0; ok && i < c->n_recased; i += 2) {
+        sqlite3_reset(q);
+        sqlite3_bind_text(q, 1, c->recased[i + 1], -1, SQLITE_STATIC);
+        sqlite3_bind_text(q, 2, c->recased[i], -1, SQLITE_STATIC);
+        sqlite3_bind_int64(q, 3, c->source_id);
+        ok = sqlite3_step(q) == SQLITE_DONE;
+    }
+    sqlite3_finalize(q);
+    if (ok) return 0;
+    c->db_error = 1;
+    return -1;
+}
+
 /* The same name in other letter case, in the catalog and not found yet in
- * this scan: 1, with had what it was. key: rel as bd_path_key gives it. */
-static int find_in_other_case(scan_ctx *c, const char *key, int is_dir, had_row *had)
+ * this scan: 1, with had what it was, and *was a folder's path then. key:
+ * rel as bd_path_key gives it. */
+static int find_in_other_case(scan_ctx *c, const char *key, int is_dir, had_row *had, char **was)
 {
     sqlite3_stmt *q = c->find_case;
     int found = 0;
@@ -3666,6 +3711,7 @@ static int find_in_other_case(scan_ctx *c, const char *key, int is_dir, had_row 
             seen = had->item && (had->item->flags & BD_KNOWN_SEEN);
         }
         found = !seen;
+        if (found && is_dir) *was = bd_strdup((const char *)sqlite3_column_text(q, 14));
     }
     sqlite3_reset(q);
     if (!found) memset(had, 0, sizeof(*had));
@@ -3753,9 +3799,11 @@ static int scan_item(scan_ctx *c, const char *rel, const char *skey, const bd_st
     /* Where names ignore case (Windows), Photo.JPG that is now photo.jpg
      * was renamed: keep its node, versions and copies under the new name.
      * With nothing of the root in the catalog there is nothing to find. */
-    char *key = had->node_id ? NULL : bd_path_key(rel);
+    char *key = had->node_id ? NULL : bd_path_key(rel), *was = NULL;
     int any_known = c->only_some || c->known.n;
-    if (key && any_known && find_in_other_case(c, key, st->is_dir, had)) {
+    if (key && any_known && find_in_other_case(c, key, st->is_dir, had, &was)) {
+        if (was && recased_add(c, was, rel) != 0) { free(was); free(key); c->db_error = 1; return 1; }
+        free(was);
         sqlite3_reset(c->rename_node);
         sqlite3_bind_text(c->rename_node, 1, rel, -1, SQLITE_TRANSIENT);
         sqlite3_bind_text(c->rename_node, 2, bd_rel_basename(rel), -1, SQLITE_TRANSIENT);
@@ -5543,7 +5591,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
     }
     /* Before anything is kept, of a stopped scan too: a backup copies what
      * is in the catalog. */
-    if (walk_rc == 0 && !c.db_error) follow_renamed_out(&c);
+    if (walk_rc == 0 && !c.db_error && recased_write(&c) == 0) follow_renamed_out(&c);
     if (c.cancelled && walk_rc == 0 && !c.db_error) {
         /* Stopped: keep the files read so far, but a half-scanned folder
          * would look like files deleted, so nothing is marked deleted and
@@ -5709,6 +5757,8 @@ done:
     for (size_t i = 0; i < n; i++) sqlite3_finalize(*stmts[i].st);
     sqlite3_create_module_v2(cat->db, "bd_fresh", NULL, NULL, NULL);
     fresh_drop(&c);
+    for (size_t i = 0; i < c.n_recased; i++) free(c.recased[i]);
+    free(c.recased);
     free(c.fresh);
     free(c.seen);
     bd_known_free(&c.known);

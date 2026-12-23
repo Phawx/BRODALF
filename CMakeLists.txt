@@ -140,7 +140,7 @@ add_library(brodalf_core STATIC
     src/history.c
     src/platform_posix.c
     src/platform_win32.c
-    src/query.c src/pass.c src/facts.c src/survey.c
+    src/query.c src/pass.c src/facts.c src/queue.c src/survey.c
     src/recover.c
     src/report.c
     src/risk.c
@@ -313,6 +313,20 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(r2_h1_behind PRIVATE brodalf_core)
     target_include_directories(r2_h1_behind PRIVATE src)
     add_test(NAME r2_h1_behind COMMAND r2_h1_behind)
+    # Every view's word for every kind of file; what the figures after a job
+    # take with many drives; a folder renamed only in letter case.
+    add_executable(r2_g3_says tests/r2_g3_says.c)
+    target_link_libraries(r2_g3_says PRIVATE brodalf_core)
+    target_include_directories(r2_g3_says PRIVATE src)
+    add_test(NAME r2_g3_says COMMAND r2_g3_says)
+    add_executable(r2_g3_figures tests/r2_g3_figures.c)
+    target_link_libraries(r2_g3_figures PRIVATE brodalf_core)
+    target_include_directories(r2_g3_figures PRIVATE src)
+    add_test(NAME r2_g3_figures COMMAND r2_g3_figures 20000 12)
+    add_executable(r2_g3_case tests/r2_g3_case.c)
+    target_link_libraries(r2_g3_case PRIVATE brodalf_core)
+    target_include_directories(r2_g3_case PRIVATE src)
+    add_test(NAME r2_g3_case COMMAND r2_g3_case)
     add_executable(test_read_back tests/test_read_back.c)
     target_link_libraries(test_read_back PRIVATE brodalf_core)
     target_include_directories(test_read_back PRIVATE src)
@@ -785,6 +799,12 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r1_f2_ctrl_c
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r1_f2_ctrl_c.py
                              $<TARGET_FILE:brodalf-cli> $<TARGET_FILE:r1_f2_ctrl_c> ${CMAKE_CURRENT_BINARY_DIR}/r1-f2-ctrl-c)
+            # What the command line and the window say of a file whose contents
+            # no drive that counts holds; restores with a drive in doubt.
+            add_test(NAME r2_g3_cli
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r2_g3_cli.py
+                             $<TARGET_FILE:brodalf-cli-hw> $<TARGET_FILE:r2_g3_says> $<TARGET_FILE:fail_io>
+                             ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR}/r2-g3-cli)
             # What every listing command says on some 25 made databases, as
             # text and as JSON, against tests/golden/expected. A difference
             # that is meant: run it with --update and commit the diff.

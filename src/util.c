@@ -680,6 +680,10 @@ const char *bd_node_state_name(bd_node_state s)
     case BD_STATE_NO_COPY: return "no copy";
     case BD_STATE_BAD: return "copy missing or damaged";
     case BD_STATE_DELETED: return "deleted from source";
+    case BD_STATE_NOT_COUNTED: return "on no drive that counts";
+    case BD_STATE_CHANGED: return "changed since backup";
+    case BD_STATE_SAME: return "no copy of its own";
+    case BD_STATE_COUNT: break;
     case BD_STATE_PARTIAL: return "partly available";
     case BD_STATE_PLACE_ONLY: return "only in an extra place, no drive has it";
     }

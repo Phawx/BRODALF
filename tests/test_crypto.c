@@ -555,7 +555,8 @@ int main(void)
     CHECK(exists(at(p_secret)));
     CHECK(!contains(at(p_secret), "plans"));
     CHECK(!contains(at(p_big), "abcdefghij"));
-    CHECK(state_of(cat, src, "secret.txt") == BD_STATE_AVAILABLE);
+    /* (The vault is on the disk of the files here, so its copies do not count.) */
+    CHECK(state_of(cat, src, "secret.txt") == BD_STATE_NOT_COUNTED);
     bd_check_stats cs;
     REQUIRE_OK(bd_media_check(cat, vault, &cs, quiet, NULL), cat);
     CHECK(cs.ok == 4 && cs.bad == 0);
@@ -576,7 +577,7 @@ int main(void)
     REQUIRE_OK(bd_media_connect(cat, at("vault"), &vault, quiet, NULL), cat);
     /* A check reads every copy back, so an encrypted drive needs the key. */
     CHECK(bd_media_check(cat, vault, &cs, quiet, NULL) == BD_ERR_PASSPHRASE);
-    CHECK(state_of(cat, src, "secret.txt") == BD_STATE_AVAILABLE);
+    CHECK(state_of(cat, src, "secret.txt") == BD_STATE_NOT_COUNTED);
 
     /* A changed file cannot go to the vault while locked. */
     write_file(at("src/Docs/secret.txt"), "the plans moved to the safe");

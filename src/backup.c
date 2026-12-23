@@ -28,12 +28,11 @@
 #define SYNC_BYTES (64 * 1024 * 1024)
 
 int64_t bd_test_free_bytes = -1;
-int64_t bd_test_save_every_ms = 0;
 int64_t bd_test_cluster_bytes = 0;
 int bd_test_folders_free = 0;
 
-/* How often a long backup saves the catalog between batches. */
-#define SAVE_EVERY_MS (5 * 60 * 1000)
+/* How often a long backup notes in its job how far it is. */
+#define SAY_EVERY_MS (60 * 1000)
 
 const char *bd_test_fs_name = NULL;
 int64_t bd_test_fat_limit = 0;
@@ -698,7 +697,7 @@ static int64_t deletions_now(bd_catalog *cat)
     return at;
 }
 
-/* A running job's counts so far, for a catalog saved before it ends. */
+/* A running job's counts so far, for when it is cut short. */
 static void note_job_progress(bd_catalog *cat, int64_t job, const bd_backup_stats *st)
 {
     sqlite3_stmt *u;
@@ -720,7 +719,9 @@ int64_t bd_job_start(bd_catalog *cat, const char *kind, int64_t media_id)
 
 int64_t bd_job_start_ex(bd_catalog *cat, const char *kind, int64_t media_id, const char *detail)
 {
-    int64_t now = bd_now_ms(), id = 0;
+    /* That a job ran is no change that makes a drive's copy of the database
+     * old: what it does is. */
+    int64_t now = bd_now_ms(), id = 0, before = cat->changes;
     sqlite3_stmt *ins;
     if (sqlite3_prepare_v2(cat->db, "INSERT INTO jobs(kind, media_id, started_ms, status) VALUES(?,?,?,'running')", -1, &ins, NULL) == SQLITE_OK) {
         sqlite3_bind_text(ins, 1, kind, -1, SQLITE_STATIC);
@@ -744,26 +745,27 @@ int64_t bd_job_start_ex(bd_catalog *cat, const char *kind, int64_t media_id, con
                  (long long)(id - 2000));
         bd_exec(cat, sql);
     }
+    bd_catalog_noted(cat, before);
     return id;
 }
 
 void bd_job_finish(bd_catalog *cat, int64_t job_id, const char *status, int64_t done, int64_t failed, int64_t bytes)
 {
     bd_job_power_end();
-    /* Nothing of what the job did waits to be saved: its marker's removal
-     * lasts at once. Otherwise the next save makes it last (jobcut.c). */
-    bd_jobs_running_remove(cat, job_id, !bd_catalog_unsaved(cat));
+    int64_t before = cat->changes;
     sqlite3_stmt *u;
-    if (!job_id || sqlite3_prepare_v2(cat->db, "UPDATE jobs SET finished_ms=?, status=?, files_done=?, files_failed=?, bytes_done=? WHERE id=?", -1, &u, NULL) != SQLITE_OK)
-        return;
-    sqlite3_bind_int64(u, 1, bd_now_ms());
-    sqlite3_bind_text(u, 2, status, -1, SQLITE_STATIC);
-    sqlite3_bind_int64(u, 3, done);
-    sqlite3_bind_int64(u, 4, failed);
-    sqlite3_bind_int64(u, 5, bytes);
-    sqlite3_bind_int64(u, 6, job_id);
-    sqlite3_step(u);
-    sqlite3_finalize(u);
+    if (job_id && sqlite3_prepare_v2(cat->db, "UPDATE jobs SET finished_ms=?, status=?, files_done=?, files_failed=?, bytes_done=? WHERE id=?", -1, &u, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(u, 1, bd_now_ms());
+        sqlite3_bind_text(u, 2, status, -1, SQLITE_STATIC);
+        sqlite3_bind_int64(u, 3, done);
+        sqlite3_bind_int64(u, 4, failed);
+        sqlite3_bind_int64(u, 5, bytes);
+        sqlite3_bind_int64(u, 6, job_id);
+        sqlite3_step(u);
+        sqlite3_finalize(u);
+    }
+    bd_jobs_running_remove(cat, job_id);
+    bd_catalog_noted(cat, before);
 }
 
 /* A copy written and checked, waiting for its data to be synced before it
@@ -1251,8 +1253,7 @@ static int64_t place_db_copy_over(bd_catalog *cat, int64_t media_id)
         used += own.db_bytes + own.other_bytes;
         next = own.db_newest_bytes;
     }
-    bd_stat_t st;
-    if (cat->path && bd_stat(cat->path, &st) == 0 && st.is_file && st.size > next) next = st.size;
+    if (bd_db_copy_size(cat) > next) next = bd_db_copy_size(cat);
     return used + next > limit ? limit : 0;
 }
 
@@ -3043,7 +3044,7 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
     bd_progress_begin(cat, "backup", todo_files - ahead_files, todo_bytes - ahead_bytes);
 
     backup_item items[BATCH];
-    int64_t last_id = 0, files_read = 0, rehashed_total = 0, last_save_ms = bd_now_ms();
+    int64_t last_id = 0, files_read = 0, rehashed_total = 0, last_noted_ms = bd_now_ms();
     int cancelled = 0, gone = 0, left = n;
     roots_gone gone_roots = {{0}, 0};
     int full_said[MAX_DESTS] = {0}, limit_said[MAX_DESTS] = {0};
@@ -3414,25 +3415,13 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
             if (!d->gone && d->space_free >= 0 && bd_test_free_bytes < 0 && d->store->ops->space(d->store, &total, &freeb) == 0)
                 d->space_free = freeb;
         }
-        /* Every few minutes, between batches, when every copy made so far
-         * is synced, in its place and recorded: save the catalog, so a
-         * long backup that is cut short (a crash, a power cut) keeps what
-         * it copied. The catalog's copy on the drive is still made at the
-         * end only, so a drive does not fill with revisions. */
-        int64_t every = bd_test_save_every_ms > 0 ? bd_test_save_every_ms : SAVE_EVERY_MS;
-        if (!cancelled && !unrecorded && bd_now_ms() - last_save_ms >= every) {
-            int64_t copied = 0;
-            for (int k = 0; k < n; k++) {
-                note_job_progress(cat, dests[k].job, &stats[k]);
-                copied += stats[k].files_copied;
-            }
-            bd_status saved = bd_catalog_save(cat);
-            if (saved == BD_OK)
-                bd_logf(log, log_ctx, "catalog saved; %lld files copied so far", (long long)copied);
-            else
-                bd_logf(log, log_ctx, "%s during the backup (it is saved at the end): %s", bd_save_failed_words(saved),
-                        bd_catalog_error(cat));
-            last_save_ms = bd_now_ms();
+        /* What was copied is recorded, on the disk, group by group: a backup
+         * cut short keeps it. Its job says how far it came. */
+        if (!cancelled && !unrecorded && bd_now_ms() - last_noted_ms >= SAY_EVERY_MS) {
+            int64_t before = cat->changes;
+            for (int k = 0; k < n; k++) note_job_progress(cat, dests[k].job, &stats[k]);
+            bd_catalog_noted(cat, before);
+            last_noted_ms = bd_now_ms();
         }
     }
     if (unrecorded) {
@@ -3487,17 +3476,29 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
      * no longer count toward a mass change there (BD_SQL_THROUGH). */
     for (int k = 0; k < n && !source_id && !cancelled && !unrecorded; k++) {
         sqlite3_stmt *u;
+        int64_t before_note = cat->changes;
         if (dests[k].gone || (stats[k].files_failed && !stats[k].files_copied)) continue;
         if (sqlite3_prepare_v2(cat->db, "UPDATE media SET through_ms=MAX(COALESCE(through_ms,0),?2) WHERE id=?1", -1, &u, NULL) != SQLITE_OK) continue;
         sqlite3_bind_int64(u, 1, dests[k].media_id);
         sqlite3_bind_int64(u, 2, through_ms);
         sqlite3_step(u);
         sqlite3_finalize(u);
+        bd_catalog_noted(cat, before_note);
     }
     bd_exec(cat, "DELETE FROM temp.bk_dests; DELETE FROM temp.bk_order");
     /* Each drive still there gets the catalog as it is now, under a new
      * name, also when the backup was stopped or another drive went: what
-     * it holds can be found from the drive alone. */
+     * it holds can be found from the drive alone. It is packed once for all
+     * of them, and not made again where the one there is as new. */
+    {
+        int64_t ids[MAX_DESTS];
+        int m = 0;
+        for (int k = 0; k < n && k < MAX_DESTS; k++)
+            if (!dests[k].gone && !(dests[k].secondary && stats[k].files_no_room > 0 && stats[k].files_copied == 0 && stats[k].files_failed == 0) &&
+                place_db_copy_over(cat, dests[k].media_id) <= 0)
+                ids[m++] = dests[k].media_id;
+        if (m > 1) bd_catalog_copy_ahead(cat, ids, m);
+    }
     for (int k = 0; k < n; k++) {
         backup_dest *d = &dests[k];
         if (d->gone) continue;
@@ -3588,7 +3589,6 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
                                   "were used separately. Both stay on the drive, this one beside it under a name of its own",
                     d->label, (long long)rev);
     }
-    bd_media_record_catalog_copies(cat);
     if (gone) {
         for (int k = 0; k < n; k++)
             if (dests[k].gone) stats[k].went = BD_DRIVE_AWAY; /* fail_dests_gone looks which it was */

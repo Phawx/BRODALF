@@ -78,6 +78,7 @@ enum {
     BD_PF_WITHOUT_LOG = 2, /* after LOG_MISSING or LOG_FOREIGN: the state without it, when that is whole.
                             * A log that belongs elsewhere is set aside under another name, not removed. */
     BD_PF_SALVAGE = 4,     /* with READ: take pages that are whole in themselves though the guards do not vouch for them */
+    BD_PF_SCRATCH = 16,    /* with READ: the connection can be written to; that stays in memory and is gone at closing */
     BD_PF_LOCK_ELSEWHERE = 8 /* go on where the file system has no locks: the caller sees to it that one has it */
 };
 /* key may be NULL to find out (NEEDS_KEY). A plain file ignores it: see
@@ -96,6 +97,12 @@ int bd_pf_close(bd_pf *pf, bd_pf_report *rep);
 int bd_pf_damage(bd_pf *pf, bd_pf_report *rep);
 /* Folds the log, then reads every page and guard. tick may be NULL; non-zero from it stops (IO). */
 int bd_pf_verify(bd_pf *pf, int (*tick)(void *ctx, int64_t done, int64_t total), void *ctx, bd_pf_report *rep);
+/* While on, a commit returns before it is on the disk: a cut may lose it, and
+ * those after it, never one that was flushed. For notes that are read again
+ * anyway. Off again, the next commit flushes all; bd_pf_flush does so at once.
+ * Gives what it was. */
+int bd_pf_lazy(bd_pf *pf, int on);
+int bd_pf_flush(bd_pf *pf, bd_pf_report *rep);
 /* The log into the file now (after a big job, before a copy is made). */
 int bd_pf_fold(bd_pf *pf, bd_pf_report *rep);
 
@@ -110,8 +117,8 @@ const bd_dbheader *bd_pf_header(bd_pf *pf);
 void bd_pf_set_header(bd_pf *pf, const bd_dbheader *h);
 /* The same, on the disk when it returns. */
 int bd_pf_write_header(bd_pf *pf, bd_pf_report *rep);
-/* New key blocks around the same master key: no page is written again. On the
- * disk in both headers when it returns, so the old passphrase opens nothing. */
+/* New key blocks around the same master key (in a file that is not encrypted:
+ * the key its encrypted drives have): no page is written again. On the disk in both headers when it returns, so the old passphrase opens nothing. */
 int bd_pf_set_key_blocks(bd_pf *pf, const uint8_t key_block[BD_DBH_KEY_BLOCK], const uint8_t *recovery_block, bd_pf_report *rep);
 /* Encryption turned on or off, or a new master key: every page is written
  * into a new file beside it, which then takes its place. The database must not
@@ -119,6 +126,11 @@ int bd_pf_set_key_blocks(bd_pf *pf, const uint8_t key_block[BD_DBH_KEY_BLOCK], c
  * the old file or the new one. The old file's bytes stay on the disk until
  * something is written over them, which a program cannot make sure of. */
 int bd_pf_recrypt(const char *path, const uint8_t *key, const bd_dbheader *new_h, const uint8_t *new_key, bd_pf_report *rep);
+/* The same with the database open, which stays so, its connection and TEMP
+ * tables too. BD_PF_BUSY inside a transaction or a query. When it fails the
+ * database goes on as it was; whether the file is encrypted then bd_pf_header
+ * says (its new name may only not have been confirmed). */
+int bd_pf_recrypt_open(bd_pf *pf, const bd_dbheader *new_h, const uint8_t *new_key, bd_pf_report *rep);
 /* For bd_dbh_read: 1 when this process has the file open. */
 int bd_pf_header_if_open(const char *path, bd_dbheader *out);
 
@@ -136,6 +148,9 @@ void bd_pf_thaw(bd_pf *pf);
  * many pack beside each other; 0: as the PC has. */
 typedef int (*bd_pf_write_fn)(void *ctx, const void *data, size_t n);
 int bd_pf_pack(bd_pf *pf, int level, int threads, bd_pf_write_fn write, void *ctx, bd_pf_report *rep);
+/* Sealed with key although the database itself is not encrypted: the key its
+ * key block holds. */
+int bd_pf_pack_sealed(bd_pf *pf, const uint8_t *key, int level, int threads, bd_pf_write_fn write, void *ctx, bd_pf_report *rep);
 /* A packed copy as a database at to, which must not be there. to NULL: read
  * it through and say whether it is whole. */
 int bd_pf_unpack(const char *from, const uint8_t *key, const char *to, bd_pf_report *rep);

@@ -521,18 +521,14 @@ typedef struct {
     const char *folder;
 } newest_copy;
 
-/* catalog-r<digits>.brodalf gives its revision, catalog-backup.brodalf 0;
- * -1 for anything else. catalog-r<digits>-<hex>.brodalf is a second copy
- * of that revision, from another copy of the database that was used apart
- * from this one (BRODALF 0.14.0 and older pass such names by). */
-static int64_t copy_revision(const char *name)
+/* catalog-r<number>-<line>.brodalf, line the first eight letters of the
+ * line's id (lineage.c), or without the line: the number; -1 for any other
+ * name. line may be NULL. */
+int64_t bd_copy_name(const char *name, char *line, size_t cap)
 {
-    static const char pre[] = "catalog-r", post[] = ".brodalf", old[] = "catalog-backup.brodalf";
+    static const char pre[] = "catalog-r", post[] = ".brodalf";
     size_t n = strlen(name), a = sizeof(pre) - 1, b = sizeof(post) - 1, k;
-    if (n == sizeof(old) - 1) {
-        for (k = 0; k < n && (name[k] | 0x20) == old[k]; k++) {}
-        if (k == n) return 0;
-    }
+    if (line && cap) line[0] = '\0';
     if (n <= a + b) return -1;
     for (k = 0; k < a; k++) if ((name[k] | 0x20) != pre[k]) return -1;
     for (k = 0; k < b; k++) if ((name[n - b + k] | 0x20) != post[k]) return -1;
@@ -549,8 +545,11 @@ static int64_t copy_revision(const char *name)
         r = r * 10 + (name[k] - '0');
     }
     if (dash == end - 1) return -1; /* nothing after the dash */
+    if (line && dash < end) snprintf(line, cap, "%.*s", (int)(end - dash - 1), name + dash + 1);
     return r;
 }
+
+static int64_t copy_revision(const char *name) { return bd_copy_name(name, NULL, 0); }
 
 /* Only the files right in the folder: the backup roots beside them are not
  * walked into. */
@@ -578,14 +577,25 @@ static void quiet_err(void *ctx, const char *path, const char *message)
     (void)message;
 }
 
-/* 1 if fn was called (a copy is in folder), -1 if fn asked to stop. */
+/* 1 if fn was called (a copy is in folder), -1 if fn asked to stop. The one
+ * no other there is newer than (of several lines, the one saved last); when
+ * none can be read, the one with the highest number. */
 static int report_folder(const char *folder, const char *id, bd_catalog_copy_fn fn, void *ctx)
 {
     newest_copy c = {NULL, -1, 0, folder};
     bd_walk(folder, newest_cb, quiet_err, &c);
     if (!c.best) return 0;
+    bd_copy_head *heads = calloc(BD_COPY_HEADS, sizeof(*heads));
+    int n = heads ? bd_copy_heads(folder, NULL, NULL, heads, BD_COPY_HEADS) : 0;
     bd_catalog_copy_info info = {id, c.best, c.revision, c.mtime_ns / 1000000};
+    if (n) {
+        info.path = heads[0].path;
+        info.revision = bd_copy_name(info.path + strlen(folder) + 1, NULL, 0);
+        info.saved_ms = heads[0].file_ms;
+    }
     int stop = fn ? fn(ctx, &info) : 0;
+    if (heads) bd_copy_heads_free(heads, n);
+    free(heads);
     free(c.best);
     return stop ? -1 : 1;
 }

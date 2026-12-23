@@ -1747,9 +1747,6 @@ typedef struct {
     hash_pool *pool;
     char *own_keys[16]; /* the open database and its side files, when in this root */
     int n_own_keys;
-    /* The database's own name with ".kept" after it, when in this root: the
-     * earlier saves set aside as <database>.kept1, .kept2 ... (catalog.c). */
-    char *kept_key;
     /* The folder the last entry was in, and its node: the walk hands over
      * a folder's entries together, so it is looked up once per folder.
      * Forgotten when a folder's node is added or renamed. */
@@ -2409,14 +2406,11 @@ static void find_own_files(scan_ctx *c)
     const bd_catalog *cat = c->cat;
     char *rk = root_key(c->root);
     if (!rk) return;
-    /* .job: the marker of jobs running (jobcut.c), and its temp name. */
-    static const char *const side[] = {"", ".lock", ".saving", ".recovering", ".job", ".job" BD_TMP_MARKER};
-    static const char *const work[] = {"", "-wal", "-shm", "-journal", ".snapshot"};
+    /* -wal: its log (pagefile.c); .new: written anew as its encryption changes. */
+    static const char *const side[] = {"", ".lock", "-wal", ".new"};
     char *cand[16];
     int n = 0;
     for (size_t i = 0; cat->path && i < sizeof(side) / sizeof(side[0]); i++) cand[n++] = bd_sprintf("%s%s", cat->path, side[i]);
-    for (size_t i = 0; cat->work_path && i < sizeof(work) / sizeof(work[0]); i++) cand[n++] = bd_sprintf("%s%s", cat->work_path, work[i]);
-    if (cat->owner_path) cand[n++] = bd_sprintf("%s", cat->owner_path);
     root_keys root = {NULL, NULL};
     if (!keys_of(c->root, &root)) root.key = root.real = NULL;
     for (int i = 0; i < n; i++) {
@@ -2427,9 +2421,6 @@ static void find_own_files(scan_ctx *c)
             free(k);
         free(cand[i]);
     }
-    char *kept = cat->path ? bd_sprintf("%s.kept", cat->path) : NULL;
-    if (kept) c->kept_key = own_key(rk, &root, kept);
-    free(kept);
     keys_free(&root);
     free(rk);
 }
@@ -2473,16 +2464,11 @@ static int is_sheet_leftover(scan_ctx *c, const char *rel)
 
 static int is_own_file(const scan_ctx *c, const char *rel)
 {
-    if (!c->n_own_keys && !c->kept_key) return 0;
+    if (!c->n_own_keys) return 0;
     char *full = bd_path_join(c->root, rel);
     char *k = full ? root_key(full) : NULL;
     int own = 0;
     for (int i = 0; k && !own && i < c->n_own_keys; i++) own = strcmp(k, c->own_keys[i]) == 0;
-    size_t kl = c->kept_key ? strlen(c->kept_key) : 0;
-    if (k && !own && kl && strncmp(k, c->kept_key, kl) == 0 && k[kl] >= '1' && k[kl] <= '9') {
-        own = 1;
-        for (const char *d = k + kl; *d && own; d++) own = *d >= '0' && *d <= '9';
-    }
     free(full);
     free(k);
     return own;
@@ -5018,7 +5004,6 @@ done:
     for (size_t i = 0; i < c.kind_len; i++) free(c.kind_paths[i]);
     free(c.kind_paths);
     for (int i = 0; i < c.n_own_keys; i++) free(c.own_keys[i]);
-    free(c.kept_key);
     forget_parent(&c);
     gone_free(&gl);
     skip_free(&own);

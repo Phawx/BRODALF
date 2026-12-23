@@ -3,6 +3,7 @@
 
 #include "brodalf.h"
 #include "platform.h"
+#include "dbheader.h"
 #include "sqlite3.h"
 
 #include <stdarg.h>
@@ -16,16 +17,10 @@
 
 struct bd_catalog {
     sqlite3 *db;
+    struct bd_pf *pf; /* the file, open (pagefile.h); db is its */
     char *path;       /* the .brodalf file */
     char *lock_path;
     void *lock;       /* bd_catalog_lock_take's handle while this catalog holds the lock */
-    char *work_path;  /* unpacked SQLite working copy (a plain catalog) */
-    char *owner_path; /* work_path + ".owner": names the process the working copy belongs to */
-    /* An encrypted catalog is unpacked into memory, never to the disk:
-     * cat->db is then an in-memory database (sqlite3_deserialize), and
-     * work_path and owner_path name files that are not there. */
-    int in_memory;
-    void *owner;      /* bd_work_owner_begin's handle */
     char uuid[37];
     char err[1024];
     bd_progress_fn progress;
@@ -38,31 +33,24 @@ struct bd_catalog {
     uint8_t key[32];  /* master key while unlocked */
     int have_key;
     volatile long cancel; /* bd_catalog_cancel was called */
-    /* Changes since the file was last written: changes counts commits that
-     * wrote to the main database (the commit hook) and calls of
-     * bd_catalog_mark_changed; saved_changes is what it was at the last
-     * save that worked (or at open, when opening changed nothing). */
-    int64_t changes, saved_changes;
-    int open_upgraded; /* opening changed the database (schema upgrade, fix-ups) */
-    int order_known; /* no version is of unknown order (bd_order_from_copies) */
+    /* Changes since the last number (bd_catalog_save): changes counts commits
+     * that wrote to the main database (the commit hook) and calls of
+     * bd_catalog_mark_changed; numbered is what it was then, moved on by
+     * notes (bd_catalog_noted). quiet_total is what sqlite3_total_changes64
+     * must be for the commit under way to be only bookkeeping
+     * (bd_commit_bookkeeping; -1: none is). */
+    int64_t changes, numbered, quiet_total;
     int skip_defaults_added; /* lines bd_skip_list_upgrade added, not yet told */
-    /* changes right after bd_media_record_catalog_copies wrote to a saved
-     * database (0: not so): while nothing else changed, the database copies
-     * on the drives are still of the database as it is. */
-    int64_t copies_noted_at;
     /* Set by bd_catalog_copy_to_media while it puts the database on a drive
      * where nothing fits (less free than the space kept free on every drive
      * for the database's copies): bd_app_to_media then leaves BRODALF's own
      * program out, which would only take that room (critique 0.25.0, W12). */
     int app_no_room;
     /* The last bd_catalog_copy_to_media failed before it wrote anything to
-     * the drive: the database on this PC could not be saved. */
+     * the drive: the database on this PC could not be written. */
     int copy_not_saved;
-    /* The same for every such note and for the readings taken as a drive
-     * is plugged in (bd_catalog_noted): while nothing else changed,
-     * bd_catalog_save_changes has nothing it needs to save. */
-    int64_t noted_at;
-    int failure_noted; /* a failed copy of the database is noted, not yet saved */
+    struct bd_put_result *put; /* dbcopy.c: copies written, their lists not yet */
+    int n_put;
     /* What the views worked out, kept while nothing changes (pass.c), and
      * how many of the connection's changes were BRODALF's own notes for a
      * view, which change no answer (bd_memo_key). */
@@ -78,53 +66,17 @@ struct bd_catalog {
      * (scan.c, by the volume each root is on). */
     struct disk_seen *disks_seen;
     size_t n_disks_seen;
-    /* With defer_bookkeeping (bd_catalog_defer_bookkeeping), a commit that
-     * wrote only bookkeeping (bd_commit_bookkeeping) is no change to save
-     * of its own: quiet_changes counts those, quiet_saved is what it was
-     * at the last save that worked; quiet_total is what
-     * sqlite3_total_changes64 must be for the commit under way to be one
-     * (-1: none is). */
-    int defer_bookkeeping;
-    int64_t quiet_changes, quiet_saved, quiet_total;
-    /* Opening: the failure under way is about the file itself (it is
-     * damaged or cut short), for bd_open_damaged; and what opening did
-     * that the person should be told (bd_catalog_open_note). */
-    int damaged;
-    const char *open_note;
-    /* The file at path is one this process saved there (a save of it
-     * reached its name), so a save may replace it even on a volume that
-     * needs a check (bd_needs_check); and the files a save set aside there
-     * (<path>.kept1 ...) have been looked for and removed, once it was
-     * checked. */
-    int path_ours, kept_cleared;
-    /* Jobs cut short (jobcut.c): the jobs running now that leave
-     * "<catalog file>.job" while they run, and those a marker left there
-     * said were cut short, until bd_catalog_job_cut_seen. Under jobs_lock
-     * (NULL if the system gave none: then unlocked). */
-    struct bd_job_running *jobs_running;
-    size_t n_jobs_running;
-    /* Jobs that ended while what they did waited to be saved: still named
-     * in the marker until a save of the catalog has it (critique 0.22.0,
-     * 7), oldest first. */
-    struct bd_job_running *jobs_ended;
-    size_t n_jobs_ended;
-    bd_job_cut *jobs_cut;
-    size_t n_jobs_cut;
-    struct bd_mutex *jobs_lock;
-    char *job_path;
-    int job_mark_logged; /* a marker that could not be written or removed was logged */
-    /* The marker at job_path is one this process wrote: on a volume that
-     * needs a check (bd_needs_check) only such a one is replaced or
-     * removed. */
-    int job_ours;
-    int job_private; /* the catalog file is encrypted: the marker names nothing in plain text (jobcut.c) */
+    int damaged;    /* the failure under way is about the file itself (bd_open_damaged) */
+    int recovering; /* opened by a recovery, before it is what it will be */
     /* The last failure came from a disk that is full, read-only or refused
      * the write (the errno; 0: some other failure), for
      * bd_catalog_failed_on_disk. */
     int fail_errno;
-    /* Opened from a folder that cannot be written (read-only, or no
-     * permission): no lock taken, and nothing is ever saved
-     * (bd_catalog_read_only). The errno the lock met, else 0. */
+    /* Opened to read (bd_catalog_open_read): nothing is written, and no lock
+     * file made. */
+    int reading;
+    /* It was to be opened for writing and its folder or file cannot be
+     * written: open as for reading (bd_catalog_read_only). The errno met. */
     int read_only;
     /* The room half-written files took on a drive, as the backup preview
      * counted it (fix check 0.24.0, U08), with the drive's free room then:
@@ -138,10 +90,10 @@ struct bd_catalog {
     int read_errno; /* fail_errno of it */
 };
 
-/* Commit the open transaction. When the catalog defers bookkeeping and
- * sqlite3_total_changes64 is still total (the caller's count once it wrote
- * its bookkeeping and nothing else), the commit is no change to save of its
- * own; it goes with the next save (bd_catalog_save_all). 0, or -1. */
+/* Commit the open transaction. When sqlite3_total_changes64 is still total
+ * (the caller's count once it wrote its bookkeeping and nothing else), the
+ * commit is no change that makes a drive's copy of the database old. 0, or
+ * -1. */
 int bd_commit_bookkeeping(bd_catalog *cat, int64_t total);
 
 /* Step q to its next row: 1 there is one; 0 none is left, or the database
@@ -173,9 +125,6 @@ int bd_io_on_disk(int e);
  * whose free room is free_bytes: room a backup short of it frees first
  * (backup.c; fix check 0.24.0, U08). */
 int64_t bd_leftover_room(bd_catalog *cat, int64_t media_id, int64_t free_bytes);
-/* The name of the SQLite layer that writes a working copy's log in large
- * pieces (walbuf.c), or NULL for SQLite's own. */
-const char *bd_walbuf_vfs(void);
 void bd_logf(bd_log_fn log, void *ctx, const char *fmt, ...);
 /* Says how many copies on a drive have a full path over BD_LONG_PATH
  * characters (bd_media_long_paths), if any; label names the drive when a
@@ -265,18 +214,9 @@ extern const char *bd_test_mounts;
 /* Tests only: every drive's allocation unit is this many bytes (0: ask
  * the file system). */
 extern int64_t bd_test_cluster_bytes;
-/* Tests only: a backup saves the catalog between batches this often (ms;
- * 0: every 5 minutes). */
-extern int64_t bd_test_save_every_ms;
 /* Tests only: how long a backup waits for a database that cannot be written
  * (its disk full) to take writes again (ms). */
 extern int bd_test_db_wait_ms;
-/* Tests only: an encrypted catalog is unpacked to the temp folder as 0.10.1
- * and earlier did, to write and read files the way they did. */
-extern int bd_test_work_on_disk;
-/* Tests and the benchmark: a working copy opened as before 0.16, with
- * SQLite's own page cache and its log written page by page (walbuf.c off). */
-extern int bd_test_plain_sqlite;
 /* Tests only: every drive's file system has this name, and with
  * bd_test_fat_limit > 0 a FAT drive holds files up to that many bytes
  * (instead of 4 GiB less one). */
@@ -512,15 +452,6 @@ int bd_restore_then_fill(bd_catalog *cat, int64_t before_ms);
 #define BD_SQL_ORDER_UNKNOWN(v, n)                                                                       \
     "(" v ".current_seq IS NULL AND EXISTS(SELECT 1 FROM versions uv WHERE uv.node_id=" n ".id AND uv.id<>" v ".id" \
     " AND uv.id IS NOT " n ".current_version_id AND uv.current_seq IS NULL AND " BD_SQL_RESTORABLE("uv.id") "))"
-/* A database upgraded from 0.22.0 does not say which of a file's earlier
- * versions was current last (BD_SQL_ORDER_UNKNOWN). The copies of the
- * database on the drive at root, plugged in now, each say which version
- * was current when it was saved: the newest copy in which one of them was
- * current tells, and it is kept in versions.current_seq (critique 0.23.0,
- * U40). Copies of another line of the database, and encrypted copies
- * while the database is locked, are passed by. Nothing is written to the
- * drive. */
-void bd_order_from_copies(bd_catalog *cat, const char *root);
 /* SQL: the node n is starred, or is in a starred folder (tbl "stars"), or
  * set to be encrypted (tbl "encrypt_paths"). */
 #define BD_SQL_MARKED(tbl, n)                                                                           \
@@ -820,16 +751,8 @@ int bd_unwrap_key_block(const char *pass, const uint8_t block[BD_KEY_BLOCK], uin
 extern int bd_test_random_fail;
 /* The master key wrapped by the recovery key, when there is one. 0 or -1. */
 int bd_catalog_recovery_block(bd_catalog *cat, uint8_t block[BD_KEY_BLOCK]);
-/* A short text sealed with the master key, in hex (malloc'd), and back
- * (crypto.c). */
-char *bd_text_seal(bd_catalog *cat, const char *text);
-int bd_text_unseal(bd_catalog *cat, const char *sealed, char *out, size_t cap);
 int bd_unwrap_recovery_block(const char *recovery_key, const uint8_t block[BD_KEY_BLOCK], uint8_t key[32]); /* -1 nomem, -3 wrong */
 void bd_catalog_set_key(bd_catalog *cat, const uint8_t key[32]);
-/* Move an open catalog's database from its working copy in the temp folder
- * into memory, and remove the working copy (when the catalog file is to be
- * encrypted from now on). BD_OK if it is in memory already. */
-bd_status bd_catalog_keep_in_memory(bd_catalog *cat);
 void bd_wipe(void *p, size_t n);
 
 int bd_media_encrypted(bd_catalog *cat, int64_t media_id);
@@ -930,69 +853,82 @@ void bd_media_seen_saving(bd_catalog *cat);
 int64_t bd_media_id_for_uuid(bd_catalog *cat, const char *uuid);
 int64_t bd_media_insert(bd_catalog *cat, const char *uuid, const char *kind, const char *label, int encrypted);
 
-/* Set meta schema_version to what the catalog needs (catalog.c). 0 or -1. */
-int bd_catalog_note_schema(bd_catalog *cat);
-
 /* The copy from a shadow copy to read in place of path, or NULL (scan.c). */
 char *bd_substitute_for(bd_catalog *cat, const char *path);
 
-/* Save a copy of the catalog to dest, encrypted or not. */
-bd_status bd_catalog_save_to(bd_catalog *cat, const char *dest, int encrypt);
-/* Copy the catalog's file as the last save left it to dest, flushed: what
- * bd_catalog_save_to would write when nothing changed since that save and
- * encrypt is as that file is (bd_catalog_saved_as). BD_ERR_NOT_FOUND when
- * the file cannot be read, BD_ERR_IO when dest cannot be written (dest is
- * then removed). */
-bd_status bd_catalog_copy_saved(bd_catalog *cat, const char *dest);
-/* The next save gets a number past revision (media.c, pass_other_line). 0,
- * or -1. */
-int bd_catalog_revision_past(bd_catalog *cat, int64_t revision);
-/* 1 when nothing changed since the last save and the file it wrote is
- * encrypted or not as encrypt says, so bd_catalog_copy_saved gives what
- * bd_catalog_save_to(cat, dest, encrypt) would. */
-int bd_catalog_saved_as(bd_catalog *cat, int encrypt);
 /* What changed since before (cat->changes then) is only notes and readings
- * (bd_catalog_save_changes): call right after writing them. */
+ * (when a drive was seen, its free space): it does not make the copies of the
+ * database on the drives old. Call right after writing them. */
 void bd_catalog_noted(bd_catalog *cat, int64_t before);
-/* What a save that gave s did, to start a sentence that goes on with
- * ", so ...": "the catalog could not be saved", or for
- * BD_ERR_NOT_CONFIRMED "the disk did not confirm the catalog's save". */
+/* What failed, to start a sentence that goes on with ", so ...". */
 const char *bd_save_failed_words(bd_status s);
+/* A failure of the open database while it was in use, said with what to do:
+ * its file is damaged, or its disk is not there any more. 1 if it is one of
+ * these (then in cat->err), 0 if not. what: what was being done. */
+int bd_db_trouble(bd_catalog *cat, const char *what);
+/* bd_catalog_open's last error, set by what opens or recovers. */
+void bd_open_error_say(int damaged, int e, const char *fmt, ...);
+/* The file a recovery just made at path (key: when it is encrypted) made a
+ * line of its own (catalog.c). As bd_catalog_open says a failure. */
+bd_status bd_catalog_recovered(const char *path, const uint8_t *key);
+/* What opening does with the keys and with jobs that never ended. */
+void bd_keys_opened(bd_catalog *cat);
+void bd_jobs_opened(bd_catalog *cat);
 
-/* Which save the open database is, and when it was made (catalog.c): set
- * by every save, so two copies of one database used separately differ at
- * the same revision. 0 / "" for a database last saved by an older BRODALF. */
+/* An id as text (as bd_uuid_v4 writes it) and as its 16 bytes. */
+void bd_id_text(const uint8_t id[16], char out[37]);
+int bd_id_bytes(const char *text, uint8_t id[16]);
+
+/* Which save the open database is, and when it was made (catalog.c). */
 int bd_catalog_save_id(bd_catalog *cat, char *out, size_t cap);
 int64_t bd_catalog_saved_ms(bd_catalog *cat);
-/* Whether the save save_id (a copy's meta save_id) of that revision was
- * made by this database or one it was saved from (its save_ids): 1 yes, 0
- * no: another copy of this database made it, -1 it cannot tell (the
- * revision is older than the saves it remembers). */
-int bd_catalog_own_save(bd_catalog *cat, const char *save_id, int64_t revision);
 
-/* Keep in media_catalog what became of the copies of the database put on
- * the drives (bd_catalog_copy_to_media) since the last call (media.c). A
- * change to the database: called once after copying to several drives,
- * and by every save. */
-void bd_media_record_catalog_copies(bd_catalog *cat);
+/* ---- lineage.c: the line of the database, and the copies' ---------------- */
 
-/* A meta value (save_id, saved_ms, revision) of the catalog copy at path,
- * read with the open database's key. BD_ERR_NOT_FOUND when the copy has
- * no such value. */
-bd_status bd_catalog_copy_meta(bd_catalog *cat, const char *path, const char *key, char *out, size_t cap);
+int bd_line_begin(bd_catalog *cat, const bd_dbheader *h, const char *why); /* the first; inside the transaction that makes the tables */
+/* From here on a line of its own, that shares what was saved up to the
+ * number shared with the one it leaves. 0, or -1. */
+int bd_line_new(bd_catalog *cat, int64_t shared, const char *why);
+int bd_line_now(bd_catalog *cat, bd_dbheader *h); /* the header the database has now; 0, or -1 */
+int bd_line_header(bd_catalog *cat);              /* and given to the file, when its own differs */
+void bd_line_tag(bd_catalog *cat, char out[9]);   /* the start of the line's id, as in the names of its copies */
+/* A short mark of a wrapped key, to know it again by; "" of none. */
+void bd_key_mark(const uint8_t block[BD_KEY_BLOCK], char out[17]);
+/* catalog-r<number>[-<line>].brodalf: the number, or -1 (recover.c). */
+int64_t bd_copy_name(const char *name, char *line, size_t cap);
+/* The copies in a folder that no other there is newer than, the one saved
+ * last first: more than one when the database went on in several lines. Only
+ * the newest names of each line are looked into. out: max, zeroed; freed by
+ * bd_copy_heads_free. */
+typedef struct {
+    bd_dbheader h;
+    char *path;
+    char line[17];
+    int64_t file_ms;
+    int older; /* lineage.c's own */
+} bd_copy_head;
+enum { BD_COPY_HEADS = 16 };
+typedef int (*bd_copy_skip_fn)(void *ctx, int64_t number, int64_t file_ms);
+int bd_copy_heads(const char *folder, bd_copy_skip_fn skip, void *ctx, bd_copy_head *out, int max);
+void bd_copy_heads_free(bd_copy_head *h, int n);
+
+/* ---- dbcopy.c: copies of the database on the drives ----------------------- */
+
+/* The copies that bd_catalog_copy_to_media is about to be asked for, made in
+ * one go: packed once for all of them. What failed that call says. */
+void bd_catalog_copy_ahead(bd_catalog *cat, const int64_t *media_ids, int n);
+void bd_put_results_free(bd_catalog *cat);
+
 /* The encryption key as the catalog copy at path holds it, wrapped by the
  * passphrase (or, recovery, the recovery key) of its time: 1 in block, 0
- * it holds none, -1 it cannot be read. *sealed: the copy is encrypted: its
- * header has it; a plain one is read whole. */
+ * it holds none, -1 it cannot be read. *sealed: the copy is encrypted. Read
+ * from its header. */
 int bd_catalog_copy_block(const char *path, int recovery, uint8_t block[BD_KEY_BLOCK], int *sealed);
-/* 1 when cat cannot have written the copy of revision with that file time:
- * the numbers of its own saves say nothing about it. Nothing is read. */
-int bd_catalog_copy_foreign(bd_catalog *cat, int64_t revision, int64_t file_ms);
 /* A scan found every backup root: what bd_recover_lacks_set noted is made
  * up for (recover.c). */
 void bd_recover_lacks_scanned(bd_catalog *cat);
 /* bd_media_catalog_compare from the names and times of the copies alone:
- * other_copy is always 0 (media.c). */
+ * other_copy is always 0 (dbcopy.c). */
 bd_status bd_media_catalog_newest(bd_catalog *cat, int64_t media_id, bd_drive_catalog *out);
 
 /* Encrypted copies on a drive carry this suffix. */
@@ -1032,10 +968,12 @@ bd_status bd_app_to_media(bd_catalog *cat, int64_t media_id);
  * fits under the limit, with room kept for the next copy of the database
  * (critique 0.25.0, 25; answer to critique 0.21.0, 5: everything BRODALF
  * writes there counts against the limit). */
+/* About as big as the next copy of the database is on a drive, packed. */
+int64_t bd_db_copy_size(bd_catalog *cat);
 /* The room to keep on a drive or extra place for the next copy of the
- * database: newest_there (the newest copy there) or the database file on
- * this PC, whichever is bigger, with an eighth more for what the backup
- * about to run adds to it (critique 0.25.0, 25). */
+ * database: newest_there (the newest copy there) or that size, whichever is
+ * bigger, with an eighth more for what the backup about to run adds to it
+ * (critique 0.25.0, 25). */
 int64_t bd_next_db_copy_room(bd_catalog *cat, int64_t newest_there);
 /* Tests only: the folder taken for the running program's (NULL: its own). */
 extern const char *bd_test_app_dir;
@@ -1078,41 +1016,21 @@ int64_t bd_job_start(bd_catalog *cat, const char *kind, int64_t media_id);
 int64_t bd_job_start_ex(bd_catalog *cat, const char *kind, int64_t media_id, const char *detail);
 void bd_job_finish(bd_catalog *cat, int64_t job_id, const char *status, int64_t done, int64_t failed, int64_t bytes);
 
-/* Jobs cut short (jobcut.c): "<catalog file>.job" names every job running
- * on the catalog that writes or marks (not scans), so that one cut short by
- * a power cut, a crash or the program being ended is told the next time
+/* Jobs cut short (jobcut.c): the table jobs_open names every job running that
+ * writes or marks (not scans), so that one cut short is told the next time
  * the catalog opens (bd_catalog_job_cut). bd_job_start_ex and bd_job_finish
- * call add and remove: the marker is written (to a temp file, flushed,
- * renamed into place) as each starts, and rewritten or removed as each
- * ends. A marker that cannot be written or removed never fails the job: it
- * is logged, once. bd_jobs_read is called as the catalog opens, once its
- * lock is held; bd_jobs_free as it is freed (the marker stays). */
+ * call add and remove. */
 void bd_jobs_running_add(bd_catalog *cat, int64_t job_id, const char *kind, int64_t media_id, const char *detail,
                          int64_t started_ms);
-/* made_last: nothing of what the job did waits to be saved, so the job
- * leaves the marker at once (a marker removed is made to last,
- * bd_removal_lasts); otherwise it stays named there until the catalog is
- * saved (bd_jobs_saved), so a crash or a power cut between the job's end
- * and that save is told when the catalog next opens (jobcut.c). */
-void bd_jobs_running_remove(bd_catalog *cat, int64_t job_id, int made_last);
-/* A running job's detail, changed as it moves on (the marker rewritten). */
+void bd_jobs_running_remove(bd_catalog *cat, int64_t job_id);
+int bd_jobs_running(bd_catalog *cat); /* 1 while one does */
+/* A running job's detail, changed as it moves on. */
 void bd_jobs_running_detail(bd_catalog *cat, int64_t job_id, const char *detail);
-/* A save of the catalog: how many ended jobs wait for one as it starts
- * (bd_jobs_ended), and once it succeeded, those leave the marker
- * (bd_jobs_saved). */
-size_t bd_jobs_ended(bd_catalog *cat);
-void bd_jobs_saved(bd_catalog *cat, size_t ended);
-/* The catalog closes without a save after them: the ended jobs leave the
- * marker as before (their removal not made to last). */
-void bd_jobs_close(bd_catalog *cat);
-void bd_jobs_read(bd_catalog *cat);
-/* After bd_jobs_read: a copy of the database to a drive that was cut
+/* As the catalog opens: a copy of the database to a drive that was cut
  * short is kept with that drive (media_catalog), as a copy that failed or
  * a list of newest copies that is missing, so it is not forgotten once the
- * cut is told and a later command saves (critique 0.24.0, U36, U206). No
- * change to save of its own: it goes with the next save. */
+ * cut is told (critique 0.24.0, U36, U206). */
 void bd_media_note_cut_copies(bd_catalog *cat);
-void bd_jobs_free(bd_catalog *cat);
 
 /* Files in use (scan.c): remember a file that could not be read because
  * another program has it open. */

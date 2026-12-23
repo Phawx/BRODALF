@@ -120,12 +120,14 @@ add_library(brodalf_core STATIC
     src/catalog.c
     src/compress.c
     src/crypto.c
+    src/dbcopy.c
     src/dbheader.c
     src/drive_hw.c
     src/drivetest.c
     src/fastseal.c
     src/hashfast.c
     src/jobcut.c
+    src/lineage.c
     src/store_local.c
     src/marks.c
     src/media.c
@@ -144,7 +146,6 @@ add_library(brodalf_core STATIC
     src/sheet.c
     src/status.c
     src/util.c
-    src/walbuf.c
     src/walk.c)
 target_include_directories(brodalf_core PUBLIC include PRIVATE src)
 if(BRODALF_ARCH MATCHES "^(x86_64|amd64|x64)$" AND NOT BRODALF_BLAKE3_WIDE)

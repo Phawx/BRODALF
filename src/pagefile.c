@@ -268,6 +268,13 @@ struct bd_pf {
     uint32_t map_n;
 
     sqlite3 *db;
+    int lazy;            /* commits are not flushed one by one */
+    int dead;            /* the file could not be opened again (bd_pf_recrypt_open) */
+    int scratch;         /* read-only, but what is changed is kept here, */
+    uint8_t **over;      /* page by page, */
+    uint32_t over_n;
+    uint32_t own_pages;  /* and the file itself has this many */
+
     int damaged;
     bd_pf_report damage;
 };
@@ -964,6 +971,17 @@ static int log_sync(bd_pf *pf)
     return SQLITE_OK;
 }
 
+/* A commit that may be lost in a cut (bd_pf_lazy): it is written, and goes
+ * to the disk with the next one that is flushed. */
+static int log_lazy(bd_pf *pf)
+{
+    log_file *l = &pf->log;
+    int rc = log_settle(pf);
+    if (rc != SQLITE_OK || !l->open || !l->dirty || (rc = log_hand_over(pf)) != SQLITE_OK) return rc;
+    l->committed = l->commit_end;
+    return SQLITE_OK;
+}
+
 /* An error goes to SQLite: the commit it was part of fails, and must not
  * come back after a crash. */
 static int log_failed(bd_pf *pf, int rc)
@@ -1093,6 +1111,29 @@ typedef struct {
 #define PF_FILE_ROOM ((sizeof(pf_file) + 15) & ~(size_t)15)
 enum { TEMP_BLOCK = PAGE + CHECK };
 
+/* How many pages the file itself has. */
+static uint32_t pages_there(const bd_pf *pf) { return pf->scratch ? pf->own_pages : pf->h.n_pages; }
+
+/* A page changed in memory only (BD_PF_SCRATCH), or NULL. */
+static const uint8_t *over_get(const bd_pf *pf, sqlite3_int64 p) { return p < pf->over_n ? pf->over[p] : NULL; }
+
+static int over_put(bd_pf *pf, uint32_t p, const uint8_t *in)
+{
+    if (p >= pf->over_n) {
+        uint32_t n = pf->over_n ? pf->over_n : 256;
+        while (n <= p) n *= 2;
+        uint8_t **more = sqlite3_realloc64(pf->over, (sqlite3_uint64)n * sizeof(*more));
+        if (!more) return SQLITE_NOMEM;
+        memset(more + pf->over_n, 0, (size_t)(n - pf->over_n) * sizeof(*more));
+        pf->over = more;
+        pf->over_n = n;
+    }
+    if (!pf->over[p] && !(pf->over[p] = sqlite3_malloc(PAGE))) return SQLITE_NOMEM;
+    memcpy(pf->over[p], in, PAGE);
+    if (p >= pf->h.n_pages) pf->h.n_pages = p + 1;
+    return SQLITE_OK;
+}
+
 static int main_read(bd_pf *pf, uint8_t *out, int amt, sqlite3_int64 off)
 {
     while (amt > 0) {
@@ -1102,7 +1143,14 @@ static int main_read(bd_pf *pf, uint8_t *out, int amt, sqlite3_int64 off)
             memset(out, 0, (size_t)amt);
             return SQLITE_IOERR_SHORT_READ;
         }
-        if (n == PAGE) {
+        const uint8_t *o = over_get(pf, p);
+        if (o) {
+            memcpy(out, o + in, (size_t)n);
+            rc = SQLITE_OK;
+        } else if (p >= pages_there(pf)) { /* a hole in what was added */
+            memset(out, 0, (size_t)n);
+            rc = SQLITE_OK;
+        } else if (n == PAGE) {
             rc = page_get(pf, (uint32_t)p + 1, out, NULL);
         } else {
             /* SQLite looks at the first page's header before it looks for a
@@ -1122,6 +1170,7 @@ static int main_read(bd_pf *pf, uint8_t *out, int amt, sqlite3_int64 off)
 
 static int main_write(bd_pf *pf, const uint8_t *in, int amt, sqlite3_int64 off)
 {
+    if (pf->scratch) return amt == PAGE && off % PAGE == 0 ? over_put(pf, (uint32_t)(off / PAGE), in) : SQLITE_IOERR_WRITE;
     if (pf->ro) return SQLITE_READONLY;
     if (pf->frozen) return SQLITE_BUSY;
     if (amt != PAGE || off % PAGE) return SQLITE_IOERR_WRITE;
@@ -1260,6 +1309,7 @@ static int f_read(sqlite3_file *file, void *out, int amt, sqlite3_int64 off)
     pf_file *f = (pf_file *)file;
     int rc;
     if (f->kind != F_TEMP) {
+        if (f->pf->dead) return SQLITE_IOERR_READ;
         sqlite3_mutex_enter(f->pf->m);
         rc = f->kind == F_MAIN ? main_read(f->pf, out, amt, off) : log_read(f->pf, out, amt, off);
         if (rc != SQLITE_OK && rc != SQLITE_IOERR_SHORT_READ && f->kind == F_LOG) log_failed(f->pf, rc);
@@ -1288,6 +1338,7 @@ static int f_write(sqlite3_file *file, const void *data, int amt, sqlite3_int64 
     pf_file *f = (pf_file *)file;
     int rc;
     if (f->kind != F_TEMP) {
+        if (f->pf->dead) return SQLITE_IOERR_WRITE;
         sqlite3_mutex_enter(f->pf->m);
         rc = f->kind == F_MAIN ? main_write(f->pf, data, amt, off) : log_write(f->pf, data, amt, off);
         if (rc != SQLITE_OK && f->kind == F_LOG) log_failed(f->pf, rc);
@@ -1326,8 +1377,17 @@ static int f_truncate(sqlite3_file *file, sqlite3_int64 size)
         f->size = size;
         return f->real->pMethods->xTruncate(f->real, (size + PAGE - 1) / PAGE * TEMP_BLOCK);
     }
+    if (pf->dead) return SQLITE_IOERR_TRUNCATE;
     sqlite3_mutex_enter(pf->m);
-    if (pf->ro) rc = SQLITE_READONLY;
+    if (pf->scratch && f->kind == F_MAIN) {
+        uint32_t n = (uint32_t)(size / PAGE);
+        for (uint32_t p = n; p < pf->over_n; p++) {
+            sqlite3_free(pf->over[p]);
+            pf->over[p] = NULL;
+        }
+        if (n < pf->h.n_pages) pf->h.n_pages = n;
+        if (n < pf->own_pages) pf->own_pages = n; /* what comes there again is new */
+    } else if (pf->ro) rc = SQLITE_READONLY;
     else if (f->kind == F_MAIN) rc = pf->frozen ? SQLITE_BUSY : size % PAGE ? SQLITE_IOERR_TRUNCATE : pages_cut(pf, (uint32_t)(size / PAGE));
     else if ((rc = log_settle(pf)) == SQLITE_OK && (rc = log_hand_over(pf)) == SQLITE_OK && pf->log.open) {
         log_file *l = &pf->log;
@@ -1353,8 +1413,10 @@ static int f_sync(sqlite3_file *file, int flags)
     if (f->kind == F_TEMP) return SQLITE_OK; /* gone with the process */
     bd_pf *pf = f->pf;
     int rc;
+    if (pf->dead) return SQLITE_IOERR_FSYNC;
     sqlite3_mutex_enter(pf->m);
     if (pf->ro) rc = SQLITE_OK;
+    else if (f->kind == F_LOG && pf->lazy) rc = (rc = log_lazy(pf)) == SQLITE_OK ? rc : log_failed(pf, rc);
     else if (f->kind == F_LOG) rc = (rc = log_sync(pf)) == SQLITE_OK ? rc : log_failed(pf, rc);
     else if (pf->frozen) rc = SQLITE_BUSY;
     /* The end of a folding: SQLite has written every page of the log. */
@@ -1460,7 +1522,7 @@ static int v_open(sqlite3_vfs *v, sqlite3_filename name, sqlite3_file *file, int
         if (!pf || (*rest && strcmp(rest, "-wal") != 0)) return SQLITE_CANTOPEN;
         f->kind = *rest ? F_LOG : F_MAIN;
         f->pf = pf;
-        if (out) *out = pf->ro ? (flags & ~(SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE)) | SQLITE_OPEN_READONLY : flags;
+        if (out) *out = pf->ro && !pf->scratch ? (flags & ~(SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE)) | SQLITE_OPEN_READONLY : flags;
     }
     f->base.pMethods = &pf_methods;
     return SQLITE_OK;
@@ -1494,7 +1556,7 @@ static int v_access(sqlite3_vfs *v, const char *name, int flags, int *out)
     (void)v;
     const char *rest = "";
     bd_pf *pf = pf_named(name, &rest);
-    *out = pf && (!*rest || (strcmp(rest, "-wal") == 0 && !pf->ro && pf->log.begun));
+    *out = pf && !pf->dead && (!*rest || (strcmp(rest, "-wal") == 0 && !pf->ro && pf->log.begun));
     if (!pf && flags != SQLITE_ACCESS_EXISTS) *out = 1; /* the folder for temporary files */
     return SQLITE_OK;
 }
@@ -1572,6 +1634,12 @@ static void pf_free(bd_pf *pf)
         pf->f->pMethods->xClose(pf->f);
     }
     guards_forget(pf);
+    for (uint32_t p = 0; p < pf->over_n; p++)
+        if (pf->over[p]) {
+            crypto_wipe(pf->over[p], PAGE);
+            sqlite3_free(pf->over[p]);
+        }
+    sqlite3_free(pf->over);
     sqlite3_free(pf->f);
     sqlite3_free(pf->log.f);
     sqlite3_free(pf->log.buf);
@@ -1763,7 +1831,7 @@ static int verify_all(bd_pf *pf, int (*tick)(void *, int64_t, int64_t), void *ct
     int rc = SQLITE_OK;
     for (uint32_t p = 1; rc == SQLITE_OK; p++) {
         sqlite3_mutex_enter(pf->m);
-        uint32_t n = pf->h.n_pages;
+        uint32_t n = pages_there(pf);
         if (p <= n) rc = page_get(pf, p, b, NULL);
         sqlite3_mutex_leave(pf->m);
         if (p > n) break;
@@ -1949,6 +2017,7 @@ int bd_pf_open(const char *path, const uint8_t *key, int flags, bd_pf **out, bd_
     if (!pf) return say(rep, BD_PF_NOMEM, "out of memory");
     pf->ro = (flags & BD_PF_READ) != 0;
     pf->salvage = pf->ro && (flags & BD_PF_SALVAGE);
+    pf->scratch = pf->ro && (flags & BD_PF_SCRATCH);
     /* Not twice in one process: on POSIX closing the second would let go of
      * the first one's lock. */
     bd_dbheader h;
@@ -1959,6 +2028,7 @@ int bd_pf_open(const char *path, const uint8_t *key, int flags, bd_pf **out, bd_
         pf_free(pf);
         return rc;
     }
+    pf->own_pages = pf->h.n_pages;
     lock_list();
     pf->id = g_next_id++;
     pf->next = g_open;
@@ -1966,13 +2036,14 @@ int bd_pf_open(const char *path, const uint8_t *key, int flags, bd_pf **out, bd_
     unlock_list();
     char name[32];
     snprintf(name, sizeof(name), "brodalf-%d", pf->id);
-    rc = sqlite3_open_v2(name, &pf->db, pf->ro ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE, "brodalf");
+    rc = sqlite3_open_v2(name, &pf->db, pf->ro && !pf->scratch ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE, "brodalf");
     /* Exclusive before anything is read: then SQLite keeps the log's index
      * in memory. The last one reads, and takes in a log a crash left. */
     if (rc == SQLITE_OK && !pf->ro)
         rc = db_exec(pf->db, "PRAGMA locking_mode=EXCLUSIVE; PRAGMA synchronous=FULL; PRAGMA secure_delete=FAST; "
                              "PRAGMA journal_size_limit=67108864;");
     if (rc == SQLITE_OK && !pf->ro) rc = sqlite3_wal_autocheckpoint(pf->db, FOLD_AT);
+    if (rc == SQLITE_OK && pf->scratch) rc = db_exec(pf->db, "PRAGMA journal_mode=MEMORY; PRAGMA synchronous=OFF;");
     if (rc == SQLITE_OK) rc = db_exec(pf->db, "SELECT count(*) FROM sqlite_schema");
     if (rc == SQLITE_OK) {
         *out = pf;
@@ -2038,15 +2109,45 @@ void bd_pf_thaw(bd_pf *pf)
 {
     if (pf->ro || !pf->frozen) return;
     pf->frozen = 0;
-    sqlite3_wal_autocheckpoint(pf->db, FOLD_AT);
+    if (!pf->lazy) sqlite3_wal_autocheckpoint(pf->db, FOLD_AT);
+}
+
+/* A folding flushes the log before it writes a page, so none is begun while
+ * a flush of the log does not flush. */
+int bd_pf_lazy(bd_pf *pf, int on)
+{
+    if (pf->ro) return 0;
+    sqlite3_mutex *m = sqlite3_db_mutex(pf->db);
+    sqlite3_mutex_enter(m);
+    int was = pf->lazy;
+    pf->lazy = on != 0;
+    if (!pf->frozen) sqlite3_wal_autocheckpoint(pf->db, on ? 0 : FOLD_AT);
+    sqlite3_mutex_leave(m);
+    return was;
+}
+
+int bd_pf_flush(bd_pf *pf, bd_pf_report *rep)
+{
+    if (rep) memset(rep, 0, sizeof(*rep));
+    if (pf->ro) return BD_PF_OK;
+    if (pf->dead) return say(rep, BD_PF_IO, "the database could not be opened again");
+    sqlite3_mutex *m = sqlite3_db_mutex(pf->db);
+    sqlite3_mutex_enter(m); /* no commit is half written */
+    sqlite3_mutex_enter(pf->m);
+    int rc = SQLITE_OK;
+    if (pf->log.open && pf->log.dirty && pf->log.commit_end) rc = log_sync(pf);
+    sqlite3_mutex_leave(pf->m);
+    sqlite3_mutex_leave(m);
+    return rc == SQLITE_OK ? BD_PF_OK : say_rc(pf, rep, rc, "flushing the log");
 }
 
 int bd_pf_close(bd_pf *pf, bd_pf_report *rep)
 {
     if (!pf) return BD_PF_OK;
     if (rep) memset(rep, 0, sizeof(*rep));
-    pf->frozen = 0;
+    pf->frozen = pf->lazy = 0;
     int rc = BD_PF_OK;
+    if (pf->dead) pf->data_dirty = pf->staged = 0;
     if (pf->db) {
         if (!sqlite3_get_autocommit(pf->db)) (void)db_exec(pf->db, "ROLLBACK");
         rc = bd_pf_fold(pf, rep);
@@ -2055,7 +2156,7 @@ int bd_pf_close(bd_pf *pf, bd_pf_report *rep)
         pf->db = NULL;
     }
     sqlite3_mutex_enter(pf->m);
-    if (!pf->ro) {
+    if (!pf->ro && !pf->dead) {
         if (pf->data_dirty || pf->staged) {
             int e = make_last(pf, !log_is_folded(pf));
             if (e != SQLITE_OK && rc == BD_PF_OK) rc = say_rc(pf, rep, e, "writing the header");
@@ -2117,7 +2218,6 @@ int bd_pf_set_key_blocks(bd_pf *pf, const uint8_t key_block[BD_DBH_KEY_BLOCK], c
 {
     if (rep) memset(rep, 0, sizeof(*rep));
     if (pf->ro) return say(rep, BD_PF_NO_ACCESS, "the database is open for reading only");
-    if (!pf->have_key) return say(rep, BD_PF_DB, "the database is not encrypted");
     sqlite3_mutex_enter(pf->m);
     bd_dbheader was = pf->h;
     memcpy(pf->h.key_block, key_block, BD_DBH_KEY_BLOCK);
@@ -2246,26 +2346,18 @@ int bd_pf_create(const char *path, const bd_dbheader *h, const uint8_t *key, bd_
     return build_end(pf, page_put(pf, 1, page), path, 0, rep);
 }
 
-static int recrypt(const char *path, const uint8_t *key, const bd_dbheader *new_h, const uint8_t *new_key, bd_pf_report *rep)
+/* Every page of from, whose log is folded, into a new file beside it; to is
+ * then whole but for its header. */
+static int copy_anew(bd_pf *from, const char *path, const bd_dbheader *new_h, const uint8_t *new_key, bd_pf **out, bd_pf_report *rep)
 {
-    bd_pf *from, *to = NULL;
-    bd_pf_report r;
-    if (!rep) rep = &r;
-    int code = bd_pf_open(path, key, 0, &from, rep);
-    if (code != BD_PF_OK) return code;
-    if ((code = bd_pf_fold(from, rep)) != BD_PF_OK) {
-        bd_pf_close(from, NULL);
-        return code;
-    }
+    bd_pf *to = NULL;
     bd_dbheader h = from->h;
     h.flags = new_h->flags & (BD_DBH_ENCRYPTED | BD_DBH_HAS_RECOVERY);
     memcpy(h.key_block, new_h->key_block, sizeof(h.key_block));
     memcpy(h.recovery_block, new_h->recovery_block, sizeof(h.recovery_block));
     memcpy(h.prev_file_id, h.file_id, 16);
-    if ((code = build_begin(path, &h, new_key, &to, rep)) != BD_PF_OK) {
-        bd_pf_close(from, NULL);
-        return code;
-    }
+    int code = build_begin(path, &h, new_key, &to, rep);
+    if (code != BD_PF_OK) return code;
     uint8_t *b = sqlite3_malloc(PAGE);
     int rc = b ? SQLITE_OK : SQLITE_NOMEM, wrc = SQLITE_OK;
     for (uint32_t p = 1; p <= from->h.n_pages && rc == SQLITE_OK && wrc == SQLITE_OK; p++) {
@@ -2274,9 +2366,22 @@ static int recrypt(const char *path, const uint8_t *key, const bd_dbheader *new_
     }
     if (b) crypto_wipe(b, PAGE);
     sqlite3_free(b);
-    if (rc != SQLITE_OK) {
-        code = say_rc(from, rep, rc, "reading the database");
-        (void)build_end(to, SQLITE_ABORT, path, 1, NULL);
+    if (rc != SQLITE_OK) code = say_rc(from, rep, rc, "reading the database");
+    else if (wrc != SQLITE_OK) code = say_rc(to, rep, wrc, "writing the new file");
+    if (code != BD_PF_OK) (void)build_end(to, SQLITE_ABORT, path, 1, NULL);
+    else *out = to;
+    return code;
+}
+
+static int recrypt(const char *path, const uint8_t *key, const bd_dbheader *new_h, const uint8_t *new_key, bd_pf_report *rep)
+{
+    bd_pf *from, *to = NULL;
+    bd_pf_report r;
+    if (!rep) rep = &r;
+    int code = bd_pf_open(path, key, 0, &from, rep);
+    if (code != BD_PF_OK) return code;
+    if ((code = bd_pf_fold(from, rep)) == BD_PF_OK) code = copy_anew(from, path, new_h, new_key, &to, rep);
+    if (code != BD_PF_OK) {
         bd_pf_close(from, NULL);
         return code;
     }
@@ -2286,7 +2391,84 @@ static int recrypt(const char *path, const uint8_t *key, const bd_dbheader *new_
         (void)build_end(to, SQLITE_ABORT, path, 1, NULL);
         return code;
     }
-    return build_end(to, wrc, path, 1, rep);
+    return build_end(to, SQLITE_OK, path, 1, rep);
+}
+
+int bd_pf_recrypt_open(bd_pf *pf, const bd_dbheader *new_h, const uint8_t *new_key, bd_pf_report *rep)
+{
+    bd_pf_report r;
+    if (!rep) rep = &r;
+    memset(rep, 0, sizeof(*rep));
+    if (pf->ro) return say(rep, BD_PF_NO_ACCESS, "the database is open for reading only");
+    if (pf->dead) return say(rep, BD_PF_IO, "the database could not be opened again");
+    sqlite3_mutex *m = sqlite3_db_mutex(pf->db);
+    sqlite3_mutex_enter(m);
+    int busy = !sqlite3_get_autocommit(pf->db) || pf->frozen;
+    for (sqlite3_stmt *st = NULL; !busy && (st = sqlite3_next_stmt(pf->db, st)) != NULL;) busy = sqlite3_stmt_busy(st);
+    if (busy) {
+        sqlite3_mutex_leave(m);
+        return say(rep, BD_PF_BUSY, "the database is in use");
+    }
+    bd_pf *to = NULL;
+    uint8_t old_key[32];
+    int had_key = pf->have_key, code = BD_PF_OK;
+    memcpy(old_key, pf->master, 32);
+    /* The log emptied, so that SQLite begins a new one with the next change. */
+    int rc = sqlite3_wal_checkpoint_v2(pf->db, "main", SQLITE_CHECKPOINT_TRUNCATE, NULL, NULL);
+    sqlite3_mutex_enter(pf->m);
+    if (rc == SQLITE_OK && !log_is_folded(pf)) rc = SQLITE_BUSY;
+    if (rc == SQLITE_OK) rc = header_now(pf, 1);
+    if (rc == SQLITE_OK) rc = log_remove(pf);
+    if (rc != SQLITE_OK) code = say_rc(pf, rep, rc, "writing the changes into the database");
+    if (code == BD_PF_OK) code = copy_anew(pf, pf->path, new_h, new_key, &to, rep);
+    if (code == BD_PF_OK) {
+        /* Windows gives a name only to a file nobody has open, and takes
+         * the name only from such a one. The caller's lock keeps others
+         * away meanwhile. */
+        pf->f->pMethods->xUnlock(pf->f, SQLITE_LOCK_NONE);
+        pf->f->pMethods->xClose(pf->f);
+        pf->open = pf->locked = 0;
+        int done = build_end(to, SQLITE_OK, pf->path, 1, rep);
+        bd_dbheader now;
+        guards_forget(pf);
+        crypt_end(&pf->c);
+        if (had_key) bd_secret_unlock(pf->master, sizeof(pf->master));
+        pf->have_key = pf->data_dirty = pf->staged = pf->twin_ok = pf->grown = 0;
+        pf->w_n = pf->r_n = pf->r_run = 0;
+        pf->r_next = 0;
+        pf->log.n = pf->log.commit_end = pf->log.committed = pf->log.folded = pf->log.page1 = 0;
+        pf->log.at = pf->log.cnt = pf->log.done = 0;
+        pf->log.dirty = pf->log.marked = pf->log.grown = pf->log.asm_have = pf->log.fresh = 0;
+        bd_pf_report again;
+        memset(&again, 0, sizeof(again));
+        int is = BD_PF_IO;
+        for (int i = 0; i < 2 && is != BD_PF_OK; i++) {
+            is = os_open(pf, 0, &again);
+            if (is == BD_PF_OK) is = take_lock(pf, 1, &again);
+            /* Which of the two is there, when that was not confirmed. */
+            uint8_t head[BD_DBH_SIZE];
+            const uint8_t *key = new_key;
+            if (is == BD_PF_OK && done != BD_PF_OK && had_key && os_read(pf->f, head, sizeof(head), 0) == SQLITE_OK &&
+                bd_dbh_decode(head, &now) == BD_DBH_OK && (now.flags & BD_DBH_ENCRYPTED) && bd_dbh_check_key(head, old_key) == BD_DBH_OK)
+                key = old_key;
+            if (is == BD_PF_OK) is = find_state(pf, key, 0, &again);
+            if (is != BD_PF_OK && pf->open) {
+                if (pf->locked) pf->f->pMethods->xUnlock(pf->f, SQLITE_LOCK_NONE);
+                pf->f->pMethods->xClose(pf->f);
+                pf->open = pf->locked = 0;
+            }
+        }
+        code = done;
+        if (is != BD_PF_OK) {
+            pf->dead = 1;
+            *rep = again;
+            code = is;
+        }
+    }
+    crypto_wipe(old_key, sizeof(old_key));
+    sqlite3_mutex_leave(pf->m);
+    sqlite3_mutex_leave(m);
+    return code;
 }
 
 int bd_pf_recrypt(const char *path, const uint8_t *key, const bd_dbheader *new_h, const uint8_t *new_key, bd_pf_report *rep)
@@ -2418,7 +2600,7 @@ static int free_pages(bd_pf *pf, uint8_t **out)
 {
     *out = NULL;
     sqlite3_mutex_enter(pf->m);
-    uint32_t n = pf->h.n_pages, seen = 0;
+    uint32_t n = pages_there(pf), seen = 0;
     uint8_t *b = sqlite3_malloc(PAGE);
     int rc = b ? page_get(pf, 1, b, NULL) : SQLITE_NOMEM;
     uint32_t trunk = rc == SQLITE_OK ? be32(b + 32) : 0;
@@ -2451,12 +2633,19 @@ static void bind_to(const uint8_t *header, uint8_t bind[16])
 
 int bd_pf_pack(bd_pf *pf, int level, int threads, bd_pf_write_fn write, void *ctx, bd_pf_report *rep)
 {
+    return bd_pf_pack_sealed(pf, NULL, level, threads, write, ctx, rep);
+}
+
+int bd_pf_pack_sealed(bd_pf *pf, const uint8_t *key, int level, int threads, bd_pf_write_fn write, void *ctx, bd_pf_report *rep)
+{
+    if (!key && pf->have_key) key = pf->master;
     if (rep) memset(rep, 0, sizeof(*rep));
     if (!pf->ro && !pf->frozen) return say(rep, BD_PF_DB, "the database was not held still (bd_pf_freeze)");
     sqlite3_mutex_enter(pf->m);
     bd_dbheader h = pf->h;
     sqlite3_mutex_leave(pf->m);
-    h.flags = (h.flags & (BD_DBH_ENCRYPTED | BD_DBH_HAS_RECOVERY)) | BD_DBH_PACKED;
+    h.n_pages = pages_there(pf);
+    h.flags = (h.flags & BD_DBH_HAS_RECOVERY) | (key ? BD_DBH_ENCRYPTED : 0) | BD_DBH_PACKED;
     h.seq = h.log_gen = 0;
     h.log_frames = 0;
     memset(h.log_id, 0, 16);
@@ -2464,10 +2653,10 @@ int bd_pf_pack(bd_pf *pf, int level, int threads, bd_pf_write_fn write, void *ct
     memset(h.prev_file_id, 0, 16);
     if (bd_random_bytes(h.file_id, 16) != 0) return say(rep, BD_PF_IO, "the system gives no random numbers");
     uint8_t head[BD_DBH_SIZE], bind[16], *skip = NULL;
-    bd_dbh_encode(&h, pf->have_key ? pf->master : NULL, head);
+    bd_dbh_encode(&h, key, head);
     bind_to(head, bind);
     crypt c;
-    crypt_set(&c, pf->have_key ? pf->master : NULL, h.file_id);
+    crypt_set(&c, key, h.file_id);
     int nt = thread_count(threads), stopped = 0;
     int rc = free_pages(pf, &skip);
     piece_job *j = rc == SQLITE_OK ? jobs_new(nt, &c, bind) : NULL;

@@ -20,6 +20,7 @@
  * read only with BRODALF, and on a drive that hides names a list of names
  * would undo the hiding. Every drive gets BRODALF itself instead, in its
  * BRODALF folder, named for its version (bd_app_to_media). */
+#include "pagefile.h"
 #include "store.h"
 
 #include <stdio.h>
@@ -503,19 +504,15 @@ static bd_status put_list(bd_catalog *cat, int64_t media_id, const char *prefix,
     bd_store *store = bd_store_open(cat, media_id);
     if (!store) { free(label); return BD_ERR_NOT_FOUND; }
     bd_status s = BD_OK;
-    /* Named as its copy of the database is, catalog-r<revision>[-<tag>]
-     * .brodalf: a copy put beside another of the same revision (media.c)
-     * gets a list of its own beside the other's. */
-    char rel[96], tmp[128], plain_name[64], plain_rel[96];
+    /* Named as its copy of the database is, catalog-r<number>-<line>
+     * .brodalf: one of another line gets a list of its own beside it. */
+    char rel[96], tmp[128], own_name[64], tag[9];
     int64_t rev = bd_catalog_revision(cat);
-    snprintf(plain_name, sizeof(plain_name), "catalog-r%08lld.brodalf", (long long)rev);
-    snprintf(plain_rel, sizeof(plain_rel), "%s%08lld" LIST_SUFFIX, prefix, (long long)rev);
-    const char *cn = catalog_name ? catalog_name : plain_name;
+    bd_line_tag(cat, tag);
+    snprintf(own_name, sizeof(own_name), "catalog-r%08lld-%s.brodalf", (long long)rev, tag);
+    const char *cn = catalog_name && *catalog_name ? catalog_name : own_name;
     size_t cl = strlen(cn), pl = strlen("catalog-r"), sl = strlen(".brodalf");
-    if (cl > pl + sl && strncmp(cn, "catalog-r", pl) == 0 && strcmp(cn + cl - sl, ".brodalf") == 0 && cl - pl - sl < 40)
-        snprintf(rel, sizeof(rel), "%s%.*s" LIST_SUFFIX, prefix, (int)(cl - pl - sl), cn + pl);
-    else
-        snprintf(rel, sizeof(rel), "%s", plain_rel);
+    snprintf(rel, sizeof(rel), "%s%.*s" LIST_SUFFIX, prefix, (int)(cl - pl - sl), cn + pl);
     snprintf(tmp, sizeof(tmp), "%s" BD_TMP_MARKER, rel);
     bd_remote_stat st;
     int there = store->ops->stat(store, rel, &st);
@@ -576,9 +573,8 @@ static bd_status put_list(bd_catalog *cat, int64_t media_id, const char *prefix,
     }
     /* Nothing it says changed since the newest list there: that one still
      * holds, and the lists are read as going with every database copy up to
-     * the next list. A copy beside another of the same revision always gets
-     * its own. */
-    int same = s == BD_OK && made && strcmp(rel, plain_rel) == 0 && as_list_before(cat, store, media_id, prefix, rev, skip, made);
+     * the next list. */
+    int same = s == BD_OK && made && as_list_before(cat, store, media_id, prefix, rev, skip, made);
     if (same && direct) {
         free(staged);
         staged = NULL;
@@ -754,11 +750,25 @@ static int read_me_to(const char *top)
     return bad ? -1 : 0;
 }
 
+/* About as big as the next copy of the database is, packed: as the newest one
+ * on any drive, or, before there is one, by the database's size. */
+int64_t bd_db_copy_size(bd_catalog *cat)
+{
+    int64_t size = 0;
+    sqlite3_stmt *q;
+    if (!cat || !cat->pf) return 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT COALESCE(MAX(own_db_newest),0) FROM media_catalog", -1, &q, NULL) == SQLITE_OK) {
+        if (sqlite3_step(q) == SQLITE_ROW) size = sqlite3_column_int64(q, 0);
+        sqlite3_finalize(q);
+    }
+    int64_t guess = (int64_t)bd_pf_header(cat->pf)->n_pages * 600;
+    return size > guess / 2 ? size : guess;
+}
+
 int64_t bd_next_db_copy_room(bd_catalog *cat, int64_t newest_there)
 {
-    int64_t next = newest_there > 0 ? newest_there : 0;
-    bd_stat_t st;
-    if (cat && cat->path && bd_stat(cat->path, &st) == 0 && st.is_file && st.size > next) next = st.size;
+    int64_t next = newest_there > 0 ? newest_there : 0, size = bd_db_copy_size(cat);
+    if (size > next) next = size;
     return next ? next + next / 8 + 8192 : 0;
 }
 
@@ -897,9 +907,8 @@ int64_t bd_media_keep_free(bd_catalog *cat, int64_t media_id)
         sqlite3_finalize(q);
         if (place) {
             bd_media_own own;
-            bd_stat_t st;
             keep = bd_media_own_get(cat, media_id, &own) == BD_OK ? own.db_newest_bytes : 0;
-            if (keep <= 0 && cat->path && bd_stat(cat->path, &st) == 0 && st.is_file) keep = st.size;
+            if (keep <= 0) keep = bd_db_copy_size(cat);
         }
     }
     char *label = NULL;

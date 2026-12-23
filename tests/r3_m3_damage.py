@@ -45,7 +45,7 @@ def once(c, path):
     rc, out, err = run(c[0], path, *c[1:])
     if c[0] == 'export' and os.path.exists(work + '/list.csv'):
         out += open(work + '/list.csv', errors='replace').read()
-    return rc, re.sub(r'\d+ (second|minute|hour)s? ago|\d+:\d+(:\d+)?|\b1[6-9]\d{11}\b|about \d+ [MG]B|"\w*free\w*":\d+|[\d.]+ [KMGT]B free', '', out), err
+    return rc, re.sub(r'\d+ (second|minute|hour)s? ago|\d+:\d+(:\d+)?|\b1[6-9]\d{11}\b|about \d+ [MG]B|"\w*free\w*":\d+|[\d.]+ [KMGT]B free|free on the drive: [\d.]+ [KMGT]B', '', out), err
 
 
 copy = work + '/b.brodalf'

@@ -31383,7 +31383,8 @@ static void header_refresh(void)
                              : f->away_why == BD_ROOT_NOT_SCANNED ? T(L"They are in %d backup roots that are there again (%ls): scan them first.")
                              : f->away_why == BD_ROOT_SKIP_AWAY
                                  ? T(L"They are in %d backup roots pointed at folders where their files are not as they were (%ls). Point "
-                                     L"each at the folder that holds its files with Change where a backup root is, then scan.")
+                                     L"each at the folder that holds its files with Change where a backup root is, or change What to leave out "
+                                     L"for it, then scan.")
                                  : T(L"They are in %d backup roots that cannot be found (%ls): no drive can take them until then. Say "
                                      L"where each is now, or plug in the disk that holds it, then scan."),
                              f->away_roots, f->away_all);
@@ -33058,7 +33059,7 @@ static void cut_warning(void)
         for (int k = 0; k < g_figs->dl.n; k++)
             if (g_figs->dl.items[k].id == g_kept_open[i]) d = &g_figs->dl.items[k];
         wchar_t key[80];
-        swprintf(key, 80, L"keptopen:%lld", (long long)g_kept_open[i]);
+        raw_swprintf(key, 80, L"keptopen:%lld", (long long)g_kept_open[i]);
         if (!d || (w = warn_add(TONE_WARN, GLYPH_BANG, key)) == NULL) continue;
         wchar_t *name = widen(d->label);
         swprintf(w->title, 200, T(L"%.120ls holds another copy of this database"), name ? name : L"");

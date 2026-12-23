@@ -93,7 +93,7 @@ has(later, "a restore does not bring them back", "later_files_words", "20")
 has(later, "names where the newest copy of each file is", "later_files_words", "20")
 after = body("after_scan")
 has(after, "if (j->roots_missing)", "after_scan", "20")
-has(after, "backup root was not found, so what changed in it since is not known.", "after_scan", "20")
+has(body("recovered_words"), "backup root was not found, so what changed in it since is not known.", "recovered_words", "20")
 
 # ---- 21 ----------------------------------------------------------------------------------------------
 has(body("pick_try"), "bd_catalog_copies_pick", "pick_try", "21")
@@ -128,7 +128,8 @@ has(body("settings_command"), "A file that is not encrypted never holds it, so t
 
 # ---- 93 ----------------------------------------------------------------------------------------------
 has(body("away_newer_words"), "Not looked at, as it is not plugged in: %ls.", "away_newer_words", "93")
-has(after, "away_newer_words(more, COUNT_OF(more));", "after_scan", "93")
+has(after, "away_newer_words(&a, more, COUNT_OF(more));", "after_scan", "93")
+has(body("recovered_words"), "away_newer_words(&a, more, COUNT_OF(more));", "recovered_words", "93")
 
 # ---- 96 ----------------------------------------------------------------------------------------------
 pick = body("pick_found")

@@ -74,6 +74,16 @@ msgstr ""
 "Wenn nach der Passphrase gefragt wird, geben Sie sie ein, oder wählen Sie <b>Schlüssel verwenden</b> und geben Sie den Schlüssel unten ein."
 
 msgid ""
+"When it asks for the passphrase, type it, or choose <b>Use the recovery key</b> and type the key from the sheet printed when the key was made. This sheet does not have it."
+msgstr ""
+"Wenn nach der Passphrase gefragt wird, geben Sie sie ein, oder wählen Sie <b>Schlüssel verwenden</b> und geben Sie den Schlüssel von dem Blatt ein, das beim Erstellen des Schlüssels gedruckt wurde. Auf diesem Blatt steht er nicht."
+
+msgid ""
+"When it asks for the passphrase, type it. There is no recovery key that opens it instead."
+msgstr ""
+"Wenn nach der Passphrase gefragt wird, geben Sie sie ein. Einen Wiederherstellungsschlüssel, der stattdessen öffnet, gibt es nicht."
+
+msgid ""
 "BRODALF looks for each backup root by its files. One it does not find you can restore with <b>Restore</b>, or point at where it is now with <b>Change where a backup root is...</b>"
 msgstr ""
 "BRODALF sucht jeden Quellordner anhand seiner Dateien. Einen, den es nicht findet, können Sie über <b>Wiederherstellung</b> wiederherstellen oder mit <b>Speicherort eines Quellordners ändern...</b> auf seinen jetzigen Ort zeigen lassen."
@@ -235,7 +245,7 @@ msgid ""
 "To get files back with BRODALF: start the brodalf program in this folder (or a newer one),\n"
 "open your database and use the Restore tab. If the database itself is lost, choose\n"
 "File > Recover the database from a backup drive... and pick this drive\n"
-"(on the command line: brodalf-cli recover <this drive> <new catalog file>).\n"
+"(on the command line: brodalf-cli recover <this drive> <new database file>).\n"
 "BRODALF in German names them the Wiederherstellung tab and Datei > Datenbank von einem\n"
 "Sicherungslaufwerk zurückholen...; in Spanish, the Restaurar tab and Archivo > Recuperar la\n"
 "base de datos de una unidad de copia de seguridad...\n"
@@ -3808,9 +3818,9 @@ msgstr ", für einige war kein Platz"
 
 #, c-format
 msgid ""
-"%ls: the database on this PC could not be saved at the end of the backup, so no copy of it went there. Nothing is wrong with the drive. Another program may have held the database: back up again."
+"%ls: the database on this PC could not be saved at the end of the backup, so no copy of it went there. Nothing is wrong with the drive. %ls Back up again once that is put right."
 msgstr ""
-"%ls: Die Datenbank auf diesem PC konnte am Ende der Sicherung nicht gespeichert werden, daher kam keine Kopie davon dorthin. Mit dem Laufwerk ist alles in Ordnung. Vielleicht hatte ein anderes Programm die Datenbank gerade geöffnet: Sichern Sie erneut."
+"%ls: Die Datenbank auf diesem PC konnte am Ende der Sicherung nicht gespeichert werden, daher kam keine Kopie davon dorthin. Mit dem Laufwerk ist alles in Ordnung. %ls Sichern Sie erneut, sobald das behoben ist."
 
 #, c-format
 msgid ""
@@ -3892,10 +3902,11 @@ msgid ""
 msgstr ""
 " Die Datenbank auf diesem PC ist beschädigt, daher wurde sie nicht auf die Laufwerke kopiert: Die Kopien, die schon darauf sind, bleiben unverändert. Um sie von einem Laufwerk zurückzuholen, wählen Sie „Datei > Datenbank von einem Sicherungslaufwerk zurückholen...“"
 
+#, c-format
 msgid ""
-" The database on this PC could not be saved at the end of the backup, so no copy of it went to the drives. Nothing is wrong with the drives. Another program may have held the database: back up again."
+" The database on this PC could not be saved at the end of the backup, so no copy of it went to the drives. Nothing is wrong with the drives. %ls Back up again once that is put right."
 msgstr ""
-" Die Datenbank auf diesem PC konnte am Ende der Sicherung nicht gespeichert werden, daher kam keine Kopie davon auf die Laufwerke. Mit den Laufwerken ist alles in Ordnung. Vielleicht hatte ein anderes Programm die Datenbank gerade geöffnet: Sichern Sie erneut."
+" Die Datenbank auf diesem PC konnte am Ende der Sicherung nicht gespeichert werden, daher kam keine Kopie davon auf die Laufwerke. Mit den Laufwerken ist alles in Ordnung. %ls Sichern Sie erneut, sobald das behoben ist."
 
 #, c-format
 msgid ""
@@ -4396,10 +4407,11 @@ msgid ""
 msgstr ""
 " Die Datenbank auf diesem PC ist beschädigt, daher wurde sie nicht auf das Laufwerk kopiert: Die Kopien, die schon darauf sind, bleiben unverändert. Um sie von diesem Laufwerk zurückzuholen, wählen Sie „Datei > Datenbank von einem Sicherungslaufwerk zurückholen...“"
 
+#, c-format
 msgid ""
-" The database on this PC could not be saved at the end of the backup, so no copy of it went to the drive. Nothing is wrong with the drive. Another program may have held the database: back up again."
+" The database on this PC could not be saved at the end of the backup, so no copy of it went to the drive. Nothing is wrong with the drive. %ls Back up again once that is put right."
 msgstr ""
-" Die Datenbank auf diesem PC konnte am Ende der Sicherung nicht gespeichert werden, daher kam keine Kopie davon auf das Laufwerk. Mit dem Laufwerk ist alles in Ordnung. Vielleicht hatte ein anderes Programm die Datenbank gerade geöffnet: Sichern Sie erneut."
+" Die Datenbank auf diesem PC konnte am Ende der Sicherung nicht gespeichert werden, daher kam keine Kopie davon auf das Laufwerk. Mit dem Laufwerk ist alles in Ordnung. %ls Sichern Sie erneut, sobald das behoben ist."
 
 msgid ""
 " The drive is full, so the database could not be copied to it: the copy there misses this backup. The database on this PC is fine. Free some space on the drive, then back up to it again."
@@ -5301,7 +5313,7 @@ msgid "   ★ starred"
 msgstr "   ★ mit Stern"
 
 msgid "   [set to be encrypted]"
-msgstr ""
+msgstr "   [zum Verschlüsseln gewählt]"
 
 #, c-format
 msgid "   - copies on %ls (not plugged in)"
@@ -5370,7 +5382,7 @@ msgid "Deleted from its folder; its copies are kept"
 msgstr "Aus seinem Ordner gelöscht; die Kopien bleiben erhalten"
 
 msgid "Not on this PC, and no drive has a copy of what is in it"
-msgstr ""
+msgstr "Nicht auf diesem PC, und kein Laufwerk hat eine Kopie des Inhalts"
 
 msgid "Not on this PC: restore it from the drives its copies are on"
 msgstr ""
@@ -5950,10 +5962,10 @@ msgid "Encrypted"
 msgstr "Verschlüsselt"
 
 msgid "New copies only"
-msgstr ""
+msgstr "Nur neue Kopien"
 
 msgid "New copies only, with its folder"
-msgstr ""
+msgstr "Nur neue Kopien, mit seinem Ordner"
 
 msgid "Not encrypted"
 msgstr "Nicht verschlüsselt"
@@ -5961,7 +5973,7 @@ msgstr "Nicht verschlüsselt"
 #, c-format
 msgid ""
 "Copies made before are on: %ls. Anyone who has the drive can read them."
-msgstr ""
+msgstr "Ältere Kopien liegen auf: %ls. Wer das Laufwerk hat, kann sie lesen."
 
 msgid "On every drive and extra place it is copied to"
 msgstr "Auf jedem Laufwerk und an jedem Zusatzort, wohin es kopiert wird"
@@ -7115,7 +7127,9 @@ msgid ""
 msgid_plural ""
 "Its folder is there, but %lld files BRODALF knows in it are not. Nothing is marked deleted. No drive has a copy of any of its files, so they cannot be restored: say where they are now."
 msgstr[0] ""
+"Sein Ordner ist da, aber %lld Datei, die BRODALF darin kennt, fehlt. Nichts wird als gelöscht markiert. Kein Laufwerk hat eine Kopie von einer seiner Dateien, daher lassen sie sich nicht wiederherstellen: Geben Sie an, wo sie jetzt sind."
 msgstr[1] ""
+"Sein Ordner ist da, aber %lld Dateien, die BRODALF darin kennt, fehlen. Nichts wird als gelöscht markiert. Kein Laufwerk hat eine Kopie von einer seiner Dateien, daher lassen sie sich nicht wiederherstellen: Geben Sie an, wo sie jetzt sind."
 
 msgid "Where is it now?..."
 msgstr "Neuen Ort angeben..."
@@ -7142,6 +7156,7 @@ msgstr ""
 msgid ""
 "The last scan could not find this backup root, and no drive has a copy of any of its files: they are only where it was. Plug in the disk it is on, or say where it is now."
 msgstr ""
+"Der letzte Scan konnte diesen Quellordner nicht finden, und kein Laufwerk hat eine Kopie von einer seiner Dateien: Es gibt sie nur dort, wo er war. Schließen Sie den Datenträger an, auf dem er liegt, oder geben Sie an, wo er jetzt ist."
 
 msgid ""
 "The last scan could not find this backup root, so its files are not marked deleted. Say where it is now, or restore it from your backup drives."
@@ -7151,8 +7166,8 @@ msgstr ""
 #, c-format
 msgid " Only %lld of its %lld files has a copy there."
 msgid_plural " Only %lld of its %lld files have a copy there."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] " Nur %lld seiner %lld Dateien hat dort eine Kopie."
+msgstr[1] " Nur %lld seiner %lld Dateien haben dort eine Kopie."
 
 msgid "Files at ris&k..."
 msgstr "&Gefährdete Dateien..."
@@ -7643,11 +7658,12 @@ msgid "a folder"
 msgstr "ein Ordner"
 
 msgid "No restore left anything alone."
-msgstr ""
+msgstr "Bei keiner Wiederherstellung wurde etwas übersprungen."
 
 msgid ""
 "Restores left these alone because another file was already where each would go: nothing was overwritten. Compare them, then pick one and press Restore the file... to put it beside the one there, or in another folder."
 msgstr ""
+"Diese Dateien wurden bei Wiederherstellungen übersprungen, weil dort, wo sie hinsollten, schon eine andere Datei war: Nichts wurde überschrieben. Vergleichen Sie sie, wählen Sie dann eine aus und klicken Sie auf „Datei wiederherstellen...“, um sie neben die vorhandene oder in einen anderen Ordner zu legen."
 
 msgid ""
 "A file is left alone when a restore finds another file already where it would go."
@@ -9199,7 +9215,7 @@ msgstr ""
 
 #, c-format
 msgid "%ls no longer holds a newer copy of this database."
-msgstr ""
+msgstr "Auf %ls ist keine neuere Kopie dieser Datenbank mehr."
 
 #, c-format
 msgid "Is %ls a copy of another disk?"
@@ -9964,6 +9980,7 @@ msgstr ""
 msgid ""
 "No drive has a copy of any of its files, so they cannot be restored: they are only where this backup root was."
 msgstr ""
+"Kein Laufwerk hat eine Kopie von einer seiner Dateien, daher lassen sie sich nicht wiederherstellen: Es gibt sie nur dort, wo dieser Quellordner war."
 
 msgid ""
 "It already waits until its network share can be reached: scans skip it without a word until then."
@@ -10009,8 +10026,8 @@ msgstr ""
 #, c-format
 msgid "%ls Only %lld of its %lld files has a copy."
 msgid_plural "%ls Only %lld of its %lld files have a copy."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "%ls Nur %lld seiner %lld Dateien hat eine Kopie."
+msgstr[1] "%ls Nur %lld seiner %lld Dateien haben eine Kopie."
 
 msgid ""
 "Stop waiting\n"
@@ -10410,11 +10427,14 @@ msgid ""
 msgid_plural ""
 "nothing to copy: %lld backup roots are left out until they are back (%ls free)"
 msgstr[0] ""
+"nichts zu kopieren: %lld Quellordner bleibt außen vor, bis er wieder da ist (%ls frei)"
 msgstr[1] ""
+"nichts zu kopieren: %lld Quellordner bleiben außen vor, bis sie wieder da sind (%ls frei)"
 
 #, c-format
 msgid "nothing to copy: your backup roots are not scanned yet (%ls free)"
 msgstr ""
+"nichts zu kopieren: Ihre Quellordner sind noch nicht gescannt (%ls frei)"
 
 #, c-format
 msgid "%ls free"
@@ -11440,7 +11460,11 @@ msgid_plural ""
 "Restore all %d beside the files there\n"
 "What left them alone runs again and puts each one beside the file there. What is restored already is only compared, not copied again."
 msgstr[0] ""
+"%d Datei neben der vorhandenen wiederherstellen\n"
+"Die Wiederherstellung läuft noch einmal und legt die übersprungene Datei neben die vorhandene. Was schon wiederhergestellt ist, wird nur verglichen, nicht noch einmal kopiert."
 msgstr[1] ""
+"Alle %d neben den vorhandenen Dateien wiederherstellen\n"
+"Was sie übersprungen hat, läuft noch einmal und legt jede neben die vorhandene Datei. Was schon wiederhergestellt ist, wird nur verglichen, nicht noch einmal kopiert."
 
 msgid "Where should this file be restored?"
 msgstr "Wo soll diese Datei wiederhergestellt werden?"
@@ -11731,7 +11755,7 @@ msgid "Files that were in &use at the last scan..."
 msgstr "B&eim letzten Scan von anderen Programmen geöffnete Dateien..."
 
 msgid "Files t&hat restores left alone..."
-msgstr ""
+msgstr "Bei Wiederherstellungen übersp&rungene Dateien..."
 
 msgid "&Refresh"
 msgstr "A&ktualisieren"
@@ -12515,11 +12539,14 @@ msgid ""
 msgid_plural ""
 "It came from %ls. %d backup roots were not found, so what changed in them since is not known."
 msgstr[0] ""
+"Sie stammt von %ls. %d Quellordner wurde nicht gefunden, daher ist nicht bekannt, was sich darin seitdem geändert hat."
 msgstr[1] ""
+"Sie stammt von %ls. %d Quellordner wurden nicht gefunden, daher ist nicht bekannt, was sich darin seitdem geändert hat."
 
 #, c-format
 msgid "It came from %ls. Every backup root was found and scanned since."
 msgstr ""
+"Sie stammt von %ls. Alle Quellordner wurden seitdem gefunden und gescannt."
 
 #, c-format
 msgid "%lld new file"
@@ -12543,9 +12570,10 @@ msgstr[1] "%lld gelöschte Dateien"
 msgid ""
 "It came from %ls. Since that copy was saved, the scan found %ls, %ls and %ls."
 msgstr ""
+"Sie stammt von %ls. Seit diese Kopie gespeichert wurde, fand der Scan %ls, %ls und %ls."
 
 msgid "Back up to bring your drives up to date."
-msgstr ""
+msgstr "Sichern Sie, um Ihre Laufwerke auf den neuesten Stand zu bringen."
 
 msgid ""
 "Files backed up later may be on the drive although this database does not list them; the log says where."
@@ -12833,13 +12861,13 @@ msgid "Continue the restore that waits for drives"
 msgstr "Auf Laufwerke wartende Wiederherstellung fortsetzen"
 
 msgid "Files that restores left alone: none."
-msgstr ""
+msgstr "Bei Wiederherstellungen übersprungene Dateien: keine."
 
 msgid "Show them in a window..."
 msgstr "In einem Fenster anzeigen..."
 
 msgid "Clear this list"
-msgstr ""
+msgstr "Liste leeren"
 
 msgid "Where it would go"
 msgstr "Zielpfad"
@@ -13086,6 +13114,7 @@ msgstr[1] ""
 msgid ""
 "%d backup roots are left out of backups until they are back (%ls), so their files are not counted."
 msgstr ""
+"%d Quellordner bleiben bei Sicherungen außen vor, bis sie wieder da sind (%ls), daher sind ihre Dateien nicht gezählt."
 
 #, c-format
 msgid ""
@@ -13562,7 +13591,9 @@ msgid ""
 msgid_plural ""
 "Plain copies. Only new copies of the folders you chose below are encrypted: %lld plain copies of them, made before, are still on it."
 msgstr[0] ""
+"Unverschlüsselte Kopien. Nur neue Kopien der unten gewählten Ordner werden verschlüsselt: %lld unverschlüsselte Kopie von früher ist noch darauf."
 msgstr[1] ""
+"Unverschlüsselte Kopien. Nur neue Kopien der unten gewählten Ordner werden verschlüsselt: %lld unverschlüsselte Kopien von früher sind noch darauf."
 
 msgid " (extra place)"
 msgstr " (Zusatzort)"
@@ -13601,6 +13632,7 @@ msgstr ""
 msgid ""
 "Keep your passphrase and your recovery sheet safe: without them, encrypted copies can never be read. Nothing is encrypted unless you choose it."
 msgstr ""
+"Bewahren Sie Ihre Passphrase und Ihr Wiederherstellungsblatt sicher auf: Ohne sie sind verschlüsselte Kopien nie wieder lesbar. Nichts wird verschlüsselt, wenn Sie es nicht wählen."
 
 msgid ""
 "none yet. Choose a folder to encrypt just it, also on drives that are not encrypted. Everything else stays plain, which is quicker to back up and to restore."
@@ -13613,7 +13645,9 @@ msgid ""
 msgid_plural ""
 "%lld files (%ls). New copies of them are encrypted; their names stay readable, with .bdenc after them."
 msgstr[0] ""
+"%lld Datei (%ls). Neue Kopien davon werden verschlüsselt; ihr Name bleibt lesbar, mit .bdenc dahinter."
 msgstr[1] ""
+"%lld Dateien (%ls). Neue Kopien davon werden verschlüsselt; ihre Namen bleiben lesbar, mit .bdenc dahinter."
 
 #, c-format
 msgid "%lld encrypted copy so far"
@@ -13647,7 +13681,9 @@ msgid ""
 msgid_plural ""
 "%lld plain copies made before you chose to encrypt them stay on your drives, readable by anyone who has the drive: %ls. BRODALF never deletes anything on a drive."
 msgstr[0] ""
+"%lld unverschlüsselte Kopie von früher bleibt auf einem Laufwerk, lesbar für jeden, der es hat: %ls. BRODALF löscht nie etwas auf einem Laufwerk."
 msgstr[1] ""
+"%lld unverschlüsselte Kopien von früher bleiben auf Ihren Laufwerken, lesbar für jeden, der das Laufwerk hat: %ls. BRODALF löscht nie etwas auf einem Laufwerk."
 
 msgid "Copies of earlier versions and of deleted files are counted too."
 msgstr "Kopien früherer Versionen und gelöschter Dateien sind mitgezählt."
@@ -13683,6 +13719,9 @@ msgid ""
 "Last restores, %ls:\n"
 "    %ls\n"
 msgstr ""
+"\n"
+"Letzte Wiederherstellungen, %ls:\n"
+"    %ls\n"
 
 #, c-format
 msgid ""
@@ -13740,6 +13779,7 @@ msgstr[1] ""
 msgid ""
 "Files that restores left alone (%d), because another file was already where each would go. Nothing was overwritten:"
 msgstr ""
+"Bei Wiederherstellungen übersprungene Dateien (%d), weil dort, wo sie hinsollten, schon eine andere Datei war. Nichts wurde überschrieben:"
 
 msgid "The backed-up copy"
 msgstr "Die gesicherte Kopie"
@@ -14425,7 +14465,7 @@ msgstr "Noch nicht zurückgelesen auf: %ls."
 
 #, c-format
 msgid "Where is %.60ls now?..."
-msgstr ""
+msgstr "Wo ist %.60ls jetzt?..."
 
 msgid "Restore it or say where it is..."
 msgstr "Wiederherstellen oder Ort angeben..."
@@ -14728,31 +14768,37 @@ msgstr[1] ""
 msgid ""
 "They are in %d backup roots that a backup leaves out for now (%ls). The warnings below say what to do about each."
 msgstr ""
+"Sie liegen in %d Quellordnern, die eine Sicherung vorerst auslässt (%ls). Die Warnungen darunter sagen, was bei jedem zu tun ist."
 
 #, c-format
 msgid ""
 "They are in %d backup roots that wait for their disks (%ls): no drive can take them until then. Plug in the disk that holds each, then scan."
 msgstr ""
+"Sie liegen in %d Quellordnern, die auf ihre Datenträger warten (%ls): Bis dahin kann kein Laufwerk sie aufnehmen. Schließen Sie die Datenträger an, auf denen sie liegen, und scannen Sie dann."
 
 #, c-format
 msgid ""
 "They are in %d backup roots that the last scan held back (%ls): most of their files were not in their folders. Restore them, or say where they are now."
 msgstr ""
+"Sie liegen in %d Quellordnern, die der letzte Scan zurückgehalten hat (%ls): Die meisten ihrer Dateien waren nicht in ihren Ordnern. Stellen Sie sie wieder her oder geben Sie an, wo sie jetzt sind."
 
 #, c-format
 msgid ""
 "They are in %d backup roots that are there again (%ls): scan them first."
 msgstr ""
+"Sie liegen in %d Quellordnern, die wieder da sind (%ls): Scannen Sie sie zuerst."
 
 #, c-format
 msgid ""
-"They are in %d backup roots pointed at folders where their files are not as they were (%ls). Point each at the folder that holds its files with Change where a backup root is, then scan."
+"They are in %d backup roots pointed at folders where their files are not as they were (%ls). Point each at the folder that holds its files with Change where a backup root is, or change What to leave out for it, then scan."
 msgstr ""
+"Sie liegen in %d Quellordnern, die auf Ordner umgestellt wurden, in denen ihre Dateien nicht so sind, wie sie waren (%ls). Stellen Sie jeden mit „Speicherort eines Quellordners ändern“ auf den Ordner mit seinen Dateien um, oder ändern Sie für ihn „Was ausgelassen wird“, und scannen Sie dann."
 
 #, c-format
 msgid ""
 "They are in %d backup roots that cannot be found (%ls): no drive can take them until then. Say where each is now, or plug in the disk that holds it, then scan."
 msgstr ""
+"Sie liegen in %d Quellordnern, die nicht zu finden sind (%ls): Bis dahin kann kein Laufwerk sie aufnehmen. Geben Sie an, wo jeder jetzt ist, oder schließen Sie seinen Datenträger an, und scannen Sie dann."
 
 #, c-format
 msgid ""
@@ -14906,6 +14952,7 @@ msgstr ""
 msgid ""
 " %ls of them are in %d backup roots that a backup leaves out until they are back (%ls)."
 msgstr ""
+" %ls davon liegen in %d Quellordnern, die eine Sicherung auslässt, bis sie wieder da sind (%ls)."
 
 #, c-format
 msgid " %ls of them is in %ls, which a backup leaves out until it is back."
@@ -15270,14 +15317,15 @@ msgstr "Ihre Datenbank wurde von einem Sicherungslaufwerk zurückgeholt"
 
 #, c-format
 msgid "%.120ls holds another copy of this database"
-msgstr ""
+msgstr "Auf %.120ls ist eine andere Kopie dieser Datenbank"
 
 msgid ""
 "You kept the open database. What was backed up with the drive's copy may be in no list here, and a restore from the open one misses it."
 msgstr ""
+"Sie haben die geöffnete Datenbank behalten. Was mit der Kopie auf dem Laufwerk gesichert wurde, steht hier vielleicht in keiner Liste, und eine Wiederherstellung aus der geöffneten bringt es nicht zurück."
 
 msgid "Recover from it..."
-msgstr ""
+msgstr "Davon zurückholen..."
 
 msgid "The last save was finished as the database opened"
 msgstr "Das letzte Speichern wurde beim Öffnen der Datenbank abgeschlossen"
@@ -16715,84 +16763,3 @@ msgstr "Auch die Namen der Dateien und Ordner dort verbergen"
 
 msgid "Add it"
 msgstr "Hinzufügen"
-
-#~ msgid "   [encrypted]"
-#~ msgstr "   [verschlüsselt]"
-
-#~ msgid "The last restore left nothing alone."
-#~ msgstr "Bei der letzten Wiederherstellung wurde nichts übersprungen."
-
-#~ msgid ""
-#~ "The last restore left these alone because another file was already where each would go: nothing was overwritten. Compare them, then pick one and press Restore the file... to put it beside the one there, or in another folder."
-#~ msgstr ""
-#~ "Bei der letzten Wiederherstellung wurden diese Dateien übersprungen, weil am jeweiligen Zielort schon eine andere Datei lag: Es wurde nichts überschrieben. Vergleichen Sie sie, wählen Sie dann eine aus und klicken Sie auf „Datei wiederherstellen...“, um sie neben die vorhandene Datei oder in einen anderen Ordner zu legen."
-
-#~ msgid "up to date (%ls free)"
-#~ msgstr "aktuell (%ls frei)"
-
-#~ msgid ""
-#~ "Restore all %d beside the files there\n"
-#~ "The last restore runs again and puts the file it left alone beside the one there. What it restored already is only compared, not copied again."
-#~ msgid_plural ""
-#~ "Restore all %d beside the files there\n"
-#~ "The last restore runs again and puts each file it left alone beside the one there. What it restored already is only compared, not copied again."
-#~ msgstr[0] ""
-#~ "Alle %d neben den vorhandenen Dateien wiederherstellen\n"
-#~ "Die letzte Wiederherstellung läuft noch einmal und legt die übersprungene Datei neben die vorhandene. Was sie schon wiederhergestellt hat, wird nur verglichen, nicht noch einmal kopiert."
-#~ msgstr[1] ""
-#~ "Alle %d neben den vorhandenen Dateien wiederherstellen\n"
-#~ "Die letzte Wiederherstellung läuft noch einmal und legt jede übersprungene Datei neben die vorhandene. Was sie schon wiederhergestellt hat, wird nur verglichen, nicht noch einmal kopiert."
-
-#~ msgid "Files t&he last restore left alone..."
-#~ msgstr "Bei der letzten Wiederherstellung übersp&rungene Dateien..."
-
-#~ msgid ""
-#~ "It came from %ls. %lld backup root was not found, so what changed in it since is not known."
-#~ msgid_plural ""
-#~ "It came from %ls. %lld backup roots were not found, so what changed in them since is not known."
-#~ msgstr[0] ""
-#~ "Sie stammt von %ls. %lld Quellordner wurde nicht gefunden, daher ist nicht bekannt, was sich darin seitdem geändert hat."
-#~ msgstr[1] ""
-#~ "Sie stammt von %ls. %lld Quellordner wurden nicht gefunden, daher ist nicht bekannt, was sich darin seitdem geändert hat."
-
-#~ msgid ""
-#~ "It came from %ls. Since that copy was saved, the scan found %ls, %ls and %ls. Back up to bring your drives up to date."
-#~ msgstr ""
-#~ "Sie stammt von %ls. Seit diese Kopie gespeichert wurde, hat der Scan %ls, %ls und %ls gefunden. Sichern Sie, um Ihre Laufwerke auf den neuesten Stand zu bringen."
-
-#~ msgid "Files the last restore left alone"
-#~ msgstr "Bei der letzten Wiederherstellung übersprungene Dateien"
-
-#~ msgid ""
-#~ "Keep your passphrase and your recovery sheet safe: without them, encrypted copies can never be read. Encrypted copies, and an encrypted database file, cannot be read by anyone who finds or takes them. Nothing is encrypted unless you choose it."
-#~ msgstr ""
-#~ "Bewahren Sie Ihre Passphrase und Ihr Wiederherstellungsblatt sicher auf: Ohne sie lassen sich verschlüsselte Kopien nie mehr lesen. Verschlüsselte Kopien und eine verschlüsselte Datenbankdatei kann niemand lesen, der sie findet oder mitnimmt. Nichts wird verschlüsselt, wenn Sie es nicht wählen."
-
-#~ msgid ""
-#~ "%lld file (%ls), encrypted wherever it is copied. Its name stays readable, with .bdenc after it."
-#~ msgid_plural ""
-#~ "%lld files (%ls), encrypted wherever they are copied. Their names stay readable, with .bdenc after them."
-#~ msgstr[0] ""
-#~ "%lld Datei (%ls), verschlüsselt, wohin sie auch kopiert wird. Ihr Name bleibt lesbar, mit .bdenc dahinter."
-#~ msgstr[1] ""
-#~ "%lld Dateien (%ls), verschlüsselt, wohin sie auch kopiert werden. Ihre Namen bleiben lesbar, mit .bdenc dahinter."
-
-#~ msgid ""
-#~ "%lld plain copy was made before you chose to encrypt them. It stays as it is, since BRODALF never overwrites or deletes anything on a drive."
-#~ msgid_plural ""
-#~ "%lld plain copies were made before you chose to encrypt them. They stay as they are, since BRODALF never overwrites or deletes anything on a drive."
-#~ msgstr[0] ""
-#~ "%lld unverschlüsselte Kopie wurde gemacht, bevor Sie sie verschlüsseln ließen. Sie bleibt, wie sie ist, da BRODALF auf einem Laufwerk nie etwas überschreibt oder löscht."
-#~ msgstr[1] ""
-#~ "%lld unverschlüsselte Kopien wurden gemacht, bevor Sie sie verschlüsseln ließen. Sie bleiben, wie sie sind, da BRODALF auf einem Laufwerk nie etwas überschreibt oder löscht."
-
-#~ msgid "Anyone who has the drive can read them. They are on: %ls."
-#~ msgstr "Wer das Laufwerk hat, kann sie lesen. Sie liegen auf: %ls."
-
-#~ msgid ""
-#~ "Files the last restore left alone (%d), because another file was already where each would go. Nothing was overwritten:"
-#~ msgstr ""
-#~ "Bei der letzten Wiederherstellung übersprungene Dateien (%d), weil am Ziel jeweils schon eine andere Datei lag. Nichts wurde überschrieben:"
-
-#~ msgid "Files the last restore left alone: none."
-#~ msgstr "Bei der letzten Wiederherstellung übersprungene Dateien: keine."

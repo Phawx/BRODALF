@@ -69,6 +69,14 @@ msgid ""
 msgstr ""
 
 msgid ""
+"When it asks for the passphrase, type it, or choose <b>Use the recovery key</b> and type the key from the sheet printed when the key was made. This sheet does not have it."
+msgstr ""
+
+msgid ""
+"When it asks for the passphrase, type it. There is no recovery key that opens it instead."
+msgstr ""
+
+msgid ""
 "BRODALF looks for each backup root by its files. One it does not find you can restore with <b>Restore</b>, or point at where it is now with <b>Change where a backup root is...</b>"
 msgstr ""
 
@@ -211,7 +219,7 @@ msgid ""
 "To get files back with BRODALF: start the brodalf program in this folder (or a newer one),\n"
 "open your database and use the Restore tab. If the database itself is lost, choose\n"
 "File > Recover the database from a backup drive... and pick this drive\n"
-"(on the command line: brodalf-cli recover <this drive> <new catalog file>).\n"
+"(on the command line: brodalf-cli recover <this drive> <new database file>).\n"
 "BRODALF in German names them the Wiederherstellung tab and Datei > Datenbank von einem\n"
 "Sicherungslaufwerk zurückholen...; in Spanish, the Restaurar tab and Archivo > Recuperar la\n"
 "base de datos de una unidad de copia de seguridad...\n"
@@ -3312,7 +3320,7 @@ msgstr ""
 
 #, c-format
 msgid ""
-"%ls: the database on this PC could not be saved at the end of the backup, so no copy of it went there. Nothing is wrong with the drive. Another program may have held the database: back up again."
+"%ls: the database on this PC could not be saved at the end of the backup, so no copy of it went there. Nothing is wrong with the drive. %ls Back up again once that is put right."
 msgstr ""
 
 #, c-format
@@ -3386,8 +3394,9 @@ msgid ""
 " The database on this PC is damaged, so it was not copied to the drives: the copies already on them stay as they were. Recover it from a drive with File > Recover the database from a backup drive..."
 msgstr ""
 
+#, c-format
 msgid ""
-" The database on this PC could not be saved at the end of the backup, so no copy of it went to the drives. Nothing is wrong with the drives. Another program may have held the database: back up again."
+" The database on this PC could not be saved at the end of the backup, so no copy of it went to the drives. Nothing is wrong with the drives. %ls Back up again once that is put right."
 msgstr ""
 
 #, c-format
@@ -3807,8 +3816,9 @@ msgid ""
 " The database on this PC is damaged, so it was not copied to the drive: the copies already on it stay as they were. Recover it from the drive with File > Recover the database from a backup drive..."
 msgstr ""
 
+#, c-format
 msgid ""
-" The database on this PC could not be saved at the end of the backup, so no copy of it went to the drive. Nothing is wrong with the drive. Another program may have held the database: back up again."
+" The database on this PC could not be saved at the end of the backup, so no copy of it went to the drive. Nothing is wrong with the drive. %ls Back up again once that is put right."
 msgstr ""
 
 msgid ""
@@ -12719,7 +12729,7 @@ msgstr ""
 
 #, c-format
 msgid ""
-"They are in %d backup roots pointed at folders where their files are not as they were (%ls). Point each at the folder that holds its files with Change where a backup root is, then scan."
+"They are in %d backup roots pointed at folders where their files are not as they were (%ls). Point each at the folder that holds its files with Change where a backup root is, or change What to leave out for it, then scan."
 msgstr ""
 
 #, c-format

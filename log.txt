@@ -1,0 +1,552 @@
+
+######## setup
+$ brodalf-cli new C:\s3\f.brodalf C:\s3\pc\Dok C:\s3\pc\Foto
+will back up C:\s3\pc\Dok
+will back up C:\s3\pc\Foto
+created C:\s3\f.brodalf (database afe5b6cb-6978-4aa1-be9f-6ad0bc89e771)
+scan it next:  brodalf-cli scan C:\s3\f.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\s3\f.brodalf
+  scanning C:\s3\pc\Dok
+  scanning C:\s3\pc\Foto
+scanned 67 files in 12 folders: 67 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli backup C:\s3\f.brodalf --plugged
+"Alt" is plugged in at X:\, "Buero" at Y:\, "Schrank" at Z:\
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+Alt: 67 copied (2.7 MB), 0 already there, 0 failed
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+Buero: 67 copied (2.7 MB), 0 already there, 0 failed
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+Schrank: 67 copied (2.7 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  67 of 67 files, 2.7 MB of 2.7 MB, on "Schrank"; 67 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  67 of 67 files, 2.7 MB of 2.7 MB, on "Buero"; 67 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\s3\f.brodalf "Alt" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli at-risk C:\s3\f.brodalf
+goal: 2 copies in 2 places
+0 of 67 files are short of it (0 bytes)
+[exit 0]
+
+$ brodalf-cli restore C:\s3\f.brodalf C:\o_N --drive Z:\
+connected Z:\ as "Schrank"
+"Alt" is plugged in at X:\, "Buero" at Y:\
+restoring into C:\o_N: each backup root's files go into a folder of its name there (C:\o_N\Dok, C:\o_N\Foto); --root NAME restores one root straight into it
+restore: 67 restored (2.7 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+##CMP N rc 0 want 67 got 67 wrong [] missing [] time [] extra []
+$ brodalf-cli restore C:\s3\f.brodalf C:\o_E --drive Y:\
+connected Y:\ as "Buero"
+"Alt" is plugged in at X:\, "Schrank" at Z:\
+restoring into C:\o_E: each backup root's files go into a folder of its name there (C:\o_E\Dok, C:\o_E\Foto); --root NAME restores one root straight into it
+restore: 67 restored (2.7 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+##CMP E rc 0 want 67 got 67 wrong [] missing [] time [] extra []
+$ brodalf-cli restore C:\s3\f.brodalf C:\o_F --drive X:\
+connected X:\ as "Alt"
+"Buero" is plugged in at Y:\, "Schrank" at Z:\
+restoring into C:\o_F: each backup root's files go into a folder of its name there (C:\o_F\Dok, C:\o_F\Foto); --root NAME restores one root straight into it
+restore: 67 restored (2.7 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+##CMP F rc 0 want 67 got 67 wrong [] missing [] time [] extra []
+A   HR               C:\o_N\Dok\brief 3.docx
+
+
+######## locked
+$ brodalf-cli backup C:\s3\f.brodalf --plugged --scan
+"Alt" is plugged in at X:\, "Buero" at Y:\, "Schrank" at Z:\
+  scanning C:\s3\pc\Dok
+  in use by another program, skipped: brief 1.docx
+  scanning C:\s3\pc\Foto
+scanned 67 files in 12 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file is in use by another program and was skipped; close it and run this again, or run this as
+administrator with --shadow-copy to read it from a shadow copy of its drive:
+  C:\s3\pc\Dok/brief 1.docx
+
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+Alt: nothing new to back up that the scan could read
+1 file changed since a scan last read it, and the scan could not read it now (in use, or no permission), so
+no drive holds it as it is now: close the program that has it open, or give permission, then scan
+  Dok/brief 1.docx
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+Buero: nothing new to back up that the scan could read
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+Schrank: nothing new to back up that the scan could read
+the full copies now:
+backup 1: [+++++++++++++++++++.]  99%  66 of 67 files, 2.7 MB of 2.7 MB, on "Schrank"; 66 written, not read back yet
+backup 2: [+++++++++++++++++++.]  99%  66 of 67 files, 2.7 MB of 2.7 MB, on "Buero"; 66 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\s3\f.brodalf "Alt" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 2]
+
+$ brodalf-cli at-risk C:\s3\f.brodalf
+goal: 2 copies in 2 places
+1 of 67 files is short of it (5.4 KB), 1 with no copy at all
+  no copy as it is now: Dok/brief 1.docx (5.4 KB), changed since its last backup, in use, so the scan could not read it
+1 file changed since a scan last read it, and the scan could not read it now (in use, or no permission), so
+no drive holds it as it is now: close the program that has it open, or give permission, then scan
+no drive can take them until then
+[exit 2]
+
+$ brodalf-cli need C:\s3\f.brodalf
+1 of 67 files (5.4 KB) has fewer than 2 copies in 2 places
+1 file changed since a scan last read it, and the scan could not read it now (in use, or no permission), so
+no drive holds it as it is now: close the program that has it open, or give permission, then scan
+  Dok/brief 1.docx
+[exit 2]
+
+$ brodalf-cli backup C:\s3\f.brodalf --plugged --scan
+"Alt" is plugged in at X:\, "Buero" at Y:\, "Schrank" at Z:\
+  scanning C:\s3\pc\Dok
+  scanning C:\s3\pc\Foto
+scanned 67 files in 12 folders: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+Alt: 1 copied (5.4 KB), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+Buero: 1 copied (5.4 KB), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+Schrank: 1 copied (5.4 KB), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  67 of 67 files, 2.7 MB of 2.7 MB, on "Schrank"; 67 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  67 of 67 files, 2.7 MB of 2.7 MB, on "Buero"; 67 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\s3\f.brodalf "Alt" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli need C:\s3\f.brodalf
+0 of 67 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+
+######## case
+$ brodalf-cli backup C:\s3\f.brodalf --plugged --scan
+"Alt" is plugged in at X:\, "Buero" at Y:\, "Schrank" at Z:\
+  scanning C:\s3\pc\Dok
+  scanning C:\s3\pc\Foto
+scanned 67 files in 12 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+Alt: nothing new to back up: it holds every file as the scan just now found it
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+Buero: nothing new to back up: it holds every file as the scan just now found it
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+Schrank: nothing new to back up: it holds every file as the scan just now found it
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  67 of 67 files, 2.7 MB of 2.7 MB, on "Schrank"; 67 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  67 of 67 files, 2.7 MB of 2.7 MB, on "Buero"; 67 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\s3\f.brodalf "Alt" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli restore C:\s3\f.brodalf C:\o_case
+"Alt" is plugged in at X:\, "Buero" at Y:\, "Schrank" at Z:\
+restoring into C:\o_case: each backup root's files go into a folder of its name there (C:\o_case\Dok, C:\o_case\Foto); --root NAME restores one root straight into it
+restore: 67 restored (2.7 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+##CMP case rc 0 want 67 got 67 wrong [] missing [] time [] extra []
+
+######## letters
+
+$ brodalf-cli backup C:\s3\f.brodalf Schrank --scan
+"Schrank" is not at Z:\, where it was last, but at Y:\: using it there
+  scanning C:\s3\pc\Dok
+  scanning C:\s3\pc\Foto
+scanned 68 files in 12 folders: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+backup: 1 copied (2 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  68 of 68 files, 2.7 MB of 2.7 MB, on "Schrank"; 68 written, not read back yet
+backup 2: [+++++++++++++++++++.]  99%  67 of 68 files, 2.7 MB of 2.7 MB, on "Buero"; 67 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\s3\f.brodalf "Alt" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli status C:\s3\f.brodalf
+Alt  [plugged in at X:\]
+  up to date:    67 files (2.7 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     1 file (2 bytes)
+  also holds:    0 deleted files, 1 older version (3.9 KB)
+  last backup:   2026-12-23 20:27: 0 copied
+  last check:    never
+  database copy: revision 18, written 2026-12-23 20:27
+  database:      5 copies of the database (123 KB; the newest 28 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 68 copies written, not read back from the drive yet
+
+Buero  [plugged in at Z:\]
+  up to date:    67 files (2.7 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     1 file (2 bytes)
+  also holds:    0 deleted files, 1 older version (3.9 KB)
+  last backup:   2026-12-23 20:27: 0 copied
+  last check:    never
+  database copy: revision 18, written 2026-12-23 20:27
+  database:      5 copies of the database (125 KB; the newest 28 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 68 copies written, not read back from the drive yet
+
+Schrank  [plugged in at Y:\]
+  up to date:    68 files (2.7 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    0 deleted files, 1 older version (3.9 KB)
+  last backup:   2026-12-23 20:27: 1 copied
+  last check:    never
+  database copy: revision 21, written 2026-12-23 20:27
+  database:      6 copies of the database (156 KB; the newest 29 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 69 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  68 of 68 files, 2.7 MB of 2.7 MB, on "Schrank"; 68 written, not read back yet
+backup 2: [+++++++++++++++++++.]  99%  67 of 68 files, 2.7 MB of 2.7 MB, on "Buero"; 67 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\s3\f.brodalf "Alt" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli backup C:\s3\f.brodalf Y:\
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+backup: nothing new since the scan of 2026-12-23 20:27; to include later changes, run
+  brodalf-cli scan C:\s3\f.brodalf
+first, or back up with --scan
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  68 of 68 files, 2.7 MB of 2.7 MB, on "Schrank"; 68 written, not read back yet
+backup 2: [+++++++++++++++++++.]  99%  67 of 68 files, 2.7 MB of 2.7 MB, on "Buero"; 67 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\s3\f.brodalf "Alt" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli backup C:\s3\f.brodalf --plugged
+"Alt" is plugged in at X:\, "Buero" at Z:\, "Schrank" at Y:\
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+Alt: 1 copied (2 bytes), 0 already there, 0 failed
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+Buero: 1 copied (2 bytes), 0 already there, 0 failed
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+Schrank: nothing new since the scan of 2026-12-23 20:27; to include later changes, run
+  brodalf-cli scan C:\s3\f.brodalf
+first, or back up with --scan
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  68 of 68 files, 2.7 MB of 2.7 MB, on "Schrank"; 68 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  68 of 68 files, 2.7 MB of 2.7 MB, on "Buero"; 68 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\s3\f.brodalf "Alt" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli need C:\s3\f.brodalf
+0 of 68 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+
+######## big
+$ brodalf-cli scan C:\s3\f.brodalf
+  scanning C:\s3\pc\Dok
+  scanning C:\s3\pc\Foto
+scanned 69 files in 12 folders: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli preview C:\s3\f.brodalf X:\
+Alt:
+from the folder scan of 2026-12-23 20:28 (scan first to include changes since)
+to copy: 1 file (4.3 GB): 1 new to this drive, 0 changed since their copy here
+free on the drive: 6.8 GB, of which BRODALF keeps free 512 MB (reserve_mb), and 23 KB for its own files there
+1 file (4.3 GB) will not fit: it waits for another drive
+of those, 1 file (4.3 GB) will not fit because this drive is FAT32 and can't hold files of 4 GB or more; reformat it as exFAT or NTFS
+[exit 0]
+
+$ brodalf-cli backup C:\s3\f.brodalf X:\
+  this drive is FAT32 and can't hold files of 4 GB or more; reformat it as exFAT or NTFS. Such files wait for another drive
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+backup: 0 copied (0 bytes), 0 already there, 0 failed
+1 file (4.3 GB) cannot go on this drive: this drive is FAT32 and can't hold files of 4 GB or more; reformat it as exFAT or NTFS
+the full copies now:
+backup 1: [....................]   0%  68 of 69 files, 2.7 MB of 4.3 GB, on "Schrank"; 68 written, not read back yet
+backup 2: [....................]   0%  68 of 69 files, 2.7 MB of 4.3 GB, on "Buero"; 68 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\s3\f.brodalf "Alt" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 2]
+
+$ brodalf-cli need C:\s3\f.brodalf
+1 of 69 files (4.3 GB) has fewer than 2 copies in 2 places
+none of your drives can help: set up another drive, on another disk than your files
+  brodalf-cli drive C:\s3\f.brodalf <drive folder> <name>
+(brodalf-cli drives C:\s3\f.brodalf says why a drive does not count)
+which files: brodalf-cli at-risk C:\s3\f.brodalf
+[exit 2]
+
+$ brodalf-cli at-risk C:\s3\f.brodalf
+goal: 2 copies in 2 places
+1 of 69 files is short of it (4.3 GB), 1 with no copy at all
+1 older version is kept on drives, with at least 2 copies
+  no copy: Foto/film.mkv (4.3 GB)
+none of your drives can take them: set up another drive, on another disk than your files:
+  brodalf-cli drive C:\s3\f.brodalf <drive folder> <name>
+  (brodalf-cli drives C:\s3\f.brodalf says why a drive does not count)
+[exit 2]
+
+$ brodalf-cli scan C:\s3\f.brodalf
+  scanning C:\s3\pc\Dok
+  scanning C:\s3\pc\Foto
+scanned 68 files in 12 folders: 0 new, 0 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it was never backed up); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+[exit 0]
+
+
+######## restore_place
+$ brodalf-cli restore C:\s3\f.brodalf C:\s3\pc\Dok --root Dok
+"Alt" is plugged in at X:\, "Buero" at Z:\, "Schrank" at Y:\
+restoring into C:\s3\pc\Dok (the files go straight in, in their folders)
+restore: 1 restored (3.9 KB), 36 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+1 file was left alone because another file is already where it would go:
+  C:\s3\pc\Dok\brief 5.docx: the backup has 4005 bytes from 2026-12-23 20:27, there is 27 bytes from 2026-12-23 20:28
+nothing was overwritten; move those aside and run the restore again to get the backed-up ones, or run it with --keep-both to restore each beside the one there
+[exit 2]
+
+b'my newer edit not backed up' True
+$ brodalf-cli restore C:\s3\f.brodalf C:\s3\pc\Dok --root Dok --keep-both
+"Alt" is plugged in at X:\, "Buero" at Z:\, "Schrank" at Y:\
+restoring into C:\s3\pc\Dok (the files go straight in, in their folders)
+  another file is already at C:\s3\pc\Dok\brief 5.docx, so it was restored beside it as C:\s3\pc\Dok\brief 5 (restored 2026-12-23).docx
+restore: 1 restored (3.9 KB), 37 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+1 file was restored beside another file already where it goes, as "name (restored <day>)" (each is named above)
+[exit 0]
+
+b'my newer edit not backed up' ['brief 5 (restored 2026-12-23).docx']
+$ brodalf-cli need C:\s3\f.brodalf
+0 of 68 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+$ brodalf-cli backup C:\s3\f.brodalf --plugged --scan
+"Alt" is plugged in at X:\, "Buero" at Z:\, "Schrank" at Y:\
+  scanning C:\s3\pc\Dok
+  scanning C:\s3\pc\Foto
+scanned 70 files in 12 folders: 1 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+Alt: 3 copied (3.9 KB), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+Buero: 3 copied (3.9 KB), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+Schrank: 3 copied (3.9 KB), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  70 of 70 files, 2.7 MB of 2.7 MB, on "Schrank"; 70 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  70 of 70 files, 2.7 MB of 2.7 MB, on "Buero"; 70 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\s3\f.brodalf "Alt" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli need C:\s3\f.brodalf
+0 of 70 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+
+######## readonly
+
+
+Attached          : True
+BlockSize         : 33554432
+DevicePath        : \\.\PhysicalDrive2
+FileSize          : 104857600
+ImagePath         : C:\lab-vhd\Schrank-1798057645678.vhdx
+LogicalSectorSize : 512
+Number            : 2
+Size              : 1258291200
+StorageType       : 3
+PSComputerName    : 
+
+
+
+
+$ brodalf-cli backup C:\s3\f.brodalf --plugged
+  Y:\: this drive does not say it can write out its cache on request; a power cut or pulling it out right after a backup can lose its last copies
+"Alt" is plugged in at X:\, "Buero" at Z:\, "Schrank" at Y:\
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+Alt: 1 copied (2 bytes), 0 already there, 0 failed
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+Buero: 1 copied (2 bytes), 0 already there, 0 failed
+  cannot copy C:\s3\pc\Dok\ro.txt to the drive: the disk is read-only
+  the database could not be copied to the drive, so no copy of it there knows what this backup copied: cannot write Y:\BRODALF\afe5b6cb-6978-4aa1-be9f-6ad0bc89e771\catalog-r00000034-67d673e6.brodalf.brodalf-tmp: no permission to write there, or the disk is write-protected
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+Schrank: 0 copied (0 bytes), 0 already there, 1 failed
+the database could not be copied to "Schrank": there is no permission to write there. The database on this PC is fine; the copy there misses this backup until it can be written: make it writable (a write-protect switch, or the disk's settings), then back up to it again
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  71 of 71 files, 2.7 MB of 2.7 MB, on "Buero"; 71 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  71 of 71 files, 2.7 MB of 2.7 MB, on "Alt"; 71 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\s3\f.brodalf "Alt" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 2]
+
+$ brodalf-cli need C:\s3\f.brodalf
+  Y:\: this drive does not say it can write out its cache on request; a power cut or pulling it out right after a backup can lose its last copies
+0 of 71 files (0 bytes) have fewer than 2 copies in 2 places
+"Schrank": the database could not be copied to it at its last backup, so no copy there knows what that backup copied: back up to it again
+  brodalf-cli backup C:\s3\f.brodalf "Schrank"
+[exit 0]
+
+$ brodalf-cli status C:\s3\f.brodalf Schrank
+  Y:\: this drive does not say it can write out its cache on request; a power cut or pulling it out right after a backup can lose its last copies
+Schrank  [plugged in at Y:\]
+  up to date:    70 files (2.7 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     1 file (2 bytes)
+  also holds:    0 deleted files, 2 older versions (7.8 KB)
+  last backup:   2026-12-23 20:28, some files failed: 0 copied
+  last check:    never
+  database copy: revision 31, written 2026-12-23 20:28
+  database:      8 copies of the database (216 KB; the newest 31 KB)
+                 one more at each backup; none is ever removed, so they add up
+  problems:      it gave no permission to write at its last backup (2026-12-23 20:28): nothing could be written to it.
+                 Make it writable (a write-protect switch, or the disk's settings), then back up to it
+  not read back: 72 copies written, not read back from the drive yet
+[exit 0]
+
+$ brodalf-cli restore C:\s3\f.brodalf C:\o_ro --drive Y:\
+  Y:\: this drive does not say it can write out its cache on request; a power cut or pulling it out right after a backup can lose its last copies
+connected Y:\ as "Schrank"
+  Y:\: this drive does not say it can write out its cache on request; a power cut or pulling it out right after a backup can lose its last copies
+"Alt" is plugged in at X:\, "Buero" at Z:\
+restoring into C:\o_ro: each backup root's files go into a folder of its name there (C:\o_ro\Dok, C:\o_ro\Foto); --root NAME restores one root straight into it
+restore: 71 restored (2.7 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+
+
+Attached          : False
+BlockSize         : 33554432
+DevicePath        : 
+FileSize          : 10
+$ brodalf-cli backup C:\s3\f.brodalf Schrank
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+backup: 1 copied (2 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  71 of 71 files, 2.7 MB of 2.7 MB, on "Schrank"; 71 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  71 of 71 files, 2.7 MB of 2.7 MB, on "Buero"; 71 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\s3\f.brodalf "Alt" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli need C:\s3\f.brodalf
+0 of 71 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+
+######## newpc
+$ brodalf-cli recover Z:\ C:\s3\n.brodalf
+looking for database copies in Z:\
+  database afe5b6cb-6978-4aa1-be9f-6ad0bc89e771: revision 34, saved 2026-12-23 20:28 (Z:/BRODALF/afe5b6cb-6978-4aa1-be9f-6ad0bc89e771/catalog-r00000034-67d673e6.brodalf)
+    71 files in Dok, Foto
+  scanning C:\s3\pc\Dok
+  backup root C:\s3\pc\Dok is not reachable; skipped (nothing marked deleted)
+  scanning C:\s3\pc\Foto
+  backup root C:\s3\pc\Foto is not reachable; skipped (nothing marked deleted)
+recovered the database to C:\s3\n.brodalf from Z:/BRODALF/afe5b6cb-6978-4aa1-be9f-6ad0bc89e771/catalog-r00000034-67d673e6.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as they are not plugged in: "Alt", "Schrank". If one was backed up after 2026-12-23 20:28, it holds a newer
+copy of the database: plug it in, and bring in what that knows:  brodalf-cli take-in C:\s3\n.brodalf <drive>
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check C:\s3\n.brodalf "Alt"
+  brodalf-cli check C:\s3\n.brodalf "Buero"
+  brodalf-cli check C:\s3\n.brodalf "Schrank"
+  Dok was at C:\s3\pc\Dok, which is not there now
+  Foto was at C:\s3\pc\Foto, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+$ brodalf-cli restore C:\s3\n.brodalf C:\s3\pc\Dok --root Dok
+"Buero" is plugged in at Z:\
+restoring into C:\s3\pc\Dok (the files go straight in, in their folders)
+restore: 41 restored (119 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ brodalf-cli restore C:\s3\n.brodalf C:\s3\pc\Foto --root Foto
+"Buero" is plugged in at Z:\
+restoring into C:\s3\pc\Foto (the files go straight in, in their folders)
+restore: 30 restored (2.6 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+##CMP newpc rc 0 want 71 got 71 wrong [] missing [] time [] extra []
+$ brodalf-cli scan C:\s3\n.brodalf
+  scanning C:\s3\pc\Dok
+  scanning C:\s3\pc\Foto
+scanned 71 files in 12 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli need C:\s3\n.brodalf
+0 of 71 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+$ brodalf-cli backup C:\s3\n.brodalf --plugged
+note: drive "Schrank" has a copy of this database that was used apart from this one, on another PC or before
+this one was recovered (written 2026-12-23 20:28): it knows backups that this one does not.
+Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in C:\s3\n.brodalf Schrank
+"Alt" is plugged in at X:\, "Buero" at Z:\, "Schrank" at Y:\
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+Alt: nothing new since the scan of 2026-12-23 20:28; to include later changes, run
+  brodalf-cli scan C:\s3\n.brodalf
+first, or back up with --scan
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+Buero: nothing new since the scan of 2026-12-23 20:28; to include later changes, run
+  brodalf-cli scan C:\s3\n.brodalf
+first, or back up with --scan
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+Schrank: 0 copied (0 bytes), 1 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  71 of 71 files, 2.7 MB of 2.7 MB, on "Schrank"; 70 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  71 of 71 files, 2.7 MB of 2.7 MB, on "Buero"; 71 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\s3\n.brodalf "Alt" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli need C:\s3\n.brodalf
+note: drive "Schrank" has a copy of this database that was used apart from this one, on another PC or before
+this one was recovered (written 2026-12-23 20:28): it knows backups that this one does not.
+Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in C:\s3\n.brodalf Schrank
+0 of 71 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+$ brodalf-cli check C:\s3\n.brodalf Buero
+note: drive "Schrank" has a copy of this database that was used apart from this one, on another PC or before
+this one was recovered (written 2026-12-23 20:28): it knows backups that this one does not.
+Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in C:\s3\n.brodalf Schrank
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+check: 73 copies: 73 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli check C:\s3\n.brodalf Schrank
+note: drive "Schrank" has a copy of this database that was used apart from this one, on another PC or before
+this one was recovered (written 2026-12-23 20:28): it knows backups that this one does not.
+Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in C:\s3\n.brodalf Schrank
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+check: 73 copies: 73 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli check C:\s3\n.brodalf Alt
+note: drive "Schrank" has a copy of this database that was used apart from this one, on another PC or before
+this one was recovered (written 2026-12-23 20:28): it knows backups that this one does not.
+Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in C:\s3\n.brodalf Schrank
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+check: 73 copies: 73 read back ok, 0 damaged, 0 missing
+[exit 0]
+

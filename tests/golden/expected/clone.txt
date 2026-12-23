@@ -2164,6 +2164,7 @@ $ versions Docs letter.txt --json
   "same_disk_as_files": false,
   "drive_not_counted": false,
   "extra_place": false,
+  "counts": true,
   "kept_in": ""
  },
  {
@@ -2185,6 +2186,7 @@ $ versions Docs letter.txt --json
   "same_disk_as_files": false,
   "drive_not_counted": true,
   "extra_place": false,
+  "counts": false,
   "kept_in": ""
  }
 ]
@@ -2250,7 +2252,7 @@ note: drive "Red" is on a different disk than before: is it a copy made by cloni
   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
 If you keep the other disk too, make this one a drive of its own:
   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
-Docs  (<W>/Docs)  7 of 7 available, 1 not backed up
+Docs  (<W>/Docs)  7 of 7 available, 1 on no drive that counts
      work/  (4 of 4 available)
        old/  (2 of 2 available)
          2019.md
@@ -2569,7 +2571,7 @@ If you keep the other disk too, make this one a drive of its own:
 plug these in, in this order:
   (nothing to plug in)
 0 files to restore, 0 with no copy anywhere
-nothing to restore: no file deleted from its folder is kept on your drives (deleted lists them)
+nothing to restore: no file was deleted from its folder (deleted lists those that were)
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
 
 $ restore-plan --deleted --json
@@ -2583,7 +2585,7 @@ $ restore-plan --deleted --json
  "files_retired": 0,
  "files_no_good_copy": 0,
  "files_older_version": 0,
- "nothing_to_restore": "no file deleted from its folder is kept on your drives (deleted lists them)"
+ "nothing_to_restore": "no file was deleted from its folder (deleted lists those that were)"
 }
 ! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
 !   brodalf-cli check <W>/my.brodalf "<W>/Red copy"

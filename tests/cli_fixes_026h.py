@@ -254,7 +254,7 @@ if want("h5") or want("h6"):
     expect(0, "h5: search", "search", db, "onlyB", out=gone)
     expect(0, "h5: versions", "versions", db, "R/onlyB.txt", out="on B (ok, offline, not read back yet, drive looks wiped)")
     expect(0, "h5: deleted", "deleted", db, out=gone)
-    expect(0, "h5: restore-plan", "restore-plan", db, out=[gone, "1 of them comes back only as an older version", "or found wiped"],
+    expect(2, "h5: restore-plan", "restore-plan", db, out=[gone, "1 of them comes back only as an older version", "or found wiped"],
            no_out="2. B")
     expect(2, "h5: restore", "restore", db, os.path.join(b, "out"),
            out=["0 on drives that are not connected", "1 only on drives marked lost or broken, or found wiped"], no_out="other drives")

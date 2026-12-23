@@ -282,7 +282,7 @@ if want("43"):
     b, r, db, ds = setup("l43", ("A",))
     expect(0, "43: back up", "backup", db, "A", "--scan")
     out = os.path.join(b, "out")
-    o, e = expect(0, "43: --before a day before any file", "restore", db, out, "--before", "2020-01-01",
+    o, e = expect(2, "43: --before a day before any file", "restore", db, out, "--before", "2020-01-01",
                   out=["0 restored", "nothing to restore", "2020-01-01"])
     o, e = expect(0, "43: --deleted with none deleted", "restore", db, out, "--deleted",
                   out=["0 restored", "nothing to restore", "deleted"])

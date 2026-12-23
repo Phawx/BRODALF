@@ -6650,7 +6650,7 @@ static const char *none_fit_words(int64_t n)
 {
     static char b[80];
     if (n == 1) snprintf(b, sizeof(b), "the 1 file to copy does not fit");
-    else snprintf(b, sizeof(b), "none of the %lld files to copy fits", (long long)n);
+    else snprintf(b, sizeof(b), "none of the %lld files to copy fit", (long long)n);
     return b;
 }
 

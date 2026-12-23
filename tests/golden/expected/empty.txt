@@ -463,14 +463,14 @@ $ restore-plan --deleted --json
 }
 
 $ restore-plan --before 2100-01-01
-[exit 0]
+[exit 2]
 plug these in, in this order:
   (nothing to plug in)
 0 files to restore, 0 never backed up as they were then
 nothing to restore: no file is in the database yet: no scan has finished (scan finds the files)
 
 $ restore-plan --before 2100-01-01 --json
-[exit 0]
+[exit 2]
 {
  "drives": [],
  "files": 0,

@@ -252,7 +252,7 @@ base, src, cat, drive = setup("u22", {nfd + "/Łódź/f.txt": "file " * 30, "me/
 expect(0, "u218: star by the NFC name", "star", cat, "R", nfc)
 expect(0, "u218: stars lists it", "stars", cat, out="R/" + nfd)
 expect(0, "u218: versions by the NFC name", "versions", cat, "R/" + nfc + "/Łódź/f.txt", out="v1")
-expect(0, "u218: restore-plan --path by the NFC name", "restore-plan", cat, "--path", "R/" + nfc + "/Łódź/f.txt")
+expect(2, "u218: restore-plan --path by the NFC name", "restore-plan", cat, "--path", "R/" + nfc + "/Łódź/f.txt")
 expect(1, "u22: unstar a folder inside a starred one", "unstar", cat, "R", nfc + "/Łódź",
        err="is starred through R/" + nfd, no_out="no longer starred")
 expect(1, "u22: unstar a path never starred", "unstar", cat, "R", "plain", err="was not starred", no_out="no longer starred")

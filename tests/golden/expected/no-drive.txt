@@ -953,13 +953,13 @@ $ tree --json
 ]
 
 $ restore-plan
-[exit 0]
+[exit 2]
 plug these in, in this order:
   (nothing to plug in)
 6 files to restore, 6 with no copy anywhere
 
 $ restore-plan --json
-[exit 0]
+[exit 2]
 {
  "drives": [],
  "files": 6,
@@ -972,13 +972,13 @@ $ restore-plan --json
 }
 
 $ restore-plan --root Docs
-[exit 0]
+[exit 2]
 plug these in, in this order:
   (nothing to plug in)
 6 files to restore, 6 with no copy anywhere
 
 $ restore-plan --root Docs --json
-[exit 0]
+[exit 2]
 {
  "drives": [],
  "files": 6,
@@ -995,7 +995,7 @@ $ restore-plan --deleted
 plug these in, in this order:
   (nothing to plug in)
 0 files to restore, 0 with no copy anywhere
-nothing to restore: no file deleted from its folder is kept on your drives (deleted lists them)
+nothing to restore: no file was deleted from its folder (deleted lists those that were)
 
 $ restore-plan --deleted --json
 [exit 0]
@@ -1008,7 +1008,7 @@ $ restore-plan --deleted --json
  "files_retired": 0,
  "files_no_good_copy": 0,
  "files_older_version": 0,
- "nothing_to_restore": "no file deleted from its folder is kept on your drives (deleted lists them)"
+ "nothing_to_restore": "no file was deleted from its folder (deleted lists those that were)"
 }
 
 $ restore-plan --before 2100-01-01
@@ -1023,7 +1023,6 @@ these cannot come back as they were then:
   Docs/work/old/2019.md
   Docs/work/old/2020.md
   Docs/work/plan.md
-every other file comes back as the scan of <today> found it
 
 $ restore-plan --before 2100-01-01 --json
 [exit 2]

@@ -35,11 +35,7 @@ def io():
 def settle():
     print(ps("Get-Volume | Where DriveLetter | ForEach { Write-VolumeCache $_.DriveLetter -ErrorAction SilentlyContinue }; Start-Sleep 5"),flush=True)
 def bench():
-    print(ps("Get-PSDrive -PSProvider FileSystem | Format-Table -Auto; echo $env:TEMP"))
     d=Drive("P",fs="ntfs",mb=6000); sh(NEW,d.root+"w","200000","2048","0","0"); settle()
-    for i,(w,e) in enumerate((("merged",NEW),("rE",OLD),("merged",NEW),("rE",OLD),("merged",NEW))):
-        print("=====",w,flush=True); sh(e,d.root+"w","200000","2048",env={"BENCH_WAIT":"4000",**({"BRODALF_PROFILE":"1"} if i==4 else {})}); settle()
-def tests():
-    build("src-app","b-new")
-    sh("ctest","--test-dir","b-new","-C","RelWithDebInfo","-R","^(core|walk|hashfast|flow_scan|flow_rescan|flow_main|flow_cli|r1_e1.*|r1_e4.*|r2_.*|misc|memory|gaps|fixes_.*|cli_flow|test_tmp_make)$","--output-on-failure","-j","2",tail=120)
-t(bench); t(tests)
+    for i,(w,e) in enumerate((("merged",NEW),("rE",OLD))*4):
+        print("=====",w,flush=True); sh(e,d.root+"w","200000","2048",env={"BENCH_WAIT":"8000"}); settle()
+t(bench)

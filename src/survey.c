@@ -215,8 +215,8 @@ int bd_changed_on(const bd_pass *w, const bd_pass_file *f, int drive)
 /* The files each drive holds, and those of them that changed since: see
  * HELD_CTE in backup.c, whose words these are. The newest version it
  * has a good copy of (over every drive, but for contents found in a mass
- * change not yet accepted) is the file's contents now, or some drive that
- * counts for it holds those (backed_up). kind: f stands for all files of
+ * change not yet accepted) is the file's contents now, or a backup took
+ * those in, whatever became of the copy (backed_up). kind: f stands for all files of
  * it; when each of them was deleted is read here. */
 static int count_mass(make_ctx *m, bd_pass *w, const bd_pass_file *f, int64_t kind)
 {
@@ -226,21 +226,21 @@ static int count_mass(make_ctx *m, bd_pass *w, const bd_pass_file *f, int64_t ki
     for (int i = 0; i <= nd; i++) m->held[i] = bd_changed_on(w, f, i < nd ? i : -1);
     sqlite3_stmt *q = NULL;
     if (f->deleted && kind) {
-        if (!m->gone && sqlite3_prepare_v2(m->cat->db, "SELECT " BD_SQL_GONE_MARK("n") ", n.gone_held_ms IS NOT NULL FROM nodes n"
+        if (!m->gone && sqlite3_prepare_v2(m->cat->db, "SELECT n.since, " BD_SQL_IN_ALARM("n", "n.since") " FROM nodes n"
                                                        " INDEXED BY nodes_kind WHERE n.kind=?1", -1, &m->gone, NULL) != SQLITE_OK)
             return -1;
         q = m->gone;
         sqlite3_bind_int64(q, 1, kind);
     }
-    int64_t mark = f->gone_mark;
+    int64_t since = f->since;
     int in_change = f->gone_held;
     for (int first = 1; q ? bd_row(m->cat, q) : first; first = 0) {
         if (q) {
-            mark = sqlite3_column_int64(q, 0);
+            since = sqlite3_column_int64(q, 0);
             in_change = sqlite3_column_int(q, 1);
         }
         for (int i = 0; i <= nd; i++) {
-            if (!m->held[i] || (f->deleted && !bd_gone_counts(w, f, mark, in_change, i, i == nd))) continue;
+            if (!m->held[i] || (f->deleted && !bd_gone_counts(w, f, since, in_change, i, i == nd))) continue;
             int64_t *t = &m->root->mass[3 * i];
             int64_t n = f->deleted ? 1 : f->files;
             t[0] += n;

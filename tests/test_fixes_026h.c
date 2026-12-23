@@ -93,20 +93,23 @@ static void fill(bd_catalog *cat)
     char sql[1400];
     snprintf(sql, sizeof(sql),
              "BEGIN;"
+             "INSERT OR IGNORE INTO jobs(id, kind, started_ms, finished_ms, status) VALUES(1, 'scan', 1, 1, 'done');"
              "INSERT INTO sources(id, path, name, added_ms, last_scan_ms) VALUES(1, '%s', 'R', 1, 1);"
              "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<%d)"
-             " INSERT INTO nodes(id, source_id, parent_id, rel_path, name, is_dir, size, mtime_ns, last_seen_ms, deleted)"
-             " SELECT i, 1, NULL, 'f'||i, 'f'||i, 0, 10, 1, 1, 0 FROM n;"
-             "INSERT INTO versions(id, node_id, version_no, hash, size, mtime_ns, first_seen_ms) SELECT id, id, 1, 'h'||id, 10, 1, 1 FROM nodes;"
+             " INSERT INTO nodes(id, source_id, parent_id, rel_path, name, is_dir, size, mtime_ns, last_seen_ms, deleted, since)"
+             " SELECT i, 1, NULL, 'f'||i, 'f'||i, 0, 10, 1, 1, 0, 1 FROM n;"
+             "INSERT INTO versions(id, node_id, version_no, hash, size, mtime_ns, first_seen_ms, first_job) SELECT id, id, 1, 'h'||id, 10, 1, 1, 1 FROM nodes;"
              "UPDATE nodes SET current_version_id=id;",
              at("R"), FILES);
+    bd_edit_begin(cat); /* files change only in a job */
     if (bd_exec(cat, sql) != 0 ||
-        bd_exec(cat, "INSERT INTO copies(version_id, media_id, path_on_media, stored_size, stored_mtime_ns, written_ms)"
-                     " SELECT v.id, m.id, 'R/f'||v.id, 10, 1, 1 FROM versions v JOIN media m ON m.label IN ('A','B') AND (m.label='A' OR v.id%2=0);"
+        bd_exec(cat, "INSERT INTO copies(version_id, media_id, path_on_media, stored_size, stored_mtime_ns, written_ms, job)"
+                     " SELECT v.id, m.id, 'R/f'||v.id, 10, 1, 1, 1 FROM versions v JOIN media m ON m.label IN ('A','B') AND (m.label='A' OR v.id%2=0);"
                      "COMMIT") != 0) {
         fprintf(stderr, "cannot fill the database: %s\n", sqlite3_errmsg(cat->db));
         exit(1);
     }
+    bd_edit_end(cat);
 }
 
 int main(void)

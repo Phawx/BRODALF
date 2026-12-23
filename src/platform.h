@@ -145,6 +145,9 @@ int bd_rename_noreplace(const char *from, const char *to);
  * file is read-only or access to it is denied), and bd_rename_replace
  * replaces a file others are reading where the drive can do that. */
 
+/* Tests only: how much the PC's clock is said to be ahead (bd_now_ms). */
+extern int64_t bd_test_clock_ms;
+
 /* Tests only: a bd_rename_replace or bd_rename_noreplace whose target's
  * path ends with this renames and then gives -2, as if the flush after it
  * failed. */

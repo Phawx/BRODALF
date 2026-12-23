@@ -2161,8 +2161,6 @@ typedef struct {
                                    change, whose contents are on a drive too (U111); the log names each one */
     int64_t files_no_room;    /* of files_cannot_write: their disk had no room for them (bd_list_restore_no_room) */
     int64_t files_not_named;  /* of files_no_room: past BD_NO_ROOM_NAMED, so not named in the log */
-    int64_t files_not_sure;   /* bd_restore_opts.before_ms: how they were then is not known for sure, so they are given
-                                 as they most likely were (bd_list_restore_not_sure names them) */
     int64_t drive_gone;       /* with BD_ERR_DRIVE_GONE: the drive the restore read from when it went; else 0 */
 } bd_restore_stats;
 
@@ -2216,17 +2214,27 @@ typedef struct {
      * deleted earlier too (bd_list_gone_before). Not
      * counted in files_older_version: that is what was asked for. */
     int changed_only;
-    /* > 0: every file as it was at this time (ms since 1970), by the scans
-     * before then: the version current then (without a copy to restore it
-     * from, the last one before it with one), files deleted since included,
-     * files first seen since left out. The catalog keeps no history of when
-     * each version was current: a file that went back to earlier contents,
-     * was deleted and made again, or was renamed back is given as it most
-     * likely was and counted in files_not_sure where that does not follow
-     * from what is kept (critique 0.26.0, 2). The other choices above are not looked
-     * at, but keep_both. Not counted in files_older_version either. */
+    /* > 0: every file and folder as it was at this time (ms since 1970):
+     * as the last scan or backup that began before then left it
+     * (bd_then_get), each under the name it had, with its contents and
+     * modified time then, files deleted since included, those found since
+     * left out. source_id and rel_prefix are then of the places they had; a
+     * file or folder under rel_prefix now comes too. Contents of then that
+     * have no copy: the ones the file had last before with one (counted in
+     * files_older_version), else it is one never backed up
+     * (files_no_copy). The other choices above are not looked at, but
+     * keep_both. */
     int64_t before_ms;
 } bd_restore_opts;
+
+/* What a date (before_ms, as in bd_restore_opts) stands for. */
+typedef struct {
+    int64_t job;     /* the last job that began before it, in the order of the jobs; 0: none had */
+    int64_t scan_ms; /* when the last scan by then (of root source_id; 0: of any) began; 0: there was none */
+    int unsure;      /* the PC's clock was wrong around then: a scan or backup next to that one, which found changes, may
+                        have been before the date too, or this one after it */
+} bd_then;
+bd_status bd_then_get(bd_catalog *cat, int64_t before_ms, int64_t source_id, bd_then *out);
 
 /* Can a restore go to dest: not when it is empty (that would be the top of
  * the disk), nor when it is, or is under, a file. BD_ERR_INVALID says
@@ -2336,29 +2344,15 @@ typedef struct {
     int64_t files_older;      /* of files, those a restore brings back only as an older version: the newest (or, with
                                  before_ms, the one current then) was never backed up or has no good copy (critique
                                  0.25.0, 42) */
-    int64_t files_not_sure;   /* of files, as bd_restore_stats.files_not_sure */
     int64_t bytes_holes;      /* with dest_root: of the steps' bytes, holes that take no room there (critique 0.26.0, 32) */
 } bd_restore_counts;
 bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
                                  const bd_restore_opts *opts, bd_restore_step_fn fn, void *ctx, bd_restore_counts *counts);
 
-/* The files a restore to a date (opts->before_ms) gives back without
- * knowing for sure how they were then. */
-#define BD_THEN_CONTENTS 1 /* went back to earlier contents, when is not known */
-#define BD_THEN_THERE 2    /* deleted and there again: it may not have been there */
-#define BD_THEN_NAME 4     /* renamed back: it may have had another name */
-typedef struct {
-    int64_t node_id;
-    const char *source_name, *rel_path; /* where it is now (or was last) */
-    const char *then_path;  /* "<root name>/<path>" it is given at, when another */
-    int64_t version_no, versions; /* the version given, and how many the file has */
-    int why;                /* BD_THEN_*, one or more */
-} bd_not_sure_info;
-typedef int (*bd_not_sure_fn)(void *ctx, const bd_not_sure_info *info);
-/* *known_since_ms: since when the database keeps that a file was deleted
- * and made again (0: always); one from before cannot be told. */
-bd_status bd_list_restore_not_sure(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const bd_restore_opts *opts,
-                                   bd_not_sure_fn fn, void *ctx, int64_t *count, int64_t *known_since_ms);
+/* The files a restore cannot give back, as no drive has a good copy of what
+ * it would give: each by "<root name>/<path>", the place it would go. */
+bd_status bd_list_restore_no_copy(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const bd_restore_opts *opts,
+                                  int (*fn)(void *ctx, const char *path), void *ctx);
 
 /* A file whose contents now have no copy of their own to restore from, while
  * another file with the same contents has one (it was copied or renamed and

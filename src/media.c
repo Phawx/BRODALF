@@ -2949,8 +2949,8 @@ static int64_t give_copies(bd_catalog *cat, int64_t from, int64_t to, const char
         return -1;
     if (sqlite3_prepare_v2(cat->db,
                            "INSERT OR IGNORE INTO copies(version_id, media_id, path_on_media, encrypted, stored_size, stored_mtime_ns,"
-                           " written_ms, state) SELECT version_id, ?2, path_on_media, encrypted, stored_size, stored_mtime_ns, written_ms,"
-                           " 'missing' FROM copies WHERE id=?1",
+                           " written_ms, job, state) SELECT version_id, ?2, path_on_media, encrypted, stored_size, stored_mtime_ns, written_ms,"
+                           " job, 'missing' FROM copies WHERE id=?1",
                            -1, &i, NULL) != SQLITE_OK) {
         sqlite3_finalize(q);
         return -1;

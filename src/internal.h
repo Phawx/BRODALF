@@ -69,6 +69,11 @@ struct bd_catalog {
     struct bd_memo *memo;
     struct bd_survey *survey; /* survey.c */
     int64_t memo_own, memo_rolled; /* rolled: transactions taken back */
+    /* The history (history.c): how many jobs run now, the one that began
+     * last (bd_job), whether it changed a file since the last commit, and
+     * the job said instead for now (bd_history_as). */
+    int jobs_open, job_changes;
+    int64_t job_top, job_as;
     struct bd_dirty *dirty; /* files changed since the last commit (facts.c) */
     struct bd_facts *facts; /* what follows for each kind of file, as things are now (facts.c) */
     /* temp.same_now is as bd_same_contents filled it when bd_memo_key was
@@ -345,7 +350,7 @@ int64_t bd_drive_file_limit(bd_catalog *cat, int64_t media_id, const char *root)
 #define SQL_PLAIN_NOT_ENOUGH(c, n)                                                                       \
     "(" c ".encrypted=0 AND EXISTS(SELECT 1 FROM encrypt_paths ek WHERE ek.source_id=" n ".source_id"     \
     " AND (ek.rel_path='' OR ek.rel_path=" n ".rel_path OR substr(" n ".rel_path,1,length(ek.rel_path)+1)=ek.rel_path||'/')" \
-    " AND (ek.added_ms<=" c ".written_ms OR " n ".moved_ms>=ek.added_ms)))"
+    " AND (ek.after_job<" c ".job OR EXISTS(SELECT 1 FROM past mp WHERE mp.node_id=" n ".id AND mp.rel_path IS NOT NULL AND mp.to_job>ek.after_job))))"
 
 /* Keep knowing a plain file of a version, at path on a drive, that has no
  * record in copies (plain_left; critique 0.26.0, 15). 0, or -1. */
@@ -478,10 +483,12 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
 #define BD_SQL_RESTORABLE_OWN(vid)                                                                     \
     "EXISTS(SELECT 1 FROM copies rc WHERE rc.version_id=" vid " AND rc.state='ok' AND (" BD_SQL_USABLE("rc") \
     " OR EXISTS(SELECT 1 FROM temp.connected rk WHERE rk.media_id=rc.media_id)))"
-/* ... or, during a restore or its plan (temp.same_now, same_now_fill in
+/* ... or, for what a file holds now (or held at the date asked for),
+ * during a restore or its plan (temp.same_now, same_now_fill in
  * backup.c; empty else), another file with the same contents has one: a
  * file copied or renamed and not backed up yet under its new name (critique
- * 0.26.0, 18). */
+ * 0.26.0, 18). Never for an older version in place of a newer one: a file
+ * seen empty for a moment is no copy of some other empty file. */
 #define BD_SQL_RESTORABLE(vid)                                                                         \
     "(" BD_SQL_RESTORABLE_OWN(vid) " OR EXISTS(SELECT 1 FROM temp.same_now sn WHERE sn.version_id=" vid "))"
 /* SQL: ORDER BY terms for versions v, the one current most recently first.
@@ -498,14 +505,8 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
  * else the current version. */
 #define BD_SQL_RESTORE_VERSION(n)                                                                      \
     "(CASE WHEN " BD_SQL_RESTORABLE(n ".current_version_id") " THEN " n ".current_version_id ELSE"       \
-    " COALESCE((SELECT ov.id FROM versions ov WHERE ov.node_id=" n ".id AND " BD_SQL_RESTORABLE("ov.id") \
+    " COALESCE((SELECT ov.id FROM versions ov WHERE ov.node_id=" n ".id AND " BD_SQL_RESTORABLE_OWN("ov.id") \
     "  ORDER BY " BD_SQL_RECENT_FIRST("ov") " LIMIT 1), " n ".current_version_id) END)"
-/* For a restore of the files as they were before_ms (0: none), the files for
- * which that takes more than each version's first scan, into
- * temp.restore_then (then.c): the version and path then, absent (deleted
- * from its folder then), and what is not known for sure (BD_THEN_*, as
- * bd_not_sure_info.why). -1 when it fails. */
-int bd_restore_then_fill(bd_catalog *cat, int64_t before_ms);
 /* SQL: version v of node n is one of two or more restorable earlier
  * versions none of which was seen current since current_seq was kept (a
  * database from before 0.23.0): which of them was current last is not
@@ -573,7 +574,7 @@ typedef struct {
     int uncounted; /* temp.uncounted.why, or 0 */
     int is_drive;  /* no cloud account of old */
     int test;      /* the drive test: 1 failed, 2 its data waits to be read back */
-    int64_t through_ms; /* deletions count toward a mass change for it since then */
+    int64_t through_job; /* deletions found by later jobs count toward a mass change for it */
     int retired;   /* marked lost or broken */
     int gone; /* nothing can come from it (not BD_SQL_USABLE) */
     int disk; /* the same number for drives on one disk (BD_SQL_DISK) */
@@ -589,7 +590,7 @@ typedef struct {
     int drive; /* bd_pass_drive_at, or -1 */
     int ok, read_back;
     int64_t stored_size, written_ms, size; /* bd_pass_files only; size: its version's */
-    int held; /* the version was found in a mass change not yet accepted (versions.held_ms) */
+    int held; /* the version was found in a mass change not yet accepted (BD_SQL_HELD) */
     int missing, sealed; /* of those not ok: not there; encrypted */
 } bd_pass_copy;
 
@@ -603,7 +604,8 @@ typedef struct {
     int64_t unread_size;    /* its size then, or -1 */
     int online;             /* nodes.cloud: 1 a cloud file not on this PC, 2 changed in the cloud */
     int cur_held; /* its current version was found in a mass change not yet accepted */
-    int64_t gone_mark; /* bd_pass_files only: BD_SQL_GONE_MARK, and gone_held_ms is set */
+    int cur_taken; /* a backup copied its current version once, whatever became of the copy */
+    int64_t since; /* bd_pass_files only: nodes.since; and it was found deleted in a mass change not yet accepted */
     int gone_held;
     int n_copies;
     const bd_pass_copy *copies;
@@ -646,10 +648,10 @@ int bd_pass_same_disk(const bd_pass *w, int64_t media_id, int64_t source_id);
 /* What follows from the n copies cs of f, whose own fields are set. */
 void bd_pass_settle(const bd_pass *w, bd_pass_file *f, const bd_pass_copy *cs, int n);
 int bd_pass_drive_index(const bd_pass *w, int64_t media_id); /* -1: no such drive */
-/* 1 when f, a deleted file (mark: BD_SQL_GONE_MARK, in_mass_change:
- * gone_held_ms is set), counts toward a mass change for a drive (its index
+/* 1 when f, a file found deleted in job since (in_mass_change: one not yet
+ * accepted, BD_SQL_IN_ALARM), counts toward a mass change for a drive (its index
  * in w), or with every over all drives: see GONE_COUNTS in backup.c. */
-int bd_gone_counts(const bd_pass *w, const bd_pass_file *f, int64_t mark, int in_mass_change, int drive, int every);
+int bd_gone_counts(const bd_pass *w, const bd_pass_file *f, int64_t since, int in_mass_change, int drive, int every);
 /* What a drive (its index in w; -1: all of them, but for contents found in
  * a mass change not accepted yet) has of f: 0 no good copy of any version, 1
  * the newest it has is its contents now, or some drive has those, 2 it
@@ -718,7 +720,8 @@ enum {
     BD_KIND_DELETED = 1, BD_KIND_LEFT_OUT = 2, /* deleted: no, left out by a skip rule */
     BD_KIND_SEEN = 4,           /* deleted_ack */
     BD_KIND_UNREAD = 8, BD_KIND_CLOUD = 16, BD_KIND_CLOUD_CHANGED = 32, BD_KIND_NEVER_READ = 64,
-    BD_KIND_HELD = 128          /* its contents now were found in a mass change not accepted yet */
+    BD_KIND_HELD = 128,         /* its contents now were found in a mass change not accepted yet */
+    BD_KIND_TAKEN = 256         /* a backup copied them, and no copy of that is recorded any more */
 };
 int bd_situation(const bd_pass_file *f);
 /* In a kind's bd_pass_file, its current version; the older ones with copies
@@ -1426,10 +1429,71 @@ extern int (*bd_test_fs_compressed)(const char *path);
 extern int (*bd_test_fs_set_compressed)(const char *path, int on);
 extern int bd_test_compress_flush_errno;
 
-/* SQL: when node n was found deleted, to compare with the marks set by a
- * backup (media.through_ms) and an accepted change (deletions_accepted_ms):
- * the time, but always later than the marks set before it, so that a clock
- * that was wrong for a while changes no order. */
-#define BD_SQL_GONE_MARK(n) "MAX(COALESCE(" n ".gone_mark,0),COALESCE(" n ".gone_ms,0))"
+
+/* ---- history.c: how every file was after any job ------------------------- */
+
+#define BD_STR2(x) #x
+#define BD_STR(x) BD_STR2(x)
+
+/* A job begins (its row's number, 0: none could be made) and ends: what
+ * changes between is said to be its doing (bd_job() in SQL). */
+void bd_job_began(bd_catalog *cat, int64_t id);
+void bd_job_ended(bd_catalog *cat);
+/* Around a change of files that is no scan or backup (the user accepts a
+ * damaged file as it is): a job of its own, over at once. */
+int64_t bd_edit_begin(bd_catalog *cat);
+void bd_edit_end(bd_catalog *cat);
+int64_t bd_last_job(bd_catalog *cat); /* its number, 0 none */
+/* What changes from here on was so since the end of that job already (0: is
+ * the running job's doing again). -1: it is no change of the files, only of
+ * what their paths are relative to; nothing goes into past. */
+void bd_history_as(bd_catalog *cat, int64_t job);
+/* Before a commit: the running job is noted as one that changed files. */
+int bd_history_commit(bd_catalog *cat);
+int bd_history_begin(bd_catalog *cat); /* as the catalog opens */
+int bd_history_again(bd_catalog *cat); /* its triggers again (bd_dirty_again) */
+int bd_history_audit(bd_catalog *cat, char *differs, size_t cap);
+
+/* past.state, temp.then_state.state */
+#define BD_PAST_DELETED 1
+#define BD_PAST_LEFT_OUT 2
+#define BD_PAST_UNREAD 4         /* changed, and no scan could read it */
+#define BD_PAST_CLOUD 8          /* in the cloud alone */
+#define BD_PAST_CLOUD_CHANGED 16 /* the cloud had a newer version */
+#define BD_PAST_NOT_YET 64       /* not known yet */
+/* How everything was after a job: temp.then_job gets its number (0: before
+ * the first) and temp.then_state a row for each file and folder that is not
+ * so any more; one without a row is as nodes says. rel_path is the place it
+ * had. 0, or -1. */
+int bd_state_at(bd_catalog *cat, int64_t job);
+/* The job a date stands for: see bd_then in brodalf.h. */
+
+/* SQL: when a job began, by the PC's clock: to show. */
+#define BD_SQL_JOB_MS(job) "(SELECT jt.started_ms FROM jobs jt WHERE jt.id=" job ")"
+/* SQL: when a scan last saw deleted node n: the last whole one of its root
+ * before the one that found it gone. */
+#define BD_SQL_LAST_SEEN(n)                                                                                \
+    "COALESCE((SELECT ls.started_ms FROM jobs ls WHERE ls.id=(SELECT MAX(lr.job_id) FROM root_scans lr"      \
+    "  WHERE lr.source_id=" n ".source_id AND lr.whole<>0 AND lr.job_id<" n ".since)),"                                       \
+    " (SELECT MIN(lv.first_seen_ms) FROM versions lv WHERE lv.node_id=" n ".id), 0)"
+/* SQL: the job at which the user last accepted that many files changed at
+ * once: a deletion found by then is no part of a mass change. */
+#define BD_SQL_ACCEPTED_JOB "COALESCE((SELECT MAX(accepted_job) FROM alarms),0)"
+/* SQL: job j, which changed node n, is of a mass change of its root that
+ * the user has not accepted yet. */
+#define BD_SQL_IN_ALARM(n, j)                                                                              \
+    "EXISTS(SELECT 1 FROM alarms al WHERE al.accepted_job IS NULL AND al.first_job<=" j                      \
+    " AND (al.source_id IS NULL OR al.source_id=" n ".source_id))"
+/* SQL: the first job that copied version v to a drive, or NULL. */
+#define BD_SQL_TAKEN(v)                                                                                    \
+    "NULLIF(MIN(COALESCE(" v ".taken_job, 9223372036854775807), COALESCE((SELECT MIN(tc.job) FROM copies tc WHERE tc.version_id=" v ".id)," \
+    " 9223372036854775807)), 9223372036854775807)"
+/* SQL: version v of node n, not its first contents, was found in a mass
+ * change the user has not accepted yet, and no backup had copied it when
+ * that was seen. */
+#define BD_SQL_HELD(v, n)                                                                                  \
+    "(" v ".version_no>1 AND EXISTS(SELECT 1 FROM alarms al WHERE al.accepted_job IS NULL AND al.first_job<=" v ".first_job" \
+    " AND (al.source_id IS NULL OR al.source_id=" n ".source_id)"                                           \
+    " AND al.found_job<=COALESCE(" BD_SQL_TAKEN(v) ",al.found_job)))"
 
 #endif

@@ -830,8 +830,8 @@ static int64_t folder_node(bd_catalog *cat, int64_t source_id, const char *rel, 
             if (sqlite3_step(q) == SQLITE_ROW) id = sqlite3_column_int64(q, 0);
             sqlite3_finalize(q);
         }
-        if (!id && sqlite3_prepare_v2(cat->db, "INSERT INTO nodes(source_id,parent_id,rel_path,name,is_dir,last_seen_ms,rel_fold)"
-                                               " VALUES(?,?,?,?,1,?,?)", -1, &q, NULL) == SQLITE_OK) {
+        if (!id && sqlite3_prepare_v2(cat->db, "INSERT INTO nodes(source_id,parent_id,rel_path,name,is_dir,last_seen_ms,rel_fold,since)"
+                                               " VALUES(?,?,?,?,1,?,?,bd_job())", -1, &q, NULL) == SQLITE_OK) {
             char *fold = bd_path_key(part);
             sqlite3_bind_int64(q, 1, source_id);
             if (parent) sqlite3_bind_int64(q, 2, parent);
@@ -858,8 +858,7 @@ static int64_t folder_node(bd_catalog *cat, int64_t source_id, const char *rel, 
  * at in->rel, and the root itself is gone. In the caller's transaction. */
 static bd_status take_in(bd_catalog *cat, int64_t into, const inner_root *in)
 {
-    int64_t now = bd_now_ms();
-    int64_t top = folder_node(cat, into, in->rel, now);
+    int64_t top = folder_node(cat, into, in->rel, 0);
     if (!top) return bd_fail_db(cat, "make the folder part of the new backup root");
     char *fold = bd_path_key(in->rel);
     sqlite3_stmt *q;
@@ -875,11 +874,16 @@ static bd_status take_in(bd_catalog *cat, int64_t into, const inner_root *in)
         if (fold) sqlite3_bind_text(q, 4, fold, -1, SQLITE_STATIC);
         else sqlite3_bind_null(q, 4);
         sqlite3_bind_int64(q, 5, in->id);
+        /* No file moved: where they were before is told from the new root
+         * too. */
+        bd_history_as(cat, -1);
         if (sqlite3_step(q) != SQLITE_DONE) s = bd_fail_db(cat, "make the folder part of the new backup root");
+        bd_history_as(cat, 0);
         sqlite3_finalize(q);
     }
     free(fold);
     static const char *const marks[] = {
+        "UPDATE past SET source_id=?1, rel_path=CASE WHEN rel_path='' THEN ?2 ELSE ?2||'/'||rel_path END WHERE source_id=?3 AND rel_path IS NOT NULL",
         "UPDATE stars SET source_id=?1, rel_path=CASE WHEN rel_path='' THEN ?2 ELSE ?2||'/'||rel_path END WHERE source_id=?3",
         "UPDATE encrypt_paths SET source_id=?1, rel_path=CASE WHEN rel_path='' THEN ?2 ELSE ?2||'/'||rel_path END WHERE source_id=?3",
     };
@@ -912,6 +916,12 @@ static bd_status take_in(bd_catalog *cat, int64_t into, const inner_root *in)
         snprintf(key, sizeof(key), "%s.%lld", keys[i], (long long)in->id);
         if (bd_setting_del(cat, key) != 0) s = bd_fail_db(cat, "forget the folder's settings");
     }
+    /* Its scans were of the files that are the new root's now. */
+    if (s == BD_OK && (exec_ids(cat, "INSERT OR IGNORE INTO root_scans(source_id, job_id, whole, changed) SELECT ?2, job_id, whole, changed"
+                                     " FROM root_scans WHERE source_id=?1", in->id, into) != 0 ||
+                       exec_ids(cat, "UPDATE sources SET scan_mark=MAX(COALESCE(scan_mark,0), COALESCE((SELECT scan_mark FROM sources"
+                                     " WHERE id=?1),0)) WHERE id=?2", in->id, into) != 0))
+        s = bd_fail_db(cat, "make the folder part of the new backup root");
     static const char *const gone[] = {
         "DELETE FROM temp.missing_sources WHERE source_id=?", "DELETE FROM temp.accept_gone WHERE source_id=?",
         "DELETE FROM root_disks WHERE source_id=?",           "DELETE FROM temp.links WHERE source_id=?",
@@ -940,11 +950,13 @@ bd_status bd_source_add_holding(bd_catalog *cat, const char *folder, int64_t *ou
         if (exec_ids(cat, "UPDATE sources SET active=0 WHERE id=?", in[i].id, 0) != 0) s = bd_fail_db(cat, "add source");
     int64_t id = 0;
     int is_new = 0;
+    bd_edit_begin(cat);
     if (s == BD_OK) s = source_add(cat, folder, &id, &is_new, 1);
     if (s == BD_OK && !is_new) s = bd_fail(cat, BD_ERR_EXISTS, "%s is already a backup root", folder);
     for (int i = 0; s == BD_OK && i < n; i++) s = take_in(cat, id, &in[i]);
     inner_free(in, n);
     if (s == BD_OK && bd_exec(cat, "COMMIT") != 0) s = bd_fail_db(cat, "add source");
+    bd_edit_end(cat);
     if (s != BD_OK) {
         bd_exec(cat, "ROLLBACK");
         return s;
@@ -1710,7 +1722,8 @@ typedef struct {
     int bitrot;
     int64_t source_id;
     const char *root;
-    int64_t scan_ms;
+    int64_t scan_ms; /* this scan's sources.scan_mark: no time to show */
+    int64_t now_ms;  /* when it began, by the PC's clock */
     bd_scan_stats *stats;
     bd_log_fn log;
     void *log_ctx;
@@ -1809,7 +1822,7 @@ static void bind_parent(sqlite3_stmt *st, int idx, int64_t parent)
 
 #define SQL_FIND_VERSION "SELECT id, version_no FROM versions WHERE node_id=? AND hash=?"
 #define SQL_NEXT_VERSION_NO "SELECT COALESCE(MAX(version_no),0)+1 FROM versions WHERE node_id=?"
-#define SQL_INSERT_VERSION "INSERT INTO versions(node_id,version_no,hash,size,mtime_ns,first_seen_ms) VALUES(?,?,?,?,?,?)"
+#define SQL_INSERT_VERSION "INSERT INTO versions(node_id,version_no,hash,size,mtime_ns,first_seen_ms,first_job) VALUES(?,?,?,?,?,?,bd_job())"
 
 /* The version id for this hash, creating the next version if new; 0 on a
  * database error. The same hash is the same version, whatever the size or
@@ -1846,7 +1859,7 @@ static int64_t version_for(sqlite3 *db, sqlite3_stmt *find, sqlite3_stmt *next, 
 static int64_t ensure_version(scan_ctx *c, int64_t node_id, const char *hash, int64_t size, int64_t mtime_ns, int *created)
 {
     return version_for(c->cat->db, c->find_version, c->next_version_no, c->insert_version, node_id, hash, size, mtime_ns,
-                       c->scan_ms, created, NULL);
+                       c->now_ms, created, NULL);
 }
 
 int bd_record_version(bd_catalog *cat, int64_t node_id, const char *hash, int64_t size, int64_t mtime_ns,
@@ -2049,7 +2062,7 @@ static void unread_mark(scan_ctx *c, const hash_job *j, bd_unread_why why)
     sqlite3_bind_int64(c->note_unread, 1, j->node_id);
     sqlite3_bind_int(c->note_unread, 2, (int)why);
     sqlite3_bind_int64(c->note_unread, 3, j->size);
-    sqlite3_bind_int64(c->note_unread, 4, c->scan_ms);
+    sqlite3_bind_int64(c->note_unread, 4, c->now_ms);
     if (sqlite3_step(c->note_unread) != SQLITE_DONE) c->db_error = 1;
 }
 
@@ -2109,7 +2122,7 @@ static int unread_folders_keep(scan_ctx *c, int whole)
             sqlite3_reset(w);
             sqlite3_bind_int64(w, 1, a[i]);
             sqlite3_bind_int(w, 2, put ? BD_UNREAD_FAILED : 0);
-            if (put) sqlite3_bind_int64(w, 3, c->scan_ms);
+            if (put) sqlite3_bind_int64(w, 3, c->now_ms);
             else sqlite3_bind_null(w, 3);
             if (sqlite3_step(w) != SQLITE_DONE) goto done;
         }
@@ -2124,7 +2137,7 @@ static int unread_folders_keep(scan_ctx *c, int whole)
         if (was != root_failed) {
             if (sqlite3_prepare_v2(c->cat->db, "UPDATE sources SET unlisted_ms=?2 WHERE id=?1", -1, &root, NULL) != SQLITE_OK) goto done;
             sqlite3_bind_int64(root, 1, c->source_id);
-            if (root_failed) sqlite3_bind_int64(root, 2, c->scan_ms);
+            if (root_failed) sqlite3_bind_int64(root, 2, c->now_ms);
             else sqlite3_bind_null(root, 2);
             if (sqlite3_step(root) != SQLITE_DONE) goto done;
         }
@@ -2225,7 +2238,7 @@ static void apply_hash(scan_ctx *c, hash_job *j)
             sqlite3_bind_int64(c->note_damaged, 1, j->node_id);
             sqlite3_bind_int64(c->note_damaged, 2, j->old_version);
             sqlite3_bind_text(c->note_damaged, 3, j->hash, -1, SQLITE_TRANSIENT);
-            sqlite3_bind_int64(c->note_damaged, 4, c->scan_ms);
+            sqlite3_bind_int64(c->note_damaged, 4, c->now_ms);
             if (sqlite3_step(c->note_damaged) != SQLITE_DONE) { c->db_error = 1; goto done; }
             c->have_damaged = 1;
             c->stats->files_damaged++;
@@ -3649,11 +3662,7 @@ static bd_status find_gone(scan_ctx *c, gone_list *g, int64_t *files, int64_t *m
 static bd_status mark_gone(scan_ctx *c, const gone_list *g)
 {
     sqlite3_stmt *u, *gone;
-    if (sqlite3_prepare_v2(c->cat->db, "UPDATE nodes SET deleted=1, deleted_ack=0, left_out=?2,"
-                                       /* A file found as it was keeps the time it changed as its
-                                        * last_seen_ms; the scan before this one saw it too. */
-                                       " last_seen_ms=MAX(last_seen_ms, COALESCE((SELECT last_scan_ms FROM sources WHERE id=nodes.source_id),0))"
-                                       " WHERE id=?1", -1, &u, NULL) != SQLITE_OK)
+    if (sqlite3_prepare_v2(c->cat->db, "UPDATE nodes SET deleted=1, deleted_ack=0, left_out=?2 WHERE id=?1", -1, &u, NULL) != SQLITE_OK)
         return bd_fail_db(c->cat, "mark deleted files");
     if (sqlite3_prepare_v2(c->cat->db, "INSERT OR IGNORE INTO temp.scan_gone(node_id) VALUES(?)", -1, &gone, NULL) != SQLITE_OK) {
         sqlite3_finalize(u);
@@ -3677,6 +3686,22 @@ static bd_status mark_gone(scan_ctx *c, const gone_list *g)
     sqlite3_finalize(u);
     sqlite3_finalize(gone);
     return BD_OK;
+}
+
+/* That this scan went through this root (root_scans). 0, or -1. */
+static int note_root_scan(scan_ctx *c, int whole, const bd_scan_stats *before)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(c->cat->db, "INSERT OR REPLACE INTO root_scans(source_id, job_id, whole, changed) VALUES(?1, ?2, ?3, ?4)", -1, &q,
+                           NULL) != SQLITE_OK)
+        return -1;
+    sqlite3_bind_int64(q, 1, c->source_id);
+    sqlite3_bind_int64(q, 2, c->cat->job_top);
+    sqlite3_bind_int(q, 3, whole);
+    sqlite3_bind_int64(q, 4, c->stats->files_changed - before->files_changed);
+    int rc = sqlite3_step(q);
+    sqlite3_finalize(q);
+    return rc == SQLITE_DONE ? 0 : -1;
 }
 
 /* 1 when the root's files not deleted hold the seen ones the walk met and
@@ -4470,7 +4495,7 @@ static int64_t rebase_marks(bd_catalog *cat, int64_t src, int up, const name_lis
     int64_t moved = 0;
     for (int t = 0; t < 2; t++) {
         char sql[160];
-        snprintf(sql, sizeof(sql), "SELECT rel_path, added_ms FROM %s WHERE source_id=?", tbls[t]);
+        snprintf(sql, sizeof(sql), "SELECT rel_path, added_ms, after_job FROM %s WHERE source_id=?", tbls[t]);
         sqlite3_stmt *q;
         if (sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) continue;
         sqlite3_bind_int64(q, 1, src);
@@ -4482,13 +4507,16 @@ static int64_t rebase_marks(bd_catalog *cat, int64_t src, int up, const name_lis
             if (!r) continue;
             if (rels.n == cap) {
                 cap = cap ? cap * 2 : 16;
-                int64_t *na = realloc(added, cap * sizeof(*na));
+                int64_t *na = realloc(added, 2 * cap * sizeof(*na));
                 if (!na) break;
                 added = na;
             }
             size_t before = rels.n;
             names_add(&rels, r, strlen(r));
-            if (rels.n > before) added[before] = sqlite3_column_int64(q, 1);
+            if (rels.n > before) {
+                added[2 * before] = sqlite3_column_int64(q, 1);
+                added[2 * before + 1] = sqlite3_column_int64(q, 2);
+            }
         }
         sqlite3_finalize(q);
         char **to = rels.n ? calloc(rels.n, sizeof(char *)) : NULL;
@@ -4507,13 +4535,14 @@ static int64_t rebase_marks(bd_catalog *cat, int64_t src, int up, const name_lis
                 sqlite3_step(d);
                 sqlite3_finalize(d);
             }
-            snprintf(sql, sizeof(sql), "INSERT OR IGNORE INTO %s(source_id, rel_path, added_ms) VALUES(?,?,?)", tbls[t]);
+            snprintf(sql, sizeof(sql), "INSERT OR IGNORE INTO %s(source_id, rel_path, added_ms, after_job) VALUES(?,?,?,?)", tbls[t]);
             if (sqlite3_prepare_v2(cat->db, sql, -1, &ins, NULL) == SQLITE_OK) {
                 for (size_t i = 0; i < rels.n; i++) {
                     sqlite3_reset(ins);
                     sqlite3_bind_int64(ins, 1, src);
                     sqlite3_bind_text(ins, 2, to[i], -1, SQLITE_STATIC);
-                    sqlite3_bind_int64(ins, 3, added[i]);
+                    sqlite3_bind_int64(ins, 3, added[2 * i]);
+                    sqlite3_bind_int64(ins, 4, added[2 * i + 1]);
                     sqlite3_step(ins);
                     if (strcmp(to[i], rels.v[i]) == 0) continue;
                     moved++;
@@ -4662,7 +4691,7 @@ static int follow_root_move(bd_catalog *cat, int64_t src, const char *root, bd_s
 }
 
 static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot, hash_pool *pool, int64_t source_id,
-                             const char *root, int64_t scan_ms, in_use_files *only, bd_scan_stats *stats, bd_log_fn log,
+                             const char *root, int64_t scan_ms, int64_t now_ms, in_use_files *only, bd_scan_stats *stats, bd_log_fn log,
                              void *log_ctx)
 {
     bd_stat_t rst;
@@ -4719,6 +4748,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
     c.source_id = source_id;
     c.root = root;
     c.scan_ms = scan_ms;
+    c.now_ms = now_ms;
     c.stats = stats;
     c.log = log;
     c.log_ctx = log_ctx;
@@ -4734,8 +4764,8 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
                        " LEFT JOIN versions v ON v.id=n.current_version_id"
                        " WHERE n.source_id=? AND n.rel_path=? AND n.is_dir=?"},
         {&c.find_parent, "SELECT id FROM nodes WHERE source_id=? AND rel_path=? AND is_dir=1"},
-        {&c.insert_node, "INSERT INTO nodes(source_id,parent_id,rel_path,name,is_dir,last_seen_ms,rel_fold,btime_ns,attrs)"
-                         " VALUES(?,?,?,?,?,?,?,?,?)"},
+        {&c.insert_node, "INSERT INTO nodes(source_id,parent_id,rel_path,name,is_dir,last_seen_ms,rel_fold,btime_ns,attrs,since)"
+                         " VALUES(?,?,?,?,?,?,?,?,?,bd_job())"},
         /* The same name in other letter case, not seen yet in this scan. */
         {&c.find_case, "SELECT n.id, n.size, n.mtime_ns, n.current_version_id, n.deleted*(1+n.left_out), v.hash, n.ctime_ns,"
                        " n.efs<>0 OR n.data_bytes IS NOT NULL, n.efs, n.data_size, n.data_bytes FROM nodes n"
@@ -4834,8 +4864,8 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
         sqlite3_stmt *r;
         if (sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO temp.scan_new(node_id, before) SELECT n.id, 1 FROM nodes n"
                                         " WHERE n.source_id=?1 AND n.is_dir=0 AND n.deleted=0 AND NOT EXISTS(SELECT 1 FROM versions v"
-                                        " WHERE v.node_id=n.id AND v.first_seen_ms<=COALESCE((SELECT last_scan_ms FROM sources"
-                                        " WHERE id=?1),0))",
+                                        " WHERE v.node_id=n.id AND v.first_job<=COALESCE((SELECT MAX(job_id) FROM root_scans"
+                                        " WHERE source_id=?1 AND whole<>0),0))",
                                -1, &r, NULL) != SQLITE_OK) {
             s = bd_fail_db(cat, "prepare scan");
             bd_exec(cat, "ROLLBACK");
@@ -4882,7 +4912,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
             bd_exec(cat, "ROLLBACK");
             *stats = before;
         } else if (seen_written(cat, scan_ms) != 0 || drop_online(&c, 1) != 0 || unread_folders_keep(&c, 0) != 0 ||
-                   bd_setting_set(cat, stop_key, "1") != 0 ||
+                   bd_setting_set(cat, stop_key, "1") != 0 || note_root_scan(&c, 0, &before) != 0 ||
                    bd_exec(cat, "COMMIT") != 0) {
             bd_exec(cat, "ROLLBACK");
             *stats = before;
@@ -5012,15 +5042,17 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
     }
     if (s == BD_OK) {
         sqlite3_stmt *u;
-        if (sqlite3_prepare_v2(cat->db, "UPDATE sources SET last_scan_ms=? WHERE id=?", -1, &u, NULL) == SQLITE_OK) {
-            sqlite3_bind_int64(u, 1, scan_ms);
-            sqlite3_bind_int64(u, 2, source_id);
+        if (sqlite3_prepare_v2(cat->db, "UPDATE sources SET last_scan_ms=?, scan_mark=? WHERE id=?", -1, &u, NULL) == SQLITE_OK) {
+            sqlite3_bind_int64(u, 1, now_ms);
+            sqlite3_bind_int64(u, 2, scan_ms);
+            sqlite3_bind_int64(u, 3, source_id);
             sqlite3_step(u);
             sqlite3_finalize(u);
         }
+        if (note_root_scan(&c, 1, &before) != 0) s = bd_fail_db(cat, "record scan results");
         if ((resumed || c.checkpointed) && bd_setting_del(cat, stop_key) != 0) s = bd_fail_db(cat, "record scan results");
     }
-    if (quiet >= 0) quiet = sqlite3_total_changes64(cat->db) == quiet + 1 ? quiet + 1 : -1;
+    if (quiet >= 0) quiet = sqlite3_total_changes64(cat->db) == quiet + 2 ? quiet + 2 : -1;
     if (s == BD_OK && (quiet >= 0 ? bd_commit_bookkeeping(cat, quiet) : bd_exec(cat, "COMMIT")) != 0) s = bd_fail_db(cat, "commit scan");
     if (s != BD_OK) bd_exec(cat, "ROLLBACK");
 
@@ -5048,10 +5080,10 @@ done:
  *
  * After every backup root is scanned: a file new to the catalog whose
  * contents (hash and size) match exactly one file that went missing, and no
- * other new file, is the same file moved or renamed. The new entry takes the
- * old one's versions and with them its copies, wherever they are on the
- * drives, so nothing is copied again and nothing on a drive is moved: the
- * catalog records where each copy is. */
+ * other new file, is the same file moved or renamed. Its entry keeps its
+ * versions, copies and past and gets the new place (place_take); the one the
+ * scan made there goes. Nothing is copied again and nothing on a drive is
+ * moved: the catalog records where each copy is. */
 /* What was moved, said once a folder at a time: a folder renamed or moved
  * is one line with how many files it held, not one line a file (critique
  * 0.21.0, 30). Each move is reduced to the folders it went between: the
@@ -5313,7 +5345,7 @@ static int move_mark(bd_catalog *cat, const char *tbl, int64_t src, const char *
 {
     char sql[256];
     sqlite3_stmt *u;
-    snprintf(sql, sizeof(sql), "INSERT OR IGNORE INTO %s(source_id, rel_path, added_ms) SELECT ?3, ?4, added_ms FROM %s"
+    snprintf(sql, sizeof(sql), "INSERT OR IGNORE INTO %s(source_id, rel_path, added_ms, after_job) SELECT ?3, ?4, added_ms, after_job FROM %s"
                                " WHERE source_id=?1 AND rel_path=?2", tbl, tbl);
     if (sqlite3_prepare_v2(cat->db, sql, -1, &u, NULL) != SQLITE_OK) return -1;
     sqlite3_bind_int64(u, 1, src);
@@ -5430,37 +5462,95 @@ static char *node_rel(bd_catalog *cat, int64_t id)
     return out;
 }
 
+/* The statements that give a file its new place, kept while many are moved. */
+typedef struct { sqlite3_stmt *at, *drop, *put, *temp[5]; } place_stmts;
+
+static void place_end(place_stmts *p)
+{
+    sqlite3_finalize(p->at);
+    sqlite3_finalize(p->drop);
+    sqlite3_finalize(p->put);
+    for (size_t i = 0; i < sizeof(p->temp) / sizeof(p->temp[0]); i++) sqlite3_finalize(p->temp[i]);
+    memset(p, 0, sizeof(*p));
+}
+
+static int place_begin(bd_catalog *cat, place_stmts *p)
+{
+    /* What is so of the place, and of the file as the scan found it there. */
+#define PLACE_COLUMNS                                                                                       \
+    "source_id, parent_id, rel_path, name, rel_fold, size, mtime_ns, btime_ns, attrs, last_seen_ms, ctime_ns, efs, data_size, data_bytes"
+    static const char *const temp[] = {
+        "DELETE FROM temp.scan_gone WHERE node_id=?1",           "DELETE FROM temp.mv_gone WHERE node_id=?1",
+        "UPDATE OR REPLACE temp.scan_new SET node_id=?1 WHERE node_id=?2", "UPDATE OR REPLACE temp.mv_new SET node_id=?1 WHERE node_id=?2",
+        "UPDATE temp.mv_pair SET to_id=?1 WHERE from_id=?1 AND to_id=?2",
+    };
+    memset(p, 0, sizeof(*p));
+    int ok = sqlite3_prepare_v2(cat->db, "SELECT " PLACE_COLUMNS ", since FROM nodes WHERE id=?", -1, &p->at, NULL) == SQLITE_OK &&
+             sqlite3_prepare_v2(cat->db, "DELETE FROM nodes WHERE id=?", -1, &p->drop, NULL) == SQLITE_OK &&
+             sqlite3_prepare_v2(cat->db, "UPDATE nodes SET (" PLACE_COLUMNS ")=(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14),"
+                                         " deleted=?16, left_out=?16, deleted_ack=CASE WHEN ?16 THEN deleted_ack ELSE 0 END, unread=0, cloud=0"
+                                         " WHERE id=?15", -1, &p->put, NULL) == SQLITE_OK;
+    for (size_t i = 0; ok && i < sizeof(temp) / sizeof(temp[0]); i++) ok = sqlite3_prepare_v2(cat->db, temp[i], -1, &p->temp[i], NULL) == SQLITE_OK;
+    return ok ? 0 : -1;
+}
+
+/* The file from was moved to where the scan found the new file to: it keeps
+ * its row, with its versions, copies and past, and gets the new place; the
+ * row the scan made for that goes. left_out: it stays left out there. 0, or
+ * -1 (the caller takes back what was done). */
+static int place_take(bd_catalog *cat, place_stmts *p, int64_t from, int64_t to, int left_out)
+{
+    sqlite3_reset(p->at);
+    sqlite3_reset(p->put);
+    sqlite3_bind_int64(p->at, 1, to);
+    if (sqlite3_step(p->at) != SQLITE_ROW) return -1;
+    for (int i = 0; i < 14; i++) sqlite3_bind_value(p->put, i + 1, sqlite3_column_value(p->at, i));
+    sqlite3_bind_int64(p->put, 15, from);
+    sqlite3_bind_int(p->put, 16, left_out);
+    sqlite3_reset(p->at);
+    sqlite3_reset(p->drop);
+    sqlite3_bind_int64(p->drop, 1, to);
+    if (sqlite3_step(p->drop) != SQLITE_DONE) return -1;
+    /* Found gone by a scan that was stopped before it matched moves: it was
+     * moved then, not deleted then and moved now. */
+    sqlite3_stmt *q;
+    int64_t since = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT since FROM nodes WHERE id=?", -1, &q, NULL) != SQLITE_OK) return -1;
+    sqlite3_bind_int64(q, 1, from);
+    if (sqlite3_step(q) == SQLITE_ROW) since = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    bd_history_as(cat, left_out ? 0 : since);
+    int rc = sqlite3_step(p->put);
+    bd_history_as(cat, 0);
+    if (rc != SQLITE_DONE) return -1;
+    for (size_t i = 0; i < sizeof(p->temp) / sizeof(p->temp[0]); i++) {
+        sqlite3_reset(p->temp[i]);
+        sqlite3_bind_int64(p->temp[i], 1, from);
+        if (sqlite3_bind_parameter_count(p->temp[i]) > 1) sqlite3_bind_int64(p->temp[i], 2, to);
+        if (sqlite3_step(p->temp[i]) != SQLITE_DONE) return -1;
+        sqlite3_reset(p->temp[i]);
+    }
+    return 0;
+}
+
 /* The left-out file old_id is the file new_id now, renamed or moved with
- * its skip line: new_id takes its history and copies, as a moved file
- * does, and stays left out, so that the database's path is the line's and
- * a later rename is followed too (critique 0.25.0, 21). 0 when done.
- * All or nothing, in a savepoint: -1 when a step failed, and then both
- * files are as they were, the old one with its history and copies. */
+ * its skip line: it takes that place and stays left out, so that the
+ * database's path is the line's and a later rename is followed too
+ * (critique 0.25.0, 21). 0 when done. All or nothing, in a savepoint: -1
+ * when a step failed, and then both files are as they were. */
 static int merge_left_out(bd_catalog *cat, int64_t old_id, int64_t new_id)
 {
-    static const char *const sql[] = {
-        "DELETE FROM versions WHERE node_id=?2",
-        "UPDATE versions SET node_id=?2 WHERE node_id=?1",
-        "UPDATE OR REPLACE node_names SET node_id=?2 WHERE node_id=?1",
-        "UPDATE OR REPLACE damaged_files SET node_id=?2 WHERE node_id=?1",
-        "UPDATE nodes SET (current_version_id, unread, cloud, deleted, left_out, deleted_ack, moved_from) = (SELECT o.current_version_id, 0, 0, 1, 1,"
-        " o.deleted_ack, s.name||'/'||o.rel_path FROM nodes o JOIN sources s ON s.id=o.source_id WHERE o.id=?1) WHERE id=?2",
-        "UPDATE nodes SET (gone_ms, gone_mark, gap_from_ms, gap_to_ms, gap_n) = (SELECT gone_ms, gone_mark, gap_from_ms, gap_to_ms, gap_n FROM nodes"
-        " WHERE id=?1) WHERE id=?2",
-        "DELETE FROM nodes WHERE id=?1",
-        "DELETE FROM temp.scan_new WHERE node_id=?2",
-        "DELETE FROM temp.mv_new WHERE node_id=?2",
-    };
+    place_stmts p;
     if (bd_exec(cat, "SAVEPOINT merge_left_out") != 0) return -1;
-    int ok = 1;
-    for (size_t i = 0; ok && i < sizeof(sql) / sizeof(sql[0]); i++) {
-        sqlite3_stmt *q;
-        if (sqlite3_prepare_v2(cat->db, sql[i], -1, &q, NULL) != SQLITE_OK) { ok = 0; break; }
-        sqlite3_bind_int64(q, 1, old_id);
-        sqlite3_bind_int64(q, 2, new_id);
-        ok = sqlite3_step(q) == SQLITE_DONE;
-        sqlite3_finalize(q);
-    }
+    int ok = place_begin(cat, &p) == 0 && place_take(cat, &p, old_id, new_id, 1) == 0;
+    place_end(&p);
+    sqlite3_stmt *q[2] = {NULL, NULL};
+    static const char *const sql[] = {"DELETE FROM temp.scan_new WHERE node_id=?", "DELETE FROM temp.mv_new WHERE node_id=?"};
+    for (int i = 0; ok && i < 2; i++)
+        ok = sqlite3_prepare_v2(cat->db, sql[i], -1, &q[i], NULL) == SQLITE_OK && sqlite3_bind_int64(q[i], 1, old_id) == SQLITE_OK &&
+             sqlite3_step(q[i]) == SQLITE_DONE;
+    sqlite3_finalize(q[0]);
+    sqlite3_finalize(q[1]);
     if (!ok) bd_exec(cat, "ROLLBACK TO merge_left_out");
     bd_exec(cat, "RELEASE merge_left_out");
     return ok ? 0 : -1;
@@ -6103,8 +6193,9 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
                      " AND NOT EXISTS(SELECT 1 FROM versions o WHERE o.node_id=n.id AND o.id<>v.id)"
                      " AND NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id);") != 0)
         return bd_fail_db(cat, "find moved files");
-    sqlite3_stmt *q = NULL, *get = NULL, *dv = NULL, *mv = NULL, *setb = NULL, *dirs = NULL, *drop = NULL, *dmg = NULL,
-                 *names = NULL, *mark[2] = {NULL, NULL};
+    sqlite3_stmt *q = NULL, *get = NULL, *dirs = NULL, *drop = NULL, *mark[2] = {NULL, NULL};
+    place_stmts place;
+    memset(&place, 0, sizeof(place));
     bd_status s = BD_OK;
     /* A root pointed one folder up or down: each of its files is at the
      * path that says, also one of several with the same contents, or an
@@ -6132,16 +6223,10 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
                                     " JOIN temp.scan_new w ON w.node_id=p.to_id JOIN temp.scan_gone g ON g.node_id=p.from_id",
                            -1, &q, NULL) != SQLITE_OK ||
         sqlite3_prepare_v2(cat->db,
-                           "SELECT n.current_version_id, s.name||'/'||n.rel_path, n.parent_id, n.source_id, n.rel_path FROM nodes n"
+                           "SELECT n.id, s.name||'/'||n.rel_path, n.parent_id, n.source_id, n.rel_path FROM nodes n"
                            " JOIN sources s ON s.id=n.source_id WHERE n.id=?", -1, &get, NULL) != SQLITE_OK ||
-        sqlite3_prepare_v2(cat->db, "DELETE FROM versions WHERE node_id=?", -1, &dv, NULL) != SQLITE_OK ||
-        sqlite3_prepare_v2(cat->db, "UPDATE versions SET node_id=?1 WHERE node_id=?2", -1, &mv, NULL) != SQLITE_OK ||
-        sqlite3_prepare_v2(cat->db, "UPDATE nodes SET (current_version_id, unread, cloud, moved_from, gap_from_ms, gap_to_ms, gap_n)=(SELECT ?1, 0, 0, ?2,"
-                                    " o.gap_from_ms, o.gap_to_ms, o.gap_n FROM nodes o WHERE o.id=?4) WHERE id=?3", -1, &setb, NULL) != SQLITE_OK ||
         sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO temp.mv_dirs(node_id) VALUES(?)", -1, &dirs, NULL) != SQLITE_OK ||
-        sqlite3_prepare_v2(cat->db, "DELETE FROM nodes WHERE id=?", -1, &drop, NULL) != SQLITE_OK ||
-        sqlite3_prepare_v2(cat->db, "UPDATE OR REPLACE damaged_files SET node_id=?1 WHERE node_id=?2", -1, &dmg, NULL) != SQLITE_OK ||
-        sqlite3_prepare_v2(cat->db, "UPDATE OR REPLACE node_names SET node_id=?1 WHERE node_id=?2", -1, &names, NULL) != SQLITE_OK) {
+        sqlite3_prepare_v2(cat->db, "DELETE FROM nodes WHERE id=?", -1, &drop, NULL) != SQLITE_OK || place_begin(cat, &place) != 0) {
         s = bd_fail_db(cat, "find moved files");
         goto done;
     }
@@ -6187,7 +6272,6 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
         sqlite3_reset(get);
         sqlite3_bind_int64(get, 1, pairs[i].from);
         if (sqlite3_step(get) != SQLITE_ROW) continue;
-        int64_t cur = sqlite3_column_int64(get, 0);
         char *from_path = bd_strdup((const char *)sqlite3_column_text(get, 1));
         int64_t parent = sqlite3_column_type(get, 2) == SQLITE_NULL ? 0 : sqlite3_column_int64(get, 2);
         int64_t from_source = sqlite3_column_int64(get, 3);
@@ -6202,45 +6286,17 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
             if (went.n && from_rel && mark[1]) went.v[went.n - 1].enc = was_encrypted(cat, from_source, from_rel);
         }
         sqlite3_reset(get);
+        int ok = place_take(cat, &place, pairs[i].from, pairs[i].to, 0) == 0;
         /* A star or an encrypt mark on the file itself moves with it. */
-        for (int t = 0; t < 2 && from_rel; t++) {
+        for (int t = 0; t < 2 && ok && from_rel; t++) {
             if (!mark[t]) continue; /* there are none */
             sqlite3_reset(mark[t]);
-            sqlite3_bind_int64(mark[t], 1, pairs[i].to);
+            sqlite3_bind_int64(mark[t], 1, pairs[i].from);
             sqlite3_bind_int64(mark[t], 2, from_source);
             sqlite3_bind_text(mark[t], 3, from_rel, -1, SQLITE_TRANSIENT);
             sqlite3_step(mark[t]);
         }
         free(from_rel);
-        /* The new entry's one version (just read, never copied) gives way
-         * to the old entry's history. */
-        sqlite3_reset(dv);
-        sqlite3_bind_int64(dv, 1, pairs[i].to);
-        int ok = sqlite3_step(dv) == SQLITE_DONE;
-        sqlite3_reset(mv);
-        sqlite3_bind_int64(mv, 1, pairs[i].to);
-        sqlite3_bind_int64(mv, 2, pairs[i].from);
-        ok = ok && sqlite3_step(mv) == SQLITE_DONE;
-        /* The names it had before this one go with it; this one is added
-         * as moved_from is set (node_names_add) (U183). */
-        sqlite3_reset(names);
-        sqlite3_bind_int64(names, 1, pairs[i].to);
-        sqlite3_bind_int64(names, 2, pairs[i].from);
-        ok = ok && sqlite3_step(names) == SQLITE_DONE;
-        sqlite3_reset(setb);
-        sqlite3_bind_int64(setb, 1, cur);
-        if (from_path) sqlite3_bind_text(setb, 2, from_path, -1, SQLITE_TRANSIENT);
-        else sqlite3_bind_null(setb, 2);
-        sqlite3_bind_int64(setb, 3, pairs[i].to);
-        sqlite3_bind_int64(setb, 4, pairs[i].from);
-        ok = ok && sqlite3_step(setb) == SQLITE_DONE;
-        sqlite3_reset(dmg);
-        sqlite3_bind_int64(dmg, 1, pairs[i].to);
-        sqlite3_bind_int64(dmg, 2, pairs[i].from);
-        ok = ok && sqlite3_step(dmg) == SQLITE_DONE;
-        sqlite3_reset(drop);
-        sqlite3_bind_int64(drop, 1, pairs[i].from);
-        ok = ok && sqlite3_step(drop) == SQLITE_DONE;
         if (ok && parent) {
             sqlite3_reset(dirs);
             sqlite3_bind_int64(dirs, 1, parent);
@@ -6309,13 +6365,9 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
 done:
     sqlite3_finalize(q);
     sqlite3_finalize(get);
-    sqlite3_finalize(dv);
-    sqlite3_finalize(mv);
-    sqlite3_finalize(setb);
     sqlite3_finalize(dirs);
     sqlite3_finalize(drop);
-    sqlite3_finalize(dmg);
-    sqlite3_finalize(names);
+    place_end(&place);
     sqlite3_finalize(mark[0]);
     sqlite3_finalize(mark[1]);
     return bd_rows_ok(cat, reads, s);
@@ -6557,14 +6609,15 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
     sqlite3_stmt *q;
     /* Roots no longer backed up are left as they are: not scanned, so
      * nothing in them is marked deleted. */
-    if (sqlite3_prepare_v2(cat->db, "SELECT id, path, COALESCE(last_scan_ms,0), active FROM sources ORDER BY id", -1, &q, NULL) != SQLITE_OK)
+    if (sqlite3_prepare_v2(cat->db, "SELECT id, path, COALESCE(scan_mark,0), active FROM sources ORDER BY id", -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list backup roots");
     typedef struct { int64_t id; char *path; } src;
     src *list = NULL;
     size_t len = 0;
-    int64_t scan_ms = bd_now_ms();
+    int64_t now_ms = bd_now_ms(), scan_ms = now_ms;
     while (bd_row(cat, q)) {
-        /* last_seen_ms marks what this scan saw, so it must move forward. */
+        /* last_seen_ms marks what this scan saw, so it must move forward,
+         * also when the PC's clock does not. */
         int64_t prev = sqlite3_column_int64(q, 2);
         if (scan_ms <= prev) scan_ms = prev + 1;
         if (!sqlite3_column_int(q, 3)) {
@@ -6601,15 +6654,13 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
     if (moves_left &&
         sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO temp.scan_new(node_id, before) SELECT n.id, 1 FROM nodes n WHERE n.is_dir=0"
                                     " AND n.deleted=0 AND EXISTS(SELECT 1 FROM versions v WHERE v.node_id=n.id)"
-                                    " AND NOT EXISTS(SELECT 1 FROM versions v WHERE v.node_id=n.id AND v.first_seen_ms<?1)",
+                                    " AND NOT EXISTS(SELECT 1 FROM versions v WHERE v.node_id=n.id AND v.first_job<?1)",
                            -1, &q, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(q, 1, strtoll(left_at, NULL, 10));
         sqlite3_step(q);
         sqlite3_finalize(q);
-        /* A file marked deleted then was last seen by the scan before. */
         if (sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO temp.scan_gone(node_id, before) SELECT n.id, 1 FROM nodes n"
-                                        " WHERE n.deleted=1 AND n.left_out=0 AND (n.gone_ms IS NULL OR n.gone_ms>=?1-1000)"
-                                        " AND n.last_seen_ms<?1", -1, &q, NULL) == SQLITE_OK) {
+                                        " WHERE n.deleted=1 AND n.left_out=0 AND n.since>=?1", -1, &q, NULL) == SQLITE_OK) {
             sqlite3_bind_int64(q, 1, strtoll(left_at, NULL, 10));
             sqlite3_step(q);
             sqlite3_finalize(q);
@@ -6686,6 +6737,12 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
         bd_exec(cat, "ROLLBACK");
         job = 0;
     }
+    /* One time for what this scan is said to have found. */
+    if (job && sqlite3_prepare_v2(cat->db, "SELECT started_ms FROM jobs WHERE id=?", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, job);
+        if (sqlite3_step(q) == SQLITE_ROW) now_ms = sqlite3_column_int64(q, 0);
+        sqlite3_finalize(q);
+    }
 
     bd_status s = BD_OK;
     char *patterns = bd_skip_list_get(cat);
@@ -6711,7 +6768,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
         if (only_in_use && !files.n) continue;
         bd_logf(log, log_ctx, "scanning %s", list[i].path);
         bd_scan_stats before = *stats;
-        s = scan_source(cat, &skip, bitrot, &pool, list[i].id, list[i].path, scan_ms, only_in_use ? &files : NULL, stats, log,
+        s = scan_source(cat, &skip, bitrot, &pool, list[i].id, list[i].path, scan_ms, now_ms, only_in_use ? &files : NULL, stats, log,
                         log_ctx);
         in_use_files_free(&files);
         if (s == BD_OK && stats->roots_emptied > before.roots_emptied) {
@@ -6748,7 +6805,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
                 *stats = found;
                 if (m == BD_ERR_CANCELLED) {
                     char at[32];
-                    snprintf(at, sizeof(at), "%lld", (long long)scan_ms);
+                    snprintf(at, sizeof(at), "%lld", (long long)job);
                     if (!moves_left) bd_setting_set(cat, "moves_left", at);
                     bd_logf(log, log_ctx, "stopped while moved files were matched with where they were: the next scan does that");
                     s = bd_fail_cancelled(cat);
@@ -6954,14 +7011,13 @@ bd_status bd_damaged_accept(bd_catalog *cat, int64_t node_id)
     sqlite3_finalize(q);
     if (bd_exec(cat, "BEGIN") != 0) return bd_fail_db(cat, "accept a changed file");
     sqlite3_stmt *d = NULL;
+    bd_edit_begin(cat);
     int ok = bd_record_version(cat, node_id, hash, size, mtime, NULL, NULL) == 0 &&
              sqlite3_prepare_v2(cat->db, "DELETE FROM damaged_files WHERE node_id=?", -1, &d, NULL) == SQLITE_OK &&
              sqlite3_bind_int64(d, 1, node_id) == SQLITE_OK && sqlite3_step(d) == SQLITE_DONE;
     sqlite3_finalize(d);
-    if (!ok || bd_exec(cat, "COMMIT") != 0) {
-        bd_status st = bd_fail_db(cat, "accept a changed file");
-        bd_exec(cat, "ROLLBACK");
-        return st;
-    }
-    return BD_OK;
+    bd_status st = ok && bd_exec(cat, "COMMIT") == 0 ? BD_OK : bd_fail_db(cat, "accept a changed file");
+    if (st != BD_OK) bd_exec(cat, "ROLLBACK");
+    bd_edit_end(cat);
+    return st;
 }

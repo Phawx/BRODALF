@@ -2812,7 +2812,7 @@ int64_t bd_now_ms(void)
 {
     FILETIME ft;
     GetSystemTimeAsFileTime(&ft);
-    return filetime_to_ns(ft) / 1000000;
+    return filetime_to_ns(ft) / 1000000 + bd_test_clock_ms;
 }
 
 int bd_temp_dir(char *out, size_t out_len)

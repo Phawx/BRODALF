@@ -269,27 +269,17 @@ def tick():
     return t
 
 
-def before(tag, db, b, when, want_tree, sure, code=None):
-    """restore, restore-plan and --json to when: the files, and the ones
-    named as not known for sure."""
+def before(tag, db, b, when, want_tree):
+    """restore, restore-plan and --json to when: the files as they were."""
     out = os.path.join(b, "out-" + tag)
-    code = code if code is not None else 2 if sure else 0
-    o, e = expect(code, "2 %s: restore" % tag, "restore", db, out, "--before", when)
+    o, e = expect(0, "2 %s: restore" % tag, "restore", db, out, "--before", when)
     got = {k: v.decode() for k, v in tree_of(out).items()}
     if got != want_tree:
         bad("2 %s: restored %r, not %r\n%s%s" % (tag, got, want_tree, o, e))
-    named = sorted(l.split(" (")[0].strip() for l in o.splitlines() if l.startswith("  R/"))
-    if named != sorted(sure):
-        bad("2 %s: named as not sure: %r, not %r\n%s" % (tag, named, sorted(sure), o))
-    if ("R/back.txt" in sure) and "restore-version" not in o:
-        bad("2 %s: no way to another version is given\n%s" % (tag, o))
-    o, e = expect(code, "2 %s: plan" % tag, "restore-plan", db, "--before", when)
-    if (("not known for sure" in o) != bool(sure)):
-        bad("2 %s: restore-plan does not say it\n%s" % (tag, o))
+    expect(0, "2 %s: plan" % tag, "restore-plan", db, "--before", when, out="every file comes back as the scan of ")
     for args in (("restore-plan", db), ("restore", db, out)):
-        j = json_of(expect(code, "2 %s: %s --json" % (tag, args[0]), *(args + ("--before", when, "--json")))[0]) or {}
-        if sorted("%s/%s" % (x["root"], x["path"]) for x in j.get("not_sure", [])) != sorted(sure) or \
-                j.get("files_not_sure") != len(sure):
+        j = json_of(expect(0, "2 %s: %s --json" % (tag, args[0]), *(args + ("--before", when, "--json")))[0]) or {}
+        if j.get("as_of_not_sure") is not False or not j.get("as_of_scan_ms"):
             bad("2 %s: %s --json says %r" % (tag, args[0], j))
 
 
@@ -337,30 +327,16 @@ if want("2"):
         "d3": {"back.txt": "one", "dated.txt": "one", "plain.txt": "two two", "seen.txt": "two two", "zettel.txt": text, "gone.txt": "g", "again.txt": "a1"},
         "d5": {"back.txt": "one", "dated.txt": "one", "plain.txt": "three three", "seen.txt": "one", "zettel.txt": text, "gone.txt": "g", "again.txt": "a1"},
     }
-    # Day 1: only the name is not known (it was moved away and back since).
-    before("d1", db, b, d1, day["d1"], ["R/zettel.txt"])
-    # Day 2: back.txt had its second contents, or was already back to the first.
-    before("d2", db, b, d2, day["d2"], ["R/back.txt", "R/dated.txt"])
-    # Day 3: both had gone back; only the modified time of back.txt speaks for it. The copy written to
-    # Two afterwards shows that they had by then, and that seen.txt had not.
-    before("d3", db, b, d3, dict(day["d3"], **{"dated.txt": "two two"}), ["R/back.txt", "R/dated.txt"])
-    before("d4", db, b, d4, day["d3"], ["R/seen.txt"])
-    before("d5", db, b, d5, day["d5"], [])
-    # Edits after it went back leave their own dates known.
+    # Every state is known, also of files that went back to earlier contents, names or places since.
+    for d, t in (("d1", d1), ("d2", d2), ("d3", d3), ("d4", d4), ("d5", d5)):
+        before(d, db, b, t, day["d3" if d == "d4" else d])
     write(os.path.join(r, "back.txt"), "four 4444")
     expect(0, "2: day 6", *bk)
     d6 = tick()
     write(os.path.join(r, "back.txt"), "five 55555")
     expect(0, "2: day 7", *bk)
-    before("d6", db, b, d6, dict(day["d5"], **{"back.txt": "four 4444"}), ["R/seen.txt"])
-    before("d1b", db, b, d1, day["d1"], ["R/zettel.txt"])
-    # What it says to run gives the other version.
-    o, e = run("restore", db, os.path.join(b, "out-hint"), "--before", d2)[1:]
-    line = [l for l in o.splitlines() if "restore-version" in l][0].replace("<version>", "1").replace("<folder>", "hint2")
-    words = shlex.split(line.split(" restores one")[0])
-    expect(0, "2: the restore-version it names", *words[1:])
-    if open(os.path.join(WORK, "hint2", "back.txt")).read() != "one":
-        bad("2: the hint's restore-version gave another version")
+    before("d6", db, b, d6, dict(day["d5"], **{"back.txt": "four 4444"}))
+    before("d1b", db, b, d1, day["d1"])
 
 
 # ---- 10: files a skip rule leaves out are not part of a large change --------------------

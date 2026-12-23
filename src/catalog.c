@@ -35,8 +35,6 @@
  * BRODALF cannot back up to that drive with the names showing. */
 #define BD_SCHEMA_VERSION 9
 #define BD_SCHEMA_PLAIN 8
-#define BD_STR2(x) #x
-#define BD_STR(x) BD_STR2(x)
 
 int bd_test_work_on_disk = 0;
 int bd_test_plain_sqlite = 0;
@@ -49,7 +47,8 @@ static const char *SCHEMA_SQL =
     "  path TEXT NOT NULL UNIQUE,"
     "  name TEXT NOT NULL UNIQUE,"      /* folder name used on media */
     "  added_ms INTEGER NOT NULL,"
-    "  last_scan_ms INTEGER,"
+    "  last_scan_ms INTEGER,"           /* when its last scan began, by the PC's clock: to show; NULL: never scanned */
+    "  scan_mark INTEGER,"              /* the last scan's nodes.last_seen_ms: always above the ones before it */
     "  active INTEGER NOT NULL DEFAULT 1," /* 0: no longer backed up; its files stay in the catalog */
     "  stopped_ms INTEGER,"             /* when active last became 0 (sources_stopped); NULL if not known */
     "  unlisted_ms INTEGER);"           /* when a scan could not list the folder itself; NULL: it could */
@@ -64,20 +63,16 @@ static const char *SCHEMA_SQL =
     "  mtime_ns INTEGER NOT NULL DEFAULT 0,"
     "  current_version_id INTEGER,"
     "  deleted INTEGER NOT NULL DEFAULT 0,"
-    "  last_seen_ms INTEGER NOT NULL,"
+    "  last_seen_ms INTEGER NOT NULL,"  /* sources.scan_mark of the last scan that saw it; no time to show */
     "  rel_fold TEXT,"                  /* bd_path_key(rel_path): set on Windows only */
     "  deleted_ack INTEGER NOT NULL DEFAULT 0," /* the user has seen that it was deleted */
     "  left_out INTEGER NOT NULL DEFAULT 0," /* deleted: no, left out by a skip rule, still in its folder */
-    "  moved_from TEXT,"                /* "<source name>/<path>" it was moved or renamed from */
-    "  moved_ms INTEGER,"               /* when moved_from was set (nodes_moved); NULL if not known */
     "  btime_ns INTEGER NOT NULL DEFAULT 0," /* created; 0 if not known */
     "  attrs INTEGER NOT NULL DEFAULT 0," /* bd_stat_t.attrs: hidden, read-only, permissions; a restore sets them */
-    "  gone_ms INTEGER,"                /* when a scan found it deleted (nodes_gone); NULL if not deleted or not known */
-    /* It was deleted and a scan found it there again (nodes_back): first
-     * found gone, last found back, and how often. */
-    "  gap_from_ms INTEGER, gap_to_ms INTEGER, gap_n INTEGER NOT NULL DEFAULT 0,"
-    "  gone_mark INTEGER,"              /* which deletions are newer than a mark (BD_SQL_GONE_MARK; nodes_gone_mark) */
-    "  gone_held_ms INTEGER,"           /* found deleted in a mass change not yet accepted (bd_mass_change_hold) */
+    /* The job (jobs.id) since which it is as this row says; how it was
+     * before is in past (history.c). Written with the row, then by the
+     * trigger nodes_past alone. */
+    "  since INTEGER NOT NULL CHECK(since>0),"
     /* Why its current version is not the file as it is now, if so (a file
      * whose current version changes has neither, whoever changes it):
      * unread, a bd_unread_why, a new or changed file no scan has read yet,
@@ -117,9 +112,10 @@ static const char *SCHEMA_SQL =
     "  hash TEXT NOT NULL,"             /* BLAKE3, hex */
     "  size INTEGER NOT NULL,"
     "  mtime_ns INTEGER NOT NULL,"
-    "  first_seen_ms INTEGER NOT NULL,"
+    "  first_seen_ms INTEGER NOT NULL," /* when it was found, by the PC's clock: to show, never to order by */
+    "  first_job INTEGER NOT NULL CHECK(first_job>0)," /* the job that found it */
+    "  taken_job INTEGER,"              /* the first job that copied it, once no copy of that is recorded any more (copies.job; versions_taken) */
     "  current_seq INTEGER,"            /* the file's Nth change of current version (trigger versions_current) */
-    "  held_ms INTEGER,"                /* found in a mass change not yet accepted (bd_mass_change_hold) */
     "  UNIQUE(node_id, hash), UNIQUE(node_id, version_no));"
     "CREATE TABLE IF NOT EXISTS media("
     "  id INTEGER PRIMARY KEY,"
@@ -146,7 +142,7 @@ static const char *SCHEMA_SQL =
      * old one, on another disk or a copy, and is not taken for the drive
      * (critique 0.25.0, 3). NULL: never set up again. */
     "  setup_ms INTEGER,"
-    "  through_ms INTEGER);"             /* when the last backup to it that went through began (BD_SQL_THROUGH) */
+    "  through_job INTEGER);"            /* the last backup to it that went through (jobs.id) */
     "CREATE TABLE IF NOT EXISTS media_hardware("  /* last reading when plugged in */
     "  media_id INTEGER PRIMARY KEY REFERENCES media(id) ON DELETE CASCADE,"
     "  read_ms INTEGER NOT NULL,"
@@ -171,6 +167,7 @@ static const char *SCHEMA_SQL =
     "  stored_mtime_ns INTEGER NOT NULL,"
     "  stored_rev TEXT,"                 /* unused since 0.4.0 (was a cloud provider's content hash) */
     "  written_ms INTEGER NOT NULL,"
+    "  job INTEGER NOT NULL CHECK(job>0)," /* the job that first recorded a copy of it there */
     "  last_quick_check_ms INTEGER,"
     "  last_full_check_ms INTEGER,"
     "  state TEXT NOT NULL DEFAULT 'ok' CHECK(state IN ('ok','missing','bad')),"
@@ -189,8 +186,10 @@ static const char *SCHEMA_SQL =
     "  free_bytes INTEGER NOT NULL,"
     "  event TEXT NOT NULL);"
     "CREATE INDEX IF NOT EXISTS space_log_media ON space_log(media_id, at_ms);"
+    /* The clock of the history (history.c): what happened first has the
+     * lower number, whatever the PC's clock said. */
     "CREATE TABLE IF NOT EXISTS jobs("
-    "  id INTEGER PRIMARY KEY,"
+    "  id INTEGER PRIMARY KEY AUTOINCREMENT,"
     "  kind TEXT NOT NULL,"
     "  media_id INTEGER REFERENCES media(id) ON DELETE SET NULL,"
     "  started_ms INTEGER NOT NULL,"
@@ -200,7 +199,35 @@ static const char *SCHEMA_SQL =
     "  files_failed INTEGER NOT NULL DEFAULT 0,"
     "  bytes_done INTEGER NOT NULL DEFAULT 0,"
     "  copies_made INTEGER,"             /* a backup: the copies it recorded, those it found there already too */
+    "  changed INTEGER NOT NULL DEFAULT 0," /* it changed files (bd_commit): never dropped */
     "  note TEXT);"
+    /* Every scan of every root that went to its end or was stopped. */
+    "CREATE TABLE IF NOT EXISTS root_scans("
+    "  source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,"
+    "  job_id INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,"
+    "  whole INTEGER NOT NULL,"         /* 0: stopped part way */
+    "  changed INTEGER NOT NULL,"       /* files it found with other contents */
+    "  PRIMARY KEY(source_id, job_id)) WITHOUT ROWID;"
+    /* How a file or folder was before, from from_job until just before
+     * to_job: a row for each time something of it changed, written by
+     * triggers alone (history.c). state: BD_PAST_*. source_id and rel_path
+     * are set only when it was moved or renamed at to_job; NULL: as in the
+     * next row, or, after the last, as in nodes. */
+    "CREATE TABLE IF NOT EXISTS past("
+    "  node_id INTEGER NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,"
+    "  from_job INTEGER NOT NULL, to_job INTEGER NOT NULL CHECK(to_job>from_job),"
+    "  state INTEGER NOT NULL, version_id INTEGER, mtime_ns INTEGER NOT NULL, btime_ns INTEGER NOT NULL,"
+    "  source_id INTEGER, rel_path TEXT,"
+    "  PRIMARY KEY(node_id, from_job)) WITHOUT ROWID;"
+    "CREATE INDEX IF NOT EXISTS past_names ON past(source_id, rel_path) WHERE rel_path IS NOT NULL;"
+    /* Many files changed or deleted at once, until the user accepts it
+     * (bd_mass_change_hold): of every root, or of one. first_job is the
+     * first job that found any of it, found_job the one after which it was
+     * seen to be many. One the user accepted before any was seen has
+     * the job of that in all three. */
+    "CREATE TABLE IF NOT EXISTS alarms("
+    "  id INTEGER PRIMARY KEY, source_id INTEGER REFERENCES sources(id) ON DELETE CASCADE,"
+    "  first_job INTEGER NOT NULL, found_job INTEGER NOT NULL, accepted_job INTEGER);"
     /* Files and folders the user starred: they also go to the extra
      * places. rel_path '' is the whole backup root; a folder covers
      * everything under it. */
@@ -208,12 +235,14 @@ static const char *SCHEMA_SQL =
     "  source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,"
     "  rel_path TEXT NOT NULL,"
     "  added_ms INTEGER NOT NULL,"
+    "  after_job INTEGER NOT NULL DEFAULT 0," /* as in encrypt_paths, which is written by the same code */
     "  PRIMARY KEY(source_id, rel_path));"
     /* Files and folders whose copies are encrypted on every drive. */
     "CREATE TABLE IF NOT EXISTS encrypt_paths("
     "  source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,"
     "  rel_path TEXT NOT NULL,"
     "  added_ms INTEGER NOT NULL,"
+    "  after_job INTEGER NOT NULL DEFAULT 0," /* the last job before it was set: copies and moves of later jobs came after it */
     "  PRIMARY KEY(source_id, rel_path));"
     /* Files a bit-rot scan found changed while their size and time were
      * not, until the user accepts the change or a scan finds the file
@@ -868,7 +897,6 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
     static const struct { const char *probe, *add; } ADD[] = {
         {"SELECT active FROM sources LIMIT 0", "ALTER TABLE sources ADD COLUMN active INTEGER NOT NULL DEFAULT 1"},
         {"SELECT deleted_ack FROM nodes LIMIT 0", "ALTER TABLE nodes ADD COLUMN deleted_ack INTEGER NOT NULL DEFAULT 0"},
-        {"SELECT moved_from FROM nodes LIMIT 0", "ALTER TABLE nodes ADD COLUMN moved_from TEXT"},
         {"SELECT btime_ns FROM nodes LIMIT 0", "ALTER TABLE nodes ADD COLUMN btime_ns INTEGER NOT NULL DEFAULT 0"},
         {"SELECT attrs FROM nodes LIMIT 0", "ALTER TABLE nodes ADD COLUMN attrs INTEGER NOT NULL DEFAULT 0"},
         {"SELECT lost_why FROM media LIMIT 0", "ALTER TABLE media ADD COLUMN lost_why TEXT"},
@@ -884,10 +912,6 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
          * were not told apart from two disks (media_hardware.disk_tag). */
         {"SELECT disk_tag FROM media_hardware LIMIT 0", "ALTER TABLE media_hardware ADD COLUMN disk_tag TEXT"},
         {"SELECT disk_tag FROM root_disks LIMIT 0", "ALTER TABLE root_disks ADD COLUMN disk_tag TEXT"},
-        /* Before 0.24.0 a mass change was not remembered: a backup to a
-         * drive that held none of the changed files took them in, and from
-         * then on they counted as backed up (bd_mass_change_hold). */
-        {"SELECT held_ms FROM versions LIMIT 0", "ALTER TABLE versions ADD COLUMN held_ms INTEGER"},
         /* Before 0.24.0 a file a skip rule left out was marked deleted with
          * no word of why (U142). */
         {"SELECT left_out FROM nodes LIMIT 0", "ALTER TABLE nodes ADD COLUMN left_out INTEGER NOT NULL DEFAULT 0"},
@@ -905,44 +929,15 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
         {"SELECT list_missing_rev FROM media_catalog LIMIT 0", "ALTER TABLE media_catalog ADD COLUMN list_missing_rev INTEGER"},
         {"SELECT write_refused FROM media LIMIT 0",
          "ALTER TABLE media ADD COLUMN write_refused INTEGER; ALTER TABLE media ADD COLUMN write_refused_ms INTEGER"},
-        /* Before 0.24.0 when a root was stopped and when a file was moved
-         * were not kept (critique 0.23.0, U148, U183). The triggers below
-         * keep them whoever stops the root or finds the move, 0.23.0
-         * included; a stop or move from before the upgrade has no date. */
+        /* Before 0.24.0 when a root was stopped was not kept (critique
+         * 0.23.0, U148). The trigger below keeps it. */
         {"SELECT stopped_ms FROM sources LIMIT 0", "ALTER TABLE sources ADD COLUMN stopped_ms INTEGER"},
-        {"SELECT moved_ms FROM nodes LIMIT 0", "ALTER TABLE nodes ADD COLUMN moved_ms INTEGER"},
-        /* Before 0.24.1 when a scan found a file deleted was not kept: a
-         * restore "as it was before" a mass change left out the files
-         * deleted in it (full pass 0.23.0, U28). The trigger below keeps
-         * it whoever marks the file deleted; one deleted before the
-         * upgrade has no date. */
-        {"SELECT gone_ms FROM nodes LIMIT 0", "ALTER TABLE nodes ADD COLUMN gone_ms INTEGER"},
         /* Before the fixes of the 0.25.0 critique two partitions of a disk that says no serial number
          * were one disk only once seen plugged in together, and an old ID
          * file of a drive set up again on another disk was taken for it
          * (critique 0.25.0, 3, 4). An older BRODALF leaves both be. */
         {"SELECT disk_id FROM media_hardware LIMIT 0", "ALTER TABLE media_hardware ADD COLUMN disk_id TEXT"},
         {"SELECT setup_ms FROM media LIMIT 0", "ALTER TABLE media ADD COLUMN setup_ms INTEGER"},
-        /* Before the fixes of the 0.26.0 critique nothing kept that a file
-         * was deleted and made again: a restore to a date in between
-         * brought it back (critique 0.26.0, 2). gaps_since_ms: since when
-         * it is kept, for a database from before. */
-        {"SELECT gap_n FROM nodes LIMIT 0",
-         "ALTER TABLE nodes ADD COLUMN gap_from_ms INTEGER; ALTER TABLE nodes ADD COLUMN gap_to_ms INTEGER;"
-         " ALTER TABLE nodes ADD COLUMN gap_n INTEGER NOT NULL DEFAULT 0;"
-         " INSERT OR IGNORE INTO settings(key, value) SELECT 'gaps_since_ms',"
-         " CAST((julianday('now')-2440587.5)*86400000 AS INTEGER) WHERE EXISTS(SELECT 1 FROM nodes)"},
-        /* Before the fixes of the 0.26.0 critique every deletion counted
-         * toward a mass change until it was marked as seen, so ordinary
-         * ones added up until backups stopped (critique 0.26.0, 11). */
-        {"SELECT gone_held_ms FROM nodes LIMIT 0", "ALTER TABLE nodes ADD COLUMN gone_held_ms INTEGER"},
-        {"SELECT through_ms FROM media LIMIT 0",
-         "ALTER TABLE media ADD COLUMN through_ms INTEGER;"
-         " UPDATE media SET through_ms=(SELECT MAX(j.started_ms) FROM jobs j WHERE j.media_id=media.id AND j.kind='backup'"
-         " AND j.status IN ('done','partial'))"},
-        /* In which order deletions, backups and accepted changes came,
-         * whatever the clock said (BD_SQL_GONE_MARK). */
-        {"SELECT gone_mark FROM nodes LIMIT 0", "ALTER TABLE nodes ADD COLUMN gone_mark INTEGER"},
         /* Before the fixes of the 0.26.0 critique a drive test cut off partway passed: nothing said how
          * much it meant to write. planned_seed is the seed of the test
          * that planned_bytes is of: an older BRODALF leaves both be when it
@@ -965,8 +960,6 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
         if (sqlite3_prepare_v2(cat->db, ADD[i].probe, -1, &probe, NULL) == SQLITE_OK) sqlite3_finalize(probe);
         else if (bd_exec(cat, ADD[i].add) != 0) return bd_fail_db(cat, "cannot upgrade catalog");
     }
-    if (bd_exec(cat, "CREATE INDEX IF NOT EXISTS versions_held ON versions(held_ms) WHERE held_ms IS NOT NULL") != 0)
-        return bd_fail_db(cat, "cannot upgrade catalog");
     if (split_file_and_folder(cat) != 0) return bd_fail_db(cat, "cannot upgrade catalog");
     /* Before 0.23.0 nothing said which version of a file was current most
      * recently: a file put back to earlier contents reuses that earlier
@@ -994,63 +987,7 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
 #define BD_SQL_NOW_MS "CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)"
     if (bd_exec(cat, "CREATE TRIGGER IF NOT EXISTS sources_stopped AFTER UPDATE OF active ON sources"
                      " WHEN NEW.active IS NOT OLD.active BEGIN UPDATE sources SET stopped_ms=CASE WHEN NEW.active=0"
-                     " THEN " BD_SQL_NOW_MS " END WHERE id=NEW.id; END;"
-                     "CREATE TRIGGER IF NOT EXISTS nodes_moved AFTER UPDATE OF moved_from ON nodes"
-                     " WHEN NEW.moved_from IS NOT OLD.moved_from BEGIN UPDATE nodes SET moved_ms=CASE WHEN"
-                     " NEW.moved_from IS NOT NULL THEN " BD_SQL_NOW_MS " END WHERE id=NEW.id; END;"
-                     "CREATE TRIGGER IF NOT EXISTS nodes_gone AFTER UPDATE OF deleted ON nodes"
-                     " WHEN (NEW.deleted<>0) IS NOT (OLD.deleted<>0) BEGIN UPDATE nodes SET gone_ms=CASE WHEN"
-                     " NEW.deleted<>0 THEN " BD_SQL_NOW_MS " END WHERE id=NEW.id; END;"
-                     /* Later than every mark set before it, also when the PC's
-                      * clock was ahead then or is behind now. */
-                     "CREATE TRIGGER IF NOT EXISTS nodes_gone_mark AFTER UPDATE OF deleted ON nodes"
-                     " WHEN (NEW.deleted<>0) IS NOT (OLD.deleted<>0) BEGIN UPDATE nodes SET gone_mark=CASE WHEN"
-                     " NEW.deleted<>0 THEN MAX(" BD_SQL_NOW_MS ",1+COALESCE((SELECT MAX(through_ms) FROM media),0),"
-                     "1+COALESCE((SELECT CAST(value AS INTEGER) FROM settings WHERE key='deletions_accepted_ms'),0)) END"
-                     " WHERE id=NEW.id; END;"
-                     /* One a skip rule left out may have changed meanwhile:
-                      * counted twice, so its state then is not taken as known. */
-                     "CREATE TRIGGER IF NOT EXISTS nodes_back AFTER UPDATE OF deleted ON nodes"
-                     " WHEN OLD.deleted<>0 AND NEW.deleted=0 AND NEW.is_dir=0 BEGIN UPDATE nodes SET"
-                     " gap_from_ms=COALESCE(gap_from_ms, OLD.gone_ms, 0), gap_to_ms=" BD_SQL_NOW_MS ","
-                     " gap_n=gap_n+1+(OLD.left_out<>0 OR OLD.gone_ms IS NULL), gone_held_ms=NULL WHERE id=NEW.id; END;") != 0)
-        return bd_fail_db(cat, "cannot upgrade catalog");
-    /* Before 0.25.0 only the name a file had before its last move was kept
-     * (nodes.moved_from): a second move lost the first name, which the
-     * copies on the drives may still carry (U183). node_names keeps every
-     * earlier name, the first one and the 31 latest; the trigger adds each
-     * name moved_from is set to, whoever sets it, an older BRODALF
-     * included. At the upgrade the names known so far are taken in. */
-    if (sqlite3_prepare_v2(cat->db, "SELECT node_id FROM node_names LIMIT 0", -1, &probe, NULL) == SQLITE_OK)
-        sqlite3_finalize(probe);
-    else if (bd_exec(cat, "CREATE TABLE node_names("
-                          "  node_id INTEGER NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,"
-                          "  path TEXT NOT NULL," /* "<source name>/<path>", as moved_from */
-                          "  moved_ms INTEGER,"   /* when it was moved away from that name; NULL if not known */
-                          "  came_ms INTEGER,"    /* when it was moved to that name; NULL: its first; -1 not known */
-                          "  PRIMARY KEY(node_id, path));"
-                          "CREATE INDEX node_names_path ON node_names(path);"
-                          "INSERT INTO node_names(node_id, path, moved_ms, came_ms) SELECT id, moved_from, moved_ms, -1 FROM nodes"
-                          " WHERE moved_from IS NOT NULL;") != 0)
-        return bd_fail_db(cat, "cannot upgrade catalog");
-    /* Before the fixes of the 0.26.0 critique a name did not say since when
-     * the file had it: moved back to its first name, that one is dropped,
-     * and a restore to an earlier date took the next (critique 0.26.0, 2). */
-    if (sqlite3_prepare_v2(cat->db, "SELECT came_ms FROM node_names LIMIT 0", -1, &probe, NULL) == SQLITE_OK)
-        sqlite3_finalize(probe);
-    else if (bd_exec(cat, "ALTER TABLE node_names ADD COLUMN came_ms INTEGER; UPDATE node_names SET came_ms=-1;"
-                          " DROP TRIGGER IF EXISTS node_names_add") != 0)
-        return bd_fail_db(cat, "cannot upgrade catalog");
-    if (bd_exec(cat, "CREATE TRIGGER IF NOT EXISTS node_names_add AFTER UPDATE OF moved_from ON nodes"
-                     " WHEN NEW.moved_from IS NOT NULL AND NEW.moved_from IS NOT OLD.moved_from BEGIN"
-                     " INSERT OR REPLACE INTO node_names(node_id, path, moved_ms, came_ms) VALUES(NEW.id, NEW.moved_from, "
-                     BD_SQL_NOW_MS ", (SELECT MAX(COALESCE(moved_ms,-1)) FROM node_names WHERE node_id=NEW.id));"
-                     /* Back at a name it had before: that is its name now. */
-                     " DELETE FROM node_names WHERE node_id=NEW.id"
-                     "  AND path=(SELECT s.name||'/'||NEW.rel_path FROM sources s WHERE s.id=NEW.source_id);"
-                     " DELETE FROM node_names WHERE node_id=NEW.id"
-                     "  AND rowid NOT IN (SELECT rowid FROM node_names WHERE node_id=NEW.id ORDER BY rowid DESC LIMIT 31)"
-                     "  AND rowid<>(SELECT MIN(rowid) FROM node_names WHERE node_id=NEW.id); END;") != 0)
+                     " THEN " BD_SQL_NOW_MS " END WHERE id=NEW.id; END;") != 0)
         return bd_fail_db(cat, "cannot upgrade catalog");
     /* A drive retired to be replaced (0.5.0, 0.6.0) was taken out of use
      * for good: it is lost or broken now. */
@@ -1154,13 +1091,14 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
                      " have_size INTEGER NOT NULL, have_mtime_ns INTEGER NOT NULL, version_id INTEGER NOT NULL DEFAULT 0);"
                      /* ... and files its disk had no room for (the first hundred). */
                      "CREATE TEMP TABLE IF NOT EXISTS restore_no_room(id INTEGER PRIMARY KEY, dest TEXT NOT NULL);"
-                     /* A restore of the files a mass change counts: the scans that were
+                     /* A restore of the files a mass change counts: the jobs that were
                       * an earlier burst of it (restore_bursts_fill). */
-                     "CREATE TEMP TABLE IF NOT EXISTS restore_burst(ms INTEGER PRIMARY KEY);"
-                     /* A restore to a date: files whose state then takes more
-                      * than their versions' first scans (bd_restore_then_fill). */
-                     "CREATE TEMP TABLE IF NOT EXISTS restore_then(node_id INTEGER PRIMARY KEY, version_id INTEGER, path TEXT,"
-                     " absent INTEGER NOT NULL, unsure INTEGER NOT NULL);"
+                     "CREATE TEMP TABLE IF NOT EXISTS restore_burst(job INTEGER PRIMARY KEY);"
+                     /* How the files and folders that are not now as they were after
+                      * the job in then_job were then (bd_state_at). */
+                     "CREATE TEMP TABLE IF NOT EXISTS then_job(job INTEGER PRIMARY KEY);"
+                     "CREATE TEMP TABLE IF NOT EXISTS then_state(node_id INTEGER PRIMARY KEY, state INTEGER NOT NULL, version_id INTEGER,"
+                     " mtime_ns INTEGER, btime_ns INTEGER, source_id INTEGER, rel_path TEXT);"
                      /* A restore: the versions with a good copy by their contents, and
                       * those without one of their own whose contents have one
                       * (same_now_fill). */
@@ -1174,7 +1112,7 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
         bd_drives_now_fill(cat) != 0)
         return bd_fail_db(cat, "cannot create session tables");
     bd_refresh_uncounted(cat);
-    if (bd_dirty_begin(cat) != 0) return bd_fail_db(cat, "cannot create session tables");
+    if (bd_history_begin(cat) != 0 || bd_dirty_begin(cat) != 0) return bd_fail_db(cat, "cannot create session tables");
     return BD_OK;
 }
 

@@ -244,6 +244,10 @@ static void refused(void)
 {
     int64_t id = rows(cat, "SELECT MIN(id) FROM nodes WHERE is_dir=0 AND deleted=0");
     char sql[200];
+    /* Outside a job no file changes (history.c). */
+    snprintf(sql, sizeof(sql), "UPDATE nodes SET deleted=1 WHERE id=%lld", (long long)id);
+    CHECK(bd_exec(cat, sql) != 0);
+    bd_edit_begin(cat);
     snprintf(sql, sizeof(sql), "UPDATE nodes SET deleted=1 WHERE id=%lld", (long long)id);
     CHECK(sqlite3_exec(cat->db, sql, NULL, NULL, NULL) != SQLITE_OK); /* on its own: SQLite commits it */
     CHECK(sqlite3_exec(cat->db, "BEGIN", NULL, NULL, NULL) == SQLITE_OK && sqlite3_exec(cat->db, sql, NULL, NULL, NULL) == SQLITE_OK);
@@ -258,6 +262,7 @@ static void refused(void)
     CHECK(bd_exec(cat, "SAVEPOINT one") == 0 && bd_exec(cat, "UPDATE nodes SET deleted=1 WHERE is_dir=0") == 0 &&
           bd_exec(cat, "ROLLBACK TO one") == 0 && bd_exec(cat, "RELEASE one") == 0);
     audit("a savepoint taken back", 0);
+    bd_edit_end(cat);
 }
 
 /* A kind that is not the file's is found, whatever made it so. */

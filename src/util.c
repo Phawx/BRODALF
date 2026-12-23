@@ -127,6 +127,8 @@ static bd_status fail_work_disk(bd_catalog *cat, const char *what, int e)
     return BD_ERR_DB;
 }
 
+int64_t bd_test_clock_ms = 0;
+
 bd_status bd_fail_db(bd_catalog *cat, const char *what)
 {
     if (cat && cat->db && !cat->in_memory) {

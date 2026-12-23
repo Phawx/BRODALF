@@ -187,7 +187,7 @@ static bd_status write_list(bd_catalog *cat, int64_t media_id, FILE *f)
      * contents. With one MAX() in the query, SQLite takes the other
      * columns from that row. */
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT n.source_id, n.rel_path, CASE WHEN n.deleted=0 THEN 0 WHEN n.left_out=0 THEN 1 ELSE 2 END, n.current_version_id, n.last_seen_ms,"
+                           "SELECT n.source_id, n.rel_path, CASE WHEN n.deleted=0 THEN 0 WHEN n.left_out=0 THEN 1 ELSE 2 END, n.current_version_id, " BD_SQL_LAST_SEEN("n") ","
                            " k.path_on_media, k.encrypted, v.id, v.mtime_ns,"
                            " MAX((v.id IS n.current_version_id) * 4611686018427387904 + v.version_no)"
                            " FROM copies k JOIN versions v ON v.id=k.version_id JOIN nodes n ON n.id=v.node_id"

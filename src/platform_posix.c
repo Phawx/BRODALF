@@ -1032,7 +1032,7 @@ int64_t bd_now_ms(void)
 {
     struct timespec ts;
     clock_gettime(CLOCK_REALTIME, &ts);
-    return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+    return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000 + bd_test_clock_ms;
 }
 
 int bd_temp_dir(char *out, size_t out_len)

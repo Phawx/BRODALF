@@ -132,7 +132,7 @@ add_library(brodalf_core STATIC
     src/names.c
     src/newest.c
     src/pagefile.c
-    src/then.c
+    src/history.c
     src/platform_posix.c
     src/platform_win32.c
     src/query.c src/pass.c src/facts.c src/survey.c
@@ -276,6 +276,11 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(r2_rA_facts PRIVATE brodalf_core)
     target_include_directories(r2_rA_facts PRIVATE src)
     add_test(NAME r2_rA_facts COMMAND r2_rA_facts)
+    # Restores to every past scan of a random history, compared with what was there.
+    add_executable(r2_h1_history tests/r2_h1_history.c)
+    target_link_libraries(r2_h1_history PRIVATE brodalf_core)
+    target_include_directories(r2_h1_history PRIVATE src)
+    add_test(NAME r2_h1_history COMMAND r2_h1_history)
     add_executable(test_read_back tests/test_read_back.c)
     target_link_libraries(test_read_back PRIVATE brodalf_core)
     target_include_directories(test_read_back PRIVATE src)

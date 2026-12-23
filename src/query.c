@@ -668,18 +668,20 @@ char *bd_moved_to(bd_catalog *cat, int64_t source_id, const char *rel_path, int6
     /* The file itself, or the files under a folder: where they are now,
      * less what follows the folder in their old place. A file still there
      * comes first. Any name a file had before, not only the last
-     * (node_names, U183). */
+     * (past, U183). */
     char *out = NULL;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT CASE WHEN k.path=?1 THEN n.id ELSE 0 END, s.name||'/'||CASE WHEN k.path=?1 THEN n.rel_path"
-                           " ELSE substr(n.rel_path, 1, length(n.rel_path)-(length(k.path)-length(?1))) END,"
-                           " COALESCE(k.moved_ms,0)"
-                           " FROM node_names k JOIN nodes n ON n.id=k.node_id JOIN sources s ON s.id=n.source_id"
-                           " WHERE k.path=?1 OR (k.path>?1||'/' AND k.path<?1||'0'"
-                           "  AND substr(n.rel_path, length(n.rel_path)-(length(k.path)-length(?1))+1)"
-                           "   =substr(k.path, length(?1)+1))"
-                           " ORDER BY k.path<>?1, n.deleted, k.rowid DESC LIMIT 1",
+                           "SELECT CASE WHEN k.rest='' THEN n.id ELSE 0 END, s.name||'/'||substr(n.rel_path, 1, length(n.rel_path)-length(k.rest)),"
+                           " COALESCE(" BD_SQL_JOB_MS("k.to_job") ",0)"
+                           " FROM (SELECT p.node_id, p.to_job, p.source_id, p.rel_path, substr(p.rel_path, length(w.rel)+1) AS rest"
+                           "   FROM (SELECT id, substr(?1, length(name)+2) AS rel FROM sources WHERE substr(?1, 1, length(name)+1)=name||'/') w"
+                           "   CROSS JOIN past p ON p.source_id=w.id AND p.rel_path IS NOT NULL AND (p.rel_path=w.rel OR"
+                           "    (p.rel_path>w.rel||'/' AND p.rel_path<w.rel||'0'))) k"
+                           " JOIN nodes n ON n.id=k.node_id JOIN sources s ON s.id=n.source_id"
+                           " WHERE substr(n.rel_path, length(n.rel_path)-length(k.rest)+1)=k.rest"
+                           "  AND NOT (n.source_id=k.source_id AND n.rel_path=k.rel_path)"
+                           " ORDER BY k.rest<>'', n.deleted, k.to_job DESC LIMIT 1",
                            -1, &q, NULL) == SQLITE_OK) {
         sqlite3_bind_text(q, 1, was, -1, SQLITE_STATIC);
         if (sqlite3_step(q) == SQLITE_ROW) {
@@ -1588,19 +1590,17 @@ bd_status bd_search(bd_catalog *cat, const char *text, int limit, bd_search_fn f
     if (sqlite3_prepare_v2(
             cat->db,
             "SELECT n.id, n.source_id, s.name, n.rel_path, n.name, n.is_dir, n.size, n.deleted,"
-            " n.kind, 0, 0, 0, 0, h.mt, n.mtime_ns, CASE WHEN n.moved_from IS NOT NULL AND bd_match(n.rel_path, n.name, ?1)=0 THEN"
-            "  (SELECT k.path||char(10)||COALESCE(k.moved_ms,0) FROM node_names k WHERE k.node_id=n.id"
-            "   AND bd_match(substr(k.path, instr(k.path,'/')+1), NULL, ?1)>0 ORDER BY k.rowid DESC LIMIT 1) END, n.unread,"
-            " COALESCE(n.moved_ms,0), n.deleted<>0 AND n.is_dir=0 AND n.left_out<>0"
+            " n.kind, 0, 0, 0, 0, h.mt, n.mtime_ns, CASE WHEN bd_match(n.rel_path, n.name, ?1)=0 THEN"
+            "  (SELECT ps.name||'/'||p.rel_path||char(10)||COALESCE(" BD_SQL_JOB_MS("p.to_job") ",0) FROM past p JOIN sources ps ON ps.id=p.source_id"
+            "   WHERE p.node_id=n.id AND p.rel_path IS NOT NULL AND bd_match(p.rel_path, NULL, ?1)>0 ORDER BY p.to_job DESC LIMIT 1) END, n.unread,"
+            " 0, n.deleted<>0 AND n.is_dir=0 AND n.left_out<>0"
             /* First which match, and of those the ones to show; only for
              * these where their copies are. */
-            " FROM (SELECT n.id AS id,"
-            /* Any name it had before, not only the last (node_names, U183);
-             * a file with one has moved_from. */
-            "  MAX(bd_match(n.rel_path, n.name, ?1),"
-            "   CASE WHEN n.moved_from IS NULL THEN 0 ELSE COALESCE((SELECT MAX(bd_match(substr(k.path, instr(k.path,'/')+1), NULL, ?1))"
-            "    FROM node_names k WHERE k.node_id=n.id), 0) END) AS mt"
-            "  FROM nodes n JOIN sources s ON s.id=n.source_id WHERE mt>0"
+            " FROM (SELECT n.id AS id, m.mt AS mt FROM (SELECT id, MAX(mt) AS mt FROM"
+            "   (SELECT id, bd_match(rel_path, name, ?1) AS mt FROM nodes WHERE mt>0"
+            /* Any name it had before, not only the last (U183). */
+            "    UNION ALL SELECT p.node_id, bd_match(p.rel_path, NULL, ?1) AS mt FROM past p WHERE p.rel_path IS NOT NULL AND mt>0)"
+            "   GROUP BY id) m CROSS JOIN nodes n ON n.id=m.id JOIN sources s ON s.id=n.source_id"
             "  ORDER BY mt DESC, n.deleted, n.is_dir DESC, s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE LIMIT ?2) h"
             " CROSS JOIN nodes n ON n.id=h.id JOIN sources s ON s.id=n.source_id"
             " ORDER BY h.mt DESC, n.deleted, n.is_dir DESC, s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE",
@@ -1749,9 +1749,9 @@ bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_d
     const bd_pass *w = bd_facts_drives(t);
     char *kinds = bd_kinds_json(t, deleted_want, &c);
     if (!kinds || sqlite3_prepare_v2(cat->db,
-                           "SELECT n.id, n.source_id, s.name, n.rel_path, n.size, n.last_seen_ms, n.kind"
+                           "SELECT n.id, n.source_id, s.name, n.rel_path, n.size, " BD_SQL_LAST_SEEN("n") ", n.kind"
                            " FROM bd_ids(?1) j CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=j.value JOIN sources s ON s.id=n.source_id"
-                           " ORDER BY n.last_seen_ms DESC, s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE",
+                           " ORDER BY n.since DESC, s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE",
                            -1, &q, NULL) != SQLITE_OK) {
         free(kinds);
         bd_facts_done(cat, t);

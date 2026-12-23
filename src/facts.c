@@ -218,7 +218,7 @@ static const char TRIGGERS[] =
     "   NEW.unread_size, NEW.cloud, NEW.current_version_id, NEW.size)"
     " BEGIN " WAS("OLD") "; END;"
     "CREATE TEMP TRIGGER facts_file_gone BEFORE DELETE ON main.nodes WHEN OLD.is_dir=0 BEGIN " WAS("OLD") "; END;"
-    "CREATE TEMP TRIGGER facts_version BEFORE UPDATE OF node_id, version_no, current_seq, held_ms ON main.versions"
+    "CREATE TEMP TRIGGER facts_version BEFORE UPDATE OF node_id, version_no, current_seq, first_job, taken_job ON main.versions"
     " BEGIN SELECT bd_dirty(OLD.node_id); SELECT bd_dirty(NEW.node_id); END;"
     "CREATE TEMP TRIGGER facts_version_gone BEFORE DELETE ON main.versions BEGIN SELECT bd_dirty(OLD.node_id); END;"
     "CREATE TEMP TRIGGER facts_copy_new AFTER INSERT ON main.copies"
@@ -380,7 +380,7 @@ int bd_dirty_pause(bd_catalog *cat)
 int bd_dirty_again(bd_catalog *cat)
 {
     if (!cat->dirty) return 0;
-    return ids_module(cat) == 0 && bd_drives_now_fill(cat) == 0 ? bd_exec(cat, TRIGGERS) : -1;
+    return ids_module(cat) == 0 && bd_drives_now_fill(cat) == 0 && bd_history_again(cat) == 0 ? bd_exec(cat, TRIGGERS) : -1;
 }
 
 void bd_dirty_end(bd_catalog *cat)
@@ -483,12 +483,13 @@ int bd_situation(const bd_pass_file *f)
 {
     return (f->deleted ? BD_KIND_DELETED | (f->left_out ? BD_KIND_LEFT_OUT : 0) | (f->deleted_ack ? BD_KIND_SEEN : 0) : 0) |
            (f->unread_why ? BD_KIND_UNREAD : 0) | (f->online == 1 ? BD_KIND_CLOUD : f->online ? BD_KIND_CLOUD_CHANGED : 0) |
-           (f->current ? 0 : BD_KIND_NEVER_READ) | (f->current && f->cur_held ? BD_KIND_HELD : 0);
+           (f->current ? 0 : BD_KIND_NEVER_READ) | (f->current && f->cur_held ? BD_KIND_HELD : 0) |
+           (f->current && f->cur_taken ? BD_KIND_TAKEN : 0);
 }
 
 static uint64_t hash_kind(int64_t source_id, int situation, const char *held, const char *older)
 {
-    uint64_t h = mix((uint64_t)source_id * 512 + (uint64_t)situation);
+    uint64_t h = mix((uint64_t)source_id * 1024 + (uint64_t)situation);
     for (const char *p = held; *p; p++) h = (h ^ (unsigned char)*p) * 1099511628211u;
     h = mix(h);
     for (const char *p = older; *p; p++) h = (h ^ (unsigned char)*p) * 1099511628211u;
@@ -604,8 +605,8 @@ static kind_row *kind_of(struct bd_dirty *d, int64_t source_id, int situation, c
 }
 
 #define COPY_COLUMNS                                                                                         \
-    " v.id, v.version_no, COALESCE(v.current_seq,0), v.held_ms IS NOT NULL, c.media_id, c.state, c.last_full_check_ms IS NOT NULL," \
-    " c.encrypted<>0"
+    " v.id, v.version_no, COALESCE(v.current_seq,0), " BD_SQL_HELD("v", "n") ", c.media_id, c.state, c.last_full_check_ms IS NOT NULL," \
+    " c.encrypted<>0, v.taken_job IS NOT NULL"
 
 /* Work out the kind of every file that changed again, and how many files
  * each kind has now. 0, or -1 (then nothing may be committed). */
@@ -659,6 +660,7 @@ static int settle(bd_catalog *cat)
             if (version_id == f.current) {
                 cur_no = version_no;
                 f.cur_held = is_held;
+                f.cur_taken = sqlite3_column_type(q, 15) == SQLITE_NULL && sqlite3_column_int(q, 19);
             }
             if (sqlite3_column_type(q, 15) == SQLITE_NULL) continue;
             if (n == cap) {
@@ -768,7 +770,7 @@ static int settle_now(bd_catalog *cat)
 int bd_commit(bd_catalog *cat)
 {
     bd_db_lock(cat);
-    int rc = settle(cat) == 0 && sqlite3_exec(cat->db, "COMMIT", NULL, NULL, NULL) == SQLITE_OK ? 0 : -1;
+    int rc = settle(cat) == 0 && bd_history_commit(cat) == 0 && sqlite3_exec(cat->db, "COMMIT", NULL, NULL, NULL) == SQLITE_OK ? 0 : -1;
     if (rc == 0 && cat->dirty) {
         cat->dirty->savepoint[0] = '\0';
         cat->dirty->in_savepoint = 0;
@@ -815,7 +817,7 @@ int bd_savepoint(bd_catalog *cat, const char *sql)
         else if (rc == SQLITE_OK) d->in_savepoint++;
     } else if (strncmp(sql, "RELEASE ", 8) == 0) {
         int first = strcmp(d->savepoint, sql + 8) == 0;
-        rc = first && settle(cat) != 0 ? SQLITE_ERROR : sqlite3_exec(cat->db, sql, NULL, NULL, NULL);
+        rc = first && (settle(cat) != 0 || bd_history_commit(cat) != 0) ? SQLITE_ERROR : sqlite3_exec(cat->db, sql, NULL, NULL, NULL);
         if (rc == SQLITE_OK && first) d->savepoint[0] = '\0';
         else if (rc == SQLITE_OK && d->in_savepoint) d->in_savepoint--;
     } else {
@@ -985,6 +987,7 @@ static bd_facts *facts_make(bd_catalog *cat)
         h->f.online = s & BD_KIND_CLOUD ? 1 : s & BD_KIND_CLOUD_CHANGED ? 2 : 0;
         h->f.current = s & BD_KIND_NEVER_READ ? 0 : BD_KIND_CURRENT;
         h->f.cur_held = (s & BD_KIND_HELD) != 0;
+        h->f.cur_taken = (s & BD_KIND_TAKEN) != 0;
         h->f.rel_path = "";
         if (held_read(t->w, h, (const char *)sqlite3_column_text(q, 3), (const char *)sqlite3_column_text(q, 4)) != 0) break;
         t->n++;
@@ -1285,7 +1288,7 @@ static void fact_fn(sqlite3_context *ctx, int argc, sqlite3_value **argv)
     }
 }
 
-/* bd_gone(kind, mark, found in a mass change, drive): bd_gone_counts. */
+/* bd_gone(kind, since, found in a mass change, drive): bd_gone_counts. */
 static void gone_fn(sqlite3_context *ctx, int argc, sqlite3_value **argv)
 {
     bd_catalog *cat = sqlite3_user_data(ctx);
@@ -1429,6 +1432,7 @@ int bd_audit(bd_catalog *cat, char *differs, size_t cap)
         else if (a.now[i] != f->bytes_now) audit_say(&a, NULL, "bytes of a kind now", f->bytes_now, a.now[i]);
     }
     if (!a.bad) a.bad = bd_survey_audit(cat, differs, cap);
+    if (!a.bad) a.bad = bd_history_audit(cat, differs, cap);
     /* Rows and columns that must agree. */
     static const struct { const char *what, *sql; } RULES[] = {
         {"a kind with no files, or below none", "SELECT id FROM kinds WHERE files<=0 OR bytes<0 OR bytes_now<0"},

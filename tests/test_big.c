@@ -137,25 +137,26 @@ int main(int argc, char **argv)
      * other file. */
     char sql[4096];
     t0 = bd_now_ms();
+    bd_edit_begin(cat); /* files change only in a job: here all in the scan's, job 1 */
     exec_or_die(cat, "BEGIN");
     snprintf(sql, sizeof(sql),
              "WITH RECURSIVE c(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM c WHERE i<%ld)"
-             " INSERT INTO nodes(source_id,parent_id,rel_path,name,is_dir,last_seen_ms)"
-             " SELECT %lld, NULL, printf('d%%05d', i), printf('d%%05d', i), 1, 1 FROM c;",
+             " INSERT INTO nodes(source_id,parent_id,rel_path,name,is_dir,last_seen_ms,since)"
+             " SELECT %lld, NULL, printf('d%%05d', i), printf('d%%05d', i), 1, 1, 1 FROM c;",
              (n - 1) / 100, (long long)src);
     exec_or_die(cat, sql);
     snprintf(sql, sizeof(sql),
              "WITH RECURSIVE c(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM c WHERE i<%ld)"
-             " INSERT INTO nodes(source_id,parent_id,rel_path,name,is_dir,size,mtime_ns,deleted,last_seen_ms)"
+             " INSERT INTO nodes(source_id,parent_id,rel_path,name,is_dir,size,mtime_ns,deleted,last_seen_ms,since)"
              " SELECT %lld, (SELECT id FROM nodes WHERE source_id=%lld AND rel_path=printf('d%%05d', i/100)),"
-             " printf('d%%05d/f%%07d.txt', i/100, i), printf('f%%07d.txt', i), 0, 100, 1000000000, i%%100=99, 1 FROM c;",
+             " printf('d%%05d/f%%07d.txt', i/100, i), printf('f%%07d.txt', i), 0, 100, 1000000000, i%%100=99, 1, 1 FROM c;",
              n - 1, (long long)src, (long long)src);
     exec_or_die(cat, sql);
     snprintf(sql, sizeof(sql),
-             "INSERT INTO versions(node_id,version_no,hash,size,mtime_ns,first_seen_ms)"
-             " SELECT id, 1, printf('%%064x', id), 100, 1000000000, 1 FROM nodes WHERE source_id=%lld AND is_dir=0;"
-             "INSERT INTO versions(node_id,version_no,hash,size,mtime_ns,first_seen_ms)"
-             " SELECT id, 2, printf('%%063xb', id), 120, 2000000000, 2 FROM nodes"
+             "INSERT INTO versions(node_id,version_no,hash,size,mtime_ns,first_seen_ms,first_job)"
+             " SELECT id, 1, printf('%%064x', id), 100, 1000000000, 1, 1 FROM nodes WHERE source_id=%lld AND is_dir=0;"
+             "INSERT INTO versions(node_id,version_no,hash,size,mtime_ns,first_seen_ms,first_job)"
+             " SELECT id, 2, printf('%%063xb', id), 120, 2000000000, 2, 1 FROM nodes"
              " WHERE source_id=%lld AND is_dir=0 AND CAST(substr(name, 2, 7) AS INTEGER) %% 10 = 0;"
              "UPDATE nodes SET current_version_id=(SELECT MAX(v.id) FROM versions v WHERE v.node_id=nodes.id)"
              " WHERE source_id=%lld AND is_dir=0;"
@@ -164,12 +165,12 @@ int main(int argc, char **argv)
              (long long)src, (long long)src, (long long)src, (long long)src);
     exec_or_die(cat, sql);
     snprintf(sql, sizeof(sql),
-             "INSERT INTO copies(version_id,media_id,path_on_media,stored_size,stored_mtime_ns,written_ms,state)"
+             "INSERT INTO copies(version_id,media_id,path_on_media,stored_size,stored_mtime_ns,written_ms,state,job)"
              " SELECT v.id, %lld, CASE v.version_no WHEN 1 THEN 'Root/' || n.rel_path"
-             " ELSE '.versions/Root/' || substr(n.rel_path, 1, length(n.rel_path)-4) || '.v2.txt' END, v.size, v.mtime_ns, 1, 'ok'"
+             " ELSE '.versions/Root/' || substr(n.rel_path, 1, length(n.rel_path)-4) || '.v2.txt' END, v.size, v.mtime_ns, 1, 'ok', 1"
              " FROM versions v JOIN nodes n ON n.id=v.node_id;"
-             "INSERT INTO copies(version_id,media_id,path_on_media,stored_size,stored_mtime_ns,written_ms,state)"
-             " SELECT v.id, %lld, 'Root/' || n.rel_path, v.size, v.mtime_ns, 1, 'ok'"
+             "INSERT INTO copies(version_id,media_id,path_on_media,stored_size,stored_mtime_ns,written_ms,state,job)"
+             " SELECT v.id, %lld, 'Root/' || n.rel_path, v.size, v.mtime_ns, 1, 'ok', 1"
              " FROM versions v JOIN nodes n ON n.id=v.node_id"
              " WHERE v.version_no=1 AND CAST(substr(n.name, 2, 7) AS INTEGER) %% 2 = 0;",
              (long long)blue, (long long)red);
@@ -177,6 +178,7 @@ int main(int argc, char **argv)
     /* As a scan leaves it: a file has the size of its version now. */
     exec_or_die(cat, "UPDATE nodes SET size=(SELECT v.size FROM versions v WHERE v.id=current_version_id) WHERE current_version_id IS NOT NULL");
     exec_or_die(cat, "COMMIT");
+    bd_edit_end(cat);
     bd_catalog_mark_changed(cat);
     timed("make the database in SQL");
 

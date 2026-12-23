@@ -7841,84 +7841,40 @@ static const char *g_rs_rel;
 /* restore and restore-plan --before: the time asked for, 0 without. */
 static int64_t g_rs_before;
 
-#define NOT_SURE_SHOWN 20
-
-typedef struct {
-    int n;
-    char root[256], path[4096]; /* the first one, for the commands */
-} not_sure_ctx;
-
-static int not_sure_cb(void *ctx, const bd_not_sure_info *i)
+/* What the date of --before stood for: the scan whose files a restore
+ * gives. 1 when the PC's clock was wrong around then, so that it may be
+ * another one that was meant. */
+static int say_then(bd_catalog *cat, int64_t source_id, int plan)
 {
-    not_sure_ctx *c = ctx;
+    bd_then t;
+    if (bd_then_get(cat, g_rs_before, source_id, &t) != BD_OK) return 1;
     if (g_json) {
-        J_OBJ(NULL);
-        j_str("root", i->source_name);
-        j_str("path", i->rel_path);
-        if (i->then_path) j_str("path_given", i->then_path);
-        j_int("version_given", i->version_no);
-        j_int("versions", i->versions);
-        j_bool("contents_not_sure", (i->why & BD_THEN_CONTENTS) != 0);
-        j_bool("there_not_sure", (i->why & BD_THEN_THERE) != 0);
-        j_bool("name_not_sure", (i->why & BD_THEN_NAME) != 0);
-        J_END();
-        return 0;
-    }
-    c->n++;
-    if ((i->why & BD_THEN_CONTENTS) && !c->path[0]) {
-        snprintf(c->root, sizeof(c->root), "%s", i->source_name);
-        snprintf(c->path, sizeof(c->path), "%s", i->rel_path);
-    }
-    if (c->n > NOT_SURE_SHOWN) return c->path[0] != 0;
-    char why[320] = "";
-    if (i->why & BD_THEN_CONTENTS)
-        snprintf(why, sizeof(why), "it went back to earlier contents, and when is not known: version %lld of %lld",
-                 (long long)i->version_no, (long long)i->versions);
-    if (i->why & BD_THEN_THERE)
-        snprintf(why + strlen(why), sizeof(why) - strlen(why), "%sit was gone from its folder and there again: it may not have been there then",
-                 why[0] ? "; " : "");
-    if (i->why & BD_THEN_NAME)
-        snprintf(why + strlen(why), sizeof(why) - strlen(why), "%sit was renamed or moved back: it may have had another name then",
-                 why[0] ? "; " : "");
-    printf("  %s/%s (%s)\n", i->source_name, i->rel_path, why);
-    return 0;
-}
-
-/* The files a restore to a date gives back as they most likely were, as
- * the database does not tell for sure: named, with the way to another
- * version (critique 0.26.0, 2). plan: before the restore. */
-static void say_not_sure(bd_catalog *cat, int64_t source_id, const char *rel, int64_t files, int plan)
-{
-    int64_t n = 0, since = 0;
-    bd_restore_opts ro;
-    memset(&ro, 0, sizeof(ro));
-    ro.before_ms = g_rs_before;
-    not_sure_ctx c;
-    memset(&c, 0, sizeof(c));
-    if (g_json) {
-        J_ARR("not_sure");
-        bd_list_restore_not_sure(cat, source_id, rel, &ro, not_sure_cb, &c, &n, &since);
-        J_END_ARR();
-        j_int("deletions_known_since_ms", since);
-        return;
+        j_int("as_of_scan_ms", t.scan_ms);
+        j_bool("as_of_not_sure", t.unsure);
+        return t.unsure;
     }
     char day[48];
-    format_day(g_rs_before, day, sizeof(day));
-    if (files)
-        printf(files == 1 ? "how %lld file was at %s is not known for sure: %s as it most likely was\n"
-                          : "how %lld files were at %s is not known for sure: %s as they most likely were\n",
-               (long long)files, day, plan ? files == 1 ? "it comes back" : "they come back" : files == 1 ? "it was restored" : "they were restored");
-    bd_list_restore_not_sure(cat, source_id, rel, &ro, not_sure_cb, &c, &n, &since);
-    if (n > NOT_SURE_SHOWN) printf("  and %lld more (--json lists them all)\n", (long long)(n - NOT_SURE_SHOWN));
-    if (c.path[0])
-        printf(CATF("to get another version of one: brodalf-cli versions <database> %s %s lists them, and\n"
-                    "brodalf-cli restore-version <database> %s %s <version> <folder> restores one\n"),
-               sh_word(c.root), sh_word(c.path), sh_word(c.root), sh_word(c.path));
-    if (since > g_rs_before) {
-        format_day(since, day, sizeof(day));
-        printf("(only since %s does this database keep when a file was deleted and made again: one deleted and made\n"
-               "again before that may be among the files without being named)\n", day);
+    format_day(t.scan_ms, day, sizeof(day));
+    if (t.scan_ms)
+        printf("every file %s as the scan of %s found it\n", plan ? "comes back" : "is", day);
+    if (t.unsure)
+        printf("the clock of this PC was wrong around then, so the scan you mean may be the one before that or the one after:\n"
+               "look at a file or two you know; another --before time gives another scan\n");
+    return t.unsure;
+}
+
+#define NO_COPY_SHOWN 20
+
+static int no_copy_cb(void *ctx, const char *path)
+{
+    int *n = ctx;
+    if (g_json) {
+        j_key(NULL);
+        j_text(path);
+    } else if ((*n)++ < NO_COPY_SHOWN) {
+        printf("  %s\n", path);
     }
+    return 0;
 }
 
 static const char *g_rs_nothing; /* why the restore matched no file; NULL when it did */
@@ -7984,8 +7940,7 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
         j_int("files_link", rs->files_link);
         j_int("files_no_good_copy", rs->files_no_good_copy);
         j_int("files_before_burst", rs->files_before_burst);
-        j_int("files_not_sure", rs->files_not_sure);
-        if (g_rs_before) say_not_sure(cat, g_rs_source, g_rs_rel, rs->files_not_sure, 0);
+        if (g_rs_before) say_then(cat, g_rs_source, 0);
         if (g_rs_nothing) j_str("nothing_to_restore", g_rs_nothing);
         J_ARR("conflicts");
         bd_list_restore_conflicts(cat, print_conflict, &conflicts);
@@ -8007,7 +7962,8 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
      * drives that are not connected" (U29). */
     const char *gone = bd_drives_wiped(cat) ? "drives marked lost or broken, or found wiped" : "drives marked lost or broken";
     if (rs->files_retired) printf("%lld only on %s, ", (long long)rs->files_retired, gone);
-    printf("%lld never backed up, ", (long long)(rs->files_no_copy - rs->files_no_good_copy));
+    printf(g_rs_before ? "%lld never backed up as they were then, " : "%lld never backed up, ",
+           (long long)(rs->files_no_copy - rs->files_no_good_copy));
     /* Backed up, but every copy damaged or missing: not "never backed up" (U71). */
     if (rs->files_no_good_copy) printf("%lld with no good copy left, ", (long long)rs->files_no_good_copy);
     printf("%lld failed\n", (long long)rs->files_failed);
@@ -8038,7 +7994,7 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
                "files rewritten at once (each is named above); what that scan found is kept (versions lists it)\n",
                (long long)rs->files_before_burst, rs->files_before_burst == 1 ? " goes back" : "s go back",
                rs->files_before_burst == 1 ? "it was" : "they were");
-    if (g_rs_before) say_not_sure(cat, g_rs_source, g_rs_rel, rs->files_not_sure, 0);
+    if (g_rs_before) say_then(cat, g_rs_source, 0);
     if (rs->files_beside)
         printf("%lld file%s restored beside another file already where %s, as \"name (restored <day>)\""
                " (each is named above)\n", (long long)rs->files_beside, rs->files_beside == 1 ? " was" : "s were",
@@ -14648,8 +14604,10 @@ static int run(int argc, char **argv)
         /* A file that came back older than it is, or could not be written,
          * is a problem too: a script can tell (critique 0.21.0, 38). */
         if (rs.files_failed || rs.files_no_copy || rs.files_offline || rs.files_need_passphrase || rs.files_conflict ||
-            rs.files_older_version || rs.files_cannot_write || rs.files_link || rs.files_not_sure)
+            rs.files_older_version || rs.files_cannot_write || rs.files_link)
             problems = 1;
+        bd_then then;
+        if (ro.before_ms && (bd_then_get(cat, ro.before_ms, source_id, &then) != BD_OK || then.unsure)) problems = 1;
         save = 1;
     } else if (strcmp(cmd, "restore-plan") == 0) {
         if ((rc_drv = connect_reading(cat, argc, argv)) != 0) { close_cat(cat); return rc_drv; }
@@ -14701,10 +14659,14 @@ static int run(int argc, char **argv)
             j_int("files_retired", counts.files_retired);
             j_int("files_no_good_copy", counts.files_no_good_copy);
             j_int("files_older_version", counts.files_older);
-            j_int("files_not_sure", counts.files_not_sure);
             if (s == BD_OK && !total && !counts.files_checked)
                 j_str("nothing_to_restore", nothing_why(cat, source_id, rel, &ro, g_before_text));
-            if (g_rs_before) say_not_sure(cat, source_id, rel, counts.files_not_sure, 1);
+            if (g_rs_before && say_then(cat, source_id, 1)) problems = 1;
+            if (g_rs_before) {
+                J_ARR("no_copy");
+                bd_list_restore_no_copy(cat, source_id, rel, &ro, no_copy_cb, NULL);
+                J_END_ARR();
+            }
             if (opt(argc, argv, "--dest")) {
                 j_int("files_to_compare", counts.files_to_compare);
                 j_int("files_in_the_way", counts.files_in_the_way);
@@ -14721,8 +14683,8 @@ static int run(int argc, char **argv)
             if (!steps) puts("  (nothing to plug in)");
             /* Backed up, but every copy damaged or missing: not "no copy
              * anywhere" (U71). */
-            printf("%lld file%s to restore, %lld with no copy anywhere", (long long)total, PL(total),
-                   (long long)(none - counts.files_retired - counts.files_no_good_copy));
+            printf(g_rs_before ? "%lld file%s to restore, %lld never backed up as they were then" : "%lld file%s to restore, %lld with no copy anywhere",
+                   (long long)total, PL(total), (long long)(none - counts.files_retired - counts.files_no_good_copy));
             if (counts.files_no_good_copy)
                 printf(", %lld with no good copy left (each copy was found damaged or missing)",
                        (long long)counts.files_no_good_copy);
@@ -14734,7 +14696,13 @@ static int run(int argc, char **argv)
                 printf("%lld of them %s back only as an older version (%s newest contents were never backed up or read by\n"
                        "a scan, have no good copy left, or are only on drives marked lost or broken%s)\n", (long long)counts.files_older, counts.files_older == 1 ? "comes" : "come",
                        counts.files_older == 1 ? "its" : "their", bd_drives_wiped(cat) ? ", or found wiped" : "");
-            if (g_rs_before) say_not_sure(cat, source_id, rel, counts.files_not_sure, 1);
+            if (g_rs_before && none) {
+                int named = 0;
+                puts("these cannot come back as they were then:");
+                bd_list_restore_no_copy(cat, source_id, rel, &ro, no_copy_cb, &named);
+                if (named > NO_COPY_SHOWN) printf("  and %d more (--json lists them all)\n", named - NO_COPY_SHOWN);
+            }
+            if (g_rs_before && say_then(cat, source_id, 1)) problems = 1;
             retired_names rn;
             char rw[1400];
             if (counts.files_retired && retired_find(cat, source_id, rel, 0, &rn)) {
@@ -14770,7 +14738,8 @@ static int run(int argc, char **argv)
             }
             say_lacks(cat, -1);
         }
-        if (counts.files_not_sure) problems = 1; /* critique 0.26.0, 2 */
+        /* The restore would end with 2 for them, as it does. */
+        if (g_rs_before && (none || counts.files_older)) problems = 1;
         save = SAVE_CHANGES;
     } else if (strcmp(cmd, "need") == 0) {
         /* BRODALF_PASSPHRASE or --recovery-key unlocks first, as for

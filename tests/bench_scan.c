@@ -9,7 +9,8 @@
  * many first (folders in FOLDER), and the scans timed again after it. Scans:
  * no more than so many of each round (to look at one alone). Each
  * line says what a scan took, and what it found. Not a test: nothing is
- * checked but that. */
+ * checked but that. BENCH_WORKERS=n: hash on n threads; BENCH_COLD=1: the
+ * files are not in the system's memory at the first scan. */
 #include "brodalf.h"
 #include "internal.h"
 #include "prof.h"
@@ -29,8 +30,20 @@ static double peak_mb(void)
     m.cb = sizeof(m);
     return GetProcessMemoryInfo(GetCurrentProcess(), &m, sizeof(m)) ? (double)m.PeakWorkingSetSize / 1048576.0 : 0;
 }
+static int64_t cpu_ms(void)
+{
+    FILETIME a, b, k, u;
+    if (!GetProcessTimes(GetCurrentProcess(), &a, &b, &k, &u)) return 0;
+    return (int64_t)((((uint64_t)k.dwHighDateTime << 32 | k.dwLowDateTime) + ((uint64_t)u.dwHighDateTime << 32 | u.dwLowDateTime)) / 10000);
+}
 #else
 #include <sys/resource.h>
+static int64_t cpu_ms(void)
+{
+    struct rusage u;
+    if (getrusage(RUSAGE_SELF, &u) != 0) return 0;
+    return (int64_t)(u.ru_utime.tv_sec + u.ru_stime.tv_sec) * 1000 + (u.ru_utime.tv_usec + u.ru_stime.tv_usec) / 1000;
+}
 static double peak_mb(void)
 {
     struct rusage u;
@@ -78,10 +91,11 @@ static void timed(bd_catalog *cat, const char *what)
 {
     bd_scan_stats s;
     if (done++ >= most) return;
-    int64_t t = bd_now_ms();
+    int64_t t = bd_now_ms(), c = cpu_ms();
     if (bd_scan(cat, &s, quiet, NULL) != BD_OK) die("scan", cat);
     t = bd_now_ms() - t;
-    printf("%-34s %7lld ms  seen %lld, new %lld, changed %lld, moved %lld, deleted %lld, errors %lld; peak %.0f MB\n", what, (long long)t,
+    c = cpu_ms() - c;
+    printf("%-34s %7lld ms, processor %6lld ms;  seen %lld, new %lld, changed %lld, moved %lld, deleted %lld, errors %lld; peak %.0f MB\n", what, (long long)t, (long long)c,
            (long long)s.files_seen, (long long)s.files_new, (long long)s.files_changed, (long long)s.files_moved,
            (long long)s.files_deleted, (long long)s.errors, peak_mb());
     fflush(stdout);
@@ -160,6 +174,13 @@ int main(int argc, char **argv)
     int64_t src;
     snprintf(p, sizeof(p), "%s/Root", base);
     if (bd_source_add(cat, p, &src) != BD_OK) die("add", cat);
+    if (getenv("BENCH_WORKERS")) bd_test_scan_workers = atoi(getenv("BENCH_WORKERS"));
+    if (getenv("BENCH_COLD"))
+        for (long i = 0; i < count; i++) {
+            char one[1200];
+            path_of(one, sizeof(one), i, 0);
+            bd_drop_cached(one);
+        }
     prof_phase("made ready");
     timed(cat, "first scan");
     rounds(cat, "");

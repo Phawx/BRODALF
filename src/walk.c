@@ -1288,6 +1288,7 @@ int bd_walk_folders(const char *root, const bd_walk_opts *o, bd_walk_folder_cb c
     if (threads <= 0) threads = bd_walk_threads_for(w->o.media ? w->o.media : bd_walk_media_of(root));
     if (threads > THREADS_MAX) threads = THREADS_MAX;
     w->max_started = threads - 1;
+    if (w->o.at_once) w->folders_read = ALONE_FOLDERS - 1;
     w->uhead = w->head;
 
     bd_mutex_lock(w->m);

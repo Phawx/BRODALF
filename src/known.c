@@ -146,11 +146,18 @@ static int put_in_order(bd_known *k)
     return 0;
 }
 
-static int take_row(bd_known *k, sqlite3_stmt *q)
+/* The columns of a row, as LOAD hands them over. */
+enum { C_ID, C_PARENT, C_REL, C_DIR, C_SIZE, C_MTIME, C_VERSION, C_DELETED, C_LEFT_OUT, C_ACK, C_UNREAD, C_CLOUD, C_CTIME, C_TRAITS, C_BTIME,
+       C_ATTRS, COLUMNS };
+static const char LOAD[] = "SELECT bd_known(id, parent_id, rel_path, is_dir, size, mtime_ns, current_version_id, deleted, left_out,"
+                           " deleted_ack, unread, cloud, ctime_ns, efs<>0 OR data_bytes IS NOT NULL, btime_ns, attrs)"
+                           " FROM nodes INDEXED BY nodes_parent WHERE source_id=?1";
+
+static int take_row(bd_known *k, sqlite3_value **c)
 {
     if (k->n >= UINT32_MAX - 1 || grow((void **)&k->v, &k->cap, k->n + 1, sizeof(*k->v), 256) != 0) return -2;
-    const char *rel = (const char *)sqlite3_column_text(q, 2);
-    size_t len = (size_t)sqlite3_column_bytes(q, 2);
+    const char *rel = (const char *)sqlite3_value_text(c[C_REL]);
+    size_t len = (size_t)sqlite3_value_bytes(c[C_REL]);
     if (!rel) return -2;
     size_t dir = len;
     while (dir && rel[dir - 1] != '/') dir--;
@@ -166,21 +173,21 @@ static int take_row(bd_known *k, sqlite3_stmt *q)
     bd_known_item *v = &k->v[k->n];
     size_t name_at = keep(k, name, len - (size_t)(name - rel));
     if (name_at == (size_t)-1) return -2;
-    v->id = sqlite3_column_int64(q, 0);
-    v->parent_id = sqlite3_column_int64(q, 1);
-    v->version_id = sqlite3_column_int64(q, 6);
-    v->size = sqlite3_column_int64(q, 4);
-    v->mtime_ns = sqlite3_column_int64(q, 5);
-    v->btime_ns = sqlite3_column_int64(q, 14);
-    v->ctime_ns = sqlite3_column_int64(q, 12);
+    int cloud = sqlite3_value_int(c[C_CLOUD]);
+    v->id = sqlite3_value_int64(c[C_ID]);
+    v->parent_id = sqlite3_value_int64(c[C_PARENT]);
+    v->version_id = sqlite3_value_int64(c[C_VERSION]);
+    v->size = sqlite3_value_int64(c[C_SIZE]);
+    v->mtime_ns = sqlite3_value_int64(c[C_MTIME]);
+    v->btime_ns = sqlite3_value_int64(c[C_BTIME]);
+    v->ctime_ns = sqlite3_value_int64(c[C_CTIME]);
     v->name_at = (uint32_t)name_at;
     v->folder = (uint32_t)k->last;
-    v->attrs = (uint32_t)sqlite3_column_int64(q, 15);
-    int cloud = sqlite3_column_int(q, 11);
-    v->flags = (sqlite3_column_int(q, 3) ? BD_KNOWN_DIR : 0) | (sqlite3_column_int(q, 7) ? BD_KNOWN_DELETED : 0) |
-               (sqlite3_column_int(q, 8) ? BD_KNOWN_LEFT_OUT : 0) | (sqlite3_column_int(q, 9) ? BD_KNOWN_ACK : 0) |
-               (sqlite3_column_int(q, 10) ? BD_KNOWN_UNREAD : 0) | (cloud == 1 ? BD_KNOWN_CLOUD : cloud ? BD_KNOWN_CLOUD_CHANGED : 0) |
-               (sqlite3_column_type(q, 12) != SQLITE_NULL ? BD_KNOWN_CTIME : 0) | (sqlite3_column_int(q, 13) ? BD_KNOWN_TRAITS : 0);
+    v->attrs = (uint32_t)sqlite3_value_int64(c[C_ATTRS]);
+    v->flags = (sqlite3_value_int(c[C_DIR]) ? BD_KNOWN_DIR : 0) | (sqlite3_value_int(c[C_DELETED]) ? BD_KNOWN_DELETED : 0) |
+               (sqlite3_value_int(c[C_LEFT_OUT]) ? BD_KNOWN_LEFT_OUT : 0) | (sqlite3_value_int(c[C_ACK]) ? BD_KNOWN_ACK : 0) |
+               (sqlite3_value_int(c[C_UNREAD]) ? BD_KNOWN_UNREAD : 0) | (cloud == 1 ? BD_KNOWN_CLOUD : cloud ? BD_KNOWN_CLOUD_CHANGED : 0) |
+               (sqlite3_value_type(c[C_CTIME]) != SQLITE_NULL ? BD_KNOWN_CTIME : 0) | (sqlite3_value_int(c[C_TRAITS]) ? BD_KNOWN_TRAITS : 0);
     if (!(v->flags & (BD_KNOWN_DIR | BD_KNOWN_DELETED))) k->live_files++;
     if (v->flags & BD_KNOWN_DIR) {
         int64_t f = folder_at(k, rel, len);
@@ -191,22 +198,35 @@ static int take_row(bd_known *k, sqlite3_stmt *q)
     return 0;
 }
 
+/* bd_known(...), over all rows at once: a row handed to a function of
+ * SQLite's costs half of one that comes out of sqlite3_step and is asked for
+ * column by column. */
+static void take_step(sqlite3_context *ctx, int argc, sqlite3_value **argv)
+{
+    (void)argc;
+    if (take_row(sqlite3_user_data(ctx), argv) != 0) sqlite3_result_error_nomem(ctx);
+}
+
+static void take_end(sqlite3_context *ctx)
+{
+    sqlite3_result_int(ctx, 1);
+}
+
 int bd_known_load(bd_catalog *cat, int64_t source_id, bd_known *k)
 {
     memset(k, 0, sizeof(*k));
     if (folder_at(k, "", 0) < 0) return -2;
-    sqlite3_stmt *q;
-    if (sqlite3_prepare_v2(cat->db, "SELECT id, parent_id, rel_path, is_dir, size, mtime_ns, current_version_id, deleted, left_out,"
-                                    " deleted_ack, unread, cloud, ctime_ns, efs<>0 OR data_bytes IS NOT NULL, btime_ns, attrs"
-                                    " FROM nodes INDEXED BY nodes_parent WHERE source_id=?1",
-                           -1, &q, NULL) != SQLITE_OK)
-        return -1;
-    sqlite3_bind_int64(q, 1, source_id);
-    int rc = 0, st;
-    while (!rc && (st = sqlite3_step(q)) == SQLITE_ROW) rc = take_row(k, q);
-    if (!rc && st != SQLITE_DONE) rc = -1;
+    if (sqlite3_create_function_v2(cat->db, "bd_known", COLUMNS, SQLITE_UTF8, k, NULL, take_step, take_end, NULL) != SQLITE_OK) return -1;
+    sqlite3_stmt *q = NULL;
+    int rc = sqlite3_prepare_v2(cat->db, LOAD, -1, &q, NULL);
+    if (rc == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, source_id);
+        rc = sqlite3_step(q);
+    }
     sqlite3_finalize(q);
-    return rc ? rc : put_in_order(k);
+    sqlite3_create_function_v2(cat->db, "bd_known", COLUMNS, SQLITE_UTF8, NULL, NULL, NULL, NULL, NULL);
+    if (rc != SQLITE_ROW) return rc == SQLITE_NOMEM ? -2 : -1;
+    return put_in_order(k);
 }
 
 void bd_known_free(bd_known *k)

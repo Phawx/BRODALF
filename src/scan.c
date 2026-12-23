@@ -2608,7 +2608,7 @@ static void read_jobs(hash_pool *p, int64_t first, int n, unsigned char *buf)
     int64_t ticked = 0;
     for (int i = 0; i < n; i++) {
         hash_job *j = &p->slot[(first + i) % HASH_SLOTS];
-        if (!buf || n == 1 || j->size > HASH_SMALL || used + HASH_SMALL > HASH_BUF || bd_cancel_pending()) {
+        if (!buf || j->size > HASH_SMALL || used + HASH_SMALL > HASH_BUF || bd_cancel_pending()) {
             read_job(j);
             continue;
         }
@@ -3967,7 +3967,39 @@ typedef struct {
     scan_ctx *c;
     path_buf rel, key; /* key: as patterns are matched against it (skip_key) */
     int nomem;
+    bd_thread *loader; /* reads what the catalog has, while folders are read */
+    int load_rc;       /* as bd_known_load */
 } walk_state;
+
+static void load_known(void *arg)
+{
+    walk_state *w = arg;
+    w->load_rc = bd_known_load(w->c->cat, w->c->source_id, &w->c->known);
+}
+
+/* What the catalog has is there now. 0, or -1. */
+static int known_ready(walk_state *w)
+{
+    if (w->loader) bd_thread_join(w->loader);
+    w->loader = NULL;
+    w->c->changes_then = sqlite3_total_changes64(w->c->cat->db);
+    if (w->load_rc == -1) w->c->db_error = 1;
+    if (w->load_rc == -2) w->nomem = 1;
+    return w->load_rc;
+}
+
+/* From so many files on, the catalog is read on a thread of its own. */
+#define LOAD_ASIDE 2000
+static int64_t files_known(scan_ctx *c)
+{
+    sqlite3_stmt *q;
+    int64_t n = 0;
+    if (sqlite3_prepare_v2(c->cat->db, "SELECT COALESCE(SUM(files),0) FROM kinds WHERE source_id=?", -1, &q, NULL) != SQLITE_OK) return 0;
+    sqlite3_bind_int64(q, 1, c->source_id);
+    if (sqlite3_step(q) == SQLITE_ROW) n = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    return n;
+}
 
 /* One folder with what is in it, in the order of the names: held against
  * what the catalog has there, which is in the same order. */
@@ -3976,6 +4008,7 @@ static int scan_folder(void *ctx, bd_walk_folder *f)
     walk_state *w = ctx;
     scan_ctx *c = w->c;
     bd_known *k = &c->known;
+    if (w->loader && known_ready(w) != 0) return 1;
     int folding = c->skip->n || c->own_skip->n;
     char *fold = NULL;
     size_t rl = strlen(f->rel);
@@ -4023,8 +4056,13 @@ static int scan_folder(void *ctx, bd_walk_folder *f)
  * scan is stopped or the database fails (c says which). */
 static int walk_root(scan_ctx *c)
 {
-    walk_state w = {c, {NULL, 0, 0}, {NULL, 0, 0}, 0};
+    walk_state w = {c, {NULL, 0, 0}, {NULL, 0, 0}, 0, NULL, 0};
     int ended = 0;
+    if (files_known(c) >= LOAD_ASIDE) w.loader = bd_thread_start(load_known, &w);
+    if (!w.loader) {
+        load_known(&w);
+        if (known_ready(&w) != 0) return w.nomem ? -1 : 0;
+    }
     bd_walk_opts o;
     memset(&o, 0, sizeof(o));
     o.media = bd_walk_media_of(c->root);
@@ -4032,10 +4070,12 @@ static int walk_root(scan_ctx *c)
     o.enter_ctx = c;
     o.stop = &c->cat->cancel;
     o.ended = &ended;
+    o.at_once = w.loader != NULL;
     /* More readers where many files are read at once, once the scan has to
      * wait for them; a hard disk has one head. */
-    c->pool->most = o.media == BD_WALK_ON_SSD ? HASH_MAX_WORKERS : 0;
+    c->pool->most = o.media == BD_WALK_ON_SSD && !bd_test_scan_workers ? HASH_MAX_WORKERS : 0;
     int rc = bd_walk_folders(c->root, &o, scan_folder, &w);
+    if (w.loader) known_ready(&w); /* stopped before the first folder */
     if (!ended && !rc && !w.nomem && !c->db_error) c->cancelled = 1;
     free(w.rel.s);
     free(w.key.s);
@@ -5456,13 +5496,6 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
         }
     }
     find_own_files(&c);
-    int known_rc = only ? 0 : bd_known_load(cat, source_id, &c.known);
-    if (known_rc != 0) {
-        s = known_rc == -1 ? bd_fail_db(cat, "read what the catalog has") : bd_fail(cat, BD_ERR_NOMEM, "out of memory while scanning %s", root);
-        bd_exec(cat, "ROLLBACK");
-        goto done;
-    }
-    c.changes_then = sqlite3_total_changes64(cat->db);
     int walk_rc = only ? walk_in_use(&c, only) : walk_root(&c);
     /* The files still with the workers: those read to the end are kept,
      * also when the scan is being stopped. */
@@ -6195,6 +6228,7 @@ static int file_went(const mv_pairs *l, int64_t src, const char *rel, int64_t *t
 static void pairs_left_out(bd_catalog *cat, mv_pairs *out)
 {
     sqlite3_stmt *q;
+    if (!any_row(cat, "SELECT 1 FROM temp.mv_new LIMIT 1")) return;
     if (sqlite3_prepare_v2(cat->db,
                            "WITH o AS MATERIALIZED (SELECT MIN(d.id) AS id, d.source_id AS src, v.hash AS hash, v.size AS size"
                            "  FROM nodes d CROSS JOIN versions v ON v.id=d.current_version_id WHERE d.deleted=1 AND d.left_out=1"
@@ -6718,11 +6752,12 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
                      " LEFT JOIN damaged_files d ON d.node_id=n.id AND d.version_id=n.current_version_id"
                      " WHERE n.is_dir=0 AND n.deleted=1;") != 0)
         return bd_fail_db(cat, "find moved files");
-    /* (kinds.situation 2: BD_KIND_LEFT_OUT.) The new files are looked at only where there is something to hold them
-     * against: a file gone or left out they may be, or, for
-     * count_same_contents, a copy. On a first scan that is nothing. */
+    /* The new files are looked at only where there is something to hold them
+     * against: a file gone now, or before (kinds.situation 1, deleted, is
+     * one left out too), or, for count_same_contents, a copy. On a first
+     * scan that is nothing. */
     if (any_row(cat, "SELECT 1 FROM temp.scan_new WHERE EXISTS(SELECT 1 FROM temp.mv_gone) OR EXISTS(SELECT 1 FROM copies)"
-                     " OR EXISTS(SELECT 1 FROM kinds WHERE situation&2) LIMIT 1") &&
+                     " OR EXISTS(SELECT 1 FROM kinds WHERE situation&1) LIMIT 1") &&
         bd_exec(cat, /* A file new to the catalog has one version, never copied. One
                       * a stopped scan found (resumed scans count it new) may have
                       * been backed up or changed since: its versions and copies
@@ -6739,7 +6774,8 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
     /* A root pointed one folder up or down: each of its files is at the
      * path that says, also one of several with the same contents, or an
      * empty one (critique 0.26.0, 38). */
-    if (bd_exec(cat, "INSERT OR IGNORE INTO temp.mv_pair(from_id, to_id) SELECT g.node_id, w.node_id"
+    if (any_row(cat, "SELECT 1 FROM temp.root_shifts LIMIT 1") &&
+        bd_exec(cat, "INSERT OR IGNORE INTO temp.mv_pair(from_id, to_id) SELECT g.node_id, w.node_id"
                      " FROM temp.root_shifts h CROSS JOIN temp.mv_gone g JOIN nodes o ON o.id=g.node_id AND o.source_id=h.source_id"
                      " JOIN nodes n ON n.source_id=h.source_id AND n.rel_path=CASE WHEN h.up>0 THEN h.pfx||'/'||o.rel_path"
                      "  ELSE substr(o.rel_path, length(h.pfx)+2) END"

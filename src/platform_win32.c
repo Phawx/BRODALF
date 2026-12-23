@@ -1184,13 +1184,19 @@ int bd_set_times(FILE *f, int64_t mtime_ns, int64_t btime_ns)
  * the one process-wide setting. */
 static volatile LONG power_depth = 0;
 static volatile LONG job_low = 0; /* the running job steps aside: so do its helper threads */
+int bd_test_low_mode = 0;
+static void go_low(void)
+{
+    if (bd_test_low_mode == 0) SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
+    else SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_LOWEST);
+}
 
 void bd_job_power_begin(int low)
 {
     InterlockedExchange(&job_low, low ? 1 : 0);
     if (InterlockedIncrement(&power_depth) == 1)
         SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
-    if (low) SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
+    if (low) go_low();
     else SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_NORMAL);
 }
 
@@ -1210,7 +1216,7 @@ void bd_job_power_end(void)
 
 void bd_thread_low_priority(void)
 {
-    SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
+    go_low();
 }
 
 /* NtFlushBuffersFileEx (Windows 8 and later) can write a file's data and
@@ -2057,7 +2063,7 @@ static DWORD WINAPI settle_open_worker(LPVOID arg)
 
 static DWORD WINAPI settle_open_thread(LPVOID arg)
 {
-    if (job_low) SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
+    if (job_low) go_low();
     return settle_open_worker(arg);
 }
 
@@ -2422,7 +2428,7 @@ static DWORD WINAPI light_worker(LPVOID arg)
 
 static DWORD WINAPI light_thread(LPVOID arg)
 {
-    if (((light_run *)arg)->low) SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
+    if (((light_run *)arg)->low) go_low();
     return light_worker(arg);
 }
 
@@ -3780,7 +3786,13 @@ int bd_file_set_compressed(FILE *f, int on)
 {
     if (fflush(f) != 0) return -1;
     HANDLE h = (HANDLE)_get_osfhandle(_fileno(f));
-    return h == INVALID_HANDLE_VALUE ? -1 : set_compressed(h, on);
+    if (h == INVALID_HANDLE_VALUE) return -1;
+    /* It takes the right to read, which a file made to write does not have. */
+    HANDLE both = ReOpenFile(h, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, 0);
+    if (both == INVALID_HANDLE_VALUE) return -1;
+    int rc = set_compressed(both, on);
+    CloseHandle(both);
+    return rc;
 }
 
 int64_t bd_fs_size_on_disk(const char *path)

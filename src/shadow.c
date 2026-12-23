@@ -833,7 +833,7 @@ static int shadow_copy(const char *const *paths, int n, const char *dest_dir, co
             if (r.nvol == MAX_VOLUMES) continue;
             r.volumes[r.nvol] = _wcsdup(vol);
             if (!r.volumes[r.nvol]) continue;
-            r.nvol++;
+            r.none[r.nvol++] = !bd_shadow_possible(paths[i]);
         }
         r.wvol[i] = r.volumes[k];
     }

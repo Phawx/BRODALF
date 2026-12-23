@@ -756,6 +756,10 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r2_h1_past
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r2_h1_past.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r2-h1-past)
+            # What is alike, however many: no time that grows with its square.
+            add_test(NAME r3_m5_many
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r3_m5_many.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r3-m5-many)
             add_test(NAME r2_k2_catchup
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r2_k2_catchup.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r2-k2-catchup)

@@ -187,6 +187,8 @@ static void drop(const char *root)
     free(l.v);
 }
 
+static int knob(const char *name);
+
 static int run(char **a)
 {
     const char *src = a[0], *drive = a[1], *dest = a[2];
@@ -200,6 +202,7 @@ static int run(char **a)
     bd_catalog *cat;
     bd_remove(db);
     ok(bd_catalog_create(db, &cat), "create", NULL);
+    if (getenv("BENCH_LOW")) bd_option_set(cat, "low_priority", knob("BENCH_LOW"));
     int64_t root, d;
     ok(bd_source_add(cat, src, &root), "root", cat);
     bd_scan_stats ss;
@@ -373,9 +376,24 @@ static int settle(char **a)
     return 0;
 }
 
+static int knob(const char *name)
+{
+    const char *v = getenv(name);
+    return v ? atoi(v) : 0;
+}
+
 int main(int argc, char **argv)
 {
     prof_start();
+#ifdef _WIN32
+    {
+        extern int bd_test_low_mode;
+        bd_test_low_mode = knob("BENCH_LOWMODE");
+    }
+#endif
+    bd_test_writers = knob("BENCH_WRITERS");
+    bd_test_readers = knob("BENCH_READERS");
+    bd_test_group_files = knob("BENCH_GROUP");
     if (argc == 8 && !strcmp(argv[1], "run")) return run(argv + 2);
     if (argc == 5 && !strcmp(argv[1], "loop")) return loop(argv + 2);
     if (argc == 7 && !strcmp(argv[1], "settle")) return settle(argv + 2);

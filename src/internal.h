@@ -1348,6 +1348,7 @@ char *bd_nfd(const char *s);
 /* Tests only: fold case as on Windows. */
 extern int bd_test_fold_case;
 /* Tests only: files in a backup's group (0: as in backup.c). */
+extern int bd_test_writers, bd_test_readers; /* threads that write and read small files, 0 the usual */
 extern int bd_test_group_files;
 /* Tests only: a backup, a check and a restore read and write one file at a time (as
  * with BRODALF_TEST_ONE_BY_ONE set). */

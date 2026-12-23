@@ -35,6 +35,7 @@
  * the next backup takes in what of it reached the drive. */
 #define GROUP_FILES 4096
 int bd_test_group_files = 0;
+int bd_test_writers = 0, bd_test_readers = 0;
 int bd_test_one_by_one = 0;
 static int group_files(void)
 {
@@ -2923,6 +2924,7 @@ static int reads_ahead(const small_files *sf, const backup_item *it)
  * the order they lie on a disk that turns, many on one that does not. */
 static int readers_for(const char *root)
 {
+    if (bd_test_readers > 0) return bd_test_readers;
     switch (bd_walk_media_of(root)) {
     case BD_WALK_ON_HDD: return 2;
     case BD_WALK_ON_FAT: return 4;
@@ -3171,12 +3173,20 @@ static int write_later(backup_dest *d, pending_copy *p)
  * waited for. */
 #define WRITES_BEHIND 64
 
-/* How many files are written to a drive at a time: a file system makes new
- * files one after the other whoever asks, so more than two help only with
- * the sealing of encrypted ones. */
+/* How many files are written to a drive at a time. On Linux a file system
+ * makes new files one after the other whoever asks, so more than two help
+ * only with the sealing of encrypted ones; NTFS makes them side by side,
+ * and each takes a while in the filters that Windows puts before it. */
 static int small_writers(int sealed)
 {
-    return sealed ? bd_pool_size_for_files() : 2;
+    if (bd_test_writers > 0) return bd_test_writers;
+#ifdef _WIN32
+    enum { WRITERS = 8 };
+#else
+    enum { WRITERS = 2 };
+#endif
+    int n = sealed ? bd_pool_size_for_files() : WRITERS;
+    return n < WRITERS ? WRITERS : n;
 }
 
 static void say_no_room(const backup_dest *d, int n, bd_log_fn log, void *log_ctx)

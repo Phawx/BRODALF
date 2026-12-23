@@ -571,7 +571,8 @@ static void volumes_free(walker *w)
 
 static int64_t unix_ns(LARGE_INTEGER t)
 {
-    return (t.QuadPart - EPOCH_DIFF) * 100;
+    int64_t n = t.QuadPart - EPOCH_DIFF; /* as bd_time_ns: the first or last time there is for one before or after */
+    return n <= BD_TIME_FIRST / 100 ? BD_TIME_FIRST : n >= BD_TIME_LAST / 100 ? BD_TIME_LAST : n * 100;
 }
 
 /* UTF-16 as UTF-8 at out, which has room for 3 bytes a unit. A surrogate

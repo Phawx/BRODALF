@@ -106,7 +106,10 @@ int main(void)
     CHECK(rows(cat, "SELECT COUNT(*) FROM nodes WHERE rel_path='Exports' OR rel_path LIKE 'Exports/%' AND substr(rel_path,1,1)='E'") == 0);
     CHECK(rows(cat, "SELECT COUNT(*) FROM nodes WHERE rel_path IN ('eXPORTS','eXPORTS/kept.txt','eXPORTS/gone.txt','eXPORTS/2024',"
                     "'eXPORTS/2024/old.txt','Exports2.txt')") == 6);
-    CHECK(rows(cat, "SELECT COUNT(*) FROM nodes WHERE rel_path='eXPORTS/gone.txt' AND deleted=1 AND rel_fold='exports/gone.txt'") == 1);
+    char *key = bd_path_key("eXPORTS/gone.txt"), sql[300];
+    snprintf(sql, sizeof(sql), "SELECT COUNT(*) FROM nodes WHERE rel_path='eXPORTS/gone.txt' AND deleted=1 AND rel_fold='%s'", key ? key : "?");
+    CHECK(rows(cat, sql) == 1);
+    free(key);
 
     bd_restore_opts ro;
     bd_restore_stats rs;

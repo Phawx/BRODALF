@@ -834,7 +834,12 @@ msgstr ""
 
 #, c-format
 msgid ""
-"%ls files the database does not know are in %ls instead: that can mean ransomware encrypted the files and renamed them. If you did not do this, restore this backup root from a drive into another folder. Its copies are as they were."
+"Backup root %ls: its restore is not finished, so its %ls files that are not back yet are left as they were. Nothing was marked deleted. Plug in the drive that holds them and continue the restore."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls files the database does not know are in %ls instead: that can mean ransomware encrypted the files and renamed them. If you did not do this, unplug your backup drives now, and plug one in only once this PC is clean. Then restore this backup root into another folder."
 msgstr ""
 
 #, c-format
@@ -1849,7 +1854,35 @@ msgid "The copy of the database cannot be read."
 msgstr ""
 
 #, c-format
+msgid ""
+"%ls is where a folder must go, and was never backed up, so it was left as it is."
+msgstr ""
+
+#, c-format
 msgid "%ls changed since it was scanned, so it was left as it is."
+msgstr ""
+
+#, c-format
+msgid "%ls was not brought up to date, because %ls is a link."
+msgstr ""
+
+#, c-format
+msgid "%ls cannot be read, so it was left as it is."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls is open in another program, so it was left as it is. Close it there and bring the files up to date again."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls was left as it is, because there is a %ls already. Move that one away and bring the files up to date again."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls is not there: its disk may have been unplugged. Nothing was changed."
 msgstr ""
 
 #, c-format
@@ -1858,6 +1891,36 @@ msgstr ""
 
 #, c-format
 msgid "%ls could not be given its name back. It is %ls now."
+msgstr ""
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because the disk did not confirm that the newer one lasts. Delete it once you no longer need it."
+msgstr ""
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because this was stopped. Delete it once you no longer need it."
+msgstr ""
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because it cannot be read or removed. Delete it once you no longer need it."
+msgstr ""
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because it changed since it was backed up. Delete it once you no longer need it."
+msgstr ""
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because no drive plugged in now has a copy of it that reads back right. Delete it once you no longer need it."
+msgstr ""
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because another program has it open. Delete it once you no longer need it."
 msgstr ""
 
 #, c-format
@@ -4870,6 +4933,34 @@ msgstr ""
 msgid "%ls%ls free of %ls when last seen\r\n"
 msgstr ""
 
+#, c-format
+msgid "Unplug %ls"
+msgstr ""
+
+msgid "Unplug the backup drives"
+msgstr ""
+
+msgid ""
+"I did not change them\n"
+"Unplug the backup drives now, then clean this PC."
+msgstr ""
+
+msgid ""
+"None of its copies is left, and other files are in their place, so nothing on it counts. Set it up again: the next backup copies its files to it."
+msgstr ""
+
+msgid ""
+"Other files or contents are where its copies were, so they do not count, and nothing is written to it. Set it up again and check it: the copies that are whole count again."
+msgstr ""
+
+msgid ""
+"Other files or contents are where its copies were, so they do not count, and nothing is written to it until every copy on it was checked. Those that are whole count again then, and the next backup writes the others again."
+msgstr ""
+
+msgid ""
+"Other files or contents are where its copies were, so they do not count, and nothing is written to it. Plug it in and check it: the copies that are whole count again, and the next backup writes the others again."
+msgstr ""
+
 msgid ""
 "None of its copies is left, and other files are in their place, so nothing on it counts. Unplug it now, and plug in none of your other backup drives until this PC is clean. Then plug it in and set it up again: the next backup copies its files to it."
 msgstr ""
@@ -6057,10 +6148,13 @@ msgstr[1] ""
 msgid "Its copies do not count, and nothing is written to it."
 msgstr ""
 
-msgid "Check every copy"
+msgid "This PC is clean..."
 msgstr ""
 
 msgid "Set it up again..."
+msgstr ""
+
+msgid "Check every copy"
 msgstr ""
 
 msgid "Many files changed since the last backup"
@@ -6068,33 +6162,37 @@ msgstr ""
 
 #, c-format
 msgid ""
-"%lld file changed or was deleted since its copies were made, and %ls holds few of your files yet. That can mean ransomware: look at it before you back up to it."
+"%lld file changed or was deleted since its copies were made, and %ls holds few of your files yet."
 msgid_plural ""
-"%lld files changed or were deleted since their copies were made, and %ls holds few of your files yet. That can mean ransomware: look at them before you back up to it."
+"%lld files changed or were deleted since their copies were made, and %ls holds few of your files yet."
 msgstr[0] ""
 msgstr[1] ""
 
 #, c-format
-msgid ""
-"%lld changed and %lld was deleted since the last backup to %ls. That can mean ransomware: look at them before you back up."
-msgid_plural ""
-"%lld changed and %lld were deleted since the last backup to %ls. That can mean ransomware: look at them before you back up."
+msgid "%lld changed and %lld was deleted since the last backup to %ls."
+msgid_plural "%lld changed and %lld were deleted since the last backup to %ls."
 msgstr[0] ""
 msgstr[1] ""
 
 #, c-format
-msgid ""
-"%lld file changed since the last backup to %ls. That can mean ransomware: look at it before you back up."
-msgid_plural ""
-"%lld files changed since the last backup to %ls. That can mean ransomware: look at them before you back up."
+msgid "%lld file changed since the last backup to %ls."
+msgid_plural "%lld files changed since the last backup to %ls."
 msgstr[0] ""
 msgstr[1] ""
+
+msgid ""
+"If it was not you, it can be ransomware: unplug your backup drives now, and plug one in only once this PC is clean. If it was, back up."
+msgstr ""
 
 #, c-format
 msgid "Review %lld file..."
 msgid_plural "Review %lld files..."
 msgstr[0] ""
 msgstr[1] ""
+
+#, c-format
+msgid " Plug in %ls: it has room for them."
+msgstr ""
 
 #, c-format
 msgid "Nothing fits on %ls"
@@ -6254,12 +6352,35 @@ msgstr[0] ""
 msgstr[1] ""
 
 #, c-format
+msgid "The restore of %ls is not finished"
+msgstr ""
+
+#, c-format
+msgid "%lld of its files is not back yet. Nothing is marked deleted."
+msgid_plural "%lld of its files are not back yet. Nothing is marked deleted."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Continue the restore"
+msgstr ""
+
+#, c-format
 msgid "%ls may have been hit by ransomware"
 msgstr ""
 
 #, c-format
 msgid ""
-"%lld of its files are gone from its folder, and %lld files BRODALF does not know are there instead: ransomware that encrypts files and renames them looks like that. Nothing was marked deleted or backed up, and its copies are as they were. If you did not do this, restore it into another folder."
+"If you did not do this, unplug your backup drives now, and plug one in only once this PC is clean. %lld of its files are gone from its folder, and %lld files BRODALF does not know are there instead. Nothing was marked deleted or backed up."
+msgstr ""
+
+#, c-format
+msgid ""
+"%lld of its files are gone from its folder, and %lld files BRODALF does not know are there instead. No drive has a copy of any of them. Nothing was marked deleted."
+msgstr ""
+
+#, c-format
+msgid ""
+"%lld of its files are gone from its folder, and %lld files BRODALF does not know are there instead. If you did not do this, restore it into a new folder. Nothing was marked deleted or backed up."
 msgstr ""
 
 msgid "Restore it..."
@@ -6954,6 +7075,9 @@ msgid ""
 "Backing up anyway also accepts the deletions: they no longer count toward this warning. The copies of the deleted files stay on your drives."
 msgstr ""
 
+msgid "I changed these files myself"
+msgstr ""
+
 msgid "Nothing was backed up: nothing fits on the drives"
 msgstr ""
 
@@ -7086,9 +7210,6 @@ msgid "Show what went wrong"
 msgstr ""
 
 msgid "Stop listing the older ones"
-msgstr ""
-
-msgid "Continue the restore"
 msgstr ""
 
 msgid "BRODALF files.csv"
@@ -7607,15 +7728,15 @@ msgid ""
 msgstr ""
 
 msgid ""
-"That many can mean ransomware encrypted your files.\n"
+"That many can mean ransomware encrypted your files. If you did not change them, unplug your backup drives now, and plug one in only once this PC is clean; then restore them.\n"
 "\n"
-"This drive holds few or none of your files yet, so backing up now would put the changed files on it and count them toward your copies. If you did not change these files, look at them first, and restore from your other drives instead."
+"This drive holds few or none of your files yet, so backing up now would put the changed files on it and count them toward your copies."
 msgstr ""
 
 msgid ""
-"That many can mean ransomware encrypted your files.\n"
+"That many can mean ransomware encrypted your files. If you did not change them, unplug your backup drives now, and plug one in only once this PC is clean; then restore them.\n"
 "\n"
-"Backing up overwrites nothing: the copies already on the drive stay as they are and the changed files go alongside them. If you did not change these files, look at them first, and restore from this drive instead."
+"Backing up overwrites nothing: the copies already on the drive stay as they are and the changed files go alongside them."
 msgstr ""
 
 msgid "Show the changed files"
@@ -8139,11 +8260,18 @@ msgid ""
 "The drive ID file on %ls is damaged, so BRODALF cannot tell which drive it is and does not use it. To use the disk again, choose Set up a drive... under Local backups and pick it."
 msgstr ""
 
+msgid ""
+"Other files or contents are where its copies were, so they do not count, and nothing is written to it."
+msgstr ""
+
 #, c-format
 msgid ""
-"Unplug %ls now: it looks hit by ransomware.\n"
+"Check every copy on %ls now?\n"
 "\n"
 "%ls"
+msgstr ""
+
+msgid "Unplug the backup drives now"
 msgstr ""
 
 #, c-format
@@ -8553,7 +8681,12 @@ msgstr ""
 
 #, c-format
 msgid ""
-"%lld of the %lld files BRODALF knows in %ls are gone, and %lld files it does not know are there instead. Ransomware that encrypts files and renames them looks like that. If you did not do this, do not trust the files there: restore this backup root into another folder. Its copies on your drives are as they were, and nothing is marked deleted."
+"%lld of the %lld files BRODALF knows in %ls are gone, and %lld files it does not know are there instead. Ransomware that encrypts files and renames them looks like that. If you did not do this, unplug your backup drives now, and plug one in only once this PC is clean. Then restore this backup root into a new folder. Nothing is marked deleted."
+msgstr ""
+
+#, c-format
+msgid ""
+"%lld of the %lld files BRODALF knows in %ls are gone, and %lld files it does not know are there instead. If you did not do this, do not trust the files there: restore this backup root into a new folder. Nothing is marked deleted."
 msgstr ""
 
 #, c-format
@@ -8616,7 +8749,12 @@ msgstr[1] ""
 
 msgid ""
 "Restore it from my backup drives...\n"
-"BRODALF says which drives to plug in, then puts the files in a folder you choose."
+"Into a new folder. BRODALF says which drives to plug in."
+msgstr ""
+
+msgid ""
+"Restore it from my backup drives...\n"
+"Back where it was, or into a folder of its own. BRODALF says which drives to plug in."
 msgstr ""
 
 #, c-format
@@ -8750,6 +8888,11 @@ msgid ""
 msgstr ""
 
 #, c-format
+msgid ""
+"%lld files of %ls are gone, and %lld files BRODALF does not know are in their place: ransomware that encrypts files and renames them looks like that."
+msgstr ""
+
+#, c-format
 msgid "Which folder is \"%ls\"?"
 msgstr ""
 
@@ -8773,6 +8916,11 @@ msgstr ""
 msgid ""
 "Not now\n"
 "BRODALF asks again when the database is next opened."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls is part of another backup root, so \"%ls\" is not backed up from there."
 msgstr ""
 
 #, c-format
@@ -9443,6 +9591,43 @@ msgid ""
 "Without the files that are gone."
 msgstr ""
 
+#, c-format
+msgid "%.*ls (restored %ls)"
+msgstr ""
+
+#, c-format
+msgid "Where should \"%ls\" go?"
+msgstr ""
+
+#, c-format
+msgid ""
+"Into a new folder beside the old one\n"
+"%ls. The files in the old folder stay as they are."
+msgstr ""
+
+#, c-format
+msgid ""
+"Back where it was, under your user name on this PC\n"
+"%ls. Nothing there is overwritten."
+msgstr ""
+
+#, c-format
+msgid ""
+"Back where it was\n"
+"%ls. Nothing there is overwritten."
+msgstr ""
+
+#, c-format
+msgid ""
+"Into another folder...\n"
+"BRODALF makes the folder \"%ls\" in the folder you choose."
+msgstr ""
+
+#, c-format
+msgid ""
+"Choose the folder for \"%ls\". BRODALF makes the folder \"%ls\" in it; nothing there is overwritten."
+msgstr ""
+
 msgid ""
 "Pick what to restore on the Files tab first: a backup root, a folder inside it, or a file. Then choose Restore again."
 msgstr ""
@@ -9505,6 +9690,9 @@ msgstr[1] ""
 
 msgid ""
 "No drive is needed as things are: each file already has a file where it would go, as below. Keep both would copy them from the drives the Restore tab lists."
+msgstr ""
+
+msgid "That folder holds other files already: they stay as they are."
 msgstr ""
 
 #, c-format
@@ -9665,6 +9853,9 @@ msgstr ""
 msgid "Restore selected files..."
 msgstr ""
 
+msgid "Restore all..."
+msgstr ""
+
 msgid "Mark as seen"
 msgstr ""
 
@@ -9700,7 +9891,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid ""
-"Select files to restore them, mark them as seen (they stay restorable, in the database and on your drives), or forget them (BRODALF stops tracking them; nothing on the drives is deleted)."
+"Restore all of them, or select some (Ctrl+A for every one listed) to restore, mark as seen (they stay restorable) or forget (BRODALF stops tracking them; nothing on the drives is deleted)."
 msgstr ""
 
 msgid ""
@@ -10880,6 +11071,11 @@ msgid_plural ""
 "Plug in the drives that have the last versions of %lld of them: %ls."
 msgstr[0] ""
 msgstr[1] ""
+
+msgid ""
+"Bring them up to date\n"
+"BRODALF puts the last version of each back in its folder, from the drives plugged in. An older file is taken away only when a drive plugged in has a good copy of it; otherwise it stays beside, named .brodalf-older."
+msgstr ""
 
 msgid ""
 "They are right as they are\n"
@@ -12269,7 +12465,9 @@ msgid ""
 "Since their copies were made:\n"
 "\n"
 "%ls\n"
-"That many can mean ransomware encrypted your files. Backing up overwrites nothing: the copies already on the drives stay as they are and the changed files go alongside them. If you did not change these files, look at them first, and restore from a drive instead."
+"That many can mean ransomware encrypted your files. If you did not change them, unplug your backup drives now, and plug one in only once this PC is clean; then restore them.\n"
+"\n"
+"Backing up overwrites nothing: the copies already on the drives stay as they are and the changed files go alongside them."
 msgstr ""
 
 msgid ""
@@ -12632,12 +12830,94 @@ msgid ""
 msgstr ""
 
 #, c-format
-msgid ""
-"%lld of its files are gone, with %lld files BRODALF does not know in their place. Its copies on your drives are as they were. If you did not do this, restore it into another folder."
+msgid "%ls may have been hit by ransomware: unplug your backup drives now"
+msgstr ""
+
+#, c-format
+msgid "%ls may have been hit by ransomware: clean this PC first"
 msgstr ""
 
 #, c-format
 msgid "%ls looks hit by ransomware: unplug it now"
+msgstr ""
+
+#, c-format
+msgid "%ls looks hit by ransomware: unplug your backup drives now"
+msgstr ""
+
+#, c-format
+msgid "%ls looks hit by ransomware: clean this PC first"
+msgstr ""
+
+#, c-format
+msgid ""
+"%lld of its files are gone, with %lld files BRODALF does not know in their place."
+msgstr ""
+
+msgid "Other files or contents are where its copies were."
+msgstr ""
+
+msgid ""
+"If it was not you, what did it may still run on this PC, and it encrypts every drive it finds. Plug none in again until this PC is clean; then BRODALF checks the drives and restores your files."
+msgstr ""
+
+msgid ""
+"If it was not you, what did it may still run on this PC, and it encrypts every drive it finds: plug none in until this PC is clean. Then say so here, and BRODALF checks the drives and restores your files."
+msgstr ""
+
+#, c-format
+msgid "Files on %ls were replaced: set it up again"
+msgstr ""
+
+#, c-format
+msgid "Files on %ls were replaced: check every copy on it"
+msgstr ""
+
+#, c-format
+msgid "The files of %ls were replaced: say where they are now"
+msgstr ""
+
+#, c-format
+msgid "The files of %ls were replaced: restore it into a new folder"
+msgstr ""
+
+#, c-format
+msgid ""
+"%lld of its files are gone, with %lld files BRODALF does not know in their place. No drive has a copy of any of them, so they cannot be restored."
+msgstr ""
+
+#, c-format
+msgid ""
+"%lld of its files are gone, with %lld files BRODALF does not know in their place. Do not trust the files there. BRODALF says which drives the restore needs."
+msgstr ""
+
+msgid "Many files changed since the last backup: look at them first"
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls file changed or was deleted. If it was not you, it can be ransomware: unplug your backup drives now, and plug one in only once this PC is clean. The earlier version is on your drives."
+msgid_plural ""
+"%ls files changed or were deleted. If it was not you, it can be ransomware: unplug your backup drives now, and plug one in only once this PC is clean. The earlier versions are on your drives."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid ""
+"If it was not you, it can be ransomware: unplug your backup drives now, and plug one in only once this PC is clean. The earlier versions are on your drives."
+msgstr ""
+
+msgid "Review the changed files..."
+msgstr ""
+
+#, c-format
+msgid "The restore of %ls is not finished: continue it"
+msgstr ""
+
+msgid ""
+"The rest of its files is on another drive. BRODALF says which to plug in."
+msgstr ""
+
+msgid "Continue the restore..."
 msgstr ""
 
 #, c-format
@@ -12855,35 +13135,54 @@ msgstr ""
 
 #, c-format
 msgid ""
+"It is in %ls (%ls), which waits for its disk: no drive can take it until then. Plug in the disk that holds it, then scan."
+msgid_plural ""
 "They are in %ls (%ls), which waits for its disk: no drive can take them until then. Plug in the disk that holds it, then scan."
-msgstr ""
+msgstr[0] ""
+msgstr[1] ""
 
 #, c-format
 msgid ""
+"It is in %ls (%ls), which the last scan held back: most of its files were not in its folder. Restore them, or say where they are now."
+msgid_plural ""
 "They are in %ls (%ls), which the last scan held back: most of its files were not in its folder. Restore them, or say where they are now."
-msgstr ""
+msgstr[0] ""
+msgstr[1] ""
 
 #, c-format
-msgid "They are in %ls (%ls), which is there again: scan it first."
-msgstr ""
-
-#, c-format
-msgid ""
-"They are in %ls (%ls), which was pointed at a folder where its files are not as they were. Point it at the folder that holds them with Change where a backup root is, or change What to leave out for it, then scan."
-msgstr ""
+msgid "It is in %ls (%ls), which is there again: scan it first."
+msgid_plural "They are in %ls (%ls), which is there again: scan it first."
+msgstr[0] ""
+msgstr[1] ""
 
 #, c-format
 msgid ""
-"They are in %ls (%ls), which cannot be found, though the disk or share it is on is there: it, or a folder above it, was renamed or moved. Say where it is now with Change where a backup root is."
-msgstr ""
+"It is in %ls (%ls), which was pointed at a folder where its files are not as they were. Say where they are now, or change What to leave out for it, then scan."
+msgid_plural ""
+"They are in %ls (%ls), which was pointed at a folder where its files are not as they were. Say where they are now, or change What to leave out for it, then scan."
+msgstr[0] ""
+msgstr[1] ""
 
 #, c-format
 msgid ""
-"They are in %ls (%ls), which cannot be found: no drive can take them until then. Plug in the disk that holds it, then scan."
-msgstr ""
+"It is in %ls (%ls), which cannot be found, though the disk or share it is on is there: it, or a folder above it, was renamed or moved. Say where it is now."
+msgid_plural ""
+"They are in %ls (%ls), which cannot be found, though the disk or share it is on is there: it, or a folder above it, was renamed or moved. Say where it is now."
+msgstr[0] ""
+msgstr[1] ""
 
-msgid "No drive can take them as things are."
-msgstr ""
+#, c-format
+msgid ""
+"It is in %ls (%ls), which cannot be found: no drive can take it until then. Say where it is now, or plug in the disk that holds it."
+msgid_plural ""
+"They are in %ls (%ls), which cannot be found: no drive can take them until then. Say where it is now, or plug in the disk that holds it."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "No drive can take it as things are."
+msgid_plural "No drive can take them as things are."
+msgstr[0] ""
+msgstr[1] ""
 
 #, c-format
 msgid ""
@@ -12914,6 +13213,13 @@ msgid ""
 msgstr ""
 
 #, c-format
+msgid "Nothing more fits on %ls. Plug in %ls: it has room for them."
+msgstr ""
+
+msgid "Which drive to plug in..."
+msgstr ""
+
+#, c-format
 msgid ""
 "Nothing fits on %ls: BRODALF keeps more space free on each drive than your small database needs. With %ls kept free instead, files fit on it."
 msgstr ""
@@ -12923,25 +13229,12 @@ msgid ""
 "Nothing fits on %ls: past the space BRODALF keeps free on each drive for its database copies, the room left is too little for any of the files. Set up a bigger drive."
 msgstr ""
 
-#, c-format
-msgid ""
-"Nothing fits on %ls: past the space BRODALF keeps free on each drive for its database copies, the room left is too little for any of the files. Plug in another of your drives to back up."
-msgstr ""
-
 msgid "Set up a bigger drive..."
-msgstr ""
-
-msgid "Which drive to plug in..."
 msgstr ""
 
 #, c-format
 msgid ""
 "Nothing fits on %ls: BRODALF keeps space free on each drive for its database copies, and it has less free than that. Set up a bigger drive."
-msgstr ""
-
-#, c-format
-msgid ""
-"Nothing fits on %ls: BRODALF keeps space free on each drive for its database copies, and it has less free than that. Plug in another of your drives to back up."
 msgstr ""
 
 msgid ""
@@ -12973,8 +13266,11 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid ""
+"The drives plugged in already have it. Plug in another drive to give it its next copy."
+msgid_plural ""
 "The drives plugged in already have them. Plug in another drive to give them their next copy."
-msgstr ""
+msgstr[0] ""
+msgstr[1] ""
 
 #, c-format
 msgid ""
@@ -13006,17 +13302,6 @@ msgid " %ls of them has no copy at all."
 msgid_plural " %ls of them have no copy at all."
 msgstr[0] ""
 msgstr[1] ""
-
-#, c-format
-msgid ""
-"%ls file changed or was deleted since its last backup, as did many others; its earlier version is on your drives. Look at the change before you back up: if you did not make it, restore the earlier version."
-msgid_plural ""
-"%ls files changed or were deleted since their last backup; their earlier versions are on your drives. Look at the change before you back up: if you did not make it, restore the earlier versions."
-msgstr[0] ""
-msgstr[1] ""
-
-msgid "Review the changed files..."
-msgstr ""
 
 #, c-format
 msgid ""
@@ -13468,6 +13753,85 @@ msgstr ""
 #, c-format
 msgid ""
 "Windows cannot eject %ls from here. Eject it in File Explorer (right-click the drive, Eject) before you unplug it."
+msgstr ""
+
+msgid ""
+"Not yet\n"
+"The backup drives stay unplugged until it is."
+msgstr ""
+
+msgid ""
+"This PC is clean, or it was not ransomware\n"
+"BRODALF goes on with your drives."
+msgstr ""
+
+msgid "Is this PC clean?"
+msgstr ""
+
+msgid ""
+"What encrypted the files may still run on this PC, and it encrypts every drive it finds. Before you say yes:\n"
+"\n"
+"1. Leave every backup drive unplugged, and take this PC off the network.\n"
+"\n"
+"2. Have Windows Security look for it: Virus & threat protection, Scan options, the offline scan. To be sure, install Windows again.\n"
+"\n"
+"3. Then plug in one backup drive at a time."
+msgstr ""
+
+msgid ""
+"You said that this PC is clean: BRODALF goes on with your backup drives."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls looks hit by ransomware: other files or contents are where its copies were."
+msgstr ""
+
+#, c-format
+msgid "%ls: Windows let go of it. Pull it out now.\n"
+msgstr ""
+
+#, c-format
+msgid "%ls: it is on the network. Take this PC off the network now.\n"
+msgstr ""
+
+#, c-format
+msgid "%ls: the open database is on it. Close BRODALF, then pull it out.\n"
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls: a program still uses it. BRODALF writes nothing to it: pull it out now all the same.\n"
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls: pull it out now. If it is built into this PC, switch the PC off and take the drive out.\n"
+msgstr ""
+
+msgid "The backup drives are to be unplugged now."
+msgstr ""
+
+msgid ""
+"Then clean this PC, and plug no backup drive into it before that. Once it is clean, press the button at the top of the window: BRODALF then checks the drives and restores your files."
+msgstr ""
+
+msgid "This PC is clean, or it was not ransomware..."
+msgstr ""
+
+msgid "Pull the backup drives out now"
+msgstr ""
+
+msgid ""
+"What did that may still run on this PC, and it encrypts every drive it finds. If it was not you, do this, in this order:\n"
+"\n"
+"1. Unplug every backup drive now.\n"
+"2. Clean this PC.\n"
+"3. Plug in one drive at a time: BRODALF checks it, and restores your files."
+msgstr ""
+
+msgid ""
+"I did this myself: say where the files are, or that they were deleted..."
 msgstr ""
 
 #, c-format
@@ -14581,67 +14945,4 @@ msgid "Also hide the names of the files and folders there"
 msgstr ""
 
 msgid "Add it"
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls is where a folder must go, and was never backed up, so it was left as it is."
-msgstr ""
-
-#, c-format
-msgid "%ls was not brought up to date, because %ls is a link."
-msgstr ""
-
-#, c-format
-msgid "%ls cannot be read, so it was left as it is."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls is open in another program, so it was left as it is. Close it there and bring the files up to date again."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls was left as it is, because there is a %ls already. Move that one away and bring the files up to date again."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls is not there: its disk may have been unplugged. Nothing was changed."
-msgstr ""
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because the disk did not confirm that the newer one lasts. Delete it once you no longer need it."
-msgstr ""
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because this was stopped. Delete it once you no longer need it."
-msgstr ""
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because it cannot be read or removed. Delete it once you no longer need it."
-msgstr ""
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because it changed since it was backed up. Delete it once you no longer need it."
-msgstr ""
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because no drive plugged in now has a copy of it that reads back right. Delete it once you no longer need it."
-msgstr ""
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because another program has it open. Delete it once you no longer need it."
-msgstr ""
-
-msgid ""
-"Bring them up to date\n"
-"BRODALF puts the last version of each back in its folder, from the drives plugged in. An older file is taken away only when a drive plugged in has a good copy of it; otherwise it stays beside, named .brodalf-older."
 msgstr ""

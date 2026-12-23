@@ -14302,9 +14302,23 @@ static void lv_sortable(HWND lv)
     SetWindowSubclass(lv, lv_sort_proc, 7, 0);
 }
 
+/* Ctrl+A selects every row, in a list that takes more than one. */
+static LRESULT CALLBACK lv_all_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR ref)
+{
+    (void)ref;
+    if (msg == WM_KEYDOWN && wp == 'A' && GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_MENU) >= 0) {
+        ListView_SetItemState(h, -1, LVIS_SELECTED, LVIS_SELECTED);
+        return 0;
+    }
+    if (msg == WM_CHAR && wp == 1) return 0; /* Ctrl+A, done above */
+    if (msg == WM_NCDESTROY) RemoveWindowSubclass(h, lv_all_proc, id);
+    return DefSubclassProc(h, msg, wp, lp);
+}
+
 static void lv_columns(HWND lv, const wchar_t **names, const int *widths, int n)
 {
     lv_sortable(lv);
+    if (!(GetWindowLongW(lv, GWL_STYLE) & LVS_SINGLESEL)) SetWindowSubclass(lv, lv_all_proc, 11, 0);
     /* A cell too narrow for its text shows it whole as the mouse rests on
      * it (UX review 0.20.0, 7). */
     ListView_SetExtendedListViewStyle(lv, LVS_EX_FULLROWSELECT | LVS_EX_LABELTIP);
@@ -23203,10 +23217,34 @@ static int deleted_cb(void *ctx, const bd_deleted_info *d)
     return 0;
 }
 
+/* Every deleted file, also those past the rows listed: each backup root that
+ * has any, whole. */
+static int deleted_all_cb(void *ctx, const bd_source_info *info)
+{
+    (void)ctx;
+    bd_restore_opts gone_only;
+    bd_restore_counts dc;
+    memset(&gone_only, 0, sizeof(gone_only));
+    gone_only.deleted_only = 1;
+    if (bd_restore_plan_counts(g_cat, info->source_id, "", NULL, &gone_only, NULL, NULL, &dc) != BD_OK || !dc.files) return 0;
+    del_row *grown = realloc(g_del_pick, sizeof(del_row) * (size_t)(g_del_npick + 1));
+    if (!grown) return 1;
+    g_del_pick = grown;
+    del_row *p = &g_del_pick[g_del_npick++];
+    memset(p, 0, sizeof(*p));
+    p->source_id = info->source_id;
+    p->rel = xstrdup("");
+    p->root = xstrdup(info->name ? info->name : "");
+    return 0;
+}
+
 /* The chosen rows, or the folders they were in, without repeats or picks
  * already inside another pick. */
+static int g_del_folders; /* the picks are folders */
+
 static int deleted_pick(HWND lv, int folders)
 {
+    g_del_folders = folders;
     int sel = ListView_GetSelectedCount(lv);
     if (sel <= 0) return 0;
     g_del_pick = calloc((size_t)sel, sizeof(del_row));
@@ -23333,10 +23371,11 @@ static void deleted_buttons(HWND dlg)
 {
     int sel = ListView_GetSelectedCount(GetDlgItem(dlg, IDC_DEL_LIST)) > 0;
     LONG_PTR fresh = GetWindowLongPtrW(dlg, DWLP_USER);
-    EnableWindow(GetDlgItem(dlg, IDC_DEL_FILES), g_del_n > 0 && sel);
+    EnableWindow(GetDlgItem(dlg, IDC_DEL_FILES), g_del_n > 0);
     EnableWindow(GetDlgItem(dlg, IDC_DEL_FOLDERS), g_del_n > 0 && sel);
     EnableWindow(GetDlgItem(dlg, IDC_DEL_FORGET), g_del_n > 0 && sel);
-    SetDlgItemTextW(dlg, IDC_DEL_FILES, deleted_all_left_out(dlg) ? T(L"Back it up again...") : T(L"Restore selected files..."));
+    SetDlgItemTextW(dlg, IDC_DEL_FILES, deleted_all_left_out(dlg) ? T(L"Back it up again...")
+                                                 : sel ? T(L"Restore selected files...") : T(L"Restore all..."));
     SetDlgItemTextW(dlg, IDC_DEL_ACK, sel ? T(L"Mark as seen") : T(L"Mark all new as seen"));
     EnableWindow(GetDlgItem(dlg, IDC_DEL_ACK), sel ? g_del_n > 0 : fresh > 0);
 }
@@ -23374,8 +23413,8 @@ static void deleted_fill(HWND dlg)
                      (long long)total, total > g_del_n ? T(L" (only the first ones are listed)") : L"");
         swprintf(fresh_text, 100, TN(fresh, L"%lld is new.", L"%lld are new."), (long long)fresh);
         swprintf(text, 700, L"%ls %ls %ls", gone, fresh_text,
-                 T(L"Select files to restore them, mark them as seen (they stay restorable, in the database and on your drives), or "
-                   L"forget them (BRODALF stops tracking them; nothing on the drives is deleted)."));
+                 T(L"Restore all of them, or select some (Ctrl+A for every one listed) to restore, mark as seen (they stay restorable) or forget "
+                   L"(BRODALF stops tracking them; nothing on the drives is deleted)."));
         if (all_left_out) {
             size_t tl = wcslen(text);
             swprintf(text + tl, 700 - tl, L" %ls",
@@ -23425,6 +23464,12 @@ static INT_PTR CALLBACK deleted_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
                 deleted_back_up_again(dlg, out);
                 return TRUE;
             }
+        }
+        if (LOWORD(wp) == IDC_DEL_FILES && ListView_GetSelectedCount(GetDlgItem(dlg, IDC_DEL_LIST)) <= 0) {
+            if (g_del_n <= 0) return TRUE;
+            bd_list_source_rows(g_cat, deleted_all_cb, NULL);
+            if (g_del_npick) EndDialog(dlg, IDOK);
+            return TRUE;
         }
         if (LOWORD(wp) == IDC_DEL_FILES || LOWORD(wp) == IDC_DEL_FOLDERS) {
             if (!deleted_pick(GetDlgItem(dlg, IDC_DEL_LIST), LOWORD(wp) == IDC_DEL_FOLDERS)) {
@@ -23654,7 +23699,9 @@ static void cmd_deleted(void)
 {
     g_del_pick = NULL;
     g_del_npick = 0;
+    g_del_folders = 0;
     INT_PTR r = DialogBoxW(g_inst, MAKEINTRESOURCEW(IDD_DELETED), g_main, deleted_proc);
+    int folders = g_del_folders;
     del_rows_free(g_del, g_del_n);
     g_del = NULL;
     g_del_n = 0;
@@ -23677,8 +23724,18 @@ static void cmd_deleted(void)
     {
         int64_t *roots = calloc((size_t)n, sizeof(int64_t));
         if (!roots) goto out;
-        for (int i = 0; i < n; i++) roots[i] = picks[i].source_id;
-        back = ask_put_back(roots, n, n, 0);
+        int64_t files = 0;
+        for (int i = 0; i < n; i++) {
+            roots[i] = picks[i].source_id;
+            /* A folder, or a whole root, is as many as were deleted in it. */
+            bd_restore_opts gone_only;
+            bd_restore_counts dc;
+            memset(&gone_only, 0, sizeof(gone_only));
+            gone_only.deleted_only = 1;
+            if (picks[i].node_id && !folders) files++;
+            else if (bd_restore_plan_counts(g_cat, picks[i].source_id, picks[i].rel, NULL, &gone_only, NULL, NULL, &dc) == BD_OK) files += dc.files;
+        }
+        back = ask_put_back(roots, n, files, 0);
         free(roots);
     }
     if (!back) goto out;

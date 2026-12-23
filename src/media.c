@@ -4375,7 +4375,7 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
     size_t head = 0, tail = 0; /* items[head..tail), a ring */
     if (!items) s = bd_fail(cat, BD_ERR_NOMEM, "out of memory");
     while (s == BD_OK) {
-        size_t ahead = (size_t)depth.depth * 6;
+        size_t ahead = (size_t)depth.depth * 8;
         if (ahead > head + 1) ahead = head + 1;
         if (ahead > CHECK_AHEAD) ahead = CHECK_AHEAD;
         if (head < tail && depth.big_alone && items[head % CHECK_AHEAD].stored_size > CHECK_SMALL) ahead = 1;
@@ -4444,13 +4444,12 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
                 }
             }
             int good = hashed && got == 0 && hrc == 0 && strcmp(hash, expected) == 0;
-            /* Whether the drive is still there is asked after this copy was
-             * read: the answer holds for every other read by then too. */
+            /* Whether the drive is still there is asked once those on their
+             * way are read: the answer holds for all of them. */
             if (!good && !it->asked) {
-                if (bd_media_present(cat, media_id)) {
-                    for (size_t k = head; k < tail; k++)
-                        if (bd_crew_done(crew, &items[k % CHECK_AHEAD].task)) items[k % CHECK_AHEAD].asked = 1;
-                }
+                for (size_t k = head + 1; k < tail; k++) bd_crew_wait(crew, &items[k % CHECK_AHEAD].task);
+                if (bd_media_present(cat, media_id))
+                    for (size_t k = head; k < tail; k++) items[k % CHECK_AHEAD].asked = 1;
             }
             if (!good && !it->asked) {
                 /* Not there, or not readable, because the drive itself went

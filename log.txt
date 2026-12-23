@@ -1,0 +1,301 @@
+===== flip
+$ brodalf-cli new C:\t\f.brodalf C:\f\Docs
+will back up C:\f\Docs
+created C:\t\f.brodalf (database f269c5d9-069e-43cf-872e-428bf9775237)
+scan it next:  brodalf-cli scan C:\t\f.brodalf
+[exit 0]
+
+$ brodalf-cli target C:\t\f.brodalf 1
+note: no drive of yours counts, each on a separate disk: set up 1 drive more, on other disks, before every file can have 1 copy (brodalf-cli drive C:\t\f.brodalf <drive folder> <name>)
+goal: 1 copy of every file, in 1 place
+[exit 0]
+
+$ brodalf-cli scan C:\t\f.brodalf
+  scanning C:\f\Docs
+scanned 60 files in 1 folder: 60 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:\t\f.brodalf Z:\ Redn
+set up Z:\ as "Redn"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\t\f.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\t\f.brodalf Redn
+backup: 60 copied (1 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  60 of 60 files, 1 KB of 1 KB, on "Redn"; 60 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\t\f.brodalf "Redn" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+need, try 0   1 copy just read on "Redn" is damaged: it no longer counts. Others on it may be too: check every copy on it
+1 of 60 files (17 bytes) has no copy yet
+back up to it next:
+  Redn: would help 1 file (17 bytes), 1.4 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\t\f.brodalf "Redn"
+which files: brodalf-cli at-risk C:\t\f.brodalf
+ [exit 2 ]
+$ brodalf-cli need C:\t\f.brodalf
+  1 copy just read on "Redn" is damaged: it no longer counts. Others on it may be too: check every copy on it
+1 of 60 files (17 bytes) has no copy yet
+back up to it next:
+  Redn: would help 1 file (17 bytes), 1.4 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\t\f.brodalf "Redn"
+which files: brodalf-cli at-risk C:\t\f.brodalf
+[exit 2]
+
+$ brodalf-cli status C:\t\f.brodalf Redn
+Redn  [plugged in at Z:\]
+  up to date:    60 files (1 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-23 13:30: 60 copied
+  last check:    never
+  database copy: revision 6, written 2026-12-23 13:30
+  database:      2 copies of the database (35 KB; the newest 19 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 60 copies written, not read back from the drive yet
+[exit 0]
+
+$ brodalf-cli sets C:\t\f.brodalf
+backup 1: [++++++++++++++++++++] 100%  60 of 60 files, 1 KB of 1 KB, on "Redn"; 60 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\t\f.brodalf "Redn" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+ntfs exit codes of need: [2, 2, 2, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 2, 0, 0, 2, 0, 0, 0, 0, 2, 2, 0, 0, 0, 0, 2, 0, 0, 2, 2, 2, 0, 0, 2, 2, 2, 0, 0, 0, 2, 0, 0, 2, 2, 0, 0, 0]
+$ brodalf-cli drive-lost C:\t\f.brodalf Redn lost --yes
+"Redn" is marked lost; need says what to back up again, and to which drive
+59 files are then short of the copies you want and copied again; 59 of them have no copy that counts on any other drive.
+[exit 0]
+
+$ brodalf-cli drive C:\t\f.brodalf Y:\ Rede
+set up Y:\ as "Rede"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\t\f.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\t\f.brodalf Rede
+backup: 60 copied (1 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  60 of 60 files, 1 KB of 1 KB, on "Rede"; 60 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\t\f.brodalf "Rede" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+need, try 0   1 copy just read on "Rede" is damaged: it no longer counts. Others on it may be too: check every copy on it
+1 of 60 files (17 bytes) has no copy yet
+back up to it next:
+  Rede: would help 1 file (17 bytes), 1.5 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\t\f.brodalf "Rede"
+which files: brodalf-cli at-risk C:\t\f.brodalf
+ [exit 2 ]
+$ brodalf-cli need C:\t\f.brodalf
+0 of 60 files (0 bytes) have no copy yet
+[exit 0]
+
+$ brodalf-cli status C:\t\f.brodalf Rede
+  1 copy just read on "Rede" is damaged: it no longer counts. Others on it may be too: check every copy on it
+Rede  [plugged in at Y:\]
+  up to date:    59 files (1 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     1 file (17 bytes)
+  last backup:   2026-12-23 13:30: 60 copied
+  last check:    never
+  database copy: revision 9, written 2026-12-23 13:30
+  database:      2 copies of the database (40 KB; the newest 21 KB)
+                 one more at each backup; none is ever removed, so they add up
+  problems:      1 copy missing or damaged when last checked
+  not read back: 59 copies written, not read back from the drive yet
+[exit 0]
+
+$ brodalf-cli sets C:\t\f.brodalf
+backup 1: [++++++++++++++++++++] 100%  60 of 60 files, 1 KB of 1 KB, on "Rede"; 60 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\t\f.brodalf "Rede" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+exfat exit codes of need: [2, 0, 0, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 2, 0, 2, 0, 0, 0, 0, 2, 0, 0, 2, 0, 0, 0, 2, 0, 0]
+$ brodalf-cli drive-lost C:\t\f.brodalf Rede lost --yes
+"Rede" is marked lost; need says what to back up again, and to which drive
+60 files are then short of the copies you want and copied again; 60 of them have no copy that counts on any other drive.
+[exit 0]
+
+===== skipmove
+$ brodalf-cli new C:\t\s.brodalf C:\s\Docs C:\s\Work
+will back up C:\s\Docs
+will back up C:\s\Work
+created C:\t\s.brodalf (database 3becef13-bcf6-4605-b1df-60a66b6473c0)
+scan it next:  brodalf-cli scan C:\t\s.brodalf
+[exit 0]
+
+$ brodalf-cli target C:\t\s.brodalf 1
+note: no drive of yours counts, each on a separate disk: set up 1 drive more, on other disks, before every file can have 1 copy (brodalf-cli drive C:\t\s.brodalf <drive folder> <name>)
+goal: 1 copy of every file, in 1 place
+[exit 0]
+
+$ brodalf-cli skip C:\t\s.brodalf --root Docs --add notes/
+files already in the database that this leaves out stay in their folders, but are no longer backed up
+from the next scan; the database keeps them with their copies (deleted lists them)
+notes/
+[exit 0]
+
+$ brodalf-cli scan C:\t\s.brodalf
+  scanning C:\s\Docs
+  scanning C:\s\Work
+scanned 2 files in 3 folders: 2 new, 0 changed, 0 moved or renamed, 0 deleted, 1 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:\t\s.brodalf X:\ Gold
+set up X:\ as "Gold"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\t\s.brodalf X:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\t\s.brodalf Gold
+backup: 2 copied (2 bytes), 0 already there, 0 failed
+1 empty folder made on the drive, as in the backup roots
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  2 of 2 files, 2 bytes of 2 bytes, on "Gold"; 2 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\t\s.brodalf "Gold" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli scan C:\t\s.brodalf
+  scanning C:\s\Docs
+  scanning C:\s\Work
+  left out still under its new name: /sub/project/ (the line notes/ left it out before); to back it up, take the new line off this backup root's own skip list
+scanned 2 files in 3 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 1 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli backup C:\t\s.brodalf Gold --scan
+  scanning C:\s\Docs
+  scanning C:\s\Work
+scanned 2 files in 3 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 1 skipped, 0 errors
+
+backup: nothing new to back up: it holds every file as the scan just now found it
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  2 of 2 files, 2 bytes of 2 bytes, on "Gold"; 2 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\t\s.brodalf "Gold" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli need C:\t\s.brodalf
+0 of 2 files (0 bytes) have no copy yet
+[exit 0]
+
+$ brodalf-cli tree C:\t\s.brodalf
+"Gold" is plugged in at X:\
+Docs  (C:\s\Docs)  1 of 1 available
+     a.txt
+Work  (C:\s\Work)  1 of 1 available
+     sub/  (0 of 0 available)
+     w.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[exit 0]
+
+['X:\\BRODALF\\3becef13-bcf6-4605-b1df-60a66b6473c0\\Work\\', 'X:\\BRODALF\\3becef13-bcf6-4605-b1df-60a66b6473c0\\Work\\sub', 'X:\\BRODALF\\3becef13-bcf6-4605-b1df-60a66b6473c0\\Work\\w.txt']
+===== same
+$ brodalf-cli new C:\t\d.brodalf C:\d\Docs
+will back up C:\d\Docs
+created C:\t\d.brodalf (database e19c0d39-fa57-4e55-9b2a-970bd885e4e1)
+scan it next:  brodalf-cli scan C:\t\d.brodalf
+[exit 0]
+
+$ brodalf-cli target C:\t\d.brodalf 2
+note: no drive of yours counts, each on a separate disk: set up 2 drives more, on other disks, before every file can have 2 copies (brodalf-cli drive C:\t\d.brodalf <drive folder> <name>)
+goal: 2 copies of every file, in 2 different places
+[exit 0]
+
+$ brodalf-cli scan C:\t\d.brodalf
+  scanning C:\d\Docs
+scanned 3 files in 1 folder: 3 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:\t\d.brodalf W:\ One
+set up W:\ as "One"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\t\d.brodalf W:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\t\d.brodalf V:\ Two
+set up V:\ as "Two"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\t\d.brodalf V:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\t\d.brodalf --plugged
+"One" is plugged in at W:\, "Two" at V:\
+One: 3 copied (12 bytes), 0 already there, 0 failed
+Two: 3 copied (12 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  3 of 3 files, 12 bytes of 12 bytes, on "One"; 3 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  3 of 3 files, 12 bytes of 12 bytes, on "Two"; 3 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\t\d.brodalf "One" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli scan C:\t\d.brodalf
+  scanning C:\d\Docs
+scanned 4 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+[exit 0]
+
+$ brodalf-cli scan C:\t\d.brodalf
+  scanning C:\d\Docs
+scanned 3 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it was never backed up); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+[exit 0]
+
+$ brodalf-cli deleted C:\t\d.brodalf
+* Docs/letter.txt (4 bytes), last seen 2026-12-23 13:30: on no drive (it was never backed up)
+(* not marked as seen yet)
+it was never backed up, so BRODALF cannot bring it back: keep it listed with deleted-ack,
+or stop tracking it with deleted-forget
+[exit 0]
+
+$ brodalf-cli versions C:\t\d.brodalf Docs letter.txt
+"One" is plugged in at W:\, "Two" at V:\
+v1   current            4 bytes  11209c8f9daceedb...  modified 2026-12-23 13:30:45, found 2026-12-23 13:30  no copy
+the contents it has now are on One, Two, as Docs/d1.txt: restore gives them from there
+[exit 0]
+
+$ brodalf-cli restore C:\t\d.brodalf C:\dd --deleted
+"One" is plugged in at W:\, "Two" at V:\
+restoring into C:\dd (the files go straight in, in their folders)
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+nothing to restore: no file deleted from its folder is kept on your drives (deleted lists them)
+[exit 0]
+
+$ brodalf-cli check C:\t\d.brodalf One
+  1 copy on "One" is gone: it no longer counts; the next backup to it copies that file again if you still have it
+  missing on drive: Docs/d1.txt
+check: 3 copies: 2 read back ok, 0 damaged, 1 missing
+that copy no longer counts; the next backup to this drive writes it again, if there is room on it
+[exit 2]
+
+$ brodalf-cli tree C:\t\d.brodalf
+"One" is plugged in at W:\
+Docs  (C:\d\Docs)  2 of 3 available
+     d0.txt
+ !   d1.txt  [copy missing or damaged]
+     d2.txt
+ x   letter.txt  [deleted from source]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[exit 0]
+
+$ brodalf-cli search C:\t\d.brodalf d1
+"One" is plugged in at W:\
+Docs/d1.txt  [copy missing or damaged]  Two
+[exit 0]
+
+$ brodalf-cli search C:\t\d.brodalf d1 --json
+"One" is plugged in at W:\
+[{"root":"Docs","path":"d1.txt","folder":false,"bytes":4,"state":"copy missing or damaged","drives":["Two"],"drives_not_counting":[],"connected":false}]
+[exit 0]
+

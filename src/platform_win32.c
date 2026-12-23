@@ -2290,6 +2290,7 @@ typedef struct {
     int low;
 } light_run;
 enum { FL_ORDINARY, FL_WAITS, FL_LIT, FL_FAILED };
+enum { AHEAD_FROM = 32 }; /* files a flush of the volume whole pays for */
 
 static DWORD WINAPI light_worker(LPVOID arg)
 {
@@ -2353,6 +2354,28 @@ static void settle_ordinary(bd_settle_item *v, size_t n, const unsigned char *ho
     free(err);
 }
 
+/* Everything written to the volume h is on, written out through its top
+ * folder: many small files in a few big writes, where each file flushed on
+ * its own costs the disk two. NTFS does that but nowhere promises it, so it
+ * only goes before the flush of each file, which then finds little left.
+ * 0, or why a write failed; a volume that does not take it is no failure. */
+static DWORD volume_ahead(HANDLE h)
+{
+    wchar_t *top = top_folder_of(h);
+    if (!top) return 0;
+    /* This right alone: the PC's own disk gives everyone it, not the one to add files. */
+    HANDLE t = CreateFileW(top, FILE_ADD_SUBDIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                           OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    free(top);
+    if (t == INVALID_HANDLE_VALUE) return 0;
+    DWORD e = FlushFileBuffers(t) ? 0 : GetLastError();
+    CloseHandle(t);
+    return e == ERROR_INVALID_FUNCTION || e == ERROR_NOT_SUPPORTED || e == ERROR_INVALID_PARAMETER ||
+                   e == ERROR_ACCESS_DENIED
+               ? 0
+               : e;
+}
+
 void bd_settle_new(bd_settler *s, bd_settle_item *v, size_t n, int low)
 {
     if (!n) return;
@@ -2384,6 +2407,11 @@ void bd_settle_new(bd_settler *s, bd_settle_item *v, size_t n, int low)
     size_t last = n;
     DWORD e = 0;
     if (!fat) {
+        if (k >= AHEAD_FROM) {
+            size_t i = 0;
+            while (how[i] != FL_WAITS) i++;
+            e = volume_ahead((HANDLE)v[i].file->h);
+        }
         light_run r = {v, n, how, get_flush_ex(), 0, low};
         HANDLE t[SETTLE_THREADS];
         int nt = 0;
@@ -2394,7 +2422,7 @@ void bd_settle_new(bd_settler *s, bd_settle_item *v, size_t n, int low)
         for (int i = 0; i < nt; i++) CloseHandle(t[i]);
         for (size_t i = 0; i < n; i++)
             if (how[i] == FL_LIT) last = i;
-        if (last < n && !FlushFileBuffers((HANDLE)v[last].file->h)) e = GetLastError();
+        if (last < n && !FlushFileBuffers((HANDLE)v[last].file->h) && !e) e = GetLastError();
     } else {
         for (size_t i = 0; i < n; i++)
             if (how[i] == FL_WAITS) last = i;

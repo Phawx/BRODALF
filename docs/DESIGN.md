@@ -881,7 +881,11 @@ few waits on the disk as the system allows:
   Per volume:
   - NTFS on a disk of this PC (the device is `\Device\HarddiskVolume<n>`,
     and the volume says it can keep an update sequence journal, as
-    Windows' own NTFS does): each file is written out without the disk's cache flush
+    Windows' own NTFS does): for 32 files and more the volume is first flushed through
+    its top folder, which writes many small files in a few big writes (4,096
+    files of 8 KB: 2.8 to 4.2 s with what follows, 17 to 24 s without). NTFS does that but promises it
+    nowhere, so nothing rests on it but the time (if it fails, the group is not
+    counted). Then each file is written out without the disk's cache flush
     (`NtFlushBuffersFileEx` with `FLUSH_FLAGS_NO_SYNC`, which NTFS
     documents), then one full flush (`FlushFileBuffers`) has the disk
     write out its cache. The files are renamed through their open

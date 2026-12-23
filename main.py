@@ -81,19 +81,19 @@ app = App(str(B), wait=8); app.shot("10-reopened"); print([ (w.window_text()) fo
 
 # the lost PC's database, plugged both: takes the other's in on the command line
 swap("pcB", "pcA")
-cli("take-in", A, blue.root); cli("take-in", A, blue.root); cli("behind", A); cli("catch-up", A); cli("scan", A); cli("take-in", A, red.root); show()
+cli("take-in", A, blue.root); cli("take-in", A, blue.root); cli("catch-up", A); cli("scan", A); cli("take-in", A, red.root); show()
 
 # a drive pulled while files are brought up to date (c3-9)
 G = W / "g"; G.mkdir(); C = W / "c.brodalf"; C2 = W / "c2.brodalf"
 for i in range(60): (G / f"big{i}.bin").write_bytes(os.urandom(4 << 20))
+for i in range(80): (G / f"small{i}.txt").write_text(f"small {i}")
 t = Drive("Tank", mb=3000)
 cli("new", C, G); cli("drive", C, t.root, "Tank"); cli("scan", C); cli("backup", C, "Tank")
-cli("recover", t.root, C2)
-for i in range(60): os.remove(G / f"big{i}.bin")
-cli("scan", C2)
+for i in range(40): os.remove(G / f"big{i}.bin")
+cli("recover", t.root, C2, inp="y\n")
 p = subprocess.Popen([CLI, "catch-up", str(C2)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
 for _ in range(600):
-    if len(list(G.glob("big*"))) >= 3: break
+    if len(list(G.glob("big*"))) >= 24: break
     time.sleep(.02)
 t.unplug(); out = p.communicate(timeout=120)[0].decode("utf-8", "replace"); print(out[-1500:]); print("[exit", p.returncode, "]", len(list(G.glob("big*"))), "there")
 cli("status", C2)

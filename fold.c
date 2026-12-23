@@ -12,7 +12,7 @@ static HANDLE op(DWORD fl){HANDLE h=CreateFileW(path,GENERIC_READ|GENERIC_WRITE,
 static void put(HANDLE h,int i){OVERLAPPED o;memset(&o,0,sizeof o);ULONGLONG at=(ULONGLONG)pg[i]*4096;o.Offset=(DWORD)at;o.OffsetHigh=(DWORD)(at>>32);DWORD n;if(!WriteFile(h,data+(size_t)i*4096,4096,&n,&o)||n!=4096){printf("write %lu\n",GetLastError());exit(1);}}
 static DWORD WINAPI th(void*p){(void)p;HANDLE h=op(mode==1?FILE_FLAG_WRITE_THROUGH:FILE_FLAG_NO_BUFFERING|(mode==3?FILE_FLAG_WRITE_THROUGH:0));for(;;){LONG i=InterlockedIncrement(&next)-1;if(i>=N)break;put(h,i);}CloseHandle(h);return 0;}
 int wmain(int c,wchar_t**v){
-  swprintf(path,300,L"%s\\fold.bin",c>1?v[1]:L".");
+  swprintf(path,300,L"%ls\\fold.bin",c>1?v[1]:L".");
   data=VirtualAlloc(0,N*4096,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);
   HANDLE h=op(0);BYTE*z=VirtualAlloc(0,1<<20,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);memset(z,7,1<<20);DWORD n;
   for(unsigned i=0;i<PAGES/256;i++)WriteFile(h,z,1<<20,&n,0);FlushFileBuffers(h);

@@ -1925,7 +1925,7 @@ bd_status bd_catalog_create(const char *path, bd_catalog **out)
         char created[32];
         snprintf(created, sizeof(created), "%lld", (long long)bd_now_ms());
         if (meta_set(cat, "catalog_uuid", cat->uuid) != 0 || meta_set(cat, "schema_version", buf) != 0 ||
-            meta_set(cat, "created_ms", created) != 0)
+            meta_set(cat, "created_ms", created) != 0 || meta_set(cat, "versions_ordered", "1") != 0)
             s = bd_fail_db(cat, "cannot initialise catalog");
     }
     if (s == BD_OK) s = bd_catalog_save(cat);
@@ -3063,7 +3063,12 @@ static int order_copy_cb(void *ctx, const bd_catalog_copy_info *info)
 
 void bd_order_from_copies(bd_catalog *cat, const char *root)
 {
+    char v[8];
     if (!cat || !cat->db || cat->order_known || !root) return;
+    if (meta_get(cat, "versions_ordered", v, sizeof(v))) { /* made since: every version has its place */
+        cat->order_known = 1;
+        return;
+    }
     sqlite3_stmt *q = NULL;
     /* Only a database upgraded from 0.22.0 has such versions, and once
      * there are none there never are again. */

@@ -46,7 +46,8 @@ static int pre_023(const char *catalog)
         return 1;
     }
     int ok = bd_exec(cat, "UPDATE versions SET current_seq=CASE WHEN id IN (SELECT current_version_id FROM nodes"
-                          " WHERE current_version_id IS NOT NULL) THEN 1 END") == 0;
+                          " WHERE current_version_id IS NOT NULL) THEN 1 END") == 0 &&
+             bd_exec(cat, "DELETE FROM meta WHERE key='versions_ordered'") == 0;
     bd_catalog_mark_changed(cat);
     if (ok && bd_catalog_save(cat) != BD_OK) ok = 0;
     if (!ok) fprintf(stderr, "cannot change it: %s\n", bd_catalog_error(cat));

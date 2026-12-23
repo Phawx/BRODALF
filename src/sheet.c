@@ -591,7 +591,13 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
     fputs("</li>", f);
     if (encrypted) {
         fputs("<li>", f);
-        fputs(W("When it asks for the passphrase, type it, or choose <b>Use the recovery key</b> and type the key below."), f);
+        int has_key = bd_catalog_has_recovery_key(cat) && !bd_catalog_recovery_key_unshown(cat);
+        fputs(W(recovery_key && *recovery_key
+                    ? "When it asks for the passphrase, type it, or choose <b>Use the recovery key</b> and type the key below."
+                : has_key ? "When it asks for the passphrase, type it, or choose <b>Use the recovery key</b> and type the key from the "
+                            "sheet printed when the key was made. This sheet does not have it."
+                          : "When it asks for the passphrase, type it. There is no recovery key that opens it instead."),
+              f);
         fputs("</li>", f);
     }
     fputs("<li>", f);

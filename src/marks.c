@@ -313,17 +313,10 @@ done:
     return BD_OK;
 }
 
-bd_status bd_encrypt_plain_media(bd_catalog *cat, bd_plain_copies_fn fn, void *ctx)
+/* The rows of a query on drives with plain copies, one drive each. */
+static bd_status plain_media_rows(bd_catalog *cat, sqlite3_stmt *q, bd_plain_copies_fn fn, void *ctx)
 {
-    int64_t reads = cat ? cat->reads_failed : 0;
-    sqlite3_stmt *q;
-    if (!any_marked(cat, "encrypt_paths")) return BD_OK;
-    if (sqlite3_prepare_v2(cat->db,
-                           "SELECT m.label, m.secondary<>0, COUNT(*), SUM(p.older),"
-                           " drive_lost_why(m.standing)" PLAIN_ON
-                           " GROUP BY m.id ORDER BY m.retired_ms IS NOT NULL, m.secondary, m.label COLLATE NOCASE",
-                           -1, &q, NULL) != SQLITE_OK)
-        return bd_fail_db(cat, "list the plain copies");
+    int64_t reads = cat->reads_failed;
     while (bd_row(cat, q)) {
         bd_plain_on on;
         memset(&on, 0, sizeof(on));
@@ -332,10 +325,57 @@ bd_status bd_encrypt_plain_media(bd_catalog *cat, bd_plain_copies_fn fn, void *c
         on.copies = sqlite3_column_int64(q, 2);
         on.older = sqlite3_column_int64(q, 3);
         on.lost_why = (const char *)sqlite3_column_text(q, 4);
+        on.media_id = sqlite3_column_int64(q, 5);
         if (fn(ctx, &on) != 0) break;
     }
     sqlite3_finalize(q);
     return bd_rows_ok(cat, reads, BD_OK);
+}
+
+#define PLAIN_MEDIA_COLS                                                                                              \
+    "SELECT m.label, m.secondary<>0, COUNT(*), SUM(p.older),"                                                          \
+    " drive_lost_why(m.standing), m.id"
+#define PLAIN_MEDIA_ORDER " GROUP BY m.id ORDER BY m.retired_ms IS NOT NULL, m.secondary, m.label COLLATE NOCASE"
+
+bd_status bd_encrypt_plain_media(bd_catalog *cat, bd_plain_copies_fn fn, void *ctx)
+{
+    sqlite3_stmt *q;
+    if (!any_marked(cat, "encrypt_paths")) return BD_OK;
+    if (sqlite3_prepare_v2(cat->db, PLAIN_MEDIA_COLS PLAIN_ON PLAIN_MEDIA_ORDER, -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "list the plain copies");
+    return plain_media_rows(cat, q, fn, ctx);
+}
+
+bd_status bd_encrypt_plain_media_in(bd_catalog *cat, int64_t source_id, const char *rel_path, int is_dir, bd_plain_copies_fn fn,
+                                    void *ctx)
+{
+    /* Each form of the path test is one the index on (source_id, rel_path)
+     * answers: this is asked for what is selected in the window. */
+    const char *rel = rel_path ? rel_path : "";
+    const char *in_n = !is_dir ? " AND n.rel_path=?2" : *rel ? " AND n.rel_path>?2||'/' AND n.rel_path<?2||'0'" : " AND ?2=''";
+    const char *in_f = !is_dir ? " AND f.rel_path=?2" : *rel ? " AND f.rel_path>?2||'/' AND f.rel_path<?2||'0'" : " AND ?2=''";
+    char *sql = sqlite3_mprintf(
+        PLAIN_MEDIA_COLS
+        " FROM (SELECT c.media_id AS mid, (n.deleted<>0 OR v.id IS NOT n.current_version_id) AS older"
+        "   FROM nodes n CROSS JOIN versions v ON v.node_id=n.id"
+        "   CROSS JOIN copies c ON c.version_id=v.id AND c.encrypted=0 AND c.state<>'missing'"
+        "   WHERE n.source_id=?1%s AND " BD_SQL_MARKED("encrypt_paths", "n")
+        "  UNION ALL SELECT f.mid, f.older FROM (SELECT l.media_id AS mid, l.path_on_media AS path,"
+        "    (n.id IS NULL OR n.deleted<>0 OR v.id IS NOT n.current_version_id) AS older,"
+        "    COALESCE(n.source_id,l.source_id) AS source_id, COALESCE(n.rel_path,l.rel_path) AS rel_path"
+        "    FROM plain_left l LEFT JOIN versions v ON v.id=l.version_id LEFT JOIN nodes n ON n.id=v.node_id) f"
+        "   WHERE f.source_id=?1%s AND " BD_SQL_MARKED("encrypt_paths", "f")
+        "   AND NOT EXISTS(SELECT 1 FROM copies c WHERE c.media_id=f.mid AND c.path_on_media=f.path)"
+        " ) p JOIN media m ON m.id=p.mid AND m.encrypted=0" PLAIN_MEDIA_ORDER,
+        in_n, in_f);
+    if (!sql) return BD_ERR_NOMEM;
+    sqlite3_stmt *q;
+    int rc = sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL);
+    sqlite3_free(sql);
+    if (rc != SQLITE_OK) return bd_fail_db(cat, "list the plain copies");
+    sqlite3_bind_int64(q, 1, source_id);
+    sqlite3_bind_text(q, 2, rel, -1, SQLITE_STATIC);
+    return plain_media_rows(cat, q, fn, ctx);
 }
 
 int bd_plain_left_add(bd_catalog *cat, int64_t version_id, int64_t media_id, const char *path)

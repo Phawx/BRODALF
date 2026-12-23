@@ -11,9 +11,11 @@
 ; It installs brodalf.exe, brodalf-cli.exe and THIRD-PARTY-NOTICES.txt into
 ; %LOCALAPPDATA%\Programs\BRODALF, adds a Start menu shortcut (and, if ticked
 ; on the components page, a desktop one), an uninstaller and an entry in
-; Installed apps (HKCU). Catalogs, the app log and the
-; settings under HKCU\Software\BRODALF belong to the user and are kept on
-; uninstall, as are the copies on the backup drives.
+; Installed apps (HKCU). It also makes .brodalf files open in BRODALF, for
+; this user only (HKCU\Software\Classes), which the uninstaller undoes.
+; Databases, the app log and the settings under HKCU\Software\BRODALF belong
+; to the user and are kept on uninstall, as are the copies on the backup
+; drives.
 
 Unicode true
 
@@ -29,6 +31,13 @@ Unicode true
 
 !define APP "BRODALF"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\BRODALF"
+!define FILE_TYPE "BRODALF.Database"
+
+; Tells Explorer that file types changed, so icons and double-clicks follow
+; at once.
+!macro TYPES_CHANGED
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+!macroend
 
 Name "${APP}"
 OutFile "${OUTFILE}"
@@ -121,6 +130,13 @@ Section "BRODALF (required)" SecMain
   WriteRegStr HKCU "${UNINST_KEY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
   WriteRegDWORD HKCU "${UNINST_KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINST_KEY}" "NoRepair" 1
+  ; A double-click on a database opens it.
+  WriteRegStr HKCU "Software\Classes\${FILE_TYPE}" "" "BRODALF database"
+  WriteRegStr HKCU "Software\Classes\${FILE_TYPE}\DefaultIcon" "" "$INSTDIR\brodalf.exe,0"
+  WriteRegStr HKCU "Software\Classes\${FILE_TYPE}\shell\open\command" "" '"$INSTDIR\brodalf.exe" "%1"'
+  WriteRegStr HKCU "Software\Classes\.brodalf\OpenWithProgids" "${FILE_TYPE}" ""
+  WriteRegStr HKCU "Software\Classes\.brodalf" "" "${FILE_TYPE}"
+  !insertmacro TYPES_CHANGED
   ; Installed size in KB, for Installed apps.
   SectionGetSize ${SecMain} $0
   WriteRegDWORD HKCU "${UNINST_KEY}" "EstimatedSize" $0
@@ -146,4 +162,13 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\BRODALF.lnk"
   Delete "$DESKTOP\BRODALF.lnk"
   DeleteRegKey HKCU "${UNINST_KEY}"
+  ; The file type, but not what another program put on .brodalf since.
+  DeleteRegKey HKCU "Software\Classes\${FILE_TYPE}"
+  DeleteRegValue HKCU "Software\Classes\.brodalf\OpenWithProgids" "${FILE_TYPE}"
+  DeleteRegKey /ifempty HKCU "Software\Classes\.brodalf\OpenWithProgids"
+  ReadRegStr $0 HKCU "Software\Classes\.brodalf" ""
+  StrCmp $0 "${FILE_TYPE}" 0 +2
+    DeleteRegValue HKCU "Software\Classes\.brodalf" ""
+  DeleteRegKey /ifempty HKCU "Software\Classes\.brodalf"
+  !insertmacro TYPES_CHANGED
 SectionEnd

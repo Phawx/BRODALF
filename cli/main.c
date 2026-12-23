@@ -252,12 +252,14 @@ static const char g_usage_text[] =
          "                                             gone from their folder\n"
          "  backup   <database> <drive>... | --plugged [--scan] [--parallel] [--shadow-copy] [--accept-changes]\n"
          "                                             copy everything the drive does not hold yet, as the last scan\n"
-         "                                             found it (--scan: scan first, then back up); nothing on the drive\n"
-         "                                             is overwritten, moved or deleted. Starred files go first, then\n"
-         "                                             smaller ones before bigger ones. --plugged: every drive of this\n"
-         "                                             database that is plugged in, but one where none of the files to\n"
-         "                                             copy fits (named, and left out). With several drives, one after\n"
-         "                                             another, or all at once with --parallel or the parallel_copies\n"
+         "                                             found it (--scan: scan first, then back up); no file of yours on\n"
+         "                                             the drive is overwritten or deleted (a copy a check found damaged\n"
+         "                                             is set aside whole under .versions, and the good one put in its\n"
+         "                                             place). Starred files go first, then smaller ones before bigger\n"
+         "                                             ones. --plugged: every drive of this database that is plugged in,\n"
+         "                                             but one where none of the files to copy fits (named, and left\n"
+         "                                             out). With several drives, one after another, or all at once with\n"
+         "                                             --parallel or the parallel_copies\n"
          "                                             option (each file is read once); a drive not plugged in is left\n"
          "                                             out and the others are backed up. When many of the files a drive\n"
          "                                             holds, or of one root's files, changed and no drive holds them\n"
@@ -1409,6 +1411,25 @@ static unsigned half_char(const unsigned char *c)
     return c[0] == 0xED && c[1] >= 0xA0 && c[1] <= 0xBF && (c[2] & 0xC0) == 0x80 ? 0xD000u | (c[1] & 0x3Fu) << 6 | (c[2] & 0x3Fu) : 0;
 }
 
+/* From the first full Windows path in s on, each / inside a path as \, as
+ * Windows writes it: the engine joins what is in the database with / to
+ * the folder it goes to. Names inside the database keep theirs. */
+static void windows_slashes(char *s)
+{
+#ifdef _WIN32
+    char *c = s;
+    for (; *c; c++) {
+        int start = c == s || !isalnum((unsigned char)c[-1]);
+        if (start && isalpha((unsigned char)*c) && c[1] == ':' && (c[2] == '\\' || c[2] == '/')) break;
+        if (start && c[0] == '\\' && c[1] == '\\' && isalnum((unsigned char)c[2])) break;
+    }
+    for (; *c; c++)
+        if (*c == '/' && c[1] && c[1] != ' ' && c[-1] != ' ') *c = '\\';
+#else
+    (void)s;
+#endif
+}
+
 /* A name as printed in a list: a control character (a newline in a file's
  * name) as \n, \t, \r or \xNN, so each file stays on one line (critique
  * 0.25.0, 46), and half an emoji alone as \uD83D and the like, which no
@@ -1430,6 +1451,7 @@ static const char *shown_name(const char *s)
         o += (size_t)snprintf(out + o, sizeof(buf[0]) - o, *c == '\n' ? "\\n" : *c == '\t' ? "\\t" : *c == '\r' ? "\\r" : "\\x%02x", *c);
     }
     out[o] = '\0';
+    windows_slashes(out);
     return out;
 }
 
@@ -7420,16 +7442,17 @@ static int print_conflict(void *ctx, const bd_conflict_info *c)
         return 0;
     }
     char want[32], have[32];
+    const char *dest = shown_name(c->dest);
     format_day(c->want_mtime_ns / 1000000, want, sizeof(want));
     format_day(c->have_mtime_ns / 1000000, have, sizeof(have));
-    if (c->have_size == -2) printf("  %s: a link is there (left as it is, and not followed)\n", c->dest);
-    else if (c->have_size < 0) printf("  %s: a folder is there\n", c->dest);
+    if (c->have_size == -2) printf("  %s: a link is there (left as it is, and not followed)\n", dest);
+    else if (c->have_size < 0) printf("  %s: a folder is there\n", dest);
     else if (c->have_size == c->want_size && strcmp(want, have) == 0)
         /* Compared, as the restore always does (critique 0.23.0, U182). */
-        printf("  %s: the same size and time as the backup (%lld bytes from %s), but different contents\n", c->dest,
+        printf("  %s: the same size and time as the backup (%lld bytes from %s), but different contents\n", dest,
                (long long)c->want_size, want);
     else
-        printf("  %s: the backup has %lld bytes from %s, there is %lld bytes from %s\n", c->dest, (long long)c->want_size,
+        printf("  %s: the backup has %lld bytes from %s, there is %lld bytes from %s\n", dest, (long long)c->want_size,
                want, (long long)c->have_size, have);
     /* The damaged file a bit-rot scan found (critique 0.21.0, 13). */
     if (c->damaged)
@@ -8372,12 +8395,18 @@ static int count_source_cb(void *ctx, const bd_source_info *s)
     return 0;
 }
 
+typedef struct { bd_catalog *cat; int n, held; } missing_roots; /* held: of them, those a restore can give files back of */
+
 static int missing_root_cb(void *ctx, const bd_source_info *s)
 {
+    missing_roots *m = ctx;
     if (!s->missing) return 0;
-    (*(int *)ctx)++;
-    fprintf(msg_out(), s->files_gone > 0 ? "  %s: the folder at %s lacks most or all of its files\n" : "  %s was at %s, which is not there now\n",
-            s->name, s->path);
+    m->n++;
+    int64_t files = 0, held = 0;
+    bd_source_restorable(m->cat, s->source_id, &files, &held);
+    m->held += held > 0;
+    fprintf(msg_out(), s->files_gone > 0 ? "  %s: the folder at %s lacks most or all of its files%s\n" : "  %s was at %s, which is not there now%s\n",
+            s->name, s->path, files && !held ? " (no drive has a copy of any of them)" : "");
     return 0;
 }
 
@@ -8954,9 +8983,10 @@ static int cmd_recover(int argc, char **argv)
         mass_warning(cat);
         recover_notes(cat, from_rev, from_saved_ms, given, ngiven, dest, fell_back, from_path);
     }
-    int missing = 0;
+    missing_roots missing = {cat, 0, 0};
     bd_list_source_rows(cat, missing_root_cb, &missing);
-    if (missing) fprintf(msg_out(), "point those at where they are now with root-move, or restore them from the drives\n");
+    if (missing.n)
+        fprintf(msg_out(), "point those at where they are now with root-move%s\n", missing.held ? ", or restore them from the drives" : "");
     if (bd_catalog_save(cat) != BD_OK) {
         if (!bd_catalog_failed_on_disk(cat)) return die_save(cat);
         /* The disk there took the copy but not what its scan found: the
@@ -9518,9 +9548,8 @@ static void print_backup_result(bd_catalog *cat, const char *label, int64_t medi
                "they were. Recover it from a drive: brodalf-cli recover <drive> <new database>\n");
     else if (bs->database_not_saved)
         printf("the database on this PC could not be saved at the end of the backup, so no copy of it went to %s%s%s. Nothing is "
-               "wrong with the drive, and the files copied to it are there. Another program may have held the database: back up "
-               "again\n",
-               label ? "\"" : "the drive", label ? label : "", label ? "\"" : "");
+               "wrong with the drive, and the files copied to it are there. Why: %s. Back up again once that is put right\n",
+               label ? "\"" : "the drive", label ? label : "", label ? "\"" : "", bs->not_saved_why);
     else if (bs->catalog_copy_failed && bs->catalog_copy_errno == ENOSPC)
         /* The drive's doing, said as such: the database on the PC is fine
          * (critique 0.23.0, U62). */

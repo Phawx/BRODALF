@@ -121,7 +121,7 @@ for where, start, cond in (("Next backup list", "static int left_out_line_cb(", 
     texts = branch_texts(start, cond) if start else None
     if texts is None and where == "verdict":
         # The verdict is filled where the other away_why words are.
-        i = main.find(cond)
+        i = main.rfind(cond)
         texts = None
         if i >= 0:
             part = re.split(r"\n\s*else", main[i + len(cond):], maxsplit=1)[0]

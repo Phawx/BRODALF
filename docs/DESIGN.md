@@ -279,7 +279,9 @@ gives each root its own folder (`<dest>/<root>/<path>`). Nothing in the
 destination is ever overwritten: a file there with the right size and hash
 counts as already there, and any other file is left alone and recorded in
 `temp.restore_conflicts`, which `bd_list_restore_conflicts` lists until the
-next restore. The restore and its plan take the drives in one order
+next restore; the window keeps the lists of its earlier restores under it
+(`keep_conflicts`), each file with the restore that left it, until that one
+runs again or the person clears the list. The restore and its plan take the drives in one order
 (`BD_SQL_READ_RANK`): the plugged-in ones, then the others, each time those
 that count and extra places before those that do not count but read as any
 other; last those whose disk is in doubt (marked broken, failing, failed the
@@ -2053,8 +2055,8 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
 - Menus (answer 152: standard menus, and tabs for the rest): File (new,
   open, recover the database, recovery sheet, CSV export, exit), View (the
   six tabs as radio items, status of every drive, files short of your
-  copies, largest, deleted, damaged and in-use files, what the last
-  restore left alone, refresh), Tools (add a backup root, scan, bit-rot
+  copies, largest, deleted, damaged and in-use files, what
+  restores left alone, refresh), Tools (add a backup root, scan, bit-rot
   scan, change where a root is, back up, back up to every plugged-in drive,
   check a drive, restore, restore deleted files, set up a disk, add an
   extra place, star, encrypt, a submenu of every drive and extra place with
@@ -2116,10 +2118,12 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
     too short.
   - Encryption: passphrase, forgetting it, recovery key and sheet, an
     encrypted drive, the database file, and the encrypted folders with
-    what each costs in time.
+    what each costs in time; plain copies of those left on drives are said
+    in amber above them (`bd_encrypt_plain_media`), and for one file or
+    folder in its details (`bd_encrypt_plain_media_in`).
   - Restore: restore what is selected, everything, deleted files, carry on
-    a restore that waits for drives, the plan, and the files the last
-    restore left alone beside the backed-up size and time (answer 116).
+    a restore that waits for drives, the plan, and the files
+    restores left alone beside the backed-up size and time (answer 116).
 - "Back up" offers every plugged-in drive and, with two or more, "All N of
   them", which calls `bd_backup_many` with "parallel_copies" on and
   `bd_backup` drive by drive otherwise, then one log line per drive.
@@ -2286,6 +2290,9 @@ user into `%LOCALAPPDATA%\Programs\BRODALF` with no administrator rights
 (`RequestExecutionLevel user`), adds a Start menu shortcut, a desktop
 shortcut if the user ticks it on the components page, and an uninstall
 entry under `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\BRODALF`.
-The uninstaller removes only those files, the shortcuts and that key: catalogs,
-the app log and `HKCU\Software\BRODALF` are left,
-since they belong to the user's catalogs. The installer is not signed.
+It makes `.brodalf` files open in the window app, for this user only
+(`HKCU\Software\Classes\.brodalf` and `...\BRODALF.Database`).
+The uninstaller removes only those files, the shortcuts and those keys (a
+`.brodalf` that another program has taken over since is left as it is):
+databases, the app log and `HKCU\Software\BRODALF` are left, since they
+belong to the user's databases. The installer is not signed.

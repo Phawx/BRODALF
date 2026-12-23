@@ -261,6 +261,7 @@ enum {
     ID_ENC_INTRO,
     ID_ENC_STATE,
     ID_ENC_LABEL,
+    ID_ENC_PLAIN,
     ID_ENC_ADD,
     ID_ENC_PICK,
     ID_ENC_REMOVE,
@@ -276,6 +277,7 @@ enum {
     ID_REST_LABEL,
     ID_REST_OPEN,
     ID_REST_TABLE,
+    ID_REST_CLEAR,
     ID_REST_LIST,
     ID_PAGE_LAST,
     /* The menu bar. */
@@ -1472,6 +1474,9 @@ static const wchar_t *const g_drive_words[] = {
        L"file&gt;</b>, then <b>brodalf-cli restore &lt;new database file&gt; &lt;folder to restore to&gt; "
        L"--drive &lt;the drive's folder&gt;</b>."),
     N_(L"When it asks for the passphrase, type it, or choose <b>Use the recovery key</b> and type the key below."),
+    N_(L"When it asks for the passphrase, type it, or choose <b>Use the recovery key</b> and type the key from the sheet printed when the "
+       L"key was made. This sheet does not have it."),
+    N_(L"When it asks for the passphrase, type it. There is no recovery key that opens it instead."),
     N_(L"BRODALF looks for each backup root by its files. One it does not find you can restore with "
        L"<b>Restore</b>, or point at where it is now with <b>Change where a backup root is...</b>"),
     N_(L"Without BRODALF: a drive that is not encrypted holds your files as plain files and folders, in"),
@@ -1539,7 +1544,7 @@ static const wchar_t *const g_drive_words[] = {
     N_(L"To get files back with BRODALF: start the brodalf program in this folder (or a newer one),\nopen "
        L"your database and use the Restore tab. If the database itself is lost, choose\nFile > Recover the "
        L"database from a backup drive... and pick this drive\n(on the command line: brodalf-cli recover <this "
-       L"drive> <new catalog file>).\nBRODALF in German names them the Wiederherstellung tab and Datei > "
+       L"drive> <new database file>).\nBRODALF in German names them the Wiederherstellung tab and Datei > "
        L"Datenbank von einem\nSicherungslaufwerk zur\u00fcckholen...; in Spanish, the Restaurar tab and "
        L"Archivo > Recuperar la\nbase de datos de una unidad de copia de seguridad...\n"),
     N_(L"Without BRODALF: your files are in <database id>\\<backup root> in this folder, with their\nown "
@@ -3101,6 +3106,7 @@ typedef struct {
     wchar_t *dest;
     int64_t want_size, want_mtime_ns, have_size, have_mtime_ns;
     int64_t version_id; /* what it was going to put there */
+    struct job *by;     /* the restore that left it alone, as g_redo has it */
 } conflict_row;
 
 static int64_t g_next_media; /* the Next backup tab's drive (see there) */
@@ -3189,6 +3195,7 @@ typedef struct job {
     wchar_t held_name[200];
     int pend;           /* restore: 1 kept as the restore that waits (in the database), 2 it finished the one that waited */
     int retried;        /* restore: run again once the passphrase was entered */
+    int in_row;         /* restore: another one ran or waited as it was asked for: they end as one result */
     int n_picks;        /* restore: these files or folders instead of source_id/rel */
     int64_t *pick_src;
     char **pick_rel;
@@ -4458,7 +4465,8 @@ static HWND g_header, g_warnbar, g_jobpanel, g_next_btn, g_log_btn;
  * to two buttons. */
 enum { WA_NONE, WA_CHANGED, WA_DAMAGED, WA_NEXT_TAB, WA_CHECK, WA_RELOCATE, WA_RESTORE_ROOT, WA_RISK, WA_LOCAL, WA_SCAN, WA_DELETED,
        WA_CUT_READ_BACK, WA_CUT_CHECK, WA_CUT_VERIFY, WA_CUT_TEST, WA_CUT_CONTINUE, WA_SHADOW_LEFT, WA_DISK_PROPS,
-       WA_IN_USE_SHADOW, WA_IN_USE_QUIET, WA_LINKS_ADD, WA_LINKS_DECLINE, WA_TOO_BIG, WA_SET_UP_AT, WA_SETTINGS, WA_KEPT_DB, WA_SET_UP_DRIVE };
+       WA_IN_USE_SHADOW, WA_IN_USE_QUIET, WA_LINKS_ADD, WA_LINKS_DECLINE, WA_TOO_BIG, WA_SET_UP_AT, WA_SETTINGS, WA_SET_UP_DRIVE,
+       WA_RECOVER_FROM };
 static int64_t g_gone_new; /* files gone from the backup roots since the user last looked */
 static int64_t g_gone_no_copy; /* of those, files no drive or extra place holds any version of (never backed up) */
 static int64_t g_gone_only_lost; /* of g_gone_no_copy, those with good copies on drives marked lost or broken */
@@ -4487,7 +4495,19 @@ static wchar_t g_recovered_from[MAX_PATH * 2 + 300];
 static int g_recover_scan;
 static int64_t g_recovered_saved; /* when the copy it came from was saved */
 static int g_recovered_lacks;         /* a later copy did not open: files may be on its drive that this database does not list */
-static wchar_t g_recovered_note[2600];
+/* What the note about it says is worked out from how things stand each time
+ * the warnings are (recovered_words): what the scan after opening found, -1
+ * with a backup root missing then; and the drives plugged in since, whose
+ * own copies BRODALF looked at. */
+static int g_recovered_told;
+static int64_t g_recovered_new, g_recovered_changed, g_recovered_deleted;
+static int64_t g_recovered_looked[64];
+static int g_n_recovered_looked;
+/* Drives with another copy of this database, for which the person chose to
+ * keep the open one: said in a warning until it is closed. lacks: files
+ * whose last backup the open one does not know. */
+static struct { int64_t id, lacks; } g_kept_open[8];
+static int g_n_kept_open;
 static int64_t g_behind_asked; /* files not brought up to date yet, as last asked about (ask_behind) */
 /* Plugged-in disks with this database's folder whose drive ID file is
  * damaged or missing, as the last look for drives found them: which drive
@@ -6714,6 +6734,7 @@ static int conflict_cb(void *ctx, const bd_conflict_info *c)
         j->cap_conf = cap;
     }
     conflict_row *r = &j->conf[j->n_conf++];
+    r->by = NULL;
     size_t len = strlen(c->source_name) + strlen(c->rel_path) + 4;
     char *where = malloc(len);
     if (where) snprintf(where, len, "%s\\%s", c->source_name, c->rel_path);
@@ -7192,11 +7213,15 @@ static bd_status run_backup_many(job *j)
         if (bs[i].catalog_copy_failed) {
             /* The drive's doing, named: the database on the PC is fine
              * (critique 0.23.0, U62, U160). */
-            if (bs[i].database_not_saved)
+            if (bs[i].database_not_saved) {
+                /* Why, as the save said it: its disk went away, is full, or
+                 * another program holds it. */
+                wchar_t *why = core_line(bs[i].not_saved_why);
                 swprintf(line, 700, T(L"%ls: the database on this PC could not be saved at the end of the backup, so no copy of it went "
-                                      L"there. Nothing is wrong with the drive. Another program may have held the database: back up again."),
-                         name);
-            else if (bs[i].catalog_copy_errno == ENOSPC)
+                                      L"there. Nothing is wrong with the drive. %ls Back up again once that is put right."),
+                         name, why ? why : L"");
+                free(why);
+            } else if (bs[i].catalog_copy_errno == ENOSPC)
                 swprintf(line, 700, T(L"%ls is full, so the database could not be copied to it: the copy there misses this backup. The database "
                                       L"on this PC is fine. Free some space on it, then back up to it again."), name);
             else if (bs[i].catalog_copy_errno)
@@ -7266,8 +7291,14 @@ static bd_status run_backup_many(job *j)
         say(j, T(L" The database on this PC is damaged, so it was not copied to the drives: the copies already on them stay "
                  L"as they were. Recover it from a drive with File > Recover the database from a backup drive..."));
     else if (not_saved == no_catalog && not_saved)
+    {
+        const bd_backup_stats *b = bs;
+        while (!b->database_not_saved) b++;
+        wchar_t *why = core_line(b->not_saved_why);
         say(j, T(L" The database on this PC could not be saved at the end of the backup, so no copy of it went to the drives. "
-                 L"Nothing is wrong with the drives. Another program may have held the database: back up again."));
+                 L"Nothing is wrong with the drives. %ls Back up again once that is put right."), why ? why : L"");
+        free(why);
+    }
     else if (no_catalog)
         say(j, TN(no_catalog, L" The database could not be copied to %lld drive: back up to it again to put one there.",
                   L" The database could not be copied to %lld drives: back up to them again to put one there."),
@@ -7878,8 +7909,12 @@ static DWORD WINAPI worker(LPVOID arg)
                 say(j, T(L" The database on this PC is damaged, so it was not copied to the drive: the copies already on it stay "
                          L"as they were. Recover it from the drive with File > Recover the database from a backup drive..."));
             else if (bs.database_not_saved)
+            {
+                wchar_t *why = core_line(bs.not_saved_why);
                 say(j, T(L" The database on this PC could not be saved at the end of the backup, so no copy of it went to the drive. "
-                         L"Nothing is wrong with the drive. Another program may have held the database: back up again."));
+                         L"Nothing is wrong with the drive. %ls Back up again once that is put right."), why ? why : L"");
+                free(why);
+            }
             else if (bs.catalog_copy_failed && bs.catalog_copy_errno == ENOSPC)
                 say(j, T(L" The drive is full, so the database could not be copied to it: the copy there misses this backup. The "
                          L"database on this PC is fine. Free some space on the drive, then back up to it again."));
@@ -8935,6 +8970,11 @@ static void enqueue(job *j)
                 job_free(j);
                 return;
             }
+    if (j->kind == JOB_RESTORE) {
+        if (g_busy && g_running_kind == JOB_RESTORE) j->in_row = 1;
+        for (job *q = g_queue; q; q = q->next)
+            if (q->kind == JOB_RESTORE) j->in_row = 1;
+    }
     job **tail = &g_queue;
     while (*tail) tail = &(*tail)->next;
     *tail = j;
@@ -9659,7 +9699,8 @@ static void set_marks(node_ref *r)
     r->damaged = damaged_in(r->source_id, r->rel, r->is_dir);
 }
 
-/* In a name's tooltip: a star when starred, [encrypted] when chosen,
+/* In a name's tooltip: a star when starred, [set to be encrypted] when
+ * chosen (that is the setting: the details say where plain copies are),
  * and what a bit-rot scan found damaged (Damaged files... lists it). */
 static void add_marks(wchar_t *text, size_t cap, int64_t source_id, const char *rel, int is_dir)
 {
@@ -9674,7 +9715,7 @@ static void add_marks(wchar_t *text, size_t cap, int64_t source_id, const char *
         swprintf(text + n, cap - n, T(L"   \x2605 starred"));
         n = wcslen(text);
     }
-    if (marks_has(&g_enc_keys, source_id, rel) && n < cap) swprintf(text + n, cap - n, T(L"   [encrypted]"));
+    if (marks_has(&g_enc_keys, source_id, rel) && n < cap) swprintf(text + n, cap - n, T(L"   [set to be encrypted]"));
 }
 
 /* The tree's icons are Windows' own, as in Explorer: from the file's
@@ -10317,6 +10358,7 @@ static void lv_widths(HWND lv, const int *want, int n)
 }
 
 static int g_files_want_status, g_files_want_copies; /* what its rows need, once measured (files_measure) */
+static int g_files_want_words;                       /* the widest state with no short form ("Changed since backup") */
 static int g_files_measured;                         /* the DPI they were measured at; 0: not yet */
 
 /* How wide the states and the drives' names of the rows in the list are.
@@ -10325,7 +10367,7 @@ static void files_measure(HDC dc)
 {
     if (g_files_measured == g_dpi) return;
     g_files_measured = g_dpi;
-    g_files_want_status = g_files_want_copies = 0;
+    g_files_want_status = g_files_want_copies = g_files_want_words = 0;
     const wchar_t *was_chip = NULL, *was_on = NULL;
     for (int i = 0; g_file_refs && i < g_file_n; i++) {
         const node_ref *r = g_file_refs[i];
@@ -10335,6 +10377,7 @@ static void files_measure(HDC dc)
         const wchar_t *chip = list_chip(r, buf, COUNT_OF(buf), &tone);
         if (chip && chip != was_chip) {
             int w = chip_w(dc, chip) + S(12);
+            if (!r->is_dir && w > g_files_want_words) g_files_want_words = w;
             if (w > g_files_want_status) g_files_want_status = w;
             was_chip = chip == buf ? NULL : chip; /* the fixed words are the same text each time */
         }
@@ -10393,13 +10436,17 @@ static void files_fit_cols(void)
     /* When it does not all fit: the date and the size keep their width (a
      * cut number misleads); the type gives way first, down to a least width,
      * then goes (the icon says it too); then the name gives up some, the
-     * state down to a folder's two numbers, and the drives last. */
+     * state down to its widest words (a folder's have a short form, its two
+     * numbers), and the drives. The words are cut last: they say that an
+     * edit has no copy yet ("Changed since backup"). */
     want[FC_NAME] = w * 32 / 100;
     if (want[FC_NAME] < S(180)) want[FC_NAME] = S(180);
     int total = 0;
     for (int c = 0; c < FC_COUNT; c++) total += want[c];
     const struct { int col, least; } order[] = {
-        {FC_TYPE, S(64)}, {FC_TYPE, 0}, {FC_NAME, S(150)}, {FC_STATUS, max(least_status, S(100))}, {FC_COPIES, S(72)},
+        {FC_TYPE, S(64)}, {FC_TYPE, 0}, {FC_NAME, S(150)},
+        {FC_STATUS, max(max(least_status, S(100)), g_files_want_words)}, {FC_COPIES, S(72)}, {FC_NAME, S(128)},
+        {FC_STATUS, max(least_status, S(100))},
         {FC_STATUS, least_status}, {FC_NAME, S(110)}};
     for (int i = 0; i < COUNT_OF(order) && total > w; i++) {
         int c = order[i].col, cut = want[c] - order[i].least;
@@ -10432,8 +10479,15 @@ static void files_place(const node_ref *folder)
                      T(L"Left out by a skip rule: still on this PC, no longer backed up; its copies are kept"));
         else if (folder->state == BD_STATE_DELETED)
             swprintf(info + n, COUNT_OF(info) - n, L"   \x00B7   %ls", T(L"Deleted from its folder; its copies are kept"));
-        else if (folder->away)
-            swprintf(info + n, COUNT_OF(info) - n, L"   \x00B7   %ls", T(L"Not on this PC: restore it from the drives its copies are on"));
+        else if (folder->away) {
+            int none = !(folder->copies_on && *folder->copies_on) && !(folder->older_on && *folder->older_on);
+            int64_t files = 0, held = 0;
+            if (none && !(folder->rel && *folder->rel) && bd_source_restorable(g_cat, folder->source_id, &files, &held) == BD_OK && held)
+                none = 0; /* older versions only */
+            swprintf(info + n, COUNT_OF(info) - n, L"   \x00B7   %ls",
+                     none ? T(L"Not on this PC, and no drive has a copy of what is in it")
+                          : T(L"Not on this PC: restore it from the drives its copies are on"));
+        }
         if (ghosts) {
             wchar_t faded[300];
             swprintf(faded, COUNT_OF(faded), TN(ghosts, L"%d faded: no drive that is plugged in has it", L"%d faded: no drive that is plugged in has them"),
@@ -10546,6 +10600,8 @@ static void files_up(void)
     files_select_where(from, NULL);
 }
 
+#define FILES_BARS (WM_APP + 91) /* posted to the file list after its columns were fitted to a new width */
+
 /* The list's words when it has no rows, drawn in its empty space. */
 static LRESULT CALLBACK files_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR ref)
 {
@@ -10575,8 +10631,24 @@ static LRESULT CALLBACK files_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_
         if (h == g_files && LOWORD(lp) != last_w) {
             last_w = LOWORD(lp);
             files_fit_cols(); /* a scroll bar came or went */
+            PostMessageW(h, FILES_BARS, 0, 0);
         }
         return res;
+    }
+    if (msg == FILES_BARS) {
+        /* A bar under columns that fit: the list put it there before the
+         * columns gave way to the bar beside them, and keeps it until one
+         * of them changes. */
+        RECT rc;
+        int total = 0;
+        GetClientRect(h, &rc);
+        for (int c = 0; c < FC_COUNT; c++) total += ListView_GetColumnWidth(h, c);
+        if ((GetWindowLongW(h, GWL_STYLE) & WS_HSCROLL) && total <= rc.right) {
+            int w = ListView_GetColumnWidth(h, FC_NAME);
+            ListView_SetColumnWidth(h, FC_NAME, w - 1);
+            ListView_SetColumnWidth(h, FC_NAME, w);
+        }
+        return 0;
     }
     return DefSubclassProc(h, msg, wp, lp);
 }
@@ -10917,6 +10989,7 @@ typedef struct figures {
     int64_t missing_gone[4];           /* the folder is there, but this many of its files are not */
     int64_t missing_new[4];            /* and this many the database does not know are (bd_root_replaced) */
     int missing_disk_there[4];         /* set to wait, but its disk or share is there (U205) */
+    int64_t missing_files[4], missing_held[4]; /* its files, and of those the ones a drive can give back */
     wchar_t missing_name[4][200];
     wchar_t missing_path[4][600];      /* its folder: looked for again when a disk is plugged in (U191) */
     int64_t last_scan_ms;
@@ -10939,6 +11012,8 @@ typedef struct figures {
     int64_t away_id;
     int away_disk_there; /* away_why BD_ROOT_NOT_FOUND for a root set to wait: its disk is there (U205) */
     wchar_t away_name[200], away_path[400];
+    wchar_t away_all[400]; /* all of them by name, or the first three */
+    int away_mixed;        /* not every one of them for the reason away_why gives */
     /* Backup roots that were stopped (no longer backed up): their files are
      * not in the counts, so the header says so (U148); the first one's name. */
     int n_stopped;
@@ -11015,6 +11090,14 @@ static int fig_away_cb(void *ctx, const bd_root_left_out *r, int64_t files, int6
     (void)bytes;
     figures *f = ctx;
     if (files <= 0) return 0;
+    if (f->away_roots < 4) {
+        size_t len = wcslen(f->away_all);
+        wchar_t *w = widen(r->name ? r->name : "");
+        swprintf(f->away_all + len, COUNT_OF(f->away_all) - len, L"%ls%.100ls", f->away_roots ? L", " : L"",
+                 f->away_roots == 3 ? L"..." : w ? w : L"");
+        free(w);
+    }
+    if (f->away_roots && f->away_why != (int)r->why) f->away_mixed = 1;
     if (f->away_roots++ == 0) {
         wchar_t *w = widen(r->name ? r->name : ""), *p = widen(r->path ? r->path : "");
         swprintf(f->away_name, 200, L"%ls", w ? w : L"");
@@ -11062,6 +11145,7 @@ static int fig_source_cb(void *ctx, const bd_source_info *s)
             f->missing_gone[f->n_missing] = s->files_gone;
             f->missing_new[f->n_missing] = s->files_new_there;
             f->missing_disk_there[f->n_missing] = s->disk_there;
+            bd_source_restorable(g_cat, s->source_id, &f->missing_files[f->n_missing], &f->missing_held[f->n_missing]);
             swprintf(f->missing_name[f->n_missing], 200, L"%ls", w ? w : L"");
             free(w);
             w = widen(s->path ? s->path : "");
@@ -11876,6 +11960,35 @@ static void kv_fit_cols(HWND lv, int cap)
     }
 }
 
+/* The drives and places holding plain copies of files set to be
+ * encrypted: "Red (3), Dropbox (1)" (critique 0.25.0, 29), or with
+ * no_counts, for one file, "Red, Dropbox". */
+typedef struct {
+    wchar_t text[600];
+    int n, no_counts;
+    int64_t ids[64], copies[64]; /* of the first ones */
+} plain_on_text;
+
+static int plain_on_cb(void *ctx, const bd_plain_on *on)
+{
+    plain_on_text *p = ctx;
+    if (p->n < (int)COUNT_OF(p->ids)) {
+        p->ids[p->n] = on->media_id;
+        p->copies[p->n] = on->copies;
+    }
+    size_t len = wcslen(p->text);
+    int nth = p->n++;
+    if (nth == 8) swprintf(p->text + len, COUNT_OF(p->text) - len, L", ...");
+    if (nth >= 8) return 0;
+    wchar_t *w = widen(on->label ? on->label : ""), tail[120] = L"";
+    const wchar_t *lost = !on->lost_why ? L"" : strcmp(on->lost_why, "broken") == 0 ? T(L"marked broken") : T(L"marked lost");
+    if (!p->no_counts) swprintf(tail, 120, L" (%lld%ls%ls)", (long long)on->copies, on->lost_why ? L", " : L"", lost);
+    else if (on->lost_why) swprintf(tail, 120, L" (%ls)", lost);
+    swprintf(p->text + len, COUNT_OF(p->text) - len, L"%ls%ls%ls", nth ? L", " : L"", w ? w : L"", tail);
+    free(w);
+    return 0;
+}
+
 /* For one file whose newest version has no good copy anywhere: which
  * version a restore gives instead. Empty when it gives the file as it is. */
 static void version_note(const node_ref *r, wchar_t *out, size_t cap)
@@ -12394,9 +12507,20 @@ static void show_detail(void)
             kv_row(g_detail, KV_FACT, T(L"Starred"), L"%ls%ls", st == 1 ? T(L"Goes to your extra places.")
                                                                         : T(L"With its folder: goes to your extra places."), there);
         }
-        if (en)
-            kv_row(g_detail, KV_FACT, T(L"Encrypted"), L"%ls", en == 1 ? T(L"On every drive and extra place it is copied to")
-                                                                       : T(L"With its folder, on every drive and extra place it is copied to"));
+        if (en) {
+            /* What is so, not only what was set: a copy made before stays
+             * readable, and this is where one looks before lending a drive. */
+            plain_on_text po;
+            memset(&po, 0, sizeof(po));
+            po.no_counts = !r->is_dir;
+            bd_encrypt_plain_media_in(g_cat, r->source_id, mr, r->is_dir, plain_on_cb, &po);
+            if (po.text[0]) {
+                kv_row(g_detail, KV_FACT, T(L"Encrypted"), L"%ls", en == 1 ? T(L"New copies only") : T(L"New copies only, with its folder"));
+                kv_row(g_detail, KV_FACT, T(L"Not encrypted"), T(L"Copies made before are on: %ls. Anyone who has the drive can read them."), po.text);
+            } else
+                kv_row(g_detail, KV_FACT, T(L"Encrypted"), L"%ls", en == 1 ? T(L"On every drive and extra place it is copied to")
+                                                                           : T(L"With its folder, on every drive and extra place it is copied to"));
+        }
         /* Windows' own encryption stays on this PC: a copy is plain unless
          * BRODALF encrypts it. */
         if (!r->is_dir && r->efs)
@@ -13421,6 +13545,7 @@ static void roots_back_now(void)
     /* The verdict: the root its files wait for is there again, to be scanned. */
     if ((f->away_why == BD_ROOT_NOT_FOUND || f->away_why == BD_ROOT_WAITING) && f->away_path[0] && is_folder(f->away_path)) {
         f->away_why = BD_ROOT_NOT_SCANNED;
+        if (f->away_roots > 1) f->away_mixed = 1;
         dropped++;
     }
     /* More missing than are listed: left to the next read. */
@@ -13442,6 +13567,8 @@ static void roots_back_now(void)
         memmove(&f->missing_gone[i], &f->missing_gone[i + 1], sizeof(f->missing_gone[0]) * (size_t)rest);
         memmove(&f->missing_new[i], &f->missing_new[i + 1], sizeof(f->missing_new[0]) * (size_t)rest);
         memmove(&f->missing_disk_there[i], &f->missing_disk_there[i + 1], sizeof(f->missing_disk_there[0]) * (size_t)rest);
+        memmove(&f->missing_files[i], &f->missing_files[i + 1], sizeof(f->missing_files[0]) * (size_t)rest);
+        memmove(&f->missing_held[i], &f->missing_held[i + 1], sizeof(f->missing_held[0]) * (size_t)rest);
         memmove(f->missing_name[i], f->missing_name[i + 1], sizeof(f->missing_name[0]) * (size_t)rest);
         memmove(f->missing_path[i], f->missing_path[i + 1], sizeof(f->missing_path[0]) * (size_t)rest);
         f->n_missing--;
@@ -13699,6 +13826,18 @@ static void update_drives_label(void)
                 warn_button(w, 1, WA_RELOCATE, g_figs->missing_id[i], L"%ls", T(L"Other choices..."));
                 continue;
             }
+            int no_copy = g_figs->missing_files[i] > 0 && !g_figs->missing_held[i];
+            if (g_figs->missing_gone[i] > 0 && no_copy) {
+                swprintf(w->title, 200, T(L"%ls does not hold its files"), g_figs->missing_name[i]);
+                swprintf(w->text, 900, TN(g_figs->missing_gone[i],
+                                          L"Its folder is there, but %lld file BRODALF knows in it is not. Nothing is marked deleted. No drive "
+                                          L"has a copy of any of its files, so they cannot be restored: say where they are now.",
+                                          L"Its folder is there, but %lld files BRODALF knows in it are not. Nothing is marked deleted. No drive "
+                                          L"has a copy of any of its files, so they cannot be restored: say where they are now."),
+                         (long long)g_figs->missing_gone[i]);
+                warn_button(w, 0, WA_RELOCATE, g_figs->missing_id[i], L"%ls", T(L"Where is it now?..."));
+                continue;
+            }
             if (g_figs->missing_gone[i] > 0) {
                 swprintf(w->title, 200, T(L"%ls does not hold its files"), g_figs->missing_name[i]);
                 swprintf(w->text, 900, TN(g_figs->missing_gone[i],
@@ -13718,10 +13857,18 @@ static void update_drives_label(void)
                      g_figs->missing_disk_there[i]
                          ? T(L"It waits for its disk, but the disk or share it is on is there: its folder, or one above it, was "
                              L"renamed or moved, and its new files are not backed up. Say where it is now.")
+                     : no_copy
+                         ? T(L"The last scan could not find this backup root, and no drive has a copy of any of its files: they are only "
+                             L"where it was. Plug in the disk it is on, or say where it is now.")
                          : T(L"The last scan could not find this backup root, so its files are not marked deleted. Say where it is now, or restore "
                              L"it from your backup drives."));
             warn_button(w, 0, WA_RELOCATE, g_figs->missing_id[i], L"%ls", T(L"Where is it now?..."));
-            warn_button(w, 1, WA_RESTORE_ROOT, g_figs->missing_id[i], L"%ls", T(L"Restore it..."));
+            if (!no_copy) warn_button(w, 1, WA_RESTORE_ROOT, g_figs->missing_id[i], L"%ls", T(L"Restore it..."));
+            size_t len = wcslen(w->text);
+            if (!no_copy && g_figs->missing_held[i] < g_figs->missing_files[i])
+                swprintf(w->text + len, 900 - len, TN(g_figs->missing_held[i], L" Only %lld of its %lld files has a copy there.",
+                                                      L" Only %lld of its %lld files have a copy there."),
+                         (long long)g_figs->missing_held[i], (long long)g_figs->missing_files[i]);
         }
         /* A job the last session left cut short, and a save that opening
          * finished: told once, as the database opened. */
@@ -14337,6 +14484,7 @@ enum { TABLE_DRIVES, TABLE_LARGEST, TABLE_DAMAGED, TABLE_CONFLICTS, TABLE_CHANGE
 /* What the engine reported during the last job that had problems. */
 static wchar_t **g_report;
 static int g_n_report;
+static int g_report_restore; /* they are from the restores that ran in a row last */
 static int64_t g_table_media; /* changed: the drive */
 static int g_table_everywhere; /* changed: the drive holds too few files to tell, so the list is over every drive */
 static void drive_name(const char *label, const char *location, wchar_t *out, size_t cap);
@@ -14380,7 +14528,9 @@ static void restore_damaged(int64_t node_id, int64_t version_id);
 static void restore_conflict(int row);
 static int g_table_n, g_table_pick;
 static int g_table_left_out; /* a file was left out from the table: scan again */
-/* The files the last restore left alone, from its job. */
+/* The files restores left alone, those of the newest restore first: kept
+ * until the same restore runs again, the file is restored some other way,
+ * or the person clears the list (keep_restore). */
 static conflict_row *g_conflicts;
 static int g_n_conflicts;
 
@@ -14836,10 +14986,10 @@ static void table_conflicts(HWND lv)
         table_add_version(c->version_id);
     }
     g_table_n = g_n_conflicts;
-    swprintf(g_table_empty, 400, L"%ls", T(L"The last restore left nothing alone."));
+    swprintf(g_table_empty, 400, L"%ls", T(L"No restore left anything alone."));
     lv_fit_all(lv, 1);
     SetDlgItemTextW(GetParent(lv), IDC_TABLE_TEXT,
-                    g_n_conflicts ? T(L"The last restore left these alone because another file was already where each would go: nothing "
+                    g_n_conflicts ? T(L"Restores left these alone because another file was already where each would go: nothing "
                                     L"was overwritten. Compare them, then pick one and press Restore the file... to put it beside "
                                     L"the one there, or in another folder.")
                                   : T(L"A file is left alone when a restore finds another file already where it would go."));
@@ -16981,8 +17131,109 @@ static job *restore_job_copy(const job *j)
     return r;
 }
 
-/* The last restore that left files alone, to run again keeping both. */
+/* The restores that left the files in g_conflicts alone, to run again
+ * keeping both (linked by next). */
 static job *g_redo;
+
+static int same_text(const char *a, const char *b) { return !strcmp(a ? a : "", b ? b : ""); }
+
+/* The same files into the same place, keeping both or not. */
+static int same_restore(const job *a, const job *b)
+{
+    if (a->source_id != b->source_id || a->version_id != b->version_id || a->undo_changes != b->undo_changes ||
+        a->deleted != b->deleted || a->n_picks != b->n_picks || !same_text(a->rel, b->rel) || !same_text(a->dest, b->dest))
+        return 0;
+    for (int i = 0; i < a->n_picks; i++)
+        if (a->pick_src[i] != b->pick_src[i] || !same_text(a->pick_rel[i], b->pick_rel[i]) ||
+            !same_text(a->pick_dest ? a->pick_dest[i] : NULL, b->pick_dest ? b->pick_dest[i] : NULL))
+            return 0;
+    return 1;
+}
+
+/* Forget the files restores left alone: all of them. */
+static void clear_conflicts(void)
+{
+    free_conflicts(g_conflicts, g_n_conflicts);
+    g_conflicts = NULL;
+    g_n_conflicts = 0;
+    while (g_redo) {
+        job *n = g_redo->next;
+        job_free(g_redo);
+        g_redo = n;
+    }
+}
+
+static int conflict_dest_cmp(const void *a, const void *b)
+{
+    return _wcsicmp(*(const wchar_t *const *)a, *(const wchar_t *const *)b);
+}
+
+/* Whether the file there now is the one the restore was going to put there
+ * (the other one was moved away and it was restored since). */
+static int conflict_solved(const conflict_row *c)
+{
+    WIN32_FILE_ATTRIBUTE_DATA a;
+    if (!c->dest || (c->have_size == c->want_size && c->have_mtime_ns == c->want_mtime_ns)) return 0;
+    if (!GetFileAttributesExW(c->dest, GetFileExInfoStandard, &a) || (a.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) return 0;
+    int64_t size = ((int64_t)a.nFileSizeHigh << 32) | a.nFileSizeLow;
+    int64_t t = (int64_t)(((ULONGLONG)a.ftLastWriteTime.dwHighDateTime << 32) | a.ftLastWriteTime.dwLowDateTime);
+    int64_t off = (t - 116444736000000000LL) - c->want_mtime_ns / 100;
+    return size == c->want_size && off > -20000000 && off < 20000000; /* FAT keeps 2 seconds */
+}
+
+/* A restore ended: the files it left alone go to the top of the list, with
+ * those that earlier restores left alone still under them. */
+static void keep_conflicts(job *j)
+{
+    int n = 0, new_n = j->n_conf;
+    conflict_row *all = calloc((size_t)(new_n + g_n_conflicts) + 1, sizeof(*all));
+    const wchar_t **dests = calloc((size_t)new_n + 1, sizeof(*dests));
+    job *by = new_n ? restore_job_copy(j) : NULL;
+    if (!all || !dests) {
+        free(all);
+        free(dests);
+        job_free(by);
+        return;
+    }
+    int nd = 0;
+    for (int i = 0; i < new_n; i++) {
+        j->conf[i].by = by;
+        if (j->conf[i].dest) dests[nd++] = j->conf[i].dest;
+        all[n++] = j->conf[i];
+    }
+    qsort(dests, (size_t)nd, sizeof(*dests), conflict_dest_cmp);
+    for (int i = 0; i < g_n_conflicts; i++) {
+        conflict_row *c = &g_conflicts[i];
+        const wchar_t *key = c->dest;
+        if ((c->by && same_restore(c->by, j)) || (j->version_id && j->version_id == c->version_id && j->restored > 0) ||
+            (key && nd && bsearch(&key, dests, (size_t)nd, sizeof(*dests), conflict_dest_cmp)) || conflict_solved(c)) {
+            free(c->where);
+            free(c->dest);
+        } else
+            all[n++] = *c;
+    }
+    free(dests);
+    free(g_conflicts);
+    g_conflicts = all;
+    g_n_conflicts = n;
+    free(j->conf);
+    j->conf = NULL;
+    j->n_conf = j->cap_conf = 0;
+    if (by) {
+        by->next = g_redo;
+        g_redo = by;
+    }
+    for (job **q = &g_redo; *q;) { /* restores none of whose files are listed any more */
+        int used = 0;
+        for (int i = 0; i < n && !used; i++) used = g_conflicts[i].by == *q;
+        if (used) q = &(*q)->next;
+        else {
+            job *drop = *q;
+            *q = drop->next;
+            job_free(drop);
+        }
+    }
+}
 
 /* A restore that ended with files only on encrypted copies, while the
  * passphrase is not entered: it asks for it once, then runs again. */
@@ -17137,7 +17388,7 @@ static void backup_previewed(job *p)
             pv.mass_change = 0;
             mass_change_said(1, 0);
         }
-        int unscanned = !pv.last_scan_ms && offer_scan;
+        int unscanned = !pv.last_scan_ms && !pv.roots_left_out && offer_scan; /* not roots that are not there */
         if (offer_scan && scan_is_old(pv.last_scan_ms)) {
             int r = ask_scan_first(pv.last_scan_ms);
             job *s = r == 621 ? new_job(JOB_SCAN) : NULL;
@@ -17393,9 +17644,34 @@ static void forget_pending(void)
 
 static void offer_root_here(int64_t source_id, const char *dest);
 
-/* The last restore, in words, for the Restore tab. */
-static wchar_t g_last_restore[SUMMARY_LEN];
+/* The last restore, in words, for the Restore tab; restores that ran in a
+ * row, a line each. */
+static wchar_t g_last_restore[SUMMARY_LEN * 2];
 static int64_t g_last_restore_ms;
+static int g_last_restore_n;
+
+/* How a restore ended, kept before the job panel says it. One that ran
+ * right after others goes with theirs: the files left alone, the problems
+ * and the lines, so the last one's end does not hide what the first left. */
+static void keep_restore(job *j)
+{
+    static int64_t problems;
+    FILETIME ft;
+    GetSystemTimeAsFileTime(&ft);
+    ULONGLONG t = ((ULONGLONG)ft.dwHighDateTime << 32) | ft.dwLowDateTime;
+    g_last_restore_ms = (int64_t)((t - 116444736000000000ULL) / 10000ULL);
+    size_t at = j->in_row ? wcslen(g_last_restore) : 0;
+    if (!at) {
+        problems = 0;
+        g_last_restore_n = 0;
+    }
+    if (at + 8 < COUNT_OF(g_last_restore))
+        swprintf(g_last_restore + at, COUNT_OF(g_last_restore) - at, L"%ls%.*ls", at ? L"\n    " : L"",
+                 (int)(COUNT_OF(g_last_restore) - at - 6), j->summary);
+    g_last_restore_n++;
+    j->n_problems = problems += j->n_problems;
+    keep_conflicts(j);
+}
 
 /* Restoring the changed files as they were is not kept to continue: how it
  * goes on once the other drive is there. */
@@ -17406,25 +17682,9 @@ static const wchar_t *undo_again_words(void)
 
 static void after_restore(job *j)
 {
-    {
-        FILETIME ft;
-        GetSystemTimeAsFileTime(&ft);
-        ULONGLONG t = ((ULONGLONG)ft.dwHighDateTime << 32) | ft.dwLowDateTime;
-        g_last_restore_ms = (int64_t)((t - 116444736000000000ULL) / 10000ULL);
-        swprintf(g_last_restore, SUMMARY_LEN, L"%ls", j->summary);
-    }
     /* Put back in their roots: a scan finds them there, so they are no
      * longer listed as deleted and the warning about them goes (UX review 7). */
     if (j->put_back && j->restored > 0) enqueue(new_job(JOB_SCAN));
-    /* What the restore left alone replaces the last restore's list. */
-    free_conflicts(g_conflicts, g_n_conflicts);
-    g_conflicts = j->conf;
-    g_n_conflicts = j->n_conf;
-    j->conf = NULL;
-    j->n_conf = j->cap_conf = 0;
-    /* Kept to run again keeping both (the table of them offers it). */
-    job_free(g_redo);
-    g_redo = j->rest_conflict > 0 ? restore_job_copy(j) : NULL;
     /* No question: the job panel offers to compare them, and the Restore
      * tab lists them. */
     if (j->version_id || j->n_picks || j->undo_changes) {
@@ -18168,7 +18428,6 @@ static void copies_named_clear(void)
 
 /* A drive whose copy of the database was not taken, though that one knows
  * backups the open one does not: a warning stays until it is. */
-static int64_t g_kept_db_id, g_kept_db_files;
 
 /* The newest copy of the database on a plugged-in drive, next to the open
  * one: a later revision (the open database may be an older copy, recovered
@@ -18245,9 +18504,9 @@ static int offer_drive_database(int64_t id)
         tc.nDefaultButton = recover_first ? 4200 : 4201;
         int pressed = 4201;
         if (SUCCEEDED(task_dialog(&tc, &pressed, NULL, NULL)) && pressed == 4200 && dc.path) recovered = recover_copy(dc.path, 1);
-        if (!recovered && lacks) {
-            g_kept_db_id = id;
-            g_kept_db_files = lacks;
+        if (!recovered && g_n_kept_open < (int)COUNT_OF(g_kept_open)) {
+            g_kept_open[g_n_kept_open].id = id;
+            g_kept_open[g_n_kept_open++].lacks = lacks;
         }
     } else {
         swprintf(content, 2000, T(L"%ls holds two different copies of version %lld of this database: two copies of it were used "
@@ -18262,24 +18521,31 @@ static int offer_drive_database(int64_t id)
     return recovered;
 }
 
-/* The question again, from the warning left when it was declined. */
-static void offer_kept_database(void)
+/* From the warning that the open database was kept: the same question. */
+static void offer_kept_again(int64_t id)
 {
-    int64_t id = g_kept_db_id;
     bd_drive_catalog dc;
-    if (!id) return;
+    wchar_t name[600], line[900];
+    media_name(id, name, 600);
     if (bd_media_catalog_compare(g_cat, id, &dc) != BD_OK || !dc.path) {
-        wchar_t name[600], q[900];
-        media_name(id, name, 600);
-        swprintf(q, 900, T(L"Plug in %ls first."), name);
-        MessageBoxW(g_main, q, APP_NAME, MB_ICONINFORMATION);
+        swprintf(line, 900, T(L"Plug in %ls first."), name);
+        MessageBoxW(g_main, line, APP_NAME, MB_ICONINFORMATION);
         return;
     }
     free(dc.path);
+    int n = 0;
     for (int i = 0; i < g_n_dbcopy_offered; i++)
-        if (g_dbcopy_offered[i] == id) g_dbcopy_offered[i] = 0;
-    g_kept_db_id = 0;
-    offer_drive_database(id);
+        if (g_dbcopy_offered[i] != id) g_dbcopy_offered[n++] = g_dbcopy_offered[i];
+    g_n_dbcopy_offered = n;
+    n = 0;
+    for (int i = 0; i < g_n_kept_open; i++)
+        if (g_kept_open[i].id != id) g_kept_open[n++] = g_kept_open[i];
+    g_n_kept_open = n;
+    if (offer_drive_database(id)) return;
+    if (g_n_kept_open == n) {
+        swprintf(line, 900, T(L"%ls no longer holds a newer copy of this database."), name);
+        log_append(line);
+    }
     update_drives_label();
 }
 
@@ -20039,6 +20305,16 @@ static int relocate_source(const source_place *sp)
         swprintf(body, MAX_PATH * 4 + 800, T(L"%ls was not there when BRODALF scanned. Nothing in it is marked deleted. If it is "
                                             L"somewhere else, for example under another user name or on another drive letter, choose "
                                             L"where it is now: its files keep their copies and history."), sp->path);
+    /* What restoring it would give, before it is offered: with nothing on
+     * any drive, these files are only where the root was. */
+    int64_t files = 0, held = 0;
+    bd_source_restorable(g_cat, sp->id, &files, &held);
+    int no_copy = files > 0 && !held;
+    if (no_copy && !(here && !emptied)) {
+        size_t len = wcslen(body);
+        swprintf(body + len, COUNT_OF(body) - len, L"\n\n%ls",
+                 T(L"No drive has a copy of any of its files, so they cannot be restored: they are only where this backup root was."));
+    }
     /* It waits already: said, and the wait can be ended here (U151). */
     int waits = sp->waiting && (unplugged || network);
     if (waits) {
@@ -20061,10 +20337,16 @@ static int relocate_source(const source_place *sp)
     }
     for (;;) {
         TASKDIALOG_BUTTON b[6 + PLACES_SHOWN];
+        wchar_t some[500];
         const wchar_t *restore_text = T(L"Restore it from my backup drives...\nBRODALF says which drives to plug in, then puts the files "
                                         L"in a folder you choose.");
+        if (held < files) {
+            swprintf(some, 500, TN(held, L"%ls Only %lld of its %lld files has a copy.", L"%ls Only %lld of its %lld files have a copy."), restore_text,
+                     (long long)held, (long long)files);
+            restore_text = some;
+        }
         int n = 0;
-        if (replaced) { /* first, and what Enter does */
+        if (replaced && !no_copy) { /* first, and what Enter does */
             b[n].nButtonID = PLACE_RESTORE;
             b[n++].pszButtonText = restore_text;
         }
@@ -20089,7 +20371,7 @@ static int relocate_source(const source_place *sp)
         }
         b[n].nButtonID = PLACE_PICK;
         b[n++].pszButtonText = here && !emptied ? T(L"Choose where it is now...") : T(L"It is somewhere else: choose where...");
-        if (!replaced && (!here || emptied)) {
+        if (!replaced && !no_copy && (!here || emptied)) {
             b[n].nButtonID = PLACE_RESTORE;
             b[n++].pszButtonText = restore_text;
         }
@@ -20114,7 +20396,7 @@ static int relocate_source(const source_place *sp)
         tc.pszContent = body;
         tc.cButtons = (UINT)n;
         tc.pButtons = b;
-        if (replaced) tc.nDefaultButton = PLACE_RESTORE;
+        if (replaced && !no_copy) tc.nDefaultButton = PLACE_RESTORE;
         root_wait rw = {sp->path, 0};
         if (!here) {
             tc.dwFlags |= TDF_CALLBACK_TIMER;
@@ -20802,8 +21084,14 @@ static int drive_menu_cb(void *ctx, const bd_media_info *m)
             swprintf(what, 400, T(L"up to date with what the scan %ls could read (%ls free)"), when, freeb);
         else
             swprintf(what, 400, T(L"up to date as of the scan %ls (%ls free)"), when, freeb);
+    } else if (g && g->has_pv && g->pv.roots_left_out > 0) {
+        /* Every backup root is away, or held back: not "up to date", which
+         * a drive with no copy at all would read too. */
+        swprintf(what, 400, TN(g->pv.roots_left_out, L"nothing to copy: %lld backup root is left out until it is back (%ls free)",
+                               L"nothing to copy: %lld backup roots are left out until they are back (%ls free)"),
+                 (long long)g->pv.roots_left_out, freeb);
     } else if (g && g->has_pv) {
-        swprintf(what, 400, T(L"up to date (%ls free)"), freeb);
+        swprintf(what, 400, T(L"nothing to copy: your backup roots are not scanned yet (%ls free)"), freeb);
     } else {
         swprintf(what, 400, T(L"%ls free"), freeb);
     }
@@ -23145,10 +23433,10 @@ static void restore_damaged(int64_t node_id, int64_t version_id)
     enqueue(j);
 }
 
-/* A file the last restore left alone, picked in the table of them: restore
- * it beside the file that is there, all of them beside theirs (the last
- * restore again, keeping both), or it into another folder. Nothing is
- * overwritten either way. */
+/* A file a restore left alone, picked in the table of them: restore it
+ * beside the file that is there, all of them beside theirs (the restores
+ * that left them again, keeping both), or it into another folder. Nothing
+ * is overwritten either way. */
 static void restore_conflict(int row)
 {
     if (row < 0 || row >= g_n_conflicts) return;
@@ -23161,10 +23449,10 @@ static void restore_conflict(int row)
     wchar_t name[600], one[900], all[600];
     beside_name(vid, c->dest, name, 600);
     swprintf(one, 900, T(L"Restore it beside the file there\nAs \"%ls\", in the same folder. Nothing is overwritten."), name);
-    swprintf(all, 600, TN(g_n_conflicts, L"Restore all %d beside the files there\nThe last restore runs again and puts the file it left alone "
-                                         L"beside the one there. What it restored already is only compared, not copied again.",
-                          L"Restore all %d beside the files there\nThe last restore runs again and puts each file it left alone "
-                          L"beside the one there. What it restored already is only compared, not copied again."),
+    swprintf(all, 600, TN(g_n_conflicts, L"Restore all %d beside the files there\nThe restore runs again and puts the file it left alone beside the "
+                                         L"one there. What is restored already is only compared, not copied again.",
+                          L"Restore all %d beside the files there\nWhat left them alone runs again and puts each one beside the file "
+                          L"there. What is restored already is only compared, not copied again."),
              g_n_conflicts);
     TASKDIALOG_BUTTON b[3];
     int nb = 0;
@@ -23209,8 +23497,9 @@ static void restore_conflict(int row)
         j->keep_both = 1;
         enqueue(j);
     } else if (pressed == RB_BESIDE_ALL && g_redo) {
-        job *j = restore_job_copy(g_redo);
-        if (j) {
+        for (const job *q = g_redo; q; q = q->next) {
+            job *j = restore_job_copy(q);
+            if (!j) break;
             j->keep_both = 1;
             enqueue(j);
         }
@@ -23929,7 +24218,7 @@ static void create_menu_bar(HWND hwnd)
     AppendMenuW(g_menu_view, MF_STRING, ID_M_DELETED, T(L"Deleted f&iles..."));
     AppendMenuW(g_menu_view, MF_STRING, ID_M_DAMAGED, T(L"Da&maged files (found by the damage check)..."));
     AppendMenuW(g_menu_view, MF_STRING, ID_M_IN_USE, T(L"Files that were in &use at the last scan..."));
-    AppendMenuW(g_menu_view, MF_STRING, ID_M_CONFLICTS, T(L"Files t&he last restore left alone..."));
+    AppendMenuW(g_menu_view, MF_STRING, ID_M_CONFLICTS, T(L"Files t&hat restores left alone..."));
     AppendMenuW(g_menu_view, MF_SEPARATOR, 0, NULL);
     AppendMenuW(g_menu_view, MF_STRING, ID_M_REFRESH, T(L"&Refresh"));
     AppendMenuW(g_menu_view, MF_SEPARATOR, 0, NULL);
@@ -25415,13 +25704,6 @@ static int gone_no_copy_cb(void *ctx, const bd_deleted_info *d)
 
 static void later_files_words(wchar_t *out, size_t cap);
 
-/* One more sentence for the note on the database recovered. */
-static void note_more(const wchar_t *more)
-{
-    size_t n = wcslen(g_recovered_note), cap = COUNT_OF(g_recovered_note);
-    if (more[0] && n + wcslen(more) + 2 < cap) swprintf(g_recovered_note + n, cap - n, L" %ls", more);
-}
-
 /* The drives not plugged in, which may hold a newer copy of the database
  * than the one recovered (critique 0.26.0, 93), as the command line says
  * it. */
@@ -25440,20 +25722,80 @@ static int newer_away_cb(void *ctx, const bd_media_info *m)
     return 0;
 }
 
-static void away_newer_words(wchar_t *out, size_t cap)
+static void away_newer_words(const newer_away *a, wchar_t *out, size_t cap)
 {
-    newer_away a;
-    memset(&a, 0, sizeof(a));
     out[0] = 0;
-    if (bd_list_media(g_cat, newer_away_cb, &a) != BD_OK || !a.n) return;
+    if (!a->n) return;
     wchar_t when[64];
     format_time_ms(g_recovered_saved, when, 64);
     swprintf(out, cap,
-             TN(a.n, L"Not looked at, as it is not plugged in: %ls. If it was backed up after %ls, it holds a newer copy of the "
+             TN(a->n, L"Not looked at, as it is not plugged in: %ls. If it was backed up after %ls, it holds a newer copy of the "
                      L"database: plug it in and recover from it instead.",
                 L"Not looked at, as they are not plugged in: %ls. If one was backed up after %ls, it holds a newer copy of the "
                 L"database: plug it in and recover from it instead."),
-             a.names, when);
+             a->names, when);
+}
+
+/* The database recovered from a drive, as things stand now, from the
+ * figures: "" while none was, or its scan is not done. */
+static void recovered_words(wchar_t *out, size_t cap)
+{
+    const figures *f = g_figs;
+    out[0] = 0;
+    if (!g_recovered_told || !f) return;
+    int missing = f->n_missing + f->n_waiting;
+    if (missing)
+        /* The counts would say nothing of it (critique 0.26.0, 20). */
+        swprintf(out, cap,
+                 TN(missing, L"It came from %ls. %d backup root was not found, so what changed in it since is not known.",
+                    L"It came from %ls. %d backup roots were not found, so what changed in them since is not known."),
+                 g_recovered_from, missing);
+    else if (g_recovered_new < 0)
+        swprintf(out, cap, T(L"It came from %ls. Every backup root was found and scanned since."), g_recovered_from);
+    else {
+        /* Each count with its own singular or plural (U81). */
+        wchar_t n_new[64], n_changed[64], n_deleted[64];
+        swprintf(n_new, 64, TN(g_recovered_new, L"%lld new file", L"%lld new files"), (long long)g_recovered_new);
+        swprintf(n_changed, 64, TN(g_recovered_changed, L"%lld changed file", L"%lld changed files"), (long long)g_recovered_changed);
+        swprintf(n_deleted, 64, TN(g_recovered_deleted, L"%lld deleted file", L"%lld deleted files"), (long long)g_recovered_deleted);
+        swprintf(out, cap, T(L"It came from %ls. Since that copy was saved, the scan found %ls, %ls and %ls."), g_recovered_from, n_new,
+                 n_changed, n_deleted);
+    }
+    size_t n = wcslen(out);
+    int64_t behind = f->us.files_older_here + f->us.files_missing_here;
+    if (behind)
+        swprintf(out + n, cap - n, L" %ls", T(L"Bring the files up to date before you back up."));
+    else if (!missing && f->has_risk && f->risk.files_at_risk > 0) swprintf(out + n, cap - n, L" %ls", T(L"Back up to bring your drives up to date."));
+    n = wcslen(out);
+    /* What is gone from the roots since is only on the drive. */
+    if (g_recovered_lacks)
+        swprintf(out + n, cap - n, L" %ls",
+                 T(L"Files backed up later may be on the drive although this database does not list them; the log says where."));
+    /* Drives not plugged in since: one plugged in was looked at then, and
+     * a newer copy on it asked about. */
+    newer_away a;
+    memset(&a, 0, sizeof(a));
+    for (int i = 0; i < f->dl.n; i++) {
+        const drive_snap *d = &f->dl.items[i];
+        if (d->secondary || d->lost_ms) continue;
+        int looked = 0;
+        for (int k = 0; k < g_n_recovered_looked; k++) looked |= g_recovered_looked[k] == d->id;
+        if (looked) continue;
+        if (d->connected) {
+            if (g_n_recovered_looked < (int)COUNT_OF(g_recovered_looked)) g_recovered_looked[g_n_recovered_looked++] = d->id;
+            continue;
+        }
+        size_t len = wcslen(a.names);
+        wchar_t *w = widen(d->label);
+        if (a.n < 5) swprintf(a.names + len, COUNT_OF(a.names) - len, L"%ls%.120ls", a.n ? L", " : L"", w ? w : L"?");
+        else if (a.n == 5) swprintf(a.names + len, COUNT_OF(a.names) - len, L", ...");
+        free(w);
+        a.n++;
+    }
+    wchar_t more[1200];
+    away_newer_words(&a, more, COUNT_OF(more));
+    n = wcslen(out);
+    if (more[0] && n + wcslen(more) + 2 < cap) swprintf(out + n, cap - n, L" %ls", more);
 }
 
 typedef struct { wchar_t names[400]; int64_t files; } behind_away;
@@ -25539,36 +25881,16 @@ static void after_scan(job *j)
     if (g_recover_scan && j->after_open && j->status == BD_OK) {
         /* What the recovered copy did not know, said where it stays in view. */
         g_recover_scan = 0;
-        /* Each count with its own singular or plural (U81). */
-        wchar_t n_new[64], n_changed[64], n_deleted[64];
-        swprintf(n_new, 64, TN(j->scan_new, L"%lld new file", L"%lld new files"), (long long)j->scan_new);
-        swprintf(n_changed, 64, TN(j->scan_changed, L"%lld changed file", L"%lld changed files"), (long long)j->scan_changed);
-        swprintf(n_deleted, 64, TN(j->scan_deleted, L"%lld deleted file", L"%lld deleted files"), (long long)j->scan_deleted);
-        /* With a backup root not found the counts say nothing of it (critique
-         * 0.26.0, 20). */
-        if (j->roots_missing)
-            swprintf(g_recovered_note, COUNT_OF(g_recovered_note),
-                     TN(j->roots_missing, L"It came from %ls. %lld backup root was not found, so what changed in it since is not known.",
-                        L"It came from %ls. %lld backup roots were not found, so what changed in them since is not known."),
-                     g_recovered_from, (long long)j->roots_missing);
-        else if (j->behind)
-            swprintf(g_recovered_note, COUNT_OF(g_recovered_note),
-                     TN(j->behind, L"It came from %ls. %lld file on this PC is not brought up to date yet: do that before you back up.",
-                        L"It came from %ls. %lld files on this PC are not brought up to date yet: do that before you back up."),
-                     g_recovered_from, (long long)j->behind);
-        else
-            swprintf(g_recovered_note, COUNT_OF(g_recovered_note),
-                     T(L"It came from %ls. Since that copy was saved, the scan found %ls, %ls and %ls. "
-                       L"Back up to bring your drives up to date."),
-                     g_recovered_from, n_new, n_changed, n_deleted);
+        g_recovered_told = 1;
+        g_recovered_new = j->roots_missing ? -1 : j->scan_new;
+        g_recovered_changed = j->scan_changed;
+        g_recovered_deleted = j->scan_deleted;
         wchar_t more[MAX_PATH * 4 + 1000];
-        /* Said here too when this scan found every backup root: what is gone
-         * from them since is only on the drive. */
-        if (g_recovered_lacks)
-            note_more(T(L"Files backed up later may be on the drive although this database does not list them; the log says where."));
-        away_newer_words(more, COUNT_OF(more));
+        newer_away a;
+        memset(&a, 0, sizeof(a));
+        bd_list_media(g_cat, newer_away_cb, &a);
+        away_newer_words(&a, more, COUNT_OF(more));
         if (more[0]) log_append(more);
-        note_more(more);
         update_drives_label();
     }
     if (j->roots_missing) ask_missing_roots();
@@ -26022,7 +26344,7 @@ static const int g_place_btns[] = {ID_PLACE_ADD, ID_PLACE_BACKUP, ID_PLACE_LIMIT
 static const int g_enc_btns[] = {ID_ENC_PASS, ID_ENC_LOCK, ID_ENC_KEY, ID_ENC_SHEET, ID_ENC_DRIVE, ID_ENC_CATALOG};
 static const int g_enc_btns2[] = {ID_ENC_ADD, ID_ENC_PICK, ID_ENC_REMOVE, ID_ENC_SHOW};
 static const int g_rest_btns[] = {ID_REST_SEL, ID_REST_ALL, ID_REST_DELETED, ID_REST_CHANGED, ID_REST_CONTINUE};
-static const int g_rest_btns2[] = {ID_REST_OPEN, ID_REST_TABLE};
+static const int g_rest_btns2[] = {ID_REST_OPEN, ID_REST_TABLE, ID_REST_CLEAR};
 
 /* What each row of a page's list is. */
 /* adds_nothing: on the Next backup tab, a drive on the disk of a drive set
@@ -26107,9 +26429,14 @@ static LRESULT CALLBACK page_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             SetBkColor(dc, g_dark ? DARK_BG : GetSysColor(COLOR_WINDOW));
             return (LRESULT)(g_dark ? g_br_bg : GetSysColorBrush(COLOR_WINDOW));
         }
-        if (theme_ctlcolor(msg, wp, lp, &r)) return r;
+        /* A warning over the encrypted folders: plain copies of them. */
+        int warn = !g_hc && (HWND)lp == CTL(ID_ENC_PLAIN);
+        if (theme_ctlcolor(msg, wp, lp, &r)) {
+            if (warn) SetTextColor(dc, tone_text(TONE_WARN));
+            return r;
+        }
         /* Labels, check boxes and read-only text on the page's own colour. */
-        SetTextColor(dc, GetSysColor(COLOR_WINDOWTEXT));
+        SetTextColor(dc, warn ? tone_text(TONE_WARN) : GetSysColor(COLOR_WINDOWTEXT));
         SetBkColor(dc, GetSysColor(COLOR_WINDOW));
         return (LRESULT)GetSysColorBrush(COLOR_WINDOW);
     }
@@ -26491,6 +26818,29 @@ static int list_rows_need(HWND lv)
     return three - (font_h(g_font) + S(2)) * 2;
 }
 
+/* The same for a list whose rows are few: as many as it has, one at least
+ * and three at most, so that a text over it folds only for rows there are. */
+static int list_few_rows(HWND lv)
+{
+    int n = lv ? ListView_GetItemCount(lv) : 0, three = list_three_rows(lv);
+    RECT r;
+    if (n < 1 || n > 2 || !ListView_GetItemRect(lv, 0, &r, LVIR_BOUNDS) || r.bottom <= r.top) return n ? three : list_rows_need(lv);
+    three -= (3 - n) * (r.bottom - r.top);
+    HWND hd = ListView_GetHeader(lv);
+    int cols = 0;
+    for (int c = 0, nc = hd ? Header_GetItemCount(hd) : 0; c < nc; c++) cols += ListView_GetColumnWidth(lv, c);
+    GetClientRect(lv, &r);
+    return cols && cols < r.right ? three - GetSystemMetrics(SM_CYHSCROLL) : three; /* no scroll bar under them */
+}
+
+/* How tall the warning over the encrypted folders is at width w: never
+ * folded, and nothing while there is none. */
+static int enc_plain_height(int w)
+{
+    HWND h = CTL(ID_ENC_PLAIN);
+    return GetWindowTextLengthW(h) > 0 ? text_height(h, w) + S(4) : 0;
+}
+
 /* Three lines of the details. */
 static int detail_three_lines(void)
 {
@@ -26543,8 +26893,8 @@ static int page_min_height(int tab, int w)
                line + S(2) + flow_height(g_place_btns, COUNT_OF(g_place_btns), iw) + gap + list_three_rows(CTL(ID_PLACE_LIST)) + pad;
     case TAB_ENCRYPT: {
         int state = list_three_rows(CTL(ID_ENC_STATE)), sneed = enc_state_need();
-        return pad + line + gap + flow_height(g_enc_btns, COUNT_OF(g_enc_btns), iw) + gap + (state < sneed ? state : sneed) + gap + line +
-               S(2) + flow_height(g_enc_btns2, COUNT_OF(g_enc_btns2), iw) + gap + list_three_rows(CTL(ID_ENC_LIST)) + pad;
+        return pad + line + gap + flow_height(g_enc_btns, COUNT_OF(g_enc_btns), iw) + gap + (state < sneed ? state : sneed) + gap +
+               enc_plain_height(iw) + line + S(2) + flow_height(g_enc_btns2, COUNT_OF(g_enc_btns2), iw) + gap + list_few_rows(CTL(ID_ENC_LIST)) + pad;
     }
     case TAB_RESTORE:
         return pad + line + gap + flow_height(g_rest_btns, COUNT_OF(g_rest_btns), iw) + gap + fh * 2 + S(8) + gap + line + S(2) +
@@ -26716,21 +27066,24 @@ static void layout_pages(void)
 
     page_area(TAB_ENCRYPT, &w, &h);
     iw = w - pad * 2;
-    /* Encryption: the table and the folders keep three rows each; in a
-     * low window the text at the top folds first, then the words over the
-     * folders (U82, U230). */
+    /* Encryption: the table keeps three rows and the folders as many as
+     * they have, up to three; in a low window the text at the top folds
+     * first, then the words over the folders (U82, U230). The warning that
+     * plain copies of them are left on drives never folds. */
     {
         HWND in = CTL(ID_ENC_INTRO), lb = CTL(ID_ENC_LABEL), sl = CTL(ID_ENC_STATE), el = CTL(ID_ENC_LIST);
-        int need = enc_state_need(), state = list_three_rows(sl), three = list_rows_need(el);
+        HWND pc = CTL(ID_ENC_PLAIN);
+        int need = enc_state_need(), state = list_three_rows(sl), three = list_few_rows(el), pch = enc_plain_height(iw);
         if (state > need) state = need;
+        put_shown(pc, pch > 0);
         int eb = flow_height(g_enc_btns, COUNT_OF(g_enc_btns), iw), eb2 = flow_height(g_enc_btns2, COUNT_OF(g_enc_btns2), iw);
-        int room = h - (pad + gap + eb + gap + state + gap + S(2) + eb2 + gap + three + pad);
+        int room = h - (pad + gap + eb + gap + state + gap + pch + S(2) + eb2 + gap + three + pad);
         int lh = fold_height(lb, iw, room - fold_height(in, iw, 0));
         int ih = fold_height(in, iw, room - lh);
         y = pad + fold_mv(in, pad, pad, iw, ih) + gap;
         y += flow(g_enc_btns, COUNT_OF(g_enc_btns), pad, y, iw) + gap;
         /* The table as tall as its rows, within reason; the folders get the rest. */
-        int left = h - y - pad - (gap + lh + S(2) + eb2 + gap);
+        int left = h - y - pad - (gap + pch + lh + S(2) + eb2 + gap);
         part = need;
         if (part > left * 60 / 100) part = left * 60 / 100;
         if (part < left * 30 / 100) part = left * 30 / 100;
@@ -26738,6 +27091,7 @@ static void layout_pages(void)
         if (part < state) part = state;
         y += mv(sl, pad, y, iw, part) + gap;
         lv_fit_all(sl, 2);
+        if (pch) y += fold_mv(pc, pad, y, iw, pch - S(4)) + S(4);
         y += fold_mv(lb, pad, y, iw, lh) + S(2);
         y += flow(g_enc_btns2, COUNT_OF(g_enc_btns2), pad, y, iw) + gap;
         mv(el, pad, y, iw, h - y - pad);
@@ -26890,6 +27244,7 @@ static void create_pages(HWND hwnd)
         ListView_SetExtendedListViewStyle(CTL(ID_ENC_STATE), LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_LABELTIP);
     }
     page_fold_label(TAB_ENCRYPT, ID_ENC_LABEL, T(L"Folders encrypted on every drive and extra place they are copied to:"));
+    page_fold_label(TAB_ENCRYPT, ID_ENC_PLAIN, L"");
     page_button(TAB_ENCRYPT, T(L"Encrypt what is selected in Files"), ID_ENC_ADD);
     page_button(TAB_ENCRYPT, T(L"Choose a folder to encrypt..."), ID_ENC_PICK);
     page_button(TAB_ENCRYPT, T(L"Stop encrypting it..."), ID_ENC_REMOVE);
@@ -26910,9 +27265,10 @@ static void create_pages(HWND hwnd)
     page_button(TAB_RESTORE, T(L"Restore the changed files as they were..."), ID_REST_CHANGED);
     page_button(TAB_RESTORE, T(L"Continue the restore that waits for drives"), ID_REST_CONTINUE);
     page_text(TAB_RESTORE, ID_REST_PLAN);
-    page_fold_label(TAB_RESTORE, ID_REST_LABEL, T(L"Files the last restore left alone"));
+    page_fold_label(TAB_RESTORE, ID_REST_LABEL, T(L"Files that restores left alone: none."));
     page_button(TAB_RESTORE, T(L"Open in Explorer"), ID_REST_OPEN);
     page_button(TAB_RESTORE, T(L"Show them in a window..."), ID_REST_TABLE);
+    page_button(TAB_RESTORE, T(L"Clear this list"), ID_REST_CLEAR);
     {
         static const wchar_t *cols[] = {N_(L"File"), N_(L"Where it would go"), N_(L"Backed-up size"), N_(L"Backed-up modified"), N_(L"Size there"),
                                         N_(L"Modified there"), N_(L"Newer")};
@@ -27407,6 +27763,9 @@ static void fill_next(void)
                         wadd(&t, TN(f->n_missing, L"%d backup root could not be found at the last scan, so its new and changed files are not counted.",
                                     L"%d backup roots could not be found at the last scan, so their new and changed files are not counted."),
                              f->n_missing);
+                    else if (f && f->away_files > 0 && f->away_roots > 1)
+                        wadd(&t, T(L"%d backup roots are left out of backups until they are back (%ls), so their files are not counted."),
+                             f->away_roots, f->away_all);
                     else if (f && f->away_files > 0)
                         wadd(&t, T(L"%ls is left out of backups until it is back, so its files are not counted."), f->away_name);
                     else if (f && f->has_risk && f->risk.roots_not_scanned > 0)
@@ -28407,27 +28766,6 @@ static int enc_row_cb(void *ctx, const bd_mark_info *m)
     return 0;
 }
 
-/* The drives and places holding plain copies of files set to be
- * encrypted: "Red (3), Dropbox (1)" (critique 0.25.0, 29). */
-typedef struct { wchar_t text[600]; int n; } plain_on_text;
-
-static int plain_on_cb(void *ctx, const bd_plain_on *on)
-{
-    plain_on_text *p = ctx;
-    size_t len = wcslen(p->text);
-    wchar_t *w = widen(on->label ? on->label : "");
-    if (p->n == 8) {
-        free(w);
-        swprintf(p->text + len, COUNT_OF(p->text) - len, L", ...");
-        return 1;
-    }
-    swprintf(p->text + len, COUNT_OF(p->text) - len, L"%ls%ls (%lld%ls%ls)", p->n++ ? L", " : L"", w ? w : L"",
-             (long long)on->copies, on->lost_why ? L", " : L"",
-             !on->lost_why ? L"" : strcmp(on->lost_why, "broken") == 0 ? T(L"marked broken") : T(L"marked lost"));
-    free(w);
-    return 0;
-}
-
 static void fill_encrypt(void)
 {
     HWND sl = CTL(ID_ENC_STATE), lv = CTL(ID_ENC_LIST);
@@ -28512,16 +28850,29 @@ static void fill_encrypt(void)
                                L"database file above to encrypt it."),
                   0, 0);
     int n_drives = 0;
+    plain_on_text po;
+    memset(&po, 0, sizeof(po));
+    if (es.plain_copies) bd_encrypt_plain_media(g_cat, plain_on_cb, &po);
     for (int i = 0; i < dl.n; i++) {
         const drive_snap *d = &dl.items[i];
-        wchar_t name[600], what[700], note[900];
+        int64_t plain = 0; /* plain copies on it of what was set to be encrypted later */
+        for (int k = 0; k < po.n && k < (int)COUNT_OF(po.ids); k++)
+            if (po.ids[k] == d->id) plain = po.copies[k];
+        wchar_t name[600], what[700], note[900], left[400];
+        if (plain)
+            swprintf(left, 400, TN(plain, L"Plain copies. Only new copies of the folders you chose below are encrypted: %lld plain copy of "
+                                          L"them, made before, is still on it.",
+                                   L"Plain copies. Only new copies of the folders you chose below are encrypted: %lld plain copies of "
+                                   L"them, made before, are still on it."),
+                     (long long)plain);
         drive_name(d->label, d->location, name, 600);
         swprintf(what, 700, L"%ls%ls", name, d->secondary ? T(L" (extra place)") : L"");
         int old = drive_opens_with_earlier(d);
         swprintf(note, COUNT_OF(note), L"%ls%ls%ls",
                  old ? T(L"What is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then.") : L"",
                  old ? L" " : L"",
-                 !d->encrypted ? T(L"Plain copies, except the folders you chose below. It stays as it was set up.")
+                 plain ? left
+                 : !d->encrypted ? T(L"Plain copies, except the folders you chose below. It stays as it was set up.")
                  : d->hide_names ? T(L"Every copy on it is encrypted, and the names of its files and folders are hidden.")
                                  : T(L"Every copy on it is encrypted. Its file and folder names stay readable."));
         enc_state_row(sl, what, !d->encrypted ? T(L"Not encrypted") : d->hide_names ? T(L"Encrypted, names hidden") : T(L"Encrypted"),
@@ -28543,8 +28894,7 @@ static void fill_encrypt(void)
                 /* The warning first: in a low window this folds to a line
                  * (critique 0.25.0, W26). */
                 T(L"Keep your passphrase and your recovery sheet safe: without them, encrypted copies can never be read. "
-                  L"Encrypted copies, and an encrypted database file, cannot be read by anyone who finds or takes them. Nothing is "
-                  L"encrypted unless you choose it."),
+                  L"Nothing is encrypted unless you choose it."),
                 &changed);
 
     /* Over the folders' table: what is in them, how far it got, the time. */
@@ -28556,8 +28906,8 @@ static void fill_encrypt(void)
     else {
         format_bytes(es.bytes, a, 64);
         wadd(&lb, L" ");
-        wadd(&lb, TN(es.files, L"%lld file (%ls), encrypted wherever it is copied. Its name stays readable, with .bdenc after it.",
-                     L"%lld files (%ls), encrypted wherever they are copied. Their names stay readable, with .bdenc after them."),
+        wadd(&lb, TN(es.files, L"%lld file (%ls). New copies of it are encrypted; its name stays readable, with .bdenc after it.",
+                     L"%lld files (%ls). New copies of them are encrypted; their names stay readable, with .bdenc after them."),
              (long long)es.files, a);
         wchar_t sealed[200];
         swprintf(sealed, 200, TN(es.sealed_copies, L"%lld encrypted copy so far", L"%lld encrypted copies so far"), (long long)es.sealed_copies);
@@ -28581,29 +28931,25 @@ static void fill_encrypt(void)
                          L"their place on those drives until the files change."),
                  (long long)es.files_plain_only);
         }
-        if (es.plain_copies) {
-            wadd(&lb, L" ");
-            wadd(&lb, TN(es.plain_copies, L"%lld plain copy was made before you chose to encrypt them. It stays as it is, since BRODALF "
-                                          L"never overwrites or deletes anything on a drive.",
-                         L"%lld plain copies were made before you chose to encrypt them. They stay as they are, since BRODALF "
-                         L"never overwrites or deletes anything on a drive."),
-                 (long long)es.plain_copies);
-            plain_on_text po;
-            memset(&po, 0, sizeof(po));
-            bd_encrypt_plain_media(g_cat, plain_on_cb, &po);
-            if (po.text[0]) {
-                wadd(&lb, L" ");
-                wadd(&lb, T(L"Anyone who has the drive can read them. They are on: %ls."), po.text);
-            }
-            /* Of every version, and of deleted files (critique 0.26.0, 15);
-             * last, since a small window cuts the end. */
-            if (es.plain_older)
-                wadd(&lb, L" %ls", T(L"Copies of earlier versions and of deleted files are counted too."));
-        }
+        /* Of every version, and of deleted files (critique 0.26.0, 15). */
+        if (es.plain_older) wadd(&lb, L" %ls", T(L"Plain copies of earlier versions and of deleted files are counted too."));
         wadd(&lb, L"\r\n%ls", cost);
     }
     set_text_if(ID_ENC_LABEL, lb.p ? lb.p : L"", &changed);
     free(lb.p);
+
+    /* What can still be read is said on its own, in amber, and never
+     * folded: it is what one looks for before giving a drive away. */
+    wchar_t left[1600] = L"";
+    if (es.plain_copies) {
+        swprintf(left, 1600, TN(es.plain_copies,
+                                L"%lld plain copy of them, made before, stays readable by anyone who has the drive: %ls. BRODALF never "
+                                L"deletes anything on a drive.",
+                                L"%lld plain copies of them, made before, stay readable by anyone who has the drive: %ls. BRODALF never "
+                                L"deletes anything on a drive."),
+                 (long long)es.plain_copies, po.text);
+    }
+    set_text_if(ID_ENC_PLAIN, left, &changed);
 
     if (sel < 0 && g_enc_nrows) sel = 0;
     lv_select(lv, sel);
@@ -28703,7 +29049,8 @@ static void fill_restore(void)
     if (g_last_restore[0]) {
         wchar_t when[96];
         friendly_time(g_last_restore_ms, when, 96);
-        wadd(&t, T(L"\nLast restore, %ls: %ls\n"), when, g_last_restore);
+        if (g_last_restore_n > 1) wadd(&t, T(L"\nLast restores, %ls:\n    %ls\n"), when, g_last_restore);
+        else wadd(&t, T(L"\nLast restore, %ls: %ls\n"), when, g_last_restore);
     }
     if (g_pending.active) {
         wchar_t *dest = widen(g_pending.dest);
@@ -28735,10 +29082,10 @@ static void fill_restore(void)
 
     wchar_t label[300];
     if (g_n_conflicts)
-        swprintf(label, 300, T(L"Files the last restore left alone (%d), because another file was already where each would go. "
+        swprintf(label, 300, T(L"Files that restores left alone (%d), because another file was already where each would go. "
                              L"Nothing was overwritten:"), g_n_conflicts);
     else
-        wcscpy(label, T(L"Files the last restore left alone: none."));
+        wcscpy(label, T(L"Files that restores left alone: none."));
     int changed = 0;
     set_text_if(ID_REST_LABEL, label, &changed);
     if (changed) layout_pages();
@@ -28874,6 +29221,7 @@ static void page_buttons_state(void)
     int cr = lv_selected(ID_REST_LIST);
     EnableWindow(CTL(ID_REST_OPEN), cr >= 0 && cr < g_n_conflicts);
     EnableWindow(CTL(ID_REST_TABLE), g_n_conflicts > 0);
+    EnableWindow(CTL(ID_REST_CLEAR), g_n_conflicts > 0);
     if (changed) layout_pages();
 }
 
@@ -29658,7 +30006,7 @@ static void backup_all_previewed(job *p)
     for (int i = 0; i < n; i++) {
         bd_backup_preview_info pv = pr->pv[i];
         if (pr->st[i] != BD_OK) continue;
-        if (!pv.last_scan_ms) unscanned = 1;
+        if (!pv.last_scan_ms && !pv.roots_left_out) unscanned = 1;
         else if (!oldest || pv.last_scan_ms < oldest) oldest = pv.last_scan_ms;
         if (pv.mass_change) {
             wchar_t name[600];
@@ -29988,6 +30336,11 @@ static void page_command(int id, int code)
     case ID_REST_CHANGED: restore_changed(); break;
     case ID_REST_CONTINUE: continue_restore(); break;
     case ID_REST_TABLE: cmd_table(TABLE_CONFLICTS); break;
+    case ID_REST_CLEAR: /* seen: the list only, no file is touched */
+        clear_conflicts();
+        fill_restore();
+        page_buttons_state();
+        break;
     case ID_REST_OPEN:
         r = lv_selected(ID_REST_LIST);
         if (r >= 0 && r < g_n_conflicts && g_conflicts[r].dest) show_in_explorer(g_conflicts[r].dest);
@@ -30341,6 +30694,9 @@ static void card_tip(hd_card *c, const drive_snap *d, const drive_fig *g)
             tip_line(c->tip, 900, TN(f->n_missing, L"%d backup root could not be found at the last scan, so its new and changed files are not counted.",
                                      L"%d backup roots could not be found at the last scan, so their new and changed files are not counted."),
                      f->n_missing);
+        else if (f && f->away_files > 0 && f->away_roots > 1)
+            tip_line(c->tip, 900, T(L"%d backup roots are left out of backups until they are back (%ls), so their files are not counted."),
+                     f->away_roots, f->away_all);
         else if (f && f->away_files > 0)
             tip_line(c->tip, 900, T(L"%ls is left out of backups until it is back, so its files are not counted."), f->away_name);
         else if (f && f->has_risk && f->risk.roots_not_scanned > 0)
@@ -30523,7 +30879,8 @@ static void next_root(const figures *f, int64_t id, wchar_t btn[200])
 {
     for (int i = 0; id && i < f->n_missing && i < 4; i++) {
         if (f->missing_id[i] != id) continue;
-        swprintf(btn, 200, L"%ls", f->missing_gone[i] > 0 ? T(L"Restore it or say where it is...") : T(L"Where is it now?..."));
+        if (f->away_roots > 1) swprintf(btn, 200, T(L"Where is %.60ls now?..."), f->missing_name[i]); /* one of several: which */
+        else swprintf(btn, 200, L"%ls", f->missing_gone[i] > 0 ? T(L"Restore it or say where it is...") : T(L"Where is it now?..."));
         g_next_kind = NEXT_ROOT;
         g_next_id = id;
         return;
@@ -31064,7 +31421,28 @@ static void header_refresh(void)
                 /* Every file short of the goal is in a root a backup leaves
                  * out: the step is to bring the root back, not another
                  * drive (critique 0.23.0, U214). */
-                if (f->away_why == BD_ROOT_WAITING)
+                if (f->away_roots > 1 && f->away_mixed)
+                    swprintf(g_verdict_sub, 600,
+                             T(L"They are in %d backup roots that a backup leaves out for now (%ls). The warnings below say what to "
+                               L"do about each."),
+                             f->away_roots, f->away_all);
+                else if (f->away_roots > 1)
+                    swprintf(g_verdict_sub, 600,
+                             f->away_why == BD_ROOT_WAITING
+                                 ? T(L"They are in %d backup roots that wait for their disks (%ls): no drive can take them until then. "
+                                     L"Plug in the disk that holds each, then scan.")
+                             : f->away_why == BD_ROOT_HELD
+                                 ? T(L"They are in %d backup roots that the last scan held back (%ls): most of their files were not in "
+                                     L"their folders. Restore them, or say where they are now.")
+                             : f->away_why == BD_ROOT_NOT_SCANNED ? T(L"They are in %d backup roots that are there again (%ls): scan them first.")
+                             : f->away_why == BD_ROOT_SKIP_AWAY
+                                 ? T(L"They are in %d backup roots pointed at folders where their files are not as they were (%ls). Point "
+                                     L"each at the folder that holds its files with Change where a backup root is, or change What to leave out "
+                                     L"for it, then scan.")
+                                 : T(L"They are in %d backup roots that cannot be found (%ls): no drive can take them until then. Say "
+                                     L"where each is now, or plug in the disk that holds it, then scan."),
+                             f->away_roots, f->away_all);
+                else if (f->away_why == BD_ROOT_WAITING)
                     swprintf(g_verdict_sub, 600,
                              T(L"They are in %ls (%ls), which waits for its disk: no drive can take them until then. Plug in "
                                L"the disk that holds it, then scan."),
@@ -31252,7 +31630,11 @@ static void header_refresh(void)
         if (f->away_files > 0 && f->away_files < n) {
             /* Some of them wait for a root to be back (U214). */
             size_t len = wcslen(g_verdict_sub);
-            swprintf(g_verdict_sub + len, 600 - len,
+            if (f->away_roots > 1)
+                swprintf(g_verdict_sub + len, 600 - len,
+                         T(L" %ls of them are in %d backup roots that a backup leaves out until they are back (%ls)."),
+                         count_str(f->away_files, cn), f->away_roots, f->away_all);
+            else swprintf(g_verdict_sub + len, 600 - len,
                      TN(f->away_files, L" %ls of them is in %ls, which a backup leaves out until it is back.",
                         L" %ls of them are in %ls, which a backup leaves out until it is back."),
                      count_str(f->away_files, cn), f->away_name);
@@ -32719,18 +33101,32 @@ static void cut_words(wchar_t *title, size_t tcap, wchar_t *text, size_t xcap, i
 static void cut_warning(void)
 {
     warn_item *w;
-    if (g_recovered_note[0] && (w = warn_add(TONE_NEUTRAL, GLYPH_INFO, L"recovered")) != NULL) {
+    static wchar_t rec[2600];
+    recovered_words(rec, COUNT_OF(rec));
+    if (rec[0] && (w = warn_add(TONE_NEUTRAL, GLYPH_INFO, L"recovered")) != NULL) {
         swprintf(w->title, 200, L"%ls", T(L"Your database was recovered from a backup drive"));
-        swprintf(w->text, 900, L"%ls", g_recovered_note);
+        swprintf(w->text, 900, L"%.899ls", rec);
     }
-    if (g_kept_db_id && (w = warn_add(TONE_WARN, GLYPH_BANG, L"keptdb")) != NULL) {
-        wchar_t name[600];
-        media_name(g_kept_db_id, name, 600);
-        swprintf(w->title, 200, T(L"%.100ls has a newer copy of this database"), name);
-        swprintf(w->text, 900, TN(g_kept_db_files, L"The open database does not know the last backup of %lld file. What is on this PC may be an older version, and a restore from the open database misses the newer one.",
-                                  L"The open database does not know the last backup of %lld files. What is on this PC may be older versions, and a restore from the open database misses the newer ones."),
-                 (long long)g_kept_db_files);
-        warn_button(w, 0, WA_KEPT_DB, 0, L"%ls", T(L"Recover from this drive..."));
+    for (int i = 0; g_figs && i < g_n_kept_open; i++) {
+        const drive_snap *d = NULL;
+        for (int k = 0; k < g_figs->dl.n; k++)
+            if (g_figs->dl.items[k].id == g_kept_open[i].id) d = &g_figs->dl.items[k];
+        wchar_t key[80];
+        raw_swprintf(key, 80, L"keptopen:%lld", (long long)g_kept_open[i].id);
+        if (!d || (w = warn_add(TONE_WARN, GLYPH_BANG, key)) == NULL) continue;
+        wchar_t *name = widen(d->label);
+        swprintf(w->title, 200, T(L"%.120ls holds another copy of this database"), name ? name : L"");
+        int64_t lacks = g_kept_open[i].lacks;
+        if (lacks)
+            swprintf(w->text, 900, TN(lacks, L"The open database does not know the last backup of %lld file. What is on this PC may be an older version, and a restore from the open database misses the newer one.",
+                                      L"The open database does not know the last backup of %lld files. What is on this PC may be older versions, and a restore from the open database misses the newer ones."),
+                     (long long)lacks);
+        else
+            swprintf(w->text, 900, L"%ls",
+                     T(L"You kept the open database. What was backed up with the drive's copy may be in no list here, and a restore from "
+                       L"the open one misses it."));
+        if (d->connected) warn_button(w, 0, WA_RECOVER_FROM, d->id, L"%ls", T(L"Recover from it..."));
+        free(name);
     }
     if (!g_cut.active || (w = warn_add(TONE_WARN, GLYPH_BANG, g_cut.key)) == NULL) return;
     int act;
@@ -32986,6 +33382,7 @@ static void warn_action(int row, int k)
     case WA_CUT_CONTINUE: cut_act(w->act[k], arg); break;
     case WA_CHANGED: if (show_changed(arg)) back_up_changes(arg); break;
     case WA_DAMAGED: cmd_table(TABLE_DAMAGED); break;
+    case WA_RECOVER_FROM: offer_kept_again(arg); break;
     case WA_NEXT_TAB:
         g_next_media = arg;
         g_page_stale[TAB_NEXT] = 1;
@@ -32999,7 +33396,6 @@ static void warn_action(int row, int k)
     case WA_RESTORE_ROOT: restore_selection(1, arg); break;
     case WA_DELETED: cmd_deleted(); break;
     case WA_SETTINGS: cmd_settings(); break;
-    case WA_KEPT_DB: offer_kept_database(); break;
     case WA_SHADOW_LEFT: shadow_left_remove(); break;
     case WA_DISK_PROPS: disk_properties(arg); break;
     case WA_SET_UP_AT:
@@ -33688,6 +34084,12 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped)
     int k = (int)j->kind;
     if (k < 0 || k > JOB_REFRESH) k = JOB_REFRESH;
     swprintf(g_jp_line, SUMMARY_LEN + 400, L"%ls", j->summary);
+    if (j->kind == JOB_RESTORE && j->status == BD_OK && g_last_restore_n > 1) { /* restores that ran in a row: one result */
+        size_t n = 0;
+        for (const wchar_t *c = g_last_restore; *c && n + 1 < COUNT_OF(g_jp_line); c++)
+            if (*c != L' ' || !n || g_jp_line[n - 1] != L' ') g_jp_line[n++] = *c == L'\n' ? L' ' : *c;
+        g_jp_line[n] = 0;
+    }
     if (j->kind == JOB_BACKUP && j->many_left[0]) {
         /* Which plugged-in drives were left out, and why (U169, U216):
          * first, as the line is cut at its end (critique 0.26.0, 82). */
@@ -33874,19 +34276,20 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped)
         wchar_t *dw = widen(j->dest);
         swprintf(g_jp_dest, 600, L"%ls", dw ? dw : L"");
         free(dw);
+        int left = g_n_conflicts > 0 && (j->rest_conflict > 0 || g_last_restore_n > 1); /* it, or one it ran in a row with */
         int k2 = g_jp_act[0] == JA_NONE ? 0 : g_jp_act[1] == JA_NONE || g_jp_act[0] != JA_CONTINUE ? 1 : -1;
         if (k2 >= 0) {
             g_jp_act[k2] = JA_OPEN_DEST;
             SetWindowTextW(g_jp_btn[k2], T(L"Open the folder"));
         }
-        if (k2 == 0 && j->n_conf > 0) {
+        if (k2 == 0 && left) {
             wchar_t b[120];
-            swprintf(b, 120, TN(j->n_conf, L"Compare the %d left alone...", L"Compare the %d left alone..."), j->n_conf);
+            swprintf(b, 120, TN(g_n_conflicts, L"Compare the %d left alone...", L"Compare the %d left alone..."), g_n_conflicts);
             g_jp_act[1] = JA_CONFLICTS;
             SetWindowTextW(g_jp_btn[1], b);
         }
         /* No green tick while files are missing or left alone. */
-        if (g_jp_state == JP_OK && (j->n_conf > 0 || j->only_lost > 0)) g_jp_state = JP_PROBLEM; /* two lines: the summary says what was left alone */
+        if (g_jp_state == JP_OK && (left || j->only_lost > 0)) g_jp_state = JP_PROBLEM; /* two lines: the summary says what was left alone */
     }
     /* A backup to one drive, or the drive test's data written, ended
      * well: the drive can be ejected from here, to unplug it safely (UX
@@ -34678,25 +35081,27 @@ static void draw_toggle_button(const DRAWITEMSTRUCT *di, int on)
         if (!g_hc) edge = ui_link();
     }
     if (pressed && !g_hc) face = mix(face, g_dark ? RGB(255, 255, 255) : RGB(0, 0, 0), 8);
-    /* Off: no face of its own and a faint edge, so it does not look like
-     * something to press (UX review 10: Star it with no database open). */
-    if (disabled && !on && !g_hc) {
-        face = under;
-        edge = mix(under, edge, 50);
+    /* Greyed as the buttons Windows draws beside it are, words, star and
+     * lock too, so it does not look like something to press (UX review 10:
+     * Star it with no database open). */
+    COLORREF gray = g_hc ? GetSysColor(COLOR_GRAYTEXT) : g_dark ? RGB(110, 110, 110) : RGB(131, 131, 131);
+    if (disabled && !g_hc) {
+        face = on ? mix(under, gray, 14) : g_dark ? RGB(38, 38, 38) : RGB(249, 249, 249);
+        edge = on ? mix(under, gray, 50) : g_dark ? mix(under, edge, 50) : RGB(233, 233, 233);
     }
     RECT b = {r.left + S(1), r.top + S(1), r.right - S(1), r.bottom - S(1)};
     round_box(dc, &b, S(8), face, edge);
-    COLORREF tc = g_hc && on ? GetSysColor(COLOR_HIGHLIGHTTEXT) : disabled ? ui_sub() : ui_text();
+    COLORREF tc = g_hc && on ? GetSysColor(COLOR_HIGHLIGHTTEXT) : disabled ? gray : ui_text();
     wchar_t s[200];
     GetWindowTextW(di->hwndItem, s, 200);
     int gh = font_h(g_font), x = r.left + S(10);
     if (GetDlgCtrlID(di->hwndItem) == ID_DB_STAR) {
         RECT gr = {x, r.top, r.right, r.bottom};
-        draw_str(dc, g_font, on && !g_hc ? star_color() : tc, on ? L"\x2605" : L"\x2606", gr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+        draw_str(dc, g_font, on && !g_hc && !disabled ? star_color() : tc, on ? L"\x2605" : L"\x2606", gr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
         x += text_w(dc, g_font, L"\x2605") + S(6);
     } else {
         int ls = gh * 3 / 4;
-        x += draw_lock(dc, x, (r.top + r.bottom - ls) / 2, ls, on && !g_hc ? ui_link() : g_hc ? tc : ui_sub()) + S(7);
+        x += draw_lock(dc, x, (r.top + r.bottom - ls) / 2, ls, g_hc || disabled ? tc : on ? ui_link() : ui_sub()) + S(7);
     }
     RECT tr = {x, r.top, r.right - S(6), r.bottom};
     draw_str(dc, g_font, tc, s, tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
@@ -35069,7 +35474,7 @@ static void create_children(HWND hwnd)
         add_tip(g_stop);
         add_tip(g_readback);
         /* A tab's long text, when a low window folds it (U82). */
-        static const int folds[] = {ID_STAR_TEXT, ID_PLACE_LABEL, ID_ENC_INTRO, ID_ENC_LABEL, ID_REST_TEXT, ID_REST_LABEL};
+        static const int folds[] = {ID_STAR_TEXT, ID_PLACE_LABEL, ID_ENC_INTRO, ID_ENC_LABEL, ID_ENC_PLAIN, ID_REST_TEXT, ID_REST_LABEL};
         for (int i = 0; i < (int)COUNT_OF(folds); i++) add_tip(CTL(folds[i]));
     }
 }
@@ -36073,6 +36478,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         int64_t unchanged = j->unchanged && g_cat ? bd_catalog_changes(g_cat) : -1;
         hide_stop();
         j->summary[SUMMARY_LEN - 1] = 0;
+        if (j->kind == JOB_RESTORE && j->status == BD_OK) keep_restore(j);
         /* Problems first: "Backup finished with 3 problems. Backup done: ..." */
         wchar_t headline[300], line[SUMMARY_LEN + 1300];
         job_headline(j, headline, 300);
@@ -36093,13 +36499,25 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             jp_result(j, headline, stopped);
         status_state(L"");
         log_append(line);
+        if (j->kind != JOB_RESTORE || !j->in_row) g_report_restore = 0;
         if (j->n_report && (j->n_problems > 0 || j->status != BD_OK)) {
-            /* Kept for "Show what went wrong" until the next job with problems. */
-            for (int i = 0; i < g_n_report; i++) free(g_report[i]);
+            /* Kept for "Show what went wrong" until the next job with
+             * problems; restores in a row are one job here. */
+            wchar_t **both = j->kind == JOB_RESTORE && g_report_restore && g_n_report
+                                 ? malloc(sizeof(*both) * (size_t)(g_n_report + j->n_report)) : NULL;
+            if (both) {
+                memcpy(both, g_report, sizeof(*both) * (size_t)g_n_report);
+                memcpy(both + g_n_report, j->report, sizeof(*both) * (size_t)j->n_report);
+                free(j->report);
+                j->report = both;
+                j->n_report += g_n_report;
+            } else
+                for (int i = 0; i < g_n_report; i++) free(g_report[i]);
             free(g_report);
             g_report = j->report;
             g_n_report = j->n_report;
             g_report_repair_id = (j->kind == JOB_CHECK || j->kind == JOB_VERIFY) && j->n_problems > 0 ? j->media_id : 0;
+            g_report_restore = j->kind == JOB_RESTORE;
             j->report = NULL;
             j->n_report = j->cap_report = 0;
         }
@@ -36582,18 +37000,15 @@ static void close_database(void)
         g_queue = n;
     }
     clear_pending();
-    job_free(g_redo);
-    g_redo = NULL;
-    free_conflicts(g_conflicts, g_n_conflicts);
-    g_conflicts = NULL;
-    g_n_conflicts = 0;
+    clear_conflicts();
     g_last_restore[0] = 0;
     memset(&g_cut, 0, sizeof(g_cut));
     g_cut_told = 0; /* the next database's own cut-short job is its own to tell */
     g_recovered_from[0] = 0;
-    g_recovered_note[0] = 0;
-    g_kept_db_id = 0;
     g_behind_asked = 0;
+    g_recovered_told = 0;
+    g_n_recovered_looked = 0;
+    g_n_kept_open = 0;
     g_recover_scan = 0;
     g_recovered_lacks = 0;
     g_sb_state[0] = 0;

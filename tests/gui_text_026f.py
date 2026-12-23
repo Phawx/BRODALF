@@ -183,7 +183,7 @@ if "side_w < need" not in body("header_measure"):
     bad("104: the bars beside the verdict do not get the room their words need")
 if "DT_WORDBREAK" not in body("warn_paint"):
     bad("104: a warning too long for one line is cut")
-if body("layout_pages").count("list_rows_need(") != 4:
+if body("layout_pages").count("list_rows_need(") != 3 or "list_rows_need(lv)" not in body("list_few_rows"):
     bad("104: an empty list still takes the room of the text above it")
 if "{FC_STATUS, least_status}" not in body("files_fit_cols"):
     bad("104: a folder's two numbers can be cut in the state column")

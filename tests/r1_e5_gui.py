@@ -69,8 +69,8 @@ has(func("unread_id_warnings"), "unread_id_warnings", "WA_SET_UP_AT")
 
 # ---- roots
 place = func("relocate_source")
-has(place, "relocate_source", "bd_root_replaced(sp->gone, sp->fresh)", "if (replaced) tc.nDefaultButton = PLACE_RESTORE;")
-if place.find("if (replaced) { /* first") < 0 or place.find("if (replaced) { /* first") > place.find("PLACE_PICK;"):
+has(place, "relocate_source", "bd_root_replaced(sp->gone, sp->fresh)", "if (replaced && !no_copy) tc.nDefaultButton = PLACE_RESTORE;")
+if place.find("if (replaced && !no_copy) { /* first") < 0 or place.find("if (replaced && !no_copy) { /* first") > place.find("PLACE_PICK;"):
     bad("the restore is not the first choice for a root that may have been hit by ransomware")
 has(func("table_changed"), "table_changed", "held_not_in_words(")
 has(func("restore_selection_as"), "restore_selection_as", "if (changed) held_not_in_words(held, 500);", "|| held[0]))")

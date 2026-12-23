@@ -702,7 +702,7 @@ static const char *const READ_ME[] = {
     "To get files back with BRODALF: start the brodalf program in this folder (or a newer one),\n"
     "open your database and use the Restore tab. If the database itself is lost, choose\n"
     "File > Recover the database from a backup drive... and pick this drive\n"
-    "(on the command line: brodalf-cli recover <this drive> <new catalog file>).\n"
+    "(on the command line: brodalf-cli recover <this drive> <new database file>).\n"
     "BRODALF in German names them the Wiederherstellung tab and Datei > Datenbank von einem\n"
     "Sicherungslaufwerk zur\xC3\xBC" "ckholen...; in Spanish, the Restaurar tab and Archivo > Recuperar la\n"
     "base de datos de una unidad de copia de seguridad...\n",

@@ -53,9 +53,13 @@ def body(name):
 # the last line ending in "...", all of it in a tooltip), the header folds,
 # and the window is not let lower than that needs.
 lp = body("layout_pages")
-for lst in ("ID_STAR_LIST", "ID_PLACE_LIST", "ID_ENC_LIST", "ID_REST_LIST"):
+for lst in ("ID_STAR_LIST", "ID_PLACE_LIST", "ID_REST_LIST"):
     if not re.search(r"list_three_rows\(CTL\(" + lst + r"\)\)", lp + body("page_min_height")):
         bad("U82: layout_pages does not keep three rows in %s" % lst)
+# The encrypted folders keep as many rows as there are, up to three: the
+# words over them do not fold for empty rows.
+if "list_few_rows(CTL(ID_ENC_LIST))" not in body("page_min_height") or "list_few_rows(el)" not in lp:
+    bad("U82: layout_pages does not keep the encrypted folders' rows")
 for lab in ("ID_STAR_TEXT", "ID_PLACE_LABEL", "ID_ENC_INTRO", "ID_ENC_LABEL", "ID_REST_TEXT", "ID_REST_LABEL"):
     if not re.search(r"page_fold_label\(TAB_[A-Z]+, " + lab + r",", main):
         bad("U82: %s is not a text that folds" % lab)

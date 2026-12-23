@@ -452,9 +452,23 @@ msgstr ""
 
 #, c-format
 msgid ""
-"The database at %ls cannot be opened: another program has the file open. Close that program, or wait until it is done, then try again."
-msgstr ""
-"Die Datenbank unter %ls kann nicht geöffnet werden: Ein anderes Programm hat die Datei offen. Schließen Sie es oder warten Sie, bis es fertig ist, und versuchen Sie es dann erneut."
+"The database at %ls cannot be opened: another program has the file open (a sync, virus or other backup program, say). Close that program, or wait a moment, then try again."
+msgstr "Die Datenbank unter %ls kann nicht geöffnet werden: Ein anderes Programm hat die Datei offen (etwa ein Synchronisations-, Viren- oder anderes Sicherungsprogramm). Schließen Sie es oder warten Sie einen Moment, und versuchen Sie es dann erneut."
+
+#, c-format
+msgid ""
+"The database %ls cannot be read: the disk it is on gave an error or went away. Unplug that disk and plug it in again (or connect the share again), then try again. Only if that does not help, recover the database from a backup drive."
+msgstr "Die Datenbank %ls kann nicht gelesen werden: Ihr Datenträger meldete einen Fehler oder ist nicht mehr da. Ziehen Sie ihn ab und schließen Sie ihn wieder an (oder verbinden Sie die Freigabe neu), und versuchen Sie es dann erneut. Nur wenn das nicht hilft, stellen Sie die Datenbank von einem Sicherungslaufwerk wieder her."
+
+#, c-format
+msgid ""
+"The database %ls is not there. Plug in the disk (or connect the share) it is on, then try again."
+msgstr "Die Datenbank %ls ist nicht da. Schließen Sie ihren Datenträger an (oder verbinden Sie die Freigabe) und versuchen Sie es dann erneut."
+
+#, c-format
+msgid ""
+"The disk with the database %ls went away, or gave an error, so the database has to be opened again. What was done until then is in it."
+msgstr "Der Datenträger mit der Datenbank %ls ist nicht mehr da oder meldete einen Fehler, daher muss die Datenbank erneut geöffnet werden. Was bis dahin getan wurde, steht darin."
 
 #, c-format
 msgid "%ls is damaged: its beginning does not fit its passphrase."
@@ -468,9 +482,13 @@ msgstr ""
 
 #, c-format
 msgid ""
-"%ls and %ls-wal beside it do not belong together: one of the two was put there from somewhere else. Put the two back as they were, then open the database again."
-msgstr ""
-"%ls und %ls-wal daneben gehören nicht zusammen: Eine der beiden Dateien stammt von woanders. Stellen Sie beide wieder so her, wie sie waren, und öffnen Sie die Datenbank erneut."
+"%ls lacks its newest changes. BRODALF was cut short while it was open, and they are in a file ending in -wal that is not here: %ls-wal is another database's. If you have the right one, put it back, then open the database again."
+msgstr "In %ls fehlen die neuesten Änderungen. BRODALF wurde unterbrochen, während die Datenbank offen war; sie stehen in einer Datei mit der Endung -wal, die nicht hier ist: %ls-wal gehört zu einer anderen Datenbank. Wenn Sie die richtige haben, legen Sie sie zurück und öffnen Sie die Datenbank erneut."
+
+#, c-format
+msgid ""
+"%ls and %ls-wal beside it do not belong together: one of the two was put there from somewhere else. If you put this database here yourself in the place of another, move the file ending in -wal to another folder and open the database again: it is then as it was when it was last closed. If not, put the two back as they were. Nothing was changed."
+msgstr "%ls und %ls-wal daneben gehören nicht zusammen: Eine der beiden Dateien stammt von woanders. Wenn Sie diese Datenbank selbst an die Stelle einer anderen gelegt haben, verschieben Sie die Datei mit der Endung -wal in einen anderen Ordner und öffnen Sie die Datenbank erneut: Sie ist dann so, wie sie zuletzt geschlossen wurde. Wenn nicht, stellen Sie beide wieder so her, wie sie waren. Es wurde nichts geändert."
 
 #, c-format
 msgid ""
@@ -2143,9 +2161,42 @@ msgid "The copy of the database cannot be read."
 msgstr "Die Kopie der Datenbank kann nicht gelesen werden."
 
 #, c-format
+msgid ""
+"%ls is where a folder must go, and was never backed up, so it was left as it is."
+msgstr ""
+"%ls ist da, wo ein Ordner hin muss, und wurde nie gesichert, daher wurde sie so gelassen."
+
+#, c-format
 msgid "%ls changed since it was scanned, so it was left as it is."
 msgstr ""
 "%ls hat sich seit dem Scan geändert und wurde daher so gelassen, wie sie ist."
+
+#, c-format
+msgid "%ls was not brought up to date, because %ls is a link."
+msgstr ""
+"%ls wurde nicht auf den neuesten Stand gebracht, weil %ls eine Verknüpfung ist."
+
+#, c-format
+msgid "%ls cannot be read, so it was left as it is."
+msgstr "%ls kann nicht gelesen werden und wurde daher so gelassen."
+
+#, c-format
+msgid ""
+"%ls is open in another program, so it was left as it is. Close it there and bring the files up to date again."
+msgstr ""
+"%ls ist in einem anderen Programm geöffnet und wurde daher so gelassen. Schließen Sie die Datei dort und bringen Sie die Dateien noch einmal auf den neuesten Stand."
+
+#, c-format
+msgid ""
+"%ls was left as it is, because there is a %ls already. Move that one away and bring the files up to date again."
+msgstr ""
+"%ls wurde so gelassen, weil es schon %ls gibt. Verschieben Sie diese Datei und bringen Sie die Dateien noch einmal auf den neuesten Stand."
+
+#, c-format
+msgid ""
+"%ls is not there: its disk may have been unplugged. Nothing was changed."
+msgstr ""
+"%ls ist nicht da: Vielleicht wurde das Laufwerk abgezogen. Es wurde nichts geändert."
 
 #, c-format
 msgid "%ls is in use or cannot be renamed, so it was left as it is."
@@ -2155,6 +2206,42 @@ msgstr ""
 #, c-format
 msgid "%ls could not be given its name back. It is %ls now."
 msgstr "%ls konnte ihren Namen nicht zurückbekommen. Sie heißt jetzt %ls."
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because the disk did not confirm that the newer one lasts. Delete it once you no longer need it."
+msgstr ""
+"Die ältere Version von %ls bleibt als %ls erhalten, weil das Laufwerk nicht bestätigt hat, dass die neuere bleibt. Löschen Sie sie, wenn Sie sie nicht mehr brauchen."
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because this was stopped. Delete it once you no longer need it."
+msgstr ""
+"Die ältere Version von %ls bleibt als %ls erhalten, weil dies abgebrochen wurde. Löschen Sie sie, wenn Sie sie nicht mehr brauchen."
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because it cannot be read or removed. Delete it once you no longer need it."
+msgstr ""
+"Die ältere Version von %ls bleibt als %ls erhalten, weil sie nicht gelesen oder entfernt werden kann. Löschen Sie sie, wenn Sie sie nicht mehr brauchen."
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because it changed since it was backed up. Delete it once you no longer need it."
+msgstr ""
+"Die ältere Version von %ls bleibt als %ls erhalten, weil sie sich seit der Sicherung geändert hat. Löschen Sie sie, wenn Sie sie nicht mehr brauchen."
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because no drive plugged in now has a copy of it that reads back right. Delete it once you no longer need it."
+msgstr ""
+"Die ältere Version von %ls bleibt als %ls erhalten, weil kein angeschlossenes Laufwerk eine Kopie davon hat, die sich fehlerfrei lesen lässt. Löschen Sie sie, wenn Sie sie nicht mehr brauchen."
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because another program has it open. Delete it once you no longer need it."
+msgstr ""
+"Die ältere Version von %ls bleibt als %ls erhalten, weil ein anderes Programm sie geöffnet hat. Löschen Sie sie, wenn Sie sie nicht mehr brauchen."
 
 #, c-format
 msgid "%ls was never backed up, so it was not restored."
@@ -12681,6 +12768,13 @@ msgstr[1] ""
 "Schließen Sie die Laufwerke an, die die letzten Versionen von %lld davon haben: %ls."
 
 msgid ""
+"Bring them up to date\n"
+"BRODALF puts the last version of each back in its folder, from the drives plugged in. An older file is taken away only when a drive plugged in has a good copy of it; otherwise it stays beside, named .brodalf-older."
+msgstr ""
+"Auf den neuesten Stand bringen\n"
+"BRODALF legt die letzte Version jeder Datei von den angeschlossenen Laufwerken wieder in ihren Ordner. Eine ältere Datei wird nur entfernt, wenn ein angeschlossenes Laufwerk eine intakte Kopie von ihr hat; sonst bleibt sie daneben, mit der Endung .brodalf-older."
+
+msgid ""
 "They are right as they are\n"
 "The scan then counts them as changed or deleted since their last backup."
 msgstr ""
@@ -15488,6 +15582,11 @@ msgstr "Davon zurückholen..."
 
 #, c-format
 msgid ""
+"The file %ls-wal beside the database belonged to another database, so it was not used: it is %ls%ls now, and can go once you are sure you do not need it."
+msgstr "Die Datei %ls-wal neben der Datenbank gehörte zu einer anderen Datenbank und wurde deshalb nicht verwendet: Sie heißt jetzt %ls%ls und kann weg, sobald Sie sicher sind, dass Sie sie nicht brauchen."
+
+#, c-format
+msgid ""
 "Removed %lld half-written file the restore left in %ls (ending in .brodalf-tmp, BRODALF's own)."
 msgid_plural ""
 "Removed %lld half-written files the restore left in %ls (ending in .brodalf-tmp, BRODALF's own)."
@@ -15739,6 +15838,17 @@ msgstr ""
 
 msgid "Try again"
 msgstr "Erneut versuchen"
+
+msgid "the disk with the database went away"
+msgstr "der Datenträger mit der Datenbank ist nicht mehr da"
+
+msgid ""
+"What was done until then is kept. Plug that disk in again (or connect the share), and BRODALF goes on."
+msgstr "Was bis dahin getan wurde, bleibt erhalten. Schließen Sie diesen Datenträger wieder an (oder verbinden Sie die Freigabe), und BRODALF macht weiter."
+
+msgid ""
+"What was done until then is kept. Plug that disk in again (or connect the share), then start it again."
+msgstr "Was bis dahin getan wurde, bleibt erhalten. Schließen Sie diesen Datenträger wieder an (oder verbinden Sie die Freigabe), und starten Sie den Vorgang dann erneut."
 
 msgid ""
 "That drive cannot be backed up to now: it was marked lost or broken, is not plugged in, or has nothing left to repair. Local backups shows where it stands."
@@ -16308,6 +16418,9 @@ msgstr ""
 msgid "The disk this database is on is not there"
 msgstr "Der Datenträger mit dieser Datenbank ist nicht da"
 
+msgid "The disk this database is on gave an error"
+msgstr "Der Datenträger mit dieser Datenbank meldete einen Fehler"
+
 msgid ""
 "Recover this copy instead of opening it?\n"
 "\n"
@@ -16323,6 +16436,9 @@ msgstr "Zurückholen"
 msgid "The database could not be opened."
 msgstr "Die Datenbank konnte nicht geöffnet werden."
 
+msgid "The disk with the database went away."
+msgstr "Der Datenträger mit der Datenbank ist nicht mehr da."
+
 #, c-format
 msgid ""
 "%ls\n"
@@ -16335,6 +16451,10 @@ msgstr ""
 
 msgid "The database is closed, as the disk it is on is not there."
 msgstr "Die Datenbank ist geschlossen, weil ihr Datenträger nicht da ist."
+
+msgid ""
+"The disk with the database fails again and again, so the job is not started again: look after that disk first."
+msgstr "Der Datenträger mit der Datenbank fällt immer wieder aus, daher wird der Vorgang nicht erneut gestartet: Kümmern Sie sich zuerst um diesen Datenträger."
 
 #, c-format
 msgid ""
@@ -16908,78 +17028,12 @@ msgstr "Auch die Namen der Dateien und Ordner dort verbergen"
 msgid "Add it"
 msgstr "Hinzufügen"
 
-#, c-format
-msgid ""
-"%ls is where a folder must go, and was never backed up, so it was left as it is."
-msgstr ""
-"%ls ist da, wo ein Ordner hin muss, und wurde nie gesichert, daher wurde sie so gelassen."
+#~ msgid ""
+#~ "The database at %ls cannot be opened: another program has the file open. Close that program, or wait until it is done, then try again."
+#~ msgstr ""
+#~ "Die Datenbank unter %ls kann nicht geöffnet werden: Ein anderes Programm hat die Datei offen. Schließen Sie es oder warten Sie, bis es fertig ist, und versuchen Sie es dann erneut."
 
-#, c-format
-msgid "%ls was not brought up to date, because %ls is a link."
-msgstr ""
-"%ls wurde nicht auf den neuesten Stand gebracht, weil %ls eine Verknüpfung ist."
-
-#, c-format
-msgid "%ls cannot be read, so it was left as it is."
-msgstr "%ls kann nicht gelesen werden und wurde daher so gelassen."
-
-#, c-format
-msgid ""
-"%ls is open in another program, so it was left as it is. Close it there and bring the files up to date again."
-msgstr ""
-"%ls ist in einem anderen Programm geöffnet und wurde daher so gelassen. Schließen Sie die Datei dort und bringen Sie die Dateien noch einmal auf den neuesten Stand."
-
-#, c-format
-msgid ""
-"%ls was left as it is, because there is a %ls already. Move that one away and bring the files up to date again."
-msgstr ""
-"%ls wurde so gelassen, weil es schon %ls gibt. Verschieben Sie diese Datei und bringen Sie die Dateien noch einmal auf den neuesten Stand."
-
-#, c-format
-msgid ""
-"%ls is not there: its disk may have been unplugged. Nothing was changed."
-msgstr ""
-"%ls ist nicht da: Vielleicht wurde das Laufwerk abgezogen. Es wurde nichts geändert."
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because the disk did not confirm that the newer one lasts. Delete it once you no longer need it."
-msgstr ""
-"Die ältere Version von %ls bleibt als %ls erhalten, weil das Laufwerk nicht bestätigt hat, dass die neuere bleibt. Löschen Sie sie, wenn Sie sie nicht mehr brauchen."
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because this was stopped. Delete it once you no longer need it."
-msgstr ""
-"Die ältere Version von %ls bleibt als %ls erhalten, weil dies abgebrochen wurde. Löschen Sie sie, wenn Sie sie nicht mehr brauchen."
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because it cannot be read or removed. Delete it once you no longer need it."
-msgstr ""
-"Die ältere Version von %ls bleibt als %ls erhalten, weil sie nicht gelesen oder entfernt werden kann. Löschen Sie sie, wenn Sie sie nicht mehr brauchen."
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because it changed since it was backed up. Delete it once you no longer need it."
-msgstr ""
-"Die ältere Version von %ls bleibt als %ls erhalten, weil sie sich seit der Sicherung geändert hat. Löschen Sie sie, wenn Sie sie nicht mehr brauchen."
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because no drive plugged in now has a copy of it that reads back right. Delete it once you no longer need it."
-msgstr ""
-"Die ältere Version von %ls bleibt als %ls erhalten, weil kein angeschlossenes Laufwerk eine Kopie davon hat, die sich fehlerfrei lesen lässt. Löschen Sie sie, wenn Sie sie nicht mehr brauchen."
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because another program has it open. Delete it once you no longer need it."
-msgstr ""
-"Die ältere Version von %ls bleibt als %ls erhalten, weil ein anderes Programm sie geöffnet hat. Löschen Sie sie, wenn Sie sie nicht mehr brauchen."
-
-msgid ""
-"Bring them up to date\n"
-"BRODALF puts the last version of each back in its folder, from the drives plugged in. An older file is taken away only when a drive plugged in has a good copy of it; otherwise it stays beside, named .brodalf-older."
-msgstr ""
-"Auf den neuesten Stand bringen\n"
-"BRODALF legt die letzte Version jeder Datei von den angeschlossenen Laufwerken wieder in ihren Ordner. Eine ältere Datei wird nur entfernt, wenn ein angeschlossenes Laufwerk eine intakte Kopie von ihr hat; sonst bleibt sie daneben, mit der Endung .brodalf-older."
+#~ msgid ""
+#~ "%ls and %ls-wal beside it do not belong together: one of the two was put there from somewhere else. Put the two back as they were, then open the database again."
+#~ msgstr ""
+#~ "%ls und %ls-wal daneben gehören nicht zusammen: Eine der beiden Dateien stammt von woanders. Stellen Sie beide wieder so her, wie sie waren, und öffnen Sie die Datenbank erneut."

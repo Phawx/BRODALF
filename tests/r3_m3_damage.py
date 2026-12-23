@@ -45,7 +45,7 @@ def once(c, path):
     rc, out, err = run(c[0], path, *c[1:])
     if c[0] == 'export' and os.path.exists(work + '/list.csv'):
         out += open(work + '/list.csv', errors='replace').read()
-    return rc, re.sub(r'\d+ (second|minute|hour)s? ago|\d+:\d+(:\d+)?', '', out), err
+    return rc, re.sub(r'\d+ (second|minute|hour)s? ago|\d+:\d+(:\d+)?|\b1[6-9]\d{11}\b|about \d+ [MG]B|"\w*free\w*":\d+|[\d.]+ [KMGT]B free', '', out), err
 
 
 copy = work + '/b.brodalf'
@@ -72,5 +72,30 @@ for p in range(2, pages, step):
         failed += 1
         if failed < 12:
             print('FAILED: block %d, %s: exit %d (sound: %d)\n%s%s' % (p, c[0], rc, good[tuple(c)][0], out[-700:], err[-900:]))
+# Jobs: done right, or stopped with the damage said, and no bug report asked for.
+JOBS = [['scan'], ['backup', work + '/Red'], ['check', work + '/Blue'], ['verify', work + '/Red', '--days', '0'], ['restore', work + '/out'],
+        ['star', 'src/1/f1.txt'], ['deleted-ack', '--all']]
+for p in range(3, pages, step * 3):
+    for c in JOBS:
+        block = bytearray(data[p * 4096:(p + 1) * 4096])
+        if not any(block):
+            continue
+        block[R.randrange(4096)] ^= 1 << R.randrange(8)
+        with open(copy, 'wb') as f:
+            f.write(data[:p * 4096] + bytes(block) + data[(p + 1) * 4096:])
+        shutil.rmtree(work + '/out', ignore_errors=True)
+        os.makedirs(work + '/out')
+        rc, out, err = run(c[0], copy, *c[1:])
+        runs += 1
+        said = 'damaged' in err and ('page' in err or 'guard' in err or 'log beside' in err or 'header' in err)
+        seen += said
+        bad = 'post it as a new issue' in err or 'not an error' in err or (rc in (0, 2)) == said
+        files = sum(len(f) for _, _, f in os.walk(work + '/out'))
+        if c[0] == 'restore' and rc == 0 and files != 399:
+            bad = True
+        if bad:
+            failed += 1
+            if failed < 12:
+                print('FAILED: block %d, %s: exit %d, %d files\n%s%s' % (p, c[0], rc, files, out[-700:], err[-1500:]))
 print('%d pages, %d runs, damage said %d times, %d failed' % (pages, runs, seen, failed))
 sys.exit(failed != 0 or seen < 50)

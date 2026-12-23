@@ -782,6 +782,27 @@ if(BRODALF_BUILD_TESTS)
                              $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/r2-rE-db $<TARGET_FILE:fail_io>
                              $<TARGET_FILE:kill_at_rename>)
             set_tests_properties(r2_rE_db PROPERTIES TIMEOUT 600)
+            # The disk with the database pulled out in the middle of any job
+            # and put back; any page of the database damaged; the power gone
+            # with any of the blocks not flushed lost; a database under
+            # another's name.
+            add_library(r3_m3_away SHARED tests/r3_m3_away.c)
+            target_link_libraries(r3_m3_away PRIVATE ${CMAKE_DL_LIBS} Threads::Threads)
+            add_library(r3_m3_cut SHARED tests/r3_m3_cut.c)
+            target_link_libraries(r3_m3_cut PRIVATE ${CMAKE_DL_LIBS} Threads::Threads)
+            add_test(NAME r3_m3_db_away
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r3_m3_db_away.py
+                             $<TARGET_FILE:brodalf-cli> $<TARGET_FILE:r3_m3_away> ${CMAKE_CURRENT_BINARY_DIR}/r3-m3-away)
+            add_test(NAME r3_m3_damage
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r3_m3_damage.py
+                             $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/r3-m3-damage)
+            add_test(NAME r3_m3_cuts
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r3_m3_cuts.py
+                             $<TARGET_FILE:brodalf-cli-cut> $<TARGET_FILE:r3_m3_cut> ${CMAKE_CURRENT_BINARY_DIR}/r3-m3-cuts 30)
+            add_test(NAME r3_m3_names
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r3_m3_names.py
+                             $<TARGET_FILE:brodalf-cli-cut> $<TARGET_FILE:r3_m3_cut> ${CMAKE_CURRENT_BINARY_DIR}/r3-m3-names)
+            set_tests_properties(r3_m3_db_away r3_m3_damage r3_m3_cuts r3_m3_names PROPERTIES TIMEOUT 900)
             # What recover, a backup that could not save, the sheet, help
             # and READ ME.txt say.
             add_test(NAME r2_g1_cli

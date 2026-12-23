@@ -1507,7 +1507,12 @@ bd_status bd_catalog_check_sound(bd_catalog *cat)
         sqlite3_finalize(q);
     }
     if (rc != SQLITE_DONE) ok = 0;
-    if (!ok && !first[0]) snprintf(first, sizeof(first), "%s", sqlite3_errmsg(cat->db));
+    /* What the page layer found says it best; else SQLite's words, which can
+     * be "not an error" once other calls came between. */
+    bd_pf_report rep;
+    if (!ok && bd_db_trouble(cat, "BRODALF cannot go on")) return cat->fail_errno ? BD_ERR_DB : BD_ERR_FORMAT;
+    if (!ok && bd_pf_damage(cat->pf, &rep)) snprintf(first, sizeof(first), "%s", rep.text);
+    if (!ok && !first[0]) snprintf(first, sizeof(first), "%s", rc == SQLITE_DONE || rc == SQLITE_ROW ? "it gave no answer" : sqlite3_errstr(rc));
     if (ok) return BD_OK;
     return bd_fail(cat, BD_ERR_FORMAT, "the database is damaged inside (SQLite's check found: %s)", first);
 }

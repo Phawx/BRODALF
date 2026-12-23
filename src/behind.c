@@ -381,7 +381,7 @@ static bd_status catch_up_root(bd_catalog *cat, int64_t source_id, const char *r
         if (!f->path || !f->aside) continue;
         int aside = bd_stat(f->aside, &st) == 0 && st.is_file, there = bd_stat(f->path, &st) == 0 && st.is_file;
         if (!f->id) {
-            if (!aside || (bd_stat(f->path, &st) == 0 && st.is_dir && on_a_drive(cat, version_there(cat, f->id, f->aside)) && bd_remove(f->aside) == 0)) continue;
+            if (!aside || (bd_stat(f->path, &st) == 0 && st.is_dir && on_a_drive(cat, version_there(cat, f->id, f->aside)) && bd_remove_read_only(f->aside) == 0)) continue;
             if (bd_rename_noreplace(f->aside, f->path) != 0)
                 bd_logf(log, log_ctx, "%s could not be put back: it is %s now", f->path, f->aside);
             continue;
@@ -397,10 +397,10 @@ static bd_status catch_up_root(bd_catalog *cat, int64_t source_id, const char *r
             continue;
         }
         if (aside) {
-            if (on_a_drive(cat, version_there(cat, f->id, f->aside)) && bd_remove(f->aside) == 0) {
-            } else {
+            int held = on_a_drive(cat, version_there(cat, f->id, f->aside));
+            if (!held || bd_remove_read_only(f->aside) != 0) {
                 out->files_kept++;
-                bd_logf(log, log_ctx, "the older %s is on no drive: kept as %s", f->path, f->aside);
+                bd_logf(log, log_ctx, held ? "the older %s could not be removed: it is %s now" : "the older %s is on no drive: kept as %s", f->path, f->aside);
             }
         } else if (f->older) { /* it is not what the restore wrote */
             out->files_failed++;

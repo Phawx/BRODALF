@@ -1740,7 +1740,8 @@ bd_status bd_list_behind(bd_catalog *cat, int64_t source_id, bd_behind_fn fn, vo
 
 typedef struct {
     int64_t files_done;    /* they are as they were backed up last now */
-    int64_t files_kept;    /* older versions no drive holds: kept beside as "<name>.brodalf-older" */
+    int64_t files_kept;    /* of them, those whose older version stays beside as "<name>.brodalf-older": no drive holds
+                              it, or it could not be removed (the log says which) */
     int64_t files_offline; /* on drives not plugged in */
     int64_t files_failed;  /* left as they were; the log says why */
 } bd_catch_up_stats;

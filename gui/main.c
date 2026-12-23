@@ -5370,6 +5370,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"%p changed since it was scanned: left as it is", N_(L"%ls changed since it was scanned, so it was left as it is.")},
     {"%p could not be put aside: left as it is", N_(L"%ls is in use or cannot be renamed, so it was left as it is.")},
     {"%p could not be put back: it is %p now", N_(L"%ls could not be given its name back. It is %ls now.")},
+    {"the older %p could not be removed: it is %p now", N_(L"The older version of %ls could not be removed. It is %ls now.")},
     {"the older %p is on no drive: kept as %p", N_(L"The older version of %ls is on no drive, so it is kept as %ls.")},
     {"%p was never backed up, so it was not restored", N_(L"%ls was never backed up, so it was not restored."), 0},
     {"%p: every copy of it was found damaged or missing, so it was not restored",
@@ -7564,8 +7565,8 @@ static DWORD WINAPI worker(LPVOID arg)
         if (j->catch_up == 1)
             say(j, TN(cu.files_done, L" %lld file was brought up to date.", L" %lld files were brought up to date."), (long long)cu.files_done);
         if (cu.files_kept)
-            say(j, TN(cu.files_kept, L" The older version of %lld file is on no drive, so it is kept beside the new one; the log says which.",
-                      L" The older versions of %lld files are on no drive, so they are kept beside the new ones; the log says which."),
+            say(j, TN(cu.files_kept, L" The older version of %lld file stays beside the new one; the log says why.",
+                      L" The older versions of %lld files stay beside the new ones; the log says why."),
                 (long long)cu.files_kept);
         if (cu.files_failed)
             say(j, TN(cu.files_failed, L" %lld file could not be brought up to date; the log says why.",

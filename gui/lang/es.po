@@ -1979,7 +1979,7 @@ msgstr "No se puede leer la copia de la base de datos."
 #, c-format
 msgid ""
 "%ls is where a folder must go, and no drive holds it, so it was left as it is."
-msgstr ""
+msgstr "%ls está donde debe ir una carpeta, y ninguna unidad lo tiene, así que se dejó como está."
 
 #, c-format
 msgid "%ls changed since it was scanned, so it was left as it is."
@@ -1993,6 +1993,10 @@ msgstr ""
 #, c-format
 msgid "%ls could not be given its name back. It is %ls now."
 msgstr "No se pudo devolver su nombre a %ls. Ahora se llama %ls."
+
+#, c-format
+msgid "The older version of %ls could not be removed. It is %ls now."
+msgstr "No se pudo quitar la versión anterior de %ls. Ahora es %ls."
 
 #, c-format
 msgid "The older version of %ls is on no drive, so it is kept as %ls."
@@ -4104,13 +4108,11 @@ msgstr[1] " Se pusieron al día %lld archivos."
 
 #, c-format
 msgid ""
-" The older version of %lld file is on no drive, so it is kept beside the new one; the log says which."
+" The older version of %lld file stays beside the new one; the log says why."
 msgid_plural ""
-" The older versions of %lld files are on no drive, so they are kept beside the new ones; the log says which."
-msgstr[0] ""
-" La versión anterior de %lld archivo no está en ninguna unidad, así que se conserva junto a la nueva; el registro dice cuál."
-msgstr[1] ""
-" Las versiones anteriores de %lld archivos no están en ninguna unidad, así que se conservan junto a las nuevas; el registro dice cuáles."
+" The older versions of %lld files stay beside the new ones; the log says why."
+msgstr[0] " La versión anterior de %lld archivo se queda junto a la nueva; el registro dice por qué."
+msgstr[1] " Las versiones anteriores de %lld archivos se quedan junto a las nuevas; el registro dice por qué."
 
 #, c-format
 msgid " %lld file could not be brought up to date; the log says why."
@@ -16866,3 +16868,12 @@ msgstr "Ocultar también los nombres de los archivos y carpetas de allí"
 
 msgid "Add it"
 msgstr "Añadir"
+
+#~ msgid ""
+#~ " The older version of %lld file is on no drive, so it is kept beside the new one; the log says which."
+#~ msgid_plural ""
+#~ " The older versions of %lld files are on no drive, so they are kept beside the new ones; the log says which."
+#~ msgstr[0] ""
+#~ " La versión anterior de %lld archivo no está en ninguna unidad, así que se conserva junto a la nueva; el registro dice cuál."
+#~ msgstr[1] ""
+#~ " Las versiones anteriores de %lld archivos no están en ninguna unidad, así que se conservan junto a las nuevas; el registro dice cuáles."

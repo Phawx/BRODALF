@@ -777,6 +777,20 @@ int bd_remove(const char *path)
     return ok ? 0 : -1;
 }
 
+int bd_remove_read_only(const char *path)
+{
+    wchar_t *w = to_wide(path);
+    if (!w) return -1;
+    DWORD attrs = GetFileAttributesW(w);
+    int ro = attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_READONLY) && !(attrs & FILE_ATTRIBUTE_DIRECTORY);
+    if (ro) SetFileAttributesW(w, attrs & ~(DWORD)FILE_ATTRIBUTE_READONLY);
+    int rc = bd_remove(path), e = errno;
+    if (rc && ro) SetFileAttributesW(w, attrs);
+    free(w);
+    errno = e;
+    return rc;
+}
+
 int bd_rmdir_empty(const char *path)
 {
     wchar_t *w = to_wide(path);

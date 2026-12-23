@@ -11847,7 +11847,7 @@ static int run(int argc, char **argv)
         } else {
             printf("%s up to date now\n", count_of(cs.files_done, "file is", "files are"));
             if (cs.files_kept)
-                printf("%s older version is on no drive, so it is kept beside the new one, named .brodalf-older\n", count_of(cs.files_kept, "file's", "files'"));
+                printf("%s older version stays beside the new one, named .brodalf-older: the lines above say why\n", count_of(cs.files_kept, "file's", "files'"));
             if (cs.files_failed) printf("%s left as %s: the lines above say why\n", count_of(cs.files_failed, "file was", "files were"), cs.files_failed == 1 ? "it was" : "they were");
             if (cs.files_offline) {
                 puts("still to do, once these drives are plugged in:");

@@ -154,6 +154,8 @@ extern int64_t bd_test_clock_ms;
 extern const char *bd_test_rename_unconfirmed;
 
 int bd_remove(const char *path);
+/* The same, also when the file is marked read-only (Windows). */
+int bd_remove_read_only(const char *path);
 
 /* Remove a directory only if it is empty. 0 on success. */
 int bd_rmdir_empty(const char *path);

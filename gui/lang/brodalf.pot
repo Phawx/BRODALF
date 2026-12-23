@@ -1732,6 +1732,10 @@ msgid "%ls could not be given its name back. It is %ls now."
 msgstr ""
 
 #, c-format
+msgid "The older version of %ls could not be removed. It is %ls now."
+msgstr ""
+
+#, c-format
 msgid "The older version of %ls is on no drive, so it is kept as %ls."
 msgstr ""
 
@@ -3592,9 +3596,9 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-" The older version of %lld file is on no drive, so it is kept beside the new one; the log says which."
+" The older version of %lld file stays beside the new one; the log says why."
 msgid_plural ""
-" The older versions of %lld files are on no drive, so they are kept beside the new ones; the log says which."
+" The older versions of %lld files stay beside the new ones; the log says why."
 msgstr[0] ""
 msgstr[1] ""
 

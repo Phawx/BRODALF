@@ -1989,7 +1989,7 @@ msgstr "Die Kopie der Datenbank kann nicht gelesen werden."
 #, c-format
 msgid ""
 "%ls is where a folder must go, and no drive holds it, so it was left as it is."
-msgstr ""
+msgstr "%ls ist da, wo ein Ordner hin muss, und kein Laufwerk hat die Datei, daher wurde sie so gelassen."
 
 #, c-format
 msgid "%ls changed since it was scanned, so it was left as it is."
@@ -2004,6 +2004,10 @@ msgstr ""
 #, c-format
 msgid "%ls could not be given its name back. It is %ls now."
 msgstr "%ls konnte ihren Namen nicht zurückbekommen. Sie heißt jetzt %ls."
+
+#, c-format
+msgid "The older version of %ls could not be removed. It is %ls now."
+msgstr "Die ältere Version von %ls konnte nicht entfernt werden. Sie heißt jetzt %ls."
 
 #, c-format
 msgid "The older version of %ls is on no drive, so it is kept as %ls."
@@ -4133,13 +4137,11 @@ msgstr[1] " %lld Dateien wurden auf den neuesten Stand gebracht."
 
 #, c-format
 msgid ""
-" The older version of %lld file is on no drive, so it is kept beside the new one; the log says which."
+" The older version of %lld file stays beside the new one; the log says why."
 msgid_plural ""
-" The older versions of %lld files are on no drive, so they are kept beside the new ones; the log says which."
-msgstr[0] ""
-" Die ältere Version von %lld Datei ist auf keinem Laufwerk und bleibt daher neben der neuen erhalten; das Protokoll nennt sie."
-msgstr[1] ""
-" Die älteren Versionen von %lld Dateien sind auf keinem Laufwerk und bleiben daher neben den neuen erhalten; das Protokoll nennt sie."
+" The older versions of %lld files stay beside the new ones; the log says why."
+msgstr[0] " Die ältere Version von %lld Datei bleibt neben der neuen; das Protokoll nennt den Grund."
+msgstr[1] " Die älteren Versionen von %lld Dateien bleiben neben den neuen; das Protokoll nennt den Grund."
 
 #, c-format
 msgid " %lld file could not be brought up to date; the log says why."
@@ -16905,3 +16907,12 @@ msgstr "Auch die Namen der Dateien und Ordner dort verbergen"
 
 msgid "Add it"
 msgstr "Hinzufügen"
+
+#~ msgid ""
+#~ " The older version of %lld file is on no drive, so it is kept beside the new one; the log says which."
+#~ msgid_plural ""
+#~ " The older versions of %lld files are on no drive, so they are kept beside the new ones; the log says which."
+#~ msgstr[0] ""
+#~ " Die ältere Version von %lld Datei ist auf keinem Laufwerk und bleibt daher neben der neuen erhalten; das Protokoll nennt sie."
+#~ msgstr[1] ""
+#~ " Die älteren Versionen von %lld Dateien sind auf keinem Laufwerk und bleiben daher neben den neuen erhalten; das Protokoll nennt sie."

@@ -483,6 +483,11 @@ int bd_remove(const char *path)
     return rc == 0 ? 0 : -1;
 }
 
+int bd_remove_read_only(const char *path)
+{
+    return bd_remove(path);
+}
+
 int bd_rmdir_empty(const char *path)
 {
     char *p = dup_native(path);

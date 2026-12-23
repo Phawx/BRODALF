@@ -41,10 +41,14 @@ def exfat():
 
 def fatjson(db): print('--- vault alone read, 2000000'); cli('scan',db,'--json')
 def shots():
-    a=App(r'C:\t\let.brodalf' if os.path.exists(r'C:\t\let.brodalf') else r'C:\t\stk.brodalf',wait=6); a.shot('open')
-    try: a.button('Back up')
-    except Exception as e: print(e)
-    time.sleep(8); a.shot('after'); print(a.texts()[:6000])
+    docs,db=mk('win',r'C:\t\Win\Docs'); cli('backup',db,'winA','winB','--scan',quiet=True)
+    import threading
+    a=App(db,wait=6)
+    threading.Thread(target=lambda: a.button('Back up'),daemon=True).start(); time.sleep(2)
+    a.keys('{DOWN}{ENTER}'); time.sleep(8); a.shot('one')
+    for d in a.dialogs(): print(a.texts(d))
+    threading.Thread(target=lambda: a.button('Back up'),daemon=True).start(); time.sleep(2)
+    a.keys('{DOWN}{DOWN}{DOWN}{ENTER}'); time.sleep(10); a.shot('all'); print(a.texts()[-3500:])
     for d in a.dialogs(): print(a.texts(d))
     a.close()
-for f in (exfat,lambda: fatjson(str(base/'stk.brodalf')),shots,behind): step(getattr(f,'__name__','x'),f)
+step('shots',shots)

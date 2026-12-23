@@ -2518,8 +2518,8 @@ typedef struct {
      * it is plugged in. */
     const char *copies_on;
     const char *copies_on_plugged; /* those of them plugged in now, the same way */
-    const char *older_on;    /* files with no good copy of the current version, or in BD_STATE_AVAILABLE_OLDER:
-                                where an older one is; "" if none */
+    const char *older_on;    /* files with no good copy of the current version: where the older one is that a restore
+                                gives; "" if none */
     int64_t files_backed_up; /* folders: files inside with a good copy of the current version on a drive that counts */
     int64_t subfolders;      /* folders: how many folders are directly in it, deleted ones too */
     /* Files: no scan has read it as it is now, and why (bd_files_unread);
@@ -3186,10 +3186,11 @@ typedef struct {
      * found it moved, 0 if not known. */
     const char *moved_from;
     int64_t moved_ms;
-    /* Files: the drives holding a good copy of an older version, as where
-     * is written, when none holds the current one; and in BD_STATE_OFFLINE
-     * those of them plugged in; "" if none (U73). bd_restore_version
-     * restores it. */
+    int connected;           /* files: one of the drives in where is plugged in */
+    /* Files: when no drive holds the current version, those holding the
+     * older one a restore gives, as where is written; when one does and is
+     * not plugged in, those plugged in holding any older one, which
+     * bd_restore_version restores; "" if none (U73). */
     const char *older_where;
     /* BD_STATE_DELETED files: left out by a skip rule, still in its folder
      * (bd_node_info.left_out). */

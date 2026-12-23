@@ -287,7 +287,7 @@ if want("U29"):
     out = os.path.join(base, "out")
     expect(None, "U29: restore with Red there", "restore", cat, out,
            out=["0 on drives that are not connected", "2 only on drives marked lost or broken", "2 files are " + step])
-    expect(None, "U29: tree folder", "tree", cat, out="d/  (0 of 2 available)  [offline: " + step, no_out="plug in Red")
+    expect(None, "U29: tree folder", "tree", cat, out="d/  (0 of 2 available, 2 not backed up)  [on no drive that counts: " + step, no_out="plug in Red")
     expect(0, "U29: deleted", "deleted", cat, out="gone.txt (4 bytes), last seen", no_out="never backed up")
     o, _ = expect(0, "U29: deleted names the step", "deleted", cat, out=step)
     o, _ = expect(0, "U29: deleted --json", "deleted", cat, "--json")

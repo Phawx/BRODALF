@@ -567,7 +567,7 @@ static void test_destination_check(void)
 
 typedef struct {
     int n, first_is_dir;
-    char first[512], where[512];
+    char first[512], where[512], older[512];
     int64_t mtime_ns;
 } hits;
 
@@ -577,6 +577,7 @@ static int hit_cb(void *ctx, const bd_search_info *h)
     if (x->n++ == 0) {
         snprintf(x->first, sizeof(x->first), "%s", h->rel_path);
         snprintf(x->where, sizeof(x->where), "%s", h->where);
+        snprintf(x->older, sizeof(x->older), "%s", h->older_where);
         x->first_is_dir = h->is_dir;
         x->mtime_ns = h->mtime_ns;
     }
@@ -632,11 +633,12 @@ static void test_search(void)
     CHECK(h.n == 1 && h.mtime_ns > 0 && strstr(h.where, "Red") != NULL);
 
     /* Changed since its backup: the drive holding what a restore brings
-     * back is named (0.14.0: "", as if it had no copy). */
+     * back is named, as one with an older version, not as if it held the
+     * file as it is now. */
     write_file(at("c14/Docs/Steuern/2024/notes.txt"), "notes, changed since");
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     h = search(cat, "notes");
-    CHECK(h.n == 1 && strstr(h.where, "Red") != NULL);
+    CHECK(h.n == 1 && !h.where[0] && strstr(h.older, "Red") != NULL);
     bd_catalog_close(cat);
 }
 

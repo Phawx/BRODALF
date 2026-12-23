@@ -1357,6 +1357,8 @@ unsigned bd_drive_letters(void) { return 0; }
 /* The lock file holds "<process id> <computer name>" and is held with
  * flock() while the catalog is open; the kernel lets go of that when the
  * process ends, crash or not, so a lock file left behind is taken over.
+ * On a disk with no room for that line it stays empty: a restore must run
+ * there too.
  * Where flock() is not there (some network folders) the process id is
  * checked instead: a lock whose process no longer runs on this computer is
  * taken over too. A lock from another computer is never taken over. */
@@ -1427,17 +1429,19 @@ int bd_catalog_lock_take(const char *catalog_path, const char *lock_path, void *
         }
         char line[300];
         int len = snprintf(line, sizeof(line), "%ld %s\n", (long)getpid(), me);
+        errno = 0;
         if (ftruncate(fd, 0) != 0 || pwrite(fd, line, (size_t)len, 0) != (ssize_t)len) {
-            /* A disk with no room for the line (or one that took part of
-             * it): the lock file is held by nobody, and is not left behind
+            int e = errno ? errno : ENOSPC;
+            if (flocked && (e == ENOSPC || e == EDQUOT) && ftruncate(fd, 0) == 0) goto held; /* empty, it is held all the same */
+            /* The lock file is held by nobody, and is not left behind
              * (critique 0.23.0, U210). */
-            int e = errno ? errno : EIO;
             unlink(p);
             close(fd);
             free(p);
             errno = e;
             return -1;
         }
+held:;
         posix_lock *h = malloc(sizeof(*h));
         if (!h) {
             close(fd);

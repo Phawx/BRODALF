@@ -758,6 +758,7 @@ $ preview Blue --json
  "files_new": 0,
  "files_changed": 0,
  "files_again": 0,
+ "files_to_encrypt": 0,
  "free_bytes": <size>,
  "leftover_bytes": 0,
  "free_is_current": true,
@@ -805,6 +806,7 @@ $ preview Red --json
  "files_new": 0,
  "files_changed": 0,
  "files_again": 0,
+ "files_to_encrypt": 0,
  "free_bytes": <size>,
  "leftover_bytes": 0,
  "free_is_current": true,
@@ -1145,7 +1147,8 @@ $ search 2020 --json
    "Blue",
    "Red"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  },
  {
   "root": "Photos",
@@ -1157,7 +1160,8 @@ $ search 2020 --json
    "Blue",
    "Red"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  },
  {
   "root": "Photos",
@@ -1169,7 +1173,8 @@ $ search 2020 --json
    "Blue",
    "Red"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  }
 ]
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
@@ -1193,7 +1198,8 @@ $ search *.txt --json
    "Blue",
    "Red"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  },
  {
   "root": "Docs",
@@ -1205,7 +1211,8 @@ $ search *.txt --json
    "Blue",
    "Red"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  }
 ]
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
@@ -1383,6 +1390,7 @@ $ tree --json
   "files": 7,
   "files_available": 7,
   "files_older_only": 0,
+  "files_backed_up": 7,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -1393,6 +1401,7 @@ $ tree --json
     "files": 4,
     "files_available": 4,
     "files_older_only": 0,
+    "files_backed_up": 4,
     "children": [
      {
       "name": "old",
@@ -1401,12 +1410,14 @@ $ tree --json
       "files": 2,
       "files_available": 2,
       "files_older_only": 0,
+      "files_backed_up": 2,
       "children": [
        {
         "name": "2019.md",
         "folder": false,
         "state": "available",
         "bytes": 108,
+        "connected": true,
         "version": 1,
         "versions": 1
        },
@@ -1415,6 +1426,7 @@ $ tree --json
         "folder": false,
         "state": "available",
         "bytes": 98,
+        "connected": true,
         "version": 1,
         "versions": 1
        }
@@ -1425,6 +1437,7 @@ $ tree --json
       "folder": false,
       "state": "available",
       "bytes": 465,
+      "connected": true,
       "version": 2,
       "versions": 2
      },
@@ -1433,6 +1446,7 @@ $ tree --json
       "folder": false,
       "state": "available",
       "bytes": 63,
+      "connected": true,
       "version": 1,
       "versions": 1
      }
@@ -1443,6 +1457,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 300,
+    "connected": true,
     "version": 1,
     "versions": 1
    },
@@ -1451,6 +1466,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 352,
+    "connected": true,
     "version": 2,
     "versions": 2
    },
@@ -1459,6 +1475,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 28,
+    "connected": true,
     "version": 1,
     "versions": 1
    }
@@ -1470,6 +1487,7 @@ $ tree --json
   "files": 6,
   "files_available": 6,
   "files_older_only": 0,
+  "files_backed_up": 6,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -1480,12 +1498,14 @@ $ tree --json
     "files": 2,
     "files_available": 2,
     "files_older_only": 0,
+    "files_backed_up": 2,
     "children": [
      {
       "name": "beach.jpg",
       "folder": false,
       "state": "available",
       "bytes": 2800,
+      "connected": true,
       "version": 1,
       "versions": 1
      },
@@ -1494,6 +1514,7 @@ $ tree --json
       "folder": false,
       "state": "available",
       "bytes": 3600,
+      "connected": true,
       "version": 1,
       "versions": 1
      }
@@ -1506,12 +1527,14 @@ $ tree --json
     "files": 2,
     "files_available": 2,
     "files_older_only": 0,
+    "files_backed_up": 2,
     "children": [
      {
       "name": "copy of snow.jpg",
       "folder": false,
       "state": "available",
       "bytes": 3200,
+      "connected": true,
       "version": 1,
       "versions": 1
      },
@@ -1520,6 +1543,7 @@ $ tree --json
       "folder": false,
       "state": "available",
       "bytes": 3200,
+      "connected": true,
       "version": 1,
       "versions": 1
      }
@@ -1532,12 +1556,14 @@ $ tree --json
     "files": 1,
     "files_available": 1,
     "files_older_only": 0,
+    "files_backed_up": 1,
     "children": [
      {
       "name": "lake.jpg",
       "folder": false,
       "state": "available",
       "bytes": 2004,
+      "connected": true,
       "version": 1,
       "versions": 1
      }
@@ -1548,6 +1574,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 1500,
+    "connected": true,
     "version": 1,
     "versions": 1
    }
@@ -1574,7 +1601,8 @@ $ restore-plan --json
    "files": 13,
    "bytes": 17718,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
  "files": 13,
@@ -1604,7 +1632,8 @@ $ restore-plan --root Docs --json
    "files": 7,
    "bytes": 1414,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
  "files": 7,
@@ -1656,7 +1685,8 @@ $ restore-plan --before 2100-01-01 --json
    "files": 13,
    "bytes": 17718,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
  "files": 13,
@@ -1841,7 +1871,8 @@ $ restore-plan --path Docs/work --json
    "files": 4,
    "bytes": 734,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
  "files": 4,
@@ -1871,7 +1902,8 @@ $ search note md --json
    "Blue",
    "Red"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  }
 ]
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red

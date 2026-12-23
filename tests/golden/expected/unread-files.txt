@@ -991,6 +991,7 @@ $ preview Blue --json
  "files_new": 2,
  "files_changed": 0,
  "files_again": 0,
+ "files_to_encrypt": 0,
  "free_bytes": <size>,
  "leftover_bytes": 0,
  "free_is_current": true,
@@ -1043,6 +1044,7 @@ $ preview Red --json
  "files_new": 0,
  "files_changed": 0,
  "files_again": 0,
+ "files_to_encrypt": 0,
  "free_bytes": <size>,
  "leftover_bytes": 0,
  "free_is_current": true,
@@ -1427,7 +1429,8 @@ $ search 2020 --json
    "Blue",
    "Red"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  },
  {
   "root": "Photos",
@@ -1439,7 +1442,8 @@ $ search 2020 --json
    "Blue",
    "Red"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  },
  {
   "root": "Photos",
@@ -1451,7 +1455,8 @@ $ search 2020 --json
    "Blue",
    "Red"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  }
 ]
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
@@ -1474,7 +1479,8 @@ $ search *.txt --json
    "Blue",
    "Red"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  }
 ]
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
@@ -1577,7 +1583,7 @@ $ versions Docs no such file --json
 
 $ tree
 [exit 0]
-Docs  (<W>/Docs)  7 of 8 available, 1 only as an older version
+Docs  (<W>/Docs)  7 of 8 available, 1 only as an older version, 1 not backed up
      work/  (4 of 4 available)
        old/  (2 of 2 available)
          2019.md
@@ -1610,6 +1616,7 @@ $ tree --json
   "files": 8,
   "files_available": 7,
   "files_older_only": 1,
+  "files_backed_up": 6,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -1620,6 +1627,7 @@ $ tree --json
     "files": 4,
     "files_available": 4,
     "files_older_only": 0,
+    "files_backed_up": 4,
     "children": [
      {
       "name": "old",
@@ -1628,12 +1636,14 @@ $ tree --json
       "files": 2,
       "files_available": 2,
       "files_older_only": 0,
+      "files_backed_up": 2,
       "children": [
        {
         "name": "2019.md",
         "folder": false,
         "state": "available",
         "bytes": 108,
+        "connected": true,
         "version": 1,
         "versions": 1
        },
@@ -1642,6 +1652,7 @@ $ tree --json
         "folder": false,
         "state": "available",
         "bytes": 98,
+        "connected": true,
         "version": 1,
         "versions": 1
        }
@@ -1652,6 +1663,7 @@ $ tree --json
       "folder": false,
       "state": "available",
       "bytes": 150,
+      "connected": true,
       "version": 1,
       "versions": 1
      },
@@ -1660,6 +1672,7 @@ $ tree --json
       "folder": false,
       "state": "available",
       "bytes": 63,
+      "connected": true,
       "version": 1,
       "versions": 1
      }
@@ -1670,6 +1683,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 300,
+    "connected": true,
     "version": 1,
     "versions": 1
    },
@@ -1678,6 +1692,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 180,
+    "connected": true,
     "version": 1,
     "versions": 1
    },
@@ -1686,14 +1701,17 @@ $ tree --json
     "folder": false,
     "state": "older version available",
     "bytes": 160,
+    "connected": false,
     "version": 1,
-    "versions": 1
+    "versions": 1,
+    "older_version_on": "Red"
    },
    {
     "name": "never read.pst",
     "folder": false,
     "state": "no copy",
     "bytes": 0,
+    "connected": false,
     "version": 0,
     "versions": 0
    }
@@ -1705,6 +1723,7 @@ $ tree --json
   "files": 6,
   "files_available": 6,
   "files_older_only": 0,
+  "files_backed_up": 6,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -1715,12 +1734,14 @@ $ tree --json
     "files": 2,
     "files_available": 2,
     "files_older_only": 0,
+    "files_backed_up": 2,
     "children": [
      {
       "name": "beach.jpg",
       "folder": false,
       "state": "available",
       "bytes": 2800,
+      "connected": true,
       "version": 1,
       "versions": 1
      },
@@ -1729,6 +1750,7 @@ $ tree --json
       "folder": false,
       "state": "available",
       "bytes": 3600,
+      "connected": true,
       "version": 1,
       "versions": 1
      }
@@ -1741,12 +1763,14 @@ $ tree --json
     "files": 2,
     "files_available": 2,
     "files_older_only": 0,
+    "files_backed_up": 2,
     "children": [
      {
       "name": "copy of snow.jpg",
       "folder": false,
       "state": "available",
       "bytes": 3200,
+      "connected": true,
       "version": 1,
       "versions": 1
      },
@@ -1755,6 +1779,7 @@ $ tree --json
       "folder": false,
       "state": "available",
       "bytes": 3200,
+      "connected": true,
       "version": 1,
       "versions": 1
      }
@@ -1765,6 +1790,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 1500,
+    "connected": true,
     "version": 1,
     "versions": 1
    },
@@ -1773,6 +1799,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 120,
+    "connected": true,
     "version": 1,
     "versions": 1
    }
@@ -1785,7 +1812,7 @@ $ restore-plan
 [exit 0]
 plug these in, in this order:
   1. Red: 13 files (15 KB)  [connected]
-13 files to restore, 0 with no copy anywhere
+14 files to restore, 1 with no copy anywhere
 1 of them comes back only as an older version (its newest contents were never backed up or read by
 a scan, have no good copy left, or are only on drives marked lost or broken)
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
@@ -1801,11 +1828,12 @@ $ restore-plan --json
    "files": 13,
    "bytes": 15479,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
- "files": 13,
- "files_no_copy": 0,
+ "files": 14,
+ "files_no_copy": 1,
  "files_retired": 0,
  "files_no_good_copy": 0,
  "files_older_version": 1,
@@ -1817,7 +1845,7 @@ $ restore-plan --root Docs
 [exit 0]
 plug these in, in this order:
   1. Red: 7 files (1 KB)  [connected]
-7 files to restore, 0 with no copy anywhere
+8 files to restore, 1 with no copy anywhere
 1 of them comes back only as an older version (its newest contents were never backed up or read by
 a scan, have no good copy left, or are only on drives marked lost or broken)
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
@@ -1833,11 +1861,12 @@ $ restore-plan --root Docs --json
    "files": 7,
    "bytes": 1059,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
- "files": 7,
- "files_no_copy": 0,
+ "files": 8,
+ "files_no_copy": 1,
  "files_retired": 0,
  "files_no_good_copy": 0,
  "files_older_version": 1,
@@ -1887,7 +1916,8 @@ $ restore-plan --before 2100-01-01 --json
    "files": 13,
    "bytes": 15479,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
  "files": 13,
@@ -2090,6 +2120,7 @@ $ versions Docs locked.pst --json
 
 $ versions Docs never read.pst
 [exit 0]
+no scan has read this file yet (in use, or no permission), so it has no version and no copy
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
 $ versions Docs never read.pst --json

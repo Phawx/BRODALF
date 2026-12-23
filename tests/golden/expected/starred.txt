@@ -1902,6 +1902,7 @@ $ preview Blue --json
  "files_new": 12,
  "files_changed": 0,
  "files_again": 0,
+ "files_to_encrypt": 0,
  "free_bytes": <size>,
  "leftover_bytes": 0,
  "free_is_current": true,
@@ -1950,6 +1951,7 @@ $ preview Dropbox folder on the laptop --json
  "files_new": 0,
  "files_changed": 1,
  "files_again": 0,
+ "files_to_encrypt": 0,
  "free_bytes": <size>,
  "leftover_bytes": 0,
  "free_is_current": true,
@@ -1998,6 +2000,7 @@ $ preview Red --json
  "files_new": 1,
  "files_changed": 1,
  "files_again": 0,
+ "files_to_encrypt": 0,
  "free_bytes": <size>,
  "leftover_bytes": 0,
  "free_is_current": true,
@@ -2330,7 +2333,7 @@ $ search 2020
 [exit 0]
 Photos/2020/  [partly available]  Dropbox folder on the laptop; Red
 Docs/work/old/2020.md  [available]  Dropbox folder on the laptop; Red
-Photos/2020/beach.jpg  [older version available]  Dropbox folder on the laptop; Red
+Photos/2020/beach.jpg  [older version available]  only an older version is on Dropbox folder on the laptop; Red
 Photos/2020/hills.jpg  [available]  Dropbox folder on the laptop; Red
 ! "Blue" is plugged in at <W>/Blue, "Dropbox folder on the laptop" at <W>/Dropbox, "Red" at <W>/Red
 
@@ -2359,7 +2362,8 @@ $ search 2020 --json
    "Dropbox folder on the laptop",
    "Red"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  },
  {
   "root": "Photos",
@@ -2367,11 +2371,10 @@ $ search 2020 --json
   "folder": false,
   "bytes": 3500,
   "state": "older version available",
-  "drives": [
-   "Dropbox folder on the laptop",
-   "Red"
-  ],
-  "drives_not_counting": []
+  "drives": [],
+  "drives_not_counting": [],
+  "connected": false,
+  "older_version_on": "Dropbox folder on the laptop; Red"
  },
  {
   "root": "Photos",
@@ -2383,7 +2386,8 @@ $ search 2020 --json
    "Dropbox folder on the laptop",
    "Red"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  }
 ]
 ! "Blue" is plugged in at <W>/Blue, "Dropbox folder on the laptop" at <W>/Dropbox, "Red" at <W>/Red
@@ -2407,7 +2411,8 @@ $ search *.txt --json
    "Dropbox folder on the laptop",
    "Red"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  },
  {
   "root": "Docs",
@@ -2418,7 +2423,8 @@ $ search *.txt --json
   "drives": [
    "Dropbox folder on the laptop"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  }
 ]
 ! "Blue" is plugged in at <W>/Blue, "Dropbox folder on the laptop" at <W>/Dropbox, "Red" at <W>/Red
@@ -2521,7 +2527,7 @@ $ versions Docs no such file --json
 
 $ tree
 [exit 0]
-Docs  (<W>/Docs)  6 of 7 available
+Docs  (<W>/Docs)  6 of 7 available, 1 not backed up
      work/  (4 of 4 available)
        old/  (2 of 2 available)
          2019.md
@@ -2552,6 +2558,7 @@ $ tree --json
   "files": 7,
   "files_available": 6,
   "files_older_only": 0,
+  "files_backed_up": 6,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -2562,6 +2569,7 @@ $ tree --json
     "files": 4,
     "files_available": 4,
     "files_older_only": 0,
+    "files_backed_up": 4,
     "children": [
      {
       "name": "old",
@@ -2570,12 +2578,14 @@ $ tree --json
       "files": 2,
       "files_available": 2,
       "files_older_only": 0,
+      "files_backed_up": 2,
       "children": [
        {
         "name": "2019.md",
         "folder": false,
         "state": "available",
         "bytes": 108,
+        "connected": true,
         "version": 1,
         "versions": 1
        },
@@ -2584,6 +2594,7 @@ $ tree --json
         "folder": false,
         "state": "available",
         "bytes": 98,
+        "connected": true,
         "version": 1,
         "versions": 1
        }
@@ -2594,6 +2605,7 @@ $ tree --json
       "folder": false,
       "state": "available",
       "bytes": 150,
+      "connected": true,
       "version": 1,
       "versions": 1
      },
@@ -2602,6 +2614,7 @@ $ tree --json
       "folder": false,
       "state": "available",
       "bytes": 63,
+      "connected": true,
       "version": 1,
       "versions": 1
      }
@@ -2612,6 +2625,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 300,
+    "connected": true,
     "version": 1,
     "versions": 1
    },
@@ -2620,6 +2634,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 180,
+    "connected": true,
     "version": 1,
     "versions": 1
    },
@@ -2628,6 +2643,7 @@ $ tree --json
     "folder": false,
     "state": "only in an extra place, no drive has it",
     "bytes": 60,
+    "connected": true,
     "version": 1,
     "versions": 1
    }
@@ -2639,6 +2655,7 @@ $ tree --json
   "files": 5,
   "files_available": 5,
   "files_older_only": 1,
+  "files_backed_up": 4,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -2649,20 +2666,24 @@ $ tree --json
     "files": 2,
     "files_available": 2,
     "files_older_only": 1,
+    "files_backed_up": 1,
     "children": [
      {
       "name": "beach.jpg",
       "folder": false,
       "state": "older version available",
       "bytes": 3500,
+      "connected": false,
       "version": 2,
-      "versions": 2
+      "versions": 2,
+      "older_version_on": "Dropbox folder on the laptop, Red"
      },
      {
       "name": "hills.jpg",
       "folder": false,
       "state": "available",
       "bytes": 3600,
+      "connected": true,
       "version": 1,
       "versions": 1
      }
@@ -2675,12 +2696,14 @@ $ tree --json
     "files": 2,
     "files_available": 2,
     "files_older_only": 0,
+    "files_backed_up": 2,
     "children": [
      {
       "name": "copy of snow.jpg",
       "folder": false,
       "state": "available",
       "bytes": 3200,
+      "connected": true,
       "version": 1,
       "versions": 1
      },
@@ -2689,6 +2712,7 @@ $ tree --json
       "folder": false,
       "state": "available",
       "bytes": 3200,
+      "connected": true,
       "version": 1,
       "versions": 1
      }
@@ -2699,6 +2723,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 1500,
+    "connected": true,
     "version": 1,
     "versions": 1
    }
@@ -2728,7 +2753,8 @@ $ restore-plan --json
    "files": 11,
    "bytes": 15199,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   },
   {
    "drive": "Dropbox folder on the laptop",
@@ -2737,7 +2763,8 @@ $ restore-plan --json
    "files": 1,
    "bytes": 60,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
  "files": 12,
@@ -2767,7 +2794,8 @@ $ restore-plan --root Docs --json
    "files": 7,
    "bytes": 959,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
  "files": 7,
@@ -2822,7 +2850,8 @@ $ restore-plan --before 2100-01-01 --json
    "files": 11,
    "bytes": 15199,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   },
   {
    "drive": "Dropbox folder on the laptop",
@@ -2831,7 +2860,8 @@ $ restore-plan --before 2100-01-01 --json
    "files": 1,
    "bytes": 60,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
  "files": 12,

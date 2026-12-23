@@ -185,7 +185,7 @@ if want("U130"):
     states = {}
     for d in tree["children"]:
         for f in d["children"]:
-            states[f["name"]] = f["state"]
+            states[f["name"]] = "available" if f["connected"] else f["state"]
         dir_avail = d["files_available"]
     expect(None, "U130: restore", "restore", cat, os.path.join(base, "out"))
     got = set(os.listdir(os.path.join(base, "out", "d"))) if os.path.isdir(os.path.join(base, "out", "d")) else set()
@@ -200,7 +200,7 @@ if want("U130"):
     o, _ = expect(None, "U130: search --json", "search", cat, "txt", "--json")
     for r in json.loads(o):
         name = r["path"].split("/")[-1]
-        avail = r["state"] in ("available", "older version available")
+        avail = r["connected"] or r["state"] == "older version available"
         if avail != (name in got):
             bad("U130: search calls %s %r" % (name, r["state"]))
     expect(None, "U130: tree names Green for w0", "tree", cat, out="plug in Green")

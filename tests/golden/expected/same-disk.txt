@@ -1052,9 +1052,8 @@ goal: 2 copies in 2 places
   1 copy in 1 place: Docs/work/old/2019.md (108 bytes)
   1 copy in 1 place: Docs/work/old/2020.md (98 bytes)
   1 copy in 1 place: Docs/work/plan.md (63 bytes)
-back up to these next:
-  "Grey" would help 6 files, but test data waits on it: unplug it, plug it in again and read it back:
-    brodalf-cli drive-test <W>/my.brodalf "Grey" read
+"Grey" would help 6 files, but test data waits on it: unplug it, plug it in again and read it back:
+  brodalf-cli drive-test <W>/my.brodalf "Grey" read
 ! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
 ! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
@@ -1177,9 +1176,8 @@ goal: 2 copies in 2 places
   1 copy in 1 place: Docs/work/old/2019.md (108 bytes)
   1 copy in 1 place: Docs/work/old/2020.md (98 bytes)
   1 copy in 1 place: Docs/work/plan.md (63 bytes)
-back up to these next:
-  "Grey" would help 6 files, but test data waits on it: unplug it, plug it in again and read it back:
-    brodalf-cli drive-test <W>/my.brodalf "Grey" read
+"Grey" would help 6 files, but test data waits on it: unplug it, plug it in again and read it back:
+  brodalf-cli drive-test <W>/my.brodalf "Grey" read
 ! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
 ! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 
@@ -1624,6 +1622,7 @@ $ preview Blue --json
  "files_new": 0,
  "files_changed": 0,
  "files_again": 0,
+ "files_to_encrypt": 0,
  "free_bytes": <size>,
  "leftover_bytes": 0,
  "free_is_current": true,
@@ -1673,6 +1672,7 @@ $ preview Green --json
  "files_new": 0,
  "files_changed": 0,
  "files_again": 0,
+ "files_to_encrypt": 0,
  "free_bytes": <size>,
  "leftover_bytes": 0,
  "free_is_current": true,
@@ -1720,6 +1720,7 @@ $ preview Grey --json
  "files_new": 11,
  "files_changed": 0,
  "files_again": 0,
+ "files_to_encrypt": 0,
  "free_bytes": <size>,
  "leftover_bytes": 0,
  "free_is_current": true,
@@ -1768,6 +1769,7 @@ $ preview Red --json
  "files_new": 0,
  "files_changed": 0,
  "files_again": 0,
+ "files_to_encrypt": 0,
  "free_bytes": <size>,
  "leftover_bytes": 0,
  "free_is_current": true,
@@ -2093,7 +2095,8 @@ $ search 2020 --json
   ],
   "drives_not_counting": [
    "Red"
-  ]
+  ],
+  "connected": true
  },
  {
   "root": "Photos",
@@ -2106,7 +2109,8 @@ $ search 2020 --json
    "Green",
    "Red"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  },
  {
   "root": "Photos",
@@ -2119,7 +2123,8 @@ $ search 2020 --json
    "Green",
    "Red"
   ],
-  "drives_not_counting": []
+  "drives_not_counting": [],
+  "connected": true
  }
 ]
 ! "Blue" is plugged in at <W>/Blue, "Green" at <W>/Green, "Grey" at <W>/Grey, "Red" at <W>/Red
@@ -2145,7 +2150,8 @@ $ search *.txt --json
   ],
   "drives_not_counting": [
    "Red"
-  ]
+  ],
+  "connected": true
  }
 ]
 ! "Blue" is plugged in at <W>/Blue, "Green" at <W>/Green, "Grey" at <W>/Grey, "Red" at <W>/Red
@@ -2271,7 +2277,7 @@ $ tree
 [exit 0]
 Docs  (<W>/Docs)  6 of 6 available
   (copies on "Red" are on the same disk as these files, so they do not count: one disk failure would lose
-  both; a file is shown as available all the same)
+  both; a restore reads them all the same)
      work/  (4 of 4 available)
        old/  (2 of 2 available)
          2019.md
@@ -2301,6 +2307,7 @@ $ tree --json
   "files": 6,
   "files_available": 6,
   "files_older_only": 0,
+  "files_backed_up": 6,
   "copies_on_same_disk_drive": true,
   "folders_not_opened": 0,
   "children": [
@@ -2311,6 +2318,7 @@ $ tree --json
     "files": 4,
     "files_available": 4,
     "files_older_only": 0,
+    "files_backed_up": 4,
     "children": [
      {
       "name": "old",
@@ -2319,12 +2327,14 @@ $ tree --json
       "files": 2,
       "files_available": 2,
       "files_older_only": 0,
+      "files_backed_up": 2,
       "children": [
        {
         "name": "2019.md",
         "folder": false,
         "state": "available",
         "bytes": 108,
+        "connected": true,
         "version": 1,
         "versions": 1
        },
@@ -2333,6 +2343,7 @@ $ tree --json
         "folder": false,
         "state": "available",
         "bytes": 98,
+        "connected": true,
         "version": 1,
         "versions": 1
        }
@@ -2343,6 +2354,7 @@ $ tree --json
       "folder": false,
       "state": "available",
       "bytes": 150,
+      "connected": true,
       "version": 1,
       "versions": 1
      },
@@ -2351,6 +2363,7 @@ $ tree --json
       "folder": false,
       "state": "available",
       "bytes": 63,
+      "connected": true,
       "version": 1,
       "versions": 1
      }
@@ -2361,6 +2374,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 300,
+    "connected": true,
     "version": 1,
     "versions": 1
    },
@@ -2369,6 +2383,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 180,
+    "connected": true,
     "version": 1,
     "versions": 1
    }
@@ -2380,6 +2395,7 @@ $ tree --json
   "files": 5,
   "files_available": 5,
   "files_older_only": 0,
+  "files_backed_up": 5,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -2390,12 +2406,14 @@ $ tree --json
     "files": 2,
     "files_available": 2,
     "files_older_only": 0,
+    "files_backed_up": 2,
     "children": [
      {
       "name": "beach.jpg",
       "folder": false,
       "state": "available",
       "bytes": 2800,
+      "connected": true,
       "version": 1,
       "versions": 1
      },
@@ -2404,6 +2422,7 @@ $ tree --json
       "folder": false,
       "state": "available",
       "bytes": 3600,
+      "connected": true,
       "version": 1,
       "versions": 1
      }
@@ -2416,12 +2435,14 @@ $ tree --json
     "files": 2,
     "files_available": 2,
     "files_older_only": 0,
+    "files_backed_up": 2,
     "children": [
      {
       "name": "copy of snow.jpg",
       "folder": false,
       "state": "available",
       "bytes": 3200,
+      "connected": true,
       "version": 1,
       "versions": 1
      },
@@ -2430,6 +2451,7 @@ $ tree --json
       "folder": false,
       "state": "available",
       "bytes": 3200,
+      "connected": true,
       "version": 1,
       "versions": 1
      }
@@ -2440,6 +2462,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 1500,
+    "connected": true,
     "version": 1,
     "versions": 1
    }
@@ -2466,7 +2489,8 @@ $ restore-plan --json
    "files": 11,
    "bytes": 15199,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
  "files": 11,
@@ -2496,7 +2520,8 @@ $ restore-plan --root Docs --json
    "files": 6,
    "bytes": 899,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
  "files": 6,
@@ -2548,7 +2573,8 @@ $ restore-plan --before 2100-01-01 --json
    "files": 11,
    "bytes": 15199,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
  "files": 11,

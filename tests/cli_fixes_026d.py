@@ -543,7 +543,7 @@ if want("18"):
     if tree_of(out) != want_tree:
         bad("18: restored %r" % tree_of(out))
     expect(0, "18: search", "search", db, "report", out=["R/final.txt, on Two"], no_out="no copies")
-    expect(0, "18: tree", "tree", db, out="the same contents are on Two, as R/final.txt")
+    expect(0, "18: tree", "tree", db, out="its contents are those of R/final.txt, on Two")
     expect(0, "18: versions", "versions", db, "R", "new.txt", out="are on Two, as R/final.txt")
     j = json_of(run("search", db, "new", "--json")[1]) or []
     if not j or j[0].get("same_contents_as") != "R/final.txt" or j[0].get("same_contents_on") != "Two":

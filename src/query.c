@@ -301,8 +301,8 @@ void bd_tree_list_free(bd_tree_list *l)
 
 /* A drive has a good copy of a file (by its kind): which 0 of its contents
  * now, 1 the same on a drive plugged in, 2 of an older version (or of one
- * that changed since and could not be read). A drive marked lost or wiped
- * only while it is plugged in. */
+ * that changed since and could not be read), 3 of the older version a
+ * restore gives. A drive marked lost or wiped only while it is plugged in. */
 static int holds_copy(const bd_pass *w, const bd_pass_file *f, int drive, int which)
 {
     const bd_pass_drive *d = bd_pass_drive_at(w, drive);
@@ -310,7 +310,7 @@ static int holds_copy(const bd_pass *w, const bd_pass_file *f, int drive, int wh
     for (int k = 0; k < f->n_copies; k++) {
         const bd_pass_copy *c = &f->copies[k];
         int now = f->current && f->oo < 2 && c->version_id == f->current;
-        if (c->drive == drive && c->ok && now == (which < 2)) return 1;
+        if (c->drive == drive && c->ok && now == (which < 2) && (which < 3 || c->version_id == f->restore_version)) return 1;
     }
     return 0;
 }
@@ -436,8 +436,9 @@ static bd_status tree_children(bd_tree *t, int64_t parent_node_id, bd_tree_list 
         if (n->state == BD_STATE_OFFLINE || n->state == BD_STATE_CHANGED ||
             (n->state == BD_STATE_NOT_COUNTED && n->copies_on_plugged && !*n->copies_on_plugged))
             n->offline_media_label = drive_for_file(w, f);
-        /* Also when an older version is all a plugged-in drive holds (U73). */
-        n->older_on = !n->copies_on || !n->copies_on[0] || n->state == BD_STATE_AVAILABLE_OLDER ? drives_of(w, f, 2) : bd_strdup("");
+        /* The older version a restore gives, or, where another file's copy
+         * gives its contents now, any older one. */
+        n->older_on = !n->copies_on || !n->copies_on[0] ? drives_of(w, f, f->same ? 2 : 3) : bd_strdup("");
     }
     if (sqlite3_reset(q) != SQLITE_OK && s == BD_OK) s = bd_rows_failed(t->cat, reads, "list folder");
     if (s != BD_OK || !folders) return s;
@@ -1613,13 +1614,16 @@ bd_status bd_search(bd_catalog *cat, const char *text, int limit, bd_search_fn f
             const bd_pass_file *f = bd_held_file(t, h, info.node_id, &own);
             info.state = bd_state_of(f);
             int some = 0;
-            for (int i = 0; i < bd_pass_drives(w); i++) some |= on[i] = (unsigned char)holds_copy(w, f, i, 0);
+            for (int i = 0; i < bd_pass_drives(w); i++) {
+                some |= on[i] = (unsigned char)holds_copy(w, f, i, 0);
+                info.connected |= on[i] && bd_pass_drive_at(w, i)->connected;
+            }
             where = where_text(w, on);
             /* Older versions: where the newest is on none of them, or on
              * none plugged in while an older one is (U73). */
-            if (!some || info.state == BD_STATE_OFFLINE) {
+            if (!some || (!info.connected && !f->deleted)) {
                 for (int i = 0; i < bd_pass_drives(w); i++)
-                    on[i] = (unsigned char)(holds_copy(w, f, i, 2) && (!some || bd_pass_drive_at(w, i)->connected));
+                    on[i] = (unsigned char)(some ? holds_copy(w, f, i, 2) && bd_pass_drive_at(w, i)->connected : holds_copy(w, f, i, f->same ? 2 : 3));
                 older_where = where_text(w, on);
             }
         } else {

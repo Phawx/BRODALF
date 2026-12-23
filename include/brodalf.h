@@ -1923,8 +1923,8 @@ int bd_room_for_copies(int64_t free_bytes, int64_t reserve_bytes, int64_t db_cop
 
 /* Whether the drive's ID turned up where it should not, as when a drive is
  * cloned to another disk: 1 on two disks at once (*root where it is now,
- * *other_root the other; free them), 2 on a disk with another serial
- * number than last time, 3 it is an older copy of itself (the files copied
+ * *other_root the other; free them), 2 on another disk than last time (not
+ * the same one in another USB case), 3 it is an older copy of itself (the files copied
  * last are not on it, its newest copy of the database is from before
  * them), 0 neither. Until bd_media_check reads every copy
  * on it, its copies do not count (bd_media_info.uncounted 3). */
@@ -2035,7 +2035,7 @@ int bd_media_id_old(bd_catalog *cat, const char *root);
 bd_status bd_media_match_disk(bd_catalog *cat, const char *root, int64_t *media_id);
 /* Before a disk at root is set up as a new drive: a drive already set up
  * (not marked lost or broken, not an extra place) on the same physical
- * disk, as BD_SQL_DISK tells it (two partitions or folders of one disk).
+ * disk, as bd_disk_resolve tells it (two partitions or folders of one disk).
  * Copies on the two would count as one. Its id, with its label in label;
  * 0 when there is none or the disk cannot be told. Reads only. */
 int64_t bd_media_same_disk(bd_catalog *cat, const char *root, char *label, size_t cap);
@@ -2665,12 +2665,11 @@ typedef struct {
      * copies still count until it is marked too (critique 0.25.0, W2). By
      * name; "" none. */
     const char *same_disk_lost_as;
-    /* Another drive this one may share a physical disk with: neither disk
-     * says a serial number, nothing else tells the two apart, and this one
-     * was last read by a BRODALF older than 0.26.0, which did not read the
-     * ID of a partition table. Their copies count as two places until this
-     * one is plugged in, which tells (fix check 0.26.0, 4). By name; ""
-     * none. */
+    /* A drive set up before this one that it may share a physical disk with:
+     * their disks have the same partition table ID but not the same serial
+     * number, as one disk has in two USB cases, or a disk and its clone.
+     * Their copies count as two places until both are plugged in at once,
+     * which tells. By name; "" none. */
     const char *maybe_same_disk_as;
     /* 1: the folder it was last seen at is there without its BRODALF folder,
      * and the disk there says too little to tell whether it is this drive,

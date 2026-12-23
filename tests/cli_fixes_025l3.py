@@ -248,7 +248,7 @@ if want("39"):
     expect(0, "39: new", "new", tcat, os.path.join(tb, "R"))
     expect(0, "39: tiny drive", "drive", tcat, tiny, "Tiny")
     nofree = {"BRODALF_TEST_FREE": "0"}  # what a drive test sees as free (brodalf-cli-hw)
-    expect(1, "39: a test is refused", "drive-test", tcat, "Tiny", "write", "--yes", hw=True, env=nofree,
+    expect(1, "39: a test is refused", "drive-test", tcat, "Tiny", "write", "--yes", "--anyway", hw=True, env=nofree,
            err="no free space to test")
     expect(0, "39: status names no refused test", "drive-test", tcat, "Tiny", hw=True, env=nofree,
            out="no free space to test", no_out="\"Tiny\" write)")

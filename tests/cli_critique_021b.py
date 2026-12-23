@@ -244,7 +244,7 @@ if st.f_bavail * st.f_frsize < 1000 * 1024 ** 3:
     expect(0, "32: new", "new", tcat, os.path.join(big, "docs"))
     expect(0, "32: keep 1 TB free", "option", tcat, "reserve_mb", "1048576")
     expect(0, "32: drive", "drive", tcat, dt, "Tiny")
-    expect(1, "32: drive-test write", "drive-test", tcat, "Tiny", "write",
+    expect(1, "32: drive-test write", "drive-test", tcat, "Tiny", "write", "--anyway", # on the files' own disk here
            err="no free space to test", no_err=["Add --yes", "Test \"Tiny\"?"])
 else:
     print("32: skipped: more than 1000 GB free here")

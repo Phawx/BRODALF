@@ -297,7 +297,8 @@ qcat = '"%s"' % bcat
 bdrive = os.path.join(WORK, "drive-b")
 os.makedirs(bdrive)
 expect(0, "B: new", "new", bcat, bsrc)
-expect(0, "B: a drive", "drive", bcat, bdrive, "Bravo", out="drive-test " + qcat + " ")
+# No drive test suggested where the drive is on the files' own disk, as here.
+expect(0, "B: a drive", "drive", bcat, bdrive, "Bravo", out="Bravo")
 expect(0, "B: first scan", "scan", bcat, out="scanned 3 files in 2 folders:", no_out=" 1 errors")
 expect(0, "B: first backup", "backup", bcat, bdrive)
 os.rename(os.path.join(bsrc, "x", "b.txt"), os.path.join(bsrc, "x", "b2.txt"))

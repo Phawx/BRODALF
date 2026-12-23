@@ -2,16 +2,15 @@
 """The two serious fixes of 0.26.0 that held only in part, command line
 (fix check 0.26.0, 4 and 20; W5 is the window app's, gui_text_026k.py).
 
-4   two drives on a disk with no serial number, one last read by a BRODALF
-    older than partition table IDs: need, at-risk, status and drives say
-    that they may be one disk, and need ends with 2, until it is plugged in.
+4   two drives whose disks have one partition table ID but two serial
+    numbers: need, at-risk, status and drives say that they may be one
+    disk, and need ends with 2, until both are plugged in at once.
 20  a drive whose disk is there without its BRODALF folder does not count,
     and need, at-risk, status, drives and backup --plugged say so with the
     command that sets it up again; where the disk does not say which it is,
     they only ask; another disk at its folder says nothing.
 
-Run as  cli_fixes_026k.py <brodalf-cli-hw> <empty work folder>
-        --fixture=<cli_fixture> [N ...]
+Run as  cli_fixes_026k.py <brodalf-cli-hw> <empty work folder> [N ...]
 (POSIX only). With numbers, only those blocks run. brodalf-cli-hw is the
 command line with tests/hw_hook.c: BRODALF_TEST_HW gives each folder a disk
 of its own.
@@ -25,7 +24,6 @@ import sys
 
 CLI = os.path.abspath(sys.argv[1])
 WORK = os.path.abspath(sys.argv[2])
-FIXTURE = os.path.abspath([a for a in sys.argv[3:] if a.startswith("--fixture=")][0][10:])
 ONLY = set(a.upper() for a in sys.argv[3:] if not a.startswith("--"))
 failures = []
 
@@ -127,15 +125,6 @@ def plug(d):
     os.rename(d + "-away", d)
 
 
-def last_read_by_old(db, name):
-    """The drive as a BRODALF before 0.26.0 left it: no partition table ID
-    was read, which is not the same as a disk that has none."""
-    sql = "UPDATE media_hardware SET disk_id=NULL, disk_tag=NULL WHERE media_id=(SELECT id FROM media WHERE label='%s')" % name
-    p = subprocess.run([FIXTURE, "sql", db, sql], capture_output=True, text=True)
-    if p.returncode:
-        bad("%s: cannot age its row: %s" % (name, p.stderr))
-
-
 def need(what, db, code, short):
     o, e = expect(code, what, "need", db, "--json")
     j = json.loads(o)
@@ -154,38 +143,37 @@ def two(tag):
 
 
 if want("4"):
-    for tag, id1, id2, model2, doubt in (("4a", "gpt-1", "gpt-1", "", 1), ("4b", "gpt-1", "gpt-2", "", 1),
-                                         ("4c", "", "", "", 0), ("4d", "gpt-1", "gpt-2", "Other", 0)):
+    # Two drives never plugged in together: one partition table ID but two
+    # serial numbers, as one disk in two USB cases has, or a disk's clone.
+    for tag, id1, id2, doubt in (("4a", "gpt-1", "gpt-1", 1), ("4b", "gpt-1", "gpt-2", 0), ("4c", "", "", 0)):
         b, r, db, ds = setup(tag)
         q1, q2 = os.path.join(b, "Q1"), os.path.join(b, "Q2")
         os.makedirs(q1)
         os.makedirs(q2)
-        HW[q1] = "||500000000000|VQ1%s|disk:5@1|%s" % (tag, id1)
+        HW[q1] = "Disk|SERIAL-1|500000000000|VQ1%s|disk:5@1|%s" % (tag, id1)
         expect(0, tag + ": Q1", "drive", db, q1, "Q1")
         expect(0, tag + ": back up Q1", "backup", db, "Q1", "--scan")
         unplug(q1)
-        last_read_by_old(db, "Q1")
-        HW[q2] = "%s||500000000000|VQ2%s|disk:7@2|%s" % (model2, tag, id2)
+        HW[q2] = "Case|SERIAL-2|500000000000|VQ2%s|disk:7@2|%s" % (tag, id2)
         expect(0, tag + ": Q2", "drive", db, q2, "Q2")
         expect(None, tag + ": back up Q2", "backup", db, "Q2")
-        says = 'drive "Q1" may be on the same disk as the drive "Q2"'
+        says = 'drive "Q2" may be on the same disk as the drive "Q1"'
         if doubt:
-            expect(2, tag + ": need", "need", db, any_=[says, "Plug it in"])
+            expect(2, tag + ": need", "need", db, any_=[says, "Plug both in"])
             expect(2, tag + ": at-risk", "at-risk", db, any_=says)
             expect(None, tag + ": status", "status", db, any_=says, out="may be on the same disk")
-            expect(0, tag + ": drives", "drives", db, out='[may be on the same disk as the drive "Q2"')
+            expect(0, tag + ": drives", "drives", db, out='[may be on the same disk as the drive "Q1"')
             if need(tag + ": need --json", db, 2, 0).get("drives_maybe_one_disk") != 1:
                 bad(tag + ": need --json does not count the drive that may share a disk")
-        elif tag != "4c":
+        else:
             expect(0, tag + ": need", "need", db, no_any="may be on the same disk")
-        # Plugged in once, it is told for good, also when unplugged again.
+        # Plugged in both at once, it is told for good, also when unplugged again.
         plug(q1)
-        unplug(q2)
-        expect(None, tag + ": need, Q1 back", "need", db)
+        expect(0, tag + ": need, both there", "need", db, no_any="may be on the same disk")
         unplug(q1)
-        one = id1 == id2 and id1 and not model2
-        expect(None, tag + ": told", "need", db, no_any="may be on the same disk")
-        need(tag + ": need at the end", db, 2 if one else 0, 6 if one else 0)
+        unplug(q2)
+        expect(0, tag + ": told", "need", db, no_any="may be on the same disk")
+        need(tag + ": need at the end", db, 0, 0)
 
 if want("20"):
     # The disk says it is the drive's: wiped for sure.

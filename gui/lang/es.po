@@ -1586,6 +1586,12 @@ msgstr ""
 
 #, c-format
 msgid ""
+"%ls is in another USB case than last time, or this is a copy of its whole disk. Its copies count as long as what was copied to it last is on it."
+msgstr ""
+"%ls está en otra caja USB que la última vez, o esto es una copia del disco entero. Sus copias cuentan mientras tenga lo último que se copió."
+
+#, c-format
+msgid ""
 "%ls is on a different disk than last time (another partition table ID), and the disk says no serial number to tell it by."
 msgstr ""
 "%ls está en un disco distinto al de la última vez (otro identificador de la tabla de particiones), y el disco no da ningún número de serie por el que reconocerlo."
@@ -5583,9 +5589,9 @@ msgstr ""
 
 #, c-format
 msgid ""
-"It may be on the same disk as %ls: neither says a serial number, and an older BRODALF read this one last. Plug it in once to tell. Until then, copies on the two count as two places."
+"It may be on the same disk as %ls: their disks have the same ID, as one disk has in two USB cases, or a disk and its clone. Plug both in at once to tell. Until then, copies on the two count as two places."
 msgstr ""
-"Puede que esté en el mismo disco que %ls: ninguna de las dos da un número de serie, y esta la leyó por última vez una versión anterior de BRODALF. Conéctala una vez para saberlo. Hasta entonces, las copias en las dos cuentan como dos lugares."
+"Puede que esté en el mismo disco que %ls: sus discos tienen el mismo identificador, como un disco en dos cajas USB, o un disco y su clon. Conecta las dos a la vez para saberlo. Hasta entonces, las copias en las dos cuentan como dos lugares."
 
 msgid ""
 "Where it was last seen, there is no BRODALF folder now, and the disk there does not say which it is. If it is this drive, wiped, set it up again: its copies count until then."
@@ -7335,9 +7341,9 @@ msgstr ""
 "parece borrada: sus copias no cuentan hasta que se vuelva a configurar"
 
 #, c-format
-msgid "it may be on the same disk as %ls: plug it in once to tell"
+msgid "it may be on the same disk as %ls: plug both in at once to tell"
 msgstr ""
-"puede que esté en el mismo disco que %ls: conéctala una vez para saberlo"
+"puede que esté en el mismo disco que %ls: conecta las dos a la vez para saberlo"
 
 msgid ""
 "it is an older copy of the drive, or lost what was copied last: its copies do not count until every copy on it is checked"
@@ -14493,14 +14499,14 @@ msgstr[1] ""
 "En el último análisis no se encontraron sus carpetas como estaban, así que no se hace copia de seguridad de los archivos nuevos y cambiados en ellas. Todos los archivos conocidos hasta ahora tienen sus copias."
 
 #, c-format
-msgid "Plug in %ls once to be sure of your copies"
-msgstr "Conecta %ls una vez para estar seguro de tus copias"
+msgid "Plug in %ls and %ls at once to be sure of your copies"
+msgstr "Conecta %ls y %ls a la vez para estar seguro de tus copias"
 
 #, c-format
 msgid ""
-"%ls may be on the same disk as %ls: neither says a serial number, and an older BRODALF read it last. If they share one disk, your files have a copy fewer than counted now."
+"%ls may be on the same disk as %ls: their disks have the same ID, as one disk has in two USB cases, or a disk and its clone. If they are one disk, your files have a copy fewer than counted now."
 msgstr ""
-"Puede que %ls esté en el mismo disco que %ls: ninguna de las dos da un número de serie, y la leyó por última vez una versión anterior de BRODALF. Si comparten disco, tus archivos tienen una copia menos de las que se cuentan ahora."
+"Puede que %ls esté en el mismo disco que %ls: sus discos tienen el mismo identificador, como un disco en dos cajas USB, o un disco y su clon. Si son un solo disco, tus archivos tienen una copia menos de las que se cuentan ahora."
 
 #, c-format
 msgid ""

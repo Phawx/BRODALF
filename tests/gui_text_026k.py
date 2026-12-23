@@ -83,10 +83,10 @@ def translated(msgid_start, name):
 has(body("count_note"), "d->maybe_same_disk", "count_note", "4")
 has(body("drive_problems"), "d->maybe_same_disk", "drive_problems", "4")
 has(main, "f->risk.files_at_risk == 0 && doubt_name[0]", "the headline", "4")
-translated("It may be on the same disk as %ls: neither says a serial number", "4")
-translated("it may be on the same disk as %ls: plug it in once to tell", "4")
-translated("Plug in %ls once to be sure of your copies", "4")
-translated("%ls may be on the same disk as %ls: neither says a serial number", "4")
+translated("It may be on the same disk as %ls: their disks have the same ID", "4")
+translated("it may be on the same disk as %ls: plug both in at once to tell", "4")
+translated("Plug in %ls and %ls at once to be sure of your copies", "4")
+translated("%ls may be on the same disk as %ls: their disks have the same ID", "4")
 
 # ---- 20 ---------------------------------------------------------------------------------------------
 has(body("run_drives"), "bd_media_note_wiped(g_cat)", "run_drives", "20")

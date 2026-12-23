@@ -725,8 +725,7 @@ if(BRODALF_BUILD_TESTS)
             # 0.26.0, 4 and 20): a drive that may share a disk, a wiped one.
             add_test(NAME cli_fixes_026k
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_026k.py
-                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-026k
-                             --fixture=$<TARGET_FILE:cli_fixture>)
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-026k)
             # Second round, helper h: wiped drives, folders that could not be
             # opened, another line's database copies and their keys.
             add_test(NAME cli_fixes_026h

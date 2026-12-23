@@ -436,7 +436,10 @@ static void note_disk(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw, 
         bd_disk_ident_of(hw, &now);
         char *label = bd_media_label_of(cat, media_id);
         const char *name = label ? label : "?";
-        if (bd_serial_tells(was.serial) && bd_serial_tells(now.serial))
+        if (w.other_case)
+            bd_logf(log, log_ctx, "\"%s\" is in another USB case than last time, or this is a copy of its whole disk: its copies count "
+                                  "as long as what was copied to it last is on it", name);
+        else if (bd_serial_tells(was.serial) && bd_serial_tells(now.serial))
             bd_logf(log, log_ctx, "\"%s\" is on a different disk than last time (serial %s, was %s %s)", name, now.serial, was.model,
                     was.serial);
         else
@@ -449,9 +452,7 @@ static void note_disk(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw, 
             bd_logf(log, log_ctx, "\"%s\" may be a copy of the drive made by cloning it: its copies do not count until a "
                                   "check of every copy on it", name);
             bd_drive_doubt(cat, media_id, BD_STAND_OTHER_DISK, root, NULL);
-        } else
-            bd_logf(log, log_ctx, "its partition table or its volume is the same: the same disk in another USB case, or a copy of it "
-                                  "sector by sector. Its copies count as long as what was copied to it last is on it");
+        }
         free(label);
     }
     free(root);

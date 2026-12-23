@@ -4344,9 +4344,9 @@ static int doubt_cb(void *ctx, const bd_media_info *m)
     if (m->maybe_same_disk_as && m->maybe_same_disk_as[0]) {
         d->maybe_same++;
         if (d->tell)
-            fprintf(msg_out(), CATF("note: drive \"%s\" may be on the same disk as the drive \"%s\": neither says a serial number, and an\n"
-                                    "older BRODALF read it last. Until it is plugged in once, their copies count as two places, which\n"
-                                    "may be one too many. Plug it in, then run:  brodalf-cli drives <database>\n"),
+            fprintf(msg_out(), CATF("note: drive \"%s\" may be on the same disk as the drive \"%s\": their disks have the same ID, as one\n"
+                                    "disk has in two USB cases, or a disk and its clone. Until both are plugged in at once, their copies\n"
+                                    "count as two places, which may be one too many. Plug both in, then run:  brodalf-cli drives <database>\n"),
                     m->label, m->maybe_same_disk_as);
     }
     return 0;
@@ -5811,7 +5811,7 @@ static int print_drive(void *ctx, const bd_media_info *m)
         printf("  [wiped: its disk is the drive \"%s\" now; its copies do not count: drive-lost marks it lost]", m->wiped_place_of);
     else if (m->uncounted == 5 && !m->lost_ms) printf("  [looks wiped: its BRODALF folder is gone; its copies do not count]");
     if (m->maybe_same_disk_as && m->maybe_same_disk_as[0])
-        printf("  [may be on the same disk as the drive \"%s\": plug it in once to tell]", m->maybe_same_disk_as);
+        printf("  [may be on the same disk as the drive \"%s\": plug both in at once to tell]", m->maybe_same_disk_as);
     if (m->ram_disk) printf("  [on a RAM disk: nothing on it outlasts a restart, so it is never suggested]");
     /* Why it does not count when it shares a disk with another drive, as
      * need's pointer to drives promises (full pass 0.23.0, U18). */
@@ -6897,7 +6897,7 @@ static int print_status(void *ctx, const bd_media_info *m)
                     "                 (brodalf-cli drive <database> %s --wiped %s sets it up again)\n"),
                sh_word(m->last_root && m->last_root[0] ? m->last_root : "?"), sh_word(m->label));
     if (m->maybe_same_disk_as && m->maybe_same_disk_as[0])
-        printf("  problems:      it may be on the same disk as the drive \"%s\": plug it in once to tell. Until then their\n"
+        printf("  problems:      it may be on the same disk as the drive \"%s\": plug both in at once to tell. Until then their\n"
                "                 copies count as two places\n", m->maybe_same_disk_as);
     if (m->uncounted == 3 && !m->lost_ms)
         printf(m->suspect == 3 ? "  problems:      it is an older copy of the drive (cloned, or put back from an image), or it lost what was\n"

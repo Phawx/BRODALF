@@ -44,11 +44,13 @@ static int no_serial; /* as many USB sticks: told only by its partition table's 
 static int disks(const char *root, bd_drive_hw *hw)
 {
     memset(hw, 0, sizeof(*hw));
+    char of = root[strlen(root) - 1];
+    if (of >= 'a') of = '0'; /* the files' own disk: "Src" is not on drive C's */
     snprintf(hw->model, sizeof(hw->model), "Disk");
-    if (no_serial) snprintf(hw->disk_id, sizeof(hw->disk_id), "TABLE-%c", root[strlen(root) - 1]);
-    else snprintf(hw->serial, sizeof(hw->serial), "SERIAL-%c", root[strlen(root) - 1]);
+    if (no_serial) snprintf(hw->disk_id, sizeof(hw->disk_id), "TABLE-%c", of);
+    else snprintf(hw->serial, sizeof(hw->serial), "SERIAL-%c", of);
     hw->disk_bytes = 1000000000;
-    snprintf(hw->disk_now, sizeof(hw->disk_now), "%c", root[strlen(root) - 1]);
+    snprintf(hw->disk_now, sizeof(hw->disk_now), "%c", of);
     hw->temperature_c = -1;
     hw->power_on_hours = hw->power_cycles = -1;
     hw->reallocated_sectors = hw->pending_sectors = hw->uncorrectable_sectors = -1;

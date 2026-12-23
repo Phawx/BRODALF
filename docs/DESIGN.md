@@ -1318,8 +1318,9 @@ number and to the header; free pages are left out. It is read from the file whil
 so the database goes on being used beside it.
 
 `src/fastseal.c` gives the bytes Monocypher gives for XChaCha20-Poly1305, with AVX2 or AVX-512 where the
-processor has them (about 1.1 GB/s for 4 KB pages against 0.47; BLAKE3 does 1.05), so an encrypted
-database opens and scans as fast as a plain one.
+processor has them: about 1.1 GB/s for 4 KB pages against 0.47. A plain page's BLAKE3 goes about twice as
+fast. Opening a file of 200 MB and reading a table of it through takes 0.15 s with SQLite alone, 0.20
+plain, 0.27 encrypted.
 
 What it cannot see: a whole file put back as it was, for which the header's number is there, and in a
 log left by a crash whether its very end was never written or was damaged afterwards.

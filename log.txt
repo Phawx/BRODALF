@@ -1,0 +1,393 @@
+===== ntfs
+lock held: 612
+try 3 2   1 copy just read on "One" is damaged: it is not counted. Others on it may be too: check every copy on it
+1 of 60 files (17 bytes) has no copy yet
+back up to it next:
+  One: would help 1 file (17 bytes), 1.1 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\m1\ntfs.brodalf "One"
+which files: brodalf-cli at-risk C:\m1\ntfs.brodalf
+brodalf: what this command just found on the drives could not be kept: another BRODALF is using the database.
+The next command may count copies again that this one found bad, until the drive is checked:
+  brodalf-cli check C:\m1\ntfs.brodalf <drive>
+
+read-only: try 1 2   1 copy just read on "One" is damaged: it is not counted. Others on it may be too: check every copy on it
+1 of 60 files (17 bytes) has no copy yet
+back up to it next:
+  One: would help 1 file (17 bytes), 1.1 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\m1\ntfs.brodalf "One"
+which files: brodalf-cli at-risk C:\m1\ntfs.brodalf
+brodalf: what this command just found on the drives could not be kept: cannot save the database at C:\m1\ntfs.brodalf: no permission to write there, or the disk is write-protected.
+The next command may count copies again that this one found bad, until the drive is checked:
+  brodalf-cli check C:\m1\ntfs.brodalf <drive>
+
+exit codes: 0 0 0 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2
+$ brodalf-cli status C:\m1\ntfs.brodalf
+One  [plugged in at Z:\]
+  up to date:    59 files (1 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     1 file (17 bytes)
+  last backup:   2026-12-23 15:46: 60 copied
+  last check:    never
+  database copy: revision 6, written 2026-12-23 15:46
+  database:      2 copies of the database (33 KB; the newest 17 KB)
+                 one more at each backup; none is ever removed, so they add up
+  problems:      1 copy missing or damaged when last looked at
+                 not found by a check, so others may be too. Check every copy: brodalf-cli check C:\m1\ntfs.brodalf One
+  not read back: 59 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [+++++++++++++++++++.]  98%  59 of 60 files, 1 KB of 1 KB, on "One"; 59 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\m1\ntfs.brodalf "One" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli tree C:\m1\ntfs.brodalf
+"One" is plugged in at Z:\
+Docs  (C:\m1\Docs)  59 of 60 available, 1 not backed up
+     d1
+     d10
+     d11
+     d12
+     d13
+     d14
+     d15
+     d16
+     d17
+     d18
+     d19
+     d2
+     d20
+     d21
+     d22
+     d23
+     d24
+     d25
+     d26
+     d27
+     d28
+     d29
+     d3
+     d30
+     d31
+     d32
+     d33
+     d34
+     d35
+     d36
+     d37
+     d38
+     d39
+     d4
+     d40
+     d41
+     d42
+     d43
+     d44
+     d45
+     d46
+     d47
+     d48
+     d49
+ !   d5  [copy missing or damaged: on One; no good one left]
+     d50
+     d51
+     d52
+     d53
+     d54
+     d55
+     d56
+     d57
+     d58
+     d59
+     d6
+     d60
+     d7
+     d8
+     d9
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[exit 0]
+
+$ brodalf-cli pending C:\m1\ntfs.brodalf
+Files short of the copies you want:
+  Docs/d5  17 bytes, 0 copies in 0 places
+[exit 2]
+
+$ brodalf-cli restore-plan C:\m1\ntfs.brodalf
+"One" is plugged in at Z:\
+plug these in, in this order:
+  1. One: 59 files (1 KB)  [connected]
+60 files to restore, 0 with no copy anywhere, 1 with no good copy left (each copy was found damaged or missing)
+[exit 2]
+
+lock file left: False ['Docs', 'ntfs.brodalf']
+$ brodalf-cli scan C:\m1\ntfs.brodalf
+  scanning C:\m1\Docs
+scanned 62 files in 1 folder: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+[exit 0]
+
+$ brodalf-cli scan C:\m1\ntfs.brodalf
+  scanning C:\m1\Docs
+scanned 58 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 4 deleted, 0 skipped, 0 errors
+4 files were deleted from their folders (2 of them were never backed up, 1 has no good copy left); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+[exit 0]
+
+$ brodalf-cli deleted C:\m1\ntfs.brodalf
+* Docs/d5 (17 bytes), last seen 2026-12-23 15:46: no good copy left (each was found damaged or missing)
+* Docs/d7 (17 bytes), last seen 2026-12-23 15:46: One
+* Docs/letter (17 bytes), last seen 2026-12-23 15:46: never backed up itself, but One has the same contents, as Docs/d1
+* Docs/thesis (15 bytes), last seen 2026-12-23 15:46: on no drive (it was never backed up)
+(* not marked as seen yet)
+restore the 2 that have a copy with restore --deleted; the 2 with no good copy on any drive cannot be
+brought back. Keep them listed with deleted-ack, or stop tracking them with deleted-forget
+[exit 0]
+
+$ brodalf-cli restore C:\m1\ntfs.brodalf C:\m1\out --deleted
+"One" is plugged in at Z:\
+restoring into C:\m1\out (the files go straight in, in their folders)
+  C:\m1\out\d5: every copy of it was found damaged or missing, so it was not restored
+  C:\m1\out\letter has no copy of its own on the drives plugged in: it is restored from the copy of Docs\d1, which has the same contents
+  C:\m1\out\thesis was never backed up, so it was not restored
+restore: 2 restored (34 bytes), 0 already there, 0 on drives that are not connected, 1 never backed up, 1 with no good copy left, 0 failed
+[exit 2]
+
+$ brodalf-cli search C:\m1\ntfs.brodalf letter
+"One" is plugged in at Z:\
+Docs/letter  [deleted from source]  its contents are those of Docs/d1, on One: restore --deleted gives them from there
+[exit 0]
+
+windows: [('ntfs.brodalf - BRODALF', 'BrodalfMain')]
+shot main
+shot deleted
+[#32770] 'Deleted files'
+  id=1070 Static enabled=True '4 files deleted from your backup roots, most recently deleted first. 4 are new. Select files to restore them, mark them as seen (they stay restorable, in the database and on your drives), or forget them (BRODALF stops tracking them; nothing on the drives is deleted).'
+  id=1071 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=1072 Button enabled=False 'Restore selected files...'
+  id=1073 Button enabled=False 'Restore their folders...'
+  id=1074 Button enabled=True 'Mark all new as seen'
+  id=1075 Button enabled=False 'Forget selected...'
+  id=2 Button enabled=True 'Close'
+&File
+  &New database...	Ctrl+N
+  &Open database...	Ctrl+O
+  &Recover the database from a backup drive...
+  &Close database
+  Open the &last database when BRODALF starts
+     (grey)
+  Save a recovery sheet to &print...	Ctrl+P
+  &Export the file list (CSV)...
+     (grey)
+  E&xit	Alt+F4
+&View
+  &Files	Ctrl+1
+  &Next backup	Ctrl+2
+  L&ocal backups	Ctrl+3
+  &Starred files and extra places	Ctrl+4
+  &Encryption	Ctrl+5
+  Res&tore	Ctrl+6
+  Ne&xt tab	Ctrl+Tab
+  &Previous tab	Ctrl+Shift+Tab
+     (grey)
+  Sear&ch for a file or folder	Ctrl+F
+  Status of every &drive...
+  Files at ris&k, and which drive to plug in...
+  Lar&gest files...
+  Older &versions using the most space...
+  Deleted f&iles...
+  Da&maged files (found by the damage check)...
+  Files that were in &use at the last scan...
+  Files t&hat restores left alone...
+     (grey)
+  &Refresh
+     (grey)
+  &Appearance
+    Like Windows (its app mode, light or dark)
+    Light
+    Dark
+  &Language
+    Like Windows (its display language)
+    English
+    Deutsch
+    Español
+&Tools
+  &Add backup root...
+  S&can the backup roots for changes now	F5
+  C&heck files for damage: read every file again...
+  Change &where a backup root is...
+  
+  Back &up...	Ctrl+B
+  Back up to &every plugged-in drive
+  Chec&k a drive...
+  
+  &Restore what is selected...
+  Restore &deleted files...
+  
+  Set up an e&xternal or removable drive...
+  Add an extra &place for starred files...
+  S&tar or unstar what is selected
+  E&ncrypt what is selected, or stop...
+  Backup dr&ives and extra places
+    One  - plugged in
+      Plugged in now at Z:\, 1.1 GB free   (grey)
+         (grey)
+      Back up to it now
+      Check every copy on it
+      Check copies not checked lately
+      Open in Explorer
+      Compress the copies on it...
+      Test the drive...
+         (grey)
+      Where it stands, name, where it is kept, hardware details...
+      Mark it lost or broken...
+       (grey)
+    Set up an external or removable drive...
+    Add an extra place for starred files...
+    Back up to every plugged-in drive
+    Drives...
+    Status of every drive...
+    Files at risk, and which drive to plug in...
+  
+  Stop the running &job	Esc   (grey)
+  
+  &Settings...
+&Help
+  Show the app &log
+  Show saved error &reports
+  What the file list &shows
+  How long &encrypting takes
+  &About BRODALF
+shot drives
+[#32770] 'Largest files'
+  id=1080 Static enabled=True 'The largest files in your backup roots, largest first (the top 200): where the space on your drives goes. To stop backing one up, pick it and choose Leave it out.'
+  id=1081 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=1082 Button enabled=False 'Leave it out...'
+  id=2 Button enabled=True 'Close'
+===== exfat
+lock held: 616
+try 1 2   1 copy just read on "One" is damaged: it is not counted. Others on it may be too: check every copy on it
+1 of 60 files (17 bytes) has no copy yet
+back up to it next:
+  One: would help 1 file (17 bytes), 1.2 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\m1\exfat.brodalf "One"
+which files: brodalf-cli at-risk C:\m1\exfat.brodalf
+brodalf: what this command just found on the drives could not be kept: another BRODALF is using the database.
+The next command may count copies again that this one found bad, until the drive is checked:
+  brodalf-cli check C:\m1\exfat.brodalf <drive>
+
+read-only: try 0 2   1 copy just read on "One" is damaged: it is not counted. Others on it may be too: check every copy on it
+1 of 60 files (17 bytes) has no copy yet
+back up to it next:
+  One: would help 1 file (17 bytes), 1.2 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\m1\exfat.brodalf "One"
+which files: brodalf-cli at-risk C:\m1\exfat.brodalf
+brodalf: what this command just found on the drives could not be kept: cannot save the database at C:\m1\exfat.brodalf: no permission to write there, or the disk is write-protected.
+The next command may count copies again that this one found bad, until the drive is checked:
+  brodalf-cli check C:\m1\exfat.brodalf <drive>
+
+exit codes: 0 0 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2
+$ brodalf-cli status C:\m1\exfat.brodalf
+One  [plugged in at Y:\]
+  up to date:    59 files (1 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     1 file (17 bytes)
+  last backup:   2026-12-23 15:47: 60 copied
+  last check:    never
+  database copy: revision 6, written 2026-12-23 15:47
+  database:      2 copies of the database (33 KB; the newest 17 KB)
+                 one more at each backup; none is ever removed, so they add up
+  problems:      1 copy missing or damaged when last looked at
+                 not found by a check, so others may be too. Check every copy: brodalf-cli check C:\m1\exfat.brodalf One
+  not read back: 59 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [+++++++++++++++++++.]  98%  59 of 60 files, 1 KB of 1 KB, on "One"; 59 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\m1\exfat.brodalf "One" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli tree C:\m1\exfat.brodalf
+"One" is plugged in at Y:\
+Docs  (C:\m1\Docs)  59 of 60 available, 1 not backed up
+     d1
+     d10
+     d11
+     d12
+     d13
+     d14
+     d15
+     d16
+     d17
+     d18
+     d19
+     d2
+     d20
+     d21
+     d22
+     d23
+     d24
+     d25
+     d26
+     d27
+     d28
+     d29
+     d3
+     d30
+     d31
+     d32
+     d33
+     d34
+     d35
+     d36
+     d37
+     d38
+     d39
+     d4
+     d40
+     d41
+     d42
+     d43
+     d44
+     d45
+     d46
+     d47
+     d48
+     d49
+ !   d5  [copy missing or damaged: on One; no good one left]
+     d50
+     d51
+     d52
+     d53
+     d54
+     d55
+     d56
+     d57
+     d58
+     d59
+     d6
+     d60
+     d7
+     d8
+     d9
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[exit 0]
+
+$ brodalf-cli pending C:\m1\exfat.brodalf
+Files short of the copies you want:
+  Docs/d5  17 bytes, 0 copies in 0 places
+[exit 2]
+
+$ brodalf-cli restore-plan C:\m1\exfat.brodalf
+"One" is plugged in at Y:\
+plug these in, in this order:
+  1. One: 59 files (1 KB)  [connected]
+60 files to restore, 0 with no copy anywhere, 1 with no good copy left (each copy was found damaged or missing)
+[exit 2]
+
+lock file left: False ['Docs', 'exfat.brodalf', 'ntfs.brodalf', 'out']
+done

@@ -1,0 +1,96 @@
+
+===== build
+$ cmake --build .\asm --config Release --parallel 
+  openlab.c
+  bench_hashwalk.c
+  walk.c
+  asklab.c
+  walk.c
+  walk.c
+  Generating Code...
+  Generating Code...
+  walk.c
+  bench_hashwalk.c
+  Generating Code...
+  walk_lab.c
+  test_hashfast.vcxproj -> D:\a\BRODALF\BRODALF\asm\Release\test_hashfast.exe
+  openlab.vcxproj -> D:\a\BRODALF\BRODALF\asm\Release\openlab.exe
+  Building Custom Rule D:/a/BRODALF/BRODALF/CMakeLists.txt
+  test_walk.c
+  Generating Code...
+  bench_hashwalk.vcxproj -> D:\a\BRODALF\BRODALF\asm\Release\bench_hashwalk.exe
+  Generating Code...
+  walk.c
+  lab.vcxproj -> D:\a\BRODALF\BRODALF\asm\Release\lab.exe
+  Generating Code...
+  asklab.vcxproj -> D:\a\BRODALF\BRODALF\asm\Release\asklab.exe
+  test_walk.vcxproj -> D:\a\BRODALF\BRODALF\asm\Release\test_walk.exe
+  Building Custom Rule D:/a/BRODALF/BRODALF/CMakeLists.txt
+[exit 0]
+
+$ cmake --build .\intr --config Release --parallel 
+  bench_hashwalk.vcxproj -> D:\a\BRODALF\BRODALF\intr\Release\bench_hashwalk.exe
+  asklab.vcxproj -> D:\a\BRODALF\BRODALF\intr\Release\asklab.exe
+  Building Custom Rule D:/a/BRODALF/BRODALF/CMakeLists.txt
+[exit 0]
+
+----- 29.2 s
+
+===== tests
+$ .\asm\Release\test_walk.exe 
+everything: the same 3608 lines
+folders left out: the same 3514 lines
+an empty folder: the same 0 lines
+not there: the same 1 lines
+a file: the same 1 lines
+a slash at the end: the same 3 lines
+the top fails: the same 1 lines
+a folder fails: the same 533 lines
+walk ok
+[exit 0]
+
+$ .\asm\Release\test_hashfast.exe 
+hashfast ok
+[exit 0]
+
+$ .\intr\Release\test_hashfast.exe 
+hashfast ok
+[exit 0]
+
+----- 6.8 s
+
+===== branch
+$ cmake --build .\b --config Release --parallel --target test_blake3 test_hashfast test_walk 
+  brodalf_sqlite.vcxproj -> D:\a\BRODALF\BRODALF\b\Release\brodalf_sqlite.lib
+  brodalf_zstd.vcxproj -> D:\a\BRODALF\BRODALF\b\Release\brodalf_zstd.lib
+  brodalf_monocypher.vcxproj -> D:\a\BRODALF\BRODALF\b\Release\brodalf_monocypher.lib
+  brodalf_blake3.vcxproj -> D:\a\BRODALF\BRODALF\b\Release\brodalf_blake3.lib
+  brodalf_core.vcxproj -> D:\a\BRODALF\BRODALF\b\Release\brodalf_core.lib
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  test_walk.c
+  test_walk.vcxproj -> D:\a\BRODALF\BRODALF\b\Release\test_walk.exe
+[exit 0]
+
+$ .\b\Release\test_blake3.exe 
+SIMD degree in use: 16
+all BLAKE3 checks passed
+[exit 0]
+
+$ .\b\Release\test_hashfast.exe 
+hashfast ok
+[exit 0]
+
+$ .\b\Release\test_walk.exe 
+everything: the same 3608 lines
+folders left out: the same 3514 lines
+an empty folder: the same 0 lines
+not there: the same 1 lines
+a file: the same 1 lines
+a slash at the end: the same 3 lines
+the top fails: the same 1 lines
+a folder fails: the same 533 lines
+half an emoji in a name: not tested, the platform layer does not keep it
+walk ok
+[exit 0]
+
+----- 13.9 s

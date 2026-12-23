@@ -16,24 +16,28 @@ def snap(app,name,texts=False):
 def dump(app, main=False):
     for d in app.dialogs(): 
         if d.class_name() in("tooltips_class32",):continue
-        t=app.texts(d) if not isfile(d) else 'FILE DIALOG '+d.window_text()
-        print(t[:3500])
+        if isfile(d): print("FILE DIALOG",d.window_text()); continue
+        print(f"[{d.class_name()}] {d.window_text()!r}")
+        for c in d.descendants():
+            if c.is_visible() and c.window_text() and c.class_name() not in("SysListView32","DirectUIHWND"): print("  ",c.control_id(),c.class_name(),"" if c.is_enabled() else "(grey)",repr(c.window_text()[:700]))
         if d.class_name()=="#32770" and not isfile(d):
             try:
+                k=0
                 for x in app.uia(d).descendants():
-                    if x.element_info.control_type in("Text","Hyperlink") and x.window_text(): print("   UIA:",x.window_text()[:900])
+                    if x.element_info.control_type in("Text","Hyperlink") and x.window_text() and x.parent().element_info.control_type!="DataItem" and (k:=k+1)<25: print("   UIA:",x.window_text()[:1500])
             except Exception as e: print("uia",e)
     if main: print(app.texts()[:6000])
     sys.stdout.flush()
 def modal(app): return [d for d in app.dialogs() if d.class_name() not in("tooltips_class32","#32768","ComboLBox","IME")]
 def bt(w): return [(c,c.window_text().replace("&","")) for c in w.descendants() if c.class_name()=="Button" and c.is_visible()]
+AL={'OK':('Set up drive','Set the passphrase','Set passphrase')}
 def ans(app,text,wait=15,must=True):
     end=time.time()+wait
     while True:
         for d in modal(app):
             try:
                 for c,t in bt(d):
-                    if t.startswith(text) and c.is_enabled():
+                    if t.startswith((text,)+AL.get(text,())) and c.is_enabled():
                         P("press",repr(t),"in",repr(d.window_text())); 
                         c.set_focus() if False else None
                         win32gui.PostMessage(c.handle,win32con.BM_CLICK,0,0); time.sleep(.9); return True
@@ -109,6 +113,18 @@ def files():
     (DOC/"Empty folder").mkdir(exist_ok=True)
     for a in("Summer 2024","Weihnachten","Baby"):
         for i in range(15): mk(PIC/a/f"IMG_{i:04d}.JPG",rnd.randint(1_000_000,3_000_000))
+def main(app):
+    """the main window in short: buttons, statics, header state"""
+    v=[c for c in app.win.descendants() if c.is_visible()]
+    print("MAIN",repr(app.win.window_text()),"| buttons:",[("" if c.is_enabled() else "~")+c.window_text().replace("&","") for c in v if c.class_name()=="Button" and c.window_text()])
+    for c in v:
+        if c.class_name() in("Static","Edit","BrodalfWarnings","msctls_statusbar32") and c.window_text() and "\n" not in c.window_text(): print("   ",c.class_name(),repr(c.window_text()[:400]))
+    try:
+        for x in app.uia().descendants():
+            n=x.element_info.name or ""
+            if x.element_info.class_name in("BrodalfHeader","BrodalfJob","BrodalfWarnings") and n: print("   UIA",x.element_info.class_name,n[:900])
+    except Exception as e: print(e)
+    sys.stdout.flush()
 def lnames(app):
     for l in app.win.descendants(class_name="SysListView32"):
         if l.is_visible():

@@ -1,78 +1,93 @@
 from c1lib import *
 files(); DB=U/"Documents"/"family.brodalf"
+ORIG=tree(DOC)
 cli("new",DB,DOC,PIC,quiet=True); cli("scan",DB,quiet=True)
-R=Drive("Red",mb=1500); B=Drive("Blue",mb=1500)
-cli("drive",DB,R.root,"Red","--location","shelf"); cli("backup",DB,R.root,quiet=True); R.unplug(); OLD=tree(DOC)
-shift(20); (DOC/"thesis.docx").write_bytes(b"newer"*9000); mk(DOC/"2025"/"brand new.docx"); os.remove(DOC/"2023"/"Bericht über Ärger 02.docx"); (DOC/"2024"/"Bericht über Ärger 10.docx").rename(DOC/"2024"/"moved.docx")
-cli("scan",DB,quiet=True); cli("drive",DB,B.root,"Blue"); cli("backup",DB,B.root); B.unplug(); NEW=tree(DOC); NEWP=tree(PIC)
-shift(1)
-# PC is gone
-os.remove(DB); shutil.rmtree(DOC); shutil.rmtree(PIC); shutil.rmtree(U/"AppData"/"Local"/"BRODALF",ignore_errors=True); ps("Remove-Item -Recurse HKCU:\\Software\\BRODALF -ErrorAction SilentlyContinue")
+D={}
+for n,mb in(("Red",1700),("Blue",1400),("Green",1400)):
+    D[n]=Drive(n,mb=mb); cli("drive",DB,D[n].root,n,"--location","shelf "+n); cli("backup",DB,D[n].root)
+    if n!="Red": D[n].unplug()
 S={}
-def walk(a,tag,prefs,n=8,dlgpath=None):
-    """answers dialogs by preference list until none is left"""
-    for i in range(n):
-        idle(a,quiet=2.5)
-        ms=modal(a)
-        if not ms: break
-        snap(a,f"{tag}-{i}",True)
-        ts=[t for d in ms for c,t in bt(d)]
-        fd=[d for d in ms if isfile(d)]
-        if fd:
-            title=fd[0].window_text(); P("file dialog",title)
-            if "database" in title: S["nd"]=S.get("nd",0)+1; filedlg(a,U/"Documents"/f"family{S['nd']}.brodalf")
-            else: S["nf"]=S.get("nf",0)+1; last=S.get("lastroot",""); filedlg(a,U/"Pictures" if "Family" in last else U/"Documents")
-            continue
-        for d in ms:
-            try:
-                tx=" ".join(x.window_text() for x in a.uia(d).descendants() if x.element_info.control_type=="Text")
-                if "Family" in tx: S["lastroot"]="Family"
-                elif "Work" in tx: S["lastroot"]="Work"
-            except Exception: pass
-        for x in prefs:
-            if any(t.startswith(x) for t in ts): ans(a,x,wait=2,must=False); break
-        else: P("no preferred button in",ts); break
+def esc(a,n=4):
+    for _ in range(n):
+        if modal(a): a.keys("{ESC}"); time.sleep(.6)
 @step
-def recover():
-    R.plug(); a=S['a']=App(None,wait=4); snap(a,"newpc-start",True); print(a.texts()[:2500])
-    if modal(a): a.keys("{ESC}")
-    it=[x for x in a.win.menu().items()[0].sub_menu().items() if "ecover" in x.text()][0]; a.win.post_message(0x111,it.item_id(),0); time.sleep(3)
-    DB2=U/"Documents"/"family.brodalf"
-    t=time.time(); snap(a,"rec-q",True); ans(a,"Recover it",wait=5,must=False); t=time.time()
-    while time.time()-t<60 and not any(isfile(d) for d in modal(a)): time.sleep(.3)
-    P("file dialog came after",round(time.time()-t,1))
-    walk(a,"rec",["Recover","Open","Use","Yes","Save","OK"],n=4,dlgpath=DB2); snap(a,"rec-after",True); print(a.texts()[:5000]); print(log(a)[-3000:])
+def pull():
+    a=S['a']=App(DB,wait=6); idle(a); esc(a)
+    for i in range(300): mk(PIC/"Film"/f"clip{i:03d}.mov",1_500_000)
+    a.button("Scan now"); idle(a); snap(a,"pull-scanned"); esc(a)
+    a.keys("^2"); time.sleep(1); snap(a,"pull-next"); lnames(a)
+    P("buttons",[t for c,t in bt(a.win)])
+    [a.button(x) for x in [t for c,t in bt(a.win) if t.startswith("Back up to Red")][:1]]
+    time.sleep(1.2); snap(a,"pull-running"); D["Red"].unplug(); time.sleep(3); snap(a,"pull-pulled",True); esc(a); time.sleep(2); idle(a); snap(a,"pull-after"); print(log(a)[-2500:]); main(a)
+    D["Red"].plug(); time.sleep(6); snap(a,"pull-back",True); esc(a); print(cli("status",DB)[1][:0])
+    covered(PIC,D["Red"].root,"red pics after pull")
+    left=[p for p in Path(D["Red"].root).rglob("*.brodalf-tmp")]; P("tmp",left)
+    bs=[t for c,t in bt(a.win) if t.startswith("Back up to Red")]; 
+    if bs: a.button(bs[0])
+    idle(a); snap(a,"pull-finished",True); esc(a); covered(PIC,D["Red"].root,"red pics after 2nd"); P("tmp",[p for p in Path(D["Red"].root).rglob("*.brodalf-tmp")])
 a=S.get('a')
 @step
-def rootsback():
-    walk(a,"roots",["Restore","Put","OK","Continue"],n=7,dlgpath=DOC.parent); snap(a,"roots-end",True); print(a.texts()[:5000]); print(log(a)[-3000:])
-    if DOC.exists(): cmp(OLD,tree(DOC),"after recover from red: docs old")
-    for r in(U/"Documents",U/"Pictures"): print(r,os.listdir(r))
+def full():
+    D["Small"]=Drive("Small",mb=680); time.sleep(6); snap(a,"full-in",True); ans(a,"Set it up"); snap(a,"full-name"); ans(a,"OK"); ans(a,"Back up now",wait=5,must=False); idle(a); snap(a,"full-done",True); print(log(a)[-2000:]); esc(a); snap(a,"full-done2"); main(a)
+    a.keys("^3"); time.sleep(1); snap(a,"full-local"); lnames(a); D["Small"].unplug(); time.sleep(4)
 @step
-def rest2():
-    if DOC.exists() and len(tree(DOC))>50: return
-    a.keys("{ESC}"); a.keys("^6"); time.sleep(1); snap(a,"resttab",True); print(a.texts()[:4000])
-    for t in[t for c,t in bt(a.win)]:
-        if t.startswith("Restore everything"): a.button(t); break
-    walk(a,"r2",["Restore","Put","OK","Continue"],n=7,dlgpath=U/"back"); print(log(a)[-2000:])
+def wiped():
+    D["Red"].unplug(); D["Blue"].plug(); L=D["Blue"].letters[0]; a.close()
+    ps(f"Format-Volume -DriveLetter {L} -FileSystem NTFS -NewFileSystemLabel 'NEUES' -Force -Confirm:$false"); D["Blue"].unplug()
+    S['a']=b=App(DB,wait=6); idle(b); esc(b); D["Blue"].plug(); time.sleep(7); snap(b,"wiped-in",True); esc(b); time.sleep(1); snap(b,"wiped-notnow"); main(b)
+    b.keys("^3"); time.sleep(1); snap(b,"wiped-local"); lnames(b)
+    if not ans(b,"Set it up again",wait=1,must=False):
+        try: b.button("Set it up again")
+        except Exception as e: print(e)
+    time.sleep(2); snap(b,"wiped-ask",True); ans(b,"Yes, it was wiped"); snap(b,"wiped-ask2",True); ans(b,"OK",wait=3,must=False); ans(b,"Back up now",wait=4,must=False); idle(b); snap(b,"wiped-done",True); esc(b); covered(DOC,D["Blue"].root,"blue after wipe"); snap(b,"wiped-done2")
 @step
-def workolder():
-    P("person edits a file on new pc"); 
-    if DOC.exists(): (DOC/"thesis.docx").write_bytes(b"edited on new pc"*4000); mk(DOC/"made on new pc.docx")
-    a.button("Scan now"); idle(a); snap(a,"np-scan",True)
+def ransomdrive():
+    b=S['a']; D["Blue"].unplug(); D["Green"].plug(); b.close(); time.sleep(1)
+    n=0
+    for p in list((Path(D["Green"].root)/"BRODALF").rglob("*")):
+        if p.is_file() and p.suffix.lower() in(".docx",".pdf",".jpg",".mov"):
+            p.write_bytes(rnd.randbytes(p.stat().st_size+200)); p.rename(str(p)+".locked"); n+=1
+    P("encrypted on green",n); D["Green"].unplug(); D["Red"].plug()
+    S['a']=b=App(DB,wait=6); idle(b); esc(b); D["Green"].plug(); time.sleep(8); snap(b,"rdrive-in",True); esc(b); snap(b,"rdrive-in2"); main(b); b.keys("^3"); time.sleep(1); snap(b,"rdrive-local"); lnames(b)
+    D["Green"].unplug(); time.sleep(4); snap(b,"rdrive-out")
 @step
-def newer():
-    for _ in range(3):
-        if modal(a): a.keys("{ESC}"); time.sleep(.5)
-    B.plug(); time.sleep(8); snap(a,"blue-in",True); print(a.texts()[:5000]); 
-    walk(a,"newer",["Recover","Open the newer","Use","Yes","Save","OK"],n=5,dlgpath=U/"Documents"/"family2.brodalf"); snap(a,"newer-end",True); print(a.texts()[:5000]); print(log(a)[-3500:])
+def ransompc():
+    b=S['a']; shift(3)
+    for p in list(DOC.rglob("*")):
+        if p.is_file(): d=p.read_bytes(); p.write_bytes(rnd.randbytes(len(d)+100)); p.rename(str(p)+".locked")
+    b.button("Scan now"); idle(b); snap(b,"rpc-scan",True); print(log(b)[-2500:]); 
+    S['dlg']=1
+    esc(b); snap(b,"rpc-scan2"); main(b)
+    b.button("Back up"); time.sleep(1); snap(b,"rpc-backupmenu"); b.keys("{ESC}"); 
+    b.keys("^2"); time.sleep(1); snap(b,"rpc-next"); bs=[t for c,t in bt(b.win) if t.startswith("Back up to")]; P(bs)
+    if bs: b.button(bs[0]); time.sleep(2); idle(b); snap(b,"rpc-backup-ask",True)
+    ans(b,"Show the changed",wait=3,must=False); time.sleep(1); snap(b,"rpc-changed",True); lnames(b) 
+    esc(b); b.keys("^6"); time.sleep(1); snap(b,"rpc-restoretab"); main(b)
 @step
-def upto():
-    ts=[t for c,t in bt(a.win)]; P(ts)
-    for t in ts:
-        if t.startswith("Bring them"): a.button(t); break
-    time.sleep(1); walk(a,"bring",["Bring","Restore","Continue","OK","Yes"],n=6,dlgpath=DOC.parent); snap(a,"bring-end",True); print(a.texts()[:4000]); print(log(a)[-3000:])
-    if DOC.exists(): cmp(NEW,tree(DOC),"docs vs newest")
-    if PIC.exists(): cmp(NEWP,tree(PIC),"pics vs newest")
-    a.button("Scan now"); walk(a,"final",["OK","Close","Not now"],n=4); snap(a,"final"); print(a.texts()[:4000]); a.close()
-for d in(R,B): d.delete()
+def ransomrestore():
+    b=S['a']; R=Path("C:/restored"); R.mkdir()
+    bs=[t for c,t in bt(b.win)]; P(bs)
+    for t in bs:
+        if "as they were" in t or t.startswith("Restore the changed"): b.button(t); break
+    else:
+        t=[t for t in bs if t.startswith("Restore everything")][0]; b.button(t)
+    time.sleep(1.5); snap(b,"rr-1",True)
+    for i in range(6):
+        ms=modal(b)
+        if not ms: idle(b)
+        if not modal(b): break
+        dump(b); snap(b,f"rr-step{i}")
+        if any(isfile(d) for d in ms): filedlg(b,R); idle(b); continue
+        for x in("Restore","Choose","Continue","OK","Yes"):
+            if ans(b,x,wait=1,must=False): break
+        else: esc(b,1)
+    snap(b,"rr-end",True); print(log(b)[-2500:]); got=tree(R); P("restored",len(got)); hs=set(got.values()); P("orig docs whose content came back",sum(h in hs for h in ORIG.values()),"of",len(ORIG),"names ok",sum(any(g.replace("\\","/").endswith(k.replace("\\","/")) for g in got) for k in list(ORIG)[:50]),"of 50"); print(list(got)[:5]); main(b)
+@step
+def lost():
+    b=S['a']; esc(b); b.keys("^3"); time.sleep(1); 
+    for l in b.win.descendants(class_name="SysListView32"):
+        if l.is_visible():
+            for r in range(l.item_count()):
+                if l.get_item(r,0).text().startswith("Green"): l.set_focus(); l.item(r).select(); l.item(r).click_input()
+    time.sleep(1); snap(b,"lost-sel"); b.button("More"); time.sleep(.7); snap(b,"lost-more"); b.keys("m"); time.sleep(1); snap(b,"lost-ask",True); esc(b); b.close()
+for d in D.values(): d.delete()

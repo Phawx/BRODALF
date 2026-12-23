@@ -1,0 +1,116 @@
+
+build 0
+$ D:\a\BRODALF\BRODALF\bt\Release\test_pagefile.exe -n two
+guard pages of 252 entries
+guard pages of 4 entries
+held for 1500 ms: result 0 after 1727 ms ()
+held for 20000 ms: result 4 after 11493 ms (another program holds the file)
+log held for 900 ms: closed after 964 ms
+two: 23.7 s, 21 checks so far, 0 failed
+22 checks, 0 failed
+
+[exit 0 ]
+$ D:\a\BRODALF\BRODALF\bt\Release\test_pagefile.exe -n damage
+guard pages of 252 entries
+guard pages of 4 entries
+bits: 288 seen, 66 where nothing is (or a header's twin)
+blocks: 396 seen, 76 harmless
+log: 1216 seen, 112 harmless or only the last commit gone (48)
+bits: 288 seen, 66 where nothing is (or a header's twin)
+blocks: 388 seen, 84 harmless
+log: 1214 seen, 114 harmless or only the last commit gone (51)
+damage: 9.4 s, 8536 checks so far, 0 failed
+8537 checks, 0 failed
+
+[exit 0 ]
+$ D:\a\BRODALF\BRODALF\bt\Release\test_pagefile.exe bench C:\Users\RUNNER~1\AppData\Local\Temp 100
+cipher level 2, 100 MB
+SQLite alone: filled in 3080 ms, open and scan 71 ms
+plain: 74 MB, filled in 1663 ms (closed 1667)
+  open + one change + close: median 19.98 ms (90% 28.29); of it open 0.67, commit 7.80
+  the same without the disk's flushes: median 1.21 ms
+  open and scan, cipher level 2: 75 ms
+  every page checked: 41 ms
+  packed (0): 400 ms, 24 MB
+  the copy read through (0): 24 ms
+  encryption turned on (0): 583 ms
+encrypted: 74 MB, filled in 1962 ms (closed 1967)
+  open + one change + close: median 20.45 ms (90% 26.89); of it open 0.73, commit 7.89
+  the same without the disk's flushes: median 1.29 ms
+  open and scan, cipher level 0: 216 ms
+  open and scan, cipher level 1: 96 ms
+  open and scan, cipher level 2: 92 ms
+  every page checked: 68 ms
+  packed (0): 322 ms, 24 MB
+  the copy read through (0): 26 ms
+  encryption turned off (0): 532 ms
+
+[exit 0 ]
+$ D:\a\BRODALF\BRODALF\bt\Release\test_pagefile.exe bench C:\Users\RUNNER~1\AppData\Local\Temp 270
+cipher level 2, 270 MB
+SQLite alone: filled in 7444 ms, open and scan 191 ms
+plain: 202 MB, filled in 4868 ms (closed 4877)
+  open + one change + close: median 19.92 ms (90% 93.35); of it open 0.72, commit 7.76
+  the same without the disk's flushes: median 1.25 ms
+  open and scan, cipher level 2: 199 ms
+  every page checked: 111 ms
+  packed (0): 621 ms, 65 MB
+  the copy read through (0): 56 ms
+  encryption turned on (0): 1482 ms
+encrypted: 202 MB, filled in 4935 ms (closed 4944)
+  open + one change + close: median 20.71 ms (90% 28.55); of it open 0.73, commit 8.12
+  the same without the disk's flushes: median 1.30 ms
+  open and scan, cipher level 0: 581 ms
+  open and scan, cipher level 1: 256 ms
+  open and scan, cipher level 2: 245 ms
+  every page checked: 185 ms
+  packed (0): 723 ms, 65 MB
+  the copy read through (0): 67 ms
+  encryption turned off (0): 1489 ms
+
+[exit 0 ]
+$ D:\a\BRODALF\BRODALF\bt\Release\test_pagefile.exe -n readonly
+guard pages of 252 entries
+readonly: 0.7 s, 86 checks so far, 0 failed
+guard pages of 4 entries
+readonly: 0.7 s, 172 checks so far, 0 failed
+173 checks, 0 failed
+
+[exit 0 ]
+$ D:\a\BRODALF\BRODALF\bt\Release\test_pagefile.exe -n use
+guard pages of 252 entries
+use: 5.9 s, 1370 checks so far, 0 failed
+guard pages of 4 entries
+use: 6.3 s, 2740 checks so far, 0 failed
+2741 checks, 0 failed
+
+[exit 0 ]
+$ D:\a\BRODALF\BRODALF\bt\Release\test_pagefile.exe -n cuts
+guard pages of 252 entries
+guard pages of 4 entries
+cuts: 652 operations, encrypted 0
+cuts: 656 operations, encrypted 1
+cuts: 41.2 s, 54083 checks so far, 0 failed
+54084 checks, 0 failed
+
+[exit 0 ]
+$ D:\a\BRODALF\BRODALF\bt\Release\test_pagefile.exe -n two
+guard pages of 252 entries
+guard pages of 4 entries
+held for 1500 ms: result 0 after 1714 ms ()
+held for 20000 ms: result 4 after 11526 ms (another program holds the file)
+log held for 900 ms: closed after 998 ms
+two: 23.9 s, 21 checks so far, 0 failed
+22 checks, 0 failed
+
+[exit 0 ]
+$ D:\a\BRODALF\BRODALF\bt\Release\test_pagefile.exe -n two
+guard pages of 252 entries
+guard pages of 4 entries
+held for 1500 ms: result 0 after 1723 ms ()
+held for 20000 ms: result 4 after 11551 ms (another program holds the file)
+log held for 900 ms: closed after 973 ms
+two: 23.9 s, 21 checks so far, 0 failed
+22 checks, 0 failed
+
+[exit 0 ]

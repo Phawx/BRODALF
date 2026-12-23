@@ -33,6 +33,11 @@
  * whichever comes first. A cut costs no more than one group's work, and
  * the next backup takes in what of it reached the drive. */
 #define GROUP_FILES 4096
+int bd_test_group_files = 0;
+static int group_files(void)
+{
+    return bd_test_group_files > 0 ? bd_test_group_files : GROUP_FILES;
+}
 #define SYNC_BYTES (64 * 1024 * 1024)
 #define GROUP_MS 5000
 /* A file up to this size is read whole into memory ahead of its turn, and
@@ -2395,10 +2400,11 @@ typedef struct {
     int64_t space_free, reserve; /* free space -1: unknown, no limit */
     int64_t budget;              /* an extra place's limit left; -1: none */
     bd_backup_stats *stats;
-    pending_copy *group;  /* GROUP_FILES of them */
+    pending_copy *group;  /* group_files() of them */
     size_t ng;
     int64_t group_bytes;
     struct small_files *files;
+    const pending_copy *opening; /* the one of the group a temp file is made for now */
     struct write_run *run;                /* copies to write, to be handed to the writers */
     struct write_run *writing, *writing_last; /* handed over, in order */
     size_t nwriting;
@@ -2483,7 +2489,7 @@ static int dest_temp_waiting(const void *ctx, const char *path)
     for (const char *c = path; *c; c++) plain &= (unsigned char)*c < 0x80;
     for (size_t i = 0; i < d->ng && !found; i++) {
         const char *t = d->group[i].local_tmp;
-        if (!t) continue;
+        if (!t || &d->group[i] == d->opening) continue;
         int same_len = strlen(t) == strlen(path);
         if (plain && !same_len) continue; /* letter case alone does not change the length */
         if (plain) {
@@ -2709,8 +2715,8 @@ typedef struct small_files {
 static void read_run_do(bd_task *t)
 {
     read_run *r = (read_run *)t;
-    const void *data[RUN_FILES];
-    size_t len[RUN_FILES], k = 0;
+    const void *data[RUN_FILES] = {0};
+    size_t len[RUN_FILES] = {0}, k = 0;
     uint8_t out[RUN_FILES][BLAKE3_OUT_LEN];
     int at[RUN_FILES];
     for (int i = 0; i < r->n; i++) {
@@ -2750,7 +2756,7 @@ static int readers_for(const char *root)
  * database could not be read. */
 static int list_more(small_files *sf, sqlite3_stmt *q, int64_t source_id, size_t at)
 {
-    if (sf->end || sf->n - at >= GROUP_FILES) return 0;
+    if (sf->end || sf->n - at >= (size_t)group_files()) return 0;
     if (sf->start && at == sf->start) {
         memmove(sf->v, sf->v + sf->start, (sf->n - sf->start) * sizeof(*sf->v));
         sf->n -= sf->start;
@@ -2761,11 +2767,11 @@ static int list_more(small_files *sf, sqlite3_stmt *q, int64_t source_id, size_t
     sqlite3_reset(q);
     sqlite3_bind_int64(q, 1, source_id);
     sqlite3_bind_int64(q, 2, sf->last_id);
-    sqlite3_bind_int(q, 3, GROUP_FILES);
+    sqlite3_bind_int(q, 3, group_files());
     int got = 0;
     while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
         if (sf->n == sf->cap) {
-            size_t cap = sf->cap ? sf->cap * 2 : GROUP_FILES * 2;
+            size_t cap = sf->cap ? sf->cap * 2 : (size_t)group_files() * 2;
             backup_item **v = realloc(sf->v, cap * sizeof(*v));
             if (!v) break;
             sf->v = v;
@@ -2793,7 +2799,7 @@ static int list_more(small_files *sf, sqlite3_stmt *q, int64_t source_id, size_t
         it->held = sqlite3_column_int(q, 15);
     }
     /* Out of memory for more: what there is goes first. */
-    if (rc == SQLITE_DONE && got < GROUP_FILES) sf->end = 1;
+    if (rc == SQLITE_DONE && got < group_files()) sf->end = 1;
     else if (rc != SQLITE_DONE && rc != SQLITE_ROW) return -1; /* not the end of what to copy */
     else if (rc == SQLITE_ROW && !got && sf->n == sf->start) return -1;
     sqlite3_reset(q);
@@ -2996,7 +3002,8 @@ static int writers_for(const backup_dest *d)
 static void write_over(backup_sql *sq, backup_dest *d, pending_copy *p, bd_log_fn log, void *log_ctx)
 {
     bd_catalog *cat = sq->cat;
-    int64_t failed_before = d->stats->files_failed;
+    int64_t failed_before = d->stats->files_failed, room = p->room, budget = p->budget;
+    backup_item *it = p->it; /* p is emptied when the copy cannot be made after all */
     if (p->werr && !d->gone) {
         int e = p->werr, kept = 0;
         if (e == EEXIST || e == ENOENT || e == ENAMETOOLONG) {
@@ -3009,7 +3016,10 @@ static void write_over(backup_sql *sq, backup_dest *d, pending_copy *p, bd_log_f
             d->store->err[0] = '\0';
             free(p->local_tmp);
             p->local_tmp = NULL;
-            if (dest_open(sq, d->store, p, &waiting, d->stats, log, log_ctx)) {
+            d->opening = p;
+            int opened = dest_open(sq, d->store, p, &waiting, d->stats, log, log_ctx);
+            d->opening = NULL;
+            if (opened) {
                 size_t n;
                 uint8_t *made;
                 const void *data = copy_bytes(p, &n, &made);
@@ -3032,12 +3042,12 @@ static void write_over(backup_sql *sq, backup_dest *d, pending_copy *p, bd_log_f
         }
         if (!kept) {
             p->dropped = 1;
-            if (d->space_free >= 0) d->space_free += p->room;
-            if (d->budget >= 0) d->budget += p->budget;
+            if (d->space_free >= 0) d->space_free += room;
+            if (d->budget >= 0) d->budget += budget;
             dest_gone(cat, d, failed_before, log, log_ctx);
         }
     }
-    item_unused(d->files, p->it);
+    item_unused(d->files, it);
 }
 
 /* Wait for the copies handed to the drive's writers, but for the last keep
@@ -3508,7 +3518,7 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
             return BD_ERR_DRIVE_GONE;
         }
         d->store->hide_names = bd_media_hides_names(cat, d->media_id, d->store->names_key);
-        if (!(d->group = calloc(GROUP_FILES, sizeof(*d->group)))) {
+        if (!(d->group = calloc((size_t)group_files(), sizeof(*d->group)))) {
             for (int k = 0; k <= i; k++) dest_close(&dests[k]);
             free(dests);
             return bd_fail(cat, BD_ERR_NOMEM, "out of memory");
@@ -3680,7 +3690,7 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
          * that must stand alone). */
         int in_txn = bd_exec(cat, "BEGIN") == 0;
         int changed_before = any_copy_changed(cat);
-        for (; at < sf.n && at - from < GROUP_FILES && batch_bytes < SYNC_BYTES; at++) {
+        for (; at < sf.n && at - from < (size_t)group_files() && batch_bytes < SYNC_BYTES; at++) {
             /* Stopping: what is written so far is still finished below. */
             if (bd_cancelled(cat)) { cancelled = 1; break; }
             if (((at - from) & 15) == 15 && bd_now_ms() - batch_ms >= GROUP_MS) break;
@@ -3899,7 +3909,7 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
                     stats[k].bytes_over_limit += it->version_size;
                     continue;
                 }
-                if (d->ng >= GROUP_FILES) dest_flush(&sql, d, n, log, log_ctx);
+                if (d->ng >= (size_t)group_files()) dest_flush(&sql, d, n, log, log_ctx);
                 if (d->gone) {
                     gone = 1;
                     continue;
@@ -3987,7 +3997,7 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
                 }
                 d->group_bytes += p->bytes;
                 d->ng++;
-                if (d->group_bytes >= SYNC_BYTES || d->ng == GROUP_FILES || tmp_named) {
+                if (d->group_bytes >= SYNC_BYTES || d->ng == (size_t)group_files() || tmp_named) {
                     dest_flush(&sql, d, n, log, log_ctx);
                     if (d->gone) gone = 1;
                 }

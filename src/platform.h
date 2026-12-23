@@ -318,6 +318,7 @@ int bd_read_small(const char *path, int fresh, int64_t want, void *buf, size_t c
 typedef struct {
     intptr_t h;   /* open (Windows, with keep), or -1 */
     bd_stat_t st; /* as its handle told it after the last write */
+    uint32_t volume; /* Windows: its volume's serial number, 0 not known */
 } bd_new_file;
 
 /* Make the file path new, never one already there, write data to it and set

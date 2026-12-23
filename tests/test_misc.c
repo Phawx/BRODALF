@@ -765,6 +765,7 @@ static void test_periodic_save(void)
     scan(u.cat);
     REQUIRE_OK(bd_catalog_save(u.cat), u.cat);
     bd_test_save_every_ms = 1;
+    bd_test_group_files = 256;
     save_watch w = {u.cat, 0};
     bd_backup_stats bs;
     CHECK(bd_backup(u.cat, u.drive, 0, &bs, stop_after_save, &w) == BD_ERR_CANCELLED);
@@ -784,6 +785,7 @@ static void test_periodic_save(void)
     CHECK(bs.files_copied == 600 - 256 && bs.files_failed == 0);
     CHECK(files_under(at("drive"), "/.versions/") == 0);
     bd_catalog_close(u.cat);
+    bd_test_group_files = 0;
 }
 
 /* Item 6: a backup root inside another, or holding one, is refused with a

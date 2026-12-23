@@ -1207,6 +1207,8 @@ char *bd_path_key(const char *rel);
 char *bd_nfd(const char *s);
 /* Tests only: fold case as on Windows. */
 extern int bd_test_fold_case;
+/* Tests only: files in a backup's group (0: as in backup.c). */
+extern int bd_test_group_files;
 
 /* 1 if path is another backup root than except_id (stopped or not), is
  * inside an active one or holds one. */

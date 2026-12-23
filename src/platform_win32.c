@@ -2115,6 +2115,376 @@ int bd_settle_files(char **from, char **to, size_t n, int *result, int *err)
     return bad;
 }
 
+/* ---- Many small files, with few calls each ------------------------------ */
+
+int bd_read_small(const char *path, int fresh, int64_t want, void *buf, size_t cap, bd_stat_t *st, size_t *got)
+{
+    memset(st, 0, sizeof(*st));
+    *got = 0;
+    t_in_use = 0;
+    /* Asked before it is opened: opening a cloud file can bring it here. */
+    int there = bd_stat_ex(path, st);
+    if (there) return there;
+    if (!st->is_file || st->online_only || (uint64_t)st->size >= cap || (want >= 0 && st->size != want)) return 2;
+    wchar_t *w = to_wide(path);
+    if (!w) return -3;
+    /* Without buffering what is read comes from the drive, and what the
+     * system kept of the file is dropped with that open (bd_drop_cached):
+     * whole sectors, into memory aligned to them. */
+    size_t whole = ((size_t)st->size + BD_FRESH_ALIGN) / BD_FRESH_ALIGN * BD_FRESH_ALIGN;
+    int raw = fresh && ((uintptr_t)buf % BD_FRESH_ALIGN) == 0 && whole <= cap;
+    int rc = -3;
+    held_wait wait = {0, 0, 0};
+    for (;;) {
+        if (fresh && !raw) bd_drop_cached(path);
+        HANDLE h = CreateFileW(w, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+                               raw ? FILE_FLAG_NO_BUFFERING : FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+        DWORD e = GetLastError(), k = 0;
+        if (h == INVALID_HANDLE_VALUE) {
+            t_in_use = e == ERROR_SHARING_VIOLATION || e == ERROR_LOCK_VIOLATION;
+            /* One of BRODALF's own (fresh) is waited for, as bd_fopen_own does. */
+            if (fresh && t_in_use && held_again(&wait)) continue;
+            break;
+        }
+        held_over(&wait);
+        t_in_use = 0;
+        size_t n = 0;
+        rc = 0;
+        for (;;) {
+            size_t ask = raw ? whole - n : cap - n;
+            if (ask > (1u << 30)) ask = 1u << 30;
+            if (!ask) {
+                rc = 2; /* it grew */
+                break;
+            }
+            if (!ReadFile(h, (char *)buf + n, (DWORD)ask, &k, NULL)) {
+                e = GetLastError();
+                if (e == ERROR_HANDLE_EOF) break;
+                rc = -3;
+                break;
+            }
+            n += k;
+            if (!k || (raw && k % BD_FRESH_ALIGN) || (!raw && n == (size_t)st->size)) break;
+        }
+        CloseHandle(h);
+        if (rc == -3 && raw && e == ERROR_INVALID_PARAMETER) {
+            raw = 0; /* bigger sectors than that: through the system, dropped before */
+            continue;
+        }
+        if (rc == -3) t_in_use = e == ERROR_LOCK_VIOLATION;
+        if (!rc) *got = n;
+        break;
+    }
+    free(w);
+    return rc;
+}
+
+int bd_write_new(const char *path, const void *data, size_t n, int64_t mtime_ns, int64_t btime_ns, int keep, bd_new_file *f)
+{
+    f->h = -1;
+    f->volume = 0;
+    memset(&f->st, 0, sizeof(f->st));
+    wchar_t *w = to_wide(path);
+    if (!w) return ENOMEM;
+    HANDLE h;
+    DWORD e = 0;
+    held_wait wait = {0, 0, 0};
+    for (;;) {
+        h = CreateFileW(w, GENERIC_WRITE | DELETE | FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                        NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (h != INVALID_HANDLE_VALUE) break;
+        e = GetLastError();
+        /* Only a name about to be free (name_going) is waited for. */
+        if (e == ERROR_FILE_EXISTS || e == ERROR_ALREADY_EXISTS || !held_now(e, w) || !held_again(&wait)) break;
+    }
+    if (h == INVALID_HANDLE_VALUE) {
+        free(w);
+        return win_errno(e);
+    }
+    held_over(&wait);
+    e = 0;
+    for (size_t at = 0; at < n && !e;) {
+        DWORD take = n - at > (1u << 30) ? 1u << 30 : (DWORD)(n - at), k = 0;
+        if (!WriteFile(h, (const char *)data + at, take, &k, NULL)) e = GetLastError();
+        else if (!k) e = ERROR_DISK_FULL;
+        at += k;
+    }
+    if (!e && mtime_ns != BD_NO_TIME) {
+        /* A file that cannot take them is still a copy. */
+        FILETIME mt, bt;
+        int have_b = btime_ns > 0 && ns_to_filetime(btime_ns, &bt) == 0;
+        if (ns_to_filetime(mtime_ns, &mt) == 0) SetFileTime(h, have_b ? &bt : NULL, NULL, &mt);
+    }
+    BY_HANDLE_FILE_INFORMATION fi;
+    if (!e && GetFileInformationByHandle(h, &fi)) {
+        fill_from_attrs(fi.dwFileAttributes, 0, 0, fi.nFileSizeHigh, fi.nFileSizeLow, fi.ftLastWriteTime, fi.ftCreationTime, &f->st);
+        f->volume = fi.dwVolumeSerialNumber;
+    }
+    if (!e && keep) f->h = (intptr_t)h;
+    else if (!CloseHandle(h) && !e) e = GetLastError();
+    if (e) DeleteFileW(w);
+    free(w);
+    return e ? win_errno(e) : 0;
+}
+
+void bd_new_file_close(bd_new_file *f)
+{
+    if (f->h > 0) CloseHandle((HANDLE)f->h);
+    f->h = -1;
+}
+
+struct bd_settler {
+    uint64_t vol; /* volume_of_ex */
+    int kind;
+};
+
+bd_settler *bd_settler_open(const char *folder)
+{
+    wchar_t *w = to_wide(folder);
+    HANDLE h = w ? CreateFileW(w, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                               OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL)
+                 : INVALID_HANDLE_VALUE;
+    free(w);
+    if (h == INVALID_HANDLE_VALUE) return NULL;
+    bd_settler *s = calloc(1, sizeof(*s));
+    if (s) s->vol = volume_of_ex(h, &s->kind);
+    CloseHandle(h); /* one kept open would keep the drive from being ejected */
+    return s;
+}
+
+int bd_settler_exact(const bd_settler *s)
+{
+    return s != NULL;
+}
+
+void bd_settler_close(bd_settler *s)
+{
+    free(s);
+}
+
+/* The light flushes of a group, shared by a few threads: each waits on the
+ * disk, which takes several at once. */
+typedef struct {
+    bd_settle_item *v;
+    size_t n;
+    unsigned char *how; /* the item's flush: FL_... */
+    flush_ex_fn flush_ex;
+    volatile LONG next;
+    int low;
+} light_run;
+enum { FL_ORDINARY, FL_WAITS, FL_LIT, FL_FAILED };
+
+static DWORD WINAPI light_worker(LPVOID arg)
+{
+    light_run *r = arg;
+    for (;;) {
+        /* A few at a time: many find nothing to write out. */
+        LONG at = InterlockedExchangeAdd(&r->next, 4);
+        if (at < 0 || (size_t)at >= r->n) break;
+        for (size_t i = (size_t)at; i < (size_t)at + 4 && i < r->n; i++) {
+            if (r->how[i] != FL_WAITS) continue;
+            HANDLE h = (HANDLE)r->v[i].file->h;
+            DWORD e = 0;
+            int lit = light_flush(h, r->flush_ex, &e);
+            if (lit == 0 && !FlushFileBuffers(h)) {
+                e = GetLastError();
+                lit = -1;
+            }
+            r->how[i] = lit < 0 ? FL_FAILED : FL_LIT;
+            if (lit < 0) r->v[i].err = win_errno(e);
+        }
+    }
+    return 0;
+}
+
+static DWORD WINAPI light_thread(LPVOID arg)
+{
+    if (((light_run *)arg)->low) SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
+    return light_worker(arg);
+}
+
+/* The files of v whose handle is not kept, or whose volume is not the
+ * settler's or not of a kind settled through handles: bd_settle_files. */
+static void settle_ordinary(bd_settle_item *v, size_t n, const unsigned char *how)
+{
+    char **from = calloc(n, sizeof(*from)), **to = calloc(n, sizeof(*to));
+    int *res = calloc(n, sizeof(*res)), *err = calloc(n, sizeof(*err));
+    size_t k = 0;
+    int mem = from && to && res && err;
+    for (size_t i = 0; i < n; i++) {
+        if (how && how[i] != FL_ORDINARY) continue;
+        if (v[i].file) bd_new_file_close(v[i].file);
+        if (!mem) {
+            v[i].result = -1;
+            v[i].err = ENOMEM;
+            continue;
+        }
+        from[k] = v[i].from;
+        to[k++] = v[i].to;
+    }
+    if (mem && k) {
+        bd_settle_files(from, to, k, res, err);
+        for (size_t i = 0, j = 0; i < n; i++) {
+            if (how && how[i] != FL_ORDINARY) continue;
+            v[i].result = res[j];
+            v[i].err = err[j++];
+        }
+    }
+    free(from);
+    free(to);
+    free(res);
+    free(err);
+}
+
+void bd_settle_new(bd_settler *s, bd_settle_item *v, size_t n, int low)
+{
+    if (!n) return;
+    for (size_t i = 0; i < n; i++) {
+        v[i].result = -1;
+        v[i].err = 0;
+        v[i].known = 0;
+    }
+    int fat = s && s->kind == VOL_FAT;
+    unsigned char *how = calloc(n, 1);
+    size_t k = 0;
+    if (how && s && s->vol && (fat || s->kind == VOL_LOGGED))
+        for (size_t i = 0; i < n; i++) {
+            const bd_new_file *f = v[i].file;
+            if (!f || f->h <= 0 || !f->volume || f->volume != (uint32_t)s->vol) continue;
+            how[i] = FL_WAITS;
+            k++;
+        }
+    /* The rest first: with other files of the group flushed or not, a name
+     * is given only to a file whose own data is on the disk. */
+    if (k < n) settle_ordinary(v, n, how);
+    if (!k) {
+        free(how);
+        return;
+    }
+    /* 1. The data, as settle_data: on NTFS each file's written out, then one
+     * full flush, which has the disk write out its cache; on FAT and exFAT
+     * the volume flushed whole. */
+    size_t last = n;
+    DWORD e = 0;
+    if (!fat) {
+        light_run r = {v, n, how, get_flush_ex(), 0, low};
+        HANDLE t[SETTLE_THREADS];
+        int nt = 0;
+        for (size_t want = k / 16; nt < SETTLE_THREADS - 1 && (size_t)nt < want; nt++)
+            if (!(t[nt] = CreateThread(NULL, 0, light_thread, &r, 0, NULL))) break;
+        light_worker(&r);
+        if (nt) WaitForMultipleObjects((DWORD)nt, t, TRUE, INFINITE);
+        for (int i = 0; i < nt; i++) CloseHandle(t[i]);
+        for (size_t i = 0; i < n; i++)
+            if (how[i] == FL_LIT) last = i;
+        if (last < n && !FlushFileBuffers((HANDLE)v[last].file->h)) e = GetLastError();
+    } else {
+        for (size_t i = 0; i < n; i++)
+            if (how[i] == FL_WAITS) last = i;
+        int rc = flush_fat_volume((HANDLE)v[last].file->h, s->vol);
+        for (size_t i = 0; i < n; i++) {
+            if (how[i] != FL_WAITS) continue;
+            how[i] = FL_LIT;
+            /* Where the drive does not do that, each on its own. */
+            if (rc < 0 || (rc == 1 && !FlushFileBuffers((HANDLE)v[i].file->h))) {
+                v[i].err = rc < 0 ? EIO : win_errno(GetLastError());
+                how[i] = FL_FAILED;
+            }
+        }
+        if (rc) fat = 2; /* names written through instead */
+    }
+    if (e)
+        for (size_t i = 0; i < n; i++)
+            if (how[i] == FL_LIT) {
+                how[i] = FL_FAILED;
+                v[i].err = win_errno(e);
+            }
+    /* 2. The names, through the open handles, on this thread: NTFS takes
+     * them one after the other whoever asks. */
+    size_t named = n;
+    int through = 0;
+    for (size_t i = 0; i < n; i++) {
+        if (how[i] == FL_LIT) {
+            DWORD re = 0;
+            int rc = fat == 2 ? -1 : rename_open_file((HANDLE)v[i].file->h, v[i].to, &re), why = 0;
+            if (rc == 0) {
+                named = i;
+            } else {
+                bd_new_file_close(v[i].file);
+                if (rc != 1) rc = rename_written_through(v[i].from, v[i].to, &why);
+                if (rc == 0) through = 1;
+            }
+            v[i].result = rc;
+            v[i].err = why;
+        } else if (how[i] == FL_FAILED) {
+            /* A file at its name meanwhile: left alone (critique 0.25.0, 57). */
+            bd_stat_t there;
+            if (bd_stat(v[i].to, &there) == 0) v[i].result = 1;
+        }
+    }
+    /* 3. The names last: one flush after the last of them. */
+    int ok = 1;
+    if (named < n) {
+        HANDLE h = (HANDLE)v[named].file->h;
+        ok = fat ? flush_fat_volume(h, s->vol) == 0 : FlushFileBuffers(h) != 0;
+    }
+    if (through && (named == n || !ok || fat)) {
+        size_t i = n;
+        while (i > 0 && !(how[i - 1] == FL_LIT && v[i - 1].result == 0 && v[i - 1].file->h <= 0)) i--;
+        HANDLE h = i ? open_for_flush(v[i - 1].to) : INVALID_HANDLE_VALUE;
+        ok = ok && h != INVALID_HANDLE_VALUE && names_last(h, 1, s->vol, s->kind) == 0;
+        if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+    }
+    for (size_t i = 0; i < n; i++) {
+        if (how[i] == FL_ORDINARY) continue;
+        bd_new_file_close(v[i].file);
+        if (v[i].result != 0) continue;
+        if (!ok) v[i].result = -2;
+        else if (!fat && v[i].file->st.is_file) {
+            /* NTFS keeps what the handle told (FAT and exFAT round times). */
+            v[i].known = 1;
+            v[i].size = v[i].file->st.size;
+            v[i].mtime_ns = v[i].file->st.mtime_ns;
+        }
+    }
+    free(how);
+}
+
+int bd_list_names(const char *folder, int (*fn)(void *ctx, const char *name), void *ctx)
+{
+    char *pat = malloc(strlen(folder) + 3);
+    if (!pat) return -1;
+    strcpy(pat, folder);
+    strcat(pat, "/*");
+    wchar_t *w = to_wide(pat);
+    free(pat);
+    if (!w) return -1;
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileExW(w, FindExInfoBasic, &fd, FindExSearchNameMatch, NULL, FIND_FIRST_EX_LARGE_FETCH);
+    DWORD e = GetLastError();
+    free(w);
+    if (h == INVALID_HANDLE_VALUE) {
+        if (e == ERROR_FILE_NOT_FOUND) return 0; /* the top of a drive with nothing in it */
+        return e == ERROR_PATH_NOT_FOUND ? 1 : -1;
+    }
+    int rc = 0;
+    for (;;) {
+        if (wcscmp(fd.cFileName, L".") != 0 && wcscmp(fd.cFileName, L"..") != 0) {
+            char *name = to_utf8(fd.cFileName);
+            int stop = !name || fn(ctx, name);
+            if (!name) rc = -1;
+            free(name);
+            if (stop) break;
+        }
+        if (!FindNextFileW(h, &fd)) {
+            if (GetLastError() != ERROR_NO_MORE_FILES) rc = -1;
+            break;
+        }
+    }
+    FindClose(h);
+    return rc;
+}
+
 /* MoveFileEx is called with MOVEFILE_WRITE_THROUGH, and bd_rename_* and
  * bd_settle_files flush after it: a new name in a folder lasts already.
  * What may wait is a folder made new on a volume that keeps no log, and

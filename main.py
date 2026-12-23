@@ -45,19 +45,26 @@ def g_backup2():
     press("Back up to Red") or every(); flow(["Back up","OK"],60); see("both-done"); truth(D["r"],D["b"])
 def h_check():
     v=[p for p in (Path(D["b"].root)/"BRODALF").rglob("tax 05.pdf")][0]; b=bytearray(v.read_bytes()); b[100]^=255; st=v.stat(); v.write_bytes(b); os.utime(v,ns=(st.st_atime_ns,st.st_mtime_ns)); print("damaged",v)
-    tab(3); see("before-check"); A[0].menu("Tools->Check a drive..."); see("check-menu",False)
-    flow(["Check every copy","Check"],90,"check"); see("checked"); truth(D["r"],D["b"])
+    tab(3); see("before-check")
+    for k in (1,2):
+        A[0].win.set_focus(); press("Check drive"); see("check-menu",False); A[0].keys("{DOWN %d}{ENTER}"%k); time.sleep(1); flow(["Check every copy","OK"],60,"check%d"%k); see("checked%d"%k)
+    tab(1); every(); flow(["Back up","OK"],60,"repair"); see("repaired"); truth(D["r"],D["b"])
+def restore(name,start):
+    start(); see(name,False)
+    for q in range(4):
+        w=[c.window_text() for w in A[0].dialogs() for c in w.descendants(class_name="Button")]
+        if any(t.startswith("Choose this") for t in w): folder("C:\\"+name); break
+        press("Restore it too",False) or press("Restore",False) or press("OK",False); time.sleep(1)
+    see(name+"-plan",False); flow(["Restore","Start","Yes","OK"],80,name); see(name+"-done"); cmp("C:\\"+name); print([p.name for p in Path("C:\\"+name).iterdir()])
 def i_restore_all():
-    tab(6); see("restore-tab"); press("Restore everything"); see("r-all",False)
-    if not folder(r"C:\restored"): flow(["Restore","Choose","OK"],8,"r-all"); folder(r"C:\restored")
-    flow(["Restore","Start","Yes","OK"],90,"r-all"); see("restored"); cmp(r"C:\restored")
+    tab(6); restore("restored",lambda: press("Restore everything"))
+def i2_eject():
+    tab(1); see("pre-eject"); D["b"].unplug(); time.sleep(4); see("blue-out")
 def j_restore_sel():
-    tab(1); see("files"); 
-    A[0].win.set_focus(); A[0].menu("Tools->Restore what is selected..."); see("r-sel",False)
-    folder(r"C:\restored-one"); flow(["Restore","OK"],60,"r-sel"); see("restored-one"); print([str(p) for p in Path(r'C:\restored-one').rglob('*')][:8])
+    tab(1); A[0].win.set_focus(); restore("restoredone",lambda: A[0].menu("Tools->Restore what is selected..."))
 def k_reopen():
     A[0].close(); print("alive",A[0].alive()); 
     db=next(Path(os.environ["LOCALAPPDATA"]).glob("BRODALF/*.brodalf"),None); print(db,[p.name for p in db.parent.iterdir()] if db else "")
     cli("status",db); A[0]=App(None,5); see("reopen",False); flow(["Open","OK"],40,"reopen"); see("reopened"); tab(3); see("reopened-drives")
     A[0].close(); A[0]=App(db,6); see("open-by-file")
-for f in (a_start,b_red_pull,c_replug,d_eject,e_blue,f_change,g_backup2,h_check,i_restore_all,j_restore_sel,k_reopen): step(f)
+for f in (a_start,b_red_pull,c_replug,d_eject,e_blue,f_change,g_backup2,h_check,i_restore_all,i2_eject,j_restore_sel,k_reopen): step(f)

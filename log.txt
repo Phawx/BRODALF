@@ -1,0 +1,228 @@
+$ brodalf-cli new C:\s4\f.brodalf Z:\Dokumente Z:\Fotos
+will back up Z:\Dokumente
+will back up Z:\Fotos
+created C:\s4\f.brodalf (database b8b95bf0-3223-4422-876b-4ec8eabc53d6)
+scan it next:  brodalf-cli scan C:\s4\f.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\s4\f.brodalf
+  scanning Z:\Dokumente
+  scanning Z:\Fotos
+scanned 24 files in 2 folders: 24 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:\s4\f.brodalf Y:\ Klein
+set up Y:\ as "Klein"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\s4\f.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\s4\f.brodalf X:\ Gross
+set up X:\ as "Gross"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\s4\f.brodalf X:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\s4\f.brodalf Y:\
+backup: 24 copied (164 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  24 of 24 files, 164 KB of 164 KB, on "Klein"; 24 written, not read back yet
+backup 2: [....................]   0%  0 of 24 files, 0 bytes of 164 KB
+  # read back from the drive, + written but not read back yet: verify C:\s4\f.brodalf "Klein" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli scan C:\s4\f.brodalf
+  scanning Z:\Dokumente
+  scanning Z:\Fotos
+scanned 27 files in 3 folders: 3 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli backup C:\s4\f.brodalf X:\
+backup: 27 copied (167 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  27 of 27 files, 167 KB of 167 KB, on "Gross"; 27 written, not read back yet
+backup 2: [+++++++++++++++++++.]  98%  24 of 27 files, 164 KB of 167 KB, on "Klein"; 24 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\s4\f.brodalf "Gross" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+### restore, lower case path
+$ brodalf-cli restore C:\s4\f.brodalf z:\dokumente --root Dokumente
+"Klein" is plugged in at Y:\
+restoring into z:\dokumente (the files go straight in, in their folders)
+restore: 12 restored (59 KB), 0 already there, 1 on drives that are not connected, 0 never backed up, 0 failed
+run the same restore again with the other drives (restore-plan says which); what is there is kept
+[exit 2]
+
+$ brodalf-cli restore C:\s4\f.brodalf Z:\Fotos\ --root Fotos
+"Klein" is plugged in at Y:\
+restoring into Z:\Fotos\ (the files go straight in, in their folders)
+restore: 12 restored (106 KB), 0 already there, 2 on drives that are not connected, 0 never backed up, 0 failed
+run the same restore again with the other drives (restore-plan says which); what is there is kept
+[exit 2]
+
+$ brodalf-cli scan C:\s4\f.brodalf
+  scanning Z:\Dokumente
+  scanning Z:\Fotos
+scanned 24 files in 3 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+3 files are not brought up to date yet: they are not here. The last version was backed up elsewhere,
+or before the database was recovered or a backup root moved, or a restore has not brought it back yet;
+nobody changed or deleted them here
+  Dokumente/neu.docx: not here, v1 is on Gross
+  Fotos/neu.jpg: not here, v1 is on Gross
+  Fotos/Reise/tag1.jpg: not here, v1 is on Gross
+bring them up to date, with the drive that has the newer ones plugged in:  brodalf-cli catch-up C:\s4\f.brodalf
+or, if they are right as they are here:  brodalf-cli catch-up C:\s4\f.brodalf --keep
+[exit 0]
+
+ok   scan
+$ brodalf-cli need C:\s4\f.brodalf
+3 of 27 files (2.3 KB) have fewer than 2 copies in 2 places
+3 files are not brought up to date yet: they are not here. The last version was backed up elsewhere,
+or before the database was recovered or a backup root moved, or a restore has not brought it back yet;
+nobody changed or deleted them here
+  Dokumente/neu.docx: not here, v1 is on Gross
+  Fotos/neu.jpg: not here, v1 is on Gross
+  Fotos/Reise/tag1.jpg: not here, v1 is on Gross
+bring them up to date, with the drive that has the newer ones plugged in:  brodalf-cli catch-up C:\s4\f.brodalf
+or, if they are right as they are here:  brodalf-cli catch-up C:\s4\f.brodalf --keep
+[exit 2]
+
+ok   need
+$ brodalf-cli at-risk C:\s4\f.brodalf
+goal: 2 copies in 2 places
+3 of 27 files are short of it (2.3 KB)
+  1 copy in 1 place: Dokumente/neu.docx (700 bytes), not here
+  1 copy in 1 place: Fotos/neu.jpg (800 bytes), not here
+  1 copy in 1 place: Fotos/Reise/tag1.jpg (900 bytes), not here
+3 files are not brought up to date yet: they are not here. The last version was backed up elsewhere,
+or before the database was recovered or a backup root moved, or a restore has not brought it back yet;
+nobody changed or deleted them here
+  3 in all
+bring them up to date, with the drive that has the newer ones plugged in:  brodalf-cli catch-up C:\s4\f.brodalf
+or, if they are right as they are here:  brodalf-cli catch-up C:\s4\f.brodalf --keep
+no drive can take them until then
+[exit 2]
+
+windows: [('BRODALF', '#32770'), ('f.brodalf - BRODALF', 'BrodalfMain')]
+shot window-waits
+[BrodalfMain] 'f.brodalf - BRODALF'
+  id=107 Button enabled=False '&Scan now'
+  id=108 Button enabled=False '&Back up...'
+  id=109 Button enabled=False '&Check drive...'
+  id=110 Button enabled=False '&Restore...'
+  id=112 Button enabled=False '&Drives...'
+  id=111 Button enabled=False 'Settin&gs...'
+  id=113 Button enabled=False 'Files at ris&k (3)...'
+  id=122 BrodalfHeader enabled=True ''
+  id=125 Button enabled=True 'Bring them up to date...'
+  id=707 Button enabled=True 'Change...'
+  id=705 Button enabled=True 'Add another drive...'
+  id=0 BrodalfPage enabled=True ''
+  id=200 Button enabled=False 'Add backup root...'
+  id=201 Button enabled=False 'Star it'
+  id=202 Button enabled=False 'Encrypt it...'
+  id=205 Button enabled=False 'What to leave out...'
+  id=212 Button enabled=False 'More ▾'
+  id=130 Edit enabled=True 'Z:\\Dokumente'
+  id=114 Edit enabled=True ''
+  id=100 SysTreeView32 enabled=True ''
+  id=129 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=131 Static enabled=True '13 items'
+  id=104 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=150 SysTabControl32 enabled=True ''
+  id=124 BrodalfJob enabled=True ''
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True '8:51:51 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n8:51:51 PM   1 backup drive is plugged in.\r\n8:51:51 PM   Klein is plugged in.\r\n8:51:52 PM   Scanning Z:\\Dokumente\r\n8:51:52 PM   Scanning Z:\\Fotos\r\n8:51:52 PM   Scan done: 24 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 3 files are not brought up to date yet: they are older here than their last backup, or not here.\r\n'
+  id=103 msctls_statusbar32 enabled=True 'Database: f.brodalf'
+shot ask
+did not close by itself
+ok   scan after the window
+$ brodalf-cli restore C:\s4\f.brodalf Z:\Dokumente --root Dokumente
+"Gross" is plugged in at X:\, "Klein" at Y:\
+restoring into Z:\Dokumente (the files go straight in, in their folders)
+restore: 1 restored (700 bytes), 12 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+ok   Dokumente again
+$ brodalf-cli restore C:\s4\f.brodalf Z:\Fotos --root Fotos
+"Gross" is plugged in at X:\, "Klein" at Y:\
+restoring into Z:\Fotos (the files go straight in, in their folders)
+restore: 2 restored (1.7 KB), 12 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+ok   Fotos again
+$ brodalf-cli scan C:\s4\f.brodalf
+  scanning Z:\Dokumente
+  scanning Z:\Fotos
+scanned 27 files in 3 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+ok   scan all back
+### killed
+not back: 63
+$ brodalf-cli scan C:\s4\f.brodalf
+brodalf: A restore to Z:\Fotos, started 2026-12-23 20:52, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  Run the same restore again: it leaves the files already there whole as they are and restores the rest.
+  The 14 half-written files it left in Z:\Fotos (107 KB, ending in .brodalf-tmp, BRODALF's own) were removed.
+  scanning Z:\Dokumente
+  scanning Z:\Fotos
+scanned 25 files in 3 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+62 files are not brought up to date yet: they are not here. The last version was backed up elsewhere,
+or before the database was recovered or a backup root moved, or a restore has not brought it back yet;
+nobody changed or deleted them here
+  Fotos/bild 0.jpg: not here, v1 is on Gross, Klein
+  Fotos/bild 1.jpg: not here, v1 is on Gross, Klein
+  Fotos/bild 10.jpg: not here, v1 is on Gross, Klein
+  Fotos/bild 11.jpg: not here, v1 is on Gross, Klein
+  Fotos/bild 2.jpg: not here, v1 is on Gross, Klein
+  Fotos/bild 3.jpg: not here, v1 is on Gross, Klein
+  Fotos/bild 4.jpg: not here, v1 is on Gross, Klein
+  Fotos/bild 5.jpg: not here, v1 is on Gross, Klein
+  Fotos/bild 6.jpg: not here, v1 is on Gross, Klein
+  Fotos/bild 7.jpg: not here, v1 is on Gross, Klein
+  Fotos/bild 8.jpg: not here, v1 is on Gross, Klein
+  Fotos/bild 9.jpg: not here, v1 is on Gross, Klein
+  Fotos/gross 2.raw: not here, v1 is on Gross
+  Fotos/gross 20.raw: not here, v1 is on Gross
+  Fotos/gross 21.raw: not here, v1 is on Gross
+  Fotos/gross 22.raw: not here, v1 is on Gross
+  Fotos/gross 23.raw: not here, v1 is on Gross
+  Fotos/gross 24.raw: not here, v1 is on Gross
+  Fotos/gross 25.raw: not here, v1 is on Gross
+  Fotos/gross 26.raw: not here, v1 is on Gross
+  ... and 42 more
+bring them up to date, with the drive that has the newer ones plugged in:  brodalf-cli catch-up C:\s4\f.brodalf
+or, if they are right as they are here:  brodalf-cli catch-up C:\s4\f.brodalf --keep
+[exit 0]
+
+ok   scan after kill
+$ brodalf-cli restore C:\s4\f.brodalf Z:\Fotos --root Fotos
+"Gross" is plugged in at X:\, "Klein" at Y:\
+restoring into Z:\Fotos (the files go straight in, in their folders)
+restore: 62 restored (275 MB), 12 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+FAIL killed restore again
+$ brodalf-cli scan C:\s4\f.brodalf
+  scanning Z:\Dokumente
+  scanning Z:\Fotos
+scanned 87 files in 3 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+ok   scan all back 2
+$ brodalf-cli scan C:\s4\f.brodalf
+  scanning Z:\Dokumente
+  scanning Z:\Fotos
+scanned 86 files in 3 folders: 0 new, 0 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+[exit 0]
+
+ok   a deleted file is deleted
+windows: [('f.brodalf - BRODALF', 'BrodalfMain')]
+shot window-done

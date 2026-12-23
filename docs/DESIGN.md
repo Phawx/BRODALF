@@ -1730,6 +1730,9 @@ not itself any more is disconnected and, where its disk is still there,
 noted as wiped (`bd_media_note_wiped`). A job that loses a drive asks the
 same (`bd_media_look`, `bd_fail_drive_gone`), so it says "looks wiped" and
 "set it up again", not "plug it in again", when the drive was formatted.
+The window also looks at its drives as soon as a running job says that one
+stopped answering (`WM_APP_LOOK`), so the header, the list and the details
+under Local backups say it is not plugged in while the job goes on.
 Found wiped replaces any
 other reason; the one before is kept beside it (`was_why` and the like) and
 holds again if the drive turns up. `media_hardware`

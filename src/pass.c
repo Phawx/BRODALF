@@ -660,6 +660,7 @@ static void sums_close(sums_ctx *c)
     up->available += f->available;
     up->any_copy += f->any_copy;
     up->backed_up += f->backed_up;
+    up->counted += f->counted;
     up->older_only += f->older_only;
     up->place_only += f->place_only;
     up->deleted += f->deleted;
@@ -720,6 +721,7 @@ static int sums_file(void *ctx, bd_pass *w, const bd_pass_file *f)
     if (!f->cur_available && f->restore_available) s->older_only++;
     if (f->any_copy) s->any_copy++;
     if (f->cur_copy) s->backed_up++;
+    if (f->cur_copy && f->copies_counted) s->counted++;
     if (f->place_only) s->place_only++;
     if (f->current && f->cur_ok)
         for (int i = 0; i < f->n_copies; i++) {

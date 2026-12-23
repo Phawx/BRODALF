@@ -636,7 +636,7 @@ int bd_pass_one(bd_pass *w, bd_pass_file *f);
 /* What is in a folder, at any depth. */
 typedef struct {
     char *path;
-    int64_t files, bytes, available, any_copy, backed_up, older_only, place_only; /* live files */
+    int64_t files, bytes, available, any_copy, backed_up, counted, older_only, place_only; /* live files; counted: of backed_up, with a copy that counts */
     int64_t deleted, left_out; /* left_out: of deleted */
     int drive_named, drive_any; /* the first drive found that holds a current version, -1 none; named: not a gone one */
     int words;

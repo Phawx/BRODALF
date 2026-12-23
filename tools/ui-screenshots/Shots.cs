@@ -2394,19 +2394,15 @@ static class Shots {
         Thread.Sleep(1000);
     }
 
-    // The "N more warnings" link under the rows shown has no window of its
-    // own: it is clicked where the warning bar draws it, under the last row
-    // (rows 40 high with 4 between, at 96 DPI; a button is 28 high). In a
-    // low window no row shows, and the link is the bar's only line.
+    // Press "N more warnings", the link button under the rows shown.
     static void MoreWarnings() {
-        IntPtr bar = Control(Id("ID_WARNBAR"), null), b0 = Control(Id("ID_WARN_BTN0"), null);
+        IntPtr bar = Control(Id("ID_WARNBAR"), null), more = Control(Id("ID_WARN_MORE"), null);
         if (bar == IntPtr.Zero || !N.IsWindowVisible(bar)) { Fail("no warning bar to find \"more warnings\" in"); return; }
-        IntPtr sized = b0 != IntPtr.Zero && N.IsWindowVisible(b0) ? b0 : Control(Id("ID_BTN_LOGTOGGLE"), null);
-        double s = sized != IntPtr.Zero ? Bounds(sized).Height / 28.0 : 1.0;
-        int rows = 0;
-        foreach (int r in Warnings().Values) if (r >= 0) rows++;
-        int x = (int)(s * 28), y = (int)(rows * s * 44 + s * 11);
-        Post(bar, 0x0202 /* WM_LBUTTONUP */, 0, (IntPtr)((y << 16) | (x & 0xFFFF)));
+        if (more == IntPtr.Zero || !N.IsWindowVisible(more) || !N.IsWindowEnabled(more)) { Fail("the warning bar has no \"more warnings\" to press"); return; }
+        Log("pressing \"" + Text(more) + "\"");
+        // As a click does it, so that the button itself must work.
+        Post(more, 0x0201 /* WM_LBUTTONDOWN */, 1, (IntPtr)((4 << 16) | 8));
+        Post(more, 0x0202 /* WM_LBUTTONUP */, 0, (IntPtr)((4 << 16) | 8));
         Thread.Sleep(800);
     }
 

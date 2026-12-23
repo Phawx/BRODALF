@@ -375,7 +375,7 @@ enum {
     WM_APP_FILESEL,           /* what is selected in the file list changed: show its details once */
     WM_APP_SEARCH,            /* lParam: search_run*, a search made while a job had the database */
     WM_APP_GOAL,              /* to the settings window, lParam: goal_count*, files short of the goal in its boxes */
-    WM_APP_LOOK,              /* lParam: look_run*, drives whose BRODALF folder is gone (look_soon) */
+    WM_APP_LOOK,              /* lParam: look_run*, drives whose BRODALF folder is gone (look_soon); 0: a job lost a drive, look now */
     WM_APP_TREE_X,            /* another folder is selected: its name into sight, sideways too */
     WM_APP_FIT,               /* to a dialog: the screen or its scaling changed, make it fit again (dialog_fit) */
     WM_APP_ROOM               /* the window is lower than its tabs' lists need: made as high as g_layout_need_h (U82) */
@@ -4087,12 +4087,6 @@ static int ask_verbs(HWND owner, const wchar_t *text, UINT flags, const wchar_t 
     return pressed == IDYES ? IDYES : IDNO;
 }
 
-static int ask_yn(HWND owner, const wchar_t *text, const wchar_t *caption, UINT flags)
-{
-    (void)caption;
-    return ask_verbs(owner, text, flags, NULL, NULL);
-}
-
 /* The screenshot driver presses OK on a message by its "BrodalfOk" mark. */
 static HRESULT CALLBACK msg_box_cb(HWND h, UINT msg, WPARAM wp, LPARAM lp, LONG_PTR data)
 {
@@ -4454,11 +4448,7 @@ static int64_t g_job_ids[16]; /* the drives the running job writes to or reads *
 static int g_njob_ids;
 static HWND g_goal_btn, g_add_drive_btn; /* links beside the goal */
 
-/* The backup roots as last read: how many, which are missing, the last scan. */
-static int g_nroots;
-static int64_t g_last_scan_ms, g_last_backup_ms;
-static wchar_t g_missing_name[4][200], g_missing_path[4][600];
-static int g_nmissing;
+static int64_t g_last_backup_ms; /* when the last backup ended, 0 none */
 
 static HWND g_header, g_warnbar, g_jobpanel, g_next_btn, g_log_btn;
 
@@ -4523,7 +4513,6 @@ static int g_nwarn, g_warn_all;
 /* A window too low for the lists (critique 0.21.0, 20): the warnings fold
  * into their "N warnings" line, and the job panel takes less room. */
 static int g_warn_fold, g_jp_fold;
-static int g_nwarn_shown;
 static RECT g_warn_rc[WARN_SHOWN];
 static HWND g_warn_btns[WARN_SHOWN][2], g_warn_x[WARN_SHOWN], g_warn_more;
 static wchar_t g_warn_hidden[32][80];
@@ -4536,11 +4525,10 @@ enum { JA_NONE, JA_REPORTS, JA_DAMAGED, JA_CONFLICTS, JA_CHECK, JA_BACKUP, JA_OP
 static int g_jp_file_line; /* the running job has named a file */
 static int g_jp_unsaved; /* the job panel says the job's end could not be saved */
 static int g_jp_state, g_jp_pct, g_jp_fpct = -1, g_jp_phase;
-static wchar_t g_jp_title[600], g_jp_line[SUMMARY_LEN + 400], g_jp_file[700], g_jp_right[200];
+static wchar_t g_jp_title[600], g_jp_line[SUMMARY_LEN + 400], g_jp_file[700];
 static int g_jp_act[2];
 static wchar_t g_jp_dest[600]; /* the folder the last restore went into */
 static int64_t g_jp_arg[2];
-static wchar_t g_jp_btn_text[2][120];
 static HWND g_jp_btn[2];
 static RECT g_jp_close;
 static HWND g_jp_x; /* the cross there */
@@ -4698,6 +4686,10 @@ static SRWLOCK g_report_lock = SRWLOCK_INIT;
  * particular. A line not here keeps its words, with a capital letter. */
 enum { CL_ROOTS_MISSING = 1, CL_CONFLICTS, CL_SAVED_SO_FAR, CL_COMPRESSED, CL_UNCOMPRESSED, CL_MORE_PATHS, CL_WAIT_PASSPHRASE,
        CL_LONG_PATHS, CL_LONG_PATHS_ON, CL_REVIVED };
+#ifdef __GNUC__ /* a line without plural has 0 there, as C says */
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wmissing-field-initializers"
+#endif
 static const struct { const char *pat; const wchar_t *say; int plural; } g_core_lines[] = {
     /* The engine says "catalog"; the window says "database" (UX review 9). */
     {"cannot save the database at %p: another program has the file open. Close that program, or wait until it is done, then try again",
@@ -5854,6 +5846,9 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"%s: out of memory", N_(L"The database failed (there is not enough memory) while BRODALF tried to: %ls")},
     {"%s: no database", N_(L"The database failed (no database is open) while BRODALF tried to: %ls")},
 };
+#ifdef __GNUC__
+#pragma GCC diagnostic pop
+#endif
 
 /* What went wrong on a drive (the %e of a line). */
 static const struct { const char *pat; const wchar_t *say; } g_core_errs[] = {
@@ -6200,6 +6195,10 @@ static void job_log(void *ctx, const char *message)
         snprintf(j->beside_as, sizeof(j->beside_as), "%s", name);
     }
     j->problems++;
+    /* A drive the job lost: the window looks for itself which are gone, and
+     * says so now, also where Windows sends no word (a share, a drive that
+     * hangs) or sends it late. */
+    if (strstr(message, "\" stopped answering or was unplugged")) PostMessageW(g_main, WM_APP_LOOK, 0, 0);
     /* "The drive is full" names the drive, as with several drives at once
      * (critique 0.22.0, 6). */
     char named[1200];
@@ -6459,20 +6458,16 @@ static void job_progress(void *ctx, const bd_progress *p)
         format_bytes(p->bytes_total, total, 64);
         if (!p->done && (p->bytes_total > p->bytes_done || p->files_total > p->files_done))
             format_left(bd_eta_left_ms(&g_eta, p->files_total - p->files_done, p->bytes_total - p->bytes_done), left, 64);
-        m->percent = bd_eta_percent(p->files_done, p->files_total, p->bytes_done, p->bytes_total);
         swprintf(m->text, 1024, T(L"%ls: %lld of %lld %ls, %ls of %ls%ls%ls%ls."), verb, (long long)p->files_done,
                  (long long)p->files_total, unit, done, total, *rate ? L", " : L"", rate, left);
     } else if (p->files_total > 0) {
-        m->percent = (int)(p->files_done * 100 / p->files_total);
         swprintf(m->text, 1024, T(L"%ls: %lld of about %lld %ls, %ls read%ls%ls."), verb, (long long)p->files_done,
                  (long long)p->files_total, unit, done, *rate ? T(L" at ") : L"", rate);
     } else {
-        m->percent = -1;
         swprintf(m->text, 1024, T(L"%ls: %lld %ls, %ls read%ls%ls."), verb, (long long)p->files_done, unit, done,
                  *rate ? T(L" at ") : L"", rate);
     }
-    if (p->done) m->percent = 100;
-    if (m->percent > 100) m->percent = 100;
+    m->percent = bd_progress_percent(p);
     m->file_percent = -1;
     if (c && *c) {
         if (p->file_bytes_total > 0) {
@@ -7116,6 +7111,8 @@ static bd_status run_backup_many(job *j)
             j->log_drive = 0;
             done = i + 1;
             if (one == BD_ERR_CANCELLED || one == BD_ERR_PASSPHRASE) { s = one; break; }
+            /* The last one is done too, until the window says how it all ended. */
+            if (one == BD_OK && done == j->n_many) InterlockedExchange(&g_job_many_now, done + 1);
             if (one != BD_OK) {
                 /* That drive only: the next ones are still backed up. */
                 if (bs[i].went == BD_DRIVE_THERE) bs[i].went = bd_media_look(g_cat, j->many[i]);
@@ -7129,7 +7126,6 @@ static bd_status run_backup_many(job *j)
             }
         }
         if (s == BD_OK) s = first_err;
-        InterlockedExchange(&g_job_many_now, 0);
     }
     j->many_done = done;
     g_job_dest[0] = 0;
@@ -8820,6 +8816,7 @@ static void start_next_job(void)
      * how the last job ended. */
     g_njob_ids = 0;
     for (int k = 0; k < 16; k++) InterlockedExchange(&g_job_went[k], 0);
+    InterlockedExchange(&g_job_many_now, 0);
     if (j->n_many)
         for (int k = 0; k < j->n_many && k < 16; k++) g_job_ids[g_njob_ids++] = j->many[k];
     else if (j->media_id)
@@ -9568,7 +9565,8 @@ typedef struct {
     /* What the file list shows (Explorer's columns, and where the copies are). */
     wchar_t *name;
     int64_t mtime_ns;                 /* when it was last changed (files: the newest version) */
-    int64_t files_backed_up;          /* folders: files in it with a copy of their newest version */
+    int64_t files_backed_up;          /* folders: files in it with a copy of their newest version; a file: 1 if it has one */
+    int64_t files_counted;            /* of those, with a copy that counts */
     int64_t subfolders;               /* folders: the folders directly in it */
     wchar_t *copies_on, *copies_plugged, *older_on; /* drives and extra places, ", " between: see bd_node_info */
     int away;  /* not on this PC: its backup root is not there now, or it was deleted from its folder */
@@ -9963,6 +9961,7 @@ static node_ref *ref_of_child(const node_ref *parent, const child *c)
     r->files_available = c->info.files_available;
     r->files_older_only = c->info.files_older_only;
     r->files_backed_up = c->info.files_backed_up;
+    r->files_counted = c->info.files_counted;
     r->subfolders = c->info.subfolders;
     r->copies_on = widen(c->on);
     r->copies_plugged = widen(c->plugged);
@@ -10173,6 +10172,7 @@ static void rebuild_tree(void)
             r->files_available = l.items[i].files_available;
             r->files_older_only = l.items[i].files_older_only;
             r->files_backed_up = l.items[i].files_backed_up;
+            r->files_counted = l.items[i].files_counted;
             r->path = widen(l.paths[i]);
             r->copies_on = widen(l.items[i].copies_on);
             r->copies_plugged = widen(l.items[i].copies_on_plugged);
@@ -12400,6 +12400,10 @@ static void show_detail(void)
         /* No file in it (yet: a first scan may still be listing it), so
          * nothing in it is "backed up" (critique 0.21.0, 21). */
         kv_row(g_detail, KV_FACT, T(L"State"), L"%ls", T(L"No files in it yet, so nothing to back up."));
+    else if (r->files_backed_up > 0 && !r->files_counted && r->state != BD_STATE_DELETED)
+        /* As the headline has it, which counts only copies that count. */
+        kv_row(g_detail, KV_FACT, T(L"State"), L"%ls",
+               T(L"Not safely backed up: the only copies are on drives whose copies do not count now. Local backups says why."));
     else
         kv_row(g_detail, KV_FACT, T(L"State"), L"%ls",
                r->left_out ? T(L"Left out by a skip rule: still in your folder, but no longer backed up. BRODALF still tracks its "
@@ -12431,9 +12435,19 @@ static void show_detail(void)
                    TN(r->files_older_only, L"%ls file changed since its backup: only an older version of it is on a plugged-in drive",
                       L"%ls files changed since their backup: only older versions of them are on a plugged-in drive"),
                    count_str(r->files_older_only, c1));
+        int64_t not_counted = r->files_backed_up - r->files_counted;
         kv_row(g_detail, KV_FACT, T(L"Backed up"),
-               TN(r->files_total, L"%ls of %ls file has a copy of its newest version", L"%ls of %ls files have a copy of their newest version"),
-               count_str(r->files_backed_up, c1), count_str(r->files_total, c2));
+               not_counted > 0 ? TN(r->files_total, L"%ls of %ls file has a copy of its newest version that counts",
+                                    L"%ls of %ls files have a copy of their newest version that counts")
+                               : TN(r->files_total, L"%ls of %ls file has a copy of its newest version",
+                                    L"%ls of %ls files have a copy of their newest version"),
+               count_str(r->files_counted, c1), count_str(r->files_total, c2));
+        if (not_counted > 0 && r->files_counted > 0) /* with none that count, the State above says it */
+            kv_row(g_detail, KV_FACT, T(L"Not counted"),
+                   TN(not_counted,
+                      L"%ls more file has one only on a drive whose copies do not count now. Local backups says why.",
+                      L"%ls more files have one only on a drive whose copies do not count now. Local backups says why."),
+                   count_str(not_counted, c1));
     }
     if (r->root && g_db_root_id && r->source_id == g_db_root_id)
         kv_row(g_detail, KV_FACT, T(L"Database"), L"%ls",
@@ -12578,7 +12592,7 @@ static void show_detail(void)
                 kv_row(g_detail, KV_FACT, label ? label : L"", L"%ls", where);
                 free(label);
             }
-        g_copy_rows = calloc((size_t)(cl.n ? cl.n : 1), sizeof(copy_row));
+        g_copy_rows = calloc((size_t)(cl.n > 0 ? cl.n : 1), sizeof(copy_row));
         for (int i = 0; i < cl.n && g_copy_rows; i++) {
             int row = i;
             const bd_copy_info *c = copy_of(&cl.items[i]);
@@ -24129,13 +24143,6 @@ static sets_snap read_sets(void)
     return s;
 }
 
-static int set_percent(const bd_set_progress *s)
-{
-    int pct = s->bytes_total > 0 ? (int)(s->bytes_done * 100 / s->bytes_total) : s->files_total > 0 ? (int)(s->files_done * 100 / s->files_total) : 100;
-    if (pct >= 100 && s->files_done < s->files_total) pct = 99;
-    return pct > 100 ? 100 : pct;
-}
-
 /* A second confirmation for something that cannot be undone (Forget):
  * the button that does it works only once the box is ticked. 1 if pressed. */
 static HRESULT CALLBACK confirm_checked_cb(HWND h, UINT msg, WPARAM wp, LPARAM lp, LONG_PTR ref)
@@ -35287,6 +35294,27 @@ static void say_read_failed(void)
 
 /* ---- What changes with no job --------------------------------------------- */
 
+/* What the header and Local backups say of the drives while a job runs. */
+static void busy_drives_show(void)
+{
+    hold_begin();
+    header_refresh();
+    header_layout();
+    if (g_header) InvalidateRect(g_header, NULL, FALSE);
+    if (g_page[0] && g_tab == TAB_LOCAL && !g_session_end) fill_local();
+    hold_end();
+}
+
+/* A backup to several drives, one after another, went on to the next. */
+static void job_turn_look(void)
+{
+    static LONG shown;
+    LONG now = g_job_many_now;
+    if (now == shown) return;
+    shown = now;
+    if (now > 1 && g_busy && g_cat) busy_drives_show();
+}
+
 /* Drives that are not there any more, by letter (mask) or by id. While a job
  * runs it has the catalog, and the look at the drives waits for it, for
  * hours perhaps: what the window shows of them is corrected at once. */
@@ -35304,13 +35332,7 @@ static void drives_left(DWORD mask, const int64_t *ids, int n)
         d->left_now = 1;
         any = 1;
     }
-    if (!any || !g_busy) return; /* with no job running the drives job follows at once */
-    hold_begin();
-    header_refresh();
-    header_layout();
-    if (g_header) InvalidateRect(g_header, NULL, FALSE);
-    if (g_page[0] && g_tab == TAB_LOCAL && !g_session_end) fill_local();
-    hold_end();
+    if (any && g_busy) busy_drives_show(); /* with no job running the drives job follows at once */
 }
 
 /* "today" is "yesterday" now, or the last scan has got old, with nothing
@@ -35361,10 +35383,11 @@ static DWORD WINAPI look_thread(LPVOID arg)
     return 0;
 }
 
-static void look_soon(void)
+/* now: also right after the last look (a job lost a drive). */
+static void look_soon(int now)
 {
     static ULONGLONG next;
-    if (!g_cat || !g_figs || g_session_end || GetTickCount64() < next) return;
+    if (!g_cat || !g_figs || g_session_end || (!now && GetTickCount64() < next)) return;
     if (InterlockedCompareExchange(&g_looking, 1, 0) != 0) return;
     next = GetTickCount64() + 2000;
     look_run *l = calloc(1, sizeof(*l));
@@ -35417,7 +35440,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             if (f && IsChild(hwnd, f)) g_focus = f;
         } else {
             look_at_unlocked(); /* a drive unlocked in Explorer meanwhile */
-            look_soon();        /* ... formatted or emptied */
+            look_soon(0);       /* ... formatted or emptied */
             clock_look(0);
         }
         break; /* activating it sets the focus on the window: WM_SETFOCUS passes it on */
@@ -35742,7 +35765,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             run_search();
         } else if (wp == ID_CLOCK_TIMER) {
             /* In front all the while, it is not activated. */
-            if (!g_busy && !g_ui_depth && GetForegroundWindow() == hwnd) look_soon();
+            if (!g_busy && !g_ui_depth && GetForegroundWindow() == hwnd) look_soon(0);
             clock_look(0);
         }
         return 0;
@@ -35931,11 +35954,16 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_APP_PROGRESS: {
         prog_msg *m = (prog_msg *)lp;
         jp_progress(m);
+        job_turn_look();
         free(m);
         return 0;
     }
     case WM_APP_LOOK: {
         look_run *l = (look_run *)lp;
+        if (!l) {
+            look_soon(1);
+            return 0;
+        }
         if (g_cat && !g_session_end) {
             drives_left(0, l->ids, l->n);
             job *dj = new_job(JOB_DRIVES);

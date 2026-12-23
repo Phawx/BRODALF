@@ -8482,6 +8482,7 @@ bd_status bd_restore_version_ex(bd_catalog *cat, int64_t version_id, const char 
     sqlite3_bind_int64(q, 1, version_id);
     if (sqlite3_step(q) != SQLITE_ROW) { s = bd_fail(cat, BD_ERR_NOT_FOUND, "no such version"); goto done; }
     restore_file_item rf;
+    memset(&rf, 0, sizeof(rf)); /* nothing is known of a file that is there already */
     rf.version_id = version_id;
     rf.hash = (const char *)sqlite3_column_text(q, 0);
     rf.size = sqlite3_column_int64(q, 1);

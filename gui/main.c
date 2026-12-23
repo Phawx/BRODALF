@@ -38103,6 +38103,7 @@ static int recover_copy(const char *path, int exact)
         save_before_close(SAVE_CLOSING_DB, 0); /* the recovered one opens in its place */
         close_database();
         g_cat = nc;
+        bd_behind_begin(g_cat); /* what is on this PC may be older than it */
         /* Copies that did not open are left out of later notes that a drive
          * holds a newer copy (U31); those of this database are known as its
          * own (critique 0.26.0, 34). The newest that did not open and was

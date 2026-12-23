@@ -148,7 +148,7 @@ def now(offset=0):
 # A new PC: the files come back from the drive at hand, the database from the
 # one that was backed up last. What the first did not have is not brought up
 # to date yet: nobody changed or deleted it.
-def new_pc(tag):
+def new_pc(tag, same=False):
     b, r, db, ds = setup(tag, ("Red", "Blue"), n=20)
     os.makedirs(os.path.join(r, "sub"))
     write(os.path.join(r, "gone.txt"), "deleted after the first backup")
@@ -168,15 +168,18 @@ def new_pc(tag):
     unplug(ds["Blue"])
     old = os.path.join(b, "old.brodalf")
     expect(None, tag + ": recover from Red", "recover", ds["Red"], old)
-    home = os.path.join(b, "home")
-    disk(home, tag + "H")
+    home = r if same else os.path.join(b, "home")
+    if not same:
+        disk(home, tag + "H")
     expect(0, tag + ": restore from Red", "restore", old, home)
     os.remove(home + "/gone.txt")
     # Now Blue, with the newer database.
     plug(ds["Blue"])
     db2 = os.path.join(b, "new.brodalf")
-    expect(None, tag + ": recover from Blue", "recover", ds["Blue"], db2)
-    expect(0, tag + ": root-move", "root-move", db2, "R", home)
+    expect(None, tag + ": recover from Blue", "recover", ds["Blue"], db2,
+           out="5 files are not brought up to date yet" if same else None)
+    if not same:
+        expect(0, tag + ": root-move", "root-move", db2, "R", home)
     return b, home, db2, ds, full
 
 
@@ -210,6 +213,13 @@ if want("b1-1"):
     os.remove(os.path.join(home, "f003.txt"))
     write(os.path.join(home, "f000.txt"), "contents of f000.txt")  # v1 again, on purpose
     expect(0, "b1-1: real change", "scan", db, out=["1 changed", "1 deleted"], no_out="not brought up to date")
+
+if want("b1-1-same"):
+    # The folder is where it was: the recovery's own scan finds them.
+    b, home, db, ds, full = new_pc("b11m", same=True)
+    expect(0, "b1-1: catch-up in place", "catch-up", db, out="5 files are up to date now")
+    if tree(home) != full:
+        bad("b1-1: in place: %r" % sorted(set(tree(home).items()) ^ set(full.items())))
 
 if want("b1-1-keep"):
     b, home, db, ds, full = new_pc("b11k")

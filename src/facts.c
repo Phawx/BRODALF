@@ -201,6 +201,10 @@ int bd_dirty_left(const bd_catalog *cat)
 {
     const struct bd_dirty *d = cat->dirty;
     if (!d || (!d->n && !d->counted)) return 0;
+    /* The database's disk went away or a page of it is damaged: SQLite took
+     * the transaction back under the job, whose next change comes here, is
+     * refused, and ends it with what is wrong with the database. */
+    if (bd_db_broken(cat)) return 1;
     /* A writer that did not end in bd_commit: a mistake in BRODALF. */
     fprintf(stderr, "BRODALF: %lld file(s) changed, but not through bd_commit (file %lld): not saved\n", (long long)(d->n ? d->n : 1),
             (long long)(d->n ? d->v[0].id : 0));
@@ -1374,10 +1378,10 @@ void bd_audit_end(bd_catalog *cat)
     char differs[512];
     if (!bd_audit_on() || !cat->db || !cat->dirty) return;
     if (!sqlite3_get_autocommit(cat->db)) return; /* closed in the middle of something: it is taken back */
-    /* One that cannot be read (damaged, as some tests make it) says nothing
-     * about the counting. */
+    /* One that cannot be read (damaged, as some tests make it, or its disk
+     * away) says nothing about the counting. */
     int64_t reads = cat->reads_failed;
-    if (!bd_audit(cat, differs, sizeof(differs)) || cat->reads_failed != reads) return;
+    if (!bd_audit(cat, differs, sizeof(differs)) || cat->reads_failed != reads || bd_db_broken(cat)) return;
     fprintf(stderr, "BRODALF_AUDIT: %s: %s\n", cat->path ? cat->path : "?", differs);
     abort();
 }

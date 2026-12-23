@@ -176,8 +176,8 @@ if tests("cut"):
     run("backup", db2, "Red", LD_PRELOAD=KILL, KILL_AT_RENAME="/f05.txt")
     shutil.copyfile(db2 + "-wal", db + "-wal")
     was = held(db + "-wal"), open(db, "rb").read()
-    expect(1, "cut: another database's log", "status", db, has="do not belong together")
-    expect(1, "cut: another database's log, a change", "option", db, "check_days", "9", has="do not belong together")
+    expect(1, "cut: another database's log", "status", db, has="is another database's")
+    expect(1, "cut: another database's log, a change", "option", db, "check_days", "9", has="is another database's")
     if open(db, "rb").read() != was[1]:
         bad("cut: a database refused was changed")
     shutil.move(side, db + "-wal")

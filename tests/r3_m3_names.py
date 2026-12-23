@@ -58,7 +58,7 @@ for enc in (0, 1):
     rc, o = run('status', db)  # only looks: moves nothing
     check(rc == 0 and open(db + '-wal', 'rb').read() == log, 'looking at a recovered database under the old name: %d' % rc, o)
     rc, o = run('scan', db)
-    check(rc == 0 and a_side in o if (a_side := os.path.basename(db) + '-wal-unused-1') else 0, 'a recovered database under the old name: %d' % rc, o)
+    check(rc == 0 and os.path.basename(db) + '-wal-unused-1' in o, 'a recovered database under the old name: %d' % rc, o)
     check(os.path.exists(db + '-wal-unused-1') and open(db + '-wal-unused-1', 'rb').read() == log, 'the log was not kept')
     check('300' in o, 'the scan found something else', o)
     rc, o = run('scan', db)

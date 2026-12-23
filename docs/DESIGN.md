@@ -2149,7 +2149,8 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
 - The headline (`header_refresh`) is one sentence, a line under it and one
   button. The button does what the sentence says, nothing the sentence warns
   of is a click away, and a step only hands can do (plug in, unplug by hand)
-  has no button of another kind. The first state that holds is shown:
+  has no button of another kind. A long sentence takes two lines, so that what
+  to do is never cut off. The first state that holds is shown:
 
   | The sentence | The button |
   | --- | --- |
@@ -2198,7 +2199,7 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
   here.
 - The Files list is virtual (`LVS_OWNERDATA`): it holds a reference per row
   and makes text, colour and tooltip as a row is shown, so a folder of 50,000
-  files opens and sorts at once.
+  files opens in under half a second.
 - Dialogs: every dialog procedure calls `theme_dialog` first, which
   translates it, themes it and, as it is first shown, makes it fit
   (`dialog_fit`): cut-off text gets its room, then, if the dialog is larger

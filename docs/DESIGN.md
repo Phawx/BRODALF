@@ -281,8 +281,8 @@ destination is ever overwritten: a file there with the right size and hash
 counts as already there, and any other file is left alone and recorded in
 `temp.restore_conflicts`, which `bd_list_restore_conflicts` lists until the
 next restore. Restored files are written and checked under temp names and
-flushed in groups like a backup's copies (`bd_settle_files`, the same 256
-files or 64 MB), so no restored file takes its name before its data is on
+flushed in groups like a backup's copies (`bd_settle_new`, 4,096
+files, 64 MB or 5 seconds), so no restored file takes its name before its data is on
 the disk; Stop between files flushes and names what was written, and a full
 or read-only disk found at the flush stops the restore. `bd_restore_version`
 restores one version of one file; it looks for a copy of it before it names
@@ -441,8 +441,9 @@ steps of a job is not lost when the next step clears the flag.
   assembler) and picks the best the CPU has at run time; other targets use the
   portable code. `tests/test_blake3.c` checks the official test vectors and
   every path against the portable one.
-- Ready to be used, by nothing yet: `src/hashfast.c` hashes blocks of 1 MiB
-  and more on the threads of a pool that many callers may share. BLAKE3 is a
+- `src/hashfast.c` hashes blocks of 1 MiB
+  and more on the threads of a pool that many callers may share (used for
+  files of 64 MB and more, not in low-priority mode). BLAKE3 is a
   tree and calls a hook where its two halves could be done side by side
   (`src/hashjoin.c`, where BLAKE3 would have Intel's TBB); the result is the
   same hash. Below 1 MiB waking a thread costs what it gains.
@@ -457,10 +458,33 @@ steps of a job is not lost when the next step clears the flag.
   ahead is what is told next, and stop at 32 MiB read ahead. Asking each file
   of a big folder for its own size and times is shared out among them. An SSD
   gets 4 to 8 threads, a hard disk 2, a network folder 8.
-- A copy longer than four 1 MiB blocks hands its blocks to a writer thread
-  through a ring of three buffers (`bd_hash_copy`), so reading and hashing
-  one block overlaps writing or sealing the previous one. Smaller files use
-  the plain loop and start no thread.
+- Small files (up to 1 MiB) are backed up and restored in three steps at
+  once. Threads (`bd_crew`, `src/crew.c`) read and hash the next files, eight
+  to a hand-over, as far ahead as 24 MB; the job's own thread decides file by file,
+  in order, what becomes of each (already there, a name taken, no room), the
+  only one that touches the catalog; other threads, two for each drive (four
+  when it is encrypted), write the copies under their temp names, up to
+  64 files or 24 MB behind. A file that turns out not to be plain (it
+  changed while it was read, a file is at the name, a write fails) goes down
+  the one-at-a-time path, which says what is wrong.
+  `BRODALF_TEST_ONE_BY_ONE` turns the threads off, and `tests/r2_rS_copy.c` has the
+  same backup, check and restore run both ways and compares the database, the
+  drive, the counts and the messages.
+- A copy is written in a few calls: made new, written, given its time and
+  attributes and measured through one handle (`bd_write_new`), which on Windows stays open for
+  the flush and the rename. What a folder on the drive holds is listed once
+  (`store_local.c`), so a name nothing is at is not asked for again; that
+  list is only a hint, and the rename that never replaces decides.
+- When everything surely fits, files up to 1 MiB are copied folder by folder,
+  as they lie on the disk, and only bigger ones by size.
+- A big file is read by one thread, hashed on the caller's and written by
+  one thread for each copy (`stream_rest`), through four buffers of 4 MB. On
+  Linux each block's writing begins at once and what is written leaves the
+  cache, so the flush at the end has little left to do; an error there counts
+  as a failed write.
+- Memory: a backup holds at most 24 MB read ahead and 24 MB waiting to be
+  written, a restore 12 and 24, a check 1 MB for each file it is reading (16 at
+  most), a big file 16 MB.
 - A scan hashes new and changed files on a few worker threads (one fewer
   than the processors, at most four, at least one), started with the first
   file that needs hashing. Results come back in walk order through a
@@ -506,14 +530,18 @@ steps of a job is not lost when the next step clears the flag.
   small files on Windows took 7 to 9 s with it and 2.3 s without.
 - A read-back with nothing due is no check: it is not recorded as one, and
   copies known to be damaged or missing still count as problems (exit 2).
-- A check reads copies back a few at once (`check_read`, on a pool of up
-  to four threads, `bd_pool`), up to 64 files or 16 MB at a time, then
-  takes what was found in the catalog's order, one by one, as if each had
-  just been read; only the calling thread touches the catalog. A file over
-  1 MB is read on its own. The first rounds are of 1, 2, 4 ... files, so a
-  drive unplugged in the first few files is noticed after a few, as when
-  copies were read one at a time. For 20,000 small files on the Windows
-  runner a check took 2.19 to 3.92 s before and 0.74 to 1.43 s after.
+- A check reads copies back several at once (`check_read`) and takes what was
+  found in the catalog's order, one by one, as if each had just been read;
+  only the calling thread touches the catalog. How many at once depends on the
+  drive: a hard disk begins with 1 and gets 4 at most, FAT and exFAT (USB
+  sticks) 2 and 8, any other 4 and 16; the number doubles while that reads at
+  least 15% faster, and goes back when it does not. At most eight files for
+  each are under way or wait their turn, and never more than one more than
+  were done, so a drive unplugged in the first few files is noticed
+  after a few; whether the drive is still there is asked once for all under way.
+  A file over 1 MiB is read on its own but on an SSD. On Windows a small copy
+  is read in one unbuffered read, so it comes from the drive and not from
+  the PC's memory.
 - The working copy of the catalog is never flushed (`synchronous=OFF`):
   with `NORMAL`, each time SQLite copied its log into the database it
   waited for two full flushes of the system's disk, for a file that is
@@ -539,11 +567,12 @@ steps of a job is not lost when the next step clears the flag.
   JSON, on 24 made databases; `tests/bench_cmds.py` times every command on
   one of many files.
 - Tried and left out, as they gained nothing on the Windows runner:
-  copying a backup's small files several at once on a pool of threads
-  (20,000 files backed up in about 25 s either way), and settling each
-  group on a thread of its own while the next one is copied. A backup of
-  small files there waits on the runner's disk, writing each file out;
-  doing more at once does not make that disk faster.
+  settling each group on a thread of its own while the next one is copied;
+  writing copies unbuffered or written through (85 to 100 files/s against
+  about 1,000 with one flush for the group); more than two threads that
+  write to one drive.
+- `tests/bench_copy.c` times a backup, a check and a restore of files of any
+  size, a plain copy loop beside them, and the ways to settle a group.
 - Measured by `tests/bench_many.c` on CI (20,000 small files; on Windows
   with Defender on, as a runner has it), before the speed work
   (672e568) and after (fab6ea5): see the README's
@@ -834,8 +863,9 @@ temp file is copied, or restored, in a group of its own, the group before
 it flushed first, so its name is never the temp name of a copy still
 waiting.
 
-Copies are flushed in groups (up to the 256 files of a batch or about
-64 MB) by `bd_settle_files`: every temp file of the group is written and
+Copies are flushed in groups (up to 4,096 files, about 64 MB or 5 seconds
+of copying, whichever comes first) by `bd_settle_new` (`bd_settle_files` where only
+the names are known), several drives at the same time: every temp file of the group is written and
 checked; then the data of the whole group goes to the disk; then each copy
 is renamed into place, never over a file there; then the new names go to
 the disk; only then is each recorded. No copy takes its name before its
@@ -845,9 +875,10 @@ few waits on the disk as the system allows:
 - Windows: what a volume is, is told from a handle to the file, never
   from the path's text (a drive letter or a folder may lead to a share
   through a link): the device Windows names for it
-  (`GetFinalPathNameByHandle`) and the file system it reports. Each file
-  is opened, by up to 8 threads as the disk takes several at once, and
-  then, per volume:
+  (`GetFinalPathNameByHandle`) and the file system it reports. A copy's
+  handle is kept open from its writing on (any other file is opened again);
+  up to 8 threads flush, as the disk takes several at once, and one renames.
+  Per volume:
   - NTFS on a disk of this PC (the device is `\Device\HarddiskVolume<n>`,
     and the volume says it can keep an update sequence journal, as
     Windows' own NTFS does): each file is written out without the disk's cache flush
@@ -957,7 +988,8 @@ few waits on the disk as the system allows:
   the job tests the worst case (the flush does nothing) and fails. What
   no probe can see is whether a USB drive then writes out its own cache.
 - Linux on ext4, XFS or btrfs with Linux 5.8 or later: one `syncfs` for
-  the data and one for the names. There `syncfs` has the disk write out
+  the data and one for the names, through a handle opened before the first
+  copy of the group is written, so it reports any write since that failed. There `syncfs` has the disk write out
   its cache and reports a write that failed; before 5.8 it reported
   nothing, and FAT, exFAT and NTFS through FUSE leave the disk's cache or
   the FUSE program as they are. Elsewhere: an fsync of each file, then of
@@ -974,8 +1006,8 @@ few waits on the disk as the system allows:
 A file whose data could not be written out, or whose rename failed, is
 not recorded and its temp file goes; one renamed whose name the disk did
 not confirm stays, is not recorded, and the next backup finds it there and
-adopts it if its hash matches. A batch's catalog rows are committed in one
-transaction after its last group.
+adopts it if its hash matches. A group's catalog rows are committed in one
+transaction once every drive's copies of it are settled.
 
 A backup never writes into the last "reserve_mb" of a drive (default
 512 MB), which keeps room for the database's own copies; a file that

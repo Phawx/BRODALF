@@ -1511,7 +1511,8 @@ Where the time went, and what changed (see the
 
 - **Every file waited on the disk alone.** A backup flushed each copy and
   then renamed it written through, two waits on the disk per file, and a
-  restore did the same. Now each group of up to 256 files (or 64 MB) is
+  restore did the same. Now each group of up to 4,096 files (or 64 MB, or
+  5 seconds) is
   written, then its data goes to the disk with one full flush (on Windows
   each file written out without the drive's cache flush, by up to eight
   threads), then the files take their names and one more flush makes the
@@ -1616,8 +1617,10 @@ what is timed), 20,000 small files, three runs each, before and after:
 | `tests/test_needs_check.c`, `tests/needs_check_hook.c` | A drive that needs a check: nothing left there removed or written over (a test hook, no Windows needed) |
 | `tests/cli_*.cmake`, `tests/cli_fixture.c` | The command line: exit codes and the flows (the fixture makes what the command line cannot) |
 | `tests/r1_e4_busy.c`, `tests/r1_e4_cli.py` | BRODALF's own files while other programs hold them, the database's lock and disk, which passphrase opens a drive, files named by full path |
+| `tests/r2_rS_copy.c` | Files copied one at a time and many at once give the same database, drive, counts and messages |
 | `tests/crashfs/` | Power cuts in a model of the disk: a recorder put in front of `brodalf-cli` and the script that cuts and checks (`power_cut`) |
 | `tests/bench_many.c` | Many files: timings and counts (`bench_many 1000000` by hand); see [Speed](#speed) |
+| `tests/bench_copy.c` | Copying alone: backup, check and restore of files of any size against a plain copy loop, and ways to flush a group |
 | `tests/bench_cmds.py` | How long every command of `brodalf-cli` takes on a database of many files (Linux and Windows) |
 | `tests/golden/` | What every listing command says on 24 made databases; `golden.py --update` keeps a change that is meant |
 | `tests/prof_win.c` | A sampling profiler for `bench_many` on Windows (`BRODALF_PROFILE=1`) |

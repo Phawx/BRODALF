@@ -713,6 +713,12 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r1_e7_speed
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r1_e7_speed.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r1-e7-speed)
+            # Ctrl+C between a question and the read of its answer.
+            add_library(r1_f2_ctrl_c SHARED tests/r1_f2_ctrl_c.c)
+            target_link_libraries(r1_f2_ctrl_c PRIVATE ${CMAKE_DL_LIBS})
+            add_test(NAME r1_f2_ctrl_c
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r1_f2_ctrl_c.py
+                             $<TARGET_FILE:brodalf-cli> $<TARGET_FILE:r1_f2_ctrl_c> ${CMAKE_CURRENT_BINARY_DIR}/r1-f2-ctrl-c)
             # What every listing command says on some 25 made databases, as
             # text and as JSON, against tests/golden/expected. A difference
             # that is meant: run it with --update and commit the diff.

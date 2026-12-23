@@ -568,6 +568,7 @@ static void test_odd_name_kept(void)
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     CHECK(ss.files_new == 2 && ss.errors == 0);
     CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE CAST(name AS BLOB)=x'6F6464EDA0806E616D652E747874'") == 1);
+    bd_mkdirs(at("bad/drive"));
     int64_t drive;
     REQUIRE_OK(bd_media_init(cat, at("bad/drive"), "Odd", 0, &drive), cat);
     bd_backup_stats bs;

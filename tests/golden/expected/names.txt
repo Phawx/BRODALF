@@ -2243,7 +2243,7 @@ $ leftovers Ada's big drive --json
 
 $ versions Docs café.txt
 [exit 0]
-v1   current            3 bytes  d33fb48ab5adff26...  on Ada's big drive (ok, connected, not read back yet) Docs/café.txt
+v1   current            3 bytes  d33fb48ab5adff26...  modified 2021-03-01 12:00:00, found <today>  on Ada's big drive (ok, connected, not read back yet) Docs/café.txt
 ! "Ada's big drive" is plugged in at <W>/Red
 
 $ versions Docs café.txt --json
@@ -2255,6 +2255,7 @@ $ versions Docs café.txt --json
   "restore_gives": true,
   "bytes": 3,
   "checksum": "d33fb48ab5adff269ae172b29a6913ff04f6f266207a7a8e976f2ecd571d4492",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Ada's big drive",
   "path_on_drive": "Docs/café.txt",
@@ -2273,8 +2274,8 @@ $ versions Docs café.txt --json
 
 $ versions Docs two\nlines.txt
 [exit 0]
-v2   current            2 bytes  96fc55a13b03c482...  no copy
-v1                      1 bytes  b9f63c83975dadee...  on Ada's big drive (ok, connected, not read back yet) Docs/two\nlines.txt
+v2   current            2 bytes  96fc55a13b03c482...  modified 2021-03-02 12:00:00, found <today>  no copy
+v1                      1 bytes  b9f63c83975dadee...  modified 2021-03-01 12:00:00, found <today>  on Ada's big drive (ok, connected, not read back yet) Docs/two\nlines.txt
 what restore gives now: v1 (v2, the current one, has no good copy to restore from)
 ! "Ada's big drive" is plugged in at <W>/Red
 
@@ -2287,6 +2288,7 @@ $ versions Docs two\nlines.txt --json
   "restore_gives": false,
   "bytes": 2,
   "checksum": "96fc55a13b03c482cf8d31e0bc717b1be042c530ea0d474e720dc26637aee5af",
+  "modified_ms": 1614686400000,
   "first_seen_ms": <now>
  },
  {
@@ -2295,6 +2297,7 @@ $ versions Docs two\nlines.txt --json
   "restore_gives": true,
   "bytes": 1,
   "checksum": "b9f63c83975dadee9b4dc3faeeb669ddef34bbe12e3a0626183166982681d81c",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Ada's big drive",
   "path_on_drive": "Docs/two\nlines.txt",

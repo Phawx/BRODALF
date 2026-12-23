@@ -53,6 +53,7 @@ struct bd_store {
     /* A copy met a full disk here (critique 0.23.0, U79): the backup sends
      * it no more files. */
     int disk_full;
+    int case_known; /* 1 the drive ignores letter case in names, 2 not, 0 not asked yet (backup.c) */
     void *impl;
 };
 

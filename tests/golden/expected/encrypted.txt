@@ -2014,10 +2014,10 @@ $ search nothing like it --json
 
 $ versions Docs letter.txt
 [exit 0]
-v2   current          352 bytes  ff921f3b33ae0b14...  on Plain (ok, connected, not read back yet) .versions/Docs/letter.v2.txt
-v1                    180 bytes  d42ed4913e4a6aab...  on Blue (ok, connected, not read back yet, encrypted) Docs/letter.txt.bdenc
-v1                    180 bytes  d42ed4913e4a6aab...  on Plain (ok, connected, not read back yet) Docs/letter.txt
-v1                    180 bytes  d42ed4913e4a6aab...  on Red (ok, connected, not read back yet, encrypted) <hidden name>/<hidden name>.bdenc
+v2   current          352 bytes  ff921f3b33ae0b14...  modified 2021-03-02 12:00:00, found <today>  on Plain (ok, connected, not read back yet) .versions/Docs/letter.v2.txt
+v1                    180 bytes  d42ed4913e4a6aab...  modified 2021-03-01 12:00:00, found <today>  on Blue (ok, connected, not read back yet, encrypted) Docs/letter.txt.bdenc
+v1                    180 bytes  d42ed4913e4a6aab...  modified 2021-03-01 12:00:00, found <today>  on Plain (ok, connected, not read back yet) Docs/letter.txt
+v1                    180 bytes  d42ed4913e4a6aab...  modified 2021-03-01 12:00:00, found <today>  on Red (ok, connected, not read back yet, encrypted) <hidden name>/<hidden name>.bdenc
 ! "Blue" is plugged in at <W>/Blue, "Plain" at <W>/Plain, "Red" at <W>/Red
 
 $ versions Docs letter.txt --json
@@ -2029,6 +2029,7 @@ $ versions Docs letter.txt --json
   "restore_gives": true,
   "bytes": 352,
   "checksum": "ff921f3b33ae0b14ccf9e0b6f5b94aa1703922fde5e5572a05ff0c11d3378064",
+  "modified_ms": 1614686400000,
   "first_seen_ms": <now>,
   "drive": "Plain",
   "path_on_drive": ".versions/Docs/letter.v2.txt",
@@ -2048,6 +2049,7 @@ $ versions Docs letter.txt --json
   "restore_gives": false,
   "bytes": 180,
   "checksum": "d42ed4913e4a6aab5a2005036969d0be78b07feacebc400a6df0a9b412758c1b",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Blue",
   "path_on_drive": "Docs/letter.txt.bdenc",
@@ -2067,6 +2069,7 @@ $ versions Docs letter.txt --json
   "restore_gives": false,
   "bytes": 180,
   "checksum": "d42ed4913e4a6aab5a2005036969d0be78b07feacebc400a6df0a9b412758c1b",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Plain",
   "path_on_drive": "Docs/letter.txt",
@@ -2086,6 +2089,7 @@ $ versions Docs letter.txt --json
   "restore_gives": false,
   "bytes": 180,
   "checksum": "d42ed4913e4a6aab5a2005036969d0be78b07feacebc400a6df0a9b412758c1b",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Red",
   "path_on_drive": "<hidden name>/<hidden name>.bdenc",
@@ -2672,10 +2676,10 @@ $ leftovers Red --json
 
 $ versions Docs work/notes.md
 [exit 0]
-v2   current          465 bytes  3ae42df4655a5919...  no copy
-v1                    150 bytes  94d64e0486ab91a8...  on Blue (ok, connected, not read back yet, encrypted) Docs/work/notes.md.bdenc
-v1                    150 bytes  94d64e0486ab91a8...  on Plain (ok, connected, not read back yet, encrypted) Docs/work/notes.md.bdenc
-v1                    150 bytes  94d64e0486ab91a8...  on Red (ok, connected, not read back yet, encrypted) <hidden name>/<hidden name>/<hidden name>.bdenc
+v2   current          465 bytes  3ae42df4655a5919...  modified 2021-03-02 12:00:00, found <today>  no copy
+v1                    150 bytes  94d64e0486ab91a8...  modified 2021-03-01 12:00:00, found <today>  on Blue (ok, connected, not read back yet, encrypted) Docs/work/notes.md.bdenc
+v1                    150 bytes  94d64e0486ab91a8...  modified 2021-03-01 12:00:00, found <today>  on Plain (ok, connected, not read back yet, encrypted) Docs/work/notes.md.bdenc
+v1                    150 bytes  94d64e0486ab91a8...  modified 2021-03-01 12:00:00, found <today>  on Red (ok, connected, not read back yet, encrypted) <hidden name>/<hidden name>/<hidden name>.bdenc
 what restore gives now: v1 (v2, the current one, has no good copy to restore from)
 ! "Blue" is plugged in at <W>/Blue, "Plain" at <W>/Plain, "Red" at <W>/Red
 
@@ -2688,6 +2692,7 @@ $ versions Docs work/notes.md --json
   "restore_gives": false,
   "bytes": 465,
   "checksum": "3ae42df4655a5919f8e99493c9d25036a817fd6d6541c33702c138a2bdbaed0f",
+  "modified_ms": 1614686400000,
   "first_seen_ms": <now>
  },
  {
@@ -2696,6 +2701,7 @@ $ versions Docs work/notes.md --json
   "restore_gives": true,
   "bytes": 150,
   "checksum": "94d64e0486ab91a80170f0f10c541c3609eb5e9bca17052f6c274a3778139fef",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Blue",
   "path_on_drive": "Docs/work/notes.md.bdenc",
@@ -2715,6 +2721,7 @@ $ versions Docs work/notes.md --json
   "restore_gives": true,
   "bytes": 150,
   "checksum": "94d64e0486ab91a80170f0f10c541c3609eb5e9bca17052f6c274a3778139fef",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Plain",
   "path_on_drive": "Docs/work/notes.md.bdenc",
@@ -2734,6 +2741,7 @@ $ versions Docs work/notes.md --json
   "restore_gives": true,
   "bytes": 150,
   "checksum": "94d64e0486ab91a80170f0f10c541c3609eb5e9bca17052f6c274a3778139fef",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Red",
   "path_on_drive": "<hidden name>/<hidden name>/<hidden name>.bdenc",

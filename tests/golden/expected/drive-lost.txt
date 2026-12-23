@@ -2273,9 +2273,9 @@ $ search nothing like it --json
 
 $ versions Docs letter.txt
 [exit 0]
-v3   current          352 bytes  05f9ef5a3afbd2fb...  on Green (ok, connected, not read back yet) Docs/letter.txt
-v2                    352 bytes  ff921f3b33ae0b14...  on Blue (ok, offline, not read back yet, drive marked broken) Docs/letter.txt
-v1                    180 bytes  d42ed4913e4a6aab...  on Red (ok, offline, not read back yet, drive marked lost) Docs/letter.txt
+v3   current          352 bytes  05f9ef5a3afbd2fb...  modified 2021-03-03 12:00:00, found <today>  on Green (ok, connected, not read back yet) Docs/letter.txt
+v2                    352 bytes  ff921f3b33ae0b14...  modified 2021-03-02 12:00:00, found <today>  on Blue (ok, offline, not read back yet, drive marked broken) Docs/letter.txt
+v1                    180 bytes  d42ed4913e4a6aab...  modified 2021-03-01 12:00:00, found <today>  on Red (ok, offline, not read back yet, drive marked lost) Docs/letter.txt
 ! "Green" is plugged in at <W>/Green
 
 $ versions Docs letter.txt --json
@@ -2287,6 +2287,7 @@ $ versions Docs letter.txt --json
   "restore_gives": true,
   "bytes": 352,
   "checksum": "05f9ef5a3afbd2fb67f5c6cd6f9eed500f2ff83dd3fb2f726a273d900523e4d8",
+  "modified_ms": 1614772800000,
   "first_seen_ms": <now>,
   "drive": "Green",
   "path_on_drive": "Docs/letter.txt",
@@ -2306,6 +2307,7 @@ $ versions Docs letter.txt --json
   "restore_gives": false,
   "bytes": 352,
   "checksum": "ff921f3b33ae0b14ccf9e0b6f5b94aa1703922fde5e5572a05ff0c11d3378064",
+  "modified_ms": 1614686400000,
   "first_seen_ms": <now>,
   "drive": "Blue",
   "path_on_drive": "Docs/letter.txt",
@@ -2325,6 +2327,7 @@ $ versions Docs letter.txt --json
   "restore_gives": false,
   "bytes": 180,
   "checksum": "d42ed4913e4a6aab5a2005036969d0be78b07feacebc400a6df0a9b412758c1b",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Red",
   "path_on_drive": "Docs/letter.txt",

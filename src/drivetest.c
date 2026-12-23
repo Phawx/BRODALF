@@ -108,6 +108,23 @@ static int remove_cb(void *ctx, const char *rel, const bd_stat_t *st)
     return 0;
 }
 
+/* The test files past the first keep: those a test cut short did not
+ * finish, or all with keep 0. */
+typedef struct { const char *dir; int64_t keep, removed, bytes; } tidy_walk;
+
+static int tidy_cb(void *ctx, const char *rel, const bd_stat_t *st)
+{
+    tidy_walk *w = ctx;
+    if (!st->is_file || strchr(rel, '/') || !is_test_name(rel) || strtoll(rel + 5, NULL, 10) <= w->keep) return 0;
+    char *path = bd_path_join(w->dir, rel);
+    if (path && bd_remove(path) == 0) {
+        w->removed++;
+        w->bytes += st->size;
+    }
+    free(path);
+    return 0;
+}
+
 typedef struct { int64_t n, bytes; } count_walk;
 
 static int count_cb(void *ctx, const char *rel, const bd_stat_t *st)
@@ -566,7 +583,15 @@ bd_status bd_drive_test_write(bd_catalog *cat, int64_t media_id, bd_drive_test_s
         /* What it wrote stays recorded, to be read back or removed. */
         bd_status saved = bd_catalog_save(cat);
         if (saved != BD_OK) bd_logf(log, log_ctx, "%s: %s", bd_save_failed_words(saved), bd_catalog_error(cat));
-        s = bd_fail(cat, BD_ERR_DRIVE_GONE, "the drive stopped answering or was unplugged while the test data was written");
+        if (stats->bytes_written)
+            s = bd_fail(cat, BD_ERR_DRIVE_GONE,
+                        "the drive stopped answering or was unplugged while the test data was written, so the test is not done. Plug it"
+                        " in again, and read back the %s written before, or start the test again",
+                        size_text(stats->bytes_written, sz, sizeof(sz)));
+        else
+            s = bd_fail(cat, BD_ERR_DRIVE_GONE,
+                        "the drive stopped answering or was unplugged while the test data was written, so nothing was tested. Plug it"
+                        " in again (the test file begun on it is removed then), and start the test again");
     } else if (stats->write_failed && stats->bytes_written == 0) {
         /* Refused from the first file on: a drive that takes nothing, as
          * one that is read-only or write-protected, says nothing of its
@@ -860,6 +885,36 @@ bd_status bd_drive_test_remove(bd_catalog *cat, int64_t media_id, int64_t *remov
     if (left) return bd_fail(cat, BD_ERR_IO, "%lld test file%s could not be removed from the drive", (long long)left,
                                left == 1 ? "" : "s");
     return BD_OK;
+}
+
+void bd_drive_test_tidy(bd_catalog *cat, int64_t media_id, bd_log_fn log, void *log_ctx)
+{
+    /* One that runs now, in this window or in another BRODALF that has the
+     * database, writes to them. */
+    if (bd_catalog_read_only(cat) || cat->n_jobs_running) return;
+    char *root = bd_connected_root(cat, media_id);
+    char *dir = root ? test_dir(cat, root) : NULL;
+    bd_stat_t st;
+    if (dir && bd_stat(dir, &st) == 0 && st.is_dir && bd_needs_check(root) != 1) {
+        int64_t written = 0, fb = 0;
+        int w = waiting(cat, media_id, NULL, &written, &fb, NULL);
+        tidy_walk t = {dir, 0, 0, 0};
+        if (w > 0 && written > 0 && fb > 0) t.keep = (written + fb - 1) / fb;
+        if (w >= 0) {
+            if (w > 0 && !t.keep) forget_waiting(cat, media_id);
+            bd_walk(dir, tidy_cb, NULL, &t);
+            bd_rmdir_empty(dir);
+        }
+        if (t.removed) {
+            char sz[32];
+            bd_logf(log, log_ctx, t.removed == 1 ? "removed %lld test file (%s) that a drive test cut short left on the drive"
+                                                 : "removed %lld test files (%s) that a drive test cut short left on the drive",
+                    (long long)t.removed, size_text(t.bytes, sz, sizeof(sz)));
+            bd_media_space_again(cat, media_id, 0);
+        }
+    }
+    free(dir);
+    free(root);
 }
 
 bd_status bd_drive_test_unreadable(bd_catalog *cat, int64_t media_id)

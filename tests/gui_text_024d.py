@@ -62,7 +62,7 @@ if not m or "if (!drive_gone) drive_gone = 1;" not in m.group(1):
     bad("U189: report_status's BD_ERR_DRIVE_GONE writes over the 2 a check passes")
 if re.search(r"case BD_ERR_DRIVE_GONE:\s*drive_gone = 1;", rs):
     bad("U189: report_status still sets drive_gone = 1 for every job")
-has(main, "job_drive_gone(j) || j->status == BD_ERR_DRIVE_GONE\n                                  ? (j->kind == JOB_CHECK || j->kind == JOB_VERIFY ? 2 : 1)",
+has(main, "job_drive_gone(j) || j->status == BD_ERR_DRIVE_GONE\n                                  ? (j->kind == JOB_CHECK || j->kind == JOB_VERIFY ? 2 : j->kind == JOB_TEST ? 3 : 1)",
     "the job's end", "U189")
 has(rs, 'drive_gone == 2 ? T(L"What was read back until then is kept. Plug the drive back in and run the check again.")',
     "report_status", "U189")

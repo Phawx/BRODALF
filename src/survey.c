@@ -446,7 +446,7 @@ static int load_roots(bd_catalog *cat, bd_survey *s)
     sqlite3_stmt *q;
     int cap = 0;
     if (sqlite3_prepare_v2(cat->db, "SELECT id, active IS NOT 0 FROM sources ORDER BY id", -1, &q, NULL) != SQLITE_OK) return -1;
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         if (s->n_roots == cap) {
             int c = cap ? cap * 2 : 16;
             bd_survey_root *p = realloc(s->roots, (size_t)c * sizeof(*p));
@@ -469,7 +469,7 @@ static int load_marks(bd_catalog *cat, const char *sql, marks *m)
     sqlite3_stmt *q;
     size_t cap = 0;
     if (sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) return -1;
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         if (m->n == cap) {
             size_t c = cap ? cap * 2 : 16;
             mark *p = realloc(m->v, c * sizeof(*p));
@@ -508,7 +508,7 @@ static int load_backups(bd_catalog *cat, bd_survey *s)
     int rc = 0;
     for (int i = 0; i < s->n_drives && rc == 0; i++) {
         sqlite3_bind_int64(q, 1, s->drives[i].media_id);
-        if (sqlite3_step(q) == SQLITE_ROW && sqlite3_column_int64(q, 1)) {
+        if (bd_row(cat, q) && sqlite3_column_int64(q, 1)) {
             s->drives[i].backup_ms = sqlite3_column_int64(q, 0);
             s->drives[i].backup_end_ms = sqlite3_column_int64(q, 1);
         }

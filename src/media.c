@@ -449,7 +449,7 @@ static void note_older_disk(bd_catalog *cat, int64_t media_id, const char *root,
                            -1, &q, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(q, 1, media_id);
         sqlite3_bind_int64(q, 2, there.saved_ms);
-        while (!missing && sqlite3_step(q) == SQLITE_ROW) {
+        while (!missing && bd_row(cat, q)) {
             char *p = bd_path_join(dir, (const char *)sqlite3_column_text(q, 0));
             bd_stat_t st;
             int rc = p ? bd_stat_ex(p, &st) : -1;
@@ -620,7 +620,7 @@ static void disk_tag_now(bd_catalog *cat, int64_t media_id, const char *root, co
                            " WHERE m.kind='drive' AND m.retired_ms IS NULL AND m.last_root IS NOT NULL ORDER BY m.id",
                            -1, &q, NULL) != SQLITE_OK)
         return;
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         if (sqlite3_column_int64(q, 0) == media_id) {
             snprintf(own_uuid, sizeof(own_uuid), "%s", (const char *)sqlite3_column_text(q, 1));
             if (sqlite3_column_text(q, 4)) snprintf(own_vol, sizeof(own_vol), "%s", (const char *)sqlite3_column_text(q, 4));
@@ -710,7 +710,7 @@ static void disk_tag_now(bd_catalog *cat, int64_t media_id, const char *root, co
                                     " WHERE s.active<>0 ORDER BY s.id",
                            -1, &q, NULL) != SQLITE_OK)
         return;
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         const char *path = (const char *)sqlite3_column_text(q, 1);
         bd_drive_hw rh;
         if (!path) continue;
@@ -758,7 +758,7 @@ void bd_media_root_disk_tag(bd_catalog *cat, const bd_drive_hw *hw, const char *
                                     " WHERE m.kind='drive' AND m.retired_ms IS NULL AND m.secondary=0 ORDER BY m.id",
                            -1, &q, NULL) != SQLITE_OK)
         return;
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         const char *at = (const char *)sqlite3_column_text(q, 2);
         bd_drive_hw dh;
         if (!at) continue;
@@ -1057,7 +1057,7 @@ int64_t bd_media_named(bd_catalog *cat, const char *label, int64_t except_id)
         return 0;
     sqlite3_bind_text(q, 1, label, -1, SQLITE_STATIC);
     sqlite3_bind_int64(q, 2, except_id);
-    while (!id && sqlite3_step(q) == SQLITE_ROW)
+    while (!id && bd_row(cat, q))
         if (bd_same_name_nocase((const char *)sqlite3_column_text(q, 1), (const char *)sqlite3_column_text(q, 2)))
             id = sqlite3_column_int64(q, 0);
     sqlite3_finalize(q);
@@ -1317,6 +1317,7 @@ bd_status bd_media_found(bd_catalog *cat, int64_t media_id)
 
 bd_status bd_media_lost_impact(bd_catalog *cat, int64_t media_id, bd_lost_impact *out, bd_impact_drive_fn fn, void *ctx)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     memset(out, 0, sizeof(*out));
     bd_target t;
     bd_target_get(cat, &t);
@@ -1367,10 +1368,10 @@ bd_status bd_media_lost_impact(bd_catalog *cat, int64_t media_id, bd_lost_impact
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "find the other drives");
     sqlite3_bind_int64(q, 1, media_id);
-    while (sqlite3_step(q) == SQLITE_ROW)
+    while (bd_row(cat, q))
         if (fn(ctx, sqlite3_column_int64(q, 0), (const char *)sqlite3_column_text(q, 1), sqlite3_column_int64(q, 2))) break;
     sqlite3_finalize(q);
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 /* SQL: a serial number known to be shared by more than one disk: recorded
@@ -1433,7 +1434,7 @@ int bd_media_maybe_erased(bd_catalog *cat, const char *root, const char *label, 
     typedef struct { int64_t id; int here; } maybe_t;
     maybe_t *maybe = NULL;
     int nm = 0, cap = 0;
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         const char *last = (const char *)sqlite3_column_text(q, 1);
         int named = sqlite3_column_int(q, 2), sized = sqlite3_column_int(q, 3), away = sqlite3_column_int(q, 4);
         int here = last && *last && same_root(last, root);
@@ -1569,7 +1570,7 @@ void bd_media_note_wiped(bd_catalog *cat)
                            " AND EXISTS(SELECT 1 FROM copies c WHERE c.media_id=m.id AND c.state<>'missing') ORDER BY m.id",
                            -1, &q, NULL) != SQLITE_OK)
         return;
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         if (n == cap) {
             away_t *more = realloc(a, (size_t)(cap = cap ? cap * 2 : 16) * sizeof(*a));
             if (!more) break;
@@ -1642,7 +1643,7 @@ static int root_on_disk(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw
         return 0;
     sqlite3_bind_int64(q, 1, media_id);
     int found = 0;
-    while (!found && sqlite3_step(q) == SQLITE_ROW) {
+    while (!found && bd_row(cat, q)) {
         bd_drive_hw rh;
         hw_reader((const char *)sqlite3_column_text(q, 1), &rh);
         if (!rh.disk_now[0] || !same_disk_now(rh.disk_now, hw->disk_now)) continue;
@@ -1742,7 +1743,7 @@ int bd_media_setup_again_check(bd_catalog *cat, int64_t media_id, const char *ro
                            " WHERE m.kind='drive' AND m.secondary=0 AND m.retired_ms IS NULL AND m.id<>? ORDER BY m.id",
                            -1, &q, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(q, 1, media_id);
-        while (sqlite3_step(q) == SQLITE_ROW) {
+        while (bd_row(cat, q)) {
             const char *ol = (const char *)sqlite3_column_text(q, 1), *oroot = (const char *)sqlite3_column_text(q, 2);
             const char *ouuid = (const char *)sqlite3_column_text(q, 3), *oserial = (const char *)sqlite3_column_text(q, 5);
             const char *ovol = (const char *)sqlite3_column_text(q, 7);
@@ -1849,7 +1850,7 @@ int bd_media_locked(bd_catalog *cat, const char *root, int64_t *media_id)
                            " ORDER BY COALESCE(m.last_seen_ms,0) DESC",
                            -1, &q, NULL) != SQLITE_OK)
         return 1;
-    while (!*media_id && sqlite3_step(q) == SQLITE_ROW)
+    while (!*media_id && bd_row(cat, q))
         if (same_root((const char *)sqlite3_column_text(q, 1), root)) *media_id = sqlite3_column_int64(q, 0);
     sqlite3_finalize(q);
     return 1;
@@ -2005,7 +2006,7 @@ int64_t bd_media_copies_present(bd_catalog *cat, int64_t media_id, const char *r
                            -1, &q, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(q, 1, media_id);
         sqlite3_bind_int(q, 2, sample > 1 ? sample / 2 : 1);
-        while (sqlite3_step(q) == SQLITE_ROW) {
+        while (bd_row(cat, q)) {
             char *p = bd_path_join(dir, (const char *)sqlite3_column_text(q, 0));
             bd_stat_t st;
             n++;
@@ -2728,6 +2729,7 @@ bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media
     /* Its copies of the database may say which earlier version of a file
      * was current last (U40). */
     bd_order_from_copies(cat, root);
+    bd_drive_test_tidy(cat, id, log, log_ctx);
     if (out_media_id) *out_media_id = id;
     return BD_OK;
 }
@@ -2923,7 +2925,7 @@ static void seen_now(bd_catalog *cat)
     int n = 0;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db, "SELECT media_id FROM temp.connected ORDER BY media_id", -1, &q, NULL) != SQLITE_OK) return;
-    while (n < 256 && sqlite3_step(q) == SQLITE_ROW) ids[n++] = sqlite3_column_int64(q, 0);
+    while (n < 256 && bd_row(cat, q)) ids[n++] = sqlite3_column_int64(q, 0);
     sqlite3_finalize(q);
     int64_t now = bd_now_ms();
     int began = 0;
@@ -3398,7 +3400,7 @@ char *bd_temp_short_dest(bd_catalog *cat, int64_t media_id, const char *rel)
     sqlite3_bind_int64(q, 1, media_id);
     sqlite3_bind_int64(q, 2, (int64_t)dl);
     sqlite3_bind_text(q, 3, rel, (int)dl, SQLITE_STATIC);
-    while (!dest && sqlite3_step(q) == SQLITE_ROW) {
+    while (!dest && bd_row(cat, q)) {
         const char *p = (const char *)sqlite3_column_text(q, 0);
         if (!p || strchr(p + dl, '/')) continue;
         char *tmp = bd_temp_name_short(p, 0);
@@ -3722,6 +3724,7 @@ static int64_t utf16_length(const char *s)
 
 int64_t bd_media_long_paths(bd_catalog *cat, int64_t media_id, const char *root)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     char *connected = root ? NULL : bd_connected_root(cat, media_id);
     if (!root && !connected) {
         sqlite3_stmt *r;
@@ -3750,10 +3753,10 @@ int64_t bd_media_long_paths(bd_catalog *cat, int64_t media_id, const char *root)
     sqlite3_bind_int64(q, 1, media_id);
     sqlite3_bind_int64(q, 2, BD_LONG_PATH - prefix);
     int64_t n = 0;
-    while (sqlite3_step(q) == SQLITE_ROW)
+    while (bd_row(cat, q))
         if (prefix + utf16_length((const char *)sqlite3_column_text(q, 0)) > BD_LONG_PATH) n++;
     sqlite3_finalize(q);
-    return n;
+    return cat->reads_failed == reads ? n : -1;
 }
 
 void bd_log_long_paths(bd_log_fn log, void *log_ctx, int64_t n, const char *label)
@@ -3990,6 +3993,22 @@ static int copy_from_temp(bd_catalog *cat, bd_store *store, int64_t media_id, co
     return done;
 }
 
+/* Did the user accept that this copy, of an older version or a deleted
+ * file, is damaged or missing (bd_media_accept_old_bad)? */
+static int old_accepted(bd_catalog *cat, int64_t copy_id)
+{
+    sqlite3_stmt *q;
+    int yes = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM copies_accepted a JOIN copies c ON c.id=a.copy_id JOIN versions v ON v.id=c.version_id"
+                                    " JOIN nodes n ON n.id=v.node_id WHERE a.copy_id=?1 AND (v.id IS NOT n.current_version_id OR n.deleted=1)",
+                           -1, &q, NULL) != SQLITE_OK)
+        return 0;
+    sqlite3_bind_int64(q, 1, copy_id);
+    yes = sqlite3_step(q) == SQLITE_ROW;
+    sqlite3_finalize(q);
+    return yes;
+}
+
 static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64_t due_before,
                               bd_check_stats *stats, bd_log_fn log, void *log_ctx)
 {
@@ -4194,7 +4213,8 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
                 if (sqlite3_step(u) != SQLITE_DONE) { s = bd_fail_db(cat, "record drive check"); break; }
                 continue;
             }
-            if (missing) { stats->missing++; bd_logf(log, log_ctx, place ? "missing on the extra place: %s" : "missing on drive: %s", shown); }
+            if (old_accepted(cat, copy_id)) stats->accepted++;
+            else if (missing) { stats->missing++; bd_logf(log, log_ctx, place ? "missing on the extra place: %s" : "missing on drive: %s", shown); }
             else { stats->bad++; bd_logf(log, log_ctx, place ? "damaged on the extra place: %s" : "damaged on drive: %s", shown); }
             if (bd_copy_marks_add(&marks, copy_id, media_id, !missing, hashed && !missing) != 0) {
                 s = bd_fail(cat, BD_ERR_NOMEM, "out of memory");
@@ -4215,8 +4235,12 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
         else if (!cancelled) bd_plain_left_check(cat, store, media_id);
     }
     bd_copy_marks_free(&marks);
+    /* One that reads well again is accepted no longer. */
+    if (s == BD_OK && !gone)
+        bd_exec(cat, "DELETE FROM copies_accepted WHERE copy_id IN (SELECT a.copy_id FROM copies_accepted a JOIN copies c"
+                     " ON c.id=a.copy_id WHERE c.state='ok')");
     if (s == BD_OK && gone) {
-        stats->missing = stats->bad = 0;
+        stats->missing = stats->bad = stats->accepted = 0;
         bd_logf(log, log_ctx, "the drive stopped answering or was unplugged: nothing on it was marked missing or damaged");
         s = bd_fail(cat, BD_ERR_DRIVE_GONE,
                     "the drive stopped answering or was unplugged during the %s, so nothing on it was marked missing or"

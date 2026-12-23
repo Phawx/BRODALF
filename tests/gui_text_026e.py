@@ -97,7 +97,7 @@ if ad.find("bd_drive_root_check") < 0 or ad.find("bd_drive_root_check") > ad.fin
 
 # 86 and W22: the end of a backup names the drive; one that had everything
 # says so, for every drive and extra place.
-says("86", "Backup to %ls done: %lld file copied (%ls), %ls.", " %ls is full: %lld file (%ls) did not fit and waits for another drive.")
+says("86", "Backup to %ls done: %lld file copied (%ls), %ls.", " %ls has no room for %lld file (%ls), which waits for another drive.")
 not_says("86", " The drive is full: %lld file (%ls) did not fit and waits for another drive.")
 if "was_up_to_date" not in body("run_backup_many"):
     bad("W22: a backup to every drive says 0 files copied, 0 already there of one that had everything")

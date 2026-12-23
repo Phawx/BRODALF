@@ -7,6 +7,44 @@
 #include <stdlib.h>
 #include <string.h>
 
+int bd_row(bd_catalog *cat, sqlite3_stmt *q)
+{
+    int rc = sqlite3_step(q);
+    if (rc == SQLITE_ROW) return 1;
+    if (rc != SQLITE_DONE && cat) {
+        char err[sizeof(cat->err)];
+        int fe = cat->fail_errno;
+        memcpy(err, cat->err, sizeof(err));
+        bd_fail_db(cat, "read the database");
+        memcpy(cat->read_err, cat->err, sizeof(cat->read_err) - 1);
+        cat->read_err[sizeof(cat->read_err) - 1] = '\0';
+        cat->read_errno = cat->fail_errno;
+        memcpy(cat->err, err, sizeof(err)); /* told by bd_rows_ok */
+        cat->fail_errno = fe;
+        cat->reads_failed++;
+    }
+    return 0;
+}
+
+bd_status bd_rows_ok(bd_catalog *cat, int64_t before, bd_status s)
+{
+    if (s != BD_OK || cat->reads_failed == before) return s;
+    bd_fail(cat, BD_ERR_DB, "%s", cat->read_err);
+    cat->fail_errno = cat->read_errno; /* a full disk is no fault in BRODALF */
+    return BD_ERR_DB;
+}
+
+bd_status bd_rows_failed(bd_catalog *cat, int64_t before, const char *what)
+{
+    bd_status s = bd_rows_ok(cat, before, BD_OK);
+    return s != BD_OK ? s : bd_fail_db(cat, what);
+}
+
+const char *bd_catalog_read_failed(const bd_catalog *cat)
+{
+    return cat && cat->reads_failed ? cat->read_err : NULL;
+}
+
 /* Per-file availability, shared by children listing and folder totals.
  * Only drives make a file available: an extra place (a Dropbox folder, a
  * share) is a second line that never counts, so a file whose only copy is
@@ -160,6 +198,7 @@ static bd_sums *sums_of(bd_pass *w, bd_catalog *cat, int64_t source_id)
 
 static bd_status list_sources(bd_catalog *cat, int counts, bd_source_fn fn, void *ctx)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT s.id, s.name, s.path, s.active,"
@@ -177,10 +216,10 @@ static bd_status list_sources(bd_catalog *cat, int counts, bd_source_fn fn, void
     bd_pass *w = counts ? bd_pass_open(cat) : NULL;
     if (counts && !w) {
         sqlite3_finalize(q);
-        return bd_fail_db(cat, "list sources");
+        return bd_rows_failed(cat, reads, "list sources");
     }
     bd_status st = BD_OK;
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         bd_source_info info;
         memset(&info, 0, sizeof(info));
         info.source_id = sqlite3_column_int64(q, 0);
@@ -205,7 +244,7 @@ static bd_status list_sources(bd_catalog *cat, int counts, bd_source_fn fn, void
             bd_sums *sums = sums_of(w, cat, info.source_id);
             const bd_folder_sum *f = sums ? bd_sums_find(sums, "") : NULL;
             if (!f) {
-                st = bd_fail_db(cat, "count the files of a backup root");
+                st = bd_rows_failed(cat, reads, "count the files of a backup root");
             } else {
                 /* files_available: what a restore gives now; the state goes
                  * by the files whose newest version is plugged in (U130). */
@@ -230,7 +269,7 @@ static bd_status list_sources(bd_catalog *cat, int counts, bd_source_fn fn, void
     }
     bd_pass_close(w);
     sqlite3_finalize(q);
-    return st;
+    return bd_rows_ok(cat, reads, st);
 }
 
 bd_status bd_list_sources(bd_catalog *cat, bd_source_fn fn, void *ctx)
@@ -257,6 +296,7 @@ struct bd_tree {
 
 static bd_status tree_open(bd_catalog *cat, int64_t source_id, int whole, bd_tree **out)
 {
+    int64_t reads = cat->reads_failed;
     bd_tree *t = calloc(1, sizeof(*t));
     *out = NULL;
     if (!t) return bd_fail(cat, BD_ERR_NOMEM, "out of memory");
@@ -277,7 +317,7 @@ static bd_status tree_open(bd_catalog *cat, int64_t source_id, int whole, bd_tre
                            " FROM nodes n LEFT JOIN file_traits t ON t.node_id=n.id WHERE n.source_id=?1 AND n.parent_id IS ?2"
                            " ORDER BY n.is_dir DESC, n.name COLLATE NOCASE",
                            -1, &t->q, NULL) != SQLITE_OK) {
-        bd_status s = bd_fail_db(cat, "list folder");
+        bd_status s = bd_rows_failed(cat, reads, "list folder");
         bd_tree_close(t);
         return s;
     }
@@ -384,13 +424,14 @@ static bd_status tree_children(bd_tree *t, int64_t parent_node_id, bd_tree_list 
 {
     size_t cap = 0;
     int folders = 0;
+    int64_t reads = t->cat->reads_failed;
     sqlite3_stmt *q = t->q;
     sqlite3_bind_int64(q, 1, t->source_id);
     if (parent_node_id) sqlite3_bind_int64(q, 2, parent_node_id);
     else sqlite3_bind_null(q, 2);
     sqlite3_bind_int(q, 3, t->subfolders);
     bd_status s = BD_OK;
-    while (s == BD_OK && sqlite3_step(q) == SQLITE_ROW) {
+    while (s == BD_OK && bd_row(t->cat, q)) {
         int is_dir = sqlite3_column_int(q, 1), deleted = sqlite3_column_int(q, 5);
         bd_pass_file f;
         memset(&f, 0, sizeof(f));
@@ -398,7 +439,7 @@ static bd_status tree_children(bd_tree *t, int64_t parent_node_id, bd_tree_list 
         f.source_id = t->source_id;
         f.size = sqlite3_column_int64(q, 4);
         f.current = sqlite3_column_int64(q, 8);
-        if (!is_dir && bd_pass_one(t->walk, &f) != 0) { s = bd_fail_db(t->cat, "list folder"); break; }
+        if (!is_dir && bd_pass_one(t->walk, &f) != 0) { s = bd_rows_failed(t->cat, reads, "list folder"); break; }
         if (out->n == cap) {
             size_t c = cap ? cap * 2 : 32;
             bd_node_info *p = realloc(out->v, c * sizeof(*p));
@@ -437,7 +478,7 @@ static bd_status tree_children(bd_tree *t, int64_t parent_node_id, bd_tree_list 
         /* Also when an older version is all a plugged-in drive holds (U73). */
         n->older_on = !n->copies_on || !n->copies_on[0] || n->state == BD_STATE_AVAILABLE_OLDER ? drives_of(t->walk, &f, 2) : bd_strdup("");
     }
-    if (sqlite3_reset(q) != SQLITE_OK && s == BD_OK) s = bd_fail_db(t->cat, "list folder");
+    if (sqlite3_reset(q) != SQLITE_OK && s == BD_OK) s = bd_rows_failed(t->cat, reads, "list folder");
     if (s != BD_OK || !folders) return s;
     if (!t->sums) {
         if (t->whole || !parent_node_id) {
@@ -454,7 +495,7 @@ static bd_status tree_children(bd_tree *t, int64_t parent_node_id, bd_tree_list 
             t->sums = under ? bd_sums_make(t->walk, t->source_id, under) : NULL;
             free(under);
         }
-        if (!t->sums) return bd_fail_db(t->cat, "count folder");
+        if (!t->sums) return bd_rows_failed(t->cat, reads, "count folder");
     }
     for (size_t i = 0; i < out->n; i++)
         if (out->v[i].is_dir) fill_folder(t, &out->v[i], out->v[i].state == BD_STATE_DELETED);
@@ -527,7 +568,7 @@ static char *spelled(bd_catalog *cat, int64_t source_id, const char *rel, int64_
                                   NULL) == SQLITE_OK) {
         sqlite3_bind_int64(q, 1, source_id);
         sqlite3_bind_text(q, 2, key, -1, SQLITE_STATIC);
-        while (sqlite3_step(q) == SQLITE_ROW)
+        while (bd_row(cat, q))
             if (fits_too(q, &found, &out, node_id)) break;
         sqlite3_finalize(q);
     }
@@ -542,7 +583,7 @@ static char *spelled(bd_catalog *cat, int64_t source_id, const char *rel, int64_
     if (want && sqlite3_prepare_v2(cat->db, "SELECT id, rel_path FROM nodes WHERE source_id=?"
                                             " AND length(rel_path)<>length(CAST(rel_path AS BLOB)) ORDER BY is_dir", -1, &q, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(q, 1, source_id);
-        while (sqlite3_step(q) == SQLITE_ROW) {
+        while (bd_row(cat, q)) {
             char *have = bd_nfd((const char *)sqlite3_column_text(q, 1));
             char *have_key = have && want_key ? bd_path_key(have) : NULL;
             int same = have && (want_key ? have_key && strcmp(have_key, want_key) == 0 : strcmp(have, want) == 0);
@@ -725,6 +766,7 @@ int64_t bd_restore_version_of(bd_catalog *cat, int64_t node_id, int *order_unkno
 bd_status bd_list_retired_holding(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t node_id, bd_retired_fn fn,
                                   void *ctx)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     if (!cat || !cat->db || !fn) return BD_ERR_INVALID;
     char *prefix = bd_strdup(rel_prefix ? rel_prefix : "");
     if (!prefix) return BD_ERR_NOMEM;
@@ -759,11 +801,11 @@ bd_status bd_list_retired_holding(bd_catalog *cat, int64_t source_id, const char
         sqlite3_bind_int64(q, 1, source_id);
         sqlite3_bind_text(q, 2, prefix, -1, SQLITE_STATIC);
     }
-    while (sqlite3_step(q) == SQLITE_ROW)
+    while (bd_row(cat, q))
         if (fn(ctx, (const char *)sqlite3_column_text(q, 0), (const char *)sqlite3_column_text(q, 1))) break;
     sqlite3_finalize(q);
     free(prefix);
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 int bd_drives_wiped(bd_catalog *cat)
@@ -780,6 +822,7 @@ int bd_drives_wiped(bd_catalog *cat)
 
 bd_status bd_list_copies(bd_catalog *cat, int64_t node_id, bd_copy_fn fn, void *ctx)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT v.version_no, v.id=n.current_version_id, v.hash, v.size, v.mtime_ns, v.first_seen_ms,"
@@ -797,7 +840,7 @@ bd_status bd_list_copies(bd_catalog *cat, int64_t node_id, bd_copy_fn fn, void *
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list copies");
     sqlite3_bind_int64(q, 1, node_id);
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         bd_copy_info info;
         info.version_no = sqlite3_column_int(q, 0);
         info.is_current = sqlite3_column_int(q, 1);
@@ -823,7 +866,7 @@ bd_status bd_list_copies(bd_catalog *cat, int64_t node_id, bd_copy_fn fn, void *
         if (fn(ctx, &info) != 0) break;
     }
     sqlite3_finalize(q);
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 static void col_text(sqlite3_stmt *q, int col, char *out, size_t cap)
@@ -998,6 +1041,7 @@ static drive_total *drive_totals(bd_catalog *cat, int64_t media_id, int *n, int 
 
 static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_media_fn fn, void *ctx, int *found)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     sqlite3_stmt *q;
     int nt = 0, failed = 0;
     bd_db_lock(cat);
@@ -1015,7 +1059,7 @@ static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_me
     int unread_days = check_days < BD_UNREAD_CHECK_DAYS ? check_days : BD_UNREAD_CHECK_DAYS;
     int64_t reserve = bd_reserve_bytes(cat);
     int64_t now = bd_now_ms();
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         bd_media_info info;
         info.media_id = sqlite3_column_int64(q, 0);
         static const drive_total none = {0, 0, 0, 0, 0, -1, -1, -1};
@@ -1117,7 +1161,7 @@ static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_me
     }
     sqlite3_finalize(q);
     free(tot);
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 bd_status bd_list_media(bd_catalog *cat, bd_media_fn fn, void *ctx)
@@ -1641,6 +1685,7 @@ done:
 
 bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_deleted_fn fn, void *ctx, int64_t *count)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     sqlite3_stmt *q;
     if (count) {
         *count = 0;
@@ -1686,7 +1731,7 @@ bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_d
         return bd_fail_db(cat, "list deleted files");
     sqlite3_bind_int64(q, 1, source_id);
     sqlite3_bind_int(q, 2, new_only);
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         bd_deleted_info info;
         info.node_id = sqlite3_column_int64(q, 0);
         info.source_id = sqlite3_column_int64(q, 1);
@@ -1707,7 +1752,7 @@ bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_d
         if (fn(ctx, &info) != 0) break;
     }
     sqlite3_finalize(q);
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 bd_status bd_deleted_ack(bd_catalog *cat, int64_t node_id)
@@ -1863,7 +1908,7 @@ int bd_media_disk_partners(bd_catalog *cat, int64_t media_id, char *labels, size
                            -1, &q, NULL) != SQLITE_OK)
         return 0;
     sqlite3_bind_int64(q, 1, media_id);
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         size_t used = strlen(labels);
         if (cap > used) snprintf(labels + used, cap - used, "%s\"%s\"", n ? ", " : "", (const char *)sqlite3_column_text(q, 0));
         n++;

@@ -17,6 +17,7 @@ static void copy_text(char *dst, size_t cap, const unsigned char *src)
 static bd_status media_status(bd_catalog *cat, int64_t media_id, int counts, bd_media_status *out)
 {
     memset(out, 0, sizeof(*out));
+    int64_t reads = cat->reads_failed;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM media WHERE id=?", -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "read the drive");
@@ -51,7 +52,7 @@ static bd_status media_status(bd_catalog *cat, int64_t media_id, int counts, bd_
         written_then = d->written_then;
     }
     bd_db_unlock(cat);
-    if (counts && !d) return bd_fail_db(cat, "count the files on the drive");
+    if (counts && !d) return bd_rows_failed(cat, reads, "count the files on the drive");
     if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM copies WHERE media_id=?1 AND state<>'ok'", -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "count the copies on the drive");
     sqlite3_bind_int64(q, 1, media_id);
@@ -323,6 +324,7 @@ static int export_target_refused(bd_catalog *cat, const char *path)
 
 bd_status bd_export_csv(bd_catalog *cat, const char *path, int replace, int64_t *out_rows)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     if (out_rows) *out_rows = 0;
     if (export_target_refused(cat, path))
         return bd_fail(cat, BD_ERR_INVALID, "%s is the database or one of its own files: give the file list another name", path);
@@ -393,7 +395,7 @@ bd_status bd_export_csv(bd_catalog *cat, const char *path, int replace, int64_t 
                    "\"Versions\",\"Drives with the file as it is now\",\"On drives\"\r\n",
                    f) == EOF ? -1 : 0;
     int64_t rows = 0;
-    while (rc == 0 && sqlite3_step(q) == SQLITE_ROW) {
+    while (rc == 0 && bd_row(cat, q)) {
         char when[32];
         int64_t mtime_ns = sqlite3_column_int64(q, 3);
         bd_format_utc(mtime_ns > 0 ? mtime_ns / 1000000 : 0, when, sizeof(when));
@@ -421,5 +423,5 @@ bd_status bd_export_csv(bd_catalog *cat, const char *path, int replace, int64_t 
     if (placed == -2) return bd_fail(cat, BD_ERR_IO, "the disk did not confirm that %s was written", path);
     if (placed != 0) return bd_fail_io(cat, BD_ERR_IO, e, "cannot write %s", path);
     if (out_rows) *out_rows = rows;
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }

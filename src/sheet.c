@@ -163,7 +163,7 @@ static int drive_row(void *ctx, const bd_media_info *m)
     if (c->held) {
         sqlite3_reset(c->held);
         sqlite3_bind_int64(c->held, 1, m->media_id);
-        while (sqlite3_step(c->held) == SQLITE_ROW) {
+        while (bd_row(c->cat, c->held)) {
             if (any++) fputs("<br>", f);
             put_html(f, (const char *)sqlite3_column_text(c->held, 0));
             int64_t n = sqlite3_column_int64(c->held, 1);

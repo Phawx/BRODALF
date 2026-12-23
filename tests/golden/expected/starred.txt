@@ -2423,8 +2423,8 @@ $ search nothing like it --json
 
 $ versions Docs letter.txt
 [exit 0]
-v1   current          180 bytes  d42ed4913e4a6aab...  on Dropbox folder on the laptop (ok, connected, not read back yet) Docs/letter.txt
-v1   current          180 bytes  d42ed4913e4a6aab...  on Red (ok, connected, not read back yet) Docs/letter.txt
+v1   current          180 bytes  d42ed4913e4a6aab...  modified 2021-03-01 12:00:00, found <today>  on Dropbox folder on the laptop (ok, connected, not read back yet) Docs/letter.txt
+v1   current          180 bytes  d42ed4913e4a6aab...  modified 2021-03-01 12:00:00, found <today>  on Red (ok, connected, not read back yet) Docs/letter.txt
 ! "Blue" is plugged in at <W>/Blue, "Dropbox folder on the laptop" at <W>/Dropbox, "Red" at <W>/Red
 
 $ versions Docs letter.txt --json
@@ -2436,6 +2436,7 @@ $ versions Docs letter.txt --json
   "restore_gives": true,
   "bytes": 180,
   "checksum": "d42ed4913e4a6aab5a2005036969d0be78b07feacebc400a6df0a9b412758c1b",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Dropbox folder on the laptop",
   "path_on_drive": "Docs/letter.txt",
@@ -2455,6 +2456,7 @@ $ versions Docs letter.txt --json
   "restore_gives": true,
   "bytes": 180,
   "checksum": "d42ed4913e4a6aab5a2005036969d0be78b07feacebc400a6df0a9b412758c1b",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Red",
   "path_on_drive": "Docs/letter.txt",
@@ -3065,7 +3067,7 @@ $ leftovers Red --json
 
 $ versions Docs tax.txt
 [exit 0]
-v1   current           60 bytes  5ce5544823426cd6...  on Dropbox folder on the laptop (ok, connected, not read back yet) Docs/tax.txt
+v1   current           60 bytes  5ce5544823426cd6...  modified 2021-03-02 12:00:00, found <today>  on Dropbox folder on the laptop (ok, connected, not read back yet) Docs/tax.txt
 ! "Blue" is plugged in at <W>/Blue, "Dropbox folder on the laptop" at <W>/Dropbox, "Red" at <W>/Red
 
 $ versions Docs tax.txt --json
@@ -3077,6 +3079,7 @@ $ versions Docs tax.txt --json
   "restore_gives": true,
   "bytes": 60,
   "checksum": "5ce5544823426cd670401a0a02555fddb07fc31c1f005377a45712b7a83c08ca",
+  "modified_ms": 1614686400000,
   "first_seen_ms": <now>,
   "drive": "Dropbox folder on the laptop",
   "path_on_drive": "Docs/tax.txt",

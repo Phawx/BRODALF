@@ -1832,9 +1832,9 @@ $ search nothing like it --json
 
 $ versions Docs letter.txt
 [exit 0]
-v2   current          352 bytes  ff921f3b33ae0b14...  on Red (ok, connected) .versions/Docs/letter.v2.txt
-v1                    180 bytes  d42ed4913e4a6aab...  on Blue (ok, connected, not read back yet) Docs/letter.txt
-v1                    180 bytes  d42ed4913e4a6aab...  on Red (ok, connected) Docs/letter.txt
+v2   current          352 bytes  ff921f3b33ae0b14...  modified 2021-03-02 12:00:00, found <today>  on Red (ok, connected) .versions/Docs/letter.v2.txt
+v1                    180 bytes  d42ed4913e4a6aab...  modified 2021-03-01 12:00:00, found <today>  on Blue (ok, connected, not read back yet) Docs/letter.txt
+v1                    180 bytes  d42ed4913e4a6aab...  modified 2021-03-01 12:00:00, found <today>  on Red (ok, connected) Docs/letter.txt
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
 $ versions Docs letter.txt --json
@@ -1846,6 +1846,7 @@ $ versions Docs letter.txt --json
   "restore_gives": true,
   "bytes": 352,
   "checksum": "ff921f3b33ae0b14ccf9e0b6f5b94aa1703922fde5e5572a05ff0c11d3378064",
+  "modified_ms": 1614686400000,
   "first_seen_ms": <now>,
   "drive": "Red",
   "path_on_drive": ".versions/Docs/letter.v2.txt",
@@ -1865,6 +1866,7 @@ $ versions Docs letter.txt --json
   "restore_gives": false,
   "bytes": 180,
   "checksum": "d42ed4913e4a6aab5a2005036969d0be78b07feacebc400a6df0a9b412758c1b",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Blue",
   "path_on_drive": "Docs/letter.txt",
@@ -1884,6 +1886,7 @@ $ versions Docs letter.txt --json
   "restore_gives": false,
   "bytes": 180,
   "checksum": "d42ed4913e4a6aab5a2005036969d0be78b07feacebc400a6df0a9b412758c1b",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Red",
   "path_on_drive": "Docs/letter.txt",
@@ -2441,8 +2444,8 @@ $ leftovers Red --json
 
 $ versions Photos 2020/beach.jpg
 [exit 0]
-v1   current         2800 bytes  9d1680088073ba0a...  on Blue (ok, connected, not read back yet) Photos/2020/beach.jpg
-v1   current         2800 bytes  9d1680088073ba0a...  on Red (bad, connected) Photos/2020/beach.jpg
+v1   current         2800 bytes  9d1680088073ba0a...  modified 2021-03-01 12:00:00, found <today>  on Blue (ok, connected, not read back yet) Photos/2020/beach.jpg
+v1   current         2800 bytes  9d1680088073ba0a...  modified 2021-03-01 12:00:00, found <today>  on Red (bad, connected) Photos/2020/beach.jpg
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
 $ versions Photos 2020/beach.jpg --json
@@ -2454,6 +2457,7 @@ $ versions Photos 2020/beach.jpg --json
   "restore_gives": true,
   "bytes": 2800,
   "checksum": "9d1680088073ba0ac9d1e7c4b2c93d144b6ac3e788cb07f57f94964e2201c7c3",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Blue",
   "path_on_drive": "Photos/2020/beach.jpg",
@@ -2473,6 +2477,7 @@ $ versions Photos 2020/beach.jpg --json
   "restore_gives": true,
   "bytes": 2800,
   "checksum": "9d1680088073ba0ac9d1e7c4b2c93d144b6ac3e788cb07f57f94964e2201c7c3",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Red",
   "path_on_drive": "Photos/2020/beach.jpg",
@@ -2491,8 +2496,8 @@ $ versions Photos 2020/beach.jpg --json
 
 $ versions Photos cover.jpg
 [exit 0]
-v1   current         1500 bytes  e950f45c487a15f2...  on Blue (ok, connected, not read back yet) Photos/cover.jpg
-v1   current         1500 bytes  e950f45c487a15f2...  on Red (missing, connected) Photos/cover.jpg
+v1   current         1500 bytes  e950f45c487a15f2...  modified 2021-03-01 12:00:00, found <today>  on Blue (ok, connected, not read back yet) Photos/cover.jpg
+v1   current         1500 bytes  e950f45c487a15f2...  modified 2021-03-01 12:00:00, found <today>  on Red (missing, connected) Photos/cover.jpg
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
 $ versions Photos cover.jpg --json
@@ -2504,6 +2509,7 @@ $ versions Photos cover.jpg --json
   "restore_gives": true,
   "bytes": 1500,
   "checksum": "e950f45c487a15f2f1408d377954fe4f6cddb7b223abf07a4ca03f509f4a6697",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Blue",
   "path_on_drive": "Photos/cover.jpg",
@@ -2523,6 +2529,7 @@ $ versions Photos cover.jpg --json
   "restore_gives": true,
   "bytes": 1500,
   "checksum": "e950f45c487a15f2f1408d377954fe4f6cddb7b223abf07a4ca03f509f4a6697",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Red",
   "path_on_drive": "Photos/cover.jpg",

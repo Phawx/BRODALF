@@ -312,7 +312,8 @@ the passphrase is asked for those alone. A file found in the way of a
 restore is checked against what a bit-rot scan read
 (`bd_conflict_info.damaged`), so the list says when it is the damaged one.
 A file with no copy of its own that can be read, whose contents another
-file's copy holds, comes back from that one; the plan, `search`, `tree` and
+file's copy holds, comes back from that one, also when its own copies turn
+out damaged in that very run; the plan, `search`, `tree` and
 `versions` count it too (`BD_SQL_RESTORABLE`, `temp.same_now`). A file that
 comes back older because good copies of its newest contents are only on
 drives marked lost or broken is counted in `files_older_retired`, not as
@@ -320,8 +321,19 @@ damaged. Holes of a sparse file are left out again where the destination
 keeps them (`bd_hash_copy_holes`), and the room is weighed without them. A
 file with no room there is counted and the ones after it that fit are still
 restored; the restore then ends as failed and says how many had none. A
-destination that is empty, a file, or below a file is refused before
-anything else (`bd_restore_dest_ok`). A restore that matches no file says
+destination that is empty, a file, below a file, or on a drive that is not
+there is refused before anything else (`bd_restore_dest_ok`), and its folder
+is made at the start, so one that cannot be made is said once, with why.
+When the disk it is on goes away (its folder is not there, or another
+volume is: `restore_dest_gone`, asked before each group's flush, before a
+folder is made and after a failed write), the restore stops there, says so
+once and waits to be continued, as for a full disk. What half-written files it left is noted
+(`restore_left_in`) and they are removed once a restore to that folder is
+done. A file's marks (read-only, hidden, system on Windows; the permission
+bits elsewhere) are read by every scan into `nodes.attrs` and set on the
+restored file once it has its name; a folder the restore made gets them at
+the end, those inside others first. The copies on a drive do not get them,
+so nothing makes them hard to read or remove by hand. A restore that matches no file says
 why (`bd_restore_nothing_get`), in `restore`, `restore-plan` and `--json`. A
 database that cannot be saved (its disk full or read-only) does not stop a
 restore. A destination is compared with the backup roots as a full path, so a
@@ -609,7 +621,10 @@ forgets the test, so the drive is as before it. Files gone from a drive
 that is no longer there are the drive gone (`BD_ERR_DRIVE_GONE`). The window app says so
 as no failure (the job panel: "The test data is gone from the drive")
 and asks whether to write the test data again; the command line says to
-run `drive-test ... write` again.
+run `drive-test ... write` again. Test files that no test waits for (the one
+half written when the drive was unplugged or the power went, and all of a
+test cut short in its first file) are removed as the drive is next plugged
+in, and said (`bd_drive_test_tidy`).
 
 What the test was to write is kept before its first file is made
 (`media_test.planned_bytes`, with the seed it belongs to in
@@ -678,7 +693,14 @@ deletes nothing; the owner's follow-up of 2026-12-06 makes the exception:
 file's usual path when nothing is there; otherwise (an older version's copy,
 or a file this catalog does not know) it goes alongside, under
 `.versions` as `<stem>.v<N><ext>`, or `<stem>.v<N>-2<ext>` and so on if
-that is taken. Where what BRODALF adds (`.v<N>`, `.damaged`, `.bdenc`, or a
+that is taken, by a file or a folder; a folder there whose name a file has
+(the copy `plan.v2` of a file `plan`, beside a folder `plan.v2`) gets `-2`
+after its name in the same way (`versions_place`). A name can also turn out
+taken only as the group's copies get theirs: two files whose names differ
+only in letter case, on a drive that ignores it, or a file put there
+meanwhile. The first keeps the name, and the others go alongside in the
+same backup (`sync_group`); the copy another file has under such a name is
+never taken for a file the catalog does not know. Where what BRODALF adds (`.v<N>`, `.damaged`, `.bdenc`, or a
 restore's ` (restored <day>)`) would make a name longer than 255 bytes (255
 characters on Windows), the stem is cut and marked with `~` and 8 hex digits
 made from the whole name (`bd_name_with`); the list of newest copies names
@@ -804,17 +826,18 @@ few waits on the disk as the system allows:
     folder (`\\?\Volume{...}\`, opened to add files, no administrator
     rights), which has the driver write out every file, every folder and
     the allocation table, then the disk its cache. Each file is then
-    renamed written through (`MOVEFILE_WRITE_THROUGH`), and the volume is
-    flushed whole once more, which also makes last the folders the group's
-    files were put in. Two waits on the disk a group. Write-through alone
-    is not trusted: Microsoft documents it for renames only loosely, and
-    many USB bridges ignore the writes forced through to the disk, so the
-    names would sit in the disk's cache when the copies are counted and
-    the catalog saved. A drive that says it cannot be flushed whole
+    renamed through its open handle, as on NTFS, and the volume is
+    flushed whole once more, which writes out the folders with the new
+    names in them, those made new included. Two waits on the disk a group.
+    (Written through, each rename waited on the disk, 4 to 8 ms each on
+    Windows' own drivers, and lasted no better: Microsoft documents it for
+    renames only loosely, and many USB bridges ignore the writes forced
+    through to the disk.) Nothing is counted before that second flush. A drive that says it cannot be flushed whole
     (`ERROR_INVALID_FUNCTION`, `ERROR_NOT_SUPPORTED`,
     `ERROR_INVALID_PARAMETER`, or a top folder that cannot be opened to
-    write) gets a full flush of each file for the data and of the last
-    file renamed for the names, and its new folders are left to it, as
+    write) gets a full flush of each file for the data, renames written
+    through (`MOVEFILE_WRITE_THROUGH`) and a full flush of the last file
+    renamed for the names, and its new folders are left to it, as
     before, and counted.
   - Any other file system on this PC, or a device that is not a disk
     volume or is not told: ReFS, UDF, file systems of other makers, a

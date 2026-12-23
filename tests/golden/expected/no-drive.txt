@@ -761,7 +761,7 @@ $ search nothing like it --json
 
 $ versions Docs letter.txt
 [exit 0]
-v1   current          180 bytes  d42ed4913e4a6aab...  no copy
+v1   current          180 bytes  d42ed4913e4a6aab...  modified 2021-03-01 12:00:00, found <today>  no copy
 
 $ versions Docs letter.txt --json
 [exit 0]
@@ -772,6 +772,7 @@ $ versions Docs letter.txt --json
   "restore_gives": true,
   "bytes": 180,
   "checksum": "d42ed4913e4a6aab5a2005036969d0be78b07feacebc400a6df0a9b412758c1b",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>
  }
 ]

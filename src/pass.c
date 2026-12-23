@@ -172,7 +172,7 @@ static int load_ids(bd_catalog *cat, const char *sql, int cols, int64_t **out, s
     sqlite3_stmt *q;
     size_t cap = 0;
     if (sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) return -1;
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         if (*n == cap) {
             size_t c = cap ? cap * 2 : 64;
             int64_t *p = realloc(*out, c * (size_t)cols * sizeof(*p));
@@ -191,7 +191,7 @@ static int load_notes(bd_catalog *cat, const char *sql, struct pass_note **out, 
     sqlite3_stmt *q;
     size_t cap = 0;
     if (sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) return -1;
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         if (*n == cap) {
             size_t c = cap ? cap * 2 : 64;
             struct pass_note *p = realloc(*out, c * sizeof(*p));
@@ -254,7 +254,7 @@ bd_pass *bd_pass_open(bd_catalog *cat)
     }
     char **disks = NULL;
     int cap = 0, ok = 1;
-    while (ok && sqlite3_step(q) == SQLITE_ROW) {
+    while (ok && bd_row(cat, q)) {
         if (w->n_drives == cap) {
             int c = cap ? cap * 2 : 16;
             bd_pass_drive *p = realloc(w->drives, (size_t)c * sizeof(*p));
@@ -431,7 +431,7 @@ int bd_pass_one(bd_pass *w, bd_pass_file *f)
     f->version_mtime_ns = 0;
     int64_t was = 0;
     int bad = 0;
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(w->cat, q)) {
         bd_pass_copy c;
         c.version_id = sqlite3_column_int64(q, 0);
         c.version_no = sqlite3_column_int(q, 1);
@@ -504,8 +504,8 @@ int bd_pass_files(bd_pass *w, int64_t source_id, const char *under, int with_del
     size_t path_cap = 0;
     bd_pass_file f;
     memset(&f, 0, sizeof(f));
-    int bad = 0, stop = 0, rc;
-    while (!bad && !stop && (rc = sqlite3_step(q)) == SQLITE_ROW) {
+    int bad = 0, stop = 0;
+    while (!bad && !stop && bd_row(w->cat, q)) {
         int64_t id = sqlite3_column_int64(q, 0);
         if (id != f.node_id) {
             if (f.node_id) {

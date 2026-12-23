@@ -4319,8 +4319,16 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "up again",
      N_(L"The copy of %ls was gone from the drive before it got its name, perhaps taken by another backup to it at the same time. "
         L"Back up again."), 0},
-    {"a file appeared at %p while copying; left alone, back up again",
-     N_(L"A file appeared at %ls while it was being copied, so it was left alone. Back up again.")},
+    {"something else is at %p on the drive, and no free name was found beside it; it is left alone",
+     N_(L"Something else is at %ls on the drive, and no free name was found beside it, so it was left alone. The file was not copied.")},
+    {"the backup stops, as the database cannot be read or written. Once that is put right, back up again: what is on the drive "
+     "already is found there and not copied again",
+     N_(L"The backup stops, because the database cannot be read or written. Once that is put right, back up again: what is on the "
+        L"drive already is found there and not copied again.")},
+    {"the restore stops, as the database cannot be read, so files may be missing from what it restored: run it again once that is "
+     "put right",
+     N_(L"The restore stops, because the database cannot be read, so files may be missing from what it restored. Run it again once "
+        L"that is put right.")},
     {"cannot finish writing %p: %e", N_(L"Could not finish writing %ls: %ls")},
     {"copied %p but could not record it: %e", N_(L"Copied %ls, but could not record it: %ls")},
     {"backing up to %n drives at once: each file is read once and written to all of them",
@@ -4330,7 +4338,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"%ls is FAT32 and cannot hold files of 4 GB or more; reformat it as exFAT or NTFS. Such files wait for another drive.")},
     {BD_WHY_FAT32 ". Such files wait for another drive",
      N_(L"This drive is FAT32 and cannot hold files of 4 GB or more; reformat it as exFAT or NTFS. Such files wait for another drive.")},
-    {"\"%s\" is full; files that do not fit wait for another drive", N_(L"%ls is full. Files that do not fit wait for another drive.")},
+    {"\"%s\" has no room for some of the files: they wait for another drive", N_(L"%ls has no room for some of the files. They wait for another drive.")},
     {"nothing fits on \"%s\": it has %s free, and BRODALF keeps %s free on each drive for its database copies",
      N_(L"Nothing fits on %ls: it has %ls free, and BRODALF keeps %ls free on each drive for its database copies.")},
     {"no starred file fits on \"%s\": it has %s free, and BRODALF's own files there (the next copy of the database) take %s",
@@ -4439,7 +4447,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"files changed since the scan are read again and backed up as they are now", N_(L"Files changed since the scan are read again and backed up as they are now.")},
     {"files that are online-only (in the cloud, not on this PC) are skipped, not downloaded",
      N_(L"Files that are online only (in the cloud, not on this PC) are skipped, not downloaded.")},
-    {"the drive is full; files that do not fit wait for another drive", N_(L"The drive is full. Files that do not fit wait for another drive.")},
+    {"the drive has no room for some of the files: they wait for another drive", N_(L"The drive has no room for some of the files. They wait for another drive.")},
     {"nothing fits on the drive: it has %s free, and BRODALF keeps %s free on each drive for its database copies",
      N_(L"Nothing fits on the drive: it has %ls free, and BRODALF keeps %ls free on each drive for its database copies.")},
     {"no starred file fits on the place: it has %s free, and BRODALF's own files there (the next copy of the database) take %s",
@@ -4567,6 +4575,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"%ls holds this database's BRODALF folder under another name, BRODALF\\%ls, and no folder BRODALF\\%ls: its copies are "
         L"most likely in it. Rename it back to BRODALF\\%ls and try again. Nothing was done.")},
     /* A drive test (bd_drive_test_write, _read). */
+    {"removed %n test files (%s) that a drive test cut short left on the drive",
+     N_(L"Test files that a drive test cut short had left on the drive were removed: %ls (%ls)."), 0},
+    {"removed %n test file (%s) that a drive test cut short left on the drive",
+     N_(L"Test files that a drive test cut short had left on the drive were removed: %ls (%ls)."), 0},
     {"removed %n test files left from an earlier drive test", N_(L"Test files left from an earlier drive test were removed: %ls."), 0},
     {"removed %n test file left from an earlier drive test", N_(L"Test files left from an earlier drive test were removed: %ls."), 0},
     {"writing %s of test data in %n files to %p", N_(L"Writing %ls of test data (test files: %ls) to %ls"), 0},
@@ -4704,6 +4716,25 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"%ls: version %ls was never backed up to any drive, so it cannot be restored."), 0},
     {"%p: v%n has no good copy left on any drive, so it cannot be restored",
      N_(L"%ls: version %ls has no good copy left on any drive, so it cannot be restored."), 0},
+    {"%p was never backed up, so it was not restored", N_(L"%ls was never backed up, so it was not restored.")},
+    {"%p: every copy of it was found damaged or missing, so it was not restored",
+     N_(L"%ls was not restored: every copy of it was found damaged or missing.")},
+    {"%n more were not restored for the same reason: only the first %n are named here",
+     N_(L"%ls more were not restored for the same reason. Only the first %ls are named here.")},
+    {"no copy of its own of %p could be read back right: it is restored from the copy of %p, which has the same contents",
+     N_(L"No copy of its own of %ls could be read back right. It is restored from the copy of %ls, which has the same contents."), 0},
+    {"%p is on a drive or share that is not there; nothing was restored",
+     N_(L"%ls is on a drive or network folder that is not there. Nothing was restored.")},
+    {"the folder to restore to, %p, cannot be made: %e. Nothing was restored",
+     N_(L"The folder to restore to, %ls, could not be made: %ls. Nothing was restored.")},
+    {"the disk being restored to (%p) stopped answering or was unplugged, so the restore stopped. What was restored is kept; plug "
+     "it in again and run the same restore again: it carries on with the rest",
+     N_(L"The disk being restored to (%ls) stopped answering or was unplugged, so the restore stopped. What was restored is kept. "
+        L"Plug it in again and press Continue the restore: it carries on with the rest.")},
+    {"removed %n half-written files the restore cut short before left there",
+     N_(L"Half-written files that a restore cut short had left there were removed: %ls."), 0},
+    {"removed %n half-written file the restore cut short before left there",
+     N_(L"Half-written files that a restore cut short had left there were removed: %ls."), 0},
     {"\"%s\" stopped answering or was unplugged during the restore. What was restored is kept, and nothing on "
      "the drive was marked missing or damaged; plug it in again and run the same restore again",
      N_(L"%ls stopped answering or was unplugged during the restore. What was restored is kept, and nothing on "
@@ -4939,8 +4970,14 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"the drive took none of the test data: it may be read-only or write-protected; nothing was tested",
      N_(L"The drive took none of the test data: it may be read-only or write-protected. Nothing was tested.")},
     {"cannot make a folder for the test data on the drive", N_(L"Could not make a folder for the test data on the drive.")},
-    {"the drive stopped answering or was unplugged while the test data was written",
-     N_(L"The drive stopped answering or was unplugged while the test data was written.")},
+    {"the drive stopped answering or was unplugged while the test data was written, so the test is not done. Plug it in again, and "
+     "read back the %s written before, or start the test again",
+     N_(L"The drive stopped answering or was unplugged while the test data was written, so the test is not done. Plug it in again, "
+        L"and read back the %ls written before, or start the test again.")},
+    {"the drive stopped answering or was unplugged while the test data was written, so nothing was tested. Plug it in again (the "
+     "test file begun on it is removed then), and start the test again",
+     N_(L"The drive stopped answering or was unplugged while the test data was written, so nothing was tested. Plug it in again (the "
+        L"test file begun on it is removed then), and start the test again.")},
     {"the drive was full before any test data could be written", N_(L"The drive was full before any test data could be written.")},
     {"the test data is gone from the drive, so there is nothing to read back: the test is forgotten",
      N_(L"The test data is gone from the drive, so there is nothing to read back. The test is forgotten.")},
@@ -5218,6 +5255,8 @@ static const struct { const char *pat; const wchar_t *say; } g_core_errs[] = {
     {"no permission to write there, or the disk is write-protected", N_(L"no permission to write there, or the disk is write-protected")},
     {"the file is too big for that disk's file system", N_(L"the file is too big for that disk's file system")},
     {"the path there is too long", N_(L"the path there is too long")},
+    {"the system does not take that name", N_(L"Windows does not allow that name")},
+    {"a file is where a folder must go", N_(L"a file is where a folder must go")},
     {"the disk gave an error", N_(L"the disk gave an error")},
     {"the folder it goes in is not there: the drive may have been unplugged",
      N_(L"the folder it goes in is not there: the drive may have been unplugged")},
@@ -5512,12 +5551,12 @@ static void job_log(void *ctx, const char *message)
     /* "The drive is full" names the drive, as with several drives at once
      * (critique 0.22.0, 6). */
     char named[1200];
-    static const char full_line[] = "the drive is full; files that do not fit wait for another drive";
+    static const char full_line[] = "the drive has no room for some of the files: they wait for another drive";
     static const char nothing_line[] = "nothing fits on the drive: ";
     if (j->log_drive > 0 && (!strcmp(message, full_line) || !strncmp(message, nothing_line, sizeof(nothing_line) - 1))) {
         char label[256] = "";
         if (bd_media_get(g_cat, j->log_drive, 0, media_label_cb, label) == BD_OK && label[0]) {
-            if (message[0] == 't') snprintf(named, sizeof(named), "\"%s\" is full; files that do not fit wait for another drive", label);
+            if (message[0] == 't') snprintf(named, sizeof(named), "\"%s\" has no room for some of the files: they wait for another drive", label);
             else snprintf(named, sizeof(named), "nothing fits on \"%s\": %s", label, message + sizeof(nothing_line) - 1);
             message = named;
         }
@@ -6958,14 +6997,14 @@ static DWORD WINAPI worker(LPVOID arg)
             } else if (full > 0) {
                 format_bytes(full_bytes, size, 64);
                 if (met)
-                    say(j, TN(full, L" %ls is full: %lld file (%ls) did not fit. Every file already has the copies you want, so that is "
+                    say(j, TN(full, L" %ls has no room for %lld file (%ls). Every file already has the copies you want, so that is "
                                     L"no problem.",
-                              L" %ls is full: %lld files (%ls) did not fit. Every file already has the copies you want, so that is "
+                              L" %ls has no room for %lld files (%ls). Every file already has the copies you want, so that is "
                               L"no problem."),
                         to, (long long)full, size);
                 else
-                    say(j, TN(full, L" %ls is full: %lld file (%ls) did not fit and waits for another drive.",
-                              L" %ls is full: %lld files (%ls) did not fit and wait for another drive."),
+                    say(j, TN(full, L" %ls has no room for %lld file (%ls), which waits for another drive.",
+                              L" %ls has no room for %lld files (%ls), which wait for another drive."),
                         to, (long long)full, size);
             }
             if (bs.files_bigger_than_drives) {
@@ -7120,6 +7159,10 @@ static DWORD WINAPI worker(LPVOID arg)
         if (cs.twice)
             say(j, T(L" Its copies do not count yet: another disk with its drive ID is plugged in too. Unplug the one you do not keep, "
                      L"then check it again."));
+        if (cs.accepted)
+            say(j, TN(cs.accepted, L" %lld copy of an older version is still damaged or missing, as you accepted before.",
+                      L" %lld copies of older versions are still damaged or missing, as you accepted before."),
+                (long long)cs.accepted);
         if (cs.catalog_copy == 1) say(j, T(L" The newest copy of the database on it reads fine."));
         else if (cs.catalog_copy < 0)
             say(j, T(L" The newest copy of the database on it is damaged: the next backup to it puts a new one there."));
@@ -8051,7 +8094,7 @@ static void show_app_log(HWND owner)
  * BRODALF itself (BD_ERR_DB, BD_ERR_NOMEM, or a code it does not know)
  * gets an error report for the developers. what is the engine's own
  * description; drive_gone says the drive a job used went away (2: a job
- * that read it, a check). */
+ * that read it, a check; 3: a drive test). */
 static void report_status(HWND owner, bd_status s, int drive_gone, const wchar_t *what)
 {
     const wchar_t *title = NULL, *advice = NULL;
@@ -8061,7 +8104,7 @@ static void report_status(HWND owner, bd_status s, int drive_gone, const wchar_t
      * NOT_FOUND error while the drive's folder is gone. */
     switch (s) {
     case BD_ERR_DRIVE_GONE:
-        /* 2 (a check, from the caller) stays 2 (fix check 0.24.0, U189). */
+        /* 2 (a check, from the caller) and 3 stay (fix check 0.24.0, U189). */
         if (!drive_gone) drive_gone = 1;
         break;
     case BD_ERR_IO:
@@ -8112,7 +8155,8 @@ static void report_status(HWND owner, bd_status s, int drive_gone, const wchar_t
     }
     if (drive_gone && (s == BD_ERR_IO || s == BD_ERR_NOT_FOUND || s == BD_ERR_DRIVE_GONE)) {
         title = T(L"A drive was unplugged or stopped answering during the job.");
-        advice = drive_gone == 2 ? T(L"What was read back until then is kept. Plug the drive back in and run the check again.")
+        advice = drive_gone == 3 ? NULL /* a drive test: the engine's words say what to do */
+                 : drive_gone == 2 ? T(L"What was read back until then is kept. Plug the drive back in and run the check again.")
                                  : T(L"What was done until then is kept. Plug the drive back in and start the job again: a backup "
                                      L"copies only what the drive is still missing.");
         icon = TD_WARNING_ICON;
@@ -16207,7 +16251,7 @@ static void after_backup(job *j)
     if (j->nothing_fit)
         swprintf(full, 700, T(L"%ls is too small: nothing fits on it past the space BRODALF keeps free on each drive."), name);
     else
-        swprintf(full, 700, TN(j->no_room, L"%ls is full: %lld file (%ls) did not fit.", L"%ls is full: %lld files (%ls) did not fit."),
+        swprintf(full, 700, TN(j->no_room, L"%ls has no room for %lld file (%ls).", L"%ls has no room for %lld files (%ls)."),
                  name, (long long)j->no_room, size);
     int64_t waits_short = j->short_after >= 0 && j->short_after < j->no_room ? j->short_after : j->no_room;
     swprintf(waits, 300, TN(waits_short, L" %lld file still short of the copies you want waits for another drive.",
@@ -33467,6 +33511,25 @@ static void say_interrupted(void)
     log_append(text);
 }
 
+/* A list of the database could not be read to its end: what the window
+ * shows may leave something out. Said in the log, once for each cause. */
+static void say_read_failed(void)
+{
+    static char told[512];
+    const char *why = g_cat ? bd_catalog_read_failed(g_cat) : NULL;
+    if (!why || strcmp(why, told) == 0) return;
+    snprintf(told, sizeof(told), "%s", why);
+    bd_applog("%s", why);
+    wchar_t *w = core_line(why), line[1400];
+    if (!w) w = widen(why);
+    swprintf(line, 1400, T(L"The database could not be read to its end, so the lists here may leave something out. Close BRODALF and open "
+                           L"it again; if this comes back, recover the database from a backup drive. (%ls)"),
+             w ? w : L"");
+    line[1399] = 0;
+    log_append(line);
+    free(w);
+}
+
 static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     LRESULT themed;
@@ -34067,6 +34130,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 g_ui_depth--;
             }
             job_free(j);
+            say_read_failed();
             if (g_close_after && close_now(hwnd)) return 0;
             start_next_job();
             return 0;
@@ -34178,7 +34242,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                  * set right (full pass 0.23.0, U189). */
                 report_status(hwnd, j->status,
                               job_drive_gone(j) || j->status == BD_ERR_DRIVE_GONE
-                                  ? (j->kind == JOB_CHECK || j->kind == JOB_VERIFY ? 2 : 1)
+                                  ? (j->kind == JOB_CHECK || j->kind == JOB_VERIFY ? 2 : j->kind == JOB_TEST ? 3 : 1)
                                   : 0,
                               j->summary);
             } else if (j->status == BD_OK && j->n_tell > 0) {
@@ -34218,6 +34282,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             if (g_page_stale[g_tab]) refresh_page(g_tab); /* shown while it ran */
         } else
             refresh_pages();
+        say_read_failed();
         start_next_job();
         return 0;
     }

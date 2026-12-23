@@ -980,12 +980,6 @@ msgstr ""
 "La copia de %ls había desaparecido de la unidad antes de recibir su nombre, quizá la tomó otra copia de seguridad a la misma unidad al mismo tiempo. Vuelve a hacer la copia de seguridad."
 
 #, c-format
-msgid ""
-"A file appeared at %ls while it was being copied, so it was left alone. Back up again."
-msgstr ""
-"Apareció un archivo en %ls mientras se copiaba, así que se dejó como está. Vuelve a hacer la copia de seguridad."
-
-#, c-format
 msgid "Could not finish writing %ls: %ls"
 msgstr "No se ha podido terminar de escribir %ls: %ls"
 
@@ -1014,10 +1008,6 @@ msgid ""
 "This drive is FAT32 and cannot hold files of 4 GB or more; reformat it as exFAT or NTFS. Such files wait for another drive."
 msgstr ""
 "Esta unidad es FAT32 y no admite archivos de 4 GB o más; formatéala de nuevo como exFAT o NTFS. Esos archivos esperan otra unidad."
-
-#, c-format
-msgid "%ls is full. Files that do not fit wait for another drive."
-msgstr "%ls está llena. Los archivos que no caben esperan otra unidad."
 
 #, c-format
 msgid ""
@@ -1339,9 +1329,6 @@ msgid ""
 "Files that are online only (in the cloud, not on this PC) are skipped, not downloaded."
 msgstr ""
 "Los archivos que solo están en línea (en la nube, no en este PC) se omiten, no se descargan."
-
-msgid "The drive is full. Files that do not fit wait for another drive."
-msgstr "La unidad está llena. Los archivos que no caben esperan otra unidad."
 
 #, c-format
 msgid ""
@@ -2352,11 +2339,6 @@ msgstr ""
 
 msgid "Could not make a folder for the test data on the drive."
 msgstr "No se pudo crear una carpeta para los datos de prueba en la unidad."
-
-msgid ""
-"The drive stopped answering or was unplugged while the test data was written."
-msgstr ""
-"La unidad dejó de responder o se desconectó mientras se escribían los datos de prueba."
 
 msgid "The drive was full before any test data could be written."
 msgstr ""
@@ -4003,26 +3985,6 @@ msgstr[0] ""
 " No cabe nada en esta unidad después del espacio que BRODALF reserva en ella para la base de datos: %lld archivo (%ls) espera a otra unidad."
 msgstr[1] ""
 " No cabe nada en esta unidad después del espacio que BRODALF reserva en ella para la base de datos: %lld archivos (%ls) esperan a otra unidad."
-
-#, c-format
-msgid ""
-" %ls is full: %lld file (%ls) did not fit. Every file already has the copies you want, so that is no problem."
-msgid_plural ""
-" %ls is full: %lld files (%ls) did not fit. Every file already has the copies you want, so that is no problem."
-msgstr[0] ""
-" %ls no tiene más sitio: %lld archivo (%ls) no cabía. Cada archivo ya tiene las copias que quieres, así que no es ningún problema."
-msgstr[1] ""
-" %ls no tiene más sitio: %lld archivos (%ls) no cabían. Cada archivo ya tiene las copias que quieres, así que no es ningún problema."
-
-#, c-format
-msgid ""
-" %ls is full: %lld file (%ls) did not fit and waits for another drive."
-msgid_plural ""
-" %ls is full: %lld files (%ls) did not fit and wait for another drive."
-msgstr[0] ""
-" %ls no tiene más sitio: %lld archivo (%ls) no cabía y espera a otra unidad."
-msgstr[1] ""
-" %ls no tiene más sitio: %lld archivos (%ls) no cabían y esperan a otra unidad."
 
 #, c-format
 msgid ""
@@ -8190,12 +8152,6 @@ msgid ""
 "%ls is too small: nothing fits on it past the space BRODALF keeps free on each drive."
 msgstr ""
 "%ls es demasiado pequeña: no cabe nada en ella después del espacio que BRODALF deja libre en cada unidad."
-
-#, c-format
-msgid "%ls is full: %lld file (%ls) did not fit."
-msgid_plural "%ls is full: %lld files (%ls) did not fit."
-msgstr[0] "%ls está llena: %lld archivo (%ls) no cabía."
-msgstr[1] "%ls está llena: %lld archivos (%ls) no cabían."
 
 #, c-format
 msgid ""
@@ -16014,3 +15970,134 @@ msgid ""
 "its ID turned up on another disk too, so its copies do not count: check every copy on it first"
 msgstr ""
 "su identificador ha aparecido también en otro disco, así que sus copias no cuentan: comprueba antes todas"
+
+#, c-format
+msgid ""
+"Something else is at %ls on the drive, and no free name was found beside it, so it was left alone. The file was not copied."
+msgstr ""
+"En %ls hay otra cosa en la unidad y no se encontró ningún nombre libre junto a ella, así que no se tocó. El archivo no se copió."
+
+msgid ""
+"The backup stops, because the database cannot be read or written. Once that is put right, back up again: what is on the drive already is found there and not copied again."
+msgstr ""
+"La copia de seguridad se detiene porque no se puede leer o escribir la base de datos. Cuando esté resuelto, vuelve a hacer la copia: lo que ya está en la unidad se encuentra allí y no se copia otra vez."
+
+msgid ""
+"The restore stops, because the database cannot be read, so files may be missing from what it restored. Run it again once that is put right."
+msgstr ""
+"La restauración se detiene porque no se puede leer la base de datos, así que pueden faltar archivos. Repítela cuando esté resuelto."
+
+#, c-format
+msgid "%ls has no room for some of the files. They wait for another drive."
+msgstr "%ls no tiene sitio para algunos archivos. Esperan a otra unidad."
+
+msgid ""
+"The drive has no room for some of the files. They wait for another drive."
+msgstr ""
+"La unidad no tiene sitio para algunos archivos. Esperan a otra unidad."
+
+#, c-format
+msgid ""
+"Test files that a drive test cut short had left on the drive were removed: %ls (%ls)."
+msgstr ""
+"Se quitaron archivos de prueba que una prueba de unidad interrumpida había dejado en la unidad: %ls (%ls)."
+
+#, c-format
+msgid "%ls was never backed up, so it was not restored."
+msgstr "%ls nunca se copió, así que no se restauró."
+
+#, c-format
+msgid "%ls was not restored: every copy of it was found damaged or missing."
+msgstr "%ls no se restauró: todas sus copias estaban dañadas o faltaban."
+
+#, c-format
+msgid ""
+"%ls more were not restored for the same reason. Only the first %ls are named here."
+msgstr ""
+"Otros %ls no se restauraron por el mismo motivo. Aquí solo se nombran los primeros %ls."
+
+#, c-format
+msgid ""
+"No copy of its own of %ls could be read back right. It is restored from the copy of %ls, which has the same contents."
+msgstr ""
+"Ninguna copia propia de %ls se pudo leer bien. Se restaura a partir de la copia de %ls, que tiene el mismo contenido."
+
+#, c-format
+msgid ""
+"%ls is on a drive or network folder that is not there. Nothing was restored."
+msgstr ""
+"%ls está en una unidad o carpeta de red que no está. No se restauró nada."
+
+#, c-format
+msgid ""
+"The folder to restore to, %ls, could not be made: %ls. Nothing was restored."
+msgstr "No se pudo crear la carpeta de destino %ls: %ls. No se restauró nada."
+
+#, c-format
+msgid ""
+"The disk being restored to (%ls) stopped answering or was unplugged, so the restore stopped. What was restored is kept. Plug it in again and press Continue the restore: it carries on with the rest."
+msgstr ""
+"El disco en el que se restaura (%ls) dejó de responder o se desconectó, así que la restauración se detuvo. Lo restaurado se conserva. Vuelve a conectarlo y pulsa \"Continuar la restauración\": seguirá con el resto."
+
+#, c-format
+msgid ""
+"Half-written files that a restore cut short had left there were removed: %ls."
+msgstr ""
+"Se quitaron archivos a medio escribir que una restauración interrumpida había dejado allí: %ls."
+
+#, c-format
+msgid ""
+"The drive stopped answering or was unplugged while the test data was written, so the test is not done. Plug it in again, and read back the %ls written before, or start the test again."
+msgstr ""
+"La unidad dejó de responder o se desconectó mientras se escribían los datos de prueba, así que la prueba no terminó. Vuelve a conectarla y lee los %ls ya escritos, o empieza la prueba de nuevo."
+
+msgid ""
+"The drive stopped answering or was unplugged while the test data was written, so nothing was tested. Plug it in again (the test file begun on it is removed then), and start the test again."
+msgstr ""
+"La unidad dejó de responder o se desconectó mientras se escribían los datos de prueba, así que no se probó nada. Vuelve a conectarla (el archivo de prueba empezado se quita entonces) y empieza la prueba de nuevo."
+
+msgid "Windows does not allow that name"
+msgstr "Windows no permite ese nombre"
+
+msgid "a file is where a folder must go"
+msgstr "hay un archivo donde debe ir una carpeta"
+
+#, c-format
+msgid ""
+" %ls has no room for %lld file (%ls). Every file already has the copies you want, so that is no problem."
+msgid_plural ""
+" %ls has no room for %lld files (%ls). Every file already has the copies you want, so that is no problem."
+msgstr[0] ""
+" %ls no tiene sitio para %lld archivo (%ls). Todos los archivos tienen ya las copias que quieres, así que no es un problema."
+msgstr[1] ""
+" %ls no tiene sitio para %lld archivos (%ls). Todos los archivos tienen ya las copias que quieres, así que no es un problema."
+
+#, c-format
+msgid " %ls has no room for %lld file (%ls), which waits for another drive."
+msgid_plural " %ls has no room for %lld files (%ls), which wait for another drive."
+msgstr[0] ""
+" %ls no tiene sitio para %lld archivo (%ls), que espera a otra unidad."
+msgstr[1] ""
+" %ls no tiene sitio para %lld archivos (%ls), que esperan a otra unidad."
+
+#, c-format
+msgid ""
+" %lld copy of an older version is still damaged or missing, as you accepted before."
+msgid_plural ""
+" %lld copies of older versions are still damaged or missing, as you accepted before."
+msgstr[0] ""
+" %lld copia de una versión anterior sigue dañada o falta, como ya aceptaste."
+msgstr[1] ""
+" %lld copias de versiones anteriores siguen dañadas o faltan, como ya aceptaste."
+
+#, c-format
+msgid "%ls has no room for %lld file (%ls)."
+msgid_plural "%ls has no room for %lld files (%ls)."
+msgstr[0] "%ls no tiene sitio para %lld archivo (%ls)."
+msgstr[1] "%ls no tiene sitio para %lld archivos (%ls)."
+
+#, c-format
+msgid ""
+"The database could not be read to its end, so the lists here may leave something out. Close BRODALF and open it again; if this comes back, recover the database from a backup drive. (%ls)"
+msgstr ""
+"La base de datos no se pudo leer hasta el final, así que en las listas puede faltar algo. Cierra BRODALF y vuelve a abrirlo; si se repite, recupera la base de datos desde una unidad de copia. (%ls)"

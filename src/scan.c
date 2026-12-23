@@ -73,7 +73,7 @@ static int name_taken(bd_catalog *cat, const char *name)
     for (const char *c = name; *c && !high; c++) high = (unsigned char)*c >= 0x80;
     if (!high) return 0;
     if (sqlite3_prepare_v2(cat->db, "SELECT name FROM sources", -1, &st, NULL) != SQLITE_OK) return 1;
-    while (!taken && sqlite3_step(st) == SQLITE_ROW)
+    while (!taken && bd_row(cat, st))
         taken = bd_same_name_nocase((const char *)sqlite3_column_text(st, 0), name);
     sqlite3_finalize(st);
     return taken;
@@ -199,6 +199,7 @@ static int keys_inside(const root_keys *in, const root_keys *out)
  * the way. */
 bd_status bd_root_check(bd_catalog *cat, const char *path, int64_t except_id, int nesting, int64_t *same)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     *same = 0;
     root_keys k;
     if (!keys_of(path, &k)) return BD_ERR_NOMEM;
@@ -209,7 +210,7 @@ bd_status bd_root_check(bd_catalog *cat, const char *path, int64_t except_id, in
     }
     sqlite3_bind_int64(q, 1, except_id);
     bd_status s = BD_OK;
-    while (s == BD_OK && sqlite3_step(q) == SQLITE_ROW) {
+    while (s == BD_OK && bd_row(cat, q)) {
         const char *other = (const char *)sqlite3_column_text(q, 1);
         root_keys o;
         if (!other || !keys_of(other, &o)) { s = BD_ERR_NOMEM; break; }
@@ -245,7 +246,7 @@ bd_status bd_root_check(bd_catalog *cat, const char *path, int64_t except_id, in
     }
     sqlite3_finalize(q);
     keys_free(&k);
-    return s;
+    return bd_rows_ok(cat, reads, s);
 }
 
 /* The same test without a message: 1 if path is another backup root than
@@ -261,7 +262,7 @@ int bd_root_overlaps(bd_catalog *cat, const char *path, int64_t except_id)
         return 1;
     }
     sqlite3_bind_int64(q, 1, except_id);
-    while (!in && sqlite3_step(q) == SQLITE_ROW) {
+    while (!in && bd_row(cat, q)) {
         const char *other = (const char *)sqlite3_column_text(q, 0);
         root_keys o;
         if (!other || !keys_of(other, &o)) { in = 1; break; }
@@ -275,6 +276,7 @@ int bd_root_overlaps(bd_catalog *cat, const char *path, int64_t except_id)
 
 bd_status bd_root_drive_check(bd_catalog *cat, const char *path)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     root_keys k;
     if (!keys_of(path, &k)) return BD_ERR_NOMEM;
     sqlite3_stmt *q;
@@ -286,7 +288,7 @@ bd_status bd_root_drive_check(bd_catalog *cat, const char *path)
         return bd_fail_db(cat, "drive lookup");
     }
     bd_status s = BD_OK;
-    while (s == BD_OK && sqlite3_step(q) == SQLITE_ROW) {
+    while (s == BD_OK && bd_row(cat, q)) {
         const char *label = (const char *)sqlite3_column_text(q, 0), *other = (const char *)sqlite3_column_text(q, 1);
         int place = sqlite3_column_int(q, 2);
         root_keys o;
@@ -316,7 +318,7 @@ bd_status bd_root_drive_check(bd_catalog *cat, const char *path)
     }
     sqlite3_finalize(q);
     keys_free(&k);
-    return s;
+    return bd_rows_ok(cat, reads, s);
 }
 
 /* 1 if dir is a folder that holds a folder named like a database's id (36
@@ -425,6 +427,7 @@ static char *root_path(const char *folder);
 
 bd_status bd_drive_root_check(bd_catalog *cat, const char *folder)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     char *full = root_path(folder);
     root_keys k;
     if (!full || !keys_of(full, &k)) {
@@ -438,7 +441,7 @@ bd_status bd_drive_root_check(bd_catalog *cat, const char *folder)
         return bd_fail_db(cat, "source lookup");
     }
     bd_status s = BD_OK;
-    while (s == BD_OK && sqlite3_step(q) == SQLITE_ROW) {
+    while (s == BD_OK && bd_row(cat, q)) {
         const char *other = (const char *)sqlite3_column_text(q, 0);
         root_keys o;
         if (!other || !keys_of(other, &o)) { s = BD_ERR_NOMEM; break; }
@@ -465,7 +468,7 @@ bd_status bd_drive_root_check(bd_catalog *cat, const char *folder)
     sqlite3_finalize(q);
     keys_free(&k);
     free(full);
-    return s;
+    return bd_rows_ok(cat, reads, s);
 }
 
 bd_status bd_source_add(bd_catalog *cat, const char *folder, int64_t *out_id)
@@ -627,6 +630,7 @@ static char *last_names(const char *path, int n)
  * drive): its place cannot be told. */
 static bd_status roots_inside(bd_catalog *cat, const char *path, inner_root **out, int *count, int *by_link)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     *out = NULL;
     *count = 0;
     if (by_link) *by_link = 0;
@@ -640,7 +644,7 @@ static bd_status roots_inside(bd_catalog *cat, const char *path, inner_root **ou
     bd_status s = BD_OK;
     inner_root *list = NULL;
     int n = 0;
-    while (s == BD_OK && sqlite3_step(q) == SQLITE_ROW) {
+    while (s == BD_OK && bd_row(cat, q)) {
         const char *other = (const char *)sqlite3_column_text(q, 1);
         root_keys o;
         if (!other || !keys_of(other, &o)) { s = BD_ERR_NOMEM; break; }
@@ -675,7 +679,7 @@ static bd_status roots_inside(bd_catalog *cat, const char *path, inner_root **ou
     if (s != BD_OK) { inner_free(list, n); return s; }
     *out = list;
     *count = n;
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 int bd_roots_inside(bd_catalog *cat, const char *folder, bd_root_fn fn, void *ctx)
@@ -909,13 +913,14 @@ bd_status bd_source_add_holding(bd_catalog *cat, const char *folder, int64_t *ou
 
 bd_status bd_sources_fix_names(bd_catalog *cat, bd_log_fn log, void *log_ctx)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db, "SELECT id, name FROM sources ORDER BY id", -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list sources");
     typedef struct { int64_t id; char *name; } bad_name;
     bad_name bad[8];
     size_t n = 0;
-    while (n < sizeof(bad) / sizeof(bad[0]) && sqlite3_step(q) == SQLITE_ROW) {
+    while (n < sizeof(bad) / sizeof(bad[0]) && bd_row(cat, q)) {
         const char *name = (const char *)sqlite3_column_text(q, 1);
         if (!name_reserved(name)) continue;
         bad[n].id = sqlite3_column_int64(q, 0);
@@ -947,7 +952,7 @@ bd_status bd_sources_fix_names(bd_catalog *cat, bd_log_fn log, void *log_ctx)
         free(name);
         free(bad[i].name);
     }
-    return s;
+    return bd_rows_ok(cat, reads, s);
 }
 
 /* ---- Skip list ------------------------------------------------------------ */
@@ -2018,7 +2023,7 @@ static int unread_folders_keep(scan_ctx *c, int whole)
     size_t n = 0, cap = 0;
     if (sqlite3_prepare_v2(c->cat->db, "SELECT rel_path FROM unread_folders WHERE source_id=?", -1, &q, NULL) != SQLITE_OK) goto done;
     sqlite3_bind_int64(q, 1, c->source_id);
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(c->cat, q)) {
         if (n == cap) {
             cap = cap ? cap * 2 : 8;
             char **more = realloc(old, cap * sizeof(*more));
@@ -2496,7 +2501,7 @@ char *bd_root_holding(bd_catalog *cat, const char *path)
     sqlite3_stmt *q;
     char *found = NULL;
     if (sqlite3_prepare_v2(cat->db, "SELECT path FROM sources WHERE active=1 ORDER BY id", -1, &q, NULL) == SQLITE_OK) {
-        while (!found && sqlite3_step(q) == SQLITE_ROW) {
+        while (!found && bd_row(cat, q)) {
             const char *root = (const char *)sqlite3_column_text(q, 0);
             root_keys o;
             if (root && keys_of(root, &o)) {
@@ -2598,7 +2603,7 @@ int bd_key_sheet_risk(bd_catalog *cat, const char *path, char **what)
                            "SELECT label, last_root, secondary FROM media WHERE kind='drive' AND last_root IS NOT NULL"
                            " AND last_root<>'' ORDER BY secondary, id",
                            -1, &q, NULL) == SQLITE_OK) {
-        while (!found && sqlite3_step(q) == SQLITE_ROW) {
+        while (!found && bd_row(cat, q)) {
             root_keys o;
             if (!keys_of((const char *)sqlite3_column_text(q, 1), &o)) continue;
             if (keys_same(&k, &o) || keys_inside(&k, &o)) {
@@ -2634,7 +2639,7 @@ static int in_a_root(bd_catalog *cat, const char *path)
     sqlite3_stmt *q;
     int in = 0;
     if (sqlite3_prepare_v2(cat->db, "SELECT path FROM sources WHERE active=1", -1, &q, NULL) == SQLITE_OK) {
-        while (!in && sqlite3_step(q) == SQLITE_ROW) {
+        while (!in && bd_row(cat, q)) {
             char *okey = root_key((const char *)sqlite3_column_text(q, 0));
             in = okey && (strcmp(key, okey) == 0 || key_inside(key, okey));
             free(okey);
@@ -2672,6 +2677,7 @@ static void note_link(scan_ctx *c, const char *rel)
 
 bd_status bd_list_links(bd_catalog *cat, bd_link_fn fn, void *ctx)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT l.source_id, s.name, l.rel_path, l.target, l.is_dir,"
@@ -2680,7 +2686,7 @@ bd_status bd_list_links(bd_catalog *cat, bd_link_fn fn, void *ctx)
                            " ORDER BY s.name COLLATE NOCASE, l.rel_path COLLATE NOCASE",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list links");
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         bd_link_info info;
         info.source_id = sqlite3_column_int64(q, 0);
         info.source_name = (const char *)sqlite3_column_text(q, 1);
@@ -2692,7 +2698,7 @@ bd_status bd_list_links(bd_catalog *cat, bd_link_fn fn, void *ctx)
         if (fn(ctx, &info) != 0) break;
     }
     sqlite3_finalize(q);
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 bd_status bd_link_decline(bd_catalog *cat, const char *target)
@@ -2945,7 +2951,7 @@ static int renamed_left_out(scan_ctx *c, const char *rel, const bd_stat_t *st)
     int own = 0, from_here = 0, again = 0;
     sqlite3_reset(c->was_find);
     sqlite3_bind_text(c->was_find, 1, id, -1, SQLITE_TRANSIENT);
-    while (!line && sqlite3_step(c->was_find) == SQLITE_ROW) {
+    while (!line && bd_row(c->cat, c->was_find)) {
         if (sqlite3_column_int(c->was_find, 2) != st->is_dir || sqlite3_column_int64(c->was_find, 0) != made ||
             sqlite3_column_int64(c->was_find, 1) != left_out_mtime(st, made))
             continue;
@@ -3145,7 +3151,7 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
         int64_t old_parent = sqlite3_column_type(c->find_node, 11) == SQLITE_NULL ? 0 : sqlite3_column_int64(c->find_node, 11);
         int64_t old_btime = sqlite3_column_int64(c->find_node, 13);
         as_it_was = old_parent == parent && !sqlite3_column_int(c->find_node, 4) && !sqlite3_column_int(c->find_node, 12) &&
-                    (!st->btime_ns || st->btime_ns == old_btime);
+                    (!st->btime_ns || st->btime_ns == old_btime) && sqlite3_column_int64(c->find_node, 14) == st->attrs;
         node_id = sqlite3_column_int64(c->find_node, 0);
         old_size = sqlite3_column_int64(c->find_node, 1);
         old_mtime = sqlite3_column_int64(c->find_node, 2);
@@ -3210,6 +3216,7 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
         if (key) sqlite3_bind_text(c->insert_node, 7, key, -1, SQLITE_TRANSIENT);
         else sqlite3_bind_null(c->insert_node, 7);
         sqlite3_bind_int64(c->insert_node, 8, st->btime_ns);
+        sqlite3_bind_int64(c->insert_node, 9, st->attrs);
         if (sqlite3_step(c->insert_node) != SQLITE_DONE) { free(key); c->db_error = 1; return 1; }
         node_id = sqlite3_last_insert_rowid(c->cat->db);
         if (st->is_dir) forget_parent(c);
@@ -3234,6 +3241,7 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
         sqlite3_bind_int64(c->touch_node, 2, c->scan_ms);
         sqlite3_bind_int64(c->touch_node, 3, st->btime_ns);
         sqlite3_bind_int64(c->touch_node, 4, node_id);
+        sqlite3_bind_int64(c->touch_node, 5, st->attrs);
         if (sqlite3_step(c->touch_node) != SQLITE_DONE) { free(key); c->db_error = 1; return 1; }
     }
     free(key);
@@ -4077,7 +4085,7 @@ static size_t load_probes(bd_catalog *cat, int64_t src, const char *under, probe
         sqlite3_bind_int64(q, 1, src);
         if (under) sqlite3_bind_text(q, 2, under, -1, SQLITE_STATIC);
         else sqlite3_bind_null(q, 2);
-        while (n < 64 && sqlite3_step(q) == SQLITE_ROW) {
+        while (n < 64 && bd_row(cat, q)) {
             const char *rel = (const char *)sqlite3_column_text(q, 0);
             if (!rel || !(((*out)[n].rel = bd_strdup(rel)))) continue;
             (*out)[n].is_dir = sqlite3_column_int(q, 1);
@@ -4191,7 +4199,7 @@ static int root_shift(bd_catalog *cat, int64_t src, const char *old_path, const 
     if (sqlite3_prepare_v2(cat->db, "SELECT rel_path FROM nodes WHERE source_id=? AND is_dir=1 AND deleted=0 AND rel_path<>''"
                                     " AND instr(rel_path,'/')=0 LIMIT 1000", -1, &q, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(q, 1, src);
-        while (sqlite3_step(q) == SQLITE_ROW) {
+        while (bd_row(cat, q)) {
             const char *t = (const char *)sqlite3_column_text(q, 0);
             if (t) names_add(&tops, t, strlen(t));
         }
@@ -4399,7 +4407,7 @@ static int64_t rebase_marks(bd_catalog *cat, int64_t src, int up, const name_lis
         name_list rels = {0};
         int64_t *added = NULL;
         size_t cap = 0;
-        while (sqlite3_step(q) == SQLITE_ROW) {
+        while (bd_row(cat, q)) {
             const char *r = (const char *)sqlite3_column_text(q, 0);
             if (!r) continue;
             if (rels.n == cap) {
@@ -4652,13 +4660,13 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
 
     struct { sqlite3_stmt **st; const char *sql; } stmts[] = {
         {&c.find_node, "SELECT n.id, n.size, n.mtime_ns, n.current_version_id, n.deleted*(1+n.left_out), v.hash, t.ctime_ns,"
-                       " tr.node_id, tr.efs, tr.size, tr.data_bytes, n.parent_id, n.deleted_ack, n.btime_ns FROM nodes n"
+                       " tr.node_id, tr.efs, tr.size, tr.data_bytes, n.parent_id, n.deleted_ack, n.btime_ns, n.attrs FROM nodes n"
                        " LEFT JOIN versions v ON v.id=n.current_version_id LEFT JOIN file_change_times t ON t.node_id=n.id"
                        " LEFT JOIN file_traits tr ON tr.node_id=n.id"
                        " WHERE n.source_id=? AND n.rel_path=? AND n.is_dir=?"},
         {&c.find_parent, "SELECT id FROM nodes WHERE source_id=? AND rel_path=? AND is_dir=1"},
-        {&c.insert_node, "INSERT INTO nodes(source_id,parent_id,rel_path,name,is_dir,last_seen_ms,rel_fold,btime_ns)"
-                         " VALUES(?,?,?,?,?,?,?,?)"},
+        {&c.insert_node, "INSERT INTO nodes(source_id,parent_id,rel_path,name,is_dir,last_seen_ms,rel_fold,btime_ns,attrs)"
+                         " VALUES(?,?,?,?,?,?,?,?,?)"},
         /* The same name in other letter case, not seen yet in this scan. */
         {&c.find_case, "SELECT n.id, n.size, n.mtime_ns, n.current_version_id, n.deleted*(1+n.left_out), v.hash, t.ctime_ns,"
                        " tr.node_id, tr.efs, tr.size, tr.data_bytes FROM nodes n"
@@ -4668,7 +4676,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
                        " AND NOT EXISTS(SELECT 1 FROM temp.scan_seen s WHERE s.node_id=n.id) ORDER BY n.deleted, n.id LIMIT 1"},
         {&c.rename_node, "UPDATE nodes SET rel_path=?, name=? WHERE id=?"},
         {&c.touch_node, "UPDATE nodes SET parent_id=?1, last_seen_ms=?2, deleted=0, deleted_ack=0,"
-                        " btime_ns=CASE WHEN ?3<>0 THEN ?3 ELSE btime_ns END WHERE id=?4"},
+                        " btime_ns=CASE WHEN ?3<>0 THEN ?3 ELSE btime_ns END, attrs=?5 WHERE id=?4"},
         {&c.other_kind, "SELECT id, rel_path FROM nodes WHERE source_id=? AND rel_path=? AND is_dir=? AND deleted=0"},
         {&c.other_kind_fold, "SELECT id, rel_path FROM nodes WHERE source_id=? AND rel_fold=? AND is_dir=? AND deleted=0"},
         {&c.note_kind, "INSERT OR IGNORE INTO temp.scan_kind(node_id) VALUES(?)"},
@@ -5225,7 +5233,7 @@ static void pairs_from_deleted(bd_catalog *cat, int64_t src, const char *g, mv_p
         return;
     sqlite3_bind_int64(q, 1, src);
     sqlite3_bind_text(q, 2, g, -1, SQLITE_STATIC);
-    while (sqlite3_step(q) == SQLITE_ROW)
+    while (bd_row(cat, q))
         pairs_add(out, src, (const char *)sqlite3_column_text(q, 0), sqlite3_column_int64(q, 1),
                   (const char *)sqlite3_column_text(q, 2));
     sqlite3_finalize(q);
@@ -5282,7 +5290,7 @@ static void follow_marks(bd_catalog *cat, const mv_pairs *pairs, bd_scan_stats *
         sqlite3_stmt *q;
         if (sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) continue;
         mv_pairs marks = {NULL, 0, 0};
-        while (sqlite3_step(q) == SQLITE_ROW)
+        while (bd_row(cat, q))
             pairs_add(&marks, sqlite3_column_int64(q, 0), (const char *)sqlite3_column_text(q, 1), 0, "");
         sqlite3_finalize(q);
         for (size_t i = 0; i < marks.n; i++) {
@@ -5407,7 +5415,7 @@ static int64_t drop_left_out(bd_catalog *cat, int64_t src, const skip_list *own,
                            " AND NOT EXISTS(SELECT 1 FROM versions v JOIN copies c ON c.version_id=v.id WHERE v.node_id=n.id)",
                            -1, &q, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(q, 1, src);
-        while (sqlite3_step(q) == SQLITE_ROW) {
+        while (bd_row(cat, q)) {
             if (!skip_any(own, (const char *)sqlite3_column_text(q, 1), 0)) continue;
             if (nid == cap) {
                 size_t nc = cap ? cap * 2 : 64;
@@ -5450,7 +5458,7 @@ static int64_t drop_left_out(bd_catalog *cat, int64_t src, const skip_list *own,
         sqlite3_prepare_v2(cat->db, "SELECT MAX(deleted=0) FROM nodes WHERE parent_id=?", -1, &kids, NULL);
         sqlite3_prepare_v2(cat->db, "UPDATE nodes SET deleted=1 WHERE id=?", -1, &gone, NULL);
         sqlite3_bind_int64(q, 1, src);
-        while (kids && gone && sqlite3_step(q) == SQLITE_ROW) {
+        while (kids && gone && bd_row(cat, q)) {
             if (!skip_any(own, (const char *)sqlite3_column_text(q, 1), 1)) continue;
             sqlite3_reset(kids);
             sqlite3_bind_int64(kids, 1, sqlite3_column_int64(q, 0));
@@ -5506,7 +5514,7 @@ static void pairs_left_out(bd_catalog *cat, mv_pairs *out)
                            " JOIN nodes nd ON nd.id=w.id",
                            -1, &q, NULL) != SQLITE_OK)
         return;
-    while (sqlite3_step(q) == SQLITE_ROW)
+    while (bd_row(cat, q))
         pairs_add(out, sqlite3_column_int64(q, 0), (const char *)sqlite3_column_text(q, 1), sqlite3_column_int64(q, 2),
                   (const char *)sqlite3_column_text(q, 3));
     sqlite3_finalize(q);
@@ -5543,7 +5551,7 @@ static void follow_skip_lines(bd_catalog *cat, const mv_pairs *moved, bd_scan_st
     char *roots[512];
     int news[512];
     int nid = 0;
-    while (nid < 512 && sqlite3_step(q) == SQLITE_ROW) {
+    while (nid < 512 && bd_row(cat, q)) {
         ids[nid] = sqlite3_column_int64(q, 0);
         roots[nid] = bd_strdup(sqlite3_column_text(q, 1) ? (const char *)sqlite3_column_text(q, 1) : "");
         news[nid] = sqlite3_column_int(q, 2);
@@ -5720,7 +5728,7 @@ static void say_lost_marks(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn log,
         sqlite3_stmt *lk = NULL;
         sqlite3_prepare_v2(cat->db, "SELECT target FROM temp.links WHERE source_id=?1 AND (rel_path=?2"
                                     " OR substr(?2,1,length(rel_path)+1)=rel_path||'/') LIMIT 1", -1, &lk, NULL);
-        while (sqlite3_step(q) == SQLITE_ROW) {
+        while (bd_row(cat, q)) {
             char *name = mark_name(cat, sqlite3_column_int64(q, 0), (const char *)sqlite3_column_text(q, 1));
             const char *nm = name ? name : (const char *)sqlite3_column_text(q, 1);
             stats->marks_lost++;
@@ -5825,6 +5833,7 @@ static int match_stopped(bd_catalog *cat, int64_t began_ms)
 
 static bd_status pair_in_folders(bd_catalog *cat, int64_t began_ms)
 {
+    int64_t reads = cat->reads_failed;
     sqlite3_stmt *dirs = NULL, *first = NULL, *same = NULL, *paired = NULL, *total = NULL, *cnt = NULL, *add = NULL, *left = NULL;
     bd_status s = BD_OK;
     {
@@ -5875,7 +5884,7 @@ static bd_status pair_in_folders(bd_catalog *cat, int64_t began_ms)
         s = BD_ERR_DB;
         goto out;
     }
-    while (sqlite3_step(dirs) == SQLITE_ROW) {
+    while (bd_row(cat, dirs)) {
         int64_t gs = sqlite3_column_int64(dirs, 0);
         if (match_stopped(cat, began_ms)) { s = BD_ERR_CANCELLED; break; }
         /* Those of a folder that moved whole were paired with the folder
@@ -5899,7 +5908,7 @@ static bd_status pair_in_folders(bd_catalog *cat, int64_t began_ms)
             sqlite3_bind_text(same, 1, (const char *)sqlite3_column_text(first, 1), -1, SQLITE_TRANSIENT);
             sqlite3_bind_int64(same, 2, sqlite3_column_int64(first, 2));
             sqlite3_bind_text(same, 3, frel && strlen(frel) > strlen(gr) ? frel + strlen(gr) : "", -1, SQLITE_TRANSIENT);
-            while (frel && sqlite3_step(same) == SQLITE_ROW) {
+            while (frel && bd_row(cat, same)) {
                 char *f = folder_of(gr, frel, (const char *)sqlite3_column_text(same, 1));
                 place_add(cand, &nc, 16, sqlite3_column_int64(same, 0), f);
                 free(f);
@@ -5917,7 +5926,7 @@ static bd_status pair_in_folders(bd_catalog *cat, int64_t began_ms)
         sqlite3_reset(paired);
         sqlite3_bind_int64(paired, 1, gs);
         sqlite3_bind_text(paired, 2, gr, -1, SQLITE_TRANSIENT);
-        while (sqlite3_step(paired) == SQLITE_ROW) {
+        while (bd_row(cat, paired)) {
             char *f = folder_of(gr, (const char *)sqlite3_column_text(paired, 0), (const char *)sqlite3_column_text(paired, 2));
             int before = nc;
             place_add(cand, &nc, 16, sqlite3_column_int64(paired, 1), f);
@@ -5962,7 +5971,7 @@ out:
     sqlite3_finalize(cnt);
     sqlite3_finalize(add);
     sqlite3_finalize(left);
-    return s;
+    return bd_rows_ok(cat, reads, s);
 }
 
 /* The files of every root not deleted. -1 on an error. */
@@ -6003,7 +6012,7 @@ static int was_encrypted(bd_catalog *cat, int64_t src, const char *rel)
  * scan. */
 static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)
 {
-    int64_t began_ms = bd_now_ms();
+    int64_t began_ms = bd_now_ms(), reads = cat->reads_failed;
     if (sqlite3_create_function_v2(cat->db, "bd_reversed", 1, SQLITE_UTF8 | SQLITE_DETERMINISTIC, NULL, reversed_fn, NULL, NULL,
                                    NULL) != SQLITE_OK ||
         bd_exec(cat, "DELETE FROM temp.mv_gone; DELETE FROM temp.mv_new; DELETE FROM temp.mv_dirs; DELETE FROM temp.mv_pair;"
@@ -6088,7 +6097,7 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
     mv_pairs went = {NULL, 0, 0};
     pair *pairs = NULL;
     size_t np = 0, cap = 0;
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         if (np == cap) {
             size_t nc = cap ? cap * 2 : 64;
             pair *pp = realloc(pairs, nc * sizeof(pair));
@@ -6211,7 +6220,7 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
             sqlite3_prepare_v2(cat->db, "SELECT COALESCE(n.parent_id,0) FROM nodes n WHERE n.id=? AND n.is_dir=1 AND n.deleted=1"
                                         " AND NOT EXISTS(SELECT 1 FROM nodes c WHERE c.parent_id=n.id)", -1, &empty, NULL) != SQLITE_OK)
             s = bd_fail_db(cat, "tidy moved folders");
-        while (s == BD_OK && sqlite3_step(each) == SQLITE_ROW) {
+        while (s == BD_OK && bd_row(cat, each)) {
             for (int64_t id = sqlite3_column_int64(each, 0); id;) {
                 sqlite3_reset(empty);
                 sqlite3_bind_int64(empty, 1, id);
@@ -6239,7 +6248,7 @@ done:
     sqlite3_finalize(names);
     sqlite3_finalize(mark[0]);
     sqlite3_finalize(mark[1]);
-    return s;
+    return bd_rows_ok(cat, reads, s);
 }
 
 /* ---- Files in use --------------------------------------------------------- */
@@ -6257,13 +6266,14 @@ void bd_note_in_use(bd_catalog *cat, const char *path, int64_t size)
 
 bd_status bd_list_in_use(bd_catalog *cat, bd_in_use_fn fn, void *ctx)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db, "SELECT path, size FROM temp.in_use ORDER BY path", -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list files in use");
-    while (sqlite3_step(q) == SQLITE_ROW)
+    while (bd_row(cat, q))
         if (fn(ctx, (const char *)sqlite3_column_text(q, 0), sqlite3_column_int64(q, 1)) != 0) break;
     sqlite3_finalize(q);
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 bd_status bd_substitute_add(bd_catalog *cat, const char *path, const char *staged)
@@ -6449,7 +6459,7 @@ static void say_kind_changed(bd_catalog *cat, bd_log_fn log, void *log_ctx)
                                     " WHERE n.deleted=1 AND n.current_version_id IS NOT NULL ORDER BY n.source_id, n.rel_path",
                            -1, &q, NULL) != SQLITE_OK)
         return;
-    while (sqlite3_step(q) == SQLITE_ROW)
+    while (bd_row(cat, q))
         bd_logf(log, log_ctx, "a file is a folder now: %s; the file is kept as a deleted file, with its copies",
                 (const char *)sqlite3_column_text(q, 0));
     sqlite3_finalize(q);
@@ -6457,6 +6467,7 @@ static void say_kind_changed(bd_catalog *cat, bd_log_fn log, void *log_ctx)
 
 bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     bd_scan_stats local;
     if (!stats) stats = &local;
     memset(stats, 0, sizeof(*stats));
@@ -6482,7 +6493,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
     src *list = NULL;
     size_t len = 0;
     int64_t scan_ms = bd_now_ms();
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         /* last_seen_ms marks what this scan saw, so it must move forward. */
         int64_t prev = sqlite3_column_int64(q, 2);
         if (scan_ms <= prev) scan_ms = prev + 1;
@@ -6740,7 +6751,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
      * change) is not counted again (bd_memo_key). */
     bd_own_end(cat, own);
     if (began && bd_commit_bookkeeping(cat, sqlite3_total_changes64(cat->db)) != 0) bd_exec(cat, "ROLLBACK");
-    return s;
+    return bd_rows_ok(cat, reads, s);
 }
 
 /* ---- What the last scan found ---------------------------------------------- */

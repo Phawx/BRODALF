@@ -1710,9 +1710,9 @@ $ search nothing like it --json
 
 $ versions Docs letter.txt
 [exit 0]
-v2   current          352 bytes  ff921f3b33ae0b14...  no copy
-v1                    180 bytes  d42ed4913e4a6aab...  on Blue (ok, connected, not read back yet) Docs/letter.txt
-v1                    180 bytes  d42ed4913e4a6aab...  on Red (ok, connected, not read back yet) Docs/letter.txt
+v2   current          352 bytes  ff921f3b33ae0b14...  modified 2021-03-02 12:00:00, found <today>  no copy
+v1                    180 bytes  d42ed4913e4a6aab...  modified 2021-03-01 12:00:00, found <today>  on Blue (ok, connected, not read back yet) Docs/letter.txt
+v1                    180 bytes  d42ed4913e4a6aab...  modified 2021-03-01 12:00:00, found <today>  on Red (ok, connected, not read back yet) Docs/letter.txt
 what restore gives now: v1 (v2, the current one, has no good copy to restore from)
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
@@ -1725,6 +1725,7 @@ $ versions Docs letter.txt --json
   "restore_gives": false,
   "bytes": 352,
   "checksum": "ff921f3b33ae0b14ccf9e0b6f5b94aa1703922fde5e5572a05ff0c11d3378064",
+  "modified_ms": 1614686400000,
   "first_seen_ms": <now>
  },
  {
@@ -1733,6 +1734,7 @@ $ versions Docs letter.txt --json
   "restore_gives": true,
   "bytes": 180,
   "checksum": "d42ed4913e4a6aab5a2005036969d0be78b07feacebc400a6df0a9b412758c1b",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Blue",
   "path_on_drive": "Docs/letter.txt",
@@ -1752,6 +1754,7 @@ $ versions Docs letter.txt --json
   "restore_gives": true,
   "bytes": 180,
   "checksum": "d42ed4913e4a6aab5a2005036969d0be78b07feacebc400a6df0a9b412758c1b",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Red",
   "path_on_drive": "Docs/letter.txt",

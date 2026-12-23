@@ -200,6 +200,12 @@ if(BRODALF_BUILD_TESTS)
                  COMMAND test_win_ctrl_c $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-ctrl-c)
         set_tests_properties(cli_ctrl_c_windows PROPERTIES TIMEOUT 300)
     endif()
+    # A database's disk that is full, names taken on a drive, test files
+    # left by a drive test cut short.
+    add_executable(r1_e3_engine tests/r1_e3_engine.c)
+    target_link_libraries(r1_e3_engine PRIVATE brodalf_core)
+    target_include_directories(r1_e3_engine PRIVATE src)
+    add_test(NAME r1_e3_engine COMMAND r1_e3_engine)
     add_executable(test_read_back tests/test_read_back.c)
     target_link_libraries(test_read_back PRIVATE brodalf_core)
     target_include_directories(test_read_back PRIVATE src)
@@ -610,6 +616,11 @@ if(BRODALF_BUILD_TESTS)
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_026g.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-026g
                              --fail=$<TARGET_FILE:fail_io>)
+            # Names that are taken on a drive, restores whose folder is not
+            # there or goes away, attributes, versions with their dates.
+            add_test(NAME r1_e3
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r1_e3.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r1-e3)
             add_test(NAME gui_text_026g
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_026g.py ${CMAKE_CURRENT_SOURCE_DIR})
             add_test(NAME r1_e7_speed

@@ -64,11 +64,11 @@ bd_status bd_target_set(bd_catalog *cat, const bd_target *t)
 /* A query over temp.risk_files or temp.risk_groups as things are now
  * (survey.c), begun: another thread may make them again, so all of them is
  * read in this first step, under the database's lock (each such query sorts
- * or adds up what it gives). ?1 the copies wanted, ?3 the root. The step's
- * result; NULL in *q when it cannot be. */
+ * or adds up what it gives). ?1 the copies wanted, ?3 the root. 1 when
+ * there is a row (bd_row); NULL in *q when it cannot be. */
 static int risk_begin(bd_catalog *cat, const char *sql, int copies, int64_t source_id, sqlite3_stmt **q)
 {
-    int rc = SQLITE_ERROR;
+    int more = 0;
     *q = NULL;
     bd_db_lock(cat);
     if (bd_survey_get(cat) && sqlite3_prepare_v2(cat->db, sql, -1, q, NULL) == SQLITE_OK) {
@@ -77,18 +77,19 @@ static int risk_begin(bd_catalog *cat, const char *sql, int copies, int64_t sour
         sqlite3_bind_int(*q, 11, EROFS);
         sqlite3_bind_int(*q, 12, EACCES);
         sqlite3_bind_int(*q, 13, EPERM);
-        rc = sqlite3_step(*q);
+        more = bd_row(cat, *q);
     }
     bd_db_unlock(cat);
-    return rc;
+    return more;
 }
 
 static bd_status at_risk(bd_catalog *cat, const bd_target *t, int64_t source_id, bd_risk_fn fn, void *ctx, bd_risk_stats *stats)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     sqlite3_stmt *q;
 
     if (stats) {
-        if (bd_survey_risk(cat, t->copies, source_id, stats) != 0) return bd_fail_db(cat, "count files at risk");
+        if (bd_survey_risk(cat, t->copies, source_id, stats) != 0) return bd_rows_failed(cat, reads, "count files at risk");
         /* Those in folders set to be encrypted wait for the passphrase on
          * any drive, while it is not entered. */
         if (!bd_catalog_has_passphrase(cat) || cat->have_key) stats->files_need_passphrase = 0;
@@ -101,7 +102,7 @@ static bd_status at_risk(bd_catalog *cat, const bd_target *t, int64_t source_id,
     }
     if (!fn) return BD_OK;
 
-    int rc = risk_begin(cat,
+    int more = risk_begin(cat,
                            "SELECT r.id, r.source_id, s.name, n.rel_path, r.size, r.cp, r.older, r.oo,"
                            " CASE WHEN r.oo<3 THEN 0 ELSE COALESCE((SELECT u.why FROM unread_files u WHERE u.node_id=r.id"
                            "  AND u.version_id IS r.v),1) END"
@@ -109,8 +110,8 @@ static bd_status at_risk(bd_catalog *cat, const bd_target *t, int64_t source_id,
                            " WHERE ?3=0 OR r.source_id=?3"
                            " ORDER BY r.cp, s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE",
                         t->copies, source_id, &q);
-    if (!q) return bd_fail_db(cat, "list files at risk");
-    for (; rc == SQLITE_ROW; rc = sqlite3_step(q)) {
+    if (!q) return bd_rows_failed(cat, reads, "list files at risk");
+    for (; more; more = bd_row(cat, q)) {
         bd_risk_info info;
         memset(&info, 0, sizeof(info));
         info.node_id = sqlite3_column_int64(q, 0);
@@ -125,7 +126,7 @@ static bd_status at_risk(bd_catalog *cat, const bd_target *t, int64_t source_id,
         if (fn(ctx, &info) != 0) break;
     }
     sqlite3_finalize(q);
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 /* The full copies: every live file's good copies that count, one for each
@@ -134,6 +135,7 @@ static bd_status at_risk(bd_catalog *cat, const bd_target *t, int64_t source_id,
  * as it is now (critique 0.26.0, 1). */
 bd_status bd_backup_sets(bd_catalog *cat, bd_set_progress *out, int cap, int *sets)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     bd_target t;
     bd_target_get(cat, &t);
     if (sets) *sets = t.copies;
@@ -161,11 +163,12 @@ bd_status bd_backup_sets(bd_catalog *cat, bd_set_progress *out, int cap, int *se
         }
     }
     bd_db_unlock(cat);
-    return all ? BD_OK : bd_fail_db(cat, "work out the backup sets");
+    return all ? BD_OK : bd_rows_failed(cat, reads, "work out the backup sets");
 }
 
 bd_status bd_backup_set_drives(bd_catalog *cat, bd_set_drive *out, int cap, int *n)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     if (n) *n = 0;
     if (!out || cap <= 0) return BD_OK;
     bd_db_lock(cat);
@@ -179,9 +182,9 @@ bd_status bd_backup_set_drives(bd_catalog *cat, bd_set_drive *out, int cap, int 
         out[got].files_unread = p[got].files - p[got].files_read_back;
     }
     bd_db_unlock(cat);
-    if (!all) return bd_fail_db(cat, "work out which drives make up each full copy");
+    if (!all) return bd_rows_failed(cat, reads, "work out which drives make up each full copy");
     if (n) *n = got;
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 bd_status bd_list_at_risk(bd_catalog *cat, int64_t source_id, bd_risk_fn fn, void *ctx, bd_risk_stats *stats)
@@ -205,6 +208,7 @@ bd_status bd_count_at_risk(bd_catalog *cat, const bd_target *t, bd_risk_stats *s
 
 bd_status bd_list_largest(bd_catalog *cat, int limit, bd_risk_fn fn, void *ctx)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     sqlite3_stmt *q;
     if (limit <= 0) limit = 100;
     if (sqlite3_prepare_v2(cat->db,
@@ -220,7 +224,7 @@ bd_status bd_list_largest(bd_catalog *cat, int limit, bd_risk_fn fn, void *ctx)
     }
     sqlite3_bind_int(q, 1, limit);
     bd_status st = BD_OK;
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         bd_risk_info info;
         bd_pass_file f;
         memset(&info, 0, sizeof(info));
@@ -231,7 +235,7 @@ bd_status bd_list_largest(bd_catalog *cat, int limit, bd_risk_fn fn, void *ctx)
         info.rel_path = (const char *)sqlite3_column_text(q, 3);
         info.size = f.size = sqlite3_column_int64(q, 4);
         f.current = sqlite3_column_int64(q, 5);
-        if (bd_pass_one(w, &f) != 0) { st = bd_fail_db(cat, "list the largest files"); break; }
+        if (bd_pass_one(w, &f) != 0) { st = bd_rows_failed(cat, reads, "list the largest files"); break; }
         /* As survey.c counts them. */
         int no_current = f.online == 2 || f.unread || !f.current;
         info.copies = info.places = no_current && f.online != 1 ? 0 : f.copies_counted;
@@ -242,11 +246,12 @@ bd_status bd_list_largest(bd_catalog *cat, int limit, bd_risk_fn fn, void *ctx)
     }
     bd_pass_close(w);
     sqlite3_finalize(q);
-    return st;
+    return bd_rows_ok(cat, reads, st);
 }
 
 bd_status bd_list_version_space(bd_catalog *cat, int limit, bd_version_space_fn fn, void *ctx)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     sqlite3_stmt *q;
     if (limit <= 0) limit = 100;
     if (sqlite3_prepare_v2(cat->db,
@@ -264,7 +269,7 @@ bd_status bd_list_version_space(bd_catalog *cat, int limit, bd_version_space_fn 
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list the files whose older versions take the most space");
     sqlite3_bind_int(q, 1, limit);
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         bd_version_space info;
         memset(&info, 0, sizeof(info));
         info.node_id = sqlite3_column_int64(q, 0);
@@ -277,7 +282,7 @@ bd_status bd_list_version_space(bd_catalog *cat, int limit, bd_version_space_fn 
         if (fn && fn(ctx, &info) != 0) break;
     }
     sqlite3_finalize(q);
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 /* SQL: drive m would help the at-risk files r (temp.risk_groups: r.v is the
@@ -333,6 +338,7 @@ bd_status bd_list_risk_help(bd_catalog *cat, bd_risk_help_fn fn, void *ctx)
 
 bd_status bd_list_risk_help_root(bd_catalog *cat, int64_t source_id, bd_risk_help_fn fn, void *ctx)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     bd_target t;
     bd_target_get(cat, &t);
     sqlite3_stmt *q;
@@ -347,7 +353,7 @@ bd_status bd_list_risk_help_root(bd_catalog *cat, int64_t source_id, bd_risk_hel
      * nor another drive on its physical disk holds a good copy of the
      * current version yet; and the file either needs more copies or is
      * missing the medium's place. */
-    int rc = risk_begin(cat,
+    int more = risk_begin(cat,
                                      "SELECT m.id, m.label, m.kind, COALESCE(m.location,''),"
                                      " EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id),"
                                      " SUM(r.files), COALESCE(SUM(r.bytes),0), m.free_bytes, COALESCE(m.total_bytes,0),"
@@ -362,15 +368,15 @@ bd_status bd_list_risk_help_root(bd_catalog *cat, int64_t source_id, bd_risk_hel
                                       * first (critique 0.25.0, 38). */
                                      " GROUP BY m.id ORDER BY 6 DESC, 7 DESC, 5 DESC, m.label COLLATE NOCASE",
                         t.copies, source_id, &q);
-    if (!q) return bd_fail_db(cat, "work out which drive helps");
+    if (!q) return bd_rows_failed(cat, reads, "work out which drive helps");
     help_row *rows = NULL;
     size_t n = 0, cap = 0;
-    for (; rc == SQLITE_ROW; rc = sqlite3_step(q)) {
+    for (; more; more = bd_row(cat, q)) {
         if (n == cap) {
             size_t ncap = cap ? cap * 2 : 8;
-            help_row *more = realloc(rows, ncap * sizeof(*more));
-            if (!more) break;
-            rows = more;
+            help_row *p = realloc(rows, ncap * sizeof(*p));
+            if (!p) break;
+            rows = p;
             cap = ncap;
         }
         help_row *w = &rows[n++];
@@ -455,7 +461,7 @@ bd_status bd_list_risk_help_root(bd_catalog *cat, int64_t source_id, bd_risk_hel
         free(rows[i].location);
     }
     free(rows);
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 typedef struct {
@@ -506,13 +512,14 @@ bd_status bd_list_risk_held(bd_catalog *cat, bd_risk_held_fn fn, void *ctx)
 
 bd_status bd_list_risk_held_root(bd_catalog *cat, int64_t source_id, bd_risk_held_fn fn, void *ctx)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     bd_target t;
     bd_target_get(cat, &t);
     if (bd_roots_left_out_fill(cat) < 0) return bd_fail_db(cat, "list the backup roots left out");
     sqlite3_stmt *q;
     /* As HELPS, but for the step that holds the drive back. After a check
      * its own copies count again, so they do not speak against it. */
-    int rc = risk_begin(cat,
+    int more = risk_begin(cat,
                                      "WITH h AS (SELECT m.id AS id, m.label AS label,"
                                      "  COALESCE((SELECT uc.why=3 FROM temp.uncounted uc WHERE uc.media_id=m.id),0) AS chk,"
                                      "  EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id) AS plugged"
@@ -534,14 +541,14 @@ bd_status bd_list_risk_held_root(bd_catalog *cat, int64_t source_id, bd_risk_hel
                                      "  AND " PLACE("m2") "=" PLACE("m3") "))"
                                      " GROUP BY h.id ORDER BY 5 DESC, 3 DESC, h.label COLLATE NOCASE",
                         t.copies, source_id, &q);
-    if (!q) return bd_fail_db(cat, "work out which drive would help");
-    for (; rc == SQLITE_ROW; rc = sqlite3_step(q)) {
+    if (!q) return bd_rows_failed(cat, reads, "work out which drive would help");
+    for (; more; more = bd_row(cat, q)) {
         bd_risk_held h = {sqlite3_column_int64(q, 0), (const char *)sqlite3_column_text(q, 1), sqlite3_column_int(q, 2),
                           sqlite3_column_int(q, 3), sqlite3_column_int64(q, 4)};
         if (fn(ctx, &h) != 0) break;
     }
     sqlite3_finalize(q);
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 /* What a drive's free space is now (plugged in) or was last seen, past what
@@ -567,6 +574,7 @@ bd_status bd_risk_unhelped(bd_catalog *cat, bd_risk_unhelped_info *out)
 
 bd_status bd_risk_unhelped_root(bd_catalog *cat, int64_t source_id, bd_risk_unhelped_info *out)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     memset(out, 0, sizeof(*out));
     bd_target t;
     bd_target_get(cat, &t);
@@ -587,7 +595,7 @@ bd_status bd_risk_unhelped_root(bd_catalog *cat, int64_t source_id, bd_risk_unhe
     typedef struct { int64_t id, free_b; char *root, *last; } row;
     row *rows = NULL;
     size_t n = 0, cap = 0;
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         if (n == cap) {
             size_t ncap = cap ? cap * 2 : 8;
             row *more = realloc(rows, ncap * sizeof(*more));
@@ -646,7 +654,7 @@ bd_status bd_risk_unhelped_root(bd_catalog *cat, int64_t source_id, bd_risk_unhe
         sqlite3_finalize(q);
         bd_own_end(cat, own);
     }
-    int rc = made != 0 ? SQLITE_ERROR : risk_begin(cat,
+    int more = made == 0 && risk_begin(cat,
                            "WITH e AS MATERIALIZED (SELECT k.size AS size, COALESCE((SELECT MAX(CASE WHEN hr.room IS NULL"
                            "   OR hr.room>=k.size - CASE WHEN hr.holes AND NOT hr.sealed"
                            "   AND NOT EXISTS(SELECT 1 FROM nodes r WHERE r.id=k.id AND " BD_SQL_MARKED("encrypt_paths", "r") ")"
@@ -661,7 +669,7 @@ bd_status bd_risk_unhelped_root(bd_catalog *cat, int64_t source_id, bd_risk_unhe
                                                    t.copies, source_id, &q);
     bd_db_unlock(cat);
     if (made != 0 || !q) return bd_fail_db(cat, "work out which files no drive can take");
-    if (rc == SQLITE_ROW) {
+    if (more) {
         out->files_no_drive = sqlite3_column_int64(q, 0);
         out->files_no_room = sqlite3_column_int64(q, 1);
         out->bytes_no_room = sqlite3_column_int64(q, 2);
@@ -669,13 +677,13 @@ bd_status bd_risk_unhelped_root(bd_catalog *cat, int64_t source_id, bd_risk_unhe
     sqlite3_finalize(q);
     /* Those no drive can help until a scan reads them (critique 0.26.0,
      * 1 and 25), or until the cloud brings them here. */
-    rc = risk_begin(cat,
+    more = risk_begin(cat,
                            "SELECT COALESCE(SUM(CASE WHEN oo>2 THEN files ELSE 0 END),0), COALESCE(SUM(CASE WHEN oo IN (1,2) THEN files ELSE 0 END),0)"
                            " FROM temp.risk_groups r WHERE (?3=0 OR r.source_id=?3)"
                            " AND NOT EXISTS(SELECT 1 FROM temp.pv_out lo WHERE lo.source_id=r.source_id)",
                     t.copies, source_id, &q);
-    if (!q) return bd_fail_db(cat, "work out which files no drive can take");
-    if (rc == SQLITE_ROW) {
+    if (!q) return bd_rows_failed(cat, reads, "work out which files no drive can take");
+    if (more) {
         out->files_unread = sqlite3_column_int64(q, 0);
         out->files_cloud = sqlite3_column_int64(q, 1);
     }
@@ -695,7 +703,7 @@ bd_status bd_risk_unhelped_root(bd_catalog *cat, int64_t source_id, bd_risk_unhe
     sqlite3_finalize(q);
     out->copies_wanted = t.copies;
     out->drives_more = t.copies > out->drives_that_count ? t.copies - out->drives_that_count : 0;
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 typedef struct {

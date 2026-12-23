@@ -866,11 +866,6 @@ msgid ""
 msgstr ""
 
 #, c-format
-msgid ""
-"A file appeared at %ls while it was being copied, so it was left alone. Back up again."
-msgstr ""
-
-#, c-format
 msgid "Could not finish writing %ls: %ls"
 msgstr ""
 
@@ -894,10 +889,6 @@ msgstr ""
 
 msgid ""
 "This drive is FAT32 and cannot hold files of 4 GB or more; reformat it as exFAT or NTFS. Such files wait for another drive."
-msgstr ""
-
-#, c-format
-msgid "%ls is full. Files that do not fit wait for another drive."
 msgstr ""
 
 #, c-format
@@ -1176,9 +1167,6 @@ msgstr ""
 
 msgid ""
 "Files that are online only (in the cloud, not on this PC) are skipped, not downloaded."
-msgstr ""
-
-msgid "The drive is full. Files that do not fit wait for another drive."
 msgstr ""
 
 #, c-format
@@ -2050,10 +2038,6 @@ msgid ""
 msgstr ""
 
 msgid "Could not make a folder for the test data on the drive."
-msgstr ""
-
-msgid ""
-"The drive stopped answering or was unplugged while the test data was written."
 msgstr ""
 
 msgid "The drive was full before any test data could be written."
@@ -3495,22 +3479,6 @@ msgid ""
 " Nothing fits on this drive after the space BRODALF keeps free on it for the database: %lld file (%ls) waits for another drive."
 msgid_plural ""
 " Nothing fits on this drive after the space BRODALF keeps free on it for the database: %lld files (%ls) wait for another drive."
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid ""
-" %ls is full: %lld file (%ls) did not fit. Every file already has the copies you want, so that is no problem."
-msgid_plural ""
-" %ls is full: %lld files (%ls) did not fit. Every file already has the copies you want, so that is no problem."
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid ""
-" %ls is full: %lld file (%ls) did not fit and waits for another drive."
-msgid_plural ""
-" %ls is full: %lld files (%ls) did not fit and wait for another drive."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -7194,12 +7162,6 @@ msgstr ""
 msgid ""
 "%ls is too small: nothing fits on it past the space BRODALF keeps free on each drive."
 msgstr ""
-
-#, c-format
-msgid "%ls is full: %lld file (%ls) did not fit."
-msgid_plural "%ls is full: %lld files (%ls) did not fit."
-msgstr[0] ""
-msgstr[1] ""
 
 #, c-format
 msgid ""
@@ -13860,4 +13822,116 @@ msgstr ""
 
 msgid ""
 "its ID turned up on another disk too, so its copies do not count: check every copy on it first"
+msgstr ""
+
+#, c-format
+msgid ""
+"Something else is at %ls on the drive, and no free name was found beside it, so it was left alone. The file was not copied."
+msgstr ""
+
+msgid ""
+"The backup stops, because the database cannot be read or written. Once that is put right, back up again: what is on the drive already is found there and not copied again."
+msgstr ""
+
+msgid ""
+"The restore stops, because the database cannot be read, so files may be missing from what it restored. Run it again once that is put right."
+msgstr ""
+
+#, c-format
+msgid "%ls has no room for some of the files. They wait for another drive."
+msgstr ""
+
+msgid ""
+"The drive has no room for some of the files. They wait for another drive."
+msgstr ""
+
+#, c-format
+msgid ""
+"Test files that a drive test cut short had left on the drive were removed: %ls (%ls)."
+msgstr ""
+
+#, c-format
+msgid "%ls was never backed up, so it was not restored."
+msgstr ""
+
+#, c-format
+msgid "%ls was not restored: every copy of it was found damaged or missing."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls more were not restored for the same reason. Only the first %ls are named here."
+msgstr ""
+
+#, c-format
+msgid ""
+"No copy of its own of %ls could be read back right. It is restored from the copy of %ls, which has the same contents."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls is on a drive or network folder that is not there. Nothing was restored."
+msgstr ""
+
+#, c-format
+msgid ""
+"The folder to restore to, %ls, could not be made: %ls. Nothing was restored."
+msgstr ""
+
+#, c-format
+msgid ""
+"The disk being restored to (%ls) stopped answering or was unplugged, so the restore stopped. What was restored is kept. Plug it in again and press Continue the restore: it carries on with the rest."
+msgstr ""
+
+#, c-format
+msgid ""
+"Half-written files that a restore cut short had left there were removed: %ls."
+msgstr ""
+
+#, c-format
+msgid ""
+"The drive stopped answering or was unplugged while the test data was written, so the test is not done. Plug it in again, and read back the %ls written before, or start the test again."
+msgstr ""
+
+msgid ""
+"The drive stopped answering or was unplugged while the test data was written, so nothing was tested. Plug it in again (the test file begun on it is removed then), and start the test again."
+msgstr ""
+
+msgid "Windows does not allow that name"
+msgstr ""
+
+msgid "a file is where a folder must go"
+msgstr ""
+
+#, c-format
+msgid ""
+" %ls has no room for %lld file (%ls). Every file already has the copies you want, so that is no problem."
+msgid_plural ""
+" %ls has no room for %lld files (%ls). Every file already has the copies you want, so that is no problem."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid " %ls has no room for %lld file (%ls), which waits for another drive."
+msgid_plural " %ls has no room for %lld files (%ls), which wait for another drive."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+" %lld copy of an older version is still damaged or missing, as you accepted before."
+msgid_plural ""
+" %lld copies of older versions are still damaged or missing, as you accepted before."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid "%ls has no room for %lld file (%ls)."
+msgid_plural "%ls has no room for %lld files (%ls)."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"The database could not be read to its end, so the lists here may leave something out. Close BRODALF and open it again; if this comes back, recover the database from a backup drive. (%ls)"
 msgstr ""

@@ -268,7 +268,7 @@ if want("30"):
         plug(ds["One"])
     SPACE.clear()
 
-# ---- 31: test files a killed test left ----
+# ---- 31: test files a killed test left are removed when the drive is plugged in ----
 if want("31"):
     b, r, db, ds = setup("c31", ("One",), size=200000)
     goal1(db)
@@ -276,21 +276,17 @@ if want("31"):
     rc, out = cut_write(db, "One", ds["One"], 60 * MB, "kill")
     if not test_files(ds["One"]):
         bad("31: no test files left by the killed test")
-    # The hint of the next command, run as printed.
-    _, o, e = run("status", db)
-    h = hint_after(o + e, "brodalf-cli drive-test") or ["drive-test", db, "One"]
-    o, e = run_hint("31", h[:4] if h[0] == "brodalf-cli" else h, 0)
-    if "left from a drive test" not in o or "remove" not in o:
-        bad("31: asked by name, the files left are not named\n" + o)
-    expect(0, "31: status names them", "status", db, out=["test files:", "remove takes them off"])
-    expect(0, "31: drives names them", "drives", db, out="remove takes them off")
+    # Nothing of it was recorded, so the next command that finds the drive
+    # plugged in removes them, says so, and they fill no backup.
+    expect(0, "31: the next command removes them", "status", db, any_="that a drive test cut short left on the drive",
+           no_out="test files:")
+    if test_files(ds["One"]):
+        bad("31: the test files are still there")
     expect(0, "31: 1 MB kept free", "option", db, "reserve_mb", "1")
     used = sum(os.lstat(os.path.join(p, f)).st_blocks * 512 for p, _, fs in os.walk(ds["One"]) for f in fs + ["."])
     SPACE[ds["One"]] = used + MB + 500000
-    expect(2, "31: the backup says what fills it", "backup", db, "One", out=["did not fit", "left from a drive test"])
+    expect(2, "31: the backup says what did not fit", "backup", db, "One", out="did not fit", no_out="left from a drive test")
     SPACE.clear()
-    expect(0, "31: remove", "drive-test", db, "One", "remove")
-    expect(0, "31: status after", "status", db, no_out="test files:")
 
 # ---- 46: read back without unplugging ----
 if want("46"):

@@ -96,6 +96,7 @@ static int mark_get(bd_catalog *cat, const char *table, int64_t source_id, const
 
 static bd_status mark_list(bd_catalog *cat, const char *table, bd_mark_fn fn, void *ctx)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     char sql[1400];
     snprintf(sql, sizeof(sql),
              "SELECT k.source_id, s.name, k.rel_path, k.added_ms,"
@@ -114,7 +115,7 @@ static bd_status mark_list(bd_catalog *cat, const char *table, bd_mark_fn fn, vo
              table);
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) return bd_fail_db(cat, "list marked files");
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         bd_mark_info m;
         m.source_id = sqlite3_column_int64(q, 0);
         m.source_name = (const char *)sqlite3_column_text(q, 1);
@@ -127,7 +128,7 @@ static bd_status mark_list(bd_catalog *cat, const char *table, bd_mark_fn fn, vo
         if (fn && fn(ctx, &m)) break;
     }
     sqlite3_finalize(q);
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 bd_status bd_star_set(bd_catalog *cat, int64_t source_id, const char *rel_path, int on)
@@ -147,6 +148,7 @@ bd_status bd_list_stars(bd_catalog *cat, bd_mark_fn fn, void *ctx)
 
 bd_status bd_list_stars_lost(bd_catalog *cat, bd_mark_fn fn, void *ctx, int64_t *count)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     if (count) *count = 0;
     sqlite3_stmt *q;
     /* As the scan says them (say_lost_marks): a root not found this
@@ -162,7 +164,7 @@ bd_status bd_list_stars_lost(bd_catalog *cat, bd_mark_fn fn, void *ctx, int64_t 
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list the stars that match nothing");
     int stop = 0;
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         if (count) ++*count;
         if (!fn || stop) continue;
         bd_mark_info m;
@@ -174,7 +176,7 @@ bd_status bd_list_stars_lost(bd_catalog *cat, bd_mark_fn fn, void *ctx, int64_t 
         stop = fn(ctx, &m);
     }
     sqlite3_finalize(q);
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 bd_status bd_starred_totals(bd_catalog *cat, int64_t *files, int64_t *bytes)
@@ -302,6 +304,7 @@ bd_status bd_encrypt_stats_get(bd_catalog *cat, bd_encrypt_stats *out)
 
 bd_status bd_encrypt_plain_media(bd_catalog *cat, bd_plain_copies_fn fn, void *ctx)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT m.label, m.secondary<>0, COUNT(*), SUM(p.older),"
@@ -309,7 +312,7 @@ bd_status bd_encrypt_plain_media(bd_catalog *cat, bd_plain_copies_fn fn, void *c
                            " GROUP BY m.id ORDER BY m.retired_ms IS NOT NULL, m.secondary, m.label COLLATE NOCASE",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list the plain copies");
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         bd_plain_on on;
         memset(&on, 0, sizeof(on));
         on.label = (const char *)sqlite3_column_text(q, 0);
@@ -320,7 +323,7 @@ bd_status bd_encrypt_plain_media(bd_catalog *cat, bd_plain_copies_fn fn, void *c
         if (fn(ctx, &on) != 0) break;
     }
     sqlite3_finalize(q);
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 int bd_plain_left_add(bd_catalog *cat, int64_t version_id, int64_t media_id, const char *path)
@@ -351,7 +354,7 @@ void bd_plain_left_check(bd_catalog *cat, struct bd_store *store, int64_t media_
         size_t n = 0, cap = 0;
         if (sqlite3_prepare_v2(cat->db, list[t], -1, &q, NULL) != SQLITE_OK) return;
         sqlite3_bind_int64(q, 1, media_id);
-        while (sqlite3_step(q) == SQLITE_ROW) {
+        while (bd_row(cat, q)) {
             bd_remote_stat st;
             if (store->ops->stat(store, (const char *)sqlite3_column_text(q, 1), &st) != 1) continue;
             if (n == cap) {
@@ -523,6 +526,7 @@ bd_status bd_place_status_get(bd_catalog *cat, int64_t media_id, bd_place_status
 
 bd_status bd_place_status_each(bd_catalog *cat, int64_t media_id, bd_place_status *out, bd_wont_fit_fn fn, void *ctx)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     memset(out, 0, sizeof(*out));
     sqlite3_stmt *q;
     int encrypted = 0;
@@ -574,7 +578,7 @@ bd_status bd_place_status_each(bd_catalog *cat, int64_t media_id, bd_place_statu
     out->keep_free_bytes = bd_test_free_bytes >= 0 ? 0 : bd_media_keep_free(cat, media_id);
     int64_t room = out->free_bytes < 0 ? -1 : out->free_bytes - out->keep_free_bytes;
     if (out->free_bytes >= 0 && room < 0) room = 0;
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         int64_t size = sqlite3_column_int64(q, 0);
         int have = sqlite3_column_int(q, 1), sealed = encrypted || sqlite3_column_int(q, 2);
         out->starred_files++;
@@ -603,5 +607,5 @@ bd_status bd_place_status_each(bd_catalog *cat, int64_t media_id, bd_place_statu
         if (sealed && !cat->have_key) out->locked_files++;
     }
     sqlite3_finalize(q);
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }

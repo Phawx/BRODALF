@@ -302,8 +302,8 @@ nothing fits reads "nothing fits (no room past the 512 MB kept free)",
 with an amber mark under **Local backups**, and a backup to every
 plugged-in drive leaves it out, with one line in the log, and asks no
 passphrase for it. Copies that did not fit count as problems only while
-files are still short of the copies you want, and every "drive is full"
-line names the drive. When files are at risk, the big button names the
+files are still short of the copies you want, and every line about a drive
+with no room names it. When files are at risk, the big button names the
 drive that gives the most of them a copy that counts, then the one where
 most fits, and says how much of it fits ("copies 1 of 97 files; 96 do not
 fit"). After a backup that ran out of room, BRODALF offers only a drive
@@ -508,7 +508,8 @@ backup to that drive removes, without asking, those of the files it writes
 again, and all of them when the drive is short of room; `leftovers
 --remove` or Check drive removes them on your word. Those a stopped restore
 left in the folder it wrote to are removed when the database is next opened,
-and BRODALF says so. On a drive that was not closed properly
+or, when that disk was unplugged, once a restore to it is done, and BRODALF
+says so. On a drive that was not closed properly
 (a power cut, or pulled out while in use) and that Windows has not checked
 since, BRODALF removes and writes over none of those either, until you
 check the drive in File Explorer (right-click the drive, Properties,
@@ -882,9 +883,11 @@ that covers as much of it as the one it failed (free up room on it first).
 A test whose writing was cut short (the drive went away, or was full well
 before its free space said) can fail a drive but not pass it: what is there
 is read back, BRODALF says how much of the planned size that was, and an
-earlier result stays until a full test. When the drive was not unplugged
-between the two steps, or the system does not tell, the result says so: a
-pass then says less, as the drive may have answered from its own memory.
+earlier result stays until a full test. The test file it was still writing
+is removed when the drive is plugged in again. When the drive was not
+unplugged between the two steps, or the system does not tell, the result
+says so: a pass then says less, as the drive may have answered from its own
+memory.
 On a drive that holds less than it says, the test data can overwrite what
 was on it already, so test a drive before you rely on it.
 
@@ -1072,6 +1075,17 @@ name, those are restored. A restore also runs when the disk the database is
 on is full or read-only: it then says that what it noted was not saved.
 **Restore deleted files** brings back deleted files as they were
 last seen, and right-clicking a version restores just that one.
+
+When the disk you restore to is unplugged partway, the restore stops and
+says so; plug it in again and press **Continue the restore**.
+
+A restored file gets back its modified and created times and, on Windows,
+its read-only, hidden and system marks (on Linux, its permissions), as the
+last scan found them; a folder the restore makes gets its marks too. Not kept are
+who owns a file and who may open it on Windows, and *alternate data
+streams*, extra data some programs attach to a file on an NTFS disk (such
+as the mark that it was downloaded). The copies on a drive are ordinary
+files: copied back by hand they are not hidden or read-only.
 
 ![Restore plan](docs/images/gui-restore-plan.png)
 
@@ -1443,6 +1457,17 @@ small files, and its check and restore of the big files fell to 41 and
 54 MB/s; the run on 5,000 files just after, on the same runner, read 207
 and 154. On Linux: back up 184 and 274, restore 176 and 261. Writing
 through to the disk is the limit there.
+
+On exFAT and FAT32, the usual formats of USB sticks, small files take
+longer than on NTFS with any program. 10,000 files of 500 bytes on
+Windows, on virtual disks of one machine; `robocopy` leaves its files in
+the PC's memory, so the time to get them onto the disk is given with it:
+
+| 10,000 small files | `robocopy`, then a flush | BRODALF, back up | BRODALF, restore onto it |
+| --- | ---: | ---: | ---: |
+| NTFS | 6 s + 2 s | 20 s | 22 s |
+| exFAT | 61 s + 20 s | 114 s | 151 s |
+| FAT32 | 10 s + 86 s | 128 s | 107 s |
 
 Where the time went, and what changed (see the
 [design notes](docs/DESIGN.md#speed)):

@@ -1482,8 +1482,8 @@ $ search nothing like it --json
 
 $ versions Docs letter.txt
 [exit 0]
-v1   current          180 bytes  d42ed4913e4a6aab...  on Blue (ok, connected, not read back yet) Docs/letter.txt
-v1   current          180 bytes  d42ed4913e4a6aab...  on Red (ok, connected, not read back yet) Docs/letter.txt
+v1   current          180 bytes  d42ed4913e4a6aab...  modified 2021-03-01 12:00:00, found <today>  on Blue (ok, connected, not read back yet) Docs/letter.txt
+v1   current          180 bytes  d42ed4913e4a6aab...  modified 2021-03-01 12:00:00, found <today>  on Red (ok, connected, not read back yet) Docs/letter.txt
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
 $ versions Docs letter.txt --json
@@ -1495,6 +1495,7 @@ $ versions Docs letter.txt --json
   "restore_gives": true,
   "bytes": 180,
   "checksum": "d42ed4913e4a6aab5a2005036969d0be78b07feacebc400a6df0a9b412758c1b",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Blue",
   "path_on_drive": "Docs/letter.txt",
@@ -1514,6 +1515,7 @@ $ versions Docs letter.txt --json
   "restore_gives": true,
   "bytes": 180,
   "checksum": "d42ed4913e4a6aab5a2005036969d0be78b07feacebc400a6df0a9b412758c1b",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Red",
   "path_on_drive": "Docs/letter.txt",
@@ -2045,7 +2047,7 @@ $ leftovers Red --json
 
 $ versions Docs locked.pst
 [exit 0]
-v1                    160 bytes  cc06a0cfdd453592...  on Red (ok, connected, not read back yet) Docs/locked.pst
+v1                    160 bytes  cc06a0cfdd453592...  modified 2021-03-01 12:00:00, found <today>  on Red (ok, connected, not read back yet) Docs/locked.pst
 the file changed since v1, and no scan could read it then (in use, no permission, or only online), so
 v1 is an older version of it: what it held last is on no drive
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
@@ -2060,6 +2062,7 @@ $ versions Docs locked.pst --json
   "restore_gives": true,
   "bytes": 160,
   "checksum": "cc06a0cfdd45359257e4f3ed32ae02901153569ca6d28a0d35352003aa7ab189",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Red",
   "path_on_drive": "Docs/locked.pst",

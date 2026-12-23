@@ -1710,8 +1710,8 @@ $ search nothing like it --json
 
 $ versions Docs letter.txt
 [exit 0]
-v1   current          180 bytes  d42ed4913e4a6aab...  on Blue (ok, connected, not read back yet) Docs/letter.txt
-v1   current          180 bytes  d42ed4913e4a6aab...  on Red (ok, connected, not read back yet) Docs/letter.txt
+v1   current          180 bytes  d42ed4913e4a6aab...  modified 2021-03-01 12:00:00, found <today>  on Blue (ok, connected, not read back yet) Docs/letter.txt
+v1   current          180 bytes  d42ed4913e4a6aab...  modified 2021-03-01 12:00:00, found <today>  on Red (ok, connected, not read back yet) Docs/letter.txt
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
 $ versions Docs letter.txt --json
@@ -1723,6 +1723,7 @@ $ versions Docs letter.txt --json
   "restore_gives": true,
   "bytes": 180,
   "checksum": "d42ed4913e4a6aab5a2005036969d0be78b07feacebc400a6df0a9b412758c1b",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Blue",
   "path_on_drive": "Docs/letter.txt",
@@ -1742,6 +1743,7 @@ $ versions Docs letter.txt --json
   "restore_gives": true,
   "bytes": 180,
   "checksum": "d42ed4913e4a6aab5a2005036969d0be78b07feacebc400a6df0a9b412758c1b",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Red",
   "path_on_drive": "Docs/letter.txt",
@@ -2318,8 +2320,8 @@ $ leftovers Red --json
 
 $ versions Docs budget.csv
 [exit 0]
-v1   current          300 bytes  036be41315b5fd36...  on Blue (ok, connected, not read back yet) Docs/budget.csv
-v1   current          300 bytes  036be41315b5fd36...  on Red (ok, connected, not read back yet) Docs/budget.csv
+v1   current          300 bytes  036be41315b5fd36...  modified 2021-03-01 12:00:00, found <today>  on Blue (ok, connected, not read back yet) Docs/budget.csv
+v1   current          300 bytes  036be41315b5fd36...  modified 2021-03-01 12:00:00, found <today>  on Red (ok, connected, not read back yet) Docs/budget.csv
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
 $ versions Docs budget.csv --json
@@ -2331,6 +2333,7 @@ $ versions Docs budget.csv --json
   "restore_gives": true,
   "bytes": 300,
   "checksum": "036be41315b5fd3634078d53aeab6182a2d132543345e0a9dec0a0e9993326d7",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Blue",
   "path_on_drive": "Docs/budget.csv",
@@ -2350,6 +2353,7 @@ $ versions Docs budget.csv --json
   "restore_gives": true,
   "bytes": 300,
   "checksum": "036be41315b5fd3634078d53aeab6182a2d132543345e0a9dec0a0e9993326d7",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Red",
   "path_on_drive": "Docs/budget.csv",
@@ -2368,8 +2372,8 @@ $ versions Docs budget.csv --json
 
 $ versions Docs plan now.md
 [exit 0]
-v1   current           63 bytes  3f54e162bc6f8dab...  on Blue (ok, connected, not read back yet) Docs/work/plan.md
-v1   current           63 bytes  3f54e162bc6f8dab...  on Red (ok, connected, not read back yet) Docs/work/plan.md
+v1   current           63 bytes  3f54e162bc6f8dab...  modified 2021-03-01 12:00:00, found <today>  on Blue (ok, connected, not read back yet) Docs/work/plan.md
+v1   current           63 bytes  3f54e162bc6f8dab...  modified 2021-03-01 12:00:00, found <today>  on Red (ok, connected, not read back yet) Docs/work/plan.md
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
 $ versions Docs plan now.md --json
@@ -2381,6 +2385,7 @@ $ versions Docs plan now.md --json
   "restore_gives": true,
   "bytes": 63,
   "checksum": "3f54e162bc6f8dabf9b282b9de35da81279cc80d6acb9f4210afd1421c567187",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Blue",
   "path_on_drive": "Docs/work/plan.md",
@@ -2400,6 +2405,7 @@ $ versions Docs plan now.md --json
   "restore_gives": true,
   "bytes": 63,
   "checksum": "3f54e162bc6f8dabf9b282b9de35da81279cc80d6acb9f4210afd1421c567187",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Red",
   "path_on_drive": "Docs/work/plan.md",
@@ -2419,8 +2425,8 @@ $ versions Docs plan now.md --json
 $ versions Docs work/plan.md
 [exit 0]
 Docs/work/plan.md was moved or renamed on <today>: it is Docs/plan now.md now, with these versions
-v1   current           63 bytes  3f54e162bc6f8dab...  on Blue (ok, connected, not read back yet) Docs/work/plan.md
-v1   current           63 bytes  3f54e162bc6f8dab...  on Red (ok, connected, not read back yet) Docs/work/plan.md
+v1   current           63 bytes  3f54e162bc6f8dab...  modified 2021-03-01 12:00:00, found <today>  on Blue (ok, connected, not read back yet) Docs/work/plan.md
+v1   current           63 bytes  3f54e162bc6f8dab...  modified 2021-03-01 12:00:00, found <today>  on Red (ok, connected, not read back yet) Docs/work/plan.md
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
 $ versions Docs work/plan.md --json
@@ -2432,6 +2438,7 @@ $ versions Docs work/plan.md --json
   "restore_gives": true,
   "bytes": 63,
   "checksum": "3f54e162bc6f8dabf9b282b9de35da81279cc80d6acb9f4210afd1421c567187",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Blue",
   "path_on_drive": "Docs/work/plan.md",
@@ -2451,6 +2458,7 @@ $ versions Docs work/plan.md --json
   "restore_gives": true,
   "bytes": 63,
   "checksum": "3f54e162bc6f8dabf9b282b9de35da81279cc80d6acb9f4210afd1421c567187",
+  "modified_ms": 1614600000000,
   "first_seen_ms": <now>,
   "drive": "Red",
   "path_on_drive": "Docs/work/plan.md",

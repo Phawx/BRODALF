@@ -128,6 +128,11 @@ struct bd_catalog {
      * counted again once that changed. media_id 0: none. */
     struct { int64_t media_id, free_bytes, bytes; } left_seen[4];
     int left_seen_next;
+    /* How often a list could not be read to its end (bd_row), and why the
+     * last time. */
+    int64_t reads_failed;
+    char read_err[512];
+    int read_errno; /* fail_errno of it */
 };
 
 /* Commit the open transaction. When the catalog defers bookkeeping and
@@ -135,6 +140,19 @@ struct bd_catalog {
  * its bookkeeping and nothing else), the commit is no change to save of its
  * own; it goes with the next save (bd_catalog_save_all). 0, or -1. */
 int bd_commit_bookkeeping(bd_catalog *cat, int64_t total);
+
+/* Step q to its next row: 1 there is one; 0 none is left, or the database
+ * could not be read on (its working copy damaged, a disk that is full or
+ * gives errors, out of memory). That is no end of the list: it is counted
+ * in cat->reads_failed, so what went through a list with bd_row can tell
+ * (bd_rows_ok), and the program at the end of anything (bd_catalog_read_failed). */
+int bd_row(bd_catalog *cat, sqlite3_stmt *q);
+/* s, or when it is BD_OK and a list could not be read to its end since
+ * cat->reads_failed was before: BD_ERR_DB, with why as the error. */
+bd_status bd_rows_ok(bd_catalog *cat, int64_t before, bd_status s);
+/* For what failed: the read that did not go on since then, or else (no
+ * memory, a query that cannot begin) what, as bd_fail_db says it. */
+bd_status bd_rows_failed(bd_catalog *cat, int64_t before, const char *what);
 
 /* Record an error message on the catalog and return status. */
 bd_status bd_fail(bd_catalog *cat, bd_status status, const char *fmt, ...);
@@ -247,6 +265,9 @@ extern int64_t bd_test_cluster_bytes;
 /* Tests only: a backup saves the catalog between batches this often (ms;
  * 0: every 5 minutes). */
 extern int64_t bd_test_save_every_ms;
+/* Tests only: how long a backup waits for a database that cannot be written
+ * (its disk full) to take writes again (ms). */
+extern int bd_test_db_wait_ms;
 /* Tests only: an encrypted catalog is unpacked to the temp folder as 0.10.1
  * and earlier did, to write and read files the way they did. */
 extern int bd_test_work_on_disk;
@@ -380,6 +401,11 @@ void bd_scan_forget_disks(bd_catalog *cat);
 /* The folder, relative to root, that a walk error at path names (scan.c;
  * allocated, NULL when out of memory). */
 char *bd_scan_failed_rel(const char *root, const char *path);
+/* Remove the test files a drive test cut short left on the drive, plugged
+ * in now (drivetest.c): those no test waits to read back, a half-written
+ * one included. Nothing while a job runs. */
+void bd_drive_test_tidy(bd_catalog *cat, int64_t media_id, bd_log_fn log, void *log_ctx);
+
 /* bd_volume_locked, or for tests bd_test_volume_locked when set. */
 extern int (*bd_test_volume_locked)(const char *root);
 int bd_root_locked(const char *root);

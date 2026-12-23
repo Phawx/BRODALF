@@ -229,7 +229,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        part: [1, 2, 3, 4, 5]
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
@@ -240,7 +240,7 @@ jobs:
       - name: Power cuts at 100 points, 2 seeds and 4 second cuts
         run: >-
           python3 tests/crashfs/power_cut.py --cli build/brodalf-cli-cut --shim build/libcrashfs.so
-          --work "$RUNNER_TEMP/power-cut" --points 100 --seeds 2 --second 4 --shard ${{ matrix.part }}/10
+          --work "$RUNNER_TEMP/power-cut" --points 100 --seeds 2 --second 4 --shard ${{ matrix.part }}/5
 
   # The power-cut test on Windows (tests/crashfs/power_cut_win.py): every
   # change and flush brodalf-cli.exe makes under the catalog's folder, a

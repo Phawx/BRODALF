@@ -1151,7 +1151,7 @@ push, see below for how many points):
   code, the test or the build changed, at 4 points, no seeds and no
   second cut (the barriers and a few more). Once a week, and before a
   release, which is not published unless it passed, it runs at 100
-  points, 2 seeds and 4 second cuts on ten machines. `--points 0` takes
+  points, 2 seeds and 4 second cuts on five machines, about half an hour each. `--points 0` takes
   every point.
 - What makes it quick, without a state less: the recorder says a flush
   worked and does not pass it on to the disk the test runs on

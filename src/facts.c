@@ -205,7 +205,7 @@ int bd_dirty_left(const bd_catalog *cat)
     return 1;
 }
 
-#define NOW(r) "CASE WHEN " r ".unread<>0 THEN COALESCE(" r ".unread_size," r ".size) ELSE " r ".size END"
+#define NOW(r) "CASE WHEN " r ".unread BETWEEN 1 AND 4 THEN COALESCE(" r ".unread_size," r ".size) ELSE " r ".size END"
 #define WAS(r) "SELECT bd_dirty(" r ".id, COALESCE(" r ".kind,0), " r ".size, " NOW(r) ")"
 #define OF_VERSION(r) "SELECT bd_dirty((SELECT node_id FROM main.versions WHERE id=" r ".version_id))"
 static const char TRIGGERS[] =
@@ -482,14 +482,14 @@ static int write_keys(raw_copy *c, size_t n, int64_t current, int cur_no, text *
 int bd_situation(const bd_pass_file *f)
 {
     return (f->deleted ? BD_KIND_DELETED | (f->left_out ? BD_KIND_LEFT_OUT : 0) | (f->deleted_ack ? BD_KIND_SEEN : 0) : 0) |
-           (f->unread_why ? BD_KIND_UNREAD : 0) | (f->online == 1 ? BD_KIND_CLOUD : f->online ? BD_KIND_CLOUD_CHANGED : 0) |
+           (f->unread_why >= BD_UNREAD_OLDER ? BD_KIND_BEHIND : f->unread_why ? BD_KIND_UNREAD : 0) | (f->online == 1 ? BD_KIND_CLOUD : f->online ? BD_KIND_CLOUD_CHANGED : 0) |
            (f->current ? 0 : BD_KIND_NEVER_READ) | (f->current && f->cur_held ? BD_KIND_HELD : 0) |
            (f->current && f->cur_taken ? BD_KIND_TAKEN : 0);
 }
 
 static uint64_t hash_kind(int64_t source_id, int situation, const char *held, const char *older)
 {
-    uint64_t h = mix((uint64_t)source_id * 1024 + (uint64_t)situation);
+    uint64_t h = mix((uint64_t)source_id * 2048 + (uint64_t)situation);
     for (const char *p = held; *p; p++) h = (h ^ (unsigned char)*p) * 1099511628211u;
     h = mix(h);
     for (const char *p = older; *p; p++) h = (h ^ (unsigned char)*p) * 1099511628211u;
@@ -982,7 +982,7 @@ static bd_facts *facts_make(bd_catalog *cat)
         h->f.deleted = (s & BD_KIND_DELETED) != 0;
         h->f.left_out = (s & BD_KIND_LEFT_OUT) != 0;
         h->f.deleted_ack = (s & BD_KIND_SEEN) != 0;
-        h->f.unread_why = (s & BD_KIND_UNREAD) != 0;
+        h->f.unread_why = s & BD_KIND_BEHIND ? BD_UNREAD_OLDER : (s & BD_KIND_UNREAD) != 0;
         h->f.unread_size = -1;
         h->f.online = s & BD_KIND_CLOUD ? 1 : s & BD_KIND_CLOUD_CHANGED ? 2 : 0;
         h->f.current = s & BD_KIND_NEVER_READ ? 0 : BD_KIND_CURRENT;
@@ -1222,7 +1222,8 @@ bd_status bd_safety_get(bd_catalog *cat, int64_t source_id, bd_safety *out)
     }
     const bd_unseen *u = &out->unseen;
     out->safe = out->risk.files_total - out->risk.files_at_risk;
-    int unseen = u->files_not_yet || u->files_unreadable || u->files_cloud || u->folders || u->roots_not_scanned || u->roots_not_found ||
+    int unseen = u->files_not_yet || u->files_unreadable || u->files_cloud || u->files_older_here || u->files_missing_here || u->folders ||
+                 u->roots_not_scanned || u->roots_not_found ||
                  u->roots_held || u->roots_to_scan;
     out->problem = out->risk.files_at_risk > 0 || unseen;
     out->to_do = out->risk.files_at_risk > out->waiting || unseen;

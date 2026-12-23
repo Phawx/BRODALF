@@ -96,7 +96,7 @@ int bd_history_commit(bd_catalog *cat)
 /* ---- what writes past ----------------------------------------------------- */
 
 #define STATE(r)                                                                                            \
-    "((" r ".deleted<>0)+2*(" r ".left_out<>0)+4*(" r ".unread<>0)+8*(" r ".cloud=1)+16*(" r ".cloud>1))"
+    "((" r ".deleted<>0)+2*(" r ".left_out<>0)+4*(" r ".unread BETWEEN 1 AND 4)+8*(" r ".cloud=1)+16*(" r ".cloud>1))"
 #define ALL(r) STATE(r) "," r ".current_version_id," r ".mtime_ns," r ".btime_ns," r ".source_id," r ".rel_path"
 #define PLACE(r) "(" r ".source_id," r ".rel_path)"
 static const char TRIGGERS[] =
@@ -158,6 +158,12 @@ int bd_state_at(bd_catalog *cat, int64_t job)
     rc = sqlite3_step(q);
     sqlite3_finalize(q);
     return rc == SQLITE_DONE ? 0 : -1;
+}
+
+int bd_is_old(int64_t ms, int64_t age_ms)
+{
+    int64_t now = bd_now_ms();
+    return ms > 0 && (now - ms >= age_ms || ms > now + 120000);
 }
 
 /* ---- a date ----------------------------------------------------------------- */
@@ -226,10 +232,10 @@ bd_status bd_then_get(bd_catalog *cat, int64_t before_ms, int64_t source_id, bd_
     /* Jobs next to it whose time is wrong, and that changed something: each
      * may have been before the date or after. */
     for (size_t i = at == SIZE_MAX ? 0 : at + 1; i < n && !v[i].steady; i++) out->unsure |= v[i].changed;
-    /* Or it may be the job taken whose time is wrong, and not theirs. */
-    int64_t from = at != SIZE_MAX && v[at].before != SIZE_MAX ? v[v[at].before].ms : 0;
-    for (size_t i = at == SIZE_MAX ? 0 : at; i > 0 && !v[i - 1].steady; i--)
-        out->unsure |= v[i - 1].changed && v[i - 1].ms <= now && v[i - 1].ms >= from;
+    /* Or it is the job taken whose time is wrong, and not that of one before
+     * it that says a later one. */
+    for (size_t i = 0; at != SIZE_MAX && i < at; i++)
+        out->unsure |= !v[i].steady && v[i].changed && v[i].ms > v[at].ms && v[i].ms < before_ms;
     free(v);
     if (sqlite3_prepare_v2(cat->db, "SELECT j.id, j.started_ms FROM jobs j WHERE j.id=(SELECT MAX(r.job_id) FROM root_scans r"
                                     " WHERE r.job_id<=?1 AND (?2=0 OR r.source_id=?2))", -1, &q, NULL) != SQLITE_OK)

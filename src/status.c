@@ -70,11 +70,11 @@ static bd_status media_status(bd_catalog *cat, int64_t media_id, int counts, bd_
      * disk's contents: not its last backup now (critique 0.25.0, 37). */
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT started_ms, COALESCE(finished_ms,0), status, files_done, files_failed, COALESCE(copies_made,0) FROM jobs"
-                           " WHERE kind='backup' AND media_id=?1 AND started_ms>=?2 ORDER BY started_ms DESC, id DESC LIMIT 1",
+                           " WHERE kind='backup' AND media_id=?1 AND id>COALESCE((SELECT MAX(id) FROM jobs WHERE media_id=?1 AND kind='wiped'),0)"
+                           " ORDER BY id DESC LIMIT 1",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "read the drive's last backup");
     sqlite3_bind_int64(q, 1, media_id);
-    sqlite3_bind_int64(q, 2, out->wiped_ms);
     if (sqlite3_step(q) == SQLITE_ROW) {
         out->last_backup_ms = sqlite3_column_int64(q, 0);
         out->last_backup_end_ms = sqlite3_column_int64(q, 1);
@@ -132,12 +132,11 @@ static bd_status media_status(bd_catalog *cat, int64_t media_id, int counts, bd_
 
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT finished_ms, kind, status FROM jobs WHERE media_id=?1 AND finished_ms IS NOT NULL"
-                           " AND kind IN ('check','quick check','full check','read back') AND finished_ms>=?2"
-                           " ORDER BY finished_ms DESC, id DESC LIMIT 1",
+                           " AND kind IN ('check','quick check','full check','read back')"
+                           " AND id>COALESCE((SELECT MAX(id) FROM jobs WHERE media_id=?1 AND kind='wiped'),0) ORDER BY id DESC LIMIT 1",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "read the drive's last check");
     sqlite3_bind_int64(q, 1, media_id);
-    sqlite3_bind_int64(q, 2, out->wiped_ms);
     if (sqlite3_step(q) == SQLITE_ROW) {
         out->last_check_ms = sqlite3_column_int64(q, 0);
         copy_text(out->last_check_kind, sizeof(out->last_check_kind), sqlite3_column_text(q, 1));

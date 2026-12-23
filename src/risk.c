@@ -673,7 +673,8 @@ bd_status bd_risk_unhelped_root(bd_catalog *cat, int64_t source_id, bd_risk_unhe
         if (!is_short(&sc, facts, h)) continue;
         /* Those no drive can help until a scan reads them (critique 0.26.0,
          * 1 and 25), or until the cloud brings them here. */
-        if (h->f.oo > 2) out->files_unread += h->f.files;
+        if (h->f.oo == 3 || h->f.oo == 4) out->files_unread += h->f.files;
+        if (h->f.oo == 5) out->files_behind += h->f.files;
         if (h->f.oo == 1 || h->f.oo == 2) out->files_cloud += h->f.files;
         if (h->f.oo) continue;
         int64_t most = -1, most_holes = -1; /* the most room on a drive that helps, and on one that keeps holes */

@@ -4798,7 +4798,8 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
         {&c.note_link, "INSERT OR REPLACE INTO temp.links(source_id, rel_path, target, is_dir) VALUES(?,?,?,?)"},
         {&c.set_ctime, "UPDATE nodes SET ctime_ns=?2 WHERE id=?1"},
         /* Unread before too: keep when that was first found. */
-        {&c.note_unread, "UPDATE nodes SET unread_ms=CASE WHEN unread<>0 THEN unread_ms ELSE ?4 END, unread=?2, unread_size=?3"
+        {&c.note_unread, "UPDATE nodes SET unread_ms=CASE WHEN unread<>0 THEN unread_ms ELSE ?4 END, unread_size=?3,"
+                         " unread=CASE WHEN " BD_SQL_BEHIND("nodes") " THEN unread ELSE ?2 END"
                          " WHERE id=?1"},
         {&c.was_find, "SELECT made_ns, mtime_ns, is_dir, source_id, path_key, own, line, rel_path FROM temp.left_out_was WHERE ident=?"},
         {&c.kept_find, "SELECT 1 FROM left_out_items WHERE source_id=?1 AND path_key=?2 AND ident=?3 AND made_ns=?4 AND mtime_ns=?5"
@@ -6598,6 +6599,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
     /* Only the files in use: listed before the list is emptied below (the
      * scan lists again those it still cannot read). */
     int only_in_use = opts && opts->in_use;
+    if (bd_behind_scan_begin(cat) != 0) return bd_fail_db(cat, "prepare the scan");
     in_use_paths iu = {NULL, 0, 0, 0, 0};
     bd_status ls = only_in_use ? bd_list_in_use(cat, in_use_path_cb, &iu) : BD_OK;
     if (ls != BD_OK || iu.nomem) {
@@ -6818,6 +6820,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
             } else if (m == BD_OK && moves_left && bd_setting_del(cat, "moves_left") != 0) {
                 m = BD_ERR_DB;
             }
+            if (m == BD_OK && bd_behind_scan_end(cat, stats) != 0) m = bd_fail_db(cat, "record the files not brought up to date yet");
             if (m == BD_OK && bd_exec(cat, "COMMIT") == 0) {
                 say_kind_changed(cat, log, log_ctx);
                 count_same_contents(cat, stats);
@@ -6946,7 +6949,7 @@ bd_status bd_last_bitrot_scan(bd_catalog *cat, int64_t *finished_ms, int64_t *fi
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT finished_ms, MAX(files_done-files_failed,0) FROM jobs WHERE kind='bit-rot scan'"
-                           " AND finished_ms IS NOT NULL AND status IN ('done','partial') ORDER BY finished_ms DESC, id DESC LIMIT 1",
+                           " AND finished_ms IS NOT NULL AND status IN ('done','partial') ORDER BY id DESC LIMIT 1",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "read the last check for damage");
     if (sqlite3_step(q) == SQLITE_ROW) {

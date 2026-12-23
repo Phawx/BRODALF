@@ -531,7 +531,7 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
                        " WHERE k.media_id=? AND k.state='ok' AND n.deleted=0 AND n.current_version_id=v.id"
                        " GROUP BY s.id ORDER BY s.name COLLATE NOCASE",
                        -1, &c.held, NULL);
-    sqlite3_prepare_v2(cat->db, "SELECT MAX(finished_ms) FROM jobs WHERE media_id=? AND kind='backup' AND finished_ms IS NOT NULL",
+    sqlite3_prepare_v2(cat->db, "SELECT finished_ms FROM jobs WHERE media_id=? AND kind='backup' AND finished_ms IS NOT NULL ORDER BY id DESC LIMIT 1",
                        -1, &c.last, NULL);
 
     fputs(SHEET_START, f);

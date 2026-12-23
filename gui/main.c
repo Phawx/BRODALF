@@ -1781,7 +1781,7 @@ static int64_t days_ago(int64_t ms)
  * start a backup offers to scan first, and nothing is plainly called up to
  * date. The one test for it, for both. */
 #define SCAN_OLD_MS (4 * 3600 * 1000LL)
-static int scan_is_old(int64_t scan_ms) { return scan_ms > 0 && now_unix_ms() - scan_ms >= SCAN_OLD_MS; }
+static int scan_is_old(int64_t scan_ms) { return bd_is_old(scan_ms, SCAN_OLD_MS); }
 
 static wchar_t g_cat_path[MAX_PATH * 2];
 
@@ -5102,7 +5102,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
         L"of what to leave out cannot follow them."), 0},
     {"backup root %p is left out of this backup: it waits for its disk to be plugged in",
      N_(L"Backup root %ls is left out of this backup: it waits for its disk to be plugged in.")},
-    {"backup root %p is left out of this backup: it was not found at the last scan; scan it first",
+    {"backup root %p is left out of this backup: it was not scanned yet where it is now; scan it first",
      N_(L"Backup root %ls is left out of this backup: the last scan did not find it, so scan it first.")},
     {"%n file in a folder set to be encrypted is not backed up: it waits for the passphrase", NULL, CL_WAIT_PASSPHRASE},
     {"%n files in folders set to be encrypted are not backed up: they wait for the passphrase", NULL, CL_WAIT_PASSPHRASE},

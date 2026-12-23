@@ -25,6 +25,8 @@
  * BRODALF_TEST_VOLUMES, when set, makes each folder listed (entries
  * separated by ';') the top of a disk of its own that can be unplugged,
  * mounted while the folder is there: a path in or under it is on it.
+ * BRODALF_TEST_CLOCK, when set: seconds the PC's clock is ahead (or, less
+ * than 0, behind).
  * BRODALF_TEST_NO_CTIME, when set: the disk keeps no change times, as FAT
  * and exFAT, so a file changed with its dates put back reads as bit rot.
  * brodalf-cli itself has no such hook. */
@@ -231,6 +233,8 @@ __attribute__((constructor)) static void set_hw_hook(void)
      * on a real one. */
     bd_test_folders_free = getenv("BRODALF_TEST_SPACE") && !getenv("BRODALF_TEST_FOLDER_ROOM");
     bd_test_hw_read = listed_hw;
+    const char *clock_s = getenv("BRODALF_TEST_CLOCK");
+    if (clock_s) bd_test_clock_ms = strtoll(clock_s, NULL, 10) * 1000;
     const char *mounts = getenv("BRODALF_TEST_MOUNTS");
     if (mounts && *mounts) bd_test_mounts = mounts;
     /* BRODALF_TEST_UNREADABLE=.ext: the scan cannot read files ending so. */

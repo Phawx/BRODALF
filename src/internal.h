@@ -535,10 +535,16 @@ void bd_order_from_copies(bd_catalog *cat, const char *root);
 /* The file has changed since its current version and the scan could not
  * read it (nodes.unread; critique 0.26.0, 1), or it changed in the cloud
  * (nodes.cloud): no copy of that version is the file as it is now. */
-#define BD_SQL_UNREAD(n) "(" n ".unread<>0)"
-#define BD_SQL_NOT_CURRENT(n) "(" n ".unread<>0 OR " n ".cloud=2)"
+#define BD_SQL_UNREAD(n) "(" n ".unread BETWEEN 1 AND 4)"
+#define BD_SQL_NOT_CURRENT(n) "(" n ".unread BETWEEN 1 AND 4 OR " n ".cloud=2)"
+/* The file on this PC is an older version, or not there, since the database
+ * was recovered or its backup root pointed at another folder (behind.c). Its
+ * row says how it was backed up last, and its copies count. */
+#define BD_SQL_BEHIND(n) "(" n ".unread>=" BD_STR(BD_UNREAD_OLDER_NO) ")"
+#define BD_UNREAD_OLDER_NO 5 /* BD_UNREAD_OLDER and BD_UNREAD_MISSING, for SQL */
+#define BD_UNREAD_MISSING_NO 6
 /* A file's size as last found, also when it could not be read then. */
-#define BD_SQL_SIZE_NOW(n) "(CASE WHEN " n ".unread<>0 THEN COALESCE(" n ".unread_size," n ".size) ELSE " n ".size END)"
+#define BD_SQL_SIZE_NOW(n) "(CASE WHEN " BD_SQL_UNREAD(n) " THEN COALESCE(" n ".unread_size," n ".size) ELSE " n ".size END)"
 /* How many bytes of file n (its version of size bytes) are holes; 0 when
  * none are known. */
 #define BD_SQL_HOLES(n, size)                                                                              \
@@ -602,6 +608,7 @@ typedef struct {
     int deleted, left_out, deleted_ack; /* deleted_ack: bd_pass_files only */
     int unread, unread_why; /* BD_SQL_UNREAD; nodes.unread */
     int64_t unread_size;    /* its size then, or -1 */
+    int behind;             /* BD_SQL_BEHIND */
     int online;             /* nodes.cloud: 1 a cloud file not on this PC, 2 changed in the cloud */
     int cur_held; /* its current version was found in a mass change not yet accepted */
     int cur_taken; /* a backup copied its current version once, whatever became of the copy */
@@ -626,7 +633,8 @@ typedef struct {
     int backed_up;         /* a backup to some drive took in its contents now (CURRENT_BACKED_UP in backup.c) */
     /* Toward the copies wanted: oo why no copy is the file as it is now: 1
      * a cloud file never on this PC, 2 one changed in the cloud, 3 one
-     * changed here and not read, 4 any other never read, 0 none of these;
+     * changed here and not read, 4 any other never read, 5 one that is
+     * behind here (copies of it count), 0 none of these;
      * cp the copies that count, 0 from oo 2 on; older_only: only an older
      * version has a good copy, anywhere. */
     int oo, cp, older_only;
@@ -721,7 +729,8 @@ enum {
     BD_KIND_SEEN = 4,           /* deleted_ack */
     BD_KIND_UNREAD = 8, BD_KIND_CLOUD = 16, BD_KIND_CLOUD_CHANGED = 32, BD_KIND_NEVER_READ = 64,
     BD_KIND_HELD = 128,         /* its contents now were found in a mass change not accepted yet */
-    BD_KIND_TAKEN = 256         /* a backup copied them, and no copy of that is recorded any more */
+    BD_KIND_TAKEN = 256,        /* a backup copied them, and no copy of that is recorded any more */
+    BD_KIND_BEHIND = 512        /* BD_SQL_BEHIND */
 };
 int bd_situation(const bd_pass_file *f);
 /* In a kind's bd_pass_file, its current version; the older ones with copies
@@ -1128,6 +1137,16 @@ int bd_catalog_copy_foreign(bd_catalog *cat, int64_t revision, int64_t file_ms);
 /* A scan found every backup root: what bd_recover_lacks_set noted is made
  * up for (recover.c). */
 void bd_recover_lacks_scanned(bd_catalog *cat);
+
+/* behind.c: before a scan looks at the files, and in the transaction that
+ * matches moved files, after that. 0, or -1. */
+int bd_behind_scan_begin(bd_catalog *cat);
+int bd_behind_scan_end(bd_catalog *cat, bd_scan_stats *stats);
+/* Root source_id was pointed at another folder. 0, or -1. */
+int bd_behind_from_now(bd_catalog *cat, int64_t source_id);
+/* The restore of bd_catch_up: files that are behind, from drives plugged in,
+ * to where they belong. */
+bd_status bd_restore_behind(bd_catalog *cat, int64_t source_id, const char *root, bd_restore_stats *stats, bd_log_fn log, void *log_ctx);
 /* bd_media_catalog_compare from the names and times of the copies alone:
  * other_copy is always 0 (media.c). */
 bd_status bd_media_catalog_newest(bd_catalog *cat, int64_t media_id, bd_drive_catalog *out);

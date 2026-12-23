@@ -343,13 +343,14 @@ static int survey_one(make_ctx *m, bd_pass *w, const bd_pass_file *f, int64_t ki
     if (f->cp >= s->copies) return 0;
     r->files_at_risk += f->files;
     r->bytes_at_risk += f->bytes_now;
-    if (f->oo > 2) r->files_unread += f->files;
+    if (f->oo == 3 || f->oo == 4) r->files_unread += f->files;
+    if (f->oo == 5) r->files_behind += f->files;
     if (f->oo == 1 || f->oo == 2) r->files_cloud += f->files;
     r->files_need_passphrase += m->sealed_files;
     if (f->cp) return 0;
     r->files_no_copy += f->files;
     if (f->older_only) r->files_older_only += f->files;
-    for (int i = 0; f->oo < 2 && i < f->n_copies; i++) {
+    for (int i = 0; (f->oo < 2 || f->oo == 5) && i < f->n_copies; i++) {
         const bd_pass_copy *c = &f->copies[i];
         if (!f->current || c->version_id != f->current || !c->ok || c->drive < 0) continue;
         const bd_pass_drive *d = bd_pass_drive_at(w, c->drive);
@@ -716,6 +717,7 @@ int bd_survey_risk(bd_catalog *cat, int copies, int64_t source_id, bd_risk_stats
         out->files_uncounted_only += r->files_uncounted_only;
         out->files_older_only += r->files_older_only;
         out->files_unread += r->files_unread;
+        out->files_behind += r->files_behind;
         out->files_cloud += r->files_cloud;
         out->files_need_passphrase += r->files_need_passphrase;
         out->deleted_kept += r->deleted_kept;

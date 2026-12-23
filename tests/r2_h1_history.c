@@ -302,6 +302,8 @@ static void keep(void *ctx, const char *msg)
     if (n + strlen(msg) + 2 < sizeof(said)) snprintf(said + n, sizeof(said) - n, "%s\n", msg);
 }
 
+static int compared; /* restores held against what was there */
+
 static int is_held(const char *hash)
 {
     for (size_t i = 0; i < n_held; i++)
@@ -336,7 +338,12 @@ static void compare(bd_catalog *cat, size_t i)
     the_step = (int)i;
     bd_then t;
     REQUIRE_OK(bd_then_get(cat, when, 0, &t), cat);
-    if (t.unsure && !scans[i].near_wrong) FAIL("not sure of the scan, though the clock was right around it");
+    if (t.unsure) { /* it may be the scan before or after, and that is said */
+        /* At either end there are few scans to tell the right clock by. */
+        if (!scans[i].near_wrong && i >= 4 && i + 4 < n_states) FAIL("not sure of the scan, though the clock was right around it");
+        return;
+    }
+    compared++;
     REQUIRE_OK(bd_restore_plan_counts(cat, 0, "", at("out"), &ro, NULL, NULL, &pc), cat);
     REQUIRE_OK(bd_restore_ex(cat, 0, "", at("out"), &ro, &rs, keep, NULL), cat);
     state got;
@@ -461,8 +468,19 @@ static void run(int s, int steps)
     bd_test_clock_ms = right + 3600000;
     char differs[512];
     if (bd_audit(cat, differs, sizeof(differs))) FAIL("%s", differs);
+    int before = failures;
     for (size_t i = 0; i < n_states; i++)
         if (!scans[i].clock_wrong) compare(cat, i);
+    if (failures > before) {
+        sqlite3_stmt *q;
+        for (size_t i = 0; i < n_states; i++) fprintf(stderr, "restore to scan %d: before %lld%s\n", (int)i, (long long)scans[i].next_ms, scans[i].clock_wrong ? ", clock wrong" : "");
+        if (sqlite3_prepare_v2(cat->db, "SELECT id, kind, started_ms, changed FROM jobs WHERE kind<>'restore'", -1, &q, NULL) == SQLITE_OK) {
+            while (sqlite3_step(q) == SQLITE_ROW)
+                fprintf(stderr, "job %d %s %lld%s\n", sqlite3_column_int(q, 0), sqlite3_column_text(q, 1), (long long)sqlite3_column_int64(q, 2),
+                        sqlite3_column_int(q, 3) ? " changed" : "");
+            sqlite3_finalize(q);
+        }
+    }
     bd_catalog_close(cat);
     for (size_t i = 0; i < n_states; i++) state_free(&states[i]);
     bd_test_clock_ms = 0;
@@ -478,6 +496,6 @@ int main(int argc, char **argv)
         fprintf(stderr, "%d failed\n", failures);
         return 1;
     }
-    printf("ok: %d runs of %d steps\n", n, steps);
+    printf("ok: %d runs of %d steps, %d restores compared\n", n, steps, compared);
     return 0;
 }

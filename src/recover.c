@@ -99,6 +99,7 @@ bd_status bd_source_relocate(bd_catalog *cat, int64_t source_id, const char *new
      * the next scan: if the root is now the folder above or one inside it,
      * its stars, encrypted folders and skip lines go with its files (U197).
      * Kept from the first of several moves before a scan. */
+    if (s == BD_OK && bd_behind_from_now(cat, source_id) != 0) s = bd_fail_db(cat, "change the folder");
     if (s == BD_OK && was && *was) {
         char key[48], cur[8];
         snprintf(key, sizeof(key), "root_moved.%lld", (long long)source_id);

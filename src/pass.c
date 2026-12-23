@@ -309,7 +309,8 @@ void bd_pass_settle(const bd_pass *w, bd_pass_file *f, const bd_pass_copy *cs, i
 {
     f->copies = cs;
     f->n_copies = n;
-    f->unread = f->unread_why != 0;
+    f->behind = f->unread_why >= BD_UNREAD_OLDER && !f->deleted;
+    f->unread = f->unread_why != 0 && f->unread_why < BD_UNREAD_OLDER;
     f->size_now = f->unread && f->unread_size >= 0 ? f->unread_size : f->size;
     f->restorable = 0;
     /* Whatever became of the copy: its drive died, it was found damaged. */
@@ -383,9 +384,9 @@ void bd_pass_settle(const bd_pass *w, bd_pass_file *f, const bd_pass_copy *cs, i
     if (f->unread) f->cur_available = f->cur_copy = 0;
     f->restorable = cur_restorable || best;
     f->cur_restorable = cur_restorable;
-    f->oo = f->online ? f->online : !f->current ? 4 : f->unread ? 3 : 0;
-    f->cp = f->oo >= 2 ? 0 : f->copies_counted;
-    f->older_only = f->oo >= 2 ? f->cur_ok || f->older_ok : !f->cur_ok && f->older_ok;
+    f->oo = f->online ? f->online : !f->current ? 4 : f->unread ? 3 : f->behind ? 5 : 0;
+    f->cp = f->oo >= 2 && f->oo < 5 ? 0 : f->copies_counted;
+    f->older_only = f->oo >= 2 && f->oo < 5 ? f->cur_ok || f->older_ok : !f->cur_ok && f->older_ok;
 }
 
 int bd_gone_counts(const bd_pass *w, const bd_pass_file *f, int64_t since, int in_mass_change, int drive, int every)

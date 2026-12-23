@@ -454,7 +454,7 @@ static bd_status tree_children(bd_tree *t, int64_t parent_node_id, bd_tree_list 
         const bd_pass *w = bd_facts_drives(t->facts);
         n->online_only = f->online;
         n->left_out = deleted && sqlite3_column_int(q, 7);
-        n->unread = deleted ? 0 : f->online ? 4 : f->unread ? (bd_unread_why)sqlite3_column_int(q, 13) : f->current ? 0 : 1;
+        n->unread = deleted ? 0 : f->online ? 4 : f->unread || f->behind ? (bd_unread_why)sqlite3_column_int(q, 13) : f->current ? 0 : 1;
         n->state = file_state(f);
         if (n->state == BD_STATE_OFFLINE) n->offline_media_label = drive_for_file(w, f);
         n->copies_on = drives_of(w, f, 0);
@@ -998,7 +998,7 @@ static int64_t col_num(sqlite3_stmt *q, int col)
 
 /* A drive's totals over its copies: how many, and how big, from the kinds
  * of files (survey.c), the oldest reading back from the ends of an index. */
-typedef struct { int64_t copies, damaged, bytes, unread, oldest_check, oldest_unread, oldest_read; } drive_total;
+typedef struct { int64_t copies, damaged, bytes, unread, oldest_check, oldest_unread, oldest_read; int time_unknown; } drive_total;
 
 static int64_t earlier(int64_t a, int64_t b)
 {
@@ -1023,12 +1023,17 @@ static int drive_totals(bd_catalog *cat, sqlite3_stmt **oldest, int64_t media_id
     if (!*oldest && sqlite3_prepare_v2(cat->db, "SELECT (SELECT MIN(last_full_check_ms) FROM copies INDEXED BY copies_times WHERE state='ok' AND stored_size>=0"
                                                 " AND media_id=?1 AND last_full_check_ms IS NOT NULL),"
                                                 " (SELECT MIN(written_ms) FROM copies INDEXED BY copies_times WHERE state='ok' AND stored_size>=0"
-                                                " AND media_id=?1 AND last_full_check_ms IS NULL)", -1, oldest, NULL) != SQLITE_OK)
+                                                " AND media_id=?1 AND last_full_check_ms IS NULL),"
+                                                /* Read back while the PC's clock was ahead: when is not known. */
+                                                " EXISTS(SELECT 1 FROM copies INDEXED BY copies_times WHERE state='ok' AND stored_size>=0"
+                                                " AND media_id=?1 AND last_full_check_ms>?2)", -1, oldest, NULL) != SQLITE_OK)
         return -1;
     sqlite3_bind_int64(*oldest, 1, media_id);
+    sqlite3_bind_int64(*oldest, 2, bd_now_ms() + 120000);
     if (sqlite3_step(*oldest) == SQLITE_ROW) {
         if (sqlite3_column_type(*oldest, 0) != SQLITE_NULL) t->oldest_read = sqlite3_column_int64(*oldest, 0);
         if (sqlite3_column_type(*oldest, 1) != SQLITE_NULL) t->oldest_unread = sqlite3_column_int64(*oldest, 1);
+        t->time_unknown = sqlite3_column_int(*oldest, 2);
     }
     t->oldest_check = earlier(t->oldest_read, t->oldest_unread);
     return sqlite3_reset(*oldest) == SQLITE_OK ? 0 : -1;
@@ -1047,11 +1052,10 @@ static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_me
      * went wrong in the writing shows up while the file is still on the PC. */
     int unread_days = check_days < BD_UNREAD_CHECK_DAYS ? check_days : BD_UNREAD_CHECK_DAYS;
     int64_t reserve = bd_reserve_bytes(cat);
-    int64_t now = bd_now_ms();
     while (bd_row(cat, q)) {
         bd_media_info info;
         info.media_id = sqlite3_column_int64(q, 0);
-        drive_total none = {0, 0, 0, 0, -1, -1, -1};
+        drive_total none = {0, 0, 0, 0, -1, -1, -1, 0};
         const drive_total *t = &none;
         if (totals && drive_totals(cat, &oldest, info.media_id, &none) != 0) { failed = 1; break; }
         info.label = (const char *)sqlite3_column_text(q, 1);
@@ -1106,8 +1110,8 @@ static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_me
         int64_t oldest_unread = t->oldest_unread;
         info.oldest_unread_ms = oldest_unread > 0 ? oldest_unread : 0;
         info.check_due = totals && check_days > 0 &&
-                         ((info.oldest_check_ms > 0 && now - info.oldest_check_ms >= (int64_t)check_days * 24 * 3600 * 1000) ||
-                          (oldest_unread > 0 && now - oldest_unread >= (int64_t)unread_days * 24 * 3600 * 1000));
+                         (bd_is_old(info.oldest_check_ms, (int64_t)check_days * 24 * 3600 * 1000) ||
+                          bd_is_old(oldest_unread, (int64_t)unread_days * 24 * 3600 * 1000) || t->time_unknown);
         bd_drive_hw hw;
         info.hw = NULL;
         info.hw_read_ms = 0;

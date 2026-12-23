@@ -1,0 +1,120 @@
+
+
+Name                      : AMD EPYC 7763 64-Core Processor                
+NumberOfLogicalProcessors : 4
+
+
+
+
+
+
+$ D:\a\BRODALF\BRODALF\b-new\RelWithDebInfo\bench_scan.exe Z:\w 200000 2048 0 0 
+200000 files of 2048 bytes made in Z:\w/Root [exit 0]
+
+
+===== merged
+$ D:\a\BRODALF\BRODALF\b-new\RelWithDebInfo\bench_scan.exe Z:\w 200000 2048 {'BENCH_WAIT': '8000'}
+first scan                            9662 ms, processor  21437 ms;  seen 200000, new 200000, changed 0, moved 0, deleted 0, errors 0; peak 109 MB
+nothing changed                       1090 ms, processor   3422 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 127 MB
+nothing changed                       1068 ms, processor   3172 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 127 MB
+nothing changed                       1070 ms, processor   3328 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 127 MB
+1 in 100 edited                       8332 ms, processor   4063 ms;  seen 200000, new 0, changed 2000, moved 0, deleted 0, errors 0; peak 127 MB
+a folder of 8000 renamed              2560 ms, processor   5406 ms;  seen 200000, new 0, changed 0, moved 8000, deleted 0, errors 0; peak 144 MB
+and back                              2883 ms, processor   5672 ms;  seen 200000, new 0, changed 0, moved 8000, deleted 0, errors 0; peak 150 MB
+1 in 100 deleted                      8827 ms, processor   3750 ms;  seen 198000, new 0, changed 0, moved 0, deleted 2000, errors 0; peak 150 MB
+and back again                       11055 ms, processor   4359 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 150 MB [exit 0]
+
+
+===== rE
+$ D:\a\BRODALF\BRODALF\b-old\RelWithDebInfo\bench_scan.exe Z:\w 200000 2048 {'BENCH_WAIT': '8000'}
+first scan                           24186 ms, processor  41766 ms;  seen 200000, new 200000, changed 0, moved 0, deleted 0, errors 0; peak 159 MB
+nothing changed                       3959 ms, processor   5422 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 160 MB
+nothing changed                       3644 ms, processor   5781 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 160 MB
+nothing changed                       3672 ms, processor   5734 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 160 MB
+1 in 100 edited                      11174 ms, processor   5937 ms;  seen 200000, new 0, changed 2000, moved 0, deleted 0, errors 0; peak 160 MB
+a folder of 8000 renamed              6041 ms, processor   8063 ms;  seen 200000, new 0, changed 0, moved 8000, deleted 0, errors 0; peak 163 MB
+and back                              5476 ms, processor   7766 ms;  seen 200000, new 0, changed 0, moved 8000, deleted 0, errors 0; peak 166 MB
+1 in 100 deleted                      5837 ms, processor   5453 ms;  seen 198000, new 0, changed 0, moved 0, deleted 2000, errors 0; peak 166 MB
+and back again                       15503 ms, processor   6469 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 166 MB [exit 0]
+
+
+===== merged
+$ D:\a\BRODALF\BRODALF\b-new\RelWithDebInfo\bench_scan.exe Z:\w 200000 2048 {'BENCH_WAIT': '8000'}
+first scan                            9449 ms, processor  22375 ms;  seen 200000, new 200000, changed 0, moved 0, deleted 0, errors 0; peak 109 MB
+nothing changed                       1078 ms, processor   3422 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 127 MB
+nothing changed                       1064 ms, processor   3234 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 127 MB
+nothing changed                       1063 ms, processor   3469 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 127 MB
+1 in 100 edited                       7838 ms, processor   4062 ms;  seen 200000, new 0, changed 2000, moved 0, deleted 0, errors 0; peak 127 MB
+a folder of 8000 renamed              2472 ms, processor   5515 ms;  seen 200000, new 0, changed 0, moved 8000, deleted 0, errors 0; peak 144 MB
+and back                              2852 ms, processor   5500 ms;  seen 200000, new 0, changed 0, moved 8000, deleted 0, errors 0; peak 148 MB
+1 in 100 deleted                      8463 ms, processor   3703 ms;  seen 198000, new 0, changed 0, moved 0, deleted 2000, errors 0; peak 148 MB
+and back again                       10966 ms, processor   4234 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 148 MB [exit 0]
+
+
+===== rE
+$ D:\a\BRODALF\BRODALF\b-old\RelWithDebInfo\bench_scan.exe Z:\w 200000 2048 {'BENCH_WAIT': '8000'}
+first scan                           24079 ms, processor  41453 ms;  seen 200000, new 200000, changed 0, moved 0, deleted 0, errors 0; peak 159 MB
+nothing changed                       3466 ms, processor   5156 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 159 MB
+nothing changed                       3447 ms, processor   5172 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 159 MB
+nothing changed                       3463 ms, processor   4828 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 159 MB
+1 in 100 edited                      10258 ms, processor   6265 ms;  seen 200000, new 0, changed 2000, moved 0, deleted 0, errors 0; peak 159 MB
+a folder of 8000 renamed              5172 ms, processor   7266 ms;  seen 200000, new 0, changed 0, moved 8000, deleted 0, errors 0; peak 162 MB
+and back                              6084 ms, processor   7656 ms;  seen 200000, new 0, changed 0, moved 8000, deleted 0, errors 0; peak 165 MB
+1 in 100 deleted                      3782 ms, processor   5515 ms;  seen 198000, new 0, changed 0, moved 0, deleted 2000, errors 0; peak 165 MB
+and back again                       14726 ms, processor   6734 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 165 MB [exit 0]
+
+
+===== merged
+$ D:\a\BRODALF\BRODALF\b-new\RelWithDebInfo\bench_scan.exe Z:\w 200000 2048 {'BENCH_WAIT': '8000'}
+first scan                            9828 ms, processor  21344 ms;  seen 200000, new 200000, changed 0, moved 0, deleted 0, errors 0; peak 109 MB
+nothing changed                       1081 ms, processor   3296 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 127 MB
+nothing changed                       1067 ms, processor   3344 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 127 MB
+nothing changed                       1059 ms, processor   3266 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 127 MB
+1 in 100 edited                       8070 ms, processor   4141 ms;  seen 200000, new 0, changed 2000, moved 0, deleted 0, errors 0; peak 127 MB
+a folder of 8000 renamed              2592 ms, processor   5593 ms;  seen 200000, new 0, changed 0, moved 8000, deleted 0, errors 0; peak 146 MB
+and back                              2845 ms, processor   5563 ms;  seen 200000, new 0, changed 0, moved 8000, deleted 0, errors 0; peak 148 MB
+1 in 100 deleted                      8437 ms, processor   3578 ms;  seen 198000, new 0, changed 0, moved 0, deleted 2000, errors 0; peak 148 MB
+and back again                       10970 ms, processor   4297 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 148 MB [exit 0]
+
+
+===== rE
+$ D:\a\BRODALF\BRODALF\b-old\RelWithDebInfo\bench_scan.exe Z:\w 200000 2048 {'BENCH_WAIT': '8000'}
+first scan                           24586 ms, processor  40265 ms;  seen 200000, new 200000, changed 0, moved 0, deleted 0, errors 0; peak 159 MB
+nothing changed                       3484 ms, processor   5829 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 159 MB
+nothing changed                       3441 ms, processor   5671 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 159 MB
+nothing changed                       3456 ms, processor   5813 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 159 MB
+1 in 100 edited                      10248 ms, processor   6062 ms;  seen 200000, new 0, changed 2000, moved 0, deleted 0, errors 0; peak 159 MB
+a folder of 8000 renamed              5172 ms, processor   7500 ms;  seen 200000, new 0, changed 0, moved 8000, deleted 0, errors 0; peak 162 MB
+and back                              5511 ms, processor   7953 ms;  seen 200000, new 0, changed 0, moved 8000, deleted 0, errors 0; peak 165 MB
+1 in 100 deleted                      5939 ms, processor   5875 ms;  seen 198000, new 0, changed 0, moved 0, deleted 2000, errors 0; peak 165 MB
+and back again                       16875 ms, processor   6047 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 165 MB [exit 0]
+
+
+===== merged
+$ D:\a\BRODALF\BRODALF\b-new\RelWithDebInfo\bench_scan.exe Z:\w 200000 2048 {'BENCH_WAIT': '8000'}
+first scan                            9565 ms, processor  20938 ms;  seen 200000, new 200000, changed 0, moved 0, deleted 0, errors 0; peak 108 MB
+nothing changed                       1079 ms, processor   3281 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 127 MB
+nothing changed                       1060 ms, processor   3391 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 127 MB
+nothing changed                       1062 ms, processor   3484 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 127 MB
+1 in 100 edited                       7591 ms, processor   4031 ms;  seen 200000, new 0, changed 2000, moved 0, deleted 0, errors 0; peak 127 MB
+a folder of 8000 renamed              2526 ms, processor   5438 ms;  seen 200000, new 0, changed 0, moved 8000, deleted 0, errors 0; peak 145 MB
+and back                              2870 ms, processor   5531 ms;  seen 200000, new 0, changed 0, moved 8000, deleted 0, errors 0; peak 149 MB
+1 in 100 deleted                      8542 ms, processor   3578 ms;  seen 198000, new 0, changed 0, moved 0, deleted 2000, errors 0; peak 149 MB
+and back again                       10361 ms, processor   4218 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 149 MB [exit 0]
+
+
+===== rE
+$ D:\a\BRODALF\BRODALF\b-old\RelWithDebInfo\bench_scan.exe Z:\w 200000 2048 {'BENCH_WAIT': '8000'}
+first scan                           24556 ms, processor  40609 ms;  seen 200000, new 200000, changed 0, moved 0, deleted 0, errors 0; peak 159 MB
+nothing changed                       3449 ms, processor   5563 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 159 MB
+nothing changed                       3457 ms, processor   5094 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 159 MB
+nothing changed                       3458 ms, processor   5172 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 159 MB
+1 in 100 edited                      10727 ms, processor   5438 ms;  seen 200000, new 0, changed 2000, moved 0, deleted 0, errors 0; peak 159 MB
+a folder of 8000 renamed              5148 ms, processor   7313 ms;  seen 200000, new 0, changed 0, moved 8000, deleted 0, errors 0; peak 161 MB
+and back                              5506 ms, processor   7437 ms;  seen 200000, new 0, changed 0, moved 8000, deleted 0, errors 0; peak 165 MB
+1 in 100 deleted                      5827 ms, processor   5406 ms;  seen 198000, new 0, changed 0, moved 0, deleted 2000, errors 0; peak 165 MB
+and back again                       15749 ms, processor   5968 ms;  seen 200000, new 0, changed 0, moved 0, deleted 0, errors 0; peak 165 MB [exit 0]
+
+
+--- bench 1383.2 s
+

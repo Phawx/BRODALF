@@ -236,6 +236,15 @@ int bd_seal_end(bd_sealer *s);                                /* writes the last
 bd_opener *bd_open_begin(FILE *in, const uint8_t key[32]);   /* NULL: not a sealed stream */
 long bd_open_read(bd_opener *o, void *buf, size_t cap);       /* bytes, 0 at end, -1 I/O, -3 damaged */
 void bd_open_end(bd_opener *o);
+/* A small file sealed in memory: what bd_seal_* writes for n bytes, into out
+ * (bd_sealed_size(n) bytes). 0; -1 no random numbers, nothing usable in out. */
+size_t bd_sealed_size(size_t n);
+int bd_seal_mem(const uint8_t key[32], const void *data, size_t n, uint8_t *out);
+/* ... and back: a whole sealed file of n bytes, out taking n. The bytes of
+ * the file; -3 damaged. */
+int64_t bd_unseal_mem(const uint8_t key[32], const uint8_t *in, size_t n, uint8_t *out);
+/* A BLAKE3 hash as BRODALF writes them. */
+void bd_hash_hex(const uint8_t h[32], char out[BD_HASH_HEX_LEN + 1]);
 
 /* Write to a file, sealed or not; read likewise. A plain sink with holes
  * set leaves out runs of zeros (BD_HOLE_UNIT bytes at a multiple of it in

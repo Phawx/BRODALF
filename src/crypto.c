@@ -222,6 +222,73 @@ void bd_open_end(bd_opener *o)
     free(o);
 }
 
+/* ---- The same of a small file, in memory ------------------------------- */
+
+size_t bd_sealed_size(size_t n)
+{
+    return SEAL_HEADER + n + (n / SEAL_CHUNK + 1) * SEAL_MAC;
+}
+
+int bd_seal_mem(const uint8_t key[32], const void *data, size_t n, uint8_t *out)
+{
+    crypto_aead_ctx ctx;
+    uint8_t ad[SEAL_HEADER + 1];
+    memcpy(ad, SEAL_MAGIC, 8);
+    put_u32(ad + 8, SEAL_VERSION);
+    put_u32(ad + 12, SEAL_CHUNK);
+    if (random_bytes(ad + 16, 24) != 0) return -1;
+    crypto_aead_init_x(&ctx, key, ad + 16);
+    memcpy(out, ad, SEAL_HEADER);
+    out += SEAL_HEADER;
+    const uint8_t *p = data;
+    for (int last = 0; !last;) {
+        size_t take = n < SEAL_CHUNK ? n : SEAL_CHUNK;
+        last = take < SEAL_CHUNK; /* the last one is never full */
+        ad[SEAL_HEADER] = (uint8_t)last;
+        crypto_aead_write(&ctx, out + SEAL_MAC, out, ad, sizeof(ad), p, take);
+        out += SEAL_MAC + take;
+        p += take;
+        n -= take;
+    }
+    crypto_wipe(&ctx, sizeof(ctx));
+    return 0;
+}
+
+int64_t bd_unseal_mem(const uint8_t key[32], const uint8_t *in, size_t n, uint8_t *out)
+{
+    uint8_t ad[SEAL_HEADER + 1];
+    if (n < SEAL_HEADER + SEAL_MAC || memcmp(in, SEAL_MAGIC, 8) != 0 || get_u32(in + 8) != SEAL_VERSION || get_u32(in + 12) != SEAL_CHUNK)
+        return -3;
+    memcpy(ad, in, SEAL_HEADER);
+    crypto_aead_ctx ctx;
+    crypto_aead_init_x(&ctx, key, ad + 16);
+    in += SEAL_HEADER;
+    n -= SEAL_HEADER;
+    int64_t got = 0;
+    for (int last = 0; !last;) {
+        if (n < SEAL_MAC) { got = -3; break; }
+        size_t take = n - SEAL_MAC < SEAL_CHUNK ? n - SEAL_MAC : SEAL_CHUNK;
+        last = take < SEAL_CHUNK;
+        ad[SEAL_HEADER] = (uint8_t)last;
+        if (crypto_aead_read(&ctx, out + got, in, ad, sizeof(ad), in + SEAL_MAC, take) != 0) { got = -3; break; }
+        got += (int64_t)take;
+        in += SEAL_MAC + take;
+        n -= SEAL_MAC + take;
+    }
+    crypto_wipe(&ctx, sizeof(ctx));
+    return got;
+}
+
+void bd_hash_hex(const uint8_t h[32], char out[BD_HASH_HEX_LEN + 1])
+{
+    static const char hex[] = "0123456789abcdef";
+    for (int i = 0; i < BLAKE3_OUT_LEN; i++) {
+        out[i * 2] = hex[h[i] >> 4];
+        out[i * 2 + 1] = hex[h[i] & 15];
+    }
+    out[BD_HASH_HEX_LEN] = '\0';
+}
+
 static int all_zero(const unsigned char *p, size_t n)
 {
     return n == 0 || (p[0] == 0 && memcmp(p, p + 1, n - 1) == 0);

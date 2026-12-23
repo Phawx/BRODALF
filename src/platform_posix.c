@@ -414,6 +414,11 @@ static int rename_lasts(const char *a, const char *b)
  * out a group's new names together). */
 static int rename_noreplace_now(const char *a, const char *b)
 {
+#if defined(__linux__) && defined(RENAME_NOREPLACE)
+    /* One call where the file system has it; those that do not say EINVAL. */
+    if (renameat2(AT_FDCWD, a, AT_FDCWD, b, RENAME_NOREPLACE) == 0) return 0;
+    if (errno != EINVAL && errno != ENOSYS && errno != ENOTSUP) return -1;
+#endif
     /* link() fails if the target exists, which gives no-replace semantics
      * on filesystems that support hard links; fall back to a check. */
     /* The old name already gone is fine: opening the database removes
@@ -834,6 +839,194 @@ int bd_settle_files(char **from, char **to, size_t n, int *result, int *err)
     return bad;
 }
 
+int bd_read_small(const char *path, int fresh, int64_t want, void *buf, size_t cap, bd_stat_t *st, size_t *got)
+{
+    memset(st, 0, sizeof(*st));
+    *got = 0;
+    /* O_NONBLOCK: a pipe put in its place is not waited for. */
+    int fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC);
+    struct stat sb;
+    if (fd < 0) {
+        int e = errno;
+        if (e == ENOENT || e == ENOTDIR) return 1;
+        if (lstat(path, &sb) != 0) return errno == ENOENT || errno == ENOTDIR ? 1 : -1;
+        fill_stat(&sb, st);
+        errno = e;
+        return st->is_file ? -3 : 2;
+    }
+    int rc = 0;
+    if (fstat(fd, &sb) != 0) rc = -1;
+    else {
+        fill_stat(&sb, st);
+        if (!st->is_file || (uint64_t)st->size >= cap || (want >= 0 && st->size != want)) rc = 2;
+    }
+#ifdef POSIX_FADV_DONTNEED
+    if (!rc && fresh) posix_fadvise(fd, 0, 0, POSIX_FADV_DONTNEED);
+#endif
+    /* To its end, which may have moved since: one byte more is asked for,
+     * so one read says it all for a file that stays as it is. */
+    size_t n = 0;
+    while (!rc) {
+        ssize_t k = read(fd, (char *)buf + n, cap - n);
+        if (k < 0 && errno == EINTR) continue;
+        if (k < 0) rc = -3;
+        else if (k == 0) break;
+        else if ((n += (size_t)k) == cap) rc = 2; /* it grew */
+        else if (n == (size_t)st->size) break;
+    }
+    int e = errno;
+    close(fd);
+    errno = e;
+    if (!rc) *got = n;
+    return rc;
+}
+
+int bd_write_new(const char *path, const void *data, size_t n, int64_t mtime_ns, int64_t btime_ns, int keep, bd_new_file *f)
+{
+    (void)btime_ns; /* no portable way to set a created time here */
+    (void)keep;     /* thousands of open files are more than a process may have */
+    f->h = -1;
+    memset(&f->st, 0, sizeof(f->st));
+    int fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
+    if (fd < 0) return why();
+    int e = 0;
+    for (size_t at = 0; at < n && !e;) {
+        errno = 0;
+        ssize_t k = write(fd, (const char *)data + at, n - at);
+        if (k < 0 && errno == EINTR) continue;
+        if (k <= 0) e = errno ? errno : ENOSPC;
+        else at += (size_t)k;
+    }
+    if (!e && mtime_ns != BD_NO_TIME) {
+        struct timespec ts[2];
+        ts[0].tv_sec = 0;
+        ts[0].tv_nsec = UTIME_OMIT;
+        ts[1].tv_sec = (time_t)(mtime_ns / 1000000000LL);
+        ts[1].tv_nsec = (long)(mtime_ns % 1000000000LL);
+        if (ts[1].tv_nsec < 0) { ts[1].tv_sec--; ts[1].tv_nsec += 1000000000L; }
+        futimens(fd, ts); /* a file that cannot take them is still a copy */
+    }
+    struct stat sb;
+    if (!e && fstat(fd, &sb) == 0) fill_stat(&sb, &f->st);
+    errno = 0;
+    if (close(fd) != 0 && !e) e = why();
+    if (e) unlink(path);
+    return e;
+}
+
+void bd_new_file_close(bd_new_file *f)
+{
+    f->h = -1;
+}
+
+struct bd_settler {
+    int fd;
+    dev_t dev;
+    int whole; /* one syncfs does what an fsync of each file would */
+};
+
+bd_settler *bd_settler_open(const char *folder)
+{
+    bd_settler *s = calloc(1, sizeof(*s));
+    struct stat sb;
+    if (!s) return NULL;
+    s->fd = open(folder, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (s->fd < 0 || fstat(s->fd, &sb) != 0) {
+        if (s->fd >= 0) close(s->fd);
+        free(s);
+        return NULL;
+    }
+    s->dev = sb.st_dev;
+#if defined(__linux__)
+    s->whole = syncfs_trusted(s->fd);
+#endif
+    return s;
+}
+
+int bd_settler_exact(const bd_settler *s)
+{
+    return s && s->whole;
+}
+
+void bd_settler_close(bd_settler *s)
+{
+    if (!s) return;
+    close(s->fd);
+    free(s);
+}
+
+void bd_settle_new(bd_settler *s, bd_settle_item *v, size_t n, int low)
+{
+    (void)low;
+    if (!n) return;
+    /* On another disk than the settler's (one mounted in a folder there):
+     * the ordinary way, which tells. */
+    int whole = s && s->whole && n > 8;
+    struct stat sb;
+    char *last = NULL;
+    for (size_t i = 0; i < n && whole; i++) {
+        char *dir = parent_of(v[i].to);
+        if (!dir || !last || strcmp(dir, last) != 0) {
+            if (!dir || stat(dir, &sb) != 0 || sb.st_dev != s->dev) whole = 0;
+            free(last);
+            last = dir;
+        } else {
+            free(dir);
+        }
+    }
+    free(last);
+    if (!whole) {
+        char **from = calloc(n, sizeof(*from)), **to = calloc(n, sizeof(*to));
+        int *res = calloc(n, sizeof(*res)), *err = calloc(n, sizeof(*err));
+        int mem = from && to && res && err;
+        for (size_t i = 0; i < n && mem; i++) {
+            from[i] = v[i].from;
+            to[i] = v[i].to;
+        }
+        if (mem) bd_settle_files(from, to, n, res, err);
+        for (size_t i = 0; i < n; i++) {
+            v[i].result = mem ? res[i] : -1;
+            v[i].err = mem ? err[i] : ENOMEM;
+            v[i].known = 0;
+        }
+        free(from);
+        free(to);
+        free(res);
+        free(err);
+        return;
+    }
+#if defined(__linux__)
+    /* As one_syncfs, on a descriptor opened before the first file of the
+     * group was written: it tells of every write that failed since. */
+    errno = 0;
+    int e = syncfs(s->fd) != 0 ? why() : 0;
+    int named = 0;
+    for (size_t i = 0; i < n; i++) {
+        bd_settle_item *t = &v[i];
+        t->result = -1;
+        t->err = e;
+        t->known = 0;
+        errno = 0;
+        if (!e && rename_noreplace_now(t->from, t->to) == 0) {
+            t->result = 0;
+            named = 1;
+            if (t->file && t->file->st.is_file) {
+                t->known = 1;
+                t->size = t->file->st.size;
+                t->mtime_ns = t->file->st.mtime_ns;
+            }
+            continue;
+        }
+        if (!e) t->err = why();
+        /* Something at its name: left alone (critique 0.25.0, 57). */
+        if (lstat(t->to, &sb) == 0) t->result = 1;
+    }
+    if (named && syncfs(s->fd) != 0)
+        for (size_t i = 0; i < n; i++)
+            if (v[i].result == 0) v[i].result = -2;
+#endif
+}
+
 int bd_create_exclusive(const char *path)
 {
     char *p = dup_native(path);
@@ -982,6 +1175,25 @@ int bd_walk(const char *root, bd_walk_cb cb, bd_walk_err_cb err_cb, void *ctx)
     while (stack.len > 0) free(stack.items[--stack.len]);
     free(stack.items);
     free(base);
+    return rc;
+}
+
+int bd_list_names(const char *folder, int (*fn)(void *ctx, const char *name), void *ctx)
+{
+    DIR *d = opendir(folder);
+    if (!d) return errno == ENOENT || errno == ENOTDIR ? 1 : -1;
+    int rc = 0;
+    for (;;) {
+        errno = 0;
+        struct dirent *e = readdir(d);
+        if (!e) {
+            if (errno) rc = -1;
+            break;
+        }
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        if (fn(ctx, e->d_name)) break;
+    }
+    closedir(d);
     return rc;
 }
 

@@ -300,6 +300,61 @@ void bd_test_folder_flushes(long *done, long *unsupported, long *failed);
  * the files of its volume. */
 int bd_settle_files(char **from, char **to, size_t n, int *result, int *err);
 
+/* ---- Many small files, with few calls each ----------------------------- */
+
+/* Read the file at path whole into buf, at most cap bytes, with st as
+ * bd_stat would give it. fresh: from the drive, not from what the system
+ * keeps of it in memory (as bd_fopen_uncached; buf then aligned to
+ * BD_FRESH_ALIGN, and cap that much more than the biggest file). want: only
+ * if it has this many bytes (-1: any). 0 read, *got bytes; 1 nothing is
+ * there; 2 it is there but is not read this way (a link, a folder, a cloud
+ * file not on this PC, bigger than cap, not want bytes); -1 it cannot be
+ * looked at; -3 it cannot be opened or read (bd_open_was_in_use tells). A
+ * link at path is not followed. */
+#define BD_FRESH_ALIGN 4096
+int bd_read_small(const char *path, int fresh, int64_t want, void *buf, size_t cap, bd_stat_t *st, size_t *got);
+
+/* A file made by bd_write_new, until its group is settled. */
+typedef struct {
+    intptr_t h;   /* open (Windows, with keep), or -1 */
+    bd_stat_t st; /* as its handle told it after the last write */
+} bd_new_file;
+
+/* Make the file path new, never one already there, write data to it and set
+ * its times (bd_set_times; mtime_ns BD_NO_TIME: leave them). keep: where
+ * that saves work the file stays open, for bd_settle_new. 0, or why not (an
+ * errno value, EEXIST when something has the name): then nothing of it is
+ * left there. */
+#define BD_NO_TIME INT64_MIN
+int bd_write_new(const char *path, const void *data, size_t n, int64_t mtime_ns, int64_t btime_ns, int keep, bd_new_file *f);
+/* Close it as it is. */
+void bd_new_file_close(bd_new_file *f);
+
+/* A drive (or the disk of a folder) that groups of new files are written
+ * to: opened before the first file of a group is written, so that a write
+ * that fails on the way is told by the group's flush, whenever the system
+ * did it. NULL: it cannot be told (each file then goes the ordinary way). */
+typedef struct bd_settler bd_settler;
+bd_settler *bd_settler_open(const char *folder);
+void bd_settler_close(bd_settler *s);
+/* 1 where names are just what a listing of a folder shows, letter case
+ * counting or folded as bd_fold_case does (ext4, XFS, btrfs; NTFS, ReFS,
+ * FAT and exFAT on Windows); 0 where that is not known. */
+int bd_settler_exact(const bd_settler *s);
+
+/* bd_settle_files for files made by bd_write_new on the settler's drive
+ * (file NULL, or one not open: any file there), with fewer calls. size and
+ * mtime_ns: what bd_stat says of the file under its new name, where result
+ * is 0 (known 0: ask). The files are closed after, whatever came of them. */
+typedef struct {
+    char *from, *to;
+    bd_new_file *file;
+    int result, err; /* as bd_settle_files */
+    int known;
+    int64_t size, mtime_ns;
+} bd_settle_item;
+void bd_settle_new(bd_settler *s, bd_settle_item *v, size_t n, int low);
+
 /* Create a file that must not already exist (used for lock files).
  * 0 on success, 1 if it already exists, -1 on other errors. */
 int bd_create_exclusive(const char *path);
@@ -360,6 +415,9 @@ void bd_catalog_lock_release(void *handle, const char *lock_path);
 typedef int (*bd_walk_cb)(void *ctx, const char *rel_path, const bd_stat_t *st);
 typedef void (*bd_walk_err_cb)(void *ctx, const char *path, const char *message);
 int bd_walk(const char *root, bd_walk_cb cb, bd_walk_err_cb err_cb, void *ctx);
+/* The names in one folder, "." and ".." left out, in no order; fn not 0:
+ * stop. 0 to the end or stopped, 1 no such folder, -1 it cannot be read. */
+int bd_list_names(const char *folder, int (*fn)(void *ctx, const char *name), void *ctx);
 /* Tests only: reading the folder with this path relative to the root ("" the
  * root itself) fails after its first entry (EIO; on Windows
  * ERROR_IO_DEVICE). */

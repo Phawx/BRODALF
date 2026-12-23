@@ -125,6 +125,7 @@ add_library(brodalf_core STATIC
     src/drivetest.c
     src/fastseal.c
     src/hashfast.c
+    src/crew.c
     src/jobcut.c
     src/store_local.c
     src/marks.c

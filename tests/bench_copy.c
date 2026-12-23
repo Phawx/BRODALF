@@ -26,10 +26,38 @@
 #include <unistd.h>
 #else
 #include <windows.h>
+#include <winioctl.h>
 #include <psapi.h>
 #endif
 
 static int64_t t0;
+
+/* Windows, as administrator: what the drives named in BENCH_IO ("CD") wrote
+ * and read since the last lap. */
+static void drives_io(int say)
+{
+#ifdef _WIN32
+    static int64_t was[26][4];
+    const char *l = getenv("BENCH_IO");
+    for (; l && *l; l++) {
+        char vol[] = "\\\\.\\C:";
+        DISK_PERFORMANCE p;
+        DWORD k;
+        vol[4] = *l;
+        HANDLE h = CreateFileA(vol, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+        if (h == INVALID_HANDLE_VALUE) continue;
+        if (DeviceIoControl(h, IOCTL_DISK_PERFORMANCE, NULL, 0, &p, sizeof(p), &k, NULL)) {
+            int64_t now[4] = {p.WriteCount, p.BytesWritten.QuadPart, p.ReadCount, p.BytesRead.QuadPart}, *w = was[(*l - 'A') & 31];
+            if (say) printf("    %c: %lld writes, %.0f MB; %lld reads, %.0f MB\n", *l, (long long)(uint32_t)(now[0] - w[0]), (double)(now[1] - w[1]) / 1048576.0,
+                            (long long)(uint32_t)(now[2] - w[2]), (double)(now[3] - w[3]) / 1048576.0);
+            memcpy(w, now, sizeof(now));
+        }
+        CloseHandle(h);
+    }
+#else
+    (void)say;
+#endif
+}
 
 static void lap(const char *what, int64_t files, int64_t bytes)
 {
@@ -37,6 +65,7 @@ static void lap(const char *what, int64_t files, int64_t bytes)
     if (ms < 1) ms = 1;
     printf("%-34s %8lld ms %9.0f files/s %8.1f MB/s\n", what, (long long)ms, (double)files * 1000 / (double)ms,
            (double)bytes / 1048576.0 * 1000 / (double)ms);
+    drives_io(1);
     fflush(stdout);
     prof_phase(what);
     t0 = bd_now_ms();
@@ -181,6 +210,7 @@ static int run(char **a)
     ok(bd_media_init(cat, drive, "Bench", 0, &d), "drive", cat);
     if (!getenv("BENCH_WARM")) drop(src);
     prof_phase("");
+    drives_io(0);
     bd_backup_stats bs;
     t0 = bd_now_ms();
     ok(bd_backup(cat, d, 0, &bs, say, NULL), "backup", cat);
@@ -193,6 +223,7 @@ static int run(char **a)
     if (cs.ok != files) printf("  ok %lld\n", (long long)cs.ok);
     drop(drive);
     prof_phase("");
+    drives_io(0);
     bd_restore_stats rs;
     t0 = bd_now_ms();
     ok(bd_restore(cat, root, "", dest, &rs, say, NULL), "restore", cat);

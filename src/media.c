@@ -2927,6 +2927,11 @@ static int folds_read(bd_copy_folds *f)
 {
     f->read_at = sqlite3_total_changes64(f->cat->db);
     sqlite3_stmt *q;
+    /* The last of any drive's: other drives' are not gone through each time either. */
+    int64_t last = 0;
+    if (sqlite3_prepare_v2(f->cat->db, "SELECT MAX(id) FROM copies", -1, &q, NULL) != SQLITE_OK) return -1;
+    if (sqlite3_step(q) == SQLITE_ROW) last = sqlite3_column_int64(q, 0);
+    if (sqlite3_finalize(q) != SQLITE_OK) return -1;
     /* By id, not through the drive's index (+): after the first time only a
      * few are new, and this is asked again for every copy put aside. */
     if (sqlite3_prepare_v2(f->cat->db, "SELECT path_on_media, id FROM copies WHERE id>?2 AND +media_id=?1 ORDER BY id", -1, &q,
@@ -2953,6 +2958,7 @@ static int folds_read(bd_copy_folds *f)
     }
     if (ok && rc != SQLITE_DONE) ok = 0;
     sqlite3_finalize(q);
+    if (ok && last > f->max_id) f->max_id = last;
     if (ok && f->n - f->sorted > 1024) {
         qsort(f->v, f->n, sizeof(*f->v), fold_cmp);
         f->sorted = f->n;

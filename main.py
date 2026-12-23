@@ -85,3 +85,12 @@ def _():
     wr("C:/cp/dócs/Résumé – naïve 日本.txt","x")
     for cp in(437,850,1252,65001,932):
         r=subprocess.run(f'chcp {cp}>nul & "{CLI}" new C:\\cp\\{cp}.brodalf "C:\\cp\\dócs" & "{CLI}" scan C:\\cp\\{cp}.brodalf & "{CLI}" tree C:\\cp\\{cp}.brodalf & "{CLI}" search C:\\cp\\{cp}.brodalf Résumé',shell=True,capture_output=True);print(cp,r.stdout[-700:],r.stderr[-200:])
+
+@step("locked on exFAT root and C: together")
+def _():
+    X=Drive("ExRoot","exfat",1000);wr(X.root+"Stuff/lock1.bin","ex"*9000);wr("C:/Src2/lockc.bin","c"*9000);wr("C:/Src2/free.txt","f")
+    db="C:/Users/Public/two.brodalf";cli("new",db,"C:/Src2",X.root+"Stuff",quiet=True);cli("drive",db,D["Ann"].root,"AnnTwo",quiet=True)
+    k=ctypes.windll.kernel32;k.CreateFileW.restype=ctypes.c_void_p
+    hs=[k.CreateFileW(p,0xC0000000,0,None,3,0,None) for p in (X.root+"Stuff\\lock1.bin","C:\\Src2\\lockc.bin")]
+    cli("scan",db);cli("scan",db,"--shadow-copy");cli("backup",db,"AnnTwo","--shadow-copy","--scan");cli("need",db)
+    for h in hs:k.CloseHandle(ctypes.c_void_p(h))

@@ -78,12 +78,17 @@ def share():
     run(T("lab"),"once","\\\\localhost\\C$\\w\\s","4",env={"LAB_NOASK":"1"})
 def real():
     for p in ("C:\\Program Files\\Git","C:\\Windows\\System32\\drivers","C:\\Users\\runneradmin\\AppData","C:\\Program Files (x86)\\Windows Kits"): run(T("test_walk"),"compare",p,timeout=200)
+def branch():
+    a=HERE/"src-app"; b=HERE/"b"
+    subprocess.run(["cmake","-S",a,"-B",b,"-DBRODALF_BUILD_TESTS=ON"],stdout=subprocess.DEVNULL)
+    run("cmake","--build",b,"--config","Release","--parallel","--target","test_blake3","test_hashfast","test_walk",tail=8)
+    for t in ("test_blake3","test_hashfast","test_walk"): run(b/"Release"/(t+".exe"))
 def asks():
     W.mkdir(exist_ok=True); run(T("bench_hashwalk"),"make","C:\\w\\a",100000); run(T("asklab"),"C:\\w\\a"); run(T("bench_hashwalk"),"walk","C:\\w\\a")
     d=Drive("Refs",fs="refs",mb=6000); run(T("bench_hashwalk"),"make",d.root+"a",20000); run(T("asklab"),d.root+"a"); d.delete()
 if __name__=="__main__":
     step(build); step(tests)
-    STEPS=(HERE/"steps.txt").read_text().split()
+    globals().update(others=others); STEPS=(HERE/"steps.txt").read_text().split()
     for x in STEPS: step(globals()[x],*{"big":["C:\\w\\t"],"flat":["C:\\w\\flat"]}.get(x,[]))
     sys.exit()
     for s in (sys.argv[1:] or os.environ.get("STEPS","").split() or ["ntfs_odd","others","hashes","bigfile"]): step(globals()[s])

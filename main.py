@@ -1,43 +1,41 @@
-from t import *
-random.seed(8);big=random.randbytes(1<<20)
-W=Path("C:/work");DB="C:/work/fam.brodalf";S=W/"Docs"
-def joe(lines,tag):
-    p=W/f"{tag}.cmd";p.write_text("\r\n".join(["@echo on","cd /d C:\\work","set BRODALF_TEST_IMAGE_AS_DISK=1","set C=C:\\app\\brodalf-cli.exe"]+lines)+"\r\n")
-    ps("icacls C:\\work /grant joe:F /t /q")
-    ps(f"$p=ConvertTo-SecureString 'Str0ngPass.99' -AsPlainText -Force;$c=New-Object PSCredential('joe',$p);Start-Process cmd -ArgumentList '/c C:\\work\\{tag}.cmd > C:\\work\\{tag}.txt 2>&1' -Credential $c -WorkingDirectory C:\\work -Wait")
-    print(f"--- as joe {tag}\n"+(W/f"{tag}.txt").read_bytes().decode("utf8","replace"))
-@step("admin then ordinary user")
+from g import *
+import lab
+lab.VH=Path("D:/lab-vhd");lab.VH.mkdir(exist_ok=True)
+random.seed(9);big=random.randbytes(1<<20)
+S=Path("C:/work/Docs");g=None;D={}
+for i in range(5000):wr(S/f"d{i%30}/doc {i}.txt",random.randbytes(6000))
+for i in range(4):wr(S/f"v{i}.bin",big*500+bytes([i]))
+k=ctypes.windll.kernel32;k.CreateFileW.restype=ctypes.c_void_p
+X=Drive("DbDisk","ntfs",1000);DB=X.root+"my.brodalf"
+cli("new",DB,S,quiet=True);cli("scan",DB,quiet=True)
+for n,fs in(("Ann","ntfs"),("Eve","exfat")):
+    D[n]=Drive(n,fs,6000);cli("drive",DB,D[n].root,n,quiet=True)
+cli("backup",DB,"Eve",quiet=True)
+def bk(name): g.act="bk";g.click(125,"big button");time.sleep(.6);g.dlg()
+@step("window: database disk pulled in a backup and back")
 def _():
-    for i in range(80):wr(S/f"f{i}.txt",random.randbytes(3000))
-    shutil.copytree(os.path.dirname(CLI),"C:/app",dirs_exist_ok=True);print(ps("net user joe Str0ngPass.99 /add; icacls C:\\work /grant joe:F /t /q; Get-Disk|ft Number,FriendlyName,SerialNumber,Size"))
-    A=Drive("Ann","ntfs",1500);B=Drive("Bob","exfat",1500);os.makedirs("D:/bak",exist_ok=True);ps(f"icacls {A.root} /grant joe:F /t; icacls D:\\bak /grant joe:F /t")
-    cli("new",DB,S,quiet=True);cli("scan",DB,quiet=True)
-    for r,n in((A.root,"Ann"),(B.root,"Bob"),("D:\\bak","Dee")):cli("drive",DB,r,n)
-    cli("backup",DB,"--plugged");cli("drives",DB);cli("need",DB)
-    joe(["%C% drives fam.brodalf","%C% need fam.brodalf","%C% status fam.brodalf","echo x> Docs\\joe.txt","%C% backup fam.brodalf --plugged --scan","%C% need fam.brodalf"],"j1")
-    cli("need",DB);cli("drives",DB);cli("backup",DB,"--plugged");joe(["%C% need fam.brodalf","%C% drives fam.brodalf"],"j2")
-@step("drive set up by ordinary user, then admin")
+    global g
+    g=G(DB,3);g.job("scan",60);g.dlg(shot="h-open");g.esc();g.a.shot("h-0");bk("a");time.sleep(2.5);X.unplug();print("db disk pulled")
+    for i in range(6):time.sleep(4);g.a.shot(f"dbgone-{i}");g.dlg()
+    print("LOG",g.txt(102)[-1500:]);X.plug();print("back");time.sleep(8);g.a.shot("dbback");g.dlg();g.job("goes-on",120);g.a.shot("dbback2");g.dlg();print("LOG",g.txt(102)[-2500:])
+@step("window: backup drive pulled mid big file, plugged again")
 def _():
-    A=Drive("Cat","ntfs",1500);ps(f"icacls {A.root} /grant joe:F /t")
-    joe(["%C% new j.brodalf Docs","%C% scan j.brodalf",f"%C% drive j.brodalf {A.root} Cat","%C% drive j.brodalf D:\\bak Dee","%C% backup j.brodalf --plugged","%C% need j.brodalf","%C% drives j.brodalf"],"j3")
-    cli("need","C:/work/j.brodalf");cli("scan","C:/work/j.brodalf","--shadow-copy");cli("backup","C:/work/j.brodalf","--plugged");cli("drives","C:/work/j.brodalf");joe(["%C% need j.brodalf","%C% status j.brodalf"],"j4")
-free=lambda r:shutil.disk_usage(r).free/1e6
-@step("room on a compressed drive")
+    g.esc();g.a.shot("h-1");bk("b");time.sleep(4);D["Ann"].unplug();time.sleep(3);g.a.shot("annpulled");g.dlg();D["Ann"].plug();time.sleep(5);g.a.shot("annback");g.dlg();g.esc();bk("c");g.job("resume",200);g.a.shot("resumed");g.dlg();print("LOG",g.txt(102)[-1800:])
+@step("window: write protected, letters swapped, new disk plugged, clone")
 def _():
-    for i in range(4):
-        with open(LP(W/f"Vid/v{i}.bin") if (W/"Vid").exists() or not os.makedirs(W/"Vid") else "", "wb") as f:
-            for k in range(400):f.write(big[k:]+big[:k])
-    X=Drive("Zip","ntfs",4000);db="C:/work/z.brodalf";cli("new",db,W/"Vid",quiet=True);cli("scan",db,quiet=True);cli("drive",db,X.root,"Zip",quiet=True);cli("compress",db,"Zip","on")
-    print("free before",free(X.root));cli("preview",db,"Zip");cli("backup",db,"Zip");print("free after",free(X.root));print(ps(f"Get-ChildItem -Recurse -Force -File {X.root} | ft Length,FullName -auto -wrap; cmd /c compact /s:{X.root}BRODALF"))
-    X.unplug();X.plug();print("free after replug",free(X.root));print(ps(f"fsutil volume allocationreport {X.letters[0]}:"))
-    Y=Drive("Plain","ntfs",4000);cli("drive",db,Y.root,"Plain",quiet=True);print("plain free before",free(Y.root));cli("backup",db,"Plain");print("free after",free(Y.root))
-    q=X.root+"byhand";os.makedirs(q);subprocess.run(["compact","/c",q],capture_output=True);a=free(X.root);shutil.copyfile(W/"Vid/v0.bin",q+"\\v0.bin");print("by hand into compressed folder took",a-free(X.root))
-@step("small files on fat32/exfat vs robocopy")
+    g.esc();wr(S/"new1.txt","n1");d=D["Ann"];ps(f"Get-Partition -DriveLetter {d.letters[0]} | Get-Disk | Set-Disk -IsReadOnly $true");g.click(107,"Scan now");g.job("scan2",40);bk("wp");g.job("wp",60);g.a.shot("wp");g.dlg();ps(f"Get-Partition -DriveLetter {d.letters[0]} | Get-Disk | Set-Disk -IsReadOnly $false")
+    g.esc();a,b=D["Ann"].letters[0],D["Eve"].letters[0];ps(f"Set-Partition -DriveLetter {a} -NewDriveLetter F; Set-Partition -DriveLetter {b} -NewDriveLetter {a}; Set-Partition -DriveLetter F -NewDriveLetter {b}");D["Ann"].letters,D["Eve"].letters=[b],[a];time.sleep(5);g.cmd(752,"Local");g.a.shot("swapped");g.dlg()
+    g.esc();N=D["New"]=Drive("Holiday","fat32",900);time.sleep(6);g.a.shot("newdisk");g.dlg();g.esc();N.unplug();time.sleep(3);g.a.shot("newgone")
+    D["Eve"].unplug();v2=lab.VH/"clone.vhdx";shutil.copy(D["Eve"].vhd,v2);D["Eve"].plug();time.sleep(3);diskpart([f'select vdisk file="{v2}"',"attach vdisk"]);time.sleep(6);g.a.shot("clone");g.dlg();g.esc();g.a.shot("clone2");print("LOG",g.txt(102)[-1800:]);diskpart([f'select vdisk file="{v2}"',"detach vdisk"]);time.sleep(3)
+@step("window: files in use, shadow copy, on C and exFAT")
 def _():
-    src="C:/work/Many"
-    for i in range(10000):wr(f"{src}/d{i%50}/{i}.bin",random.randbytes(6000))
-    db="C:/work/m.brodalf";tcli("new",db,src,show=0);tcli("scan",db,show=0)
-    for fs in("ntfs","exfat","fat32"):
-        X=Drive("M"+fs,fs,1500)
-        t=time.time();subprocess.run(["robocopy",src.replace("/","\\"),X.root+"rob","/E","/NFL","/NDL","/NP","/MT:1"],capture_output=True);a=time.time()-t;X.unplug();X.plug();print(fs,"ROBO",a,"with unplug",time.time()-t)
-        tcli("drive",db,X.root,"M"+fs,show=0);tcli("backup",db,"M"+fs,show=0);X.unplug();X.plug();tcli("check",db,"M"+fs,show=0);tcli("restore",db,"C:/work/rr"+fs,"--drive",X.root,show=0);X.unplug()
+    g.esc();p=str(S/"outlook.pst").replace("/","\\");wr(p,b"P"*300000);h=k.CreateFileW(p,0xC0000000,0,None,3,0,None)
+    g.click(107,"Scan now");g.job("scan3",60);g.a.shot("inuse");g.dlg();g.esc();g.cmd(719,"in use list",1);g.a.shot("inuse-list");g.dlg();g.esc()
+    for i in range(132,144):
+        c=g.ctl(i)
+        if c and c.is_visible():print("warn button",i,c.window_text())
+    print(g.a.texts());k.CloseHandle(ctypes.c_void_p(h))
+@step("window: check pulled; database held by another program; languages")
+def _():
+    g.esc();g.click(109,"Check menu");g.a.shot("chk0");g.a.keys("{DOWN}{ENTER}");time.sleep(1.5);g.a.shot("chk1");g.dlg();g.a.keys("{ENTER}");time.sleep(2.5);D["Ann"].unplug();D["Eve"].unplug();time.sleep(3);g.a.shot("chkpulled");g.dlg();g.esc();g.a.shot("allgone");g.cmd(755,"restore");g.a.shot("rest-allgone");g.end()
+    h=k.CreateFileW(DB,0xC0000000,0,None,3,0,None);a=App(DB,9);a.shot("dbheld");print([(w.window_text(),[c.window_text() for c in w.descendants()][:20]) for w in a.dialogs()]);k.CloseHandle(ctypes.c_void_p(h));a.p.kill()

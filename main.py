@@ -54,7 +54,7 @@ def i_restore_all():
 def j_restore_sel():
     tab(1); see("files"); 
     A[0].win.set_focus(); A[0].menu("Tools->Restore what is selected..."); see("r-sel",False)
-    folder(r"C:\restored-one"); flow(["Restore","OK"],60,"r-sel"); see("restored-one"); print(subprocess.run('dir /s /b C:\\restored-one | find /c "\\"',shell=True,capture_output=True,text=True).stdout)
+    folder(r"C:\restored-one"); flow(["Restore","OK"],60,"r-sel"); see("restored-one"); print([str(p) for p in Path(r'C:\restored-one').rglob('*')][:8])
 def k_reopen():
     A[0].close(); print("alive",A[0].alive()); 
     db=next(Path(os.environ["LOCALAPPDATA"]).glob("BRODALF/*.brodalf"),None); print(db,[p.name for p in db.parent.iterdir()] if db else "")

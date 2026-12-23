@@ -1,0 +1,242 @@
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+  LOG 3:30:27 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+  LOG 3:30:27 AM   No backup drive is plugged in.
+  LOG 3:30:27 AM   Scanning C:\Users\anna\Files\Documents
+  LOG 3:30:27 AM   Scanning C:\Users\anna\Files\Pictures
+  LOG 3:30:27 AM   Scan done: 95 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+
+######## encrypted, hidden
+shot 01-e-plugged
+DIALOG 'BRODALF' 
+    Static: 'Use this drive for backups?'
+    Static: 'RED (Z:\\) holds 1.3 GB, of which 15 MB is used. BRODALF does not know it as one of your backup drives.'
+    Button: 'Set it up as a backup drive'
+    Button: 'Not now'
+    Button: 'Never ask about this drive'
+    Button: 'Close'
+  -> press 'Set it up as a backup drive' in 'BRODALF' enabled=True
+shot 02-e-name
+  -> press 'Set up drive' in 'Name this drive' enabled=True
+shot 03-e-after
+DIALOG 'Set a passphrase' 
+    Static: 'The passphrase protects encrypted drives and, if you choose, this database file. Write it down somewhere safe: without it, encrypted copies cannot be read, by you or anyone.'
+    Static: 'Passphrase:'
+    Button: 'Show'
+    Static: 'Type it again:'
+    Static: '• At least 8 characters'
+    Static: '• Both match'
+    Button: 'Also encrypt the database file (asks for the passphrase when it opens)'
+    Button(grey): 'Set passphrase'
+    Button: 'Cancel'
+  -> press 'Set passphrase' in 'Set a passphrase' enabled=True
+  -> press 'Back up now' in 'BRODALF' enabled=True
+  !! no button 'Later'
+shot 04-e1
+DIALOG 'BRODALF' 
+    Image: 'MainInstructionIcon'
+    Static: 'Without a recovery key, a forgotten passphrase means the copies on Red secret can never be read, by you or anyone. Make the recovery sheet now?'
+    Button: 'Make the sheet now'
+    Button: 'Later'
+    Button: 'Close'
+  LOG 3:30:38 AM   1 disk that is not a backup drive yet is plugged in.
+  LOG 3:30:44 AM   Passphrase set.
+  LOG 3:30:48 AM   Backup to Red secret done: 95 files copied (21 MB), 0 already there, 0 failed.
+   (14.0s)
+
+######## blue, then clone it
+shot 05-b-plugged
+DIALOG 'BRODALF' 
+    Static: 'Use this drive for backups?'
+    Static: 'BLUE (Y:\\) holds 1.3 GB, of which 15 MB is used. BRODALF does not know it as one of your backup drives.'
+    Button: 'Set it up as a backup drive'
+    Button: 'Not now'
+    Button: 'Never ask about this drive'
+    Button: 'Close'
+  -> press 'Set it up as a backup drive' in 'BRODALF' enabled=True
+shot 06-b-name
+  -> press 'Set up drive' in 'Name this drive' enabled=True
+shot 07-b-after
+DIALOG 'BRODALF' 
+    Image: 'MainInstructionIcon'
+    Static: 'Back up to Blue (Y:\\) now, or test it first?'
+    Static: 'Some drives say they are bigger than they are and lose what goes past their real size. The test fills the 1.3 GB free on the drive, less what BRODALF keeps free there, and reads it back, which takes hours on a big drive.'
+    Button: 'Back up now'
+    Button: 'Test it first'
+    Button: 'Cancel'
+    Button: 'Close'
+  -> press 'Back up now' in 'BRODALF' enabled=True
+shot 08-b1
+  (no dialog)
+  LOG 3:30:55 AM   1 backup drive is plugged in.
+  LOG 3:31:01 AM   Backup to Blue done: 95 files copied (21 MB), 0 already there, 0 failed.
+DIALOG 'BRODALF' 
+    Static: 'Use this drive for backups?'
+    Static: 'COPY (X:\\) holds 1.3 GB, of which 15 MB is used. BRODALF does not know it as one of your backup drives.'
+    Button: 'Set it up as a backup drive'
+    Button: 'Not now'
+    Button: 'Never ask about this drive'
+    Button: 'Close'
+shot 09-clone
+DIALOG 'BRODALF' 
+    Image: 'MainInstructionIcon'
+    Static: 'Is Blue a copy of another disk?'
+    Static: 'It is plugged in twice, at Y:\\ and at X:\\. One of the two disks is most likely a copy of the other, made by cloning it, and what BRODALF copies to one is not on the other. So its copies do not count for now.\n\nTo keep one of the two, unplug the other and check it. To keep both, make the copy a drive of its own.'
+    Button: 'Make the disk at X:\\ a drive of its own'
+    Button: 'Not now'
+    Button: 'Close'
+  LOG 3:31:11 AM   2 backup drives are plugged in.  (×2)
+  LOG 3:31:15 AM   Blue is plugged in at Y:\ and at X:\ at once: one of the two disks is most likely a copy of the other. Its copies do not count until every copy on it is checked, with the other one unplugged.
+  LOG 3:31:15 AM   2 backup drives are plugged in.
+  -> press 'Make the disk at X:\\ a drive of its own' in 'BRODALF' enabled=True
+shot 10-clone0
+  (no dialog)
+  LOG 3:31:21 AM   Check done: 95 copies checked, 95 good, 0 damaged, 0 missing. The newest copy of the database on it reads fine.
+  Button#107: '&Scan now'
+  Button#108: '&Back up...'
+  Button#109: '&Check drive...'
+  Button#110: '&Restore...'
+  Button#112: '&Drives...'
+  Button#111: 'Settin&gs...'
+  Button#113: 'Files at ris&k (none)...'
+  HEADBTN#125: 'Make the recovery sheet...'
+  HEADBTN#707: 'Change...'
+  HEADBTN#705: 'Add another drive...'
+  Button#222: 'Set up a drive...'
+  Button#223: 'Back up to it'
+  Button#225: 'Check every copy'
+  Button#236: 'More ▾'
+     | Blue | Copies do not count | 95 copies · 21 MB | 1.2 GB free of 1.3 GB | Not reported | Never, Copies not read back yet
+     | Blue 2 | Up to date | 95 copies · 21 MB | 1.2 GB free of 1.3 GB | Not reported | Today at 3:31 AM
+     | Red secret (encrypted) | Up to date | 95 copies · 21 MB | 1.2 GB free of 1.3 GB | Not reported | Never, Copies not read back yet
+     (3 rows)
+  Edit#238: 'Blue\r\n    Plugged in now at Y:\\\r\n    Holds 21 MB of copies; 95 not checked yet (the oldest written 12/23/2026 3:31 AM)\r\n    Set up 12/23/2026 3:31 AM, 95 copies recorded\r\n\r\nWhere it stands\r\n    95 files as they are now (21 MB)\r\n    Last backup 12/23/2026 3:31 AM: finished, 95 files copied\r\n    95 copies were never checked since they were written (Check drive...)\r\n    Database copy on it: version 9, written 12/23/2026 3:31 AM\r\n    Database copies: 1 (30 KB; one more at each backup, none is ever removed)\r\n    BRODALF\'s other files: 9.3 MB: the lists beside the database copies, the program and READ ME.txt\r\n\r\nIts copies do not count: its drive ID turned up on another disk too, as when a drive is cloned. Check every copy on it, and they count again.\r\nDisk: Msft Virtual Disk, 1.3 GB, Virtual disk file\r\nVolume "BLUE" (NTFS, serial 4403-2268)\r\nRead from the drive 12/23/2026 3:31 AM\r\n1.2 GB free of 1.3 GB when last seen\r\n'
+  Button#128: 'Hide the log'
+  Button#161: 'Close'
+  msctls_st#103: 'Database: family.brodalf'
+  HEAD#125: 'Make the recovery sheet...'
+  HEAD#707: 'Change...'
+  HEAD#705: 'Add another drive...'
+shot 11-clone end
+  LOG 3:31:28 AM   2 backup drives are plugged in.
+  Button#107 (grey): '&Scan now'
+  Button#108 (grey): '&Back up...'
+  Button#109 (grey): '&Check drive...'
+  Button#110 (grey): '&Restore...'
+  Button#112 (grey): '&Drives...'
+  Button#111 (grey): 'Settin&gs...'
+  HEADBTN#125: 'Make the recovery sheet...'
+  HEADBTN#707: 'Change...'
+  HEADBTN#705: 'Add another drive...'
+  Button#222 (grey): 'Set up a drive...'
+  Button#223 (grey): 'Back up to it'
+  Button#225 (grey): 'Check every copy'
+     | Blue | Copies do not count | 95 copies · 21 MB | 1.2 GB free of 1.3 GB | Not reported | Never, Copies not read back yet
+     | Blue 2 | Not plugged in | 95 copies · 21 MB | 1.2 GB free of 1.3 GB | Not reported | Today at 3:31 AM
+     | Red secret (encrypted) | Up to date | 95 copies · 21 MB | 1.2 GB free of 1.3 GB | Not reported | Never, Copies not read back yet
+     (3 rows)
+  #238 (as before)
+  #103 (as before)
+  HEAD#125: 'Make the recovery sheet...'
+  HEAD#707: 'Change...'
+  HEAD#705: 'Add another drive...'
+   (38.1s)
+
+######## deleted folder restored from the window
+  !! no button 'Scan now'
+shot 12-del
+DIALOG 'BRODALF' 
+    Image: 'MainInstructionIcon'
+    Static: 'Is Blue a copy of another disk?'
+    Static: 'It was plugged in twice, at Y:\\ and at X:\\, so one of the two disks is most likely a copy of the other, made by cloning it, and what BRODALF copies to one is not on the other. Its copies do not count until a check reads every copy on the disk you keep as this drive.'
+    Button: 'Check it now'
+    Button: 'Make the disk at Y:\\ a drive of its own'
+    Button: 'Not now'
+    Button: 'Close'
+  !! no button 'Review'
+shot 13-sel
+  !! no button 'Restore selected'
+  (no dialog)
+  !! no file dialog
+shot 14-d2
+  (no dialog)
+shot 15-d3
+back: False ['C:\\Users\\anna\\Files\\Documents\\Big', 'C:\\Users\\anna\\Files\\Documents\\Folder 0', 'C:\\Users\\anna\\Files\\Documents\\Folder 1', 'C:\\Users\\anna\\Files\\Documents\\Folder 2', 'C:\\Users\\anna\\Files\\Documents\\Folder 3', 'C:\\Users\\anna\\Files\\Documents\\Folder 5']
+  -> press '&Scan now' in 'family.brodalf - BRODALF' enabled=True
+shot 16-d4
+  (no dialog)
+  LOG 3:31:40 AM   Scanning C:\Users\anna\Files\Documents
+  LOG 3:31:40 AM   Scanning C:\Users\anna\Files\Pictures
+  LOG 3:31:40 AM   Scan done: 85 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 10 deleted; 0 bytes read.
+  HEAD#125: 'Make the recovery sheet...'
+  HEAD#707: 'Change...'
+  HEAD#705: 'Add another drive...'
+   (11.5s)
+
+######## new PC, encrypted drive only
+windows: [('BRODALF', '#32770'), ('BRODALF', 'BrodalfMain')]
+  -> press 'Recover the database from a backup drive...' in 'BRODALF' enabled=True
+shot 17-n0
+DIALOG 'BRODALF' 
+    Static: 'Recover your database from the drive Red secret (Z:)?'
+    Static: 'The copy there with the highest version is version 7; its file is dated 12/23/2026 3:30 AM (today). BRODALF copies the newest one to this PC and opens it; nothing on the drive changes. What was backed up after it was saved is not in it: the scan that follows finds what changed since.'
+    Button: 'Recover it'
+    Button: 'Cancel'
+    Button: 'Close'
+  -> press 'Recover it' in 'BRODALF' enabled=True
+shot 18-n1
+FILE PICKER 'Choose where to keep your database on this PC' ['family', '&Save', 'Cancel']
+  picked C:\Users\anna\new.brodalf
+shot 19-n2
+DIALOG 'Enter the passphrase' 
+    Static: 'This copy of the database is encrypted, and it has no recovery key: only its passphrase opens it. If you made a recovery key after this copy was written, a drive backed up since then has a copy the key opens.'
+    Button: 'Show'
+    Button: 'OK'
+    Button: 'Cancel'
+  -> press 'OK' in 'Enter the passphrase' enabled=True
+shot 20-n3
+DIALOG 'BRODALF' 
+    Image: 'MainInstructionIcon'
+    Static: '"Documents" cannot be found'
+    Static: 'C:\\Users\\anna\\Files\\Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.'
+    Button: 'It is somewhere else: choose where...'
+    Button: 'Restore it from my backup drives...'
+    Button: 'Leave it for now'
+    Button: 'Close'
+  !! no button 'Recover it'
+  -> press 'Leave it for now' in 'BRODALF' enabled=True
+shot 21-n4
+DIALOG 'BRODALF' 
+    Image: 'MainInstructionIcon'
+    Static: '"Pictures" cannot be found'
+    Static: 'C:\\Users\\anna\\Files\\Pictures was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.'
+    Button: 'It is somewhere else: choose where...'
+    Button: 'Restore it from my backup drives...'
+    Button: 'Leave it for now'
+    Button: 'Close'
+  !! no button 'Recover it'
+  -> press 'Leave it for now' in 'BRODALF' enabled=True
+  LOG 3:32:03 AM   Database recovered from the drive Red secret (Z:), the copy saved 12/23/2026 3:30 AM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.
+  LOG 3:32:03 AM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.
+  LOG 3:32:03 AM   1 backup drive is plugged in.
+  LOG 3:32:03 AM   Red secret is plugged in.
+  LOG 3:32:03 AM   Scanning C:\Users\anna\Files\Documents
+  LOG 3:32:03 AM   Backup root C:\Users\anna\Files\Documents cannot be reached, so it was skipped. Nothing in it was marked deleted.
+  LOG 3:32:03 AM   Scanning C:\Users\anna\Files\Pictures
+  LOG 3:32:03 AM   Backup root C:\Users\anna\Files\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted.
+  LOG 3:32:03 AM   2 backup roots could not be found; nothing in them was marked deleted.
+  LOG 3:32:03 AM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+  -> press 'Restore everything...' in 'new.brodalf - BRODALF' enabled=True
+FILE PICKER 'Choose where to put the restored files.' ['Each backup root gets a folder named after it; nothing there is overwritten.', 'Folder:', 'Choose this folder', 'Cancel']
+  !! no button 'Only the files'
+  picked C:\back
+shot 22-r
+  (no dialog)
+  !! no button 'Restore 9'
+  !! no button 'Restore to'
+  LOG 3:32:24 AM   Restored 95 files (21 MB) into C:\back.
+  (no dialog)
+  HEAD#125: 'Where is it now?...'
+  HEAD#707: 'Change...'
+  HEAD#705: 'Add another drive...'
+  TRUTH restore into C:\back: 95 files there; 85/85 contents present, 85 at the same path; missing []; extra ['Documents\\Folder 4\\doc 004.txt', 'Documents\\Folder 4\\doc 010.txt', 'Documents\\Folder 4\\doc 016.txt', 'Documents\\Folder 4\\doc 022.txt', 'Documents\\Folder 4\\doc 028.txt', 'Documents\\Folder 4\\doc 034.txt', 'Documents\\Folder 4\\doc 040.txt', 'Documents\\Folder 4\\doc 046.txt']
+   (45.8s)

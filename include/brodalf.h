@@ -2289,7 +2289,8 @@ bd_status bd_list_restore_no_room(bd_catalog *cat, int (*fn)(void *ctx, const ch
 /* Which drives a restore needs, in the order to plug them in: drives that
  * are already plugged in first, then each drive that holds the most of
  * what is still missing; while the passphrase is not entered, copies that
- * need none come before encrypted ones at each of those two steps. Drives marked lost or broken are left out. With
+ * need none come before encrypted ones at each of those two steps. Drives marked lost
+ * or broken are left out, unless plugged in; see rank for when they are used. With
  * dest_root given, a file counts as already there only when an earlier
  * run of this restore compared it by checksum (and its size and modified
  * time have not changed since); any other file already where one goes is
@@ -2306,7 +2307,15 @@ typedef struct {
     int64_t bytes;
     int64_t files_sealed;  /* of files, those that need the passphrase, which is not
                             * entered: no copy that needs none is planned for them */
-    int test_failed;       /* it failed the drive test: planned only for what no other drive holds */
+    int test_failed;       /* it failed the drive test */
+    /* 0 its copies count, or it is an extra place; 1 they do not, but it
+     * reads as any other: planned after those plugged in that count; 2 its
+     * disk is in doubt (marked broken, failing, failed the drive test):
+     * planned only for what no other drive holds. A restore reads from the
+     * drives in the same order. */
+    int rank;
+    int uncounted;         /* bd_media_info.uncounted */
+    const char *lost_why;  /* "lost" or "broken" when it is marked so and plugged in, else "" */
 } bd_restore_step;
 
 typedef int (*bd_restore_step_fn)(void *ctx, const bd_restore_step *step);
@@ -2416,18 +2425,30 @@ int64_t bd_free_space_at(const char *path);
 
 /* ---- Ghost tree queries ---------------------------------------------- */
 
+/* What a file's copies are worth. Only the first and BD_STATE_OFFLINE say
+ * that its contents now are backed up: a drive that counts holds them. */
 typedef enum {
-    BD_STATE_AVAILABLE = 0,    /* current version has a good copy on connected storage */
-    BD_STATE_AVAILABLE_OLDER,  /* only an older version is reachable */
-    BD_STATE_OFFLINE,          /* copies exist, none on connected storage */
-    BD_STATE_NO_COPY,          /* never backed up */
+    BD_STATE_AVAILABLE = 0,    /* backed up, and a drive plugged in has it */
+    BD_STATE_AVAILABLE_OLDER,  /* changed since: only an older version can be restored, from a drive plugged in */
+    BD_STATE_OFFLINE,          /* backed up, on drives not plugged in (folders: some file in it is) */
+    BD_STATE_NO_COPY,          /* no version of it has a good copy */
     BD_STATE_BAD,              /* the copy on connected storage is missing or damaged */
     BD_STATE_DELETED,          /* gone from the source folder, copies still tracked */
     BD_STATE_PARTIAL,          /* folders only: some files inside are available */
     /* No drive holds a copy of the current version (nor, with no copy of
      * it, of any version); an extra place does. Copies there never count
      * (critique 0.23.0, U42). Folders: no file inside is on a drive. */
-    BD_STATE_PLACE_ONLY
+    BD_STATE_PLACE_ONLY,
+    /* Its contents now are on drives, but on none that counts: marked lost
+     * or broken, wiped, failing, not checked yet, or on the files' own disk. */
+    BD_STATE_NOT_COUNTED,
+    /* Changed since its backup: only an older version has a copy, on a
+     * drive not plugged in or in an extra place. */
+    BD_STATE_CHANGED,
+    /* Files: no copy of its own can be read, but another file with the same
+     * contents has one, which a restore takes (bd_same_contents). */
+    BD_STATE_SAME,
+    BD_STATE_COUNT
 } bd_node_state;
 
 const char *bd_node_state_name(bd_node_state state);
@@ -2436,11 +2457,11 @@ typedef struct {
     int64_t source_id;
     const char *name;
     const char *path;
-    bd_node_state state;     /* AVAILABLE, PARTIAL, AVAILABLE_OLDER, OFFLINE, PLACE_ONLY or NO_COPY, as for folders */
+    bd_node_state state;     /* as for folders */
     int64_t files_total;     /* live files in the source */
     int64_t files_available;
     int64_t files_older_only; /* of files_available, those only an older version of is on a plugged-in drive (W8) */
-    const char *offline_media_label; /* OFFLINE: a drive to plug in */
+    const char *offline_media_label; /* a drive to plug in: OFFLINE, or NOT_COUNTED with none plugged in */
     int64_t bytes_total;     /* size of the current version of every live file */
     int active;              /* 0: no longer backed up (bd_source_set_active) */
     int missing;             /* the last scan could not find it: ask where it is now, or offer to restore it */
@@ -2476,15 +2497,16 @@ typedef struct {
     const char *name;
     const char *rel_path;
     int64_t size;
-    bd_node_state state;     /* folders: AVAILABLE, PARTIAL, AVAILABLE_OLDER (no file inside on a plugged-in
-                                drive, some with an older version there), OFFLINE, PLACE_ONLY or NO_COPY */
+    bd_node_state state;     /* folders: AVAILABLE (every file inside is), PARTIAL (some are); else, for some file
+                                inside: AVAILABLE_OLDER, OFFLINE, NOT_COUNTED, CHANGED, PLACE_ONLY, the first
+                                of these that fits; or NO_COPY */
     int version_no;          /* 1-based number of the current version */
     int version_count;
     int64_t files_total;     /* folders only: live files inside, at any depth */
     int64_t files_available; /* folders only */
     int64_t files_older_only; /* folders only: of files_available, those only an older version of is on a plugged-in drive
                                  (critique 0.25.0, W8) */
-    const char *offline_media_label; /* OFFLINE files: a drive to plug in */
+    const char *offline_media_label; /* a drive to plug in: OFFLINE and CHANGED, or NOT_COUNTED with none plugged in */
     int64_t mtime_ns;        /* files: the current version's time; folders: as last scanned; 0 if not known */
     /* Where its copies are, so a database opened on a PC without the files
      * still says where each one is: the drives and extra places holding a
@@ -3152,11 +3174,9 @@ typedef struct {
     int is_dir;
     int64_t size;            /* files only */
     bd_node_state state;     /* as in the ghost tree */
-    /* Drives holding a good copy of the version a restore brings back
-     * (bd_restore: the latest backed-up state, an older version when the
-     * newest was never backed up; for a folder: of any file inside), as
-     * "Label (kept in)" joined by "; ". "" if none. Drives marked lost or
-     * broken are left out, unless plugged in. */
+    /* Drives holding a good copy of the current version (for a folder: of
+     * any file inside), as "Label (kept in)" joined by "; ". "" if none.
+     * Drives marked lost or broken are left out, unless plugged in. */
     const char *where;
     int64_t mtime_ns;        /* modified, as last seen */
     /* Found by the name it had before a scan found it moved or renamed
@@ -3164,9 +3184,10 @@ typedef struct {
      * found it moved, 0 if not known. */
     const char *moved_from;
     int64_t moved_ms;
-    /* Files in BD_STATE_AVAILABLE_OLDER: the plugged-in drives holding a
-     * good copy of an older version than the one where names, as where
-     * is written; "" if none (U73). bd_restore_version restores it. */
+    /* Files: the drives holding a good copy of an older version, as where
+     * is written, when none holds the current one; and in BD_STATE_OFFLINE
+     * those of them plugged in; "" if none (U73). bd_restore_version
+     * restores it. */
     const char *older_where;
     /* BD_STATE_DELETED files: left out by a skip rule, still in its folder
      * (bd_node_info.left_out). */

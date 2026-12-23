@@ -211,7 +211,7 @@ bd_pass *bd_pass_open(bd_catalog *cat)
                            "  WHERE key='deletions_accepted_ms'),0)), m.kind='drive',"
                            " COALESCE((SELECT CASE WHEN mt.result='failed' THEN 1 WHEN mt.seed IS NOT NULL AND COALESCE(mt.written_bytes,0)>0"
                            "  THEN 2 END FROM media_test mt WHERE mt.media_id=m.id),0),"
-                           " trim(COALESCE(m.location,'')), COALESCE(m.lost_why,'')"
+                           " trim(COALESCE(m.location,'')), COALESCE(m.lost_why,''), " BD_SQL_READ_RANK("m.id")
                            " FROM media m ORDER BY m.label COLLATE NOCASE, m.id",
                            -1, &q, NULL) != SQLITE_OK) {
         free(w);
@@ -245,6 +245,7 @@ bd_pass *bd_pass_open(bd_catalog *cat)
         d->test = sqlite3_column_int(q, 11);
         d->location = bd_strdup((const char *)sqlite3_column_text(q, 12));
         d->lost_why = bd_strdup((const char *)sqlite3_column_text(q, 13));
+        d->rank = sqlite3_column_int(q, 14);
         const char *disk = (const char *)sqlite3_column_text(q, 6);
         disks[w->n_drives] = bd_strdup(disk ? disk : "");
         for (d->disk = 0; d->disk < w->n_drives; d->disk++)
@@ -314,7 +315,8 @@ void bd_pass_settle(const bd_pass *w, bd_pass_file *f, const bd_pass_copy *cs, i
     f->size_now = f->unread && f->unread_size >= 0 ? f->unread_size : f->size;
     f->backed_up = f->restorable = 0;
     f->cur_available = f->cur_copy = f->bad_connected = f->any_copy = f->cur_ok = f->older_ok = f->copies_counted = 0;
-    int cur_drive = 0, any_ok = 0, any_available = 0, cur_restorable = 0, best_available = 0;
+    f->cur_drive = f->same = 0;
+    int any_available = 0, cur_restorable = 0, best_available = 0;
     int64_t best = 0, best_seq = -1;
     int best_no = -1;
     uint64_t disks = 0; /* the first 64 disks seen; more are looked for in the copies */
@@ -329,7 +331,6 @@ void bd_pass_settle(const bd_pass *w, bd_pass_file *f, const bd_pass_copy *cs, i
                 if (d->connected) f->bad_connected = 1;
                 continue;
             }
-            any_ok = 1;
             if (is_cur) f->cur_ok = 1;
             else f->older_ok = 1;
             if (!d->gone || d->connected) restorable = 1;
@@ -337,7 +338,7 @@ void bd_pass_settle(const bd_pass *w, bd_pass_file *f, const bd_pass_copy *cs, i
                 f->any_copy = 1;
                 if (d->connected) available = 1;
                 if (is_cur) {
-                    cur_drive = 1;
+                    f->cur_drive = 1;
                     if (!d->gone) f->cur_copy = 1;
                     if (!d->retired && !f->cur_held) f->backed_up = 1;
                 }
@@ -378,12 +379,12 @@ void bd_pass_settle(const bd_pass *w, bd_pass_file *f, const bd_pass_copy *cs, i
     }
     f->any_available = any_available;
     f->restore_available = best_available;
-    f->place_only = !cur_drive && (f->cur_ok || (any_ok && !f->any_copy));
-    if (f->unread) f->cur_available = f->cur_copy = 0;
     f->restorable = cur_restorable || best;
     f->cur_restorable = cur_restorable;
     f->oo = f->online ? f->online : !f->current ? 4 : f->unread ? 3 : 0;
     f->cp = f->oo >= 2 ? 0 : f->copies_counted;
+    f->place_only = f->oo < 2 && f->cur_ok && !f->cur_drive;
+    if (f->oo >= 2) f->cur_available = f->cur_copy = 0; /* what it holds now was never read */
     f->older_only = f->oo >= 2 ? f->cur_ok || f->older_ok : !f->cur_ok && f->older_ok;
 }
 
@@ -621,10 +622,9 @@ static void sums_close(sums_ctx *c)
     up->files += f->files;
     up->bytes += f->bytes;
     up->available += f->available;
-    up->any_copy += f->any_copy;
     up->backed_up += f->backed_up;
     up->older_only += f->older_only;
-    up->place_only += f->place_only;
+    for (int i = 0; i < BD_STATE_COUNT; i++) up->as[i] += f->as[i];
     up->deleted += f->deleted;
     up->left_out += f->left_out;
     for (int i = 0; i < 2 * c->s->words; i++) up->on[i] |= f->on[i];
@@ -647,23 +647,23 @@ static int sums_open(sums_ctx *c, const char *path, size_t len)
     return 0;
 }
 
-/* One more file, or all of a kind, in a folder. */
-static void sum_add(bd_folder_sum *s, const bd_pass_file *f)
+/* n more files of which f is so, bytes in all, in a folder. */
+void bd_sum_add(bd_folder_sum *s, const bd_pass_file *f, int64_t n, int64_t bytes)
 {
-    int64_t n = f->files;
     if (f->deleted) {
         s->deleted += n;
         if (f->left_out) s->left_out += n;
     } else {
         s->files += n;
-        s->bytes += f->bytes;
+        s->bytes += bytes;
         if (f->cur_available || f->restore_available) s->available += n;
         if (!f->cur_available && f->restore_available) s->older_only += n;
-        if (f->any_copy) s->any_copy += n;
-        if (f->cur_copy) s->backed_up += n;
-        if (f->place_only) s->place_only += n;
+        if (f->cp > 0) s->backed_up += n;
+        bd_pass_file g = *f;
+        g.bad_connected = 0;
+        s->as[bd_state_of(&g)] += n;
     }
-    if (!f->current || !f->cur_ok) return;
+    if (!f->current || !f->cur_ok || (!f->deleted && f->oo >= 2)) return;
     uint64_t *on = s->on + (f->deleted ? s->words : 0);
     for (int i = 0; i < f->n_copies; i++) {
         const bd_pass_copy *c = &f->copies[i];
@@ -691,9 +691,7 @@ static int sums_file(sums_ctx *c, bd_pass_file *f)
         memcpy(c->last, f->rel_path, len);
         c->last_len = len;
     }
-    f->files = 1;
-    f->bytes = f->size;
-    sum_add(&c->s->v[c->open[c->depth - 1]], f);
+    bd_sum_add(&c->s->v[c->open[c->depth - 1]], f, 1, f->size);
     return 0;
 }
 
@@ -745,20 +743,29 @@ bd_sums *bd_sums_make(bd_catalog *cat, bd_facts *t, int64_t source_id, const cha
     return NULL;
 }
 
-int bd_root_sum(bd_facts *t, int64_t source_id, bd_folder_sum *s)
+int bd_sum_begin(const bd_facts *t, bd_folder_sum *s)
 {
     memset(s, 0, sizeof(*s));
     s->words = (bd_pass_drives(bd_facts_drives(t)) + 63) / 64;
     if (!s->words) s->words = 1;
     s->on = calloc((size_t)s->words * 2, sizeof(*s->on));
-    if (!s->on) return -1;
+    return s->on ? 0 : -1;
+}
+
+void bd_sum_kind(bd_facts *t, const bd_held *h, const char *under, int64_t n, int64_t bytes, bd_folder_sum *s)
+{
+    bd_pass_file own;
+    int64_t same = bd_held_borrow(t, h, under);
+    if (n > same) bd_sum_add(s, &h->f, n - same, bytes);
+    if (same) bd_sum_add(s, bd_held_same(h, &own), same, n > same ? 0 : bytes);
+}
+
+int bd_root_sum(bd_facts *t, int64_t source_id, bd_folder_sum *s)
+{
+    if (bd_sum_begin(t, s) != 0) return -1;
     for (size_t i = 0; i < bd_facts_count(t); i++)
-        if (bd_facts_at(t, i)->source_id == source_id) {
-            int64_t borrow = bd_held_borrow(t, bd_facts_at(t, i), NULL);
-            sum_add(s, &bd_facts_at(t, i)->f);
-            s->available -= borrow;
-            s->older_only -= borrow;
-        }
+        if (bd_facts_at(t, i)->source_id == source_id)
+            bd_sum_kind(t, bd_facts_at(t, i), NULL, bd_facts_at(t, i)->f.files, bd_facts_at(t, i)->f.bytes, s);
     return 0;
 }
 

@@ -45,38 +45,6 @@ const char *bd_catalog_read_failed(const bd_catalog *cat)
     return cat && cat->reads_failed ? cat->read_err : NULL;
 }
 
-/* A file's state, from what follows for its kind (facts.c). Only drives make
- * a file available: an extra place (a Dropbox folder, a share) is a second
- * line that never counts, so a file whose only copy is there has a state of
- * its own, BD_STATE_PLACE_ONLY (critique 0.23.0, U42). A file whose newest
- * backed-up version waits for a drive that is not plugged in is not
- * available, even when an older version is on a plugged-in one (critique
- * 0.23.0, U130). */
-static bd_node_state file_state(const bd_pass_file *f)
-{
-    if (f->deleted) return BD_STATE_DELETED;
-    if (f->cur_available) return BD_STATE_AVAILABLE;
-    if (f->place_only) return BD_STATE_PLACE_ONLY;
-    if (f->restore_available) return BD_STATE_AVAILABLE_OLDER;
-    if (f->bad_connected) return BD_STATE_BAD;
-    if (f->any_copy) return BD_STATE_OFFLINE;
-    return BD_STATE_NO_COPY;
-}
-
-/* A folder: older counts files with only an older version on a plugged-in
- * drive, so a folder whose files all changed since their backup is not
- * called backed up on a drive that is not plugged in (critique 0.23.0,
- * U116); place_only files only an extra place holds. */
-static bd_node_state folder_state(int64_t total, int64_t available, int64_t with_copy, int64_t older, int64_t place_only)
-{
-    if (available == total) return BD_STATE_AVAILABLE;
-    if (available > 0) return BD_STATE_PARTIAL;
-    if (older > 0) return BD_STATE_AVAILABLE_OLDER;
-    if (with_copy > 0) return BD_STATE_OFFLINE;
-    if (place_only > 0) return BD_STATE_PLACE_ONLY;
-    return BD_STATE_NO_COPY;
-}
-
 /* A folder the last scan could not list: what is in it now is not known,
  * so it is never "available" whole. */
 static bd_node_state unlisted_state(bd_node_state st, int64_t total)
@@ -232,9 +200,10 @@ static bd_status list_sources(bd_catalog *cat, int counts, bd_source_fn fn, void
                 info.files_older_only = f->older_only;
                 info.files_backed_up = f->backed_up;
                 info.bytes_total = f->bytes;
-                info.state = folder_state(f->files, f->available - f->older_only, f->any_copy, f->older_only, f->place_only);
-                if (info.state == BD_STATE_OFFLINE) info.offline_media_label = drive_to_plug_in(w, f);
+                info.state = bd_state_of_folder(f);
                 drives_under(w, f, 0, &all, &plugged);
+                if (info.state == BD_STATE_OFFLINE || (info.state == BD_STATE_NOT_COUNTED && plugged && !*plugged))
+                    info.offline_media_label = drive_to_plug_in(w, f);
                 info.copies_on = all ? all : "";
                 info.copies_on_plugged = plugged ? plugged : "";
             }
@@ -330,25 +299,32 @@ void bd_tree_list_free(bd_tree_list *l)
     l->n = 0;
 }
 
-/* The drives holding good copies of a file, by its kind: which 0 of the
- * current version, 1 those plugged in, 2 of an older one (or of one that
- * changed since and could not be read); each name once, in order. */
+/* A drive has a good copy of a file (by its kind): which 0 of its contents
+ * now, 1 the same on a drive plugged in, 2 of an older version (or of one
+ * that changed since and could not be read). A drive marked lost or wiped
+ * only while it is plugged in. */
+static int holds_copy(const bd_pass *w, const bd_pass_file *f, int drive, int which)
+{
+    const bd_pass_drive *d = bd_pass_drive_at(w, drive);
+    if (which == 1 ? !d->connected : !drive_named(d)) return 0;
+    for (int k = 0; k < f->n_copies; k++) {
+        const bd_pass_copy *c = &f->copies[k];
+        int now = f->current && f->oo < 2 && c->version_id == f->current;
+        if (c->drive == drive && c->ok && now == (which < 2)) return 1;
+    }
+    return 0;
+}
+
+/* The names of those drives, each once, in order. */
 static char *drives_of(const bd_pass *w, const bd_pass_file *f, int which)
 {
     name_list a = {NULL, 0, 0};
     const char *was = NULL;
-    if (which < 2 && f->unread) return bd_strdup("");
     for (int i = 0; i < bd_pass_drives(w); i++) {
-        const bd_pass_drive *d = bd_pass_drive_at(w, i);
-        if (which == 1 ? !d->connected : !drive_named(d)) continue;
-        int holds = 0;
-        for (int k = 0; k < f->n_copies && !holds; k++)
-            holds = f->copies[k].drive == i && f->copies[k].ok &&
-                    (which < 2 ? f->current && f->copies[k].version_id == f->current
-                               : !f->current || f->copies[k].version_id != f->current || f->unread);
-        if (!holds || (was && strcmp(was, d->label) == 0)) continue;
-        names_add(&a, d->label);
-        was = d->label;
+        const char *label = bd_pass_drive_at(w, i)->label;
+        if (!holds_copy(w, f, i, which) || (was && strcmp(was, label) == 0)) continue;
+        names_add(&a, label);
+        was = label;
     }
     return a.p ? a.p : bd_strdup("");
 }
@@ -376,7 +352,6 @@ static const char *drive_for_file(const bd_pass *w, const bd_pass_file *f)
 static void fill_folder(bd_tree *t, bd_node_info *n, int deleted)
 {
     const bd_folder_sum *f = t->sums ? bd_sums_find(t->sums, n->rel_path) : NULL;
-    int64_t with_copy = f ? f->any_copy : 0, place_only = f ? f->place_only : 0;
     if (f) {
         n->files_total = f->files;
         n->files_available = f->available;
@@ -386,12 +361,12 @@ static void fill_folder(bd_tree *t, bd_node_info *n, int deleted)
          * whose deleted files all are (fix check 0.24.0, U142). */
         n->left_out = deleted && f->left_out && f->left_out == f->deleted;
     }
-    n->state = deleted ? BD_STATE_DELETED
-                       : folder_state(n->files_total, n->files_available - n->files_older_only, with_copy, n->files_older_only, place_only);
+    n->state = deleted ? BD_STATE_DELETED : bd_state_of_folder(f);
     if (n->unread) n->state = unlisted_state(n->state, n->files_total);
-    if (n->state == BD_STATE_OFFLINE) n->offline_media_label = drive_to_plug_in(bd_facts_drives(t->facts), f);
     char *all, *plugged;
     drives_under(bd_facts_drives(t->facts), f, deleted, &all, &plugged);
+    if (n->state == BD_STATE_OFFLINE || (n->state == BD_STATE_NOT_COUNTED && plugged && !*plugged))
+        n->offline_media_label = drive_to_plug_in(bd_facts_drives(t->facts), f);
     n->copies_on = all;
     n->copies_on_plugged = plugged;
     n->older_on = bd_strdup("");
@@ -455,10 +430,12 @@ static bd_status tree_children(bd_tree *t, int64_t parent_node_id, bd_tree_list 
         n->online_only = f->online;
         n->left_out = deleted && sqlite3_column_int(q, 7);
         n->unread = deleted ? 0 : f->online ? 4 : f->unread ? (bd_unread_why)sqlite3_column_int(q, 13) : f->current ? 0 : 1;
-        n->state = file_state(f);
-        if (n->state == BD_STATE_OFFLINE) n->offline_media_label = drive_for_file(w, f);
+        n->state = bd_state_of(f);
         n->copies_on = drives_of(w, f, 0);
         n->copies_on_plugged = drives_of(w, f, 1);
+        if (n->state == BD_STATE_OFFLINE || n->state == BD_STATE_CHANGED ||
+            (n->state == BD_STATE_NOT_COUNTED && n->copies_on_plugged && !*n->copies_on_plugged))
+            n->offline_media_label = drive_for_file(w, f);
         /* Also when an older version is all a plugged-in drive holds (U73). */
         n->older_on = !n->copies_on || !n->copies_on[0] || n->state == BD_STATE_AVAILABLE_OLDER ? drives_of(w, f, 2) : bd_strdup("");
     }
@@ -1232,16 +1209,6 @@ static char *where_text(const bd_pass *w, const unsigned char *on)
     return a.p ? a.p : bd_strdup("");
 }
 
-/* The drives holding the version a restore of these files brings back. */
-static void mark_restore_drives(const bd_pass *w, const bd_pass_file *f, unsigned char *on)
-{
-    for (int i = 0; i < f->n_copies; i++) {
-        const bd_pass_copy *c = &f->copies[i];
-        if (c->ok && c->drive >= 0 && f->restore_version && c->version_id == f->restore_version && drive_named(bd_pass_drive_at(w, c->drive)))
-            on[c->drive] = 1;
-    }
-}
-
 #define MAX_WORDS 8
 
 /* One code point's upper case, for the letters of the European scripts
@@ -1584,7 +1551,6 @@ bd_status bd_search(bd_catalog *cat, const char *text, int limit, bd_search_fn f
         st = bd_fail_db(cat, "search");
         goto done;
     }
-    /* The drives named are those of the version a restore brings back. */
     if (sqlite3_prepare_v2(
             cat->db,
             "SELECT n.id, n.source_id, s.name, n.rel_path, n.name, n.is_dir, n.size, n.deleted,"
@@ -1645,38 +1611,32 @@ bd_status bd_search(bd_catalog *cat, const char *text, int limit, bd_search_fn f
             info.size = sqlite3_column_int64(q, 6);
             bd_pass_file own;
             const bd_pass_file *f = bd_held_file(t, h, info.node_id, &own);
-            info.state = file_state(f);
-            mark_restore_drives(w, f, on);
+            info.state = bd_state_of(f);
+            int some = 0;
+            for (int i = 0; i < bd_pass_drives(w); i++) some |= on[i] = (unsigned char)holds_copy(w, f, i, 0);
             where = where_text(w, on);
-            if (info.state == BD_STATE_OFFLINE) {
-                /* An older version on a drive plugged in, when the one a
-                 * restore gives is not (U73): the drive "older version
-                 * available" speaks of. */
-                memset(on, 0, (size_t)bd_pass_drives(w) + 1);
-                for (int i = 0; i < f->n_copies; i++) {
-                    const bd_pass_copy *c = &f->copies[i];
-                    if (c->ok && c->drive >= 0 && c->version_id != f->restore_version && bd_pass_drive_at(w, c->drive)->connected) on[c->drive] = 1;
-                }
+            /* Older versions: where the newest is on none of them, or on
+             * none plugged in while an older one is (U73). */
+            if (!some || info.state == BD_STATE_OFFLINE) {
+                for (int i = 0; i < bd_pass_drives(w); i++)
+                    on[i] = (unsigned char)(holds_copy(w, f, i, 2) && (!some || bd_pass_drive_at(w, i)->connected));
                 older_where = where_text(w, on);
             }
         } else {
-            int64_t files = 0, available = 0, any = 0, older = 0, place = 0;
+            bd_folder_sum sum;
+            if (bd_sum_begin(t, &sum) != 0) { st = bd_fail(cat, BD_ERR_NOMEM, "out of memory"); free(was); break; }
             sqlite3_reset(dir);
             sqlite3_bind_int64(dir, 1, info.source_id);
             sqlite3_bind_text(dir, 2, info.rel_path, -1, SQLITE_TRANSIENT);
             while (bd_row(cat, dir)) {
                 const bd_held *h = bd_held_get(t, sqlite3_column_int64(dir, 0));
-                int64_t n = sqlite3_column_int64(dir, 1);
-                if (!h || h->f.deleted) continue;
-                files += n;
-                if (h->f.cur_available) available += n;
-                else if (h->f.restore_available) older += n - bd_held_borrow(t, h, info.rel_path);
-                if (h->f.any_copy) any += n;
-                if (h->f.place_only) place += n;
-                mark_restore_drives(w, &h->f, on);
+                if (h) bd_sum_kind(t, h, info.rel_path, sqlite3_column_int64(dir, 1), 0, &sum);
             }
-            info.state = deleted ? BD_STATE_DELETED : folder_state(files, available, any, older, place);
-            if (!deleted && sqlite3_column_int(q, 16)) info.state = unlisted_state(info.state, files);
+            info.state = deleted ? BD_STATE_DELETED : bd_state_of_folder(&sum);
+            if (!deleted && sqlite3_column_int(q, 16)) info.state = unlisted_state(info.state, sum.files);
+            for (int i = 0; i < bd_pass_drives(w); i++)
+                on[i] = (unsigned char)(drive_named(bd_pass_drive_at(w, i)) && bd_sum_holds(&sum, i, deleted));
+            free(sum.on);
             where = where_text(w, on);
         }
         info.where = where ? where : "";

@@ -473,6 +473,15 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
 /* SQL: the drive with id m failed the drive test: it holds less than it
  * says, so its copies are read last (critique 0.23.0, U113). */
 #define BD_SQL_TEST_FAILED(m) "EXISTS(SELECT 1 FROM media_test tf WHERE tf.media_id=" m " AND tf.result='failed')"
+/* SQL: how far from first the drive with id m is read from, by a restore and
+ * in its plan: 0 its copies count, or it is an extra place; 1 they do not
+ * count, but it reads as any other (found on two disks, marked lost and
+ * plugged in after all); 2 the disk itself is in doubt (marked broken,
+ * failing, failed the drive test). bd_pass_drive.rank. */
+#define BD_SQL_READ_RANK(m)                                                                              \
+    "(SELECT CASE WHEN " BD_SQL_TEST_FAILED("rm.id") " OR (rm.retired_ms IS NOT NULL AND COALESCE(rm.lost_why,'')<>'lost')" \
+    " OR EXISTS(SELECT 1 FROM temp.uncounted ru WHERE ru.media_id=rm.id AND ru.why IN (2,4)) THEN 2"      \
+    " WHEN rm.secondary=0 AND NOT (" BD_SQL_COUNTS_MEDIA("rm.id") ") THEN 1 ELSE 0 END FROM media rm WHERE rm.id=" m ")"
 /* SQL: version vid can be restored from: it has a good copy on a drive not
  * marked lost or broken, or on one plugged in now. */
 #define BD_SQL_RESTORABLE_OWN(vid)                                                                     \
@@ -577,6 +586,7 @@ typedef struct {
     int retired;   /* marked lost or broken */
     int gone; /* nothing can come from it (not BD_SQL_USABLE) */
     int disk; /* the same number for drives on one disk (BD_SQL_DISK) */
+    int rank; /* BD_SQL_READ_RANK */
     int64_t by_id; /* pass.c's own: the drives by ID */
     int slot;
 } bd_pass_drive;
@@ -613,8 +623,9 @@ typedef struct {
     int any_available;     /* of any version, on a plugged-in drive */
     int restore_available; /* of what a restore brings back, on a plugged-in drive */
     int cur_copy;          /* of the file as it is now, on a drive that is not gone */
+    int cur_drive;         /* of the current version, on any drive */
     int any_copy;          /* of any version, on any drive */
-    int place_only;        /* only an extra place has one */
+    int place_only;        /* of the file as it is now, in an extra place and on no drive */
     int cur_ok, older_ok;  /* of the current version; of another; anywhere */
     int copies_counted;    /* disks holding the current version that count */
     int bad_connected;     /* a damaged or missing copy on a plugged-in drive */
@@ -628,6 +639,7 @@ typedef struct {
      * cp the copies that count, 0 from oo 2 on; older_only: only an older
      * version has a good copy, anywhere. */
     int oo, cp, older_only;
+    int same; /* bd_held_file: its contents now have no copy of its own to restore from, but another file's copy has them */
 } bd_pass_file;
 
 typedef struct bd_pass bd_pass;
@@ -658,7 +670,11 @@ int bd_changed_on(const bd_pass *w, const bd_pass_file *f, int drive);
 /* What is in a folder, at any depth. */
 typedef struct {
     char *path;
-    int64_t files, bytes, available, any_copy, backed_up, older_only, place_only; /* live files */
+    /* Live files: available, what a restore gives is on a plugged-in drive;
+     * older_only, of those, only an older version; backed_up, their contents
+     * now are on a drive that counts; as: how many in each state, a damaged
+     * copy taken for what the other copies are. */
+    int64_t files, bytes, available, backed_up, older_only, as[BD_STATE_COUNT];
     int64_t deleted, left_out; /* left_out: of deleted */
     int words;
     uint64_t *on; /* the drives holding a current version: of live files, then of deleted ones */
@@ -668,6 +684,13 @@ typedef struct bd_facts bd_facts;
 bd_sums *bd_sums_make(bd_catalog *cat, bd_facts *t, int64_t source_id, const char *under); /* NULL: all of it */
 /* The sum of a whole root, without a look at its files (s->on: to free). */
 int bd_root_sum(bd_facts *t, int64_t source_id, bd_folder_sum *s);
+/* One made by hand: bd_sum_begin (-1: no memory; s->on: to free), then
+ * bd_sum_kind for n files (bytes in all) of the kind h in the folder under,
+ * or bd_sum_add for n files of which f is so. */
+typedef struct bd_held bd_held;
+int bd_sum_begin(const bd_facts *t, bd_folder_sum *s);
+void bd_sum_kind(bd_facts *t, const bd_held *h, const char *under, int64_t n, int64_t bytes, bd_folder_sum *s);
+void bd_sum_add(bd_folder_sum *s, const bd_pass_file *f, int64_t n, int64_t bytes);
 void bd_sums_free(bd_sums *s);
 const bd_folder_sum *bd_sums_find(const bd_sums *s, const char *path); /* NULL: no file in it */
 int bd_sum_holds(const bd_folder_sum *f, int drive, int with_deleted);
@@ -728,12 +751,12 @@ int bd_situation(const bd_pass_file *f);
 /* The files of one kind, and what follows for each of them as the drives
  * stand now. f: as a file of that kind has it, but for its path, size and
  * versions; files, bytes and bytes_now of all of them. */
-typedef struct {
+struct bd_held {
     int64_t kind, source_id;
     int situation;
     int active; /* its root is backed up */
     bd_pass_file f;
-} bd_held;
+};
 
 /* Every kind of file there is, as of now: made again when anything changed.
  * It stays as it is until bd_facts_done. NULL when it cannot be read. */
@@ -746,11 +769,19 @@ const bd_held *bd_facts_at(const bd_facts *f, size_t i);
 const bd_held *bd_held_get(const bd_facts *f, int64_t kind); /* by nodes.kind; NULL: no such kind */
 /* What follows for one file of the kind h: the same for all of them, but
  * for one that a restore gives from the copy of another file with the same
- * contents (then *own, filled in). bd_held_borrow: how many of the kind are
- * so, in the folder under (NULL or "": all of the root). */
+ * contents (then *own, filled in: same). bd_held_borrow: how many of the
+ * kind are so, in the folder under (NULL or "": all of the root);
+ * bd_held_same: what follows for those. */
 const bd_pass_file *bd_held_file(bd_facts *t, const bd_held *h, int64_t node_id, bd_pass_file *own);
 int bd_borrows(bd_facts *t, int64_t node_id); /* 1: what the file holds now only another file's copy has */
 int64_t bd_held_borrow(bd_facts *t, const bd_held *h, const char *under);
+const bd_pass_file *bd_held_same(const bd_held *h, bd_pass_file *own);
+/* The one answer to what a file's copies are worth, for every view: f is
+ * what bd_held_file gives. bd_node_state_name and the window's words for a
+ * state say no more than it does. bd_state_of_folder: the same for a
+ * folder, by its sum. */
+bd_node_state bd_state_of(const bd_pass_file *f);
+bd_node_state bd_state_of_folder(const bd_folder_sum *s);
 /* What one drive has of a kind's files: of the current version a good copy,
  * or a damaged or missing one; any copy at all, a good one of another
  * version; sealed: its copy of the current one is encrypted. */

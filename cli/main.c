@@ -4687,10 +4687,17 @@ static int print_plan_step(void *ctx, const bd_restore_step *st)
         j_int("bytes", st->bytes);
         j_int("files_need_passphrase", st->files_sealed);
         j_bool("failed_drive_test", st->test_failed);
+        j_bool("counts", !st->rank);
+        if (st->lost_why && *st->lost_why) j_str("marked", st->lost_why);
         J_END();
         return 0;
     }
-    char size[32], sealed[96] = "";
+    char size[32], sealed[96] = "", doubt[160] = "";
+    /* Why it is read after the others (bd_restore_step.rank). */
+    const char *why = st->test_failed ? "failed the drive test" : st->lost_why && strcmp(st->lost_why, "broken") == 0 ? "marked broken"
+                      : st->uncounted == 2 ? "its disk reports it is failing" : st->lost_why && *st->lost_why ? "marked lost"
+                      : st->uncounted == 3 ? "does not count until it is checked" : "does not count";
+    if (st->rank) snprintf(doubt, sizeof(doubt), "  [%s%s]", why, st->rank > 1 ? ": only for what no other drive holds" : "");
     human_bytes(st->bytes, size, sizeof(size));
     if (st->files_sealed)
         snprintf(sealed, sizeof(sealed), "  [%lld of them %s the passphrase]", (long long)st->files_sealed,
@@ -4698,7 +4705,7 @@ static int print_plan_step(void *ctx, const bd_restore_step *st)
     printf("  %d. %s%s%s%s: %lld %s (%s)%s%s%s\n", *n, st->label, st->location[0] ? " (kept in " : "", st->location,
            st->location[0] ? ")" : "", (long long)st->files, st->files == 1 ? "file" : "files", size,
            st->connected ? "  [connected]" : "", sealed,
-           st->test_failed ? "  [failed the drive test: only for what no other drive holds]" : "");
+           doubt);
     return 0;
 }
 
@@ -5098,9 +5105,46 @@ static int same_find(bd_catalog *cat, int64_t node_id, same_as *sa)
     return sa->yes;
 }
 
+/* After a state, where that leaves its copies and what to do about it: the
+ * same words in tree and search. on, older: the drives with its contents
+ * now, and with an older version, as either lists them (joined by sep);
+ * rel: a folder's path. "" when the state says it all. */
+static const char *state_where(bd_catalog *cat, bd_node_state st, int64_t source_id, const char *root, const char *rel, int is_dir, int64_t node_id,
+                               const char *on, const char *older, const char *sep, const char *plug_in)
+{
+    static char out[8192];
+    retired_names rn;
+    same_as sa;
+    char marked[2048];
+    out[0] = '\0';
+    int retired = st == BD_STATE_NOT_COUNTED || st == BD_STATE_CHANGED ? retired_find(cat, is_dir ? source_id : 0, is_dir ? rel : NULL, node_id, &rn) : 0;
+    if (st == BD_STATE_SAME && same_find(cat, node_id, &sa)) {
+        snprintf(out, sizeof(out), "the same contents are on %s, as %s: restore gives them from there", sa.drives, sa.path);
+        if (older && *older) {
+            size_t n = strlen(out);
+            snprintf(out + n, sizeof(out) - n, "; an older version of its own is on %s", older);
+        }
+    } else if (st == BD_STATE_NOT_COUNTED && retired && (!on || !*on)) {
+        retired_words(&rn, out, sizeof(out));
+    } else if (st == BD_STATE_NOT_COUNTED && on && *on) {
+        mark_drives_sep(on, sep, root, marked, sizeof(marked));
+        snprintf(out, sizeof(out), "only on %s", marked);
+    } else if (st == BD_STATE_CHANGED && older && *older) {
+        mark_drives_sep(older, sep, root, marked, sizeof(marked));
+        snprintf(out, sizeof(out), "only an older version has a copy, on %s", marked);
+    } else if (st == BD_STATE_CHANGED && retired) {
+        size_t n = (size_t)snprintf(out, sizeof(out), "only an older version has a copy, ");
+        retired_words(&rn, out + n, sizeof(out) - n);
+    } else if (st == BD_STATE_OFFLINE && plug_in) {
+        snprintf(out, sizeof(out), "plug in %s, or give its folder with --drive", plug_in);
+    }
+    return out;
+}
+
 static int print_search(void *ctx, const bd_search_info *r)
 {
     (*(int *)ctx)++;
+    const char *older = r->older_where ? r->older_where : "";
     if (g_json) {
         J_OBJ(NULL);
         j_str("root", r->source_name);
@@ -5112,36 +5156,33 @@ static int print_search(void *ctx, const bd_search_info *r)
         j_drives_not_counting("drives_not_counting", r->where, "; ", r->source_name);
         if (r->moved_from) j_str("moved_from", r->moved_from);
         if (r->moved_from && r->moved_ms) j_int("moved_ms", r->moved_ms);
-        if (r->older_where && r->older_where[0]) j_str("older_version_on", r->older_where);
+        if (older[0]) j_str("older_version_on", older);
         if (r->left_out) j_bool("left_out", 1);
         same_as sj;
-        if (!r->where[0] && !r->is_dir) same_find((bd_catalog *)g_list_cat, r->node_id, &sj);
+        if (r->state == BD_STATE_SAME) same_find((bd_catalog *)g_list_cat, r->node_id, &sj);
         J_END();
         return 0;
     }
-    retired_names rn;
-    char rw[1400] = "";
-    if (!r->where[0] && !r->is_dir && retired_find(g_list_cat, 0, NULL, r->node_id, &rn)) retired_words(&rn, rw, sizeof(rw));
-    char marked[2048];
-    if (r->where[0]) mark_drives_sep(r->where, "; ", r->source_name, marked, sizeof(marked));
-    /* The drive "older version available" speaks of, apart from the
-     * drives of the version a restore gives (U73). */
+    char marked[2048], marked_older[2048], rw[1400] = "";
+    mark_drives_sep(r->where, "; ", r->source_name, marked, sizeof(marked));
+    mark_drives_sep(older, "; ", r->source_name, marked_older, sizeof(marked_older));
     char key[4200];
     snprintf(key, sizeof(key), "%s/%s", r->source_name, r->rel_path);
     const char *twin = twin_mark(&g_search_keys, key);
-    same_as sa;
-    if (!r->where[0] && !r->is_dir && same_find((bd_catalog *)g_list_cat, r->node_id, &sa)) {
-        printf("%s/%s%s  [backed up under another name]  its contents are those of %s, on %s: restore gives them from there",
-               shown_name(r->source_name), shown_name(r->rel_path), twin, sa.path, sa.drives);
-        if (r->older_where && r->older_where[0]) printf("; an older version of its own is on %s", r->older_where);
-    } else if (r->older_where && r->older_where[0])
-        printf("%s/%s%s  [older version available on %s: restore-version]  the version restore gives is on %s",
-               shown_name(r->source_name), shown_name(r->rel_path), twin, r->older_where,
-               r->where[0] ? marked : rw[0] ? rw : "no drive");
-    else
-        printf("%s/%s%s%s  [%s]  %s", shown_name(r->source_name), shown_name(r->rel_path), r->is_dir ? "/" : "", twin,
-               r->left_out ? "left out by a skip rule: still in its folder, no longer backed up" : bd_node_state_name(r->state),
+    printf("%s/%s%s%s", shown_name(r->source_name), shown_name(r->rel_path), r->is_dir ? "/" : "", twin);
+    const char *more = state_where((bd_catalog *)g_list_cat, r->state, r->source_id, r->source_name, r->rel_path, r->is_dir, r->is_dir ? 0 : r->node_id,
+                                   r->where, older, "; ", NULL);
+    retired_names rn;
+    if (more[0]) printf("  [%s]  %s", bd_node_state_name(r->state), more);
+    else if (older[0] && r->state == BD_STATE_OFFLINE) /* the newest version is not (U73) */
+        printf("  [older version available on %s: restore-version]  its newest version is on %s, not plugged in", marked_older, marked);
+    else if (older[0])
+        printf("  [%s]  only an older version is on %s", bd_node_state_name(r->state), marked_older);
+    else {
+        if (!r->where[0] && !r->is_dir && retired_find(g_list_cat, 0, NULL, r->node_id, &rn)) retired_words(&rn, rw, sizeof(rw));
+        printf("  [%s]  %s", r->left_out ? "left out by a skip rule: still in its folder, no longer backed up" : bd_node_state_name(r->state),
                r->where[0] ? marked : rw[0] ? rw : "(no copies)");
+    }
     /* Found by its old name (U183). */
     if (r->moved_from) {
         char day[32] = "";
@@ -5942,22 +5983,17 @@ static int print_drive(void *ctx, const bd_media_info *m)
 
 static const char *marker(bd_node_state s)
 {
-    switch (s) {
-    case BD_STATE_AVAILABLE: return "   ";
-    case BD_STATE_AVAILABLE_OLDER: return " ~ ";
-    case BD_STATE_PARTIAL: return " + ";
-    case BD_STATE_OFFLINE: return " . ";
-    case BD_STATE_NO_COPY: return " . ";
-    case BD_STATE_PLACE_ONLY: return " . ";
-    case BD_STATE_BAD: return " ! ";
-    case BD_STATE_DELETED: return " x ";
-    }
-    return " ? ";
+    static const char *const M[BD_STATE_COUNT] = {
+        [BD_STATE_AVAILABLE] = "   ",   [BD_STATE_AVAILABLE_OLDER] = " ~ ", [BD_STATE_PARTIAL] = " + ", [BD_STATE_OFFLINE] = " . ",
+        [BD_STATE_NO_COPY] = " . ",     [BD_STATE_PLACE_ONLY] = " . ",      [BD_STATE_BAD] = " ! ",     [BD_STATE_DELETED] = " x ",
+        [BD_STATE_NOT_COUNTED] = " . ", [BD_STATE_CHANGED] = " ~ ",         [BD_STATE_SAME] = " . ",
+    };
+    return (unsigned)s < BD_STATE_COUNT ? M[s] : " ? ";
 }
 
 /* keys: the names in the folder listed, to mark those that look the same
  * (critique 0.25.0, 46). */
-typedef struct { bd_catalog *cat; bd_tree *tree; int depth; name_keys *keys; } tree_ctx;
+typedef struct { bd_catalog *cat; bd_tree *tree; int depth; name_keys *keys; const char *root; } tree_ctx;
 
 static void print_node(const tree_ctx *t, const bd_node_info *n);
 
@@ -5970,19 +6006,24 @@ static void print_children(const tree_ctx *up, int64_t node_id)
     memset(&keys, 0, sizeof(keys));
     if (!g_json)
         for (size_t i = 0; i < l.n; i++) keys_add(&keys, l.v[i].name);
-    tree_ctx t = {up->cat, up->tree, up->depth + 1, &keys};
+    tree_ctx t = {up->cat, up->tree, up->depth + 1, &keys, up->root};
     for (size_t i = 0; i < l.n; i++) print_node(&t, &l.v[i]);
     keys_free(&keys);
     bd_tree_list_free(&l);
 }
 
 /* tree: of the files counted as available, those of which only an older
- * version is there. */
-static const char *older_words(int64_t n)
+ * version is there; and of all, the others no drive that counts holds as
+ * they are now. */
+static const char *older_words(int64_t older, int64_t files, int64_t backed_up)
 {
-    static char buf[64];
+    static char buf[128];
     buf[0] = '\0';
-    if (n > 0) snprintf(buf, sizeof(buf), ", %lld only as an older version", (long long)n);
+    if (older > 0) snprintf(buf, sizeof(buf), ", %lld only as an older version", (long long)older);
+    if (files - backed_up > older) {
+        size_t n = strlen(buf);
+        snprintf(buf + n, sizeof(buf) - n, ", %lld not backed up", (long long)(files - backed_up - older));
+    }
     return buf;
 }
 
@@ -5997,6 +6038,7 @@ static void print_node(const tree_ctx *t, const bd_node_info *n)
             j_int("files", n->files_total);
             j_int("files_available", n->files_available);
             j_int("files_older_only", n->files_older_only); /* of files_available */
+            j_int("files_backed_up", n->files_backed_up);
             /* What is in it now is not known: files is as last listed. */
             if (n->unread) j_bool("could_not_be_opened", 1);
         } else {
@@ -6013,7 +6055,8 @@ static void print_node(const tree_ctx *t, const bd_node_info *n)
                           retired_named(&wn, n->offline_media_label) == 2 ? "on_wiped_drive" : "plug_in", n->offline_media_label);
         if (n->left_out) j_bool("left_out", 1);
         same_as sj;
-        if (!n->is_dir && (n->state == BD_STATE_NO_COPY || n->state == BD_STATE_AVAILABLE_OLDER)) same_find(t->cat, n->node_id, &sj);
+        if (n->state == BD_STATE_SAME) same_find(t->cat, n->node_id, &sj);
+        if (n->older_on && *n->older_on) j_str("older_version_on", n->older_on);
         if (n->is_dir) {
             J_ARR("children");
             print_children(t, n->node_id);
@@ -6028,9 +6071,9 @@ static void print_node(const tree_ctx *t, const bd_node_info *n)
         printf("  (could not be opened at the last scan: nothing in it is backed up)");
     else if (n->is_dir && n->unread)
         printf("  (could not be opened at the last scan; of the %s known from before, %lld available%s)",
-               count_of(n->files_total, "file", "files"), (long long)n->files_available, older_words(n->files_older_only));
+               count_of(n->files_total, "file", "files"), (long long)n->files_available, older_words(n->files_older_only, n->files_total, n->files_backed_up));
     else if (n->is_dir)
-        printf("  (%lld of %lld available%s)", (long long)n->files_available, (long long)n->files_total, older_words(n->files_older_only));
+        printf("  (%lld of %lld available%s)", (long long)n->files_available, (long long)n->files_total, older_words(n->files_older_only, n->files_total, n->files_backed_up));
     if (!n->is_dir && n->version_count > 1) printf("  v%d", n->version_no);
     if (!n->is_dir && n->efs) printf("  (encrypted by Windows)");
     if (!n->is_dir && n->data_bytes >= 0) {
@@ -6040,24 +6083,11 @@ static void print_node(const tree_ctx *t, const bd_node_info *n)
     }
     /* Not gone: in its folder, left out by a rule (U142). */
     if (n->left_out) printf("  [left out by a skip rule: still in its folder, no longer backed up");
-    else if (n->state != BD_STATE_AVAILABLE && n->state != BD_STATE_PARTIAL) printf("  [%s", bd_node_state_name(n->state));
-    retired_names rn;
-    char rw[1400];
-    if (n->state == BD_STATE_OFFLINE && !n->is_dir && retired_find(t->cat, 0, NULL, n->node_id, &rn) && !n->copies_on[0]) {
-        retired_words(&rn, rw, sizeof(rw));
-        printf(": %s", rw);
-    } else if (n->state == BD_STATE_OFFLINE && n->offline_media_label && n->is_dir &&
-               retired_find(t->cat, n->source_id, n->rel_path, 0, &rn) && retired_named(&rn, n->offline_media_label)) {
-        /* The drive to plug in is one marked lost or broken: said so, with
-         * the step, as for its files (U29). */
-        retired_words(&rn, rw, sizeof(rw));
-        printf(": %s", rw);
-    } else if (n->state == BD_STATE_OFFLINE && n->offline_media_label) {
-        printf(": plug in %s, or give its folder with --drive", n->offline_media_label);
+    else if (n->state != BD_STATE_AVAILABLE && n->state != BD_STATE_PARTIAL) {
+        const char *more = state_where(t->cat, n->state, n->source_id, t->root, n->rel_path, n->is_dir, n->is_dir ? 0 : n->node_id, n->copies_on,
+                                       n->older_on, ", ", n->offline_media_label);
+        printf("  [%s%s%s", bd_node_state_name(n->state), more[0] ? ": " : "", more);
     }
-    same_as sa;
-    if (!n->is_dir && (n->state == BD_STATE_NO_COPY || n->state == BD_STATE_AVAILABLE_OLDER) && same_find(t->cat, n->node_id, &sa))
-        printf(" of its own; the same contents are on %s, as %s", sa.drives, sa.path);
     if (n->state != BD_STATE_AVAILABLE && n->state != BD_STATE_PARTIAL) printf("]");
     printf("\n");
     if (n->is_dir) print_children(t, n->node_id);
@@ -6081,7 +6111,7 @@ static int same_disk_names_cb(void *ctx, const bd_media_info *m)
 static int print_tree_source(void *ctx, const bd_source_info *info)
 {
     bd_catalog *cat = ctx;
-    tree_ctx t = {cat, NULL, 0, NULL};
+    tree_ctx t = {cat, NULL, 0, NULL, info->name};
     bd_tree_open(cat, info->source_id, &t.tree);
     if (g_json) {
         J_OBJ(NULL);
@@ -6090,6 +6120,7 @@ static int print_tree_source(void *ctx, const bd_source_info *info)
         j_int("files", info->files_total);
         j_int("files_available", info->files_available);
         j_int("files_older_only", info->files_older_only); /* of files_available */
+        j_int("files_backed_up", info->files_backed_up);
         {
             same_disk_names sd;
             memset(&sd, 0, sizeof(sd));
@@ -6107,7 +6138,7 @@ static int print_tree_source(void *ctx, const bd_source_info *info)
         return 0;
     }
     printf("%s  (%s)  %lld of %lld available%s", info->name, info->path, (long long)info->files_available,
-           (long long)info->files_total, older_words(info->files_older_only));
+           (long long)info->files_total, older_words(info->files_older_only, info->files_total, info->files_backed_up));
     bd_unseen us;
     if (bd_unseen_get(cat, info->source_id, &us) == BD_OK && us.folders)
         printf(", and %s could not be opened: what is in %s now is not known", count_of(us.folders, "folder", "folders"),
@@ -6120,7 +6151,7 @@ static int print_tree_source(void *ctx, const bd_source_info *info)
     bd_list_media(cat, same_disk_names_cb, &sd);
     if (sd.n)
         printf("  (copies on %s are on the same disk as these files, so they do not count: one disk failure would lose\n"
-               "  both; a file is shown as available all the same)\n", sd.names);
+               "  both; a restore reads them all the same)\n", sd.names);
     if (t.tree) print_children(&t, 0);
     bd_tree_close(t.tree);
     return 0;

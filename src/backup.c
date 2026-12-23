@@ -6541,14 +6541,15 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
     return result;
 }
 
-/* A plain copy before an encrypted one (it needs no passphrase), and one on
- * a drive before one in an extra place; after those, the copy written
- * first. */
+/* A copy on a drive that counts first, and one whose disk is in doubt last
+ * (BD_SQL_READ_RANK); a plain copy before an encrypted one (it needs no
+ * passphrase), and one on a drive before one in an extra place; after
+ * those, the copy written first. */
 #define FIND_COPY_SQL                                                                                   \
     "SELECT c.path_on_media, c.media_id, (c.encrypted<>0 OR m.encrypted<>0) AS sealed, m.label, c.id"   \
     " FROM copies c JOIN temp.connected k ON k.media_id=c.media_id"                                     \
     " JOIN media m ON m.id=c.media_id WHERE c.version_id=? AND c.state='ok'"                            \
-    " ORDER BY " BD_SQL_TEST_FAILED("m.id") ", sealed, m.kind='drive' DESC, m.secondary, c.id"
+    " ORDER BY " BD_SQL_READ_RANK("m.id") ", sealed, m.kind='drive' DESC, m.secondary, c.id"
 
 /* Good copies on a plugged-in drive of other versions with the same
  * contents (?1 hash, ?2 size, not version ?3), as FIND_COPY_SQL, with
@@ -6562,7 +6563,7 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
     " FROM temp.same_contents sc JOIN copies c ON c.version_id=sc.version_id"                            \
     " JOIN temp.connected k ON k.media_id=c.media_id JOIN media m ON m.id=c.media_id"                     \
     " WHERE sc.hash=?1 AND sc.size=?2 AND sc.version_id<>?3 AND c.state='ok'"                             \
-    " ORDER BY " BD_SQL_TEST_FAILED("m.id") ", sealed, m.kind='drive' DESC, m.secondary, c.id"
+    " ORDER BY " BD_SQL_READ_RANK("m.id") ", sealed, m.kind='drive' DESC, m.secondary, c.id"
 
 static sqlite3_stmt *same_contents_stmt(bd_catalog *cat, restore_run *r)
 {
@@ -7288,8 +7289,19 @@ typedef struct {
     int used_plain;  /* picked for its copies that need no passphrase */
     int order;       /* when it was first picked, from 1 */
     int64_t files, bytes, files_sealed;
-    int test_failed; /* failed the drive test: picked only for what no other holds (U113) */
+    int test_failed;
+    int rank;        /* BD_SQL_READ_RANK: 2 picked only for what no other holds (U113) */
+    int uncounted;
+    char *lost_why;
 } plan_media;
+
+/* The order a plan picks drives in: those plugged in, then those that are
+ * not, each by rank; last those whose disk is in doubt. */
+#define PLAN_TIERS 6
+static int plan_tier(int rank, int connected)
+{
+    return rank >= 2 ? (connected ? 4 : 5) : (connected ? 0 : 2) + rank;
+}
 
 static int add_step_bytes(void *ctx, const bd_restore_step *st)
 {
@@ -7400,8 +7412,8 @@ bd_status bd_list_restore_not_sure(bd_catalog *cat, int64_t source_id, const cha
 /* The plan where one drive gives every file, which is most of them: from
  * the kinds of the files (facts.c), without a look at each. 1 when that is
  * so, 0 when they are to be looked at one by one (more drives than one, a
- * file no drive has, copies that wait for the passphrase), -1 when it
- * fails. */
+ * file no drive has or only another file's copy, copies that wait for the
+ * passphrase), -1 when it fails. */
 static int plan_one_drive(bd_catalog *cat, int64_t source_id, const char *prefix, int mode, bd_restore_step *step, bd_restore_counts *counts)
 {
     int64_t *files = NULL, *bytes = NULL, all = 0, all_bytes = 0, *gain = NULL;
@@ -7442,10 +7454,15 @@ static int plan_one_drive(bd_catalog *cat, int64_t source_id, const char *prefix
     for (size_t i = 0; i < n; i++) {
         const bd_held *h = bd_facts_at(t, i);
         const bd_pass_file *f = &h->f;
-        /* As RESTORE_WHERE; and a file never read has no version to restore. */
-        if (!files[i] || (source_id && h->source_id != source_id) || !f->restore_version ||
-            (f->deleted ? !mode || (!f->cur_ok && !f->older_ok) : mode == 1))
+        /* As RESTORE_WHERE. */
+        if (!files[i] || (source_id && h->source_id != source_id) || (f->deleted ? !mode || (!f->cur_ok && !f->older_ok) : mode == 1))
             continue;
+        if (!f->restore_version) { /* never read, so no version of it was ever backed up */
+            counts->files += files[i];
+            counts->files_no_copy += files[i];
+            continue;
+        }
+        if (bd_held_borrow(t, h, prefix)) goto done;
         all += files[i];
         if (f->unread || f->online == 2 || f->restore_version != f->current) counts->files_older += files[i];
         if (f->restore_version != f->current) {
@@ -7471,12 +7488,12 @@ static int plan_one_drive(bd_catalog *cat, int64_t source_id, const char *prefix
             gain[c->drive] += files[i];
         }
     }
-    /* A plugged-in drive that did not fail its test comes first; the oldest
-     * of those that give as much. */
-    for (int pass = 0; pass < 2 && best < 0; pass++)
+    /* As the greedy choice in plan_each; the oldest of those that give as
+     * much. */
+    for (int tier = 0; tier < PLAN_TIERS && best < 0; tier++)
         for (int i = 0; i < bd_pass_drives(w); i++) {
             const bd_pass_drive *d = bd_pass_drive_at(w, i);
-            if (!gain[i] || d->test == 1 || (!pass && !d->connected)) continue;
+            if (!gain[i] || plan_tier(d->rank, d->connected) != tier) continue;
             if (best < 0 || gain[i] > gain[best] || (gain[i] == gain[best] && d->id < bd_pass_drive_at(w, best)->id)) best = i;
         }
     if (best < 0 || gain[best] != all) goto done;
@@ -7489,7 +7506,11 @@ static int plan_one_drive(bd_catalog *cat, int64_t source_id, const char *prefix
     step->connected = d->connected;
     step->files = all;
     step->bytes = all_bytes;
-    counts->files = all;
+    step->test_failed = d->test == 1;
+    step->rank = d->rank;
+    step->uncounted = d->uncounted;
+    step->lost_why = bd_strdup(d->retired ? d->lost_why[0] ? d->lost_why : "broken" : "");
+    counts->files += all;
     rc = 1;
 done:
     sqlite3_finalize(q);
@@ -7547,6 +7568,7 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
     if (fn) fn(ctx, &step);
     free((char *)step.label);
     free((char *)step.location);
+    free((char *)step.lost_why);
     return BD_OK;
 }
 
@@ -7581,7 +7603,8 @@ static bd_status plan_each(bd_catalog *cat, int64_t source_id, const char *rel_p
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT m.id, m.label, m.kind, COALESCE(trim(m.location),''),"
                            " EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id) AS on_now, " BD_SQL_TEST_FAILED("m.id")
-                           " FROM media m"
+                           ", " BD_SQL_READ_RANK("m.id") ", COALESCE((SELECT uc.why FROM temp.uncounted uc WHERE uc.media_id=m.id),0),"
+                           " CASE WHEN m.retired_ms IS NULL THEN '' ELSE COALESCE(NULLIF(m.lost_why,''),'broken') END FROM media m"
                            " WHERE NOT EXISTS(SELECT 1 FROM temp.drive_now dn WHERE dn.media_id=m.id AND dn.gone) OR on_now ORDER BY m.id",
                            -1, &mq, NULL) != SQLITE_OK ||
         sqlite3_prepare_v2(cat->db,
@@ -7614,6 +7637,9 @@ static bd_status plan_each(bd_catalog *cat, int64_t source_id, const char *rel_p
         m->location = bd_strdup((const char *)sqlite3_column_text(mq, 3));
         m->connected = sqlite3_column_int(mq, 4);
         m->test_failed = sqlite3_column_int(mq, 5);
+        m->rank = sqlite3_column_int(mq, 6);
+        m->uncounted = sqlite3_column_int(mq, 7);
+        m->lost_why = bd_strdup((const char *)sqlite3_column_text(mq, 8));
         m->used = m->used_plain = m->order = 0;
         m->files = m->bytes = m->files_sealed = 0;
     }
@@ -7772,6 +7798,23 @@ static bd_status plan_each(bd_catalog *cat, int64_t source_id, const char *rel_p
         nf++;
     }
 
+    /* Files no scan could read yet: no version, so no copy anywhere. */
+    if (mode != 1 && mode != 3 && !restore_before(opts)) {
+        sqlite3_stmt *nq;
+        if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM nodes n WHERE n.is_dir=0 AND n.deleted=0 AND n.current_version_id IS NULL"
+                                        " AND (?1=0 OR n.source_id=?1) AND (?2='' OR n.rel_path=?2 OR (n.rel_path>?2||'/' AND n.rel_path<?2||'0'))",
+                               -1, &nq, NULL) != SQLITE_OK) {
+            s = bd_fail_db(cat, "plan the restore");
+            goto done;
+        }
+        sqlite3_bind_int64(nq, 1, source_id);
+        sqlite3_bind_text(nq, 2, prefix, -1, SQLITE_STATIC);
+        int64_t never = bd_row(cat, nq) ? sqlite3_column_int64(nq, 0) : 0;
+        sqlite3_finalize(nq);
+        counts->files += never;
+        counts->files_no_copy += never;
+    }
+
     /* Greedy: plugged-in drives first, then whichever drive supplies the
      * most of what is still missing. While the passphrase is not entered,
      * copies that need none come first, at each of the two steps: a file
@@ -7781,9 +7824,8 @@ static bd_status plan_each(bd_catalog *cat, int64_t source_id, const char *rel_p
     int64_t *gain = calloc(nm ? nm : 1, sizeof(int64_t)), *gain_bytes = calloc(nm ? nm : 1, sizeof(int64_t));
     if (!gain || !gain_bytes) { free(gain); free(gain_bytes); s = BD_ERR_NOMEM; goto done; }
     int locked = !cat->have_key, picked = 0;
-    /* A drive that failed the drive test comes last (passes 4 to 7). */
-    for (int pass = 0; pass < 8; pass++) {
-        int healthy_only = pass < 4, plugged_only = (pass & 3) < 2, plain_only = !(pass & 1);
+    for (int pass = 0; pass < 2 * PLAN_TIERS; pass++) {
+        int plain_only = !(pass & 1);
         if (plain_only && !locked) continue; /* every copy can be read */
         for (;;) {
             memset(gain, 0, nm * sizeof(int64_t));
@@ -7796,7 +7838,7 @@ static bd_status plan_each(bd_catalog *cat, int64_t source_id, const char *rel_p
             size_t best = nm;
             for (size_t m = 0; m < nm; m++) {
                 if (media[m].used || (plain_only && media[m].used_plain) || !gain[m] ||
-                    (plugged_only && !media[m].connected) || (healthy_only && media[m].test_failed))
+                    plan_tier(media[m].rank, media[m].connected) > pass / 2)
                     continue;
                 if (best == nm || gain[m] > gain[best]) best = m;
             }
@@ -7829,6 +7871,9 @@ static bd_status plan_each(bd_catalog *cat, int64_t source_id, const char *rel_p
         step.bytes = media[m].bytes;
         step.files_sealed = media[m].files_sealed;
         step.test_failed = media[m].test_failed;
+        step.rank = media[m].rank;
+        step.uncounted = media[m].uncounted;
+        step.lost_why = media[m].lost_why ? media[m].lost_why : "";
         if (fn && fn(ctx, &step) != 0) break;
     }
     free(gain);
@@ -7846,6 +7891,7 @@ done:
         free(media[i].label);
         free(media[i].kind);
         free(media[i].location);
+        free(media[i].lost_why);
     }
     free(media);
     free(fsize);

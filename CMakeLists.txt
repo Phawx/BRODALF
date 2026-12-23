@@ -212,6 +212,12 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(r1_f2_says PRIVATE brodalf_core)
     target_include_directories(r1_f2_says PRIVATE src)
     add_test(NAME r1_f2_says COMMAND r1_f2_says)
+    # Which files of a root can be restored, and which drives hold plain
+    # copies of what was set to be encrypted later.
+    add_executable(r2_g1_says tests/r2_g1_says.c)
+    target_link_libraries(r2_g1_says PRIVATE brodalf_core)
+    target_include_directories(r2_g1_says PRIVATE src)
+    add_test(NAME r2_g1_says COMMAND r2_g1_says)
     # The database used in place: damage, refused writes, a cut at every write.
     add_executable(test_pagefile tests/test_pagefile.c)
     target_link_libraries(test_pagefile PRIVATE brodalf_core)
@@ -675,6 +681,11 @@ if(BRODALF_BUILD_TESTS)
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r1_e4_cli.py
                              $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/r1-e4-cli $<TARGET_FILE:fail_io>
                              $<TARGET_FILE:kill_at_rename>)
+            # What recover, a backup that could not save, the sheet, help
+            # and READ ME.txt say.
+            add_test(NAME r2_g1_cli
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r2_g1_cli.py
+                             $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/r2-g1-cli $<TARGET_FILE:fail_io>)
             # Helper a of the 0.26.0 critique fixes: files and folders the
             # scans could not read, and what every view says of them.
             add_test(NAME cli_fixes_026a
@@ -801,6 +812,10 @@ if(BRODALF_BUILD_TESTS)
             # The window's painting, layout, scaling and keyboard.
             add_test(NAME r1_e6_gui
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r1_e6_gui.py ${CMAKE_CURRENT_SOURCE_DIR})
+            # What restores left alone, plain copies of encrypted folders,
+            # missing roots, README, its pictures and the installer.
+            add_test(NAME r2_g1_gui
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r2_g1_gui.py ${CMAKE_CURRENT_SOURCE_DIR})
             # The window app's side of the fix check of 0.24.0, group abi.
             add_test(NAME gui_text_024abi
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_024abi.py ${CMAKE_CURRENT_SOURCE_DIR})

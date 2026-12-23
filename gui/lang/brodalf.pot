@@ -11761,16 +11761,17 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
+msgid ""
+"Plain copies of earlier versions and of deleted files are counted too."
+msgstr ""
+
 #, c-format
 msgid ""
-"%lld plain copy made before you chose to encrypt it stays on a drive, readable by anyone who has the drive: %ls. BRODALF never deletes anything on a drive."
+"%lld plain copy of them, made before, stays readable by anyone who has the drive: %ls. BRODALF never deletes anything on a drive."
 msgid_plural ""
-"%lld plain copies made before you chose to encrypt them stay on your drives, readable by anyone who has the drive: %ls. BRODALF never deletes anything on a drive."
+"%lld plain copies of them, made before, stay readable by anyone who has the drive: %ls. BRODALF never deletes anything on a drive."
 msgstr[0] ""
 msgstr[1] ""
-
-msgid "Copies of earlier versions and of deleted files are counted too."
-msgstr ""
 
 msgid ""
 "Select a backup root, a folder or a file on the Files tab to see which drives restoring it needs.\n"

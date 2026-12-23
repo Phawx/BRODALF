@@ -13675,18 +13675,17 @@ msgstr[0] ""
 msgstr[1] ""
 "%lld Dateien haben nur unverschlüsselte Kopien, gemacht, bevor Sie sie verschlüsseln ließen: Auf diesen Laufwerken tritt keine verschlüsselte Kopie an ihre Stelle, bis sich die Dateien ändern."
 
+msgid ""
+"Plain copies of earlier versions and of deleted files are counted too."
+msgstr "Unverschlüsselte Kopien früherer Versionen und gelöschter Dateien sind mitgezählt."
+
 #, c-format
 msgid ""
-"%lld plain copy made before you chose to encrypt it stays on a drive, readable by anyone who has the drive: %ls. BRODALF never deletes anything on a drive."
+"%lld plain copy of them, made before, stays readable by anyone who has the drive: %ls. BRODALF never deletes anything on a drive."
 msgid_plural ""
-"%lld plain copies made before you chose to encrypt them stay on your drives, readable by anyone who has the drive: %ls. BRODALF never deletes anything on a drive."
-msgstr[0] ""
-"%lld unverschlüsselte Kopie von früher bleibt auf einem Laufwerk, lesbar für jeden, der es hat: %ls. BRODALF löscht nie etwas auf einem Laufwerk."
-msgstr[1] ""
-"%lld unverschlüsselte Kopien von früher bleiben auf Ihren Laufwerken, lesbar für jeden, der das Laufwerk hat: %ls. BRODALF löscht nie etwas auf einem Laufwerk."
-
-msgid "Copies of earlier versions and of deleted files are counted too."
-msgstr "Kopien früherer Versionen und gelöschter Dateien sind mitgezählt."
+"%lld plain copies of them, made before, stay readable by anyone who has the drive: %ls. BRODALF never deletes anything on a drive."
+msgstr[0] "%lld unverschlüsselte Kopie davon, von früher, bleibt für jeden lesbar, der das Laufwerk hat: %ls. BRODALF löscht nie etwas auf einem Laufwerk."
+msgstr[1] "%lld unverschlüsselte Kopien davon, von früher, bleiben für jeden lesbar, der das Laufwerk hat: %ls. BRODALF löscht nie etwas auf einem Laufwerk."
 
 msgid ""
 "Select a backup root, a folder or a file on the Files tab to see which drives restoring it needs.\n"
@@ -16763,3 +16762,15 @@ msgstr "Auch die Namen der Dateien und Ordner dort verbergen"
 
 msgid "Add it"
 msgstr "Hinzufügen"
+
+#~ msgid ""
+#~ "%lld plain copy made before you chose to encrypt it stays on a drive, readable by anyone who has the drive: %ls. BRODALF never deletes anything on a drive."
+#~ msgid_plural ""
+#~ "%lld plain copies made before you chose to encrypt them stay on your drives, readable by anyone who has the drive: %ls. BRODALF never deletes anything on a drive."
+#~ msgstr[0] ""
+#~ "%lld unverschlüsselte Kopie von früher bleibt auf einem Laufwerk, lesbar für jeden, der es hat: %ls. BRODALF löscht nie etwas auf einem Laufwerk."
+#~ msgstr[1] ""
+#~ "%lld unverschlüsselte Kopien von früher bleiben auf Ihren Laufwerken, lesbar für jeden, der das Laufwerk hat: %ls. BRODALF löscht nie etwas auf einem Laufwerk."
+
+#~ msgid "Copies of earlier versions and of deleted files are counted too."
+#~ msgstr "Kopien früherer Versionen und gelöschter Dateien sind mitgezählt."

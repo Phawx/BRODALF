@@ -93,8 +93,8 @@ b = body("fill_encrypt")
 has(b, "es.files_waiting - es.files_plain_only", "fill_encrypt", "29")
 has(b, "bd_encrypt_plain_media", "fill_encrypt", "29")
 translated("%lld file has only plain copies, made before you chose to encrypt it", "29")
-translated("%lld plain copy made before you chose to encrypt it stays on a drive, readable by anyone who has the drive: %ls. "
-           "BRODALF never deletes anything on a drive.", "29")
+translated("%lld plain copy of them, made before, stays readable by anyone who has the drive: %ls. BRODALF never deletes anything on a "
+           "drive.", "29")
 
 # ---- 47 ----------------------------------------------------------------------------------------------
 b = body("pick_found")

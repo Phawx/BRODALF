@@ -10492,6 +10492,7 @@ static void lv_widths(HWND lv, const int *want, int n)
 }
 
 static int g_files_want_status, g_files_want_copies; /* what its rows need, once measured (files_measure) */
+static int g_files_want_words;                       /* the widest state with no short form ("Changed since backup") */
 static int g_files_measured;                         /* the DPI they were measured at; 0: not yet */
 
 /* How wide the states and the drives' names of the rows in the list are.
@@ -10500,7 +10501,7 @@ static void files_measure(HDC dc)
 {
     if (g_files_measured == g_dpi) return;
     g_files_measured = g_dpi;
-    g_files_want_status = g_files_want_copies = 0;
+    g_files_want_status = g_files_want_copies = g_files_want_words = 0;
     const wchar_t *was_chip = NULL, *was_on = NULL;
     for (int i = 0; g_file_refs && i < g_file_n; i++) {
         const node_ref *r = g_file_refs[i];
@@ -10510,6 +10511,7 @@ static void files_measure(HDC dc)
         const wchar_t *chip = list_chip(r, buf, COUNT_OF(buf), &tone);
         if (chip && chip != was_chip) {
             int w = chip_w(dc, chip) + S(12);
+            if (!r->is_dir && w > g_files_want_words) g_files_want_words = w;
             if (w > g_files_want_status) g_files_want_status = w;
             was_chip = chip == buf ? NULL : chip; /* the fixed words are the same text each time */
         }
@@ -10567,15 +10569,17 @@ static void files_fit_cols(void)
     ReleaseDC(g_files, dc);
     /* When it does not all fit: the date and the size keep their width (a
      * cut number misleads); the type gives way first, down to a least width,
-     * then goes (the icon says it too); then the name gives up some, and
-     * the drives. The state keeps its widest word until then: it is what
-     * says that an edit has no copy yet ("Changed since backup"). */
+     * then goes (the icon says it too); then the name gives up some, the
+     * state down to its widest words (a folder's have a short form, its two
+     * numbers), and the drives. The words are cut last: they say that an
+     * edit has no copy yet ("Changed since backup"). */
     want[FC_NAME] = w * 32 / 100;
     if (want[FC_NAME] < S(180)) want[FC_NAME] = S(180);
     int total = 0;
     for (int c = 0; c < FC_COUNT; c++) total += want[c];
     const struct { int col, least; } order[] = {
-        {FC_TYPE, S(64)}, {FC_TYPE, 0}, {FC_NAME, S(150)}, {FC_COPIES, S(72)}, {FC_STATUS, max(least_status, S(100))},
+        {FC_TYPE, S(64)}, {FC_TYPE, 0}, {FC_NAME, S(150)},
+        {FC_STATUS, max(max(least_status, S(100)), g_files_want_words)}, {FC_COPIES, S(72)}, {FC_STATUS, max(least_status, S(100))},
         {FC_STATUS, least_status}, {FC_NAME, S(110)}};
     for (int i = 0; i < COUNT_OF(order) && total > w; i++) {
         int c = order[i].col, cut = want[c] - order[i].least;
@@ -10729,6 +10733,8 @@ static void files_up(void)
     files_select_where(from, NULL);
 }
 
+#define FILES_BARS (WM_APP + 91) /* posted to the file list after its columns were fitted to a new width */
+
 /* The list's words when it has no rows, drawn in its empty space. */
 static LRESULT CALLBACK files_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR ref)
 {
@@ -10758,8 +10764,24 @@ static LRESULT CALLBACK files_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_
         if (h == g_files && LOWORD(lp) != last_w) {
             last_w = LOWORD(lp);
             files_fit_cols(); /* a scroll bar came or went */
+            PostMessageW(h, FILES_BARS, 0, 0);
         }
         return res;
+    }
+    if (msg == FILES_BARS) {
+        /* A bar under columns that fit: the list put it there before the
+         * columns gave way to the bar beside them, and keeps it until one
+         * of them changes. */
+        RECT rc;
+        int total = 0;
+        GetClientRect(h, &rc);
+        for (int c = 0; c < FC_COUNT; c++) total += ListView_GetColumnWidth(h, c);
+        if ((GetWindowLongW(h, GWL_STYLE) & WS_HSCROLL) && total <= rc.right) {
+            int w = ListView_GetColumnWidth(h, FC_NAME);
+            ListView_SetColumnWidth(h, FC_NAME, w - 1);
+            ListView_SetColumnWidth(h, FC_NAME, w);
+        }
+        return 0;
     }
     return DefSubclassProc(h, msg, wp, lp);
 }
@@ -26836,7 +26858,12 @@ static int list_few_rows(HWND lv)
     int n = lv ? ListView_GetItemCount(lv) : 0, three = list_three_rows(lv);
     RECT r;
     if (n < 1 || n > 2 || !ListView_GetItemRect(lv, 0, &r, LVIR_BOUNDS) || r.bottom <= r.top) return n ? three : list_rows_need(lv);
-    return three - (3 - n) * (r.bottom - r.top);
+    three -= (3 - n) * (r.bottom - r.top);
+    HWND hd = ListView_GetHeader(lv);
+    int cols = 0;
+    for (int c = 0, nc = hd ? Header_GetItemCount(hd) : 0; c < nc; c++) cols += ListView_GetColumnWidth(lv, c);
+    GetClientRect(lv, &r);
+    return cols && cols < r.right ? three - GetSystemMetrics(SM_CYHSCROLL) : three; /* no scroll bar under them */
 }
 
 /* How tall the warning over the encrypted folders is at width w: never
@@ -28931,6 +28958,8 @@ static void fill_encrypt(void)
                          L"their place on those drives until the files change."),
                  (long long)es.files_plain_only);
         }
+        /* Of every version, and of deleted files (critique 0.26.0, 15). */
+        if (es.plain_older) wadd(&lb, L" %ls", T(L"Plain copies of earlier versions and of deleted files are counted too."));
         wadd(&lb, L"\r\n%ls", cost);
     }
     set_text_if(ID_ENC_LABEL, lb.p ? lb.p : L"", &changed);
@@ -28941,14 +28970,11 @@ static void fill_encrypt(void)
     wchar_t left[1600] = L"";
     if (es.plain_copies) {
         swprintf(left, 1600, TN(es.plain_copies,
-                                L"%lld plain copy made before you chose to encrypt it stays on a drive, readable by anyone who has "
-                                L"the drive: %ls. BRODALF never deletes anything on a drive.",
-                                L"%lld plain copies made before you chose to encrypt them stay on your drives, readable by anyone who "
-                                L"has the drive: %ls. BRODALF never deletes anything on a drive."),
+                                L"%lld plain copy of them, made before, stays readable by anyone who has the drive: %ls. BRODALF never "
+                                L"deletes anything on a drive.",
+                                L"%lld plain copies of them, made before, stay readable by anyone who has the drive: %ls. BRODALF never "
+                                L"deletes anything on a drive."),
                  (long long)es.plain_copies, po.text);
-        /* Of every version, and of deleted files (critique 0.26.0, 15). */
-        size_t n = wcslen(left);
-        if (es.plain_older) swprintf(left + n, 1600 - n, L" %ls", T(L"Copies of earlier versions and of deleted files are counted too."));
     }
     set_text_if(ID_ENC_PLAIN, left, &changed);
 
@@ -35064,9 +35090,9 @@ static void draw_toggle_button(const DRAWITEMSTRUCT *di, int on)
     /* Greyed as the buttons Windows draws beside it are, words, star and
      * lock too, so it does not look like something to press (UX review 10:
      * Star it with no database open). */
-    COLORREF gray = g_hc ? GetSysColor(COLOR_GRAYTEXT) : g_dark ? DARK_GRAY : RGB(131, 131, 131);
+    COLORREF gray = g_hc ? GetSysColor(COLOR_GRAYTEXT) : g_dark ? RGB(110, 110, 110) : RGB(131, 131, 131);
     if (disabled && !g_hc) {
-        face = on ? mix(under, gray, 14) : g_dark ? under : RGB(249, 249, 249);
+        face = on ? mix(under, gray, 14) : g_dark ? RGB(38, 38, 38) : RGB(249, 249, 249);
         edge = on ? mix(under, gray, 50) : g_dark ? mix(under, edge, 50) : RGB(233, 233, 233);
     }
     RECT b = {r.left + S(1), r.top + S(1), r.right - S(1), r.bottom - S(1)};

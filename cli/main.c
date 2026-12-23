@@ -1234,7 +1234,7 @@ static void human_time(int64_t s, char *out, size_t cap)
     else snprintf(out, cap, "%lld h %02lld min", (long long)s / 3600, (long long)(s % 3600) / 60);
 }
 
-typedef struct { int64_t start_ms, last_ms; const char *phase; } progress_state;
+typedef struct { int64_t start_ms, last_ms; const char *phase; bd_eta eta; } progress_state;
 
 /* The drive a backup is copying to, to start its progress line with
  * ("\"Blue WD\"", or "3 drives" when all at once); "" none (critique
@@ -1312,7 +1312,8 @@ static void on_progress(void *ctx, const bd_progress *p)
     progress_state *s = ctx;
     int64_t t = now_ms();
     if (p->done) { clear_progress(); s->phase = NULL; return; }
-    if (!s->phase || strcmp(s->phase, p->phase) != 0) { s->phase = p->phase; s->start_ms = t; s->last_ms = 0; }
+    if (!s->phase || strcmp(s->phase, p->phase) != 0) { s->phase = p->phase; s->start_ms = t; s->last_ms = 0; bd_eta_reset(&s->eta); }
+    bd_eta_add(&s->eta, t, p->files_done, p->bytes_done);
     if (t - s->last_ms < 250) return;
     s->last_ms = t;
     char line[1024], done_s[32], total_s[32], rate_s[48] = "", left_s[48] = "";
@@ -1323,11 +1324,16 @@ static void on_progress(void *ctx, const bd_progress *p)
         double rate = (double)p->bytes_done / secs;
         human_bytes((int64_t)rate, rate_s, sizeof(rate_s));
         strcat(rate_s, "/s");
+        /* Among many small files the bytes a second say nothing. */
+        if (rate < 1024 * 1024 && (double)p->files_done / secs > 5) rate_s[0] = '\0';
         /* Not before a few seconds: the first ones are slower (opening the
          * drive, the database), and gave minutes for a job of seconds. */
-        if (secs >= 5 && p->bytes_total > p->bytes_done && rate > 0) {
+        int64_t left = p->bytes_total > p->bytes_done || p->files_total > p->files_done
+                           ? bd_eta_left_ms(&s->eta, p->files_total - p->files_done, p->bytes_total - p->bytes_done)
+                           : -1;
+        if (left >= 0) {
             char hs[24];
-            human_time((int64_t)((double)(p->bytes_total - p->bytes_done) / rate) + 1, hs, sizeof(hs));
+            human_time(left / 1000 + 1, hs, sizeof(hs));
             snprintf(left_s, sizeof(left_s), ", about %s left", hs);
         }
     }
@@ -1357,7 +1363,8 @@ static void on_progress(void *ctx, const bd_progress *p)
         if (base + u8_letters(rate_s) + 2 + 8 > cols) rate_s[0] = '\0';
     }
     snprintf(line, sizeof(line), "%s", core);
-    if (rate_s[0]) snprintf(line + strlen(line), sizeof(line) - strlen(line), ", %s%s", rate_s, left_s);
+    if (rate_s[0]) snprintf(line + strlen(line), sizeof(line) - strlen(line), ", %s", rate_s);
+    if (left_s[0]) snprintf(line + strlen(line), sizeof(line) - strlen(line), "%s", left_s);
     if (*name) {
         size_t used = u8_letters(line) + u8_letters(pct), room = cols > used + 2 ? cols - used - 2 : 0;
         if (room >= 8) {
@@ -11620,7 +11627,8 @@ static int run(int argc, char **argv)
     signal(SIGTERM, on_interrupt);
     signal(SIGHUP, on_interrupt);
 #endif
-    progress_state ps = {0, 0, NULL};
+    progress_state ps;
+    memset(&ps, 0, sizeof(ps));
     if (!g_json && isatty(fileno(stderr))) bd_catalog_set_progress(cat, on_progress, &ps);
     /* A long job whose result could not be saved would be lost: the room
      * and the right to save are looked at first (critique 0.23.0, U37).

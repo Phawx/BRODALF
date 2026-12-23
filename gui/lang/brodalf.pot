@@ -167,6 +167,10 @@ msgstr ""
 msgid "its database copy has this key"
 msgstr ""
 
+msgid ""
+"what is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then"
+msgstr ""
+
 msgid "Drive"
 msgstr ""
 
@@ -242,8 +246,10 @@ msgid "TB"
 msgstr ""
 
 #, c-format
-msgid "%lld bytes"
-msgstr ""
+msgid "%lld byte"
+msgid_plural "%lld bytes"
+msgstr[0] ""
+msgstr[1] ""
 
 #, c-format
 msgid "BRODALF needs %ls there for its own files."
@@ -269,6 +275,14 @@ msgstr ""
 
 #, c-format
 msgid "%ls This place has less free than that."
+msgstr ""
+
+msgid "Use a bigger drive."
+msgstr ""
+
+#, c-format
+msgid ""
+" Your database is small: with %ls kept free instead (Settings), files fit on it."
 msgstr ""
 
 msgid "today"
@@ -350,6 +364,24 @@ msgid "Close"
 msgstr ""
 
 msgid "Retry"
+msgstr ""
+
+msgid ""
+" But the drive was not unplugged after the test data was written, so part of it may have come from the drive's own memory. For a result to rely on, test it again and unplug it before the read."
+msgstr ""
+
+msgid ""
+" That counts only if the drive was unplugged after the test data was written, which Windows does not tell here."
+msgstr ""
+
+#, c-format
+msgid ""
+"The database at %ls cannot be saved: another program has the file open. Close that program, or wait until it is done, then try again."
+msgstr ""
+
+#, c-format
+msgid ""
+"The database %ls is on %ls, which is not there now. Plug in the disk (or connect the share) it is on, then try again."
 msgstr ""
 
 #, c-format
@@ -692,6 +724,11 @@ msgstr ""
 
 #, c-format
 msgid ""
+"%ls files the database does not know are in %ls instead: that can mean ransomware encrypted the files and renamed them. If you did not do this, restore this backup root from a drive into another folder. Its copies are as they were."
+msgstr ""
+
+#, c-format
+msgid ""
 "Backup root %ls is now at %ls: BRODALF found its files there (%ls of the %ls it checked, and the contents of the smallest ones)."
 msgstr ""
 
@@ -866,6 +903,19 @@ msgid ""
 msgstr ""
 
 #, c-format
+msgid ""
+"Something else is at %ls on the drive, and no free name was found beside it, so it was left alone. The file was not copied."
+msgstr ""
+
+msgid ""
+"The backup stops, because the database cannot be read or written. Once that is put right, back up again: what is on the drive already is found there and not copied again."
+msgstr ""
+
+msgid ""
+"The restore stops, because the database cannot be read, so files may be missing from what it restored. Run it again once that is put right."
+msgstr ""
+
+#, c-format
 msgid "Could not finish writing %ls: %ls"
 msgstr ""
 
@@ -889,6 +939,10 @@ msgstr ""
 
 msgid ""
 "This drive is FAT32 and cannot hold files of 4 GB or more; reformat it as exFAT or NTFS. Such files wait for another drive."
+msgstr ""
+
+#, c-format
+msgid "%ls has no room for some of the files. They wait for another drive."
 msgstr ""
 
 #, c-format
@@ -930,6 +984,16 @@ msgstr ""
 #, c-format
 msgid ""
 "The database could not be copied to %ls, so no copy of it there knows what this backup copied: %ls"
+msgstr ""
+
+#, c-format
+msgid ""
+"The database on this PC could not be saved, so no copy of it went to the drive: %ls"
+msgstr ""
+
+#, c-format
+msgid ""
+"The database on this PC could not be saved, so no copy of it went to %ls: %ls"
 msgstr ""
 
 #, c-format
@@ -1165,6 +1229,10 @@ msgid ""
 "Files that are online only (in the cloud, not on this PC) are skipped, not downloaded."
 msgstr ""
 
+msgid ""
+"The drive has no room for some of the files. They wait for another drive."
+msgstr ""
+
 #, c-format
 msgid ""
 "Nothing fits on the drive: it has %ls free, and BRODALF keeps %ls free on each drive for its database copies."
@@ -1173,6 +1241,11 @@ msgstr ""
 #, c-format
 msgid ""
 "No starred file fits on the extra place: it has %ls free, and BRODALF's own files there (the next copy of the database) take %ls."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls stopped answering or was unplugged. Nothing on it was marked missing or damaged."
 msgstr ""
 
 #, c-format
@@ -1228,6 +1301,44 @@ msgstr ""
 #, c-format
 msgid ""
 "%ls is plugged in at %ls and at %ls at once: one of the two disks is most likely a copy of the other. Its copies do not count until every copy on it is checked, with the other one unplugged."
+msgstr ""
+
+#, c-format
+msgid ""
+"1 copy on %ls is gone: it no longer counts. The next backup to it copies that file again if you still have it."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls copies on %ls are gone: they no longer count. The next backup to it copies the files you still have again."
+msgstr ""
+
+#, c-format
+msgid ""
+"1 copy on %ls has another size than it was written with: it no longer counts. The next backup to it copies that file again if you still have it."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls copies on %ls have another size than they were written with: they no longer count. The next backup to it copies the files you still have again."
+msgstr ""
+
+#, c-format
+msgid "%ls holds no drive of this database."
+msgstr ""
+
+#, c-format
+msgid "%ls is an extra place, not a drive."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls is the drive %ls, and no other disk holds its drive ID. Nothing was changed."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls hides file names with a key of its own, so its copies cannot be another drive's. To use the disk at %ls as a new drive, first move its BRODALF folder off it. Nothing was changed."
 msgstr ""
 
 msgid ""
@@ -1325,6 +1436,11 @@ msgstr ""
 #, c-format
 msgid ""
 "%ls holds this database's BRODALF folder under another name, BRODALF\\%ls, and no folder BRODALF\\%ls: its copies are most likely in it. Rename it back to BRODALF\\%ls and try again. Nothing was done."
+msgstr ""
+
+#, c-format
+msgid ""
+"Test files that a drive test cut short had left on the drive were removed: %ls (%ls)."
 msgstr ""
 
 #, c-format
@@ -1480,6 +1596,21 @@ msgstr ""
 
 #, c-format
 msgid ""
+"%ls looks wiped: its disk is there, but without its BRODALF folder, so its copies do not count. Set it up again, then back up to it."
+msgstr ""
+
+#, c-format
+msgid ""
+"The disk at %ls, where %ls was, is there without its BRODALF folder. If it was formatted or emptied, set it up again, then back up to it."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls is there, but its drive ID file (BRODALF.media) is gone or damaged, so nothing was done with it. Set it up again: its copies can stay."
+msgstr ""
+
+#, c-format
+msgid ""
 "The disk did not confirm the database's save during the backup (it is saved at the end): %ls"
 msgstr ""
 
@@ -1501,6 +1632,11 @@ msgstr ""
 #, c-format
 msgid ""
 "%ls stopped answering or was unplugged during the backup. The copies finished before are kept, and nothing on it was marked missing. Plug it in again and back up again."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls drives stopped answering or were unplugged during the backup: %ls. The copies finished on them before are kept, and nothing on them was marked missing. Plug them in again and back up again."
 msgstr ""
 
 #, c-format
@@ -1553,6 +1689,44 @@ msgstr ""
 #, c-format
 msgid ""
 "%ls: version %ls has no good copy left on any drive, so it cannot be restored."
+msgstr ""
+
+#, c-format
+msgid "%ls was never backed up, so it was not restored."
+msgstr ""
+
+#, c-format
+msgid "%ls was not restored: every copy of it was found damaged or missing."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls more were not restored for the same reason. Only the first %ls are named here."
+msgstr ""
+
+#, c-format
+msgid ""
+"No copy of its own of %ls could be read back right. It is restored from the copy of %ls, which has the same contents."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls is on a drive or network folder that is not there. Nothing was restored."
+msgstr ""
+
+#, c-format
+msgid ""
+"The folder to restore to, %ls, could not be made: %ls. Nothing was restored."
+msgstr ""
+
+#, c-format
+msgid ""
+"The disk being restored to (%ls) stopped answering or was unplugged, so the restore stopped. What was restored is kept. Plug it in again and press Continue the restore: it carries on with the rest."
+msgstr ""
+
+#, c-format
+msgid ""
+"Half-written files that a restore cut short had left there were removed: %ls."
 msgstr ""
 
 #, c-format
@@ -1856,11 +2030,20 @@ msgid ""
 "The database could not be saved, so nothing on the drive was changed: %ls"
 msgstr ""
 
+#, c-format
+msgid "%ls was unplugged or stopped answering."
+msgstr ""
+
 msgid ""
 "The drive did not confirm that BRODALF's folder on it was changed, so no copy was rewritten."
 msgstr ""
 
 msgid "Could not change BRODALF's folder on the drive."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls was unplugged or stopped answering. What was changed until then stays, and the next check reads it."
 msgstr ""
 
 msgid "Use a passphrase of at least 8 characters."
@@ -1904,6 +2087,13 @@ msgid "good"
 msgstr ""
 
 msgid "A network share: the disk behind it cannot be read."
+msgstr ""
+
+msgid ""
+"A virtual disk file on a network share: the disk behind it cannot be read."
+msgstr ""
+
+msgid "A disk image file: the disk named is the one that holds it."
 msgstr ""
 
 msgid "Windows did not say which disk this is."
@@ -2015,6 +2205,16 @@ msgstr ""
 msgid "Could not make a folder for the test data on the drive."
 msgstr ""
 
+#, c-format
+msgid ""
+"%ls stopped answering or was unplugged while the test data was written, so the test is not done. Plug it in again, and read back the %ls written before, or start the test again."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls stopped answering or was unplugged while the test data was written, so nothing was tested. Plug it in again (the test file begun on it is removed then), and start the test again."
+msgstr ""
+
 msgid "The drive was full before any test data could be written."
 msgstr ""
 
@@ -2026,6 +2226,11 @@ msgid "The test data is gone from the drive. Test the drive again."
 msgstr ""
 
 msgid "No test data waits to be read back on that drive."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls stopped answering or was unplugged while the test data was read back."
 msgstr ""
 
 msgid "That backup root is not in the database."
@@ -2207,6 +2412,16 @@ msgstr ""
 #, c-format
 msgid ""
 "The copy was on the drive under its temporary name (it had not taken its own name for good). It has its name now: %ls"
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls stopped answering or was unplugged during the check, so nothing on it was marked missing or damaged. Plug it in again and run the check again."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls stopped answering or was unplugged during the read-back, so nothing on it was marked missing or damaged. Plug it in again and run the read-back again."
 msgstr ""
 
 #, c-format
@@ -2579,6 +2794,12 @@ msgid "the file is too big for that disk's file system"
 msgstr ""
 
 msgid "the path there is too long"
+msgstr ""
+
+msgid "Windows does not allow that name"
+msgstr ""
+
+msgid "a file is where a folder must go"
 msgstr ""
 
 msgid "the disk gave an error"
@@ -2967,6 +3188,88 @@ msgid " and "
 msgstr ""
 
 #, c-format
+msgid "%ls was unplugged or stopped answering"
+msgid_plural "%ls were unplugged or stopped answering"
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid "%ls looks wiped"
+msgid_plural "%ls look wiped"
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid "%ls has lost its drive ID file"
+msgid_plural "%ls have lost their drive ID files"
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid "%ls may have been wiped"
+msgid_plural "%ls may have been wiped"
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid "the backup went on to %ls"
+msgstr ""
+
+#, c-format
+msgid ""
+"What was done until then is kept. Plug %ls in again, then back up to it again: a backup copies only what the drive is still missing."
+msgid_plural ""
+"What was done until then is kept. Plug %ls in again, then back up to them again: a backup copies only what each drive is still missing."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"What was read back until then is kept, and nothing on it was marked missing or damaged. Plug %ls in again and run the check again."
+msgstr ""
+
+#, c-format
+msgid ""
+"What was restored until then is kept. Plug %ls in again and run the same restore again."
+msgstr ""
+
+#, c-format
+msgid ""
+"The test is not done. Plug %ls in again, and read back the %ls written before, or start the test again."
+msgstr ""
+
+#, c-format
+msgid ""
+"Nothing was tested. Plug %ls in again (the test file begun on it is removed then), and start the test again."
+msgstr ""
+
+#, c-format
+msgid ""
+"What was done until then is kept. Plug %ls in again and start it again."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls%ls is there, but without its BRODALF folder, so its copies do not count any more. Set it up again, then back up to it."
+msgid_plural ""
+"%ls%ls are there, but without their BRODALF folders, so their copies do not count any more. Set them up again, then back up to them."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"%lsA disk is where %ls was, but without the BRODALF folder. If it was formatted or emptied, set it up again, then back up to it."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls%ls is there, but its drive ID file (BRODALF.media) is gone or damaged. Set it up again: its copies can stay."
+msgid_plural ""
+"%ls%ls are there, but their drive ID files (BRODALF.media) are gone or damaged. Set them up again: their copies can stay."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
 msgid "Backing up to %ls at once"
 msgstr ""
 
@@ -2983,12 +3286,33 @@ msgid "%ls: already up to date, nothing needed copying."
 msgstr ""
 
 #, c-format
+msgid ""
+"%ls: not finished, as it was unplugged or stopped answering. %lld file copied before that (%ls)."
+msgid_plural ""
+"%ls: not finished, as it was unplugged or stopped answering. %lld files copied before that (%ls)."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"%ls: not finished, as its BRODALF folder or its drive ID file is gone. %lld file copied before that (%ls)."
+msgid_plural ""
+"%ls: not finished, as its BRODALF folder or its drive ID file is gone. %lld files copied before that (%ls)."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
 msgid "%ls: %lld file copied (%ls), %ls%ls."
 msgid_plural "%ls: %lld files copied (%ls), %ls%ls."
 msgstr[0] ""
 msgstr[1] ""
 
 msgid ", some did not fit"
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls: the database on this PC could not be saved at the end of the backup, so no copy of it went there. Nothing is wrong with the drive. Another program may have held the database: back up again."
 msgstr ""
 
 #, c-format
@@ -3060,6 +3384,10 @@ msgstr ""
 
 msgid ""
 " The database on this PC is damaged, so it was not copied to the drives: the copies already on them stay as they were. Recover it from a drive with File > Recover the database from a backup drive..."
+msgstr ""
+
+msgid ""
+" The database on this PC could not be saved at the end of the backup, so no copy of it went to the drives. Nothing is wrong with the drives. Another program may have held the database: back up again."
 msgstr ""
 
 #, c-format
@@ -3447,6 +3775,20 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
+" %ls has no room for %lld file (%ls). Every file already has the copies you want, so that is no problem."
+msgid_plural ""
+" %ls has no room for %lld files (%ls). Every file already has the copies you want, so that is no problem."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid " %ls has no room for %lld file (%ls), which waits for another drive."
+msgid_plural " %ls has no room for %lld files (%ls), which wait for another drive."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
 " %lld file (%ls) is bigger than every backup drive you have, so no drive can take it. Leave it out, or back it up to a bigger drive."
 msgid_plural ""
 " %lld files (%ls) are bigger than every backup drive you have, so no drive can take them. Leave them out, or back them up to a bigger drive."
@@ -3463,6 +3805,10 @@ msgstr[1] ""
 
 msgid ""
 " The database on this PC is damaged, so it was not copied to the drive: the copies already on it stay as they were. Recover it from the drive with File > Recover the database from a backup drive..."
+msgstr ""
+
+msgid ""
+" The database on this PC could not be saved at the end of the backup, so no copy of it went to the drive. Nothing is wrong with the drive. Another program may have held the database: back up again."
 msgstr ""
 
 msgid ""
@@ -3543,6 +3889,18 @@ msgstr[1] ""
 #, c-format
 msgid "Checking every copy on %ls"
 msgstr ""
+
+msgid ""
+" Its copies do not count yet: another disk with its drive ID is plugged in too. Unplug the one you do not keep, then check it again."
+msgstr ""
+
+#, c-format
+msgid ""
+" %lld copy of an older version is still damaged or missing, as you accepted before."
+msgid_plural ""
+" %lld copies of older versions are still damaged or missing, as you accepted before."
+msgstr[0] ""
+msgstr[1] ""
 
 msgid " The newest copy of the database on it reads fine."
 msgstr ""
@@ -3821,7 +4179,20 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
+" Not restored: %lld file of %ls, whose folder holds other files now. Restore that backup root on its own."
+msgid_plural ""
+" Not restored: the %lld files of %ls, whose folder holds other files now. Restore that backup root on its own."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
 "What is left of the restore into %ls is not kept to continue later: a restore into %ls waits already, and BRODALF keeps one waiting restore at a time. Continue that one, then restore this one again."
+msgstr ""
+
+#, c-format
+msgid ""
+" It copied your files as the scan %ls found them: what changed since is not in it. Scan, then back up again."
 msgstr ""
 
 msgid "Stopped. The test data written so far was removed again."
@@ -3969,6 +4340,9 @@ msgid ""
 msgstr ""
 
 msgid "Show the report file"
+msgstr ""
+
+msgid "BRODALF could not go on with the drive."
 msgstr ""
 
 msgid "BRODALF could not read or write a file or a drive."
@@ -4264,22 +4638,8 @@ msgstr ""
 msgid "%ls, not on this PC"
 msgstr ""
 
-msgid "Changed since backup"
-msgstr ""
-
-msgid "Not backed up"
-msgstr ""
-
-msgid "Copy damaged"
-msgstr ""
-
-msgid "May be damaged"
-msgstr ""
-
-msgid "Drive not plugged in"
-msgstr ""
-
-msgid "Deleted"
+#, c-format
+msgid "older version on %ls"
 msgstr ""
 
 #, c-format
@@ -4310,20 +4670,6 @@ msgstr ""
 msgid "This folder is empty."
 msgstr ""
 
-#, c-format
-msgid "v%d (current)"
-msgstr ""
-
-#, c-format
-msgid "v%d"
-msgstr ""
-
-msgid "no copy yet"
-msgstr ""
-
-msgid " (encrypted)"
-msgstr ""
-
 msgid "Missing from drive"
 msgstr ""
 
@@ -4336,6 +4682,24 @@ msgstr ""
 msgid "Drive looks wiped: this copy is gone"
 msgstr ""
 
+msgid "Drive failed the drive test: does not count"
+msgstr ""
+
+msgid "Does not count until every copy on the drive is checked"
+msgstr ""
+
+msgid "Drive reports it is failing: does not count"
+msgstr ""
+
+msgid "On the same disk as your files: does not count"
+msgstr ""
+
+msgid "Good copy"
+msgstr ""
+
+msgid "Good copy, not checked yet"
+msgstr ""
+
 msgid "Good, plugged in; not checked yet"
 msgstr ""
 
@@ -4346,6 +4710,20 @@ msgid "Good, plugged in"
 msgstr ""
 
 msgid "Good, drive not plugged in"
+msgstr ""
+
+#, c-format
+msgid "v%d (current)"
+msgstr ""
+
+#, c-format
+msgid "v%d"
+msgstr ""
+
+msgid "no copy yet"
+msgstr ""
+
+msgid " (encrypted)"
 msgstr ""
 
 msgid "Backed up: a good copy is on a drive that is plugged in."
@@ -4462,6 +4840,14 @@ msgid ""
 "Its copies of your files in %ls do not count: it is on the same disk as them, so one disk failure would lose both. Its copies of other files count."
 msgstr ""
 
+msgid ""
+"Its copies do not count: files copied to it last are not on it, as when an older image of it was put back. Check every copy on it, and they count again."
+msgstr ""
+
+msgid ""
+"Its copies do not count: its drive ID turned up on another disk too, as when a drive is cloned. Check every copy on it, and they count again."
+msgstr ""
+
 #, c-format
 msgid ""
 "Its copies are gone: its disk was wiped and is your drive %ls now. Mark this one lost in Drives... to have it out of the way."
@@ -4507,6 +4893,10 @@ msgstr ""
 
 #, c-format
 msgid "%ls    Plugged in now at %ls\r\n"
+msgstr ""
+
+#, c-format
+msgid "%ls    Its disk is plugged in at %ls, without its BRODALF folder\r\n"
 msgstr ""
 
 #, c-format
@@ -4558,6 +4948,10 @@ msgstr ""
 
 #, c-format
 msgid "plugged in at %ls"
+msgstr ""
+
+#, c-format
+msgid "its disk is plugged in at %ls, without its BRODALF folder"
 msgstr ""
 
 #, c-format
@@ -4799,9 +5193,6 @@ msgstr ""
 msgid "Copies of this version"
 msgstr ""
 
-msgid "Good copy"
-msgstr ""
-
 msgid "None"
 msgstr ""
 
@@ -4972,12 +5363,22 @@ msgstr ""
 
 #, c-format
 msgid ""
+"%ls    The latest change to the database could not be copied to it %ls. Its next backup puts a new copy there\r\n"
+msgstr ""
+
+#, c-format
+msgid ""
 "%ls    It was full at its last backup (%ls), so the database could not be copied to it. Free some space on it, then back up to it\r\n"
 msgstr ""
 
 #, c-format
 msgid ""
 "%ls    The database could not be copied to it %ls: back up to it again to put one there\r\n"
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls    What is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then\r\n"
 msgstr ""
 
 #, c-format
@@ -5095,6 +5496,10 @@ msgstr ""
 
 #, c-format
 msgid "Not found now. Last found %ls."
+msgstr ""
+
+#, c-format
+msgid "Its disk is plugged in at %ls, without its BRODALF folder"
 msgstr ""
 
 #, c-format
@@ -5362,11 +5767,23 @@ msgstr ""
 
 #, c-format
 msgid ""
+"%ls: the latest change to the database is not on it. Its next backup puts a new copy there"
+msgstr ""
+
+#, c-format
+msgid ""
 "%ls: the drive was full. The database on this PC is fine. Free some space on it, then back up to it"
 msgstr ""
 
 #, c-format
 msgid "%ls: back up to it again to put one there"
+msgstr ""
+
+msgid "Passphrase"
+msgstr ""
+
+msgid ""
+"What is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then"
 msgstr ""
 
 msgid "List of newest copies"
@@ -5557,6 +5974,14 @@ msgstr ""
 msgid "Open its properties"
 msgstr ""
 
+#, c-format
+msgid ""
+"Not among them: the %lld files of %ls, whose folder holds other files now. Restore that backup root on its own."
+msgid_plural ""
+"Not among them: the %lld files of %ls, whose folders hold other files now. Restore those backup roots on their own."
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "Many files changed since the last backup"
 msgstr ""
 
@@ -5594,8 +6019,7 @@ msgstr[1] ""
 msgid "Nothing fits on %ls"
 msgstr ""
 
-#, c-format
-msgid "%ls Use a bigger drive."
+msgid "Keep less free..."
 msgstr ""
 
 #, c-format
@@ -5749,6 +6173,21 @@ msgstr[0] ""
 msgstr[1] ""
 
 #, c-format
+msgid "%ls may have been hit by ransomware"
+msgstr ""
+
+#, c-format
+msgid ""
+"%lld of its files are gone from its folder, and %lld files BRODALF does not know are there instead: ransomware that encrypts files and renames them looks like that. Nothing was marked deleted or backed up, and its copies are as they were. If you did not do this, restore it into another folder."
+msgstr ""
+
+msgid "Restore it..."
+msgstr ""
+
+msgid "Other choices..."
+msgstr ""
+
+#, c-format
 msgid "%ls does not hold its files"
 msgstr ""
 
@@ -5759,12 +6198,6 @@ msgid_plural ""
 "Its folder is there, but %lld files BRODALF knows in it are not, so it may be another folder with the same name. Nothing is marked deleted. Restore them from your backup drives, or say where they are now."
 msgstr[0] ""
 msgstr[1] ""
-
-msgid "Restore it..."
-msgstr ""
-
-msgid "Other choices..."
-msgstr ""
 
 #, c-format
 msgid "%ls cannot be found"
@@ -5849,6 +6282,9 @@ msgid "(not set)"
 msgstr ""
 
 msgid " (location: "
+msgstr ""
+
+msgid "Set it up again..."
 msgstr ""
 
 msgid "Set up another drive..."
@@ -5936,6 +6372,16 @@ msgid ""
 " These counts are from before the job that runs now. The lists below, and changing the goal, wait until it is done."
 msgstr ""
 
+#, c-format
+msgid ""
+"%ls looks wiped: its disk is plugged in, but without its BRODALF folder. Set it up again and it takes them."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls looks wiped. Plug it in and set it up again and it takes them, or set up another drive."
+msgstr ""
+
 msgid "No drive can take them as things are. The notes below say why."
 msgstr ""
 
@@ -6010,6 +6456,14 @@ msgstr ""
 msgid "it may be on the same disk as %ls: plug it in once to tell"
 msgstr ""
 
+msgid ""
+"it is an older copy of the drive, or lost what was copied last: its copies do not count until every copy on it is checked"
+msgstr ""
+
+msgid ""
+"its ID turned up on another disk too: its copies do not count until every copy on it is checked"
+msgstr ""
+
 msgid "on a RAM disk: nothing on it outlasts a restart"
 msgstr ""
 
@@ -6027,6 +6481,10 @@ msgid "no permission to write at its last backup"
 msgstr ""
 
 msgid "full at its last backup: the database could not be copied to it"
+msgstr ""
+
+msgid ""
+"opens only with the earlier passphrase until its next backup: keep both"
 msgstr ""
 
 msgid "Problems"
@@ -6653,6 +7111,14 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
+"What is encrypted on %ls opens only with the earlier passphrase until its next backup. Keep both passphrases until then: if this PC were lost, the new one would not open that drive."
+msgid_plural ""
+"What is encrypted on %ls opens only with the earlier passphrase until their next backup. Keep both passphrases until then: if this PC were lost, the new one would not open those drives."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
 "Not plugged in now: %ls. It gets a copy of the database with the new passphrase at its next backup; until then, its copy opens with the earlier passphrase."
 msgid_plural ""
 "Not plugged in now: %ls. Each gets a copy of the database with the new passphrase at its next backup; until then, its copy opens with the earlier passphrase."
@@ -7022,6 +7488,22 @@ msgstr ""
 
 #, c-format
 msgid ""
+"The last scan was %ls. A backup copies what that scan found: files you added or changed since then are not in it."
+msgstr ""
+
+msgid "Scan first, then back up"
+msgstr ""
+
+msgid ""
+"Back up without a new scan\n"
+"What is new or changed since then waits for the next scan."
+msgstr ""
+
+msgid "Scan your backup roots first?"
+msgstr ""
+
+#, c-format
+msgid ""
 "%lld file to back up is in a folder you chose to encrypt. Enter the passphrase to back it up too. Without it, everything else is backed up and it waits for the passphrase."
 msgid_plural ""
 "%lld files to back up are in folders you chose to encrypt. Enter the passphrase to back them up too. Without it, everything else is backed up and they wait for the passphrase."
@@ -7083,15 +7565,9 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-msgid "Scan your backup roots first?"
-msgstr ""
-
 #, c-format
 msgid ""
 "Your backup roots have not been scanned yet, so BRODALF does not know of any files to put on %ls."
-msgstr ""
-
-msgid "Scan first, then back up"
 msgstr ""
 
 msgid ""
@@ -7103,6 +7579,12 @@ msgstr ""
 msgid ""
 "%ls is too small: nothing fits on it past the space BRODALF keeps free on each drive."
 msgstr ""
+
+#, c-format
+msgid "%ls has no room for %lld file (%ls)."
+msgid_plural "%ls has no room for %lld files (%ls)."
+msgstr[0] ""
+msgstr[1] ""
 
 #, c-format
 msgid ""
@@ -7253,6 +7735,14 @@ msgstr ""
 msgid "Is this %ls, wiped?"
 msgstr ""
 
+#, c-format
+msgid ""
+"The disk plugged in at %ls is the disk of your backup drive %ls. But BRODALF's folder on it is gone, so it was most likely reformatted or erased, and the %lld copy BRODALF recorded on it is gone with it."
+msgid_plural ""
+"The disk plugged in at %ls is the disk of your backup drive %ls. But BRODALF's folder on it is gone, so it was most likely reformatted or erased, and the %lld copies BRODALF recorded on it are gone with them."
+msgstr[0] ""
+msgstr[1] ""
+
 msgid ""
 "Yes, it was wiped: back up to it again\n"
 "Its old copies stop counting. BRODALF puts its folder back and backs up to it; it keeps its name and where it is kept. Nothing else on the disk is touched."
@@ -7306,6 +7796,33 @@ msgstr ""
 #, c-format
 msgid ""
 "This drive is too small for BRODALF: it has %ls free, and BRODALF keeps %ls free on each drive for its database copies, so none of your files would fit on it. Use a bigger drive, or keep less space free (Settings, under Backups)."
+msgstr ""
+
+#, c-format
+msgid ""
+"BRODALF's folder on %ls was renamed\n"
+"\n"
+"The folder of this database on it is called BRODALF\\%ls now, so BRODALF cannot find its copies there and does not use the drive. Rename that folder back to %ls, then unplug the drive and plug it in again."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls (%ls) holds %ls, of which %ls is used. BRODALF does not know it as one of your backup drives."
+msgstr ""
+
+#, c-format
+msgid ""
+"The drive at %ls holds %ls, of which %ls is used. BRODALF does not know it as one of your backup drives."
+msgstr ""
+
+#, c-format
+msgid ""
+"\"%ls\" (%ls) was plugged in. BRODALF does not know it as one of your backup drives."
+msgstr ""
+
+#, c-format
+msgid ""
+"The drive at %ls was plugged in. BRODALF does not know it as one of your backup drives."
 msgstr ""
 
 msgid ""
@@ -7423,12 +7940,30 @@ msgstr ""
 msgid "Is %ls a copy of another disk?"
 msgstr ""
 
+#, c-format
+msgid ""
+"It is plugged in twice, at %ls and at %ls. One of the two disks is most likely a copy of the other, made by cloning it, and what BRODALF copies to one is not on the other. So its copies do not count for now.\n"
+"\n"
+"To keep one of the two, unplug the other and check it. To keep both, make the copy a drive of its own."
+msgstr ""
+
+#, c-format
+msgid ""
+"It was plugged in twice, at %ls and at %ls, so one of the two disks is most likely a copy of the other, made by cloning it, and what BRODALF copies to one is not on the other. Its copies do not count until a check reads every copy on the disk you keep as this drive."
+msgstr ""
+
 msgid ""
 "Files copied to it last are not on it, and its newest copy of the database is from before them. That happens when the drive was cloned and this is the other disk, or when an older image of it was put back. So its copies do not count until a check reads every copy on it."
 msgstr ""
 
 msgid ""
 "It is on a different disk than last time. That happens when a drive is cloned to a new disk, and also when a disk is put in another case or adapter. A clone does not hold what BRODALF copied to the other disk since, so its copies do not count until a check reads every copy on it."
+msgstr ""
+
+#, c-format
+msgid ""
+"Make the disk at %ls a drive of its own\n"
+"For when you keep both disks. It is called %ls until you rename it, and every copy on it is read now, so that they count too."
 msgstr ""
 
 msgid ""
@@ -7440,6 +7975,12 @@ msgid ""
 "Not now\n"
 "Its copies do not count until it is checked. Check every copy under Local backups checks it."
 msgstr ""
+
+#, c-format
+msgid "Its copies were last checked %ls, but %lld never was."
+msgid_plural "Its copies were last checked %ls, but %lld never were."
+msgstr[0] ""
+msgstr[1] ""
 
 #, c-format
 msgid "Its copies were last checked %ls."
@@ -7498,6 +8039,14 @@ msgid "This is not saved yet: the database could not be saved."
 msgstr ""
 
 msgid "The drive could not be marked."
+msgstr ""
+
+#, c-format
+msgid "The drive ID file on %ls is missing"
+msgstr ""
+
+msgid ""
+"BRODALF cannot tell which of your drives it is, so it does not use it, and that drive shows as not plugged in. Set it up again and say which drive it is: its copies are still on it."
 msgstr ""
 
 #, c-format
@@ -7707,10 +8256,7 @@ msgstr ""
 msgid "Copies go from 1 to 16."
 msgstr ""
 
-msgid "There cannot be more places than copies."
-msgstr ""
-
-msgid "Keep 1 to 16 copies of every file, in no more places than copies."
+msgid "Keep 1 to 16 copies of every file."
 msgstr ""
 
 msgid "Could not change the goal."
@@ -7975,6 +8521,10 @@ msgid "The recovery sheet is still at %ls. Delete it once it is printed."
 msgstr ""
 
 #, c-format
+msgid "\"%ls\" may have been hit by ransomware"
+msgstr ""
+
+#, c-format
 msgid "\"%ls\" does not hold its files"
 msgstr ""
 
@@ -7992,6 +8542,11 @@ msgstr ""
 
 #, c-format
 msgid "\"%ls\" cannot be found"
+msgstr ""
+
+#, c-format
+msgid ""
+"%lld of the %lld files BRODALF knows in %ls are gone, and %lld files it does not know are there instead. Ransomware that encrypts files and renames them looks like that. If you did not do this, do not trust the files there: restore this backup root into another folder. Its copies on your drives are as they were, and nothing is marked deleted."
 msgstr ""
 
 #, c-format
@@ -8049,6 +8604,11 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid ""
+"Restore it from my backup drives...\n"
+"BRODALF says which drives to plug in, then puts the files in a folder you choose."
+msgstr ""
+
+msgid ""
 "Stop waiting\n"
 "BRODALF asks about this backup root again whenever a scan cannot find it."
 msgstr ""
@@ -8081,11 +8641,6 @@ msgid "Choose where it is now..."
 msgstr ""
 
 msgid "It is somewhere else: choose where..."
-msgstr ""
-
-msgid ""
-"Restore it from my backup drives...\n"
-"BRODALF says which drives to plug in, then puts the files in a folder you choose."
 msgstr ""
 
 msgid ""
@@ -8283,6 +8838,14 @@ msgstr ""
 msgid "it is on the same disk as your files, so its copies do not count"
 msgstr ""
 
+msgid ""
+"it is an older copy of the drive, or lost what was copied last, so its copies do not count: check every copy on it first"
+msgstr ""
+
+msgid ""
+"its ID turned up on another disk too, so its copies do not count: check every copy on it first"
+msgstr ""
+
 #, c-format
 msgid ""
 "it is on the same disk as %ls, so a backup to it adds no copy that counts"
@@ -8290,6 +8853,12 @@ msgstr ""
 
 msgid "its drive test holds it"
 msgstr ""
+
+#, c-format
+msgid "%lld copy, %lld never checked"
+msgid_plural "%lld copies, %lld never checked"
+msgstr[0] ""
+msgstr[1] ""
 
 #, c-format
 msgid "%lld copy, last checked %ls"
@@ -8443,6 +9012,10 @@ msgstr ""
 
 #, c-format
 msgid "Note: %ls."
+msgstr ""
+
+#, c-format
+msgid "It is this disk, by its own numbers. Last plugged in %ls."
 msgstr ""
 
 #, c-format
@@ -9734,6 +10307,13 @@ msgstr ""
 msgid "The drive could not be changed."
 msgstr ""
 
+#, c-format
+msgid ""
+"File Explorer cannot open a path this long, so it shows the deepest folder above it that it can open. From there it is in:\n"
+"\n"
+"%ls"
+msgstr ""
+
 msgid ""
 "This drive is marked lost or broken, so its copies are left as they are. If it turned up again and works, mark it found first."
 msgstr ""
@@ -10144,6 +10724,21 @@ msgstr[1] ""
 msgid "On a plugged-in drive"
 msgstr ""
 
+msgid "Changed since backup"
+msgstr ""
+
+msgid "Drive not plugged in"
+msgstr ""
+
+msgid "Not backed up"
+msgstr ""
+
+msgid "Copy damaged"
+msgstr ""
+
+msgid "Deleted"
+msgstr ""
+
 msgid "Some on a plugged-in drive"
 msgstr ""
 
@@ -10181,6 +10776,9 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "Searching..."
+msgstr ""
+
+msgid "BRODALF is busy. What belongs here shows when the running job ends."
 msgstr ""
 
 msgid "under a second"
@@ -10925,13 +11523,20 @@ msgstr[1] ""
 msgid "not measured yet"
 msgstr ""
 
-msgid "Passphrase"
-msgstr ""
-
 msgid "Not set"
 msgstr ""
 
 msgid "Each kind of encryption needs one: Set a passphrase... above."
+msgstr ""
+
+#, c-format
+msgid ""
+"Keep the earlier passphrase too, until the next backup to %ls: what is encrypted there opens only with that one. BRODALF can encrypt, and read encrypted copies, until you press \"Don't keep the passphrase in memory\" or close it."
+msgstr ""
+
+#, c-format
+msgid ""
+"Keep the earlier passphrase too, until the next backup to %ls: what is encrypted there opens only with that one. Not entered now: BRODALF asks for the passphrase when a job needs it."
 msgstr ""
 
 msgid "Set, entered for now"
@@ -10982,6 +11587,10 @@ msgid ""
 msgstr ""
 
 msgid " (extra place)"
+msgstr ""
+
+msgid ""
+"What is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then."
 msgstr ""
 
 msgid ""
@@ -11607,6 +12216,9 @@ msgstr ""
 msgid "Up to date for what could be read"
 msgstr ""
 
+msgid "Up to date as of the last scan"
+msgstr ""
+
 #, c-format
 msgid ""
 "%lld file could not be read at the last scan (in use, or no permission), so it is not backed up as it is now."
@@ -11646,6 +12258,17 @@ msgstr ""
 
 #, c-format
 msgid "Last backup: %ls. Last check: %ls."
+msgstr ""
+
+#, c-format
+msgid "%lld copy was never checked."
+msgid_plural "%lld copies were never checked."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"The last scan was %ls: what is new or changed since then is not on it."
 msgstr ""
 
 #, c-format
@@ -11706,6 +12329,9 @@ msgstr[1] ""
 
 #, c-format
 msgid "Not read back yet on: %ls."
+msgstr ""
+
+msgid "Restore it or say where it is..."
 msgstr ""
 
 #, c-format
@@ -11787,6 +12413,11 @@ msgstr ""
 
 msgid ""
 "Reading the figures from the database failed; the app log (Help > Show the app log) says why. Scan now works them out again."
+msgstr ""
+
+#, c-format
+msgid ""
+"%lld of its files are gone, with %lld files BRODALF does not know in their place. Its copies on your drives are as they were. If you did not do this, restore it into another folder."
 msgstr ""
 
 msgid ""
@@ -11872,6 +12503,25 @@ msgid ""
 msgstr ""
 
 #, c-format
+msgid ""
+"Every file known at the last scan has %d copies, in %d different places"
+msgstr ""
+
+#, c-format
+msgid "Every file known at the last scan has %d copy"
+msgid_plural "Every file known at the last scan has %d copies"
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"The last scan was %ls and found %ls file. What is new or changed since then is not known until the next scan. Last backup %ls."
+msgid_plural ""
+"The last scan was %ls and found %ls files. What is new or changed since then is not known until the next scan. Last backup %ls."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
 msgid "Every file has %d copies, in %d different places"
 msgstr ""
 
@@ -11951,6 +12601,11 @@ msgid ""
 msgstr ""
 
 #, c-format
+msgid ""
+"They are in %ls (%ls), which the last scan held back: most of its files were not in its folder. Restore them, or say where they are now."
+msgstr ""
+
+#, c-format
 msgid "They are in %ls (%ls), which is there again: scan it first."
 msgstr ""
 
@@ -11977,9 +12632,6 @@ msgid ""
 "%ls looks wiped: its disk is there, but without its BRODALF folder, so its copies do not count. Set it up again to back up to it."
 msgstr ""
 
-msgid "Set it up again..."
-msgstr ""
-
 #, c-format
 msgid ""
 "The test data on %ls waits to be read back. Read it back to finish the drive test; then the drive can be backed up to."
@@ -12001,6 +12653,11 @@ msgstr ""
 #, c-format
 msgid ""
 "%ls would help, but the test data on it waits to be read back. Plug it in and read it back; then the drive can be backed up to."
+msgstr ""
+
+#, c-format
+msgid ""
+"Nothing fits on %ls: BRODALF keeps more space free on each drive than your small database needs. With %ls kept free instead, files fit on it."
 msgstr ""
 
 #, c-format
@@ -12197,10 +12854,19 @@ msgstr ""
 msgid "Full copy %d of %d"
 msgstr ""
 
+msgid "Unplugged: not finished"
+msgstr ""
+
+msgid "Looks wiped: not finished"
+msgstr ""
+
 msgid "Done in this backup"
 msgstr ""
 
 msgid "Waiting its turn"
+msgstr ""
+
+msgid "Unplugged"
 msgstr ""
 
 msgid "Checking..."
@@ -12244,12 +12910,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "See them all"
-msgstr ""
-
-msgid "Change..."
-msgstr ""
-
-msgid "Add another drive..."
 msgstr ""
 
 msgid "Show fewer warnings"
@@ -12544,6 +13204,10 @@ msgstr ""
 msgid " Left out: %ls."
 msgstr ""
 
+#, c-format
+msgid "Back up to %ls again"
+msgstr ""
+
 msgid "Back up again"
 msgstr ""
 
@@ -12552,6 +13216,10 @@ msgid ""
 msgstr ""
 
 msgid "Setting up the drive failed"
+msgstr ""
+
+#, c-format
+msgid "Scan finished: %ls may have been hit by ransomware"
 msgstr ""
 
 #, c-format
@@ -12598,6 +13266,10 @@ msgid "Backup finished, but some plugged-in drives were left out"
 msgstr ""
 
 msgid "Backup finished, but these copies do not count"
+msgstr ""
+
+#, c-format
+msgid "Restored, but not the files of %ls"
 msgstr ""
 
 msgid "Show the damaged files"
@@ -12647,10 +13319,20 @@ msgid ""
 "That drive cannot be backed up to now: it was marked lost or broken, is not plugged in, or has nothing left to repair. Local backups shows where it stands."
 msgstr ""
 
+#, c-format
+msgid "Plug %ls in first, then press the button again."
+msgstr ""
+
 msgid "Hide the log"
 msgstr ""
 
 msgid "Show the log"
+msgstr ""
+
+msgid "Change..."
+msgstr ""
+
+msgid "Add another drive..."
 msgstr ""
 
 msgid "&Open a database..."
@@ -12683,6 +13365,9 @@ msgstr ""
 msgid "Could not be read"
 msgstr ""
 
+msgid "May be damaged"
+msgstr ""
+
 msgid "Left out"
 msgstr ""
 
@@ -12695,10 +13380,6 @@ msgid "%d may be damaged"
 msgid_plural "%d may be damaged"
 msgstr[0] ""
 msgstr[1] ""
-
-#, c-format
-msgid "older version on %ls"
-msgstr ""
 
 msgid "Blue"
 msgstr ""
@@ -12869,6 +13550,11 @@ msgid ""
 "Windows shut down or signed out while BRODALF was busy (%ls). BRODALF stopped it and kept what was done until then; start it again to finish it."
 msgstr ""
 
+#, c-format
+msgid ""
+"The database could not be read to its end, so the lists here may leave something out. Close BRODALF and open it again; if this comes back, recover the database from a backup drive. (%ls)"
+msgstr ""
+
 msgid "&Copy"
 msgstr ""
 
@@ -12971,6 +13657,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Try again\n"
+"Once the disk is plugged in, or the share connected"
+msgstr ""
+
+msgid ""
 "Find it...\n"
 "Look for it in another folder or on another drive"
 msgstr ""
@@ -13005,7 +13696,15 @@ msgstr ""
 
 #, c-format
 msgid ""
+"%ls is on %ls, which is not there now. Plug in that disk, or connect the share. Recover the database from a backup drive only if the disk is lost: that goes on from an older copy."
+msgstr ""
+
+#, c-format
+msgid ""
 "%ls was moved, renamed or deleted, or the drive it is on is not connected."
+msgstr ""
+
+msgid "The disk your last database is on is not there"
 msgstr ""
 
 msgid "Your last database cannot be found"
@@ -13109,6 +13808,14 @@ msgid "Hide the details"
 msgstr ""
 
 msgid "Show the details"
+msgstr ""
+
+msgid ""
+"Recover it from a backup drive...\n"
+"Only if that disk is lost: BRODALF goes on from an older copy"
+msgstr ""
+
+msgid "The disk this database is on is not there"
 msgstr ""
 
 msgid ""
@@ -13467,11 +14174,8 @@ msgstr ""
 msgid "Copies of every file to keep:"
 msgstr ""
 
-msgid "Different places they must be in:"
-msgstr ""
-
 msgid ""
-"Each separate drive is a place of its own, and folders on one disk count once."
+"Each copy must be on a separate drive: folders on one disk count once."
 msgstr ""
 
 msgid "Checks"
@@ -13607,684 +14311,4 @@ msgid "Also hide the names of the files and folders there"
 msgstr ""
 
 msgid "Add it"
-msgstr ""
-
-msgid ""
-" But the drive was not unplugged after the test data was written, so part of it may have come from the drive's own memory. For a result to rely on, test it again and unplug it before the read."
-msgstr ""
-
-msgid ""
-" That counts only if the drive was unplugged after the test data was written, which Windows does not tell here."
-msgstr ""
-
-#, c-format
-msgid ""
-"1 copy on %ls is gone: it no longer counts. The next backup to it copies that file again if you still have it."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls copies on %ls are gone: they no longer count. The next backup to it copies the files you still have again."
-msgstr ""
-
-#, c-format
-msgid ""
-"1 copy on %ls has another size than it was written with: it no longer counts. The next backup to it copies that file again if you still have it."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls copies on %ls have another size than they were written with: they no longer count. The next backup to it copies the files you still have again."
-msgstr ""
-
-#, c-format
-msgid "%ls holds no drive of this database."
-msgstr ""
-
-#, c-format
-msgid "%ls is an extra place, not a drive."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls is the drive %ls, and no other disk holds its drive ID. Nothing was changed."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls hides file names with a key of its own, so its copies cannot be another drive's. To use the disk at %ls as a new drive, first move its BRODALF folder off it. Nothing was changed."
-msgstr ""
-
-msgid ""
-"A virtual disk file on a network share: the disk behind it cannot be read."
-msgstr ""
-
-msgid "A disk image file: the disk named is the one that holds it."
-msgstr ""
-
-msgid ""
-" Its copies do not count yet: another disk with its drive ID is plugged in too. Unplug the one you do not keep, then check it again."
-msgstr ""
-
-msgid ""
-"Its copies do not count: files copied to it last are not on it, as when an older image of it was put back. Check every copy on it, and they count again."
-msgstr ""
-
-msgid ""
-"Its copies do not count: its drive ID turned up on another disk too, as when a drive is cloned. Check every copy on it, and they count again."
-msgstr ""
-
-msgid ""
-"it is an older copy of the drive, or lost what was copied last: its copies do not count until every copy on it is checked"
-msgstr ""
-
-msgid ""
-"its ID turned up on another disk too: its copies do not count until every copy on it is checked"
-msgstr ""
-
-#, c-format
-msgid ""
-"It is plugged in twice, at %ls and at %ls. One of the two disks is most likely a copy of the other, made by cloning it, and what BRODALF copies to one is not on the other. So its copies do not count for now.\n"
-"\n"
-"To keep one of the two, unplug the other and check it. To keep both, make the copy a drive of its own."
-msgstr ""
-
-#, c-format
-msgid ""
-"It was plugged in twice, at %ls and at %ls, so one of the two disks is most likely a copy of the other, made by cloning it, and what BRODALF copies to one is not on the other. Its copies do not count until a check reads every copy on the disk you keep as this drive."
-msgstr ""
-
-#, c-format
-msgid ""
-"Make the disk at %ls a drive of its own\n"
-"For when you keep both disks. It is called %ls until you rename it, and every copy on it is read now, so that they count too."
-msgstr ""
-
-msgid ""
-"it is an older copy of the drive, or lost what was copied last, so its copies do not count: check every copy on it first"
-msgstr ""
-
-msgid ""
-"its ID turned up on another disk too, so its copies do not count: check every copy on it first"
-msgstr ""
-
-#, c-format
-msgid ""
-"Something else is at %ls on the drive, and no free name was found beside it, so it was left alone. The file was not copied."
-msgstr ""
-
-msgid ""
-"The backup stops, because the database cannot be read or written. Once that is put right, back up again: what is on the drive already is found there and not copied again."
-msgstr ""
-
-msgid ""
-"The restore stops, because the database cannot be read, so files may be missing from what it restored. Run it again once that is put right."
-msgstr ""
-
-#, c-format
-msgid "%ls has no room for some of the files. They wait for another drive."
-msgstr ""
-
-msgid ""
-"The drive has no room for some of the files. They wait for another drive."
-msgstr ""
-
-#, c-format
-msgid ""
-"Test files that a drive test cut short had left on the drive were removed: %ls (%ls)."
-msgstr ""
-
-#, c-format
-msgid "%ls was never backed up, so it was not restored."
-msgstr ""
-
-#, c-format
-msgid "%ls was not restored: every copy of it was found damaged or missing."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls more were not restored for the same reason. Only the first %ls are named here."
-msgstr ""
-
-#, c-format
-msgid ""
-"No copy of its own of %ls could be read back right. It is restored from the copy of %ls, which has the same contents."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls is on a drive or network folder that is not there. Nothing was restored."
-msgstr ""
-
-#, c-format
-msgid ""
-"The folder to restore to, %ls, could not be made: %ls. Nothing was restored."
-msgstr ""
-
-#, c-format
-msgid ""
-"The disk being restored to (%ls) stopped answering or was unplugged, so the restore stopped. What was restored is kept. Plug it in again and press Continue the restore: it carries on with the rest."
-msgstr ""
-
-#, c-format
-msgid ""
-"Half-written files that a restore cut short had left there were removed: %ls."
-msgstr ""
-
-#, c-format
-msgid ""
-"The drive stopped answering or was unplugged while the test data was written, so the test is not done. Plug it in again, and read back the %ls written before, or start the test again."
-msgstr ""
-
-msgid ""
-"The drive stopped answering or was unplugged while the test data was written, so nothing was tested. Plug it in again (the test file begun on it is removed then), and start the test again."
-msgstr ""
-
-msgid "Windows does not allow that name"
-msgstr ""
-
-msgid "a file is where a folder must go"
-msgstr ""
-
-#, c-format
-msgid ""
-" %ls has no room for %lld file (%ls). Every file already has the copies you want, so that is no problem."
-msgid_plural ""
-" %ls has no room for %lld files (%ls). Every file already has the copies you want, so that is no problem."
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid " %ls has no room for %lld file (%ls), which waits for another drive."
-msgid_plural " %ls has no room for %lld files (%ls), which wait for another drive."
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid ""
-" %lld copy of an older version is still damaged or missing, as you accepted before."
-msgid_plural ""
-" %lld copies of older versions are still damaged or missing, as you accepted before."
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid "%ls has no room for %lld file (%ls)."
-msgid_plural "%ls has no room for %lld files (%ls)."
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid ""
-"The database could not be read to its end, so the lists here may leave something out. Close BRODALF and open it again; if this comes back, recover the database from a backup drive. (%ls)"
-msgstr ""
-
-msgid ""
-"what is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then"
-msgstr ""
-
-#, c-format
-msgid ""
-"The database at %ls cannot be saved: another program has the file open. Close that program, or wait until it is done, then try again."
-msgstr ""
-
-#, c-format
-msgid ""
-"The database %ls is on %ls, which is not there now. Plug in the disk (or connect the share) it is on, then try again."
-msgstr ""
-
-#, c-format
-msgid ""
-"The database on this PC could not be saved, so no copy of it went to the drive: %ls"
-msgstr ""
-
-#, c-format
-msgid ""
-"The database on this PC could not be saved, so no copy of it went to %ls: %ls"
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls: the database on this PC could not be saved at the end of the backup, so no copy of it went there. Nothing is wrong with the drive. Another program may have held the database: back up again."
-msgstr ""
-
-msgid ""
-" The database on this PC could not be saved at the end of the backup, so no copy of it went to the drives. Nothing is wrong with the drives. Another program may have held the database: back up again."
-msgstr ""
-
-msgid ""
-" The database on this PC could not be saved at the end of the backup, so no copy of it went to the drive. Nothing is wrong with the drive. Another program may have held the database: back up again."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls    The latest change to the database could not be copied to it %ls. Its next backup puts a new copy there\r\n"
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls    What is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then\r\n"
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls: the latest change to the database is not on it. Its next backup puts a new copy there"
-msgstr ""
-
-msgid ""
-"What is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then"
-msgstr ""
-
-msgid ""
-"opens only with the earlier passphrase until its next backup: keep both"
-msgstr ""
-
-#, c-format
-msgid ""
-"What is encrypted on %ls opens only with the earlier passphrase until its next backup. Keep both passphrases until then: if this PC were lost, the new one would not open that drive."
-msgid_plural ""
-"What is encrypted on %ls opens only with the earlier passphrase until their next backup. Keep both passphrases until then: if this PC were lost, the new one would not open those drives."
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid ""
-"Keep the earlier passphrase too, until the next backup to %ls: what is encrypted there opens only with that one. BRODALF can encrypt, and read encrypted copies, until you press \"Don't keep the passphrase in memory\" or close it."
-msgstr ""
-
-#, c-format
-msgid ""
-"Keep the earlier passphrase too, until the next backup to %ls: what is encrypted there opens only with that one. Not entered now: BRODALF asks for the passphrase when a job needs it."
-msgstr ""
-
-msgid ""
-"What is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then."
-msgstr ""
-
-msgid ""
-"Try again\n"
-"Once the disk is plugged in, or the share connected"
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls is on %ls, which is not there now. Plug in that disk, or connect the share. Recover the database from a backup drive only if the disk is lost: that goes on from an older copy."
-msgstr ""
-
-msgid "The disk your last database is on is not there"
-msgstr ""
-
-msgid ""
-"Recover it from a backup drive...\n"
-"Only if that disk is lost: BRODALF goes on from an older copy"
-msgstr ""
-
-msgid "The disk this database is on is not there"
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls files the database does not know are in %ls instead: that can mean ransomware encrypted the files and renamed them. If you did not do this, restore this backup root from a drive into another folder. Its copies are as they were."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls stopped answering or was unplugged. Nothing on it was marked missing or damaged."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls looks wiped: its disk is there, but without its BRODALF folder, so its copies do not count. Set it up again, then back up to it."
-msgstr ""
-
-#, c-format
-msgid ""
-"The disk at %ls, where %ls was, is there without its BRODALF folder. If it was formatted or emptied, set it up again, then back up to it."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls is there, but its drive ID file (BRODALF.media) is gone or damaged, so nothing was done with it. Set it up again: its copies can stay."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls drives stopped answering or were unplugged during the backup: %ls. The copies finished on them before are kept, and nothing on them was marked missing. Plug them in again and back up again."
-msgstr ""
-
-#, c-format
-msgid "%ls was unplugged or stopped answering."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls was unplugged or stopped answering. What was changed until then stays, and the next check reads it."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls stopped answering or was unplugged while the test data was written."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls stopped answering or was unplugged while the test data was read back."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls stopped answering or was unplugged during the check, so nothing on it was marked missing or damaged. Plug it in again and run the check again."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls stopped answering or was unplugged during the read-back, so nothing on it was marked missing or damaged. Plug it in again and run the read-back again."
-msgstr ""
-
-#, c-format
-msgid "%ls was unplugged or stopped answering"
-msgid_plural "%ls were unplugged or stopped answering"
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid ""
-"%ls: not finished, as it was unplugged or stopped answering. %lld file copied before that (%ls)."
-msgid_plural ""
-"%ls: not finished, as it was unplugged or stopped answering. %lld files copied before that (%ls)."
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid ""
-"%ls: not finished, as its BRODALF folder or its drive ID file is gone. %lld file copied before that (%ls)."
-msgid_plural ""
-"%ls: not finished, as its BRODALF folder or its drive ID file is gone. %lld files copied before that (%ls)."
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid ""
-" Not restored: %lld file of %ls, whose folder holds other files now. Restore that backup root on its own."
-msgid_plural ""
-" Not restored: the %lld files of %ls, whose folder holds other files now. Restore that backup root on its own."
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid ""
-" It copied your files as the scan %ls found them: what changed since is not in it. Scan, then back up again."
-msgstr ""
-
-msgid "BRODALF could not go on with the drive."
-msgstr ""
-
-msgid "Drive failed the drive test: does not count"
-msgstr ""
-
-msgid "Does not count until every copy on the drive is checked"
-msgstr ""
-
-msgid "Drive reports it is failing: does not count"
-msgstr ""
-
-msgid "On the same disk as your files: does not count"
-msgstr ""
-
-#, c-format
-msgid "%ls    Its disk is plugged in at %ls, without its BRODALF folder\r\n"
-msgstr ""
-
-#, c-format
-msgid "its disk is plugged in at %ls, without its BRODALF folder"
-msgstr ""
-
-msgid "Good copy, not checked yet"
-msgstr ""
-
-#, c-format
-msgid "Its disk is plugged in at %ls, without its BRODALF folder"
-msgstr ""
-
-#, c-format
-msgid ""
-"Not among them: the %lld files of %ls, whose folder holds other files now. Restore that backup root on its own."
-msgid_plural ""
-"Not among them: the %lld files of %ls, whose folders hold other files now. Restore those backup roots on their own."
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid "%ls may have been hit by ransomware"
-msgstr ""
-
-#, c-format
-msgid ""
-"%lld of its files are gone from its folder, and %lld files BRODALF does not know are there instead: ransomware that encrypts files and renames them looks like that. Nothing was marked deleted or backed up, and its copies are as they were. If you did not do this, restore it into another folder."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls looks wiped: its disk is plugged in, but without its BRODALF folder. Set it up again and it takes them."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls looks wiped. Plug it in and set it up again and it takes them, or set up another drive."
-msgstr ""
-
-#, c-format
-msgid ""
-"The last scan was %ls. A backup copies what that scan found: files you added or changed since then are not in it."
-msgstr ""
-
-msgid ""
-"Back up without a new scan\n"
-"What is new or changed since then waits for the next scan."
-msgstr ""
-
-#, c-format
-msgid ""
-"The disk plugged in at %ls is the disk of your backup drive %ls. But BRODALF's folder on it is gone, so it was most likely reformatted or erased, and the %lld copy BRODALF recorded on it is gone with it."
-msgid_plural ""
-"The disk plugged in at %ls is the disk of your backup drive %ls. But BRODALF's folder on it is gone, so it was most likely reformatted or erased, and the %lld copies BRODALF recorded on it are gone with them."
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid ""
-"BRODALF's folder on %ls was renamed\n"
-"\n"
-"The folder of this database on it is called BRODALF\\%ls now, so BRODALF cannot find its copies there and does not use the drive. Rename that folder back to %ls, then unplug the drive and plug it in again."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls (%ls) holds %ls, of which %ls is used. BRODALF does not know it as one of your backup drives."
-msgstr ""
-
-#, c-format
-msgid ""
-"The drive at %ls holds %ls, of which %ls is used. BRODALF does not know it as one of your backup drives."
-msgstr ""
-
-#, c-format
-msgid ""
-"\"%ls\" (%ls) was plugged in. BRODALF does not know it as one of your backup drives."
-msgstr ""
-
-#, c-format
-msgid ""
-"The drive at %ls was plugged in. BRODALF does not know it as one of your backup drives."
-msgstr ""
-
-#, c-format
-msgid "Its copies were last checked %ls, but %lld never was."
-msgid_plural "Its copies were last checked %ls, but %lld never were."
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid "The drive ID file on %ls is missing"
-msgstr ""
-
-msgid ""
-"BRODALF cannot tell which of your drives it is, so it does not use it, and that drive shows as not plugged in. Set it up again and say which drive it is: its copies are still on it."
-msgstr ""
-
-#, c-format
-msgid "\"%ls\" may have been hit by ransomware"
-msgstr ""
-
-#, c-format
-msgid ""
-"%lld of the %lld files BRODALF knows in %ls are gone, and %lld files it does not know are there instead. Ransomware that encrypts files and renames them looks like that. If you did not do this, do not trust the files there: restore this backup root into another folder. Its copies on your drives are as they were, and nothing is marked deleted."
-msgstr ""
-
-#, c-format
-msgid "%lld copy, %lld never checked"
-msgid_plural "%lld copies, %lld never checked"
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid "It is this disk, by its own numbers. Last plugged in %ls."
-msgstr ""
-
-msgid "Up to date as of the last scan"
-msgstr ""
-
-#, c-format
-msgid "%lld copy was never checked."
-msgid_plural "%lld copies were never checked."
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid ""
-"The last scan was %ls: what is new or changed since then is not on it."
-msgstr ""
-
-msgid "Restore it or say where it is..."
-msgstr ""
-
-#, c-format
-msgid "%ls looks wiped"
-msgid_plural "%ls look wiped"
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid "%ls has lost its drive ID file"
-msgid_plural "%ls have lost their drive ID files"
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid "%ls may have been wiped"
-msgid_plural "%ls may have been wiped"
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid "the backup went on to %ls"
-msgstr ""
-
-#, c-format
-msgid ""
-"What was done until then is kept. Plug %ls in again, then back up to it again: a backup copies only what the drive is still missing."
-msgid_plural ""
-"What was done until then is kept. Plug %ls in again, then back up to them again: a backup copies only what each drive is still missing."
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid ""
-"What was read back until then is kept, and nothing on it was marked missing or damaged. Plug %ls in again and run the check again."
-msgstr ""
-
-#, c-format
-msgid ""
-"What was restored until then is kept. Plug %ls in again and run the same restore again."
-msgstr ""
-
-#, c-format
-msgid ""
-"What was done until then is kept. Plug %ls in again and start it again."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls%ls is there, but without its BRODALF folder, so its copies do not count any more. Set it up again, then back up to it."
-msgid_plural ""
-"%ls%ls are there, but without their BRODALF folders, so their copies do not count any more. Set them up again, then back up to them."
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid ""
-"%lsA disk is where %ls was, but without the BRODALF folder. If it was formatted or emptied, set it up again, then back up to it."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls%ls is there, but its drive ID file (BRODALF.media) is gone or damaged. Set it up again: its copies can stay."
-msgid_plural ""
-"%ls%ls are there, but their drive ID files (BRODALF.media) are gone or damaged. Set them up again: their copies can stay."
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid ""
-"%lld of its files are gone, with %lld files BRODALF does not know in their place. Its copies on your drives are as they were. If you did not do this, restore it into another folder."
-msgstr ""
-
-#, c-format
-msgid ""
-"Every file known at the last scan has %d copies, in %d different places"
-msgstr ""
-
-#, c-format
-msgid "Every file known at the last scan has %d copy"
-msgid_plural "Every file known at the last scan has %d copies"
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid ""
-"The last scan was %ls and found %ls file. What is new or changed since then is not known until the next scan. Last backup %ls."
-msgid_plural ""
-"The last scan was %ls and found %ls files. What is new or changed since then is not known until the next scan. Last backup %ls."
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid ""
-"They are in %ls (%ls), which the last scan held back: most of its files were not in its folder. Restore them, or say where they are now."
-msgstr ""
-
-msgid "Unplugged: not finished"
-msgstr ""
-
-msgid "Looks wiped: not finished"
-msgstr ""
-
-msgid "Unplugged"
-msgstr ""
-
-#, c-format
-msgid "Back up to %ls again"
-msgstr ""
-
-#, c-format
-msgid "Scan finished: %ls may have been hit by ransomware"
-msgstr ""
-
-#, c-format
-msgid "Restored, but not the files of %ls"
-msgstr ""
-
-#, c-format
-msgid "Plug %ls in first, then press the button again."
 msgstr ""

@@ -54,7 +54,7 @@ def body(name):
 # and the window is not let lower than that needs.
 lp = body("layout_pages")
 for lst in ("ID_STAR_LIST", "ID_PLACE_LIST", "ID_ENC_LIST", "ID_REST_LIST"):
-    if not re.search(r"list_three_rows\(CTL\(" + lst + r"\)\)", lp + body("pages_min_height")):
+    if not re.search(r"list_three_rows\(CTL\(" + lst + r"\)\)", lp + body("page_min_height")):
         bad("U82: layout_pages does not keep three rows in %s" % lst)
 for lab in ("ID_STAR_TEXT", "ID_PLACE_LABEL", "ID_ENC_INTRO", "ID_ENC_LABEL", "ID_REST_TEXT", "ID_REST_LABEL"):
     if not re.search(r"page_fold_label\(TAB_[A-Z]+, " + lab + r",", main):
@@ -120,7 +120,7 @@ has(m.group(0) if m else "", "wp == DBT_DEVICEARRIVAL && (((DEV_BROADCAST_VOLUME
 # fit_dialog_text).
 has(body("fit_dialog_text"), "SetWindowLongW(c[i].h, GWL_STYLE, st | BS_MULTILINE);", "fit_dialog_text", "U92 (one-line tick boxes)")
 has(body("place_proc"), "fit_dialog_text(dlg);", "place_proc", "U92")
-has(body("deleted_proc"), 'ListView_GetStringWidth(dl, T(L"New"))', "deleted_proc", "U92 (the New column)")
+has(body("deleted_proc"), "lv_fit_all(GetDlgItem(dlg, IDC_DEL_LIST), 1);", "deleted_proc", "U92 (the New column)")
 
 
 def po_table(text):

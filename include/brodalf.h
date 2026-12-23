@@ -3097,6 +3097,26 @@ void bd_format_utc(int64_t ms, char *out, size_t cap);
  * none from 10 on, and none when it is .0. */
 void bd_size_text(int64_t n, char *out, size_t cap);
 
+/* How far a job is and how long it still takes. Every file costs some time
+ * whatever its size (it is opened, written, flushed and recorded), and
+ * every byte some more, so thousands of tiny files first and a few big
+ * ones last, or the other way round, take a time that neither the files
+ * nor the bytes alone tell. bd_eta_add takes where the job is (now_ms: any
+ * clock that only goes forward) and learns both costs from it;
+ * bd_eta_left_ms says what is left, or -1 while too little of the job has
+ * run to tell. bd_eta_percent counts each file as its bytes and
+ * BD_ETA_FILE_BYTES more, so that it moves with either. */
+#define BD_ETA_FILE_BYTES (1024 * 1024)
+typedef struct bd_eta {
+    int64_t start_ms, last_ms, files, bytes; /* the job's start, and where it was last */
+    double ff, fb, bb, ft, bt;               /* sums over what ran: files, MB and seconds */
+    int started;
+} bd_eta;
+void bd_eta_reset(bd_eta *e);
+void bd_eta_add(bd_eta *e, int64_t now_ms, int64_t files_done, int64_t bytes_done);
+int64_t bd_eta_left_ms(const bd_eta *e, int64_t files_left, int64_t bytes_left);
+int bd_eta_percent(int64_t files_done, int64_t files_total, int64_t bytes_done, int64_t bytes_total);
+
 /* ---- Options ------------------------------------------------------------ */
 
 /* Settings kept in the catalog. BRODALF starts nothing by itself; these

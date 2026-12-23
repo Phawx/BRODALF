@@ -407,9 +407,16 @@ PC. A backup does not copy them either.
 Long jobs report through `bd_catalog_set_progress`: phase (scan, backup,
 verify, check, restore), files done and expected, bytes done and expected,
 and the current path, about ten times a second; the hash loop adds bytes
-as it reads. The GUI shows a job bar with a percentage (bytes when the total
-is known, else files, else a marquee), the counts, a data rate over the
-last few seconds, and a second bar for the file being copied or read.
+as it reads. The GUI shows a job bar with a percentage (each file counted as
+its bytes and 1 MiB more, `bd_eta_percent`; files alone when the bytes are
+not known, else a marquee), the counts, a data rate over the last few
+seconds, the time left, and a second bar for the file being copied or read.
+The time left (`bd_eta`, also on the command line's progress line) is what a
+file and a megabyte have cost this job, fitted by least squares to its
+progress, times the files and the bytes left; until the job has shown both,
+usual costs stand in, and nothing is said in its first five seconds. Bytes
+alone gave hours for thousands of small files before a few big ones. The
+data rate is left out among many small files, where it says nothing.
 
 ## Stopping a job
 
@@ -1831,8 +1838,34 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
   is kept in `HKCU\Software\BRODALF\LastTab`. Pages are filled from the
   catalog only when no job runs (the catalog belongs to the worker then)
   and are marked stale when a job ends, a database opens or closes, or the
-  selection changes. Their buttons are greyed without a database and
+  selection changes. A page not filled yet for this database while a job
+  runs is covered by a line that says so (`page_waits`), so its empty lists
+  are not taken for "nothing is encrypted"; one filled before keeps what it
+  showed. Their buttons are greyed without a database and
   during a job, like the main buttons.
+- Laying out: `layout` places the window's parts, `layout_pages` each
+  page's. They move controls only with `put_at` and `put_shown`, between
+  `place_begin` and `place_end` (and not at all between `hold_begin` and
+  `hold_end`, around the start and the end of a job): the moves copy no pixels and paint
+  nothing, and `place_end` then paints what holds them at once, whole.
+  While that lasts (some 20 ms), a picture of the window as it was lies
+  over it (`curtain_down`), so that no screen shows half of each. A
+  plain `MoveWindow` copies a control's pixels to its new place while the
+  rest waits for the next idle moment, which left pieces of the old layout
+  on the screen for as long as the end of a job kept the window busy. A
+  page lower than `page_min_height` (its lists at three rows, its texts
+  folded) gets a scroll bar, and the keyboard brings the control it moves
+  to into sight.
+- Dialogs: every dialog procedure calls `theme_dialog` first, which
+  translates it, themes it and, as it is first shown, makes it fit
+  (`dialog_fit`): cut-off text gets its room, then, if the dialog is larger
+  than the monitor's work area, it is narrowed, its lists give up rows, and
+  what is still too tall scrolls, with the bottom row of buttons always in
+  sight. The same again when the monitor or its scaling changes.
+- The keyboard: Tab goes through the buttons along the top, the header, the
+  warnings, the tabs and the page, the job panel and the log (`tab_move`).
+  Links and closing crosses are owner-drawn buttons (`draw_link_button`),
+  not painted text, so that Tab and screen readers reach them.
   - Files: the tree, search, results and detail panel, with
     buttons for the database's lists and tools. Starred and encrypted
     entries show "★ starred" and "[encrypted]" after their names.

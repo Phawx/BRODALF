@@ -128,6 +128,16 @@ for d, _, names in os.walk(p("red", "BRODALF")):
         if n.endswith((".txt", ".jpg")) and n[0] in "dp":
             os.remove(os.path.join(d, n))
             put(os.path.join(d, n + ".locked"), os.urandom(300))
+out = said("check", "check", c, "Red")
+order("check of a drive that was hit", out, "ransomware", "unplug your backup drives now", "once this PC is clean")
+if "next backup" in out:
+    bad("a check that finds a drive hit speaks of the next backup to it\n" + out)
+c = db("drive2")
+for d, _, names in os.walk(p("red", "BRODALF")):
+    for n in names:
+        if n.endswith((".txt", ".jpg")) and n[0] in "dp":
+            os.remove(os.path.join(d, n))
+            put(os.path.join(d, n + ".locked"), os.urandom(300))
 out = said("backup", "backup", c, "Red")
 order("backup to a drive that was hit", out, "ransomware", "unplug", "clean")
 

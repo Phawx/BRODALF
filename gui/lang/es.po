@@ -3454,6 +3454,10 @@ msgid ", about %ls hours left"
 msgstr ", quedan unas %ls horas"
 
 msgid ""
+" It looks hit by ransomware: unplug your backup drives now, and plug one in only once this PC is clean."
+msgstr " Parece afectada por ransomware: desconecta ahora tus unidades de copia de seguridad y no conectes ninguna hasta que este PC esté limpio."
+
+msgid ""
 " The next backup to this extra place writes it again if it is of a starred file."
 msgid_plural ""
 " The next backup to this extra place writes those of starred files again."
@@ -8157,6 +8161,11 @@ msgid ""
 msgstr ""
 "Conecta una unidad que los contenga (la pestaña \"Restaurar\" dice cuáles) y luego continúa la restauración."
 
+msgid ""
+"Other files or contents are where its copies were, so they do not count, and nothing is written to it."
+msgstr ""
+"Hay otros archivos o contenidos donde estaban sus copias, así que no cuentan, y no se escribe nada en ella."
+
 msgid "Show what went wrong"
 msgstr "Mostrar qué salió mal"
 
@@ -9474,11 +9483,6 @@ msgid ""
 "The drive ID file on %ls is damaged, so BRODALF cannot tell which drive it is and does not use it. To use the disk again, choose Set up a drive... under Local backups and pick it."
 msgstr ""
 "El archivo de identificador de unidad en %ls está dañado, así que BRODALF no puede saber qué unidad es y no la usa. Para volver a usar el disco, elige \"Configurar una unidad...\" en \"Copias de seguridad locales\" y selecciónalo."
-
-msgid ""
-"Other files or contents are where its copies were, so they do not count, and nothing is written to it."
-msgstr ""
-"Hay otros archivos o contenidos donde estaban sus copias, así que no cuentan, y no se escribe nada en ella."
 
 #, c-format
 msgid ""

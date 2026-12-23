@@ -13858,6 +13858,8 @@ static int run(int argc, char **argv)
             return 0;
         }
         int unplugged = 0;
+        bd_ransom_info before, after;
+        if (bd_ransom_get(cat, &before) != BD_OK) memset(&before, 0, sizeof(before));
         if (strcmp(cmd, "backup") != 0) {
             if (npos < 1) { usage(); close_cat(cat); return 1; }
             bd_status cs = connect_target(cat, pos[0], &media_id);
@@ -13976,7 +13978,13 @@ static int run(int argc, char **argv)
                 /* Only the files as they are now are backed up: a copy of an
                  * older version is never written again (U30). */
                 int64_t found = cs.missing + cs.bad, old = ms.copies_bad_old < found ? ms.copies_bad_old : found, cur = found - old;
-                if (cur)
+                /* Found hit by this very command: no word of the next backup. */
+                int hit_now = bd_ransom_get(cat, &after) == BD_OK && after.unsaid && after.media_id == media_id &&
+                              (!before.unsaid || before.media_id != media_id);
+                if (hit_now)
+                    puts("If you did not do this, ransomware may still run on this PC: unplug your backup drives now, and\n"
+                         "plug one in only once this PC is clean. Then check this drive again and back up to it");
+                else if (cur)
                     printf("%s no longer count%s; the next backup to this drive writes %s again, if there is room on it\n",
                            old ? (cur == 1 ? "1 of them, of a file as it is now," : "those of files as they are now")
                                : cur == 1 ? "that copy" : "those copies",

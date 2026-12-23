@@ -92,6 +92,14 @@ for b in sorted(buttons):
 has("next_root", body("next_root"), "id == f->skip_id")
 has("the roots left out", head, "f->n_missing ? f->missing_id[0] : f->skip_id")
 
+# A headline's button is not in a bar under it as well, and a long headline
+# is not cut off before what to do.
+before("the bars", body("update_drives_label"), "header_refresh();", "warn_drop_repeats();")
+has("the headline's place", body("header_measure"), "text_w(mdc, g_font_title, head) > tw) th *= 2;")
+# A check that finds a drive hit ends with the alarm, not with a next backup.
+has("the end of a job", main, "} else if (job_alarm(j)) {")
+before("what follows a check", body("rewrite_note"), "rs.unsaid", "The next backup to this drive")
+
 # c1-5
 has("offer_root_here", body("offer_root_here"), "same_folder_text(sp->path, d)", "enqueue(new_job(JOB_SCAN));")
 # c1-6

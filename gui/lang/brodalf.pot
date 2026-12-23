@@ -3021,6 +3021,10 @@ msgid ", about %ls hours left"
 msgstr ""
 
 msgid ""
+" It looks hit by ransomware: unplug your backup drives now, and plug one in only once this PC is clean."
+msgstr ""
+
+msgid ""
 " The next backup to this extra place writes it again if it is of a starred file."
 msgid_plural ""
 " The next backup to this extra place writes those of starred files again."
@@ -7208,6 +7212,10 @@ msgid ""
 "Plug in a drive that holds them (the Restore tab lists which), then continue the restore."
 msgstr ""
 
+msgid ""
+"Other files or contents are where its copies were, so they do not count, and nothing is written to it."
+msgstr ""
+
 msgid "Show what went wrong"
 msgstr ""
 
@@ -8260,10 +8268,6 @@ msgstr ""
 #, c-format
 msgid ""
 "The drive ID file on %ls is damaged, so BRODALF cannot tell which drive it is and does not use it. To use the disk again, choose Set up a drive... under Local backups and pick it."
-msgstr ""
-
-msgid ""
-"Other files or contents are where its copies were, so they do not count, and nothing is written to it."
 msgstr ""
 
 #, c-format

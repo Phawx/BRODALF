@@ -3295,8 +3295,9 @@ bd_status bd_media_check(bd_catalog *cat, int64_t media_id, bd_check_stats *stat
                                   "this one again", other);
         else {
             bd_drive_doubt_over(cat, media_id);
-            bd_logf(log, log_ctx, hit ? "every copy on the drive was checked: those that read back right count again"
-                                      : "every copy on the drive was checked, so what it holds is known: its copies count again");
+            if (!hit || stats->ok)
+                bd_logf(log, log_ctx, hit ? "every copy on the drive was checked: those that read back right count again"
+                                          : "every copy on the drive was checked, so what it holds is known: its copies count again");
         }
         free(other);
     }

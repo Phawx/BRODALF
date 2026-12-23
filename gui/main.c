@@ -6419,6 +6419,12 @@ static const wchar_t *rewrite_note(int64_t media_id, int64_t found, wchar_t *out
 {
     out[0] = 0;
     if (found <= 0 || !g_cat) return out;
+    bd_ransom_info rs;
+    if (bd_ransom_get(g_cat, &rs) == BD_OK && rs.unsaid) {
+        /* No word of the next backup: this check found it hit. */
+        swprintf(out, cap, L"%ls", T(L" It looks hit by ransomware: unplug your backup drives now, and plug one in only once this PC is clean."));
+        return out;
+    }
     wchar_t label[300];
     int place = 0;
     job_dest_label(media_id, label, 300, &place);
@@ -13792,6 +13798,32 @@ static void roots_back_now(void)
     layout();
 }
 
+/* The headline's button is not offered again in a bar under it. */
+static void warn_drop_repeats(void)
+{
+    static const struct { int next, act; } same[] = {
+        {NEXT_ROOT, WA_RELOCATE}, {NEXT_RESTORE_ROOT, WA_RESTORE_ROOT}, {NEXT_CONTINUE, WA_CUT_CONTINUE}, {NEXT_CHECK, WA_CHECK},
+        {NEXT_WIPED, WA_SET_UP_DRIVE}, {NEXT_SCAN, WA_SCAN}, {NEXT_CLEAN, WA_CLEAN}, {NEXT_UNPLUG, WA_UNPLUG}, {NEXT_CHANGED, WA_CHANGED},
+    };
+    for (int i = 0; i < g_nwarn; i++) {
+        warn_item *w = &g_warns[i];
+        for (int k = 1; k >= 0; k--) {
+            int is = 0;
+            for (size_t m = 0; m < COUNT_OF(same); m++)
+                if (g_next_kind == same[m].next && w->act[k] == same[m].act && (!g_next_id || g_next_id == w->arg[k])) is = 1;
+            if (!is) continue;
+            if (k == 0) {
+                memcpy(w->btn[0], w->btn[1], sizeof(w->btn[0]));
+                w->act[0] = w->act[1];
+                w->arg[0] = w->arg[1];
+            }
+            w->btn[1][0] = 0;
+            w->act[1] = WA_NONE;
+            w->arg[1] = 0;
+        }
+    }
+}
+
 static void update_drives_label(void)
 {
     if (g_busy) return; /* the catalog belongs to the running job */
@@ -14114,6 +14146,7 @@ static void update_drives_label(void)
         warn_sort();
     }
     header_refresh();
+    warn_drop_repeats();
     status_bar_refresh();
     /* The button says how many files are short of the target; it is as
      * wide as its text. */
@@ -15857,6 +15890,23 @@ static void continue_words(const job *j, wchar_t *out, size_t cap)
 }
 
 static void continue_restore(void);
+
+static int64_t g_hit_told[16]; /* drives told of already as looking hit */
+static int g_n_hit_told;
+
+/* A job on a drive that found it hit by ransomware (none of them starts while
+ * the PC may not be clean): that is all that is said after it. */
+static int job_alarm(const job *j)
+{
+    if (j->kind == JOB_DRIVES || j->kind == JOB_SCAN || j->kind == JOB_REFRESH || j->kind == JOB_SHADOW) return 0; /* they say it themselves */
+    if (!pc_unclean() || !g_ransom.media_id) return 0;
+    wchar_t name[600], head[800];
+    media_name(g_ransom.media_id, name, 600);
+    if (g_n_hit_told < 16) g_hit_told[g_n_hit_told++] = g_ransom.media_id;
+    swprintf(head, 800, T(L"%ls looks hit by ransomware"), name);
+    alarm_ui(head, T(L"Other files or contents are where its copies were, so they do not count, and nothing is written to it."), 0);
+    return 1;
+}
 
 /* A job that had problems no question after it is about: say so, with a
  * way to see each one. */
@@ -19176,8 +19226,6 @@ static int g_offer_pass_after_drives;
 /* Drives that looked hit by ransomware as they were plugged in: said in a
  * message of its own, once this time BRODALF runs, before anything else is
  * asked. */
-static int64_t g_hit_told[16];
-static int g_n_hit_told;
 
 /* The disk at root is a drive that looks hit by ransomware: nothing is
  * asked about it, as the one thing to do now is to unplug it. */
@@ -32616,6 +32664,8 @@ static int header_measure(int w, int place)
             text_r = left_r + S(8);
             continue;
         }
+        /* Still too long: on two lines, as its end is what to do. */
+        if (tw > S(40) && text_w(mdc, g_font_title, head) > tw) th *= 2;
         break;
     }
     ReleaseDC(NULL, mdc);
@@ -33041,7 +33091,8 @@ static void header_paint(HDC dc, const RECT *rc)
     draw_state_icon(dc, g_hd_icon.left, g_hd_icon.top, g_hd_icon.right - g_hd_icon.left, tone, glyph);
     const wchar_t *title = busy && g_jp_title[0] ? g_jp_title : g_verdict;
     const wchar_t *sub = busy ? g_jp_line : g_verdict_sub;
-    draw_str(dc, g_font_title, tone == TONE_NEUTRAL ? ui_text() : tone_text(tone), title, g_hd_title, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
+    draw_str(dc, g_font_title, tone == TONE_NEUTRAL ? ui_text() : tone_text(tone), title, g_hd_title,
+             busy ? DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS : DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL | DT_END_ELLIPSIS);
     if (busy) {
         RECT one = g_hd_sub;
         one.bottom = one.top + font_h(g_font);
@@ -37361,6 +37412,8 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         if (stopping) {
             /* Nothing follows a job the user stopped. What a stopped scan
              * leaves the backup working from, the job panel says (jp_result). */
+        } else if (job_alarm(j)) {
+            if (GetWindowTextLengthW(g_search) > 0) run_search();
         } else {
             if (j->status == BD_ERR_PASSPHRASE && (j->kind == JOB_BACKUP || j->kind == JOB_CHECK || j->kind == JOB_VERIFY) &&
                 unlock_ui(T(L"Some of what this needs is encrypted: an encrypted drive, or folders you chose to encrypt. Enter the "

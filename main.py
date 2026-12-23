@@ -4,7 +4,7 @@ BASE = "C:\\lab"; os.makedirs(BASE, exist_ok=True)
 
 def files(top, keep=()):
     return sorted(os.path.join(r, f) for r, _, ff in os.walk(top) for f in ff if f not in keep and "System Volume" not in r)
-def held(d): return glob.glob(d.root + "BRODALF\\*-*-*")[0]
+def held(d): return max(glob.glob(d.root + "BRODALF\\*-*-*"), key=os.path.getctime)
 def hit(d, how):
     top = held(d)
     for k, f in enumerate(files(top, ("BRODALF.media",) if how in ("same", "encid") else ())):
@@ -56,7 +56,7 @@ def letters_part():
     new.unplug(); replug(red, L); print("red at", os.path.exists(red.root)); cli("drives", db); cli("backup", db, red.root)
     for order in (0, 1):
         h = f"{b}\\home{order}"; os.makedirs(h + "\\Dropbox"); os.makedirs(h + "\\Docs"); open(h + "\\Docs\\a.txt", "w").write("a")
-        s = [("add", db, h), ("place", db, h + "\\Dropbox", f"Dropbox {order}")]
+        s = [("add", db, h), ("place", db, h + "\\Dropbox", f"Dropbox folder number {order}")]
         for x in s[::-1] if order else s: cli(*x)
     cli("scan", db); cli("star", db, b + "\\home1\\Docs"); cli("backup", db, b + "\\home1\\Dropbox"); cli("scan", db); cli("tree", db)
     red.delete(); cam.delete(); new.delete()
@@ -81,6 +81,16 @@ def tab(app, name):
             if c.get_tab_text(i).startswith(name):
                 r = c.get_tab_rect(i).mid_point(); o = c.rectangle(); mouse.click(coords=(o.left + r.x, o.top + r.y)); time.sleep(1); return
     print("no tab", name)
+def german():
+    import winreg
+    red = Drive("Red", "ntfs"); b, db = story("de", red); hit(red, "same")
+    src = open(HERE / "probe.txt", "w") if False else None
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, "Software\\BRODALF") as k: winreg.SetValueEx(k, "Language", 0, winreg.REG_SZ, "de")
+    app = App(db, wait=9); msgs(app, "german"); dismiss(app); msgs(app, "german-after"); app.close()
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, "Software\\BRODALF") as k: winreg.SetValueEx(k, "Language", 0, winreg.REG_SZ, "es")
+    app = App(db, wait=9); msgs(app, "spanish"); dismiss(app); msgs(app, "spanish-after"); app.close()
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, "Software\\BRODALF") as k: winreg.DeleteValue(k, "Language")
+    red.delete()
 def win_part():
     red, blue = Drive("Red", "ntfs"), Drive("Blue", "exfat"); b, db = story("win", red, blue)
     # most encrypted, some left, the ID file gone
@@ -96,6 +106,7 @@ def win_part():
     app.keys("{ENTER}"); time.sleep(7); msgs(app, "some-checked"); print(app.texts()); dismiss(app)
     app.close(); cli("need", db); cli("backup", db, blue.root); cli("need", db)
     # emptied: the folder there, nothing in it
+    if 0: pass
     hit(red, "empty"); app = App(db, wait=9); msgs(app, "empty"); print(app.texts()); dismiss(app)
     try: app.button("Set it up again"); time.sleep(3); msgs(app, "empty-set-up"); app.keys("{ESC}")
     except Exception as e: print("no set up button", e)
@@ -112,4 +123,4 @@ def win_part():
     except Exception as e: print(e)
     dismiss(app); msgs(app, "open-end"); app.close(); cli("need", db)
     red.delete(); blue.delete()
-for f in (letters_part, win_part): part(f)
+for f in (letters_part, win_part, german): part(f)

@@ -49,6 +49,8 @@ typedef struct {
     int (*nothing_at)(bd_store *s, const char *rel);
     /* Optional. The folder of rel was made, or listed, in this run. */
     int (*folder_ready)(bd_store *s, const char *rel);
+    /* Optional. The folder of rel was just made. */
+    void (*folder_made)(bd_store *s, const char *rel);
     /* Optional. What was listed counts no more. */
     void (*forget)(bd_store *s);
 } bd_store_ops;
@@ -82,5 +84,8 @@ char *bd_temp_file(const char *tag);
 
 /* Local drives. */
 bd_store *bd_store_local(bd_catalog *cat, int64_t media_id, const char *root);
+/* A folder that is no drive of BRODALF's (where a restore writes): paths
+ * are relative to it. */
+bd_store *bd_store_folder(bd_catalog *cat, const char *folder);
 
 #endif

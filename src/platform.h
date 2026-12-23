@@ -353,6 +353,7 @@ typedef struct {
     int result, err; /* as bd_settle_files */
     int known;
     int64_t size, mtime_ns;
+    int64_t ctime_ns; /* and its change time (bd_change_time), 0 not known */
 } bd_settle_item;
 void bd_settle_new(bd_settler *s, bd_settle_item *v, size_t n, int low);
 

@@ -294,6 +294,7 @@ static void test_tidy(void)
 
 int main(void)
 {
+    bd_test_group_files = 256; /* 700 files are three groups */
     char id[37], tmp[800];
     if (bd_temp_dir(tmp, sizeof(tmp)) != 0) return 1;
     bd_uuid_v4(id);

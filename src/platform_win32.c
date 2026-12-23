@@ -2437,6 +2437,11 @@ void bd_settle_new(bd_settler *s, bd_settle_item *v, size_t n, int low)
     }
     for (size_t i = 0; i < n; i++) {
         if (how[i] == FL_ORDINARY) continue;
+        FILE_BASIC_INFO bi;
+        v[i].ctime_ns = 0;
+        if (v[i].result == 0 && !fat && v[i].file->h > 0 &&
+            GetFileInformationByHandleEx((HANDLE)v[i].file->h, FileBasicInfo, &bi, sizeof(bi)) && bi.ChangeTime.QuadPart > 0)
+            v[i].ctime_ns = (bi.ChangeTime.QuadPart - BD_EPOCH_DIFF) * 100;
         bd_new_file_close(v[i].file);
         if (v[i].result != 0) continue;
         if (!ok) v[i].result = -2;

@@ -510,7 +510,7 @@ static int l_settle(bd_store *s, bd_settle_item *v, size_t n)
 
 static const bd_store_ops local_ops = {l_stat, l_local_path, l_download, l_staging_path, l_upload,
                                        l_move, l_remove, l_space, l_close, l_settle,
-                                       l_writing, l_nothing_at, l_folder_ready, l_forget};
+                                       l_writing, l_nothing_at, l_folder_ready, folder_made, l_forget};
 
 bd_store *bd_store_local(bd_catalog *cat, int64_t media_id, const char *root)
 {
@@ -525,6 +525,22 @@ bd_store *bd_store_local(bd_catalog *cat, int64_t media_id, const char *root)
     s->media_id = media_id;
     s->impl = l;
     return s;
+}
+
+bd_store *bd_store_folder(bd_catalog *cat, const char *folder)
+{
+    bd_store *s = calloc(1, sizeof(*s));
+    local_impl *l = calloc(1, sizeof(*l));
+    if (s && l && (l->root = bd_strdup(folder)) != NULL && (l->dir = bd_strdup(folder)) != NULL) {
+        s->ops = &local_ops;
+        s->cat = cat;
+        s->impl = l;
+        return s;
+    }
+    if (l) free(l->root);
+    free(l);
+    free(s);
+    return NULL;
 }
 
 /* ---- Shared helpers ---------------------------------------------------- */

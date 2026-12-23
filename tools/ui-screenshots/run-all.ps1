@@ -43,8 +43,8 @@ foreach ($combo in $Combos.Split(",")) {
     $global:LASTEXITCODE = 0
     # Where the restore goes: it already holds a different IMG_0001.jpg, which the restore leaves alone.
     if (Test-Path C:\BrodalfRestore) { Remove-Item -Recurse -Force C:\BrodalfRestore }
-    New-Item -ItemType Directory -Force -Path C:\BrodalfRestore\2023\Holiday | Out-Null
-    Set-Content -Path C:\BrodalfRestore\2023\Holiday\IMG_0001.jpg -Value "a different picture"
+    New-Item -ItemType Directory -Force -Path C:\BrodalfRestore\Photos\2023\Holiday | Out-Null
+    Set-Content -Path C:\BrodalfRestore\Photos\2023\Holiday\IMG_0001.jpg -Value "a different picture"
 
     $dir = Join-Path $Out $combo
     $list = @("--exe", $Exe, "--db", "$Root\My backups.brodalf", "--ids", $Ids, "--out", $dir,

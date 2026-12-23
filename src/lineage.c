@@ -61,17 +61,19 @@ int bd_line_new(bd_catalog *cat, int64_t sure, const char *why)
 {
     char text[37], save[37];
     bd_dbheader h, was;
-    if (bd_line_now(cat, &was) != 0 || bd_line_note_save(cat) != 0) return -1;
+    if (bd_line_now(cat, &was) != 0) return -1;
     if (sure < 0) sure = 0;
     if (sure > (int64_t)was.number) sure = (int64_t)was.number;
     bd_id_text(was.save_id, save);
     char sql[128];
     snprintf(sql, sizeof(sql), "UPDATE lines SET own=0, sure=%lld, last=?2, last_save=?1 WHERE own<>0", (long long)sure);
-    if (run3(cat, sql, save, (int64_t)was.number, NULL) != 0) return -1;
     h = was;
     bd_uuid_v4(text);
     bd_id_bytes(text, h.line_id);
-    if (bd_line_begin(cat, &h, why) != 0) return -1;
+    /* All or nothing: a database without a line of its own does not open. */
+    int own = bd_txn_begin(cat);
+    int ok = own >= 0 && bd_line_note_save(cat) == 0 && run3(cat, sql, save, (int64_t)was.number, NULL) == 0 && bd_line_begin(cat, &h, why) == 0;
+    if (bd_txn_end(cat, own, ok) != 0) return -1;
     bd_applog("a new line of this database begins (%s): it holds what was saved up to number %lld in the one before", why, (long long)was.number);
     return bd_line_header(cat);
 }

@@ -1436,13 +1436,16 @@ static class Shots {
         DialogStep("view-largest-files", "ID_M_LARGEST", false);
         DialogStep("view-older-versions-using-the-most-space", "ID_M_VERSIONS", false);
         DialogStep("view-deleted-files", "ID_M_DELETED", false);
-        // The buttons that act on a pick stay off until a row is picked (UX review 10).
+        // The buttons that act on a pick stay off until a row is picked (UX
+        // review 10); the first restores all of them until then.
         Step("deleted-files-buttons-wait-for-a-pick", delegate {
             Command("ID_M_DELETED");
             IntPtr d = WaitDialog(8000, IntPtr.Zero);
             if (d == IntPtr.Zero) { Fail("no deleted files dialog"); return; }
             IntPtr files = N.GetDlgItem(d, Id("IDC_DEL_FILES"));
-            if (N.IsWindowEnabled(files)) Fail("Restore selected is on with nothing picked");
+            if (!N.IsWindowEnabled(files) || Text(files).IndexOf("all", StringComparison.OrdinalIgnoreCase) < 0)
+                Fail("with nothing picked the restore button is off, or reads \"" + Text(files) + "\"");
+            if (N.IsWindowEnabled(N.GetDlgItem(d, Id("IDC_DEL_FORGET")))) Fail("Forget selected is on with nothing picked");
             string ack = Text(N.GetDlgItem(d, Id("IDC_DEL_ACK")));
             if (ack.IndexOf("all", StringComparison.OrdinalIgnoreCase) < 0) Fail("with nothing picked the seen button reads \"" + ack + "\"");
             IntPtr lv = N.GetDlgItem(d, Id("IDC_DEL_LIST"));
@@ -1697,9 +1700,10 @@ static class Shots {
         Tab(2);
         if (ListSelect("ID_LOCAL_LIST", "Red")) PulledOut("red-pulled-out-during-a-check");
 
-        // A restore into a folder that already holds a different IMG_0001.jpg.
+        // A restore of a whole backup root goes into a folder of its name in
+        // the one chosen, which already holds a different IMG_0001.jpg.
         Restore("restore-photos", @"C:\BrodalfRestore", "Photos");
-        RestoreResult(@"C:\BrodalfRestore");
+        RestoreResult(@"C:\BrodalfRestore\Photos");
         DialogStep("after-restore-files-left-alone", "ID_M_CONFLICTS", false);
         Restore("restore-photos-again", @"C:\BrodalfRestore", "Photos");
         // A deleted letter put back where it was (UX review 7).

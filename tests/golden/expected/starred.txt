@@ -281,7 +281,7 @@ Dropbox folder on the laptop  [plugged in at <W>/Dropbox]
   also holds:    0 deleted files, 1 older version (2.7 KB)
   last backup:   <today>: 9 copied
   last check:    never
-  database copy: revision 15, written <today>
+  database copy: revision 14, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   not read back: 9 copies written, not read back from the extra place yet
@@ -392,7 +392,7 @@ $ status --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 15,
+  "catalog_revision": 14,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -544,7 +544,7 @@ Dropbox folder on the laptop  [plugged in at <W>/Dropbox]
   also holds:    0 deleted files, 1 older version (2.7 KB)
   last backup:   <today>: 9 copied
   last check:    never
-  database copy: revision 15, written <today>
+  database copy: revision 14, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   not read back: 9 copies written, not read back from the extra place yet
@@ -586,7 +586,7 @@ $ status Dropbox folder on the laptop --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 15,
+  "catalog_revision": 14,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,

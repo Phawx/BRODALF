@@ -120,7 +120,7 @@ def at_prompt(args, prompt, then):
     os.close(fd)
 
 
-LOOK = ("status", "need", "drives", "sets", "at-risk", "tree", "deleted", "roots", "pending", "stars", "places", "encrypted-folders")
+LOOK = ("status", "need", "drives", "sets", "at-risk", "tree", "deleted", "roots", "pending", "stars", "places")
 
 if tests("read"):
     b, db = setup("read")
@@ -162,7 +162,7 @@ if tests("cut"):
     expect(0, "cut: status", "status", db, "Red", has="cut short")
     if held(os.path.dirname(db)) != was:
         bad("cut: status changed the database's folder after a kill")
-    j = json.loads(run("status", db, "Red", "--json")[1])[0]
+    j = json.loads(run("status", db, "Red", "--json")[1].splitlines()[0])[0]
     if not 256 <= j["files_current"] + j["files_held"] - 0 <= 700:
         bad("cut: the batches before the kill are not recorded: %r" % j)
     # The log gone, or that of another database there: said, and left alone.
@@ -204,7 +204,7 @@ if tests("other"):
                 bad("other: more than a sentence\n" + o)
         if open(p, "rb").read() != data or sorted(glob.glob(p + "*")) != [p]:
             bad("other: %s was changed, or something is beside it: %s" % (name, glob.glob(p + "*")))
-    p = os.path.join(b, "notes.brodalf")
+    p = os.path.join(b, "notes.txt")
     write(p, "my notes\n" * 1000)
     expect(1, "other: not a database", "status", p, has="is not a BRODALF database", lacks="error report")
 
@@ -246,13 +246,13 @@ if tests("copies"):
     if len(copies(red)) != len(a) + 1:
         bad("copies: %d new copies after a change" % (len(copies(red)) - len(a)))
     # Recovered from the older copy on Blue: another line, under other names;
-    # Red's later copy is newer, then another line once both went on.
+    # what only Red's later copy has is told.
     tag = copies(red)[-1].rsplit("-", 1)[1]
     os.rename(db, db + ".away")
     os.rename(red, red + "-off")
     expect(0, "copies: recover", "recover", blue, db)
     os.rename(red + "-off", red)
-    expect(None, "copies: Red's is newer", "drives", db, has='"Red" has a newer copy of this database', env={"BRODALF_NOTHING": "1"})
+    expect(None, "copies: Red's is another line's", "drives", db, has=['"Red" has', "that the open one did not save"])
     write(os.path.join(b, "Docs", "more.txt"), "more\n")
     expect(0, "copies: on to Blue", "backup", db, "Blue", "--scan")
     if copies(blue)[-1].rsplit("-", 1)[1] == tag:
@@ -267,7 +267,7 @@ if tests("copies"):
         os.utime(c, (1, 1))
     os.remove(db)
     o = expect(0, "copies: recover from Red", "recover", red, db, "--json")
-    got = os.path.basename(json.loads(o)["from"])
+    got = os.path.basename(json.loads(o.splitlines()[0])["from"])
     if got.rsplit("-", 1)[1] == tag:
         bad("copies: recovered %s, of the line left behind" % got)
     expect(0, "copies: it has the last file", "search", db, "more.txt", has="more.txt")

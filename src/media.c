@@ -170,7 +170,7 @@ bd_status bd_media_record_connected(bd_catalog *cat, int64_t media_id, const cha
 void bd_media_note_space(bd_catalog *cat, int64_t media_id, int64_t total, int64_t free_bytes, const char *event)
 {
     sqlite3_stmt *u;
-    int64_t now = bd_now_ms();
+    int64_t now = bd_now_ms(), before = cat->changes; /* a reading: no change to count */
     if (sqlite3_prepare_v2(cat->db, "UPDATE media SET total_bytes=?, free_bytes=? WHERE id=?", -1, &u, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(u, 1, total);
         sqlite3_bind_int64(u, 2, free_bytes);
@@ -188,6 +188,7 @@ void bd_media_note_space(bd_catalog *cat, int64_t media_id, int64_t total, int64
         sqlite3_step(u);
         sqlite3_finalize(u);
     }
+    bd_catalog_noted(cat, before);
 }
 
 void bd_media_space_again(bd_catalog *cat, int64_t media_id, int64_t less)

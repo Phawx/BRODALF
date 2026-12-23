@@ -213,7 +213,7 @@ Tiny  [plugged in at <W>/Tiny]
   not on it:     18 files (3.4 MB)
   last backup:   <today>: 0 copied
   last check:    never
-  database copy: revision 8, written <today>
+  database copy: revision 7, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   warning:       no files fit on it: <size> free, less than the 1 MB kept free for the database
@@ -314,7 +314,7 @@ $ status --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 8,
+  "catalog_revision": 7,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -416,7 +416,7 @@ Tiny  [plugged in at <W>/Tiny]
   not on it:     18 files (3.4 MB)
   last backup:   <today>: 0 copied
   last check:    never
-  database copy: revision 8, written <today>
+  database copy: revision 7, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   warning:       no files fit on it: <size> free, less than the 1 MB kept free for the database
@@ -460,7 +460,7 @@ $ status Tiny --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 8,
+  "catalog_revision": 7,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,

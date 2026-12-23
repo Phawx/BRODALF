@@ -113,8 +113,9 @@ static void rounds(bd_catalog *cat, const char *when)
         timed(cat, what);
     }
     if (most <= 4) return;
-    static long salt = 1;
-    salt++;
+    /* never the same twice, not in the next run in the same folder either: the same bytes again are no edit */
+    static long salt;
+    salt = salt ? salt + 1 : (long)(bd_now_ms() % 1000000000);
     for (long i = 0; i < count; i += 100) write_one(i, salt);
     snprintf(what, sizeof(what), "1 in 100 edited%s", when);
     timed(cat, what);

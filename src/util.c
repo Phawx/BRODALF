@@ -536,6 +536,17 @@ char *bd_connected_root(bd_catalog *cat, int64_t media_id)
 
 int bd_exec(bd_catalog *cat, const char *sql)
 {
+    /* A transaction ends as bd_commit ends it, also one of a single change
+     * of files begun here. */
+    if (strcmp(sql, "COMMIT") == 0) return bd_commit(cat);
+    if (strncmp(sql, "SAVEPOINT ", 10) == 0 || strncmp(sql, "RELEASE ", 8) == 0 || strncmp(sql, "ROLLBACK TO ", 12) == 0)
+        return bd_savepoint(cat, sql);
+    if ((strncmp(sql, "UPDATE ", 7) == 0 || strncmp(sql, "DELETE ", 7) == 0 || strncmp(sql, "INSERT ", 7) == 0) && sqlite3_get_autocommit(cat->db)) {
+        if (sqlite3_exec(cat->db, "BEGIN", NULL, NULL, NULL) != SQLITE_OK) return -1;
+        if (sqlite3_exec(cat->db, sql, NULL, NULL, NULL) == SQLITE_OK && bd_commit(cat) == 0) return 0;
+        if (!sqlite3_get_autocommit(cat->db)) sqlite3_exec(cat->db, "ROLLBACK", NULL, NULL, NULL);
+        return -1;
+    }
     return sqlite3_exec(cat->db, sql, NULL, NULL, NULL) == SQLITE_OK ? 0 : -1;
 }
 

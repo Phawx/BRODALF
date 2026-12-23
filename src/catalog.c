@@ -514,6 +514,7 @@ static void catalog_free(bd_catalog *cat, int owns_lock)
     if (!cat) return;
     bd_cancel_forget(cat);
     bd_scan_forget_disks(cat);
+    bd_audit_end(cat);
     if (cat->db && cat->in_memory) {
         /* Its pages, so they do not linger in freed memory. */
         sqlite3_int64 n = 0;
@@ -522,6 +523,8 @@ static void catalog_free(bd_catalog *cat, int owns_lock)
     }
     bd_memo_free(cat);
     bd_survey_forget(cat);
+    bd_facts_forget(cat);
+    bd_dirty_end(cat);
     if (cat->db) sqlite3_close(cat->db);
     bd_wipe(cat->key, sizeof(cat->key));
     bd_secret_unlock(cat->key, sizeof(cat->key));
@@ -681,6 +684,7 @@ static int on_commit(void *ctx)
 {
     bd_catalog *cat = ctx;
     if (sqlite3_txn_state(cat->db, "main") != SQLITE_TXN_WRITE) return 0;
+    if (bd_dirty_left(cat)) return 1; /* not through bd_commit: refused */
     /* Only bookkeeping, and nothing written since it was counted. */
     if (cat->quiet_total >= 0 && sqlite3_total_changes64(cat->db) == cat->quiet_total) cat->quiet_changes++;
     else cat->changes++;
@@ -1164,6 +1168,7 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
         bd_drives_now_fill(cat) != 0)
         return bd_fail_db(cat, "cannot create session tables");
     bd_refresh_uncounted(cat);
+    if (bd_dirty_begin(cat) != 0) return bd_fail_db(cat, "cannot create session tables");
     return BD_OK;
 }
 

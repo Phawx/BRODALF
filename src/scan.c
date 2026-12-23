@@ -1629,7 +1629,7 @@ int bd_skip_match(const char *patterns, const char *rel_path, int is_dir)
 /* The modified-time step of a file system that gives no change time (FAT
  * and exFAT keep modified times to 2 seconds). */
 #define RACY_STEP_MS 2000
-/* file_change_times.ctime_ns for a file read too soon after it was last
+/* nodes.ctime_ns for a file read too soon after it was last
  * modified to be sure of it (racy_after_read): read again next scan. */
 #define CTIME_RACY (-1)
 

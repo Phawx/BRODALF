@@ -135,7 +135,7 @@ add_library(brodalf_core STATIC
     src/then.c
     src/platform_posix.c
     src/platform_win32.c
-    src/query.c src/pass.c src/survey.c
+    src/query.c src/pass.c src/facts.c src/survey.c
     src/recover.c
     src/report.c
     src/risk.c

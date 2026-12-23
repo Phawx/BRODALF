@@ -24,26 +24,23 @@ def filled(d,mb):
     with open(d.root+"fill","wb") as f:
         for i in range(mb): f.write(b)
     os.remove(d.root+"fill")
-def settle(fs):
-    d=Drive("S"+fs,fs=fs,mb=3000); filled(d,1500)
-    for r in range(2):
-        for th,g in ((1,4096),(2,4096),(4,4096),(1,256)):
-            run(NEW,"settle",d.root+f"s{r}{th}{g}",8192,8192,th,g)
-    d.delete()
+
 KEEP=("files/s","most","failed","copied","restored"," ok ")
-def ab(fs,n,avg,big,rounds=2,robo=False):
+def one(d,w,src,name,exe,n,avg,big,tag):
+    print("==",name); run(exe,"run",src,d.root+f"drv{name}{tag}",w/f"back{name}{tag}",n,avg,big,only=KEEP)
+    shutil.rmtree(d.root+f"drv{name}{tag}",ignore_errors=True); shutil.rmtree(w/f"back{name}{tag}",ignore_errors=True)
+def ab(fs,n,avg,big,order="new old new",robo=True):
     w=Path("C:/bc")/fs; shutil.rmtree(w,ignore_errors=True); w.mkdir(parents=True,exist_ok=True)
-    d=Drive("A"+fs,fs=fs,mb=5000); filled(d,2500)
+    d=Drive("A"+fs,fs=fs,mb=3000); filled(d,2700)
     src=w/"src"
-    for r in range(rounds):
-        for name,exe in (("old",OLD),("new",NEW)):
-            print("==",name); run(exe,"run",src,d.root+f"drv{name}{r}",w/f"back{name}{r}",n,avg,big,only=KEEP)
-            shutil.rmtree(d.root+f"drv{name}{r}"); shutil.rmtree(w/f"back{name}{r}")
+    for r,name in enumerate(order.split()): one(d,w,src,name,NEW if name=="new" else OLD,n,avg,big,r)
     if robo:
         for th in (1,16):
-            s=time.time(); subprocess.run(["robocopy",str(src),d.root+f"robo{th}","/E",f"/MT:{th}","/NFL","/NDL","/NP"],stdout=subprocess.DEVNULL); print(f"robocopy /MT:{th}",round(time.time()-s,2),"s",flush=True)
+            s=time.time(); subprocess.run(["robocopy",str(src),d.root+f"robo{th}","/E",f"/MT:{th}","/NFL","/NDL","/NP"],stdout=subprocess.DEVNULL); a=time.time()-s
+            ps(f"Write-VolumeCache {d.root[0]}"); print(f"robocopy /MT:{th}",round(a,2),"s, with a flush of the volume",round(time.time()-s,2),"s",flush=True)
+            shutil.rmtree(d.root+f"robo{th}")
         run(NEW,"loop",src,d.root+"loop1",1)
     shutil.rmtree(w,ignore_errors=True); d.delete()
-t(settle,"ntfs"); t(ab,"ntfs",20000,8192,0,2,True); t(settle,"exfat"); t(ab,"exfat",10000,8192,0,1,True)
+t(ab,"ntfs",20000,8192,0,"new old new old"); t(ab,"exfat",10000,8192,0,"new old"); t(ab,"ntfs",10,8192,1024,"new old new",False); t(ab,"exfat",10,8192,512,"new old",False)
 print(ps("Set-MpPreference -DisableRealtimeMonitoring $false; Start-Sleep 5; (Get-MpComputerStatus).RealTimeProtectionEnabled"))
-t(settle,"ntfs"); t(ab,"ntfs",10000,8192,0,1,True)
+t(ab,"ntfs",10000,8192,0,"new old")

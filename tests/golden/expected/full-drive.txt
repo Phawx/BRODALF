@@ -1674,7 +1674,7 @@ Red:
 from the folder scan of <today> (scan first to include changes since)
 to copy: 6 files (1.7 MB): 6 new to this drive, 0 changed since their copy here
 free on the drive: <size>, of which BRODALF keeps free 1 MB (reserve_mb), and <size> for its own files there;
-the 100 KB left is too little for any of the files, so nothing will fit: the files wait for another drive
+the <size> left is too little for any of the files, so nothing will fit: the files wait for another drive
 
 $ preview Red --json
 [exit 0]
@@ -1693,7 +1693,7 @@ $ preview Red --json
  "nothing_fits": true,
  "no_file_fits": true,
  "room_bytes": <size>,
- "bytes_short": 1716186,
+ "bytes_short": <size>,
  "files_wont_fit": 6,
  "bytes_wont_fit": 1800051,
  "last_scan_ms": <now>,
@@ -1741,7 +1741,7 @@ $ preview Tiny --json
  "reserve_setting_bytes": 1048576,
  "nothing_fits": true,
  "no_file_fits": false,
- "bytes_short": 3600965,
+ "bytes_short": <size>,
  "files_wont_fit": 18,
  "bytes_wont_fit": 3600965,
  "last_scan_ms": <now>,

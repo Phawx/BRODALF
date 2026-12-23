@@ -408,7 +408,8 @@ if want("U83"):
     space = {"BRODALF_TEST_SPACE": "%s=%d" % (red, held_under(red) + keep + 40000)}
     if FAIL:
         # Each small file read slowly, so a progress line shows as each goes.
-        space.update({"LD_PRELOAD": FAIL, "SLOW_AT_OPEN": os.path.join(src, "s"), "SLOW_MS": "300"})
+        space.update({"LD_PRELOAD": FAIL, "SLOW_AT_OPEN": os.path.join(src, "s"), "SLOW_MS": "300",
+                      "BRODALF_TEST_ONE_BY_ONE": "1"})
     rc, out, err = tty_run("backup", cat, "Red", cli=HW, env=space)
     totals = re.findall(r"backup to [^:]*: (\d+) of (\d+) files?", err)
     if FAIL and len(totals) < 3:

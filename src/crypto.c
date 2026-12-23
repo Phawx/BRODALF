@@ -21,6 +21,7 @@
 #include "pagefile.h"
 
 #include "blake3.h"
+#include "hashfast.h"
 #include "monocypher.h"
 
 #include <errno.h>
@@ -223,6 +224,73 @@ void bd_open_end(bd_opener *o)
     free(o);
 }
 
+/* ---- The same of a small file, in memory ------------------------------- */
+
+size_t bd_sealed_size(size_t n)
+{
+    return SEAL_HEADER + n + (n / SEAL_CHUNK + 1) * SEAL_MAC;
+}
+
+int bd_seal_mem(const uint8_t key[32], const void *data, size_t n, uint8_t *out)
+{
+    crypto_aead_ctx ctx;
+    uint8_t ad[SEAL_HEADER + 1];
+    memcpy(ad, SEAL_MAGIC, 8);
+    put_u32(ad + 8, SEAL_VERSION);
+    put_u32(ad + 12, SEAL_CHUNK);
+    if (random_bytes(ad + 16, 24) != 0) return -1;
+    crypto_aead_init_x(&ctx, key, ad + 16);
+    memcpy(out, ad, SEAL_HEADER);
+    out += SEAL_HEADER;
+    const uint8_t *p = data;
+    for (int last = 0; !last;) {
+        size_t take = n < SEAL_CHUNK ? n : SEAL_CHUNK;
+        last = take < SEAL_CHUNK; /* the last one is never full */
+        ad[SEAL_HEADER] = (uint8_t)last;
+        crypto_aead_write(&ctx, out + SEAL_MAC, out, ad, sizeof(ad), p, take);
+        out += SEAL_MAC + take;
+        p += take;
+        n -= take;
+    }
+    crypto_wipe(&ctx, sizeof(ctx));
+    return 0;
+}
+
+int64_t bd_unseal_mem(const uint8_t key[32], const uint8_t *in, size_t n, uint8_t *out)
+{
+    uint8_t ad[SEAL_HEADER + 1];
+    if (n < SEAL_HEADER + SEAL_MAC || memcmp(in, SEAL_MAGIC, 8) != 0 || get_u32(in + 8) != SEAL_VERSION || get_u32(in + 12) != SEAL_CHUNK)
+        return -3;
+    memcpy(ad, in, SEAL_HEADER);
+    crypto_aead_ctx ctx;
+    crypto_aead_init_x(&ctx, key, ad + 16);
+    in += SEAL_HEADER;
+    n -= SEAL_HEADER;
+    int64_t got = 0;
+    for (int last = 0; !last;) {
+        if (n < SEAL_MAC) { got = -3; break; }
+        size_t take = n - SEAL_MAC < SEAL_CHUNK ? n - SEAL_MAC : SEAL_CHUNK;
+        last = take < SEAL_CHUNK;
+        ad[SEAL_HEADER] = (uint8_t)last;
+        if (crypto_aead_read(&ctx, out + got, in, ad, sizeof(ad), in + SEAL_MAC, take) != 0) { got = -3; break; }
+        got += (int64_t)take;
+        in += SEAL_MAC + take;
+        n -= SEAL_MAC + take;
+    }
+    crypto_wipe(&ctx, sizeof(ctx));
+    return got;
+}
+
+void bd_hash_hex(const uint8_t h[32], char out[BD_HASH_HEX_LEN + 1])
+{
+    static const char hex[] = "0123456789abcdef";
+    for (int i = 0; i < BLAKE3_OUT_LEN; i++) {
+        out[i * 2] = hex[h[i] >> 4];
+        out[i * 2 + 1] = hex[h[i] & 15];
+    }
+    out[BD_HASH_HEX_LEN] = '\0';
+}
+
 static int all_zero(const unsigned char *p, size_t n)
 {
     return n == 0 || (p[0] == 0 && memcmp(p, p + 1, n - 1) == 0);
@@ -272,7 +340,7 @@ long bd_source_read(bd_source *k, void *buf, size_t cap)
 
 /* ---- Hash while copying ------------------------------------------------ */
 
-enum { COPY_BUF = 1 << 20, COPY_RING = 3, COPY_THREAD_AFTER = 4 };
+enum { COPY_BUF = 1 << 20, COPY_THREAD_AFTER = 4 };
 /* A file is first read into a buffer of SMALL_BUF; one that fills it gets
  * one of COPY_BUF. Most files are small, and a buffer of 1 MiB comes from
  * the system each time (on Windows a fresh mapping, given back on free):
@@ -292,95 +360,17 @@ static void grow_buf(unsigned char **buf, size_t *cap, size_t *high)
     *high = 0;
 }
 
-/* For a big copy, a writer thread writes (and seals) one block while this
- * thread reads and hashes the next. Blocks go through a ring of buffers in
- * order, so the copy holds exactly the bytes that were hashed. Small files
- * never get here: the thread starts after COPY_THREAD_AFTER full blocks. */
-typedef struct {
-    bd_sink *dst;
-    unsigned char *buf[COPY_RING];
-    size_t len[COPY_RING];
-    int64_t produced, consumed; /* blocks handed over, blocks written */
-    int eof, err, err_no; /* err_no: errno of the write that failed */
-    bd_mutex *m;
-    bd_cond *cv;
-    bd_thread *thread;
-} copy_pipe;
-
-static void pipe_writer(void *arg)
+/* How big the open file is; 0 when that is not told. */
+static int64_t file_size_of(FILE *f)
 {
-    copy_pipe *p = arg;
-    bd_mutex_lock(p->m);
-    for (;;) {
-        while (p->consumed == p->produced && !p->eof) bd_cond_wait(p->cv, p->m);
-        if (p->consumed == p->produced) break; /* all written */
-        int i = (int)(p->consumed % COPY_RING);
-        bd_mutex_unlock(p->m);
-        int rc = bd_sink_write(p->dst, p->buf[i], p->len[i]);
-        bd_mutex_lock(p->m);
-        if (rc != 0) {
-            p->err = 1;
-            p->err_no = errno;
-        } else {
-            p->consumed++;
-        }
-        bd_cond_broadcast(p->cv);
-        if (p->err) break;
-    }
-    bd_mutex_unlock(p->m);
-}
-
-static void pipe_free(copy_pipe *p)
-{
-    for (int i = 0; i < COPY_RING; i++)
-        if (p->buf[i]) { crypto_wipe(p->buf[i], COPY_BUF); free(p->buf[i]); }
-    bd_cond_free(p->cv);
-    bd_mutex_free(p->m);
-}
-
-static int pipe_start(copy_pipe *p, bd_sink *dst)
-{
-    memset(p, 0, sizeof(*p));
-    p->dst = dst;
-    int ok = (p->m = bd_mutex_new()) != NULL && (p->cv = bd_cond_new()) != NULL;
-    for (int i = 0; ok && i < COPY_RING; i++) ok = (p->buf[i] = malloc(COPY_BUF)) != NULL;
-    if (ok) ok = (p->thread = bd_thread_start(pipe_writer, p)) != NULL;
-    if (!ok) pipe_free(p); /* carry on without the thread */
-    return ok ? 0 : -1;
-}
-
-/* The buffer to read the next block into, or NULL once the writer failed. */
-static unsigned char *pipe_slot(copy_pipe *p)
-{
-    bd_mutex_lock(p->m);
-    while (p->produced - p->consumed == COPY_RING && !p->err) bd_cond_wait(p->cv, p->m);
-    unsigned char *b = p->err ? NULL : p->buf[p->produced % COPY_RING];
-    bd_mutex_unlock(p->m);
-    return b;
-}
-
-static void pipe_push(copy_pipe *p, size_t n)
-{
-    bd_mutex_lock(p->m);
-    p->len[p->produced % COPY_RING] = n;
-    p->produced++;
-    bd_cond_broadcast(p->cv);
-    bd_mutex_unlock(p->m);
-}
-
-/* Let the writer finish what it was given. -2 if a write failed, with
- * errno as that write left it. */
-static int pipe_finish(copy_pipe *p)
-{
-    bd_mutex_lock(p->m);
-    p->eof = 1;
-    bd_cond_broadcast(p->cv);
-    bd_mutex_unlock(p->m);
-    bd_thread_join(p->thread);
-    int err = p->err, err_no = p->err_no;
-    pipe_free(p);
-    if (err) errno = err_no;
-    return err ? -2 : 0;
+#ifdef _WIN32
+    int64_t at = _ftelli64(f), n = _fseeki64(f, 0, SEEK_END) == 0 ? _ftelli64(f) : 0;
+    if (at < 0 || _fseeki64(f, at, SEEK_SET) != 0) return 0;
+#else
+    int64_t at = (int64_t)ftello(f), n = fseeko(f, 0, SEEK_END) == 0 ? (int64_t)ftello(f) : 0;
+    if (at < 0 || fseeko(f, (off_t)at, SEEK_SET) != 0) return 0;
+#endif
+    return n < 0 ? 0 : n;
 }
 
 /* A whole block where there is one: a sealed source gives a chunk a time. */
@@ -395,6 +385,194 @@ static long read_block(bd_source *src, unsigned char *b, size_t cap)
         got += (size_t)n;
     }
     return (long)got;
+}
+
+/* A big file, from COPY_THREAD_AFTER full blocks on: one thread reads (and
+ * opens a sealed source), the caller hashes, and one thread for each copy
+ * writes (and seals), all at the same time and in blocks of STREAM_BUF, so
+ * the job takes what the slowest of them takes, not their sum. A block's
+ * buffer is used again only once it is hashed and every copy still being
+ * written has it: a copy holds exactly the bytes that were hashed. Takes
+ * STREAM_RING * STREAM_BUF of memory. */
+enum { MULTI_MAX = 16, STREAM_RING = 4, STREAM_BUF = 4 << 20 };
+/* Hashing takes several threads from this size on, unless the job is to
+ * step aside for other programs: starting them costs what hashing some 100
+ * KB does, and a smaller file is over before they matter. */
+#define STREAM_POOL_FROM ((int64_t)64 << 20)
+
+typedef struct stream stream;
+typedef struct {
+    stream *p;
+    int index;
+} stream_writer;
+
+struct stream {
+    bd_source *src;
+    bd_sink *dst;
+    int n;
+    unsigned char *buf[STREAM_RING];
+    size_t len[STREAM_RING];
+    int64_t produced, hashed; /* blocks */
+    int64_t consumed[MULTI_MAX];
+    int err[MULTI_MAX], err_no[MULTI_MAX]; /* of the write that failed */
+    int eof, stop;            /* the reader is done; it is to stop */
+    int read_rc, in_use;      /* what ended it: 0, or as bd_source_read (-4 cancelled) */
+    bd_mutex *m;
+    bd_cond *cv;
+    bd_thread *reader, *thread[MULTI_MAX];
+    stream_writer w[MULTI_MAX];
+    bd_hash_pool *pool;
+};
+
+/* Blocks nobody needs any more. */
+static int64_t stream_low(const stream *p)
+{
+    int64_t low = p->hashed;
+    for (int i = 0; i < p->n; i++)
+        if (!p->err[i] && p->consumed[i] < low) low = p->consumed[i];
+    return low;
+}
+
+static void stream_read(void *arg)
+{
+    stream *p = arg;
+    if (bd_job_is_low()) bd_thread_low_priority();
+    bd_mutex_lock(p->m);
+    for (;;) {
+        while (!p->stop && p->produced - stream_low(p) == STREAM_RING) bd_cond_wait(p->cv, p->m);
+        if (p->stop) break;
+        int slot = (int)(p->produced % STREAM_RING);
+        bd_mutex_unlock(p->m);
+        long n = bd_cancel_pending() ? -4 : read_block(p->src, p->buf[slot], STREAM_BUF);
+        int in_use = n < 0 && bd_open_was_in_use();
+        bd_mutex_lock(p->m);
+        if (n <= 0) {
+            p->read_rc = (int)n;
+            p->in_use = in_use;
+            break;
+        }
+        p->len[slot] = (size_t)n;
+        p->produced++;
+        bd_cond_broadcast(p->cv);
+    }
+    p->eof = 1;
+    bd_cond_broadcast(p->cv);
+    bd_mutex_unlock(p->m);
+}
+
+static void stream_write(void *arg)
+{
+    stream_writer *w = arg;
+    stream *p = w->p;
+    int i = w->index;
+    if (bd_job_is_low()) bd_thread_low_priority();
+    int64_t at = 0;
+    bd_mutex_lock(p->m);
+    for (;;) {
+        while (p->consumed[i] == p->produced && !p->eof) bd_cond_wait(p->cv, p->m);
+        if (p->consumed[i] == p->produced) break; /* all written */
+        int slot = (int)(p->consumed[i] % STREAM_RING);
+        bd_mutex_unlock(p->m);
+        errno = 0;
+        int rc = bd_sink_write(&p->dst[i], p->buf[slot], p->len[slot]);
+        if (!rc) rc = bd_file_write_on(p->dst[i].file, at += (int64_t)p->len[slot]);
+        int e = errno;
+        bd_mutex_lock(p->m);
+        if (rc != 0) {
+            p->err[i] = 1;
+            p->err_no[i] = e;
+        } else {
+            p->consumed[i]++;
+        }
+        bd_cond_broadcast(p->cv);
+        if (p->err[i]) break;
+    }
+    bd_mutex_unlock(p->m);
+}
+
+/* Let the writers finish what was read, and everything go. */
+static void stream_end(stream *p)
+{
+    if (p->m && p->cv) {
+        bd_mutex_lock(p->m);
+        p->stop = 1;
+        if (!p->reader) p->eof = 1;
+        bd_cond_broadcast(p->cv);
+        bd_mutex_unlock(p->m);
+    }
+    if (p->reader) bd_thread_join(p->reader);
+    for (int i = 0; i < p->n; i++)
+        if (p->thread[i]) bd_thread_join(p->thread[i]);
+    for (int i = 0; i < STREAM_RING; i++)
+        if (p->buf[i]) { crypto_wipe(p->buf[i], STREAM_BUF); free(p->buf[i]); }
+    if (p->cv) bd_cond_free(p->cv);
+    if (p->m) bd_mutex_free(p->m);
+    bd_hash_pool_free(p->pool);
+}
+
+/* From where src stands to its end, on threads: hashed into h, and written
+ * to the n copies of dst but those that failed already (failed[i], which
+ * gets those that fail now; *werr why the first did). 1: no thread or no
+ * memory for it, nothing was read: go on without. 0 done; -1 it could not
+ * be read, -3 a sealed source is damaged, -4 stopped; -2 no copy is left. */
+static int stream_rest(bd_source *src, bd_sink *dst, int n, int *failed, blake3_hasher *h, int64_t size, int64_t *total, int *werr)
+{
+    stream p;
+    memset(&p, 0, sizeof(p));
+    p.src = src;
+    p.dst = dst;
+    p.n = n;
+    int ok = (p.m = bd_mutex_new()) != NULL && (p.cv = bd_cond_new()) != NULL;
+    for (int i = 0; ok && i < STREAM_RING; i++) ok = (p.buf[i] = malloc(STREAM_BUF)) != NULL;
+    for (int i = 0; i < n; i++) p.err[i] = 1; /* until its writer runs */
+    for (int i = 0; ok && i < n; i++) {
+        if (failed[i]) continue;
+        p.w[i].p = &p;
+        p.w[i].index = i;
+        p.err[i] = 0;
+        ok = (p.thread[i] = bd_thread_start(stream_write, &p.w[i])) != NULL;
+    }
+    /* The reader last: once it runs, what it read must be used. */
+    if (ok) ok = (p.reader = bd_thread_start(stream_read, &p)) != NULL;
+    if (!ok) {
+        stream_end(&p);
+        return 1;
+    }
+    if (size >= STREAM_POOL_FROM && !bd_job_is_low()) p.pool = bd_hash_pool_new(0);
+    int rc = 0;
+    bd_mutex_lock(p.m);
+    for (;;) {
+        int left = n == 0;
+        for (int i = 0; i < n; i++) left |= !p.err[i];
+        if (!left) { rc = -2; break; }
+        if (p.hashed == p.produced) {
+            if (p.eof) { rc = p.read_rc; break; }
+            bd_cond_wait(p.cv, p.m);
+            continue;
+        }
+        int slot = (int)(p.hashed % STREAM_RING);
+        bd_mutex_unlock(p.m);
+        bd_hash_pool_update(p.pool, h, p.buf[slot], p.len[slot]);
+        *total += (int64_t)p.len[slot];
+        bd_io_tick((int64_t)p.len[slot]);
+        bd_mutex_lock(p.m);
+        p.hashed++;
+        bd_cond_broadcast(p.cv);
+    }
+    bd_mutex_unlock(p.m);
+    int in_use = p.in_use;
+    stream_end(&p);
+    int left = n == 0;
+    for (int i = 0; i < n; i++) {
+        if (p.err[i] && !failed[i]) {
+            failed[i] = 1;
+            if (werr && !*werr) *werr = p.err_no[i];
+        }
+        left |= !failed[i];
+    }
+    if (rc == -1) bd_open_in_use_is(in_use);
+    /* A failed write was of an earlier block than any failed read. */
+    return !left ? -2 : rc;
 }
 
 static int hash_copy(const char *path, int fresh, const uint8_t *src_key, FILE *copy_to, const uint8_t *dst_key,
@@ -415,30 +593,28 @@ static int hash_copy(const char *path, int fresh, const uint8_t *src_key, FILE *
     blake3_hasher_init(&h);
     int64_t total = 0;
     size_t high = 0; /* most of buf that was used: wiping all 1 MiB per small file was most of a backup's time */
-    int blocks = 0, piped = 0;
-    copy_pipe pipe;
+    int blocks = 0;
     while (!rc) {
         if (bd_cancel_pending()) { rc = -4; break; }
-        unsigned char *b = piped ? pipe_slot(&pipe) : buf;
-        if (!b) break; /* the writer failed; pipe_finish says so */
-        long n = read_block(&src, b, b == buf ? cap : COPY_BUF);
+        long n = read_block(&src, buf, cap);
         if (n < 0) { rc = (int)n; break; }
         if (n == 0) break;
-        if (b == buf && (size_t)n > high) high = (size_t)n;
-        blake3_hasher_update(&h, b, (size_t)n);
+        if ((size_t)n > high) high = (size_t)n;
+        blake3_hasher_update(&h, buf, (size_t)n);
         total += n;
         bd_io_tick(n);
-        if (piped) { pipe_push(&pipe, (size_t)n); continue; }
-        if (copy_to && bd_sink_write(&dst, b, (size_t)n) != 0) { rc = -2; werr = errno; break; }
+        if (copy_to && bd_sink_write(&dst, buf, (size_t)n) != 0) { rc = -2; werr = errno; break; }
         if (cap < COPY_BUF) {
             if ((size_t)n == cap) grow_buf(&buf, &cap, &high);
             continue;
         }
-        if (copy_to && ++blocks == COPY_THREAD_AFTER && n == COPY_BUF && pipe_start(&pipe, &dst) == 0) piped = 1;
+        if (++blocks == COPY_THREAD_AFTER && n == COPY_BUF) {
+            int gone = 0, r = stream_rest(&src, &dst, copy_to ? 1 : 0, &gone, &h, file_size_of(f), &total, &werr);
+            if (r == 1) continue; /* no threads: on as before */
+            rc = r;
+            break;
+        }
     }
-    /* A failed write was of an earlier block than any failed read, so it is
-     * what the serial loop would have stopped at. */
-    if (piped && pipe_finish(&pipe) != 0) { rc = -2; werr = errno; }
     if (copy_to && !rc && bd_sink_end(&dst) != 0) { rc = -2; werr = errno; }
     if (dst.sealer && bd_seal_end(dst.sealer) != 0 && !rc) { rc = -2; werr = errno; }
     bd_open_end(src.opener);
@@ -488,131 +664,6 @@ int bd_hash_copy_fresh(const char *path, const uint8_t *src_key, char hex_out[BD
 
 /* ---- One read, several copies ------------------------------------------- */
 
-enum { MULTI_MAX = 16 };
-
-/* Like copy_pipe, with one writer thread per copy. A block's buffer is
- * reused only once every copy still being written has written it. */
-typedef struct multi_pipe multi_pipe;
-typedef struct {
-    multi_pipe *p;
-    int index;
-} multi_writer;
-
-struct multi_pipe {
-    bd_sink *dst;
-    int n;
-    unsigned char *buf[COPY_RING];
-    size_t len[COPY_RING];
-    int64_t produced;
-    int64_t consumed[MULTI_MAX];
-    int err[MULTI_MAX];
-    int eof;
-    bd_mutex *m;
-    bd_cond *cv;
-    bd_thread *thread[MULTI_MAX];
-    multi_writer w[MULTI_MAX];
-};
-
-static void multi_writer_run(void *arg)
-{
-    multi_writer *w = arg;
-    multi_pipe *p = w->p;
-    int i = w->index;
-    bd_mutex_lock(p->m);
-    for (;;) {
-        while (p->consumed[i] == p->produced && !p->eof) bd_cond_wait(p->cv, p->m);
-        if (p->consumed[i] == p->produced) break;
-        int slot = (int)(p->consumed[i] % COPY_RING);
-        bd_mutex_unlock(p->m);
-        int rc = bd_sink_write(&p->dst[i], p->buf[slot], p->len[slot]);
-        bd_mutex_lock(p->m);
-        if (rc != 0) p->err[i] = 1;
-        else p->consumed[i]++;
-        bd_cond_broadcast(p->cv);
-        if (p->err[i]) break;
-    }
-    bd_mutex_unlock(p->m);
-}
-
-/* Blocks every copy still being written has written; -1 if none is left. */
-static int64_t multi_low(const multi_pipe *p)
-{
-    int64_t low = -1;
-    for (int i = 0; i < p->n; i++)
-        if (!p->err[i] && (low < 0 || p->consumed[i] < low)) low = p->consumed[i];
-    return low;
-}
-
-static void multi_free(multi_pipe *p)
-{
-    for (int i = 0; i < COPY_RING; i++)
-        if (p->buf[i]) { crypto_wipe(p->buf[i], COPY_BUF); free(p->buf[i]); }
-    bd_cond_free(p->cv);
-    bd_mutex_free(p->m);
-}
-
-/* Let the writers finish; their failures land in failed[]. */
-static void multi_finish(multi_pipe *p, int *failed)
-{
-    bd_mutex_lock(p->m);
-    p->eof = 1;
-    bd_cond_broadcast(p->cv);
-    bd_mutex_unlock(p->m);
-    for (int i = 0; i < p->n; i++)
-        if (p->thread[i]) bd_thread_join(p->thread[i]);
-    for (int i = 0; i < p->n; i++)
-        if (p->err[i]) failed[i] = 1;
-    multi_free(p);
-}
-
-/* Copies that already failed get no writer. */
-static int multi_start(multi_pipe *p, bd_sink *dst, int n, const int *failed)
-{
-    memset(p, 0, sizeof(*p));
-    p->dst = dst;
-    p->n = n;
-    int ok = (p->m = bd_mutex_new()) != NULL && (p->cv = bd_cond_new()) != NULL;
-    for (int i = 0; ok && i < COPY_RING; i++) ok = (p->buf[i] = malloc(COPY_BUF)) != NULL;
-    if (!ok) { multi_free(p); return -1; }
-    for (int i = 0; i < n; i++) {
-        p->w[i].p = p;
-        p->w[i].index = i;
-        if (failed[i]) { p->err[i] = 1; continue; }
-        if (!(p->thread[i] = bd_thread_start(multi_writer_run, &p->w[i]))) {
-            /* Stop the ones that started; the copy carries on without threads. */
-            int none[MULTI_MAX] = {0};
-            multi_finish(p, none);
-            return -1;
-        }
-    }
-    return 0;
-}
-
-static unsigned char *multi_slot(multi_pipe *p)
-{
-    bd_mutex_lock(p->m);
-    int64_t low;
-    while ((low = multi_low(p)) >= 0 && p->produced - low == COPY_RING) bd_cond_wait(p->cv, p->m);
-    unsigned char *b = low < 0 ? NULL : p->buf[p->produced % COPY_RING];
-    bd_mutex_unlock(p->m);
-    return b;
-}
-
-static void multi_push(multi_pipe *p, size_t n)
-{
-    bd_mutex_lock(p->m);
-    p->len[p->produced % COPY_RING] = n;
-    p->produced++;
-    bd_cond_broadcast(p->cv);
-    bd_mutex_unlock(p->m);
-}
-
-int bd_hash_copy_multi(const char *path, FILE *const *copy_to, const uint8_t *const *dst_keys, int n,
-                       char hex_out[BD_HASH_HEX_LEN + 1], int64_t *sizes, int *failed)
-{
-    return bd_hash_copy_many(path, copy_to, dst_keys, NULL, n, hex_out, sizes, failed);
-}
-
 int bd_hash_copy_many(const char *path, FILE *const *copy_to, const uint8_t *const *dst_keys, const int *holes, int n,
                       char hex_out[BD_HASH_HEX_LEN + 1], int64_t *sizes, int *failed)
 {
@@ -641,24 +692,20 @@ int bd_hash_copy_many(const char *path, FILE *const *copy_to, const uint8_t *con
     blake3_hasher_init(&h);
     int64_t total = 0;
     size_t high = 0;
-    int blocks = 0, piped = 0;
-    multi_pipe pipe;
+    int blocks = 0;
     while (!rc) {
         if (bd_cancel_pending()) { rc = -4; break; }
-        unsigned char *b = piped ? multi_slot(&pipe) : buf;
-        if (!b) break; /* every writer failed */
-        long got = read_block(&src, b, b == buf ? cap : COPY_BUF);
+        long got = read_block(&src, buf, cap);
         if (got < 0) { rc = (int)got; break; }
         if (got == 0) break;
-        if (b == buf && (size_t)got > high) high = (size_t)got;
-        blake3_hasher_update(&h, b, (size_t)got);
+        if ((size_t)got > high) high = (size_t)got;
+        blake3_hasher_update(&h, buf, (size_t)got);
         total += got;
         bd_io_tick(got);
-        if (piped) { multi_push(&pipe, (size_t)got); continue; }
         int left = 0;
         for (int i = 0; i < n; i++) {
             if (failed[i]) continue;
-            if (bd_sink_write(&dst[i], b, (size_t)got) != 0) failed[i] = 1;
+            if (bd_sink_write(&dst[i], buf, (size_t)got) != 0) failed[i] = 1;
             else left++;
         }
         if (!left) break;
@@ -666,9 +713,13 @@ int bd_hash_copy_many(const char *path, FILE *const *copy_to, const uint8_t *con
             if ((size_t)got == cap) grow_buf(&buf, &cap, &high);
             continue;
         }
-        if (++blocks == COPY_THREAD_AFTER && got == COPY_BUF && multi_start(&pipe, dst, n, failed) == 0) piped = 1;
+        if (++blocks == COPY_THREAD_AFTER && got == COPY_BUF) {
+            int r = stream_rest(&src, dst, n, failed, &h, file_size_of(f), &total, NULL);
+            if (r == 1) continue; /* no threads: on as before */
+            if (r != -2) rc = r; /* -2: every copy failed: failed[] says so */
+            break;
+        }
     }
-    if (piped) multi_finish(&pipe, failed);
     int left = 0;
     for (int i = 0; i < n; i++) {
         if (!rc && !failed[i] && bd_sink_end(&dst[i]) != 0) failed[i] = 1;
@@ -759,7 +810,7 @@ static int unwrap_key(const char *pass, const uint8_t block[BD_KEY_BLOCK], uint8
 }
 
 /* 0, -1 out of memory, -4 no random numbers. */
-static int make_key_block(const char *pass, const uint8_t key[32], uint8_t block[BD_KEY_BLOCK])
+int bd_make_key_block(const char *pass, const uint8_t key[32], uint8_t block[BD_KEY_BLOCK])
 {
     uint8_t kek[32];
     if (random_bytes(block, 16) != 0) return -4;
@@ -769,11 +820,6 @@ static int make_key_block(const char *pass, const uint8_t key[32], uint8_t block
     int rc = wrap_key(kek, key, block);
     crypto_wipe(kek, sizeof(kek));
     return rc;
-}
-
-int bd_make_key_block(const char *pass, const uint8_t key[32], uint8_t block[BD_KEY_BLOCK])
-{
-    return make_key_block(pass, key, block);
 }
 
 int bd_unwrap_key_block(const char *pass, const uint8_t block[BD_KEY_BLOCK], uint8_t key[32])
@@ -886,7 +932,7 @@ bd_status bd_catalog_set_passphrase(bd_catalog *cat, const char *passphrase)
     int rc = 0;
     if (cat->have_key) memcpy(key, cat->key, 32); /* changing the passphrase keeps the key */
     else if (random_bytes(key, 32) != 0) rc = -4;
-    if (rc == 0) rc = make_key_block(passphrase, key, block);
+    if (rc == 0) rc = bd_make_key_block(passphrase, key, block);
     if (rc != 0) {
         /* Nothing was stored; the catalog is as it was. */
         crypto_wipe(key, sizeof(key));
@@ -984,7 +1030,7 @@ bd_status bd_catalog_set_file_encrypted(bd_catalog *cat, int on)
     h.flags = (h.flags & ~(uint32_t)BD_DBH_ENCRYPTED) | (on ? BD_DBH_ENCRYPTED : 0);
     if (on) bd_no_crash_dumps_of_memory();
     bd_pf_report rep;
-    int rc = bd_pf_recrypt_open(cat->pf, &h, on ? cat->key : NULL, &rep);
+    int rc = bd_pf_recrypt(cat->pf, &h, on ? cat->key : NULL, &rep);
     if (on != bd_catalog_file_encrypted(cat) || rc != BD_PF_OK) {
         if (bd_db_trouble(cat, "change the encryption")) return BD_ERR_DB;
         if (rc == BD_PF_FULL) return bd_fail_io(cat, BD_ERR_IO, ENOSPC, "cannot write the database anew beside %s", cat->path);
@@ -1191,7 +1237,7 @@ bd_status bd_catalog_keep_recovery_key(bd_catalog *cat, const char *recovery_key
     uint8_t block[BD_KEY_BLOCK], pass[BD_KEY_BLOCK];
     char norm[RECOVERY_CHARS + 1];
     if (recovery_normalize(recovery_key, norm) != 0) return bd_fail(cat, BD_ERR_INVALID, "that is not a recovery key");
-    int mk = make_key_block(norm, cat->key, block);
+    int mk = bd_make_key_block(norm, cat->key, block);
     crypto_wipe(norm, sizeof(norm));
     if (mk != 0)
         return mk == -4 ? bd_fail(cat, BD_ERR_IO, "the system could not supply random numbers")

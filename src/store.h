@@ -38,9 +38,21 @@ typedef struct {
     /* Optional (NULL: upload and move one by one). Give a group of files
      * written under from[i] their names to[i], as bd_settle_files: their
      * data on the disk first, then the names, never over a file there.
-     * result[i] as bd_settle_files gives it. 0, or -1 when nothing was
-     * done (out of memory). */
-    int (*settle)(bd_store *s, char **from, char **to, size_t n, int *result, int *why);
+     * from, to: as rel. 0, or -1 when nothing was done (out of memory). */
+    int (*settle)(bd_store *s, bd_settle_item *v, size_t n);
+    /* Optional. Before files are written: opens the store's bd_settler, so
+     * that settle knows of every write that failed since. */
+    void (*writing)(bd_store *s);
+    /* Optional. Is nothing at rel, and could a file be made there, as far as
+     * a listing of its folder made in this run knows? 1 yes; 0 not known:
+     * ask stat. Only a hint: nothing on it takes a name that is taken. */
+    int (*nothing_at)(bd_store *s, const char *rel);
+    /* Optional. The folder of rel was made, or listed, in this run. */
+    int (*folder_ready)(bd_store *s, const char *rel);
+    /* Optional. The folder of rel was just made. */
+    void (*folder_made)(bd_store *s, const char *rel);
+    /* Optional. What was listed counts no more. */
+    void (*forget)(bd_store *s);
 } bd_store_ops;
 
 struct bd_store {
@@ -72,5 +84,8 @@ char *bd_temp_file(const char *tag);
 
 /* Local drives. */
 bd_store *bd_store_local(bd_catalog *cat, int64_t media_id, const char *root);
+/* A folder that is no drive of BRODALF's (where a restore writes): paths
+ * are relative to it. */
+bd_store *bd_store_folder(bd_catalog *cat, const char *folder);
 
 #endif

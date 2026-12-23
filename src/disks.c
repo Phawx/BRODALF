@@ -717,7 +717,7 @@ static void standing_fn(sqlite3_context *ctx, int argc, sqlite3_value **argv)
                                                                                   : (s & BD_STAND_MAYBE_WIPED) != 0);
 }
 
-int bd_drives_now_fill(bd_catalog *cat)
+int bd_drives_sql(bd_catalog *cat)
 {
     static const char *const names[] = {"drive_counts", "drive_gone", "drive_uncounted", "drive_doubt", "drive_lost_why", "drive_wiped",
                                         "drive_maybe_wiped"};
@@ -725,13 +725,8 @@ int bd_drives_now_fill(bd_catalog *cat)
         if (sqlite3_create_function_v2(cat->db, names[i], 1, SQLITE_UTF8 | SQLITE_DETERMINISTIC | SQLITE_INNOCUOUS, (void *)(intptr_t)i,
                                        standing_fn, NULL, NULL, NULL) != SQLITE_OK)
             return -1;
-    /* What other files ask of the drives, worked out as it is asked and
-     * kept nowhere. */
+    /* Worked out as it is asked, and kept nowhere. */
     return bd_exec(cat,
-                   "CREATE TEMP VIEW IF NOT EXISTS drive_now AS SELECT id AS media_id, COALESCE(disk_id,-id) AS disk,"
-                   " secondary<>0 OR NOT drive_counts(standing) AS off, drive_gone(standing) AS gone FROM main.media;"
-                   "CREATE TEMP VIEW IF NOT EXISTS uncounted AS SELECT id AS media_id, drive_uncounted(standing) AS why FROM main.media"
-                   " WHERE drive_uncounted(standing)<>0;"
                    "CREATE TEMP VIEW IF NOT EXISTS same_disk AS SELECT m.id AS media_id, s.id AS source_id FROM main.media m"
                    " JOIN main.sources s ON s.disk_id=m.disk_id WHERE s.active<>0 AND m.kind='drive';");
 }

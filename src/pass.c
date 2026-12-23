@@ -204,7 +204,7 @@ bd_pass *bd_pass_open(bd_catalog *cat)
     w->cat = cat;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT m.id, m.label, m.secondary<>0, EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id),"
-                           " m.secondary<>0 OR NOT drive_counts(m.standing), drive_gone(m.standing), COALESCE(m.disk_id,-m.id),"
+                           " drive_gone(m.standing), COALESCE(m.disk_id,-m.id),"
                            " drive_uncounted(m.standing), m.retired_ms IS NOT NULL,"
                            " MAX(COALESCE(m.through_ms,0),COALESCE((SELECT CAST(value AS INTEGER) FROM settings"
                            "  WHERE key='deletions_accepted_ms'),0)), m.kind='drive',"
@@ -234,16 +234,16 @@ bd_pass *bd_pass_open(bd_catalog *cat)
         d->label = bd_strdup((const char *)sqlite3_column_text(q, 1));
         d->secondary = sqlite3_column_int(q, 2);
         d->connected = sqlite3_column_int(q, 3);
-        d->off = sqlite3_column_int(q, 4);
-        d->gone = sqlite3_column_int(q, 5);
-        d->uncounted = sqlite3_column_int(q, 7);
-        d->retired = sqlite3_column_int(q, 8);
-        d->through_ms = sqlite3_column_int64(q, 9);
-        d->is_drive = sqlite3_column_int(q, 10);
-        d->test = sqlite3_column_int(q, 11);
-        d->location = bd_strdup((const char *)sqlite3_column_text(q, 12));
-        d->lost_why = bd_strdup((const char *)sqlite3_column_text(q, 13));
-        disks[w->n_drives] = sqlite3_column_int64(q, 6);
+        d->off = !bd_drive_counts(cat, d->id);
+        d->gone = sqlite3_column_int(q, 4);
+        d->uncounted = sqlite3_column_int(q, 6);
+        d->retired = sqlite3_column_int(q, 7);
+        d->through_ms = sqlite3_column_int64(q, 8);
+        d->is_drive = sqlite3_column_int(q, 9);
+        d->test = sqlite3_column_int(q, 10);
+        d->location = bd_strdup((const char *)sqlite3_column_text(q, 11));
+        d->lost_why = bd_strdup((const char *)sqlite3_column_text(q, 12));
+        disks[w->n_drives] = sqlite3_column_int64(q, 5);
         for (d->disk = 0; disks[d->disk] != disks[w->n_drives];) d->disk++;
         if (!d->label || !d->location || !d->lost_why) ok = 0;
         w->n_drives++;

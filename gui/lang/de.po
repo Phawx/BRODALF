@@ -249,6 +249,20 @@ msgstr ""
 "from a backup drive...; auf Spanisch Registerkarte Restaurar und Archivo > Recuperar la\n"
 "base de datos de una unidad de copia de seguridad...\n"
 
+msgid ""
+"Without BRODALF: your files are in <database id>\\<backup root> in this folder, with their\n"
+"own names and folders, unless the backup was encrypted (files ending in .bdenc) or hides names.\n"
+"Each folder holds the first copy made of each file; newer versions are in .versions folders.\n"
+"Beside the database copies in <database id>, the newest-copies-r<number>-<letters>.txt with the highest\n"
+"number lists each file whose newest copy is somewhere else on this drive, and where.\n"
+msgstr ""
+"Ohne BRODALF: Ihre Dateien liegen in <Datenbankkennung>\\<Quellordner> in diesem Ordner, mit ihren\n"
+"eigenen Namen und Ordnern, außer wenn die Sicherung verschlüsselt war (Dateien mit der Endung\n"
+".bdenc) oder Namen verbirgt. Jeder Ordner enthält die erste Kopie, die von jeder Datei gemacht\n"
+"wurde; neuere Versionen liegen in .versions-Ordnern. Neben den Kopien der Datenbank in\n"
+"<Datenbankkennung> nennt die newest-copies-r<Nummer>.txt mit der höchsten Nummer jede Datei,\n"
+"deren neueste Kopie woanders auf diesem Laufwerk liegt, und wo.\n"
+
 msgid "file"
 msgid_plural "files"
 msgstr[0] "Datei"
@@ -416,6 +430,46 @@ msgstr ""
 "Die Datenbank %ls liegt auf %ls, und das ist jetzt nicht da. Schließen Sie den Datenträger an (oder verbinden Sie die Freigabe) und versuchen Sie es dann erneut."
 
 #, c-format
+msgid ""
+"Could not save the database at %ls: it needs about %ls free there, and only %ls is."
+msgstr ""
+"Die Datenbank unter %ls konnte nicht gespeichert werden: Sie braucht dort etwa %ls freien Platz, frei sind nur %ls."
+
+#, c-format
+msgid ""
+"The database at %ls cannot be opened: another program has the file open. Close that program, or wait until it is done, then try again."
+msgstr ""
+"Die Datenbank unter %ls kann nicht geöffnet werden: Ein anderes Programm hat die Datei offen. Schließen Sie es oder warten Sie, bis es fertig ist, und versuchen Sie es dann erneut."
+
+#, c-format
+msgid "%ls is damaged: its beginning does not fit its passphrase."
+msgstr "%ls ist beschädigt: Der Anfang der Datei passt nicht zur Passphrase."
+
+#, c-format
+msgid ""
+"%ls lacks its newest changes. BRODALF was cut short while it was open, and they are in %ls-wal, which is not beside it. If you have that file, put it back beside it, then open the database again."
+msgstr ""
+"In %ls fehlen die neuesten Änderungen. BRODALF wurde unterbrochen, während die Datenbank offen war; die Änderungen stehen in %ls-wal, und diese Datei liegt nicht daneben. Wenn Sie sie haben, legen Sie sie wieder daneben und öffnen Sie die Datenbank erneut."
+
+#, c-format
+msgid ""
+"%ls and %ls-wal beside it do not belong together: one of the two was put there from somewhere else. Put the two back as they were, then open the database again."
+msgstr ""
+"%ls und %ls-wal daneben gehören nicht zusammen: Eine der beiden Dateien stammt von woanders. Stellen Sie beide wieder so her, wie sie waren, und öffnen Sie die Datenbank erneut."
+
+#, c-format
+msgid ""
+"BRODALF cannot go on: the database %ls is damaged (%ls). Close it and recover it from the newest copy on a backup drive. The files on the drives are not touched by this."
+msgstr ""
+"BRODALF kann nicht weitermachen: Die Datenbank %ls ist beschädigt (%ls). Schließen Sie sie und stellen Sie sie aus der neuesten Kopie auf einem Sicherungslaufwerk wieder her. Die Dateien auf den Laufwerken sind davon nicht betroffen."
+
+#, c-format
+msgid ""
+"%ls is damaged: its beginning belongs to another database than the rest of it."
+msgstr ""
+"%ls ist beschädigt: Der Anfang der Datei gehört zu einer anderen Datenbank als der Rest."
+
+#, c-format
 msgid "%ls is not a BRODALF database."
 msgstr "%ls ist keine BRODALF-Datenbank."
 
@@ -423,6 +477,97 @@ msgstr "%ls ist keine BRODALF-Datenbank."
 msgid "%ls is damaged: it does not start as a BRODALF database does."
 msgstr ""
 "%ls ist beschädigt: Die Datei beginnt nicht so, wie eine BRODALF-Datenbank beginnt."
+
+#, c-format
+msgid "%ls is damaged: its beginning is not what BRODALF wrote."
+msgstr ""
+"%ls ist beschädigt: Der Anfang der Datei ist nicht das, was BRODALF geschrieben hat."
+
+#, c-format
+msgid ""
+"%ls is a copy of a database, as BRODALF puts one on each drive. Recover it to a new database."
+msgstr ""
+"%ls ist eine Kopie einer Datenbank, wie BRODALF sie auf jedes Laufwerk legt. Stellen Sie daraus eine neue Datenbank wieder her."
+
+#, c-format
+msgid ""
+"%ls has a second name (a hard link), and a change of its encryption would give each name a database of its own. Copy it to a file of its own and open that one. Nothing was changed."
+msgstr ""
+"%ls hat einen zweiten Namen (eine feste Verknüpfung), und beim Ändern der Verschlüsselung bekäme jeder Name eine eigene Datenbank. Kopieren Sie sie in eine eigene Datei und öffnen Sie diese. Es wurde nichts geändert."
+
+#, c-format
+msgid "%ls is another database now than the one that was open."
+msgstr "%ls ist jetzt eine andere Datenbank als die, die offen war."
+
+#, c-format
+msgid "Could not change the passphrase of %ls: %ls"
+msgstr "Die Passphrase von %ls konnte nicht geändert werden: %ls"
+
+msgid "Something is encrypted with this passphrase."
+msgstr "Mit dieser Passphrase ist etwas verschlüsselt."
+
+#, c-format
+msgid "Nothing was changed, as the database could not be written: %ls"
+msgstr ""
+"Es wurde nichts geändert, weil die Datenbank nicht geschrieben werden konnte: %ls"
+
+#, c-format
+msgid "Could not change the encryption of %ls: %ls"
+msgstr "Die Verschlüsselung von %ls konnte nicht geändert werden: %ls"
+
+#, c-format
+msgid "Could not write the database anew beside %ls: %ls"
+msgstr "Die Datenbank konnte neben %ls nicht neu geschrieben werden: %ls"
+
+#, c-format
+msgid "The database's encryption was changed, but not all went well: %ls"
+msgstr ""
+"Die Verschlüsselung der Datenbank wurde geändert, aber nicht alles ging gut: %ls"
+
+#, c-format
+msgid "The database's encryption was not changed: %ls"
+msgstr "Die Verschlüsselung der Datenbank wurde nicht geändert: %ls"
+
+#, c-format
+msgid ""
+"The copy of the database on the drive did not read back right (number %ls)."
+msgstr ""
+"Die Kopie der Datenbank auf dem Laufwerk ließ sich nicht fehlerfrei zurücklesen (Nummer %ls)."
+
+#, c-format
+msgid "The copy of the database on the drive did not read back right (%ls)."
+msgstr ""
+"Die Kopie der Datenbank auf dem Laufwerk ließ sich nicht fehlerfrei zurücklesen (%ls)."
+
+#, c-format
+msgid "The database could not be copied: %ls"
+msgstr "Die Datenbank konnte nicht kopiert werden: %ls"
+
+#, c-format
+msgid "The database cannot be written: %ls"
+msgstr "Die Datenbank kann nicht geschrieben werden: %ls"
+
+msgid ""
+"Enter the passphrase to put a copy of the database on an encrypted drive."
+msgstr ""
+"Geben Sie die Passphrase ein, um eine Kopie der Datenbank auf ein verschlüsseltes Laufwerk zu legen."
+
+#, c-format
+msgid "%ls was made by another version of BRODALF."
+msgstr "%ls stammt von einer anderen Version von BRODALF."
+
+#, c-format
+msgid "%ls is not a copy of a BRODALF database."
+msgstr "%ls ist keine Kopie einer BRODALF-Datenbank."
+
+#, c-format
+msgid "%ls: the database %ls cannot be written: %ls"
+msgstr "%ls: Die Datenbank %ls kann nicht geschrieben werden: %ls"
+
+#, c-format
+msgid "%ls: the disk the database %ls is on is full. Free up room on it."
+msgstr ""
+"%ls: Der Datenträger mit der Datenbank %ls ist voll. Schaffen Sie dort Platz."
 
 #, c-format
 msgid "The drive ID on %ls belongs to another database."
@@ -466,10 +611,6 @@ msgstr "Diese Datei ist nicht in der Datenbank."
 #, c-format
 msgid "%ls is not in the database."
 msgstr "%ls ist nicht in der Datenbank."
-
-#, c-format
-msgid "The database could not be copied: %ls"
-msgstr "Die Datenbank konnte nicht kopiert werden: %ls"
 
 #, c-format
 msgid "Scanning %ls"
@@ -1521,6 +1662,12 @@ msgid ""
 "\"%ls\" is plugged in at %ls, with its drive ID file, so the disk at %ls is another one. Nothing was changed."
 msgstr ""
 "„%ls“ ist unter %ls mit seiner Laufwerkskennungsdatei angeschlossen, daher ist der Datenträger unter %ls ein anderer. Nichts wurde geändert."
+
+#, c-format
+msgid ""
+"%ls is in another USB case than last time, or this is a copy of its whole disk. Its copies count as long as what was copied to it last is on it."
+msgstr ""
+"%ls steckt in einem anderen USB-Gehäuse als beim letzten Mal, oder dies ist eine Kopie des ganzen Datenträgers. Seine Kopien zählen, solange das zuletzt Kopierte darauf ist."
 
 #, c-format
 msgid ""
@@ -2763,6 +2910,10 @@ msgid "Stopped. What was done until then is kept."
 msgstr "Abgebrochen. Was bis dahin erledigt war, bleibt erhalten."
 
 #, c-format
+msgid "Could not open %ls: %ls"
+msgstr "%ls konnte nicht geöffnet werden: %ls"
+
+#, c-format
 msgid "Could not open %ls."
 msgstr "%ls konnte nicht geöffnet werden."
 
@@ -3552,6 +3703,12 @@ msgstr ""
 
 #, c-format
 msgid ""
+"%ls: nothing could be written to it (it is read-only, or gives no permission). Make it writable, then back up to it again."
+msgstr ""
+"%ls: Darauf konnte nichts geschrieben werden (es ist schreibgeschützt oder erteilt keine Berechtigung). Machen Sie es beschreibbar und sichern Sie dann erneut darauf."
+
+#, c-format
+msgid ""
 "%ls: the list of where each file's newest copy is could not be written to it, so the list there misses this backup. Back up to it again to put one there."
 msgstr ""
 "%ls: Die Liste, wo die neueste Kopie jeder Datei liegt, konnte nicht darauf geschrieben werden, daher fehlt der Liste dort diese Sicherung. Sichern Sie noch einmal darauf, um eine dort abzulegen."
@@ -4137,6 +4294,11 @@ msgstr ""
 " Die Datenbank konnte nicht auf das Laufwerk kopiert werden, daher weiß keine Kopie dort, was diese Sicherung kopiert hat: Sichern Sie noch einmal darauf, um eine dort abzulegen."
 
 msgid ""
+" Nothing could be written to the drive (it is read-only, or gives no permission). Make it writable, then back up to it again."
+msgstr ""
+" Auf das Laufwerk konnte nichts geschrieben werden (es ist schreibgeschützt oder erteilt keine Berechtigung). Machen Sie es beschreibbar und sichern Sie dann erneut darauf."
+
+msgid ""
 " The list of where each file's newest copy is could not be written to the drive, so the list there misses this backup: back up to it again to put one there."
 msgstr ""
 " Die Liste, wo die neueste Kopie jeder Datei liegt, konnte nicht auf das Laufwerk geschrieben werden, daher fehlt der Liste dort diese Sicherung: Sichern Sie noch einmal darauf, um eine dort abzulegen."
@@ -4363,6 +4525,12 @@ msgstr "Wiederherstellen von %ls nach %ls"
 #, c-format
 msgid "Restoring into %ls"
 msgstr "Wiederherstellen nach %ls"
+
+#, c-format
+msgid ""
+"The database could not be written before the restore, so a power cut during it would leave nothing to continue from: %ls"
+msgstr ""
+"Die Datenbank konnte vor der Wiederherstellung nicht geschrieben werden. Nach einem Stromausfall währenddessen ließe sie sich also nicht fortsetzen: %ls"
 
 msgid "unknown error"
 msgstr "unbekannter Fehler"
@@ -4602,6 +4770,10 @@ msgstr ""
 msgid "Failed: %ls"
 msgstr "Fehlgeschlagen: %ls"
 
+#, c-format
+msgid "The database could not be written (%ls)."
+msgstr "Die Datenbank konnte nicht geschrieben werden (%ls)."
+
 msgid "Updating the figures for your drives and files..."
 msgstr "Die Zahlen zu Ihren Laufwerken und Dateien werden aktualisiert..."
 
@@ -4774,6 +4946,16 @@ msgid "Show the app log"
 msgstr "App-Protokoll anzeigen"
 
 msgid ""
+"If it closes now, the last of what was done may not be in the database file. Your files and the copies already on your drives are not touched: a scan and a backup catch up."
+msgstr ""
+"Wenn sie jetzt geschlossen wird, fehlt in der Datenbankdatei vielleicht das zuletzt Erledigte. Ihre Dateien und die Kopien auf Ihren Laufwerken sind nicht betroffen: Ein Scan und eine Sicherung holen das nach."
+
+msgid ""
+"The last of what was done may not be in the database file. What was done before it is."
+msgstr ""
+"In der Datenbankdatei fehlt vielleicht das zuletzt Erledigte. Alles davor steht darin."
+
+msgid ""
 "Try again\n"
 "After making room on its disk, or plugging that disk in again."
 msgstr ""
@@ -4789,8 +4971,21 @@ msgstr "Datenbank trotzdem schließen"
 msgid "Not now"
 msgstr "Jetzt nicht"
 
+msgid "The database could not be written"
+msgstr "Die Datenbank konnte nicht geschrieben werden"
+
+msgid "The disk with the database is back, and BRODALF goes on with it."
+msgstr ""
+"Der Datenträger mit der Datenbank ist wieder da, und BRODALF macht damit weiter."
+
 msgid "Saved"
 msgstr "Gespeichert"
+
+msgid "The database could not be written."
+msgstr "Die Datenbank konnte nicht geschrieben werden."
+
+msgid "The database is written."
+msgstr "Die Datenbank ist geschrieben."
 
 #, c-format
 msgid ""
@@ -5191,6 +5386,12 @@ msgid ""
 msgstr ""
 "Es liegt auf demselben Datenträger wie %ls, das als verloren oder defekt gemeldet ist. Ist dieser Datenträger verloren oder defekt, dann auch dieses Laufwerk: Melden Sie es ebenfalls, denn bis dahin zählen seine Kopien."
 
+#, c-format
+msgid ""
+"It may be on the same disk as %ls: their disks have the same ID, as one disk has in two USB cases, or a disk and its clone. Plug both in at once to tell. Until then, copies on the two count as two places."
+msgstr ""
+"Es liegt vielleicht auf demselben Datenträger wie %ls: Ihre Datenträger haben dieselbe Kennung, wie ein Datenträger in zwei USB-Gehäusen oder ein Datenträger und sein Klon. Schließen Sie beide gleichzeitig an, um es zu klären. Bis dahin zählen Kopien auf den beiden als zwei Orte."
+
 msgid ""
 "Where it was last seen, there is no BRODALF folder now, and the disk there does not say which it is. If it is this drive, wiped, set it up again: its copies count until then."
 msgstr ""
@@ -5266,11 +5467,6 @@ msgid ""
 "You will get version %d, as it was on %ls (%ls). The newest version, %d (%ls), has no copy yet: back it up first to keep it."
 msgstr ""
 "Sie erhalten Version %d, wie sie am %ls war (%ls). Die neueste Version, %d (%ls), hat noch keine Kopie: Sichern Sie sie zuerst, um sie zu behalten."
-
-msgid ""
-"Which of its earlier versions was current last is not known (the database is from before BRODALF 0.23.0), so this is the newest of them."
-msgstr ""
-"Welche seiner früheren Versionen zuletzt aktuell war, ist nicht bekannt (die Datenbank stammt aus der Zeit vor BRODALF 0.23.0), daher ist dies die neueste davon."
 
 #, c-format
 msgid "plugged in at %ls"
@@ -6961,6 +7157,11 @@ msgstr ""
 msgid "it looks wiped: its copies do not count until it is set up again"
 msgstr ""
 "es sieht geleert aus: Seine Kopien zählen nicht, bis es wieder eingerichtet ist"
+
+#, c-format
+msgid "it may be on the same disk as %ls: plug both in at once to tell"
+msgstr ""
+"es liegt vielleicht auf demselben Datenträger wie %ls: Schließen Sie beide gleichzeitig an, um es zu klären"
 
 msgid ""
 "it is an older copy of the drive, or lost what was copied last: its copies do not count until every copy on it is checked"
@@ -13926,6 +14127,17 @@ msgstr[1] ""
 "Ihre Ordner wurden beim letzten Scan nicht so gefunden, wie sie waren, daher werden neue und geänderte Dateien darin nicht gesichert. Jede bisher bekannte Datei hat ihre Kopien."
 
 #, c-format
+msgid "Plug in %ls and %ls at once to be sure of your copies"
+msgstr ""
+"Schließen Sie %ls und %ls gleichzeitig an, um Ihrer Kopien sicher zu sein"
+
+#, c-format
+msgid ""
+"%ls may be on the same disk as %ls: their disks have the same ID, as one disk has in two USB cases, or a disk and its clone. If they are one disk, your files have a copy fewer than counted now."
+msgstr ""
+"%ls liegt vielleicht auf demselben Datenträger wie %ls: Ihre Datenträger haben dieselbe Kennung, wie ein Datenträger in zwei USB-Gehäusen oder ein Datenträger und sein Klon. Ist es ein und derselbe, haben Ihre Dateien eine Kopie weniger, als jetzt gezählt wird."
+
+#, c-format
 msgid ""
 "Every file known at the last scan has %d copies, in %d different places"
 msgstr ""
@@ -14778,6 +14990,18 @@ msgstr[1] "Die %d übersprungenen Dateien vergleichen..."
 msgid "Eject %ls"
 msgstr "%ls auswerfen"
 
+#, c-format
+msgid "%ls, but the database could not be written"
+msgstr "%ls, aber die Datenbank konnte nicht geschrieben werden"
+
+#, c-format
+msgid "%ls. The last of what the job did may not be in the database file."
+msgstr ""
+"%ls. In der Datenbankdatei fehlt vielleicht das Letzte, was der Auftrag erledigt hat."
+
+msgid "Try again"
+msgstr "Erneut versuchen"
+
 msgid ""
 "That drive cannot be backed up to now: it was marked lost or broken, is not plugged in, or has nothing left to repair. Local backups shows where it stands."
 msgstr ""
@@ -15043,6 +15267,10 @@ msgid "Stop the running job. What was done until then is kept."
 msgstr ""
 "Den laufenden Vorgang abbrechen. Was bis dahin erledigt war, bleibt erhalten."
 
+#, c-format
+msgid " The database could not be written after it: %ls"
+msgstr " Die Datenbank konnte danach nicht geschrieben werden: %ls"
+
 msgid ""
 "Some of what this needs is encrypted: an encrypted drive, or folders you chose to encrypt. Enter the passphrase to continue."
 msgstr ""
@@ -15238,6 +15466,12 @@ msgstr "Andere Datenbank öffnen..."
 msgid "Recover from a backup drive..."
 msgstr "Von einem Sicherungslaufwerk zurückholen..."
 
+#, c-format
+msgid ""
+"The database could not be written as it closed, so the last of what was done may not be in it: %ls"
+msgstr ""
+"Die Datenbank konnte beim Schließen nicht geschrieben werden, daher fehlt darin vielleicht das zuletzt Erledigte: %ls"
+
 msgid "The database is closed. File > Open database... opens one."
 msgstr ""
 "Die Datenbank ist geschlossen. „Datei > Datenbank öffnen...“ öffnet eine."
@@ -15340,6 +15574,19 @@ msgstr "Zurückholen"
 
 msgid "The database could not be opened."
 msgstr "Die Datenbank konnte nicht geöffnet werden."
+
+#, c-format
+msgid ""
+"%ls\n"
+"\n"
+"What was done before the disk went away is in the database file on it."
+msgstr ""
+"%ls\n"
+"\n"
+"Was erledigt war, bevor der Datenträger weg war, steht in der Datenbankdatei darauf."
+
+msgid "The database is closed, as the disk it is on is not there."
+msgstr "Die Datenbank ist geschlossen, weil ihr Datenträger nicht da ist."
 
 #, c-format
 msgid ""
@@ -15700,6 +15947,9 @@ msgstr ""
 msgid "The database could not be recovered."
 msgstr "Die Datenbank konnte nicht zurückgeholt werden."
 
+msgid "not known"
+msgstr "nicht bekannt"
+
 #, c-format
 msgid ""
 "The database open now, %ls, is not lost: it was saved %ls. The copy found is of another line of it, saved %ls.\n"
@@ -15909,258 +16159,3 @@ msgstr "Auch die Namen der Dateien und Ordner dort verbergen"
 
 msgid "Add it"
 msgstr "Hinzufügen"
-
-msgid ""
-"Without BRODALF: your files are in <database id>\\<backup root> in this folder, with their\n"
-"own names and folders, unless the backup was encrypted (files ending in .bdenc) or hides names.\n"
-"Each folder holds the first copy made of each file; newer versions are in .versions folders.\n"
-"Beside the database copies in <database id>, the newest-copies-r<number>-<letters>.txt with the highest\n"
-"number lists each file whose newest copy is somewhere else on this drive, and where.\n"
-msgstr ""
-"Ohne BRODALF: Ihre Dateien liegen in <Datenbankkennung>\\<Quellordner> in diesem Ordner, mit ihren\n"
-"eigenen Namen und Ordnern, außer wenn die Sicherung verschlüsselt war (Dateien mit der Endung\n"
-".bdenc) oder Namen verbirgt. Jeder Ordner enthält die erste Kopie, die von jeder Datei gemacht\n"
-"wurde; neuere Versionen liegen in .versions-Ordnern. Neben den Kopien der Datenbank in\n"
-"<Datenbankkennung> nennt die newest-copies-r<Nummer>.txt mit der höchsten Nummer jede Datei,\n"
-"deren neueste Kopie woanders auf diesem Laufwerk liegt, und wo.\n"
-
-#, c-format
-msgid ""
-"Could not save the database at %ls: it needs about %ls free there, and only %ls is."
-msgstr ""
-"Die Datenbank unter %ls konnte nicht gespeichert werden: Sie braucht dort etwa %ls freien Platz, frei sind nur %ls."
-
-#, c-format
-msgid ""
-"The database at %ls cannot be opened: another program has the file open. Close that program, or wait until it is done, then try again."
-msgstr ""
-"Die Datenbank unter %ls kann nicht geöffnet werden: Ein anderes Programm hat die Datei offen. Schließen Sie es oder warten Sie, bis es fertig ist, und versuchen Sie es dann erneut."
-
-#, c-format
-msgid "%ls is damaged: its beginning does not fit its passphrase."
-msgstr "%ls ist beschädigt: Der Anfang der Datei passt nicht zur Passphrase."
-
-#, c-format
-msgid ""
-"%ls lacks its newest changes. BRODALF was cut short while it was open, and they are in %ls-wal, which is not beside it. If you have that file, put it back beside it, then open the database again."
-msgstr ""
-"In %ls fehlen die neuesten Änderungen. BRODALF wurde unterbrochen, während die Datenbank offen war; die Änderungen stehen in %ls-wal, und diese Datei liegt nicht daneben. Wenn Sie sie haben, legen Sie sie wieder daneben und öffnen Sie die Datenbank erneut."
-
-#, c-format
-msgid ""
-"%ls and %ls-wal beside it do not belong together: one of the two was put there from somewhere else. Put the two back as they were, then open the database again."
-msgstr ""
-"%ls und %ls-wal daneben gehören nicht zusammen: Eine der beiden Dateien stammt von woanders. Stellen Sie beide wieder so her, wie sie waren, und öffnen Sie die Datenbank erneut."
-
-#, c-format
-msgid ""
-"BRODALF cannot go on: the database %ls is damaged (%ls). Close it and recover it from the newest copy on a backup drive. The files on the drives are not touched by this."
-msgstr ""
-"BRODALF kann nicht weitermachen: Die Datenbank %ls ist beschädigt (%ls). Schließen Sie sie und stellen Sie sie aus der neuesten Kopie auf einem Sicherungslaufwerk wieder her. Die Dateien auf den Laufwerken sind davon nicht betroffen."
-
-#, c-format
-msgid ""
-"%ls is damaged: its beginning belongs to another database than the rest of it."
-msgstr ""
-"%ls ist beschädigt: Der Anfang der Datei gehört zu einer anderen Datenbank als der Rest."
-
-#, c-format
-msgid "%ls is damaged: its beginning is not what BRODALF wrote."
-msgstr ""
-"%ls ist beschädigt: Der Anfang der Datei ist nicht das, was BRODALF geschrieben hat."
-
-#, c-format
-msgid ""
-"%ls is a copy of a database, as BRODALF puts one on each drive. Recover it to a new database."
-msgstr ""
-"%ls ist eine Kopie einer Datenbank, wie BRODALF sie auf jedes Laufwerk legt. Stellen Sie daraus eine neue Datenbank wieder her."
-
-#, c-format
-msgid ""
-"%ls has a second name (a hard link), and a change of its encryption would give each name a database of its own. Copy it to a file of its own and open that one. Nothing was changed."
-msgstr ""
-"%ls hat einen zweiten Namen (eine feste Verknüpfung), und beim Ändern der Verschlüsselung bekäme jeder Name eine eigene Datenbank. Kopieren Sie sie in eine eigene Datei und öffnen Sie diese. Es wurde nichts geändert."
-
-#, c-format
-msgid "%ls is another database now than the one that was open."
-msgstr "%ls ist jetzt eine andere Datenbank als die, die offen war."
-
-#, c-format
-msgid "Could not change the passphrase of %ls: %ls"
-msgstr "Die Passphrase von %ls konnte nicht geändert werden: %ls"
-
-msgid "Something is encrypted with this passphrase."
-msgstr "Mit dieser Passphrase ist etwas verschlüsselt."
-
-#, c-format
-msgid "Nothing was changed, as the database could not be written: %ls"
-msgstr ""
-"Es wurde nichts geändert, weil die Datenbank nicht geschrieben werden konnte: %ls"
-
-#, c-format
-msgid "Could not change the encryption of %ls: %ls"
-msgstr "Die Verschlüsselung von %ls konnte nicht geändert werden: %ls"
-
-#, c-format
-msgid "Could not write the database anew beside %ls: %ls"
-msgstr "Die Datenbank konnte neben %ls nicht neu geschrieben werden: %ls"
-
-#, c-format
-msgid "The database's encryption was changed, but not all went well: %ls"
-msgstr ""
-"Die Verschlüsselung der Datenbank wurde geändert, aber nicht alles ging gut: %ls"
-
-#, c-format
-msgid "The database's encryption was not changed: %ls"
-msgstr "Die Verschlüsselung der Datenbank wurde nicht geändert: %ls"
-
-#, c-format
-msgid ""
-"The copy of the database on the drive did not read back right (number %ls)."
-msgstr ""
-"Die Kopie der Datenbank auf dem Laufwerk ließ sich nicht fehlerfrei zurücklesen (Nummer %ls)."
-
-#, c-format
-msgid "The copy of the database on the drive did not read back right (%ls)."
-msgstr ""
-"Die Kopie der Datenbank auf dem Laufwerk ließ sich nicht fehlerfrei zurücklesen (%ls)."
-
-#, c-format
-msgid "The database cannot be written: %ls"
-msgstr "Die Datenbank kann nicht geschrieben werden: %ls"
-
-msgid ""
-"Enter the passphrase to put a copy of the database on an encrypted drive."
-msgstr ""
-"Geben Sie die Passphrase ein, um eine Kopie der Datenbank auf ein verschlüsseltes Laufwerk zu legen."
-
-#, c-format
-msgid "%ls was made by another version of BRODALF."
-msgstr "%ls stammt von einer anderen Version von BRODALF."
-
-#, c-format
-msgid "%ls is not a copy of a BRODALF database."
-msgstr "%ls ist keine Kopie einer BRODALF-Datenbank."
-
-#, c-format
-msgid "%ls: the database %ls cannot be written: %ls"
-msgstr "%ls: Die Datenbank %ls kann nicht geschrieben werden: %ls"
-
-#, c-format
-msgid "%ls: the disk the database %ls is on is full. Free up room on it."
-msgstr ""
-"%ls: Der Datenträger mit der Datenbank %ls ist voll. Schaffen Sie dort Platz."
-
-#, c-format
-msgid "Could not open %ls: %ls"
-msgstr "%ls konnte nicht geöffnet werden: %ls"
-
-#, c-format
-msgid ""
-"%ls: nothing could be written to it (it is read-only, or gives no permission). Make it writable, then back up to it again."
-msgstr ""
-"%ls: Darauf konnte nichts geschrieben werden (es ist schreibgeschützt oder erteilt keine Berechtigung). Machen Sie es beschreibbar und sichern Sie dann erneut darauf."
-
-msgid ""
-" Nothing could be written to the drive (it is read-only, or gives no permission). Make it writable, then back up to it again."
-msgstr ""
-" Auf das Laufwerk konnte nichts geschrieben werden (es ist schreibgeschützt oder erteilt keine Berechtigung). Machen Sie es beschreibbar und sichern Sie dann erneut darauf."
-
-#, c-format
-msgid ""
-"The database could not be written before the restore, so a power cut during it would leave nothing to continue from: %ls"
-msgstr ""
-"Die Datenbank konnte vor der Wiederherstellung nicht geschrieben werden. Nach einem Stromausfall währenddessen ließe sie sich also nicht fortsetzen: %ls"
-
-#, c-format
-msgid "The database could not be written (%ls)."
-msgstr "Die Datenbank konnte nicht geschrieben werden (%ls)."
-
-msgid ""
-"If it closes now, the last of what was done may not be in the database file. Your files and the copies already on your drives are not touched: a scan and a backup catch up."
-msgstr ""
-"Wenn sie jetzt geschlossen wird, fehlt in der Datenbankdatei vielleicht das zuletzt Erledigte. Ihre Dateien und die Kopien auf Ihren Laufwerken sind nicht betroffen: Ein Scan und eine Sicherung holen das nach."
-
-msgid ""
-"The last of what was done may not be in the database file. What was done before it is."
-msgstr ""
-"In der Datenbankdatei fehlt vielleicht das zuletzt Erledigte. Alles davor steht darin."
-
-msgid "The database could not be written"
-msgstr "Die Datenbank konnte nicht geschrieben werden"
-
-msgid "The disk with the database is back, and BRODALF goes on with it."
-msgstr ""
-"Der Datenträger mit der Datenbank ist wieder da, und BRODALF macht damit weiter."
-
-msgid "The database could not be written."
-msgstr "Die Datenbank konnte nicht geschrieben werden."
-
-msgid "The database is written."
-msgstr "Die Datenbank ist geschrieben."
-
-#, c-format
-msgid "%ls, but the database could not be written"
-msgstr "%ls, aber die Datenbank konnte nicht geschrieben werden"
-
-#, c-format
-msgid "%ls. The last of what the job did may not be in the database file."
-msgstr ""
-"%ls. In der Datenbankdatei fehlt vielleicht das Letzte, was der Auftrag erledigt hat."
-
-msgid "Try again"
-msgstr "Erneut versuchen"
-
-#, c-format
-msgid " The database could not be written after it: %ls"
-msgstr " Die Datenbank konnte danach nicht geschrieben werden: %ls"
-
-#, c-format
-msgid ""
-"The database could not be written as it closed, so the last of what was done may not be in it: %ls"
-msgstr ""
-"Die Datenbank konnte beim Schließen nicht geschrieben werden, daher fehlt darin vielleicht das zuletzt Erledigte: %ls"
-
-#, c-format
-msgid ""
-"%ls\n"
-"\n"
-"What was done before the disk went away is in the database file on it."
-msgstr ""
-"%ls\n"
-"\n"
-"Was erledigt war, bevor der Datenträger weg war, steht in der Datenbankdatei darauf."
-
-msgid "The database is closed, as the disk it is on is not there."
-msgstr "Die Datenbank ist geschlossen, weil ihr Datenträger nicht da ist."
-
-msgid "not known"
-msgstr "nicht bekannt"
-
-#, c-format
-msgid ""
-"%ls is in another USB case than last time, or this is a copy of its whole disk. Its copies count as long as what was copied to it last is on it."
-msgstr ""
-"%ls steckt in einem anderen USB-Gehäuse als beim letzten Mal, oder dies ist eine Kopie des ganzen Datenträgers. Seine Kopien zählen, solange das zuletzt Kopierte darauf ist."
-
-#, c-format
-msgid ""
-"It may be on the same disk as %ls: their disks have the same ID, as one disk has in two USB cases, or a disk and its clone. Plug both in at once to tell. Until then, copies on the two count as two places."
-msgstr ""
-"Es liegt vielleicht auf demselben Datenträger wie %ls: Ihre Datenträger haben dieselbe Kennung, wie ein Datenträger in zwei USB-Gehäusen oder ein Datenträger und sein Klon. Schließen Sie beide gleichzeitig an, um es zu klären. Bis dahin zählen Kopien auf den beiden als zwei Orte."
-
-#, c-format
-msgid "it may be on the same disk as %ls: plug both in at once to tell"
-msgstr ""
-"es liegt vielleicht auf demselben Datenträger wie %ls: Schließen Sie beide gleichzeitig an, um es zu klären"
-
-#, c-format
-msgid "Plug in %ls and %ls at once to be sure of your copies"
-msgstr ""
-"Schließen Sie %ls und %ls gleichzeitig an, um Ihrer Kopien sicher zu sein"
-
-#, c-format
-msgid ""
-"%ls may be on the same disk as %ls: their disks have the same ID, as one disk has in two USB cases, or a disk and its clone. If they are one disk, your files have a copy fewer than counted now."
-msgstr ""
-"%ls liegt vielleicht auf demselben Datenträger wie %ls: Ihre Datenträger haben dieselbe Kennung, wie ein Datenträger in zwei USB-Gehäusen oder ein Datenträger und sein Klon. Ist es ein und derselbe, haben Ihre Dateien eine Kopie weniger, als jetzt gezählt wird."

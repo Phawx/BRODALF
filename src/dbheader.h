@@ -82,7 +82,5 @@ int bd_dbh_read(const char *path, bd_dbheader *out);
 /* a against b, by lines and numbers, never by a clock. */
 enum { BD_DBH_SAME, BD_DBH_OLDER, BD_DBH_NEWER, BD_DBH_APART };
 int bd_dbh_order(const bd_dbheader *a, const bd_dbheader *b);
-/* h begins a new line, its present one becoming the nearest ancestor. */
-void bd_dbh_new_line(bd_dbheader *h, const uint8_t line_id[16]);
 
 #endif

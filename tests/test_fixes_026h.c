@@ -1,4 +1,4 @@
-/* Helper h of the second fix round for the 0.26.0 critique: temp.drive_now,
+/* Helper h of the second fix round for the 0.26.0 critique: whether a drive counts,
  * which the counts of copies go by (h4), is right after every change to a
  * drive, and working out what is at risk, the full copies and the drives'
  * totals takes no more than a few steps of the database for each file. */
@@ -70,16 +70,14 @@ static int64_t one(bd_catalog *cat, const char *sql)
     return n;
 }
 
-/* Drives that temp.drive_now and bd_drive_counts say another thing of. */
+/* Drives that the views' SQL and bd_drive_counts say another thing of. */
 static int64_t stale_rows(bd_catalog *cat)
 {
-    int64_t wrong = one(cat, "SELECT (SELECT COUNT(*) FROM media)<>(SELECT COUNT(*) FROM temp.drive_now)") +
-                    one(cat, "SELECT COUNT(*) FROM media m JOIN temp.drive_now d ON d.media_id=m.id WHERE d.gone<>(m.retired_ms IS NOT NULL)"
-                             " OR d.disk<>COALESCE(m.disk_id,-m.id)");
+    int64_t wrong = one(cat, "SELECT COUNT(*) FROM media WHERE drive_gone(standing)<>(retired_ms IS NOT NULL)");
     for (int64_t id = 1; id <= 3; id++) {
-        char sql[120];
-        snprintf(sql, sizeof(sql), "SELECT off FROM temp.drive_now WHERE media_id=%lld", (long long)id);
-        wrong += one(cat, sql) == bd_drive_counts(cat, id);
+        char sql[400];
+        snprintf(sql, sizeof(sql), "SELECT " BD_SQL_COUNTS_MEDIA("m.id") " FROM media m WHERE m.id=%lld", (long long)id);
+        wrong += one(cat, sql) != bd_drive_counts(cat, id);
     }
     return wrong;
 }

@@ -18,7 +18,7 @@
  * version than the catalog's current one, only in the cloud: it counts as
  * changed since its last backup, with no copies of that version. So does a
  * file that changed and that the scan could not read (nodes.unread; critique
- * 0.26.0, 1). Each disk with a copy is a place (BD_SQL_PLACE), so the places
+ * 0.26.0, 1). Each disk with a copy is a place, so the places
  * are the copies. */
 
 bd_status bd_target_get(bd_catalog *cat, bd_target *out)
@@ -325,7 +325,7 @@ static int helps(const bd_pass *w, const bd_pass_drive *d, const bd_held *h)
 }
 
 /* Would it, but for what holds the drive back: a check of all its copies
- * (temp.uncounted, why 3), or test data on it that waits to be read back.
+ * (uncounted 3), or test data on it that waits to be read back.
  * After a check its own copies count again, so they do not speak against
  * it. */
 static int held_back(const bd_pass_drive *d)

@@ -159,11 +159,6 @@ void bd_hash_pool_free(bd_hash_pool *p)
     free(p);
 }
 
-int bd_hash_pool_threads(const bd_hash_pool *p)
-{
-    return p ? p->threads + 1 : 1;
-}
-
 void bd_hash_pool_update(bd_hash_pool *p, blake3_hasher *h, const void *data, size_t n)
 {
     if (!p || n < BD_HASH_ALONE_MAX) {

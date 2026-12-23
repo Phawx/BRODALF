@@ -2812,7 +2812,7 @@ static void test_multi_copy(void)
     int64_t sizes[3];
     int failed[3];
     CHECK(outs[0] && outs[1] && outs[2]);
-    CHECK(bd_hash_copy_multi(at("multi/src.bin"), outs, keys, 3, got, sizes, failed) == 0);
+    CHECK(bd_hash_copy_many(at("multi/src.bin"), outs, keys, NULL, 3, got, sizes, failed) == 0);
     for (int i = 0; i < 3; i++) if (outs[i]) fclose(outs[i]);
     CHECK(strcmp(got, want) == 0);
     CHECK(!failed[0] && !failed[1] && !failed[2] && sizes[0] == (int64_t)len && sizes[2] == (int64_t)len);
@@ -2824,16 +2824,16 @@ static void test_multi_copy(void)
     FILE *bad[2] = {bd_fopen(at("multi/d.bin"), "wb"), bd_fopen(at("multi/ro.bin"), "rb")};
     const uint8_t *nokeys[2] = {NULL, NULL};
     CHECK(bad[0] && bad[1]);
-    CHECK(bd_hash_copy_multi(at("multi/src.bin"), bad, nokeys, 2, got, sizes, failed) == 0);
+    CHECK(bd_hash_copy_many(at("multi/src.bin"), bad, nokeys, NULL, 2, got, sizes, failed) == 0);
     for (int i = 0; i < 2; i++) if (bad[i]) fclose(bad[i]);
     CHECK(!failed[0] && failed[1]);
     CHECK(bd_hash_file(at("multi/d.bin"), NULL, back, NULL) == 0 && strcmp(back, want) == 0);
     /* All fail: -2. A missing file: -1. */
     FILE *both[2] = {bd_fopen(at("multi/ro.bin"), "rb"), bd_fopen(at("multi/ro.bin"), "rb")};
-    CHECK(bd_hash_copy_multi(at("multi/src.bin"), both, nokeys, 2, got, sizes, failed) == -2);
+    CHECK(bd_hash_copy_many(at("multi/src.bin"), both, nokeys, NULL, 2, got, sizes, failed) == -2);
     for (int i = 0; i < 2; i++) if (both[i]) fclose(both[i]);
     FILE *more[2] = {bd_fopen(at("multi/e.bin"), "wb"), bd_fopen(at("multi/f.bin"), "wb")};
-    CHECK(bd_hash_copy_multi(at("multi/none.bin"), more, nokeys, 2, got, sizes, failed) == -1);
+    CHECK(bd_hash_copy_many(at("multi/none.bin"), more, nokeys, NULL, 2, got, sizes, failed) == -1);
     for (int i = 0; i < 2; i++) if (more[i]) fclose(more[i]);
     CHECK(bd_crypto_speed() > 0);
 }
@@ -3252,7 +3252,12 @@ static void vanish_progress(void *ctx, const bd_progress *p)
     v->cat->progress_last_ms = 0; /* report every file */
     if (v->fired || p->done || strcmp(p->phase, v->phase) != 0 || p->files_done < v->after_files) return;
     v->fired = 1;
-    v->moved = bd_rename_noreplace(v->from, v->to) == 0;
+    /* Windows moves no folder a file is open in: those read ahead are closed
+     * in a moment. */
+    for (int i = 0; i < 200 && !v->moved; i++) {
+        v->moved = bd_rename_noreplace(v->from, v->to) == 0;
+        if (!v->moved) bd_sleep_ms(10);
+    }
 }
 
 static void vanish_now(void *ctx)
@@ -3428,7 +3433,13 @@ static void test_drive_gone(void)
     bd_test_before_settle = vanish_now;
     bd_test_before_settle_ctx = &va;
     memset(&gone_log, 0, sizeof(gone_log));
+#ifdef _WIN32
+    /* Copies written together stay open until they have their names, and
+     * Windows moves no folder a file is open in (a drive can be pulled). */
+    bd_test_one_by_one = 1;
+#endif
     st = bd_backup(cat, drive, 0, &bs, keep_log, &gone_log);
+    bd_test_one_by_one = 0;
     bd_test_before_settle = NULL;
     CHECK(va.moved);
     CHECK(st == BD_ERR_DRIVE_GONE);
@@ -3491,7 +3502,9 @@ static void test_restore_fallback(void)
     va.after_files = 2;
     bd_catalog_set_progress(cat, vanish_progress, &va);
     bd_restore_stats rs;
+    bd_test_one_by_one = 1; /* else all four were read before it goes */
     bd_status st = bd_restore(cat, 0, NULL, at("rf/out1"), &rs, quiet, NULL);
+    bd_test_one_by_one = 0;
     bd_catalog_set_progress(cat, NULL, NULL);
     CHECK(va.fired && va.moved);
     CHECK(st == BD_ERR_DRIVE_GONE && strstr(bd_catalog_error(cat), "Drive One") != NULL);

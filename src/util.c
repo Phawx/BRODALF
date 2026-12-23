@@ -749,11 +749,6 @@ bd_pool *bd_pool_new(int threads, int low)
     return p;
 }
 
-int bd_pool_threads(const bd_pool *p)
-{
-    return p ? p->helpers + 1 : 1;
-}
-
 void bd_pool_run(bd_pool *p, size_t n, void (*fn)(void *ctx, size_t i), void *ctx)
 {
     if (!p || !p->helpers || n < 2) {

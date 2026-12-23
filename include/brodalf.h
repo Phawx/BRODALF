@@ -1597,12 +1597,11 @@ typedef int (*bd_wont_fit_fn)(void *ctx, int64_t node_id, int over);
 bd_status bd_backup_wont_fit(bd_catalog *cat, int64_t media_id, const bd_backup_preview_info *pv, bd_wont_fit_fn fn, void *ctx);
 
 /* The mass-change check of bd_backup_preview over every drive at once: of
- * the files the drives hold, how many changed or are gone since (*mass: a
- * quarter or more, of at least 50). A scan runs it to warn before any
+ * the files the drives hold, how many changed or are gone since, and of
+ * those (held_deleted) how many are gone from their folder (*mass: a quarter
+ * or more, of at least 50). A scan runs it to warn before any
  * backup. */
-bd_status bd_mass_change(bd_catalog *cat, int64_t *files_held, int64_t *held_changed, int *mass);
-/* The same, with how many of held_changed are gone from their folder. */
-bd_status bd_mass_change_ex(bd_catalog *cat, int64_t *files_held, int64_t *held_changed, int64_t *held_deleted, int *mass);
+bd_status bd_mass_change(bd_catalog *cat, int64_t *files_held, int64_t *held_changed, int64_t *held_deleted, int *mass);
 /* The mass-change check counts each backup root on its own as well as all
  * of them together, so a change to most of one root is seen however many
  * files the others hold.
@@ -2070,10 +2069,8 @@ int bd_media_locked(bd_catalog *cat, const char *root, int64_t *media_id);
 
 /* The version of a file a restore brings back now (its id; 0 none or on
  * error): the current one if it can be restored from, else the one current
- * most recently that can. *order_unknown (if given): 1 when that is only the
- * highest-numbered of two or more earlier versions whose order is not known,
- * as in a database kept by a BRODALF before 0.23.0. */
-int64_t bd_restore_version_of(bd_catalog *cat, int64_t node_id, int *order_unknown);
+ * most recently that can. */
+int64_t bd_restore_version_of(bd_catalog *cat, int64_t node_id);
 
 /* The drives nothing can be restored from, not plugged in now, that held a
  * good copy of a file: of node node_id, or (node_id 0) of any file under

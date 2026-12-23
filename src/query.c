@@ -751,21 +751,15 @@ int64_t bd_restore_version_at(bd_catalog *cat, int64_t node_id, int64_t kind_ver
     return id;
 }
 
-int64_t bd_restore_version_of(bd_catalog *cat, int64_t node_id, int *order_unknown)
+int64_t bd_restore_version_of(bd_catalog *cat, int64_t node_id)
 {
-    if (order_unknown) *order_unknown = 0;
     sqlite3_stmt *q;
     int64_t vid = 0;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT v.id, CASE WHEN v.id<>n.current_version_id THEN " BD_SQL_ORDER_UNKNOWN("v", "n") " ELSE 0 END"
-                           " FROM nodes n JOIN versions v ON v.id=" BD_SQL_RESTORE_VERSION("n") " WHERE n.id=?",
-                           -1, &q, NULL) != SQLITE_OK)
+                           "SELECT " BD_SQL_RESTORE_VERSION("n") " FROM nodes n WHERE n.id=?", -1, &q, NULL) != SQLITE_OK)
         return 0;
     sqlite3_bind_int64(q, 1, node_id);
-    if (sqlite3_step(q) == SQLITE_ROW) {
-        vid = sqlite3_column_int64(q, 0);
-        if (order_unknown) *order_unknown = sqlite3_column_int(q, 1);
-    }
+    if (sqlite3_step(q) == SQLITE_ROW) vid = sqlite3_column_int64(q, 0);
     sqlite3_finalize(q);
     return vid;
 }
@@ -787,7 +781,7 @@ bd_status bd_list_retired_holding(bd_catalog *cat, int64_t source_id, const char
         "SELECT m.label, COALESCE(drive_lost_why(m.standing),'wiped') FROM media m"
         " WHERE m.id IN (SELECT c.media_id FROM versions v CROSS JOIN copies c ON c.version_id=v.id"
         "   WHERE v.node_id=?3 AND c.state='ok')"
-        " AND EXISTS(SELECT 1 FROM temp.drive_now dn WHERE dn.media_id=m.id AND dn.gone)"
+        " AND drive_gone(m.standing)"
         " AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id)"
         " ORDER BY m.label COLLATE NOCASE";
     if (!node_id) {
@@ -846,7 +840,7 @@ int bd_drives_wiped(bd_catalog *cat)
 {
     sqlite3_stmt *q;
     int n = 0;
-    if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM temp.drive_now dn JOIN media m ON m.id=dn.media_id WHERE dn.gone AND m.retired_ms IS NULL",
+    if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM media WHERE drive_gone(standing) AND retired_ms IS NULL",
                            -1, &q, NULL) != SQLITE_OK)
         return 0;
     if (sqlite3_step(q) == SQLITE_ROW) n = sqlite3_column_int(q, 0);
@@ -865,7 +859,7 @@ bd_status bd_list_copies(bd_catalog *cat, int64_t node_id, bd_copy_fn fn, void *
                            " COALESCE(m.location,''), v.id, m.retired_ms IS NOT NULL, c.last_full_check_ms IS NOT NULL,"
                            " " BD_SQL_TEST_FAILED("c.media_id") ","
                            " EXISTS(SELECT 1 FROM temp.same_disk sd WHERE sd.media_id=c.media_id AND sd.source_id=n.source_id),"
-                           " COALESCE((SELECT uc.why FROM temp.uncounted uc WHERE uc.media_id=c.media_id),0),"
+                           " COALESCE((SELECT drive_uncounted(uc.standing) FROM media uc WHERE uc.id=c.media_id),0),"
                            " v.id=n.current_version_id AND " BD_SQL_NOT_CURRENT("n")
                            " FROM versions v JOIN nodes n ON n.id=v.node_id"
                            " LEFT JOIN copies c ON c.version_id=v.id LEFT JOIN media m ON m.id=c.media_id"

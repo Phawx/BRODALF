@@ -217,6 +217,14 @@ msgid ""
 "base de datos de una unidad de copia de seguridad...\n"
 msgstr ""
 
+msgid ""
+"Without BRODALF: your files are in <database id>\\<backup root> in this folder, with their\n"
+"own names and folders, unless the backup was encrypted (files ending in .bdenc) or hides names.\n"
+"Each folder holds the first copy made of each file; newer versions are in .versions folders.\n"
+"Beside the database copies in <database id>, the newest-copies-r<number>-<letters>.txt with the highest\n"
+"number lists each file whose newest copy is somewhere else on this drive, and where.\n"
+msgstr ""
+
 msgid "file"
 msgid_plural "files"
 msgstr[0] ""
@@ -377,11 +385,127 @@ msgid ""
 msgstr ""
 
 #, c-format
+msgid ""
+"Could not save the database at %ls: it needs about %ls free there, and only %ls is."
+msgstr ""
+
+#, c-format
+msgid ""
+"The database at %ls cannot be opened: another program has the file open. Close that program, or wait until it is done, then try again."
+msgstr ""
+
+#, c-format
+msgid "%ls is damaged: its beginning does not fit its passphrase."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls lacks its newest changes. BRODALF was cut short while it was open, and they are in %ls-wal, which is not beside it. If you have that file, put it back beside it, then open the database again."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls and %ls-wal beside it do not belong together: one of the two was put there from somewhere else. Put the two back as they were, then open the database again."
+msgstr ""
+
+#, c-format
+msgid ""
+"BRODALF cannot go on: the database %ls is damaged (%ls). Close it and recover it from the newest copy on a backup drive. The files on the drives are not touched by this."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls is damaged: its beginning belongs to another database than the rest of it."
+msgstr ""
+
+#, c-format
 msgid "%ls is not a BRODALF database."
 msgstr ""
 
 #, c-format
 msgid "%ls is damaged: it does not start as a BRODALF database does."
+msgstr ""
+
+#, c-format
+msgid "%ls is damaged: its beginning is not what BRODALF wrote."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls is a copy of a database, as BRODALF puts one on each drive. Recover it to a new database."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls has a second name (a hard link), and a change of its encryption would give each name a database of its own. Copy it to a file of its own and open that one. Nothing was changed."
+msgstr ""
+
+#, c-format
+msgid "%ls is another database now than the one that was open."
+msgstr ""
+
+#, c-format
+msgid "Could not change the passphrase of %ls: %ls"
+msgstr ""
+
+msgid "Something is encrypted with this passphrase."
+msgstr ""
+
+#, c-format
+msgid "Nothing was changed, as the database could not be written: %ls"
+msgstr ""
+
+#, c-format
+msgid "Could not change the encryption of %ls: %ls"
+msgstr ""
+
+#, c-format
+msgid "Could not write the database anew beside %ls: %ls"
+msgstr ""
+
+#, c-format
+msgid "The database's encryption was changed, but not all went well: %ls"
+msgstr ""
+
+#, c-format
+msgid "The database's encryption was not changed: %ls"
+msgstr ""
+
+#, c-format
+msgid ""
+"The copy of the database on the drive did not read back right (number %ls)."
+msgstr ""
+
+#, c-format
+msgid "The copy of the database on the drive did not read back right (%ls)."
+msgstr ""
+
+#, c-format
+msgid "The database could not be copied: %ls"
+msgstr ""
+
+#, c-format
+msgid "The database cannot be written: %ls"
+msgstr ""
+
+msgid ""
+"Enter the passphrase to put a copy of the database on an encrypted drive."
+msgstr ""
+
+#, c-format
+msgid "%ls was made by another version of BRODALF."
+msgstr ""
+
+#, c-format
+msgid "%ls is not a copy of a BRODALF database."
+msgstr ""
+
+#, c-format
+msgid "%ls: the database %ls cannot be written: %ls"
+msgstr ""
+
+#, c-format
+msgid "%ls: the disk the database %ls is on is full. Free up room on it."
 msgstr ""
 
 #, c-format
@@ -424,10 +548,6 @@ msgstr ""
 
 #, c-format
 msgid "%ls is not in the database."
-msgstr ""
-
-#, c-format
-msgid "The database could not be copied: %ls"
 msgstr ""
 
 #, c-format
@@ -1326,6 +1446,11 @@ msgstr ""
 #, c-format
 msgid ""
 "\"%ls\" is plugged in at %ls, with its drive ID file, so the disk at %ls is another one. Nothing was changed."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls is in another USB case than last time, or this is a copy of its whole disk. Its copies count as long as what was copied to it last is on it."
 msgstr ""
 
 #, c-format
@@ -2392,6 +2517,10 @@ msgid "Stopped. What was done until then is kept."
 msgstr ""
 
 #, c-format
+msgid "Could not open %ls: %ls"
+msgstr ""
+
+#, c-format
 msgid "Could not open %ls."
 msgstr ""
 
@@ -3093,6 +3222,11 @@ msgstr ""
 
 #, c-format
 msgid ""
+"%ls: nothing could be written to it (it is read-only, or gives no permission). Make it writable, then back up to it again."
+msgstr ""
+
+#, c-format
+msgid ""
 "%ls: the list of where each file's newest copy is could not be written to it, so the list there misses this backup. Back up to it again to put one there."
 msgstr ""
 
@@ -3585,6 +3719,10 @@ msgid ""
 msgstr ""
 
 msgid ""
+" Nothing could be written to the drive (it is read-only, or gives no permission). Make it writable, then back up to it again."
+msgstr ""
+
+msgid ""
 " The list of where each file's newest copy is could not be written to the drive, so the list there misses this backup: back up to it again to put one there."
 msgstr ""
 
@@ -3781,6 +3919,11 @@ msgstr ""
 
 #, c-format
 msgid "Restoring into %ls"
+msgstr ""
+
+#, c-format
+msgid ""
+"The database could not be written before the restore, so a power cut during it would leave nothing to continue from: %ls"
 msgstr ""
 
 msgid "unknown error"
@@ -3985,6 +4128,10 @@ msgstr ""
 msgid "Failed: %ls"
 msgstr ""
 
+#, c-format
+msgid "The database could not be written (%ls)."
+msgstr ""
+
 msgid "Updating the figures for your drives and files..."
 msgstr ""
 
@@ -4135,6 +4282,14 @@ msgid "Show the app log"
 msgstr ""
 
 msgid ""
+"If it closes now, the last of what was done may not be in the database file. Your files and the copies already on your drives are not touched: a scan and a backup catch up."
+msgstr ""
+
+msgid ""
+"The last of what was done may not be in the database file. What was done before it is."
+msgstr ""
+
+msgid ""
 "Try again\n"
 "After making room on its disk, or plugging that disk in again."
 msgstr ""
@@ -4148,7 +4303,19 @@ msgstr ""
 msgid "Not now"
 msgstr ""
 
+msgid "The database could not be written"
+msgstr ""
+
+msgid "The disk with the database is back, and BRODALF goes on with it."
+msgstr ""
+
 msgid "Saved"
+msgstr ""
+
+msgid "The database could not be written."
+msgstr ""
+
+msgid "The database is written."
 msgstr ""
 
 #, c-format
@@ -4521,7 +4688,7 @@ msgstr ""
 
 #, c-format
 msgid ""
-"It may be on the same disk as %ls: neither says a serial number, and an older BRODALF read this one last. Plug it in once to tell. Until then, copies on the two count as two places."
+"It may be on the same disk as %ls: their disks have the same ID, as one disk has in two USB cases, or a disk and its clone. Plug both in at once to tell. Until then, copies on the two count as two places."
 msgstr ""
 
 msgid ""
@@ -4589,10 +4756,6 @@ msgstr ""
 #, c-format
 msgid ""
 "You will get version %d, as it was on %ls (%ls). The newest version, %d (%ls), has no copy yet: back it up first to keep it."
-msgstr ""
-
-msgid ""
-"Which of its earlier versions was current last is not known (the database is from before BRODALF 0.23.0), so this is the newest of them."
 msgstr ""
 
 #, c-format
@@ -6123,7 +6286,7 @@ msgid "it looks wiped: its copies do not count until it is set up again"
 msgstr ""
 
 #, c-format
-msgid "it may be on the same disk as %ls: plug it in once to tell"
+msgid "it may be on the same disk as %ls: plug both in at once to tell"
 msgstr ""
 
 msgid ""
@@ -12009,12 +12172,12 @@ msgstr[0] ""
 msgstr[1] ""
 
 #, c-format
-msgid "Plug in %ls once to be sure of your copies"
+msgid "Plug in %ls and %ls at once to be sure of your copies"
 msgstr ""
 
 #, c-format
 msgid ""
-"%ls may be on the same disk as %ls: neither says a serial number, and an older BRODALF read it last. If they share one disk, your files have a copy fewer than counted now."
+"%ls may be on the same disk as %ls: their disks have the same ID, as one disk has in two USB cases, or a disk and its clone. If they are one disk, your files have a copy fewer than counted now."
 msgstr ""
 
 #, c-format
@@ -12797,6 +12960,17 @@ msgstr[1] ""
 msgid "Eject %ls"
 msgstr ""
 
+#, c-format
+msgid "%ls, but the database could not be written"
+msgstr ""
+
+#, c-format
+msgid "%ls. The last of what the job did may not be in the database file."
+msgstr ""
+
+msgid "Try again"
+msgstr ""
+
 msgid ""
 "That drive cannot be backed up to now: it was marked lost or broken, is not plugged in, or has nothing left to repair. Local backups shows where it stands."
 msgstr ""
@@ -13043,6 +13217,10 @@ msgstr ""
 msgid "Stop the running job. What was done until then is kept."
 msgstr ""
 
+#, c-format
+msgid " The database could not be written after it: %ls"
+msgstr ""
+
 msgid ""
 "Some of what this needs is encrypted: an encrypted drive, or folders you chose to encrypt. Enter the passphrase to continue."
 msgstr ""
@@ -13208,6 +13386,11 @@ msgstr ""
 msgid "Recover from a backup drive..."
 msgstr ""
 
+#, c-format
+msgid ""
+"The database could not be written as it closed, so the last of what was done may not be in it: %ls"
+msgstr ""
+
 msgid "The database is closed. File > Open database... opens one."
 msgstr ""
 
@@ -13291,6 +13474,16 @@ msgid "Recover it"
 msgstr ""
 
 msgid "The database could not be opened."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls\n"
+"\n"
+"What was done before the disk went away is in the database file on it."
+msgstr ""
+
+msgid "The database is closed, as the disk it is on is not there."
 msgstr ""
 
 #, c-format
@@ -13581,6 +13774,9 @@ msgstr ""
 msgid "The database could not be recovered."
 msgstr ""
 
+msgid "not known"
+msgstr ""
+
 #, c-format
 msgid ""
 "The database open now, %ls, is not lost: it was saved %ls. The copy found is of another line of it, saved %ls.\n"
@@ -13771,199 +13967,4 @@ msgid "Also hide the names of the files and folders there"
 msgstr ""
 
 msgid "Add it"
-msgstr ""
-
-msgid ""
-"Without BRODALF: your files are in <database id>\\<backup root> in this folder, with their\n"
-"own names and folders, unless the backup was encrypted (files ending in .bdenc) or hides names.\n"
-"Each folder holds the first copy made of each file; newer versions are in .versions folders.\n"
-"Beside the database copies in <database id>, the newest-copies-r<number>-<letters>.txt with the highest\n"
-"number lists each file whose newest copy is somewhere else on this drive, and where.\n"
-msgstr ""
-
-#, c-format
-msgid ""
-"Could not save the database at %ls: it needs about %ls free there, and only %ls is."
-msgstr ""
-
-#, c-format
-msgid ""
-"The database at %ls cannot be opened: another program has the file open. Close that program, or wait until it is done, then try again."
-msgstr ""
-
-#, c-format
-msgid "%ls is damaged: its beginning does not fit its passphrase."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls lacks its newest changes. BRODALF was cut short while it was open, and they are in %ls-wal, which is not beside it. If you have that file, put it back beside it, then open the database again."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls and %ls-wal beside it do not belong together: one of the two was put there from somewhere else. Put the two back as they were, then open the database again."
-msgstr ""
-
-#, c-format
-msgid ""
-"BRODALF cannot go on: the database %ls is damaged (%ls). Close it and recover it from the newest copy on a backup drive. The files on the drives are not touched by this."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls is damaged: its beginning belongs to another database than the rest of it."
-msgstr ""
-
-#, c-format
-msgid "%ls is damaged: its beginning is not what BRODALF wrote."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls is a copy of a database, as BRODALF puts one on each drive. Recover it to a new database."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls has a second name (a hard link), and a change of its encryption would give each name a database of its own. Copy it to a file of its own and open that one. Nothing was changed."
-msgstr ""
-
-#, c-format
-msgid "%ls is another database now than the one that was open."
-msgstr ""
-
-#, c-format
-msgid "Could not change the passphrase of %ls: %ls"
-msgstr ""
-
-msgid "Something is encrypted with this passphrase."
-msgstr ""
-
-#, c-format
-msgid "Nothing was changed, as the database could not be written: %ls"
-msgstr ""
-
-#, c-format
-msgid "Could not change the encryption of %ls: %ls"
-msgstr ""
-
-#, c-format
-msgid "Could not write the database anew beside %ls: %ls"
-msgstr ""
-
-#, c-format
-msgid "The database's encryption was changed, but not all went well: %ls"
-msgstr ""
-
-#, c-format
-msgid "The database's encryption was not changed: %ls"
-msgstr ""
-
-#, c-format
-msgid ""
-"The copy of the database on the drive did not read back right (number %ls)."
-msgstr ""
-
-#, c-format
-msgid "The copy of the database on the drive did not read back right (%ls)."
-msgstr ""
-
-#, c-format
-msgid "The database cannot be written: %ls"
-msgstr ""
-
-msgid ""
-"Enter the passphrase to put a copy of the database on an encrypted drive."
-msgstr ""
-
-#, c-format
-msgid "%ls was made by another version of BRODALF."
-msgstr ""
-
-#, c-format
-msgid "%ls is not a copy of a BRODALF database."
-msgstr ""
-
-#, c-format
-msgid "%ls: the database %ls cannot be written: %ls"
-msgstr ""
-
-#, c-format
-msgid "%ls: the disk the database %ls is on is full. Free up room on it."
-msgstr ""
-
-#, c-format
-msgid "Could not open %ls: %ls"
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls: nothing could be written to it (it is read-only, or gives no permission). Make it writable, then back up to it again."
-msgstr ""
-
-msgid ""
-" Nothing could be written to the drive (it is read-only, or gives no permission). Make it writable, then back up to it again."
-msgstr ""
-
-#, c-format
-msgid ""
-"The database could not be written before the restore, so a power cut during it would leave nothing to continue from: %ls"
-msgstr ""
-
-#, c-format
-msgid "The database could not be written (%ls)."
-msgstr ""
-
-msgid ""
-"If it closes now, the last of what was done may not be in the database file. Your files and the copies already on your drives are not touched: a scan and a backup catch up."
-msgstr ""
-
-msgid ""
-"The last of what was done may not be in the database file. What was done before it is."
-msgstr ""
-
-msgid "The database could not be written"
-msgstr ""
-
-msgid "The disk with the database is back, and BRODALF goes on with it."
-msgstr ""
-
-msgid "The database could not be written."
-msgstr ""
-
-msgid "The database is written."
-msgstr ""
-
-#, c-format
-msgid "%ls, but the database could not be written"
-msgstr ""
-
-#, c-format
-msgid "%ls. The last of what the job did may not be in the database file."
-msgstr ""
-
-msgid "Try again"
-msgstr ""
-
-#, c-format
-msgid " The database could not be written after it: %ls"
-msgstr ""
-
-#, c-format
-msgid ""
-"The database could not be written as it closed, so the last of what was done may not be in it: %ls"
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls\n"
-"\n"
-"What was done before the disk went away is in the database file on it."
-msgstr ""
-
-msgid "The database is closed, as the disk it is on is not there."
-msgstr ""
-
-msgid "not known"
 msgstr ""

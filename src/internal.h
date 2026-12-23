@@ -169,12 +169,9 @@ int bd_hash_copy_fresh(const char *path, const uint8_t *src_key, char hex_out[BD
  * set. The hash is of the file. A copy that cannot be written gets
  * failed[i] = 1 and the others carry on; sizes[i] is what copy i got.
  * 0 when the file was read to the end (check failed[]), -1 read error,
- * -2 every copy failed, -4 cancelled. */
-int bd_hash_copy_multi(const char *path, FILE *const *copy_to, const uint8_t *const *dst_keys, int n,
-                       char hex_out[BD_HASH_HEX_LEN + 1], int64_t *sizes, int *failed);
-/* The same, where holes[i] set lets plain copy i have holes (bd_sink):
- * the copy reads the same, and the hash is of every byte. holes may be
- * NULL. */
+ * -2 every copy failed, -4 cancelled.
+ * Where holes[i] is set plain copy i may have holes (bd_sink): it reads the
+ * same, and the hash is of every byte. holes may be NULL. */
 int bd_hash_copy_many(const char *path, FILE *const *copy_to, const uint8_t *const *dst_keys, const int *holes, int n,
                       char hex_out[BD_HASH_HEX_LEN + 1], int64_t *sizes, int *failed);
 
@@ -191,6 +188,15 @@ int bd_seal_end(bd_sealer *s);                                /* writes the last
 bd_opener *bd_open_begin(FILE *in, const uint8_t key[32]);   /* NULL: not a sealed stream */
 long bd_open_read(bd_opener *o, void *buf, size_t cap);       /* bytes, 0 at end, -1 I/O, -3 damaged */
 void bd_open_end(bd_opener *o);
+/* A small file sealed in memory: what bd_seal_* writes for n bytes, into out
+ * (bd_sealed_size(n) bytes). 0; -1 no random numbers, nothing usable in out. */
+size_t bd_sealed_size(size_t n);
+int bd_seal_mem(const uint8_t key[32], const void *data, size_t n, uint8_t *out);
+/* ... and back: a whole sealed file of n bytes, out taking n. The bytes of
+ * the file; -3 damaged. */
+int64_t bd_unseal_mem(const uint8_t key[32], const uint8_t *in, size_t n, uint8_t *out);
+/* A BLAKE3 hash as BRODALF writes them. */
+void bd_hash_hex(const uint8_t h[32], char out[BD_HASH_HEX_LEN + 1]);
 
 /* Write to a file, sealed or not; read likewise. A plain sink with holes
  * set leaves out runs of zeros (BD_HOLE_UNIT bytes at a multiple of it in
@@ -232,22 +238,12 @@ extern int64_t bd_test_fat_limit;
  * for no known limit; root is where it is plugged in, or NULL. */
 int64_t bd_drive_file_limit(bd_catalog *cat, int64_t media_id, const char *root);
 
-/* SQL: the place a drive stands for. Each separate physical drive is a
- * place of its own (its disk, BD_SQL_DISK: two folders or partitions on one
- * disk are one place). Its "kept in" text (bd_media_set_location) is only a
- * note for you and never merges two separate drives into one place: places
- * are distinct drives (UX review 0.19.0, 3; critique 0.21.0, 15). A cloud
- * account left in a catalog by BRODALF 0.3.0 is a place of its own, so the
- * copies it holds still count the way they did. Places are never counted
- * above the copies they come from (BD_SQL_PLACES_CAP). */
-#define BD_SQL_PLACE(m)                                                                                     \
-    "(CASE WHEN " m ".kind<>'drive' THEN 'cloud:'||" m ".id ELSE 'disk:'||" BD_SQL_DISK(m ".id") " END)"
 /* SQL: a copy counts toward the copies you want, unless its drive is
  * marked lost or broken (bd_media_mark_lost) or is an extra place for
  * starred files (a Dropbox folder, a share): those are a second line, not
  * one of the N full sets. */
 #define BD_SQL_COUNTS_MEDIA(mid) \
-    "NOT EXISTS(SELECT 1 FROM temp.drive_now dn WHERE dn.media_id=" mid " AND dn.off)"
+    "NOT EXISTS(SELECT 1 FROM media dn WHERE dn.id=" mid " AND (dn.secondary<>0 OR NOT drive_counts(dn.standing)))"
 /* Nor is a copy counted that is on the physical disk of its file's backup
  * root, as one disk failure would lose both; c must have version_id and
  * media_id. +ds.id: the copy's root is looked up only for a drive on some
@@ -279,7 +275,7 @@ void bd_plain_left_check(bd_catalog *cat, struct bd_store *store, int64_t media_
 
 /* SQL: the physical disk drive mid is on (disks.c), a number; one of its own
  * for a drive whose disk was never read. */
-#define BD_SQL_DISK(mid) "(SELECT dn.disk FROM temp.drive_now dn WHERE dn.media_id=" mid ")"
+#define BD_SQL_DISK(mid) "(SELECT COALESCE(dn.disk_id,-dn.id) FROM media dn WHERE dn.id=" mid ")"
 /* Whether the copies on a drive count at all (it is no extra place, not
  * lost, broken, wiped, failing, in doubt, and passed its last test; whether
  * it is on the disk of the files is BD_SQL_COUNTS' part). The one answer to
@@ -287,12 +283,9 @@ void bd_plain_left_check(bd_catalog *cat, struct bd_store *store, int64_t media_
 int bd_drive_counts(bd_catalog *cat, int64_t media_id);
 /* The SQL functions that say what media.standing means (drive_counts,
  * drive_gone, drive_uncounted, drive_doubt, drive_lost_why, drive_wiped,
- * drive_maybe_wiped), and the views over them that others ask:
- * temp.drive_now (media_id, disk, off: none of its copies count, gone:
- * nothing can come from it), temp.uncounted (media_id, why:
- * bd_media_info.uncounted) and temp.same_disk (media_id, source_id: on the
- * disk of that backup root). When the database opens. 0, or -1. */
-int bd_drives_now_fill(bd_catalog *cat);
+ * drive_maybe_wiped), and the view temp.same_disk (media_id, source_id: on
+ * the disk of that backup root). When the database opens. 0, or -1. */
+int bd_drives_sql(bd_catalog *cat);
 /* How many distinct disks hold the copies c (an aggregate). */
 #define BD_SQL_COPIES(c) "COUNT(DISTINCT " BD_SQL_DISK(c ".media_id") ")"
 /* For tests: stands in for bd_drive_hw_read (and bd_drive_hw_identity) when set. */
@@ -389,7 +382,7 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
 /* SQL: a copy can still be restored from (its drive is not lost or broken),
  * extra places included. */
 #define BD_SQL_USABLE(c) \
-    "NOT EXISTS(SELECT 1 FROM temp.drive_now dn WHERE dn.media_id=" c ".media_id AND dn.gone)"
+    "NOT EXISTS(SELECT 1 FROM media dn WHERE dn.id=" c ".media_id AND drive_gone(dn.standing))"
 /* SQL: the drive with id m failed the drive test: it holds less than it
  * says, so its copies are read last (critique 0.23.0, U113). */
 #define BD_SQL_TEST_FAILED(m) \
@@ -412,9 +405,8 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
 /* SQL: ORDER BY terms for versions v, the one current most recently first.
  * A file put back to earlier contents makes that earlier, lower-numbered
  * version current again, so the version number alone is not the order in
- * which the contents were current. Versions from before current_seq was
- * kept fall back to their number. */
-#define BD_SQL_RECENT_FIRST(v) "COALESCE(" v ".current_seq,0) DESC, " v ".version_no DESC"
+ * which the contents were current. */
+#define BD_SQL_RECENT_FIRST(v) v ".current_seq DESC, " v ".version_no DESC"
 /* SQL: the version of node n a restore brings back, the latest backed-up
  * state: the current version if it can be restored from, else the other
  * version that can and was current most recently (its newest contents were
@@ -431,14 +423,6 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
  * from its folder then), and what is not known for sure (BD_THEN_*, as
  * bd_not_sure_info.why). -1 when it fails. */
 int bd_restore_then_fill(bd_catalog *cat, int64_t before_ms);
-/* SQL: version v of node n is one of two or more restorable earlier
- * versions none of which was seen current since current_seq was kept (a
- * database from before 0.23.0): which of them was current last is not
- * known, and the one taken is only the highest-numbered (critique 0.23.0,
- * U40). */
-#define BD_SQL_ORDER_UNKNOWN(v, n)                                                                       \
-    "(" v ".current_seq IS NULL AND EXISTS(SELECT 1 FROM versions uv WHERE uv.node_id=" n ".id AND uv.id<>" v ".id" \
-    " AND uv.id IS NOT " n ".current_version_id AND uv.current_seq IS NULL AND " BD_SQL_RESTORABLE("uv.id") "))"
 /* SQL: the node n is starred, or is in a starred folder (tbl "stars"), or
  * set to be encrypted (tbl "encrypt_paths"). */
 #define BD_SQL_MARKED(tbl, n)                                                                           \
@@ -485,8 +469,8 @@ typedef struct {
     int64_t id;
     char *label, *location, *lost_why; /* "" when there is none */
     int secondary, connected;
-    int off;  /* none of its copies count (not BD_SQL_COUNTS_MEDIA) */
-    int uncounted; /* temp.uncounted.why, or 0 */
+    int off;  /* none of its copies count (not bd_drive_counts) */
+    int uncounted; /* bd_media_info.uncounted, but for 1 */
     int is_drive;  /* no cloud account of old */
     int test;      /* the drive test: 1 failed, 2 its data waits to be read back */
     int64_t through_ms; /* deletions count toward a mass change for it since then */
@@ -760,9 +744,6 @@ const bd_survey_set *bd_survey_sets(const bd_survey *s, int *n, int64_t *files, 
 bd_status bd_backup_fit_root(bd_catalog *cat, int64_t media_id, int64_t source_id, const bd_backup_preview_info *pv,
                              bd_backup_fit_info *out);
 int bd_drive_keeps_holes(const char *root);
-
-/* 1 if the drive is marked lost or broken. */
-int bd_media_lost(bd_catalog *cat, int64_t media_id);
 
 /* A drive holding a copy never read back since it was written is due for
  * a check this many days after that copy was written (check_days, when
@@ -1100,9 +1081,7 @@ extern const char *bd_test_app_dir;
  * its next backup. */
 int64_t bd_media_keep_free(bd_catalog *cat, int64_t media_id);
 /* The backup roots a backup leaves out (waiting for their disk, not found,
- * held back), into temp.pv_out: how many, or -1. */
-int64_t bd_roots_left_out_fill(bd_catalog *cat);
-/* The same as a list (to free): how many, or -1. */
+ * held back), as a list (to free): how many, or -1. */
 int64_t bd_roots_left_out_ids(bd_catalog *cat, int64_t source_id, int64_t **ids);
 
 /* Media root directory for this catalog: <root>/BRODALF/<uuid>. */
@@ -1211,7 +1190,6 @@ enum { BD_POOL_MAX = 15 };
 typedef struct bd_pool bd_pool;
 bd_pool *bd_pool_new(int threads, int low);
 void bd_pool_run(bd_pool *p, size_t n, void (*fn)(void *ctx, size_t i), void *ctx);
-int bd_pool_threads(const bd_pool *p);
 void bd_pool_free(bd_pool *p);
 /* How many threads to read or write files with: up to 4, as the processors allow. */
 int bd_pool_size_for_files(void);
@@ -1234,6 +1212,11 @@ char *bd_path_key(const char *rel);
 char *bd_nfd(const char *s);
 /* Tests only: fold case as on Windows. */
 extern int bd_test_fold_case;
+/* Tests only: files in a backup's group (0: as in backup.c). */
+extern int bd_test_group_files;
+/* Tests only: a backup and a restore read and write one file at a time (as
+ * with BRODALF_TEST_ONE_BY_ONE set). */
+extern int bd_test_one_by_one;
 
 /* 1 if path is another backup root than except_id (stopped or not), is
  * inside an active one or holds one. */

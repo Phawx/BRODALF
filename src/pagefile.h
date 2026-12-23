@@ -124,22 +124,19 @@ const bd_dbheader *bd_pf_header(bd_pf *pf);
  * older than the database: keep number and save id in a table too, written in
  * the same transaction, and set the header again when they differ. */
 void bd_pf_set_header(bd_pf *pf, const bd_dbheader *h);
-/* The same, on the disk when it returns. */
-int bd_pf_write_header(bd_pf *pf, bd_pf_report *rep);
 /* New key blocks around the same master key (in a file that is not encrypted:
  * the key its encrypted drives have): no page is written again. On the disk in both headers when it returns, so the old passphrase opens nothing. */
 int bd_pf_set_key_blocks(bd_pf *pf, const uint8_t key_block[BD_DBH_KEY_BLOCK], const uint8_t *recovery_block, bd_pf_report *rep);
 /* Encryption turned on or off, or a new master key: every page is written
- * into a new file beside it, which then takes its place. The database must not
- * be open, and the caller keeps others from opening it meanwhile. new_h: flags and key blocks for it (the rest is kept). A cut leaves
- * the old file or the new one. The old file's bytes stay on the disk until
- * something is written over them, which a program cannot make sure of. */
-int bd_pf_recrypt(const char *path, const uint8_t *key, const bd_dbheader *new_h, const uint8_t *new_key, bd_pf_report *rep);
-/* The same with the database open, which stays so, its connection and TEMP
- * tables too. BD_PF_BUSY inside a transaction or a query. When it fails the
- * database goes on as it was; whether the file is encrypted then bd_pf_header
- * says (its new name may only not have been confirmed). */
-int bd_pf_recrypt_open(bd_pf *pf, const bd_dbheader *new_h, const uint8_t *new_key, bd_pf_report *rep);
+ * into a new file beside it, which then takes its place; the database stays
+ * open, its connection and TEMP tables too. new_h: flags and key blocks for
+ * it (the rest is kept). A cut leaves the old file or the new one. The old
+ * file's bytes stay on the disk until something is written over them, which
+ * a program cannot make sure of. BD_PF_BUSY inside a transaction or a query.
+ * When it fails the database goes on as it was; whether the file is
+ * encrypted then bd_pf_header says (its new name may only not have been
+ * confirmed). */
+int bd_pf_recrypt(bd_pf *pf, const bd_dbheader *new_h, const uint8_t *new_key, bd_pf_report *rep);
 /* For bd_dbh_read: 1 when this process has the file open. */
 int bd_pf_header_if_open(const char *path, bd_dbheader *out);
 
@@ -156,10 +153,9 @@ void bd_pf_thaw(bd_pf *pf);
  * is left out. write gives 0, or anything else to stop (IO). threads: how
  * many pack beside each other; 0: as the PC has. */
 typedef int (*bd_pf_write_fn)(void *ctx, const void *data, size_t n);
-int bd_pf_pack(bd_pf *pf, int level, int threads, bd_pf_write_fn write, void *ctx, bd_pf_report *rep);
-/* Sealed with key although the database itself is not encrypted: the key its
- * key block holds. */
-int bd_pf_pack_sealed(bd_pf *pf, const uint8_t *key, int level, int threads, bd_pf_write_fn write, void *ctx, bd_pf_report *rep);
+/* key: NULL, or what to seal it with although the database itself is not
+ * encrypted: the key its key block holds. */
+int bd_pf_pack(bd_pf *pf, const uint8_t *key, int level, int threads, bd_pf_write_fn write, void *ctx, bd_pf_report *rep);
 /* A packed copy as a database at to, which must not be there. to NULL: read
  * it through and say whether it is whole. */
 int bd_pf_unpack(const char *from, const uint8_t *key, const char *to, bd_pf_report *rep);

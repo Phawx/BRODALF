@@ -881,7 +881,7 @@ static bd_status open_db(bd_catalog *cat, int recovered)
                      "CREATE TEMP TABLE IF NOT EXISTS same_shown(version_id INTEGER PRIMARY KEY);"
                      /* During a backup: the drives it writes to. */
                      "CREATE TEMP TABLE IF NOT EXISTS bk_dests(media_id INTEGER PRIMARY KEY, secondary INTEGER NOT NULL);") != 0 ||
-        bd_drives_now_fill(cat) != 0)
+        bd_drives_sql(cat) != 0)
         return bd_fail_db(cat, "cannot create session tables");
     if (bd_dirty_begin(cat) != 0) return bd_fail_db(cat, "cannot create session tables");
     return BD_OK;

@@ -149,9 +149,9 @@ if tests("read"):
     expect(0, "read: free again", "status", db)
 
 if tests("cut"):
-    b, db = setup("cut", n=700)
+    b, db = setup("cut", n=4700)  # one full group of 4,096 copies, and more
     red = os.path.join(b, "Red")
-    kill = {"LD_PRELOAD": KILL, "KILL_AT_RENAME": "/f690.txt"}
+    kill = {"LD_PRELOAD": KILL, "KILL_AT_RENAME": "/f4690.txt"}
     rc, o = run("backup", db, "Red", **kill)
     if rc != -9:
         bad("cut: the backup was not killed (exit %d)\n%s" % (rc, o))
@@ -163,8 +163,8 @@ if tests("cut"):
     if held(os.path.dirname(db)) != was:
         bad("cut: status changed the database's folder after a kill")
     j = json.loads(run("status", db, "Red", "--json")[1].splitlines()[0])[0]
-    if not 256 <= j["files_current"] + j["files_held"] - 0 <= 700:
-        bad("cut: the batches before the kill are not recorded: %r" % j)
+    if not 4096 <= j["files_current"] + j["files_held"] <= 4700:
+        bad("cut: the group before the kill are not recorded: %r" % j)
     # The log gone, or that of another database there: said, and left alone.
     side = os.path.join(b, "aside-wal")
     os.rename(db + "-wal", side)
@@ -183,7 +183,7 @@ if tests("cut"):
     o = expect(0, "cut: the backup again", "backup", db, "Red", has="already there")
     if os.listdir(os.path.dirname(db)) != ["c.brodalf"]:
         bad("cut: after a command ended there is %s" % os.listdir(os.path.dirname(db)))
-    expect(0, "cut: check", "check", db, "Red", has="700 read back ok, 0 damaged, 0 missing")
+    expect(0, "cut: check", "check", db, "Red", has="4700 read back ok, 0 damaged, 0 missing")
 
 if tests("other"):
     b, db = setup("other", drives=())
@@ -222,7 +222,7 @@ if tests("full"):
             bad("full: %d bytes left: exit %d\n%s" % (more, rc, o))
         expect(0, "full: opens after it", "status", db)
     expect(0, "full: once there is room", "backup", db, "Red")
-    expect(0, "full: check", "check", db, "Red", has="700 read back ok, 0 damaged, 0 missing")
+    expect(0, "full: check", "check", db, "Red", has="4700 read back ok, 0 damaged, 0 missing")
     # A small change that cannot be written is not said to be done.
     size = sum(os.path.getsize(p) for p in glob.glob(db + "*"))
     expect(1, "full: option", "option", db, "check_days", "44", lacks="offer a check", has="is full",

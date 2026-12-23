@@ -866,7 +866,7 @@ static void put_all(bd_catalog *cat, putting *p, int n)
             int some = 0;
             for (int i = 0; i < n; i++) some |= !p[i].done && p[i].sealed == sealed;
             if (!some) continue;
-            rc = bd_pf_pack_sealed(cat->pf, sealed && !file_sealed ? cat->key : NULL, COPY_LEVEL, 0, pack_write, &to, &rep);
+            rc = bd_pf_pack(cat->pf, sealed && !file_sealed ? cat->key : NULL, COPY_LEVEL, 0, pack_write, &to, &rep);
             some = 0;
             for (int i = 0; i < n; i++) some |= !p[i].done && p[i].sealed == sealed;
             if (rc == BD_PF_IO && !some) rc = BD_PF_OK; /* no drive took it: each said why */

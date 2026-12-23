@@ -182,14 +182,3 @@ int bd_dbh_order(const bd_dbheader *a, const bd_dbheader *b)
     if (came_from(a, b->line_id, b->number)) return BD_DBH_NEWER;
     return BD_DBH_APART;
 }
-
-void bd_dbh_new_line(bd_dbheader *h, const uint8_t line_id[16])
-{
-    uint32_t n = h->n_ancestors < BD_DBH_ANCESTORS ? h->n_ancestors : BD_DBH_ANCESTORS - 1;
-    memmove(h->ancestor + 1, h->ancestor, n * sizeof(h->ancestor[0]));
-    memcpy(h->ancestor[0].line, h->line_id, 16);
-    h->ancestor[0].last = h->number;
-    h->n_ancestors = n + 1;
-    h->ancestors_total++;
-    memcpy(h->line_id, line_id, 16);
-}

@@ -73,6 +73,9 @@ def normal(text, base):
     text = re.sub(size + " free( of " + size + ")?", "<size> free", text)
     text = re.sub("(free on the drive: )" + size, r"\1<size>", text)
     text = re.sub(size + "( for its own files)", r"<size>\1", text)
+    # What is short or left follows how big the database's own copy is.
+    text = re.sub(size + "( left is too little)", r"<size>\1", text)
+    text = re.sub(r'("bytes_short": )[1-9]\d*', r"\1<size>", text)
     text = re.sub(r"(cop(?:y|ies) of the database \()" + size + "(; the newest )?(?:" + size + ")?",
                   lambda m: m.group(1) + "<size>" + (m.group(2) + "<size>" if m.group(2) else ""), text)
     text = re.sub(r"(uses:|of that:)( +)" + size, r"\1\2<size>", text)

@@ -270,7 +270,7 @@ struct bd_pf {
     sqlite3 *db;
     int lazy;            /* commits are not flushed one by one */
     int lost_rc;         /* the last commit that failed since bd_pf_flush: SQLite's code */
-    int dead;            /* the file could not be opened again (bd_pf_recrypt_open) */
+    int dead;            /* the file could not be opened again (bd_pf_recrypt) */
     int scratch;         /* read-only, but what is changed is kept here, */
     uint8_t **over;      /* page by page, */
     uint32_t over_n;
@@ -2252,17 +2252,6 @@ static int header_now(bd_pf *pf, int twice)
     return rc == SQLITE_OK && twice ? twin_write(pf, 1) : rc;
 }
 
-int bd_pf_write_header(bd_pf *pf, bd_pf_report *rep)
-{
-    if (rep) memset(rep, 0, sizeof(*rep));
-    if (pf->ro) return say(rep, BD_PF_NO_ACCESS, "the database is open for reading only");
-    sqlite3_mutex_enter(pf->m);
-    int rc = header_now(pf, 0);
-    rc = rc == SQLITE_OK ? BD_PF_OK : say_rc(pf, rep, rc, "writing the header");
-    sqlite3_mutex_leave(pf->m);
-    return rc;
-}
-
 int bd_pf_set_key_blocks(bd_pf *pf, const uint8_t key_block[BD_DBH_KEY_BLOCK], const uint8_t *recovery_block, bd_pf_report *rep)
 {
     if (rep) memset(rep, 0, sizeof(*rep));
@@ -2422,28 +2411,7 @@ static int copy_anew(bd_pf *from, const char *path, const bd_dbheader *new_h, co
     return code;
 }
 
-static int recrypt(const char *path, const uint8_t *key, const bd_dbheader *new_h, const uint8_t *new_key, bd_pf_report *rep)
-{
-    bd_pf *from, *to = NULL;
-    bd_pf_report r;
-    if (!rep) rep = &r;
-    int code = bd_pf_open(path, key, 0, &from, rep);
-    if (code != BD_PF_OK) return code;
-    if ((code = bd_pf_fold(from, rep)) == BD_PF_OK) code = copy_anew(from, path, new_h, new_key, &to, rep);
-    if (code != BD_PF_OK) {
-        bd_pf_close(from, NULL);
-        return code;
-    }
-    /* The old one closed, its log folded and removed, before the new one
-     * takes its name. */
-    if ((code = bd_pf_close(from, rep)) != BD_PF_OK) {
-        (void)build_end(to, SQLITE_ABORT, path, 1, NULL);
-        return code;
-    }
-    return build_end(to, SQLITE_OK, path, 1, rep);
-}
-
-int bd_pf_recrypt_open(bd_pf *pf, const bd_dbheader *new_h, const uint8_t *new_key, bd_pf_report *rep)
+int bd_pf_recrypt(bd_pf *pf, const bd_dbheader *new_h, const uint8_t *new_key, bd_pf_report *rep)
 {
     bd_pf_report r;
     if (!rep) rep = &r;
@@ -2517,14 +2485,6 @@ int bd_pf_recrypt_open(bd_pf *pf, const bd_dbheader *new_h, const uint8_t *new_k
     crypto_wipe(old_key, sizeof(old_key));
     sqlite3_mutex_leave(pf->m);
     sqlite3_mutex_leave(m);
-    return code;
-}
-
-int bd_pf_recrypt(const char *path, const uint8_t *key, const bd_dbheader *new_h, const uint8_t *new_key, bd_pf_report *rep)
-{
-    char *p = without_link(path);
-    int code = p ? recrypt(p, key, new_h, new_key, rep) : say(rep, BD_PF_NOMEM, "out of memory");
-    sqlite3_free(p);
     return code;
 }
 
@@ -2680,12 +2640,7 @@ static void bind_to(const uint8_t *header, uint8_t bind[16])
     blake3_hasher_finalize(&h, bind, 16);
 }
 
-int bd_pf_pack(bd_pf *pf, int level, int threads, bd_pf_write_fn write, void *ctx, bd_pf_report *rep)
-{
-    return bd_pf_pack_sealed(pf, NULL, level, threads, write, ctx, rep);
-}
-
-int bd_pf_pack_sealed(bd_pf *pf, const uint8_t *key, int level, int threads, bd_pf_write_fn write, void *ctx, bd_pf_report *rep)
+int bd_pf_pack(bd_pf *pf, const uint8_t *key, int level, int threads, bd_pf_write_fn write, void *ctx, bd_pf_report *rep)
 {
     if (!key && pf->have_key) key = pf->master;
     if (rep) memset(rep, 0, sizeof(*rep));

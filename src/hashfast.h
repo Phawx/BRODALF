@@ -27,8 +27,6 @@ typedef struct bd_hash_pool bd_hash_pool;
 bd_hash_pool *bd_hash_pool_new(int threads);
 /* No call that uses it may be running. */
 void bd_hash_pool_free(bd_hash_pool *p);
-/* The threads a caller hashes on, itself included; 1 for NULL. */
-int bd_hash_pool_threads(const bd_hash_pool *p);
 
 /* Blocks smaller than this are hashed on the caller's thread: waking a
  * sleeping one takes 10 to 50 microseconds, in which a processor hashes 50 to

@@ -126,6 +126,7 @@ add_library(brodalf_core STATIC
     src/drivetest.c
     src/fastseal.c
     src/hashfast.c
+    src/crew.c
     src/jobcut.c
     src/lineage.c
     src/store_local.c
@@ -283,6 +284,10 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(r2_rA_facts PRIVATE brodalf_core)
     target_include_directories(r2_rA_facts PRIVATE src)
     add_test(NAME r2_rA_facts COMMAND r2_rA_facts)
+    add_executable(r2_rS_copy tests/r2_rS_copy.c)
+    target_link_libraries(r2_rS_copy PRIVATE brodalf_core)
+    target_include_directories(r2_rS_copy PRIVATE src)
+    add_test(NAME r2_rS_copy COMMAND r2_rS_copy)
     add_executable(test_read_back tests/test_read_back.c)
     target_link_libraries(test_read_back PRIVATE brodalf_core)
     target_include_directories(test_read_back PRIVATE src)
@@ -436,6 +441,14 @@ if(BRODALF_BUILD_TESTS)
         target_link_libraries(bench_many PRIVATE dbghelp winmm)
     endif()
     target_include_directories(bench_many PRIVATE src)
+    # A backup, a check and a restore on folders given (by hand).
+    add_executable(bench_copy tests/bench_copy.c)
+    target_link_libraries(bench_copy PRIVATE brodalf_core)
+    target_include_directories(bench_copy PRIVATE src)
+    if(WIN32)
+        target_sources(bench_copy PRIVATE tests/prof_win.c)
+        target_link_libraries(bench_copy PRIVATE dbghelp winmm)
+    endif()
     add_test(NAME many_files COMMAND bench_many 5000)
     # A database of 100,000 files made in SQL: every query that reads the
     # whole database or a whole drive must finish in time (test_big.c).

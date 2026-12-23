@@ -23,7 +23,7 @@ static inline int db_pack_to(bd_catalog *cat, const char *path)
 {
     if (bd_pf_freeze(cat->pf, NULL) != BD_PF_OK) return -1;
     FILE *f = bd_fopen(path, "wb");
-    int rc = f ? bd_pf_pack(cat->pf, 1, 0, db_put_bytes, f, NULL) : -1;
+    int rc = f ? bd_pf_pack(cat->pf, NULL, 1, 0, db_put_bytes, f, NULL) : -1;
     if (f && fclose(f) != 0) rc = -1;
     bd_pf_thaw(cat->pf);
     return rc;

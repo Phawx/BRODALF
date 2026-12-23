@@ -11721,8 +11721,7 @@ static void version_note(const node_ref *r, wchar_t *out, size_t cap)
     /* The version the restore takes, as the restore takes it: a file put
      * back to earlier contents brings back the version current last, not
      * the highest number (critique 0.23.0, U41). */
-    int unknown = 0;
-    int64_t vid = bd_restore_version_of(g_cat, r->node_id, &unknown);
+    int64_t vid = bd_restore_version_of(g_cat, r->node_id);
     if (!vid) return;
     copy_list cl = {NULL, 0, 0};
     bd_list_copies(g_cat, r->node_id, copy_snap_cb, &cl);
@@ -11749,12 +11748,6 @@ static void version_note(const node_ref *r, wchar_t *out, size_t cap)
     format_ns(best_mtime, m, 64);
     swprintf(out, cap, T(L"You will get version %d, as it was on %ls (%ls). The newest version, %d (%ls), has no copy yet: back it up first to keep it."),
              best, m, a, cur, b);
-    if (unknown) {
-        size_t len = wcslen(out);
-        swprintf(out + len, cap - len, L" %ls",
-                 T(L"Which of its earlier versions was current last is not known (the database is from before BRODALF 0.23.0), so this is "
-                   L"the newest of them."));
-    }
 }
 
 /* The full name of what is selected: its backup root, then its path, the

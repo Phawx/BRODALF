@@ -507,6 +507,30 @@ static void test_cipher(void)
     printf("cipher level here: %d\n", bd_xseal_level(2));
 }
 
+/* h begins a new line, its present one becoming the nearest ancestor. */
+static void new_line(bd_dbheader *h, const uint8_t line_id[16])
+{
+    uint32_t n = h->n_ancestors < BD_DBH_ANCESTORS ? h->n_ancestors : BD_DBH_ANCESTORS - 1;
+    memmove(h->ancestor + 1, h->ancestor, n * sizeof(h->ancestor[0]));
+    memcpy(h->ancestor[0].line, h->line_id, 16);
+    h->ancestor[0].last = h->number;
+    h->n_ancestors = n + 1;
+    h->ancestors_total++;
+    memcpy(h->line_id, line_id, 16);
+}
+
+/* The file at path opened, encryption turned, and closed. */
+static int recrypt_at(const char *path, const uint8_t *key, const bd_dbheader *new_h, const uint8_t *new_key, bd_pf_report *rep)
+{
+    bd_pf *pf;
+    bd_pf_report at_close;
+    int rc = bd_pf_open(path, key, 0, &pf, rep);
+    if (rc != 0) return rc;
+    rc = bd_pf_recrypt(pf, new_h, new_key, rep);
+    int closed = bd_pf_close(pf, rc ? &at_close : rep);
+    return rc ? rc : closed;
+}
+
 static void test_header(void)
 {
     bd_dbheader h, g;
@@ -518,7 +542,7 @@ static void test_header(void)
     for (int i = 0; i < 70; i++) {
         uint8_t l[16];
         memset(l, 0x40 + i, 16);
-        bd_dbh_new_line(&h, l);
+        new_line(&h, l);
         h.number++;
     }
     CHECK(h.n_ancestors == 64 && h.ancestors_total == 70 && h.ancestor[0].line[0] == 0x40 + 68 && h.ancestor[0].last == 76, "%u %u", h.n_ancestors, h.ancestors_total);
@@ -544,13 +568,13 @@ static void test_header(void)
     c.save_id[0] ^= 1;
     CHECK(bd_dbh_order(&a, &c) == BD_DBH_APART, "one number, two saves");
     c = a;
-    bd_dbh_new_line(&c, line2);
+    new_line(&c, line2);
     c.number = 6;
     CHECK(bd_dbh_order(&a, &c) == BD_DBH_OLDER && bd_dbh_order(&c, &a) == BD_DBH_NEWER, "line that came from it");
     a.number = 9;
     CHECK(bd_dbh_order(&a, &c) == BD_DBH_APART && bd_dbh_order(&c, &a) == BD_DBH_APART, "both went on");
     bd_dbheader e = c;
-    bd_dbh_new_line(&e, line3);
+    new_line(&e, line3);
     a.number = 5;
     CHECK(bd_dbh_order(&a, &e) == BD_DBH_OLDER && bd_dbh_order(&c, &e) == BD_DBH_OLDER, "two lines back");
     a.catalog_id[0] ^= 1;
@@ -616,7 +640,7 @@ static void test_use(int enc)
     CHECK(sql(pf, "PRAGMA wal_autocheckpoint=1") == 0 && change(pf, 1) == 0, "a folding beside the copy");
     FILE *f = bd_fopen(k, "wb");
     extern int to_file(void *, const void *, size_t);
-    CHECK(bd_pf_pack(pf, 1, 3, to_file, f, &rep) == 0, "%s", rep.text);
+    CHECK(bd_pf_pack(pf, NULL, 1, 3, to_file, f, &rep) == 0, "%s", rep.text);
     fclose(f);
     bd_pf_thaw(pf);
     CHECK(bd_pf_close(pf, &rep) == 0, "%s", rep.text);
@@ -658,7 +682,7 @@ static void test_use(int enc)
     CHECK(bd_pf_close(pf, &rep) == 0, "%s", rep.text);
     header_for(&h, enc);
     memset(h.key_block, 0x66, 96);
-    CHECK(bd_pf_recrypt(ln, enc ? g_key : NULL, &h, enc ? g_key : NULL, &rep) == 0, "%s", rep.text);
+    CHECK(recrypt_at(ln, enc ? g_key : NULL, &h, enc ? g_key : NULL, &rep) == 0, "%s", rep.text);
     CHECK(bd_stat(ln, &st) == 0 && st.is_link && state_of(p, enc, 0, &rep, 1) == g_commits - 1, "%s", rep.text);
     remove(ln);
 #endif
@@ -690,7 +714,7 @@ static void test_use(int enc)
     /* Encryption turned, and turned back; the pages of then beside it. */
     bd_dbheader nh;
     header_for(&nh, !enc);
-    CHECK(bd_pf_recrypt(p, enc ? g_key : NULL, &nh, enc ? NULL : g_key, &rep) == 0, "%s", rep.text);
+    CHECK(recrypt_at(p, enc ? g_key : NULL, &nh, enc ? NULL : g_key, &rep) == 0, "%s", rep.text);
     CHECK(bd_dbh_read(p, &seen) == 0 && !(seen.flags & BD_DBH_ENCRYPTED) == enc && seen.number == 2, "flags %u", seen.flags);
     CHECK(state_of(p, !enc, 0, &rep, 1) == g_commits - 1, "%s", rep.text);
 }
@@ -732,7 +756,7 @@ typedef struct {
 static void pack_run(void *arg)
 {
     packing *k = arg;
-    k->rc = bd_pf_pack(k->pf, 1, 3, to_file, k->f, &k->rep);
+    k->rc = bd_pf_pack(k->pf, NULL, 1, 3, to_file, k->f, &k->rep);
 }
 static void test_beside(int enc)
 {
@@ -794,7 +818,7 @@ static void test_nothing_in_clear(void)
         bd_pf_report rep;
         CHECK(bd_pf_freeze(pf, &rep) == 0, "%s", rep.text);
         FILE *f = bd_fopen(k, "wb");
-        CHECK(bd_pf_pack(pf, 1, 0, to_file, f, &rep) == 0, "%s", rep.text);
+        CHECK(bd_pf_pack(pf, NULL, 1, 0, to_file, f, &rep) == 0, "%s", rep.text);
         fclose(f);
         bd_pf_close(pf, NULL);
         img_load(&im, k);
@@ -926,7 +950,7 @@ static void test_read_only(int enc)
         CHECK(bd_pf_open(p, enc ? g_key : NULL, BD_PF_READ, &pf, &rep) == 0 && rep.recovered == with, "recovered %d", rep.recovered);
         CHECK(sql(pf, "UPDATE state SET c=9") != SQLITE_OK, "written");
         FILE *f = bd_fopen(in_dir("ro-copy.brodalf"), "wb");
-        CHECK(bd_pf_pack(pf, 1, 2, to_file, f, &rep) == 0, "%s", rep.text);
+        CHECK(bd_pf_pack(pf, NULL, 1, 2, to_file, f, &rep) == 0, "%s", rep.text);
         fclose(f);
         bd_pf_close(pf, NULL);
         gone(in_dir("ro-back.brodalf"));
@@ -1009,10 +1033,6 @@ static void workload(const char *p, int enc, int faults)
                 bd_dbheader h = *bd_pf_header(pf);
                 h.number = (uint64_t)(g_commits + 1);
                 bd_pf_set_header(pf, &h);
-                if (s == 2) {
-                    rc = bd_pf_write_header(pf, &rep);
-                    CHECK(rc == 0 || faults, "header: %s", rep.text);
-                }
                 if (s == 0 && enc) {
                     uint8_t kb[96];
                     memset(kb, g_commits, 96);
@@ -1280,7 +1300,7 @@ static void test_refused(int enc, int step)
         g_calls = 0;
         g_fail_at = n;
         g_fail_on = 0;
-        int rc = bd_pf_recrypt(p, enc ? g_key : NULL, &nh, enc ? NULL : g_key, &rep), all = g_calls <= n;
+        int rc = recrypt_at(p, enc ? g_key : NULL, &nh, enc ? NULL : g_key, &rep), all = g_calls <= n;
         g_fail_at = -1;
         g_commits = first;
         snprintf(g_at, sizeof(g_at), "turning encryption, call %d refused", n);
@@ -1556,7 +1576,7 @@ static void bench(const char *dir, int mb)
         t = now();
         bd_pf_freeze(pf, &rep);
         FILE *f = bd_fopen(k, "wb");
-        rc = bd_pf_pack(pf, 1, 0, to_file, f, &rep);
+        rc = bd_pf_pack(pf, NULL, 1, 0, to_file, f, &rep);
         bd_fsync(f);
         fclose(f);
         bd_pf_close(pf, NULL);
@@ -1568,7 +1588,7 @@ static void bench(const char *dir, int mb)
         t = now();
         bd_dbheader nh;
         header_for(&nh, !enc);
-        rc = bd_pf_recrypt(p, key, &nh, enc ? NULL : g_key, &rep);
+        rc = recrypt_at(p, key, &nh, enc ? NULL : g_key, &rep);
         printf("  encryption turned %s (%d): %.0f ms\n", enc ? "off" : "on", rc, now() - t);
         gone(p);
         gone(k);

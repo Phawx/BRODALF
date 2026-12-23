@@ -352,11 +352,13 @@ int close(int fd)
     INIT();
     if (!fd_watched(fd)) return real_close(fd);
     pthread_mutex_lock(&g_lock);
-    int rc = real_close(fd);
-    int e = errno;
+    /* Not watched any more before it is closed: another thread may get its
+     * number at once, for a file that is not watched. */
     rec("CLOSE\t%d", fd);
     free(g_fd_path[fd]);
     g_fd_path[fd] = NULL;
+    int rc = real_close(fd);
+    int e = errno;
     pthread_mutex_unlock(&g_lock);
     errno = e;
     return rc;

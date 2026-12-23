@@ -6304,7 +6304,7 @@ static int mass_warning(bd_catalog *cat)
 {
     int64_t held = 0, held_changed = 0, held_deleted = 0;
     int mass = 0;
-    bd_mass_change_ex(cat, &held, &held_changed, &held_deleted, &mass);
+    bd_mass_change(cat, &held, &held_changed, &held_deleted, &mass);
     if (!mass) return 0;
     g_mass_said = 1;
     printf("WARNING: %lld of the %lld files your drives hold have different contents now or are gone from\n"
@@ -7474,7 +7474,7 @@ static int suggested_mass(bd_catalog *cat, const bd_risk_help *h, int64_t *held,
     int64_t deleted = 0;
     int mass = 0;
     on[0] = '\0';
-    bd_mass_change_ex(cat, held, changed, &deleted, &mass);
+    bd_mass_change(cat, held, changed, &deleted, &mass);
     if (mass || !h) return mass;
     bd_backup_preview_info pv;
     if (bd_backup_preview(cat, h->media_id, 0, &pv) != BD_OK || pv.refused_why || !pv.mass_change) return 0;
@@ -7553,7 +7553,7 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all, int n_w
          * 0.25.0, 23). */
         int64_t mh = 0, mc = 0, md = 0;
         int mass = 0;
-        bd_mass_change_ex(cat, &mh, &mc, &md, &mass);
+        bd_mass_change(cat, &mh, &mc, &md, &mass);
         j_bool("mass_change", mass);
         if (mass) j_int("mass_change_files", mc);
         j_int("files_need_passphrase", st.files_need_passphrase);
@@ -8042,12 +8042,6 @@ static size_t folder_len(const char *path)
     const char *a = strrchr(path, '/'), *b = strrchr(path, '\\');
     if (b && (!a || b > a)) a = b;
     return a ? (size_t)(a - path) : 0;
-}
-
-static int copy_same_folder(const char *x, const char *y)
-{
-    size_t n = folder_len(x);
-    return n == folder_len(y) && strncmp(x, y, n) == 0;
 }
 
 static int revision_cb(void *ctx, const bd_catalog_copy_info *c)
@@ -8726,7 +8720,7 @@ static int cmd_recover(int argc, char **argv)
         {
             int64_t mh = 0, mc = 0, md = 0;
             int mass = 0;
-            bd_mass_change_ex(cat, &mh, &mc, &md, &mass);
+            bd_mass_change(cat, &mh, &mc, &md, &mass);
             j_bool("mass_change", mass);
         }
         j_int("unsafe_paths", unsafe);
@@ -10341,7 +10335,7 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
      * not only when a backup refuses. */
     int64_t held = 0, held_changed = 0, held_deleted = 0;
     int mass = 0;
-    bd_mass_change_ex(cat, &held, &held_changed, &held_deleted, &mass);
+    bd_mass_change(cat, &held, &held_changed, &held_deleted, &mass);
     /* The roots' own folders count too, so there is always a count (UX
      * review 0.20.0, 19); the same count in the text and the JSON (full
      * pass 0.23.0, U58). */
@@ -14248,7 +14242,7 @@ static int run(int argc, char **argv)
         }
         static same_as sv; /* first, so that what restore gives goes by it */
         sv.yes = bd_same_contents(cat, node_id, sv.path, sizeof(sv.path), sv.drives, sizeof(sv.drives));
-        g_restore_vid = bd_restore_version_of(cat, node_id, NULL);
+        g_restore_vid = bd_restore_version_of(cat, node_id);
         if (g_json) J_ARR(NULL);
         g_list_cat = cat;
         bd_list_copies(cat, node_id, print_copy, NULL);

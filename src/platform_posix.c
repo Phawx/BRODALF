@@ -614,13 +614,43 @@ int bd_set_mtime(FILE *f, int64_t mtime_ns)
     return futimens(fileno(f), ts) == 0 ? 0 : -1;
 }
 
+int bd_file_write_on(FILE *f, int64_t at)
+{
+#if defined(__linux__)
+    enum { STEP = 16 << 20 };
+    int64_t to = at / STEP * STEP, from = to - STEP;
+    if (from < 0 || at - to >= 4 << 20) return 0; /* once a step, in blocks of 4 MiB */
+    int fd = fileno(f);
+    if (fd < 0) return 0;
+    errno = 0;
+    int rc = sync_file_range(fd, from, STEP, SYNC_FILE_RANGE_WRITE);
+    /* What was begun two steps before: waited for, so that no more than
+     * some 48 MiB of the file waits in memory, and let go. */
+    if (!rc && from >= 2 * STEP) {
+        rc = sync_file_range(fd, from - 2 * STEP, STEP,
+                        SYNC_FILE_RANGE_WAIT_BEFORE | SYNC_FILE_RANGE_WRITE | SYNC_FILE_RANGE_WAIT_AFTER);
+        int e = errno;
+        posix_fadvise(fd, from - 2 * STEP, STEP, POSIX_FADV_DONTNEED);
+        errno = e;
+    }
+    /* A file system that does not do it says something else. */
+    return rc && (errno == EIO || errno == ENOSPC || errno == EDQUOT || errno == EROFS) ? -1 : 0;
+#else
+    (void)f;
+    (void)at;
+    return 0;
+#endif
+}
+
 int bd_set_times(FILE *f, int64_t mtime_ns, int64_t btime_ns)
 {
     (void)btime_ns; /* no portable way to set a created time here */
     return bd_set_mtime(f, mtime_ns);
 }
 
-void bd_job_power_begin(int low) { (void)low; }
+static volatile int job_low;
+void bd_job_power_begin(int low) { job_low = low != 0; }
+int bd_job_is_low(void) { return job_low; }
 void bd_job_power_end(void) {}
 void bd_thread_low_priority(void) {}
 
@@ -1463,6 +1493,8 @@ int bd_open_was_in_use(void)
 {
     return 0;
 }
+
+void bd_open_in_use_is(int in_use) { (void)in_use; }
 
 void bd_note_read_error(void)
 {

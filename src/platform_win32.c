@@ -797,6 +797,11 @@ int bd_open_was_in_use(void)
     return t_in_use;
 }
 
+void bd_open_in_use_is(int in_use)
+{
+    t_in_use = in_use;
+}
+
 void bd_note_read_error(void)
 {
     DWORD now = GetLastError();
@@ -1051,6 +1056,13 @@ int bd_set_mtime(FILE *f, int64_t mtime_ns)
     return SetFileTime(h, NULL, NULL, &ft) ? 0 : -1;
 }
 
+int bd_file_write_on(FILE *f, int64_t at)
+{
+    (void)f;
+    (void)at; /* Windows' lazy writer begins by itself, and slows the writer down when much waits */
+    return 0;
+}
+
 static int ns_to_filetime(int64_t ns, FILETIME *ft)
 {
     int64_t t = ns / 100 + BD_EPOCH_DIFF;
@@ -1084,6 +1096,11 @@ void bd_job_power_begin(int low)
         SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
     if (low) SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
     else SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_NORMAL);
+}
+
+int bd_job_is_low(void)
+{
+    return job_low != 0;
 }
 
 void bd_job_power_end(void)

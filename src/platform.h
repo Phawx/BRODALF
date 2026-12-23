@@ -191,6 +191,13 @@ int bd_fsync(FILE *f);
 /* Set an open file's modified time, after its last write (stdio buffers
  * are flushed first). 0 on success. */
 int bd_set_mtime(FILE *f, int64_t mtime_ns);
+/* A big file is being written, and has at bytes by now: have the system
+ * begin to write out what is new of it, so that the drive works all along
+ * and little is left for the flush at the end, and let go of what the drive
+ * has, so that one file does not push everything else out of memory. Only
+ * that: nothing lasts by it. 0, or -1 (errno) when the drive could not
+ * write some of it: the system may tell that once, so the copy failed. */
+int bd_file_write_on(FILE *f, int64_t at);
 /* The same, and the created time where the system keeps one (Windows);
  * btime_ns 0 leaves it alone. */
 int bd_set_times(FILE *f, int64_t mtime_ns, int64_t btime_ns);
@@ -202,6 +209,8 @@ void bd_job_power_begin(int low);
 void bd_job_power_end(void);
 /* A helper thread of a job (scan hashing) at background priority. */
 void bd_thread_low_priority(void);
+/* 1 while the running job is to step aside for other programs. */
+int bd_job_is_low(void);
 
 /* Force closed files' data to stable storage (each is opened again for
  * that), all on one drive, with as few device cache flushes as the OS
@@ -530,6 +539,9 @@ int bd_open_was_in_use(void);
  * thread that opened and read it: a program that locks a part of a file (a
  * mail store, a database) lets it be opened, and reading that part fails. */
 void bd_note_read_error(void);
+/* What bd_open_was_in_use says on this thread from now on: for a file
+ * opened here and read on another thread, which was told there. */
+void bd_open_in_use_is(int in_use);
 /* 1 if another program has the file at path open to write to it (so what it
  * holds may be new though its dates are not: a file written through memory
  * gets its date when it is closed), 0 if none has, -1 if the system does not

@@ -1030,6 +1030,7 @@ static int log_scan(bd_pf *pf, const bd_dbheader *with, bd_pf_report *rep)
     }
     crypto_wipe(buf, pf->c.on ? (size_t)GATHER * PAGE : 0);
     sqlite3_free(buf);
+    l->n = whole;
     if (rc == SQLITE_OK && ended && most_synced > end)
         rc = hurt(pf, 0, "the log beside the database is damaged (frame %u of %u): changes made after that place cannot be read",
                   (unsigned)end, (unsigned)total);
@@ -1788,6 +1789,10 @@ static int find_state(bd_pf *pf, const uint8_t *key, int flags, bd_pf_report *re
     }
     crypt_set(&pf->c, pf->have_key ? key : NULL, h[top].file_id);
 
+    /* The second header of two that say the same is written only when all of
+     * the first's state is on the disk. */
+    int twins = good[0] && good[1] && (h[top].flags & BD_DBH_TWIN) && h[1 - top].seq + 1 == h[top].seq;
+
     /* The log. */
     int is = LOG_NONE;
     log_head lh, l2;
@@ -1804,14 +1809,17 @@ static int find_state(bd_pf *pf, const uint8_t *key, int flags, bd_pf_report *re
         else if (a1 == -2 || a2 == -2) is = memcmp((a1 == -2 ? &lh : &l2)->file_id, h[top].prev_file_id, 16) ? LOG_OTHER : LOG_OLD;
         else if ((a1 == -1 || a2 == -1) && !(flags & BD_PF_WITHOUT_LOG))
             return say(rep, BD_PF_DAMAGED, "the log beside the database is damaged at its start: the newest changes cannot be read");
-        /* Neither was ever written: a cut before the first commit. */
+        /* Neither was ever written: a cut before the first commit; no log. */
+
+        /* All of it is in the file: only its removal did not work. */
+        if (is == LOG_OURS && twins && !(h[top].flags & BD_DBH_LOG_NEEDED) && memcmp(lh.id, h[top].log_id, 16) == 0) is = LOG_OLD;
         if (is == LOG_OURS) {
             memcpy(pf->log.id, lh.id, 16);
             memcpy(pf->log.head, lh.head, WAL_HEAD);
             pf->log.gen = lh.gen;
         }
     }
-    int unclean = is == LOG_OURS || !(good[0] && good[1] && (h[top].flags & BD_DBH_TWIN) && h[1 - top].seq + 1 == h[top].seq);
+    int unclean = is == LOG_OURS || !twins;
 
     if ((flags & BD_PF_WITHOUT_LOG) && (is == LOG_OURS || is == LOG_OTHER)) {
         if (!pf->ro && (rc = set_log_aside(pf, rep)) != BD_PF_OK) return rc;
@@ -1846,17 +1854,24 @@ static int find_state(bd_pf *pf, const uint8_t *key, int flags, bd_pf_report *re
             use_header(pf, &h[1 - top], 1 - top);
             if (guards_check(pf) != SQLITE_OK) return say_rc(pf, rep, SQLITE_IOERR_DATA, "reading the guards");
         }
-        uint32_t counted = pf->on_disk.log_frames;
-        int complete = !(pf->on_disk.flags & BD_DBH_LOG_NEEDED) && memcmp(pf->on_disk.log_id, lh.id, 16) == 0;
-        if ((rc = log_scan(pf, &pf->on_disk, rep)) != SQLITE_OK) return say_rc(pf, rep, rc, "reading the log");
-        if (complete && pf->log.committed == counted) {
-            /* All of it is in the file: only its removal was cut off. */
-            sqlite3_free(pf->map);
-            pf->map = NULL;
-            pf->map_n = 0;
-            pf->h.n_pages = pf->on_disk.n_pages;
-            if (rep) rep->recovered = 0;
-        } else if (pf->log.committed) {
+        rc = log_scan(pf, &pf->on_disk, rep);
+        if (rc != SQLITE_OK && pf->damaged && !(pf->on_disk.flags & BD_DBH_LOG_NEEDED) &&
+            memcmp(pf->on_disk.log_id, lh.id, 16) == 0 && pf->log.n <= pf->on_disk.log_frames) {
+            /* A broken log that the file says it does not need: it is right
+             * when all of its pages are there. (A log removed earlier lay
+             * where a new one was being made when the power went.) */
+            bd_pf_report keep = pf->damage;
+            pf->damaged = 0;
+            if (verify_all(pf, NULL, NULL) == SQLITE_OK) {
+                rc = SQLITE_OK;
+                pf->log.committed = pf->log.n = 0;
+            } else {
+                pf->damage = keep;
+                pf->damaged = 1;
+            }
+        }
+        if (rc != SQLITE_OK) return say_rc(pf, rep, rc, "reading the log");
+        if (pf->log.committed) {
             pf->log.begun = 1;
             pf->log.marked = (pf->on_disk.flags & BD_DBH_LOG_NEEDED) != 0;
         }

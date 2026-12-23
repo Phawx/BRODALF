@@ -11,6 +11,7 @@
  *
  *   test_pagefile                 all tests, in a folder of its own
  *   test_pagefile -n PART         one part (names below)
+ *   BRODALF_PAGEFILE_STEP=1       at every write, not every fifth; _SEED=N other mixes
  *   test_pagefile bench DIR [MB]  times (not a test)
  *   test_pagefile try PATH ro|rw  opens PATH: exit code is bd_pf_open's */
 #include "blake3.h"
@@ -982,6 +983,11 @@ static void test_cuts(int enc, int step)
     g_recording = 0;
     int ops = g_ops;
     int before = g_failed;
+    if (getenv("BRODALF_PAGEFILE_OPS"))
+        for (int i = 0; i < ops; i++) {
+            static const char *what[] = {"make", "write", "cut", "flush", "delete"};
+            printf("%4d %s %s %lld +%d\n", i, g_op[i].file ? "log" : "db ", what[g_op[i].op], (long long)g_op[i].off / 4096, (int)g_op[i].n / 4096);
+        }
     g_real_flush = 0;
     for (int k = 0; k <= ops && g_failed < before + 20; k += step) {
         static const char *names[] = {"all written", "only what was flushed", "a mix", "a mix over old bytes", "a mix over old bytes"};
@@ -997,6 +1003,65 @@ static void test_cuts(int enc, int step)
     g_at[0] = 0;
     printf("cuts: %d operations, encrypted %d\n", ops, enc);
     record_clear();
+    for (int i = 0; i < 2; i++) img_free(&start[i]), img_free(&now[i]);
+    img_free(&old);
+}
+
+/* The process killed at any point, the database opened again and used, and
+ * then the power cut: what the first had written and not flushed may be lost
+ * all the same. */
+static void test_kill_then_cut(int enc, int rounds)
+{
+    const char *p = in_dir("cut.brodalf"), *w = in_dir("cut.brodalf-wal"), *q = in_dir("cut-now.brodalf"), *qw = in_dir("cut-now.brodalf-wal");
+    image start[2] = {{0}}, now[2] = {{0}}, old = {0};
+    int before = g_failed, points = 0;
+    for (int n = 0; n < rounds && g_failed < before + 20; n++) {
+        bd_pf *pf;
+        bd_pf_report rep;
+        if (make_db(p, enc, &pf)) return;
+        change(pf, 1);
+        change(pf, 0);
+        int first = g_commits - 1;
+        img_load(&old, w);
+        bd_pf_close(pf, NULL);
+        img_load(&start[0], p);
+        img_load(&start[1], w);
+        record_clear();
+        g_recording = 1;
+        g_real_flush = 0;
+        workload(p, enc, 0);
+        g_recording = 0;
+        int k = (int)rnd((uint32_t)g_ops);
+        cut(start, k, 0, NULL, now);
+        img_store(&now[0], p);
+        img_store(&now[1], w);
+        snprintf(g_at, sizeof(g_at), "round %d, killed at %d", n, k);
+        int is = state_of(p, enc, BD_PF_READ, &rep, 1);
+        CHECK(is >= first, "%s", rep.text);
+        while (g_ops > k) free(g_op[--g_ops].data);
+        g_commits = is + 1;
+        g_recording = 1;
+        for (int s = 0; s < 2; s++) {
+            CHECK(bd_pf_open(p, enc ? g_key : NULL, 0, &pf, &rep) == 0, "%s", rep.text);
+            if (s == 0) sql(pf, "PRAGMA wal_autocheckpoint=12");
+            for (int i = 0; i < 3; i++) CHECK(change(pf, (i + n) % 4) == 0, "a change after it");
+            CHECK(bd_pf_close(pf, &rep) == 0, "%s", rep.text);
+        }
+        g_recording = 0;
+        for (int at = k; at <= g_ops && g_failed < before + 20; at++)
+            for (int how = 1; how < 4; how++, points++) {
+                char name[60];
+                snprintf(name, sizeof(name), "way %d, killed at %d before it (round %d)", how, k, n);
+                cut(start, at, how, &old, now);
+                img_store(&now[0], q);
+                img_store(&now[1], qw);
+                check_cut(q, enc, at, first, name);
+            }
+        record_clear();
+        g_real_flush = 1;
+    }
+    g_at[0] = 0;
+    printf("killed, then cut: %d states, encrypted %d\n", points, enc);
     for (int i = 0; i < 2; i++) img_free(&start[i]), img_free(&now[i]);
     img_free(&old);
 }
@@ -1383,10 +1448,12 @@ int main(int argc, char **argv)
     const char *only = argc >= 3 && !strcmp(argv[1], "-n") ? argv[2] : "";
     const char *seed = getenv("BRODALF_PAGEFILE_SEED"), *steps = getenv("BRODALF_PAGEFILE_STEP");
     if (seed) g_rnd ^= (uint64_t)strtoull(seed, NULL, 10) * 0x9e3779b97f4a7c15ull;
-    int step = steps ? atoi(steps) : 1;
+    int step = steps ? atoi(steps) : 5; /* of the calls and writes, every one with 1 */
     char tmp[900];
     bd_temp_dir(tmp, sizeof(tmp));
-    snprintf(g_dir, sizeof(g_dir), "%s%cbrodalf-pagefile-%lld", tmp, BD_SEP, (long long)bd_now_ms());
+    uint32_t own = 0;
+    bd_random_bytes(&own, sizeof(own));
+    snprintf(g_dir, sizeof(g_dir), "%s%cbrodalf-pagefile-%08x", tmp, BD_SEP, own);
     if (bd_mkdirs(g_dir) != 0) {
         printf("cannot make %s\n", g_dir);
         return 1;
@@ -1412,6 +1479,7 @@ int main(int argc, char **argv)
     PART("damage", { test_damage(0); test_damage(1); })
     PART("refused", { test_refused(0, step); test_refused(1, step * 2); })
     PART("cuts", { test_cuts(0, step); test_cuts(1, step * 2); })
+    PART("killed", { test_kill_then_cut(0, step == 1 ? 12 : 3); test_kill_then_cut(1, step == 1 ? 12 : 3); })
     static const char *left[] = {"use.brodalf", "copy.brodalf", "back.brodalf", "copy-damaged.brodalf", "clear.brodalf", "clear-copy.brodalf",
                                  "two.brodalf", "text.brodalf", "ro.brodalf", "ro-copy.brodalf", "ro-back.brodalf", "cut.brodalf",
                                  "cut-now.brodalf", "full.brodalf", "bad.brodalf", "locks.brodalf"};

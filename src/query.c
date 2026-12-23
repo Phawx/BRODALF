@@ -915,7 +915,7 @@ static int64_t col_num(sqlite3_stmt *q, int col)
  * of it is on that disk any more, which may be the other, set up new. */
 #define NONE_WIPED "NOT drive_wiped(o.standing) AND NOT drive_wiped(m.standing)"
 #define SAME_DISK_OTHER                                                                                          \
-    "o.id<>m.id AND o.kind='drive' AND o.retired_ms IS NULL AND m.kind='drive'"                                  \
+    "o.id<>m.id AND o.retired_ms IS NULL"                                  \
     " AND o.secondary=0 AND m.secondary=0 AND " NONE_WIPED                                                       \
     " AND " BD_SQL_DISK("o.id") "=" BD_SQL_DISK("m.id")
 
@@ -923,7 +923,7 @@ static int64_t col_num(sqlite3_stmt *q, int col)
  * the drive m, which is not: if that disk went, so did m, whose copies
  * still count until it is marked too (critique 0.25.0, W2). */
 #define SAME_DISK_LOST                                                                                           \
-    "o.id<>m.id AND o.kind='drive' AND o.retired_ms IS NOT NULL AND m.kind='drive' AND m.retired_ms IS NULL"     \
+    "o.id<>m.id AND o.retired_ms IS NOT NULL AND m.retired_ms IS NULL"     \
     " AND o.secondary=0 AND m.secondary=0 AND " NONE_WIPED                                                       \
     " AND " BD_SQL_DISK("o.id") "=" BD_SQL_DISK("m.id")
 
@@ -933,7 +933,7 @@ static int64_t col_num(sqlite3_stmt *q, int col)
  * or a serial number that several disks have (disks.maybe). Told once both
  * are plugged in at once. */
 #define MAYBE_SAME_DISK                                                                                          \
-    "o.id<>m.id AND o.kind='drive' AND o.retired_ms IS NULL AND m.kind='drive' AND m.retired_ms IS NULL"         \
+    "o.id<>m.id AND o.retired_ms IS NULL AND m.retired_ms IS NULL"         \
     " AND o.secondary=0 AND m.secondary=0 AND " NONE_WIPED                                                       \
     " AND o.disk_id=(SELECT md.maybe FROM disks md WHERE md.id=m.disk_id)"                                       \
     " AND EXISTS(SELECT 1 FROM copies mc WHERE mc.media_id=m.id AND mc.state='ok')"
@@ -943,7 +943,7 @@ static int64_t col_num(sqlite3_stmt *q, int col)
 /* SQL: o is another drive of yours where the drive m, found wiped, was
  * last seen, there since: m cannot be set up again there while o is. */
 #define WIPED_PLACE_TAKEN                                                                                        \
-    "drive_wiped(m.standing) AND o.last_root=m.last_root AND o.id<>m.id AND o.kind='drive' AND o.secondary=0"     \
+    "drive_wiped(m.standing) AND o.last_root=m.last_root AND o.id<>m.id AND o.secondary=0"     \
     " AND o.retired_ms IS NULL AND COALESCE(o.last_seen_ms,0)>=COALESCE(m.last_seen_ms,0)"                         \
     " AND NOT drive_wiped(o.standing) ORDER BY o.last_seen_ms DESC, o.id LIMIT 1"
 /* SQL: ... and it is on m's own disk: the wiped disk set up as a new drive.
@@ -953,24 +953,20 @@ static int64_t col_num(sqlite3_stmt *q, int col)
     " OR ((o.disk_id IS NULL OR m.disk_id IS NULL) AND o.added_ms>=m.wiped_ms))"
 
 #define MEDIA_SQL                                                                                              \
-    "SELECT m.id, m.label, m.kind, COALESCE(k.root, m.last_root), k.media_id IS NOT NULL,"                       \
+    "SELECT m.id, m.label, COALESCE(k.root, m.last_root), k.media_id IS NOT NULL,"                       \
     " COALESCE(m.total_bytes,0), COALESCE(m.free_bytes,0), COALESCE(m.last_seen_ms,0),"                          \
-    " 0, m.encrypted, COALESCE(m.location,''), m.added_ms,"                                              \
+    " m.encrypted, COALESCE(m.location,''), m.added_ms,"                                              \
     " h.read_ms, h.vendor, h.model, h.serial, h.firmware, h.bus, h.disk_bytes, h.volume_name, h.volume_serial,"  \
     " h.filesystem, h.smart, h.health, h.temperature_c, h.power_on_hours, h.power_cycles, h.reallocated,"        \
     " h.pending, h.uncorrectable, h.percent_used, h.note,"                                                       \
-    " NULL,"                                                                                         \
     " (SELECT MAX(l.at_ms) FROM space_log l WHERE l.media_id=m.id),"                                              \
     " m.retired_ms, COALESCE(drive_lost_why(m.standing),''),"                                                                     \
-    " 0,"                                                                                           \
     " m.secondary, COALESCE(m.limit_bytes,0), m.hide_names,"                                                      \
-    " NULL,"                                                                                        \
     " COALESCE(NULLIF(drive_uncounted(m.standing),0),"                                                            \
     "  (SELECT 1 FROM temp.same_disk sd WHERE sd.media_id=m.id LIMIT 1),0),"                                       \
     " (SELECT o.label FROM media o WHERE " SAME_DISK_OTHER " ORDER BY o.id LIMIT 1),"                              \
     " CASE WHEN " BD_SQL_TEST_WAITS("m.id") " THEN 'written' ELSE (SELECT t.result FROM drive_tests t"             \
     "   WHERE t.media_id=m.id AND t.result IN ('passed','failed') ORDER BY t.id DESC LIMIT 1) END,"               \
-    " 0, NULL,"                                                                              \
     " (SELECT o.id FROM media o WHERE " SAME_DISK_OTHER " ORDER BY o.id LIMIT 1),"                                \
     " EXISTS(SELECT 1 FROM disks md WHERE md.id=m.disk_id AND md.sure=0),"                                        \
     " (SELECT group_concat(name, ', ') FROM (SELECT s.name AS name FROM temp.same_disk sd JOIN sources s"           \
@@ -980,7 +976,7 @@ static int64_t col_num(sqlite3_stmt *q, int col)
     " h.table_id,"                                                                                                \
     " (SELECT o.label FROM media o WHERE " SAME_DISK_LOST " ORDER BY o.id LIMIT 1),"                                \
     " (SELECT o.label FROM media o WHERE " MAYBE_SAME_DISK " ORDER BY o.id LIMIT 1),"                               \
-    " drive_maybe_wiped(m.standing), 0,"                                                                          \
+    " drive_maybe_wiped(m.standing),"                                                                          \
     " drive_wiped(m.standing),"                                                                                   \
     " (SELECT o.label FROM media o WHERE " WIPED_PLACE_TAKEN "),"                                                 \
     " (SELECT " WIPED_DISK_TAKEN " FROM media o WHERE " WIPED_PLACE_TAKEN "),"                                    \
@@ -1046,46 +1042,45 @@ static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_me
         const drive_total *t = &none;
         if (totals && drive_totals(cat, &oldest, info.media_id, &none) != 0) { failed = 1; break; }
         info.label = (const char *)sqlite3_column_text(q, 1);
-        info.kind = (const char *)sqlite3_column_text(q, 2);
-        info.last_root = (const char *)sqlite3_column_text(q, 3);
-        info.connected = sqlite3_column_int(q, 4);
-        info.total_bytes = sqlite3_column_int64(q, 5);
-        info.free_bytes = sqlite3_column_int64(q, 6);
-        info.last_seen_ms = sqlite3_column_int64(q, 7);
+        info.last_root = (const char *)sqlite3_column_text(q, 2);
+        info.connected = sqlite3_column_int(q, 3);
+        info.total_bytes = sqlite3_column_int64(q, 4);
+        info.free_bytes = sqlite3_column_int64(q, 5);
+        info.last_seen_ms = sqlite3_column_int64(q, 6);
         info.copies = t->copies;
         info.copies_damaged = t->damaged;
-        info.encrypted = sqlite3_column_int(q, 9);
-        info.location = (const char *)sqlite3_column_text(q, 10);
-        info.added_ms = sqlite3_column_int64(q, 11);
+        info.encrypted = sqlite3_column_int(q, 7);
+        info.location = (const char *)sqlite3_column_text(q, 8);
+        info.added_ms = sqlite3_column_int64(q, 9);
         info.oldest_check_ms = t->oldest_check;
-        info.space_ms = col_num(q, 33);
+        info.space_ms = col_num(q, 30);
         if (info.space_ms < 0) info.space_ms = 0;
         if (info.oldest_check_ms < 0) info.oldest_check_ms = 0;
-        info.lost_ms = sqlite3_column_type(q, 34) == SQLITE_NULL ? 0 : sqlite3_column_int64(q, 34);
-        info.lost_why = info.lost_ms ? (const char *)sqlite3_column_text(q, 35) : "";
+        info.lost_ms = sqlite3_column_type(q, 31) == SQLITE_NULL ? 0 : sqlite3_column_int64(q, 31);
+        info.lost_why = info.lost_ms ? (const char *)sqlite3_column_text(q, 32) : "";
         if (info.lost_ms && !info.lost_why[0]) info.lost_why = "lost";
         info.bytes_held = t->bytes;
         info.reserve_bytes = reserve;
-        info.secondary = sqlite3_column_int(q, 37);
-        info.limit_bytes = sqlite3_column_int64(q, 38);
-        info.hide_names = sqlite3_column_int(q, 39);
-        info.uncounted = sqlite3_column_int(q, 41);
-        info.same_disk_as = sqlite3_column_type(q, 42) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 42);
-        info.same_disk_id = sqlite3_column_type(q, 46) == SQLITE_NULL ? 0 : sqlite3_column_int64(q, 46);
-        info.same_disk_volume_only = info.same_disk_id && sqlite3_column_int(q, 47);
-        info.same_disk_lost_as = sqlite3_column_type(q, 51) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 51);
-        info.maybe_same_disk_as = sqlite3_column_type(q, 52) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 52);
-        info.maybe_wiped = sqlite3_column_int(q, 53);
-        info.wiped = sqlite3_column_int(q, 55);
-        info.wiped_place_of = sqlite3_column_type(q, 56) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 56);
-        info.wiped_set_up_new = sqlite3_column_int(q, 57);
-        info.suspect = sqlite3_column_int(q, 58);
+        info.secondary = sqlite3_column_int(q, 33);
+        info.limit_bytes = sqlite3_column_int64(q, 34);
+        info.hide_names = sqlite3_column_int(q, 35);
+        info.uncounted = sqlite3_column_int(q, 36);
+        info.same_disk_as = sqlite3_column_type(q, 37) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 37);
+        info.same_disk_id = sqlite3_column_type(q, 39) == SQLITE_NULL ? 0 : sqlite3_column_int64(q, 39);
+        info.same_disk_volume_only = info.same_disk_id && sqlite3_column_int(q, 40);
+        info.same_disk_lost_as = sqlite3_column_type(q, 44) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 44);
+        info.maybe_same_disk_as = sqlite3_column_type(q, 45) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 45);
+        info.maybe_wiped = sqlite3_column_int(q, 46);
+        info.wiped = sqlite3_column_int(q, 47);
+        info.wiped_place_of = sqlite3_column_type(q, 48) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 48);
+        info.wiped_set_up_new = sqlite3_column_int(q, 49);
+        info.suspect = sqlite3_column_int(q, 50);
         /* A RAM disk keeps nothing past a restart (critique 0.23.0, U06):
          * told while its folder is there. */
         info.ram_disk = bd_on_ram_disk(info.last_root) == 1;
-        info.same_disk_roots = sqlite3_column_type(q, 48) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 48);
-        info.same_disk_all_roots = info.same_disk_roots[0] && sqlite3_column_int(q, 49);
-        const char *test = (const char *)sqlite3_column_text(q, 43);
+        info.same_disk_roots = sqlite3_column_type(q, 41) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 41);
+        info.same_disk_all_roots = info.same_disk_roots[0] && sqlite3_column_int(q, 42);
+        const char *test = (const char *)sqlite3_column_text(q, 38);
         info.drive_test = !test ? BD_DRIVE_TEST_NONE
                           : !strcmp(test, "written") ? BD_DRIVE_TEST_WAITING
                           : !strcmp(test, "passed")  ? BD_DRIVE_TEST_PASSED
@@ -1102,35 +1097,32 @@ static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_me
         bd_drive_hw hw;
         info.hw = NULL;
         info.hw_read_ms = 0;
-        if (sqlite3_column_type(q, 12) != SQLITE_NULL) {
+        if (sqlite3_column_type(q, 10) != SQLITE_NULL) {
             memset(&hw, 0, sizeof(hw));
-            info.hw_read_ms = sqlite3_column_int64(q, 12);
-            col_text(q, 13, hw.vendor, sizeof(hw.vendor));
-            col_text(q, 14, hw.model, sizeof(hw.model));
-            col_text(q, 15, hw.serial, sizeof(hw.serial));
-            col_text(q, 16, hw.firmware, sizeof(hw.firmware));
-            col_text(q, 17, hw.bus, sizeof(hw.bus));
-            hw.disk_bytes = col_num(q, 18);
-            col_text(q, 19, hw.volume_name, sizeof(hw.volume_name));
-            col_text(q, 20, hw.volume_serial, sizeof(hw.volume_serial));
-            col_text(q, 21, hw.filesystem, sizeof(hw.filesystem));
-            hw.smart = sqlite3_column_int(q, 22);
-            col_text(q, 23, hw.health, sizeof(hw.health));
-            hw.temperature_c = (int)col_num(q, 24);
-            hw.power_on_hours = col_num(q, 25);
-            hw.power_cycles = col_num(q, 26);
-            hw.reallocated_sectors = col_num(q, 27);
-            hw.pending_sectors = col_num(q, 28);
-            hw.uncorrectable_sectors = col_num(q, 29);
-            hw.percent_used = (int)col_num(q, 30);
-            col_text(q, 31, hw.note, sizeof(hw.note));
-            col_text(q, 50, hw.disk_id, sizeof(hw.disk_id));
+            info.hw_read_ms = sqlite3_column_int64(q, 10);
+            col_text(q, 11, hw.vendor, sizeof(hw.vendor));
+            col_text(q, 12, hw.model, sizeof(hw.model));
+            col_text(q, 13, hw.serial, sizeof(hw.serial));
+            col_text(q, 14, hw.firmware, sizeof(hw.firmware));
+            col_text(q, 15, hw.bus, sizeof(hw.bus));
+            hw.disk_bytes = col_num(q, 16);
+            col_text(q, 17, hw.volume_name, sizeof(hw.volume_name));
+            col_text(q, 18, hw.volume_serial, sizeof(hw.volume_serial));
+            col_text(q, 19, hw.filesystem, sizeof(hw.filesystem));
+            hw.smart = sqlite3_column_int(q, 20);
+            col_text(q, 21, hw.health, sizeof(hw.health));
+            hw.temperature_c = (int)col_num(q, 22);
+            hw.power_on_hours = col_num(q, 23);
+            hw.power_cycles = col_num(q, 24);
+            hw.reallocated_sectors = col_num(q, 25);
+            hw.pending_sectors = col_num(q, 26);
+            hw.uncorrectable_sectors = col_num(q, 27);
+            hw.percent_used = (int)col_num(q, 28);
+            col_text(q, 29, hw.note, sizeof(hw.note));
+            col_text(q, 43, hw.disk_id, sizeof(hw.disk_id));
             info.hw = &hw;
         }
-        {
-            info.disk_untold = !info.secondary && strcmp(info.kind, "drive") == 0 && (!info.hw || !hw.disk_id[0]) &&
-                               !bd_serial_tells(info.hw ? hw.serial : "");
-        }
+        info.disk_untold = !info.secondary && (!info.hw || !hw.disk_id[0]) && !bd_serial_tells(info.hw ? hw.serial : "");
         if (found) *found = 1;
         if (fn(ctx, &info) != 0) break;
     }
@@ -1929,7 +1921,7 @@ int bd_media_disk_partners(bd_catalog *cat, int64_t media_id, char *labels, size
     sqlite3_stmt *q;
     int n = 0;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT o.label FROM media o, media m WHERE m.id=?1 AND o.id<>m.id AND o.kind='drive' AND m.kind='drive'"
+                           "SELECT o.label FROM media o, media m WHERE m.id=?1 AND o.id<>m.id"
                            " AND o.retired_ms IS NULL AND o.secondary=0 AND m.secondary=0 AND " NONE_WIPED
                            " AND " BD_SQL_DISK("o.id") "=" BD_SQL_DISK("m.id") " ORDER BY o.label COLLATE NOCASE",
                            -1, &q, NULL) != SQLITE_OK)

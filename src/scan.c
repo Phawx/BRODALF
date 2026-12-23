@@ -284,7 +284,7 @@ bd_status bd_root_drive_check(bd_catalog *cat, const char *path)
     if (!keys_of(path, &k)) return BD_ERR_NOMEM;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT label, last_root, secondary FROM media WHERE kind='drive' AND retired_ms IS NULL AND last_root IS NOT NULL"
+                           "SELECT label, last_root, secondary FROM media WHERE retired_ms IS NULL AND last_root IS NOT NULL"
                            " ORDER BY id",
                            -1, &q, NULL) != SQLITE_OK) {
         keys_free(&k);
@@ -2660,7 +2660,7 @@ int bd_key_sheet_risk(bd_catalog *cat, const char *path, char **what)
     int found = 0;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT label, last_root, secondary FROM media WHERE kind='drive' AND last_root IS NOT NULL"
+                           "SELECT label, last_root, secondary FROM media WHERE last_root IS NOT NULL"
                            " AND last_root<>'' ORDER BY secondary, id",
                            -1, &q, NULL) == SQLITE_OK) {
         while (!found && bd_row(cat, q)) {

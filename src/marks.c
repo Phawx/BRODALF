@@ -264,7 +264,7 @@ bd_status bd_encrypt_stats_get(bd_catalog *cat, bd_encrypt_stats *out)
 {
     memset(out, 0, sizeof(*out));
     sqlite3_stmt *q;
-    if (!any_marked(cat, "encrypt_paths")) goto drives;
+    if (!any_marked(cat, "encrypt_paths")) goto done;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT COUNT(*), COALESCE(SUM(v.size),0),"
                            " COALESCE(SUM((SELECT COUNT(*) FROM copies c WHERE" SEALED_COPY ")),0),"
@@ -290,7 +290,7 @@ bd_status bd_encrypt_stats_get(bd_catalog *cat, bd_encrypt_stats *out)
                            " AND NOT EXISTS(SELECT 1 FROM copies c WHERE" SEALED_COPY ")"
                            " AND EXISTS(SELECT 1 FROM copies c JOIN media m ON m.id=c.media_id WHERE c.version_id=v.id"
                            "  AND c.state='ok' AND m.retired_ms IS NULL AND NOT " SQL_PLAIN_NOT_ENOUGH("c", "n") ")"
-                           " AND NOT EXISTS(SELECT 1 FROM media m WHERE m.kind='drive' AND m.retired_ms IS NULL"
+                           " AND NOT EXISTS(SELECT 1 FROM media m WHERE m.retired_ms IS NULL"
                            "  AND (m.secondary=0 OR " BD_SQL_MARKED("stars", "n") ")"
                            "  AND NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.media_id=m.id AND c.state='ok'"
                            "   AND NOT " SQL_PLAIN_NOT_ENOUGH("c", "n") "))",
@@ -308,11 +308,7 @@ bd_status bd_encrypt_stats_get(bd_catalog *cat, bd_encrypt_stats *out)
         out->plain_lost = sqlite3_column_int64(q, 2);
     }
     sqlite3_finalize(q);
-drives:
-    if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM media WHERE encrypted<>0 AND retired_ms IS NULL", -1, &q, NULL) == SQLITE_OK) {
-        if (sqlite3_step(q) == SQLITE_ROW) out->drives_encrypted = sqlite3_column_int64(q, 0);
-        sqlite3_finalize(q);
-    }
+done:
     out->bytes_per_second = bd_crypto_speed();
     return BD_OK;
 }

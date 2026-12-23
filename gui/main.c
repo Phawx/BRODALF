@@ -6479,7 +6479,7 @@ typedef struct { char *roots[256]; int n; } root_list;
 static int offline_root_cb(void *ctx, const bd_media_info *info)
 {
     root_list *l = ctx;
-    if (!info->connected && strcmp(info->kind, "drive") == 0 && info->last_root && info->last_root[0] && l->n < 256)
+    if (!info->connected && info->last_root && info->last_root[0] && l->n < 256)
         l->roots[l->n++] = xstrdup(info->last_root);
     return 0;
 }
@@ -6488,7 +6488,7 @@ static int offline_root_cb(void *ctx, const bd_media_info *info)
 static int connected_root_cb(void *ctx, const bd_media_info *info)
 {
     root_list *l = ctx;
-    if (info->connected && strcmp(info->kind, "drive") == 0 && info->last_root && info->last_root[0] && l->n < 256)
+    if (info->connected && info->last_root && info->last_root[0] && l->n < 256)
         l->roots[l->n++] = xstrdup(info->last_root);
     return 0;
 }
@@ -6500,7 +6500,7 @@ typedef struct { int64_t ids[64]; int n; } id_list;
 static int offline_folder_cb(void *ctx, const bd_media_info *m)
 {
     id_list *l = ctx;
-    if (!m->connected && !m->lost_ms && strcmp(m->kind, "drive") == 0 && m->last_root && strlen(m->last_root) > 3 && l->n < 64)
+    if (!m->connected && !m->lost_ms && m->last_root && strlen(m->last_root) > 3 && l->n < 64)
         l->ids[l->n++] = m->media_id;
     return 0;
 }
@@ -6508,7 +6508,7 @@ static int offline_folder_cb(void *ctx, const bd_media_info *m)
 static int connected_drive_cb(void *ctx, const bd_media_info *m)
 {
     id_list *l = ctx;
-    if (m->connected && strcmp(m->kind, "drive") == 0 && l->n < 64) l->ids[l->n++] = m->media_id;
+    if (m->connected && l->n < 64) l->ids[l->n++] = m->media_id;
     return 0;
 }
 
@@ -6517,7 +6517,7 @@ static int connected_drive_cb(void *ctx, const bd_media_info *m)
  * or broken (critique 0.23.0, U171). */
 static int count_plugged_cb(void *ctx, const bd_media_info *m)
 {
-    if (m->connected && !m->secondary && strcmp(m->kind, "drive") == 0) ++((int *)ctx)[m->lost_ms ? 1 : 0];
+    if (m->connected && !m->secondary) ++((int *)ctx)[m->lost_ms ? 1 : 0];
     return 0;
 }
 
@@ -6732,7 +6732,7 @@ static int count_find_cb(void *ctx, const bd_media_info *m)
     /* An extra place never counts toward the copies you want and is
      * normally on this PC's own disk: nothing to warn about (critique
      * 0.21.0, 4). */
-    if (m->lost_ms || strcmp(m->kind, "drive") != 0 || m->secondary) return 0;
+    if (m->lost_ms || m->secondary) return 0;
     c->uncounted = m->uncounted;
     c->all_roots = m->same_disk_all_roots;
     snprintf(c->same, sizeof(c->same), "%s", m->same_disk_as ? m->same_disk_as : "");
@@ -10563,7 +10563,7 @@ static const wchar_t *state_words(bd_node_state s)
 /* A copy of what bd_list_media reports, kept past the callback. */
 typedef struct {
     int64_t id;
-    char label[256], kind[16], root[512], location[256];
+    char label[256], root[512], location[256];
     int connected, encrypted, has_hw;
     int left_now;   /* not connected: Windows said so while a job runs, and the figures are still those from before it (drives_left) */
     int hide_names; /* encrypted, and the names of the files and folders on it are hidden too */
@@ -10621,7 +10621,6 @@ static int drive_snap_cb(void *ctx, const bd_media_info *m)
     memset(d, 0, sizeof(*d));
     d->id = m->media_id;
     snprintf(d->label, sizeof(d->label), "%s", m->label);
-    snprintf(d->kind, sizeof(d->kind), "%s", m->kind);
     snprintf(d->root, sizeof(d->root), "%s", m->last_root ? m->last_root : "");
     snprintf(d->location, sizeof(d->location), "%s", m->location ? m->location : "");
     d->connected = m->connected;
@@ -10716,8 +10715,7 @@ static int64_t offer_drive(int64_t full_id)
     int64_t best = 0, best_help = 0;
     for (int i = 0; i < dl.n; i++) {
         const drive_snap *d = &dl.items[i];
-        if (!d->connected || d->lost_ms || d->secondary || test_holds(d) || d->ram_disk || d->id == full_id ||
-            strcmp(d->kind, "drive") != 0)
+        if (!d->connected || d->lost_ms || d->secondary || test_holds(d) || d->ram_disk || d->id == full_id)
             continue;
         bd_backup_preview_info pv;
         bd_backup_fit_info fi;
@@ -11035,7 +11033,7 @@ static int pend_keep_cb(void *ctx, const bd_pending_info *p)
  * the person can take (UX review 0.20.0, 1). */
 static int count_help_away_cb(void *ctx, const bd_risk_help *h)
 {
-    if (strcmp(h->kind, "drive") == 0 && !h->connected) ++*(int *)ctx;
+    if (!h->connected) ++*(int *)ctx;
     return 0;
 }
 
@@ -11066,7 +11064,6 @@ static figures *read_figures(int64_t next_media, int next_rows)
     for (int i = 0; i < f->dl.n; i++) {
         const drive_snap *d = &f->dl.items[i];
         drive_fig *g = &f->d[i];
-        if (strcmp(d->kind, "drive") != 0) continue; /* a cloud account from an earlier version */
         if (d->secondary) {
             g->has_ps = bd_place_status_get(g_cat, d->id, &g->ps) == BD_OK;
         } else if (d->connected && !d->lost_ms) {
@@ -11122,7 +11119,7 @@ static figures *read_figures(int64_t next_media, int next_rows)
     if (f->keyless)
         for (int i = 0; i < f->dl.n; i++) {
             const drive_snap *d = &f->dl.items[i];
-            if (strcmp(d->kind, "drive") == 0 && !d->lost_ms && !(d->encrypted && !d->secondary))
+            if (!d->lost_ms && !(d->encrypted && !d->secondary))
                 f->sealed_keyless += bd_media_sealed_copies(g_cat, d->id);
         }
     bd_list_source_rows(g_cat, fig_source_cb, f);
@@ -11176,7 +11173,7 @@ static const drive_fig *fig_of(int64_t id)
  * from the figures, or read now when they are not there yet. */
 static int drive_opens_with_earlier(const drive_snap *d)
 {
-    if (d->lost_ms || strcmp(d->kind, "drive") != 0) return 0;
+    if (d->lost_ms) return 0;
     const drive_fig *g = fig_of(d->id);
     if (g && g->has_ms) return g->ms.opens_with_earlier;
     return !g_busy && g_cat && bd_media_opens_with_earlier(g_cat, d->id, 0);
@@ -11265,7 +11262,6 @@ static const wchar_t *count_note(const drive_snap *d, wchar_t *buf, size_t n);
 static void add_drive_lines(wtext *t, const drive_snap *d, const wchar_t *indent)
 {
     wchar_t when[64], a[64], b[64];
-    if (strcmp(d->kind, "drive") != 0) return; /* a cloud account from an earlier version: the heading says so */
     wchar_t cbuf[400];
     /* Said whether or not the hardware was read: Wine and many USB bridges
      * say nothing about the disk (critique 0.23.0, U167). */
@@ -11322,7 +11318,7 @@ static void add_drive_lines(wtext *t, const drive_snap *d, const wchar_t *indent
  * A failing drive says so in its health advice. */
 static const wchar_t *count_note(const drive_snap *d, wchar_t *buf, size_t n)
 {
-    if (d->lost_ms || strcmp(d->kind, "drive") != 0) return NULL;
+    if (d->lost_ms) return NULL;
     /* An extra place never counts, wherever it is: not for the disk it
      * shares (full pass 0.23.0, U64). */
     if (d->secondary)
@@ -11397,8 +11393,7 @@ static void add_drive_heading(wtext *t, const drive_snap *d, const wchar_t *inde
     wadd(t, L"%ls%ls%ls\r\n", indent, label,
          d->hide_names ? T(L" (encrypted, names hidden)") : d->encrypted ? T(L" (encrypted)") : L"");
     if (*loc) wadd(t, T(L"%ls    Kept in: %ls\r\n"), indent, loc);
-    if (strcmp(d->kind, "drive") != 0) wadd(t, T(L"%ls    Cloud account from an earlier version (not supported in this version)\r\n"), indent);
-    else if (d->connected) wadd(t, T(L"%ls    Plugged in now at %ls\r\n"), indent, root);
+    if (d->connected) wadd(t, T(L"%ls    Plugged in now at %ls\r\n"), indent, root);
     else if (wiped_here(d)) wadd(t, T(L"%ls    Its disk is plugged in at %ls, without its BRODALF folder\r\n"), indent, root);
     else if (*root) wadd(t, T(L"%ls    Not plugged in. Last seen %ls at %ls\r\n"), indent, when, root);
     else wadd(t, T(L"%ls    Not plugged in. Last seen %ls\r\n"), indent, when);
@@ -11407,7 +11402,7 @@ static void add_drive_heading(wtext *t, const drive_snap *d, const wchar_t *inde
         format_time_ms(d->lost_ms, lost, 64);
         wadd(t, T(L"%ls    Marked %ls %ls: its copies no longer count and nothing is backed up to it\r\n"), indent,
              strcmp(d->lost_why, "broken") == 0 ? T(L"broken") : T(L"lost"), lost);
-    } else if (strcmp(d->kind, "drive") == 0 && d->copies) {
+    } else if (d->copies) {
         wchar_t held[64], checked[64];
         format_bytes(d->bytes_held, held, 64);
         /* A copy never read back is not "read back" when it was written. */
@@ -12566,16 +12561,9 @@ static void drive_form(HWND lv, const drive_snap *d)
 {
     wchar_t when[64], a[64], b[64];
     wchar_t *root = widen(d->root);
-    int is_drive = strcmp(d->kind, "drive") == 0;
     kv_row(lv, KV_HEAD, d->secondary ? T(L"This extra place") : T(L"This drive"), NULL);
     format_time_ms(d->last_seen_ms, when, 64);
-    if (!is_drive && !d->lost_ms)
-        kv_row(lv, KV_FACT, T(L"State"), L"%ls",
-               T(L"Cloud account from an earlier version. This version cannot read or write it, so a restore cannot use its copies. "
-                 L"Stop counting it to back those files up again to your drives."));
-    else if (!is_drive)
-        kv_row(lv, KV_FACT, T(L"State"), L"%ls", T(L"Cloud account from an earlier version, no longer counted."));
-    else if (d->lost_ms) {
+    if (d->lost_ms) {
         wchar_t lost[64];
         format_time_ms(d->lost_ms, lost, 64);
         /* An extra place has its own words: it is gone, not lost. */
@@ -12598,7 +12586,7 @@ static void drive_form(HWND lv, const drive_snap *d)
         if (!counts && d->uncounted == 2 && !d->lost_ms) counts = T(L"Its copies do not count: its health data says the disk is failing.");
         if (counts) kv_row(lv, KV_FACT, T(L"Copies count"), L"%ls", counts);
     }
-    if (is_drive && !d->secondary && d->drive_test != BD_DRIVE_TEST_NONE && g_cat && !g_busy) {
+    if (!d->secondary && d->drive_test != BD_DRIVE_TEST_NONE && g_cat && !g_busy) {
         bd_drive_test_info ti;
         memset(&ti, 0, sizeof(ti));
         if (bd_drive_test_get(g_cat, d->id, &ti) != BD_OK) {
@@ -12621,7 +12609,7 @@ static void drive_form(HWND lv, const drive_snap *d)
     }
     format_time_ms(d->added_ms, when, 64);
     kv_row(lv, KV_FACT, T(L"Set up"), TN(d->copies, L"%ls, %lld copy recorded", L"%ls, %lld copies recorded"), when, (long long)d->copies);
-    if (is_drive && !d->lost_ms && d->copies) {
+    if (!d->lost_ms && d->copies) {
         format_bytes(d->bytes_held, a, 64);
         kv_row(lv, KV_FACT, T(L"Good copies"), L"%ls", a);
         if (d->oldest_unread_ms && d->copies_unread >= d->copies) {
@@ -12640,7 +12628,7 @@ static void drive_form(HWND lv, const drive_snap *d)
     }
     free(root);
 
-    if (is_drive) {
+    {
         kv_row(lv, KV_HEAD, T(L"Where it stands"), NULL);
         const drive_fig *g = fig_of(d->id);
         if (!g || !g->has_ms)
@@ -12798,7 +12786,7 @@ static void drive_form(HWND lv, const drive_snap *d)
         }
     }
 
-    if (is_drive && d->secondary && !d->lost_ms) {
+    if (d->secondary && !d->lost_ms) {
         /* What uses an extra place's space: your starred files, and what
          * BRODALF itself puts there (critique 0.22.0, 19). */
         bd_place_status ps;
@@ -12826,7 +12814,7 @@ static void drive_form(HWND lv, const drive_snap *d)
             }
         }
     }
-    if (is_drive) {
+    {
         own_fact of[5];
         int n = own_facts(d, of);
         if (n) kv_row(lv, KV_HEAD, T(L"BRODALF's own files on it"), NULL);
@@ -12834,7 +12822,7 @@ static void drive_form(HWND lv, const drive_snap *d)
     }
 
     /* An extra place is a folder: the disk under it says nothing about it. */
-    if (!is_drive || d->secondary) return;
+    if (d->secondary) return;
     kv_row(lv, KV_HEAD, T(L"The disk"), NULL);
     if (!d->has_hw) {
         kv_row(lv, KV_FACT, T(L"Disk"), L"%ls", T(L"No details yet: they are read the next time it is plugged in."));
@@ -12947,9 +12935,7 @@ static INT_PTR CALLBACK drive_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         g_drive_note_warn = note && !d->lost_ms;
         SetDlgItemTextW(dlg, IDC_DRIVE_NOTE, note ? note : L"");
         if (!note) dialog_drop_rows(dlg, IDC_DRIVE_NOTE, IDC_DRIVE_LOST);
-        int legacy = strcmp(d->kind, "drive") != 0; /* a cloud account from an earlier version */
         SetDlgItemTextW(dlg, IDC_DRIVE_LOST, d->lost_ms ? T(L"Found it")
-                                             : legacy ? T(L"Stop counting it...")
                                              : d->secondary ? T(L"It is gone...") : T(L"Mark lost or broken..."));
         if (d->secondary) {
             /* An extra place, not a drive: its own words. */
@@ -12957,12 +12943,9 @@ static INT_PTR CALLBACK drive_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             SetDlgItemTextW(dlg, IDC_DRIVE_NAME_TEXT, T(L"Description (at least two words, like \"Dropbox folder on the laptop\"):"));
             SetDlgItemTextW(dlg, IDC_DRIVE_LOC_TEXT, T(L"Where it is (optional):"));
         }
-        /* A cloud account from an earlier version can at least stop being
-         * counted (UX review 10): nothing else can be done with it here. */
-        (void)legacy;
         /* Checking, which other messages point here for (UX review 6):
          * while it is plugged in. */
-        if (d->secondary || strcmp(d->kind, "drive") != 0) ShowWindow(GetDlgItem(dlg, IDC_DRIVE_CHECK), SW_HIDE);
+        if (d->secondary) ShowWindow(GetDlgItem(dlg, IDC_DRIVE_CHECK), SW_HIDE);
         else EnableWindow(GetDlgItem(dlg, IDC_DRIVE_CHECK), d->connected && !g_busy);
         wchar_t *name = widen(d->label), *loc = widen(d->location);
         SetDlgItemTextW(dlg, IDC_DRIVE_NAME, name);
@@ -13043,7 +13026,7 @@ static void no_drive_message(void)
     drive_list dl = load_drives();
     int any = 0;
     for (int i = 0; i < dl.n; i++)
-        if (strcmp(dl.items[i].kind, "drive") == 0 && !dl.items[i].secondary) any = 1;
+        if (!dl.items[i].secondary) any = 1;
     free(dl.items);
     MessageBoxW(g_main, any ? T(L"Plug in a backup drive first.")
                             : T(L"You have no backup drives yet. Set one up with Set up a drive... under Local backups, or Tools > Backup "
@@ -13066,8 +13049,7 @@ static void cmd_drives(void)
         swprintf(text, 600, L"%ls%ls%ls%ls", label, *loc ? L"  (" : L"", loc, *loc ? L")" : L"");
         if (d->secondary) wcsncat(text, T(L"  - extra place for starred files"), 599 - wcslen(text));
         if (d->encrypted) wcsncat(text, T(L"  - encrypted"), 599 - wcslen(text));
-        if (strcmp(d->kind, "drive") != 0) wcsncat(text, T(L"  - Cloud account from an earlier version (not supported in this version)"), 599 - wcslen(text));
-        else if (d->connected) wcsncat(text, T(L"  - plugged in"), 599 - wcslen(text));
+        if (d->connected) wcsncat(text, T(L"  - plugged in"), 599 - wcslen(text));
         if (d->lost_ms) wcsncat(text, strcmp(d->lost_why, "broken") == 0 ? T(L"  - marked broken") : T(L"  - marked lost"), 599 - wcslen(text));
         else if (replace_advice(d)) wcsncat(text, T(L"  - its health data warns"), 599 - wcslen(text));
         else if (d->check_due) wcsncat(text, T(L"  - due for a check"), 599 - wcslen(text));
@@ -13167,7 +13149,7 @@ static void needs_check_warnings(const drive_list *dl)
     }
     for (int i = 0; i < dl->n; i++) {
         const drive_snap *d = &dl->items[i];
-        if (strcmp(d->kind, "drive") != 0 || !d->connected) continue;
+        if (!d->connected) continue;
         int k = 0;
         while (k < g_n_ck && g_ck[k].id != d->id) k++;
         wchar_t name[600];
@@ -13313,7 +13295,7 @@ static void update_drives_label(void)
         drive_list dl = load_drives();
         for (int i = 0; i < dl.n; i++) {
             const drive_snap *d = &dl.items[i];
-            if (strcmp(d->kind, "drive") != 0 || d->secondary || d->lost_ms) continue;
+            if (d->secondary || d->lost_ms) continue;
             const drive_fig *g = fig_of(d->id);
             wchar_t *l = widen(d->label), key[80];
             const wchar_t *name = l ? l : L"";
@@ -13851,7 +13833,6 @@ static int risk_file_cb(void *ctx, const bd_risk_info *r)
 static int risk_help_cb(void *ctx, const bd_risk_help *h)
 {
     risk_fill_ctx *f = ctx;
-    if (strcmp(h->kind, "drive") != 0) return 0; /* a cloud account from an earlier version: nothing can be backed up to it */
     wchar_t *label = widen(h->label), *loc = widen(h->location), name[300], files[32], size[64];
     swprintf(name, 300, L"%ls%ls", label ? label : L"", h->connected ? T(L"  (plugged in)") : L"");
     swprintf(files, 32, TN(h->files, L"%lld file", L"%lld files"), (long long)h->files);
@@ -14364,7 +14345,6 @@ static void table_drives(HWND lv)
     g_table_n = 0;
     for (int i = 0; i < dl.n && g_table_n < 256; i++) {
         const drive_snap *d = &dl.items[i];
-        if (strcmp(d->kind, "drive") != 0) continue;
         /* From the figures read after the last job: reading them here would
          * hold up the window. */
         const drive_fig *g = fig_of(d->id);
@@ -15907,7 +15887,7 @@ static int unlock_ui(const wchar_t *why)
 static int connected_place_cb(void *ctx, const bd_media_info *m)
 {
     id_list *l = ctx;
-    if (m->connected && m->secondary && strcmp(m->kind, "drive") == 0 && l->n < 64) l->ids[l->n++] = m->media_id;
+    if (m->connected && m->secondary && l->n < 64) l->ids[l->n++] = m->media_id;
     return 0;
 }
 
@@ -15939,7 +15919,7 @@ typedef struct { wtext t; int n; } away_names;
 static int away_names_cb(void *ctx, const bd_media_info *m)
 {
     away_names *a = ctx;
-    if (m->connected || m->lost_ms || strcmp(m->kind, "drive") != 0) return 0;
+    if (m->connected || m->lost_ms) return 0;
     wchar_t name[600];
     drive_name(m->label, m->location, name, 600);
     wadd(&a->t, a->n ? L", %ls" : L"%ls", name);
@@ -18232,7 +18212,7 @@ static int unknown_is_tested_drive(const wchar_t *root)
     int n = 0;
     for (int i = 0; i < dl.n; i++) {
         const drive_snap *d = &dl.items[i];
-        if (strcmp(d->kind, "drive") == 0 && !d->connected && !d->lost_ms && !d->secondary && d->drive_test == BD_DRIVE_TEST_WAITING) {
+        if (!d->connected && !d->lost_ms && !d->secondary && d->drive_test == BD_DRIVE_TEST_WAITING) {
             w = d;
             n++;
         }
@@ -20397,7 +20377,7 @@ static int not_read_words(const figures *f, int which, wchar_t *out, size_t cap)
 static int drive_menu_cb(void *ctx, const bd_media_info *m)
 {
     menu_ctx *c = ctx;
-    if (!m->connected || strcmp(m->kind, "drive") != 0) return 0; /* a cloud account from an earlier version is never listed */
+    if (!m->connected) return 0;
     wchar_t *l = widen(m->label), *root = widen(m->last_root), text[600], freeb[64], what[400];
     const drive_fig *g = fig_of(m->media_id);
     int backup = c->greyed_lost, nothing_fits = 0, held = 0;
@@ -20901,7 +20881,7 @@ static int id_missing_candidates(const char *root8, const char *vlabel, int64_t 
             int dup = 0;
             for (int k = 0; k < n; k++)
                 if (ids[k] == d->id) dup = 1;
-            if (dup || strcmp(d->kind, "drive") != 0 || d->secondary || d->connected || d->lost_ms) continue;
+            if (dup || d->secondary || d->connected || d->lost_ms) continue;
             int named = vlabel && *vlabel && _stricmp(d->label, vlabel) == 0;
             int sized = (total > 0 && d->total > 0 && (d->total > total ? d->total - total : total - d->total) * 50 <= total) ||
                         (have_hw && hw.disk_bytes > 0 && d->has_hw && d->hw.disk_bytes == hw.disk_bytes);
@@ -23430,7 +23410,6 @@ typedef struct { HMENU local; int n_local; } fill_menus;
 static int fill_menu_cb(void *ctx, const bd_media_info *m)
 {
     fill_menus *f = ctx;
-    if (strcmp(m->kind, "drive") != 0) return 0; /* a cloud account from an earlier version: nothing can be done with it */
     wchar_t *label = widen(m->label), *loc = widen(m->location), *root = widen(m->last_root), text[700], freeb[64], when[64];
     HMENU sub = CreatePopupMenu();
     UINT base = (UINT)(ID_DRIVE_ACT_BASE + m->media_id * 8);
@@ -23750,25 +23729,6 @@ static void mark_lost_ui(const drive_snap *d)
     wchar_t name[600], head[700];
     drive_name(d->label, d->location, name, 600);
     swprintf(head, 700, T(L"What happened to %ls?"), name);
-    if (strcmp(d->kind, "drive") != 0) {
-        /* A cloud account from an earlier version (UX review 10). */
-        wchar_t q[1400];
-        swprintf(q, 1400, T(L"Stop counting the copies in %ls?\n\nThis version of BRODALF cannot read or write cloud accounts from "
-                            L"earlier versions, so a restore cannot use them. BRODALF stops counting its copies and backs those files up "
-                            L"again to your drives. Nothing in the account is deleted, and Found it undoes this."),
-                 name);
-        if (ask_verbs(g_main, q, MB_YESNO | MB_ICONQUESTION, T(L"Stop counting it"), T(L"Cancel")) != IDYES) return;
-        if (bd_media_mark_lost(g_cat, d->id, "lost") != BD_OK) {
-            wchar_t *e = engine_words(g_cat);
-            MessageBoxW(g_main, e ? e : T(L"The drive could not be marked."), APP_NAME, MB_ICONWARNING);
-            free(e);
-            return;
-        }
-        wchar_t line[800];
-        swprintf(line, 800, T(L"%ls is no longer counted. Back up to copy its files to your drives."), name);
-        save_decision(line);
-        return;
-    }
     if (d->secondary) {
         TASKDIALOG_BUTTON pb[2] = {
             {650, T(L"It is gone\nThe folder or the account is no longer there.")},
@@ -25042,7 +25002,7 @@ typedef struct { wchar_t names[700]; int n; } newer_away;
 static int newer_away_cb(void *ctx, const bd_media_info *m)
 {
     newer_away *a = ctx;
-    if (strcmp(m->kind, "drive") != 0 || m->secondary || m->lost_ms || m->connected) return 0;
+    if (m->secondary || m->lost_ms || m->connected) return 0;
     size_t len = wcslen(a->names);
     wchar_t *w = widen(m->label);
     if (a->n < 5) swprintf(a->names + len, COUNT_OF(a->names) - len, L"%ls%ls", a->n ? L", " : L"", w ? w : L"?");
@@ -26720,7 +26680,7 @@ static void fill_next(void)
     int sel_wiped = 0;
     for (int i = 0; i < dl.n && g_next_nopts < 65; i++) {
         const drive_snap *d = &dl.items[i];
-        if (strcmp(d->kind, "drive") != 0 || d->lost_ms) continue;
+        if (d->lost_ms) continue;
         wchar_t item[700];
         wchar_t *lab = widen(d->label), *loc = widen(d->location);
         if (d->secondary) {
@@ -27655,7 +27615,7 @@ static void fill_local(void)
         static wchar_t names[256][160];
         for (int i = 0; i < dl.n && g_local_n < 256; i++) {
             const drive_snap *d = &dl.items[i];
-            if (strcmp(d->kind, "drive") != 0 || d->secondary) continue;
+            if (d->secondary) continue;
             local_view_fill(&g_local_view[g_local_n], d);
             drive_name(d->label, d->location, names[g_local_n], 160);
             if (d->encrypted) {
@@ -27771,7 +27731,7 @@ static void fill_starred(void)
         drive_list dl = load_drives();
         for (int i = 0; i < dl.n && g_place_n < 256; i++) {
             const drive_snap *d = &dl.items[i];
-            if (strcmp(d->kind, "drive") != 0 || !d->secondary) continue;
+            if (!d->secondary) continue;
             bd_place_status ps;
             memset(&ps, 0, sizeof(ps));
             const drive_fig *g = fig_of(d->id); /* read after the last job */
@@ -28039,7 +27999,6 @@ static void fill_encrypt(void)
     int n_drives = 0;
     for (int i = 0; i < dl.n; i++) {
         const drive_snap *d = &dl.items[i];
-        if (strcmp(d->kind, "drive") != 0) continue;
         wchar_t name[600], what[700], note[900];
         drive_name(d->label, d->location, name, 600);
         swprintf(what, 700, L"%ls%ls", name, d->secondary ? T(L" (extra place)") : L"");
@@ -29032,7 +28991,7 @@ static void cmd_backup_all(int offer_scan)
     int same = 0, elsewhere = 0;
     for (int i = 0; i < dl.n; i++) {
         const drive_snap *d = &dl.items[i];
-        if (strcmp(d->kind, "drive") != 0 || !d->connected || d->lost_ms) continue;
+        if (!d->connected || d->lost_ms) continue;
         if (test_holds(d)) { /* the core would refuse the whole backup */
             tested++;
             left_out_line(left, 600, d, left_out_why(d) ? left_out_why(d) : T(L"its drive test holds it"));
@@ -30107,7 +30066,6 @@ static void header_refresh(void)
         for (int pass = 0; pass < 2; pass++)
             for (int i = 0; i < f->dl.n; i++) {
                 const drive_snap *d = &f->dl.items[i];
-                if (strcmp(d->kind, "drive") != 0) continue;
                 if ((pass == 0) != (d->secondary == 0)) continue;
                 const drive_fig *g = &f->d[i];
                 if (g->has_ms && g->ms.last_backup_end_ms > g_last_backup_ms) g_last_backup_ms = g->ms.last_backup_end_ms;
@@ -32009,7 +31967,7 @@ static int cut_drives_to_read(int64_t *ids, int max)
     drive_list dl = load_drives();
     for (int i = 0; i < dl.n && n < max; i++) {
         const drive_snap *d = &dl.items[i];
-        if (strcmp(d->kind, "drive") == 0 && d->connected && !d->lost_ms && d->oldest_unread_ms > 0) ids[n++] = d->id;
+        if (d->connected && !d->lost_ms && d->oldest_unread_ms > 0) ids[n++] = d->id;
     }
     free(dl.items);
     return n;
@@ -34291,7 +34249,7 @@ static INT_PTR CALLBACK legend_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             drive_list dl = load_drives();
             int got_on = 0, got_off = 0;
             for (int i = 0; i < dl.n; i++) {
-                if (dl.items[i].secondary || strcmp(dl.items[i].kind, "drive") != 0 || dl.items[i].lost_ms) continue;
+                if (dl.items[i].secondary || dl.items[i].lost_ms) continue;
                 wchar_t *w = widen(dl.items[i].label);
                 if (w && *w) {
                     if (dl.items[i].connected && !got_on) got_on = 1, swprintf(on, 128, L"%ls", w);
@@ -34872,7 +34830,7 @@ static void look_soon(int now)
     look_run *l = calloc(1, sizeof(*l));
     for (int i = 0; l && i < g_figs->dl.n && l->n < 64; i++) {
         const drive_snap *d = &g_figs->dl.items[i];
-        if (!d->connected || strcmp(d->kind, "drive") != 0 || !d->root[0]) continue;
+        if (!d->connected || !d->root[0]) continue;
         char path[1024];
         snprintf(path, sizeof(path), "%s%sBRODALF\\%s\\BRODALF.media", d->root, d->root[strlen(d->root) - 1] == '\\' ? "" : "\\",
                  bd_catalog_uuid(g_cat));

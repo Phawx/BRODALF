@@ -7251,7 +7251,7 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
     "SELECT c.path_on_media, c.media_id, (c.encrypted<>0 OR m.encrypted<>0) AS sealed, m.label, c.id"   \
     " FROM copies c JOIN temp.connected k ON k.media_id=c.media_id"                                     \
     " JOIN media m ON m.id=c.media_id WHERE c.version_id=? AND c.state='ok'"                            \
-    " ORDER BY " BD_SQL_TEST_FAILED("m.id") ", sealed, m.kind='drive' DESC, m.secondary, c.id"
+    " ORDER BY " BD_SQL_TEST_FAILED("m.id") ", sealed, m.secondary, c.id"
 
 /* Good copies on a plugged-in drive of other versions with the same
  * contents (?1 hash, ?2 size, not version ?3), as FIND_COPY_SQL, with
@@ -7265,7 +7265,7 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
     " FROM temp.same_contents sc JOIN copies c ON c.version_id=sc.version_id"                            \
     " JOIN temp.connected k ON k.media_id=c.media_id JOIN media m ON m.id=c.media_id"                     \
     " WHERE sc.hash=?1 AND sc.size=?2 AND sc.version_id<>?3 AND c.state='ok'"                             \
-    " ORDER BY " BD_SQL_TEST_FAILED("m.id") ", sealed, m.kind='drive' DESC, m.secondary, c.id"
+    " ORDER BY " BD_SQL_TEST_FAILED("m.id") ", sealed, m.secondary, c.id"
 
 static sqlite3_stmt *same_contents_stmt(bd_catalog *cat, restore_run *r)
 {
@@ -8489,7 +8489,6 @@ static int plan_one_drive(bd_catalog *cat, int64_t source_id, const char *prefix
     memset(step, 0, sizeof(*step));
     step->media_id = d->id;
     step->label = bd_strdup(d->label);
-    step->kind = d->is_drive ? "drive" : "cloud";
     step->location = bd_strdup(d->location);
     step->connected = d->connected;
     step->files = all;
@@ -8584,7 +8583,7 @@ static bd_status plan_each(bd_catalog *cat, int64_t source_id, const char *rel_p
     unsigned char *psealed = NULL; /* that copy needs the passphrase, which is not entered */
 
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT m.id, m.label, m.kind, COALESCE(trim(m.location),''),"
+                           "SELECT m.id, m.label, COALESCE(trim(m.location),''),"
                            " EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id) AS on_now, " BD_SQL_TEST_FAILED("m.id")
                            " FROM media m"
                            " WHERE NOT drive_gone(m.standing) OR on_now ORDER BY m.id",
@@ -8615,10 +8614,9 @@ static bd_status plan_each(bd_catalog *cat, int64_t source_id, const char *rel_p
         plan_media *m = &media[nm++];
         m->id = sqlite3_column_int64(mq, 0);
         m->label = bd_strdup((const char *)sqlite3_column_text(mq, 1));
-        m->kind = bd_strdup((const char *)sqlite3_column_text(mq, 2));
-        m->location = bd_strdup((const char *)sqlite3_column_text(mq, 3));
-        m->connected = sqlite3_column_int(mq, 4);
-        m->test_failed = sqlite3_column_int(mq, 5);
+        m->location = bd_strdup((const char *)sqlite3_column_text(mq, 2));
+        m->connected = sqlite3_column_int(mq, 3);
+        m->test_failed = sqlite3_column_int(mq, 4);
         m->used = m->used_plain = m->order = 0;
         m->files = m->bytes = m->files_sealed = 0;
     }
@@ -8827,7 +8825,6 @@ static bd_status plan_each(bd_catalog *cat, int64_t source_id, const char *rel_p
         memset(&step, 0, sizeof(step));
         step.media_id = media[m].id;
         step.label = media[m].label ? media[m].label : "";
-        step.kind = media[m].kind ? media[m].kind : "drive";
         step.location = media[m].location ? media[m].location : "";
         step.connected = media[m].connected;
         step.files = media[m].files;

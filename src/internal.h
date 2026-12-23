@@ -471,7 +471,6 @@ typedef struct {
     int secondary, connected;
     int off;  /* none of its copies count (not bd_drive_counts) */
     int uncounted; /* bd_media_info.uncounted, but for 1 */
-    int is_drive;  /* no cloud account of old */
     int test;      /* the drive test: 1 failed, 2 its data waits to be read back */
     int64_t through_ms; /* deletions count toward a mass change for it since then */
     int retired;   /* marked lost or broken */
@@ -948,7 +947,7 @@ bd_status bd_media_record_connected(bd_catalog *cat, int64_t media_id, const cha
  * there is seen now, so the save keeps it (critique 0.22.0, 17). */
 void bd_media_seen_saving(bd_catalog *cat);
 int64_t bd_media_id_for_uuid(bd_catalog *cat, const char *uuid);
-int64_t bd_media_insert(bd_catalog *cat, const char *uuid, const char *kind, const char *label, int encrypted);
+int64_t bd_media_insert(bd_catalog *cat, const char *uuid, const char *label, int encrypted);
 
 /* The copy from a shadow copy to read in place of path, or NULL (scan.c). */
 char *bd_substitute_for(bd_catalog *cat, const char *path);

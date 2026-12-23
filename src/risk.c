@@ -320,7 +320,7 @@ static int disk_has(const bd_pass *w, const bd_pass_drive *d, const bd_held *h, 
  * yet. A file no copy can be of as it is now (oo) no drive helps. */
 static int helps(const bd_pass *w, const bd_pass_drive *d, const bd_held *h)
 {
-    return d->is_drive && !d->retired && !d->secondary && !d->uncounted && !d->test && h->f.oo == 0 &&
+    return !d->retired && !d->secondary && !d->uncounted && !d->test && h->f.oo == 0 &&
            !bd_pass_same_disk(w, d->id, h->source_id) && !disk_has(w, d, h, 1);
 }
 
@@ -330,7 +330,7 @@ static int helps(const bd_pass *w, const bd_pass_drive *d, const bd_held *h)
  * it. */
 static int held_back(const bd_pass_drive *d)
 {
-    return d->is_drive && !d->retired && !d->secondary && (!d->uncounted || d->uncounted == 3) && d->test != 1 && (d->uncounted || d->test);
+    return !d->retired && !d->secondary && (!d->uncounted || d->uncounted == 3) && d->test != 1 && (d->uncounted || d->test);
 }
 
 static int would_help(const bd_pass *w, const bd_pass_drive *d, const bd_held *h)
@@ -342,7 +342,7 @@ static int would_help(const bd_pass *w, const bd_pass_drive *d, const bd_held *h
  * weighing reads the database again). */
 typedef struct {
     bd_risk_help h;
-    char *label, *kind, *location;
+    char *label, *location;
     int plugged; /* free_bytes read now */
     int order;   /* as the query gives them: by name last */
 } help_row;
@@ -378,9 +378,9 @@ bd_status bd_list_risk_help_root(bd_catalog *cat, int64_t source_id, bd_risk_hel
     if (short_begin(cat, source_id, &sc, &out) != 0) return bd_rows_failed(cat, reads, "list the backup roots left out");
     bd_facts *facts = bd_facts_get(cat);
     if (!facts || sqlite3_prepare_v2(cat->db,
-                                     "SELECT m.id, m.label, m.kind, COALESCE(m.location,''),"
+                                     "SELECT m.id, m.label, COALESCE(m.location,''),"
                                      " EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id),"
-                                     " 0, 0, m.free_bytes, COALESCE(m.total_bytes,0),"
+                                     " m.free_bytes, COALESCE(m.total_bytes,0),"
                                      " (SELECT MAX(l.at_ms) FROM space_log l WHERE l.media_id=m.id),"
                                      " (SELECT k.root FROM temp.connected k WHERE k.media_id=m.id), m.last_root,"
                                      " CASE WHEN m.write_refused IN (?11,?12,?13) THEN m.write_refused ELSE 0 END,"
@@ -420,17 +420,16 @@ bd_status bd_list_risk_help_root(bd_catalog *cat, int64_t source_id, bd_risk_hel
         bd_risk_help *h = &w->h;
         h->media_id = sqlite3_column_int64(q, 0);
         w->label = bd_strdup((const char *)sqlite3_column_text(q, 1));
-        w->kind = bd_strdup((const char *)sqlite3_column_text(q, 2));
-        w->location = bd_strdup((const char *)sqlite3_column_text(q, 3));
-        h->connected = sqlite3_column_int(q, 4);
+        w->location = bd_strdup((const char *)sqlite3_column_text(q, 2));
+        h->connected = sqlite3_column_int(q, 3);
         h->files = files;
         h->bytes = bytes;
-        h->free_bytes = sqlite3_column_type(q, 7) == SQLITE_NULL ? -1 : sqlite3_column_int64(q, 7);
-        h->space_ms = sqlite3_column_type(q, 9) == SQLITE_NULL ? 0 : sqlite3_column_int64(q, 9);
-        const char *root = (const char *)sqlite3_column_text(q, 10);
-        const char *last = (const char *)sqlite3_column_text(q, 11);
-        h->write_refused = sqlite3_column_int(q, 12);
-        h->write_refused_ms = sqlite3_column_int64(q, 13);
+        h->free_bytes = sqlite3_column_type(q, 4) == SQLITE_NULL ? -1 : sqlite3_column_int64(q, 4);
+        h->space_ms = sqlite3_column_type(q, 6) == SQLITE_NULL ? 0 : sqlite3_column_int64(q, 6);
+        const char *root = (const char *)sqlite3_column_text(q, 7);
+        const char *last = (const char *)sqlite3_column_text(q, 8);
+        h->write_refused = sqlite3_column_int(q, 9);
+        h->write_refused_ms = sqlite3_column_int64(q, 10);
         /* A plugged-in drive's free space is read now, as preview and the
          * backup read it (critique 0.23.0, U50). */
         int64_t total = 0, freeb = -1;
@@ -452,7 +451,6 @@ bd_status bd_list_risk_help_root(bd_catalog *cat, int64_t source_id, bd_risk_hel
         help_row *w = &rows[i];
         bd_risk_help *h = &w->h;
         h->label = w->label ? w->label : "";
-        h->kind = w->kind ? w->kind : "drive";
         h->location = w->location ? w->location : "";
         if (h->ram_disk) continue;
         /* Weighed as the backup weighs it: what is kept free on it (the
@@ -494,7 +492,6 @@ bd_status bd_list_risk_help_root(bd_catalog *cat, int64_t source_id, bd_risk_hel
     }
     for (size_t i = 0; i < n; i++) {
         free(rows[i].label);
-        free(rows[i].kind);
         free(rows[i].location);
     }
     free(rows);
@@ -504,7 +501,7 @@ bd_status bd_list_risk_help_root(bd_catalog *cat, int64_t source_id, bd_risk_hel
 typedef struct {
     bd_risk_help best;
     int have;
-    char label[256], kind[16], location[256];
+    char label[256], location[256];
 } suggest_ctx;
 
 static int take_suggestion(suggest_ctx *s, const bd_risk_help *h)
@@ -512,10 +509,8 @@ static int take_suggestion(suggest_ctx *s, const bd_risk_help *h)
     s->best = *h;
     s->have = 1;
     snprintf(s->label, sizeof(s->label), "%s", h->label ? h->label : "");
-    snprintf(s->kind, sizeof(s->kind), "%s", h->kind ? h->kind : "");
     snprintf(s->location, sizeof(s->location), "%s", h->location ? h->location : "");
     s->best.label = s->label;
-    s->best.kind = s->kind;
     s->best.location = s->location;
     return 0;
 }
@@ -623,7 +618,7 @@ bd_status bd_risk_unhelped_root(bd_catalog *cat, int64_t source_id, bd_risk_unhe
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT m.id, m.free_bytes, (SELECT k.root FROM temp.connected k WHERE k.media_id=m.id), m.last_root"
-                           " FROM media m WHERE m.kind='drive' AND m.retired_ms IS NULL AND m.secondary=0",
+                           " FROM media m WHERE m.retired_ms IS NULL AND m.secondary=0",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "work out which drives have room");
     /* room: -1 no file fits, -2 a RAM disk, INT64_MAX not known */

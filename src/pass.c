@@ -207,7 +207,7 @@ bd_pass *bd_pass_open(bd_catalog *cat)
                            " drive_gone(m.standing), COALESCE(m.disk_id,-m.id),"
                            " drive_uncounted(m.standing), m.retired_ms IS NOT NULL,"
                            " MAX(COALESCE(m.through_ms,0),COALESCE((SELECT CAST(value AS INTEGER) FROM settings"
-                           "  WHERE key='deletions_accepted_ms'),0)), m.kind='drive',"
+                           "  WHERE key='deletions_accepted_ms'),0)),"
                            " CASE WHEN " BD_SQL_TEST_FAILED("m.id") " THEN 1 WHEN " BD_SQL_TEST_WAITS("m.id") " THEN 2 ELSE 0 END,"
                            " trim(COALESCE(m.location,'')), COALESCE(drive_lost_why(m.standing),'')"
                            " FROM media m ORDER BY m.label COLLATE NOCASE, m.id",
@@ -239,10 +239,9 @@ bd_pass *bd_pass_open(bd_catalog *cat)
         d->uncounted = sqlite3_column_int(q, 6);
         d->retired = sqlite3_column_int(q, 7);
         d->through_ms = sqlite3_column_int64(q, 8);
-        d->is_drive = sqlite3_column_int(q, 9);
-        d->test = sqlite3_column_int(q, 10);
-        d->location = bd_strdup((const char *)sqlite3_column_text(q, 11));
-        d->lost_why = bd_strdup((const char *)sqlite3_column_text(q, 12));
+        d->test = sqlite3_column_int(q, 9);
+        d->location = bd_strdup((const char *)sqlite3_column_text(q, 10));
+        d->lost_why = bd_strdup((const char *)sqlite3_column_text(q, 11));
         disks[w->n_drives] = sqlite3_column_int64(q, 5);
         for (d->disk = 0; disks[d->disk] != disks[w->n_drives];) d->disk++;
         if (!d->label || !d->location || !d->lost_why) ok = 0;
@@ -492,7 +491,7 @@ int bd_pass_files(bd_pass *w, int64_t source_id, const char *under, int with_del
         c.version_no = sqlite3_column_int(q, 7);
         c.seq = sqlite3_column_int64(q, 8);
         c.drive = sqlite3_column_type(q, 9) == SQLITE_NULL ? -1 : drive_index(w, sqlite3_column_int64(q, 9));
-        c.ok = sqlite3_column_int(q, 10);
+        c.ok = sqlite3_column_int(q, 9);
         c.read_back = sqlite3_column_int(q, 11);
         c.stored_size = sqlite3_column_int64(q, 12);
         c.written_ms = sqlite3_column_int64(q, 13);

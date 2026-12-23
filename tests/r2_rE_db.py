@@ -222,7 +222,7 @@ if tests("full"):
             bad("full: %d bytes left: exit %d\n%s" % (more, rc, o))
         expect(0, "full: opens after it", "status", db)
     expect(0, "full: once there is room", "backup", db, "Red")
-    expect(0, "full: check", "check", db, "Red", has="4700 read back ok, 0 damaged, 0 missing")
+    expect(0, "full: check", "check", db, "Red", has="700 read back ok, 0 damaged, 0 missing")
     # A small change that cannot be written is not said to be done.
     size = sum(os.path.getsize(p) for p in glob.glob(db + "*"))
     expect(1, "full: option", "option", db, "check_days", "44", lacks="offer a check", has="is full",

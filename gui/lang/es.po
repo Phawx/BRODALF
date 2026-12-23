@@ -5368,12 +5368,6 @@ msgid "%ls    Kept in: %ls\r\n"
 msgstr "%ls    Se guarda en: %ls\r\n"
 
 #, c-format
-msgid ""
-"%ls    Cloud account from an earlier version (not supported in this version)\r\n"
-msgstr ""
-"%ls    Cuenta en la nube de una versión anterior (no compatible con esta versión)\r\n"
-
-#, c-format
 msgid "%ls    Plugged in now at %ls\r\n"
 msgstr "%ls    Conectada ahora en %ls\r\n"
 
@@ -6029,14 +6023,6 @@ msgstr "Este lugar adicional"
 msgid "This drive"
 msgstr "Esta unidad"
 
-msgid ""
-"Cloud account from an earlier version. This version cannot read or write it, so a restore cannot use its copies. Stop counting it to back those files up again to your drives."
-msgstr ""
-"Cuenta en la nube de una versión anterior. Esta versión no puede leerla ni escribir en ella, así que una restauración no puede usar sus copias. Deja de contarla para volver a copiar esos archivos en tus unidades."
-
-msgid "Cloud account from an earlier version, no longer counted."
-msgstr "Cuenta en la nube de una versión anterior, ya no se cuenta."
-
 #, c-format
 msgid "Marked broken on %ls"
 msgstr "Marcado como averiado el %ls"
@@ -6497,9 +6483,6 @@ msgstr ""
 msgid "Found it"
 msgstr "Ha aparecido"
 
-msgid "Stop counting it..."
-msgstr "Dejar de contarla..."
-
 msgid "It is gone..."
 msgstr "Ya no está..."
 
@@ -6540,11 +6523,6 @@ msgstr "  - lugar adicional para archivos destacados"
 
 msgid "  - encrypted"
 msgstr "  - cifrada"
-
-msgid ""
-"  - Cloud account from an earlier version (not supported in this version)"
-msgstr ""
-"  - Cuenta en la nube de una versión anterior (no compatible con esta versión)"
 
 msgid "  - plugged in"
 msgstr "  - conectada"
@@ -11375,24 +11353,6 @@ msgstr "Ninguna otra unidad tiene ninguno de ellos."
 #, c-format
 msgid "What happened to %ls?"
 msgstr "¿Qué le ha pasado a %ls?"
-
-#, c-format
-msgid ""
-"Stop counting the copies in %ls?\n"
-"\n"
-"This version of BRODALF cannot read or write cloud accounts from earlier versions, so a restore cannot use them. BRODALF stops counting its copies and backs those files up again to your drives. Nothing in the account is deleted, and Found it undoes this."
-msgstr ""
-"¿Dejar de contar las copias de %ls?\n"
-"\n"
-"Esta versión de BRODALF no puede leer ni escribir en las cuentas en la nube de versiones anteriores, así que una restauración no puede usarlas. BRODALF deja de contar sus copias y vuelve a copiar esos archivos en tus unidades. No se elimina nada de la cuenta, y \"Ha aparecido\" deshace esto."
-
-msgid "Stop counting it"
-msgstr "Dejar de contarla"
-
-#, c-format
-msgid "%ls is no longer counted. Back up to copy its files to your drives."
-msgstr ""
-"%ls ya no se cuenta. Haz copia de seguridad para copiar sus archivos en tus unidades."
 
 msgid ""
 "It is gone\n"

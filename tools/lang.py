@@ -479,7 +479,6 @@ ENGINE_IGNORE = {
     '%s must be between %d and %d': 'the window sets options within their bounds',
     'no link target given': 'the window always gives one',
     'no file given': 'the window always gives one',
-    'cloud accounts are not supported in this version of BRODALF': 'the window offers nothing on a cloud account',
 }
 
 # What SQLite says when the database itself fails in ways a person can do

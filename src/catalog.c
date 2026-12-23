@@ -132,7 +132,6 @@ static const char *SCHEMA_SQL =
     "CREATE TABLE media("
     "  id INTEGER PRIMARY KEY,"
     "  uuid TEXT NOT NULL UNIQUE,"      /* stored in BRODALF.media on the drive */
-    "  kind TEXT NOT NULL DEFAULT 'drive',"
     "  label TEXT NOT NULL,"
     "  last_root TEXT,"
     "  total_bytes INTEGER,"

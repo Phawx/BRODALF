@@ -15,9 +15,7 @@ original folders. The `.brodalf` file (the database, also called the
 catalog) holds no file data. It records every file and folder in the
 backup roots (the folders the user chose to back up), every version BRODALF
 has seen, and every place a copy of each version was written. The targets
-are external and removable disks that are usually offline. (OneDrive and
-Dropbox storage existed in 0.3.0 and was taken out in 0.4.0; see the
-README.) Windows is the main platform and the GUI is the main way to use
+are external and removable disks that are usually offline. Windows is the main platform and the GUI is the main way to use
 it. Encryption is optional, per drive or per folder (see below).
 
 The owner's answers of 2026-11-25 to 178 yes/no questions (kept with the
@@ -1755,17 +1753,6 @@ again, and one that says none at each scan. A drive set up
 again (`--wiped`, `--same`) keeps when (`media.setup_ms`, the new ID file's
 `created_ms`): an ID file written before is an old one and is never taken
 for the drive.
-
-## Cloud (removed in 0.4.0)
-
-OneDrive and Dropbox storage was built in 0.3.0 and taken out in 0.4.0; the
-code is in git history at tag `v0.3.0`. What remains: `media.kind` can still
-be `onedrive` or `dropbox` in a catalog written by 0.3.0 (such a row is never
-connected, is shown as unsupported, and its copies count as a place of their
-own), the empty `cloud_accounts` table in those catalogs, and the unused
-`copies.stored_rev` column. Storage still goes through the one interface in
-`src/store.h` (stat, local path, download, staging path, upload, move,
-remove, space), which local drives implement with plain file operations.
 
 ## Encryption
 

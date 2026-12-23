@@ -233,16 +233,15 @@ int64_t bd_media_id_for_uuid(bd_catalog *cat, const char *uuid)
     return id;
 }
 
-int64_t bd_media_insert(bd_catalog *cat, const char *uuid, const char *kind, const char *label, int encrypted)
+int64_t bd_media_insert(bd_catalog *cat, const char *uuid, const char *label, int encrypted)
 {
     sqlite3_stmt *ins;
-    if (sqlite3_prepare_v2(cat->db, "INSERT INTO media(uuid, kind, label, added_ms, encrypted) VALUES(?, ?, ?, ?, ?)", -1, &ins, NULL) != SQLITE_OK)
+    if (sqlite3_prepare_v2(cat->db, "INSERT INTO media(uuid, label, added_ms, encrypted) VALUES(?, ?, ?, ?)", -1, &ins, NULL) != SQLITE_OK)
         return 0;
     sqlite3_bind_text(ins, 1, uuid, -1, SQLITE_STATIC);
-    sqlite3_bind_text(ins, 2, kind, -1, SQLITE_STATIC);
-    sqlite3_bind_text(ins, 3, label, -1, SQLITE_STATIC);
-    sqlite3_bind_int64(ins, 4, bd_now_ms());
-    sqlite3_bind_int(ins, 5, encrypted);
+    sqlite3_bind_text(ins, 2, label, -1, SQLITE_STATIC);
+    sqlite3_bind_int64(ins, 3, bd_now_ms());
+    sqlite3_bind_int(ins, 4, encrypted);
     int64_t id = sqlite3_step(ins) == SQLITE_DONE ? sqlite3_last_insert_rowid(cat->db) : 0;
     sqlite3_finalize(ins);
     return id;
@@ -760,7 +759,7 @@ bd_status bd_media_init(bd_catalog *cat, const char *root, const char *label, un
      * the disk is known by that file when it is next connected; the other
      * way round it would be taken for the drive, wiped. */
     int txn = bd_txn_begin(cat);
-    int64_t id = bd_media_insert(cat, mf.media_uuid, "drive", mf.label, encrypted);
+    int64_t id = bd_media_insert(cat, mf.media_uuid, mf.label, encrypted);
     if (!id) {
         bd_status f = bd_fail_db(cat, "add drive");
         bd_txn_end(cat, txn, 0);
@@ -926,7 +925,7 @@ int bd_media_maybe_erased(bd_catalog *cat, const char *root, const char *label, 
                            " ((?2>0 AND m.total_bytes>0 AND abs(m.total_bytes-?2)*50<=?2) OR (?7>0 AND h.disk_bytes>0 AND h.disk_bytes=?7)),"
                            " COALESCE(m.last_seen_ms,0)<?3, h.serial"
                            " FROM media m LEFT JOIN media_hardware h ON h.media_id=m.id"
-                           " WHERE m.kind='drive' AND m.retired_ms IS NULL AND m.secondary=0 AND m.id<>?6"
+                           " WHERE m.retired_ms IS NULL AND m.secondary=0 AND m.id<>?6"
                            " AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id)"
                            " ORDER BY (?1<>'' AND lower(trim(m.label))=lower(trim(?1))) DESC, COALESCE(m.last_seen_ms,0) DESC",
                            -1, &q, NULL) != SQLITE_OK) {
@@ -1005,7 +1004,7 @@ static bd_status match_hardware(bd_catalog *cat, const char *root, int64_t *medi
     bd_disk_ident_of(&hw, &me);
     sqlite3_stmt *q;
     if (bd_serial_tells(me.serial) && !bd_serial_shared(cat, &me)) {
-        if (sqlite3_prepare_v2(cat->db, "SELECT m.id FROM media m WHERE m.kind='drive' AND m.retired_ms IS NULL"
+        if (sqlite3_prepare_v2(cat->db, "SELECT m.id FROM media m WHERE m.retired_ms IS NULL"
                                         " AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id) ORDER BY m.id",
                                -1, &q, NULL) != SQLITE_OK)
             return bd_fail_db(cat, "compare the disk");
@@ -1072,7 +1071,7 @@ static bd_status match_wiped(bd_catalog *cat, const char *root, int64_t *media_i
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT m.id, m.last_root, drive_wiped(m.standing)"
-                           " FROM media m WHERE m.kind='drive' AND m.secondary=0 AND m.retired_ms IS NULL"
+                           " FROM media m WHERE m.secondary=0 AND m.retired_ms IS NULL"
                            " AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id)"
                            " ORDER BY 3 DESC, COALESCE(m.last_seen_ms,0) DESC",
                            -1, &q, NULL) != SQLITE_OK)
@@ -1107,7 +1106,7 @@ void bd_media_note_wiped(bd_catalog *cat)
     int n = 0, cap = 0;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT m.id, m.last_root FROM media m WHERE m.kind='drive' AND m.secondary=0 AND m.retired_ms IS NULL"
+                           "SELECT m.id, m.last_root FROM media m WHERE m.secondary=0 AND m.retired_ms IS NULL"
                            " AND m.last_root<>'' AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id)"
                            " AND NOT drive_wiped(m.standing)"
                            /* Another drive of yours is plugged in there. */
@@ -1421,7 +1420,7 @@ int bd_media_setup_again_check(bd_catalog *cat, int64_t media_id, const char *ro
                            "SELECT m.id, m.label, m.last_root, m.uuid, h.model, h.serial, h.disk_bytes, h.volume_serial,"
                            " (SELECT revision FROM media_catalog mc WHERE mc.media_id=m.id)"
                            " FROM media m LEFT JOIN media_hardware h ON h.media_id=m.id"
-                           " WHERE m.kind='drive' AND m.secondary=0 AND m.retired_ms IS NULL AND m.id<>? ORDER BY m.id",
+                           " WHERE m.secondary=0 AND m.retired_ms IS NULL AND m.id<>? ORDER BY m.id",
                            -1, &q, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(q, 1, media_id);
         while (bd_row(cat, q)) {
@@ -1479,7 +1478,7 @@ int bd_media_locked(bd_catalog *cat, const char *root, int64_t *media_id)
     /* ...else the drive last plugged in there. */
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT m.id, m.last_root FROM media m WHERE m.kind='drive' AND m.retired_ms IS NULL"
+                           "SELECT m.id, m.last_root FROM media m WHERE m.retired_ms IS NULL"
                            " AND m.last_root IS NOT NULL AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id)"
                            " ORDER BY COALESCE(m.last_seen_ms,0) DESC",
                            -1, &q, NULL) != SQLITE_OK)
@@ -1616,7 +1615,7 @@ int64_t bd_biggest_drive(bd_catalog *cat)
     int64_t big = -1;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT COUNT(*), MIN(COALESCE(total_bytes,0)), MAX(total_bytes) FROM media"
-                           " WHERE kind='drive' AND retired_ms IS NULL AND secondary=0",
+                           " WHERE retired_ms IS NULL AND secondary=0",
                            -1, &q, NULL) != SQLITE_OK)
         return -1;
     if (sqlite3_step(q) == SQLITE_ROW && sqlite3_column_int64(q, 0) > 0 && sqlite3_column_int64(q, 1) > 0)
@@ -1673,7 +1672,7 @@ static bd_status refuse_elsewhere(bd_catalog *cat, int64_t media_id, const char 
 bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root)
 {
     sqlite3_stmt *q;
-    if (sqlite3_prepare_v2(cat->db, "SELECT uuid, label, encrypted, secondary, COALESCE(hide_names,0) FROM media WHERE id=? AND kind='drive'",
+    if (sqlite3_prepare_v2(cat->db, "SELECT uuid, label, encrypted, secondary, COALESCE(hide_names,0) FROM media WHERE id=?",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "read the drive");
     sqlite3_bind_int64(q, 1, media_id);
@@ -1820,7 +1819,7 @@ bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root)
 bd_status bd_media_id_rewrite(bd_catalog *cat, int64_t media_id, const char *root)
 {
     sqlite3_stmt *q;
-    if (sqlite3_prepare_v2(cat->db, "SELECT uuid, label, encrypted, secondary, COALESCE(hide_names,0) FROM media WHERE id=? AND kind='drive'",
+    if (sqlite3_prepare_v2(cat->db, "SELECT uuid, label, encrypted, secondary, COALESCE(hide_names,0) FROM media WHERE id=?",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "read the drive");
     sqlite3_bind_int64(q, 1, media_id);
@@ -1984,7 +1983,7 @@ char *bd_media_find_elsewhere(bd_catalog *cat, int64_t media_id, bd_log_fn log, 
 {
     sqlite3_stmt *q;
     char uuid[64] = "", label[256] = "", *last = NULL;
-    if (sqlite3_prepare_v2(cat->db, "SELECT uuid, label, last_root FROM media WHERE id=? AND kind='drive' AND retired_ms IS NULL", -1, &q,
+    if (sqlite3_prepare_v2(cat->db, "SELECT uuid, label, last_root FROM media WHERE id=? AND retired_ms IS NULL", -1, &q,
                            NULL) != SQLITE_OK)
         return NULL;
     sqlite3_bind_int64(q, 1, media_id);
@@ -2108,7 +2107,7 @@ char *bd_media_find_any(bd_catalog *cat, int64_t media_id, const char *except_ro
 {
     sqlite3_stmt *q;
     char uuid[64] = "", *last = NULL;
-    if (sqlite3_prepare_v2(cat->db, "SELECT uuid, last_root FROM media WHERE id=? AND kind='drive'", -1, &q, NULL) != SQLITE_OK)
+    if (sqlite3_prepare_v2(cat->db, "SELECT uuid, last_root FROM media WHERE id=?", -1, &q, NULL) != SQLITE_OK)
         return NULL;
     sqlite3_bind_int64(q, 1, media_id);
     if (sqlite3_step(q) == SQLITE_ROW) {
@@ -2314,7 +2313,7 @@ bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media
         if (!want[0]) snprintf(want, sizeof(want), "Recovered drive");
         snprintf(label, sizeof(label), "%s", want);
         for (int k = 2; k < 1000 && bd_media_named(cat, label, 0); k++) snprintf(label, sizeof(label), "%s (%d)", want, k);
-        id = bd_media_insert(cat, mf.media_uuid, "drive", label, mf.encrypted);
+        id = bd_media_insert(cat, mf.media_uuid, label, mf.encrypted);
         if (!id) return bd_fail_db(cat, "re-register drive");
         if (mf.secondary) media_set_secondary(cat, id);
         if (mf.hide_names) media_set_hide_names(cat, id);
@@ -2498,7 +2497,7 @@ bd_status bd_media_split(bd_catalog *cat, const char *root, const char *label, i
     for (char *p = mf.label; *p; p++) if (*p == '\n' || *p == '\r') *p = ' ';
     mf.created_ms = bd_now_ms();
     int txn = bd_txn_begin(cat);
-    int64_t id = bd_media_insert(cat, mf.media_uuid, "drive", mf.label, mf.encrypted);
+    int64_t id = bd_media_insert(cat, mf.media_uuid, mf.label, mf.encrypted);
     char *aside = id ? id_file_aside(path, "copied") : NULL;
     int wrote = aside ? bd_media_file_write(path, &mf) : -1;
     if (wrote != 0) {
@@ -4065,7 +4064,7 @@ int64_t bd_media_sealed_copies(bd_catalog *cat, int64_t media_id)
 bd_store *bd_store_open(bd_catalog *cat, int64_t media_id)
 {
     sqlite3_stmt *q;
-    if (sqlite3_prepare_v2(cat->db, "SELECT m.kind, k.root FROM media m LEFT JOIN temp.connected k ON k.media_id=m.id WHERE m.id=?",
+    if (sqlite3_prepare_v2(cat->db, "SELECT k.root FROM media m LEFT JOIN temp.connected k ON k.media_id=m.id WHERE m.id=?",
                            -1, &q, NULL) != SQLITE_OK) {
         bd_fail_db(cat, "find drive");
         return NULL;
@@ -4074,13 +4073,10 @@ bd_store *bd_store_open(bd_catalog *cat, int64_t media_id)
     bd_store *s = NULL;
     if (sqlite3_step(q) != SQLITE_ROW) {
         bd_fail(cat, BD_ERR_NOT_FOUND, "no such drive");
-    } else if (strcmp((const char *)sqlite3_column_text(q, 0), "drive") != 0) {
-        /* A OneDrive or Dropbox account added by BRODALF 0.3.0. */
-        bd_fail(cat, BD_ERR_INVALID, "cloud accounts are not supported in this version of BRODALF");
-    } else if (sqlite3_column_type(q, 1) == SQLITE_NULL) {
+    } else if (sqlite3_column_type(q, 0) == SQLITE_NULL) {
         bd_fail(cat, BD_ERR_NOT_FOUND, "that drive is not connected");
     } else {
-        s = bd_store_local(cat, media_id, (const char *)sqlite3_column_text(q, 1));
+        s = bd_store_local(cat, media_id, (const char *)sqlite3_column_text(q, 0));
         if (!s) bd_fail(cat, BD_ERR_NOMEM, "out of memory");
     }
     sqlite3_finalize(q);

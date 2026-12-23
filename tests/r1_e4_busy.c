@@ -1,7 +1,7 @@
 /* BRODALF's own files while another program holds them for a moment, as a
- * virus scanner or a sync client does on Windows: saves, renames, deletes
- * and openings wait for it, and a file that will not come free is refused
- * soon. Also: the database is saved while others read it, the disk a path
+ * virus scanner or a sync client does on Windows: renames, deletes and
+ * openings wait for it, and a file that will not come free is refused
+ * soon. Also: the database is changed while others read it, the disk a path
  * is on told to be gone, a root named in another letter case, and a quoted
  * path that ends in a backslash on a Windows command line. */
 #include "brodalf.h"
@@ -235,17 +235,23 @@ static void test_held(void)
     done(t);
     CHECK(bd_remove(at("x")) == 0);
 
-    /* The database: saved while it is read, opened while its lock file is
-     * looked at. */
+    /* The database: opened while another program reads it and lets nobody
+     * write it, changed while one that shares it reads it, opened while its
+     * lock file is looked at. */
     bd_catalog *cat = NULL;
-    CHECK(bd_catalog_open(at("n.brodalf"), &cat) == BD_OK);
-    for (int k = 0; cat && k < 3; k++) {
-        t = hold(at("n.brodalf"), k == 0 ? ALL : FILE_SHARE_READ, 700);
-        bd_catalog_mark_changed(cat);
+    t = hold(at("n.brodalf"), FILE_SHARE_READ, 700);
+    CHECK(bd_catalog_open(at("n.brodalf"), &cat) == BD_OK && !bd_catalog_read_only(cat));
+    done(t);
+    if (cat) {
+        t = hold(at("n.brodalf"), ALL, 700);
+        CHECK(bd_setting_set(cat, "held", "1") == 0);
         CHECK(bd_catalog_can_save(cat) == BD_OK && bd_catalog_save(cat) == BD_OK);
+        bd_catalog_close(cat);
         done(t);
+        char v[8] = "";
+        CHECK(bd_catalog_open_read(at("n.brodalf"), NULL, 0, &cat) == BD_OK && bd_setting_get(cat, "held", v, sizeof(v)) && strcmp(v, "1") == 0);
+        bd_catalog_close(cat);
     }
-    bd_catalog_close(cat);
     write_file(at("n.brodalf.lock"), "");
     t = hold(at("n.brodalf.lock"), FILE_SHARE_READ, 700);
     cat = NULL;

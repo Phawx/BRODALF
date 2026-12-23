@@ -5405,12 +5405,6 @@ msgid "%ls    Kept in: %ls\r\n"
 msgstr "%ls    Aufbewahrungsort: %ls\r\n"
 
 #, c-format
-msgid ""
-"%ls    Cloud account from an earlier version (not supported in this version)\r\n"
-msgstr ""
-"%ls    Cloudkonto aus einer früheren Version (in dieser Version nicht unterstützt)\r\n"
-
-#, c-format
 msgid "%ls    Plugged in now at %ls\r\n"
 msgstr "%ls    Jetzt angeschlossen unter %ls\r\n"
 
@@ -6066,14 +6060,6 @@ msgstr "Dieser Zusatzort"
 msgid "This drive"
 msgstr "Dieses Laufwerk"
 
-msgid ""
-"Cloud account from an earlier version. This version cannot read or write it, so a restore cannot use its copies. Stop counting it to back those files up again to your drives."
-msgstr ""
-"Cloudkonto aus einer früheren Version. Diese Version kann es weder lesen noch beschreiben, daher kann eine Wiederherstellung seine Kopien nicht verwenden. Zählen Sie es nicht mehr mit, um diese Dateien erneut auf Ihre Laufwerke zu sichern."
-
-msgid "Cloud account from an earlier version, no longer counted."
-msgstr "Cloudkonto aus einer früheren Version, wird nicht mehr mitgezählt."
-
 #, c-format
 msgid "Marked broken on %ls"
 msgstr "Als defekt gemeldet am %ls"
@@ -6532,9 +6518,6 @@ msgstr ""
 msgid "Found it"
 msgstr "Wiedergefunden"
 
-msgid "Stop counting it..."
-msgstr "Nicht mehr mitzählen..."
-
 msgid "It is gone..."
 msgstr "Er ist weg..."
 
@@ -6574,11 +6557,6 @@ msgstr "  - Zusatzort für Dateien mit Stern"
 
 msgid "  - encrypted"
 msgstr "  - verschlüsselt"
-
-msgid ""
-"  - Cloud account from an earlier version (not supported in this version)"
-msgstr ""
-"  - Cloudkonto aus einer früheren Version (in dieser Version nicht unterstützt)"
 
 msgid "  - plugged in"
 msgstr "  - angeschlossen"
@@ -11412,24 +11390,6 @@ msgstr "Kein anderes Laufwerk enthält etwas davon."
 #, c-format
 msgid "What happened to %ls?"
 msgstr "Was ist mit %ls passiert?"
-
-#, c-format
-msgid ""
-"Stop counting the copies in %ls?\n"
-"\n"
-"This version of BRODALF cannot read or write cloud accounts from earlier versions, so a restore cannot use them. BRODALF stops counting its copies and backs those files up again to your drives. Nothing in the account is deleted, and Found it undoes this."
-msgstr ""
-"Die Kopien in %ls nicht mehr mitzählen?\n"
-"\n"
-"Diese Version von BRODALF kann Cloudkonten aus früheren Versionen weder lesen noch beschreiben, daher kann eine Wiederherstellung sie nicht verwenden. BRODALF zählt seine Kopien nicht mehr mit und sichert diese Dateien erneut auf Ihre Laufwerke. Im Konto wird nichts gelöscht, und „Wiedergefunden“ macht dies rückgängig."
-
-msgid "Stop counting it"
-msgstr "Nicht mehr mitzählen"
-
-#, c-format
-msgid "%ls is no longer counted. Back up to copy its files to your drives."
-msgstr ""
-"%ls wird nicht mehr mitgezählt. Sichern Sie, um seine Dateien auf Ihre Laufwerke zu kopieren."
 
 msgid ""
 "It is gone\n"

@@ -276,7 +276,6 @@ static void test_risk(void)
     REQUIRE_OK(bd_backup(cat, a, 0, &bs, quiet, NULL), cat);
     st = risk_of(cat, &rc);
     CHECK(st.files_at_risk == 4 && st.files_no_copy == 0 && rc.copies_sum == 4 && rc.unknown == 0);
-    CHECK(st.files_place_only == 0);
 
     /* A second, separate drive with no place set is a place of its own
      * (0.20.0: before, all drives with no place set were one place). */
@@ -285,7 +284,7 @@ static void test_risk(void)
     CHECK(h.n == 1 && strcmp(h.labels[0], "Drive B") == 0 && h.files[0] == 4);
     REQUIRE_OK(bd_backup(cat, b, 0, &bs, quiet, NULL), cat);
     st = risk_of(cat, &rc);
-    CHECK(st.files_total == 4 && st.files_at_risk == 0 && st.files_place_only == 0);
+    CHECK(st.files_total == 4 && st.files_at_risk == 0);
     CHECK(help_of(cat).n == 0);
 
     /* Saying both are kept in one place is only a note: two separate
@@ -293,7 +292,7 @@ static void test_risk(void)
     REQUIRE_OK(bd_media_set_location(cat, a, "Box B"), cat);
     REQUIRE_OK(bd_media_set_location(cat, b, " box b"), cat);
     st = risk_of(cat, &rc);
-    CHECK(st.files_at_risk == 0 && st.files_place_only == 0);
+    CHECK(st.files_at_risk == 0);
     CHECK(help_of(cat).n == 0);
     REQUIRE_OK(bd_media_set_location(cat, a, ""), cat);
     REQUIRE_OK(bd_media_set_location(cat, b, "Box B"), cat);
@@ -339,7 +338,7 @@ static void test_risk(void)
     REQUIRE_OK(bd_target_set(cat, &t), cat);
     REQUIRE_OK(bd_backup(cat, c, 0, &bs, quiet, NULL), cat);
     st = risk_of(cat, NULL);
-    CHECK(st.files_at_risk == 0 && st.files_place_only == 0);
+    CHECK(st.files_at_risk == 0);
     CHECK(help_of(cat).n == 0);
 
     t.copies = 2;

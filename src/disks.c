@@ -338,7 +338,7 @@ static void near_load(bd_catalog *cat, const known_disks *k, int64_t media_id, i
                            "SELECT m.id, 0, COALESCE(m.disk_id,0), COALESCE((SELECT k.root FROM temp.connected k WHERE k.media_id=m.id),"
                            " m.last_root), m.uuid, h.media_id IS NOT NULL, h.model, h.serial, h.volume_serial, h.table_id, h.disk_bytes"
                            " FROM media m LEFT JOIN media_hardware h ON h.media_id=m.id"
-                           " WHERE m.kind='drive' AND m.retired_ms IS NULL AND m.last_root IS NOT NULL AND m.id<>?1"
+                           " WHERE m.retired_ms IS NULL AND m.last_root IS NOT NULL AND m.id<>?1"
                            " UNION ALL"
                            " SELECT 0, s.id, COALESCE(s.disk_id,0), s.path, '', 0, NULL, NULL, NULL, NULL, 0 FROM sources s"
                            " WHERE s.active<>0 AND s.path IS NOT NULL AND ?2=0"
@@ -662,7 +662,7 @@ int64_t bd_media_same_disk(bd_catalog *cat, const char *root, char *label, size_
     if (bd_disk_resolve(cat, 0, 0, root, &hw, 0, &w) != BD_OK) return 0;
     sqlite3_stmt *q;
     int64_t id = 0;
-    if (sqlite3_prepare_v2(cat->db, "SELECT id, label FROM media WHERE kind='drive' AND secondary=0 AND retired_ms IS NULL"
+    if (sqlite3_prepare_v2(cat->db, "SELECT id, label FROM media WHERE secondary=0 AND retired_ms IS NULL"
                                     " AND (disk_id=?1 OR id=?2) ORDER BY id LIMIT 1",
                            -1, &q, NULL) != SQLITE_OK)
         return 0;
@@ -728,7 +728,7 @@ int bd_drives_sql(bd_catalog *cat)
     /* Worked out as it is asked, and kept nowhere. */
     return bd_exec(cat,
                    "CREATE TEMP VIEW IF NOT EXISTS same_disk AS SELECT m.id AS media_id, s.id AS source_id FROM main.media m"
-                   " JOIN main.sources s ON s.disk_id=m.disk_id WHERE s.active<>0 AND m.kind='drive';");
+                   " JOIN main.sources s ON s.disk_id=m.disk_id WHERE s.active<>0;");
 }
 
 static int standing_of(bd_catalog *cat, int64_t media_id, int *secondary)

@@ -2257,7 +2257,6 @@ bd_status bd_list_restore_no_room(bd_catalog *cat, int (*fn)(void *ctx, const ch
 typedef struct {
     int64_t media_id;
     const char *label;
-    const char *kind;
     const char *location;  /* "" if not set */
     int connected;
     int64_t files;         /* files this drive supplies in the plan */
@@ -2561,9 +2560,6 @@ typedef struct {
 typedef struct {
     int64_t media_id;
     const char *label;
-    const char *kind;        /* "drive"; a catalog from 0.3.0 may still list an
-                                "onedrive" or "dropbox" account, which this
-                                version cannot connect to */
     const char *last_root;   /* where it was last seen, e.g. "E:\" */
     int connected;
     int64_t total_bytes;     /* 0 if unknown */
@@ -2906,7 +2902,6 @@ typedef struct {
                                     or moved there: of every version, of deleted files, and on drives marked lost or
                                     broken too, as last known (critique 0.26.0, 15, 16) */
     int64_t files_waiting;       /* with no encrypted copy anywhere yet (drives marked lost or broken left out) */
-    int64_t drives_encrypted;    /* drives and places set up as encrypted, in use */
     int64_t bytes_per_second;    /* how fast this PC encrypts (bd_crypto_speed) */
     int64_t files_plain_only;    /* of files_waiting, those whose copies are plain copies made before they were set:
                                     those stay, and no encrypted copy takes their place on that drive until the
@@ -3253,9 +3248,6 @@ typedef struct {
      * disk as a backup root, failing, cloned, failing its drive test), not
      * lost (UX review 5: "no copy at all" was not true of them). */
     int64_t files_uncounted_only;
-    /* Of files_at_risk, those with all the copies they need in fewer places
-     * than the goal (same_place; always 0 since 0.22.0). */
-    int64_t files_place_only;
     /* Of files_at_risk, those in folders set to be encrypted while the
      * passphrase is not entered: a backup to any drive leaves them waiting
      * for it, so what they need first is the passphrase, not a drive
@@ -3329,7 +3321,6 @@ bd_status bd_list_version_space(bd_catalog *cat, int limit, bd_version_space_fn 
 typedef struct {
     int64_t media_id;
     const char *label;
-    const char *kind;      /* always "drive" */
     const char *location;  /* "" if not set */
     int connected;
     int64_t files;         /* at-risk files a backup here would bring closer to the target */

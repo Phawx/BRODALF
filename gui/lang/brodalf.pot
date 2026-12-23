@@ -4703,11 +4703,6 @@ msgid "%ls    Kept in: %ls\r\n"
 msgstr ""
 
 #, c-format
-msgid ""
-"%ls    Cloud account from an earlier version (not supported in this version)\r\n"
-msgstr ""
-
-#, c-format
 msgid "%ls    Plugged in now at %ls\r\n"
 msgstr ""
 
@@ -5292,13 +5287,6 @@ msgstr ""
 msgid "This drive"
 msgstr ""
 
-msgid ""
-"Cloud account from an earlier version. This version cannot read or write it, so a restore cannot use its copies. Stop counting it to back those files up again to your drives."
-msgstr ""
-
-msgid "Cloud account from an earlier version, no longer counted."
-msgstr ""
-
 #, c-format
 msgid "Marked broken on %ls"
 msgstr ""
@@ -5727,9 +5715,6 @@ msgstr ""
 msgid "Found it"
 msgstr ""
 
-msgid "Stop counting it..."
-msgstr ""
-
 msgid "It is gone..."
 msgstr ""
 
@@ -5766,10 +5751,6 @@ msgid "  - extra place for starred files"
 msgstr ""
 
 msgid "  - encrypted"
-msgstr ""
-
-msgid ""
-"  - Cloud account from an earlier version (not supported in this version)"
 msgstr ""
 
 msgid "  - plugged in"
@@ -9837,20 +9818,6 @@ msgstr ""
 
 #, c-format
 msgid "What happened to %ls?"
-msgstr ""
-
-#, c-format
-msgid ""
-"Stop counting the copies in %ls?\n"
-"\n"
-"This version of BRODALF cannot read or write cloud accounts from earlier versions, so a restore cannot use them. BRODALF stops counting its copies and backs those files up again to your drives. Nothing in the account is deleted, and Found it undoes this."
-msgstr ""
-
-msgid "Stop counting it"
-msgstr ""
-
-#, c-format
-msgid "%ls is no longer counted. Back up to copy its files to your drives."
 msgstr ""
 
 msgid ""

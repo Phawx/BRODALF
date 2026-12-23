@@ -81,7 +81,6 @@ static int drive_row(void *ctx, const bd_media_info *m)
 {
     sheet_ctx *c = ctx;
     FILE *f = c->f;
-    if (strcmp(m->kind, "drive") != 0) return 0; /* a cloud account from 0.3.0 cannot be recovered from */
     c->rows++;
     fputs("<tr><td><b>", f);
     put_html(f, m->label);

@@ -3199,7 +3199,7 @@ typedef struct { const char *folder; char label[256]; int n; int64_t id; } seen_
 static int seen_here_cb(void *ctx, const bd_media_info *m)
 {
     seen_here *h = ctx;
-    if (m->secondary || m->lost_ms || m->connected || strcmp(m->kind, "drive") != 0) return 0;
+    if (m->secondary || m->lost_ms || m->connected) return 0;
     if (!same_folder(m->last_root, h->folder)) return 0;
     if (!h->n++) {
         snprintf(h->label, sizeof(h->label), "%s", m->label);
@@ -3438,7 +3438,7 @@ static int g_plug_unidentified;
  * or damaged, so it looks unplugged: 1 gone, 2 damaged, 0 neither. */
 static int drive_without_id(bd_catalog *cat, const bd_media_info *m)
 {
-    if (!cat || m->connected || m->lost_ms || strcmp(m->kind, "drive") != 0 || !m->last_root || !m->last_root[0] ||
+    if (!cat || m->connected || m->lost_ms || !m->last_root || !m->last_root[0] ||
         !path_exists(m->last_root))
         return 0;
     int kind = g_target_kind, yes = unidentified_at(cat, m->last_root, m->label);
@@ -3608,7 +3608,7 @@ typedef struct { int64_t ids[64]; int n; } drive_ids;
 static int connected_drive_id_cb(void *ctx, const bd_media_info *m)
 {
     drive_ids *d = ctx;
-    if (m->connected && strcmp(m->kind, "drive") == 0 && d->n < 64) d->ids[d->n++] = m->media_id;
+    if (m->connected && d->n < 64) d->ids[d->n++] = m->media_id;
     return 0;
 }
 
@@ -3641,7 +3641,7 @@ typedef struct { char *out; size_t cap; int n; } not_plugged_ctx;
 static int not_plugged_cb(void *ctx, const bd_media_info *m)
 {
     not_plugged_ctx *u = ctx;
-    if (m->connected || m->lost_ms || strcmp(m->kind, "drive") != 0) return 0;
+    if (m->connected || m->lost_ms) return 0;
     size_t len = strlen(u->out);
     if (u->n < 10) snprintf(u->out + len, u->cap - len, "%s\"%s\"", u->n ? ", " : "", m->label);
     else if (u->n == 10) snprintf(u->out + len, u->cap - len, " and more (drives lists them)");
@@ -3652,7 +3652,7 @@ static int not_plugged_cb(void *ctx, const bd_media_info *m)
 static int plain_drive_cb(void *ctx, const bd_media_info *m)
 {
     not_plugged_ctx *u = ctx;
-    if (m->encrypted || m->lost_ms || strcmp(m->kind, "drive") != 0) return 0;
+    if (m->encrypted || m->lost_ms) return 0;
     size_t len = strlen(u->out);
     if (u->n < 10)
         snprintf(u->out + len, u->cap - len, "%s\"%s\"%s", u->n ? ", " : "", m->label, m->secondary ? " (extra place)" : "");
@@ -3675,7 +3675,7 @@ static int plain_drive_names(bd_catalog *cat, char *out, size_t cap)
 static int plain_drive_json_cb(void *ctx, const bd_media_info *m)
 {
     (void)ctx;
-    if (m->encrypted || m->lost_ms || strcmp(m->kind, "drive") != 0) return 0;
+    if (m->encrypted || m->lost_ms) return 0;
     J_OBJ(NULL);
     j_str("drive", m->label);
     j_bool("extra_place", m->secondary);
@@ -3691,7 +3691,7 @@ typedef struct { not_plugged_ctx u; bd_catalog *cat; int json; } earlier_pass;
 static int earlier_pass_cb(void *ctx, const bd_media_info *m)
 {
     earlier_pass *e = ctx;
-    if (m->lost_ms || strcmp(m->kind, "drive") != 0 || !bd_media_opens_with_earlier(e->cat, m->media_id, 0)) return 0;
+    if (m->lost_ms || !bd_media_opens_with_earlier(e->cat, m->media_id, 0)) return 0;
     if (e->json) {
         J_OBJ(NULL);
         j_str("drive", m->label);
@@ -4195,7 +4195,7 @@ typedef struct { int tell, wiped, maybe_wiped, maybe_same, taken, no_id; bd_cata
 static int doubt_cb(void *ctx, const bd_media_info *m)
 {
     doubt_ctx *d = ctx;
-    if (m->lost_ms || m->secondary || strcmp(m->kind, "drive") != 0) return 0;
+    if (m->lost_ms || m->secondary) return 0;
     const char *at = m->last_root && m->last_root[0] ? m->last_root : "?";
     int no_id = m->uncounted == 5 || m->maybe_wiped ? 0 : drive_without_id(d->cat, m);
     if (no_id) {
@@ -5445,7 +5445,7 @@ static int print_help_best(void *ctx, const bd_risk_help *h)
         p->best = *h;
         snprintf(p->label, sizeof(p->label), "%s", h->label ? h->label : "");
         p->best.label = p->label;
-        p->best.kind = p->best.location = "";
+        p->best.location = "";
     }
     return print_risk_help(&p->n, h);
 }
@@ -9384,7 +9384,7 @@ static void plug_add(plug_roots *r, const char *root)
  * found there. */
 static int plug_last_root(void *ctx, const bd_media_info *m)
 {
-    if (strcmp(m->kind, "drive") == 0 && !m->lost_ms && m->last_root && m->last_root[0]) plug_add(ctx, m->last_root);
+    if (!m->lost_ms && m->last_root && m->last_root[0]) plug_add(ctx, m->last_root);
     return 0;
 }
 
@@ -9665,7 +9665,7 @@ static int unplugged_cb(void *ctx, const bd_media_info *m)
     /* Its folder may be there, empty, with the drive gone (a mount folder,
      * a letter another disk took): plugged in only with its ID file there
      * (critique 0.23.0, U74). */
-    if (strcmp(m->kind, "drive") != 0 || m->lost_ms ||
+    if (m->lost_ms ||
         (m->last_root && m->last_root[0] && path_exists(m->last_root) && has_drive_id(u->cat, m->last_root)))
         return 0;
     /* The drive recovered from, its folder renamed: plugged in, and named
@@ -9686,7 +9686,7 @@ static int unplugged_cb(void *ctx, const bd_media_info *m)
 static int check_hint_cb(void *ctx, const bd_media_info *m)
 {
     const char *dest = ctx;
-    if (strcmp(m->kind, "drive") != 0 || m->lost_ms) return 0;
+    if (m->lost_ms) return 0;
     fprintf(msg_out(), "  brodalf-cli check %s %s\n", sh_word(dest), sh_name(m->label));
     return 0;
 }

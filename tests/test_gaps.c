@@ -541,14 +541,14 @@ static void test_places_by_drive(void)
     /* One disk, two partitions, no place set: one copy, one place. */
     bd_risk_stats rk;
     REQUIRE_OK(bd_list_at_risk(cat, 0, NULL, NULL, &rk), cat);
-    CHECK(rk.files_at_risk == 3 && rk.files_place_only == 0);
+    CHECK(rk.files_at_risk == 3);
     /* A place set on one partition does not make the disk two places. */
     REQUIRE_OK(bd_media_set_location(cat, p1, "Home"), cat);
     REQUIRE_OK(bd_list_at_risk(cat, 0, NULL, NULL, &rk), cat);
-    CHECK(rk.files_at_risk == 3 && rk.files_place_only == 0);
+    CHECK(rk.files_at_risk == 3);
     REQUIRE_OK(bd_media_set_location(cat, p2, "Office"), cat);
     REQUIRE_OK(bd_list_at_risk(cat, 0, NULL, NULL, &rk), cat);
-    CHECK(rk.files_at_risk == 3 && rk.files_place_only == 0);
+    CHECK(rk.files_at_risk == 3);
     REQUIRE_OK(bd_media_set_location(cat, p1, ""), cat);
     REQUIRE_OK(bd_media_set_location(cat, p2, ""), cat);
 
@@ -565,7 +565,7 @@ static void test_places_by_drive(void)
     REQUIRE_OK(bd_media_set_location(cat, p2, "Home"), cat);
     REQUIRE_OK(bd_media_set_location(cat, other, "home "), cat);
     REQUIRE_OK(bd_list_at_risk(cat, 0, NULL, NULL, &rk), cat);
-    CHECK(rk.files_at_risk == 0 && rk.files_place_only == 0);
+    CHECK(rk.files_at_risk == 0);
     /* The Next backup list agrees (pending counts places the same way). */
     int64_t pending = -1;
     REQUIRE_OK(bd_list_pending(cat, 0, 0, NULL, NULL, &pending), cat);

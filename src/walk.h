@@ -84,6 +84,9 @@ typedef struct {
      * and the walk returns as soon as the calls to the system that are under
      * way do. NULL: only the callback stops it. */
     const volatile long *stop;
+    /* Gets 1 when the walk went to its end, 0 when it was stopped. NULL: do
+     * not say. */
+    int *ended;
     /* Folders read and not yet told may take this much memory (0: 32 MiB),
      * plus one folder a thread; then the threads wait for the callback. */
     size_t ahead_bytes;

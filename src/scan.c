@@ -1,4 +1,7 @@
 #include "internal.h"
+#include "hashfast.h"
+#include "known.h"
+#include "walk.h"
 
 #include <ctype.h>
 #include <stddef.h>
@@ -1388,6 +1391,9 @@ bd_status bd_skip_list_set(bd_catalog *cat, const char *patterns)
 typedef struct {
     char *pat, *under;
     int dir_only, whole_path;
+    /* What pat begins and ends with, in lower case; 0 where that is a
+     * wildcard: tells most names apart at once. */
+    char head, tail;
     const char *line; /* the line as it is in the list, line_len long (in skip_list.text) */
     size_t line_len;
 } skip_rule;
@@ -1404,6 +1410,11 @@ static void skip_free(skip_list *l)
     l->rules = NULL;
     l->text = NULL;
     l->n = 0;
+}
+
+static int lower_c(int c)
+{
+    return c >= 'A' && c <= 'Z' ? c + 32 : c;
 }
 
 /* 1 if s has a byte beyond ASCII. */
@@ -1468,6 +1479,9 @@ static void skip_parse(const char *text, skip_list *l)
                 r.whole_path = 0;
             }
         }
+        r.head = strchr("*?", r.pat[0]) ? 0 : (char)lower_c((unsigned char)r.pat[0]);
+        size_t pl = strlen(r.pat);
+        r.tail = strchr("*?", r.pat[pl - 1]) ? 0 : (char)lower_c((unsigned char)r.pat[pl - 1]);
         skip_rule *nr = realloc(l->rules, sizeof(skip_rule) * (size_t)(l->n + 1));
         if (!nr) { free(r.pat); continue; }
         l->rules = nr;
@@ -1484,11 +1498,6 @@ int bd_skip_line_empty(const char *line)
     const char *a = line ? line : "";
     while (*a == ' ' || *a == '\t') a++;
     return none && *a != '#';
-}
-
-static int lower_c(int c)
-{
-    return c >= 'A' && c <= 'Z' ? c + 32 : c;
 }
 
 /* The code point s starts with if it is a combining mark or the vowel or
@@ -1554,11 +1563,16 @@ static int skip_one_key(const skip_list *l, const char *key, int is_dir)
 /* The first rule that leaves key itself out; -1 when none does. */
 static int skip_rule_for(const skip_list *l, const char *key, int is_dir)
 {
-    const char *name = strrchr(key, '/');
-    name = name ? name + 1 : key;
+    if (!l->n) return -1;
+    const char *name = key, *end = key;
+    for (; *end; end++)
+        if (*end == '/') name = end + 1;
+    char tail = end > key ? (char)lower_c((unsigned char)end[-1]) : '\0';
+    char head[2] = {(char)lower_c((unsigned char)*name), (char)lower_c((unsigned char)*key)};
     for (int i = 0; i < l->n; i++) {
         const skip_rule *r = &l->rules[i];
         if (r->dir_only && !is_dir) continue;
+        if ((r->tail && r->tail != tail) || (r->head && r->head != head[r->whole_path])) continue;
         if (r->under) {
             /* The name, in the folder or any folder inside it. */
             if (!glob_match(r->pat, name)) continue;
@@ -1621,9 +1635,18 @@ int bd_skip_match(const char *patterns, const char *rel_path, int is_dir)
  * written to the catalog by the scanning thread alone, so the catalog ends
  * up exactly as a one-file-at-a-time scan leaves it. The threads start with
  * the first file that needs hashing; a scan that finds nothing new starts
- * none. */
-#define HASH_SLOTS 64
-#define HASH_MAX_WORKERS 8
+ * none.
+ *
+ * Files are handed over, and taken, several at a time, so that the threads
+ * do not meet at the lock for each; a worker reads its small ones whole into
+ * one buffer and hashes them together (bd_hashfast_many). */
+#define HASH_SLOTS 1024
+#define HASH_MAX_WORKERS 16
+#define HASH_HAND 32    /* files handed over at a time, at most */
+#define HASH_HAND_MIN 8 /* ... while a worker has nothing to do */
+#define HASH_TAKE 32    /* files a worker takes at a time, at most */
+#define HASH_SMALL (64 * 1024)      /* a file read whole */
+#define HASH_BUF (16 * HASH_SMALL)  /* those of one taking, together */
 /* How often a long scan saves what it read so far (scan_checkpoint). */
 #define SAVE_EVERY_MS (5 * 60 * 1000)
 /* The modified-time step of a file system that gives no change time (FAT
@@ -1660,7 +1683,10 @@ typedef struct {
     char *rel;
     int is_new, was_deleted; /* was_deleted 2: not deleted, a skip rule left it out */
     int bitrot;     /* unchanged by size and time: read again to find damage */
-    int64_t node_id, old_version, size, mtime_ns, btime_ns;
+    int64_t node_id; /* 0: it has no row yet; a file new to the catalog gets it with what was read (fresh_add) */
+    int64_t parent, attrs, data; /* for that row; data: data_bytes, -1 none */
+    char *key;                   /* ... and rel_fold, or NULL */
+    int64_t old_version, size, mtime_ns, btime_ns;
     int64_t ctime_ns, old_ctime; /* its change time now (0: not known), and as kept (had_ctime) */
     int had_ctime;
     int64_t read_ms; /* when the reading began */
@@ -1676,16 +1702,32 @@ typedef struct {
 
 typedef struct {
     int workers;    /* wanted; 0 hashes on the scanning thread */
-    int started;
+    int most;       /* as many while the scan waits for them, on a disk that reads many files at once */
+    int started;    /* threads running */
     bd_thread *threads[HASH_MAX_WORKERS];
     bd_mutex *m;
     bd_cond *work, *done;
     hash_job slot[HASH_SLOTS];
-    int64_t submitted, claimed, applied;
+    int64_t filled;    /* put in by the scan, which alone looks at it */
+    int64_t submitted; /* of those, handed over */
+    int64_t claimed, applied;
     int64_t ticked; /* bytes the workers read, not yet reported */
+    volatile long idle; /* workers with nothing to do */
+    int waiting;    /* the scan waits for a result */
     int stop;
     int low;        /* the low_priority option */
 } hash_pool;
+
+/* A file new to the catalog, read, whose row and version are still to be
+ * written: many at a time (fresh_flush). */
+typedef struct {
+    char *rel, *key;
+    int64_t id, version_id, kind;
+    int64_t parent, size, mtime_ns, btime_ns, attrs, ctime_ns, data, data_size;
+    int efs, had_ctime;
+    char hash[BD_HASH_HEX_LEN + 1];
+} fresh_file;
+#define FRESH_MAX 2048
 
 /* A file or folder a line of the user's left out at the last scan, found
  * under a name no line leaves out (critique 0.26.0, 9). */
@@ -1716,8 +1758,9 @@ typedef struct {
     void *log_ctx;
     sqlite3_stmt *find_node, *find_parent, *insert_node, *touch_node, *update_file;
     sqlite3_stmt *find_version, *next_version_no, *insert_version;
-    sqlite3_stmt *find_case, *rename_node, *note_new, *note_seen, *note_damaged, *clear_damaged;
-    sqlite3_stmt *note_online, *note_link, *set_ctime, *set_traits, *clear_traits, *find_online, *saw_online, *clear_racy;
+    sqlite3_stmt *find_case, *rename_node, *note_new, *note_damaged, *clear_damaged, *find_hash, *find_traits;
+    sqlite3_stmt *note_online, *note_link, *set_ctime, *set_traits, *clear_traits, *clear_racy;
+    sqlite3_stmt *fresh_nodes, *fresh_versions, *fresh_new;
     sqlite3_stmt *is_damaged, *other_kind, *other_kind_fold, *note_kind;
     int have_damaged; /* damaged_files has rows: a file read again may clear one */
     /* This root's files the last scans could not read, by id (nodes.unread):
@@ -1745,13 +1788,21 @@ typedef struct {
     int64_t inserted_files; /* files new to the catalog in this root */
     int64_t dropped;        /* files the walk met that are left out after all (drop_left_out) */
     hash_pool *pool;
+    /* What the catalog has of the root, or with only_some (the files in use
+     * alone are read again) nothing: then it is asked for each file. */
+    bd_known known;
+    int only_some;
+    int64_t *seen; /* only_some: the files found as they were */
+    size_t n_seen, cap_seen;
+    fresh_file *fresh;
+    size_t n_fresh;
     char *own_keys[16]; /* the open database and its side files, when in this root */
     int n_own_keys;
     /* The database's own name with ".kept" after it, when in this root: the
      * earlier saves set aside as <database>.kept1, .kept2 ... (catalog.c). */
     char *kept_key;
-    /* The folder the last entry was in, and its node: the walk hands over
-     * a folder's entries together, so it is looked up once per folder.
+    /* only_some: the folder the last entry was in, and its node: a folder's
+     * entries come together, so it is looked up once per folder.
      * Forgotten when a folder's node is added or renamed. */
     char *parent_dir;
     int64_t parent_id;
@@ -1759,6 +1810,8 @@ typedef struct {
     const char *stop_key;      /* the setting a stopped scan leaves */
     int64_t seen_before;       /* stats->files_seen when this root began */
     int64_t save_every, last_save_ms;
+    int64_t changes_then;      /* sqlite3_total_changes when the root's rows had been read */
+    unsigned until_look;       /* entries until the clock is looked at again */
     int checkpointed;          /* saved part way: stop_key is set */
 } scan_ctx;
 
@@ -1908,42 +1961,49 @@ typedef struct {
     int64_t size, data; /* data -1: none kept */
 } traits_row;
 
-static void read_traits(sqlite3_stmt *q, int col, traits_row *t)
+/* As the catalog has it. */
+static void read_traits(scan_ctx *c, int64_t node_id, traits_row *t)
 {
-    t->had = sqlite3_column_int(q, col);
-    t->efs = sqlite3_column_int(q, col + 1);
-    t->size = sqlite3_column_int64(q, col + 2);
-    t->data = sqlite3_column_type(q, col + 3) == SQLITE_NULL ? -1 : sqlite3_column_int64(q, col + 3);
+    sqlite3_stmt *q = c->find_traits;
+    sqlite3_reset(q);
+    sqlite3_bind_int64(q, 1, node_id);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        t->had = sqlite3_column_int(q, 0);
+        t->efs = sqlite3_column_int(q, 1);
+        t->size = sqlite3_column_int64(q, 2);
+        t->data = sqlite3_column_type(q, 3) == SQLITE_NULL ? -1 : sqlite3_column_int64(q, 3);
+    }
+    sqlite3_reset(q);
+}
+
+/* How much of a file that may have holes is data; -1: of one without. It is
+ * measured when the file is new or changed, or none is kept for it at this
+ * size. */
+static int64_t data_of(const scan_ctx *c, const char *rel, const bd_stat_t *st, const traits_row *was, int changed)
+{
+    if (!st->sparse) return -1;
+    if (!changed && was->had && was->size == st->size && was->data >= 0) return was->data;
+    char *full = bd_path_join(c->root, rel);
+    int64_t data = full ? bd_file_data_bytes(full) : -1;
+    free(full);
+    return data > st->size ? st->size : data;
 }
 
 /* Keep what matters when the file is copied: whether Windows
- * encrypts it, and for a file that may have holes how much of it is data.
- * That is measured when the file is new or changed, or none is kept for
- * it at this size; of a file with no holes nothing is kept. 0, or -1 (db_error
+ * encrypts it, and for a file that may have holes how much of it is data
+ * (data_of); of a file with no holes nothing is kept. 0, or -1 (db_error
  * set) on a database error. */
-static int note_traits(scan_ctx *c, int64_t node_id, const char *rel, const bd_stat_t *st, const traits_row *was, int changed,
-                       int efs)
+static int note_traits(scan_ctx *c, int64_t node_id, int64_t size, const traits_row *was, int64_t data, int efs)
 {
-    int64_t data = -1;
-    if (st->sparse) {
-        if (!changed && was->had && was->size == st->size && was->data >= 0) {
-            data = was->data;
-        } else {
-            char *full = bd_path_join(c->root, rel);
-            data = full ? bd_file_data_bytes(full) : -1;
-            free(full);
-            if (data > st->size) data = st->size;
-        }
-    }
     int want = efs || data >= 0;
-    if (want && was->had && was->efs == efs && was->size == st->size && was->data == data) return 0;
+    if (want && was->had && was->efs == efs && was->size == size && was->data == data) return 0;
     if (!want && !was->had) return 0;
     sqlite3_stmt *q = want ? c->set_traits : c->clear_traits;
     sqlite3_reset(q);
     sqlite3_bind_int64(q, 1, node_id);
     if (want) {
         sqlite3_bind_int(q, 2, efs);
-        sqlite3_bind_int64(q, 3, st->size);
+        sqlite3_bind_int64(q, 3, size);
         if (data >= 0) sqlite3_bind_int64(q, 4, data);
         else sqlite3_bind_null(q, 4);
     }
@@ -2175,13 +2235,256 @@ static void read_job(hash_job *j)
     j->changing = j->bitrot && j->rc == 0 && strcmp(j->hash, j->expect) != 0 && still_changing(j);
 }
 
-/* Record one hashed file, as the scan always did. Frees the job's strings. */
+/* ---- Files new to the catalog, written many at a time ----------------------
+ *
+ * Most files a scan records are new: a row in nodes and its first version
+ * each, all known once the file is read. They are gathered (fresh_add) and
+ * put in together (fresh_flush): one statement goes through them as the rows
+ * of a table that is not in the database (bd_fresh), which takes a third of
+ * the time of a statement for each. What is kept of a new file is said here
+ * and nowhere else, but for files that could not be read (insert_node). */
+enum { FC_ID, FC_VERSION, FC_KIND, FC_PARENT, FC_REL, FC_NAME, FC_KEY, FC_SIZE, FC_MTIME, FC_BTIME, FC_ATTRS, FC_CTIME, FC_EFS, FC_DATA_SIZE,
+       FC_DATA, FC_HASH };
+
+typedef struct { sqlite3_vtab base; const scan_ctx *c; } fresh_table;
+typedef struct { sqlite3_vtab_cursor base; size_t i; } fresh_cursor;
+
+static int fresh_connect(sqlite3 *db, void *aux, int argc, const char *const *argv, sqlite3_vtab **out, char **err)
+{
+    (void)argc; (void)argv; (void)err;
+    int rc = sqlite3_declare_vtab(db, "CREATE TABLE x(id INTEGER, version_id INTEGER, kind INTEGER, parent INTEGER, rel TEXT, name TEXT,"
+                                      " key TEXT, size INTEGER, mtime INTEGER, btime INTEGER, attrs INTEGER, ctime INTEGER, efs INTEGER,"
+                                      " data_size INTEGER, data INTEGER, hash TEXT)");
+    if (rc != SQLITE_OK) return rc;
+    fresh_table *t = sqlite3_malloc(sizeof(*t));
+    if (!t) return SQLITE_NOMEM;
+    memset(t, 0, sizeof(*t));
+    t->c = aux;
+    *out = &t->base;
+    return SQLITE_OK;
+}
+
+static int fresh_disconnect(sqlite3_vtab *t)
+{
+    sqlite3_free(t);
+    return SQLITE_OK;
+}
+
+static int fresh_best_index(sqlite3_vtab *t, sqlite3_index_info *info)
+{
+    (void)t;
+    info->estimatedCost = info->estimatedRows = FRESH_MAX;
+    return SQLITE_OK;
+}
+
+static int fresh_open(sqlite3_vtab *t, sqlite3_vtab_cursor **out)
+{
+    (void)t;
+    fresh_cursor *cur = sqlite3_malloc(sizeof(*cur));
+    if (!cur) return SQLITE_NOMEM;
+    memset(cur, 0, sizeof(*cur));
+    *out = &cur->base;
+    return SQLITE_OK;
+}
+
+static int fresh_close(sqlite3_vtab_cursor *cur)
+{
+    sqlite3_free(cur);
+    return SQLITE_OK;
+}
+
+static int fresh_filter(sqlite3_vtab_cursor *cur, int num, const char *str, int argc, sqlite3_value **argv)
+{
+    (void)num; (void)str; (void)argc; (void)argv;
+    ((fresh_cursor *)cur)->i = 0;
+    return SQLITE_OK;
+}
+
+static int fresh_next(sqlite3_vtab_cursor *cur)
+{
+    ((fresh_cursor *)cur)->i++;
+    return SQLITE_OK;
+}
+
+static int fresh_eof(sqlite3_vtab_cursor *cur)
+{
+    return ((fresh_cursor *)cur)->i >= ((fresh_table *)cur->pVtab)->c->n_fresh;
+}
+
+static int fresh_rowid(sqlite3_vtab_cursor *cur, sqlite3_int64 *id)
+{
+    *id = (sqlite3_int64)((fresh_cursor *)cur)->i;
+    return SQLITE_OK;
+}
+
+static int fresh_column(sqlite3_vtab_cursor *cur, sqlite3_context *ctx, int col)
+{
+    const fresh_file *f = &((fresh_table *)cur->pVtab)->c->fresh[((fresh_cursor *)cur)->i];
+    int64_t v = 0;
+    switch (col) {
+    case FC_REL: sqlite3_result_text(ctx, f->rel, -1, SQLITE_STATIC); return SQLITE_OK;
+    case FC_NAME: sqlite3_result_text(ctx, bd_rel_basename(f->rel), -1, SQLITE_STATIC); return SQLITE_OK;
+    case FC_KEY: if (f->key) sqlite3_result_text(ctx, f->key, -1, SQLITE_STATIC); return SQLITE_OK;
+    case FC_HASH: sqlite3_result_text(ctx, f->hash, -1, SQLITE_STATIC); return SQLITE_OK;
+    /* NULL where there is none: */
+    case FC_KIND: if (f->kind) sqlite3_result_int64(ctx, f->kind); return SQLITE_OK;
+    case FC_PARENT: if (f->parent) sqlite3_result_int64(ctx, f->parent); return SQLITE_OK;
+    case FC_CTIME: if (f->had_ctime) sqlite3_result_int64(ctx, f->ctime_ns); return SQLITE_OK;
+    case FC_DATA_SIZE: if (f->efs || f->data >= 0) sqlite3_result_int64(ctx, f->data_size); return SQLITE_OK;
+    case FC_DATA: if (f->data >= 0) sqlite3_result_int64(ctx, f->data); return SQLITE_OK;
+    case FC_ID: v = f->id; break;
+    case FC_VERSION: v = f->version_id; break;
+    case FC_SIZE: v = f->size; break;
+    case FC_MTIME: v = f->mtime_ns; break;
+    case FC_BTIME: v = f->btime_ns; break;
+    case FC_ATTRS: v = f->attrs; break;
+    case FC_EFS: v = f->efs; break;
+    }
+    sqlite3_result_int64(ctx, v);
+    return SQLITE_OK;
+}
+
+/* No xCreate: a table that is there without being made, and that nothing is written to. */
+static const sqlite3_module FRESH = {
+    .xConnect = fresh_connect, .xBestIndex = fresh_best_index, .xDisconnect = fresh_disconnect, .xOpen = fresh_open,
+    .xClose = fresh_close, .xFilter = fresh_filter, .xNext = fresh_next, .xEof = fresh_eof, .xColumn = fresh_column,
+    .xRowid = fresh_rowid,
+};
+
+static const char SQL_FRESH_NODES[] =
+    "INSERT INTO nodes(id, source_id, parent_id, rel_path, name, is_dir, size, mtime_ns, current_version_id, last_seen_ms, rel_fold,"
+    " btime_ns, attrs, ctime_ns, efs, data_size, data_bytes, kind)"
+    " SELECT id, ?1, parent, rel, name, 0, size, mtime, version_id, ?2, key, btime, attrs, ctime, efs, data_size, data, kind FROM bd_fresh";
+static const char SQL_FRESH_VERSIONS[] =
+    "INSERT INTO versions(id, node_id, version_no, hash, size, mtime_ns, first_seen_ms, current_seq)"
+    " SELECT version_id, id, 1, hash, size, mtime, ?2, 1 FROM bd_fresh";
+/* Perhaps a file moved here: matched after the scan. */
+static const char SQL_FRESH_NEW[] = "INSERT OR IGNORE INTO temp.scan_new(node_id) SELECT id FROM bd_fresh";
+
+static void fresh_drop(scan_ctx *c)
+{
+    for (size_t i = 0; i < c->n_fresh; i++) {
+        free(c->fresh[i].rel);
+        free(c->fresh[i].key);
+    }
+    c->n_fresh = 0;
+}
+
+/* Write the files gathered. 0, or -1 (db_error set). */
+static int fresh_flush(scan_ctx *c)
+{
+    if (!c->n_fresh) return 0;
+    sqlite3 *db = c->cat->db;
+    int64_t node = 0, version = 0;
+    sqlite3_stmt *q;
+    int ok = !c->db_error && sqlite3_prepare_v2(db, "SELECT COALESCE((SELECT MAX(id) FROM nodes),0), COALESCE((SELECT MAX(id) FROM versions),0)",
+                                                -1, &q, NULL) == SQLITE_OK;
+    if (ok) {
+        ok = sqlite3_step(q) == SQLITE_ROW;
+        node = sqlite3_column_int64(q, 0);
+        version = sqlite3_column_int64(q, 1);
+        sqlite3_finalize(q);
+    }
+    for (size_t i = 0; ok && i < c->n_fresh; i++) {
+        fresh_file *f = &c->fresh[i];
+        f->id = ++node;
+        f->version_id = ++version;
+        f->kind = bd_kind_fresh(c->cat, c->source_id, f->size);
+        ok = f->kind >= 0;
+    }
+    sqlite3_stmt *const all[] = {c->fresh_nodes, c->fresh_versions, c->fresh_new};
+    for (size_t i = 0; ok && i < sizeof(all) / sizeof(all[0]); i++) {
+        sqlite3_reset(all[i]);
+        if (i == 0) sqlite3_bind_int64(all[i], 1, c->source_id);
+        if (i < 2) sqlite3_bind_int64(all[i], 2, c->scan_ms);
+        ok = sqlite3_step(all[i]) == SQLITE_DONE;
+        if (sqlite3_reset(all[i]) != SQLITE_OK) ok = 0;
+    }
+    fresh_drop(c);
+    if (ok) return 0;
+    c->db_error = 1;
+    return -1;
+}
+
+/* j, a file new to the catalog, was read. 0, or -1 (db_error set). */
+static int fresh_add(scan_ctx *c, hash_job *j)
+{
+    if (!c->fresh && !(c->fresh = malloc(FRESH_MAX * sizeof(*c->fresh)))) { c->db_error = 1; return -1; }
+    fresh_file *f = &c->fresh[c->n_fresh++];
+    memset(f, 0, sizeof(*f));
+    f->rel = j->rel;
+    f->key = j->key;
+    j->rel = j->key = NULL;
+    f->parent = j->parent;
+    f->size = j->hashed;
+    f->mtime_ns = j->mtime_ns;
+    f->btime_ns = j->btime_ns;
+    f->attrs = j->attrs;
+    f->efs = j->efs;
+    f->data = j->data;
+    f->data_size = j->size;
+    memcpy(f->hash, j->hash, sizeof(f->hash));
+    /* Its change time is kept, so it is not read again until that moves; or
+     * that it is to be read again. */
+    f->had_ctime = j->ctime_ns || racy_after_read(j);
+    f->ctime_ns = j->ctime_ns ? j->ctime_ns : CTIME_RACY;
+    c->stats->files_new++;
+    return c->n_fresh == FRESH_MAX ? fresh_flush(c) : 0;
+}
+
+/* The row of a file or folder new to the catalog, with nothing read of it.
+ * Its ID, or 0 (db_error set). */
+static int64_t insert_new(scan_ctx *c, const char *rel, const char *key, int64_t parent, int is_dir, int64_t btime_ns, int64_t attrs)
+{
+    if (c->db_error) return 0;
+    sqlite3_reset(c->insert_node);
+    sqlite3_bind_int64(c->insert_node, 1, c->source_id);
+    bind_parent(c->insert_node, 2, parent);
+    sqlite3_bind_text(c->insert_node, 3, rel, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(c->insert_node, 4, bd_rel_basename(rel), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int(c->insert_node, 5, is_dir);
+    sqlite3_bind_int64(c->insert_node, 6, c->scan_ms);
+    if (key) sqlite3_bind_text(c->insert_node, 7, key, -1, SQLITE_TRANSIENT);
+    else sqlite3_bind_null(c->insert_node, 7);
+    sqlite3_bind_int64(c->insert_node, 8, btime_ns);
+    sqlite3_bind_int64(c->insert_node, 9, attrs);
+    if (sqlite3_step(c->insert_node) != SQLITE_DONE) { c->db_error = 1; return 0; }
+    int64_t id = sqlite3_last_insert_rowid(c->cat->db);
+    if (is_dir) return id;
+    /* Perhaps a file moved here: matched after the scan. */
+    sqlite3_reset(c->note_new);
+    sqlite3_bind_int64(c->note_new, 1, id);
+    sqlite3_step(c->note_new);
+    return id;
+}
+
+static void job_free(hash_job *j)
+{
+    if (j->path != j->full) free(j->path);
+    free(j->full);
+    free(j->rel);
+    free(j->key);
+    j->path = j->full = j->rel = j->key = NULL;
+}
+
+/* Record one hashed file. Frees the job's strings. */
 static void apply_hash(scan_ctx *c, hash_job *j)
 {
     if (c->db_error) goto done;
+    if (!j->node_id && j->rc != 0) {
+        const traits_row none = {0, 0, 0, -1};
+        if (!(j->node_id = insert_new(c, j->rel, j->key, j->parent, 0, j->btime_ns, j->attrs)) ||
+            note_traits(c, j->node_id, j->size, &none, j->data, j->efs) != 0)
+            goto done;
+    }
     if (j->rc == -4) { /* the scan is being stopped */
         c->cancelled = 1;
         unread_mark(c, j, BD_UNREAD_NOT_YET);
+        goto done;
+    }
+    if (!j->node_id) {
+        c->stats->bytes_hashed += j->hashed;
+        fresh_add(c, j);
         goto done;
     }
     if (j->rc != 0) unread_mark(c, j, j->in_use ? BD_UNREAD_IN_USE : BD_UNREAD_FAILED);
@@ -2267,10 +2570,64 @@ static void apply_hash(scan_ctx *c, hash_job *j)
     else if (j->is_new || j->was_deleted) c->stats->files_new++;
     else if (version_id != j->old_version) c->stats->files_changed++;
 done:
-    if (j->path != j->full) free(j->path);
-    free(j->full);
-    free(j->rel);
-    j->path = j->full = j->rel = NULL;
+    job_free(j);
+}
+
+/* A small file whole, at buf (HASH_SMALL and one byte more). Its size, -1
+ * when it cannot be opened or read, -2 when it is bigger than that. */
+static int64_t read_whole(const char *path, unsigned char *buf)
+{
+    FILE *f = bd_fopen(path, "rb");
+    if (!f) return -1;
+    setvbuf(f, NULL, _IONBF, 0);
+    size_t n = fread(buf, 1, HASH_SMALL + 1, f);
+    int bad = ferror(f);
+    fclose(f);
+    return bad ? -1 : n > HASH_SMALL ? -2 : (int64_t)n;
+}
+
+/* Several jobs, one after the other in the ring from first; buf: HASH_BUF
+ * and one byte more, or NULL. */
+static void read_jobs(hash_pool *p, int64_t first, int n, unsigned char *buf)
+{
+    const void *data[HASH_TAKE];
+    size_t len[HASH_TAKE];
+    hash_job *of[HASH_TAKE];
+    int k = 0;
+    size_t used = 0;
+    int64_t ticked = 0;
+    for (int i = 0; i < n; i++) {
+        hash_job *j = &p->slot[(first + i) % HASH_SLOTS];
+        if (!buf || n == 1 || j->size > HASH_SMALL || used + HASH_SMALL > HASH_BUF || bd_cancel_pending()) {
+            read_job(j);
+            continue;
+        }
+        j->read_ms = bd_now_ms();
+        int64_t got = read_whole(j->path, buf + used);
+        if (got < 0) { /* what is wrong with it is told as of any other */
+            read_job(j);
+            continue;
+        }
+        j->rc = 0;
+        j->hashed = got;
+        data[k] = buf + used;
+        len[k] = (size_t)got;
+        of[k++] = j;
+        used += (size_t)got;
+        ticked += got;
+    }
+    uint8_t hash[HASH_TAKE][BLAKE3_OUT_LEN];
+    if (k) bd_hashfast_many(data, len, (size_t)k, hash);
+    for (int i = 0; i < k; i++) {
+        static const char hex[] = "0123456789abcdef";
+        for (int b = 0; b < BLAKE3_OUT_LEN; b++) {
+            of[i]->hash[b * 2] = hex[hash[i][b] >> 4];
+            of[i]->hash[b * 2 + 1] = hex[hash[i][b] & 15];
+        }
+        of[i]->hash[BD_HASH_HEX_LEN] = '\0';
+        of[i]->changing = of[i]->bitrot && strcmp(of[i]->hash, of[i]->expect) != 0 && still_changing(of[i]);
+    }
+    if (ticked) bd_io_tick(ticked);
 }
 
 static void pool_tick(void *ctx, int64_t bytes)
@@ -2278,29 +2635,39 @@ static void pool_tick(void *ctx, int64_t bytes)
     hash_pool *p = ctx;
     bd_mutex_lock(p->m);
     p->ticked += bytes;
-    bd_cond_signal(p->done);
+    if (p->waiting) bd_cond_signal(p->done);
     bd_mutex_unlock(p->m);
 }
 
 static void pool_worker(void *arg)
 {
     hash_pool *p = arg;
+    unsigned char *buf = malloc(HASH_BUF + 1);
     if (p->low) bd_thread_low_priority();
     bd_io_redirect(pool_tick, p);
     bd_mutex_lock(p->m);
     for (;;) {
-        while (p->claimed == p->submitted && !p->stop) bd_cond_wait(p->work, p->m);
+        while (p->claimed == p->submitted && !p->stop) {
+            bd_flag_set(&p->idle, p->idle + 1);
+            bd_cond_wait(p->work, p->m);
+            bd_flag_set(&p->idle, p->idle - 1);
+        }
         if (p->claimed == p->submitted) break;
-        hash_job *j = &p->slot[p->claimed % HASH_SLOTS];
-        p->claimed++;
+        /* A big one alone; of small ones a fair share of those waiting. */
+        int64_t first = p->claimed, fair = (p->submitted - first + p->started - 1) / p->started;
+        int n = 1, most = fair < HASH_TAKE ? (int)fair : HASH_TAKE;
+        if (p->slot[first % HASH_SLOTS].size <= HASH_SMALL)
+            while (n < most && p->slot[(first + n) % HASH_SLOTS].size <= HASH_SMALL) n++;
+        p->claimed += n;
         bd_mutex_unlock(p->m);
-        read_job(j);
+        read_jobs(p, first, n, buf);
         bd_mutex_lock(p->m);
-        j->done = 1;
-        bd_cond_signal(p->done);
+        for (int i = 0; i < n; i++) p->slot[(first + i) % HASH_SLOTS].done = 1;
+        if (p->waiting) bd_cond_signal(p->done);
     }
     bd_mutex_unlock(p->m);
     bd_io_redirect(NULL, NULL);
+    free(buf);
 }
 
 static void pool_stop(hash_pool *p)
@@ -2310,7 +2677,7 @@ static void pool_stop(hash_pool *p)
     p->stop = 1;
     bd_cond_broadcast(p->work);
     bd_mutex_unlock(p->m);
-    for (int i = 0; i < p->workers; i++) bd_thread_join(p->threads[i]);
+    for (int i = 0; i < p->started; i++) bd_thread_join(p->threads[i]);
     bd_cond_free(p->work);
     bd_cond_free(p->done);
     bd_mutex_free(p->m);
@@ -2322,19 +2689,31 @@ static int pool_start(hash_pool *p)
     p->m = bd_mutex_new();
     p->work = bd_cond_new();
     p->done = bd_cond_new();
-    int n = 0;
-    if (p->m && p->work && p->done)
-        while (n < p->workers && (p->threads[n] = bd_thread_start(pool_worker, p)) != NULL) n++;
-    if (n == 0) {
+    if (p->m && p->work && p->done) {
+        bd_mutex_lock(p->m);
+        while (p->started < p->workers && (p->threads[p->started] = bd_thread_start(pool_worker, p)) != NULL) p->started++;
+        bd_mutex_unlock(p->m);
+    }
+    if (p->started == 0) {
         bd_cond_free(p->work);
         bd_cond_free(p->done);
         bd_mutex_free(p->m);
         p->workers = 0; /* hash on the scanning thread from now on */
         return -1;
     }
-    p->workers = n;
-    p->started = 1;
     return 0;
+}
+
+/* What was put in is handed to the workers. */
+static void pool_hand_over(hash_pool *p)
+{
+    if (!p || p->filled == p->submitted) return;
+    bd_mutex_lock(p->m);
+    int64_t n = p->filled - p->submitted;
+    p->submitted = p->filled;
+    if (n > 1) bd_cond_broadcast(p->work);
+    else bd_cond_signal(p->work);
+    bd_mutex_unlock(p->m);
 }
 
 /* Record finished results in order, waiting until `until` have been taken
@@ -2344,6 +2723,7 @@ static void pool_collect(scan_ctx *c, int64_t until, int apply)
 {
     hash_pool *p = c->pool;
     if (!p || !p->started) return;
+    if (until > p->submitted) pool_hand_over(p);
     bd_mutex_lock(p->m);
     for (;;) {
         int64_t ticked = p->ticked;
@@ -2353,22 +2733,27 @@ static void pool_collect(scan_ctx *c, int64_t until, int apply)
             bd_io_tick(ticked);
             bd_mutex_lock(p->m);
         }
-        if (p->applied == p->submitted) break;
-        hash_job *j = &p->slot[p->applied % HASH_SLOTS];
-        if (!j->done) {
-            if (p->applied >= until) break;
+        int64_t ready = p->applied;
+        while (ready < p->submitted && p->slot[ready % HASH_SLOTS].done) ready++;
+        if (ready == p->applied) {
+            if (p->applied >= until || p->applied == p->submitted) break;
+            /* Files nobody reads yet, and a disk that has time for more. */
+            if (p->claimed < p->submitted && p->started < p->most &&
+                (p->threads[p->started] = bd_thread_start(pool_worker, p)) != NULL)
+                p->started++;
+            p->waiting = 1;
             bd_cond_wait(p->done, p->m);
+            p->waiting = 0;
             continue;
         }
         bd_mutex_unlock(p->m);
-        if (apply) apply_hash(c, j);
-        else {
-            if (j->path != j->full) free(j->path);
-            free(j->full);
-            free(j->rel);
+        for (int64_t i = p->applied; i < ready; i++) {
+            hash_job *j = &p->slot[i % HASH_SLOTS];
+            if (apply) apply_hash(c, j);
+            else job_free(j);
         }
         bd_mutex_lock(p->m);
-        p->applied++;
+        p->applied = ready;
     }
     bd_mutex_unlock(p->m);
 }
@@ -2379,15 +2764,17 @@ static int pool_submit(scan_ctx *c, const hash_job *in)
     hash_pool *p = c->pool;
     if (!p || p->workers <= 0) return -1;
     if (!p->started && pool_start(p) != 0) return -1;
-    if (p->submitted - p->applied == HASH_SLOTS) pool_collect(c, p->applied + 1, 1);
-    bd_mutex_lock(p->m);
-    hash_job *j = &p->slot[p->submitted % HASH_SLOTS];
+    /* Full: room for several at once. */
+    if (p->filled - p->applied == HASH_SLOTS) pool_collect(c, p->applied + HASH_SLOTS / 4, 1);
+    hash_job *j = &p->slot[p->filled % HASH_SLOTS];
     *j = *in;
     j->done = 0;
-    p->submitted++;
-    bd_cond_signal(p->work);
-    bd_mutex_unlock(p->m);
-    pool_collect(c, 0, 1);
+    p->filled++;
+    int64_t n = p->filled - p->submitted;
+    if (n >= HASH_HAND || in->size > HASH_SMALL || (n >= HASH_HAND_MIN && bd_flag_get(&p->idle))) {
+        pool_hand_over(p);
+        pool_collect(c, 0, 1);
+    }
     return 0;
 }
 
@@ -2792,7 +3179,7 @@ char *bd_path_link_target(const char *path)
     return bd_link_target(path, NULL);
 }
 
-static int seen_written(bd_catalog *cat, int64_t scan_ms);
+static int seen_written(scan_ctx *c);
 static int drop_online(scan_ctx *c, int walked);
 
 /* What a root's scan read so far may be kept (stopped, or saved part way)
@@ -2804,19 +3191,14 @@ static int partial_keepable(scan_ctx *c)
     int64_t known_seen = c->stats->files_seen - c->seen_before - c->inserted_files;
     sqlite3_stmt *lq;
     int64_t last_ms = 0, had_files = 0;
-    if (sqlite3_prepare_v2(c->cat->db, "SELECT COALESCE(last_scan_ms,0), EXISTS(SELECT 1 FROM nodes n WHERE n.source_id=?1"
-                                       " AND n.is_dir=0 AND n.last_seen_ms<?2 AND NOT EXISTS(SELECT 1 FROM temp.scan_seen s"
-                                       " WHERE s.node_id=n.id)) FROM sources WHERE id=?1",
-                           -1, &lq, NULL) == SQLITE_OK) {
+    if (known_seen > 0) return 1;
+    if (sqlite3_prepare_v2(c->cat->db, "SELECT COALESCE(last_scan_ms,0) FROM sources WHERE id=?1", -1, &lq, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(lq, 1, c->source_id);
-        sqlite3_bind_int64(lq, 2, c->scan_ms);
-        if (sqlite3_step(lq) == SQLITE_ROW) {
-            last_ms = sqlite3_column_int64(lq, 0);
-            had_files = sqlite3_column_int64(lq, 1);
-        }
+        if (sqlite3_step(lq) == SQLITE_ROW) last_ms = sqlite3_column_int64(lq, 0);
         sqlite3_finalize(lq);
     }
-    return !(last_ms > 0 && had_files && known_seen <= 0);
+    for (size_t i = 0; i < c->known.n && !had_files; i++) had_files = !(c->known.v[i].flags & (BD_KNOWN_DIR | BD_KNOWN_SEEN));
+    return !(last_ms > 0 && had_files);
 }
 
 /* Every few minutes a long scan keeps what it read so far and saves the
@@ -2827,11 +3209,12 @@ static void scan_checkpoint(scan_ctx *c)
 {
     c->last_save_ms = bd_now_ms();
     /* The files with the workers are recorded first. */
-    pool_collect(c, c->pool->submitted, 1);
+    pool_collect(c, c->pool->filled, 1);
+    fresh_flush(c);
     if (c->db_error || c->cancelled || !partial_keepable(c)) return;
-    sqlite3_stmt *open[] = {c->find_node, c->find_parent, c->find_case, c->find_version, c->next_version_no, c->find_online};
+    sqlite3_stmt *open[] = {c->find_node, c->find_parent, c->find_case, c->find_version, c->next_version_no};
     for (size_t i = 0; i < sizeof(open) / sizeof(open[0]); i++) sqlite3_reset(open[i]);
-    if (seen_written(c->cat, c->scan_ms) != 0 || drop_online(c, 1) != 0 || bd_setting_set(c->cat, c->stop_key, "1") != 0 ||
+    if (seen_written(c) != 0 || drop_online(c, 1) != 0 || bd_setting_set(c->cat, c->stop_key, "1") != 0 ||
         bd_exec(c->cat, "COMMIT") != 0) {
         c->db_error = 1;
         return;
@@ -3155,10 +3538,20 @@ static void note_kind_changed(scan_ctx *c, const char *rel);
 
 /* Something new is at rel, a folder (is_dir) or a file. A file and a folder
  * of one name have a row each, so that neither takes the other's history:
- * the other one, in the database until now, is gone from the disk, and the
- * end of the scan marks it deleted, with what was in it. It was not lost
- * from its root (U03): kind_paths. key: rel as bd_path_key gives it, or
- * NULL. */
+ * the other one (node_id, at its path other), in the database until now, is
+ * gone from the disk, and the end of the scan marks it deleted, with what
+ * was in it. It was not lost from its root (U03): kind_paths. */
+static void kind_changed(scan_ctx *c, int64_t node_id, const char *other, int is_dir)
+{
+    note_kind_changed(c, other);
+    if (!is_dir) return;
+    /* Said at the end, when the file is not found moved. */
+    sqlite3_reset(c->note_kind);
+    sqlite3_bind_int64(c->note_kind, 1, node_id);
+    sqlite3_step(c->note_kind);
+}
+
+/* The same, asking the catalog. key: rel as bd_path_key gives it, or NULL. */
 static void note_other_kind(scan_ctx *c, const char *rel, const char *key, int is_dir)
 {
     sqlite3_stmt *q = key ? c->other_kind_fold : c->other_kind;
@@ -3166,22 +3559,158 @@ static void note_other_kind(scan_ctx *c, const char *rel, const char *key, int i
     sqlite3_bind_int64(q, 1, c->source_id);
     sqlite3_bind_text(q, 2, key ? key : rel, -1, SQLITE_TRANSIENT);
     sqlite3_bind_int(q, 3, is_dir ? 0 : 1);
-    if (sqlite3_step(q) == SQLITE_ROW) {
-        note_kind_changed(c, (const char *)sqlite3_column_text(q, 1));
-        if (is_dir) { /* said at the end, when the file is not found moved */
-            sqlite3_reset(c->note_kind);
-            sqlite3_bind_int64(c->note_kind, 1, sqlite3_column_int64(q, 0));
-            sqlite3_step(c->note_kind);
-        }
-    }
+    if (sqlite3_step(q) == SQLITE_ROW)
+        kind_changed(c, sqlite3_column_int64(q, 0), (const char *)sqlite3_column_text(q, 1), is_dir);
     sqlite3_reset(q);
 }
 
-static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
+/* The folder rel has the row node_id from now on. 0, or -1 (db_error set). */
+static int folder_has(scan_ctx *c, const char *rel, int64_t node_id)
 {
-    scan_ctx *c = ctx;
+    forget_parent(c);
+    if (c->only_some || bd_known_put_folder(&c->known, rel, strlen(rel), node_id) == 0) return 0;
+    c->db_error = 1;
+    return -1;
+}
+
+/* The checksum of a version: 1, or 0 when there is none. */
+static int hash_on_record(scan_ctx *c, int64_t version_id, char out[BD_HASH_HEX_LEN + 1])
+{
+    sqlite3_reset(c->find_hash);
+    sqlite3_bind_int64(c->find_hash, 1, version_id);
+    const char *h = sqlite3_step(c->find_hash) == SQLITE_ROW ? (const char *)sqlite3_column_text(c->find_hash, 0) : NULL;
+    if (h) snprintf(out, BD_HASH_HEX_LEN + 1, "%s", h);
+    sqlite3_reset(c->find_hash);
+    return h != NULL;
+}
+
+static void scan_error(void *ctx, const char *path, const char *message);
+
+/* What the catalog has of what is at a path now. */
+typedef struct {
+    int64_t node_id; /* 0: nothing */
+    int64_t parent, version_id, size, mtime_ns, btime_ns, ctime_ns, attrs;
+    uint32_t flags;      /* BD_KNOWN_* */
+    bd_known_item *item; /* NULL with only_some */
+} had_row;
+
+static void had_of(had_row *h, bd_known_item *k)
+{
+    h->node_id = k->id;
+    h->parent = k->parent_id;
+    h->version_id = k->version_id;
+    h->size = k->size;
+    h->mtime_ns = k->mtime_ns;
+    h->btime_ns = k->btime_ns;
+    h->ctime_ns = k->ctime_ns;
+    h->attrs = k->attrs;
+    h->flags = k->flags;
+    h->item = k;
+}
+
+/* The same from a row asked for: SQL_HAD's columns. */
+#define SQL_HAD "SELECT id, parent_id, current_version_id, size, mtime_ns, btime_ns, ctime_ns, attrs, deleted, left_out, deleted_ack," \
+                " unread, cloud, efs<>0 OR data_bytes IS NOT NULL, rel_path FROM nodes"
+static void had_read(had_row *h, sqlite3_stmt *q, int is_dir)
+{
+    memset(h, 0, sizeof(*h));
+    h->node_id = sqlite3_column_int64(q, 0);
+    h->parent = sqlite3_column_int64(q, 1);
+    h->version_id = sqlite3_column_int64(q, 2);
+    h->size = sqlite3_column_int64(q, 3);
+    h->mtime_ns = sqlite3_column_int64(q, 4);
+    h->btime_ns = sqlite3_column_int64(q, 5);
+    h->ctime_ns = sqlite3_column_int64(q, 6);
+    h->attrs = sqlite3_column_int64(q, 7);
+    int cloud = sqlite3_column_int(q, 12);
+    h->flags = (is_dir ? BD_KNOWN_DIR : 0) | (sqlite3_column_int(q, 8) ? BD_KNOWN_DELETED : 0) |
+               (sqlite3_column_int(q, 9) ? BD_KNOWN_LEFT_OUT : 0) | (sqlite3_column_int(q, 10) ? BD_KNOWN_ACK : 0) |
+               (sqlite3_column_int(q, 11) ? BD_KNOWN_UNREAD : 0) | (cloud == 1 ? BD_KNOWN_CLOUD : cloud ? BD_KNOWN_CLOUD_CHANGED : 0) |
+               (sqlite3_column_type(q, 6) != SQLITE_NULL ? BD_KNOWN_CTIME : 0) | (sqlite3_column_int(q, 13) ? BD_KNOWN_TRAITS : 0);
+}
+
+/* The same name in other letter case, in the catalog and not found yet in
+ * this scan: 1, with had what it was. key: rel as bd_path_key gives it. */
+static int find_in_other_case(scan_ctx *c, const char *key, int is_dir, had_row *had)
+{
+    sqlite3_stmt *q = c->find_case;
+    int found = 0;
+    sqlite3_reset(q);
+    sqlite3_bind_int64(q, 1, c->source_id);
+    sqlite3_bind_text(q, 2, key, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int64(q, 3, c->scan_ms);
+    sqlite3_bind_int(q, 4, is_dir);
+    while (!found && sqlite3_step(q) == SQLITE_ROW) {
+        had_read(had, q, is_dir);
+        int seen = 0;
+        if (c->only_some) {
+            for (size_t i = 0; i < c->n_seen && !seen; i++) seen = c->seen[i] == had->node_id;
+        } else {
+            had->item = bd_known_find(&c->known, (const char *)sqlite3_column_text(q, 14), is_dir);
+            seen = had->item && (had->item->flags & BD_KNOWN_SEEN);
+        }
+        found = !seen;
+    }
+    sqlite3_reset(q);
+    if (!found) memset(had, 0, sizeof(*had));
+    return found;
+}
+
+/* Found where it was and as it was: nothing in its row changes. A scan that
+ * finds nothing changed writes next to nothing; what it saw is kept aside,
+ * for the files no longer there. 0, or -1 (db_error set). */
+static int note_as_it_was(scan_ctx *c, const had_row *had)
+{
+    if (had->item) {
+        had->item->flags |= BD_KNOWN_SEEN;
+        return 0;
+    }
+    if (c->n_seen == c->cap_seen) {
+        size_t cap = c->cap_seen ? c->cap_seen * 2 : 32;
+        int64_t *more = realloc(c->seen, cap * sizeof(*more));
+        if (!more) { c->db_error = 1; return -1; }
+        c->seen = more;
+        c->cap_seen = cap;
+    }
+    c->seen[c->n_seen++] = had->node_id;
+    return 0;
+}
+
+/* A cloud file that is not on this PC would be downloaded by reading it. It
+ * is left alone: the catalog keeps what it knew, and nothing is marked
+ * deleted. */
+static int scan_online(scan_ctx *c, const char *rel, int64_t node_id, const had_row *had, int changed)
+{
+    if (!c->stats->files_online_only++)
+        bd_logf(c->log, c->log_ctx, "files that are online-only (in the cloud, not on this PC) are skipped, not downloaded");
+    /* Known, but not as the catalog has it: edited on another device. */
+    if (changed) {
+        c->stats->files_cloud_changed++;
+        bd_logf(c->log, c->log_ctx, "online-only, changed in the cloud and not backed up: %s", rel);
+    } else {
+        bd_logf(c->log, c->log_ctx, "online-only, skipped: %s", rel);
+    }
+    /* Written only when it differs from what the last scan noted: the
+     * marks of the files not found online-only again go at the end. */
+    if (!(had->flags & (changed ? BD_KNOWN_CLOUD_CHANGED : BD_KNOWN_CLOUD))) {
+        sqlite3_reset(c->note_online);
+        sqlite3_bind_int64(c->note_online, 1, node_id);
+        sqlite3_bind_int(c->note_online, 2, 1 + changed);
+        sqlite3_step(c->note_online);
+    }
+    if ((had->flags & BD_KNOWN_UNREAD) && unread_clear(c, node_id) != 0) return 1; /* the cloud's own mark says it */
+    if (had->item) had->item->flags |= BD_KNOWN_ONLINE;
+    return 0;
+}
+
+/* One file or folder. had: what the catalog has at rel, itself. parent: the
+ * node of the folder it is in (0: the root, or none). other: the catalog has
+ * a file there where this is a folder, or the other way round, not deleted:
+ * its node; 0 none; -1 not known, to be asked for. */
+static int scan_item(scan_ctx *c, const char *rel, const char *skey, const bd_stat_t *st, had_row *had, int64_t parent, int64_t other)
+{
     if (bd_cancelled(c->cat)) { c->cancelled = 1; return 1; }
-    if (c->save_every < 0 || bd_now_ms() - c->last_save_ms >= c->save_every) {
+    if (c->save_every < 0 || (!(c->until_look++ & 31) && bd_now_ms() - c->last_save_ms >= c->save_every)) {
         scan_checkpoint(c);
         if (c->db_error) return 1;
     }
@@ -3192,11 +3721,7 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
     }
     if (!st->is_dir && !st->is_file) return 0;
     /* Parent folders on the skip lists were never entered. */
-    char *fold = NULL;
-    const char *skey = c->skip->n || c->own_skip->n ? skip_key(rel, &fold) : rel;
-    int skipped = skip_one_key(c->skip, skey, st->is_dir) || skip_one_key(c->own_skip, skey, st->is_dir);
-    free(fold);
-    if (skipped) {
+    if (skip_one_key(c->skip, skey, st->is_dir) || skip_one_key(c->own_skip, skey, st->is_dir)) {
         c->stats->skipped++;
         keep_left_out(c, rel, st);
         return st->is_dir ? BD_WALK_SKIP : 0;
@@ -3205,107 +3730,50 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
     if (st->is_file && is_own_file(c, rel)) return 0;
     if (st->is_file && is_sheet_leftover(c, rel)) return 0;
 
-    sqlite3_reset(c->find_node);
-    sqlite3_bind_int64(c->find_node, 1, c->source_id);
-    sqlite3_bind_text(c->find_node, 2, rel, -1, SQLITE_TRANSIENT);
-    sqlite3_bind_int(c->find_node, 3, st->is_dir ? 1 : 0);
-    int64_t node_id = 0, old_size = -1, old_mtime = -1, old_version = 0, old_ctime = 0;
-    int was_deleted = 0, had_ctime = 0;
-    char old_hash[BD_HASH_HEX_LEN + 1] = "";
-    traits_row traits = {0, 0, 0, -1};
     /* Found where it was and as it was: nothing in its row changes. */
-    int as_it_was = 0;
-    int64_t parent = -1;
-    if (sqlite3_step(c->find_node) == SQLITE_ROW) {
-        read_traits(c->find_node, 7, &traits);
-        parent = lookup_parent(c, rel);
-        int64_t old_parent = sqlite3_column_type(c->find_node, 11) == SQLITE_NULL ? 0 : sqlite3_column_int64(c->find_node, 11);
-        int64_t old_btime = sqlite3_column_int64(c->find_node, 13);
-        as_it_was = old_parent == parent && !sqlite3_column_int(c->find_node, 4) && !sqlite3_column_int(c->find_node, 12) &&
-                    (!st->btime_ns || st->btime_ns == old_btime) && sqlite3_column_int64(c->find_node, 14) == st->attrs;
-        node_id = sqlite3_column_int64(c->find_node, 0);
-        old_size = sqlite3_column_int64(c->find_node, 1);
-        old_mtime = sqlite3_column_int64(c->find_node, 2);
-        old_version = sqlite3_column_int64(c->find_node, 3);
-        was_deleted = sqlite3_column_int(c->find_node, 4);
-        const char *h = (const char *)sqlite3_column_text(c->find_node, 5);
-        if (h) snprintf(old_hash, sizeof(old_hash), "%s", h);
-        had_ctime = sqlite3_column_type(c->find_node, 6) != SQLITE_NULL;
-        old_ctime = sqlite3_column_int64(c->find_node, 6);
-    }
+    int as_it_was = had->node_id && had->parent == parent && !(had->flags & (BD_KNOWN_DELETED | BD_KNOWN_ACK)) &&
+                    (!st->btime_ns || st->btime_ns == had->btime_ns) && had->attrs == st->attrs;
     /* Where names ignore case (Windows), Photo.JPG that is now photo.jpg
-     * was renamed: keep its node, versions and copies under the new name. */
-    char *key = node_id ? NULL : bd_path_key(rel);
-    if (key) {
-        sqlite3_reset(c->find_case);
-        sqlite3_bind_int64(c->find_case, 1, c->source_id);
-        sqlite3_bind_text(c->find_case, 2, key, -1, SQLITE_TRANSIENT);
-        sqlite3_bind_int64(c->find_case, 3, c->scan_ms);
-        sqlite3_bind_int(c->find_case, 4, st->is_dir ? 1 : 0);
-        if (sqlite3_step(c->find_case) == SQLITE_ROW) {
-            read_traits(c->find_case, 7, &traits);
-            node_id = sqlite3_column_int64(c->find_case, 0);
-            old_size = sqlite3_column_int64(c->find_case, 1);
-            old_mtime = sqlite3_column_int64(c->find_case, 2);
-            old_version = sqlite3_column_int64(c->find_case, 3);
-            was_deleted = sqlite3_column_int(c->find_case, 4);
-            const char *h = (const char *)sqlite3_column_text(c->find_case, 5);
-            if (h) snprintf(old_hash, sizeof(old_hash), "%s", h);
-            had_ctime = sqlite3_column_type(c->find_case, 6) != SQLITE_NULL;
-            old_ctime = sqlite3_column_int64(c->find_case, 6);
-            sqlite3_reset(c->find_case);
-            sqlite3_reset(c->rename_node);
-            sqlite3_bind_text(c->rename_node, 1, rel, -1, SQLITE_TRANSIENT);
-            sqlite3_bind_text(c->rename_node, 2, bd_rel_basename(rel), -1, SQLITE_TRANSIENT);
-            sqlite3_bind_int64(c->rename_node, 3, node_id);
-            if (sqlite3_step(c->rename_node) != SQLITE_DONE) { free(key); c->db_error = 1; return 1; }
-            forget_parent(c);
-        }
-        sqlite3_reset(c->find_case);
+     * was renamed: keep its node, versions and copies under the new name.
+     * With nothing of the root in the catalog there is nothing to find. */
+    char *key = had->node_id ? NULL : bd_path_key(rel);
+    int any_known = c->only_some || c->known.n;
+    if (key && any_known && find_in_other_case(c, key, st->is_dir, had)) {
+        sqlite3_reset(c->rename_node);
+        sqlite3_bind_text(c->rename_node, 1, rel, -1, SQLITE_TRANSIENT);
+        sqlite3_bind_text(c->rename_node, 2, bd_rel_basename(rel), -1, SQLITE_TRANSIENT);
+        sqlite3_bind_int64(c->rename_node, 3, had->node_id);
+        if (sqlite3_step(c->rename_node) != SQLITE_DONE) { free(key); c->db_error = 1; return 1; }
+        if (st->is_dir && folder_has(c, rel, had->node_id) != 0) { free(key); return 1; }
     }
+    /* 2: it was never deleted, a skip rule left it out. */
+    int was_deleted = !(had->flags & BD_KNOWN_DELETED) ? 0 : had->flags & BD_KNOWN_LEFT_OUT ? 2 : 1;
     /* Left out under the name it had: still left out, and not read. */
-    if (c->any_was && (!node_id || was_deleted) && renamed_left_out(c, rel, st)) {
+    if (c->any_was && (!had->node_id || was_deleted) && renamed_left_out(c, rel, st)) {
         free(key);
         c->stats->skipped++;
         return st->is_dir ? BD_WALK_SKIP : 0;
     }
-    if (parent < 0) parent = lookup_parent(c, rel);
-    if (!node_id || was_deleted) note_other_kind(c, rel, key, st->is_dir);
+    if ((!had->node_id || was_deleted) && any_known) {
+        if (key || other < 0) note_other_kind(c, rel, key, st->is_dir);
+        else if (other) kind_changed(c, other, rel, st->is_dir);
+    }
 
     if (st->is_dir) c->stats->dirs_seen++;
     else c->stats->files_seen++;
     bd_report(c->cat, c->stats->files_seen, rel, 0);
 
+    int64_t node_id = had->node_id;
+    int online = st->online_only || (bd_test_online_only && st->is_file && bd_rel_ends_with(rel, bd_test_online_only));
     if (!node_id) {
-        sqlite3_reset(c->insert_node);
-        sqlite3_bind_int64(c->insert_node, 1, c->source_id);
-        bind_parent(c->insert_node, 2, parent);
-        sqlite3_bind_text(c->insert_node, 3, rel, -1, SQLITE_TRANSIENT);
-        sqlite3_bind_text(c->insert_node, 4, bd_rel_basename(rel), -1, SQLITE_TRANSIENT);
-        sqlite3_bind_int(c->insert_node, 5, st->is_dir);
-        sqlite3_bind_int64(c->insert_node, 6, c->scan_ms);
-        if (key) sqlite3_bind_text(c->insert_node, 7, key, -1, SQLITE_TRANSIENT);
-        else sqlite3_bind_null(c->insert_node, 7);
-        sqlite3_bind_int64(c->insert_node, 8, st->btime_ns);
-        sqlite3_bind_int64(c->insert_node, 9, st->attrs);
-        if (sqlite3_step(c->insert_node) != SQLITE_DONE) { free(key); c->db_error = 1; return 1; }
-        node_id = sqlite3_last_insert_rowid(c->cat->db);
-        if (st->is_dir) forget_parent(c);
-        if (!st->is_dir) {
-            c->inserted_files++;
-            /* Perhaps a file moved here: matched after the scan. */
-            sqlite3_reset(c->note_new);
-            sqlite3_bind_int64(c->note_new, 1, node_id);
-            sqlite3_step(c->note_new);
+        /* A file that will be read gets its row once it is (fresh_add). */
+        if (st->is_dir || online) {
+            node_id = insert_new(c, rel, key, parent, st->is_dir, st->btime_ns, st->attrs);
+            if (!node_id || (st->is_dir && folder_has(c, rel, node_id) != 0)) { free(key); return 1; }
         }
+        if (!st->is_dir) c->inserted_files++;
     } else if (as_it_was) {
-        /* Its row stays as it is: a scan that finds nothing changed
-         * writes next to nothing (writing last_seen_ms on every row was
-         * most of a rescan's time on Windows). What this scan saw is kept
-         * aside instead, for the files no longer there. */
-        sqlite3_reset(c->note_seen);
-        sqlite3_bind_int64(c->note_seen, 1, node_id);
-        if (sqlite3_step(c->note_seen) != SQLITE_DONE) { free(key); c->db_error = 1; return 1; }
+        if (note_as_it_was(c, had) != 0) { free(key); return 1; }
     } else {
         sqlite3_reset(c->touch_node);
         bind_parent(c->touch_node, 1, parent);
@@ -3314,22 +3782,28 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
         sqlite3_bind_int64(c->touch_node, 4, node_id);
         sqlite3_bind_int64(c->touch_node, 5, st->attrs);
         if (sqlite3_step(c->touch_node) != SQLITE_DONE) { free(key); c->db_error = 1; return 1; }
+        if (had->item) had->item->flags |= BD_KNOWN_SEEN | BD_KNOWN_WRITTEN;
     }
-    free(key);
-    if (st->is_dir) return 0;
+    if (st->is_dir) { free(key); return 0; }
 
-    int is_new = old_size < 0 || !old_version; /* no version yet: first read now */
+    int had_ctime = (had->flags & BD_KNOWN_CTIME) != 0;
+    int64_t old_ctime = had->ctime_ns;
+    int is_new = !had->version_id; /* no version yet: first read now */
     int bitrot = 0;
+    char on_record[BD_HASH_HEX_LEN + 1];
     int64_t ctime_ns = bd_test_no_change_time ? 0 : st->ctime_ns;
     /* What matters when it is copied, kept for it; a cloud file not on
      * this PC is left as it was. */
-    int online = st->online_only || (bd_test_online_only && bd_rel_ends_with(rel, bd_test_online_only));
     int efs = st->efs || (bd_test_efs && bd_rel_ends_with(rel, bd_test_efs));
-    if (!online) {
-        int changed = is_new || old_size != st->size || old_mtime != st->mtime_ns || (ctime_ns && had_ctime && old_ctime != ctime_ns);
-        if (note_traits(c, node_id, rel, st, &traits, changed, efs) != 0) return 1;
+    int64_t data = -1;
+    if (!online && (st->sparse || efs || (had->flags & BD_KNOWN_TRAITS))) {
+        traits_row traits = {0, 0, 0, -1};
+        if (had->flags & BD_KNOWN_TRAITS) read_traits(c, node_id, &traits);
+        data = data_of(c, rel, st, &traits,
+                       is_new || had->size != st->size || had->mtime_ns != st->mtime_ns || (ctime_ns && had_ctime && old_ctime != ctime_ns));
+        if (node_id && note_traits(c, node_id, st->size, &traits, data, efs) != 0) { free(key); return 1; }
     }
-    if (!is_new && old_version && old_size == st->size && old_mtime == st->mtime_ns) {
+    if (!is_new && had->size == st->size && had->mtime_ns == st->mtime_ns) {
         /* The same size and modified time. If its change time moved, the
          * contents may have changed with the modified time put back (some
          * programs do that, VeraCrypt containers by default): read it again
@@ -3342,65 +3816,41 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
                           !st->online_only;
         if (!ctime_moved) {
             if (ctime_ns && !had_ctime && !st->online_only) {
-                if (note_ctime(c, node_id, ctime_ns) != 0) return 1;
+                if (note_ctime(c, node_id, ctime_ns) != 0) { free(key); return 1; }
                 had_ctime = 1;
                 old_ctime = ctime_ns;
             }
-            if (unread_clear(c, node_id) != 0) return 1;
+            if ((had->flags & BD_KNOWN_UNREAD) && unread_clear(c, node_id) != 0) { free(key); return 1; }
             /* One found damaged: where no change time is known, putting the
              * right contents back with the old date leaves no other sign, so
              * it is read again each time (they are few). */
             int again = c->bitrot || (!ctime_ns && listed_damaged(c, node_id));
-            if (!again || !old_hash[0] || st->online_only) {
+            if (!again || st->online_only || !hash_on_record(c, had->version_id, on_record)) {
                 if (was_deleted) count_back(c, was_deleted); /* back where it once was, as it was */
+                free(key);
                 return 0;
             }
             bitrot = 1;
         }
     }
-    /* A cloud file that is not on this PC would be downloaded by reading
-     * it. Leave it alone: the catalog keeps what it knew, and nothing is
-     * marked deleted. */
-    if (st->online_only || (bd_test_online_only && bd_rel_ends_with(rel, bd_test_online_only))) {
-        if (!c->stats->files_online_only++)
-            bd_logf(c->log, c->log_ctx, "files that are online-only (in the cloud, not on this PC) are skipped, not downloaded");
-        /* Known, but not as the catalog has it: edited on another device. */
-        int changed = !is_new;
-        if (changed) {
-            c->stats->files_cloud_changed++;
-            bd_logf(c->log, c->log_ctx, "online-only, changed in the cloud and not backed up: %s", rel);
-        } else {
-            bd_logf(c->log, c->log_ctx, "online-only, skipped: %s", rel);
-        }
-        /* Written only when it differs from what the last scan noted: the
-         * marks of the files not found online-only again go at the end. */
-        sqlite3_reset(c->find_online);
-        sqlite3_bind_int64(c->find_online, 1, node_id);
-        int same = sqlite3_step(c->find_online) == SQLITE_ROW && sqlite3_column_int(c->find_online, 0) == 1 + changed;
-        sqlite3_reset(c->find_online);
-        if (!same) {
-            sqlite3_reset(c->note_online);
-            sqlite3_bind_int64(c->note_online, 1, node_id);
-            sqlite3_bind_int(c->note_online, 2, 1 + changed);
-            sqlite3_step(c->note_online);
-        }
-        if (unread_clear(c, node_id) != 0) return 1; /* the cloud's own mark says it */
-        sqlite3_reset(c->saw_online);
-        sqlite3_bind_int64(c->saw_online, 1, node_id);
-        sqlite3_step(c->saw_online);
-        return 0;
+    if (online) {
+        free(key);
+        return scan_online(c, rel, node_id, had, !is_new);
     }
 
     hash_job j;
     memset(&j, 0, sizeof(j));
+    if (bitrot) memcpy(j.expect, on_record, sizeof(j.expect));
+    j.key = key;
     j.full = bd_path_join(c->root, rel);
     j.rel = bd_strdup(rel);
     if (!j.full || !j.rel) {
-        free(j.full);
-        free(j.rel);
+        /* It has its row all the same, as one not read. */
+        if (!node_id) insert_new(c, rel, key, parent, 0, st->btime_ns, st->attrs);
+        job_free(&j);
         c->stats->errors++;
         bd_logf(c->log, c->log_ctx, "cannot read %s; keeping what the catalog already knows", rel);
-        return 0;
+        return c->db_error;
     }
     /* A file in use is read from its shadow copy, when the user had one taken. */
     j.path = bd_substitute_for(c->cat, j.full);
@@ -3416,20 +3866,170 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
     j.is_new = is_new;
     j.was_deleted = was_deleted;
     j.node_id = node_id;
-    j.old_version = old_version;
+    j.parent = parent;
+    j.attrs = st->attrs;
+    j.data = data;
+    j.old_version = had->version_id;
     j.size = st->size;
     j.mtime_ns = st->mtime_ns;
     j.btime_ns = st->btime_ns;
-    j.ctime_ns = st->online_only ? 0 : ctime_ns;
+    j.ctime_ns = ctime_ns;
     j.old_ctime = old_ctime;
     j.had_ctime = had_ctime;
     j.bitrot = bitrot;
-    if (bitrot) memcpy(j.expect, old_hash, sizeof(j.expect));
     if (pool_submit(c, &j) != 0) {
         read_job(&j);
         apply_hash(c, &j);
     }
     return c->db_error || c->cancelled ? 1 : 0;
+}
+
+/* only_some: a file or folder the catalog is asked for (as bd_walk_cb). */
+static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
+{
+    scan_ctx *c = ctx;
+    had_row had = {0};
+    if (st->is_dir || st->is_file) {
+        sqlite3_reset(c->find_node);
+        sqlite3_bind_int64(c->find_node, 1, c->source_id);
+        sqlite3_bind_text(c->find_node, 2, rel, -1, SQLITE_TRANSIENT);
+        sqlite3_bind_int(c->find_node, 3, st->is_dir ? 1 : 0);
+        if (sqlite3_step(c->find_node) == SQLITE_ROW) had_read(&had, c->find_node, st->is_dir);
+        sqlite3_reset(c->find_node);
+    }
+    char *fold = NULL;
+    const char *key = c->skip->n || c->own_skip->n ? skip_key(rel, &fold) : rel;
+    int r = scan_item(c, rel, key, st, &had, lookup_parent(c, rel), -1);
+    free(fold);
+    return r;
+}
+
+/* Is a folder to be read? Asked by the threads that read ahead: what is on
+ * the skip lists, and BRODALF's own folders, are not. scan_item says so
+ * again, and counts them. */
+static int enter_folder(void *ctx, const char *rel, const bd_walk_entry *e)
+{
+    const scan_ctx *c = ctx;
+    (void)e;
+    char *fold = NULL;
+    const char *key = c->skip->n || c->own_skip->n ? skip_key(rel, &fold) : rel;
+    int out = skip_one_key(c->skip, key, 1) || skip_one_key(c->own_skip, key, 1);
+    free(fold);
+    return !out && !is_good_copy_folder(rel) && !is_own_store(c, rel);
+}
+
+/* A path put together: the folder's, and room for a name after it. */
+typedef struct {
+    char *s;
+    size_t folder, cap;
+} path_buf;
+
+static int path_folder(path_buf *b, const char *folder)
+{
+    size_t n = strlen(folder);
+    if (n + 2 > b->cap) {
+        char *more = realloc(b->s, n + 512);
+        if (!more) return -1;
+        b->s = more;
+        b->cap = n + 512;
+    }
+    memcpy(b->s, folder, n);
+    if (n) b->s[n++] = '/';
+    b->folder = n;
+    return 0;
+}
+
+static const char *path_name(path_buf *b, const char *name, size_t len)
+{
+    if (b->folder + len + 1 > b->cap) {
+        size_t cap = (b->folder + len + 1) * 2;
+        char *more = realloc(b->s, cap);
+        if (!more) return NULL;
+        b->s = more;
+        b->cap = cap;
+    }
+    memcpy(b->s + b->folder, name, len);
+    b->s[b->folder + len] = '\0';
+    return b->s;
+}
+
+typedef struct {
+    scan_ctx *c;
+    path_buf rel, key; /* key: as patterns are matched against it (skip_key) */
+    int nomem;
+} walk_state;
+
+/* One folder with what is in it, in the order of the names: held against
+ * what the catalog has there, which is in the same order. */
+static int scan_folder(void *ctx, bd_walk_folder *f)
+{
+    walk_state *w = ctx;
+    scan_ctx *c = w->c;
+    bd_known *k = &c->known;
+    int folding = c->skip->n || c->own_skip->n;
+    char *fold = NULL;
+    size_t rl = strlen(f->rel);
+    const bd_known_folder *kf = bd_known_find_folder(k, f->rel, rl);
+    /* (By place: what is in the folder may make k's folders grow.) */
+    int64_t parent = rl && kf ? kf->node_id : 0;
+    size_t at = kf ? kf->first : 0, end = kf ? at + kf->n : 0;
+    int bad = path_folder(&w->rel, f->rel) != 0 || (folding && path_folder(&w->key, skip_key(f->rel, &fold)) != 0);
+    free(fold);
+    for (size_t i = 0; i < f->n && !bad; i++) {
+        bd_walk_entry *e = &f->e[i];
+        const char *rel = path_name(&w->rel, e->name, e->name_len), *key = rel;
+        if (rel && folding) {
+            const char *nk = skip_key(e->name, &fold);
+            key = path_name(&w->key, nk, strlen(nk));
+            free(fold);
+        }
+        if (!rel || !key) { bad = 1; break; }
+        had_row had = {0};
+        int64_t other = 0;
+        if (e->st.is_dir || e->st.is_file) {
+            int cmp = -1;
+            while (at < end && (cmp = strcmp(bd_known_name(k, &k->v[k->order[at]]), e->name)) < 0) at++;
+            for (; at < end && cmp == 0; cmp = ++at < end ? strcmp(bd_known_name(k, &k->v[k->order[at]]), e->name) : 1) {
+                bd_known_item *it = &k->v[k->order[at]];
+                if (!(it->flags & BD_KNOWN_DIR) == !e->st.is_dir) had_of(&had, it);
+                else if (!(it->flags & BD_KNOWN_DELETED)) other = it->id;
+            }
+        }
+        int r = scan_item(c, rel, key, &e->st, &had, parent, other);
+        if (r == BD_WALK_SKIP) e->enter = 0;
+        else if (r) return 1;
+    }
+    if (bad) {
+        w->nomem = 1;
+        return 1;
+    }
+    for (size_t i = 0; i < f->n_errors; i++) scan_error(c, f->errors[i].path, f->errors[i].message);
+    /* None waits with the scan for the next folder while a worker is idle. */
+    if (c->pool && bd_flag_get(&c->pool->idle)) pool_hand_over(c->pool);
+    return 0;
+}
+
+/* Goes through the whole root: 0, or -1 out of memory. Stops early when the
+ * scan is stopped or the database fails (c says which). */
+static int walk_root(scan_ctx *c)
+{
+    walk_state w = {c, {NULL, 0, 0}, {NULL, 0, 0}, 0};
+    int ended = 0;
+    bd_walk_opts o;
+    memset(&o, 0, sizeof(o));
+    o.media = bd_walk_media_of(c->root);
+    o.enter = enter_folder;
+    o.enter_ctx = c;
+    o.stop = &c->cat->cancel;
+    o.ended = &ended;
+    /* More readers where many files are read at once, once the scan has to
+     * wait for them; a hard disk has one head. */
+    c->pool->most = o.media == BD_WALK_ON_SSD ? HASH_MAX_WORKERS : 0;
+    int rc = bd_walk_folders(c->root, &o, scan_folder, &w);
+    if (!ended && !rc && !w.nomem && !c->db_error) c->cancelled = 1;
+    free(w.rel.s);
+    free(w.key.s);
+    return w.nomem ? -1 : rc;
 }
 
 /* The folder, relative to root and with '/', that the walk could not read
@@ -3507,14 +4107,20 @@ static int under_failed_dir(scan_ctx *c, const char *rel)
 
 /* A stopped scan is kept, and the next one goes on from it: what it found
  * as it was gets its last_seen_ms after all. 0, or -1 on a database error. */
-static int seen_written(bd_catalog *cat, int64_t scan_ms)
+static int seen_written(scan_ctx *c)
 {
     sqlite3_stmt *q;
-    if (sqlite3_prepare_v2(cat->db, "UPDATE nodes SET last_seen_ms=?1 WHERE id IN (SELECT node_id FROM temp.scan_seen)", -1, &q,
-                           NULL) != SQLITE_OK)
-        return -1;
-    sqlite3_bind_int64(q, 1, scan_ms);
-    int rc = sqlite3_step(q);
+    if (sqlite3_prepare_v2(c->cat->db, "UPDATE nodes SET last_seen_ms=?1 WHERE id=?2", -1, &q, NULL) != SQLITE_OK) return -1;
+    sqlite3_bind_int64(q, 1, c->scan_ms);
+    int rc = SQLITE_DONE;
+    for (size_t i = 0; i < c->known.n && rc == SQLITE_DONE; i++) {
+        bd_known_item *k = &c->known.v[i];
+        if ((k->flags & (BD_KNOWN_SEEN | BD_KNOWN_WRITTEN)) != BD_KNOWN_SEEN) continue;
+        sqlite3_bind_int64(q, 2, k->id);
+        rc = sqlite3_step(q);
+        sqlite3_reset(q);
+        k->flags |= BD_KNOWN_WRITTEN;
+    }
     sqlite3_finalize(q);
     return rc == SQLITE_DONE ? 0 : -1;
 }
@@ -3525,33 +4131,20 @@ static int seen_written(bd_catalog *cat, int64_t scan_ms)
  * none. 0, or -1 on a database error. */
 static int drop_online(scan_ctx *c, int walked)
 {
-    const char *from = " FROM nodes n INDEXED BY nodes_cloud WHERE n.cloud<>0 AND n.source_id=?1"
-                       " AND NOT EXISTS(SELECT 1 FROM temp.scan_online s WHERE s.node_id=n.id)";
-    const char *only = walked ? " AND n.last_seen_ms=?2" : "";
-    char *any = bd_sprintf("SELECT 1%s%s LIMIT 1", from, only);
-    char *del = bd_sprintf("UPDATE nodes SET cloud=0 WHERE id IN (SELECT n.id%s%s)", from, only);
     sqlite3_stmt *q = NULL;
-    int rc = -1, found = 0;
-    if (!any || !del || sqlite3_prepare_v2(c->cat->db, any, -1, &q, NULL) != SQLITE_OK) goto done;
-    sqlite3_bind_int64(q, 1, c->source_id);
-    if (walked) sqlite3_bind_int64(q, 2, c->scan_ms);
-    int st = sqlite3_step(q);
-    found = st == SQLITE_ROW;
-    sqlite3_finalize(q);
-    q = NULL;
-    if (st != SQLITE_ROW && st != SQLITE_DONE) goto done;
-    if (found) {
-        if (sqlite3_prepare_v2(c->cat->db, del, -1, &q, NULL) != SQLITE_OK) goto done;
-        sqlite3_bind_int64(q, 1, c->source_id);
-        if (walked) sqlite3_bind_int64(q, 2, c->scan_ms);
-        if (sqlite3_step(q) != SQLITE_DONE) goto done;
+    int rc = SQLITE_DONE;
+    for (size_t i = 0; i < c->known.n && rc == SQLITE_DONE; i++) {
+        bd_known_item *k = &c->known.v[i];
+        if (!(k->flags & (BD_KNOWN_CLOUD | BD_KNOWN_CLOUD_CHANGED)) || (k->flags & BD_KNOWN_ONLINE)) continue;
+        if (walked && !(k->flags & BD_KNOWN_SEEN)) continue;
+        if (!q && sqlite3_prepare_v2(c->cat->db, "UPDATE nodes SET cloud=0 WHERE id=? AND cloud<>0", -1, &q, NULL) != SQLITE_OK) return -1;
+        sqlite3_bind_int64(q, 1, k->id);
+        rc = sqlite3_step(q);
+        sqlite3_reset(q);
+        k->flags &= ~(uint32_t)(BD_KNOWN_CLOUD | BD_KNOWN_CLOUD_CHANGED);
     }
-    rc = 0;
-done:
     sqlite3_finalize(q);
-    free(any);
-    free(del);
-    return rc;
+    return rc == SQLITE_DONE ? 0 : -1;
 }
 
 /* What this scan did not see, to be marked deleted (files newly on a skip
@@ -3575,69 +4168,74 @@ static void gone_free(gone_list *g)
     memset(g, 0, sizeof(*g));
 }
 
-/* Finds what is to be marked deleted, in one pass over the root's rows.
+/* Whether version ?1 has the contents of a file new in this root in this
+ * scan; NULL when that cannot be asked. */
+static sqlite3_stmt *contents_new(scan_ctx *c)
+{
+    sqlite3_stmt *fill, *match;
+    if (bd_exec(c->cat, "DELETE FROM temp.scan_new_hash") != 0 ||
+        sqlite3_prepare_v2(c->cat->db, "INSERT OR IGNORE INTO temp.scan_new_hash(hash, size) SELECT v.hash, v.size"
+                           " FROM temp.scan_new w CROSS JOIN nodes n ON n.id=w.node_id JOIN versions v ON v.id=n.current_version_id"
+                           " WHERE n.source_id=? AND n.is_dir=0 AND n.deleted=0 AND v.size>0", -1, &fill, NULL) != SQLITE_OK)
+        return NULL;
+    sqlite3_bind_int64(fill, 1, c->source_id);
+    int rc = sqlite3_step(fill);
+    sqlite3_finalize(fill);
+    if (rc != SQLITE_DONE ||
+        sqlite3_prepare_v2(c->cat->db, "SELECT 1 FROM versions v JOIN temp.scan_new_hash h ON h.hash=v.hash AND h.size=v.size WHERE v.id=?",
+                           -1, &match, NULL) != SQLITE_OK)
+        return NULL;
+    return match;
+}
+
+/* Finds what is to be marked deleted, among what the catalog had.
  * files gets how many files that is, and moved how many of them have
  * their contents (checksum and size) in a file new in this root in this
  * scan: moved or renamed inside it. */
 static bd_status find_gone(scan_ctx *c, gone_list *g, int64_t *files, int64_t *moved)
 {
-    sqlite3_stmt *q, *fill, *match = NULL;
+    sqlite3_stmt *match = NULL;
+    bd_status s = BD_OK;
     *files = 0;
     *moved = 0;
-    if (bd_exec(c->cat, "DELETE FROM temp.scan_new_hash") != 0 ||
-        sqlite3_prepare_v2(c->cat->db, "INSERT OR IGNORE INTO temp.scan_new_hash(hash, size) SELECT v.hash, v.size"
-                           " FROM temp.scan_new w CROSS JOIN nodes n ON n.id=w.node_id JOIN versions v ON v.id=n.current_version_id"
-                           " WHERE n.source_id=? AND n.is_dir=0 AND n.deleted=0 AND v.size>0", -1, &fill, NULL) != SQLITE_OK)
-        return bd_fail_db(c->cat, "find moved files");
-    sqlite3_bind_int64(fill, 1, c->source_id);
-    int rc = sqlite3_step(fill);
-    sqlite3_finalize(fill);
-    if (rc != SQLITE_DONE ||
-        sqlite3_prepare_v2(c->cat->db, "SELECT 1 FROM nodes n JOIN versions v ON v.id=n.current_version_id"
-                           " JOIN temp.scan_new_hash h ON h.hash=v.hash AND h.size=v.size WHERE n.id=?", -1, &match, NULL) != SQLITE_OK)
-        return bd_fail_db(c->cat, "find moved files");
-    if (sqlite3_prepare_v2(c->cat->db, "SELECT n.id, n.rel_path, n.is_dir FROM nodes n WHERE n.source_id=? AND n.deleted=0 AND n.last_seen_ms<?"
-                                       " AND NOT EXISTS(SELECT 1 FROM temp.scan_seen s WHERE s.node_id=n.id)", -1, &q, NULL) != SQLITE_OK) {
-        sqlite3_finalize(match);
-        return bd_fail_db(c->cat, "find deleted files");
-    }
-    bd_status s = BD_OK;
-    sqlite3_bind_int64(q, 1, c->source_id);
-    sqlite3_bind_int64(q, 2, c->scan_ms);
-    while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
-        const char *rel = (const char *)sqlite3_column_text(q, 1);
-        int is_dir = sqlite3_column_int(q, 2);
+    for (size_t i = 0; i < c->known.n && s == BD_OK; i++) {
+        const bd_known_item *k = &c->known.v[i];
+        if (k->flags & (BD_KNOWN_SEEN | BD_KNOWN_DELETED)) continue;
+        int is_dir = (k->flags & BD_KNOWN_DIR) != 0;
+        char *rel = bd_known_rel(&c->known, k);
+        if (!rel) { s = bd_fail(c->cat, BD_ERR_NOMEM, "out of memory"); break; }
         if (under_failed_dir(c, rel)) {
             g->kept += !is_dir;
+            free(rel);
             continue;
         }
-        int64_t id = sqlite3_column_int64(q, 0);
         if (g->n == g->cap) {
             size_t cap = g->cap ? g->cap * 2 : 64;
             int64_t *ni = realloc(g->id, cap * sizeof(*ni));
             if (ni) g->id = ni;
             unsigned char *nd = ni ? realloc(g->is_dir, cap) : NULL;
             if (nd) g->is_dir = nd;
-            if (!ni || !nd) { s = bd_fail(c->cat, BD_ERR_NOMEM, "out of memory"); break; }
+            if (!ni || !nd) { free(rel); s = bd_fail(c->cat, BD_ERR_NOMEM, "out of memory"); break; }
             g->cap = cap;
         }
         /* Not seen because a skip rule leaves it out now: not gone, and
          * not one of the files the root is judged by. */
-        int left_out = !is_dir && rel && (skip_any(c->skip, rel, 0) || skip_any(c->own_skip, rel, 0));
-        g->id[g->n] = id;
+        int left_out = !is_dir && (skip_any(c->skip, rel, 0) || skip_any(c->own_skip, rel, 0));
+        g->id[g->n] = k->id;
         g->is_dir[g->n++] = (unsigned char)(is_dir ? GONE_DIR : left_out ? GONE_LEFT_OUT : 0);
-        if (is_dir || left_out) continue;
         /* A file that is a folder now, or was in a folder that is a file
          * now (U03): marked deleted, but its path is there, so it says
          * nothing about whether this folder is the root. */
-        if (rel && under_kind_changed(c, rel)) continue;
+        int counts = !is_dir && !left_out && !under_kind_changed(c, rel);
+        free(rel);
+        if (!counts) continue;
         (*files)++;
+        /* The contents of the files new here: only looked up once something is gone. */
+        if (!match && !(match = contents_new(c))) { s = bd_fail_db(c->cat, "find moved files"); break; }
         sqlite3_reset(match);
-        sqlite3_bind_int64(match, 1, id);
+        sqlite3_bind_int64(match, 1, k->version_id);
         if (sqlite3_step(match) == SQLITE_ROW) (*moved)++;
     }
-    if (s == BD_OK && rc != SQLITE_DONE) s = bd_fail_db(c->cat, "find deleted files");
-    sqlite3_finalize(q);
     sqlite3_finalize(match);
     return s;
 }
@@ -3683,6 +4281,8 @@ static bd_status mark_gone(scan_ctx *c, const gone_list *g)
  * the kept ones it could not look for. */
 static int all_there(scan_ctx *c, int64_t seen, int64_t kept)
 {
+    /* Nothing was written since the rows were read: they were counted then. */
+    if (sqlite3_total_changes64(c->cat->db) == c->changes_then) return c->known.live_files >= seen + kept;
     sqlite3_stmt *q;
     int64_t have = -1;
     if (sqlite3_prepare_v2(c->cat->db, "SELECT COUNT(*) FROM nodes WHERE source_id=? AND is_dir=0 AND deleted=0", -1, &q, NULL) !=
@@ -4723,25 +5323,19 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
     c.log = log;
     c.log_ctx = log_ctx;
     c.pool = pool;
+    c.only_some = only != NULL;
     c.stop_key = stop_key;
     c.seen_before = stats->files_seen;
     c.save_every = only ? INT64_MAX : bd_test_scan_save_every_ms ? bd_test_scan_save_every_ms : SAVE_EVERY_MS;
     c.last_save_ms = bd_now_ms();
 
     struct { sqlite3_stmt **st; const char *sql; } stmts[] = {
-        {&c.find_node, "SELECT n.id, n.size, n.mtime_ns, n.current_version_id, n.deleted*(1+n.left_out), v.hash, n.ctime_ns,"
-                       " n.efs<>0 OR n.data_bytes IS NOT NULL, n.efs, n.data_size, n.data_bytes, n.parent_id, n.deleted_ack, n.btime_ns, n.attrs FROM nodes n"
-                       " LEFT JOIN versions v ON v.id=n.current_version_id"
-                       " WHERE n.source_id=? AND n.rel_path=? AND n.is_dir=?"},
+        {&c.find_node, SQL_HAD " WHERE source_id=? AND rel_path=? AND is_dir=?"},
         {&c.find_parent, "SELECT id FROM nodes WHERE source_id=? AND rel_path=? AND is_dir=1"},
         {&c.insert_node, "INSERT INTO nodes(source_id,parent_id,rel_path,name,is_dir,last_seen_ms,rel_fold,btime_ns,attrs)"
                          " VALUES(?,?,?,?,?,?,?,?,?)"},
         /* The same name in other letter case, not seen yet in this scan. */
-        {&c.find_case, "SELECT n.id, n.size, n.mtime_ns, n.current_version_id, n.deleted*(1+n.left_out), v.hash, n.ctime_ns,"
-                       " n.efs<>0 OR n.data_bytes IS NOT NULL, n.efs, n.data_size, n.data_bytes FROM nodes n"
-                       " LEFT JOIN versions v ON v.id=n.current_version_id"
-                       " WHERE n.source_id=? AND n.rel_fold=? AND n.last_seen_ms<? AND n.is_dir=?"
-                       " AND NOT EXISTS(SELECT 1 FROM temp.scan_seen s WHERE s.node_id=n.id) ORDER BY n.deleted, n.id LIMIT 1"},
+        {&c.find_case, SQL_HAD " WHERE source_id=? AND rel_fold=? AND last_seen_ms<? AND is_dir=? ORDER BY deleted, id"},
         {&c.rename_node, "UPDATE nodes SET rel_path=?, name=? WHERE id=?"},
         {&c.touch_node, "UPDATE nodes SET parent_id=?1, last_seen_ms=?2, deleted=0, deleted_ack=0,"
                         " btime_ns=CASE WHEN ?3<>0 THEN ?3 ELSE btime_ns END, attrs=?5 WHERE id=?4"},
@@ -4753,7 +5347,11 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
         {&c.next_version_no, SQL_NEXT_VERSION_NO},
         {&c.insert_version, SQL_INSERT_VERSION},
         {&c.note_new, "INSERT OR IGNORE INTO temp.scan_new(node_id) VALUES(?)"},
-        {&c.note_seen, "INSERT OR IGNORE INTO temp.scan_seen(node_id) VALUES(?)"},
+        {&c.fresh_nodes, SQL_FRESH_NODES},
+        {&c.fresh_versions, SQL_FRESH_VERSIONS},
+        {&c.fresh_new, SQL_FRESH_NEW},
+        {&c.find_hash, "SELECT hash FROM versions WHERE id=?"},
+        {&c.find_traits, "SELECT efs<>0 OR data_bytes IS NOT NULL, efs, data_size, data_bytes FROM nodes WHERE id=?"},
         /* Found again as it was: keep when it was first found. */
         {&c.note_damaged, "INSERT INTO damaged_files(node_id, version_id, found_hash, found_ms) VALUES(?1,?2,?3,?4)"
                           " ON CONFLICT(node_id) DO UPDATE SET"
@@ -4763,8 +5361,6 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
         {&c.clear_damaged, "DELETE FROM damaged_files WHERE node_id=?"},
         {&c.is_damaged, "SELECT 1 FROM damaged_files WHERE node_id=?"},
         {&c.note_online, "UPDATE nodes SET cloud=?2 WHERE id=?1"},
-        {&c.find_online, "SELECT cloud FROM nodes WHERE id=?"},
-        {&c.saw_online, "INSERT OR IGNORE INTO temp.scan_online(node_id) VALUES(?)"},
         {&c.note_link, "INSERT OR REPLACE INTO temp.links(source_id, rel_path, target, is_dir) VALUES(?,?,?,?)"},
         {&c.set_ctime, "UPDATE nodes SET ctime_ns=?2 WHERE id=?1"},
         /* Unread before too: keep when that was first found. */
@@ -4784,11 +5380,11 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
     };
     bd_status s = BD_OK;
     size_t n = sizeof(stmts) / sizeof(stmts[0]);
+    if (sqlite3_create_module_v2(cat->db, "bd_fresh", &FRESH, &c, NULL) != SQLITE_OK) { s = bd_fail_db(cat, "prepare scan"); goto done; }
     for (size_t i = 0; i < n; i++)
         if (sqlite3_prepare_v2(cat->db, stmts[i].sql, -1, stmts[i].st, NULL) != SQLITE_OK) { s = bd_fail_db(cat, "prepare scan"); goto done; }
 
     if (bd_exec(cat, "BEGIN") != 0) { s = bd_fail_db(cat, "begin scan"); goto done; }
-    if (bd_exec(cat, "DELETE FROM temp.scan_seen") != 0) { s = bd_fail_db(cat, "begin scan"); bd_exec(cat, "ROLLBACK"); goto done; }
     sqlite3_stmt *any;
     if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM damaged_files LIMIT 1", -1, &any, NULL) != SQLITE_OK) {
         s = bd_fail_db(cat, "prepare scan");
@@ -4821,10 +5417,9 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
         free(own_text);
     }
     /* What the last scan of this root found is found again: the cloud
-     * files not on this PC (nodes.cloud) are noted as the walk meets them,
+     * files not on this PC (nodes.cloud) are marked as the walk meets them,
      * and drop_online forgets the others at the end. */
     sqlite3_stmt *clear;
-    if (!only && bd_exec(cat, "DELETE FROM temp.scan_online") != 0) { s = bd_fail_db(cat, "begin scan"); bd_exec(cat, "ROLLBACK"); goto done; }
     if (!only && sqlite3_prepare_v2(cat->db, "DELETE FROM temp.links WHERE source_id=?1", -1, &clear, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(clear, 1, source_id);
         sqlite3_step(clear);
@@ -4851,10 +5446,18 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
         }
     }
     find_own_files(&c);
-    int walk_rc = only ? walk_in_use(&c, only) : bd_walk(root, scan_entry, scan_error, &c);
+    int known_rc = only ? 0 : bd_known_load(cat, source_id, &c.known);
+    if (known_rc != 0) {
+        s = known_rc == -1 ? bd_fail_db(cat, "read what the catalog has") : bd_fail(cat, BD_ERR_NOMEM, "out of memory while scanning %s", root);
+        bd_exec(cat, "ROLLBACK");
+        goto done;
+    }
+    c.changes_then = sqlite3_total_changes64(cat->db);
+    int walk_rc = only ? walk_in_use(&c, only) : walk_root(&c);
     /* The files still with the workers: those read to the end are kept,
      * also when the scan is being stopped. */
-    pool_collect(&c, pool->submitted, walk_rc == 0 && !c.db_error);
+    pool_collect(&c, pool->filled, walk_rc == 0 && !c.db_error);
+    if (walk_rc == 0) fresh_flush(&c);
     if (only) {
         /* Each file read is recorded on its own, stopped or not; nothing
          * else is worked out from a few files. */
@@ -4881,7 +5484,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
         if (!partial_keepable(&c)) {
             bd_exec(cat, "ROLLBACK");
             *stats = before;
-        } else if (seen_written(cat, scan_ms) != 0 || drop_online(&c, 1) != 0 || unread_folders_keep(&c, 0) != 0 ||
+        } else if (seen_written(&c) != 0 || drop_online(&c, 1) != 0 || unread_folders_keep(&c, 0) != 0 ||
                    bd_setting_set(cat, stop_key, "1") != 0 ||
                    bd_exec(cat, "COMMIT") != 0) {
             bd_exec(cat, "ROLLBACK");
@@ -4892,9 +5495,11 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
              * (critique 0.23.0, U77). */
             int64_t read = 0;
             sqlite3_stmt *rq;
-            if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM nodes n WHERE n.is_dir=0 AND n.current_version_id IS NOT NULL"
-                                            " AND n.id IN (SELECT node_id FROM temp.scan_seen UNION SELECT node_id FROM temp.scan_new)",
+            if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM nodes WHERE source_id=?1 AND is_dir=0 AND current_version_id IS NOT NULL"
+                                            " AND last_seen_ms=?2",
                                    -1, &rq, NULL) == SQLITE_OK) {
+                sqlite3_bind_int64(rq, 1, source_id);
+                sqlite3_bind_int64(rq, 2, scan_ms);
                 if (sqlite3_step(rq) == SQLITE_ROW) read = sqlite3_column_int64(rq, 0);
                 sqlite3_finalize(rq);
             } else {
@@ -4947,13 +5552,16 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
     int64_t inserted = c.inserted_files;
     if (resumed && s == BD_OK) {
         sqlite3_stmt *iq;
-        if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM temp.scan_new w CROSS JOIN nodes n ON n.id=w.node_id"
-                                        " WHERE n.source_id=?1 AND n.is_dir=0 AND (n.last_seen_ms=?2"
-                                        " OR EXISTS(SELECT 1 FROM temp.scan_seen s WHERE s.node_id=n.id))",
+        if (sqlite3_prepare_v2(cat->db, "SELECT n.last_seen_ms, n.rel_path FROM temp.scan_new w CROSS JOIN nodes n ON n.id=w.node_id"
+                                        " WHERE n.source_id=?1 AND n.is_dir=0",
                                -1, &iq, NULL) == SQLITE_OK) {
             sqlite3_bind_int64(iq, 1, source_id);
-            sqlite3_bind_int64(iq, 2, scan_ms);
-            if (sqlite3_step(iq) == SQLITE_ROW) inserted = sqlite3_column_int64(iq, 0);
+            inserted = 0;
+            while (sqlite3_step(iq) == SQLITE_ROW) {
+                const bd_known_item *k;
+                inserted += sqlite3_column_int64(iq, 0) == scan_ms ||
+                            ((k = bd_known_find(&c.known, (const char *)sqlite3_column_text(iq, 1), 0)) != NULL && (k->flags & BD_KNOWN_SEEN));
+            }
             sqlite3_finalize(iq);
         }
     }
@@ -5026,6 +5634,11 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
 
 done:
     for (size_t i = 0; i < n; i++) sqlite3_finalize(*stmts[i].st);
+    sqlite3_create_module_v2(cat->db, "bd_fresh", NULL, NULL, NULL);
+    fresh_drop(&c);
+    free(c.fresh);
+    free(c.seen);
+    bd_known_free(&c.known);
     for (size_t i = 0; i < c.failed_len; i++) free(c.failed_dirs[i]);
     free(c.failed_dirs);
     free(c.unread);
@@ -6592,7 +7205,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
         sqlite3_finalize(q);
     }
     bd_progress_begin(cat, bitrot ? "bit-rot scan" : "scan", expect, bitrot ? expect_bytes : 0);
-    bd_exec(cat, "DELETE FROM temp.in_use; DELETE FROM temp.bitrot_unread; DELETE FROM temp.scan_new; DELETE FROM temp.scan_gone; DELETE FROM temp.scan_seen;"
+    bd_exec(cat, "DELETE FROM temp.in_use; DELETE FROM temp.bitrot_unread; DELETE FROM temp.scan_new; DELETE FROM temp.scan_gone;"
                  " DELETE FROM temp.scan_kind; DELETE FROM temp.root_shifts; DELETE FROM temp.left_out_was;");
     /* Moved files a scan stopped before matching (moves_left): the files
      * it, or one after it, found new and gone are looked at again. */
@@ -6694,14 +7307,16 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
     free(patterns);
     /* Hashing threads: one fewer than the processors, at most four, at
      * least one. They start only when a file needs hashing. */
-    hash_pool pool;
-    memset(&pool, 0, sizeof(pool));
-    pool.workers = bd_cpu_count() - 1;
-    if (pool.workers > 4) pool.workers = 4;
-    if (pool.workers < 1) pool.workers = 1;
-    if (bd_test_scan_workers) pool.workers = bd_test_scan_workers < 0 ? 0 : bd_test_scan_workers;
-    if (pool.workers > HASH_MAX_WORKERS) pool.workers = HASH_MAX_WORKERS;
-    pool.low = bd_option_get(cat, "low_priority");
+    hash_pool *pool = calloc(1, sizeof(*pool));
+    if (!pool) s = bd_fail(cat, BD_ERR_NOMEM, "out of memory");
+    else {
+        pool->workers = bd_cpu_count() - 1;
+        if (pool->workers > 4) pool->workers = 4;
+        if (pool->workers < 1) pool->workers = 1;
+        if (bd_test_scan_workers) pool->workers = bd_test_scan_workers < 0 ? 0 : bd_test_scan_workers;
+        if (pool->workers > HASH_MAX_WORKERS) pool->workers = HASH_MAX_WORKERS;
+        pool->low = bd_option_get(cat, "low_priority");
+    }
     for (size_t i = 0; i < len && s == BD_OK; i++) {
         in_use_files files = {NULL, 0};
         if (only_in_use && in_use_under(&iu, list[i].path, &files) != 0) {
@@ -6711,7 +7326,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
         if (only_in_use && !files.n) continue;
         bd_logf(log, log_ctx, "scanning %s", list[i].path);
         bd_scan_stats before = *stats;
-        s = scan_source(cat, &skip, bitrot, &pool, list[i].id, list[i].path, scan_ms, only_in_use ? &files : NULL, stats, log,
+        s = scan_source(cat, &skip, bitrot, pool, list[i].id, list[i].path, scan_ms, only_in_use ? &files : NULL, stats, log,
                         log_ctx);
         in_use_files_free(&files);
         if (s == BD_OK && stats->roots_emptied > before.roots_emptied) {
@@ -6726,7 +7341,8 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
             free(p);
         }
     }
-    pool_stop(&pool);
+    if (pool) pool_stop(pool);
+    free(pool);
     skip_free(&skip);
     if (!only_in_use) note_root_disks(cat, list, len);
     for (size_t i = 0; i < len; i++) free(list[i].path);

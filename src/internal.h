@@ -709,6 +709,12 @@ int bd_dirty_pause(bd_catalog *cat);
 int bd_dirty_again(bd_catalog *cat);
 void bd_dirty_end(bd_catalog *cat);
 int bd_dirty_left(const bd_catalog *cat);
+/* A file is about to get its row, with its contents (size bytes) read, one
+ * version and no copy, in this transaction: counted here, and the kind to
+ * write in the row (nodes.kind), so that it need not be read again when the
+ * transaction ends. 0: give it none (the row's trigger tells of it, as of
+ * any other); -1 when that could not be worked out. */
+int64_t bd_kind_fresh(bd_catalog *cat, int64_t source_id, int64_t size);
 /* How many copies were recorded on a drive since bd_wrote_begin. */
 void bd_wrote_begin(bd_catalog *cat, int64_t media_id);
 int64_t bd_wrote(bd_catalog *cat, int64_t media_id);

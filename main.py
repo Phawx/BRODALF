@@ -45,12 +45,20 @@ def step(name, press=None):
     try:
         for t in app.uia(d).descendants(control_type="Text"): print("  UIA", repr(t.window_text()))
     except Exception as e: print("uia", e)
-    if press: app.button(press, d); time.sleep(1)
+    if press:
+        try: app.button(press, d)
+        except Exception as e: print("PRESS", e)
+        time.sleep(1)
 try:
     app.shot("1-open"); print(app.texts())
+    step("2-blue", "Bring in what"); time.sleep(5); app.shot("2-blue-in")
     red.plug()
-    step("2-plugged", "Not now")
-    time.sleep(2); app.shot("3-not-now"); print(app.texts())
+    step("3-red", "Not now")
+    time.sleep(3); app.shot("3-not-now")
+    for t in ("1 warning", "2 warnings"):
+        try: app.button(t)
+        except Exception as e: print(e)
+    time.sleep(1); app.shot("3-warnings"); print(app.texts())
     try: app.button("Bring in what this drive knows")
     except Exception as e: print(e)
     time.sleep(6)

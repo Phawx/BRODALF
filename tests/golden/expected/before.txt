@@ -493,6 +493,8 @@ $ sets --json
   "files_not_read_yet": 0,
   "files_could_not_read": 0,
   "files_cloud_only": 0,
+  "files_older_here": 0,
+  "files_missing_here": 0,
   "folders_could_not_read": 0,
   "roots_not_found": 0,
   "roots_to_scan": 0,
@@ -518,6 +520,8 @@ $ sets --json
   "files_not_read_yet": 0,
   "files_could_not_read": 0,
   "files_cloud_only": 0,
+  "files_older_here": 0,
+  "files_missing_here": 0,
   "folders_could_not_read": 0,
   "roots_not_found": 0,
   "roots_to_scan": 0,
@@ -550,6 +554,8 @@ $ need --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -623,6 +629,8 @@ $ at-risk --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -636,6 +644,7 @@ $ at-risk --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -647,6 +656,7 @@ $ at-risk --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -658,6 +668,7 @@ $ at-risk --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -669,6 +680,7 @@ $ at-risk --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -729,6 +741,8 @@ $ at-risk --all --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -742,6 +756,7 @@ $ at-risk --all --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -753,6 +768,7 @@ $ at-risk --all --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -764,6 +780,7 @@ $ at-risk --all --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -775,6 +792,7 @@ $ at-risk --all --json
    "copies": 1,
    "places": 1,
    "changed_since_backup": false,
+   "backed_up_copies_gone": false,
    "same_place": false,
    "unknown_place": false,
    "unread": ""
@@ -870,6 +888,8 @@ $ pending --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -948,6 +968,8 @@ $ pending --all --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -970,6 +992,8 @@ $ pending Blue --all --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -1051,6 +1075,8 @@ $ pending Red --all --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -1093,6 +1119,8 @@ $ preview Blue --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -1141,6 +1169,8 @@ $ preview Red --json
  "files_not_read_yet": 0,
  "files_could_not_read": 0,
  "files_cloud_only": 0,
+ "files_older_here": 0,
+ "files_missing_here": 0,
  "folders_could_not_read": 0,
  "roots_not_found": 0,
  "roots_to_scan": 0,
@@ -1283,6 +1313,7 @@ $ largest --json
   "copies": 2,
   "places": 2,
   "changed_since_backup": false,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1294,6 +1325,7 @@ $ largest --json
   "copies": 2,
   "places": 2,
   "changed_since_backup": false,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1305,6 +1337,7 @@ $ largest --json
   "copies": 2,
   "places": 2,
   "changed_since_backup": false,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1316,6 +1349,7 @@ $ largest --json
   "copies": 2,
   "places": 2,
   "changed_since_backup": false,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1327,6 +1361,7 @@ $ largest --json
   "copies": 1,
   "places": 1,
   "changed_since_backup": false,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1338,6 +1373,7 @@ $ largest --json
   "copies": 2,
   "places": 2,
   "changed_since_backup": false,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1349,6 +1385,7 @@ $ largest --json
   "copies": 2,
   "places": 2,
   "changed_since_backup": false,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1360,6 +1397,7 @@ $ largest --json
   "copies": 1,
   "places": 1,
   "changed_since_backup": false,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1371,6 +1409,7 @@ $ largest --json
   "copies": 1,
   "places": 1,
   "changed_since_backup": false,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1382,6 +1421,7 @@ $ largest --json
   "copies": 2,
   "places": 2,
   "changed_since_backup": false,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1393,6 +1433,7 @@ $ largest --json
   "copies": 2,
   "places": 2,
   "changed_since_backup": false,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1404,6 +1445,7 @@ $ largest --json
   "copies": 2,
   "places": 2,
   "changed_since_backup": false,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1415,6 +1457,7 @@ $ largest --json
   "copies": 1,
   "places": 1,
   "changed_since_backup": false,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1426,6 +1469,7 @@ $ largest --json
   "copies": 2,
   "places": 2,
   "changed_since_backup": false,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1448,6 +1492,7 @@ $ largest 3 --json
   "copies": 2,
   "places": 2,
   "changed_since_backup": false,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1459,6 +1504,7 @@ $ largest 3 --json
   "copies": 2,
   "places": 2,
   "changed_since_backup": false,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1470,6 +1516,7 @@ $ largest 3 --json
   "copies": 2,
   "places": 2,
   "changed_since_backup": false,
+  "backed_up_copies_gone": false,
   "same_place": false,
   "unknown_place": false,
   "unread": ""
@@ -1989,11 +2036,12 @@ $ restore-plan --json
   }
  ],
  "files": 14,
+ "files_gone_in_change": 0,
+ "files_came_in_change": 0,
  "files_no_copy": 0,
  "files_retired": 0,
  "files_no_good_copy": 0,
- "files_older_version": 0,
- "files_not_sure": 0
+ "files_older_version": 0
 }
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
@@ -2019,11 +2067,12 @@ $ restore-plan --root Docs --json
   }
  ],
  "files": 7,
+ "files_gone_in_change": 0,
+ "files_came_in_change": 0,
  "files_no_copy": 0,
  "files_retired": 0,
  "files_no_good_copy": 0,
- "files_older_version": 0,
- "files_not_sure": 0
+ "files_older_version": 0
 }
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
@@ -2049,11 +2098,12 @@ $ restore-plan --deleted --json
   }
  ],
  "files": 1,
+ "files_gone_in_change": 0,
+ "files_came_in_change": 0,
  "files_no_copy": 0,
  "files_retired": 0,
  "files_no_good_copy": 0,
- "files_older_version": 0,
- "files_not_sure": 0
+ "files_older_version": 0
 }
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
@@ -2061,7 +2111,8 @@ $ restore-plan --before 2100-01-01
 [exit 0]
 plug these in, in this order:
   1. Blue: 14 files (19 KB)  [connected]
-14 files to restore, 0 with no copy anywhere
+14 files to restore, 0 never backed up as they were then
+every file comes back as the scan of <today> found it
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
 $ restore-plan --before 2100-01-01 --json
@@ -2083,9 +2134,9 @@ $ restore-plan --before 2100-01-01 --json
  "files_retired": 0,
  "files_no_good_copy": 0,
  "files_older_version": 0,
- "files_not_sure": 0,
- "not_sure": [],
- "deletions_known_since_ms": 0
+ "as_of_scan_ms": <now>,
+ "as_of_not_sure": false,
+ "no_copy": []
 }
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
@@ -2246,7 +2297,8 @@ $ restore-plan --before <today>
 [exit 0]
 plug these in, in this order:
   1. Red: 11 files (15 KB)  [connected]
-11 files to restore, 0 with no copy anywhere
+11 files to restore, 0 never backed up as they were then
+every file comes back as the scan of <today> found it
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
 $ restore-plan --before <today> --json
@@ -2268,9 +2320,9 @@ $ restore-plan --before <today> --json
  "files_retired": 0,
  "files_no_good_copy": 0,
  "files_older_version": 0,
- "files_not_sure": 0,
- "not_sure": [],
- "deletions_known_since_ms": 0
+ "as_of_scan_ms": <now>,
+ "as_of_not_sure": false,
+ "no_copy": []
 }
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
@@ -2278,7 +2330,8 @@ $ restore-plan --before <today>
 [exit 0]
 plug these in, in this order:
   1. Red: 13 files (17 KB)  [connected]
-13 files to restore, 0 with no copy anywhere
+13 files to restore, 0 never backed up as they were then
+every file comes back as the scan of <today> found it
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
 $ restore-plan --before <today> --json
@@ -2300,9 +2353,9 @@ $ restore-plan --before <today> --json
  "files_retired": 0,
  "files_no_good_copy": 0,
  "files_older_version": 0,
- "files_not_sure": 0,
- "not_sure": [],
- "deletions_known_since_ms": 0
+ "as_of_scan_ms": <now>,
+ "as_of_not_sure": false,
+ "no_copy": []
 }
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 

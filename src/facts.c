@@ -1271,6 +1271,7 @@ static void fact_fn(sqlite3_context *ctx, int argc, sqlite3_value **argv)
         sqlite3_result_int(ctx, p.good);
         break;
     case BD_FACT_HELD: sqlite3_result_int(ctx, h->f.cur_held); break;
+    case BD_FACT_GONE: sqlite3_result_int(ctx, h->f.copies_gone); break;
     case BD_FACT_BACKED_UP: sqlite3_result_int(ctx, h->f.backed_up); break;
     case BD_FACT_RESTORABLE: sqlite3_result_int(ctx, h->f.restorable); break;
     case BD_FACT_RESTORE_RANK: sqlite3_result_int64(ctx, h->f.restore_version - BD_KIND_CURRENT); break;
@@ -1384,7 +1385,7 @@ static int audit_file(void *ctx, bd_pass *w, const bd_pass_file *f)
     /* What follows, from its rows and from its kind. */
     static const struct { const char *name; size_t off; } SAME[] = {
 #define F(x) {#x, offsetof(bd_pass_file, x)}
-        F(deleted), F(unread), F(online), F(cur_available), F(any_available), F(restore_available), F(cur_copy), F(any_copy), F(place_only),
+        F(deleted), F(unread), F(online), F(cur_available), F(any_available), F(restore_available), F(cur_copy), F(copies_gone), F(behind), F(any_copy), F(place_only),
         F(cur_ok), F(older_ok), F(copies_counted), F(bad_connected), F(oo), F(cp), F(older_only), F(backed_up), F(cur_held), F(restorable)
 #undef F
     };

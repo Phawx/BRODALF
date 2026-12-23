@@ -381,6 +381,7 @@ void bd_pass_settle(const bd_pass *w, bd_pass_file *f, const bd_pass_copy *cs, i
     f->any_available = any_available;
     f->restore_available = best_available;
     f->place_only = !cur_drive && (f->cur_ok || (any_ok && !f->any_copy));
+    f->copies_gone = f->backed_up && !f->cur_copy && !f->place_only;
     if (f->unread) f->cur_available = f->cur_copy = 0;
     f->restorable = cur_restorable || best;
     f->cur_restorable = cur_restorable;

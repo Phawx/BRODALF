@@ -7216,6 +7216,10 @@ msgstr "Aún sin leer: el análisis se detuvo antes. "
 msgid "The scan could not read it. "
 msgstr "El análisis no pudo leerlo. "
 
+msgid ""
+"Backed up, but its copies were found damaged or missing, or are on a lost drive. "
+msgstr "Tiene copia de seguridad, pero sus copias están dañadas o faltan, o están en una unidad perdida. "
+
 msgid "Changed since its last backup. "
 msgstr "Ha cambiado desde su última copia de seguridad. "
 

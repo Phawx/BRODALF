@@ -3325,6 +3325,8 @@ typedef struct {
                            Since 0.22.0 always 0: each separate physical drive is a
                            place of its own and a "kept in" text no longer merges
                            drives (critique 0.21.0, 15); kept for scripts */
+    int copies_gone;    /* a backup did copy the file as it is now, but each copy was found damaged or missing since, or
+                           is on a drive marked lost: it did not change since its last backup */
     int older_copies;   /* the current version has no good copy anywhere, but an
                            older version has: the file changed since its last backup */
     /* A cloud file that is online-only on this PC (OneDrive, Dropbox): 1

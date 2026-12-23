@@ -5391,6 +5391,7 @@ static int print_risk(void *ctx, const bd_risk_info *r)
         j_int("copies", r->copies);
         j_int("places", r->places);
         j_bool("changed_since_backup", r->older_copies);
+        j_bool("backed_up_copies_gone", r->copies_gone);
         j_bool("same_place", r->same_place);
         j_bool("unknown_place", 0); /* before 0.20.0: a drive with no place set; such a drive is now a place of its own */
         j_str("unread", unread_word(r->unread));
@@ -5402,7 +5403,8 @@ static int print_risk(void *ctx, const bd_risk_info *r)
     if (r->copies == 0) printf("  %s: ", r->unread && r->older_copies ? "no copy as it is now" : p->none_words ? p->none_words : "no copy");
     else printf("  %d %s in %d %s: ", r->copies, r->copies == 1 ? "copy" : "copies", r->places, r->places == 1 ? "place" : "places");
     printf("%s/%s (%s)%s%s%s\n", r->source_name, shown_name(r->rel_path), size,
-           r->older_copies ? ", changed since its last backup" : "", unread_words(r->unread), list_twin(r->source_name, r->rel_path));
+           r->copies_gone ? ", backed up, but its copies were found damaged or missing, or are on a lost drive"
+           : r->older_copies ? ", changed since its last backup" : "", unread_words(r->unread), list_twin(r->source_name, r->rel_path));
     return 0;
 }
 
@@ -7918,8 +7920,8 @@ static int64_t g_rs_before;
 
 /* What the date of --before stood for: the scan whose files a restore
  * gives. 1 when the PC's clock was wrong around then, so that it may be
- * another one that was meant. */
-static int say_then(bd_catalog *cat, int64_t source_id, int plan)
+ * another one that was meant. not_all: some are not as they were then. */
+static int say_then(bd_catalog *cat, int64_t source_id, int plan, int64_t not_all)
 {
     bd_then t;
     if (bd_then_get(cat, g_rs_before, source_id, &t) != BD_OK) return 1;
@@ -7931,7 +7933,7 @@ static int say_then(bd_catalog *cat, int64_t source_id, int plan)
     char day[48];
     format_day(t.scan_ms, day, sizeof(day));
     if (t.scan_ms)
-        printf("every file %s as the scan of %s found it\n", plan ? "comes back" : "is", day);
+        printf(not_all ? "every other file %s as the scan of %s found it\n" : "every file %s as the scan of %s found it\n", plan ? "comes back" : "is", day);
     if (t.unsure)
         printf("the clock of this PC was wrong around then, so the scan you mean may be the one before that or the one after:\n"
                "look at a file or two you know; another --before time gives another scan\n");
@@ -8043,7 +8045,7 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
         j_int("files_link", rs->files_link);
         j_int("files_no_good_copy", rs->files_no_good_copy);
         j_int("files_before_burst", rs->files_before_burst);
-        if (g_rs_before) say_then(cat, g_rs_source, 0);
+        if (g_rs_before) say_then(cat, g_rs_source, 0, 0);
         if (g_rs_nothing) j_str("nothing_to_restore", g_rs_nothing);
         J_ARR("conflicts");
         bd_list_restore_conflicts(cat, print_conflict, &conflicts);
@@ -8098,7 +8100,7 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
                "files rewritten at once (each is named above); what that scan found is kept (versions lists it)\n",
                (long long)rs->files_before_burst, rs->files_before_burst == 1 ? " goes back" : "s go back",
                rs->files_before_burst == 1 ? "it was" : "they were");
-    if (g_rs_before) say_then(cat, g_rs_source, 0);
+    if (g_rs_before) say_then(cat, g_rs_source, 0, rs->files_no_copy + rs->files_older_version + rs->files_offline + rs->files_failed + rs->files_conflict);
     if (rs->files_beside)
         printf("%lld file%s restored beside another file already where %s, as \"name (restored <day>)\""
                " (each is named above)\n", (long long)rs->files_beside, rs->files_beside == 1 ? " was" : "s were",
@@ -14828,7 +14830,7 @@ static int run(int argc, char **argv)
             j_int("files_older_version", counts.files_older);
             if (s == BD_OK && !total && !counts.files_checked)
                 j_str("nothing_to_restore", nothing_why(cat, source_id, rel, &ro, g_before_text));
-            if (g_rs_before && say_then(cat, source_id, 1)) problems = 1;
+            if (g_rs_before && say_then(cat, source_id, 1, none + counts.files_older)) problems = 1;
             if (g_rs_before) {
                 J_ARR("no_copy");
                 bd_list_restore_no_copy(cat, source_id, rel, &ro, no_copy_cb, NULL);
@@ -14874,7 +14876,7 @@ static int run(int argc, char **argv)
                 bd_list_restore_no_copy(cat, source_id, rel, &ro, no_copy_cb, &named);
                 if (named > NO_COPY_SHOWN) printf("  and %d more (--json lists them all)\n", named - NO_COPY_SHOWN);
             }
-            if (g_rs_before && say_then(cat, source_id, 1)) problems = 1;
+            if (g_rs_before && say_then(cat, source_id, 1, none + counts.files_older)) problems = 1;
             retired_names rn;
             char rw[1400];
             if (counts.files_retired && retired_find(cat, source_id, rel, 0, &rn)) {

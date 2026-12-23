@@ -629,6 +629,7 @@ typedef struct {
     int bad_connected;     /* a damaged or missing copy on a plugged-in drive */
     int64_t restore_version; /* BD_SQL_RESTORE_VERSION, or 0 */
     int restorable;        /* some version can be restored */
+    int copies_gone;       /* BD_FACT_GONE */
     int cur_restorable;    /* ... the current one, from a copy of its own */
     int backed_up;         /* a backup to some drive took in its contents now (CURRENT_BACKED_UP in backup.c) */
     /* Toward the copies wanted: oo why no copy is the file as it is now: 1
@@ -792,6 +793,7 @@ int64_t bd_kinds_files(const bd_facts *f, bd_kind_fn want, void *ctx, int64_t *b
 #define BD_FACT_RESTORE_RANK 9 /* the version a restore gives: 0 the current one, else which older one with copies */
 #define BD_FACT_DISK 10     /* a copy that counts is on the disk of drive arg */
 #define BD_FACT_GOOD_ON 11  /* drive arg has a good copy of the current version */
+#define BD_FACT_GONE 13     /* a backup copied the current version, but no drive that is not lost has a good copy now */
 #define BD_FACT_HELD 12     /* its contents now were found in a mass change not accepted yet */
 #define BD_TEXT(x) BD_TEXT_(x)
 #define BD_TEXT_(x) #x

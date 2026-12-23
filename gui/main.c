@@ -14153,6 +14153,7 @@ static int risk_file_cb(void *ctx, const bd_risk_info *r)
     else if (r->unread && r->older_copies) wcscat(note, T(L"Changed since its last backup, and the scan could not read it. "));
     else if (r->unread == BD_UNREAD_NOT_YET) wcscat(note, T(L"Not read yet: the scan was stopped before it. "));
     else if (r->unread) wcscat(note, T(L"The scan could not read it. "));
+    else if (r->copies_gone) wcscat(note, T(L"Backed up, but its copies were found damaged or missing, or are on a lost drive. "));
     else if (r->older_copies) wcscat(note, T(L"Changed since its last backup. "));
     const wchar_t *cells[] = {file, copies, places, size, note};
     lv_row(f->lv, cells, 5);
@@ -30502,6 +30503,10 @@ static void card_state(hd_card *c, const drive_snap *d, const drive_fig *g)
             c->tone = TONE_WARN;
             c->roots_unread = 1;
             swprintf(c->chip, 120, L"%ls", T(L"Up to date for what could be read"));
+        } else if (g_figs && g_figs->us.files_older_here + g_figs->us.files_missing_here > 0) {
+            /* Those it lacks are not backed up until they are up to date here. */
+            c->tone = TONE_WARN;
+            swprintf(c->chip, 120, L"%ls", T(L"Up to date as of the last scan"));
         } else if (g_figs && scan_is_old(g_figs->oldest_scan_ms)) {
             c->scan_old = 1;
             swprintf(c->chip, 120, L"%ls", T(L"Up to date as of the last scan"));

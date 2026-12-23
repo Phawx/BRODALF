@@ -7255,6 +7255,10 @@ msgstr "Noch nicht gelesen: Der Scan wurde vorher abgebrochen. "
 msgid "The scan could not read it. "
 msgstr "Der Scan konnte es nicht lesen. "
 
+msgid ""
+"Backed up, but its copies were found damaged or missing, or are on a lost drive. "
+msgstr "Gesichert, aber die Kopien wurden beschädigt oder gar nicht mehr gefunden oder sind auf einem verlorenen Laufwerk. "
+
 msgid "Changed since its last backup. "
 msgstr "Seit der letzten Sicherung geändert. "
 

@@ -242,6 +242,7 @@ if want("b2-2"):
     expect(None, "b2-2: Blue dies", "drive-lost", db, "Blue", "broken", "--yes")
     expect(0, "b2-2: scan", "scan", db, no_any="ransomware")
     expect(0, "b2-2: changed", "changed", db, no_any="ransomware", no_out="f001.txt")
+    expect(2, "b2-2: at-risk", "at-risk", db, "--all", out="R/f001.txt (16 bytes), backed up, but its copies", no_out="R/f001.txt (16 bytes), changed since")
     expect(0, "b2-2: Red takes them", "backup", db, ds["Red"], no_any="ransomware")
 
 if want("b2-2-missing"):

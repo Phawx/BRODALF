@@ -6353,6 +6353,10 @@ msgstr ""
 msgid "The scan could not read it. "
 msgstr ""
 
+msgid ""
+"Backed up, but its copies were found damaged or missing, or are on a lost drive. "
+msgstr ""
+
 msgid "Changed since its last backup. "
 msgstr ""
 

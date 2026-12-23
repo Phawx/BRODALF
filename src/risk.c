@@ -116,7 +116,8 @@ static bd_status at_risk(bd_catalog *cat, const bd_target *t, int64_t source_id,
     char *kinds = f ? bd_kinds_json(f, is_short, &c) : NULL;
     if (kinds && sqlite3_prepare_v2(cat->db,
                            "SELECT n.id, n.source_id, s.name, n.rel_path, " BD_SQL_SIZE_NOW("n") ", " BD_SQL_FACT("n", BD_FACT_CP) " AS cp,"
-                           " " BD_SQL_FACT("n", BD_FACT_OLDER) ", " BD_SQL_FACT("n", BD_FACT_OO) " AS oo, COALESCE(NULLIF(n.unread,0),1)"
+                           " " BD_SQL_FACT("n", BD_FACT_OLDER) ", " BD_SQL_FACT("n", BD_FACT_OO) " AS oo, COALESCE(NULLIF(n.unread,0),1), "
+                           " " BD_SQL_FACT("n", BD_FACT_GONE)
                            " FROM bd_ids(?1) j CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=j.value JOIN sources s ON s.id=n.source_id"
                            " ORDER BY cp, s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE",
                            -1, &q, NULL) == SQLITE_OK) {
@@ -141,6 +142,8 @@ static bd_status at_risk(bd_catalog *cat, const bd_target *t, int64_t source_id,
         info.older_copies = sqlite3_column_int(q, 6);
         info.online_only = sqlite3_column_int(q, 7) < 3 ? sqlite3_column_int(q, 7) : 0;
         info.unread = sqlite3_column_int(q, 7) < 3 ? 0 : (bd_unread_why)sqlite3_column_int(q, 8);
+        info.copies_gone = !info.copies && !info.unread && !info.online_only && sqlite3_column_int(q, 9);
+        if (info.copies_gone) info.older_copies = 0;
         if (fn(ctx, &info) != 0) break;
     }
     sqlite3_finalize(q);
@@ -254,6 +257,8 @@ bd_status bd_list_largest(bd_catalog *cat, int limit, bd_risk_fn fn, void *ctx)
         info.size = sqlite3_column_int64(q, 4);
         info.copies = info.places = h->f.cp;
         info.older_copies = h->f.older_only;
+        info.copies_gone = !h->f.cp && !h->f.oo && h->f.copies_gone;
+        if (info.copies_gone) info.older_copies = 0;
         info.online_only = h->f.online;
         info.unread = h->f.oo < 3 ? 0 : sqlite3_column_int(q, 6) ? (bd_unread_why)sqlite3_column_int(q, 6) : 1;
         if (fn(ctx, &info) != 0) break;

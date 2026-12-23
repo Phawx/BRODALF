@@ -1,43 +1,46 @@
-from b4 import *
-import winreg
-base=own_files()
+from flow import *
+base=own_files(); H=tree_hash(base)
 red=Drive("Red WD", mb=2500); stick=Drive("KINGSTON", fs="exfat", mb=1600)
 print(red.root, stick.root)
-# --- installer
-def inst():
-    p=subprocess.Popen([str(HERE/"setup.exe")]); time.sleep(4); shot("inst1")
-    from pywinauto import Application
-    d=[x for x in tops() if "Setup" in x[2] or "BRODALF" in x[2]]; print(d)
-    h=d[0][0]; front(h); print(dump(h))
-    for i in range(3):
-        keys("{ENTER}",2.5); shot(f"inst{i+2}"); print([x for x in tops() if "BRODALF" in x[2]]); print(dump(h))
-        if "Open BRODALF now" in dump(h): break
-    time.sleep(2); shot("inst-finish"); keys("{ENTER}",5); shot("first-start")
-    print(tops())
-step("installer", inst)
-print(ps(r"Get-ChildItem -Recurse $env:LOCALAPPDATA\Programs\BRODALF; Get-ChildItem $env:APPDATA\Microsoft\Windows\'Start Menu'\Programs; Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BRODALF; cmd /c assoc .brodalf"))
-main=[x for x in tops() if x[1]=="BrodalfMain"]
-print(main)
-h=main[0][0]; pid=wintypes.DWORD(); U.GetWindowThreadProcessId(h,ctypes.byref(pid)); pid=pid.value
-def first():
-    front(h); shot("main"); print(dump(h)); say(pid)
-    keys("^n",1.5); shot("ctrl-n"); say(pid)
-step("first", first)
-def newdb():
-    d=wait_dialog(pid,3)
-    if not d:
-        keys("%f",.7); shot("file-menu"); keys("n",1.5); d=wait_dialog(pid,5)
-    print("dialog",d); shot("newdb"); print(dump(d[0])); print(td(d[0]))
-    press(d[0],"Add"); time.sleep(1); shot("add-folder"); say(pid)
-    pick(base+r"\Documents"); shot("after-add"); say(pid)
-    press(d[0],"Add"); pick(base+r"\Pictures"); shot("after-add2"); print(dump(d[0]))
-    # OK with default
-    for t in ("Next","OK","Create","Continue"):
-        if press(d[0],t): break
-    time.sleep(1.5); shot("save-as"); say(pid)
-step("newdb", newdb)
-def save():
-    typ(r"C:\Users\Public\My backups"); shot("save-name"); keys("{ENTER}",3); shot("after-save"); say(pid)
-    time.sleep(3); shot("after-save2"); print(dump(h)); say(pid)
-step("save", save)
-print(ps(r"Get-ChildItem C:\Users\Public\*.brodalf"))
+def a():
+    start(); look("start"); wiz_new([base+r"\Documents",base+r"\Pictures"], r"C:\Users\Public\My backups","wiz")
+step("wizard",a)
+def dlgloop(tag, answers, n=8, t=6):
+    """answers dialogs in turn, by the first matching button"""
+    for i in range(n):
+        d=dlg(t)
+        if not d: print("no dialog"); return
+        look(f"{tag}-{i}")
+        txt=dump(d[0])+td(d[0]); done=False
+        for a in answers:
+            if a==("ENTER",): keys("{ENTER}",1.5); done=True; break
+            if repr(a)[1:-1] in txt or a in txt:
+                if press(d[0],a): done=True; time.sleep(1.2); break
+        if not done: print("NO ANSWER for", wtext(d[0])); front(d[0]); keys("{ESC}",1)
+def b():
+    # whatever is on offer for the drives plugged in
+    d=dlg(4)
+    if not d: print("no offer by itself; press Back up"); btn("Back up"); time.sleep(1); shot("backup-menu"); print(menu_items()); keys("{DOWN}{ENTER}",2)
+    dlgloop("setup",["Set it up as a backup drive","Set up drive","Back up now","Not now"])
+    idle(120); time.sleep(1); look("backup1-done"); main_text()
+step("first backup",b)
+def c():
+    front(APP["h"]); dlgloop("after1",["Not now","Close","OK"],3,3); btn("Back up"); time.sleep(1); shot("backup-menu2"); print(menu_items()); keys("{ESC}{ESC}",1)
+    for i in range(1,7):
+        front(APP["h"]); keys("^%d"%i,1.2); look(f"tab{i}"); main_text()
+    keys("^1")
+step("tabs",c)
+print(ps(f"Get-ChildItem {red.root},{stick.root} -Recurse -Depth 2 | select FullName,Length | ft -auto | out-string -width 200"))
+for r in (red.root,stick.root):
+    for p in Path(r).glob("BRODALF/READ ME.txt"): print(p, "\n", p.read_text("utf-8-sig","replace"))
+def d_():
+    front(APP["h"]); btn("Check drive"); time.sleep(1); shot("check-menu"); print(menu_items()); keys("{DOWN}{ENTER}",2)
+    dlgloop("check",["Check every copy"]); idle(120); look("check-done"); main_text()
+step("check",d_)
+def e():
+    front(APP["h"]); keys("^6",1); btn("Restore everything"); time.sleep(1); look("restore-all"); keys("{ESC}",1); look("restore-esc"); main_text()
+step("restore",e)
+def f():
+    front(APP["h"]); btn("Drives"); time.sleep(1); look("drives"); print(menu_items()); keys("{ESC}{ESC}"); btn("Settings"); look("settings"); keys("{ESC}"); btn("Files at risk"); look("risk"); keys("{ESC}")
+step("others",f)
+step("quit",quit_app); shot("end")

@@ -56,6 +56,7 @@ enum {
     FRAME = FRAME_HEAD + PAGE,     /* a frame as SQLite sees it */
     WAL_HEAD = 32,
     GATHER = 256,                  /* blocks written in one call: 1 MB */
+    FOLD_AT = 4096,                /* frames in the log: 16 MB */
     AHEAD = 64                     /* blocks read in one call: 256 KB */
 };
 #define LOCK_BYTES 0x40000000 /* SQLite's PENDING_BYTE */
@@ -1597,6 +1598,33 @@ static char *os_path(const char *path)
     return r;
 }
 
+/* A log that belongs to no file here keeps its bytes under another name. */
+static int set_log_aside(const char *path, bd_pf_report *rep)
+{
+    char *from = sqlite3_mprintf("%s-wal", path);
+    int rc = -1;
+    for (int i = 1; from && i < 1000 && rc == -1; i++) {
+        char *to = sqlite3_mprintf("%s-wal-unused-%d", path, i);
+        bd_stat_t st;
+        if (to && bd_stat_ex(to, &st) == 1) rc = bd_rename_noreplace(from, to);
+        sqlite3_free(to);
+    }
+    sqlite3_free(from);
+    return rc == 0 ? BD_PF_OK : say(rep, BD_PF_IO, "a log left from another database (its name ends in -wal) could not be given another name");
+}
+
+/* path, or where it leads when it is a link: the log lies beside the file
+ * itself, and a file written anew takes the place of the file, not of the
+ * link. sqlite3_free it. */
+static char *without_link(const char *path)
+{
+    bd_stat_t st;
+    char *to = bd_stat(path, &st) == 0 && st.is_link ? bd_link_target(path, NULL) : NULL;
+    char *r = sqlite3_mprintf("%s", to ? to : path);
+    free(to);
+    return r;
+}
+
 static bd_pf *pf_new(const char *path, sqlite3_vfs *os)
 {
     bd_pf *pf = sqlite3_malloc(sizeof(*pf));
@@ -1608,8 +1636,8 @@ static bd_pf *pf_new(const char *path, sqlite3_vfs *os)
     pf->m = sqlite3_mutex_alloc(SQLITE_MUTEX_RECURSIVE);
     pf->f = sqlite3_malloc(os->szOsFile);
     pf->one = sqlite3_malloc(PAGE);
-    pf->path = sqlite3_mprintf("%s", path);
-    char *p = os_path(path), *j = p ? sqlite3_mprintf("%s-journal", p) : NULL, *w = p ? sqlite3_mprintf("%s-wal", p) : NULL;
+    pf->path = without_link(path);
+    char *p = pf->path ? os_path(pf->path) : NULL, *j = p ? sqlite3_mprintf("%s-journal", p) : NULL, *w = p ? sqlite3_mprintf("%s-wal", p) : NULL;
     if (p && j && w) pf->name = (char *)sqlite3_create_filename(p, j, w, 0, NULL);
     sqlite3_free(p);
     sqlite3_free(j);
@@ -1624,7 +1652,7 @@ static bd_pf *pf_new(const char *path, sqlite3_vfs *os)
     char fs[32];
     /* On a new or longer file these file systems need their volume flushed
      * too; bd_fsync_volume knows which do, NTFS never. */
-    pf->flush_volume = bd_fs_name(path, fs, sizeof(fs)) != 0 || strcmp(fs, "NTFS") != 0;
+    pf->flush_volume = bd_fs_name(pf->path, fs, sizeof(fs)) != 0 || strcmp(fs, "NTFS") != 0;
 #endif
     return pf;
 }
@@ -1737,21 +1765,6 @@ static int verify_all(bd_pf *pf, int (*tick)(void *, int64_t, int64_t), void *ct
     return rc;
 }
 
-static int set_log_aside(bd_pf *pf, bd_pf_report *rep)
-{
-    log_close(pf);
-    char *from = sqlite3_mprintf("%s-wal", pf->path);
-    int rc = -1;
-    for (int i = 1; from && i < 1000 && rc == -1; i++) {
-        char *to = sqlite3_mprintf("%s-wal-unused-%d", pf->path, i);
-        bd_stat_t st;
-        if (to && bd_stat_ex(to, &st) == 1) rc = bd_rename_noreplace(from, to);
-        sqlite3_free(to);
-    }
-    sqlite3_free(from);
-    return rc == 0 ? BD_PF_OK : say(rep, BD_PF_IO, "the log that belongs to another file could not be set aside");
-}
-
 /* Which header counts, and what the log is. */
 static int find_state(bd_pf *pf, const uint8_t *key, int flags, bd_pf_report *rep)
 {
@@ -1822,7 +1835,8 @@ static int find_state(bd_pf *pf, const uint8_t *key, int flags, bd_pf_report *re
     int unclean = is == LOG_OURS || !twins;
 
     if ((flags & BD_PF_WITHOUT_LOG) && (is == LOG_OURS || is == LOG_OTHER)) {
-        if (!pf->ro && (rc = set_log_aside(pf, rep)) != BD_PF_OK) return rc;
+        log_close(pf);
+        if (!pf->ro && (rc = set_log_aside(pf->path, rep)) != BD_PF_OK) return rc;
         is = LOG_NONE;
         one_broken = 1; /* look at everything */
     }
@@ -1947,8 +1961,9 @@ int bd_pf_open(const char *path, const uint8_t *key, int flags, bd_pf **out, bd_
     /* Exclusive before anything is read: then SQLite keeps the log's index
      * in memory. The last one reads, and takes in a log a crash left. */
     if (rc == SQLITE_OK && !pf->ro)
-        rc = db_exec(pf->db, "PRAGMA locking_mode=EXCLUSIVE; PRAGMA synchronous=FULL; PRAGMA wal_autocheckpoint=4096;"
+        rc = db_exec(pf->db, "PRAGMA locking_mode=EXCLUSIVE; PRAGMA synchronous=FULL; "
                              "PRAGMA journal_size_limit=67108864;");
+    if (rc == SQLITE_OK && !pf->ro) rc = sqlite3_wal_autocheckpoint(pf->db, FOLD_AT);
     if (rc == SQLITE_OK) rc = db_exec(pf->db, "SELECT count(*) FROM sqlite_schema");
     if (rc == SQLITE_OK) {
         *out = pf;
@@ -2003,13 +2018,18 @@ int bd_pf_freeze(bd_pf *pf, bd_pf_report *rep)
     sqlite3_mutex *m = sqlite3_db_mutex(pf->db);
     sqlite3_mutex_enter(m);
     int rc = bd_pf_fold(pf, rep);
-    if (rc == BD_PF_OK) pf->frozen = 1;
+    if (rc == BD_PF_OK) {
+        pf->frozen = 1;
+        sqlite3_wal_autocheckpoint(pf->db, 0);
+    }
     sqlite3_mutex_leave(m);
     return rc;
 }
 void bd_pf_thaw(bd_pf *pf)
 {
-    if (!pf->ro) pf->frozen = 0;
+    if (pf->ro || !pf->frozen) return;
+    pf->frozen = 0;
+    sqlite3_wal_autocheckpoint(pf->db, FOLD_AT);
 }
 
 int bd_pf_close(bd_pf *pf, bd_pf_report *rep)
@@ -2162,6 +2182,12 @@ static int build_end(bd_pf *pf, int rc, const char *path, int replace, bd_pf_rep
     char *tmp = sqlite3_mprintf("%s", pf->path);
     pf_free(pf);
     if (!tmp) return say(rep, BD_PF_NOMEM, "out of memory");
+    if (code == BD_PF_OK && !replace) { /* of a database that was here before */
+        char *log = sqlite3_mprintf("%s-wal", path);
+        bd_stat_t st;
+        if (log && bd_stat_ex(log, &st) == 0 && bd_stat_ex(path, &st) == 1) code = set_log_aside(path, rep);
+        sqlite3_free(log);
+    }
     if (code == BD_PF_OK) {
         int r = replace ? bd_rename_replace(tmp, path) : bd_rename_noreplace(tmp, path);
         bd_stat_t st;
@@ -2211,7 +2237,7 @@ int bd_pf_create(const char *path, const bd_dbheader *h, const uint8_t *key, bd_
     return build_end(pf, page_put(pf, 1, page), path, 0, rep);
 }
 
-int bd_pf_recrypt(const char *path, const uint8_t *key, const bd_dbheader *new_h, const uint8_t *new_key, bd_pf_report *rep)
+static int recrypt(const char *path, const uint8_t *key, const bd_dbheader *new_h, const uint8_t *new_key, bd_pf_report *rep)
 {
     bd_pf *from, *to = NULL;
     bd_pf_report r;
@@ -2252,6 +2278,14 @@ int bd_pf_recrypt(const char *path, const uint8_t *key, const bd_dbheader *new_h
         return code;
     }
     return build_end(to, wrc, path, 1, rep);
+}
+
+int bd_pf_recrypt(const char *path, const uint8_t *key, const bd_dbheader *new_h, const uint8_t *new_key, bd_pf_report *rep)
+{
+    char *p = without_link(path);
+    int code = p ? recrypt(p, key, new_h, new_key, rep) : say(rep, BD_PF_NOMEM, "out of memory");
+    sqlite3_free(p);
+    return code;
 }
 
 /* ---- Packed copies -------------------------------------------------------------------------------------

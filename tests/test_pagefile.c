@@ -626,7 +626,32 @@ static void test_use(int enc)
         CHECK(bd_dbh_read(p, &seen) == 0 && (seen.flags & BD_DBH_HAS_RECOVERY) && seen.recovery_block[0] == 0x72, "recovery block");
     }
     /* Copies: every byte flipped somewhere is seen, and every length. */
+#ifndef _WIN32
+    /* Through a link: the log is beside the file, and the link stays one. */
+    const char *ln = in_dir("link.brodalf");
+    remove(ln);
+    CHECK(symlink(p, ln) == 0, "link");
+    CHECK(bd_pf_open(ln, g_key, 0, &pf, &rep) == 0 && change(pf, 0) == 0, "%s", rep.text);
+    CHECK(bd_stat_ex(w, &st) == 0, "the log is not beside the file");
+    CHECK(bd_pf_open(p, g_key, 0, &two, &rep) == BD_PF_BUSY, "opened twice, by its link");
+    CHECK(bd_pf_close(pf, &rep) == 0, "%s", rep.text);
+    header_for(&h, enc);
+    memset(h.key_block, 0x66, 96);
+    CHECK(bd_pf_recrypt(ln, enc ? g_key : NULL, &h, enc ? g_key : NULL, &rep) == 0, "%s", rep.text);
+    CHECK(bd_stat(ln, &st) == 0 && st.is_link && state_of(p, enc, 0, &rep, 1) == g_commits - 1, "%s", rep.text);
+    remove(ln);
+#endif
+    /* A log left from a database that is gone is not the new one's. */
+    gone(u);
+    FILE *stray = bd_fopen(in_dir("back.brodalf-wal"), "wb");
     image im = {0};
+    img_load(&im, p);
+    fwrite("BRDLLOG\x1a", 1, 8, stray);
+    fwrite(im.b + 100, 1, 9000, stray);
+    fclose(stray);
+    CHECK(bd_pf_unpack(k, g_key, u, &rep) == 0 && state_of(u, enc, 0, &rep, 1) == last, "%s", rep.text);
+    CHECK(bd_stat_ex(in_dir("back.brodalf-wal-unused-1"), &st) == 0, "the stray log is gone");
+    bd_remove(in_dir("back.brodalf-wal-unused-1"));
     img_load(&im, k);
     const char *kd = in_dir("copy-damaged.brodalf");
     for (int i = 0; i < 300; i++) {

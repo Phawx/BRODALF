@@ -17,10 +17,15 @@
  *
  * What it cannot show: a whole file (and its log) put back as it once was is
  * a good file. Its header's number and save id then are older than those of
- * the copies on the drives (bd_dbh_order). And of a log left by a crash whose
- * very last commit is damaged it cannot be told that this commit was once
- * whole: the state before it is given (report.log_tail says that something
- * followed). */
+ * the copies on the drives (bd_dbh_order). And a log left by a crash (at any
+ * other time there is none) looks the same whether the power went before its
+ * end was written or its end was damaged or cut off afterwards: the state
+ * after the last commit that is whole is given (report.log_tail counts what
+ * follows it). Damage before that is always seen.
+ *
+ * A path that is a link: the file it leads to is used, and the log lies
+ * beside that. The folder must take new files, or the first commit fails with
+ * SQLITE_CANTOPEN. */
 #ifndef BD_PAGEFILE_H
 #define BD_PAGEFILE_H
 
@@ -110,7 +115,7 @@ int bd_pf_write_header(bd_pf *pf, bd_pf_report *rep);
 int bd_pf_set_key_blocks(bd_pf *pf, const uint8_t key_block[BD_DBH_KEY_BLOCK], const uint8_t *recovery_block, bd_pf_report *rep);
 /* Encryption turned on or off, or a new master key: every page is written
  * into a new file beside it, which then takes its place. The database must not
- * be open. new_h: flags and key blocks for it (the rest is kept). A cut leaves
+ * be open, and the caller keeps others from opening it meanwhile. new_h: flags and key blocks for it (the rest is kept). A cut leaves
  * the old file or the new one. The old file's bytes stay on the disk until
  * something is written over them, which a program cannot make sure of. */
 int bd_pf_recrypt(const char *path, const uint8_t *key, const bd_dbheader *new_h, const uint8_t *new_key, bd_pf_report *rep);

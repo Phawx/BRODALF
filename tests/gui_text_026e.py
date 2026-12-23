@@ -50,7 +50,7 @@ def not_says(tag, *texts):
 
 
 # 15: plain copies of every version, and on lost drives, are named.
-says("15", "Copies of earlier versions and of deleted files are counted too.")
+says("15", "Plain copies of earlier versions and of deleted files are counted too.")
 if "lost_why" not in body("plain_on_cb"):
     bad("15: the drives with plain copies do not say which are marked lost")
 

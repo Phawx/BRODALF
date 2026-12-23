@@ -422,6 +422,8 @@ whether it is starred or encrypted. The buttons back up to that drive or
 to every plugged-in drive, list the files changed on it, and say which
 drive to plug in.
 
+![The Next backup tab: the files short of the copies you want](docs/images/gui-next-backup.png)
+
 **Local backups.** One row per drive, grouped by whether it is plugged in,
 not plugged in, or marked lost or broken: its name, whether it is plugged
 in, its copies, its space, its health (SMART, temperature, hours powered
@@ -434,6 +436,8 @@ button is then **Set up a drive...**), check it, open it in Explorer, list what 
 since its last backup, change its name and where it is kept, mark it lost
 or broken, show the status of every drive and the files at risk. **Back up to several drives at once** is
 here too (see [Backing up](#backing-up)).
+
+![The Local backups tab: a plugged-in drive and one kept elsewhere](docs/images/gui-local-backups.png)
 
 Below the tabs, BRODALF shows the **job** that is running (scan, backup,
 check or restore), with how many files and how much data, the data rate

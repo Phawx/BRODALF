@@ -813,6 +813,7 @@ int bd_skip_list_upgrade(bd_catalog *cat);
 #define BD_KEY_BLOCK 96
 int bd_catalog_key_block(bd_catalog *cat, uint8_t block[BD_KEY_BLOCK]);
 /* -1 nomem, -2 the block's Argon2 settings are out of range, -3 wrong */
+int bd_make_key_block(const char *pass, const uint8_t key[32], uint8_t block[BD_KEY_BLOCK]); /* 0, -1 nomem, -4 no random numbers */
 int bd_unwrap_key_block(const char *pass, const uint8_t block[BD_KEY_BLOCK], uint8_t key[32]);
 #define BD_KEY_BLOCK_BAD "the passphrase settings in this catalog are not ones BRODALF writes; the file may be damaged"
 /* Tests only: random bytes for keys, salts and nonces fail. */

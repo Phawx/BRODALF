@@ -233,19 +233,30 @@ static void test_change_time(void)
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     CHECK(ss.bytes_hashed == 0);
 
-    /* A catalog from before (no change times kept): the first scan only
-     * records them, it reads nothing; the next change is seen. */
+    /* No change time kept: that says nothing, so each file is read, once. */
+    int64_t all = (int64_t)(strlen("secret contents, version one") + strlen("other"));
     bd_exec(cat, "UPDATE nodes SET ctime_ns=NULL");
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
-    CHECK(ss.bytes_hashed == 0 && ss.files_changed == 0);
+    CHECK(ss.bytes_hashed == all && ss.files_changed == 0);
     CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE ctime_ns IS NOT NULL") == 2);
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(ss.bytes_hashed == 0);
     rewrite_keeping_time(at("ct/Src/vault.hc"), "secret");
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     CHECK(ss.files_changed == 1);
 
-    /* Where no change time is known (a FAT drive), it is as before. */
+    /* Where no change time is known (a FAT drive), one kept from before says
+     * nothing either: read once. From then on only a container is. */
     bd_test_no_change_time = 1;
     rewrite_keeping_time(at("ct/Src/vault.hc"), "Secret");
+    FILE *f = bd_fopen(at("ct/Src/other.txt"), "r+b"); /* not of just now */
+    CHECK(f && bd_set_mtime(f, (bd_now_ms() - 3600 * 1000) * 1000000) == 0);
+    if (f) fclose(f);
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(ss.files_changed == 1 && ss.bytes_hashed == all);
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(ss.files_changed == 0 && ss.bytes_hashed == (int64_t)strlen("secret contents, version one"));
+    rewrite_keeping_time(at("ct/Src/other.txt"), "Other");
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     CHECK(ss.files_changed == 0);
     REQUIRE_OK(bd_scan_ex(cat, &so, &ss, quiet, NULL), cat);

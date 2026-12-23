@@ -339,7 +339,7 @@ if want("54"):
                   out="nothing is starred", no_out="it holds every file")
     expect(0, "54: star", "star", db, "R", "f000.txt")
     expect(0, "54: back up", "backup", db, "Dropbox folder on the laptop")
-    expect(0, "54: up to date", "backup", db, "Dropbox folder on the laptop", "--scan", out="it holds every starred file")
+    expect(0, "54: up to date", "backup", db, "Dropbox folder on the laptop", "--scan", out="a copy of every starred file is on record there")
     o, _ = expect(0, "54: drives", "drives", db)
     for l in o.split("\n"):
         if l.startswith("Dropbox") and l.count("do not count") != 1:

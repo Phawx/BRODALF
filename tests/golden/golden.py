@@ -510,6 +510,7 @@ def same_disk(m):
 @made
 def damaged(m):
     """Copies a check found damaged or missing, and a file damaged on the PC."""
+    m.extra["BRODALF_TEST_NO_CTIME"] = "1" # damage moves no change time, writing it here does
     base_two(m)
     edit(m)
     m.do("scan")
@@ -533,7 +534,6 @@ def damaged(m):
     with open(p, "r+b") as f:
         f.write(b"zz")
     os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
-    m.extra["BRODALF_TEST_NO_CTIME"] = "1"
     m.do("scan", "--bitrot", ok=(0, 1, 2))
     m.lists += [("versions", "Photos", "2020/beach.jpg"), ("versions", "Photos", "cover.jpg")]
 

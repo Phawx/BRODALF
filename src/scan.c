@@ -1947,6 +1947,7 @@ typedef struct {
     const skip_list *skip;      /* the catalog's list */
     const skip_list *own_skip;  /* this backup root's own list */
     int bitrot;
+    int on_fat; /* the root's disk is FAT or exFAT: a change time there says nothing sure */
     int64_t source_id;
     const char *root;
     int64_t scan_ms; /* this scan's sources.scan_mark: no time to show */
@@ -4053,13 +4054,13 @@ static int scan_item(scan_ctx *c, const char *rel, const char *skey, const bd_st
          * programs do that, VeraCrypt containers by default): read it again
          * as a changed file. The same checksum is no new version. So is one
          * with the mark that says so (CTIME_RACY), one of which an older
-         * version was here, and, where no change time is known, one of a kind
+         * version was here, and, on a disk that keeps none, one of a kind
          * that keeps its size and date (few, but big). A cloud file is never
          * read here. */
         const unread_row *waits = had->flags & BD_KNOWN_UNREAD ? unread_find(c, node_id) : NULL;
-        int again_now = !st->online_only && (ctime_moved || (waits && waits->why >= BD_UNREAD_OLDER_NO) ||
-                                             (!ctime_ns && keeps_size_and_date(rel)));
-        if (!again_now) {
+        int read_now = !st->online_only && (ctime_moved || (waits && waits->why >= BD_UNREAD_OLDER_NO) ||
+                                             ((!ctime_ns || c->on_fat) && keeps_size_and_date(rel)));
+        if (!read_now) {
             if ((had->flags & BD_KNOWN_UNREAD) && unread_clear(c, node_id) != 0) { free(key); return 1; }
             /* One found damaged: where no change time is known, putting the
              * right contents back with the old date leaves no other sign, so
@@ -5618,6 +5619,8 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
     c.bitrot = bitrot;
     c.source_id = source_id;
     c.root = root;
+    char fs[16];
+    c.on_fat = bd_fs_name(root, fs, sizeof(fs)) == 0 && (strncmp(fs, "FAT", 3) == 0 || strcmp(fs, "exFAT") == 0);
     c.scan_ms = scan_ms;
     c.now_ms = now_ms;
     c.stats = stats;

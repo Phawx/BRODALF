@@ -23,22 +23,5 @@ jobs:
       - name: Scan
         shell: bash
         run: |
-          mkdir -p "$RUNNER_TEMP/bs"
-          for r in 1 2 3; do for w in ../olds ../news; do echo "== $w"; $w/b/Release/bench_scan.exe "$RUNNER_TEMP/bs" 200000 64 0 | cut -c1-80; done; done
-  check:
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - name: Build
-        shell: bash
-        run: |
-          git worktree add ../w1-before ff7a4f8; git worktree add ../w2-ahead 546b0c6; git worktree add ../w3-now HEAD
-          for d in ../w*; do cmake -S $d -B $d/b -DCMAKE_BUILD_TYPE=Release > /dev/null; cmake --build $d/b --config Release --parallel --target bench_many 2>&1 | tail -1; done
-      - name: Defender off
-        shell: pwsh
-        run: Set-MpPreference -DisableRealtimeMonitoring $true
-      - name: Check
-        shell: bash
-        run: for r in 1 2 3; do for w in ../w*; do echo "$w $($w/b/Release/bench_many.exe 20000 0 2>&1 | grep -i check | tr '\r\n' '  ')"; done; done
+          mkdir -p /c/bs
+          for r in 1 2 3; do for w in ../olds ../news; do echo "== $w"; $w/b/Release/bench_scan.exe "C:/bs" 200000 64 0 | cut -c1-80; done; done

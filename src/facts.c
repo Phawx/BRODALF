@@ -226,7 +226,7 @@ static const char TRIGGERS[] =
     "CREATE TEMP TRIGGER facts_copy BEFORE UPDATE OF version_id, media_id, state, encrypted, last_full_check_ms ON main.copies"
     "  WHEN (OLD.version_id, OLD.media_id, OLD.state, OLD.encrypted, OLD.last_full_check_ms IS NULL)"
     "   IS NOT (NEW.version_id, NEW.media_id, NEW.state, NEW.encrypted, NEW.last_full_check_ms IS NULL)"
-    " BEGIN " OF_VERSION("OLD") "; " OF_VERSION("NEW") "; END;"
+    " BEGIN " OF_VERSION("OLD") "; " OF_VERSION("NEW") " WHERE NEW.version_id<>OLD.version_id; END;"
     "CREATE TEMP TRIGGER facts_copy_again AFTER UPDATE OF written_ms ON main.copies WHEN OLD.written_ms IS NOT NEW.written_ms"
     " BEGIN SELECT bd_wrote(NEW.media_id); END;"
     "CREATE TEMP TRIGGER facts_copy_gone BEFORE DELETE ON main.copies BEGIN " OF_VERSION("OLD") "; END;";

@@ -31,6 +31,25 @@
 #include <unistd.h>
 #endif
 
+#ifdef _WIN32
+#include <windows.h>
+static double now(void)
+{
+    LARGE_INTEGER f, c;
+    QueryPerformanceFrequency(&f);
+    QueryPerformanceCounter(&c);
+    return (double)c.QuadPart * 1000.0 / (double)f.QuadPart;
+}
+#else
+#include <time.h>
+static double now(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (double)t.tv_sec * 1000.0 + (double)t.tv_nsec / 1e6;
+}
+#endif
+
 static int g_failed, g_checks;
 static char g_at[256];
 #define CHECK(c, ...)                                                                                                  \
@@ -733,6 +752,58 @@ static int other_tries(const char *path, const char *how)
     return WIFEXITED(r) ? WEXITSTATUS(r) : -1;
 #endif
 }
+#ifdef _WIN32
+/* A program (a virus scanner, a sync client) that holds a file for a while. */
+typedef struct {
+    const char *path;
+    int ms;
+    volatile long held;
+} holder;
+static void hold(void *arg)
+{
+    holder *h = arg;
+    HANDLE f = INVALID_HANDLE_VALUE;
+    for (int i = 0; i < 2000 && f == INVALID_HANDLE_VALUE; i++) {
+        f = CreateFileA(h->path, GENERIC_READ, h->ms < 1000 ? FILE_SHARE_READ | FILE_SHARE_WRITE : 0, NULL, OPEN_EXISTING, 0, NULL);
+        if (f == INVALID_HANDLE_VALUE) Sleep(1);
+    }
+    bd_flag_set(&h->held, f == INVALID_HANDLE_VALUE ? 2 : 1);
+    Sleep((DWORD)h->ms);
+    if (f != INVALID_HANDLE_VALUE) CloseHandle(f);
+}
+static void test_held(void)
+{
+    const char *p = in_dir("two.brodalf"), *w = in_dir("two.brodalf-wal");
+    bd_pf *pf;
+    bd_pf_report rep;
+    bd_stat_t st;
+    static const int ms[] = {1500, 20000};
+    for (int i = 0; i < 2; i++) {
+        holder h = {p, ms[i], 0};
+        bd_thread *t = bd_thread_start(hold, &h);
+        while (!bd_flag_get(&h.held)) Sleep(1);
+        CHECK(h.held == 1, "not held");
+        double t0 = now();
+        int rc = bd_pf_open(p, NULL, 0, &pf, &rep);
+        printf("held for %d ms: result %d after %.0f ms (%s)\n", ms[i], rc, now() - t0, rep.text);
+        CHECK(rc == (i ? BD_PF_BUSY : 0), "%s", rep.text);
+        if (!rc) bd_pf_close(pf, NULL);
+        bd_thread_join(t);
+    }
+    /* The log, while it is to be removed. */
+    CHECK(bd_pf_open(p, NULL, 0, &pf, &rep) == 0 && change(pf, 1) == 0, "%s", rep.text);
+    holder h = {w, 900, 0};
+    bd_thread *t = bd_thread_start(hold, &h);
+    while (!bd_flag_get(&h.held)) Sleep(1);
+    CHECK(h.held == 1, "log not held");
+    double t0 = now();
+    CHECK(bd_pf_close(pf, &rep) == 0, "%s", rep.text);
+    printf("log held for 900 ms: closed after %.0f ms\n", now() - t0);
+    bd_thread_join(t);
+    CHECK(bd_stat_ex(w, &st) == 1, "the log is still there");
+}
+#endif
+
 static void test_two(void)
 {
     const char *p = in_dir("two.brodalf");
@@ -750,6 +821,9 @@ static void test_two(void)
     CHECK(other_tries(p, "ro") == 0, "two readers");
     CHECK(other_tries(p, "rw") == BD_PF_BUSY, "a writer beside a reader");
     bd_pf_close(pf, NULL);
+#ifdef _WIN32
+    test_held();
+#endif
     CHECK(bd_pf_open(in_dir("not-there.brodalf"), NULL, 0, &pf, &rep) == BD_PF_NOT_FOUND, "%d", rep.code);
     CHECK(bd_pf_open(g_dir, NULL, 0, &pf, &rep) != 0, "a folder opened");
     FILE *f = bd_fopen(in_dir("text.brodalf"), "wb");
@@ -1321,24 +1395,6 @@ static void test_lock_block(void)
 
 /* ---- Times ------------------------------------------------------------------------------ */
 
-#ifdef _WIN32
-#include <windows.h>
-static double now(void)
-{
-    LARGE_INTEGER f, c;
-    QueryPerformanceFrequency(&f);
-    QueryPerformanceCounter(&c);
-    return (double)c.QuadPart * 1000.0 / (double)f.QuadPart;
-}
-#else
-#include <time.h>
-static double now(void)
-{
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (double)t.tv_sec * 1000.0 + (double)t.tv_nsec / 1e6;
-}
-#endif
 static int by_time(const void *a, const void *b) { return *(const double *)a < *(const double *)b ? -1 : 1; }
 
 static void bench(const char *dir, int mb)

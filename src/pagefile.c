@@ -135,12 +135,16 @@ static void bound_to(const crypt *c, int kind, uint64_t n, const uint8_t *extra,
     else memset(ad + 25, 0, 16);
 }
 
-static void plain_check(const uint8_t ad[41], const uint8_t *b, size_t body, uint8_t out[32])
+/* BLAKE3 of the bytes with what they are bound to in the check's place, so
+ * that a page is hashed as 4,096 bytes in one go, which BLAKE3 does four
+ * times faster than in pieces. The check's 40 bytes at b + body are changed. */
+static void plain_check(const uint8_t ad[41], uint8_t *b, size_t body, uint8_t out[32])
 {
     blake3_hasher h;
-    blake3_hasher_init(&h);
-    blake3_hasher_update(&h, ad, 41);
-    blake3_hasher_update(&h, b, body);
+    blake3_hasher_init_keyed(&h, ad + 9); /* the ids; no secret */
+    memset(b + body, 0, CHECK);
+    memcpy(b + body, ad, 9);
+    blake3_hasher_update(&h, b, body + CHECK);
     blake3_hasher_finalize(&h, out, 32);
 }
 
@@ -150,7 +154,9 @@ static int seal(crypt *c, int kind, uint64_t n, const uint8_t *extra, uint8_t *b
     uint8_t ad[41], *check = b + body;
     bound_to(c, kind, n, extra, ad);
     if (!c->on) {
-        plain_check(ad, b, body, check);
+        uint8_t sum[32];
+        plain_check(ad, b, body, sum);
+        memcpy(check, sum, 32);
         memset(check + 32, 0, 8);
         return 0;
     }
@@ -170,7 +176,10 @@ static int unseal(const crypt *c, int kind, uint64_t n, const uint8_t *extra, ui
     uint8_t ad[41], want[32], *check = b + body;
     bound_to(c, kind, n, extra, ad);
     if (c->on) return bd_xopen(b, check + 24, c->key, check, ad, sizeof(ad), b, body);
+    uint8_t was[CHECK];
+    memcpy(was, check, CHECK);
     plain_check(ad, b, body, want);
+    memcpy(check, was, CHECK);
     return memcmp(want, check, 32) == 0 && all_zero(check + 32, 8) ? 0 : -1;
 }
 

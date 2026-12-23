@@ -669,7 +669,7 @@ const bd_survey *bd_survey_get(bd_catalog *cat)
 }
 
 /* The survey file by file, as the kinds give it. */
-int bd_survey_audit(bd_catalog *cat, char *why, size_t cap)
+int bd_survey_audit(bd_catalog *cat, char *differs, size_t cap)
 {
     bd_target t;
     bd_target_get(cat, &t);
@@ -689,7 +689,7 @@ int bd_survey_audit(bd_catalog *cat, char *why, size_t cap)
         id = a->drives[i].media_id;
         if (memcmp(&a->drives[i], &b->drives[i], sizeof(a->drives[i])) != 0) what = "what a drive holds";
     }
-    if (what) snprintf(why, cap, "%s (%lld): not as counted file by file", what, (long long)id);
+    if (what) snprintf(differs, cap, "%s (%lld): not as counted file by file", what, (long long)id);
     survey_free(a);
     survey_free(b);
     return what != NULL;

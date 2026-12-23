@@ -117,7 +117,7 @@ static bd_status at_risk(bd_catalog *cat, const bd_target *t, int64_t source_id,
     if (kinds && sqlite3_prepare_v2(cat->db,
                            "SELECT n.id, n.source_id, s.name, n.rel_path, " BD_SQL_SIZE_NOW("n") ", " BD_SQL_FACT("n", BD_FACT_CP) " AS cp,"
                            " " BD_SQL_FACT("n", BD_FACT_OLDER) ", " BD_SQL_FACT("n", BD_FACT_OO) " AS oo, COALESCE(NULLIF(n.unread,0),1)"
-                           " FROM json_each(?1) j CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=j.value JOIN sources s ON s.id=n.source_id"
+                           " FROM bd_ids(?1) j CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=j.value JOIN sources s ON s.id=n.source_id"
                            " ORDER BY cp, s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE",
                            -1, &q, NULL) == SQLITE_OK) {
         sqlite3_bind_text(q, 1, kinds, -1, SQLITE_STATIC);

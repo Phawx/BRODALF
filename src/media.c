@@ -3311,7 +3311,7 @@ static int some_copy_gone(bd_catalog *cat, int64_t media_id, const char *dir)
     for (int f = 0; f < nf; f++) free(folders[f]);
     if (gone) return 1;
     int64_t lo = 0, hi = 0;
-    if (sqlite3_prepare_v2(cat->db, "SELECT MIN(id), MAX(id) FROM copies", -1, &q, NULL) == SQLITE_OK) {
+    if (sqlite3_prepare_v2(cat->db, "SELECT (SELECT MIN(id) FROM copies), (SELECT MAX(id) FROM copies)", -1, &q, NULL) == SQLITE_OK) {
         if (sqlite3_step(q) == SQLITE_ROW) {
             lo = sqlite3_column_int64(q, 0);
             hi = sqlite3_column_int64(q, 1);
@@ -3319,8 +3319,10 @@ static int some_copy_gone(bd_catalog *cat, int64_t media_id, const char *dir)
         sqlite3_finalize(q);
     }
     if (hi < lo || sqlite3_prepare_v2(cat->db,
-                                      /* The first of its own in the next 1,000, by the number alone. */
-                                      "SELECT path_on_media, stored_size FROM copies WHERE id>=?2 AND id<?2+1000"
+                                      /* The first of its own in the next 64, by the number alone: a
+                                       * drive's copies lie together, or among those of the drives
+                                       * backed up with it. */
+                                      "SELECT path_on_media, stored_size FROM copies WHERE id>=?2 AND id<?2+64"
                                       " AND +media_id=?1 AND +state='ok' ORDER BY id LIMIT 1",
                                       -1, &q, NULL) != SQLITE_OK)
         return 0;

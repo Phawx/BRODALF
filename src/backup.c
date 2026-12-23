@@ -335,12 +335,14 @@ typedef struct {
     char *revived_one;
     char db_err[1024]; /* why the database could not be read or written, when it could not, */
     int db_errno;      /* ... and the errno (bd_catalog.fail_errno) */
+    int full;          /* the disk of the database was full while a copy of this batch was recorded */
 } backup_sql;
 
 /* Keep why the database just failed, before another call to it says
  * something else. */
 static void note_db_error(backup_sql *sq)
 {
+    if ((sqlite3_errcode(sq->cat->db) & 0xff) == SQLITE_FULL) sq->full = 1;
     bd_fail_db(sq->cat, "record the copies");
     snprintf(sq->db_err, sizeof(sq->db_err), "%s", sq->cat->err);
     sq->db_errno = sq->cat->fail_errno;
@@ -1313,9 +1315,11 @@ static int revive_row(backup_sql *sq, const found_copy *c)
         if (c->read_back) sqlite3_bind_int64(u, 3, now);
         else sqlite3_bind_null(u, 3);
         sqlite3_bind_int64(u, 4, c->copy_id);
+        int own = bd_begin(cat);
         done = sqlite3_step(u) == SQLITE_DONE;
         back = done && sqlite3_changes(cat->db) > 0;
         sqlite3_finalize(u);
+        if (bd_end(cat, own, done) != 0) done = back = 0;
     }
     if (back && !sq->revived++) sq->revived_one = bd_strdup(c->shown);
     return done;
@@ -1590,7 +1594,9 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
                                         NULL) == SQLITE_OK) {
             sqlite3_bind_text(u, 1, aside, -1, SQLITE_STATIC);
             sqlite3_bind_int64(u, 2, row_copy);
-            if (sqlite3_step(u) == SQLITE_DONE && sqlite3_changes(cat->db) == 1) {
+            int own = bd_begin(cat), moved = sqlite3_step(u) == SQLITE_DONE && sqlite3_changes(cat->db) == 1;
+            sqlite3_reset(u);
+            if (bd_end(cat, own, moved) == 0) {
                 use_main = 1;
                 row_copy = 0;
             }
@@ -2319,7 +2325,7 @@ bd_status bd_list_roots_left_out(bd_catalog *cat, int64_t source_id, bd_root_lef
  * backed up, and roots left out, are left out. Which that are follows from
  * their kinds (todo_kinds, bound to ?20); TODO_WHERE is what only the file
  * itself tells (nodes n; ?1 the drive). */
-#define TODO_FROM " FROM json_each(?20) tk CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=tk.value"
+#define TODO_FROM " FROM bd_ids(?20) tk CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=tk.value"
 #define TODO_WHERE                                                                                      \
     " (" BD_SQL_FACT_ON("n", BD_FACT_GOOD_ON, "?1") "=0 OR EXISTS(SELECT 1 FROM copies c WHERE c.version_id=n.current_version_id" \
     "  AND c.media_id=?1 AND " SQL_PLAIN_NOT_ENOUGH("c", "n") "))"                                       \
@@ -3063,7 +3069,7 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
     char *kinds = to ? todo_kinds(cat, to, n, source_id, 0, &known) : NULL;
     free(to);
     char *order_sql = !kinds ? NULL
-                             : bd_sprintf("INSERT INTO temp.bk_order(node_id) SELECT n.id FROM json_each(?20) tk"
+                             : bd_sprintf("INSERT INTO temp.bk_order(node_id) SELECT n.id FROM bd_ids(?20) tk"
                                           " CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=tk.value"
                                           " JOIN versions v ON v.id=n.current_version_id WHERE%s%s"
                                           " ORDER BY " BD_SQL_MARKED("stars", "n") " DESC,"
@@ -3101,7 +3107,7 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
         return r;
     }
     free(item_sql);
-    backup_sql sql = {cat, {0}, 0, NULL, 0, NULL, 0, 0, NULL, "", 0};
+    backup_sql sql = {cat, {0}, 0, NULL, 0, NULL, 0, 0, NULL, "", 0, 0};
 
     /* Totals for the progress bar: each file is read once, whatever the
      * number of drives. */
@@ -3193,6 +3199,7 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
             before.stats[k] = stats[k];
             before.budget[k] = dests[k].budget;
         }
+        sql.full = 0;
         before.last_id = batch_from;
         before.files_read = files_read;
         before.prog_bytes = cat->prog_bytes;
@@ -3470,9 +3477,14 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
             if (dests[k].gone) gone = 1;
         }
         if (gone) left = dests_left(cat, dests, n);
-        /* SQLite takes a failed COMMIT back whole, and some failures before
-         * it (a full disk) end the transaction too. */
+        /* SQLite takes a failed COMMIT back whole. A disk that was full
+         * before it ends the transaction, or just the one change: then the
+         * batch is taken back here. */
         int lost = in_txn && sqlite3_get_autocommit(cat->db);
+        if (in_txn && !lost && sql.full) {
+            bd_exec(cat, "ROLLBACK");
+            lost = 1;
+        }
         if (in_txn && !lost && bd_exec(cat, "COMMIT") != 0) {
             note_db_error(&sql);
             if (!sqlite3_get_autocommit(cat->db)) bd_exec(cat, "ROLLBACK");
@@ -3919,9 +3931,9 @@ static bd_status hold_counted(bd_catalog *cat, int64_t media_id)
         c.roots = roots;
     }
     static const char *const mark[] = {
-        "UPDATE nodes SET gone_held_ms=?3 WHERE gone_held_ms IS NULL AND id IN (SELECT n.id FROM json_each(?20) tk"
+        "UPDATE nodes SET gone_held_ms=?3 WHERE gone_held_ms IS NULL AND id IN (SELECT n.id FROM bd_ids(?20) tk"
         " CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=tk.value WHERE " GONE_COUNTS("n", "?1") ")",
-        "UPDATE versions SET held_ms=?3 WHERE held_ms IS NULL AND ?1=?1 AND id IN (SELECT n.current_version_id FROM json_each(?20) tk"
+        "UPDATE versions SET held_ms=?3 WHERE held_ms IS NULL AND ?1=?1 AND id IN (SELECT n.current_version_id FROM bd_ids(?20) tk"
         " CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=tk.value)"};
     /* The deletions first: marking the contents makes other kinds of them. */
     for (int i = 0; i < 2 && !bad; i++) {
@@ -3934,7 +3946,7 @@ static bd_status hold_counted(bd_catalog *cat, int64_t media_id)
             sqlite3_bind_int64(q, 1, media_id);
             sqlite3_bind_int64(q, 3, bd_now_ms());
             sqlite3_bind_text(q, 20, kinds, -1, SQLITE_STATIC);
-            if (sqlite3_step(q) != SQLITE_DONE) bad = 1;
+            if (bd_step_change(cat, q) != SQLITE_DONE) bad = 1;
         }
         sqlite3_finalize(q);
         free(kinds);
@@ -4400,7 +4412,7 @@ bd_status bd_list_changed_on_media(bd_catalog *cat, int64_t media_id, bd_changed
                             * alone: those deleted, or changed with no backup
                             * since. */
                            "WITH h AS MATERIALIZED (SELECT n.id AS nid, " HELD_NO("n") " AS vno"
-                           "  FROM json_each(?20) tk CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=tk.value)"
+                           "  FROM bd_ids(?20) tk CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=tk.value)"
                            " SELECT n.id, s.name, n.rel_path, hv.version_no, COALESCE(cv.version_no, hv.version_no),"
                            " hv.size, COALESCE(cv.size, hv.size), COALESCE(cv.first_seen_ms, 0), n.deleted<>0, hv.id, COALESCE(n.gone_ms, 0)"
                            " FROM h JOIN nodes n ON n.id=h.nid JOIN sources s ON s.id=n.source_id"
@@ -4448,7 +4460,7 @@ int64_t bd_mass_change_since(bd_catalog *cat, int64_t media_id)
     char *kinds = changed_kinds(cat, &cc);
     if (!kinds || sqlite3_prepare_v2(cat->db,
                            "WITH h AS MATERIALIZED (SELECT n.id AS nid, " HELD_NO("n") " AS vno"
-                           "  FROM json_each(?20) tk CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=tk.value), f AS (SELECT MIN(CASE WHEN n.deleted<>0 THEN n.gone_ms END) AS gone,"
+                           "  FROM bd_ids(?20) tk CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=tk.value), f AS (SELECT MIN(CASE WHEN n.deleted<>0 THEN n.gone_ms END) AS gone,"
                            /* Its first contents since that no backup took in. */
                            " MIN((SELECT MIN(v.first_seen_ms) FROM versions v WHERE v.node_id=n.id AND v.first_seen_ms>hv.first_seen_ms"
                            "  AND (v.held_ms IS NOT NULL OR NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.state='ok'"
@@ -4509,7 +4521,7 @@ int64_t bd_files_unread_root(bd_catalog *cat, int64_t source_id, bd_pending_fn f
                            "SELECT n.id, n.source_id, s.name, n.rel_path, CASE WHEN n.unread<>0 THEN COALESCE(n.unread_size,0) ELSE 0 END,"
                            " n.current_version_id IS NOT NULL, CASE WHEN n.cloud<>0 THEN ?2 WHEN n.unread<>0 THEN n.unread ELSE ?3 END,"
                            " CASE WHEN n.unread<>0 THEN COALESCE(n.unread_ms,0) ELSE 0 END"
-                           " FROM json_each(?1) j CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=j.value JOIN sources s ON s.id=n.source_id"
+                           " FROM bd_ids(?1) j CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=j.value JOIN sources s ON s.id=n.source_id"
                            " ORDER BY s.name, n.rel_path",
                            -1, &q, NULL) != SQLITE_OK) {
         free(kinds);
@@ -4546,7 +4558,7 @@ int64_t bd_folders_unread(bd_catalog *cat, int64_t source_id, bd_folder_unread_f
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT f.source_id, s.name, f.rel_path, f.found_ms FROM (SELECT source_id, rel_path, unread_ms AS found_ms FROM nodes"
-                           "  INDEXED BY nodes_unlisted WHERE is_dir=1 AND unread<>0 AND deleted=0"
+                           "  INDEXED BY nodes_unread WHERE is_dir=1 AND unread<>0 AND deleted=0"
                            "  UNION ALL SELECT id, '', unlisted_ms FROM sources WHERE unlisted_ms IS NOT NULL) f JOIN sources s ON s.id=f.source_id"
                            " WHERE s.active<>0 AND (?1=0 OR f.source_id=?1) ORDER BY s.name, f.rel_path",
                            -1, &q, NULL) != SQLITE_OK)
@@ -4803,19 +4815,25 @@ int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_l
     if (key >= 0 && cat->same_key == key + 1) {
         if (!cat->same_any) return 0; /* no file has what is asked: said for each file of a tree */
     } else {
-        /* One that has a copy of its own needs no other's. */
-        if (one_row(cat, "SELECT 1 FROM nodes n WHERE n.id=?1 AND " BD_SQL_RESTORABLE_OWN("n.current_version_id"), node_id)) return 0;
+        /* One that has a copy of its own needs no other's; and is there one? */
+        bd_facts *t = bd_facts_get(cat);
+        int borrows = t && bd_borrows(t, node_id);
+        bd_facts_done(cat, t);
+        if (!borrows) return 0;
         int64_t began = bd_own_begin(cat);
         int filled = same_now_fill(cat);
-        cat->same_any = one_row(cat, "SELECT 1 FROM temp.same_now WHERE ?1 LIMIT 1", 1);
-        /* With none, no answer of a view changed. */
-        bd_own_end(cat, cat->same_any ? (int64_t)sqlite3_total_changes64(cat->db) : began);
+        /* Kept beside temp.same_now: left there, it would change what every
+         * view asked for next takes as the version to restore. */
+        if (bd_exec(cat, "DELETE FROM temp.same_shown; INSERT INTO temp.same_shown SELECT version_id FROM temp.same_now;"
+                         "DELETE FROM temp.same_now") != 0) filled = -1;
+        cat->same_any = one_row(cat, "SELECT 1 FROM temp.same_shown WHERE ?1 LIMIT 1", 1);
+        bd_own_end(cat, began);
         if (filled != 0) return 0;
         cat->same_key = bd_memo_key(cat) + 1;
     }
-    if (!one_row(cat, "SELECT 1 FROM nodes n JOIN temp.same_now sn ON sn.version_id=n.current_version_id WHERE n.id=?1", node_id)) return 0;
+    if (!one_row(cat, "SELECT 1 FROM nodes n JOIN temp.same_shown sn ON sn.version_id=n.current_version_id WHERE n.id=?1", node_id)) return 0;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT s.name||'/'||o.rel_path, m.label FROM nodes n JOIN temp.same_now sn ON sn.version_id=n.current_version_id"
+                           "SELECT s.name||'/'||o.rel_path, m.label FROM nodes n JOIN temp.same_shown sn ON sn.version_id=n.current_version_id"
                            " JOIN versions me ON me.id=sn.version_id JOIN temp.same_contents sc ON sc.hash=me.hash AND sc.size=me.size"
                            " JOIN versions v ON v.id=sc.version_id JOIN nodes o ON o.id=v.node_id JOIN sources s ON s.id=o.source_id"
                            " JOIN copies c ON c.version_id=v.id AND c.state='ok' JOIN media m ON m.id=c.media_id"

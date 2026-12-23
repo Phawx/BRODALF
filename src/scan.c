@@ -2085,7 +2085,7 @@ static int unread_folders_keep(scan_ctx *c, int whole)
     }
     sqlite3_finalize(q);
     q = NULL;
-    if (sqlite3_prepare_v2(c->cat->db, "SELECT id FROM nodes INDEXED BY nodes_unlisted WHERE is_dir=1 AND unread<>0 AND source_id=?", -1, &q, NULL) != SQLITE_OK)
+    if (sqlite3_prepare_v2(c->cat->db, "SELECT id FROM nodes INDEXED BY nodes_unread WHERE is_dir=1 AND unread<>0 AND source_id=?", -1, &q, NULL) != SQLITE_OK)
         goto done;
     sqlite3_bind_int64(q, 1, c->source_id);
     while (bd_row(c->cat, q)) {

@@ -46,7 +46,7 @@ def has(where, name, what, *texts):
 
 
 # ---- 1, 25 -------------------------------------------------------------------------
-has(body("read_figures"), "read_figures", "1", "bd_unseen_get(g_cat, 0, &f->us)", "bd_folders_unread(")
+has(body("read_figures"), "read_figures", "1", "bd_safety_get(g_cat, 0, &safety)", "bd_folders_unread(")
 v = body("header_refresh")
 has(v, "the verdict", "1", "only_unread && f->us.files_unreadable > 0", "f->risk.files_at_risk == 0 && f->us.folders > 0",
     "could not be read, so it is not backed up as it is now", "waits for a scan to read it")

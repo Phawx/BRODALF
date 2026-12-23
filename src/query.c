@@ -164,7 +164,7 @@ static const char *drive_to_plug_in(const bd_pass *w, const bd_folder_sum *f)
 
 /* The sums of the folders of a root, and of the whole of it, kept from
  * before or made now; bd_sums_free them. Under the database's lock. */
-static bd_sums *sums_of(const bd_facts *t, bd_catalog *cat, int64_t source_id)
+static bd_sums *sums_of(bd_facts *t, bd_catalog *cat, int64_t source_id)
 {
     bd_sums *s = bd_sums_kept(cat, source_id);
     if (s) return s;
@@ -420,7 +420,7 @@ static bd_status tree_children(bd_tree *t, int64_t parent_node_id, bd_tree_list 
     while (s == BD_OK && bd_row(t->cat, q)) {
         int is_dir = sqlite3_column_int(q, 1), deleted = sqlite3_column_int(q, 5);
         const bd_held *h = is_dir ? NULL : bd_held_get(t->facts, sqlite3_column_int64(q, 8));
-        if (!is_dir && !h) { s = bd_fail(t->cat, BD_ERR_DB, "list folder: a file of no known kind"); break; }
+        if (!is_dir && !h) { s = bd_fail_db(t->cat, "list folder"); break; }
         if (out->n == cap) {
             size_t c = cap ? cap * 2 : 32;
             bd_node_info *p = realloc(out->v, c * sizeof(*p));
@@ -449,7 +449,8 @@ static bd_status tree_children(bd_tree *t, int64_t parent_node_id, bd_tree_list 
             n->unread = !deleted && sqlite3_column_int(q, 11) ? BD_UNREAD_FAILED : 0;
             continue;
         }
-        const bd_pass_file *f = &h->f;
+        bd_pass_file own;
+        const bd_pass_file *f = bd_held_file(t->facts, h, sqlite3_column_int64(q, 0), &own);
         const bd_pass *w = bd_facts_drives(t->facts);
         n->online_only = f->online;
         n->left_out = deleted && sqlite3_column_int(q, 7);
@@ -1017,9 +1018,9 @@ static int drive_totals(bd_catalog *cat, sqlite3_stmt **oldest, int64_t media_id
     }
     bd_db_unlock(cat);
     if (!d) return -1;
-    if (!*oldest && sqlite3_prepare_v2(cat->db, "SELECT (SELECT MIN(last_full_check_ms) FROM copies INDEXED BY copies_times WHERE state='ok'"
+    if (!*oldest && sqlite3_prepare_v2(cat->db, "SELECT (SELECT MIN(last_full_check_ms) FROM copies INDEXED BY copies_times WHERE state='ok' AND stored_size>=0"
                                                 " AND media_id=?1 AND last_full_check_ms IS NOT NULL),"
-                                                " (SELECT MIN(written_ms) FROM copies INDEXED BY copies_times WHERE state='ok'"
+                                                " (SELECT MIN(written_ms) FROM copies INDEXED BY copies_times WHERE state='ok' AND stored_size>=0"
                                                 " AND media_id=?1 AND last_full_check_ms IS NULL)", -1, oldest, NULL) != SQLITE_OK)
         return -1;
     sqlite3_bind_int64(*oldest, 1, media_id);
@@ -1640,19 +1641,21 @@ bd_status bd_search(bd_catalog *cat, const char *text, int limit, bd_search_fn f
         memset(on, 0, (size_t)bd_pass_drives(w) + 1);
         if (!info.is_dir) {
             const bd_held *h = bd_held_get(t, sqlite3_column_int64(q, 8));
-            if (!h) { st = bd_fail(cat, BD_ERR_DB, "search: a file of no known kind"); break; }
+            if (!h) { st = bd_fail_db(cat, "search"); break; }
             info.size = sqlite3_column_int64(q, 6);
-            info.state = file_state(&h->f);
-            mark_restore_drives(w, &h->f, on);
+            bd_pass_file own;
+            const bd_pass_file *f = bd_held_file(t, h, info.node_id, &own);
+            info.state = file_state(f);
+            mark_restore_drives(w, f, on);
             where = where_text(w, on);
             if (info.state == BD_STATE_OFFLINE) {
                 /* An older version on a drive plugged in, when the one a
                  * restore gives is not (U73): the drive "older version
                  * available" speaks of. */
                 memset(on, 0, (size_t)bd_pass_drives(w) + 1);
-                for (int i = 0; i < h->f.n_copies; i++) {
-                    const bd_pass_copy *c = &h->f.copies[i];
-                    if (c->ok && c->drive >= 0 && c->version_id != h->f.restore_version && bd_pass_drive_at(w, c->drive)->connected) on[c->drive] = 1;
+                for (int i = 0; i < f->n_copies; i++) {
+                    const bd_pass_copy *c = &f->copies[i];
+                    if (c->ok && c->drive >= 0 && c->version_id != f->restore_version && bd_pass_drive_at(w, c->drive)->connected) on[c->drive] = 1;
                 }
                 older_where = where_text(w, on);
             }
@@ -1667,7 +1670,7 @@ bd_status bd_search(bd_catalog *cat, const char *text, int limit, bd_search_fn f
                 if (!h || h->f.deleted) continue;
                 files += n;
                 if (h->f.cur_available) available += n;
-                else if (h->f.restore_available) older += n;
+                else if (h->f.restore_available) older += n - bd_held_borrow(t, h, info.rel_path);
                 if (h->f.any_copy) any += n;
                 if (h->f.place_only) place += n;
                 mark_restore_drives(w, &h->f, on);
@@ -1747,7 +1750,7 @@ bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_d
     char *kinds = bd_kinds_json(t, deleted_want, &c);
     if (!kinds || sqlite3_prepare_v2(cat->db,
                            "SELECT n.id, n.source_id, s.name, n.rel_path, n.size, n.last_seen_ms, n.kind"
-                           " FROM json_each(?1) j CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=j.value JOIN sources s ON s.id=n.source_id"
+                           " FROM bd_ids(?1) j CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=j.value JOIN sources s ON s.id=n.source_id"
                            " ORDER BY n.last_seen_ms DESC, s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE",
                            -1, &q, NULL) != SQLITE_OK) {
         free(kinds);

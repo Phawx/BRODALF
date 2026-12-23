@@ -181,7 +181,7 @@ static const char *SCHEMA_SQL =
      * (versions_held). */
     "CREATE INDEX IF NOT EXISTS copies_bad ON copies(media_id) WHERE state<>'ok';"
     /* When a drive's copies were read back, and written while they were not. */
-    "CREATE INDEX IF NOT EXISTS copies_times ON copies(media_id, last_full_check_ms, written_ms) WHERE state='ok';"
+    "CREATE INDEX IF NOT EXISTS copies_times ON copies(media_id, last_full_check_ms, written_ms) WHERE state='ok' AND stored_size>=0;"
     "CREATE TABLE IF NOT EXISTS space_log("  /* each drive's space when plugged in and around each backup */
     "  media_id INTEGER NOT NULL REFERENCES media(id) ON DELETE CASCADE,"
     "  at_ms INTEGER NOT NULL,"
@@ -297,8 +297,9 @@ static const char *SCHEMA_SQL =
     "  files INTEGER NOT NULL, bytes INTEGER NOT NULL, bytes_now INTEGER NOT NULL,"
     "  UNIQUE(source_id, situation, held, older));"
     "CREATE INDEX IF NOT EXISTS nodes_kind ON nodes(kind) WHERE kind IS NOT NULL;"
-    "CREATE INDEX IF NOT EXISTS nodes_unlisted ON nodes(source_id) WHERE is_dir=1 AND unread<>0;"
-    "CREATE INDEX IF NOT EXISTS nodes_unread ON nodes(source_id) WHERE is_dir=0 AND unread<>0;"
+    /* No "is_dir=1" in the WHERE: SQLite would prepare a statement with
+     * "is_dir=?" again each time it is run. */
+    "CREATE INDEX IF NOT EXISTS nodes_unread ON nodes(is_dir, source_id) WHERE unread<>0;"
     "CREATE INDEX IF NOT EXISTS nodes_cloud ON nodes(source_id) WHERE cloud<>0;"
     "CREATE INDEX IF NOT EXISTS nodes_efs ON nodes(source_id) WHERE efs<>0;"
     /* Damaged or missing copies of older versions (or of deleted files),
@@ -1166,6 +1167,8 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
                      "CREATE TEMP TABLE IF NOT EXISTS same_contents(hash TEXT, size INTEGER, version_id INTEGER);"
                      "CREATE INDEX IF NOT EXISTS temp.same_contents_h ON same_contents(hash, size);"
                      "CREATE TEMP TABLE IF NOT EXISTS same_now(version_id INTEGER PRIMARY KEY);"
+                     /* The same for a view that names such a file (bd_same_contents). */
+                     "CREATE TEMP TABLE IF NOT EXISTS same_shown(version_id INTEGER PRIMARY KEY);"
                      /* During a backup: the drives it writes to. */
                      "CREATE TEMP TABLE IF NOT EXISTS bk_dests(media_id INTEGER PRIMARY KEY, secondary INTEGER NOT NULL);") != 0 ||
         bd_drives_now_fill(cat) != 0)
@@ -3133,15 +3136,19 @@ void bd_order_from_copies(bd_catalog *cat, const char *root)
                            -1, &up, NULL) == SQLITE_OK &&
         sqlite3_prepare_v2(cat->db, "UPDATE versions SET current_seq=1 WHERE id=? AND current_seq IS NULL", -1, &set, NULL) ==
             SQLITE_OK) {
-        for (size_t i = 0; i < o.n; i++) {
+        int own = bd_begin(cat), ok = own >= 0;
+        for (size_t i = 0; i < o.n && ok; i++) {
             if (o.v[i].done != 2) continue;
             sqlite3_reset(up);
             sqlite3_bind_int64(up, 1, o.v[i].node_id);
-            sqlite3_step(up);
+            ok = sqlite3_step(up) == SQLITE_DONE;
             sqlite3_reset(set);
             sqlite3_bind_int64(set, 1, o.v[i].version_id);
-            sqlite3_step(set);
+            ok = ok && sqlite3_step(set) == SQLITE_DONE;
         }
+        sqlite3_reset(up);
+        sqlite3_reset(set);
+        bd_end(cat, own, ok);
     }
     sqlite3_finalize(up);
     sqlite3_finalize(set);

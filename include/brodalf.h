@@ -3321,12 +3321,15 @@ bd_status bd_list_at_risk(bd_catalog *cat, int64_t source_id, bd_risk_fn fn, voi
  * their copies and what is not known of the folders, from one moment.
  * problem 1 when some file is short of the copies you want, or something
  * is not known: what every view and exit code goes by that says whether
- * all is well. (Whether a drive itself is in doubt the views say apart.) */
+ * all is well. (Whether a drive itself is in doubt the views say apart.)
+ * to_do 0 with a problem: all that is short waits for the disk of its
+ * root, as you set it, and there is nothing to do until it is back. */
 typedef struct {
     bd_risk_stats risk;
     bd_unseen unseen;
-    int64_t safe; /* files with the copies you want */
-    int problem;
+    int64_t safe;    /* files with the copies you want */
+    int64_t waiting; /* of the files at risk, those of roots a backup leaves out now */
+    int problem, to_do;
 } bd_safety;
 bd_status bd_safety_get(bd_catalog *cat, int64_t source_id, bd_safety *out);
 

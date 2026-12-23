@@ -12485,8 +12485,6 @@ static int run(int argc, char **argv)
         /* First the names, to mark those that look the same (critique
          * 0.25.0, 46). */
         if (!g_json) bd_search(cat, text, 0, search_key_cb, NULL);
-        same_as sa;
-        same_find(cat, 0, &sa); /* so that every row goes by it */
         bd_status s = bd_search(cat, text, 0, print_search, &found);
         keys_free(&g_search_keys);
         if (g_json) J_END_ARR();
@@ -14345,7 +14343,7 @@ static int run(int argc, char **argv)
         /* As need and at-risk say it: files short of copies (UX review
          * 0.19.0, 21). To one drive, it is only what a backup would do. */
         bd_safety sf;
-        if (!media_id && (bd_safety_get(cat, 0, &sf) != BD_OK || sf.problem)) problems = 1;
+        if (!media_id && (bd_safety_get(cat, 0, &sf) != BD_OK || sf.to_do)) problems = 1;
         if (!g_json) {
             if (!total && !(media_id && ((pv.nothing_fits && pv.files_to_copy > 0) || pv.refused_why))) puts("  nothing");
             else if (!all && total > 50) printf("  ... and %lld more (--all lists them all)\n", (long long)(total - 50));
@@ -14362,8 +14360,6 @@ static int run(int argc, char **argv)
     } else if (strcmp(cmd, "tree") == 0) {
         if ((rc_drv = connect_reading(cat, argc, argv)) != 0) { close_cat(cat); return rc_drv; }
         if (g_json) J_ARR(NULL);
-        same_as sa;
-        same_find(cat, 0, &sa); /* so that every row goes by it */
         bd_list_sources(cat, print_tree_source, cat);
         if (g_json) J_END_ARR();
         else puts("\n(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out");
@@ -14797,8 +14793,7 @@ static int run(int argc, char **argv)
         /* Files of roots a backup leaves out are no drive's to help
          * (critique 0.23.0, U11); of the rest, those no drive can take
          * and the drives the goal still asks for (U110). */
-        int64_t away = 0;
-        if (rs.files_at_risk) bd_risk_roots_away(cat, NULL, NULL, &away);
+        const int64_t away = sf.waiting;
         int goal_said = 0; /* the goal's advice is given once (critique 0.25.0, 39) */
         bd_risk_unhelped_info un;
         memset(&un, 0, sizeof(un));
@@ -15010,7 +15005,8 @@ static int run(int argc, char **argv)
             copy_behind cb = {cat, 0};
             bd_list_media_light(cat, copy_behind_cb, &cb);
         }
-        if (sf.problem || doubts) problems = 1;
+        /* Files that only wait for their root's disk need no drive. */
+        if (sf.to_do || doubts) problems = 1;
         save = SAVE_CHANGES;
     } else if (strcmp(cmd, "status") == 0) {
         int64_t plugged[64];

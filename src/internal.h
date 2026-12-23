@@ -620,6 +620,7 @@ typedef struct {
     int bad_connected;     /* a damaged or missing copy on a plugged-in drive */
     int64_t restore_version; /* BD_SQL_RESTORE_VERSION, or 0 */
     int restorable;        /* some version can be restored */
+    int cur_restorable;    /* ... the current one, from a copy of its own */
     int backed_up;         /* a backup to some drive took in its contents now (CURRENT_BACKED_UP in backup.c) */
     /* Toward the copies wanted: oo why no copy is the file as it is now: 1
      * a cloud file never on this PC, 2 one changed in the cloud, 3 one
@@ -664,9 +665,9 @@ typedef struct {
 } bd_folder_sum;
 typedef struct bd_sums bd_sums;
 typedef struct bd_facts bd_facts;
-bd_sums *bd_sums_make(bd_catalog *cat, const bd_facts *t, int64_t source_id, const char *under); /* NULL: all of it */
+bd_sums *bd_sums_make(bd_catalog *cat, bd_facts *t, int64_t source_id, const char *under); /* NULL: all of it */
 /* The sum of a whole root, without a look at its files (s->on: to free). */
-int bd_root_sum(const bd_facts *t, int64_t source_id, bd_folder_sum *s);
+int bd_root_sum(bd_facts *t, int64_t source_id, bd_folder_sum *s);
 void bd_sums_free(bd_sums *s);
 const bd_folder_sum *bd_sums_find(const bd_sums *s, const char *path); /* NULL: no file in it */
 int bd_sum_holds(const bd_folder_sum *f, int drive, int with_deleted);
@@ -743,6 +744,13 @@ bd_pass *bd_facts_drives(const bd_facts *f);
 size_t bd_facts_count(const bd_facts *f);
 const bd_held *bd_facts_at(const bd_facts *f, size_t i);
 const bd_held *bd_held_get(const bd_facts *f, int64_t kind); /* by nodes.kind; NULL: no such kind */
+/* What follows for one file of the kind h: the same for all of them, but
+ * for one that a restore gives from the copy of another file with the same
+ * contents (then *own, filled in). bd_held_borrow: how many of the kind are
+ * so, in the folder under (NULL or "": all of the root). */
+const bd_pass_file *bd_held_file(bd_facts *t, const bd_held *h, int64_t node_id, bd_pass_file *own);
+int bd_borrows(bd_facts *t, int64_t node_id); /* 1: what the file holds now only another file's copy has */
+int64_t bd_held_borrow(bd_facts *t, const bd_held *h, const char *under);
 /* What one drive has of a kind's files: of the current version a good copy,
  * or a damaged or missing one; any copy at all, a good one of another
  * version; sealed: its copy of the current one is encrypted. */
@@ -753,7 +761,7 @@ bd_drive_part bd_held_on(const bd_facts *t, const bd_held *h, int64_t media_id);
 int64_t bd_restore_version_at(bd_catalog *cat, int64_t node_id, int64_t kind_version);
 
 /* The kinds want says 1 for: their numbers as a JSON list, for
- * "json_each(?) j CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=j.value"
+ * "bd_ids(?) j CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=j.value"
  * (to free); and how many files they are. */
 typedef int (*bd_kind_fn)(void *ctx, const bd_facts *t, const bd_held *h);
 char *bd_kinds_json(const bd_facts *f, bd_kind_fn want, void *ctx);
@@ -783,10 +791,10 @@ int bd_facts_functions(bd_catalog *cat);
  * 0 when it is the same, else why says the first difference. With
  * BRODALF_AUDIT=1 in the environment, as in the tests, every catalog is
  * audited as it closes, and a difference ends the program. */
-int bd_audit(bd_catalog *cat, char *why, size_t cap);
+int bd_audit(bd_catalog *cat, char *differs, size_t cap);
 int bd_audit_on(void);
 void bd_audit_end(bd_catalog *cat);
-int bd_survey_audit(bd_catalog *cat, char *why, size_t cap); /* survey.c's part */
+int bd_survey_audit(bd_catalog *cat, char *differs, size_t cap); /* survey.c's part */
 
 /* ---- survey.c: what all files together come to ----------------------------- */
 

@@ -381,6 +381,7 @@ void bd_pass_settle(const bd_pass *w, bd_pass_file *f, const bd_pass_copy *cs, i
     f->place_only = !cur_drive && (f->cur_ok || (any_ok && !f->any_copy));
     if (f->unread) f->cur_available = f->cur_copy = 0;
     f->restorable = cur_restorable || best;
+    f->cur_restorable = cur_restorable;
     f->oo = f->online ? f->online : !f->current ? 4 : f->unread ? 3 : 0;
     f->cp = f->oo >= 2 ? 0 : f->copies_counted;
     f->older_only = f->oo >= 2 ? f->cur_ok || f->older_ok : !f->cur_ok && f->older_ok;
@@ -698,13 +699,13 @@ static int sums_file(sums_ctx *c, bd_pass_file *f)
 
 /* The files of source_id, or of the folder under in it, in the order of
  * their paths, each with what follows for its kind. 0, or -1. */
-static int sums_files(bd_catalog *cat, const bd_facts *t, int64_t source_id, const char *under, sums_ctx *c)
+static int sums_files(bd_catalog *cat, bd_facts *t, int64_t source_id, const char *under, sums_ctx *c)
 {
     sqlite3_stmt *q;
     int some = under && *under;
-    if (sqlite3_prepare_v2(cat->db, some ? "SELECT rel_path, size, kind FROM nodes WHERE source_id=?1 AND is_dir=0 AND rel_path>?2||'/'"
+    if (sqlite3_prepare_v2(cat->db, some ? "SELECT rel_path, size, kind, id FROM nodes WHERE source_id=?1 AND is_dir=0 AND rel_path>?2||'/'"
                                            " AND rel_path<?2||'0' ORDER BY rel_path"
-                                         : "SELECT rel_path, size, kind FROM nodes WHERE source_id=?1 AND is_dir=0 ORDER BY rel_path",
+                                         : "SELECT rel_path, size, kind, id FROM nodes WHERE source_id=?1 AND is_dir=0 ORDER BY rel_path",
                            -1, &q, NULL) != SQLITE_OK)
         return -1;
     sqlite3_bind_int64(q, 1, source_id);
@@ -715,7 +716,8 @@ static int sums_files(bd_catalog *cat, const bd_facts *t, int64_t source_id, con
         if (!h || h->kind != kind) h = bd_held_get(t, kind);
         const char *p = (const char *)sqlite3_column_text(q, 0);
         if (!h || !p) { c->failed = 1; break; }
-        bd_pass_file f = h->f;
+        bd_pass_file f, own;
+        f = *bd_held_file(t, h, sqlite3_column_int64(q, 3), &own);
         f.rel_path = p;
         f.size = sqlite3_column_int64(q, 1);
         sums_file(c, &f);
@@ -723,7 +725,7 @@ static int sums_files(bd_catalog *cat, const bd_facts *t, int64_t source_id, con
     return sqlite3_finalize(q) == SQLITE_OK ? 0 : -1;
 }
 
-bd_sums *bd_sums_make(bd_catalog *cat, const bd_facts *t, int64_t source_id, const char *under)
+bd_sums *bd_sums_make(bd_catalog *cat, bd_facts *t, int64_t source_id, const char *under)
 {
     bd_sums *s = calloc(1, sizeof(*s));
     if (!s) return NULL;
@@ -743,7 +745,7 @@ bd_sums *bd_sums_make(bd_catalog *cat, const bd_facts *t, int64_t source_id, con
     return NULL;
 }
 
-int bd_root_sum(const bd_facts *t, int64_t source_id, bd_folder_sum *s)
+int bd_root_sum(bd_facts *t, int64_t source_id, bd_folder_sum *s)
 {
     memset(s, 0, sizeof(*s));
     s->words = (bd_pass_drives(bd_facts_drives(t)) + 63) / 64;
@@ -751,7 +753,12 @@ int bd_root_sum(const bd_facts *t, int64_t source_id, bd_folder_sum *s)
     s->on = calloc((size_t)s->words * 2, sizeof(*s->on));
     if (!s->on) return -1;
     for (size_t i = 0; i < bd_facts_count(t); i++)
-        if (bd_facts_at(t, i)->source_id == source_id) sum_add(s, &bd_facts_at(t, i)->f);
+        if (bd_facts_at(t, i)->source_id == source_id) {
+            int64_t borrow = bd_held_borrow(t, bd_facts_at(t, i), NULL);
+            sum_add(s, &bd_facts_at(t, i)->f);
+            s->available -= borrow;
+            s->older_only -= borrow;
+        }
     return 0;
 }
 

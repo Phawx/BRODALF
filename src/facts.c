@@ -231,6 +231,8 @@ static const char TRIGGERS[] =
     " BEGIN SELECT bd_wrote(NEW.media_id); END;"
     "CREATE TEMP TRIGGER facts_copy_gone BEFORE DELETE ON main.copies BEGIN " OF_VERSION("OLD") "; END;";
 
+static int ids_module(bd_catalog *cat);
+
 int bd_dirty_begin(bd_catalog *cat)
 {
     cat->dirty = calloc(1, sizeof(*cat->dirty));
@@ -238,10 +240,123 @@ int bd_dirty_begin(bd_catalog *cat)
     if (sqlite3_create_function_v2(cat->db, "bd_dirty", 1, SQLITE_UTF8, cat, dirty_fn, NULL, NULL, NULL) != SQLITE_OK ||
         sqlite3_create_function_v2(cat->db, "bd_dirty", 4, SQLITE_UTF8, cat, dirty_fn, NULL, NULL, NULL) != SQLITE_OK ||
         sqlite3_create_function_v2(cat->db, "bd_wrote", 1, SQLITE_UTF8, cat, wrote_fn, NULL, NULL, NULL) != SQLITE_OK ||
-        bd_facts_functions(cat) != 0)
+        bd_facts_functions(cat) != 0 || ids_module(cat) != 0)
         return -1;
     sqlite3_rollback_hook(cat->db, on_rollback, cat);
     return bd_exec(cat, TRIGGERS);
+}
+
+/* ---- a list of ids as a table ------------------------------------------- */
+
+/* bd_ids('[1,5,9]'): a row (value) for each number in the text. SQLite's
+ * own json_each would do, but its table keeps pointing at the schema that
+ * sqlite3_deserialize throws away (SQLite 3.45), and is no more to be used
+ * after it; this one is made again (ids_module). */
+typedef struct { sqlite3_vtab_cursor base; char *list; const char *p; int64_t value; int done; } ids_cursor;
+
+static int ids_connect(sqlite3 *db, void *aux, int argc, const char *const *argv, sqlite3_vtab **out, char **err)
+{
+    (void)aux; (void)argc; (void)argv; (void)err;
+    int rc = sqlite3_declare_vtab(db, "CREATE TABLE x(value INTEGER, list HIDDEN)");
+    if (rc != SQLITE_OK) return rc;
+    sqlite3_vtab_config(db, SQLITE_VTAB_INNOCUOUS);
+    if (!(*out = sqlite3_malloc(sizeof(**out)))) return SQLITE_NOMEM;
+    memset(*out, 0, sizeof(**out));
+    return SQLITE_OK;
+}
+
+static int ids_disconnect(sqlite3_vtab *t)
+{
+    sqlite3_free(t);
+    return SQLITE_OK;
+}
+
+static int ids_best_index(sqlite3_vtab *t, sqlite3_index_info *info)
+{
+    (void)t;
+    int known = 0;
+    for (int i = 0; i < info->nConstraint; i++) {
+        if (info->aConstraint[i].iColumn != 1 || info->aConstraint[i].op != SQLITE_INDEX_CONSTRAINT_EQ) continue;
+        if (!info->aConstraint[i].usable) return SQLITE_CONSTRAINT;
+        info->aConstraintUsage[i].argvIndex = 1;
+        info->aConstraintUsage[i].omit = 1;
+        known = 1;
+    }
+    info->idxNum = known;
+    info->estimatedCost = 10;
+    info->estimatedRows = 20;
+    return SQLITE_OK;
+}
+
+static int ids_open(sqlite3_vtab *t, sqlite3_vtab_cursor **out)
+{
+    (void)t;
+    ids_cursor *c = sqlite3_malloc(sizeof(*c));
+    if (!c) return SQLITE_NOMEM;
+    memset(c, 0, sizeof(*c));
+    c->done = 1;
+    *out = &c->base;
+    return SQLITE_OK;
+}
+
+static int ids_close(sqlite3_vtab_cursor *base)
+{
+    ids_cursor *c = (ids_cursor *)base;
+    free(c->list);
+    sqlite3_free(c);
+    return SQLITE_OK;
+}
+
+static int ids_next(sqlite3_vtab_cursor *base)
+{
+    ids_cursor *c = (ids_cursor *)base;
+    const char *p = c->p;
+    while (*p && *p != '-' && (*p < '0' || *p > '9')) p++;
+    c->done = !*p;
+    int minus = *p == '-';
+    p += minus;
+    int64_t v = 0;
+    for (; *p >= '0' && *p <= '9'; p++) v = v * 10 + (*p - '0');
+    c->value = minus ? -v : v;
+    c->p = p;
+    return SQLITE_OK;
+}
+
+static int ids_filter(sqlite3_vtab_cursor *base, int num, const char *str, int argc, sqlite3_value **argv)
+{
+    (void)str;
+    ids_cursor *c = (ids_cursor *)base;
+    const char *list = num && argc ? (const char *)sqlite3_value_text(argv[0]) : NULL;
+    free(c->list);
+    c->list = bd_strdup(list ? list : "");
+    if (!c->list) return SQLITE_NOMEM;
+    c->p = c->list;
+    return ids_next(base);
+}
+
+static int ids_eof(sqlite3_vtab_cursor *base) { return ((ids_cursor *)base)->done; }
+
+static int ids_column(sqlite3_vtab_cursor *base, sqlite3_context *ctx, int i)
+{
+    if (i == 0) sqlite3_result_int64(ctx, ((ids_cursor *)base)->value);
+    return SQLITE_OK;
+}
+
+static int ids_rowid(sqlite3_vtab_cursor *base, sqlite3_int64 *id)
+{
+    *id = ((ids_cursor *)base)->p - ((ids_cursor *)base)->list;
+    return SQLITE_OK;
+}
+
+/* No xCreate: a table that is there without being made, and that nothing is written to. */
+static const sqlite3_module IDS = {
+    .xConnect = ids_connect, .xBestIndex = ids_best_index, .xDisconnect = ids_disconnect, .xOpen = ids_open, .xClose = ids_close,
+    .xFilter = ids_filter, .xNext = ids_next, .xEof = ids_eof, .xColumn = ids_column, .xRowid = ids_rowid,
+};
+
+static int ids_module(bd_catalog *cat)
+{
+    return sqlite3_create_module_v2(cat->db, "bd_ids", &IDS, NULL, NULL) == SQLITE_OK ? 0 : -1;
 }
 
 /* The database moved into memory: every trigger was of the one before, and
@@ -256,7 +371,8 @@ int bd_dirty_pause(bd_catalog *cat)
         int more = sqlite3_step(q) == SQLITE_ROW;
         if (more) snprintf(sql, sizeof(sql), "DROP TRIGGER temp.%s", (const char *)sqlite3_column_text(q, 0));
         sqlite3_finalize(q);
-        if (!more) return 0;
+        /* Nor SQLite's tables that are functions, as above. */
+        if (!more) return sqlite3_drop_modules(cat->db, NULL) == SQLITE_OK ? 0 : -1;
         if (bd_exec(cat, sql) != 0) return -1;
     }
 }
@@ -264,7 +380,7 @@ int bd_dirty_pause(bd_catalog *cat)
 int bd_dirty_again(bd_catalog *cat)
 {
     if (!cat->dirty) return 0;
-    return bd_drives_now_fill(cat) == 0 ? bd_exec(cat, TRIGGERS) : -1;
+    return ids_module(cat) == 0 && bd_drives_now_fill(cat) == 0 ? bd_exec(cat, TRIGGERS) : -1;
 }
 
 void bd_dirty_end(bd_catalog *cat)
@@ -717,12 +833,20 @@ int bd_savepoint(bd_catalog *cat, const char *sql)
 
 /* ---- what follows from each kind, as the drives stand now ---------------- */
 
+/* A file whose contents now have no copy of its own to restore from, while
+ * another file with the same contents has one (critique 0.26.0, 18). */
+typedef struct { int64_t node_id, kind; char *path; } borrower;
+
 struct bd_facts {
     int64_t key;
     int users;
+    bd_catalog *cat;
     bd_pass *w;
     bd_held *v; /* by kind */
     size_t n;
+    borrower *borrow; /* by node_id; looked up when first asked for */
+    size_t n_borrow;
+    int borrow_known;
 };
 
 static void facts_free(bd_facts *f)
@@ -730,6 +854,8 @@ static void facts_free(bd_facts *f)
     if (!f || --f->users > 0) return;
     for (size_t i = 0; i < f->n; i++) free((void *)f->v[i].f.copies);
     free(f->v);
+    for (size_t i = 0; i < f->n_borrow; i++) free(f->borrow[i].path);
+    free(f->borrow);
     bd_pass_close(f->w);
     free(f);
 }
@@ -828,6 +954,7 @@ static bd_facts *facts_make(bd_catalog *cat)
     int rc = SQLITE_ERROR;
     if (!t) return NULL;
     t->users = 1;
+    t->cat = cat;
     t->w = bd_pass_open(cat);
     if (!t->w || sqlite3_prepare_v2(cat->db, "SELECT k.id, k.source_id, k.situation, k.held, k.older, k.files, k.bytes, k.bytes_now, s.active IS NOT 0"
                                              " FROM kinds k LEFT JOIN sources s ON s.id=k.source_id ORDER BY k.id",
@@ -906,6 +1033,156 @@ const bd_held *bd_held_get(const bd_facts *f, int64_t kind)
     return lo < f->n && f->v[lo].kind == kind ? &f->v[lo] : NULL;
 }
 
+/* ---- files whose contents another file's copy has ------------------------- */
+
+/* What it holds now has no copy of its own to restore from. */
+static int may_borrow(void *ctx, const bd_facts *t, const bd_held *h)
+{
+    (void)ctx;
+    (void)t;
+    return h->f.current && !h->f.cur_restorable;
+}
+
+/* ... and an older version is on a drive plugged in: a restore gives that
+ * one, unless another file's copy has what it holds now. */
+static int older_given(const bd_held *h)
+{
+    return !h->f.deleted && h->f.current && !h->f.cur_restorable && h->f.restore_available;
+}
+
+typedef struct { borrower b; uint64_t key; char hash[BD_HASH_HEX_LEN + 1]; int found; } wanted;
+
+/* Of a file's contents, enough to look for them. */
+static uint64_t contents_key(const char *hash, int64_t size)
+{
+    uint64_t k = (uint64_t)size * 1099511628211u;
+    for (int i = 0; i < 16 && hash[i]; i++) k = k << 4 ^ k >> 60 ^ (uint64_t)hash[i] * 0x9E3779B97F4A7C15u;
+    return k ^ k >> 29;
+}
+
+static int cmp_borrower(const void *a, const void *b)
+{
+    const borrower *x = a, *y = b;
+    return x->node_id < y->node_id ? -1 : x->node_id > y->node_id;
+}
+
+static void borrow_fill(bd_facts *t)
+{
+    bd_catalog *cat = t->cat;
+    wanted *v = NULL;
+    size_t n = 0, cap = 0, k = 0, mask = 0;
+    uint32_t *slots = NULL; /* into v, from 1: the first with these contents */
+    sqlite3_stmt *q = NULL, *own = NULL;
+    if (t->borrow_known) return;
+    t->borrow_known = 1;
+    char *kinds = bd_kinds_json(t, may_borrow, NULL);
+    if (!kinds || strcmp(kinds, "[]") == 0) goto done;
+    if (sqlite3_prepare_v2(cat->db, "SELECT n.id, n.kind, n.rel_path, v.size, v.hash FROM bd_ids(?1) j CROSS JOIN nodes n INDEXED BY nodes_kind"
+                                    " ON n.kind=j.value CROSS JOIN versions v ON v.id=n.current_version_id",
+                           -1, &q, NULL) != SQLITE_OK)
+        goto done;
+    sqlite3_bind_text(q, 1, kinds, -1, SQLITE_STATIC);
+    while (bd_row(cat, q)) {
+        const char *p = (const char *)sqlite3_column_text(q, 2), *hash = (const char *)sqlite3_column_text(q, 4);
+        if (!p || !hash) continue;
+        if (n == cap) {
+            size_t c = cap ? cap * 2 : 64;
+            wanted *m = realloc(v, c * sizeof(*m));
+            if (!m) goto done;
+            v = m;
+            cap = c;
+        }
+        wanted *x = &v[n];
+        memset(x, 0, sizeof(*x));
+        x->b.node_id = sqlite3_column_int64(q, 0);
+        x->b.kind = sqlite3_column_int64(q, 1);
+        x->key = contents_key(hash, sqlite3_column_int64(q, 3));
+        snprintf(x->hash, sizeof(x->hash), "%s", hash);
+        if (!(x->b.path = bd_strdup(p))) goto done;
+        n++;
+    }
+    sqlite3_finalize(q);
+    q = NULL;
+    if (!n || n > UINT32_MAX / 4) goto done;
+    for (mask = 64; mask < n * 2; mask *= 2) {}
+    slots = calloc(mask--, sizeof(*slots));
+    if (!slots) goto done;
+    for (size_t i = 0; i < n; i++) {
+        size_t at = (size_t)v[i].key & mask;
+        while (slots[at] && v[slots[at] - 1].key != v[i].key) at = (at + 1) & mask;
+        if (!slots[at]) slots[at] = (uint32_t)i + 1;
+    }
+    if (sqlite3_prepare_v2(cat->db, "SELECT id, size, hash FROM versions", -1, &q, NULL) != SQLITE_OK ||
+        sqlite3_prepare_v2(cat->db, "SELECT 1 WHERE " BD_SQL_RESTORABLE_OWN("?1"), -1, &own, NULL) != SQLITE_OK)
+        goto done;
+    while (bd_row(cat, q)) {
+        const char *hash = (const char *)sqlite3_column_text(q, 2);
+        if (!hash) continue;
+        uint64_t key = contents_key(hash, sqlite3_column_int64(q, 1));
+        size_t at = (size_t)key & mask;
+        while (slots[at] && v[slots[at] - 1].key != key) at = (at + 1) & mask;
+        wanted *x = slots[at] ? &v[slots[at] - 1] : NULL;
+        if (!x || x->found || strcmp(x->hash, hash) != 0) continue;
+        sqlite3_bind_int64(own, 1, sqlite3_column_int64(q, 0));
+        x->found = sqlite3_step(own) == SQLITE_ROW;
+        sqlite3_reset(own);
+    }
+    for (size_t i = 0; i < n; i++) {
+        size_t at = (size_t)v[i].key & mask;
+        while (v[slots[at] - 1].key != v[i].key) at = (at + 1) & mask;
+        const wanted *first = &v[slots[at] - 1];
+        if (first->found && strcmp(first->hash, v[i].hash) == 0) v[i].found = 1;
+        k += (size_t)v[i].found;
+    }
+    if (k && (t->borrow = malloc(k * sizeof(*t->borrow))) != NULL) {
+        for (size_t i = 0; i < n; i++) {
+            if (!v[i].found) continue;
+            t->borrow[t->n_borrow++] = v[i].b;
+            v[i].b.path = NULL;
+        }
+        qsort(t->borrow, t->n_borrow, sizeof(*t->borrow), cmp_borrower);
+    }
+done:
+    sqlite3_finalize(q);
+    sqlite3_finalize(own);
+    free(kinds);
+    free(slots);
+    for (size_t i = 0; i < n; i++) free(v[i].b.path);
+    free(v);
+}
+
+int bd_borrows(bd_facts *t, int64_t node_id)
+{
+    bd_db_lock(t->cat);
+    borrow_fill(t);
+    bd_db_unlock(t->cat);
+    borrower key = {node_id, 0, NULL};
+    return t->n_borrow && bsearch(&key, t->borrow, t->n_borrow, sizeof(key), cmp_borrower) != NULL;
+}
+
+const bd_pass_file *bd_held_file(bd_facts *t, const bd_held *h, int64_t node_id, bd_pass_file *own)
+{
+    if (!older_given(h) || !bd_borrows(t, node_id)) return &h->f;
+    /* A restore gives its contents now, from where the other file's are. */
+    *own = h->f;
+    own->restore_version = own->current;
+    own->restore_available = 0;
+    return own;
+}
+
+int64_t bd_held_borrow(bd_facts *t, const bd_held *h, const char *under)
+{
+    if (!older_given(h)) return 0;
+    bd_db_lock(t->cat);
+    borrow_fill(t);
+    bd_db_unlock(t->cat);
+    int64_t k = 0;
+    size_t len = under ? strlen(under) : 0;
+    for (size_t i = 0; i < t->n_borrow; i++)
+        k += t->borrow[i].kind == h->kind && (!len || (strncmp(t->borrow[i].path, under, len) == 0 && t->borrow[i].path[len] == '/'));
+    return k;
+}
+
 /* A drive's part in a kind: see bd_drive_part. */
 bd_drive_part bd_held_on(const bd_facts *t, const bd_held *h, int64_t media_id)
 {
@@ -933,16 +1210,19 @@ bd_status bd_safety_get(bd_catalog *cat, int64_t source_id, bd_safety *out)
     bd_db_lock(cat);
     bd_status s = bd_list_at_risk(cat, source_id, NULL, NULL, &out->risk);
     if (s == BD_OK) s = bd_unseen_get(cat, source_id, &out->unseen);
+    if (s == BD_OK && out->risk.files_at_risk) s = bd_risk_roots_away_root(cat, source_id, NULL, NULL, &out->waiting);
     bd_db_unlock(cat);
     if (s != BD_OK) {
         memset(out, 0, sizeof(*out));
-        out->problem = 1; /* not known to be well */
+        out->problem = out->to_do = 1; /* not known to be well */
         return s;
     }
     const bd_unseen *u = &out->unseen;
     out->safe = out->risk.files_total - out->risk.files_at_risk;
-    out->problem = out->risk.files_at_risk > 0 || u->files_not_yet || u->files_unreadable || u->files_cloud || u->folders || u->roots_not_scanned ||
-                   u->roots_not_found || u->roots_held || u->roots_to_scan;
+    int unseen = u->files_not_yet || u->files_unreadable || u->files_cloud || u->folders || u->roots_not_scanned || u->roots_not_found ||
+                 u->roots_held || u->roots_to_scan;
+    out->problem = out->risk.files_at_risk > 0 || unseen;
+    out->to_do = out->risk.files_at_risk > out->waiting || unseen;
     return s;
 }
 
@@ -1071,15 +1351,15 @@ typedef struct {
     raw_copy *raw;
     size_t cap;
     sqlite3_stmt *kind; /* a file's kind */
-    char *why;
-    size_t why_cap;
+    char *differs;
+    size_t differs_cap;
     int bad;
 } audit;
 
 static int audit_say(audit *a, const bd_pass_file *f, const char *what, int64_t x, int64_t y)
 {
     if (!a->bad++)
-        snprintf(a->why, a->why_cap, "%s: %lld, counted %lld (file %lld, %s)", what, (long long)y, (long long)x, f ? (long long)f->node_id : 0,
+        snprintf(a->differs, a->differs_cap, "%s: %lld, counted %lld (file %lld, %s)", what, (long long)y, (long long)x, f ? (long long)f->node_id : 0,
                  f && f->rel_path ? f->rel_path : "");
     return 1;
 }
@@ -1117,15 +1397,15 @@ static int audit_file(void *ctx, bd_pass *w, const bd_pass_file *f)
     return 0;
 }
 
-int bd_audit(bd_catalog *cat, char *why, size_t cap)
+int bd_audit(bd_catalog *cat, char *differs, size_t cap)
 {
     audit a;
     sqlite3_stmt *roots = NULL;
     memset(&a, 0, sizeof(a));
     a.cat = cat;
-    a.why = why;
-    a.why_cap = cap;
-    if (cap) why[0] = '\0';
+    a.differs = differs;
+    a.differs_cap = cap;
+    if (cap) differs[0] = '\0';
     bd_db_lock(cat);
     bd_facts *t = bd_facts_get(cat);
     bd_pass *w = bd_pass_open(cat);
@@ -1137,18 +1417,18 @@ int bd_audit(bd_catalog *cat, char *why, size_t cap)
     }
     if (!t || !w || !a.files || sqlite3_prepare_v2(cat->db, "SELECT kind FROM nodes WHERE id=?", -1, &a.kind, NULL) != SQLITE_OK ||
         sqlite3_prepare_v2(cat->db, "SELECT id FROM sources", -1, &roots, NULL) != SQLITE_OK) {
-        if (!a.bad++) snprintf(why, cap, "it cannot be read: %s", sqlite3_errmsg(cat->db));
+        if (!a.bad++) snprintf(differs, cap, "it cannot be read: %s", sqlite3_errmsg(cat->db));
     }
     while (!a.bad && sqlite3_step(roots) == SQLITE_ROW)
         if (bd_pass_files(w, sqlite3_column_int64(roots, 0), NULL, 1, audit_file, &a) != 0 && !a.bad++)
-            snprintf(why, cap, "its files cannot be read");
+            snprintf(differs, cap, "its files cannot be read");
     for (size_t i = 0; !a.bad && i < t->n; i++) {
         const bd_pass_file *f = &t->v[i].f;
         if (a.files[i] != f->files) audit_say(&a, NULL, "files of a kind", f->files, a.files[i]);
         else if (a.bytes[i] != f->bytes) audit_say(&a, NULL, "bytes of a kind", f->bytes, a.bytes[i]);
         else if (a.now[i] != f->bytes_now) audit_say(&a, NULL, "bytes of a kind now", f->bytes_now, a.now[i]);
     }
-    if (!a.bad) a.bad = bd_survey_audit(cat, why, cap);
+    if (!a.bad) a.bad = bd_survey_audit(cat, differs, cap);
     /* Rows and columns that must agree. */
     static const struct { const char *what, *sql; } RULES[] = {
         {"a kind with no files, or below none", "SELECT id FROM kinds WHERE files<=0 OR bytes<0 OR bytes_now<0"},
@@ -1160,7 +1440,7 @@ int bd_audit(bd_catalog *cat, char *why, size_t cap)
     for (size_t i = 0; !a.bad && i < sizeof(RULES) / sizeof(RULES[0]); i++) {
         sqlite3_stmt *q;
         if (sqlite3_prepare_v2(cat->db, RULES[i].sql, -1, &q, NULL) != SQLITE_OK) continue;
-        if (sqlite3_step(q) == SQLITE_ROW && !a.bad++) snprintf(why, cap, "%s (%lld)", RULES[i].what, (long long)sqlite3_column_int64(q, 0));
+        if (sqlite3_step(q) == SQLITE_ROW && !a.bad++) snprintf(differs, cap, "%s (%lld)", RULES[i].what, (long long)sqlite3_column_int64(q, 0));
         sqlite3_finalize(q);
     }
     sqlite3_finalize(a.kind);
@@ -1174,13 +1454,13 @@ int bd_audit(bd_catalog *cat, char *why, size_t cap)
 
 void bd_audit_end(bd_catalog *cat)
 {
-    char why[512];
+    char differs[512];
     if (!bd_audit_on() || !cat->db || !cat->dirty) return;
     if (!sqlite3_get_autocommit(cat->db)) return; /* closed in the middle of something: it is taken back */
     /* One that cannot be read (damaged, as some tests make it) says nothing
      * about the counting. */
     int64_t reads = cat->reads_failed;
-    if (!bd_audit(cat, why, sizeof(why)) || cat->reads_failed != reads) return;
-    fprintf(stderr, "BRODALF_AUDIT: %s: %s\n", cat->path ? cat->path : "?", why);
+    if (!bd_audit(cat, differs, sizeof(differs)) || cat->reads_failed != reads) return;
+    fprintf(stderr, "BRODALF_AUDIT: %s: %s\n", cat->path ? cat->path : "?", differs);
     abort();
 }

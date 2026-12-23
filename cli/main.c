@@ -1077,7 +1077,7 @@ static int copy_behind_cb(void *ctx, const bd_media_info *m)
 /* A UTF-8 path as Windows takes it; free it. */
 static wchar_t *wide_path(const char *path)
 {
-    return bd_wide(path);
+    return bd_wide_path(path);
 }
 #endif
 
@@ -1536,9 +1536,41 @@ static void cancel_cat(void)
 static int g_first_pass; /* the first passphrase was set, for what this command is to encrypt */
 static int g_read_failed; /* a list of the database could not be read to its end: whatever the command says, exit 1 */
 
+/* The database's disk went away while the command ran (it was pulled out, the
+ * share dropped). Whatever else went wrong after that comes from it, so only
+ * that is said, whichever way out the command takes; a job then waits for the
+ * disk and is run again (run_through). */
+static int g_db_went;
+static bd_catalog *g_again; /* the job's database, kept with its key to be opened again */
+static const char *g_job;   /* the command, when it is one to run again; NULL not */
+
+static int database_away(bd_catalog *cat)
+{
+    if (!cat || !bd_catalog_lost(cat)) return 0;
+    clear_progress();
+    g_db_went = 1;
+    fail_kind("not_available");
+    fprintf(stderr, "brodalf: %s\n", bd_catalog_error(cat));
+    bd_applog("%s", bd_catalog_error(cat));
+    if (cat == g_cat) set_cat(NULL);
+    if (g_job) g_again = cat;
+    else bd_catalog_close(cat);
+    return 1;
+}
+
 static void close_cat(bd_catalog *cat)
 {
-    if (!cat) return;
+    if (!cat || cat == g_again || database_away(cat)) return;
+    /* Damage met anywhere: a list may be shorter for it, though the look-up
+     * that met it found nothing to say. */
+    if (!g_read_failed && bd_catalog_damaged(cat)) {
+        g_read_failed = 1;
+        clear_progress();
+        fail_kind("damaged");
+        fprintf(stderr, "brodalf: %s. What this command showed or did may not be all of it, and what it says may be wrong\n",
+                bd_catalog_error(cat));
+        bd_applog("%s", bd_catalog_error(cat));
+    }
     const char *unread = bd_catalog_read_failed(cat);
     if (unread && !g_read_failed++) {
         fprintf(stderr, "brodalf: %s. What this command showed or did may not be all of it\n", unread);
@@ -1556,6 +1588,7 @@ static void close_cat(bd_catalog *cat)
 static int die_why(bd_catalog *cat, const char *what, const char *why)
 {
     clear_progress();
+    if (database_away(cat)) return 4;
     if (!why) why = cat ? bd_catalog_error(cat) : bd_open_error();
     /* A disk that is full or read-only, or refused the write: said with
      * its cause, as no fault in BRODALF, so no error report (critique
@@ -1632,6 +1665,7 @@ static int die_backup(bd_catalog *cat)
 static int refuse(bd_catalog *cat, const char *msg)
 {
     clear_progress();
+    if (database_away(cat)) return 4;
     fail_kind("refused");
     fprintf(stderr, "brodalf: %s\n", msg);
     if (cat) close_cat(cat);
@@ -3985,6 +4019,7 @@ static void forget_cut(bd_catalog *cat)
 static int stopped_more(bd_catalog *cat, const char *what, const char *more)
 {
     clear_progress();
+    if (database_away(cat)) return 4;
     set_cat(NULL);
     if (bd_catalog_save(cat) != BD_OK) return die_save(cat);
     forget_cut(cat);
@@ -4062,6 +4097,7 @@ static int drive_there_line(bd_catalog *cat, int64_t id, bd_drive_now now, char 
 static int drive_gone(bd_catalog *cat)
 {
     clear_progress();
+    if (database_away(cat)) return 4;
     fail_kind("drive_gone");
     fprintf(stderr, "brodalf: %s\n", bd_catalog_error(cat));
     bd_applog("%s", bd_catalog_error(cat));
@@ -4077,6 +4113,7 @@ static int drive_gone(bd_catalog *cat)
 static int check_gone(bd_catalog *cat, int verify, int64_t media_id, const char *extra)
 {
     clear_progress();
+    if (database_away(cat)) return 4;
     fail_kind("drive_gone");
     char line[4600];
     /* The command as it can be run again, with the database and the
@@ -4116,8 +4153,7 @@ static void say_went_away(bd_catalog *cat, int64_t id, const bd_backup_stats *bs
 /* A backup to one drive that went away: exit 4, what was copied kept. */
 static int backup_gone(bd_catalog *cat, int64_t id, const bd_backup_stats *bs, int64_t to_copy)
 {
-    /* The disk of the database, not the drive. */
-    if (bd_catalog_lost(cat) && bd_catalog_can_write(cat) != BD_OK) return die_backup(cat);
+    if (database_away(cat)) return 4; /* its disk, not the drive */
     fail_kind("drive_gone");
     say_went_away(cat, id, bs, to_copy, 0);
     set_cat(NULL);
@@ -4133,6 +4169,7 @@ static int backup_gone(bd_catalog *cat, int64_t id, const bd_backup_stats *bs, i
 static int not_available(bd_catalog *cat, const char *msg)
 {
     clear_progress();
+    if (database_away(cat)) return 4;
     fail_kind("not_available");
     fprintf(stderr, "brodalf: %s\n", msg);
     bd_applog("%s", msg);
@@ -4416,6 +4453,13 @@ static void tell_opened(bd_catalog *cat)
 {
     char line[2400];
     bd_job_cut jc;
+    const char *aside = bd_catalog_log_aside(cat);
+    if (aside) {
+        snprintf(line, sizeof(line),
+                 "brodalf: note: the file %s-wal beside the database belonged to another database, so it was not used: it is %s%s now, "
+                 "and can go once you are sure you do not need it", g_cat_path, g_cat_path, aside);
+        say_line(line);
+    }
     if (!bd_catalog_job_cut(cat, &jc)) return;
     g_cut_told = 1;
     /* Each job cut short, named with its own step: not "1 other job was
@@ -4456,7 +4500,7 @@ static void tell_cut_job(bd_catalog *cat, const bd_job_cut *cut, int nth)
     if (nth > 0)
         snprintf(line, sizeof(line), "brodalf: %s, started %s, was cut short too.", what, when);
     else
-        snprintf(line, sizeof(line), "brodalf: %s, started %s, was cut short, by a power cut, a crash or BRODALF being ended.%s",
+        snprintf(line, sizeof(line), "brodalf: %s, started %s, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.%s",
                  what, when, others);
     say_line(line);
     const char *name = jc.media_label[0] ? jc.media_label : "<drive>";
@@ -9908,7 +9952,7 @@ static int newer_copy_cb(void *ctx, const bd_catalog_copy_info *c)
     return 0;
 }
 
-typedef struct { char names[1200]; int n; bd_catalog *cat; const char *from_label; } unplugged_names;
+typedef struct { char names[1200], no_id[1200]; int n, n_no_id; bd_catalog *cat; const char *from_label, *dest; } unplugged_names;
 
 static int unplugged_cb(void *ctx, const bd_media_info *m)
 {
@@ -9922,6 +9966,14 @@ static int unplugged_cb(void *ctx, const bd_media_info *m)
     /* The drive recovered from, its folder renamed: plugged in, and named
      * apart (fix check 0.24.0, U226). */
     if (u->from_label && m->label && !strcmp(u->from_label, m->label)) return 0;
+    /* Its folder is there and was looked at; only its drive ID file is gone. */
+    if (m->last_root && bd_media_look(u->cat, m->media_id) == BD_DRIVE_NO_ID) {
+        size_t at = strlen(u->no_id);
+        if (u->n_no_id++ < 8)
+            snprintf(u->no_id + at, sizeof(u->no_id) - at, "  brodalf-cli drive %s %s --same %s\n", sh_word(u->dest), sh_word(m->last_root),
+                     sh_name(m->label));
+        return 0;
+    }
     size_t len = strlen(u->names);
     if (u->n < 8) snprintf(u->names + len, sizeof(u->names) - len, "%s\"%s\"", u->n ? ", " : "", m->label);
     else if (u->n == 8) snprintf(u->names + len, sizeof(u->names) - len, ", ...");
@@ -10053,7 +10105,12 @@ static int recover_notes(bd_catalog *cat, int64_t rev, int64_t saved_ms, const c
     memset(&u, 0, sizeof(u));
     u.cat = cat;
     u.from_label = from_label[0] ? from_label : NULL;
+    u.dest = dest;
     bd_list_media_light(cat, unplugged_cb, &u);
+    if (u.n_no_id && !g_json)
+        fprintf(msg_out(), "%s lost %s drive ID file (BRODALF.media), so %s until it has one again:\n%s",
+                u.n_no_id == 1 ? "A drive looked at has" : "Drives looked at have", u.n_no_id == 1 ? "its" : "their",
+                u.n_no_id == 1 ? "it counts as not plugged in" : "they count as not plugged in", u.no_id);
     if (u.n && !g_json)
         fprintf(msg_out(), "Not looked at, as %s not plugged in: %s. If %s backed up after %s, it holds a newer\n"
                            "copy of the database: plug it in and recover from it instead.\n",
@@ -11730,8 +11787,15 @@ static int run(int argc, char **argv)
         return 1;
     }
     int reading = only_reads(cmd, argc, argv, npos);
+    static const char *const jobs[] = {"backup", "catch-up", "check", "compress", "restore", "restore-version", "scan", "verify"};
+    for (size_t i = 0; i < sizeof(jobs) / sizeof(jobs[0]) && !reading; i++)
+        if (!strcmp(cmd, jobs[i])) g_job = jobs[i];
     bd_status os;
-    if (bd_catalog_file_needs_passphrase(path)) {
+    if (g_again) { /* its disk went away and is back: opened again already */
+        cat = g_again;
+        g_again = NULL;
+        os = BD_OK;
+    } else if (bd_catalog_file_needs_passphrase(path)) {
         if (g_recovery && !bd_catalog_file_has_recovery_key(path))
             return refuse(NULL, "this database has no recovery key; open it with the passphrase");
         char secret[512];
@@ -15406,6 +15470,89 @@ static int run(int argc, char **argv)
     return problems ? 2 : 0;
 }
 
+static void wait_a_bit(void)
+{
+#ifdef _WIN32
+    Sleep(200);
+#else
+    struct timespec t = {0, 200 * 1000000};
+    nanosleep(&t, NULL);
+#endif
+}
+
+/* Wait for the disk with the database: 1 once the database is open again. */
+int bd_test_db_away_ms = 10 * 60 * 1000;
+
+static int wait_for_database(bd_catalog *cat)
+{
+    static int at_once; /* times it failed though its disk never was away */
+    const char *t = getenv("BRODALF_TEST_DB_AWAY_MS");
+    int64_t until = now_ms() + (t ? atoi(t) : bd_test_db_away_ms);
+    int waited = 0;
+    set_cat(cat);
+    signal(SIGINT, on_interrupt);
+    for (;;) {
+        bd_status s = bd_catalog_reopen(cat);
+        if (s == BD_OK) {
+            at_once = waited ? 0 : at_once + 1;
+            if (at_once > 3) {
+                fprintf(stderr, "brodalf: the disk with the database fails again and again: look after that disk first\n");
+                return 0;
+            }
+            bd_catalog_job_cut_seen(cat); /* the job goes on: not told as cut short by a power cut */
+            fprintf(msg_out(), "the database is open again: %s goes on\n", g_job);
+            bd_applog("the database is open again: %s goes on", g_job);
+            return 1;
+        }
+        if (bd_catalog_failed_on_disk(cat) != ENODEV && s != BD_ERR_LOCKED) {
+            fprintf(stderr, "brodalf: %s\n", bd_catalog_error(cat));
+            bd_applog("%s", bd_catalog_error(cat));
+            return 0;
+        }
+        if (!waited)
+            fprintf(msg_out(), "waiting for the disk with the database: plug it in again (or connect the share), and %s goes on by itself. "
+                               "Ctrl+C ends the wait\n", g_job);
+        waited = 1;
+        fflush(msg_out());
+        for (int i = 0; i < 5 && !g_stop_asked; i++) wait_a_bit();
+        if (g_stop_asked || now_ms() >= until) {
+            fprintf(stderr, "brodalf: %s was cut short, as the disk with the database is not there. What it did until then is kept: run the "
+                            "same command again once the disk is plugged in\n", g_job);
+            return 0;
+        }
+    }
+}
+
+/* The command; a job that lost the disk with the database is run again once
+ * that is back, and finds there what it did before. */
+static int run_through(int argc, char **argv)
+{
+    int rc = run(argc, argv);
+    while (g_again) {
+        bd_catalog *cat = g_again;
+        if (!wait_for_database(cat)) {
+            g_again = NULL;
+            set_cat(NULL);
+            bd_catalog_close(cat);
+            return g_stop_asked ? 3 : 4;
+        }
+        set_cat(NULL);
+        /* As at the start. */
+        while (j_depth > 0) j_close(j_closer[j_depth]);
+        g_jlen = 0;
+        g_jvalues = 0;
+        g_jkey = NULL;
+        j_first[0] = 1;
+        g_err_kind = NULL;
+        g_err_said[0] = 0;
+        g_err_len = 0;
+        g_nleft_drv = g_plug_wiped = g_plug_left_out = g_plug_unidentified = g_scanned_now = g_db_went = g_target_kind = 0;
+        g_progress_drive[0] = g_log_drive[0] = 0;
+        rc = run(argc, argv);
+    }
+    return g_db_went && (rc == 0 || rc == 2) ? 4 : rc;
+}
+
 #ifdef _WIN32
 int main(void)
 {
@@ -15426,7 +15573,7 @@ int main(void)
     DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &g_main_thread, 0, FALSE,
                     DUPLICATE_SAME_ACCESS);
     SetConsoleCtrlHandler(on_console_event, TRUE);
-    int rc = run(argc, argv);
+    int rc = run_through(argc, argv);
     if (g_read_failed && (rc == 0 || rc == 2)) {
         fail_kind("failed");
         rc = 1;
@@ -15441,7 +15588,7 @@ int main(int argc, char **argv)
 {
     g_pos = calloc((size_t)argc + 1, sizeof(*g_pos));
     if (!g_pos) return 1;
-    int rc = run(argc, argv);
+    int rc = run_through(argc, argv);
     if (g_read_failed && (rc == 0 || rc == 2)) {
         fail_kind("failed");
         rc = 1;

@@ -341,8 +341,9 @@ static int l_upload(bd_store *s, const char *staged, const char *rel, bd_remote_
     return rc;
 }
 
-/* After a move, the folders it left empty go too, up to the catalog's own
- * folder on the drive, so a renamed tree does not leave husks behind. */
+/* After the moves of a group, the folders they left empty go too, up to the
+ * catalog's own folder on the drive, so a renamed tree does not leave husks
+ * behind. */
 static void drop_empty_parents(bd_store *s, char *path)
 {
     local_impl *l = s->impl;
@@ -357,19 +358,8 @@ static void drop_empty_parents(bd_store *s, char *path)
     }
 }
 
-static char *parent_dir(const char *path);
-
-/* Whether a rename from a to b can leave a folder empty: only when it
- * moves the file to another folder. */
-static int leaves_folder(const char *a, const char *b)
-{
-    char *da = parent_dir(a), *db = parent_dir(b);
-    int other = !da || !db || strcmp(da, db) != 0;
-    free(da);
-    free(db);
-    return other;
-}
-
+/* The folder it left stays, also when it is empty now: one file moved alone
+ * is a damaged copy set aside, whose good one is written there next. */
 static int l_move(bd_store *s, const char *from, const char *to, int replace)
 {
     char *a = full(s, from), *b = full(s, to);
@@ -377,8 +367,7 @@ static int l_move(bd_store *s, const char *from, const char *to, int replace)
     bd_stat_t st;
     l_forget(s);
     /* On a drive that needs a check (bd_needs_check) nothing is replaced
-     * and no folder removed. Asked only where either could happen, so a
-     * copy renamed beside its temp name asks nothing more. */
+     * (asked only where that could happen). */
     int check = a && replace && bd_needs_check(a) == 1;
     if (a && b && ensure_parent(s, b) == 0) {
         if ((!replace || check) && bd_stat(b, &st) == 0) rc = 1;
@@ -387,7 +376,6 @@ static int l_move(bd_store *s, const char *from, const char *to, int replace)
     if (rc == -2) snprintf(s->err, sizeof(s->err), "the drive did not confirm that %s was moved to %s", from, to);
     else if (rc < 0) snprintf(s->err, sizeof(s->err), "cannot move %s to %s", from, to);
     else if (rc == 1 && replace) snprintf(s->err, sizeof(s->err), "%s is there, on a drive that needs a check", to);
-    else if (rc == 0 && !check && leaves_folder(a, b) && bd_needs_check(a) != 1) drop_empty_parents(s, a);
     free(a);
     free(b);
     return rc;

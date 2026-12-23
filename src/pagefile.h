@@ -52,7 +52,8 @@ enum {
     BD_PF_WRONG_KEY,
     BD_PF_DAMAGED,
     BD_PF_LOG_MISSING,  /* the newest changes were in <file>-wal, which is gone */
-    BD_PF_LOG_FOREIGN,  /* <file>-wal belongs to another state of the file */
+    BD_PF_LOG_FOREIGN,  /* <file>-wal belongs to another state of the file (one of another file altogether is set
+                         * aside, when the file needs none) */
     BD_PF_FULL,         /* no room */
     BD_PF_IO,
     BD_PF_DB            /* SQLite says something else is wrong */
@@ -64,6 +65,8 @@ typedef struct {
     uint32_t page;      /* damaged: the page; 0 none in particular */
     int log_tail;       /* frames after the last whole commit in a log a crash left */
     int recovered;      /* changes were taken from a log a crash left */
+    int log_aside;      /* a log of another database lay beside the file: it has the name <file>-wal-unused-N now, N this */
+    int log_needed;     /* LOG_FOREIGN: the file says that its newest changes are in a log of its own */
 } bd_pf_report;         /* every function takes NULL for one */
 
 /* ---- The database in place ------------------------------------------------ */
@@ -112,6 +115,10 @@ int bd_pf_key(bd_pf *pf, uint8_t key[32]);
 int bd_pf_ready(bd_pf *pf);
 /* 0 when the file cannot be read any more: its disk went away. */
 int bd_pf_there(bd_pf *pf);
+/* 1 once a read, a write or a flush failed as they do when the disk is
+ * pulled out (not: full, write-protected, in use): the file is to be closed
+ * and opened again, also when the disk is back. Asks the disk nothing. */
+int bd_pf_away(bd_pf *pf);
 /* The log into the file now (after a big job, before a copy is made). */
 int bd_pf_fold(bd_pf *pf, bd_pf_report *rep);
 

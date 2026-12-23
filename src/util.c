@@ -1,5 +1,7 @@
 #include "internal.h"
 
+#include "pagefile.h"
+
 #include "blake3.h"
 
 #include <errno.h>
@@ -25,7 +27,18 @@ void bd_cancel_reset(bd_catalog *cat)
 
 int bd_cancelled(bd_catalog *cat)
 {
-    return bd_flag_get(&cat->cancel) != 0;
+    /* A job without its database has nothing left to do. */
+    return bd_flag_get(&cat->cancel) != 0 || bd_db_away(cat);
+}
+
+int bd_db_away(const bd_catalog *cat)
+{
+    return cat && cat->pf && bd_pf_away(cat->pf);
+}
+
+int bd_db_broken(const bd_catalog *cat)
+{
+    return cat && cat->pf && (bd_pf_away(cat->pf) || bd_pf_damage(cat->pf, NULL));
 }
 
 int bd_cancel_pending(void)
@@ -42,6 +55,7 @@ void bd_cancel_forget(bd_catalog *cat)
 
 bd_status bd_fail_cancelled(bd_catalog *cat)
 {
+    if (bd_fail_away(cat)) return BD_ERR_DB;
     return bd_fail(cat, BD_ERR_CANCELLED, "stopped; what was done until then is kept");
 }
 

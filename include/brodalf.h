@@ -90,9 +90,17 @@ bd_status bd_catalog_open_read(const char *path, const char *secret, int recover
 bd_status bd_catalog_keep_in_memory(bd_catalog *cat);
 
 /* 1 when the open catalog's file cannot be reached any more: its disk or
- * share is not there, or went and came back. What was changed before is on
- * it: bd_catalog_reopen. */
+ * share is not there, or went and came back (bd_catalog_error says it). What
+ * was changed before is on it: bd_catalog_reopen. A job stops there by itself,
+ * and what it says of its files or drives after that means nothing. */
 int bd_catalog_lost(bd_catalog *cat);
+/* The same, when a read or a write met it already: asks nothing of the disk. */
+int bd_catalog_went_away(const bd_catalog *cat);
+/* The file <database>-wal that lay beside the database when it was opened was
+ * another database's (a recovered database was given the name of an old one,
+ * say): it was kept as <database> with this at its end ("-wal-unused-1").
+ * NULL: no such thing. */
+const char *bd_catalog_log_aside(const bd_catalog *cat);
 /* 1 when damage was met in the open catalog's file (bd_catalog_error says
  * which): it is to be closed and recovered from a copy on a drive. */
 int bd_catalog_damaged(bd_catalog *cat);
@@ -817,6 +825,8 @@ char *bd_nfd(const char *s);
  * allows a name with half an emoji in it (a surrogate alone), which its own
  * conversions replace by another character, and the file is not found. */
 wchar_t *bd_wide(const char *utf8);
+/* A path as Windows' own calls take it, however long it is. malloc'd. */
+wchar_t *bd_wide_path(const char *path);
 char *bd_utf8(const wchar_t *w);
 #endif
 int bd_combining_class(unsigned cp);

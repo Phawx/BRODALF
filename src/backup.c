@@ -2047,7 +2047,9 @@ static void backup_record(backup_sql *sq, bd_store *store, pending_copy *p, cons
         record_copy(sq, it->version_id, store->media_id, p->dest_rel, &new_st, p->sealed, 0, it->held) != 0) {
         stats->files_failed++;
         note_db_error(sq);
-        bd_logf(log, log_ctx, "copied %s but could not record it: %s", shown, sqlite3_errmsg(sq->cat->db));
+        /* A database that went away takes none of them: the job stops, and
+         * that is said once. */
+        if (!bd_db_broken(sq->cat)) bd_logf(log, log_ctx, "copied %s but could not record it: %s", shown, sqlite3_errmsg(sq->cat->db));
         return;
     }
     stats->files_copied++;
@@ -2626,6 +2628,7 @@ static int db_takes_writes(bd_catalog *cat)
                  bd_exec(cat, "INSERT INTO room_probe VALUES(zeroblob(1000000))") == 0;
         ok = bd_exec(cat, "DROP TABLE IF EXISTS room_probe") == 0 && ok;
         if (ok) return 1;
+        if (bd_db_broken(cat) || bd_catalog_lost(cat)) return 0; /* no room will help it */
         if (bd_cancelled(cat) || bd_now_ms() >= until) return 0;
         bd_sleep_ms(200);
     }
@@ -4299,7 +4302,7 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
             bd_catalog_noted(cat, before);
         }
     }
-    if (unrecorded) {
+    if (unrecorded && !bd_db_away(cat)) {
         bd_logf(log, log_ctx, "%s", sql.db_err);
         bd_logf(log, log_ctx, "the backup stops, as the database cannot be read or written. Once that is put right, back up again: "
                               "what is on the drive already is found there and not copied again");
@@ -4362,6 +4365,12 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
         bd_catalog_noted(cat, before_note);
     }
     bd_exec(cat, "DELETE FROM temp.bk_dests; DELETE FROM temp.bk_order");
+    if (bd_db_away(cat)) {
+        roots_gone_free(&gone_roots);
+        free(dests);
+        bd_fail_away(cat);
+        return BD_ERR_DB;
+    }
     /* Each drive still there gets the catalog as it is now, under a new
      * name, also when the backup was stopped or another drive went: what
      * it holds can be found from the drive alone. It is packed once for all
@@ -8473,6 +8482,7 @@ bd_status bd_restore_version_ex(bd_catalog *cat, int64_t version_id, const char 
     sqlite3_bind_int64(q, 1, version_id);
     if (sqlite3_step(q) != SQLITE_ROW) { s = bd_fail(cat, BD_ERR_NOT_FOUND, "no such version"); goto done; }
     restore_file_item rf;
+    memset(&rf, 0, sizeof(rf)); /* nothing is known of a file that is there already */
     rf.version_id = version_id;
     rf.hash = (const char *)sqlite3_column_text(q, 0);
     rf.size = sqlite3_column_int64(q, 1);

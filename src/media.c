@@ -1283,6 +1283,7 @@ char *bd_media_label_of(bd_catalog *cat, int64_t media_id)
 
 bd_status bd_fail_drive_gone(bd_catalog *cat, int64_t media_id, const char *away, bd_drive_now *now_out)
 {
+    if (bd_fail_away(cat)) return BD_ERR_DB;
     char *label = bd_media_label_of(cat, media_id), *at = last_root_of(cat, media_id);
     if (!at) at = bd_strdup("");
     if (!label || !at) {
@@ -2623,6 +2624,12 @@ static int media_there(bd_catalog *cat, int64_t media_id)
             same = sqlite3_step(q) != SQLITE_DONE;
             sqlite3_finalize(q);
         }
+    }
+    /* What was looked up above may be missing because the database cannot be
+     * read: that tells nothing of the drive, whose folder is there. */
+    if (!same && root && bd_db_broken(cat)) {
+        bd_stat_t st;
+        same = bd_stat(root, &st) == 0;
     }
     free(path);
     free(root);

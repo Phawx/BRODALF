@@ -79,6 +79,7 @@ struct bd_catalog {
     struct drive_before *drives_before;
     size_t n_drives_before;
     int damaged;    /* the failure under way is about the file itself (bd_open_damaged) */
+    int went_away;  /* its disk went while it was open, and it is not open again yet (bd_catalog_reopen) */
     int recovering; /* opened by a recovery, before it is what it will be */
     /* The last failure came from a disk that is full, read-only or refused
      * the write (the errno; 0: some other failure), for
@@ -87,6 +88,8 @@ struct bd_catalog {
     /* Opened to read (bd_catalog_open_read): nothing is written, and no lock
      * file made. */
     int reading;
+    /* What bd_catalog_log_aside says; "" nothing. */
+    char log_aside[32];
     /* It was to be opened for writing and its folder or file cannot be
      * written: open as for reading (bd_catalog_read_only). The errno met. */
     int read_only;
@@ -1066,6 +1069,14 @@ const char *bd_save_failed_words(bd_status s);
  * its file is damaged, or its disk is not there any more. 1 if it is one of
  * these (then in cat->err), 0 if not. what: what was being done. */
 int bd_db_trouble(bd_catalog *cat, const char *what);
+/* 1 once the database's file could not be reached in this session (its disk
+ * was pulled out): asks nothing of the disk. Every job asks it with
+ * bd_cancelled, so each stops there, and nobody else is blamed. */
+int bd_db_away(const bd_catalog *cat);
+/* When that is so, or the disk is not there now: 1, and the error says it. */
+int bd_fail_away(bd_catalog *cat);
+/* The database cannot be read or written on: away, or damaged. */
+int bd_db_broken(const bd_catalog *cat);
 /* bd_catalog_open's last error, set by what opens or recovers. */
 void bd_open_error_say(int damaged, int e, const char *fmt, ...);
 /* The file a recovery just made at path (key: when it is encrypted) made a

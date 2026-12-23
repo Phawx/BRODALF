@@ -581,7 +581,8 @@ steps of a job is not lost when the next step clears the flag.
   it carries. A job commits in batches, and within a batch the flush waits
   for the batch's end (`bd_pf_lazy`); a frame of the log says how many
   before it a flush made sure of, so that one of those broken is damage and
-  any other is what a cut leaves. The connection keeps up to 64 MB of
+  any other is what a cut leaves. Whatever waits, the log is flushed before a
+  page is written in its place in the file. The connection keeps up to 64 MB of
   pages in memory (`cache_size=-65536`).
 - A file to hash or copy is first read into a buffer of 64 KB, and gets
   one of 1 MB only when it fills that. A buffer of 1 MB comes from the
@@ -1348,8 +1349,9 @@ the database to a drive; not a scan, which is simply run again), a row in
 the table `jobs_open` names it (`src/jobcut.c`): kind, drive, when it
 started, and for a restore the folder it writes to. The row is on the disk
 before the job does anything and goes when the job ends, however it ended,
-so only a power cut, a crash or the program being ended leaves one. In an
-encrypted database it is encrypted with the rest.
+so only a power cut, a crash, the program being ended or the disk with the
+database going away leaves one; a job that goes on when that disk is back
+clears it. In an encrypted database it is encrypted with the rest.
 
 A row found as the database is opened is marked as cut. The first one is
 `bd_catalog_job_cut` (with how many there are), the others
@@ -1373,10 +1375,17 @@ keeps what the batches before it recorded, and the next backup finds the
 copies of the last batch on the drive and takes them up by their hash. When
 a batch cannot be written (the database's disk is full), the job waits up
 to half a minute for room (`bd_test_db_wait_ms`), then stops and says so;
-nothing on the drive is lost by it. When the database's disk goes away the
-job stops; the window waits for the disk (`bd_catalog_lost`,
-`bd_catalog_reopen`: the same file, the same database id, the key kept) and
-offers the job again. A command that cannot write the database says so
+nothing on the drive is lost by it. A read, write or flush of the
+database's file that fails as when its disk is pulled out (not: full, no
+right, in use) is kept in mind (`bd_pf_away`): the handle may never work
+again, also when the disk is back. From then on `bd_cancelled` says stop, so
+every job ends at its next file, no drive is called gone, and the failure of
+the job is the database's (`bd_fail_away`), whatever failed first. The
+command line and the window ask `bd_catalog_lost` before they say how a job
+ended, say only that, wait for the disk (`bd_catalog_reopen`: the same file,
+the same database id, the key kept) and start the job again (`run_through`
+in the command line, `job_lost_database` in the window; not more than three
+times in a row while the disk was there all along). A command that cannot write the database says so
 before it starts anything (`bd_catalog_can_write`: the log is opened;
 `bd_catalog_can_save` before a long job looks at the room too).
 
@@ -1556,6 +1565,13 @@ whose guards are all there. After closing there is one file. When the first comm
 disk the other header is marked "needs its log" (not flushed), so that a file copied while it was in
 use, or whose log was removed after a crash, says so instead of showing an older state.
 
+A flush that fails may be the only word on what it was to write: a system can take those blocks for
+written and say nothing of them at the next one. So after one the log is written again from the last
+good flush on, and after a crash the header, guards and log that count are written once more where they
+are before anything is built on them. A log begun anew over an old one has its head flushed before its
+frames. A log of another file altogether, beside one that says it needs none (a recovered database
+given the old one's name), is set aside as `<file>-wal-unused-<n>`.
+
 On FAT and exFAT the volume is flushed too when a file is new or got longer (`bd_fsync_volume`). The
 log is used the same way everywhere, on a share too: SQLite's rollback journal is never used, since the
 log needs no shared memory while one process has the file alone (`locking_mode=EXCLUSIVE`, the lock is
@@ -1577,7 +1593,9 @@ plain, 0.27 encrypted.
 What it cannot see: a whole file put back as it was, for which the header's number is there, and in a
 log left by a crash whether its very end was never written or was damaged afterwards.
 `tests/test_pagefile.c` makes the files a power cut could leave at every write, refuses every write,
-and flips, swaps, cuts off and puts back every block.
+flips, swaps, cuts off and puts back every block, and tells random stories: commits that wait for the
+disk and such that do not, folding, freezing, kills in the middle of anything, flushes that fail, and
+cuts that lose any of what was not flushed, each story going on from what the last cut left.
 
 ## Recovering a lost database
 
@@ -2236,8 +2254,9 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
     means changes with the next scan.
   - The database's disk away (`WM_APP_DB_LOST`, `database_trouble_ui`): the
     window says which disk, and goes on by itself once it is there again,
-    with the passphrase it was opened with; or the person closes the
-    database. Damage met in it offers the newest copy on a drive plugged in.
+    with the passphrase it was opened with, and with the job it cut short;
+    or the person closes the database. Windows' word that the disk went
+    stops a running job at once. The figures such a job read are not shown. Damage met in it offers the newest copy on a drive plugged in.
   - When the end of a job cannot be written (the disk is full), the job panel
     says so with Try again; a decision (a drive lost, a folder encrypted)
     is written before the log says it is done, with "Saving..." in the status

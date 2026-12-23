@@ -142,11 +142,14 @@ typedef struct {
     int64_t off;
     size_t n;
     uint8_t *data;
+    int lost; /* a flush that failed took it: no later one brings it to the disk */
 } rec_op;
 static rec_op *g_op;
 static int g_ops, g_op_cap, g_recording;
 static int g_calls, g_fail_at = -1, g_fail_on; /* the call to refuse; and all after it */
 static int g_wrote, g_opened_rw;
+static int g_die_in, g_dead;   /* operations until the program is no more; it is */
+static int g_bad_flush;        /* the next flush fails, and what it was for may be lost for good */
 static sqlite3_vfs g_rec, *g_real;
 
 typedef struct {
@@ -167,10 +170,12 @@ static void note(int op, int file, int64_t off, const void *data, size_t n)
     o->off = off;
     o->n = n;
     o->data = NULL;
+    o->lost = 0;
     if (data) {
         o->data = malloc(n ? n : 1);
         memcpy(o->data, data, n);
     }
+    if (g_die_in && --g_die_in == 0) g_dead = 1;
 }
 static void record_clear(void)
 {
@@ -179,6 +184,7 @@ static void record_clear(void)
 }
 static int refuse(void)
 {
+    if (g_dead) return 1;
     int c = g_calls++;
     return g_fail_at >= 0 && (c == g_fail_at || (g_fail_on && c > g_fail_at));
 }
@@ -189,6 +195,7 @@ static int r_read(sqlite3_file *f, void *b, int n, sqlite3_int64 at) { return re
 static int r_write(sqlite3_file *f, const void *b, int n, sqlite3_int64 at)
 {
     rec_file *r = (rec_file *)f;
+    if (g_dead) return SQLITE_IOERR_WRITE;
     if (refuse()) { /* some of it may have been done */
         int part = (int)rnd((uint32_t)n / 512 + 1) * 512;
         if (part && real_of(f)->pMethods->xWrite(real_of(f), b, part, at) == SQLITE_OK) note(OP_WRITE, r->file, at, b, (size_t)part);
@@ -209,6 +216,13 @@ static int g_real_flush = 1;
 static int r_sync(sqlite3_file *f, int flags)
 {
     if (refuse()) return SQLITE_IOERR_FSYNC;
+    if (g_bad_flush) {
+        int file = ((rec_file *)f)->file;
+        g_bad_flush = 0;
+        for (int i = g_ops; i-- > 0 && !(g_op[i].file == file && g_op[i].op == OP_SYNC);)
+            if (g_op[i].file == file && g_op[i].op == OP_WRITE && rnd(2)) g_op[i].lost = 1;
+        return SQLITE_IOERR_FSYNC;
+    }
     int rc = g_real_flush ? real_of(f)->pMethods->xSync(real_of(f), flags) : SQLITE_OK;
     if (rc == SQLITE_OK) note(OP_SYNC, ((rec_file *)f)->file, 0, NULL, 0);
     return rc;
@@ -307,6 +321,13 @@ static void gone(const char *path)
     if (bd_stat_ex(path, &st) == 0) bd_remove(path);
     snprintf(w, sizeof(w), "%s-wal", path);
     if (bd_stat_ex(w, &st) == 0) bd_remove(w);
+    /* Logs of another file: what the bytes of an old one, lying where a new
+     * one was to come, look like. */
+    for (int i = 1; i < 1000; i++) {
+        snprintf(w, sizeof(w), "%s-wal-unused-%d", path, i);
+        if (bd_stat_ex(w, &st) != 0) break;
+        bd_remove(w);
+    }
 }
 
 static void header_for(bd_dbheader *h, int enc)
@@ -351,7 +372,7 @@ static int digest(bd_pf *pf, uint8_t out[16])
     return rc == SQLITE_DONE ? f : rc;
 }
 
-enum { MAX_COMMITS = 200 };
+enum { MAX_COMMITS = 4000 };
 static uint8_t g_digest[MAX_COMMITS][16];
 static int g_begun[MAX_COMMITS], g_acked[MAX_COMMITS], g_commits; /* op numbers */
 
@@ -715,7 +736,7 @@ static void test_use(int enc)
     bd_dbheader nh;
     header_for(&nh, !enc);
     CHECK(recrypt_at(p, enc ? g_key : NULL, &nh, enc ? NULL : g_key, &rep) == 0, "%s", rep.text);
-    CHECK(bd_dbh_read(p, &seen) == 0 && !(seen.flags & BD_DBH_ENCRYPTED) == enc && seen.number == 2, "flags %u", seen.flags);
+    CHECK(bd_dbh_read(p, &seen) == 0 && ((seen.flags & BD_DBH_ENCRYPTED) == 0) == enc && seen.number == 2, "flags %u", seen.flags);
     CHECK(state_of(p, !enc, 0, &rep, 1) == g_commits - 1, "%s", rep.text);
 }
 
@@ -1080,6 +1101,7 @@ static void cut(const image start[2], int k, int how, const image *old, image ou
                 if (g_op[j].op == OP_DELETE) sure = 0;
             }
         }
+        if (o->lost && how) continue;
         int done = sure || how == 0 || (how > 1 && rnd(how == 2 ? 2 : 4) != 0);
         switch (o->op) {
         case OP_MAKE:
@@ -1680,6 +1702,298 @@ static void test_lazy_cut(int enc)
     }
 }
 
+/* ---- Stories ---------------------------------------------------------------------------- */
+
+/* A long life of one database: changes that wait for the disk and such that
+ * do not, transactions that spill and are taken back, foldings, copies of a
+ * state held still, new headers, sessions, programs killed in the middle of
+ * anything, flushes that fail, and power cuts, after which it goes on from
+ * what the cut left. Beside that, cuts at any point that are only looked at. */
+typedef struct {
+    const char *p, *w, *q, *qw;
+    int enc, first, looked, from, lazy;
+    bd_pf *pf;
+    image start[2], now[2], old;
+    char what[4000]; /* the last steps */
+} story;
+
+static void story_say(story *s, const char *step)
+{
+    size_t n = strlen(s->what), m = strlen(step);
+    if (n + m + 2 > 400) {
+        size_t cut_off = n + m + 2 - 400;
+        memmove(s->what, s->what + cut_off, n - cut_off + 1);
+    }
+    strcat(s->what, " ");
+    strcat(s->what, step);
+}
+
+/* Everything that was committed is on the disk now. */
+static void story_sure(void)
+{
+    if (g_commits && !g_dead)
+        for (int c = g_commits - 1; c >= 0 && g_acked[c] < 0; c--)
+            if (g_acked[c] == -2) {
+                g_acked[c] = g_ops;
+                break;
+            }
+}
+
+static void story_change(story *s)
+{
+    int c = g_commits;
+    if (c >= MAX_COMMITS - 2) return;
+    if (change(s->pf, (int)rnd(8) == 0 ? 4 : (int)rnd(3) ? 0 : (int)rnd(4)) != 0) return;
+    if (g_dead) g_acked[c] = -1;
+    else if (s->lazy) g_acked[c] = -2; /* it need not last yet */
+}
+
+static void story_open(story *s)
+{
+    bd_pf_report rep;
+    s->lazy = 0;
+    int rc = bd_pf_open(s->p, s->enc ? g_key : NULL, 0, &s->pf, &rep);
+    if (rc != 0) s->pf = NULL;
+    CHECK(rc == 0 || g_dead, "open: %d %s", rc, rep.text);
+    if (rc == 0 && rnd(2)) sql(s->pf, "PRAGMA cache_size=8");
+    if (rc == 0 && rnd(2)) sql(s->pf, "PRAGMA wal_autocheckpoint=12");
+}
+
+static void story_look(story *s, int n)
+{
+    static const char *names[] = {"all written", "only what was flushed", "a mix", "a mix over old bytes", "a mix over old bytes"};
+    int before = g_failed;
+    int span = g_ops - s->from;
+    for (int i = 0; i < n && g_failed < before + 3; i++, s->looked++) {
+        int k = s->from + (int)rnd((uint32_t)span + 1), how = 1 + (int)rnd(4);
+        int commits = g_commits;
+        char at[256];
+        cut(s->start, k, how, &s->old, s->now);
+        img_store(&s->now[0], s->q);
+        img_store(&s->now[1], s->qw);
+        snprintf(at, sizeof(at), "%s", g_at);
+        int rec = g_recording, dead = g_dead, die_in = g_die_in, bad = g_bad_flush;
+        g_recording = g_dead = g_die_in = g_bad_flush = 0; /* this is another day */
+        int f = g_failed;
+        check_cut(s->q, s->enc, k, s->first, names[how]);
+        if (g_failed > f) printf("  after:%s\n", s->what);
+        g_recording = rec, g_dead = dead, g_die_in = die_in, g_bad_flush = bad;
+        snprintf(g_at, sizeof(g_at), "%s", at);
+        g_commits = commits;
+    }
+}
+
+/* The program is gone; and the power with it, or not. */
+static void story_end(story *s, int power)
+{
+    bd_pf_report rep;
+    g_dead = 1;
+    if (s->pf) bd_pf_close(s->pf, NULL);
+    s->pf = NULL;
+    g_die_in = g_dead = g_bad_flush = 0;
+    if (power) {
+        /* What is left goes on as if nothing else had ever been. */
+        int least = s->first, k = g_ops;
+        for (int c = s->first; c < g_commits; c++)
+            if (g_acked[c] >= 0 && g_acked[c] <= k) least = c;
+        cut(s->start, k, 1 + (int)rnd(4), &s->old, s->now);
+        for (int i = 0; i < 2; i++) img_copy(&s->start[i], &s->now[i]);
+        img_store(&s->start[0], s->p);
+        img_store(&s->start[1], s->w);
+        record_clear();
+        int rec = g_recording;
+        g_recording = 0;
+        int a = state_of(s->p, s->enc, BD_PF_READ, &rep, 1);
+        g_recording = rec;
+        CHECK(a >= least, "after a cut: commit %d (%s), at least %d;%s", a, a < 0 ? rep.text : "", least, s->what);
+        if (a < 0) return;
+        s->first = a;
+        g_commits = a + 1;
+        g_acked[a] = 0;
+        s->from = 0;
+    } else {
+        int rec = g_recording;
+        g_recording = 0;
+        int a = state_of(s->p, s->enc, BD_PF_READ, &rep, 1);
+        g_recording = rec;
+        CHECK(a >= s->first, "killed: %d (%s);%s", a, a < 0 ? rep.text : "", s->what);
+        if (a < 0) return;
+        if (g_acked[a] == -1) g_acked[a] = -2; /* it is there, and opening it makes it last */
+        s->from = g_ops; /* the numbers go on: one told as failed may still come back in a cut before that */
+    }
+}
+
+static int drop(void *ctx, const void *data, size_t n) { (void)ctx; (void)data; (void)n; return 0; }
+
+static int test_story(int enc, int steps)
+{
+    story s;
+    memset(&s, 0, sizeof(s));
+    s.p = in_dir("cut.brodalf"), s.w = in_dir("cut.brodalf-wal"), s.q = in_dir("cut-now.brodalf"), s.qw = in_dir("cut-now.brodalf-wal");
+    s.enc = enc;
+    if (make_db(s.p, enc, &s.pf)) return 0;
+    change(s.pf, 1);
+    change(s.pf, 0);
+    img_load(&s.old, s.w);
+    bd_pf_close(s.pf, NULL);
+    s.pf = NULL;
+    s.first = g_commits - 1;
+    g_acked[s.first] = 0;
+    img_load(&s.start[0], s.p);
+    img_load(&s.start[1], s.w);
+    record_clear();
+    g_recording = 1;
+    g_real_flush = 0;
+    int before = g_failed, cuts = 0, kills = 0;
+    bd_pf_report rep;
+    for (int n = 0; n < steps && g_failed == before; n++) {
+        if (!s.pf) {
+            story_say(&s, "open");
+            story_open(&s);
+            if (s.pf && !g_dead) story_sure();
+        }
+        if (!g_die_in && rnd(12) == 0) g_die_in = 1 + (int)rnd(rnd(2) ? 12 : 60); /* its end comes in the middle of something */
+        if (s.pf && !g_dead) {
+            switch (rnd(16)) {
+            case 0:
+                story_say(&s, "lazy");
+                s.lazy = !s.lazy;
+                bd_pf_lazy(s.pf, s.lazy);
+                break;
+            case 1:
+                story_say(&s, "spill");
+                sql(s.pf, "BEGIN; UPDATE t SET body=randomblob(length(body)); ROLLBACK;");
+                break;
+            case 2:
+                story_say(&s, "flush");
+                if (bd_pf_flush(s.pf, &rep) == 0) story_sure();
+                break;
+            case 3:
+                story_say(&s, "fold");
+                if (bd_pf_fold(s.pf, &rep) == 0) story_sure();
+                break;
+            case 4:
+                story_say(&s, "freeze");
+                if (bd_pf_freeze(s.pf, &rep) == 0) {
+                    story_sure();
+                    for (uint32_t i = rnd(4); i; i--) story_change(&s);
+                    if (rnd(4) == 0) CHECK(bd_pf_pack(s.pf, NULL, 1, 1, drop, NULL, &rep) == 0 || g_dead, "pack: %s", rep.text);
+                }
+                bd_pf_thaw(s.pf);
+                break;
+            case 5: {
+                bd_dbheader h = *bd_pf_header(s.pf);
+                h.number++;
+                story_say(&s, "header");
+                bd_pf_set_header(s.pf, &h);
+                break;
+            }
+            case 6:
+                if (enc) {
+                    uint8_t kb[96];
+                    memset(kb, (int)rnd(256), 96);
+                    story_say(&s, "keys");
+                    (void)bd_pf_set_key_blocks(s.pf, kb, NULL, &rep);
+                } else {
+                    story_say(&s, "restart");
+                    if (sql(s.pf, rnd(2) ? "PRAGMA wal_checkpoint(TRUNCATE)" : "PRAGMA wal_checkpoint(RESTART)") == SQLITE_OK) (void)0;
+                }
+                break;
+            case 7:
+                if (rnd(3) == 0) {
+                    story_say(&s, "vacuum");
+                    sql(s.pf, "VACUUM");
+                } else if (!g_die_in && !g_bad_flush && rnd(4) == 0) {
+                    /* Written anew, encrypted or not from now on: a cut in it
+                     * is power_cut.py's; here the life goes on from it. */
+                    bd_dbheader nh = *bd_pf_header(s.pf);
+                    nh.flags = s.enc ? 0 : BD_DBH_ENCRYPTED;
+                    story_say(&s, "recrypt");
+                    g_recording = 0;
+                    int rc = bd_pf_recrypt(s.pf, &nh, s.enc ? NULL : g_key, &rep);
+                    CHECK(rc == 0, "recrypt: %d %s", rc, rep.text);
+                    if (rc == 0) s.enc = !s.enc;
+                    s.lazy = bd_pf_lazy(s.pf, 0);
+                    bd_pf_lazy(s.pf, s.lazy);
+                    record_clear();
+                    g_recording = 1;
+                    img_load(&s.start[0], s.p);
+                    img_load(&s.start[1], s.w);
+                    s.from = 0;
+                    for (int c = g_commits - 1; c >= s.first; c--) /* the last that is there; all of it lasts */
+                        if (g_acked[c] != -1) {
+                            s.first = c;
+                            break;
+                        }
+                    g_acked[s.first] = 0;
+                }
+                break;
+            case 8:
+                story_say(&s, "close");
+                if (bd_pf_close(s.pf, &rep) == 0) story_sure();
+                s.pf = NULL;
+                break;
+            case 9:
+                if (rnd(2)) {
+                    story_say(&s, "badflush");
+                    g_bad_flush = 1;
+                } else { /* one call refused, as by a disk that is full or fails once */
+                    story_say(&s, "refused");
+                    g_fail_on = 0;
+                    g_fail_at = g_calls + (int)rnd(8);
+                }
+                story_change(&s);
+                if (rnd(3) == 0 && bd_pf_fold(s.pf, &rep) == 0) story_sure();
+                g_fail_at = -1;
+                break;
+            default: {
+                char c[2] = {s.lazy ? 'l' : 'c', 0};
+                story_say(&s, c);
+                int was = g_commits;
+                story_change(&s);
+                if (g_commits > was && g_acked[was] >= 0) (void)0;
+            }
+            }
+            if (g_bad_flush && rnd(2)) g_bad_flush = 0;
+        }
+        if (g_dead || rnd(40) == 0) {
+            int power = rnd(2);
+            story_look(&s, 4);
+            story_say(&s, power ? "CUT" : "KILL");
+            story_end(&s, power);
+            if (power) cuts++;
+            else kills++;
+        } else if (rnd(3) == 0) {
+            story_look(&s, 2);
+        }
+        if (g_commits > MAX_COMMITS - 20) break;
+    }
+    if (g_failed > before) printf("  the story:%s\n", s.what);
+    g_dead = 1;
+    if (s.pf) bd_pf_close(s.pf, NULL);
+    g_dead = g_die_in = g_bad_flush = 0;
+    g_recording = 0;
+    g_real_flush = 1;
+    g_at[0] = 0;
+    record_clear();
+    for (int i = 0; i < 2; i++) img_free(&s.start[i]), img_free(&s.now[i]);
+    img_free(&s.old);
+    (void)kills;
+    return s.looked + cuts;
+}
+
+static void test_stories(int rounds)
+{
+    int looked = 0, before = g_failed;
+    for (int i = 0; i < rounds && g_failed < before + 20; i++) {
+        uint64_t seed = g_rnd;
+        int f = g_failed;
+        looked += test_story(i & 1, 120);
+        if (g_failed > f) printf("  story %d began at %llu (BRODALF_PAGEFILE_STORY)\n", i, (unsigned long long)seed);
+    }
+    printf("stories: %d, %d cuts\n", rounds, looked);
+}
+
 int main(int argc, char **argv)
 {
     setvbuf(stdout, NULL, _IOLBF, 1024);
@@ -1736,6 +2050,9 @@ int main(int argc, char **argv)
     PART("damage", { test_damage(0); test_damage(1); })
     PART("refused", { test_refused(0, step); test_refused(1, step * 2); })
     PART("cuts", { test_cuts(0, step); test_cuts(1, step * 2); })
+    const char *stories = getenv("BRODALF_PAGEFILE_STORIES"), *one_story = getenv("BRODALF_PAGEFILE_STORY");
+    if (one_story) g_rnd = (uint64_t)strtoull(one_story, NULL, 10);
+    PART("stories", test_stories(one_story ? 2 : stories ? atoi(stories) : 40))
     PART("killed", { test_kill_then_cut(0, step == 1 ? 12 : 3); test_kill_then_cut(1, step == 1 ? 12 : 3); })
     static const char *left[] = {"use.brodalf", "copy.brodalf", "back.brodalf", "copy-damaged.brodalf", "clear.brodalf", "clear-copy.brodalf",
                                  "two.brodalf", "text.brodalf", "ro.brodalf", "ro-copy.brodalf", "ro-back.brodalf", "cut.brodalf",

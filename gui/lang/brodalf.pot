@@ -403,7 +403,22 @@ msgstr ""
 
 #, c-format
 msgid ""
-"The database at %ls cannot be opened: another program has the file open. Close that program, or wait until it is done, then try again."
+"The database at %ls cannot be opened: another program has the file open (a sync, virus or other backup program, say). Close that program, or wait a moment, then try again."
+msgstr ""
+
+#, c-format
+msgid ""
+"The database %ls cannot be read: the disk it is on gave an error or went away. Unplug that disk and plug it in again (or connect the share again), then try again. Only if that does not help, recover the database from a backup drive."
+msgstr ""
+
+#, c-format
+msgid ""
+"The database %ls is not there. Plug in the disk (or connect the share) it is on, then try again."
+msgstr ""
+
+#, c-format
+msgid ""
+"The disk with the database %ls went away, or gave an error, so the database has to be opened again. What was done until then is in it."
 msgstr ""
 
 #, c-format
@@ -417,7 +432,12 @@ msgstr ""
 
 #, c-format
 msgid ""
-"%ls and %ls-wal beside it do not belong together: one of the two was put there from somewhere else. Put the two back as they were, then open the database again."
+"%ls lacks its newest changes. BRODALF was cut short while it was open, and they are in a file ending in -wal that is not here: %ls-wal is another database's. If you have the right one, put it back, then open the database again."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls and %ls-wal beside it do not belong together: one of the two was put there from somewhere else. If you put this database here yourself in the place of another, move the file ending in -wal to another folder and open the database again: it is then as it was when it was last closed. If not, put the two back as they were. Nothing was changed."
 msgstr ""
 
 #, c-format
@@ -494,6 +514,10 @@ msgstr ""
 
 #, c-format
 msgid "The database could not be copied: %ls"
+msgstr ""
+
+#, c-format
+msgid "The copy of the database could not be made: %ls"
 msgstr ""
 
 #, c-format
@@ -1849,7 +1873,35 @@ msgid "The copy of the database cannot be read."
 msgstr ""
 
 #, c-format
+msgid ""
+"%ls is where a folder must go, and was never backed up, so it was left as it is."
+msgstr ""
+
+#, c-format
 msgid "%ls changed since it was scanned, so it was left as it is."
+msgstr ""
+
+#, c-format
+msgid "%ls was not brought up to date, because %ls is a link."
+msgstr ""
+
+#, c-format
+msgid "%ls cannot be read, so it was left as it is."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls is open in another program, so it was left as it is. Close it there and bring the files up to date again."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls was left as it is, because there is a %ls already. Move that one away and bring the files up to date again."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls is not there: its disk may have been unplugged. Nothing was changed."
 msgstr ""
 
 #, c-format
@@ -1858,6 +1910,36 @@ msgstr ""
 
 #, c-format
 msgid "%ls could not be given its name back. It is %ls now."
+msgstr ""
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because the disk did not confirm that the newer one lasts. Delete it once you no longer need it."
+msgstr ""
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because this was stopped. Delete it once you no longer need it."
+msgstr ""
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because it cannot be read or removed. Delete it once you no longer need it."
+msgstr ""
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because it changed since it was backed up. Delete it once you no longer need it."
+msgstr ""
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because no drive plugged in now has a copy of it that reads back right. Delete it once you no longer need it."
+msgstr ""
+
+#, c-format
+msgid ""
+"The older version of %ls is kept as %ls, because another program has it open. Delete it once you no longer need it."
 msgstr ""
 
 #, c-format
@@ -10882,6 +10964,11 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid ""
+"Bring them up to date\n"
+"BRODALF puts the last version of each back in its folder, from the drives plugged in. An older file is taken away only when a drive plugged in has a good copy of it; otherwise it stays beside, named .brodalf-older."
+msgstr ""
+
+msgid ""
 "They are right as they are\n"
 "The scan then counts them as changed or deleted since their last backup."
 msgstr ""
@@ -13254,7 +13341,7 @@ msgstr ""
 
 #, c-format
 msgid ""
-"It started %ls and did not finish: a power cut, a crash or BRODALF being shut down cut it short. What it finished and saved before then is kept."
+"It started %ls and did not finish: a power cut, a crash, the disk with the database going away or BRODALF being shut down cut it short. What it finished and saved before then is kept."
 msgstr ""
 
 msgid ""
@@ -13328,6 +13415,11 @@ msgid ""
 msgstr ""
 
 msgid "Recover from it..."
+msgstr ""
+
+#, c-format
+msgid ""
+"The file %ls-wal beside the database belonged to another database, so it was not used: it is %ls%ls now, and can go once you are sure you do not need it."
 msgstr ""
 
 #, c-format
@@ -13573,6 +13665,17 @@ msgid "%ls. The last of what the job did may not be in the database file."
 msgstr ""
 
 msgid "Try again"
+msgstr ""
+
+msgid "the disk with the database went away"
+msgstr ""
+
+msgid ""
+"What was done until then is kept. Plug that disk in again (or connect the share), and BRODALF goes on."
+msgstr ""
+
+msgid ""
+"What was done until then is kept. Plug that disk in again (or connect the share), then start it again."
 msgstr ""
 
 msgid ""
@@ -14078,6 +14181,9 @@ msgstr ""
 msgid "The disk this database is on is not there"
 msgstr ""
 
+msgid "The disk this database is on gave an error"
+msgstr ""
+
 msgid ""
 "Recover this copy instead of opening it?\n"
 "\n"
@@ -14090,6 +14196,9 @@ msgstr ""
 msgid "The database could not be opened."
 msgstr ""
 
+msgid "The disk with the database went away."
+msgstr ""
+
 #, c-format
 msgid ""
 "%ls\n"
@@ -14098,6 +14207,10 @@ msgid ""
 msgstr ""
 
 msgid "The database is closed, as the disk it is on is not there."
+msgstr ""
+
+msgid ""
+"The disk with the database fails again and again, so the job is not started again: look after that disk first."
 msgstr ""
 
 #, c-format
@@ -14581,67 +14694,4 @@ msgid "Also hide the names of the files and folders there"
 msgstr ""
 
 msgid "Add it"
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls is where a folder must go, and was never backed up, so it was left as it is."
-msgstr ""
-
-#, c-format
-msgid "%ls was not brought up to date, because %ls is a link."
-msgstr ""
-
-#, c-format
-msgid "%ls cannot be read, so it was left as it is."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls is open in another program, so it was left as it is. Close it there and bring the files up to date again."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls was left as it is, because there is a %ls already. Move that one away and bring the files up to date again."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls is not there: its disk may have been unplugged. Nothing was changed."
-msgstr ""
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because the disk did not confirm that the newer one lasts. Delete it once you no longer need it."
-msgstr ""
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because this was stopped. Delete it once you no longer need it."
-msgstr ""
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because it cannot be read or removed. Delete it once you no longer need it."
-msgstr ""
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because it changed since it was backed up. Delete it once you no longer need it."
-msgstr ""
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because no drive plugged in now has a copy of it that reads back right. Delete it once you no longer need it."
-msgstr ""
-
-#, c-format
-msgid ""
-"The older version of %ls is kept as %ls, because another program has it open. Delete it once you no longer need it."
-msgstr ""
-
-msgid ""
-"Bring them up to date\n"
-"BRODALF puts the last version of each back in its folder, from the drives plugged in. An older file is taken away only when a drive plugged in has a good copy of it; otherwise it stays beside, named .brodalf-older."
 msgstr ""

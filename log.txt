@@ -1,0 +1,116 @@
+
+FriendlyName      MediaType           Size
+------------      ---------           ----
+Msft Virtual Disk Unspecified 161061273600
+Msft Virtual Disk Unspecified 161061273600
+
+
+
+DriveLetter FileSystem         Size SizeRemaining
+----------- ----------         ---- -------------
+            FAT32          99614720      63617024
+C           NTFS       160939618304   29781729280
+D           NTFS       161059172352  157848133632
+
+
+False
+AMD EPYC 7763 64-Core Processor                
+4
+
+made
+== D 8.3 names: The volume state is: 1 (8dot3 name creation is DISABLED) / The registry state is: 2 (Per volume setting - the default) /  / Based on the above settings, 8dot3 name creation is DISABLED on "D:"
+  robocopy /MT:8 5855 ms, with Write-VolumeCache 7506
+  raw t=8  aF        g=1      20000 files    3210 ms (with flush    3450) write   3210 vol      0 each      0 names      0 last     0 | 17411 writes, 279 MB
+  raw t=16 aF        g=1      20000 files    2982 ms (with flush    3131) write   2982 vol      0 each      0 names      0 last     0 | 16877 writes, 275 MB
+  raw t=8  atgvlf    g=4096   20000 files    5112 ms (with flush    5112) write   2636 vol    979 each    335 names    898 last   264 | 18596 writes, 328 MB
+  raw t=8  atgvlfN   g=4096   20000 files    5467 ms (with flush    5467) write   2475 vol    996 each    340 names   1362 last   293 | 18596 writes, 333 MB
+  raw t=8  atgvlfn   g=4096   20000 files    5156 ms (with flush    5156) write   2709 vol    965 each    333 names    854 last   295 | 18817 writes, 333 MB
+  raw t=8  atgvlfb   g=4096   20000 files    6969 ms (with flush    6969) write   5086 vol    348 each    347 names    925 last   263 | 18966 writes, 325 MB
+  raw t=8  atgvlfs   g=4096   20000 files    5141 ms (with flush    5141) write   2574 vol    894 each    383 names    978 last   312 | 18260 writes, 324 MB
+  raw t=8  atgvlfm   g=4096   20000 files    5144 ms (with flush    5144) write   2491 vol   1042 each    335 names   1009 last   266 | 18452 writes, 329 MB
+  raw t=8  atgvlfsbN g=4096   20000 files    7344 ms (with flush    7344) write   5016 vol    349 each    332 names   1370 last   278 | 19133 writes, 324 MB
+  raw t=8  atgvlfsb  g=4096   20000 files    7051 ms (with flush    7051) write   5045 vol    349 each    337 names   1015 last   305 | 18627 writes, 324 MB
+  raw t=8  atgvlfb   g=20000  20000 files    6620 ms (with flush    6620) write   5048 vol     84 each    336 names    894 last   257 | 17952 writes, 295 MB
+  raw t=8  atrgvlfsbN g=4096   20000 files    7608 ms (with flush    7608) write   5263 vol    357 each    327 names   1355 last   307 | 19143 writes, 325 MB
+  robocopy /MT:8 6018 ms, with Write-VolumeCache 7635
+  raw t=8  aF        g=1      20000 files    3347 ms (with flush    3456) write   3347 vol      0 each      0 names      0 last     0 | 17428 writes, 280 MB
+  raw t=16 aF        g=1      20000 files    2818 ms (with flush    3126) write   2818 vol      0 each      0 names      0 last     0 | 16870 writes, 272 MB
+  raw t=8  atgvlf    g=4096   20000 files    5176 ms (with flush    5176) write   2627 vol    911 each    339 names    994 last   305 | 18815 writes, 336 MB
+  raw t=8  atgvlfN   g=4096   20000 files    5590 ms (with flush    5590) write   2669 vol    958 each    342 names   1349 last   271 | 18616 writes, 331 MB
+  raw t=8  atgvlfn   g=4096   20000 files    4997 ms (with flush    4997) write   2434 vol   1036 each    355 names    880 last   293 | 18810 writes, 331 MB
+  raw t=8  atgvlfb   g=4096   20000 files    7042 ms (with flush    7042) write   5204 vol    341 each    334 names    898 last   265 | 18972 writes, 322 MB
+  raw t=8  atgvlfs   g=4096   20000 files    5188 ms (with flush    5188) write   2462 vol   1038 each    328 names   1002 last   359 | 18489 writes, 333 MB
+  raw t=8  atgvlfm   g=4096   20000 files    5096 ms (with flush    5096) write   2436 vol   1037 each    322 names   1032 last   269 | 18285 writes, 330 MB
+  raw t=8  atgvlfsbN g=4096   20000 files    7462 ms (with flush    7462) write   5093 vol    389 each    343 names   1359 last   278 | 19318 writes, 327 MB
+  raw t=8  atgvlfsb  g=4096   20000 files    7060 ms (with flush    7060) write   5143 vol    355 each    333 names    963 last   265 | 18610 writes, 322 MB
+  raw t=8  atgvlfb   g=20000  20000 files    6585 ms (with flush    6585) write   4966 vol     89 each    340 names    916 last   273 | 19054 writes, 321 MB
+  raw t=8  atrgvlfsbN g=4096   20000 files    7583 ms (with flush    7583) write   5148 vol    357 each    359 names   1449 last   270 | 19411 writes, 329 MB
+== C 8.3 names: The volume state is: 0 (8dot3 name creation is ENABLED) / The registry state is: 2 (Per volume setting - the default) /  / Based on the above settings, 8dot3 name creation is ENABLED on "C:"
+  robocopy /MT:8 27155 ms, with Write-VolumeCache 29162
+  raw t=8  aF        g=1      20000 files   13682 ms (with flush   14050) write  13682 vol      0 each      0 names      0 last     0 | 19796 writes, 359 MB
+  raw t=16 aF        g=1      20000 files   15798 ms (with flush   16606) write  15798 vol      0 each      0 names      0 last     0 | 19770 writes, 362 MB
+  raw t=8  atgvlf    g=4096   20000 files   28007 ms (with flush   28007) write  16259 vol   3555 each    367 names   6769 last  1058 | 25683 writes, 627 MB
+  raw t=8  atgvlfN   g=4096   20000 files   19798 ms (with flush   19798) write  11358 vol   2806 each    359 names   4264 last  1011 | 24118 writes, 482 MB
+  raw t=8  atgvlfn   g=4096   20000 files   20279 ms (with flush   20279) write  11025 vol   2566 each    344 names   5384 last   960 | 24860 writes, 492 MB
+  raw t=8  atgvlfb   g=4096   20000 files   31812 ms (with flush   31812) write  21755 vol   1830 each    332 names   6771 last  1124 | 25118 writes, 472 MB
+  raw t=8  atgvlfs   g=4096   20000 files   21662 ms (with flush   21662) write   8160 vol   3455 each    427 names   8684 last   936 | 21797 writes, 460 MB
+  raw t=8  atgvlfm   g=4096   20000 files   31588 ms (with flush   31588) write  13054 vol   3982 each    184 names  13228 last  1140 | 30035 writes, 1076 MB
+  raw t=8  atgvlfsbN g=4096   20000 files   31609 ms (with flush   31609) write  23956 vol   1362 each    320 names   4964 last  1007 | 22753 writes, 441 MB
+  raw t=8  atgvlfsb  g=4096   20000 files   31712 ms (with flush   31712) write  20344 vol   1544 each    335 names   8534 last   954 | 21910 writes, 440 MB
+  raw t=8  atgvlfb   g=20000  20000 files   30680 ms (with flush   30680) write  22085 vol    118 each    348 names   7083 last  1046 | 25685 writes, 468 MB
+  raw t=8  atrgvlfsbN g=4096   20000 files   27828 ms (with flush   27828) write  20276 vol   1316 each    349 names   4779 last  1110 | 22924 writes, 446 MB
+  robocopy /MT:8 19419 ms, with Write-VolumeCache 21337
+  raw t=8  aF        g=1      20000 files   12543 ms (with flush   13220) write  12543 vol      0 each      0 names      0 last     0 | 19718 writes, 358 MB
+  raw t=16 aF        g=1      20000 files   10754 ms (with flush   11363) write  10754 vol      0 each      0 names      0 last     0 | 19668 writes, 356 MB
+  raw t=8  atgvlf    g=4096   20000 files   27643 ms (with flush   27643) write  16407 vol   3012 each    288 names   6799 last  1137 | 24766 writes, 492 MB
+  raw t=8  atgvlfN   g=4096   20000 files   26291 ms (with flush   26291) write  15480 vol   4613 each    339 names   4712 last  1146 | 24675 writes, 497 MB
+  raw t=8  atgvlfn   g=4096   20000 files   25986 ms (with flush   25986) write  13947 vol   5097 each    337 names   5413 last  1192 | 25461 writes, 497 MB
+  raw t=8  atgvlfb   g=4096   20000 files   34602 ms (with flush   34602) write  24481 vol   1483 each    382 names   7243 last  1013 | 25851 writes, 495 MB
+  raw t=8  atgvlfs   g=4096   20000 files   23023 ms (with flush   23023) write   8766 vol   3470 each    358 names   9282 last  1146 | 21375 writes, 450 MB
+  raw t=8  atgvlfm   g=4096   20000 files   23556 ms (with flush   23556) write   9241 vol   3570 each    360 names   9369 last  1016 | 24304 writes, 486 MB
+  raw t=8  atgvlfsbN g=4096   20000 files   27353 ms (with flush   27353) write  19676 vol   1574 each    358 names   4591 last  1154 | 22499 writes, 434 MB
+  raw t=8  atgvlfsb  g=4096   20000 files   32698 ms (with flush   32698) write  20457 vol   1490 each    358 names   9296 last  1098 | 22080 writes, 445 MB
+  raw t=8  atgvlfb   g=20000  20000 files   32254 ms (with flush   32254) write  23078 vol    303 each    348 names   7625 last   900 | 24669 writes, 446 MB
+  raw t=8  atrgvlfsbN g=4096   20000 files   28649 ms (with flush   28649) write  20259 vol   1775 each    348 names   5262 last  1004 | 23251 writes, 443 MB
+== big on D
+  robocopy /MT:1 603 MB/s, with flush 309
+  robocopy /MT:8 4724 MB/s, with flush 301
+  robocopy /J 190 MB/s, with flush 156
+  big b qd=2 block=1024 KB: 7593 ms 202 MB/s
+  big b qd=4 block=1024 KB: 3841 ms 400 MB/s
+  big n qd=2 block=1024 KB: 7775 ms 198 MB/s
+  big n qd=4 block=1024 KB: 8871 ms 173 MB/s
+  big n qd=8 block=1024 KB: 9842 ms 156 MB/s
+  big n qd=4 block=4096 KB: 8826 ms 174 MB/s
+  big w qd=4 block=1024 KB: 8833 ms 174 MB/s
+  robocopy /MT:1 3097 MB/s, with flush 311
+  robocopy /MT:8 2369 MB/s, with flush 386
+  robocopy /J 192 MB/s, with flush 154
+  big b qd=2 block=1024 KB: 7604 ms 202 MB/s
+  big b qd=4 block=1024 KB: 3820 ms 402 MB/s
+  big n qd=2 block=1024 KB: 7788 ms 197 MB/s
+  big n qd=4 block=1024 KB: 8872 ms 173 MB/s
+  big n qd=8 block=1024 KB: 9789 ms 157 MB/s
+  big n qd=4 block=4096 KB: 8882 ms 173 MB/s
+  big w qd=4 block=1024 KB: 8873 ms 173 MB/s
+== big on C
+  robocopy /MT:1 543 MB/s, with flush 164
+  robocopy /MT:8 203 MB/s, with flush 152
+  robocopy /J 165 MB/s, with flush 136
+  big b qd=2 block=1024 KB: 10825 ms 142 MB/s
+  big b qd=4 block=1024 KB: 9510 ms 162 MB/s
+  big n qd=2 block=1024 KB: 9282 ms 165 MB/s
+  big n qd=4 block=1024 KB: 11583 ms 133 MB/s
+  big n qd=8 block=1024 KB: 13833 ms 111 MB/s
+  big n qd=4 block=4096 KB: 11576 ms 133 MB/s
+  big w qd=4 block=1024 KB: 11703 ms 131 MB/s
+  robocopy /MT:1 431 MB/s, with flush 164
+  robocopy /MT:8 195 MB/s, with flush 156
+  robocopy /J 166 MB/s, with flush 136
+  big b qd=2 block=1024 KB: 11019 ms 139 MB/s
+  big b qd=4 block=1024 KB: 9356 ms 164 MB/s
+  big n qd=2 block=1024 KB: 11828 ms 130 MB/s
+  big n qd=4 block=1024 KB: 13265 ms 116 MB/s
+  big n qd=8 block=1024 KB: 13852 ms 111 MB/s
+  big n qd=4 block=4096 KB: 11564 ms 133 MB/s
+  big w qd=4 block=1024 KB: 15688 ms 98 MB/s

@@ -18,6 +18,7 @@
 #include "blake3.h"
 #include "dbheader.h"
 #include "fastseal.h"
+#include "internal.h"
 #include "monocypher.h"
 #include "pagefile.h"
 #include "platform.h"
@@ -695,6 +696,69 @@ static void test_use(int enc)
 }
 
 int to_file(void *ctx, const void *data, size_t n) { return fwrite(data, 1, n, ctx) == n ? 0 : -1; }
+
+/* A passphrase, then another: the same key inside, no page written again. */
+static void test_passphrase(void)
+{
+    const char *p = in_dir("use.brodalf");
+    bd_dbheader h;
+    bd_pf *pf;
+    bd_pf_report rep;
+    uint8_t key[32], got[32], block[96];
+    gone(p);
+    header_for(&h, 1);
+    bd_random_bytes(key, 32);
+    CHECK(bd_make_key_block("first passphrase", key, h.key_block) == 0, "key block");
+    CHECK(bd_pf_create(p, &h, key, &rep) == 0, "%s", rep.text);
+    CHECK(bd_dbh_read(p, &h) == 0 && bd_unwrap_key_block("first passphrase", h.key_block, got) == 0 && !memcmp(got, key, 32), "first");
+    CHECK(bd_pf_open(p, got, 0, &pf, &rep) == 0, "%s", rep.text);
+    CHECK(bd_make_key_block("second passphrase", got, block) == 0, "key block");
+    g_wrote = 0;
+    CHECK(bd_pf_set_key_blocks(pf, block, NULL, &rep) == 0, "%s", rep.text);
+    CHECK(g_wrote == 4, "%d writes and flushes instead of two each", g_wrote);
+    CHECK(bd_pf_close(pf, &rep) == 0, "%s", rep.text);
+    CHECK(bd_dbh_read(p, &h) == 0 && bd_unwrap_key_block("first passphrase", h.key_block, got) == -3, "the first passphrase opens it");
+    CHECK(bd_unwrap_key_block("second passphrase", h.key_block, got) == 0 && bd_pf_open(p, got, BD_PF_READ, &pf, &rep) == 0, "%s", rep.text);
+    bd_pf_close(pf, NULL);
+}
+
+/* A copy packed in one thread while another goes on changing the database. */
+typedef struct {
+    bd_pf *pf;
+    FILE *f;
+    int rc;
+    bd_pf_report rep;
+} packing;
+static void pack_run(void *arg)
+{
+    packing *k = arg;
+    k->rc = bd_pf_pack(k->pf, 1, 3, to_file, k->f, &k->rep);
+}
+static void test_beside(int enc)
+{
+    const char *p = in_dir("use.brodalf"), *k = in_dir("copy.brodalf"), *u = in_dir("back.brodalf");
+    bd_pf *pf;
+    bd_pf_report rep;
+    if (make_db(p, enc, &pf)) return;
+    for (int i = 0; i < 20; i++) change(pf, 1);
+    for (int i = 0; i < 3; i++) {
+        change(pf, i ? 1 : 2);
+        CHECK(bd_pf_freeze(pf, &rep) == 0, "%s", rep.text);
+        int last = g_commits - 1, n = 0;
+        packing job = {pf, bd_fopen(k, "wb"), -1, {0}};
+        bd_thread *t = bd_thread_start(pack_run, &job);
+        for (; n < 12; n++) CHECK(change(pf, n % 4) == 0, "%s", sqlite3_errmsg(bd_pf_db(pf)));
+        bd_thread_join(t);
+        fclose(job.f);
+        CHECK(job.rc == 0, "%s", job.rep.text);
+        bd_pf_thaw(pf);
+        gone(u);
+        CHECK(bd_pf_unpack(k, g_key, u, &rep) == 0, "%s", rep.text);
+        CHECK(state_of(u, enc, 0, &rep, 1) == last, "%s", rep.text);
+    }
+    CHECK(bd_pf_close(pf, &rep) == 0, "%s", rep.text);
+    CHECK(state_of(p, enc, 0, &rep, 1) == g_commits - 1, "%s", rep.text);
+}
 
 /* Encrypted, no words of the database are on the disk: not in the file, the
  * log, the temporary files or a copy. */
@@ -1556,6 +1620,8 @@ int main(int argc, char **argv)
         PART("use", { test_use(0); test_use(1); })
         PART("readonly", { test_read_only(0); test_read_only(1); })
     }
+    PART("passphrase", test_passphrase())
+    PART("beside", { test_beside(0); test_beside(1); })
     PART("clear", test_nothing_in_clear())
     PART("two", test_two())
     PART("locks", test_lock_block())

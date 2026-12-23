@@ -2416,9 +2416,9 @@ static int thread_count(int threads)
  * there are none. */
 static int free_pages(bd_pf *pf, uint8_t **out)
 {
-    uint32_t n = pf->h.n_pages, seen = 0;
     *out = NULL;
     sqlite3_mutex_enter(pf->m);
+    uint32_t n = pf->h.n_pages, seen = 0;
     uint8_t *b = sqlite3_malloc(PAGE);
     int rc = b ? page_get(pf, 1, b, NULL) : SQLITE_NOMEM;
     uint32_t trunk = rc == SQLITE_OK ? be32(b + 32) : 0;
@@ -2453,10 +2453,10 @@ int bd_pf_pack(bd_pf *pf, int level, int threads, bd_pf_write_fn write, void *ct
 {
     if (rep) memset(rep, 0, sizeof(*rep));
     if (!pf->ro && !pf->frozen) return say(rep, BD_PF_DB, "the database was not held still (bd_pf_freeze)");
-    bd_dbheader h = pf->on_disk;
-    take_saved(&h, &pf->h);
+    sqlite3_mutex_enter(pf->m);
+    bd_dbheader h = pf->h;
+    sqlite3_mutex_leave(pf->m);
     h.flags = (h.flags & (BD_DBH_ENCRYPTED | BD_DBH_HAS_RECOVERY)) | BD_DBH_PACKED;
-    h.n_pages = pf->h.n_pages;
     h.seq = h.log_gen = 0;
     h.log_frames = 0;
     memset(h.log_id, 0, 16);

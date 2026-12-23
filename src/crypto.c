@@ -764,6 +764,11 @@ static int make_key_block(const char *pass, const uint8_t key[32], uint8_t block
     return rc;
 }
 
+int bd_make_key_block(const char *pass, const uint8_t key[32], uint8_t block[BD_KEY_BLOCK])
+{
+    return make_key_block(pass, key, block);
+}
+
 int bd_unwrap_key_block(const char *pass, const uint8_t block[BD_KEY_BLOCK], uint8_t key[32])
 {
     return unwrap_key(pass, block, key);

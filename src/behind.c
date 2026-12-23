@@ -54,6 +54,17 @@ int bd_behind_moved_back(bd_catalog *cat, int64_t source_id)
     return bd_setting_get(cat, key, v, sizeof(v)) && strstr(v, "moved") ? bd_setting_del(cat, key) : 0;
 }
 
+int bd_behind_into(bd_catalog *cat, int64_t from, int64_t into)
+{
+    char key[48], to[48], v[32], have[32];
+    snprintf(key, sizeof(key), KEY "%lld", (long long)from);
+    snprintf(to, sizeof(to), KEY "%lld", (long long)into);
+    if (!bd_setting_get(cat, key, v, sizeof(v))) return 0;
+    /* Of several, the earliest: what changed later is not asked about. */
+    if ((!bd_setting_get(cat, to, have, sizeof(have)) || strtoll(have, NULL, 10) > strtoll(v, NULL, 10)) && bd_setting_set(cat, to, v) != 0) return -1;
+    return bd_setting_del(cat, key);
+}
+
 bd_status bd_behind_begin(bd_catalog *cat)
 {
     char sql[160];
@@ -69,7 +80,11 @@ int bd_behind_scan_begin(bd_catalog *cat)
                         " INSERT INTO temp.behind_was SELECT n.id FROM nodes n INDEXED BY nodes_unread WHERE n.is_dir=0 AND n.unread<>0 AND " BD_SQL_BEHIND("n"));
 }
 
-/* Node n is as it was before this job (its past row p, which goes) again. */
+/* SQL: node n is, since the scan now (?1) or one cut short since the setting
+ * was made, otherwise than its past row p. */
+#define FOUND_SINCE                                                                                         \
+    "n.since=p.to_job AND (p.to_job=?1 OR p.to_job>(SELECT CAST(ks.value AS INTEGER) FROM settings ks WHERE ks.key='" KEY "'||n.source_id))"
+/* Node n is as it was before that (p, which goes) again. */
 #define TAKE_BACK                                                                                           \
     " deleted=0, left_out=0, current_version_id=p.version_id, mtime_ns=p.mtime_ns, btime_ns=p.btime_ns, since=p.from_job"
 
@@ -79,19 +94,21 @@ int bd_behind_scan_end(bd_catalog *cat, bd_scan_stats *stats)
         /* Contents recorded as new now that some file had before. */
         "CREATE TEMP TABLE IF NOT EXISTS behind_known(hash TEXT PRIMARY KEY) WITHOUT ROWID",
         "DELETE FROM temp.behind_known",
-        "INSERT INTO temp.behind_known(hash) SELECT DISTINCT ov.hash FROM versions ov WHERE ov.first_job<?1 AND ov.hash IN (SELECT v.hash FROM past p"
-        "  CROSS JOIN nodes n ON n.id=p.node_id JOIN versions v ON v.id=n.current_version_id WHERE p.to_job=?1 AND n.since=?1 AND v.first_job=?1 AND v.size>0)",
-        "CREATE TEMP TABLE IF NOT EXISTS behind_now(id INTEGER PRIMARY KEY, why INTEGER NOT NULL, made INTEGER)",
+        "INSERT INTO temp.behind_known(hash) SELECT hash FROM versions WHERE hash IN (SELECT v.hash FROM past p"
+        "  CROSS JOIN nodes n ON n.id=p.node_id JOIN versions v ON v.id=n.current_version_id WHERE " FOUND_SINCE " AND v.first_job=n.since AND v.size>0)"
+        "  GROUP BY hash HAVING MIN(first_job)<MAX(first_job)",
+        "CREATE TEMP TABLE IF NOT EXISTS behind_now(id INTEGER PRIMARY KEY, why INTEGER NOT NULL, made INTEGER, now INTEGER NOT NULL)",
         "DELETE FROM temp.behind_now",
         /* p: how it was until this job, as it was backed up last. What is
          * there now is one of its older versions, or an older one of a file
-         * that had this name (made: the version recorded for it now). */
-        "INSERT INTO temp.behind_now(id, why, made)"
+         * that had this name (made: the version recorded for it now; now: by
+         * this scan). */
+        "INSERT INTO temp.behind_now(id, why, made, now)"
         " SELECT n.id, CASE WHEN n.deleted THEN " BD_STR(BD_UNREAD_MISSING_NO) " ELSE " BD_STR(BD_UNREAD_OLDER_NO) " END,"
-        " CASE WHEN n.deleted=0 AND v.first_job=?1 THEN v.id END"
+        " CASE WHEN n.deleted=0 AND v.first_job=n.since THEN v.id END, n.since=?1"
         " FROM past p CROSS JOIN nodes n ON n.id=p.node_id JOIN versions pv ON pv.id=p.version_id LEFT JOIN versions v ON v.id=n.current_version_id"
-        " WHERE p.to_job=?1 AND n.since=?1 AND p.state=0 AND p.rel_path IS NULL AND n.is_dir=0 AND n.left_out=0"
-        " AND (n.deleted<>0 OR (v.id<>pv.id AND (v.first_job<?1 OR (v.first_job=?1"
+        " WHERE " FOUND_SINCE " AND p.state=0 AND p.rel_path IS NULL AND n.is_dir=0 AND n.left_out=0"
+        " AND (n.deleted<>0 OR (v.id<>pv.id AND (v.first_job<n.since OR (v.first_job=n.since"
         "   AND v.hash IN (SELECT hash FROM temp.behind_known))) AND " BD_SQL_UNREAD("n") "=0 AND n.cloud=0))"
         " AND (n.id IN (SELECT id FROM temp.behind_was)"
         "  OR (p.from_job<=(SELECT CAST(value AS INTEGER) FROM settings WHERE key='" KEY "'||n.source_id)"
@@ -104,8 +121,8 @@ int bd_behind_scan_end(bd_catalog *cat, bd_scan_stats *stats)
         "  ELSE (SELECT j.started_ms FROM jobs j WHERE j.id=?1) END,"
         " unread_size=CASE WHEN nodes.deleted THEN NULL ELSE nodes.size END, unread=b.why, size=v.size, ctime_ns=NULL, data_size=NULL, data_bytes=NULL,"
         TAKE_BACK
-        " FROM temp.behind_now b JOIN past p ON p.node_id=b.id AND p.to_job=?1 JOIN versions v ON v.id=p.version_id WHERE nodes.id=b.id",
-        "DELETE FROM past WHERE to_job=?1 AND node_id IN (SELECT id FROM temp.behind_now)",
+        " FROM temp.behind_now b JOIN past p ON p.node_id=b.id JOIN versions v ON v.id=p.version_id WHERE nodes.id=b.id AND p.to_job=nodes.since",
+        "DELETE FROM past WHERE ?1 AND node_id IN (SELECT id FROM temp.behind_now) AND from_job=(SELECT n.since FROM nodes n WHERE n.id=past.node_id)",
         "DELETE FROM versions WHERE ?1 AND id IN (SELECT made FROM temp.behind_now WHERE made IS NOT NULL)",
         "DELETE FROM temp.scan_gone WHERE ?1 AND node_id IN (SELECT id FROM temp.behind_now)",
         /* The folders they are in. */
@@ -113,16 +130,15 @@ int bd_behind_scan_end(bd_catalog *cat, bd_scan_stats *stats)
         "DELETE FROM temp.behind_dir",
         "INSERT INTO temp.behind_dir WITH RECURSIVE up(id) AS (SELECT n.parent_id FROM temp.behind_now b JOIN nodes n ON n.id=b.id WHERE n.parent_id IS NOT NULL"
         "  UNION SELECT n.parent_id FROM up JOIN nodes n ON n.id=up.id WHERE n.parent_id IS NOT NULL) SELECT id FROM up"
-        "  WHERE EXISTS(SELECT 1 FROM nodes d WHERE d.id=up.id AND d.deleted<>0 AND d.since=?1)"
-        "  AND EXISTS(SELECT 1 FROM past p WHERE p.node_id=up.id AND p.to_job=?1)",
-        "UPDATE nodes SET " TAKE_BACK " FROM temp.behind_dir b JOIN past p ON p.node_id=b.id AND p.to_job=?1 WHERE nodes.id=b.id",
-        "DELETE FROM past WHERE to_job=?1 AND node_id IN (SELECT id FROM temp.behind_dir)",
+        "  WHERE EXISTS(SELECT 1 FROM nodes n JOIN past p ON p.node_id=n.id WHERE n.id=up.id AND n.deleted<>0 AND " FOUND_SINCE ")",
+        "UPDATE nodes SET " TAKE_BACK " FROM temp.behind_dir b JOIN past p ON p.node_id=b.id WHERE ?1 AND nodes.id=b.id AND p.to_job=nodes.since",
+        "DELETE FROM past WHERE ?1 AND node_id IN (SELECT id FROM temp.behind_dir) AND from_job=(SELECT n.since FROM nodes n WHERE n.id=past.node_id)",
         "UPDATE root_scans SET changed=MAX(0, changed-(SELECT COUNT(*) FROM temp.behind_now b JOIN nodes n ON n.id=b.id"
-        "  WHERE b.why=" BD_STR(BD_UNREAD_OLDER_NO) " AND n.source_id=root_scans.source_id)) WHERE job_id=?1",
+        "  WHERE b.now AND b.why=" BD_STR(BD_UNREAD_OLDER_NO) " AND n.source_id=root_scans.source_id)) WHERE job_id=?1",
     };
     sqlite3_stmt *q;
     int64_t job = cat->job_top;
-    if (sqlite3_prepare_v2(cat->db, "SELECT 1 WHERE EXISTS(SELECT 1 FROM settings WHERE key GLOB '" KEY "*') OR EXISTS(SELECT 1 FROM temp.behind_was)",
+    if (sqlite3_prepare_v2(cat->db, "SELECT 1 WHERE EXISTS(SELECT 1 FROM sources s JOIN settings k ON k.key='" KEY "'||s.id WHERE s.active<>0) OR EXISTS(SELECT 1 FROM temp.behind_was)",
                            -1, &q, NULL) != SQLITE_OK)
         return -1;
     int any = sqlite3_step(q) == SQLITE_ROW;
@@ -130,11 +146,14 @@ int bd_behind_scan_end(bd_catalog *cat, bd_scan_stats *stats)
     if (!any) return 0;
     for (size_t i = 0; i < sizeof(FIND) / sizeof(FIND[0]); i++)
         if (run1(cat, FIND[i], job, 0) != 0) return -1;
-    if (sqlite3_prepare_v2(cat->db, "SELECT COALESCE(SUM(why=" BD_STR(BD_UNREAD_OLDER_NO) "),0), COUNT(*) FROM temp.behind_now", -1, &q, NULL) != SQLITE_OK) return -1;
-    int64_t older = 0, all = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT COALESCE(SUM(why=" BD_STR(BD_UNREAD_OLDER_NO) "),0), COUNT(*),"
+                                    " COALESCE(SUM(now AND why=" BD_STR(BD_UNREAD_OLDER_NO) "),0), COALESCE(SUM(now),0) FROM temp.behind_now", -1, &q, NULL) != SQLITE_OK) return -1;
+    int64_t older = 0, all = 0, older_now = 0, all_now = 0;
     if (sqlite3_step(q) == SQLITE_ROW) {
         older = sqlite3_column_int64(q, 0);
         all = sqlite3_column_int64(q, 1);
+        older_now = sqlite3_column_int64(q, 2);
+        all_now = sqlite3_column_int64(q, 3);
     }
     sqlite3_finalize(q);
     int rc = 0;
@@ -144,8 +163,8 @@ int bd_behind_scan_end(bd_catalog *cat, bd_scan_stats *stats)
     if (rc) return -1;
     stats->files_older_here += older;
     stats->files_missing_here += all - older;
-    stats->files_changed -= older;
-    stats->files_deleted -= all - older;
+    stats->files_changed -= older_now;
+    stats->files_deleted -= all_now - older_now;
     /* Those roots were looked at whole. */
     return run1(cat, "DELETE FROM settings WHERE key IN (SELECT '" KEY "'||source_id FROM root_scans WHERE job_id=?1 AND whole<>0)", job, 0);
 }
@@ -250,14 +269,21 @@ static void list_free(behind_list *l)
     free(l->v);
 }
 
-/* 1 when contents with this checksum are a version of some file. */
-static int known(bd_catalog *cat, const char *hash)
+/* 1 when contents with this checksum are a version of file id, as they nearly
+ * always are, or of any other. */
+static int known(bd_catalog *cat, int64_t id, const char *hash)
 {
-    sqlite3_stmt *q;
-    if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM versions WHERE hash=?1 LIMIT 1", -1, &q, NULL) != SQLITE_OK) return 0;
-    sqlite3_bind_text(q, 1, hash, -1, SQLITE_STATIC);
-    int yes = sqlite3_step(q) == SQLITE_ROW;
-    sqlite3_finalize(q);
+    int yes = 0;
+    for (int any = !id; any < 2 && !yes; any++) {
+        sqlite3_stmt *q;
+        if (sqlite3_prepare_v2(cat->db, any ? "SELECT 1 FROM versions WHERE hash=?1 AND ?2=?2 LIMIT 1" : "SELECT 1 FROM versions WHERE hash=?1 AND node_id=?2 LIMIT 1",
+                               -1, &q, NULL) != SQLITE_OK)
+            return 0;
+        sqlite3_bind_text(q, 1, hash, -1, SQLITE_STATIC);
+        sqlite3_bind_int64(q, 2, id);
+        yes = sqlite3_step(q) == SQLITE_ROW;
+        sqlite3_finalize(q);
+    }
     return yes;
 }
 
@@ -329,6 +355,26 @@ static int add_in_the_way(bd_catalog *cat, behind_list *l, int64_t source_id, co
     return 0;
 }
 
+/* What a catch-up cut short by a crash or a power cut left half written
+ * beside f goes, if it is no file of the person's. */
+static void drop_half_written(bd_catalog *cat, int64_t source_id, const behind_file *f, const char *root)
+{
+    char *tmp = f->id ? bd_sprintf("%s" BD_TMP_MARKER, f->path) : NULL;
+    bd_stat_t st;
+    sqlite3_stmt *q;
+    if (tmp && bd_stat(tmp, &st) == 0 && st.is_file &&
+        sqlite3_prepare_v2(cat->db, "SELECT 1 FROM nodes WHERE source_id=?1 AND rel_path=?2", -1, &q, NULL) == SQLITE_OK) {
+        const char *rel = tmp + strlen(root);
+        while (*rel == '/' || *rel == '\\') rel++;
+        sqlite3_bind_int64(q, 1, source_id);
+        sqlite3_bind_text(q, 2, rel, -1, SQLITE_STATIC);
+        int own = sqlite3_step(q) != SQLITE_ROW;
+        sqlite3_finalize(q);
+        if (own) bd_remove_left(tmp);
+    }
+    free(tmp);
+}
+
 /* The older file at f->path goes aside, in its folder: a restore writes over
  * nothing. When it does not, it is left as it is, and why is said. */
 static void put_aside(bd_catalog *cat, const char *root, const behind_file *f, bd_log_fn log, void *log_ctx)
@@ -347,7 +393,7 @@ static void put_aside(bd_catalog *cat, const char *root, const behind_file *f, b
         return;
     }
     if (f->hash && strcmp(hash, f->hash) == 0) return; /* up to date */
-    if (!known(cat, hash)) {
+    if (!known(cat, f->id, hash)) {
         bd_logf(log, log_ctx, f->id ? "%s changed since it was scanned: left as it is" : "%s is where a folder must go, and was never backed up: left as it is", f->path);
         return;
     }
@@ -396,8 +442,8 @@ static void drop_aside(bd_catalog *cat, const behind_file *f, int lasts, bd_stor
     if (!lasts) why = "the disk did not confirm that the newer one lasts";
     else if (bd_cancelled(cat)) why = "this was stopped";
     else if (bd_stat(f->aside, &st) != 0 || bd_hash_file(f->aside, NULL, hash, NULL) != 0) why = "it cannot be read";
-    else if (!known(cat, hash)) why = "it changed, and was never backed up like that";
-    else if (!bd_read_back_somewhere(cat, hash, st.size, store)) why = "no drive plugged in now has a copy of it that reads back right";
+    else if (!known(cat, f->id, hash)) why = "it changed, and was never backed up like that";
+    else if (!bd_read_back_somewhere(cat, f->id, hash, st.size, store)) why = "no drive plugged in now has a copy of it that reads back right";
     else if (bd_open_elsewhere(f->aside)) why = "another program has it open";
     else if (bd_stat(f->aside, &now) != 0 || now.size != st.size || now.mtime_ns != st.mtime_ns || now.ctime_ns != st.ctime_ns) why = "it changed just now";
     else if (bd_remove_read_only(f->aside) != 0) why = "it cannot be removed";
@@ -448,7 +494,10 @@ static bd_status catch_up_root(bd_catalog *cat, int64_t source_id, const char *r
     }
     sqlite3_finalize(q);
     /* One a stop left aside is taken as put aside now. */
-    for (size_t i = 0; s == BD_OK && i < l.n && !bd_cancelled(cat); i++) put_aside(cat, root, &l.v[i], log, log_ctx);
+    for (size_t i = 0; s == BD_OK && i < l.n && !bd_cancelled(cat); i++) {
+        drop_half_written(cat, source_id, &l.v[i], root);
+        put_aside(cat, root, &l.v[i], log, log_ctx);
+    }
     bd_restore_stats rs;
     memset(&rs, 0, sizeof(rs));
     if (s == BD_OK && l.n && !bd_cancelled(cat)) s = bd_restore_behind(cat, source_id, root, &rs, log, log_ctx);

@@ -916,6 +916,9 @@ static bd_status take_in(bd_catalog *cat, int64_t into, const inner_root *in)
         snprintf(key, sizeof(key), "%s.%lld", keys[i], (long long)in->id);
         if (bd_setting_del(cat, key) != 0) s = bd_fail_db(cat, "forget the folder's settings");
     }
+    /* Files in it that are behind their last backup are so in the new root
+     * (behind.c): its next scan tells which. */
+    if (s == BD_OK && bd_behind_into(cat, in->id, into) != 0) s = bd_fail_db(cat, "make the folder part of the new backup root");
     /* Its scans were of the files that are the new root's now. */
     if (s == BD_OK && (exec_ids(cat, "INSERT OR IGNORE INTO root_scans(source_id, job_id, whole, changed) SELECT ?2, job_id, whole, changed"
                                      " FROM root_scans WHERE source_id=?1", in->id, into) != 0 ||

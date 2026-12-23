@@ -559,6 +559,19 @@ int bd_exec(bd_catalog *cat, const char *sql)
     return sqlite3_exec(cat->db, sql, NULL, NULL, NULL) == SQLITE_OK ? 0 : -1;
 }
 
+int bd_txn_begin(bd_catalog *cat)
+{
+    return sqlite3_get_autocommit(cat->db) && bd_exec(cat, "BEGIN") == 0;
+}
+
+int bd_txn_end(bd_catalog *cat, int began, int ok)
+{
+    if (!began) return ok ? 0 : -1;
+    if (ok && bd_exec(cat, "COMMIT") == 0) return 0;
+    if (!sqlite3_get_autocommit(cat->db)) bd_exec(cat, "ROLLBACK");
+    return -1;
+}
+
 void bd_catalog_set_progress(bd_catalog *cat, bd_progress_fn fn, void *ctx)
 {
     cat->progress = fn;

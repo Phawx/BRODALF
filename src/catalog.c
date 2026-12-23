@@ -1765,30 +1765,32 @@ bd_status bd_catalog_save(bd_catalog *cat)
         return BD_OK;
     }
     bd_media_record_catalog_copies(cat);
-    bd_media_seen_saving(cat); /* the drives plugged in are seen as it is saved */
     char v[32];
     snprintf(v, sizeof(v), "%lld", (long long)(bd_catalog_revision(cat) + 1));
-    if (meta_set(cat, "revision", v) != 0) return bd_fail_db(cat, "count the save");
     /* Which save this is and when: two copies of one database used
      * separately reach the same revision with different ids. Older
      * BRODALFs leave both as they are. */
     char id[37], when[32];
     bd_uuid_v4(id);
     snprintf(when, sizeof(when), "%lld", (long long)bd_now_ms());
-    if (meta_set(cat, "save_id", id) != 0 || meta_set(cat, "saved_ms", when) != 0) return bd_fail_db(cat, "count the save");
+    int began = bd_txn_begin(cat);
+    bd_media_seen_saving(cat); /* the drives plugged in are seen as it is saved */
     /* ... and kept among its own saves (save_ids), the oldest forgotten. */
-    sqlite3_stmt *h;
-    if (sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO save_ids(save_id, revision, saved_ms) VALUES(?,?,?)", -1, &h, NULL) !=
-        SQLITE_OK)
-        return bd_fail_db(cat, "count the save");
+    sqlite3_stmt *h = NULL;
+    if (meta_set(cat, "revision", v) != 0 || meta_set(cat, "save_id", id) != 0 || meta_set(cat, "saved_ms", when) != 0 || sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO save_ids(save_id, revision, saved_ms) VALUES(?,?,?)", -1, &h, NULL) !=
+        SQLITE_OK) {
+        bd_status hs = bd_fail_db(cat, "count the save");
+        bd_txn_end(cat, began, 0);
+        return hs;
+    }
     sqlite3_bind_text(h, 1, id, -1, SQLITE_STATIC);
     sqlite3_bind_int64(h, 2, atoll(v));
     sqlite3_bind_int64(h, 3, atoll(when));
     int hrc = sqlite3_step(h);
     sqlite3_finalize(h);
-    if (hrc != SQLITE_DONE ||
-        bd_exec(cat, "DELETE FROM save_ids WHERE rowid <= (SELECT MAX(rowid) FROM save_ids) - " BD_STR(SAVE_HISTORY)) != 0)
-        return bd_fail_db(cat, "count the save");
+    int counted = hrc == SQLITE_DONE &&
+                  bd_exec(cat, "DELETE FROM save_ids WHERE rowid <= (SELECT MAX(rowid) FROM save_ids) - " BD_STR(SAVE_HISTORY)) == 0;
+    if (bd_txn_end(cat, began, counted) != 0) return bd_fail_db(cat, "count the save");
     /* What the snapshot will hold: a change made from here on (another
      * thread) keeps the catalog unsaved. */
     int64_t at = cat->changes, quiet_at = cat->quiet_changes;
@@ -1946,7 +1948,10 @@ int bd_catalog_note_schema(bd_catalog *cat)
     if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM media WHERE hide_names<>0 LIMIT 1", -1, &q, NULL) != SQLITE_OK) return -1;
     hidden = sqlite3_step(q) == SQLITE_ROW;
     sqlite3_finalize(q);
-    return meta_set(cat, "schema_version", hidden ? BD_STR(BD_SCHEMA_VERSION) : BD_STR(BD_SCHEMA_PLAIN));
+    const char *want = hidden ? BD_STR(BD_SCHEMA_VERSION) : BD_STR(BD_SCHEMA_PLAIN);
+    char now[32];
+    if (meta_get(cat, "schema_version", now, sizeof(now)) && strcmp(now, want) == 0) return 0;
+    return meta_set(cat, "schema_version", want);
 }
 
 /* 1 if the file is named as a catalog is: it ends in .brodalf (letter

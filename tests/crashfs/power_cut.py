@@ -16,6 +16,11 @@ order they took effect. The scenarios (--scenario NAME):
                                its copies still on it
   recover                      the catalog recovered from a drive
   scan                         a scan: only the catalog's folder changes
+  catch-up                     files in a backup root that are behind their
+                               last backup brought up to date: at every cut
+                               what was there is there, under its name or
+                               beside it, or whole on the drive with the
+                               last version in its place
   leftovers                    leftovers --remove --yes: only .brodalf-tmp
                                files go, never a copy of a file so named
   drive-test-write, drive-test-read   the drive test (the recorder tells
@@ -871,6 +876,13 @@ class Scenario:
         yet seen them change."""
         return {}
 
+    def excused(self, problem):
+        """A file there before the run may go in it."""
+        return False
+
+    def state(self, case, base, variant, bad):
+        """What every state, as the cut left it, must hold."""
+
     def kept(self, root, rel):
         """6: a file there at the cut that may change afterwards."""
         return root == "cat" and rel.endswith(".brodalf")  # the catalog itself is saved over
@@ -1136,6 +1148,94 @@ class Scan(Scenario):
 
     def afterwards(self, case, base, ctx, bad):
         standard_after(case, base, ctx, bad, backup_first=True)
+
+
+class CatchUp(Scenario):
+    """A new PC: the backup root (dest) holds the files as an older backup
+    had them, the catalog and the drive a newer one."""
+    name = "catch-up"
+    ASIDE = ".brodalf-older"
+    unsaved = "folder 04/sub/file-001.txt"  # its contents there are on no drive
+
+    def setup(self, run):
+        first_backup_setup(self.cli, run)
+        src, dest = os.path.join(run, "src"), os.path.join(run, "dest")
+        must(self.cli, run, ["backup", CAT, "drive"])
+        shutil.rmtree(dest)
+        shutil.copytree(src, dest, copy_function=shutil.copy2)
+        change_sources(src, random.Random(2))
+        # Contents a scan saw and no backup took.
+        write_file(os.path.join(src, self.unsaved), b"seen, never backed up", 1_700_000_050_000_000_000)
+        must(self.cli, run, ["scan", CAT])
+        shutil.copy2(os.path.join(src, self.unsaved), os.path.join(dest, self.unsaved))
+        write_file(os.path.join(src, self.unsaved), b"and then this", 1_700_000_060_000_000_000)
+        # A folder where a file was.
+        os.remove(os.path.join(src, "folder 06", "sub", "file-006.txt"))
+        write_file(os.path.join(src, "folder 06", "sub", "file-006.txt", "in", "a.txt"), b"a folder now", 1_700_000_070_000_000_000)
+        must(self.cli, run, ["backup", CAT, "drive", "--scan"])
+        must(self.cli, run, ["root-move", CAT, "src", dest])
+        must(self.cli, run, ["scan", CAT])
+
+    def cmd(self, base):
+        return ["catch-up", CAT]
+
+    def opens(self, case, base, ctx, bad):
+        if not super().opens(case, base, ctx, bad):
+            return False
+        # The drive (which the check of 2 finds, if there is one) and the
+        # root are where this state's are.
+        for args in ([["check", CAT, "drive"]] if ctx.get("level") == 2 and not is_liar(ctx["variant"]) else []) + \
+                [["root-move", CAT, "src", os.path.join(base, "dest")]]:
+            rc, out = case.cli_run(base, args, ctx.get("env"))
+            if rc != 0:
+                bad.append("%s: exit %d: %s" % (args[0], rc, out.strip()[-300:]))
+        return True
+
+    def state(self, case, base, variant, bad):
+        was, now = tree(os.path.join(case.snap, "dest")), tree(os.path.join(base, "dest"))
+        on_drive = set(tree(os.path.join(base, "drive")).values())
+        for p, h in was.items():
+            if h in (now.get(p), now.get(p + self.ASIDE)):
+                continue
+            if p == self.unsaved:
+                bad.append("dest/%s, on no drive, is gone" % p)
+            elif not is_liar(variant) and h not in on_drive:
+                bad.append("the only good contents of dest/%s are gone" % p)
+            new = case.src_tree.get(p)
+            if now.get(p) != new and not (new is None and any(q.startswith(p + "/") for q in now)):
+                bad.append("dest/%s is gone and its last version is not there" % p)
+
+    def kept(self, root, rel):
+        return root == "dest" or super().kept(root, rel)
+
+    def excused(self, problem):
+        return problem.startswith("removed ") and self.ASIDE in problem  # state() says whether it might
+
+    def record_checks(self, case):
+        self.ended(case, case.run, bad := [])
+        if tree(os.path.join(case.run, "dest")).get(self.unsaved + self.ASIDE) != sha(b"seen, never backed up"):
+            bad.append("the version no drive has was not kept")
+        return bad
+
+    def ended(self, case, base, bad):
+        self.state(case, base, "", bad)
+        now = tree(os.path.join(base, "dest"))
+        gone = {"folder 01/sub/file-%03d.txt" % f for f in (3, 4, 5)}  # deleted before the last backup: a scan's business
+        want = {p: h for p, h in case.src_tree.items() if p != "folder 02/moved.txt"}
+        wrong = sorted(p for p in want if now.get(p) != want[p])
+        extra = sorted(p for p in now if p not in case.src_tree and p not in gone and not p.endswith(self.ASIDE)
+                       and p != "folder 02/sub/file-007.txt")
+        if wrong or extra:
+            bad.append("the root afterwards: wrong %s, extra %s" % (wrong[:5], extra[:5]))
+
+    def afterwards(self, case, base, ctx, bad):
+        self.ended(case, base, bad)
+        for args in (["scan", CAT], ["check", CAT, "drive"]):
+            rc, out = case.cli_run(base, args, ctx.get("env"))
+            if rc != 0:
+                bad.append("afterwards, %s: exit %d: %s" % (args[0], rc, out.strip()[-400:]))
+            elif args[0] == "scan" and (" 0 changed" not in out or "not brought up to date" in out):
+                bad.append("afterwards, the scan finds: %s" % out.strip()[-400:])
 
 
 class Leftovers(Scenario):
@@ -1441,7 +1541,7 @@ class EncryptCatalog(PassphraseScenario):
 
 
 SCENARIOS = [FirstBackup, NextBackup, Restore, Check, DriveSetup, Recover, EncryptedBackup,
-             DriveTestWrite, DriveTestRead, Wiped, Same, Scan, Passphrase, RecoveryKey, EncryptCatalog, Place, Verify,
+             DriveTestWrite, DriveTestRead, Wiped, Same, Scan, CatchUp, Passphrase, RecoveryKey, EncryptCatalog, Place, Verify,
              Leftovers, KeepBoth]
 
 
@@ -1699,6 +1799,7 @@ def check_state(case, base, k, variant, shown, content, setter, level=1, run=Non
 
     # What the cut left, to check nothing of it goes afterwards.
     at_cut = {os.path.basename(w): tree(base + w[len(run.run):], skip_scratch=True) for w in run.watch}
+    scen.state(case, base, variant, bad)
     precious = {p: sha(open(os.path.join(case.snap, p.split("/", 1)[0], p.split("/", 1)[1]), "rb").read())
                 for p in scen.precious}
 
@@ -1801,7 +1902,7 @@ def record_again(case, base1, variant):
     if os.path.isdir(drive):
         shutil.rmtree(drive + "-as-recorded", ignore_errors=True)
         os.rename(drive, drive + "-as-recorded")
-    return rr, bad + rr.problems
+    return rr, bad + [p for p in rr.problems if not case.scen.excused(p)]
 
 
 def worker2(case, jobs, base, seeds, out_q):

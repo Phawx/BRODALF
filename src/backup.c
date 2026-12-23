@@ -733,6 +733,9 @@ int64_t bd_job_start(bd_catalog *cat, const char *kind, int64_t media_id)
     return bd_job_start_ex(cat, kind, media_id, NULL);
 }
 
+/* How long what a restore found or wrote is kept for going on with it. */
+#define CHECKED_KEPT_MS (30 * 86400000LL)
+
 int64_t bd_job_start_ex(bd_catalog *cat, const char *kind, int64_t media_id, const char *detail)
 {
     int64_t now = bd_now_ms(), id = 0;
@@ -752,13 +755,19 @@ int64_t bd_job_start_ex(bd_catalog *cat, const char *kind, int64_t media_id, con
     if (strcmp(kind, "backup") == 0) bd_wrote_begin(cat, media_id);
     bd_jobs_running_add(cat, id, kind, media_id, detail, now);
     bd_job_power_begin(bd_option_get(cat, "low_priority"));
-    /* Only each drive's last backup and check are shown, and what a job
-     * changed is said by its number (history.c): older rows are dropped, but
-     * for those. */
+    /* A restore nobody went on with. */
+    char left[32];
+    if (strcmp(kind, "restore") != 0 && bd_setting_get(cat, "restore_checked_ms", left, sizeof(left)) &&
+        bd_is_old(strtoll(left, NULL, 10), CHECKED_KEPT_MS))
+        bd_restore_checked_clear(cat);
+    /* Only each drive's last backup and check are shown, and the last whole
+     * scan of each root, and what a job changed is said by its number
+     * (history.c): older rows are dropped, but for those. */
     if (id > 2000) {
-        char sql[192];
+        char sql[288];
         snprintf(sql, sizeof(sql),
-                 "DELETE FROM jobs WHERE id<=%lld AND changed=0 AND id NOT IN (SELECT MAX(id) FROM jobs GROUP BY media_id, kind)",
+                 "DELETE FROM jobs WHERE id<=%lld AND changed=0 AND id NOT IN (SELECT MAX(id) FROM jobs GROUP BY media_id, kind)"
+                 " AND id NOT IN (SELECT MAX(job_id) FROM root_scans WHERE whole<>0 GROUP BY source_id)",
                  (long long)(id - 2000));
         bd_exec(cat, sql);
     }
@@ -773,8 +782,11 @@ void bd_job_finish(bd_catalog *cat, int64_t job_id, const char *status, int64_t 
      * lasts at once. Otherwise the next save makes it last (jobcut.c). */
     bd_jobs_running_remove(cat, job_id, !bd_catalog_unsaved(cat));
     sqlite3_stmt *u;
-    if (!job_id || sqlite3_prepare_v2(cat->db, "UPDATE jobs SET finished_ms=?, status=?, files_done=?, files_failed=?, bytes_done=? WHERE id=?", -1, &u, NULL) != SQLITE_OK)
+    int began = bd_txn_begin(cat);
+    if (!job_id || sqlite3_prepare_v2(cat->db, "UPDATE jobs SET finished_ms=?, status=?, files_done=?, files_failed=?, bytes_done=? WHERE id=?", -1, &u, NULL) != SQLITE_OK) {
+        bd_txn_end(cat, began, 1);
         return;
+    }
     sqlite3_bind_int64(u, 1, bd_now_ms());
     sqlite3_bind_text(u, 2, status, -1, SQLITE_STATIC);
     sqlite3_bind_int64(u, 3, done);
@@ -785,15 +797,18 @@ void bd_job_finish(bd_catalog *cat, int64_t job_id, const char *status, int64_t 
     sqlite3_finalize(u);
     /* What it recorded on its drive, those it found there already too. */
     int64_t media_id = 0;
-    if (sqlite3_prepare_v2(cat->db, "SELECT media_id FROM jobs WHERE id=? AND kind='backup'", -1, &u, NULL) != SQLITE_OK) return;
-    sqlite3_bind_int64(u, 1, job_id);
-    if (sqlite3_step(u) == SQLITE_ROW) media_id = sqlite3_column_int64(u, 0);
-    sqlite3_finalize(u);
-    if (!media_id || sqlite3_prepare_v2(cat->db, "UPDATE jobs SET copies_made=? WHERE id=?", -1, &u, NULL) != SQLITE_OK) return;
-    sqlite3_bind_int64(u, 1, bd_wrote(cat, media_id));
-    sqlite3_bind_int64(u, 2, job_id);
-    sqlite3_step(u);
-    sqlite3_finalize(u);
+    if (sqlite3_prepare_v2(cat->db, "SELECT media_id FROM jobs WHERE id=? AND kind='backup'", -1, &u, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(u, 1, job_id);
+        if (sqlite3_step(u) == SQLITE_ROW) media_id = sqlite3_column_int64(u, 0);
+        sqlite3_finalize(u);
+    }
+    if (media_id && sqlite3_prepare_v2(cat->db, "UPDATE jobs SET copies_made=? WHERE id=?", -1, &u, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(u, 1, bd_wrote(cat, media_id));
+        sqlite3_bind_int64(u, 2, job_id);
+        sqlite3_step(u);
+        sqlite3_finalize(u);
+    }
+    bd_txn_end(cat, began, 1);
 }
 
 /* A copy written and checked, waiting for its data to be synced before it
@@ -5288,7 +5303,8 @@ bd_status bd_list_gone_before(bd_catalog *cat, int64_t media_id, bd_changed_fn f
  * time, so such a file is compared again. ctime_ns is 0 where the file
  * system keeps no change time (then size and modified time are all there
  * is), and NULL in a row an older BRODALF wrote: that file is compared
- * again too. */
+ * again too. Both go when the restore has nothing left to do, or was left
+ * for CHECKED_KEPT_MS. */
 #define RESTORE_TABLES                                                                                  \
     "CREATE TABLE IF NOT EXISTS restore_checked(node_id INTEGER PRIMARY KEY, version_id INTEGER NOT NULL," \
     " size INTEGER NOT NULL, mtime_ns INTEGER NOT NULL, ctime_ns INTEGER);"                             \
@@ -5364,6 +5380,7 @@ static char *checked_place(int flat, const char *dest_root)
 }
 
 static int path_up(char *p);
+static int checked_table_ctime(bd_catalog *cat);
 
 typedef struct {
     int64_t version_id, size, mtime, btime;
@@ -5632,23 +5649,53 @@ int bd_restored_there(bd_catalog *cat, int64_t node_id, int64_t version_id, cons
     return yes;
 }
 
+/* A restore with nothing left to do: what is known of its files is kept while
+ * the program runs, in a table of the same name that SQLite finds first, and
+ * the database holds it no more. */
+static void checked_finished(bd_catalog *cat)
+{
+    int began = bd_txn_begin(cat);
+    int ok = bd_exec(cat, "CREATE TEMP TABLE IF NOT EXISTS restore_checked(node_id INTEGER PRIMARY KEY, version_id INTEGER NOT NULL,"
+                          " size INTEGER NOT NULL, mtime_ns INTEGER NOT NULL, ctime_ns INTEGER)") == 0 &&
+             bd_exec(cat, "INSERT OR REPLACE INTO temp.restore_checked SELECT node_id, version_id, size, mtime_ns, ctime_ns FROM main.restore_checked") == 0 &&
+             bd_exec(cat, "DELETE FROM main.restore_checked") == 0 && bd_exec(cat, "DELETE FROM settings WHERE key='restore_checked_ms'") == 0;
+    bd_txn_end(cat, began, ok);
+}
+
+/* A restore begins: in the database again, for going on with it. */
+static int checked_begin(bd_catalog *cat)
+{
+    if (bd_exec(cat, RESTORE_TABLES) != 0 || checked_table_ctime(cat) != 0) return -1;
+    if (!one_row(cat, "SELECT 1 FROM temp.sqlite_master WHERE name='restore_checked' AND ?1", 1)) return 0;
+    int began = bd_txn_begin(cat);
+    int ok = bd_exec(cat, "INSERT OR REPLACE INTO main.restore_checked(node_id, version_id, size, mtime_ns, ctime_ns)"
+                          " SELECT node_id, version_id, size, mtime_ns, ctime_ns FROM temp.restore_checked") == 0 &&
+             bd_exec(cat, "DROP TABLE temp.restore_checked") == 0;
+    return bd_txn_end(cat, began, ok);
+}
+
 void bd_restore_checked_clear(bd_catalog *cat)
 {
     /* A table never made has nothing to forget. */
-    bd_exec(cat, "DELETE FROM restore_checked; DELETE FROM settings WHERE key='restore_checked_for'");
+    bd_exec(cat, "DROP TABLE IF EXISTS temp.restore_checked");
+    bd_exec(cat, "DELETE FROM main.restore_checked; DELETE FROM settings WHERE key IN ('restore_checked_for','restore_checked_ms')");
 }
 
-int bd_read_back_somewhere(bd_catalog *cat, const char *hash, int64_t size, struct bd_store **store)
+static int read_back_of(bd_catalog *cat, int64_t node_id, const char *hash, int64_t size, struct bd_store **store)
 {
     sqlite3_stmt *q;
     int right = 0;
-    if (sqlite3_prepare_v2(cat->db,
+    if (sqlite3_prepare_v2(cat->db, node_id ?
+                           "SELECT c.path_on_media, c.media_id, (c.encrypted<>0 OR m.encrypted<>0) AS sealed FROM versions v JOIN copies c ON c.version_id=v.id"
+                           " JOIN temp.connected k ON k.media_id=c.media_id JOIN media m ON m.id=c.media_id"
+                           " WHERE v.node_id=?3 AND v.hash=?1 AND v.size=?2 AND c.state='ok' ORDER BY sealed, c.media_id" :
                            "SELECT c.path_on_media, c.media_id, (c.encrypted<>0 OR m.encrypted<>0) AS sealed FROM versions v JOIN copies c ON c.version_id=v.id"
                            " JOIN temp.connected k ON k.media_id=c.media_id JOIN media m ON m.id=c.media_id"
                            " WHERE v.hash=?1 AND v.size=?2 AND c.state='ok' ORDER BY sealed, c.media_id", -1, &q, NULL) != SQLITE_OK)
         return 0;
     sqlite3_bind_text(q, 1, hash, -1, SQLITE_STATIC);
     sqlite3_bind_int64(q, 2, size);
+    if (node_id) sqlite3_bind_int64(q, 3, node_id);
     while (!right && bd_row(cat, q)) {
         const char *rel = (const char *)sqlite3_column_text(q, 0);
         int64_t media = sqlite3_column_int64(q, 1);
@@ -5666,6 +5713,11 @@ int bd_read_back_somewhere(bd_catalog *cat, const char *hash, int64_t size, stru
     }
     sqlite3_finalize(q);
     return right;
+}
+
+int bd_read_back_somewhere(bd_catalog *cat, int64_t node_id, const char *hash, int64_t size, struct bd_store **store)
+{
+    return (node_id && read_back_of(cat, node_id, hash, size, store)) || read_back_of(cat, 0, hash, size, store);
 }
 
 /* Cut the last name off the path p, in place ("C:\a\b" to "C:\a", "/a"
@@ -6770,11 +6822,11 @@ static sqlite3_stmt *same_contents_stmt(bd_catalog *cat, restore_run *r)
 static int checked_table_ctime(bd_catalog *cat)
 {
     sqlite3_stmt *probe;
-    if (sqlite3_prepare_v2(cat->db, "SELECT ctime_ns FROM restore_checked LIMIT 0", -1, &probe, NULL) == SQLITE_OK) {
+    if (sqlite3_prepare_v2(cat->db, "SELECT ctime_ns FROM main.restore_checked LIMIT 0", -1, &probe, NULL) == SQLITE_OK) {
         sqlite3_finalize(probe);
         return 0;
     }
-    return bd_exec(cat, "ALTER TABLE restore_checked ADD COLUMN ctime_ns INTEGER");
+    return bd_exec(cat, "ALTER TABLE main.restore_checked ADD COLUMN ctime_ns INTEGER");
 }
 
 bd_status bd_restore_dest_ok(bd_catalog *cat, const char *dest)
@@ -6850,7 +6902,7 @@ static bd_status restore_run_begin(bd_catalog *cat, restore_run *r, const char *
     beside_day(r->day, sizeof(r->day));
     /* What was found there counts for one place: a restore to another
      * forgets it first. Without the table it is only not used. */
-    if (place && bd_exec(cat, RESTORE_TABLES) == 0 && checked_table_ctime(cat) == 0) {
+    if (place && checked_begin(cat) == 0) {
         sqlite3_stmt *q;
         int same = 0;
         if (sqlite3_prepare_v2(cat->db, CHECKED_FOR_SQL, -1, &q, NULL) == SQLITE_OK) {
@@ -6859,6 +6911,9 @@ static bd_status restore_run_begin(bd_catalog *cat, restore_run *r, const char *
             sqlite3_finalize(q);
         }
         if (same || (bd_exec(cat, "DELETE FROM restore_checked") == 0 && bd_setting_set(cat, "restore_checked_for", place) == 0)) {
+            char now[32];
+            snprintf(now, sizeof(now), "%lld", (long long)bd_now_ms());
+            bd_setting_set(cat, "restore_checked_ms", now);
             if (sqlite3_prepare_v2(cat->db, CHECKED_SQL, -1, &r->checked, NULL) != SQLITE_OK) r->checked = NULL;
         }
     }
@@ -7339,6 +7394,10 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
                   gone || full || unread ? "failed" : cancelled ? "stopped"
                   : stats->files_failed || stats->files_offline || stats->files_need_passphrase ? "partial" : "done",
                   stats->files_restored, stats->files_failed, stats->bytes_restored);
+    /* Nothing is left to do there: what was found need not be known again. */
+    if (mode != 4 && !gone && !full && !unread && !cancelled && !stats->files_failed && !stats->files_offline && !stats->files_need_passphrase &&
+        !stats->files_conflict && !stats->files_link)
+        checked_finished(cat);
     if (gone) {
         stats->drive_gone = run.gone_id;
         s = restore_gone(cat, &run);

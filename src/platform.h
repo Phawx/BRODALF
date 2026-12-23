@@ -360,6 +360,18 @@ typedef struct {
  * errno value, EEXIST when something has the name): then nothing of it is
  * left there. */
 #define BD_NO_TIME INT64_MIN
+/* Times are kept in nanoseconds since 1970, which reach from September 1677
+ * to April 2262: an earlier or later one is held at the end of that, not
+ * carried over to the other (a file dated 1601, Windows' zero, was given
+ * back dated 2185). Multiples of 100, as NTFS keeps them. */
+#define BD_TIME_FIRST (-9223372036854775800LL)
+#define BD_TIME_LAST 9223372036854775800LL
+static inline int64_t bd_time_ns(int64_t s, int64_t ns)
+{
+    if (s <= BD_TIME_FIRST / 1000000000LL) return BD_TIME_FIRST;
+    if (s >= BD_TIME_LAST / 1000000000LL) return BD_TIME_LAST;
+    return s * 1000000000LL + ns;
+}
 int bd_write_new(const char *path, const void *data, size_t n, int64_t mtime_ns, int64_t btime_ns, int keep, bd_new_file *f);
 /* Close it as it is. */
 void bd_new_file_close(bd_new_file *f);

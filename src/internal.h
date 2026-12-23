@@ -70,6 +70,10 @@ struct bd_catalog {
      * same_key - 1 (same_key 0: it did not); same_any 0: it is empty. */
     int64_t same_key;
     int same_any;
+    /* Who uses the TEMP tables of a restore now (restore_tables in
+     * backup.c), and the restore that runs, with what it asked for. */
+    int same_holds, restoring;
+    bd_restore_opts restore_opts;
     int substitutes; /* files read from a shadow copy now (temp.substitute) */
     /* The disks of the backup roots, read once while the catalog is open
      * (scan.c, by the volume each root is on). */

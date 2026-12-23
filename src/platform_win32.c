@@ -328,10 +328,16 @@ char *bd_real_path(const char *path)
     return bd_link_target(path, NULL);
 }
 
+/* t: as Windows counts, in 100 ns since 1601. */
+static int64_t ns_of_100(int64_t t)
+{
+    t -= BD_EPOCH_DIFF;
+    return t <= BD_TIME_FIRST / 100 ? BD_TIME_FIRST : t >= BD_TIME_LAST / 100 ? BD_TIME_LAST : t * 100;
+}
+
 static int64_t filetime_to_ns(FILETIME ft)
 {
-    int64_t t = ((int64_t)ft.dwHighDateTime << 32) | ft.dwLowDateTime;
-    return (t - BD_EPOCH_DIFF) * 100;
+    return ns_of_100(((int64_t)ft.dwHighDateTime << 32) | ft.dwLowDateTime);
 }
 
 #define BD_RECALL_ON_OPEN 0x00040000u        /* FILE_ATTRIBUTE_RECALL_ON_OPEN */
@@ -2576,7 +2582,7 @@ void bd_settle_new(bd_settler *s, bd_settle_item *v, size_t n, int low)
         v[i].ctime_ns = 0;
         if (v[i].result == 0 && !fat && v[i].file->h > 0 &&
             GetFileInformationByHandleEx((HANDLE)v[i].file->h, FileBasicInfo, &bi, sizeof(bi)) && bi.ChangeTime.QuadPart > 0)
-            v[i].ctime_ns = (bi.ChangeTime.QuadPart - BD_EPOCH_DIFF) * 100;
+            v[i].ctime_ns = ns_of_100(bi.ChangeTime.QuadPart);
         bd_new_file_close(v[i].file);
         if (v[i].result != 0) continue;
         if (!ok) v[i].result = -2;

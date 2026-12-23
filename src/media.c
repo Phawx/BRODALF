@@ -2927,7 +2927,9 @@ static int folds_read(bd_copy_folds *f)
 {
     f->read_at = sqlite3_total_changes64(f->cat->db);
     sqlite3_stmt *q;
-    if (sqlite3_prepare_v2(f->cat->db, "SELECT path_on_media, id FROM copies WHERE id>?2 AND media_id=?1 ORDER BY id", -1, &q,
+    /* By id, not through the drive's index (+): after the first time only a
+     * few are new, and this is asked again for every copy put aside. */
+    if (sqlite3_prepare_v2(f->cat->db, "SELECT path_on_media, id FROM copies WHERE id>?2 AND +media_id=?1 ORDER BY id", -1, &q,
                            NULL) != SQLITE_OK)
         return -1;
     sqlite3_bind_int64(q, 1, f->media_id);

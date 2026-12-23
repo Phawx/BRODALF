@@ -998,8 +998,13 @@ int bd_shadow_helper(const char *out_dir, const char *list_path, const char *lis
  * (bd_list_in_use) out of a shadow copy into a new folder in the temp
  * folder, and read those copies in their place (bd_substitute_add).
  * Returns how many are ready (0: none was in use), or -1 with the reason in
- * the catalog error. *dir_out is the folder, for bd_shadow_unstage. */
+ * the catalog error. Where some drives could not have one, the files on the
+ * others are copied, and the catalog error says which drives (else it is
+ * empty). *dir_out is the folder, for bd_shadow_unstage. */
 int bd_shadow_stage(bd_catalog *cat, char **dir_out);
+/* 1 when Windows can take a shadow copy of the drive path is on (NTFS, ReFS):
+ * offered only for files on such a one. */
+int bd_shadow_possible(const char *path);
 /* Stop reading those copies, and delete them and their folder. */
 void bd_shadow_unstage(bd_catalog *cat, const char *dir);
 
@@ -2292,6 +2297,10 @@ typedef struct {
      * (files_no_copy). The other choices above are not looked at, but
      * keep_both. */
     int64_t before_ms;
+    /* A plan stops, with BD_ERR_CANCELLED, once *stop is not 0 (NULL: only
+     * when the catalog's jobs are, bd_catalog_cancel); a restore does not
+     * look at it. */
+    const volatile long *stop;
 } bd_restore_opts;
 
 /* 1 when what was at the time ms is at least age_ms ago, or when that is not

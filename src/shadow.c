@@ -275,9 +275,22 @@ static int collect_path(void *ctx, const char *path, int64_t size)
     return 0;
 }
 
+int bd_shadow_possible(const char *path)
+{
+#ifdef _WIN32
+    char fs[32];
+    if (path[0] && path[1] != ':') return 0; /* on the network */
+    return bd_fs_name(path, fs, sizeof(fs)) == 0 && (strcmp(fs, "NTFS") == 0 || strcmp(fs, "ReFS") == 0);
+#else
+    (void)path;
+    return 0;
+#endif
+}
+
 int bd_shadow_stage(bd_catalog *cat, char **dir_out)
 {
     *dir_out = NULL;
+    bd_fail(cat, BD_OK, "%s", "");
     path_list l = {NULL, 0, 0};
     if (bd_list_in_use(cat, collect_path, &l) != BD_OK || l.err) {
         for (int i = 0; i < l.n; i++) free(l.paths[i]);
@@ -309,6 +322,7 @@ int bd_shadow_stage(bd_catalog *cat, char **dir_out)
         free(dir);
         return -1;
     }
+    if (err[0]) bd_fail(cat, BD_OK, "%s", err);
     *dir_out = dir;
     return ready;
 }
@@ -667,6 +681,96 @@ static void write_result(const char *result_path, int n, const int *ok, const ch
     fclose(out);
 }
 
+/* What shadow_copy works on. */
+typedef struct {
+    int n;
+    const char *const *paths;
+    wchar_t **wpaths;
+    wchar_t **wvol;            /* each path's volume, one of volumes, or NULL */
+    wchar_t *volumes[MAX_VOLUMES];
+    int none[MAX_VOLUMES];     /* Windows cannot take one of it */
+    int nvol;
+    create_fn create;
+    const wchar_t *wdest;
+    const reader_check *reader; /* or NULL */
+    int *ok;
+    char *err;
+    size_t err_len;
+} shadow_run;
+
+/* One snapshot of the volumes first..end-1 at once, and the files on them
+ * copied out of it. A volume Windows cannot take one of (FAT, exFAT) is left
+ * out of it and noted (none), and does not stop the others. How many files
+ * were copied; err says what else went wrong. */
+static int shadow_set(shadow_run *r, int first, int end)
+{
+    VSS_ID ids[MAX_VOLUMES];
+    snapshot_prop props[MAX_VOLUMES];
+    int in[MAX_VOLUMES] = {0}, have[MAX_VOLUMES] = {0}, copied = 0, any = 0;
+    char *err = r->err;
+    size_t err_len = r->err_len;
+    memset(props, 0, sizeof(props));
+    vss *b = NULL;
+    vss_async *a = NULL;
+    VSS_ID set_id;
+    HRESULT hr;
+    if (FAILED(hr = r->create(&b)) || !b) { say(err, err_len, "cannot start a shadow copy", hr); return 0; }
+    if (FAILED(hr = b->v->InitializeForBackup(b, NULL)) || FAILED(hr = b->v->SetContext(b, VSS_CTX_BACKUP)) ||
+        FAILED(hr = b->v->SetBackupState(b, 0, 0, VSS_BT_COPY, 0))) {
+        say(err, err_len, "cannot prepare a shadow copy", hr);
+        goto done;
+    }
+    if (FAILED(hr = finish(b->v->GatherWriterMetadata(b, &a), &a))) { say(err, err_len, "cannot ask programs to get ready", hr); goto done; }
+    if (FAILED(hr = b->v->StartSnapshotSet(b, &set_id))) { say(err, err_len, "cannot start a shadow copy", hr); goto done; }
+    for (int k = first; k < end; k++) {
+        if (r->none[k]) continue;
+        if (FAILED(hr = b->v->AddToSnapshotSet(b, r->volumes[k], no_provider, &ids[k]))) r->none[k] = 1;
+        else in[k] = any = 1;
+    }
+    if (!any) goto done;
+    a = NULL;
+    if (FAILED(hr = finish(b->v->PrepareForBackup(b, &a), &a))) { say(err, err_len, "cannot prepare a shadow copy", hr); goto done; }
+    a = NULL;
+    if (FAILED(hr = finish(b->v->DoSnapshotSet(b, &a), &a))) { say(err, err_len, "Windows could not take the shadow copy", hr); goto done; }
+    for (int k = first; k < end; k++) {
+        if (!in[k]) continue;
+        if (FAILED(hr = b->v->GetSnapshotProperties(b, ids[k], &props[k]))) { say(err, err_len, "cannot find the shadow copy", hr); goto done; }
+        have[k] = 1;
+    }
+    for (int i = 0; i < r->n; i++) {
+        int k = first;
+        while (k < end && (!in[k] || r->volumes[k] != r->wvol[i])) k++;
+        if (k == end || !r->wvol[i] || r->ok[i]) continue;
+        const wchar_t *dev = props[k].m_pwszSnapshotDeviceObject;
+        const wchar_t *inside = r->wpaths[i] + wcslen(r->wvol[i]); /* after "C:\" */
+        if (!dev) continue;
+        size_t len = wcslen(dev) + wcslen(inside) + 2;
+        wchar_t *from = malloc(sizeof(wchar_t) * len);
+        wchar_t to[MAX_PATH * 2];
+        if (!from) continue;
+        swprintf(from, len, L"%ls\\%ls", dev, inside);
+        swprintf(to, MAX_PATH * 2, L"%ls\\%d.bin", r->wdest, i + 1);
+        int got = copy_out(from, to, r->reader);
+        if (got == 1) { r->ok[i] = 1; copied++; }
+        else if (got == -2) bd_applog("shadow copy helper: refused %s (the user who asked may not read it)", r->paths[i]);
+        free(from);
+    }
+    a = NULL;
+    finish(b->v->BackupComplete(b, &a), &a);
+done:
+    for (int k = first; k < end; k++) {
+        if (!have[k]) continue;
+        CoTaskMemFree(props[k].m_pwszSnapshotDeviceObject);
+        CoTaskMemFree(props[k].m_pwszOriginalVolumeName);
+        CoTaskMemFree(props[k].m_pwszOriginatingMachine);
+        CoTaskMemFree(props[k].m_pwszServiceMachine);
+        CoTaskMemFree(props[k].m_pwszExposedName);
+        CoTaskMemFree(props[k].m_pwszExposedPath);
+    }
+    b->v->Release(b); /* a backup-context snapshot is deleted here */
+    return copied;
+}
+
 /* paths[i] may be NULL (refused by the caller): it is skipped. With
  * reader_sid, dest_dir is made new and private (see make_private_dir) and
  * the result file is written into it while it is still held. */
@@ -699,111 +803,72 @@ static int shadow_copy(const char *const *paths, int n, const char *dest_dir, co
         return 0;
     }
 
-    wchar_t **wpaths = calloc((size_t)n, sizeof(wchar_t *));
-    wchar_t **wvol = calloc((size_t)n, sizeof(wchar_t *)); /* each path's volume, e.g. "C:\" */
-    wchar_t *volumes[MAX_VOLUMES];
-    VSS_ID ids[MAX_VOLUMES];
-    snapshot_prop props[MAX_VOLUMES];
-    int nvol = 0, copied = 0, have_props = 0;
-    memset(props, 0, sizeof(props));
-    vss *b = NULL;
+    shadow_run r;
+    memset(&r, 0, sizeof(r));
+    r.n = n;
+    r.paths = paths;
+    r.wpaths = calloc((size_t)n, sizeof(wchar_t *));
+    r.wvol = calloc((size_t)n, sizeof(wchar_t *)); /* e.g. "C:\" */
+    r.wdest = wdest;
+    r.reader = reader_sid ? &reader : NULL;
+    r.ok = ok;
+    r.err = err;
+    r.err_len = err_len;
+    int copied = 0;
     HMODULE lib = NULL;
     HRESULT hr = S_OK;
     int com = 0;
-    if (!wpaths || !wvol) { say(err, err_len, "out of memory", E_OUTOFMEMORY); goto done; }
+    if (!r.wpaths || !r.wvol) { say(err, err_len, "out of memory", E_OUTOFMEMORY); goto done; }
 
     for (int i = 0; i < n; i++) {
         wchar_t vol[MAX_PATH + 1];
         if (!paths[i]) continue;
-        wpaths[i] = widen(paths[i]);
-        if (!wpaths[i] || !GetVolumePathNameW(wpaths[i], vol, MAX_PATH + 1)) continue;
+        r.wpaths[i] = widen(paths[i]);
+        if (!r.wpaths[i] || !GetVolumePathNameW(r.wpaths[i], vol, MAX_PATH + 1)) continue;
         size_t vl = wcslen(vol);
-        if (vl < 3 || vol[1] != L':' || _wcsnicmp(wpaths[i], vol, vl) != 0) continue; /* only "X:\..." on a local volume */
+        if (vl < 3 || vol[1] != L':' || _wcsnicmp(r.wpaths[i], vol, vl) != 0) continue; /* only "X:\..." on a local volume */
         int k = 0;
-        while (k < nvol && _wcsicmp(volumes[k], vol) != 0) k++;
-        if (k == nvol) {
-            if (nvol == MAX_VOLUMES) continue;
-            volumes[nvol] = _wcsdup(vol);
-            if (!volumes[nvol]) continue;
-            nvol++;
+        while (k < r.nvol && _wcsicmp(r.volumes[k], vol) != 0) k++;
+        if (k == r.nvol) {
+            if (r.nvol == MAX_VOLUMES) continue;
+            r.volumes[r.nvol] = _wcsdup(vol);
+            if (!r.volumes[r.nvol]) continue;
+            r.nvol++;
         }
-        wvol[i] = volumes[k];
+        r.wvol[i] = r.volumes[k];
     }
-    if (!nvol) { say(err, err_len, "none of the files is on a local drive", E_INVALIDARG); goto done; }
+    if (!r.nvol) { say(err, err_len, "none of the files is on a local drive", E_INVALIDARG); goto done; }
 
     hr = CoInitializeEx(NULL, COINIT_MULTITHREADED);
     com = SUCCEEDED(hr);
     CoInitializeSecurity(NULL, -1, NULL, NULL, RPC_C_AUTHN_LEVEL_PKT_PRIVACY, RPC_C_IMP_LEVEL_IMPERSONATE, NULL,
                          EOAC_DYNAMIC_CLOAKING, NULL);
     lib = LoadLibraryExW(L"vssapi.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    create_fn create = lib ? (create_fn)(void (*)(void))GetProcAddress(lib, "CreateVssBackupComponentsInternal") : NULL;
-    if (!create) { say(err, err_len, "the Volume Shadow Copy service is not available", E_NOTIMPL); goto done; }
-
-    vss_async *a = NULL;
-    VSS_ID set_id;
-    if (FAILED(hr = create(&b)) || !b) { say(err, err_len, "cannot start a shadow copy", hr); b = NULL; goto done; }
-    if (FAILED(hr = b->v->InitializeForBackup(b, NULL)) || FAILED(hr = b->v->SetContext(b, VSS_CTX_BACKUP)) ||
-        FAILED(hr = b->v->SetBackupState(b, 0, 0, VSS_BT_COPY, 0))) {
-        say(err, err_len, "cannot prepare a shadow copy", hr);
-        goto done;
-    }
-    a = NULL;
-    if (FAILED(hr = finish(b->v->GatherWriterMetadata(b, &a), &a))) { say(err, err_len, "cannot ask programs to get ready", hr); goto done; }
-    if (FAILED(hr = b->v->StartSnapshotSet(b, &set_id))) { say(err, err_len, "cannot start a shadow copy", hr); goto done; }
-    for (int k = 0; k < nvol; k++) {
-        if (FAILED(hr = b->v->AddToSnapshotSet(b, volumes[k], no_provider, &ids[k]))) {
-            say(err, err_len, "this drive cannot have a shadow copy", hr);
-            goto done;
-        }
-    }
-    a = NULL;
-    if (FAILED(hr = finish(b->v->PrepareForBackup(b, &a), &a))) { say(err, err_len, "cannot prepare a shadow copy", hr); goto done; }
-    a = NULL;
-    if (FAILED(hr = finish(b->v->DoSnapshotSet(b, &a), &a))) { say(err, err_len, "Windows could not take the shadow copy", hr); goto done; }
-    for (int k = 0; k < nvol; k++) {
-        if (FAILED(hr = b->v->GetSnapshotProperties(b, ids[k], &props[k]))) { say(err, err_len, "cannot find the shadow copy", hr); goto done; }
-        have_props = k + 1;
-    }
-
+    r.create = lib ? (create_fn)(void (*)(void))GetProcAddress(lib, "CreateVssBackupComponentsInternal") : NULL;
+    if (!r.create) { say(err, err_len, "the Volume Shadow Copy service is not available", E_NOTIMPL); goto done; }
     if (held == INVALID_HANDLE_VALUE) CreateDirectoryW(wdest, NULL);
-    for (int i = 0; i < n; i++) {
-        if (!wvol[i]) continue;
-        int k = 0;
-        while (k < nvol && volumes[k] != wvol[i]) k++;
-        const wchar_t *dev = props[k].m_pwszSnapshotDeviceObject;
-        const wchar_t *inside = wpaths[i] + wcslen(wvol[i]); /* after "C:\" */
-        if (!dev) continue;
-        size_t len = wcslen(dev) + wcslen(inside) + 2;
-        wchar_t *from = malloc(sizeof(wchar_t) * len);
-        wchar_t to[MAX_PATH * 2];
-        if (!from) continue;
-        swprintf(from, len, L"%ls\\%ls", dev, inside);
-        swprintf(to, MAX_PATH * 2, L"%ls\\%d.bin", wdest, i + 1);
-        int got = copy_out(from, to, reader_sid ? &reader : NULL);
-        if (got == 1) { ok[i] = 1; copied++; }
-        else if (got == -2) bd_applog("shadow copy helper: refused %s (the user who asked may not read it)", paths[i]);
-        free(from);
+    copied = shadow_set(&r, 0, r.nvol);
+    /* All at once failed: each drive on its own, so that one that is full,
+     * say, does not keep the files of the others from being read. */
+    if (!copied && err && err_len && err[0] && r.nvol > 1) {
+        err[0] = '\0';
+        for (int k = 0; k < r.nvol; k++)
+            if (!r.none[k]) copied += shadow_set(&r, k, k + 1);
     }
-    a = NULL;
-    finish(b->v->BackupComplete(b, &a), &a);
+    /* The drives there can be none of, by name. */
+    char names[MAX_VOLUMES * 4 + 1] = "";
+    for (int k = 0; k < r.nvol; k++)
+        if (r.none[k]) snprintf(names + strlen(names), sizeof(names) - strlen(names), "%s%c:", names[0] ? ", " : "", (char)r.volumes[k][0]);
+    if (names[0] && err && err_len && !err[0]) snprintf(err, err_len, "Windows cannot take a shadow copy of %s", names);
 
 done:
-    for (int k = 0; k < have_props; k++) {
-        CoTaskMemFree(props[k].m_pwszSnapshotDeviceObject);
-        CoTaskMemFree(props[k].m_pwszOriginalVolumeName);
-        CoTaskMemFree(props[k].m_pwszOriginatingMachine);
-        CoTaskMemFree(props[k].m_pwszServiceMachine);
-        CoTaskMemFree(props[k].m_pwszExposedName);
-        CoTaskMemFree(props[k].m_pwszExposedPath);
-    }
-    if (b) b->v->Release(b); /* a backup-context snapshot is deleted here */
     reader_check_end(&reader);
     if (lib) FreeLibrary(lib);
     if (com) CoUninitialize();
-    for (int k = 0; k < nvol; k++) free(volumes[k]);
-    for (int i = 0; wpaths && i < n; i++) free(wpaths[i]);
-    free(wpaths);
-    free(wvol);
+    for (int k = 0; k < r.nvol; k++) free(r.volumes[k]);
+    for (int i = 0; r.wpaths && i < n; i++) free(r.wpaths[i]);
+    free(r.wpaths);
+    free(r.wvol);
     if (copied == 0 && err && err_len && !err[0]) snprintf(err, err_len, "no file could be copied from the shadow copy");
     write_result(result_path, n, ok, paths, err);
     if (held != INVALID_HANDLE_VALUE) CloseHandle(held);

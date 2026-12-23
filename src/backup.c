@@ -5484,6 +5484,77 @@ static int same_now_fill(bd_catalog *cat)
     return rc;
 }
 
+/* What a restore and its plan go by in TEMP tables: same_now_fill's, and
+ * how the files were (restore_burst, then_state), which depend on what is
+ * asked for. The window plans one restore, or shows a file or a list, while
+ * another runs on a thread of its own: the contents alike are made for the
+ * first of them and go with the last, and one that needs the other two
+ * otherwise than the restore that runs has the database for itself until it
+ * puts them back. Each on its own used to empty them under the one running,
+ * whose files then had no copy anywhere, or came back as another version. */
+typedef struct { int held, runs, lent; } restore_tables;
+
+static void same_now_clear(bd_catalog *cat);
+
+static int restore_bursts_fill(bd_catalog *cat, int mode);
+static int then_fill(bd_catalog *cat, const bd_restore_opts *opts);
+static int restore_mode(const bd_restore_opts *opts);
+static int64_t restore_before(const bd_restore_opts *opts);
+
+static int same_hold(bd_catalog *cat)
+{
+    bd_db_lock(cat);
+    int rc = cat->same_holds ? 0 : same_now_fill(cat);
+    cat->same_holds++;
+    bd_db_unlock(cat);
+    return rc;
+}
+
+static void same_let_go(bd_catalog *cat)
+{
+    bd_db_lock(cat);
+    if (!--cat->same_holds) same_now_clear(cat);
+    bd_db_unlock(cat);
+}
+
+/* How the files are to be looked at depends on more than the files as they
+ * are now. */
+static int restore_special(const bd_restore_opts *opts) { return restore_mode(opts) == 3 || restore_before(opts) > 0; }
+
+/* runs: the restore itself, not its plan or a list. 0, or -1; let go of by
+ * restore_tables_end either way, on the same thread. */
+static int restore_tables_begin(bd_catalog *cat, restore_tables *t, const bd_restore_opts *opts, int runs)
+{
+    static const bd_restore_opts plain;
+    memset(t, 0, sizeof(*t));
+    if (!opts) opts = &plain;
+    int rc = same_hold(cat);
+    t->held = 1;
+    bd_db_lock(cat);
+    int other = !runs && cat->restoring && (restore_special(opts) || restore_special(&cat->restore_opts));
+    if (runs && !cat->restoring) {
+        cat->restoring = t->runs = 1;
+        cat->restore_opts = *opts;
+    }
+    if (rc == 0 && (runs || other || !cat->restoring) && (restore_bursts_fill(cat, restore_mode(opts)) != 0 || then_fill(cat, opts) != 0)) rc = -1;
+    if (other) t->lent = 1; /* the lock is kept */
+    else bd_db_unlock(cat);
+    return rc;
+}
+
+static void restore_tables_end(bd_catalog *cat, restore_tables *t)
+{
+    if (!t->held) return;
+    if (t->lent) {
+        restore_bursts_fill(cat, restore_mode(&cat->restore_opts));
+        then_fill(cat, &cat->restore_opts);
+        bd_db_unlock(cat);
+    }
+    if (t->runs) cat->restoring = 0;
+    same_let_go(cat);
+    memset(t, 0, sizeof(*t));
+}
+
 static void same_now_clear(bd_catalog *cat)
 {
     cat->same_key = 0;
@@ -5510,15 +5581,16 @@ static int same_shown(bd_catalog *cat)
 {
     int64_t key = bd_memo_key(cat);
     if (key >= 0 && cat->same_key == key + 1) return cat->same_any;
+    bd_db_lock(cat);
     int64_t began = bd_own_begin(cat);
-    int filled = same_now_fill(cat);
-    if (bd_exec(cat, "DELETE FROM temp.same_shown; DELETE FROM temp.same_told; INSERT INTO temp.same_shown SELECT version_id FROM temp.same_now;"
-                     "DELETE FROM temp.same_now") != 0) filled = -1;
-    cat->same_any = one_row(cat, "SELECT 1 FROM temp.same_shown WHERE ?1 LIMIT 1", 1);
+    int filled = cat->same_holds ? 0 : same_now_fill(cat); /* a restore has them made */
+    if (bd_exec(cat, "DELETE FROM temp.same_shown; DELETE FROM temp.same_told; INSERT INTO temp.same_shown SELECT version_id FROM temp.same_now") != 0 ||
+        (!cat->same_holds && bd_exec(cat, "DELETE FROM temp.same_now") != 0)) filled = -1;
+    int any = cat->same_any = one_row(cat, "SELECT 1 FROM temp.same_shown WHERE ?1 LIMIT 1", 1);
     bd_own_end(cat, began);
-    if (filled != 0) return -1;
-    cat->same_key = bd_memo_key(cat) + 1;
-    return cat->same_any;
+    if (filled == 0) cat->same_key = bd_memo_key(cat) + 1;
+    bd_db_unlock(cat);
+    return filled ? -1 : any;
 }
 
 int64_t bd_restore_version_of(bd_catalog *cat, int64_t node_id)
@@ -5529,6 +5601,8 @@ int64_t bd_restore_version_of(bd_catalog *cat, int64_t node_id)
      * version it has now has none of its own. */
     int borrow = !one_row(cat, "SELECT 1 FROM nodes n WHERE n.id=?1 AND " BD_SQL_RESTORABLE_OWN("n.current_version_id"), node_id) &&
                  same_shown(cat) > 0;
+    bd_db_lock(cat);
+    if (cat->same_holds) borrow = 0; /* they are in there */
     int64_t began = borrow ? bd_own_begin(cat) : 0;
     if (borrow && sqlite3_prepare_v2(cat->db, "INSERT INTO temp.same_now SELECT v.id FROM versions v JOIN temp.same_shown sn ON sn.version_id=v.id"
                                               " WHERE v.node_id=?1", -1, &q, NULL) == SQLITE_OK) {
@@ -5547,6 +5621,7 @@ int64_t bd_restore_version_of(bd_catalog *cat, int64_t node_id)
         bd_exec(cat, "DELETE FROM temp.same_now");
         bd_own_end(cat, began);
     }
+    bd_db_unlock(cat);
     return vid;
 }
 
@@ -5890,9 +5965,19 @@ static char *older_kinds(bd_catalog *cat, int deleted)
 bd_status bd_list_earlier_burst(bd_catalog *cat, bd_changed_fn fn, void *ctx, int64_t *count)
 {
     if (count) *count = 0;
-    if (restore_bursts_fill(cat, 3) != 0) return bd_fail_db(cat, "list the files of an earlier burst");
+    restore_tables t;
+    bd_restore_opts changed;
+    memset(&changed, 0, sizeof(changed));
+    changed.changed_only = 1;
+    if (restore_tables_begin(cat, &t, &changed, 0) != 0) {
+        restore_tables_end(cat, &t);
+        return bd_fail_db(cat, "list the files of an earlier burst");
+    }
     sqlite3_stmt *q;
-    if (!one_row(cat, "SELECT 1 FROM temp.restore_burst WHERE ?1 LIMIT 1", 1)) return BD_OK; /* there was none */
+    if (!one_row(cat, "SELECT 1 FROM temp.restore_burst WHERE ?1 LIMIT 1", 1)) { /* there was none */
+        restore_tables_end(cat, &t);
+        return BD_OK;
+    }
     char *kinds = older_kinds(cat, 0);
     if (!kinds || sqlite3_prepare_v2(cat->db,
                            "SELECT n.id, s.name, n.rel_path, v.version_no, cv.version_no, v.size, cv.size, cv.first_seen_ms, v.id"
@@ -5903,6 +5988,7 @@ bd_status bd_list_earlier_burst(bd_catalog *cat, bd_changed_fn fn, void *ctx, in
                            -1, &q, NULL) != SQLITE_OK) {
         free(kinds);
         bd_exec(cat, "DELETE FROM temp.restore_burst");
+        restore_tables_end(cat, &t);
         return bd_fail_db(cat, "list the files of an earlier burst");
     }
     sqlite3_bind_text(q, 20, kinds, -1, SQLITE_STATIC);
@@ -5928,6 +6014,7 @@ bd_status bd_list_earlier_burst(bd_catalog *cat, bd_changed_fn fn, void *ctx, in
     sqlite3_finalize(q);
     free(kinds);
     bd_exec(cat, "DELETE FROM temp.restore_burst");
+    restore_tables_end(cat, &t);
     return rc == SQLITE_DONE ? BD_OK : bd_fail_db(cat, "list the files of an earlier burst");
 }
 
@@ -8236,6 +8323,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
 
     sqlite3_stmt *q = NULL;
     restore_run run;
+    restore_tables tables = {0, 0, 0};
     memset(&run, 0, sizeof(run));
     char *place = checked_place(flat, dest_root);
     bd_status s = place ? restore_run_begin(cat, &run, dest_root, opts, place) : BD_ERR_NOMEM;
@@ -8243,7 +8331,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
     if (s != BD_OK) goto done;
     run.grouped = 1;
     run.then = restore_before(opts) > 0;
-    if (same_now_fill(cat) != 0 || restore_bursts_fill(cat, mode) != 0 || then_fill(cat, opts) != 0) {
+    if (restore_tables_begin(cat, &tables, opts, 1) != 0) {
         s = bd_fail_db(cat, "prepare restore");
         goto done;
     }
@@ -8513,7 +8601,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
 done:
     sqlite3_finalize(q);
     restore_run_end(cat, &run, log, log_ctx);
-    same_now_clear(cat);
+    restore_tables_end(cat, &tables);
     free(prefix);
     return s;
 }
@@ -8543,7 +8631,8 @@ bd_status bd_restore_version_ex(bd_catalog *cat, int64_t version_id, const char 
     sqlite3_stmt *q = NULL;
     restore_run run;
     bd_status s = restore_run_begin(cat, &run, dest_folder, opts, NULL);
-    if (s == BD_OK && same_now_fill(cat) != 0) s = bd_fail_db(cat, "prepare restore");
+    int held = s == BD_OK;
+    if (held && same_hold(cat) != 0) s = bd_fail_db(cat, "prepare restore");
     if (s != BD_OK) goto done;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT v.hash, v.size, CASE WHEN v.id=n.current_version_id AND n.deleted=0 THEN n.mtime_ns ELSE v.mtime_ns END,"
@@ -8598,7 +8687,7 @@ bd_status bd_restore_version_ex(bd_catalog *cat, int64_t version_id, const char 
     else if (r == 1) s = bd_fail_cancelled(cat);
     free(dest);
 done:
-    same_now_clear(cat);
+    if (held) same_let_go(cat);
     sqlite3_finalize(q);
     restore_run_end(cat, &run, log, log_ctx);
     return s;
@@ -8737,7 +8826,8 @@ bd_status bd_list_restore_no_copy(bd_catalog *cat, int64_t source_id, const char
     while (plen > 0 && prefix[plen - 1] == '/') prefix[--plen] = '\0';
     sqlite3_stmt *q = NULL;
     bd_status s = BD_OK;
-    if (same_now_fill(cat) != 0 || restore_bursts_fill(cat, mode) != 0 || then_fill(cat, opts) != 0 ||
+    restore_tables tables;
+    if (restore_tables_begin(cat, &tables, opts, 0) != 0 ||
         sqlite3_prepare_v2(cat->db,
                            "SELECT COALESCE(" THEN_PATH ", s.name||'/'||n.rel_path) AS path FROM " RESTORE_FROM
                            " JOIN sources s ON s.id=n.source_id LEFT JOIN versions v ON v.id=" RESTORE_VERSION
@@ -8756,7 +8846,7 @@ bd_status bd_list_restore_no_copy(bd_catalog *cat, int64_t source_id, const char
         s = bd_rows_ok(cat, reads, BD_OK);
     }
     sqlite3_finalize(q);
-    same_now_clear(cat);
+    restore_tables_end(cat, &tables);
     free(prefix);
     return s;
 }
@@ -8932,12 +9022,18 @@ static bd_status plan_each(bd_catalog *cat, int64_t source_id, const char *rel_p
     int flat = restore_flat(cat, source_id);
     int then = restore_before(opts) > 0;
     int was = bd_cancelled(cat); /* asked of a job before this */
-    if (same_now_fill(cat) != 0 || restore_bursts_fill(cat, mode) != 0 || then_fill(cat, opts) != 0)
+    restore_tables tables;
+    if (restore_tables_begin(cat, &tables, opts, 0) != 0) {
+        restore_tables_end(cat, &tables);
         return bd_fail_db(cat, "plan the restore");
+    }
     if (twins) *twins = one_row(cat, "SELECT 1 FROM temp.same_contents WHERE ?1 LIMIT 1", 1);
     memset(counts, 0, sizeof(*counts));
     char *prefix = bd_strdup(rel_prefix ? rel_prefix : "");
-    if (!prefix) return BD_ERR_NOMEM;
+    if (!prefix) {
+        restore_tables_end(cat, &tables);
+        return BD_ERR_NOMEM;
+    }
     for (char *p = prefix; *p; p++) if (*p == '\\') *p = '/';
     size_t plen = strlen(prefix);
     while (plen > 0 && prefix[plen - 1] == '/') prefix[--plen] = '\0';
@@ -9020,7 +9116,7 @@ static bd_status plan_each(bd_catalog *cat, int64_t source_id, const char *rel_p
     sqlite3_bind_int(fq, 4, mode);
     sqlite3_bind_int64(fq, 7, restore_before(opts));
     while (bd_row(cat, fq)) {
-        if (!was && bd_cancelled(cat)) {
+        if ((!was && bd_cancelled(cat)) || (opts && opts->stop && *opts->stop)) {
             s = bd_fail_cancelled(cat);
             goto done;
         }
@@ -9244,7 +9340,7 @@ done:
     free(pm);
     free(psealed);
     free(prefix);
-    same_now_clear(cat);
+    restore_tables_end(cat, &tables);
     return bd_rows_ok(cat, reads, s);
 }
 

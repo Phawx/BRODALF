@@ -5941,7 +5941,7 @@ static const struct { const char *pat; const wchar_t *say; } g_core_errs[] = {
     {"cannot start a shadow copy", N_(L"could not start a shadow copy")},
     {"cannot prepare a shadow copy", N_(L"could not prepare a shadow copy")},
     {"cannot ask programs to get ready", N_(L"could not ask programs to get ready")},
-    {"this drive cannot have a shadow copy", N_(L"this drive could not have a shadow copy")},
+    {"Windows cannot take a shadow copy of %s", N_(L"Windows cannot take a snapshot of %ls")},
     {"Windows could not take the shadow copy", N_(L"Windows could not take the shadow copy")},
     {"cannot find the shadow copy", N_(L"could not find the shadow copy")},
     {"%e: Windows only lets an administrator take a shadow copy", N_(L"%ls: Windows only lets an administrator take a shadow copy")},
@@ -17775,6 +17775,83 @@ static void after_restore(job *j)
     free(p.t.p);
 }
 
+/* A restore's plan (bd_restore_plan_counts) for a question the person waits
+ * for: it looks at every file and at what is there already, which takes a
+ * while with many, so it is made on a thread of its own, and past half a
+ * second a message says what goes on, with a Stop. BD_ERR_CANCELLED when it
+ * was pressed: the question is not asked, and nothing was started. */
+typedef struct {
+    int64_t source_id;
+    const char *rel, *dest;
+    bd_restore_opts ro;
+    bd_restore_step_fn fn;
+    void *ctx;
+    bd_restore_counts *rc;
+    bd_status s;
+    volatile long stop;
+    HANDLE thread;
+} plan_ask;
+
+static DWORD WINAPI plan_ask_thread(LPVOID arg)
+{
+    plan_ask *a = arg;
+    a->s = bd_restore_plan_counts(g_cat, a->source_id, a->rel, a->dest, &a->ro, a->fn, a->ctx, a->rc);
+    return 0;
+}
+
+static HRESULT CALLBACK plan_ask_cb(HWND h, UINT msg, WPARAM wp, LPARAM lp, LONG_PTR ref)
+{
+    plan_ask *a = (plan_ask *)ref;
+    (void)wp;
+    (void)lp;
+    if (msg == TDN_CREATED) SetPropW(h, L"BrodalfPlanning", (HANDLE)1);
+    else if (msg == TDN_DESTROYED) RemovePropW(h, L"BrodalfPlanning");
+    else if (msg == TDN_TIMER && WaitForSingleObject(a->thread, 0) == WAIT_OBJECT_0) PostMessageW(h, TDM_CLICK_BUTTON, IDOK, 0);
+    return S_OK;
+}
+
+static bd_status restore_plan_wait(int64_t source_id, const char *rel, const char *dest, const bd_restore_opts *ro, bd_restore_step_fn fn,
+                                   void *ctx, bd_restore_counts *rc)
+{
+    plan_ask a;
+    memset(&a, 0, sizeof(a));
+    a.source_id = source_id;
+    a.rel = rel;
+    a.dest = dest;
+    if (ro) a.ro = *ro;
+    a.ro.stop = &a.stop;
+    a.fn = fn;
+    a.ctx = ctx;
+    a.rc = rc;
+    a.thread = CreateThread(NULL, 0, plan_ask_thread, &a, 0, NULL);
+    if (!a.thread) {
+        plan_ask_thread(&a);
+        return a.s;
+    }
+    if (WaitForSingleObject(a.thread, 500) == WAIT_TIMEOUT) {
+        TASKDIALOG_BUTTON b[1] = {{IDCANCEL, T(L"Stop")}};
+        TASKDIALOGCONFIG tc;
+        memset(&tc, 0, sizeof(tc));
+        tc.cbSize = sizeof(tc);
+        tc.hwndParent = g_main;
+        tc.hInstance = g_inst;
+        tc.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION | TDF_CALLBACK_TIMER;
+        tc.pszWindowTitle = APP_NAME;
+        tc.pszMainInstruction = T(L"Looking at what this restore needs...");
+        tc.pszContent = T(L"BRODALF works out which drives hold the files and what is already there. With very many files this can take "
+                          L"a while. Nothing is restored yet.");
+        tc.cButtons = 1;
+        tc.pButtons = b;
+        tc.pfCallback = plan_ask_cb;
+        tc.lpCallbackData = (LONG_PTR)&a;
+        int pressed = IDOK;
+        if (SUCCEEDED(task_dialog(&tc, &pressed, NULL, NULL)) && pressed == IDCANCEL) InterlockedExchange(&a.stop, 1);
+        WaitForSingleObject(a.thread, INFINITE);
+    }
+    CloseHandle(a.thread);
+    return a.s;
+}
+
 /* A restore that needs need bytes into dest: when dest has less free, say
  * so and ask. 1 to go ahead. */
 static int restore_fits(int64_t need, int64_t freeb, const char *dest)
@@ -17791,11 +17868,23 @@ static int restore_fits(int64_t need, int64_t freeb, const char *dest)
     return ask_verbs(g_main, msg, MB_YESNO | MB_ICONWARNING, T(L"Restore anyway"), T(L"Cancel")) == IDYES;
 }
 
+static int plan_bytes_cb(void *ctx, const bd_restore_step *st)
+{
+    *(int64_t *)ctx += st->bytes;
+    return 0;
+}
+
 static int restore_room_ok(int64_t source_id, const char *rel, const char *dest, const bd_restore_opts *ro, int64_t version_id)
 {
     int64_t need = 0, freeb = -1;
-    if (bd_restore_room(g_cat, source_id, rel, dest, ro, version_id, &need, &freeb) != BD_OK) return 1; /* the restore says why */
-    return restore_fits(need, freeb, dest);
+    if (version_id > 0) {
+        if (bd_restore_room(g_cat, source_id, rel, dest, ro, version_id, &need, &freeb) != BD_OK) return 1; /* the restore says why */
+        return restore_fits(need, freeb, dest);
+    }
+    bd_restore_counts rc;
+    bd_status s = restore_plan_wait(source_id, rel, dest, ro, plan_bytes_cb, &need, &rc);
+    if (s != BD_OK) return s != BD_ERR_CANCELLED;
+    return restore_fits(need - rc.bytes_holes, bd_free_space_at(dest), dest);
 }
 
 /* The drives the waiting restore still needs. */
@@ -22400,7 +22489,11 @@ static int restore_selection_as(int whole, int64_t source_id, int changed)
         /* Which drives this needs, in order, and what is there already. */
         memset(&p, 0, sizeof(p));
         ro.keep_both = 0;
-        bd_restore_plan_counts(g_cat, r->source_id, rel, dest, &ro, plan_text_cb, &p, &rc);
+        if (restore_plan_wait(r->source_id, rel, dest, &ro, plan_text_cb, &p, &rc) == BD_ERR_CANCELLED) {
+            free(p.t.p);
+            free(dest);
+            return 0;
+        }
         if (rc.files == 0 || rc.files_no_copy == rc.files) {
             free(p.t.p);
             free(dest);
@@ -22471,7 +22564,11 @@ static int restore_selection_as(int whole, int64_t source_id, int changed)
                 ro.keep_both = 1;
                 free(p.t.p);
                 memset(&p, 0, sizeof(p));
-                bd_restore_plan_counts(g_cat, r->source_id, rel, dest, &ro, plan_text_cb, &p, &rc);
+                if (restore_plan_wait(r->source_id, rel, dest, &ro, plan_text_cb, &p, &rc) == BD_ERR_CANCELLED) {
+                    free(p.t.p);
+                    free(dest);
+                    return 0;
+                }
             }
             break;
         }
@@ -22566,7 +22663,11 @@ static void cmd_restore(void)
         bd_restore_counts rc;
         wtext lost = {NULL, 0, 0};
         memset(&p, 0, sizeof(p));
-        bd_restore_plan_counts(g_cat, g_pending.source_id, g_pending.rel, g_pending.dest, &g_pending.ro, plan_text_cb, &p, &rc);
+        if (restore_plan_wait(g_pending.source_id, g_pending.rel, g_pending.dest, &g_pending.ro, plan_text_cb, &p, &rc) == BD_ERR_CANCELLED) {
+            free(dest);
+            free(p.t.p);
+            return;
+        }
         if (!p.t.p) waits_for_none(&lost, &rc);
         swprintf(content, 1200, T(L"A restore into %ls is waiting for these drives:\n\n%ls"), dest ? dest : L"",
                  p.t.p ? p.t.p : lost.p ? lost.p : T(L"    (none: it can finish now)\n"));
@@ -23528,7 +23629,7 @@ static void restore_conflict(int row)
 
 /* ---- Files in use ------------------------------------------------------------ */
 
-typedef struct { char **paths; int n, cap; int64_t bytes; } in_use_list;
+typedef struct { char **paths; int n, cap; int64_t bytes; int can; /* one is on a drive Windows can take a snapshot of */ } in_use_list;
 
 static int in_use_cb(void *ctx, const char *path, int64_t size)
 {
@@ -23542,6 +23643,7 @@ static int in_use_cb(void *ctx, const char *path, int64_t size)
     }
     l->paths[l->n++] = xstrdup(path);
     l->bytes += size;
+    if (!l->can) l->can = bd_shadow_possible(path);
     return 0;
 }
 
@@ -24037,6 +24139,11 @@ static bd_status run_shadow(job *j)
                                  L"%d files outside your backup roots were left alone."), refused);
         post_text(WM_APP_LOG, line_w);
     }
+    if (got && err[0]) { /* some drive could not have one */
+        wchar_t *e = core_line(err);
+        if (e) post_text(WM_APP_LOG, e);
+        free(e);
+    }
     if (!got) {
         wchar_t *e = core_line(err); /* through the translation table (U232) */
         swprintf(j->summary, SUMMARY_LEN, T(L"The snapshot did not work: %ls"), e && *e ? e : T(L"no reason was given (see the app log)"));
@@ -24094,8 +24201,15 @@ static void show_in_use(int say_none, const job *after)
         free(w);
     }
     if (l.n > 10) wadd(&msg, T(L"    ... and %d more\n"), l.n - 10);
-    int offer = !(after && after->from_shadow); /* a shadow copy just tried and could not read them */
-    if (offer) {
+    int tried = after && after->from_shadow; /* a shadow copy just tried and could not read them */
+    int offer = !tried && l.can;
+    if (!offer && !tried) {
+        wadd(&msg, L"%ls",
+             TN(l.n, L"\nWindows cannot take a snapshot of the disk it is on. Close the program that has it open, then press "
+                     L"Scan now, and Back up if you were backing up.",
+                L"\nWindows cannot take a snapshot of the disk they are on. Close the program that has them open, then press "
+                L"Scan now, and Back up if you were backing up."));
+    } else if (offer) {
         wadd(&msg, L"%ls",
              TN(l.n, L"\nYou can close the program that has it open (an email program often keeps its mail files open) and scan "
                      L"again. Or Windows can take a snapshot of the files in use, which no program holds open, and BRODALF can read "
@@ -25418,7 +25532,8 @@ static int link_ask_cb(void *ctx, const bd_link_info *l)
  * again, and its second button says not to ask again. The last scan or
  * backup sets each; nothing here asks. */
 static struct {
-    int n, shadow_tried;
+    int n, shadow_tried; /* no snapshot is offered: tried, or (no_shadow) their disks can have none */
+    int no_shadow;
     int64_t bytes, media_id;
     int64_t many[16];
     int n_many, many_places, backup;
@@ -25452,7 +25567,8 @@ static void note_in_use(const job *j)
     if (j->in_use) bd_list_in_use(g_cat, in_use_cb, &l);
     g_in_use_note.n = l.n;
     g_in_use_note.bytes = l.bytes;
-    g_in_use_note.shadow_tried = j->from_shadow;
+    g_in_use_note.shadow_tried = j->from_shadow || !l.can;
+    g_in_use_note.no_shadow = !j->from_shadow && !l.can;
     if (j->kind == JOB_BACKUP) {
         g_in_use_note.backup = 1;
         g_in_use_note.media_id = j->media_id;
@@ -25574,7 +25690,12 @@ static void later_warnings(void)
                                        L"%d files were in use by another program, so they were not read"),
                      g_in_use_note.n);
             swprintf(w->text, 900,
-                     g_in_use_note.shadow_tried
+                     g_in_use_note.no_shadow
+                         ? TN(g_in_use_note.n, L"%ls (%ls). Windows cannot take a snapshot of the disk it is on: close the program that "
+                                               L"has it open, then scan again.",
+                              L"%ls (%ls in all). Windows cannot take a snapshot of the disk they are on: close the program that has "
+                              L"them open, then scan again.")
+                     : g_in_use_note.shadow_tried
                          ? TN(g_in_use_note.n, L"%ls (%ls). The snapshot could not read it either. Close the program that has it open, "
                                                L"then scan again.",
                               L"%ls (%ls in all). The snapshot could not read them either. Close the program that has them open, "

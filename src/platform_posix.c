@@ -51,12 +51,12 @@ static void fill_stat(const struct stat *sb, bd_stat_t *st)
     st->is_link = S_ISLNK(sb->st_mode);
     st->size = st->is_file ? (int64_t)sb->st_size : 0;
 #if defined(__APPLE__)
-    st->mtime_ns = (int64_t)sb->st_mtimespec.tv_sec * 1000000000LL + sb->st_mtimespec.tv_nsec;
-    st->btime_ns = (int64_t)sb->st_birthtimespec.tv_sec * 1000000000LL + sb->st_birthtimespec.tv_nsec;
-    st->ctime_ns = (int64_t)sb->st_ctimespec.tv_sec * 1000000000LL + sb->st_ctimespec.tv_nsec;
+    st->mtime_ns = bd_time_ns((int64_t)sb->st_mtimespec.tv_sec, sb->st_mtimespec.tv_nsec);
+    st->btime_ns = bd_time_ns((int64_t)sb->st_birthtimespec.tv_sec, sb->st_birthtimespec.tv_nsec);
+    st->ctime_ns = bd_time_ns((int64_t)sb->st_ctimespec.tv_sec, sb->st_ctimespec.tv_nsec);
 #else
-    st->mtime_ns = (int64_t)sb->st_mtim.tv_sec * 1000000000LL + sb->st_mtim.tv_nsec;
-    st->ctime_ns = (int64_t)sb->st_ctim.tv_sec * 1000000000LL + sb->st_ctim.tv_nsec;
+    st->mtime_ns = bd_time_ns((int64_t)sb->st_mtim.tv_sec, sb->st_mtim.tv_nsec);
+    st->ctime_ns = bd_time_ns((int64_t)sb->st_ctim.tv_sec, sb->st_ctim.tv_nsec);
 #endif
     /* Taking much less room than its size: holes (or a file system that
      * compresses; bd_file_data_bytes tells them apart). */
@@ -612,11 +612,11 @@ int bd_file_ident(const char *path, char id[40], int64_t *made_ns)
     if (rc == 0) {
         snprintf(id, 40, "%llx", (unsigned long long)sb.st_ino);
 #ifdef __APPLE__
-        *made_ns = (int64_t)sb.st_birthtimespec.tv_sec * 1000000000LL + sb.st_birthtimespec.tv_nsec;
+        *made_ns = bd_time_ns((int64_t)sb.st_birthtimespec.tv_sec, sb.st_birthtimespec.tv_nsec);
 #elif defined(STATX_BTIME)
         struct statx sx;
         if (statx(AT_FDCWD, p, AT_SYMLINK_NOFOLLOW, STATX_BTIME, &sx) == 0 && (sx.stx_mask & STATX_BTIME))
-            *made_ns = (int64_t)sx.stx_btime.tv_sec * 1000000000LL + sx.stx_btime.tv_nsec;
+            *made_ns = bd_time_ns((int64_t)sx.stx_btime.tv_sec, sx.stx_btime.tv_nsec);
 #endif
     }
     free(p);

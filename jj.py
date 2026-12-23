@@ -189,3 +189,53 @@ def choose(start):
             if e.window_text().replace("&","").startswith(start):
                 print("  -> menu item",e.window_text()); e.click_input(); time.sleep(1); return True
     print("  !! no menu item",start); return False
+SEEN=set(); LOGN=[""]
+def body(rows=9, allb=False):
+    for c in A.win.descendants():
+        if not c.is_visible(): continue
+        cn=c.class_name(); t=c.window_text(); i=c.control_id()
+        if cn=="SysListView32": print(lv(c,rows))
+        elif cn in("SysTreeView32","SysHeader32"): pass
+        elif i==102: newlog()
+        elif cn=="Button" and i in (125,707) or i==705: print(f"  HEADBTN#{i}{'' if c.is_enabled() else ' (grey)'}: {t!r}")
+        elif t and (cn!="Button" or allb or (i,t,c.is_enabled()) not in SEEN):
+            SEEN.add((i,t,c.is_enabled()))
+            if cn!="Button" and (i,t) in SEEN: print(f"  #{i} (as before)"); continue
+            SEEN.add((i,t))
+            print(f"  {cn[:9]}#{i}{'' if c.is_enabled() else ' (grey)'}: {t[-1500:]!r}")
+def newlog():
+    for c in A.win.descendants():
+        if c.control_id()==102 and c.class_name()=="Edit":
+            t=c.window_text(); o=LOGN[0]
+            n=t[len(o):] if t.startswith(o) else t[-3000:]
+            LOGN[0]=t
+            for l in n.splitlines(): print("  LOG",l)
+def setup_drive(d, name=None, prefix="set", passw=None, hide=False, test=False):
+    time.sleep(3.5); shot(prefix+"-plugged"); dd()
+    press("Set it up"); 
+    for w in dlg():
+        if w.window_text()=="Name this drive":
+            for c in w.descendants():
+                if c.control_id()==1001 and name: c.set_edit_text(name)
+                if passw is not None and c.control_id()==1003: c.click()
+            time.sleep(.4)
+            if hide:
+                for c in w.descendants():
+                    if c.control_id()==1006: c.click()
+            shot(prefix+"-name")
+    press("Set up drive"); time.sleep(1); shot(prefix+"-after"); dd()
+def newdb(roots, db):
+    press("New database"); 
+    for r in roots: press("Add a folder"); pick(r)
+    press("Next"); pick(db); idle()
+def end(name, rows=9):
+    "job end"
+    idle(100); shot(name); dd(); newlog()
+def lvselect(ctrlid, text):
+    "click the row starting with text"
+    for c in A.win.descendants():
+        if c.is_visible() and c.class_name()=="SysListView32" and (ctrlid is None or c.control_id()==ctrlid):
+            for i in range(c.item_count()):
+                if c.item(i,0).text().startswith(text):
+                    c.item(i).ensure_visible(); c.item(i).click_input(); time.sleep(.6); return c
+    print("  !! no row",text)

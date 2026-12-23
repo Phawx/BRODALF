@@ -22714,9 +22714,9 @@ static int deleted_cb(void *ctx, const bd_deleted_info *d)
     g_del[g_del_n].root = xstrdup(d->source_name);
     g_del[g_del_n].left_out = d->left_out;
     g_del[g_del_n].copies_bad = d->copies_bad;
-    g_del[g_del_n].only_lost = d->lost_drives[0] != 0;
+    g_del[g_del_n].only_lost = d->lost_drives[0] && !d->same_as[0];
     int older = !d->drives[0] && d->older_drives[0] != 0;
-    g_del[g_del_n].backed_up = d->backed_up || d->drives[0] || older; /* W16 */
+    g_del[g_del_n].backed_up = d->restorable && !g_del[g_del_n].only_lost; /* W16 */
     if (d->left_out) g_del_left_out++;
     g_del_n++;
     wchar_t *src = widen(d->source_name), *wrel = widen(d->rel_path);
@@ -22731,6 +22731,12 @@ static int deleted_cb(void *ctx, const bd_deleted_info *d)
     format_time_ms(d->last_seen_ms, when, 64);
     format_bytes(d->size, size, 64);
     if (d->drives[0]) deleted_on_text(d->drives, d->drives_plugged, on, 600);
+    else if (d->same_as[0]) {
+        wchar_t *w = widen(d->same_drives), *as = widen(d->same_as);
+        swprintf(on, 600, T(L"%ls, as %ls (the same contents)"), w ? w : L"", as ? as : L"");
+        free(w);
+        free(as);
+    }
     else if (older) {
         wchar_t *w = widen(d->older_drives);
         swprintf(on, 600, T(L"An older version on %ls"), w ? w : L"");
@@ -25712,7 +25718,7 @@ static int gone_no_copy_cb(void *ctx, const bd_deleted_info *d)
      * marked lost or broken: Found it brings them back */
     int64_t *n = ctx;
     if (d->left_out) n[1]++;
-    else if (!d->drives[0] && !d->older_drives[0]) {
+    else if (!d->restorable || (d->lost_drives[0] && !d->same_as[0])) {
         n[0]++;
         if (d->lost_drives[0]) n[3]++;
         else n[2] += d->copies_bad > 0;

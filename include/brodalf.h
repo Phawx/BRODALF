@@ -2268,7 +2268,8 @@ bd_status bd_restore(bd_catalog *cat, int64_t source_id, const char *rel_prefix,
 
 typedef struct {
     /* Only files deleted from their folder, each as it was when last seen.
-     * See bd_list_deleted. */
+     * See bd_list_deleted. One no drive has a good copy of is counted and
+     * named as in any restore (files_no_copy, files_no_good_copy). */
     int deleted_only;
     /* With the files there now, also those deleted from their folder,
      * each as it was when last seen. */
@@ -2941,6 +2942,14 @@ typedef struct {
      * broken that hold a good copy of any version, ", " between them; "" if
      * none. bd_media_found brings those copies back. */
     const char *lost_drives;
+    /* When drives is "": another file whose copy holds the same contents,
+     * and the drives it is on (bd_same_contents): a restore takes them from
+     * there. Both "" if none. */
+    const char *same_as, *same_drives;
+    /* A restore can bring it back, now or once a drive is plugged in (or
+     * found): one of drives, older_drives, same_drives and lost_drives is
+     * not "". */
+    int restorable;
 } bd_deleted_info;
 typedef int (*bd_deleted_fn)(void *ctx, const bd_deleted_info *info);
 /* fn may be NULL to only count; *count may be NULL. */

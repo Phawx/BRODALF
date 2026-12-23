@@ -79,10 +79,11 @@ def mean(*cmd):
     return (spent() - a) / 25
 
 
-open_, roots, versions = mean("option"), mean("roots"), mean("versions", "Files", one)
-roots, versions = roots - open_, versions - open_
+open_, roots, versions, tree = mean("option"), mean("roots"), mean("versions", "Files", one), mean("tree")
+roots, versions, tree = roots - open_, versions - open_, tree - open_
 print("roots %.3f, versions %.3f past opening the database (%.3f)" % (roots, versions, open_))
-if versions > max(roots * 0.75, 0.01):
+# The tree goes through every file; roots, since it goes by the kinds of the files, does not.
+if versions > max(tree * 0.6, 0.01):
     print("FAIL: versions of one file reads far more than the file")
     bad = 1
 sys.exit(bad)

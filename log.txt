@@ -1,0 +1,337 @@
+===== n ntfs
+$ brodalf-cli new C:\lab\n\a.brodalf C:\lab\n\R
+will back up C:\lab\n\R
+created C:\lab\n\a.brodalf (database 1ac2928f-e1f8-4fc7-88e9-f4c934afbf7a)
+scan it next:  brodalf-cli scan C:\lab\n\a.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\lab\n\a.brodalf Z:\ Redn
+set up Z:\ as "Redn"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\lab\n\a.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\lab\n\a.brodalf Y:\ Bluen
+set up Y:\ as "Bluen"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\lab\n\a.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli recover Y:\ C:\lab\n\b.brodalf
+looking for database copies in Y:\
+  database 1ac2928f-e1f8-4fc7-88e9-f4c934afbf7a: revision 13, saved 2026-12-23 12:16 (Y:/BRODALF/1ac2928f-e1f8-4fc7-88e9-f4c934afbf7a/catalog-r00000013.brodalf)
+    14 files in R
+  scanning C:\lab\n\R
+  backup root C:\lab\n\R is not reachable; skipped (nothing marked deleted)
+recovered the database to C:\lab\n\b.brodalf from Y:/BRODALF/1ac2928f-e1f8-4fc7-88e9-f4c934afbf7a/catalog-r00000013.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as it is not plugged in: "Redn". If it was backed up after 2026-12-23 12:16, it holds a newer
+copy of the database: plug it in and recover from it instead.
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check C:\lab\n\b.brodalf "Bluen"
+  brodalf-cli check C:\lab\n\b.brodalf "Redn"
+  R was at C:\lab\n\R, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+$ brodalf-cli root-move C:\lab\n\b.brodalf R X:\Home
+R is at X:\Home now; it keeps its name, versions and copies (scan next)
+[exit 0]
+
+$ brodalf-cli scan C:\lab\n\b.brodalf
+  scanning X:\Home
+scanned 13 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 deleted file is back as it was
+5 files are not brought up to date yet: 3 are an older version, 2 are not here. That is since the database was
+recovered or a backup root pointed at another folder; nobody changed or deleted them
+  R/f000.txt: an older version is here, v2 is on Bluen
+  R/f001.txt: an older version is here, v2 is on Bluen
+  R/f002.txt: an older version is here, v2 is on Bluen
+  R/sub/deep/n.txt: not here, v1 is on Bluen
+  R/x.txt/in/y.txt: not here, v1 is on Bluen
+bring them up to date, with the drive that has the newer ones plugged in:  brodalf-cli catch-up C:\lab\n\b.brodalf
+or, if they are right as they are here:  brodalf-cli catch-up C:\lab\n\b.brodalf --keep
+[exit 0]
+
+$ brodalf-cli catch-up C:\lab\n\b.brodalf
+  X:\Home/f000.txt is open in another program: left as it is. Close it and do this again
+4 files are up to date now
+1 file was left as it was: the lines above say why
+[exit 2]
+
+ok   ntfs: a file open elsewhere is left
+ok   ntfs: what was written to it is there
+$ brodalf-cli scan C:\lab\n\b.brodalf
+  scanning X:\Home
+scanned 14 files in 5 folders: 0 new, 0 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file is not brought up to date yet: it is an older version. That is since the database was
+recovered or a backup root pointed at another folder; nobody changed or deleted it
+  R/f000.txt: an older version is here, v2 is on Bluen
+bring it up to date, with the drive that has the newer ones plugged in:  brodalf-cli catch-up C:\lab\n\b.brodalf
+or, if it is right as it is here:  brodalf-cli catch-up C:\lab\n\b.brodalf --keep
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+[exit 0]
+
+$ brodalf-cli catch-up C:\lab\n\b.brodalf
+1 file is up to date now
+[exit 0]
+
+ok   ntfs: all up to date: []
+$ brodalf-cli scan C:\lab\n\b.brodalf
+  scanning X:\Home
+scanned 14 files in 5 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+ok   ntfs: the scan after
+busy True exit 1 "Manyn" is plugged in at Y:\
+restoring into X:\out (the files go straight in, in their folders)
+restore: 206 restored (2.7 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+brodalf: the disk being restored to (X:\out) stopped answering or was unplugged, so the restore stopped. What was restored is kept; plug it in again and run the same restore again: it carries on with the rest
+
+ok   ntfs: the restore stops when its disk goes
+$ brodalf-cli restore C:\lab\n\m.brodalf X:\out
+"Manyn" is plugged in at Y:\
+restoring into X:\out (the files go straight in, in their folders)
+  removed 212 half-written files the restore cut short before left there
+restore: 2794 restored (37 MB), 206 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+ok   ntfs: and goes on
+===== e exfat
+$ brodalf-cli new C:\lab\e\a.brodalf C:\lab\e\R
+will back up C:\lab\e\R
+created C:\lab\e\a.brodalf (database 39b964d8-3d2f-4f04-af38-629aadbe4ff7)
+scan it next:  brodalf-cli scan C:\lab\e\a.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\lab\e\a.brodalf W:\ Rede
+set up W:\ as "Rede"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\lab\e\a.brodalf W:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\lab\e\a.brodalf V:\ Bluee
+set up V:\ as "Bluee"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\lab\e\a.brodalf V:\ write
+[exit 0]
+
+$ brodalf-cli recover V:\ C:\lab\e\b.brodalf
+looking for database copies in V:\
+  database 39b964d8-3d2f-4f04-af38-629aadbe4ff7: revision 13, saved 2026-12-23 12:17 (V:/BRODALF/39b964d8-3d2f-4f04-af38-629aadbe4ff7/catalog-r00000013.brodalf)
+    14 files in R
+  scanning C:\lab\e\R
+  backup root C:\lab\e\R is not reachable; skipped (nothing marked deleted)
+recovered the database to C:\lab\e\b.brodalf from V:/BRODALF/39b964d8-3d2f-4f04-af38-629aadbe4ff7/catalog-r00000013.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as it is not plugged in: "Rede". If it was backed up after 2026-12-23 12:17, it holds a newer
+copy of the database: plug it in and recover from it instead.
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check C:\lab\e\b.brodalf "Bluee"
+  brodalf-cli check C:\lab\e\b.brodalf "Rede"
+  R was at C:\lab\e\R, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+$ brodalf-cli root-move C:\lab\e\b.brodalf R U:\Home
+R is at U:\Home now; it keeps its name, versions and copies (scan next)
+[exit 0]
+
+$ brodalf-cli scan C:\lab\e\b.brodalf
+  scanning U:\Home
+scanned 13 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 deleted file is back as it was
+5 files are not brought up to date yet: 3 are an older version, 2 are not here. That is since the database was
+recovered or a backup root pointed at another folder; nobody changed or deleted them
+  R/f000.txt: an older version is here, v2 is on Bluee
+  R/f001.txt: an older version is here, v2 is on Bluee
+  R/f002.txt: an older version is here, v2 is on Bluee
+  R/sub/deep/n.txt: not here, v1 is on Bluee
+  R/x.txt/in/y.txt: not here, v1 is on Bluee
+bring them up to date, with the drive that has the newer ones plugged in:  brodalf-cli catch-up C:\lab\e\b.brodalf
+or, if they are right as they are here:  brodalf-cli catch-up C:\lab\e\b.brodalf --keep
+[exit 0]
+
+$ brodalf-cli catch-up C:\lab\e\b.brodalf
+  U:\Home/f000.txt is open in another program: left as it is. Close it and do this again
+4 files are up to date now
+1 file was left as it was: the lines above say why
+[exit 2]
+
+ok   exfat: a file open elsewhere is left
+ok   exfat: what was written to it is there
+$ brodalf-cli scan C:\lab\e\b.brodalf
+  scanning U:\Home
+scanned 14 files in 5 folders: 0 new, 0 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file is not brought up to date yet: it is an older version. That is since the database was
+recovered or a backup root pointed at another folder; nobody changed or deleted it
+  R/f000.txt: an older version is here, v2 is on Bluee
+bring it up to date, with the drive that has the newer ones plugged in:  brodalf-cli catch-up C:\lab\e\b.brodalf
+or, if it is right as it is here:  brodalf-cli catch-up C:\lab\e\b.brodalf --keep
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+[exit 0]
+
+$ brodalf-cli catch-up C:\lab\e\b.brodalf
+1 file is up to date now
+[exit 0]
+
+ok   exfat: all up to date: []
+$ brodalf-cli scan C:\lab\e\b.brodalf
+  scanning U:\Home
+scanned 14 files in 5 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+ok   exfat: the scan after
+===== f fat32
+$ brodalf-cli new C:\lab\f\a.brodalf C:\lab\f\R
+will back up C:\lab\f\R
+created C:\lab\f\a.brodalf (database 27c97594-8496-49b0-925a-b5fdec593344)
+scan it next:  brodalf-cli scan C:\lab\f\a.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\lab\f\a.brodalf T:\ Redf
+set up T:\ as "Redf"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\lab\f\a.brodalf T:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\lab\f\a.brodalf S:\ Bluef
+set up S:\ as "Bluef"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\lab\f\a.brodalf S:\ write
+[exit 0]
+
+$ brodalf-cli recover S:\ C:\lab\f\b.brodalf
+looking for database copies in S:\
+  database 27c97594-8496-49b0-925a-b5fdec593344: revision 13, saved 2026-12-23 12:17 (S:/BRODALF/27c97594-8496-49b0-925a-b5fdec593344/catalog-r00000013.brodalf)
+    14 files in R
+  scanning C:\lab\f\R
+  backup root C:\lab\f\R is not reachable; skipped (nothing marked deleted)
+recovered the database to C:\lab\f\b.brodalf from S:/BRODALF/27c97594-8496-49b0-925a-b5fdec593344/catalog-r00000013.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as it is not plugged in: "Redf". If it was backed up after 2026-12-23 12:17, it holds a newer
+copy of the database: plug it in and recover from it instead.
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check C:\lab\f\b.brodalf "Bluef"
+  brodalf-cli check C:\lab\f\b.brodalf "Redf"
+  R was at C:\lab\f\R, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+$ brodalf-cli root-move C:\lab\f\b.brodalf R R:\Home
+R is at R:\Home now; it keeps its name, versions and copies (scan next)
+[exit 0]
+
+$ brodalf-cli scan C:\lab\f\b.brodalf
+  scanning R:\Home
+scanned 13 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 deleted file is back as it was
+5 files are not brought up to date yet: 3 are an older version, 2 are not here. That is since the database was
+recovered or a backup root pointed at another folder; nobody changed or deleted them
+  R/f000.txt: an older version is here, v2 is on Bluef
+  R/f001.txt: an older version is here, v2 is on Bluef
+  R/f002.txt: an older version is here, v2 is on Bluef
+  R/sub/deep/n.txt: not here, v1 is on Bluef
+  R/x.txt/in/y.txt: not here, v1 is on Bluef
+bring them up to date, with the drive that has the newer ones plugged in:  brodalf-cli catch-up C:\lab\f\b.brodalf
+or, if they are right as they are here:  brodalf-cli catch-up C:\lab\f\b.brodalf --keep
+[exit 0]
+
+$ brodalf-cli catch-up C:\lab\f\b.brodalf
+  R:\Home/f000.txt is open in another program: left as it is. Close it and do this again
+4 files are up to date now
+1 file was left as it was: the lines above say why
+[exit 2]
+
+ok   fat32: a file open elsewhere is left
+ok   fat32: what was written to it is there
+$ brodalf-cli scan C:\lab\f\b.brodalf
+  scanning R:\Home
+scanned 14 files in 5 folders: 0 new, 0 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file is not brought up to date yet: it is an older version. That is since the database was
+recovered or a backup root pointed at another folder; nobody changed or deleted it
+  R/f000.txt: an older version is here, v2 is on Bluef
+bring it up to date, with the drive that has the newer ones plugged in:  brodalf-cli catch-up C:\lab\f\b.brodalf
+or, if it is right as it is here:  brodalf-cli catch-up C:\lab\f\b.brodalf --keep
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+[exit 0]
+
+$ brodalf-cli catch-up C:\lab\f\b.brodalf
+1 file is up to date now
+[exit 0]
+
+ok   fat32: all up to date: []
+$ brodalf-cli scan C:\lab\f\b.brodalf
+  scanning R:\Home
+scanned 14 files in 5 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+ok   fat32: the scan after
+===== window
+$ brodalf-cli new C:\lab\w\a.brodalf C:\lab\w\R
+will back up C:\lab\w\R
+created C:\lab\w\a.brodalf (database be3b23f7-cce2-47f0-a188-3a32f9564685)
+scan it next:  brodalf-cli scan C:\lab\w\a.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\lab\w\a.brodalf Q:\ Redw
+set up Q:\ as "Redw"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\lab\w\a.brodalf Q:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\lab\w\a.brodalf P:\ Bluew
+set up P:\ as "Bluew"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\lab\w\a.brodalf P:\ write
+[exit 0]
+
+$ brodalf-cli recover P:\ C:\lab\w\b.brodalf
+looking for database copies in P:\
+  database be3b23f7-cce2-47f0-a188-3a32f9564685: revision 13, saved 2026-12-23 12:17 (P:/BRODALF/be3b23f7-cce2-47f0-a188-3a32f9564685/catalog-r00000013.brodalf)
+    14 files in R
+  scanning C:\lab\w\R
+  backup root C:\lab\w\R is not reachable; skipped (nothing marked deleted)
+recovered the database to C:\lab\w\b.brodalf from P:/BRODALF/be3b23f7-cce2-47f0-a188-3a32f9564685/catalog-r00000013.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as it is not plugged in: "Redw". If it was backed up after 2026-12-23 12:17, it holds a newer
+copy of the database: plug it in and recover from it instead.
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check C:\lab\w\b.brodalf "Bluew"
+  brodalf-cli check C:\lab\w\b.brodalf "Redw"
+  R was at C:\lab\w\R, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+$ brodalf-cli root-move C:\lab\w\b.brodalf R O:\Home
+R is at O:\Home now; it keeps its name, versions and copies (scan next)
+[exit 0]
+
+$ brodalf-cli scan C:\lab\w\b.brodalf
+  scanning O:\Home
+scanned 13 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 deleted file is back as it was
+5 files are not brought up to date yet: 3 are an older version, 2 are not here. That is since the database was
+recovered or a backup root pointed at another folder; nobody changed or deleted them
+  R/f000.txt: an older version is here, v2 is on Bluew
+  R/f001.txt: an older version is here, v2 is on Bluew
+  R/f002.txt: an older version is here, v2 is on Bluew
+  R/sub/deep/n.txt: not here, v1 is on Bluew
+  R/x.txt/in/y.txt: not here, v1 is on Bluew
+bring them up to date, with the drive that has the newer ones plugged in:  brodalf-cli catch-up C:\lab\w\b.brodalf
+or, if they are right as they are here:  brodalf-cli catch-up C:\lab\w\b.brodalf --keep
+[exit 0]
+
+windows: [('BRODALF', '#32770'), ('b.brodalf - BRODALF', 'BrodalfMain')]
+shot w1
+shot w2
+shot w3
+window: []
+ALL OK

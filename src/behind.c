@@ -60,14 +60,18 @@ int bd_behind_scan_begin(bd_catalog *cat)
 int bd_behind_scan_end(bd_catalog *cat, bd_scan_stats *stats)
 {
     static const char *const FIND[] = {
-        "CREATE TEMP TABLE IF NOT EXISTS behind_now(id INTEGER PRIMARY KEY, why INTEGER NOT NULL)",
+        "CREATE TEMP TABLE IF NOT EXISTS behind_now(id INTEGER PRIMARY KEY, why INTEGER NOT NULL, made INTEGER)",
         "DELETE FROM temp.behind_now",
-        /* p: how it was until this job, as it was backed up last. */
-        "INSERT INTO temp.behind_now(id, why)"
-        " SELECT n.id, CASE WHEN n.deleted THEN " BD_STR(BD_UNREAD_MISSING_NO) " ELSE " BD_STR(BD_UNREAD_OLDER_NO) " END"
+        /* p: how it was until this job, as it was backed up last. What is
+         * there now is one of its older versions, or an older one of a file
+         * that had this name (made: the version recorded for it now). */
+        "INSERT INTO temp.behind_now(id, why, made)"
+        " SELECT n.id, CASE WHEN n.deleted THEN " BD_STR(BD_UNREAD_MISSING_NO) " ELSE " BD_STR(BD_UNREAD_OLDER_NO) " END,"
+        " CASE WHEN n.deleted=0 AND v.first_job=?1 THEN v.id END"
         " FROM past p CROSS JOIN nodes n ON n.id=p.node_id JOIN versions pv ON pv.id=p.version_id LEFT JOIN versions v ON v.id=n.current_version_id"
         " WHERE p.to_job=?1 AND n.since=?1 AND p.state=0 AND p.rel_path IS NULL AND n.is_dir=0 AND n.left_out=0"
-        " AND (n.deleted<>0 OR (v.version_no<pv.version_no AND " BD_SQL_UNREAD("n") "=0 AND n.cloud=0))"
+        " AND (n.deleted<>0 OR (v.id<>pv.id AND (v.first_job<?1 OR (v.first_job=?1 AND v.size>0"
+        "   AND EXISTS(SELECT 1 FROM versions ov WHERE ov.hash=v.hash AND ov.first_job<?1))) AND " BD_SQL_UNREAD("n") "=0 AND n.cloud=0))"
         " AND (n.id IN (SELECT id FROM temp.behind_was)"
         "  OR (p.from_job<=(SELECT CAST(value AS INTEGER) FROM settings WHERE key='" KEY "'||n.source_id)"
         /* Pointed at the folder above it, or one inside it: what is outside
@@ -81,6 +85,7 @@ int bd_behind_scan_end(bd_catalog *cat, bd_scan_stats *stats)
         TAKE_BACK
         " FROM temp.behind_now b JOIN past p ON p.node_id=b.id AND p.to_job=?1 JOIN versions v ON v.id=p.version_id WHERE nodes.id=b.id",
         "DELETE FROM past WHERE to_job=?1 AND node_id IN (SELECT id FROM temp.behind_now)",
+        "DELETE FROM versions WHERE ?1 AND id IN (SELECT made FROM temp.behind_now WHERE made IS NOT NULL)",
         "DELETE FROM temp.scan_gone WHERE ?1 AND node_id IN (SELECT id FROM temp.behind_now)",
         /* The folders they are in. */
         "CREATE TEMP TABLE IF NOT EXISTS behind_dir(id INTEGER PRIMARY KEY)",
@@ -196,6 +201,7 @@ bd_status bd_behind_keep(bd_catalog *cat, int64_t source_id)
 
 /* ---- bringing them up to date ----------------------------------------------- */
 
+/* id 0: a file where a folder for one of them must go. */
 typedef struct { int64_t id, size; int older; char *path, *aside; } behind_file;
 typedef struct { behind_file *v; size_t n, cap; } behind_list;
 
@@ -208,17 +214,18 @@ static void list_free(behind_list *l)
     free(l->v);
 }
 
-/* What the file at path holds is a version of node id: that version, or 0. */
-static int64_t version_there(bd_catalog *cat, int64_t id, const char *path)
+/* What the file at path holds is a version of some file: that version, one
+ * a drive has if any, or 0. */
+static int64_t version_there(bd_catalog *cat, const char *path)
 {
     char hash[BD_HASH_HEX_LEN + 1];
     sqlite3_stmt *q;
     int64_t v = 0;
     if (bd_hash_file(path, NULL, hash, NULL) != 0 ||
-        sqlite3_prepare_v2(cat->db, "SELECT id FROM versions WHERE node_id=?1 AND hash=?2", -1, &q, NULL) != SQLITE_OK)
+        sqlite3_prepare_v2(cat->db, "SELECT v.id FROM versions v WHERE v.hash=?1"
+                                    " ORDER BY " BD_SQL_RESTORABLE_OWN("v.id") " DESC LIMIT 1", -1, &q, NULL) != SQLITE_OK)
         return 0;
-    sqlite3_bind_int64(q, 1, id);
-    sqlite3_bind_text(q, 2, hash, -1, SQLITE_STATIC);
+    sqlite3_bind_text(q, 1, hash, -1, SQLITE_STATIC);
     if (sqlite3_step(q) == SQLITE_ROW) v = sqlite3_column_int64(q, 0);
     sqlite3_finalize(q);
     return v;
@@ -232,6 +239,74 @@ static int on_a_drive(bd_catalog *cat, int64_t version_id)
     int yes = sqlite3_step(q) == SQLITE_ROW && sqlite3_column_int(q, 0);
     sqlite3_finalize(q);
     return yes;
+}
+
+static behind_file *list_add(behind_list *l, char *path)
+{
+    if (l->n == l->cap) {
+        size_t cap = l->cap ? l->cap * 2 : 64;
+        behind_file *v = realloc(l->v, cap * sizeof(*v));
+        if (!v) {
+            free(path);
+            return NULL;
+        }
+        l->v = v;
+        l->cap = cap;
+    }
+    behind_file *f = &l->v[l->n];
+    memset(f, 0, sizeof(*f));
+    f->path = path;
+    f->aside = path ? bd_sprintf("%s.brodalf-older", path) : NULL;
+    if (!f->aside) {
+        free(path);
+        return NULL;
+    }
+    l->n++;
+    return f;
+}
+
+/* The file at rel was renamed on the lost PC, and has its earlier name here:
+ * the only one it has. */
+static int moved_here(bd_catalog *cat, int64_t source_id, const char *rel)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM nodes n JOIN past p ON p.node_id=n.id AND p.to_job=n.since WHERE n.source_id=?1 AND n.rel_path=?2"
+                                    " AND n.deleted=0 AND p.state=0 AND p.rel_path IS NOT NULL", -1, &q, NULL) != SQLITE_OK) return 1;
+    sqlite3_bind_int64(q, 1, source_id);
+    sqlite3_bind_text(q, 2, rel, -1, SQLITE_STATIC);
+    int yes = sqlite3_step(q) == SQLITE_ROW;
+    sqlite3_finalize(q);
+    return yes;
+}
+
+/* A file was there where a folder is now, and the older drive gave that
+ * file back: it goes aside as an older version does. 0, or -1. */
+static int add_in_the_way(bd_catalog *cat, behind_list *l, int64_t source_id, const char *root, const char *rel)
+{
+    for (const char *s = strchr(rel, '/'); s; s = strchr(s + 1, '/')) {
+        char *part = bd_sprintf("%.*s", (int)(s - rel), rel), *path = part ? bd_path_join(root, part) : NULL;
+        if (!path) {
+            free(part);
+            return -1;
+        }
+        bd_stat_t st;
+        if (bd_stat(path, &st) != 0 || !st.is_file) {
+            int gone = bd_stat(path, &st) != 0;
+            free(part);
+            free(path);
+            if (gone) return 0;
+            continue;
+        }
+        int leave = moved_here(cat, source_id, part);
+        free(part);
+        for (size_t i = 0; !leave && i < l->n; i++) leave = !l->v[i].id && strcmp(l->v[i].path, path) == 0;
+        if (leave) {
+            free(path);
+            return 0;
+        }
+        return list_add(l, path) ? 0 : -1;
+    }
+    return 0;
 }
 
 static bd_status catch_up_root(bd_catalog *cat, int64_t source_id, const char *root, bd_catch_up_stats *out, bd_log_fn log, void *log_ctx)
@@ -248,20 +323,13 @@ static bd_status catch_up_root(bd_catalog *cat, int64_t source_id, const char *r
             out->files_failed++;
             continue;
         }
-        if (l.n == l.cap) {
-            size_t cap = l.cap ? l.cap * 2 : 64;
-            behind_file *v = realloc(l.v, cap * sizeof(*v));
-            if (!v) { s = bd_fail(cat, BD_ERR_NOMEM, "out of memory"); break; }
-            l.v = v;
-            l.cap = cap;
-        }
-        behind_file *f = &l.v[l.n++];
-        f->id = sqlite3_column_int64(q, 0);
-        f->size = sqlite3_column_int64(q, 2);
-        f->older = sqlite3_column_int(q, 3);
-        f->path = bd_path_join(root, rel);
-        f->aside = f->path ? bd_sprintf("%s.brodalf-older", f->path) : NULL;
-        if (!f->aside) s = bd_fail(cat, BD_ERR_NOMEM, "out of memory");
+        int64_t id = sqlite3_column_int64(q, 0), size = sqlite3_column_int64(q, 2);
+        int older = sqlite3_column_int(q, 3);
+        behind_file *f = add_in_the_way(cat, &l, source_id, root, rel) == 0 ? list_add(&l, bd_path_join(root, rel)) : NULL;
+        if (!f) { s = bd_fail(cat, BD_ERR_NOMEM, "out of memory"); break; }
+        f->id = id;
+        f->size = size;
+        f->older = older;
     }
     sqlite3_finalize(q);
     bd_stat_t st;
@@ -270,7 +338,12 @@ static bd_status catch_up_root(bd_catalog *cat, int64_t source_id, const char *r
     for (size_t i = 0; s == BD_OK && i < l.n && !bd_cancelled(cat); i++) {
         behind_file *f = &l.v[i];
         if (bd_stat(f->path, &st) != 0 || !st.is_file) continue;
-        if (!version_there(cat, f->id, f->path)) {
+        int64_t v = version_there(cat, f->path);
+        if (!f->id && !on_a_drive(cat, v)) {
+            bd_logf(log, log_ctx, "%s is where a folder must go, and no drive holds it: left as it is", f->path);
+            continue;
+        }
+        if (!v) {
             bd_logf(log, log_ctx, "%s changed since it was scanned: left as it is", f->path);
             continue;
         }
@@ -290,6 +363,12 @@ static bd_status catch_up_root(bd_catalog *cat, int64_t source_id, const char *r
         behind_file *f = &l.v[i];
         if (!f->path || !f->aside) continue;
         int aside = bd_stat(f->aside, &st) == 0 && st.is_file, there = bd_stat(f->path, &st) == 0 && st.is_file;
+        if (!f->id) {
+            if (!aside || (bd_stat(f->path, &st) == 0 && st.is_dir && on_a_drive(cat, version_there(cat, f->aside)) && bd_remove(f->aside) == 0)) continue;
+            if (bd_rename_noreplace(f->aside, f->path) != 0)
+                bd_logf(log, log_ctx, "%s could not be put back: it is %s now", f->path, f->aside);
+            continue;
+        }
         if (aside && !there) {
             if (bd_rename_noreplace(f->aside, f->path) != 0)
                 bd_logf(log, log_ctx, "%s could not be put back: it is %s now", f->path, f->aside);
@@ -301,7 +380,7 @@ static bd_status catch_up_root(bd_catalog *cat, int64_t source_id, const char *r
             continue;
         }
         if (aside) {
-            if (on_a_drive(cat, version_there(cat, f->id, f->aside)) && bd_remove(f->aside) == 0) {
+            if (on_a_drive(cat, version_there(cat, f->aside)) && bd_remove(f->aside) == 0) {
             } else {
                 out->files_kept++;
                 bd_logf(log, log_ctx, "the older %s is on no drive: kept as %s", f->path, f->aside);

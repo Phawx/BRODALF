@@ -1977,6 +1977,11 @@ msgid "The copy of the database cannot be read."
 msgstr "No se puede leer la copia de la base de datos."
 
 #, c-format
+msgid ""
+"%ls is where a folder must go, and no drive holds it, so it was left as it is."
+msgstr ""
+
+#, c-format
 msgid "%ls changed since it was scanned, so it was left as it is."
 msgstr "%ls cambió desde el análisis, así que se dejó como está."
 
@@ -7218,7 +7223,8 @@ msgstr "El análisis no pudo leerlo. "
 
 msgid ""
 "Backed up, but its copies were found damaged or missing, or are on a lost drive. "
-msgstr "Tiene copia de seguridad, pero sus copias están dañadas o faltan, o están en una unidad perdida. "
+msgstr ""
+"Tiene copia de seguridad, pero sus copias están dañadas o faltan, o están en una unidad perdida. "
 
 msgid "Changed since its last backup. "
 msgstr "Ha cambiado desde su última copia de seguridad. "

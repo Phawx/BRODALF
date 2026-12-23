@@ -1458,7 +1458,7 @@ static void test_rescan_quiet(void)
     /* Back again: found, with this scan's time. */
     write_file(at("rq/Src/sub/f01.txt"), "rq/Src/sub/f01.txt");
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
-    int64_t fourth = count_rows(cat, "SELECT last_scan_ms FROM sources");
+    int64_t fourth = count_rows(cat, "SELECT scan_mark FROM sources"); /* its time, or later when a scan had that */
     CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted<>0") == 0);
     CHECK(rq_rows(cat, "SELECT COUNT(*) FROM nodes WHERE rel_path='sub/f01.txt' AND last_seen_ms=%lld", fourth) == 1);
 

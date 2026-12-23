@@ -5366,6 +5366,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"%p was not backed up while it was as it was then, so it was not restored",
      N_(L"%ls was not backed up while it was as it was then, so it was not restored."), 0},
     {"the copy of the database cannot be read", N_(L"The copy of the database cannot be read.")},
+    {"%p is where a folder must go, and no drive holds it: left as it is", N_(L"%ls is where a folder must go, and no drive holds it, so it was left as it is.")},
     {"%p changed since it was scanned: left as it is", N_(L"%ls changed since it was scanned, so it was left as it is.")},
     {"%p could not be put aside: left as it is", N_(L"%ls is in use or cannot be renamed, so it was left as it is.")},
     {"%p could not be put back: it is %p now", N_(L"%ls could not be given its name back. It is %ls now.")},

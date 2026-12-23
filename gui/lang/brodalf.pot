@@ -1715,6 +1715,11 @@ msgid "The copy of the database cannot be read."
 msgstr ""
 
 #, c-format
+msgid ""
+"%ls is where a folder must go, and no drive holds it, so it was left as it is."
+msgstr ""
+
+#, c-format
 msgid "%ls changed since it was scanned, so it was left as it is."
 msgstr ""
 

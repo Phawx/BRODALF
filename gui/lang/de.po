@@ -1987,6 +1987,11 @@ msgid "The copy of the database cannot be read."
 msgstr "Die Kopie der Datenbank kann nicht gelesen werden."
 
 #, c-format
+msgid ""
+"%ls is where a folder must go, and no drive holds it, so it was left as it is."
+msgstr ""
+
+#, c-format
 msgid "%ls changed since it was scanned, so it was left as it is."
 msgstr ""
 "%ls hat sich seit dem Scan geändert und wurde daher so gelassen, wie sie ist."
@@ -7257,7 +7262,8 @@ msgstr "Der Scan konnte es nicht lesen. "
 
 msgid ""
 "Backed up, but its copies were found damaged or missing, or are on a lost drive. "
-msgstr "Gesichert, aber die Kopien wurden beschädigt oder gar nicht mehr gefunden oder sind auf einem verlorenen Laufwerk. "
+msgstr ""
+"Gesichert, aber die Kopien wurden beschädigt oder gar nicht mehr gefunden oder sind auf einem verlorenen Laufwerk. "
 
 msgid "Changed since its last backup. "
 msgstr "Seit der letzten Sicherung geändert. "

@@ -1,50 +1,48 @@
 from jj import *
 src=Path("C:/Users/anna/Files"); D=src/"Documents"; P=src/"Pictures"
-make(D); make(P,30,3,5); (D/"Empty folder").mkdir()
-db="C:/Users/anna/family.brodalf"
+make(D); make(P,30,3,5)
+db=r"C:\Users\anna\family.brodalf"
 cli("new",db,D,P,quiet=True); cli("scan",db,quiet=True)
-R=Drive("RED",mb=1300); B=Drive("BLUE",mb=1300)
-cli("drive",db,R.root,"Red",quiet=True); cli("drive",db,B.root,"Blue",quiet=True); cli("backup",db,R.root,B.root,quiet=True)
-wfile(D/"Folder 0"/"doc 000.txt","edited v2"); (P/"Folder 2").rename(P/"Holiday 2026"); (D/"Folder 3"/"doc 003.txt").unlink()
-for i in range(4): wfile(D/"New"/f"n{i}.txt",f"new {i}")
-cli("scan",db,quiet=True); cli("backup",db,B.root,quiet=True)     # only Blue has the latest
-T={k:v for k,v in tree(src).items()}
-shutil.rmtree(src); os.remove(db); B.unplug()
-nd=Path("C:/Users/bob/Documents"); nd.mkdir(parents=True,exist_ok=True)
-def picker(): return any("Choose where" in w.window_text() or "Choose a folder" in w.window_text() or "Choose the folder" in w.window_text() or "Where is" in w.window_text() or any(c.class_name()=="DUIViewWndClassName" for c in w.descendants()) for w in dlg())
-setapp(App(None)); maxi()
-@step("recover from red (older)")
+R=Drive("RED",mb=1500); B=Drive("BLUE",mb=1500)
+cli("drive",db,R.root,"Red",quiet=True); cli("drive",db,B.root,"Blue","--location","Parents' house",quiet=True); cli("backup",db,R.root,B.root,quiet=True); cli("check",db,"Red"); cli("check",db,"Blue",quiet=True)
+B.unplug()
+@step("400 days on, Blue away all the time, Red used")
 def _():
-    shot("start"); dd(); cur().menu("File->Recover the database from a backup drive..."); time.sleep(2); dd(); press("Recover it"); time.sleep(1); dd(); pick(nd/"family.brodalf"); time.sleep(2); idle(); shot("opened"); dd()
-@step("restore root from drives")
+    print(ps("Stop-Service w32time -ErrorAction SilentlyContinue; Set-Date (Get-Date).AddDays(400)"))
+    try:
+        setapp(App(db,5)); maxi(); idle(); time.sleep(1); shot("y1"); dd(); newlog(); closeall(); body(); head()
+        press("Check Red"); time.sleep(1); dd(); press("Check every copy"); end("y1 checked"); closeall(); 
+        wfile(D/"Folder 0"/"doc 000.txt","edited a year later"); scan("y1scan"); closeall(); popup("Back up...","y1m"); choose("Red"); end("y1b"); closeall()
+        tab(3); shot("y1 drives"); body(); head(); press("Files at risk"); shot("y1 risk"); dd(); closeall(); tab(1); lvselect(129,"Folder 0"); cur().keys("{ENTER}"); time.sleep(1); lvselect(129,"doc 006"); shot("y1 file"); body()
+        cur().menu("View->Status of every drive..."); time.sleep(1); shot("y1 status"); dd(); closeall()
+        # undo the edit, so that nothing at all waits
+        closeall(); cur().close()
+    finally: print(ps("Set-Date (Get-Date).AddDays(-400)"))
+@step("take in the parent")
 def _():
-    press("Restore it from my backup"); time.sleep(1.5); shot("rr1"); dd()
-    if picker(): 
-        n=nd/"Documents"; n.mkdir(exist_ok=True); pick(n)
-    for i in range(6):
-        time.sleep(1); idle(); shot(f"rr2{i}"); dd(); newlog()
-        d=[w for w in dlg() if w.is_enabled()]
-        if not d: break
-        if picker(): n=nd/f"P{i}"; n.mkdir(exist_ok=True); pick(n)
-        else: press("Restore") or press("OK") or press("Continue") or press("Yes") or press("Recover")
-    closeall(); head(); body(); shot("after rr")
-    print([str(p) for p in Path("C:/Users").glob("*/*/*") if "runner" not in str(p)][:40])
-@step("blue comes home")
+    B.plug(); time.sleep(2); setapp(App(db,5)); maxi(); idle(); closeall(); newlog(); big(); end("b0"); closeall()
+    make(src/"Letters",10,0); tab(1); press("Add backup root"); pick(src); time.sleep(1); press("Make them part"); time.sleep(1); idle(); shot("taken"); dd(); closeall(); body(); head(); tab(2); body()
+    popup("Back up...","mm"); choose("Every"); end("bk"); closeall(); head(); tab(1); body(); shot("taken2")
+vis(R,B,src=src)
+for d in (R,B): print(sorted(set(tree(d.root+"BRODALF").values()).__len__() for _ in [0]), sum(1 for p in Path(d.root+"BRODALF").rglob("*") if p.is_file()))
+@step("stop a root / rename file by case / long names / odd names")
 def _():
-    B.plug(); time.sleep(5); shot("bl"); dd(); press("Recover from this drive"); 
-    for i in range(6):
-        time.sleep(1.5); idle(); shot(f"bl{i}"); dd(); newlog()
-        d=[w for w in dlg() if w.is_enabled()]
-        if not d: break
-        if picker(): pick(nd/"family2.brodalf")
-        elif not (press("Recover") or press("Restore it from my backup") or press("Restore") or press("OK") or press("Yes") or press("Continue")): break
-    closeall(); head(); body(); shot("bl after")
-@step("scan and see")
+    (src/"Letters"/"Folder 0").rename(src/"Letters"/"FOLDER 0"); wfile(src/"Letters"/"Grüße ß 日本 & co.txt","x"); 
+    os.rename(D/"Folder 1"/"doc 001.txt", D/"Folder 1"/"DOC 001.TXT")
+    scan("case"); closeall(); body(); popup("Back up...","mm2"); choose("Every"); end("bk2"); closeall(); head()
+@step("two small drives that share the load")
 def _():
-    scan("sc"); closeall(); body(); head(); tab(3); body(); tab(6); body(); shot("sc6")
-    for r in ("C:/Users/anna/Files","C:/Users/bob/Documents"):
-        if os.path.exists(r): cmp(T,r)
-@step("back up all")
-def _():
-    popup("Back up...","mb"); choose("Every"); end("bk"); closeall(); body(); head()
-    print({k:len([1 for v in T.values() if v in onsum(k2)]) for k,k2 in (("red",R),("blue",B))}, len(T))
+    R.unplug(); B.unplug(); time.sleep(1); closeall(); cur().close()
+    s2=Path("C:/Users/eva/Videos"); 
+    for i in range(45): wfile(s2/f"clip {i:02d}.mp4", rnd(10<<20))
+    db2=r"C:\Users\eva\eva.brodalf"; cli("new",db2,s2,quiet=True); cli("scan",db2,quiet=True); cli("target",db2,"1")
+    setapp(App(db2,5)); maxi(); idle(); closeall()
+    A1=Drive("ONE",mb=800); setup_drive(A1,"One","one"); press("Back up now"); end("one done"); closeall(); body(); head()
+    A1.unplug(); time.sleep(2); shot("one out"); head()
+    A2=Drive("TWO",mb=800); setup_drive(A2,"Two","two"); press("Back up now"); end("two done"); closeall(); tab(3); body(); head(); shot("two main")
+    vis(A1 if False else A2,src=s2)
+    tab(6); press("Restore everything"); time.sleep(1); o=Path("C:/evaback"); o.mkdir(); pick(o); dd(); press("Restore"); end("eva r1"); closeall(); body()
+    A2.unplug(); A1.plug(); time.sleep(4); shot("one in"); dd(); press("Restore..."); time.sleep(1); shot("rbtn"); dd(); press("Continue the restore"); end("eva r2"); closeall(); body(); cmp(tree(s2),o)
+    # now the bigger drive
+    A3=Drive("THREE",mb=2500); setup_drive(A3,"Three big","three"); press("Back up now"); end("three done"); closeall(); tab(3); body(); head(); shot("three")
+    lvselect(None,"One"); popup("More","mo"); choose("Mark lost"); time.sleep(1); shot("lost one"); dd(); press("Cancel")

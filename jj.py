@@ -126,7 +126,7 @@ def pick(path):
         bt=[c for c in w.descendants(class_name="Button") if c.is_visible() and c.window_text().replace("&","") and c.control_id()==1]
         if ed and bt:
             e=[c for c in ed if c.control_id() in (1152,1148,1001)] or ed
-            e[-1].set_edit_text(str(path)); time.sleep(.5); bt[0].click(); time.sleep(1.5)
+            e[-1].set_edit_text(str(path).replace("/","\\")); time.sleep(.5); bt[0].click(); time.sleep(1.5)
             print("  picked",path); return True
     print("  !! no file dialog"); return False
 BORING={"&Scan now","&Check drive...","&Restore...","&Drives...","Settin&gs...","&Refresh"}

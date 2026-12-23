@@ -357,16 +357,13 @@ endif()
 run(0 "read only: status" status "${wdb}")
 expect_text("read only: status" "Wide")
 file(COPY "${wdrive}/" DESTINATION "${WORK}/wide/clone")
-# What changes whether its copies count is kept by a command that changes the
-# database, and each that reads finds it for itself.
+# (What a check makes of it: the clone block of tests/r1_e2_drives.py.)
 run(0 "read only: a clone plugged in too" tree "${wdb}" --drive "${wdrive}" --drive "${WORK}/wide/clone")
+expect_text("read only: a clone plugged in too" "most likely a copy")
 file(SHA256 "${wdb}" after)
 if(NOT after STREQUAL saved)
     fail_check("a command that only reads saved a drive plugged in twice")
 endif()
-run(2 "a clone plugged in too" check "${wdb}" "${WORK}/wide/clone")
-run(0 "read only: the clone is remembered" tree "${wdb}" --drive "${wdrive}")
-expect_text("read only: the clone is remembered" "most likely a copy")
 
 file(REMOVE_RECURSE "${WORK}")
 if(failures GREATER 0)

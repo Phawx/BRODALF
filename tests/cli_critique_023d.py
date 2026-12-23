@@ -149,11 +149,13 @@ if want("U37"):
     _, c37, (d37,) = new_db("u37", drives=("Owl",))
     write(os.path.join(WORK, "src-u37", "docs", "new.txt"), "new " * 500)
     before = reports()
-    o, e = expect(1, "U37: backup, the save refused", "backup", c37, "Owl", "--scan", env=failing(".brodalf-wal", skip=1),
+    # The database's disk is full from the moment the file goes to the drive.
+    full37 = {"LD_PRELOAD": FAIL, "FAIL_WRITE": ".brodalf-wal", "FAIL_WRITE_AFTER": "Owl/"}
+    o, e = expect(1, "U37: backup, the save refused", "backup", c37, "Owl", "--scan", env=full37,
                   err=["the disk is full", "back up again"], no_any="error report")
     if reports() != before:
         bad("U37: an error report was saved for a full disk")
-    o, e = expect(1, "U37: --json", "backup", c37, "Owl", "--scan", "--json", env=failing(".brodalf-wal", skip=1))
+    o, e = expect(1, "U37: --json", "backup", c37, "Owl", "--scan", "--json", env=full37)
     j = as_json("U37: --json", o)
     if j.get("error", {}).get("kind") != "refused":
         bad("U37: --json kind is not refused\n%s" % o)

@@ -23,6 +23,9 @@
  * SLOW_AT_OPEN=<path's part> sleeps SLOW_MS milliseconds (300 if not
  * given) at each opening of a path with that part, as a slow disk: so a
  * job's progress line is shown as each such file goes.
+ * FAIL_WRITE=<a name's end> fails every write (write, pwrite) to such a
+ * file with FAIL_ERRNO; with FAIL_WRITE_AFTER=<path's part>, only once a
+ * path with that part was opened for writing.
  * CLOCK_AHEAD=<seconds> moves the PC's clock that far ahead (or behind).
  * Everything else is as usual. */
 #define _GNU_SOURCE
@@ -149,6 +152,28 @@ static void maybe_gone(const char *path)
     rename(dir, to);
 }
 
+static int write_begun; /* a path with FAIL_WRITE_AFTER in it was opened for writing */
+
+static void maybe_begin(const char *path)
+{
+    const char *want = getenv("FAIL_WRITE_AFTER");
+    if (want && *want && path && strstr(path, want)) write_begun = 1;
+}
+
+static int write_refused(int fd)
+{
+    const char *want = getenv("FAIL_WRITE"), *after = getenv("FAIL_WRITE_AFTER");
+    if (!want || !*want || (after && *after && !write_begun)) return 0;
+    char link[64], at[4096];
+    snprintf(link, sizeof(link), "/proc/self/fd/%d", fd);
+    ssize_t n = readlink(link, at, sizeof(at) - 1);
+    if (n <= 0) return 0;
+    at[n] = 0;
+    if (!one_matches(at, want, strlen(want))) return 0;
+    errno = fail_errno();
+    return 1;
+}
+
 static int writes(int flags)
 {
     return (flags & O_ACCMODE) != O_RDONLY || (flags & (O_CREAT | O_TRUNC));
@@ -171,6 +196,7 @@ static int writes(int flags)
         maybe_change(path, flags);                                              \
         maybe_gone(path);                                                       \
         if (writes(flags) && refused(path)) return -1;                          \
+        if (writes(flags)) maybe_begin(path);                                   \
         return real(path, flags, mode);                                         \
     }
 OPEN_LIKE(open)
@@ -193,6 +219,7 @@ OPEN_LIKE(open64)
         maybe_change(path, flags);                                              \
         maybe_gone(path);                                                       \
         if (writes(flags) && refused(path)) return -1;                          \
+        if (writes(flags)) maybe_begin(path);                                   \
         return real(dir, path, flags, mode);                                    \
     }
 OPENAT_LIKE(openat)
@@ -208,6 +235,7 @@ OPENAT_LIKE(openat64)
         maybe_gone(path);                                                       \
         if (mode && !strchr(mode, 'w') && !strchr(mode, 'a') && !strchr(mode, '+')) maybe_change(path, O_RDONLY); \
         if (mode && (strchr(mode, 'w') || strchr(mode, 'a') || strchr(mode, '+')) && refused(path)) return NULL; \
+        if (mode && (strchr(mode, 'w') || strchr(mode, 'a') || strchr(mode, '+'))) maybe_begin(path); \
         return real(path, mode);                                                \
     }
 FOPEN_LIKE(fopen)
@@ -274,6 +302,7 @@ ssize_t write(int fd, const void *buf, size_t len)
         off_t at = fl >= 0 && (fl & O_APPEND) ? lseek(fd, 0, SEEK_END) : lseek(fd, 0, SEEK_CUR);
         if (at >= 0 && no_room(fd, (long long)at + (long long)len)) return -1;
     }
+    if (len && write_refused(fd)) return -1;
     return real(fd, buf, len);
 }
 
@@ -281,7 +310,7 @@ ssize_t pwrite(int fd, const void *buf, size_t len, off_t off)
 {
     static ssize_t (*real)(int, const void *, size_t, off_t);
     if (!real) real = (ssize_t (*)(int, const void *, size_t, off_t))dlsym(RTLD_NEXT, "pwrite");
-    if (len && no_room(fd, (long long)off + (long long)len)) return -1;
+    if (len && (write_refused(fd) || no_room(fd, (long long)off + (long long)len))) return -1;
     return real(fd, buf, len, off);
 }
 
@@ -289,7 +318,7 @@ ssize_t pwrite64(int fd, const void *buf, size_t len, off_t off)
 {
     static ssize_t (*real)(int, const void *, size_t, off_t);
     if (!real) real = (ssize_t (*)(int, const void *, size_t, off_t))dlsym(RTLD_NEXT, "pwrite64");
-    if (len && no_room(fd, (long long)off + (long long)len)) return -1;
+    if (len && (write_refused(fd) || no_room(fd, (long long)off + (long long)len))) return -1;
     return real(fd, buf, len, off);
 }
 

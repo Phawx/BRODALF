@@ -120,9 +120,10 @@ if want("U04"):
     expect(1, "U04: export to a name ending in .brodalf", "export", db, other, err="another name")
     if os.path.exists(other):
         bad("U04: export wrote other.brodalf")
-    expect(1, "U04: export over the database's .saving name", "export", db, db + ".saving")
-    if os.path.exists(db + ".saving"):
-        bad("U04: export wrote the database's .saving file")
+    for own in ("-wal", ".new", ".lock"):
+        expect(1, "U04: export over the database's %s name" % own, "export", db, db + own)
+        if own != ".lock" and os.path.exists(db + own):
+            bad("U04: export wrote the database's %s file" % own)
     if read(db, "rb") != before:
         bad("U04: the database changed")
     # A file of the user's there: left as it is without --replace.
@@ -252,17 +253,15 @@ if want("U102"):
         bad("U102: a database with a hard link was changed")
     os.remove(hard)
     expect(0, "U102: opens once the second name is gone", "status", db)
-    # A save or a recovery cut between its two names (link, then the old
-    # name removed) leaves BRODALF's own name as the second one: that name
-    # is removed as the database opens, and the database is left whole.
-    for own in (db + ".saving", db + ".recovering", db + ".recovering.brodalf-tmp"):
+    # A recovery cut between its two names (link, then the old name removed)
+    # leaves BRODALF's own name as the second one: that name is removed as
+    # the database opens for a change, and the database is left whole.
+    for own in (".new",):
+        own = db + own
         os.link(db, own)
-        before = read(db, "rb")
-        expect(0, "U102: opens with its own second name %s left by a cut" % os.path.basename(own), "status", db)
+        expect(0, "U102: opens with its own second name %s left by a cut" % os.path.basename(own), "drive-location", db, "Stick Two", "shelf 3")
         if os.path.exists(own):
             bad("U102: %s, a second name a cut left, is still there" % os.path.basename(own))
-        if read(db, "rb") != before:
-            bad("U102: opening with %s left by a cut changed the database" % os.path.basename(own))
 
 
 def files_under(top):

@@ -2134,6 +2134,24 @@ int bd_pf_key(bd_pf *pf, uint8_t key[32])
     return pf->have_key;
 }
 
+int bd_pf_ready(bd_pf *pf)
+{
+    if (pf->ro) return EROFS;
+    sqlite3_mutex_enter(pf->m);
+    errno = 0;
+    int rc = log_os_open(pf, 1), e = 0;
+    if (rc != SQLITE_OK) {
+        e = pf->os->xGetLastError ? pf->os->xGetLastError(pf->os, 0, NULL) : errno;
+#ifdef _WIN32
+        /* ERROR_HANDLE_DISK_FULL, _DISK_FULL, _ACCESS_DENIED, _WRITE_PROTECT */
+        e = e == 39 || e == 112 ? ENOSPC : e == 5 ? EACCES : e == 19 ? EROFS : EIO;
+#endif
+        if (!e) e = EIO;
+    }
+    sqlite3_mutex_leave(pf->m);
+    return e;
+}
+
 int bd_pf_there(bd_pf *pf)
 {
     uint8_t b[16];

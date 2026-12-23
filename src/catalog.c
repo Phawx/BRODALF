@@ -998,13 +998,21 @@ static char *folder_of(const char *path)
 /* What a job may add before its changes are folded into the file. */
 #define ROOM_FOR_CHANGES ((int64_t)4 << 20)
 
-bd_status bd_catalog_can_save(bd_catalog *cat)
+bd_status bd_catalog_can_write(bd_catalog *cat)
 {
     if (!cat || !cat->db || !cat->path) return BD_ERR_INVALID;
     if (cat->read_only) return bd_fail_io(cat, BD_ERR_IO, cat->read_only, "cannot save the database at %s", cat->path);
-    if (cat->reading) return BD_OK;
+    if (cat->reading || !cat->pf) return BD_OK;
     bd_stat_t st;
     if (bd_stat(cat->path, &st) != 0 && say_disk_gone(cat)) return BD_ERR_IO;
+    int e = bd_pf_ready(cat->pf);
+    return e ? bd_fail_io(cat, BD_ERR_IO, e, "cannot save the database at %s", cat->path) : BD_OK;
+}
+
+bd_status bd_catalog_can_save(bd_catalog *cat)
+{
+    bd_status s = bd_catalog_can_write(cat);
+    if (s != BD_OK || cat->reading) return s;
     char *dir = folder_of(cat->path);
     if (!dir) return bd_fail(cat, BD_ERR_NOMEM, "out of memory");
     int64_t total = 0, free_bytes = -1;
@@ -1206,7 +1214,7 @@ static bd_status open_with_secret_at(const char *path, const char *secret, int r
     }
     if (s == BD_OK) s = open_pf(cat, cat->have_key ? cat->key : NULL);
     if (s != BD_OK) return fail_open(cat, s, 1);
-    if (!cat->reading) bd_media_note_cut_copies(cat);
+    bd_media_note_cut_copies(cat);
     *out = cat;
     return BD_OK;
 }
@@ -1247,12 +1255,15 @@ static char *link_followed(const char *path)
 /* On Linux and macOS a file is given its name, never over another, by a
  * second name (link) and then the first one removed: a power cut or a
  * crash between the two leaves the database with the name it was made under
- * as its second one. That name, and only that, is removed here. */
-static void drop_own_second_name(const char *at)
+ * as its second one. That name, and only that, is removed here (a reader
+ * leaves it, and reads). 1 when the file has no other second name. */
+static int own_second_name(const char *at, int drop)
 {
     char *name = bd_sprintf("%s.new", at);
-    if (name && bd_same_file(at, name) == 1) bd_remove(name);
+    int own = name && bd_same_file(at, name) == 1;
+    if (own && drop) bd_remove(name);
     free(name);
+    return own && (drop ? bd_file_names(at) == 1 : bd_file_names(at) == 2);
 }
 
 /* A database reached by a link is opened where the link leads, so its
@@ -1266,8 +1277,8 @@ static bd_status open_with_secret(const char *path, const char *secret, int reco
     open_error_clear();
     char *real = link_followed(path);
     const char *at = real ? real : path;
-    if (!reading && bd_file_names(at) > 1) drop_own_second_name(at);
-    if (bd_file_names(at) > 1) {
+    int own = bd_file_names(at) > 1 && own_second_name(at, !reading);
+    if (!own && bd_file_names(at) > 1) {
         snprintf(g_open_error, sizeof(g_open_error),
                  "%s has a second name (a hard link): a change of its encryption would give each name a database of its own. "
                  "Copy it to a file of its own and open that one; nothing was changed",

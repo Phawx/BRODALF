@@ -181,7 +181,7 @@ if want("4"):
         # Plugged in once, it is told for good, also when unplugged again.
         plug(q1)
         unplug(q2)
-        expect(None, tag + ": need, Q1 back", "need", db)
+        expect(None, tag + ": need, Q1 back", "check", db, "Q1")
         unplug(q1)
         one = id1 == id2 and id1 and not model2
         expect(None, tag + ": told", "need", db, no_any="may be on the same disk")

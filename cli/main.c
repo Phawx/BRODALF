@@ -2992,9 +2992,15 @@ static void print_when(const char *what, int64_t ms)
 /* What the drive's newest copy of the database says next to the open
  * database: a later revision (the open one may be an older copy, for
  * example recovered from a drive that missed the last backups), or two
- * copies of it used separately. Said only; nothing changes. */
+ * copies of it used separately. Said only, and once a command for each
+ * drive; nothing changes. */
 static void note_drive_database(bd_catalog *cat, int64_t id, const char *target)
 {
+    static int64_t told[64];
+    static int n_told;
+    for (int i = 0; i < n_told; i++)
+        if (told[i] == id) return;
+    if (n_told < 64) told[n_told++] = id;
     bd_drive_catalog dc;
     if (bd_media_catalog_compare(cat, id, &dc) != BD_OK) return;
     /* That very copy: the drive's folder would open the newest one there. */
@@ -4202,9 +4208,9 @@ static int doubt_cb(void *ctx, const bd_media_info *m)
         d->maybe_same++;
         if (d->tell)
             fprintf(msg_out(), CATF("note: drive \"%s\" may be on the same disk as the drive \"%s\": neither says a serial number, and an\n"
-                                    "older BRODALF read it last. Until it is plugged in once, their copies count as two places, which\n"
-                                    "may be one too many. Plug it in, then run:  brodalf-cli drives <database>\n"),
-                    m->label, m->maybe_same_disk_as);
+                                    "older BRODALF read it last. Until it is plugged in and checked, their copies count as two places, which\n"
+                                    "may be one too many. Plug it in, then run:  brodalf-cli check <database> %s\n"),
+                    m->label, m->maybe_same_disk_as, sh_word(m->label));
     }
     return 0;
 }
@@ -5662,7 +5668,7 @@ static int print_drive(void *ctx, const bd_media_info *m)
         printf("  [wiped: its disk is the drive \"%s\" now; its copies do not count: drive-lost marks it lost]", m->wiped_place_of);
     else if (m->uncounted == 5 && !m->lost_ms) printf("  [looks wiped: its BRODALF folder is gone; its copies do not count]");
     if (m->maybe_same_disk_as && m->maybe_same_disk_as[0])
-        printf("  [may be on the same disk as the drive \"%s\": plug it in once to tell]", m->maybe_same_disk_as);
+        printf("  [may be on the same disk as the drive \"%s\": plug it in and check it to tell]", m->maybe_same_disk_as);
     if (m->ram_disk) printf("  [on a RAM disk: nothing on it outlasts a restart, so it is never suggested]");
     /* Why it does not count when it shares a disk with another drive, as
      * need's pointer to drives promises (full pass 0.23.0, U18). */
@@ -6748,7 +6754,7 @@ static int print_status(void *ctx, const bd_media_info *m)
                     "                 (brodalf-cli drive <database> %s --wiped %s sets it up again)\n"),
                sh_word(m->last_root && m->last_root[0] ? m->last_root : "?"), sh_word(m->label));
     if (m->maybe_same_disk_as && m->maybe_same_disk_as[0])
-        printf("  problems:      it may be on the same disk as the drive \"%s\": plug it in once to tell. Until then their\n"
+        printf("  problems:      it may be on the same disk as the drive \"%s\": plug it in and check it to tell. Until then their\n"
                "                 copies count as two places\n", m->maybe_same_disk_as);
     if (m->uncounted == 3 && !m->lost_ms)
         printf(m->suspect == 3 ? "  problems:      it is an older copy of the drive (cloned, or put back from an image), or it lost what was\n"
@@ -11490,15 +11496,17 @@ static int run(int argc, char **argv)
                 why ? why : "the database cannot be written");
         free(why);
     }
+    /* A change that cannot be kept is not begun (critique 0.23.0, U38). */
+    int restores = strcmp(cmd, "restore") == 0 || strcmp(cmd, "restore-version") == 0;
+    if (!reading && !restores) {
+        int job = strcmp(cmd, "scan") == 0 || strcmp(cmd, "backup") == 0 || strcmp(cmd, "check") == 0 || strcmp(cmd, "verify") == 0;
+        if ((job ? bd_catalog_can_save(cat) : bd_catalog_can_write(cat)) != BD_OK)
+            return die(cat, job ? "nothing was started" : "nothing was changed");
+    }
     /* What a drive plugged in tells of itself (it was wiped, it is a copy of
      * another disk) changes what counts, and a command that only looks keeps
      * nothing of it for the next: each looks itself. What there is to say of
      * the drives, status and drives say. */
-    /* A change that cannot be kept is not begun (critique 0.23.0, U38). */
-    if (!reading && bd_catalog_read_only(cat) && strcmp(cmd, "restore") != 0 && strcmp(cmd, "restore-version") != 0 &&
-        bd_catalog_can_save(cat) != BD_OK)
-        return die(cat, strcmp(cmd, "scan") == 0 || strcmp(cmd, "backup") == 0 || strcmp(cmd, "check") == 0 || strcmp(cmd, "verify") == 0
-                            ? "nothing was started" : "nothing was changed");
     if (reading && looks_at_copies(cmd)) {
         plug_roots r;
         memset(&r, 0, sizeof(r));
@@ -11509,11 +11517,6 @@ static int run(int argc, char **argv)
             free(r.roots[i]);
         }
         bd_media_note_wiped(cat);
-    }
-    if (strcmp(cmd, "scan") == 0 || strcmp(cmd, "backup") == 0 || strcmp(cmd, "check") == 0 ||
-        strcmp(cmd, "verify") == 0) {
-        if (bd_catalog_can_save(cat) != BD_OK)
-            return die(cat, "nothing was started");
     }
     if (strcmp(cmd, "deleted-ack") == 0 || strcmp(cmd, "deleted-forget") == 0 || strcmp(cmd, "versions") == 0 ||
         strcmp(cmd, "restore-version") == 0 || strcmp(cmd, "star") == 0 || strcmp(cmd, "unstar") == 0 ||
@@ -12820,7 +12823,7 @@ static int run(int argc, char **argv)
         const char *sheet = make ? opt(argc, argv, "--sheet") : (npos ? pos[0] : NULL);
         if (!make && !sheet) { usage(); close_cat(cat); return 1; }
         char key[BD_RECOVERY_KEY_SIZE] = "";
-        int copied = 0, failed = 0, kept = 0, first_key = 0, unshown = 0, unplaced = 0;
+        int copied = 0, failed = 0, kept = 0, first_key = 0, unshown = 0, unplaced = 0, never_shown = 0;
         if (make) {
             if (!bd_catalog_has_passphrase(cat)) return refuse(cat, "set a passphrase first: a recovery key is a second way to unlock it");
             /* A file there may be the sheet of the key that works now (one
@@ -12935,6 +12938,7 @@ static int run(int argc, char **argv)
             /* A key never shown is on a sheet now (U152). */
             if (kept && bd_catalog_recovery_key_unshown(cat)) {
                 bd_catalog_set_recovery_key_shown(cat);
+                never_shown = 1;
                 save = 1;
             }
         }
@@ -12967,9 +12971,10 @@ static int run(int argc, char **argv)
                 printf("wrote the recovery sheet to %s; print it and keep it somewhere safe, away from the drives and the PC, "
                        "then delete the file\n", sheet);
             else if (sheet && kept)
-                printf("wrote the recovery sheet to %s, with the recovery key the encrypted database keeps (the same key as "
-                       "before); print it and keep it somewhere safe, away from the drives and the PC, then delete the file\n",
-                       sheet);
+                printf("wrote the recovery sheet to %s, with the recovery key the encrypted database keeps (%s); print it and "
+                       "keep it somewhere safe, away from the drives and the PC, then delete the file\n",
+                       sheet, never_shown ? "made by a run that was cut short, and never shown before: an earlier key no longer works"
+                                          : "the same key as before");
             else if (sheet) {
                 /* A sheet with no key must never pass for one that has it
                  * (UX review 0.19.0, 6): a key is put on a sheet only when
@@ -13495,6 +13500,9 @@ static int run(int argc, char **argv)
             if (cs != BD_OK) return drive_refused(cat, cs);
         }
         if (strcmp(cmd, "check") == 0 || strcmp(cmd, "verify") == 0) {
+            /* A copy of this disk plugged in elsewhere: neither counts yet. */
+            int64_t plugged_now[64];
+            connect_plugged_as(cat, plugged_now, 64, 1);
             int verify = strcmp(cmd, "verify") == 0;
             int unread = verify && has_flag(argc, argv, "--unread");
             const char *d = opt(argc, argv, "--days");

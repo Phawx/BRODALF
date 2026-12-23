@@ -10,18 +10,6 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-# Spanish translation of the BRODALF window app, for 0.20.0.
-# Machine-translated by Claude (Anthropic), not reviewed by a native speaker.
-# Corrections are welcome.
-msgid ""
-msgstr ""
-"Project-Id-Version: BRODALF 0.20.0\n"
-"Language: es\n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
-"Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=2; plural=(n != 1);\n"
-
 msgid "never"
 msgstr "nunca"
 
@@ -443,22 +431,149 @@ msgstr ""
 "La base de datos %ls está en %ls, que ahora no está disponible. Conecta el disco (o el recurso compartido) en el que está y vuelve a intentarlo."
 
 #, c-format
-msgid "%ls was made by a newer BRODALF, or is not a BRODALF database."
+msgid ""
+"Could not save the database at %ls: it needs about %ls free there, and only %ls is."
 msgstr ""
-"%ls lo creó un BRODALF más reciente, o no es una base de datos de BRODALF."
+"No se pudo guardar la base de datos en %ls: necesita allí unos %ls libres y solo hay %ls."
+
+#, c-format
+msgid ""
+"The database at %ls cannot be opened: another program has the file open. Close that program, or wait until it is done, then try again."
+msgstr ""
+"No se puede abrir la base de datos en %ls: otro programa tiene abierto el archivo. Cierra ese programa, o espera a que termine, y vuelve a intentarlo."
+
+#, c-format
+msgid "%ls is damaged: its beginning does not fit its passphrase."
+msgstr ""
+"%ls está dañado: el principio del archivo no corresponde a su frase de contraseña."
+
+#, c-format
+msgid ""
+"%ls lacks its newest changes. BRODALF was cut short while it was open, and they are in %ls-wal, which is not beside it. If you have that file, put it back beside it, then open the database again."
+msgstr ""
+"A %ls le faltan los últimos cambios. BRODALF se interrumpió mientras estaba abierta, y los cambios están en %ls-wal, que no está junto a ella. Si tienes ese archivo, vuelve a ponerlo a su lado y abre la base de datos otra vez."
+
+#, c-format
+msgid ""
+"%ls and %ls-wal beside it do not belong together: one of the two was put there from somewhere else. Put the two back as they were, then open the database again."
+msgstr ""
+"%ls y %ls-wal, que está a su lado, no van juntos: uno de los dos se puso ahí desde otro sitio. Deja los dos como estaban y abre la base de datos otra vez."
+
+#, c-format
+msgid ""
+"BRODALF cannot go on: the database %ls is damaged (%ls). Close it and recover it from the newest copy on a backup drive. The files on the drives are not touched by this."
+msgstr ""
+"BRODALF no puede continuar: la base de datos %ls está dañada (%ls). Ciérrala y recupérala de la copia más reciente en una unidad de copia de seguridad. Esto no afecta a los archivos de las unidades."
+
+#, c-format
+msgid ""
+"%ls is damaged: its beginning belongs to another database than the rest of it."
+msgstr ""
+"%ls está dañado: el principio del archivo es de otra base de datos que el resto."
 
 #, c-format
 msgid "%ls is not a BRODALF database."
 msgstr "%ls no es una base de datos de BRODALF."
 
 #, c-format
-msgid "%ls is damaged: it has no database ID."
-msgstr "%ls está dañado: no tiene identificador de base de datos."
-
-#, c-format
 msgid "%ls is damaged: it does not start as a BRODALF database does."
 msgstr ""
 "%ls está dañado: no empieza como empieza una base de datos de BRODALF."
+
+#, c-format
+msgid "%ls is damaged: its beginning is not what BRODALF wrote."
+msgstr "%ls está dañado: su principio no es lo que escribió BRODALF."
+
+#, c-format
+msgid ""
+"%ls is a copy of a database, as BRODALF puts one on each drive. Recover it to a new database."
+msgstr ""
+"%ls es una copia de una base de datos, como la que BRODALF pone en cada unidad. Recupérala en una base de datos nueva."
+
+#, c-format
+msgid ""
+"%ls has a second name (a hard link), and a change of its encryption would give each name a database of its own. Copy it to a file of its own and open that one. Nothing was changed."
+msgstr ""
+"%ls tiene un segundo nombre (un vínculo físico), y al cambiar su cifrado cada nombre quedaría con una base de datos propia. Cópiala a un archivo aparte y abre ese. No se cambió nada."
+
+#, c-format
+msgid "%ls is another database now than the one that was open."
+msgstr "%ls es ahora otra base de datos, no la que estaba abierta."
+
+#, c-format
+msgid "Could not change the passphrase of %ls: %ls"
+msgstr "No se pudo cambiar la frase de contraseña de %ls: %ls"
+
+#, c-format
+msgid "Nothing was changed, as the database could not be written: %ls"
+msgstr "No se cambió nada, porque no se pudo escribir la base de datos: %ls"
+
+#, c-format
+msgid "Could not change the encryption of %ls: %ls"
+msgstr "No se pudo cambiar el cifrado de %ls: %ls"
+
+#, c-format
+msgid "Could not write the database anew beside %ls: %ls"
+msgstr "No se pudo escribir de nuevo la base de datos junto a %ls: %ls"
+
+#, c-format
+msgid "The database's encryption was changed, but not all went well: %ls"
+msgstr ""
+"Se cambió el cifrado de la base de datos, pero no todo salió bien: %ls"
+
+#, c-format
+msgid "The database's encryption was not changed: %ls"
+msgstr "No se cambió el cifrado de la base de datos: %ls"
+
+#, c-format
+msgid ""
+"The copy of the database on the drive did not read back right (number %ls)."
+msgstr ""
+"La copia de la base de datos en la unidad no se leyó bien al comprobarla (número %ls)."
+
+#, c-format
+msgid "The copy of the database on the drive did not read back right (%ls)."
+msgstr ""
+"La copia de la base de datos en la unidad no se leyó bien al comprobarla (%ls)."
+
+#, c-format
+msgid "The database could not be copied: %ls"
+msgstr "No se ha podido copiar la base de datos: %ls"
+
+#, c-format
+msgid "The database cannot be written: %ls"
+msgstr "No se puede escribir la base de datos: %ls"
+
+msgid ""
+"Enter the passphrase to put a copy of the database on an encrypted drive."
+msgstr ""
+"Escribe la frase de contraseña para poner una copia de la base de datos en una unidad cifrada."
+
+#, c-format
+msgid "%ls was made by another version of BRODALF."
+msgstr "%ls es de otra versión de BRODALF."
+
+#, c-format
+msgid "%ls is not a copy of a BRODALF database."
+msgstr "%ls no es una copia de una base de datos de BRODALF."
+
+#, c-format
+msgid "%ls: the database %ls cannot be written: %ls"
+msgstr "%ls: no se puede escribir la base de datos %ls: %ls"
+
+#, c-format
+msgid "%ls: the disk the database %ls is on is full. Free up room on it."
+msgstr ""
+"%ls: el disco donde está la base de datos %ls está lleno. Libera espacio en él."
+
+#, c-format
+msgid "%ls was made by a newer BRODALF, or is not a BRODALF database."
+msgstr ""
+"%ls lo creó un BRODALF más reciente, o no es una base de datos de BRODALF."
+
+#, c-format
+msgid "%ls is damaged: it has no database ID."
+msgstr "%ls está dañado: no tiene identificador de base de datos."
 
 #, c-format
 msgid "The drive ID on %ls belongs to another database."
@@ -512,10 +627,6 @@ msgstr ""
 msgid "The database could not be updated for this version of BRODALF."
 msgstr ""
 "No se ha podido actualizar la base de datos para esta versión de BRODALF."
-
-#, c-format
-msgid "The database could not be copied: %ls"
-msgstr "No se ha podido copiar la base de datos: %ls"
 
 #, c-format
 msgid "Scanning %ls"
@@ -1118,12 +1229,6 @@ msgstr "No se han podido registrar las copias: %ls"
 #, c-format
 msgid "Could not make the empty folder %ls on the drive."
 msgstr "No se ha podido crear la carpeta vacía %ls en la unidad."
-
-#, c-format
-msgid ""
-"The database could not be saved during the backup (it is saved at the end): %ls"
-msgstr ""
-"No se ha podido guardar la base de datos durante la copia de seguridad (se guarda al final): %ls"
 
 #, c-format
 msgid ""
@@ -1867,12 +1972,6 @@ msgstr ""
 
 #, c-format
 msgid ""
-"The disk did not confirm the database's save during the backup (it is saved at the end): %ls"
-msgstr ""
-"El disco no confirmó el guardado de la base de datos durante la copia de seguridad (se guarda al final): %ls"
-
-#, c-format
-msgid ""
 "The list of where each file's newest copy is could not be written to %ls, so the list there misses this backup: %ls"
 msgstr ""
 "La lista de dónde está la copia más reciente de cada archivo no se pudo escribir en %ls, así que a la lista de allí le falta esta copia de seguridad: %ls"
@@ -2163,22 +2262,6 @@ msgstr ""
 "La base de datos está ocupada. Vuelve a intentarlo cuando termine el trabajo en curso."
 
 #, c-format
-msgid ""
-"%ls holds this save, but the disk did not confirm that it lasts: a power cut soon could undo it."
-msgstr ""
-"%ls contiene este guardado, pero el disco no confirmó que sea duradero: un corte de luz pronto podría deshacerlo."
-
-#, c-format
-msgid "%ls and its save are both gone."
-msgstr "%ls y su guardado han desaparecido los dos."
-
-#, c-format
-msgid ""
-"This save is in %ls, because %ls could not take its place. Opening %ls finishes it."
-msgstr ""
-"Este guardado está en %ls, porque %ls no pudo ocupar su lugar. Abrir %ls lo termina."
-
-#, c-format
 msgid "Could not tell whether %ls holds this save: the disk did not answer."
 msgstr ""
 "No se pudo saber si %ls contiene este guardado: el disco no respondió."
@@ -2214,12 +2297,6 @@ msgstr ""
 #, c-format
 msgid "%ls already exists."
 msgstr "%ls ya existe."
-
-#, c-format
-msgid ""
-"A save of a database at %ls was cut short and left %ls.saving. Open %ls to finish it, or move that file away to make a new database there."
-msgstr ""
-"Un guardado de una base de datos en %ls se interrumpió y dejó %ls.saving. Abre %ls para terminarlo, o quita ese archivo de allí para crear una base de datos nueva."
 
 #, c-format
 msgid "%ls is damaged: it is empty."
@@ -2303,12 +2380,6 @@ msgid ""
 msgstr ""
 "Un guardado de una base de datos en %ls se interrumpió y dejó %ls.saving. Abre %ls, lo que termina ese guardado, o recupera la base de datos en otro archivo."
 
-#, c-format
-msgid ""
-"%ls holds the recovered database, but the disk did not confirm that it lasts: a power cut soon could undo it."
-msgstr ""
-"%ls contiene la base de datos recuperada, pero el disco no confirmó que sea duradera: un corte de luz pronto podría deshacerlo."
-
 msgid "That drive is not plugged in."
 msgstr "Esa unidad no está conectada."
 
@@ -2331,12 +2402,6 @@ msgid ""
 "Nothing was uncompressed: the drive was not closed properly (a power cut, or it was pulled out while in use), and Windows has not checked it since. Check it in File Explorer (right-click the drive, Properties, Tools, Check); until then BRODALF removes nothing on it."
 msgstr ""
 "No se descomprimió nada: la unidad no se cerró correctamente (un corte de luz, o se desconectó mientras estaba en uso), y Windows no la ha comprobado desde entonces. Compruébala en el Explorador de archivos (clic derecho en la unidad, Propiedades, Herramientas, Comprobar); hasta entonces BRODALF no elimina nada en ella."
-
-#, c-format
-msgid ""
-"The disk did not confirm the database's save, so nothing on the drive was changed: %ls"
-msgstr ""
-"El disco no confirmó el guardado de la base de datos, así que no se cambió nada en la unidad: %ls"
 
 #, c-format
 msgid ""
@@ -2445,21 +2510,9 @@ msgstr ""
 
 #, c-format
 msgid ""
-"The disk did not confirm the database's save, so the test data of the earlier test stays on the drive and no new test started: %ls"
-msgstr ""
-"El disco no confirmó el guardado de la base de datos, así que los datos de prueba de la prueba anterior se quedan en la unidad y no empezó ninguna prueba nueva: %ls"
-
-#, c-format
-msgid ""
 "The database could not be saved, so the test data of the earlier test stays on the drive and no new test started: %ls"
 msgstr ""
 "No se pudo guardar la base de datos, así que los datos de prueba de la prueba anterior se quedan en la unidad y no empezó ninguna prueba nueva: %ls"
-
-#, c-format
-msgid ""
-"The disk did not confirm the database's save, so the drive test did not start: %ls"
-msgstr ""
-"El disco no confirmó el guardado de la base de datos, así que la prueba de la unidad no empezó: %ls"
 
 #, c-format
 msgid "The database could not be saved, so the drive test did not start: %ls"
@@ -2468,21 +2521,9 @@ msgstr ""
 
 #, c-format
 msgid ""
-"The disk did not confirm the database's save, so the test data stays on the drive: %ls"
-msgstr ""
-"El disco no confirmó el guardado de la base de datos, así que los datos de prueba se quedan en la unidad: %ls"
-
-#, c-format
-msgid ""
 "The database could not be saved, so the test data stays on the drive: %ls"
 msgstr ""
 "No se pudo guardar la base de datos, así que los datos de prueba se quedan en la unidad: %ls"
-
-#, c-format
-msgid ""
-"The disk did not confirm the database's save, so no test data was removed: %ls"
-msgstr ""
-"El disco no confirmó el guardado de la base de datos, así que no se quitó ningún dato de prueba: %ls"
 
 #, c-format
 msgid "The database could not be saved, so no test data was removed: %ls"
@@ -2491,19 +2532,9 @@ msgstr ""
 
 #, c-format
 msgid ""
-"The disk did not confirm the database's save, so the test files left stay on the drive: %ls"
-msgstr ""
-"El disco no confirmó el guardado de la base de datos, así que los archivos de prueba que quedan se quedan en la unidad: %ls"
-
-#, c-format
-msgid ""
 "The database could not be saved, so the test files left stay on the drive: %ls"
 msgstr ""
 "No se pudo guardar la base de datos, así que los archivos de prueba que quedan se quedan en la unidad: %ls"
-
-#, c-format
-msgid "The disk did not confirm the database's save: %ls"
-msgstr "El disco no confirmó el guardado de la base de datos: %ls"
 
 #, c-format
 msgid "The database could not be saved: %ls"
@@ -2741,12 +2772,6 @@ msgid ""
 "The disk at %ls is locked by BitLocker. Unlock it in File Explorer, then try again."
 msgstr ""
 "El disco en %ls está bloqueado por BitLocker. Desbloquéalo en el Explorador de archivos y vuelve a intentarlo."
-
-#, c-format
-msgid ""
-"The disk did not confirm the database's save, so the drive ID file was not written back on %ls: %ls"
-msgstr ""
-"El disco no confirmó el guardado de la base de datos, así que el archivo de identificador de unidad no se volvió a escribir en %ls: %ls"
 
 #, c-format
 msgid ""
@@ -3019,6 +3044,10 @@ msgstr "El disco no confirmó que %ls se escribiera."
 
 msgid "Stopped. What was done until then is kept."
 msgstr "Detenido. Se conserva lo que se había hecho hasta entonces."
+
+#, c-format
+msgid "Could not open %ls: %ls"
+msgstr "No se pudo abrir %ls: %ls"
 
 #, c-format
 msgid "Could not open %ls."
@@ -4628,15 +4657,9 @@ msgstr "Restaurando en %ls"
 
 #, c-format
 msgid ""
-"The disk did not confirm the database's save before the restore, so a power cut during it could leave nothing to continue from: %ls"
+"The database could not be written before the restore, so a power cut during it would leave nothing to continue from: %ls"
 msgstr ""
-"El disco no ha confirmado el guardado de la base de datos antes de la restauración, así que un corte de luz durante ella podría no dejar nada desde lo que continuar: %ls"
-
-#, c-format
-msgid ""
-"The database could not be saved before the restore, so a power cut during it would leave nothing to continue from: %ls"
-msgstr ""
-"No se ha podido guardar la base de datos antes de la restauración, así que un corte de luz durante ella no dejaría nada desde lo que continuar: %ls"
+"No se pudo escribir la base de datos antes de la restauración, así que un corte de luz durante ella no dejaría nada desde donde continuar: %ls"
 
 msgid "unknown error"
 msgstr "error desconocido"
@@ -4876,16 +4899,8 @@ msgid "Failed: %ls"
 msgstr "Ha fallado: %ls"
 
 #, c-format
-msgid ""
-"Your changes are in the database file, but the disk did not confirm that they last (%ls)."
-msgstr ""
-"Tus cambios están en el archivo de base de datos, pero el disco no ha confirmado que se conserven (%ls)."
-
-#, c-format
-msgid ""
-"Your changes are not saved yet: the database could not be saved (%ls)."
-msgstr ""
-"Tus cambios aún no están guardados: no se ha podido guardar la base de datos (%ls)."
+msgid "The database could not be written (%ls)."
+msgstr "No se pudo escribir la base de datos (%ls)."
 
 msgid "Updating the figures for your drives and files..."
 msgstr "Actualizando las cifras de tus unidades y archivos..."
@@ -5051,50 +5066,18 @@ msgid ""
 msgstr ""
 "Introduce la frase de contraseña cuando BRODALF la pida. También puedes usar la clave de recuperación de tu hoja de recuperación."
 
-msgid "The disk did not confirm the save."
-msgstr "El disco no ha confirmado el guardado."
-
-msgid ""
-"What was done is in the database file, but a power cut soon could still lose it. BRODALF tries again with your next change, and when it closes."
-msgstr ""
-"Lo hecho está en el archivo de base de datos, pero si pronto hubiera un corte de luz, aún podría perderse. BRODALF lo vuelve a intentar con tu próximo cambio, y al cerrarse."
-
 msgid "Show the app log"
 msgstr "Mostrar el registro de la aplicación"
 
 msgid ""
-"The database file holds what was done, but the disk did not confirm that it lasts, so a power cut soon after it closes could still lose it. Your files and the copies already on your drives are not touched: a scan and a backup catch up."
+"If it closes now, the last of what was done may not be in the database file. Your files and the copies already on your drives are not touched: a scan and a backup catch up."
 msgstr ""
-"El archivo de base de datos tiene lo hecho, pero el disco no ha confirmado que se conserve, así que con un corte de luz poco después de cerrarse aún podría perderse. Tus archivos y las copias que ya están en tus unidades no se tocan: un análisis y una copia de seguridad lo ponen al día."
+"Si se cierra ahora, puede que lo último que se hizo no esté en el archivo de la base de datos. Tus archivos y las copias que ya están en tus unidades no se ven afectados: un análisis y una copia de seguridad lo ponen al día."
 
 msgid ""
-"What was just done is in the database file, but the disk did not confirm that it lasts, so a power cut soon could still lose it. BRODALF tries again with your next change, and when it closes."
+"The last of what was done may not be in the database file. What was done before it is."
 msgstr ""
-"Lo que se acaba de hacer está en el archivo de base de datos, pero el disco no ha confirmado que se conserve, así que si pronto hubiera un corte de luz, aún podría perderse. BRODALF lo vuelve a intentar con tu próximo cambio, y al cerrarse."
-
-msgid ""
-"If it closes now, the database file stays as it was last saved, and what was done since then is not in it. Your files and the copies already on your drives are not touched: a scan and a backup catch up."
-msgstr ""
-"Si se cierra ahora, el archivo de base de datos se queda como se guardó por última vez, y lo hecho desde entonces no está en él. Tus archivos y las copias que ya están en tus unidades no se tocan: un análisis y una copia de seguridad lo ponen al día."
-
-msgid ""
-"What was just done shows in this window, but it is not in the database file yet, so a power cut now would lose it. BRODALF tries again with your next change, and when it closes."
-msgstr ""
-"Lo que se acaba de hacer se ve en esta ventana, pero aún no está en el archivo de base de datos, así que con un corte de luz ahora se perdería. BRODALF lo vuelve a intentar con tu próximo cambio, y al cerrarse."
-
-msgid ""
-"Try again\n"
-"Saving again tries to make it last."
-msgstr ""
-"Reintentar\n"
-"Guardar de nuevo intenta que se conserve."
-
-msgid ""
-"Enter the passphrase\n"
-"Then BRODALF saves the database."
-msgstr ""
-"Introducir la frase de contraseña\n"
-"Después BRODALF guarda la base de datos."
+"Puede que lo último que se hizo no esté en el archivo de la base de datos. Todo lo anterior sí está."
 
 msgid ""
 "Try again\n"
@@ -5106,82 +5089,26 @@ msgstr ""
 msgid "Close BRODALF anyway"
 msgstr "Cerrar BRODALF de todos modos"
 
-msgid "Close BRODALF without saving"
-msgstr "Cerrar BRODALF sin guardar"
-
 msgid "Close the database anyway"
 msgstr "Cerrar la base de datos de todos modos"
-
-msgid "Close the database without saving"
-msgstr "Cerrar la base de datos sin guardar"
 
 msgid "Not now"
 msgstr "Ahora no"
 
-msgid "The disk did not confirm the save"
-msgstr "El disco no ha confirmado el guardado"
+msgid "The database could not be written"
+msgstr "No se pudo escribir la base de datos"
 
-msgid "The database could not be saved"
-msgstr "No se ha podido guardar la base de datos"
+msgid "The disk with the database is back, and BRODALF goes on with it."
+msgstr "El disco con la base de datos ha vuelto y BRODALF sigue con ella."
 
 msgid "Saved"
 msgstr "Guardado"
 
-msgid ""
-"The database file is encrypted. Enter the passphrase to save what was done."
-msgstr ""
-"El archivo de base de datos está cifrado. Introduce la frase de contraseña para guardar lo que se ha hecho."
+msgid "The database could not be written."
+msgstr "No se pudo escribir la base de datos."
 
-#, c-format
-msgid "In the database file, but the disk did not confirm that it lasts: %ls"
-msgstr ""
-"En el archivo de base de datos, pero el disco no ha confirmado que se conserve: %ls"
-
-#, c-format
-msgid "Not saved yet (the database could not be saved): %ls"
-msgstr "Aún no guardado (no se ha podido guardar la base de datos): %ls"
-
-msgid ""
-"Nothing about the passphrase or the recovery key was changed: BRODALF saves the database before it changes either, so that the change is sure to be saved."
-msgstr ""
-"No se ha cambiado nada de la frase de contraseña ni de la clave de recuperación: BRODALF guarda la base de datos antes de cambiar cualquiera de las dos, para que el cambio quede guardado con seguridad."
-
-msgid ""
-"Nothing about the passphrase or the recovery key was changed: the disk did not confirm the database's save first."
-msgstr ""
-"No se ha cambiado nada de la frase de contraseña ni de la clave de recuperación: el disco no ha confirmado antes el guardado de la base de datos."
-
-msgid ""
-"Nothing about the passphrase or the recovery key was changed: the database could not be saved first."
-msgstr ""
-"No se ha cambiado nada de la frase de contraseña ni de la clave de recuperación: no se ha podido guardar antes la base de datos."
-
-#, c-format
-msgid "The change could not be taken back either (%ls): %ls"
-msgstr "Tampoco se ha podido deshacer el cambio (%ls): %ls"
-
-msgid "The database is saved."
-msgstr "La base de datos está guardada."
-
-msgid ""
-"The passphrase you set is in the database file, but the disk did not confirm that it lasts, so a power cut could still lose it, and with it every copy encrypted with it. So the backup does not start until the disk confirms a save."
-msgstr ""
-"La frase de contraseña que has establecido está en el archivo de base de datos, pero el disco no ha confirmado que se conserve, así que con un corte de luz aún podría perderse, y con ella cada copia cifrada con ella. Por eso la copia de seguridad no empieza hasta que el disco confirme un guardado."
-
-msgid ""
-"The passphrase you set is not in the database file yet, so a power cut would lose it, and with it every copy encrypted with it. So the backup does not start until the database is saved."
-msgstr ""
-"La frase de contraseña que has establecido aún no está en el archivo de base de datos, así que con un corte de luz se perdería, y con ella cada copia cifrada con ella. Por eso la copia de seguridad no empieza hasta que se guarde la base de datos."
-
-msgid ""
-"The backup did not start: the disk did not confirm that the passphrase you set lasts."
-msgstr ""
-"La copia de seguridad no ha empezado: el disco no ha confirmado que la frase de contraseña que has establecido se conserve."
-
-msgid ""
-"The backup did not start: the passphrase you set is not saved yet, because the database could not be saved."
-msgstr ""
-"La copia de seguridad no ha empezado: la frase de contraseña que has establecido aún no está guardada, porque no se ha podido guardar la base de datos."
+msgid "The database is written."
+msgstr "La base de datos está escrita."
 
 #, c-format
 msgid ""
@@ -8180,61 +8107,11 @@ msgstr "Frase de contraseña cambiada."
 msgid "Passphrase set."
 msgstr "Frase de contraseña establecida."
 
-msgid ""
-"If it cannot be saved, nothing is changed: the passphrase the database had still opens it."
-msgstr ""
-"Si no se puede guardar, no cambia nada: la frase de contraseña que tenía la base de datos sigue abriéndola."
-
-msgid ""
-"If it cannot be saved, nothing is changed: the database stays without a passphrase."
-msgstr ""
-"Si no se puede guardar, no cambia nada: la base de datos sigue sin frase de contraseña."
-
-msgid ""
-"The new passphrase is set in BRODALF, but it is not in the database file yet: the file still opens with the old passphrase, and a power cut now would leave it that way. BRODALF tries again with your next change and when it closes. Keep the new passphrase written down: once the file is saved, it is the one that opens it."
-msgstr ""
-"La nueva frase de contraseña está establecida en BRODALF, pero aún no está en el archivo de base de datos: el archivo sigue abriéndose con la frase de contraseña anterior, y un corte de luz ahora lo dejaría así. BRODALF lo vuelve a intentar con tu próximo cambio y al cerrarse. Guarda anotada la nueva frase de contraseña: en cuanto se guarde el archivo, será la que lo abra."
-
-msgid ""
-"The passphrase is set in BRODALF, but it is not in the database file yet, so a power cut now would lose it. Until it is saved, no backup starts, so nothing is encrypted with a key that could be lost. BRODALF tries again with your next change, before a backup, and when it closes."
-msgstr ""
-"La frase de contraseña está establecida en BRODALF, pero aún no está en el archivo de base de datos, así que con un corte de luz ahora se perdería. Hasta que se guarde, no empieza ninguna copia de seguridad, para que nada se cifre con una clave que podría perderse. BRODALF lo vuelve a intentar con tu próximo cambio, antes de una copia de seguridad y al cerrarse."
-
-msgid ""
-"The new passphrase is in the database file, which now opens with it, but the disk did not confirm that it lasts: a power cut soon could bring back the file with the old passphrase. Keep both passphrases written down until it is saved. BRODALF tries again with your next change and when it closes."
-msgstr ""
-"La nueva frase de contraseña está en el archivo de base de datos, que ahora se abre con ella, pero el disco no ha confirmado que se conserve: un corte de luz pronto podría devolver el archivo con la frase antigua. Guarda anotadas las dos frases hasta que se guarde. BRODALF lo vuelve a intentar con tu próximo cambio y al cerrarse."
-
-msgid ""
-"The passphrase is in the database file, but the disk did not confirm that it lasts: a power cut soon could bring back the file without it. Until it is saved, no backup starts, so nothing is encrypted with a key that could be lost. BRODALF tries again with your next change, before a backup, and when it closes."
-msgstr ""
-"La frase de contraseña está en el archivo de base de datos, pero el disco no ha confirmado que se conserve: un corte de luz pronto podría devolver el archivo sin ella. Hasta que se guarde, no empieza ninguna copia de seguridad, para que nada se cifre con una clave que se podría perder. BRODALF lo vuelve a intentar con tu próximo cambio, antes de una copia de seguridad y al cerrarse."
-
-msgid ""
-"The passphrase was not changed: the database could not be saved. The passphrase it had still opens it."
-msgstr ""
-"No se ha cambiado la frase de contraseña: no se ha podido guardar la base de datos. La frase de contraseña que tenía sigue abriéndola."
-
-msgid ""
-"No passphrase was set: the database could not be saved, so nothing was changed."
-msgstr ""
-"No se ha establecido ninguna frase de contraseña: no se ha podido guardar la base de datos, así que no se ha cambiado nada."
-
 #, c-format
 msgid ""
 "The passphrase is set, but the database file itself is not encrypted: %ls"
 msgstr ""
 "La frase de contraseña está establecida, pero el propio archivo de base de datos no está cifrado: %ls"
-
-msgid ""
-"The new passphrase is in the database file, which opens with it now, but the disk did not confirm that it lasts. Keep both passphrases written down until it is saved."
-msgstr ""
-"La nueva frase de contraseña está en el archivo de base de datos, que ahora se abre con ella, pero el disco no ha confirmado que se conserve. Guarda anotadas las dos frases hasta que se guarde."
-
-msgid ""
-"The passphrase is in the database file, but the disk did not confirm that it lasts. No backup starts until it is saved."
-msgstr ""
-"La frase de contraseña está en el archivo de base de datos, pero el disco no ha confirmado que se conserve. No empieza ninguna copia de seguridad hasta que se guarde."
 
 msgid ""
 "Save a recovery sheet to print now?\n"
@@ -8512,16 +8389,6 @@ msgstr "¿Cómo debe comprobar BRODALF el lugar adicional?"
 
 msgid "How should BRODALF check the drive?"
 msgstr "¿Cómo debe comprobar BRODALF la unidad?"
-
-msgid ""
-"The database file is encrypted, and a backup puts a copy of it on the drive. Enter the passphrase to back up."
-msgstr ""
-"El archivo de base de datos está cifrado, y una copia de seguridad pone una copia de él en la unidad. Introduce la frase de contraseña para hacer la copia de seguridad."
-
-msgid ""
-"The backup did not start: it needs the passphrase of the encrypted database."
-msgstr ""
-"La copia de seguridad no ha empezado: necesita la frase de contraseña de la base de datos cifrada."
 
 #, c-format
 msgid "BRODALF could not use that drive: %ls"
@@ -9038,12 +8905,6 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-"%ls holds an encrypted copy of this database that the open one has no record of saving. Enter the passphrase to tell whether another copy of this database saved it."
-msgstr ""
-"%ls tiene una copia cifrada de esta base de datos que la abierta no tiene registrado haber guardado. Introduce la frase de contraseña para saber si la guardó otra copia de esta base de datos."
-
-#, c-format
-msgid ""
 "%ls holds a newer version of this database: version %lld, written to the drive %ls. The open database is version %lld, saved %ls.\n"
 "\n"
 "The open one may be an older copy, for example one recovered from a drive that missed the last backups. Then backups made since are only in the drive's copy, and a restore from the open one misses them."
@@ -9061,16 +8922,6 @@ msgstr ""
 "%ls tiene una copia de esta base de datos que la abierta no guardó: versión %lld, escrita en la unidad el %ls. La base de datos abierta es la versión %lld, guardada el %ls.\n"
 "\n"
 "Se usó otra copia de esta base de datos y con ella se hicieron copias de seguridad en esta unidad, por ejemplo la que se usaba antes de recuperar la abierta de una unidad con una copia más antigua. Las copias de seguridad hechas con esa copia solo están en la copia de la unidad, y una restauración desde la abierta no las tiene en cuenta."
-
-#, c-format
-msgid ""
-"%ls holds an encrypted copy of this database that the open one has no record of saving: version %lld, written to the drive %ls. The open database is version %lld, saved %ls.\n"
-"\n"
-"It may be from another copy of this database, used and backed up to this drive apart from the open one. Then backups made with it are only in the drive's copy, and a restore from the open one misses them. Entering the passphrase tells."
-msgstr ""
-"%ls tiene una copia cifrada de esta base de datos que la abierta no tiene registrado haber guardado: versión %lld, escrita en la unidad el %ls. La base de datos abierta es la versión %lld, guardada el %ls.\n"
-"\n"
-"Puede ser de otra copia de esta base de datos, usada aparte de la abierta para hacer copias de seguridad en esta unidad. Entonces las copias de seguridad hechas con ella solo están en la copia de la unidad, y una restauración desde la abierta no las tiene en cuenta. Con la frase de contraseña se sabe."
 
 msgid ""
 "\n"
@@ -9098,10 +8949,6 @@ msgstr ""
 msgid "This drive has another copy of this database: recover from it?"
 msgstr ""
 "Esta unidad tiene otra copia de esta base de datos: ¿recuperar de ella?"
-
-msgid "This drive may have another copy of this database: recover from it?"
-msgstr ""
-"Puede que esta unidad tenga otra copia de esta base de datos: ¿recuperar de ella?"
 
 msgid "This drive has a newer database: recover from it?"
 msgstr "Esta unidad tiene una base de datos más reciente: ¿recuperar de ella?"
@@ -9233,14 +9080,6 @@ msgid ""
 msgstr ""
 "%ls no ha superado la prueba de la unidad: no se han podido releer sus datos de prueba. Sus copias no cuentan, y no se hace ninguna copia de seguridad en ella. Usa otra unidad."
 
-msgid ""
-"This is in the database file, but the disk did not confirm that it lasts."
-msgstr ""
-"Esto está en el archivo de base de datos, pero el disco no ha confirmado que se conserve."
-
-msgid "This is not saved yet: the database could not be saved."
-msgstr "Esto aún no está guardado: no se ha podido guardar la base de datos."
-
 msgid "The drive could not be marked."
 msgstr "No se ha podido marcar la unidad."
 
@@ -9368,41 +9207,6 @@ msgstr ""
 
 msgid "The database file is no longer encrypted."
 msgstr "El archivo de base de datos ya no está cifrado."
-
-msgid "So the database file is not encrypted: it stays as it was."
-msgstr ""
-"Por eso el archivo de base de datos no se cifra: se queda como estaba."
-
-msgid "So the database file stays encrypted, as it was."
-msgstr "Por eso el archivo de base de datos sigue cifrado, como estaba."
-
-msgid ""
-"The database file is set to be encrypted, but it is not saved that way yet. BRODALF tries again with your next change and when it closes."
-msgstr ""
-"El archivo de base de datos está configurado para cifrarse, pero aún no se ha guardado así. BRODALF lo vuelve a intentar con tu próximo cambio y al cerrarse."
-
-msgid ""
-"The database file is set to be no longer encrypted, but it is not saved that way yet. BRODALF tries again with your next change and when it closes."
-msgstr ""
-"El archivo de base de datos está configurado para dejar de cifrarse, pero aún no se ha guardado así. BRODALF lo vuelve a intentar con tu próximo cambio y al cerrarse."
-
-msgid ""
-"The database file is now written encrypted, but the disk did not confirm that it lasts: a power cut soon could bring back the file as it was. BRODALF tries again with your next change and when it closes."
-msgstr ""
-"El archivo de base de datos ahora se escribe cifrado, pero el disco no ha confirmado que se conserve: un corte de luz pronto podría devolver el archivo como estaba. BRODALF lo vuelve a intentar con tu próximo cambio y al cerrarse."
-
-msgid ""
-"The database file is now written without encryption, but the disk did not confirm that it lasts: a power cut soon could bring back the file as it was. BRODALF tries again with your next change and when it closes."
-msgstr ""
-"El archivo de base de datos ahora se escribe sin cifrar, pero el disco no ha confirmado que se conserve: un corte de luz pronto podría devolver el archivo como estaba. BRODALF lo vuelve a intentar con tu próximo cambio y al cerrarse."
-
-msgid "The database file was not encrypted: the database could not be saved."
-msgstr ""
-"El archivo de base de datos no se ha cifrado: no se ha podido guardar la base de datos."
-
-msgid "The database file stays encrypted: the database could not be saved."
-msgstr ""
-"El archivo de base de datos sigue cifrado: no se ha podido guardar la base de datos."
 
 msgid ""
 "BRODALF's log on this PC still names your files in plain text: encrypting the database file does not change the log."
@@ -9697,13 +9501,6 @@ msgstr ""
 msgid "Save it there"
 msgstr "Guardarla allí"
 
-msgid "No new recovery key was made: the key on your last sheet still works."
-msgstr ""
-"No se ha creado ninguna clave de recuperación nueva: la clave de tu última hoja sigue funcionando."
-
-msgid "No recovery key was made."
-msgstr "No se ha creado ninguna clave de recuperación."
-
 msgid "Could not write the recovery sheet."
 msgstr "No se ha podido escribir la hoja de recuperación."
 
@@ -9721,69 +9518,6 @@ msgstr "Se creó una clave de recuperación nueva."
 
 msgid "Made a recovery key."
 msgstr "Se creó una clave de recuperación."
-
-msgid ""
-"If it cannot be saved, nothing is changed: the key on your last sheet still works, and the new sheet, whose key would open nothing, is removed."
-msgstr ""
-"Si no se puede guardar, no cambia nada: la clave de tu última hoja sigue funcionando, y la hoja nueva, cuya clave no abriría nada, se elimina."
-
-msgid ""
-"If it cannot be saved, nothing is changed: no recovery key is made, and the new sheet, whose key would open nothing, is removed."
-msgstr ""
-"Si no se puede guardar, no cambia nada: no se crea ninguna clave de recuperación, y la hoja nueva, cuya clave no abriría nada, se elimina."
-
-msgid ""
-"The new recovery key is on the sheet, but not in the database file yet: until the file is saved, the key on your last sheet is the one that opens it, and a power cut now would leave it that way. Keep both sheets. BRODALF tries again with your next change and when it closes; once it is saved, new copies of the database open only with the new key."
-msgstr ""
-"La nueva clave de recuperación está en la hoja, pero aún no en el archivo de la base de datos: hasta que se guarde el archivo, la clave de tu última hoja es la que lo abre, y un corte de luz ahora lo dejaría así. Guarda las dos hojas. BRODALF lo vuelve a intentar con tu próximo cambio y al cerrarse; una vez guardado, las nuevas copias de la base de datos solo se abren con la nueva clave."
-
-msgid ""
-"The recovery key is on the sheet, but not in the database file yet: until the file is saved, the key does not open it, and a power cut now would leave it that way. Keep the sheet. BRODALF tries again with your next change and when it closes; once it is saved, the key works."
-msgstr ""
-"La clave de recuperación está en la hoja, pero aún no en el archivo de base de datos: hasta que se guarde el archivo, la clave no lo abre, y un corte de luz ahora lo dejaría así. Guarda la hoja. BRODALF lo vuelve a intentar con tu próximo cambio y al cerrarse; en cuanto se guarde, la clave funcionará."
-
-msgid ""
-"The new recovery key is on the sheet and in the database file, which it opens now, but the disk did not confirm that it lasts: a power cut soon could bring back the file with the key on your last sheet. Keep both sheets. BRODALF tries again with your next change and when it closes."
-msgstr ""
-"La nueva clave de recuperación está en la hoja y en el archivo de base de datos, que ahora abre, pero el disco no ha confirmado que se conserve: un corte de luz pronto podría devolver el archivo con la clave de tu última hoja. Guarda las dos hojas. BRODALF lo vuelve a intentar con tu próximo cambio y al cerrarse."
-
-msgid ""
-"The recovery key is on the sheet and in the database file, which it opens now, but the disk did not confirm that it lasts: a power cut soon could bring back the file without it. Keep the sheet. BRODALF tries again with your next change and when it closes."
-msgstr ""
-"La clave de recuperación está en la hoja y en el archivo de base de datos, que ahora abre, pero el disco no ha confirmado que se conserve: un corte de luz pronto podría devolver el archivo sin ella. Guarda la hoja. BRODALF lo vuelve a intentar con tu próximo cambio y al cerrarse."
-
-msgid ""
-"No new recovery key was made: the database could not be saved, so nothing was changed. The key on your last sheet still works. The sheet just written, whose key would open nothing, was removed."
-msgstr ""
-"No se ha creado ninguna clave de recuperación nueva: no se ha podido guardar la base de datos, así que no se ha cambiado nada. La clave de tu última hoja sigue funcionando. La hoja que se acababa de escribir, cuya clave no abriría nada, se ha eliminado."
-
-msgid ""
-"No recovery key was made: the database could not be saved, so nothing was changed. The sheet just written, whose key would open nothing, was removed."
-msgstr ""
-"No se ha creado ninguna clave de recuperación: no se ha podido guardar la base de datos, así que no se ha cambiado nada. La hoja que se acababa de escribir, cuya clave no abriría nada, se ha eliminado."
-
-#, c-format
-msgid ""
-"The new recovery sheet is at %ls. Its key is in the database file, but the disk did not confirm that it lasts. Keep this sheet, and keep your last sheet too, until the database is saved."
-msgstr ""
-"La nueva hoja de recuperación está en %ls. Su clave está en el archivo de base de datos, pero el disco no ha confirmado que se conserve. Guarda esta hoja, y guarda también tu última hoja, hasta que se guarde la base de datos."
-
-#, c-format
-msgid ""
-"The recovery sheet is at %ls. Its key is in the database file, but the disk did not confirm that it lasts. Keep this sheet."
-msgstr ""
-"La hoja de recuperación está en %ls. Su clave está en el archivo de base de datos, pero el disco no ha confirmado que se conserve. Guarda esta hoja."
-
-#, c-format
-msgid ""
-"The new recovery sheet is at %ls. Keep it, and keep your last sheet too, until the database is saved."
-msgstr ""
-"La nueva hoja de recuperación está en %ls. Guárdala, y guarda también tu última hoja, hasta que se guarde la base de datos."
-
-#, c-format
-msgid "The recovery sheet is at %ls. Keep it until the database is saved."
-msgstr ""
-"La hoja de recuperación está en %ls. Guárdala hasta que se guarde la base de datos."
 
 #, c-format
 msgid ""
@@ -15110,20 +14844,6 @@ msgstr ""
 msgid "Your database was recovered from a backup drive"
 msgstr "Tu base de datos se ha recuperado de una unidad de copia de seguridad"
 
-msgid "The last save was finished as the database opened"
-msgstr "El último guardado se terminó al abrir la base de datos"
-
-msgid ""
-"A power cut or a crash cut that save short. BRODALF checked what it had written and finished it. The log says more."
-msgstr ""
-"Un corte de luz o un fallo interrumpió ese guardado. BRODALF comprobó lo que se había escrito y lo terminó. El registro da más detalles."
-
-#, c-format
-msgid ""
-"The last save of this database was cut short by a power cut or a crash, and BRODALF finished it as the database opened: %ls"
-msgstr ""
-"El último guardado de esta base de datos se interrumpió por un corte de luz o un fallo, y BRODALF lo terminó al abrir la base de datos: %ls"
-
 #, c-format
 msgid ""
 "Removed %lld half-written file the restore left in %ls (ending in .brodalf-tmp, BRODALF's own)."
@@ -15367,27 +15087,16 @@ msgid "Eject %ls"
 msgstr "Expulsar %ls"
 
 #, c-format
-msgid "%ls, but the save is not confirmed"
-msgstr "%ls, pero el guardado no está confirmado"
+msgid "%ls, but the database could not be written"
+msgstr "%ls, pero no se pudo escribir la base de datos"
 
 #, c-format
-msgid ""
-"The disk did not confirm the database's save: %ls. What the job did is in the database file, but a power cut soon could still lose it."
+msgid "%ls. The last of what the job did may not be in the database file."
 msgstr ""
-"El disco no ha confirmado el guardado de la base de datos: %ls. Lo que hizo la tarea está en el archivo de base de datos, pero si pronto hubiera un corte de luz, aún podría perderse."
+"%ls. Puede que lo último que hizo la tarea no esté en el archivo de la base de datos."
 
-#, c-format
-msgid "%ls, but not saved yet"
-msgstr "%ls, pero aún sin guardar"
-
-#, c-format
-msgid ""
-"The database could not be saved: %ls. What the job did shows in this window, but it is not in the database file yet, so a power cut now would lose it."
-msgstr ""
-"No se ha podido guardar la base de datos: %ls. Lo que hizo la tarea se ve en esta ventana, pero aún no está en el archivo de base de datos, así que con un corte de luz ahora se perdería."
-
-msgid "Save now"
-msgstr "Guardar ahora"
+msgid "Try again"
+msgstr "Volver a intentar"
 
 msgid ""
 "That drive cannot be backed up to now: it was marked lost or broken, is not plugged in, or has nothing left to repair. Local backups shows where it stands."
@@ -15652,15 +15361,8 @@ msgstr ""
 "Detiene la tarea en curso. Se conserva lo que se haya hecho hasta entonces."
 
 #, c-format
-msgid ""
-" This is in the database file, but the disk did not confirm the save, so a power cut soon could still lose it: %ls"
-msgstr ""
-" Esto está en el archivo de base de datos, pero el disco no ha confirmado el guardado, así que si pronto hubiera un corte de luz, aún podría perderse: %ls"
-
-#, c-format
-msgid " The database could not be saved, so this is not saved yet: %ls"
-msgstr ""
-" No se ha podido guardar la base de datos, así que esto aún no está guardado: %ls"
+msgid " The database could not be written after it: %ls"
+msgstr " Después no se pudo escribir la base de datos: %ls"
 
 msgid ""
 "Some of what this needs is encrypted: an encrypted drive, or folders you chose to encrypt. Enter the passphrase to continue."
@@ -15860,15 +15562,9 @@ msgstr "Recuperar de una unidad de copia de seguridad..."
 
 #, c-format
 msgid ""
-"The database file holds what was done, but the disk did not confirm its last save as it closed, so a power cut soon could still lose what was done since the save before: %ls"
+"The database could not be written as it closed, so the last of what was done may not be in it: %ls"
 msgstr ""
-"El archivo de base de datos tiene lo hecho, pero el disco no ha confirmado su último guardado al cerrarse, así que si pronto hubiera un corte de luz, aún podría perderse lo hecho desde el guardado anterior: %ls"
-
-#, c-format
-msgid ""
-"The database could not be saved as it closed, so what was done since it was last saved is not in it: %ls"
-msgstr ""
-"No se ha podido guardar la base de datos al cerrarla, así que lo hecho desde el último guardado no está en ella: %ls"
+"No se pudo escribir la base de datos al cerrarla, así que puede que le falte lo último que se hizo: %ls"
 
 msgid "The database is closed. File > Open database... opens one."
 msgstr ""
@@ -15972,6 +15668,20 @@ msgstr "Recuperarla"
 
 msgid "The database could not be opened."
 msgstr "No se ha podido abrir la base de datos."
+
+#, c-format
+msgid ""
+"%ls\n"
+"\n"
+"What was done before the disk went away is in the database file on it."
+msgstr ""
+"%ls\n"
+"\n"
+"Lo que se hizo antes de que el disco dejara de estar está en el archivo de la base de datos que hay en él."
+
+msgid "The database is closed, as the disk it is on is not there."
+msgstr ""
+"La base de datos está cerrada porque el disco donde está no está conectado."
 
 #, c-format
 msgid ""
@@ -16334,8 +16044,8 @@ msgstr ""
 msgid "The database could not be recovered."
 msgstr "No se ha podido recuperar la base de datos."
 
-msgid "not saved yet"
-msgstr "aún sin guardar"
+msgid "not known"
+msgstr "no se sabe"
 
 #, c-format
 msgid ""

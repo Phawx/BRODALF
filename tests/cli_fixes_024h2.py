@@ -100,8 +100,8 @@ def copies_on(drive):
 # to an encrypted drive, Vault; the one kept (line A) saves past it. With
 # only Vault plugged in, line A is told Vault's copy is another line's in
 # every command that tells it for a plain drive. b_first: line B's copy was
-# written before line A's own save of that revision (told without the
-# passphrase); else after it (told once the passphrase is given).
+# written before line A's own save of that revision; else after it. Told
+# without the passphrase too: whose copy it is stands in its header.
 def u99_case(tag, enc_args, b_first, more_drives=()):
     base = folder("u99" + tag)
     src = folder("u99" + tag, "R")
@@ -168,8 +168,7 @@ if want("U99"):
         # No passphrase at hand: what can be told without it is said.
         for cmd in commands(db, vault):
             expect(None, "U99%s: %s, no passphrase" % (tag, cmd[0]), *cmd,
-                   any_=[NOTE if b_first else MAYBE, "brodalf-cli recover " + vault],
-                   no_any=MAYBE if b_first else None)
+                   any_=[NOTE, "brodalf-cli recover " + vault], no_any=MAYBE)
         # With the passphrase given: it is told for sure.
         for cmd in commands(db, vault):
             expect(None, "U99%s: %s, passphrase given" % (tag, cmd[0]), *cmd, env=P,
@@ -186,7 +185,7 @@ if want("U99"):
     blue = others[0]
     os.rename(blue + ".away", blue)
     expect(None, "U99p: status, Vault and Blue, no passphrase", "status", db,
-           any_=[MAYBE, 'drive "Blue" has a copy of this database that the open one did not save'])
+           any_=[NOTE, 'drive "Blue" has a copy of this database that the open one did not save'])
     expect(None, "U99p: status, Vault and Blue, passphrase", "status", db, env=P,
            any_=[NOTE, 'drive "Blue" has a copy of this database that the open one did not save'], no_any=MAYBE)
 

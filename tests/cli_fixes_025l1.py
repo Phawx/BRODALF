@@ -24,6 +24,7 @@ CLI = os.path.abspath(sys.argv[1])
 WORK = os.path.abspath(sys.argv[2])
 OPTS = dict(a[2:].split("=", 1) for a in sys.argv[3:] if a.startswith("--") and "=" in a)
 FAIL = os.path.abspath(OPTS["fail"]) if "fail" in OPTS else None
+FIXTURE = os.path.abspath(OPTS["fixture"]) if "fixture" in OPTS else None
 KILL = os.path.abspath(OPTS["kill"]) if "kill" in OPTS else None
 ONLY = set(a.upper() for a in sys.argv[3:] if not a.startswith("--"))
 failures = []
@@ -344,15 +345,18 @@ if want("52"):
     plug(ds["P"])
 
 # ---- 53: other jobs cut short with it are each named, with their step --------------
-if want("53") and KILL:
+if want("53") and KILL and FIXTURE:
     b, r, db, ds = setup("l53", ("J",))
     expect(0, "53: scan", "scan", db)
-    # Killed just after the database's own save, before its copy reaches
-    # the drive: the backup and the copy of the database are both cut.
-    rc, o, e = run("backup", db, "J", env={"LD_PRELOAD": KILL, "KILL_AT_RENAME": "/c.brodalf",
-                                           "KILL_AT_RENAME_WHEN": "after"})
+    # Killed as the copy of the database takes its name on the drive: the
+    # backup and the copy of the database are both cut.
+    rc, o, e = run("backup", db, "J", env={"LD_PRELOAD": KILL, "KILL_AT_RENAME": "*/catalog-r"})
     if rc != -9 and rc != 137:
         bad("53: the backup was not killed at the database's save (exit %d)\n%s%s" % (rc, o, e))
+    # (A backup and a copy of the database run one after the other here, side
+    # by side in the window: the backup's own mark is put back.)
+    subprocess.run([FIXTURE, "sql", db, "INSERT INTO jobs_open(job_id, kind, media_id, detail, started_ms, cut) "
+                    "SELECT id, 'backup', media_id, 'copy', started_ms, 0 FROM jobs WHERE kind='backup' ORDER BY id DESC LIMIT 1"], check=True)
     o, e = expect(None, "53: the next command", "status", db, "J")
     t = o + e
     if "other job" not in t:

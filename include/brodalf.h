@@ -332,6 +332,8 @@ int bd_catalog_read_only(const bd_catalog *cat);
  * folder or the file cannot be written, or its disk has less room than a
  * save needs. */
 bd_status bd_catalog_can_save(bd_catalog *cat);
+/* The same without the room: before a small change. */
+bd_status bd_catalog_can_write(bd_catalog *cat);
 /* Why the last bd_catalog_create or bd_catalog_open failed. */
 const char *bd_open_error(void);
 /* After a bd_catalog_open, bd_catalog_open_with or bd_catalog_open_with_recovery

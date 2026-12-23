@@ -148,13 +148,17 @@ if want("U210") and FAIL:
         if os.listdir(dest):
             bad("U210: %d bytes: left behind %s" % (room, os.listdir(dest)))
         shutil.rmtree(dest)
-    # Room for the copy and its lock file, not for the first save: the
-    # recovered database is named, with how to finish it.
+    # Room for the recovered database, not for what its scan finds: it is
+    # named, with how to finish it.
+    os.makedirs(dest)
+    expect(0, "U210: how large it is", "recover", red, os.path.join(dest, "rec.brodalf"))
+    size = os.path.getsize(os.path.join(dest, "rec.brodalf"))
+    shutil.rmtree(dest)
     os.makedirs(dest)
     before = reports()
     expect(1, "U210: room for the copy, not its first save", "recover", red, os.path.join(dest, "rec.brodalf"),
-           env=fail_env(FULL_DIR=dest, FULL_BYTES=size + 200),
-           err=["the recovered database is at", "could not be saved after its scan", "the disk is full",
+           env=fail_env(FULL_DIR=dest, FULL_BYTES=size + 20000),
+           err=["the recovered database is at", "what its scan found could not be written", "the disk is full",
                 "a scan finishes it"], no_any=lost + ["An error report"])
     no_report("U210: first save", before)
     left = sorted(os.listdir(dest))
@@ -202,11 +206,11 @@ if want("U207") and FAIL:
 if want("U37") and FAIL:
     base, src, cat, (red,) = setup("u37", {"a.txt": "a", "b.txt": "b"})
     for errno_ in ("EPERM", "EACCES"):
-        locked = fail_env(FAIL_RENAME=os.path.basename(cat), FAIL_ERRNO=errno_)
+        locked = fail_env(FAIL_OPEN=os.path.basename(cat), FAIL_ERRNO=errno_)
         for args in (("star", cat, "R/a.txt"), ("option", cat, "reserve_mb", "3"), ("drive-rename", cat, "Red", "Rot")):
             before = reports()
             expect(1, "U37: %s, %s" % (args[0], errno_), *args, env=locked,
-                   err=["nothing was changed", "cannot replace", "no permission to change it", "locked against changes"],
+                   err=["nothing was changed", "cannot save the database", "permission"],
                    no_any=["An error report", "post it as a new issue"])
             no_report("U37: %s, %s" % (args[0], errno_), before)
     expect(0, "U37: nothing was changed", "drives", cat, out="Red", no_out="Rot")

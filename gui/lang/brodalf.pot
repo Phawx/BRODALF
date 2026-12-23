@@ -385,7 +385,37 @@ msgid ""
 msgstr ""
 
 #, c-format
-msgid "%ls was made by a newer BRODALF, or is not a BRODALF database."
+msgid ""
+"Could not save the database at %ls: it needs about %ls free there, and only %ls is."
+msgstr ""
+
+#, c-format
+msgid ""
+"The database at %ls cannot be opened: another program has the file open. Close that program, or wait until it is done, then try again."
+msgstr ""
+
+#, c-format
+msgid "%ls is damaged: its beginning does not fit its passphrase."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls lacks its newest changes. BRODALF was cut short while it was open, and they are in %ls-wal, which is not beside it. If you have that file, put it back beside it, then open the database again."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls and %ls-wal beside it do not belong together: one of the two was put there from somewhere else. Put the two back as they were, then open the database again."
+msgstr ""
+
+#, c-format
+msgid ""
+"BRODALF cannot go on: the database %ls is damaged (%ls). Close it and recover it from the newest copy on a backup drive. The files on the drives are not touched by this."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls is damaged: its beginning belongs to another database than the rest of it."
 msgstr ""
 
 #, c-format
@@ -393,11 +423,94 @@ msgid "%ls is not a BRODALF database."
 msgstr ""
 
 #, c-format
-msgid "%ls is damaged: it has no database ID."
+msgid "%ls is damaged: it does not start as a BRODALF database does."
 msgstr ""
 
 #, c-format
-msgid "%ls is damaged: it does not start as a BRODALF database does."
+msgid "%ls is damaged: its beginning is not what BRODALF wrote."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls is a copy of a database, as BRODALF puts one on each drive. Recover it to a new database."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls has a second name (a hard link), and a change of its encryption would give each name a database of its own. Copy it to a file of its own and open that one. Nothing was changed."
+msgstr ""
+
+#, c-format
+msgid "%ls is another database now than the one that was open."
+msgstr ""
+
+#, c-format
+msgid "Could not change the passphrase of %ls: %ls"
+msgstr ""
+
+#, c-format
+msgid "Nothing was changed, as the database could not be written: %ls"
+msgstr ""
+
+#, c-format
+msgid "Could not change the encryption of %ls: %ls"
+msgstr ""
+
+#, c-format
+msgid "Could not write the database anew beside %ls: %ls"
+msgstr ""
+
+#, c-format
+msgid "The database's encryption was changed, but not all went well: %ls"
+msgstr ""
+
+#, c-format
+msgid "The database's encryption was not changed: %ls"
+msgstr ""
+
+#, c-format
+msgid ""
+"The copy of the database on the drive did not read back right (number %ls)."
+msgstr ""
+
+#, c-format
+msgid "The copy of the database on the drive did not read back right (%ls)."
+msgstr ""
+
+#, c-format
+msgid "The database could not be copied: %ls"
+msgstr ""
+
+#, c-format
+msgid "The database cannot be written: %ls"
+msgstr ""
+
+msgid ""
+"Enter the passphrase to put a copy of the database on an encrypted drive."
+msgstr ""
+
+#, c-format
+msgid "%ls was made by another version of BRODALF."
+msgstr ""
+
+#, c-format
+msgid "%ls is not a copy of a BRODALF database."
+msgstr ""
+
+#, c-format
+msgid "%ls: the database %ls cannot be written: %ls"
+msgstr ""
+
+#, c-format
+msgid "%ls: the disk the database %ls is on is full. Free up room on it."
+msgstr ""
+
+#, c-format
+msgid "%ls was made by a newer BRODALF, or is not a BRODALF database."
+msgstr ""
+
+#, c-format
+msgid "%ls is damaged: it has no database ID."
 msgstr ""
 
 #, c-format
@@ -446,10 +559,6 @@ msgid "Enter the passphrase to save the encrypted database."
 msgstr ""
 
 msgid "The database could not be updated for this version of BRODALF."
-msgstr ""
-
-#, c-format
-msgid "The database could not be copied: %ls"
 msgstr ""
 
 #, c-format
@@ -974,11 +1083,6 @@ msgstr ""
 
 #, c-format
 msgid "Could not make the empty folder %ls on the drive."
-msgstr ""
-
-#, c-format
-msgid ""
-"The database could not be saved during the backup (it is saved at the end): %ls"
 msgstr ""
 
 #, c-format
@@ -1611,11 +1715,6 @@ msgstr ""
 
 #, c-format
 msgid ""
-"The disk did not confirm the database's save during the backup (it is saved at the end): %ls"
-msgstr ""
-
-#, c-format
-msgid ""
 "The list of where each file's newest copy is could not be written to %ls, so the list there misses this backup: %ls"
 msgstr ""
 
@@ -1873,20 +1972,6 @@ msgid "The database is busy. Try again once the running job has finished."
 msgstr ""
 
 #, c-format
-msgid ""
-"%ls holds this save, but the disk did not confirm that it lasts: a power cut soon could undo it."
-msgstr ""
-
-#, c-format
-msgid "%ls and its save are both gone."
-msgstr ""
-
-#, c-format
-msgid ""
-"This save is in %ls, because %ls could not take its place. Opening %ls finishes it."
-msgstr ""
-
-#, c-format
 msgid "Could not tell whether %ls holds this save: the disk did not answer."
 msgstr ""
 
@@ -1916,11 +2001,6 @@ msgstr ""
 
 #, c-format
 msgid "%ls already exists."
-msgstr ""
-
-#, c-format
-msgid ""
-"A save of a database at %ls was cut short and left %ls.saving. Open %ls to finish it, or move that file away to make a new database there."
 msgstr ""
 
 #, c-format
@@ -1995,11 +2075,6 @@ msgid ""
 "A save of a database at %ls was cut short and left %ls.saving. Open %ls, which finishes that save, or recover the database to another file."
 msgstr ""
 
-#, c-format
-msgid ""
-"%ls holds the recovered database, but the disk did not confirm that it lasts: a power cut soon could undo it."
-msgstr ""
-
 msgid "That drive is not plugged in."
 msgstr ""
 
@@ -2018,11 +2093,6 @@ msgstr ""
 
 msgid ""
 "Nothing was uncompressed: the drive was not closed properly (a power cut, or it was pulled out while in use), and Windows has not checked it since. Check it in File Explorer (right-click the drive, Properties, Tools, Check); until then BRODALF removes nothing on it."
-msgstr ""
-
-#, c-format
-msgid ""
-"The disk did not confirm the database's save, so nothing on the drive was changed: %ls"
 msgstr ""
 
 #, c-format
@@ -2121,17 +2191,7 @@ msgstr ""
 
 #, c-format
 msgid ""
-"The disk did not confirm the database's save, so the test data of the earlier test stays on the drive and no new test started: %ls"
-msgstr ""
-
-#, c-format
-msgid ""
 "The database could not be saved, so the test data of the earlier test stays on the drive and no new test started: %ls"
-msgstr ""
-
-#, c-format
-msgid ""
-"The disk did not confirm the database's save, so the drive test did not start: %ls"
 msgstr ""
 
 #, c-format
@@ -2140,17 +2200,7 @@ msgstr ""
 
 #, c-format
 msgid ""
-"The disk did not confirm the database's save, so the test data stays on the drive: %ls"
-msgstr ""
-
-#, c-format
-msgid ""
 "The database could not be saved, so the test data stays on the drive: %ls"
-msgstr ""
-
-#, c-format
-msgid ""
-"The disk did not confirm the database's save, so no test data was removed: %ls"
 msgstr ""
 
 #, c-format
@@ -2159,16 +2209,7 @@ msgstr ""
 
 #, c-format
 msgid ""
-"The disk did not confirm the database's save, so the test files left stay on the drive: %ls"
-msgstr ""
-
-#, c-format
-msgid ""
 "The database could not be saved, so the test files left stay on the drive: %ls"
-msgstr ""
-
-#, c-format
-msgid "The disk did not confirm the database's save: %ls"
 msgstr ""
 
 #, c-format
@@ -2374,11 +2415,6 @@ msgstr ""
 #, c-format
 msgid ""
 "The disk at %ls is locked by BitLocker. Unlock it in File Explorer, then try again."
-msgstr ""
-
-#, c-format
-msgid ""
-"The disk did not confirm the database's save, so the drive ID file was not written back on %ls: %ls"
 msgstr ""
 
 #, c-format
@@ -2615,6 +2651,10 @@ msgid "The disk did not confirm that %ls was written."
 msgstr ""
 
 msgid "Stopped. What was done until then is kept."
+msgstr ""
+
+#, c-format
+msgid "Could not open %ls: %ls"
 msgstr ""
 
 #, c-format
@@ -4024,12 +4064,7 @@ msgstr ""
 
 #, c-format
 msgid ""
-"The disk did not confirm the database's save before the restore, so a power cut during it could leave nothing to continue from: %ls"
-msgstr ""
-
-#, c-format
-msgid ""
-"The database could not be saved before the restore, so a power cut during it would leave nothing to continue from: %ls"
+"The database could not be written before the restore, so a power cut during it would leave nothing to continue from: %ls"
 msgstr ""
 
 msgid "unknown error"
@@ -4235,13 +4270,7 @@ msgid "Failed: %ls"
 msgstr ""
 
 #, c-format
-msgid ""
-"Your changes are in the database file, but the disk did not confirm that they last (%ls)."
-msgstr ""
-
-#, c-format
-msgid ""
-"Your changes are not saved yet: the database could not be saved (%ls)."
+msgid "The database could not be written (%ls)."
 msgstr ""
 
 msgid "Updating the figures for your drives and files..."
@@ -4390,40 +4419,15 @@ msgid ""
 "Enter the passphrase when BRODALF asks for it. The recovery key on your recovery sheet can be used instead."
 msgstr ""
 
-msgid "The disk did not confirm the save."
-msgstr ""
-
-msgid ""
-"What was done is in the database file, but a power cut soon could still lose it. BRODALF tries again with your next change, and when it closes."
-msgstr ""
-
 msgid "Show the app log"
 msgstr ""
 
 msgid ""
-"The database file holds what was done, but the disk did not confirm that it lasts, so a power cut soon after it closes could still lose it. Your files and the copies already on your drives are not touched: a scan and a backup catch up."
+"If it closes now, the last of what was done may not be in the database file. Your files and the copies already on your drives are not touched: a scan and a backup catch up."
 msgstr ""
 
 msgid ""
-"What was just done is in the database file, but the disk did not confirm that it lasts, so a power cut soon could still lose it. BRODALF tries again with your next change, and when it closes."
-msgstr ""
-
-msgid ""
-"If it closes now, the database file stays as it was last saved, and what was done since then is not in it. Your files and the copies already on your drives are not touched: a scan and a backup catch up."
-msgstr ""
-
-msgid ""
-"What was just done shows in this window, but it is not in the database file yet, so a power cut now would lose it. BRODALF tries again with your next change, and when it closes."
-msgstr ""
-
-msgid ""
-"Try again\n"
-"Saving again tries to make it last."
-msgstr ""
-
-msgid ""
-"Enter the passphrase\n"
-"Then BRODALF saves the database."
+"The last of what was done may not be in the database file. What was done before it is."
 msgstr ""
 
 msgid ""
@@ -4434,72 +4438,25 @@ msgstr ""
 msgid "Close BRODALF anyway"
 msgstr ""
 
-msgid "Close BRODALF without saving"
-msgstr ""
-
 msgid "Close the database anyway"
-msgstr ""
-
-msgid "Close the database without saving"
 msgstr ""
 
 msgid "Not now"
 msgstr ""
 
-msgid "The disk did not confirm the save"
+msgid "The database could not be written"
 msgstr ""
 
-msgid "The database could not be saved"
+msgid "The disk with the database is back, and BRODALF goes on with it."
 msgstr ""
 
 msgid "Saved"
 msgstr ""
 
-msgid ""
-"The database file is encrypted. Enter the passphrase to save what was done."
+msgid "The database could not be written."
 msgstr ""
 
-#, c-format
-msgid "In the database file, but the disk did not confirm that it lasts: %ls"
-msgstr ""
-
-#, c-format
-msgid "Not saved yet (the database could not be saved): %ls"
-msgstr ""
-
-msgid ""
-"Nothing about the passphrase or the recovery key was changed: BRODALF saves the database before it changes either, so that the change is sure to be saved."
-msgstr ""
-
-msgid ""
-"Nothing about the passphrase or the recovery key was changed: the disk did not confirm the database's save first."
-msgstr ""
-
-msgid ""
-"Nothing about the passphrase or the recovery key was changed: the database could not be saved first."
-msgstr ""
-
-#, c-format
-msgid "The change could not be taken back either (%ls): %ls"
-msgstr ""
-
-msgid "The database is saved."
-msgstr ""
-
-msgid ""
-"The passphrase you set is in the database file, but the disk did not confirm that it lasts, so a power cut could still lose it, and with it every copy encrypted with it. So the backup does not start until the disk confirms a save."
-msgstr ""
-
-msgid ""
-"The passphrase you set is not in the database file yet, so a power cut would lose it, and with it every copy encrypted with it. So the backup does not start until the database is saved."
-msgstr ""
-
-msgid ""
-"The backup did not start: the disk did not confirm that the passphrase you set lasts."
-msgstr ""
-
-msgid ""
-"The backup did not start: the passphrase you set is not saved yet, because the database could not be saved."
+msgid "The database is written."
 msgstr ""
 
 #, c-format
@@ -7207,49 +7164,9 @@ msgstr ""
 msgid "Passphrase set."
 msgstr ""
 
-msgid ""
-"If it cannot be saved, nothing is changed: the passphrase the database had still opens it."
-msgstr ""
-
-msgid ""
-"If it cannot be saved, nothing is changed: the database stays without a passphrase."
-msgstr ""
-
-msgid ""
-"The new passphrase is set in BRODALF, but it is not in the database file yet: the file still opens with the old passphrase, and a power cut now would leave it that way. BRODALF tries again with your next change and when it closes. Keep the new passphrase written down: once the file is saved, it is the one that opens it."
-msgstr ""
-
-msgid ""
-"The passphrase is set in BRODALF, but it is not in the database file yet, so a power cut now would lose it. Until it is saved, no backup starts, so nothing is encrypted with a key that could be lost. BRODALF tries again with your next change, before a backup, and when it closes."
-msgstr ""
-
-msgid ""
-"The new passphrase is in the database file, which now opens with it, but the disk did not confirm that it lasts: a power cut soon could bring back the file with the old passphrase. Keep both passphrases written down until it is saved. BRODALF tries again with your next change and when it closes."
-msgstr ""
-
-msgid ""
-"The passphrase is in the database file, but the disk did not confirm that it lasts: a power cut soon could bring back the file without it. Until it is saved, no backup starts, so nothing is encrypted with a key that could be lost. BRODALF tries again with your next change, before a backup, and when it closes."
-msgstr ""
-
-msgid ""
-"The passphrase was not changed: the database could not be saved. The passphrase it had still opens it."
-msgstr ""
-
-msgid ""
-"No passphrase was set: the database could not be saved, so nothing was changed."
-msgstr ""
-
 #, c-format
 msgid ""
 "The passphrase is set, but the database file itself is not encrypted: %ls"
-msgstr ""
-
-msgid ""
-"The new passphrase is in the database file, which opens with it now, but the disk did not confirm that it lasts. Keep both passphrases written down until it is saved."
-msgstr ""
-
-msgid ""
-"The passphrase is in the database file, but the disk did not confirm that it lasts. No backup starts until it is saved."
 msgstr ""
 
 msgid ""
@@ -7464,14 +7381,6 @@ msgid "How should BRODALF check the extra place?"
 msgstr ""
 
 msgid "How should BRODALF check the drive?"
-msgstr ""
-
-msgid ""
-"The database file is encrypted, and a backup puts a copy of it on the drive. Enter the passphrase to back up."
-msgstr ""
-
-msgid ""
-"The backup did not start: it needs the passphrase of the encrypted database."
 msgstr ""
 
 #, c-format
@@ -7880,11 +7789,6 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-"%ls holds an encrypted copy of this database that the open one has no record of saving. Enter the passphrase to tell whether another copy of this database saved it."
-msgstr ""
-
-#, c-format
-msgid ""
 "%ls holds a newer version of this database: version %lld, written to the drive %ls. The open database is version %lld, saved %ls.\n"
 "\n"
 "The open one may be an older copy, for example one recovered from a drive that missed the last backups. Then backups made since are only in the drive's copy, and a restore from the open one misses them."
@@ -7895,13 +7799,6 @@ msgid ""
 "%ls holds a copy of this database that the open one did not save: version %lld, written to the drive %ls. The open database is version %lld, saved %ls.\n"
 "\n"
 "Another copy of this database was used and backed up to this drive, for example the one used before the open one was recovered from an older drive. Backups made with that copy are only in the drive's copy, and a restore from the open one misses them."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls holds an encrypted copy of this database that the open one has no record of saving: version %lld, written to the drive %ls. The open database is version %lld, saved %ls.\n"
-"\n"
-"It may be from another copy of this database, used and backed up to this drive apart from the open one. Then backups made with it are only in the drive's copy, and a restore from the open one misses them. Entering the passphrase tells."
 msgstr ""
 
 msgid ""
@@ -7921,9 +7818,6 @@ msgid ""
 msgstr ""
 
 msgid "This drive has another copy of this database: recover from it?"
-msgstr ""
-
-msgid "This drive may have another copy of this database: recover from it?"
 msgstr ""
 
 msgid "This drive has a newer database: recover from it?"
@@ -8029,13 +7923,6 @@ msgstr ""
 #, c-format
 msgid ""
 "%ls failed the drive test: its test data could not be read back. Its copies do not count, and nothing is backed up to it. Use another drive."
-msgstr ""
-
-msgid ""
-"This is in the database file, but the disk did not confirm that it lasts."
-msgstr ""
-
-msgid "This is not saved yet: the database could not be saved."
 msgstr ""
 
 msgid "The drive could not be marked."
@@ -8144,34 +8031,6 @@ msgid ""
 msgstr ""
 
 msgid "The database file is no longer encrypted."
-msgstr ""
-
-msgid "So the database file is not encrypted: it stays as it was."
-msgstr ""
-
-msgid "So the database file stays encrypted, as it was."
-msgstr ""
-
-msgid ""
-"The database file is set to be encrypted, but it is not saved that way yet. BRODALF tries again with your next change and when it closes."
-msgstr ""
-
-msgid ""
-"The database file is set to be no longer encrypted, but it is not saved that way yet. BRODALF tries again with your next change and when it closes."
-msgstr ""
-
-msgid ""
-"The database file is now written encrypted, but the disk did not confirm that it lasts: a power cut soon could bring back the file as it was. BRODALF tries again with your next change and when it closes."
-msgstr ""
-
-msgid ""
-"The database file is now written without encryption, but the disk did not confirm that it lasts: a power cut soon could bring back the file as it was. BRODALF tries again with your next change and when it closes."
-msgstr ""
-
-msgid "The database file was not encrypted: the database could not be saved."
-msgstr ""
-
-msgid "The database file stays encrypted: the database could not be saved."
 msgstr ""
 
 msgid ""
@@ -8422,12 +8281,6 @@ msgstr ""
 msgid "Save it there"
 msgstr ""
 
-msgid "No new recovery key was made: the key on your last sheet still works."
-msgstr ""
-
-msgid "No recovery key was made."
-msgstr ""
-
 msgid "Could not write the recovery sheet."
 msgstr ""
 
@@ -8442,57 +8295,6 @@ msgid "Made a new recovery key."
 msgstr ""
 
 msgid "Made a recovery key."
-msgstr ""
-
-msgid ""
-"If it cannot be saved, nothing is changed: the key on your last sheet still works, and the new sheet, whose key would open nothing, is removed."
-msgstr ""
-
-msgid ""
-"If it cannot be saved, nothing is changed: no recovery key is made, and the new sheet, whose key would open nothing, is removed."
-msgstr ""
-
-msgid ""
-"The new recovery key is on the sheet, but not in the database file yet: until the file is saved, the key on your last sheet is the one that opens it, and a power cut now would leave it that way. Keep both sheets. BRODALF tries again with your next change and when it closes; once it is saved, new copies of the database open only with the new key."
-msgstr ""
-
-msgid ""
-"The recovery key is on the sheet, but not in the database file yet: until the file is saved, the key does not open it, and a power cut now would leave it that way. Keep the sheet. BRODALF tries again with your next change and when it closes; once it is saved, the key works."
-msgstr ""
-
-msgid ""
-"The new recovery key is on the sheet and in the database file, which it opens now, but the disk did not confirm that it lasts: a power cut soon could bring back the file with the key on your last sheet. Keep both sheets. BRODALF tries again with your next change and when it closes."
-msgstr ""
-
-msgid ""
-"The recovery key is on the sheet and in the database file, which it opens now, but the disk did not confirm that it lasts: a power cut soon could bring back the file without it. Keep the sheet. BRODALF tries again with your next change and when it closes."
-msgstr ""
-
-msgid ""
-"No new recovery key was made: the database could not be saved, so nothing was changed. The key on your last sheet still works. The sheet just written, whose key would open nothing, was removed."
-msgstr ""
-
-msgid ""
-"No recovery key was made: the database could not be saved, so nothing was changed. The sheet just written, whose key would open nothing, was removed."
-msgstr ""
-
-#, c-format
-msgid ""
-"The new recovery sheet is at %ls. Its key is in the database file, but the disk did not confirm that it lasts. Keep this sheet, and keep your last sheet too, until the database is saved."
-msgstr ""
-
-#, c-format
-msgid ""
-"The recovery sheet is at %ls. Its key is in the database file, but the disk did not confirm that it lasts. Keep this sheet."
-msgstr ""
-
-#, c-format
-msgid ""
-"The new recovery sheet is at %ls. Keep it, and keep your last sheet too, until the database is saved."
-msgstr ""
-
-#, c-format
-msgid "The recovery sheet is at %ls. Keep it until the database is saved."
 msgstr ""
 
 #, c-format
@@ -13048,18 +12850,6 @@ msgstr ""
 msgid "Your database was recovered from a backup drive"
 msgstr ""
 
-msgid "The last save was finished as the database opened"
-msgstr ""
-
-msgid ""
-"A power cut or a crash cut that save short. BRODALF checked what it had written and finished it. The log says more."
-msgstr ""
-
-#, c-format
-msgid ""
-"The last save of this database was cut short by a power cut or a crash, and BRODALF finished it as the database opened: %ls"
-msgstr ""
-
 #, c-format
 msgid ""
 "Removed %lld half-written file the restore left in %ls (ending in .brodalf-tmp, BRODALF's own)."
@@ -13295,24 +13085,14 @@ msgid "Eject %ls"
 msgstr ""
 
 #, c-format
-msgid "%ls, but the save is not confirmed"
+msgid "%ls, but the database could not be written"
 msgstr ""
 
 #, c-format
-msgid ""
-"The disk did not confirm the database's save: %ls. What the job did is in the database file, but a power cut soon could still lose it."
+msgid "%ls. The last of what the job did may not be in the database file."
 msgstr ""
 
-#, c-format
-msgid "%ls, but not saved yet"
-msgstr ""
-
-#, c-format
-msgid ""
-"The database could not be saved: %ls. What the job did shows in this window, but it is not in the database file yet, so a power cut now would lose it."
-msgstr ""
-
-msgid "Save now"
+msgid "Try again"
 msgstr ""
 
 msgid ""
@@ -13562,12 +13342,7 @@ msgid "Stop the running job. What was done until then is kept."
 msgstr ""
 
 #, c-format
-msgid ""
-" This is in the database file, but the disk did not confirm the save, so a power cut soon could still lose it: %ls"
-msgstr ""
-
-#, c-format
-msgid " The database could not be saved, so this is not saved yet: %ls"
+msgid " The database could not be written after it: %ls"
 msgstr ""
 
 msgid ""
@@ -13737,12 +13512,7 @@ msgstr ""
 
 #, c-format
 msgid ""
-"The database file holds what was done, but the disk did not confirm its last save as it closed, so a power cut soon could still lose what was done since the save before: %ls"
-msgstr ""
-
-#, c-format
-msgid ""
-"The database could not be saved as it closed, so what was done since it was last saved is not in it: %ls"
+"The database could not be written as it closed, so the last of what was done may not be in it: %ls"
 msgstr ""
 
 msgid "The database is closed. File > Open database... opens one."
@@ -13828,6 +13598,16 @@ msgid "Recover it"
 msgstr ""
 
 msgid "The database could not be opened."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls\n"
+"\n"
+"What was done before the disk went away is in the database file on it."
+msgstr ""
+
+msgid "The database is closed, as the disk it is on is not there."
 msgstr ""
 
 #, c-format
@@ -14118,7 +13898,7 @@ msgstr ""
 msgid "The database could not be recovered."
 msgstr ""
 
-msgid "not saved yet"
+msgid "not known"
 msgstr ""
 
 #, c-format

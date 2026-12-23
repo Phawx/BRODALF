@@ -107,6 +107,9 @@ int bd_pf_lazy(bd_pf *pf, int on);
 int bd_pf_flush(bd_pf *pf, bd_pf_report *rep);
 /* The master key the file is encrypted with: 1, or 0 when it is not. */
 int bd_pf_key(bd_pf *pf, uint8_t key[32]);
+/* Can a change be written? Opens the log, which the first change would make:
+ * 0, or the system's error (EIO when it gave none). */
+int bd_pf_ready(bd_pf *pf);
 /* 0 when the file cannot be read any more: its disk went away. */
 int bd_pf_there(bd_pf *pf);
 /* The log into the file now (after a big job, before a copy is made). */

@@ -657,7 +657,7 @@ def listed(case, base, env):
     rc, said = case.cli_run(base, ["export", CAT, out], env)
     if rc != 0:
         return "exit %d: %s" % (rc, said.strip()[:300])
-    text = open(out, encoding="utf-8", errors="replace").read().replace(base, "")
+    text = open(out, encoding="utf-8", errors="replace").read().replace(base, "").replace(case.run, "")
     os.remove(out)
     return text
 
@@ -1741,7 +1741,10 @@ def check_state(case, base, k, variant, shown, content, setter, level=1, run=Non
     if level == 1 and k == len(run.effects) and variant in LASTING_AT_END:
         now = listed(case, base, ctx.get("env"))
         if now != case.final_list:
-            bad.append("the run ended, but the catalog lists other files or copies after a cut at its end")
+            a, b = (now or "").splitlines(), (case.final_list or "").splitlines()
+            i = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+            bad.append("the run ended, but the catalog lists other files or copies after a cut at its end: %r, not %r" %
+                       (a[i:i + 1], b[i:i + 1]))
     # 2. Every copy the catalog counts is there, whole.
     scen.counted(case, base, ctx, bad)
     if level == 1:

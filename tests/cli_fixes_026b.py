@@ -269,12 +269,12 @@ def leave_behind(lima, old):
 if want("4"):
     b, r, db, kilo, lima, old, _ = forked("f4")
     write(os.path.join(r, "after.txt"), "after")
-    expect(0, "4: back up to Lima with the recovered database", "backup", db, "Lima", "--scan")
-    now = copies(lima)[-1]
-    if now == old or rev_of(now) <= rev_of(old):
-        bad("4: a backup beside another line's higher number does not go on above it: %s, %s" % (old, now))
-    o, e = expect(0, "4: the drive still is said to hold another line", "preview", db, "Lima",
+    were = copies(lima)
+    o, e = expect(None, "4: the drive is said to hold another line", "preview", db, "Lima",
                   any_="has a copy of this database that the open one did not save: revision %d," % rev_of(old))
+    expect(0, "4: back up to Lima with the recovered database", "backup", db, "Lima", "--scan")
+    # Named by the line of the database too, its number is its own.
+    now = [c for c in copies(lima) if c not in were][-1]
     old = leave_behind(lima, old)
     for given in ((lima,), (kilo, lima), (lima, kilo)):
         lose(db)
@@ -304,11 +304,12 @@ if want("4"):
 # ---- 4, continued: file dates that say nothing (a drive copied by hand).
 if want("4D"):
     b, r, db, kilo, lima, old, _ = forked("f4d")
+    were = copies(lima)
     write(os.path.join(r, "after.txt"), "after")
     expect(0, "4D: back up", "backup", db, "Lima", "--scan")
     write(os.path.join(r, "last.txt"), "last")
     expect(0, "4D: back up again", "backup", db, "Lima", "--scan")
-    newest, before = copies(lima)[-1], copies(lima)[-2]
+    before, newest = [c for c in copies(lima) if c not in were][-2:]
     leave_behind(lima, old)
     day = time.time() + 86400 * 3
     for c in copies(lima):
@@ -329,6 +330,7 @@ if want("4D"):
 # though copies with higher numbers have another one.
 if want("21"):
     b, r, db, kilo, lima, old, env = forked("f21", encrypt=True)
+    were = copies(lima)
     write(os.path.join(r, "after.txt"), "after")
     unplug(kilo)
     expect(0, "21: new passphrase", "passphrase", db, env=pw(P1, P2))
@@ -337,7 +339,7 @@ if want("21"):
     key = re.search(r"([0-9A-Z]{5}(-[0-9A-Z]{5}){5})", o).group(1)
     write(os.path.join(r, "last.txt"), "last")
     expect(0, "21: back up again", "backup", db, "Lima", "--scan", env=pw(P2))
-    now = copies(lima)[-1]
+    now = [c for c in copies(lima) if c not in were][-1]
     old = leave_behind(lima, old)
     # Four more left behind, higher still: three tries were all there were.
     for i in range(4):

@@ -589,13 +589,12 @@ static void test_app_and_checksums(void)
 
 /* ---- 10: a database damaged inside ---------------------------------------- */
 
-/* Spoil the page of table in the open database (held in memory) so that
- * SQLite's own check finds it, as a fault in the PC's memory or disk
- * would. */
+/* Spoil the page of table in the open database, through the layer that
+ * reads and writes its file, so that SQLite's own check finds it, as a
+ * fault in the PC's memory would: every page has the checksum of what is
+ * in it. */
 static void spoil_table(bd_catalog *cat, const char *table)
 {
-    sqlite3_int64 size = 0;
-    unsigned char *image = sqlite3_serialize(cat->db, "main", &size, SQLITE_SERIALIZE_NOCOPY);
     sqlite3_stmt *q;
     int root = 0, page = 0;
     if (sqlite3_prepare_v2(cat->db, "SELECT rootpage FROM sqlite_schema WHERE name=?", -1, &q, NULL) == SQLITE_OK) {
@@ -607,11 +606,22 @@ static void spoil_table(bd_catalog *cat, const char *table)
         if (sqlite3_step(q) == SQLITE_ROW) page = sqlite3_column_int(q, 0);
         sqlite3_finalize(q);
     }
-    if (!image || root < 2 || page <= 0 || (sqlite3_int64)root * page > size) {
+    /* All of it in the file, none in the log. */
+    sqlite3_file *f = NULL;
+    unsigned char *b = page > 0 ? malloc((size_t)page) : NULL;
+    sqlite3_int64 at_ = (sqlite3_int64)(root - 1) * page;
+    if (!b || root < 2 || sqlite3_wal_checkpoint_v2(cat->db, "main", SQLITE_CHECKPOINT_TRUNCATE, NULL, NULL) != SQLITE_OK ||
+        sqlite3_file_control(cat->db, "main", SQLITE_FCNTL_FILE_POINTER, &f) != SQLITE_OK || !f ||
+        f->pMethods->xRead(f, b, page, at_) != SQLITE_OK) {
         fprintf(stderr, "cannot spoil the database for the test\n");
         exit(1);
     }
-    memset(image + (size_t)(root - 1) * page + 8, 0xA5, 16);
+    memset(b + 8, 0xA5, 16);
+    if (f->pMethods->xWrite(f, b, page, at_) != SQLITE_OK || f->pMethods->xSync(f, SQLITE_SYNC_NORMAL) != SQLITE_OK) {
+        fprintf(stderr, "cannot spoil the database for the test\n");
+        exit(1);
+    }
+    free(b);
     sqlite3_db_release_memory(cat->db);
 }
 
@@ -661,12 +671,12 @@ static void test_damaged_database(void)
     copies_seen now = copies_on(cat, at("i10/A"));
     bd_catalog_close(cat);
     CHECK(now.n == before.n + 1 && strstr(now.paths[0], bad) != NULL);
-    REQUIRE_OK(bd_catalog_recover(now.paths[0], at("i10/r1.brodalf")), NULL);
+    REQUIRE_OK(bd_catalog_recover_with(now.paths[0], at("i10/r1.brodalf"), PASS, 0), NULL);
     bd_catalog *r1;
     REQUIRE_OK(bd_catalog_open_with(at("i10/r1.brodalf"), PASS, &r1), NULL);
     CHECK(bd_catalog_check_sound(r1) == BD_ERR_FORMAT);
     bd_catalog_close(r1);
-    REQUIRE_OK(bd_catalog_recover(now.paths[1], at("i10/r2.brodalf")), NULL);
+    REQUIRE_OK(bd_catalog_recover_with(now.paths[1], at("i10/r2.brodalf"), PASS, 0), NULL);
     REQUIRE_OK(bd_catalog_open_with(at("i10/r2.brodalf"), PASS, &r1), NULL);
     CHECK(bd_catalog_check_sound(r1) == BD_OK && bd_catalog_revision(r1) == good);
     bd_catalog_close(r1);

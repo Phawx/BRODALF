@@ -735,7 +735,7 @@ on another disk unless the two are plugged in together. A drive on a disk
 with no serial number that was last read by a BRODALF older than 0.26.0
 has no such ID on record: while another drive may be on the same disk, the
 window's headline, `need`, `at-risk`, `status` and `drives` say so (`need`
-and `at-risk` end with 2), until it is plugged in once.
+and `at-risk` end with 2), until it is plugged in for a backup or a check.
 
 Marking a drive lost or broken names the drives on the same disk: if the
 whole disk went, they went with it, and their copies count until they are

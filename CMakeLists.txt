@@ -652,7 +652,8 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME cli_fixes_025l1
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_025l1.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-025l1
-                             --fail=$<TARGET_FILE:fail_io> --kill=$<TARGET_FILE:kill_at_rename>)
+                             --fail=$<TARGET_FILE:fail_io> --kill=$<TARGET_FILE:kill_at_rename>
+                             --fixture=$<TARGET_FILE:cli_fixture>)
             # Helper d of the 0.26.0 critique's fixes: long names, restores by
             # a date, the mass-change guard and restoring.
             add_test(NAME cli_fixes_026d

@@ -64,6 +64,8 @@ def wiz_new(folders, db, tag):
     look(tag+"-folders"); press(d[0],"Next"); time.sleep(1.5); look(tag+"-saveas")
     typ(db); keys("{ENTER}",4); look(tag+"-created"); idle(); time.sleep(1); look(tag+"-scanned"); main_text()
 # --- sturdier versions
+def cls(h):
+    b=ctypes.create_unicode_buffer(200); U.GetClassNameW(h,b,200); return b.value
 def child(h,cid):
     r=[]
     CB=ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
@@ -78,7 +80,7 @@ def picker(path, ok="Choose this folder", edit=1152, t=2.5):
         d=[x[0] for x in tops(APP["pid"]) if x[1]=="#32770" and [c for c in child(x[0],edit) ]]; time.sleep(.3)
     if not d: print("NO PICKER"); return
     h=d[0]; time.sleep(.8)
-    b=ctypes.create_unicode_buffer(path); c=[c for c in child(h,edit)][-1 if edit==1001 and False else 0]
+    b=ctypes.create_unicode_buffer(path); c=[c for c in child(h,edit) if cls(c)=="Edit"][0]
     U.SendMessageW(c,0xC,0,b); time.sleep(.3); U.PostMessageW(child(h,1)[0],0xF5,0,0); time.sleep(t)
 def pop_menu(text, tag=None, t=6):
     """clicks the item of the open popup menu that holds text"""

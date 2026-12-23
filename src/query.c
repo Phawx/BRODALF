@@ -117,7 +117,7 @@ static bd_node_state unlisted_state(bd_node_state st, int64_t total)
     return st != BD_STATE_AVAILABLE ? st : total ? BD_STATE_PARTIAL : BD_STATE_NO_COPY;
 }
 /* ... folder ?2 of root ?1. */
-#define UNLISTED "EXISTS(SELECT 1 FROM unread_folders f WHERE f.source_id=?1 AND f.rel_path=?2)"
+#define UNLISTED "EXISTS(SELECT 1 FROM nodes f WHERE f.source_id=?1 AND f.rel_path=?2 AND f.is_dir=1 AND f.unread<>0)"
 
 /* The good copies of the current version of a node n, on drives that count. */
 #define CUR_COPY \
@@ -323,13 +323,11 @@ static bd_status tree_open(bd_catalog *cat, int64_t source_id, int whole, bd_tre
     if (!t->walk ||
         sqlite3_prepare_v2(cat->db,
                            "SELECT n.id, n.is_dir, n.name, n.rel_path, n.size, n.deleted, n.mtime_ns, n.left_out, n.current_version_id,"
-                           " COALESCE(t.efs,0), CASE WHEN t.data_bytes IS NOT NULL AND t.size=n.size AND t.size-t.data_bytes>=" BD_HOLES_MIN_SQL
-                           "  THEN t.data_bytes ELSE -1 END,"
-                           " n.is_dir AND EXISTS(SELECT 1 FROM unread_folders f WHERE f.source_id=n.source_id"
-                           "   AND f.rel_path=n.rel_path),"
+                           " n.efs, CASE WHEN " BD_SQL_HOLES("n", "n.size") ">0 THEN n.data_bytes ELSE -1 END,"
+                           " n.is_dir AND n.unread<>0,"
                            " CASE WHEN ?3 AND n.is_dir THEN (SELECT COUNT(*) FROM nodes d WHERE d.source_id=n.source_id"
-                           "   AND d.parent_id=n.id AND d.is_dir=1) ELSE 0 END"
-                           " FROM nodes n LEFT JOIN file_traits t ON t.node_id=n.id WHERE n.source_id=?1 AND n.parent_id IS ?2"
+                           "   AND d.parent_id=n.id AND d.is_dir=1) ELSE 0 END, n.unread, COALESCE(n.unread_size,-1), n.cloud"
+                           " FROM nodes n WHERE n.source_id=?1 AND n.parent_id IS ?2"
                            " ORDER BY n.is_dir DESC, n.name COLLATE NOCASE",
                            -1, &t->q, NULL) != SQLITE_OK) {
         bd_status s = bd_rows_failed(cat, reads, "list folder");
@@ -454,6 +452,9 @@ static bd_status tree_children(bd_tree *t, int64_t parent_node_id, bd_tree_list 
         f.source_id = t->source_id;
         f.size = sqlite3_column_int64(q, 4);
         f.current = sqlite3_column_int64(q, 8);
+        f.unread_why = sqlite3_column_int(q, 13);
+        f.unread_size = sqlite3_column_int64(q, 14);
+        f.online = sqlite3_column_int(q, 15);
         if (!is_dir && bd_pass_one(t->walk, &f) != 0) { s = bd_rows_failed(t->cat, reads, "list folder"); break; }
         if (out->n == cap) {
             size_t c = cap ? cap * 2 : 32;

@@ -133,15 +133,10 @@ static int cmp_by_id(const void *a, const void *b)
     return x < y ? -1 : x > y;
 }
 
-/* A row for a file that has one in unread_files or online_only. */
-struct pass_note { int64_t node_id, version_id, size; int no_version, why; };
-
 struct bd_pass {
     bd_catalog *cat;
     bd_pass_drive *drives; /* sorted by name */
     int n_drives, last;
-    struct pass_note *unread, *online;
-    size_t n_unread, n_online;
     int64_t *same_now, *same_disk; /* same_disk: pairs of media_id, source_id */
     size_t n_same_now, n_same_disk;
     bd_pass_copy *copies;
@@ -186,50 +181,12 @@ static int load_ids(bd_catalog *cat, const char *sql, int cols, int64_t **out, s
     return sqlite3_finalize(q) == SQLITE_OK ? 0 : -1;
 }
 
-static int load_notes(bd_catalog *cat, const char *sql, struct pass_note **out, size_t *n)
-{
-    sqlite3_stmt *q;
-    size_t cap = 0;
-    if (sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) return -1;
-    while (bd_row(cat, q)) {
-        if (*n == cap) {
-            size_t c = cap ? cap * 2 : 64;
-            struct pass_note *p = realloc(*out, c * sizeof(*p));
-            if (!p) { sqlite3_finalize(q); return -1; }
-            *out = p;
-            cap = c;
-        }
-        struct pass_note *w = &(*out)[(*n)++];
-        w->node_id = sqlite3_column_int64(q, 0);
-        w->no_version = sqlite3_column_type(q, 1) == SQLITE_NULL;
-        w->version_id = sqlite3_column_int64(q, 1);
-        w->why = sqlite3_column_int(q, 2);
-        w->size = sqlite3_column_int64(q, 3);
-    }
-    return sqlite3_finalize(q) == SQLITE_OK ? 0 : -1;
-}
-
-/* The note on a file that is still about its current version. */
-static const struct pass_note *note_of(const struct pass_note *v, size_t n, int64_t node_id, int64_t current)
-{
-    size_t lo = 0, hi = n;
-    while (lo < hi) {
-        size_t mid = (lo + hi) / 2;
-        if (v[mid].node_id < node_id) lo = mid + 1;
-        else hi = mid;
-    }
-    if (lo >= n || v[lo].node_id != node_id) return NULL;
-    return (v[lo].no_version ? current == 0 : current != 0 && v[lo].version_id == current) ? &v[lo] : NULL;
-}
-
 void bd_pass_close(bd_pass *w)
 {
     if (!w) return;
     for (int i = 0; i < w->n_drives; i++) free(w->drives[i].label);
     sqlite3_finalize(w->one);
     free(w->drives);
-    free(w->unread);
-    free(w->online);
     free(w->same_now);
     free(w->same_disk);
     free(w->copies);
@@ -299,9 +256,7 @@ bd_pass *bd_pass_open(bd_catalog *cat)
             free(t);
         }
     }
-    if (!ok || load_notes(cat, "SELECT node_id, version_id, why, size FROM unread_files ORDER BY node_id", &w->unread, &w->n_unread) != 0 ||
-        load_notes(cat, "SELECT node_id, version_id, changed, 0 FROM online_only ORDER BY node_id", &w->online, &w->n_online) != 0 ||
-        load_ids(cat, "SELECT version_id FROM temp.same_now ORDER BY version_id", 1, &w->same_now, &w->n_same_now) != 0 ||
+    if (!ok || load_ids(cat, "SELECT version_id FROM temp.same_now ORDER BY version_id", 1, &w->same_now, &w->n_same_now) != 0 ||
         load_ids(cat, "SELECT media_id, source_id FROM temp.same_disk ORDER BY media_id, source_id", 2, &w->same_disk, &w->n_same_disk) != 0) {
         bd_pass_close(w);
         return NULL;
@@ -342,12 +297,8 @@ static void settle(bd_pass *w, bd_pass_file *f)
 {
     const bd_pass_copy *cs = w->copies;
     f->copies = cs;
-    const struct pass_note *u = w->n_unread ? note_of(w->unread, w->n_unread, f->node_id, f->current) : NULL;
-    const struct pass_note *o = w->n_online ? note_of(w->online, w->n_online, f->node_id, f->current) : NULL;
-    f->unread = u != NULL;
-    f->unread_why = u ? u->why : 0;
-    f->size_now = u ? u->size : f->size;
-    f->online = o ? o->why + 1 : 0;
+    f->unread = f->unread_why != 0;
+    f->size_now = f->unread && f->unread_size >= 0 ? f->unread_size : f->size;
     f->cur_available = f->cur_copy = f->bad_connected = f->any_copy = f->cur_ok = f->older_ok = f->copies_counted = 0;
     int cur_drive = 0, any_ok = 0, any_available = 0, cur_restorable = 0, best_available = 0;
     int64_t best = 0, best_seq = -1;
@@ -478,13 +429,13 @@ int bd_pass_files(bd_pass *w, int64_t source_id, const char *under, int with_del
     if (sqlite3_prepare_v2(w->cat->db,
                            len ? "SELECT n.id, n.rel_path, n.size, n.deleted, n.left_out, n.current_version_id, v.id, v.version_no,"
                                  " COALESCE(v.current_seq,0), c.media_id, c.state='ok', c.last_full_check_ms IS NOT NULL,"
-                                 " c.stored_size, c.written_ms, v.held_ms IS NOT NULL, n.deleted_ack FROM nodes n LEFT JOIN versions v ON v.node_id=n.id"
+                                 " c.stored_size, c.written_ms, v.held_ms IS NOT NULL, n.deleted_ack, n.unread, COALESCE(n.unread_size,-1), n.cloud FROM nodes n LEFT JOIN versions v ON v.node_id=n.id"
                                  " LEFT JOIN copies c INDEXED BY copies_version ON c.version_id=v.id"
                                  " WHERE n.source_id=?1 AND n.is_dir=0 AND (n.deleted=0 OR ?2) AND n.rel_path>?3 AND n.rel_path<?4"
                                  " ORDER BY n.rel_path"
                                : "SELECT n.id, n.rel_path, n.size, n.deleted, n.left_out, n.current_version_id, v.id, v.version_no,"
                                  " COALESCE(v.current_seq,0), c.media_id, c.state='ok', c.last_full_check_ms IS NOT NULL,"
-                                 " c.stored_size, c.written_ms, v.held_ms IS NOT NULL, n.deleted_ack FROM nodes n LEFT JOIN versions v ON v.node_id=n.id"
+                                 " c.stored_size, c.written_ms, v.held_ms IS NOT NULL, n.deleted_ack, n.unread, COALESCE(n.unread_size,-1), n.cloud FROM nodes n LEFT JOIN versions v ON v.node_id=n.id"
                                  " LEFT JOIN copies c INDEXED BY copies_version ON c.version_id=v.id"
                                  " WHERE n.source_id=?1 AND n.is_dir=0 AND (n.deleted=0 OR ?2) ORDER BY n.rel_path",
                            -1, &q, NULL) != SQLITE_OK) {
@@ -530,6 +481,9 @@ int bd_pass_files(bd_pass *w, int64_t source_id, const char *under, int with_del
             f.left_out = sqlite3_column_int(q, 4);
             f.current = sqlite3_column_int64(q, 5);
             f.deleted_ack = sqlite3_column_int(q, 15);
+            f.unread_why = sqlite3_column_int(q, 16);
+            f.unread_size = sqlite3_column_int64(q, 17);
+            f.online = sqlite3_column_int(q, 18);
         }
         if (sqlite3_column_type(q, 6) == SQLITE_NULL) continue;
         bd_pass_copy c;

@@ -530,13 +530,17 @@ void bd_order_from_copies(bd_catalog *cat, const char *root);
 #define BD_SQL_ACTIVE(n) "NOT EXISTS(SELECT 1 FROM sources xs WHERE xs.id=" n ".source_id AND xs.active=0)"
 
 /* The file has changed since its current version and the scan could not
- * read it (unread_files; critique 0.26.0, 1), or it changed in the cloud
- * (online_only): no copy of that version is the file as it is now. */
-#define BD_SQL_UNREAD(n) \
-    "EXISTS(SELECT 1 FROM unread_files uf WHERE uf.node_id=" n ".id AND uf.version_id IS " n ".current_version_id)"
-#define BD_SQL_NOT_CURRENT(n) \
-    "(" BD_SQL_UNREAD(n) " OR EXISTS(SELECT 1 FROM online_only xo WHERE xo.node_id=" n ".id AND xo.changed<>0"  \
-    " AND xo.version_id IS " n ".current_version_id))"
+ * read it (nodes.unread; critique 0.26.0, 1), or it changed in the cloud
+ * (nodes.cloud): no copy of that version is the file as it is now. */
+#define BD_SQL_UNREAD(n) "(" n ".unread<>0)"
+#define BD_SQL_NOT_CURRENT(n) "(" n ".unread<>0 OR " n ".cloud=2)"
+/* A file's size as last found, also when it could not be read then. */
+#define BD_SQL_SIZE_NOW(n) "(CASE WHEN " n ".unread<>0 THEN COALESCE(" n ".unread_size," n ".size) ELSE " n ".size END)"
+/* How many bytes of file n (its version of size bytes) are holes; 0 when
+ * none are known. */
+#define BD_SQL_HOLES(n, size)                                                                              \
+    "(CASE WHEN " n ".data_bytes IS NOT NULL AND " n ".data_size=" size " AND " n ".data_size-" n ".data_bytes>=" BD_HOLES_MIN_SQL \
+    " THEN " n ".data_size-" n ".data_bytes ELSE 0 END)"
 
 /* 1 when so many files changed that bd_mass_change_hold has something to
  * mark (or that could not be told). */
@@ -588,8 +592,9 @@ typedef struct {
     const char *rel_path;
     int64_t size, size_now; /* size_now: also when the scan could not read it */
     int deleted, left_out, deleted_ack; /* deleted_ack: bd_pass_files only */
-    int unread, unread_why; /* BD_SQL_UNREAD */
-    int online;             /* online only: 1 never read, 2 changed in the cloud */
+    int unread, unread_why; /* BD_SQL_UNREAD; nodes.unread */
+    int64_t unread_size;    /* its size then, or -1 */
+    int online;             /* nodes.cloud: 1 a cloud file not on this PC, 2 changed in the cloud */
     int n_copies;
     const bd_pass_copy *copies;
     /* bd_pass_one only. */
@@ -621,7 +626,8 @@ int bd_pass_files(bd_pass *w, int64_t source_id, const char *under, int with_del
  * on the disk of a root (temp.same_disk). */
 int bd_pass_counts(const bd_pass *w, const bd_pass_file *f, const bd_pass_copy *c);
 int bd_pass_same_disk(const bd_pass *w, int64_t media_id, int64_t source_id);
-/* One file: node_id, source_id, current and size set by the caller. */
+/* One file: node_id, source_id, current, size, unread_why, unread_size and
+ * online set by the caller. */
 int bd_pass_one(bd_pass *w, bd_pass_file *f);
 
 /* What is in a folder, at any depth. */

@@ -51,7 +51,8 @@ static const char *SCHEMA_SQL =
     "  added_ms INTEGER NOT NULL,"
     "  last_scan_ms INTEGER,"
     "  active INTEGER NOT NULL DEFAULT 1," /* 0: no longer backed up; its files stay in the catalog */
-    "  stopped_ms INTEGER);"            /* when active last became 0 (sources_stopped); NULL if not known */
+    "  stopped_ms INTEGER,"             /* when active last became 0 (sources_stopped); NULL if not known */
+    "  unlisted_ms INTEGER);"           /* when a scan could not list the folder itself; NULL: it could */
     "CREATE TABLE IF NOT EXISTS nodes("
     "  id INTEGER PRIMARY KEY,"
     "  source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,"
@@ -77,6 +78,30 @@ static const char *SCHEMA_SQL =
     "  gap_from_ms INTEGER, gap_to_ms INTEGER, gap_n INTEGER NOT NULL DEFAULT 0,"
     "  gone_mark INTEGER,"              /* which deletions are newer than a mark (BD_SQL_GONE_MARK; nodes_gone_mark) */
     "  gone_held_ms INTEGER,"           /* found deleted in a mass change not yet accepted (bd_mass_change_hold) */
+    /* Why its current version is not the file as it is now, if so (a file
+     * whose current version changes has neither, whoever changes it):
+     * unread, a bd_unread_why, a new or changed file no scan has read yet,
+     * unread_size and unread_ms as and when it was found; cloud, 1 not on
+     * this PC and not changed that is known, 2 the cloud has a newer
+     * version than this. Of a folder, unread is that the last scan could not
+     * list it (of the root itself: sources.unlisted_ms). */
+    "  unread INTEGER NOT NULL DEFAULT 0, unread_size INTEGER, unread_ms INTEGER,"
+    "  cloud INTEGER NOT NULL DEFAULT 0,"
+    /* Its change time (POSIX st_ctime, NTFS ChangeTime) when a scan last
+     * read or recorded it. A file whose change time moved is read again
+     * though its size and modified time are the same: a program can put a
+     * modified time back, not a change time. NULL: recorded by the next
+     * scan, not read. -1: no change time is known (FAT, exFAT) and the
+     * file was read within its modified-time step of when it was last
+     * modified, so it is read again at the next scan. */
+    "  ctime_ns INTEGER,"
+    /* What the last scan found that matters when it is copied: efs 1 when
+     * Windows encrypts the file itself (EFS), whose copies on a drive that
+     * is not encrypted are then not encrypted; data_bytes, for a file that
+     * may have holes (empty ranges that take no room, as in a virtual
+     * disk), how much of it is data, measured when it was data_size bytes. */
+    "  efs INTEGER NOT NULL DEFAULT 0, data_size INTEGER, data_bytes INTEGER,"
+    "  kind INTEGER,"                   /* a file: which of kinds it is one of (facts.c); written by bd_commit alone */
     /* A file and a folder that had one name, one after the other, have a
      * row each: at most one of them is not deleted. */
     "  UNIQUE(source_id, rel_path, is_dir));"
@@ -187,30 +212,6 @@ static const char *SCHEMA_SQL =
     "  rel_path TEXT NOT NULL,"
     "  added_ms INTEGER NOT NULL,"
     "  PRIMARY KEY(source_id, rel_path));"
-    /* Each file's change time (POSIX st_ctime, NTFS ChangeTime) when a
-     * scan last read or recorded it. A file whose change time moved is read
-     * again though its size and modified time are the same: a program can
-     * put a modified time back, not a change time. A file with no row (the
-     * first scan by a BRODALF that keeps them) is recorded, not read.
-     * Written only when it changed. -1: no change time is known (FAT,
-     * exFAT) and the file was read within its modified-time step of when
-     * it was last modified, so it is read again at the next scan. Earlier
-     * versions of BRODALF do not know this table and leave it be. */
-    "CREATE TABLE IF NOT EXISTS file_change_times("
-    "  node_id INTEGER PRIMARY KEY REFERENCES nodes(id) ON DELETE CASCADE,"
-    "  ctime_ns INTEGER NOT NULL);"
-    /* What the last scan found about a file that matters when it is
-     * copied, for files where it found something: efs 1 when Windows
-     * encrypts the file itself (EFS), whose copies on a drive that is not
-     * encrypted are then not encrypted; data_bytes, for a file that may
-     * have holes (empty ranges that take no room, as in a virtual disk),
-     * how much of it is data, measured when it was size bytes. Earlier
-     * versions of BRODALF do not know this table and leave it be. */
-    "CREATE TABLE IF NOT EXISTS file_traits("
-    "  node_id INTEGER PRIMARY KEY REFERENCES nodes(id) ON DELETE CASCADE,"
-    "  efs INTEGER NOT NULL DEFAULT 0,"
-    "  size INTEGER NOT NULL DEFAULT 0,"
-    "  data_bytes INTEGER);"
     /* Files a bit-rot scan found changed while their size and time were
      * not, until the user accepts the change or a scan finds the file
      * right again. version_id is the version on record when it was found:
@@ -257,20 +258,9 @@ static const char *SCHEMA_SQL =
     "  save_id TEXT PRIMARY KEY,"
     "  revision INTEGER NOT NULL,"
     "  saved_ms INTEGER NOT NULL);"
-    /* What the last scan found, kept so that a later run knows it too
-     * (each command-line command is a run of its own). Cloud files not on
-     * this PC: changed 1 if the cloud has a newer version than the
-     * catalog's; version_id is the file's version when the scan saw it,
-     * and the entry stands only while that is still the file's version.
-     * Each scan of a root replaces its entries. And the physical disk each
-     * backup root is on (bd_refresh_uncounted), as the last scan that
-     * found the root read it (read_ms); a NULL serial when the disk cannot
-     * be told. Earlier versions of BRODALF do not know these tables and
-     * leave them be. */
-    "CREATE TABLE IF NOT EXISTS online_only("
-    "  node_id INTEGER PRIMARY KEY REFERENCES nodes(id) ON DELETE CASCADE,"
-    "  changed INTEGER NOT NULL,"
-    "  version_id INTEGER);"
+    /* The physical disk each backup root is on (bd_refresh_uncounted), as
+     * the last scan that found the root read it (read_ms); a NULL serial
+     * when the disk cannot be told. */
     "CREATE TABLE IF NOT EXISTS root_disks("
     "  source_id INTEGER PRIMARY KEY REFERENCES sources(id) ON DELETE CASCADE,"
     "  model TEXT, serial TEXT, disk_bytes INTEGER,"
@@ -293,24 +283,21 @@ static const char *SCHEMA_SQL =
     "  line TEXT NOT NULL,"
     "  rel_path TEXT,"
     "  PRIMARY KEY(source_id, path_key)) WITHOUT ROWID;"
-    /* What the scans could not read, until one does (critique 0.26.0, 1):
-     * files found new or changed (why, bd_unread_why; size as found), and
-     * folders that could not be listed (rel_path '' the root itself).
-     * version_id is the file's version then, NULL for a file never read:
-     * the entry stands only while that is still the file's version, and
-     * until then no copy counts as the file as it is now. Earlier versions
-     * of BRODALF do not know these tables and leave them be. */
-    "CREATE TABLE IF NOT EXISTS unread_files("
-    "  node_id INTEGER PRIMARY KEY REFERENCES nodes(id) ON DELETE CASCADE,"
-    "  why INTEGER NOT NULL,"
-    "  size INTEGER NOT NULL,"
-    "  version_id INTEGER,"
-    "  found_ms INTEGER NOT NULL);"
-    "CREATE TABLE IF NOT EXISTS unread_folders("
-    "  source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,"
-    "  rel_path TEXT NOT NULL,"
-    "  found_ms INTEGER NOT NULL,"
-    "  PRIMARY KEY(source_id, rel_path));"
+    /* Every file is one of a few kinds: those of one root, in one
+     * situation, whose copies are on the same drives in the same condition
+     * (facts.c says how it is written). How many files each kind has is
+     * where every headline comes from; which kind a file is, nodes.kind.
+     * bytes: their sizes as recorded, bytes_now as last found. */
+    "CREATE TABLE IF NOT EXISTS kinds("
+    "  id INTEGER PRIMARY KEY,"
+    "  source_id INTEGER NOT NULL, situation INTEGER NOT NULL, held TEXT NOT NULL, older TEXT NOT NULL,"
+    "  files INTEGER NOT NULL, bytes INTEGER NOT NULL, bytes_now INTEGER NOT NULL,"
+    "  UNIQUE(source_id, situation, held, older));"
+    "CREATE INDEX IF NOT EXISTS nodes_kind ON nodes(kind) WHERE kind IS NOT NULL;"
+    "CREATE INDEX IF NOT EXISTS nodes_unlisted ON nodes(source_id) WHERE is_dir=1 AND unread<>0;"
+    "CREATE INDEX IF NOT EXISTS nodes_unread ON nodes(source_id) WHERE is_dir=0 AND unread<>0;"
+    "CREATE INDEX IF NOT EXISTS nodes_cloud ON nodes(source_id) WHERE cloud<>0;"
+    "CREATE INDEX IF NOT EXISTS nodes_efs ON nodes(source_id) WHERE efs<>0;"
     /* Damaged or missing copies of older versions (or of deleted files),
      * which no backup writes again, that the user said to stop listing
      * (bd_media_accept_old_bad). Earlier versions of BRODALF do not know

@@ -13,19 +13,14 @@
 
 #define PLACE(m) BD_SQL_PLACE(m)
 
-/* A file's size as the last scan found it, also when it could not read it. */
-#define SIZE_NOW(n)                                                                                      \
-    "COALESCE((SELECT us.size FROM unread_files us WHERE us.node_id=" n ".id AND us.version_id IS " n ".current_version_id)," \
-    " " n ".size)"
-
 /* The files short of the goal are worked out for all of them at once and
  * kept in temp.risk_files and temp.risk_groups while nothing changes
  * (survey.c). "older" there means the file changed since its last backup:
  * no good copy of the current version anywhere, but an older version has
- * one. A cloud file edited elsewhere (online_only, changed) has a newer
+ * one. A cloud file edited elsewhere (nodes.cloud) has a newer
  * version than the catalog's current one, only in the cloud: it counts as
  * changed since its last backup, with no copies of that version. So does a
- * file that changed and that the scan could not read (unread_files; critique
+ * file that changed and that the scan could not read (nodes.unread; critique
  * 0.26.0, 1). oo is 1 for a cloud file never on this PC, 2 for one changed in
  * the cloud, 3 for one changed here and not read, 4 for any other never
  * read. Each disk with a copy is a place (BD_SQL_PLACE), so the places are
@@ -104,8 +99,7 @@ static bd_status at_risk(bd_catalog *cat, const bd_target *t, int64_t source_id,
 
     int more = risk_begin(cat,
                            "SELECT r.id, r.source_id, s.name, n.rel_path, r.size, r.cp, r.older, r.oo,"
-                           " CASE WHEN r.oo<3 THEN 0 ELSE COALESCE((SELECT u.why FROM unread_files u WHERE u.node_id=r.id"
-                           "  AND u.version_id IS r.v),1) END"
+                           " CASE WHEN r.oo<3 THEN 0 ELSE COALESCE(NULLIF(n.unread,0),1) END"
                            " FROM temp.risk_files r JOIN nodes n ON n.id=r.id JOIN sources s ON s.id=r.source_id"
                            " WHERE ?3=0 OR r.source_id=?3"
                            " ORDER BY r.cp, s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE",
@@ -212,7 +206,7 @@ bd_status bd_list_largest(bd_catalog *cat, int limit, bd_risk_fn fn, void *ctx)
     sqlite3_stmt *q;
     if (limit <= 0) limit = 100;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT n.id, n.source_id, s.name, n.rel_path, " SIZE_NOW("n") " AS now, n.current_version_id"
+                           "SELECT n.id, n.source_id, s.name, n.rel_path, " BD_SQL_SIZE_NOW("n") " AS now, n.current_version_id, n.unread, n.cloud"
                            " FROM nodes n JOIN sources s ON s.id=n.source_id WHERE n.is_dir=0 AND n.deleted=0 AND " BD_SQL_ACTIVE("n")
                            " ORDER BY now DESC LIMIT ?1",
                            -1, &q, NULL) != SQLITE_OK)
@@ -235,6 +229,9 @@ bd_status bd_list_largest(bd_catalog *cat, int limit, bd_risk_fn fn, void *ctx)
         info.rel_path = (const char *)sqlite3_column_text(q, 3);
         info.size = f.size = sqlite3_column_int64(q, 4);
         f.current = sqlite3_column_int64(q, 5);
+        f.unread_why = sqlite3_column_int(q, 6);
+        f.unread_size = f.size;
+        f.online = sqlite3_column_int(q, 7);
         if (bd_pass_one(w, &f) != 0) { st = bd_rows_failed(cat, reads, "list the largest files"); break; }
         /* As survey.c counts them. */
         int no_current = f.online == 2 || f.unread || !f.current;
@@ -658,9 +655,7 @@ bd_status bd_risk_unhelped_root(bd_catalog *cat, int64_t source_id, bd_risk_unhe
                            "WITH e AS MATERIALIZED (SELECT k.size AS size, COALESCE((SELECT MAX(CASE WHEN hr.room IS NULL"
                            "   OR hr.room>=k.size - CASE WHEN hr.holes AND NOT hr.sealed"
                            "   AND NOT EXISTS(SELECT 1 FROM nodes r WHERE r.id=k.id AND " BD_SQL_MARKED("encrypt_paths", "r") ")"
-                           "   THEN COALESCE((SELECT tr.size-tr.data_bytes"
-                           "   FROM file_traits tr WHERE tr.node_id=k.id AND tr.size=k.size AND tr.data_bytes IS NOT NULL"
-                           "   AND tr.size-tr.data_bytes>=" BD_HOLES_MIN_SQL "),0) ELSE 0 END THEN 2 ELSE 1 END)"
+                           "   THEN (SELECT " BD_SQL_HOLES("r", "k.size") " FROM nodes r WHERE r.id=k.id) ELSE 0 END THEN 2 ELSE 1 END)"
                            "  FROM temp.risk_helps rh JOIN temp.help_room hr ON hr.media_id=rh.media_id WHERE rh.g=k.g),0) AS lvl"
                            " FROM temp.risk_files k WHERE k.oo=0 AND (?3=0 OR k.source_id=?3)"
                            "  AND NOT EXISTS(SELECT 1 FROM temp.pv_out lo WHERE lo.source_id=k.source_id))"

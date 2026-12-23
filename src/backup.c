@@ -1797,7 +1797,7 @@ static int damaged_on_pc(bd_catalog *cat, const backup_item *it, const char *pat
         return 0;
     sqlite3_stmt *q;
     int64_t kept = 0;
-    if (sqlite3_prepare_v2(cat->db, "SELECT ctime_ns FROM file_change_times WHERE node_id=?", -1, &q, NULL) != SQLITE_OK) return 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT ctime_ns FROM nodes WHERE id=? AND ctime_ns IS NOT NULL", -1, &q, NULL) != SQLITE_OK) return 0;
     sqlite3_bind_int64(q, 1, it->node_id);
     if (sqlite3_step(q) == SQLITE_ROW) kept = sqlite3_column_int64(q, 0);
     sqlite3_finalize(q);
@@ -2973,10 +2973,9 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
                                  plain_only, goal.copies);
     char *item_sql = bd_sprintf("SELECT n.id, n.rel_path, n.size, n.mtime_ns, s.path, s.name, v.id, v.hash, v.version_no, v.size,"
                                 " " BD_SQL_MARKED("stars", "n") ", " BD_SQL_MARKED("encrypt_paths", "n") ","
-                                " COALESCE(tr.efs,0), CASE WHEN tr.data_bytes IS NOT NULL AND tr.size=v.size"
-                                "  AND tr.size-tr.data_bytes>=" BD_HOLES_MIN_SQL " THEN tr.data_bytes ELSE -1 END"
+                                " n.efs, CASE WHEN " BD_SQL_HOLES("n", "v.size") ">0 THEN n.data_bytes ELSE -1 END"
                                 " FROM temp.bk_order o JOIN nodes n ON n.id=o.node_id JOIN sources s ON s.id=n.source_id"
-                                " JOIN versions v ON v.id=n.current_version_id LEFT JOIN file_traits tr ON tr.node_id=n.id"
+                                " JOIN versions v ON v.id=n.current_version_id"
                                 " WHERE o.seq>COALESCE((SELECT x.seq FROM temp.bk_order x WHERE x.node_id=?2),0) AND" TODO_MANY_COND
                                 "%s ORDER BY o.seq LIMIT 256",
                                 plain_only);
@@ -4008,9 +4007,8 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
                            " EXISTS(SELECT 1 FROM copies rc WHERE rc.version_id=v.id AND rc.media_id=?1"
                            "   AND rc.state IN ('bad','missing')) AS again,"
                            " " BD_SQL_MARKED("encrypt_paths", "n") " AS enc,"
-                           " CASE WHEN tr.data_bytes IS NOT NULL AND tr.size=v.size AND tr.size-tr.data_bytes>=" BD_HOLES_MIN_SQL
-                           "  THEN tr.size-tr.data_bytes ELSE 0 END AS holes"
-                           " FROM nodes n JOIN versions v ON v.id=n.current_version_id LEFT JOIN file_traits tr ON tr.node_id=n.id"
+                           " " BD_SQL_HOLES("n", "v.size") " AS holes"
+                           " FROM nodes n JOIN versions v ON v.id=n.current_version_id"
                            " WHERE" TODO_WHERE ")) t",
                            -1, &q, NULL) != SQLITE_OK) {
         free(root);
@@ -4268,12 +4266,11 @@ static bd_status fit_walk(bd_catalog *cat, int64_t media_id, int64_t short_of, c
                            " " BD_SQL_NOT_CURRENT("n") " AS stale,"
                            " EXISTS(SELECT 1 FROM temp.same_disk sd WHERE sd.media_id=?1 AND sd.source_id=n.source_id) AS ondisk, v.size AS size, " BD_SQL_MARKED("encrypt_paths", "n") " AS enc,"
                            " " BD_SQL_MARKED("stars", "n") " AS star,"
-                           " CASE WHEN tr.data_bytes IS NOT NULL AND tr.size=v.size AND tr.size-tr.data_bytes>=" BD_HOLES_MIN_SQL
-                           "  THEN tr.size-tr.data_bytes ELSE 0 END AS holes,"
+                           " " BD_SQL_HOLES("n", "v.size") " AS holes,"
                            " (SELECT " BD_SQL_COPIES("c") " FROM copies c WHERE c.version_id=v.id AND c.state='ok' AND " BD_SQL_COUNTS("c") ") AS cp,"
                            " EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.state='ok' AND " BD_SQL_COUNTS("c")
                            "   AND " BD_SQL_DISK("c.media_id") "=?8) AS here"
-                           " FROM nodes n JOIN versions v ON v.id=n.current_version_id LEFT JOIN file_traits tr ON tr.node_id=n.id"
+                           " FROM nodes n JOIN versions v ON v.id=n.current_version_id"
                            " WHERE" TODO_WHERE ")"
                            " SELECT size + CASE WHEN ?5<>0 OR enc THEN size/1024 + 4096 ELSE 0 END"
                            "  - CASE WHEN ?5=0 AND NOT enc AND ?9<>0 THEN holes ELSE 0 END,"
@@ -4410,7 +4407,7 @@ int64_t bd_mass_change_since(bd_catalog *cat, int64_t media_id)
     " FROM nodes n JOIN sources s ON s.id=n.source_id JOIN versions v ON v.id=n.current_version_id"
 
 /* The files no scan read as they are now, in the roots backed up: never
- * read, or changed since (unread_files). A never-read file with no entry
+ * read, or changed since (nodes.unread). A never-read file with no reason
  * was found by a scan stopped before it, or by an earlier BRODALF. */
 int64_t bd_files_unread(bd_catalog *cat, bd_pending_fn fn, void *ctx)
 {
@@ -4429,15 +4426,12 @@ int64_t bd_files_unread_root(bd_catalog *cat, int64_t source_id, bd_pending_fn f
     if (none) return 0;
     int64_t key = bd_memo_key(cat);
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT n.id, n.source_id, s.name, n.rel_path, COALESCE(u.size,0), n.current_version_id IS NOT NULL,"
-                           " CASE WHEN EXISTS(SELECT 1 FROM online_only o WHERE o.node_id=n.id AND o.version_id IS n.current_version_id)"
-                           "  THEN ?2 ELSE COALESCE(u.why,?3) END, COALESCE(u.found_ms,0)"
-                           " FROM (SELECT id FROM nodes WHERE is_dir=0 AND current_version_id IS NULL"
-                           "  UNION SELECT node_id FROM unread_files) w JOIN nodes n ON n.id=w.id"
-                           " JOIN sources s ON s.id=n.source_id"
-                           " LEFT JOIN unread_files u ON u.node_id=n.id AND u.version_id IS n.current_version_id"
+                           "SELECT n.id, n.source_id, s.name, n.rel_path, CASE WHEN n.unread<>0 THEN COALESCE(n.unread_size,0) ELSE 0 END,"
+                           " n.current_version_id IS NOT NULL, CASE WHEN n.cloud<>0 THEN ?2 WHEN n.unread<>0 THEN n.unread ELSE ?3 END,"
+                           " CASE WHEN n.unread<>0 THEN COALESCE(n.unread_ms,0) ELSE 0 END"
+                           " FROM nodes n JOIN sources s ON s.id=n.source_id"
                            " WHERE n.is_dir=0 AND n.deleted=0 AND s.active<>0 AND (?1=0 OR n.source_id=?1)"
-                           " AND (n.current_version_id IS NULL OR u.node_id IS NOT NULL)"
+                           " AND (n.current_version_id IS NULL OR n.unread<>0)"
                            " ORDER BY s.name, n.rel_path",
                            -1, &q, NULL) != SQLITE_OK)
         return -1;
@@ -4475,7 +4469,9 @@ int64_t bd_folders_unread(bd_catalog *cat, int64_t source_id, bd_folder_unread_f
     int64_t reads = cat ? cat->reads_failed : 0;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT f.source_id, s.name, f.rel_path, f.found_ms FROM unread_folders f JOIN sources s ON s.id=f.source_id"
+                           "SELECT f.source_id, s.name, f.rel_path, f.found_ms FROM (SELECT source_id, rel_path, unread_ms AS found_ms FROM nodes"
+                           "  INDEXED BY nodes_unlisted WHERE is_dir=1 AND unread<>0 AND deleted=0"
+                           "  UNION ALL SELECT id, '', unlisted_ms FROM sources WHERE unlisted_ms IS NOT NULL) f JOIN sources s ON s.id=f.source_id"
                            " WHERE s.active<>0 AND (?1=0 OR f.source_id=?1) ORDER BY s.name, f.rel_path",
                            -1, &q, NULL) != SQLITE_OK)
         return -1;
@@ -4959,8 +4955,7 @@ static void then_path_take(const char *then, char **root_name, char **rel)
  * (BD_SQL_NOT_CURRENT), nor before it was deleted. With ?7 (before_ms):
  * found changed so by then, and v the contents known then. */
 #define NEWEST_UNREAD(n, v)                                                                             \
-    "(CASE WHEN ?7>0 THEN " v ".id IS " n ".current_version_id AND EXISTS(SELECT 1 FROM unread_files uf"   \
-    "   WHERE uf.node_id=" n ".id AND uf.version_id IS " n ".current_version_id AND uf.found_ms<?7)"       \
+    "(CASE WHEN ?7>0 THEN " v ".id IS " n ".current_version_id AND " n ".unread<>0 AND " n ".unread_ms<?7"   \
     "  WHEN ?4=3 AND " n ".deleted=0 THEN 0 ELSE " BD_SQL_NOT_CURRENT(n) " END)"
 
 bd_status bd_list_earlier_burst(bd_catalog *cat, bd_changed_fn fn, void *ctx, int64_t *count)
@@ -5142,8 +5137,8 @@ static void note_conflict(bd_catalog *cat, int64_t version_id, const char *sourc
  * it has the size (?2) of the version restored: its file is node ?1, or the
  * one version ?3 is of. */
 #define TRAITS_SQL                                                                                      \
-    "SELECT data_bytes FROM file_traits WHERE node_id=COALESCE(NULLIF(?1,0),(SELECT node_id FROM versions WHERE id=?3))" \
-    " AND data_bytes IS NOT NULL AND size=?2 AND size-data_bytes>=" BD_HOLES_MIN_SQL
+    "SELECT n.data_bytes FROM nodes n WHERE n.id=COALESCE(NULLIF(?1,0),(SELECT node_id FROM versions WHERE id=?3))" \
+    " AND " BD_SQL_HOLES("n", "?2") ">0"
 
 /* "1|<dest_root>": the place restore_checked's rows are for. */
 static char *checked_place(int flat, const char *dest_root)

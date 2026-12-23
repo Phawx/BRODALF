@@ -385,8 +385,8 @@ bd_status bd_efs_files(bd_catalog *cat, int64_t source_id, int64_t *files, int64
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT COUNT(*), COALESCE(SUM(NOT " BD_SQL_MARKED("encrypt_paths", "n") "),0)"
-                           " FROM file_traits t JOIN nodes n ON n.id=t.node_id"
-                           " WHERE t.efs<>0 AND n.is_dir=0 AND n.deleted=0 AND (?1=0 OR n.source_id=?1) AND " BD_SQL_ACTIVE("n"),
+                           " FROM nodes n INDEXED BY nodes_efs"
+                           " WHERE n.efs<>0 AND n.is_dir=0 AND n.deleted=0 AND (?1=0 OR n.source_id=?1) AND " BD_SQL_ACTIVE("n"),
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "count the files Windows encrypts");
     sqlite3_bind_int64(q, 1, source_id);

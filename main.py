@@ -1,59 +1,65 @@
 from jj import *
 src=Path("C:/Users/anna/Files"); D=src/"Documents"; P=src/"Pictures"
-make(D); make(P,30,3,5); (D/"Empty folder").mkdir()
+make(D); make(P,30,3,5)
 db="C:/Users/anna/family.brodalf"
 cli("new",db,D,P,quiet=True); cli("scan",db,quiet=True)
-R=Drive("RED",mb=1300); B=Drive("BLUE",mb=1300)
-cli("drive",db,R.root,"Red"); cli("drive",db,B.root,"Blue"); cli("backup",db,R.root,B.root)
-v1=sha(D/"Folder 0"/"doc 000.txt")
-wfile(D/"Folder 0"/"doc 000.txt","edited v2"); (P/"Folder 2").rename(P/"Holiday 2026"); (D/"Folder 3"/"doc 003.txt").unlink()
-for i in range(4): wfile(D/"New"/f"n{i}.txt",f"new {i}")
-cli("scan",db); cli("backup",db,B.root)     # only Blue has the latest
-T=tree(src)
+R=Drive("RED",mb=1500); B=Drive("BLUE",mb=1500)
+cli("drive",db,R.root,"Red",quiet=True); cli("drive",db,B.root,"Blue",quiet=True); cli("backup",db,R.root,B.root,quiet=True)
+B.unplug()
 setapp(App(db,5)); maxi(); idle()
-@step("restore everything elsewhere, only Red in")
+@step("add a root by window")
 def _():
-    B.unplug(); time.sleep(2); tab(6); body(); press("Restore everything"); time.sleep(1); shot("e1"); dd(); press("Restore it too")
-    out=Path("C:/restored"); out.mkdir(); pick(out); time.sleep(1); shot("e2"); dd()
+    make(src/"Music",20,2,4); tab(1); press("Add backup root"); shot("add"); dd(); pick(src/"Music"); time.sleep(1); idle(); shot("added"); dd(); closeall(); body(); head()
+@step("add folder inside a root; add parent")
+def _():
+    press("Add backup root"); pick(D/"Folder 1"); time.sleep(1); shot("inside"); dd(); closeall(); 
+    press("Add backup root"); pick(src); time.sleep(1); shot("parent"); dd(); closeall()
+@step("rename a root's folder")
+def _():
+    (src/"Pictures").rename(src/"My photos"); scan("renamed root"); shot("rr"); 
     for i in range(3):
-        if dlg(): press("Restore") or press("Continue") or press("OK"); time.sleep(1); idle(); shot(f"e3{i}"); dd()
-    end("e4"); closeall(); body(); head(); cmp(T,out)
-    B.plug(); time.sleep(4); shot("blue back"); dd(); body(); head()
-    press("Continue the restore") if not dlg() else None
-    time.sleep(1); end("e5"); 
-    for i in range(3):
-        if dlg(): press("Restore") or press("Continue") or press("OK"); time.sleep(1); idle(); shot(f"e6{i}"); dd()
-    closeall(); body(); cmp(T,out)
-@step("one older version")
+        d=[w for w in dlg() if w.is_enabled()]
+        if not d: break
+        r=press("Say where") or press("Choose where") or press("It is") 
+        if not r: break
+        time.sleep(1.2); shot(f"rr{i}"); dd(); pick(src/"My photos"); time.sleep(1.5); idle(); dd()
+    closeall(); body(); head(); shot("rr main")
+@step("change where by menu")
 def _():
-    tab(1); treesel("Documents"); lvselect(129,"Folder 0"); cur().keys("{ENTER}"); time.sleep(1); lvselect(129,"doc 000"); body()
-    lvselect(None,"v1"); 
-    from pywinauto import mouse
-    cur().keys("+{F10}"); time.sleep(.8); shot("version menu"); menupop(); choose("Restore"); time.sleep(1); shot("vr"); dd()
-    o=Path("C:/oldver"); o.mkdir(parents=True,exist_ok=True); pick(o); end("vr2"); closeall(); print(tree(o), "v1 is", v1)
-@step("new PC: no database, other user, only Red")
+    cur().menu("Tools->Change where a backup root is..."); time.sleep(1); shot("ch"); dd(); menupop(); choose("Pictures"); time.sleep(1); shot("ch1"); dd(); 
+    pick(src/"My photos"); time.sleep(1.5); idle(); shot("ch2"); dd(); closeall(); scan("ch3"); closeall(); body(); head()
+@step("move folder between roots; delete root folder")
 def _():
-    closeall(); cur().close(); os.remove(db); shutil.rmtree(os.path.expandvars(r"%LOCALAPPDATA%\BRODALF"),ignore_errors=True)
-    shutil.rmtree(src); B.unplug()
-    setapp(App(None)); maxi(); shot("np0"); dd()
-    press("Recover the database") if dlg() else cur().menu("File->Recover the database from a backup drive..."); time.sleep(2); shot("np1"); dd()
-    if not dlg(): return
-    nd=Path("C:/Users/bob/Documents"); nd.mkdir(parents=True,exist_ok=True)
-    for i in range(5):
-        if any(c.class_name()=="DUIViewWndClassName" for w in dlg() for c in w.descendants()): pick(nd/"family.brodalf")
-        else: press("Open it") or press("Recover") or press("Use") or press("OK") or press("Yes") or press("Save")
-        time.sleep(1.5); idle(); shot(f"np2{i}"); dd()
-        if not dlg(): break
-    closeall(); body(); head(); tab(6); body(); shot("np restore")
-@step("then blue")
+    shutil.move(D/"Folder 5", src/"Music"/"Folder 5"); scan("moved"); closeall(); body(); head()
+    popup("Back up...","mb"); choose("Red"); end("bk red"); closeall(); body(); head()
+vis(R,src=src)
+@step("pulled out in the middle of a backup")
 def _():
-    B.plug(); time.sleep(5); shot("np blue"); dd(); body(); head()
-@step("restore all on the new pc")
+    B.plug(); time.sleep(4); dd(); closeall()
+    for i in range(12): wfile(src/"Music"/"big"/f"b{i}.wav", rnd(25<<20))
+    scan("bigscan"); closeall(); popup("Back up...","mb2"); choose("Blue"); time.sleep(.5); shot("running")
+    try: B.unplug()
+    except Exception as e: print("unplug",e)
+    time.sleep(1); end("pulled"); shot("pulled2"); body(); head(); closeall()
+    B.plug(); time.sleep(4); shot("back in"); dd(); body(); head(); big(); time.sleep(1); end("again"); closeall(); body(); head()
+vis(B,src=src)
+print("tmp left:", [str(p) for p in Path(B.root).rglob("*.brodalf-tmp")])
+@step("ransomware")
 def _():
-    press("Restore everything"); time.sleep(1); shot("nr1"); dd(); press("Only the files"); o=Path("C:/Users/bob/Back"); o.mkdir(parents=True,exist_ok=True); pick(o); time.sleep(1); shot("nr2"); dd()
-    for i in range(3):
-        if dlg(): press("Restore") or press("Continue") or press("OK"); time.sleep(1); idle(); shot(f"nr3{i}"); dd()
-    end("nr4"); body(); head(); cmp(T,o)
-@step("scan after")
+    for b,ds,fs in os.walk(src/"Documents"):
+        for f in fs: wfile(Path(b)/f, rnd(900))
+    scan("rans"); shot("rans"); dd(); closeall(); body(); head(); popup("Back up...","mr"); choose("Red"); time.sleep(1); shot("mass"); dd()
+    press("Show the changed files"); time.sleep(1); shot("massl"); dd(); press("Restore all of these"); time.sleep(1); dd(); o=Path("C:/asbefore"); o.mkdir(); pick(o); time.sleep(1); idle(); shot("massr"); dd(); closeall(); body()
+    print(len(tree(o)),"files restored")
+@step("lost stick")
 def _():
-    closeall(); scan("ns"); closeall(); body(); head(); tab(1); shot("nsf"); body()
+    B.unplug(); time.sleep(2); tab(3); lvselect(None,"Blue"); press("More"); shot("mm"); choose("Mark lost"); time.sleep(1); shot("ml"); dd()
+    press("Mark") or press("Lost") or press("It is lost"); time.sleep(1); shot("ml2"); dd(); closeall(); body(); head()
+@step("full rename/case + clock on a year")
+def _():
+    closeall(); cur().close()
+    print(ps("Stop-Service w32time -ErrorAction SilentlyContinue; Set-Date (Get-Date).AddDays(400)"))
+    try:
+        setapp(App(db,5)); maxi(); idle(); time.sleep(2); shot("year on"); dd(); closeall(); body(); head(); tab(3); shot("yo drives"); body()
+        R.unplug(); time.sleep(2); R.plug(); time.sleep(4); shot("yo plug"); dd(); closeall(); cur().close()
+    finally: print(ps("Set-Date (Get-Date).AddDays(-400)"))

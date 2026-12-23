@@ -1,0 +1,14 @@
+06:15:06.645 ---- readme
+06:15:07.083 BRODALF is open with C:\Users\Anna\Family.brodalf
+06:15:12.492 shot gui-files.png
+06:15:14.543 shot gui-search.png
+06:15:18.393 shot gui-next-backup.png
+06:15:21.739 shot gui-local-backups.png
+06:15:23.973 shot gui-back-up-menu.png
+06:15:29.014 shot gui-drive-details.png: Name: / Where it is kept (optional, a note for you; each drive still counts as a place of its own): / Mark lost or broken... / Check its copies... / Save / Cancel
+06:15:35.185 shot gui-files-at-risk.png: 8 of 101 files (9.8 MB) have fewer than 2 copies in 2 different places. 8 have no copy of their current version at all. Also kept: 1 deleted file (0 short of the goal) and 2 older versions (0 short). / Goal: 2 copies of every file, in 2 different places. / Change goal... / The drives that would fix the most, best first: / Back up to Blue / Files below your goal, fewest copies first: / Close
+06:15:41.296 shot gui-encryption.png
+06:15:55.188 shot gui-restore-plan.png: Restore 76 files to Restored / Choose another folder... / Don't restore
+06:15:56.867 diskpart detach-blue.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. |  | DiskPart successfully detached the virtual disk file.
+06:16:06.717 shot gui-file-details.png
+06:16:07.028 every step did what it should

@@ -1,0 +1,10 @@
+gui-files.png	window	Family.brodalf - BRODALF		1106x793
+gui-search.png	window	Family.brodalf - BRODALF		1106x793
+gui-next-backup.png	window	Family.brodalf - BRODALF		1106x793
+gui-local-backups.png	window	Family.brodalf - BRODALF		1106x793
+gui-back-up-menu.png	menu			1106x330
+gui-drive-details.png	dialog	Drive details	Name: / Where it is kept (optional, a note for you; each drive still counts as a place of its own): / Mark lost or broken... / Check its copies... / Save / Cancel	702x549
+gui-files-at-risk.png	dialog	Files at risk	8 of 101 files (9.8 MB) have fewer than 2 copies in 2 different places. 8 have no copy of their current version at all. Also kept: 1 deleted file (0 short of the goal) and 2 older versions (0 short). / Goal: 2 copies of every file, in 2 different places. / Change goal... / The drives that would fix the most, best first: / Back up to Blue / Files below your goal, fewest copies first: / Close	737x651
+gui-encryption.png	window	Family.brodalf - BRODALF		1106x793
+gui-restore-plan.png	task dialog	BRODALF	Restore 76 files to Restored / Choose another folder... / Don't restore	514x224
+gui-file-details.png	window	Family.brodalf - BRODALF		1106x793

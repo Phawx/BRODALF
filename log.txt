@@ -1,0 +1,61 @@
+display set to 1920x1080: result 0; screen now 1920x1080
+will back up C:\Users\Anna\Documents
+will back up C:\Users\Anna\Pictures
+created C:\Users\Anna\Family.brodalf (database f16d2b53-d5e0-4303-abfa-7278e8ccb124)
+scan it next:  brodalf-cli scan C:\Users\Anna\Family.brodalf
+passphrase set
+If the passphrase is ever forgotten, a recovery key is the only other way in. Make one now and
+print its sheet:  brodalf-cli recovery-key C:\Users\Anna\Family.brodalf --sheet recovery-sheet.html
+  scanning C:\Users\Anna\Documents
+  scanning C:\Users\Anna\Pictures
+scanned 96 files in 11 folders: 96 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+Documents/Taxes is encrypted on every drive from its next copy on; copies made before stay as they are
+This PC encrypts about 300 MB a second, so the 5 MB set to be encrypted in all take under a second of extra work, done while each copy is written: a backup takes about as long as before. Checking and restoring them decrypt at about the same speed. Encrypted copies take about 0.1% more space and need the passphrase to restore.
+set up B:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Users\Anna\Family.brodalf B:\ write
+set up R:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Users\Anna\Family.brodalf R:\ write
+powershell : "Blue" is plugged in at B:\, "Red" at R:\
+At line:6 char:1
++ powershell -ExecutionPolicy Bypass -File tools\ui-screenshots\readme- ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ("Blue" is plugg...\, "Red" at R:\:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+recovery key: VGPFL-WCADH-ZNADR-CWPDD-A7N5Q-HXDUY
+Keep it somewhere safe, away from the drives and the PC.
+wrote a copy of the database with the new recovery key to "Blue"
+wrote a copy of the database with the new recovery key to "Red"
+wrote the recovery sheet to C:\Users\Anna\Recovery sheet.html; print it and keep it somewhere safe, away from the drives and the PC, then delete the file
+Red: 96 copied (151 MB), 0 already there, 0 failed
+Blue: 96 copied (151 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  96 of 96 files, 151 MB of 151 MB, on "Blue"; 96 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  96 of 96 files, 151 MB of 151 MB, on "Red"; 96 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Anna\Family.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+check: 96 copies: 96 read back ok, 0 damaged, 0 missing
+check: 96 copies: 96 read back ok, 0 damaged, 0 missing
+  scanning C:\Users\Anna\Documents
+  scanning C:\Users\Anna\Pictures
+scanned 101 files in 11 folders: 6 new, 2 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+06:15:06.645 ---- readme
+06:15:07.083 BRODALF is open with C:\Users\Anna\Family.brodalf
+06:15:12.492 shot gui-files.png
+06:15:14.543 shot gui-search.png
+06:15:18.393 shot gui-next-backup.png
+06:15:21.739 shot gui-local-backups.png
+06:15:23.973 shot gui-back-up-menu.png
+06:15:29.014 shot gui-drive-details.png: Name: / Where it is kept (optional, a note for you; each drive still counts as a place of its own): / Mark lost or broken... / Check its copies... / Save / Cancel
+06:15:35.185 shot gui-files-at-risk.png: 8 of 101 files (9.8 MB) have fewer than 2 copies in 2 different places. 8 have no copy of their current version at all. Also kept: 1 deleted file (0 short of the goal) and 2 older versions (0 short). / Goal: 2 copies of every file, in 2 different places. / Change goal... / The drives that would fix the most, best first: / Back up to Blue / Files below your goal, fewest copies first: / Close
+06:15:41.296 shot gui-encryption.png
+06:15:55.188 shot gui-restore-plan.png: Restore 76 files to Restored / Choose another folder... / Don't restore
+06:15:56.867 diskpart detach-blue.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. |  | DiskPart successfully detached the virtual disk file.
+06:16:06.717 shot gui-file-details.png
+06:16:07.028 every step did what it should
+
+

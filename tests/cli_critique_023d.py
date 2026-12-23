@@ -149,11 +149,11 @@ if want("U37"):
     _, c37, (d37,) = new_db("u37", drives=("Owl",))
     write(os.path.join(WORK, "src-u37", "docs", "new.txt"), "new " * 500)
     before = reports()
-    o, e = expect(1, "U37: backup, the save refused", "backup", c37, "Owl", "--scan", env=failing(".brodalf.saving", skip=1),
+    o, e = expect(1, "U37: backup, the save refused", "backup", c37, "Owl", "--scan", env=failing(".brodalf-wal", skip=1),
                   err=["the disk is full", "back up again"], no_any="error report")
     if reports() != before:
         bad("U37: an error report was saved for a full disk")
-    o, e = expect(1, "U37: --json", "backup", c37, "Owl", "--scan", "--json", env=failing(".brodalf.saving"))
+    o, e = expect(1, "U37: --json", "backup", c37, "Owl", "--scan", "--json", env=failing(".brodalf-wal", skip=1))
     j = as_json("U37: --json", o)
     if j.get("error", {}).get("kind") != "refused":
         bad("U37: --json kind is not refused\n%s" % o)
@@ -174,20 +174,10 @@ if want("U38"):
     if reports() != before:
         bad("U38: an error report was saved for a read-only folder")
 
-# ---- U207: the temp folder full -----------------------------------------------------
-if want("U207"):
-    _, c207, _ = new_db("u207")
-    full = failing("*/tmp/brodalf-")
-    before = reports()
-    expect(0, "U207: roots, temp folder full", "roots", c207, env=full, any_="temp folder", no_any="error report")
-    expect(0, "U207: scan, temp folder full", "scan", c207, env=full, no_any="error report")
-    if reports() != before:
-        bad("U207: an error report was saved for a full temp folder")
-
-# ---- U209: one-step changes say nothing is done when the save fails --------------
+# ---- U209: one-step changes say nothing is done when the database cannot be written --
 if want("U209"):
     src209, c209, _ = new_db("u209", drives=("Lark",))
-    full = failing(".brodalf.saving")
+    full = failing(".brodalf-wal")
     docs = os.path.join(src209, "docs")
     for what, args in (("star", ("star", c209, src209, "docs")),
                        ("skip", ("skip", c209, "--add", "*.tmp")),
@@ -213,7 +203,7 @@ if want("U36"):
 if want("U39"):
     _, c39, (d39,) = new_db("u39", drives=("Gnat",))
     write(os.path.join(WORK, "src-u39", "docs", "new.txt"), "new " * 500)
-    killed("U39: killed at the first save", os.path.basename(c39), "backup", c39, "Gnat")
+    killed("U39: killed before the first copy is recorded", "*new.txt", "backup", c39, "Gnat", when="after")
     o, e = expect(None, "U39: status after", "status", c39, any_="finds the copies already there",
                   no_any="brodalf-cli verify")
 

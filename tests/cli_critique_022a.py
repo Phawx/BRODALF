@@ -207,10 +207,9 @@ o, e = expect(0, "28: drive-lost on an extra place", "drive-lost", cat, "Cloud f
 expect(0, "found again", "drive-found", cat, "Cloud folder on this PC")
 
 # 21: the cut-short hint names the drive, as it can be pasted.
-media = glob.glob(os.path.join(blue, "BRODALF", "*", "BRODALF.media"))[0]
-ids = dict(l.split("=", 1) for l in open(media).read().splitlines() if "=" in l)
-write(cat + ".job", "BRODALF jobs running, format 1\ncatalog\t%s\njob\t1765100000000\tbackup\t%s\tBlue WD\t\n"
-      % (ids["catalog_uuid"], ids["media_uuid"]))
+subprocess.run([os.path.join(os.path.dirname(CLI), "cli_fixture"), "sql", cat,
+                "INSERT INTO jobs_open(job_id, cut, kind, media_id, detail, started_ms) VALUES(99, 1, 'backup',"
+                " (SELECT id FROM media WHERE label='Blue WD'), '', 1765100000000)"], check=True)
 expect(0, "21: the cut-short hint", "status", cat, err=['verify %s "Blue WD" --unread' % cat], no_err="<drive>")
 expect(0, "21: told, so forgotten", "backup", cat, "Blue WD", err="was cut short")
 # Swapped arguments: said, with the command as it should be.

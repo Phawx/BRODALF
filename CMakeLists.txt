@@ -213,10 +213,6 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(test_pagefile PRIVATE brodalf_core)
     target_include_directories(test_pagefile PRIVATE src)
     add_test(NAME pagefile COMMAND test_pagefile)
-    # SQL in a database file, for the tests in Python.
-    add_executable(dbsql tests/dbsql.c)
-    target_link_libraries(dbsql PRIVATE brodalf_core)
-    target_include_directories(dbsql PRIVATE src)
     add_executable(test_memory tests/test_memory.c)
     target_link_libraries(test_memory PRIVATE brodalf_core)
     target_include_directories(test_memory PRIVATE src)
@@ -328,10 +324,11 @@ if(BRODALF_BUILD_TESTS)
     add_test(NAME cli_restore
              COMMAND ${CMAKE_COMMAND} -DCLI=$<TARGET_FILE:brodalf-cli> -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-restore
                      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_restore.cmake)
-    # After a power cut or a crash: jobs cut short, a save cut short, a
+    # After a power cut or a crash: jobs cut short, a
     # damaged catalog file.
     add_test(NAME cli_after_cut
-             COMMAND ${CMAKE_COMMAND} -DCLI=$<TARGET_FILE:brodalf-cli> -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-after-cut
+             COMMAND ${CMAKE_COMMAND} -DCLI=$<TARGET_FILE:brodalf-cli> -DFIXTURE=$<TARGET_FILE:cli_fixture>
+                     -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-after-cut
                      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_after_cut.cmake)
     # Puts a catalog in a state the command line cannot make (two drives
     # sharing a name, as an earlier version could leave them).
@@ -870,15 +867,9 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME gui_text_026a
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_026a.py ${CMAKE_CURRENT_SOURCE_DIR})
         endif()
-        # A disk that does not confirm the catalog's save (a folder flush
-        # that fails, by tests/no_dir_flush.c): what the command line says
-        # and keeps.
+        # A folder flush that fails, for cli_fixes_023l.
         add_library(no_dir_flush SHARED tests/no_dir_flush.c)
         target_link_libraries(no_dir_flush PRIVATE ${CMAKE_DL_LIBS})
-        add_test(NAME cli_not_confirmed
-                 COMMAND ${CMAKE_COMMAND} -DCLI=$<TARGET_FILE:brodalf-cli> -DSHIM=$<TARGET_FILE:no_dir_flush>
-                         -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-not-confirmed
-                         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_not_confirmed.cmake)
     endif()
     # Power cuts on Windows: the recorder (tests/crashfs/crashfs_win.c, put
     # into brodalf-cli.exe before it runs by crashfs_win_run.exe), for

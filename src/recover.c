@@ -649,24 +649,10 @@ static int id_inside(const char *folder, char *out)
     newest_copy c = {NULL, -1, 0, folder};
     bd_walk(folder, newest_cb, quiet_err, &c);
     if (!c.best) return 0;
-    char name[64];
-    snprintf(name, sizeof(name), "newest-copies-r%08lld.txt", (long long)c.revision);
+    bd_dbheader h;
+    int found = bd_dbh_read(c.best, &h) == BD_DBH_OK;
+    if (found) bd_id_text(h.catalog_id, out);
     free(c.best);
-    p = bd_path_join(folder, name);
-    FILE *f = p ? bd_fopen_own(p) : NULL;
-    free(p);
-    if (!f) return 0;
-    char line[512];
-    int found = 0;
-    for (int i = 0; i < 8 && !found && fgets(line, sizeof(line), f); i++) {
-        const char *d = strstr(line, ", database ");
-        if (d && strlen(d + 11) >= 36 && looks_like_id(d + 11) && (d[47] == ',' || d[47] == ' ')) {
-            memcpy(out, d + 11, 36);
-            out[36] = '\0';
-            found = 1;
-        }
-    }
-    fclose(f);
     return found;
 }
 

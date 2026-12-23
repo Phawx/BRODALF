@@ -155,6 +155,18 @@ int bd_catalog_copy_line(bd_catalog *cat, const char *path, int64_t *revision, i
     if (revision) *revision = (int64_t)h.number;
     if (saved_ms) *saved_ms = h.saved_ms;
     int o = bd_dbh_order(&h, &mine);
+    /* Recovered from an earlier copy of that line, and no drive has a copy
+     * of this one yet: what the other has after it is simply newer. */
+    if (o == BD_DBH_APART && mine.n_ancestors && memcmp(mine.ancestor[0].line, h.line_id, 16) == 0) {
+        sqlite3_stmt *q;
+        int used = 1;
+        if (sqlite3_prepare_v2(cat->db, "SELECT EXISTS(SELECT 1 FROM media_catalog WHERE revision>?1)", -1, &q, NULL) == SQLITE_OK) {
+            sqlite3_bind_int64(q, 1, (int64_t)mine.ancestor[0].last);
+            used = sqlite3_step(q) != SQLITE_ROW || sqlite3_column_int(q, 0);
+            sqlite3_finalize(q);
+        }
+        if (!used) return 2;
+    }
     return o == BD_DBH_NEWER ? 2 : o == BD_DBH_APART ? 0 : 1;
 }
 

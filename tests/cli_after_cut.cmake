@@ -1,15 +1,13 @@
 # The command line after a power cut or a crash: a job cut short is said
 # as the catalog opens, kept by commands that only read (and with --json)
-# and forgotten once a command that changes the catalog has saved; a save
-# cut short before it got its name is finished when it is whole and left
-# alone when it is not, and Recover does not make a catalog over it; a
-# damaged catalog file says how to recover it from
-# a drive, with no error report. Run as
-#   cmake -DCLI=<brodalf-cli> -DWORK=<empty folder to use> -P cli_after_cut.cmake
+# and forgotten once a command that changes the catalog has said it; a
+# damaged catalog file says how to recover it from a drive, with no error
+# report. Run as
+#   cmake -DCLI=<brodalf-cli> -DFIXTURE=<cli_fixture> -DWORK=<empty folder to use> -P cli_after_cut.cmake
 # Everything it writes is under WORK, which is removed at the end.
 
-if(NOT CLI OR NOT WORK)
-    message(FATAL_ERROR "give -DCLI=<brodalf-cli> -DWORK=<folder>")
+if(NOT CLI OR NOT FIXTURE OR NOT WORK)
+    message(FATAL_ERROR "give -DCLI=<brodalf-cli> -DFIXTURE=<cli_fixture> -DWORK=<folder>")
 endif()
 
 file(REMOVE_RECURSE "${WORK}")
@@ -84,67 +82,51 @@ run(0 "new catalog" new "${cat}" "${WORK}/src")
 run(0 "first scan" scan "${cat}")
 run(0 "set up a drive" drive "${cat}" "${WORK}/drive" Drive)
 run(0 "backup" backup "${cat}" "${WORK}/drive")
-gone("${cat}.job" "after a backup that ended")
 
-# A backup cut short leaves the marker naming it (as written while it ran).
-file(GLOB_RECURSE media "${WORK}/drive/BRODALF/*/BRODALF.media")
-file(STRINGS "${media}" cline REGEX "^catalog_uuid=")
-file(STRINGS "${media}" mline REGEX "^media_uuid=")
-string(REPLACE "catalog_uuid=" "" cid "${cline}")
-string(REPLACE "media_uuid=" "" mid "${mline}")
-file(WRITE "${cat}.job" "BRODALF jobs running, format 1\ncatalog\t${cid}\njob\t1765100000000\tbackup\t${mid}\tDrive\t\n")
+# A job as a cut leaves it noted: its row in the catalog.
+function(cut_job values)
+    execute_process(COMMAND "${FIXTURE}" sql "${cat}"
+                            "INSERT INTO jobs_open(job_id, cut, kind, media_id, detail, started_ms) VALUES(99, 1, ${values}, 1765100000000)"
+                    RESULT_VARIABLE rc)
+    if(NOT rc EQUAL 0)
+        message(FATAL_ERROR "the fixture failed")
+    endif()
+endfunction()
+function(job_noted n what)
+    execute_process(COMMAND "${FIXTURE}" sql "${cat}" "SELECT COUNT(*) FROM jobs_open" OUTPUT_VARIABLE out)
+    string(STRIP "${out}" out)
+    if(NOT out STREQUAL "${n}")
+        bad("${what}: ${out} jobs noted, not ${n}")
+        set(failures ${failures} PARENT_SCOPE)
+    endif()
+endfunction()
+job_noted(0 "after a backup that ended")
+
+cut_job("'backup', (SELECT id FROM media WHERE label='Drive'), ''")
 
 run(0 "status after a backup cut short" status "${cat}")
 has("${ERR}" "A backup to \"Drive\"" "status")
 has("${ERR}" "was cut short" "status")
 has("${ERR}" "verify ${cat} \"Drive\" --unread" "status")
 lacks("${OUT}" "cut short" "status's own output")
-there("${cat}.job" "a command that only reads")
+job_noted(1 "a command that only reads")
 run(0 "status --json" status "${cat}" --json)
 lacks("${OUT}" "cut short" "status --json's own output")
-there("${cat}.job" "status --json")
+job_noted(1 "status --json")
 run(0 "backup --json" backup "${cat}" "${WORK}/drive" --json)
-there("${cat}.job" "a command with --json")
+job_noted(1 "a command with --json")
 run(0 "backup" backup "${cat}" "${WORK}/drive")
 has("${ERR}" "was cut short" "the backup")
-gone("${cat}.job" "a backup that said it")
+job_noted(0 "a backup that said it")
 run(0 "status once it was said" status "${cat}")
 lacks("${ERR}" "cut short" "status once it was said")
 
 # A restore cut short: where it was writing, and to run it again.
-file(WRITE "${cat}.job" "BRODALF jobs running, format 1\ncatalog\t${cid}\njob\t1765100000000\trestore\t\t\t${WORK}/out\n")
+cut_job("'restore', NULL, '${WORK}/out'")
 run(0 "check after a restore cut short" check "${cat}" "${WORK}/drive")
 has("${ERR}" "A restore to ${WORK}/out" "check")
 has("${ERR}" "same restore again" "check")
-gone("${cat}.job" "a check that said it")
-
-# The catalog file gone and its last save left whole: finished.
-file(RENAME "${cat}" "${cat}.saving")
-run(0 "status with the save cut short" status "${cat}")
-has("${ERR}" "finished it" "status with the save cut short")
-there("${cat}" "the save finished")
-gone("${cat}.saving" "the save finished")
-
-# A save that is not whole: left as it is, and how to recover.
-set(cat2 "${WORK}/two.brodalf")
-file(WRITE "${cat2}.saving" "BRODALF")
-run(1 "a save cut short that is not whole" status "${cat2}")
-has("${ERR}" "is not whole" "a save not whole")
-has("${ERR}" "brodalf-cli recover <drive> <new database file>" "a save not whole")
-there("${cat2}.saving" "a save not whole")
-gone("${cat2}" "a save not whole")
-# Recover does not make a catalog there: its first save would write over
-# that save. Nothing is touched; another name works.
-run(1 "recover over a save cut short" recover "${WORK}/drive" "${cat2}")
-has("${ERR}" "two.brodalf.saving" "recover over a save cut short")
-has("${ERR}" "another name" "recover over a save cut short")
-gone("${cat2}" "recover over a save cut short")
-file(READ "${cat2}.saving" left)
-if(NOT left STREQUAL "BRODALF")
-    bad("recover over a save cut short changed it: ${left}")
-endif()
-run(0 "recover to another name" recover "${WORK}/drive" "${WORK}/three.brodalf")
-there("${WORK}/three.brodalf" "recover to another name")
+job_noted(0 "a check that said it")
 
 # Damaged catalog files: how to recover, no error report.
 file(WRITE "${WORK}/cut.brodalf" "BRODALF")

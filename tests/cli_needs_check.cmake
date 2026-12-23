@@ -1,8 +1,7 @@
 # The command line with a drive that needs a check (Windows marks a FAT or
 # exFAT drive so when it was not closed properly, until it is checked):
 # said once a command, for the drive that holds the catalog and for a
-# drive used, and nothing left there is removed or written over: the
-# catalog still saves, setting the file it would replace aside. Run as
+# drive used, and nothing left there is removed. Run as
 #   cmake -DCLI=<brodalf-cli-needs-check> -DWORK=<folder> -P cli_needs_check.cmake
 # brodalf-cli-needs-check is brodalf-cli with a test hook
 # (tests/needs_check_hook.c): the folders listed in BRODALF_TEST_NEEDS_CHECK
@@ -148,33 +147,27 @@ run(1 "drive-test write refused" drive-test "${cat}" "${drive}" write --yes)
 has("drive-test write refused" "${ERR}" "the drive was not tested: the drive was not closed properly")
 gone("no test data" "${dir}-drive-test")
 
-# The drive that holds the catalog needs a check: the catalog still saves,
-# the file it replaces set aside beside it.
+# The drive that holds the catalog needs a check: said, and it goes on.
 set(ENV{BRODALF_TEST_NEEDS_CHECK} "${WORK}/k;${drive}")
 file(WRITE "${WORK}/src/c.txt" "charlie")
 run(0 "scan with the catalog's drive needing a check" scan "${cat}")
-has("catalog told" "${ERR}" "brodalf: the drive that holds the database (${cat}) ${not_closed}: the database files it saves over are kept beside it (as ${cat}.kept1 and on).")
+has("catalog told" "${ERR}" "brodalf: the drive that holds the database (${cat}) ${not_closed}.")
 times("${ERR}" "not closed properly")
 if(NOT N EQUAL 1)
     message(SEND_ERROR "scan: said ${N} times, not once:\n${ERR}")
     math(EXPR failures "${failures} + 1")
 endif()
 there("catalog saved" "${cat}")
-there("old catalog kept" "${cat}.kept1")
-gone("no second kept" "${cat}.kept2")
-gone("no save left over" "${cat}.saving")
 # Files short of copies: exit 2, as need gives (UX review 0.19.0, 21).
 run(2 "the scan's change is in the catalog" pending "${cat}" --all)
 has("c.txt pending" "${OUT}" "c.txt")
 
-# A new run: the file there is not its own, so it is set aside again.
 run(0 "backup, the catalog's drive and the drive needing a check" backup "${cat}" "${drive}")
 times("${ERR}" "not closed properly")
 if(NOT N EQUAL 2)
     message(SEND_ERROR "two drives: said ${N} times, not twice:\n${ERR}")
     math(EXPR failures "${failures} + 1")
 endif()
-there("set aside again" "${cat}.kept2")
 
 # The catalog on the drive itself: the drive is said once, as the
 # catalog's.
@@ -187,7 +180,6 @@ if(NOT N EQUAL 1)
     math(EXPR failures "${failures} + 1")
 endif()
 has("one drive: as the catalog's" "${ERR}" "the drive that holds the database (${drive}/c.brodalf)")
-there("set aside on the drive" "${drive}/c.brodalf.kept1")
 set(ENV{BRODALF_TEST_NEEDS_CHECK} "${WORK}/k;${drive}")
 
 # A list of the files over one on a drive that needs a check: refused;

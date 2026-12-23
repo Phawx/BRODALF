@@ -216,7 +216,7 @@ expect(0, "a command after Ctrl+C", "roots", cat, env={"BRODALF_PASSPHRASE": "a 
 rc, out = at_prompt(["check", cat, edrive], "Passphrase:", lambda pid, fd: os.kill(pid, signal.SIGKILL))
 if not os.path.exists(cat + ".lock"):
     print("note: no lock file was left by the killed command")
-expect(0, "a command after one was killed", "roots", cat, env={"BRODALF_PASSPHRASE": "a good passphrase"},
+expect(0, "a command after one was killed", "option", cat, "check_days", "90", env={"BRODALF_PASSPHRASE": "a good passphrase"},
        no_err="in use")
 if os.path.exists(cat + ".lock"):
     bad("the lock file taken over was not removed")

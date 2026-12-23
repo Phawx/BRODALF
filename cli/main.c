@@ -11086,6 +11086,16 @@ static int only_reads(const char *cmd, int argc, char **argv, int npos)
     return 0;
 }
 
+/* Of those, the ones that count copies and do not look at the drives plugged
+ * in on their own. */
+static int looks_at_copies(const char *cmd)
+{
+    static const char *const those[] = {"changed", "export", "largest", "old-versions", "places", "preview", "search", "stars", "tree", "versions"};
+    for (size_t i = 0; i < sizeof(those) / sizeof(those[0]); i++)
+        if (strcmp(cmd, those[i]) == 0) return 1;
+    return 0;
+}
+
 static int run(int argc, char **argv)
 {
     int rc_drv = 0; /* connect_drives, connect_reading: the exit code when a --drive cannot be used */
@@ -11479,6 +11489,26 @@ static int run(int argc, char **argv)
         fprintf(stderr, "note: %s: what this restore notes will not be kept in the database (the files are restored all the same)\n",
                 why ? why : "the database cannot be written");
         free(why);
+    }
+    /* What a drive plugged in tells of itself (it was wiped, it is a copy of
+     * another disk) changes what counts, and a command that only looks keeps
+     * nothing of it for the next: each looks itself. What there is to say of
+     * the drives, status and drives say. */
+    /* A change that cannot be kept is not begun (critique 0.23.0, U38). */
+    if (!reading && bd_catalog_read_only(cat) && strcmp(cmd, "restore") != 0 && strcmp(cmd, "restore-version") != 0 &&
+        bd_catalog_can_save(cat) != BD_OK)
+        return die(cat, strcmp(cmd, "scan") == 0 || strcmp(cmd, "backup") == 0 || strcmp(cmd, "check") == 0 || strcmp(cmd, "verify") == 0
+                            ? "nothing was started" : "nothing was changed");
+    if (reading && looks_at_copies(cmd)) {
+        plug_roots r;
+        memset(&r, 0, sizeof(r));
+        plug_gather(cat, &r);
+        for (int i = 0; i < r.n; i++) {
+            int64_t id;
+            if (has_drive_id(cat, r.roots[i])) bd_media_connect(cat, r.roots[i], &id, NULL, NULL);
+            free(r.roots[i]);
+        }
+        bd_media_note_wiped(cat);
     }
     if (strcmp(cmd, "scan") == 0 || strcmp(cmd, "backup") == 0 || strcmp(cmd, "check") == 0 ||
         strcmp(cmd, "verify") == 0) {
@@ -14002,12 +14032,11 @@ static int run(int argc, char **argv)
          * the drive is named by its name (critique 0.23.0, U61). */
         bd_backup_preview_info pv;
         memset(&pv, 0, sizeof(pv));
-        if (media_id) {
-            /* Plugged in or not, as preview and need find it, so all three
-             * weigh the same free space (critique 0.23.0, U50). */
-            int64_t plugged[64];
-            connect_plugged_as(cat, plugged, 64, 1);
-        }
+        /* Plugged in or not, as preview and need find it, so all three weigh
+         * the same free space (critique 0.23.0, U50); and a drive that was
+         * wiped holds nothing. */
+        int64_t plugged[64];
+        connect_plugged_as(cat, plugged, 64, 1);
         if (media_id && bd_backup_preview(cat, media_id, 0, &pv) != BD_OK) return die(cat, "cannot list what to back up");
         const char *dl = media_id ? label_of(cat, media_id) : "";
         bd_status s = BD_OK;

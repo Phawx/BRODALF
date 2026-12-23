@@ -53,7 +53,9 @@ rules a file system keeps and the worst it may do within them:
 and for each, as a user would after the power came back:
 
   1. the catalog opens (a lock file the cut left is removed first, as on
-     Linux one has to by hand);
+     Linux one has to by hand), read alone and then to be changed: it is a
+     database used in place, whose log takes each change before the file
+     does, and every write to either is in the record;
   2. a check of the drive finds every copy the catalog counts, whole; on a
      drive that ignored flushes it may find copies missing or damaged
      (exit 2, never 1), and then every copy the catalog still counts gives
@@ -138,7 +140,9 @@ import re
 import sys
 import time
 
-SCRATCH_ENDS = (".brodalf-tmp", ".saving", ".recovering", ".lock", ".snapshot", ".job")
+# The catalog's log, and the new file made when its encryption is turned on or
+# off, are its own; the catalog itself is used in place (in_place).
+SCRATCH_ENDS = (".brodalf-tmp", ".lock", ".brodalf-wal", ".brodalf.new")
 
 
 def is_scratch(path):
@@ -149,6 +153,12 @@ def is_scratch(path):
     if "-drive-test" in path:
         return True
     return False
+
+
+def in_place(path):
+    """The catalog on the PC: a database written in place, page by page with
+    its log, so it is judged by opening it (check 1), not by its bytes."""
+    return "/cat/" in path and path.endswith(".brodalf")
 
 
 def sha(b):
@@ -639,6 +649,19 @@ def catalog_folder(drive):
 
 # ---- What is checked, common to the scenarios ------------------------------
 
+def listed(case, base, env):
+    """Every file the catalog holds, with its copies, as export writes it."""
+    out = os.path.join(base, "listed.csv")
+    if os.path.exists(out):
+        os.remove(out)
+    rc, said = case.cli_run(base, ["export", CAT, out], env)
+    if rc != 0:
+        return "exit %d: %s" % (rc, said.strip()[:300])
+    text = open(out, encoding="utf-8", errors="replace").read().replace(base, "")
+    os.remove(out)
+    return text
+
+
 def status_of(case, base, env=None):
     rc, out, err = case.cli_run(base, ["status", CAT, case.scen.label, "--json"], env, split=True)
     j = json_of(out)
@@ -827,6 +850,10 @@ class Scenario:
     def main_env(self, case, base, ctx):
         """For the command itself, recorded and run again."""
         return ctx.get("env")
+
+    def list_env(self, case):
+        """What opens the catalog once the command ran."""
+        return None
 
     def record_checks(self, case):
         """Problems in the recorded run itself, beyond the common ones."""
@@ -1300,6 +1327,9 @@ class Passphrase(PassphraseScenario):
     def main_env(self, case, base, ctx):
         return dict(ctx.get("env") or {}, BRODALF_NEW_PASSPHRASE=NEW_PASS)
 
+    def list_env(self, case):
+        return {"BRODALF_PASSPHRASE": NEW_PASS}
+
     def opens(self, case, base, ctx, bad):
         remove_locks(base)
         ok = [p for p in (OLD_PASS, NEW_PASS) if self.opens_with(case, base, {"BRODALF_PASSPHRASE": p})]
@@ -1500,6 +1530,7 @@ class Run:
         self.model = Model(self.watch, lambda r: os.path.join(snap, os.path.basename(r)))
         self.effects, self.problems = build_effects(self.model, rec.read())
         self.final_tree = {os.path.basename(w): tree(w) for w in self.watch}
+        self.final_list = None
 
 
 class Case(Run):
@@ -1562,6 +1593,7 @@ class Case(Run):
             self.keys = [key]
         self.take_record(rec, self.snap)
         self.problems += self.scen.record_checks(self)
+        self.final_list = listed(self, self.run, self.scen.list_env(self))
         # The drive as the recorded run left it is moved out of the way: its
         # ID file at the folder the catalog last saw the drive in would make
         # every state's copy of the drive another disk with the same ID (a
@@ -1673,7 +1705,7 @@ def check_state(case, base, k, variant, shown, content, setter, level=1, run=Non
     # 3. Nothing torn under its real name (from the model alone); not on a
     # drive that ignored flushes, which holds what it likes.
     for p, iid in shown.items():
-        if run.model.inodes[iid].is_dir or is_scratch(p):
+        if run.model.inodes[iid].is_dir or is_scratch(p) or in_place(p):
             continue
         if is_liar(variant) and root_of(run.watch, p).endswith("/drive"):
             continue
@@ -1690,7 +1722,7 @@ def check_state(case, base, k, variant, shown, content, setter, level=1, run=Non
         for w in run.watch:
             b = os.path.basename(w)
             for rel, h in sorted(run.final_tree[b].items()):
-                if is_scratch(rel):
+                if is_scratch(rel) or in_place(w + "/" + rel):
                     continue
                 iid = shown.get(w + "/" + rel)
                 if iid is None or sha(content[iid]) != h:
@@ -1705,6 +1737,11 @@ def check_state(case, base, k, variant, shown, content, setter, level=1, run=Non
     # 1. The catalog opens.
     if not scen.opens(case, base, ctx, bad):
         return bad
+    # 7, for the catalog: all that the run recorded in it is in it.
+    if level == 1 and k == len(run.effects) and variant in LASTING_AT_END:
+        now = listed(case, base, ctx.get("env"))
+        if now != case.final_list:
+            bad.append("the run ended, but the catalog lists other files or copies after a cut at its end")
     # 2. Every copy the catalog counts is there, whole.
     scen.counted(case, base, ctx, bad)
     if level == 1:

@@ -1408,8 +1408,10 @@ typedef struct {
     int catalog_copy_errno;
     /* 1 with catalog_copy_failed when nothing was wrong with the drive: the
      * database on this PC could not be saved at the end of the backup, so
-     * there was nothing to copy (catalog_copy_errno is 0). */
+     * there was nothing to copy (catalog_copy_errno is 0); and why, in a
+     * sentence that says what to do about it. */
     int database_not_saved;
+    char not_saved_why[600];
     /* The drive took no file and no copy of the database: it is read-only
      * or gives no permission to write (EROFS, EACCES, EPERM); 0 else (U160). */
     int drive_read_only;
@@ -2755,6 +2757,10 @@ bd_status bd_list_source_rows(bd_catalog *cat, bd_source_fn fn, void *ctx);
 /* How many backup roots the catalog has, without the totals that
  * bd_list_sources works out for each. */
 bd_status bd_count_sources(bd_catalog *cat, int64_t *count);
+/* A root's live files, and of those the ones a restore can give back:
+ * those with a good copy of any version on a drive or extra place not
+ * marked lost or broken, plugged in or not. */
+bd_status bd_source_restorable(bd_catalog *cat, int64_t source_id, int64_t *files, int64_t *restorable);
 
 /* A number that grows with every change written to the catalog (as
  * bd_catalog_unsaved counts them); the same number twice means nothing was

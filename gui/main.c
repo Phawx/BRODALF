@@ -1472,6 +1472,9 @@ static const wchar_t *const g_drive_words[] = {
        L"file&gt;</b>, then <b>brodalf-cli restore &lt;new database file&gt; &lt;folder to restore to&gt; "
        L"--drive &lt;the drive's folder&gt;</b>."),
     N_(L"When it asks for the passphrase, type it, or choose <b>Use the recovery key</b> and type the key below."),
+    N_(L"When it asks for the passphrase, type it, or choose <b>Use the recovery key</b> and type the key from the sheet printed when the "
+       L"key was made. This sheet does not have it."),
+    N_(L"When it asks for the passphrase, type it. There is no recovery key that opens it instead."),
     N_(L"BRODALF looks for each backup root by its files. One it does not find you can restore with "
        L"<b>Restore</b>, or point at where it is now with <b>Change where a backup root is...</b>"),
     N_(L"Without BRODALF: a drive that is not encrypted holds your files as plain files and folders, in"),
@@ -1538,7 +1541,7 @@ static const wchar_t *const g_drive_words[] = {
     N_(L"To get files back with BRODALF: start the brodalf program in this folder (or a newer one),\nopen "
        L"your database and use the Restore tab. If the database itself is lost, choose\nFile > Recover the "
        L"database from a backup drive... and pick this drive\n(on the command line: brodalf-cli recover <this "
-       L"drive> <new catalog file>).\nBRODALF in German names them the Wiederherstellung tab and Datei > "
+       L"drive> <new database file>).\nBRODALF in German names them the Wiederherstellung tab and Datei > "
        L"Datenbank von einem\nSicherungslaufwerk zur\u00fcckholen...; in Spanish, the Restaurar tab and "
        L"Archivo > Recuperar la\nbase de datos de una unidad de copia de seguridad...\n"),
     N_(L"Without BRODALF: your files are in <database id>\\<backup root> in this folder, with their\nown "
@@ -7192,11 +7195,15 @@ static bd_status run_backup_many(job *j)
         if (bs[i].catalog_copy_failed) {
             /* The drive's doing, named: the database on the PC is fine
              * (critique 0.23.0, U62, U160). */
-            if (bs[i].database_not_saved)
+            if (bs[i].database_not_saved) {
+                /* Why, as the save said it: its disk went away, is full, or
+                 * another program holds it. */
+                wchar_t *why = core_line(bs[i].not_saved_why);
                 swprintf(line, 700, T(L"%ls: the database on this PC could not be saved at the end of the backup, so no copy of it went "
-                                      L"there. Nothing is wrong with the drive. Another program may have held the database: back up again."),
-                         name);
-            else if (bs[i].catalog_copy_errno == ENOSPC)
+                                      L"there. Nothing is wrong with the drive. %ls Back up again once that is put right."),
+                         name, why ? why : L"");
+                free(why);
+            } else if (bs[i].catalog_copy_errno == ENOSPC)
                 swprintf(line, 700, T(L"%ls is full, so the database could not be copied to it: the copy there misses this backup. The database "
                                       L"on this PC is fine. Free some space on it, then back up to it again."), name);
             else if (bs[i].catalog_copy_errno)
@@ -7262,8 +7269,14 @@ static bd_status run_backup_many(job *j)
         say(j, T(L" The database on this PC is damaged, so it was not copied to the drives: the copies already on them stay "
                  L"as they were. Recover it from a drive with File > Recover the database from a backup drive..."));
     else if (not_saved == no_catalog && not_saved)
+    {
+        const bd_backup_stats *b = bs;
+        while (!b->database_not_saved) b++;
+        wchar_t *why = core_line(b->not_saved_why);
         say(j, T(L" The database on this PC could not be saved at the end of the backup, so no copy of it went to the drives. "
-                 L"Nothing is wrong with the drives. Another program may have held the database: back up again."));
+                 L"Nothing is wrong with the drives. %ls Back up again once that is put right."), why ? why : L"");
+        free(why);
+    }
     else if (no_catalog)
         say(j, TN(no_catalog, L" The database could not be copied to %lld drive: back up to it again to put one there.",
                   L" The database could not be copied to %lld drives: back up to them again to put one there."),
@@ -7853,8 +7866,12 @@ static DWORD WINAPI worker(LPVOID arg)
                 say(j, T(L" The database on this PC is damaged, so it was not copied to the drive: the copies already on it stay "
                          L"as they were. Recover it from the drive with File > Recover the database from a backup drive..."));
             else if (bs.database_not_saved)
+            {
+                wchar_t *why = core_line(bs.not_saved_why);
                 say(j, T(L" The database on this PC could not be saved at the end of the backup, so no copy of it went to the drive. "
-                         L"Nothing is wrong with the drive. Another program may have held the database: back up again."));
+                         L"Nothing is wrong with the drive. %ls Back up again once that is put right."), why ? why : L"");
+                free(why);
+            }
             else if (bs.catalog_copy_failed && bs.catalog_copy_errno == ENOSPC)
                 say(j, T(L" The drive is full, so the database could not be copied to it: the copy there misses this backup. The "
                          L"database on this PC is fine. Free some space on the drive, then back up to it again."));
@@ -10550,14 +10567,15 @@ static void files_fit_cols(void)
     ReleaseDC(g_files, dc);
     /* When it does not all fit: the date and the size keep their width (a
      * cut number misleads); the type gives way first, down to a least width,
-     * then goes (the icon says it too); then the name gives up some, the
-     * state down to a folder's two numbers, and the drives last. */
+     * then goes (the icon says it too); then the name gives up some, and
+     * the drives. The state keeps its widest word until then: it is what
+     * says that an edit has no copy yet ("Changed since backup"). */
     want[FC_NAME] = w * 32 / 100;
     if (want[FC_NAME] < S(180)) want[FC_NAME] = S(180);
     int total = 0;
     for (int c = 0; c < FC_COUNT; c++) total += want[c];
     const struct { int col, least; } order[] = {
-        {FC_TYPE, S(64)}, {FC_TYPE, 0}, {FC_NAME, S(150)}, {FC_STATUS, max(least_status, S(100))}, {FC_COPIES, S(72)},
+        {FC_TYPE, S(64)}, {FC_TYPE, 0}, {FC_NAME, S(150)}, {FC_COPIES, S(72)}, {FC_STATUS, max(least_status, S(100))},
         {FC_STATUS, least_status}, {FC_NAME, S(110)}};
     for (int i = 0; i < COUNT_OF(order) && total > w; i++) {
         int c = order[i].col, cut = want[c] - order[i].least;
@@ -10590,8 +10608,15 @@ static void files_place(const node_ref *folder)
                      T(L"Left out by a skip rule: still on this PC, no longer backed up; its copies are kept"));
         else if (folder->state == BD_STATE_DELETED)
             swprintf(info + n, COUNT_OF(info) - n, L"   \x00B7   %ls", T(L"Deleted from its folder; its copies are kept"));
-        else if (folder->away)
-            swprintf(info + n, COUNT_OF(info) - n, L"   \x00B7   %ls", T(L"Not on this PC: restore it from the drives its copies are on"));
+        else if (folder->away) {
+            int none = !(folder->copies_on && *folder->copies_on) && !(folder->older_on && *folder->older_on);
+            int64_t files = 0, held = 0;
+            if (none && !(folder->rel && *folder->rel) && bd_source_restorable(g_cat, folder->source_id, &files, &held) == BD_OK && held)
+                none = 0; /* older versions only */
+            swprintf(info + n, COUNT_OF(info) - n, L"   \x00B7   %ls",
+                     none ? T(L"Not on this PC, and no drive has a copy of what is in it")
+                          : T(L"Not on this PC: restore it from the drives its copies are on"));
+        }
         if (ghosts) {
             wchar_t faded[300];
             swprintf(faded, COUNT_OF(faded), TN(ghosts, L"%d faded: no drive that is plugged in has it", L"%d faded: no drive that is plugged in has them"),
@@ -11081,6 +11106,7 @@ typedef struct figures {
     int64_t missing_gone[4];           /* the folder is there, but this many of its files are not */
     int64_t missing_new[4];            /* and this many the database does not know are (bd_root_replaced) */
     int missing_disk_there[4];         /* set to wait, but its disk or share is there (U205) */
+    int64_t missing_files[4], missing_held[4]; /* its files, and of those the ones a drive can give back */
     wchar_t missing_name[4][200];
     wchar_t missing_path[4][600];      /* its folder: looked for again when a disk is plugged in (U191) */
     int64_t last_scan_ms;
@@ -11236,6 +11262,7 @@ static int fig_source_cb(void *ctx, const bd_source_info *s)
             f->missing_gone[f->n_missing] = s->files_gone;
             f->missing_new[f->n_missing] = s->files_new_there;
             f->missing_disk_there[f->n_missing] = s->disk_there;
+            bd_source_restorable(g_cat, s->source_id, &f->missing_files[f->n_missing], &f->missing_held[f->n_missing]);
             swprintf(f->missing_name[f->n_missing], 200, L"%ls", w ? w : L"");
             free(w);
             w = widen(s->path ? s->path : "");
@@ -13631,6 +13658,8 @@ static void roots_back_now(void)
         memmove(&f->missing_gone[i], &f->missing_gone[i + 1], sizeof(f->missing_gone[0]) * (size_t)rest);
         memmove(&f->missing_new[i], &f->missing_new[i + 1], sizeof(f->missing_new[0]) * (size_t)rest);
         memmove(&f->missing_disk_there[i], &f->missing_disk_there[i + 1], sizeof(f->missing_disk_there[0]) * (size_t)rest);
+        memmove(&f->missing_files[i], &f->missing_files[i + 1], sizeof(f->missing_files[0]) * (size_t)rest);
+        memmove(&f->missing_held[i], &f->missing_held[i + 1], sizeof(f->missing_held[0]) * (size_t)rest);
         memmove(f->missing_name[i], f->missing_name[i + 1], sizeof(f->missing_name[0]) * (size_t)rest);
         memmove(f->missing_path[i], f->missing_path[i + 1], sizeof(f->missing_path[0]) * (size_t)rest);
         f->n_missing--;
@@ -13872,6 +13901,18 @@ static void update_drives_label(void)
                 warn_button(w, 1, WA_RELOCATE, g_figs->missing_id[i], L"%ls", T(L"Other choices..."));
                 continue;
             }
+            int no_copy = g_figs->missing_files[i] > 0 && !g_figs->missing_held[i];
+            if (g_figs->missing_gone[i] > 0 && no_copy) {
+                swprintf(w->title, 200, T(L"%ls does not hold its files"), g_figs->missing_name[i]);
+                swprintf(w->text, 900, TN(g_figs->missing_gone[i],
+                                          L"Its folder is there, but %lld file BRODALF knows in it is not. Nothing is marked deleted. No drive "
+                                          L"has a copy of any of its files, so they cannot be restored: say where they are now.",
+                                          L"Its folder is there, but %lld files BRODALF knows in it are not. Nothing is marked deleted. No drive "
+                                          L"has a copy of any of its files, so they cannot be restored: say where they are now."),
+                         (long long)g_figs->missing_gone[i]);
+                warn_button(w, 0, WA_RELOCATE, g_figs->missing_id[i], L"%ls", T(L"Where is it now?..."));
+                continue;
+            }
             if (g_figs->missing_gone[i] > 0) {
                 swprintf(w->title, 200, T(L"%ls does not hold its files"), g_figs->missing_name[i]);
                 swprintf(w->text, 900, TN(g_figs->missing_gone[i],
@@ -13891,10 +13932,18 @@ static void update_drives_label(void)
                      g_figs->missing_disk_there[i]
                          ? T(L"It waits for its disk, but the disk or share it is on is there: its folder, or one above it, was "
                              L"renamed or moved, and its new files are not backed up. Say where it is now.")
+                     : no_copy
+                         ? T(L"The last scan could not find this backup root, and no drive has a copy of any of its files: they are only "
+                             L"where it was. Plug in the disk it is on, or say where it is now.")
                          : T(L"The last scan could not find this backup root, so its files are not marked deleted. Say where it is now, or restore "
                              L"it from your backup drives."));
             warn_button(w, 0, WA_RELOCATE, g_figs->missing_id[i], L"%ls", T(L"Where is it now?..."));
-            warn_button(w, 1, WA_RESTORE_ROOT, g_figs->missing_id[i], L"%ls", T(L"Restore it..."));
+            if (!no_copy) warn_button(w, 1, WA_RESTORE_ROOT, g_figs->missing_id[i], L"%ls", T(L"Restore it..."));
+            size_t len = wcslen(w->text);
+            if (!no_copy && g_figs->missing_held[i] < g_figs->missing_files[i])
+                swprintf(w->text + len, 900 - len, TN(g_figs->missing_held[i], L" Only %lld of its %lld files has a copy there.",
+                                                      L" Only %lld of its %lld files have a copy there."),
+                         (long long)g_figs->missing_held[i], (long long)g_figs->missing_files[i]);
         }
         /* A job the last session left cut short, and a save that opening
          * finished: told once, as the database opened. */
@@ -17473,7 +17522,7 @@ static void backup_previewed(job *p)
             pv.mass_change = 0;
             mass_change_said(1, 0);
         }
-        int unscanned = !pv.last_scan_ms && offer_scan;
+        int unscanned = !pv.last_scan_ms && !pv.roots_left_out && offer_scan; /* not roots that are not there */
         if (offer_scan && scan_is_old(pv.last_scan_ms)) {
             int r = ask_scan_first(pv.last_scan_ms);
             job *s = r == 621 ? new_job(JOB_SCAN) : NULL;
@@ -20423,6 +20472,16 @@ static int relocate_source(const source_place *sp)
         swprintf(body, MAX_PATH * 4 + 800, T(L"%ls was not there when BRODALF scanned. Nothing in it is marked deleted. If it is "
                                             L"somewhere else, for example under another user name or on another drive letter, choose "
                                             L"where it is now: its files keep their copies and history."), sp->path);
+    /* What restoring it would give, before it is offered: with nothing on
+     * any drive, these files are only where the root was. */
+    int64_t files = 0, held = 0;
+    bd_source_restorable(g_cat, sp->id, &files, &held);
+    int no_copy = files > 0 && !held;
+    if (no_copy && !(here && !emptied)) {
+        size_t len = wcslen(body);
+        swprintf(body + len, COUNT_OF(body) - len, L"\n\n%ls",
+                 T(L"No drive has a copy of any of its files, so they cannot be restored: they are only where this backup root was."));
+    }
     /* It waits already: said, and the wait can be ended here (U151). */
     int waits = sp->waiting && (unplugged || network);
     if (waits) {
@@ -20445,10 +20504,16 @@ static int relocate_source(const source_place *sp)
     }
     for (;;) {
         TASKDIALOG_BUTTON b[6 + PLACES_SHOWN];
+        wchar_t some[500];
         const wchar_t *restore_text = T(L"Restore it from my backup drives...\nBRODALF says which drives to plug in, then puts the files "
                                         L"in a folder you choose.");
+        if (held < files) {
+            swprintf(some, 500, TN(held, L"%ls Only %lld of its %lld files has a copy.", L"%ls Only %lld of its %lld files have a copy."), restore_text,
+                     (long long)held, (long long)files);
+            restore_text = some;
+        }
         int n = 0;
-        if (replaced) { /* first, and what Enter does */
+        if (replaced && !no_copy) { /* first, and what Enter does */
             b[n].nButtonID = PLACE_RESTORE;
             b[n++].pszButtonText = restore_text;
         }
@@ -20473,7 +20538,7 @@ static int relocate_source(const source_place *sp)
         }
         b[n].nButtonID = PLACE_PICK;
         b[n++].pszButtonText = here && !emptied ? T(L"Choose where it is now...") : T(L"It is somewhere else: choose where...");
-        if (!replaced && (!here || emptied)) {
+        if (!replaced && !no_copy && (!here || emptied)) {
             b[n].nButtonID = PLACE_RESTORE;
             b[n++].pszButtonText = restore_text;
         }
@@ -20498,7 +20563,7 @@ static int relocate_source(const source_place *sp)
         tc.pszContent = body;
         tc.cButtons = (UINT)n;
         tc.pButtons = b;
-        if (replaced) tc.nDefaultButton = PLACE_RESTORE;
+        if (replaced && !no_copy) tc.nDefaultButton = PLACE_RESTORE;
         root_wait rw = {sp->path, 0};
         if (!here) {
             tc.dwFlags |= TDF_CALLBACK_TIMER;
@@ -21185,8 +21250,14 @@ static int drive_menu_cb(void *ctx, const bd_media_info *m)
             swprintf(what, 400, T(L"up to date with what the scan %ls could read (%ls free)"), when, freeb);
         else
             swprintf(what, 400, T(L"up to date as of the scan %ls (%ls free)"), when, freeb);
+    } else if (g && g->has_pv && g->pv.roots_left_out > 0) {
+        /* Every backup root is away, or held back: not "up to date", which
+         * a drive with no copy at all would read too. */
+        swprintf(what, 400, TN(g->pv.roots_left_out, L"nothing to copy: %lld backup root is left out until it is back (%ls free)",
+                               L"nothing to copy: %lld backup roots are left out until they are back (%ls free)"),
+                 (long long)g->pv.roots_left_out, freeb);
     } else if (g && g->has_pv) {
-        swprintf(what, 400, T(L"up to date (%ls free)"), freeb);
+        swprintf(what, 400, T(L"nothing to copy: your backup roots are not scanned yet (%ls free)"), freeb);
     } else {
         swprintf(what, 400, T(L"%ls free"), freeb);
     }
@@ -29925,7 +29996,7 @@ static void backup_all_previewed(job *p)
     for (int i = 0; i < n; i++) {
         bd_backup_preview_info pv = pr->pv[i];
         if (pr->st[i] != BD_OK) continue;
-        if (!pv.last_scan_ms) unscanned = 1;
+        if (!pv.last_scan_ms && !pv.roots_left_out) unscanned = 1;
         else if (!oldest || pv.last_scan_ms < oldest) oldest = pv.last_scan_ms;
         if (pv.mass_change) {
             wchar_t name[600];
@@ -34989,25 +35060,27 @@ static void draw_toggle_button(const DRAWITEMSTRUCT *di, int on)
         if (!g_hc) edge = ui_link();
     }
     if (pressed && !g_hc) face = mix(face, g_dark ? RGB(255, 255, 255) : RGB(0, 0, 0), 8);
-    /* Off: no face of its own and a faint edge, so it does not look like
-     * something to press (UX review 10: Star it with no database open). */
-    if (disabled && !on && !g_hc) {
-        face = under;
-        edge = mix(under, edge, 50);
+    /* Greyed as the buttons Windows draws beside it are, words, star and
+     * lock too, so it does not look like something to press (UX review 10:
+     * Star it with no database open). */
+    COLORREF gray = g_hc ? GetSysColor(COLOR_GRAYTEXT) : g_dark ? DARK_GRAY : RGB(131, 131, 131);
+    if (disabled && !g_hc) {
+        face = on ? mix(under, gray, 14) : g_dark ? under : RGB(249, 249, 249);
+        edge = on ? mix(under, gray, 50) : g_dark ? mix(under, edge, 50) : RGB(233, 233, 233);
     }
     RECT b = {r.left + S(1), r.top + S(1), r.right - S(1), r.bottom - S(1)};
     round_box(dc, &b, S(8), face, edge);
-    COLORREF tc = g_hc && on ? GetSysColor(COLOR_HIGHLIGHTTEXT) : disabled ? ui_sub() : ui_text();
+    COLORREF tc = g_hc && on ? GetSysColor(COLOR_HIGHLIGHTTEXT) : disabled ? gray : ui_text();
     wchar_t s[200];
     GetWindowTextW(di->hwndItem, s, 200);
     int gh = font_h(g_font), x = r.left + S(10);
     if (GetDlgCtrlID(di->hwndItem) == ID_DB_STAR) {
         RECT gr = {x, r.top, r.right, r.bottom};
-        draw_str(dc, g_font, on && !g_hc ? star_color() : tc, on ? L"\x2605" : L"\x2606", gr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+        draw_str(dc, g_font, on && !g_hc && !disabled ? star_color() : tc, on ? L"\x2605" : L"\x2606", gr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
         x += text_w(dc, g_font, L"\x2605") + S(6);
     } else {
         int ls = gh * 3 / 4;
-        x += draw_lock(dc, x, (r.top + r.bottom - ls) / 2, ls, on && !g_hc ? ui_link() : g_hc ? tc : ui_sub()) + S(7);
+        x += draw_lock(dc, x, (r.top + r.bottom - ls) / 2, ls, g_hc || disabled ? tc : on ? ui_link() : ui_sub()) + S(7);
     }
     RECT tr = {x, r.top, r.right - S(6), r.bottom};
     draw_str(dc, g_font, tc, s, tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);

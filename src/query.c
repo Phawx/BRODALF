@@ -1229,6 +1229,25 @@ int64_t bd_catalog_changes(bd_catalog *cat)
     return cat ? cat->changes : 0;
 }
 
+bd_status bd_source_restorable(bd_catalog *cat, int64_t source_id, int64_t *files, int64_t *restorable)
+{
+    *files = *restorable = 0;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT COUNT(*), COALESCE(SUM(EXISTS(SELECT 1 FROM versions v JOIN copies c ON c.version_id=v.id"
+                           "  JOIN media m ON m.id=c.media_id WHERE v.node_id=n.id AND c.state='ok' AND m.retired_ms IS NULL)),0)"
+                           " FROM nodes n WHERE n.source_id=?1 AND n.is_dir=0 AND n.deleted=0",
+                           -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "count the files with a copy");
+    sqlite3_bind_int64(q, 1, source_id);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        *files = sqlite3_column_int64(q, 0);
+        *restorable = sqlite3_column_int64(q, 1);
+    }
+    sqlite3_finalize(q);
+    return BD_OK;
+}
+
 bd_status bd_count_sources(bd_catalog *cat, int64_t *count)
 {
     sqlite3_stmt *q;

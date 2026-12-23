@@ -5264,8 +5264,8 @@ msgstr "   - puede estar dañado (ver \"Archivos dañados...\")"
 msgid "   ★ starred"
 msgstr "   ★ destacado"
 
-msgid "   [encrypted]"
-msgstr "   [cifrado]"
+msgid "   [set to be encrypted]"
+msgstr ""
 
 #, c-format
 msgid "   - copies on %ls (not plugged in)"
@@ -5332,6 +5332,9 @@ msgstr ""
 
 msgid "Deleted from its folder; its copies are kept"
 msgstr "Eliminado de su carpeta; sus copias se conservan"
+
+msgid "Not on this PC, and no drive has a copy of what is in it"
+msgstr ""
 
 msgid "Not on this PC: restore it from the drives its copies are on"
 msgstr ""
@@ -5814,8 +5817,10 @@ msgstr "Con copia de seguridad"
 #, c-format
 msgid "%ls of %ls file has a copy of its newest version that counts"
 msgid_plural "%ls of %ls files have a copy of their newest version that counts"
-msgstr[0] "%ls de %ls archivo tiene una copia que cuenta de su versión más reciente"
-msgstr[1] "%ls de %ls archivos tienen una copia que cuenta de su versión más reciente"
+msgstr[0] ""
+"%ls de %ls archivo tiene una copia que cuenta de su versión más reciente"
+msgstr[1] ""
+"%ls de %ls archivos tienen una copia que cuenta de su versión más reciente"
 
 #, c-format
 msgid "%ls of %ls file has a copy of its newest version"
@@ -5905,6 +5910,20 @@ msgstr "Con su carpeta: va a tus lugares adicionales."
 
 msgid "Encrypted"
 msgstr "Cifrado"
+
+msgid "New copies only"
+msgstr ""
+
+msgid "New copies only, with its folder"
+msgstr ""
+
+msgid "Not encrypted"
+msgstr "Sin cifrar"
+
+#, c-format
+msgid ""
+"Copies made before are on: %ls. Anyone who has the drive can read them."
+msgstr ""
 
 msgid "On every drive and extra place it is copied to"
 msgstr "En cada unidad y lugar adicional donde se copia"
@@ -6188,9 +6207,6 @@ msgid ""
 "%ls: the lists beside the database copies, the program and READ ME.txt"
 msgstr ""
 "%ls: las listas junto a las copias de la base de datos, el programa y READ ME.txt"
-
-msgid "Not encrypted"
-msgstr "Sin cifrar"
 
 #, c-format
 msgid ""
@@ -7061,6 +7077,17 @@ msgstr "Los archivos de %ls no están allí"
 
 #, c-format
 msgid ""
+"Its folder is there, but %lld file BRODALF knows in it is not. Nothing is marked deleted. No drive has a copy of any of its files, so they cannot be restored: say where they are now."
+msgid_plural ""
+"Its folder is there, but %lld files BRODALF knows in it are not. Nothing is marked deleted. No drive has a copy of any of its files, so they cannot be restored: say where they are now."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Where is it now?..."
+msgstr "¿Dónde está ahora?..."
+
+#, c-format
+msgid ""
 "Its folder is there, but %lld file BRODALF knows in it is not, so it may be another folder with the same name. Nothing is marked deleted. Restore it from your backup drives, or say where it is now."
 msgid_plural ""
 "Its folder is there, but %lld files BRODALF knows in it are not, so it may be another folder with the same name. Nothing is marked deleted. Restore them from your backup drives, or say where they are now."
@@ -7079,12 +7106,19 @@ msgstr ""
 "Espera a su disco, pero el disco o recurso compartido en el que está sí está: su carpeta, o una superior, se cambió de nombre o se movió, y sus archivos nuevos no se copian. Indica dónde está ahora."
 
 msgid ""
+"The last scan could not find this backup root, and no drive has a copy of any of its files: they are only where it was. Plug in the disk it is on, or say where it is now."
+msgstr ""
+
+msgid ""
 "The last scan could not find this backup root, so its files are not marked deleted. Say where it is now, or restore it from your backup drives."
 msgstr ""
 "El último análisis no encontró esta carpeta de origen, así que sus archivos no se marcan como eliminados. Indica dónde está ahora o restáurala desde tus unidades de copia de seguridad."
 
-msgid "Where is it now?..."
-msgstr "¿Dónde está ahora?..."
+#, c-format
+msgid " Only %lld of its %lld files has a copy there."
+msgid_plural " Only %lld of its %lld files have a copy there."
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "Files at ris&k..."
 msgstr "Archivos &en riesgo..."
@@ -7573,13 +7607,12 @@ msgstr "un enlace"
 msgid "a folder"
 msgstr "una carpeta"
 
-msgid "The last restore left nothing alone."
-msgstr "La última restauración no omitió nada."
+msgid "No restore left anything alone."
+msgstr ""
 
 msgid ""
-"The last restore left these alone because another file was already where each would go: nothing was overwritten. Compare them, then pick one and press Restore the file... to put it beside the one there, or in another folder."
+"Restores left these alone because another file was already where each would go: nothing was overwritten. Compare them, then pick one and press Restore the file... to put it beside the one there, or in another folder."
 msgstr ""
-"La última restauración omitió estos archivos porque ya había otro archivo donde iba cada uno: no se sobrescribió nada. Compáralos y luego elige uno y pulsa \"Restaurar el archivo...\" para ponerlo junto al que está allí o en otra carpeta."
 
 msgid ""
 "A file is left alone when a restore finds another file already where it would go."
@@ -9129,6 +9162,10 @@ msgstr ""
 "Las dos se quedan en la unidad; no se sobrescribió nada. Para ver lo que tiene la otra, usa \"Archivo > Recuperar la base de datos de una unidad de copia de seguridad...\" y elige esa unidad."
 
 #, c-format
+msgid "%ls no longer holds a newer copy of this database."
+msgstr ""
+
+#, c-format
 msgid "Is %ls a copy of another disk?"
 msgstr "¿Es %ls una copia de otro disco?"
 
@@ -9889,6 +9926,10 @@ msgstr ""
 "%ls no estaba cuando BRODALF hizo el análisis. No se marca nada de su contenido como eliminado. Si está en otro sitio, por ejemplo con otro nombre de usuario o en otra letra de unidad, elige dónde está ahora: sus archivos conservan sus copias y su historial."
 
 msgid ""
+"No drive has a copy of any of its files, so they cannot be restored: they are only where this backup root was."
+msgstr ""
+
+msgid ""
 "It already waits until its network share can be reached: scans skip it without a word until then."
 msgstr ""
 "Ya espera a que se pueda acceder a su recurso compartido de red: hasta entonces, los análisis la omiten sin avisar."
@@ -9928,6 +9969,12 @@ msgid ""
 msgstr ""
 "Restaurarla desde mis unidades de copia de seguridad...\n"
 "BRODALF indica qué unidades conectar y luego pone los archivos en la carpeta que elijas."
+
+#, c-format
+msgid "%ls Only %lld of its %lld files has a copy."
+msgid_plural "%ls Only %lld of its %lld files have a copy."
+msgstr[0] ""
+msgstr[1] ""
 
 msgid ""
 "Stop waiting\n"
@@ -10320,8 +10367,16 @@ msgid "up to date as of the scan %ls (%ls free)"
 msgstr "al día según el análisis (%ls; %ls libres)"
 
 #, c-format
-msgid "up to date (%ls free)"
-msgstr "al día (%ls libres)"
+msgid ""
+"nothing to copy: %lld backup root is left out until it is back (%ls free)"
+msgid_plural ""
+"nothing to copy: %lld backup roots are left out until they are back (%ls free)"
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid "nothing to copy: your backup roots are not scanned yet (%ls free)"
+msgstr ""
 
 #, c-format
 msgid "%ls free"
@@ -11342,16 +11397,12 @@ msgstr ""
 #, c-format
 msgid ""
 "Restore all %d beside the files there\n"
-"The last restore runs again and puts the file it left alone beside the one there. What it restored already is only compared, not copied again."
+"The restore runs again and puts the file it left alone beside the one there. What is restored already is only compared, not copied again."
 msgid_plural ""
 "Restore all %d beside the files there\n"
-"The last restore runs again and puts each file it left alone beside the one there. What it restored already is only compared, not copied again."
+"What left them alone runs again and puts each one beside the file there. What is restored already is only compared, not copied again."
 msgstr[0] ""
-"Restaurar los %d junto a los archivos que hay allí\n"
-"La última restauración se repite y pone el archivo que omitió junto al que está allí. Lo que ya restauró solo se compara, no se vuelve a copiar."
 msgstr[1] ""
-"Restaurar los %d junto a los archivos que hay allí\n"
-"La última restauración se repite y pone cada archivo que omitió junto al que está allí. Lo que ya restauró solo se compara, no se vuelve a copiar."
 
 msgid "Where should this file be restored?"
 msgstr "¿Dónde se debe restaurar este archivo?"
@@ -11639,8 +11690,8 @@ msgstr "Archivos dañados (e&ncontrados por la comprobación de daños)..."
 msgid "Files that were in &use at the last scan..."
 msgstr "Archivos en uso en el último análi&sis..."
 
-msgid "Files t&he last restore left alone..."
-msgstr "Archivos &omitidos en la última restauración..."
+msgid "Files t&hat restores left alone..."
+msgstr ""
 
 msgid "&Refresh"
 msgstr "&Actualizar"
@@ -12418,6 +12469,18 @@ msgstr[1] ""
 "No se han mirado, porque no están conectadas: %ls. Si se hizo copia de seguridad en alguna después del %ls, esa tiene una copia más reciente de la base de datos: conéctala y recupera la base de datos desde ella."
 
 #, c-format
+msgid ""
+"It came from %ls. %d backup root was not found, so what changed in it since is not known."
+msgid_plural ""
+"It came from %ls. %d backup roots were not found, so what changed in them since is not known."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid "It came from %ls. Every backup root was found and scanned since."
+msgstr ""
+
+#, c-format
 msgid "%lld new file"
 msgid_plural "%lld new files"
 msgstr[0] "%lld archivo nuevo"
@@ -12437,19 +12500,11 @@ msgstr[1] "%lld archivos eliminados"
 
 #, c-format
 msgid ""
-"It came from %ls. %lld backup root was not found, so what changed in it since is not known."
-msgid_plural ""
-"It came from %ls. %lld backup roots were not found, so what changed in them since is not known."
-msgstr[0] ""
-"Procede de %ls. No se encontró %lld carpeta de origen, así que no se sabe qué ha cambiado en ella desde entonces."
-msgstr[1] ""
-"Procede de %ls. No se encontraron %lld carpetas de origen, así que no se sabe qué ha cambiado en ellas desde entonces."
-
-#, c-format
-msgid ""
-"It came from %ls. Since that copy was saved, the scan found %ls, %ls and %ls. Back up to bring your drives up to date."
+"It came from %ls. Since that copy was saved, the scan found %ls, %ls and %ls."
 msgstr ""
-"Procede de %ls. Desde que se guardó esa copia, el análisis ha encontrado %ls, %ls y %ls. Haz copia de seguridad para poner al día tus unidades."
+
+msgid "Back up to bring your drives up to date."
+msgstr ""
 
 msgid ""
 "Files backed up later may be on the drive although this database does not list them; the log says where."
@@ -12737,11 +12792,14 @@ msgstr "Restaurar archivos eliminados..."
 msgid "Continue the restore that waits for drives"
 msgstr "Continuar la restauración que espera unidades"
 
-msgid "Files the last restore left alone"
-msgstr "Archivos omitidos en la última restauración"
+msgid "Files that restores left alone: none."
+msgstr ""
 
 msgid "Show them in a window..."
 msgstr "Mostrarlos en una ventana..."
+
+msgid "Clear this list"
+msgstr ""
 
 msgid "Where it would go"
 msgstr "Dónde iría"
@@ -12983,6 +13041,11 @@ msgstr[0] ""
 "%d carpeta de origen no se encontró en el último análisis, así que no se cuentan sus archivos nuevos y cambiados."
 msgstr[1] ""
 "%d carpetas de origen no se encontraron en el último análisis, así que no se cuentan sus archivos nuevos y cambiados."
+
+#, c-format
+msgid ""
+"%d backup roots are left out of backups until they are back (%ls), so their files are not counted."
+msgstr ""
 
 #, c-format
 msgid ""
@@ -13451,6 +13514,14 @@ msgid ""
 msgstr ""
 "La lista de tus archivos y de dónde están sus copias. Primero establece una frase de contraseña y luego marca \"Cifrar el archivo de base de datos\" arriba para cifrarlo."
 
+#, c-format
+msgid ""
+"Plain copies. Only new copies of the folders you chose below are encrypted: %lld plain copy of them, made before, is still on it."
+msgid_plural ""
+"Plain copies. Only new copies of the folders you chose below are encrypted: %lld plain copies of them, made before, are still on it."
+msgstr[0] ""
+msgstr[1] ""
+
 msgid " (extra place)"
 msgstr " (lugar adicional)"
 
@@ -13486,9 +13557,8 @@ msgstr ""
 "\"Configurar una unidad cifrada...\" arriba configura una unidad con todas sus copias cifradas."
 
 msgid ""
-"Keep your passphrase and your recovery sheet safe: without them, encrypted copies can never be read. Encrypted copies, and an encrypted database file, cannot be read by anyone who finds or takes them. Nothing is encrypted unless you choose it."
+"Keep your passphrase and your recovery sheet safe: without them, encrypted copies can never be read. Nothing is encrypted unless you choose it."
 msgstr ""
-"Guarda bien tu frase de contraseña y tu hoja de recuperación: sin ellas, las copias cifradas no se podrán leer nunca. Nadie que encuentre o se lleve las copias cifradas, o un archivo de base de datos cifrado, puede leerlos. No se cifra nada a menos que lo elijas."
 
 msgid ""
 "none yet. Choose a folder to encrypt just it, also on drives that are not encrypted. Everything else stays plain, which is quicker to back up and to restore."
@@ -13497,13 +13567,11 @@ msgstr ""
 
 #, c-format
 msgid ""
-"%lld file (%ls), encrypted wherever it is copied. Its name stays readable, with .bdenc after it."
+"%lld file (%ls). New copies of it are encrypted; its name stays readable, with .bdenc after it."
 msgid_plural ""
-"%lld files (%ls), encrypted wherever they are copied. Their names stay readable, with .bdenc after them."
+"%lld files (%ls). New copies of them are encrypted; their names stay readable, with .bdenc after them."
 msgstr[0] ""
-"%lld archivo (%ls), cifrado allí donde se copie. Su nombre sigue siendo legible, con .bdenc detrás."
 msgstr[1] ""
-"%lld archivos (%ls), cifrados allí donde se copien. Sus nombres siguen siendo legibles, con .bdenc detrás."
 
 #, c-format
 msgid "%lld encrypted copy so far"
@@ -13533,17 +13601,11 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-"%lld plain copy was made before you chose to encrypt them. It stays as it is, since BRODALF never overwrites or deletes anything on a drive."
+"%lld plain copy made before you chose to encrypt it stays on a drive, readable by anyone who has the drive: %ls. BRODALF never deletes anything on a drive."
 msgid_plural ""
-"%lld plain copies were made before you chose to encrypt them. They stay as they are, since BRODALF never overwrites or deletes anything on a drive."
+"%lld plain copies made before you chose to encrypt them stay on your drives, readable by anyone who has the drive: %ls. BRODALF never deletes anything on a drive."
 msgstr[0] ""
-"Se hizo %lld copia sin cifrar antes de que eligieras cifrarlas. Se queda como está, porque BRODALF nunca sobrescribe ni elimina nada en una unidad."
 msgstr[1] ""
-"Se hicieron %lld copias sin cifrar antes de que eligieras cifrarlas. Se quedan como están, porque BRODALF nunca sobrescribe ni elimina nada en una unidad."
-
-#, c-format
-msgid "Anyone who has the drive can read them. They are on: %ls."
-msgstr "Quien tenga la unidad puede leerlas. Están en: %ls."
 
 msgid "Copies of earlier versions and of deleted files are counted too."
 msgstr ""
@@ -13573,6 +13635,13 @@ msgid ""
 "BRODALF restores what the plugged-in drives hold first; then plug in each other drive and press Continue.\n"
 msgstr ""
 "BRODALF restaura primero lo que tienen las unidades conectadas; después conecta cada una de las demás unidades y pulsa \"Continuar\".\n"
+
+#, c-format
+msgid ""
+"\n"
+"Last restores, %ls:\n"
+"    %ls\n"
+msgstr ""
 
 #, c-format
 msgid ""
@@ -13627,12 +13696,8 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-"Files the last restore left alone (%d), because another file was already where each would go. Nothing was overwritten:"
+"Files that restores left alone (%d), because another file was already where each would go. Nothing was overwritten:"
 msgstr ""
-"Archivos omitidos en la última restauración (%d), porque ya había otro archivo donde iría cada uno. No se sobrescribió nada:"
-
-msgid "Files the last restore left alone: none."
-msgstr "Archivos omitidos en la última restauración: ninguno."
 
 msgid "The backed-up copy"
 msgstr "La copia de seguridad"
@@ -14318,6 +14383,10 @@ msgstr[1] ""
 msgid "Not read back yet on: %ls."
 msgstr "Aún sin releer en: %ls."
 
+#, c-format
+msgid "Where is %.60ls now?..."
+msgstr ""
+
 msgid "Restore it or say where it is..."
 msgstr "Restaurarla o indicar dónde está..."
 
@@ -14618,6 +14687,36 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
+"They are in %d backup roots that a backup leaves out for now (%ls). The warnings below say what to do about each."
+msgstr ""
+
+#, c-format
+msgid ""
+"They are in %d backup roots that wait for their disks (%ls): no drive can take them until then. Plug in the disk that holds each, then scan."
+msgstr ""
+
+#, c-format
+msgid ""
+"They are in %d backup roots that the last scan held back (%ls): most of their files were not in their folders. Restore them, or say where they are now."
+msgstr ""
+
+#, c-format
+msgid ""
+"They are in %d backup roots that are there again (%ls): scan them first."
+msgstr ""
+
+#, c-format
+msgid ""
+"They are in %d backup roots pointed at folders where their files are not as they were (%ls). Point each at the folder that holds its files with Change where a backup root is, then scan."
+msgstr ""
+
+#, c-format
+msgid ""
+"They are in %d backup roots that cannot be found (%ls): no drive can take them until then. Say where each is now, or plug in the disk that holds it, then scan."
+msgstr ""
+
+#, c-format
+msgid ""
 "They are in %ls (%ls), which waits for its disk: no drive can take them until then. Plug in the disk that holds it, then scan."
 msgstr ""
 "Están en %ls (%ls), que espera a su disco: hasta entonces ninguna unidad puede recibirlos. Conecta el disco que la contiene y luego analiza."
@@ -14763,6 +14862,11 @@ msgid ""
 "The drives plugged in already have them. Plug in another drive to give them their next copy."
 msgstr ""
 "Las unidades conectadas ya los tienen. Conecta otra unidad para darles su siguiente copia."
+
+#, c-format
+msgid ""
+" %ls of them are in %d backup roots that a backup leaves out until they are back (%ls)."
+msgstr ""
 
 #, c-format
 msgid " %ls of them is in %ls, which a backup leaves out until it is back."
@@ -15121,6 +15225,17 @@ msgstr ""
 
 msgid "Your database was recovered from a backup drive"
 msgstr "Tu base de datos se ha recuperado de una unidad de copia de seguridad"
+
+#, c-format
+msgid "%.120ls holds another copy of this database"
+msgstr ""
+
+msgid ""
+"You kept the open database. What was backed up with the drive's copy may be in no list here, and a restore from the open one misses it."
+msgstr ""
+
+msgid "Recover from it..."
+msgstr ""
 
 msgid "The last save was finished as the database opened"
 msgstr "El último guardado se terminó al abrir la base de datos"
@@ -16563,3 +16678,84 @@ msgstr "Ocultar también los nombres de los archivos y carpetas de allí"
 
 msgid "Add it"
 msgstr "Añadir"
+
+#~ msgid "   [encrypted]"
+#~ msgstr "   [cifrado]"
+
+#~ msgid "The last restore left nothing alone."
+#~ msgstr "La última restauración no omitió nada."
+
+#~ msgid ""
+#~ "The last restore left these alone because another file was already where each would go: nothing was overwritten. Compare them, then pick one and press Restore the file... to put it beside the one there, or in another folder."
+#~ msgstr ""
+#~ "La última restauración omitió estos archivos porque ya había otro archivo donde iba cada uno: no se sobrescribió nada. Compáralos y luego elige uno y pulsa \"Restaurar el archivo...\" para ponerlo junto al que está allí o en otra carpeta."
+
+#~ msgid "up to date (%ls free)"
+#~ msgstr "al día (%ls libres)"
+
+#~ msgid ""
+#~ "Restore all %d beside the files there\n"
+#~ "The last restore runs again and puts the file it left alone beside the one there. What it restored already is only compared, not copied again."
+#~ msgid_plural ""
+#~ "Restore all %d beside the files there\n"
+#~ "The last restore runs again and puts each file it left alone beside the one there. What it restored already is only compared, not copied again."
+#~ msgstr[0] ""
+#~ "Restaurar los %d junto a los archivos que hay allí\n"
+#~ "La última restauración se repite y pone el archivo que omitió junto al que está allí. Lo que ya restauró solo se compara, no se vuelve a copiar."
+#~ msgstr[1] ""
+#~ "Restaurar los %d junto a los archivos que hay allí\n"
+#~ "La última restauración se repite y pone cada archivo que omitió junto al que está allí. Lo que ya restauró solo se compara, no se vuelve a copiar."
+
+#~ msgid "Files t&he last restore left alone..."
+#~ msgstr "Archivos &omitidos en la última restauración..."
+
+#~ msgid ""
+#~ "It came from %ls. %lld backup root was not found, so what changed in it since is not known."
+#~ msgid_plural ""
+#~ "It came from %ls. %lld backup roots were not found, so what changed in them since is not known."
+#~ msgstr[0] ""
+#~ "Procede de %ls. No se encontró %lld carpeta de origen, así que no se sabe qué ha cambiado en ella desde entonces."
+#~ msgstr[1] ""
+#~ "Procede de %ls. No se encontraron %lld carpetas de origen, así que no se sabe qué ha cambiado en ellas desde entonces."
+
+#~ msgid ""
+#~ "It came from %ls. Since that copy was saved, the scan found %ls, %ls and %ls. Back up to bring your drives up to date."
+#~ msgstr ""
+#~ "Procede de %ls. Desde que se guardó esa copia, el análisis ha encontrado %ls, %ls y %ls. Haz copia de seguridad para poner al día tus unidades."
+
+#~ msgid "Files the last restore left alone"
+#~ msgstr "Archivos omitidos en la última restauración"
+
+#~ msgid ""
+#~ "Keep your passphrase and your recovery sheet safe: without them, encrypted copies can never be read. Encrypted copies, and an encrypted database file, cannot be read by anyone who finds or takes them. Nothing is encrypted unless you choose it."
+#~ msgstr ""
+#~ "Guarda bien tu frase de contraseña y tu hoja de recuperación: sin ellas, las copias cifradas no se podrán leer nunca. Nadie que encuentre o se lleve las copias cifradas, o un archivo de base de datos cifrado, puede leerlos. No se cifra nada a menos que lo elijas."
+
+#~ msgid ""
+#~ "%lld file (%ls), encrypted wherever it is copied. Its name stays readable, with .bdenc after it."
+#~ msgid_plural ""
+#~ "%lld files (%ls), encrypted wherever they are copied. Their names stay readable, with .bdenc after them."
+#~ msgstr[0] ""
+#~ "%lld archivo (%ls), cifrado allí donde se copie. Su nombre sigue siendo legible, con .bdenc detrás."
+#~ msgstr[1] ""
+#~ "%lld archivos (%ls), cifrados allí donde se copien. Sus nombres siguen siendo legibles, con .bdenc detrás."
+
+#~ msgid ""
+#~ "%lld plain copy was made before you chose to encrypt them. It stays as it is, since BRODALF never overwrites or deletes anything on a drive."
+#~ msgid_plural ""
+#~ "%lld plain copies were made before you chose to encrypt them. They stay as they are, since BRODALF never overwrites or deletes anything on a drive."
+#~ msgstr[0] ""
+#~ "Se hizo %lld copia sin cifrar antes de que eligieras cifrarlas. Se queda como está, porque BRODALF nunca sobrescribe ni elimina nada en una unidad."
+#~ msgstr[1] ""
+#~ "Se hicieron %lld copias sin cifrar antes de que eligieras cifrarlas. Se quedan como están, porque BRODALF nunca sobrescribe ni elimina nada en una unidad."
+
+#~ msgid "Anyone who has the drive can read them. They are on: %ls."
+#~ msgstr "Quien tenga la unidad puede leerlas. Están en: %ls."
+
+#~ msgid ""
+#~ "Files the last restore left alone (%d), because another file was already where each would go. Nothing was overwritten:"
+#~ msgstr ""
+#~ "Archivos omitidos en la última restauración (%d), porque ya había otro archivo donde iría cada uno. No se sobrescribió nada:"
+
+#~ msgid "Files the last restore left alone: none."
+#~ msgstr "Archivos omitidos en la última restauración: ninguno."

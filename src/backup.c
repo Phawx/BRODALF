@@ -3555,6 +3555,7 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
         } else {
             stats[k].catalog_copy_failed = 1;
             stats[k].database_not_saved = cat->copy_not_saved;
+            if (cat->copy_not_saved) snprintf(stats[k].not_saved_why, sizeof(stats[k].not_saved_why), "%s", bd_catalog_error(cat));
             stats[k].catalog_copy_errno = cat->copy_not_saved ? 0 : catalog_copy_why(cat, d);
             if (cat->copy_not_saved)
                 /* The PC's own file, not the drive. */

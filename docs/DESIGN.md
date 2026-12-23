@@ -267,8 +267,9 @@ copy and compares its size, time and checksum; there is no quick check any
 more. A read back (`bd_media_verify`) does the same for the copies not read
 back in "verify_days" days (default 30; 0 every copy), so a full check can
 be spread over time. A copy found missing or damaged stays so until a
-re-read matches its hash. `bd_media_connect` checks no copies; it only
-identifies the drive and records its free space and health data.
+re-read matches its hash. `bd_media_connect` identifies the drive, records
+its free space and health data, and looks at a few of its copies (What a
+drive still holds).
 
 ## Restoring
 
@@ -859,6 +860,18 @@ no backup (`bd_backup_many` leaves it out and goes on; `went` is
 `BD_DRIVE_HIT`), no copy of the catalog, no test data. A check of every copy
 clears it, as does setting it up again as wiped. It is said before a doubt
 about the drive's identity, since replaced files are no older image.
+
+A command that only looks (`need`, `status`, `tree`) has the database open
+to read, and what it writes there stays in memory. The look reads other
+copies each time, so what it found is kept all the same (`src/looked.c`):
+the rows it wrote are noted by SQLite's update hook, and once the command
+has said its answer and closed the database, that is opened for writing for
+a moment and the rows go into it (`bd_catalog_close_keeping`). Only when
+something was found that bears on what counts, only into the very state that
+was read (its save id), and without waiting for another BRODALF: when it
+cannot be written, the command says that what it found is not kept and that
+the drive needs a check. So a damaged copy, a drive found wiped or one
+plugged in with its clone counts for no later command either.
 
 The newest copy of the catalog on the drive is looked at with them: gone, or
 not a catalog any more, `media_catalog.revision` is emptied, so the next
@@ -1812,7 +1825,10 @@ can keep tracking them (`bd_deleted_ack`) or forget them
 (`bd_deleted_forget`, which removes them from the database only; their
 copies stay on the drives). A file that comes back clears its mark.
 `bd_list_deleted` lists them with the drives that hold them. Restoring with
-`deleted_only` brings back only deleted files, each as it was last seen.
+`deleted_only` brings back only deleted files, each as it was last seen: from
+its own copy, or from another file's with the same contents (`same_as`, which
+the list names too). One with no good copy is counted and named as in any
+restore; only one a skip rule leaves out, still in its folder, is not.
 
 A bit-rot scan (`bd_scan_ex` with `bitrot`) also reads files whose size and
 time did not change. One whose hash changed anyway is not taken as a new

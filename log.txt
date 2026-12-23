@@ -1,0 +1,104 @@
+
+==== made
+$ brodalf-cli scan Z:\my.brodalf
+  scanning C:\lab\files
+scanned 3060 files in 1 folder: 3060 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+beside the database: [('my.brodalf', 1421312)]
+
+==== command line: the database's disk goes in mid-backup
+unplugged while running: None
+  the database Z:\my.brodalf is on Z:, which is not there now: plug in the disk (or connect the share) it is on, then try again
+  the backup stops, as the database cannot be read or written. Once that is put right, back up again: what is on the drive already is found there and not copied again
+brodalf: the backup stopped, as the database could not be written. The copies it made are on the drives: once the database can be written, back up again, and the backup finds them there and records them without copying them again. Why it could not be written: the database Z:\my.brodalf is on Z:, which is not there now: plug in the disk (or connect the share) it is on, then try again
+
+exit 4
+$ brodalf-cli status Z:\my.brodalf
+brodalf: the database Z:\my.brodalf is on Z:, which is not there now: plug in the disk (or connect the share) it is
+on, then run this again. Only if that disk is lost, recover the database from a backup drive to
+a new place:  brodalf-cli recover <drive folder> <new database>
+[exit 4]
+
+beside the database: [('my.brodalf', 1421312), ('my.brodalf-wal', 995328), ('my.brodalf.lock', 0)]
+$ brodalf-cli status Z:\my.brodalf Red
+brodalf: A backup to "Red", started 2026-12-23 04:37, was cut short, by a power cut, a crash or BRODALF being ended.
+  A drive can lose what it was sent last when the power goes: read it back with  brodalf-cli verify Z:\my.brodalf "Red" --unread
+Red  [plugged in at Y:\]
+  up to date:    2816 files (583 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     244 files (1.4 GB)
+  last backup:   2026-12-23 04:37, did not finish (BRODALF closed during it): 2816 copied
+  last check:    never
+  database copy: revision 4, written 2026-12-23 04:37
+  database:      1 copy of the database (339 KB; the newest 339 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 2816 copies written, not read back from the drive yet
+[exit 0]
+
+
+==== window: the database's disk goes in mid-backup
+windows: [('my.brodalf - BRODALF', 'BrodalfMain')]
+shot j0
+shot j1-asked
+shot j2-running
+shot j3-away
+[#32770] 'BRODALF'
+  id=0 Button enabled=True 'Try again'
+  id=0 Button enabled=True 'Open another database...'
+  id=0 Button enabled=True 'Recover it from a backup drive...'
+  id=0 Button enabled=True 'Cancel'
+shot j4-away-later
+[#32770] 'BRODALF'
+  id=0 Button enabled=True 'Try again'
+  id=0 Button enabled=True 'Open another database...'
+  id=0 Button enabled=True 'Recover it from a backup drive...'
+  id=0 Button enabled=True 'Cancel'
+shot j5-back
+[#32770] 'BRODALF'
+  id=0 Button enabled=True 'Set it up as a backup drive'
+  id=0 Button enabled=True 'Not now'
+  id=0 Button enabled=True 'Never ask about this drive'
+shot j6
+beside the database: [('my.brodalf', 1769472)]
+$ brodalf-cli backup Z:\my.brodalf Red
+backup: nothing new since the scan of 2026-12-23 04:38; to include later changes, run
+  brodalf-cli scan Z:\my.brodalf
+first, or back up with --scan
+the full copies now:
+backup 1: [###################+] 100%  3060 of 3060 files, 1.4 GB of 1.4 GB, on "Red"; 2816 written, not read back yet
+backup 2: [....................]   0%  0 of 3060 files, 0 bytes of 1.4 GB
+  # read back from the drive, + written but not read back yet: verify Z:\my.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli check Z:\my.brodalf Red
+check: 3060 copies: 3060 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+
+==== damaged
+$ brodalf-cli status C:\lab\bad.brodalf
+brodalf: BRODALF cannot go on: the database C:\lab\bad.brodalf is damaged (page 141 is damaged, or belongs to another place). Close it and recover it from the newest copy on a backup drive; the files on the drives are not touched by this
+To start again from the newest copy, recover it to a new database file:
+  brodalf-cli recover <drive> <new database file>
+[exit 1]
+
+$ brodalf-cli scan C:\lab\bad.brodalf
+  scanning C:\lab\files
+brodalf: BRODALF cannot go on: the database C:\lab\bad.brodalf is damaged (page 141 is damaged, or belongs to another place). Close it and recover it from the newest copy on a backup drive; the files on the drives are not touched by this
+To start again from the newest copy, recover it to a new database file:
+  brodalf-cli recover <drive> <new database file>
+[exit 1]
+
+windows: [('BRODALF', '#32770'), ('bad.brodalf - BRODALF', 'BrodalfMain')]
+shot d1
+[#32770] 'BRODALF'
+  id=0 Button enabled=True 'Recover it from a backup drive... (recommended)'
+  id=0 Button enabled=True 'Open another database...'
+  id=0 Button enabled=True 'Cancel'
+shot d2
+[#32770] 'BRODALF'
+  id=0 Button enabled=True 'Recover it from a backup drive... (recommended)'
+  id=0 Button enabled=True 'Open another database...'
+  id=0 Button enabled=True 'Cancel'

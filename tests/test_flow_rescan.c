@@ -4,6 +4,7 @@
  * root. */
 #include "brodalf.h"
 #include "internal.h"
+#include "db_names.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -305,18 +306,6 @@ static void test_copy_between_stopped_scans_kept(void)
 
 /* ---- Part 4: a scan cut short by a crash ----------------------------------- */
 
-static int copy_file(const char *from, const char *to)
-{
-    FILE *in = bd_fopen(from, "rb"), *out = in ? bd_fopen(to, "wb") : NULL;
-    char buf[65536];
-    size_t n;
-    int ok = in && out;
-    while (ok && (n = fread(buf, 1, sizeof(buf), in)) > 0) ok = fwrite(buf, 1, n, out) == n;
-    if (in) fclose(in);
-    if (out && fclose(out) != 0) ok = 0;
-    return ok ? 0 : -1;
-}
-
 /* What a crash leaves once the scan has read so many files: the .brodalf as
  * last saved, copied aside. */
 typedef struct { bd_catalog *cat; int64_t after_files; const char *from, *to; int taken; } crash_at;
@@ -326,7 +315,7 @@ static void crash_progress(void *ctx, const bd_progress *p)
     crash_at *c = ctx;
     c->cat->progress_last_ms = 0; /* every file */
     if (c->taken || p->done || strcmp(p->phase, "scan") != 0 || p->files_done < c->after_files) return;
-    c->taken = copy_file(c->from, c->to) == 0;
+    c->taken = db_copy_as_cut(c->from, c->to) == 0;
 }
 
 static void test_scan_saved_part_way(void)

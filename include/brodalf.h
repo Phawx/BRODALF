@@ -1808,29 +1808,23 @@ int64_t bd_media_copies_written_since(bd_catalog *cat, int64_t media_id, int64_t
 bd_status bd_media_note_write(bd_catalog *cat, int64_t media_id, int e);
 
 /* The newest copy of the database on a connected drive, next to the open
- * database. Read from the names and file times of the copies there; a copy
- * is opened only to tell who made it, when the open database's records do
- * not say (other_copy). When two copies of one database were used
- * separately and both reached the same revision, the second goes beside
- * the first as catalog-r<revision>-<8 letters and digits>.brodalf: nothing
- * is overwritten, nothing is skipped. */
+ * database. Told from the headers of the copies there, which need no
+ * passphrase: each says which line of the database it is of, its number in
+ * it and the lines it came from. A line begins when a database is recovered
+ * from a copy, and when two copies of one database turn out to have been
+ * used apart. */
 typedef struct {
     int64_t revision;     /* the newest copy's revision; -1 when the drive has none */
     int64_t written_ms;   /* when that copy was written to the drive */
     char *path;           /* that copy (free it); NULL when none */
-    int newer;            /* 1: a later revision than the open database: it may hold changes the open one lacks.
-                             0 when it was saved before the open one: another line's, whose numbers do not tell */
+    int newer;            /* 1: later than the open database, in its own line or one that goes on from it: it holds
+                             changes the open one lacks */
     int separate;         /* 1: the drive holds two different copies of that revision: two copies of this
                              database were changed separately */
-    int other_copy;       /* 1: the newest copy (or, where this database went on above another line's numbers,
-                             that line's newest one: revision and path are then its) was not saved by the open database or one it was saved from,
-                             whatever its revision: another copy of this database was used apart from this one
-                             (one recovered from an older drive, say) and backed up to this drive. 0 when it
-                             is the open database's own, or when that cannot be told (a copy from BRODALF
-                             0.14.0 or older, an encrypted copy while the passphrase is not entered). */
-    int other_copy_locked; /* 1: other_copy cannot be told yet: the newest copy is encrypted, the passphrase is
-                             not entered, and the open database has no record of putting that copy there, so it
-                             may be another copy's (full pass 0.23.0, U99). Entering the passphrase tells. */
+    int other_copy;       /* 1: the copy (revision and path are its) is of another line, which went apart from the
+                             open one: another copy of this database was used apart from this one (one recovered
+                             from an older drive, say) and backed up to this drive. 0 once the open database put a
+                             copy of its own there after it */
     int64_t open_revision;  /* the open database's revision, and when it was saved (0 if not known) */
     int64_t open_saved_ms;
 } bd_drive_catalog;

@@ -430,7 +430,9 @@ static bd_status open_newest(bd_catalog *cat, const char *root, const char *dest
     char dir[2048], newest[2048] = "";
     snprintf(dir, sizeof(dir), "%s/BRODALF/%s", root, bd_catalog_uuid(cat));
     bd_find_catalog_revisions(dir, newest_cb, newest);
-    if (!newest[0] || bd_catalog_recover(newest, dest) != BD_OK) return BD_ERR_NOT_FOUND;
+    if (!newest[0]) return BD_ERR_NOT_FOUND;
+    bd_status rs = bd_catalog_recover_with(newest, dest, secret, recovery);
+    if (rs != BD_OK) return rs;
     bd_catalog *c = NULL;
     bd_status s = recovery ? bd_catalog_open_with_recovery(dest, secret, &c) : bd_catalog_open_with(dest, secret, &c);
     if (c) bd_catalog_close(c);

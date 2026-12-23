@@ -1194,11 +1194,9 @@ static void test_database_in_root(void)
     int64_t src, drive;
     REQUIRE_OK(bd_source_add(cat, at("inroot/Documents"), &src), cat);
     REQUIRE_OK(bd_catalog_save(cat), cat);
-    write_file(at("inroot/Documents/db.brodalf.saving"), "a save cut short");
-    /* The marker of jobs running and its temp name, as a job cut short
-     * leaves them (2026-12-07: recorded as the person's files before). */
-    write_file(at("inroot/Documents/db.brodalf.job"), "BRODALF jobs running, format 1\n");
-    write_file(at("inroot/Documents/db.brodalf.job.brodalf-tmp"), "BRODALF jobs");
+    /* Turning encryption on, cut short, leaves this (its log is there while it
+     * is open). */
+    write_file(at("inroot/Documents/db.brodalf.new"), "a new file cut short");
     char *holder = bd_root_holding(cat, at("inroot/Documents/db.brodalf"));
     CHECK(holder && strstr(holder, "inroot/Documents"));
     free(holder);
@@ -1206,13 +1204,12 @@ static void test_database_in_root(void)
 
     bd_scan_stats ss;
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
-    CHECK(ss.files_new == 1); /* 0.11.0: the database, its lock and the cut-short save too */
+    CHECK(ss.files_new == 1); /* 0.11.0: the database and its lock too */
     CHECK(node_of(cat, src, "letter.txt").state >= 0);
     CHECK(node_of(cat, src, "db.brodalf").state < 0);
     CHECK(node_of(cat, src, "db.brodalf.lock").state < 0);
-    CHECK(node_of(cat, src, "db.brodalf.saving").state < 0);
-    CHECK(node_of(cat, src, "db.brodalf.job").state < 0);
-    CHECK(node_of(cat, src, "db.brodalf.job.brodalf-tmp").state < 0);
+    CHECK(node_of(cat, src, "db.brodalf-wal").state < 0);
+    CHECK(node_of(cat, src, "db.brodalf.new").state < 0);
     REQUIRE_OK(bd_media_init(cat, at("inroot/drive"), "Blue", 0, &drive), cat);
     bd_backup_stats bs;
     REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);

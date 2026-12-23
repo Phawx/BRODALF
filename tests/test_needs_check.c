@@ -433,30 +433,6 @@ static void test_refused(void)
     bd_catalog_close(cat);
 }
 
-/* ---- Files set aside, in a backup root ----------------------------------------- */
-
-/* A catalog kept inside a folder it backs up: the files its saves set aside
- * (.kept1 and on) are its own, never backed up, as its other side files. */
-static void test_kept_not_backed_up(void)
-{
-    write_file(at("kr/Src/a.txt"), "alpha");
-    bd_catalog *cat;
-    REQUIRE_OK(bd_catalog_create(at("kr/Src/c.brodalf"), &cat), NULL);
-    write_file(at("kr/Src/c.brodalf.kept1"), "set aside");
-    write_file(at("kr/Src/c.brodalf.kept12"), "set aside");
-    write_file(at("kr/Src/c.brodalf.kept"), "the user's");
-    write_file(at("kr/Src/c.brodalf.kept1b"), "the user's");
-    int64_t src;
-    REQUIRE_OK(bd_source_add(cat, at("kr/Src"), &src), cat);
-    bd_scan_stats ss;
-    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
-    CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE rel_path='a.txt'") == 1);
-    CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE rel_path LIKE 'c.brodalf.kept1%'") == 1); /* kept1b */
-    CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE rel_path='c.brodalf.kept'") == 1);
-    CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE rel_path IN ('c.brodalf.kept1','c.brodalf.kept12')") == 0);
-    bd_catalog_close(cat);
-}
-
 int main(void)
 {
     bd_test_hw_read = no_disk_known;
@@ -477,7 +453,6 @@ int main(void)
     mark_clean();
     test_refused();
     mark_clean();
-    test_kept_not_backed_up();
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

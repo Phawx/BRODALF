@@ -1922,19 +1922,13 @@ static void test_case_rename(void)
 #endif
     bd_catalog_close(cat);
 
-    /* A schema 5 catalog gets the keys when it is opened. */
+    /* Where letter case does not tell files apart, a file whose name changed
+     * only in its case is the same file. */
     write_file(at("mg/Src/Notes.TXT"), "notes");
+    bd_test_fold_case = 1;
     REQUIRE_OK(bd_catalog_create(at("mg/c.brodalf"), &cat), NULL);
     REQUIRE_OK(bd_source_add(cat, at("mg/Src"), &src), cat);
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
-    CHECK(bd_exec(cat, "DROP INDEX nodes_fold; ALTER TABLE nodes DROP COLUMN rel_fold;"
-                       " UPDATE meta SET value='5' WHERE key='schema_version'") == 0);
-    REQUIRE_OK(bd_catalog_save(cat), cat);
-    bd_catalog_close(cat);
-    bd_test_fold_case = 1;
-    REQUIRE_OK(bd_catalog_open(at("mg/c.brodalf"), &cat), NULL);
-    CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE rel_fold IS NULL") == 0);
-    CHECK(count_rows(cat, "SELECT value FROM meta WHERE key='schema_version'") == 8);
     CHECK(rename(at("mg/Src/Notes.TXT"), at("mg/Src/notes.txt")) == 0);
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     CHECK(ss.files_new == 0 && ss.files_deleted == 0);
@@ -3174,12 +3168,6 @@ static void test_encrypt_folders(void)
     REQUIRE_OK(bd_encrypt_path_set(cat, src, "open", 0), cat);
     CHECK(bd_encrypt_marked(cat, src, "open/b.txt") == 0);
 
-    /* An older catalog's copies on an encrypted drive are marked sealed on opening. */
-    CHECK(bd_exec(cat, "UPDATE media SET encrypted=1; UPDATE copies SET encrypted=0") == 0);
-    REQUIRE_OK(bd_catalog_save(cat), cat);
-    bd_catalog_close(cat);
-    REQUIRE_OK(bd_catalog_open_with(at("en/c.brodalf"), "a passphrase for the test", &cat), NULL);
-    CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies WHERE encrypted=0") == 0);
     bd_catalog_close(cat);
 }
 

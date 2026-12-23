@@ -2128,6 +2128,12 @@ int bd_pf_lazy(bd_pf *pf, int on)
     return was;
 }
 
+int bd_pf_key(bd_pf *pf, uint8_t key[32])
+{
+    if (pf->have_key) memcpy(key, pf->master, 32);
+    return pf->have_key;
+}
+
 int bd_pf_there(bd_pf *pf)
 {
     uint8_t b[16];

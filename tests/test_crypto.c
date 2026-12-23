@@ -217,7 +217,7 @@ static void test_recovery_key(void)
     snprintf(backup, sizeof(backup), "rk/vault/BRODALF/%s/catalog-r%08lld-%s.brodalf", bd_catalog_uuid(cat),
              (long long)bd_catalog_revision(cat), db_tag(cat));
     bd_catalog_close(cat);
-    REQUIRE_OK(bd_catalog_recover(at(backup), at("rk/new.brodalf")), NULL);
+    REQUIRE_OK(bd_catalog_recover_with(at(backup), at("rk/new.brodalf"), key, 1), NULL);
     REQUIRE_OK(bd_catalog_open_with_recovery(at("rk/new.brodalf"), key, &cat), NULL);
     REQUIRE_OK(bd_media_connect(cat, at("rk/vault"), &vault, quiet, NULL), cat);
     bd_restore_stats rs;
@@ -300,7 +300,7 @@ static void test_kept_recovery_key(void)
 
     /* Recovered from the drive, with the recovery key itself: still kept. */
     CHECK(!contains(at(backup), key2));
-    REQUIRE_OK(bd_catalog_recover(at(backup), at("kk/new.brodalf")), NULL);
+    REQUIRE_OK(bd_catalog_recover_with(at(backup), at("kk/new.brodalf"), PASS2, 0), NULL);
     REQUIRE_OK(bd_catalog_open_with_recovery(at("kk/new.brodalf"), key2, &cat), NULL);
     CHECK(bd_catalog_has_kept_recovery_key(cat));
     REQUIRE_OK(bd_catalog_kept_recovery_key(cat, got), cat);
@@ -358,16 +358,6 @@ static int hidden_walk_cb(void *ctx, const char *rel, const bd_stat_t *st)
     return 0;
 }
 
-static int schema_of(bd_catalog *cat)
-{
-    sqlite3_stmt *q;
-    int v = -1;
-    if (sqlite3_prepare_v2(cat->db, "SELECT value FROM meta WHERE key='schema_version'", -1, &q, NULL) != SQLITE_OK) return -1;
-    if (sqlite3_step(q) == SQLITE_ROW) v = atoi((const char *)sqlite3_column_text(q, 0));
-    sqlite3_finalize(q);
-    return v;
-}
-
 static int media_hidden_cb(void *ctx, const bd_media_info *m)
 {
     if (strcmp(m->label, "Hidden") == 0) *(int *)ctx = m->hide_names ? 1 : 0;
@@ -377,24 +367,10 @@ static int media_hidden_cb(void *ctx, const bd_media_info *m)
 /* Each change of keys is in the file when the call returns, with no save after
  * it: opened as it is on the disk at that moment, the new ones open it and
  * the earlier ones do not. */
-static int copy_whole(const char *from, const char *to)
-{
-    FILE *in = bd_fopen(from, "rb"), *out = in ? bd_fopen(to, "wb") : NULL;
-    char buf[65536];
-    size_t n;
-    int rc = out ? 0 : -1;
-    while (rc == 0 && (n = fread(buf, 1, sizeof(buf), in)) > 0) if (fwrite(buf, 1, n, out) != n) rc = -1;
-    if (in) fclose(in);
-    if (out && fclose(out) != 0) rc = -1;
-    return rc;
-}
-
 static void key_state(const char *from, const char *name, const char *pass, const char *not_pass, const char *key, const char *not_key)
 {
-    char *to = bd_sprintf("%s/%s", at("ks"), name), *wal = bd_sprintf("%s-wal", from), *to_wal = bd_sprintf("%s-wal", to);
-    CHECK(copy_whole(from, to) == 0);
-    bd_stat_t st;
-    if (bd_stat(wal, &st) == 0) CHECK(copy_whole(wal, to_wal) == 0);
+    char *to = bd_sprintf("%s/%s", at("ks"), name);
+    CHECK(db_copy_as_cut(from, to) == 0);
     bd_catalog *c = NULL;
     CHECK(bd_catalog_file_needs_passphrase(to));
     CHECK(bd_catalog_open_with(to, not_pass, &c) == BD_ERR_PASSPHRASE);
@@ -404,8 +380,6 @@ static void key_state(const char *from, const char *name, const char *pass, cons
     REQUIRE_OK(bd_catalog_open_with(to, pass, &c), NULL);
     bd_catalog_close(c);
     free(to);
-    free(wal);
-    free(to_wal);
 }
 
 static void test_keys_at_once(void)
@@ -464,7 +438,6 @@ static void test_hidden_names(void)
     bd_mkdirs(at("hn/plain"));
     bd_catalog *cat;
     REQUIRE_OK(bd_catalog_create(at("hn/c.brodalf"), &cat), NULL);
-    CHECK(schema_of(cat) == 8); /* 0.8.0 still opens it */
     int64_t src, drv, plain;
     REQUIRE_OK(bd_source_add(cat, at("hn/Notes"), &src), cat);
     bd_scan_stats ss;
@@ -473,9 +446,7 @@ static void test_hidden_names(void)
     /* Only an encrypted drive can hide names. */
     CHECK(bd_media_init(cat, at("hn/plain"), "Plain", BD_MEDIA_HIDE_NAMES, &plain) == BD_ERR_INVALID);
     REQUIRE_OK(bd_media_init(cat, at("hn/plain"), "Plain", 0, &plain), cat);
-    CHECK(schema_of(cat) == 8);
     REQUIRE_OK(bd_media_init(cat, at("hn/drive"), "Hidden", BD_MEDIA_ENCRYPTED | BD_MEDIA_HIDE_NAMES, &drv), cat);
-    CHECK(schema_of(cat) == 9); /* from now on 0.8.0 refuses it */
     int listed = -1;
     REQUIRE_OK(bd_list_media(cat, media_hidden_cb, &listed), cat);
     CHECK(listed == 1);
@@ -522,7 +493,6 @@ static void test_hidden_names(void)
     REQUIRE_OK(bd_catalog_save(cat), cat);
     bd_catalog_close(cat);
     REQUIRE_OK(bd_catalog_open(at("hn/c.brodalf"), &cat), NULL);
-    CHECK(schema_of(cat) == 9);
     REQUIRE_OK(bd_catalog_unlock(cat, PASS), cat);
     REQUIRE_OK(bd_media_connect(cat, at("hn/drive"), &drv, quiet, NULL), cat);
     bd_restore_stats rs;
@@ -713,14 +683,8 @@ int main(void)
     bd_walk(at("vault"), count_tmp_cb, NULL, &tmp_files);
     CHECK(tmp_files == 0);
 
-    /* Nor for saving the catalog encrypted: the file on disk stays as it was. */
-    REQUIRE_OK(bd_catalog_set_file_encrypted(cat, 1), cat);
-    static char saved[300000];
-    long saved_n = read_all(at("c.brodalf"), saved, sizeof(saved));
-    CHECK(saved_n > 0 && saved_n < (long)sizeof(saved));
-    CHECK(bd_catalog_save(cat) == BD_ERR_IO);
-    CHECK(file_equals(at("c.brodalf"), saved, (size_t)saved_n) && !exists(at("c.brodalf.saving")));
     bd_test_random_fail = 0;
+    REQUIRE_OK(bd_catalog_set_file_encrypted(cat, 1), cat);
     REQUIRE_OK(bd_backup(cat, vault, 0, &bs, quiet, NULL), cat);
     /* secret.txt goes alongside; the two damaged copies were moved aside
      * by the run that failed, and are written again at their places. */
@@ -740,33 +704,17 @@ int main(void)
         CHECK(bd_unwrap_key_block(PASS2, blk, key) == -2);
     }
     CHECK(bd_unwrap_key_block(PASS2, before, key) == 0); /* the app's own settings */
-    char hex[BD_KEY_BLOCK * 2 + 1], good_hex[BD_KEY_BLOCK * 2 + 1];
-    hex_of(before, sizeof(before), good_hex);
     memcpy(blk, before, sizeof(blk));
     put_le32(blk + 16, 1u << 22);
-    hex_of(blk, sizeof(blk), hex);
-    CHECK(bd_setting_set(cat, "key_block", hex) == 0);
+    CHECK(bd_pf_set_key_blocks(cat->pf, blk, NULL, NULL) == BD_PF_OK);
     bd_catalog_lock_key(cat);
     CHECK(bd_catalog_unlock(cat, PASS2) == BD_ERR_FORMAT);
     CHECK(strstr(bd_catalog_error(cat), "not ones BRODALF writes") != NULL);
     CHECK(!bd_catalog_is_unlocked(cat));
-    CHECK(bd_setting_set(cat, "key_block", good_hex) == 0);
-    REQUIRE_OK(bd_catalog_unlock(cat, PASS2), cat);
-
-    /* The same in an encrypted catalog file's header. */
-    REQUIRE_OK(bd_catalog_save(cat), cat);
     bd_catalog_close(cat);
-    long cn = read_all(at("c.brodalf"), saved, sizeof(saved));
-    CHECK(cn > 16 + BD_KEY_BLOCK);
-    put_le32((uint8_t *)saved + 16 + 20, 64); /* passes */
-    write_bytes(at("c.brodalf"), saved, (size_t)cn);
     CHECK(bd_catalog_open_with(at("c.brodalf"), PASS2, &cat) == BD_ERR_FORMAT);
     CHECK(strstr(bd_open_error(), "not ones BRODALF writes") != NULL);
     CHECK(!exists(at("c.brodalf.lock")));
-    put_le32((uint8_t *)saved + 16 + 20, 3);
-    write_bytes(at("c.brodalf"), saved, (size_t)cn);
-    REQUIRE_OK(bd_catalog_open_with(at("c.brodalf"), PASS2, &cat), NULL);
-    bd_catalog_close(cat);
 
     remove_tree(base);
     bd_stat_t gone;

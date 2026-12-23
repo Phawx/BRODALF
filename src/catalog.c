@@ -496,6 +496,7 @@ static void close_db(bd_catalog *cat)
 static void catalog_free(bd_catalog *cat, int owns_lock)
 {
     if (!cat) return;
+    bd_put_results_free(cat);
     bd_catalog_set_progress(cat, NULL, NULL);
     bd_cancel_forget(cat);
     bd_scan_forget_disks(cat);
@@ -1166,11 +1167,10 @@ static bd_status unlock_header(bd_catalog *cat, const bd_dbheader *h, const char
     return bd_fail(cat, BD_ERR_PASSPHRASE, "wrong %s for %s", recovery ? "recovery key" : "passphrase", path);
 }
 
-/* The file at cat->path, with cat->key when it is encrypted. */
-static bd_status open_pf(bd_catalog *cat)
+/* The file at cat->path; key: when it is encrypted. */
+static bd_status open_pf(bd_catalog *cat, const uint8_t *key)
 {
     bd_pf_report rep;
-    const uint8_t *key = cat->have_key ? cat->key : NULL;
     int rc = BD_PF_NO_ACCESS;
     if (!cat->reading && !cat->read_only) {
         rc = bd_pf_open(cat->path, key, BD_PF_LOCK_ELSEWHERE, &cat->pf, &rep);
@@ -1204,7 +1204,7 @@ static bd_status open_with_secret_at(const char *path, const char *secret, int r
         if (s == BD_OK) bd_catalog_set_key(cat, key);
         bd_wipe(key, sizeof(key));
     }
-    if (s == BD_OK) s = open_pf(cat);
+    if (s == BD_OK) s = open_pf(cat, cat->have_key ? cat->key : NULL);
     if (s != BD_OK) return fail_open(cat, s, 1);
     if (!cat->reading) bd_media_note_cut_copies(cat);
     *out = cat;
@@ -1316,7 +1316,7 @@ bd_status bd_catalog_recovered(const char *path, const uint8_t *key)
     if (key) bd_catalog_set_key(cat, key);
     bd_status s = take_lock(cat, 0);
     if (s != BD_OK) return fail_open(cat, s, 0);
-    if ((s = open_pf(cat)) != BD_OK) return fail_open(cat, s, 1);
+    if ((s = open_pf(cat, key)) != BD_OK) return fail_open(cat, s, 1);
     char v[8];
     /* A copy on an encrypted drive is sealed also when the database it is of
      * was not: that is as the person had it. */
@@ -1338,6 +1338,10 @@ bd_status bd_catalog_reopen(bd_catalog *cat)
         if (say_disk_gone(cat)) return BD_ERR_IO;
         return bd_fail(cat, BD_ERR_NOT_FOUND, "cannot open %s", cat->path);
     }
+    /* With the key the file had, also when the passphrase is forgotten since
+     * (bd_catalog_lock_key). */
+    uint8_t key[32];
+    int sealed = cat->pf && bd_pf_key(cat->pf, key);
     if (cat->pf) {
         cat->numbered = cat->changes; /* nothing is written to what was gone */
         close_db(cat);
@@ -1349,7 +1353,7 @@ bd_status bd_catalog_reopen(bd_catalog *cat)
     snprintf(was, sizeof(was), "%s", cat->uuid);
     bd_status s = take_lock(cat, 0);
     if (s == BD_OK) {
-        s = open_pf(cat);
+        s = open_pf(cat, sealed ? key : NULL);
         if (s == BD_OK && strcmp(was, cat->uuid) != 0)
             s = bd_fail(cat, BD_ERR_NOT_FOUND, "%s is another database now than the one that was open", cat->path);
         if (s != BD_OK && cat->pf) close_db(cat);
@@ -1358,6 +1362,7 @@ bd_status bd_catalog_reopen(bd_catalog *cat)
             cat->lock = NULL;
         }
     }
+    bd_wipe(key, sizeof(key));
     if (s == BD_OK) bd_media_note_cut_copies(cat);
     return s;
 }
@@ -1366,9 +1371,13 @@ bd_status bd_catalog_keep_in_memory(bd_catalog *cat)
 {
     if (!cat || !cat->pf) return BD_ERR_INVALID;
     if (cat->reading) return BD_OK;
+    uint8_t key[32];
+    int sealed = bd_pf_key(cat->pf, key);
     close_db(cat); /* what cannot be folded into the file stays in the log, and is read from there */
     cat->reading = 1;
-    return open_pf(cat);
+    bd_status s = open_pf(cat, sealed ? key : NULL);
+    bd_wipe(key, sizeof(key));
+    return s;
 }
 
 void bd_catalog_close(bd_catalog *cat)

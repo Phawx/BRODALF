@@ -228,11 +228,11 @@ static void test_other_copy(void)
     bd_catalog_close(rec);
 
     /* The database that was lost, found again: New's newest is the
-     * recovered one's, a later revision and not its own. */
+     * recovered one's: of a line that went apart from its own. */
     REQUIRE_OK(bd_catalog_open(at("i2/db.brodalf"), &cat), NULL);
     REQUIRE_OK(bd_media_connect(cat, at("i2/New"), &id, quiet, NULL), cat);
     REQUIRE_OK(bd_media_catalog_compare(cat, new_id, &dc), cat);
-    CHECK(dc.newer == 1 && dc.other_copy == 1);
+    CHECK(!dc.newer && dc.other_copy == 1);
     free(dc.path);
     bd_catalog_close(cat);
 }

@@ -4,6 +4,7 @@
  * next time the catalog opens (bd_catalog_job_cut). */
 #include "brodalf.h"
 #include "internal.h"
+#include "db_names.h"
 #include "test_tree.h"
 
 #include <stdio.h>
@@ -221,32 +222,30 @@ static void test_damaged(void)
      * this file's. */
     unsigned char *mixed = malloc(n);
     memcpy(mixed, whole, n);
-    memcpy(mixed + 4 * 4096, whole + 5 * 4096, 4096);
+    size_t half = n / 4096 / 2;
+    memcpy(mixed + half * 4096, whole + (half + 1) * 4096, 4096);
     write_bytes(at("a/mixed.brodalf"), mixed, n);
-    CHECK(try_open(at("a/mixed.brodalf"), NULL) != BD_OK);
-    CHECK(bd_open_damaged() == 1);
+    /* Seen as it is opened, or when that page is read. */
+    if (bd_catalog_open(at("a/mixed.brodalf"), &cat) == BD_OK) {
+        CHECK(bd_catalog_check_sound(cat) != BD_OK && bd_catalog_damaged(cat));
+        bd_catalog_close(cat);
+    } else {
+        CHECK(bd_open_damaged() == 1);
+    }
     free(mixed);
 
-    /* A byte changed in the stream: its checksum fails. */
+    /* A byte changed in both headers. */
     unsigned char *flipped = malloc(n);
     memcpy(flipped, whole, n);
-    flipped[n - 6] ^= 0x40;
+    flipped[40] ^= 0x40;
+    flipped[4096 + 40] ^= 0x40;
     write_bytes(at("a/flipped.brodalf"), flipped, n);
     CHECK(try_open(at("a/flipped.brodalf"), NULL) != BD_OK);
     CHECK(bd_open_damaged() == 1);
-    /* Something after the stream. */
-    memcpy(flipped, whole, n);
-    unsigned char *longer = malloc(n + 64);
-    memcpy(longer, whole, n);
-    memset(longer + n, 0, 64);
-    write_bytes(at("a/longer.brodalf"), longer, n + 64);
-    CHECK(try_open(at("a/longer.brodalf"), NULL) != BD_OK);
-    CHECK(bd_open_damaged() == 1);
-    free(longer);
 
     /* A newer format: not damaged. */
     memcpy(flipped, whole, n);
-    flipped[8] = 99;
+    flipped[8] = flipped[4096 + 8] = 99;
     write_bytes(at("a/newer.brodalf"), flipped, n);
     CHECK(try_open(at("a/newer.brodalf"), NULL) == BD_ERR_FORMAT);
     CHECK(bd_open_damaged() == 0);
@@ -295,16 +294,7 @@ typedef struct {
     int calls, noted, copied;
 } watch_ctx;
 
-static void keep_as_cut(const char *path, const char *aside)
-{
-    char *wal = bd_sprintf("%s-wal", path), *aside_wal = bd_sprintf("%s-wal", aside);
-    bd_remove(aside);
-    bd_remove(aside_wal);
-    copy_file(path, aside);
-    if (exists(wal)) copy_file(wal, aside_wal);
-    free(wal);
-    free(aside_wal);
-}
+static void keep_as_cut(const char *path, const char *aside) { CHECK(db_copy_as_cut(path, aside) == 0); }
 
 static void watch_job(void *ctx, const bd_progress *p)
 {

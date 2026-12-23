@@ -207,18 +207,17 @@ static bd_status catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_cat
     int n = drive_heads(cat, media_id, heads), use = 0;
     if (n && bd_line_now(cat, &mine) == 0) {
         put_read(cat, media_id, &p);
-        /* One that is not from this database is what there is to tell; for as
-         * long as this one made no more saves of its own since the two went
-         * apart than the other did. */
+        /* One that is not from this database is what there is to tell, until
+         * this one put a copy of its own on the drive after it. */
         int apart = 0, newer = 0;
+        int64_t own_ms = 0;
+        for (int i = 0; i < n; i++)
+            if (memcmp(heads[i].h.line_id, mine.line_id, 16) == 0 && !used_apart(&p, &mine, &heads[i].h)) own_ms = heads[i].h.saved_ms;
         for (int i = 0; origin && i < n && !apart && !newer; i++) {
             const bd_dbheader *h = &heads[i].h;
             int o = bd_dbh_order(h, &mine);
-            int64_t theirs = (int64_t)h->number, ours = (int64_t)mine.number, shared = 0;
-            for (uint32_t k = 0; k < mine.n_ancestors; k++)
-                if (memcmp(mine.ancestor[k].line, h->line_id, 16) == 0) shared = (int64_t)mine.ancestor[k].last;
             if (o == BD_DBH_NEWER) newer = 1;
-            else if (o == BD_DBH_APART) apart = ours - shared <= theirs - shared || heads[i].h.saved_ms > mine.saved_ms;
+            else if (o == BD_DBH_APART) apart = !own_ms || h->saved_ms > own_ms;
             else apart = used_apart(&p, &mine, h);
             if (apart || newer) use = i;
         }
@@ -842,7 +841,8 @@ static void put_all(bd_catalog *cat, putting *p, int n)
     int file_sealed = (h->flags & BD_DBH_ENCRYPTED) != 0, any = 0;
     for (int i = 0; i < n; i++) {
         p[i].sealed = file_sealed || bd_media_encrypted(cat, p[i].media_id);
-        if (p[i].sealed && !cat->have_key) put_fails(cat, &p[i], bd_fail(cat, BD_ERR_PASSPHRASE, "enter the passphrase to put a copy of the database on an encrypted drive"));
+        if (p[i].sealed && !file_sealed && !cat->have_key)
+            put_fails(cat, &p[i], bd_fail(cat, BD_ERR_PASSPHRASE, "enter the passphrase to put a copy of the database on an encrypted drive"));
         else put_begin(cat, &p[i], h);
         any |= !p[i].done;
     }
@@ -857,7 +857,7 @@ static void put_all(bd_catalog *cat, putting *p, int n)
             int some = 0;
             for (int i = 0; i < n; i++) some |= !p[i].done && p[i].sealed == sealed;
             if (!some) continue;
-            rc = bd_pf_pack_sealed(cat->pf, sealed ? cat->key : NULL, COPY_LEVEL, 0, pack_write, &to, &rep);
+            rc = bd_pf_pack_sealed(cat->pf, sealed && !file_sealed ? cat->key : NULL, COPY_LEVEL, 0, pack_write, &to, &rep);
             some = 0;
             for (int i = 0; i < n; i++) some |= !p[i].done && p[i].sealed == sealed;
             if (rc == BD_PF_IO && !some) rc = BD_PF_OK; /* no drive took it: each said why */

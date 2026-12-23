@@ -178,7 +178,11 @@ static bd_status copy_status(bd_catalog *cat, const char *path, int rc, const bd
 bd_status bd_catalog_copy_readable(bd_catalog *cat, const char *path)
 {
     bd_pf_report rep;
-    int rc = bd_pf_unpack(path, cat->have_key ? cat->key : NULL, NULL, &rep);
+    uint8_t key[32];
+    if (cat->have_key) memcpy(key, cat->key, sizeof(key));
+    int have = cat->have_key || (cat->pf && bd_pf_key(cat->pf, key));
+    int rc = bd_pf_unpack(path, have ? key : NULL, NULL, &rep);
+    bd_wipe(key, sizeof(key));
     return copy_status(cat, path, rc, &rep);
 }
 

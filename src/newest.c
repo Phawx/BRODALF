@@ -310,11 +310,11 @@ static bd_status write_file(bd_catalog *cat, int64_t media_id, const char *label
           "  each backup root's other files.\r\n"
           "- A backup writes a new list next to its copy of the database when what the list says changed:\r\n"
           "  use the list with the highest number that is not above that of the newest copy of the database\r\n"
-          "  here (catalog-r<number>.brodalf). A list that could not be written is a problem BRODALF shows\r\n"
+          "  here (catalog-r<number>-<letters>.brodalf). A list that could not be written is a problem BRODALF shows\r\n"
           "  for the drive until a backup writes one: until then the newest list misses what was backed up.\r\n"
-          "- checksums-r<number>.txt has every copy here that is not sealed, with its checksum: use the one\r\n"
+          "- checksums-r<number>-<letters>.txt has every copy here that is not sealed, with its checksum: use the one\r\n"
           "  with the highest number in the same way. To check the copies without BRODALF, run\r\n"
-          "  b3sum --check checksums-r<number>.txt  in this folder.\r\n"
+          "  b3sum --check checksums-r<number>-<letters>.txt  in this folder.\r\n"
           "\r\n"
           "Each line is the file in its backup root, a tab, its newest copy here (starting from this folder),\r\n"
           "a tab, and what it is.\r\n",
@@ -440,17 +440,17 @@ static int same_after(const char *a, const char *b, int skip)
     return same;
 }
 
-/* The list named prefix<number>.txt (no tag) with the highest number below
- * the one looked for. */
-typedef struct { const char *prefix; int64_t below, best; char *name; } list_before;
+/* The list of this line of the database (prefix<number>-<tag>.txt) with the
+ * highest number below the one looked for. */
+typedef struct { const char *prefix; char end[32]; int64_t below, best; char *name; } list_before;
 
 static int list_before_cb(void *ctx, const char *rel, const bd_stat_t *st)
 {
     list_before *l = ctx;
     if (st->is_dir) return BD_WALK_SKIP;
-    size_t pl = strlen(l->prefix), sl = strlen(LIST_SUFFIX), n = strlen(rel);
+    size_t pl = strlen(l->prefix), sl = strlen(l->end), n = strlen(rel);
     if (!st->is_file || n <= pl + sl || n - pl - sl > 18 || strncmp(rel, l->prefix, pl) != 0 ||
-        strcmp(rel + n - sl, LIST_SUFFIX) != 0)
+        strcmp(rel + n - sl, l->end) != 0)
         return 0;
     int64_t num = 0;
     for (size_t k = pl; k < n - sl; k++) {
@@ -474,7 +474,10 @@ static int as_list_before(bd_catalog *cat, bd_store *store, int64_t media_id, co
 {
     char *root = bd_connected_root(cat, media_id);
     char *dir = root ? bd_media_catalog_dir(cat, root) : NULL;
-    list_before l = {prefix, rev, 0, NULL};
+    list_before l = {prefix, "", rev, 0, NULL};
+    char tag[9];
+    bd_line_tag(cat, tag);
+    snprintf(l.end, sizeof(l.end), "-%s" LIST_SUFFIX, tag);
     if (dir) bd_walk(dir, list_before_cb, walk_quiet, &l);
     int same = 0;
     char *path = NULL;

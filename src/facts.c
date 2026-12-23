@@ -1303,10 +1303,6 @@ static void fact_fn(sqlite3_context *ctx, int argc, sqlite3_value **argv)
         p = bd_held_on(t, h, arg);
         sqlite3_result_int(ctx, p.any);
         break;
-    case BD_FACT_AGAIN_ON:
-        p = bd_held_on(t, h, arg);
-        sqlite3_result_int(ctx, p.bad);
-        break;
     case BD_FACT_GOOD_ON:
         p = bd_held_on(t, h, arg);
         sqlite3_result_int(ctx, p.good);
@@ -1315,17 +1311,6 @@ static void fact_fn(sqlite3_context *ctx, int argc, sqlite3_value **argv)
     case BD_FACT_BACKED_UP: sqlite3_result_int(ctx, h->f.backed_up); break;
     case BD_FACT_RESTORABLE: sqlite3_result_int(ctx, h->f.restorable); break;
     case BD_FACT_RESTORE_RANK: sqlite3_result_int64(ctx, h->f.restore_version - BD_KIND_CURRENT); break;
-    case BD_FACT_DISK: {
-        /* A copy that counts is on the disk of drive arg. */
-        int d = bd_pass_drive_index(t->w, arg), yes = 0;
-        for (int i = 0; d >= 0 && i < h->f.n_copies && !yes; i++) {
-            const bd_pass_copy *c = &h->f.copies[i];
-            yes = c->version_id == h->f.current && bd_pass_counts(t->w, &h->f, c) &&
-                  bd_pass_drive_at(t->w, c->drive)->disk == bd_pass_drive_at(t->w, d)->disk;
-        }
-        sqlite3_result_int(ctx, yes);
-        break;
-    }
     default: break;
     }
 }

@@ -806,13 +806,11 @@ int64_t bd_kinds_files(const bd_facts *f, bd_kind_fn want, void *ctx, int64_t *b
 #define BD_FACT_OLDER 3     /* only an older version has a copy */
 #define BD_FACT_OO 4
 #define BD_FACT_ANY_ON 5    /* drive arg has a copy of some version, good or not */
-#define BD_FACT_AGAIN_ON 6  /* ... a damaged or missing one of the current version */
+#define BD_FACT_GOOD_ON 6   /* ... a good one of the current version */
 #define BD_FACT_BACKED_UP 7
 #define BD_FACT_RESTORABLE 8
 #define BD_FACT_RESTORE_RANK 9 /* the version a restore gives: 0 the current one, else which older one with copies */
-#define BD_FACT_DISK 10     /* a copy that counts is on the disk of drive arg */
-#define BD_FACT_GOOD_ON 11  /* drive arg has a good copy of the current version */
-#define BD_FACT_HELD 12     /* its contents now were found in a mass change not accepted yet */
+#define BD_FACT_HELD 10     /* its contents now were found in a mass change not accepted yet */
 #define BD_TEXT(x) BD_TEXT_(x)
 #define BD_TEXT_(x) #x
 #define BD_SQL_FACT(n, what) "bd_fact(" n ".kind," BD_TEXT(what) ")"

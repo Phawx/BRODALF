@@ -28,13 +28,11 @@ def cli_midway():
 step("command line: the database's disk goes in mid-backup", cli_midway)
 
 def win_midway():
-    app = App(db, wait=8); app.shot("j0"); print(app.menus())
-    app.button("Back up"); time.sleep(1.5); app.shot("j1-asked"); show(app)
-    for w in app.dialogs():
-        for t in ("Back up", "Start", "Yes", "OK"):
-            try: app.button(t, w); break
-            except Exception: pass
-        break
+    app = App(db, wait=8); app.shot("j0"); 
+    try: app.win.menu_select("Tools->Back up to every plugged-in drive")
+    except Exception: traceback.print_exc()
+    time.sleep(1.5); app.shot("j1-asked"); show(app)
+    app.keys("{ENTER}")
     time.sleep(2.5); app.shot("j2-running"); base.unplug(); time.sleep(10); app.shot("j3-away"); show(app)
     time.sleep(20); app.shot("j4-away-later"); show(app)
     base.plug(); time.sleep(10); app.shot("j5-back"); show(app)
@@ -43,16 +41,10 @@ def win_midway():
     cli("backup", db, "Red"); cli("check", db, "Red")
 step("window: the database's disk goes in mid-backup", win_midway)
 
-def full():
-    # fill the database's disk, then back up a changed file
-    for i in range(0, 3000, 3): (src / f"f{i:04}.txt").write_text(f"changed {i}\n" * 30)
-    cli("scan", db)
-    free = shutil.disk_usage(base.root).free
-    with open(base.root + "filler.bin", "wb") as f:
-        left = free - 40000
-        while left > 0: n = min(left, 1 << 20); f.write(b"x" * n); left -= n
-    print("free", shutil.disk_usage(base.root).free)
-    cli("backup", db, "Red"); cli("option", db, "check_days", "33"); beside()
-    app = App(db, wait=8); app.shot("f1-full"); show(app); app.close()
-    os.remove(base.root + "filler.bin"); cli("backup", db, "Red"); cli("check", db, "Red"); beside()
-step("the database's disk is full", full)
+def damaged():
+    p = r"C:\lab\bad.brodalf"; shutil.copy(db, p)
+    b = bytearray(Path(p).read_bytes()); b[len(b)//2] ^= 255; b[len(b)//3] ^= 255; Path(p).write_bytes(b)
+    cli("status", p); cli("scan", p)
+    app = App(p, wait=8); app.shot("d1"); show(app); time.sleep(3); app.shot("d2"); show(app)
+    app.p.kill()
+step("damaged", damaged)

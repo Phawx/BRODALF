@@ -385,12 +385,6 @@ static int knob(const char *name)
 int main(int argc, char **argv)
 {
     prof_start();
-#ifdef _WIN32
-    {
-        extern int bd_test_low_mode;
-        bd_test_low_mode = knob("BENCH_LOWMODE");
-    }
-#endif
     bd_test_writers = knob("BENCH_WRITERS");
     bd_test_readers = knob("BENCH_READERS");
     bd_test_group_files = knob("BENCH_GROUP");

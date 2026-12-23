@@ -1184,11 +1184,15 @@ int bd_set_times(FILE *f, int64_t mtime_ns, int64_t btime_ns)
  * the one process-wide setting. */
 static volatile LONG power_depth = 0;
 static volatile LONG job_low = 0; /* the running job steps aside: so do its helper threads */
-int bd_test_low_mode = 0;
-static void go_low(void)
+
+/* The processor goes to other programs first. Not Windows' background mode
+ * (THREAD_MODE_BACKGROUND_BEGIN), whose reads and writes also wait until
+ * the disk has nothing else to do, each on its own: on a disk that takes
+ * some 500 a second a restore of small files took 56 s in place of 17, and
+ * the reads of other programs waited longer meanwhile, not shorter. */
+void bd_thread_low_priority(void)
 {
-    if (bd_test_low_mode == 0) SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
-    else SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_LOWEST);
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_LOWEST);
 }
 
 void bd_job_power_begin(int low)
@@ -1196,7 +1200,7 @@ void bd_job_power_begin(int low)
     InterlockedExchange(&job_low, low ? 1 : 0);
     if (InterlockedIncrement(&power_depth) == 1)
         SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
-    if (low) go_low();
+    if (low) bd_thread_low_priority();
     else SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_NORMAL);
 }
 
@@ -1207,16 +1211,11 @@ int bd_job_is_low(void)
 
 void bd_job_power_end(void)
 {
-    SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_END);
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_NORMAL);
     if (InterlockedDecrement(&power_depth) <= 0) {
         power_depth = 0;
         SetThreadExecutionState(ES_CONTINUOUS);
     }
-}
-
-void bd_thread_low_priority(void)
-{
-    go_low();
 }
 
 /* NtFlushBuffersFileEx (Windows 8 and later) can write a file's data and
@@ -2063,7 +2062,7 @@ static DWORD WINAPI settle_open_worker(LPVOID arg)
 
 static DWORD WINAPI settle_open_thread(LPVOID arg)
 {
-    if (job_low) go_low();
+    if (job_low) bd_thread_low_priority();
     return settle_open_worker(arg);
 }
 
@@ -2428,7 +2427,7 @@ static DWORD WINAPI light_worker(LPVOID arg)
 
 static DWORD WINAPI light_thread(LPVOID arg)
 {
-    if (((light_run *)arg)->low) go_low();
+    if (((light_run *)arg)->low) bd_thread_low_priority();
     return light_worker(arg);
 }
 

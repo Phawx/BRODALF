@@ -914,6 +914,12 @@ if(BRODALF_BUILD_TESTS)
     set_tests_properties(power_jobs needs_check PROPERTIES
                          FIXTURES_REQUIRED brodalf_test_tmp
                          ENVIRONMENT "TMPDIR=${BRODALF_TEST_TMP};TMP=${BRODALF_TEST_TMP};TEMP=${BRODALF_TEST_TMP}")
+    # Every database a test closes is counted again from its tables and
+    # compared with what the views go by (bd_audit in src/facts.c).
+    get_property(BRODALF_TESTS DIRECTORY PROPERTY TESTS)
+    foreach(t ${BRODALF_TESTS})
+        set_property(TEST ${t} APPEND PROPERTY ENVIRONMENT "BRODALF_AUDIT=1")
+    endforeach()
 endif()
 
 if(WIN32)

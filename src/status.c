@@ -31,7 +31,6 @@ static bd_status media_status(bd_catalog *cat, int64_t media_id, int counts, bd_
      * critique 0.26.0, 1), or nothing of it is (not_here); of an extra
      * place, only starred files are missing (full pass 0.23.0, U64). Counted
      * for all drives at once (survey.c). */
-    int64_t written_then = 0;
     bd_db_lock(cat);
     const bd_survey *all = counts ? bd_survey_get(cat) : NULL;
     const bd_survey_drive *d = all ? bd_survey_drive_of(all, media_id) : NULL;
@@ -49,7 +48,6 @@ static bd_status media_status(bd_catalog *cat, int64_t media_id, int counts, bd_
         out->old_bytes = d->old_bytes;
         out->copies_never_read = d->never_read;
         out->left_out_kept = d->left_out_kept;
-        written_then = d->written_then;
     }
     bd_db_unlock(cat);
     if (counts && !d) return bd_rows_failed(cat, reads, "count the files on the drive");
@@ -71,7 +69,7 @@ static bd_status media_status(bd_catalog *cat, int64_t media_id, int counts, bd_
     /* A backup from before it was set up again as wiped was to the old
      * disk's contents: not its last backup now (critique 0.25.0, 37). */
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT started_ms, COALESCE(finished_ms,0), status, files_done, files_failed FROM jobs"
+                           "SELECT started_ms, COALESCE(finished_ms,0), status, files_done, files_failed, COALESCE(copies_made,0) FROM jobs"
                            " WHERE kind='backup' AND media_id=?1 AND started_ms>=?2 ORDER BY started_ms DESC, id DESC LIMIT 1",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "read the drive's last backup");
@@ -83,11 +81,11 @@ static bd_status media_status(bd_catalog *cat, int64_t media_id, int counts, bd_
         copy_text(out->last_backup_status, sizeof(out->last_backup_status), sqlite3_column_text(q, 2));
         out->last_backup_files = sqlite3_column_int64(q, 3);
         out->last_backup_failed = sqlite3_column_int64(q, 4);
+        /* Copies the backup found there already and took in (critique 0.25.0, 32). */
+        int64_t made = sqlite3_column_int64(q, 5);
+        if (counts && out->last_backup_end_ms && made > out->last_backup_files) out->last_backup_adopted = made - out->last_backup_files;
     }
     sqlite3_finalize(q);
-    /* Copies the backup found there already and took in (critique 0.25.0, 32). */
-    if (out->last_backup_ms && out->last_backup_end_ms && written_then > out->last_backup_files)
-        out->last_backup_adopted = written_then - out->last_backup_files;
 
     if (out->wiped_ms) {
         if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*), COALESCE(SUM(v.id IS NOT n.current_version_id OR n.deleted=1),0)"
@@ -347,6 +345,7 @@ bd_status bd_export_csv(bd_catalog *cat, const char *path, int replace, int64_t 
     if (there == 0 && !replace)
         return bd_fail(cat, BD_ERR_EXISTS, "%s is already there: give another file name (nothing was written)", path);
     sqlite3_stmt *q;
+    bd_facts_done(cat, bd_facts_get(cat)); /* brought up to date for BD_SQL_FACT */
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT s.path, n.rel_path, n.size, n.mtime_ns, CASE WHEN n.deleted=0 THEN 0 WHEN n.left_out THEN 2 ELSE 1 END,"
                            " (SELECT COUNT(*) FROM versions v WHERE v.node_id=n.id),"
@@ -356,8 +355,7 @@ bd_status bd_export_csv(bd_catalog *cat, const char *path, int replace, int64_t 
                             * file's own disk, nor in an extra place); those that do
                             * not count are still listed, and say so (critique 0.23.0,
                             * U32). */
-                           " CASE WHEN " BD_SQL_NOT_CURRENT("n") " THEN 0 ELSE (SELECT " BD_SQL_COPIES("c") " FROM copies c"
-                           "   WHERE c.version_id=n.current_version_id AND c.state='ok' AND " BD_SQL_COUNTS("c") ") END,"
+                           " CASE WHEN " BD_SQL_NOT_CURRENT("n") " THEN 0 ELSE " BD_SQL_FACT("n", BD_FACT_COPIES) " END,"
                            " (SELECT group_concat(lbl, '; ') FROM (SELECT DISTINCT m.label ||"
                            "   CASE WHEN trim(COALESCE(m.location,''))<>'' THEN ' (' || trim(m.location) || ')' ELSE '' END ||"
                            "   CASE WHEN m.secondary<>0 THEN ' (extra place)' WHEN NOT (" BD_SQL_COUNTS("c") ")"

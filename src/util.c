@@ -538,10 +538,17 @@ int bd_exec(bd_catalog *cat, const char *sql)
 {
     /* A transaction ends as bd_commit ends it, also one of a single change
      * of files begun here. */
-    if (strcmp(sql, "COMMIT") == 0) return bd_commit(cat);
+    size_t len = strlen(sql);
+    while (len && (sql[len - 1] == ';' || sql[len - 1] == ' ')) len--;
+    if (len >= 6 && strncmp(sql + len - 6, "COMMIT", 6) == 0) {
+        char *before = len > 6 ? bd_sprintf("%.*s", (int)(len - 6), sql) : NULL;
+        int rc = len > 6 && (!before || sqlite3_exec(cat->db, before, NULL, NULL, NULL) != SQLITE_OK) ? -1 : bd_commit(cat);
+        free(before);
+        return rc;
+    }
     if (strncmp(sql, "SAVEPOINT ", 10) == 0 || strncmp(sql, "RELEASE ", 8) == 0 || strncmp(sql, "ROLLBACK TO ", 12) == 0)
         return bd_savepoint(cat, sql);
-    if ((strncmp(sql, "UPDATE ", 7) == 0 || strncmp(sql, "DELETE ", 7) == 0 || strncmp(sql, "INSERT ", 7) == 0) && sqlite3_get_autocommit(cat->db)) {
+    if ((strncmp(sql, "WITH ", 5) == 0 || strncmp(sql, "UPDATE ", 7) == 0 || strncmp(sql, "DELETE ", 7) == 0 || strncmp(sql, "INSERT ", 7) == 0) && sqlite3_get_autocommit(cat->db)) {
         if (sqlite3_exec(cat->db, "BEGIN", NULL, NULL, NULL) != SQLITE_OK) return -1;
         if (sqlite3_exec(cat->db, sql, NULL, NULL, NULL) == SQLITE_OK && bd_commit(cat) == 0) return 0;
         if (!sqlite3_get_autocommit(cat->db)) sqlite3_exec(cat->db, "ROLLBACK", NULL, NULL, NULL);

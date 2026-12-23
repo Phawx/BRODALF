@@ -567,7 +567,7 @@ void bd_own_end(bd_catalog *cat, int64_t began);
 
 typedef struct {
     int64_t id;
-    char *label;
+    char *label, *location, *lost_why; /* "" when there is none */
     int secondary, connected;
     int off;  /* none of its copies count (not BD_SQL_COUNTS_MEDIA) */
     int uncounted; /* temp.uncounted.why, or 0 */
@@ -607,9 +607,7 @@ typedef struct {
     int gone_held;
     int n_copies;
     const bd_pass_copy *copies;
-    /* bd_pass_one only. */
-    int n_versions, version_no;
-    int64_t version_mtime_ns;
+    int version_no; /* of the current one, where it is known */
     /* A good copy ... */
     int cur_available;     /* of the file as it is now, on a plugged-in drive */
     int any_available;     /* of any version, on a plugged-in drive */
@@ -656,21 +654,19 @@ int bd_gone_counts(const bd_pass *w, const bd_pass_file *f, int64_t mark, int in
  * the newest it has is its contents now, or some drive has those, 2 it
  * changed or was deleted since (survey.c; HELD_CTE in backup.c). */
 int bd_changed_on(const bd_pass *w, const bd_pass_file *f, int drive);
-/* One file: node_id, source_id, current, size, unread_why, unread_size and
- * online set by the caller. */
-int bd_pass_one(bd_pass *w, bd_pass_file *f);
-
 /* What is in a folder, at any depth. */
 typedef struct {
     char *path;
     int64_t files, bytes, available, any_copy, backed_up, older_only, place_only; /* live files */
     int64_t deleted, left_out; /* left_out: of deleted */
-    int drive_named, drive_any; /* the first drive found that holds a current version, -1 none; named: not a gone one */
     int words;
     uint64_t *on; /* the drives holding a current version: of live files, then of deleted ones */
 } bd_folder_sum;
 typedef struct bd_sums bd_sums;
-bd_sums *bd_sums_make(bd_pass *w, int64_t source_id, const char *under); /* "": all of it */
+typedef struct bd_facts bd_facts;
+bd_sums *bd_sums_make(bd_catalog *cat, const bd_facts *t, int64_t source_id, const char *under); /* NULL: all of it */
+/* The sum of a whole root, without a look at its files (s->on: to free). */
+int bd_root_sum(const bd_facts *t, int64_t source_id, bd_folder_sum *s);
 void bd_sums_free(bd_sums *s);
 const bd_folder_sum *bd_sums_find(const bd_sums *s, const char *path); /* NULL: no file in it */
 int bd_sum_holds(const bd_folder_sum *f, int drive, int with_deleted);
@@ -694,11 +690,22 @@ void bd_memo_put(bd_catalog *cat, const char *name, int64_t id, int64_t id2, int
  * each file is worth and every count is brought up to date first. 0, or -1
  * (nothing committed; the caller rolls back). */
 int bd_commit(bd_catalog *cat);
+/* For a change outside a transaction: bd_begin begins one (1) unless one is
+ * open (0), -1 when it cannot; bd_end with what it gave commits it, or with
+ * ok 0 takes it back. 0 when the change is made, else -1. */
+int bd_begin(bd_catalog *cat);
+int bd_end(bd_catalog *cat, int own, int ok);
+/* q, one such change, done so: SQLITE_DONE, or what went wrong. */
+int bd_step_change(bd_catalog *cat, sqlite3_stmt *q);
 /* bd_exec's own. */
 int bd_savepoint(bd_catalog *cat, const char *sql);
 /* As the database opens and closes; 1 while files changed that no
  * bd_commit has seen, which the commit hook refuses. */
 int bd_dirty_begin(bd_catalog *cat);
+/* Around sqlite3_deserialize: it throws the main schema away, and the TEMP
+ * triggers on its tables would keep pointing into it. */
+int bd_dirty_pause(bd_catalog *cat);
+int bd_dirty_again(bd_catalog *cat);
 void bd_dirty_end(bd_catalog *cat);
 int bd_dirty_left(const bd_catalog *cat);
 /* How many copies were recorded on a drive since bd_wrote_begin. */
@@ -727,7 +734,6 @@ typedef struct {
     bd_pass_file f;
 } bd_held;
 
-typedef struct bd_facts bd_facts;
 /* Every kind of file there is, as of now: made again when anything changed.
  * It stays as it is until bd_facts_done. NULL when it cannot be read. */
 bd_facts *bd_facts_get(bd_catalog *cat);

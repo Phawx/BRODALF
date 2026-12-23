@@ -2115,13 +2115,19 @@ static int unread_folders_keep(scan_ctx *c, int whole)
         }
     }
     if (root_failed || whole) {
-        if (sqlite3_prepare_v2(c->cat->db, root_failed ? "UPDATE sources SET unlisted_ms=?2 WHERE id=?1 AND unlisted_ms IS NULL"
-                                                       : "UPDATE sources SET unlisted_ms=NULL WHERE id=?1 AND unlisted_ms IS NOT NULL",
-                               -1, &root, NULL) != SQLITE_OK)
-            goto done;
+        /* Read first: a statement that could write begins a change to save. */
+        if (sqlite3_prepare_v2(c->cat->db, "SELECT unlisted_ms IS NOT NULL FROM sources WHERE id=?", -1, &root, NULL) != SQLITE_OK) goto done;
         sqlite3_bind_int64(root, 1, c->source_id);
-        if (root_failed) sqlite3_bind_int64(root, 2, c->scan_ms);
-        if (sqlite3_step(root) != SQLITE_DONE) goto done;
+        int was = sqlite3_step(root) == SQLITE_ROW && sqlite3_column_int(root, 0);
+        sqlite3_finalize(root);
+        root = NULL;
+        if (was != root_failed) {
+            if (sqlite3_prepare_v2(c->cat->db, "UPDATE sources SET unlisted_ms=?2 WHERE id=?1", -1, &root, NULL) != SQLITE_OK) goto done;
+            sqlite3_bind_int64(root, 1, c->source_id);
+            if (root_failed) sqlite3_bind_int64(root, 2, c->scan_ms);
+            else sqlite3_bind_null(root, 2);
+            if (sqlite3_step(root) != SQLITE_DONE) goto done;
+        }
     }
     rc = 0;
 done:

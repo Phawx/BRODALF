@@ -2277,7 +2277,7 @@ bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root)
     }
     sqlite3_bind_int64(u, 1, media_id);
     sqlite3_bind_int64(u, 2, now);
-    int rc = sqlite3_step(u);
+    int rc = bd_step_change(cat, u);
     sqlite3_finalize(u);
     /* When, so its status says no check since and that those copies went
      * with the wipe, not that a check found them missing (critique
@@ -2434,7 +2434,7 @@ bd_status bd_media_id_rewrite(bd_catalog *cat, int64_t media_id, const char *roo
         return bd_fail_db(cat, "mark the copies for a read back");
     }
     sqlite3_bind_int64(u, 1, media_id);
-    int rc = sqlite3_step(u);
+    int rc = bd_step_change(cat, u);
     sqlite3_finalize(u);
     if (rc != SQLITE_DONE) {
         free(path);
@@ -2956,6 +2956,7 @@ static int64_t give_copies(bd_catalog *cat, int64_t from, int64_t to, const char
         return -1;
     }
     sqlite3_bind_int64(q, 1, from);
+    int own = bd_begin(cat);
     while (n >= 0 && bd_row(cat, q)) {
         if (copy_there(dir, (const char *)sqlite3_column_text(q, 1), sqlite3_column_int64(q, 2)) != 0) continue;
         sqlite3_reset(i);
@@ -2965,7 +2966,7 @@ static int64_t give_copies(bd_catalog *cat, int64_t from, int64_t to, const char
     }
     if (sqlite3_finalize(q) != SQLITE_OK) n = -1;
     sqlite3_finalize(i);
-    return n;
+    return bd_end(cat, own, n >= 0) == 0 ? n : -1;
 }
 
 bd_status bd_media_split(bd_catalog *cat, const char *root, const char *label, int64_t *new_id, int64_t *copies)
@@ -3198,6 +3199,7 @@ int64_t bd_copy_marks_apply(bd_catalog *cat, bd_copy_marks *m)
                                    " last_full_check_ms=CASE WHEN ?3 THEN ?2 ELSE last_full_check_ms END WHERE id=?4",
                                    -1, &u, NULL) != SQLITE_OK)
         dropped = -1;
+    int own = m->n ? bd_begin(cat) : 0;
     for (size_t i = 0; dropped >= 0 && i < m->n; i++) {
         const bd_copy_mark *k = &m->v[i];
         /* Each drive is looked at once, now that the job is over. */
@@ -3226,7 +3228,7 @@ int64_t bd_copy_marks_apply(bd_catalog *cat, bd_copy_marks *m)
     sqlite3_finalize(was);
     sqlite3_finalize(u);
     bd_copy_marks_free(m);
-    return dropped;
+    return bd_end(cat, own, dropped >= 0) == 0 ? dropped : -1;
 }
 
 void bd_copy_marks_free(bd_copy_marks *m)

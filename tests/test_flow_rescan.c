@@ -464,7 +464,7 @@ static void test_edit_within_time_step(void)
     CHECK(ss.files_changed == 0 && ss.bytes_hashed == (int64_t)strlen("other words")); /* its time moved */
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     CHECK(ss.files_changed == 0 && ss.bytes_hashed == 0);
-    CHECK(count_rows(cat, "SELECT COUNT(*) FROM file_change_times WHERE ctime_ns=-1") == 0);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE ctime_ns=-1") == 0);
     bd_test_no_change_time = 0;
     bd_catalog_close(cat);
 }

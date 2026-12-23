@@ -180,6 +180,8 @@ static const char *SCHEMA_SQL =
      * for by most views. So are the contents found in a mass change
      * (versions_held). */
     "CREATE INDEX IF NOT EXISTS copies_bad ON copies(media_id) WHERE state<>'ok';"
+    /* When a drive's copies were read back, and written while they were not. */
+    "CREATE INDEX IF NOT EXISTS copies_times ON copies(media_id, last_full_check_ms, written_ms) WHERE state='ok';"
     "CREATE TABLE IF NOT EXISTS space_log("  /* each drive's space when plugged in and around each backup */
     "  media_id INTEGER NOT NULL REFERENCES media(id) ON DELETE CASCADE,"
     "  at_ms INTEGER NOT NULL,"
@@ -197,6 +199,7 @@ static const char *SCHEMA_SQL =
     "  files_done INTEGER NOT NULL DEFAULT 0,"
     "  files_failed INTEGER NOT NULL DEFAULT 0,"
     "  bytes_done INTEGER NOT NULL DEFAULT 0,"
+    "  copies_made INTEGER,"             /* a backup: the copies it recorded, those it found there already too */
     "  note TEXT);"
     /* Files and folders the user starred: they also go to the extra
      * places. rel_path '' is the whole backup root; a folder covers
@@ -1431,13 +1434,17 @@ bd_status bd_catalog_keep_in_memory(bd_catalog *cat)
             unsigned char *image = sqlite3_serialize(cat->db, "main", &len, 0);
             if (!image) {
                 s = bd_fail(cat, BD_ERR_NOMEM, "not enough memory to keep the database in memory");
+            } else if (bd_dirty_pause(cat) != 0) {
+                s = bd_fail_db(cat, "cannot move the database into memory");
+                bd_wipe(image, (size_t)len);
+                sqlite3_free(image);
             } else {
                 image_not_wal(image, len);
                 /* This closes the working copy (SQLite frees image if it fails). */
                 int rc = sqlite3_deserialize(cat->db, "main", image, len, len,
                                              SQLITE_DESERIALIZE_FREEONCLOSE | SQLITE_DESERIALIZE_RESIZEABLE);
                 if (rc == SQLITE_OK) cat->in_memory = 1;
-                if (rc != SQLITE_OK || lift_memory_limit(cat) != 0 || bd_exec(cat, MEMORY_PRAGMAS) != 0)
+                if (bd_dirty_again(cat) != 0 || rc != SQLITE_OK || lift_memory_limit(cat) != 0 || bd_exec(cat, MEMORY_PRAGMAS) != 0)
                     s = bd_fail_db(cat, "cannot move the database into memory");
             }
         }

@@ -7624,13 +7624,14 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all, int n_w
     bd_target_get(cat, &t);
     bd_risk_stats st;
     risk_print rp = {0, all ? 0 : 50};
-    bd_list_at_risk(cat, source_id, NULL, NULL, &st);
     /* A root the last scan held back is a problem to look at, too
      * (critique 0.25.0, 10). */
-    bd_unseen un;
-    if (bd_unseen_get(cat, source_id, &un) != BD_OK) memset(&un, 0, sizeof(un));
+    bd_safety sf;
+    if (bd_safety_get(cat, source_id, &sf) != BD_OK) fprintf(stderr, "%s\n", bd_catalog_error(cat));
+    st = sf.risk;
+    const bd_unseen un = sf.unseen;
     int64_t held = roots_away(&un);
-    int short_of = st.files_at_risk > 0 || unseen_any(&un);
+    int short_of = sf.problem;
     if (g_json) {
         J_OBJ(NULL);
         j_int("target_copies", t.copies);
@@ -9450,9 +9451,8 @@ static void print_backup_result(bd_catalog *cat, const char *label, int64_t medi
  * not fit on a drive then wait for nothing (critique 0.25.0, 35). */
 static int every_file_at_goal(bd_catalog *cat)
 {
-    bd_risk_stats rk;
-    memset(&rk, 0, sizeof(rk));
-    return bd_list_at_risk(cat, 0, NULL, NULL, &rk) == BD_OK && rk.files_at_risk == 0;
+    bd_safety sf;
+    return bd_safety_get(cat, 0, &sf) == BD_OK && sf.risk.files_at_risk == 0;
 }
 
 /* Files that could not be read or copied, or wait for the passphrase: exit
@@ -14344,7 +14344,8 @@ static int run(int argc, char **argv)
         }
         /* As need and at-risk say it: files short of copies (UX review
          * 0.19.0, 21). To one drive, it is only what a backup would do. */
-        if (!media_id && total) problems = 1;
+        bd_safety sf;
+        if (!media_id && (bd_safety_get(cat, 0, &sf) != BD_OK || sf.problem)) problems = 1;
         if (!g_json) {
             if (!total && !(media_id && ((pv.nothing_fits && pv.files_to_copy > 0) || pv.refused_why))) puts("  nothing");
             else if (!all && total > 50) printf("  ... and %lld more (--all lists them all)\n", (long long)(total - 50));
@@ -14787,8 +14788,9 @@ static int run(int argc, char **argv)
         tell_lost_partners(cat);
         doubt_ctx doubt;
         int doubts = drive_doubts(cat, 1, &doubt);
-        bd_risk_stats rs;
-        if (bd_list_at_risk(cat, 0, NULL, NULL, &rs) != BD_OK) return die(cat, "cannot work out what needs backing up");
+        bd_safety sf;
+        if (bd_safety_get(cat, 0, &sf) != BD_OK) return die(cat, "cannot work out what needs backing up");
+        const bd_risk_stats rs = sf.risk;
         bd_target t;
         bd_target_get(cat, &t);
         bd_risk_help h;
@@ -14818,8 +14820,7 @@ static int run(int argc, char **argv)
         /* Roots the last scan held back or did not find: nothing in them is
          * backed up, new files included, until the user says what happened
          * (critique 0.25.0, 10; 0.26.0, 7). */
-        bd_unseen us;
-        if (bd_unseen_get(cat, 0, &us) != BD_OK) memset(&us, 0, sizeof(us));
+        const bd_unseen us = sf.unseen;
         int64_t roots_held = roots_away(&us);
         if (g_json) {
             J_OBJ(NULL);
@@ -15009,9 +15010,7 @@ static int run(int argc, char **argv)
             copy_behind cb = {cat, 0};
             bd_list_media_light(cat, copy_behind_cb, &cb);
         }
-        /* A root that never finished a scan has files no one has counted;
-         * files that only wait for their root's disk need no drive. */
-        if (helpable > 0 || rs.roots_not_scanned || roots_held || un.files_unread || un.files_cloud || us.folders || doubts) problems = 1;
+        if (sf.problem || doubts) problems = 1;
         save = SAVE_CHANGES;
     } else if (strcmp(cmd, "status") == 0) {
         int64_t plugged[64];

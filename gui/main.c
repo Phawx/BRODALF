@@ -11343,9 +11343,10 @@ static figures *read_figures(int64_t next_media, int next_rows)
         }
         g->has_ms = bd_media_status_get(g_cat, d->id, &g->ms) == BD_OK;
     }
-    f->has_risk = bd_list_at_risk(g_cat, 0, NULL, NULL, &f->risk) == BD_OK;
-    if (bd_unseen_get(g_cat, 0, &f->us) != BD_OK) memset(&f->us, 0, sizeof(f->us));
-    if (f->has_risk && f->risk.files_cloud > f->us.files_cloud) f->us.files_cloud = f->risk.files_cloud; /* those changed in the cloud too */
+    bd_safety safety;
+    f->has_risk = bd_safety_get(g_cat, 0, &safety) == BD_OK;
+    f->risk = safety.risk;
+    f->us = safety.unseen;
     f->not_read = f->us.files_unreadable + f->us.files_not_yet + f->us.files_cloud;
     if (f->us.files_unreadable) bd_files_unread(g_cat, fig_unread_cb, f);
     if (f->us.folders) {
@@ -27276,16 +27277,13 @@ static void fill_next(void)
     wtext t = {NULL, 0, 0};
     wchar_t a[64], b[64], when[64], cn[COUNT_CAP];
     if (!drive) {
-        bd_risk_stats rs;
-        memset(&rs, 0, sizeof(rs));
-        /* The figures read after the last job, when there are some. */
+        /* The figures read after the last job, when there are some. What no
+         * scan could look into is not known, so it may wait too. */
+        bd_safety safety;
         int have = g_figs && g_figs->has_risk;
-        if (have) rs = g_figs->risk;
-        else have = bd_list_at_risk(g_cat, 0, NULL, NULL, &rs) == BD_OK;
-        /* What no scan could look into is not known, so it may wait too. */
-        bd_unseen us;
-        if (g_figs && g_figs->has_risk) us = g_figs->us;
-        else if (bd_unseen_get(g_cat, 0, &us) != BD_OK) memset(&us, 0, sizeof(us));
+        if (!have) have = bd_safety_get(g_cat, 0, &safety) == BD_OK;
+        const bd_risk_stats rs = g_figs && g_figs->has_risk ? g_figs->risk : safety.risk;
+        const bd_unseen us = g_figs && g_figs->has_risk ? g_figs->us : safety.unseen;
         int64_t roots_out = us.roots_not_found + us.roots_held + us.roots_to_scan;
         if (have) {
             format_bytes(rs.bytes_at_risk, a, 64);

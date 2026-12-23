@@ -3317,6 +3317,19 @@ typedef int (*bd_risk_fn)(void *ctx, const bd_risk_info *info);
  * stats may be NULL. */
 bd_status bd_list_at_risk(bd_catalog *cat, int64_t source_id, bd_risk_fn fn, void *ctx, bd_risk_stats *stats);
 
+/* Are the files safe, in one root or (0) all of them: what is known of
+ * their copies and what is not known of the folders, from one moment.
+ * problem 1 when some file is short of the copies you want, or something
+ * is not known: what every view and exit code goes by that says whether
+ * all is well. (Whether a drive itself is in doubt the views say apart.) */
+typedef struct {
+    bd_risk_stats risk;
+    bd_unseen unseen;
+    int64_t safe; /* files with the copies you want */
+    int problem;
+} bd_safety;
+bd_status bd_safety_get(bd_catalog *cat, int64_t source_id, bd_safety *out);
+
 /* The counts of bd_list_at_risk for every source, as if the target were t,
  * without saving t: nothing changes, so there is nothing to save. Like
  * bd_search it is one step of the database, so it can run on another

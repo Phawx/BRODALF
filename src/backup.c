@@ -733,6 +733,7 @@ int64_t bd_job_start_ex(bd_catalog *cat, const char *kind, int64_t media_id, con
     /* "<catalog file>.job" names it until it ends, so a power cut or a
      * crash meanwhile is told when the catalog next opens (jobcut.c). Also
      * without a row: the job runs all the same. */
+    if (strcmp(kind, "backup") == 0) bd_wrote_begin(cat, media_id);
     bd_jobs_running_add(cat, id, kind, media_id, detail, now);
     bd_job_power_begin(bd_option_get(cat, "low_priority"));
     /* There is no history to browse: only each drive's last backup and
@@ -762,6 +763,17 @@ void bd_job_finish(bd_catalog *cat, int64_t job_id, const char *status, int64_t 
     sqlite3_bind_int64(u, 4, failed);
     sqlite3_bind_int64(u, 5, bytes);
     sqlite3_bind_int64(u, 6, job_id);
+    sqlite3_step(u);
+    sqlite3_finalize(u);
+    /* What it recorded on its drive, those it found there already too. */
+    int64_t media_id = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT media_id FROM jobs WHERE id=? AND kind='backup'", -1, &u, NULL) != SQLITE_OK) return;
+    sqlite3_bind_int64(u, 1, job_id);
+    if (sqlite3_step(u) == SQLITE_ROW) media_id = sqlite3_column_int64(u, 0);
+    sqlite3_finalize(u);
+    if (!media_id || sqlite3_prepare_v2(cat->db, "UPDATE jobs SET copies_made=? WHERE id=?", -1, &u, NULL) != SQLITE_OK) return;
+    sqlite3_bind_int64(u, 1, bd_wrote(cat, media_id));
+    sqlite3_bind_int64(u, 2, job_id);
     sqlite3_step(u);
     sqlite3_finalize(u);
 }
@@ -4477,28 +4489,33 @@ int64_t bd_files_unread(bd_catalog *cat, bd_pending_fn fn, void *ctx)
     return bd_files_unread_root(cat, 0, fn, ctx);
 }
 
+static int unread_want(void *ctx, const bd_facts *t, const bd_held *h)
+{
+    int64_t source_id = *(const int64_t *)ctx;
+    (void)t;
+    return h->active && !h->f.deleted && (!h->f.current || h->f.unread || h->f.online == 2) && (!source_id || h->source_id == source_id);
+}
+
 int64_t bd_files_unread_root(bd_catalog *cat, int64_t source_id, bd_pending_fn fn, void *ctx)
 {
     int64_t reads = cat ? cat->reads_failed : 0;
     sqlite3_stmt *q;
-    /* Asked for by several parts of a view, and nearly always none. */
-    size_t kept;
-    bd_db_lock(cat);
-    int none = bd_memo_get(cat, "nothing unread", 0, 0, &kept) != NULL;
-    bd_db_unlock(cat);
-    if (none) return 0;
-    int64_t key = bd_memo_key(cat);
-    if (sqlite3_prepare_v2(cat->db,
+    bd_facts *t = bd_facts_get(cat);
+    int64_t known = t ? bd_kinds_files(t, unread_want, &source_id, NULL) : -1;
+    char *kinds = known > 0 ? bd_kinds_json(t, unread_want, &source_id) : NULL;
+    bd_facts_done(cat, t);
+    if (known <= 0) return known; /* nearly always none */
+    if (!kinds || sqlite3_prepare_v2(cat->db,
                            "SELECT n.id, n.source_id, s.name, n.rel_path, CASE WHEN n.unread<>0 THEN COALESCE(n.unread_size,0) ELSE 0 END,"
                            " n.current_version_id IS NOT NULL, CASE WHEN n.cloud<>0 THEN ?2 WHEN n.unread<>0 THEN n.unread ELSE ?3 END,"
                            " CASE WHEN n.unread<>0 THEN COALESCE(n.unread_ms,0) ELSE 0 END"
-                           " FROM nodes n JOIN sources s ON s.id=n.source_id"
-                           " WHERE n.is_dir=0 AND n.deleted=0 AND s.active<>0 AND (?1=0 OR n.source_id=?1)"
-                           " AND (n.current_version_id IS NULL OR n.unread<>0)"
+                           " FROM json_each(?1) j CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=j.value JOIN sources s ON s.id=n.source_id"
                            " ORDER BY s.name, n.rel_path",
-                           -1, &q, NULL) != SQLITE_OK)
+                           -1, &q, NULL) != SQLITE_OK) {
+        free(kinds);
         return -1;
-    sqlite3_bind_int64(q, 1, source_id);
+    }
+    sqlite3_bind_text(q, 1, kinds, -1, SQLITE_STATIC);
     sqlite3_bind_int(q, 2, BD_UNREAD_CLOUD);
     sqlite3_bind_int(q, 3, BD_UNREAD_NOT_YET);
     int64_t count = 0;
@@ -4519,11 +4536,7 @@ int64_t bd_files_unread_root(bd_catalog *cat, int64_t source_id, bd_pending_fn f
         if (fn(ctx, &info)) stop = 1;
     }
     int done = sqlite3_finalize(q) == SQLITE_OK && cat->reads_failed == reads;
-    if (done && !source_id && !count) {
-        bd_db_lock(cat);
-        bd_memo_put(cat, "nothing unread", 0, 0, key, "", 1);
-        bd_db_unlock(cat);
-    }
+    free(kinds);
     return done ? count : -1;
 }
 
@@ -4892,6 +4905,7 @@ int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_l
 static int restore_bursts_fill(bd_catalog *cat, int mode)
 {
     if (bd_exec(cat, "DELETE FROM temp.restore_burst") != 0) return -1;
+    bd_facts_done(cat, bd_facts_get(cat)); /* brought up to date for GONE_COUNTS and CURRENT_BACKED_UP */
     if (mode != 3) return 0;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
@@ -5061,6 +5075,7 @@ bd_status bd_list_gone_before(bd_catalog *cat, int64_t media_id, bd_changed_fn f
 {
     if (count) *count = 0;
     sqlite3_stmt *q;
+    bd_facts_done(cat, bd_facts_get(cat)); /* brought up to date for GONE_COUNTS */
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT n.id, s.name, n.rel_path, COALESCE(v.version_no,0), COALESCE(v.size, n.size), COALESCE(n.gone_ms,0),"
                            " COALESCE(v.id,0) FROM nodes n JOIN sources s ON s.id=n.source_id"
@@ -7320,16 +7335,169 @@ bd_status bd_list_restore_not_sure(bd_catalog *cat, int64_t source_id, const cha
     return s;
 }
 
+/* The plan where one drive gives every file, which is most of them: from
+ * the kinds of the files (facts.c), without a look at each. 1 when that is
+ * so, 0 when they are to be looked at one by one (more drives than one, a
+ * file no drive has, copies that wait for the passphrase), -1 when it
+ * fails. */
+static int plan_one_drive(bd_catalog *cat, int64_t source_id, const char *prefix, int mode, bd_restore_step *step, bd_restore_counts *counts)
+{
+    int64_t *files = NULL, *bytes = NULL, all = 0, all_bytes = 0, *gain = NULL;
+    sqlite3_stmt *q = NULL;
+    int rc = -1, best = -1;
+    memset(counts, 0, sizeof(*counts));
+    bd_facts *t = bd_facts_get(cat);
+    if (!t) return -1;
+    const bd_pass *w = bd_facts_drives(t);
+    size_t n = bd_facts_count(t);
+    files = calloc(2 * n + 1, sizeof(*files));
+    gain = calloc((size_t)bd_pass_drives(w) + 1, sizeof(*gain));
+    if (!files || !gain) goto done;
+    bytes = files + n;
+    for (size_t i = 0; i < n && !*prefix; i++) {
+        files[i] = bd_facts_at(t, i)->f.files;
+        bytes[i] = bd_facts_at(t, i)->f.bytes;
+    }
+    if (*prefix) {
+        if (sqlite3_prepare_v2(cat->db, "SELECT kind, COUNT(*), SUM(size) FROM (SELECT kind, size FROM nodes WHERE rel_path=?2 AND is_dir=0"
+                                        " AND source_id IN (SELECT id FROM sources WHERE ?1=0 OR id=?1) UNION ALL SELECT kind, size FROM nodes"
+                                        " WHERE rel_path>?2||'/' AND rel_path<?2||'0' AND is_dir=0"
+                                        " AND source_id IN (SELECT id FROM sources WHERE ?1=0 OR id=?1)) GROUP BY kind",
+                               -1, &q, NULL) != SQLITE_OK)
+            goto done;
+        sqlite3_bind_int64(q, 1, source_id);
+        sqlite3_bind_text(q, 2, prefix, -1, SQLITE_STATIC);
+        while (bd_row(cat, q)) {
+            const bd_held *h = bd_held_get(t, sqlite3_column_int64(q, 0));
+            if (!h) goto done;
+            files[h - bd_facts_at(t, 0)] = sqlite3_column_int64(q, 1);
+            bytes[h - bd_facts_at(t, 0)] = sqlite3_column_int64(q, 2);
+        }
+        sqlite3_finalize(q);
+        q = NULL;
+    }
+    rc = 0;
+    for (size_t i = 0; i < n; i++) {
+        const bd_held *h = bd_facts_at(t, i);
+        const bd_pass_file *f = &h->f;
+        /* As RESTORE_WHERE; and a file never read has no version to restore. */
+        if (!files[i] || (source_id && h->source_id != source_id) || !f->restore_version ||
+            (f->deleted ? !mode || (!f->cur_ok && !f->older_ok) : mode == 1))
+            continue;
+        all += files[i];
+        if (f->unread || f->online == 2 || f->restore_version != f->current) counts->files_older += files[i];
+        if (f->restore_version != f->current) {
+            /* How big the version is that comes back is in none of its counts. */
+            if (*prefix || sqlite3_prepare_v2(cat->db, "SELECT SUM((SELECT v.size FROM versions v WHERE v.node_id=n.id AND v.id IS NOT n.current_version_id"
+                                                       " AND EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id) ORDER BY "
+                                                       BD_SQL_RECENT_FIRST("v") " LIMIT 1 OFFSET ?2)) FROM nodes n INDEXED BY nodes_kind"
+                                                       " WHERE n.kind=?1", -1, &q, NULL) != SQLITE_OK)
+                goto done;
+            sqlite3_bind_int64(q, 1, h->kind);
+            sqlite3_bind_int64(q, 2, f->restore_version - BD_KIND_CURRENT - 1);
+            bytes[i] = bd_row(cat, q) ? sqlite3_column_int64(q, 0) : 0;
+            sqlite3_finalize(q);
+            q = NULL;
+        }
+        all_bytes += bytes[i];
+        for (int k = 0; k < f->n_copies; k++) {
+            const bd_pass_copy *c = &f->copies[k];
+            if (!c->ok || c->drive < 0 || c->version_id != f->restore_version) continue;
+            const bd_pass_drive *d = bd_pass_drive_at(w, c->drive);
+            if (d->gone && !d->connected) continue;
+            if (c->sealed && !cat->have_key) goto done;
+            gain[c->drive] += files[i];
+        }
+    }
+    /* A plugged-in drive that did not fail its test comes first; the oldest
+     * of those that give as much. */
+    for (int pass = 0; pass < 2 && best < 0; pass++)
+        for (int i = 0; i < bd_pass_drives(w); i++) {
+            const bd_pass_drive *d = bd_pass_drive_at(w, i);
+            if (!gain[i] || d->test == 1 || (!pass && !d->connected)) continue;
+            if (best < 0 || gain[i] > gain[best] || (gain[i] == gain[best] && d->id < bd_pass_drive_at(w, best)->id)) best = i;
+        }
+    if (best < 0 || gain[best] != all) goto done;
+    const bd_pass_drive *d = bd_pass_drive_at(w, best);
+    memset(step, 0, sizeof(*step));
+    step->media_id = d->id;
+    step->label = bd_strdup(d->label);
+    step->kind = d->is_drive ? "drive" : "cloud";
+    step->location = bd_strdup(d->location);
+    step->connected = d->connected;
+    step->files = all;
+    step->bytes = all_bytes;
+    counts->files = all;
+    rc = 1;
+done:
+    sqlite3_finalize(q);
+    free(files);
+    free(gain);
+    bd_facts_done(cat, t);
+    return rc;
+}
+
+static bd_status plan_each(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
+                           const bd_restore_opts *opts, bd_restore_step_fn fn, void *ctx, bd_restore_counts *counts, int *twins);
+
+typedef struct { int n; int64_t media_id, files, bytes; } plan_seen;
+
+static int plan_see(void *ctx, const bd_restore_step *st)
+{
+    plan_seen *p = ctx;
+    if (!p->n++) {
+        p->media_id = st->media_id;
+        p->files = st->files;
+        p->bytes = st->bytes;
+    }
+    return 0;
+}
+
 bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
                                  const bd_restore_opts *opts, bd_restore_step_fn fn, void *ctx, bd_restore_counts *counts)
+{
+    bd_restore_counts own;
+    bd_restore_step step;
+    int mode = restore_mode(opts);
+    if (!counts) counts = &own;
+    if ((dest_root && *dest_root) || mode == 3 || restore_before(opts)) return plan_each(cat, source_id, rel_prefix, dest_root, opts, fn, ctx, counts, NULL);
+    char *prefix = bd_strdup(rel_prefix ? rel_prefix : "");
+    if (!prefix) return BD_ERR_NOMEM;
+    for (char *p = prefix; *p; p++) if (*p == '\\') *p = '/';
+    size_t plen = strlen(prefix);
+    while (plen > 0 && prefix[plen - 1] == '/') prefix[--plen] = '\0';
+    int one = plan_one_drive(cat, source_id, prefix, mode, &step, counts);
+    free(prefix);
+    if (one <= 0) return plan_each(cat, source_id, rel_prefix, dest_root, opts, fn, ctx, counts, NULL);
+    if (bd_audit_on()) {
+        /* The same as file by file? Where files have the same contents as
+         * others, another drive may give as much. */
+        plan_seen p = {0, 0, 0, 0};
+        bd_restore_counts c;
+        int twins = 0;
+        if (plan_each(cat, source_id, rel_prefix, dest_root, opts, plan_see, &p, &c, &twins) == BD_OK && !twins &&
+            (p.n != 1 || p.media_id != step.media_id || p.files != step.files || p.bytes != step.bytes || memcmp(&c, counts, sizeof(c)) != 0)) {
+            fprintf(stderr, "BRODALF_AUDIT: the plan of a restore: drive %lld, %lld files, %lld bytes; file by file: %d drives, %lld, %lld files, %lld bytes\n",
+                    (long long)step.media_id, (long long)step.files, (long long)step.bytes, p.n, (long long)p.media_id, (long long)p.files, (long long)p.bytes);
+            abort();
+        }
+    }
+    if (fn) fn(ctx, &step);
+    free((char *)step.label);
+    free((char *)step.location);
+    return BD_OK;
+}
+
+/* twins, when set: 1 when some file has the contents of another. */
+static bd_status plan_each(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
+                           const bd_restore_opts *opts, bd_restore_step_fn fn, void *ctx, bd_restore_counts *counts, int *twins)
 {
     int64_t reads = cat ? cat->reads_failed : 0;
     int mode = restore_mode(opts), keep_both = opts ? opts->keep_both : 0;
     int flat = restore_flat(cat, source_id);
     if (same_now_fill(cat) != 0 || restore_bursts_fill(cat, mode) != 0 || bd_restore_then_fill(cat, restore_before(opts)) != 0)
         return bd_fail_db(cat, "plan the restore");
-    bd_restore_counts local;
-    if (!counts) counts = &local;
+    if (twins) *twins = one_row(cat, "SELECT 1 FROM temp.same_contents WHERE ?1 LIMIT 1", 1);
     memset(counts, 0, sizeof(*counts));
     char *prefix = bd_strdup(rel_prefix ? rel_prefix : "");
     if (!prefix) return BD_ERR_NOMEM;

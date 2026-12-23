@@ -71,7 +71,10 @@ static int run_sql(const char *catalog, const char *sql)
         return 1;
     }
     char *err = NULL;
+    /* A change of files ends as every one does (facts.c). */
+    int own = bd_begin(cat);
     int ok = sqlite3_exec(cat->db, sql, print_row, NULL, &err) == SQLITE_OK;
+    if (bd_end(cat, own, ok) != 0) ok = 0;
     if (!ok) fprintf(stderr, "%s\n", err ? err : "failed");
     sqlite3_free(err);
     bd_catalog_mark_changed(cat);

@@ -235,10 +235,10 @@ static void test_change_time(void)
 
     /* A catalog from before (no change times kept): the first scan only
      * records them, it reads nothing; the next change is seen. */
-    sqlite3_exec(cat->db, "DELETE FROM file_change_times", NULL, NULL, NULL);
+    bd_exec(cat, "UPDATE nodes SET ctime_ns=NULL");
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     CHECK(ss.bytes_hashed == 0 && ss.files_changed == 0);
-    CHECK(count_rows(cat, "SELECT COUNT(*) FROM file_change_times") == 2);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE ctime_ns IS NOT NULL") == 2);
     rewrite_keeping_time(at("ct/Src/vault.hc"), "secret");
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     CHECK(ss.files_changed == 1);

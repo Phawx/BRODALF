@@ -297,7 +297,7 @@ static int survey_one(make_ctx *m, bd_pass *w, const bd_pass_file *f, int64_t ki
     bd_survey *s = m->s;
     int not_current = f->unread || f->online == 2; /* BD_SQL_NOT_CURRENT */
     count_held(m, f, not_current);
-    if (f->n_copies > 1 || f->deleted || !f->current) count_kept(m, w, f, not_current);
+    if (f->n_copies) count_kept(m, w, f, not_current);
     if (m->root->active && count_mass(m, w, f, kind) != 0) return -1;
     if (f->deleted || !m->root->active) return 0;
     s->files += f->files;

@@ -244,6 +244,29 @@ int bd_dirty_begin(bd_catalog *cat)
     return bd_exec(cat, TRIGGERS);
 }
 
+/* The database moved into memory: every trigger was of the one before, and
+ * fires no more. All of them again. */
+int bd_dirty_pause(bd_catalog *cat)
+{
+    char sql[128];
+    if (!cat->dirty) return 0;
+    for (;;) {
+        sqlite3_stmt *q;
+        if (sqlite3_prepare_v2(cat->db, "SELECT name FROM temp.sqlite_schema WHERE type='trigger' LIMIT 1", -1, &q, NULL) != SQLITE_OK) return -1;
+        int more = sqlite3_step(q) == SQLITE_ROW;
+        if (more) snprintf(sql, sizeof(sql), "DROP TRIGGER temp.%s", (const char *)sqlite3_column_text(q, 0));
+        sqlite3_finalize(q);
+        if (!more) return 0;
+        if (bd_exec(cat, sql) != 0) return -1;
+    }
+}
+
+int bd_dirty_again(bd_catalog *cat)
+{
+    if (!cat->dirty) return 0;
+    return bd_drives_now_fill(cat) == 0 ? bd_exec(cat, TRIGGERS) : -1;
+}
+
 void bd_dirty_end(bd_catalog *cat)
 {
     struct bd_dirty *d = cat->dirty;
@@ -638,6 +661,28 @@ int bd_commit(bd_catalog *cat)
     return rc;
 }
 
+int bd_begin(bd_catalog *cat)
+{
+    if (!sqlite3_get_autocommit(cat->db)) return 0;
+    return sqlite3_exec(cat->db, "BEGIN", NULL, NULL, NULL) == SQLITE_OK ? 1 : -1;
+}
+
+int bd_end(bd_catalog *cat, int own, int ok)
+{
+    if (own < 0) return -1;
+    if (!own) return ok ? 0 : -1;
+    if (ok && bd_commit(cat) == 0) return 0;
+    if (!sqlite3_get_autocommit(cat->db)) sqlite3_exec(cat->db, "ROLLBACK", NULL, NULL, NULL);
+    return -1;
+}
+
+int bd_step_change(bd_catalog *cat, sqlite3_stmt *q)
+{
+    int own = bd_begin(cat), rc = sqlite3_step(q);
+    sqlite3_reset(q); /* a transaction is not taken back while it runs */
+    return bd_end(cat, own, rc == SQLITE_DONE) == 0 ? SQLITE_DONE : rc == SQLITE_DONE ? SQLITE_ERROR : rc;
+}
+
 /* bd_exec's: SAVEPOINT name, RELEASE name and ROLLBACK TO name go through
  * here, so that one that began the transaction ends as a commit does. */
 int bd_savepoint(bd_catalog *cat, const char *sql)
@@ -768,7 +813,6 @@ static int held_read(bd_pass *w, bd_held *h, const char *held, const char *older
         else if (*p) goto fail;
     }
     h->f.version_no = CUR_NO;
-    h->f.n_versions = rank;
     bd_pass_settle(w, &h->f, v, (int)n);
     return 0;
 fail:
@@ -881,6 +925,25 @@ bd_drive_part bd_held_on(const bd_facts *t, const bd_held *h, int64_t media_id)
         if (c->sealed) p.sealed = 1;
     }
     return p;
+}
+
+bd_status bd_safety_get(bd_catalog *cat, int64_t source_id, bd_safety *out)
+{
+    memset(out, 0, sizeof(*out));
+    bd_db_lock(cat);
+    bd_status s = bd_list_at_risk(cat, source_id, NULL, NULL, &out->risk);
+    if (s == BD_OK) s = bd_unseen_get(cat, source_id, &out->unseen);
+    bd_db_unlock(cat);
+    if (s != BD_OK) {
+        memset(out, 0, sizeof(*out));
+        out->problem = 1; /* not known to be well */
+        return s;
+    }
+    const bd_unseen *u = &out->unseen;
+    out->safe = out->risk.files_total - out->risk.files_at_risk;
+    out->problem = out->risk.files_at_risk > 0 || u->files_not_yet || u->files_unreadable || u->files_cloud || u->folders || u->roots_not_scanned ||
+                   u->roots_not_found || u->roots_held || u->roots_to_scan;
+    return s;
 }
 
 /* ---- for SQL -------------------------------------------------------------- */
@@ -1114,7 +1177,10 @@ void bd_audit_end(bd_catalog *cat)
     char why[512];
     if (!bd_audit_on() || !cat->db || !cat->dirty) return;
     if (!sqlite3_get_autocommit(cat->db)) return; /* closed in the middle of something: it is taken back */
-    if (!bd_audit(cat, why, sizeof(why))) return;
+    /* One that cannot be read (damaged, as some tests make it) says nothing
+     * about the counting. */
+    int64_t reads = cat->reads_failed;
+    if (!bd_audit(cat, why, sizeof(why)) || cat->reads_failed != reads) return;
     fprintf(stderr, "BRODALF_AUDIT: %s: %s\n", cat->path ? cat->path : "?", why);
     abort();
 }

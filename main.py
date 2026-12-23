@@ -19,7 +19,7 @@ def install():
     print(ps(r"Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* | ? DisplayName -match brodalf | fl DisplayName,DisplayVersion,InstallLocation,UninstallString"))
     print(ps(r"Get-ChildItem $env:LOCALAPPDATA\Programs -Recurse | select FullName,Length | ft -auto | out-string -width 200"))
     print(ps(r"Get-ChildItem Registry::HKCU\Software\Classes | ? Name -match brodalf | % { $_.Name; (Get-ItemProperty $_.PSPath).'(default)' }"))
-    ex = [p for p in Path(os.environ["LOCALAPPDATA"]).rglob("brodalf.exe")]; print(ex)
+    ex = [Path(os.environ["LOCALAPPDATA"])/"Programs"/"BRODALF"/"brodalf.exe"]
     for n in ("brodalf.exe", "brodalf-cli.exe"):
         q = ex[0].parent / n; print("same as zip:", n, q.exists() and sha(q) == sha(W / "zip" / n))
     lab.EXE = str(ex[0]); lab.CLI = str(W / "zip" / "brodalf-cli.exe"); cli("--version")
@@ -34,8 +34,11 @@ def story():
     Path("C:/story/away.brodalf").rename(db)
 def window():
     ap = App(db, 6); ap.shot("window"); print(ap.win.window_text()); ap.close(); print("alive", ap.alive())
+def double_click():
+    os.startfile(str(db)); time.sleep(6)
+    from PIL import ImageGrab; ImageGrab.grab(all_screens=True).save(OUT / "doubleclick.png"); print(ps("Get-Process brodalf | fl Path,MainWindowTitle"))
 def older():
     Path("C:/old").mkdir(); u = B.replace("0.28.0", "0.27.0") + ".zip"; urllib.request.urlretrieve(u, "C:/old/z.zip"); zipfile.ZipFile("C:/old/z.zip").extractall("C:/old/z")
     o = next(Path("C:/old/z").rglob("brodalf-cli.exe")); print(subprocess.run([str(o), "new", "C:/old/o.brodalf", "C:/story/Docs"], capture_output=True, text=True).stdout)
     h = sha("C:/old/o.brodalf"); cli("status", "C:/old/o.brodalf"); print("OLD FILE UNTOUCHED:", h == sha("C:/old/o.brodalf"))
-for f in (download, install, story, window, older): step(f)
+for f in (download, install, story, window, double_click): step(f)

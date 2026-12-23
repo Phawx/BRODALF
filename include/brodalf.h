@@ -2074,11 +2074,6 @@ int bd_media_locked(bd_catalog *cat, const char *root, int64_t *media_id);
  * highest-numbered of two or more earlier versions whose order is not known,
  * as in a database kept by a BRODALF before 0.23.0. */
 int64_t bd_restore_version_of(bd_catalog *cat, int64_t node_id, int *order_unknown);
-/* The drive not plugged in (nor marked lost or broken) that got a newer
- * copy of the database than any drive plugged in: while which version was
- * current last is not known, its copies may tell, once it is plugged in
- * (U40). 1 with its name in label. */
-int bd_order_drive_away(bd_catalog *cat, char *label, size_t label_len);
 
 /* The drives nothing can be restored from, not plugged in now, that held a
  * good copy of a file: of node node_id, or (node_id 0) of any file under

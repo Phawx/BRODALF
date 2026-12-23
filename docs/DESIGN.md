@@ -1278,9 +1278,10 @@ two copies say which holds the other, or that both went on apart
 (`bd_dbh_order`, `src/lineage.c`); no clock and no file date is asked, and
 no copy has to be opened. "Another copy of this database was used and backed
 up to that drive" is said for as long as a copy of the other line is among
-the newest there, as what it holds is nowhere else. Right after a recovery,
-until a copy of the new line is on some drive, a later copy of the line
-recovered from is simply a newer one.
+the newest there, as what it holds is nowhere else. `recover` itself, which
+says whether a newer copy than the one taken is around, calls a later copy
+of the line it recovered from newer, until a copy of the new line is on some
+drive (`bd_catalog_copy_line`).
 
 **Copies on the drives** (`src/dbcopy.c`): packed, sealed with the database's
 own key when it is encrypted (no passphrase is needed for that) or with the

@@ -1,0 +1,597 @@
+
+===== make files  (at 0s)
+flat 26.353566884994507
+tree 97.49105525016785
+===== end make files: 98.6s
+
+===== new+scan  (at 99s)
+$ new C:\w\db\big.brodalf C:\w\Flat C:\w\Tree C:\w\Root 00 C:\w\Root 01 C:\w\Root 02 C:\w\Root 03 C:\w\Root 04 C:\w\Root 05 C:\w\Root 06 C:\w\Root 07 C:\w\Root 08 C:\w\Root 09 C:\w\Root 10 C:\w\Root 11 C:\w\Root 12 C:\w\Root 13 C:\w\Root 14 C:\w\Root 15 C:\w\Root 16 C:\w\Root 17 C:\w\Root 18 C:\w\Root 19 C:\w\Root 20 C:\w\Root 21 C:\w\Root 22 C:\w\Root 23 C:\w\Root 24 C:\w\Root 25 C:\w\Root 26 C:\w\Root 27  [exit 0, 0.2s, 32 lines]
+will back up C:\w\Flat
+will back up C:\w\Tree
+will back up C:\w\Root 00
+will back up C:\w\Root 01
+will back up C:\w\Root 02
+will back up C:\w\Root 03
+will back up C:\w\Root 04
+will back up C:\w\Root 05
+will back up C:\w\Root 06
+will back up C:\w\Root 07
+will back up C:\w\Root 08
+will back up C:\w\Root 09
+   ...
+will back up C:\w\Root 17
+will back up C:\w\Root 18
+will back up C:\w\Root 19
+will back up C:\w\Root 20
+will back up C:\w\Root 21
+will back up C:\w\Root 22
+will back up C:\w\Root 23
+will back up C:\w\Root 24
+will back up C:\w\Root 25
+will back up C:\w\Root 26
+will back up C:\w\Root 27
+created C:\w\db\big.brodalf (database 5bfe4a7e-5b38-42a0-87e3-8be685e5be72)
+scan it next:  brodalf-cli scan C:\w\db\big.brodalf 
+
+$ scan C:\w\db\big.brodalf  [exit 0, 88.7s, 31 lines]
+  scanning C:\w\Flat
+  scanning C:\w\Tree
+  scanning C:\w\Root 00
+  scanning C:\w\Root 01
+  scanning C:\w\Root 02
+  scanning C:\w\Root 03
+  scanning C:\w\Root 04
+  scanning C:\w\Root 05
+  scanning C:\w\Root 06
+  scanning C:\w\Root 07
+  scanning C:\w\Root 08
+  scanning C:\w\Root 09
+   ...
+  scanning C:\w\Root 16
+  scanning C:\w\Root 17
+  scanning C:\w\Root 18
+  scanning C:\w\Root 19
+  scanning C:\w\Root 20
+  scanning C:\w\Root 21
+  scanning C:\w\Root 22
+  scanning C:\w\Root 23
+  scanning C:\w\Root 24
+  scanning C:\w\Root 25
+  scanning C:\w\Root 26
+  scanning C:\w\Root 27
+scanned 252901 files in 1566 folders: 252901 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors 
+
+$ scan C:\w\db\big.brodalf  [exit 0, 5.5s, 31 lines]
+  scanning C:\w\Flat
+  scanning C:\w\Tree
+  scanning C:\w\Root 00
+  scanning C:\w\Root 01
+  scanning C:\w\Root 02
+  scanning C:\w\Root 03
+  scanning C:\w\Root 04
+  scanning C:\w\Root 05
+  scanning C:\w\Root 06
+  scanning C:\w\Root 07
+  scanning C:\w\Root 08
+  scanning C:\w\Root 09
+   ...
+  scanning C:\w\Root 16
+  scanning C:\w\Root 17
+  scanning C:\w\Root 18
+  scanning C:\w\Root 19
+  scanning C:\w\Root 20
+  scanning C:\w\Root 21
+  scanning C:\w\Root 22
+  scanning C:\w\Root 23
+  scanning C:\w\Root 24
+  scanning C:\w\Root 25
+  scanning C:\w\Root 26
+  scanning C:\w\Root 27
+scanned 252901 files in 1566 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors 
+
+===== end new+scan: 94.4s
+
+===== drives  (at 193s)
+$ drive C:\w\db\big.brodalf Z:\ Drive 0  [exit 0, 6.5s, 3 lines]
+set up Z:\ as "Drive 0"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\db\big.brodalf Z:\ write 
+
+$ drive C:\w\db\big.brodalf Y:\ Drive 1  [exit 0, 6.0s, 3 lines]
+set up Y:\ as "Drive 1"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\db\big.brodalf Y:\ write 
+
+$ drive C:\w\db\big.brodalf X:\ Drive 2  [exit 0, 6.5s, 3 lines]
+set up X:\ as "Drive 2"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\db\big.brodalf X:\ write 
+
+$ drive C:\w\db\big.brodalf W:\ Drive 3  [exit 0, 7.2s, 3 lines]
+set up W:\ as "Drive 3"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\db\big.brodalf W:\ write 
+
+$ drive C:\w\db\big.brodalf V:\ Drive 4  [exit 0, 7.1s, 3 lines]
+set up V:\ as "Drive 4"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\db\big.brodalf V:\ write 
+
+$ drive C:\w\db\big.brodalf U:\ Drive 5  [exit 0, 6.9s, 3 lines]
+set up U:\ as "Drive 5"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\db\big.brodalf U:\ write 
+
+$ drive C:\w\db\big.brodalf T:\ Drive 6  [exit 0, 7.0s, 3 lines]
+set up T:\ as "Drive 6"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\db\big.brodalf T:\ write 
+
+$ drive C:\w\db\big.brodalf S:\ Drive 7  [exit 0, 6.1s, 3 lines]
+set up S:\ as "Drive 7"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\db\big.brodalf S:\ write 
+
+$ drive C:\w\db\big.brodalf R:\ Drive 8  [exit 0, 6.5s, 3 lines]
+set up R:\ as "Drive 8"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\db\big.brodalf R:\ write 
+
+$ drive C:\w\db\big.brodalf Q:\ Drive 9  [exit 0, 7.0s, 3 lines]
+set up Q:\ as "Drive 9"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\db\big.brodalf Q:\ write 
+
+$ drive C:\w\db\big.brodalf P:\ Drive 10  [exit 0, 6.7s, 3 lines]
+set up P:\ as "Drive 10"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\db\big.brodalf P:\ write 
+
+$ drive C:\w\db\big.brodalf O:\ Drive 11  [exit 0, 6.3s, 3 lines]
+set up O:\ as "Drive 11"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\db\big.brodalf O:\ write 
+
+===== end drives: 111.4s
+
+===== backup to drive 0  (at 304s)
+$ backup C:\w\db\big.brodalf Z:\  [exit 0, 295.2s, 7 lines]
+  65 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+backup: 252901 copied (2.6 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  252901 of 252901 files, 2.6 MB of 2.6 MB, on "Drive 0"; 252901 written, not read back yet
+backup 2: [....................]   0%  0 of 252901 files, 0 bytes of 2.6 MB
+  # read back from the drive, + written but not read back yet: verify C:\w\db\big.brodalf "Drive 0" --unread
+    reads them back (best after the drive was unplugged and plugged in again) 
+
+===== end backup to drive 0: 295.2s
+
+===== views  (at 600s)
+$ status C:\w\db\big.brodalf  [exit 0, 2.5s, 126 lines]
+Drive 0  [plugged in at Z:\]
+  up to date:    252901 files (2.6 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-23 02:40: 252901 copied
+  last check:    never
+  database copy: revision 29, written 2026-12-23 02:45
+  database:      2 copies of the database (61 MB; the newest 33 MB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 252901 copies written, not read back from the drive yet
+
+Drive 1  [plugged in at Y:\]
+   ...
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     252901 files (2.6 MB)
+  last backup:   never
+  last check:    never
+  database copy: revision 23, written 2026-12-23 02:39
+  database:      1 copy of the database (28 MB; the newest 28 MB)
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  252901 of 252901 files, 2.6 MB of 2.6 MB, on "Drive 0"; 252901 written, not read back yet
+backup 2: [....................]   0%  0 of 252901 files, 0 bytes of 2.6 MB
+  # read back from the drive, + written but not read back yet: verify C:\w\db\big.brodalf "Drive 0" --unread
+    reads them back (best after the drive was unplugged and plugged in again) 
+
+$ drives C:\w\db\big.brodalf  [exit 0, 1.5s, 109 lines]
+Drive 0  (connected)
+  last seen: at Z:\
+  space:     5.4 GB free of 5.9 GB (read 2026-12-23 02:45); 512 MB kept free for the database
+  read back: 252901 copies never read back yet (the oldest written 2026-12-23)
+  disk:      Msft Virtual Disk, 5.9 GB, Virtual disk file
+  volume:    D0 D2B0-D53A NTFS
+  copies:    252901 (2.6 MB)
+  database:  2 copies of the database (61 MB; the newest 33 MB)
+             one more at each backup; none is ever removed, so they add up
+
+Drive 1  (connected)
+  last seen: at Y:\
+   ...
+  copies:    0 (0 bytes)
+  database:  1 copy of the database (28 MB; the newest 28 MB)
+             one more at each backup; none is ever removed, so they add up
+
+Drive 9  (connected)
+  last seen: at Q:\
+  space:     1.4 GB free of 1.5 GB (read 2026-12-23 02:45); 512 MB kept free for the database
+  disk:      Msft Virtual Disk, 1.5 GB, Virtual disk file
+  volume:    D9 4EE2-7F15 NTFS
+  copies:    0 (0 bytes)
+  database:  1 copy of the database (28 MB; the newest 28 MB)
+             one more at each backup; none is ever removed, so they add up
+ 
+
+$ need C:\w\db\big.brodalf  [exit 2, 25.3s, 5 lines]
+252901 of 252901 files (2.6 MB) have fewer than 2 copies in 2 places
+back up to it next:
+  Drive 1: would help 252901 files (2.6 MB), 5.8 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\w\db\big.brodalf "Drive 1"
+which files: brodalf-cli at-risk C:\w\db\big.brodalf 
+
+$ at-risk C:\w\db\big.brodalf  [exit 2, 25.7s, 65 lines]
+goal: 2 copies in 2 places
+252901 of 252901 files are short of it (2.6 MB)
+  1 copy in 1 place: Flat/one/f000000.txt (6 bytes)
+  1 copy in 1 place: Flat/one/f000001.txt (6 bytes)
+  1 copy in 1 place: Flat/one/f000002.txt (6 bytes)
+  1 copy in 1 place: Flat/one/f000003.txt (6 bytes)
+  1 copy in 1 place: Flat/one/f000004.txt (6 bytes)
+  1 copy in 1 place: Flat/one/f000005.txt (6 bytes)
+  1 copy in 1 place: Flat/one/f000006.txt (6 bytes)
+  1 copy in 1 place: Flat/one/f000007.txt (6 bytes)
+  1 copy in 1 place: Flat/one/f000008.txt (6 bytes)
+  1 copy in 1 place: Flat/one/f000009.txt (6 bytes)
+   ...
+  ... and 252851 more (--all lists them all)
+back up to these next:
+  Drive 1: would help 252901 files (2.6 MB), 5.8 GB free, room for all of it  [connected]
+  Drive 10: would help 252901 files (2.6 MB), 1.4 GB free, room for only 221453 of them (871 MB past what BRODALF keeps free: 512 MB (reserve_mb), and 61 MB for its own files there), so the rest needs another or a bigger drive  [connected]
+  Drive 11: would help 252901 files (2.6 MB), 1.4 GB free, room for only 221453 of them (871 MB past what BRODALF keeps free: 512 MB (reserve_mb), and 61 MB for its own files there), so the rest needs another or a bigger drive  [connected]
+  Drive 2: would help 252901 files (2.6 MB), 1.4 GB free, room for only 221453 of them (871 MB past what BRODALF keeps free: 512 MB (reserve_mb), and 61 MB for its own files there), so the rest needs another or a bigger drive  [connected]
+  Drive 3: would help 252901 files (2.6 MB), 1.4 GB free, room for only 221453 of them (871 MB past what BRODALF keeps free: 512 MB (reserve_mb), and 61 MB for its own files there), so the rest needs another or a bigger drive  [connected]
+  Drive 4: would help 252901 files (2.6 MB), 1.4 GB free, room for only 221453 of them (871 MB past what BRODALF keeps free: 512 MB (reserve_mb), and 61 MB for its own files there), so the rest needs another or a bigger drive  [connected]
+  Drive 5: would help 252901 files (2.6 MB), 1.4 GB free, room for only 221453 of them (871 MB past what BRODALF keeps free: 512 MB (reserve_mb), and 61 MB for its own files there), so the rest needs another or a bigger drive  [connected]
+  Drive 6: would help 252901 files (2.6 MB), 1.4 GB free, room for only 221453 of them (871 MB past what BRODALF keeps free: 512 MB (reserve_mb), and 61 MB for its own files there), so the rest needs another or a bigger drive  [connected]
+  Drive 7: would help 252901 files (2.6 MB), 1.4 GB free, room for only 221453 of them (871 MB past what BRODALF keeps free: 512 MB (reserve_mb), and 61 MB for its own files there), so the rest needs another or a bigger drive  [connected]
+  Drive 8: would help 252901 files (2.6 MB), 1.4 GB free, room for only 221453 of them (871 MB past what BRODALF keeps free: 512 MB (reserve_mb), and 61 MB for its own files there), so the rest needs another or a bigger drive  [connected]
+  Drive 9: would help 252901 files (2.6 MB), 1.4 GB free, room for only 221453 of them (871 MB past what BRODALF keeps free: 512 MB (reserve_mb), and 61 MB for its own files there), so the rest needs another or a bigger drive  [connected] 
+
+$ sets C:\w\db\big.brodalf  [exit 0, 2.5s, 4 lines]
+backup 1: [++++++++++++++++++++] 100%  252901 of 252901 files, 2.6 MB of 2.6 MB, on "Drive 0"; 252901 written, not read back yet
+backup 2: [....................]   0%  0 of 252901 files, 0 bytes of 2.6 MB
+  # read back from the drive, + written but not read back yet: verify C:\w\db\big.brodalf "Drive 0" --unread
+    reads them back (best after the drive was unplugged and plugged in again) 
+
+$ roots C:\w\db\big.brodalf  [exit 0, 1.4s, 30 lines]
+Flat                   100000 files 966 KB     scanned 2026-12-23 02:38 C:\w\Flat
+Root 00                   101 files 899 bytes  scanned 2026-12-23 02:38 C:\w\Root 00
+Root 01                   100 files 890 bytes  scanned 2026-12-23 02:38 C:\w\Root 01
+Root 02                   100 files 890 bytes  scanned 2026-12-23 02:38 C:\w\Root 02
+Root 03                   100 files 890 bytes  scanned 2026-12-23 02:38 C:\w\Root 03
+Root 04                   100 files 890 bytes  scanned 2026-12-23 02:38 C:\w\Root 04
+Root 05                   100 files 890 bytes  scanned 2026-12-23 02:38 C:\w\Root 05
+Root 06                   100 files 890 bytes  scanned 2026-12-23 02:38 C:\w\Root 06
+Root 07                   100 files 890 bytes  scanned 2026-12-23 02:38 C:\w\Root 07
+Root 08                   100 files 890 bytes  scanned 2026-12-23 02:38 C:\w\Root 08
+Root 09                   100 files 890 bytes  scanned 2026-12-23 02:38 C:\w\Root 09
+Root 10                   100 files 990 bytes  scanned 2026-12-23 02:38 C:\w\Root 10
+   ...
+Root 16                   100 files 990 bytes  scanned 2026-12-23 02:38 C:\w\Root 16
+Root 17                   100 files 990 bytes  scanned 2026-12-23 02:38 C:\w\Root 17
+Root 18                   100 files 990 bytes  scanned 2026-12-23 02:38 C:\w\Root 18
+Root 19                   100 files 990 bytes  scanned 2026-12-23 02:38 C:\w\Root 19
+Root 20                   100 files 990 bytes  scanned 2026-12-23 02:38 C:\w\Root 20
+Root 21                   100 files 990 bytes  scanned 2026-12-23 02:38 C:\w\Root 21
+Root 22                   100 files 990 bytes  scanned 2026-12-23 02:38 C:\w\Root 22
+Root 23                   100 files 990 bytes  scanned 2026-12-23 02:38 C:\w\Root 23
+Root 24                   100 files 990 bytes  scanned 2026-12-23 02:38 C:\w\Root 24
+Root 25                   100 files 990 bytes  scanned 2026-12-23 02:38 C:\w\Root 25
+Root 26                   100 files 990 bytes  scanned 2026-12-23 02:38 C:\w\Root 26
+Root 27                   100 files 990 bytes  scanned 2026-12-23 02:38 C:\w\Root 27
+Tree                   150100 files 1.6 MB     scanned 2026-12-23 02:38 C:\w\Tree 
+
+$ preview C:\w\db\big.brodalf Y:\  [exit 0, 3.1s, 4 lines]
+Drive 1:
+from the folder scan of 2026-12-23 02:38 (scan first to include changes since)
+to copy: 252901 files (2.6 MB): 252901 new to this drive, 0 changed since their copy here
+free on the drive: 5.8 GB, of which BRODALF keeps free 512 MB (reserve_mb), and 61 MB for its own files there 
+
+$ pending C:\w\db\big.brodalf  [exit 2, 3.0s, 52 lines]
+Files short of the copies you want:
+  Flat/one/f000000.txt  6 bytes, 1 copy in 1 place
+  Flat/one/f000001.txt  6 bytes, 1 copy in 1 place
+  Flat/one/f000002.txt  6 bytes, 1 copy in 1 place
+  Flat/one/f000003.txt  6 bytes, 1 copy in 1 place
+  Flat/one/f000004.txt  6 bytes, 1 copy in 1 place
+  Flat/one/f000005.txt  6 bytes, 1 copy in 1 place
+  Flat/one/f000006.txt  6 bytes, 1 copy in 1 place
+  Flat/one/f000007.txt  6 bytes, 1 copy in 1 place
+  Flat/one/f000008.txt  6 bytes, 1 copy in 1 place
+  Flat/one/f000009.txt  6 bytes, 1 copy in 1 place
+  Flat/one/f000010.txt  7 bytes, 1 copy in 1 place
+   ...
+  Flat/one/f000038.txt  7 bytes, 1 copy in 1 place
+  Flat/one/f000039.txt  7 bytes, 1 copy in 1 place
+  Flat/one/f000040.txt  7 bytes, 1 copy in 1 place
+  Flat/one/f000041.txt  7 bytes, 1 copy in 1 place
+  Flat/one/f000042.txt  7 bytes, 1 copy in 1 place
+  Flat/one/f000043.txt  7 bytes, 1 copy in 1 place
+  Flat/one/f000044.txt  7 bytes, 1 copy in 1 place
+  Flat/one/f000045.txt  7 bytes, 1 copy in 1 place
+  Flat/one/f000046.txt  7 bytes, 1 copy in 1 place
+  Flat/one/f000047.txt  7 bytes, 1 copy in 1 place
+  Flat/one/f000048.txt  7 bytes, 1 copy in 1 place
+  Flat/one/f000049.txt  7 bytes, 1 copy in 1 place
+  ... and 252851 more (--all lists them all) 
+
+$ search C:\w\db\big.brodalf f0999  [exit 0, 1.6s, 101 lines]
+"Drive 0" is plugged in at Z:\, "Drive 1" at Y:\, "Drive 10" at P:\, "Drive 11" at O:\, "Drive 2" at X:\, "Drive 3" at W:\, "Drive 4" at V:\, "Drive 5" at U:\, "Drive 6" at T:\, "Drive 7" at S:\, "Drive 8" at R:\, "Drive 9" at Q:\
+Flat/one/f099900.txt  [available]  Drive 0
+Flat/one/f099901.txt  [available]  Drive 0
+Flat/one/f099902.txt  [available]  Drive 0
+Flat/one/f099903.txt  [available]  Drive 0
+Flat/one/f099904.txt  [available]  Drive 0
+Flat/one/f099905.txt  [available]  Drive 0
+Flat/one/f099906.txt  [available]  Drive 0
+Flat/one/f099907.txt  [available]  Drive 0
+Flat/one/f099908.txt  [available]  Drive 0
+Flat/one/f099909.txt  [available]  Drive 0
+Flat/one/f099910.txt  [available]  Drive 0
+   ...
+Flat/one/f099987.txt  [available]  Drive 0
+Flat/one/f099988.txt  [available]  Drive 0
+Flat/one/f099989.txt  [available]  Drive 0
+Flat/one/f099990.txt  [available]  Drive 0
+Flat/one/f099991.txt  [available]  Drive 0
+Flat/one/f099992.txt  [available]  Drive 0
+Flat/one/f099993.txt  [available]  Drive 0
+Flat/one/f099994.txt  [available]  Drive 0
+Flat/one/f099995.txt  [available]  Drive 0
+Flat/one/f099996.txt  [available]  Drive 0
+Flat/one/f099997.txt  [available]  Drive 0
+Flat/one/f099998.txt  [available]  Drive 0
+Flat/one/f099999.txt  [available]  Drive 0 
+
+$ restore-plan C:\w\db\big.brodalf  [exit 0, 3.1s, 4 lines]
+"Drive 0" is plugged in at Z:\, "Drive 1" at Y:\, "Drive 10" at P:\, "Drive 11" at O:\, "Drive 2" at X:\, "Drive 3" at W:\, "Drive 4" at V:\, "Drive 5" at U:\, "Drive 6" at T:\, "Drive 7" at S:\, "Drive 8" at R:\, "Drive 9" at Q:\
+plug these in, in this order:
+  1. Drive 0: 252901 files (2.6 MB)  [connected]
+252901 files to restore, 0 with no copy anywhere 
+
+$ largest C:\w\db\big.brodalf  [exit 0, 1.0s, 20 lines]
+  1 copy in 1 place: Tree/y9/m1494/doc 10.txt (12 bytes)
+  1 copy in 1 place: Tree/y9/m1494/doc 11.txt (12 bytes)
+  1 copy in 1 place: Tree/y9/m1494/doc 12.txt (12 bytes)
+  1 copy in 1 place: Tree/y9/m1494/doc 13.txt (12 bytes)
+  1 copy in 1 place: Tree/y9/m1494/doc 14.txt (12 bytes)
+  1 copy in 1 place: Tree/y9/m1494/doc 15.txt (12 bytes)
+  1 copy in 1 place: Tree/y9/m1494/doc 16.txt (12 bytes)
+  1 copy in 1 place: Tree/y9/m1494/doc 17.txt (12 bytes)
+  1 copy in 1 place: Tree/y9/m1494/doc 18.txt (12 bytes)
+  1 copy in 1 place: Tree/y9/m1494/doc 19.txt (12 bytes)
+  1 copy in 1 place: Tree/y9/m1494/doc 20.txt (12 bytes)
+  1 copy in 1 place: Tree/y9/m1494/doc 21.txt (12 bytes)
+  1 copy in 1 place: Tree/y9/m1494/doc 22.txt (12 bytes)
+  1 copy in 1 place: Tree/y9/m1494/doc 23.txt (12 bytes)
+  1 copy in 1 place: Tree/y9/m1494/doc 24.txt (12 bytes)
+  1 copy in 1 place: Tree/y9/m1494/doc 25.txt (12 bytes)
+  1 copy in 1 place: Tree/y9/m1494/doc 26.txt (12 bytes)
+  1 copy in 1 place: Tree/y9/m1494/doc 27.txt (12 bytes)
+  1 copy in 1 place: Tree/y9/m1494/doc 28.txt (12 bytes)
+  1 copy in 1 place: Tree/y9/m1494/doc 29.txt (12 bytes) 
+
+$ changed C:\w\db\big.brodalf  [exit 0, 2.9s, 1 lines]
+every file your drives hold is as it is now 
+
+$ versions C:\w\db\big.brodalf Flat one/f000001.txt  [exit 0, 1.5s, 2 lines]
+"Drive 0" is plugged in at Z:\, "Drive 1" at Y:\, "Drive 10" at P:\, "Drive 11" at O:\, "Drive 2" at X:\, "Drive 3" at W:\, "Drive 4" at V:\, "Drive 5" at U:\, "Drive 6" at T:\, "Drive 7" at S:\, "Drive 8" at R:\, "Drive 9" at Q:\
+v1   current            6 bytes  5dacf141853ed450...  modified 2026-12-23 02:35:12, found 2026-12-23 02:36  on Drive 0 (ok, connected, not read back yet) Flat/one/f000001.txt 
+
+$ export C:\w\db\big.brodalf D:\a\BRODALF\BRODALF\out\x.csv  [exit 0, 2.9s, 1 lines]
+wrote 252901 files to D:\a\BRODALF\BRODALF\out\x.csv 
+
+csv 19493051
+db size 34250186
+===== end views: 78.1s
+
+===== window on it  (at 678s)
+windows: [('big.brodalf - BRODALF', 'BrodalfMain')]
+shot big-1-open
+shot big-2-0
+shot big-2-3
+shot big-2-11
+[BrodalfMain] 'big.brodalf - BRODALF'
+  id=107 Button enabled=False '&Scan now'
+  id=108 Button enabled=False '&Back up...'
+  id=109 Button enabled=False '&Check drive...'
+  id=110 Button enabled=False '&Restore...'
+  id=112 Button enabled=False '&Drives...'
+  id=111 Button enabled=False 'Settin&gs...'
+  id=113 Button enabled=False 'Files at ris&k...'
+  id=122 BrodalfHeader enabled=True ''
+  id=707 Button enabled=False 'Change...'
+  id=0 BrodalfPage enabled=True ''
+  id=200 Button enabled=False 'Add backup root...'
+  id=201 Button enabled=False 'Star it'
+  id=202 Button enabled=False 'Encrypt it...'
+  id=205 Button enabled=False 'What to leave out...'
+  id=212 Button enabled=False 'More ▾'
+  id=130 Edit enabled=True 'C:\\w\\Flat'
+  id=114 Edit enabled=True ''
+  id=100 SysTreeView32 enabled=True ''
+  id=129 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=131 Static enabled=True '1 item'
+  id=104 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=150 SysTabControl32 enabled=True ''
+  id=124 BrodalfJob enabled=True ''
+  id=118 Button enabled=True 'Sto&p'
+  id=128 Button enabled=True 'Hide the log'
+  id=102 Edit enabled=True '2:46:33 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n2:46:33 AM   12 backup drives are plugged in.\r\n2:46:34 AM   Drive 0 is plugged in.\r\n2:46:34 AM   Drive 1 is plugged in.\r\n2:46:34 AM   Drive 10 is plugged in.\r\n2:46:34 AM   Drive 11 is plugged in.\r\n2:46:34 AM   Drive 2 is plugged in.\r\n2:46:34 AM   Drive 3 is plugged in.\r\n2:46:34 AM   Drive 4 is plugged in.\r\n2:46:34 AM   Drive 5 is plugged in.\r\n2:46:34 AM   Drive 6 is plugged in.\r\n2:46:34 AM   Drive 7 is plugged in.\r\n2:46:34 AM   Drive 8 is plugged in.\r\n2:46:34 AM   Drive 9 is plugged in.\r\n2:46:34 AM   Scanning C:\\w\\Flat\r\n2:46:35 AM   Scanning C:\\w\\Tree\r\n2:46:37 AM   Scanning C:\\w\\Root 00\r\n2:46:37 AM   Scanning C:\\w\\Root 01\r\n2:46:37 AM   Scanning C:\\w\\Root 02\r\n2:46:37 AM   Scanning C:\\w\\Root 03\r\n2:46:37 AM   Scanning C:\\w\\Root 04\r\n2:46:37 AM   Scanning C:\\w\\Root 05\r\n2:46:37 AM   Scanning C:\\w\\Root 06\r\n2:46:37 AM   Scanning C:\\w\\Root 07\r\n2:46:37 AM   Scanning C:\\w\\Root 08\r\n2:46:37 AM   Scanning C:\\w\\Root 09\r\n2:46:37 AM   Scanning C:\\w\\Root 10\r\n2:46:37 AM   Scanning C:\\w\\Root 11\r\n2:46:37 AM   Scanning C:\\w\\Root 12\r\n2:46:37 AM   Scanning C:\\w\\Root 13\r\n2:46:37 AM   Scanning C:\\w\\Root 14\r\n2:46:37 AM   Scanning C:\\w\\Root 15\r\n2:46:37 AM   Scanning C:\\w\\Root 16\r\n2:46:37 AM   Scanning C:\\w\\Root 17\r\n2:46:37 AM   Scanning C:\\w\\Root 18\r\n2:46:37 AM   Scanning C:\\w\\Root 19\r\n2:46:37 AM   Scanning C:\\w\\Root 20\r\n2:46:37 AM   Scanning C:\\w\\Root 21\r\n2:46:37 AM   Scanning C:\\w\\Root 22\r\n2:46:37 AM   Scanning C:\\w\\Root 23\r\n2:46:37 AM   Scanning C:\\w\\Root 24\r\n2:46:37 AM   Scanning C:\\w\\Root 25\r\n2:46:37 AM   Scanning C:\\w\\Root 26\r\n2:46:37 AM   Scanning C:\\w\\Root 27\r\n'
+  id=103 msctls_statusbar32 enabled=True 'Database: big.brodalf'
+tab ^1 answered after 0.61
+shot big-tab-1
+tab ^2 answered after 0.55
+shot big-tab-2
+tab ^3 answered after 0.55
+shot big-tab-3
+tab ^4 answered after 0.55
+shot big-tab-4
+tab ^5 answered after 0.55
+shot big-tab-5
+tab ^6 answered after 0.55
+shot big-tab-6
+[<common_controls.TreeViewWrapper - '', TreeView, 131764>]
+['Flat', 'Root 00', 'Root 01', 'Root 02', 'Root 03', 'Root 04', 'Root 05', 'Root 06', 'Root 07', 'Root 08', 'Root 09', 'Root 10', 'Root 11', 'Root 12', 'Root 13', 'Root 14', 'Root 15', 'Root 16', 'Root 17', 'Root 18', 'Root 19', 'Root 20', 'Root 21', 'Root 22', 'Root 23', 'Root 24', 'Root 25', 'Root 26', 'Root 27', 'Tree']
+select Flat 0.17
+['one']
+select 100k folder: 0.00
+shot big-flat
+SysListView32 0
+SysListView32 7
+END 0.45
+shot big-flat-end
+ctrl-a 0.55
+shot big-flat-all
+did not close by itself
+===== end window on it: 76.5s
+total 754.1572313308716
+
+===== 200 versions  (at 754s)
+$ new C:\w\db\ver.brodalf C:\w\Root 00  [exit 0, 0.1s, 3 lines]
+will back up C:\w\Root 00
+created C:\w\db\ver.brodalf (database e3970f44-74b5-4d49-b211-db4e58765df9)
+scan it next:  brodalf-cli scan C:\w\db\ver.brodalf 
+
+$ drive C:\w\db\ver.brodalf X:\ V drive  [exit 0, 0.2s, 3 lines]
+set up X:\ as "V drive"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\db\ver.brodalf X:\ write 
+
+200 versions took 64.32092595100403
+$ versions C:\w\db\ver.brodalf Root 00 versions.txt  [exit 0, 0.1s, 201 lines]
+"V drive" is plugged in at X:\
+v200 current          211 bytes  0e3fde0b34dfee5a...  modified 2026-12-23 02:48:51, found 2026-12-23 02:48  on V drive (ok, connected, not read back yet) .versions/Root 00/versions.v200.txt
+v199                  210 bytes  32babede76d07528...  modified 2026-12-23 02:48:50, found 2026-12-23 02:48  on V drive (ok, connected, not read back yet) .versions/Root 00/versions.v199.txt
+v198                  209 bytes  fe4f1452b5858898...  modified 2026-12-23 02:48:50, found 2026-12-23 02:48  on V drive (ok, connected, not read back yet) .versions/Root 00/versions.v198.txt
+v197                  208 bytes  c9483debee5b9024...  modified 2026-12-23 02:48:50, found 2026-12-23 02:48  on V drive (ok, connected, not read back yet) .versions/Root 00/versions.v197.txt
+v196                  207 bytes  479ec0b0d4f4ad83...  modified 2026-12-23 02:48:49, found 2026-12-23 02:48  on V drive (ok, connected, not read back yet) .versions/Root 00/versions.v196.txt
+v195                  206 bytes  44dabf4778b3e3b3...  modified 2026-12-23 02:48:49, found 2026-12-23 02:48  on V drive (ok, connected, not read back yet) .versions/Root 00/versions.v195.txt
+v194                  205 bytes  95b87cbf20b73385...  modified 2026-12-23 02:48:49, found 2026-12-23 02:48  on V drive (ok, connected, not read back yet) .versions/Root 00/versions.v194.txt
+v193                  204 bytes  303c4614ffe69774...  modified 2026-12-23 02:48:48, found 2026-12-23 02:48  on V drive (ok, connected, not read back yet) .versions/Root 00/versions.v193.txt
+v192                  203 bytes  7442c2c1f451fc8a...  modified 2026-12-23 02:48:48, found 2026-12-23 02:48  on V drive (ok, connected, not read back yet) .versions/Root 00/versions.v192.txt
+v191                  202 bytes  e5be241f70f84825...  modified 2026-12-23 02:48:48, found 2026-12-23 02:48  on V drive (ok, connected, not read back yet) .versions/Root 00/versions.v191.txt
+v190                  201 bytes  b74937c4147f888c...  modified 2026-12-23 02:48:48, found 2026-12-23 02:48  on V drive (ok, connected, not read back yet) .versions/Root 00/versions.v190.txt
+   ...
+v13                    23 bytes  d29473116515b808...  modified 2026-12-23 02:47:50, found 2026-12-23 02:47  on V drive (ok, connected, not read back yet) .versions/Root 00/versions.v13.txt
+v12                    22 bytes  79a2e63d7ee11875...  modified 2026-12-23 02:47:50, found 2026-12-23 02:47  on V drive (ok, connected, not read back yet) .versions/Root 00/versions.v12.txt
+v11                    21 bytes  bf19b035666b669e...  modified 2026-12-23 02:47:50, found 2026-12-23 02:47  on V drive (ok, connected, not read back yet) .versions/Root 00/versions.v11.txt
+v10                    19 bytes  df1002e3bcf7661c...  modified 2026-12-23 02:47:50, found 2026-12-23 02:47  on V drive (ok, connected, not read back yet) .versions/Root 00/versions.v10.txt
+v9                     18 bytes  da4304b285400d55...  modified 2026-12-23 02:47:49, found 2026-12-23 02:47  on V drive (ok, connected, not read back yet) .versions/Root 00/versions.v9.txt
+v8                     17 bytes  5518842d293539f2...  modified 2026-12-23 02:47:49, found 2026-12-23 02:47  on V drive (ok, connected, not read back yet) .versions/Root 00/versions.v8.txt
+v7                     16 bytes  cdff401db40590f1...  modified 2026-12-23 02:47:49, found 2026-12-23 02:47  on V drive (ok, connected, not read back yet) .versions/Root 00/versions.v7.txt
+v6                     15 bytes  e0ed512d0ef65739...  modified 2026-12-23 02:47:49, found 2026-12-23 02:47  on V drive (ok, connected, not read back yet) .versions/Root 00/versions.v6.txt
+v5                     14 bytes  fac8cabce4d00b91...  modified 2026-12-23 02:47:48, found 2026-12-23 02:47  on V drive (ok, connected, not read back yet) .versions/Root 00/versions.v5.txt
+v4                     13 bytes  e711c0cc589746a5...  modified 2026-12-23 02:47:48, found 2026-12-23 02:47  on V drive (ok, connected, not read back yet) .versions/Root 00/versions.v4.txt
+v3                     12 bytes  b633087cb210be16...  modified 2026-12-23 02:47:48, found 2026-12-23 02:47  on V drive (ok, connected, not read back yet) .versions/Root 00/versions.v3.txt
+v2                     11 bytes  7af4009d4d778363...  modified 2026-12-23 02:47:47, found 2026-12-23 02:47  on V drive (ok, connected, not read back yet) .versions/Root 00/versions.v2.txt
+v1                     10 bytes  d6fa42f0e0ce01e2...  modified 2026-12-23 02:47:47, found 2026-12-23 02:47  on V drive (ok, connected, not read back yet) Root 00/versions.txt 
+
+$ old-versions C:\w\db\ver.brodalf  [exit 0, 0.1s, 5 lines]
+Every change to a file adds a whole copy of it to your drives, and BRODALF never removes one.
+These files' older versions take the most space, most first (the space they use is on all
+your drives together):
+  Root 00/versions.txt: 199 older versions use 21 KB; size now 211 bytes
+None of them takes much space: there is nothing to gain by leaving one out of the backups. 
+
+$ check C:\w\db\ver.brodalf X:\  [exit 0, 0.1s, 1 lines]
+check: 300 copies: 300 read back ok, 0 damaged, 0 missing 
+
+$ recover X:\ C:\w\rec.brodalf  [exit 1, 0.5s, 6 lines]
+looking for database copies in X:\
+  database 5bfe4a7e-5b38-42a0-87e3-8be685e5be72: revision 9, saved 2026-12-23 02:38 (X:/BRODALF/5bfe4a7e-5b38-42a0-87e3-8be685e5be72/catalog-r00000009.brodalf)
+    252901 files in Flat, Tree, Root 00, Root 01, ...
+  database e3970f44-74b5-4d49-b211-db4e58765df9: revision 603, saved 2026-12-23 02:48 (X:/BRODALF/e3970f44-74b5-4d49-b211-db4e58765df9/catalog-r00000603.brodalf)
+    101 files in Root 00
+brodalf: these drives hold copies of more than one database: say which with --id ID 
+
+$ restore C:\w\rec.brodalf C:\w\vr  [exit 1, 0.0s, 3 lines]
+brodalf: there is no database at C:\w\rec.brodalf.
+If you lost it, recover it from a backup drive:  brodalf-cli recover <drive folder> C:\w\rec.brodalf
+To start a new one:  brodalf-cli new C:\w\rec.brodalf <folder to back up> 
+
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\main.py", line 7, in deco
+    try: f()
+         ^^^
+  File "D:\a\BRODALF\BRODALF\main.py", line 96, in _
+    rec=W/"rec.brodalf"; tcli("recover",D[2].root,rec); tcli("restore",rec,W/"vr"); print((W/"vr"/"versions.txt").read_text()[:20])
+                                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\w\\vr\\versions.txt'
+===== end 200 versions: 65.4s
+
+===== 100 GB sparse  (at 820s)
+File C:\w\Sparse\vm.vhd eof set
+
+$ new C:\w\db\sp.brodalf C:\w\Sparse  [exit 0, 0.1s, 3 lines]
+will back up C:\w\Sparse
+created C:\w\db\sp.brodalf (database d0798b82-bdb1-4878-9130-84ee544f00de)
+scan it next:  brodalf-cli scan C:\w\db\sp.brodalf 
+
+$ scan C:\w\db\sp.brodalf  [exit 0, 63.6s, 2 lines]
+  scanning C:\w\Sparse
+scanned 1 file in 1 folder: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors 
+
+$ drive C:\w\db\sp.brodalf W:\ S drive  [exit 0, 0.2s, 3 lines]
+set up W:\ as "S drive"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\db\sp.brodalf W:\ write 
+
+$ preview C:\w\db\sp.brodalf W:\  [exit 0, 0.1s, 5 lines]
+S drive:
+from the folder scan of 2026-12-23 02:48 (scan first to include changes since)
+to copy: 1 file (100 GB): 1 new to this drive, 0 changed since their copy here
+of that, 192 KB is data; the other 100 GB is empty space in files with holes, which takes no room on this drive
+free on the drive: 1.4 GB, of which BRODALF keeps free 512 MB (reserve_mb), and 28 MB for its own files there 
+
+$ backup C:\w\db\sp.brodalf W:\  [exit 0, 67.9s, 6 lines]
+backup: 1 copied (100 GB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  1 of 1 file, 100 GB of 100 GB, on "S drive"; 1 written, not read back yet
+backup 2: [....................]   0%  0 of 1 file, 0 bytes of 100 GB
+  # read back from the drive, + written but not read back yet: verify C:\w\db\sp.brodalf "S drive" --unread
+    reads them back (best after the drive was unplugged and plugged in again) 
+
+
+Name           Used (GB)     Free (GB) Provider      Root                                               CurrentLocation
+----           ---------     --------- --------      ----                                               ---------------
+W                   0.05          1.41 FileSystem    W:\                                                               
+
+
+
+$ check C:\w\db\sp.brodalf W:\  [exit 0, 61.6s, 1 lines]
+check: 1 copy: 1 read back ok, 0 damaged, 0 missing 
+
+===== end 100 GB sparse: 194.7s
+
+===== check + restore of 270k  (at 1014s)
+$ check C:\w\db\big.brodalf Z:\  [exit 0, 89.7s, 2 lines]
+  65 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+check: 252901 copies: 252901 read back ok, 0 damaged, 0 missing 
+
+$ restore C:\w\db\big.brodalf C:\w\back  [exit 0, 379.5s, 3 lines]
+"Drive 0" is plugged in at Z:\, "Drive 1" at Y:\, "Drive 10" at P:\, "Drive 11" at O:\, "Drive 2" at X:\, "Drive 3" at W:\, "Drive 4" at V:\, "Drive 5" at U:\, "Drive 6" at T:\, "Drive 7" at S:\, "Drive 8" at R:\, "Drive 9" at Q:\
+restoring into C:\w\back: each backup root's files go into a folder of its name there (C:\w\back\Flat, C:\w\back\Root 00, ...); --root NAME restores one root straight into it
+restore: 252901 restored (2.6 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed 
+
+restored files 252901
+===== end check + restore of 270k: 473.1s

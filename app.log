@@ -1,0 +1,553 @@
+2026-12-23 02:36:51  brodalf-cli 0.27.0: new C:\w\db\big.brodalf
+2026-12-23 02:36:51  brodalf-cli 0.27.0: scan C:\w\db\big.brodalf
+2026-12-23 02:36:51  scanning C:\w\Flat
+2026-12-23 02:36:57  scanning C:\w\Tree
+2026-12-23 02:37:09  scanning C:\w\Root 00
+2026-12-23 02:37:09  scanning C:\w\Root 01
+2026-12-23 02:37:09  scanning C:\w\Root 02
+2026-12-23 02:37:09  scanning C:\w\Root 03
+2026-12-23 02:37:09  scanning C:\w\Root 04
+2026-12-23 02:37:09  scanning C:\w\Root 05
+2026-12-23 02:37:09  scanning C:\w\Root 06
+2026-12-23 02:37:09  scanning C:\w\Root 07
+2026-12-23 02:37:09  scanning C:\w\Root 08
+2026-12-23 02:37:09  scanning C:\w\Root 09
+2026-12-23 02:37:09  scanning C:\w\Root 10
+2026-12-23 02:37:09  scanning C:\w\Root 11
+2026-12-23 02:37:09  scanning C:\w\Root 12
+2026-12-23 02:37:09  scanning C:\w\Root 13
+2026-12-23 02:37:09  scanning C:\w\Root 14
+2026-12-23 02:37:09  scanning C:\w\Root 15
+2026-12-23 02:37:09  scanning C:\w\Root 16
+2026-12-23 02:37:10  scanning C:\w\Root 17
+2026-12-23 02:37:10  scanning C:\w\Root 18
+2026-12-23 02:37:10  scanning C:\w\Root 19
+2026-12-23 02:37:10  scanning C:\w\Root 20
+2026-12-23 02:37:10  scanning C:\w\Root 21
+2026-12-23 02:37:10  scanning C:\w\Root 22
+2026-12-23 02:37:10  scanning C:\w\Root 23
+2026-12-23 02:37:10  scanning C:\w\Root 24
+2026-12-23 02:37:10  scanning C:\w\Root 25
+2026-12-23 02:37:10  scanning C:\w\Root 26
+2026-12-23 02:37:10  scanning C:\w\Root 27
+2026-12-23 02:38:20  brodalf-cli 0.27.0: scan C:\w\db\big.brodalf
+2026-12-23 02:38:21  scanning C:\w\Flat
+2026-12-23 02:38:22  scanning C:\w\Tree
+2026-12-23 02:38:24  scanning C:\w\Root 00
+2026-12-23 02:38:24  scanning C:\w\Root 01
+2026-12-23 02:38:24  scanning C:\w\Root 02
+2026-12-23 02:38:24  scanning C:\w\Root 03
+2026-12-23 02:38:24  scanning C:\w\Root 04
+2026-12-23 02:38:24  scanning C:\w\Root 05
+2026-12-23 02:38:24  scanning C:\w\Root 06
+2026-12-23 02:38:24  scanning C:\w\Root 07
+2026-12-23 02:38:24  scanning C:\w\Root 08
+2026-12-23 02:38:24  scanning C:\w\Root 09
+2026-12-23 02:38:24  scanning C:\w\Root 10
+2026-12-23 02:38:24  scanning C:\w\Root 11
+2026-12-23 02:38:24  scanning C:\w\Root 12
+2026-12-23 02:38:24  scanning C:\w\Root 13
+2026-12-23 02:38:24  scanning C:\w\Root 14
+2026-12-23 02:38:24  scanning C:\w\Root 15
+2026-12-23 02:38:24  scanning C:\w\Root 16
+2026-12-23 02:38:24  scanning C:\w\Root 17
+2026-12-23 02:38:24  scanning C:\w\Root 18
+2026-12-23 02:38:24  scanning C:\w\Root 19
+2026-12-23 02:38:24  scanning C:\w\Root 20
+2026-12-23 02:38:24  scanning C:\w\Root 21
+2026-12-23 02:38:24  scanning C:\w\Root 22
+2026-12-23 02:38:24  scanning C:\w\Root 23
+2026-12-23 02:38:24  scanning C:\w\Root 24
+2026-12-23 02:38:24  scanning C:\w\Root 25
+2026-12-23 02:38:24  scanning C:\w\Root 26
+2026-12-23 02:38:24  scanning C:\w\Root 27
+2026-12-23 02:38:28  brodalf-cli 0.27.0: drive C:\w\db\big.brodalf
+2026-12-23 02:38:37  brodalf-cli 0.27.0: drive C:\w\db\big.brodalf
+2026-12-23 02:38:46  brodalf-cli 0.27.0: drive C:\w\db\big.brodalf
+2026-12-23 02:38:55  brodalf-cli 0.27.0: drive C:\w\db\big.brodalf
+2026-12-23 02:39:04  brodalf-cli 0.27.0: drive C:\w\db\big.brodalf
+2026-12-23 02:39:14  brodalf-cli 0.27.0: drive C:\w\db\big.brodalf
+2026-12-23 02:39:24  brodalf-cli 0.27.0: drive C:\w\db\big.brodalf
+2026-12-23 02:39:33  brodalf-cli 0.27.0: drive C:\w\db\big.brodalf
+2026-12-23 02:39:42  brodalf-cli 0.27.0: drive C:\w\db\big.brodalf
+2026-12-23 02:39:51  brodalf-cli 0.27.0: drive C:\w\db\big.brodalf
+2026-12-23 02:40:01  brodalf-cli 0.27.0: drive C:\w\db\big.brodalf
+2026-12-23 02:40:11  brodalf-cli 0.27.0: drive C:\w\db\big.brodalf
+2026-12-23 02:40:17  brodalf-cli 0.27.0: backup C:\w\db\big.brodalf
+2026-12-23 02:45:09  65 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+2026-12-23 02:45:12  brodalf-cli 0.27.0: status C:\w\db\big.brodalf
+2026-12-23 02:45:15  brodalf-cli 0.27.0: drives C:\w\db\big.brodalf
+2026-12-23 02:45:16  brodalf-cli 0.27.0: need C:\w\db\big.brodalf
+2026-12-23 02:45:41  brodalf-cli 0.27.0: at-risk C:\w\db\big.brodalf
+2026-12-23 02:46:07  brodalf-cli 0.27.0: sets C:\w\db\big.brodalf
+2026-12-23 02:46:10  brodalf-cli 0.27.0: roots C:\w\db\big.brodalf
+2026-12-23 02:46:11  brodalf-cli 0.27.0: preview C:\w\db\big.brodalf
+2026-12-23 02:46:14  brodalf-cli 0.27.0: pending C:\w\db\big.brodalf
+2026-12-23 02:46:17  brodalf-cli 0.27.0: search C:\w\db\big.brodalf
+2026-12-23 02:46:19  brodalf-cli 0.27.0: restore-plan C:\w\db\big.brodalf
+2026-12-23 02:46:22  brodalf-cli 0.27.0: largest C:\w\db\big.brodalf
+2026-12-23 02:46:23  brodalf-cli 0.27.0: changed C:\w\db\big.brodalf
+2026-12-23 02:46:26  brodalf-cli 0.27.0: versions C:\w\db\big.brodalf
+2026-12-23 02:46:27  brodalf-cli 0.27.0: export C:\w\db\big.brodalf
+2026-12-23 02:46:31  BRODALF 0.27.0 started
+2026-12-23 02:46:33  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+2026-12-23 02:46:33  12 backup drives are plugged in.
+2026-12-23 02:46:34  Drive 0 is plugged in.
+2026-12-23 02:46:34  Drive 1 is plugged in.
+2026-12-23 02:46:34  Drive 10 is plugged in.
+2026-12-23 02:46:34  Drive 11 is plugged in.
+2026-12-23 02:46:34  Drive 2 is plugged in.
+2026-12-23 02:46:34  Drive 3 is plugged in.
+2026-12-23 02:46:34  Drive 4 is plugged in.
+2026-12-23 02:46:34  Drive 5 is plugged in.
+2026-12-23 02:46:34  Drive 6 is plugged in.
+2026-12-23 02:46:34  Drive 7 is plugged in.
+2026-12-23 02:46:34  Drive 8 is plugged in.
+2026-12-23 02:46:34  Drive 9 is plugged in.
+2026-12-23 02:46:34  Scanning C:\w\Flat
+2026-12-23 02:46:35  Scanning C:\w\Tree
+2026-12-23 02:46:37  Scanning C:\w\Root 00
+2026-12-23 02:46:37  Scanning C:\w\Root 01
+2026-12-23 02:46:37  Scanning C:\w\Root 02
+2026-12-23 02:46:37  Scanning C:\w\Root 03
+2026-12-23 02:46:37  Scanning C:\w\Root 04
+2026-12-23 02:46:37  Scanning C:\w\Root 05
+2026-12-23 02:46:37  Scanning C:\w\Root 06
+2026-12-23 02:46:37  Scanning C:\w\Root 07
+2026-12-23 02:46:37  Scanning C:\w\Root 08
+2026-12-23 02:46:37  Scanning C:\w\Root 09
+2026-12-23 02:46:37  Scanning C:\w\Root 10
+2026-12-23 02:46:37  Scanning C:\w\Root 11
+2026-12-23 02:46:37  Scanning C:\w\Root 12
+2026-12-23 02:46:37  Scanning C:\w\Root 13
+2026-12-23 02:46:37  Scanning C:\w\Root 14
+2026-12-23 02:46:37  Scanning C:\w\Root 15
+2026-12-23 02:46:37  Scanning C:\w\Root 16
+2026-12-23 02:46:37  Scanning C:\w\Root 17
+2026-12-23 02:46:37  Scanning C:\w\Root 18
+2026-12-23 02:46:37  Scanning C:\w\Root 19
+2026-12-23 02:46:37  Scanning C:\w\Root 20
+2026-12-23 02:46:37  Scanning C:\w\Root 21
+2026-12-23 02:46:37  Scanning C:\w\Root 22
+2026-12-23 02:46:37  Scanning C:\w\Root 23
+2026-12-23 02:46:37  Scanning C:\w\Root 24
+2026-12-23 02:46:37  Scanning C:\w\Root 25
+2026-12-23 02:46:37  Scanning C:\w\Root 26
+2026-12-23 02:46:37  Scanning C:\w\Root 27
+2026-12-23 02:47:47  brodalf-cli 0.27.0: new C:\w\db\ver.brodalf
+2026-12-23 02:47:47  brodalf-cli 0.27.0: drive C:\w\db\ver.brodalf
+2026-12-23 02:47:47  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:47  scanning C:\w\Root 00
+2026-12-23 02:47:47  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:47  scanning C:\w\Root 00
+2026-12-23 02:47:48  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:48  scanning C:\w\Root 00
+2026-12-23 02:47:48  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:48  scanning C:\w\Root 00
+2026-12-23 02:47:48  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:48  scanning C:\w\Root 00
+2026-12-23 02:47:49  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:49  scanning C:\w\Root 00
+2026-12-23 02:47:49  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:49  scanning C:\w\Root 00
+2026-12-23 02:47:49  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:49  scanning C:\w\Root 00
+2026-12-23 02:47:49  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:49  scanning C:\w\Root 00
+2026-12-23 02:47:50  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:50  scanning C:\w\Root 00
+2026-12-23 02:47:50  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:50  scanning C:\w\Root 00
+2026-12-23 02:47:50  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:50  scanning C:\w\Root 00
+2026-12-23 02:47:50  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:51  scanning C:\w\Root 00
+2026-12-23 02:47:51  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:51  scanning C:\w\Root 00
+2026-12-23 02:47:51  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:51  scanning C:\w\Root 00
+2026-12-23 02:47:51  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:51  scanning C:\w\Root 00
+2026-12-23 02:47:52  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:52  scanning C:\w\Root 00
+2026-12-23 02:47:52  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:52  scanning C:\w\Root 00
+2026-12-23 02:47:52  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:52  scanning C:\w\Root 00
+2026-12-23 02:47:52  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:53  scanning C:\w\Root 00
+2026-12-23 02:47:53  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:53  scanning C:\w\Root 00
+2026-12-23 02:47:53  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:53  scanning C:\w\Root 00
+2026-12-23 02:47:53  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:53  scanning C:\w\Root 00
+2026-12-23 02:47:54  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:54  scanning C:\w\Root 00
+2026-12-23 02:47:54  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:54  scanning C:\w\Root 00
+2026-12-23 02:47:54  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:54  scanning C:\w\Root 00
+2026-12-23 02:47:54  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:55  scanning C:\w\Root 00
+2026-12-23 02:47:55  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:55  scanning C:\w\Root 00
+2026-12-23 02:47:55  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:55  scanning C:\w\Root 00
+2026-12-23 02:47:55  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:56  scanning C:\w\Root 00
+2026-12-23 02:47:56  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:56  scanning C:\w\Root 00
+2026-12-23 02:47:56  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:56  scanning C:\w\Root 00
+2026-12-23 02:47:56  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:56  scanning C:\w\Root 00
+2026-12-23 02:47:57  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:57  scanning C:\w\Root 00
+2026-12-23 02:47:57  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:57  scanning C:\w\Root 00
+2026-12-23 02:47:57  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:57  scanning C:\w\Root 00
+2026-12-23 02:47:57  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:58  scanning C:\w\Root 00
+2026-12-23 02:47:58  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:58  scanning C:\w\Root 00
+2026-12-23 02:47:58  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:58  scanning C:\w\Root 00
+2026-12-23 02:47:58  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:58  scanning C:\w\Root 00
+2026-12-23 02:47:59  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:59  scanning C:\w\Root 00
+2026-12-23 02:47:59  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:59  scanning C:\w\Root 00
+2026-12-23 02:47:59  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:47:59  scanning C:\w\Root 00
+2026-12-23 02:48:00  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:00  scanning C:\w\Root 00
+2026-12-23 02:48:00  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:00  scanning C:\w\Root 00
+2026-12-23 02:48:00  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:00  scanning C:\w\Root 00
+2026-12-23 02:48:01  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:01  scanning C:\w\Root 00
+2026-12-23 02:48:01  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:01  scanning C:\w\Root 00
+2026-12-23 02:48:01  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:01  scanning C:\w\Root 00
+2026-12-23 02:48:02  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:02  scanning C:\w\Root 00
+2026-12-23 02:48:02  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:02  scanning C:\w\Root 00
+2026-12-23 02:48:02  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:02  scanning C:\w\Root 00
+2026-12-23 02:48:02  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:02  scanning C:\w\Root 00
+2026-12-23 02:48:03  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:03  scanning C:\w\Root 00
+2026-12-23 02:48:03  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:03  scanning C:\w\Root 00
+2026-12-23 02:48:03  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:03  scanning C:\w\Root 00
+2026-12-23 02:48:04  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:04  scanning C:\w\Root 00
+2026-12-23 02:48:04  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:04  scanning C:\w\Root 00
+2026-12-23 02:48:04  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:04  scanning C:\w\Root 00
+2026-12-23 02:48:04  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:05  scanning C:\w\Root 00
+2026-12-23 02:48:05  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:05  scanning C:\w\Root 00
+2026-12-23 02:48:05  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:05  scanning C:\w\Root 00
+2026-12-23 02:48:05  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:06  scanning C:\w\Root 00
+2026-12-23 02:48:06  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:06  scanning C:\w\Root 00
+2026-12-23 02:48:06  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:06  scanning C:\w\Root 00
+2026-12-23 02:48:07  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:07  scanning C:\w\Root 00
+2026-12-23 02:48:07  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:07  scanning C:\w\Root 00
+2026-12-23 02:48:07  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:07  scanning C:\w\Root 00
+2026-12-23 02:48:07  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:07  scanning C:\w\Root 00
+2026-12-23 02:48:08  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:08  scanning C:\w\Root 00
+2026-12-23 02:48:08  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:08  scanning C:\w\Root 00
+2026-12-23 02:48:08  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:08  scanning C:\w\Root 00
+2026-12-23 02:48:09  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:09  scanning C:\w\Root 00
+2026-12-23 02:48:09  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:09  scanning C:\w\Root 00
+2026-12-23 02:48:09  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:09  scanning C:\w\Root 00
+2026-12-23 02:48:09  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:10  scanning C:\w\Root 00
+2026-12-23 02:48:10  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:10  scanning C:\w\Root 00
+2026-12-23 02:48:10  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:10  scanning C:\w\Root 00
+2026-12-23 02:48:10  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:10  scanning C:\w\Root 00
+2026-12-23 02:48:11  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:11  scanning C:\w\Root 00
+2026-12-23 02:48:11  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:11  scanning C:\w\Root 00
+2026-12-23 02:48:11  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:11  scanning C:\w\Root 00
+2026-12-23 02:48:12  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:12  scanning C:\w\Root 00
+2026-12-23 02:48:12  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:12  scanning C:\w\Root 00
+2026-12-23 02:48:12  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:12  scanning C:\w\Root 00
+2026-12-23 02:48:13  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:13  scanning C:\w\Root 00
+2026-12-23 02:48:13  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:13  scanning C:\w\Root 00
+2026-12-23 02:48:13  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:13  scanning C:\w\Root 00
+2026-12-23 02:48:14  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:14  scanning C:\w\Root 00
+2026-12-23 02:48:14  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:14  scanning C:\w\Root 00
+2026-12-23 02:48:14  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:14  scanning C:\w\Root 00
+2026-12-23 02:48:14  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:15  scanning C:\w\Root 00
+2026-12-23 02:48:15  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:15  scanning C:\w\Root 00
+2026-12-23 02:48:15  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:15  scanning C:\w\Root 00
+2026-12-23 02:48:15  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:15  scanning C:\w\Root 00
+2026-12-23 02:48:16  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:16  scanning C:\w\Root 00
+2026-12-23 02:48:16  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:16  scanning C:\w\Root 00
+2026-12-23 02:48:16  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:16  scanning C:\w\Root 00
+2026-12-23 02:48:17  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:17  scanning C:\w\Root 00
+2026-12-23 02:48:17  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:17  scanning C:\w\Root 00
+2026-12-23 02:48:17  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:18  scanning C:\w\Root 00
+2026-12-23 02:48:18  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:18  scanning C:\w\Root 00
+2026-12-23 02:48:18  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:18  scanning C:\w\Root 00
+2026-12-23 02:48:19  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:19  scanning C:\w\Root 00
+2026-12-23 02:48:19  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:19  scanning C:\w\Root 00
+2026-12-23 02:48:19  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:19  scanning C:\w\Root 00
+2026-12-23 02:48:19  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:19  scanning C:\w\Root 00
+2026-12-23 02:48:20  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:20  scanning C:\w\Root 00
+2026-12-23 02:48:20  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:20  scanning C:\w\Root 00
+2026-12-23 02:48:21  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:21  scanning C:\w\Root 00
+2026-12-23 02:48:21  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:21  scanning C:\w\Root 00
+2026-12-23 02:48:22  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:22  scanning C:\w\Root 00
+2026-12-23 02:48:22  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:22  scanning C:\w\Root 00
+2026-12-23 02:48:22  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:23  scanning C:\w\Root 00
+2026-12-23 02:48:23  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:23  scanning C:\w\Root 00
+2026-12-23 02:48:23  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:23  scanning C:\w\Root 00
+2026-12-23 02:48:23  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:24  scanning C:\w\Root 00
+2026-12-23 02:48:24  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:24  scanning C:\w\Root 00
+2026-12-23 02:48:24  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:24  scanning C:\w\Root 00
+2026-12-23 02:48:24  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:25  scanning C:\w\Root 00
+2026-12-23 02:48:25  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:25  scanning C:\w\Root 00
+2026-12-23 02:48:25  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:25  scanning C:\w\Root 00
+2026-12-23 02:48:25  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:25  scanning C:\w\Root 00
+2026-12-23 02:48:26  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:26  scanning C:\w\Root 00
+2026-12-23 02:48:26  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:26  scanning C:\w\Root 00
+2026-12-23 02:48:26  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:26  scanning C:\w\Root 00
+2026-12-23 02:48:27  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:27  scanning C:\w\Root 00
+2026-12-23 02:48:27  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:27  scanning C:\w\Root 00
+2026-12-23 02:48:27  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:27  scanning C:\w\Root 00
+2026-12-23 02:48:28  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:28  scanning C:\w\Root 00
+2026-12-23 02:48:28  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:28  scanning C:\w\Root 00
+2026-12-23 02:48:28  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:28  scanning C:\w\Root 00
+2026-12-23 02:48:29  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:29  scanning C:\w\Root 00
+2026-12-23 02:48:29  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:29  scanning C:\w\Root 00
+2026-12-23 02:48:29  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:29  scanning C:\w\Root 00
+2026-12-23 02:48:30  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:30  scanning C:\w\Root 00
+2026-12-23 02:48:30  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:30  scanning C:\w\Root 00
+2026-12-23 02:48:30  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:30  scanning C:\w\Root 00
+2026-12-23 02:48:31  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:31  scanning C:\w\Root 00
+2026-12-23 02:48:31  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:31  scanning C:\w\Root 00
+2026-12-23 02:48:31  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:31  scanning C:\w\Root 00
+2026-12-23 02:48:32  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:32  scanning C:\w\Root 00
+2026-12-23 02:48:32  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:32  scanning C:\w\Root 00
+2026-12-23 02:48:32  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:32  scanning C:\w\Root 00
+2026-12-23 02:48:33  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:33  scanning C:\w\Root 00
+2026-12-23 02:48:33  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:33  scanning C:\w\Root 00
+2026-12-23 02:48:33  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:33  scanning C:\w\Root 00
+2026-12-23 02:48:34  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:34  scanning C:\w\Root 00
+2026-12-23 02:48:34  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:34  scanning C:\w\Root 00
+2026-12-23 02:48:34  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:34  scanning C:\w\Root 00
+2026-12-23 02:48:34  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:35  scanning C:\w\Root 00
+2026-12-23 02:48:35  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:35  scanning C:\w\Root 00
+2026-12-23 02:48:35  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:35  scanning C:\w\Root 00
+2026-12-23 02:48:35  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:35  scanning C:\w\Root 00
+2026-12-23 02:48:36  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:36  scanning C:\w\Root 00
+2026-12-23 02:48:36  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:36  scanning C:\w\Root 00
+2026-12-23 02:48:36  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:36  scanning C:\w\Root 00
+2026-12-23 02:48:37  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:37  scanning C:\w\Root 00
+2026-12-23 02:48:37  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:37  scanning C:\w\Root 00
+2026-12-23 02:48:37  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:37  scanning C:\w\Root 00
+2026-12-23 02:48:38  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:38  scanning C:\w\Root 00
+2026-12-23 02:48:38  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:38  scanning C:\w\Root 00
+2026-12-23 02:48:38  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:38  scanning C:\w\Root 00
+2026-12-23 02:48:39  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:39  scanning C:\w\Root 00
+2026-12-23 02:48:39  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:39  scanning C:\w\Root 00
+2026-12-23 02:48:39  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:39  scanning C:\w\Root 00
+2026-12-23 02:48:40  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:40  scanning C:\w\Root 00
+2026-12-23 02:48:40  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:40  scanning C:\w\Root 00
+2026-12-23 02:48:40  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:41  scanning C:\w\Root 00
+2026-12-23 02:48:41  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:41  scanning C:\w\Root 00
+2026-12-23 02:48:41  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:41  scanning C:\w\Root 00
+2026-12-23 02:48:41  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:42  scanning C:\w\Root 00
+2026-12-23 02:48:42  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:42  scanning C:\w\Root 00
+2026-12-23 02:48:42  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:42  scanning C:\w\Root 00
+2026-12-23 02:48:42  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:42  scanning C:\w\Root 00
+2026-12-23 02:48:43  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:43  scanning C:\w\Root 00
+2026-12-23 02:48:43  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:43  scanning C:\w\Root 00
+2026-12-23 02:48:43  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:43  scanning C:\w\Root 00
+2026-12-23 02:48:44  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:44  scanning C:\w\Root 00
+2026-12-23 02:48:44  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:44  scanning C:\w\Root 00
+2026-12-23 02:48:44  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:44  scanning C:\w\Root 00
+2026-12-23 02:48:45  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:45  scanning C:\w\Root 00
+2026-12-23 02:48:45  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:45  scanning C:\w\Root 00
+2026-12-23 02:48:46  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:46  scanning C:\w\Root 00
+2026-12-23 02:48:46  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:46  scanning C:\w\Root 00
+2026-12-23 02:48:46  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:46  scanning C:\w\Root 00
+2026-12-23 02:48:47  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:47  scanning C:\w\Root 00
+2026-12-23 02:48:47  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:47  scanning C:\w\Root 00
+2026-12-23 02:48:47  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:47  scanning C:\w\Root 00
+2026-12-23 02:48:48  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:48  scanning C:\w\Root 00
+2026-12-23 02:48:48  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:48  scanning C:\w\Root 00
+2026-12-23 02:48:48  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:48  scanning C:\w\Root 00
+2026-12-23 02:48:48  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:49  scanning C:\w\Root 00
+2026-12-23 02:48:49  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:49  scanning C:\w\Root 00
+2026-12-23 02:48:49  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:49  scanning C:\w\Root 00
+2026-12-23 02:48:49  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:49  scanning C:\w\Root 00
+2026-12-23 02:48:50  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:50  scanning C:\w\Root 00
+2026-12-23 02:48:50  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:50  scanning C:\w\Root 00
+2026-12-23 02:48:51  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:51  scanning C:\w\Root 00
+2026-12-23 02:48:51  brodalf-cli 0.27.0: backup C:\w\db\ver.brodalf
+2026-12-23 02:48:51  scanning C:\w\Root 00
+2026-12-23 02:48:51  brodalf-cli 0.27.0: versions C:\w\db\ver.brodalf
+2026-12-23 02:48:51  brodalf-cli 0.27.0: old-versions C:\w\db\ver.brodalf
+2026-12-23 02:48:51  brodalf-cli 0.27.0: check C:\w\db\ver.brodalf
+2026-12-23 02:48:52  brodalf-cli 0.27.0: recover X:\
+2026-12-23 02:48:52  brodalf-cli 0.27.0: restore C:\w\rec.brodalf
+2026-12-23 02:48:52  brodalf-cli 0.27.0: new C:\w\db\sp.brodalf
+2026-12-23 02:48:52  brodalf-cli 0.27.0: scan C:\w\db\sp.brodalf
+2026-12-23 02:48:52  scanning C:\w\Sparse
+2026-12-23 02:49:56  brodalf-cli 0.27.0: drive C:\w\db\sp.brodalf
+2026-12-23 02:49:56  brodalf-cli 0.27.0: preview C:\w\db\sp.brodalf
+2026-12-23 02:49:56  brodalf-cli 0.27.0: backup C:\w\db\sp.brodalf
+2026-12-23 02:51:05  brodalf-cli 0.27.0: check C:\w\db\sp.brodalf
+2026-12-23 02:52:07  brodalf-cli 0.27.0: check C:\w\db\big.brodalf
+2026-12-23 02:53:34  65 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+2026-12-23 02:53:36  brodalf-cli 0.27.0: restore C:\w\db\big.brodalf

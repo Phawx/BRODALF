@@ -16,7 +16,7 @@ def srcs():
     r={}
     for b in (DOCS,PICS):
         for p in b.rglob("*"):
-            if p.is_file() and p.name.lower()!="desktop.ini":
+            if p.is_file() and p.name.lower()!="desktop.ini" and "My backups.brodalf" not in p.name and not {"My Music","My Pictures","My Videos"}&set(p.parts):
                 try: r[str(p)]=h(p)
                 except Exception as e: r[str(p)]="ERR "+str(e)
     return r
@@ -33,7 +33,8 @@ def dtext(w):
     try:
         for c in w.descendants():
             t=c.window_text()
-            if c.is_visible() and t and c.class_name() not in("ScrollBar",): r.append(f"  {c.class_name()}{'' if c.is_enabled() else '(grey)'}: {t!r}")
+            if c.is_visible() and len(t)>1500: t="..."+t[-1500:]
+            if c.is_visible() and t and c.class_name() not in("ScrollBar","ComboBox","ToolbarWindow32","SysTreeView32","NamespaceTreeControl","SHELLDLL_DefView"): r.append(f"  {c.class_name()}{'' if c.is_enabled() else '(grey)'}: {t!r}")
     except Exception as e: r.append("err "+str(e))
     if w.class_name()=="#32770":
         try:
@@ -57,7 +58,7 @@ def see(name,main=True):
             u=Application(backend="uia").connect(handle=a.win.handle).window(handle=a.win.handle)
             for e in u.descendants():
                 k=e.element_info.control_type
-                if k in("Text","ListItem","Hyperlink","TreeItem","ProgressBar","DataItem","Pane","Custom","Group") and e.window_text() and e.is_visible(): t+="\n  uia "+k+": "+repr(e.window_text()[:400])
+                if k in("ListItem","Hyperlink","TreeItem","ProgressBar","DataItem","Pane","Custom","Group") and e.window_text() and e.is_visible(): t+="\n  uia "+k+": "+repr(e.window_text()[:400])
         except Exception as e: t+="\n uia err "+str(e)[:200]
         print(" MAIN "+repr(a.win.window_text())+"\n"+t)
     sys.stdout.flush()
@@ -135,7 +136,7 @@ def cmp(dst,what=None):
         if p.is_file(): hs.setdefault(h(p),[]).append(str(p.relative_to(dst)))
     miss=[k for k,v in s.items() if v not in hs]
     print(f"  RESTORED into {dst}: {sum(len(v) for v in hs.values())} files; {len(s)-len(miss)} of {len(s)} wanted contents there; missing {[Path(m).name for m in miss][:10]}")
-SETUP=["Set it up as a backup drive","Back up now","OK","Save","Not now"]
+SETUP=["Set it up as a backup drive","Set up drive","Back up now","OK","Save","Not now"]
 def newdb(paths,save=None):
     press("New database")
     for p in paths:

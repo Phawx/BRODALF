@@ -1,5 +1,5 @@
 from hp import *
-files(14); D={}   # 14*60 = 840 MB video + 61 MB photos
+files(13); D={}   # 14*60 = 840 MB video + 61 MB photos
 def a_start(): A[0]=App(None); newdb([DOCS,PICS],DOCS/"My backups.brodalf")
 def b_small():
     D["s"]=Drive("Small",mb=1100,fs="exfat"); time.sleep(4); flow(SETUP,120,"small"); see("small-done"); truth(D["s"]); tab(3); see("small-local"); tab(2); see("small-next")

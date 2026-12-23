@@ -201,7 +201,7 @@ Blue  [plugged in at <W>/Blue]
   also holds:    8 deleted files, 52 older versions (22 KB)
   last backup:   <today>: 66 copied
   last check:    never
-  database copy: revision 10, written <today>
+  database copy: revision 7, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   not read back: 66 copies written, not read back from the drive yet
@@ -213,7 +213,7 @@ Red  [plugged in at <W>/Red]
   also holds:    8 deleted files, 52 older versions (22 KB)
   last backup:   <today>: 66 copied
   last check:    never
-  database copy: revision 6, written <today>
+  database copy: revision 5, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   not read back: 66 copies written, not read back from the drive yet
@@ -260,7 +260,7 @@ $ status --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 10,
+  "catalog_revision": 7,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -313,7 +313,7 @@ $ status --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 6,
+  "catalog_revision": 5,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -344,7 +344,7 @@ Blue  [plugged in at <W>/Blue]
   also holds:    8 deleted files, 52 older versions (22 KB)
   last backup:   <today>: 66 copied
   last check:    never
-  database copy: revision 10, written <today>
+  database copy: revision 7, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   not read back: 66 copies written, not read back from the drive yet
@@ -386,7 +386,7 @@ $ status Blue --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 10,
+  "catalog_revision": 7,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -417,7 +417,7 @@ Red  [plugged in at <W>/Red]
   also holds:    8 deleted files, 52 older versions (22 KB)
   last backup:   <today>: 66 copied
   last check:    never
-  database copy: revision 6, written <today>
+  database copy: revision 5, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   not read back: 66 copies written, not read back from the drive yet
@@ -459,7 +459,7 @@ $ status Red --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 6,
+  "catalog_revision": 5,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
@@ -7512,33 +7512,33 @@ $ deleted --new --json
 
 $ largest
 [exit 0]
-  no copy: Photos/2011/p041.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2011/p031.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2011/p046.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2011/p036.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2011/p026.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2011/p051.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2010/p010.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2010/p015.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2010/p020.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2010/p025.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2010/p030.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2010/p035.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2010/p045.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2010/p050.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2010/p055.jpg (520 bytes), changed since its last backup
   no copy: Photos/2011/p011.jpg (520 bytes), changed since its last backup
   no copy: Photos/2011/p021.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2013/p018.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2013/p013.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2013/p053.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2013/p043.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2013/p058.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2013/p028.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2013/p038.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2013/p033.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2013/p023.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2012/p047.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2011/p026.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2011/p031.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2011/p036.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2011/p041.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2011/p046.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2011/p051.jpg (520 bytes), changed since its last backup
   no copy: Photos/2012/p012.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2012/p037.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2012/p017.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2012/p022.jpg (520 bytes), changed since its last backup
 
 $ largest --json
 [exit 0]
 [
  {
   "root": "Photos",
-  "path": "2011/p041.jpg",
+  "path": "2010/p010.jpg",
   "bytes": 520,
   "copies": 0,
   "places": 0,
@@ -7550,7 +7550,7 @@ $ largest --json
  },
  {
   "root": "Photos",
-  "path": "2011/p031.jpg",
+  "path": "2010/p015.jpg",
   "bytes": 520,
   "copies": 0,
   "places": 0,
@@ -7562,7 +7562,7 @@ $ largest --json
  },
  {
   "root": "Photos",
-  "path": "2011/p046.jpg",
+  "path": "2010/p020.jpg",
   "bytes": 520,
   "copies": 0,
   "places": 0,
@@ -7574,7 +7574,7 @@ $ largest --json
  },
  {
   "root": "Photos",
-  "path": "2011/p036.jpg",
+  "path": "2010/p025.jpg",
   "bytes": 520,
   "copies": 0,
   "places": 0,
@@ -7586,7 +7586,7 @@ $ largest --json
  },
  {
   "root": "Photos",
-  "path": "2011/p026.jpg",
+  "path": "2010/p030.jpg",
   "bytes": 520,
   "copies": 0,
   "places": 0,
@@ -7598,7 +7598,43 @@ $ largest --json
  },
  {
   "root": "Photos",
-  "path": "2011/p051.jpg",
+  "path": "2010/p035.jpg",
+  "bytes": 520,
+  "copies": 0,
+  "places": 0,
+  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2010/p045.jpg",
+  "bytes": 520,
+  "copies": 0,
+  "places": 0,
+  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2010/p050.jpg",
+  "bytes": 520,
+  "copies": 0,
+  "places": 0,
+  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2010/p055.jpg",
   "bytes": 520,
   "copies": 0,
   "places": 0,
@@ -7634,162 +7670,7 @@ $ largest --json
  },
  {
   "root": "Photos",
-  "path": "2013/p018.jpg",
-  "bytes": 520,
-  "copies": 0,
-  "places": 0,
-  "changed_since_backup": true,
-  "backed_up_copies_gone": false,
-  "same_place": false,
-  "unknown_place": false,
-  "unread": ""
- },
- {
-  "root": "Photos",
-  "path": "2013/p013.jpg",
-  "bytes": 520,
-  "copies": 0,
-  "places": 0,
-  "changed_since_backup": true,
-  "backed_up_copies_gone": false,
-  "same_place": false,
-  "unknown_place": false,
-  "unread": ""
- },
- {
-  "root": "Photos",
-  "path": "2013/p053.jpg",
-  "bytes": 520,
-  "copies": 0,
-  "places": 0,
-  "changed_since_backup": true,
-  "backed_up_copies_gone": false,
-  "same_place": false,
-  "unknown_place": false,
-  "unread": ""
- },
- {
-  "root": "Photos",
-  "path": "2013/p043.jpg",
-  "bytes": 520,
-  "copies": 0,
-  "places": 0,
-  "changed_since_backup": true,
-  "backed_up_copies_gone": false,
-  "same_place": false,
-  "unknown_place": false,
-  "unread": ""
- },
- {
-  "root": "Photos",
-  "path": "2013/p058.jpg",
-  "bytes": 520,
-  "copies": 0,
-  "places": 0,
-  "changed_since_backup": true,
-  "backed_up_copies_gone": false,
-  "same_place": false,
-  "unknown_place": false,
-  "unread": ""
- },
- {
-  "root": "Photos",
-  "path": "2013/p028.jpg",
-  "bytes": 520,
-  "copies": 0,
-  "places": 0,
-  "changed_since_backup": true,
-  "backed_up_copies_gone": false,
-  "same_place": false,
-  "unknown_place": false,
-  "unread": ""
- },
- {
-  "root": "Photos",
-  "path": "2013/p038.jpg",
-  "bytes": 520,
-  "copies": 0,
-  "places": 0,
-  "changed_since_backup": true,
-  "backed_up_copies_gone": false,
-  "same_place": false,
-  "unknown_place": false,
-  "unread": ""
- },
- {
-  "root": "Photos",
-  "path": "2013/p033.jpg",
-  "bytes": 520,
-  "copies": 0,
-  "places": 0,
-  "changed_since_backup": true,
-  "backed_up_copies_gone": false,
-  "same_place": false,
-  "unknown_place": false,
-  "unread": ""
- },
- {
-  "root": "Photos",
-  "path": "2013/p023.jpg",
-  "bytes": 520,
-  "copies": 0,
-  "places": 0,
-  "changed_since_backup": true,
-  "backed_up_copies_gone": false,
-  "same_place": false,
-  "unknown_place": false,
-  "unread": ""
- },
- {
-  "root": "Photos",
-  "path": "2012/p047.jpg",
-  "bytes": 520,
-  "copies": 0,
-  "places": 0,
-  "changed_since_backup": true,
-  "backed_up_copies_gone": false,
-  "same_place": false,
-  "unknown_place": false,
-  "unread": ""
- },
- {
-  "root": "Photos",
-  "path": "2012/p012.jpg",
-  "bytes": 520,
-  "copies": 0,
-  "places": 0,
-  "changed_since_backup": true,
-  "backed_up_copies_gone": false,
-  "same_place": false,
-  "unknown_place": false,
-  "unread": ""
- },
- {
-  "root": "Photos",
-  "path": "2012/p037.jpg",
-  "bytes": 520,
-  "copies": 0,
-  "places": 0,
-  "changed_since_backup": true,
-  "backed_up_copies_gone": false,
-  "same_place": false,
-  "unknown_place": false,
-  "unread": ""
- }
-]
-
-$ largest 3
-[exit 0]
-  no copy: Photos/2011/p041.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2011/p031.jpg (520 bytes), changed since its last backup
-  no copy: Photos/2011/p046.jpg (520 bytes), changed since its last backup
-
-$ largest 3 --json
-[exit 0]
-[
- {
-  "root": "Photos",
-  "path": "2011/p041.jpg",
+  "path": "2011/p026.jpg",
   "bytes": 520,
   "copies": 0,
   "places": 0,
@@ -7813,7 +7694,126 @@ $ largest 3 --json
  },
  {
   "root": "Photos",
+  "path": "2011/p036.jpg",
+  "bytes": 520,
+  "copies": 0,
+  "places": 0,
+  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2011/p041.jpg",
+  "bytes": 520,
+  "copies": 0,
+  "places": 0,
+  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
   "path": "2011/p046.jpg",
+  "bytes": 520,
+  "copies": 0,
+  "places": 0,
+  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2011/p051.jpg",
+  "bytes": 520,
+  "copies": 0,
+  "places": 0,
+  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2012/p012.jpg",
+  "bytes": 520,
+  "copies": 0,
+  "places": 0,
+  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2012/p017.jpg",
+  "bytes": 520,
+  "copies": 0,
+  "places": 0,
+  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2012/p022.jpg",
+  "bytes": 520,
+  "copies": 0,
+  "places": 0,
+  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ }
+]
+
+$ largest 3
+[exit 0]
+  no copy: Photos/2010/p010.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2010/p015.jpg (520 bytes), changed since its last backup
+  no copy: Photos/2010/p020.jpg (520 bytes), changed since its last backup
+
+$ largest 3 --json
+[exit 0]
+[
+ {
+  "root": "Photos",
+  "path": "2010/p010.jpg",
+  "bytes": 520,
+  "copies": 0,
+  "places": 0,
+  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2010/p015.jpg",
+  "bytes": 520,
+  "copies": 0,
+  "places": 0,
+  "changed_since_backup": true,
+  "backed_up_copies_gone": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2010/p020.jpg",
   "bytes": 520,
   "copies": 0,
   "places": 0,
@@ -7830,26 +7830,26 @@ $ old-versions
 Every change to a file adds a whole copy of it to your drives, and BRODALF never removes one.
 These files' older versions take the most space, most first (the space they use is on all
 your drives together):
-  Photos/2011/p041.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2011/p031.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2011/p046.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2011/p036.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2011/p026.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2011/p051.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2010/p010.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2010/p015.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2010/p020.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2010/p025.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2010/p030.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2010/p035.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2010/p045.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2010/p050.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2010/p055.jpg: 1 older version uses 880 bytes; size now 520 bytes
   Photos/2011/p011.jpg: 1 older version uses 880 bytes; size now 520 bytes
   Photos/2011/p021.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2013/p018.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2013/p013.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2013/p053.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2013/p043.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2013/p058.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2013/p028.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2013/p038.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2013/p033.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2013/p023.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2012/p047.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2011/p026.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2011/p031.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2011/p036.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2011/p041.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2011/p046.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2011/p051.jpg: 1 older version uses 880 bytes; size now 520 bytes
   Photos/2012/p012.jpg: 1 older version uses 880 bytes; size now 520 bytes
-  Photos/2012/p037.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2012/p017.jpg: 1 older version uses 880 bytes; size now 520 bytes
+  Photos/2012/p022.jpg: 1 older version uses 880 bytes; size now 520 bytes
 None of them takes much space: there is nothing to gain by leaving one out of the backups.
 
 $ old-versions --json
@@ -7857,42 +7857,63 @@ $ old-versions --json
 [
  {
   "root": "Photos",
-  "path": "2011/p041.jpg",
+  "path": "2010/p010.jpg",
   "old_versions": 1,
   "old_bytes": 880,
   "bytes": 520
  },
  {
   "root": "Photos",
-  "path": "2011/p031.jpg",
+  "path": "2010/p015.jpg",
   "old_versions": 1,
   "old_bytes": 880,
   "bytes": 520
  },
  {
   "root": "Photos",
-  "path": "2011/p046.jpg",
+  "path": "2010/p020.jpg",
   "old_versions": 1,
   "old_bytes": 880,
   "bytes": 520
  },
  {
   "root": "Photos",
-  "path": "2011/p036.jpg",
+  "path": "2010/p025.jpg",
   "old_versions": 1,
   "old_bytes": 880,
   "bytes": 520
  },
  {
   "root": "Photos",
-  "path": "2011/p026.jpg",
+  "path": "2010/p030.jpg",
   "old_versions": 1,
   "old_bytes": 880,
   "bytes": 520
  },
  {
   "root": "Photos",
-  "path": "2011/p051.jpg",
+  "path": "2010/p035.jpg",
+  "old_versions": 1,
+  "old_bytes": 880,
+  "bytes": 520
+ },
+ {
+  "root": "Photos",
+  "path": "2010/p045.jpg",
+  "old_versions": 1,
+  "old_bytes": 880,
+  "bytes": 520
+ },
+ {
+  "root": "Photos",
+  "path": "2010/p050.jpg",
+  "old_versions": 1,
+  "old_bytes": 880,
+  "bytes": 520
+ },
+ {
+  "root": "Photos",
+  "path": "2010/p055.jpg",
   "old_versions": 1,
   "old_bytes": 880,
   "bytes": 520
@@ -7913,70 +7934,42 @@ $ old-versions --json
  },
  {
   "root": "Photos",
-  "path": "2013/p018.jpg",
+  "path": "2011/p026.jpg",
   "old_versions": 1,
   "old_bytes": 880,
   "bytes": 520
  },
  {
   "root": "Photos",
-  "path": "2013/p013.jpg",
+  "path": "2011/p031.jpg",
   "old_versions": 1,
   "old_bytes": 880,
   "bytes": 520
  },
  {
   "root": "Photos",
-  "path": "2013/p053.jpg",
+  "path": "2011/p036.jpg",
   "old_versions": 1,
   "old_bytes": 880,
   "bytes": 520
  },
  {
   "root": "Photos",
-  "path": "2013/p043.jpg",
+  "path": "2011/p041.jpg",
   "old_versions": 1,
   "old_bytes": 880,
   "bytes": 520
  },
  {
   "root": "Photos",
-  "path": "2013/p058.jpg",
+  "path": "2011/p046.jpg",
   "old_versions": 1,
   "old_bytes": 880,
   "bytes": 520
  },
  {
   "root": "Photos",
-  "path": "2013/p028.jpg",
-  "old_versions": 1,
-  "old_bytes": 880,
-  "bytes": 520
- },
- {
-  "root": "Photos",
-  "path": "2013/p038.jpg",
-  "old_versions": 1,
-  "old_bytes": 880,
-  "bytes": 520
- },
- {
-  "root": "Photos",
-  "path": "2013/p033.jpg",
-  "old_versions": 1,
-  "old_bytes": 880,
-  "bytes": 520
- },
- {
-  "root": "Photos",
-  "path": "2013/p023.jpg",
-  "old_versions": 1,
-  "old_bytes": 880,
-  "bytes": 520
- },
- {
-  "root": "Photos",
-  "path": "2012/p047.jpg",
+  "path": "2011/p051.jpg",
   "old_versions": 1,
   "old_bytes": 880,
   "bytes": 520
@@ -7990,7 +7983,14 @@ $ old-versions --json
  },
  {
   "root": "Photos",
-  "path": "2012/p037.jpg",
+  "path": "2012/p017.jpg",
+  "old_versions": 1,
+  "old_bytes": 880,
+  "bytes": 520
+ },
+ {
+  "root": "Photos",
+  "path": "2012/p022.jpg",
   "old_versions": 1,
   "old_bytes": 880,
   "bytes": 520

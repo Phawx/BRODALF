@@ -1617,6 +1617,7 @@ $ preview Blue --json
  "files_new": 1,
  "files_changed": 0,
  "files_again": 0,
+ "files_to_encrypt": 0,
  "free_bytes": <size>,
  "leftover_bytes": 0,
  "free_is_current": true,
@@ -1670,6 +1671,7 @@ $ preview Red --json
  "files_new": 0,
  "files_changed": 0,
  "files_again": 0,
+ "files_to_encrypt": 0,
  "free_bytes": <size>,
  "leftover_bytes": 0,
  "free_is_current": true,
@@ -2023,7 +2025,8 @@ $ search 2020 --json
   ],
   "drives_not_counting": [
    "Red"
-  ]
+  ],
+  "connected": true
  },
  {
   "root": "Photos",
@@ -2037,7 +2040,8 @@ $ search 2020 --json
   ],
   "drives_not_counting": [
    "Red"
-  ]
+  ],
+  "connected": true
  },
  {
   "root": "Photos",
@@ -2051,7 +2055,8 @@ $ search 2020 --json
   ],
   "drives_not_counting": [
    "Red"
-  ]
+  ],
+  "connected": true
  }
 ]
 ! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
@@ -2066,7 +2071,7 @@ note: drive "Red" is on a different disk than before: is it a copy made by cloni
   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
 If you keep the other disk too, make this one a drive of its own:
   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
-Docs/later.txt  [available]  Red (does not count)
+Docs/later.txt  [on no drive that counts]  only on Red (does not count), plugged in
 Docs/letter.txt  [available]  Blue; Red (does not count)
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
 
@@ -2078,13 +2083,14 @@ $ search *.txt --json
   "path": "later.txt",
   "folder": false,
   "bytes": 5,
-  "state": "available",
+  "state": "on no drive that counts",
   "drives": [
    "Red"
   ],
   "drives_not_counting": [
    "Red"
-  ]
+  ],
+  "connected": true
  },
  {
   "root": "Docs",
@@ -2098,7 +2104,8 @@ $ search *.txt --json
   ],
   "drives_not_counting": [
    "Red"
-  ]
+  ],
+  "connected": true
  }
 ]
 ! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
@@ -2156,6 +2163,7 @@ $ versions Docs letter.txt --json
   "failed_drive_test": false,
   "same_disk_as_files": false,
   "drive_not_counted": false,
+  "extra_place": false,
   "kept_in": ""
  },
  {
@@ -2176,6 +2184,7 @@ $ versions Docs letter.txt --json
   "failed_drive_test": false,
   "same_disk_as_files": false,
   "drive_not_counted": true,
+  "extra_place": false,
   "kept_in": ""
  }
 ]
@@ -2241,7 +2250,7 @@ note: drive "Red" is on a different disk than before: is it a copy made by cloni
   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
 If you keep the other disk too, make this one a drive of its own:
   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
-Docs  (<W>/Docs)  7 of 7 available
+Docs  (<W>/Docs)  7 of 7 available, 1 not backed up
      work/  (4 of 4 available)
        old/  (2 of 2 available)
          2019.md
@@ -2249,7 +2258,7 @@ Docs  (<W>/Docs)  7 of 7 available
        notes.md
        plan.md
      budget.csv
-     later.txt
+     later.txt  [on no drive that counts: only on Red (does not count), plugged in]
      letter.txt
 Photos  (<W>/Photos)  5 of 5 available
      2020/  (2 of 2 available)
@@ -2272,6 +2281,7 @@ $ tree --json
   "files": 7,
   "files_available": 7,
   "files_older_only": 0,
+  "files_backed_up": 6,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -2282,6 +2292,7 @@ $ tree --json
     "files": 4,
     "files_available": 4,
     "files_older_only": 0,
+    "files_backed_up": 4,
     "children": [
      {
       "name": "old",
@@ -2290,12 +2301,14 @@ $ tree --json
       "files": 2,
       "files_available": 2,
       "files_older_only": 0,
+      "files_backed_up": 2,
       "children": [
        {
         "name": "2019.md",
         "folder": false,
         "state": "available",
         "bytes": 108,
+        "connected": true,
         "version": 1,
         "versions": 1
        },
@@ -2304,6 +2317,7 @@ $ tree --json
         "folder": false,
         "state": "available",
         "bytes": 98,
+        "connected": true,
         "version": 1,
         "versions": 1
        }
@@ -2314,6 +2328,7 @@ $ tree --json
       "folder": false,
       "state": "available",
       "bytes": 150,
+      "connected": true,
       "version": 1,
       "versions": 1
      },
@@ -2322,6 +2337,7 @@ $ tree --json
       "folder": false,
       "state": "available",
       "bytes": 63,
+      "connected": true,
       "version": 1,
       "versions": 1
      }
@@ -2332,14 +2348,16 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 300,
+    "connected": true,
     "version": 1,
     "versions": 1
    },
    {
     "name": "later.txt",
     "folder": false,
-    "state": "available",
+    "state": "on no drive that counts",
     "bytes": 5,
+    "connected": true,
     "version": 1,
     "versions": 1
    },
@@ -2348,6 +2366,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 180,
+    "connected": true,
     "version": 1,
     "versions": 1
    }
@@ -2359,6 +2378,7 @@ $ tree --json
   "files": 5,
   "files_available": 5,
   "files_older_only": 0,
+  "files_backed_up": 5,
   "copies_on_same_disk_drive": false,
   "folders_not_opened": 0,
   "children": [
@@ -2369,12 +2389,14 @@ $ tree --json
     "files": 2,
     "files_available": 2,
     "files_older_only": 0,
+    "files_backed_up": 2,
     "children": [
      {
       "name": "beach.jpg",
       "folder": false,
       "state": "available",
       "bytes": 2800,
+      "connected": true,
       "version": 1,
       "versions": 1
      },
@@ -2383,6 +2405,7 @@ $ tree --json
       "folder": false,
       "state": "available",
       "bytes": 3600,
+      "connected": true,
       "version": 1,
       "versions": 1
      }
@@ -2395,12 +2418,14 @@ $ tree --json
     "files": 2,
     "files_available": 2,
     "files_older_only": 0,
+    "files_backed_up": 2,
     "children": [
      {
       "name": "copy of snow.jpg",
       "folder": false,
       "state": "available",
       "bytes": 3200,
+      "connected": true,
       "version": 1,
       "versions": 1
      },
@@ -2409,6 +2434,7 @@ $ tree --json
       "folder": false,
       "state": "available",
       "bytes": 3200,
+      "connected": true,
       "version": 1,
       "versions": 1
      }
@@ -2419,6 +2445,7 @@ $ tree --json
     "folder": false,
     "state": "available",
     "bytes": 1500,
+    "connected": true,
     "version": 1,
     "versions": 1
    }
@@ -2438,7 +2465,8 @@ note: drive "Red" is on a different disk than before: is it a copy made by cloni
 If you keep the other disk too, make this one a drive of its own:
   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 plug these in, in this order:
-  1. Red: 12 files (15 KB)  [connected]
+  1. Blue: 11 files (15 KB)  [connected]
+  2. Red: 1 file (5 bytes)  [connected]  [does not count until it is checked]
 12 files to restore, 0 with no copy anywhere
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
 
@@ -2447,13 +2475,24 @@ $ restore-plan --json
 {
  "drives": [
   {
+   "drive": "Blue",
+   "kept_in": "",
+   "connected": true,
+   "files": 11,
+   "bytes": 15199,
+   "files_need_passphrase": 0,
+   "failed_drive_test": false,
+   "counts": true
+  },
+  {
    "drive": "Red",
    "kept_in": "",
    "connected": true,
-   "files": 12,
-   "bytes": 15204,
+   "files": 1,
+   "bytes": 5,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": false
   }
  ],
  "files": 12,
@@ -2477,7 +2516,8 @@ note: drive "Red" is on a different disk than before: is it a copy made by cloni
 If you keep the other disk too, make this one a drive of its own:
   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 plug these in, in this order:
-  1. Red: 7 files (904 bytes)  [connected]
+  1. Blue: 6 files (899 bytes)  [connected]
+  2. Red: 1 file (5 bytes)  [connected]  [does not count until it is checked]
 7 files to restore, 0 with no copy anywhere
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
 
@@ -2486,13 +2526,24 @@ $ restore-plan --root Docs --json
 {
  "drives": [
   {
+   "drive": "Blue",
+   "kept_in": "",
+   "connected": true,
+   "files": 6,
+   "bytes": 899,
+   "files_need_passphrase": 0,
+   "failed_drive_test": false,
+   "counts": true
+  },
+  {
    "drive": "Red",
    "kept_in": "",
    "connected": true,
-   "files": 7,
-   "bytes": 904,
+   "files": 1,
+   "bytes": 5,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": false
   }
  ],
  "files": 7,
@@ -2547,7 +2598,8 @@ note: drive "Red" is on a different disk than before: is it a copy made by cloni
 If you keep the other disk too, make this one a drive of its own:
   brodalf-cli drive <W>/my.brodalf "<W>/Red copy" <another name> --new
 plug these in, in this order:
-  1. Red: 12 files (15 KB)  [connected]
+  1. Blue: 11 files (15 KB)  [connected]
+  2. Red: 1 file (5 bytes)  [connected]  [does not count until it is checked]
 12 files to restore, 0 never backed up as they were then
 every file comes back as the scan of <today> found it
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
@@ -2557,13 +2609,24 @@ $ restore-plan --before 2100-01-01 --json
 {
  "drives": [
   {
+   "drive": "Blue",
+   "kept_in": "",
+   "connected": true,
+   "files": 11,
+   "bytes": 15199,
+   "files_need_passphrase": 0,
+   "failed_drive_test": false,
+   "counts": true
+  },
+  {
    "drive": "Red",
    "kept_in": "",
    "connected": true,
-   "files": 12,
-   "bytes": 15204,
+   "files": 1,
+   "bytes": 5,
    "files_need_passphrase": 0,
-   "failed_drive_test": false
+   "failed_drive_test": false,
+   "counts": false
   }
  ],
  "files": 12,

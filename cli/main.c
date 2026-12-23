@@ -5583,7 +5583,8 @@ static void say_behind(bd_catalog *cat, int64_t root, int limit, FILE *out)
         else
             snprintf(parts, sizeof(parts), "%s %s", n == 1 ? "it" : "they", b.older ? n == 1 ? "is an older version" : "are older versions" : n == 1 ? "is not here" : "are not here");
         fprintf(out, "%s not brought up to date yet: %s. The last version was backed up elsewhere,\n"
-                     "or before the database was recovered or a backup root moved; nobody changed or deleted %s here\n",
+                     "or before the database was recovered or a backup root moved, or a restore has not brought it back yet;\n"
+                     "nobody changed or deleted %s here\n",
                 count_of(n, "file is", "files are"), parts, n == 1 ? "it" : "them");
         behind_print p;
         memset(&p, 0, sizeof(p));

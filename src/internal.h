@@ -958,9 +958,6 @@ int64_t bd_media_free_now(bd_catalog *cat, int64_t media_id, int *current);
  * too. */
 void bd_root_held_note(bd_catalog *cat, int64_t source_id, int64_t files_gone, int64_t files_new);
 int64_t bd_root_held(bd_catalog *cat, int64_t source_id, int64_t *files_new); /* what was noted; 0 it is not held */
-/* A restore of the whole root into its own folder waits for another drive:
- * the files not there yet are not deleted ones. */
-int bd_restore_unfinished(bd_catalog *cat, int64_t source_id, const char *root);
 /* The scan held a root pointed with root-move where its files are not as
  * they were: lines_away > 0, that many lines of its skip list cannot
  * follow them (settings key held_move.<id>); 0, the hold ended (critique
@@ -1189,6 +1186,13 @@ void bd_recover_lacks_scanned(bd_catalog *cat);
  * matches moved files, after that. 0, or -1. */
 int bd_behind_scan_begin(bd_catalog *cat);
 int bd_behind_scan_end(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn log, void *log_ctx);
+/* The files a restore into their own root was asked for (restore_waits), as
+ * they are now: one that is there waits no more; one that is not, and that a
+ * drive has, is marked as not here (nodes.unread BD_UNREAD_MISSING), not as
+ * deleted. Those of a root whose folder is not there stay as they are. */
+bd_status bd_waits_settle(bd_catalog *cat);
+/* The person says that the files of the root (0: of all) are gone. 0, or -1. */
+int bd_waits_drop(bd_catalog *cat, int64_t source_id);
 /* What is no longer so of the table parted goes. In a transaction; 0, or -1. */
 int bd_behind_marks_tidy(bd_catalog *cat);
 /* The file has another name in its root now: its row gets that place, in the

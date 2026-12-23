@@ -993,6 +993,11 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r3_m2_cli
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r3_m2_cli.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r3-m2-cli)
+            # A restore into the backup root itself that is not finished: the
+            # files not back yet are not deleted ones.
+            add_test(NAME r4_n1_restore
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r4_n1_restore.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r4-n1-restore)
             # The window app's side of the fix check of 0.24.0, group abi.
             add_test(NAME gui_text_024abi
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_024abi.py ${CMAKE_CURRENT_SOURCE_DIR})

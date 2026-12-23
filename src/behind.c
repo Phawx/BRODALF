@@ -15,7 +15,8 @@
  * in the table parted: a file worked on here whose last version from there
  * was never here, one that has an earlier name again, one that was deleted.
  * takein.c marks files in both ways too, by what another copy of the
- * database knows. */
+ * database knows; and a restore into the backup root itself marks what it
+ * did not bring back (restore_waits, bd_waits_settle). */
 #include "internal.h"
 #include "store.h"
 
@@ -82,6 +83,88 @@ int bd_behind_into(bd_catalog *cat, int64_t from, int64_t into)
     /* Of several, the earliest: what changed later is not asked about. */
     if ((!bd_setting_get(cat, to, have, sizeof(have)) || strtoll(have, NULL, 10) > strtoll(v, NULL, 10)) && bd_setting_set(cat, to, v) != 0) return -1;
     return bd_setting_del(cat, key);
+}
+
+bd_status bd_waits_settle(bd_catalog *cat)
+{
+    typedef struct { int64_t id; int there; } waits_row;
+    waits_row *v = NULL;
+    size_t n = 0, cap = 0;
+    sqlite3_stmt *q, *mark = NULL, *back = NULL, *drop = NULL;
+    if (sqlite3_prepare_v2(cat->db, "SELECT n.id, n.rel_path, n.unread, n.source_id, s.path, n.deleted<>0 OR NOT EXISTS(SELECT 1 FROM versions v WHERE v.node_id=n.id AND "
+                                    BD_SQL_RESTORABLE_OWN("v.id") ") FROM restore_waits w JOIN nodes n ON n.id=w.node_id JOIN sources s ON s.id=n.source_id ORDER BY n.source_id",
+                           -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "list the files a restore has not brought back");
+    int64_t root = 0;
+    int root_there = 0, rc;
+    bd_status s = BD_OK;
+    while (s == BD_OK && (rc = sqlite3_step(q)) == SQLITE_ROW) {
+        const char *rel = (const char *)sqlite3_column_text(q, 1), *path = (const char *)sqlite3_column_text(q, 4);
+        bd_stat_t st;
+        if (sqlite3_column_int64(q, 3) != root) {
+            root = sqlite3_column_int64(q, 3);
+            root_there = path && bd_stat(path, &st) == 0 && st.is_dir;
+        }
+        if (!root_there || !rel) continue;
+        char *at = bd_path_join(path, rel);
+        if (!at) { s = bd_fail(cat, BD_ERR_NOMEM, "out of memory"); break; }
+        int there = bd_stat(at, &st) == 0 && st.is_file ? 1 : sqlite3_column_int(q, 5) ? 2 : 0;
+        free(at);
+        if (!there && sqlite3_column_int(q, 2) == BD_UNREAD_MISSING) continue;
+        if (n == cap) {
+            size_t c = cap ? cap * 2 : 256;
+            waits_row *more = realloc(v, c * sizeof(*v));
+            if (!more) { s = bd_fail(cat, BD_ERR_NOMEM, "out of memory"); break; }
+            v = more;
+            cap = c;
+        }
+        v[n].id = sqlite3_column_int64(q, 0);
+        v[n++].there = there;
+    }
+    sqlite3_finalize(q);
+    if (s == BD_OK && rc != SQLITE_DONE) s = bd_fail_db(cat, "list the files a restore has not brought back");
+    if (s != BD_OK || !n) {
+        free(v);
+        return s;
+    }
+    int own = bd_txn_begin(cat);
+    bd_history_as(cat, -1);
+    int ok = own >= 0 &&
+             sqlite3_prepare_v2(cat->db, "UPDATE nodes SET unread=" BD_STR(BD_UNREAD_MISSING_NO) ", unread_size=NULL, unread_ms=?2 WHERE id=?1", -1, &mark, NULL) == SQLITE_OK &&
+             sqlite3_prepare_v2(cat->db, "UPDATE nodes SET unread=0, unread_size=NULL, unread_ms=NULL, ctime_ns=NULL WHERE id=?1 AND unread=" BD_STR(BD_UNREAD_MISSING_NO), -1, &back, NULL) == SQLITE_OK &&
+             sqlite3_prepare_v2(cat->db, "DELETE FROM restore_waits WHERE node_id=?1", -1, &drop, NULL) == SQLITE_OK;
+    if (ok) sqlite3_bind_int64(mark, 2, bd_now_ms());
+    for (size_t i = 0; ok && i < n; i++) {
+        /* 2: no drive has it, so nothing waits: the scan says that it is gone. */
+        sqlite3_stmt *u = v[i].there ? back : mark;
+        sqlite3_reset(u);
+        sqlite3_bind_int64(u, 1, v[i].id);
+        ok = sqlite3_step(u) == SQLITE_DONE;
+        if (ok && v[i].there) {
+            sqlite3_reset(drop);
+            sqlite3_bind_int64(drop, 1, v[i].id);
+            ok = sqlite3_step(drop) == SQLITE_DONE;
+        }
+    }
+    if (!ok) s = bd_fail_db(cat, "record the files a restore has not brought back");
+    sqlite3_finalize(mark);
+    sqlite3_finalize(back);
+    sqlite3_finalize(drop);
+    if (own >= 0 && bd_txn_end(cat, own, ok) != 0 && s == BD_OK) s = bd_fail_db(cat, "record the files a restore has not brought back");
+    bd_history_as(cat, 0);
+    free(v);
+    return s;
+}
+
+int bd_waits_drop(bd_catalog *cat, int64_t source_id)
+{
+#define WAITS_OF "(SELECT w.node_id FROM restore_waits w JOIN nodes wn ON wn.id=w.node_id WHERE ?1=0 OR wn.source_id=?1)"
+    if (one(cat, "SELECT EXISTS" WAITS_OF, source_id) == 0) return 0;
+    bd_history_as(cat, -1);
+    int rc = run1(cat, "UPDATE nodes SET unread=0, unread_size=NULL, unread_ms=NULL WHERE unread=" BD_STR(BD_UNREAD_MISSING_NO) " AND id IN " WAITS_OF, source_id, 0) ||
+             run1(cat, "DELETE FROM restore_waits WHERE node_id IN " WAITS_OF, source_id, 0);
+    bd_history_as(cat, 0);
+    return rc ? -1 : 0;
 }
 
 int bd_behind_marks_tidy(bd_catalog *cat)
@@ -252,6 +335,15 @@ int bd_behind_scan_end(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn log, voi
     };
     sqlite3_stmt *q;
     int64_t job = cat->job_top;
+    /* Found there by this scan, so back. */
+    static const char came[] = " FROM restore_waits WHERE node_id IN (SELECT n.id FROM nodes n WHERE n.unread<>" BD_STR(BD_UNREAD_MISSING_NO)
+                               " AND n.source_id IN (SELECT source_id FROM root_scans WHERE job_id=?1 AND whole<>0))";
+    char sql[320];
+    snprintf(sql, sizeof(sql), "SELECT EXISTS(SELECT 1%s)", came);
+    if (one(cat, sql, job) == 1) {
+        snprintf(sql, sizeof(sql), "DELETE%s", came);
+        if (run1(cat, sql, job, 0) != 0) return -1;
+    }
     if (sqlite3_prepare_v2(cat->db, "SELECT 1 WHERE EXISTS(SELECT 1 FROM sources s JOIN settings k ON k.key='" KEY "'||s.id WHERE s.active<>0) OR EXISTS(SELECT 1 FROM temp.behind_was)",
                            -1, &q, NULL) != SQLITE_OK)
         return -1;
@@ -404,6 +496,7 @@ bd_status bd_behind_keep(bd_catalog *cat, int64_t source_id)
                        " AND (?1=0 OR source_id=?1)", source_id, 0) ||
              run1(cat, "DELETE FROM parted WHERE ?1=0 OR node_id IN (SELECT id FROM nodes WHERE source_id=?1)", source_id, 0);
     bd_history_as(cat, 0);
+    if (!rc) rc = bd_waits_drop(cat, source_id);
     if (rc || bd_commit(cat) != 0) {
         bd_exec(cat, "ROLLBACK");
         return bd_fail_db(cat, "keep the files as they are");
@@ -906,7 +999,8 @@ static bd_status catch_up_root(bd_catalog *cat, int64_t source_id, const char *r
     bd_history_as(cat, 0);
     bd_restore_checked_clear(cat);
     list_free(&l);
-    return s;
+    bd_status w = bd_waits_settle(cat);
+    return s == BD_OK ? w : s;
 }
 
 bd_status bd_catch_up(bd_catalog *cat, int64_t source_id, bd_catch_up_stats *stats, bd_log_fn log, void *log_ctx)

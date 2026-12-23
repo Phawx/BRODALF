@@ -8429,6 +8429,58 @@ static void restore_left_clear(bd_catalog *cat, const char *dest_root, bd_log_fn
     free(full);
 }
 
+/* Files that go back into the backup root they are from are noted before the
+ * first is written, and saved (restore_waits): whatever ends the restore, a
+ * power cut too, those not back yet are not taken for deleted ones by the next
+ * scan (bd_waits_settle). in: restore_tables_pick. The number of roots
+ * restored to their place, or -1. */
+static int restore_waits_note(bd_catalog *cat, const restore_tables *t, int64_t source_id, const char *in, int flat, const char *dest_root,
+                              const bd_restore_opts *opts)
+{
+    typedef struct { int64_t id; char *name; } root_name;
+    root_name *v = NULL;
+    size_t n = 0;
+    int here = 0, ok = 1;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "SELECT id, name FROM sources WHERE ?1=0 OR id=?1", -1, &q, NULL) != SQLITE_OK) return -1;
+    sqlite3_bind_int64(q, 1, source_id);
+    while (ok && bd_row(cat, q)) {
+        root_name *more = realloc(v, (n + 1) * sizeof(*v));
+        if (!more) { ok = 0; break; }
+        v = more;
+        v[n].id = sqlite3_column_int64(q, 0);
+        v[n++].name = bd_strdup(sqlite3_column_text(q, 1) ? (const char *)sqlite3_column_text(q, 1) : "");
+    }
+    sqlite3_finalize(q);
+    int own = -1;
+    for (size_t i = 0; ok && i < n; i++) {
+        char *to = flat ? bd_strdup(dest_root) : v[i].name ? bd_path_join(dest_root, v[i].name) : NULL;
+        int is = to && bd_source_at(cat, to) == v[i].id;
+        free(to);
+        if (!is) continue;
+        if (!here++ && (own = bd_txn_begin(cat)) < 0) { ok = 0; break; }
+        /* At a date before, only what has the same place now. */
+        if (restore_prepare(cat, t, "INSERT OR IGNORE INTO restore_waits(node_id) SELECT n.id FROM ",
+                            " WHERE n.is_dir=0 AND n.deleted=0 AND n.source_id=?10 AND n.current_version_id IS NOT NULL AND " THEN_PATH " IS NULL AND" RESTORE_WHERE " AND ?3=?3", &q) != 0) {
+            ok = 0;
+            break;
+        }
+        sqlite3_bind_int64(q, 1, source_id);
+        sqlite3_bind_text(q, 2, in, -1, SQLITE_STATIC);
+        sqlite3_bind_int64(q, 3, 0);
+        sqlite3_bind_int(q, 4, restore_mode(opts));
+        sqlite3_bind_int64(q, 7, restore_before(opts));
+        sqlite3_bind_int64(q, 10, v[i].id);
+        ok = sqlite3_step(q) == SQLITE_DONE;
+        sqlite3_finalize(q);
+    }
+    if (own >= 0 && bd_txn_end(cat, own, ok) != 0) ok = 0;
+    for (size_t i = 0; i < n; i++) free(v[i].name);
+    free(v);
+    if (ok && here && bd_catalog_save(cat) != BD_OK) ok = 0;
+    return ok ? here : -1;
+}
+
 bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
                         const bd_restore_opts *opts, bd_restore_stats *stats, bd_log_fn log, void *log_ctx)
 {
@@ -8511,6 +8563,10 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
     bd_progress_begin(cat, "restore", total_files, total_bytes);
     int64_t files_seen = 0, reads_before = cat->reads_failed;
     int64_t job = bd_job_start_ex(cat, "restore", 0, dest_root);
+    int here = mode == 4 || cat->read_only ? 0 : restore_waits_note(cat, &tables, source_id, in, flat, dest_root, opts);
+    if (here < 0)
+        bd_logf(log, log_ctx, "the database could not be written before the restore: if the restore does not finish, run it again "
+                              "before the next scan, or the scan counts what is not back yet as deleted");
 
     typedef struct {
         int64_t id, version_id, size, mtime, btime, attrs;
@@ -8705,6 +8761,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
                   gone || full || unread ? "failed" : cancelled ? "stopped"
                   : stats->files_failed || stats->files_offline || stats->files_need_passphrase ? "partial" : "done",
                   stats->files_restored, stats->files_failed, stats->bytes_restored);
+    if (here) bd_waits_settle(cat); /* fails: the next scan does it */
     /* Nothing is left to do there: what was found need not be known again. */
     if (mode != 4 && !gone && !full && !unread && !cancelled && !stats->files_failed && !stats->files_offline && !stats->files_need_passphrase &&
         !stats->files_conflict && !stats->files_link)
@@ -9550,23 +9607,6 @@ bd_status bd_restore_pending_clear(bd_catalog *cat)
     bd_exec(cat, "DELETE FROM restore_pending");
     bd_restore_checked_clear(cat);
     return BD_OK;
-}
-
-int bd_restore_unfinished(bd_catalog *cat, int64_t source_id, const char *root)
-{
-    bd_restore_pending p;
-    char err[sizeof(cat->err)];
-    memcpy(err, cat->err, sizeof(err)); /* none waiting is no failure of the caller's */
-    if (bd_restore_pending_get(cat, &p) != BD_OK) {
-        memcpy(cat->err, err, sizeof(err));
-        return 0;
-    }
-    size_t a = strlen(p.dest), b = strlen(root);
-    while (a > 1 && (p.dest[a - 1] == '/' || p.dest[a - 1] == '\\')) a--;
-    while (b > 1 && (root[b - 1] == '/' || root[b - 1] == '\\')) b--;
-    int is = p.source_id == source_id && !*p.rel_prefix && a == b && memcmp(p.dest, root, a) == 0;
-    bd_restore_pending_free(&p);
-    return is;
 }
 
 /* ---- Where a restore goes ---------------------------------------------- */

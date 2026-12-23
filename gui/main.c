@@ -4959,10 +4959,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "Its files were removed, or it is another folder with the same name",
      N_(L"Backup root %ls is there, but %ls of the %ls files the database knows in it are not, so it was left as it was. Nothing was "
         L"marked deleted. Its files were removed, or it is another folder with the same name.")},
-    {"backup root %p: its restore is not finished, so its %n files that are not back yet are left as they were (nothing marked "
-     "deleted). Plug in the drive that holds them and continue the restore",
-     N_(L"Backup root %ls: its restore is not finished, so its %ls files that are not back yet are left as they were. Nothing was marked "
-        L"deleted. Plug in the drive that holds them and continue the restore."), 0},
+    {"the database could not be written before the restore: if the restore does not finish, run it again before the next scan, or "
+     "the scan counts what is not back yet as deleted",
+     N_(L"The database could not be written before the restore. If the restore does not finish, run it again before the next scan, or "
+        L"the scan counts what is not back yet as deleted."), 0},
     {"%n files the catalog does not know are in %p instead: that can mean ransomware encrypted the files and renamed them. If "
      "you did not do this, unplug your backup drives now, and plug one in only once this PC is clean; then restore this backup root "
      "into another folder",

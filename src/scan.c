@@ -1950,6 +1950,10 @@ typedef struct {
      * a file read now, or found as it was, is taken off. */
     unread_row *unread;
     size_t n_unread;
+    /* Files a restore has yet to bring back here (restore_waits), and the
+     * folders they are in, by id: not deleted ones. */
+    int64_t *waits;
+    size_t n_waits;
     sqlite3_stmt *note_unread, *clear_unread, *note_rot_unread;
     /* Left-out files and folders that were renamed or moved (left_out_items):
      * kept says what a line leaves out is kept in this scan. */
@@ -4415,7 +4419,8 @@ typedef struct {
     int64_t *id;
     unsigned char *is_dir; /* GONE_DIR, GONE_LEFT_OUT */
     size_t n, cap;
-    int64_t kept; /* files not seen that stay: their folder could not be read */
+    int64_t kept; /* files not seen that stay: their folder could not be read, or a restore has yet to bring them back */
+    int64_t waits; /* ... those of a restore */
 } gone_list;
 
 /* A folder; a file a skip rule now leaves out, still in its folder
@@ -4449,6 +4454,37 @@ static sqlite3_stmt *contents_new(scan_ctx *c)
     return match;
 }
 
+static int cmp_id(const void *a, const void *b)
+{
+    int64_t x = *(const int64_t *)a, y = *(const int64_t *)b;
+    return x < y ? -1 : x > y;
+}
+
+/* 0, or -1. */
+static int waits_load(scan_ctx *c)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(c->cat->db, "WITH RECURSIVE up(id) AS (SELECT n.id FROM restore_waits w JOIN nodes n ON n.id=w.node_id WHERE n.source_id=?1"
+                                       "  AND n.unread=" BD_STR(BD_UNREAD_MISSING_NO)
+                                       " UNION SELECT n.parent_id FROM up JOIN nodes n ON n.id=up.id WHERE n.parent_id IS NOT NULL) SELECT id FROM up ORDER BY id",
+                           -1, &q, NULL) != SQLITE_OK)
+        return -1;
+    sqlite3_bind_int64(q, 1, c->source_id);
+    size_t cap = 0;
+    int rc;
+    while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
+        if (c->n_waits == cap) {
+            cap = cap ? cap * 2 : 256;
+            int64_t *more = realloc(c->waits, cap * sizeof(*more));
+            if (!more) break;
+            c->waits = more;
+        }
+        c->waits[c->n_waits++] = sqlite3_column_int64(q, 0);
+    }
+    sqlite3_finalize(q);
+    return rc == SQLITE_DONE ? 0 : -1;
+}
+
 /* Finds what is to be marked deleted, among what the catalog had.
  * files gets how many files that is, and moved how many of them have
  * their contents (checksum and size) in a file new in this root in this
@@ -4463,6 +4499,11 @@ static bd_status find_gone(scan_ctx *c, gone_list *g, int64_t *files, int64_t *m
         const bd_known_item *k = &c->known.v[i];
         if (k->flags & (BD_KNOWN_SEEN | BD_KNOWN_DELETED)) continue;
         int is_dir = (k->flags & BD_KNOWN_DIR) != 0;
+        if (c->n_waits && bsearch(&k->id, c->waits, c->n_waits, sizeof(k->id), cmp_id)) {
+            g->kept += !is_dir;
+            g->waits += !is_dir;
+            continue;
+        }
         char *rel = bd_known_rel(&c->known, k);
         if (!rel) { s = bd_fail(c->cat, BD_ERR_NOMEM, "out of memory"); break; }
         if (under_failed_dir(c, rel)) {
@@ -4608,7 +4649,7 @@ bd_status bd_source_accept_gone(bd_catalog *cat, int64_t source_id)
     sqlite3_bind_int64(q, 1, source_id);
     int rc = sqlite3_step(q);
     sqlite3_finalize(q);
-    return rc == SQLITE_DONE ? BD_OK : bd_fail_db(cat, "note the deleted files");
+    return rc == SQLITE_DONE && bd_waits_drop(cat, source_id) == 0 ? BD_OK : bd_fail_db(cat, "note the deleted files");
 }
 
 bd_status bd_source_wait_for_disk(bd_catalog *cat, int64_t source_id, int on)
@@ -5824,7 +5865,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
      * (bd_source_accept_gone). A folder whose files were all edited is not
      * held: they are changed, not lost. */
     int64_t gone = 0, moved = 0;
-    s = find_gone(&c, &gl, &gone, &moved);
+    s = waits_load(&c) == 0 ? find_gone(&c, &gl, &gone, &moved) : bd_fail_db(cat, "list the files a restore has not brought back");
     int64_t seen = stats->files_seen - before.files_seen;
     int64_t changed = stats->files_changed - before.files_changed + stats->files_cloud_changed - before.files_cloud_changed;
     /* After a stopped scan, the files it found new count as new here too. */
@@ -5847,19 +5888,11 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
     int64_t known = gone + seen - inserted;
     int64_t lost = gone - moved;
     int64_t kept = known - lost - changed;
-    int half = s == BD_OK && lost > 0 && bd_restore_unfinished(cat, source_id, root);
-    if (s == BD_OK && lost > 0 && (half || (kept * 10 <= known && lost > changed)) && !take_accept_gone(cat, source_id)) {
+    if (s == BD_OK && lost > 0 && kept * 10 <= known && lost > changed && !take_accept_gone(cat, source_id)) {
         bd_exec(cat, "ROLLBACK");
         *stats = before;
         stats->roots_missing++;
         stats->roots_emptied++;
-        if (half) {
-            note_missing(cat, source_id, 1, lost, 0);
-            bd_logf(log, log_ctx, "backup root %s: its restore is not finished, so its %lld files that are not back yet are left as they "
-                                  "were (nothing marked deleted). Plug in the drive that holds them and continue the restore",
-                    root, (long long)lost);
-            goto done;
-        }
         note_missing(cat, source_id, 1, lost, inserted);
         /* Found so now, or more of its files than before. */
         if (bd_root_replaced(lost, inserted) && (!bd_root_replaced(held_gone, held_new) || lost > held_gone)) bd_ransom_raise(cat, 0);
@@ -5884,6 +5917,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
         goto done;
     }
     if (s == BD_OK) s = mark_gone(&c, &gl);
+    stats->files_missing_here += gl.waits;
     /* Every file the walk met has a row of its own, or a backup would call
      * itself complete without it. */
     if (s == BD_OK && !all_there(&c, seen - c.dropped, gl.kept)) {
@@ -5935,6 +5969,7 @@ done:
     for (size_t i = 0; i < c.failed_len; i++) free(c.failed_dirs[i]);
     free(c.failed_dirs);
     free(c.unread);
+    free(c.waits);
     for (size_t i = 0; i < c.n_renamed; i++) {
         free(c.renamed[i].rel);
         free(c.renamed[i].line);
@@ -7414,6 +7449,11 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
     /* Only the files in use: listed before the list is emptied below (the
      * scan lists again those it still cannot read). */
     int only_in_use = opts && opts->in_use;
+    if (!only_in_use) {
+        /* What a restore cut short left, too. */
+        bd_status ws = bd_waits_settle(cat);
+        if (ws != BD_OK) return ws;
+    }
     if (bd_behind_scan_begin(cat) != 0) return bd_fail_db(cat, "prepare the scan");
     in_use_paths iu = {NULL, 0, 0, 0, 0};
     bd_status ls = only_in_use ? bd_list_in_use(cat, in_use_path_cb, &iu) : BD_OK;

@@ -29,7 +29,7 @@
 
 /* The tables below. A file with other ones is of another version of
  * BRODALF, and is refused. */
-#define BD_SCHEMA_VERSION 101
+#define BD_SCHEMA_VERSION 102
 #define BD_STR2(x) #x
 #define BD_STR(x) BD_STR2(x)
 
@@ -301,6 +301,9 @@ static const char *SCHEMA_SQL =
     "  rel_path TEXT);"
     "CREATE UNIQUE INDEX parted_one ON parted(node_id, kind, COALESCE(version_id,0));"
     "CREATE INDEX parted_version ON parted(version_id) WHERE version_id IS NOT NULL;"
+    /* Files a restore into their backup root was asked for and has not
+     * brought back yet (bd_waits_settle, behind.c). */
+    "CREATE TABLE restore_waits(node_id INTEGER PRIMARY KEY REFERENCES nodes(id) ON DELETE CASCADE);"
     /* Jobs that write or mark, while they run (jobcut.c). cut: one found
      * here when the database was opened, so it never ended. */
     "CREATE TABLE jobs_open("

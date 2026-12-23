@@ -974,11 +974,10 @@ msgid ""
 msgstr ""
 "La carpeta de origen %ls está, pero faltan %ls de los %ls archivos que la base de datos conoce en ella, así que se dejó como estaba. No se marcó nada como eliminado. Se quitaron sus archivos, o es otra carpeta con el mismo nombre."
 
-#, c-format
 msgid ""
-"Backup root %ls: its restore is not finished, so its %ls files that are not back yet are left as they were. Nothing was marked deleted. Plug in the drive that holds them and continue the restore."
+"The database could not be written before the restore. If the restore does not finish, run it again before the next scan, or the scan counts what is not back yet as deleted."
 msgstr ""
-"Carpeta de origen %ls: su restauración no ha terminado, así que los %ls archivos que aún no han vuelto se dejan como estaban. No se marcó nada como eliminado. Conecta la unidad que los tiene y continúa la restauración."
+"No se pudo escribir la base de datos antes de la restauración. Si la restauración no termina, vuelve a hacerla antes del próximo análisis; si no, el análisis contará como eliminado lo que aún no haya vuelto."
 
 #, c-format
 msgid ""

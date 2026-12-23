@@ -974,11 +974,10 @@ msgid ""
 msgstr ""
 "Der Quellordner %ls ist da, aber %ls der %ls Dateien, die die Datenbank darin kennt, fehlen, daher wurde er so gelassen, wie er war. Nichts wurde als gelöscht markiert. Seine Dateien wurden entfernt, oder es ist ein anderer Ordner mit demselben Namen."
 
-#, c-format
 msgid ""
-"Backup root %ls: its restore is not finished, so its %ls files that are not back yet are left as they were. Nothing was marked deleted. Plug in the drive that holds them and continue the restore."
+"The database could not be written before the restore. If the restore does not finish, run it again before the next scan, or the scan counts what is not back yet as deleted."
 msgstr ""
-"Quellordner %ls: Die Wiederherstellung ist nicht fertig, daher bleiben die %ls Dateien, die noch nicht zurück sind, wie sie waren. Nichts wurde als gelöscht markiert. Schließen Sie das Laufwerk an, auf dem sie sind, und setzen Sie die Wiederherstellung fort."
+"Die Datenbank konnte vor der Wiederherstellung nicht geschrieben werden. Wird die Wiederherstellung nicht fertig, führen Sie sie vor dem nächsten Scan noch einmal aus, sonst zählt der Scan alles, was noch nicht zurück ist, als gelöscht."
 
 #, c-format
 msgid ""

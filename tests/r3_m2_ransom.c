@@ -190,15 +190,26 @@ static void test_half_restored(void)
         snprintf(rel, sizeof(rel), "half/Docs/f%02d.txt", i);
         bd_remove(at(rel));
     }
-    REQUIRE_OK(bd_restore_pending_set(cat, src, "", dest, NULL, 0), cat);
+    /* Opened anew, no drive is plugged in: the restore gives nothing. */
+    char path[4200];
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    bd_catalog_close(cat);
+    snprintf(path, sizeof(path), "%s/half/c.brodalf", base);
+    REQUIRE_OK(bd_catalog_open(path, &cat), NULL);
+    bd_restore_stats rs;
+    REQUIRE_OK(bd_restore(cat, src, "", dest, &rs, quiet, NULL), cat);
+    CHECK(rs.files_offline == 15 && rs.files_already_there == 25);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM restore_waits") == 15);
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
-    CHECK(ss.files_deleted == 0 && ss.roots_emptied == 1);
+    CHECK(ss.files_deleted == 0 && ss.roots_emptied == 0 && ss.files_missing_here == 15);
     CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE is_dir=0 AND deleted<>0") == 0);
     bd_ransom_info r;
     CHECK(!alarm_now(cat, &r));
-    REQUIRE_OK(bd_restore_pending_clear(cat), cat);
+    /* The person says that they are gone. */
+    REQUIRE_OK(bd_behind_keep(cat, 0), cat);
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
-    CHECK(ss.files_deleted == 15);
+    CHECK(ss.files_deleted == 15 && ss.files_missing_here == 0);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM restore_waits") == 0);
     bd_catalog_close(cat);
 }
 

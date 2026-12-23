@@ -280,7 +280,11 @@ gives each root its own folder (`<dest>/<root>/<path>`). Nothing in the
 destination is ever overwritten: a file there with the right size and hash
 counts as already there, and any other file is left alone and recorded in
 `temp.restore_conflicts`, which `bd_list_restore_conflicts` lists until the
-next restore. Restored files are written and checked under temp names and
+next restore. The restore and its plan take the drives in one order
+(`BD_SQL_READ_RANK`): the plugged-in ones, then the others, each time those
+that count and extra places before those that do not count but read as any
+other; last those whose disk is in doubt (marked broken, failing, failed the
+drive test), which give only what no other drive has. Restored files are written and checked under temp names and
 flushed in groups like a backup's copies (`bd_settle_files`, the same 256
 files or 64 MB), so no restored file takes its name before its data is on
 the disk; Stop between files flushes and names what was written, and a full
@@ -302,7 +306,9 @@ comes back as it most likely was (by its modified time where that helps) and is 
 with the commands that give another version, and the command exits 2, for
 `restore`, `restore-plan` and `--json`. One whose version
 current then has no copy comes back as an older one and is counted so
-(`files_older_version`), as in a plain restore. A run again over files
+(`files_older_version`), as in a plain restore. A file deleted since that
+never had a copy is left out, unless another file's copy holds the same
+contents. A run again over files
 already there counts them the same way. With `changed_only` (`--changed`)
 the files a mass change counts come back as they were before it, also
 files found deleted while the change waits for the user's word and marked
@@ -527,6 +533,12 @@ steps of a job is not lost when the next step clears the flag.
   changed rows less BRODALF's own notes in TEMP tables (`bd_own_begin`), and
   a transaction taken back counts as a change. `bd_list_source_rows` looks a
   root up without counting its files.
+- What a backup would copy and what fits is asked for every drive after each
+  job. The files some drive has yet to get are read once, in the order a
+  backup takes them, with a bit for each drive that lacks them
+  (`src/queue.c`), and each drive's figures are added up from that list in
+  memory; it is kept until something changes. Twelve drives take little more
+  than two (`tests/r2_g3_figures.c`).
 - `tests/golden` keeps what every listing command says, as text and as
   JSON, on 24 made databases; `tests/bench_cmds.py` times every command on
   one of many files.
@@ -583,15 +595,30 @@ that TEMP triggers and SQLite's built-in table functions point into:
 
 ## Ghost tree states
 
+`bd_state_of` (a file) and `bd_state_of_folder` in `src/facts.c` give the
+state from the kind; the tree, search, their JSON and the window all show
+that one, and the window's words for each are one table (`says_of`). Only
+the first two say "backed up", and both mean that a drive that counts holds
+the contents the file has now.
+
 | State | Meaning |
 | --- | --- |
-| Available | A good copy of the current version is on connected storage |
-| Older version available | The file changed since its last backup; only older versions are reachable |
-| Offline | Copies exist but none of their drives is connected; the UI names a drive to plug in |
+| Available | A good copy of the current version, on a drive that counts, and one is plugged in |
+| Offline | The same, but none of those drives is plugged in; one to plug in is named |
+| Older version available | The file changed since its last backup; an older version is on a plugged-in drive |
+| Changed | The same, with the drives of the older versions not plugged in |
+| Not counted | The current version is only on drives that do not count: marked lost or broken, failing, failed the drive test, or the disk the file is on |
+| Extra place only | The current version is only in an extra place |
+| Same | No copy of its own; another file's copy holds the same contents, and a restore takes it from there |
 | No copy | Never backed up |
-| Missing or damaged | The drive is connected but the copy is gone or fails its check |
+| Missing or damaged | The drive is plugged in but the copy is gone or fails its check |
 | Deleted | Gone from the source folder; its copies are still tracked |
 | Partly available | Folders only |
+
+A folder is available when every file in it is, partly available when some
+are, else what most can be had from: an older version on a plugged-in drive,
+then a drive to plug in; how many files in it are not backed up is said
+beside it.
 
 A version number is shown only when a file has more than one version.
 
@@ -781,7 +808,7 @@ made from the whole name (`bd_name_with`); the list of newest copies names
 such a copy. When what is there is this version's own copy and a check
 found it damaged, the damaged file is moved aside, whole and never
 changed, to `.versions` as `<name>.damaged<ext>`, and the good copy goes
-back to the usual path, where anyone copying the drive by hand finds it; if
+back to the path it had (the usual one, or a newer version's under `.versions`), where anyone copying the drive by hand finds it; if
 that move cannot be done, the good copy goes alongside as above. A copy
 row whose file has gone from the drive is kept and marked missing. A file
 already at the path that the catalog does not know about is adopted if its
@@ -1359,7 +1386,9 @@ deleted on close, which also keeps out a BRODALF on another PC when the
 catalog is on a share. Windows drops both when the process ends, so a crash
 leaves no stale lock. On other systems (tests, CLI) `<file>.lock` is opened
 (made if it is not there), held with `flock()`, and given the process ID and
-host name ("pid host"); it is removed on close. A process killed outright
+host name ("pid host"); it is removed on close. On a disk with no room for
+that it stays empty, held all the same, so a database on a full disk opens
+and restores. A process killed outright
 leaves the file behind, which is harmless: `flock()` ends with the process,
 and where the file system has no `flock()` the process ID and host name tell
 a live holder from a gone one (another computer's lock is not taken). The

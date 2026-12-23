@@ -365,10 +365,12 @@ has a red cross on its icon. So a database opened on a PC with none of its
 files and no drive plugged in still shows every file and folder, faded,
 with the drives each one is on: plug one in and what it holds comes back
 to full colour. A folder's status says how many of its files are on a
-plugged-in drive, and how many of those only as an older version (changed
-since their backup). The status is an amber **Changed since backup** or
-**Not backed up**, a red **Copy damaged**, or nothing when a good copy is
-plugged in. Starred files and folders show a ★ after their name, and ones
+plugged-in drive, how many of those only as an older version (changed
+since their backup), and how many are not backed up. A file's status is
+nothing when a good copy is plugged in, a grey **Drive not plugged in**, an
+amber **Changed since backup**, **Not backed up**, **Copy does not count**
+or **Only in an extra place**, or a red **Copy damaged**. Only the first two mean
+that the file is backed up: a drive that counts holds it as it is now. Starred files and folders show a ★ after their name, and ones
 you chose to encrypt a lock. Point at a name to read all of this in words.
 **Help > What the file list shows** draws a sample of each, with what it
 means beside it. Select a file to see every version and where each copy is,
@@ -1101,6 +1103,10 @@ last seen, and right-clicking a version restores just that one.
 When the disk you restore to is unplugged partway, the restore stops and
 says so; plug it in again and press **Continue the restore**.
 
+A drive marked broken, one whose disk is failing and one that failed the
+drive test are read only for what no other drive has; the plan says so
+beside the drive.
+
 A restored file gets back its modified and created times and, on Windows,
 its read-only, hidden and system marks (on Linux, its permissions), as the
 last scan found them; a folder the restore makes gets its marks too. Not kept are
@@ -1314,7 +1320,9 @@ prints an object holding `"error"` with the exit code, the kind of failure
 (such as `wrong_passphrase`) and the message. A question the command asks
 at a terminal is not part of that message, and no answer (Ctrl+D) is a no.
 In JSON, the drives holding a file (`search`, `deleted`) are a list of
-names.
+names, and `state` says of a file what `tree` says in brackets: only
+`available` and `offline` mean that a drive that counts holds it as it is
+now.
 
 A database may be on a USB stick or a share. While that disk is not there,
 BRODALF says so and asks for it (exit 4; the window has **Try again**)
@@ -1586,6 +1594,7 @@ what is timed), 20,000 small files, three runs each, before and after:
 | `src/query.c` | Ghost-tree state, deleted files, search |
 | `src/pass.c` | One pass over the files with all their copies, folder sums, what is kept while nothing changes |
 | `src/survey.c` | What all files together come to: at risk, full copies, what each drive holds |
+| `src/queue.c` | The files each drive has yet to get, for the preview and what fits |
 | `src/risk.c` | Full copies, files at risk, which drive would help, space tracking |
 | `src/marks.c` | Starred files, extra places, encrypted folders and what they cost |
 | `src/names.c` | Hidden names on an encrypted drive |

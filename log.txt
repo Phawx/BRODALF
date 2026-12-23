@@ -1,0 +1,347 @@
+
+===== files  (at 0s)
+$ brodalf-cli new C:\w\big.brodalf C:\w\Flat C:\w\Tree
+will back up C:\w\Flat
+will back up C:\w\Tree
+created C:\w\big.brodalf (database dea2d5db-eb54-4f94-8d74-bf1362b90d4f)
+scan it next:  brodalf-cli scan C:\w\big.brodalf
+[exit 0, 0.1s]
+
+$ brodalf-cli scan C:\w\big.brodalf
+  scanning C:\w\Flat
+  scanning C:\w\Tree
+scanned 250000 files in 1518 folders: 250000 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0, 75.6s]
+
+===== end files: 206.1s
+
+===== 3 drives  (at 206s)
+$ brodalf-cli drive C:\w\big.brodalf Z:\ Drive 0
+set up Z:\ as "Drive 0"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\big.brodalf Z:\ write
+[exit 0, 6.1s]
+
+$ brodalf-cli drive C:\w\big.brodalf Y:\ Drive 1
+set up Y:\ as "Drive 1"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\big.brodalf Y:\ write
+[exit 0, 5.4s]
+
+$ brodalf-cli drive C:\w\big.brodalf X:\ Drive 2
+set up X:\ as "Drive 2"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\big.brodalf X:\ write
+[exit 0, 5.8s]
+
+$ brodalf-cli backup C:\w\big.brodalf Z:\
+  database saved; 224000 files copied so far
+backup: 250000 copied (2.5 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  250000 of 250000 files, 2.5 MB of 2.5 MB, on "Drive 0"; 250000 written, not read back yet
+backup 2: [....................]   0%  0 of 250000 files, 0 bytes of 2.5 MB
+  # read back from the drive, + written but not read back yet: verify C:\w\big.brodalf "Drive 0" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0, 402.2s]
+
+$ brodalf-cli need C:\w\big.brodalf
+250000 of 250000 files (2.5 MB) have fewer than 2 copies in 2 places
+back up to it next:
+  Drive 1: would help 250000 files (2.5 MB), 5.8 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\w\big.brodalf "Drive 1"
+which files: brodalf-cli at-risk C:\w\big.brodalf
+[exit 2, 8.5s]
+
+windows: [('big.brodalf - BRODALF', 'BrodalfMain')]
+3 drives: buttons usable 22.5 s after start
+shot ready-3
+LOG: 3:14:34 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+3:14:34 AM   3 backup drives are plugged in.
+3:14:34 AM   Drive 0 is plugged in.
+3:14:34 AM   Drive 1 is plugged in.
+3:14:34 AM   Drive 2 is plugged in.
+3:14:35 AM   Scanning C:\w\Flat
+3:14:36 AM   Scanning C:\w\Tree
+3:14:53 AM   Scan done: 250,000 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+
+WorkingSet64     CPU
+------------     ---
+   123281408 23.9375
+100k folder listed after 4.2 s, 100000 items
+shot flat-3
+END 0.5
+shot flat-end-3
+select all 0.9
+shot flat-all-3
+tab 2 0.8
+shot tab2-3
+tab 3 0.8
+shot tab3-3
+tab 4 0.8
+shot tab4-3
+tab 5 0.8
+shot tab5-3
+tab 6 0.8
+shot tab6-3
+scan again: usable after 22.8 s
+DIALOG: 'Settings' #32770 (L549, T260, R1370, B772)
+    Static 'Copies'
+    Static 'Copies of every file to keep:'
+    Edit 'Copies of every file to keep:'
+    Button 'More'
+    Button 'Less'
+    Static 'Each copy must be on a separate drive: folders on one disk count once.'
+    Static 'With this goal, 250,000 files are short of copies now.'
+    Static 'Checks'
+    Static 'A plugged-in drive offers a check of its copies:'
+    ComboBox 'A plugged-in drive offers a check of its copies:'
+    Static 'A plugged-in drive offers a check of its copies:'
+    Button 'Open'
+    Static 'Check copies not checked lately reads:'
+    ComboBox 'Check copies not checked lately reads:'
+    Static 'Check copies not checked lately reads:'
+    Button 'Open'
+    Static 'Backups'
+    RadioButton 'One drive after another (easier on this PC)'
+    RadioButton 'Several drives at once'
+    Static 'Faster with two or more drives, but this PC works harder while it runs, other programs may be slower, and the backup goes at the pace of the slowest drive.'
+    CheckBox 'Let other programs come first while a job runs'
+    Static "Space kept free on each drive for the database's copies:"
+    ComboBox "Space kept free on each drive for the database's copies:"
+    Static "Space kept free on each drive for the database's copies:"
+    Button 'Open'
+    Button 'What to leave out... (takes effect now)'
+    Static 'Passphrase'
+    Static 'This database has no passphrase, so nothing is encrypted.'
+    Button 'Set a passphrase... (takes effect now)'
+    CheckBox 'Encrypt the database file'
+    CheckBox "Don't keep the passphrase in memory; ask when needed"
+    Button 'OK'
+    Button 'Cancel'
+    Button 'Close'
+press 'OK'
+settings ok; usable after 0.0
+closed after 1.7 s
+===== end 3 drives: 517.2s
+
+===== 12 drives  (at 723s)
+$ brodalf-cli drive C:\w\big.brodalf W:\ Drive 3
+set up W:\ as "Drive 3"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\big.brodalf W:\ write
+[exit 0, 11.6s]
+
+$ brodalf-cli drive C:\w\big.brodalf V:\ Drive 4
+set up V:\ as "Drive 4"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\big.brodalf V:\ write
+[exit 0, 9.7s]
+
+$ brodalf-cli drive C:\w\big.brodalf U:\ Drive 5
+set up U:\ as "Drive 5"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\big.brodalf U:\ write
+[exit 0, 9.9s]
+
+$ brodalf-cli drive C:\w\big.brodalf T:\ Drive 6
+set up T:\ as "Drive 6"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\big.brodalf T:\ write
+[exit 0, 9.9s]
+
+$ brodalf-cli drive C:\w\big.brodalf S:\ Drive 7
+set up S:\ as "Drive 7"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\big.brodalf S:\ write
+[exit 0, 9.7s]
+
+$ brodalf-cli drive C:\w\big.brodalf R:\ Drive 8
+set up R:\ as "Drive 8"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\big.brodalf R:\ write
+[exit 0, 10.4s]
+
+$ brodalf-cli drive C:\w\big.brodalf Q:\ Drive 9
+set up Q:\ as "Drive 9"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\big.brodalf Q:\ write
+[exit 0, 10.0s]
+
+$ brodalf-cli drive C:\w\big.brodalf P:\ Drive 10
+set up P:\ as "Drive 10"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\big.brodalf P:\ write
+[exit 0, 10.4s]
+
+$ brodalf-cli drive C:\w\big.brodalf O:\ Drive 11
+set up O:\ as "Drive 11"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\big.brodalf O:\ write
+[exit 0, 10.1s]
+
+$ brodalf-cli need C:\w\big.brodalf
+250000 of 250000 files (2.5 MB) have fewer than 2 copies in 2 places
+back up to it next:
+  Drive 1: would help 250000 files (2.5 MB), 5.8 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\w\big.brodalf "Drive 1"
+which files: brodalf-cli at-risk C:\w\big.brodalf
+[exit 2, 28.5s]
+
+windows: [('', 'BrodalfMain')]
+12 drives: buttons usable 94.0 s after start
+shot ready-12
+LOG: 
+3:18:20 AM   Drive 1 is plugged in.
+3:18:20 AM   Drive 10 is plugged in.
+3:18:20 AM   Drive 11 is plugged in.
+3:18:20 AM   Drive 2 is plugged in.
+3:18:20 AM   Drive 3 is plugged in.
+3:18:20 AM   Drive 4 is plugged in.
+3:18:20 AM   Drive 5 is plugged in.
+3:18:20 AM   Drive 6 is plugged in.
+3:18:20 AM   Drive 7 is plugged in.
+3:18:20 AM   Drive 8 is plugged in.
+3:18:20 AM   Drive 9 is plugged in.
+3:18:21 AM   Scanning C:\w\Flat
+3:18:22 AM   Scanning C:\w\Tree
+3:19:48 AM   Scan done: 250,000 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+
+WorkingSet64       CPU
+------------       ---
+   128811008 96.078125
+100k folder listed after 4.2 s, 100000 items
+shot flat-12
+END 0.5
+shot flat-end-12
+select all 0.9
+shot flat-all-12
+tab 2 0.8
+shot tab2-12
+tab 3 0.8
+shot tab3-12
+tab 4 0.8
+shot tab4-12
+tab 5 0.8
+shot tab5-12
+tab 6 0.8
+shot tab6-12
+scan again: usable after 91.5 s
+DIALOG: 'Settings' #32770 (L549, T260, R1370, B772)
+    Static 'Copies'
+    Static 'Copies of every file to keep:'
+    Edit 'Copies of every file to keep:'
+    Button 'More'
+    Button 'Less'
+    Static 'Each copy must be on a separate drive: folders on one disk count once.'
+    Static 'With this goal, 250,000 files are short of copies now.'
+    Static 'Checks'
+    Static 'A plugged-in drive offers a check of its copies:'
+    ComboBox 'A plugged-in drive offers a check of its copies:'
+    Static 'A plugged-in drive offers a check of its copies:'
+    Button 'Open'
+    Static 'Check copies not checked lately reads:'
+    ComboBox 'Check copies not checked lately reads:'
+    Static 'Check copies not checked lately reads:'
+    Button 'Open'
+    Static 'Backups'
+    RadioButton 'One drive after another (easier on this PC)'
+    RadioButton 'Several drives at once'
+    Static 'Faster with two or more drives, but this PC works harder while it runs, other programs may be slower, and the backup goes at the pace of the slowest drive.'
+    CheckBox 'Let other programs come first while a job runs'
+    Static "Space kept free on each drive for the database's copies:"
+    ComboBox "Space kept free on each drive for the database's copies:"
+    Static "Space kept free on each drive for the database's copies:"
+    Button 'Open'
+    Button 'What to leave out... (takes effect now)'
+    Static 'Passphrase'
+    Static 'This database has no passphrase, so nothing is encrypted.'
+    Button 'Set a passphrase... (takes effect now)'
+    CheckBox 'Encrypt the database file'
+    CheckBox "Don't keep the passphrase in memory; ask when needed"
+    Button 'OK'
+    Button 'Cancel'
+    Button 'Close'
+press 'OK'
+settings ok; usable after 0.0
+closed after 1.8 s
+===== end 12 drives: 365.3s
+
+===== 12 drives in a drawer but one  (at 1089s)
+$ brodalf-cli need C:\w\big.brodalf
+250000 of 250000 files (2.5 MB) have fewer than 2 copies in 2 places
+plug in next, and back up to it:
+  Drive 1: would help 250000 files (2.5 MB), 5.8 GB free, room for all of it
+  brodalf-cli backup C:\w\big.brodalf "Drive 1"  (once it is plugged in)
+which files: brodalf-cli at-risk C:\w\big.brodalf
+[exit 2, 19.4s]
+
+windows: [('', 'BrodalfMain')]
+1 drives: buttons usable 27.8 s after start
+shot ready-1
+LOG: 3:22:35 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+3:22:35 AM   1 backup drive is plugged in.
+3:22:36 AM   Drive 0 is plugged in.
+3:22:37 AM   Scanning C:\w\Flat
+3:22:38 AM   Scanning C:\w\Tree
+3:22:58 AM   Scan done: 250,000 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+
+WorkingSet64   CPU
+------------   ---
+   127012864 29.75
+100k folder listed after 4.2 s, 100000 items
+shot flat-1
+END 0.5
+shot flat-end-1
+select all 0.9
+shot flat-all-1
+tab 2 0.8
+shot tab2-1
+tab 3 0.8
+shot tab3-1
+tab 4 0.8
+shot tab4-1
+tab 5 0.8
+shot tab5-1
+tab 6 0.8
+shot tab6-1
+scan again: usable after 25.9 s
+DIALOG: 'Settings' #32770 (L549, T260, R1370, B772)
+    Static 'Copies'
+    Static 'Copies of every file to keep:'
+    Edit 'Copies of every file to keep:'
+    Button 'More'
+    Button 'Less'
+    Static 'Each copy must be on a separate drive: folders on one disk count once.'
+    Static 'With this goal, 250,000 files are short of copies now.'
+    Static 'Checks'
+    Static 'A plugged-in drive offers a check of its copies:'
+    ComboBox 'A plugged-in drive offers a check of its copies:'
+    Static 'A plugged-in drive offers a check of its copies:'
+    Button 'Open'
+    Static 'Check copies not checked lately reads:'
+    ComboBox 'Check copies not checked lately reads:'
+    Static 'Check copies not checked lately reads:'
+    Button 'Open'
+    Static 'Backups'
+    RadioButton 'One drive after another (easier on this PC)'
+    RadioButton 'Several drives at once'
+    Static 'Faster with two or more drives, but this PC works harder while it runs, other programs may be slower, and the backup goes at the pace of the slowest drive.'
+    CheckBox 'Let other programs come first while a job runs'
+    Static "Space kept free on each drive for the database's copies:"
+    ComboBox "Space kept free on each drive for the database's copies:"
+    Static "Space kept free on each drive for the database's copies:"
+    Button 'Open'
+    Button 'What to leave out... (takes effect now)'
+    Static 'Passphrase'
+    Static 'This database has no passphrase, so nothing is encrypted.'
+    Button 'Set a passphrase... (takes effect now)'
+    CheckBox 'Encrypt the database file'
+    CheckBox "Don't keep the passphrase in memory; ask when needed"
+    Button 'OK'
+    Button 'Cancel'
+    Button 'Close'
+press 'OK'
+settings ok; usable after 0.0
+closed after 1.7 s
+===== end 12 drives in a drawer but one: 124.2s
+done 1212.7923271656036

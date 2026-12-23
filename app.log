@@ -1,0 +1,64 @@
+2026-12-23 03:05:59  brodalf-cli 0.27.0: new C:\w\big.brodalf
+2026-12-23 03:05:59  brodalf-cli 0.27.0: scan C:\w\big.brodalf
+2026-12-23 03:05:59  scanning C:\w\Flat
+2026-12-23 03:06:08  scanning C:\w\Tree
+2026-12-23 03:07:18  brodalf-cli 0.27.0: drive C:\w\big.brodalf
+2026-12-23 03:07:26  brodalf-cli 0.27.0: drive C:\w\big.brodalf
+2026-12-23 03:07:34  brodalf-cli 0.27.0: drive C:\w\big.brodalf
+2026-12-23 03:07:40  brodalf-cli 0.27.0: backup C:\w\big.brodalf
+2026-12-23 03:13:44  catalog saved; 224000 files copied so far
+2026-12-23 03:14:22  brodalf-cli 0.27.0: need C:\w\big.brodalf
+2026-12-23 03:14:31  BRODALF 0.27.0 started
+2026-12-23 03:14:34  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+2026-12-23 03:14:34  3 backup drives are plugged in.
+2026-12-23 03:14:34  Drive 0 is plugged in.
+2026-12-23 03:14:34  Drive 1 is plugged in.
+2026-12-23 03:14:34  Drive 2 is plugged in.
+2026-12-23 03:14:35  Scanning C:\w\Flat
+2026-12-23 03:14:36  Scanning C:\w\Tree
+2026-12-23 03:14:53  Scan done: 250,000 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+2026-12-23 03:15:22  Scanning C:\w\Flat
+2026-12-23 03:15:23  Scanning C:\w\Tree
+2026-12-23 03:15:40  Scan done: 250,000 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+2026-12-23 03:15:55  brodalf-cli 0.27.0: drive C:\w\big.brodalf
+2026-12-23 03:16:09  brodalf-cli 0.27.0: drive C:\w\big.brodalf
+2026-12-23 03:16:21  brodalf-cli 0.27.0: drive C:\w\big.brodalf
+2026-12-23 03:16:34  brodalf-cli 0.27.0: drive C:\w\big.brodalf
+2026-12-23 03:16:46  brodalf-cli 0.27.0: drive C:\w\big.brodalf
+2026-12-23 03:16:59  brodalf-cli 0.27.0: drive C:\w\big.brodalf
+2026-12-23 03:17:12  brodalf-cli 0.27.0: drive C:\w\big.brodalf
+2026-12-23 03:17:24  brodalf-cli 0.27.0: drive C:\w\big.brodalf
+2026-12-23 03:17:37  brodalf-cli 0.27.0: drive C:\w\big.brodalf
+2026-12-23 03:17:48  brodalf-cli 0.27.0: need C:\w\big.brodalf
+2026-12-23 03:18:16  BRODALF 0.27.0 started
+2026-12-23 03:18:19  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+2026-12-23 03:18:19  12 backup drives are plugged in.
+2026-12-23 03:18:20  Drive 0 is plugged in.
+2026-12-23 03:18:20  Drive 1 is plugged in.
+2026-12-23 03:18:20  Drive 10 is plugged in.
+2026-12-23 03:18:20  Drive 11 is plugged in.
+2026-12-23 03:18:20  Drive 2 is plugged in.
+2026-12-23 03:18:20  Drive 3 is plugged in.
+2026-12-23 03:18:20  Drive 4 is plugged in.
+2026-12-23 03:18:20  Drive 5 is plugged in.
+2026-12-23 03:18:20  Drive 6 is plugged in.
+2026-12-23 03:18:20  Drive 7 is plugged in.
+2026-12-23 03:18:20  Drive 8 is plugged in.
+2026-12-23 03:18:20  Drive 9 is plugged in.
+2026-12-23 03:18:21  Scanning C:\w\Flat
+2026-12-23 03:18:22  Scanning C:\w\Tree
+2026-12-23 03:19:48  Scan done: 250,000 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+2026-12-23 03:20:19  Scanning C:\w\Flat
+2026-12-23 03:20:20  Scanning C:\w\Tree
+2026-12-23 03:21:45  Scan done: 250,000 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+2026-12-23 03:22:13  brodalf-cli 0.27.0: need C:\w\big.brodalf
+2026-12-23 03:22:32  BRODALF 0.27.0 started
+2026-12-23 03:22:35  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+2026-12-23 03:22:35  1 backup drive is plugged in.
+2026-12-23 03:22:36  Drive 0 is plugged in.
+2026-12-23 03:22:37  Scanning C:\w\Flat
+2026-12-23 03:22:38  Scanning C:\w\Tree
+2026-12-23 03:22:58  Scan done: 250,000 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+2026-12-23 03:23:29  Scanning C:\w\Flat
+2026-12-23 03:23:30  Scanning C:\w\Tree
+2026-12-23 03:23:50  Scan done: 250,000 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.

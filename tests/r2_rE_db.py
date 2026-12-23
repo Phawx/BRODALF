@@ -243,7 +243,9 @@ if tests("copies"):
     if copies(red) != a or copies(blue) != z:
         bad("copies: another copy though nothing changed: %s" % copies(red)[len(a):])
     expect(0, "copies: a change", "option", db, "check_days", "44")
-    expect(0, "copies: backup again", "backup", db, "Red")
+    # A setting alone is nothing that another copy lacks: a file too.
+    write(os.path.join(b, "Docs", "onred.txt"), "on Red\n")
+    expect(0, "copies: backup again", "backup", db, "Red", "--scan")
     if len(copies(red)) != len(a) + 1:
         bad("copies: %d new copies after a change" % (len(copies(red)) - len(a)))
     # Recovered from the older copy on Blue: another line, under other names;

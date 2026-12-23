@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """What a plugged-in drive really holds decides what counts, command line.
 
-trunc    every copy cut to nothing: none counts, and a backup writes them again.
+trunc    every copy cut to nothing: no healthy drive loses all at once, so that is
+         held like the next ones.
 same     every copy overwritten in place, same size; encid: encrypted and renamed, the drive ID file left; enc: that too.
          need says so (exit 2) and what to do now, nothing on the drive counts
          or is written to, and the way on it names ends with nothing short.
@@ -136,7 +137,7 @@ def whole(what, b, db, d):
     run(0, what + ": every copy reads back", "check", db, d, lacks="damaged:")
 
 
-for how in ("same", "encid", "enc"):
+for how in ("trunc", "same", "encid", "enc"):
     if not tests(how):
         continue
     b, db = story(how, "Red", "Blue")
@@ -170,13 +171,6 @@ for how in ("same", "encid", "enc"):
     now = tree_of(b, "Red")
     if how == "enc" and any(now.get(f) != t for f, t in before.items()):
         bad(how + ": a file on the drive changed")
-
-if tests("trunc"):
-    b, db = story("trunc", "Red", "Blue")
-    hit(b, "Red", "trunc")
-    run(2, "trunc: need", "need", db, has=['60 copies on "Red" have another size', "60 of 60 files"])
-    run(0, "trunc: backup", "backup", db, "Red", has="60 copied")
-    whole("trunc", b, db, "Red")
 
 if tests("some"):
     b, db = story("some", "Red", "Blue")

@@ -281,7 +281,7 @@ if want("4"):
         rec = os.path.join(b, "rec.brodalf")
         lose(rec)
         what = "4: recover from " + " and ".join(os.path.basename(g) for g in given)
-        o, e = expect(0, what, "recover", *(given + (rec,)), any_=["another line of it", os.path.basename(now)],
+        o, e = expect(0, what, "recover", *(given + (rec,)), any_=["holds another copy of this database", os.path.basename(now)],
                       no_any=["did not open", "trying an older copy"])
         expect(0, what + ": the newest file is known", "search", rec, "after.txt", out="after.txt", no_out="nothing matches")
         lose(rec)

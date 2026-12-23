@@ -1,0 +1,778 @@
+[   0.0] === STEP hitstart
+[  10.5] encrypted 293 in Y:\BRODALF
+windows: [('BRODALF', '#32770'), ('family.brodalf - BRODALF', 'BrodalfMain')]
+shot 001-hs-start
+[#32770] 'BRODALF'
+   0 Button  'Unplug the backup drives'
+   0 Button  'This PC is clean, or it was not ransomware...'
+   0 Button  '&Close'
+   UIA: Blue (location: shelf Blue) looks hit by ransomware
+   UIA: Other files or contents are where its copies were, so they do not count, and nothing is written to it.
+
+If it was not you, ransomware may still run on this PC, and it encrypts every drive it finds. Do this, in this order:
+
+1. Unplug every backup drive now.
+2. Clean this PC.
+3. Plug in one drive at a time: BRODALF checks it, and restores your files.
+MAIN 'family.brodalf - BRODALF' | buttons: ['~Scan now', '~Back up...', '~Check drive...', '~Restore...', '~Drives...', '~Settings...', '~Files at risk...', 'Change...', 'This PC is clean...', '~Add backup root...', '~Star it', '~Encrypt it...', '~What to leave out...', '~More ▾', 'Hide the log']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 items'
+    msctls_statusbar32 'Database: family.brodalf'
+   UIA BrodalfWarnings 0	hit:2
+
+shot 002-hs-check-gated
+[#32770] 'BRODALF'
+   0 Button  'Not yet'
+   0 Button  'This PC is clean, or it was not ransomware'
+   0 Button  '&Close'
+   UIA: Is this PC clean?
+   UIA: Ransomware may still run on this PC, and it encrypts every drive it finds. Before you say yes:
+
+1. Leave every backup drive unplugged, and take this PC off the network.
+
+2. Have Windows Security look for it: Virus & threat protection, Scan options, the offline scan. To be sure, install Windows again.
+
+3. Then plug in one backup drive at a time.
+shot 003-hs-out
+MAIN 'family.brodalf - BRODALF' | buttons: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (289)...', 'This PC is clean...', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Hide the log', 'Close']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 items'
+    msctls_statusbar32 'Database: family.brodalf'
+   UIA BrodalfWarnings 0	hit:2
+
+[  37.5] BIG BUTTON 'This PC is clean...'
+[  38.9] press link 'This PC is clean, or it was not ransomware'
+shot 004-hs-clean-away
+MAIN 'family.brodalf - BRODALF' | buttons: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (289)...', 'Change...', 'Add another drive...', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Hide the log', 'Close']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 items'
+    msctls_statusbar32 'Database: family.brodalf'
+   UIA BrodalfWarnings 0	hit:2
+
+shot 005-hs-red-in
+MAIN 'family.brodalf - BRODALF' | buttons: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (289)...', 'Change...', 'Add another drive...', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Hide the log', 'Close']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 items'
+    msctls_statusbar32 'Database: family.brodalf'
+   UIA BrodalfWarnings 0	hit:2
+
+shot 006-hs-red-in2
+MAIN 'family.brodalf - BRODALF' | buttons: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (289)...', 'Change...', 'Add another drive...', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Hide the log', 'Close']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 items'
+    msctls_statusbar32 'Database: family.brodalf'
+   UIA BrodalfWarnings 0	hit:2
+
+[  57.7] closed in 0.1
+[  60.3] === STEP hitcheck
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+[  79.6] encrypted 293 in Y:\BRODALF
+shot 007-hc-menu
+shot 008-hc-ask
+[#32770] 'BRODALF'
+   0 Button  'Check every copy'
+   0 Button  'Check copies not checked lately'
+   0 Button  'Cancel'
+   UIA: How should BRODALF check the drive?
+   UIA: None of the copies on Blue (location: shelf Blue) was checked since it was written (the oldest 12/23/2026 4:18 PM). Checking changes nothing there.
+shot 009-hc-done
+[#32770] 'BRODALF'
+   0 Button  'Unplug the backup drives'
+   0 Button  'This PC is clean, or it was not ransomware...'
+   0 Button  '&Close'
+   UIA: Blue (location: shelf Blue) looks hit by ransomware
+   UIA: Other files or contents are where its copies were, so they do not count, and nothing is written to it.
+
+If it was not you, ransomware may still run on this PC, and it encrypts every drive it finds. Do this, in this order:
+
+1. Unplug every backup drive now.
+2. Clean this PC.
+3. Plug in one drive at a time: BRODALF checks it, and restores your files.
+MAIN 'family.brodalf - BRODALF' | buttons: ['~Scan now', '~Back up...', '~Check drive...', '~Restore...', '~Drives...', '~Settings...', 'Files at risk (289)...', 'Unplug the backup drives', '~Add backup root...', '~Star it', '~Encrypt it...', '~What to leave out...', '~More ▾', 'Show what went wrong', 'Hide the log', 'Close']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 items'
+    msctls_statusbar32 'Database: family.brodalf'
+shot 010-hc-done2
+MAIN 'family.brodalf - BRODALF' | buttons: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (289)...', 'Unplug the backup drives', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Show what went wrong', 'Hide the log', 'Close']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 items'
+    msctls_statusbar32 'Database: family.brodalf'
+ Belege\invoice 2025-012.pdf
+4:18:35 PM   Damaged on the drive: Work\2025\Rechnungen & Belege\invoice 2025-013.pdf
+4:18:35 PM   Damaged on the drive: Work\2025\Rechnungen & Belege\invoice 2025-014.pdf
+4:18:35 PM   Damaged on the drive: Work\2025\Rechnungen & Belege\invoice 2025-015.pdf
+4:18:35 PM   Damaged on the drive: Work\2025\Rechnungen & Belege\invoice 2025-016.pdf
+4:18:35 PM   Damaged on the drive: Work\2025\Rechnungen & Belege\invoice 2025-017.pdf
+4:18:35 PM   Damaged on the drive: Work\2025\Rechnungen & Belege\invoice 2025-018.pdf
+4:18:35 PM   Damaged on the drive: Work\2025\Rechnungen & Belege\invoice 2025-019.pdf
+4:18:35 PM   Damaged on the drive: Work\A very long folder name that goes on and on A very long folder name that goes on and on A very long folder name that goes on and on\long file name long file name long file name long file name long file name long file name long file name long file name .txt
+4:18:35 PM   Damaged on the drive: Work\Taxes\2025\secret return.xlsx
+4:18:35 PM   Damaged on the drive: Work\empty.txt
+4:18:35 PM   Damaged on the drive: Work\thesis.docx
+4:18:35 PM   Blue looks hit by ransomware: at least 289 of its 289 copies are gone, encrypted or replaced by other files.
+4:18:35 PM   Check finished with 289 problems. Check done: 289 copies checked, 0 good, 289 damaged, 0 missing. It looks hit by ransomware: unplug your backup drives now, and plug one in only once this PC is clean. The newest copy of the database on it reads fine.
+
+[  90.1] closed in 0.1
+[  92.9] === STEP tworoots
+windows: [('BRODALF', '#32770'), ('family.brodalf - BRODALF', 'BrodalfMain')]
+shot 011-two-start
+[#32770] 'BRODALF'
+   0 Button  'It is somewhere else: choose where...'
+   0 Button  'Restore it from my backup drives...'
+   0 Button  'Leave it for now'
+   UIA: "Family" cannot be found
+   UIA: C:\Users\runneradmin\Pictures\Family was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+MAIN 'family.brodalf - BRODALF' | buttons: ['~Scan now', '~Back up...', '~Check drive...', '~Restore...', '~Drives...', '~Settings...', '~Files at risk (289)...', 'Where is Family now?...', 'Restore it...', 'Where is it now?...', 'Restore it...', '~Add backup root...', '~Star it', '~Encrypt it...', '~What to leave out...', '~More ▾', 'Show what went wrong', 'Hide the log', 'Close']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 items   ·   Not on this PC: restore it from the drives its copies are on'
+    msctls_statusbar32 'Database: family.brodalf'
+   UIA BrodalfWarnings 0	missing:2
+1	missing:1
+
+[ 105.8] BIG BUTTON 'Where is Family now?...'
+shot 012-two-pressed
+[#32770] 'BRODALF'
+   0 Button  'It is somewhere else: choose where...'
+   0 Button  'Restore it from my backup drives...'
+   0 Button  'Leave it for now'
+   UIA: "Family" cannot be found
+   UIA: C:\Users\runneradmin\Pictures\Family was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+[ 110.4] closed in 0.0
+[ 111.8] === STEP unfinished
+[ 121.4] lost on Part2 242
+windows: [('BRODALF', '#32770'), ('family.brodalf - BRODALF', 'BrodalfMain')]
+shot 013-un-start
+[#32770] 'BRODALF'
+   0 Button  'It is somewhere else: choose where...'
+   0 Button  'Restore it from my backup drives...'
+   0 Button  'Leave it for now'
+   UIA: "Work" cannot be found
+   UIA: C:\Users\runneradmin\Documents\Work was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+MAIN 'family.brodalf - BRODALF' | buttons: ['~Scan now', '~Back up...', '~Check drive...', '~Restore...', '~Drives...', '~Settings...', '~Files at risk (282)...', 'Where is it now?...', 'Restore it...', '~Add backup root...', '~Star it', '~Encrypt it...', '~What to leave out...', '~More ▾', 'Show what went wrong', 'Hide the log', 'Close']
+    Edit 'C:\\Users\\runneradmin\\Documents\\Work'
+    Static '9 items   ·   Not on this PC: restore it from the drives its copies are on   ·   6 faded: no drive that is plugged in has them'
+    msctls_statusbar32 'Database: family.brodalf'
+   UIA BrodalfWarnings 0	missing:1
+
+[ 129.0] BIG BUTTON 'Where is it now?...'
+shot 014-un-where
+[#32770] 'BRODALF'
+   0 Button  'It is somewhere else: choose where...'
+   0 Button  'Restore it from my backup drives...'
+   0 Button  'Leave it for now'
+   UIA: "Work" cannot be found
+   UIA: C:\Users\runneradmin\Documents\Work was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+[ 131.4] press link 'Restore it from my backup drives...'
+shot 015-un-place
+[#32770] 'BRODALF'
+   0 Button  'Back where it was'
+   0 Button  'Into another folder...'
+   0 Button  'Cancel'
+   UIA: Where should "Work" go?
+[ 133.6] press link 'Back where it was'
+[ 135.7] press link 'Restore 42 files to Work'
+shot 016-un-first
+MAIN 'family.brodalf - BRODALF' | buttons: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (282)...', 'Continue the restore...', 'Change...', 'Add another drive...', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Continue the restore', 'Open the folder', 'Hide the log', 'Close']
+    Edit 'C:\\Users\\runneradmin\\Documents\\Work'
+    Static '9 items   ·   Not on this PC: restore it from the drives its copies are on   ·   6 faded: no drive that is plugged in has them'
+    msctls_statusbar32 'Database: family.brodalf'
+shot 017-un-first2
+MAIN 'family.brodalf - BRODALF' | buttons: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (282)...', 'Continue the restore...', 'Change...', 'Add another drive...', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Continue the restore', 'Open the folder', 'Hide the log', 'Close']
+    Edit 'C:\\Users\\runneradmin\\Documents\\Work'
+    Static '9 items   ·   Not on this PC: restore it from the drives its copies are on   ·   6 faded: no drive that is plugged in has them'
+    msctls_statusbar32 'Database: family.brodalf'
+shot 018-un-scanned
+MAIN 'family.brodalf - BRODALF' | buttons: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (282)...', 'Continue the restore...', 'Change...', 'Add another drive...', '1 warning: show it', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Show what went wrong', 'Hide the log', 'Close']
+    Edit 'C:\\Users\\runneradmin\\Documents\\Work'
+    Static '9 items   ·   Not on this PC: restore it from the drives its copies are on   ·   6 faded: no drive that is plugged in has them'
+    msctls_statusbar32 'Database: family.brodalf'
+   UIA BrodalfWarnings -	missing:1
+
+shot 019-un-both
+MAIN 'family.brodalf - BRODALF' | buttons: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (282)...', 'Continue the restore...', 'Change...', 'Add another drive...', '1 warning: show it', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Show what went wrong', 'Hide the log', 'Close']
+    Edit 'C:\\Users\\runneradmin\\Documents\\Work'
+    Static '9 items   ·   Not on this PC: restore it from the drives its copies are on   ·   1 faded: no drive that is plugged in has it'
+    msctls_statusbar32 'Database: family.brodalf'
+   UIA BrodalfWarnings -	missing:1
+
+[ 158.8] BIG BUTTON 'Continue the restore...'
+shot 020-un-continue
+[#32770] 'BRODALF'
+   0 Button  'Continue the restore'
+   0 Button  'Restore something else'
+   0 Button  'Cancel'
+   UIA: Continue the restore that is waiting?
+   UIA: A restore into C:\Users\runneradmin\Documents\Work is waiting for these drives:
+
+    1. Part1: 242 files (6.3 MB), plugged in
+
+[ 161.3] press link 'Continue the restore'
+shot 021-un-end
+MAIN 'family.brodalf - BRODALF' | buttons: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (282)...', 'Back up to Part2', 'Change...', 'Add another drive...', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Hide the log', 'Close']
+    Edit 'C:\\Users\\runneradmin\\Documents\\Work'
+    Static '9 items'
+    msctls_statusbar32 'Database: family.brodalf'
+shot 022-un-end2
+MAIN 'family.brodalf - BRODALF' | buttons: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (282)...', 'Back up to Part2', 'Change...', 'Add another drive...', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Hide the log', 'Close']
+    Edit 'C:\\Users\\runneradmin\\Documents\\Work'
+    Static '9 items'
+    msctls_statusbar32 'Database: family.brodalf'
+[ 173.6] after continue same 284 missing [] 0 differs [] 0 extra [] 0
+4:19:13 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+4:19:13 PM   1 backup drive is plugged in.
+4:19:13 PM   Part2 is plugged in.
+4:19:13 PM   Scanning C:\Users\runneradmin\Documents\Work
+4:19:13 PM   Backup root C:\Users\runneradmin\Documents\Work cannot be reached, so it was skipped. Nothing in it was marked deleted.
+4:19:13 PM   1 backup root could not be found; nothing in it was marked deleted.
+4:19:13 PM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.
+4:19:27 PM   Restore not finished: 242 files wait for Part1. Restored 42 files (170 KB) into C:\Users\runneradmin\Documents\Work. 242 are on drives that are not plugged in.
+4:19:27 PM   242 files are on drives that are not plugged in. Plug these in, one at a time, and press Restore... after each to continue:
+    1. Part1: 242 files (6.3 MB) 
+4:19:35 PM   Scanning C:\Users\runneradmin\Documents\Work
+4:19:35 PM   Backup root C:\Users\runneradmin\Documents\Work: its restore is not finished, so its 242 files that are not back yet are left as they were. Nothing was marked deleted. Plug in the drive that holds them and continue the restore.
+4:19:35 PM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root's folder does not hold its files, so nothing in it was marked deleted.
+4:19:40 PM   2 backup drives are plugged in.
+4:19:40 PM   Part1 is plugged in. It holds files for the restore that is waiting: press Restore... to continue it.
+4:19:53 PM   Restored 242 files (6.3 MB) into C:\Users\runneradmin\Documents\Work. 42 were already there.
+4:19:53 PM   The restore is complete: every file that has a copy is back.
+4:19:54 PM   Scanning C:\Users\runneradmin\Documents\Work
+4:19:54 PM   Scan done: 284 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 6.4 MB read.
+
+[ 173.7] closed in 0.1
+[ 176.4] === STEP german
+[ 187.8] encrypted 244 in C:\Users\runneradmin\Documents\Work
+windows: [('BRODALF', '#32770'), ('family.brodalf - BRODALF', 'BrodalfMain')]
+shot 023-de-pc-start
+[#32770] 'BRODALF'
+   0 Button  'Red trennen'
+   0 Button  'Dieser PC ist sauber, oder es war keine Ransomware...'
+   0 Button  'Das war ich selbst: angeben, wo die Dateien sind oder dass sie gelöscht wurden...'
+   0 Button  '&Close'
+   UIA: „Work“ wurde vielleicht von Ransomware getroffen
+   UIA: 244 Dateien von Work sind verschwunden, und an ihrer Stelle sind 244 Dateien, die BRODALF nicht kennt: So sieht Ransomware aus, die Dateien verschlüsselt und umbenennt.
+
+Wenn Sie das nicht waren, läuft vielleicht noch Ransomware auf diesem PC, und sie verschlüsselt jedes Laufwerk, das sie findet. Tun Sie dies in dieser Reihenfolge:
+
+1. Trennen Sie jetzt alle Sicherungslaufwerke.
+2. Säubern Sie diesen PC.
+3. Schließen Sie ein Laufwerk nach dem anderen an: BRODALF prüft es und stellt Ihre Dateien wieder her.
+[ 205.4] NO LINK Unplug ['Red trennen', 'Dieser PC ist sauber, oder es war keine Ransomware...', 'Das war ich selbst: angeben, wo die Dateien sind oder dass sie gelöscht wurden...', 'Close', 'Close']
+[#32770] 'BRODALF'
+   0 Button  'Red trennen'
+   0 Button  'Dieser PC ist sauber, oder es war keine Ransomware...'
+   0 Button  'Das war ich selbst: angeben, wo die Dateien sind oder dass sie gelöscht wurden...'
+   0 Button  '&Close'
+   UIA: „Work“ wurde vielleicht von Ransomware getroffen
+   UIA: 244 Dateien von Work sind verschwunden, und an ihrer Stelle sind 244 Dateien, die BRODALF nicht kennt: So sieht Ransomware aus, die Dateien verschlüsselt und umbenennt.
+
+Wenn Sie das nicht waren, läuft vielleicht noch Ransomware auf diesem PC, und sie verschlüsselt jedes Laufwerk, das sie findet. Tun Sie dies in dieser Reihenfolge:
+
+1. Trennen Sie jetzt alle Sicherungslaufwerke.
+2. Säubern Sie diesen PC.
+3. Schließen Sie ein Laufwerk nach dem anderen an: BRODALF prüft es und stellt Ihre Dateien wieder her.
+shot 024-de-pc-unplugged
+[#32770] 'BRODALF'
+   0 Button  'Red trennen'
+   0 Button  'Dieser PC ist sauber, oder es war keine Ransomware...'
+   0 Button  'Das war ich selbst: angeben, wo die Dateien sind oder dass sie gelöscht wurden...'
+   0 Button  '&Close'
+   UIA: „Work“ wurde vielleicht von Ransomware getroffen
+   UIA: 244 Dateien von Work sind verschwunden, und an ihrer Stelle sind 244 Dateien, die BRODALF nicht kennt: So sieht Ransomware aus, die Dateien verschlüsselt und umbenennt.
+
+Wenn Sie das nicht waren, läuft vielleicht noch Ransomware auf diesem PC, und sie verschlüsselt jedes Laufwerk, das sie findet. Tun Sie dies in dieser Reihenfolge:
+
+1. Trennen Sie jetzt alle Sicherungslaufwerke.
+2. Säubern Sie diesen PC.
+3. Schließen Sie ein Laufwerk nach dem anderen an: BRODALF prüft es und stellt Ihre Dateien wieder her.
+MAIN 'family.brodalf - BRODALF' | buttons: ['~Jetzt scannen', '~Sichern...', '~Laufwerk prüfen...', '~Wiederherstellen...', '~Laufwerke...', '~Einstellungen...', '~Gefährdete Dateien (keine)...', 'Red trennen', 'Dieser PC ist sauber...', 'Weitere Möglichkeiten...', '~Quellordner hinzufügen...', '~Mit Stern markieren', '~Verschlüsseln...', '~Was ausgelassen wird...', '~Mehr ▾', 'Anzeigen, was schiefgegangen ist', 'Protokoll ausblenden', 'Schließen']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 Elemente'
+    msctls_statusbar32 'Datenbank: family.brodalf'
+   UIA BrodalfWarnings 0	missing:1
+
+shot 025-de-pc-out
+MAIN 'family.brodalf - BRODALF' | buttons: ['Jetzt scannen', 'Sichern...', 'Laufwerk prüfen...', 'Wiederherstellen...', 'Laufwerke...', 'Einstellungen...', 'Gefährdete Dateien (keine)...', 'Dieser PC ist sauber...', 'Weitere Möglichkeiten...', 'Quellordner hinzufügen...', 'Mit Stern markieren', 'Verschlüsseln...', 'Was ausgelassen wird...', 'Mehr ▾', 'Anzeigen, was schiefgegangen ist', 'Protokoll ausblenden', 'Schließen']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 Elemente'
+    msctls_statusbar32 'Datenbank: family.brodalf'
+   UIA BrodalfWarnings 0	missing:1
+
+[ 216.9] BIG BUTTON 'Dieser PC ist sauber...'
+shot 026-de-clean-ask
+[#32770] 'BRODALF'
+   0 Button  'Noch nicht'
+   0 Button  'Dieser PC ist sauber, oder es war keine Ransomware'
+   0 Button  '&Close'
+   UIA: Ist dieser PC sauber?
+   UIA: Vielleicht läuft noch Ransomware auf diesem PC, und sie verschlüsselt jedes Laufwerk, das sie findet. Bevor Sie ja sagen:
+
+1. Lassen Sie alle Sicherungslaufwerke getrennt, und nehmen Sie diesen PC vom Netz.
+
+2. Lassen Sie die Windows-Sicherheit danach suchen: Viren- & Bedrohungsschutz, Scanoptionen, Offlineüberprüfung. Um sicherzugehen, installieren Sie Windows neu.
+
+3. Schließen Sie danach ein Sicherungslaufwerk nach dem anderen an.
+[ 218.3] press link 'Dieser PC ist sauber, oder es war keine Ransomware'
+shot 027-de-pc-clean
+MAIN 'family.brodalf - BRODALF' | buttons: ['Jetzt scannen', 'Sichern...', 'Laufwerk prüfen...', 'Wiederherstellen...', 'Laufwerke...', 'Einstellungen...', 'Gefährdete Dateien (keine)...', 'Wiederherstellen...', 'Weitere Möglichkeiten...', 'Quellordner hinzufügen...', 'Mit Stern markieren', 'Verschlüsseln...', 'Was ausgelassen wird...', 'Mehr ▾', 'Anzeigen, was schiefgegangen ist', 'Protokoll ausblenden', 'Schließen']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 Elemente'
+    msctls_statusbar32 'Datenbank: family.brodalf'
+   UIA BrodalfWarnings 0	missing:1
+
+shot 028-de-red-in
+MAIN 'family.brodalf - BRODALF' | buttons: ['Jetzt scannen', 'Sichern...', 'Laufwerk prüfen...', 'Wiederherstellen...', 'Laufwerke...', 'Einstellungen...', 'Gefährdete Dateien (keine)...', 'Wiederherstellen...', 'Weitere Möglichkeiten...', 'Quellordner hinzufügen...', 'Mit Stern markieren', 'Verschlüsseln...', 'Was ausgelassen wird...', 'Mehr ▾', 'Anzeigen, was schiefgegangen ist', 'Protokoll ausblenden', 'Schließen']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 Elemente'
+    msctls_statusbar32 'Datenbank: family.brodalf'
+   UIA BrodalfWarnings 0	missing:1
+
+[ 233.6] BIG BUTTON 'Wiederherstellen...'
+shot 029-de-place
+[#32770] 'BRODALF'
+   0 Button  'In einen neuen Ordner neben dem alten'
+   0 Button  'In einen anderen Ordner...'
+   0 Button  'Cancel'
+   UIA: Wohin soll „Work“?
+[ 235.1] press link 'In einen neuen Ordner neben dem alten'
+shot 030-de-restored
+[#32770] 'BRODALF'
+   0 Button  'Ab hier sichern'
+   0 Button  'Jetzt nicht'
+   UIA: Diesen Ordner ab jetzt als „Work“ sichern?
+   UIA: Jede Datei von „Work“, die eine Kopie hat, ist in C:\Users\runneradmin\Documents\Work (wiederhergestellt 2026-12-23) wiederhergestellt, und BRODALF konnte den Ordner an seinem alten Ort, C:\Users\runneradmin\Documents\Work, nicht finden. Wenn Sie zustimmen, sichert BRODALF C:\Users\runneradmin\Documents\Work (wiederhergestellt 2026-12-23) als „Work“: Seine Dateien behalten ihre Versionen und ihre Kopien auf Ihren Laufwerken.
+MAIN 'family.brodalf - BRODALF' | buttons: ['~Jetzt scannen', '~Sichern...', '~Laufwerk prüfen...', '~Wiederherstellen...', '~Laufwerke...', '~Einstellungen...', 'Gefährdete Dateien (keine)...', 'Wiederherstellen...', 'Weitere Möglichkeiten...', '~Quellordner hinzufügen...', '~Mit Stern markieren', '~Verschlüsseln...', '~Was ausgelassen wird...', '~Mehr ▾', 'Ordner öffnen', 'Protokoll ausblenden', 'Schließen']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 Elemente'
+    msctls_statusbar32 'Datenbank: family.brodalf'
+   UIA BrodalfWarnings 0	missing:1
+
+shot 031-de-restored2
+[#32770] 'BRODALF'
+   0 Button  'Ab hier sichern'
+   0 Button  'Jetzt nicht'
+   UIA: Diesen Ordner ab jetzt als „Work“ sichern?
+   UIA: Jede Datei von „Work“, die eine Kopie hat, ist in C:\Users\runneradmin\Documents\Work (wiederhergestellt 2026-12-23) wiederhergestellt, und BRODALF konnte den Ordner an seinem alten Ort, C:\Users\runneradmin\Documents\Work, nicht finden. Wenn Sie zustimmen, sichert BRODALF C:\Users\runneradmin\Documents\Work (wiederhergestellt 2026-12-23) als „Work“: Seine Dateien behalten ihre Versionen und ihre Kopien auf Ihren Laufwerken.
+MAIN 'family.brodalf - BRODALF' | buttons: ['~Jetzt scannen', '~Sichern...', '~Laufwerk prüfen...', '~Wiederherstellen...', '~Laufwerke...', '~Einstellungen...', 'Gefährdete Dateien (keine)...', 'Wiederherstellen...', 'Weitere Möglichkeiten...', '~Quellordner hinzufügen...', '~Mit Stern markieren', '~Verschlüsseln...', '~Was ausgelassen wird...', '~Mehr ▾', 'Ordner öffnen', 'Protokoll ausblenden', 'Schließen']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 Elemente'
+    msctls_statusbar32 'Datenbank: family.brodalf'
+   UIA BrodalfWarnings 0	missing:1
+
+[ 253.0] press link 'Ab hier sichern'
+shot 032-de-end
+MAIN 'family.brodalf - BRODALF' | buttons: ['Jetzt scannen', 'Sichern...', 'Laufwerk prüfen...', 'Wiederherstellen...', 'Laufwerke...', 'Einstellungen...', 'Gefährdete Dateien (keine)...', 'Red prüfen', 'Ändern...', 'Weiteres Laufwerk hinzufügen...', 'Quellordner hinzufügen...', 'Mit Stern markieren', 'Verschlüsseln...', 'Was ausgelassen wird...', 'Mehr ▾', 'Protokoll ausblenden', 'Schließen']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 Elemente'
+    msctls_statusbar32 'Datenbank: family.brodalf'
+[ 257.5] closed in 0.1
+[ 265.5] encrypted 244 in C:\Users\runneradmin\Documents\Work
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+shot 033-de-mass
+MAIN 'family.brodalf - BRODALF' | buttons: ['Jetzt scannen', 'Sichern...', 'Laufwerk prüfen...', 'Wiederherstellen...', 'Laufwerke...', 'Einstellungen...', 'Gefährdete Dateien (289)...', 'Geänderte Dateien ansehen...', 'Red trennen', 'Quellordner hinzufügen...', 'Mit Stern markieren', 'Verschlüsseln...', 'Was ausgelassen wird...', 'Mehr ▾', 'Protokoll ausblenden', 'Schließen']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 Elemente'
+    msctls_statusbar32 'Datenbank: family.brodalf'
+   UIA BrodalfWarnings 0	mass:1
+
+[ 278.8] BIG BUTTON 'Geänderte Dateien ansehen...'
+shot 034-de-review
+[#32770] 'Seit der Kopie auf dem Laufwerk geändert'
+   1080 Static  '244 Dateien wurden geändert, seit ihre Kopien auf Red (Standort: shelf Red) erstellt wurden (7 MB). Wenn diese Änderungen nicht von Ihnen sind, trennen Sie Ihre Sicherungslaufwerke jetzt, säubern Sie diesen PC, und stellen Sie erst dann alle Dateien so wieder her, wie sie waren. Sind sie von Ihnen, sichern Sie sie.'
+   1082 Button  'Diese Änderungen auf Red sichern'
+   1083 Button (grey) 'Kopie vom Laufwerk wiederherstellen...'
+   1084 Button  'Alle so wiederherstellen, wie sie waren...'
+   2 Button  'Schließen'
+   UIA: 244 Dateien wurden geändert, seit ihre Kopien auf Red (Standort: shelf Red) erstellt wurden (7 MB). Wenn diese Änderungen nicht von Ihnen sind, trennen Sie Ihre Sicherungslaufwerke jetzt, säubern Sie diesen PC, und stellen Sie erst dann alle Dateien so wieder her, wie sie waren. Sind sie von Ihnen, sichern Sie sie.
+   UIA: Work\2023\Bericht über Ärger 00.docx
+   UIA: Geändert (Version 2, das Laufwerk hat 1)
+   UIA: 23.12.2026 16:21
+   UIA: 52 KB
+   UIA: Work\2023\Bericht über Ärger 01.docx
+   UIA: Geändert (Version 2, das Laufwerk hat 1)
+   UIA: 23.12.2026 16:21
+   UIA: 48 KB
+   UIA: Work\2023\Bericht über Ärger 02.docx
+   UIA: Geändert (Version 2, das Laufwerk hat 1)
+   UIA: 23.12.2026 16:21
+   UIA: 1,3 KB
+   UIA: Work\2023\Bericht über Ärger 03.docx
+   UIA: Geändert (Version 2, das Laufwerk hat 1)
+   UIA: 23.12.2026 16:21
+   UIA: 4,2 KB
+   UIA: Work\2023\Bericht über Ärger 04.docx
+   UIA: Geändert (Version 2, das Laufwerk hat 1)
+   UIA: 23.12.2026 16:21
+   UIA: 46 KB
+   UIA: Work\2023\Bericht über Ärger 05.docx
+   UIA: Geändert (Version 2, das Laufwerk hat 1)
+   UIA: 23.12.2026 16:21
+[ 283.7] closed in 0.1
+[ 296.4] encrypted 293 in Y:\BRODALF
+windows: [('BRODALF', '#32770'), ('family.brodalf - BRODALF', 'BrodalfMain')]
+shot 035-de-hit
+[#32770] 'BRODALF'
+   0 Button  'Sicherungslaufwerke trennen'
+   0 Button  'Dieser PC ist sauber, oder es war keine Ransomware...'
+   0 Button  '&Close'
+   UIA: Blue (Standort: shelf Blue) sieht aus wie von Ransomware getroffen
+   UIA: Wo die Kopien waren, sind andere Dateien oder Inhalte, daher zählen sie nicht, und es wird nichts darauf geschrieben.
+
+Wenn Sie das nicht waren, läuft vielleicht noch Ransomware auf diesem PC, und sie verschlüsselt jedes Laufwerk, das sie findet. Tun Sie dies in dieser Reihenfolge:
+
+1. Trennen Sie jetzt alle Sicherungslaufwerke.
+2. Säubern Sie diesen PC.
+3. Schließen Sie ein Laufwerk nach dem anderen an: BRODALF prüft es und stellt Ihre Dateien wieder her.
+MAIN 'family.brodalf - BRODALF' | buttons: ['~Jetzt scannen', '~Sichern...', '~Laufwerk prüfen...', '~Wiederherstellen...', '~Laufwerke...', '~Einstellungen...', '~Gefährdete Dateien...', 'Ändern...', 'Dieser PC ist sauber...', '~Quellordner hinzufügen...', '~Mit Stern markieren', '~Verschlüsseln...', '~Was ausgelassen wird...', '~Mehr ▾', 'Protokoll ausblenden']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 Elemente'
+    msctls_statusbar32 'Datenbank: family.brodalf'
+   UIA BrodalfWarnings 0	hit:2
+
+[ 305.0] closed in 0.1
+windows: [('BRODALF', 'BrodalfMain')]
+shot 036-de-home-0
+[#32770] 'BRODALF'
+   0 Button  'Recover it'
+   0 Button  'Cancel'
+   UIA: Recover your database from the drive Red (Z:)?
+   UIA: The newest copy there is version 6, saved 12/23/2026 4:22 PM (today). BRODALF copies it to this PC and opens it; nothing on the drive changes. What was backed up after it was saved is not in it: the scan that follows finds what changed since.
+[ 322.4] press link 'Recover it'
+shot 037-de-home-1
+FILE DIALOG Choose where to keep your database on this PC
+[ 325.9] filedlg 'Choose where to keep your database on this PC' proposed ['My backups (recovered)']
+shot 038-de-home-2
+[#32770] 'BRODALF'
+   0 Button  'It is somewhere else: choose where...'
+   0 Button  'Restore it from my backup drives...'
+   0 Button  'Leave it for now'
+   UIA: "Family" cannot be found
+   UIA: C:\Users\runneradmin\Pictures\Family was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+[ 335.1] press link 'Restore it from my backup drives...'
+shot 039-de-home-3
+[#32770] 'BRODALF'
+   0 Button  'Back where it was'
+   0 Button  'Into another folder...'
+   0 Button  'Cancel'
+   UIA: Where should "Family" go?
+[ 344.5] press link 'Back where it was'
+shot 040-de-home-4
+[#32770] 'BRODALF'
+   0 Button  'It is somewhere else: choose where...'
+   0 Button  'Restore it from my backup drives...'
+   0 Button  'Leave it for now'
+   UIA: "Work" cannot be found
+   UIA: C:\Users\runneradmin\Documents\Work was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+[ 352.8] press link 'Restore it from my backup drives...'
+shot 041-de-home-5
+[#32770] 'BRODALF'
+   0 Button  'Back where it was'
+   0 Button  'Into another folder...'
+   0 Button  'Cancel'
+   UIA: Where should "Work" go?
+[ 362.1] press link 'Back where it was'
+shot 042-de-home-end
+MAIN 'family2.brodalf - BRODALF' | buttons: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (289)...', 'Set up another drive...', 'Change...', 'Add another drive...', '1 warning: show it', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Hide the log', 'Close']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 items'
+    msctls_statusbar32 'Database: family2.brodalf'
+   UIA BrodalfWarnings -	recovered
+
+4:22:38 PM   Database recovered from the drive Red (Z:), the copy saved 12/23/2026 4:22 PM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.
+4:22:38 PM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.
+4:22:38 PM   1 backup drive is plugged in.
+4:22:38 PM   Red (location: shelf Red) is plugged in.
+4:22:38 PM   Scanning C:\Users\runneradmin\Documents\Work
+4:22:38 PM   Backup root C:\Users\runneradmin\Documents\Work cannot be reached, so it was skipped. Nothing in it was marked deleted.
+4:22:38 PM   Scanning C:\Users\runneradmin\Pictures\Family
+4:22:38 PM   Backup root C:\Users\runneradmin\Pictures\Family cannot be reached, so it was skipped. Nothing in it was marked deleted.
+4:22:38 PM   2 backup roots could not be found; nothing in them was marked deleted.
+4:22:38 PM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+4:23:14 PM   Restored 45 files (87 MB) into C:\Users\runneradmin\Pictures\Family.
+4:23:16 PM   Restored 244 files (7.1 MB) into C:\Users\runneradmin\Documents\Work.
+4:23:16 PM   Scanning C:\Users\runneradmin\Documents\Work
+4:23:16 PM   Scanning C:\Users\runneradmin\Pictures\Family
+4:23:16 PM   Scan done: 289 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 94 MB read.
+
+[ 371.7] closed in 0.1
+windows: [('BRODALF', '#32770'), ('family.brodalf - BRODALF', 'BrodalfMain')]
+shot 043-de-missing
+[#32770] 'BRODALF'
+   0 Button  'Er ist woanders: Ort wählen...'
+   0 Button  'Von meinen Sicherungslaufwerken wiederherstellen...'
+   0 Button  'Vorerst so lassen'
+   UIA: „Work“ wurde nicht gefunden
+   UIA: C:\Users\runneradmin\Documents\Work war beim Scan von BRODALF nicht da. Nichts darin wird als gelöscht markiert. Wenn der Ordner woanders ist, etwa unter einem anderen Benutzernamen oder einem anderen Laufwerksbuchstaben, wählen Sie, wo er jetzt ist: Seine Dateien behalten ihre Kopien und ihren Verlauf.
+MAIN 'family.brodalf - BRODALF' | buttons: ['~Jetzt scannen', '~Sichern...', '~Laufwerk prüfen...', '~Wiederherstellen...', '~Laufwerke...', '~Einstellungen...', '~Gefährdete Dateien (289)...', 'Weiteres Laufwerk einrichten...', 'Neuen Ort angeben...', 'Wiederherstellen...', '~Quellordner hinzufügen...', '~Mit Stern markieren', '~Verschlüsseln...', '~Was ausgelassen wird...', '~Mehr ▾', 'Anzeigen, was schiefgegangen ist', 'Protokoll ausblenden', 'Schließen']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 Elemente'
+    msctls_statusbar32 'Datenbank: family.brodalf'
+   UIA BrodalfWarnings 0	missing:1
+
+[ 386.4] BIG BUTTON 'Weiteres Laufwerk einrichten...'
+shot 044-de-missing-ask
+[#32770] 'BRODALF'
+   0 Button  'Er ist woanders: Ort wählen...'
+   0 Button  'Von meinen Sicherungslaufwerken wiederherstellen...'
+   0 Button  'Vorerst so lassen'
+   UIA: „Work“ wurde nicht gefunden
+   UIA: C:\Users\runneradmin\Documents\Work war beim Scan von BRODALF nicht da. Nichts darin wird als gelöscht markiert. Wenn der Ordner woanders ist, etwa unter einem anderen Benutzernamen oder einem anderen Laufwerksbuchstaben, wählen Sie, wo er jetzt ist: Seine Dateien behalten ihre Kopien und ihren Verlauf.
+[ 388.9] closed in 0.0
+[ 390.3] === STEP spanish
+[ 402.7] encrypted 244 in C:\Users\runneradmin\Documents\Work
+windows: [('BRODALF', '#32770'), ('family.brodalf - BRODALF', 'BrodalfMain')]
+shot 045-es-pc-start
+[#32770] 'BRODALF'
+   0 Button  'Desconectar Red'
+   0 Button  'Este PC está limpio, o no era ransomware...'
+   0 Button  'Lo hice yo: indicar dónde están los archivos o que se eliminaron...'
+   0 Button  '&Close'
+   UIA: "Work" puede haber sufrido un ataque de ransomware
+   UIA: Faltan 244 archivos de Work, y en su lugar hay 244 archivos que BRODALF no conoce: así queda todo cuando un ransomware cifra archivos y les cambia el nombre.
+
+Si no fuiste tú, puede que siga habiendo ransomware en este PC, y cifra todas las unidades que encuentra. Haz esto, en este orden:
+
+1. Desconecta ahora todas las unidades de copia de seguridad.
+2. Limpia este PC.
+3. Conecta las unidades de una en una: BRODALF comprueba cada una y restaura tus archivos.
+[ 409.0] press link 'Desconectar Red'
+shot 046-es-pc-unplugged
+[#32770] 'BRODALF'
+   0 Button  'Este PC está limpio, o no era ransomware...'
+   0 Button  '&Close'
+   UIA: Desconecta ahora las unidades de copia de seguridad
+   UIA: Red (ubicación: shelf Red): sácala ahora. Si está dentro de este PC, apágalo y quita la unidad.
+
+Después limpia este PC, y no le conectes antes ninguna unidad de copia de seguridad. Cuando esté limpio, pulsa el botón de la parte superior de la ventana: BRODALF comprueba entonces las unidades y restaura tus archivos.
+MAIN 'family.brodalf - BRODALF' | buttons: ['~Analizar ahora', '~Hacer copia de seguridad...', '~Comprobar unidad...', '~Restaurar...', '~Unidades...', '~Configuración...', '~Archivos en riesgo (ninguno)...', 'Desconectar Red', 'Este PC está limpio...', 'Otras opciones...', '~Añadir carpeta de origen...', '~Destacar', '~Cifrar...', '~Qué excluir...', '~Más ▾', 'Mostrar qué salió mal', 'Ocultar el registro', 'Cerrar']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 elementos'
+    msctls_statusbar32 'Base de datos: family.brodalf'
+   UIA BrodalfWarnings 0	missing:1
+
+shot 047-es-pc-out
+MAIN 'family.brodalf - BRODALF' | buttons: ['Analizar ahora', 'Hacer copia de seguridad...', 'Comprobar unidad...', 'Restaurar...', 'Unidades...', 'Configuración...', 'Archivos en riesgo (ninguno)...', 'Este PC está limpio...', 'Otras opciones...', 'Añadir carpeta de origen...', 'Destacar', 'Cifrar...', 'Qué excluir...', 'Más ▾', 'Mostrar qué salió mal', 'Ocultar el registro', 'Cerrar']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 elementos'
+    msctls_statusbar32 'Base de datos: family.brodalf'
+   UIA BrodalfWarnings 0	missing:1
+
+[ 421.3] BIG BUTTON 'Este PC está limpio...'
+shot 048-es-clean-ask
+[#32770] 'BRODALF'
+   0 Button  'Todavía no'
+   0 Button  'Este PC está limpio, o no era ransomware'
+   0 Button  '&Close'
+   UIA: ¿Está limpio este PC?
+   UIA: Puede que siga habiendo ransomware en este PC, y cifra todas las unidades que encuentra. Antes de decir que sí:
+
+1. Deja desconectadas todas las unidades de copia de seguridad y desconecta este PC de la red.
+
+2. Haz que Seguridad de Windows lo busque: Protección contra virus y amenazas, Opciones de examen, el examen sin conexión. Para mayor seguridad, vuelve a instalar Windows.
+
+3. Después conecta las unidades de copia de seguridad de una en una.
+[ 422.8] press link 'Este PC está limpio, o no era ransomware'
+shot 049-es-pc-clean
+MAIN 'family.brodalf - BRODALF' | buttons: ['Analizar ahora', 'Hacer copia de seguridad...', 'Comprobar unidad...', 'Restaurar...', 'Unidades...', 'Configuración...', 'Archivos en riesgo (ninguno)...', 'Restaurarla...', 'Otras opciones...', 'Añadir carpeta de origen...', 'Destacar', 'Cifrar...', 'Qué excluir...', 'Más ▾', 'Mostrar qué salió mal', 'Ocultar el registro', 'Cerrar']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 elementos'
+    msctls_statusbar32 'Base de datos: family.brodalf'
+   UIA BrodalfWarnings 0	missing:1
+
+shot 050-es-red-in
+MAIN 'family.brodalf - BRODALF' | buttons: ['Analizar ahora', 'Hacer copia de seguridad...', 'Comprobar unidad...', 'Restaurar...', 'Unidades...', 'Configuración...', 'Archivos en riesgo (ninguno)...', 'Restaurarla...', 'Otras opciones...', 'Añadir carpeta de origen...', 'Destacar', 'Cifrar...', 'Qué excluir...', 'Más ▾', 'Mostrar qué salió mal', 'Ocultar el registro', 'Cerrar']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 elementos'
+    msctls_statusbar32 'Base de datos: family.brodalf'
+   UIA BrodalfWarnings 0	missing:1
+
+[ 438.1] BIG BUTTON 'Restaurarla...'
+shot 051-es-place
+[#32770] 'BRODALF'
+   0 Button  'En una carpeta nueva junto a la antigua'
+   0 Button  'En otra carpeta...'
+   0 Button  'Cancel'
+   UIA: ¿Dónde poner "Work"?
+[ 439.7] press link 'En una carpeta nueva junto a la antigua'
+shot 052-es-restored
+[#32770] 'BRODALF'
+   0 Button  'Hacer copia desde aquí'
+   0 Button  'Ahora no'
+   UIA: ¿Hacer copia de seguridad de esta carpeta como "Work" a partir de ahora?
+   UIA: Todos los archivos de "Work" que tienen copia están restaurados en C:\Users\runneradmin\Documents\Work (restaurada 2026-12-23), y BRODALF no encontró la carpeta en su lugar anterior, C:\Users\runneradmin\Documents\Work. Si dices que sí, BRODALF hace copia de seguridad de C:\Users\runneradmin\Documents\Work (restaurada 2026-12-23) como "Work": sus archivos conservan sus versiones y sus copias en tus unidades.
+MAIN 'family.brodalf - BRODALF' | buttons: ['~Analizar ahora', '~Hacer copia de seguridad...', '~Comprobar unidad...', '~Restaurar...', '~Unidades...', '~Configuración...', 'Archivos en riesgo (ninguno)...', 'Restaurarla...', 'Otras opciones...', '~Añadir carpeta de origen...', '~Destacar', '~Cifrar...', '~Qué excluir...', '~Más ▾', 'Abrir la carpeta', 'Ocultar el registro', 'Cerrar']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 elementos'
+    msctls_statusbar32 'Base de datos: family.brodalf'
+   UIA BrodalfWarnings 0	missing:1
+
+shot 053-es-restored2
+[#32770] 'BRODALF'
+   0 Button  'Hacer copia desde aquí'
+   0 Button  'Ahora no'
+   UIA: ¿Hacer copia de seguridad de esta carpeta como "Work" a partir de ahora?
+   UIA: Todos los archivos de "Work" que tienen copia están restaurados en C:\Users\runneradmin\Documents\Work (restaurada 2026-12-23), y BRODALF no encontró la carpeta en su lugar anterior, C:\Users\runneradmin\Documents\Work. Si dices que sí, BRODALF hace copia de seguridad de C:\Users\runneradmin\Documents\Work (restaurada 2026-12-23) como "Work": sus archivos conservan sus versiones y sus copias en tus unidades.
+MAIN 'family.brodalf - BRODALF' | buttons: ['~Analizar ahora', '~Hacer copia de seguridad...', '~Comprobar unidad...', '~Restaurar...', '~Unidades...', '~Configuración...', 'Archivos en riesgo (ninguno)...', 'Restaurarla...', 'Otras opciones...', '~Añadir carpeta de origen...', '~Destacar', '~Cifrar...', '~Qué excluir...', '~Más ▾', 'Abrir la carpeta', 'Ocultar el registro', 'Cerrar']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 elementos'
+    msctls_statusbar32 'Base de datos: family.brodalf'
+   UIA BrodalfWarnings 0	missing:1
+
+[ 459.5] press link 'Hacer copia desde aquí'
+shot 054-es-end
+MAIN 'family.brodalf - BRODALF' | buttons: ['Analizar ahora', 'Hacer copia de seguridad...', 'Comprobar unidad...', 'Restaurar...', 'Unidades...', 'Configuración...', 'Archivos en riesgo (ninguno)...', 'Comprobar Red', 'Cambiar...', 'Añadir otra unidad...', 'Añadir carpeta de origen...', 'Destacar', 'Cifrar...', 'Qué excluir...', 'Más ▾', 'Ocultar el registro', 'Cerrar']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 elementos'
+    msctls_statusbar32 'Base de datos: family.brodalf'
+[ 464.2] closed in 0.2
+[ 484.5] encrypted 244 in C:\Users\runneradmin\Documents\Work
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+shot 055-es-mass
+MAIN 'family.brodalf - BRODALF' | buttons: ['Analizar ahora', 'Hacer copia de seguridad...', 'Comprobar unidad...', 'Restaurar...', 'Unidades...', 'Configuración...', 'Archivos en riesgo (289)...', 'Revisar los archivos cambiados...', 'Desconectar Red', 'Añadir carpeta de origen...', 'Destacar', 'Cifrar...', 'Qué excluir...', 'Más ▾', 'Ocultar el registro', 'Cerrar']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 elementos'
+    msctls_statusbar32 'Base de datos: family.brodalf'
+   UIA BrodalfWarnings 0	mass:1
+
+[ 494.0] BIG BUTTON 'Revisar los archivos cambiados...'
+shot 056-es-review
+[#32770] 'Cambiados desde la copia de la unidad'
+   1080 Static  '244 archivos han cambiado desde que se hicieron sus copias en Red (ubicación: shelf Red) (6,8 MB). Si no hiciste tú estos cambios, desconecta ahora tus unidades de copia de seguridad, limpia este PC y solo después restaura todos los archivos como estaban. Si los hiciste tú, haz copia de seguridad de ellos.'
+   1082 Button  'Copiar estos cambios en Red'
+   1083 Button (grey) 'Restaurar la copia de la unidad...'
+   1084 Button  'Restaurar todos estos como estaban...'
+   2 Button  'Cerrar'
+   UIA: 244 archivos han cambiado desde que se hicieron sus copias en Red (ubicación: shelf Red) (6,8 MB). Si no hiciste tú estos cambios, desconecta ahora tus unidades de copia de seguridad, limpia este PC y solo después restaura todos los archivos como estaban. Si los hiciste tú, haz copia de seguridad de ellos.
+   UIA: Work\2023\Bericht über Ärger 00.docx
+   UIA: Cambiado (versión 2, la unidad tiene la 1)
+   UIA: 23/12/2026 16:25
+   UIA: 6,4 KB
+   UIA: Work\2023\Bericht über Ärger 01.docx
+   UIA: Cambiado (versión 2, la unidad tiene la 1)
+   UIA: 23/12/2026 16:25
+   UIA: 7,1 KB
+   UIA: Work\2023\Bericht über Ärger 02.docx
+   UIA: Cambiado (versión 2, la unidad tiene la 1)
+   UIA: 23/12/2026 16:25
+   UIA: 33 KB
+   UIA: Work\2023\Bericht über Ärger 03.docx
+   UIA: Cambiado (versión 2, la unidad tiene la 1)
+   UIA: 23/12/2026 16:25
+   UIA: 32 KB
+   UIA: Work\2023\Bericht über Ärger 04.docx
+   UIA: Cambiado (versión 2, la unidad tiene la 1)
+   UIA: 23/12/2026 16:25
+   UIA: 7,2 KB
+   UIA: Work\2023\Bericht über Ärger 05.docx
+   UIA: Cambiado (versión 2, la unidad tiene la 1)
+   UIA: 23/12/2026 16:25
+[ 498.7] closed in 0.1
+[ 510.4] encrypted 293 in Y:\BRODALF
+windows: [('BRODALF', '#32770'), ('family.brodalf - BRODALF', 'BrodalfMain')]
+shot 057-es-hit
+[#32770] 'BRODALF'
+   0 Button  'Desconectar las unidades de copia'
+   0 Button  'Este PC está limpio, o no era ransomware...'
+   0 Button  '&Close'
+   UIA: Blue (ubicación: shelf Blue) parece afectada por ransomware
+   UIA: Hay otros archivos o contenidos donde estaban sus copias, así que no cuentan, y no se escribe nada en ella.
+
+Si no fuiste tú, puede que siga habiendo ransomware en este PC, y cifra todas las unidades que encuentra. Haz esto, en este orden:
+
+1. Desconecta ahora todas las unidades de copia de seguridad.
+2. Limpia este PC.
+3. Conecta las unidades de una en una: BRODALF comprueba cada una y restaura tus archivos.
+MAIN 'family.brodalf - BRODALF' | buttons: ['~Analizar ahora', '~Hacer copia de seguridad...', '~Comprobar unidad...', '~Restaurar...', '~Unidades...', '~Configuración...', '~Archivos en riesgo...', 'Cambiar...', 'Este PC está limpio...', '~Añadir carpeta de origen...', '~Destacar', '~Cifrar...', '~Qué excluir...', '~Más ▾', 'Ocultar el registro']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 elementos'
+    msctls_statusbar32 'Base de datos: family.brodalf'
+   UIA BrodalfWarnings 0	hit:2
+
+[ 519.0] closed in 0.1
+windows: [('BRODALF', 'BrodalfMain')]
+shot 058-es-home-0
+[#32770] 'BRODALF'
+   0 Button  'Recover it'
+   0 Button  'Cancel'
+   UIA: Recover your database from the drive Red (Z:)?
+   UIA: The newest copy there is version 6, saved 12/23/2026 4:25 PM (today). BRODALF copies it to this PC and opens it; nothing on the drive changes. What was backed up after it was saved is not in it: the scan that follows finds what changed since.
+[ 536.1] press link 'Recover it'
+shot 059-es-home-1
+FILE DIALOG Choose where to keep your database on this PC
+[ 539.5] filedlg 'Choose where to keep your database on this PC' proposed ['My backups (recovered)']
+shot 060-es-home-2
+[#32770] 'BRODALF'
+   0 Button  'It is somewhere else: choose where...'
+   0 Button  'Restore it from my backup drives...'
+   0 Button  'Leave it for now'
+   UIA: "Family" cannot be found
+   UIA: C:\Users\runneradmin\Pictures\Family was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+[ 549.1] press link 'Restore it from my backup drives...'
+shot 061-es-home-3
+[#32770] 'BRODALF'
+   0 Button  'Back where it was'
+   0 Button  'Into another folder...'
+   0 Button  'Cancel'
+   UIA: Where should "Family" go?
+[ 558.7] press link 'Back where it was'
+shot 062-es-home-4
+[#32770] 'BRODALF'
+   0 Button  'It is somewhere else: choose where...'
+   0 Button  'Restore it from my backup drives...'
+   0 Button  'Leave it for now'
+   UIA: "Work" cannot be found
+   UIA: C:\Users\runneradmin\Documents\Work was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+[ 567.3] press link 'Restore it from my backup drives...'
+shot 063-es-home-5
+[#32770] 'BRODALF'
+   0 Button  'Back where it was'
+   0 Button  'Into another folder...'
+   0 Button  'Cancel'
+   UIA: Where should "Work" go?
+[ 577.0] press link 'Back where it was'
+shot 064-es-home-end
+MAIN 'family2.brodalf - BRODALF' | buttons: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (289)...', 'Set up another drive...', 'Change...', 'Add another drive...', '1 warning: show it', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Hide the log', 'Close']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 items'
+    msctls_statusbar32 'Database: family2.brodalf'
+   UIA BrodalfWarnings -	recovered
+
+4:26:11 PM   Database recovered from the drive Red (Z:), the copy saved 12/23/2026 4:25 PM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.
+4:26:11 PM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.
+4:26:11 PM   1 backup drive is plugged in.
+4:26:11 PM   Red (location: shelf Red) is plugged in.
+4:26:11 PM   Scanning C:\Users\runneradmin\Documents\Work
+4:26:11 PM   Backup root C:\Users\runneradmin\Documents\Work cannot be reached, so it was skipped. Nothing in it was marked deleted.
+4:26:11 PM   Scanning C:\Users\runneradmin\Pictures\Family
+4:26:11 PM   Backup root C:\Users\runneradmin\Pictures\Family cannot be reached, so it was skipped. Nothing in it was marked deleted.
+4:26:11 PM   2 backup roots could not be found; nothing in them was marked deleted.
+4:26:11 PM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+4:26:49 PM   Restored 45 files (91 MB) into C:\Users\runneradmin\Pictures\Family.
+4:26:51 PM   Restored 244 files (6.6 MB) into C:\Users\runneradmin\Documents\Work.
+4:26:51 PM   Scanning C:\Users\runneradmin\Documents\Work
+4:26:51 PM   Scanning C:\Users\runneradmin\Pictures\Family
+4:26:51 PM   Scan done: 289 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 97 MB read.
+
+[ 586.7] closed in 0.1
+windows: [('BRODALF', '#32770'), ('family.brodalf - BRODALF', 'BrodalfMain')]
+shot 065-es-missing
+[#32770] 'BRODALF'
+   0 Button  'Está en otro sitio: elegir dónde...'
+   0 Button  'Restaurarla desde mis unidades de copia de seguridad...'
+   0 Button  'Dejarla por ahora'
+   UIA: No se encuentra "Work"
+   UIA: C:\Users\runneradmin\Documents\Work no estaba cuando BRODALF hizo el análisis. No se marca nada de su contenido como eliminado. Si está en otro sitio, por ejemplo con otro nombre de usuario o en otra letra de unidad, elige dónde está ahora: sus archivos conservan sus copias y su historial.
+MAIN 'family.brodalf - BRODALF' | buttons: ['~Analizar ahora', '~Hacer copia de seguridad...', '~Comprobar unidad...', '~Restaurar...', '~Unidades...', '~Configuración...', '~Archivos en riesgo (289)...', 'Configurar otra unidad...', '¿Dónde está ahora?...', 'Restaurarla...', '~Añadir carpeta de origen...', '~Destacar', '~Cifrar...', '~Qué excluir...', '~Más ▾', 'Mostrar qué salió mal', 'Ocultar el registro', 'Cerrar']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 elementos'
+    msctls_statusbar32 'Base de datos: family.brodalf'
+   UIA BrodalfWarnings 0	missing:1
+
+[ 601.0] BIG BUTTON 'Configurar otra unidad...'
+shot 066-es-missing-ask
+[#32770] 'BRODALF'
+   0 Button  'Está en otro sitio: elegir dónde...'
+   0 Button  'Restaurarla desde mis unidades de copia de seguridad...'
+   0 Button  'Dejarla por ahora'
+   UIA: No se encuentra "Work"
+   UIA: C:\Users\runneradmin\Documents\Work no estaba cuando BRODALF hizo el análisis. No se marca nada de su contenido como eliminado. Si está en otro sitio, por ejemplo con otro nombre de usuario o en otra letra de unidad, elige dónde está ahora: sus archivos conservan sus copias y su historial.
+[ 603.6] closed in 0.0

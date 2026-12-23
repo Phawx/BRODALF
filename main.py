@@ -27,7 +27,7 @@ B=Drive("BLUE",mb=1500)
 @step("plug blue")
 def _():
     time.sleep(4); shot("blue"); go(["Set it up","OK","Back up now"],"blue"); time.sleep(1); idle(); shot("blue done"); dd(); closeall(); 
-    tab(3); shot("drives"); body(); toolbar("Back up..."); shot("menu"); menupop(); A=cur(); A.keys("{ESC}{ESC}"); toolbar("Check drive"); shot("menu2"); menupop(); A.keys("{ESC}{ESC}"); press("Files at risk"); shot("risk"); dd(); closeall(); toolbar("Drives"); shot("drv"); dd(); menupop(); A.keys("{ESC}"); closeall(); press("Settings"); shot("settings"); dd(); closeall()
+    tab(3); shot("drives"); body(); A=cur(); A.win.set_focus(); toolbar("Back up..."); shot("menu"); menupop(); A=cur(); A.keys("{ESC}{ESC}"); toolbar("Check drive"); shot("menu2"); menupop(); A.keys("{ESC}{ESC}"); press("Files at risk"); shot("risk"); dd(); closeall(); toolbar("Drives"); shot("drv"); dd(); menupop(); A.keys("{ESC}"); closeall(); press("Settings"); shot("settings"); dd(); closeall()
 vis(R,B,src=src)
 @step("changes, red only")
 def _():
@@ -36,6 +36,6 @@ def _():
     wfile(src/"Documents"/"Folder 0"/"doc 000.txt","edited v2")
     (src/"Pictures"/"Folder 2").rename(src/"Pictures"/"Holiday 2026")
     (src/"Documents"/"Folder 3"/"doc 003.txt").unlink()
-    press("Scan now"); idle(); shot("scanned"); dd(); closeall(); tab(1); body(); tab(2); shot("next"); body(); tab(3); body(); toolbar("Back up..."); shot("menu"); menupop()
+    press("Scan now"); idle(); shot("scanned"); dd(); closeall(); tab(1); body(); tab(2); shot("next"); body(); tab(3); body(); A=cur(); A.win.set_focus(); toolbar("Back up..."); shot("menu"); menupop()
     cur().keys("{ESC}{ESC}"); tab(2); shot("nx")
     cli("status",db); cli("need",db)

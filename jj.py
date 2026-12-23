@@ -64,6 +64,8 @@ def press(text, w=None):
         for c in x.descendants(class_name="Button"):
             if c.is_visible() and c.window_text().replace("&","").startswith(text):
                 print(f"  -> press {c.window_text().splitlines()[0]!r} in {x.window_text()!r} enabled={c.is_enabled()}")
+                
+                if not c.is_enabled(): return False
                 c.click(); time.sleep(.9); return True
     print(f"  !! no button {text!r}"); return False
 def maintext():
@@ -121,7 +123,7 @@ def pick(path):
     for w in dlg():
         if not w.is_enabled(): continue
         ed=[c for c in w.descendants(class_name="Edit") if c.is_visible() and c.is_enabled()]
-        bt=[c for c in w.descendants(class_name="Button") if c.is_visible() and c.window_text().replace("&","") in("Select Folder","Save","Open")]
+        bt=[c for c in w.descendants(class_name="Button") if c.is_visible() and c.window_text().replace("&","") and c.control_id()==1]
         if ed and bt:
             e=[c for c in ed if c.control_id() in (1152,1148,1001)] or ed
             e[-1].set_edit_text(str(path)); time.sleep(.5); bt[0].click(); time.sleep(1.5)
@@ -166,3 +168,24 @@ def closeall():
         A.keys("{ESC}")
 def maxi(): 
     A.win.maximize(); time.sleep(.6)
+
+LAST=[None]
+_body=body
+def body():
+    import io, contextlib
+    b=io.StringIO()
+    with contextlib.redirect_stdout(b): _body()
+    t=b.getvalue()
+    if t==LAST[0]: print("  (window text same as before)"); return
+    LAST[0]=t; print(t)
+def popup(text, name):
+    "press a button that pops a menu; dump; leave open"
+    toolbar(text); shot(name); menupop()
+def choose(start):
+    "press an item of the open popup menu"
+    from pywinauto import Desktop
+    for w in Desktop(backend="uia").windows(class_name="#32768"):
+        for e in w.descendants():
+            if e.window_text().replace("&","").startswith(start):
+                print("  -> menu item",e.window_text()); e.click_input(); time.sleep(1); return True
+    print("  !! no menu item",start); return False

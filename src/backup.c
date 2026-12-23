@@ -2672,7 +2672,7 @@ static void note_unread(bd_catalog *cat, bd_backup_stats *stats, int n)
 }
 
 static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int64_t source_id, bd_backup_stats *stats,
-                           bd_log_fn log, void *log_ctx);
+                           int *found_hit, bd_log_fn log, void *log_ctx);
 
 /* BD_ERR_DRIVE_GONE for a backup that lost drives (stats[].went): each is
  * looked at again, as one that is there but was formatted or emptied is said
@@ -2684,7 +2684,7 @@ static bd_status fail_dests_gone(bd_catalog *cat, const int64_t *media_ids, bd_b
     for (int i = 0; i < n; i++) {
         if (stats[i].went == BD_DRIVE_THERE) continue;
         gone++;
-        bd_drive_now now = bd_media_look(cat, media_ids[i]);
+        bd_drive_now now = bd_media_hit(cat, media_ids[i]) ? BD_DRIVE_HIT : bd_media_look(cat, media_ids[i]);
         stats[i].went = now == BD_DRIVE_THERE ? BD_DRIVE_AWAY : now;
         if (stats[i].went != BD_DRIVE_AWAY) other = i + 1;
         char *label = bd_media_label_of(cat, media_ids[i]);
@@ -2710,44 +2710,57 @@ static bd_status fail_dests_gone(bd_catalog *cat, const int64_t *media_ids, bd_b
                    gone, names);
 }
 
-/* A drive that went away before its backup began is left out, and the
- * backup goes on to the others, as when it goes during it. */
+/* A drive that went away before its backup began, or that looks hit by
+ * ransomware, is left out, and the backup goes on to the others, as when it
+ * goes during it. */
 bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64_t source_id,
                          bd_backup_stats *stats, bd_log_fn log, void *log_ctx)
 {
-    int gone[MAX_DESTS] = {0}, there = 0;
-    if (n > 1 && n <= MAX_DESTS && stats)
-        for (int i = 0; i < n; i++) {
-            char *root = bd_connected_root(cat, media_ids[i]);
-            gone[i] = root && !bd_media_present(cat, media_ids[i]);
-            free(root);
-            there += !gone[i];
-        }
-    if (n <= 1 || n > MAX_DESTS || !stats || there == n) return backup_to(cat, media_ids, n, source_id, stats, log, log_ctx);
-    int64_t ids[MAX_DESTS];
-    bd_backup_stats *st = there ? calloc((size_t)there, sizeof(*st)) : NULL;
-    if (there && !st) return BD_ERR_NOMEM;
-    int m = 0;
+    int gone[MAX_DESTS] = {0}, hit = 0;
+    if (n <= 1 || n > MAX_DESTS || !stats) return backup_to(cat, media_ids, n, source_id, stats, NULL, log, log_ctx);
     for (int i = 0; i < n; i++) {
         memset(&stats[i], 0, sizeof(stats[i]));
-        if (!gone[i]) {
-            ids[m++] = media_ids[i];
+        char *root = bd_connected_root(cat, media_ids[i]);
+        int away = root && !bd_media_present(cat, media_ids[i]);
+        free(root);
+        if (away) {
+            char *label = bd_media_label_of(cat, media_ids[i]);
+            if (label) bd_logf(log, log_ctx, "\"%s\" stopped answering or was unplugged: nothing more is copied to it", label);
+            free(label);
+        }
+        gone[i] = away || bd_media_hit(cat, media_ids[i]);
+    }
+    /* Once more without those that the look at the drives, before anything
+     * is copied, finds hit. */
+    for (;;) {
+        int64_t ids[MAX_DESTS];
+        int m = 0;
+        for (int i = 0; i < n; i++)
+            if (!gone[i]) ids[m++] = media_ids[i];
+        bd_backup_stats *st = m ? calloc((size_t)m, sizeof(*st)) : NULL;
+        if (m && !st) return BD_ERR_NOMEM;
+        hit = 0;
+        bd_status s = m ? backup_to(cat, ids, m, source_id, st, &hit, log, log_ctx) : BD_OK;
+        if (hit) {
+            for (int i = 0; i < n; i++) gone[i] |= bd_media_hit(cat, media_ids[i]);
+            free(st);
             continue;
         }
-        stats[i].went = BD_DRIVE_AWAY;
-        char *label = bd_media_label_of(cat, media_ids[i]);
-        if (label) bd_logf(log, log_ctx, "\"%s\" stopped answering or was unplugged: nothing more is copied to it", label);
-        free(label);
+        int left_out = 0;
+        for (int i = 0, k = 0; i < n; i++) {
+            if (!gone[i]) stats[i] = st[k++];
+            else stats[i].went = bd_media_hit(cat, media_ids[i]) ? BD_DRIVE_HIT : BD_DRIVE_AWAY;
+            left_out |= gone[i];
+        }
+        free(st);
+        return (s == BD_OK && left_out) || s == BD_ERR_DRIVE_GONE ? fail_dests_gone(cat, media_ids, stats, n) : s;
     }
-    bd_status s = m ? backup_to(cat, ids, m, source_id, st, log, log_ctx) : BD_OK;
-    for (int i = 0, k = 0; i < n; i++)
-        if (!gone[i]) stats[i] = st[k++];
-    free(st);
-    return s == BD_OK || s == BD_ERR_DRIVE_GONE ? fail_dests_gone(cat, media_ids, stats, n) : s;
 }
 
+/* found_hit (NULL for one drive): 1 when the look at the drives, before
+ * anything was copied, found one hit by ransomware; nothing was done then. */
 static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int64_t source_id, bd_backup_stats *stats,
-                           bd_log_fn log, void *log_ctx)
+                           int *found_hit, bd_log_fn log, void *log_ctx)
 {
     bd_backup_stats local;
     int64_t through_ms = deletions_now(cat);
@@ -2812,7 +2825,10 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
             }
             sqlite3_finalize(q);
         }
+        if (known > 0 && bd_media_hit(cat, d->media_id)) known = -4;
         if (known == 0) s = bd_fail(cat, BD_ERR_NOT_FOUND, "no such drive");
+        else if (known == -4)
+            s = bd_fail_drive_gone(cat, d->media_id, "\"%s\" is not answering or was unplugged; plug it in again", &stats[i].went);
         else if (known == -1)
             s = bd_fail(cat, BD_ERR_INVALID, "\"%s\" is marked lost or broken, so nothing is backed up to it", d->label);
         else if (known == -2)
@@ -2828,12 +2844,22 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
         s = bd_fail(cat, BD_ERR_PASSPHRASE, "enter the passphrase to back up to an encrypted drive");
     if (s != BD_OK) { free(dests); return s; }
 
-    /* Copies deleted from a drive since it was plugged in are copied again
-     * now. */
+    /* Copies deleted from a drive since it was plugged in, or written over,
+     * are copied again now; a drive that looks hit by ransomware is left
+     * alone. */
+    int hit = 0;
     for (int i = 0; i < n; i++) {
         char *root = bd_connected_root(cat, dests[i].media_id);
         if (root) bd_media_look_copies(cat, dests[i].media_id, root, log, log_ctx);
         free(root);
+        if (!bd_media_hit(cat, dests[i].media_id)) continue;
+        hit = 1;
+        if (!found_hit) s = bd_fail_drive_gone(cat, dests[i].media_id, "\"%s\" is not answering or was unplugged; plug it in again", &stats[i].went);
+    }
+    if (hit) {
+        if (found_hit) *found_hit = 1;
+        free(dests);
+        return s;
     }
 
     /* The drives this job writes to, for the query of what to copy. */
@@ -3954,7 +3980,7 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT retired_ms IS NOT NULL,"
                            " CASE WHEN " BD_SQL_TEST_FAILED("media.id") " THEN 1 WHEN " BD_SQL_TEST_WAITS("media.id") " THEN 2 ELSE 0 END,"
-                           " secondary<>0, drive_wiped(standing)"
+                           " secondary<>0, drive_wiped(standing), drive_hit(standing)"
                            " FROM media WHERE id=?",
                            -1, &q, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(q, 1, media_id);
@@ -3965,6 +3991,7 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
                 out->refused_why = "is marked lost or broken";
                 out->refused_lost = 1;
             }
+            else if (sqlite3_column_int(q, 4)) out->refused_why = "looks hit by ransomware: nothing is written to it until every copy on it was checked";
             /* Not "up to date": what it held is gone. */
             else if (sqlite3_column_int(q, 3)) out->refused_why = "looks wiped (once it is set up again, a backup copies its files to it)";
             else if (test == 1) out->refused_why = "failed the drive test: it holds less than it says";

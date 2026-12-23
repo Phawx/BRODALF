@@ -185,7 +185,7 @@ if want("20"):
     o, e = expect(2, "20a: need", "need", db, any_=says, out="set the wiped drive up again")
     expect(2, "20a: at-risk", "at-risk", db, any_=says, out="the wiped drive, once it is set up again", no_out="set up another drive")
     expect(None, "20a: status", "status", db, any_=says, out="it looks wiped")
-    expect(0, "20a: drives", "drives", db, out="[looks wiped: its BRODALF folder is gone; its copies do not count]")
+    expect(0, "20a: drives", "drives", db, out="[looks wiped: its copies are gone from it and do not count]")
     expect(2, "20a: back up every drive", "backup", db, "--plugged", any_=says)
     # Found once, it stays so when it is unplugged.
     unplug(ds["B"])

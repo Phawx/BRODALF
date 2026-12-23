@@ -82,11 +82,25 @@ static int refused(const char *path)
     return 1;
 }
 
+/* Parts separated by '&': each is in the path. */
+static int has_parts(const char *path, const char *want)
+{
+    for (const char *w = want; *w;) {
+        const char *e = strchr(w, '&');
+        size_t l = e ? (size_t)(e - w) : strlen(w);
+        char part[1024];
+        snprintf(part, sizeof(part), "%.*s", (int)l, w);
+        if (!strstr(path, part)) return 0;
+        w += l + (e ? 1 : 0);
+    }
+    return 1;
+}
+
 static void maybe_interrupt(const char *path)
 {
     static int done;
     const char *want = getenv("INT_AT_OPEN");
-    if (done || !want || !*want || !path || !strstr(path, want)) return;
+    if (done || !want || !*want || !path || !has_parts(path, want)) return;
     done = 1;
     /* To this thread, which runs the handler before the open goes on: sent
      * to the process, the signal may go to a thread that is not running
@@ -134,15 +148,7 @@ static void maybe_gone(const char *path)
     static int done;
     const char *want = getenv("GONE_AT_OPEN"), *dir = getenv("GONE_DIR");
     if (done || !want || !dir) return;
-    /* Parts separated by '&': each is in the path. */
-    for (const char *w = want; *w;) {
-        const char *e = strchr(w, '&');
-        size_t l = e ? (size_t)(e - w) : strlen(w);
-        char part[1024];
-        snprintf(part, sizeof(part), "%.*s", (int)l, w);
-        if (!strstr(path, part)) return;
-        w += l + (e ? 1 : 0);
-    }
+    if (!has_parts(path, want)) return;
     done = 1;
     char to[4096];
     snprintf(to, sizeof(to), "%s-away", dir);

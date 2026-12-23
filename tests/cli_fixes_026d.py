@@ -710,7 +710,7 @@ if want("69"):
     expect(None, "69: backup", "backup", db, "--plugged", any_="not backed up:")
     if FAIL:
         out = os.path.join(WORK, "out69b")
-        expect(3, "69: stopped", "restore", db, out, env={"LD_PRELOAD": FAIL, "INT_AT_OPEN": "f002.txt"},
+        expect(3, "69: stopped", "restore", db, out, env={"LD_PRELOAD": FAIL, "INT_AT_OPEN": "out69b&f002.txt"},
                any_="restore stopped; what it finished is kept: run the same restore again to carry on")
     # recover from two drives: the unlock is said once.
     b, r, db, ds = setup("r69", n=2)

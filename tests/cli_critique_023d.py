@@ -385,7 +385,7 @@ if want("U121"):
         write(os.path.join(src121, "docs", "f%d.txt" % i), "changed %d " % i * 30)
     expect(0, "U121: scan", "scan", c121)
     o, e = expect(2, "U121: backup with the root's folder gone", "backup", c121, "Elk",
-                  env={"LD_PRELOAD": FAIL, "GONE_AT_OPEN": "src-u121/docs/f", "GONE_DIR": src121},
+                  env={"LD_PRELOAD": FAIL, "GONE_AT_OPEN": os.path.join(src121, "docs", "f"), "GONE_DIR": src121},
                   any_="plug its disk in", no_any="error report")
     if (o + e).count("source file missing") or "cannot read" in o + e or (o + e).count("plug its disk in") != 1:
         bad("U121: want one line naming the root, not one per file\n%s%s" % (o, e))
@@ -399,7 +399,7 @@ def u78(tag, parallel, b_has_files):
     expect(0, tag + ": scan", "scan", c)
     if not b_has_files:
         expect(None, tag + ": back up B alone", "backup", c, "B")
-    at = (tag + "-B/BRODALF&brodalf-tmp") if b_has_files else (tag + "-B/BRODALF&catalog-r")
+    at = (tag + "-B/BRODALF&brodalf-tmp") if b_has_files else (tag + "-B/BRODALF&catalog-r&brodalf-tmp")
     args = ["backup", c, "A", "B"] + (["--parallel"] if parallel else [])
     o, e = expect(2, tag + ": backup, B goes away", *args, env={"LD_PRELOAD": FAIL, "GONE_AT_OPEN": at, "GONE_DIR": db_},
                   no_any="error report")
@@ -437,7 +437,7 @@ if want("U83"):
     for i in range(20):
         write(os.path.join(src83, "docs", "f%d.txt" % i), "changed %d " % i * 30)
     expect(0, "U83: scan", "scan", c83)
-    o, e = expect(3, "U83: backup stopped", "backup", c83, "Owl", env={"LD_PRELOAD": FAIL, "INT_AT_OPEN": "src-u83/docs/f5.txt"},
+    o, e = expect(3, "U83: backup stopped", "backup", c83, "Owl", env={"LD_PRELOAD": FAIL, "INT_AT_OPEN": os.path.join(src83, "docs", "f5.txt")},
                   any_="stopped")
     m = re.search(r"(\d+) of 20 files copied before the stop, (\d+) not copied yet", o + e)
     if not m or int(m.group(1)) + int(m.group(2)) != 20:

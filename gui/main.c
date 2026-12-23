@@ -21388,7 +21388,7 @@ static int id_missing_candidates(const char *root8, const char *vlabel, int64_t 
      * not offered (critique 0.23.0, U173). */
     int kept = 0;
     for (int i = 0; i < n; i++) {
-        int64_t looked = 0, there = bd_media_copies_present(g_cat, ids[i], root8, 8, &looked);
+        int64_t looked = 0, there = bd_media_copies_present(g_cat, ids[i], root8, &looked);
         if (looked > 0 && there == 0) continue;
         ids[kept++] = ids[i];
     }
@@ -21649,7 +21649,7 @@ static int same_volume_cb(void *ctx, const bd_source_info *info)
 {
     same_volume_find *f = ctx;
     if (!info->active || !info->path || f->name[0]) return 0;
-    if (volume_serial_of(info->path) != f->serial) return 0;
+    if (volume_serial_of(info->path) != f->serial || !bd_source_is_there(g_cat, info->source_id)) return 0;
     wchar_t *w = widen(info->path);
     swprintf(f->name, 600, L"%ls", w ? w : L"");
     free(w);

@@ -219,8 +219,13 @@ bd_status bd_root_check(bd_catalog *cat, const char *path, int64_t except_id, in
         if (keys_same(&k, &o)) {
             if (!*same) *same = sqlite3_column_int64(q, 0);
         } else if (nesting && sqlite3_column_int(q, 2) && keys_inside(&k, &o)) {
-            s = bd_fail(cat, BD_ERR_EXISTS, "%s is inside %s, which is already a backup root%s: its files are backed up with it",
-                        path, other, how);
+            s = bd_source_is_there(cat, sqlite3_column_int64(q, 0))
+                    ? bd_fail(cat, BD_ERR_EXISTS, "%s is inside %s, which is already a backup root%s: its files are backed up with it",
+                              path, other, how)
+                    : bd_fail(cat, BD_ERR_EXISTS,
+                              "%s is inside the path of the backup root %s, which is on another disk, not plugged in now: give one of "
+                              "the two disks another drive letter or folder first",
+                              path, other);
         } else if (nesting == 2 && sqlite3_column_int(q, 2) && keys_inside(&o, &k)) {
             /* Stopping that root would not help here: a stopped root
              * blocks it too (critique 0.25.0, 33). The caller says what
@@ -274,6 +279,107 @@ int bd_root_overlaps(bd_catalog *cat, const char *path, int64_t except_id)
     return in;
 }
 
+static char *folder_above(const char *p);
+
+/* A path is where something was last, never what it is: Windows gives a
+ * drive letter that got free to the next disk plugged in. So before a drive
+ * or a backup root stands in the way of a folder by its path, it is asked
+ * whether it is there now (bd_media_is_there, bd_source_is_there). */
+int bd_media_is_there(bd_catalog *cat, int64_t media_id)
+{
+    char *root = NULL, uuid[64] = "";
+    int connected = 0, main_drive = 0;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT COALESCE(k.root, m.last_root), k.media_id IS NOT NULL, m.uuid, m.secondary=0 FROM media m"
+                           " LEFT JOIN temp.connected k ON k.media_id=m.id WHERE m.id=?",
+                           -1, &q, NULL) != SQLITE_OK)
+        return 1;
+    sqlite3_bind_int64(q, 1, media_id);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        if (sqlite3_column_text(q, 0)) root = bd_strdup((const char *)sqlite3_column_text(q, 0));
+        connected = sqlite3_column_int(q, 1);
+        snprintf(uuid, sizeof(uuid), "%s", (const char *)sqlite3_column_text(q, 2));
+        main_drive = sqlite3_column_int(q, 3);
+    }
+    sqlite3_finalize(q);
+    bd_stat_t st;
+    int there = root && root[0] && bd_stat(root, &st) == 0;
+    /* Its disk with no ID file (wiped, or the file gone) is the drive still. */
+    if (there && !bd_holds_media_id(cat, root, uuid))
+        there = connected || bd_root_locked(root) || (main_drive && bd_media_at(cat, root, NULL) != 1 && bd_wiped_disk_is(cat, media_id, root) == 2);
+    free(root);
+    return there;
+}
+
+/* Does the folder at path hold anything of what the last scan found at the
+ * top of the root? 1 also when it found nothing there. */
+static int root_files_there(bd_catalog *cat, int64_t source_id, const char *path)
+{
+    sqlite3_stmt *q;
+    int known = 0, there = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT rel_path FROM nodes WHERE source_id=? AND parent_id IS NULL AND deleted=0 LIMIT 50", -1, &q,
+                           NULL) != SQLITE_OK)
+        return 1;
+    sqlite3_bind_int64(q, 1, source_id);
+    while (!there && bd_row(cat, q)) {
+        char *p = bd_path_join(path, (const char *)sqlite3_column_text(q, 0));
+        bd_stat_t st;
+        known = 1;
+        there = p && bd_stat(p, &st) == 0;
+        free(p);
+    }
+    sqlite3_finalize(q);
+    return there || !known;
+}
+
+int bd_source_is_there(bd_catalog *cat, int64_t source_id)
+{
+    sqlite3_stmt *q;
+    bd_disk_ident was, now;
+    char *path = NULL;
+    memset(&was, 0, sizeof(was));
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT s.path, d.model, d.serial, d.volume_serial, d.table_id, d.bytes FROM sources s"
+                           " LEFT JOIN disks d ON d.id=s.disk_id WHERE s.id=?",
+                           -1, &q, NULL) != SQLITE_OK)
+        return 1;
+    sqlite3_bind_int64(q, 1, source_id);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        path = bd_strdup((const char *)sqlite3_column_text(q, 0));
+        char *to[4] = {was.model, was.serial, was.volume, was.table};
+        size_t cap[4] = {sizeof(was.model), sizeof(was.serial), sizeof(was.volume), sizeof(was.table)};
+        for (int i = 0; i < 4; i++)
+            if (sqlite3_column_text(q, i + 1)) snprintf(to[i], cap[i], "%s", (const char *)sqlite3_column_text(q, i + 1));
+        was.bytes = sqlite3_column_int64(q, 5);
+    }
+    sqlite3_finalize(q);
+    if (!path) return 1;
+    bd_stat_t st;
+    int folder = bd_stat(path, &st) == 0 && st.is_dir;
+    /* The folder itself, or the nearest one above it that is there: the
+     * disk there says whether it is the root's. */
+    char *at = bd_strdup(path);
+    while (at && bd_stat(at, &st) != 0) {
+        char *up = folder_above(at);
+        free(at);
+        at = up;
+    }
+    int there = 0;
+    if (at) {
+        bd_drive_hw hw;
+        memset(&hw, 0, sizeof(hw));
+        if (bd_test_hw_read) bd_test_hw_read(at, &hw);
+        else bd_drive_hw_identity(at, &hw);
+        bd_disk_ident_of(&hw, &now);
+        bd_disk_same same = bd_disk_compare(&was, &now, 0);
+        there = same == BD_DISK_UNTOLD ? folder && root_files_there(cat, source_id, path) : same != BD_DISK_OTHER;
+    }
+    free(at);
+    free(path);
+    return there;
+}
+
 bd_status bd_root_drive_check(bd_catalog *cat, const char *path)
 {
     int64_t reads = cat ? cat->reads_failed : 0;
@@ -281,8 +387,8 @@ bd_status bd_root_drive_check(bd_catalog *cat, const char *path)
     if (!keys_of(path, &k)) return BD_ERR_NOMEM;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT label, last_root, secondary FROM media WHERE kind='drive' AND retired_ms IS NULL AND last_root IS NOT NULL"
-                           " ORDER BY id",
+                           "SELECT m.label, COALESCE(k.root, m.last_root), m.secondary, m.id FROM media m LEFT JOIN temp.connected k"
+                           " ON k.media_id=m.id WHERE m.kind='drive' AND m.retired_ms IS NULL AND m.last_root IS NOT NULL ORDER BY m.id",
                            -1, &q, NULL) != SQLITE_OK) {
         keys_free(&k);
         return bd_fail_db(cat, "drive lookup");
@@ -293,6 +399,13 @@ bd_status bd_root_drive_check(bd_catalog *cat, const char *path)
         int place = sqlite3_column_int(q, 2);
         root_keys o;
         if (!other || !keys_of(other, &o)) continue;
+        /* An extra place inside the folder stays: a scan leaves BRODALF's
+         * own folder in it out. */
+        if ((!keys_same(&k, &o) && !keys_inside(&k, &o) && (place || !keys_inside(&o, &k))) ||
+            !bd_media_is_there(cat, sqlite3_column_int64(q, 3))) {
+            keys_free(&o);
+            continue;
+        }
         if (keys_same(&k, &o))
             s = bd_fail(cat, BD_ERR_EXISTS,
                         place ? "%s is the extra place \"%s\", so it cannot be a backup root: its copies would be backed up as "
@@ -302,10 +415,8 @@ bd_status bd_root_drive_check(bd_catalog *cat, const char *path)
                         path, label);
         else if (keys_inside(&o, &k))
             s = bd_fail(cat, BD_ERR_EXISTS,
-                        place ? "%s holds the extra place \"%s\" (%s), so it cannot be a backup root: its copies would be backed "
-                                "up as files; nothing was changed"
-                              : "%s holds the backup drive \"%s\" (%s), so it cannot be a backup root: its copies would be backed "
-                                "up as files; nothing was changed",
+                        "%s holds the backup drive \"%s\" (%s), so it cannot be a backup root: its copies would be backed "
+                        "up as files; nothing was changed",
                         path, label, other);
         else if (keys_inside(&k, &o))
             s = bd_fail(cat, BD_ERR_EXISTS,
@@ -477,7 +588,7 @@ bd_status bd_drive_root_check(bd_catalog *cat, const char *folder)
         return BD_ERR_NOMEM;
     }
     sqlite3_stmt *q;
-    if (sqlite3_prepare_v2(cat->db, "SELECT path FROM sources WHERE active<>0 ORDER BY id", -1, &q, NULL) != SQLITE_OK) {
+    if (sqlite3_prepare_v2(cat->db, "SELECT path, id FROM sources WHERE active<>0 ORDER BY id", -1, &q, NULL) != SQLITE_OK) {
         keys_free(&k);
         free(full);
         return bd_fail_db(cat, "source lookup");
@@ -487,6 +598,10 @@ bd_status bd_drive_root_check(bd_catalog *cat, const char *folder)
         const char *other = (const char *)sqlite3_column_text(q, 0);
         root_keys o;
         if (!other || !keys_of(other, &o)) { s = BD_ERR_NOMEM; break; }
+        if ((!keys_same(&k, &o) && !keys_inside(&k, &o) && !keys_inside(&o, &k)) || !bd_source_is_there(cat, sqlite3_column_int64(q, 1))) {
+            keys_free(&o);
+            continue;
+        }
         if (keys_same(&k, &o))
             s = bd_fail(cat, BD_ERR_EXISTS,
                         "%s is the backup root %s itself, so it cannot be a backup drive: its copies would be lost with the "
@@ -2640,13 +2755,13 @@ int bd_key_sheet_risk(bd_catalog *cat, const char *path, char **what)
     int found = 0;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT label, last_root, secondary FROM media WHERE kind='drive' AND last_root IS NOT NULL"
+                           "SELECT label, last_root, secondary, id FROM media WHERE kind='drive' AND last_root IS NOT NULL"
                            " AND last_root<>'' ORDER BY secondary, id",
                            -1, &q, NULL) == SQLITE_OK) {
         while (!found && bd_row(cat, q)) {
             root_keys o;
             if (!keys_of((const char *)sqlite3_column_text(q, 1), &o)) continue;
-            if (keys_same(&k, &o) || keys_inside(&k, &o)) {
+            if ((keys_same(&k, &o) || keys_inside(&k, &o)) && bd_media_is_there(cat, sqlite3_column_int64(q, 3))) {
                 found = sqlite3_column_int(q, 2) ? 3 : 2;
                 *what = bd_strdup(sqlite3_column_text(q, 0) ? (const char *)sqlite3_column_text(q, 0) : "");
             }

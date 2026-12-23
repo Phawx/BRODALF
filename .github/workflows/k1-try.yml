@@ -3,25 +3,23 @@ on:
   push:
     branches: ['wip-k1']
 jobs:
-  scan:
-    runs-on: windows-latest
-    timeout-minutes: 40
+  check:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - name: Build
         shell: bash
         run: |
-          git worktree add ../olds 0a54a23; git worktree add ../news 0a54a23
-          python .github/k1edit.py ../news
-          for d in ../olds:bench_scan ../news:bench_scan; do
-            cmake -S ${d%:*} -B ${d%:*}/b -DCMAKE_BUILD_TYPE=Release > /dev/null
-            cmake --build ${d%:*}/b --config Release --parallel --target ${d#*:} 2>&1 | tail -2; done
-      - name: Defender off
-        shell: pwsh
-        run: Set-MpPreference -DisableRealtimeMonitoring $true
-      - name: Scan
+          git worktree add ../w1-before ff7a4f8; git worktree add ../w2-ahead 546b0c6; git worktree add ../w3-now HEAD
+          for d in ../w*; do cmake -S $d -B $d/b -DCMAKE_BUILD_TYPE=Release > /dev/null; cmake --build $d/b --config Release --parallel --target bench_many 2>&1 | tail -1; done
+      - name: Check
         shell: bash
         run: |
-          mkdir -p /c/bs
-          for r in 1 2 3; do for w in ../olds ../news; do echo "== $w"; $w/b/Release/bench_scan.exe "C:/bs" 200000 64 0 | cut -c1-80; done; done
+          x() { if [ -x $1/b/Release/bench_many.exe ]; then echo $1/b/Release/bench_many.exe; else echo $1/b/bench_many; fi; }
+          [ -d /dev/shm ] && export TMPDIR=/dev/shm
+          for r in 1 2 3; do for w in ../w*; do echo "$w $($(x $w) 20000 0 2>&1 | grep -i 'check the\|back up' | tr '\r\n' '  ')"; done; done

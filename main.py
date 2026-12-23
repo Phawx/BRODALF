@@ -28,6 +28,8 @@ def control():
     keep_edit(docs/'vault.hc'); print('vault now',sha(docs/'vault.hc'))
     cli('backup',db,'ctlA','ctlB','--scan'); cli('restore',db,r'C:\t\rest2'); print('restored',sha(r'C:\t\rest2\vault.hc'))
 def behind():
+    global A,B
+    A=Drive('CCC'); B=Drive('DDD')
     docs,db=mk('beh',r'C:\t\Beh\Docs'); cli('backup',db,'behA','behB','--scan'); shutil.copytree(docs,r'C:\t\image')
     print('image',sha(docs/'vault.hc')); keep_edit(docs/'vault.hc'); (docs/'n1.txt').write_text('longer note here'); print('newest',sha(docs/'vault.hc'))
     cli('backup',db,'behA','behB','--scan'); shutil.rmtree(docs); shutil.copytree(r'C:\t\image',docs); os.remove(db)
@@ -37,15 +39,12 @@ def exfat():
     keep_edit(docs/'vault.hc'); print('vault now',sha(docs/'vault.hc')); time.sleep(3)
     cli('backup',db,'stkA','stkB','--scan'); cli('at-risk',db); cli('restore',db,r'C:\t\rest3'); print('restored',sha(r'C:\t\rest3\vault.hc'))
 
-def letter():
-    E=Drive('WORK',mb=900); docs,db=mk('let',E.root+'Docs')
-    cli('backup',db,'letA','letB','--scan')
-    old=E.letters[0]; print(ps(f'Set-Partition -DriveLetter {old} -NewDriveLetter M')); time.sleep(3)
-    print('--- only the letter changed: bytes_hashed must be 0'); cli('scan',db,'--json')
-    v=Path('M:/Docs/vault.hc'); keep_edit(v); now=sha(v); print('vault now',now)
-    print(ps('Set-Partition -DriveLetter M -NewDriveLetter N')); time.sleep(3)
-    print('--- used, and another letter: only the vault is read')
-    print('same contents there',sha('N:/Docs/vault.hc')==now)
-    cli('backup',db,'letA','letB','--scan'); cli('scan',db,'--json'); cli('backup',db,'letA','letB','--scan'); cli('at-risk',db)
-    cli('restore',db,r'C:\t\rest5'); r=sha(r'C:\t\rest5\vault.hc'); print('vault now',now,'restored',r,'OK' if r==now else 'WRONG')
-for f in (letter,moved,behind,exfat): step(f.__name__,f)
+def fatjson(db): print('--- vault alone read, 2000000'); cli('scan',db,'--json')
+def shots():
+    a=App(r'C:\t\let.brodalf' if os.path.exists(r'C:\t\let.brodalf') else r'C:\t\stk.brodalf',wait=6); a.shot('open')
+    try: a.button('Back up')
+    except Exception as e: print(e)
+    time.sleep(8); a.shot('after'); print(a.texts()[:6000])
+    for d in a.dialogs(): print(a.texts(d))
+    a.close()
+for f in (exfat,lambda: fatjson(str(base/'stk.brodalf')),shots,behind): step(getattr(f,'__name__','x'),f)

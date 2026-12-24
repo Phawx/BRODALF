@@ -1,0 +1,8 @@
+seed 51: 12 steps, 81 days, 2517 claims checked, bugs 0, {'byhand': 2, 'backup-0': 12, 'fullrestore': 5, 'recover': 1, 'cut-kill': 1, 'stillcut': 5, 'cut-none': 1, 'check-0': 3, 'inplace': 1}
+seed 52: 12 steps, 70 days, 3371 claims checked, bugs 0, {'byhand': 2, 'backup-0': 12, 'safe': 12, 'fullrestore': 4, 'inplace': 3, 'check-0': 2}
+seed 53: 12 steps, 70 days, 4466 claims checked, bugs 0, {'byhand': 5, 'backup-0': 15, 'safe': 14, 'fullrestore': 6, 'cut-none': 1, 'cut-kill': 1, 'stillcut': 2, 'check-0': 5}
+seed 54: 12 steps, 60 days, 3902 claims checked, bugs 0, {'byhand': 5, 'backup-0': 11, 'safe': 12, 'cut-none': 1, 'check-0': 4, 'one': 1, 'cut-kill': 1, 'backup-5': 1, 'fullrestore': 3}
+seed 55: 12 steps, 77 days, 2777 claims checked, bugs 0, {'byhand': 2, 'backup-0': 12, 'safe': 9, 'fullrestore': 3, 'one': 1, 'check-0': 4, 'cut-none': 1, 'backup-5': 1, 'inplace': 1}
+seed 56: 12 steps, 39 days, 3030 claims checked, bugs 0, {'byhand': 1, 'backup-0': 13, 'safe': 11, 'fullrestore': 5, 'backup-between': 1, 'inplace': 1, 'one': 1, 'check-0': 2}
+seed 57: 12 steps, 66 days, 2608 claims checked, bugs 0, {'byhand': 5, 'backup-0': 13, 'safe': 10, 'fullrestore': 6, 'backup-between': 1, 'inplace': 1, 'recover': 1, 'check-0': 3}
+seed 58: 12 steps, 76 days, 2376 claims checked, bugs 0, {'byhand': 3, 'backup-0': 12, 'safe': 16, 'one': 2, 'rot': 1, 'check-0': 3, 'backup-between': 1, 'inplace': 2, 'fullrestore': 3, 'cut-none': 1}

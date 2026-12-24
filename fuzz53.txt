@@ -1,0 +1,1177 @@
+edits {'new': 37, 'copy': 6, 'edit': 13, 'move': 3, 'del': 5, 'swap': 2, 'mvdir': 2, 'case': 1}
+$ new C:\fz\s53\home.brodalf C:\fz\s53\pc\Documents C:\fz\s53\pc\Pictures C:\fz\s53\pc\Music  [exit 0] 0.1s
+will back up C:\fz\s53\pc\Documents
+will back up C:\fz\s53\pc\Pictures
+will back up C:\fz\s53\pc\Music
+created C:\fz\s53\home.brodalf (database ee666a3f-4068-431d-adfe-bc79f077f3c8)
+scan it next:  brodalf-cli scan C:\fz\s53\home.brodalf
+
+
+$ target C:\fz\s53\home.brodalf 2  [exit 0] 0.0s
+note: no drive of yours counts, each on a separate disk: set up 2 drives more, on other disks, before every file can have 2 copies (brodalf-cli drive C:\fz\s53\home.brodalf <drive folder> <name>)
+goal: 2 copies of every file, in 2 different places
+
+
+$ option C:\fz\s53\home.brodalf reserve_mb 32  [exit 0] 0.0s
+reserve_mb      32   space kept free on every drive so the newest database always fits there
+
+
+$ scan C:\fz\s53\home.brodalf --json  [exit 0] 0.1s
+{"files_seen":38,"folders_seen":31,"files_new":38,"files_changed":0,"files_moved":0,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":0,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":3474864,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+
+  scanning C:\fz\s53\pc\Documents
+  scanning C:\fz\s53\pc\Pictures
+  scanning C:\fz\s53\pc\Music
+
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.0s
+wrote 38 files to C:\fz\s53\list.csv
+
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 2] 0.0s
+{"target_copies":2,"target_places":2,"files_total":38,"files_at_risk":38,"oldest_scan_ms":1798145953985,"files_no_copy":38,"files_uncounted_only":0,"bytes_at_risk":3474864,"deleted_kept":0,"deleted_short":0,"left_out_kept":0,"left_out_short":0,"old_versions_kept":0,"old_versions_short":0,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":false,"files_need_passphrase":0,"files":[{"root":"Documents","path":".versions/IMG11.JPG","bytes":300040,"copies":0,"places":0,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":".versions/notes92.v2.txt","bytes":7,"copies":0,"places":0,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"2024/Summer trip/report.final51.txt","bytes":7,"copies":0,"places":0,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"20242 old/PLAN [1]28.JPG","bytes":60028,"copies":0,"places":0,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"20242 old/report.final57.bdenc","bytes":60047,"copies":0,"places":0,"changed_since_b...
+
+claims ok-ish: 38 files, 38 short, 0 with bytes there but not counted
+$ drive C:\fz\s53\home.brodalf Z:\ Red  [exit 0] 0.3s
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\fz\s53\home.brodalf Z:\ write
+
+
+$ backup C:\fz\s53\home.brodalf Z:\ --json  [exit 0] 0.5s
+{"files_copied":38,"bytes_copied":3474864,"files_already_there":0,"files_failed":0,"files_changed_while_copied":0,"files_damaged_on_pc":0,"files_no_room":0,"bytes_no_room":0,"files_over_limit":0,"bytes_over_limit":0,"copies_alongside":0,"copies_repaired":0,"files_rehashed":0,"files_online_only":0,"files_too_big":0,"bytes_too_big":0,"files_bigger_than_drives":0,"bytes_bigger_than_drives":0,"files_need_passphrase":0,"roots_left_out":0,"files_unread":0,"folders_could_not_read":0,"roots_not_scanned":0,"catalog_revision":7,"catalog_copy_failed":false,"catalog_copy_why":"","database_not_saved":false,"drive_read_only":false,"newest_list_failed":false,"catalog_damaged":false,"long_paths":0,"folders_made":0,"files_encrypted_by_windows_copied_plain":0}
+
+
+$ status C:\fz\s53\home.brodalf  [exit 0] 0.0s
+Red  [plugged in at Z:\]
+  up to date:    38 files (3.3 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-24 20:59: 38 copied
+  last check:    never
+  database copy: revision 7, written 2026-12-24 20:59
+  database:      2 copies of the database (39 KB; the newest 20 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 38 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  38 of 38 files, 3.3 MB of 3.3 MB, on "Red"; 38 written, not read back yet
+backup 2: [....................]   0%  0 of 38 files, 0 bytes of 3.3 MB
+  # read back from the drive, + written but not read back yet: verify C:\fz\s53\home.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+
+
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.0s
+wrote 38 files to C:\fz\s53\list.csv
+
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 2] 0.0s
+{"target_copies":2,"target_places":2,"files_total":38,"files_at_risk":38,"oldest_scan_ms":1798145953985,"files_no_copy":0,"files_uncounted_only":0,"bytes_at_risk":3474864,"deleted_kept":0,"deleted_short":0,"left_out_kept":0,"left_out_short":0,"old_versions_kept":0,"old_versions_short":0,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":false,"files_need_passphrase":0,"files":[{"root":"Documents","path":".versions/IMG11.JPG","bytes":300040,"copies":1,"places":1,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":".versions/notes92.v2.txt","bytes":7,"copies":1,"places":1,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"2024/Summer trip/report.final51.txt","bytes":7,"copies":1,"places":1,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"20242 old/PLAN [1]28.JPG","bytes":60028,"copies":1,"places":1,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"20242 old/report.final57.bdenc","bytes":60047,"copies":1,"places":1,"changed_since_ba...
+
+claims ok-ish: 38 files, 38 short, 0 with bytes there but not counted
+$ drive C:\fz\s53\home.brodalf Y:\ Safe --encrypt --new  [exit 0] 0.5s
+set up Y:\ as "Safe", encrypted
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\fz\s53\home.brodalf Y:\ write
+If the passphrase is ever forgotten, a recovery key is the only other way in. Make one now and
+print its sheet:  brodalf-cli recovery-key C:\fz\s53\home.brodalf --sheet recovery-sheet.html
+
+
+$ backup C:\fz\s53\home.brodalf Y:\ --accept-changes --json  [exit 0] 0.5s
+{"files_copied":38,"bytes_copied":3474864,"files_already_there":0,"files_failed":0,"files_changed_while_copied":0,"files_damaged_on_pc":0,"files_no_room":0,"bytes_no_room":0,"files_over_limit":0,"bytes_over_limit":0,"copies_alongside":0,"copies_repaired":0,"files_rehashed":0,"files_online_only":0,"files_too_big":0,"bytes_too_big":0,"files_bigger_than_drives":0,"bytes_bigger_than_drives":0,"files_need_passphrase":0,"roots_left_out":0,"files_unread":0,"folders_could_not_read":0,"roots_not_scanned":0,"catalog_revision":9,"catalog_copy_failed":false,"catalog_copy_why":"","database_not_saved":false,"drive_read_only":false,"newest_list_failed":false,"catalog_damaged":false,"long_paths":0,"folders_made":0,"files_encrypted_by_windows_copied_plain":0}
+
+
+$ status C:\fz\s53\home.brodalf  [exit 0] 0.0s
+Red
+  up to date:    38 files (3.3 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-24 20:59: 38 copied
+  last check:    never
+  database copy: revision 7, written 2026-12-24 20:59
+  database:      2 copies of the database (39 KB; the newest 20 KB), as counted 2026-12-24
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 38 copies written, not read back from the drive yet
+
+Safe  [plugged in at Y:\]
+  up to date:    38 files (3.3 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-24 20:59: 38 copied
+  last check:    never
+  database copy: revision 9, written 2026-12-24 20:59
+  database:      2 copies of the database (44 KB; the newest 23 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 38 copies written, not read back from the drive yet
+
+warning: a drive is encrypted and there is no recovery key yet: if the passphrase is forgotten, its copies can never be read, by you or anyone. brodalf-cli recovery-key C:\fz\s53\home.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [++++++++++++++++++++] 100%  38 of 38 files, 3.3 MB of 3.3 MB, on "Red"; 38 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  38 of 38 files, 3.3 MB of 3.3 MB, on "Safe"; 38 written, not r...
+
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.1s
+wrote 38 files to C:\fz\s53\list.csv
+
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 0] 0.2s
+{"target_copies":2,"target_places":2,"files_total":38,"files_at_risk":0,"oldest_scan_ms":1798145953985,"files_no_copy":0,"files_uncounted_only":0,"bytes_at_risk":0,"deleted_kept":0,"deleted_short":0,"left_out_kept":0,"left_out_short":0,"old_versions_kept":0,"old_versions_short":0,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":false,"files_need_passphrase":0,"files":[],"drives_that_help":[],"drives_held":[]}
+
+
+claims ok-ish: 38 files, 0 short, 0 with bytes there but not counted
+edits {}
+--- step 1 day 20 full; plugged in: ['Safe']
+$ scan C:\fz\s53\home.brodalf --json  [exit 0] 0.1s
+{"files_seen":38,"folders_seen":31,"files_new":0,"files_changed":0,"files_moved":0,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":0,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":0,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+
+  scanning C:\fz\s53\pc\Documents
+  scanning C:\fz\s53\pc\Pictures
+  scanning C:\fz\s53\pc\Music
+
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.0s
+wrote 38 files to C:\fz\s53\list.csv
+
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 0] 0.2s
+{"target_copies":2,"target_places":2,"files_total":38,"files_at_risk":0,"oldest_scan_ms":1798145965195,"files_no_copy":0,"files_uncounted_only":0,"bytes_at_risk":0,"deleted_kept":0,"deleted_short":0,"left_out_kept":0,"left_out_short":0,"old_versions_kept":0,"old_versions_short":0,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":false,"files_need_passphrase":0,"files":[],"drives_that_help":[],"drives_held":[]}
+
+
+claims ok-ish: 38 files, 0 short, 0 with bytes there but not counted
+$ backup C:\fz\s53\home.brodalf Y:\ --accept-changes --scan --json  [exit 0] 0.5s
+{"scan":{"files_seen":38,"folders_seen":31,"files_new":0,"files_changed":0,"files_moved":0,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":0,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":0,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false},"backup":{"files_copied":0,"bytes_copied":0,"files_already_there":0,"files_failed":0,"files_changed_while_copied":0,"files_damaged_on_pc":0,"files_no_room":0,"bytes_no_room":0,"files_over_limit":0,"bytes_over_limit":0,"copies_alongside":0,"copies_repaired":0,"files_rehashed":0,"files_online_only":0,"files_too_big":0,"bytes_too_big":0,"files_bigger_than_drives":0,"bytes_bigger_than_drives":0,"files_need_passphrase":0,"roots_left_out":0,"files_unread":0,"folders_could_not_read":0,"roots_not_scanned":0,"catalog_revision":11,"catalog_copy_failed":false,"catalog_copy_why":"","database_not_saved":false,"drive_read_only":false,"newest_list_failed":false,"catalog_damaged":false,"long_paths":0,"folders_made":0,"files_encrypted_by_windows_copied_plain":0}}...
+  scanning C:\fz\s53\pc\Documents
+  scanning C:\fz\s53\pc\Pictures
+  scanning C:\fz\s53\pc\Music
+
+$ status C:\fz\s53\home.brodalf  [exit 0] 0.0s
+Red
+  up to date:    38 files (3.3 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-24 20:59: 38 copied
+  last check:    never
+  database copy: revision 7, written 2026-12-24 20:59
+  database:      2 copies of the database (39 KB; the newest 20 KB), as counted 2026-12-24
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 38 copies written, not read back from the drive yet
+
+Safe  [plugged in at Y:\]
+  up to date:    38 files (3.3 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-24 20:59: 0 copied
+  last check:    never
+  database copy: revision 11, written 2026-12-24 20:59
+  database:      3 copies of the database (67 KB; the newest 23 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 38 copies written, not read back from the drive yet
+
+warning: a drive is encrypted and there is no recovery key yet: if the passphrase is forgotten, its copies can never be read, by you or anyone. brodalf-cli recovery-key C:\fz\s53\home.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [++++++++++++++++++++] 100%  38 of 38 files, 3.3 MB of 3.3 MB, on "Red"; 38 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  38 of 38 files, 3.3 MB of 3.3 MB, on "Safe"; 38 written, not r...
+
+$ restore C:\fz\s53\home.brodalf C:\fz\s53\restored --json  [exit 0] 0.5s
+{"files_restored":38,"bytes_restored":3474864,"files_already_there":0,"files_offline":0,"files_no_copy":0,"files_gone_in_change":0,"files_came_in_change":0,"files_need_passphrase":0,"files_failed":0,"files_conflict":0,"files_older_version":0,"files_older_damaged":0,"files_older_retired":0,"files_older_unread":0,"files_beside":0,"files_cannot_write":0,"files_not_confirmed":0,"files_retired":0,"files_link":0,"files_no_good_copy":0,"files_before_burst":0,"conflicts":[],"files_no_room":0,"no_room_for":[]}
+
+"Safe" is plugged in at Y:\
+
+full restore: 38 got, 0 missing, 0 other contents, older said 0
+edits {'new': 12, 'del': 4, 'edit': 5, 'mvdir': 2, 'copy': 1, 'swap': 1}
+--- step 2 day 23 enc; plugged in: ['Red', 'Safe']
+$ scan C:\fz\s53\home.brodalf --json  [exit 0] 0.1s
+{"files_seen":47,"folders_seen":32,"files_new":12,"files_changed":4,"files_moved":3,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":1,"files_deleted":4,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":3273574,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+
+  scanning C:\fz\s53\pc\Documents
+  scanning C:\fz\s53\pc\Pictures
+  scanning C:\fz\s53\pc\Music
+  moved or renamed, copies kept: Documents/20242 old/Summer trip/notes59.pdf -> Documents/20242 old/Summer trip2/notes59.pdf
+  moved or renamed, copies kept: 2 files from Music/Work/Älter to Music/Work/Älter (2)
+
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.1s
+wrote 51 files to C:\fz\s53\list.csv
+
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 2] 0.2s
+{"target_copies":2,"target_places":2,"files_total":47,"files_at_risk":17,"oldest_scan_ms":1798145971354,"files_no_copy":17,"files_uncounted_only":0,"bytes_at_risk":3209487,"deleted_kept":4,"deleted_short":0,"left_out_kept":0,"left_out_short":0,"old_versions_kept":4,"old_versions_short":0,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":false,"files_need_passphrase":0,"files":[{"root":"Documents","path":".versions/Rechnung Müller64","bytes":60049,"copies":0,"places":0,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"2024/Summer trip/letter96.tar.gz","bytes":60053,"copies":0,"places":0,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Music","path":"2024/IMG19.pdf","bytes":4031,"copies":0,"places":0,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Music","path":"2024/semi;colon76.txt","bytes":2000038,"copies":0,"places":0,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Music","path":"2024/Summer trip/Año nuevo24.tar.gz","bytes":7,"copies":0,"places":0,"changed_since_backup":true...
+
+claims ok-ish: 47 files, 17 short, 2 with bytes there but not counted
+$ backup C:\fz\s53\home.brodalf Z:\ Y:\ --accept-changes --json  [exit 0] 1.2s
+[{"drive":"Red","files_copied":17,"bytes_copied":3209487,"files_already_there":0,"files_failed":0,"files_changed_while_copied":0,"files_damaged_on_pc":0,"files_no_room":0,"bytes_no_room":0,"files_over_limit":0,"bytes_over_limit":0,"copies_alongside":4,"copies_repaired":0,"files_rehashed":0,"files_online_only":0,"files_too_big":0,"bytes_too_big":0,"files_bigger_than_drives":0,"bytes_bigger_than_drives":0,"files_need_passphrase":0,"roots_left_out":0,"files_unread":0,"folders_could_not_read":0,"roots_not_scanned":0,"catalog_revision":14,"catalog_copy_failed":false,"catalog_copy_why":"","database_not_saved":false,"drive_read_only":false,"newest_list_failed":false,"catalog_damaged":false,"long_paths":0,"folders_made":0,"files_encrypted_by_windows_copied_plain":0},{"drive":"Safe","files_copied":17,"bytes_copied":3209487,"files_already_there":0,"files_failed":0,"files_changed_while_copied":0,"files_damaged_on_pc":0,"files_no_room":0,"bytes_no_room":0,"files_over_limit":0,"bytes_over_limit":0,"copies_alongside":4,"copies_repaired":0,"files_rehashed":0,"files_online_only":0,"files_too_big":0,"bytes_too_big":0,"files_bigger_than_drives":0,"bytes_bigger_than_drives":0,"files_need_passphrase":0,"roots_left_out":0,"files_unread":0,"folders_could_not_read":0,"roots_not_scanned":0,"catalog_revision":15,"catalog_copy_failed":false,"catalog_copy_why":"","database_not_saved":false,"drive_read_only":false,"newest_list_failed":false,"catalog_damaged":false,"long_paths":0,"folders_made":0,"files_...
+
+$ status C:\fz\s53\home.brodalf  [exit 0] 0.0s
+Red  [plugged in at Z:\]
+  up to date:    47 files (6.4 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    4 deleted files, 4 older versions (4.3 KB)
+  last backup:   2026-12-24 20:59: 17 copied
+  last check:    never
+  database copy: revision 14, written 2026-12-24 20:59
+  database:      3 copies of the database (66 KB; the newest 28 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 55 copies written, not read back from the drive yet
+
+Safe  [plugged in at Y:\]
+  up to date:    47 files (6.4 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    4 deleted files, 4 older versions (4.5 KB)
+  last backup:   2026-12-24 20:59: 17 copied
+  last check:    never
+  database copy: revision 15, written 2026-12-24 20:59
+  database:      4 copies of the database (95 KB; the newest 29 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 55 copies written, not read back from the drive yet
+
+warning: a drive is encrypted and there is no recovery key yet: if the passphrase is forgotten, its copies can never be read, by you or anyone. brodalf-cli recovery-key C:\fz\s53\home.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [++++++++++++++++++++] 100%  47 of 47 files, 6.4 MB of 6.4 MB, on "Red"; 47 written...
+
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.0s
+wrote 51 files to C:\fz\s53\list.csv
+
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 0] 0.2s
+{"target_copies":2,"target_places":2,"files_total":47,"files_at_risk":0,"oldest_scan_ms":1798145971354,"files_no_copy":0,"files_uncounted_only":0,"bytes_at_risk":0,"deleted_kept":4,"deleted_short":0,"left_out_kept":0,"left_out_short":0,"old_versions_kept":4,"old_versions_short":0,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":false,"files_need_passphrase":0,"files":[],"drives_that_help":[],"drives_held":[]}
+
+
+claims ok-ish: 47 files, 0 short, 0 with bytes there but not counted
+$ restore C:\fz\s53\home.brodalf C:\fz\s53\restored --json  [exit 0] 1.1s
+{"files_restored":47,"bytes_restored":6667486,"files_already_there":0,"files_offline":0,"files_no_copy":0,"files_gone_in_change":0,"files_came_in_change":0,"files_need_passphrase":0,"files_failed":0,"files_conflict":0,"files_older_version":0,"files_older_damaged":0,"files_older_retired":0,"files_older_unread":0,"files_beside":0,"files_cannot_write":0,"files_not_confirmed":0,"files_retired":0,"files_link":0,"files_no_good_copy":0,"files_before_burst":0,"conflicts":[],"files_no_room":0,"no_room_for":[]}
+
+"Safe" is plugged in at Y:\
+
+full restore: 47 got, 0 missing, 0 other contents, older said 0
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.0s
+wrote 51 files to C:\fz\s53\list.csv
+
+
+encrypted drive alone gave 47
+edits {'del': 2, 'edit': 1, 'case': 1, 'new': 3, 'move': 1}
+--- step 3 day 43 normal; plugged in: ['Red', 'Safe']
+$ scan C:\fz\s53\home.brodalf --json  [exit 0] 0.2s
+{"files_seen":48,"folders_seen":32,"files_new":2,"files_changed":1,"files_moved":1,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":1,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":424638,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+
+  scanning C:\fz\s53\pc\Documents
+  scanning C:\fz\s53\pc\Pictures
+  scanning C:\fz\s53\pc\Music
+  moved or renamed, copies kept: Pictures/2024/Summer trip/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx33.tar.gz -> Music/2024/Rechnung Müller1.v2.txt
+
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.1s
+wrote 53 files to C:\fz\s53\list.csv
+
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 2] 0.2s
+{"target_copies":2,"target_places":2,"files_total":48,"files_at_risk":3,"oldest_scan_ms":1798145981719,"files_no_copy":3,"files_uncounted_only":0,"bytes_at_risk":64443,"deleted_kept":5,"deleted_short":0,"left_out_kept":0,"left_out_short":0,"old_versions_kept":5,"old_versions_short":0,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":false,"files_need_passphrase":0,"files":[{"root":"Documents","path":"Work/tax 202574.jpg","bytes":60040,"copies":0,"places":0,"changed_since_backup":true,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Music","path":"2024/Summer trip/100% (copy)70.v2.txt","bytes":4054,"copies":0,"places":0,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Music","path":"deep/er/and/deeper/a'b & c80.JPG","bytes":349,"copies":0,"places":0,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""}],"drives_that_help":[{"drive":"Red","kept_in":"","connected":true,"files":3,"bytes":64443,"free_bytes":910028800,"fits":true,"read_only_at_last_backup":false,"gives_read_errors":false,"files_fit":3,"room_bytes":876453415,"kept_free_bytes":33575385,"holes_bytes":0},{"drive":"Safe","kept_in":"","connected":true,"fi...
+
+claims ok-ish: 48 files, 3 short, 0 with bytes there but not counted
+$ backup C:\fz\s53\home.brodalf Z:\ F:\ --parallel --accept-changes --json  [exit 0] 0.6s
+[{"drive":"Red","files_copied":3,"bytes_copied":64443,"files_already_there":0,"files_failed":0,"files_changed_while_copied":0,"files_damaged_on_pc":0,"files_no_room":0,"bytes_no_room":0,"files_over_limit":0,"bytes_over_limit":0,"copies_alongside":1,"copies_repaired":0,"files_rehashed":0,"files_online_only":0,"files_too_big":0,"bytes_too_big":0,"files_bigger_than_drives":0,"bytes_bigger_than_drives":0,"files_need_passphrase":0,"roots_left_out":0,"files_unread":0,"folders_could_not_read":0,"roots_not_scanned":0,"catalog_revision":18,"catalog_copy_failed":false,"catalog_copy_why":"","database_not_saved":false,"drive_read_only":false,"newest_list_failed":false,"catalog_damaged":false,"long_paths":0,"folders_made":0,"files_encrypted_by_windows_copied_plain":0},{"drive":"Safe","files_copied":3,"bytes_copied":64443,"files_already_there":0,"files_failed":0,"files_changed_while_copied":0,"files_damaged_on_pc":0,"files_no_room":0,"bytes_no_room":0,"files_over_limit":0,"bytes_over_limit":0,"copies_alongside":1,"copies_repaired":0,"files_rehashed":0,"files_online_only":0,"files_too_big":0,"bytes_too_big":0,"files_bigger_than_drives":0,"bytes_bigger_than_drives":0,"files_need_passphrase":0,"roots_left_out":0,"files_unread":0,"folders_could_not_read":0,"roots_not_scanned":0,"catalog_revision":18,"catalog_copy_failed":false,"catalog_copy_why":"","database_not_saved":false,"drive_read_only":false,"newest_list_failed":false,"catalog_damaged":false,"long_paths":0,"folders_made":0,"files_encryp...
+  backing up to 2 drives at once: each file is read once and written to all of them
+
+$ status C:\fz\s53\home.brodalf  [exit 0] 0.0s
+Red  [plugged in at Z:\]
+  up to date:    48 files (6.4 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    5 deleted files, 5 older versions (4.3 KB)
+  last backup:   2026-12-24 20:59: 3 copied
+  last check:    never
+  database copy: revision 18, written 2026-12-24 20:59
+  database:      4 copies of the database (96 KB; the newest 30 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 58 copies written, not read back from the drive yet
+
+Safe  [plugged in at F:\]
+  up to date:    48 files (6.4 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    5 deleted files, 5 older versions (4.6 KB)
+  last backup:   2026-12-24 20:59: 3 copied
+  last check:    never
+  database copy: revision 18, written 2026-12-24 20:59
+  database:      5 copies of the database (125 KB; the newest 30 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 58 copies written, not read back from the drive yet
+
+warning: a drive is encrypted and there is no recovery key yet: if the passphrase is forgotten, its copies can never be read, by you or anyone. brodalf-cli recovery-key C:\fz\s53\home.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [++++++++++++++++++++] 100%  48 of 48 files, 6.4 MB of 6.4 MB, on "Red"; 48 written,...
+
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.1s
+wrote 53 files to C:\fz\s53\list.csv
+
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 0] 0.2s
+{"target_copies":2,"target_places":2,"files_total":48,"files_at_risk":0,"oldest_scan_ms":1798145981719,"files_no_copy":0,"files_uncounted_only":0,"bytes_at_risk":0,"deleted_kept":5,"deleted_short":0,"left_out_kept":0,"left_out_short":0,"old_versions_kept":5,"old_versions_short":0,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":false,"files_need_passphrase":0,"files":[],"drives_that_help":[],"drives_held":[]}
+
+
+claims ok-ish: 48 files, 0 short, 0 with bytes there but not counted
+edits {'move': 3, 'new': 7, 'edit': 9, 'mvdir': 1, 'del': 3, 'copy': 1, 'case': 1}
+--- step 4 day 46 normal; plugged in: ['Red', 'Safe']
+$ scan C:\fz\s53\home.brodalf --json  [exit 0] 0.1s
+{"files_seen":53,"folders_seen":33,"files_new":6,"files_changed":7,"files_moved":4,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":3,"files_deleted":4,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":4846467,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+
+  scanning C:\fz\s53\pc\Documents
+  scanning C:\fz\s53\pc\Pictures
+  scanning C:\fz\s53\pc\Music
+  moved or renamed, copies kept: Documents/2024/Summer trip/report.final51.txt -> Pictures/2024/Summer trip/report.final51.txt
+  moved or renamed, copies kept: Documents/letter87 -> Music/semi;colon34.v2.txt
+  moved or renamed, copies kept: 2 files from Music/deep/er/and/deeper to Music/deep/er/and/deeper2
+
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.0s
+wrote 62 files to C:\fz\s53\list.csv
+
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 2] 0.2s
+{"target_copies":2,"target_places":2,"files_total":53,"files_at_risk":16,"oldest_scan_ms":1798145986379,"files_no_copy":16,"files_uncounted_only":0,"bytes_at_risk":4785729,"deleted_kept":9,"deleted_short":0,"left_out_kept":0,"left_out_short":0,"old_versions_kept":12,"old_versions_short":0,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":false,"files_need_passphrase":0,"files":[{"root":"Documents","path":".versions/100% (copy)72.jpg","bytes":2000048,"copies":0,"places":0,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":".versions/IMG11.JPG","bytes":60040,"copies":0,"places":0,"changed_since_backup":true,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"2024/a'b & c8.bdenc","bytes":60047,"copies":0,"places":0,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"20242 old/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx83.pdf","bytes":7,"copies":0,"places":0,"changed_since_backup":true,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"...
+
+claims ok-ish: 53 files, 16 short, 3 with bytes there but not counted
+$ backup C:\fz\s53\home.brodalf Z:\ F:\ --accept-changes --json  [exit 0] 0.6s
+[{"drive":"Red","files_copied":16,"bytes_copied":4785729,"files_already_there":0,"files_failed":0,"files_changed_while_copied":0,"files_damaged_on_pc":0,"files_no_room":0,"bytes_no_room":0,"files_over_limit":0,"bytes_over_limit":0,"copies_alongside":7,"copies_repaired":0,"files_rehashed":0,"files_online_only":0,"files_too_big":0,"bytes_too_big":0,"files_bigger_than_drives":0,"bytes_bigger_than_drives":0,"files_need_passphrase":0,"roots_left_out":0,"files_unread":0,"folders_could_not_read":0,"roots_not_scanned":0,"catalog_revision":20,"catalog_copy_failed":false,"catalog_copy_why":"","database_not_saved":false,"drive_read_only":false,"newest_list_failed":false,"catalog_damaged":false,"long_paths":0,"folders_made":1,"files_encrypted_by_windows_copied_plain":0},{"drive":"Safe","files_copied":16,"bytes_copied":4785729,"files_already_there":0,"files_failed":0,"files_changed_while_copied":0,"files_damaged_on_pc":0,"files_no_room":0,"bytes_no_room":0,"files_over_limit":0,"bytes_over_limit":0,"copies_alongside":7,"copies_repaired":0,"files_rehashed":0,"files_online_only":0,"files_too_big":0,"bytes_too_big":0,"files_bigger_than_drives":0,"bytes_bigger_than_drives":0,"files_need_passphrase":0,"roots_left_out":0,"files_unread":0,"folders_could_not_read":0,"roots_not_scanned":0,"catalog_revision":21,"catalog_copy_failed":false,"catalog_copy_why":"","database_not_saved":false,"drive_read_only":false,"newest_list_failed":false,"catalog_damaged":false,"long_paths":0,"folders_made":1,"files_...
+
+$ status C:\fz\s53\home.brodalf  [exit 0] 0.0s
+Red  [plugged in at Z:\]
+  up to date:    53 files (8.6 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    9 deleted files, 12 older versions (2.3 MB)
+  last backup:   2026-12-24 20:59: 16 copied
+  last check:    never
+  database copy: revision 20, written 2026-12-24 20:59
+  database:      5 copies of the database (130 KB; the newest 33 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 74 copies written, not read back from the drive yet
+
+Safe  [plugged in at F:\]
+  up to date:    53 files (8.6 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    9 deleted files, 12 older versions (2.3 MB)
+  last backup:   2026-12-24 20:59: 16 copied
+  last check:    never
+  database copy: revision 21, written 2026-12-24 20:59
+  database:      6 copies of the database (159 KB; the newest 34 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 74 copies written, not read back from the drive yet
+
+warning: a drive is encrypted and there is no recovery key yet: if the passphrase is forgotten, its copies can never be read, by you or anyone. brodalf-cli recovery-key C:\fz\s53\home.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [++++++++++++++++++++] 100%  53 of 53 files, 8.6 MB of 8.6 MB, on "Red"; 53 wri...
+
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.1s
+wrote 62 files to C:\fz\s53\list.csv
+
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 0] 0.2s
+{"target_copies":2,"target_places":2,"files_total":53,"files_at_risk":0,"oldest_scan_ms":1798145986379,"files_no_copy":0,"files_uncounted_only":0,"bytes_at_risk":0,"deleted_kept":9,"deleted_short":0,"left_out_kept":0,"left_out_short":0,"old_versions_kept":12,"old_versions_short":0,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":false,"files_need_passphrase":0,"files":[],"drives_that_help":[],"drives_held":[]}
+
+
+claims ok-ish: 53 files, 0 short, 0 with bytes there but not counted
+edits {'del': 2}
+--- step 5 day 53 enc; plugged in: ['Safe']
+$ scan C:\fz\s53\home.brodalf --json  [exit 0] 0.1s
+{"files_seen":51,"folders_seen":33,"files_new":0,"files_changed":0,"files_moved":0,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":2,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":0,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+
+  scanning C:\fz\s53\pc\Documents
+  scanning C:\fz\s53\pc\Pictures
+  scanning C:\fz\s53\pc\Music
+
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.0s
+wrote 62 files to C:\fz\s53\list.csv
+
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 0] 0.2s
+{"target_copies":2,"target_places":2,"files_total":51,"files_at_risk":0,"oldest_scan_ms":1798145989318,"files_no_copy":0,"files_uncounted_only":0,"bytes_at_risk":0,"deleted_kept":11,"deleted_short":0,"left_out_kept":0,"left_out_short":0,"old_versions_kept":12,"old_versions_short":0,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":false,"files_need_passphrase":0,"files":[],"drives_that_help":[],"drives_held":[]}
+
+
+claims ok-ish: 51 files, 0 short, 0 with bytes there but not counted
+$ backup C:\fz\s53\home.brodalf F:\ --accept-changes --json  [exit 0] 0.3s
+{"files_copied":0,"bytes_copied":0,"files_already_there":0,"files_failed":0,"files_changed_while_copied":0,"files_damaged_on_pc":0,"files_no_room":0,"bytes_no_room":0,"files_over_limit":0,"bytes_over_limit":0,"copies_alongside":0,"copies_repaired":0,"files_rehashed":0,"files_online_only":0,"files_too_big":0,"bytes_too_big":0,"files_bigger_than_drives":0,"bytes_bigger_than_drives":0,"files_need_passphrase":0,"roots_left_out":0,"files_unread":0,"folders_could_not_read":0,"roots_not_scanned":0,"catalog_revision":22,"catalog_copy_failed":false,"catalog_copy_why":"","database_not_saved":false,"drive_read_only":false,"newest_list_failed":false,"catalog_damaged":false,"long_paths":0,"folders_made":0,"files_encrypted_by_windows_copied_plain":0}
+
+
+$ status C:\fz\s53\home.brodalf  [exit 0] 0.0s
+Red
+  up to date:    51 files (8.6 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    11 deleted files, 12 older versions (2.3 MB)
+  last backup:   2026-12-24 20:59: 16 copied
+  last check:    never
+  database copy: revision 20, written 2026-12-24 20:59
+  database:      5 copies of the database (130 KB; the newest 33 KB), as counted 2026-12-24
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 74 copies written, not read back from the drive yet
+
+Safe  [plugged in at F:\]
+  up to date:    51 files (8.6 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    11 deleted files, 12 older versions (2.3 MB)
+  last backup:   2026-12-24 20:59: 0 copied
+  last check:    never
+  database copy: revision 22, written 2026-12-24 20:59
+  database:      7 copies of the database (194 KB; the newest 34 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 74 copies written, not read back from the drive yet
+
+warning: a drive is encrypted and there is no recovery key yet: if the passphrase is forgotten, its copies can never be read, by you or anyone. brodalf-cli recovery-key C:\fz\s53\home.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [++++++++++++++++++++] 100%  51 of 51 files, 8.6 MB of 8.6 MB, on "Red"; 51 ...
+
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.0s
+wrote 62 files to C:\fz\s53\list.csv
+
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 0] 0.2s
+{"target_copies":2,"target_places":2,"files_total":51,"files_at_risk":0,"oldest_scan_ms":1798145989318,"files_no_copy":0,"files_uncounted_only":0,"bytes_at_risk":0,"deleted_kept":11,"deleted_short":0,"left_out_kept":0,"left_out_short":0,"old_versions_kept":12,"old_versions_short":0,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":false,"files_need_passphrase":0,"files":[],"drives_that_help":[],"drives_held":[]}
+
+
+claims ok-ish: 51 files, 0 short, 0 with bytes there but not counted
+$ restore C:\fz\s53\home.brodalf C:\fz\s53\restored --json  [exit 0] 0.6s
+{"files_restored":51,"bytes_restored":9027894,"files_already_there":0,"files_offline":0,"files_no_copy":0,"files_gone_in_change":0,"files_came_in_change":0,"files_need_passphrase":0,"files_failed":0,"files_conflict":0,"files_older_version":0,"files_older_damaged":0,"files_older_retired":0,"files_older_unread":0,"files_beside":0,"files_cannot_write":0,"files_not_confirmed":0,"files_retired":0,"files_link":0,"files_no_good_copy":0,"files_before_burst":0,"conflicts":[],"files_no_room":0,"no_room_for":[]}
+
+"Safe" is plugged in at F:\
+
+full restore: 51 got, 0 missing, 0 other contents, older said 0
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.0s
+wrote 62 files to C:\fz\s53\list.csv
+
+
+encrypted drive alone gave 51
+edits {'swap': 1, 'move': 1}
+--- step 6 day 60 cut; plugged in: ['Red', 'Safe']
+$ scan C:\fz\s53\home.brodalf --json  [exit 0] 0.2s
+{"files_seen":51,"folders_seen":33,"files_new":0,"files_changed":2,"files_moved":1,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":0,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":4060138,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+
+  scanning C:\fz\s53\pc\Documents
+  scanning C:\fz\s53\pc\Pictures
+  scanning C:\fz\s53\pc\Music
+  moved or renamed, copies kept: Pictures/2024/Summer trip/100% (copy)20.bdenc -> Documents/2024/Summer trip/100% (copy)20.bdenc
+
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.1s
+wrote 62 files to C:\fz\s53\list.csv
+
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 2] 0.2s
+{"target_copies":2,"target_places":2,"files_total":51,"files_at_risk":2,"oldest_scan_ms":1798145996524,"files_no_copy":2,"files_uncounted_only":0,"bytes_at_risk":2060082,"deleted_kept":11,"deleted_short":0,"left_out_kept":0,"left_out_short":0,"old_versions_kept":14,"old_versions_short":0,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":false,"files_need_passphrase":0,"files":[{"root":"Documents","path":".versions/100% (copy)72.jpg","bytes":60034,"copies":0,"places":0,"changed_since_backup":true,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Pictures","path":"résumé26.JPG","bytes":2000048,"copies":0,"places":0,"changed_since_backup":true,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""}],"drives_that_help":[{"drive":"Red","kept_in":"","connected":true,"files":2,"bytes":2060082,"free_bytes":905056256,"fits":true,"read_only_at_last_backup":false,"gives_read_errors":false,"files_fit":2,"room_bytes":871476369,"kept_free_bytes":33579887,"holes_bytes":0},{"drive":"Safe","kept_in":"","connected":true,"files":2,"bytes":2060082,"free_bytes":706412544,"fits":true,"read_only_at_last_backup":false,"gives_read_errors":false,"files_fit":2,"room_bytes":672858112,"kept_free_bytes":33554432,"holes_bytes":0}],"drives_held...
+
+claims ok-ish: 51 files, 2 short, 2 with bytes there but not counted
+edits {'copy': 7, 'edit': 9, 'mvdir': 2, 'case': 3, 'swap': 2, 'new': 13, 'del': 11, 'move': 3}
+$ scan C:\fz\s53\home.brodalf --json  [exit 0] 0.1s
+{"files_seen":60,"folders_seen":34,"files_new":15,"files_changed":5,"files_moved":4,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":5,"files_deleted":11,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":1,"deleted_only_on_lost_drives":0,"bytes_hashed":6482223,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":true}
+
+  scanning C:\fz\s53\pc\Documents
+  scanning C:\fz\s53\pc\Pictures
+  scanning C:\fz\s53\pc\Music
+  moved or renamed, copies kept: Documents/.versions/notes92.v2.txt -> Documents/.versions old/notes92.v2.txt
+  moved or renamed, copies kept: Documents/deep/er/and/deeper/Año nuevo19.JPG -> Documents/100% (copy)40.v2.txt
+  moved or renamed, copies kept: Pictures/2024/日本54.txt -> Pictures/report.final22.jpg
+  moved or renamed, copies kept: Pictures/deep/er/and/deeper/résumé31.txt -> Pictures/deep/er/and/deeper (2)/résumé31.txt
+
+cut none
+$ scan C:\fz\s53\home.brodalf --json  [exit 0] 0.1s
+{"files_seen":60,"folders_seen":34,"files_new":0,"files_changed":0,"files_moved":0,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":0,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":0,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":true}
+
+  scanning C:\fz\s53\pc\Documents
+  scanning C:\fz\s53\pc\Pictures
+  scanning C:\fz\s53\pc\Music
+
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.0s
+wrote 82 files to C:\fz\s53\list.csv
+
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 2] 0.2s
+{"target_copies":2,"target_places":2,"files_total":60,"files_at_risk":26,"oldest_scan_ms":1798145998613,"files_no_copy":26,"files_uncounted_only":0,"bytes_at_risk":8421536,"deleted_kept":21,"deleted_short":0,"left_out_kept":0,"left_out_short":0,"old_versions_kept":19,"old_versions_short":0,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":true,"mass_change_files":19,"files_need_passphrase":0,"files":[{"root":"Documents","path":".versions old/100% (copy)72.jpg","bytes":300053,"copies":0,"places":0,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":".versions old/Rechnung Müller64","bytes":60054,"copies":0,"places":0,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"2024/report.final87.JPG","bytes":60031,"copies":0,"places":0,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"2024/résumé54.pdf","bytes":329,"copies":0,"places":0,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"2024/Summer trip/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...
+
+claims ok-ish: 60 files, 26 short, 7 with bytes there but not counted
+$ backup C:\fz\s53\home.brodalf Z:\ N:\ --parallel --accept-changes --json  [exit 0] 0.9s
+[{"drive":"Red","files_copied":26,"bytes_copied":8421536,"files_already_there":0,"files_failed":0,"files_changed_while_copied":0,"files_damaged_on_pc":0,"files_no_room":0,"bytes_no_room":0,"files_over_limit":0,"bytes_over_limit":0,"copies_alongside":3,"copies_repaired":0,"files_rehashed":0,"files_online_only":0,"files_too_big":0,"bytes_too_big":0,"files_bigger_than_drives":0,"bytes_bigger_than_drives":0,"files_need_passphrase":0,"roots_left_out":0,"files_unread":0,"folders_could_not_read":0,"roots_not_scanned":0,"catalog_revision":28,"catalog_copy_failed":false,"catalog_copy_why":"","database_not_saved":false,"drive_read_only":false,"newest_list_failed":false,"catalog_damaged":false,"long_paths":0,"folders_made":1,"files_encrypted_by_windows_copied_plain":0},{"drive":"Safe","files_copied":26,"bytes_copied":8421536,"files_already_there":0,"files_failed":0,"files_changed_while_copied":0,"files_damaged_on_pc":0,"files_no_room":0,"bytes_no_room":0,"files_over_limit":0,"bytes_over_limit":0,"copies_alongside":3,"copies_repaired":0,"files_rehashed":0,"files_online_only":0,"files_too_big":0,"bytes_too_big":0,"files_bigger_than_drives":0,"bytes_bigger_than_drives":0,"files_need_passphrase":0,"roots_left_out":0,"files_unread":0,"folders_could_not_read":0,"roots_not_scanned":0,"catalog_revision":28,"catalog_copy_failed":false,"catalog_copy_why":"","database_not_saved":false,"drive_read_only":false,"newest_list_failed":false,"catalog_damaged":false,"long_paths":0,"folders_made":1,"files_...
+  backing up to 2 drives at once: each file is read once and written to all of them
+
+$ status C:\fz\s53\home.brodalf  [exit 0] 0.1s
+Red  [plugged in at Z:\]
+  up to date:    60 files (14 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    21 deleted files, 19 older versions (4.7 MB)
+  last backup:   2026-12-24 20:59: 26 copied
+  last check:    never
+  database copy: revision 28, written 2026-12-24 20:59
+  database:      6 copies of the database (172 KB; the newest 43 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 100 copies written, not read back from the drive yet
+
+Safe  [plugged in at N:\]
+  up to date:    60 files (14 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    21 deleted files, 19 older versions (4.7 MB)
+  last backup:   2026-12-24 20:59: 26 copied
+  last check:    never
+  database copy: revision 28, written 2026-12-24 20:59
+  database:      8 copies of the database (236 KB; the newest 43 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 100 copies written, not read back from the drive yet
+
+warning: a drive is encrypted and there is no recovery key yet: if the passphrase is forgotten, its copies can never be read, by you or anyone. brodalf-cli recovery-key C:\fz\s53\home.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [++++++++++++++++++++] 100%  60 of 60 files, 14 MB of 14 MB, on "Red"; 60 wri...
+
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.0s
+wrote 82 files to C:\fz\s53\list.csv
+
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 0] 0.2s
+{"target_copies":2,"target_places":2,"files_total":60,"files_at_risk":0,"oldest_scan_ms":1798145998613,"files_no_copy":0,"files_uncounted_only":0,"bytes_at_risk":0,"deleted_kept":21,"deleted_short":0,"left_out_kept":0,"left_out_short":0,"old_versions_kept":19,"old_versions_short":0,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":false,"files_need_passphrase":0,"files":[],"drives_that_help":[],"drives_held":[]}
+
+
+claims ok-ish: 60 files, 0 short, 0 with bytes there but not counted
+edits {}
+--- step 7 day 63 full; plugged in: ['Safe']
+$ scan C:\fz\s53\home.brodalf --json  [exit 0] 0.1s
+{"files_seen":60,"folders_seen":34,"files_new":0,"files_changed":0,"files_moved":0,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":0,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":0,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+
+  scanning C:\fz\s53\pc\Documents
+  scanning C:\fz\s53\pc\Pictures
+  scanning C:\fz\s53\pc\Music
+
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.1s
+wrote 82 files to C:\fz\s53\list.csv
+
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 0] 0.2s
+{"target_copies":2,"target_places":2,"files_total":60,"files_at_risk":0,"oldest_scan_ms":1798146004708,"files_no_copy":0,"files_uncounted_only":0,"bytes_at_risk":0,"deleted_kept":21,"deleted_short":0,"left_out_kept":0,"left_out_short":0,"old_versions_kept":19,"old_versions_short":0,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":false,"files_need_passphrase":0,"files":[],"drives_that_help":[],"drives_held":[]}
+
+
+claims ok-ish: 60 files, 0 short, 0 with bytes there but not counted
+$ backup C:\fz\s53\home.brodalf N:\ --scan --json  [exit 0] 0.4s
+{"scan":{"files_seen":60,"folders_seen":34,"files_new":0,"files_changed":0,"files_moved":0,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":0,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":0,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false},"backup":{"files_copied":0,"bytes_copied":0,"files_already_there":0,"files_failed":0,"files_changed_while_copied":0,"files_damaged_on_pc":0,"files_no_room":0,"bytes_no_room":0,"files_over_limit":0,"bytes_over_limit":0,"copies_alongside":0,"copies_repaired":0,"files_rehashed":0,"files_online_only":0,"files_too_big":0,"bytes_too_big":0,"files_bigger_than_drives":0,"bytes_bigger_than_drives":0,"files_need_passphrase":0,"roots_left_out":0,"files_unread":0,"folders_could_not_read":0,"roots_not_scanned":0,"catalog_revision":30,"catalog_copy_failed":false,"catalog_copy_why":"","database_not_saved":false,"drive_read_only":false,"newest_list_failed":false,"catalog_damaged":false,"long_paths":0,"folders_made":0,"files_encrypted_by_windows_copied_plain":0}}...
+  scanning C:\fz\s53\pc\Documents
+  scanning C:\fz\s53\pc\Pictures
+  scanning C:\fz\s53\pc\Music
+
+$ status C:\fz\s53\home.brodalf  [exit 0] 0.0s
+Red
+  up to date:    60 files (14 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    21 deleted files, 19 older versions (4.7 MB)
+  last backup:   2026-12-24 20:59: 26 copied
+  last check:    never
+  database copy: revision 28, written 2026-12-24 20:59
+  database:      6 copies of the database (172 KB; the newest 43 KB), as counted 2026-12-24
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 100 copies written, not read back from the drive yet
+
+Safe  [plugged in at N:\]
+  up to date:    60 files (14 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    21 deleted files, 19 older versions (4.7 MB)
+  last backup:   2026-12-24 21:00: 0 copied
+  last check:    never
+  database copy: revision 30, written 2026-12-24 21:00
+  database:      9 copies of the database (279 KB; the newest 43 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 100 copies written, not read back from the drive yet
+
+warning: a drive is encrypted and there is no recovery key yet: if the passphrase is forgotten, its copies can never be read, by you or anyone. brodalf-cli recovery-key C:\fz\s53\home.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [++++++++++++++++++++] 100%  60 of 60 files, 14 MB of 14 MB, on "Red"; 60 wr...
+
+$ restore C:\fz\s53\home.brodalf C:\fz\s53\restored --json  [exit 0] 1.3s
+{"files_restored":60,"bytes_restored":14364096,"files_already_there":0,"files_offline":0,"files_no_copy":0,"files_gone_in_change":0,"files_came_in_change":0,"files_differ_since_change":19,"before_change":"2026-12-24 20:59:49","files_need_passphrase":0,"files_failed":0,"files_conflict":0,"files_older_version":0,"files_older_damaged":0,"files_older_retired":0,"files_older_unread":0,"files_beside":0,"files_cannot_write":0,"files_not_confirmed":0,"files_retired":0,"files_link":0,"files_no_good_copy":0,"files_before_burst":0,"conflicts":[],"files_no_room":0,"no_room_for":[]}
+
+"Safe" is plugged in at N:\
+
+full restore: 60 got, 0 missing, 0 other contents, older said 0
+edits {'new': 4, 'move': 1, 'del': 2, 'swap': 1}
+--- step 8 day 64 newdrive; plugged in: ['Safe']
+$ scan C:\fz\s53\home.brodalf --json  [exit 0] 0.2s
+{"files_seen":62,"folders_seen":35,"files_new":4,"files_changed":2,"files_moved":1,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":2,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":2368294,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+
+  scanning C:\fz\s53\pc\Documents
+  scanning C:\fz\s53\pc\Pictures
+  scanning C:\fz\s53\pc\Music
+  moved or renamed, copies kept: Pictures/2024/Summer trip/semi;colon30 -> Documents/2024/résumé11.JPG
+
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.2s
+wrote 86 files to C:\fz\s53\list.csv
+
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 2] 0.2s
+{"target_copies":2,"target_places":2,"files_total":62,"files_at_risk":6,"oldest_scan_ms":1798146010115,"files_no_copy":6,"files_uncounted_only":0,"bytes_at_risk":2068245,"deleted_kept":23,"deleted_short":0,"left_out_kept":0,"left_out_short":0,"old_versions_kept":21,"old_versions_short":0,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":false,"files_need_passphrase":0,"files":[{"root":"Documents","path":".versions/Rechnung Müller27.bdenc","bytes":66,"copies":0,"places":0,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"résumé73","bytes":2000032,"copies":0,"places":0,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"Work/Älter/100% (copy)71.bdenc","bytes":4047,"copies":0,"places":0,"changed_since_backup":true,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Music","path":"2024/Rechnung Müller1.v2.txt","bytes":60047,"copies":0,"places":0,"changed_since_backup":true,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Pictures","path":"Work/Año nuevo70.txt","bytes":8,"copies":0,"places":0,"changed_since_backup":false,"backe...
+
+claims ok-ish: 62 files, 6 short, 2 with bytes there but not counted
+$ drive C:\fz\s53\home.brodalf X:\ Small --new  [exit 0] 0.3s
+set up X:\ as "Small"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\fz\s53\home.brodalf X:\ write
+
+
+$ backup C:\fz\s53\home.brodalf X:\ --scan --json  [exit 0] 0.6s
+{"scan":{"files_seen":62,"folders_seen":35,"files_new":0,"files_changed":0,"files_moved":0,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":0,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":0,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false},"backup":{"files_copied":62,"bytes_copied":14308160,"files_already_there":0,"files_failed":0,"files_changed_while_copied":0,"files_damaged_on_pc":0,"files_no_room":0,"bytes_no_room":0,"files_over_limit":0,"bytes_over_limit":0,"copies_alongside":0,"copies_repaired":0,"files_rehashed":0,"files_online_only":0,"files_too_big":0,"bytes_too_big":0,"files_bigger_than_drives":0,"bytes_bigger_than_drives":0,"files_need_passphrase":0,"roots_left_out":0,"files_unread":0,"folders_could_not_read":0,"roots_not_scanned":0,"catalog_revision":35,"catalog_copy_failed":false,"catalog_copy_why":"","database_not_saved":false,"drive_read_only":false,"newest_list_failed":false,"catalog_damaged":false,"long_paths":0,"folders_made":2,"files_encrypted_by_windows_copied_pla...
+  scanning C:\fz\s53\pc\Documents
+  scanning C:\fz\s53\pc\Pictures
+  scanning C:\fz\s53\pc\Music
+
+$ status C:\fz\s53\home.brodalf  [exit 0] 0.0s
+Red
+  up to date:    56 files (12 MB)
+  changed since: 2 files (63 KB) have only an older version here
+  not on it:     4 files (1.9 MB)
+  also holds:    23 deleted files, 21 older versions (4.8 MB)
+  last backup:   2026-12-24 20:59: 26 copied
+  last check:    never
+  database copy: revision 28, written 2026-12-24 20:59
+  database:      6 copies of the database (172 KB; the newest 43 KB), as counted 2026-12-24
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 100 copies written, not read back from the drive yet
+
+Safe  [plugged in at N:\]
+  up to date:    56 files (12 MB)
+  changed since: 2 files (63 KB) have only an older version here
+  not on it:     4 files (1.9 MB)
+  also holds:    23 deleted files, 21 older versions (4.8 MB)
+  last backup:   2026-12-24 21:00: 0 copied
+  last check:    never
+  database copy: revision 30, written 2026-12-24 21:00
+  database:      9 copies of the database (279 KB; the newest 43 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 100 copies written, not read back from the drive yet
+
+Small  [plugged in at X:\]
+  up to date:    62 files (14 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-24 21:00: 62 copied
+  last check:    never
+  database copy: revision 35, written 2026-12-24 21:00
+  database:      2 copies of the database (92 KB; the new...
+
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.0s
+wrote 86 files to C:\fz\s53\list.csv
+
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 2] 0.2s
+{"target_copies":2,"target_places":2,"files_total":62,"files_at_risk":6,"oldest_scan_ms":1798146013413,"files_no_copy":0,"files_uncounted_only":0,"bytes_at_risk":2068245,"deleted_kept":23,"deleted_short":0,"left_out_kept":0,"left_out_short":0,"old_versions_kept":21,"old_versions_short":0,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":false,"files_need_passphrase":0,"files":[{"root":"Documents","path":".versions/Rechnung Müller27.bdenc","bytes":66,"copies":1,"places":1,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"résumé73","bytes":2000032,"copies":1,"places":1,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"Work/Älter/100% (copy)71.bdenc","bytes":4047,"copies":1,"places":1,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Music","path":"2024/Rechnung Müller1.v2.txt","bytes":60047,"copies":1,"places":1,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Pictures","path":"Work/Año nuevo70.txt","bytes":8,"copies":1,"places":1,"changed_since_backup":false,"bac...
+
+claims ok-ish: 62 files, 6 short, 2 with bytes there but not counted
+edits {'new': 10, 'edit': 6, 'case': 1, 'del': 4, 'swap': 1, 'move': 3}
+--- step 9 day 65 cut; plugged in: ['Safe', 'Small']
+$ scan C:\fz\s53\home.brodalf --json  [exit 0] 0.1s
+{"files_seen":68,"folders_seen":35,"files_new":9,"files_changed":8,"files_moved":3,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":3,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":3086428,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+
+  scanning C:\fz\s53\pc\Documents
+  scanning C:\fz\s53\pc\Pictures
+  scanning C:\fz\s53\pc\Music
+  moved or renamed, copies kept: Documents/.versions old/100% (copy)72.jpg -> Pictures/Work/Älter/日本67.jpg
+  moved or renamed, copies kept: Documents/.versions old/Rechnung Müller64 -> Documents/IMG31.jpg
+  moved or renamed, copies kept: Pictures/2024/Summer trip/report.final51.txt -> Pictures/2024/plan [1]68
+
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.1s
+wrote 95 files to C:\fz\s53\list.csv
+
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 2] 0.2s
+{"target_copies":2,"target_places":2,"files_total":68,"files_at_risk":21,"oldest_scan_ms":1798146014674,"files_no_copy":17,"files_uncounted_only":0,"bytes_at_risk":2790477,"deleted_kept":26,"deleted_short":0,"left_out_kept":0,"left_out_short":0,"old_versions_kept":29,"old_versions_short":2,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":false,"files_need_passphrase":0,"files":[{"root":"Documents","path":"photo75.txt","bytes":43,"copies":0,"places":0,"changed_since_backup":true,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"résumé73","bytes":332,"copies":0,"places":0,"changed_since_backup":true,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"Work/SEMI;COLON47.PDF","bytes":60043,"copies":0,"places":0,"changed_since_backup":true,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Music","path":".versions/Rechnung Müller29.jpg","bytes":60050,"copies":0,"places":0,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Music","path":"2024/img19.PDF","bytes":42,"copies":0,"places":0,"changed_since_backup":true,"backed_up_copies_gone":false,"same_place":fa...
+
+claims ok-ish: 68 files, 21 short, 4 with bytes there but not counted
+edits {'case': 2, 'new': 17, 'move': 5, 'edit': 12, 'del': 6, 'mvdir': 3, 'copy': 3, 'swap': 2}
+$ scan C:\fz\s53\home.brodalf --json  [exit 0] 0.2s
+{"files_seen":82,"folders_seen":39,"files_new":18,"files_changed":9,"files_moved":15,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":5,"files_deleted":9,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":3,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":10627540,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":true}
+
+  scanning C:\fz\s53\pc\Documents
+  scanning C:\fz\s53\pc\Pictures
+  scanning C:\fz\s53\pc\Music
+  moved or renamed, copies kept: Documents/100% (copy)40.v2.txt -> Pictures/Work/Älter/日本93.txt
+  moved or renamed, copies kept: Documents/Work/Älter/100% (copy)71.bdenc -> Pictures/2024/notes50.v2.txt
+  moved or renamed, copies kept: 7 files from Music/2024 to Music/20242
+  moved or renamed, copies kept: 2 files from Music/Work/Älter (2) to Music/Work/Älter (2) (2)
+  moved or renamed, copies kept: Pictures/2024/Summer trip/Año nuevo82.tar.gz -> Music/.versions/report.final22.txt
+  moved or renamed, copies kept: Pictures/Work/Älter/plan [1]35.v2.txt -> Pictures/Work/Älter2/plan [1]35.v2.txt
+  moved or renamed, copies kept: Pictures/Work/Älter/日本67.jpg -> Documents/letter47.bdenc
+  moved or renamed, copies kept: Pictures/Work/日本96.JPG -> Music/deep/er/and/deeper/photo48
+
+cut kill
+$ scan C:\fz\s53\home.brodalf --json  [exit 0] 0.1s
+{"files_seen":82,"folders_seen":39,"files_new":0,"files_changed":0,"files_moved":0,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":0,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":0,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+
+brodalf: Putting a copy of the database on "Small", started 2026-12-24 21:00, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  The copy of the database there (and its list of newest copies) may be missing or behind, without
+  what was done since the last one. Back up to it again to put one there:  brodalf-cli backup C:\fz\s53\home.brodalf "Small"
+  scanning C:\fz\s53\pc\Documents
+  scanning C:\fz\s53\pc\Pictures
+  scanning C:\fz\s53\pc\Music
+
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.4s
+wrote 118 files to C:\fz\s53\list.csv
+
+brodalf: Putting a copy of the database on "Small", started 2026-12-24 21:00, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  The copy of the database there (and its list of newest copies) may be missing or behind, without
+  what was done since the last one. Back up to it again to put one there:  brodalf-cli backup C:\fz\s53\home.brodalf "Small"
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 0] 0.2s
+{"target_copies":2,"target_places":2,"files_total":82,"files_at_risk":0,"oldest_scan_ms":1798146019279,"files_no_copy":0,"files_uncounted_only":0,"bytes_at_risk":0,"deleted_kept":32,"deleted_short":2,"left_out_kept":0,"left_out_short":0,"old_versions_kept":37,"old_versions_short":2,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":false,"files_need_passphrase":0,"files":[],"drives_that_help":[],"drives_held":[]}
+
+brodalf: Putting a copy of the database on "Small", started 2026-12-24 21:00, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  The copy of the database there (and its list of newest copies) may be missing or behind, without
+  what was done since the last one. Back up to it again to put one there:  brodalf-cli backup C:\fz\s53\home.brodalf "Small"
+
+claims ok-ish: 82 files, 0 short, 10 with bytes there but not counted
+$ backup C:\fz\s53\home.brodalf N:\ X:\ --parallel --scan --json  [exit 0] 1.2s
+{"scan":{"files_seen":82,"folders_seen":39,"files_new":0,"files_changed":0,"files_moved":0,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":0,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":0,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false},"backup":[{"drive":"Safe","files_copied":0,"bytes_copied":0,"files_already_there":0,"files_failed":0,"files_changed_while_copied":0,"files_damaged_on_pc":0,"files_no_room":0,"bytes_no_room":0,"files_over_limit":0,"bytes_over_limit":0,"copies_alongside":0,"copies_repaired":0,"files_rehashed":0,"files_online_only":0,"files_too_big":0,"bytes_too_big":0,"files_bigger_than_drives":0,"bytes_bigger_than_drives":0,"files_need_passphrase":0,"roots_left_out":0,"files_unread":0,"folders_could_not_read":0,"roots_not_scanned":0,"catalog_revision":42,"catalog_copy_failed":false,"catalog_copy_why":"","database_not_saved":false,"drive_read_only":false,"newest_list_failed":false,"catalog_damaged":false,"long_paths":0,"folders_made":0,"files_encrypted_by_windows_co...
+brodalf: Putting a copy of the database on "Small", started 2026-12-24 21:00, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  The copy of the database there (and its list of newest copies) may be missing or behind, without
+  what was done since the last one. Back up to it again to put one there:  brodalf-cli backup C:\fz\s53\home.brodalf "Small"
+  scanning C:\fz\s53\pc\Documents
+  scanning C:\fz\s53\pc\Pictures
+  scanning C:\fz\s53\pc\Music
+  backing up to 2 drives at once: each file is read once and written to all of them
+
+$ status C:\fz\s53\home.brodalf  [exit 0] 0.0s
+Red
+  up to date:    35 files (6.4 MB)
+  changed since: 16 files (596 KB) have only an older version here
+  not on it:     31 files (7.5 MB)
+  also holds:    30 deleted files, 35 older versions (7.7 MB)
+  last backup:   2026-12-24 20:59: 26 copied
+  last check:    never
+  database copy: revision 28, written 2026-12-24 20:59
+  database:      6 copies of the database (172 KB; the newest 43 KB), as counted 2026-12-24
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 100 copies written, not read back from the drive yet
+
+Safe  [plugged in at N:\]
+  up to date:    82 files (14 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    30 deleted files, 35 older versions (7.7 MB)
+  last backup:   2026-12-24 21:00: 0 copied
+  last check:    never
+  database copy: revision 42, written 2026-12-24 21:00
+  database:      11 copies of the database (403 KB; the newest 63 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 147 copies written, not read back from the drive yet
+
+Small  [plugged in at X:\]
+  up to date:    82 files (14 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    9 deleted files, 16 older versions (4.8 MB)
+  last backup:   2026-12-24 21:00: 0 copied
+  last check:    never
+  database copy: revision 42, written 2026-1...
+brodalf: Putting a copy of the database on "Small", started 2026-12-24 21:00, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  The copy of the database there (and its list of newest copies) may be missing or behind, without
+  what was done since the last one. Back up to it again to put one there:  brodalf-cli backup C:\fz\s53\home.brodalf "Small"
+
+STILL CUT SHORT after a backup that ended 0
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.0s
+wrote 118 files to C:\fz\s53\list.csv
+
+brodalf: Putting a copy of the database on "Small", started 2026-12-24 21:00, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  The copy of the database there (and its list of newest copies) may be missing or behind, without
+  what was done since the last one. Back up to it again to put one there:  brodalf-cli backup C:\fz\s53\home.brodalf "Small"
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 0] 0.3s
+{"target_copies":2,"target_places":2,"files_total":82,"files_at_risk":0,"oldest_scan_ms":1798146020454,"files_no_copy":0,"files_uncounted_only":0,"bytes_at_risk":0,"deleted_kept":32,"deleted_short":2,"left_out_kept":0,"left_out_short":0,"old_versions_kept":37,"old_versions_short":2,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":false,"files_need_passphrase":0,"files":[],"drives_that_help":[],"drives_held":[]}
+
+brodalf: Putting a copy of the database on "Small", started 2026-12-24 21:00, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  The copy of the database there (and its list of newest copies) may be missing or behind, without
+  what was done since the last one. Back up to it again to put one there:  brodalf-cli backup C:\fz\s53\home.brodalf "Small"
+
+claims ok-ish: 82 files, 0 short, 10 with bytes there but not counted
+$ check C:\fz\s53\home.brodalf N:\ --json  [exit 0] 0.7s
+{"copies":147,"read_back":147,"ok":147,"missing":0,"damaged":0,"unreadable":0,"gives_read_errors":false,"long_paths":0,"leftovers":0,"leftover_bytes":0,"not_checked":0,"accepted_before":0}
+
+brodalf: Putting a copy of the database on "Small", started 2026-12-24 21:00, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  The copy of the database there (and its list of newest copies) may be missing or behind, without
+  what was done since the last one. Back up to it again to put one there:  brodalf-cli backup C:\fz\s53\home.brodalf "Small"
+
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.0s
+wrote 118 files to C:\fz\s53\list.csv
+
+brodalf: Putting a copy of the database on "Small", started 2026-12-24 21:00, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  The copy of the database there (and its list of newest copies) may be missing or behind, without
+  what was done since the last one. Back up to it again to put one there:  brodalf-cli backup C:\fz\s53\home.brodalf "Small"
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 0] 0.3s
+{"target_copies":2,"target_places":2,"files_total":82,"files_at_risk":0,"oldest_scan_ms":1798146020454,"files_no_copy":0,"files_uncounted_only":0,"bytes_at_risk":0,"deleted_kept":32,"deleted_short":2,"left_out_kept":0,"left_out_short":0,"old_versions_kept":37,"old_versions_short":2,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":false,"files_need_passphrase":0,"files":[],"drives_that_help":[],"drives_held":[]}
+
+brodalf: Putting a copy of the database on "Small", started 2026-12-24 21:00, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  The copy of the database there (and its list of newest copies) may be missing or behind, without
+  what was done since the last one. Back up to it again to put one there:  brodalf-cli backup C:\fz\s53\home.brodalf "Small"
+
+claims ok-ish: 82 files, 0 short, 10 with bytes there but not counted
+edits {'edit': 9, 'del': 1, 'swap': 1, 'move': 2, 'mvdir': 3, 'new': 3, 'copy': 4, 'case': 2}
+--- step 10 day 66 normal; plugged in: ['Small']
+$ scan C:\fz\s53\home.brodalf --json  [exit 0] 0.4s
+{"files_seen":88,"folders_seen":40,"files_new":8,"files_changed":7,"files_moved":7,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":2,"files_deleted":4,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":5330586,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+
+brodalf: Putting a copy of the database on "Small", started 2026-12-24 21:00, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  The copy of the database there (and its list of newest copies) may be missing or behind, without
+  what was done since the last one. Back up to it again to put one there:  brodalf-cli backup C:\fz\s53\home.brodalf "Small"
+  scanning C:\fz\s53\pc\Documents
+  scanning C:\fz\s53\pc\Pictures
+  scanning C:\fz\s53\pc\Music
+  moved or renamed, copies kept: 4 files from Documents/2024 to Documents/20242
+  moved or renamed, copies kept: Music/20242/letter70.txt -> Music/2024/Summer trip/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx38.JPG
+  moved or renamed, copies kept: 2 files from Music/Work/Älter to Music/Work/Älter old2
+
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.1s
+wrote 128 files to C:\fz\s53\list.csv
+
+brodalf: Putting a copy of the database on "Small", started 2026-12-24 21:00, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  The copy of the database there (and its list of newest copies) may be missing or behind, without
+  what was done since the last one. Back up to it again to put one there:  brodalf-cli backup C:\fz\s53\home.brodalf "Small"
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 2] 0.2s
+{"target_copies":2,"target_places":2,"files_total":88,"files_at_risk":17,"oldest_scan_ms":1798146027839,"files_no_copy":17,"files_uncounted_only":0,"bytes_at_risk":725938,"deleted_kept":36,"deleted_short":2,"left_out_kept":0,"left_out_short":0,"old_versions_kept":44,"old_versions_short":2,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":false,"files_need_passphrase":0,"files":[{"root":"Documents","path":".versions/100% (copy)76.JPG","bytes":60038,"copies":0,"places":0,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"2024/semi;colon41.v2.txt","bytes":56,"copies":0,"places":0,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"20242/a'b & c8.bdenc","bytes":60042,"copies":0,"places":0,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"deep/er/and/deeper/Año nuevo81","bytes":63,"copies":0,"places":0,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"IMG31.jpg","bytes":331,"copies":0,"places":0,"changed_since_backup":true,"backed_up...
+brodalf: Putting a copy of the database on "Small", started 2026-12-24 21:00, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  The copy of the database there (and its list of newest copies) may be missing or behind, without
+  what was done since the last one. Back up to it again to put one there:  brodalf-cli backup C:\fz\s53\home.brodalf "Small"
+
+claims ok-ish: 88 files, 17 short, 12 with bytes there but not counted
+$ backup C:\fz\s53\home.brodalf X:\ --accept-changes --json  [exit 0] 1.1s
+{"files_copied":17,"bytes_copied":725938,"files_already_there":0,"files_failed":0,"files_changed_while_copied":0,"files_damaged_on_pc":0,"files_no_room":0,"bytes_no_room":0,"files_over_limit":0,"bytes_over_limit":0,"copies_alongside":4,"copies_repaired":0,"files_rehashed":0,"files_online_only":0,"files_too_big":0,"bytes_too_big":0,"files_bigger_than_drives":0,"bytes_bigger_than_drives":0,"files_need_passphrase":0,"roots_left_out":0,"files_unread":0,"folders_could_not_read":0,"roots_not_scanned":0,"catalog_revision":45,"catalog_copy_failed":false,"catalog_copy_why":"","database_not_saved":false,"drive_read_only":false,"newest_list_failed":false,"catalog_damaged":false,"long_paths":0,"folders_made":1,"files_encrypted_by_windows_copied_plain":0}
+
+brodalf: Putting a copy of the database on "Small", started 2026-12-24 21:00, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  The copy of the database there (and its list of newest copies) may be missing or behind, without
+  what was done since the last one. Back up to it again to put one there:  brodalf-cli backup C:\fz\s53\home.brodalf "Small"
+
+$ status C:\fz\s53\home.brodalf  [exit 0] 0.1s
+Red
+  up to date:    30 files (5.9 MB)
+  changed since: 19 files (714 KB) have only an older version here
+  not on it:     39 files (6 MB)
+  also holds:    31 deleted files, 39 older versions (8.1 MB)
+  last backup:   2026-12-24 20:59: 26 copied
+  last check:    never
+  database copy: revision 28, written 2026-12-24 20:59
+  database:      6 copies of the database (172 KB; the newest 43 KB), as counted 2026-12-24
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 100 copies written, not read back from the drive yet
+
+Safe
+  up to date:    71 files (12 MB)
+  changed since: 7 files (181 KB) have only an older version here
+  not on it:     10 files (528 KB)
+  also holds:    34 deleted files, 42 older versions (10 MB)
+  last backup:   2026-12-24 21:00: 0 copied
+  last check:    2026-12-24 21:00 (every copy: nothing wrong found)
+  database copy: revision 42, written 2026-12-24 21:00
+  database:      11 copies of the database (403 KB; the newest 63 KB), as counted 2026-12-24
+                 one more at each backup; none is ever removed, so they add up
+
+Small  [plugged in at X:\]
+  up to date:    88 files (13 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    13 deleted files, 23 older versions (7.2 MB)
+  last backup:   2026-12-24 21:00: 17 copied
+  last check:    never
+  database copy: revision 45, written 2026-12-24 21:00
+  database:   ...
+brodalf: Putting a copy of the database on "Small", started 2026-12-24 21:00, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  The copy of the database there (and its list of newest copies) may be missing or behind, without
+  what was done since the last one. Back up to it again to put one there:  brodalf-cli backup C:\fz\s53\home.brodalf "Small"
+
+STILL CUT SHORT after a backup that ended 0
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.0s
+wrote 128 files to C:\fz\s53\list.csv
+
+brodalf: Putting a copy of the database on "Small", started 2026-12-24 21:00, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  The copy of the database there (and its list of newest copies) may be missing or behind, without
+  what was done since the last one. Back up to it again to put one there:  brodalf-cli backup C:\fz\s53\home.brodalf "Small"
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 2] 0.2s
+{"target_copies":2,"target_places":2,"files_total":88,"files_at_risk":17,"oldest_scan_ms":1798146027839,"files_no_copy":0,"files_uncounted_only":0,"bytes_at_risk":725938,"deleted_kept":36,"deleted_short":2,"left_out_kept":0,"left_out_short":0,"old_versions_kept":44,"old_versions_short":2,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":false,"files_need_passphrase":0,"files":[{"root":"Documents","path":".versions/100% (copy)76.JPG","bytes":60038,"copies":1,"places":1,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"2024/semi;colon41.v2.txt","bytes":56,"copies":1,"places":1,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"20242/a'b & c8.bdenc","bytes":60042,"copies":1,"places":1,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"deep/er/and/deeper/Año nuevo81","bytes":63,"copies":1,"places":1,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"IMG31.jpg","bytes":331,"copies":1,"places":1,"changed_since_backup":false,"backed_up...
+brodalf: Putting a copy of the database on "Small", started 2026-12-24 21:00, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  The copy of the database there (and its list of newest copies) may be missing or behind, without
+  what was done since the last one. Back up to it again to put one there:  brodalf-cli backup C:\fz\s53\home.brodalf "Small"
+
+claims ok-ish: 88 files, 17 short, 11 with bytes there but not counted
+edits {'new': 6, 'swap': 1, 'move': 1}
+--- step 11 day 69 newdrive; plugged in: ['Red', 'Safe', 'Small']
+$ scan C:\fz\s53\home.brodalf --json  [exit 0] 0.1s
+{"files_seen":94,"folders_seen":40,"files_new":6,"files_changed":2,"files_moved":1,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":0,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":2728294,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+
+brodalf: Putting a copy of the database on "Small", started 2026-12-24 21:00, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  The copy of the database there (and its list of newest copies) may be missing or behind, without
+  what was done since the last one. Back up to it again to put one there:  brodalf-cli backup C:\fz\s53\home.brodalf "Small"
+  scanning C:\fz\s53\pc\Documents
+  scanning C:\fz\s53\pc\Pictures
+  scanning C:\fz\s53\pc\Music
+  moved or renamed, copies kept: Documents/.versions old/notes92.v2.txt -> Pictures/Work/Älter/plan [1]1.pdf
+
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.2s
+wrote 134 files to C:\fz\s53\list.csv
+
+brodalf: Putting a copy of the database on "Small", started 2026-12-24 21:00, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  The copy of the database there (and its list of newest copies) may be missing or behind, without
+  what was done since the last one. Back up to it again to put one there:  brodalf-cli backup C:\fz\s53\home.brodalf "Small"
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 2] 0.4s
+{"target_copies":2,"target_places":2,"files_total":94,"files_at_risk":25,"oldest_scan_ms":1798146036299,"files_no_copy":8,"files_uncounted_only":0,"bytes_at_risk":3454225,"deleted_kept":36,"deleted_short":2,"left_out_kept":0,"left_out_short":0,"old_versions_kept":46,"old_versions_short":2,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":false,"files_need_passphrase":0,"files":[{"root":"Documents","path":".versions/Rechnung Müller40.JPG","bytes":300054,"copies":0,"places":0,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"report.final18.jpg","bytes":4030,"copies":0,"places":0,"changed_since_backup":true,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Music","path":".versions/semi;colon37.JPG","bytes":60044,"copies":0,"places":0,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Music","path":"2024/tax 202551.pdf","bytes":60037,"copies":0,"places":0,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Music","path":"photo21.v2.txt","bytes":2000032,"copies":0,"places":0,"changed_since_backup":false,"backed_up_cop...
+brodalf: Putting a copy of the database on "Small", started 2026-12-24 21:00, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  The copy of the database there (and its list of newest copies) may be missing or behind, without
+  what was done since the last one. Back up to it again to put one there:  brodalf-cli backup C:\fz\s53\home.brodalf "Small"
+
+claims ok-ish: 94 files, 25 short, 13 with bytes there but not counted
+$ drive C:\fz\s53\home.brodalf W:\ Gold --new  [exit 0] 0.4s
+set up W:\ as "Gold"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\fz\s53\home.brodalf W:\ write
+
+brodalf: Putting a copy of the database on "Small", started 2026-12-24 21:00, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  The copy of the database there (and its list of newest copies) may be missing or behind, without
+  what was done since the last one. Back up to it again to put one there:  brodalf-cli backup C:\fz\s53\home.brodalf "Small"
+
+$ backup C:\fz\s53\home.brodalf W:\ --accept-changes --json  [exit 0] 1.4s
+{"files_copied":94,"bytes_copied":15887661,"files_already_there":0,"files_failed":0,"files_changed_while_copied":0,"files_damaged_on_pc":0,"files_no_room":0,"bytes_no_room":0,"files_over_limit":0,"bytes_over_limit":0,"copies_alongside":0,"copies_repaired":0,"files_rehashed":0,"files_online_only":0,"files_too_big":0,"bytes_too_big":0,"files_bigger_than_drives":0,"bytes_bigger_than_drives":0,"files_need_passphrase":0,"roots_left_out":0,"files_unread":0,"folders_could_not_read":0,"roots_not_scanned":0,"catalog_revision":48,"catalog_copy_failed":false,"catalog_copy_why":"","database_not_saved":false,"drive_read_only":false,"newest_list_failed":false,"catalog_damaged":false,"long_paths":0,"folders_made":4,"files_encrypted_by_windows_copied_plain":0}
+
+
+$ status C:\fz\s53\home.brodalf  [exit 0] 0.1s
+Gold  [plugged in at W:\]
+  up to date:    94 files (15 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-24 21:00: 94 copied
+  last check:    never
+  database copy: revision 48, written 2026-12-24 21:00
+  database:      2 copies of the database (143 KB; the newest 74 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 94 copies written, not read back from the drive yet
+
+Red  [plugged in at Z:\]
+  up to date:    28 files (5.9 MB)
+  changed since: 21 files (721 KB) have only an older version here
+  not on it:     45 files (8.6 MB)
+  also holds:    31 deleted files, 41 older versions (8.1 MB)
+  last backup:   2026-12-24 20:59: 26 copied
+  last check:    never
+  database copy: revision 28, written 2026-12-24 20:59
+  database:      6 copies of the database (172 KB; the newest 43 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 100 copies written, not read back from the drive yet
+
+Safe  [plugged in at N:\]
+  up to date:    69 files (12 MB)
+  changed since: 9 files (189 KB) have only an older version here
+  not on it:     16 files (3.1 MB)
+  also holds:    34 deleted files, 44 older versions (10 MB)
+  last backup:   2026-12-24 21:00: 0 copied
+  last check:    2026-12-24 21:00 (every copy: nothing wrong found)
+  database copy: revision 42, written 2026-12-24 21:00
+  database:...
+
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.2s
+wrote 134 files to C:\fz\s53\list.csv
+
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 2] 0.3s
+{"target_copies":2,"target_places":2,"files_total":94,"files_at_risk":8,"oldest_scan_ms":1798146036299,"files_no_copy":0,"files_uncounted_only":0,"bytes_at_risk":2728287,"deleted_kept":36,"deleted_short":2,"left_out_kept":0,"left_out_short":0,"old_versions_kept":46,"old_versions_short":2,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":false,"files_need_passphrase":0,"files":[{"root":"Documents","path":".versions/Rechnung Müller40.JPG","bytes":300054,"copies":1,"places":1,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"report.final18.jpg","bytes":4030,"copies":1,"places":1,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Music","path":".versions/semi;colon37.JPG","bytes":60044,"copies":1,"places":1,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Music","path":"2024/tax 202551.pdf","bytes":60037,"copies":1,"places":1,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Music","path":"photo21.v2.txt","bytes":2000032,"copies":1,"places":1,"changed_since_backup":false,"backed_up_cop...
+
+claims ok-ish: 94 files, 8 short, 13 with bytes there but not counted
+edits {'del': 4, 'edit': 6, 'new': 8, 'move': 3, 'mvdir': 2, 'copy': 1, 'swap': 1}
+--- step 12 day 70 normal; plugged in: ['Gold']
+$ scan C:\fz\s53\home.brodalf --json  [exit 0] 0.2s
+{"files_seen":99,"folders_seen":41,"files_new":9,"files_changed":7,"files_moved":13,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":1,"files_deleted":5,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":3930216,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+
+  scanning C:\fz\s53\pc\Documents
+  scanning C:\fz\s53\pc\Pictures
+  scanning C:\fz\s53\pc\Music
+  moved or renamed, copies kept: 2 files from Documents/20242 old to Documents/20242 old (2)
+  moved or renamed, copies kept: Documents/Work/SEMI;COLON47.PDF -> Documents/Work/Älter/notes90.jpg
+  moved or renamed, copies kept: Music/semi;colon1.pdf -> Pictures/deep/er/and/deeper/semi;colon30.v2.txt
+  moved or renamed, copies kept: 8 files from Pictures/Work to Pictures/Work (2)
+  moved or renamed, copies kept: Pictures/report.final22.jpg -> Pictures/deep/er/and/deeper/résumé69.jpg
+
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.1s
+wrote 144 files to C:\fz\s53\list.csv
+
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 2] 0.2s
+{"target_copies":2,"target_places":2,"files_total":99,"files_at_risk":24,"oldest_scan_ms":1798146048856,"files_no_copy":17,"files_uncounted_only":0,"bytes_at_risk":5153707,"deleted_kept":41,"deleted_short":2,"left_out_kept":0,"left_out_short":0,"old_versions_kept":53,"old_versions_short":3,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":false,"files_need_passphrase":0,"files":[{"root":"Documents","path":"20242/report.final87.JPG","bytes":60046,"copies":0,"places":0,"changed_since_backup":true,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"Work/Älter/résumé95.txt","bytes":6,"copies":0,"places":0,"changed_since_backup":true,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Music","path":".versions/résumé54.pdf","bytes":300042,"copies":0,"places":0,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Music","path":"2024/plan [1]76.JPG","bytes":47,"copies":0,"places":0,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Music","path":"2024/Summer trip/plan [1]59.bdenc","bytes":61,"copies":0,"places":0,"changed_since_backup":false,"backed_up_c...
+
+claims ok-ish: 99 files, 24 short, 14 with bytes there but not counted
+$ backup C:\fz\s53\home.brodalf W:\ --accept-changes --json  [exit 0] 0.7s
+{"files_copied":17,"bytes_copied":2429459,"files_already_there":0,"files_failed":0,"files_changed_while_copied":0,"files_damaged_on_pc":0,"files_no_room":0,"bytes_no_room":0,"files_over_limit":0,"bytes_over_limit":0,"copies_alongside":7,"copies_repaired":0,"files_rehashed":0,"files_online_only":0,"files_too_big":0,"bytes_too_big":0,"files_bigger_than_drives":0,"bytes_bigger_than_drives":0,"files_need_passphrase":0,"roots_left_out":0,"files_unread":0,"folders_could_not_read":0,"roots_not_scanned":0,"catalog_revision":50,"catalog_copy_failed":false,"catalog_copy_why":"","database_not_saved":false,"drive_read_only":false,"newest_list_failed":false,"catalog_damaged":false,"long_paths":0,"folders_made":1,"files_encrypted_by_windows_copied_plain":0}
+
+
+$ status C:\fz\s53\home.brodalf  [exit 0] 0.1s
+Gold  [plugged in at W:\]
+  up to date:    99 files (17 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    5 deleted files, 7 older versions (306 KB)
+  last backup:   2026-12-24 21:00: 17 copied
+  last check:    never
+  database copy: revision 50, written 2026-12-24 21:00
+  database:      3 copies of the database (222 KB; the newest 79 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 111 copies written, not read back from the drive yet
+
+Red
+  up to date:    26 files (5.6 MB)
+  changed since: 22 files (483 KB) have only an older version here
+  not on it:     51 files (11 MB)
+  also holds:    32 deleted files, 42 older versions (8.1 MB)
+  last backup:   2026-12-24 20:59: 26 copied
+  last check:    never
+  database copy: revision 28, written 2026-12-24 20:59
+  database:      6 copies of the database (172 KB; the newest 43 KB), as counted 2026-12-24
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 100 copies written, not read back from the drive yet
+
+Safe
+  up to date:    61 files (11 MB)
+  changed since: 14 files (247 KB) have only an older version here
+  not on it:     24 files (5.3 MB)
+  also holds:    37 deleted files, 49 older versions (10 MB)
+  last backup:   2026-12-24 21:00: 0 copied
+  last check:    2026-12-24 21:00 (every copy: nothing wrong found)
+  database copy: revisio...
+
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.1s
+wrote 144 files to C:\fz\s53\list.csv
+
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 2] 0.2s
+{"target_copies":2,"target_places":2,"files_total":99,"files_at_risk":24,"oldest_scan_ms":1798146048856,"files_no_copy":0,"files_uncounted_only":0,"bytes_at_risk":5153707,"deleted_kept":41,"deleted_short":2,"left_out_kept":0,"left_out_short":0,"old_versions_kept":53,"old_versions_short":3,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":false,"files_need_passphrase":0,"files":[{"root":"Documents","path":".versions/Rechnung Müller40.JPG","bytes":300054,"copies":1,"places":1,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"20242/report.final87.JPG","bytes":60046,"copies":1,"places":1,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"report.final18.jpg","bytes":4030,"copies":1,"places":1,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Documents","path":"Work/Älter/résumé95.txt","bytes":6,"copies":1,"places":1,"changed_since_backup":false,"backed_up_copies_gone":false,"same_place":false,"unknown_place":false,"unread":""},{"root":"Music","path":".versions/résumé54.pdf","bytes":300042,"copies":1,"places":1,"changed_since_backup":false,...
+
+claims ok-ish: 99 files, 24 short, 14 with bytes there but not counted
+$ scan C:\fz\s53\home.brodalf --json  [exit 0] 0.1s
+{"files_seen":99,"folders_seen":41,"files_new":0,"files_changed":0,"files_moved":0,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":0,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":0,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+
+  scanning C:\fz\s53\pc\Documents
+  scanning C:\fz\s53\pc\Pictures
+  scanning C:\fz\s53\pc\Music
+
+$ backup C:\fz\s53\home.brodalf Z:\ N:\ X:\ W:\ --json  [exit 0] 2.1s
+[{"drive":"Red","files_copied":73,"bytes_copied":11650345,"files_already_there":0,"files_failed":0,"files_changed_while_copied":0,"files_damaged_on_pc":0,"files_no_room":0,"bytes_no_room":0,"files_over_limit":0,"bytes_over_limit":0,"copies_alongside":8,"copies_repaired":0,"files_rehashed":0,"files_online_only":0,"files_too_big":0,"bytes_too_big":0,"files_bigger_than_drives":0,"bytes_bigger_than_drives":0,"files_need_passphrase":0,"roots_left_out":0,"files_unread":0,"folders_could_not_read":0,"roots_not_scanned":0,"catalog_revision":52,"catalog_copy_failed":false,"catalog_copy_why":"","database_not_saved":false,"drive_read_only":false,"newest_list_failed":false,"catalog_damaged":false,"long_paths":0,"folders_made":2,"files_encrypted_by_windows_copied_plain":0},{"drive":"Safe","files_copied":38,"bytes_copied":5818922,"files_already_there":0,"files_failed":0,"files_changed_while_copied":0,"files_damaged_on_pc":0,"files_no_room":0,"bytes_no_room":0,"files_over_limit":0,"bytes_over_limit":0,"copies_alongside":10,"copies_repaired":0,"files_rehashed":0,"files_online_only":0,"files_too_big":0,"bytes_too_big":0,"files_bigger_than_drives":0,"bytes_bigger_than_drives":0,"files_need_passphrase":0,"roots_left_out":0,"files_unread":0,"folders_could_not_read":0,"roots_not_scanned":0,"catalog_revision":53,"catalog_copy_failed":false,"catalog_copy_why":"","database_not_saved":false,"drive_read_only":false,"newest_list_failed":false,"catalog_damaged":false,"long_paths":0,"folders_made":2,"file...
+
+$ status C:\fz\s53\home.brodalf  [exit 0] 0.1s
+Gold  [plugged in at W:\]
+  up to date:    99 files (17 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    5 deleted files, 7 older versions (306 KB)
+  last backup:   2026-12-24 21:00: 0 copied
+  last check:    never
+  database copy: revision 54, written 2026-12-24 21:00
+  database:      4 copies of the database (307 KB; the newest 85 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 111 copies written, not read back from the drive yet
+
+Red  [plugged in at Z:\]
+  up to date:    99 files (17 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    32 deleted files, 42 older versions (8.1 MB)
+  last backup:   2026-12-24 21:00: 73 copied
+  last check:    never
+  database copy: revision 52, written 2026-12-24 21:00
+  database:      7 copies of the database (255 KB; the newest 82 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 173 copies written, not read back from the drive yet
+
+Safe  [plugged in at N:\]
+  up to date:    99 files (17 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    37 deleted files, 49 older versions (10 MB)
+  last backup:   2026-12-24 21:00: 38 copied
+  last check:    2026-12-24 21:00 (every copy: nothing wrong found)
+  dat...
+
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.1s
+wrote 144 files to C:\fz\s53\list.csv
+
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 0] 0.3s
+{"target_copies":2,"target_places":2,"files_total":99,"files_at_risk":0,"oldest_scan_ms":1798146054940,"files_no_copy":0,"files_uncounted_only":0,"bytes_at_risk":0,"deleted_kept":41,"deleted_short":2,"left_out_kept":0,"left_out_short":0,"old_versions_kept":53,"old_versions_short":3,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":false,"files_need_passphrase":0,"files":[],"drives_that_help":[],"drives_held":[]}
+
+
+claims ok-ish: 99 files, 0 short, 0 with bytes there but not counted
+$ restore C:\fz\s53\home.brodalf C:\fz\s53\restored --json  [exit 0] 1.5s
+{"files_restored":99,"bytes_restored":17523723,"files_already_there":0,"files_offline":0,"files_no_copy":0,"files_gone_in_change":0,"files_came_in_change":0,"files_differ_since_change":38,"before_change":"2026-12-24 20:59:49","files_need_passphrase":0,"files_failed":0,"files_conflict":0,"files_older_version":0,"files_older_damaged":0,"files_older_retired":0,"files_older_unread":0,"files_beside":0,"files_cannot_write":0,"files_not_confirmed":0,"files_retired":0,"files_link":0,"files_no_good_copy":0,"files_before_burst":0,"conflicts":[],"files_no_room":0,"no_room_for":[]}
+
+"Gold" is plugged in at W:\, "Red" at Z:\, "Safe" at N:\, "Small" at X:\
+
+full restore: 99 got, 0 missing, 0 other contents, older said 0
+$ restore C:\fz\s53\home.brodalf C:\fz\s53\restored --json  [exit 0] 1.3s
+{"files_restored":99,"bytes_restored":17523723,"files_already_there":0,"files_offline":0,"files_no_copy":0,"files_gone_in_change":0,"files_came_in_change":0,"files_differ_since_change":38,"before_change":"2026-12-24 20:59:49","files_need_passphrase":0,"files_failed":0,"files_conflict":0,"files_older_version":0,"files_older_damaged":0,"files_older_retired":0,"files_older_unread":0,"files_beside":0,"files_cannot_write":0,"files_not_confirmed":0,"files_retired":0,"files_link":0,"files_no_good_copy":0,"files_before_burst":0,"conflicts":[],"files_no_room":0,"no_room_for":[]}
+
+"Safe" is plugged in at N:\
+
+full restore: 99 got, 0 missing, 0 other contents, older said 0
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.0s
+wrote 144 files to C:\fz\s53\list.csv
+
+
+encrypted drive alone gave 99
+$ check C:\fz\s53\home.brodalf Z:\ --json  [exit 0] 2.6s
+{"copies":173,"read_back":173,"ok":173,"missing":0,"damaged":0,"unreadable":0,"gives_read_errors":false,"long_paths":0,"leftovers":0,"leftover_bytes":0,"not_checked":0,"accepted_before":0}
+
+
+$ check C:\fz\s53\home.brodalf N:\ --json  [exit 0] 1.9s
+{"copies":185,"read_back":185,"ok":185,"missing":0,"damaged":0,"unreadable":0,"gives_read_errors":false,"long_paths":0,"leftovers":0,"leftover_bytes":0,"not_checked":0,"accepted_before":0}
+
+
+$ check C:\fz\s53\home.brodalf X:\ --json  [exit 0] 0.8s
+{"copies":148,"read_back":148,"ok":148,"missing":0,"damaged":0,"unreadable":0,"gives_read_errors":false,"long_paths":0,"leftovers":1,"leftover_bytes":0,"not_checked":0,"accepted_before":0}
+
+  1 half-written file from a copy that stopped is on the drive (0 bytes); it can be removed
+
+$ check C:\fz\s53\home.brodalf W:\ --json  [exit 0] 0.4s
+{"copies":111,"read_back":111,"ok":111,"missing":0,"damaged":0,"unreadable":0,"gives_read_errors":false,"long_paths":0,"leftovers":0,"leftover_bytes":0,"not_checked":0,"accepted_before":0}
+
+
+$ export C:\fz\s53\home.brodalf C:\fz\s53\list.csv --replace --yes  [exit 0] 0.6s
+wrote 144 files to C:\fz\s53\list.csv
+
+
+$ at-risk C:\fz\s53\home.brodalf --json  [exit 0] 0.2s
+{"target_copies":2,"target_places":2,"files_total":99,"files_at_risk":0,"oldest_scan_ms":1798146054940,"files_no_copy":0,"files_uncounted_only":0,"bytes_at_risk":0,"deleted_kept":41,"deleted_short":2,"left_out_kept":0,"left_out_short":0,"old_versions_kept":53,"old_versions_short":3,"roots_not_scanned":0,"roots_held":0,"roots_stopped":0,"files_not_read_yet":0,"files_could_not_read":0,"files_cloud_only":0,"files_older_here":0,"files_missing_here":0,"folders_could_not_read":0,"roots_not_found":0,"roots_to_scan":0,"mass_change":false,"files_need_passphrase":0,"files":[],"drives_that_help":[],"drives_held":[]}
+
+
+claims ok-ish: 99 files, 0 short, 0 with bytes there but not counted
+$ status C:\fz\s53\home.brodalf  [exit 0] 0.1s
+Gold  [plugged in at W:\]
+  up to date:    99 files (17 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    5 deleted files, 7 older versions (306 KB)
+  last backup:   2026-12-24 21:00: 0 copied
+  last check:    2026-12-24 21:01 (every copy: nothing wrong found)
+  database copy: revision 54, written 2026-12-24 21:00
+  database:      4 copies of the database (307 KB; the newest 85 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    99 files (17 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    32 deleted files, 42 older versions (8.1 MB)
+  last backup:   2026-12-24 21:00: 73 copied
+  last check:    2026-12-24 21:01 (every copy: nothing wrong found)
+  database copy: revision 52, written 2026-12-24 21:00
+  database:      7 copies of the database (255 KB; the newest 82 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Safe  [plugged in at N:\]
+  up to date:    99 files (17 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    37 deleted files, 49 older versions (10 MB)
+  last backup:   2026-12-24 21:00: 38 copied
+  last check:    2026-12-24 21:01 (every copy: nothing wrong found)
+  database copy: revision 53, written 2026-12-24 21:00
+ ...
+
+$ need C:\fz\s53\home.brodalf  [exit 0] 0.3s
+0 of 99 files (0 bytes) have fewer than 2 copies in 2 places
+
+

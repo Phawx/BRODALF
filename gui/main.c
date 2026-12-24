@@ -4735,7 +4735,7 @@ static SRWLOCK g_report_lock = SRWLOCK_INIT;
  * could be mistaken for (a longer line ending the same way) is the more
  * particular. A line not here keeps its words, with a capital letter. */
 enum { CL_ROOTS_MISSING = 1, CL_CONFLICTS, CL_SAVED_SO_FAR, CL_COMPRESSED, CL_UNCOMPRESSED, CL_MORE_PATHS, CL_WAIT_PASSPHRASE,
-       CL_LONG_PATHS, CL_LONG_PATHS_ON, CL_REVIVED };
+       CL_LONG_PATHS, CL_LONG_PATHS_ON, CL_REVIVED, CL_REVIVED_TOO, CL_READ_RIGHT };
 #ifdef __GNUC__ /* a line without plural has 0 there, as C says */
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wmissing-field-initializers"
@@ -4835,6 +4835,12 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"damaged on drive: %p", N_(L"Damaged on the drive: %ls")},
     {"missing on the extra place: %p", N_(L"Missing on the extra place: %ls")},
     {"damaged on the extra place: %p", N_(L"Damaged on the extra place: %ls")},
+    {"could not be read from the drive: %p", N_(L"Could not be read from the drive: %ls")},
+    {"could not be read from the extra place: %p", N_(L"Could not be read from the extra place: %ls")},
+    {"no permission to read it on the drive, or another program has it open: %p",
+     N_(L"No permission to read it on the drive, or another program has it open: %ls")},
+    {"no permission to read it on the extra place, or another program has it open: %p",
+     N_(L"No permission to read it on the extra place, or another program has it open: %ls")},
     {"in use by another program, skipped: %p", N_(L"In use by another program, so it was skipped: %ls")},
     {"the copy of a file you stopped tracking is at %p; it is left alone, and the new file goes alongside",
      N_(L"The copy of a file you stopped tracking is at %ls. It is left alone, and the new file goes alongside it.")},
@@ -4924,6 +4930,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"%ls is bigger than every backup drive you have: leave it out, or back it up to a bigger drive.")},
     {"the newest copy of the catalog on the drive (revision %n) is damaged: the next backup puts a new one there",
      N_(L"The newest copy of the database on the drive (revision %ls) is damaged. The next backup puts a new one there.")},
+    {"the newest copy of the catalog on the drive (revision %n) could not be read: the next backup puts a new one there",
+     N_(L"The newest copy of the database on the drive (revision %ls) could not be read. The next backup puts a new one there.")},
     {"1 half-written file from a copy that stopped is on the drive (%n bytes); it can be removed",
      N_(L"A half-written file from a copy that stopped is on the drive (%ls bytes). It can be removed."), 0},
     {"1 half-written file from a copy that stopped is on the drive (%n bytes); it stays until the drive is checked",
@@ -5012,6 +5020,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"an older copy is gone from the drive: %p", N_(L"An older copy is gone from the drive: %ls")},
     {"the copy found damaged was moved aside, under .versions, to make room for a good one: %p",
      N_(L"The copy found damaged was moved aside (under .versions on the drive), to make room for a good one: %ls")},
+    {"the copy that could not be read was moved aside, under .versions, to make room for a good one: %p",
+     N_(L"The copy that could not be read was moved aside (under .versions on the drive), to make room for a good one: %ls")},
     {"repaired: a good copy is back in the place of the damaged one: %p",
      N_(L"Repaired: a good copy is back in the place of the damaged one: %ls")},
     {"probably damaged on this PC, not copied (its size and dates are as the last scan found them, its contents are not): %p",
@@ -5022,6 +5032,12 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"Could not move the damaged copy of %ls aside (%ls), so the good copy goes alongside it.")},
     {"cannot move the damaged copy of %p aside; the good copy goes alongside it",
      N_(L"Could not move the damaged copy of %ls aside, so the good copy goes alongside it.")},
+    {"the drive did not confirm that the unreadable copy of %p was moved aside; the good copy goes alongside it",
+     N_(L"The drive did not confirm that the unreadable copy of %ls was moved aside, so the good copy goes alongside it.")},
+    {"cannot move the unreadable copy of %p aside: %e; the good copy goes alongside it",
+     N_(L"Could not move the unreadable copy of %ls aside (%ls), so the good copy goes alongside it.")},
+    {"cannot move the unreadable copy of %p aside; the good copy goes alongside it",
+     N_(L"Could not move the unreadable copy of %ls aside, so the good copy goes alongside it.")},
     {"the copy is there again as it was, so it counts again: %p", N_(L"The copy is there again as it was, so it counts again: %ls")},
     {"the folder %p has the name of BRODALF's own folder on the drives; its new copies go to %p instead",
      N_(L"The folder %ls has the name of BRODALF's own folder on the drives, so its new copies go to %ls instead.")},
@@ -5094,6 +5110,12 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"the copy on \"%s\" is missing: %p", N_(L"The copy on %ls is missing: %ls")},
     {"the copy on \"%s\" is damaged: %p; trying the next copy", N_(L"The copy on %ls is damaged: %ls. Trying the next copy.")},
     {"the copy on \"%s\" is damaged: %p", N_(L"The copy on %ls is damaged: %ls")},
+    {"the copy on \"%s\" could not be read: %p; trying the next copy", N_(L"The copy on %ls could not be read: %ls. Trying the next copy.")},
+    {"the copy on \"%s\" could not be read: %p", N_(L"The copy on %ls could not be read: %ls")},
+    {"the copy on \"%s\" could not be opened (no permission, or another program has it open): %p; trying the next copy",
+     N_(L"The copy on %ls could not be opened (no permission, or another program has it open): %ls. Trying the next copy.")},
+    {"the copy on \"%s\" could not be opened (no permission, or another program has it open): %p",
+     N_(L"The copy on %ls could not be opened (no permission, or another program has it open): %ls")},
     {"cannot restore %p from the copy on \"%s\": %e; trying the next copy", N_(L"Could not restore %ls from the copy on %ls: %ls. Trying the next copy.")},
     {"cannot restore %p from the copy on \"%s\"; trying the next copy", N_(L"Could not restore %ls from the copy on %ls. Trying the next copy.")},
     {"cannot restore %p from the copy on \"%s\": %e", N_(L"Could not restore %ls from the copy on %ls: %ls")},
@@ -5240,8 +5262,18 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"1 copy just read on %ls is damaged: it no longer counts. Others on it may be too: check every copy on it."), 0},
     {"%n copies just read on \"%s\" are damaged: they no longer count. Others on it may be too: check every copy on it",
      N_(L"%ls copies just read on %ls are damaged: they no longer count. Others on it may be too: check every copy on it."), 0},
+    {"1 copy on \"%s\" could not be read just now: it does not count. Others on it may be so too: check every copy on it",
+     N_(L"1 copy on %ls could not be read just now: it does not count. Others on it may be so too: check every copy on it."), 0},
+    {"%n copies on \"%s\" could not be read just now: they do not count. Others on it may be so too: check every copy on it",
+     N_(L"%ls copies on %ls could not be read just now: they do not count. Others on it may be so too: check every copy on it."), 0},
+    {"\"%s\" gives read errors: do not rely on it, and back up to another drive. A loose cable or a bad port can cause them too",
+     N_(L"%ls gives read errors: do not rely on it, and back up to another drive. A loose cable or a bad port can cause them too."), 0},
+    {"\"%s\" gave read errors before; now every copy on it could be read",
+     N_(L"%ls gave read errors before. Now every copy on it could be read."), 0},
     {"the newest copy of the database on \"%s\" is gone from it: a backup to it puts a new one there",
      N_(L"The newest copy of the database on %ls is gone from it. A backup to it puts a new one there."), 0},
+    {"the newest copy of the database on \"%s\" could not be read: a backup to it puts a new one there",
+     N_(L"The newest copy of the database on %ls could not be read. A backup to it puts a new one there."), 0},
     {"the newest copy of the database on \"%s\" was written over by something else: a backup to it puts a new one there",
      N_(L"The newest copy of the database on %ls was written over by something else. A backup to it puts a new one there."), 0},
     {"%p holds no drive of this database", N_(L"%ls holds no drive of this database."), 0},
@@ -5273,6 +5305,9 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"\"%s\" is not at %p, where it was last, but at %p", N_(L"%ls is not at %ls, where it was last, but at %ls.")},
     /* Drive identity (critique 0.23.0, family A). */
     {"%n copies marked missing are there again as they were, so they count again", NULL, CL_REVIVED},
+    {"%n copies marked missing or unreadable are there again as they were, so they count again", NULL, CL_REVIVED_TOO},
+    {"%n copy found missing, damaged or unreadable before is there now and reads right: it counts again", NULL, CL_READ_RIGHT},
+    {"%n copies found missing, damaged or unreadable before are there now and read right: they count again", NULL, CL_READ_RIGHT},
     {"\"%s\" is plugged in at %p, with its drive ID file, so the disk at %p is another one; nothing was changed",
      N_(L"\"%ls\" is plugged in at %ls, with its drive ID file, so the disk at %ls is another one. Nothing was changed.")},
     {"\"%s\" is in another USB case than last time, or this is a copy of its whole disk: its copies count as long as what was copied "
@@ -5474,8 +5509,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"%ls file was not restored: it came with the change of many files at once, so it was never backed up.")},
     {"%n files were not restored: they came with the change of many files at once, so they were never backed up",
      N_(L"%ls files were not restored: they came with the change of many files at once, so they were never backed up.")},
-    {"%p: every copy of what it held then was found damaged or missing, so it was not restored",
-     N_(L"%ls: every copy of what it held then was found damaged or missing, so it was not restored."), 0},
+    {"%p: every copy of what it held then was found damaged, missing or unreadable, so it was not restored",
+     N_(L"%ls: every copy of what it held then was found damaged, missing or unreadable, so it was not restored."), 0},
     {"%p was not backed up while it was as it was then, so it was not restored",
      N_(L"%ls was not backed up while it was as it was then, so it was not restored."), 0},
     {"the copy of the database cannot be read", N_(L"The copy of the database cannot be read.")},
@@ -5520,8 +5555,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"the older version of %p is kept as %p, as another program has it open. Delete it once you no longer need it",
      N_(L"The older version of %ls is kept as %ls, because another program has it open. Delete it once you no longer need it.")},
     {"%p was never backed up, so it was not restored", N_(L"%ls was never backed up, so it was not restored."), 0},
-    {"%p: every copy of it was found damaged or missing, so it was not restored",
-     N_(L"%ls was not restored: every copy of it was found damaged or missing."), 0},
+    {"%p: every copy of it was found damaged, missing or unreadable, so it was not restored",
+     N_(L"%ls was not restored: every copy of it was found damaged, missing or unreadable."), 0},
     {"%n more were not restored for the same reason: only the first %n are named here",
      N_(L"%ls more were not restored for the same reason. Only the first %ls are named here."), 0},
     {"no copy of its own of %p could be read back right: it is restored from the copy of %p, which has the same contents",
@@ -6049,6 +6084,12 @@ static const wchar_t *core_plural(int which, long long n)
     case CL_REVIVED:
         return TN(n, L"%ls copy marked missing is there again as it was, so it counts again.",
                   L"%ls copies marked missing are there again as they were, so they count again.");
+    case CL_REVIVED_TOO:
+        return TN(n, L"%ls copy marked missing or unreadable is there again as it was, so it counts again.",
+                  L"%ls copies marked missing or unreadable are there again as they were, so they count again.");
+    case CL_READ_RIGHT:
+        return TN(n, L"%ls copy found missing, damaged or unreadable before is there now and reads right, so it counts again.",
+                  L"%ls copies found missing, damaged or unreadable before are there now and read right, so they count again.");
     }
     return L"%ls";
 }
@@ -7464,17 +7505,30 @@ static int lost_ms_cb(void *ctx, const bd_media_info *m)
     return 1;
 }
 
+/* After a check's counts: what copies that could not be read come to. Its
+ * damaged ones are then not said to be written again there: nobody is sent
+ * back to a drive that gives read errors. */
+static void say_unreadable(job *j, const bd_check_stats *cs)
+{
+    if (cs->read_errors)
+        say(j, T(L" The drive gives read errors: do not rely on it, and back up to another drive. A loose cable or a bad port can cause them too."));
+    else if (cs->unreadable)
+        say(j, TN(cs->unreadable, L" BRODALF has no permission to read it, or another program has it open: it does not count until a check can read it.",
+                  L" BRODALF has no permission to read them, or another program has them open: they do not count until a check can read them."));
+}
+
 /* "%lld good, %lld damaged, %lld missing", each count with its own
  * singular or plural (in Spanish the words agree with each count; fix check
  * 0.24.0, U81). Kept until the next call. */
-static const wchar_t *check_counts(long long ok, long long bad, long long missing)
+static const wchar_t *check_counts(long long ok, long long bad, long long missing, long long unreadable)
 {
-    static wchar_t out[200];
-    wchar_t a[64], b[64], c[64];
+    static wchar_t out[300];
+    wchar_t a[64], b[64], c[64], d[64];
     swprintf(a, 64, TN(ok, L"%lld good", L"%lld good"), ok);
     swprintf(b, 64, TN(bad, L"%lld damaged", L"%lld damaged"), bad);
     swprintf(c, 64, TN(missing, L"%lld missing", L"%lld missing"), missing);
-    swprintf(out, 200, L"%ls, %ls, %ls", a, b, c);
+    swprintf(d, 64, TN(unreadable, L"%lld could not be read", L"%lld could not be read"), unreadable);
+    swprintf(out, 300, unreadable ? L"%ls, %ls, %ls, %ls" : L"%ls, %ls, %ls", a, b, c, d);
     return out;
 }
 
@@ -7836,8 +7890,8 @@ static DWORD WINAPI worker(LPVOID arg)
             say(j, TN(never, L" %lld of the deleted files was never backed up.", L" %lld of the deleted files were never backed up."),
                 (long long)never);
         if (st.deleted_no_good)
-            say(j, TN(st.deleted_no_good, L" %lld of the deleted files has no good copy left: each was found damaged or missing.",
-                      L" %lld of the deleted files have no good copy left: each was found damaged or missing."),
+            say(j, TN(st.deleted_no_good, L" %lld of the deleted files has no good copy left: each was found damaged, missing or unreadable.",
+                      L" %lld of the deleted files have no good copy left: each was found damaged, missing or unreadable."),
                 (long long)st.deleted_no_good);
         if (st.deleted_older_only)
             say(j, TN(st.deleted_older_only, L" Of %lld of the deleted files only an older version is on a drive: its last contents were never backed up.",
@@ -8180,33 +8234,34 @@ static DWORD WINAPI worker(LPVOID arg)
             media_name(j->media_id, name, 600);
             swprintf(j->summary, SUMMARY_LEN, TN(cs.rehashed, L"Read back the copies on %ls: %lld copy, %ls.%ls",
                                            L"Read back the copies on %ls: %lld copies, %ls.%ls"),
-                     name, (long long)cs.rehashed, check_counts(cs.ok, cs.bad, cs.missing),
-                     rewrite_note(j->media_id, cs.bad + cs.missing, note, 600));
+                     name, (long long)cs.rehashed, check_counts(cs.ok, cs.bad, cs.missing, cs.unreadable),
+                     rewrite_note(j->media_id, cs.read_errors ? 0 : cs.bad + cs.missing, note, 600));
         } else if (j->just_written) {
             /* After a backup: what it wrote (read_back_new). */
             wchar_t name[600];
             media_name(j->media_id, name, 600);
-            if (cs.rehashed == 0 && s == BD_OK)
+            if (cs.rehashed + cs.unreadable == 0 && s == BD_OK)
                 swprintf(j->summary, SUMMARY_LEN, T(L"Checked what was just written to %ls: every copy on it had been checked already."), name);
             else
                 swprintf(j->summary, SUMMARY_LEN, TN(cs.rehashed, L"Checked what was just written to %ls: %lld copy, %ls.%ls",
                                                L"Checked what was just written to %ls: %lld copies, %ls.%ls"),
-                         name, (long long)cs.rehashed, check_counts(cs.ok, cs.bad, cs.missing),
-                         rewrite_note(j->media_id, cs.bad + cs.missing, note, 600));
-        } else if (cs.rehashed == 0 && s == BD_OK)
+                         name, (long long)cs.rehashed, check_counts(cs.ok, cs.bad, cs.missing, cs.unreadable),
+                         rewrite_note(j->media_id, cs.read_errors ? 0 : cs.bad + cs.missing, note, 600));
+        } else if (cs.rehashed + cs.unreadable == 0 && s == BD_OK)
             swprintf(j->summary, SUMMARY_LEN, T(L"Check done: every copy there was checked within the last %d days."), days);
         else
             swprintf(j->summary, SUMMARY_LEN, TN(cs.rehashed, L"Check done: %lld copy checked, %ls.%ls",
                                            L"Check done: %lld copies checked, %ls.%ls"),
-                     (long long)cs.rehashed, check_counts(cs.ok, cs.bad, cs.missing),
-                     rewrite_note(j->media_id, cs.bad + cs.missing, note, 600));
-        int64_t found = !j->just_written && cs.rehashed == 0 && s == BD_OK ? cs.bad + cs.missing : 0;
+                     (long long)cs.rehashed, check_counts(cs.ok, cs.bad, cs.missing, cs.unreadable),
+                     rewrite_note(j->media_id, cs.read_errors ? 0 : cs.bad + cs.missing, note, 600));
+        int64_t found = !j->just_written && cs.rehashed + cs.unreadable == 0 && s == BD_OK ? cs.bad + cs.missing : 0;
         if (found) /* told by their size or date, without reading one: not only "every copy was checked" */
             say(j, TN(found, L" %lld copy is damaged or missing.", L" %lld copies are damaged or missing."), (long long)found);
         if (cs.skipped)
             say(j, TN(cs.skipped, L" %lld encrypted copy needs the passphrase to check.", L" %lld encrypted copies need the passphrase to check."),
                 (long long)cs.skipped);
-        j->n_problems = j->n_tell = cs.bad + cs.missing;
+        j->n_problems = j->n_tell = cs.bad + cs.missing + cs.unreadable;
+        say_unreadable(j, &cs);
         if (!j->just_written && s == BD_OK) {
             /* Found by an earlier check, not read again now (critique 0.26.0, 33). */
             bd_media_status ms;
@@ -8244,7 +8299,7 @@ static DWORD WINAPI worker(LPVOID arg)
         g_job_dest[0] = 0;
         swprintf(j->summary, SUMMARY_LEN, TN(cs.copies, L"Check done: %lld copy checked, %ls.%ls",
                                      L"Check done: %lld copies checked, %ls.%ls"),
-                 (long long)cs.copies, check_counts(cs.ok, cs.bad, cs.missing), rewrite_note(j->media_id, cs.bad + cs.missing, note, 600));
+                 (long long)cs.copies, check_counts(cs.ok, cs.bad, cs.missing, cs.unreadable), rewrite_note(j->media_id, cs.read_errors ? 0 : cs.bad + cs.missing, note, 600));
         if (cs.skipped)
             say(j, TN(cs.skipped, L" %lld encrypted copy needs the passphrase to check.", L" %lld encrypted copies need the passphrase to check."),
                 (long long)cs.skipped);
@@ -8265,7 +8320,8 @@ static DWORD WINAPI worker(LPVOID arg)
                 (long long)cs.leftovers, size);
         }
         j->leftovers = cs.leftovers;
-        j->n_problems = j->n_tell = cs.bad + cs.missing;
+        j->n_problems = j->n_tell = cs.bad + cs.missing + cs.unreadable;
+        say_unreadable(j, &cs);
         {
             /* Good copies on a drive marked lost still do not count
              * (critique 0.23.0, U149). */
@@ -8556,8 +8612,8 @@ static DWORD WINAPI worker(LPVOID arg)
         if (never > 0) say(j, TN(never, L" %lld was never backed up.", L" %lld were never backed up."), (long long)never);
         /* Backed up, but every copy is damaged or missing (U71). */
         if (rs.files_no_good_copy)
-            say(j, TN(rs.files_no_good_copy, L" %lld has no good copy left: each copy was found damaged or missing.",
-                      L" %lld have no good copy left: each copy was found damaged or missing."),
+            say(j, TN(rs.files_no_good_copy, L" %lld has no good copy left: each copy was found damaged, missing or unreadable.",
+                      L" %lld have no good copy left: each copy was found damaged, missing or unreadable."),
                 (long long)rs.files_no_good_copy);
         if (rs.files_failed) say(j, TN(rs.files_failed, L" %lld failed.", L" %lld failed."), (long long)rs.files_failed);
         if (rs.files_cannot_write)
@@ -8600,10 +8656,10 @@ static DWORD WINAPI worker(LPVOID arg)
                 (long long)older_never);
         if (rs.files_older_damaged)
             say(j, TN(rs.files_older_damaged,
-                      L" %lld file came back as an older version, because every copy of its newest contents was found damaged or "
-                      L"missing (the log names it).",
-                      L" %lld files came back as an older version, because every copy of their newest contents was found damaged or "
-                      L"missing (the log names them)."),
+                      L" %lld file came back as an older version, because every copy of its newest contents was found damaged, "
+                      L"missing or unreadable (the log names it).",
+                      L" %lld files came back as an older version, because every copy of their newest contents was found damaged, "
+                      L"missing or unreadable (the log names them)."),
                 (long long)rs.files_older_damaged);
         /* Not damaged: on a drive that is gone (critique 0.26.0, 6). */
         if (rs.files_older_retired)
@@ -10972,6 +11028,7 @@ static void copy_state_words(const bd_copy_info *c, int plug, wchar_t *out, size
 {
     const wchar_t *w;
     if (strcmp(c->copy_state, "missing") == 0) w = T(L"Missing from drive");
+    else if (strcmp(c->copy_state, "unreadable") == 0) w = T(L"Could not be read");
     else if (strcmp(c->copy_state, "ok") != 0) w = T(L"Damaged");
     else if (c->media_lost) w = T(L"Drive marked lost or broken: does not count");
     else if (c->uncounted == 5) w = T(L"Drive looks wiped: this copy is gone");
@@ -11062,6 +11119,7 @@ typedef struct {
     int64_t limit_bytes; /* its size limit; 0 none */
     int uncounted;       /* its copies do not count: 1 on a backup root's disk, 2 its health data says failing, 3 its ID is on two disks, 4 it failed a drive test, 5 found wiped, 6 it looks hit by ransomware */
     int hit;             /* it looks hit by ransomware (bd_media_info.hit), whatever else keeps its copies from counting */
+    int read_errors;     /* it gives read errors (bd_media_info.read_errors): never the drive to back up to next */
     int suspect;         /* why uncounted 3 (bd_media_info.suspect): 3 it is an older copy of itself */
     int drive_test;      /* BD_DRIVE_TEST_...: its drive test (test data waiting, passed, failed) */
     char same_disk[256]; /* another drive on the same physical disk; "" none */
@@ -11123,6 +11181,7 @@ static int drive_snap_cb(void *ctx, const bd_media_info *m)
     d->hide_names = m->hide_names;
     d->uncounted = m->uncounted;
     d->hit = m->hit && !m->lost_ms;
+    d->read_errors = m->read_errors && !m->lost_ms;
     d->suspect = m->suspect;
     snprintf(d->same_disk_roots, sizeof(d->same_disk_roots), "%s", m->same_disk_roots ? m->same_disk_roots : "");
     d->same_disk_all_roots = m->same_disk_all_roots;
@@ -11211,7 +11270,7 @@ static int64_t offer_drive(int64_t full_id)
     int64_t best = 0, best_help = 0;
     for (int i = 0; i < dl.n; i++) {
         const drive_snap *d = &dl.items[i];
-        if (!d->connected || d->lost_ms || d->secondary || takes_nothing(d) || d->ram_disk || d->id == full_id)
+        if (!d->connected || d->lost_ms || d->secondary || takes_nothing(d) || d->read_errors || d->ram_disk || d->id == full_id)
             continue;
         bd_backup_preview_info pv;
         bd_backup_fit_info fi;
@@ -11557,6 +11616,7 @@ static int pend_keep_cb(void *ctx, const bd_pending_info *p)
 static int count_help_away_cb(void *ctx, const bd_risk_help *h)
 {
     figures *f = ctx;
+    if (h->read_errors) return 0; /* another drive is what is needed */
     if (!h->connected && f->n_help_away++ == 0) {
         wchar_t *w = widen(h->label);
         swprintf(f->help_away_name, COUNT_OF(f->help_away_name), L"%ls", w ? w : L"");
@@ -11793,9 +11853,12 @@ static void wadd(wtext *t, const wchar_t *fmt, ...)
     t->len += wcslen(t->p + t->len);
 }
 
-/* What the drive's own health data says about it, or NULL. */
+/* What the drive's own health data says about it, or that it gives read
+ * errors; or NULL. */
 static const wchar_t *replace_advice(const drive_snap *d)
 {
+    if (d->read_errors)
+        return T(L"The drive gives read errors: do not rely on it. Set up another drive and back up to that one. A loose cable or a bad port can cause them too: try others, then check it.");
     if (!d->has_hw || d->lost_ms) return NULL;
     const bd_drive_hw *h = &d->hw;
     if (strcmp(h->health, "failing") == 0)
@@ -13045,7 +13108,7 @@ static const wchar_t *job_end_words(const char *status, int64_t finished_ms)
 {
     if (!finished_ms || strcmp(status, "running") == 0) return T(L"did not finish (BRODALF was closed during it)");
     if (strcmp(status, "done") == 0) return T(L"finished");
-    if (strcmp(status, "partial") == 0) return T(L"finished with problems");
+    if (strcmp(status, "partial") == 0 || strcmp(status, "unread") == 0) return T(L"finished with problems");
     /* A check that left encrypted copies unread (full pass 0.23.0, U100). */
     if (strcmp(status, "locked") == 0) return T(L"finished, but encrypted copies were not checked: enter the passphrase");
     if (strcmp(status, "stopped") == 0) return T(L"stopped");
@@ -13138,6 +13201,10 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
                       L"%ls    %lld copies of older versions (or of deleted files) were missing or damaged when last looked at: "
                       L"no backup writes them again\r\n"),
              indent, (long long)ms.copies_bad_old);
+    if (ms.copies_unreadable)
+        wadd(t, TN(ms.copies_unreadable, L"%ls    %lld copy could not be read when last looked at: it does not count until a check can read it\r\n",
+                   L"%ls    %lld copies could not be read when last looked at: they do not count until a check can read them\r\n"),
+             indent, (long long)ms.copies_unreadable);
     if (ms.copies_never_read)
         wadd(t, TN(ms.copies_never_read, L"%ls    %lld copy was never checked since it was written (Check drive...)\r\n",
                       L"%ls    %lld copies were never checked since they were written (Check drive...)\r\n"),
@@ -13447,6 +13514,11 @@ static void drive_form(HWND lv, const drive_snap *d)
                           L"%lld copies damaged or missing when last looked at: no backup writes them again (Check drive... "
                           L"offers to stop listing them)"),
                        (long long)ms.copies_bad_old);
+            if (ms.copies_unreadable)
+                kv_row(lv, KV_FACT, T(L"Could not be read"),
+                       TN(ms.copies_unreadable, L"%lld copy when last looked at: it does not count until a check can read it",
+                          L"%lld copies when last looked at: they do not count until a check can read them"),
+                       (long long)ms.copies_unreadable);
             if (ms.copies_never_read)
                 kv_row(lv, KV_FACT, T(L"Never checked"), TN(ms.copies_never_read, L"%lld copy, since it was written", L"%lld copies, since they were written"),
                        (long long)ms.copies_never_read);
@@ -13756,6 +13828,7 @@ static void cmd_drives(void)
         if (d->encrypted) wcsncat(text, T(L"  - encrypted"), 599 - wcslen(text));
         if (d->connected) wcsncat(text, T(L"  - plugged in"), 599 - wcslen(text));
         if (d->lost_ms) wcsncat(text, strcmp(d->lost_why, "broken") == 0 ? T(L"  - marked broken") : T(L"  - marked lost"), 599 - wcslen(text));
+        else if (d->read_errors) wcsncat(text, T(L"  - gives read errors"), 599 - wcslen(text));
         else if (replace_advice(d)) wcsncat(text, T(L"  - its health data warns"), 599 - wcslen(text));
         else if (d->check_due) wcsncat(text, T(L"  - due for a check"), 599 - wcslen(text));
         AppendMenuW(m, MF_STRING, (UINT_PTR)(ID_MENU_DRIVE_BASE + i), text);
@@ -14137,7 +14210,7 @@ static void update_drives_label(void)
             if (advice) {
                 raw_swprintf(key, 80, L"health:%lld", (long long)d->id);
                 if ((w = warn_add(TONE_BAD, GLYPH_BANG, key)) != NULL) {
-                    swprintf(w->title, 200, T(L"%ls: its health data warns"), name);
+                    swprintf(w->title, 200, d->read_errors ? T(L"%ls gives read errors") : T(L"%ls: its health data warns"), name);
                     swprintf(w->text, 900, L"%ls", advice);
                     w->closable = 1;
                     warn_button(w, 0, WA_LOCAL, d->id, L"%ls", T(L"Details"));
@@ -14210,13 +14283,13 @@ static void update_drives_label(void)
                 }
                 else if (g_gone_no_good > 0 && none == n)
                     swprintf(w->text, 900, L"%ls",
-                             TN(n, L"No good copy of it is left: its copies were found damaged or missing. If it is still in the Recycle Bin, put it back from there.",
-                                L"No good copies of them are left: they were never backed up, or their copies were found damaged or missing. If they are still in the Recycle Bin, put them back from there."));
+                             TN(n, L"No good copy of it is left: its copies were found damaged, missing or unreadable. If it is still in the Recycle Bin, put it back from there.",
+                                L"No good copies of them are left: they were never backed up, or their copies were found damaged, missing or unreadable. If they are still in the Recycle Bin, put them back from there."));
                 else if (g_gone_no_good > 0)
                     swprintf(w->text, 900,
-                             TN(none, L"No good copy of %lld of them is left: it was never backed up, or its copies were found damaged or missing. "
+                             TN(none, L"No good copy of %lld of them is left: it was never backed up, or its copies were found damaged, missing or unreadable. "
                                       L"You can restore the others, keep tracking them, or forget them.",
-                                L"No good copies of %lld of them are left: they were never backed up, or their copies were found damaged or missing. "
+                                L"No good copies of %lld of them are left: they were never backed up, or their copies were found damaged, missing or unreadable. "
                                 L"You can restore the others, keep tracking them, or forget them."),
                              none);
                 else if (none == n)
@@ -14597,7 +14670,7 @@ typedef struct { HWND lv; int rows; } risk_fill_ctx;
 
 /* Help rows: media ids and whether each is connected, by row. */
 static int64_t g_risk_media[64];
-static int g_risk_connected[64], g_risk_media_n;
+static int g_risk_connected[64], g_risk_errors[64], g_risk_media_n; /* g_risk_errors: it gives read errors */
 static wchar_t g_risk_media_name[64][128];
 static wchar_t g_risk_label[64][64];
 static int64_t g_risk_pick;
@@ -14641,7 +14714,7 @@ static int risk_file_cb(void *ctx, const bd_risk_info *r)
     else if (r->unread && r->older_copies) wcscat(note, T(L"Changed since its last backup, and the scan could not read it. "));
     else if (r->unread == BD_UNREAD_NOT_YET) wcscat(note, T(L"Not read yet: the scan was stopped before it. "));
     else if (r->unread) wcscat(note, T(L"The scan could not read it. "));
-    else if (r->copies_gone) wcscat(note, T(L"Backed up, but its copies were found damaged or missing, or are on a lost drive. "));
+    else if (r->copies_gone) wcscat(note, T(L"Backed up, but its copies were found damaged, missing or unreadable, or are on a lost drive. "));
     else if (r->older_copies) wcscat(note, T(L"Changed since its last backup. "));
     const wchar_t *cells[] = {file, copies, places, size, note};
     lv_row(f->lv, cells, 5);
@@ -14665,11 +14738,13 @@ static int risk_help_cb(void *ctx, const bd_risk_help *h)
         format_bytes(h->free_bytes, fb, 64);
         swprintf(room, 96, T(L"%ls free%ls"), fb, h->fits ? T(L", room for all of it") : T(L", not enough"));
     }
+    if (h->read_errors) swprintf(room, 96, L"%ls", T(L"Read errors: use another drive"));
     const wchar_t *cells[] = {name, loc && *loc ? loc : T(L"(not set)"), files, size, room};
     lv_row(f->lv, cells, 5);
     if (g_risk_media_n < 64) {
         g_risk_media[g_risk_media_n] = h->media_id;
         g_risk_connected[g_risk_media_n] = h->connected;
+        g_risk_errors[g_risk_media_n] = h->read_errors;
         swprintf(g_risk_media_name[g_risk_media_n], 128, L"%ls%ls%ls%ls", label ? label : L"", loc && *loc ? T(L" (location: ") : L"",
                  loc && *loc ? loc : L"", loc && *loc ? L")" : L"");
         swprintf(g_risk_label[g_risk_media_n], 64, L"%ls", label ? label : L"");
@@ -14862,7 +14937,7 @@ static void risk_fill(HWND dlg)
                                      : T(L"The drives that would fix the most, best first:"));
     /* The first plugged-in drive is picked, so the button is ready. */
     for (int i = 0; i < g_risk_media_n; i++)
-        if (g_risk_connected[i]) {
+        if (g_risk_connected[i] && !g_risk_errors[i]) {
             lv_select(help, i);
             break;
         }
@@ -15123,6 +15198,7 @@ static void drive_problems(const drive_snap *d, const bd_media_status *ms, wchar
         problem_add(out, cap, buf);
     }
     if (d->hit) problem_add(out, cap, T(L"it looks hit by ransomware: unplug it. Its copies do not count, and nothing is written to it"));
+    if (d->read_errors) problem_add(out, cap, T(L"it gives read errors: do not rely on it, back up to another drive"));
     if (d->uncounted == 2) problem_add(out, cap, T(L"its health data says the disk is failing: its copies do not count"));
     if (d->uncounted == 5 && d->wiped_new) {
         wchar_t buf[400], *w = widen(d->wiped_place);
@@ -15220,6 +15296,10 @@ static void table_drives(HWND lv)
             if (bad_now(&ms)) {
                 size_t len = wcslen(probs);
                 swprintf(probs + len, 700 - len, T(L"%ls%lld missing or damaged"), len ? L", " : L"", (long long)bad_now(&ms));
+            }
+            if (ms.copies_unreadable) {
+                size_t len = wcslen(probs);
+                swprintf(probs + len, 700 - len, T(L"%ls%lld could not be read"), len ? L", " : L"", (long long)ms.copies_unreadable);
             }
             if (ms.copies_never_read) {
                 size_t len = wcslen(probs);
@@ -15626,7 +15706,7 @@ static int repair_button_text(int64_t id, wchar_t *out, size_t cap)
     bd_media_status ms;
     memset(&ms, 0, sizeof(ms));
     /* Only copies of files as they are now are written again (U30). */
-    if (d && d->connected && !d->lost_ms && !takes_nothing(d) && bd_media_status_light(g_cat, id, &ms) == BD_OK && bad_now(&ms) > 0) {
+    if (d && d->connected && !d->lost_ms && !takes_nothing(d) && !d->read_errors && bd_media_status_light(g_cat, id, &ms) == BD_OK && bad_now(&ms) > 0) {
         wchar_t *w = widen(d->label);
         swprintf(out, cap, TN(bad_now(&ms), L"Back up to %ls now to repair it", L"Back up to %ls now to repair them"), w ? w : L"");
         free(w);
@@ -22879,9 +22959,14 @@ static void add_short_words(wtext *t, const bd_restore_counts *rc, int older, in
         wadd(t, f + (skip && *f == L'\n'), (long long)none);
     }
     if (rc->files_no_good_copy) {
-        f = TN(rc->files_no_good_copy, L"\n%lld file has no good copy left: each copy was found damaged or missing.\n",
-               L"\n%lld files have no good copy left: each copy was found damaged or missing.\n");
+        f = TN(rc->files_no_good_copy, L"\n%lld file has no good copy left: each copy was found damaged, missing or unreadable.\n",
+               L"\n%lld files have no good copy left: each copy was found damaged, missing or unreadable.\n");
         wadd(t, f + (skip && *f == L'\n'), (long long)rc->files_no_good_copy);
+    }
+    if (rc->copies_untried) {
+        f = TN(rc->copies_untried, L"\n%lld copy that was no good before was not tried yet: the restore tries it, and may bring back more, or newer, than this says.\n",
+               L"\n%lld copies that were no good before were not tried yet: the restore tries them, and may bring back more, or newer, than this says.\n");
+        wadd(t, f + (skip && *f == L'\n'), (long long)rc->copies_untried);
     }
     if (rc->files_retired) {
         f = TN(rc->files_retired, L"\n%lld file is only on drives marked lost or broken: if one is back and working, open Drives..., "
@@ -28859,8 +28944,8 @@ static void fill_next(void)
                          (long long)gains);
             }
             if (pv.files_to_copy && pv.files_again && !o->held && !pv.nothing_fits && !adds_nothing)
-                wadd(&t, TN(pv.files_again, L" %lld of them had its copy here found missing or damaged: it is written again at its place, and a damaged file is moved aside first.",
-                            L" %lld of them had their copies here found missing or damaged: they are written again at their places, and damaged files are moved aside first."),
+                wadd(&t, TN(pv.files_again, L" %lld of them had its copy here found missing, damaged or unreadable: it is written again at its place, and a file that is no good is moved aside first.",
+                            L" %lld of them had their copies here found missing, damaged or unreadable: they are written again at their places, and files that are no good are moved aside first."),
                      (long long)pv.files_again);
             if (pv.files_to_encrypt && !o->held && !pv.nothing_fits && !adds_nothing)
                 wadd(&t, TN(pv.files_to_encrypt, L" %lld of them is now to be encrypted: an encrypted copy goes beside the one that is not, which stays.",
@@ -29130,7 +29215,7 @@ static void local_view_fill(local_view *v, const drive_snap *d)
     v->chip_tone = c.tone;
     v->warn_icon = c.no_room || c.same_disk || c.uncounted || c.roots_unread || c.test_wait;
     v->scan_old = c.scan_old;
-    if (d->hit && d->connected) v->main_btn = LOCAL_MAIN_CHECK; /* the only thing it is good for now */
+    if ((d->hit || d->read_errors) && d->connected) v->main_btn = LOCAL_MAIN_CHECK; /* the only thing it is good for now */
     else if (!d->lost_ms && (d->uncounted == 4 || d->drive_test == BD_DRIVE_TEST_FAILED)) v->main_btn = LOCAL_MAIN_SETUP;
     /* Nothing fits: a backup to it would copy nothing, so the step is a
      * bigger drive (critique 0.25.0, W12; answer 101). */
@@ -29159,6 +29244,9 @@ static void local_view_fill(local_view *v, const drive_snap *d)
     swprintf(v->copies, 96, L"%ls \x00B7 %ls", b, a);
     if (g && g->has_ms && bad_now(&g->ms) > 0) {
         swprintf(v->copies2, 96, T(L"%lld missing or damaged"), (long long)bad_now(&g->ms));
+        v->copies2_tone = TONE_BAD;
+    } else if (g && g->has_ms && g->ms.copies_unreadable > 0) {
+        swprintf(v->copies2, 96, T(L"%lld could not be read"), (long long)g->ms.copies_unreadable);
         v->copies2_tone = TONE_BAD;
     }
 
@@ -31625,7 +31713,7 @@ static void card_state(hd_card *c, const drive_snap *d, const drive_fig *g)
     }
     if (replace_advice(d) || d->uncounted == 2) {
         c->tone = TONE_BAD;
-        swprintf(c->chip, 120, L"%ls", T(L"Health warning"));
+        swprintf(c->chip, 120, L"%ls", d->read_errors ? T(L"Gives read errors") : T(L"Health warning"));
         return;
     }
     /* Copies that do not count are never "Up to date" in green (critique
@@ -32048,7 +32136,7 @@ static void header_refresh(void)
     int64_t wiped_id = 0;
     /* A drive that looks hit by ransomware; hit_drive when its disk is there. */
     const drive_snap *hit_drive = NULL;
-    wchar_t hit_any[128] = L"";
+    wchar_t hit_any[128] = L"", errors_name[128] = L""; /* errors_name: one that gives read errors */
     wchar_t wiped_name[128] = L"", wiped_any[128] = L"", doubt_name[128] = L"", doubt_other[128] = L"";
     if (f) {
         for (int pass = 0; pass < 2; pass++)
@@ -32087,6 +32175,11 @@ static void header_refresh(void)
                         swprintf(hit_any, 128, L"%ls", w ? w : L"");
                         free(w);
                         if (hit_here(d)) hit_drive = d;
+                    }
+                    if (d->read_errors && !errors_name[0]) {
+                        wchar_t *w = widen(d->label);
+                        swprintf(errors_name, 128, L"%ls", w ? w : L"");
+                        free(w);
                     }
                     if (!d->lost_ms && d->uncounted == 5 && !d->hit && !*d->wiped_place && !wiped_any[0]) {
                         wchar_t *w = widen(d->label);
@@ -32127,7 +32220,7 @@ static void header_refresh(void)
                     }
                     /* Nor one on the disk of a drive set up before it whose
                      * copies add none that count (critique 0.25.0, W5). */
-                    if (d->connected && !d->lost_ms && !takes_nothing(d) && !d->ram_disk && !disk_adds_nothing(d) && g->has_pv &&
+                    if (d->connected && !d->lost_ms && !takes_nothing(d) && !d->read_errors && !d->ram_disk && !disk_adds_nothing(d) && g->has_pv &&
                         !g->pv.nothing_fits && g->pv.files_to_copy > 0) {
                         /* Without the fit read, all of it is taken to fit.
                          * Only a drive that gives a file short of the goal a
@@ -32750,6 +32843,12 @@ static void header_refresh(void)
                            L"free than that. Set up a bigger drive."),
                          full_name);
                 swprintf(btn, 200, L"%ls", T(L"Set up a bigger drive..."));
+                g_next_kind = NEXT_ADD_DRIVE;
+                goto verdict_sub_done;
+            }
+            if (errors_name[0] && f->n_help_away == 0) {
+                swprintf(g_verdict_sub, 600, T(L"%ls gives read errors, so do not rely on it. Set up another drive and back up to that one."), errors_name);
+                swprintf(btn, 200, L"%ls", T(L"Set up another drive..."));
                 g_next_kind = NEXT_ADD_DRIVE;
                 goto verdict_sub_done;
             }

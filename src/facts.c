@@ -8,7 +8,7 @@
  *   source_id   its backup root
  *   situation   BD_KIND_*: deleted, left out, not read, only in the cloud ...
  *   held        the copies of its current version: "1gr,2g", each a drive's
- *               number, g good, b bad or m missing, r when it was read back
+ *               number, g good, b bad, u unreadable or m missing, r when it was read back
  *               since it was written, s when it is encrypted
  *   older       the same for each other version that has copies, the one
  *               current last first, "|" between them; before a version's
@@ -294,7 +294,7 @@ static int put(text *t, const char *s, size_t n)
 typedef struct {
     int64_t version_id, seq, media_id;
     int version_no, held; /* held: found in a mass change not accepted yet */
-    char state;           /* g, b, m */
+    char state;           /* g, b, u, m */
     int read_back, sealed;
 } raw_copy;
 
@@ -771,6 +771,7 @@ static const char *read_copies(const bd_pass *w, const char *p, bd_pass_copy **v
         c.drive = bd_pass_drive_index(w, id);
         c.ok = *p == 'g';
         c.missing = *p == 'm';
+        c.unreadable = *p == 'u';
         if (*p) p++;
         c.read_back = *p == 'r';
         if (*p == 'r') p++;

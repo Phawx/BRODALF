@@ -948,12 +948,12 @@ static int64_t col_num(sqlite3_stmt *q, int col)
     " drive_wiped(m.standing),"                                                                                   \
     " (SELECT o.label FROM media o WHERE " WIPED_PLACE_TAKEN "),"                                                 \
     " (SELECT " WIPED_DISK_TAKEN " FROM media o WHERE " WIPED_PLACE_TAKEN "),"                                    \
-    " drive_doubt(m.standing), drive_hit(m.standing)"                                                             \
+    " drive_doubt(m.standing), drive_hit(m.standing), drive_read_errors(m.standing)"                                                             \
     " FROM media m LEFT JOIN temp.connected k ON k.media_id=m.id LEFT JOIN media_hardware h ON h.media_id=m.id"
 
 /* A drive's totals over its copies: how many, and how big, from the kinds
  * of files (survey.c), the oldest reading back from the ends of an index. */
-typedef struct { int64_t copies, damaged, bytes, unread, oldest_check, oldest_unread, oldest_read; int time_unknown; } drive_total;
+typedef struct { int64_t copies, damaged, unreadable, bytes, unread, oldest_check, oldest_unread, oldest_read; int time_unknown; } drive_total;
 
 static int64_t earlier(int64_t a, int64_t b)
 {
@@ -970,6 +970,7 @@ static int drive_totals(bd_catalog *cat, sqlite3_stmt **oldest, int64_t media_id
     if (d) {
         t->copies = d->copies;
         t->damaged = d->damaged;
+        t->unreadable = d->unreadable;
         t->bytes = d->bytes;
         t->unread = d->never_read;
     }
@@ -1010,7 +1011,7 @@ static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_me
     while (bd_row(cat, q)) {
         bd_media_info info;
         info.media_id = sqlite3_column_int64(q, 0);
-        drive_total none = {0, 0, 0, 0, -1, -1, -1, 0};
+        drive_total none = {0, 0, 0, 0, 0, -1, -1, -1, 0};
         const drive_total *t = &none;
         if (totals && drive_totals(cat, &oldest, info.media_id, &none) != 0) { failed = 1; break; }
         info.label = (const char *)sqlite3_column_text(q, 1);
@@ -1021,6 +1022,7 @@ static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_me
         info.last_seen_ms = sqlite3_column_int64(q, 6);
         info.copies = t->copies;
         info.copies_damaged = t->damaged;
+        info.copies_unreadable = t->unreadable;
         info.encrypted = sqlite3_column_int(q, 7);
         info.location = (const char *)sqlite3_column_text(q, 8);
         info.added_ms = sqlite3_column_int64(q, 9);
@@ -1048,6 +1050,7 @@ static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_me
         info.wiped_set_up_new = sqlite3_column_int(q, 49);
         info.suspect = sqlite3_column_int(q, 50);
         info.hit = sqlite3_column_int(q, 51);
+        info.read_errors = sqlite3_column_int(q, 52);
         /* A RAM disk keeps nothing past a restart (critique 0.23.0, U06):
          * told while its folder is there. */
         info.ram_disk = bd_on_ram_disk(info.last_root) == 1;

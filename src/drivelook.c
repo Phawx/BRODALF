@@ -5,7 +5,9 @@
  * not that its BRODALF folder is there. One look does it for all:
  *   - a sample of the copies by name and size (look_sample),
  *   - a few small ones read through (look_inside), so that contents written
- *     over in place, at the same size, are seen too,
+ *     over in place, at the same size, are seen too; one that cannot be read
+ *     at all says nothing of its contents: it does not count, but it is the
+ *     drive's fault (BD_STAND_READ_ERRORS), and no sign of ransomware,
  *   - when one of those is not as it was written, every copy by name and
  *     size, and those that are not do not count from then on,
  *   - files nobody recorded beside copies that are gone: with those, or with
@@ -42,6 +44,7 @@ typedef struct {
     int64_t read[LOOK_READ + LOOK_READ_MORE]; /* copies read through */
     int64_t seen[LOOK_COPIES];                /* copies in the sample */
     int n_read, n_seen;
+    int read_errors; /* the drive gave errors for some of those not read */
 } looker;
 
 static int looker_begin(looker *k, bd_catalog *cat, int64_t media_id, const char *root)
@@ -267,14 +270,17 @@ static int read_smaller_first(const void *a, const void *b)
 }
 
 /* The first 4 KB: all zeros, as a disk that lost what was written leaves
- * them, or (magic) without the mark every encrypted copy begins with. */
+ * them, or (magic) without the mark every encrypted copy begins with, -1
+ * when that cannot be read. */
 static int head_is(const char *path, int magic)
 {
     unsigned char b[4096];
-    FILE *in = bd_fopen_own(path);
+    FILE *in = bd_test_copy_fails(path) ? NULL : bd_fopen_own(path);
     size_t n = in ? fread(b, 1, sizeof(b), in) : 0;
+    int failed = !in || ferror(in);
     if (in) fclose(in);
-    if (magic) return in && (n < 8 || memcmp(b, "BRDLFENC", 8) != 0);
+    if (magic && failed) return -1;
+    if (magic) return (n < 8 || memcmp(b, "BRDLFENC", 8) != 0);
     for (size_t i = 0; i < n; i++)
         if (b[i]) return 0;
     return n > 0;
@@ -298,7 +304,8 @@ static int read_add(looker *k, read_item *v, int n, sqlite3_stmt *q)
 
 /* Up to want copies read through, others each time, the smallest of those
  * drawn first, for no longer than max_ms: those that are not as they were
- * written are counted, and marked damaged in marks (may be NULL). Without
+ * written, or cannot be read, are counted, and marked so in marks (may be
+ * NULL). Without
  * the passphrase an encrypted copy is only looked at where it begins. */
 static void look_inside(looker *k, int want, int64_t max_ms, bd_copy_marks *marks)
 {
@@ -351,24 +358,36 @@ static void look_inside(looker *k, int want, int64_t max_ms, bd_copy_marks *mark
         char *path = bd_sprintf("%s%s", k->dir, v[i].rel);
         if (!path) break;
         char hash[BD_HASH_HEX_LEN + 1] = "";
-        int sealed = whole || v[i].sealed, wrong;
-        if (sealed && !k->cat->have_key) wrong = head_is(path, 1);
+        int sealed = whole || v[i].sealed, wrong, unreadable = 0;
+        if (sealed && !k->cat->have_key) {
+            wrong = head_is(path, 1);
+            unreadable = wrong < 0;
+        }
         else {
             int rc = bd_hash_copy_fresh(path, sealed ? k->cat->key : NULL, hash, NULL);
             if (rc == -4) {
                 free(path);
                 break; /* stopped */
             }
+            unreadable = rc == -1;
             wrong = rc != 0 || strcmp(hash, v[i].hash) != 0;
         }
         read++;
         bytes += v[i].size;
         k->read[k->n_read++] = v[i].id;
+        if (unreadable) {
+            k->f.unreadable++;
+            bd_copy_found why = bd_copy_why_unreadable(path);
+            if (why == BD_COPY_UNREADABLE) k->read_errors = 1;
+            if (marks) bd_copy_marks_add(marks, v[i].id, k->media_id, why, 0);
+            free(path);
+            continue;
+        }
         k->f.read++;
         if (wrong) {
             k->f.wrong++;
             if (head_is(path, 0)) k->f.zeros++;
-            if (marks) bd_copy_marks_add(marks, v[i].id, k->media_id, 1, 1);
+            if (marks) bd_copy_marks_add(marks, v[i].id, k->media_id, BD_COPY_BAD, 1);
         }
         free(path);
     }
@@ -419,7 +438,7 @@ int64_t bd_media_copies_present(bd_catalog *cat, int64_t media_id, const char *r
 
 /* ---- The copy of the database on it --------------------------------------- */
 
-typedef struct { int64_t rev; int state; } last_db; /* state: 0 not there, 1 reads as one, -1 it does not */
+typedef struct { int64_t rev; int state; } last_db; /* state: 0 not there, 1 reads as one, -1 it does not, -2 it cannot be read */
 
 static int last_db_cb(void *ctx, const bd_catalog_copy_info *info)
 {
@@ -428,6 +447,7 @@ static int last_db_cb(void *ctx, const bd_catalog_copy_info *info)
     bd_dbheader h;
     int d = l->state == 1 ? BD_DBH_CANNOT_READ : bd_dbh_read(info->path, &h);
     if (d != BD_DBH_CANNOT_READ) l->state = d == BD_DBH_OK ? 1 : -1;
+    else if (!l->state) l->state = -2;
     return 0;
 }
 
@@ -454,8 +474,9 @@ static void look_database(looker *k, const char *label, bd_log_fn log, void *log
     sqlite3_step(q);
     sqlite3_finalize(q);
     bd_catalog_mark_changed(cat);
-    bd_logf(log, log_ctx, l.state ? "the newest copy of the database on \"%s\" was written over by something else: a backup to it puts a new one there"
-                                  : "the newest copy of the database on \"%s\" is gone from it: a backup to it puts a new one there", label);
+    bd_logf(log, log_ctx, l.state == -2 ? "the newest copy of the database on \"%s\" could not be read: a backup to it puts a new one there"
+                          : l.state   ? "the newest copy of the database on \"%s\" was written over by something else: a backup to it puts a new one there"
+                                      : "the newest copy of the database on \"%s\" is gone from it: a backup to it puts a new one there", label);
 }
 
 /* ---- The whole look -------------------------------------------------------- */
@@ -465,12 +486,13 @@ static int look_every(looker *k, bd_copy_marks *marks)
 {
     sqlite3_stmt *q;
     int stopped = 0;
-    int64_t read = k->f.read, wrong = k->f.wrong, zeros = k->f.zeros;
+    int64_t read = k->f.read, wrong = k->f.wrong, zeros = k->f.zeros, unreadable = k->f.unreadable;
     beside_forget(k);
     memset(&k->f, 0, sizeof(k->f));
     k->f.read = read;
     k->f.wrong = wrong;
     k->f.zeros = zeros;
+    k->f.unreadable = unreadable;
     char *no_folder = NULL; /* a folder that is not there, with its slash: nothing in it is */
     if (sqlite3_prepare_v2(k->cat->db,
                            /* One found damaged does not count as it is: a backup may
@@ -504,16 +526,16 @@ static int look_every(looker *k, bd_copy_marks *marks)
             }
         }
         count_copy(k, rel, is);
-        if (is > 0 && marks && bd_copy_marks_add(marks, sqlite3_column_int64(q, 0), k->media_id, is != 1, 0) != 0) stopped = 1;
+        if (is > 0 && marks && bd_copy_marks_add(marks, sqlite3_column_int64(q, 0), k->media_id, is != 1 ? BD_COPY_BAD : BD_COPY_MISSING, 0) != 0) stopped = 1;
     }
     if (sqlite3_finalize(q) != SQLITE_OK) stopped = 1; /* not every copy was looked for */
     free(no_folder);
     return stopped ? -1 : 0;
 }
 
-static void say_look(const looker *k, const char *label, int hit, bd_log_fn log, void *log_ctx)
+static void say_look(const looker *k, const char *label, int hit, int news, bd_log_fn log, void *log_ctx)
 {
-    long long gone = k->f.gone, sized = k->f.longer + k->f.shorter, wrong = k->f.wrong;
+    long long gone = k->f.gone, sized = k->f.longer + k->f.shorter, wrong = k->f.wrong, unreadable = k->f.unreadable;
     if (hit) {
         bd_logf(log, log_ctx,
                 "\"%s\" looks hit by ransomware: at least %lld of its %lld copies are gone, cut short, encrypted or replaced by other files. A disk that is failing can look like that too",
@@ -538,6 +560,13 @@ static void say_look(const looker *k, const char *label, int hit, bd_log_fn log,
     else if (wrong)
         bd_logf(log, log_ctx, "%lld copies just read on \"%s\" are damaged: they no longer count. Others on it may be too: check every "
                               "copy on it", wrong, label);
+    if (unreadable == 1)
+        bd_logf(log, log_ctx, "1 copy on \"%s\" could not be read just now: it does not count. Others on it may be so too: check every copy on it",
+                label);
+    else if (unreadable)
+        bd_logf(log, log_ctx, "%lld copies on \"%s\" could not be read just now: they do not count. Others on it may be so too: check every copy "
+                              "on it", unreadable, label);
+    if (news) bd_say_read_errors(k->cat, k->media_id, log, log_ctx);
 }
 
 /* connecting: just plugged in. unnamed: the disk has no ID file that reads, and is
@@ -566,7 +595,7 @@ static int look(bd_catalog *cat, int64_t media_id, const char *root, int connect
         bd_note_older_disk(cat, media_id, root, log, log_ctx);
         doubt = bd_media_suspect(cat, media_id, NULL, NULL);
     }
-    int off = k.f.gone || k.f.longer || k.f.shorter || k.f.wrong || (!unnamed && bd_look_due(cat, media_id));
+    int off = k.f.gone || k.f.longer || k.f.shorter || k.f.wrong || k.f.unreadable || (!unnamed && bd_look_due(cat, media_id));
     if ((!hit && doubt) || !off) {
         if (!doubt && !unnamed) look_database(&k, label ? label : "?", log, log_ctx);
         goto done;
@@ -577,6 +606,7 @@ static int look(bd_catalog *cat, int64_t media_id, const char *root, int connect
     int save = bd_exec(cat, "SAVEPOINT look") == 0;
     /* Nothing is marked when the drive itself went meanwhile. */
     int any = marks.n > 0;
+    int erred = bd_drive_stands(cat, media_id, BD_STAND_READ_ERRORS); /* said before */
     int64_t dropped = bd_copy_marks_apply(cat, &marks);
     if (dropped == 0 && whole && !unnamed) bd_look_due_set(cat, media_id, 0);
     if (dropped == 0 && hit && (unnamed || bd_media_present(cat, media_id))) bd_drive_stand(cat, media_id, BD_STAND_HIT, 0);
@@ -584,7 +614,7 @@ static int look(bd_catalog *cat, int64_t media_id, const char *root, int connect
     if (save) bd_exec(cat, "RELEASE look");
     if (dropped == 0) {
         changed = any || hit;
-        say_look(&k, label ? label : "?", hit, log, log_ctx);
+        say_look(&k, label ? label : "?", hit, k.read_errors && !erred, log, log_ctx);
         if (!hit && !unnamed) look_database(&k, label ? label : "?", log, log_ctx);
     }
 done:

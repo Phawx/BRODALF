@@ -2156,12 +2156,6 @@ msgstr ""
 
 #, c-format
 msgid ""
-"%ls: every copy of what it held then was found damaged or missing, so it was not restored."
-msgstr ""
-"%ls: todas las copias de lo que contenía entonces están dañadas o faltan, así que no se restauró."
-
-#, c-format
-msgid ""
 "%ls was not backed up while it was as it was then, so it was not restored."
 msgstr "%ls nunca se copió tal como estaba entonces, así que no se restauró."
 
@@ -2293,10 +2287,6 @@ msgstr ""
 #, c-format
 msgid "%ls was never backed up, so it was not restored."
 msgstr "%ls nunca se copió, así que no se restauró."
-
-#, c-format
-msgid "%ls was not restored: every copy of it was found damaged or missing."
-msgstr "%ls no se restauró: todas sus copias estaban dañadas o faltaban."
 
 #, c-format
 msgid ""
@@ -4389,16 +4379,6 @@ msgstr[1] " %lld de los archivos eliminados nunca tuvieron copia de seguridad."
 
 #, c-format
 msgid ""
-" %lld of the deleted files has no good copy left: each was found damaged or missing."
-msgid_plural ""
-" %lld of the deleted files have no good copy left: each was found damaged or missing."
-msgstr[0] ""
-" De %lld de los archivos eliminados no queda ninguna copia buena: todas estaban dañadas o faltaban."
-msgstr[1] ""
-" De %lld de los archivos eliminados no queda ninguna copia buena: todas estaban dañadas o faltaban."
-
-#, c-format
-msgid ""
 " Of %lld of the deleted files only an older version is on a drive: its last contents were never backed up."
 msgid_plural ""
 " Of %lld of the deleted files only an older version is on a drive: their last contents were never backed up."
@@ -4983,14 +4963,6 @@ msgstr[0] " %lld nunca se copió."
 msgstr[1] " %lld nunca se copiaron."
 
 #, c-format
-msgid " %lld has no good copy left: each copy was found damaged or missing."
-msgid_plural " %lld have no good copy left: each copy was found damaged or missing."
-msgstr[0] ""
-" %lld ya no tiene ninguna copia buena: cada copia se encontró dañada o faltante."
-msgstr[1] ""
-" %lld ya no tienen ninguna copia buena: cada copia se encontró dañada o faltante."
-
-#, c-format
 msgid " %lld failed."
 msgid_plural " %lld failed."
 msgstr[0] " %lld falló."
@@ -5057,16 +5029,6 @@ msgstr[0] ""
 " %lld archivo volvió como una versión anterior, porque su contenido más reciente nunca tuvo copia de seguridad (el registro lo nombra)."
 msgstr[1] ""
 " %lld archivos volvieron como una versión anterior, porque su contenido más reciente nunca tuvo copia de seguridad (el registro los nombra)."
-
-#, c-format
-msgid ""
-" %lld file came back as an older version, because every copy of its newest contents was found damaged or missing (the log names it)."
-msgid_plural ""
-" %lld files came back as an older version, because every copy of their newest contents was found damaged or missing (the log names them)."
-msgstr[0] ""
-" %lld archivo volvió como una versión anterior, porque todas las copias de su contenido más reciente estaban dañadas o faltaban (el registro lo indica)."
-msgstr[1] ""
-" %lld archivos volvieron como una versión anterior, porque todas las copias de su contenido más reciente estaban dañadas o faltaban (el registro los indica)."
 
 #, c-format
 msgid ""
@@ -7342,25 +7304,6 @@ msgid "You can restore the others."
 msgstr "Puedes restaurar los demás."
 
 msgid ""
-"No good copy of it is left: its copies were found damaged or missing. If it is still in the Recycle Bin, put it back from there."
-msgid_plural ""
-"No good copies of them are left: they were never backed up, or their copies were found damaged or missing. If they are still in the Recycle Bin, put them back from there."
-msgstr[0] ""
-"No queda ninguna copia buena de él: sus copias estaban dañadas o faltaban. Si sigue en la Papelera de reciclaje, recupéralo desde allí."
-msgstr[1] ""
-"No quedan copias buenas de ellos: nunca tuvieron copia de seguridad, o sus copias estaban dañadas o faltaban. Si siguen en la Papelera de reciclaje, recupéralos desde allí."
-
-#, c-format
-msgid ""
-"No good copy of %lld of them is left: it was never backed up, or its copies were found damaged or missing. You can restore the others, keep tracking them, or forget them."
-msgid_plural ""
-"No good copies of %lld of them are left: they were never backed up, or their copies were found damaged or missing. You can restore the others, keep tracking them, or forget them."
-msgstr[0] ""
-"De %lld de ellos no queda ninguna copia buena: nunca tuvo copia de seguridad, o sus copias estaban dañadas o faltaban. Puedes restaurar los demás, seguir controlándolos u olvidarlos."
-msgstr[1] ""
-"De %lld de ellos no quedan copias buenas: nunca tuvieron copia de seguridad, o sus copias estaban dañadas o faltaban. Puedes restaurar los demás, seguir controlándolos u olvidarlos."
-
-msgid ""
 "None of your drives has a copy of it, so it cannot be brought back. You can keep tracking it, or forget it."
 msgid_plural ""
 "None of your drives has a copy of them, so they cannot be brought back. You can keep tracking them, or forget them."
@@ -7544,11 +7487,6 @@ msgstr "Aún sin leer: el análisis se detuvo antes. "
 
 msgid "The scan could not read it. "
 msgstr "El análisis no pudo leerlo. "
-
-msgid ""
-"Backed up, but its copies were found damaged or missing, or are on a lost drive. "
-msgstr ""
-"Tiene copia de seguridad, pero sus copias están dañadas o faltan, o están en una unidad perdida. "
 
 msgid "Changed since its last backup. "
 msgstr "Ha cambiado desde su última copia de seguridad. "
@@ -11184,20 +11122,6 @@ msgstr[1] ""
 #, c-format
 msgid ""
 "\n"
-"%lld file has no good copy left: each copy was found damaged or missing.\n"
-msgid_plural ""
-"\n"
-"%lld files have no good copy left: each copy was found damaged or missing.\n"
-msgstr[0] ""
-"\n"
-"%lld archivo ya no tiene ninguna copia buena: todas sus copias estaban dañadas o faltaban.\n"
-msgstr[1] ""
-"\n"
-"%lld archivos ya no tienen ninguna copia buena: todas sus copias estaban dañadas o faltaban.\n"
-
-#, c-format
-msgid ""
-"\n"
 "%lld file is only on drives marked lost or broken: if one is back and working, open Drives..., choose it and press Found it.\n"
 msgid_plural ""
 "\n"
@@ -12891,7 +12815,8 @@ msgid "Look at them..."
 msgstr "Verlos..."
 
 msgid "Newer files may be on a drive that this database does not list"
-msgstr "Puede haber archivos más nuevos en una unidad que esta base de datos no menciona"
+msgstr ""
+"Puede haber archivos más nuevos en una unidad que esta base de datos no menciona"
 
 msgid "Don't show this again"
 msgstr "No volver a mostrar esto"
@@ -13793,16 +13718,6 @@ msgstr[0] ""
 " De ellos, solo %lld gana una copia que cuente: para los demás, una copia aquí no añade ninguna copia ni ningún lugar."
 msgstr[1] ""
 " De ellos, solo %lld ganan una copia que cuente: para los demás, una copia aquí no añade ninguna copia ni ningún lugar."
-
-#, c-format
-msgid ""
-" %lld of them had its copy here found missing or damaged: it is written again at its place, and a damaged file is moved aside first."
-msgid_plural ""
-" %lld of them had their copies here found missing or damaged: they are written again at their places, and damaged files are moved aside first."
-msgstr[0] ""
-" A %lld de ellos se le encontró aquí la copia faltante o dañada: se vuelve a escribir en su lugar, y antes se aparta el archivo dañado."
-msgstr[1] ""
-" A %lld de ellos se les encontraron aquí las copias faltantes o dañadas: se vuelven a escribir en su lugar, y antes se apartan los archivos dañados."
 
 #, c-format
 msgid ""
@@ -17684,7 +17599,297 @@ msgstr "Ocultar también los nombres de los archivos y carpetas de allí"
 msgid "Add it"
 msgstr "Añadir"
 
-#~ msgid ""
-#~ "Files backed up later may be on the drive although this database does not list them; the log says where."
-#~ msgstr ""
-#~ "Puede haber en la unidad archivos copiados después aunque esta base de datos no los incluya; el registro dice dónde."
+#, c-format
+msgid "Could not be read from the drive: %ls"
+msgstr "No se pudo leer de la unidad: %ls"
+
+#, c-format
+msgid "Could not be read from the extra place: %ls"
+msgstr "No se pudo leer del lugar adicional: %ls"
+
+#, c-format
+msgid ""
+"No permission to read it on the drive, or another program has it open: %ls"
+msgstr ""
+"Sin permiso para leerlo en la unidad, o lo tiene abierto otro programa: %ls"
+
+#, c-format
+msgid ""
+"No permission to read it on the extra place, or another program has it open: %ls"
+msgstr ""
+"Sin permiso para leerlo en el lugar adicional, o lo tiene abierto otro programa: %ls"
+
+#, c-format
+msgid ""
+"The newest copy of the database on the drive (revision %ls) could not be read. The next backup puts a new one there."
+msgstr ""
+"No se pudo leer la copia más reciente de la base de datos en la unidad (versión %ls). La próxima copia de seguridad pone una nueva."
+
+#, c-format
+msgid ""
+"The copy that could not be read was moved aside (under .versions on the drive), to make room for a good one: %ls"
+msgstr ""
+"La copia que no se pudo leer se ha apartado (en .versions, en la unidad), para dejar sitio a una buena: %ls"
+
+#, c-format
+msgid ""
+"The drive did not confirm that the unreadable copy of %ls was moved aside, so the good copy goes alongside it."
+msgstr ""
+"La unidad no ha confirmado que la copia ilegible de %ls se haya apartado, así que la copia buena se guarda junto a ella."
+
+#, c-format
+msgid ""
+"Could not move the unreadable copy of %ls aside (%ls), so the good copy goes alongside it."
+msgstr ""
+"No se ha podido apartar la copia ilegible de %ls (%ls), así que la copia buena se guarda junto a ella."
+
+#, c-format
+msgid ""
+"Could not move the unreadable copy of %ls aside, so the good copy goes alongside it."
+msgstr ""
+"No se ha podido apartar la copia ilegible de %ls, así que la copia buena se guarda junto a ella."
+
+#, c-format
+msgid "The copy on %ls could not be read: %ls. Trying the next copy."
+msgstr "No se pudo leer la copia en %ls: %ls. Se prueba la siguiente copia."
+
+#, c-format
+msgid "The copy on %ls could not be read: %ls"
+msgstr "No se pudo leer la copia en %ls: %ls"
+
+#, c-format
+msgid ""
+"The copy on %ls could not be opened (no permission, or another program has it open): %ls. Trying the next copy."
+msgstr ""
+"No se pudo abrir la copia en %ls (sin permiso, o la tiene abierta otro programa): %ls. Se prueba la siguiente copia."
+
+#, c-format
+msgid ""
+"The copy on %ls could not be opened (no permission, or another program has it open): %ls"
+msgstr ""
+"No se pudo abrir la copia en %ls (sin permiso, o la tiene abierta otro programa): %ls"
+
+#, c-format
+msgid ""
+"1 copy on %ls could not be read just now: it does not count. Others on it may be so too: check every copy on it."
+msgstr ""
+"No se pudo leer ahora 1 copia en %ls: no cuenta. A otras en ella les puede pasar lo mismo: comprueba todas sus copias."
+
+#, c-format
+msgid ""
+"%ls copies on %ls could not be read just now: they do not count. Others on it may be so too: check every copy on it."
+msgstr ""
+"No se pudieron leer ahora %ls copias en %ls: no cuentan. A otras en ella les puede pasar lo mismo: comprueba todas sus copias."
+
+#, c-format
+msgid ""
+"%ls gives read errors: do not rely on it, and back up to another drive. A loose cable or a bad port can cause them too."
+msgstr ""
+"%ls da errores de lectura: no te fíes de ella y haz la copia de seguridad en otra unidad. También puede deberse a un cable suelto o a un puerto defectuoso."
+
+#, c-format
+msgid "%ls gave read errors before. Now every copy on it could be read."
+msgstr ""
+"%ls dio errores de lectura antes. Ahora se pudieron leer todas sus copias."
+
+#, c-format
+msgid ""
+"The newest copy of the database on %ls could not be read. A backup to it puts a new one there."
+msgstr ""
+"No se pudo leer la copia más reciente de la base de datos en %ls. Una copia de seguridad en ella pone una nueva."
+
+#, c-format
+msgid ""
+"%ls: every copy of what it held then was found damaged, missing or unreadable, so it was not restored."
+msgstr ""
+"%ls: todas las copias de lo que contenía entonces están dañadas, faltan o no se pueden leer, así que no se restauró."
+
+#, c-format
+msgid ""
+"%ls was not restored: every copy of it was found damaged, missing or unreadable."
+msgstr ""
+"%ls no se restauró: todas sus copias estaban dañadas, faltaban o no se podían leer."
+
+#, c-format
+msgid ""
+"%ls copy marked missing or unreadable is there again as it was, so it counts again."
+msgid_plural ""
+"%ls copies marked missing or unreadable are there again as they were, so they count again."
+msgstr[0] ""
+"%ls copia marcada como faltante o ilegible vuelve a estar como estaba, así que cuenta de nuevo."
+msgstr[1] ""
+"%ls copias marcadas como faltantes o ilegibles vuelven a estar como estaban, así que cuentan de nuevo."
+
+#, c-format
+msgid ""
+"%ls copy found missing, damaged or unreadable before is there now and reads right, so it counts again."
+msgid_plural ""
+"%ls copies found missing, damaged or unreadable before are there now and read right, so they count again."
+msgstr[0] ""
+"%ls copia que antes faltaba, estaba dañada o no se podía leer ahora está y es correcta, así que cuenta de nuevo."
+msgstr[1] ""
+"%ls copias que antes faltaban, estaban dañadas o no se podían leer ahora están y son correctas, así que cuentan de nuevo."
+
+msgid ""
+" The drive gives read errors: do not rely on it, and back up to another drive. A loose cable or a bad port can cause them too."
+msgstr ""
+" La unidad da errores de lectura: no te fíes de ella y haz la copia de seguridad en otra unidad. También puede deberse a un cable suelto o a un puerto defectuoso."
+
+msgid ""
+" BRODALF has no permission to read it, or another program has it open: it does not count until a check can read it."
+msgid_plural ""
+" BRODALF has no permission to read them, or another program has them open: they do not count until a check can read them."
+msgstr[0] ""
+" BRODALF no tiene permiso para leerla, o la tiene abierta otro programa: no cuenta hasta que una comprobación pueda leerla."
+msgstr[1] ""
+" BRODALF no tiene permiso para leerlas, o las tiene abiertas otro programa: no cuentan hasta que una comprobación pueda leerlas."
+
+#, c-format
+msgid "%lld could not be read"
+msgid_plural "%lld could not be read"
+msgstr[0] "%lld no se pudo leer"
+msgstr[1] "%lld no se pudieron leer"
+
+#, c-format
+msgid ""
+" %lld of the deleted files has no good copy left: each was found damaged, missing or unreadable."
+msgid_plural ""
+" %lld of the deleted files have no good copy left: each was found damaged, missing or unreadable."
+msgstr[0] ""
+" De %lld de los archivos eliminados no queda ninguna copia buena: todas estaban dañadas, faltaban o no se podían leer."
+msgstr[1] ""
+" De %lld de los archivos eliminados no queda ninguna copia buena: todas estaban dañadas, faltaban o no se podían leer."
+
+#, c-format
+msgid ""
+" %lld has no good copy left: each copy was found damaged, missing or unreadable."
+msgid_plural ""
+" %lld have no good copy left: each copy was found damaged, missing or unreadable."
+msgstr[0] ""
+" %lld ya no tiene ninguna copia buena: todas sus copias estaban dañadas, faltaban o no se podían leer."
+msgstr[1] ""
+" %lld ya no tienen ninguna copia buena: todas sus copias estaban dañadas, faltaban o no se podían leer."
+
+#, c-format
+msgid ""
+" %lld file came back as an older version, because every copy of its newest contents was found damaged, missing or unreadable (the log names it)."
+msgid_plural ""
+" %lld files came back as an older version, because every copy of their newest contents was found damaged, missing or unreadable (the log names them)."
+msgstr[0] ""
+" %lld archivo volvió como una versión anterior, porque todas las copias de su contenido más reciente estaban dañadas, faltaban o no se podían leer (el registro lo indica)."
+msgstr[1] ""
+" %lld archivos volvieron como una versión anterior, porque todas las copias de su contenido más reciente estaban dañadas, faltaban o no se podían leer (el registro los indica)."
+
+msgid ""
+"The drive gives read errors: do not rely on it. Set up another drive and back up to that one. A loose cable or a bad port can cause them too: try others, then check it."
+msgstr ""
+"La unidad da errores de lectura: no te fíes de ella. Configura otra unidad y haz ahí la copia de seguridad. También puede deberse a un cable suelto o a un puerto defectuoso: prueba con otros y luego compruébala."
+
+#, c-format
+msgid ""
+"%ls    %lld copy could not be read when last looked at: it does not count until a check can read it\r\n"
+msgid_plural ""
+"%ls    %lld copies could not be read when last looked at: they do not count until a check can read them\r\n"
+msgstr[0] ""
+"%ls    %lld copia no se pudo leer la última vez que se miró: no cuenta hasta que una comprobación pueda leerla\r\n"
+msgstr[1] ""
+"%ls    %lld copias no se pudieron leer la última vez que se miró: no cuentan hasta que una comprobación pueda leerlas\r\n"
+
+#, c-format
+msgid ""
+"%lld copy when last looked at: it does not count until a check can read it"
+msgid_plural ""
+"%lld copies when last looked at: they do not count until a check can read them"
+msgstr[0] ""
+"%lld copia la última vez que se miró: no cuenta hasta que una comprobación pueda leerla"
+msgstr[1] ""
+"%lld copias la última vez que se miró: no cuentan hasta que una comprobación pueda leerlas"
+
+msgid "  - gives read errors"
+msgstr "  - da errores de lectura"
+
+#, c-format
+msgid "%ls gives read errors"
+msgstr "%ls da errores de lectura"
+
+msgid ""
+"No good copy of it is left: its copies were found damaged, missing or unreadable. If it is still in the Recycle Bin, put it back from there."
+msgid_plural ""
+"No good copies of them are left: they were never backed up, or their copies were found damaged, missing or unreadable. If they are still in the Recycle Bin, put them back from there."
+msgstr[0] ""
+"No queda ninguna copia buena de él: sus copias estaban dañadas, faltaban o no se podían leer. Si sigue en la Papelera de reciclaje, recupéralo desde allí."
+msgstr[1] ""
+"No quedan copias buenas de ellos: nunca tuvieron copia de seguridad, o sus copias estaban dañadas, faltaban o no se podían leer. Si siguen en la Papelera de reciclaje, recupéralos desde allí."
+
+#, c-format
+msgid ""
+"No good copy of %lld of them is left: it was never backed up, or its copies were found damaged, missing or unreadable. You can restore the others, keep tracking them, or forget them."
+msgid_plural ""
+"No good copies of %lld of them are left: they were never backed up, or their copies were found damaged, missing or unreadable. You can restore the others, keep tracking them, or forget them."
+msgstr[0] ""
+"De %lld de ellos no queda ninguna copia buena: nunca tuvo copia de seguridad, o sus copias estaban dañadas, faltaban o no se podían leer. Puedes restaurar los demás, seguir controlándolos u olvidarlos."
+msgstr[1] ""
+"De %lld de ellos no quedan copias buenas: nunca tuvieron copia de seguridad, o sus copias estaban dañadas, faltaban o no se podían leer. Puedes restaurar los demás, seguir controlándolos u olvidarlos."
+
+msgid ""
+"Backed up, but its copies were found damaged, missing or unreadable, or are on a lost drive. "
+msgstr ""
+"Tiene copia de seguridad, pero sus copias están dañadas, faltan o no se pueden leer, o están en una unidad perdida. "
+
+msgid "Read errors: use another drive"
+msgstr "Errores de lectura: usa otra"
+
+msgid "it gives read errors: do not rely on it, back up to another drive"
+msgstr ""
+"da errores de lectura: no te fíes de ella, haz la copia de seguridad en otra unidad"
+
+#, c-format
+msgid "%ls%lld could not be read"
+msgstr "%lsno se pudieron leer: %lld"
+
+#, c-format
+msgid ""
+"\n"
+"%lld file has no good copy left: each copy was found damaged, missing or unreadable.\n"
+msgid_plural ""
+"\n"
+"%lld files have no good copy left: each copy was found damaged, missing or unreadable.\n"
+msgstr[0] ""
+"\n"
+"%lld archivo ya no tiene ninguna copia buena: todas sus copias estaban dañadas, faltaban o no se podían leer.\n"
+msgstr[1] ""
+"\n"
+"%lld archivos ya no tienen ninguna copia buena: todas sus copias estaban dañadas, faltaban o no se podían leer.\n"
+
+#, c-format
+msgid ""
+"\n"
+"%lld copy that was no good before was not tried yet: the restore tries it, and may bring back more, or newer, than this says.\n"
+msgid_plural ""
+"\n"
+"%lld copies that were no good before were not tried yet: the restore tries them, and may bring back more, or newer, than this says.\n"
+msgstr[0] ""
+"\n"
+"%lld copia que antes no era buena aún no se ha probado: la restauración la prueba, y puede recuperar más, o algo más reciente, de lo que se dice aquí.\n"
+msgstr[1] ""
+"\n"
+"%lld copias que antes no eran buenas aún no se han probado: la restauración las prueba, y puede recuperar más, o algo más reciente, de lo que se dice aquí.\n"
+
+#, c-format
+msgid ""
+" %lld of them had its copy here found missing, damaged or unreadable: it is written again at its place, and a file that is no good is moved aside first."
+msgid_plural ""
+" %lld of them had their copies here found missing, damaged or unreadable: they are written again at their places, and files that are no good are moved aside first."
+msgstr[0] ""
+" A %lld de ellos le faltaba aquí la copia, o estaba dañada o ilegible: se vuelve a escribir en su lugar, y antes se aparta el archivo que no sirve."
+msgstr[1] ""
+" A %lld de ellos les faltaban aquí las copias, o estaban dañadas o ilegibles: se vuelven a escribir en su lugar, y antes se apartan los archivos que no sirven."
+
+msgid "Gives read errors"
+msgstr "Da errores de lectura"
+
+#, c-format
+msgid ""
+"%ls gives read errors, so do not rely on it. Set up another drive and back up to that one."
+msgstr ""
+"%ls da errores de lectura, así que no te fíes de ella. Configura otra unidad y haz ahí la copia de seguridad."

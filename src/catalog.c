@@ -179,11 +179,13 @@ static const char *SCHEMA_SQL =
     "  job INTEGER NOT NULL CHECK(job>0)," /* the job that first recorded a copy of it there */
     "  last_quick_check_ms INTEGER,"
     "  last_full_check_ms INTEGER,"
-    /* Not IN: SQLite makes a table of the list, anew for every row written. */
-    "  state TEXT NOT NULL DEFAULT 'ok' CHECK(state='ok' OR state='missing' OR state='bad'),"
+    /* bad: it reads, but is not as it was written. unreadable: the drive
+     * gave an error, or may not be read there: what it holds is not known.
+     * Not IN: SQLite makes a table of the list, anew for every row written. */
+    "  state TEXT NOT NULL DEFAULT 'ok' CHECK(state='ok' OR state='missing' OR state='bad' OR state='unreadable'),"
     "  UNIQUE(media_id, path_on_media));"
     "CREATE UNIQUE INDEX copies_version ON copies(version_id, media_id);"
-    /* Damaged and missing copies: few or none among very many, and asked
+    /* Damaged, unreadable and missing copies: few or none among very many, and asked
      * for by most views. */
     "CREATE INDEX copies_bad ON copies(media_id) WHERE state<>'ok';"
     /* When a drive's copies were read back, and written while they were not. */
@@ -958,6 +960,14 @@ static bd_status open_db(bd_catalog *cat, int recovered)
                      "CREATE TEMP TABLE IF NOT EXISTS same_on(hash TEXT, size INTEGER, media_id INTEGER, sealed INTEGER,"
                      " PRIMARY KEY(hash, size, media_id)) WITHOUT ROWID;"
                      "CREATE TEMP TABLE IF NOT EXISTS same_now(version_id INTEGER PRIMARY KEY);"
+                     /* Marked copies that a restore or its plan may try again, and
+                      * those tried since their drive was plugged in, as they were
+                      * then (marked_retry). */
+                     "CREATE TEMP TABLE IF NOT EXISTS marked(copy_id INTEGER PRIMARY KEY, version_id INTEGER, node_id INTEGER, hash TEXT, size INTEGER,"
+                     " scope INTEGER);"
+                     "CREATE INDEX IF NOT EXISTS temp.marked_h ON marked(hash, size);"
+                     "CREATE TEMP TABLE IF NOT EXISTS marked_read(copy_id INTEGER PRIMARY KEY, media_id INTEGER, size INTEGER, mtime_ns INTEGER,"
+                     " at_ms INTEGER);"
                      /* The same for a view that names such a file (bd_same_contents). */
                      "CREATE TEMP TABLE IF NOT EXISTS same_shown(version_id INTEGER PRIMARY KEY);"
                      "CREATE TEMP TABLE IF NOT EXISTS same_told(hash TEXT, size INTEGER, path TEXT, drives TEXT,"

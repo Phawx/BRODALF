@@ -143,6 +143,9 @@ bd_status bd_media_record_connected(bd_catalog *cat, int64_t media_id, const cha
 {
     int64_t total = 0, freeb = 0;
     int have_space = bd_disk_space(root, &total, &freeb) == 0;
+    char *was_at = bd_connected_root(cat, media_id);
+    int was_connected = was_at != NULL;
+    free(was_at);
     sqlite3_stmt *u;
     if (sqlite3_prepare_v2(cat->db,
                            "UPDATE media SET last_root=?, last_seen_ms=?, total_bytes=COALESCE(?,total_bytes),"
@@ -168,6 +171,13 @@ bd_status bd_media_record_connected(bd_catalog *cat, int64_t media_id, const cha
     sqlite3_bind_text(u, 2, root, -1, SQLITE_STATIC);
     rc = sqlite3_step(u);
     sqlite3_finalize(u);
+    /* Plugged in again, perhaps with another cable: what did not read right
+     * before may now (marked_try in backup.c). */
+    if (!was_connected && sqlite3_prepare_v2(cat->db, "DELETE FROM temp.marked_read WHERE media_id=?", -1, &u, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(u, 1, media_id);
+        sqlite3_step(u);
+        sqlite3_finalize(u);
+    }
     return rc == SQLITE_DONE ? BD_OK : bd_fail_db(cat, "record connected drive");
 }
 
@@ -2668,7 +2678,7 @@ void bd_look_due_set(bd_catalog *cat, int64_t media_id, int due)
     else if (bd_look_due(cat, media_id)) bd_setting_del(cat, key);
 }
 
-int bd_copy_marks_add(bd_copy_marks *m, int64_t copy_id, int64_t media_id, int bad, int read_back)
+int bd_copy_marks_add(bd_copy_marks *m, int64_t copy_id, int64_t media_id, bd_copy_found found, int read_back)
 {
     if (m->n == m->cap) {
         size_t cap = m->cap ? m->cap * 2 : 64;
@@ -2680,9 +2690,37 @@ int bd_copy_marks_add(bd_copy_marks *m, int64_t copy_id, int64_t media_id, int b
     bd_copy_mark *k = &m->v[m->n++];
     k->copy_id = copy_id;
     k->media_id = media_id;
-    k->bad = bad;
+    k->found = found;
     k->read_back = read_back;
     return 0;
+}
+
+const char *bd_test_copy_unreadable = NULL;
+
+int bd_test_copy_fails(const char *path)
+{
+    const char *in = bd_test_copy_unreadable, *end = in ? strchr(in, '|') : NULL;
+    if (!in || !*in) return 0;
+    char part[256];
+    snprintf(part, sizeof(part), "%.*s", end ? (int)(end - in) : 0, in);
+    end = end ? end + 1 : in;
+    size_t n = strlen(path), t = strlen(end);
+    if (n < t || strcmp(path + n - t, end) != 0 || !strstr(path, "BRODALF") || !strstr(path, part)) return 0;
+    errno = EIO;
+    return 1;
+}
+
+bd_copy_found bd_copy_why_unreadable(const char *path)
+{
+    if (bd_test_copy_fails(path)) return BD_COPY_UNREADABLE;
+    errno = 0;
+    FILE *f = bd_fopen(path, "rb");
+    int e = errno;
+    if (f) {
+        fclose(f);
+        return BD_COPY_UNREADABLE; /* it opens: reading it failed */
+    }
+    return bd_open_was_in_use() || e == EACCES || e == EPERM ? BD_COPY_NO_ACCESS : BD_COPY_UNREADABLE;
 }
 
 /* BRODALF's folder for this database is at root, with no ID file that reads. */
@@ -2703,7 +2741,7 @@ int64_t bd_copy_marks_apply(bd_catalog *cat, bd_copy_marks *m)
     sqlite3_stmt *u = NULL, *was = NULL;
     if (m->n && sqlite3_prepare_v2(cat->db, "SELECT state<>'missing' FROM copies WHERE id=?", -1, &was, NULL) != SQLITE_OK) dropped = -1;
     if (m->n && sqlite3_prepare_v2(cat->db,
-                                   "UPDATE copies SET state=CASE WHEN ?1 THEN 'bad' ELSE 'missing' END, last_quick_check_ms=?2,"
+                                   "UPDATE copies SET state=CASE ?1 WHEN 0 THEN 'missing' WHEN 1 THEN 'bad' ELSE 'unreadable' END, last_quick_check_ms=?2,"
                                    " last_full_check_ms=CASE WHEN ?3 THEN ?2 ELSE last_full_check_ms END WHERE id=?4",
                                    -1, &u, NULL) != SQLITE_OK)
         dropped = -1;
@@ -2722,9 +2760,9 @@ int64_t bd_copy_marks_apply(bd_catalog *cat, bd_copy_marks *m)
         if (!ok) { dropped++; continue; }
         sqlite3_reset(was);
         sqlite3_bind_int64(was, 1, k->copy_id);
-        int fresh = !k->bad && sqlite3_step(was) == SQLITE_ROW && sqlite3_column_int(was, 0);
+        int fresh = k->found == BD_COPY_MISSING && sqlite3_step(was) == SQLITE_ROW && sqlite3_column_int(was, 0);
         sqlite3_reset(u);
-        sqlite3_bind_int(u, 1, k->bad);
+        sqlite3_bind_int(u, 1, (int)k->found);
         sqlite3_bind_int64(u, 2, now);
         sqlite3_bind_int(u, 3, k->read_back);
         sqlite3_bind_int64(u, 4, k->copy_id);
@@ -2732,6 +2770,7 @@ int64_t bd_copy_marks_apply(bd_catalog *cat, bd_copy_marks *m)
         /* One copy gone may mean a folder gone: the next look at the drive
          * is at every copy on it. */
         else if (fresh) bd_look_due_set(cat, k->media_id, 1);
+        else if (k->found == BD_COPY_UNREADABLE) bd_drive_stand(cat, k->media_id, BD_STAND_READ_ERRORS, 0);
     }
     sqlite3_finalize(was);
     sqlite3_finalize(u);
@@ -2746,8 +2785,8 @@ void bd_copy_marks_free(bd_copy_marks *m)
 }
 
 /* What a check reads back: every copy, the copies due (not read back since
- * due_before, or never, and every copy marked missing, in case it is
- * back), or only the copies never read back. */
+ * due_before, or never, and every copy marked missing or unreadable, in case
+ * it is back), or only the copies never read back. */
 enum { CHECK_EVERY, CHECK_DUE, CHECK_UNREAD };
 
 static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64_t due_before,
@@ -3279,6 +3318,14 @@ void bd_log_long_paths(bd_log_fn log, void *log_ctx, int64_t n, const char *labe
                 (long long)n, on);
 }
 
+void bd_say_read_errors(bd_catalog *cat, int64_t media_id, bd_log_fn log, void *log_ctx)
+{
+    char *label = bd_media_label_of(cat, media_id);
+    bd_logf(log, log_ctx, "\"%s\" gives read errors: do not rely on it, and back up to another drive. A loose cable or a bad port can cause them too",
+            label ? label : "?");
+    free(label);
+}
+
 /* The drive's files were replaced since it was plugged in, as ransomware on
  * this PC does while it is: seen before a check marks each of them. */
 static int replaced_since(bd_catalog *cat, int64_t media_id)
@@ -3345,8 +3392,15 @@ bd_status bd_media_check(bd_catalog *cat, int64_t media_id, bd_check_stats *stat
         if (r == BD_OK) {
             stats->catalog_copy = 1;
         } else if (r != BD_ERR_PASSPHRASE) {
+            char hash[BD_HASH_HEX_LEN + 1];
+            int unread = bd_hash_copy(nr.path, NULL, NULL, NULL, hash, NULL) == -1;
             stats->catalog_copy = -1;
-            bd_logf(log, log_ctx, "the newest copy of the catalog on the drive (revision %lld) is damaged: the next backup puts a new one there",
+            if (unread && bd_copy_why_unreadable(nr.path) == BD_COPY_UNREADABLE) {
+                stats->read_errors = 1;
+                bd_drive_stand(cat, media_id, BD_STAND_READ_ERRORS, 0);
+            }
+            bd_logf(log, log_ctx, unread ? "the newest copy of the catalog on the drive (revision %lld) could not be read: the next backup puts a new one there"
+                                         : "the newest copy of the catalog on the drive (revision %lld) is damaged: the next backup puts a new one there",
                     (long long)stats->catalog_revision);
             /* So that the next save is a new revision, under a new name. */
             bd_catalog_mark_changed(cat);
@@ -3355,6 +3409,11 @@ bd_status bd_media_check(bd_catalog *cat, int64_t media_id, bd_check_stats *stat
     free(nr.path);
     free(dir);
     free(root);
+    if (!stats->skipped && !stats->read_errors && bd_drive_stand(cat, media_id, 0, BD_STAND_READ_ERRORS)) {
+        char *label = bd_media_label_of(cat, media_id);
+        bd_logf(log, log_ctx, "\"%s\" gave read errors before; now every copy on it could be read", label ? label : "?");
+        free(label);
+    }
     leftovers(cat, media_id, 0, left_before_ms(cat, LEFT_ALL), &stats->leftovers, &stats->leftover_bytes);
     /* One is "1 half-written file" (critique 0.25.0, 31). */
     if (stats->leftovers == 1 && bd_media_needs_check(cat, media_id) == 1)
@@ -3404,7 +3463,7 @@ bd_status bd_media_verify_unread(bd_catalog *cat, int64_t media_id, bd_check_sta
  * read back later than that was so while the PC's clock was wrong, and when
  * is not known). */
 #define CHECK_WHERE                                                                                     \
-    " c.media_id=?1 AND (?2=0 OR (?2=1 AND (c.state='missing' OR COALESCE(c.last_full_check_ms,0)<?3 OR c.last_full_check_ms>?4))" \
+    " c.media_id=?1 AND (?2=0 OR (?2=1 AND (c.state='missing' OR c.state='unreadable' OR COALESCE(c.last_full_check_ms,0)<?3 OR c.last_full_check_ms>?4))" \
     " OR (?2=2 AND c.last_full_check_ms IS NULL))"                                                       \
     /* Not the copies that went with a wipe (bd_media_erased) and were not  \
      * found since: they are known to be gone (critique 0.23.0, U122). */   \
@@ -3433,7 +3492,10 @@ typedef struct check_item {
     int64_t copy_id, stored_size;
     char *rel, *expected, *shown;
     int sealed, locked; /* locked: sealed, and no passphrase: not read */
-    int found, got, hrc, hashed;
+    /* found: 0 there, 1 not, -1 it could not be looked at (err), -2 the
+     * drive would not say. hrc, of one hashed: as bd_hash_copy's, -5 out of
+     * memory. */
+    int found, hrc, hashed;
     bd_remote_stat st;
     char hash[BD_HASH_HEX_LEN + 1];
     char err[300];
@@ -3471,29 +3533,34 @@ static void check_read_small(const check_reads *c, check_item *it, const char *p
 {
     bd_stat_t fs;
     size_t n = 0;
+    memset(&fs, 0, sizeof(fs));
     /* Read from the drive, not from what the PC kept of it when it was
      * written: a copy written just now counts as read back only if the
      * drive gives it back. */
-    int rc = bd_read_small(path, 1, it->stored_size, buf, (size_t)it->stored_size + 2 * BD_FRESH_ALIGN, &fs, &n);
+    int rc = bd_test_copy_fails(path) ? -3 : bd_read_small(path, 1, it->stored_size, buf, (size_t)it->stored_size + 2 * BD_FRESH_ALIGN, &fs, &n);
     if (rc == 1 || (rc == 2 && !fs.is_file)) {
         it->found = 1;
         return;
     }
     if (rc == -1) {
-        it->found = -1;
-        snprintf(it->err, sizeof(it->err), "cannot look at %s", path);
+        it->found = -2;
+        return;
+    }
+    if (rc == -3 && (!fs.is_file || fs.size == it->stored_size)) {
+        it->hashed = 1;
+        it->hrc = -1;
         return;
     }
     it->st.size = fs.size;
     it->st.mtime_ns = fs.mtime_ns;
     it->hashed = fs.size == it->stored_size;
-    it->hrc = rc ? -1 : 0;
+    it->hrc = rc ? -3 : 0;
     if (rc) return;
     got->data = buf;
     got->n = n;
     if (it->sealed) {
         got->plain = malloc(n + 1);
-        int64_t k = got->plain ? bd_unseal_mem(c->key, buf, n, got->plain) : -1;
+        int64_t k = got->plain ? bd_unseal_mem(c->key, buf, n, got->plain) : -5;
         if (k < 0) {
             it->hrc = (int)k;
             return;
@@ -3510,8 +3577,7 @@ static void check_read_big(const check_reads *c, check_item *it, const char *pat
     bd_stat_t fs;
     int rc = bd_stat_ex(path, &fs);
     if (rc < 0) {
-        it->found = -1;
-        snprintf(it->err, sizeof(it->err), "cannot look at %s", path);
+        it->found = -2;
     } else if (rc != 0 || !fs.is_file) {
         it->found = 1;
     } else {
@@ -3537,7 +3603,7 @@ static void check_read(bd_task *t)
     memset(got, 0, sizeof(got));
     for (size_t i = 0; i < first->run; i++) {
         check_item *it = run[i] = &c->items[(at + i) % CHECK_AHEAD];
-        it->found = it->got = it->hrc = it->hashed = 0;
+        it->found = it->hrc = it->hashed = 0;
         it->hash[0] = it->err[0] = '\0';
         memset(&it->st, 0, sizeof(it->st));
         if (!it->locked && it->stored_size >= 0 && it->stored_size <= CHECK_SMALL) room += small_room(it);
@@ -3562,7 +3628,7 @@ static void check_read(bd_task *t)
             check_read_big(c, it, path);
         } else if (!mem) {
             it->hashed = 1;
-            it->hrc = -1;
+            it->hrc = -5;
         } else {
             check_read_small(c, it, path, buf, &got[i]);
             buf += small_room(it) / BD_FRESH_ALIGN * BD_FRESH_ALIGN;
@@ -3898,7 +3964,7 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
 
             bd_remote_stat st = it->st;
             int found = it->found;
-            int got = it->got, hrc = it->hrc, hashed = it->hashed;
+            int hrc = it->hrc, hashed = it->hashed;
             const char *hash = it->hash;
             if (hashed) {
                 stats->rehashed++;
@@ -3910,7 +3976,7 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
                     break;
                 }
             }
-            int good = hashed && got == 0 && hrc == 0 && strcmp(hash, expected) == 0;
+            int good = hashed && hrc == 0 && strcmp(hash, expected) == 0;
             /* Whether the drive is still there is asked once those on their
              * way are read: the answer holds for all of them. */
             if (!good && !it->asked) {
@@ -3926,9 +3992,10 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
                 gone = 1;
                 break;
             }
-            if (found < 0 || got < 0) {
+            if (found == -1 || (hashed && hrc == -5)) {
                 /* Could not look: leave the copy as it was. */
-                bd_logf(log, log_ctx, "cannot check %s: %s", shown, it->err);
+                bd_logf(log, log_ctx, "cannot check %s: %s", shown, found == -1 ? it->err : "out of memory");
+                if (hashed) stats->rehashed--;
                 stats->skipped++;
                 continue;
             }
@@ -3942,7 +4009,7 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
                 if (sqlite3_step(u) != SQLITE_DONE) { s = bd_fail_db(cat, "record drive check"); break; }
                 continue;
             }
-            int missing = found == 1 || got == 1;
+            int missing = found == 1;
             if (missing && copy_from_temp(cat, store, media_id, it->rel, it->sealed ? cat->key : NULL, expected, &st)) {
                 stats->ok++;
                 bd_logf(log, log_ctx, "the copy was on the drive under its temp name (it had not taken its own name for good); "
@@ -3955,10 +4022,25 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
                 if (sqlite3_step(u) != SQLITE_DONE) { s = bd_fail_db(cat, "record drive check"); break; }
                 continue;
             }
+            /* Not read is not damaged: what it holds is not known, and it is
+             * the drive that has to be looked at. */
+            bd_copy_found what = missing ? BD_COPY_MISSING : BD_COPY_BAD;
+            if (found == -2 || (hashed && hrc == -1)) {
+                char *at = store->ops->local_path ? store->ops->local_path(store, it->rel) : NULL;
+                what = at ? bd_copy_why_unreadable(at) : BD_COPY_UNREADABLE;
+                free(at);
+                if (hashed) stats->rehashed--;
+                if (what == BD_COPY_UNREADABLE) stats->read_errors = 1;
+            }
             if (old_accepted(cat, copy_id)) stats->accepted++;
-            else if (missing) { stats->missing++; bd_logf(log, log_ctx, place ? "missing on the extra place: %s" : "missing on drive: %s", shown); }
+            else if (what >= BD_COPY_UNREADABLE) {
+                stats->unreadable++;
+                bd_logf(log, log_ctx, what == BD_COPY_NO_ACCESS ? place ? "no permission to read it on the extra place, or another program has it open: %s"
+                                                                        : "no permission to read it on the drive, or another program has it open: %s"
+                                      : place ? "could not be read from the extra place: %s" : "could not be read from the drive: %s", shown);
+            } else if (missing) { stats->missing++; bd_logf(log, log_ctx, place ? "missing on the extra place: %s" : "missing on drive: %s", shown); }
             else { stats->bad++; bd_logf(log, log_ctx, place ? "damaged on the extra place: %s" : "damaged on drive: %s", shown); }
-            if (bd_copy_marks_add(&marks, copy_id, media_id, !missing, hashed && !missing) != 0) {
+            if (bd_copy_marks_add(&marks, copy_id, media_id, what, hashed && what == BD_COPY_BAD) != 0) {
                 s = bd_fail(cat, BD_ERR_NOMEM, "out of memory");
                 break;
             }
@@ -3984,7 +4066,7 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
         bd_exec(cat, "DELETE FROM copies_accepted WHERE copy_id IN (SELECT a.copy_id FROM copies_accepted a JOIN copies c"
                      " ON c.id=a.copy_id WHERE c.state='ok')");
     if (s == BD_OK && gone) {
-        stats->missing = stats->bad = stats->accepted = 0;
+        stats->missing = stats->bad = stats->unreadable = stats->read_errors = stats->accepted = 0;
         char *label = bd_media_label_of(cat, media_id);
         if (label) bd_logf(log, log_ctx, "\"%s\" stopped answering or was unplugged: nothing on it was marked missing or damaged", label);
         free(label);
@@ -4016,9 +4098,10 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
                   s == BD_ERR_CANCELLED       ? "stopped"
                   : s != BD_OK                ? "failed"
                   : stats->bad || stats->missing ? "partial"
+                  : stats->unreadable        ? "unread" /* nothing found damaged, but not every copy could be read */
                   : stats->skipped           ? "locked"
                                               : "done",
-                  stats->copies, stats->bad + stats->missing, 0);
+                  stats->copies, stats->bad + stats->missing + stats->unreadable, 0);
 done:
     sqlite3_finalize(q);
     sqlite3_finalize(u);

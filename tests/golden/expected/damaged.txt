@@ -75,6 +75,7 @@ $ drives --json
   "reserve_bytes": <size>,
   "copies": 11,
   "copies_damaged": 0,
+  "copies_unreadable": 0,
   "bytes_held": 15199,
   "oldest_check_ms": <now>,
   "copies_never_read_back": 11,
@@ -88,6 +89,7 @@ $ drives --json
   "plugged_in_without_id_file": false,
   "wiped": false,
   "looks_hit_by_ransomware": false,
+  "gives_read_errors": false,
   "wiped_disk_is_now": "",
   "maybe_same_disk_as": "",
   "drive_test": "none",
@@ -141,6 +143,7 @@ $ drives --json
   "reserve_bytes": <size>,
   "copies": 13,
   "copies_damaged": 2,
+  "copies_unreadable": 0,
   "bytes_held": 13542,
   "oldest_check_ms": <now>,
   "copies_never_read_back": 0,
@@ -154,6 +157,7 @@ $ drives --json
   "plugged_in_without_id_file": false,
   "wiped": false,
   "looks_hit_by_ransomware": false,
+  "gives_read_errors": false,
   "wiped_disk_is_now": "",
   "maybe_same_disk_as": "",
   "drive_test": "none",
@@ -248,6 +252,8 @@ $ status --json
   "old_versions": 2,
   "old_bytes": 330,
   "copies_bad": 0,
+  "copies_unreadable": 0,
+  "gives_read_errors": false,
   "copies_wiped": 0,
   "copies_wiped_old": 0,
   "wiped_ms": 0,
@@ -301,6 +307,8 @@ $ status --json
   "old_versions": 2,
   "old_bytes": 330,
   "copies_bad": 4,
+  "copies_unreadable": 0,
+  "gives_read_errors": false,
   "copies_wiped": 0,
   "copies_wiped_old": 0,
   "wiped_ms": 0,
@@ -374,6 +382,8 @@ $ status Blue --json
   "old_versions": 2,
   "old_bytes": 330,
   "copies_bad": 0,
+  "copies_unreadable": 0,
+  "gives_read_errors": false,
   "copies_wiped": 0,
   "copies_wiped_old": 0,
   "wiped_ms": 0,
@@ -447,6 +457,8 @@ $ status Red --json
   "old_versions": 2,
   "old_bytes": 330,
   "copies_bad": 4,
+  "copies_unreadable": 0,
+  "gives_read_errors": false,
   "copies_wiped": 0,
   "copies_wiped_old": 0,
   "wiped_ms": 0,
@@ -601,6 +613,7 @@ $ need --json
   "free_bytes": <size>,
   "fits": true,
   "read_only_at_last_backup": false,
+  "gives_read_errors": false,
   "files_fit": 4,
   "room_bytes": <size>,
   "kept_free_bytes": <size>,
@@ -765,6 +778,7 @@ $ at-risk --json
    "free_bytes": <size>,
    "fits": true,
    "read_only_at_last_backup": false,
+   "gives_read_errors": false,
    "files_fit": 4,
    "room_bytes": <size>,
    "kept_free_bytes": <size>,
@@ -779,6 +793,7 @@ $ at-risk --json
    "free_bytes": <size>,
    "fits": true,
    "read_only_at_last_backup": false,
+   "gives_read_errors": false,
    "files_fit": 4,
    "room_bytes": <size>,
    "kept_free_bytes": <size>,
@@ -943,6 +958,7 @@ $ at-risk --all --json
    "free_bytes": <size>,
    "fits": true,
    "read_only_at_last_backup": false,
+   "gives_read_errors": false,
    "files_fit": 4,
    "room_bytes": <size>,
    "kept_free_bytes": <size>,
@@ -957,6 +973,7 @@ $ at-risk --all --json
    "free_bytes": <size>,
    "fits": true,
    "read_only_at_last_backup": false,
+   "gives_read_errors": false,
    "files_fit": 4,
    "room_bytes": <size>,
    "kept_free_bytes": <size>,
@@ -1459,8 +1476,9 @@ $ preview Red
 [exit 0]
 Red:
 from the folder scan of <today> (scan first to include changes since)
-to copy: 4 files (4.4 KB): 0 new to this drive, 0 changed since their copy here, 4 whose copy here was found missing or damaged
-copies found missing or damaged are written again at their place; a damaged one is moved aside first, under .versions
+to copy: 4 files (4.4 KB): 0 new to this drive, 0 changed since their copy here, 4 whose copy here was found missing, damaged or unreadable
+copies found missing, damaged or unreadable are written again at their place; one that is still there is moved aside first,
+under .versions
 free on the drive: <size>, of which BRODALF keeps free 512 MB (reserve_mb), and <size> for its own files there
 
 $ preview Red --json

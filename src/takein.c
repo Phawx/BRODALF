@@ -416,7 +416,7 @@ static int media_facts(bd_catalog *cat)
              " INSERT OR IGNORE INTO main.media_hardware SELECT t.m, h.read_ms, h.vendor, h.model, h.serial, h.firmware, h.bus, h.disk_bytes, h.volume_name, h.volume_serial, h.filesystem,"
              "  h.smart, h.health, h.temperature_c, h.power_on_hours, h.power_cycles, h.reallocated, h.pending, h.uncorrectable, h.percent_used, h.note, h.table_id"
              "  FROM temp.take_media t JOIN theirs.media_hardware h ON h.media_id=t.t WHERE t.added;",
-             BD_STAND_BROKEN | BD_STAND_HIT);
+             BD_STAND_BROKEN | BD_STAND_HIT | BD_STAND_READ_ERRORS);
     if (bd_exec(cat, sql) != 0) return -1;
     return bd_exec(cat,
                    " INSERT INTO main.space_log(media_id, at_ms, total_bytes, free_bytes, event) SELECT t.m, x.at_ms, x.total_bytes, x.free_bytes, x.event"

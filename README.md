@@ -936,6 +936,16 @@ when it was a command that only looks (`need`, `tree`). If that cannot be
 written just then, as another BRODALF is using it, the command says so: check
 the drive, or run it again later.
 
+A copy that **could not be read** is not a damaged one: what it holds is not
+known. Such copies do not count until they could be read again, and they have
+their own count in `check`, `verify`, `status`, `drives` and the window. When
+the drive answered with an error it **gives read errors**: do not rely on
+it, and back up to another drive. `need`, `at-risk` and the window name
+another drive instead of it. A loose cable or a bad port can cause this too:
+try others, then check the drive; once a check could read every copy, the
+drive is as good as before. A copy BRODALF has no permission to read, or that
+another program has open, says nothing about the drive.
+
 A drive on which many copies were encrypted, renamed or replaced by other
 files, or most were cut short, **looks hit by ransomware**. Nothing on it counts any more, and
 BRODALF writes nothing to it: a backup to every drive leaves it out and
@@ -1225,7 +1235,10 @@ same restore brings them, or you say that they are right as they are
 (`catch-up --keep`). It does not wait for a drive marked lost or broken: files only on
 such a drive are counted apart.
 Each file is read back from the first good copy that checks out: a copy
-that does not is marked damaged and the next drive's copy is tried. When a
+that does not is marked damaged and the next drive's copy is tried. Copies
+marked missing, damaged or unreadable before are tried again, on the drives
+plugged in, before BRODALF falls back to an older version, asks for another
+drive or says that no good copy is left; those that read right count again. When a
 file's newest contents were never backed up (after ransomware, say), the
 newest version that was is restored, and the summary counts those files.
 So it does when the newest is only on a drive marked lost or broken. When no

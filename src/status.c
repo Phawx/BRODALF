@@ -51,10 +51,16 @@ static bd_status media_status(bd_catalog *cat, int64_t media_id, int counts, bd_
     }
     bd_db_unlock(cat);
     if (counts && !d) return bd_rows_failed(cat, reads, "count the files on the drive");
-    if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM copies WHERE media_id=?1 AND state<>'ok'", -1, &q, NULL) != SQLITE_OK)
+    if (sqlite3_prepare_v2(cat->db, "SELECT COALESCE(SUM(state<>'unreadable'),0), COALESCE(SUM(state='unreadable'),0),"
+                                    " (SELECT drive_read_errors(standing) FROM media WHERE id=?1) FROM copies WHERE media_id=?1 AND state<>'ok'",
+                           -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "count the copies on the drive");
     sqlite3_bind_int64(q, 1, media_id);
-    if (sqlite3_step(q) == SQLITE_ROW) out->copies_bad = sqlite3_column_int64(q, 0);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        out->copies_bad = sqlite3_column_int64(q, 0);
+        out->copies_unreadable = sqlite3_column_int64(q, 1);
+        out->read_errors = sqlite3_column_int(q, 2);
+    }
     sqlite3_finalize(q);
 
     /* Set up again as wiped: a check before that was of the old disk's
@@ -105,14 +111,15 @@ static bd_status media_status(bd_catalog *cat, int64_t media_id, int counts, bd_
         if (out->copies_wiped_old > out->copies_wiped) out->copies_wiped_old = out->copies_wiped;
     }
 
-    /* Bad copies no backup writes again: of older versions or of deleted
+    /* Bad and unreadable copies no backup writes again: of older versions or of deleted
      * files (full pass 0.23.0, U30). Those the user accepted are left out
      * of copies_bad too. */
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT COALESCE(SUM(a.copy_id IS NULL),0), COALESCE(SUM(a.copy_id IS NULL AND EXISTS("
+                           "SELECT COALESCE(SUM(a.copy_id IS NULL AND c.state<>'unreadable'),0), COALESCE(SUM(a.copy_id IS NULL AND c.state<>'unreadable' AND EXISTS("
                            "   SELECT 1 FROM copies g WHERE g.version_id=c.version_id AND g.state='ok' AND g.media_id<>c.media_id"
                            "   AND " BD_SQL_USABLE("g") " AND g.media_id NOT IN (SELECT id FROM media WHERE secondary=1))),0),"
-                           " COALESCE(SUM(a.copy_id IS NOT NULL),0)"
+                           " COALESCE(SUM(a.copy_id IS NOT NULL AND c.state<>'unreadable'),0),"
+                           " COALESCE(SUM(a.copy_id IS NULL AND c.state='unreadable'),0), COALESCE(SUM(a.copy_id IS NOT NULL AND c.state='unreadable'),0)"
                            " FROM copies c JOIN versions v ON v.id=c.version_id JOIN nodes n ON n.id=v.node_id"
                            " LEFT JOIN copies_accepted a ON a.copy_id=c.id"
                            " WHERE c.media_id=?1 AND c.state<>'ok' AND (v.id IS NOT n.current_version_id OR n.deleted=1)"
@@ -127,6 +134,9 @@ static bd_status media_status(bd_catalog *cat, int64_t media_id, int counts, bd_
         out->copies_bad_old_elsewhere = sqlite3_column_int64(q, 1);
         out->copies_bad -= sqlite3_column_int64(q, 2);
         if (out->copies_bad < 0) out->copies_bad = 0;
+        out->copies_unreadable_old = sqlite3_column_int64(q, 3);
+        out->copies_unreadable -= sqlite3_column_int64(q, 4);
+        if (out->copies_unreadable < 0) out->copies_unreadable = 0;
     }
     sqlite3_finalize(q);
 

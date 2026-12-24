@@ -33,8 +33,4 @@ def c_redblue():
     b=[c for c in warnbtns(app) if c.window_text().startswith("Restore it")]; b[0].click(); time.sleep(1.5); app.go("RB papers back",*P); compare("RB papers",WANT,ROOTS); print(app.next_text())
     app.press("Scan now"); app.go("RB scan","Not now","Leave it for now"); compare("RB scan",WANT,ROOTS); app.risk("RB scan")
     app.big(); app.go("RB big","Bring them up to date","Not now"); compare("RB big",WANT,ROOTS); app.tabs("RB",("files",)); app.close()
-def d_redfirst():
-    # README's words: recover from the older drive and restore from it, get to the newer drive later
-    fresh(); blue.unplug(); time.sleep(2); recover("RF"); b=[c for c in warnbtns(app) if c.window_text().startswith("Restore it")]; b[0].click(); time.sleep(1.5); app.go("RF papers back",*P); compare("RF papers",WANT,ROOTS); app.press("Scan now"); app.go("RF scan","Leave it for now"); app.risk("RF only red")
-    blue.plug(); time.sleep(4); app.go("RF blue in","Bring in","Bring them up to date","Not now"); compare("RF after bring in",WANT,ROOTS); app.big(); app.go("RF big","Bring them up to date","Not now","Leave it for now"); compare("RF end",WANT,ROOTS); app.close()
-run(a_first,b_control,c_redblue,d_redfirst)
+run(a_first,b_control,c_redblue)

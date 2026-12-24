@@ -51,6 +51,10 @@ class Story:
         self.r2 = random.Random("more %d" % seed)  # for steps added later: the others stay as they were
         self.moves = 0
         self.unsure = False
+        self.again = False
+        self.stuck = set()  # what a killed catch-up put aside, and is in the way, as it said
+        self.by_hand = set()
+        self.ahead = False  # a scan met files that are newer than all that was known: some are taken for others then
         self.dropped = False  # files were deleted that no scan has missed yet
         self.t = os.path.join(WORK, "s%d" % seed)
         shutil.rmtree(self.t, ignore_errors=True)
@@ -237,7 +241,9 @@ class Story:
             root = name.split("/", 1)[0]
             if not os.path.isdir(self.where[root]) and (kind != "file" or unread == "5"):
                 raise Wrong("%s: %s %s, and the folder is not on this PC" % (name, kind, unread))
-            if kind == "parted1" and name not in self.mine:
+            # (What came by hand from a drive whose database is not known here
+            # yet can be newer than all that is known.)
+            if kind == "parted1" and name not in self.mine and self.by_hand <= self.taken:
                 raise Wrong("%s is said to be changed here and elsewhere, and nobody changed it here" % name)
             if not self.steady or root in unsure:  # nobody looked at that folder yet
                 continue
@@ -301,6 +307,7 @@ class Story:
                     src = os.path.join(top, box, root)
                     if os.path.isdir(src) and not os.path.exists(self.where[root]):
                         shutil.copytree(src, self.where[root])
+                        self.by_hand.add(i)
                         self.say("copied %s by hand from %s" % (root, self.drive(i)))
         elif what == "edit":
             now = self.now()
@@ -313,11 +320,14 @@ class Story:
             self.write(os.path.join(self.where[root], rel), self.mine[k])
             self.say("edit on the new PC: " + k)
         elif what == "backup":
+            self.ahead |= not self.by_hand <= self.taken
             self.run("backup", self.db, *[self.drive(i) for i in sorted(self.plugged)], "--scan", "--accept-changes", kill=kill, ok=(0, 1, 2, 5))
         else:
             out = self.run(what, self.db, kill=kill, ok=(0, 1, 2) if what == "catch-up" else (0, 2))[1]
+            self.stuck |= {w for w in out.split() if w.endswith(".brodalf-older")} if "Move that away and do this again" in out else set()
             # All of its files gone at once: the scan asks before it believes that.
-            self.unsure = "was left as it was" in " ".join(out.split())
+            self.ahead |= not self.by_hand <= self.taken
+            self.unsure = any(x in " ".join(out.split()) for x in ("was left as it was", "were left as they were"))
 
     def plug(self, i):
         if i not in self.plugged:
@@ -373,6 +383,16 @@ class Story:
         want = dict(self.last)
         want.update(self.mine)
         wrong = {k: now.get(k) for k in want if now.get(k) != want[k]}
+        if wrong and self.stuck and not self.again:
+            # As it asks to: that is moved away, and it is done again.
+            self.again = True
+            for top, _, names in os.walk(self.p("pc")):
+                for n in names:
+                    if n.endswith(".brodalf-older"):
+                        os.replace(os.path.join(top, n), self.p("tmp", n))
+            self.step("catch-up")
+            self.step("scan")
+            return self.end()
         # Edited here, and renamed on the lost PC: the edit is not lost.
         for k in [k for k in wrong if k in self.mine and self.mine[k] in now.values()]:
             del wrong[k]
@@ -389,6 +409,8 @@ class Story:
             # what a killed restore had not named yet, when its folder is
             # another one by the next restore.
             if self.killed and (k.endswith(".brodalf-older") and now[k] in self.names.get(k[:-14], ()) or k.endswith(".brodalf-tmp") and self.moves):
+                continue
+            if self.ahead and now[k] in self.names.get(k, ()):
                 continue
             if any(m in k or now[k] == self.mine[m] for m in self.mine):
                 continue

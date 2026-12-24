@@ -402,6 +402,33 @@ run("scan", DB(), has=(" 0 changed",), lacks=CLAIMS)
 if tree(docs) != last:
     bad("the files are %r, last were %r" % (tree(docs), last))
 
+# ... and the person works on the file here: it stays, whatever has a copy of it.
+case = "way-mine"
+shutil.rmtree(p(), ignore_errors=True)
+for d in ("pc/Docs", "red", "blue", "home"):
+    os.makedirs(p(d))
+docs = p("pc", "Docs")
+for k in ("a.txt", "b.txt", "keep.txt"):
+    put(os.path.join(docs, k), k + " at first")
+run("new", DB(), docs)
+run("drive", DB(), p("red"), "Red", "--new")
+run("drive", DB(), p("blue"), "Blue", "--new")
+run("backup", DB(), p("red"), p("blue"), "--scan")
+os.unlink(docs + "/a.txt")
+put(docs + "/a.txt/in/b.txt", "in a folder now")
+run("backup", DB(), p("blue"), "--scan")
+shutil.rmtree(p("pc"))
+os.makedirs(docs)
+run("recover", p("red"), DB())
+run("restore", DB(), docs, "--root", "Docs")
+run("scan", DB())
+run("take-in", DB(), p("blue"))
+put(docs + "/a.txt", "the person's own work, on the new PC")
+run("backup", DB(), p("red"), "--scan")
+run("catch-up", DB(), has=("where a folder must go",))
+if tree(docs).get("a.txt") != "the person's own work, on the new PC":
+    bad("a file worked on here is gone: %r" % tree(docs))
+
 if failures:
     print("%d failed" % len(failures))
     sys.exit(1)

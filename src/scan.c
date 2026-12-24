@@ -4535,7 +4535,7 @@ static int waits_load(scan_ctx *c)
  * scan: moved or renamed inside it. */
 static bd_status find_gone(scan_ctx *c, gone_list *g, int64_t *files, int64_t *moved)
 {
-    sqlite3_stmt *match = NULL;
+    sqlite3_stmt *match = NULL, *told = NULL;
     bd_status s = BD_OK;
     *files = 0;
     *moved = 0;
@@ -4574,6 +4574,19 @@ static bd_status find_gone(scan_ctx *c, gone_list *g, int64_t *files, int64_t *m
          * nothing about whether this folder is the root. */
         int counts = !is_dir && !left_out && !under_kind_changed(c, rel);
         free(rel);
+        /* Nor does one that was not here before, or that the person was told
+         * is deleted in the other place, and may go here too (behind.c). */
+        if (counts && !told && sqlite3_prepare_v2(c->cat->db, "SELECT 1 FROM nodes n WHERE n.id=?1 AND (n.unread=" BD_STR(BD_UNREAD_MISSING_NO)
+                                                              " OR EXISTS(SELECT 1 FROM parted d WHERE d.node_id=n.id AND d.kind=" BD_STR(BD_PARTED_DELETED) "))", -1, &told, NULL) != SQLITE_OK) {
+            s = bd_fail_db(c->cat, "list the files that are gone");
+            break;
+        }
+        if (counts) {
+            sqlite3_reset(told);
+            sqlite3_bind_int64(told, 1, k->id);
+            if (sqlite3_step(told) == SQLITE_ROW) counts = 0;
+            sqlite3_reset(told);
+        }
         if (!counts) continue;
         (*files)++;
         /* The contents of the files new here: only looked up once something is gone. */
@@ -4583,6 +4596,7 @@ static bd_status find_gone(scan_ctx *c, gone_list *g, int64_t *files, int64_t *m
         if (sqlite3_step(match) == SQLITE_ROW) (*moved)++;
     }
     sqlite3_finalize(match);
+    sqlite3_finalize(told);
     return s;
 }
 

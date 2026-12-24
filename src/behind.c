@@ -118,14 +118,36 @@ int bd_behind_unknown(bd_catalog *cat, int64_t source_id)
     return why;
 }
 
+/* What is at a place where a file waits to be brought back: 1 its last
+ * version, 3 a file of the size an earlier one of it had, 0 none of them, as
+ * far as can be told without reading all: the scan says what it is. */
+static int waits_there(bd_catalog *cat, int64_t node, const char *path, const bd_stat_t *st)
+{
+    sqlite3_stmt *q;
+    char hash[BD_HASH_HEX_LEN + 1];
+    int is = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT v.id=n.current_version_id, v.hash, n.mtime_ns, v.mtime_ns FROM nodes n JOIN versions v ON v.node_id=n.id WHERE n.id=?1 AND v.size=?2 ORDER BY 1 DESC", -1, &q, NULL) != SQLITE_OK) return 0;
+    sqlite3_bind_int64(q, 1, node);
+    sqlite3_bind_int64(q, 2, st->size);
+    while (!is && sqlite3_step(q) == SQLITE_ROW) {
+        const char *h = (const char *)sqlite3_column_text(q, 1);
+        if (!sqlite3_column_int(q, 0)) is = 3;
+        else if (st->mtime_ns == sqlite3_column_int64(q, 2) || st->mtime_ns == sqlite3_column_int64(q, 3)) is = 1;
+        else if (st->online_only) is = 1; /* reading it would download it */
+        else if (h && bd_hash_file(path, NULL, hash, NULL) == 0 && strcmp(hash, h) == 0) is = 1;
+    }
+    sqlite3_finalize(q);
+    return is;
+}
+
 bd_status bd_waits_settle(bd_catalog *cat)
 {
-    typedef struct { int64_t id; int there; } waits_row;
+    typedef struct { int64_t id, size; int there; } waits_row;
     waits_row *v = NULL;
     size_t n = 0, cap = 0;
-    sqlite3_stmt *q, *mark = NULL, *back = NULL, *drop = NULL;
+    sqlite3_stmt *q, *mark = NULL, *older = NULL, *back = NULL, *drop = NULL;
     if (sqlite3_prepare_v2(cat->db, "SELECT n.id, n.rel_path, n.unread, n.source_id, s.path, n.deleted<>0 OR NOT EXISTS(SELECT 1 FROM versions v WHERE v.node_id=n.id AND "
-                                    BD_SQL_RESTORABLE_OWN("v.id") ") FROM restore_waits w JOIN nodes n ON n.id=w.node_id JOIN sources s ON s.id=n.source_id ORDER BY n.source_id",
+                                    BD_SQL_RESTORABLE_OWN("v.id") "), n.deleted FROM restore_waits w JOIN nodes n ON n.id=w.node_id JOIN sources s ON s.id=n.source_id ORDER BY n.source_id",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list the files a restore has not brought back");
     int64_t root = 0;
@@ -141,9 +163,13 @@ bd_status bd_waits_settle(bd_catalog *cat)
         if (!root_there || !rel) continue;
         char *at = bd_path_join(path, rel);
         if (!at) { s = bd_fail(cat, BD_ERR_NOMEM, "out of memory"); break; }
-        int there = bd_stat(at, &st) == 0 && st.is_file ? 1 : sqlite3_column_int(q, 5) ? 2 : 0;
+        int file = bd_stat(at, &st) == 0 && st.is_file;
+        /* One that did not wait before this restore is what it was. */
+        int waited = sqlite3_column_int(q, 2) >= BD_UNREAD_OLDER_NO && !sqlite3_column_int(q, 6);
+        int there = file && !waited ? 1 : file ? waits_there(cat, sqlite3_column_int64(q, 0), at, &st) : sqlite3_column_int(q, 5) ? 2 : 0;
         free(at);
         if (!there && sqlite3_column_int(q, 2) == BD_UNREAD_MISSING) continue;
+        if (there == 3 && sqlite3_column_int(q, 2) == BD_UNREAD_OLDER) continue;
         if (n == cap) {
             size_t c = cap ? cap * 2 : 256;
             waits_row *more = realloc(v, c * sizeof(*v));
@@ -152,6 +178,7 @@ bd_status bd_waits_settle(bd_catalog *cat)
             cap = c;
         }
         v[n].id = sqlite3_column_int64(q, 0);
+        v[n].size = file ? st.size : 0;
         v[n++].there = there;
     }
     sqlite3_finalize(q);
@@ -164,16 +191,21 @@ bd_status bd_waits_settle(bd_catalog *cat)
     bd_history_as(cat, -1);
     int ok = own >= 0 &&
              sqlite3_prepare_v2(cat->db, "UPDATE nodes SET unread=" BD_STR(BD_UNREAD_MISSING_NO) ", unread_size=NULL, unread_ms=?2 WHERE id=?1", -1, &mark, NULL) == SQLITE_OK &&
-             sqlite3_prepare_v2(cat->db, "UPDATE nodes SET unread=0, unread_size=NULL, unread_ms=NULL, ctime_ns=NULL WHERE id=?1 AND unread=" BD_STR(BD_UNREAD_MISSING_NO), -1, &back, NULL) == SQLITE_OK &&
+             sqlite3_prepare_v2(cat->db, "UPDATE nodes SET unread=" BD_STR(BD_UNREAD_OLDER_NO) ", unread_size=?2, unread_ms=COALESCE(unread_ms, ?3) WHERE id=?1", -1, &older, NULL) == SQLITE_OK &&
+             sqlite3_prepare_v2(cat->db, "UPDATE nodes SET unread=0, unread_size=NULL, unread_ms=NULL, ctime_ns=NULL WHERE id=?1 AND " BD_SQL_BEHIND("nodes"), -1, &back, NULL) == SQLITE_OK &&
              sqlite3_prepare_v2(cat->db, "DELETE FROM restore_waits WHERE node_id=?1", -1, &drop, NULL) == SQLITE_OK;
-    if (ok) sqlite3_bind_int64(mark, 2, bd_now_ms());
+    if (ok) {
+        sqlite3_bind_int64(mark, 2, bd_now_ms());
+        sqlite3_bind_int64(older, 3, bd_now_ms());
+    }
     for (size_t i = 0; ok && i < n; i++) {
         /* 2: no drive has it, so nothing waits: the scan says that it is gone. */
-        sqlite3_stmt *u = v[i].there ? back : mark;
+        sqlite3_stmt *u = v[i].there == 3 ? older : v[i].there ? back : mark;
         sqlite3_reset(u);
+        if (u == older) sqlite3_bind_int64(u, 2, v[i].size);
         sqlite3_bind_int64(u, 1, v[i].id);
         ok = sqlite3_step(u) == SQLITE_DONE;
-        if (ok && v[i].there) {
+        if (ok && v[i].there && v[i].there != 3) {
             sqlite3_reset(drop);
             sqlite3_bind_int64(drop, 1, v[i].id);
             ok = sqlite3_step(drop) == SQLITE_DONE;
@@ -181,6 +213,7 @@ bd_status bd_waits_settle(bd_catalog *cat)
     }
     if (!ok) s = bd_fail_db(cat, "record the files a restore has not brought back");
     sqlite3_finalize(mark);
+    sqlite3_finalize(older);
     sqlite3_finalize(back);
     sqlite3_finalize(drop);
     if (own >= 0 && bd_txn_end(cat, own, ok) != 0 && s == BD_OK) s = bd_fail_db(cat, "record the files a restore has not brought back");
@@ -741,13 +774,14 @@ static behind_file *list_add(behind_list *l, int64_t source_id, const char *root
     return f;
 }
 
-/* The file at rel was renamed on the lost PC, and has its earlier name here:
- * the only one it has. */
-static int moved_here(bd_catalog *cat, int64_t source_id, const char *rel)
+/* The file at rel is a file of this PC, not one left from before: it was
+ * renamed on the lost PC and has its earlier name here, the only one it has;
+ * or the person worked on it here. */
+static int stands_here(bd_catalog *cat, int64_t source_id, const char *rel)
 {
     sqlite3_stmt *q;
-    if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM nodes n JOIN past p ON p.node_id=n.id AND p.to_job=n.since WHERE n.source_id=?1 AND n.rel_path=?2"
-                                    " AND n.deleted=0 AND p.state=0 AND p.rel_path IS NOT NULL", -1, &q, NULL) != SQLITE_OK) return 1;
+    if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM nodes n WHERE n.source_id=?1 AND n.rel_path=?2 AND n.is_dir=0 AND n.deleted=0"
+                                    " AND NOT EXISTS(SELECT 1 FROM parted d WHERE d.node_id=n.id AND d.kind=" BD_STR(BD_PARTED_DELETED) ")", -1, &q, NULL) != SQLITE_OK) return 1;
     sqlite3_bind_int64(q, 1, source_id);
     sqlite3_bind_text(q, 2, rel, -1, SQLITE_STATIC);
     int yes = sqlite3_step(q) == SQLITE_ROW;
@@ -773,7 +807,7 @@ static int add_in_the_way(bd_catalog *cat, behind_list *l, int64_t source_id, co
             if (gone) return 0;
             continue;
         }
-        int leave = moved_here(cat, source_id, part);
+        int leave = stands_here(cat, source_id, part);
         for (size_t i = 0; !leave && i < l->n; i++) leave = !l->v[i].id && strcmp(l->v[i].path, path) == 0;
         int rc = leave || list_add(l, source_id, root, part) ? 0 : -1;
         free(part);

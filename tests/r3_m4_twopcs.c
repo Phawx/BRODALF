@@ -114,9 +114,14 @@ static void audit(bd_catalog *cat, const char *when)
     }
     if (number(cat->db, "SELECT COUNT(*) FROM nodes n WHERE n.parent_id IS NOT NULL AND n.deleted=0 AND (SELECT deleted FROM nodes p WHERE p.id=n.parent_id)<>0")) FAIL("%s: something is in a folder that is not there", when);
     if (number(cat->db, "SELECT COUNT(*) FROM nodes n JOIN nodes p ON p.id=n.parent_id WHERE n.rel_path<>p.rel_path||'/'||n.name")) FAIL("%s: a file is in another folder than its path says", when);
-    if (number(cat->db, "SELECT COUNT(*) FROM nodes n JOIN nodes o ON o.source_id=n.source_id AND o.rel_path=n.rel_path AND o.id<>n.id WHERE n.deleted=0 AND o.deleted=0 AND n.unread<5 AND o.unread<5"
+    if (sqlite3_prepare_v2(cat->db, "SELECT n.rel_path, n.unread FROM nodes n JOIN nodes o ON o.source_id=n.source_id AND o.rel_path=n.rel_path AND o.is_dir<>0 WHERE n.is_dir=0 AND n.deleted=0 AND o.deleted=0 AND n.unread<5"
                        /* A file that is here still, where the other PC has a folder now. */
-                       " AND NOT EXISTS(SELECT 1 FROM parted d WHERE d.node_id IN (n.id, o.id) AND d.kind IN (2,3))")) FAIL("%s: a file and a folder of one name", when);
+                       " AND NOT EXISTS(SELECT 1 FROM parted d WHERE d.node_id=n.id AND d.kind IN (2,3))"
+                       /* ... nor one worked on here since: what is in that folder waits. */
+                       " AND EXISTS(SELECT 1 FROM nodes i WHERE i.source_id=o.source_id AND i.is_dir=0 AND i.deleted=0 AND i.unread<5 AND substr(i.rel_path,1,length(o.rel_path)+1)=o.rel_path||'/')", -1, &q, NULL) == SQLITE_OK) {
+        if (sqlite3_step(q) == SQLITE_ROW) FAIL("%s: a file and a folder of one name, %s", when, sqlite3_column_text(q, 0));
+        sqlite3_finalize(q);
+    }
     if (number(cat->db, "SELECT COUNT(*) FROM (SELECT 1 FROM versions GROUP BY node_id, hash HAVING COUNT(*)>1)")) FAIL("%s: a file has one version twice", when);
     if (number(cat->db, "SELECT COUNT(*) FROM nodes n JOIN versions v ON v.id=n.current_version_id WHERE v.current_seq<(SELECT MAX(current_seq) FROM versions x WHERE x.node_id=n.id)")) FAIL("%s: another version is said to be the last", when);
 }

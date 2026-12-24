@@ -1,0 +1,186 @@
+$ brodalf-cli new C:\y\v.brodalf C:\y\pc\Videos
+will back up C:\y\pc\Videos
+created C:\y\v.brodalf (database e5226ba8-cb1a-417c-a3eb-56058986660f)
+scan it next:  brodalf-cli scan C:\y\v.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\y\v.brodalf
+  scanning C:\y\pc\Videos
+scanned 90 files in 1 folder: 90 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:\y\v.brodalf Z:\ Red --new
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\y\v.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\y\v.brodalf Y:\ Blue --new
+set up Y:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\y\v.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\y\v.brodalf Red --accept-changes
+brodalf: "Red" went away; 107 of 150 files were copied first. Plug it in again and back up again: what was copied is kept
+[exit 4]
+
+## while away app says Red 107
+## replugged: Red: app says 107 of 150, truth 107, FALSE CLAIMS 0 []
+## replugged: Blue: app says 0 of 150, truth 0, FALSE CLAIMS 0 []
+$ brodalf-cli check C:\y\v.brodalf Z:\
+  8 half-written files from a copy that stopped are on the drive (72000000 bytes); they can be removed
+check: 107 copies: 107 read back ok, 0 damaged, 0 missing
+8 half-written files (69 MB) from a copy that stopped are on it; to remove them
+(BRODALF's own, nothing else): brodalf-cli leftovers C:\y\v.brodalf Z:\ --remove
+[exit 0]
+
+## after check: Red: app says 107 of 150, truth 107, FALSE CLAIMS 0 []
+## after check: Blue: app says 0 of 150, truth 0, FALSE CLAIMS 0 []
+$ brodalf-cli backup C:\y\v.brodalf Red --accept-changes
+backup: 43 copied (369 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [###+++++++++++++++++] 100%  150 of 150 files, 438 MB of 438 MB, on "Red"; 43 written, not read back yet
+backup 2: [....................]   0%  0 of 150 files, 0 bytes of 438 MB
+  # read back from the drive, + written but not read back yet: verify C:\y\v.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+## after next backup: Red: app says 150 of 150, truth 150, FALSE CLAIMS 0 []
+## after next backup: Blue: app says 0 of 150, truth 0, FALSE CLAIMS 0 []
+$ brodalf-cli backup C:\y\v.brodalf Blue --accept-changes
+brodalf: "Blue" went away; 58 of 210 files were copied first. Plug it in again and back up again: what was copied is kept
+[exit 4]
+
+## while away app says Blue 58
+## replugged: Red: app says 150 of 210, truth 150, FALSE CLAIMS 0 []
+## replugged: Blue: app says 58 of 210, truth 58, FALSE CLAIMS 0 []
+$ brodalf-cli check C:\y\v.brodalf Y:\
+  11 half-written files from a copy that stopped are on the drive (19560000 bytes); they can be removed
+check: 58 copies: 58 read back ok, 0 damaged, 0 missing
+11 half-written files (19 MB) from a copy that stopped are on it; to remove them
+(BRODALF's own, nothing else): brodalf-cli leftovers C:\y\v.brodalf Y:\ --remove
+[exit 0]
+
+## after check: Red: app says 150 of 210, truth 150, FALSE CLAIMS 0 []
+## after check: Blue: app says 58 of 210, truth 58, FALSE CLAIMS 0 []
+$ brodalf-cli backup C:\y\v.brodalf Blue --accept-changes
+backup: 152 copied (455 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [######++++++++++++++] 100%  210 of 210 files, 658 MB of 658 MB, on "Blue"; 152 written, not read back yet
+backup 2: [##+++++++++++.......]  66%  150 of 210 files, 438 MB of 658 MB, on "Red"; 43 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\y\v.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+## after next backup: Red: app says 150 of 210, truth 150, FALSE CLAIMS 0 []
+## after next backup: Blue: app says 210 of 210, truth 210, FALSE CLAIMS 0 []
+$ brodalf-cli backup C:\y\v.brodalf Red --accept-changes
+brodalf: "Red" went away; 53 of 120 files were copied first. Plug it in again and back up again: what was copied is kept
+[exit 4]
+
+## while away app says Red 203
+## replugged: Red: app says 203 of 270, truth 203, FALSE CLAIMS 0 []
+## replugged: Blue: app says 210 of 270, truth 210, FALSE CLAIMS 0 []
+$ brodalf-cli check C:\y\v.brodalf Z:\
+  1 half-written file from a copy that stopped is on the drive (65536 bytes); it can be removed
+check: 203 copies: 203 read back ok, 0 damaged, 0 missing
+1 half-written file (64 KB) from a copy that stopped is on it; to remove it (BRODALF's
+own, nothing else): brodalf-cli leftovers C:\y\v.brodalf Z:\ --remove
+[exit 0]
+
+## after check: Red: app says 203 of 270, truth 203, FALSE CLAIMS 0 []
+## after check: Blue: app says 210 of 270, truth 210, FALSE CLAIMS 0 []
+$ brodalf-cli backup C:\y\v.brodalf Red --accept-changes
+backup: 67 copied (280 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [#############+++++++] 100%  270 of 270 files, 853 MB of 853 MB, on "Red"; 67 written, not read back yet
+backup 2: [####+++++++++++.....]  77%  210 of 270 files, 658 MB of 853 MB, on "Blue"; 152 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\y\v.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+## after next backup: Red: app says 270 of 270, truth 270, FALSE CLAIMS 0 []
+## after next backup: Blue: app says 210 of 270, truth 210, FALSE CLAIMS 0 []
+$ brodalf-cli backup C:\y\v.brodalf Blue --accept-changes
+brodalf: "Blue" went away; 111 of 120 files were copied first. Plug it in again and back up again: what was copied is kept
+[exit 4]
+
+## while away app says Blue 321
+## replugged: Red: app says 270 of 330, truth 270, FALSE CLAIMS 0 []
+## replugged: Blue: app says 321 of 330, truth 321, FALSE CLAIMS 0 []
+$ brodalf-cli check C:\y\v.brodalf Y:\
+  6 half-written files from a copy that stopped are on the drive (45000000 bytes); they can be removed
+check: 321 copies: 321 read back ok, 0 damaged, 0 missing
+6 half-written files (43 MB) from a copy that stopped are on it; to remove them
+(BRODALF's own, nothing else): brodalf-cli leftovers C:\y\v.brodalf Y:\ --remove
+[exit 0]
+
+## after check: Red: app says 270 of 330, truth 270, FALSE CLAIMS 0 []
+## after check: Blue: app says 321 of 330, truth 321, FALSE CLAIMS 0 []
+$ brodalf-cli backup C:\y\v.brodalf Blue --accept-changes
+backup: 9 copied (77 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [##################++] 100%  330 of 330 files, 1 GB of 1 GB, on "Blue"; 9 written, not read back yet
+backup 2: [###########+++++....]  84%  270 of 330 files, 853 MB of 1 GB, on "Red"; 67 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\y\v.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+## after next backup: Red: app says 270 of 330, truth 270, FALSE CLAIMS 0 []
+## after next backup: Blue: app says 330 of 330, truth 330, FALSE CLAIMS 0 []
+$ brodalf-cli backup C:\y\v.brodalf Red --accept-changes
+brodalf: "Red" went away; 106 of 120 files were copied first. Plug it in again and back up again: what was copied is kept
+[exit 4]
+
+## while away app says Red 376
+## replugged: Red: app says 376 of 390, truth 376, FALSE CLAIMS 0 []
+## replugged: Blue: app says 330 of 390, truth 330, FALSE CLAIMS 0 []
+$ brodalf-cli check C:\y\v.brodalf Z:\
+check: 376 copies: 376 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+## after check: Red: app says 376 of 390, truth 376, FALSE CLAIMS 0 []
+## after check: Blue: app says 330 of 390, truth 330, FALSE CLAIMS 0 []
+$ brodalf-cli backup C:\y\v.brodalf Red --accept-changes
+backup: 14 copied (120 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [#################+++] 100%  390 of 390 files, 1.1 GB of 1.1 GB, on "Red"; 14 written, not read back yet
+backup 2: [###############++...]  85%  330 of 390 files, 1 GB of 1.1 GB, on "Blue"; 9 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\y\v.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+## after next backup: Red: app says 390 of 390, truth 390, FALSE CLAIMS 0 []
+## after next backup: Blue: app says 330 of 390, truth 330, FALSE CLAIMS 0 []
+$ brodalf-cli backup C:\y\v.brodalf Blue --accept-changes
+brodalf: "Blue" went away; 103 of 120 files were copied first. Plug it in again and back up again: what was copied is kept
+[exit 4]
+
+## while away app says Blue 433
+## replugged: Red: app says 390 of 450, truth 390, FALSE CLAIMS 0 []
+## replugged: Blue: app says 433 of 450, truth 433, FALSE CLAIMS 0 []
+$ brodalf-cli check C:\y\v.brodalf Y:\
+check: 433 copies: 433 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+## after check: Red: app says 390 of 450, truth 390, FALSE CLAIMS 0 []
+## after check: Blue: app says 433 of 450, truth 433, FALSE CLAIMS 0 []
+$ brodalf-cli backup C:\y\v.brodalf Blue --accept-changes
+backup: 17 copied (146 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [#################+++] 100%  450 of 450 files, 1.3 GB of 1.3 GB, on "Blue"; 17 written, not read back yet
+backup 2: [###############++...]  86%  390 of 450 files, 1.1 GB of 1.3 GB, on "Red"; 14 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\y\v.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+## after next backup: Red: app says 390 of 450, truth 390, FALSE CLAIMS 0 []
+## after next backup: Blue: app says 450 of 450, truth 450, FALSE CLAIMS 0 []
+$ brodalf-cli restore C:\y\v.brodalf C:\y\out
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into C:\y\out (the files go straight in, in their folders)
+restore: 450 restored (1.3 GB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+## restore equal: True 450

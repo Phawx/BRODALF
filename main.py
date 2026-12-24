@@ -37,39 +37,56 @@ def access():
     ps(f'icacls "{a}" /remove:d "*S-1-1-0"'); ps_hold.kill(); time.sleep(2)
     cli("restore",DB,W/"o3"); same(W/"o3","a restore once they can be read"); cli("status",DB)
 step("no permission, and open in another program",access)
-def window_away():
-    r=st["r"]; p=on(r,"Trip")
-    os.rename(p,str(p)+"-x"); cli("status",DB); os.rename(str(p)+"-x",p)
-    lang("en"); app=st["app"]=App(DB,wait=6); showd(app,"start") ; pd(app,r"^Close|^Not now")
-    app.shot("away-main"); print(maintext(app))
-    pm(app,r"^Restore"); time.sleep(2); print(maintext(app)); pm(app,r"^Restore everything"); time.sleep(2); showd(app,"away-restore"); pd(app,r"^Cancel|^Close"); app.close()
-step("window: the folder was away",window_away)
-def mark():
-    c=sqlite3.connect(DB); print(c.execute("UPDATE copies SET state='unreadable' WHERE path_on_media LIKE '%Trip%'").rowcount, c.execute("UPDATE media SET standing=standing|1024 WHERE label='Red'").rowcount); c.commit(); c.close()
-    cli("status",DB); cli("need",DB)
-def tour(l):
-    lang(l); app=st["app"]=App(DB,wait=6)
-    if app.dialogs(): showd(app,l+"-start"); pd(app,r"^Close|^Not now|^Schlie|^Nicht jetzt|^Cerrar|^Ahora no")
-    app.shot(l+"-main"); print(maintext(app))
-    if l=="en":
-        print(app.menus())
-    ids=[]
+
+def hold(names):
+    """Reading these copies fails: their first bytes are locked"""
+    ps1=";".join(f'$f{n}=[IO.File]::Open("{on(st["r"],x)}","Open","ReadWrite","ReadWrite,Delete"); $f{n}.Lock(0,100)' for n,x in enumerate(names))
+    st["h"]=subprocess.Popen(["powershell","-NoProfile","-Command",ps1+"; Start-Sleep 900"]); time.sleep(6)
+def goto(app,rx):
     for m in app.win.menu().items():
         sm=m.sub_menu()
         if not sm: continue
         for i in sm.items():
-            if re.search(r"^(Drives|Laufwerke|Unidades|At risk|Files at risk|What needs|What to do|Gefährdet|Dateien|En riesgo)",i.text().replace("&","")): ids.append((i.text(),i.item_id()))
-    print(ids)
-    for n,(t,i) in enumerate(ids):
-        app.win.post_message(0x111,i,0); time.sleep(2); print("*",t); app.shot(f"{l}-view{n}"); print(maintext(app)[:5000]); showd(app,f"{l}-dlg{n}"); pd(app,r"^Close|^Cancel|^Schlie|^Abbrechen|^Cerrar|^Cancelar"); app.keys("{ESC}")
-    app.close()
-def errs():
-    step("mark",mark)
-    for l in ("en","de","es"): step("window "+l, lambda: tour(l))
-step("read errors",errs)
-def chk():
-    lang("en"); app=App(DB,wait=6); pd(app,r"^Close|^Not now")
-    a=on(st["r"],"p1.jpg"); ps(f'icacls "{a}" /deny "*S-1-1-0:(R)"')
-    pm(app,r"^Check"); time.sleep(3); showd(app,"check"); pd(app,r"^Check every|^Read|^Every|^OK|^Check"); time.sleep(2); idle(app); showd(app,"check-done"); app.shot("check-main"); print(maintext(app)); app.close()
-    cli("status",DB)
-step("check in the window",chk)
+            if re.search(rx,i.text().replace("&","")) and not i.sub_menu(): app.win.post_message(0x111,i.item_id(),0); time.sleep(2.5); return print("*",i.text())
+    print("no menu",rx)
+def logtext(app): print("LOG", "\n".join(c.window_text() for c in app.win.descendants() if "BRODALF"!=c.window_text() and "plugged in." in c.window_text())[-4000:])
+def rest(app,name,dest):
+    goto(app,r"^Restore\t|^Restore$"); 
+    print([c.window_text() for c in app.win.descendants(class_name="Button") if c.is_visible()])
+    pm(app,r"^Restore everything"); time.sleep(2)
+    for i in range(7):
+        if not app.dialogs(): break
+        L=dtexts(app); showd(app,f"{name}-{i}")
+        if any(t.startswith("Select Folder") or t.startswith("Folder:") for k,t,c in L):
+            os.makedirs(dest,exist_ok=True)
+            for k,t,c in L:
+                if k=="Edit" and "Folder" in (c.window_text() or ""): pass
+            app.keys("%d"); app.keys(dest.replace("(","{(}")+"{ENTER}"); time.sleep(1.5); pd(app,r"^Choose this folder|^Select Folder"); idle(app); continue
+        if not pd(app,r"^Restore everything",r"^Restore \d|^Restore",r"^Continue|^OK|^Close"): break
+        idle(app)
+    idle(app); app.shot(name+"-done"); logtext(app)
+def win_away():
+    r=st["r"]; p=on(r,"Trip")
+    os.rename(p,str(p)+"-x"); cli("status",DB,quiet=True); os.rename(str(p)+"-x",p)
+    lang("en"); app=st["app"]=App(DB,wait=6); rest(app,"away",r"C:\q2\w1"); 
+    app.close(); print([t for t in os.listdir("C:/q2/w1")] if os.path.isdir("C:/q2/w1") else "no folder"); 
+    d=Path("C:/q2/w1"); d=d/"Docs" if (d/"Docs").is_dir() else d
+    if d.is_dir(): same(d,"window restore after a folder was away")
+step("window: the folder was away",win_away)
+def win_errors():
+    hold([f"p{i}.jpg" for i in range(6)])
+    app=st["app"]=App(DB,wait=6)
+    pm(app,r"^Check drive"); time.sleep(1.5); app.keys("{DOWN}{DOWN}{ENTER}"); time.sleep(3); showd(app,"check"); pd(app,r"^Check every|^Read|^Every|^OK|^Check"); idle(app); time.sleep(2); app.shot("check-done"); showd(app,"check-done"); logtext(app)
+    goto(app,r"^Status of every"); app.shot("status"); showd(app,"status"); pd(app,r"^Close"); 
+    pm(app,r"^Drives"); time.sleep(2); showd(app,"drives"); pd(app,r"^Close"); app.keys("{ESC}")
+    goto(app,r"^Next backup"); app.shot("next"); 
+    goto(app,r"^Files at ris"); showd(app,"risk"); pd(app,r"^Close")
+    rest(app,"errors",r"C:\q2\w2"); app.close()
+    cli("status",DB); cli("need",DB)
+step("window: read errors",win_errors)
+def win_again():
+    st["h"].kill(); time.sleep(3)
+    for l in ("de","es"):
+        lang(l); app=App(DB,wait=6); goto(app,r"^Status (jedes|aller)|^Laufwerksstatus|^Estado de"); app.shot(l+"-status"); showd(app,l+"-status"); pd(app,r"^Schlie|^Cerrar"); app.close()
+    lang("en"); app=App(DB,wait=6); rest(app,"again",r"C:\q2\w3"); app.shot("again"); app.close(); cli("status",DB); cli("check",DB,"Red"); cli("status",DB)
+step("window: the drive reads again",win_again)

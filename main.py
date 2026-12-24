@@ -29,25 +29,34 @@ class World:
         wrong=[k for k in g if k in s.good and g[k]!=s.good[k]]; extra=[k for k in g if k not in s.good]; miss=[k for k in (only or s.good) if k not in g]
         print(f"== TRUTH {label}: {len(g)} files; not the last good contents {len(wrong)} {wrong[:8]}; extra {len(extra)} {extra[:3]}; missing {len(miss)} {miss[:5]}")
 from pywinauto import Desktop
-def wins(app): return [w for w in Desktop(backend="uia").windows(process=app.p.pid) if w.is_visible()]
+from pywinauto import Application
+def wins(app):
+    d=app.dialogs(); hs=[w for w in d if w.rectangle().width()>60] or [app.win]
+    a=Application(backend="uia").connect(process=app.p.pid)
+    return [a.window(handle=w.handle).wrapper_object() for w in hs]
+def isdlg(app): return bool([w for w in app.dialogs() if w.rectangle().width()>60])
+SEEN=("Line up","Line down","Page up","Page down","Minimize","Maximize","View Slider","Filter dropdown")
 def dump(app,name):
     app.shot(name)
     for w in wins(app):
-        if w.handle==app.win.handle and len(wins(app))>1: continue
         t=[]
         try:
             for c in w.descendants():
                 n=c.window_text()
-                if n and c.element_info.control_type in ("Text","Button","Edit","CheckBox","RadioButton","Hyperlink","ListItem","Document") and len(t)<70: t.append(f"   {c.element_info.control_type}: {n[:600]!r}{'' if c.is_enabled() else ' (grey)'}")
+                if n and n not in SEEN and c.element_info.control_type in ("Text","Button","Edit","CheckBox","RadioButton","Hyperlink","ListItem","Document") and len(t)<60: t.append(f"   {c.element_info.control_type}: {n[:900]!r}{'' if c.is_enabled() else ' (grey)'}")
         except Exception as e: t.append(repr(e))
-        print(f"-- [{name}] window {w.window_text()!r}"); print("\n".join(t))
+        print(f"-- [{name}] window {w.window_text()!r} {w.class_name()}"); print("\n".join(t))
+    print("-- log:", "\n   ".join(applog(app)[-14:]))
     sys.stdout.flush()
-def press(app,text,mainok=True):
+def applog(app):
+    try: return open(os.path.expandvars(r"%LOCALAPPDATA%\BRODALF\brodalf.log"),encoding="utf-8",errors="replace").read().splitlines()
+    except Exception as e: return [repr(e)]
+def press(app,text):
     for w in wins(app):
         for c in w.descendants():
             try:
-                if c.element_info.control_type in ("Button","Hyperlink") and c.window_text().replace("&","").startswith(text) and c.is_enabled():
-                    print("press",repr(c.window_text()[:80])); 
+                if c.element_info.control_type in ("Button","Hyperlink","CommandLink") and c.window_text().replace("&","").startswith(text) and c.is_enabled():
+                    print("press",repr(c.window_text()[:80]))
                     try: c.click_input()
                     except Exception: c.invoke()
                     time.sleep(1.5); return True
@@ -68,9 +77,9 @@ def drivethrough(app,first,dest,tag,choose=None):
     press(app,first); dump(app,tag+"-1")
     for i in range(6):
         ws=wins(app)
-        if len(ws)<=1: break
+        if not isdlg(app): break
         names=[c.window_text() for w in ws for c in w.descendants(control_type="Button")]
-        if any(n.startswith("Select Folder") for n in names): pick(app,dest); dump(app,f"{tag}-picked{i}"); continue
+        if any(n.startswith("Choose this folder") for n in names): pick(app,dest); dump(app,f"{tag}-picked{i}"); continue
         ok=False
         for t in (choose or [])+["The PC is clean","This PC is clean","Restore them","Restore","Go on","OK","Close","Yes"]:
             if any(n.replace("&","").startswith(t) for n in names): 
@@ -86,8 +95,8 @@ def _():
     w.write("Documents/d4/doc4.txt",b"good, after wave 1",1); w.write("Documents/d0/new1.txt",b"new, after wave 1",1); cli("backup",w.db,"Red","--scan"); time.sleep(3)
     w.enc(D(30,100)+P(0,60)); w.write("Documents/d0/doc5.txt",b"good, same day as wave 2",1)
     app=App(w.db,wait=8); idle(app); dump(app,"1-open")
-    for x in ("Later","Not now","Close","OK","Cancel"):
-        if len(wins(app))>1: press(app,x)
+    for x in ("Later","Not now","Close","OK","Cancel") if isdlg(app) else ():
+        if isdlg(app): press(app,x)
     dump(app,"1-open2")
     tabs(app,6); dump(app,"1-restoretab")
     drivethrough(app,"Restore everything...","C:/out1all","1-all"); w.got("C:/out1all","window: Restore everything, change pending")
@@ -100,8 +109,8 @@ def _():
     w.write("Documents/d2/doc2.txt",b"good, after wave 2",1); w.write("Documents/d0/doc30.txt",b"typed again after wave 2",1); w.write("Documents/d0/new2.txt",b"new after 2",1); w.write("Documents/d4/doc4.txt",b"good, after 1 and 2",1)
     cli("backup",w.db,"Red","--scan"); time.sleep(3)
     app=App(w.db,wait=8); idle(app); dump(app,"2-open")
-    for x in ("Later","Not now","Close","OK","Cancel"):
-        if len(wins(app))>1: press(app,x)
+    for x in ("Later","Not now","Close","OK","Cancel") if isdlg(app) else ():
+        if isdlg(app): press(app,x)
     tabs(app,6); dump(app,"2-restoretab")
     drivethrough(app,"Restore the changed files as they were","C:/out2ch","2-ch",["Restore the changed files as they were before"]); w.got("C:/out2ch","window: changed, after accepted",D(10,25)+D(31,100)+P(0,60))
     tabs(app,6)
@@ -112,15 +121,15 @@ def _():
 @step("3: cable pulled during a restore and a check, in the window")
 def _():
     w=one[0]; big=w.pc/"Pictures"
-    for i in range(60): (big/f"big{i}.raw").write_bytes(rnd.randbytes(9_000_000))
+    for i in range(150): (big/f"big{i}.raw").write_bytes(rnd.randbytes(9_000_000))
     w.good=w.snap(); cli("backup",w.db,"Red","--scan")
     app=App(w.db,wait=8); idle(app); tabs(app,6)
     def pull(): time.sleep(.2); w.red.unplug(); print("!! pulled")
     press(app,"Restore everything..."); dump(app,"3-ask"); press(app,"Restore everything as it was backed up last"); pick(app,"C:/out3"); dump(app,"3-picked"); 
-    th=threading.Thread(target=pull); th.start(); press(app,"Restore") if len(wins(app))>1 else None; th.join(); time.sleep(4); idle(app); dump(app,"3-pulled"); w.got("C:/out3","pulled in mid restore")
+    th=threading.Thread(target=pull); th.start(); press(app,"Restore") if isdlg(app) else None; th.join(); time.sleep(4); idle(app); dump(app,"3-pulled"); w.got("C:/out3","pulled in mid restore")
     w.red.plug(); time.sleep(5); dump(app,"3-again")
     for x in ("Close","OK"):
-        if len(wins(app))>1: press(app,x)
+        if isdlg(app): press(app,x)
     tabs(app,6); press(app,"Continue the restore"); idle(app); dump(app,"3-continued"); w.got("C:/out3","after Continue the restore")
     app.close(); cli("status",w.db); cli("need",w.db)
 print("total",time.time()-T0)

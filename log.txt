@@ -1,0 +1,408 @@
+seed 203: 150 steps 135s flags 0 soft {'under_claim': 41}
+seed 204: 150 steps 120s flags 0 soft {'under_claim': 8, 'views_differ_while_undiscovered_damage': 7, 'sets_lower': 2}
+seed 205: 150 steps 164s flags 0 soft {'under_claim': 95, 'restore_unfinished_file': 3}
+!!!! seed 206 step 97: restore --deleted ('Documents', 'plan & cost 29.tar.gz'): listed on plugged {'Blue', 'Red'}, not restored
+seed 206: 150 steps 123s flags 1 soft {'under_claim': 30, 'sets_lower': 1, 'views_differ_while_undiscovered_damage': 2}
+!!!! seed 207 step 140: restore file ('Documents', 'Trip/Trip/B.txt'): ('Documents', 'Trip/Trip/B.txt') came back with bytes it never had
+seed 207: 150 steps 172s flags 1 soft {'under_claim': 70}
+seed 208: 150 steps 185s flags 0 soft {'under_claim': 72, 'views_differ_while_undiscovered_damage': 1}
+HARNESS seed 209 step 0
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\sim.py", line 529, in go
+    s=Sim.__new__(Sim); s.__init__(seed,cli,base,f,target)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 51, in __init__
+    for i in range(3 if s.r.random()<.7 else 2): s.add_drive()
+                                                 ^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 158, in add_drive
+    d=(WinDrive if WIN else LinuxDrive)(s.base,nm,fs,mb); s.drives[nm]=d; s.good[nm]=set(); s.dam[nm]={}; s.damp[nm]={}; s.foreign[nm]={}
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 33, in __init__
+    s.d=LD(label,fs=fs,mb=mb); s.label=label; s.root=s.d.root; s.on=True; s.fs=fs
+                                                     ^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\lab.py", line 71, in root
+    def root(self): return self.roots[0]
+                           ~~~~~~~~~~^^^
+IndexError: list index out of range
+seed 209: 0 steps 8s flags 0 soft {}
+HARNESS seed 210 step 0
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\sim.py", line 529, in go
+    s=Sim.__new__(Sim); s.__init__(seed,cli,base,f,target)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 51, in __init__
+    for i in range(3 if s.r.random()<.7 else 2): s.add_drive()
+                                                 ^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 158, in add_drive
+    d=(WinDrive if WIN else LinuxDrive)(s.base,nm,fs,mb); s.drives[nm]=d; s.good[nm]=set(); s.dam[nm]={}; s.damp[nm]={}; s.foreign[nm]={}
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 33, in __init__
+    s.d=LD(label,fs=fs,mb=mb); s.label=label; s.root=s.d.root; s.on=True; s.fs=fs
+                                                     ^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\lab.py", line 71, in root
+    def root(self): return self.roots[0]
+                           ~~~~~~~~~~^^^
+IndexError: list index out of range
+seed 210: 0 steps 2s flags 0 soft {}
+HARNESS seed 211 step 0
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\sim.py", line 529, in go
+    s=Sim.__new__(Sim); s.__init__(seed,cli,base,f,target)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 51, in __init__
+    for i in range(3 if s.r.random()<.7 else 2): s.add_drive()
+                                                 ^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 158, in add_drive
+    d=(WinDrive if WIN else LinuxDrive)(s.base,nm,fs,mb); s.drives[nm]=d; s.good[nm]=set(); s.dam[nm]={}; s.damp[nm]={}; s.foreign[nm]={}
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 33, in __init__
+    s.d=LD(label,fs=fs,mb=mb); s.label=label; s.root=s.d.root; s.on=True; s.fs=fs
+                                                     ^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\lab.py", line 71, in root
+    def root(self): return self.roots[0]
+                           ~~~~~~~~~~^^^
+IndexError: list index out of range
+seed 211: 0 steps 2s flags 0 soft {}
+HARNESS seed 212 step 0
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\sim.py", line 529, in go
+    s=Sim.__new__(Sim); s.__init__(seed,cli,base,f,target)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 51, in __init__
+    for i in range(3 if s.r.random()<.7 else 2): s.add_drive()
+                                                 ^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 158, in add_drive
+    d=(WinDrive if WIN else LinuxDrive)(s.base,nm,fs,mb); s.drives[nm]=d; s.good[nm]=set(); s.dam[nm]={}; s.damp[nm]={}; s.foreign[nm]={}
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 33, in __init__
+    s.d=LD(label,fs=fs,mb=mb); s.label=label; s.root=s.d.root; s.on=True; s.fs=fs
+                                                     ^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\lab.py", line 71, in root
+    def root(self): return self.roots[0]
+                           ~~~~~~~~~~^^^
+IndexError: list index out of range
+seed 212: 0 steps 2s flags 0 soft {}
+HARNESS seed 213 step 0
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\sim.py", line 529, in go
+    s=Sim.__new__(Sim); s.__init__(seed,cli,base,f,target)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 51, in __init__
+    for i in range(3 if s.r.random()<.7 else 2): s.add_drive()
+                                                 ^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 158, in add_drive
+    d=(WinDrive if WIN else LinuxDrive)(s.base,nm,fs,mb); s.drives[nm]=d; s.good[nm]=set(); s.dam[nm]={}; s.damp[nm]={}; s.foreign[nm]={}
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 33, in __init__
+    s.d=LD(label,fs=fs,mb=mb); s.label=label; s.root=s.d.root; s.on=True; s.fs=fs
+                                                     ^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\lab.py", line 71, in root
+    def root(self): return self.roots[0]
+                           ~~~~~~~~~~^^^
+IndexError: list index out of range
+seed 213: 0 steps 2s flags 0 soft {}
+HARNESS seed 214 step 0
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\sim.py", line 529, in go
+    s=Sim.__new__(Sim); s.__init__(seed,cli,base,f,target)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 51, in __init__
+    for i in range(3 if s.r.random()<.7 else 2): s.add_drive()
+                                                 ^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 158, in add_drive
+    d=(WinDrive if WIN else LinuxDrive)(s.base,nm,fs,mb); s.drives[nm]=d; s.good[nm]=set(); s.dam[nm]={}; s.damp[nm]={}; s.foreign[nm]={}
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 33, in __init__
+    s.d=LD(label,fs=fs,mb=mb); s.label=label; s.root=s.d.root; s.on=True; s.fs=fs
+                                                     ^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\lab.py", line 71, in root
+    def root(self): return self.roots[0]
+                           ~~~~~~~~~~^^^
+IndexError: list index out of range
+seed 214: 0 steps 2s flags 0 soft {}
+HARNESS seed 215 step 0
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\sim.py", line 529, in go
+    s=Sim.__new__(Sim); s.__init__(seed,cli,base,f,target)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 51, in __init__
+    for i in range(3 if s.r.random()<.7 else 2): s.add_drive()
+                                                 ^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 158, in add_drive
+    d=(WinDrive if WIN else LinuxDrive)(s.base,nm,fs,mb); s.drives[nm]=d; s.good[nm]=set(); s.dam[nm]={}; s.damp[nm]={}; s.foreign[nm]={}
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 33, in __init__
+    s.d=LD(label,fs=fs,mb=mb); s.label=label; s.root=s.d.root; s.on=True; s.fs=fs
+                                                     ^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\lab.py", line 71, in root
+    def root(self): return self.roots[0]
+                           ~~~~~~~~~~^^^
+IndexError: list index out of range
+seed 215: 0 steps 2s flags 0 soft {}
+HARNESS seed 216 step 0
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\sim.py", line 529, in go
+    s=Sim.__new__(Sim); s.__init__(seed,cli,base,f,target)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 51, in __init__
+    for i in range(3 if s.r.random()<.7 else 2): s.add_drive()
+                                                 ^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 158, in add_drive
+    d=(WinDrive if WIN else LinuxDrive)(s.base,nm,fs,mb); s.drives[nm]=d; s.good[nm]=set(); s.dam[nm]={}; s.damp[nm]={}; s.foreign[nm]={}
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 33, in __init__
+    s.d=LD(label,fs=fs,mb=mb); s.label=label; s.root=s.d.root; s.on=True; s.fs=fs
+                                                     ^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\lab.py", line 71, in root
+    def root(self): return self.roots[0]
+                           ~~~~~~~~~~^^^
+IndexError: list index out of range
+seed 216: 0 steps 2s flags 0 soft {}
+HARNESS seed 217 step 0
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\sim.py", line 529, in go
+    s=Sim.__new__(Sim); s.__init__(seed,cli,base,f,target)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 51, in __init__
+    for i in range(3 if s.r.random()<.7 else 2): s.add_drive()
+                                                 ^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 158, in add_drive
+    d=(WinDrive if WIN else LinuxDrive)(s.base,nm,fs,mb); s.drives[nm]=d; s.good[nm]=set(); s.dam[nm]={}; s.damp[nm]={}; s.foreign[nm]={}
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 33, in __init__
+    s.d=LD(label,fs=fs,mb=mb); s.label=label; s.root=s.d.root; s.on=True; s.fs=fs
+                                                     ^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\lab.py", line 71, in root
+    def root(self): return self.roots[0]
+                           ~~~~~~~~~~^^^
+IndexError: list index out of range
+seed 217: 0 steps 2s flags 0 soft {}
+HARNESS seed 218 step 0
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\sim.py", line 529, in go
+    s=Sim.__new__(Sim); s.__init__(seed,cli,base,f,target)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 51, in __init__
+    for i in range(3 if s.r.random()<.7 else 2): s.add_drive()
+                                                 ^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 158, in add_drive
+    d=(WinDrive if WIN else LinuxDrive)(s.base,nm,fs,mb); s.drives[nm]=d; s.good[nm]=set(); s.dam[nm]={}; s.damp[nm]={}; s.foreign[nm]={}
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 33, in __init__
+    s.d=LD(label,fs=fs,mb=mb); s.label=label; s.root=s.d.root; s.on=True; s.fs=fs
+                                                     ^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\lab.py", line 71, in root
+    def root(self): return self.roots[0]
+                           ~~~~~~~~~~^^^
+IndexError: list index out of range
+seed 218: 0 steps 2s flags 0 soft {}
+HARNESS seed 219 step 0
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\sim.py", line 529, in go
+    s=Sim.__new__(Sim); s.__init__(seed,cli,base,f,target)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 51, in __init__
+    for i in range(3 if s.r.random()<.7 else 2): s.add_drive()
+                                                 ^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 158, in add_drive
+    d=(WinDrive if WIN else LinuxDrive)(s.base,nm,fs,mb); s.drives[nm]=d; s.good[nm]=set(); s.dam[nm]={}; s.damp[nm]={}; s.foreign[nm]={}
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 33, in __init__
+    s.d=LD(label,fs=fs,mb=mb); s.label=label; s.root=s.d.root; s.on=True; s.fs=fs
+                                                     ^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\lab.py", line 71, in root
+    def root(self): return self.roots[0]
+                           ~~~~~~~~~~^^^
+IndexError: list index out of range
+seed 219: 0 steps 2s flags 0 soft {}
+HARNESS seed 220 step 0
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\sim.py", line 529, in go
+    s=Sim.__new__(Sim); s.__init__(seed,cli,base,f,target)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 51, in __init__
+    for i in range(3 if s.r.random()<.7 else 2): s.add_drive()
+                                                 ^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 158, in add_drive
+    d=(WinDrive if WIN else LinuxDrive)(s.base,nm,fs,mb); s.drives[nm]=d; s.good[nm]=set(); s.dam[nm]={}; s.damp[nm]={}; s.foreign[nm]={}
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 33, in __init__
+    s.d=LD(label,fs=fs,mb=mb); s.label=label; s.root=s.d.root; s.on=True; s.fs=fs
+                                                     ^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\lab.py", line 71, in root
+    def root(self): return self.roots[0]
+                           ~~~~~~~~~~^^^
+IndexError: list index out of range
+seed 220: 0 steps 2s flags 0 soft {}
+HARNESS seed 221 step 0
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\sim.py", line 529, in go
+    s=Sim.__new__(Sim); s.__init__(seed,cli,base,f,target)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 51, in __init__
+    for i in range(3 if s.r.random()<.7 else 2): s.add_drive()
+                                                 ^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 158, in add_drive
+    d=(WinDrive if WIN else LinuxDrive)(s.base,nm,fs,mb); s.drives[nm]=d; s.good[nm]=set(); s.dam[nm]={}; s.damp[nm]={}; s.foreign[nm]={}
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 33, in __init__
+    s.d=LD(label,fs=fs,mb=mb); s.label=label; s.root=s.d.root; s.on=True; s.fs=fs
+                                                     ^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\lab.py", line 71, in root
+    def root(self): return self.roots[0]
+                           ~~~~~~~~~~^^^
+IndexError: list index out of range
+seed 221: 0 steps 3s flags 0 soft {}
+HARNESS seed 222 step 0
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\sim.py", line 529, in go
+    s=Sim.__new__(Sim); s.__init__(seed,cli,base,f,target)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 51, in __init__
+    for i in range(3 if s.r.random()<.7 else 2): s.add_drive()
+                                                 ^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 158, in add_drive
+    d=(WinDrive if WIN else LinuxDrive)(s.base,nm,fs,mb); s.drives[nm]=d; s.good[nm]=set(); s.dam[nm]={}; s.damp[nm]={}; s.foreign[nm]={}
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 33, in __init__
+    s.d=LD(label,fs=fs,mb=mb); s.label=label; s.root=s.d.root; s.on=True; s.fs=fs
+                                                     ^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\lab.py", line 71, in root
+    def root(self): return self.roots[0]
+                           ~~~~~~~~~~^^^
+IndexError: list index out of range
+seed 222: 0 steps 3s flags 0 soft {}
+HARNESS seed 223 step 0
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\sim.py", line 529, in go
+    s=Sim.__new__(Sim); s.__init__(seed,cli,base,f,target)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 51, in __init__
+    for i in range(3 if s.r.random()<.7 else 2): s.add_drive()
+                                                 ^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 158, in add_drive
+    d=(WinDrive if WIN else LinuxDrive)(s.base,nm,fs,mb); s.drives[nm]=d; s.good[nm]=set(); s.dam[nm]={}; s.damp[nm]={}; s.foreign[nm]={}
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 33, in __init__
+    s.d=LD(label,fs=fs,mb=mb); s.label=label; s.root=s.d.root; s.on=True; s.fs=fs
+                                                     ^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\lab.py", line 71, in root
+    def root(self): return self.roots[0]
+                           ~~~~~~~~~~^^^
+IndexError: list index out of range
+seed 223: 0 steps 2s flags 0 soft {}
+HARNESS seed 224 step 0
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\sim.py", line 529, in go
+    s=Sim.__new__(Sim); s.__init__(seed,cli,base,f,target)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 51, in __init__
+    for i in range(3 if s.r.random()<.7 else 2): s.add_drive()
+                                                 ^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 158, in add_drive
+    d=(WinDrive if WIN else LinuxDrive)(s.base,nm,fs,mb); s.drives[nm]=d; s.good[nm]=set(); s.dam[nm]={}; s.damp[nm]={}; s.foreign[nm]={}
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 33, in __init__
+    s.d=LD(label,fs=fs,mb=mb); s.label=label; s.root=s.d.root; s.on=True; s.fs=fs
+                                                     ^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\lab.py", line 71, in root
+    def root(self): return self.roots[0]
+                           ~~~~~~~~~~^^^
+IndexError: list index out of range
+seed 224: 0 steps 3s flags 0 soft {}
+HARNESS seed 225 step 0
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\sim.py", line 529, in go
+    s=Sim.__new__(Sim); s.__init__(seed,cli,base,f,target)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 51, in __init__
+    for i in range(3 if s.r.random()<.7 else 2): s.add_drive()
+                                                 ^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 158, in add_drive
+    d=(WinDrive if WIN else LinuxDrive)(s.base,nm,fs,mb); s.drives[nm]=d; s.good[nm]=set(); s.dam[nm]={}; s.damp[nm]={}; s.foreign[nm]={}
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 33, in __init__
+    s.d=LD(label,fs=fs,mb=mb); s.label=label; s.root=s.d.root; s.on=True; s.fs=fs
+                                                     ^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\lab.py", line 71, in root
+    def root(self): return self.roots[0]
+                           ~~~~~~~~~~^^^
+IndexError: list index out of range
+seed 225: 0 steps 3s flags 0 soft {}
+HARNESS seed 226 step 0
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\sim.py", line 529, in go
+    s=Sim.__new__(Sim); s.__init__(seed,cli,base,f,target)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 51, in __init__
+    for i in range(3 if s.r.random()<.7 else 2): s.add_drive()
+                                                 ^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 158, in add_drive
+    d=(WinDrive if WIN else LinuxDrive)(s.base,nm,fs,mb); s.drives[nm]=d; s.good[nm]=set(); s.dam[nm]={}; s.damp[nm]={}; s.foreign[nm]={}
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 33, in __init__
+    s.d=LD(label,fs=fs,mb=mb); s.label=label; s.root=s.d.root; s.on=True; s.fs=fs
+                                                     ^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\lab.py", line 71, in root
+    def root(self): return self.roots[0]
+                           ~~~~~~~~~~^^^
+IndexError: list index out of range
+seed 226: 0 steps 2s flags 0 soft {}
+HARNESS seed 227 step 0
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\sim.py", line 529, in go
+    s=Sim.__new__(Sim); s.__init__(seed,cli,base,f,target)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 51, in __init__
+    for i in range(3 if s.r.random()<.7 else 2): s.add_drive()
+                                                 ^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 158, in add_drive
+    d=(WinDrive if WIN else LinuxDrive)(s.base,nm,fs,mb); s.drives[nm]=d; s.good[nm]=set(); s.dam[nm]={}; s.damp[nm]={}; s.foreign[nm]={}
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 33, in __init__
+    s.d=LD(label,fs=fs,mb=mb); s.label=label; s.root=s.d.root; s.on=True; s.fs=fs
+                                                     ^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\lab.py", line 71, in root
+    def root(self): return self.roots[0]
+                           ~~~~~~~~~~^^^
+IndexError: list index out of range
+seed 227: 0 steps 2s flags 0 soft {}
+HARNESS seed 228 step 0
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\sim.py", line 529, in go
+    s=Sim.__new__(Sim); s.__init__(seed,cli,base,f,target)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 51, in __init__
+    for i in range(3 if s.r.random()<.7 else 2): s.add_drive()
+                                                 ^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 158, in add_drive
+    d=(WinDrive if WIN else LinuxDrive)(s.base,nm,fs,mb); s.drives[nm]=d; s.good[nm]=set(); s.dam[nm]={}; s.damp[nm]={}; s.foreign[nm]={}
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 33, in __init__
+    s.d=LD(label,fs=fs,mb=mb); s.label=label; s.root=s.d.root; s.on=True; s.fs=fs
+                                                     ^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\lab.py", line 71, in root
+    def root(self): return self.roots[0]
+                           ~~~~~~~~~~^^^
+IndexError: list index out of range
+seed 228: 0 steps 2s flags 0 soft {}
+HARNESS seed 229 step 0
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\sim.py", line 529, in go
+    s=Sim.__new__(Sim); s.__init__(seed,cli,base,f,target)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 51, in __init__
+    for i in range(3 if s.r.random()<.7 else 2): s.add_drive()
+                                                 ^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 158, in add_drive
+    d=(WinDrive if WIN else LinuxDrive)(s.base,nm,fs,mb); s.drives[nm]=d; s.good[nm]=set(); s.dam[nm]={}; s.damp[nm]={}; s.foreign[nm]={}
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\sim.py", line 33, in __init__
+    s.d=LD(label,fs=fs,mb=mb); s.label=label; s.root=s.d.root; s.on=True; s.fs=fs
+                                                     ^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\lab.py", line 71, in root
+    def root(self): return self.roots[0]
+                           ~~~~~~~~~~^^^
+IndexError: list index out of range
+seed 229: 0 steps 2s flags 0 soft {}
+done 979.7554650306702

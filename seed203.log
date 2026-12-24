@@ -1,0 +1,1030 @@
+  $ new C:\sim\s203\family.brodalf C:\sim\s203\pc\Documents C:\sim\s203\pc\Pictures  [0]
+      will back up C:\sim\s203\pc\Documents
+      will back up C:\sim\s203\pc\Pictures
+      created C:\sim\s203\family.brodalf (database d5335749-ec68-46a5-90a1-fa03de1b290a)
+      scan it next:  brodalf-cli scan C:\sim\s203\family.brodalf
+
+  $ option C:\sim\s203\family.brodalf reserve_mb 8  [0]
+      reserve_mb      8    space kept free on every drive so the newest database always fits there
+
+  $ target C:\sim\s203\family.brodalf 1  [0]
+      note: no drive of yours counts, each on a separate disk: set up 1 drive more, on other disks, before every file can have 1 copy (brodalf-cli drive C:\sim\s203\family.brodalf <drive folder> <name>)
+      goal: 1 copy of every file, in 1 place
+
+  $ scan C:\sim\s203\family.brodalf --json  [0]
+      {"files_seen":25,"folders_seen":6,"files_new":25,"files_changed":0,"files_moved":0,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":0,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":767474,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+
+  $ drive C:\sim\s203\family.brodalf Z:\ Red --new  [0]
+      set up Z:\ as "Red"
+      Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+      before its first backup: brodalf-cli drive-test C:\sim\s203\family.brodalf Z:\ write
+
+  drive Red ntfs 120MB
+  $ drive C:\sim\s203\family.brodalf Y:\ Blue --new  [0]
+      set up Y:\ as "Blue"
+      Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+      before its first backup: brodalf-cli drive-test C:\sim\s203\family.brodalf Y:\ write
+
+  drive Blue ntfs 120MB
+  $ drive C:\sim\s203\family.brodalf X:\ Green Box --new  [0]
+      set up X:\ as "Green Box"
+      Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+      before its first backup: brodalf-cli drive-test C:\sim\s203\family.brodalf X:\ write
+
+  drive Green Box ntfs 100MB
+--- step 1 verify  plugged=['Red', 'Blue', 'Green Box'] t=2026-12-24 15:42:55
+  $ verify C:\sim\s203\family.brodalf Y:\ --unread --json  [0]
+      {"copies":0,"read_back":0,"ok":0,"missing":0,"damaged":0,"not_checked":0,"accepted_before":0,"damaged_or_missing_before":0}
+
+--- step 2 backup  plugged=['Red', 'Blue', 'Green Box'] t=2026-12-24 15:42:55
+  $ backup C:\sim\s203\family.brodalf Z:\ X:\ Blue  [0]
+      Red: 25 copied (749 KB), 0 already there, 0 failed
+      Green Box: 25 copied (749 KB), 0 already there, 0 failed
+      Blue: 25 copied (749 KB), 0 already there, 0 failed
+      the full copies now:
+      backup 1: [++++++++++++++++++++] 100%  25 of 25 files, 749 KB of 749 KB, on "Red"; 25 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Blue" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+--- step 3 scan  plugged=['Red', 'Blue', 'Green Box'] t=2026-12-24 15:42:57
+  $ scan C:\sim\s203\family.brodalf --json  [0]
+      {"files_seen":25,"folders_seen":6,"files_new":0,"files_changed":0,"files_moved":0,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":0,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":0,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+
+--- step 4 plan  plugged=['Red', 'Blue', 'Green Box'] t=2026-12-24 15:42:58
+  $ restore-plan C:\sim\s203\family.brodalf --json  [0]
+      {"drives":[{"drive":"Red","kept_in":"","connected":true,"files":25,"bytes":767474,"files_need_passphrase":0,"failed_drive_test":false,"counts":true}],"files":25,"files_gone_in_change":0,"files_came_in_change":0,"files_no_copy":0,"files_retired":0,"files_no_good_copy":0,"files_older_version":0}
+      "Blue" is plugged in at Y:\, "Green Box" at X:\, "Red" at Z:\
+
+--- step 5 unplug  plugged=['Red', 'Blue', 'Green Box'] t=2026-12-24 15:42:59
+  unplug Blue
+--- step 6 putback  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:01
+  overwrote ('Documents', 'Work/notes.pdf'), put back
+  $ restore C:\sim\s203\family.brodalf C:\sim\s203\pc\Documents --root Documents --path Work/notes.pdf  [2]
+      restoring into C:\sim\s203\pc\Documents (the files go straight in, in their folders)
+      restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+      1 file was left alone because another file is already where it would go:
+        C:\sim\s203\pc\Documents\Work\notes.pdf: the backup has 16461 bytes from 2026-12-24 15:42, there is 200738 bytes from 2026-12-24 15:43
+      nothing was overwritten; move those aside and run the restore again to get the backed-up ones, or run it with --keep-both to restore each beside the one there
+      "Green Box" is plugged in at X:\, "Red" at Z:\
+
+--- step 7 check  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:02
+  $ check C:\sim\s203\family.brodalf Z:\ --json  [0]
+      {"copies":25,"read_back":25,"ok":25,"missing":0,"damaged":0,"long_paths":0,"leftovers":0,"leftover_bytes":0,"not_checked":0,"accepted_before":0}
+
+--- step 8 restore_deleted  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:02
+  $ restore C:\sim\s203\family.brodalf C:\sim\s203\out\r1 --deleted  [0]
+      restoring into C:\sim\s203\out\r1: each backup root's files go into a folder of its name there (C:\sim\s203\out\r1\Documents, C:\sim\s203\out\r1\Pictures); --root NAME restores one root straight into it
+      restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+      nothing to restore: no file was deleted from its folder (deleted lists those that were)
+      "Green Box" is plugged in at X:\, "Red" at Z:\
+
+--- step 9 kill  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:03
+  $ backup C:\sim\s203\family.brodalf Red  [0]
+      backup: nothing new since the scan of 2026-12-24 15:42; to include later changes, run
+        brodalf-cli scan C:\sim\s203\family.brodalf
+      first, or back up with --scan
+      the full copies now:
+      backup 1: [####################] 100%  25 of 25 files, 749 KB of 749 KB, on "Red"
+
+  $ scan C:\sim\s203\family.brodalf --json  [0]
+      {"files_seen":25,"folders_seen":6,"files_new":0,"files_changed":1,"files_moved":0,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":0,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":200738,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+
+--- step 10 restore_before  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:04
+  $ restore C:\sim\s203\family.brodalf C:\sim\s203\out\r2 --before 2026-12-24 15:42:47  [0]
+      restoring into C:\sim\s203\out\r2: each backup root's files go into a folder of its name there (C:\sim\s203\out\r2\Documents, C:\sim\s203\out\r2\Pictures); --root NAME restores one root straight into it
+      restore: 25 restored (749 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+      every file is as the scan of 2026-12-24 15:42 found it
+      "Green Box" is plugged in at X:\, "Red" at Z:\
+
+--- step 11 backup  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:04
+  $ backup C:\sim\s203\family.brodalf Red  [0]
+      backup: 1 copied (196 KB), 0 already there, 0 failed
+      1 went alongside an older copy (under .versions), so nothing was overwritten
+      the full copies now:
+      backup 1: [###############+++++] 100%  25 of 25 files, 929 KB of 929 KB, on "Red"; 1 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Green Box" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+--- step 12 edit  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:05
+  new [('Pictures', '2025/Résumé.pdf'), ('Pictures', '2025/song 17.docx'), ('Documents', 'Work/notes'), ('Pictures', 'plan & cost 40')]
+--- step 13 verify  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:05
+  $ verify C:\sim\s203\family.brodalf X:\ --unread --json  [0]
+      {"copies":25,"read_back":25,"ok":25,"missing":0,"damaged":0,"not_checked":0,"accepted_before":0,"damaged_or_missing_before":0}
+
+--- step 14 check  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:06
+  $ check C:\sim\s203\family.brodalf X:\ --json  [0]
+      {"copies":25,"read_back":25,"ok":25,"missing":0,"damaged":0,"long_paths":0,"leftovers":0,"leftover_bytes":0,"not_checked":0,"accepted_before":0}
+
+--- step 15 scan  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:07
+  $ scan C:\sim\s203\family.brodalf --json  [0]
+      {"files_seen":29,"folders_seen":6,"files_new":4,"files_changed":0,"files_moved":0,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":0,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":1002285,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+
+--- step 16 catchup  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:07
+  $ catch-up C:\sim\s203\family.brodalf  [0]
+      every file here is up to date with its last backup, or changed since
+
+  $ scan C:\sim\s203\family.brodalf --json  [0]
+      {"files_seen":29,"folders_seen":6,"files_new":0,"files_changed":0,"files_moved":0,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":0,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":0,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+
+--- step 17 backscan  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:08
+  $ backup C:\sim\s203\family.brodalf Red X:\ --scan --parallel  [0]
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+      scanned 29 files in 6 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+      
+        backing up to 2 drives at once: each file is read once and written to all of them
+      Red: 4 copied (979 KB), 0 already there, 0 failed
+      Green Box: 5 copied (1.1 MB), 0 already there, 0 failed
+      1 went alongside an older copy (under .versions), so nothing was overwritten
+      the full copies now:
+      backup 1: [#######+++++++++++++] 100%  29 of 29 files, 1.9 MB of 1.9 MB, on "Red"; 5 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Green Box" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+--- step 18 edit  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:09
+  delete ('Documents', '100% 23.tar.gz')
+--- step 19 verify  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:10
+  $ verify C:\sim\s203\family.brodalf Z:\ --days 30 --json  [0]
+      {"copies":5,"read_back":5,"ok":5,"missing":0,"damaged":0,"not_checked":0,"accepted_before":0,"damaged_or_missing_before":0}
+
+--- step 20 edit  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:10
+  edit ('Pictures', 'Übersicht.jpg') -> 33400 8c1fd5d5
+  edit ('Documents', 'Work/Résumé 27.pdf') -> 18342 6ac71419
+  edit ('Documents', 'Old/Budget 2026 7.csv') -> 59700 a7282c3a
+  edit ('Documents', 'Work/notes') -> 34 dcdc01d3
+--- step 21 backscan  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:11
+  $ backup C:\sim\s203\family.brodalf X:\ Z:\ --scan  [0]
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+      scanned 28 files in 6 folders: 0 new, 4 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+      1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+      see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+      
+      Green Box: 4 copied (109 KB), 0 already there, 0 failed
+      4 went alongside an older copy (under .versions), so nothing was overwritten
+      Red: 4 copied (109 KB), 0 already there, 0 failed
+      4 went alongside an older copy (under .versions), so nothing was overwritten
+      the full copies now:
+      backup 1: [##################++] 100%  28 of 28 files, 1.9 MB of 1.9 MB, on "Red"; 4 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Green Box" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+--- step 22 version  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:12
+  $ restore-version C:\sim\s203\family.brodalf Documents Old/Budget 2026 7.csv 2 C:\sim\s203\out\r3  [0]
+      restore: 1 restored (58 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+      "Green Box" is plugged in at X:\, "Red" at Z:\
+
+--- step 23 edit  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:13
+  edit ('Documents', 'Work/100%.jpg') -> 195 ac9a0542
+  edit ('Documents', 'Work/photo 38.pdf') -> 41445 e42ec147
+  edit ('Documents', 'Work/Résumé.jpg') -> 34155 47e8f570
+  edit ('Pictures', '2025/Übersicht 20') -> 14936 44049c9d
+--- step 24 putback  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:13
+  overwrote ('Documents', 'Old/a 35.tar.gz'), put back
+  $ restore C:\sim\s203\family.brodalf C:\sim\s203\pc\Documents --root Documents --path Old/a 35.tar.gz  [2]
+      restoring into C:\sim\s203\pc\Documents (the files go straight in, in their folders)
+      restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+      1 file was left alone because another file is already where it would go:
+        C:\sim\s203\pc\Documents\Old\a 35.tar.gz: the backup has 31620 bytes from 2026-12-24 15:42, there is 69150 bytes from 2026-12-24 15:43
+      nothing was overwritten; move those aside and run the restore again to get the backed-up ones, or run it with --keep-both to restore each beside the one there
+      "Green Box" is plugged in at X:\, "Red" at Z:\
+
+--- step 25 backup  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:14
+  $ backup C:\sim\s203\family.brodalf Z:\ Green Box --parallel  [0]
+        backing up to 2 drives at once: each file is read once and written to all of them
+      Red: nothing new since the scan of 2026-12-24 15:43; to include later changes, run
+        brodalf-cli scan C:\sim\s203\family.brodalf
+      first, or back up with --scan
+      Green Box: nothing new since the scan of 2026-12-24 15:43; to include later changes, run
+        brodalf-cli scan C:\sim\s203\family.brodalf
+      first, or back up with --scan
+      the full copies now:
+      backup 1: [##################++] 100%  28 of 28 files, 1.9 MB of 1.9 MB, on "Red"; 4 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Green Box" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+--- step 26 edit  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:15
+  edit ('Documents', 'Old/Budget 2026 33.pdf') -> 118987 3d469500
+--- step 27 edit  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:15
+  edit ('Documents', 'Work/2026/letter to Sam 25.jpg') -> 48664 e58ef698
+  edit ('Pictures', 'IMG_01 25.tar.gz') -> 58368 6eda4f06
+  edit ('Documents', 'tax.tar.gz') -> 379 fd748f66
+--- step 28 backup  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:15
+  $ backup C:\sim\s203\family.brodalf --plugged  [0]
+      Green Box: nothing new since the scan of 2026-12-24 15:43; to include later changes, run
+        brodalf-cli scan C:\sim\s203\family.brodalf
+      first, or back up with --scan
+      Red: nothing new since the scan of 2026-12-24 15:43; to include later changes, run
+        brodalf-cli scan C:\sim\s203\family.brodalf
+      first, or back up with --scan
+      the full copies now:
+      backup 1: [##################++] 100%  28 of 28 files, 1.9 MB of 1.9 MB, on "Red"; 4 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Green Box" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+      "Green Box" is plugged in at X:\, "Red" at Z:\
+
+--- step 29 unfill  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:16
+--- step 30 edit  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:17
+  delete ('Pictures', 'Übersicht.jpg')
+  delete ('Documents', 'Old/letter to Sam 29.txt')
+--- step 31 scan  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:17
+  $ scan C:\sim\s203\family.brodalf --json  [0]
+      {"files_seen":26,"folders_seen":6,"files_new":0,"files_changed":9,"files_moved":0,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":2,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":386279,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+
+   ~under: ('Documents', 'Old/Budget 2026 33.pdf') on ['Blue', 'Red', 'Green Box'], app says set()
+--- step 32 edit  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:17
+  move ('Documents', 'Work/2026/Übersicht') -> ('Documents', 'Work/2026/report (final) 18.pdf')
+  move ('Documents', 'Work/2026/letter to Sam 25.jpg') -> ('Documents', 'Work/2026/x,y 36.jpg')
+--- step 33 backscan  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:18
+  $ backup C:\sim\s203\family.brodalf Z:\ X:\ --scan  [0]
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+        moved or renamed, copies kept: Documents/Work/2026/letter to Sam 25.jpg -> Documents/Work/2026/x,y 36.jpg
+        moved or renamed, copies kept: Documents/Work/2026/Übersicht -> Documents/Work/2026/report (final) 18.pdf
+      scanned 26 files in 6 folders: 0 new, 0 changed, 2 moved or renamed, 0 deleted, 0 skipped, 0 errors
+      
+      Red: 9 copied (377 KB), 0 already there, 0 failed
+      8 went alongside an older copy (under .versions), so nothing was overwritten
+      Green Box: 9 copied (377 KB), 0 already there, 0 failed
+      8 went alongside an older copy (under .versions), so nothing was overwritten
+      the full copies now:
+      backup 1: [###############+++++] 100%  26 of 26 files, 2 MB of 2 MB, on "Red"; 12 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Green Box" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+   ~under: ('Documents', 'Old/Budget 2026 33.pdf') on ['Blue'], app says {'Red', 'Green Box'}
+--- step 34 unplug  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:19
+  unplug Green Box
+   ~under: ('Documents', 'Old/Budget 2026 33.pdf') on ['Blue'], app says {'Red', 'Green Box'}
+--- step 35 restore_all  plugged=['Red'] t=2026-12-24 15:43:21
+  $ restore C:\sim\s203\family.brodalf C:\sim\s203\out\r4  [0]
+      restoring into C:\sim\s203\out\r4: each backup root's files go into a folder of its name there (C:\sim\s203\out\r4\Documents, C:\sim\s203\out\r4\Pictures); --root NAME restores one root straight into it
+      restore: 26 restored (2 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+      "Green Box" is plugged in at X:\, "Red" at Z:\
+
+   ~under: ('Documents', 'Old/Budget 2026 33.pdf') on ['Blue'], app says {'Red', 'Green Box'}
+--- step 36 edit  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:23
+  delete ('Pictures', 'tax.pdf')
+  delete ('Pictures', '2025/song 17.docx')
+  delete ('Pictures', '2025/Übersicht 20')
+--- step 37 lose  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:23
+  $ drive-lost C:\sim\s203\family.brodalf Blue broken --yes  [0]
+      "Blue" is marked broken; need says what to back up again, and to which drive
+      It also holds 13 older versions and 2 deleted files. A backup copies only the current versions
+      of files still in their folders, so these are never backed up again: without it, each has one copy
+      fewer; 0 are then short of the 1 copy you want, and 0 have no copy left that counts. What is left of them is on: "Green Box" (15), "Red" (15).
+
+--- step 38 backup  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:24
+  $ backup C:\sim\s203\family.brodalf Red  [0]
+      backup: nothing new since the scan of 2026-12-24 15:43; to include later changes, run
+        brodalf-cli scan C:\sim\s203\family.brodalf
+      first, or back up with --scan
+      the full copies now:
+      backup 1: [###############+++++] 100%  26 of 26 files, 2 MB of 2 MB, on "Red"; 12 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Green Box" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+--- step 39 edit  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:24
+  edit ('Documents', 'Work/2026/report (final) 18.pdf') -> 255 e98e7d84
+  edit ('Pictures', '2025/Résumé.pdf') -> 285 24e25e9d
+--- step 40 scan  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:25
+  $ scan C:\sim\s203\family.brodalf --json  [0]
+      {"files_seen":23,"folders_seen":6,"files_new":0,"files_changed":2,"files_moved":0,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":3,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":540,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+
+--- step 41 restore_before  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:25
+  $ restore C:\sim\s203\family.brodalf C:\sim\s203\out\r5 --before 2026-12-24 15:42:47  [0]
+      restoring into C:\sim\s203\out\r5: each backup root's files go into a folder of its name there (C:\sim\s203\out\r5\Documents, C:\sim\s203\out\r5\Pictures); --root NAME restores one root straight into it
+      restore: 25 restored (749 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+      every file is as the scan of 2026-12-24 15:42 found it
+      "Green Box" is plugged in at X:\, "Red" at Z:\
+
+--- step 42 restore_file  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:26
+  $ restore C:\sim\s203\family.brodalf C:\sim\s203\out\r6 --path Documents/Work/2026/report (final) 18.pdf  [2]
+      restoring into C:\sim\s203\out\r6\Documents, the folder a restore of every backup root puts it in
+        C:\sim\s203\out\r6\Documents\Work\2026\report (final) 18.pdf: restored the version from 2026-12-24 15:42; the newer one was never backed up
+      restore: 1 restored (116 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+      1 file came back as an older version: its newest contents were never backed up (each is named above)
+      "Green Box" is plugged in at X:\, "Red" at Z:\
+
+--- step 43 edit  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:26
+  folder Pictures/2025/ -> Neu80
+--- step 44 backscan  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:27
+  $ backup C:\sim\s203\family.brodalf Red --scan  [0]
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+        moved or renamed, copies kept: 4 files from Pictures/2025 to Pictures/Neu80
+      scanned 23 files in 6 folders: 0 new, 0 changed, 4 moved or renamed, 0 deleted, 0 skipped, 0 errors
+      
+      backup: 2 copied (540 bytes), 0 already there, 0 failed
+      the full copies now:
+      backup 1: [##########++++++++++] 100%  23 of 23 files, 913 KB of 913 KB, on "Red"; 13 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Green Box" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+--- step 45 restore_all  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:27
+  $ restore C:\sim\s203\family.brodalf C:\sim\s203\out\r7  [0]
+      restoring into C:\sim\s203\out\r7: each backup root's files go into a folder of its name there (C:\sim\s203\out\r7\Documents, C:\sim\s203\out\r7\Pictures); --root NAME restores one root straight into it
+      restore: 23 restored (913 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+      "Green Box" is plugged in at X:\, "Red" at Z:\
+
+--- step 46 plug  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:28
+--- step 47 backscan  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:29
+  $ backup C:\sim\s203\family.brodalf --plugged --scan --parallel  [0]
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+      scanned 23 files in 6 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+      
+        backing up to 2 drives at once: each file is read once and written to all of them
+      Green Box: 2 copied (540 bytes), 0 already there, 0 failed
+      Red: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+      the full copies now:
+      backup 1: [##########++++++++++] 100%  23 of 23 files, 913 KB of 913 KB, on "Red"; 13 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Green Box" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+      "Green Box" is plugged in at X:\, "Red" at Z:\
+
+--- step 48 plan  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:29
+  $ restore-plan C:\sim\s203\family.brodalf --json  [0]
+      {"drives":[{"drive":"Red","kept_in":"","connected":true,"files":23,"bytes":934780,"files_need_passphrase":0,"failed_drive_test":false,"counts":true}],"files":23,"files_gone_in_change":0,"files_came_in_change":0,"files_no_copy":0,"files_retired":0,"files_no_good_copy":0,"files_older_version":0}
+      "Green Box" is plugged in at X:\, "Red" at Z:\
+
+--- step 49 plan  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:30
+  $ restore-plan C:\sim\s203\family.brodalf --json  [0]
+      {"drives":[{"drive":"Red","kept_in":"","connected":true,"files":23,"bytes":934780,"files_need_passphrase":0,"failed_drive_test":false,"counts":true}],"files":23,"files_gone_in_change":0,"files_came_in_change":0,"files_no_copy":0,"files_retired":0,"files_no_good_copy":0,"files_older_version":0}
+      "Green Box" is plugged in at X:\, "Red" at Z:\
+
+--- step 50 unplug  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:30
+  unplug Green Box
+--- step 51 unplug  plugged=['Red'] t=2026-12-24 15:43:32
+  unplug Red
+--- step 52 backup  plugged=[] t=2026-12-24 15:43:34
+  plug Red
+  $ backup C:\sim\s203\family.brodalf Z:\  [0]
+      backup: nothing new since the scan of 2026-12-24 15:43; to include later changes, run
+        brodalf-cli scan C:\sim\s203\family.brodalf
+      first, or back up with --scan
+      the full copies now:
+      backup 1: [##########++++++++++] 100%  23 of 23 files, 913 KB of 913 KB, on "Red"; 13 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Red" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+--- step 53 scan  plugged=['Red'] t=2026-12-24 15:43:37
+  $ scan C:\sim\s203\family.brodalf --json  [0]
+      {"files_seen":23,"folders_seen":6,"files_new":0,"files_changed":0,"files_moved":0,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":0,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":0,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+
+--- step 54 plug  plugged=['Red'] t=2026-12-24 15:43:38
+  plug Green Box
+--- step 55 fill  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:40
+  fill Green Box left 15835136
+--- step 56 scan  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:41
+  $ scan C:\sim\s203\family.brodalf --json  [0]
+      {"files_seen":23,"folders_seen":6,"files_new":0,"files_changed":0,"files_moved":0,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":0,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":0,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+
+--- step 57 edit  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:41
+  delete ('Documents', 'Work/2026/report (final) 18.pdf')
+  delete ('Pictures', 'plan & cost 40')
+  delete ('Documents', 'Work/2026/x,y 36.jpg')
+--- step 58 edit  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:42
+  new [('Pictures', 'tax.jpg'), ('Pictures', 'Neu80/Übersicht 14.docx')]
+--- step 59 edit  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:42
+  folder Pictures/Neu80/ -> Moved9
+--- step 60 edit  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:43
+  edit ('Documents', 'Old/Budget 2026 33.pdf') -> 118987 3d469500
+  edit ('Documents', 'Old/Budget 2026 7.csv') -> 8708 acf570b0
+--- step 61 check  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:44
+  $ check C:\sim\s203\family.brodalf Z:\ --json  [0]
+      {"copies":45,"read_back":45,"ok":45,"missing":0,"damaged":0,"long_paths":0,"leftovers":0,"leftover_bytes":0,"not_checked":0,"accepted_before":0}
+
+--- step 62 plan  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:45
+  $ restore-plan C:\sim\s203\family.brodalf --json  [0]
+      {"drives":[{"drive":"Red","kept_in":"","connected":true,"files":23,"bytes":934780,"files_need_passphrase":0,"failed_drive_test":false,"counts":true}],"files":23,"files_gone_in_change":0,"files_came_in_change":0,"files_no_copy":0,"files_retired":0,"files_no_good_copy":0,"files_older_version":0}
+      "Green Box" is plugged in at X:\, "Red" at Z:\
+
+--- step 63 scan  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:45
+  $ scan C:\sim\s203\family.brodalf --json  [0]
+      {"files_seen":22,"folders_seen":6,"files_new":2,"files_changed":1,"files_moved":4,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":3,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":291187,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+        moved or renamed, copies kept: 4 files from Pictures/Neu80 to Pictures/Moved9
+
+   ~under: ('Documents', 'Old/Budget 2026 7.csv') on ['Red', 'Green Box'], app says set()
+--- step 64 backup  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:46
+  $ backup C:\sim\s203\family.brodalf --plugged  [0]
+      Green Box: 3 copied (56 KB), 0 already there, 0 failed
+      1 went alongside an older copy (under .versions), so nothing was overwritten
+      Red: 3 copied (56 KB), 0 already there, 0 failed
+      1 went alongside an older copy (under .versions), so nothing was overwritten
+      the full copies now:
+      backup 1: [##################++] 100%  22 of 22 files, 808 KB of 808 KB, on "Red"; 3 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Green Box" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+      "Green Box" is plugged in at X:\, "Red" at Z:\
+
+--- step 65 restore_file  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:48
+  $ restore C:\sim\s203\family.brodalf C:\sim\s203\out\r8 --path Pictures/IMG_01 25.tar.gz  [0]
+      restoring into C:\sim\s203\out\r8\Pictures, the folder a restore of every backup root puts it in
+      restore: 1 restored (57 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+      "Green Box" is plugged in at X:\, "Red" at Z:\
+
+--- step 66 restore_deleted  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:48
+  $ restore C:\sim\s203\family.brodalf C:\sim\s203\out\r9 --deleted  [0]
+      restoring into C:\sim\s203\out\r9: each backup root's files go into a folder of its name there (C:\sim\s203\out\r9\Documents, C:\sim\s203\out\r9\Pictures); --root NAME restores one root straight into it
+      restore: 9 restored (1.1 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+      "Green Box" is plugged in at X:\, "Red" at Z:\
+
+--- step 67 backscan  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:49
+  $ backup C:\sim\s203\family.brodalf Red X:\ --scan  [0]
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+      scanned 22 files in 6 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+      
+      Red: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+      Green Box: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+      the full copies now:
+      backup 1: [##################++] 100%  22 of 22 files, 808 KB of 808 KB, on "Red"; 3 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Green Box" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+--- step 68 scan  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:50
+  $ scan C:\sim\s203\family.brodalf --json  [0]
+      {"files_seen":22,"folders_seen":6,"files_new":0,"files_changed":0,"files_moved":0,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":0,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":0,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+
+--- step 69 verify  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:50
+  $ verify C:\sim\s203\family.brodalf X:\ --days 30 --json  [0]
+      {"copies":23,"read_back":23,"ok":23,"missing":0,"damaged":0,"not_checked":0,"accepted_before":0,"damaged_or_missing_before":0}
+
+--- step 70 plug  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:51
+--- step 71 backscan  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:51
+  $ backup C:\sim\s203\family.brodalf Green Box --scan  [0]
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+      scanned 22 files in 6 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+      
+      backup: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+      the full copies now:
+      backup 1: [##################++] 100%  22 of 22 files, 808 KB of 808 KB, on "Red"; 3 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Red" --unread
+          reads them back (best after the drive was unplugged and plugged in again)
+
+--- step 72 backup  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:52
+  $ backup C:\sim\s203\family.brodalf --plugged  [0]
+      Green Box: nothing new since the scan of 2026-12-24 15:43; to include later changes, run
+        brodalf-cli scan C:\sim\s203\family.brodalf
+      first, or back up with --scan
+      Red: nothing new since the scan of 2026-12-24 15:43; to include later changes, run
+        brodalf-cli scan C:\sim\s203\family.brodalf
+      first, or back up with --scan
+      the full copies now:
+      backup 1: [##################++] 100%  22 of 22 files, 808 KB of 808 KB, on "Red"; 3 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Red" --unread
+          reads them back (best after the drive was unplugged and plugged in again)
+      "Green Box" is plugged in at X:\, "Red" at Z:\
+
+--- step 73 plug  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:53
+--- step 74 edit  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:54
+  new [('Documents', 'Work/2026/2025/x,y 35.jpg')]
+--- step 75 edit  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:54
+  move ('Documents', 'Old/Budget 2026 33.pdf') -> ('Pictures', 'tax')
+--- step 76 plan  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:55
+  $ restore-plan C:\sim\s203\family.brodalf --json  [0]
+      {"drives":[{"drive":"Red","kept_in":"","connected":true,"files":22,"bytes":827492,"files_need_passphrase":0,"failed_drive_test":false,"counts":true}],"files":22,"files_gone_in_change":0,"files_came_in_change":0,"files_no_copy":0,"files_retired":0,"files_no_good_copy":0,"files_older_version":0}
+      "Green Box" is plugged in at X:\, "Red" at Z:\
+
+--- step 77 backscan  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:55
+  $ backup C:\sim\s203\family.brodalf --plugged --scan  [0]
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+        moved or renamed, copies kept: Documents/Old/Budget 2026 33.pdf -> Pictures/tax
+      scanned 23 files in 7 folders: 1 new, 0 changed, 1 moved or renamed, 0 deleted, 0 skipped, 0 errors
+      
+      Green Box: 1 copied (48 KB), 0 already there, 0 failed
+      Red: 1 copied (48 KB), 0 already there, 0 failed
+      the full copies now:
+      backup 1: [#################+++] 100%  23 of 23 files, 856 KB of 856 KB, on "Red"; 4 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Green Box" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+      "Green Box" is plugged in at X:\, "Red" at Z:\
+
+--- step 78 restore_file  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:56
+  $ restore C:\sim\s203\family.brodalf C:\sim\s203\out\r10 --path Documents/Old/tax 4.docx  [0]
+      restoring into C:\sim\s203\out\r10\Documents, the folder a restore of every backup root puts it in
+      restore: 1 restored (44 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+      "Green Box" is plugged in at X:\, "Red" at Z:\
+
+--- step 79 plug  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:57
+--- step 80 plug  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:58
+--- step 81 scan  plugged=['Red', 'Green Box'] t=2026-12-24 15:43:59
+  $ scan C:\sim\s203\family.brodalf --json  [0]
+      {"files_seen":23,"folders_seen":7,"files_new":0,"files_changed":0,"files_moved":0,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":0,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":0,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+
+--- step 82 backup  plugged=['Red', 'Green Box'] t=2026-12-24 15:44:00
+  $ backup C:\sim\s203\family.brodalf Green Box  [0]
+      backup: nothing new since the scan of 2026-12-24 15:43; to include later changes, run
+        brodalf-cli scan C:\sim\s203\family.brodalf
+      first, or back up with --scan
+      the full copies now:
+      backup 1: [#################+++] 100%  23 of 23 files, 856 KB of 856 KB, on "Red"; 4 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Green Box" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+--- step 83 found  plugged=['Red', 'Green Box'] t=2026-12-24 15:44:01
+  $ drive-found C:\sim\s203\family.brodalf Blue  [0]
+      "Blue" counts again, its copies as they were when it went. They were never checked since they were written.
+      To be sure they are still good, check every copy on it:
+        brodalf-cli check C:\sim\s203\family.brodalf "Blue"
+
+   ~under: ('Documents', 'Old/Budget 2026 7.csv') on ['Blue'], app says {'Red', 'Green Box'}
+   ~under: ('Pictures', 'tax') on ['Blue'], app says {'Red', 'Green Box'}
+--- step 84 backup  plugged=['Red', 'Green Box', 'Blue'] t=2026-12-24 15:44:03
+  $ backup C:\sim\s203\family.brodalf Red Blue X:\  [0]
+      Red: nothing new since the scan of 2026-12-24 15:43; to include later changes, run
+        brodalf-cli scan C:\sim\s203\family.brodalf
+      first, or back up with --scan
+      Blue: 15 copied (634 KB), 0 already there, 0 failed
+      9 went alongside an older copy (under .versions), so nothing was overwritten
+      Green Box: nothing new since the scan of 2026-12-24 15:43; to include later changes, run
+        brodalf-cli scan C:\sim\s203\family.brodalf
+      first, or back up with --scan
+      the full copies now:
+      backup 1: [#################+++] 100%  23 of 23 files, 856 KB of 856 KB, on "Red"; 4 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Blue" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+--- step 85 restore_file  plugged=['Red', 'Green Box', 'Blue'] t=2026-12-24 15:44:05
+  $ restore C:\sim\s203\family.brodalf C:\sim\s203\out\r11 --path Documents/tax.tar.gz  [0]
+      restoring into C:\sim\s203\out\r11\Documents, the folder a restore of every backup root puts it in
+      restore: 1 restored (379 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+      "Blue" is plugged in at Y:\, "Green Box" at X:\, "Red" at Z:\
+
+--- step 86 ack  plugged=['Red', 'Green Box', 'Blue'] t=2026-12-24 15:44:06
+  $ deleted-ack C:\sim\s203\family.brodalf --all  [0]
+      marked as seen; they stay in the database with the drives that hold them
+
+--- step 87 putback  plugged=['Red', 'Green Box', 'Blue'] t=2026-12-24 15:44:07
+  overwrote ('Documents', 'Work/report (final) 28'), put back
+  $ restore C:\sim\s203\family.brodalf C:\sim\s203\pc\Documents --root Documents --path Work/report (final) 28 --keep-both  [0]
+      restoring into C:\sim\s203\pc\Documents (the files go straight in, in their folders)
+        another file is already at C:\sim\s203\pc\Documents\Work\report (final) 28, so it was restored beside it as C:\sim\s203\pc\Documents\Work\report (final) 28 (restored 2026-12-24)
+      restore: 1 restored (8.5 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+      1 file was restored beside another file already where it goes, as "name (restored <day>)" (each is named above)
+      "Blue" is plugged in at Y:\, "Green Box" at X:\, "Red" at Z:\
+
+--- step 88 restore_before  plugged=['Red', 'Green Box', 'Blue'] t=2026-12-24 15:44:08
+--- step 89 restore_all  plugged=['Red', 'Green Box', 'Blue'] t=2026-12-24 15:44:09
+  $ restore C:\sim\s203\family.brodalf C:\sim\s203\out\r12  [0]
+      restoring into C:\sim\s203\out\r12: each backup root's files go into a folder of its name there (C:\sim\s203\out\r12\Documents, C:\sim\s203\out\r12\Pictures); --root NAME restores one root straight into it
+      restore: 23 restored (856 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+      "Blue" is plugged in at Y:\, "Green Box" at X:\, "Red" at Z:\
+
+--- step 90 unplug  plugged=['Red', 'Green Box', 'Blue'] t=2026-12-24 15:44:10
+  unplug Green Box
+--- step 91 backup  plugged=['Red', 'Blue'] t=2026-12-24 15:44:12
+  $ backup C:\sim\s203\family.brodalf Z:\  [0]
+      backup: nothing new since the scan of 2026-12-24 15:43; to include later changes, run
+        brodalf-cli scan C:\sim\s203\family.brodalf
+      first, or back up with --scan
+      the full copies now:
+      backup 1: [#################+++] 100%  23 of 23 files, 856 KB of 856 KB, on "Red"; 4 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Blue" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+--- step 92 backscan  plugged=['Red', 'Blue'] t=2026-12-24 15:44:13
+  $ backup C:\sim\s203\family.brodalf Red --scan  [0]
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+      scanned 24 files in 7 folders: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+      1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+      at the next backup
+      
+      backup: 2 copied (54 KB), 0 already there, 0 failed
+      1 went alongside an older copy (under .versions), so nothing was overwritten
+      the full copies now:
+      backup 1: [################++++] 100%  24 of 24 files, 902 KB of 902 KB, on "Red"; 6 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Blue" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+   ~under: ('Documents', 'Work/report (final) 28 (restored 2026-12-24)') on ['Blue', 'Green Box'], app says {'Red'}
+--- step 93 unfill  plugged=['Red', 'Blue'] t=2026-12-24 15:44:13
+   ~under: ('Documents', 'Work/report (final) 28 (restored 2026-12-24)') on ['Blue', 'Green Box'], app says {'Red'}
+--- step 94 restore_deleted  plugged=['Red', 'Blue'] t=2026-12-24 15:44:14
+  $ restore C:\sim\s203\family.brodalf C:\sim\s203\out\r13 --deleted  [0]
+      restoring into C:\sim\s203\out\r13: each backup root's files go into a folder of its name there (C:\sim\s203\out\r13\Documents, C:\sim\s203\out\r13\Pictures); --root NAME restores one root straight into it
+      restore: 9 restored (1.1 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+      "Blue" is plugged in at Y:\, "Red" at Z:\
+
+   ~under: ('Documents', 'Work/report (final) 28 (restored 2026-12-24)') on ['Blue', 'Green Box'], app says {'Red'}
+--- step 95 edit  plugged=['Red', 'Blue'] t=2026-12-24 15:44:14
+  move ('Pictures', 'Moved9/photo.jpg') -> ('Pictures', 'Moved9/letter to Sam 26')
+--- step 96 restore_before  plugged=['Red', 'Blue'] t=2026-12-24 15:44:15
+--- step 97 unplug  plugged=['Red', 'Blue'] t=2026-12-24 15:44:15
+  unplug Red
+--- step 98 backup  plugged=['Blue'] t=2026-12-24 15:44:17
+  $ backup C:\sim\s203\family.brodalf --plugged  [0]
+      Blue: 2 copied (54 KB), 0 already there, 0 failed
+      1 went alongside an older copy (under .versions), so nothing was overwritten
+      the full copies now:
+      backup 1: [################++++] 100%  24 of 24 files, 902 KB of 902 KB, on "Red"; 6 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Blue" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+      "Blue" is plugged in at Y:\
+
+--- step 99 need  plugged=['Blue'] t=2026-12-24 15:44:17
+   need: {"files_total": 24, "oldest_scan_ms": 1798127053050, "drives_that_count": 3}
+--- step 100 need  plugged=['Blue'] t=2026-12-24 15:44:17
+   need: {"files_total": 24, "oldest_scan_ms": 1798127053050, "drives_that_count": 3}
+--- step 101 backscan  plugged=['Blue'] t=2026-12-24 15:44:18
+  $ backup C:\sim\s203\family.brodalf Blue --scan --parallel  [0]
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+        moved or renamed, copies kept: Pictures/Moved9/photo.jpg -> Pictures/Moved9/letter to Sam 26
+      scanned 24 files in 7 folders: 0 new, 0 changed, 1 moved or renamed, 0 deleted, 0 skipped, 0 errors
+      
+      backup: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+      the full copies now:
+      backup 1: [################++++] 100%  24 of 24 files, 902 KB of 902 KB, on "Red"; 6 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Blue" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+   ~under: ('Documents', 'Work/report (final) 28 (restored 2026-12-24)') on ['Green Box'], app says {'Blue', 'Red'}
+--- step 102 putback  plugged=['Blue'] t=2026-12-24 15:44:18
+  deleted ('Documents', 'Work/Résumé 27.csv'), put back
+  $ restore C:\sim\s203\family.brodalf C:\sim\s203\pc\Documents --root Documents --path Work/Résumé 27.csv  [0]
+      restoring into C:\sim\s203\pc\Documents (the files go straight in, in their folders)
+      restore: 1 restored (12 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+      "Blue" is plugged in at Y:\
+
+--- step 103 backscan  plugged=['Blue'] t=2026-12-24 15:44:19
+  $ backup C:\sim\s203\family.brodalf Blue --scan  [0]
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+      scanned 24 files in 7 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+      
+      backup: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+      the full copies now:
+      backup 1: [################++++] 100%  24 of 24 files, 902 KB of 902 KB, on "Red"; 6 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Blue" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+   ~under: ('Documents', 'Work/report (final) 28 (restored 2026-12-24)') on ['Green Box'], app says {'Blue', 'Red'}
+--- step 104 plug  plugged=['Blue'] t=2026-12-24 15:44:19
+  plug Red
+   ~under: ('Documents', 'Work/report (final) 28 (restored 2026-12-24)') on ['Green Box'], app says {'Blue', 'Red'}
+--- step 105 backup  plugged=['Red', 'Blue'] t=2026-12-24 15:44:21
+  $ backup C:\sim\s203\family.brodalf Red  [0]
+      backup: nothing new since the scan of 2026-12-24 15:44; to include later changes, run
+        brodalf-cli scan C:\sim\s203\family.brodalf
+      first, or back up with --scan
+      the full copies now:
+      backup 1: [################++++] 100%  24 of 24 files, 902 KB of 902 KB, on "Red"; 6 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Blue" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+   ~under: ('Documents', 'Work/report (final) 28 (restored 2026-12-24)') on ['Green Box'], app says {'Blue', 'Red'}
+--- step 106 unplug  plugged=['Red', 'Blue'] t=2026-12-24 15:44:22
+  unplug Blue
+   ~under: ('Documents', 'Work/report (final) 28 (restored 2026-12-24)') on ['Green Box'], app says {'Blue', 'Red'}
+--- step 107 edit  plugged=['Red'] t=2026-12-24 15:44:24
+  delete ('Pictures', 'tax')
+--- step 108 scan  plugged=['Red'] t=2026-12-24 15:44:24
+  $ scan C:\sim\s203\family.brodalf --json  [0]
+      {"files_seen":23,"folders_seen":7,"files_new":0,"files_changed":0,"files_moved":0,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":1,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":0,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+
+   ~under: ('Documents', 'Work/report (final) 28 (restored 2026-12-24)') on ['Green Box'], app says {'Blue', 'Red'}
+--- step 109 fill  plugged=['Red'] t=2026-12-24 15:44:25
+  fill Red left 3153920
+   ~under: ('Documents', 'Work/report (final) 28 (restored 2026-12-24)') on ['Green Box'], app says {'Blue', 'Red'}
+--- step 110 edit  plugged=['Red'] t=2026-12-24 15:44:25
+  edit ('Pictures', 'IMG_01 25.tar.gz') -> 41445 e42ec147
+--- step 111 edit  plugged=['Red'] t=2026-12-24 15:44:27
+  new [('Pictures', 'Moved9/Año/Résumé 9.docx'), ('Pictures', '100% 39.docx'), ('Documents', 'Old/Résumé 39'), ('Pictures', 'Moved9/data.pdf')]
+--- step 112 scan  plugged=['Red'] t=2026-12-24 15:44:27
+  $ scan C:\sim\s203\family.brodalf --json  [0]
+      {"files_seen":27,"folders_seen":8,"files_new":4,"files_changed":1,"files_moved":0,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":0,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":153843,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+
+   ~under: ('Documents', 'Work/report (final) 28 (restored 2026-12-24)') on ['Green Box'], app says {'Blue', 'Red'}
+   ~under: ('Pictures', 'IMG_01 25.tar.gz') on ['Blue', 'Red', 'Green Box'], app says set()
+--- step 113 edit  plugged=['Red'] t=2026-12-24 15:44:28
+  move ('Documents', 'Work/photo 38.pdf') -> ('Documents', 'Work/PHOTO 38.PDF')
+--- step 114 backup  plugged=['Red'] t=2026-12-24 15:44:28
+  $ backup C:\sim\s203\family.brodalf --plugged  [2]
+        nothing fits on the drive: it has 3 MB free, and BRODALF keeps 8 MB free on each drive for its database copies
+      Red: 0 copied (0 bytes), 0 already there, 0 failed
+      5 files (150 KB) did not fit: nothing fits on this drive after the space kept free on it for the database,
+      so they wait for another drive
+      the full copies now:
+      backup 1: [############++++....]  82%  22 of 27 files, 729 KB of 879 KB, on "Red"; 6 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Red" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+      "Red" is plugged in at Z:\
+
+--- step 115 backup  plugged=['Red'] t=2026-12-24 15:44:30
+  $ backup C:\sim\s203\family.brodalf Z:\  [2]
+        nothing fits on the drive: it has 3 MB free, and BRODALF keeps 8 MB free on each drive for its database copies
+      backup: 0 copied (0 bytes), 0 already there, 0 failed
+      5 files (150 KB) did not fit: nothing fits on this drive after the space kept free on it for the database,
+      so they wait for another drive
+      the full copies now:
+      backup 1: [############++++....]  82%  22 of 27 files, 729 KB of 879 KB, on "Red"; 6 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Red" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+--- step 116 unplug  plugged=['Red'] t=2026-12-24 15:44:30
+  unplug Red
+--- step 117 edit  plugged=[] t=2026-12-24 15:44:32
+  folder Documents/Old/ -> Archive75
+--- step 118 edit  plugged=[] t=2026-12-24 15:44:32
+  delete ('Pictures', 'tax.jpg')
+  delete ('Pictures', 'Moved9/letter to Sam 10.csv')
+--- step 119 edit  plugged=[] t=2026-12-24 15:44:33
+  edit ('Pictures', 'Moved9/letter to Sam 26') -> 37389 3150486f
+--- step 120 unplug  plugged=[] t=2026-12-24 15:44:33
+--- step 121 unfill  plugged=[] t=2026-12-24 15:44:33
+--- step 122 restore_before  plugged=[] t=2026-12-24 15:44:33
+--- step 123 backup  plugged=[] t=2026-12-24 15:44:33
+  plug Blue
+  $ backup C:\sim\s203\family.brodalf Y:\  [2]
+        source file missing, scan again: C:\sim\s203\pc\Documents\Old\Résumé 39
+      backup: 4 copied (114 KB), 0 already there, 1 failed
+      1 went alongside an older copy (under .versions), so nothing was overwritten
+      the full copies now:
+      backup 1: [+++++++++++++++++++.]  95%  26 of 27 files, 843 KB of 879 KB, on "Blue"; 26 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Blue" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+--- step 124 backscan  plugged=['Blue'] t=2026-12-24 15:44:35
+  $ backup C:\sim\s203\family.brodalf Y:\ --scan  [0]
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+        moved or renamed, copies kept: 4 files from Documents/Old to Documents/Archive75
+      scanned 25 files in 8 folders: 0 new, 1 changed, 4 moved or renamed, 2 deleted, 0 skipped, 0 errors
+      2 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+      see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+      
+      backup: 2 copied (73 KB), 0 already there, 0 failed
+      the full copies now:
+      backup 1: [++++++++++++++++++++] 100%  25 of 25 files, 848 KB of 848 KB, on "Blue"; 25 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Blue" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+   ~under: ('Documents', 'Work/report (final) 28 (restored 2026-12-24)') on ['Green Box'], app says {'Blue', 'Red'}
+   ~under: ('Pictures', 'IMG_01 25.tar.gz') on ['Red', 'Green Box'], app says {'Blue'}
+--- step 125 scan  plugged=['Blue'] t=2026-12-24 15:44:36
+  $ scan C:\sim\s203\family.brodalf --json  [0]
+      {"files_seen":25,"folders_seen":8,"files_new":0,"files_changed":0,"files_moved":0,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":0,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":0,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+
+   ~under: ('Documents', 'Work/report (final) 28 (restored 2026-12-24)') on ['Green Box'], app says {'Blue', 'Red'}
+   ~under: ('Pictures', 'IMG_01 25.tar.gz') on ['Red', 'Green Box'], app says {'Blue'}
+--- step 126 conflict  plugged=['Blue'] t=2026-12-24 15:44:36
+  $ restore C:\sim\s203\family.brodalf C:\sim\s203\out\r14 --keep-both  [0]
+      restoring into C:\sim\s203\out\r14: each backup root's files go into a folder of its name there (C:\sim\s203\out\r14\Documents, C:\sim\s203\out\r14\Pictures); --root NAME restores one root straight into it
+        another file is already at C:\sim\s203\out\r14\Documents\Archive75\a 35.tar.gz, so it was restored beside it as C:\sim\s203\out\r14\Documents\Archive75\a 35.tar (restored 2026-12-24).gz
+        another file is already at C:\sim\s203\out\r14\Documents\Work\100%.jpg, so it was restored beside it as C:\sim\s203\out\r14\Documents\Work\100% (restored 2026-12-24).jpg
+        another file is already at C:\sim\s203\out\r14\Documents\Work\Résumé 27.pdf, so it was restored beside it as C:\sim\s203\out\r14\Documents\Work\Résumé 27 (restored 2026-12-24).pdf
+        another file is already at C:\sim\s203\out\r14\Pictures\song 14.pdf, so it was restored beside it as C:\sim\s203\out\r14\Pictures\song 14 (restored 2026-12-24).pdf
+        another file is already at C:\sim\s203\out\r14\Documents\Work\report (final) 28 (restored 2026-12-24), so it was restored beside it as C:\sim\s203\out\r14\Documents\Work\report (final) 28 (restored 2026-12-24) (restored 2026-12-24)
+      restore: 25 restored (848 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+      5 files were restored beside another file already where they go, as "name (restored <day>)" (each is named above)
+      "Blue" is plugged in at Y:\
+
+   ~under: ('Documents', 'Work/report (final) 28 (restored 2026-12-24)') on ['Green Box'], app says {'Blue', 'Red'}
+   ~under: ('Pictures', 'IMG_01 25.tar.gz') on ['Red', 'Green Box'], app says {'Blue'}
+--- step 127 backscan  plugged=['Blue'] t=2026-12-24 15:44:37
+  $ backup C:\sim\s203\family.brodalf --plugged --scan  [0]
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+      scanned 25 files in 8 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+      
+      Blue: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+      the full copies now:
+      backup 1: [++++++++++++++++++++] 100%  25 of 25 files, 848 KB of 848 KB, on "Blue"; 25 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Blue" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+      "Blue" is plugged in at Y:\
+
+   ~under: ('Documents', 'Work/report (final) 28 (restored 2026-12-24)') on ['Green Box'], app says {'Blue', 'Red'}
+   ~under: ('Pictures', 'IMG_01 25.tar.gz') on ['Red', 'Green Box'], app says {'Blue'}
+--- step 128 lose  plugged=['Blue'] t=2026-12-24 15:44:37
+  $ drive-lost C:\sim\s203\family.brodalf Green Box lost --yes  [0]
+      "Green Box" is marked lost; need says what to back up again, and to which drive
+      It also holds 20 older versions and 12 deleted files. A backup copies only the current versions
+      of files still in their folders, so these are never backed up again: without it, each has one copy
+      fewer; 0 are then short of the 1 copy you want, and 0 have no copy left that counts. What is left of them is on: "Red" (32), "Blue" (23).
+
+   ~under: ('Pictures', 'IMG_01 25.tar.gz') on ['Red'], app says {'Blue'}
+--- step 129 edit  plugged=['Blue'] t=2026-12-24 15:44:38
+  move ('Pictures', 'song 14.pdf') -> ('Pictures', 'Moved9/Año/a 4')
+  move ('Documents', 'tax 39.tar.gz') -> ('Documents', 'Work/2026/2025/tax.tar.gz')
+--- step 130 restore_folder  plugged=['Blue'] t=2026-12-24 15:44:38
+  $ restore C:\sim\s203\family.brodalf C:\sim\s203\out\r15 --root Documents --path Work  [0]
+      restoring into C:\sim\s203\out\r15 (the files go straight in, in their folders)
+      restore: 10 restored (403 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+      "Blue" is plugged in at Y:\
+
+--- step 131 version  plugged=['Blue'] t=2026-12-24 15:44:39
+  $ restore-version C:\sim\s203\family.brodalf Pictures 100% 39.docx 1 C:\sim\s203\out\r16  [0]
+      restore: 1 restored (23 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+      "Blue" is plugged in at Y:\
+
+--- step 132 unplug  plugged=['Blue'] t=2026-12-24 15:44:39
+  unplug Blue
+--- step 133 backscan  plugged=[] t=2026-12-24 15:44:41
+  plug Red
+  $ backup C:\sim\s203\family.brodalf --plugged --scan  [0]
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+        moved or renamed, copies kept: Documents/tax 39.tar.gz -> Documents/Work/2026/2025/tax.tar.gz
+        moved or renamed, copies kept: Pictures/song 14.pdf -> Pictures/Moved9/Año/a 4
+      scanned 25 files in 8 folders: 0 new, 0 changed, 2 moved or renamed, 0 deleted, 0 skipped, 0 errors
+      
+        nothing fits on the drive: it has 3 MB free, and BRODALF keeps 8 MB free on each drive for its database copies
+      Red: 0 copied (0 bytes), 0 already there, 0 failed
+      6 files (187 KB) did not fit on this drive, but every file has the copies you want on your other drives,
+      so nothing waits for another drive
+      the full copies now:
+      backup 1: [++++++++++++++++++++] 100%  25 of 25 files, 848 KB of 848 KB, on "Blue"; 25 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Red" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+      "Red" is plugged in at Z:\
+
+   ~under: ('Pictures', 'IMG_01 25.tar.gz') on ['Red'], app says {'Blue'}
+--- step 134 backscan  plugged=['Red'] t=2026-12-24 15:44:43
+  $ backup C:\sim\s203\family.brodalf --plugged --scan  [0]
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+      scanned 25 files in 8 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+      
+        nothing fits on the drive: it has 2.9 MB free, and BRODALF keeps 8 MB free on each drive for its database copies
+      Red: 0 copied (0 bytes), 0 already there, 0 failed
+      6 files (187 KB) did not fit on this drive, but every file has the copies you want on your other drives,
+      so nothing waits for another drive
+      the full copies now:
+      backup 1: [++++++++++++++++++++] 100%  25 of 25 files, 848 KB of 848 KB, on "Blue"; 25 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Red" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+      "Red" is plugged in at Z:\
+
+   ~under: ('Pictures', 'IMG_01 25.tar.gz') on ['Red'], app says {'Blue'}
+--- step 135 edit  plugged=['Red'] t=2026-12-24 15:44:44
+  edit ('Pictures', 'Moved9/letter to Sam 26') -> 53599 2dd93b8c
+  edit ('Documents', 'Archive75/a 35.tar.gz') -> 69187 df508522
+  edit ('Documents', 'Archive75/tax 4.docx') -> 44730 e6018926
+--- step 136 scan  plugged=['Red'] t=2026-12-24 15:44:44
+  $ scan C:\sim\s203\family.brodalf --json  [0]
+      {"files_seen":25,"folders_seen":8,"files_new":0,"files_changed":3,"files_moved":0,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":0,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":167516,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+
+   ~under: ('Pictures', 'IMG_01 25.tar.gz') on ['Red'], app says {'Blue'}
+--- step 137 restore_deleted  plugged=['Red'] t=2026-12-24 15:44:45
+  $ restore C:\sim\s203\family.brodalf C:\sim\s203\out\r17 --deleted  [0]
+      restoring into C:\sim\s203\out\r17: each backup root's files go into a folder of its name there (C:\sim\s203\out\r17\Documents, C:\sim\s203\out\r17\Pictures); --root NAME restores one root straight into it
+      restore: 12 restored (1.3 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+      "Red" is plugged in at Z:\
+
+   ~under: ('Pictures', 'IMG_01 25.tar.gz') on ['Red'], app says {'Blue'}
+--- step 138 edit  plugged=['Red'] t=2026-12-24 15:44:45
+  new [('Documents', 'holiday 2.jpg')]
+--- step 139 backup  plugged=['Red'] t=2026-12-24 15:44:46
+  $ backup C:\sim\s203\family.brodalf --plugged  [2]
+        nothing fits on the drive: it has 2.9 MB free, and BRODALF keeps 8 MB free on each drive for its database copies
+      Red: 0 copied (0 bytes), 0 already there, 0 failed
+      8 files (314 KB) did not fit: nothing fits on this drive after the space kept free on it for the database,
+      so they wait for another drive
+      the full copies now:
+      backup 1: [++++++++++++++++....]  81%  22 of 25 files, 701 KB of 864 KB, on "Blue"; 22 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Red" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+      "Red" is plugged in at Z:\
+
+--- step 140 backscan  plugged=['Red'] t=2026-12-24 15:44:46
+  $ backup C:\sim\s203\family.brodalf Red --scan --parallel  [2]
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+      scanned 26 files in 8 folders: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+      
+        nothing fits on the drive: it has 2.8 MB free, and BRODALF keeps 8 MB free on each drive for its database copies
+      backup: 0 copied (0 bytes), 0 already there, 0 failed
+      9 files (345 KB) did not fit: nothing fits on this drive after the space kept free on it for the database,
+      so they wait for another drive
+      the full copies now:
+      backup 1: [+++++++++++++++.....]  78%  22 of 26 files, 701 KB of 895 KB, on "Blue"; 22 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Red" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+   ~under: ('Pictures', 'IMG_01 25.tar.gz') on ['Red'], app says {'Blue'}
+--- step 141 found  plugged=['Red'] t=2026-12-24 15:44:47
+  $ drive-found C:\sim\s203\family.brodalf Green Box  [0]
+      "Green Box" counts again, its copies as they were when it went. They were last checked 2026-12-24 15:43.
+      To be sure they are still good, check every copy on it:
+        brodalf-cli check C:\sim\s203\family.brodalf "Green Box"
+
+   ~under: ('Documents', 'Work/report (final) 28 (restored 2026-12-24)') on ['Green Box'], app says {'Blue', 'Red'}
+   ~under: ('Pictures', 'IMG_01 25.tar.gz') on ['Red', 'Green Box'], app says {'Blue'}
+--- step 142 need  plugged=['Red', 'Green Box'] t=2026-12-24 15:44:49
+   need: {"files_total": 26, "files_at_risk": 4, "oldest_scan_ms": 1798127086975, "bytes_at_risk": 199580, "drives_that_count": 3, "plug_in": {"drive": "Green Box", "kept_in": "", "connected": true, "files": 4, "bytes": 199580, "free_bytes": 15486976, "fits": true, "read_only_at_last_backup": false, "files_fit": 4, "room_bytes": 7083843, "kept_free_bytes": 8403133, "holes_bytes": 0}}
+  $ backup C:\sim\s203\family.brodalf Green Box --scan  [0]
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+      scanned 26 files in 8 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+      
+      backup: 11 copied (399 KB), 0 already there, 0 failed
+      2 went alongside an older copy (under .versions), so nothing was overwritten
+      the full copies now:
+      backup 1: [##########++++++++++] 100%  26 of 26 files, 895 KB of 895 KB, on "Green Box"; 12 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Green Box" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+   need: {"files_total": 26, "oldest_scan_ms": 1798127090007, "drives_that_count": 3}
+   ~under: ('Pictures', 'IMG_01 25.tar.gz') on ['Red'], app says {'Blue', 'Green Box'}
+--- step 143 scan  plugged=['Red', 'Green Box'] t=2026-12-24 15:44:51
+  $ scan C:\sim\s203\family.brodalf --json  [0]
+      {"files_seen":26,"folders_seen":8,"files_new":0,"files_changed":0,"files_moved":0,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":0,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":0,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+
+   ~under: ('Pictures', 'IMG_01 25.tar.gz') on ['Red'], app says {'Blue', 'Green Box'}
+--- step 144 restore_all  plugged=['Red', 'Green Box'] t=2026-12-24 15:44:51
+  $ restore C:\sim\s203\family.brodalf C:\sim\s203\out\r18  [0]
+      restoring into C:\sim\s203\out\r18: each backup root's files go into a folder of its name there (C:\sim\s203\out\r18\Documents, C:\sim\s203\out\r18\Pictures); --root NAME restores one root straight into it
+      restore: 26 restored (895 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+      "Green Box" is plugged in at X:\, "Red" at Z:\
+
+   ~under: ('Pictures', 'IMG_01 25.tar.gz') on ['Red'], app says {'Blue', 'Green Box'}
+--- step 145 edit  plugged=['Red', 'Green Box'] t=2026-12-24 15:44:53
+  delete ('Pictures', 'Moved9/Übersicht 14.docx')
+  delete ('Pictures', 'Moved9/data.pdf')
+  delete ('Documents', 'Work/2026/2025/x,y 35.jpg')
+--- step 146 restore_all  plugged=['Red', 'Green Box'] t=2026-12-24 15:44:53
+  $ restore C:\sim\s203\family.brodalf C:\sim\s203\out\r19  [0]
+      restoring into C:\sim\s203\out\r19: each backup root's files go into a folder of its name there (C:\sim\s203\out\r19\Documents, C:\sim\s203\out\r19\Pictures); --root NAME restores one root straight into it
+      restore: 26 restored (895 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+      "Blue" is plugged in at Y:\, "Green Box" at X:\, "Red" at Z:\
+
+--- step 147 restore_folder  plugged=['Red', 'Blue', 'Green Box'] t=2026-12-24 15:44:56
+  $ restore C:\sim\s203\family.brodalf C:\sim\s203\out\r20 --root Documents --path Work  [0]
+      restoring into C:\sim\s203\out\r20 (the files go straight in, in their folders)
+      restore: 11 restored (403 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+      "Blue" is plugged in at Y:\, "Green Box" at X:\, "Red" at Z:\
+
+--- step 148 scan  plugged=['Red', 'Blue', 'Green Box'] t=2026-12-24 15:44:57
+  $ scan C:\sim\s203\family.brodalf --json  [0]
+      {"files_seen":23,"folders_seen":8,"files_new":0,"files_changed":0,"files_moved":0,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":3,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":0,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+
+   ~under: ('Pictures', 'IMG_01 25.tar.gz') on ['Red'], app says {'Blue', 'Green Box'}
+--- step 149 scan  plugged=['Red', 'Blue', 'Green Box'] t=2026-12-24 15:44:58
+  $ scan C:\sim\s203\family.brodalf --json  [0]
+      {"files_seen":23,"folders_seen":8,"files_new":0,"files_changed":0,"files_moved":0,"files_back":0,"files_back_older":0,"files_no_longer_left_out":0,"files_same":0,"files_deleted":0,"files_older_here":0,"files_missing_here":0,"files_left_out":0,"deleted_no_copy":0,"deleted_no_good_copy":0,"deleted_older_version_only":0,"deleted_only_on_lost_drives":0,"bytes_hashed":0,"skipped":0,"skipped_links":0,"errors":0,"files_online_only":0,"files_damaged":0,"roots_missing":0,"roots_emptied":0,"roots_found":0,"roots_back":0,"roots_waiting":0,"roots_stopped":0,"files_cloud_changed":0,"links_not_followed":0,"settings_moved":0,"settings_lost":0,"files_encrypted_by_windows":0,"files_encrypted_by_windows_not_by_brodalf":0,"mass_change":false}
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+
+   ~under: ('Pictures', 'IMG_01 25.tar.gz') on ['Red'], app says {'Blue', 'Green Box'}
+--- step 150 backscan  plugged=['Red', 'Blue', 'Green Box'] t=2026-12-24 15:44:59
+  $ backup C:\sim\s203\family.brodalf Green Box Y:\ Red --scan  [0]
+        scanning C:\sim\s203\pc\Documents
+        scanning C:\sim\s203\pc\Pictures
+      scanned 23 files in 8 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+      
+      Green Box: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+      Blue: 4 copied (195 KB), 0 already there, 0 failed
+      1 went alongside an older copy (under .versions), so nothing was overwritten
+        nothing fits on "Red": it has 2.8 MB free, and BRODALF keeps 8 MB free on each drive for its database copies
+      Red: 0 copied (0 bytes), 0 already there, 0 failed
+      8 files (345 KB) did not fit on this drive, but every file has the copies you want on your other drives,
+      so nothing waits for another drive
+      the full copies now:
+      backup 1: [++++++++++++++++++++] 100%  23 of 23 files, 799 KB of 799 KB, on "Blue"; 23 written, not read back yet
+        # read back from the drive, + written but not read back yet: verify C:\sim\s203\family.brodalf "Blue" --unread
+          reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+   ~under: ('Pictures', 'IMG_01 25.tar.gz') on ['Red'], app says {'Blue', 'Green Box'}
+END 150 {'verify': 4, 'backup': 17, 'scan': 16, 'plan': 5, 'unplug': 10, 'putback': 4, 'check': 3, 'restore_deleted': 4, 'kill': 1, 'restore_before': 5, 'edit': 29, 'catchup': 1, 'backscan': 17, 'version': 2, 'unfill': 3, 'restore_all': 5, 'lose': 2, 'restore_file': 4, 'plug': 7, 'fill': 2, 'found': 2, 'ack': 1, 'need': 3, 'conflict': 1, 'restore_folder': 2} soft {'under_claim': 41} states {'no copy': 107, 'available': 3305, 'older version available': 38, 'deleted from source': 1073, 'no copy of its own': 14, 'offline': 252, 'changed since backup': 6}

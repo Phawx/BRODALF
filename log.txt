@@ -1,0 +1,590 @@
+
+
+######## set up  t=0
+$ brodalf-cli new C:\q2\d.brodalf C:\q2\Docs
+will back up C:\q2\Docs
+created C:\q2\d.brodalf (database 71d791be-c3d9-4a32-88ca-6c11eaff9fc7)
+scan it next:  brodalf-cli scan C:\q2\d.brodalf
+[exit 0]
+
+$ brodalf-cli target C:\q2\d.brodalf 2
+note: no drive of yours counts, each on a separate disk: set up 2 drives more, on other disks, before every file can have 2 copies (brodalf-cli drive C:\q2\d.brodalf <drive folder> <name>)
+goal: 2 copies of every file, in 2 different places
+[exit 0]
+
+$ brodalf-cli scan C:\q2\d.brodalf
+  scanning C:\q2\Docs
+scanned 30 files in 2 folders: 30 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:\q2\d.brodalf Z:\ Red
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\q2\d.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\q2\d.brodalf Y:\ Blue
+set up Y:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\q2\d.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\q2\d.brodalf Red
+backup: 30 copied (14 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  30 of 30 files, 14 KB of 14 KB, on "Red"; 30 written, not read back yet
+backup 2: [....................]   0%  0 of 30 files, 0 bytes of 14 KB
+  # read back from the drive, + written but not read back yet: verify C:\q2\d.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+
+
+######## away and back  t=6
+$ brodalf-cli status C:\q2\d.brodalf
+  15 copies on "Red" are gone: they are not counted; the next backup to it copies the files you still have again
+Blue  [plugged in at Y:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     30 files (14 KB)
+  last backup:   never
+  last check:    never
+  database copy: revision 6, written 2026-12-24 16:54
+  database:      1 copy of the database (14 KB; the newest 14 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    15 files (7.6 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     15 files (6.8 KB)
+  last backup:   2026-12-24 16:54: 30 copied
+  last check:    never
+  database copy: revision 7, written 2026-12-24 16:54
+  database:      2 copies of the database (29 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+  problems:      15 copies missing or damaged when last looked at
+                 not found by a check, so others may be too. Check every copy: brodalf-cli check C:\q2\d.brodalf Red
+  not read back: 15 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++..........]  52%  15 of 30 files, 7.6 KB of 14 KB, on "Red"; 15 written, not read back yet
+backup 2: [....................]   0%  0 of 30 files, 0 bytes of 14 KB
+  # read back from the drive, + written but not read back yet: verify C:\q2\d.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli restore-plan C:\q2\d.brodalf
+"Blue" is plugged in at Y:\, "Red" at Z:\
+plug these in, in this order:
+  1. Red: 30 files (14 KB)  [connected]
+30 files to restore, 0 with no copy anywhere
+[exit 0]
+
+$ brodalf-cli restore C:\q2\d.brodalf C:\q2\o1
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into C:\q2\o1 (the files go straight in, in their folders)
+restore: 30 restored (14 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+restore (0, '"Blue" is plugged in at Y:\\, "Red" at Z:\\\r\nrestoring into C:\\q2\\o1 (the files go straight in, in their folders)\r\nrestore: 30 restored (14 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed\r\n')
+SAME a restore after a folder was away 30 of 30 []
+
+
+######## no permission, and open in another program  t=6
+$ brodalf-cli check C:\q2\d.brodalf Red
+  2 copies on "Red" could not be read just now: they do not count. Others on it may be so too: check every copy on it
+  no permission to read it on the drive, or another program has it open: Docs/Trip/p1.jpg
+  no permission to read it on the drive, or another program has it open: Docs/Trip/p2.jpg
+check: 30 copies: 28 read back ok, 0 damaged, 0 missing, 2 could not be read
+the copies that could not be read do not count until a check can read them
+[exit 2]
+
+$ brodalf-cli status C:\q2\d.brodalf
+Blue  [plugged in at Y:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     30 files (14 KB)
+  last backup:   never
+  last check:    never
+  database copy: revision 6, written 2026-12-24 16:54
+  database:      1 copy of the database (14 KB; the newest 14 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    28 files (14 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     2 files (900 bytes)
+  last backup:   2026-12-24 16:54: 30 copied
+  last check:    2026-12-24 16:54 (every copy: found copies it could not read)
+  database copy: revision 7, written 2026-12-24 16:54
+  database:      2 copies of the database (29 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+  problems:      2 copies could not be read when last looked at: they do not count
+
+Full copies
+backup 1: [##################..]  93%  28 of 30 files, 14 KB of 14 KB, on "Red"
+backup 2: [....................]   0%  0 of 30 files, 0 bytes of 14 KB
+[exit 0]
+
+$ brodalf-cli drives C:\q2\d.brodalf
+Blue  (connected)
+  last seen: at Y:\
+  space:     1.1 GB free of 1.2 GB (read 2026-12-24 16:54); 512 MB kept free for the database
+  disk:      Msft Virtual Disk, 1.2 GB, Virtual disk file
+  volume:    Blue 8070-64C9 NTFS
+  copies:    0 (0 bytes)
+  database:  1 copy of the database (14 KB; the newest 14 KB)
+             one more at each backup; none is ever removed, so they add up
+
+Red  (connected)
+  last seen: at Z:\
+  space:     1.1 GB free of 1.2 GB (read 2026-12-24 16:54); 512 MB kept free for the database
+  read back: the copy read back longest ago was read back 2026-12-24
+  disk:      Msft Virtual Disk, 1.2 GB, Virtual disk file
+  volume:    Red C46E-FDF7 NTFS
+  copies:    28 (14 KB), and 2 copies that could not be read
+  database:  2 copies of the database (29 KB; the newest 15 KB)
+             one more at each backup; none is ever removed, so they add up
+[exit 0]
+
+$ brodalf-cli need C:\q2\d.brodalf
+30 of 30 files (14 KB) have fewer than 2 copies in 2 places
+back up to it next:
+  Blue: would help 30 files (14 KB), 1.1 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\q2\d.brodalf "Blue"
+which files: brodalf-cli at-risk C:\q2\d.brodalf
+[exit 2]
+
+$ brodalf-cli restore C:\q2\d.brodalf C:\q2\o2
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into C:\q2\o2 (the files go straight in, in their folders)
+  C:\q2\o2\Trip\p1.jpg: every copy of it was found damaged, missing or unreadable, so it was not restored
+  C:\q2\o2\Trip\p2.jpg: every copy of it was found damaged, missing or unreadable, so it was not restored
+restore: 28 restored (14 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 2 with no good copy left, 0 failed
+[exit 2]
+
+$ brodalf-cli restore C:\q2\d.brodalf C:\q2\o3
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into C:\q2\o3 (the files go straight in, in their folders)
+restore: 30 restored (14 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+SAME a restore once they can be read 30 of 30 []
+$ brodalf-cli status C:\q2\d.brodalf
+Blue  [plugged in at Y:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     30 files (14 KB)
+  last backup:   never
+  last check:    never
+  database copy: revision 6, written 2026-12-24 16:54
+  database:      1 copy of the database (14 KB; the newest 14 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    30 files (14 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-24 16:54: 30 copied
+  last check:    2026-12-24 16:54 (every copy: found copies it could not read)
+  database copy: revision 7, written 2026-12-24 16:54
+  database:      2 copies of the database (29 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [####################] 100%  30 of 30 files, 14 KB of 14 KB, on "Red"
+backup 2: [....................]   0%  0 of 30 files, 0 bytes of 14 KB
+[exit 0]
+
+
+
+######## window: the folder was away  t=28
+windows: [('d.brodalf - BRODALF', 'BrodalfMain')]
+* Res&tore	Ctrl+6
+['&Scan now', '&Back up...', '&Check drive...', '&Restore...', '&Drives...', 'Settin&gs...', 'Files at ris&k (30)...', 'Back up to Blue', 'Change...', 'Add another drive...', 'Restore what is selected in Files...', 'Restore everything...', 'Restore deleted files...', 'Restore the changed files as they were...', 'Continue the restore that waits for drives', 'Open in Explorer', 'Show them in a window...', 'Clear this list', 'Hide the log', 'Close']
+* main button 'Restore everything...'
+shot 01-away-0
+    Button : &Help
+    Button : View Slider
+    Button : Organize
+    Button : New folder
+    Button : Line up
+    Button : Page down
+    Button : Line down
+    Button : Filter dropdown
+    ListItem : Visual Studio 18
+    Edit : Name
+    Edit : Date modified
+    Edit : Type
+    Edit : Size
+    Text : BRODALF makes the folder "Docs" in it; nothing there is overwritten.
+    Text : Folder:
+    Button : Choose this folder
+    Button : Cancel
+    Button : Back (Alt + Left Arrow)
+    Button : Forward (Alt + Right Arrow)
+    Button : Recent locations
+    Button : Up to "Desktop" (Alt + Up Arrow)
+    Button : Previous Locations
+    Button : Refresh "Documents" (F5)
+    Button : Search
+    Button : Close
+* press 'Choose this folder'
+shot away-done
+LOG 4:54:52 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+4:54:52 PM   2 backup drives are plugged in.
+4:54:52 PM   Blue is plugged in.
+4:54:52 PM   Red is plugged in.
+4:54:53 PM   Scanning C:\q2\Docs
+4:54:53 PM   Scan done: 30 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+4:55:08 PM   Restored 30 files (14 KB) into C:\q2\w1\Docs.
+
+['Docs']
+SAME window restore after a folder was away 30 of 30 []
+
+
+######## window: read errors  t=51
+windows: [('d.brodalf - BRODALF', 'BrodalfMain')]
+* main button '&Check drive...'
+shot 02-check
+    Text : How should BRODALF check the drive?
+    Text : Some copies on Red have not been checked since 12/24/2026 4:54 PM. Checking changes nothing there.
+    Button : Check every copy
+    Button : Check copies not checked lately
+    Button : Cancel
+    Button : Close
+* press 'Check every copy'
+shot check-done
+shot 03-check-done
+    Text : Check finished with 6 problems.
+    Text : Check done: 30 copies checked, 24 good, 0 damaged, 0 missing, 6 could not be read. The newest copy of the database on it reads fine. The drive gives read errors: do not rely on it, and back up to another drive. A loose cable or a bad port can cause them too.
+    Button : Show what went wrong
+    Button : Close
+LOG 4:55:21 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+4:55:21 PM   4 copies on Red could not be read just now: they do not count. Others on it may be so too: check every copy on it.
+4:55:21 PM   Red gives read errors: do not rely on it, and back up to another drive. A loose cable or a bad port can cause them too.
+4:55:21 PM   2 backup drives are plugged in.
+4:55:21 PM   Blue is plugged in.
+4:55:21 PM   Red is plugged in.
+4:55:21 PM   Red: The drive gives read errors: do not rely on it. Set up another drive and back up to that one. A loose cable or a bad port can cause them too: try others, then check it.
+4:55:21 PM   Scanning C:\q2\Docs
+4:55:21 PM   Scan done: 30 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+4:55:34 PM   Could not be read from the drive: Docs\Trip\p0.jpg
+4:55:34 PM   Could not be read from the drive: Docs\Trip\p1.jpg
+4:55:34 PM   Could not be read from the drive: Docs\Trip\p2.jpg
+4:55:34 PM   Could not be read from the drive: Docs\Trip\p3.jpg
+4:55:34 PM   Could not be read from the drive: Docs\Trip\p4.jpg
+4:55:34 PM   Could not be read from the drive: Docs\Trip\p5.jpg
+4:55:34 PM   Check finished with 6 problems. Check done: 30 copies checked, 24 good, 0 damaged, 0 missing, 6 could not be read. The newest copy of the database on it reads fine. The drive gives read errors: do not rely on it, and back up to another drive. A loose cable or a bad port can cause them too.
+
+* Status of every &drive...
+shot status
+shot 04-status
+    Text : Check finished with 6 problems.
+    Text : Check done: 30 copies checked, 24 good, 0 damaged, 0 missing, 6 could not be read. The newest copy of the database on it reads fine. The drive gives read errors: do not rely on it, and back up to another drive. A loose cable or a bad port can cause them too.
+    Button : Show what went wrong
+    Button : Close
+* press 'Close'
+* main button '&Drives...'
+shot 05-drives
+* none of ('^Close',) in dialogs
+* &Next backup	Ctrl+2
+shot next
+* Files at ris&k, and which drive to plug in...
+shot 06-risk
+    Text : 30 of 30 files (14 KB) have fewer than 2 copies in 2 different places. 6 have no copy of their current version at all.
+    Text : Goal: 2 copies of every file, in 2 different places.
+    Button : Change goal...
+    Text : The drives that would fix the most, best first:
+    Button : Back up to Blue
+    ListItem : Blue  (plugged in)
+    Text : (not set)
+    Text : 30 files
+    Text : 14 KB
+    Text : 1.1 GB free, room for all of it
+    ListItem : Red  (plugged in)
+    Text : 6 files
+    Text : 2.6 KB
+    Text : Read errors: use another drive
+    Text : Files below your goal, fewest copies first:
+    Button : Line up
+    Button : Page down
+    Button : Line down
+    ListItem : Docs\Trip\p0.jpg
+    Text : 0 of 2
+    Text : 450 bytes
+    Text : Backed up, but its copies were found damaged, missing or unreadable, or are on a lost drive.
+    ListItem : Docs\Trip\p1.jpg
+    ListItem : Docs\Trip\p2.jpg
+    ListItem : Docs\Trip\p3.jpg
+    ListItem : Docs\Trip\p4.jpg
+    ListItem : Docs\Trip\p5.jpg
+    ListItem : Docs\d0.txt
+    Text : 1 of 2
+    Text : 500 bytes
+    ListItem : Docs\d1.txt
+    ListItem : Docs\d10.txt
+    Text : 550 bytes
+    ListItem : Docs\d11.txt
+    ListItem : Docs\d12.txt
+    ListItem : Docs\d13.txt
+    ListItem : Docs\d14.txt
+    ListItem : Docs\d2.txt
+    ListItem : Docs\d3.txt
+    ListItem : Docs\d4.txt
+    ListItem : Docs\d5.txt
+    ListItem : Docs\d6.txt
+    ListItem : Docs\d7.txt
+    ListItem : Docs\d8.txt
+    ListItem : Docs\d9.txt
+    ListItem : Docs\Trip\p10.jpg
+    ListItem : Docs\Trip\p11.jpg
+    ListItem : Docs\Trip\p12.jpg
+    ListItem : Docs\Trip\p13.jpg
+    ListItem : Docs\Trip\p14.jpg
+    ListItem : Docs\Trip\p6.jpg
+    ListItem : Docs\Trip\p7.jpg
+    ListItem : Docs\Trip\p8.jpg
+    ListItem : Docs\Trip\p9.jpg
+    Button : Close
+* press 'Close'
+* Res&tore	Ctrl+6
+['&Scan now', '&Back up...', '&Check drive...', '&Restore...', '&Drives...', 'Settin&gs...', 'Files at ris&k (30)...', 'Back up to Blue', 'Details', 'Close', 'Restore what is selected in Files...', 'Restore everything...', 'Restore deleted files...', 'Restore the changed files as they were...', 'Continue the restore that waits for drives', 'Open in Explorer', 'Show them in a window...', 'Clear this list', 'Show what went wrong', 'Hide the log', 'Close']
+* main button 'Restore everything...'
+shot 07-errors-0
+    Button : &Help
+    Button : View Slider
+    Button : Organize
+    Button : New folder
+    Button : Line up
+    Button : Page up
+    Button : Page down
+    Button : Line down
+    Button : Filter dropdown
+    ListItem : Docs
+    Edit : Name
+    Edit : Date modified
+    Edit : Type
+    Edit : Size
+    Text : BRODALF makes the folder "Docs" in it; nothing there is overwritten.
+    Text : Folder:
+    Button : Choose this folder
+    Button : Cancel
+    Button : Back (Alt + Left Arrow)
+    Button : Forward (Alt + Right Arrow)
+    Button : Recent locations
+    Button : Up to "q2" (Alt + Up Arrow)
+    Button : Previous Locations
+    Button : Refresh "w1" (F5)
+    Button : Search
+    Button : Close
+* press 'Choose this folder'
+shot 08-errors-1
+    Text : Restore into C:\q2\w2\Docs?
+    Text : Restoring 24 files needs these drives: /  /     1. Red: 24 files (12 KB), plugged in /  / 6 files have no good copy left: each copy was found damaged, missing or unreadable.
+    Button : Restore 24 files to Docs
+    Button : Choose another folder...
+    Button : Don't restore
+    Button : Close
+* press 'Restore 24 files to Docs'
+shot 09-errors-2
+    Text : Restore finished with 6 problems.
+    Text : Restored 24 files (12 KB) into C:\q2\w2\Docs. 6 have no good copy left: each copy was found damaged, missing or unreadable.
+    Button : Show what went wrong
+    Button : Close
+* press 'Close'
+shot errors-done
+LOG 4:55:21 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+4:55:21 PM   4 copies on Red could not be read just now: they do not count. Others on it may be so too: check every copy on it.
+4:55:21 PM   Red gives read errors: do not rely on it, and back up to another drive. A loose cable or a bad port can cause them too.
+4:55:21 PM   2 backup drives are plugged in.
+4:55:21 PM   Blue is plugged in.
+4:55:21 PM   Red is plugged in.
+4:55:21 PM   Red: The drive gives read errors: do not rely on it. Set up another drive and back up to that one. A loose cable or a bad port can cause them too: try others, then check it.
+4:55:21 PM   Scanning C:\q2\Docs
+4:55:21 PM   Scan done: 30 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+4:55:34 PM   Could not be read from the drive: Docs\Trip\p0.jpg
+4:55:34 PM   Could not be read from the drive: Docs\Trip\p1.jpg
+4:55:34 PM   Could not be read from the drive: Docs\Trip\p2.jpg
+4:55:34 PM   Could not be read from the drive: Docs\Trip\p3.jpg
+4:55:34 PM   Could not be read from the drive: Docs\Trip\p4.jpg
+4:55:34 PM   Could not be read from the drive: Docs\Trip\p5.jpg
+4:55:34 PM   Check finished with 6 problems. Check done: 30 copies checked, 24 good, 0 damaged, 0 missing, 6 could not be read. The newest copy of the database on it reads fine. The drive gives read errors: do not rely on it, and back up to another drive. A loose cable or a bad port can cause them too.
+4:56:12 PM   C:\q2\w2\Docs\Trip\p0.jpg was not restored: every copy of it was found damaged, missing or unreadable.
+4:56:12 PM   C:\q2\w2\Docs\Trip\p1.jpg was not restored: every copy of it was found damaged, missing or unreadable.
+4:56:12 PM   C:\q2\w2\Docs\Trip\p2.jpg was not restored: every copy of it was found damaged, missing or unreadable.
+4:56:12 PM   C:\q2\w2\Docs\Trip\p3.jpg was not restored: every copy of it was found damaged, missing or unreadable.
+4:56:12 PM   C:\q2\w2\Docs\Trip\p4.jpg was not restored: every copy of it was found damaged, missing or unreadable.
+4:56:12 PM   C:\q2\w2\Docs\Trip\p5.jpg was not restored: every copy of it was found damaged, missing or unreadable.
+4:56:13 PM   Restore finished with 6 problems. Restored 24 files (12 KB) into C:\q2\w2\Docs. 6 have no good copy left: each copy was found damaged, missing or unreadable.
+
+$ brodalf-cli status C:\q2\d.brodalf
+Blue  [plugged in at Y:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     30 files (14 KB)
+  last backup:   never
+  last check:    never
+  database copy: revision 6, written 2026-12-24 16:54
+  database:      1 copy of the database (14 KB; the newest 14 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    24 files (12 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     6 files (2.6 KB)
+  last backup:   2026-12-24 16:54: 30 copied
+  last check:    2026-12-24 16:55 (every copy: found copies it could not read)
+  database copy: revision 7, written 2026-12-24 16:54
+  database:      2 copies of the database (29 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+  problems:      6 copies could not be read when last looked at: they do not count
+  problems:      it gives read errors: do not rely on it, and back up to another drive. A loose cable or
+                 a bad port can cause them too: try others, then brodalf-cli check C:\q2\d.brodalf Red
+
+Full copies
+backup 1: [################....]  81%  24 of 30 files, 12 KB of 14 KB, on "Red"
+backup 2: [....................]   0%  0 of 30 files, 0 bytes of 14 KB
+[exit 0]
+
+$ brodalf-cli need C:\q2\d.brodalf
+30 of 30 files (14 KB) have fewer than 2 copies in 2 places
+back up to it next:
+  Blue: would help 30 files (14 KB), 1.1 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\q2\d.brodalf "Blue"
+which files: brodalf-cli at-risk C:\q2\d.brodalf
+"Red" gives read errors: do not rely on it, and back up to another drive. A loose cable or a bad port can cause
+them too: try others, then check it again
+[exit 2]
+
+
+
+######## window: the drive reads again  t=120
+windows: [('d.brodalf - BRODALF', 'BrodalfMain')]
+no menu ^Status (jedes|aller)|^Laufwerksstatus|^Estado de
+shot de-status
+shot 10-de-status
+* none of ('^Schlie|^Cerrar',) in dialogs
+windows: [('d.brodalf - BRODALF', 'BrodalfMain')]
+* &Estado de cada unidad...
+shot es-status
+shot 11-es-status
+    Text : Estado de cada unidad, según la base de datos (no hace falta que estén conectadas). "Cambiados": en la unidad solo hay una versión anterior del archivo. Haz doble clic en una unidad para ver sus detalles.
+    Button : Column left
+    Button : Page right
+    Button : Column right
+    ListItem : Blue
+    Text : Sí
+    Text : 0
+    Text : 30 (14 KB)
+    Text : Nunca
+    ListItem : Red
+    Text : da errores de lectura: no te fíes de ella, haz la copia de seguridad en otra unidad
+    Text : 24/12/2026 16:54
+    Text : 24/12/2026 16:55, todas las copias
+    Button : Detalles...
+    Button : Cerrar
+    Button : Close
+* press 'Cerrar'
+windows: [('d.brodalf - BRODALF', 'BrodalfMain')]
+* Res&tore	Ctrl+6
+['&Scan now', '&Back up...', '&Check drive...', '&Restore...', '&Drives...', 'Settin&gs...', 'Files at ris&k (30)...', 'Back up to Blue', 'Change...', 'Add another drive...', 'Details', 'Close', 'Restore what is selected in Files...', 'Restore everything...', 'Restore deleted files...', 'Restore the changed files as they were...', 'Continue the restore that waits for drives', 'Open in Explorer', 'Show them in a window...', 'Clear this list', 'Hide the log', 'Close']
+* main button 'Restore everything...'
+shot 12-again-0
+    Button : &Help
+    Button : View Slider
+    Button : Organize
+    Button : New folder
+    Button : Line up
+    Button : Page up
+    Button : Page down
+    Button : Line down
+    Button : Filter dropdown
+    ListItem : Docs
+    Edit : Name
+    Edit : Date modified
+    Edit : Type
+    Edit : Size
+    Text : BRODALF makes the folder "Docs" in it; nothing there is overwritten.
+    Text : Folder:
+    Button : Choose this folder
+    Button : Cancel
+    Button : Back (Alt + Left Arrow)
+    Button : Forward (Alt + Right Arrow)
+    Button : Recent locations
+    Button : Up to "q2" (Alt + Up Arrow)
+    Button : Previous Locations
+    Button : Refresh "w2" (F5)
+    Button : Search
+    Button : Close
+* press 'Choose this folder'
+shot again-done
+LOG 4:56:44 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+4:56:44 PM   2 backup drives are plugged in.
+4:56:44 PM   Blue is plugged in.
+4:56:44 PM   Red is plugged in.
+4:56:44 PM   Red: The drive gives read errors: do not rely on it. Set up another drive and back up to that one. A loose cable or a bad port can cause them too: try others, then check it.
+4:56:44 PM   Scanning C:\q2\Docs
+4:56:44 PM   Scan done: 30 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+4:57:00 PM   Restored 30 files (14 KB) into C:\q2\w3\Docs.
+
+shot again
+$ brodalf-cli status C:\q2\d.brodalf
+Blue  [plugged in at Y:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     30 files (14 KB)
+  last backup:   never
+  last check:    never
+  database copy: revision 6, written 2026-12-24 16:54
+  database:      1 copy of the database (14 KB; the newest 14 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    30 files (14 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-24 16:54: 30 copied
+  last check:    2026-12-24 16:55 (every copy: found copies it could not read)
+  database copy: revision 7, written 2026-12-24 16:54
+  database:      2 copies of the database (29 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+  problems:      it gives read errors: do not rely on it, and back up to another drive. A loose cable or
+                 a bad port can cause them too: try others, then brodalf-cli check C:\q2\d.brodalf Red
+
+Full copies
+backup 1: [####################] 100%  30 of 30 files, 14 KB of 14 KB, on "Red"
+backup 2: [....................]   0%  0 of 30 files, 0 bytes of 14 KB
+[exit 0]
+
+$ brodalf-cli check C:\q2\d.brodalf Red
+  "Red" gave read errors before; now every copy on it could be read
+check: 30 copies: 30 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli status C:\q2\d.brodalf
+Blue  [plugged in at Y:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     30 files (14 KB)
+  last backup:   never
+  last check:    never
+  database copy: revision 6, written 2026-12-24 16:54
+  database:      1 copy of the database (14 KB; the newest 14 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    30 files (14 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-24 16:54: 30 copied
+  last check:    2026-12-24 16:57 (every copy: nothing wrong found)
+  database copy: revision 7, written 2026-12-24 16:54
+  database:      2 copies of the database (29 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [####################] 100%  30 of 30 files, 14 KB of 14 KB, on "Red"
+backup 2: [....................]   0%  0 of 30 files, 0 bytes of 14 KB
+[exit 0]
+

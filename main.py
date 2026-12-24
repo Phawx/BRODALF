@@ -48,7 +48,7 @@ def s4():
     red=st["red"]; base=next(red.root.glob("BRODALF/*/BRODALF.media")).parent; cats=sorted(base.glob("catalog-*")); print([c.name for c in cats]); x=bytearray(cats[-1].read_bytes()); x[len(x)//2:len(x)//2+512]=bytes(512); cats[-1].write_bytes(x)
     app=st["app"]=App(None,wait=6); showd(app,"start4"); pd(app,r"^Cancel$|^Close$"); recover(app,r"C:\e4\four\four.brodalf"); talk(app,"four",r"^Restore it from my backup",r"^Back where|^Restore|^Put",r"^Continue|^OK|^Yes",n=9); mt(app,"four restored",2500)
     w=st["H"]["w1"][2]; diff(w,tree(st["pc"]/"u"),"restored from the older database copy"); pm(app,r"^Scan now"); idle2(app); talk(app,"four-scan",r"^OK|^Close|^Leave",n=3); mt(app,"four scanned",2500); app.close()
-    app=st["app"]=App(r"C:\e4\four\four.brodalf",wait=6); talk(app,"four-again",r"^OK|^Close|^Leave",n=3); mt(app,"four opened again",2500); print("PRESS",pm(app,r"^Don't show this again")); time.sleep(2); mt(app,"four dealt with",2500)
+    app=st["app"]=App(r"C:\e4\four\four.brodalf",wait=6); talk(app,"four-again",r"^OK|^Close|^Leave",n=3); mt(app,"four opened again",2500); pm(app,r"^\d+ warnings?: show"); mt(app,"four unfolded",2500); print("PRESS",pm(app,r"^Don't show this again")); time.sleep(2); mt(app,"four dealt with",2500)
     app.close(); d=r"C:\e4\four\four.brodalf"; E.cli("status",d); E.cli("need",d); E.cli("search",d,"new w1")
 step("the newest database copy on Red is damaged",s4)
 try: st["app"].close()

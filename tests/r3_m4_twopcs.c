@@ -114,7 +114,9 @@ static void audit(bd_catalog *cat, const char *when)
     }
     if (number(cat->db, "SELECT COUNT(*) FROM nodes n WHERE n.parent_id IS NOT NULL AND n.deleted=0 AND (SELECT deleted FROM nodes p WHERE p.id=n.parent_id)<>0")) FAIL("%s: something is in a folder that is not there", when);
     if (number(cat->db, "SELECT COUNT(*) FROM nodes n JOIN nodes p ON p.id=n.parent_id WHERE n.rel_path<>p.rel_path||'/'||n.name")) FAIL("%s: a file is in another folder than its path says", when);
-    if (number(cat->db, "SELECT COUNT(*) FROM nodes n JOIN nodes o ON o.source_id=n.source_id AND o.rel_path=n.rel_path AND o.id<>n.id WHERE n.deleted=0 AND o.deleted=0 AND n.unread<5 AND o.unread<5")) FAIL("%s: a file and a folder of one name", when);
+    if (number(cat->db, "SELECT COUNT(*) FROM nodes n JOIN nodes o ON o.source_id=n.source_id AND o.rel_path=n.rel_path AND o.id<>n.id WHERE n.deleted=0 AND o.deleted=0 AND n.unread<5 AND o.unread<5"
+                       /* A file that is here still, where the other PC has a folder now. */
+                       " AND NOT EXISTS(SELECT 1 FROM parted d WHERE d.node_id IN (n.id, o.id) AND d.kind IN (2,3))")) FAIL("%s: a file and a folder of one name", when);
     if (number(cat->db, "SELECT COUNT(*) FROM (SELECT 1 FROM versions GROUP BY node_id, hash HAVING COUNT(*)>1)")) FAIL("%s: a file has one version twice", when);
     if (number(cat->db, "SELECT COUNT(*) FROM nodes n JOIN versions v ON v.id=n.current_version_id WHERE v.current_seq<(SELECT MAX(current_seq) FROM versions x WHERE x.node_id=n.id)")) FAIL("%s: another version is said to be the last", when);
 }

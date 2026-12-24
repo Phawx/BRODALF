@@ -50,6 +50,7 @@ class Story:
         self.r = random.Random(seed)
         self.r2 = random.Random("more %d" % seed)  # for steps added later: the others stay as they were
         self.moves = 0
+        self.unsure = False
         self.dropped = False  # files were deleted that no scan has missed yet
         self.t = os.path.join(WORK, "s%d" % seed)
         shutil.rmtree(self.t, ignore_errors=True)
@@ -314,7 +315,9 @@ class Story:
         elif what == "backup":
             self.run("backup", self.db, *[self.drive(i) for i in sorted(self.plugged)], "--scan", "--accept-changes", kill=kill, ok=(0, 1, 2, 5))
         else:
-            self.run(what, self.db, kill=kill, ok=(0, 1, 2) if what == "catch-up" else (0, 2))
+            out = self.run(what, self.db, kill=kill, ok=(0, 1, 2) if what == "catch-up" else (0, 2))[1]
+            # All of its files gone at once: the scan asks before it believes that.
+            self.unsure = "was left as it was" in " ".join(out.split())
 
     def plug(self, i):
         if i not in self.plugged:
@@ -345,7 +348,7 @@ class Story:
             kill = r.uniform(0.004, 0.08) if r.random() < often else 0.0
             before = self.killed
             self.step(x, kill)
-            self.dropped &= x != "scan" or self.killed != before
+            self.dropped &= x != "scan" or self.killed != before or self.unsure
             self.steady = self.killed == before and x in ("scan", "catch-up") and not self.dropped
             self.look()
             for more in ("drop", "folder again"):
@@ -361,7 +364,7 @@ class Story:
             self.look()
         for x in ([] if self.restored else ["restore"]) + r.choice([["scan", "catch-up"], ["restore", "scan", "catch-up"], ["catch-up", "scan", "catch-up"], ["backup", "catch-up"]]) + ["scan"]:
             self.step(x)
-            self.dropped &= x != "scan"
+            self.dropped &= x != "scan" or self.unsure
             self.steady = x in ("scan", "catch-up") and not self.dropped
             self.look()
 

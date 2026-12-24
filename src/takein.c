@@ -1531,6 +1531,10 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
     int moves = how != HOW_BESIDE && t_moved && !m_moved && !same_place(&here, &now), renamed = 0;
     int64_t at = moves ? node_at(k, now.root, now.rel, 0) : 0;
     if (moves && !not_here && !(here.root != now.root || place_wanted(k, here.root, here.rel, id) || (at && at != node))) moves = 0, renamed = 1;
+    if (how != HOW_BESIDE && t_moved && !m_moved) { /* the name it was to get before that */
+        snprintf(sql, sizeof(sql), "DELETE FROM main.parted WHERE node_id=%lld AND kind=" BD_STR(BD_PARTED_NAME), (long long)node);
+        if (bd_exec(cat, sql) != 0) goto fail;
+    }
     was end = here;
     int older = 0, both = 0, mark = unread;
     if (here.state & BD_PAST_LEFT_OUT) {
@@ -1554,6 +1558,9 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
         if (parent < 0 || (other && live(k, other))) older = 0, both = 1;
     }
     int gone = how != HOW_BESIDE && t_gone && !m_changed && there(&here);
+    /* The first scan here found it before anything was known of it: what they
+     * had, and deleted since. */
+    for (size_t i = 0; how == HOW_PLACE && t_gone && m.n == 1 && there(&here) && !unread && i < nv; i++) gone |= v[i].copied && v[i].mine == here.version;
     if (gone && (not_here || moves)) end.state = BD_PAST_DELETED;
     if (older) {
         end.version = want->mine;

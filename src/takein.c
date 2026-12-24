@@ -1276,18 +1276,49 @@ static bd_status places_give(taking *k)
     return BD_OK;
 }
 
-/* Folders that are gone there, and that no file is in here any more. */
+/* Folders that both knew, that are gone there, and that nothing is in here any
+ * more. (One whose files all moved has no row there at all.) 0, or -1. */
 static int folders_gone(taking *k)
 {
-    int before;
-    bd_history_as(k->cat, k->job);
-    int rc;
-    do {
-        before = sqlite3_total_changes(k->cat->db);
-        rc = bd_exec(k->cat, "UPDATE main.nodes SET deleted=1, deleted_ack=1 WHERE is_dir=1 AND deleted=0 AND rel_path<>'' AND id IN (SELECT t.m FROM temp.take_nodes t JOIN theirs.nodes x ON x.id=t.t"
-                             "  WHERE x.is_dir=1 AND x.deleted<>0) AND NOT EXISTS(SELECT 1 FROM main.nodes c WHERE c.parent_id=nodes.id AND c.deleted=0)");
-    } while (!rc && sqlite3_total_changes(k->cat->db) != before);
-    bd_history_as(k->cat, -1);
+    int rc = 0;
+    for (int again = 1; again && !rc;) {
+        sqlite3_stmt *q;
+        int64_t *ids = NULL;
+        size_t n = 0, cap = 0;
+        int step;
+        again = 0;
+        if (sqlite3_prepare_v2(k->cat->db,
+                               "SELECT n.id, n.since FROM temp.take_roots r CROSS JOIN main.nodes n ON n.source_id=r.m WHERE NOT r.added AND n.is_dir=1 AND n.deleted=0 AND n.rel_path<>''"
+                               " AND NOT EXISTS(SELECT 1 FROM main.nodes c WHERE c.parent_id=n.id AND c.deleted=0)"
+                               " AND NOT EXISTS(SELECT 1 FROM theirs.nodes x WHERE x.source_id=r.t AND x.rel_path=n.rel_path AND x.is_dir=1 AND x.deleted=0)",
+                               -1, &q, NULL) != SQLITE_OK)
+            return -1;
+        while (!rc && (step = sqlite3_step(q)) == SQLITE_ROW) {
+            if (job_is_ours(k, sqlite3_column_int64(q, 1))) continue;
+            if (n == cap) {
+                size_t c = cap ? cap * 2 : 32;
+                int64_t *more = realloc(ids, c * sizeof(*more));
+                if (!more) {
+                    rc = -1;
+                    break;
+                }
+                ids = more;
+                cap = c;
+            }
+            ids[n++] = sqlite3_column_int64(q, 0);
+        }
+        if (!rc && step != SQLITE_DONE) rc = -1;
+        sqlite3_finalize(q);
+        bd_history_as(k->cat, k->job);
+        for (size_t i = 0; !rc && i < n; i++) {
+            char sql[128];
+            snprintf(sql, sizeof(sql), "UPDATE main.nodes SET deleted=1, deleted_ack=1 WHERE id=%lld", (long long)ids[i]);
+            rc = bd_exec(k->cat, sql);
+            again = 1;
+        }
+        bd_history_as(k->cat, -1);
+        free(ids);
+    }
     return rc;
 }
 

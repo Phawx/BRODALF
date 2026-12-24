@@ -998,6 +998,15 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r3_m2_cli
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r3_m2_cli.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r3-m2-cli)
+            # A new PC, its files and its database from different drives, the
+            # steps in every order; and random such stories, some steps killed
+            # (r5_q1_newpc.py alone, with seeds, goes through more of them).
+            add_test(NAME r5_q1_flow
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r5_q1_flow.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r5-q1-flow)
+            add_test(NAME r5_q1_newpc
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r5_q1_newpc.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r5-q1-newpc 0 12)
             # A restore into the backup root itself that is not finished: the
             # files not back yet are not deleted ones.
             add_test(NAME r4_n1_restore

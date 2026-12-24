@@ -48,3 +48,65 @@ def idle(app,sec=60):
         time.sleep(1)
 def maintext(app):
     return "\n".join("   | "+c.window_text().replace("\r","").replace("\n"," / ")[:700] for c in app.win.descendants() if c.is_visible() and c.window_text().strip() and c.class_name() not in("ComboLBox",))
+def dtexts(app):
+    r=[]
+    from pywinauto import Desktop
+    for w in app.dialogs():
+        try: u=Desktop(backend="uia").window(handle=w.handle); cs=u.descendants()
+        except Exception as e: print("dt",e); continue
+        seen=[]
+        for c in cs:
+            t=(c.window_text() or "").strip(); k=c.element_info.control_type
+            if t and k in("Text","Button","Hyperlink","CheckBox","RadioButton","Edit","ListItem","ComboBox","Document") and t not in seen: seen.append(t); r.append((k,t,c))
+    return r
+def showd(app,name):
+    N[0]+=1; app.shot(f"{N[0]:02}-{name}")
+    for k,t,c in dtexts(app)[:60]: print("   ",k,":",re.sub(r"[A-Z0-9]{4,8}(-[A-Z0-9]{4,8}){4,}","[key]",t)[:1500].replace("\r"," ").replace("\n"," / "))
+    sys.stdout.flush()
+def pd(app,*pats,wait=2):
+    L=dtexts(app)
+    for p in pats:
+        for k,t,c in L:
+            if k in("Button","Hyperlink","RadioButton","CheckBox") and re.search(p,t.replace("&","")):
+                print(f"* press {t[:90]!r}",flush=True)
+                try: c.invoke()
+                except Exception:
+                    try: c.click_input()
+                    except Exception as e: print(e); continue
+                time.sleep(wait); return t
+    print("* none of",pats,"in dialogs",flush=True); return None
+def pm(app,text,wait=2):
+    for c in app.win.descendants(class_name="Button"):
+        if c.is_visible() and c.is_enabled() and re.search(text,c.window_text().replace("&","")): print("* main button",repr(c.window_text())); c.post_message(0x00F5) ; time.sleep(wait); return True
+    print("* no main button",text); return False
+def mi(app,top,sub,wait=2):
+    for m in app.win.menu().items():
+        if m.text().replace("&","")==top:
+            for i in m.sub_menu().items():
+                if i.text().replace("&","").startswith(sub): print("* menu",i.text(),i.is_enabled()); app.win.post_message(0x111,i.item_id(),0); time.sleep(wait); return True
+    print("* no menu",top,sub); return False
+def idle2(app,sec=90):
+    time.sleep(2)
+    for _ in range(sec):
+        if app.dialogs(): return
+        b=[c.window_text() for c in app.win.descendants(class_name="Button") if c.is_visible() and c.is_enabled()]
+        if not any(x.replace("&","")=="Stop" for x in b): return
+        time.sleep(1)
+def talk(app,name,*pats,n=6):
+    """answers what it asks, by the first pattern that fits, until it asks no more"""
+    for i in range(n):
+        idle2(app)
+        if not app.dialogs(): break
+        showd(app,f"{name}-q{i}")
+        if not pd(app,*pats): break
+def mt(app,name,n=700):
+    N[0]+=1; app.shot(f"{N[0]:02}-{name}")
+    for c in app.win.descendants():
+        t=c.window_text().strip()
+        if c.is_visible() and t and len(t)>14: print("   |",t.replace("\r","").replace("\n"," / ")[-n:])
+    sys.stdout.flush()
+def folder(app,path):
+    from pywinauto.keyboard import send_keys
+    time.sleep(1); showd(app,"folderpick"); send_keys(path.replace(" ","{SPACE}"),with_spaces=True); time.sleep(.6); send_keys("{ENTER}"); time.sleep(2)
+    for _ in range(2):
+        if any(t in("Select Folder","Select folder") for k,t,c in dtexts(app)): pd(app,r"^Select [Ff]older$")

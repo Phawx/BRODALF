@@ -138,7 +138,7 @@ time.sleep(1.1)
 between = tree(p("pc", "docs"))
 encrypt(range(14, 60))
 run("backup", "f.brodalf", p("A"), "--scan", code=5)
-out = run("backup", "f.brodalf", p("A"), "--accept-changes", code=0, has=["14 files changed at once"])
+out = run("backup", "f.brodalf", p("A"), "--accept-changes", code=0, has=["14 files changed:"])
 d = dates(out)
 if len(d) != 2:
     bad("the backup gives %r, not two dates" % d)
@@ -146,12 +146,12 @@ else:
     back(d[0], clean, "the date before both")
     back(d[1], between, "the date before the later one")
 run("backup", "f.brodalf", p("B"), code=0)
-say = ["46 files were changed or deleted at once", '--before "%s"' % d[0]]
+say = ["46 files were changed or gone by the scan of", '--before "%s"' % d[0]]
 run("changed", "f.brodalf", code=0, has=say)
 run("restore", "f.brodalf", p("o1"), "--changed", has=say)
 run("restore", "f.brodalf", p("o2"), code=0, has=say)
 run("restore-plan", "f.brodalf", code=0, has=say)
-run("restore", "f.brodalf", p("o3"), "--before", d[0], code=0, lacks=["at once, as the scan"])
+run("restore", "f.brodalf", p("o3"), "--before", d[0], code=0, lacks=["more than usual, and"])
 j = of_json("restore", "f.brodalf", p("o4"))
 if j.get("before_change") != d[0] or j.get("files_differ_since_change") != 60:
     bad("restore --json: %r %r" % (j.get("before_change"), j.get("files_differ_since_change")))
@@ -167,7 +167,7 @@ case = "burst"
 for n in clean:
     shutil.copyfile(p("past", n), p("pc", "docs", n))
 run("backup", "f.brodalf", p("A"), p("B"), "--scan", code=0)
-quiet = ["at once, as the scan"]
+quiet = ["more than usual, and"]
 run("changed", "f.brodalf", code=0, lacks=quiet)
 run("restore", "f.brodalf", p("o6"), code=0, lacks=quiet)
 if tree(p("o6")) != clean or past("past2"):

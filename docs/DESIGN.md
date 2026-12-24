@@ -232,9 +232,23 @@ few threads. No file is opened. It is most of what a scan with nothing
 changed takes. A share of a Windows PC is asked too,
 by more threads, but each file is a question over the network (some 6 seconds
 for 50,000, where the listing takes 1); a NAS makes its listings from the
-files, and is taken at its word. A file written through memory gets its date
-only when the program closes or flushes it: until then only a bit-rot scan
-sees the change.
+files, and is taken at its word.
+
+A write through a memory map moves neither the modified nor the change time on
+NTFS, not when the file is flushed or closed either. The disk's change (USN)
+journal has it, as a data overwrite, once the pages are written, without a
+name or a date being touched. So a scan notes where the journal is as it
+begins (`bd_journal_now`; the setting `journal.<root>`: volume, journal and
+place, written when the scan went through the whole root), and the next one
+asks for the files written over since, by their numbers
+(`bd_journal_rewritten`, `FSCTL_READ_UNPRIVILEGED_USN_JOURNAL`, which needs no
+administrator). One whose times are as they were is read as if its change time
+had moved; the same checksum is no new version. One that could not be read
+gets the mark that has the next scan read it. Reading a full journal of 32 MB
+takes some 10 ms; opening each of 100,000 files to ask for its last USN took 1.1 s,
+where the whole unchanged scan of them takes 0.6 s. Where the disk has no journal, or it no longer
+goes back to the last scan, only a bit-rot scan sees such a change; it, and a
+backup that meets it, cannot tell it from damage and say both.
 
 A name on Windows may hold half an emoji (a UTF-16 surrogate alone). It is
 kept as the three bytes UTF-8's scheme gives that half, so it goes to the

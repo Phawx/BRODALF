@@ -1451,6 +1451,10 @@ int bd_setting_del(bd_catalog *cat, const char *key);
 /* Tests: scan as on a drive whose files have no change time (FAT), so a
  * change made with the modified time put back goes unseen, as bit rot does. */
 extern int bd_test_no_change_time;
+/* Stands for a disk's journal: where it is now, and the one file it has
+ * since any earlier place (platform.h). */
+typedef struct { bd_journal_at now; uint64_t id[2]; } bd_test_journal_t;
+extern bd_test_journal_t *bd_test_journal;
 
 /* Give a source whose name on the drives is one of BRODALF's own (the
  * .versions tree, BRODALF.media, the catalog copy) a name of its own; its

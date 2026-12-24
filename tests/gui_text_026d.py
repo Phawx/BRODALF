@@ -190,14 +190,14 @@ text("13", "Restore all of these as they were...")
 has("13", "IDC_TABLE_RESTORE_ALL", read("gui", "brodalf.rc"), "the table's dialog has no such button")
 has("13", "ro.changed_only = j->undo_changes;", main, "the restore job does not take the changed files")
 has("13", "ro.changed_only = 1;", func("restore_selection_as"), "the plan before it is not of the changed files")
-has("13", "restore_selection_as(1, 0, 1)", func("restore_changed"), "the button restores something else")
-has("13", "!j->undo_changes && j->dest", main, "it would be kept as the restore that waits, which cannot tell it from another")
+has("13", "restore_selection_as(1, 0, 1, 0)", func("restore_changed"), "the button restores something else")
+has("13", "(!j->undo_changes || j->before_ms) && j->dest", main, "without a date it would be kept as the restore that waits, which cannot tell it from another")
 
 # ---- 14, 32, 33, 64: the engine's lines.
-for f in ("probably damaged on this PC, not copied (", "repaired: a good copy is back", "the copy found damaged was moved aside"):
+for f in ("damaged on this PC, or changed with its dates kept: not copied (", "repaired: a good copy is back", "the copy found damaged was moved aside"):
     if not any(p.startswith(f) for p, _ in lines):
         bad("14: no words for the line %r" % f)
-tn("14", " %lld file is probably damaged on this PC's disk")
+tn("14", " %lld file was not copied: its contents changed although")
 tn("33", " %lld copy found damaged or missing by an earlier check was not read again now.")
 engine = [c_strings(m.group(1)) for m in re.finditer(r'bd_fail(?:_io)?\([^;"]*((?:"(?:[^"\\]|\\.)*"\s*)+)', backup)]
 for start, end, word in (("%s has no room for", "", "The others were restored"), ("no folder to restore to was given (its", "", "No folder"),

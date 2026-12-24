@@ -105,7 +105,7 @@ translated("It is in the cloud and not on this PC. Set it to Always keep on this
 
 # ---- i3 ---------------------------------------------------------------------------------------------
 sel = body("restore_selection_as")
-has(sel, "if (p.any_offline && changed)", "restore_selection_as", "i3")
+has(sel, "if (p.any_offline && changed && !before)", "restore_selection_as", "i3")
 translated("\nBRODALF restores what the plugged-in drives hold now. For the files on another drive", "i3")
 has(body("after_restore"), "undo_again_words()", "after_restore", "i3")
 

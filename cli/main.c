@@ -1977,7 +1977,7 @@ static void say_way_back(FILE *to, const bd_mass_past *p)
     before_words(p->before_ms, when, sizeof(when));
     fprintf(to, "  brodalf-cli restore %s <folder to restore to> --before \"%s\"\n", CATT("<database>"), when);
     if (!p->earlier_ms) return;
-    fprintf(to, "That is from before an earlier scan too, in the week before, which found %s changed at once:\n"
+    fprintf(to, "That is from before an earlier scan too, in the week before, which found %s changed:\n"
                 "ransomware can begin that way. If that was you, this leaves out only the later change:\n",
             count_of(p->files_earlier, "file", "files"));
     before_words(p->changed_ms, when, sizeof(when));
@@ -1996,7 +1996,7 @@ static int say_mass_past(bd_catalog *cat, int64_t source_id, const char *rel)
     for (int i = 0; i < n; i++) {
         char day[48];
         format_day(p[i].changed_ms, day, sizeof(day));
-        printf("%s changed or deleted at once, as the scan of %s found, and %s backed up like that. Your\n"
+        printf("%s changed or gone by the scan of %s, more than usual, and %s backed up like that. Your\n"
                "drives still hold %s as before. If you did not make that change, this brings every file\n"
                "back as it was then; what is newer is not in it, and nothing is overwritten:\n",
                count_of(p[i].files, "file was", "files were"), day, p[i].files == 1 ? "was" : "were", p[i].files == 1 ? "it" : "them");
@@ -9902,9 +9902,9 @@ static void print_backup_result(bd_catalog *cat, const char *label, int64_t medi
         /* Not "in use by another program" (critique 0.26.0, 14). */
         damaged_ctx dc;
         memset(&dc, 0, sizeof(dc));
-        printf("of those that failed, %s probably damaged on this PC's disk, so %s not copied: the contents are not\n"
-               "what the last scan read, though the size and dates are\n",
-               count_of(bs->files_damaged, "file is", "files are"), bs->files_damaged == 1 ? "it was" : "they were");
+        printf("of those that failed, %s not copied because the contents are not what the last scan read, though\n"
+               "the size and dates are: damage on this PC's disk, or a program that keeps a file's dates when it changes it\n",
+               count_of(bs->files_damaged, "file was", "files were"));
         bd_list_damaged(cat, print_damaged, &dc);
         if (dc.shown)
             printf("if a change is yours, scan again with --accept ROOT/PATH to back up that version;\n"

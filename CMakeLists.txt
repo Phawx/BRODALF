@@ -1003,6 +1003,12 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r4_n1_restore
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r4_n1_restore.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r4-n1-restore)
+            # A file whose size and times stay while its contents change, and
+            # the disk's journal.
+            add_executable(r5_q3_journal tests/r5_q3_journal.c)
+            target_link_libraries(r5_q3_journal PRIVATE brodalf_core)
+            target_include_directories(r5_q3_journal PRIVATE src)
+            add_test(NAME r5_q3_journal COMMAND r5_q3_journal)
             # A change of many files that was backed up can still be undone.
             add_executable(r5_q3_past tests/r5_q3_past.c)
             target_link_libraries(r5_q3_past PRIVATE brodalf_core)

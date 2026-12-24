@@ -480,7 +480,7 @@ if want("14") and FIXTURE:
     rot("f001.txt")
     for turn in (1, 2):
         o, e = expect(2, "14: back up to the second drive, %d" % turn, "backup", db, "Two",
-                      no_any=["another program", "changed while"], any_=["probably damaged on this PC", "--path f001.txt"])
+                      no_any=["another program", "changed while"], any_=["or changed with its dates kept: not copied", "--path f001.txt"])
     j = json_of(run("backup", db, "Two", "--json")[1]) or {}
     if j.get("files_damaged_on_pc") != 1:
         bad("14: --json: %r" % j)

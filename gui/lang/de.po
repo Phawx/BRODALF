@@ -1085,9 +1085,9 @@ msgstr ""
 
 #, c-format
 msgid ""
-"Probably damaged on this PC, so it was not copied (its size and dates are as the last scan found them, its contents are not): %ls"
+"Damaged on this PC, or changed by a program that keeps its dates, so it was not copied (its size and dates are as the last scan found them, its contents are not): %ls"
 msgstr ""
-"Auf diesem PC wahrscheinlich beschädigt, daher nicht kopiert (Größe und Zeitstempel sind so, wie der letzte Scan sie vorgefunden hat, der Inhalt nicht): %ls"
+"Auf diesem PC beschädigt oder von einem Programm geändert, das das Datum nicht ändert, daher nicht kopiert (Größe und Datum sind wie beim letzten Scan, der Inhalt nicht): %ls"
 
 #, c-format
 msgid ""
@@ -3821,13 +3821,13 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-" %lld file is probably damaged on this PC's disk, so it was not copied. Restore its good copy: View > Damaged files (found by the damage check)..."
+" %lld file was not copied: its contents changed although its size and dates did not. That is damage on this PC's disk, or a program that keeps a file's dates when it changes it. Back up this version if the change is yours, or restore the good copy: View > Damaged files (found by the damage check)..."
 msgid_plural ""
-" %lld files are probably damaged on this PC's disk, so they were not copied. Restore their good copies: View > Damaged files (found by the damage check)..."
+" %lld files were not copied: their contents changed although their size and dates did not. That is damage on this PC's disk, or a program that keeps a file's dates when it changes it. Back up the versions that are yours, or restore the good copies: View > Damaged files (found by the damage check)..."
 msgstr[0] ""
-" %lld Datei ist auf dem Datenträger dieses PCs wahrscheinlich beschädigt und wurde daher nicht kopiert. Stellen Sie ihre intakte Kopie wieder her: „Ansicht > Beschädigte Dateien (von der Schadensprüfung gefunden)...“"
+" %lld Datei wurde nicht kopiert: Ihr Inhalt hat sich geändert, Größe und Datum aber nicht. Das ist ein Schaden auf dem Datenträger dieses PCs oder ein Programm, das eine Datei ändert, ohne ihr Datum zu ändern. Sichern Sie diese Version, wenn die Änderung von Ihnen ist, oder stellen Sie die intakte Kopie wieder her: „Ansicht > Beschädigte Dateien (von der Schadensprüfung gefunden)...“"
 msgstr[1] ""
-" %lld Dateien sind auf dem Datenträger dieses PCs wahrscheinlich beschädigt und wurden daher nicht kopiert. Stellen Sie ihre intakten Kopien wieder her: „Ansicht > Beschädigte Dateien (von der Schadensprüfung gefunden)...“"
+" %lld Dateien wurden nicht kopiert: Ihr Inhalt hat sich geändert, Größe und Datum aber nicht. Das ist ein Schaden auf dem Datenträger dieses PCs oder ein Programm, das eine Datei ändert, ohne ihr Datum zu ändern. Sichern Sie die Versionen, die von Ihnen sind, oder stellen Sie die intakten Kopien wieder her: „Ansicht > Beschädigte Dateien (von der Schadensprüfung gefunden)...“"
 
 msgid " and "
 msgstr " und "
@@ -11332,23 +11332,23 @@ msgstr ""
 
 #, c-format
 msgid ""
-"%lld file had been changed or deleted at once when BRODALF scanned on %ls, and was backed up like that."
+"%lld file had changed or was gone when BRODALF scanned on %ls, more than usual, and was backed up like that."
 msgid_plural ""
-"%lld files had been changed or deleted at once when BRODALF scanned on %ls, and were backed up like that."
+"%lld files had changed or were gone when BRODALF scanned on %ls, more than usual, and were backed up like that."
 msgstr[0] ""
-"%lld Datei war auf einmal geändert oder gelöscht, als BRODALF am %ls scannte, und wurde so gesichert."
+"%lld Datei war geändert oder verschwunden, als BRODALF am %ls scannte, mehr als üblich, und wurde so gesichert."
 msgstr[1] ""
-"%lld Dateien waren auf einmal geändert oder gelöscht, als BRODALF am %ls scannte, und wurden so gesichert."
+"%lld Dateien waren geändert oder verschwunden, als BRODALF am %ls scannte, mehr als üblich, und wurden so gesichert."
 
 #, c-format
 msgid ""
-"%lld more had changed at once by the scan of %ls: ransomware can begin that way, so this goes back to before that."
+"%lld more had changed by the scan of %ls: ransomware can begin that way, so this goes back to before that."
 msgid_plural ""
-"%lld more had changed at once by the scan of %ls: ransomware can begin that way, so this goes back to before that."
+"%lld more had changed by the scan of %ls: ransomware can begin that way, so this goes back to before that."
 msgstr[0] ""
 "%lld weitere hatte sich schon beim Scan vom %ls geändert: So kann Ransomware anfangen, daher geht es bis vor diesen Scan zurück."
 msgstr[1] ""
-"%lld weitere hatten sich schon beim Scan vom %ls auf einmal geändert: So kann Ransomware anfangen, daher geht es bis vor diesen Scan zurück."
+"%lld weitere hatten sich schon beim Scan vom %ls geändert: So kann Ransomware anfangen, daher geht es bis vor diesen Scan zurück."
 
 msgid ""
 "Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean."
@@ -11356,8 +11356,8 @@ msgstr ""
 "Ihre Laufwerke haben sie auch noch so, wie sie davor waren. Falls die Änderung nicht von Ihnen war, kann es Ransomware gewesen sein, die Ihre Dateien verschlüsselt hat: Gehen Sie dann auf die Zeit davor zurück, sobald dieser PC sauber ist."
 
 #, c-format
-msgid "Many files changed at once: %ls"
-msgstr "Viele Dateien auf einmal geändert: %ls"
+msgid "Many files had changed: %ls"
+msgstr "Viele Dateien waren geändert: %ls"
 
 #, c-format
 msgid ""
@@ -14588,13 +14588,13 @@ msgstr ""
 
 #, c-format
 msgid ""
-"%lld file had changed at once by the scan of %ls and was backed up like that. If that was not you: Restore the changed files as they were... brings it back as it was before %ls."
+"%lld file had changed by the scan of %ls, more than usual, and was backed up like that. If that was not you: Restore the changed files as they were... brings it back as it was before %ls."
 msgid_plural ""
-"%lld files had changed at once by the scan of %ls and were backed up like that. If that was not you: Restore the changed files as they were... brings them back as they were before %ls."
+"%lld files had changed by the scan of %ls, more than usual, and were backed up like that. If that was not you: Restore the changed files as they were... brings them back as they were before %ls."
 msgstr[0] ""
-"%lld Datei hatte sich beim Scan vom %ls auf einmal geändert und wurde so gesichert. Falls Sie das nicht waren: „Geänderte Dateien wiederherstellen, wie sie waren...“ bringt sie so zurück, wie sie vor %ls war."
+"%lld Datei hatte sich beim Scan vom %ls geändert, mehr als üblich, und wurde so gesichert. Falls Sie das nicht waren: „Geänderte Dateien wiederherstellen, wie sie waren...“ bringt sie so zurück, wie sie vor %ls war."
 msgstr[1] ""
-"%lld Dateien hatten sich beim Scan vom %ls auf einmal geändert und wurden so gesichert. Falls Sie das nicht waren: „Geänderte Dateien wiederherstellen, wie sie waren...“ bringt sie so zurück, wie sie vor %ls waren."
+"%lld Dateien hatten sich beim Scan vom %ls geändert, mehr als üblich, und wurden so gesichert. Falls Sie das nicht waren: „Geänderte Dateien wiederherstellen, wie sie waren...“ bringt sie so zurück, wie sie vor %ls waren."
 
 msgid "Could not star it."
 msgstr "Konnte nicht mit Stern markiert werden."

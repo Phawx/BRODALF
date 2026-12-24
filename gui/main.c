@@ -5019,8 +5019,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"The copy found damaged was moved aside (under .versions on the drive), to make room for a good one: %ls")},
     {"repaired: a good copy is back in the place of the damaged one: %p",
      N_(L"Repaired: a good copy is back in the place of the damaged one: %ls")},
-    {"probably damaged on this PC, not copied (its size and dates are as the last scan found them, its contents are not): %p",
-     N_(L"Probably damaged on this PC, so it was not copied (its size and dates are as the last scan found them, its contents are not): %ls")},
+    {"damaged on this PC, or changed with its dates kept: not copied (its size and dates are as the last scan found them, its contents are not): %p",
+     N_(L"Damaged on this PC, or changed by a program that keeps its dates, so it was not copied (its size and dates are as the last scan found them, its contents are not): %ls")},
     {"the drive did not confirm that the damaged copy of %p was moved aside; the good copy goes alongside it",
      N_(L"The drive did not confirm that the damaged copy of %ls was moved aside, so the good copy goes alongside it.")},
     {"cannot move the damaged copy of %p aside: %e; the good copy goes alongside it",
@@ -7062,13 +7062,17 @@ static void say_room_problems(job *j)
     report_wide(j, w);
 }
 
-/* Files whose contents went wrong on this PC's disk: not "in use by
+/* Files whose contents are not what was scanned, though their dates are: not "in use by
  * another program" (critique 0.26.0, 14). */
 static void say_damaged_pc(job *j, int64_t n)
 {
     if (n > 0)
-        say(j, TN(n, L" %lld file is probably damaged on this PC's disk, so it was not copied. Restore its good copy: View > Damaged files (found by the damage check)...",
-                  L" %lld files are probably damaged on this PC's disk, so they were not copied. Restore their good copies: View > Damaged files (found by the damage check)..."),
+        say(j, TN(n, L" %lld file was not copied: its contents changed although its size and dates did not. That is damage on this PC's disk, or a program "
+                     L"that keeps a file's dates when it changes it. Back up this version if the change is yours, or restore the good copy: View > "
+                     L"Damaged files (found by the damage check)...",
+                  L" %lld files were not copied: their contents changed although their size and dates did not. That is damage on this PC's disk, or a "
+                  L"program that keeps a file's dates when it changes it. Back up the versions that are yours, or restore the good copies: View > "
+                  L"Damaged files (found by the damage check)..."),
             (long long)n);
 }
 
@@ -23009,14 +23013,14 @@ static int ask_mass_past(int64_t source_id, const char *rel, int what, int64_t *
     wchar_t when[160], was[160], title[300];
     for (int i = 0; i < n; i++) {
         format_time_ms(p[i].changed_ms, when, 160);
-        wadd(&t, TN(p[i].files, L"%lld file had been changed or deleted at once when BRODALF scanned on %ls, and was backed up like that.",
-                    L"%lld files had been changed or deleted at once when BRODALF scanned on %ls, and were backed up like that."),
+        wadd(&t, TN(p[i].files, L"%lld file had changed or was gone when BRODALF scanned on %ls, more than usual, and was backed up like that.",
+                    L"%lld files had changed or were gone when BRODALF scanned on %ls, more than usual, and were backed up like that."),
              (long long)p[i].files, when);
         if (p[i].earlier_ms) {
             format_time_ms(p[i].earlier_ms, was, 160);
             wadd(&t, L" ");
-            wadd(&t, TN(p[i].files_earlier, L"%lld more had changed at once by the scan of %ls: ransomware can begin that way, so this goes back to before that.",
-                        L"%lld more had changed at once by the scan of %ls: ransomware can begin that way, so this goes back to before that."),
+            wadd(&t, TN(p[i].files_earlier, L"%lld more had changed by the scan of %ls: ransomware can begin that way, so this goes back to before that.",
+                        L"%lld more had changed by the scan of %ls: ransomware can begin that way, so this goes back to before that."),
                  (long long)p[i].files_earlier, was);
         }
         wadd(&t, L"\n\n");
@@ -23024,7 +23028,7 @@ static int ask_mass_past(int64_t source_id, const char *rel, int what, int64_t *
     wadd(&t, L"%ls", T(L"Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your "
                        L"files: go back to before it, once this PC is clean."));
     format_time_ms(p[0].changed_ms, when, 160);
-    swprintf(title, 300, T(L"Many files changed at once: %ls"), when);
+    swprintf(title, 300, T(L"Many files had changed: %ls"), when);
     TASKDIALOG_BUTTON b[MASS_PAST_ASKED + 1];
     wchar_t words[MASS_PAST_ASKED][400];
     int nb = 0;
@@ -30416,9 +30420,9 @@ static void page_buttons_state(void)
             swprintf(rt + len, 1600 - len, L"\r\n");
             len += 2;
             swprintf(rt + len, 1600 - len,
-                     TN(g_mass_past.files, L"%lld file had changed at once by the scan of %ls and was backed up like that. If that was not you: Restore the changed "
+                     TN(g_mass_past.files, L"%lld file had changed by the scan of %ls, more than usual, and was backed up like that. If that was not you: Restore the changed "
                         L"files as they were... brings it back as it was before %ls.",
-                        L"%lld files had changed at once by the scan of %ls and were backed up like that. If that was not you: Restore the changed "
+                        L"%lld files had changed by the scan of %ls, more than usual, and were backed up like that. If that was not you: Restore the changed "
                         L"files as they were... brings them back as they were before %ls."),
                      (long long)g_mass_past.files, when, was);
         }

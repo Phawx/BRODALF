@@ -2010,7 +2010,7 @@ static int dest_written(bd_store *store, pending_copy *p, int rc, int failed, in
          * store): like a file in use, a shadow copy can back it up. */
         if (!*in_use_noted && damaged_on_pc(cat, it, p->orig, hash)) {
             forget_copy_changed(cat, p->orig);
-            bd_logf(log, log_ctx, "probably damaged on this PC, not copied (its size and dates are as the last scan found them, "
+            bd_logf(log, log_ctx, "damaged on this PC, or changed with its dates kept: not copied (its size and dates are as the last scan found them, "
                                   "its contents are not): %s", p->orig);
             *in_use_noted = 4;
         }

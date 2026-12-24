@@ -1478,7 +1478,7 @@ int bd_setting_del(bd_catalog *cat, const char *key);
 extern int bd_test_no_change_time;
 /* Stands for a disk's journal: where it is now, and the one file it has
  * since any earlier place (platform.h). */
-typedef struct { bd_journal_at now; uint64_t id[2]; } bd_test_journal_t;
+typedef struct { bd_journal_at now; uint64_t id[2]; int off, lost; /* 1: it is off (-2 of bd_journal_now); it does not go back that far */ } bd_test_journal_t;
 extern bd_test_journal_t *bd_test_journal;
 
 /* Give a source whose name on the drives is one of BRODALF's own (the

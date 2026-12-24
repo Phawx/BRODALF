@@ -1029,6 +1029,18 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r5_q3_undo
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r5_q3_undo.py
                              $<TARGET_FILE:brodalf-cli-hw> $<TARGET_FILE:r5_q3_past> ${CMAKE_CURRENT_BINARY_DIR}/r5-q3-undo)
+            # A restore after such a change says first what comes back as it
+            # left it, and undoing one leaves later work alone.
+            add_executable(r6_s2_past tests/r6_s2_past.c)
+            target_link_libraries(r6_s2_past PRIVATE brodalf_core)
+            add_test(NAME r6_s2_restore
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r6_s2_restore.py
+                             $<TARGET_FILE:brodalf-cli-hw> $<TARGET_FILE:r6_s2_past> ${CMAKE_CURRENT_BINARY_DIR}/r6-s2-restore)
+            # The disk's change journal could not tell: kept, and said once.
+            add_executable(r6_s2_journal tests/r6_s2_journal.c)
+            target_link_libraries(r6_s2_journal PRIVATE brodalf_core)
+            target_include_directories(r6_s2_journal PRIVATE src)
+            add_test(NAME r6_s2_journal COMMAND r6_s2_journal)
             # The window app's side of the fix check of 0.24.0, group abi.
             add_test(NAME gui_text_024abi
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_024abi.py ${CMAKE_CURRENT_SOURCE_DIR})

@@ -4046,7 +4046,12 @@ int bd_journal_now(const char *folder, bd_journal_at *at)
 {
     journal_info info;
     HANDLE h = journal_open(folder, &at->volume, &info);
-    if (h == INVALID_HANDLE_VALUE) return -1;
+    if (h == INVALID_HANDLE_VALUE) {
+        wchar_t vol[MAX_PATH + 8];
+        DWORD flags = 0;
+        return volume_path(folder, vol) == 0 && GetDriveTypeW(vol) != DRIVE_REMOTE && GetVolumeInformationW(vol, NULL, 0, NULL, NULL, &flags, NULL, 0) &&
+               flags & FILE_SUPPORTS_USN_JOURNAL ? -2 : -1;
+    }
     CloseHandle(h);
     at->journal = info.id;
     at->next = info.next;

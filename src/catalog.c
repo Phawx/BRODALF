@@ -949,6 +949,9 @@ static bd_status open_db(bd_catalog *cat, int recovered)
                      "CREATE TEMP TABLE IF NOT EXISTS restore_pick(who INTEGER, node_id INTEGER, PRIMARY KEY(who, node_id)) WITHOUT ROWID;"
                      "CREATE TEMP TABLE IF NOT EXISTS then_state(node_id INTEGER PRIMARY KEY, state INTEGER NOT NULL, version_id INTEGER,"
                      " mtime_ns INTEGER, btime_ns INTEGER, source_id INTEGER, rel_path TEXT);"
+                     /* Undoing a change of many files that was backed up: the
+                      * files that changed again after it (then_later_fill). */
+                     "CREATE TEMP TABLE IF NOT EXISTS then_later(node_id INTEGER PRIMARY KEY);"
                      /* A restore: the versions with a good copy by their contents, and
                       * those without one of their own whose contents have one
                       * (same_now_fill). */

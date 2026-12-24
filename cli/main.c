@@ -4758,6 +4758,8 @@ static int print_source(void *ctx, const bd_source_info *s)
         if (why == BD_ROOT_NOT_FOUND && s->wait_for_disk) j_bool("disk_there", 1);
         if (there) j_str("files_found_in", there);
         j_int("last_scan_ms", s->last_scan_ms);
+        if (cat && s->active && bd_source_journal(cat, s->source_id))
+            j_str("change_journal", bd_source_journal(cat, s->source_id) == BD_JOURNAL_OFF ? "off" : "does not go back to the scan before");
         J_END();
         free(there);
         return 0;
@@ -4797,6 +4799,10 @@ static int print_source(void *ctx, const bd_source_info *s)
     if (there)
         printf("%-20s its files are in %s (%lld of %lld checked): root-move points it there\n", "", there, (long long)found,
                (long long)checked);
+    if (cat && s->active && bd_source_journal(cat, s->source_id))
+        printf("%-20s files changed through memory are found only by a scan that reads every file (scan --bitrot):\n%-20s %s\n", "", "",
+               bd_source_journal(cat, s->source_id) == BD_JOURNAL_OFF ? "Windows' change journal is off on its disk"
+                                                                        : "Windows' change journal did not go back to the scan before");
     free(there);
     return 0;
 }
@@ -8460,13 +8466,32 @@ static int j_path_cb(void *ctx, const char *path)
 }
 
 /* Files gone in a change of many files at once (ransomware that renamed
- * them) are not in a restore of what is there now: how to get them, first.
+ * them) are not in a restore of what is there now, and those of an earlier,
+ * smaller burst of it come back as it left them: how to get them, first.
  * 1 when there are any. */
+static void say_as_now(const bd_restore_hit *h)
+{
+    const char *it = h->as_now == 1 ? "it" : "them";
+    printf("NOTE: %s rewritten in it, or in a smaller burst in the week before, and backed up like that. A restore\n"
+           "of the folders as they are now brings %s back like that too, not as before the change; --changed does.\n",
+           count_of(h->as_now, "file was", "files were"), it);
+}
+
 static int say_restore_hit(bd_catalog *cat, int64_t source_id, const char *rel, const bd_restore_opts *ro)
 {
     bd_restore_hit h;
-    if (ro->changed_only || ro->with_deleted || ro->deleted_only || ro->before_ms || bd_restore_hit_get(cat, source_id, rel, &h) != BD_OK || !h.gone) return 0;
-    if (g_json) return 1;
+    if (ro->changed_only || ro->with_deleted || ro->deleted_only || ro->before_ms || bd_restore_hit_get(cat, source_id, rel, &h) != BD_OK || (!h.gone && !h.changed && !h.as_now)) return 0;
+    if (g_json) return h.gone || h.as_now;
+    if (!h.gone) {
+        int64_t n = h.changed ? h.changed : h.as_now;
+        printf("%s changed in a change of many files at once: that is what ransomware encrypting files looks\n"
+               "like. If it was that, unplug your backup drives now, and restore only once this PC is clean. Your drives\n"
+               "hold %s as before.\n", count_of(n, "file was", "files were"), n == 1 ? "it" : "them");
+        if (h.as_now) say_as_now(&h);
+        printf("To get back the files of that change alone, each as it was before:\n"
+               "  brodalf-cli restore %s <folder to restore to> --changed\n", CATT("<database>"));
+        return h.as_now > 0;
+    }
     printf(CATF("%s gone from %s since the last backup, in a change of many files at once: that is what\n"
                 "ransomware encrypting files looks like. If it was that, unplug your backup drives now, and restore\n"
                 "only once this PC is clean. Your drives hold %s. A restore of the folders as they are\n"
@@ -8474,6 +8499,7 @@ static int say_restore_hit(bd_catalog *cat, int64_t source_id, const char *rel, 
                 "  brodalf-cli restore <database> <folder to restore to> --changed\n"),
            count_of(h.gone, "file is", "files are"), h.gone == 1 ? "its folder" : "their folders", h.gone == 1 ? "it" : "them",
            h.gone == 1 ? "it" : "them", h.gone == 1 ? "it" : "them", h.gone == 1 ? "it was" : "they were");
+    if (h.as_now) say_as_now(&h);
     if (h.came)
         printf("%s in that change; no drive holds %s\n", count_of(h.came, "file came", "files came"), h.came == 1 ? "it" : "them");
     return 1;
@@ -8485,12 +8511,16 @@ static void hit_json(bd_catalog *cat, int64_t source_id, const char *rel)
     if (bd_restore_hit_get(cat, source_id, rel, &h) != BD_OK) return;
     j_int("files_gone_in_change", h.gone);
     j_int("files_came_in_change", h.came);
+    if (h.changed || h.as_now) {
+        j_int("files_changed_in_change", h.changed);
+        j_int("files_back_as_change_left_them", h.as_now);
+    }
     bd_mass_past p;
     int n = 0;
     if (bd_list_mass_past(cat, source_id, rel, &p, 1, &n) != BD_OK || !n) return;
     char when[32];
     before_words(p.before_ms, when, sizeof(when));
-    j_int("files_differ_since_change", p.files_back);
+    j_int("files_differ_since_change", p.files_back + p.files_later);
     j_str("before_change", when);
 }
 
@@ -15495,7 +15525,7 @@ static int run(int argc, char **argv)
             if (!steps.n) puts("  (nothing to plug in)");
             /* Backed up, but every copy damaged or missing: not "no copy
              * anywhere" (U71). */
-            bd_restore_hit rh = {0, 0}; /* said above */
+            bd_restore_hit rh = {0, 0, 0, 0}; /* said above */
             if (!ro.before_ms && !ro.changed_only) bd_restore_hit_get(cat, source_id, rel, &rh);
             int64_t no_copy = none - counts.files_retired - counts.files_no_good_copy;
             if (!rh.gone || rh.came > no_copy) rh.came = 0;

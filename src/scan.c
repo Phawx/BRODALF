@@ -1076,7 +1076,7 @@ static bd_status take_in(bd_catalog *cat, int64_t into, const inner_root *in)
         free(have);
         free(moved);
     }
-    static const char *const keys[] = {"skip_list", "wait_disk", "moved_from", "scan_stopped", "root_top", "held_root", "held_new", "journal"};
+    static const char *const keys[] = {"skip_list", "wait_disk", "moved_from", "scan_stopped", "root_top", "held_root", "held_new", "journal", "journal_gap"};
     for (size_t i = 0; s == BD_OK && i < sizeof(keys) / sizeof(keys[0]); i++) {
         char key[48];
         snprintf(key, sizeof(key), "%s.%lld", keys[i], (long long)in->id);
@@ -2031,6 +2031,7 @@ typedef struct {
      * its last whole scan, by the disk's journal (bd_journal_rewritten). */
     uint64_t volume, (*rewritten)[2];
     size_t n_rewritten;
+    int journal_was, journal_is; /* bd_source_journal, before this scan and after it */
     int said_rewritten; /* the one scan_item looks at is among them */
 } scan_ctx;
 
@@ -4294,6 +4295,13 @@ static int is_rewritten(const scan_ctx *c, const bd_walk_entry *e)
     return lo < c->n_rewritten && c->rewritten[lo][0] == e->id[0] && c->rewritten[lo][1] == e->id[1];
 }
 
+int bd_source_journal(bd_catalog *cat, int64_t source_id)
+{
+    char key[48], v[8];
+    snprintf(key, sizeof(key), "journal_gap.%lld", (long long)source_id);
+    return bd_setting_get(cat, key, v, sizeof(v)) ? atoi(v) : 0;
+}
+
 /* The journal of the root's disk: where it is now, for the next scan
  * (journal_keep), into *now, 0 or -1; and what it has since the last. */
 static int journal_look(scan_ctx *c, bd_journal_at *now)
@@ -4301,15 +4309,28 @@ static int journal_look(scan_ctx *c, bd_journal_at *now)
     char key[48], v[80];
     unsigned long long volume, journal;
     long long next;
-    int there = bd_test_journal ? (*now = bd_test_journal->now, 0) : bd_journal_now(c->root, now);
+    int there = bd_test_journal ? (*now = bd_test_journal->now, bd_test_journal->off ? -2 : 0) : bd_journal_now(c->root, now);
     snprintf(key, sizeof(key), "journal.%lld", (long long)c->source_id);
-    if (there != 0 || !bd_setting_get(c->cat, key, v, sizeof(v)) || sscanf(v, "%llx %llx %lld", &volume, &journal, &next) != 3) return there;
+    c->journal_was = bd_source_journal(c->cat, c->source_id);
+    if (there != 0) {
+        c->journal_is = there == -2 ? BD_JOURNAL_OFF : 0;
+        return -1;
+    }
+    /* What was written while it was off, or before it begins, stays unseen
+     * until a scan reads every file. */
+    c->journal_is = c->journal_was ? BD_JOURNAL_GAP : 0;
+    if (!bd_setting_get(c->cat, key, v, sizeof(v)) || sscanf(v, "%llx %llx %lld", &volume, &journal, &next) != 3) return 0;
     bd_journal_at from = {volume, journal, next};
+    int lost = 0;
     if (bd_test_journal) {
+        lost = bd_test_journal->lost;
         c->rewritten = calloc(1, sizeof(*c->rewritten));
         if (c->rewritten && from.next < now->next) memcpy(c->rewritten[c->n_rewritten++], bd_test_journal->id, sizeof(*c->rewritten));
     } else
-        bd_journal_rewritten(c->root, &from, &c->rewritten, &c->n_rewritten);
+        lost = bd_journal_rewritten(c->root, &from, &c->rewritten, &c->n_rewritten) != 0;
+    if (volume != now->volume) c->journal_is = 0; /* on another disk: its files are read again anyway */
+    else if (lost) c->journal_is = BD_JOURNAL_GAP;
+    else if (c->journal_was == BD_JOURNAL_OFF) c->journal_is = 0; /* it is on again, and goes back to before */
     c->volume = volume;
     return 0;
 }
@@ -4320,6 +4341,25 @@ static int journal_keep(scan_ctx *c, const bd_journal_at *at)
     snprintf(key, sizeof(key), "journal.%lld", (long long)c->source_id);
     snprintf(v, sizeof(v), "%llx %llx %lld", (unsigned long long)at->volume, (unsigned long long)at->journal, (long long)at->next);
     return bd_setting_set(c->cat, key, v);
+}
+
+/* After a whole scan: whether the journal was of use, kept (bd_source_journal),
+ * and said when that is new. */
+static int journal_note(scan_ctx *c)
+{
+    char key[48], v[8];
+    if (c->bitrot && c->journal_is == BD_JOURNAL_GAP) c->journal_is = 0; /* every file was read */
+    if (c->journal_is == c->journal_was) return 0;
+    snprintf(key, sizeof(key), "journal_gap.%lld", (long long)c->source_id);
+    snprintf(v, sizeof(v), "%d", c->journal_is);
+    if ((c->journal_is ? bd_setting_set(c->cat, key, v) : bd_setting_del(c->cat, key)) != 0) return -1;
+    if (c->journal_is && !c->journal_was)
+        bd_logf(c->log, c->log_ctx, c->journal_is == BD_JOURNAL_OFF
+                    ? "note: Windows' change journal is off on the disk %s is on: files a program changes through memory (some databases and "
+                      "scientific programs do) are found there only by a scan that reads every file (scan --bitrot)"
+                    : "note: Windows' change journal does not go back to the last scan of %s: files a program changed through memory since "
+                      "(some databases and scientific programs do) are found only by a scan that reads every file (scan --bitrot)", c->root);
+    return 0;
 }
 
 /* One folder with what is in it, in the order of the names: held against
@@ -6077,7 +6117,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
             sqlite3_step(u);
             sqlite3_finalize(u);
         }
-        if (note_root_scan(&c, 1, &before) != 0 || (journaled && journal_keep(&c, &journal) != 0)) s = bd_fail_db(cat, "record scan results");
+        if (note_root_scan(&c, 1, &before) != 0 || (journaled && journal_keep(&c, &journal) != 0) || journal_note(&c) != 0) s = bd_fail_db(cat, "record scan results");
         if ((resumed || c.checkpointed) && bd_setting_del(cat, stop_key) != 0) s = bd_fail_db(cat, "record scan results");
     }
     if (quiet >= 0) quiet = sqlite3_total_changes64(cat->db) == quiet + 2 + journaled ? quiet + 2 + journaled : -1;

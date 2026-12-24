@@ -1293,7 +1293,9 @@ renamed files their last names. An older
 file is first renamed to `<name>.brodalf-older`, and is taken away only once
 the last version is in its place and a copy of the older one was read whole
 from a drive plugged in just then; otherwise it stays beside, and BRODALF says
-so and why. A file that is open in another program, is a link, or was never
+so and why. When the drives plugged in have only encrypted copies of some, it
+asks for the passphrase, as a restore does; without it those stay as they are,
+and BRODALF says how many wait for it. A file that is open in another program, is a link, or was never
 backed up as it is now is left alone. If they are
 right as they are, say so there (`catch-up --keep`). The same goes for a
 backup root you point at another folder.
@@ -1666,7 +1668,9 @@ clock is asked): after a recovery from an older copy that is not always the
 one with the highest number. When copies of the
 database that were used apart are there, it says so and names the others;
 `take-in` then brings in what they know.
-When the newest copy on a drive is damaged and an older one was opened, files
+`take-in` and **Bring in what this drive knows** do the same with a damaged one:
+they go on to the newest copy on the drive that opens.
+When the newest copy on a drive is damaged and an older one was used, files
 backed up after that may be on the drive although the database does not list
 them. BRODALF goes on saying so, and where they are, until it knows them all, or
 until you say that you have what you want of them (`catch-up --keep`; in the

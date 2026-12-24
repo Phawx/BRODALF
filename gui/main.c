@@ -3227,6 +3227,7 @@ typedef struct job {
     char *take_secret;  /* its passphrase, or recovery key, when the open database cannot open it */
     int take_recovery;
     int n_took;         /* copies brought in */
+    int took_damaged;   /* copies of the database there that did not open */
     int64_t parted;     /* scan: files changed, renamed or deleted in two places (bd_list_parted) */
     int64_t behind;     /* scan: files older here than their last backup, or not here (bd_list_behind) */
     int in_use_only;    /* scan: only the files in use, from the shadow copy (bd_scan_opts.in_use) */
@@ -7790,6 +7791,7 @@ static DWORD WINAPI worker(LPVOID arg)
             memset(&got, 0, sizeof(got));
             if ((s = bd_take_in_drive(g_cat, j->take_from, j->take_secret, j->take_recovery, &got, job_log, j)) != BD_OK) break;
             j->n_took = got.taken;
+            j->took_damaged = got.damaged;
             took_words(j, &got, took, COUNT_OF(took));
         }
         if (j->catch_up) {
@@ -27154,6 +27156,13 @@ static void after_scan(job *j)
     if (j->take_from) {
         not_taken_forget(j->take_from);
         update_drives_label();
+        wchar_t later[MAX_PATH * 4 + 700] = L"", msg[MAX_PATH * 4 + 1200];
+        if (j->took_damaged) later_files_words(later, COUNT_OF(later));
+        if (later[0]) { /* as a recovery says it */
+            log_append(later);
+            swprintf(msg, COUNT_OF(msg), L"%ls\n\n%ls", T(L"The newest copy of the database there is damaged, so the newest one that opens was used."), later);
+            MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
+        }
         offer_drive_databases(); /* another drive may know more still */
     }
     /* Asked once for the same files; the headline goes on saying it. */

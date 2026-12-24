@@ -330,7 +330,14 @@ static void two_pcs(int s, int rounds)
     bd_catalog_close(cat);
     /* The other PC: the database recovered from a drive, or its file copied;
      * the files as they are here. */
-    if (pick(2)) REQUIRE_OK(bd_catalog_recover(from, at(DB[B])), NULL);
+    if (pick(2)) {
+        REQUIRE_OK(bd_catalog_recover(from, at(DB[B])), NULL);
+        /* A recovered database knows nothing of the files here until a scan
+         * (r5_q1_newpc.py goes through that); here they are what it says. */
+        REQUIRE_OK(bd_catalog_open(at(DB[B]), &cat), NULL);
+        sqlite3_exec(cat->db, "DELETE FROM settings WHERE key LIKE 'catch_up.%'", NULL, NULL, NULL);
+        bd_catalog_close(cat);
+    }
     else copy_file(at(DB[A]), at(DB[B]), 0);
     free(from);
     state alike;

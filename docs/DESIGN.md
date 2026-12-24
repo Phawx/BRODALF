@@ -1734,7 +1734,9 @@ is known to open.
 When a later copy did not open, `recover_lacks` ("<saved ms><TAB><that
 copy>") keeps that files backed up after the one recovered may be on that
 drive without the catalog knowing, and `bd_recover_lacks` gives the folder
-and the plain list there. It is said after every scan and restore, by `need`
+and the plain list there: the newest one written with that copy or before it, as
+those of later backups name only what this database knows. It is one line for
+each folder of copies, told of one after another. A take-in writes it too. It is said after every scan and restore, by `need`
 and `status`, and in the GUI's warnings, until the database knows the contents
 of every file in the list of checksums written with that copy
 (`bd_recover_lacks_known`, after a scan or a take-in), or the person says that
@@ -1745,7 +1747,11 @@ database from a backup drive" looks on every drive letter (C: to Z:, not
 CD drives), offers the newest copy of each catalog, or a folder the user
 picks, and `bd_catalog_recover` copies it to a new file the user names
 (never over an existing one, nor among a drive's catalog copies, through a
-link either; written as `<name>.new` and given its name at the end). The
+link either; made as `<name>.new`). There it is opened, begun as a new line, and
+gets the notes that the files on this PC may be older than it
+(`bd_behind_begin`) and that a later copy did not open (`recover_lacks`); only
+then does it get its name. So a recovery that is stopped or cut leaves either
+nothing under that name or a database that knows it was recovered. The
 passphrase or recovery key of the copy opens it. It is then opened as usual (passphrase asked if the copy is
 encrypted), which scans the backup roots.
 
@@ -1796,6 +1802,12 @@ their place), contents by checksum.
   encrypted: those of both. Settings and skip lists are this database's; a root
   that it did not have comes with its own.
 
+`bd_take_in_drive` does so with every copy on a drive that knows more, for the
+command line and the window. One that is damaged, or cannot be read while its
+drive is there, is noted (`damaged_db_copies`) and passed over; the one before it
+on the drive comes next, and `recover_lacks` keeps what may be missing. A copy
+whose header is damaged is found at the end, by its date.
+
 A warning that many files changed at once stands: what the other copy had
 backed up before that is no part of it any more, all else still is.
 
@@ -1834,6 +1846,11 @@ the user edits is a changed file like any other. A root now the folder above or
 inside the one it was is left out of this. A scan that was killed is judged
 when the database is opened next. No version that a drive has, or had, is ever
 taken out of the database by any of this.
+
+Files whose only copies plugged in are encrypted, while the passphrase was not
+given, are counted (`bd_behind.need_passphrase`): the command line and the window
+ask for it first, as for a restore, and `bd_catch_up` leaves them as they are
+without it, with nothing put aside.
 
 No backup copies such a file, nothing calls its copies missing, and
 `bd_unseen` counts it, so no view says that all is well. `bd_catch_up`

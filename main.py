@@ -47,9 +47,9 @@ def r3(c,btns):
     for m in app.win.menu().items()[2:4]:
         for i in m.sub_menu().items():
             if re.search(r"^Wiederherst|^Restaur",i.text().replace("&","")) : app.win.post_message(0x111,i.item_id(),0); time.sleep(1.5); break
-        if app.dialogs(): pd(app,r"^Schlie|^Cerrar|^Abbrechen|^Cancelar")
+        if app.dialogs(): pd(app,r"^Close|^Schlie|^Cerrar|^Abbrechen|^Cancelar")
     mt(app,c+"-tab",900)
-    for n,b in enumerate(btns): pm(app,b); time.sleep(2); showd(app,f"{c}-dialog{n}"); pd(app,r"^Schlie|^Cerrar|^Abbrechen|^Cancelar"); time.sleep(1)
+    for n,b in enumerate(btns): pm(app,b); time.sleep(2); showd(app,f"{c}-dialog{n}"); pd(app,r"^Close|^Schlie|^Cerrar|^Abbrechen|^Cancelar"); time.sleep(1)
 step("German",lambda:r3("de",[r"^Alles wiederherstellen",r"^Geänderte Dateien wied"]))
 step("Spanish",lambda:r3("es",[r"^Restaurar todo",r"^Restaurar los archivos cambiados"]))
 try: st["app"].close()

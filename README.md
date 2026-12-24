@@ -1242,6 +1242,16 @@ encrypted, the files that are gone are not in a restore of what is in the
 folders now. Restore says so first, and **Restore the changed files as they
 were...** on the **Restore** tab brings all of them back.
 
+It can still be undone after such a change was backed up, as the drives keep
+the older versions. The backup that took it in says how. **Restore
+everything...** (or a folder) first says on which day many files changed at
+once, and offers them as they were before that; **Restore the changed files
+as they were...** brings back only those that changed or were deleted since.
+Changes within a week of one another are taken as one, and when an earlier
+scan in the week before had found fewer files changed at once, it goes back
+to before that one too: ransomware can begin that way. On the command line
+`changed`, `restore` and `restore-plan` give the `--before` date to use.
+
 On the command line `restore --before` gives every file as the last scan or
 backup before a date found it: under the name it had then, with its contents
 and date then, files deleted since included. What no backup ever copied as

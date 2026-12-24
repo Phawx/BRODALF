@@ -3206,6 +3206,7 @@ typedef struct job {
     int64_t need_pass, rest_failed, rest_conflict; /* restore: files only on encrypted copies; that failed; left alone */
     int undo_changes;   /* restore: every file a mass change counts, as it was before (bd_restore_opts.changed_only) */
     int64_t before_ms;  /* restore: the files as they were then (bd_restore_opts.before_ms) */
+    wchar_t way_back[500]; /* backup: how to undo that change; the end of summary */
     int took_change;    /* backup: the first since the person took in many files changed at once */
     int64_t held_root, held_files; /* restore, undo_changes: a held backup root whose files are not among those (bd_root_replaced) */
     wchar_t held_name[200];
@@ -8707,8 +8708,10 @@ static DWORD WINAPI worker(LPVOID arg)
         if (bd_list_mass_past(g_cat, 0, NULL, &mp, 1, &np) == BD_OK && np) {
             wchar_t when[160];
             format_time_ms(mp.before_ms, when, 160);
-            say(j, T(L" The files that changed at once are backed up as they are now. If that change was not yours: Restore the changed files as "
-                     L"they were... on the Restore tab brings them back as they were before %ls."), when);
+            swprintf(j->way_back, COUNT_OF(j->way_back),
+                     T(L"If the change of many files was not yours: Restore the changed files as they were... on the Restore tab brings them back "
+                       L"as they were before %ls."), when);
+            say(j, L" %ls", j->way_back);
         }
     }
     if (s == BD_OK && old_scan) { /* what changed since is on no drive: not left for the person to find out */
@@ -35554,6 +35557,12 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped)
     int k = (int)j->kind;
     if (k < 0 || k > JOB_REFRESH) k = JOB_REFRESH;
     swprintf(g_jp_line, SUMMARY_LEN + 400, L"%ls", j->summary);
+    {
+        /* First: the end of a long line is cut off. */
+        size_t n = wcslen(j->summary), w = wcslen(j->way_back);
+        if (w && n > w && wcscmp(j->summary + n - w, j->way_back) == 0)
+            swprintf(g_jp_line, SUMMARY_LEN + 400, L"%ls %.*ls", j->way_back, (int)(n - w), j->summary);
+    }
     if (j->kind == JOB_RESTORE && j->status == BD_OK && g_last_restore_n > 1) { /* restores that ran in a row: one result */
         size_t n = 0;
         for (const wchar_t *c = g_last_restore; *c && n + 1 < COUNT_OF(g_jp_line); c++)

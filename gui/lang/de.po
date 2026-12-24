@@ -5165,9 +5165,9 @@ msgstr ""
 
 #, c-format
 msgid ""
-" The files that changed at once are backed up as they are now. If that change was not yours: Restore the changed files as they were... on the Restore tab brings them back as they were before %ls."
+"If the change of many files was not yours: Restore the changed files as they were... on the Restore tab brings them back as they were before %ls."
 msgstr ""
-" Die Dateien, die sich auf einmal geändert haben, sind jetzt so gesichert, wie sie sind. Falls diese Änderung nicht von Ihnen war: „Geänderte Dateien wiederherstellen, wie sie waren...“ auf der Registerkarte „Wiederherstellung“ bringt sie so zurück, wie sie vor %ls waren."
+"Falls die Änderung vieler Dateien nicht von Ihnen war: „Geänderte Dateien wiederherstellen, wie sie waren...“ auf der Registerkarte „Wiederherstellung“ bringt sie so zurück, wie sie vor %ls waren."
 
 #, c-format
 msgid ""

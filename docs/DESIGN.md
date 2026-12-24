@@ -373,6 +373,20 @@ in that change and on the drives, and how to get them (`bd_restore_hit_get`:
 `--changed`, or the button). Files that came in it (`*.locked`) are counted
 apart (`files_came_since`), not as files without a copy.
 
+A mass change that was accepted stays in `alarms` with the jobs that found it
+(`first_job` to `accepted_job`), and accepting one that nothing had looked for
+yet records it first. `bd_list_mass_past` lists them for as long as the drives
+hold 10 or more files as they were before it that are otherwise now: those
+within a week of one another as one, each with the date for a restore
+(`before_ms`), which is from before the scans in the week before that rewrote
+fewer files at once, picked as `bd_list_earlier_burst` picks them.
+`changed_only` with `before_ms` brings back only the files that were there
+then and are gone or hold something else now. The window asks with that list
+before it restores everything, a root or a folder; `changed`, `restore`,
+`restore-plan` and `backup --accept-changes` print the command. Such a
+restore is kept to continue like any other, as its date says which files it
+is of (`restore_pending`).
+
 ## History
 
 `src/history.c` keeps how every file was after every scan. The clock is the

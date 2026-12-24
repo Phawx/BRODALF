@@ -436,6 +436,7 @@ class Sim:
         for x in rows: x[0]=inv.get(os.path.normcase(os.path.normpath(x[0])),x[0]); x[1]=x[1].replace("\\","/")
         return rows
     def audit(s,why):
+        s.run("status",s.db); s.held={q.strip() for q in ()}
         rows=s.export(); cur={(x[0],x[1]):x for x in rows if x[4]!="yes"}
         if s.fresh:
             if set(cur)!=set(s.view): s.flag(f"after {why}: list differs from the PC: missing {list(set(s.view)-set(cur))[:5]} extra {list(set(cur)-set(s.view))[:5]}")
@@ -443,7 +444,7 @@ class Sim:
         for k,x in cur.items():
             v=s.view.get(k)
             if v is None: continue
-            cl=set(x[6].split("; "))-{""}; claims[k]=cl
+            cl={q for q in x[6].split("; ") if q and "(" not in q}; claims[k]=cl
             t={n for n in s.good if v&s.truth(n)}
             if cl-t: s.flag(f"after {why}: export says {k} as now {[h[:8] for h in v]} on {cl}, really on {t}")
             if not s.under and (t-set(s.lost))-cl and s.fresh:

@@ -5314,7 +5314,8 @@ static int root_shift(bd_catalog *cat, int64_t src, const char *old_path, const 
     /* Elsewhere (copied, then pointed at): where the files are says. */
     probe *v = NULL;
     size_t n = load_probes(cat, src, NULL, &v);
-    if (n == 0 || probes_there(v, n, root, 0) * 2 >= (int64_t)n) {
+    int64_t here = n ? probes_there(v, n, root, 0) : 0;
+    if (n == 0 || here * 2 >= (int64_t)n) {
         probes_free(v, n);
         return 0;
     }
@@ -5332,7 +5333,7 @@ static int root_shift(bd_catalog *cat, int64_t src, const char *old_path, const 
         if (c > best) { second = best; best = c; at = i; }
         else if (c > second) second = c;
     }
-    if (best * 2 > (int64_t)n && best > second) {
+    if (best * 2 > (int64_t)n && best > second && best > here) {
         *up = 1;
         *pfx = bd_strdup(subs.v[at]);
         found = *pfx != NULL;
@@ -5360,7 +5361,10 @@ static int root_shift(bd_catalog *cat, int64_t src, const char *old_path, const 
         size_t un = load_probes(cat, src, tops.v[i], &u);
         int64_t c = un ? probes_there(u, un, root, strlen(tops.v[i]) + 1) : 0;
         probes_free(u, un);
-        if (!un || c * 2 <= (int64_t)un) continue;
+        /* Not when more of the root's files are where they were: a folder only
+         * partly back (after a loss, say) says nothing by a file or two that
+         * have one name in both. */
+        if (!un || c * 2 <= (int64_t)un || c <= here) continue;
         double share = (double)c / (double)un;
         if (share > best_share) { best_share = share; at = i; ties = 0; }
         else if (share == best_share) ties++;

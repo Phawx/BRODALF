@@ -27,7 +27,7 @@ import time
 CLI, WORK = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 NUMS = [int(a) for a in sys.argv[3:] if a.isdigit()]
 FIXTURE = os.path.join(os.path.dirname(CLI), "cli_fixture")
-SEEDS = [n for a, b in zip(NUMS[::2], NUMS[1::2]) for n in range(a, b)] or list(range(40))
+SEEDS = [n for a, b in zip(NUMS[::2], NUMS[1::2]) for n in range(a, b)] or list(range(40)) + [180]
 KEEP = "--keep" in sys.argv
 
 

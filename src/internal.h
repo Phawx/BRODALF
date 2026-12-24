@@ -1188,7 +1188,8 @@ void bd_recover_lacks_known(bd_catalog *cat);
 
 /* behind.c: as a scan begins to read a root's folder, in its transaction;
  * before moved files are matched, and after that, in one transaction; and
- * when the database is opened, for a scan that was killed. 0, or -1. */
+ * when the database is opened (or before a take-in), for a scan that was
+ * killed or failed. 0, or -1. */
 int bd_behind_look(bd_catalog *cat, int64_t source_id);
 int bd_behind_before_moves(bd_catalog *cat);
 int bd_behind_opened(bd_catalog *cat);

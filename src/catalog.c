@@ -307,12 +307,13 @@ static const char *SCHEMA_SQL =
     "CREATE TABLE restore_waits(node_id INTEGER PRIMARY KEY REFERENCES nodes(id) ON DELETE CASCADE);"
     /* The scans that read a root's folder on this PC since it is not known
      * how its files stand there (behind.c): what these jobs changed was found
-     * in it, and nothing else was. look_waits: the files that were behind
-     * when the first of them began. Both go when one went through all of
-     * the root. */
+     * in it, and nothing else was. judged: that was held against the last
+     * backup; the row goes when one went through all of the root.
+     * look_waits: the files that were behind when those not judged yet began. */
     "CREATE TABLE folder_looks("
     "  source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,"
     "  job_id INTEGER NOT NULL,"
+    "  judged INTEGER NOT NULL DEFAULT 0,"
     "  PRIMARY KEY(source_id, job_id)) WITHOUT ROWID;"
     "CREATE TABLE look_waits(node_id INTEGER PRIMARY KEY REFERENCES nodes(id) ON DELETE CASCADE);"
     /* Jobs that write or mark, while they run (jobcut.c). cut: one found

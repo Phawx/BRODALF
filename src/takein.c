@@ -1840,6 +1840,9 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
         return bd_copy_status(cat, copy, d == BD_DBH_CANNOT_READ ? BD_PF_NOT_FOUND : d == BD_DBH_OTHER_FORMAT ? BD_PF_OTHER_FORMAT : BD_PF_NOT_OURS, &rep);
     if (memcmp(h.catalog_id, bd_pf_header(cat->pf)->catalog_id, 16) != 0)
         return bd_fail(cat, BD_ERR_INVALID, "%s is a copy of another database, not of this one", copy);
+    /* What is known of the files here, first: a scan that failed may not have
+     * got to it. */
+    if (bd_behind_opened(cat) != 0) return bd_fail_db(cat, "take in what the other copy of the database knows");
     if (bd_line_holds(cat, &h)) {
         stats->known = 1;
         return BD_OK;

@@ -17,7 +17,7 @@
  * changed, temp.look_base has how it was before the first of them: as it was
  * backed up last. An older version of it here, or none, is not a change by
  * anyone: that is taken back, and the file marked. So it is with the files
- * marked already (look_waits), in any root. One whose last version no drive
+ * marked already (look_waits), in any root. Each scan is judged once. One whose last version no drive
  * has any more has nothing to be brought up to: it is taken as it is.
  *
  * A scan that was killed did not get to that: opening the database does it.
@@ -68,7 +68,7 @@ int bd_behind_from_now(bd_catalog *cat, int64_t source_id)
     return bd_setting_get(cat, key, v, sizeof(v)) ? 0 : bd_setting_set(cat, key, "moved");
 }
 
-/* The scans of the root are judged: nothing they found is looked at again. */
+/* Nothing that scans of the root found is held against the last backup. */
 static int looks_done(bd_catalog *cat, int64_t source_id)
 {
     return run1(cat, "DELETE FROM folder_looks WHERE source_id=?1", source_id, 0) != 0 ||
@@ -97,7 +97,7 @@ int bd_behind_into(bd_catalog *cat, int64_t from, int64_t into)
     char key[48], to[48], v[32];
     snprintf(key, sizeof(key), KEY "%lld", (long long)from);
     snprintf(to, sizeof(to), KEY "%lld", (long long)into);
-    if (run1(cat, "INSERT OR IGNORE INTO folder_looks(source_id, job_id) SELECT ?2, job_id FROM folder_looks WHERE source_id=?1", from, into) != 0) return -1;
+    if (run1(cat, "INSERT OR IGNORE INTO folder_looks(source_id, job_id, judged) SELECT ?2, job_id, judged FROM folder_looks WHERE source_id=?1", from, into) != 0) return -1;
     if (!bd_setting_get(cat, key, v, sizeof(v))) return 0;
     if (bd_setting_set(cat, to, v) != 0) return -1;
     return bd_setting_del(cat, key);
@@ -248,6 +248,8 @@ int bd_behind_look(bd_catalog *cat, int64_t source_id)
 
 /* SQL: job was one that read the folder of root r (folder_looks). */
 #define LOOKED(r, job) "EXISTS(SELECT 1 FROM folder_looks fl WHERE fl.source_id=" r " AND fl.job_id=" job ")"
+/* SQL: ... and what it found was not judged yet. */
+#define FOUND_NOW(r, job) "EXISTS(SELECT 1 FROM folder_looks fl WHERE fl.source_id=" r " AND fl.job_id=" job " AND fl.judged=0)"
 /* SQL: no scan went through all of root r since its folder is another one;
  * nor was it pointed at the folder above it, or one inside it, in this scan:
  * what is outside it now was left out on purpose. */
@@ -268,19 +270,19 @@ int bd_behind_look(bd_catalog *cat, int64_t source_id)
 #define TAKE_BACK                                                                                           \
     " deleted=0, left_out=0, current_version_id=b.version_id, mtime_ns=b.mtime_ns, btime_ns=b.btime_ns, since=b.from_job"
 
-/* temp.look_base: each file and folder that is, since a scan of its folder,
- * otherwise than it was before the first of them (from_job on, so; name: it
- * had this one, NULL when it is the one it has); now: this scan (?1) changed
- * it. */
+/* temp.look_base: each file and folder that is, since a scan of its folder not
+ * judged yet, otherwise than it was before the first of them (from_job on, so;
+ * rel_path: it had this name, NULL when it is the one it has); now: this scan
+ * (?1) changed it. */
 static const char LOOK_BASE[] =
     "INSERT INTO temp.look_base SELECT p.node_id, p.from_job, p.state, p.version_id, p.mtime_ns, p.btime_ns,"
     "  (SELECT x.source_id FROM past x WHERE x.node_id=p.node_id AND x.from_job>=p.from_job AND x.rel_path IS NOT NULL ORDER BY x.from_job LIMIT 1),"
     "  (SELECT x.rel_path FROM past x WHERE x.node_id=p.node_id AND x.from_job>=p.from_job AND x.rel_path IS NOT NULL ORDER BY x.from_job LIMIT 1), n.since=?1"
-    " FROM (SELECT p.node_id AS id, MAX(p.from_job) AS job FROM past p CROSS JOIN nodes n ON n.id=p.node_id WHERE p.to_job IN (SELECT job_id FROM folder_looks)"
-    "   AND " LOOKED("n.source_id", "p.to_job") " AND NOT " LOOKED("n.source_id", "p.from_job") " AND " LOOKED("n.source_id", "n.since") " GROUP BY 1) f"
+    " FROM (SELECT p.node_id AS id, MAX(p.from_job) AS job FROM past p CROSS JOIN nodes n ON n.id=p.node_id WHERE p.to_job IN (SELECT job_id FROM folder_looks WHERE judged=0)"
+    "   AND " FOUND_NOW("n.source_id", "p.to_job") " AND NOT " FOUND_NOW("n.source_id", "p.from_job") " AND " FOUND_NOW("n.source_id", "n.since") " GROUP BY 1) f"
     " CROSS JOIN past p ON p.node_id=f.id AND p.from_job=f.job CROSS JOIN nodes n ON n.id=f.id"
     /* An edit in between was by BRODALF itself, which knew what it did. */
-    " WHERE NOT EXISTS(SELECT 1 FROM past y WHERE y.node_id=p.node_id AND y.from_job>p.from_job AND NOT " LOOKED("n.source_id", "y.from_job") ")";
+    " WHERE NOT EXISTS(SELECT 1 FROM past y WHERE y.node_id=p.node_id AND y.from_job>p.from_job AND NOT " FOUND_NOW("n.source_id", "y.from_job") ")";
 
 /* Files that wait to be brought here and are here all the same: as they were
  * before they were renamed on the lost PC, older and under the earlier name.
@@ -354,7 +356,8 @@ static int judge(bd_catalog *cat, int64_t job, bd_scan_stats *stats, bd_log_fn l
         " AND n.id NOT IN (SELECT id FROM temp.behind_now) AND " HAS_COPY("pv.id")
         " AND (n.id IN (SELECT node_id FROM look_waits) OR (" UNKNOWN("n.source_id")
         "  AND EXISTS(SELECT 1 FROM versions ev WHERE ev.node_id=n.id AND ev.first_job<pv.first_job)"
-        "  AND n.source_id IN (SELECT o.source_id FROM temp.behind_now x JOIN nodes o ON o.id=x.id)))",
+        "  AND (n.source_id IN (SELECT o.source_id FROM temp.behind_now x JOIN nodes o ON o.id=x.id)"
+        "   OR EXISTS(SELECT 1 FROM nodes o INDEXED BY nodes_unread WHERE o.is_dir=0 AND o.source_id=n.source_id AND o.unread<>0 AND " BD_SQL_BEHIND("o") "))))",
         "CREATE TEMP TABLE IF NOT EXISTS behind_until(source_id INTEGER PRIMARY KEY, job INTEGER NOT NULL)",
         "DELETE FROM temp.behind_until",
         "INSERT INTO temp.behind_until SELECT source_id, " HERE_UNTIL("x.source_id") " FROM (SELECT DISTINCT source_id FROM temp.behind_both WHERE NOT sure) x",
@@ -430,9 +433,10 @@ static int judge(bd_catalog *cat, int64_t job, bd_scan_stats *stats, bd_log_fn l
     if (!rc)
         rc = run1(cat, "INSERT OR IGNORE INTO parted(node_id, kind, version_id) SELECT f.id, " BD_STR(BD_PARTED_DELETED) ", v.id FROM folder_looks l JOIN nodes f ON f.source_id=l.source_id"
                        " AND f.since=l.job_id AND f.is_dir=0 AND f.deleted=0 AND f.left_out=0 JOIN versions v ON v.id=f.current_version_id AND v.size>0"
-                       " WHERE ?1=?1 AND NOT EXISTS(SELECT 1 FROM past p WHERE p.node_id=f.id) AND " HAD_HERE("f", "v"), job, 0);
+                       " WHERE ?1=?1 AND l.judged=0 AND NOT EXISTS(SELECT 1 FROM past p WHERE p.node_id=f.id) AND " HAD_HERE("f", "v"), job, 0);
     bd_history_as(cat, 0);
-    if (rc) return -1;
+    /* Each is judged once: the next is held against what came of this. */
+    if (rc || run1(cat, "UPDATE folder_looks SET judged=1 WHERE judged=0", 0, 0) != 0 || run1(cat, "DELETE FROM look_waits", 0, 0) != 0) return -1;
     if (sqlite3_prepare_v2(cat->db, "SELECT s.name||'/'||n.rel_path, n.deleted FROM temp.behind_lost l JOIN nodes n ON n.id=l.id JOIN sources s ON s.id=n.source_id ORDER BY 1 LIMIT 20", -1, &q, NULL) != SQLITE_OK) return -1;
     while (sqlite3_step(q) == SQLITE_ROW)
         bd_logf(log, log_ctx, sqlite3_column_int(q, 1) ? "%s is not here, and no drive has a good copy of its last version any more: it counts as deleted"
@@ -445,7 +449,7 @@ int bd_behind_opened(bd_catalog *cat)
 {
     bd_scan_stats none;
     memset(&none, 0, sizeof(none));
-    if (one(cat, "SELECT EXISTS(SELECT 1 FROM folder_looks)", 0) != 1) return 0;
+    if (one(cat, "SELECT EXISTS(SELECT 1 FROM folder_looks WHERE judged=0)", 0) != 1) return 0;
     int own = bd_txn_begin(cat);
     int ok = own >= 0 && judge(cat, 0, &none, NULL, NULL) == 0;
     return own < 0 || bd_txn_end(cat, own, ok) != 0 ? -1 : 0;
@@ -475,13 +479,12 @@ int bd_behind_scan_end(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn log, voi
         snprintf(sql, sizeof(sql), "DELETE%s", came);
         if (run1(cat, sql, job, 0) != 0) return -1;
     }
-    if (one(cat, "SELECT EXISTS(SELECT 1 FROM folder_looks)", 0) != 1) return bd_behind_marks_tidy(cat);
+    if (one(cat, "SELECT EXISTS(SELECT 1 FROM folder_looks WHERE judged=0)", 0) != 1) return bd_behind_marks_tidy(cat);
     if (judge(cat, job, stats, log, log_ctx) != 0) return -1;
     if (bd_behind_marks_tidy(cat) != 0) return -1; /* now that each file that waits has its last version again */
     /* Those roots were gone through: how their files stand is known. */
 #define THROUGH "(SELECT source_id FROM root_scans WHERE job_id=?1 AND whole<>0)"
     return run1(cat, "DELETE FROM settings WHERE key IN (SELECT '" KEY "'||source_id FROM root_scans WHERE job_id=?1 AND whole<>0)", job, 0) != 0 ||
-                   run1(cat, "DELETE FROM look_waits WHERE node_id IN (SELECT id FROM nodes WHERE source_id IN " THROUGH ")", job, 0) != 0 ||
                    run1(cat, "DELETE FROM folder_looks WHERE source_id IN " THROUGH, job, 0) != 0
                ? -1
                : 0;

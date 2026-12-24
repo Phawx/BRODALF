@@ -10,39 +10,31 @@ def a_first():
     for p in fs[:5]: p.write_bytes(R.randbytes(30000))
     (DOC/"Letters").rename(DOC/"Letters old"); (DOC/"Work/Plans/Wor03.docx").unlink()
     app.press("Scan now"); app.go("newer scanned"); app.big(); app.go("newer on blue only"); WANT=snap(ROOTS); blue.unplug(); red.plug(); time.sleep(4); app.go("red in")
-def b_wipe():
-    for r in ROOTS:
-        for x in list(Path(r).iterdir()): shutil.rmtree(x) if x.is_dir() else x.unlink()
-    app.press("Scan now"); app.go("all gone scanned","Leave it for now"); app.risk("all gone")
-    for k in range(2):
-        b=[c for c in warnbtns(app) if c.window_text().startswith("Restore it")]
-        if not b: print("no Restore it button",[c.window_text() for c in warnbtns(app)]); break
-        b[0].click(); time.sleep(1.5); app.go(f"root{k} back with red",*P); compare(f"root {k}",WANT,ROOTS); app.risk(f"root{k} back")
-    app.tabs("after red restore",("restore","files","local","next"))
-def c_between():
-    app.press("Scan now"); app.go("scan between","Leave it for now","Not now"); compare("scan between",WANT,ROOTS); app.risk("scan between")
-    (DOC/"Taxes"/"Tax09.docx").write_bytes(R.randbytes(4444)); mk(PIC/"2028"/"while waiting.jpg",55555)
-    app.press("Scan now"); app.go("worked on between","Leave it for now","Not now"); app.big(); app.go("big between","Not now","Leave it for now"); T.say(ROOTS,[red]); app.risk("worked between")
-    app.close(); 
-def d_blue():
+def fresh():
+    shutil.rmtree(DOC,ignore_errors=True); shutil.rmtree("C:/Restored",ignore_errors=True); os.makedirs("C:/Restored")
+    n=0
+    while os.path.exists(f"C:/gone{n}.brodalf"): n+=1
+    os.rename(DB,f"C:/gone{n}.brodalf"); shutil.rmtree(Path(os.environ["LOCALAPPDATA"])/"BRODALF",ignore_errors=True)
+def recover(tag):
     global app
-    red.unplug(); time.sleep(2); app=FT(DB,wait=6); app.go("reopened waiting","Not now","Leave it for now"); blue.plug(); time.sleep(4); app.go("blue in","Not now"); app.tab("restore"); app.state("blue in restore tab"); print([(c.window_text(),c.is_enabled()) for c in app.win.descendants(class_name="Button") if c.is_visible()])
-    app.press("Continue the restore"); app.go("continued","Continue",*P); compare("after Blue continue",WANT,ROOTS); print(app.next_text())
-    if any("up to date" in x for x in app.next_text()): app.big(); app.go("bring up to date","Bring them up to date",*P); compare("after bring",WANT,ROOTS)
-    app.press("Scan now"); app.go("scan after blue","Leave it for now","Not now"); compare("after scan",WANT,ROOTS); T.say(ROOTS,[blue]); app.risk("after blue"); app.tabs("after blue",("restore","files"))
-    app.big(); app.go("big after blue","Not now","Leave it for now"); T.say(ROOTS,[blue]); app.risk("end pc")
-def e_newpc():
-    global app,WANT2
-    WANT2=snap(ROOTS); app.close(); blue.unplug(); PCD.unplug(); shutil.rmtree(DOC,ignore_errors=True); os.rename(DB,"C:/gone.brodalf"); shutil.rmtree(Path(os.environ["LOCALAPPDATA"])/"BRODALF",ignore_errors=True)
-    red.plug(); time.sleep(2); app=FT(None); app.state("new pc start"); app.press("Recover the database",main=False)
-    app.state("recover 1"); app.press("Recover it",main=False); app.path_dialog(DB,"Save"); time.sleep(3); app.go("recovered","Leave it for now","Not now")
-    blue.plug(); time.sleep(4); app.go("newpc blue in","Bring in","Not now"); print("ON PC NOW:",len(snap([DOC])),"files"); app.risk("newpc blue")
-    app.big(); app.go("newpc bring up to date","Bring them up to date","Leave it","Not now"); print("ON PC AFTER BRING:",len(snap([DOC])),"files")
-    os.makedirs("C:/Users/runneradmin/Restored",exist_ok=True); app.tab("restore"); app.press("Restore everything"); time.sleep(1); app.state("newpc all q")
+    app=FT(None); app.press("Recover the database",main=False); app.press("Recover it",main=False); app.path_dialog(DB,"Save"); time.sleep(3); app.go(tag+" recovered","Leave it for now","Not now")
+def restore_all(tag):
+    app.tab("restore"); app.press("Restore everything"); time.sleep(1)
     for k in range(4):
         if not app.dlg(): break
-        if any(d.window_text().startswith("Choose") for d in app.dlg()): app.path_dialog("C:\\Users\\runneradmin\\Restored","Choose"); break
+        if any(d.window_text().startswith("Choose") for d in app.dlg()): app.path_dialog("C:\\Restored","Choose"); break
         app.press("Restore it too","Restore them too","Restore everything",main=False)
-    app.go("newpc restored","Restore ","Back it up from here","Yes"); RR=["C:/Users/runneradmin/Restored/Papers","C:/Users/runneradmin/Restored/Photos"]; compare("new pc",WANT2,RR); app.risk("newpc end"); app.tabs("newpc end",("files",))
-    app.press("Scan now"); app.go("newpc scan","Leave it for now","Not now"); app.risk("newpc scan"); T.say(RR,[red,blue]); app.big(); app.go("newpc big","Bring them up to date","Leave it","Not now"); compare("new pc after big",WANT2,RR); app.close()
-run(a_first,b_wipe,c_between,d_blue,e_newpc)
+    app.go(tag+" restored","Restore ","Back it up from here","Back them up","Yes"); compare(tag,WANT,["C:/Restored/Papers","C:/Restored/Photos"]); app.risk(tag+" end"); print(app.next_text(),[c.window_text() for c in warnbtns(app)])
+def b_control():
+    global WANT
+    app.close(); red.unplug(); PCD.unplug(); fresh(); blue.plug(); time.sleep(2); recover("control"); restore_all("control"); app.press("Scan now"); app.go("control scan","Leave it for now","Not now"); app.close()
+def c_redblue():
+    fresh(); blue.unplug(); red.plug(); time.sleep(2); recover("RB"); blue.plug(); time.sleep(4); app.go("RB blue in","Bring in","Not now")
+    b=[c for c in warnbtns(app) if c.window_text().startswith("Restore it")]; b[0].click(); time.sleep(1.5); app.go("RB papers back",*P); compare("RB papers",WANT,ROOTS); print(app.next_text())
+    app.press("Scan now"); app.go("RB scan","Not now","Leave it for now"); compare("RB scan",WANT,ROOTS); app.risk("RB scan")
+    app.big(); app.go("RB big","Bring them up to date","Not now"); compare("RB big",WANT,ROOTS); app.tabs("RB",("files",)); app.close()
+def d_redfirst():
+    # README's words: recover from the older drive and restore from it, get to the newer drive later
+    fresh(); blue.unplug(); time.sleep(2); recover("RF"); b=[c for c in warnbtns(app) if c.window_text().startswith("Restore it")]; b[0].click(); time.sleep(1.5); app.go("RF papers back",*P); compare("RF papers",WANT,ROOTS); app.press("Scan now"); app.go("RF scan","Leave it for now"); app.risk("RF only red")
+    blue.plug(); time.sleep(4); app.go("RF blue in","Bring in","Bring them up to date","Not now"); compare("RF after bring in",WANT,ROOTS); app.big(); app.go("RF big","Bring them up to date","Not now","Leave it for now"); compare("RF end",WANT,ROOTS); app.close()
+run(a_first,b_control,c_redblue,d_redfirst)

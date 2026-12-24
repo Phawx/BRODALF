@@ -38,5 +38,5 @@ def d_everything():
 def pre():
     app.close(); red.unplug(); PCD.unplug()
 def e_all_new_folder():
-    fresh(); blue.unplug(); red.plug(); time.sleep(2); recover("EV"); blue.plug(); time.sleep(4); app.go("EV blue in","Bring in","Not now"); restore_all("EV"); app.close()
+    fresh(); red.plug(); time.sleep(2); recover("EV"); blue.plug(); time.sleep(4); app.go("EV blue in","Bring in","Not now"); restore_all("EV"); app.close()
 run(a_first,pre,e_all_new_folder)

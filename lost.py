@@ -126,7 +126,7 @@ OLD=[]
 def drive_shas(d):
     r=set()
     for q in d.d.rglob('*'):
-        if q.is_file() and 'catalog-' not in q.name: r.add(H(q.read_bytes()))
+        if 'System Volume' not in str(q) and q.is_file() and 'catalog-' not in q.name: r.add(H(q.read_bytes()))
     return r
 def main():
     (W/'homedir').mkdir(parents=True); 

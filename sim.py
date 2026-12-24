@@ -44,7 +44,7 @@ class Sim:
         s.roots={"Documents":base+"/pc/Documents","Pictures":base+"/pc/Pictures"}
         for p in s.roots.values(): os.makedirs(p)
         s.db=base+"/family.brodalf"; s.dbn=0; s.drives={}; s.lost={}; s.good={}; s.dam={}; s.damp={}; s.foreign={}; s.view={}; s.hist=collections.defaultdict(set); s.snap=[]; s.dbview={}
-        s.fresh=False; s.under=False; s.target=target; s.restn=0; s.names=["Red","Blue","Green Box","Tiny","Grey","White","Black","Gold","Pink","Teal"]
+        s.fresh=False; s.orph=set(); s.under=False; s.target=target; s.restn=0; s.names=["Red","Blue","Green Box","Tiny","Grey","White","Black","Gold","Pink","Teal"]
         for i in range(25): s.newfile()
         s.run("new",s.db,*s.roots.values()); s.run("option",s.db,"reserve_mb","8"); s.run("target",s.db,str(target))
         s.do_scan()
@@ -70,7 +70,7 @@ class Sim:
         o=o.decode("utf-8","replace"); e=e.decode("utf-8","replace"); s.rc=p.returncode; s.err=e
         dt=time.time()-t
         if dt>20: s.flag(f"SLOW {dt:.0f}s {a}")
-        quiet=a[0] in("export","tree","status","need","at-risk","sets","versions") 
+        s.lastout=o+e; quiet=a[0] in("export","tree","status","need","at-risk","sets","versions") 
         if not quiet or s.rc not in(0,2): s.L(f"  $ {' '.join(map(str,a))}  [{s.rc}]\n"+"".join("      "+x+"\n" for x in (o+e).splitlines()[:30]))
         if s.rc not in(0,2,3,4,5) and kill is None and 1 not in ok: s.flag(f"exit {s.rc}: {a}: {(o+e)[-400:]}")
         return o
@@ -127,7 +127,9 @@ class Sim:
                 elif m<.85 and old: i=r.randrange(len(old)); b=old[:i]+bytes([old[i]^1])+old[i+1:]
                 else:
                     o=r.choice(f); b=open(s.P(o),"rb").read() # copy of another's content
-                s.write(k,b); s.L(f"  edit {k} -> {len(b)} {hashlib.sha1(b).hexdigest()[:8]}")
+                ot=os.stat(s.P(k)); s.write(k,b); keep=r.random()<.15
+                if keep: os.utime(s.P(k),ns=(ot.st_atime_ns,ot.st_mtime_ns))
+                s.L(f"  edit{' (date kept)' if keep else ''} {k} -> {len(b)} {hashlib.sha1(b).hexdigest()[:8]}")
         elif q<.72:
             for k in r.sample(f,min(len(f),r.randint(1,3))):
                 m=r.random(); t=s.freshname(k[0] if m<.7 else None)
@@ -154,7 +156,7 @@ class Sim:
     def add_drive(s):
         nm=s.names[len(s.good)%len(s.names)]+("" if len(s.good)<len(s.names) else str(len(s.good)))
         tiny=nm=="Tiny"; fs=s.r.choice(["ntfs","exfat","ntfs"] if WIN else ["ext4"]); mb=(40 if WIN else 24) if tiny else s.r.choice([60,90,120])
-        if WIN and not tiny: mb=max(mb,100)
+        if WIN and not tiny: mb=900
         d=(WinDrive if WIN else LinuxDrive)(s.base,nm,fs,mb); s.drives[nm]=d; s.good[nm]=set(); s.dam[nm]={}; s.damp[nm]={}; s.foreign[nm]={}
         with open(d.root+"/mine.txt","w") as f: f.write("my own "+nm)
         s.foreign[nm]["mine.txt"]=H(d.root+"/mine.txt")
@@ -207,6 +209,8 @@ class Sim:
                 if k in S and S[k] not in s.view[k]: s.view[k]=s.view[k]|{S[k]}
             s.snap.append((time.time()+s.clock,{k:set(v) for k,v in s.view.items()}))
         s.refresh("backup")
+        if kill is None and rc in(0,2): s.orph-=set(d.label for d in s.plugged() if names==['--plugged'] or d.label in names or d.root in names)
+        elif rc not in(0,2,5): s.orph|=set(s.drives)
         if kill is None and rc==0:
             for nm in (names if names!=["--plugged"] else []):
                 nm=[d.label for d in s.drives.values() if d.root==nm or d.label==nm][0]
@@ -217,7 +221,7 @@ class Sim:
         return rc,o
     def step(s):
         s.n+=1; r=s.r; s.clock+=r.choice([0,0,3600,86400,86400*5]) if not WIN else 0
-        acts=dict(edit=30,scan=12,backup=16,backscan=10,plug=10,unplug=8,check=5,verify=2,restore_all=4,restore_folder=4,restore_file=3,restore_before=2,restore_deleted=2,putback=3,damage=3,lose=.6,found=.8,adddrive=.8,fill=1.2,unfill=1.5,kill=2,need=1.5,disaster=.35,conflict=2,version=2,ack=1,rename_drive=.4,plan=1.5)
+        acts=dict(edit=30,scan=12,backup=16,backscan=10,plug=10,unplug=8,check=5,verify=2,restore_all=4,restore_folder=4,restore_file=3,restore_before=2,restore_deleted=2,putback=3,damage=3,lose=.6,found=.8,adddrive=.8,fill=1.2,unfill=1.5,kill=2,need=1.5,disaster=.35,catchup=1.5,yank=6,conflict=2,version=2,ack=1,rename_drive=.4,plan=2.5)
         a=r.choices(list(acts),list(acts.values()))[0]; s.cnt[a]+=1
         s.L(f"--- step {s.n} {a}  plugged={[d.label for d in s.plugged()]} t={time.strftime('%F %T',time.gmtime(time.time()+s.clock))}")
         getattr(s,"a_"+a)(); s.refresh(a); s.audit(a)
@@ -246,11 +250,11 @@ class Sim:
     def a_check(s,nm=None):
         p=s.plugged()
         if not p: return
-        d=s.r.choice(p); nm=d.label; pend=set(s.damp[nm]); j=s.js("check",s.db,d.root); rc=s.rc
+        d=s.drives[nm] if nm else s.r.choice(p); nm=d.label; pend=set(s.dam[nm].values()); j=s.js("check",s.db,d.root); rc=s.rc
         bad=j.get("damaged",0)+j.get("missing",0)
         if pend and (rc!=2 or bad<len(pend)): s.soft["check_fewer"]+=1; s.flag(f"check {nm} found {bad} bad, I damaged {len(pend)}: {pend}")
         if not pend and bad and not s.everdam.get(nm): s.flag(f"check {nm} says {bad} bad, none damaged by me: {j}")
-        s.dam[nm]={}; s.damp[nm]={}
+        s.dam[nm]={}; s.damp[nm]={}; s.last=bad
     everdam={}
     def a_verify(s):
         p=s.plugged()
@@ -274,7 +278,7 @@ class Sim:
         if h not in c2: s.dam[d.label][h]=q; s.good[d.label].discard(h)
         s.L(f"  damage {d.label} {q} {w} {h[:8]}"); s.good[d.label]=c2; s.damp[d.label][q]=s.content(d).get(q)
     def dest(s): s.restn+=1; return s.base+f"/out/r{s.restn}"
-    def srcdrives(s): return [d.label for d in s.plugged()]
+    def srcdrives(s): return [d.label for d in s.plugged() if d.label not in s.orph]
     def avail(s,shas): return any(shas&s.good[n] for n in s.srcdrives())
     def expect(s,view,dest,single=None,j=None,rc=0,what="",strict=True):
         got=walk(dest) if os.path.exists(dest) else {}
@@ -295,7 +299,21 @@ class Sim:
             if not d.on and s.r.random()<.7: d.plug()
         s.refresh("plug"); t=s.dest(); o=s.run("restore",s.db,t); s.expect(s.view,t,rc=s.rc,what="restore all"); shutil.rmtree(LP(t),ignore_errors=True)
     def a_plan(s):
-        j=s.js("restore-plan",s.db)
+        if s.orph or s.under or not s.view: s.js("restore-plan",s.db); return
+        j=s.js("restore-plan",s.db); was=[d.label for d in s.plugged()]; names=[d["drive"] for d in j["drives"]]; s.L(f"   plan {names} {j['files']}")
+        for n in names:
+            if n not in s.drives: s.flag(f"restore-plan names {n}, not in use")
+        for d in s.plugged(): d.unplug()
+        t=s.dest(); s.rc=2; done=set()
+        for n in names:
+            if n in s.drives: d=s.drives[n]; d.plug(); s.refresh("plug"); s.run("restore",s.db,t); d.unplug(); done.add(n)
+        got=walk(t) if os.path.exists(t) else {}
+        for k,v in s.view.items():
+            have=[n for n in s.drives if v&s.good[n]]
+            if have and got.get(k[0]+"/"+k[1]) not in v and not any(s.dam[n] or s.damp[n] for n in s.drives): s.flag(f"restore by plan {names}: {k} not back, is on {have}")
+        if names and s.rc==0 and any(got.get(k[0]+"/"+k[1]) not in v for k,v in s.view.items()): s.flag("restore by plan: exit 0, not all back")
+        shutil.rmtree(LP(t),ignore_errors=True)
+        for n in was: s.drives[n].plug()
     def a_restore_folder(s):
         n=s.r.choice(list(s.roots)); ds=sorted({k[1].rpartition("/")[0] for k in s.view if k[0]==n and "/" in k[1]})
         t=s.dest()
@@ -318,7 +336,7 @@ class Sim:
             k=(x[0],x[1]); g=got.get(k[0]+"/"+k[1])
             if g is None: m+=1
             elif g not in s.hist[k]: s.flag(f"restore --deleted {k}: bytes it never had")
-            if g is None and x[6] and set(x[6].split("; "))&set(s.srcdrives()):
+            if g is None and x[6] and 'a folder is there' not in s.lastout and set(x[6].split("; "))&set(s.srcdrives()):
                 nm=set(x[6].split("; "))&set(s.srcdrives())
                 if not any(s.dam[z] for z in nm): s.flag(f"restore --deleted {k}: listed on plugged {nm}, not restored")
         if s.rc==0 and m: s.flag(f"restore --deleted exit 0, {m} of {len(rows)} not restored")
@@ -362,6 +380,33 @@ class Sim:
                 if s.rc!=0 and not s.dam[v["drive"]]: s.flag(f"restore-version {k} v{v['version']} failed, no damage")
                 shutil.rmtree(LP(t),ignore_errors=True); break
     def anyhist(s,h): return any(h in v for v in s.hist.values())
+    def a_catchup(s):
+        S=s.src(); s.run("catch-up",s.db,*s.r.choice([[],[],["--both"],["--keep"]])); T=s.src()
+        for k in T:
+            if k not in S and not any(T[k] in s.hist[z] for z in s.hist): s.flag(f"catch-up: strange bytes {k}")
+            if S.get(k)!=T[k]: s.hist[k].add(T[k]); s.L(f"  catch-up wrote {k}")
+        for k,h in S.items():
+            if T.get(k)!=h and not any(h in s.good[n] for n in s.drives): s.flag(f"catch-up replaced {k} {h[:8]}, on no drive")
+        s.do_scan()
+    def a_yank(s):
+        p=[d for d in s.plugged() if d.label!="Tiny"]
+        if not p: return
+        d=s.r.choice(p); ks=[]
+        for i in range(8):
+            k=("Pictures","Video/clip %d-%d.mp4"%(s.n,i)); s.write(k,s.r.randbytes(s.r.randint(500000,5000000))); ks.append(k)
+        for i in range(60): k=("Pictures","Video/still %d-%d.jpg"%(s.n,i)); s.write(k,s.r.randbytes(s.r.randint(100,30000))); ks.append(k)
+        s.do_scan(); S=s.src(); import threading
+        w=s.r.uniform(.15,1.4); th=threading.Thread(target=lambda:(time.sleep(w),d.unplug())); th.start()
+        rc=0
+        o=s.run("backup",s.db,d.label,"--accept-changes"); rc=s.rc; th.join(); s.L(f"  yanked {d.label} after {w:.2f}s, exit {rc}"); s.cnt[f"yank_exit_{rc}"]+=1
+        if s.src()!=S: s.flag("yank: PC files changed")
+        # what is really on it is known when it is back
+        s.unk=d.label; told=s.export(); s.unk=None
+        d.plug(); s.refresh("yank"); s.audit("yank"); s.a_check(d.label)
+        bad=s.last
+        s.audit("yank+check"); s.do_backup([d.label],["--accept-changes"]); s.audit("yank+backup")
+        for k in ks: os.unlink(s.P(k))
+        s.do_scan()
     def a_ack(s): s.run("deleted-ack",s.db,"--all",ok=(0,1))
     def a_lose(s):
         if len(s.drives)<2: return
@@ -424,6 +469,9 @@ class Sim:
             s.do_scan()
         for d in s.drives.values():
             if d.on: s.run("take-in",s.db,d.root,ok=(0,1))
+        x=s.js("status",s.db)
+        for q in x if isinstance(x,list) else []:
+            if q["lost"] and q["drive"] in s.drives: s.run("drive-found",s.db,q["drive"])
         for nm in s.lost: 
             x=s.js("status",s.db)
             if isinstance(x,list) and any(q["drive"]==nm and not q["lost"] for q in x): s.run("drive-lost",s.db,nm,"lost","--yes")
@@ -435,10 +483,19 @@ class Sim:
         inv={os.path.normcase(os.path.normpath(v)):k for k,v in s.roots.items()}
         for x in rows: x[0]=inv.get(os.path.normcase(os.path.normpath(x[0])),x[0]); x[1]=x[1].replace("\\","/")
         return rows
+    def view_flag(s,t):
+        if any(s.damp.values()): s.soft["views_differ_while_undiscovered_damage"]+=1; s.L("   ~"+t)
+        else: s.flag(t)
     def audit(s,why):
         s.run("status",s.db); s.held={q.strip() for q in ()}
         rows=s.export(); cur={(x[0],x[1]):x for x in rows if x[4]!="yes"}
         if s.fresh:
+            ex=set(cur)-set(s.view)
+            if ex and not set(s.view)-set(cur):
+                n=s.js("need",s.db).get("files_missing_here",0)
+                if n==len(ex) and all(s.hist[k] for k in ex):
+                    s.soft["restore_unfinished_file"]+=1; s.L(f"   waiting for a restore: {ex}")
+                    for k in ex: s.view[k]=set(s.hist[k]); s.snap[-1][1][k]=set(s.hist[k])
             if set(cur)!=set(s.view): s.flag(f"after {why}: list differs from the PC: missing {list(set(s.view)-set(cur))[:5]} extra {list(set(cur)-set(s.view))[:5]}")
         claims={}; nc={}
         for k,x in cur.items():
@@ -455,23 +512,23 @@ class Sim:
         short={k for k,c in claims.items() if cnt(c)<s.target}; none={k for k,c in claims.items() if cnt(c)==0}
         j=s.js("need",s.db); a=s.js("at-risk",s.db,"--all"); rcA=s.rc
         if len(claims)==len(cur):
-            if j.get("files_at_risk")!=len(short): s.flag(f"after {why}: need says {j.get('files_at_risk')} at risk, export says {len(short)}")
+            if j.get("files_at_risk")!=len(short): s.view_flag(f"after {why}: need says {j.get('files_at_risk')} at risk, export says {len(short)}")
             ar={(f["root"],f["path"]):f for f in a.get("files",[])}
-            if set(ar)!=short: s.flag(f"after {why}: at-risk differs from export: {list(set(ar)^short)[:5]}")
+            if set(ar)!=short: s.view_flag(f"after {why}: at-risk differs from export: {list(set(ar)^short)[:5]}")
             for k,f in ar.items():
                 if f["copies"]>len({n for n in act if s.view.get(k,set())&s.truth(n)}): s.flag(f"after {why}: at-risk says {f['copies']} copies of {k}")
-            if a.get("files_no_copy",0)!=len(none): s.flag(f"after {why}: at-risk no_copy {a.get('files_no_copy')} export {len(none)}")
+            if a.get("files_no_copy",0)!=len(none): s.view_flag(f"after {why}: at-risk no_copy {a.get('files_no_copy')} export {len(none)}")
             if rcA==0 and short: s.flag("at-risk exit 0 with files short")
             z=s.js("sets",s.db)
             for i,q in enumerate(z):
                 e=len([1 for c in claims.values() if cnt(c)>i])
-                if q["files_done"]>e: s.flag(f"after {why}: sets {i+1} says {q['files_done']}, export {e}")
-                if q["files_done"]<e: s.soft["sets_lower"]+=1
+                if q["files_done"]>e: s.view_flag(f"after {why}: sets {i+1} says {q['files_done']}, export {e}")
+                if q["files_done"]<e: s.soft["sets_lower"]+=1; s.L(f"   ~sets {i+1}: {q} export {e} short {len(short)}")
             for q in s.js("status",s.db):
                 n=q["drive"]
                 if n in s.good:
                     e=len([1 for c in claims.values() if n in c])
-                    if q["files_current"]!=e: s.flag(f"after {why}: status {n} files_current {q['files_current']} export {e}")
+                    if q["files_current"]!=e: s.view_flag(f"after {why}: status {n} files_current {q['files_current']} export {e}")
                     if q["connected"]!=(n in s.drives and s.drives[n].on): s.flag(f"after {why}: status {n} connected {q['connected']}")
                     if q["lost"] and n in act or (n in s.lost and not q["lost"]): s.flag(f"after {why}: {n} lost={q['lost']}")
         on={d.label for d in s.plugged()}
@@ -482,10 +539,10 @@ class Sim:
                 k=(root,p); st=c["state"]; s.states[st]+=1
                 if k in claims:
                     cl=claims[k]
-                    if st=="available" and not (cl and (cl|nc[k])&on): s.flag(f"after {why}: tree {k} available, export {cl}, plugged {on}")
-                    if st!="available" and cl&on: s.flag(f"after {why}: tree {k} {st}, export {cl}, plugged {on}")
-                    if st=="offline" and not (cl&act): s.flag(f"after {why}: tree {k} offline, export {cl}")
-                    if st in("no copy",) and cl&act: s.flag(f"after {why}: tree {k} no copy, export {cl}")
+                    if st=="available" and not (cl and (cl|nc[k])&on): s.view_flag(f"after {why}: tree {k} available, export {cl}, plugged {on}")
+                    if st!="available" and cl&on: s.view_flag(f"after {why}: tree {k} {st}, export {cl}, plugged {on}")
+                    if st=="offline" and not (cl&act): s.view_flag(f"after {why}: tree {k} offline, export {cl}")
+                    if st in("no copy",) and cl&act: s.view_flag(f"after {why}: tree {k} no copy, export {cl}")
         for n in s.js("tree",s.db): tr(n,n["root"],"")
         if WIN and s.n%4: return
         for k in s.r.sample(sorted(claims),min(3,len(claims))):

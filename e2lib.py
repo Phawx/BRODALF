@@ -120,13 +120,21 @@ class A2(App):
             time.sleep(.3)
         print("   !! still busy after",t); return False
     def path_dialog(s,path,ok):
-        time.sleep(1.5)
-        for w in s.dlg():
-            es=[c for c in w.descendants(class_name="Edit") if c.is_visible() and c.control_id() in(1152,1001,1148)]
-            if es:
-                es[-1].set_edit_text(str(path)); time.sleep(.5)
-                for b in w.descendants(class_name="Button"):
-                    if b.is_visible() and b.window_text().replace("&","").startswith(ok): b.click(); time.sleep(1.5); print("   > path",path,ok); return True
+        end=time.time()+25
+        while time.time()<end:
+            time.sleep(1)
+            for w in s.dlg():
+                try:
+                    es=[c for c in w.descendants(class_name="Edit") if c.is_visible() and c.control_id() in(1152,1001,1148)]
+                    if es and any(b.window_text().replace("&","").startswith(ok) for b in w.descendants(class_name="Button")):
+                        time.sleep(1); es[-1].set_edit_text(str(path)); time.sleep(.5); h=w.handle
+                        for b in w.descendants(class_name="Button"):
+                            if b.is_visible() and b.window_text().replace("&","").startswith(ok):
+                                b.click(); time.sleep(1.5)
+                                if any(x.handle==h for x in s.dlg()): time.sleep(2)
+                                if any(x.handle==h for x in s.dlg()): b.click(); time.sleep(2)
+                                print("   > path",path,ok); return True
+                except Exception as e: print("path_dialog",str(e)[:80])
         print("   !! no path dialog"); return False
     def tab(s,name):
         m={"files":0,"next":1,"local":2,"starred":3,"encrypt":4,"restore":5}[name]
@@ -182,7 +190,7 @@ def newdb(app,PIC):
     for p in (DOC,PIC): app.press("Add a folder"); app.path_dialog(p,"Choose")
     app.press("Next"); app.path_dialog(DB,"Save"); app.idle()
 def setup_drive(app,label,mb=6000):
-    d=Drive(label,mb=mb); time.sleep(4); app.press("Set it up"); app.press("Set up drive"); time.sleep(1.5); app.press("Back up now"); app.idle(); return d
+    d=Drive(label,mb=mb); [time.sleep(1) for _ in range(20) if not app.dlg()]; time.sleep(1); app.press("Set it up"); time.sleep(1); app.press("Set up drive"); [time.sleep(1) for _ in range(20) if not app.dlg()]; app.press("Back up now"); app.idle(); return d
 def swap_letter(drv,new):
     old=drv.letters[0]; drv.plug(); diskpart([f"select volume {old}",f"remove letter={old}",f"assign letter={new}"]); drv.letters=[new]; time.sleep(2)
 def run(*fs):

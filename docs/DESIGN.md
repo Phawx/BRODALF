@@ -1828,7 +1828,11 @@ contents are found at that name, and it is that file, not a new one), and one
 deleted later that is here, or left under a name that its file no longer has (`BD_PARTED_DELETED`). Backups take them as they are.
 `bd_catch_up` gives renamed files their last names, `bd_behind_beside` restores
 the other version beside, and `bd_behind_keep` clears the marks; each goes by
-itself once it no longer says anything. A file that waits for a version that no
+itself once it no longer says anything. Names that wait for one another are
+given in turn. A file deleted there gives way where a folder is to come: it is
+put aside like an older version; one worked on here stays, and the folder waits.
+Files so deleted, once they are gone here too, are no news, and do not count
+when a scan asks whether a folder is still the root. A file that waits for a version that no
 drive has a good copy of any more waits for nothing: the next scan takes it as
 it is and says so.
 `tests/r2_h1_behind.c` tries it on random PCs. `tests/r5_q1_newpc.py` loses

@@ -29,7 +29,7 @@
 
 /* The tables below. A file with other ones is of another version of
  * BRODALF, and is refused. */
-#define BD_SCHEMA_VERSION 102
+#define BD_SCHEMA_VERSION 103
 #define BD_STR2(x) #x
 #define BD_STR(x) BD_STR2(x)
 
@@ -305,6 +305,16 @@ static const char *SCHEMA_SQL =
     /* Files a restore into their backup root was asked for and has not
      * brought back yet (bd_waits_settle, behind.c). */
     "CREATE TABLE restore_waits(node_id INTEGER PRIMARY KEY REFERENCES nodes(id) ON DELETE CASCADE);"
+    /* The scans that read a root's folder on this PC since it is not known
+     * how its files stand there (behind.c): what these jobs changed was found
+     * in it, and nothing else was. look_waits: the files that were behind
+     * when the first of them began. Both go when one went through all of
+     * the root. */
+    "CREATE TABLE folder_looks("
+    "  source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,"
+    "  job_id INTEGER NOT NULL,"
+    "  PRIMARY KEY(source_id, job_id)) WITHOUT ROWID;"
+    "CREATE TABLE look_waits(node_id INTEGER PRIMARY KEY REFERENCES nodes(id) ON DELETE CASCADE);"
     /* Jobs that write or mark, while they run (jobcut.c). cut: one found
      * here when the database was opened, so it never ended. */
     "CREATE TABLE jobs_open("
@@ -956,6 +966,9 @@ static bd_status open_db(bd_catalog *cat, int recovered)
         bd_drives_sql(cat) != 0)
         return bd_fail_db(cat, "cannot create session tables");
     if (bd_history_begin(cat) != 0 || bd_dirty_begin(cat) != 0) return bd_fail_db(cat, "cannot create session tables");
+    /* What a scan found that was killed before it was held against the last
+     * backup. */
+    if (!cat->recovering && bd_behind_opened(cat) != 0) return bd_fail_db(cat, "cannot open the database");
     return BD_OK;
 }
 

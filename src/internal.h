@@ -1185,9 +1185,12 @@ int bd_catalog_copy_block(const char *path, int recovery, uint8_t block[BD_KEY_B
  * up for (recover.c). */
 void bd_recover_lacks_scanned(bd_catalog *cat);
 
-/* behind.c: before a scan looks at the files, and in the transaction that
- * matches moved files, after that. 0, or -1. */
-int bd_behind_scan_begin(bd_catalog *cat);
+/* behind.c: as a scan begins to read a root's folder, in its transaction;
+ * before moved files are matched, and after that, in one transaction; and
+ * when the database is opened, for a scan that was killed. 0, or -1. */
+int bd_behind_look(bd_catalog *cat, int64_t source_id);
+int bd_behind_before_moves(bd_catalog *cat);
+int bd_behind_opened(bd_catalog *cat);
 int bd_behind_scan_end(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn log, void *log_ctx);
 /* The files a restore into their own root was asked for (restore_waits), as
  * they are now: one that is there waits no more; one that is not, and that a

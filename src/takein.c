@@ -8,7 +8,10 @@
  * contents by their checksum. All is one transaction, and nothing outside
  * the database is touched.
  *
- * What the open database says is on this PC stays so. In three steps:
+ * What the open database says is on this PC stays so; of a root whose folder
+ * no scan went through yet since the database was recovered it says nothing
+ * (behind.c), and there each file is then as it was backed up last, on either
+ * side: with that name, or deleted. In three steps:
  *
  *  - The jobs of theirs that this one lacks get numbers among its own: each
  *    after the ones it came after there, and beside those of here by the
@@ -43,13 +46,15 @@ typedef struct {
     job_list mine, theirs;
     int64_t job; /* this one */
     bd_take_in_stats *st;
+    struct moving *moves; /* files that get another place, all at the end (places_give) */
+    size_t n_moves, cap_moves;
     sqlite3_stmt *q[40];
 } taking;
 
 enum {
     Q_T_PAST, Q_T_NODE, Q_M_PAST, Q_M_NODE, Q_FIND_ID, Q_FIND_BIRTH, Q_FIND_AT, Q_FIND_FOLD, Q_MAP_NODE, Q_MAPPED_NODE, Q_T_VERSIONS, Q_M_VERSION,
     Q_ADD_VERSION, Q_MAP_VERSION, Q_MAPPED_VERSION, Q_ADD_NODE, Q_PAST_DROP, Q_PAST_ADD, Q_SINCE, Q_ROW, Q_PARTED, Q_PARTED_DROP, Q_OLDER_JOB,
-    Q_PLACE
+    Q_PLACE, Q_UNKNOWN, Q_LOOKED, Q_THEIRS_AT, Q_THEIRS_ELSEWHERE, Q_UNSETTLED
 };
 
 static bd_status fails(taking *k) { return bd_fail_db(k->cat, "take in what the other copy of the database knows"); }
@@ -158,7 +163,7 @@ static int cmp_uid(const void *a, const void *b)
 /* Every column that holds a job's number. */
 static const char *const JOB_COLUMNS[][2] = {
     {"nodes", "since"}, {"versions", "first_job"}, {"versions", "taken_job"}, {"media", "through_job"}, {"copies", "job"}, {"alarms", "first_job"},
-    {"alarms", "found_job"}, {"alarms", "accepted_job"}, {"stars", "after_job"}, {"encrypt_paths", "after_job"}, {"root_scans", "job_id"}, {"jobs", "id"},
+    {"alarms", "found_job"}, {"alarms", "accepted_job"}, {"stars", "after_job"}, {"encrypt_paths", "after_job"}, {"root_scans", "job_id"}, {"folder_looks", "job_id"}, {"jobs", "id"},
 };
 
 /* The jobs of here get the numbers they have in the end. */
@@ -185,7 +190,7 @@ static int jobs_shift(taking *k)
     /* What is unique goes far up first, so that none meets another on the way. */
     for (size_t i = 0; i < sizeof(JOB_COLUMNS) / sizeof(JOB_COLUMNS[0]) && !rc; i++) {
         const char *t = JOB_COLUMNS[i][0], *c = JOB_COLUMNS[i][1];
-        int unique = strcmp(t, "jobs") == 0 || strcmp(t, "root_scans") == 0;
+        int unique = strcmp(t, "jobs") == 0 || strcmp(t, "root_scans") == 0 || strcmp(t, "folder_looks") == 0;
         snprintf(sql, sizeof(sql), "UPDATE main.%s SET %s=" SHIFTED("") "+%lld WHERE %s>=%lld", t, c, c, c, (long long)(unique ? far : 0), c, (long long)from);
         rc = bd_exec(cat, sql);
         if (unique && !rc) {
@@ -204,16 +209,15 @@ static int jobs_shift(taking *k)
         rc = bd_exec(cat, sql);
     }
 #undef SHIFTED
-    /* Settings that begin with one: behind.c's, and the scan's note of moves
-     * it did not match yet. */
+    /* A setting that is one: the scan's note of moves it did not match yet. */
     for (size_t i = first; i < k->mine.n && !rc; i++) {
         if (k->mine.v[i].to == k->mine.v[i].id) continue;
-        snprintf(sql, sizeof(sql), "UPDATE main.settings SET value='#%lld'||substr(value,length('%lld')+1) WHERE (key='moves_left' OR key GLOB 'catch_up.*')"
+        snprintf(sql, sizeof(sql), "UPDATE main.settings SET value='#%lld'||substr(value,length('%lld')+1) WHERE key='moves_left'"
                                    " AND CAST(value AS INTEGER)=%lld AND value NOT GLOB '#*'",
                  (long long)k->mine.v[i].to, (long long)k->mine.v[i].id, (long long)k->mine.v[i].id);
-        rc = one(cat, "SELECT EXISTS(SELECT 1 FROM main.settings WHERE key='moves_left' OR key GLOB 'catch_up.*')") > 0 ? bd_exec(cat, sql) : 0;
+        rc = one(cat, "SELECT EXISTS(SELECT 1 FROM main.settings WHERE key='moves_left')") > 0 ? bd_exec(cat, sql) : 0;
     }
-    return rc ? rc : bd_exec(cat, "UPDATE main.settings SET value=substr(value,2) WHERE (key='moves_left' OR key GLOB 'catch_up.*') AND value GLOB '#*';"
+    return rc ? rc : bd_exec(cat, "UPDATE main.settings SET value=substr(value,2) WHERE key='moves_left' AND value GLOB '#*';"
                                   " DROP TABLE temp.job_shift");
 }
 
@@ -680,9 +684,45 @@ static int story_ends(taking *k, story *s, const was *now)
     return 0;
 }
 
+static int there(const was *w) { return !(w->state & (BD_PAST_DELETED | BD_PAST_LEFT_OUT)); }
+
+/* What only this side did to the file since the two last had it alike. A job
+ * that both know may stand after one that only one of them knows, and then
+ * its row has what that one did too; so it is asked of each thing who did it
+ * last, and from what. */
+typedef struct {
+    int alike;     /* a job that both know saw it */
+    int changed;   /* its contents, or that it is there; to what they were: no change */
+    int moved;
+    int64_t from;  /* changed: the version before that, 0 when it was not there */
+} since_alike;
+
+static since_alike since_of(const story *s)
+{
+    since_alike r = {0, 0, 0, 0};
+    const was *before = NULL, *place = NULL;
+    for (size_t i = 0; i < s->n; i++) {
+        const was *w = &s->v[i], *prev = i ? w - 1 : NULL;
+        r.alike |= !w->ours;
+        if (!prev || prev->version != w->version || there(prev) != there(w)) {
+            if (!w->ours) r.changed = 0;
+            else if (!r.changed) r.changed = 1, before = prev;
+        }
+        if (!prev || !same_place(prev, w)) {
+            if (!w->ours) r.moved = 0;
+            else if (!r.moved) r.moved = 1, place = prev;
+        }
+    }
+    const was *last = s->n ? &s->v[s->n - 1] : NULL;
+    if (r.changed && before && there(before) == there(last) && before->version == last->version) r.changed = 0;
+    if (r.moved && place && same_place(place, last)) r.moved = 0;
+    r.from = r.changed && before && there(before) ? before->version : 0;
+    return r;
+}
+
 /* ---- which file here is which of theirs ---------------------------------------- */
 
-enum { HOW_ID = 1, HOW_PLACE, HOW_BESIDE, HOW_NEW }; /* temp.take_nodes.how; BESIDE: only its versions go to the file of its name here */
+enum { HOW_ID = 1, HOW_PLACE, HOW_BESIDE, HOW_NEW, HOW_HELD /* new, and its place is still another file's */ }; /* temp.take_nodes.how; BESIDE: only its versions go to the file of its name here */
 
 static int64_t mapped(taking *k, int which, const char *sql, int64_t id, int *how)
 {
@@ -696,6 +736,55 @@ static int64_t mapped(taking *k, int which, const char *sql, int64_t id, int *ho
     }
     sqlite3_reset(q);
     return m;
+}
+
+/* The person has not settled yet that it has an earlier name here: that is no
+ * move by anyone. */
+static int name_unsettled(taking *k, int64_t node)
+{
+    sqlite3_stmt *q = st(k, Q_UNSETTLED, "SELECT 1 FROM main.parted WHERE node_id=?1 AND kind=" BD_STR(BD_PARTED_NAME));
+    if (!q) return 0;
+    sqlite3_bind_int64(q, 1, node);
+    int yes = sqlite3_step(q) == SQLITE_ROW;
+    sqlite3_reset(q);
+    return yes;
+}
+
+/* Nothing is known of how the files of this root (as numbered here) are on
+ * this PC (behind.c): the rows only say how they were backed up last. */
+static int root_unknown(taking *k, int64_t root)
+{
+    sqlite3_stmt *q = st(k, Q_UNKNOWN, "SELECT EXISTS(SELECT 1 FROM main.settings WHERE key='catch_up.'||?1) OR EXISTS(SELECT 1 FROM temp.take_roots WHERE m=?1 AND added)");
+    if (!q) return 0;
+    sqlite3_bind_int64(q, 1, root);
+    int yes = sqlite3_step(q) == SQLITE_ROW && sqlite3_column_int(q, 0);
+    sqlite3_reset(q);
+    return yes;
+}
+
+/* Job job read the folder of the root on this PC. */
+static int job_looked(taking *k, int64_t root, int64_t job)
+{
+    sqlite3_stmt *q = st(k, Q_LOOKED, "SELECT 1 FROM main.folder_looks WHERE source_id=?1 AND job_id=?2");
+    if (!q) return 0;
+    sqlite3_bind_int64(q, 1, root);
+    sqlite3_bind_int64(q, 2, job);
+    int yes = sqlite3_step(q) == SQLITE_ROW;
+    sqlite3_reset(q);
+    return yes;
+}
+
+/* They have a file other than their id at this place, there still or deleted. */
+static int place_wanted(taking *k, int64_t root, const char *rel, int64_t id)
+{
+    sqlite3_stmt *q = st(k, Q_THEIRS_AT, "SELECT 1 FROM temp.take_roots r JOIN theirs.nodes x ON x.source_id=r.t AND x.rel_path=?2 AND x.is_dir=0 WHERE r.m=?1 AND x.id<>?3");
+    if (!q) return 0;
+    sqlite3_bind_int64(q, 1, root);
+    sqlite3_bind_text(q, 2, rel, -1, SQLITE_STATIC);
+    sqlite3_bind_int64(q, 3, id);
+    int yes = sqlite3_step(q) == SQLITE_ROW;
+    sqlite3_reset(q);
+    return yes;
 }
 
 static int64_t root_here(taking *k, int64_t root)
@@ -781,6 +870,26 @@ static int64_t node_find(taking *k, int64_t id, const story *s, int is_dir, int 
         return -1;
     }
     *how = job_is_ours(k, m.v[0].job) ? HOW_PLACE : HOW_BESIDE;
+    /* ... or was, when both last had it, and has another place there now:
+     * then this one is a file of its own, and gets the name once that one
+     * has its new place (places_give). */
+    if (*how == HOW_BESIDE) {
+        for (size_t i = 0; i < m.n; i++) m.v[i].ours = job_is_ours(k, m.v[i].job);
+        sqlite3_stmt *q = st(k, Q_THEIRS_ELSEWHERE, "SELECT 1 FROM theirs.nodes x JOIN temp.take_roots r ON r.t=x.source_id WHERE x.id=?1 AND x.is_dir=0 AND (r.m, x.rel_path) IS NOT (?2, ?3)");
+        if (!q) {
+            story_free(&m);
+            return -1;
+        }
+        sqlite3_bind_int64(q, 1, at);
+        sqlite3_bind_int64(q, 2, now->root);
+        sqlite3_bind_text(q, 3, now->rel, -1, SQLITE_STATIC);
+        int elsewhere = !is_dir && sqlite3_step(q) == SQLITE_ROW;
+        sqlite3_reset(q);
+        if (elsewhere && (!since_of(&m).moved || name_unsettled(k, at))) {
+            *how = HOW_HELD;
+            at = 0;
+        }
+    }
     story_free(&m);
     return at;
 }
@@ -960,40 +1069,177 @@ static int64_t folder_for(taking *k, int64_t root, const char *rel, int alive, i
     return parent;
 }
 
-static int there(const was *w) { return !(w->state & (BD_PAST_DELETED | BD_PAST_LEFT_OUT)); }
+/* A file whose row gets the place it has there: with all the others, once
+ * every file was gone through, as one may get the place another leaves.
+ * here: where its row is, or NULL for a new one, which has none yet. */
+typedef struct moving {
+    int64_t node, root, here_root;
+    char *to, *here;
+    story s;       /* what it was until this job */
+    was end;       /* how it is in the end, but for the place */
+    int alive, stays;
+} moving;
 
-/* What only this side did to the file since the two last had it alike. A job
- * that both know may stand after one that only one of them knows, and then
- * its row has what that one did too; so it is asked of each thing who did it
- * last, and from what. */
-typedef struct {
-    int alike;     /* a job that both know saw it */
-    int changed;   /* its contents, or that it is there; to what they were: no change */
-    int moved;
-    int64_t from;  /* changed: the version before that, 0 when it was not there */
-} since_alike;
-
-static since_alike since_of(const story *s)
+/* Takes over s. */
+static int place_later(taking *k, int64_t node, const was *here, const was *to, story *s, const was *end)
 {
-    since_alike r = {0, 0, 0, 0};
-    const was *before = NULL, *place = NULL;
-    for (size_t i = 0; i < s->n; i++) {
-        const was *w = &s->v[i], *prev = i ? w - 1 : NULL;
-        r.alike |= !w->ours;
-        if (!prev || prev->version != w->version || there(prev) != there(w)) {
-            if (!w->ours) r.changed = 0;
-            else if (!r.changed) r.changed = 1, before = prev;
-        }
-        if (!prev || !same_place(prev, w)) {
-            if (!w->ours) r.moved = 0;
-            else if (!r.moved) r.moved = 1, place = prev;
-        }
+    if (k->n_moves == k->cap_moves) {
+        size_t cap = k->cap_moves ? k->cap_moves * 2 : 64;
+        moving *v = realloc(k->moves, cap * sizeof(*v));
+        if (!v) return -1;
+        k->moves = v;
+        k->cap_moves = cap;
     }
-    const was *last = s->n ? &s->v[s->n - 1] : NULL;
-    if (r.changed && before && there(before) == there(last) && before->version == last->version) r.changed = 0;
-    if (r.moved && place && same_place(place, last)) r.moved = 0;
-    r.from = r.changed && before && there(before) ? before->version : 0;
-    return r;
+    moving *m = &k->moves[k->n_moves];
+    memset(m, 0, sizeof(*m));
+    m->node = node;
+    m->root = to->root;
+    m->to = bd_strdup(to->rel);
+    m->here_root = here ? here->root : 0;
+    m->here = here ? bd_strdup(here->rel) : NULL;
+    m->end = *end;
+    m->end.rel = NULL;
+    m->alive = there(end);
+    if (!m->to || (here && !m->here)) {
+        free(m->to);
+        free(m->here);
+        return -1;
+    }
+    m->s = *s;
+    memset(s, 0, sizeof(*s));
+    k->n_moves++;
+    return 0;
+}
+
+static void places_free(taking *k)
+{
+    for (size_t i = 0; i < k->n_moves; i++) {
+        free(k->moves[i].to);
+        free(k->moves[i].here);
+        story_free(&k->moves[i].s);
+    }
+    free(k->moves);
+    k->moves = NULL;
+    k->n_moves = k->cap_moves = 0;
+}
+
+static int cmp_moving(const void *a, const void *b)
+{
+    int64_t x = ((const moving *)a)->node, y = ((const moving *)b)->node;
+    return x < y ? -1 : x > y;
+}
+
+/* The row at a place is one that leaves it. */
+static int leaves(const taking *k, int64_t node)
+{
+    moving want = {0}, *m;
+    want.node = node;
+    m = k->n_moves ? bsearch(&want, k->moves, k->n_moves, sizeof(want), cmp_moving) : NULL;
+    return m && !m->stays;
+}
+
+static int place_set(taking *k, int64_t node, int64_t root, int64_t parent, const char *rel, int real)
+{
+    sqlite3_stmt *q = st(k, Q_PLACE, "UPDATE main.nodes SET source_id=?2, parent_id=NULLIF(?3,0), rel_path=?4, name=?5, rel_fold=?6 WHERE id=?1");
+    char *fold = real ? bd_path_key(rel) : NULL;
+    if (!q) {
+        free(fold);
+        return -1;
+    }
+    sqlite3_bind_int64(q, 1, node);
+    sqlite3_bind_int64(q, 2, root);
+    sqlite3_bind_int64(q, 3, parent);
+    sqlite3_bind_text(q, 4, rel, -1, SQLITE_STATIC);
+    sqlite3_bind_text(q, 5, bd_rel_basename(rel), -1, SQLITE_STATIC);
+    if (fold) sqlite3_bind_text(q, 6, fold, -1, SQLITE_STATIC);
+    int rc = done(q);
+    free(fold);
+    return rc;
+}
+
+/* What keeps the row of m from its place: another that stays there, or, for
+ * a file that is there, a folder of that name or a file where one must be. */
+static int place_held(taking *k, const moving *m)
+{
+    int64_t at = node_at(k, m->root, m->to, 0);
+    if (at && at != m->node && !leaves(k, at)) return 1;
+    if (!m->alive) return 0;
+    int64_t dir = node_at(k, m->root, m->to, 1);
+    if (dir && live(k, dir)) return 1;
+    int held = 0;
+    for (const char *e = strchr(m->to, '/'); e && !held; e = strchr(e + 1, '/')) {
+        char *part = bd_sprintf("%.*s", (int)(e - m->to), m->to);
+        int64_t file = part ? node_at(k, m->root, part, 0) : 0;
+        held = !part || (file && !leaves(k, file) && live(k, file));
+        free(part);
+    }
+    return held;
+}
+
+static bd_status places_give(taking *k)
+{
+    if (!k->n_moves) return BD_OK;
+    qsort(k->moves, k->n_moves, sizeof(*k->moves), cmp_moving);
+    /* One that cannot leave holds the place of another. */
+    for (int again = 1; again;) {
+        again = 0;
+        for (size_t i = 0; i < k->n_moves; i++)
+            if (!k->moves[i].stays && place_held(k, &k->moves[i])) again = k->moves[i].stays = 1;
+    }
+    char tmp[64];
+    for (size_t i = 0; i < k->n_moves; i++) {
+        moving *m = &k->moves[i];
+        snprintf(tmp, sizeof(tmp), "\001%lld", (long long)m->node);
+        if (!m->stays && m->here && place_set(k, m->node, m->here_root, 0, tmp, 0) != 0) return fails(k);
+    }
+    for (size_t i = 0; i < k->n_moves; i++) {
+        moving *m = &k->moves[i];
+        char *other = NULL;
+        int bad = 0;
+        if (m->stays && m->here) {
+            /* It keeps the name it has here. */
+            if (m->alive && m->root == m->here_root) {
+                if (parted_set(k, m->node, BD_PARTED_NAME, 0, m->to) != 0) return fails(k);
+                k->st->renamed++;
+            }
+            m->end.root = m->here_root;
+            m->end.rel = m->here;
+        } else {
+            for (int n = 1; m->stays && n < 10000; n++) {
+                free(other);
+                other = bd_sprintf("%s (from the other copy of this database %d)", m->to, n);
+                if (!other) return fails(k);
+                if (!node_at(k, m->root, other, 0) && !node_at(k, m->root, other, 1)) break;
+            }
+            m->end.root = m->root;
+            m->end.rel = other ? other : m->to;
+            int64_t parent = folder_for(k, m->root, m->end.rel, m->alive, k->job, &bad);
+            if (bad || place_set(k, m->node, m->root, parent > 0 ? parent : 0, m->end.rel, 1) != 0) {
+                free(other);
+                return fails(k);
+            }
+        }
+        bad = story_ends(k, &m->s, &m->end) != 0 || story_write(k, m->node, &m->s) != 0;
+        free(other);
+        if (bad) return fails(k);
+    }
+    places_free(k);
+    return BD_OK;
+}
+
+/* Folders that are gone there, and that no file is in here any more. */
+static int folders_gone(taking *k)
+{
+    int before;
+    bd_history_as(k->cat, k->job);
+    int rc;
+    do {
+        before = sqlite3_total_changes(k->cat->db);
+        rc = bd_exec(k->cat, "UPDATE main.nodes SET deleted=1, deleted_ack=1 WHERE is_dir=1 AND deleted=0 AND rel_path<>'' AND id IN (SELECT t.m FROM temp.take_nodes t JOIN theirs.nodes x ON x.id=t.t"
+                             "  WHERE x.is_dir=1 AND x.deleted<>0) AND NOT EXISTS(SELECT 1 FROM main.nodes c WHERE c.parent_id=nodes.id AND c.deleted=0)");
+    } while (!rc && sqlite3_total_changes(k->cat->db) != before);
+    bd_history_as(k->cat, -1);
+    return rc;
 }
 
 static bd_status file_take(taking *k, int64_t id, int is_dir)
@@ -1017,6 +1263,7 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
     int64_t node = node_find(k, id, &t, is_dir, &how);
     if (node < 0) goto fail;
     if (is_dir && node) goto map;
+    int held = !node && how == HOW_HELD;
     if (!node) how = HOW_NEW;
     was now = t.v[t.n - 1]; /* as they have it, in numbers of theirs */
     if (!node && !is_dir) {
@@ -1034,7 +1281,9 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
     }
     if (!node) {
         int64_t parent = folder_for(k, now.root, now.rel, 0, job_here(k, t.v[0].job), &bad);
-        if (bad || !(node = node_add(k, now.root, now.rel, is_dir, parent > 0 ? parent : 0, job_here(k, t.v[0].job)))) goto fail;
+        char tmp[64];
+        snprintf(tmp, sizeof(tmp), "\001new %lld", (long long)id);
+        if (bad || !(node = node_add(k, now.root, held ? tmp : now.rel, is_dir, parent > 0 ? parent : 0, job_here(k, t.v[0].job)))) goto fail;
     } else if (story_read(k, 0, node, &m) != 0) goto fail;
     for (size_t i = 0; i < m.n; i++) m.v[i].ours = job_is_ours(k, m.v[i].job);
     if (!is_dir && versions_take(k, id, node, &v, &nv, &added) != 0) goto fail;
@@ -1075,8 +1324,8 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
         if (story_join(&m, &t, &all) != 0) goto fail;
         int alive = is_dir ? there(&now) : there(&now) && want != NULL;
         int64_t root_active;
-        snprintf(sql, sizeof(sql), "SELECT CASE WHEN r.added THEN 2 ELSE s.active END FROM temp.take_roots r JOIN main.sources s ON s.id=r.m WHERE r.m=%lld", (long long)now.root);
-        root_active = one(cat, sql);
+        snprintf(sql, sizeof(sql), "SELECT active FROM main.sources WHERE id=%lld", (long long)now.root);
+        root_active = root_unknown(k, now.root) ? 2 : one(cat, sql);
         int64_t parent = folder_for(k, now.root, now.rel, alive && (!is_dir || root_active == 2), k->job, &bad), other = alive ? node_at(k, now.root, now.rel, !is_dir) : 0;
         if (bad) goto fail;
         int blocked = alive && (parent < 0 || (other && live(k, other)));
@@ -1088,8 +1337,8 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
             end.state = 0;
         }
         int left = (end.state & BD_PAST_LEFT_OUT) != 0, gone = (end.state & BD_PAST_DELETED) != 0 || left;
-        /* In a root this PC has: not here. In one it did not know, the next
-         * scan says (catch_up). */
+        /* In a root whose files are known here: not here. In any other the
+         * next scan says. */
         int missing = !gone && !is_dir && root_active != 2;
         snprintf(sql, sizeof(sql),
                  "UPDATE main.nodes SET parent_id=NULLIF(%lld,0), deleted=%d, deleted_ack=%d, left_out=%d, current_version_id=NULLIF(%lld,0), mtime_ns=%lld, btime_ns=%lld,"
@@ -1097,7 +1346,7 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
                  (long long)(parent > 0 ? parent : 0), gone, gone, left, (long long)end.version, (long long)end.mtime, (long long)end.btime, (long long)end.version, (long long)id,
                  missing ? BD_UNREAD_MISSING_NO : 0, missing ? "(SELECT started_ms FROM main.jobs WHERE id=(SELECT MAX(id) FROM main.jobs))" : "NULL", (long long)node);
         if (left) end.state |= BD_PAST_DELETED;
-        if (story_ends(k, &all, &end) != 0 || story_write(k, node, &all) != 0 || bd_exec(cat, sql) != 0) goto fail;
+        if (bd_exec(cat, sql) != 0 || (held ? place_later(k, node, NULL, &now, &all, &end) : story_ends(k, &all, &end) != 0 || story_write(k, node, &all) != 0)) goto fail;
         if (blocked && !is_dir && want && parted_set(k, node, BD_PARTED_CONTENTS, want->mine, NULL) != 0) goto fail;
         if (blocked && !is_dir) k->st->both++;
         if (!is_dir) k->st->files++;
@@ -1108,15 +1357,25 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
     /* Known here. How it is here, and what changed on either side since the
      * two had it alike. */
     was here = m.v[m.n - 1];
-    int behind = 0;
     snprintf(sql, sizeof(sql), "SELECT unread FROM main.nodes WHERE id=%lld", (long long)node);
-    int unread = (int)one(cat, sql);
-    behind = unread >= BD_UNREAD_OLDER_NO;
-    int m_changed = m_did.changed || (here.state & ~(BD_PAST_DELETED | BD_PAST_LEFT_OUT)) != 0, m_moved = m_did.moved;
+    int unread = (int)one(cat, sql), behind = unread >= BD_UNREAD_OLDER_NO;
+    int m_changed = m_did.changed || (here.state & ~(BD_PAST_DELETED | BD_PAST_LEFT_OUT)) != 0, m_moved = m_did.moved && !name_unsettled(k, node);
+    /* No scan found it in its folder on this PC, or that it is not: its row
+     * only says how it was backed up last, and does so again. */
+    int unknown = how != HOW_BESIDE && !behind && root_unknown(k, here.root) && !job_looked(k, here.root, here.job);
+    int not_here = unknown || (how != HOW_BESIDE && unread == BD_UNREAD_MISSING_NO);
+    /* It gets the place it has there; with a file on this PC that is so only
+     * where another file has its name now, there or here, or it is in
+     * another root. The file under the earlier name is then for a scan to
+     * tell of, and it is not here itself. */
+    int moves = how != HOW_BESIDE && t_moved && !m_moved && !same_place(&here, &now), renamed = 0;
+    int64_t at = moves ? node_at(k, now.root, now.rel, 0) : 0;
+    if (moves && !not_here && !(here.root != now.root || place_wanted(k, here.root, here.rel, id) || (at && at != node))) moves = 0, renamed = 1;
     was end = here;
-    int older = 0, both = 0;
+    int older = 0, both = 0, mark = unread;
     if (here.state & BD_PAST_LEFT_OUT) {
         /* What a skip list leaves out here is not asked about. */
+        moves = renamed = 0;
     } else if (t_changed && want->mine != here.version) {
         const their_version *same = NULL; /* what is here, as one of theirs */
         for (size_t i = 0; i < nv; i++)
@@ -1129,75 +1388,55 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
         older = 1; /* there again on the other PC */
     }
     if (how != HOW_BESIDE && story_join(&m, &t, &all) != 0) goto fail;
-    if (older) {
-        int64_t parent = 0;
-        if (!there(&here)) {
-            parent = folder_for(k, here.root, here.rel, 1, k->job, &bad);
-            int64_t other = node_at(k, here.root, here.rel, 1);
-            if (bad) goto fail;
-            if (parent < 0 || (other && live(k, other))) older = 0, both = 1;
-        }
+    if (older && !there(&here) && !moves) {
+        int64_t parent = folder_for(k, here.root, here.rel, 1, k->job, &bad), other = node_at(k, here.root, here.rel, 1);
+        if (bad) goto fail;
+        if (parent < 0 || (other && live(k, other))) older = 0, both = 1;
     }
+    int gone = how != HOW_BESIDE && t_gone && !m_changed && there(&here);
+    if (gone && (not_here || moves)) end.state = BD_PAST_DELETED;
     if (older) {
-        int why = behind ? unread : there(&here) ? BD_UNREAD_OLDER_NO : BD_UNREAD_MISSING_NO;
         end.version = want->mine;
         end.state = 0;
-        snprintf(sql, sizeof(sql),
-                 "UPDATE main.nodes SET unread_ms=CASE WHEN unread>=%d THEN unread_ms ELSE (SELECT started_ms FROM main.jobs WHERE id=%lld) END,"
-                 " unread_size=CASE WHEN unread>=%d THEN unread_size WHEN deleted THEN NULL ELSE size END, unread=%d, deleted=0, deleted_ack=0, cloud=0,"
-                 " current_version_id=%lld, (size, mtime_ns)=(SELECT size, mtime_ns FROM main.versions WHERE id=%lld), btime_ns=%lld, ctime_ns=" BD_STR(BD_CTIME_READ_AGAIN) ", data_size=NULL, data_bytes=NULL WHERE id=%lld",
-                 BD_UNREAD_OLDER_NO, (long long)k->job, BD_UNREAD_OLDER_NO, why, (long long)want->mine, (long long)want->mine, (long long)now.btime, (long long)node);
-        if (bd_exec(cat, sql) != 0) goto fail;
         snprintf(sql, sizeof(sql), "SELECT mtime_ns FROM main.versions WHERE id=%lld", (long long)want->mine);
         end.mtime = one(cat, sql);
         end.btime = now.btime;
-        if (!behind) *(why == BD_UNREAD_OLDER_NO ? &k->st->older : &k->st->missing) += 1;
         if (parted_drop(k, node, v, nv) != 0) goto fail;
+    }
+    /* What is so of the file on this PC then. */
+    if (!there(&end)) mark = older || end.state != here.state ? 0 : unread;
+    else if (unknown || (moves && root_unknown(k, now.root))) mark = 0;
+    else if (moves) mark = BD_UNREAD_MISSING_NO;
+    else if (older && !behind) mark = there(&here) ? BD_UNREAD_OLDER_NO : BD_UNREAD_MISSING_NO;
+    if (mark != unread || older || end.state != here.state) {
+        snprintf(sql, sizeof(sql),
+                 "UPDATE main.nodes SET unread_ms=CASE WHEN %d<%d THEN NULL WHEN unread>=%d THEN unread_ms ELSE (SELECT started_ms FROM main.jobs WHERE id=%lld) END,"
+                 " unread_size=CASE WHEN %d<>%d THEN NULL WHEN unread>=%d THEN unread_size ELSE size END, unread=%d, cloud=CASE WHEN %d THEN 0 ELSE cloud END, deleted=%d, deleted_ack=%d,"
+                 " current_version_id=NULLIF(%lld,0), size=COALESCE((SELECT size FROM main.versions WHERE id=%lld), size), mtime_ns=%lld, btime_ns=%lld,"
+                 " ctime_ns=" BD_STR(BD_CTIME_READ_AGAIN) ", data_size=NULL, data_bytes=NULL WHERE id=%lld",
+                 mark, BD_UNREAD_OLDER_NO, BD_UNREAD_OLDER_NO, (long long)k->job, mark, BD_UNREAD_OLDER_NO, BD_UNREAD_OLDER_NO, mark, mark >= BD_UNREAD_OLDER_NO || older, !there(&end), !there(&end),
+                 (long long)end.version, (long long)end.version, (long long)end.mtime, (long long)end.btime, (long long)node);
+        if (bd_exec(cat, sql) != 0) goto fail;
+        k->st->older += (mark == BD_UNREAD_OLDER_NO) - (unread == BD_UNREAD_OLDER_NO);
+        k->st->missing += (mark == BD_UNREAD_MISSING_NO) - (unread == BD_UNREAD_MISSING_NO);
     }
     if (both) {
         if (parted_drop(k, node, v, nv) != 0 || parted_set(k, node, BD_PARTED_CONTENTS, want->mine, NULL) != 0) goto fail;
         k->st->both++;
     }
-    /* Nothing of it is here: then it is as it is there, its name too. */
-    int not_here = how != HOW_BESIDE && ((older && !there(&here)) || (behind && unread == BD_UNREAD_MISSING_NO));
-    if (not_here && t_gone && !m_changed) {
-        snprintf(sql, sizeof(sql), "UPDATE main.nodes SET unread=0, unread_ms=NULL, unread_size=NULL, deleted=1, deleted_ack=1 WHERE id=%lld", (long long)node);
-        if (bd_exec(cat, sql) != 0) goto fail;
-        end.state = BD_PAST_DELETED;
-        k->st->missing -= !behind;
-    } else if (not_here && there(&now) && t_moved && !m_moved && !same_place(&here, &now)) {
-        int64_t parent = node_at(k, now.root, now.rel, 0) ? -1 : folder_for(k, now.root, now.rel, 1, k->job, &bad);
-        int64_t dir = node_at(k, now.root, now.rel, 1);
-        if (bad) goto fail;
-        if (parent >= 0 && !(dir && live(k, dir))) {
-            sqlite3_stmt *q = st(k, Q_PLACE, "UPDATE main.nodes SET source_id=?2, parent_id=NULLIF(?3,0), rel_path=?4, name=?5, rel_fold=?6 WHERE id=?1");
-            char *fold = bd_path_key(now.rel);
-            if (!q) goto fail;
-            sqlite3_bind_int64(q, 1, node);
-            sqlite3_bind_int64(q, 2, now.root);
-            sqlite3_bind_int64(q, 3, parent);
-            sqlite3_bind_text(q, 4, now.rel, -1, SQLITE_STATIC);
-            sqlite3_bind_text(q, 5, bd_rel_basename(now.rel), -1, SQLITE_STATIC);
-            if (fold) sqlite3_bind_text(q, 6, fold, -1, SQLITE_STATIC);
-            bad = done(q) != 0;
-            free(fold);
-            if (bad) goto fail;
-            end.root = now.root;
-            end.rel = now.rel; /* theirs, which outlives it */
-        }
-    }
-    if (how != HOW_BESIDE && there(&here) && !not_here && t_gone && !m_changed) {
+    if (gone && there(&end)) {
         if (parted_set(k, node, BD_PARTED_DELETED, here.version, NULL) != 0) goto fail;
         k->st->deleted++;
     }
-    if (how != HOW_BESIDE && there(&here) && !not_here && there(&now) && t_moved && !m_moved && !same_place(&here, &now) && now.root == here.root) {
-        int64_t file = node_at(k, now.root, now.rel, 0), dir = node_at(k, now.root, now.rel, 1);
-        if (!((file && file != node && live(k, file)) || (dir && live(k, dir)))) {
+    if (renamed && there(&here) && there(&now)) {
+        int64_t dir = node_at(k, now.root, now.rel, 1);
+        if (!(dir && live(k, dir))) {
             if (parted_set(k, node, BD_PARTED_NAME, 0, now.rel) != 0) goto fail;
             k->st->renamed++;
         }
     }
-    if (how != HOW_BESIDE && (story_ends(k, &all, &end) != 0 || story_write(k, node, &all) != 0)) goto fail;
+    if (how != HOW_BESIDE &&
+        (moves ? place_later(k, node, &here, &now, &all, &end) != 0 : story_ends(k, &all, &end) != 0 || story_write(k, node, &all) != 0)) goto fail;
 map:
     if (node && added) {
         snprintf(sql, sizeof(sql), "INSERT OR IGNORE INTO temp.take_order VALUES(%lld)", (long long)node);
@@ -1271,8 +1510,9 @@ static bd_status files_take(taking *k)
     }
     if (s == BD_OK && rc != SQLITE_DONE) s = fails(k);
     sqlite3_finalize(q);
-    if (s != BD_OK) return s;
-    return BD_OK;
+    if (s == BD_OK) s = places_give(k);
+    if (s == BD_OK && folders_gone(k) != 0) s = fails(k);
+    return s;
 }
 
 /* ---- copies -------------------------------------------------------------------------- */
@@ -1436,8 +1676,7 @@ static int marks_take(taking *k)
     }
     snprintf(sql, sizeof(sql),
              "INSERT OR IGNORE INTO main.settings(key, value) SELECT 'skip_list.'||r.m, x.value FROM temp.take_roots r JOIN theirs.settings x ON x.key='skip_list.'||r.t WHERE r.added;"
-             " INSERT OR REPLACE INTO main.settings(key, value) SELECT 'catch_up.'||m, '%lld' FROM temp.take_roots WHERE added;",
-             (long long)k->job);
+             " INSERT OR REPLACE INTO main.settings(key, value) SELECT 'catch_up.'||m, 'taken in' FROM temp.take_roots WHERE added;");
     return bd_exec(k->cat, sql);
 }
 
@@ -1600,6 +1839,7 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
     if (attached) sqlite3_exec(cat->db, "DETACH theirs", NULL, NULL, NULL);
     bd_look_close(&l);
     bd_wipe(key, sizeof(key));
+    places_free(&k);
     free(k.mine.v);
     free(k.theirs.v);
     if (s == BD_OK) {

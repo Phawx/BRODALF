@@ -5744,7 +5744,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
     c.have_damaged = sqlite3_step(any) == SQLITE_ROW;
     sqlite3_finalize(any);
     c.kept = !only;
-    if (unread_load(&c) != 0 || (c.kept && kept_begin(&c) != 0)) {
+    if (bd_behind_look(cat, source_id) != 0 || unread_load(&c) != 0 || (c.kept && kept_begin(&c) != 0)) {
         s = bd_fail_db(cat, "prepare scan");
         bd_exec(cat, "ROLLBACK");
         goto done;
@@ -7477,7 +7477,6 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
         bd_status ws = bd_waits_settle(cat);
         if (ws != BD_OK) return ws;
     }
-    if (bd_behind_scan_begin(cat) != 0) return bd_fail_db(cat, "prepare the scan");
     in_use_paths iu = {NULL, 0, 0, 0, 0};
     bd_status ls = only_in_use ? bd_list_in_use(cat, in_use_path_cb, &iu) : BD_OK;
     if (ls != BD_OK || iu.nomem) {
@@ -7679,7 +7678,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
     if (!only_in_use && (s == BD_OK || s == BD_ERR_CANCELLED)) {
         if (bd_exec(cat, "BEGIN") == 0) {
             bd_scan_stats found = *stats;
-            bd_status m = merge_moves(cat, stats, log, log_ctx);
+            bd_status m = bd_behind_before_moves(cat) == 0 ? merge_moves(cat, stats, log, log_ctx) : bd_fail_db(cat, "find moved files");
             if (m == BD_ERR_CANCELLED || m == BD_ERR_INVALID) {
                 /* Undone: every file is in the database where the scan found
                  * it, the moved ones as new, with their old places as

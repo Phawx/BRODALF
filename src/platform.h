@@ -424,8 +424,11 @@ typedef struct {
     uint64_t volume, journal;
     int64_t next; /* what is written from now on comes from here on */
 } bd_journal_at;
-/* Where the journal of the disk folder is on is now. 0, or -1: it has none
- * (elsewhere never one). No administrator is needed. */
+/* (It adds one for the first write since the file was opened: of a file kept
+ * open, later writes are not told apart until it is closed.) */
+/* Where the journal of the disk folder is on is now. 0; -2: the disk can
+ * have one (NTFS or ReFS on this PC), but it is off or does not answer; -1:
+ * it never has one. No administrator is needed. */
 int bd_journal_now(const char *folder, bd_journal_at *at);
 /* The files there whose contents were written over since from, by their
  * numbers (bd_walk_entry.id), sorted, each once; the caller frees *ids. 0,

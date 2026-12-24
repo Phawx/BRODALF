@@ -76,6 +76,10 @@ struct bd_catalog {
      * backup.c), and the restore that runs, with what it asked for. */
     int same_holds, restoring;
     int64_t restore_whos; /* temp.restore_pick.who, the last given */
+    /* The files of an earlier burst (bd_list_earlier_burst), as they were
+     * when changes was burst_at - 1 (0: not looked for). */
+    int64_t burst_at, *burst;
+    size_t burst_n;
     bd_restore_opts restore_opts;
     int substitutes; /* files read from a shadow copy now (temp.substitute) */
     /* The disks of the backup roots, read once while the catalog is open
@@ -1485,7 +1489,7 @@ int bd_setting_del(bd_catalog *cat, const char *key);
 extern int bd_test_no_change_time;
 /* Stands for a disk's journal: where it is now, and the one file it has
  * since any earlier place (platform.h). */
-typedef struct { bd_journal_at now; uint64_t id[2]; } bd_test_journal_t;
+typedef struct { bd_journal_at now; uint64_t id[2]; int off, lost; /* 1: it is off (-2 of bd_journal_now); it does not go back that far */ } bd_test_journal_t;
 extern bd_test_journal_t *bd_test_journal;
 
 /* Give a source whose name on the drives is one of BRODALF's own (the

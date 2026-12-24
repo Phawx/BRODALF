@@ -4829,6 +4829,14 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"no such file in the catalog", N_(L"That file is not in the database.")},
     {"%p is not in the catalog", N_(L"%ls is not in the database.")},
     {"scanning %p", N_(L"Scanning %ls")},
+    {"note: Windows' change journal is off on the disk %p is on: files a program changes through memory (some databases and "
+     "scientific programs do) are found there only by a scan that reads every file (scan --bitrot)",
+     N_(L"Note: Windows' change journal is off on the disk %ls is on. Files a program changes through memory (some databases and scientific "
+        L"programs do) are found there only when every file is read: Tools > Check files for damage...")},
+    {"note: Windows' change journal does not go back to the last scan of %p: files a program changed through memory since "
+     "(some databases and scientific programs do) are found only by a scan that reads every file (scan --bitrot)",
+     N_(L"Note: Windows' change journal does not go back to the last scan of %ls. Files a program changed through memory since (some databases "
+        L"and scientific programs do) are found only when every file is read: Tools > Check files for damage...")},
     {"contents changed but size and time did not (damage?): %p",
      N_(L"Changed although its size and time did not (damage, or a program that keeps its dates?): %ls")},
     {"a folder is already at %p, where the file must go; left alone",
@@ -6310,6 +6318,20 @@ static int held_root_cb(void *ctx, const bd_root_left_out *r)
     if (!j->held_root) j->held_root = r->source_id;
     j->held_files += r->files_gone;
     return 0;
+}
+
+/* A file that undoing a change of many files leaves out, as it changed again
+ * after it: into the log, the first LATER_LOGGED of them. */
+enum { LATER_LOGGED = 200 };
+static int later_log_cb(void *ctx, const char *path)
+{
+    wchar_t *w = widen(path), line[1200];
+    for (wchar_t *c = w; c && *c; c++) if (*c == L'/') *c = L'\\';
+    _snwprintf(line, 1199, T(L"Left out, as it changed again later: %ls"), w ? w : L"");
+    line[1199] = 0;
+    free(w);
+    post_text(WM_APP_LOG, line);
+    return ++*(int *)ctx >= LATER_LOGGED;
 }
 
 static void job_log(void *ctx, const char *message)
@@ -8589,6 +8611,15 @@ static DWORD WINAPI worker(LPVOID arg)
                 format_time_ms(j->before_ms, when, 160);
                 say(j, T(L" They are as they were before %ls."), when);
             }
+            int64_t later = 0;
+            if (j->before_ms && j->undo_changes) {
+                int named = 0;
+                bd_list_changed_later(g_cat, j->before_ms, later_log_cb, &named, &later);
+            }
+            if (later)
+                say(j, TN(later, L" %lld file that you changed again or deleted after that change was left out; the log names it.",
+                          L" %lld files that you changed again or deleted after that change were left out; the log names them."),
+                    (long long)later);
         }
         if (j->damaged_node < 0) say(j, L"%ls", T(L" The damaged file is no longer listed: the good copy is back in its place."));
         put_back_say(j);
@@ -12934,6 +12965,16 @@ static void show_detail(void)
                       L"%ls more file has one only on a drive whose copies do not count now. Local backups says why.",
                       L"%ls more files have one only on a drive whose copies do not count now. Local backups says why."),
                    count_str(r->files_not_counted, c1));
+    }
+    if (r->root && !r->inactive) {
+        int journal = bd_source_journal(g_cat, r->source_id);
+        if (journal)
+            kv_row(g_detail, KV_FACT, T(L"What a scan misses"), L"%ls",
+                   journal == BD_JOURNAL_OFF
+                       ? T(L"Files a program changes through memory (some databases and scientific programs do), as Windows' change journal is off "
+                           L"on this disk. Tools > Check files for damage... reads every file and finds them.")
+                       : T(L"Files a program changed through memory (some databases and scientific programs do), as Windows' change journal did not "
+                           L"go back to the scan before. Tools > Check files for damage... reads every file and finds them."));
     }
     if (r->root && g_db_root_id && r->source_id == g_db_root_id)
         kv_row(g_detail, KV_FACT, T(L"Database"), L"%ls",
@@ -23030,25 +23071,49 @@ static void say_nothing_to_restore(const bd_restore_counts *rc)
     MessageBoxW(g_main, msg, APP_NAME, MB_ICONINFORMATION);
 }
 
-/* Files gone from what is restored in a change of many files at once, as
- * ransomware leaves it: a restore of what is there now has not got them.
+/* Files backed up as a change of many files, or an earlier, smaller burst of
+ * it, left them: how a restore of what is there now brings them back. */
+static const wchar_t *as_now_words(int64_t n)
+{
+    return TN(n, L"%lld file was rewritten in that change, or in a smaller one in the week before, and backed up like that: a restore of what is in the folders "
+                 L"now brings it back like that too.",
+              L"%lld files were rewritten in that change, or in a smaller one in the week before, and backed up like that: a restore of what is in the folders "
+              L"now brings them back like that too.");
+}
+
+/* Files gone from what is restored, or changed in place, in a change of many
+ * files at once, as ransomware leaves it: a restore of what is there now has
+ * not got the first, and brings some of the others back as it left them.
  * 1 restore them as they were instead, 2 restore what is there now, 0 no;
  * 3 there are none, and nothing was asked. */
 static int ask_restore_hit(int64_t source_id, const char *rel)
 {
     bd_restore_hit h;
-    if (bd_restore_hit_get(g_cat, source_id, rel, &h) != BD_OK || !h.gone) return 3;
-    wchar_t title[300], text[1200];
-    swprintf(title, 300, TN(h.gone, L"%lld file is gone from here, in a change of many files at once", L"%lld files are gone from here, in a change of many files at once"), (long long)h.gone);
-    swprintf(text, 1200, L"%ls", T(L"That is what ransomware encrypting your files looks like. Your drives hold the files as they were at their last backup. A restore of what is in the folders "
-                                   L"now leaves them out."));
+    if (bd_restore_hit_get(g_cat, source_id, rel, &h) != BD_OK || (!h.gone && !h.changed && !h.as_now)) return 3;
+    wchar_t title[300], text[2000];
+    int64_t n = h.changed ? h.changed : h.as_now;
+    if (!h.gone)
+        swprintf(title, 300, TN(n, L"%lld file here changed, in a change of many files at once", L"%lld files here changed, in a change of many files at once"), (long long)n);
+    else
+        swprintf(title, 300, TN(h.gone, L"%lld file is gone from here, in a change of many files at once", L"%lld files are gone from here, in a change of many files at once"), (long long)h.gone);
+    swprintf(text, 2000, L"%ls", h.gone ? T(L"That is what ransomware encrypting your files looks like. Your drives hold the files as they were at their last backup. A restore of what is in the folders "
+                                            L"now leaves them out.")
+                                        : T(L"That is what ransomware encrypting your files looks like. Your drives hold the files as they were before."));
+    if (h.as_now) {
+        size_t len = wcslen(text);
+        swprintf(text + len, 2000 - len, L"\n\n");
+        len += 2;
+        swprintf(text + len, 2000 - len, as_now_words(h.as_now), (long long)h.as_now);
+    }
     if (h.came) {
         size_t len = wcslen(text);
-        swprintf(text + len, 1200 - len, TN(h.came, L"\n\n%lld new file came in that change. No drive holds it.", L"\n\n%lld new files came in that change. No drive holds them."), (long long)h.came);
+        swprintf(text + len, 2000 - len, TN(h.came, L"\n\n%lld new file came in that change. No drive holds it.", L"\n\n%lld new files came in that change. No drive holds them."), (long long)h.came);
     }
     TASKDIALOG_BUTTON b[3] = {
         {4310, T(L"Restore the files as they were before the change\nEvery file that changed or is gone, from the drives, into a folder you choose. Nothing there is overwritten.")},
-        {4311, T(L"Restore what is in the folders now\nWithout the files that are gone.")},
+        {4311, h.gone ? T(L"Restore what is in the folders now\nWithout the files that are gone.")
+               : h.as_now ? T(L"Restore what is in the folders now\nThe files that were backed up after they changed come back as they are now.")
+                          : T(L"Restore what is in the folders now\nThe files that changed come back as they were backed up last.")},
         {4312, T(L"Cancel")},
     };
     TASKDIALOGCONFIG tc;
@@ -23066,21 +23131,46 @@ static int ask_restore_hit(int64_t source_id, const char *rel)
     tc.nDefaultButton = 4310;
     int pressed = 4312;
     if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return 0;
+    if (pressed == 4311 && h.as_now) {
+        swprintf(text, 2000, as_now_words(h.as_now), (long long)h.as_now);
+        log_append(text);
+    }
     return pressed == 4310 ? 1 : pressed == 4311 ? 2 : 0;
 }
 
 /* Changes of many files at once that were backed up, whose files the drives
  * still hold as they were (bd_list_mass_past): what a restore of all that is
  * there now gives back is what the change left. All of it (what 0), a backup
- * root or folder (1), or only the changed files (2).
+ * root or folder (1), or only the changed files (2), without those that
+ * changed again after it.
  * 1 as it was before one of them, *before; 2 as it is now, 0 no. Without one
  * (n 0) nothing is asked: 2. */
 #define MASS_PAST_ASKED 3
+
+/* The files a question leaves out: the first LATER_NAMED by name. */
+enum { LATER_NAMED = 5 };
+typedef struct { wtext *t; int n; } later_names;
+static int later_name_cb(void *ctx, const char *path)
+{
+    later_names *l = ctx;
+    wchar_t *w = widen(path);
+    for (wchar_t *c = w; c && *c; c++) if (*c == L'/') *c = L'\\';
+    wadd(l->t, l->n ? L", %ls" : L"%ls", w ? w : L"");
+    free(w);
+    return ++l->n >= LATER_NAMED;
+}
+
 static int ask_mass_past(int64_t source_id, const char *rel, int what, int64_t *before)
 {
     bd_mass_past p[MASS_PAST_ASKED];
     int n = 0;
-    if (bd_list_mass_past(g_cat, source_id, rel, p, MASS_PAST_ASKED, &n) != BD_OK || !n) return 2;
+    if (bd_list_mass_past(g_cat, source_id, rel, p, MASS_PAST_ASKED, &n) != BD_OK) return 2;
+    if (what == 2) { /* those with a file left to undo */
+        int k = 0;
+        for (int i = 0; i < n; i++) if (p[i].files_back) p[k++] = p[i];
+        n = k;
+    }
+    if (!n) return 2;
     wtext t = {NULL, 0, 0};
     wchar_t when[160], was[160], title[300];
     for (int i = 0; i < n; i++) {
@@ -23095,6 +23185,15 @@ static int ask_mass_past(int64_t source_id, const char *rel, int what, int64_t *
                         L"%lld more had changed by the scan of %ls: ransomware can begin that way, so this goes back to before that."),
                  (long long)p[i].files_earlier, was);
         }
+        if (what == 2 && p[i].files_later) {
+            later_names l = {&t, 0};
+            wadd(&t, L" ");
+            wadd(&t, TN(p[i].files_later, L"%lld file that you changed again or deleted after it is left out: ",
+                        L"%lld files that you changed again or deleted after it are left out: "), (long long)p[i].files_later);
+            bd_list_changed_later(g_cat, p[i].before_ms, later_name_cb, &l, NULL);
+            if (p[i].files_later > l.n) wadd(&t, T(L" and %lld more"), (long long)(p[i].files_later - l.n));
+            wadd(&t, L".");
+        }
         wadd(&t, L"\n\n");
     }
     wadd(&t, L"%ls", T(L"Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your "
@@ -23107,9 +23206,9 @@ static int ask_mass_past(int64_t source_id, const char *rel, int what, int64_t *
     for (int i = 0; i < n; i++) {
         format_time_ms(p[i].before_ms, was, 160);
         if (what == 2)
-            swprintf(words[i], 400, TN(p[i].files_back, L"Restore the changed files as they were before %ls\n%lld file that changed or was deleted since, into a folder you "
+            swprintf(words[i], 400, TN(p[i].files_back, L"Restore the changed files as they were before %ls\n%lld file that it changed or deleted, into a folder you "
                                        L"choose. Nothing there is overwritten.",
-                                       L"Restore the changed files as they were before %ls\n%lld files that changed or were deleted since, into a folder you "
+                                       L"Restore the changed files as they were before %ls\n%lld files that it changed or deleted, into a folder you "
                                        L"choose. Nothing there is overwritten."),
                      was, (long long)p[i].files_back);
         else
@@ -23517,7 +23616,8 @@ static int mass_change_waits(void)
     bd_restore_hit hit;
     int64_t held = 0, held_changed = 0;
     int mass = 0;
-    return (bd_restore_hit_get(g_cat, 0, "", &hit) == BD_OK && hit.gone) || (bd_mass_change(g_cat, &held, &held_changed, NULL, &mass) == BD_OK && mass);
+    return (bd_mass_change(g_cat, &held, &held_changed, NULL, &mass) == BD_OK && mass) ||
+           (bd_restore_hit_get(g_cat, 0, "", &hit) == BD_OK && (hit.gone || hit.changed || hit.as_now));
 }
 
 static void cmd_restore_changed(void)
@@ -30317,6 +30417,15 @@ static void fill_restore(void)
                  (long long)hit.gone);
             if (hit.came) wadd(&t, TN(hit.came, L"%lld new file came in that change. No drive holds it.\n", L"%lld new files came in that change. No drive holds them.\n"), (long long)hit.came);
             rc.files_no_copy -= hit.came < rc.files_no_copy ? hit.came : rc.files_no_copy;
+        } else if (hit.changed || hit.as_now) {
+            int64_t n = hit.changed ? hit.changed : hit.as_now;
+            wadd(&t, TN(n, L"%lld file changed in it, in a change of many files at once, as ransomware leaves it. Press Restore the changed files as they were... to get it back as it was.\n",
+                        L"%lld files changed in it, in a change of many files at once, as ransomware leaves it. Press Restore the changed files as they were... to get them back as they were.\n"),
+                 (long long)n);
+        }
+        if (hit.as_now) {
+            wadd(&t, as_now_words(hit.as_now), (long long)hit.as_now);
+            wadd(&t, L"\n");
         }
         if (rc.files == 0) wadd(&t, T(L"    There is nothing in it to restore.\n"));
         else {
@@ -30422,7 +30531,7 @@ static int changes_to_undo(void)
         of = g_cat;
         at = bd_catalog_changes(g_cat);
     }
-    return n ? 2 : 0;
+    return n && g_mass_past.files_back ? 2 : 0;
 }
 
 static void page_buttons_state(void)
@@ -35453,6 +35562,17 @@ static void eject_drive_ui(int k)
 
 /* ---- Files hit by ransomware: unplug, clean, then check and restore ------- */
 
+/* The screenshot driver knows which question it is by its first button, in
+ * its "BrodalfLinks" property. */
+static HRESULT CALLBACK ask_links_cb(HWND h, UINT msg, WPARAM wp, LPARAM lp, LONG_PTR ref)
+{
+    (void)wp;
+    (void)lp;
+    if (msg == TDN_CREATED) SetPropW(h, L"BrodalfLinks", (HANDLE)ref);
+    else if (msg == TDN_DESTROYED) RemovePropW(h, L"BrodalfLinks");
+    return S_OK;
+}
+
 /* A task dialog with command links and Close; the button pressed. */
 static int ask_links(const wchar_t *head, const wchar_t *text, TASKDIALOG_BUTTON *b, int n, int first)
 {
@@ -35470,6 +35590,8 @@ static int ask_links(const wchar_t *head, const wchar_t *text, TASKDIALOG_BUTTON
     tc.cButtons = (UINT)n;
     tc.pButtons = b;
     tc.nDefaultButton = first;
+    tc.pfCallback = ask_links_cb;
+    tc.lpCallbackData = first;
     int pressed = IDCLOSE;
     if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return IDCLOSE;
     return pressed;

@@ -237,7 +237,10 @@ files, and is taken at its word.
 A write through a memory map moves neither the modified nor the change time on
 NTFS, not when the file is flushed or closed either. The disk's change (USN)
 journal has it, as a data overwrite, once the pages are written, without a
-name or a date being touched. So a scan notes where the journal is as it
+name or a date being touched. It has one such record for all the writes from
+the first until every program has closed the file: of a file kept open, the
+first write after a scan's place in the journal may be in it, later ones are not
+until the file is closed. So a scan notes where the journal is as it
 begins (`bd_journal_now`; the setting `journal.<root>`: volume, journal and
 place, written when the scan went through the whole root), and the next one
 asks for the files written over since, by their numbers
@@ -246,9 +249,16 @@ administrator). One whose times are as they were is read as if its change time
 had moved; the same checksum is no new version. One that could not be read
 gets the mark that has the next scan read it. Reading a full journal of 32 MB
 takes some 10 ms; opening each of 100,000 files to ask for its last USN took 1.1 s,
-where the whole unchanged scan of them takes 0.6 s. Where the disk has no journal, or it no longer
-goes back to the last scan, only a bit-rot scan sees such a change; it, and a
-backup that meets it, cannot tell it from damage and say both.
+where the whole unchanged scan of them takes 0.6 s.
+
+Where the disk has no journal, or it no longer goes back to the last scan, only
+a bit-rot scan sees such a change; it, and a backup that meets it, cannot tell
+it from damage and say both. That the journal was of no use is kept for each
+root on a disk that can have one, NTFS or ReFS on this PC (the setting
+`journal_gap.<root>`, `bd_source_journal`): off, for as long as it is; not going
+back far enough, until a bit-rot scan of the whole root, as what was written in
+the gap stays unknown to every other scan. The scan says it in one line when it
+is new, and the root's details (`roots`) for as long as it holds.
 
 A name on Windows may hold half an emoji (a UTF-16 surrogate alone). It is
 kept as the three bytes UTF-8's scheme gives that half, so it goes to the
@@ -390,9 +400,11 @@ restore. A destination is compared with the backup roots as a full path, so a
 relative one inside a root is warned about too.
 
 While a mass change waits for the user's word, a restore of what is in the
-folders now, its plan and the Restore tab say first how many files are gone
-in that change and on the drives, and how to get them (`bd_restore_hit_get`:
-`--changed`, or the button). Files that came in it (`*.locked`) are counted
+folders now, its plan and the Restore tab say first how many files are gone in that
+change and on the drives, how many it changed in place, and how many such a
+restore brings back as they are now, since a backup copied them so: those of an
+earlier, smaller burst above all. They point to `--changed`, or the button
+(`bd_restore_hit_get`). Files that came in it (`*.locked`) are counted
 apart (`files_came_since`), not as files without a copy.
 
 A mass change that was accepted stays in `alarms` with the jobs that found it
@@ -403,7 +415,12 @@ within a week of one another as one, each with the date for a restore
 (`before_ms`), which is from before the scans in the week before that rewrote
 fewer files at once, picked as `bd_list_earlier_burst` picks them.
 `changed_only` with `before_ms` brings back only the files that were there
-then and are gone or hold something else now. The window asks with that list
+then and are gone or hold something else now, but for those that changed again
+later (`then_later_fill`, `bd_list_changed_later`): `past` says at which job a
+file got the contents it has now, and one that got them after `accepted_job`, in
+no other alarm, is the user's own later work. So is a file the change left
+alone that was deleted after it; one the change hit and that was deleted then
+does come back. The window names them in the question and the log. The window asks with that list
 before it restores everything, a root or a folder; `changed`, `restore`,
 `restore-plan` and `backup --accept-changes` print the command. Such a
 restore is kept to continue like any other, as its date says which files it

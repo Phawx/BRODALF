@@ -4220,21 +4220,31 @@ msgstr ""
 "Die beschädigte Datei %ls wurde in %ls umbenannt, um die intakte Kopie wieder an ihren Platz zu legen."
 
 #, c-format
-msgid "This copy of the database is damaged, so the one before it on that drive is used: %ls"
-msgstr "Diese Kopie der Datenbank ist beschädigt, daher wird die vorige auf dem Laufwerk verwendet: %ls"
+msgid ""
+"This copy of the database is damaged, so the one before it on that drive is used: %ls"
+msgstr ""
+"Diese Kopie der Datenbank ist beschädigt, daher wird die vorige auf dem Laufwerk verwendet: %ls"
 
 #, c-format
-msgid "The copy of the database on %.200ls that knew more is damaged, and the open database knows all that the others there know."
-msgstr "Die Kopie der Datenbank auf %.200ls, die mehr wusste, ist beschädigt, und die geöffnete Datenbank weiß alles, was die anderen dort wissen."
+msgid ""
+"The copy of the database on %.200ls that knew more is damaged, and the open database knows all that the others there know."
+msgstr ""
+"Die Kopie der Datenbank auf %.200ls, die mehr wusste, ist beschädigt, und die geöffnete Datenbank weiß alles, was die anderen dort wissen."
 
-msgid "The newest copy of the database there is damaged, so the newest one that opens was used."
-msgstr "Die neueste Kopie der Datenbank dort ist beschädigt, daher wurde die neueste verwendet, die sich öffnen lässt."
+msgid ""
+"The newest copy of the database there is damaged, so the newest one that opens was used."
+msgstr ""
+"Die neueste Kopie der Datenbank dort ist beschädigt, daher wurde die neueste verwendet, die sich öffnen lässt."
 
 #, c-format
-msgid " %lld file waits for the passphrase: its only copy plugged in is encrypted."
-msgid_plural " %lld files wait for the passphrase: their only copies plugged in are encrypted."
-msgstr[0] " %lld Datei wartet auf die Passphrase: Ihre einzige angeschlossene Kopie ist verschlüsselt."
-msgstr[1] " %lld Dateien warten auf die Passphrase: Ihre einzigen angeschlossenen Kopien sind verschlüsselt."
+msgid ""
+" %lld file waits for the passphrase: its only copy plugged in is encrypted."
+msgid_plural ""
+" %lld files wait for the passphrase: their only copies plugged in are encrypted."
+msgstr[0] ""
+" %lld Datei wartet auf die Passphrase: Ihre einzige angeschlossene Kopie ist verschlüsselt."
+msgstr[1] ""
+" %lld Dateien warten auf die Passphrase: Ihre einzigen angeschlossenen Kopien sind verschlüsselt."
 
 #, c-format
 msgid "The open database knows all that %.200ls knows."
@@ -17997,20 +18007,6 @@ msgstr "Viele Dateien waren geändert: %ls"
 
 #, c-format
 msgid ""
-"Restore the changed files as they were before %ls\n"
-"%lld file that changed or was deleted since, into a folder you choose. Nothing there is overwritten."
-msgid_plural ""
-"Restore the changed files as they were before %ls\n"
-"%lld files that changed or were deleted since, into a folder you choose. Nothing there is overwritten."
-msgstr[0] ""
-"Geänderte Dateien wiederherstellen, wie sie vor %ls waren\n"
-"%lld Datei, die seither geändert oder gelöscht wurde, in einen Ordner, den Sie wählen. Dort wird nichts überschrieben."
-msgstr[1] ""
-"Geänderte Dateien wiederherstellen, wie sie vor %ls waren\n"
-"%lld Dateien, die seither geändert oder gelöscht wurden, in einen Ordner, den Sie wählen. Dort wird nichts überschrieben."
-
-#, c-format
-msgid ""
 "Restore it as it was before %ls\n"
 "What is newer than that is not in it. Nothing is overwritten."
 msgstr ""
@@ -18048,3 +18044,115 @@ msgstr[0] ""
 "%lld Datei hatte sich beim Scan vom %ls geändert, mehr als üblich, und wurde so gesichert. Falls Sie das nicht waren: „Geänderte Dateien wiederherstellen, wie sie waren...“ bringt sie so zurück, wie sie vor %ls war."
 msgstr[1] ""
 "%lld Dateien hatten sich beim Scan vom %ls geändert, mehr als üblich, und wurden so gesichert. Falls Sie das nicht waren: „Geänderte Dateien wiederherstellen, wie sie waren...“ bringt sie so zurück, wie sie vor %ls waren."
+
+#, c-format
+msgid ""
+"Note: Windows' change journal is off on the disk %ls is on. Files a program changes through memory (some databases and scientific programs do) are found there only when every file is read: Tools > Check files for damage..."
+msgstr ""
+"Hinweis: Das Änderungsjournal von Windows ist auf dem Datenträger von %ls ausgeschaltet. Dateien, die ein Programm über den Arbeitsspeicher ändert (manche Datenbanken und wissenschaftliche Programme tun das), werden dort nur gefunden, wenn jede Datei gelesen wird: „Extras > Dateien auf Schäden prüfen...“"
+
+#, c-format
+msgid ""
+"Note: Windows' change journal does not go back to the last scan of %ls. Files a program changed through memory since (some databases and scientific programs do) are found only when every file is read: Tools > Check files for damage..."
+msgstr ""
+"Hinweis: Das Änderungsjournal von Windows reicht nicht bis zum letzten Scan von %ls zurück. Dateien, die ein Programm seitdem über den Arbeitsspeicher geändert hat (manche Datenbanken und wissenschaftliche Programme tun das), werden nur gefunden, wenn jede Datei gelesen wird: „Extras > Dateien auf Schäden prüfen...“"
+
+#, c-format
+msgid "Left out, as it changed again later: %ls"
+msgstr "Ausgelassen, da später noch einmal geändert: %ls"
+
+#, c-format
+msgid ""
+" %lld file that you changed again or deleted after that change was left out; the log names it."
+msgid_plural ""
+" %lld files that you changed again or deleted after that change were left out; the log names them."
+msgstr[0] ""
+" %lld Datei, die Sie nach dieser Änderung noch einmal geändert oder gelöscht haben, wurde ausgelassen; das Protokoll nennt sie."
+msgstr[1] ""
+" %lld Dateien, die Sie nach dieser Änderung noch einmal geändert oder gelöscht haben, wurden ausgelassen; das Protokoll nennt sie."
+
+msgid "What a scan misses"
+msgstr "Was ein Scan nicht sieht"
+
+msgid ""
+"Files a program changes through memory (some databases and scientific programs do), as Windows' change journal is off on this disk. Tools > Check files for damage... reads every file and finds them."
+msgstr ""
+"Dateien, die ein Programm über den Arbeitsspeicher ändert (manche Datenbanken und wissenschaftliche Programme tun das), da das Änderungsjournal von Windows auf diesem Datenträger ausgeschaltet ist. „Extras > Dateien auf Schäden prüfen...“ liest jede Datei und findet sie."
+
+msgid ""
+"Files a program changed through memory (some databases and scientific programs do), as Windows' change journal did not go back to the scan before. Tools > Check files for damage... reads every file and finds them."
+msgstr ""
+"Dateien, die ein Programm über den Arbeitsspeicher geändert hat (manche Datenbanken und wissenschaftliche Programme tun das), da das Änderungsjournal von Windows nicht bis zum Scan davor zurückreichte. „Extras > Dateien auf Schäden prüfen...“ liest jede Datei und findet sie."
+
+#, c-format
+msgid ""
+"%lld file was rewritten in that change, or in a smaller one in the week before, and backed up like that: a restore of what is in the folders now brings it back like that too."
+msgid_plural ""
+"%lld files were rewritten in that change, or in a smaller one in the week before, and backed up like that: a restore of what is in the folders now brings them back like that too."
+msgstr[0] ""
+"%lld Datei wurde bei dieser Änderung oder einer kleineren in der Woche davor überschrieben und so gesichert: Eine Wiederherstellung dessen, was jetzt in den Ordnern ist, bringt auch sie so zurück."
+msgstr[1] ""
+"%lld Dateien wurden bei dieser Änderung oder einer kleineren in der Woche davor überschrieben und so gesichert: Eine Wiederherstellung dessen, was jetzt in den Ordnern ist, bringt auch sie so zurück."
+
+#, c-format
+msgid "%lld file here changed, in a change of many files at once"
+msgid_plural "%lld files here changed, in a change of many files at once"
+msgstr[0] ""
+"%lld Datei hier wurde geändert, bei einer Änderung vieler Dateien auf einmal"
+msgstr[1] ""
+"%lld Dateien hier wurden geändert, bei einer Änderung vieler Dateien auf einmal"
+
+msgid ""
+"That is what ransomware encrypting your files looks like. Your drives hold the files as they were before."
+msgstr ""
+"So sieht es aus, wenn Ransomware Ihre Dateien verschlüsselt. Ihre Laufwerke haben die Dateien, wie sie davor waren."
+
+msgid ""
+"Restore what is in the folders now\n"
+"The files that were backed up after they changed come back as they are now."
+msgstr ""
+"Wiederherstellen, was jetzt in den Ordnern ist\n"
+"Die Dateien, die nach ihrer Änderung gesichert wurden, kommen so zurück, wie sie jetzt sind."
+
+msgid ""
+"Restore what is in the folders now\n"
+"The files that changed come back as they were backed up last."
+msgstr ""
+"Wiederherstellen, was jetzt in den Ordnern ist\n"
+"Die geänderten Dateien kommen so zurück, wie sie zuletzt gesichert wurden."
+
+#, c-format
+msgid "%lld file that you changed again or deleted after it is left out: "
+msgid_plural "%lld files that you changed again or deleted after it are left out: "
+msgstr[0] ""
+"%lld Datei, die Sie danach noch einmal geändert oder gelöscht haben, bleibt außen vor: "
+msgstr[1] ""
+"%lld Dateien, die Sie danach noch einmal geändert oder gelöscht haben, bleiben außen vor: "
+
+#, c-format
+msgid " and %lld more"
+msgstr " und %lld weitere"
+
+#, c-format
+msgid ""
+"Restore the changed files as they were before %ls\n"
+"%lld file that it changed or deleted, into a folder you choose. Nothing there is overwritten."
+msgid_plural ""
+"Restore the changed files as they were before %ls\n"
+"%lld files that it changed or deleted, into a folder you choose. Nothing there is overwritten."
+msgstr[0] ""
+"Geänderte Dateien wiederherstellen, wie sie vor %ls waren\n"
+"%lld Datei, die dabei geändert oder gelöscht wurde, in einen Ordner, den Sie wählen. Dort wird nichts überschrieben."
+msgstr[1] ""
+"Geänderte Dateien wiederherstellen, wie sie vor %ls waren\n"
+"%lld Dateien, die dabei geändert oder gelöscht wurden, in einen Ordner, den Sie wählen. Dort wird nichts überschrieben."
+
+#, c-format
+msgid ""
+"%lld file changed in it, in a change of many files at once, as ransomware leaves it. Press Restore the changed files as they were... to get it back as it was.\n"
+msgid_plural ""
+"%lld files changed in it, in a change of many files at once, as ransomware leaves it. Press Restore the changed files as they were... to get them back as they were.\n"
+msgstr[0] ""
+"%lld Datei darin wurde geändert, bei einer Änderung vieler Dateien auf einmal, wie Ransomware sie hinterlässt. „Geänderte Dateien wiederherstellen, wie sie waren...“ bringt sie so zurück, wie sie war.\n"
+msgstr[1] ""
+"%lld Dateien darin wurden geändert, bei einer Änderung vieler Dateien auf einmal, wie Ransomware sie hinterlässt. „Geänderte Dateien wiederherstellen, wie sie waren...“ bringt sie so zurück, wie sie waren.\n"

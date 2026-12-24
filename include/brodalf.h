@@ -946,6 +946,15 @@ bd_status bd_list_bitrot_unread(bd_catalog *cat, bd_damaged_fn fn, void *ctx);
  * and how many files it read (those it could not read left out). Both 0
  * when there was none. */
 bd_status bd_last_bitrot_scan(bd_catalog *cat, int64_t *finished_ms, int64_t *files_read);
+/* Some programs change a file through the PC's memory (a memory map), which
+ * on NTFS moves none of its times: a scan finds that by the disk's change
+ * journal. Whether the last whole scan of the root had it: 0 it did (or the
+ * disk is of a kind that never has one); BD_JOURNAL_OFF it is off on that
+ * disk; BD_JOURNAL_GAP it did not go back to the scan before, and no scan
+ * has read every file since (bd_scan_opts.bitrot). Then only such a scan
+ * finds those changes. */
+enum { BD_JOURNAL_OFF = 1, BD_JOURNAL_GAP = 2 };
+int bd_source_journal(bd_catalog *cat, int64_t source_id);
 /* The file as it is now is right after all (it was changed on purpose):
  * record it as a new version, to be backed up like any change, and stop
  * listing it. BD_ERR_NOT_FOUND if it is not listed. To get the good
@@ -1978,12 +1987,20 @@ typedef struct {
                               ransomware begins: when the first such began; 0 none did */
     int64_t files_earlier; /* how many those scans found */
     int64_t files_back;    /* how many files changed_only with before_ms brings back, of source_id and rel_prefix */
+    int64_t files_later;   /* and how many it leaves out, as they changed again after (bd_list_changed_later) */
 } bd_mass_past;
 /* Those there were, newest first, at most cap; *n: how many. Those within a
  * week of one another are one. Only those of which files that source_id (0:
  * any) and rel_prefix ("" or NULL: all of it) had then can still be brought
  * back: not one that was undone since. */
 bd_status bd_list_mass_past(bd_catalog *cat, int64_t source_id, const char *rel_prefix, bd_mass_past *out, int cap, int *n);
+/* The files a restore with changed_only and before_ms leaves out, as
+ * "<root>/<path>" by name: they hold something else than before the change of
+ * many files that began then, but what they hold now came after that change
+ * was backed up, and in no other such change (or the change left them alone
+ * and they were deleted since): the user's own later work. fn may be NULL;
+ * *count (may be NULL) gets how many. */
+bd_status bd_list_changed_later(bd_catalog *cat, int64_t before_ms, int (*fn)(void *ctx, const char *path), void *ctx, int64_t *count);
 /* Files deleted from their folder earlier that a restore of the changed
  * files (bd_restore_opts.changed_only) brings back too, though they no
  * longer count toward a mass change, as backups went through since: not
@@ -2440,7 +2457,9 @@ typedef struct {
      * files_older_version), else it is one never backed up
      * (files_no_copy). Of the other choices above only keep_both is looked
      * at, and changed_only, which is then: of those files only the ones that
-     * have been deleted since or hold something else now. */
+     * have been deleted since or hold something else now, without those that
+     * changed again after a change of many files that began then was backed
+     * up (bd_list_changed_later). */
     int64_t before_ms;
     /* A plan stops, with BD_ERR_CANCELLED, once *stop is not 0 (NULL: only
      * when the catalog's jobs are, bd_catalog_cancel); a restore does not
@@ -2463,8 +2482,12 @@ int bd_is_old(int64_t ms, int64_t age_ms);
  * how many files of the root (0: any) and folder are gone from it in that
  * change that drives hold, which a restore of what is there now leaves out
  * and one with changed_only brings back; and how many came in it that no
- * drive holds. Both 0 when there is no such change. */
-typedef struct { int64_t gone, came; } bd_restore_hit;
+ * drive holds. changed: how many it changed in place, of which drives hold
+ * older contents. as_now: how many files a restore of what is there now
+ * brings back as such a change left them, as drives hold them so: those of
+ * an earlier, smaller burst (bd_list_earlier_burst), and of changed those a
+ * backup copied all the same. All 0 when there is no such change. */
+typedef struct { int64_t gone, came, changed, as_now; } bd_restore_hit;
 bd_status bd_restore_hit_get(bd_catalog *cat, int64_t source_id, const char *rel_prefix, bd_restore_hit *out);
 
 /* What a date (before_ms, as in bd_restore_opts) stands for. */

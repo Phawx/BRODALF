@@ -3667,19 +3667,24 @@ msgid ""
 msgstr ""
 
 #, c-format
-msgid "This copy of the database is damaged, so the one before it on that drive is used: %ls"
+msgid ""
+"This copy of the database is damaged, so the one before it on that drive is used: %ls"
 msgstr ""
 
 #, c-format
-msgid "The copy of the database on %.200ls that knew more is damaged, and the open database knows all that the others there know."
+msgid ""
+"The copy of the database on %.200ls that knew more is damaged, and the open database knows all that the others there know."
 msgstr ""
 
-msgid "The newest copy of the database there is damaged, so the newest one that opens was used."
+msgid ""
+"The newest copy of the database there is damaged, so the newest one that opens was used."
 msgstr ""
 
 #, c-format
-msgid " %lld file waits for the passphrase: its only copy plugged in is encrypted."
-msgid_plural " %lld files wait for the passphrase: their only copies plugged in are encrypted."
+msgid ""
+" %lld file waits for the passphrase: its only copy plugged in is encrypted."
+msgid_plural ""
+" %lld files wait for the passphrase: their only copies plugged in are encrypted."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -15500,16 +15505,6 @@ msgstr ""
 
 #, c-format
 msgid ""
-"Restore the changed files as they were before %ls\n"
-"%lld file that changed or was deleted since, into a folder you choose. Nothing there is overwritten."
-msgid_plural ""
-"Restore the changed files as they were before %ls\n"
-"%lld files that changed or were deleted since, into a folder you choose. Nothing there is overwritten."
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid ""
 "Restore it as it was before %ls\n"
 "What is newer than that is not in it. Nothing is overwritten."
 msgstr ""
@@ -15535,5 +15530,94 @@ msgid ""
 "%lld file had changed by the scan of %ls, more than usual, and was backed up like that. If that was not you: Restore the changed files as they were... brings it back as it was before %ls."
 msgid_plural ""
 "%lld files had changed by the scan of %ls, more than usual, and were backed up like that. If that was not you: Restore the changed files as they were... brings them back as they were before %ls."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"Note: Windows' change journal is off on the disk %ls is on. Files a program changes through memory (some databases and scientific programs do) are found there only when every file is read: Tools > Check files for damage..."
+msgstr ""
+
+#, c-format
+msgid ""
+"Note: Windows' change journal does not go back to the last scan of %ls. Files a program changed through memory since (some databases and scientific programs do) are found only when every file is read: Tools > Check files for damage..."
+msgstr ""
+
+#, c-format
+msgid "Left out, as it changed again later: %ls"
+msgstr ""
+
+#, c-format
+msgid ""
+" %lld file that you changed again or deleted after that change was left out; the log names it."
+msgid_plural ""
+" %lld files that you changed again or deleted after that change were left out; the log names them."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "What a scan misses"
+msgstr ""
+
+msgid ""
+"Files a program changes through memory (some databases and scientific programs do), as Windows' change journal is off on this disk. Tools > Check files for damage... reads every file and finds them."
+msgstr ""
+
+msgid ""
+"Files a program changed through memory (some databases and scientific programs do), as Windows' change journal did not go back to the scan before. Tools > Check files for damage... reads every file and finds them."
+msgstr ""
+
+#, c-format
+msgid ""
+"%lld file was rewritten in that change, or in a smaller one in the week before, and backed up like that: a restore of what is in the folders now brings it back like that too."
+msgid_plural ""
+"%lld files were rewritten in that change, or in a smaller one in the week before, and backed up like that: a restore of what is in the folders now brings them back like that too."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid "%lld file here changed, in a change of many files at once"
+msgid_plural "%lld files here changed, in a change of many files at once"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid ""
+"That is what ransomware encrypting your files looks like. Your drives hold the files as they were before."
+msgstr ""
+
+msgid ""
+"Restore what is in the folders now\n"
+"The files that were backed up after they changed come back as they are now."
+msgstr ""
+
+msgid ""
+"Restore what is in the folders now\n"
+"The files that changed come back as they were backed up last."
+msgstr ""
+
+#, c-format
+msgid "%lld file that you changed again or deleted after it is left out: "
+msgid_plural "%lld files that you changed again or deleted after it are left out: "
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid " and %lld more"
+msgstr ""
+
+#, c-format
+msgid ""
+"Restore the changed files as they were before %ls\n"
+"%lld file that it changed or deleted, into a folder you choose. Nothing there is overwritten."
+msgid_plural ""
+"Restore the changed files as they were before %ls\n"
+"%lld files that it changed or deleted, into a folder you choose. Nothing there is overwritten."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"%lld file changed in it, in a change of many files at once, as ransomware leaves it. Press Restore the changed files as they were... to get it back as it was.\n"
+msgid_plural ""
+"%lld files changed in it, in a change of many files at once, as ransomware leaves it. Press Restore the changed files as they were... to get them back as they were.\n"
 msgstr[0] ""
 msgstr[1] ""

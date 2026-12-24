@@ -1254,14 +1254,18 @@ ends with 2. Right-clicking a version restores just that one.
 
 After many files changed at once, as when ransomware renamed what it
 encrypted, the files that are gone are not in a restore of what is in the
-folders now. Restore says so first, and **Restore the changed files as they
-were...** on the **Restore** tab brings all of them back.
+folders now. And files that were encrypted a few at first, and backed up like
+that before there were many, would come back encrypted. Restore says so first,
+and **Restore the changed files as they were...** on the **Restore** tab brings
+all of them back as they were.
 
 It can still be undone after such a change was backed up, as the drives keep
 the older versions. The backup that took it in says how. **Restore
 everything...** (or a folder) first says on which day many files changed at
 once, and offers them as they were before that; **Restore the changed files
-as they were...** brings back only those that changed or were deleted since.
+as they were...** brings back only those that the change hit. Files you edited
+or wrote anew after it was backed up are your own later work: they are left out,
+and named.
 Changes within a week of one another are taken as one, and when an earlier
 scan in the week before had found fewer files changed at once, it goes back
 to before that one too: ransomware can begin that way. On the command line
@@ -2906,8 +2910,12 @@ limits of the new work:
   it all the same where Windows keeps a journal of what is written to the
   disk (it does on its own disk, usually `C:`; not always on others), as
   long as the journal goes back to the last scan: the busier the disk, the
-  shorter it lasts, so scan often. Otherwise, when the size stays too, only **Check files
-  for damage** finds it. For folders with such files on another disk, run
+  shorter it lasts, so scan often. While a program keeps such a file open, only
+  its first change is sure to be seen until it closes the file. When the
+  journal was of no use, the scan says so once, and the backup root's details
+  (`brodalf-cli roots`) until it no longer matters: then, when the size stays
+  too, only **Check files for damage** finds such a change. For folders with
+  such files on another disk, run
   that now and then, or have an administrator turn the journal on:
   `fsutil usn createjournal m=33554432 a=8388608 D:`.
 - The default skip list leaves out Windows' own busy profile files

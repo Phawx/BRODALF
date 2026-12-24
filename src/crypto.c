@@ -579,6 +579,7 @@ static int stream_rest(bd_source *src, bd_sink *dst, int n, int *failed, blake3_
 static int hash_copy(const char *path, int fresh, const uint8_t *src_key, FILE *copy_to, const uint8_t *dst_key,
                      int holes, char hex_out[BD_HASH_HEX_LEN + 1], int64_t *size_out)
 {
+    if (bd_test_copy_fails(path)) return -1;
     FILE *f = fresh ? bd_fopen_uncached(path) : bd_fopen(path, "rb");
     if (!f) return -1;
     size_t cap = SMALL_BUF;
@@ -587,7 +588,7 @@ static int hash_copy(const char *path, int fresh, const uint8_t *src_key, FILE *
     bd_sink dst = {copy_to, NULL, holes && !dst_key, 0, 0};
     int rc = 0, werr = 0; /* werr: errno of a write that failed, given back in errno */
     if (!buf) rc = -1;
-    if (!rc && src_key && !(src.opener = bd_open_begin(f, src_key))) rc = -3;
+    if (!rc && src_key && !(src.opener = bd_open_begin(f, src_key))) rc = ferror(f) ? -1 : -3; /* not read, or damaged */
     if (!rc && copy_to && dst_key && !(dst.sealer = bd_seal_begin(copy_to, dst_key))) rc = -2;
 
     blake3_hasher h;

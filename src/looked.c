@@ -222,7 +222,7 @@ static int put_copies(bd_catalog *cat, const struct bd_looked *l)
 {
     sqlite3_stmt *u;
     if (!l->n_copies) return 0;
-    if (sqlite3_prepare_v2(cat->db, "UPDATE copies SET state=CASE ?2 WHEN 'o' THEN 'ok' WHEN 'b' THEN 'bad' ELSE 'missing' END,"
+    if (sqlite3_prepare_v2(cat->db, "UPDATE copies SET state=CASE ?2 WHEN 'o' THEN 'ok' WHEN 'b' THEN 'bad' WHEN 'u' THEN 'unreadable' ELSE 'missing' END,"
                                     " last_quick_check_ms=NULLIF(?3,0), last_full_check_ms=NULLIF(?4,0) WHERE id=?1", -1, &u, NULL) != SQLITE_OK)
         return -1;
     int rc = 0;

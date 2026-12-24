@@ -355,11 +355,12 @@ typedef struct {
 /* As the list is given and bd_suggest_drive picks: the drive that leaves
  * the fewest files short first, then one with room for all it helps, then
  * a plugged-in one (critique 0.25.0, 38, and what was left of it); one that
- * could not be written to last. */
+ * gives read errors after those, and one that could not be written to last. */
 static int cmp_help(const void *a, const void *b)
 {
     const help_row *x = a, *y = b;
     if (!x->h.write_refused != !y->h.write_refused) return x->h.write_refused ? 1 : -1;
+    if (x->h.read_errors != y->h.read_errors) return x->h.read_errors ? 1 : -1;
     if (x->h.files_fit != y->h.files_fit) return x->h.files_fit > y->h.files_fit ? -1 : 1;
     if (x->h.fits != y->h.fits) return x->h.fits ? -1 : 1;
     if (x->h.files != y->h.files) return x->h.files > y->h.files ? -1 : 1;
@@ -389,7 +390,7 @@ bd_status bd_list_risk_help_root(bd_catalog *cat, int64_t source_id, bd_risk_hel
                                      " (SELECT MAX(l.at_ms) FROM space_log l WHERE l.media_id=m.id),"
                                      " (SELECT k.root FROM temp.connected k WHERE k.media_id=m.id), m.last_root,"
                                      " CASE WHEN m.write_refused IN (?11,?12,?13) THEN m.write_refused ELSE 0 END,"
-                                     " COALESCE(m.write_refused_ms,0)"
+                                     " COALESCE(m.write_refused_ms,0), drive_read_errors(m.standing)"
                                      " FROM media m ORDER BY m.label COLLATE NOCASE",
                                      -1, &q, NULL) != SQLITE_OK) {
         bd_facts_done(cat, facts);
@@ -435,6 +436,7 @@ bd_status bd_list_risk_help_root(bd_catalog *cat, int64_t source_id, bd_risk_hel
         const char *last = (const char *)sqlite3_column_text(q, 8);
         h->write_refused = sqlite3_column_int(q, 9);
         h->write_refused_ms = sqlite3_column_int64(q, 10);
+        h->read_errors = sqlite3_column_int(q, 11);
         /* A plugged-in drive's free space is read now, as preview and the
          * backup read it (critique 0.23.0, U50). */
         int64_t total = 0, freeb = -1;
@@ -525,8 +527,9 @@ static int suggest_cb(void *ctx, const bd_risk_help *h)
 {
     suggest_ctx *s = ctx;
     /* Not a drive the last backup found read-only: backing up to it fails
-     * the same way until it is made writable (critique 0.23.0, U160). */
-    if (h->write_refused) return 0;
+     * the same way until it is made writable (critique 0.23.0, U160). Nor
+     * one that gives read errors: another drive is what is needed. */
+    if (h->write_refused || h->read_errors) return 0;
     take_suggestion(s, h);
     return 1;
 }

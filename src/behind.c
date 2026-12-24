@@ -873,7 +873,7 @@ bd_status bd_behind_beside(bd_catalog *cat, int64_t source_id, bd_catch_up_stats
         sqlite3_reset(q);
         char *path = root && rel && bd_stored_path_safe(rel) ? bd_path_join(root, rel) : NULL, *link = NULL;
         bd_stat_t st;
-        if (!ready) stats->files_offline++;
+        if (!ready && !bd_marked_version(cat, version)) stats->files_offline++;
         else if (!path || bd_stat(root, &st) != 0 || !st.is_dir) stats->files_failed++;
         else if ((link = bd_link_on_way(root, path)) != NULL) {
             stats->files_failed++;
@@ -1012,6 +1012,10 @@ bd_status bd_catch_up(bd_catalog *cat, int64_t source_id, bd_catch_up_stats *sta
     memset(stats, 0, sizeof(*stats));
     bd_behind b;
     bd_cancel_reset(cat);
+    bd_restore_opts behind;
+    memset(&behind, 0, sizeof(behind));
+    behind.behind_only = 1;
+    bd_marked_retry(cat, source_id, &behind, log, log_ctx);
     bd_status s = bd_behind_get(cat, source_id, &b);
     if (s != BD_OK) return s;
     stats->files_offline = b.older + b.missing - b.ready;

@@ -136,7 +136,8 @@ static void count_held(make_ctx *m, const bd_pass_file *f, int not_current)
         int cur = f->current && c->version_id == f->current;
         if (!c->missing) d->copies += n;
         if (!c->ok) {
-            if (!c->missing) d->damaged += n;
+            if (c->unreadable) d->unreadable += n;
+            else if (!c->missing) d->damaged += n;
             continue;
         }
         if (!c->read_back) d->never_read += n;

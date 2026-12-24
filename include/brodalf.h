@@ -1060,7 +1060,9 @@ typedef struct {
     int64_t copies;
     int64_t ok;
     int64_t missing;
-    int64_t bad;
+    int64_t bad;        /* reads, but is not as it was written */
+    int64_t unreadable; /* could not be read: a failing drive, a bad cable, or no permission */
+    int read_errors;    /* 1: the drive gave errors for some of those */
     int64_t rehashed;
     int64_t skipped;   /* encrypted copies that need the passphrase to check */
     /* bd_media_check only. The newest copy of the catalog on the drive:
@@ -1108,6 +1110,7 @@ typedef struct {
     int64_t there;                  /* there, of the size they were written with */
     int64_t gone, longer, shorter;  /* not there; bigger or smaller than written */
     int64_t read, wrong, zeros;     /* of those there: read, then not as written, then nothing but zeros */
+    int64_t unreadable;             /* of those there: could not be read, so not in read: no sign of ransomware */
     int64_t strangers;              /* files beside copies that are gone, that BRODALF did not write */
 } bd_drive_found;
 /* How many of those are as they were written: a look at whether the disk at
@@ -2539,6 +2542,8 @@ typedef struct {
     int64_t files_older;      /* of files, those a restore brings back only as an older version: the newest (or, with
                                  before_ms, the one current then) was never backed up or has no good copy (critique
                                  0.25.0, 42) */
+    int64_t copies_untried;   /* copies found missing, damaged or unreadable before that the plan had no time to read
+                                 again: the restore does, so it may bring back more, or newer, than this says */
     int64_t bytes_holes;      /* with dest_root: of the steps' bytes, holes that take no room there (critique 0.26.0, 32) */
 } bd_restore_counts;
 bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
@@ -2813,6 +2818,7 @@ typedef struct {
     int64_t last_seen_ms;
     int64_t copies;          /* copies BRODALF has recorded on it, not those known missing */
     int64_t copies_damaged;  /* of those, found damaged when last checked (bytes_held leaves them out) */
+    int64_t copies_unreadable; /* of those, could not be read when last checked (nor in bytes_held) */
     int encrypted;
     const char *location;    /* where it is kept, e.g. "Box A"; "" if not set */
     const bd_drive_hw *hw;   /* last hardware reading, NULL if none */
@@ -2893,6 +2899,10 @@ typedef struct {
      * Nothing is written to the drive until bd_media_check read every copy
      * on it, or it was set up again. */
     int hit;
+    /* 1: it gave read errors, and no check read every copy on it since. Its
+     * other copies count, but it is not to be relied on: bd_suggest_drive
+     * passes over it. */
+    int read_errors;
     const char *wiped_place_of;
     int wiped_set_up_new;
     /* With uncounted 1: the backup roots (backed up, not stopped) on its
@@ -3230,6 +3240,9 @@ typedef struct {
     int64_t old_versions;       /* copies on it of versions that are no longer the file as it is now */
     int64_t old_bytes;
     int64_t copies_bad;         /* missing or damaged when last checked */
+    int64_t copies_unreadable;  /* could not be read when last checked; not in copies_bad, and like them no good copies */
+    int64_t copies_unreadable_old; /* of those, of older versions or deleted files: no backup writes them again */
+    int read_errors;            /* bd_media_info.read_errors */
     int64_t copies_never_read;  /* good copies never read back since they were written */
     int64_t last_backup_ms;     /* when the last backup to it started; 0: never */
     int64_t last_backup_end_ms; /* 0: it never finished (BRODALF closed during it) */
@@ -3620,6 +3633,9 @@ typedef struct {
      * bd_suggest_drive passes over it (critique 0.23.0, U160). */
     int write_refused;
     int64_t write_refused_ms;
+    /* It gives read errors (bd_media_info.read_errors): listed after the
+     * others, and bd_suggest_drive passes over it. */
+    int read_errors;
     int64_t holes_bytes;     /* of bytes, empty space in files with holes, which takes no room there */
 } bd_risk_help;
 

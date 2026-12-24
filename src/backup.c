@@ -324,9 +324,9 @@ static const char *const SQL_TEXT[SQL_COUNT] = {
     " WHERE v.node_id=? AND c.media_id=? AND c.version_id<>? LIMIT 1",
     /* SQL_MISSING: missing_copy_back */
     "SELECT id, path_on_media, stored_size, encrypted FROM copies"
-    " WHERE version_id=? AND media_id=? AND state='missing'",
+    " WHERE version_id=? AND media_id=? AND state IN ('missing','unreadable')",
     /* SQL_AT_PATH: dest_prepare */
-    "SELECT c.id, c.version_id, c.state='missing', c.stored_size, c.encrypted, v.hash, c.state='bad' FROM copies c"
+    "SELECT c.id, c.version_id, c.state='missing', c.stored_size, c.encrypted, v.hash, c.state IN ('bad','unreadable') FROM copies c"
     " JOIN versions v ON v.id=c.version_id WHERE c.media_id=? AND c.path_on_media=?",
     /* SQL_LEFT: record_copy, the plain file whose record it is about to take */
     "INSERT OR REPLACE INTO plain_left(media_id, path_on_media, version_id, source_id, rel_path)"
@@ -334,7 +334,7 @@ static const char *const SQL_TEXT[SQL_COUNT] = {
     " JOIN nodes n ON n.id=v.node_id JOIN media m ON m.id=c.media_id AND m.encrypted=0"
     " WHERE c.version_id=? AND c.media_id=? AND c.path_on_media<>? AND c.encrypted=0 AND c.state<>'missing'",
     /* SQL_OWN_BAD: damaged_alongside */
-    "SELECT path_on_media FROM copies WHERE version_id=? AND media_id=? AND state='bad' AND encrypted=? AND path_on_media<>?",
+    "SELECT path_on_media FROM copies WHERE version_id=? AND media_id=? AND state IN ('bad','unreadable') AND encrypted=? AND path_on_media<>?",
 };
 
 typedef struct {
@@ -1376,7 +1376,7 @@ static int revive_row(backup_sql *sq, const found_copy *c)
     int done = 0, back = 0;
     if (sqlite3_prepare_v2(cat->db,
                            "UPDATE copies SET state='ok', stored_mtime_ns=?, last_quick_check_ms=?,"
-                           " last_full_check_ms=COALESCE(?, last_full_check_ms) WHERE id=? AND state='missing'",
+                           " last_full_check_ms=COALESCE(?, last_full_check_ms) WHERE id=? AND state IN ('missing','unreadable')",
                            -1, &u, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(u, 1, c->st.mtime_ns);
         sqlite3_bind_int64(u, 2, now);
@@ -2820,7 +2820,7 @@ static int64_t bad_copy_bytes(bd_catalog *cat, int64_t version_id, int64_t media
 {
     sqlite3_stmt *q;
     int64_t n = 0;
-    if (sqlite3_prepare_v2(cat->db, "SELECT COALESCE(MAX(stored_size),0) FROM copies WHERE version_id=? AND media_id=? AND state='bad'", -1,
+    if (sqlite3_prepare_v2(cat->db, "SELECT COALESCE(MAX(stored_size),0) FROM copies WHERE version_id=? AND media_id=? AND state IN ('bad','unreadable')", -1,
                            &q, NULL) != SQLITE_OK)
         return 0;
     sqlite3_bind_int64(q, 1, version_id);
@@ -6367,6 +6367,8 @@ typedef struct {
     size_t nrows, caprows;
     bd_copy_marks marks;       /* copies found missing or damaged, recorded at the end */
     int64_t gone_id;           /* the drive that went, if one did */
+    int64_t began_ms;          /* marked copies read since then are not tried again (marked_next) */
+    int64_t read_errors[4];    /* the drives that gave read errors: said once each */
     char *dest_root;           /* where the files go */
     int keep_both;             /* bd_restore_opts.keep_both */
     int wiped;                 /* a drive looks wiped (bd_drives_wiped) */
@@ -7279,6 +7281,351 @@ static int came_in_change(bd_catalog *cat, int64_t node_id)
     return one_row(cat, "SELECT 1 FROM nodes n WHERE n.id=?1 AND n.deleted=0 AND " CAME_IN_CHANGE("n"), node_id);
 }
 
+/* ---- Copies marked missing, damaged or unreadable, tried again --------------
+ *
+ * A mark says what a copy was when it was last looked at. The drive may have
+ * been on a bad cable then, or a folder on it renamed and put back since. So
+ * before a restore, its plan or a catch-up says that no good copy is left,
+ * gives an older version, or asks for another drive, the marked copies on
+ * the drives plugged in that would make a difference are read, each against
+ * its checksum as any other. One that reads right counts again from then on. */
+
+/* SQL: copy c went with a wipe (bd_media_erased) and was not found since: it
+ * is known to be gone. */
+#define WENT_WITH_WIPE(c)                                                                               \
+    "(" c ".state='missing' AND EXISTS(SELECT 1 FROM jobs jw WHERE jw.media_id=" c ".media_id AND jw.kind='wiped'" \
+    " AND jw.finished_ms>=COALESCE(" c ".last_quick_check_ms,0) AND jw.finished_ms>=COALESCE(" c ".last_full_check_ms,0)))"
+/* SQL: version vid has a good copy on a drive plugged in. */
+#define GOOD_HERE(vid)                                                                                  \
+    "EXISTS(SELECT 1 FROM copies gc JOIN temp.connected gk ON gk.media_id=gc.media_id WHERE gc.version_id=" vid " AND gc.state='ok')"
+
+/* What is read of one of them: temp.marked mk is its row. */
+#define MARKED_COLS                                                                                     \
+    "SELECT c.id, c.media_id, c.path_on_media, c.stored_size, (c.encrypted<>0 OR m.encrypted<>0), v.hash, k.root, c.state, m.label" \
+    " FROM copies c JOIN temp.connected k ON k.media_id=c.media_id JOIN media m ON m.id=c.media_id JOIN versions v ON v.id=c.version_id WHERE c.id=?1"
+
+/* The plan of a restore reads them for this long at most (ms), then says how
+ * many are left for the restore to try; and one it read and found damaged is
+ * not read again for a later plan until it changes, its drive is plugged in
+ * again or this much time passed. */
+#define MARKED_PLAN_MS 15000
+#define MARKED_AGAIN_MS (10 * 60000)
+
+enum { MARKED_GOOD = 100, MARKED_LOCKED, MARKED_STOPPED, MARKED_GONE };
+
+/* The copy at path (its size as stored_size): MARKED_GOOD, _LOCKED (it is
+ * there, but needs the passphrase), _STOPPED, or a bd_copy_found. */
+static int marked_read(bd_catalog *cat, const char *path, int64_t stored_size, int sealed, const char *expected, bd_stat_t *st)
+{
+    char hash[BD_HASH_HEX_LEN + 1];
+    int rc = bd_stat_ex(path, st);
+    if (rc < 0) return (int)bd_copy_why_unreadable(path);
+    if (rc != 0 || !st->is_file) return BD_COPY_MISSING;
+    if (st->size != stored_size) return BD_COPY_BAD;
+    if (sealed && !cat->have_key) return MARKED_LOCKED;
+    rc = bd_hash_copy_fresh(path, sealed ? cat->key : NULL, hash, NULL);
+    if (rc == -4) return MARKED_STOPPED;
+    if (rc == -1) return (int)bd_copy_why_unreadable(path);
+    return rc == 0 && strcmp(hash, expected) == 0 ? MARKED_GOOD : BD_COPY_BAD;
+}
+
+/* A marked copy reads right: it counts again. 0, or -1. */
+static int marked_good(bd_catalog *cat, int64_t copy_id, int64_t mtime_ns)
+{
+    sqlite3_stmt *u;
+    if (sqlite3_prepare_v2(cat->db, "UPDATE copies SET state='ok', stored_mtime_ns=?2, last_quick_check_ms=?3, last_full_check_ms=?3 WHERE id=?1",
+                           -1, &u, NULL) != SQLITE_OK)
+        return -1;
+    int own = bd_txn_begin(cat);
+    sqlite3_bind_int64(u, 1, copy_id);
+    sqlite3_bind_int64(u, 2, mtime_ns);
+    sqlite3_bind_int64(u, 3, bd_now_ms());
+    int ok = sqlite3_step(u) == SQLITE_DONE;
+    sqlite3_finalize(u);
+    /* One that reads well again is accepted no longer. */
+    if (ok && sqlite3_prepare_v2(cat->db, "DELETE FROM copies_accepted WHERE copy_id=?1", -1, &u, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(u, 1, copy_id);
+        ok = sqlite3_step(u) == SQLITE_DONE;
+        sqlite3_finalize(u);
+    }
+    return bd_txn_end(cat, own, ok) == 0 && ok ? 0 : -1;
+}
+
+/* Read a marked copy, and note what it is now. As marked_read, or
+ * MARKED_GONE when its drive went, which says nothing of the copy. since:
+ * one read since then (bd_now_ms) and found damaged is not read again.
+ * *bytes: what was read. */
+static int marked_try(bd_catalog *cat, int64_t copy_id, int64_t since, int64_t *bytes)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, MARKED_COLS, -1, &q, NULL) != SQLITE_OK) return MARKED_GONE;
+    sqlite3_bind_int64(q, 1, copy_id);
+    if (!bd_row(cat, q)) {
+        sqlite3_finalize(q);
+        return MARKED_GONE;
+    }
+    int64_t media_id = sqlite3_column_int64(q, 1), size = sqlite3_column_int64(q, 3);
+    const char *rel = (const char *)sqlite3_column_text(q, 2), *hash = (const char *)sqlite3_column_text(q, 5);
+    const char *was = (const char *)sqlite3_column_text(q, 7);
+    char *own = rel && hash && bd_stored_path_safe(rel) ? bd_media_catalog_dir(cat, (const char *)sqlite3_column_text(q, 6)) : NULL;
+    char *path = own ? bd_sprintf("%s/%s", own, rel) : NULL;
+    free(own);
+    bd_stat_t st;
+    memset(&st, 0, sizeof(st));
+    int found = BD_COPY_MISSING, before = 0;
+    if (path) {
+        sqlite3_stmt *t;
+        if (since > 0 && bd_stat(path, &st) == 0 &&
+            sqlite3_prepare_v2(cat->db, "SELECT 1 FROM temp.marked_read WHERE copy_id=?1 AND size=?2 AND mtime_ns=?3 AND at_ms>=?4", -1, &t, NULL) == SQLITE_OK) {
+            sqlite3_bind_int64(t, 1, copy_id);
+            sqlite3_bind_int64(t, 2, st.size);
+            sqlite3_bind_int64(t, 3, st.mtime_ns);
+            sqlite3_bind_int64(t, 4, since);
+            before = sqlite3_step(t) == SQLITE_ROW;
+            sqlite3_finalize(t);
+        }
+        found = before ? BD_COPY_BAD : marked_read(cat, path, size, sqlite3_column_int(q, 4), hash, &st);
+        if (!before && (found == MARKED_GOOD || found == BD_COPY_BAD)) *bytes += st.size;
+    }
+    free(path);
+    if (before || found == MARKED_STOPPED || found == MARKED_LOCKED) {
+        /* Nothing new. */
+    } else if (found == MARKED_GOOD) {
+        if (marked_good(cat, copy_id, st.mtime_ns) != 0) found = BD_COPY_BAD;
+    } else if (!bd_media_present(cat, media_id)) {
+        found = MARKED_GONE;
+    } else {
+        static const char *const names[] = {"missing", "bad", "unreadable", "unreadable"};
+        if (!was || strcmp(names[found], was) != 0) {
+            bd_copy_marks m = {NULL, 0, 0, NULL};
+            if (bd_copy_marks_add(&m, copy_id, media_id, (bd_copy_found)found, found == BD_COPY_BAD) == 0) bd_copy_marks_apply(cat, &m);
+            bd_copy_marks_free(&m);
+        }
+        sqlite3_stmt *t;
+        int64_t began = bd_own_begin(cat);
+        if (sqlite3_prepare_v2(cat->db, "INSERT OR REPLACE INTO temp.marked_read(copy_id, media_id, size, mtime_ns, at_ms) VALUES(?1,?2,?3,?4,?5)", -1, &t, NULL) == SQLITE_OK) {
+            sqlite3_bind_int64(t, 1, copy_id);
+            sqlite3_bind_int64(t, 2, media_id);
+            /* Only one that read, and was damaged, is not read again. */
+            sqlite3_bind_int64(t, 3, found == BD_COPY_BAD ? st.size : -1);
+            sqlite3_bind_int64(t, 4, st.mtime_ns);
+            sqlite3_bind_int64(t, 5, bd_now_ms());
+            sqlite3_step(t);
+            sqlite3_finalize(t);
+        }
+        bd_own_end(cat, began);
+    }
+    sqlite3_finalize(q);
+    return found;
+}
+
+/* The files of a restore (as RESTORE_WHERE, but for whether a good copy of
+ * them is there), over nodes n and temp.then_state ts. */
+#define MARKED_SCOPE                                                                                    \
+    " n.is_dir=0 AND (?9=0 OR EXISTS(SELECT 1 FROM temp.restore_pick rp WHERE rp.who=?9 AND rp.node_id=n.id))" \
+    " AND (?1=0 OR n.source_id=?1 OR (?7>0 AND ts.source_id=?1))"                                         \
+    " AND (?2='' OR n.rel_path=?2 OR substr(n.rel_path,1,length(?2)+1)=?2||'/' OR (?7>0 AND (ts.rel_path=?2 OR substr(ts.rel_path,1,length(?2)+1)=?2||'/')))" \
+    " AND (?7>0 OR CASE ?4 WHEN 1 THEN n.deleted<>0 WHEN 2 THEN 1 WHEN 3 THEN 1 WHEN 4 THEN n.deleted=0 AND " BD_SQL_BEHIND("n") \
+    "  ELSE n.deleted=0 END)"
+
+static int marked_scope(bd_catalog *cat, const char *sql, int64_t source_id, const char *in, int64_t who, const bd_restore_opts *opts)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) return -1;
+    sqlite3_bind_int64(q, 1, source_id);
+    sqlite3_bind_text(q, 2, in, -1, SQLITE_STATIC);
+    sqlite3_bind_int(q, 4, restore_mode(opts));
+    sqlite3_bind_int64(q, 7, restore_before(opts));
+    sqlite3_bind_int64(q, 9, who);
+    int rc = sqlite3_step(q) == SQLITE_DONE ? 0 : -1;
+    sqlite3_finalize(q);
+    return rc;
+}
+
+/* Any marked copy on a drive plugged in? */
+static int marked_here(bd_catalog *cat)
+{
+    return one_row(cat, "SELECT 1 FROM temp.connected k CROSS JOIN copies c INDEXED BY copies_bad ON c.media_id=k.media_id WHERE c.state<>'ok' AND ?1 LIMIT 1", 1);
+}
+
+/* Before a restore (its plan: plan): the marked copies on drives plugged in
+ * that would give a file of it a newer version, or one from a drive that is
+ * here, are tried. Where there are none, which is nearly always, that is one
+ * look in an index. *untried: how many the plan left for the restore. */
+static void marked_retry(bd_catalog *cat, int64_t source_id, const char *prefix, const bd_restore_opts *opts, int plan, int64_t *untried,
+                         bd_log_fn log, void *log_ctx)
+{
+    if (untried) *untried = 0;
+    if (!marked_here(cat)) return;
+    bd_db_lock(cat);
+    int busy = cat->restoring; /* a restore that runs tried them */
+    bd_db_unlock(cat);
+    if (busy) return;
+    typedef struct { int64_t id, version_id, node_id, bytes; int current, twin; } one;
+    one *v = NULL;
+    size_t n = 0, cap = 0;
+    sqlite3_stmt *q = NULL, *need = NULL;
+    restore_tables t;
+    int held = 0, ok;
+    /* Of versions with no good copy here. */
+    int64_t began = bd_own_begin(cat);
+    ok = bd_exec(cat, "DELETE FROM temp.marked; INSERT INTO temp.marked(copy_id, version_id, node_id, hash, size, scope)"
+                      " SELECT c.id, v.id, v.node_id, v.hash, v.size, 0 FROM temp.connected k CROSS JOIN copies c INDEXED BY copies_bad ON c.media_id=k.media_id"
+                      " JOIN versions v ON v.id=c.version_id WHERE c.state<>'ok' AND v.hash IS NOT NULL AND NOT " WENT_WITH_WIPE("c") " AND NOT " GOOD_HERE("c.version_id")) == 0;
+    bd_own_end(cat, began);
+    if (!ok || !one_row(cat, "SELECT 1 FROM temp.marked WHERE ?1 LIMIT 1", 1)) return;
+    const char *in = "";
+    held = 1;
+    if (restore_tables_begin(cat, &t, opts, 0) != 0 || !(in = restore_tables_pick(cat, &t, source_id, prefix, opts))) goto done;
+    began = bd_own_begin(cat);
+    ok = marked_scope(cat, "UPDATE temp.marked SET scope=1 WHERE EXISTS(SELECT 1 FROM nodes n JOIN versions v ON v.id=marked.version_id"
+                           " LEFT JOIN temp.then_state ts ON ?7>0 AND ts.node_id=n.id WHERE n.id=marked.node_id"
+                           " AND (?7<=0 OR v.first_job<=(SELECT job FROM temp.then_job)) AND" MARKED_SCOPE ")", source_id, in, t.who, opts) == 0;
+    /* Of another file with the same contents: that would do as well. */
+    if (ok && one_row(cat, "SELECT 1 FROM temp.marked WHERE scope=0 AND ?1 LIMIT 1", 1))
+        ok = marked_scope(cat, "UPDATE temp.marked SET scope=2 WHERE scope=0 AND (hash, size) IN (SELECT v.hash, v.size FROM nodes n"
+                               " LEFT JOIN temp.then_state ts ON ?7>0 AND ts.node_id=n.id JOIN versions v ON v.id=CASE WHEN ts.node_id IS NULL THEN n.current_version_id ELSE ts.version_id END"
+                               " WHERE" MARKED_SCOPE " AND NOT " GOOD_HERE("v.id") ")", source_id, in, t.who, opts) == 0;
+    bd_own_end(cat, began);
+    /* The newest version of each file first; of its copies, one missing
+     * before (a look tells), and one whose time changed since it was written
+     * last. */
+    if (!ok || sqlite3_prepare_v2(cat->db,
+                                  "SELECT mk.copy_id, mk.version_id, mk.node_id, c.stored_size, n.current_version_id IS v.id, mk.scope=2 FROM temp.marked mk"
+                                  " JOIN copies c ON c.id=mk.copy_id JOIN versions v ON v.id=mk.version_id JOIN nodes n ON n.id=mk.node_id WHERE mk.scope<>0"
+                                  " ORDER BY mk.node_id, n.current_version_id IS v.id DESC, " BD_SQL_RECENT_FIRST("v") ", c.state<>'missing', c.id", -1, &q, NULL) != SQLITE_OK)
+        goto done;
+    int64_t total = 0;
+    while (bd_row(cat, q)) {
+        if (n == cap) {
+            size_t c = cap ? cap * 2 : 64;
+            one *p = realloc(v, c * sizeof(*p));
+            if (!p) break;
+            v = p;
+            cap = c;
+        }
+        v[n].id = sqlite3_column_int64(q, 0);
+        v[n].version_id = sqlite3_column_int64(q, 1);
+        v[n].node_id = sqlite3_column_int64(q, 2);
+        total += v[n].bytes = sqlite3_column_int64(q, 3);
+        v[n].current = sqlite3_column_int(q, 4);
+        v[n++].twin = sqlite3_column_int(q, 5);
+    }
+    /* Still wanted? Not once another copy of the version is good here, nor
+     * where a restore takes a newer version, wherever that is. */
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT 1 WHERE NOT " GOOD_HERE("?1") " AND (?3 OR NOT EXISTS(SELECT 1 FROM versions o JOIN versions me ON me.id=?1 WHERE o.node_id=?2"
+                           " AND o.id<>me.id AND (o.id=(SELECT current_version_id FROM nodes WHERE id=?2) OR o.current_seq>me.current_seq"
+                           "  OR (o.current_seq=me.current_seq AND o.version_no>me.version_no)) AND " BD_SQL_RESTORABLE_OWN("o.id") "))", -1, &need, NULL) != SQLITE_OK)
+        goto done;
+    int64_t began_ms = bd_now_ms(), until = plan ? began_ms + MARKED_PLAN_MS : INT64_MAX, back = 0, read = 0, left = 0;
+    int any_version = restore_mode(opts) == 3 || restore_before(opts) > 0, stopped = 0;
+    if (!plan && total > ((int64_t)64 << 20)) bd_progress_begin(cat, "verify", (int64_t)n, total);
+    else total = 0;
+    bd_looked_begin(cat);
+    for (size_t i = 0; i < n && !stopped; i++) {
+        if (bd_cancelled(cat) || (opts && opts->stop && *opts->stop)) break;
+        sqlite3_reset(need);
+        sqlite3_bind_int64(need, 1, v[i].version_id);
+        sqlite3_bind_int64(need, 2, v[i].node_id);
+        sqlite3_bind_int(need, 3, any_version || v[i].twin || v[i].current);
+        int wanted = sqlite3_step(need) == SQLITE_ROW;
+        sqlite3_reset(need);
+        if (!wanted) continue;
+        if (bd_now_ms() >= until && v[i].bytes > 0) {
+            left++;
+            continue;
+        }
+        int found = marked_try(cat, v[i].id, plan ? began_ms - MARKED_AGAIN_MS : 0, &read);
+        back += found == MARKED_GOOD;
+        stopped = found == MARKED_STOPPED || found == MARKED_GONE;
+        if (total) bd_report(cat, (int64_t)i + 1, NULL, 0);
+    }
+    bd_looked_end(cat);
+    if (total) bd_progress_end(cat);
+    if (untried) *untried = left;
+    if (back)
+        bd_logf(log, log_ctx, back == 1 ? "%lld copy found missing, damaged or unreadable before is there now and reads right: it counts again"
+                                        : "%lld copies found missing, damaged or unreadable before are there now and read right: they count again", (long long)back);
+done:
+    sqlite3_finalize(q);
+    sqlite3_finalize(need);
+    free(v);
+    if (held) restore_tables_end(cat, &t);
+}
+
+void bd_marked_retry(bd_catalog *cat, int64_t source_id, const bd_restore_opts *opts, bd_log_fn log, void *log_ctx)
+{
+    marked_retry(cat, source_id, "", opts, 0, NULL, log, log_ctx);
+}
+
+/* In the middle of a restore: none of the copies of the version, or of other
+ * files with its contents, that count is here or read back right. The next
+ * marked one that does, not tried since the restore began (since): its id, 0
+ * none; *locked: one is there, but needs the passphrase. */
+static int64_t marked_next(bd_catalog *cat, int64_t version_id, const char *hash, int64_t size, int64_t since, int *locked)
+{
+    static const char *const from[] = {
+        "SELECT c.id FROM copies c JOIN temp.connected k ON k.media_id=c.media_id WHERE c.version_id=?1 AND c.state<>'ok' AND NOT " WENT_WITH_WIPE("c")
+        " AND NOT EXISTS(SELECT 1 FROM temp.marked_read r WHERE r.copy_id=c.id AND r.at_ms>=?2) AND c.id>?3 AND ?4=?4 AND ?5=?5 ORDER BY c.id LIMIT 1",
+        "SELECT c.id FROM temp.marked mk JOIN copies c ON c.id=mk.copy_id JOIN temp.connected k ON k.media_id=c.media_id WHERE mk.hash=?4 AND mk.size=?5"
+        " AND c.version_id<>?1 AND c.state<>'ok' AND NOT EXISTS(SELECT 1 FROM temp.marked_read r WHERE r.copy_id=c.id AND r.at_ms>=?2) AND c.id>?3 ORDER BY c.id LIMIT 1"};
+    int64_t good = 0, bytes = 0;
+    for (int i = 0; i < 2 && !good; i++) {
+        sqlite3_stmt *q;
+        if (sqlite3_prepare_v2(cat->db, from[i], -1, &q, NULL) != SQLITE_OK) return 0;
+        for (int64_t last = 0; !good && !bd_cancelled(cat);) {
+            sqlite3_reset(q);
+            sqlite3_bind_int64(q, 1, version_id);
+            sqlite3_bind_int64(q, 2, since);
+            sqlite3_bind_int64(q, 3, last);
+            sqlite3_bind_text(q, 4, hash, -1, SQLITE_STATIC);
+            sqlite3_bind_int64(q, 5, size);
+            if (!bd_row(cat, q)) break;
+            last = sqlite3_column_int64(q, 0);
+            sqlite3_reset(q);
+            int found = marked_try(cat, last, 0, &bytes);
+            if (found == MARKED_GOOD) good = last;
+            if (found == MARKED_LOCKED && locked) *locked = 1;
+            if (found == MARKED_STOPPED || found == MARKED_GONE) break;
+        }
+        sqlite3_finalize(q);
+    }
+    return good;
+}
+
+/* The marked copies of one version, and of other files with its contents,
+ * tried when it has no good copy here. Those read since are not. */
+static void marked_version(bd_catalog *cat, int64_t version_id, int64_t since)
+{
+    sqlite3_stmt *q;
+    if (!marked_here(cat) || sqlite3_prepare_v2(cat->db, "SELECT hash, size FROM versions WHERE id=?1", -1, &q, NULL) != SQLITE_OK) return;
+    sqlite3_bind_int64(q, 1, version_id);
+    char *hash = bd_row(cat, q) ? bd_strdup((const char *)sqlite3_column_text(q, 0)) : NULL;
+    int64_t size = hash ? sqlite3_column_int64(q, 1) : 0;
+    sqlite3_finalize(q);
+    if (!hash) return;
+    /* Of other files with these contents too. */
+    if (sqlite3_prepare_v2(cat->db, "INSERT OR REPLACE INTO temp.marked(copy_id, version_id, node_id, hash, size, scope) SELECT c.id, v.id, v.node_id, v.hash, v.size, 2"
+                                    " FROM temp.connected k CROSS JOIN copies c INDEXED BY copies_bad ON c.media_id=k.media_id JOIN versions v ON v.id=c.version_id"
+                                    " WHERE c.state<>'ok' AND v.hash=?1 AND v.size=?2 AND NOT " WENT_WITH_WIPE("c"), -1, &q, NULL) == SQLITE_OK) {
+        int64_t began = bd_own_begin(cat);
+        sqlite3_bind_text(q, 1, hash, -1, SQLITE_STATIC);
+        sqlite3_bind_int64(q, 2, size);
+        sqlite3_step(q);
+        sqlite3_finalize(q);
+        bd_own_end(cat, began);
+    }
+    marked_next(cat, version_id, hash, size, since, NULL);
+    free(hash);
+}
+
+int bd_marked_version(bd_catalog *cat, int64_t version_id)
+{
+    marked_version(cat, version_id, bd_now_ms());
+    return one_row(cat, "SELECT 1 WHERE " GOOD_HERE("?1"), version_id);
+}
+
 static void restore_say_no_copy(restore_run *r, const char *target, int was, bd_log_fn log, void *log_ctx)
 {
     if (++r->no_copy > NO_COPY_NAMED) return; /* counted at the end */
@@ -7414,6 +7761,35 @@ static void restore_same_copies(bd_catalog *cat, restore_run *r, const restore_f
 
 static void same_copy_drop(bd_catalog *cat, restore_run *r, const restore_file_item *it, const restore_copy *c);
 
+/* None of those that count is left: a marked copy here that reads right after
+ * all, added to them. */
+static void restore_marked_copy(bd_catalog *cat, restore_run *r, const restore_file_item *it, restore_copy **copies, size_t *n, size_t *cap,
+                                int *nomem, int *locked)
+{
+    int64_t id = it->hash ? marked_next(cat, it->version_id, it->hash, it->size, r->began_ms, locked) : 0;
+    sqlite3_stmt *q;
+    if (!id || sqlite3_prepare_v2(cat->db, MARKED_COLS, -1, &q, NULL) != SQLITE_OK) return;
+    sqlite3_bind_int64(q, 1, id);
+    if (bd_row(cat, q)) {
+        restore_copy *v = *n == *cap ? realloc(*copies, (*cap + 4) * sizeof(*v)) : *copies;
+        if (!v) *nomem = 1;
+        else {
+            if (*n == *cap) *cap += 4;
+            *copies = v;
+            restore_copy *c = &v[(*n)++];
+            memset(c, 0, sizeof(*c));
+            c->rel = bd_strdup((const char *)sqlite3_column_text(q, 2));
+            c->media_id = sqlite3_column_int64(q, 1);
+            c->sealed = sqlite3_column_int(q, 4);
+            c->label = bd_strdup((const char *)sqlite3_column_text(q, 8));
+            c->copy_id = id;
+            c->rank = -1;
+            if (!c->rel || !c->label) *nomem = 1;
+        }
+    }
+    sqlite3_finalize(q);
+}
+
 static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item *it, const char *dest,
                         bd_restore_stats *stats, bd_log_fn log, void *log_ctx)
 {
@@ -7524,14 +7900,19 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
      * another file (U71). When it has some and none reads back right, they
      * are looked for then. */
     char *from = NULL;
-    int same_tried = nc == 0, same_rank = -1;
+    int same_tried = nc == 0, same_rank = -1, marked_locked = 0;
     int64_t same_after = 0;
     if (same_tried && !nomem) restore_same_copies(cat, r, it, &copies, &nc, &cap, &nomem, &from, &same_rank, &same_after);
+    if (nc == 0 && !nomem) restore_marked_copy(cat, r, it, &copies, &nc, &cap, &nomem, &marked_locked);
     if (nc && from)
         bd_logf(log, log_ctx, "%s has no copy of its own on the drives plugged in: it is restored from the copy of %s,"
                 " which has the same contents", target, from);
     if (nc == 0 && !nomem) {
-        if (!restore_none_anywhere(cat, r, it, target, stats, log, log_ctx)) {
+        if (marked_locked && !has_copy(r->has, it->version_id, it->version_alone ? 0 : it->node_id)) {
+            /* Its only copy here was marked, and cannot be tried again
+             * without the passphrase. */
+            stats->files_need_passphrase++;
+        } else if (!restore_none_anywhere(cat, r, it, target, stats, log, log_ctx)) {
             sqlite3_reset(r->any);
             sqlite3_bind_int64(r->any, 1, it->version_id);
             sqlite3_bind_int64(r->any, 2, it->version_alone ? 0 : it->node_id);
@@ -7571,6 +7952,10 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
             int first = !same_tried;
             same_tried = 1;
             restore_same_copies(cat, r, it, &copies, &nc, &cap, &nomem, &from, &same_rank, &same_after);
+            if (i == nc && !nomem) {
+                first = 0; /* its own again, or one of a file alike */
+                restore_marked_copy(cat, r, it, &copies, &nc, &cap, &nomem, &marked_locked);
+            }
             if (nomem || i == nc) break;
             if (first && from)
                 bd_logf(log, log_ctx, "no copy of its own of %s could be read back right: it is restored from the copy of %s,"
@@ -7631,6 +8016,8 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
                 }
             }
         }
+        /* Not read is not damaged, and why is asked while it can be. */
+        bd_copy_found why = got == 0 && rc == -1 && src && !src_temp ? bd_copy_why_unreadable(src) : BD_COPY_BAD;
         bd_store_release(src, src_temp);
         free(tmp);
         if (rc == 0 || rc == 5) {
@@ -7657,7 +8044,18 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
                     i + 1 < nc ? "; trying the next copy" : "");
             same_copy_drop(cat, r, it, c);
             /* Out of memory only means it is not marked this time. */
-            bd_copy_marks_add(&r->marks, c->copy_id, c->media_id, !missing, !missing);
+            bd_copy_marks_add(&r->marks, c->copy_id, c->media_id, missing ? BD_COPY_MISSING : BD_COPY_BAD, !missing);
+        } else if (why != BD_COPY_BAD) {
+            bd_logf(log, log_ctx, why == BD_COPY_NO_ACCESS ? "the copy on \"%s\" could not be opened (no permission, or another program has it open): %s%s"
+                                                           : "the copy on \"%s\" could not be read: %s%s", c->label, shown,
+                    i + 1 < nc ? "; trying the next copy" : "");
+            same_copy_drop(cat, r, it, c);
+            bd_copy_marks_add(&r->marks, c->copy_id, c->media_id, why, 0);
+            for (size_t k = 0; why == BD_COPY_UNREADABLE && k < sizeof(r->read_errors) / sizeof(r->read_errors[0]); k++) {
+                if (r->read_errors[k] && r->read_errors[k] != c->media_id) continue;
+                r->read_errors[k] = c->media_id;
+                break;
+            }
         } else {
             bd_logf(log, log_ctx, "cannot restore %s from the copy on \"%s\"%s%s%s", target, c->label,
                     r->store && r->store->err[0] ? ": " : "", r->store ? r->store->err : "",
@@ -7897,7 +8295,7 @@ static void restore_read_do(bd_task *t)
             f->same = strcmp(f->hash, f->it.hash) == 0;
             continue;
         }
-        if (bd_read_small(f->src, 0, (int64_t)cap - 1, f->data, cap, &st, &f->got) != 0) continue;
+        if (bd_test_copy_fails(f->src) || bd_read_small(f->src, 0, (int64_t)cap - 1, f->data, cap, &st, &f->got) != 0) continue;
         if (f->key) {
             uint8_t *plain = malloc((size_t)f->it.size + 1);
             int64_t n = plain ? bd_unseal_mem(f->key, f->data, f->got, plain) : -1;
@@ -8121,6 +8519,7 @@ static bd_status restore_run_begin(bd_catalog *cat, restore_run *r, const char *
 {
     memset(r, 0, sizeof(*r));
     r->max_file = -1;
+    r->began_ms = bd_now_ms();
     bd_status ds = bd_restore_dest_ok(cat, dest_root);
     if (ds != BD_OK) return ds;
     r->keep_both = opts ? opts->keep_both : 0;
@@ -8184,6 +8583,10 @@ static void restore_run_end(bd_catalog *cat, restore_run *r, bd_log_fn log, void
         int64_t dropped = bd_copy_marks_apply(cat, &r->marks);
         if (dropped < 0) bd_logf(log, log_ctx, "cannot record the copies found damaged or missing: %s", sqlite3_errmsg(cat->db));
         bd_txn_end(cat, txn, dropped >= 0);
+    }
+    for (size_t k = 0; k < sizeof(r->read_errors) / sizeof(r->read_errors[0]); k++) {
+        if (r->read_errors[k]) bd_say_read_errors(cat, r->read_errors[k], log, log_ctx);
+        r->read_errors[k] = 0;
     }
     bd_copy_marks_free(&r->marks);
     restore_small_end(r);
@@ -8509,6 +8912,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
     if (s != BD_OK) goto done;
     run.grouped = 1;
     run.then = restore_before(opts) > 0;
+    marked_retry(cat, source_id, prefix, opts, 0, NULL, log, log_ctx);
     if (restore_tables_begin(cat, &tables, opts, 1) != 0 || !(in = restore_tables_pick(cat, &tables, source_id, prefix, opts))) {
         s = bd_fail_db(cat, "prepare restore");
         goto done;
@@ -8814,6 +9218,9 @@ bd_status bd_restore_version_ex(bd_catalog *cat, int64_t version_id, const char 
     restore_run run;
     bd_status s = restore_run_begin(cat, &run, dest_folder, opts, NULL);
     int held = s == BD_OK;
+    /* What is said of it, and of a file in its way, goes by whether a good
+     * copy of it is here. */
+    if (held && !one_row(cat, "SELECT 1 WHERE " GOOD_HERE("?1"), version_id)) marked_version(cat, version_id, run.began_ms);
     if (held && same_hold(cat) != 0) s = bd_fail_db(cat, "prepare restore");
     if (s != BD_OK) goto done;
     if (sqlite3_prepare_v2(cat->db,
@@ -9167,15 +9574,26 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
     bd_restore_step step;
     int mode = restore_mode(opts);
     if (!counts) counts = &own;
-    if ((dest_root && *dest_root) || mode == 3 || restore_before(opts) || (opts && opts->picks)) return plan_each(cat, source_id, rel_prefix, dest_root, opts, fn, ctx, counts, NULL);
     char *prefix = bd_strdup(rel_prefix ? rel_prefix : "");
     if (!prefix) return BD_ERR_NOMEM;
     for (char *p = prefix; *p; p++) if (*p == '\\') *p = '/';
     size_t plen = strlen(prefix);
     while (plen > 0 && prefix[plen - 1] == '/') prefix[--plen] = '\0';
+    int64_t untried = 0;
+    marked_retry(cat, source_id, prefix, opts, 1, &untried, NULL, NULL);
+    if ((dest_root && *dest_root) || mode == 3 || restore_before(opts) || (opts && opts->picks)) {
+        free(prefix);
+        bd_status ps = plan_each(cat, source_id, rel_prefix, dest_root, opts, fn, ctx, counts, NULL);
+        counts->copies_untried = untried;
+        return ps;
+    }
     int one = plan_one_drive(cat, source_id, prefix, mode, &step, counts);
     free(prefix);
-    if (one <= 0) return plan_each(cat, source_id, rel_prefix, dest_root, opts, fn, ctx, counts, NULL);
+    if (one <= 0) {
+        bd_status ps = plan_each(cat, source_id, rel_prefix, dest_root, opts, fn, ctx, counts, NULL);
+        counts->copies_untried = untried;
+        return ps;
+    }
     if (bd_audit_on()) {
         /* The same as file by file? Where files have the same contents as
          * others, another drive may give as much. */
@@ -9189,6 +9607,7 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
             abort();
         }
     }
+    counts->copies_untried = untried;
     if (fn) fn(ctx, &step);
     free((char *)step.label);
     free((char *)step.location);

@@ -431,14 +431,14 @@ int bd_pass_files(bd_pass *w, int64_t source_id, const char *under, int with_del
                            len ? "SELECT n.id, n.rel_path, n.size, n.deleted, n.left_out, n.current_version_id, v.id, v.version_no,"
                                  " COALESCE(v.current_seq,0), c.media_id, c.state='ok', c.last_full_check_ms IS NOT NULL,"
                                  " c.stored_size, c.written_ms, " BD_SQL_HELD("v", "n") ", n.deleted_ack, n.unread, COALESCE(n.unread_size,-1), n.cloud,"
-                                 " n.since, n.deleted<>0 AND " BD_SQL_IN_ALARM("n", "n.since") ", c.state='missing', c.encrypted<>0, v.size, v.taken_job IS NOT NULL FROM nodes n LEFT JOIN versions v ON v.node_id=n.id"
+                                 " n.since, n.deleted<>0 AND " BD_SQL_IN_ALARM("n", "n.since") ", (c.state='missing')+2*(c.state='unreadable'), c.encrypted<>0, v.size, v.taken_job IS NOT NULL FROM nodes n LEFT JOIN versions v ON v.node_id=n.id"
                                  " LEFT JOIN copies c INDEXED BY copies_version ON c.version_id=v.id"
                                  " WHERE n.source_id=?1 AND n.is_dir=0 AND (n.deleted=0 OR ?2) AND n.rel_path>?3 AND n.rel_path<?4"
                                  " ORDER BY n.rel_path"
                                : "SELECT n.id, n.rel_path, n.size, n.deleted, n.left_out, n.current_version_id, v.id, v.version_no,"
                                  " COALESCE(v.current_seq,0), c.media_id, c.state='ok', c.last_full_check_ms IS NOT NULL,"
                                  " c.stored_size, c.written_ms, " BD_SQL_HELD("v", "n") ", n.deleted_ack, n.unread, COALESCE(n.unread_size,-1), n.cloud,"
-                                 " n.since, n.deleted<>0 AND " BD_SQL_IN_ALARM("n", "n.since") ", c.state='missing', c.encrypted<>0, v.size, v.taken_job IS NOT NULL FROM nodes n LEFT JOIN versions v ON v.node_id=n.id"
+                                 " n.since, n.deleted<>0 AND " BD_SQL_IN_ALARM("n", "n.since") ", (c.state='missing')+2*(c.state='unreadable'), c.encrypted<>0, v.size, v.taken_job IS NOT NULL FROM nodes n LEFT JOIN versions v ON v.node_id=n.id"
                                  " LEFT JOIN copies c INDEXED BY copies_version ON c.version_id=v.id"
                                  " WHERE n.source_id=?1 AND n.is_dir=0 AND (n.deleted=0 OR ?2) ORDER BY n.rel_path",
                            -1, &q, NULL) != SQLITE_OK) {
@@ -501,7 +501,8 @@ int bd_pass_files(bd_pass *w, int64_t source_id, const char *under, int with_del
         c.stored_size = sqlite3_column_int64(q, 12);
         c.written_ms = sqlite3_column_int64(q, 13);
         c.held = sqlite3_column_int(q, 14);
-        c.missing = sqlite3_column_int(q, 21);
+        c.missing = sqlite3_column_int(q, 21) == 1;
+        c.unreadable = sqlite3_column_int(q, 21) == 2;
         c.sealed = sqlite3_column_int(q, 22);
         c.size = sqlite3_column_int64(q, 23);
         if (f.current && c.version_id == f.current) {

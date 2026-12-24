@@ -681,7 +681,7 @@ int64_t bd_media_same_disk(bd_catalog *cat, const char *root, char *label, size_
 /* Everything below that says what media.standing means is in these. */
 static int counts(int s)
 {
-    return !(s & ~BD_STAND_MAYBE_WIPED);
+    return !(s & ~(BD_STAND_MAYBE_WIPED | BD_STAND_READ_ERRORS));
 }
 
 /* Nothing can come from it: lost, broken or wiped. */
@@ -720,14 +720,15 @@ static void standing_fn(sqlite3_context *ctx, int argc, sqlite3_value **argv)
     sqlite3_result_int(ctx, what == 0 ? counts(s) : what == 1 ? gone(s) : what == 2 ? uncounted(s) : what == 3 ? doubt(s)
                                                                       : what == 5 ? (s & BD_STAND_WIPED) != 0
                                                                       : what == 6 ? (s & BD_STAND_MAYBE_WIPED) != 0
-                                                                                  : (s & BD_STAND_HIT) != 0);
+                                                                      : what == 7 ? (s & BD_STAND_HIT) != 0
+                                                                                  : (s & BD_STAND_READ_ERRORS) != 0);
 }
 
 int bd_drives_sql(bd_catalog *cat)
 {
     static const char *const names[] = {"drive_counts", "drive_gone", "drive_uncounted", "drive_doubt", "drive_lost_why", "drive_wiped",
-                                        "drive_maybe_wiped", "drive_hit"};
-    for (int i = 0; i < 8; i++)
+                                        "drive_maybe_wiped", "drive_hit", "drive_read_errors"};
+    for (int i = 0; i < 9; i++)
         if (sqlite3_create_function_v2(cat->db, names[i], 1, SQLITE_UTF8 | SQLITE_DETERMINISTIC | SQLITE_INNOCUOUS, (void *)(intptr_t)i,
                                        standing_fn, NULL, NULL, NULL) != SQLITE_OK)
             return -1;

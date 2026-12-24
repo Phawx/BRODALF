@@ -381,6 +381,8 @@ int bd_looks_replaced(const bd_copies_found *f);
 /* A drive (0: a backup root's folder) was just found to hold other files, as
  * ransomware leaves it: this PC is no longer said to be clean. */
 void bd_ransom_raise(bd_catalog *cat, int64_t media_id);
+/* That a drive gives read errors, and what to do. */
+void bd_say_read_errors(bd_catalog *cat, int64_t media_id, bd_log_fn log, void *log_ctx);
 void bd_ransom_new_change(bd_catalog *cat); /* many files changed at once: nobody said since that this PC is clean */
 int bd_roots_replaced(bd_catalog *cat); /* the backup roots in use that are held so */
 int bd_none_left(const bd_copies_found *f);
@@ -564,7 +566,7 @@ typedef struct {
     int ok, read_back;
     int64_t stored_size, written_ms, size; /* bd_pass_files only; size: its version's */
     int held; /* the version was found in a mass change not yet accepted (BD_SQL_HELD) */
-    int missing, sealed; /* of those not ok: not there; encrypted */
+    int missing, unreadable, sealed; /* of those not ok: not there, could not be read (else damaged); encrypted */
 } bd_pass_copy;
 
 typedef struct {
@@ -843,9 +845,9 @@ typedef struct {
     int64_t media_id;
     int64_t files_current, bytes_current, files_behind, bytes_behind, files_not_here, bytes_not_here, files_stopped, bytes_stopped;
     int64_t deleted_kept, left_out_kept, old_versions, old_bytes, never_read;
-    /* Of its copies: how many but those missing, how many of them damaged,
-     * and the size of the files in the good ones. */
-    int64_t copies, damaged, bytes;
+    /* Of its copies: how many but those missing, how many of them damaged and
+     * how many unreadable, and the size of the files in the good ones. */
+    int64_t copies, damaged, unreadable, bytes;
     int64_t extra_files[2], extra_bytes[2]; /* survey.c's own: files it holds that are not starred */
 } bd_survey_drive;
 
@@ -906,12 +908,21 @@ extern void *bd_test_before_settle_ctx;
 /* Tests only: how many times bd_media_present has been asked. */
 extern int64_t bd_test_presence_asks;
 
-/* Copies a job found missing or damaged. They are recorded when the job
- * ends, and only on drives still there then (bd_media_present), so a drive
- * that drops out halfway gets nothing marked. */
+/* What a job found of a copy. BD_COPY_NO_ACCESS: it could not be read, but
+ * not for an error of the drive (no permission, or in use by a program). */
+typedef enum { BD_COPY_MISSING, BD_COPY_BAD, BD_COPY_UNREADABLE, BD_COPY_NO_ACCESS } bd_copy_found;
+/* Which of the last two, of a copy at path that could just not be read. */
+bd_copy_found bd_copy_why_unreadable(const char *path);
+/* Tests: copies whose path ends so give a read error (an I/O error). */
+extern const char *bd_test_copy_unreadable;
+int bd_test_copy_fails(const char *path);
+
+/* Copies a job found missing, damaged or unreadable. They are recorded when
+ * the job ends, and only on drives still there then (bd_media_present), so a
+ * drive that drops out halfway gets nothing marked. */
 typedef struct {
     int64_t copy_id, media_id;
-    int bad;       /* damaged; else missing */
+    bd_copy_found found;
     int read_back; /* it was read to the end: its last read-back is now */
 } bd_copy_mark;
 typedef struct {
@@ -921,7 +932,7 @@ typedef struct {
                           * BRODALF's folder is. NULL: on drives plugged in as usual */
 } bd_copy_marks;
 /* 0, or -1 when out of memory. */
-int bd_copy_marks_add(bd_copy_marks *m, int64_t copy_id, int64_t media_id, int bad, int read_back);
+int bd_copy_marks_add(bd_copy_marks *m, int64_t copy_id, int64_t media_id, bd_copy_found found, int read_back);
 /* Record them and empty the list. How many were left out because their
  * drive is gone, or -1 on a database error. */
 int64_t bd_copy_marks_apply(bd_catalog *cat, bd_copy_marks *m);
@@ -1208,6 +1219,14 @@ void bd_behind_none(bd_catalog *cat, int64_t source_id); /* the user says that i
 int bd_behind_moved_back(bd_catalog *cat, int64_t source_id);
 /* Root from became part of root into. 0, or -1. */
 int bd_behind_into(bd_catalog *cat, int64_t from, int64_t into);
+/* Before files are brought back from drives plugged in: the copies there marked
+ * missing, damaged or unreadable that would make a difference are read, and
+ * those that read right count again. Nearly always there are none, and that is
+ * one look in an index. A restore, its plan and bd_restore_version_ex do so
+ * themselves. */
+void bd_marked_retry(bd_catalog *cat, int64_t source_id, const bd_restore_opts *opts, bd_log_fn log, void *log_ctx);
+/* The same for one version: 1 when it has a good copy here then. */
+int bd_marked_version(bd_catalog *cat, int64_t version_id);
 /* The restore of bd_catch_up: files that are behind, from drives plugged in,
  * to where they belong. */
 bd_status bd_restore_behind(bd_catalog *cat, int64_t source_id, const char *root, bd_restore_stats *stats, bd_log_fn log, void *log_ctx);

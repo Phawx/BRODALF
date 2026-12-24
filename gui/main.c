@@ -26797,7 +26797,9 @@ static int parted_names_cb(void *ctx, const bd_parted_info *f)
     wchar_t *src = widen(f->source_name), *rel = widen(f->rel_path), *to = widen(f->other_name && f->other_name[0] ? f->other_name : ""), file[1200];
     root_path(src, rel, file, 1200);
     size_t len = wcslen(p->names);
-    const wchar_t *last = to ? wcsrchr(to, L'/') : NULL;
+    const wchar_t *last = to ? wcsrchr(to, L'/') : NULL, *here = rel ? wcsrchr(rel, L'/') : NULL;
+    /* Only its folder is another: that is what to say. */
+    if (last && wcscmp(last + 1, here ? here + 1 : rel ? rel : L"") == 0) last = NULL;
     if (to && to[0]) swprintf(p->names + len, COUNT_OF(p->names) - len, T(L"\n    %.120ls (there: %.60ls)"), file, last ? last + 1 : to);
     else swprintf(p->names + len, COUNT_OF(p->names) - len, L"\n    %.150ls", file);
     p->names[COUNT_OF(p->names) - 1] = 0;

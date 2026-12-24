@@ -37,7 +37,7 @@ class S:
                         if x and ct in('Text','Button','Hyperlink','CheckBox','RadioButton','Edit','ListItem') and len(t)<90: t.append(f"   {ct}: {x!r}")
                     print(f"  [{s.tag}{s.n:02d}] window {w.window_text()!r}"); print('\n'.join(t),flush=True)
                 except Exception as e: print('look',e)
-    def press(s,text,name=None,wait=3,timeout=25,quiet=False):
+    def press(s,text,name=None,wait=3,timeout=12,quiet=False):
         """press a button, link or command link whose text holds `text`, in the frontmost window first"""
         end=time.time()+timeout
         while time.time()<end:
@@ -106,7 +106,7 @@ def _():
     d,roots,want=world('A','C:/Users/Public/annA'); g=globals(); g['wA']=(d,roots,want)
     os.makedirs('C:/new',exist_ok=True); s=S('A'); g['sA']=s
     d['Red'].plug(); s.start()
-    s.press('Recover the database from a backup drive','recover',wait=4)
+    s.a.keys('%f'); s.a.keys('r'); time.sleep(5); s.look('recover')
     s.path('C:\\new\\A.brodalf','save',wait=6)
     for k in range(3):
         if len(s.tops())>1 and not any('Restore it from' in c.window_text() for w in s.tops() if w.handle!=s.a.win.handle for c in s.a.uia(w).descendants()): s.press('OK','ok',timeout=4)
@@ -142,7 +142,7 @@ def _():
     src=next(Path(d['Green'].root).glob('BRODALF/*/Documents')).parent
     for n in roots: shutil.copytree(src/n,nh[n])
     print('--- copied by hand from Green'); diff(want,snap(nh))
-    s.start(); s.press('Recover the database from a backup drive','recover',wait=5)
+    s.start(); s.a.keys('%f'); s.a.keys('r'); time.sleep(6); s.look('recover')
     s.path('C:\\new\\B.brodalf','save',wait=7)
     for k in range(3):
         if len(s.tops())>1 and not any('choose where' in c.window_text() for w in s.tops() if w.handle!=s.a.win.handle for c in s.a.uia(w).descendants()): s.press('OK','ok',timeout=4)
@@ -157,4 +157,19 @@ def _():
     s.look('warnings'); print(s.a.texts()[:6000])
     finish(s); cli('scan','C:/new/B.brodalf'); cli('need','C:/new/B.brodalf'); cli('status','C:/new/B.brodalf')
     lst=sorted(Path(d['Blue'].root).rglob('newest-copies-r*.txt')); print(lst[-1].read_text('utf8') if lst else 'no list')
+    for x in d.values(): x.delete()
+
+@step('C: older drive first; then the newest drive, whose newest database copy is damaged')
+def _():
+    d,roots,want=world('C','C:/Users/Public/annC'); s=S('C')
+    d['Blue'].plug(); cs=sorted(Path(d['Blue'].root).rglob('catalog-r*.brodalf')); b=bytearray(cs[-1].read_bytes()); m=len(b)//2; b[m:m+200]=b'\x55'*200; cs[-1].write_bytes(b); print('damaged',cs[-1],'of',[c.name for c in cs]); d['Blue'].unplug()
+    d['Red'].plug(); cli('recover',d['Red'].root,'C:/new/C.brodalf')
+    for n,p in roots.items(): cli('restore','C:/new/C.brodalf',p,'--root',n)
+    s.start('C:/new/C.brodalf'); time.sleep(3); s.look('open')
+    d['Blue'].plug(); time.sleep(7); s.look('blue-in')
+    s.press('Bring in what this drive knows','takein',wait=7); s.look('after')
+    s.press('OK','ok',timeout=4); s.press('Close','close',timeout=2) if len(s.tops())>1 else None
+    s.press('Bring in what this drive knows','takein-again',wait=7,timeout=6); s.look('after2')
+    s.a.keys('{ESC}'); time.sleep(1); s.look('end')
+    print('--- on the PC'); diff(want,snap(roots)); finish(s); cli('need','C:/new/C.brodalf'); cli('take-in','C:/new/C.brodalf',d['Blue'].root)
     for x in d.values(): x.delete()

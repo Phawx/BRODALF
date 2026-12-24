@@ -1,0 +1,173 @@
+##### C:/
+== as administrator
+volume read: journal 1dd882033d40552 first 3573547008 next 3612609976 size 33554432
+    first record of the file: version 3
+  read mask 1: 7617 records (0 without a number) 1032008 bytes in 1 calls, 1.083 s, error 0; of the file 2, reasons 80000001, last 3612609904
+    first record of the file: version 3
+  unprivileged mask 1: 7617 records (0 without a number) 609368 bytes in 1 calls, 0.008 s, error 0; of the file 2, reasons 80000001, last 3612609904
+volume traverse: journal 1dd882033d40552 first 3573547008 next 3612609976 size 33554432
+    first record of the file: version 3
+  read mask 1: 7617 records (0 without a number) 1032008 bytes in 1 calls, 0.007 s, error 0; of the file 2, reasons 80000001, last 3612609904
+    first record of the file: version 3
+  unprivileged mask 1: 7617 records (0 without a number) 609368 bytes in 1 calls, 0.007 s, error 0; of the file 2, reasons 80000001, last 3612609904
+    first record of the file: version 3
+  unprivileged mask ffffffff: 405563 records (0 without a number) 32445288 bytes in 31 calls, 0.012 s, error 0; of the file 5, reasons 80000103, last 3612609904
+    first record of the file: version 3
+  unprivileged mask 1: 7617 records (0 without a number) 609368 bytes in 1 calls, 0.007 s, error 0; of the file 2, reasons 80000001, last 3612609904
+volume attributes: query error 1
+root folder traverse: journal 1dd882033d40552 first 3573547008 next 3612609976 size 33554432
+  read mask 1: 0 records (0 without a number) 0 bytes in 0 calls, 0.000 s, error 5; of the file 0, reasons 0, last 0
+    first record of the file: version 3
+  unprivileged mask 1: 7617 records (0 without a number) 609368 bytes in 1 calls, 0.007 s, error 0; of the file 2, reasons 80000001, last 3612609904
+root folder list: journal 1dd882033d40552 first 3573547008 next 3612609976 size 33554432
+  read mask 1: 0 records (0 without a number) 0 bytes in 0 calls, 0.000 s, error 5; of the file 0, reasons 0, last 0
+    first record of the file: version 3
+  unprivileged mask 1: 7617 records (0 without a number) 609368 bytes in 1 calls, 0.007 s, error 0; of the file 2, reasons 80000001, last 3612609904
+the file itself: journal 1dd882033d40552 first 3573547008 next 3612609976 size 33554432
+  read mask 1: 0 records (0 without a number) 0 bytes in 0 calls, 0.000 s, error 5; of the file 0, reasons 0, last 0
+    first record of the file: version 3
+  unprivileged mask 1: 7617 records (0 without a number) 609368 bytes in 1 calls, 0.007 s, error 0; of the file 2, reasons 80000001, last 3612609904
+== as an ordinary user
+volume read: cannot open, error 5
+volume traverse: journal 1dd882033d40552 first 3573547008 next 3612609976 size 33554432
+  read mask 1: 0 records (0 without a number) 0 bytes in 0 calls, 0.000 s, error 5; of the file 0, reasons 0, last 0
+    first record of the file: version 3
+  unprivileged mask 1: 7617 records (0 without a number) 609368 bytes in 1 calls, 0.007 s, error 0; of the file 2, reasons 80000001, last 3612609904
+    first record of the file: version 3
+  unprivileged mask ffffffff: 405563 records (0 without a number) 32445288 bytes in 31 calls, 0.012 s, error 0; of the file 5, reasons 80000103, last 3612609904
+    first record of the file: version 3
+  unprivileged mask 1: 7617 records (0 without a number) 609368 bytes in 1 calls, 0.007 s, error 0; of the file 2, reasons 80000001, last 3612609904
+volume attributes: query error 1
+root folder traverse: journal 1dd882033d40552 first 3573547008 next 3612609976 size 33554432
+  read mask 1: 0 records (0 without a number) 0 bytes in 0 calls, 0.000 s, error 5; of the file 0, reasons 0, last 0
+    first record of the file: version 3
+  unprivileged mask 1: 7617 records (0 without a number) 609368 bytes in 1 calls, 0.006 s, error 0; of the file 2, reasons 80000001, last 3612609904
+root folder list: journal 1dd882033d40552 first 3573547008 next 3612609976 size 33554432
+  read mask 1: 0 records (0 without a number) 0 bytes in 0 calls, 0.000 s, error 5; of the file 0, reasons 0, last 0
+    first record of the file: version 3
+  unprivileged mask 1: 7617 records (0 without a number) 609368 bytes in 1 calls, 0.006 s, error 0; of the file 2, reasons 80000001, last 3612609904
+the file itself: journal 1dd882033d40552 first 3573547008 next 3612609976 size 33554432
+  read mask 1: 0 records (0 without a number) 0 bytes in 0 calls, 0.000 s, error 5; of the file 0, reasons 0, last 0
+    first record of the file: version 3
+  unprivileged mask 1: 7617 records (0 without a number) 609368 bytes in 1 calls, 0.006 s, error 0; of the file 2, reasons 80000001, last 3612609904
+ 
+
+##### Z:\
+== as administrator
+volume read: journal 1dd93c528083dda first 0 next 488 size 2097152
+    first record of the file: version 3
+  read mask 1: 2 records (0 without a number) 184 bytes in 1 calls, 0.000 s, error 0; of the file 2, reasons 80000001, last 416
+    first record of the file: version 3
+  unprivileged mask 1: 2 records (0 without a number) 168 bytes in 1 calls, 0.000 s, error 0; of the file 2, reasons 80000001, last 416
+volume traverse: journal 1dd93c528083dda first 0 next 488 size 2097152
+    first record of the file: version 3
+  read mask 1: 2 records (0 without a number) 184 bytes in 1 calls, 0.000 s, error 0; of the file 2, reasons 80000001, last 416
+    first record of the file: version 3
+  unprivileged mask 1: 2 records (0 without a number) 168 bytes in 1 calls, 0.000 s, error 0; of the file 2, reasons 80000001, last 416
+    first record of the file: version 3
+  unprivileged mask ffffffff: 7 records (0 without a number) 568 bytes in 1 calls, 0.000 s, error 0; of the file 5, reasons 80000103, last 416
+    first record of the file: version 3
+  unprivileged mask 1: 2 records (0 without a number) 168 bytes in 1 calls, 0.000 s, error 0; of the file 2, reasons 80000001, last 416
+volume attributes: query error 1
+root folder traverse: journal 1dd93c528083dda first 0 next 488 size 2097152
+  read mask 1: 0 records (0 without a number) 0 bytes in 0 calls, 0.000 s, error 5; of the file 0, reasons 0, last 0
+    first record of the file: version 3
+  unprivileged mask 1: 2 records (0 without a number) 168 bytes in 1 calls, 0.000 s, error 0; of the file 2, reasons 80000001, last 416
+root folder list: journal 1dd93c528083dda first 0 next 488 size 2097152
+  read mask 1: 0 records (0 without a number) 0 bytes in 0 calls, 0.000 s, error 5; of the file 0, reasons 0, last 0
+    first record of the file: version 3
+  unprivileged mask 1: 2 records (0 without a number) 168 bytes in 1 calls, 0.000 s, error 0; of the file 2, reasons 80000001, last 416
+the file itself: journal 1dd93c528083dda first 0 next 488 size 2097152
+  read mask 1: 0 records (0 without a number) 0 bytes in 0 calls, 0.000 s, error 5; of the file 0, reasons 0, last 0
+    first record of the file: version 3
+  unprivileged mask 1: 2 records (0 without a number) 168 bytes in 1 calls, 0.000 s, error 0; of the file 2, reasons 80000001, last 416
+== as an ordinary user
+volume read: journal 1dd93c528083dda first 0 next 488 size 2097152
+    first record of the file: version 3
+  read mask 1: 2 records (0 without a number) 184 bytes in 1 calls, 0.000 s, error 0; of the file 2, reasons 80000001, last 416
+    first record of the file: version 3
+  unprivileged mask 1: 2 records (0 without a number) 168 bytes in 1 calls, 0.000 s, error 0; of the file 2, reasons 80000001, last 416
+volume traverse: journal 1dd93c528083dda first 0 next 488 size 2097152
+    first record of the file: version 3
+  read mask 1: 2 records (0 without a number) 184 bytes in 1 calls, 0.000 s, error 0; of the file 2, reasons 80000001, last 416
+    first record of the file: version 3
+  unprivileged mask 1: 2 records (0 without a number) 168 bytes in 1 calls, 0.000 s, error 0; of the file 2, reasons 80000001, last 416
+    first record of the file: version 3
+  unprivileged mask ffffffff: 7 records (0 without a number) 568 bytes in 1 calls, 0.000 s, error 0; of the file 5, reasons 80000103, last 416
+    first record of the file: version 3
+  unprivileged mask 1: 2 records (0 without a number) 168 bytes in 1 calls, 0.000 s, error 0; of the file 2, reasons 80000001, last 416
+volume attributes: query error 1
+root folder traverse: journal 1dd93c528083dda first 0 next 488 size 2097152
+  read mask 1: 0 records (0 without a number) 0 bytes in 0 calls, 0.000 s, error 5; of the file 0, reasons 0, last 0
+    first record of the file: version 3
+  unprivileged mask 1: 2 records (0 without a number) 168 bytes in 1 calls, 0.000 s, error 0; of the file 2, reasons 80000001, last 416
+root folder list: journal 1dd93c528083dda first 0 next 488 size 2097152
+  read mask 1: 0 records (0 without a number) 0 bytes in 0 calls, 0.000 s, error 5; of the file 0, reasons 0, last 0
+    first record of the file: version 3
+  unprivileged mask 1: 2 records (0 without a number) 168 bytes in 1 calls, 0.000 s, error 0; of the file 2, reasons 80000001, last 416
+the file itself: journal 1dd93c528083dda first 0 next 488 size 2097152
+  read mask 1: 0 records (0 without a number) 0 bytes in 0 calls, 0.000 s, error 5; of the file 0, reasons 0, last 0
+    first record of the file: version 3
+  unprivileged mask 1: 2 records (0 without a number) 168 bytes in 1 calls, 0.000 s, error 0; of the file 2, reasons 80000001, last 416
+ 
+
+DriveLetter FriendlyName FileSystemType DriveType HealthStatus OperationalStatus SizeRemaining    Size
+----------- ------------ -------------- --------- ------------ ----------------- -------------    ----
+Y           Refs         ReFS           Fixed     Healthy      OK                      1.86 GB 2.88 GB
+
+
+
+
+##### Y:\
+== as administrator
+volume read: journal 1dd93c52f1353e7 first 0 next 600 size 33554432
+  read mask 1: 2 records (0 without a number) 184 bytes in 1 calls, 0.001 s, error 0; of the file 0, reasons 0, last 0
+  unprivileged mask 1: 2 records (0 without a number) 168 bytes in 1 calls, 0.000 s, error 0; of the file 0, reasons 0, last 0
+volume traverse: journal 1dd93c52f1353e7 first 0 next 600 size 33554432
+  read mask 1: 2 records (0 without a number) 184 bytes in 1 calls, 0.000 s, error 0; of the file 0, reasons 0, last 0
+  unprivileged mask 1: 2 records (0 without a number) 168 bytes in 1 calls, 0.000 s, error 0; of the file 0, reasons 0, last 0
+  unprivileged mask ffffffff: 7 records (2 without a number) 568 bytes in 1 calls, 0.000 s, error 0; of the file 0, reasons 0, last 0
+  unprivileged mask 1: 2 records (0 without a number) 168 bytes in 1 calls, 0.000 s, error 0; of the file 0, reasons 0, last 0
+volume attributes: query error 1
+root folder traverse: journal 1dd93c52f1353e7 first 0 next 600 size 33554432
+  read mask 1: 0 records (0 without a number) 0 bytes in 0 calls, 0.000 s, error 5; of the file 0, reasons 0, last 0
+  unprivileged mask 1: 2 records (0 without a number) 168 bytes in 1 calls, 0.000 s, error 0; of the file 0, reasons 0, last 0
+root folder list: journal 1dd93c52f1353e7 first 0 next 600 size 33554432
+  read mask 1: 0 records (0 without a number) 0 bytes in 0 calls, 0.000 s, error 5; of the file 0, reasons 0, last 0
+  unprivileged mask 1: 2 records (0 without a number) 168 bytes in 1 calls, 0.000 s, error 0; of the file 0, reasons 0, last 0
+the file itself: journal 1dd93c52f1353e7 first 0 next 600 size 33554432
+  read mask 1: 0 records (0 without a number) 0 bytes in 0 calls, 0.000 s, error 5; of the file 0, reasons 0, last 0
+  unprivileged mask 1: 2 records (0 without a number) 168 bytes in 1 calls, 0.000 s, error 0; of the file 0, reasons 0, last 0
+== as an ordinary user
+volume read: journal 1dd93c52f1353e7 first 0 next 600 size 33554432
+  read mask 1: 2 records (0 without a number) 184 bytes in 1 calls, 0.000 s, error 0; of the file 0, reasons 0, last 0
+  unprivileged mask 1: 2 records (0 without a number) 168 bytes in 1 calls, 0.000 s, error 0; of the file 0, reasons 0, last 0
+volume traverse: journal 1dd93c52f1353e7 first 0 next 600 size 33554432
+  read mask 1: 2 records (0 without a number) 184 bytes in 1 calls, 0.000 s, error 0; of the file 0, reasons 0, last 0
+  unprivileged mask 1: 2 records (0 without a number) 168 bytes in 1 calls, 0.000 s, error 0; of the file 0, reasons 0, last 0
+  unprivileged mask ffffffff: 7 records (2 without a number) 568 bytes in 1 calls, 0.000 s, error 0; of the file 0, reasons 0, last 0
+  unprivileged mask 1: 2 records (0 without a number) 168 bytes in 1 calls, 0.000 s, error 0; of the file 0, reasons 0, last 0
+volume attributes: query error 1
+root folder traverse: journal 1dd93c52f1353e7 first 0 next 600 size 33554432
+  read mask 1: 0 records (0 without a number) 0 bytes in 0 calls, 0.000 s, error 5; of the file 0, reasons 0, last 0
+  unprivileged mask 1: 2 records (0 without a number) 168 bytes in 1 calls, 0.000 s, error 0; of the file 0, reasons 0, last 0
+root folder list: journal 1dd93c52f1353e7 first 0 next 600 size 33554432
+  read mask 1: 0 records (0 without a number) 0 bytes in 0 calls, 0.000 s, error 5; of the file 0, reasons 0, last 0
+  unprivileged mask 1: 2 records (0 without a number) 168 bytes in 1 calls, 0.000 s, error 0; of the file 0, reasons 0, last 0
+the file itself: journal 1dd93c52f1353e7 first 0 next 600 size 33554432
+  read mask 1: 0 records (0 without a number) 0 bytes in 0 calls, 0.000 s, error 5; of the file 0, reasons 0, last 0
+  unprivileged mask 1: 2 records (0 without a number) 168 bytes in 1 calls, 0.000 s, error 0; of the file 0, reasons 0, last 0
+ 
+
+DriveLetter FriendlyName      FileSystemType DriveType HealthStatus OperationalStatus SizeRemaining      Size
+----------- ------------      -------------- --------- ------------ ----------------- -------------      ----
+Z           Journal           NTFS           Fixed     Healthy      OK                      1.15 GB   1.17 GB
+Y           Refs              ReFS           Fixed     Healthy      OK                      1.83 GB   2.88 GB
+                              FAT32          Fixed     Healthy      OK                     60.67 MB     95 MB
+C           Windows           NTFS           Fixed     Healthy      OK                     27.28 GB 149.89 GB
+D           Temporary Storage NTFS           Fixed     Healthy      OK                    146.94 GB    150 GB
+
+
+/usr/bin/whoami: extra operand '/priv'
+Try '/usr/bin/whoami --help' for more information.
+

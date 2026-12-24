@@ -714,7 +714,7 @@ static since_alike since_of(const story *s)
         }
     }
     const was *last = s->n ? &s->v[s->n - 1] : NULL;
-    if (r.changed && before && there(before) == there(last) && before->version == last->version) r.changed = 0;
+    if (r.changed && before && there(before) == there(last) && (before->version == last->version || !there(last))) r.changed = 0; /* deleted before and after: whatever it had */
     if (r.moved && place && same_place(place, last)) r.moved = 0;
     r.from = r.changed && before && there(before) ? before->version : 0;
     return r;
@@ -1234,9 +1234,9 @@ static int left_here(taking *k, const moving *m)
                  (long long)m->left, (long long)at);
         return bd_exec(k->cat, sql);
     }
-    int64_t dir = node_at(k, m->here_root, m->here, 1), parent = folder_for(k, m->here_root, m->here, 1, k->job, &bad);
+    int64_t parent = folder_for(k, m->here_root, m->here, 1, k->job, &bad); /* a folder that is to come there gives way until then */
     if (bad) return -1;
-    if (parent < 0 || (dir && live(k, dir))) return 0;
+    if (parent < 0) return 0;
     int fresh = !at;
     if (fresh && !(at = node_add(k, m->here_root, m->here, 0, parent, k->job))) return -1;
     snprintf(sql, sizeof(sql),

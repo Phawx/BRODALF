@@ -1,0 +1,1767 @@
+
+########## 1: small wave backed up, good edits, big wave noticed by the window  t=1
+$ brodalf-cli new C:\w\one.brodalf C:\one\Documents C:\one\Pictures
+will back up C:\one\Documents
+will back up C:\one\Pictures
+created C:\w\one.brodalf (database caa8487d-ca92-499b-87db-8fa4ee8ab45c)
+scan it next:  brodalf-cli scan C:\w\one.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\w\one.brodalf Z:\ Red
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\one.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\w\one.brodalf Y:\ Blue
+set up Y:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\one.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\w\one.brodalf --plugged --scan
+"Blue" is plugged in at Y:\, "Red" at Z:\
+  scanning C:\one\Documents
+  scanning C:\one\Pictures
+scanned 200 files in 7 folders: 200 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Blue: 200 copied (452 KB), 0 already there, 0 failed
+Red: 200 copied (452 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  200 of 200 files, 452 KB of 452 KB, on "Red"; 200 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  200 of 200 files, 452 KB of 452 KB, on "Blue"; 200 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\one.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli backup C:\w\one.brodalf Red --scan
+  scanning C:\one\Documents
+  scanning C:\one\Pictures
+scanned 200 files in 7 folders: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 1 copied (7 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  200 of 200 files, 451 KB of 451 KB, on "Red"; 200 written, not read back yet
+backup 2: [+++++++++++++++++++.]  99%  199 of 200 files, 451 KB of 451 KB, on "Blue"; 199 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\one.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli backup C:\w\one.brodalf Red --scan
+  scanning C:\one\Documents
+  scanning C:\one\Pictures
+scanned 200 files in 7 folders: 0 new, 15 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 15 copied (4.4 KB), 0 already there, 0 failed
+15 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  200 of 200 files, 448 KB of 448 KB, on "Red"; 200 written, not read back yet
+backup 2: [+++++++++++++++++++.]  99%  184 of 200 files, 444 KB of 448 KB, on "Blue"; 184 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\one.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli backup C:\w\one.brodalf Red --scan
+  scanning C:\one\Documents
+  scanning C:\one\Pictures
+scanned 201 files in 7 folders: 1 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 2 copied (35 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  201 of 201 files, 448 KB of 448 KB, on "Red"; 201 written, not read back yet
+backup 2: [+++++++++++++++++++.]  99%  183 of 201 files, 443 KB of 448 KB, on "Blue"; 183 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\one.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+windows: [('one.brodalf - BRODALF', 'BrodalfMain')]
+shot 1-open
+-- [1-open] window 'one.brodalf - BRODALF' BrodalfMain
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (149)...'
+   Button: 'Review the changed files...'
+   Button: 'Unplug Red'
+   Button: 'Add backup root...'
+   Button: 'Star it'
+   Button: 'Encrypt it...'
+   Button: 'What to leave out...'
+   Button: 'More ▾'
+   ListItem: 'd0'
+   Text: 'd0'
+   Text: '25 of 25 on a plugged-in drive (15 of them only as older versions)'
+   Text: 'Blue, Red'
+   Text: 'File folder'
+   ListItem: 'd1'
+   Text: 'd1'
+   Text: '24 of 24 on a plugged-in drive (14 of them only as older versions)'
+   Text: 'Blue, Red'
+   Text: 'File folder'
+   ListItem: 'd2'
+   Text: 'd2'
+   Text: '24 of 24 on a plugged-in drive (14 of them only as older versions)'
+   Text: 'Blue, Red'
+   Text: 'File folder'
+   ListItem: 'd3'
+   Text: 'd3'
+   Text: '24 of 24 on a plugged-in drive (14 of them only as older versions)'
+   Text: 'Blue, Red'
+   Text: 'File folder'
+   ListItem: 'd4'
+   Text: 'd4'
+   Text: '24 of 24 on a plugged-in drive (14 of them only as older versions)'
+   Text: 'Blue, Red'
+   Text: 'File folder'
+   Text: '5 items'
+   ListItem: 'Documents'
+   Text: 'Documents'
+   ListItem: 'State'
+   Text: 'State'
+   Text: 'Some files inside have a'
+   Text: 'good copy on a drive that is'
+   Text: 'plugged in.'
+   ListItem: 'Files'
+   Text: 'Files'
+   Text: '121 of 121 have a copy on a'
+   Text: 'plugged-in drive'
+   ListItem: 'Only older'
+   Text: 'Only older'
+   Text: '71 files changed since their'
+   ListItem: 'versions'
+   Text: 'versions'
+   Text: 'backup: only older versions'
+   Text: 'of them are on a plugged-in'
+   Text: 'drive'
+   ListItem: 'Backed up'
+-- log: 2026-12-24 20:40:30  scanning C:\one\Pictures
+   2026-12-24 20:40:33  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:40:33  scanning C:\one\Documents
+   2026-12-24 20:40:33  scanning C:\one\Pictures
+   2026-12-24 20:40:36  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:40:36  scanning C:\one\Documents
+   2026-12-24 20:40:36  scanning C:\one\Pictures
+   2026-12-24 20:40:40  BRODALF 0.29.0 started
+   2026-12-24 20:40:40  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+   2026-12-24 20:40:40  1 backup drive is plugged in.
+   2026-12-24 20:40:40  Red is plugged in.
+   2026-12-24 20:40:41  Scanning C:\one\Documents
+   2026-12-24 20:40:41  Scanning C:\one\Pictures
+   2026-12-24 20:40:41  Scan done: 201 files. Since the last scan: 0 new, 131 changed, 0 moved or renamed, 0 deleted; 38 KB read.
+shot 1-open2
+-- [1-open2] window 'one.brodalf - BRODALF' BrodalfMain
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (149)...'
+   Button: 'Review the changed files...'
+   Button: 'Unplug Red'
+   Button: 'Add backup root...'
+   Button: 'Star it'
+   Button: 'Encrypt it...'
+   Button: 'What to leave out...'
+   Button: 'More ▾'
+   ListItem: 'd0'
+   Text: 'd0'
+   Text: '25 of 25 on a plugged-in drive (15 of them only as older versions)'
+   Text: 'Blue, Red'
+   Text: 'File folder'
+   ListItem: 'd1'
+   Text: 'd1'
+   Text: '24 of 24 on a plugged-in drive (14 of them only as older versions)'
+   Text: 'Blue, Red'
+   Text: 'File folder'
+   ListItem: 'd2'
+   Text: 'd2'
+   Text: '24 of 24 on a plugged-in drive (14 of them only as older versions)'
+   Text: 'Blue, Red'
+   Text: 'File folder'
+   ListItem: 'd3'
+   Text: 'd3'
+   Text: '24 of 24 on a plugged-in drive (14 of them only as older versions)'
+   Text: 'Blue, Red'
+   Text: 'File folder'
+   ListItem: 'd4'
+   Text: 'd4'
+   Text: '24 of 24 on a plugged-in drive (14 of them only as older versions)'
+   Text: 'Blue, Red'
+   Text: 'File folder'
+   Text: '5 items'
+   ListItem: 'Documents'
+   Text: 'Documents'
+   ListItem: 'State'
+   Text: 'State'
+   Text: 'Some files inside have a'
+   Text: 'good copy on a drive that is'
+   Text: 'plugged in.'
+   ListItem: 'Files'
+   Text: 'Files'
+   Text: '121 of 121 have a copy on a'
+   Text: 'plugged-in drive'
+   ListItem: 'Only older'
+   Text: 'Only older'
+   Text: '71 files changed since their'
+   ListItem: 'versions'
+   Text: 'versions'
+   Text: 'backup: only older versions'
+   Text: 'of them are on a plugged-in'
+   Text: 'drive'
+   ListItem: 'Backed up'
+-- log: 2026-12-24 20:40:30  scanning C:\one\Pictures
+   2026-12-24 20:40:33  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:40:33  scanning C:\one\Documents
+   2026-12-24 20:40:33  scanning C:\one\Pictures
+   2026-12-24 20:40:36  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:40:36  scanning C:\one\Documents
+   2026-12-24 20:40:36  scanning C:\one\Pictures
+   2026-12-24 20:40:40  BRODALF 0.29.0 started
+   2026-12-24 20:40:40  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+   2026-12-24 20:40:40  1 backup drive is plugged in.
+   2026-12-24 20:40:40  Red is plugged in.
+   2026-12-24 20:40:41  Scanning C:\one\Documents
+   2026-12-24 20:40:41  Scanning C:\one\Pictures
+   2026-12-24 20:40:41  Scan done: 201 files. Since the last scan: 0 new, 131 changed, 0 moved or renamed, 0 deleted; 38 KB read.
+shot 1-restoretab
+-- [1-restoretab] window 'one.brodalf - BRODALF' BrodalfMain
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (149)...'
+   Button: 'Review the changed files...'
+   Button: 'Unplug Red'
+   Button: 'Restore what is selected in Files...'
+   Button: 'Restore everything...'
+   Button: 'Restore deleted files...'
+   Button: 'Restore the changed files as they were...'
+   Button: 'Continue the restore that waits for drives' (grey)
+   Button: 'Open in Explorer' (grey)
+   Button: 'Show them in a window...' (grey)
+   Button: 'Clear this list' (grey)
+   Button: 'Hide the log'
+   Button: 'Close'
+   Text: 'Database: one.brodalf'
+   Text: 'Goal: 2 copies in 2 places'
+   Text: 'Last scan today at 8:40 PM'
+   Button: 'Close'
+-- log: 2026-12-24 20:40:30  scanning C:\one\Pictures
+   2026-12-24 20:40:33  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:40:33  scanning C:\one\Documents
+   2026-12-24 20:40:33  scanning C:\one\Pictures
+   2026-12-24 20:40:36  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:40:36  scanning C:\one\Documents
+   2026-12-24 20:40:36  scanning C:\one\Pictures
+   2026-12-24 20:40:40  BRODALF 0.29.0 started
+   2026-12-24 20:40:40  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+   2026-12-24 20:40:40  1 backup drive is plugged in.
+   2026-12-24 20:40:40  Red is plugged in.
+   2026-12-24 20:40:41  Scanning C:\one\Documents
+   2026-12-24 20:40:41  Scanning C:\one\Pictures
+   2026-12-24 20:40:41  Scan done: 201 files. Since the last scan: 0 new, 131 changed, 0 moved or renamed, 0 deleted; 38 KB read.
+press 'Restore everything...'
+shot 1-all-1
+-- [1-all-1] window 'Choose where to put the restored files.' #32770
+   Button: '&Help'
+   Button: 'Organize'
+   Button: 'New folder'
+   ListItem: 'Visual Studio 18'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   Text: 'Each backup root gets a folder named after it; nothing there is overwritten.'
+   Text: 'Folder:'
+   Edit: 'Folder:'
+   Button: 'Choose this folder'
+   Button: 'Cancel'
+   Button: 'Back (Alt + Left Arrow)' (grey)
+   Button: 'Forward (Alt + Right Arrow)' (grey)
+   Button: 'Recent locations' (grey)
+   Button: 'Up to "Desktop" (Alt + Up Arrow)'
+   Button: 'Previous Locations'
+   Button: 'Refresh "Documents" (F5)'
+   Edit: '\r'
+   Button: 'Search'
+   Button: 'Close'
+-- log: 2026-12-24 20:40:30  scanning C:\one\Pictures
+   2026-12-24 20:40:33  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:40:33  scanning C:\one\Documents
+   2026-12-24 20:40:33  scanning C:\one\Pictures
+   2026-12-24 20:40:36  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:40:36  scanning C:\one\Documents
+   2026-12-24 20:40:36  scanning C:\one\Pictures
+   2026-12-24 20:40:40  BRODALF 0.29.0 started
+   2026-12-24 20:40:40  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+   2026-12-24 20:40:40  1 backup drive is plugged in.
+   2026-12-24 20:40:40  Red is plugged in.
+   2026-12-24 20:40:41  Scanning C:\one\Documents
+   2026-12-24 20:40:41  Scanning C:\one\Pictures
+   2026-12-24 20:40:41  Scan done: 201 files. Since the last scan: 0 new, 131 changed, 0 moved or renamed, 0 deleted; 38 KB read.
+press 'Choose this folder'
+shot 1-all-picked0
+-- [1-all-picked0] window 'BRODALF' #32770
+   Text: 'Restore into C:\\out1all?'
+   Text: 'Restoring 201 files needs these drives:\n\n    1. Red: 201 files (448 KB), plugged in\n\n131 files come back only as an older version: their newest contents were never backed up, have no good copy left, or are only on drives marked lost or broken.\n'
+   Button: 'Restore 201 files to out1all'
+   Button: 'Choose another folder...'
+   Button: "Don't restore"
+   Button: 'Close'
+-- log: 2026-12-24 20:40:30  scanning C:\one\Pictures
+   2026-12-24 20:40:33  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:40:33  scanning C:\one\Documents
+   2026-12-24 20:40:33  scanning C:\one\Pictures
+   2026-12-24 20:40:36  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:40:36  scanning C:\one\Documents
+   2026-12-24 20:40:36  scanning C:\one\Pictures
+   2026-12-24 20:40:40  BRODALF 0.29.0 started
+   2026-12-24 20:40:40  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+   2026-12-24 20:40:40  1 backup drive is plugged in.
+   2026-12-24 20:40:40  Red is plugged in.
+   2026-12-24 20:40:41  Scanning C:\one\Documents
+   2026-12-24 20:40:41  Scanning C:\one\Pictures
+   2026-12-24 20:40:41  Scan done: 201 files. Since the last scan: 0 new, 131 changed, 0 moved or renamed, 0 deleted; 38 KB read.
+press 'Restore 201 files to out1all'
+shot 1-all-after1
+-- [1-all-after1] window 'one.brodalf - BRODALF' BrodalfMain
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (149)...'
+   Button: 'Review the changed files...'
+   Button: 'Unplug Red'
+   Button: 'Restore what is selected in Files...'
+   Button: 'Restore everything...'
+   Button: 'Restore deleted files...'
+   Button: 'Restore the changed files as they were...'
+   Button: 'Continue the restore that waits for drives' (grey)
+   Button: 'Open in Explorer' (grey)
+   Button: 'Show them in a window...' (grey)
+   Button: 'Clear this list' (grey)
+   Button: 'Open the folder'
+   Button: 'Hide the log'
+   Button: 'Close'
+   Text: 'Database: one.brodalf'
+   Text: 'Goal: 2 copies in 2 places'
+   Text: 'Last scan today at 8:40 PM'
+   Button: 'Close'
+-- log: 2026-12-24 20:41:04  C:\out1all\Documents\d4\doc39.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc44.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc49.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc54.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc59.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc64.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc69.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc74.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc79.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc84.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc89.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc94.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc99.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  Restored 201 files (448 KB) into C:\out1all. 131 files came back as an older version, because their newest contents were never backed up (the log names them).
+shot 1-all-end
+-- [1-all-end] window 'one.brodalf - BRODALF' BrodalfMain
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (149)...'
+   Button: 'Review the changed files...'
+   Button: 'Unplug Red'
+   Button: 'Restore what is selected in Files...'
+   Button: 'Restore everything...'
+   Button: 'Restore deleted files...'
+   Button: 'Restore the changed files as they were...'
+   Button: 'Continue the restore that waits for drives' (grey)
+   Button: 'Open in Explorer' (grey)
+   Button: 'Show them in a window...' (grey)
+   Button: 'Clear this list' (grey)
+   Button: 'Open the folder'
+   Button: 'Hide the log'
+   Button: 'Close'
+   Text: 'Database: one.brodalf'
+   Text: 'Goal: 2 copies in 2 places'
+   Text: 'Last scan today at 8:40 PM'
+   Button: 'Close'
+-- log: 2026-12-24 20:41:04  C:\out1all\Documents\d4\doc39.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc44.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc49.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc54.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc59.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc64.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc69.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc74.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc79.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc84.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc89.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc94.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc99.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  Restored 201 files (448 KB) into C:\out1all. 131 files came back as an older version, because their newest contents were never backed up (the log names them).
+== TRUTH window: Restore everything, change pending: 201 files; not the last good contents 16 ['Documents/d0/doc10.txt', 'Documents/d0/doc15.txt', 'Documents/d0/doc20.txt', 'Documents/d0/doc5.txt', 'Documents/d1/doc11.txt', 'Documents/d1/doc16.txt', 'Documents/d1/doc21.txt', 'Documents/d2/doc12.txt']; extra 0 []; missing 0 []
+press 'Restore the changed files as they were...'
+shot 1-ch-1
+-- [1-ch-1] window 'BRODALF' #32770
+   Text: 'Is this PC clean?'
+   Text: 'Ransomware may still run on this PC, and it encrypts every drive it finds. Before you say yes:\n\n1. Leave every backup drive unplugged, and take this PC off the network.\n\n2. Have Windows Security look for it: Virus & threat protection, Scan options, the offline scan. To be sure, install Windows again.\n\n3. Then plug in one backup drive at a time.'
+   Button: 'Not yet'
+   Button: 'This PC is clean, or it was not ransomware'
+   Button: 'Close'
+   Button: 'Close'
+-- log: 2026-12-24 20:41:04  C:\out1all\Documents\d4\doc39.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc44.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc49.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc54.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc59.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc64.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc69.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc74.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc79.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc84.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc89.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc94.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc99.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  Restored 201 files (448 KB) into C:\out1all. 131 files came back as an older version, because their newest contents were never backed up (the log names them).
+press 'This PC is clean, or it was not ransomware'
+shot 1-ch-after0
+-- [1-ch-after0] window 'Choose where to put the files as they were before the change.' #32770
+   Button: '&Help'
+   Button: 'Organize'
+   Button: 'New folder'
+   ListItem: 'Documents'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   ListItem: 'Pictures'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   Text: 'Folders inside keep their structure; nothing there is overwritten.'
+   Text: 'Folder:'
+   Edit: 'Folder:'
+   Button: 'Choose this folder'
+   Button: 'Cancel'
+   Button: 'Back (Alt + Left Arrow)' (grey)
+   Button: 'Forward (Alt + Right Arrow)' (grey)
+   Button: 'Recent locations' (grey)
+   Button: 'Up to "Windows (C:)" (Alt + Up Arrow)'
+   Button: 'Previous Locations'
+   Button: 'Refresh "out1all" (F5)'
+   Edit: '\r'
+   Button: 'Search'
+   Button: 'Close'
+-- log: 2026-12-24 20:41:04  C:\out1all\Documents\d4\doc44.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc49.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc54.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc59.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc64.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc69.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc74.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc79.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc84.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc89.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc94.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  C:\out1all\Documents\d4\doc99.txt: restored the version from 2026-12-24 20:40; the newer one was never backed up.
+   2026-12-24 20:41:04  Restored 201 files (448 KB) into C:\out1all. 131 files came back as an older version, because their newest contents were never backed up (the log names them).
+   2026-12-24 20:41:11  You said that this PC is clean: BRODALF goes on with your backup drives.
+press 'Choose this folder'
+shot 1-ch-picked1
+-- [1-ch-picked1] window 'one.brodalf - BRODALF' BrodalfMain
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (149)...'
+   Button: 'Review the changed files...'
+   Button: 'Unplug Red'
+   Button: 'Restore what is selected in Files...'
+   Button: 'Restore everything...'
+   Button: 'Restore deleted files...'
+   Button: 'Restore the changed files as they were...'
+   Button: 'Continue the restore that waits for drives' (grey)
+   Button: 'Open in Explorer' (grey)
+   Button: 'Show them in a window...' (grey)
+   Button: 'Clear this list' (grey)
+   Button: 'Open the folder'
+   Button: 'Hide the log'
+   Button: 'Close'
+   Text: 'Database: one.brodalf'
+   Text: 'Goal: 2 copies in 2 places'
+   Text: 'Last scan today at 8:40 PM'
+   Button: 'Close'
+-- log: 2026-12-24 20:41:18  Documents\d0\doc20.txt: brought back as it was before 2026-12-24 20:40, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:41:18  Documents\d1\doc11.txt: brought back as it was before 2026-12-24 20:40, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:41:18  Documents\d1\doc16.txt: brought back as it was before 2026-12-24 20:40, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:41:18  Documents\d1\doc21.txt: brought back as it was before 2026-12-24 20:40, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:41:18  Documents\d2\doc12.txt: brought back as it was before 2026-12-24 20:40, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:41:18  Documents\d2\doc17.txt: brought back as it was before 2026-12-24 20:40, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:41:18  Documents\d2\doc22.txt: brought back as it was before 2026-12-24 20:40, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:41:18  Documents\d3\doc13.txt: brought back as it was before 2026-12-24 20:40, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:41:18  Documents\d3\doc18.txt: brought back as it was before 2026-12-24 20:40, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:41:18  Documents\d3\doc23.txt: brought back as it was before 2026-12-24 20:40, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:41:18  Documents\d4\doc14.txt: brought back as it was before 2026-12-24 20:40, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:41:18  Documents\d4\doc19.txt: brought back as it was before 2026-12-24 20:40, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:41:18  Documents\d4\doc24.txt: brought back as it was before 2026-12-24 20:40, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:41:19  Restored 146 files (337 KB) into C:\out1ch. 15 files went back to how they were before an earlier burst of the same change (the log names them); what that burst wrote is kept as an older version.
+shot 1-ch-end
+-- [1-ch-end] window 'one.brodalf - BRODALF' BrodalfMain
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (149)...'
+   Button: 'Review the changed files...'
+   Button: 'Unplug Red'
+   Button: 'Restore what is selected in Files...'
+   Button: 'Restore everything...'
+   Button: 'Restore deleted files...'
+   Button: 'Restore the changed files as they were...'
+   Button: 'Continue the restore that waits for drives' (grey)
+   Button: 'Open in Explorer' (grey)
+   Button: 'Show them in a window...' (grey)
+   Button: 'Clear this list' (grey)
+   Button: 'Open the folder'
+   Button: 'Hide the log'
+   Button: 'Close'
+   Text: 'Database: one.brodalf'
+   Text: 'Goal: 2 copies in 2 places'
+   Text: 'Last scan today at 8:40 PM'
+   Button: 'Close'
+-- log: 2026-12-24 20:41:18  Documents\d0\doc20.txt: brought back as it was before 2026-12-24 20:40, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:41:18  Documents\d1\doc11.txt: brought back as it was before 2026-12-24 20:40, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:41:18  Documents\d1\doc16.txt: brought back as it was before 2026-12-24 20:40, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:41:18  Documents\d1\doc21.txt: brought back as it was before 2026-12-24 20:40, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:41:18  Documents\d2\doc12.txt: brought back as it was before 2026-12-24 20:40, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:41:18  Documents\d2\doc17.txt: brought back as it was before 2026-12-24 20:40, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:41:18  Documents\d2\doc22.txt: brought back as it was before 2026-12-24 20:40, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:41:18  Documents\d3\doc13.txt: brought back as it was before 2026-12-24 20:40, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:41:18  Documents\d3\doc18.txt: brought back as it was before 2026-12-24 20:40, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:41:18  Documents\d3\doc23.txt: brought back as it was before 2026-12-24 20:40, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:41:18  Documents\d4\doc14.txt: brought back as it was before 2026-12-24 20:40, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:41:18  Documents\d4\doc19.txt: brought back as it was before 2026-12-24 20:40, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:41:18  Documents\d4\doc24.txt: brought back as it was before 2026-12-24 20:40, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:41:19  Restored 146 files (337 KB) into C:\out1ch. 15 files went back to how they were before an earlier burst of the same change (the log names them); what that burst wrote is kept as an older version.
+== TRUTH window: Restore changed: 146 files; not the last good contents 1 ['Documents/d0/doc5.txt']; extra 0 []; missing 0 []
+
+########## 2: change backed up anyway, good edits, then everything again  t=62
+$ brodalf-cli backup C:\w\one.brodalf Red --scan --accept-changes
+  scanning C:\one\Documents
+  scanning C:\one\Pictures
+scanned 201 files in 7 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+WARNING: 131 of the 201 files your drives hold have different contents now or are gone from
+their folder, all since their last backup. That is what ransomware encrypting your files looks
+like. If you did not do this, unplug your backup drives now, and plug one in only once this PC is
+clean. Do not back up; look at them with
+  brodalf-cli changed C:\w\one.brodalf
+15 more files were rewritten 2026-12-24 20:40, in the week before: an earlier burst, too small to warn
+about, that was backed up. changed lists them too, and the restore below puts them back as
+they were before it
+and put them back as they were before the change (only those files, from the drives that
+hold their earlier versions) with
+  brodalf-cli restore C:\w\one.brodalf <folder to restore to> --changed
+
+backing up the change, as you said. Should you find you did not mean
+the change, this brings back every file as it was before it, from the drives that hold
+those versions:
+  brodalf-cli restore C:\w\one.brodalf <folder to restore to> --before "2026-12-24 20:40:33"
+That is from before an earlier scan too, in the week before, which found 15 files changed:
+ransomware can begin that way. If that was you, this leaves out only the later change:
+  brodalf-cli restore C:\w\one.brodalf <folder to restore to> --before "2026-12-24 20:40:41"
+backup: 131 copied (38 KB), 0 already there, 0 failed
+131 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  201 of 201 files, 157 KB of 157 KB, on "Red"; 201 written, not read back yet
+backup 2: [++++++++++++++......]  72%  52 of 201 files, 114 KB of 157 KB, on "Blue"; 52 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\one.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli backup C:\w\one.brodalf Red --scan
+  scanning C:\one\Documents
+  scanning C:\one\Pictures
+scanned 202 files in 7 folders: 1 new, 3 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 4 copied (72 bytes), 0 already there, 0 failed
+3 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  202 of 202 files, 156 KB of 156 KB, on "Red"; 202 written, not read back yet
+backup 2: [++++++++++++++......]  72%  51 of 202 files, 114 KB of 156 KB, on "Blue"; 51 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\one.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+windows: [('one.brodalf - BRODALF', 'BrodalfMain')]
+shot 2-open
+-- [2-open] window 'one.brodalf - BRODALF' BrodalfMain
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (151)...'
+   Button: 'Which drive to plug in...'
+   Button: 'Change...'
+   Button: 'Add another drive...'
+   Button: 'Restore what is selected in Files...'
+   Button: 'Restore everything...'
+   Button: 'Restore deleted files...'
+   Button: 'Restore the changed files as they were...'
+   Button: 'Continue the restore that waits for drives' (grey)
+   Button: 'Open in Explorer' (grey)
+   Button: 'Show them in a window...' (grey)
+   Button: 'Clear this list' (grey)
+   Button: 'Hide the log'
+   Button: 'Close'
+   Text: 'Database: one.brodalf'
+   Text: 'Goal: 2 copies in 2 places'
+   Text: 'Last scan today at 8:41 PM'
+   Button: 'Close'
+-- log: 2026-12-24 20:41:19  Restored 146 files (337 KB) into C:\out1ch. 15 files went back to how they were before an earlier burst of the same change (the log names them); what that burst wrote is kept as an older version.
+   2026-12-24 20:41:23  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:41:23  scanning C:\one\Documents
+   2026-12-24 20:41:23  scanning C:\one\Pictures
+   2026-12-24 20:41:26  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:41:26  scanning C:\one\Documents
+   2026-12-24 20:41:26  scanning C:\one\Pictures
+   2026-12-24 20:41:29  BRODALF 0.29.0 started
+   2026-12-24 20:41:30  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+   2026-12-24 20:41:30  1 backup drive is plugged in.
+   2026-12-24 20:41:30  Red is plugged in.
+   2026-12-24 20:41:30  Scanning C:\one\Documents
+   2026-12-24 20:41:30  Scanning C:\one\Pictures
+   2026-12-24 20:41:30  Scan done: 202 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+shot 2-restoretab
+-- [2-restoretab] window 'one.brodalf - BRODALF' BrodalfMain
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (151)...'
+   Button: 'Which drive to plug in...'
+   Button: 'Change...'
+   Button: 'Add another drive...'
+   Button: 'Restore what is selected in Files...'
+   Button: 'Restore everything...'
+   Button: 'Restore deleted files...'
+   Button: 'Restore the changed files as they were...'
+   Button: 'Continue the restore that waits for drives' (grey)
+   Button: 'Open in Explorer' (grey)
+   Button: 'Show them in a window...' (grey)
+   Button: 'Clear this list' (grey)
+   Button: 'Hide the log'
+   Button: 'Close'
+   Text: 'Database: one.brodalf'
+   Text: 'Goal: 2 copies in 2 places'
+   Text: 'Last scan today at 8:41 PM'
+   Button: 'Close'
+-- log: 2026-12-24 20:41:19  Restored 146 files (337 KB) into C:\out1ch. 15 files went back to how they were before an earlier burst of the same change (the log names them); what that burst wrote is kept as an older version.
+   2026-12-24 20:41:23  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:41:23  scanning C:\one\Documents
+   2026-12-24 20:41:23  scanning C:\one\Pictures
+   2026-12-24 20:41:26  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:41:26  scanning C:\one\Documents
+   2026-12-24 20:41:26  scanning C:\one\Pictures
+   2026-12-24 20:41:29  BRODALF 0.29.0 started
+   2026-12-24 20:41:30  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+   2026-12-24 20:41:30  1 backup drive is plugged in.
+   2026-12-24 20:41:30  Red is plugged in.
+   2026-12-24 20:41:30  Scanning C:\one\Documents
+   2026-12-24 20:41:30  Scanning C:\one\Pictures
+   2026-12-24 20:41:30  Scan done: 202 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+press 'Restore the changed files as they were...'
+shot 2-ch-1
+-- [2-ch-1] window 'BRODALF' #32770
+   Text: 'Many files had changed: 12/24/2026 8:40 PM'
+   Text: '131 files had changed or were gone when BRODALF scanned on 12/24/2026 8:40 PM, more than usual, and were backed up like that. 15 more had changed by the scan of 12/24/2026 8:40 PM: ransomware can begin that way, so this goes back to before that.\n\nYour drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.'
+   Button: 'Restore the changed files as they were before 12/24/2026 8:40 PM'
+   Button: 'Close'
+   Button: 'Close'
+-- log: 2026-12-24 20:41:19  Restored 146 files (337 KB) into C:\out1ch. 15 files went back to how they were before an earlier burst of the same change (the log names them); what that burst wrote is kept as an older version.
+   2026-12-24 20:41:23  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:41:23  scanning C:\one\Documents
+   2026-12-24 20:41:23  scanning C:\one\Pictures
+   2026-12-24 20:41:26  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:41:26  scanning C:\one\Documents
+   2026-12-24 20:41:26  scanning C:\one\Pictures
+   2026-12-24 20:41:29  BRODALF 0.29.0 started
+   2026-12-24 20:41:30  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+   2026-12-24 20:41:30  1 backup drive is plugged in.
+   2026-12-24 20:41:30  Red is plugged in.
+   2026-12-24 20:41:30  Scanning C:\one\Documents
+   2026-12-24 20:41:30  Scanning C:\one\Pictures
+   2026-12-24 20:41:30  Scan done: 202 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+press 'Restore the changed files as they were before 12/24/2026 8:40 PM'
+shot 2-ch-after0
+-- [2-ch-after0] window 'Choose where to put the files as they were before the change.' #32770
+   Button: '&Help'
+   Button: 'Organize'
+   Button: 'New folder'
+   ListItem: 'Documents'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   ListItem: 'Pictures'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   Text: 'Folders inside keep their structure; nothing there is overwritten.'
+   Text: 'Folder:'
+   Edit: 'Folder:'
+   Button: 'Choose this folder'
+   Button: 'Cancel'
+   Button: 'Back (Alt + Left Arrow)' (grey)
+   Button: 'Forward (Alt + Right Arrow)' (grey)
+   Button: 'Recent locations' (grey)
+   Button: 'Up to "Windows (C:)" (Alt + Up Arrow)'
+   Button: 'Previous Locations'
+   Button: 'Refresh "out1ch" (F5)'
+   Edit: '\r'
+   Button: 'Search'
+   Button: 'Close'
+-- log: 2026-12-24 20:41:19  Restored 146 files (337 KB) into C:\out1ch. 15 files went back to how they were before an earlier burst of the same change (the log names them); what that burst wrote is kept as an older version.
+   2026-12-24 20:41:23  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:41:23  scanning C:\one\Documents
+   2026-12-24 20:41:23  scanning C:\one\Pictures
+   2026-12-24 20:41:26  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:41:26  scanning C:\one\Documents
+   2026-12-24 20:41:26  scanning C:\one\Pictures
+   2026-12-24 20:41:29  BRODALF 0.29.0 started
+   2026-12-24 20:41:30  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+   2026-12-24 20:41:30  1 backup drive is plugged in.
+   2026-12-24 20:41:30  Red is plugged in.
+   2026-12-24 20:41:30  Scanning C:\one\Documents
+   2026-12-24 20:41:30  Scanning C:\one\Pictures
+   2026-12-24 20:41:30  Scan done: 202 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+press 'Choose this folder'
+shot 2-ch-picked1
+-- [2-ch-picked1] window 'one.brodalf - BRODALF' BrodalfMain
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (151)...'
+   Button: 'Which drive to plug in...'
+   Button: 'Change...'
+   Button: 'Add another drive...'
+   Button: 'Restore what is selected in Files...'
+   Button: 'Restore everything...'
+   Button: 'Restore deleted files...'
+   Button: 'Restore the changed files as they were...'
+   Button: 'Continue the restore that waits for drives' (grey)
+   Button: 'Open in Explorer' (grey)
+   Button: 'Show them in a window...' (grey)
+   Button: 'Clear this list' (grey)
+   Button: 'Open the folder'
+   Button: 'Hide the log'
+   Button: 'Close'
+   Text: 'Database: one.brodalf'
+   Text: 'Goal: 2 copies in 2 places'
+   Text: 'Last scan today at 8:41 PM'
+   Button: 'Close'
+-- log: 2026-12-24 20:41:23  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:41:23  scanning C:\one\Documents
+   2026-12-24 20:41:23  scanning C:\one\Pictures
+   2026-12-24 20:41:26  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:41:26  scanning C:\one\Documents
+   2026-12-24 20:41:26  scanning C:\one\Pictures
+   2026-12-24 20:41:29  BRODALF 0.29.0 started
+   2026-12-24 20:41:30  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+   2026-12-24 20:41:30  1 backup drive is plugged in.
+   2026-12-24 20:41:30  Red is plugged in.
+   2026-12-24 20:41:30  Scanning C:\one\Documents
+   2026-12-24 20:41:30  Scanning C:\one\Pictures
+   2026-12-24 20:41:30  Scan done: 202 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+   2026-12-24 20:41:52  Restored 148 files (338 KB) into C:\out2ch. They are as they were before 12/24/2026 8:40 PM.
+shot 2-ch-end
+-- [2-ch-end] window 'one.brodalf - BRODALF' BrodalfMain
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (151)...'
+   Button: 'Which drive to plug in...'
+   Button: 'Change...'
+   Button: 'Add another drive...'
+   Button: 'Restore what is selected in Files...'
+   Button: 'Restore everything...'
+   Button: 'Restore deleted files...'
+   Button: 'Restore the changed files as they were...'
+   Button: 'Continue the restore that waits for drives' (grey)
+   Button: 'Open in Explorer' (grey)
+   Button: 'Show them in a window...' (grey)
+   Button: 'Clear this list' (grey)
+   Button: 'Open the folder'
+   Button: 'Hide the log'
+   Button: 'Close'
+   Text: 'Database: one.brodalf'
+   Text: 'Goal: 2 copies in 2 places'
+   Text: 'Last scan today at 8:41 PM'
+   Button: 'Close'
+-- log: 2026-12-24 20:41:23  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:41:23  scanning C:\one\Documents
+   2026-12-24 20:41:23  scanning C:\one\Pictures
+   2026-12-24 20:41:26  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:41:26  scanning C:\one\Documents
+   2026-12-24 20:41:26  scanning C:\one\Pictures
+   2026-12-24 20:41:29  BRODALF 0.29.0 started
+   2026-12-24 20:41:30  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+   2026-12-24 20:41:30  1 backup drive is plugged in.
+   2026-12-24 20:41:30  Red is plugged in.
+   2026-12-24 20:41:30  Scanning C:\one\Documents
+   2026-12-24 20:41:30  Scanning C:\one\Pictures
+   2026-12-24 20:41:30  Scan done: 202 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+   2026-12-24 20:41:52  Restored 148 files (338 KB) into C:\out2ch. They are as they were before 12/24/2026 8:40 PM.
+== TRUTH window: changed, after accepted: 148 files; not the last good contents 4 ['Documents/d0/doc30.txt', 'Documents/d0/doc5.txt', 'Documents/d2/doc2.txt', 'Documents/d4/doc4.txt']; extra 0 []; missing 0 []
+press 'Restore everything...'
+shot 2-all-1
+-- [2-all-1] window 'BRODALF' #32770
+   Text: 'Many files had changed: 12/24/2026 8:40 PM'
+   Text: '131 files had changed or were gone when BRODALF scanned on 12/24/2026 8:40 PM, more than usual, and were backed up like that. 15 more had changed by the scan of 12/24/2026 8:40 PM: ransomware can begin that way, so this goes back to before that.\n\nYour drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.'
+   Button: 'Restore everything as it was before 12/24/2026 8:40 PM'
+   Button: 'Restore everything as it was backed up last'
+   Button: 'Close'
+   Button: 'Close'
+-- log: 2026-12-24 20:41:23  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:41:23  scanning C:\one\Documents
+   2026-12-24 20:41:23  scanning C:\one\Pictures
+   2026-12-24 20:41:26  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:41:26  scanning C:\one\Documents
+   2026-12-24 20:41:26  scanning C:\one\Pictures
+   2026-12-24 20:41:29  BRODALF 0.29.0 started
+   2026-12-24 20:41:30  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+   2026-12-24 20:41:30  1 backup drive is plugged in.
+   2026-12-24 20:41:30  Red is plugged in.
+   2026-12-24 20:41:30  Scanning C:\one\Documents
+   2026-12-24 20:41:30  Scanning C:\one\Pictures
+   2026-12-24 20:41:30  Scan done: 202 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+   2026-12-24 20:41:52  Restored 148 files (338 KB) into C:\out2ch. They are as they were before 12/24/2026 8:40 PM.
+press 'Restore everything as it was before 12/24/2026 8:40 PM'
+shot 2-all-after0
+-- [2-all-after0] window 'Choose where to put the restored files.' #32770
+   Button: '&Help'
+   Button: 'Organize'
+   Button: 'New folder'
+   ListItem: 'Documents'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   ListItem: 'Pictures'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   Text: 'Each backup root gets a folder named after it; nothing there is overwritten.'
+   Text: 'Folder:'
+   Edit: 'Folder:'
+   Button: 'Choose this folder'
+   Button: 'Cancel'
+   Button: 'Back (Alt + Left Arrow)' (grey)
+   Button: 'Forward (Alt + Right Arrow)' (grey)
+   Button: 'Recent locations' (grey)
+   Button: 'Up to "Windows (C:)" (Alt + Up Arrow)'
+   Button: 'Previous Locations'
+   Button: 'Refresh "out2ch" (F5)'
+   Edit: '\r'
+   Button: 'Search'
+   Button: 'Close'
+-- log: 2026-12-24 20:41:23  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:41:23  scanning C:\one\Documents
+   2026-12-24 20:41:23  scanning C:\one\Pictures
+   2026-12-24 20:41:26  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:41:26  scanning C:\one\Documents
+   2026-12-24 20:41:26  scanning C:\one\Pictures
+   2026-12-24 20:41:29  BRODALF 0.29.0 started
+   2026-12-24 20:41:30  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+   2026-12-24 20:41:30  1 backup drive is plugged in.
+   2026-12-24 20:41:30  Red is plugged in.
+   2026-12-24 20:41:30  Scanning C:\one\Documents
+   2026-12-24 20:41:30  Scanning C:\one\Pictures
+   2026-12-24 20:41:30  Scan done: 202 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+   2026-12-24 20:41:52  Restored 148 files (338 KB) into C:\out2ch. They are as they were before 12/24/2026 8:40 PM.
+press 'Choose this folder'
+shot 2-all-picked1
+-- [2-all-picked1] window 'one.brodalf - BRODALF' BrodalfMain
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (151)...'
+   Button: 'Which drive to plug in...'
+   Button: 'Change...'
+   Button: 'Add another drive...'
+   Button: 'Restore what is selected in Files...'
+   Button: 'Restore everything...'
+   Button: 'Restore deleted files...'
+   Button: 'Restore the changed files as they were...'
+   Button: 'Continue the restore that waits for drives' (grey)
+   Button: 'Open in Explorer' (grey)
+   Button: 'Show them in a window...' (grey)
+   Button: 'Clear this list' (grey)
+   Button: 'Open the folder'
+   Button: 'Hide the log'
+   Button: 'Close'
+   Text: 'Database: one.brodalf'
+   Text: 'Goal: 2 copies in 2 places'
+   Text: 'Last scan today at 8:41 PM'
+   Button: 'Close'
+-- log: 2026-12-24 20:41:23  scanning C:\one\Documents
+   2026-12-24 20:41:23  scanning C:\one\Pictures
+   2026-12-24 20:41:26  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:41:26  scanning C:\one\Documents
+   2026-12-24 20:41:26  scanning C:\one\Pictures
+   2026-12-24 20:41:29  BRODALF 0.29.0 started
+   2026-12-24 20:41:30  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+   2026-12-24 20:41:30  1 backup drive is plugged in.
+   2026-12-24 20:41:30  Red is plugged in.
+   2026-12-24 20:41:30  Scanning C:\one\Documents
+   2026-12-24 20:41:30  Scanning C:\one\Pictures
+   2026-12-24 20:41:30  Scan done: 202 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+   2026-12-24 20:41:52  Restored 148 files (338 KB) into C:\out2ch. They are as they were before 12/24/2026 8:40 PM.
+   2026-12-24 20:42:08  Restored 200 files (451 KB) into C:\out2all. They are as they were before 12/24/2026 8:40 PM.
+shot 2-all-end
+-- [2-all-end] window 'one.brodalf - BRODALF' BrodalfMain
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (151)...'
+   Button: 'Which drive to plug in...'
+   Button: 'Change...'
+   Button: 'Add another drive...'
+   Button: 'Restore what is selected in Files...'
+   Button: 'Restore everything...'
+   Button: 'Restore deleted files...'
+   Button: 'Restore the changed files as they were...'
+   Button: 'Continue the restore that waits for drives' (grey)
+   Button: 'Open in Explorer' (grey)
+   Button: 'Show them in a window...' (grey)
+   Button: 'Clear this list' (grey)
+   Button: 'Open the folder'
+   Button: 'Hide the log'
+   Button: 'Close'
+   Text: 'Database: one.brodalf'
+   Text: 'Goal: 2 copies in 2 places'
+   Text: 'Last scan today at 8:41 PM'
+   Button: 'Close'
+-- log: 2026-12-24 20:41:23  scanning C:\one\Documents
+   2026-12-24 20:41:23  scanning C:\one\Pictures
+   2026-12-24 20:41:26  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:41:26  scanning C:\one\Documents
+   2026-12-24 20:41:26  scanning C:\one\Pictures
+   2026-12-24 20:41:29  BRODALF 0.29.0 started
+   2026-12-24 20:41:30  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+   2026-12-24 20:41:30  1 backup drive is plugged in.
+   2026-12-24 20:41:30  Red is plugged in.
+   2026-12-24 20:41:30  Scanning C:\one\Documents
+   2026-12-24 20:41:30  Scanning C:\one\Pictures
+   2026-12-24 20:41:30  Scan done: 202 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+   2026-12-24 20:41:52  Restored 148 files (338 KB) into C:\out2ch. They are as they were before 12/24/2026 8:40 PM.
+   2026-12-24 20:42:08  Restored 200 files (451 KB) into C:\out2all. They are as they were before 12/24/2026 8:40 PM.
+== TRUTH window: everything as before: 200 files; not the last good contents 4 ['Documents/d0/doc30.txt', 'Documents/d0/doc5.txt', 'Documents/d2/doc2.txt', 'Documents/d4/doc4.txt']; extra 0 []; missing 2 ['Documents/d0/new1.txt', 'Documents/d0/new2.txt']
+press 'Restore the changed files as they were...'
+shot 2-inplace-1
+-- [2-inplace-1] window 'BRODALF' #32770
+   Text: 'Many files had changed: 12/24/2026 8:40 PM'
+   Text: '131 files had changed or were gone when BRODALF scanned on 12/24/2026 8:40 PM, more than usual, and were backed up like that. 15 more had changed by the scan of 12/24/2026 8:40 PM: ransomware can begin that way, so this goes back to before that.\n\nYour drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.'
+   Button: 'Restore the changed files as they were before 12/24/2026 8:40 PM'
+   Button: 'Close'
+   Button: 'Close'
+-- log: 2026-12-24 20:41:23  scanning C:\one\Documents
+   2026-12-24 20:41:23  scanning C:\one\Pictures
+   2026-12-24 20:41:26  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:41:26  scanning C:\one\Documents
+   2026-12-24 20:41:26  scanning C:\one\Pictures
+   2026-12-24 20:41:29  BRODALF 0.29.0 started
+   2026-12-24 20:41:30  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+   2026-12-24 20:41:30  1 backup drive is plugged in.
+   2026-12-24 20:41:30  Red is plugged in.
+   2026-12-24 20:41:30  Scanning C:\one\Documents
+   2026-12-24 20:41:30  Scanning C:\one\Pictures
+   2026-12-24 20:41:30  Scan done: 202 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+   2026-12-24 20:41:52  Restored 148 files (338 KB) into C:\out2ch. They are as they were before 12/24/2026 8:40 PM.
+   2026-12-24 20:42:08  Restored 200 files (451 KB) into C:\out2all. They are as they were before 12/24/2026 8:40 PM.
+press 'Restore the changed files as they were before 12/24/2026 8:40 PM'
+shot 2-inplace-after0
+-- [2-inplace-after0] window 'Choose where to put the files as they were before the change.' #32770
+   Button: '&Help'
+   Button: 'Organize'
+   Button: 'New folder'
+   ListItem: 'Documents'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   ListItem: 'Pictures'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   Text: 'Folders inside keep their structure; nothing there is overwritten.'
+   Text: 'Folder:'
+   Edit: 'Folder:'
+   Button: 'Choose this folder'
+   Button: 'Cancel'
+   Button: 'Back (Alt + Left Arrow)' (grey)
+   Button: 'Forward (Alt + Right Arrow)' (grey)
+   Button: 'Recent locations' (grey)
+   Button: 'Up to "Windows (C:)" (Alt + Up Arrow)'
+   Button: 'Previous Locations'
+   Button: 'Refresh "out2all" (F5)'
+   Edit: '\r'
+   Button: 'Search'
+   Button: 'Close'
+-- log: 2026-12-24 20:41:23  scanning C:\one\Documents
+   2026-12-24 20:41:23  scanning C:\one\Pictures
+   2026-12-24 20:41:26  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:41:26  scanning C:\one\Documents
+   2026-12-24 20:41:26  scanning C:\one\Pictures
+   2026-12-24 20:41:29  BRODALF 0.29.0 started
+   2026-12-24 20:41:30  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+   2026-12-24 20:41:30  1 backup drive is plugged in.
+   2026-12-24 20:41:30  Red is plugged in.
+   2026-12-24 20:41:30  Scanning C:\one\Documents
+   2026-12-24 20:41:30  Scanning C:\one\Pictures
+   2026-12-24 20:41:30  Scan done: 202 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+   2026-12-24 20:41:52  Restored 148 files (338 KB) into C:\out2ch. They are as they were before 12/24/2026 8:40 PM.
+   2026-12-24 20:42:08  Restored 200 files (451 KB) into C:\out2all. They are as they were before 12/24/2026 8:40 PM.
+press 'Choose this folder'
+shot 2-inplace-picked1
+-- [2-inplace-picked1] window 'BRODALF' #32770
+   Text: 'Restore into C:\\one?'
+   Text: 'No drive is needed as things are: each file already has a file where it would go, as below. Keep both would copy them from the drives the Restore tab lists.\n\n148 other files are already where restored files would go. BRODALF never overwrites them: unless you tick Keep both, they are left alone and listed on the Restore tab, to compare.\n'
+   CheckBox: 'Keep both: restore each beside the file there, with "(restored 2026-12-24)" added to its name'
+   Button: 'Restore to one'
+   Button: 'Choose another folder...'
+   Button: "Don't restore"
+   Button: 'Close'
+-- log: 2026-12-24 20:41:23  scanning C:\one\Documents
+   2026-12-24 20:41:23  scanning C:\one\Pictures
+   2026-12-24 20:41:26  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:41:26  scanning C:\one\Documents
+   2026-12-24 20:41:26  scanning C:\one\Pictures
+   2026-12-24 20:41:29  BRODALF 0.29.0 started
+   2026-12-24 20:41:30  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+   2026-12-24 20:41:30  1 backup drive is plugged in.
+   2026-12-24 20:41:30  Red is plugged in.
+   2026-12-24 20:41:30  Scanning C:\one\Documents
+   2026-12-24 20:41:30  Scanning C:\one\Pictures
+   2026-12-24 20:41:30  Scan done: 202 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+   2026-12-24 20:41:52  Restored 148 files (338 KB) into C:\out2ch. They are as they were before 12/24/2026 8:40 PM.
+   2026-12-24 20:42:08  Restored 200 files (451 KB) into C:\out2all. They are as they were before 12/24/2026 8:40 PM.
+press 'Restore to one'
+shot 2-inplace-after2
+-- [2-inplace-after2] window 'one.brodalf - BRODALF' BrodalfMain
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (151)...'
+   Button: 'Which drive to plug in...'
+   Button: 'Change...'
+   Button: 'Add another drive...'
+   Button: 'Restore what is selected in Files...'
+   Button: 'Restore everything...'
+   Button: 'Restore deleted files...'
+   Button: 'Restore the changed files as they were...'
+   Button: 'Continue the restore that waits for drives' (grey)
+   Button: 'Open in Explorer'
+   Button: 'Show them in a window...'
+   Button: 'Clear this list'
+   ListItem: 'Documents\\d0\\doc10.txt'
+   Text: 'Documents\\d0\\doc10.txt'
+   Text: 'C:\\one\\Documents\\d0\\doc10.txt'
+   Text: '520 bytes'
+   Text: '12/24/2026 8:40 PM'
+   Text: '300 bytes'
+   Text: '12/24/2026 8:40 PM'
+   Text: 'The file there'
+   ListItem: 'Documents\\d0\\doc15.txt'
+   Text: 'Documents\\d0\\doc15.txt'
+   Text: 'C:\\one\\Documents\\d0\\doc15.txt'
+   Text: '520 bytes'
+   Text: '12/24/2026 8:40 PM'
+   Text: '300 bytes'
+   Text: '12/24/2026 8:40 PM'
+   Text: 'The file there'
+   ListItem: 'Documents\\d0\\doc20.txt'
+   Text: 'Documents\\d0\\doc20.txt'
+   Text: 'C:\\one\\Documents\\d0\\doc20.txt'
+   Text: '520 bytes'
+   Text: '12/24/2026 8:40 PM'
+   Text: '300 bytes'
+   Text: '12/24/2026 8:40 PM'
+   Text: 'The file there'
+   ListItem: 'Documents\\d0\\doc30.txt'
+   Text: 'Documents\\d0\\doc30.txt'
+   Text: 'C:\\one\\Documents\\d0\\doc30.txt'
+   Text: '520 bytes'
+   Text: '12/24/2026 8:40 PM'
+   Text: '24 bytes'
+   Text: '12/24/2026 8:41 PM'
+   Text: 'The file there'
+   ListItem: 'Documents\\d0\\doc35.txt'
+   Text: 'Documents\\d0\\doc35.txt'
+   Text: 'C:\\one\\Documents\\d0\\doc35.txt'
+   Text: '520 bytes'
+   Text: '12/24/2026 8:40 PM'
+   Text: '300 bytes'
+   Text: '12/24/2026 8:40 PM'
+   Text: 'The file there'
+   ListItem: 'Documents\\d0\\doc40.txt'
+   Text: 'Documents\\d0\\doc40.txt'
+-- log: 2026-12-24 20:42:25  Left alone, because something else is already at C:\one\Pictures\p51.jpg
+   2026-12-24 20:42:25  Left alone, because something else is already at C:\one\Pictures\p52.jpg
+   2026-12-24 20:42:25  Left alone, because something else is already at C:\one\Pictures\p53.jpg
+   2026-12-24 20:42:25  Left alone, because something else is already at C:\one\Pictures\p54.jpg
+   2026-12-24 20:42:25  Left alone, because something else is already at C:\one\Pictures\p55.jpg
+   2026-12-24 20:42:26  Left alone, because something else is already at C:\one\Pictures\p56.jpg
+   2026-12-24 20:42:26  Left alone, because something else is already at C:\one\Pictures\p57.jpg
+   2026-12-24 20:42:26  Left alone, because something else is already at C:\one\Pictures\p58.jpg
+   2026-12-24 20:42:26  Left alone, because something else is already at C:\one\Pictures\p59.jpg
+   2026-12-24 20:42:26  Left alone, because something else is already at C:\one\Pictures\p6.jpg
+   2026-12-24 20:42:26  Left alone, because something else is already at C:\one\Pictures\p7.jpg
+   2026-12-24 20:42:26  Left alone, because something else is already at C:\one\Pictures\p8.jpg
+   2026-12-24 20:42:26  Left alone, because something else is already at C:\one\Pictures\p9.jpg
+   2026-12-24 20:42:26  Restored 0 files (0 bytes) into C:\one. They are as they were before 12/24/2026 8:40 PM. 148 files left alone because another file was already there: nothing was overwritten.
+shot 2-inplace-end
+-- [2-inplace-end] window 'one.brodalf - BRODALF' BrodalfMain
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (151)...'
+   Button: 'Which drive to plug in...'
+   Button: 'Change...'
+   Button: 'Add another drive...'
+   Button: 'Restore what is selected in Files...'
+   Button: 'Restore everything...'
+   Button: 'Restore deleted files...'
+   Button: 'Restore the changed files as they were...'
+   Button: 'Continue the restore that waits for drives' (grey)
+   Button: 'Open in Explorer'
+   Button: 'Show them in a window...'
+   Button: 'Clear this list'
+   ListItem: 'Documents\\d0\\doc10.txt'
+   Text: 'Documents\\d0\\doc10.txt'
+   Text: 'C:\\one\\Documents\\d0\\doc10.txt'
+   Text: '520 bytes'
+   Text: '12/24/2026 8:40 PM'
+   Text: '300 bytes'
+   Text: '12/24/2026 8:40 PM'
+   Text: 'The file there'
+   ListItem: 'Documents\\d0\\doc15.txt'
+   Text: 'Documents\\d0\\doc15.txt'
+   Text: 'C:\\one\\Documents\\d0\\doc15.txt'
+   Text: '520 bytes'
+   Text: '12/24/2026 8:40 PM'
+   Text: '300 bytes'
+   Text: '12/24/2026 8:40 PM'
+   Text: 'The file there'
+   ListItem: 'Documents\\d0\\doc20.txt'
+   Text: 'Documents\\d0\\doc20.txt'
+   Text: 'C:\\one\\Documents\\d0\\doc20.txt'
+   Text: '520 bytes'
+   Text: '12/24/2026 8:40 PM'
+   Text: '300 bytes'
+   Text: '12/24/2026 8:40 PM'
+   Text: 'The file there'
+   ListItem: 'Documents\\d0\\doc30.txt'
+   Text: 'Documents\\d0\\doc30.txt'
+   Text: 'C:\\one\\Documents\\d0\\doc30.txt'
+   Text: '520 bytes'
+   Text: '12/24/2026 8:40 PM'
+   Text: '24 bytes'
+   Text: '12/24/2026 8:41 PM'
+   Text: 'The file there'
+   ListItem: 'Documents\\d0\\doc35.txt'
+   Text: 'Documents\\d0\\doc35.txt'
+   Text: 'C:\\one\\Documents\\d0\\doc35.txt'
+   Text: '520 bytes'
+   Text: '12/24/2026 8:40 PM'
+   Text: '300 bytes'
+   Text: '12/24/2026 8:40 PM'
+   Text: 'The file there'
+   ListItem: 'Documents\\d0\\doc40.txt'
+   Text: 'Documents\\d0\\doc40.txt'
+-- log: 2026-12-24 20:42:25  Left alone, because something else is already at C:\one\Pictures\p51.jpg
+   2026-12-24 20:42:25  Left alone, because something else is already at C:\one\Pictures\p52.jpg
+   2026-12-24 20:42:25  Left alone, because something else is already at C:\one\Pictures\p53.jpg
+   2026-12-24 20:42:25  Left alone, because something else is already at C:\one\Pictures\p54.jpg
+   2026-12-24 20:42:25  Left alone, because something else is already at C:\one\Pictures\p55.jpg
+   2026-12-24 20:42:26  Left alone, because something else is already at C:\one\Pictures\p56.jpg
+   2026-12-24 20:42:26  Left alone, because something else is already at C:\one\Pictures\p57.jpg
+   2026-12-24 20:42:26  Left alone, because something else is already at C:\one\Pictures\p58.jpg
+   2026-12-24 20:42:26  Left alone, because something else is already at C:\one\Pictures\p59.jpg
+   2026-12-24 20:42:26  Left alone, because something else is already at C:\one\Pictures\p6.jpg
+   2026-12-24 20:42:26  Left alone, because something else is already at C:\one\Pictures\p7.jpg
+   2026-12-24 20:42:26  Left alone, because something else is already at C:\one\Pictures\p8.jpg
+   2026-12-24 20:42:26  Left alone, because something else is already at C:\one\Pictures\p9.jpg
+   2026-12-24 20:42:26  Restored 0 files (0 bytes) into C:\one. They are as they were before 12/24/2026 8:40 PM. 148 files left alone because another file was already there: nothing was overwritten.
+shot 2-inplace-list
+-- [2-inplace-list] window 'one.brodalf - BRODALF' BrodalfMain
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (151)...'
+   Button: 'Which drive to plug in...'
+   Button: 'Change...'
+   Button: 'Add another drive...'
+   Button: 'Restore what is selected in Files...'
+   Button: 'Restore everything...'
+   Button: 'Restore deleted files...'
+   Button: 'Restore the changed files as they were...'
+   Button: 'Continue the restore that waits for drives' (grey)
+   Button: 'Open in Explorer'
+   Button: 'Show them in a window...'
+   Button: 'Clear this list'
+   ListItem: 'Documents\\d0\\doc10.txt'
+   Text: 'Documents\\d0\\doc10.txt'
+   Text: 'C:\\one\\Documents\\d0\\doc10.txt'
+   Text: '520 bytes'
+   Text: '12/24/2026 8:40 PM'
+   Text: '300 bytes'
+   Text: '12/24/2026 8:40 PM'
+   Text: 'The file there'
+   ListItem: 'Documents\\d0\\doc15.txt'
+   Text: 'Documents\\d0\\doc15.txt'
+   Text: 'C:\\one\\Documents\\d0\\doc15.txt'
+   Text: '520 bytes'
+   Text: '12/24/2026 8:40 PM'
+   Text: '300 bytes'
+   Text: '12/24/2026 8:40 PM'
+   Text: 'The file there'
+   ListItem: 'Documents\\d0\\doc20.txt'
+   Text: 'Documents\\d0\\doc20.txt'
+   Text: 'C:\\one\\Documents\\d0\\doc20.txt'
+   Text: '520 bytes'
+   Text: '12/24/2026 8:40 PM'
+   Text: '300 bytes'
+   Text: '12/24/2026 8:40 PM'
+   Text: 'The file there'
+   ListItem: 'Documents\\d0\\doc30.txt'
+   Text: 'Documents\\d0\\doc30.txt'
+   Text: 'C:\\one\\Documents\\d0\\doc30.txt'
+   Text: '520 bytes'
+   Text: '12/24/2026 8:40 PM'
+   Text: '24 bytes'
+   Text: '12/24/2026 8:41 PM'
+   Text: 'The file there'
+   ListItem: 'Documents\\d0\\doc35.txt'
+   Text: 'Documents\\d0\\doc35.txt'
+   Text: 'C:\\one\\Documents\\d0\\doc35.txt'
+   Text: '520 bytes'
+   Text: '12/24/2026 8:40 PM'
+   Text: '300 bytes'
+   Text: '12/24/2026 8:40 PM'
+   Text: 'The file there'
+   ListItem: 'Documents\\d0\\doc40.txt'
+   Text: 'Documents\\d0\\doc40.txt'
+-- log: 2026-12-24 20:42:25  Left alone, because something else is already at C:\one\Pictures\p51.jpg
+   2026-12-24 20:42:25  Left alone, because something else is already at C:\one\Pictures\p52.jpg
+   2026-12-24 20:42:25  Left alone, because something else is already at C:\one\Pictures\p53.jpg
+   2026-12-24 20:42:25  Left alone, because something else is already at C:\one\Pictures\p54.jpg
+   2026-12-24 20:42:25  Left alone, because something else is already at C:\one\Pictures\p55.jpg
+   2026-12-24 20:42:26  Left alone, because something else is already at C:\one\Pictures\p56.jpg
+   2026-12-24 20:42:26  Left alone, because something else is already at C:\one\Pictures\p57.jpg
+   2026-12-24 20:42:26  Left alone, because something else is already at C:\one\Pictures\p58.jpg
+   2026-12-24 20:42:26  Left alone, because something else is already at C:\one\Pictures\p59.jpg
+   2026-12-24 20:42:26  Left alone, because something else is already at C:\one\Pictures\p6.jpg
+   2026-12-24 20:42:26  Left alone, because something else is already at C:\one\Pictures\p7.jpg
+   2026-12-24 20:42:26  Left alone, because something else is already at C:\one\Pictures\p8.jpg
+   2026-12-24 20:42:26  Left alone, because something else is already at C:\one\Pictures\p9.jpg
+   2026-12-24 20:42:26  Restored 0 files (0 bytes) into C:\one. They are as they were before 12/24/2026 8:40 PM. 148 files left alone because another file was already there: nothing was overwritten.
+$ brodalf-cli changed C:\w\one.brodalf
+every file your drives hold is as it is now
+131 files were changed or gone by the scan of 2026-12-24 20:40, more than usual, and were backed up like that. Your
+drives still hold them as before. If you did not make that change, this brings every file
+back as it was then; what is newer is not in it, and nothing is overwritten:
+  brodalf-cli restore C:\w\one.brodalf <folder to restore to> --before "2026-12-24 20:40:33"
+That is from before an earlier scan too, in the week before, which found 15 files changed:
+ransomware can begin that way. If that was you, this leaves out only the later change:
+  brodalf-cli restore C:\w\one.brodalf <folder to restore to> --before "2026-12-24 20:40:41"
+[exit 0]
+
+
+########## B: small wave, big wave, the way the window leads: Review the changed files  t=135
+$ brodalf-cli new C:\w\two.brodalf C:\two\Documents C:\two\Pictures
+will back up C:\two\Documents
+will back up C:\two\Pictures
+created C:\w\two.brodalf (database 06b84e0b-e8ba-411b-b8c7-13d48d1d6b0b)
+scan it next:  brodalf-cli scan C:\w\two.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\w\two.brodalf X:\ Red
+set up X:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\two.brodalf X:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\w\two.brodalf W:\ Blue
+set up W:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\two.brodalf W:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\w\two.brodalf --plugged --scan
+"Blue" is plugged in at W:\, "Red" at X:\
+  scanning C:\two\Documents
+  scanning C:\two\Pictures
+scanned 200 files in 7 folders: 200 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Blue: 200 copied (452 KB), 0 already there, 0 failed
+Red: 200 copied (452 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  200 of 200 files, 452 KB of 452 KB, on "Red"; 200 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  200 of 200 files, 452 KB of 452 KB, on "Blue"; 200 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\two.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+windows: [('two.brodalf - BRODALF', 'BrodalfMain')]
+press 'Review the changed files...'
+shot B-review
+-- [B-review] window 'Changed since the copy on the drive' #32770
+   Text: '130 files changed since their copies on Red were made (38 KB). 15 more files were rewritten in an earlier, smaller burst and backed up as they are now; they are listed too. If you did not make these changes, unplug your backup drives now, clean this PC, and only then restore all of them as they were. If you did, back them up.'
+   ListItem: 'Documents\\d0\\doc30.txt'
+   Text: 'Documents\\d0\\doc30.txt'
+   Text: 'Changed (version 2, the drive has 1)'
+   Text: '12/24/2026 8:42 PM'
+   Text: '300 bytes'
+   ListItem: 'Documents\\d0\\doc35.txt'
+   Text: 'Documents\\d0\\doc35.txt'
+   Text: 'Changed (version 2, the drive has 1)'
+   Text: '12/24/2026 8:42 PM'
+   Text: '300 bytes'
+   ListItem: 'Documents\\d0\\doc40.txt'
+   Text: 'Documents\\d0\\doc40.txt'
+   Text: 'Changed (version 2, the drive has 1)'
+   Text: '12/24/2026 8:42 PM'
+   Text: '300 bytes'
+   ListItem: 'Documents\\d0\\doc45.txt'
+   Text: 'Documents\\d0\\doc45.txt'
+   Text: 'Changed (version 2, the drive has 1)'
+   Text: '12/24/2026 8:42 PM'
+   Text: '300 bytes'
+   ListItem: 'Documents\\d0\\doc50.txt'
+   Text: 'Documents\\d0\\doc50.txt'
+   Text: 'Changed (version 2, the drive has 1)'
+   Text: '12/24/2026 8:42 PM'
+   Text: '300 bytes'
+   ListItem: 'Documents\\d0\\doc55.txt'
+   Text: 'Documents\\d0\\doc55.txt'
+   Text: 'Changed (version 2, the drive has 1)'
+   Text: '12/24/2026 8:42 PM'
+   Text: '300 bytes'
+   ListItem: 'Documents\\d0\\doc60.txt'
+   Text: 'Documents\\d0\\doc60.txt'
+   Text: 'Changed (version 2, the drive has 1)'
+   Text: '12/24/2026 8:42 PM'
+   Text: '300 bytes'
+   ListItem: 'Documents\\d0\\doc65.txt'
+   Text: 'Documents\\d0\\doc65.txt'
+   Text: 'Changed (version 2, the drive has 1)'
+   Text: '12/24/2026 8:42 PM'
+   Text: '300 bytes'
+   ListItem: 'Documents\\d0\\doc70.txt'
+   Text: 'Documents\\d0\\doc70.txt'
+   Text: 'Changed (version 2, the drive has 1)'
+   Text: '12/24/2026 8:42 PM'
+   Text: '300 bytes'
+   ListItem: 'Documents\\d0\\doc75.txt'
+   Text: 'Documents\\d0\\doc75.txt'
+   Text: 'Changed (version 2, the drive has 1)'
+   Text: '12/24/2026 8:42 PM'
+   Text: '300 bytes'
+   ListItem: 'Documents\\d0\\doc80.txt'
+   Text: 'Documents\\d0\\doc80.txt'
+   Text: 'Changed (version 2, the drive has 1)'
+   Text: '12/24/2026 8:42 PM'
+   Text: '300 bytes'
+   ListItem: 'Documents\\d0\\doc85.txt'
+   Text: 'Documents\\d0\\doc85.txt'
+   Text: 'Changed (version 2, the drive has 1)'
+   Text: '12/24/2026 8:42 PM'
+-- log: 2026-12-24 20:42:42  brodalf-cli 0.29.0: drive C:\w\two.brodalf
+   2026-12-24 20:42:42  brodalf-cli 0.29.0: backup C:\w\two.brodalf
+   2026-12-24 20:42:42  scanning C:\two\Documents
+   2026-12-24 20:42:42  scanning C:\two\Pictures
+   2026-12-24 20:42:46  brodalf-cli 0.29.0: backup C:\w\two.brodalf
+   2026-12-24 20:42:46  scanning C:\two\Documents
+   2026-12-24 20:42:46  scanning C:\two\Pictures
+   2026-12-24 20:42:49  BRODALF 0.29.0 started
+   2026-12-24 20:42:50  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+   2026-12-24 20:42:50  1 backup drive is plugged in.
+   2026-12-24 20:42:50  Red is plugged in.
+   2026-12-24 20:42:50  Scanning C:\two\Documents
+   2026-12-24 20:42:50  Scanning C:\two\Pictures
+   2026-12-24 20:42:50  Scan done: 200 files. Since the last scan: 0 new, 130 changed, 0 moved or renamed, 0 deleted; 38 KB read.
+press 'Restore all of these as they were...'
+shot B-restore-1
+-- [B-restore-1] window 'BRODALF' #32770
+   Text: 'Is this PC clean?'
+   Text: 'Ransomware may still run on this PC, and it encrypts every drive it finds. Before you say yes:\n\n1. Leave every backup drive unplugged, and take this PC off the network.\n\n2. Have Windows Security look for it: Virus & threat protection, Scan options, the offline scan. To be sure, install Windows again.\n\n3. Then plug in one backup drive at a time.'
+   Button: 'Not yet'
+   Button: 'This PC is clean, or it was not ransomware'
+   Button: 'Close'
+   Button: 'Close'
+-- log: 2026-12-24 20:42:42  brodalf-cli 0.29.0: drive C:\w\two.brodalf
+   2026-12-24 20:42:42  brodalf-cli 0.29.0: backup C:\w\two.brodalf
+   2026-12-24 20:42:42  scanning C:\two\Documents
+   2026-12-24 20:42:42  scanning C:\two\Pictures
+   2026-12-24 20:42:46  brodalf-cli 0.29.0: backup C:\w\two.brodalf
+   2026-12-24 20:42:46  scanning C:\two\Documents
+   2026-12-24 20:42:46  scanning C:\two\Pictures
+   2026-12-24 20:42:49  BRODALF 0.29.0 started
+   2026-12-24 20:42:50  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+   2026-12-24 20:42:50  1 backup drive is plugged in.
+   2026-12-24 20:42:50  Red is plugged in.
+   2026-12-24 20:42:50  Scanning C:\two\Documents
+   2026-12-24 20:42:50  Scanning C:\two\Pictures
+   2026-12-24 20:42:50  Scan done: 200 files. Since the last scan: 0 new, 130 changed, 0 moved or renamed, 0 deleted; 38 KB read.
+press 'This PC is clean, or it was not ransomware'
+shot B-restore-after0
+-- [B-restore-after0] window 'Choose where to put the files as they were before the change.' #32770
+   Button: '&Help'
+   Button: 'Organize'
+   Button: 'New folder'
+   ListItem: 'Documents'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   ListItem: 'Pictures'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   Text: 'Folders inside keep their structure; nothing there is overwritten.'
+   Text: 'Folder:'
+   Edit: 'Folder:'
+   Button: 'Choose this folder'
+   Button: 'Cancel'
+   Button: 'Back (Alt + Left Arrow)' (grey)
+   Button: 'Forward (Alt + Right Arrow)' (grey)
+   Button: 'Recent locations' (grey)
+   Button: 'Up to "Windows (C:)" (Alt + Up Arrow)'
+   Button: 'Previous Locations'
+   Button: 'Refresh "one" (F5)'
+   Edit: '\r'
+   Button: 'Search'
+   Button: 'Close'
+-- log: 2026-12-24 20:42:42  brodalf-cli 0.29.0: backup C:\w\two.brodalf
+   2026-12-24 20:42:42  scanning C:\two\Documents
+   2026-12-24 20:42:42  scanning C:\two\Pictures
+   2026-12-24 20:42:46  brodalf-cli 0.29.0: backup C:\w\two.brodalf
+   2026-12-24 20:42:46  scanning C:\two\Documents
+   2026-12-24 20:42:46  scanning C:\two\Pictures
+   2026-12-24 20:42:49  BRODALF 0.29.0 started
+   2026-12-24 20:42:50  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+   2026-12-24 20:42:50  1 backup drive is plugged in.
+   2026-12-24 20:42:50  Red is plugged in.
+   2026-12-24 20:42:50  Scanning C:\two\Documents
+   2026-12-24 20:42:50  Scanning C:\two\Pictures
+   2026-12-24 20:42:50  Scan done: 200 files. Since the last scan: 0 new, 130 changed, 0 moved or renamed, 0 deleted; 38 KB read.
+   2026-12-24 20:43:05  You said that this PC is clean: BRODALF goes on with your backup drives.
+press 'Choose this folder'
+shot B-restore-picked1
+-- [B-restore-picked1] window 'two.brodalf - BRODALF' BrodalfMain
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (145)...'
+   Button: 'Review the changed files...'
+   Button: 'Unplug Red'
+   Button: 'Restore what is selected in Files...'
+   Button: 'Restore everything...'
+   Button: 'Restore deleted files...'
+   Button: 'Restore the changed files as they were...'
+   Button: 'Continue the restore that waits for drives' (grey)
+   Button: 'Open in Explorer' (grey)
+   Button: 'Show them in a window...' (grey)
+   Button: 'Clear this list' (grey)
+   Button: 'Open the folder'
+   Button: 'Hide the log'
+   Button: 'Close'
+   Text: 'Database: two.brodalf'
+   Text: 'Goal: 2 copies in 2 places'
+   Text: 'Last scan today at 8:42 PM'
+   Button: 'Close'
+-- log: 2026-12-24 20:43:13  Documents\d0\doc20.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Documents\d1\doc11.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Documents\d1\doc16.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Documents\d1\doc21.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Documents\d2\doc12.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Documents\d2\doc17.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Documents\d2\doc22.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Documents\d3\doc13.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Documents\d3\doc18.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Documents\d3\doc23.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Documents\d4\doc14.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Documents\d4\doc19.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Documents\d4\doc24.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Restored 145 files (336 KB) into C:\oB. 15 files went back to how they were before an earlier burst of the same change (the log names them); what that burst wrote is kept as an older version.
+shot B-restore-end
+-- [B-restore-end] window 'two.brodalf - BRODALF' BrodalfMain
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (145)...'
+   Button: 'Review the changed files...'
+   Button: 'Unplug Red'
+   Button: 'Restore what is selected in Files...'
+   Button: 'Restore everything...'
+   Button: 'Restore deleted files...'
+   Button: 'Restore the changed files as they were...'
+   Button: 'Continue the restore that waits for drives' (grey)
+   Button: 'Open in Explorer' (grey)
+   Button: 'Show them in a window...' (grey)
+   Button: 'Clear this list' (grey)
+   Button: 'Open the folder'
+   Button: 'Hide the log'
+   Button: 'Close'
+   Text: 'Database: two.brodalf'
+   Text: 'Goal: 2 copies in 2 places'
+   Text: 'Last scan today at 8:42 PM'
+   Button: 'Close'
+-- log: 2026-12-24 20:43:13  Documents\d0\doc20.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Documents\d1\doc11.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Documents\d1\doc16.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Documents\d1\doc21.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Documents\d2\doc12.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Documents\d2\doc17.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Documents\d2\doc22.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Documents\d3\doc13.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Documents\d3\doc18.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Documents\d3\doc23.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Documents\d4\doc14.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Documents\d4\doc19.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Documents\d4\doc24.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Restored 145 files (336 KB) into C:\oB. 15 files went back to how they were before an earlier burst of the same change (the log names them); what that burst wrote is kept as an older version.
+== TRUTH window: Review, Restore all of these: 145 files; not the last good contents 0 []; extra 0 []; missing 0 []
+
+########## 3: cable pulled during a restore and a check, in the window  t=177
+$ brodalf-cli backup C:\w\one.brodalf Red --scan
+  scanning C:\one\Documents
+  scanning C:\one\Pictures
+scanned 352 files in 7 folders: 150 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+  the drive has no room for some of the files
+backup: 111 copied (953 MB), 0 already there, 0 failed
+39 files (335 MB) did not fit: this drive has no room for them, so they wait for another drive
+the full copies now:
+backup 1: [++++++++++++++......]  74%  313 of 352 files, 953 MB of 1.3 GB, on "Red"; 313 written, not read back yet
+backup 2: [....................]   0%  51 of 352 files, 114 KB of 1.3 GB, on "Blue"; 51 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\one.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 2]
+
+windows: [('one.brodalf - BRODALF', 'BrodalfMain')]
+press 'Restore everything...'
+shot 3-ask
+-- [3-ask] window 'BRODALF' #32770
+   Text: 'Many files had changed: 12/24/2026 8:40 PM'
+   Text: '131 files had changed or were gone when BRODALF scanned on 12/24/2026 8:40 PM, more than usual, and were backed up like that.\n\nYour drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.'
+   Button: 'Restore everything as it was before 12/24/2026 8:40 PM'
+   Button: 'Restore everything as it was backed up last'
+   Button: 'Close'
+   Button: 'Close'
+-- log: 2026-12-24 20:43:13  Documents\d4\doc19.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Documents\d4\doc24.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Restored 145 files (336 KB) into C:\oB. 15 files went back to how they were before an earlier burst of the same change (the log names them); what that burst wrote is kept as an older version.
+   2026-12-24 20:43:28  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:43:28  scanning C:\one\Documents
+   2026-12-24 20:43:28  scanning C:\one\Pictures
+   2026-12-24 20:43:43  the drive has no room for some of the files
+   2026-12-24 20:43:43  BRODALF 0.29.0 started
+   2026-12-24 20:43:44  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+   2026-12-24 20:43:44  1 backup drive is plugged in.
+   2026-12-24 20:43:44  Red is plugged in.
+   2026-12-24 20:43:44  Scanning C:\one\Documents
+   2026-12-24 20:43:44  Scanning C:\one\Pictures
+   2026-12-24 20:43:44  Scan done: 352 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+press 'Restore everything as it was backed up last'
+press 'Choose this folder'
+shot 3-picked
+-- [3-picked] window 'BRODALF' #32770
+   Text: 'Restore into C:\\out3?'
+   Text: 'Restoring 313 files needs these drives:\n\n    1. Red: 313 files (953 MB), plugged in\n\n39 files have no copy on any drive.\n'
+   Button: 'Restore 313 files to out3'
+   Button: 'Choose another folder...'
+   Button: "Don't restore"
+   Button: 'Close'
+-- log: 2026-12-24 20:43:13  Documents\d4\doc19.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Documents\d4\doc24.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Restored 145 files (336 KB) into C:\oB. 15 files went back to how they were before an earlier burst of the same change (the log names them); what that burst wrote is kept as an older version.
+   2026-12-24 20:43:28  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:43:28  scanning C:\one\Documents
+   2026-12-24 20:43:28  scanning C:\one\Pictures
+   2026-12-24 20:43:43  the drive has no room for some of the files
+   2026-12-24 20:43:43  BRODALF 0.29.0 started
+   2026-12-24 20:43:44  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+   2026-12-24 20:43:44  1 backup drive is plugged in.
+   2026-12-24 20:43:44  Red is plugged in.
+   2026-12-24 20:43:44  Scanning C:\one\Documents
+   2026-12-24 20:43:44  Scanning C:\one\Pictures
+   2026-12-24 20:43:44  Scan done: 352 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+press 'Restore 313 files to out3'
+!! pulled
+shot 3-pulled
+-- [3-pulled] window 'BRODALF' #32770
+   Text: 'Red was unplugged or stopped answering'
+   Text: 'What was restored until then is kept. Plug Red in again and run the same restore again.'
+   Button: 'Show the app log'
+   Button: 'Close'
+   Button: 'Close'
+-- log: 2026-12-24 20:43:13  Documents\d4\doc24.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Restored 145 files (336 KB) into C:\oB. 15 files went back to how they were before an earlier burst of the same change (the log names them); what that burst wrote is kept as an older version.
+   2026-12-24 20:43:28  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:43:28  scanning C:\one\Documents
+   2026-12-24 20:43:28  scanning C:\one\Pictures
+   2026-12-24 20:43:43  the drive has no room for some of the files
+   2026-12-24 20:43:43  BRODALF 0.29.0 started
+   2026-12-24 20:43:44  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+   2026-12-24 20:43:44  1 backup drive is plugged in.
+   2026-12-24 20:43:44  Red is plugged in.
+   2026-12-24 20:43:44  Scanning C:\one\Documents
+   2026-12-24 20:43:44  Scanning C:\one\Pictures
+   2026-12-24 20:43:44  Scan done: 352 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+   2026-12-24 20:44:08  Red stopped answering or was unplugged during the restore. What was restored is kept, and nothing on the drive was marked missing or damaged. Plug it in again and run the same restore again.
+== TRUTH pulled in mid restore: 213 files; not the last good contents 0 []; extra 0 []; missing 139 ['Pictures/big108.raw', 'Pictures/big109.raw', 'Pictures/big11.raw', 'Pictures/big110.raw', 'Pictures/big111.raw']
+shot 3-again
+-- [3-again] window 'BRODALF' #32770
+   Text: 'Red was unplugged or stopped answering'
+   Text: 'What was restored until then is kept. Plug Red in again and run the same restore again.'
+   Button: 'Show the app log'
+   Button: 'Close'
+   Button: 'Close'
+-- log: 2026-12-24 20:43:13  Documents\d4\doc24.txt: brought back as it was before 2026-12-24 20:42, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version.
+   2026-12-24 20:43:13  Restored 145 files (336 KB) into C:\oB. 15 files went back to how they were before an earlier burst of the same change (the log names them); what that burst wrote is kept as an older version.
+   2026-12-24 20:43:28  brodalf-cli 0.29.0: backup C:\w\one.brodalf
+   2026-12-24 20:43:28  scanning C:\one\Documents
+   2026-12-24 20:43:28  scanning C:\one\Pictures
+   2026-12-24 20:43:43  the drive has no room for some of the files
+   2026-12-24 20:43:43  BRODALF 0.29.0 started
+   2026-12-24 20:43:44  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+   2026-12-24 20:43:44  1 backup drive is plugged in.
+   2026-12-24 20:43:44  Red is plugged in.
+   2026-12-24 20:43:44  Scanning C:\one\Documents
+   2026-12-24 20:43:44  Scanning C:\one\Pictures
+   2026-12-24 20:43:44  Scan done: 352 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+   2026-12-24 20:44:08  Red stopped answering or was unplugged during the restore. What was restored is kept, and nothing on the drive was marked missing or damaged. Plug it in again and run the same restore again.
+press 'Close'
+press 'Continue the restore that waits for drives'
+shot 3-continued
+-- [3-continued] window 'BRODALF' #32770
+   Text: 'Restore finished with 39 problems.'
+   Text: 'Restored 100 files (858 MB) into C:\\out3. 213 were already there. 39 were never backed up.'
+   Button: 'Show what went wrong'
+   Button: 'Close'
+   Button: 'Close'
+-- log: 2026-12-24 20:44:40  C:\out3\Pictures\big71.raw was never backed up, so it was not restored.
+   2026-12-24 20:44:40  C:\out3\Pictures\big72.raw was never backed up, so it was not restored.
+   2026-12-24 20:44:40  C:\out3\Pictures\big73.raw was never backed up, so it was not restored.
+   2026-12-24 20:44:40  C:\out3\Pictures\big74.raw was never backed up, so it was not restored.
+   2026-12-24 20:44:40  C:\out3\Pictures\big75.raw was never backed up, so it was not restored.
+   2026-12-24 20:44:40  C:\out3\Pictures\big76.raw was never backed up, so it was not restored.
+   2026-12-24 20:44:40  C:\out3\Pictures\big77.raw was never backed up, so it was not restored.
+   2026-12-24 20:44:40  C:\out3\Pictures\big78.raw was never backed up, so it was not restored.
+   2026-12-24 20:44:40  C:\out3\Pictures\big79.raw was never backed up, so it was not restored.
+   2026-12-24 20:44:40  C:\out3\Pictures\big8.raw was never backed up, so it was not restored.
+   2026-12-24 20:44:40  C:\out3\Pictures\big80.raw was never backed up, so it was not restored.
+   2026-12-24 20:44:40  C:\out3\Pictures\big81.raw was never backed up, so it was not restored.
+   2026-12-24 20:44:40  19 more were not restored for the same reason. Only the first 20 are named here.
+   2026-12-24 20:44:40  Restore finished with 39 problems. Restored 100 files (858 MB) into C:\out3. 213 were already there. 39 were never backed up.
+== TRUTH after Continue the restore: 313 files; not the last good contents 0 []; extra 0 []; missing 39 ['Pictures/big64.raw', 'Pictures/big65.raw', 'Pictures/big66.raw', 'Pictures/big67.raw', 'Pictures/big68.raw']
+did not close by itself
+$ brodalf-cli status C:\w\one.brodalf
+Blue
+  up to date:    51 files (114 KB)
+  changed since: 149 files (42 KB) have only an older version here
+  not on it:     152 files (1.3 GB)
+  also holds:    0 deleted files, 149 older versions (338 KB)
+  last backup:   2026-12-24 20:40: 200 copied
+  last check:    never
+  database copy: revision 6, written 2026-12-24 20:40
+  database:      2 copies of the database (48 KB; the newest 39 KB), as counted 2026-12-24
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 200 copies written, not read back from the drive yet
+
+Red  [plugged in at Z:\]
+  up to date:    313 files (953 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     39 files (335 MB)
+  also holds:    0 deleted files, 151 older versions (338 KB)
+  last backup:   2026-12-24 20:43: 111 copied
+  last check:    never
+  database copy: revision 32, written 2026-12-24 20:43
+  database:      8 copies of the database (406 KB; the newest 84 KB)
+                 one more at each backup; none is ever removed, so they add up
+  warning:       almost full: only 4 MB free past the 512 MB kept free for the database; once that is used,
+                 no more files fit on it: set up a bigger drive or free some space on it
+  not read back: 464 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++......]  74%  313 of 352 files, 953 MB of 1.3 GB, on "Red"; 313 written, not read back yet
+backup 2: [....................]   0%  51 of 352 files, 114 KB of 1.3 GB, on "Blue"; 51 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\one.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli need C:\w\one.brodalf
+301 of 352 files (1.3 GB) have fewer than 2 copies in 2 places
+plug in next, and back up to it:
+  Blue: would help 301 files (1.3 GB), 1.4 GB free, room for only 261 of them (948 MB past what BRODALF keeps free: 512 MB (reserve_mb), and 10 MB for its own files there), so the rest needs another or a bigger drive
+  brodalf-cli backup C:\w\one.brodalf "Blue"  (once it is plugged in)
+after it, 40 files are still short of the goal:
+  40 files it has no room for once it took the rest, and neither has another drive of yours:
+  set up another or a bigger drive, on another disk
+which files: brodalf-cli at-risk C:\w\one.brodalf
+[exit 2]
+
+total 277.3234293460846

@@ -1,53 +1,66 @@
-from lab import *
-import winenv as E, scen, traceback, time
+from gui import *
+import winenv as E, scen, traceback
 from scen import *
-def olddrive(E):
-    pc,db,(red,blue)=setup(E,"oldd"); H=Hist(pc)
-    blue.unplug(); E.cli("backup",db,red.root,"--scan",quiet=1); H.snap("w0"); week(pc/"u",1); E.cli("backup",db,red.root,"--scan",quiet=1); red.unplug(); H.snap("w1")
-    blue.plug(); week(pc/"u",2); E.cli("backup",db,blue.root,"--scan"); H.snap("w2"); blue.unplug(); E.cli("need",db); E.cli("status",db)
-    shutil.move(str(pc),str(E.W/"gone")); red.plug(); new=E.W/"n"; new.mkdir(); d=new/"m.brodalf"
-    print([p.name for p in (red.root/"BRODALF").iterdir()])
-    E.cli("recover",red.root,d); restore_to(E,d,"old",H["w1"][2]); o=E.W/"out-old"
-    E.cli("root-move",d,"Documents",o/"Documents"); E.cli("root-move",d,"Pictures",o/"Pictures"); E.cli("scan",d); put(o/"Documents"/"made on new pc.txt"); 
-    x=sorted((o/"Documents").rglob("letter*.docx"))[5]; put(x); mine=sha(x); E.cli("backup",d,red.root,"--scan"); red.unplug()
-    blue.plug(); E.cli("status",d); E.cli("backup",d,blue.root,"--scan"); E.cli("take-in",d,blue.root); E.cli("scan",d); E.cli("catch-up",d,"--both"); E.cli("catch-up",d); E.cli("scan",d); E.cli("need",d)
-    diff(H["w2"][2],tree(o),"after take-in vs w2"); print("edit kept",sha(x)==mine)
-    restore_to(E,d,"old-w2",H["w2"][2],"--before",when(H["w2"][1])); red.plug(); restore_to(E,d,"old-w1",H["w1"][2],"--before",when(H["w1"][1])); restore_to(E,d,"old-w0",H["w0"][2],"--before",when(H["w0"][1]))
-    E.cli("backup",d,red.root,blue.root,"--scan"); E.cli("check",d,red.root); E.cli("check",d,blue.root)
-    print("### by hand, from Blue: use the plain list only")
-    base=next(blue.root.glob("BRODALF/*/BRODALF.media")).parent; want=tree(o); got={}
-    for r in ("Documents","Pictures"):
-        for k,v in tree(base/r).items(): got[r+"/"+k]=v
-    L=sorted(base.glob("newest-copies*.txt"),key=lambda p:int(re.search(r"r(\d+)",p.name).group(1)))[-1]; root=None
-    print(L.name); T=L.read_text(encoding="utf-8-sig"); print(T[1800:4200])
-    for l in T.splitlines():
-        f=l.split("\t")
-        if len(f)>=2:
-            p=base/f[1]
-            if p.is_file():
-                for r in ("Documents","Pictures"):
-                    if f[1].startswith((r+"\\",r+"/",".versions\\"+r+"\\",".versions/"+r+"/")): got[r+"/"+f[0].replace("\\","/")]=sha(p); got.setdefault("_n",0)
-    got.pop("_n",None); diff(want,got,"by hand")
-def fulldisk(E):
-    pc,db,(red,)=setup(E,"full",("Red",)); E.cli("backup",db,red.root,"--scan",quiet=1); H=Hist(pc); H.snap("w")
-    small=E.D("smalldb",fs="ntfs"); sdb=small.root/"m.brodalf"; shutil.copy2(db,sdb)
-    import shutil as S
-    fr=S.disk_usage(small.root).free
-    with open(small.root/"fill.bin","wb") as f:
-        try:
-            while True: f.write(bytes(1<<20)); f.flush()
-        except OSError as e: print("full:",e)
-    try:
-        with open(small.root/"fill2.bin","wb") as f:
-            while True: f.write(bytes(4096)); f.flush()
-    except OSError as e: pass
-    print("free",S.disk_usage(small.root).free); week(pc/"u",1)
-    E.cli("scan",sdb); E.cli("backup",sdb,red.root,"--scan"); E.cli("status",sdb,lines=20); restore_to(E,sdb,"full",H["w"][2])
-    for f in ("fill.bin","fill2.bin"): (small.root/f).unlink(missing_ok=True)
-    E.cli("scan",sdb); E.cli("backup",sdb,red.root); E.cli("check",sdb,red.root); restore_to(E,sdb,"full2",tree(pc/"u"))
-    E.cli("restore",sdb,small.root/"back"); 
-for f in (olddrive,scen.lostpc,scen.damaged,fulldisk,scen.crypt,scen.twopcs,lambda E:scen.ransom(E,False),lambda E:scen.ransom(E,True),scen.dying):
-    print("\n\n#################",getattr(f,"__name__","ransom"),time.strftime("%H:%M:%S"),flush=True)
-    try: f(E)
-    except Exception: traceback.print_exc(file=sys.stdout)
-    for d in list(E.D.__dict__.get("all",[])): pass
+T0=time.time(); st={}
+def step(name,f):
+    print(f"\n\n######## {name}  t={time.time()-T0:.0f}",flush=True)
+    try: return f()
+    except Exception: traceback.print_exc(file=sys.stdout); sys.stdout.flush()
+def recover(app,to,which=None):
+    mi(app,"File","Recover the database",wait=5)
+    for i in range(4):
+        L=dtexts(app); 
+        if any("File name" in t for k,t,c in L): break
+        showd(app,"recover"); 
+        if not pd(app,r"^Recover it$",r"^Recover$|^OK$",wait=4): break
+    Path(to).parent.mkdir(parents=True,exist_ok=True); savedlg(app,to); time.sleep(3)
+
+def restab(app,name,dest,btn=r"^Restore everything|^Restore all"):
+    mi(app,"View","Restore"); mt(app,name+"-tab",1500); pm(app,btn); idle2(app)
+    for i in range(7):
+        if not app.dialogs(): break
+        L=dtexts(app)
+        if any(t.startswith("Select Folder") or t.startswith("Folder:") for k,t,c in L): os.makedirs(dest,exist_ok=True); folder(app,dest); idle2(app); continue
+        showd(app,f"{name}-{i}")
+        if not pd(app,r"another folder|Choose a folder|other folder|folder of|Choose where|elsewhere",r"^Restore|^Continue|^OK|^Close|PC is clean"): break
+        idle2(app)
+    mt(app,name+"-done",2500)
+def r1():
+    pc,db,(red,blue)=setup(E,"ran"); H=Hist(pc); E.cli("backup",db,red.root,"--scan",quiet=1); E.cli("backup",db,blue.root,quiet=1); H.snap("clean"); st.update(pc=pc,db=db,red=red,blue=blue,H=H); red.unplug()
+    for p in [p for p in (pc/"u").rglob("*") if p.is_file()]: p.write_bytes(bytes(b^0x5a for b in p.read_bytes())+b"LOCK")
+    app=st["app"]=App(db,wait=6); 
+    for i in range(3):
+        idle2(app)
+        if not app.dialogs(): break
+        showd(app,f"ransom{i}"); pd(app,r"^Close|^Cancel|^Not now|^Later|^OK")
+    mt(app,"after scan",1500); pm(app,r"^Back up\.\.\.|^Back up to|^Look at"); time.sleep(2); idle2(app)
+    for i in range(5):
+        if not app.dialogs(): break
+        showd(app,f"mass{i}"); 
+        if not pd(app,r"^Back up anyway",r"^Back up these",r"I changed these",r"^Yes|^OK"): break
+        idle2(app)
+    mt(app,"after anyway",2500)
+step("ransomware, then Back up anyway",r1)
+def r1b():
+    app=st["app"]
+    from pywinauto.keyboard import send_keys
+    b=allhash(st["blue"].root); print("encrypted now on Blue:",len([1 for v in tree(st["pc"]/"u").values() if v in b]))
+    if len([1 for v in tree(st["pc"]/"u").values() if v in b])<100: print("not yet: by the command line, as the person could"); app.close(); E.cli("backup",st["db"],st["blue"].root,"--accept-changes"); st["app"]=app=App(st["db"],wait=6); talk(app,"re",r"^Close|^Cancel|^OK|^Later",n=3)
+    restab(app,"all",r"C:\e4\all"); diff(st["H"]["clean"][2],tree("C:/e4/all"),"Restore everything after it vs the clean files")
+    mi(app,"Tools","Restore what is selected"); idle2(app); showd(app,"sel"); pd(app,r"^Cancel|^Close")
+step("what the window offers a day later",r1b)
+def r2():
+    app=st["app"]; app.close(); P={"BRODALF_PASSPHRASE":"correct horse 1","BRODALF_NEW_PASSPHRASE":"correct horse 1"}
+    pc=E.W/"enc"; world(pc/"u"); db=pc/"main.brodalf"; E.cli("new",db,pc/"u"/"Documents",pc/"u"/"Pictures",quiet=1); E.cli("option",db,"reserve_mb","5MB",quiet=1); E.cli("passphrase",db,env=P,quiet=1); st["blue"].unplug(); s=E.D("Safe"); E.cli("drive",db,s.root,"Safe","--encrypt","--hide-names",env=P,quiet=1); E.cli("encrypt-database",db,"on",env=P,quiet=1)
+    r,o=E.cli("recovery-key",db,"--sheet",E.W/"sheet.html","--yes",env=P,hide=1,lines=2); KEY=re.search(r"[A-Z0-9]{4,8}(-[A-Z0-9]{4,8}){4,}",o).group(0); E.cli("backup",db,s.root,"--scan",env=P,quiet=1); want=tree(pc/"u"); shutil.move(str(pc),"C:/e4/goneenc")
+    reg=Path(os.environ["LOCALAPPDATA"])/"BRODALF"; [x.unlink() for x in reg.glob("last*")]
+    app=st["app"]=App(None,wait=6); mi(app,"File","Recover the database",wait=5); showd(app,"enc0"); pd(app,r"^Recover it$",wait=4); showd(app,"enc1"); pd(app,r"Use the recovery key",wait=2); showd(app,"enc2")
+    ed=[c for w in app.dialogs() for c in w.descendants(class_name="Edit") if c.is_visible()]; print("edits",len(ed)); ed[0].set_edit_text(KEY[:-1]+("A" if KEY[-1]!="A" else "B")); time.sleep(1); pd(app,r"^OK$|^Unlock|^Open",wait=3); showd(app,"enc-wrong"); 
+    ed=[c for w in app.dialogs() for c in w.descendants(class_name="Edit") if c.is_visible()]; ed[0].set_edit_text(KEY); time.sleep(1); pd(app,r"^OK$|^Unlock|^Open",wait=4); showd(app,"enc3"); Path("C:/e4/ne").mkdir(exist_ok=True); savedlg(app,r"C:\e4\ne\enc.brodalf"); talk(app,"enc-roots",r"^Restore it from my backup",r"^Back where|^Restore|^Put",r"^Continue|^OK|^Yes",n=9); mt(app,"enc restored",2000); diff(want,tree(pc/"u"),"encrypted drive, new PC, recovery key in the window")
+step("encrypted drive on a new PC with the recovery key",r2)
+def r3():
+    st["app"].close(); db=Path("C:/e4/dam/d.brodalf"); db.parent.mkdir(); b=Path(st["db"]).read_bytes(); db.write_bytes(b[:len(b)//2]); st["blue"].plug()
+    app=st["app"]=App(db,wait=5); showd(app,"damaged"); pd(app,r"^Recover it"); time.sleep(3); showd(app,"damaged2"); pd(app,r"^Recover it$",wait=4); showd(app,"damaged3"); savedlg(app,r"C:\e4\dam\d2.brodalf"); talk(app,"dam",r"^Close|^OK|^Leave|^Cancel",n=3); mt(app,"dam-done",1500)
+step("a cut database opened in the window",r3)
+try: st["app"].close()
+except Exception: pass

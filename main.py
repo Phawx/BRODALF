@@ -126,23 +126,30 @@ def finish(s,st=True):
     try: s.a.close()
     except Exception as e: print(e)
     if s.a.alive(): s.a.p.kill()
-
-@step('D: Blue encrypted; recovered and restored from Red, brought in what Blue knows; the window opened the next day')
+@step('B: files copied back by hand in Explorer into another folder, then the database; newest database copy damaged')
 def _():
-    os.environ['BRODALF_PASSPHRASE']=os.environ['BRODALF_NEW_PASSPHRASE']='correct horse'
-    R,B=Drive('Dred',mb=1500),Drive('Dblue',mb=1500); home=Path('C:/Users/Public/annD'); D=home/'Documents'; roots={'Documents':D}
-    for i in range(1,5): put(D/f'letter {i}.txt',f'letter {i}',50)
-    put(D/'thesis.docx','thesis draft 1',50)
-    os.makedirs('C:/old',exist_ok=True); cli('new','C:/old/D.brodalf',D); cli('drive','C:/old/D.brodalf',R.root,'Red'); cli('drive','C:/old/D.brodalf',B.root,'Blue','--encrypt'); cli('scan','C:/old/D.brodalf')
-    for x in (R,B): cli('backup','C:/old/D.brodalf',x.root,quiet=True)
-    R.unplug(); time.sleep(1.2); put(D/'thesis.docx','thesis final',5); put(D/'cv.docx','cv',5); cli('backup','C:/old/D.brodalf',B.root,'--scan'); B.unplug(); want=snap(roots)
-    os.makedirs('C:/new',exist_ok=True); shutil.rmtree(home); [q.unlink() for q in Path('C:/old').glob('D.*')]
-    R.plug(); cli('recover',R.root,'C:/new/D.brodalf'); cli('restore','C:/new/D.brodalf',D,'--root','Documents'); cli('scan','C:/new/D.brodalf')
-    B.plug(); cli('take-in','C:/new/D.brodalf',B.root); cli('catch-up','C:/new/D.brodalf'); cli('catch-up','C:/new/D.brodalf')
-    del os.environ['BRODALF_PASSPHRASE'],os.environ['BRODALF_NEW_PASSPHRASE']
-    s=S('D'); s.start('C:/new/D.brodalf'); time.sleep(4); s.look('open')
-    if len(s.tops())<2: s.press('Look at them','look',wait=3) or s.press('Bring them up to date','headline',wait=3)
-    s.auto(['Bring them up to date','OK','Close'],2); time.sleep(3); s.look('after')
-    s.auto(['Bring them up to date','OK','Close'],3); s.look('end')
-    print('--- on the PC'); diff(want,snap(roots)); finish(s)
-    for x in (R,B): x.delete()
+    d,roots,want=world('B','C:/Users/Public/annB'); s=S('B')
+    for x in ('Green','Blue'): d[x].plug()
+    cs=sorted(Path(d['Blue'].root).rglob('catalog-r*.brodalf')); b=bytearray(cs[-1].read_bytes()); m=len(b)//2; b[m:m+200]=b'\x55'*200; cs[-1].write_bytes(b); print('damaged',cs[-1])
+    nh={n:Path('C:/Users/Public/annB2')/n for n in roots}
+    src=next(Path(d['Green'].root).glob('BRODALF/*/Documents')).parent
+    for n in roots: shutil.copytree(src/n,nh[n])
+    print('--- copied by hand from Green'); diff(want,snap(nh))
+    os.makedirs('C:/new',exist_ok=True); s.start(); s.a.keys('%f'); s.a.keys('r'); time.sleep(6); s.look('recover'); s.press('Recover it','recover-it',wait=4)
+    s.path('C:\\new\\B.brodalf','save',wait=7)
+    time.sleep(2); s.look('told')
+    ds=[w for w in s.tops() if w.handle!=s.a.win.handle]
+    if ds and not s.press('It is somewhere else','x',timeout=1): s.auto(['OK','Close'],1)
+    else: s.folder(str(nh['Documents']),'Documents',wait=6)
+    for n in ('Documents','Pictures'):
+        txt=' '.join(c.window_text() for w in s.tops() if w.handle!=s.a.win.handle for c in s.a.uia(w).descendants()); print('asks:',txt[:300]); which='Pictures' if 'annB\\Pictures' in txt or 'annB/Pictures' in txt else 'Documents'
+        if s.press('It is somewhere else','elsewhere',wait=3): s.folder(str(nh[which]),which,wait=6)
+        s.look('after-'+which)
+    print('--- on the PC now'); diff(want,snap(nh))
+    s.press('Bring them up to date','catchup',wait=4); s.auto(['Bring them up to date','OK','Close'],6); s.look('after-catchup')
+    print('--- on the PC after bringing up to date'); diff(want,snap(nh))
+    s.look('warnings'); print(s.a.texts()[:6000])
+    finish(s); cli('scan','C:/new/B.brodalf'); cli('need','C:/new/B.brodalf'); cli('status','C:/new/B.brodalf')
+    lst=sorted(Path(d['Blue'].root).rglob('newest-copies-r*.txt')); print(lst[-1].read_text('utf8') if lst else 'no list')
+    for x in d.values(): x.delete()
+

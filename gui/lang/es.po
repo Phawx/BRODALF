@@ -1084,12 +1084,6 @@ msgstr "Reparado: una copia buena está de nuevo en el lugar de la dañada: %ls"
 
 #, c-format
 msgid ""
-"Probably damaged on this PC, so it was not copied (its size and dates are as the last scan found them, its contents are not): %ls"
-msgstr ""
-"Probablemente dañado en este PC, así que no se ha copiado (su tamaño y sus fechas son los que encontró el último análisis, su contenido no): %ls"
-
-#, c-format
-msgid ""
 "The drive did not confirm that the damaged copy of %ls was moved aside, so the good copy goes alongside it."
 msgstr ""
 "La unidad no ha confirmado que la copia dañada de %ls se haya apartado, así que la copia buena se guarda junto a ella."
@@ -3779,16 +3773,6 @@ msgstr[0] ""
 "%lld archivo no cabía y aún le faltan las copias que quieres: espera a otra unidad."
 msgstr[1] ""
 "%lld archivos no cabían y aún les faltan las copias que quieres: esperan a otra unidad."
-
-#, c-format
-msgid ""
-" %lld file is probably damaged on this PC's disk, so it was not copied. Restore its good copy: View > Damaged files (found by the damage check)..."
-msgid_plural ""
-" %lld files are probably damaged on this PC's disk, so they were not copied. Restore their good copies: View > Damaged files (found by the damage check)..."
-msgstr[0] ""
-" %lld archivo está probablemente dañado en el disco de este PC, así que no se ha copiado. Restaura su copia buena: \"Ver > Archivos dañados (encontrados por la comprobación de daños)...\""
-msgstr[1] ""
-" %lld archivos están probablemente dañados en el disco de este PC, así que no se han copiado. Restaura sus copias buenas: \"Ver > Archivos dañados (encontrados por la comprobación de daños)...\""
 
 msgid " and "
 msgstr " y "
@@ -17893,3 +17877,112 @@ msgid ""
 "%ls gives read errors, so do not rely on it. Set up another drive and back up to that one."
 msgstr ""
 "%ls da errores de lectura, así que no te fíes de ella. Configura otra unidad y haz ahí la copia de seguridad."
+
+#, c-format
+msgid ""
+"Damaged on this PC, or changed by a program that keeps its dates, so it was not copied (its size and dates are as the last scan found them, its contents are not): %ls"
+msgstr ""
+"Dañado en este PC, o cambiado por un programa que mantiene sus fechas, así que no se copió (el tamaño y las fechas son los del último análisis; el contenido, no): %ls"
+
+#, c-format
+msgid ""
+" %lld file was not copied: its contents changed although its size and dates did not. That is damage on this PC's disk, or a program that keeps a file's dates when it changes it. Back up this version if the change is yours, or restore the good copy: View > Damaged files (found by the damage check)..."
+msgid_plural ""
+" %lld files were not copied: their contents changed although their size and dates did not. That is damage on this PC's disk, or a program that keeps a file's dates when it changes it. Back up the versions that are yours, or restore the good copies: View > Damaged files (found by the damage check)..."
+msgstr[0] ""
+" No se copió %lld archivo: su contenido cambió, aunque su tamaño y sus fechas no. Es un daño en el disco de este PC o un programa que cambia un archivo y mantiene sus fechas. Haz copia de esta versión si el cambio es tuyo, o restaura la copia buena: \"Ver > Archivos dañados (encontrados por la comprobación de daños)...\""
+msgstr[1] ""
+" No se copiaron %lld archivos: su contenido cambió, aunque su tamaño y sus fechas no. Es un daño en el disco de este PC o un programa que cambia un archivo y mantiene sus fechas. Haz copia de las versiones que sean tuyas, o restaura las copias buenas: \"Ver > Archivos dañados (encontrados por la comprobación de daños)...\""
+
+#, c-format
+msgid " They are as they were before %ls."
+msgstr " Están como estaban antes del %ls."
+
+#, c-format
+msgid ""
+"If the change of many files was not yours: Restore the changed files as they were... on the Restore tab brings them back as they were before %ls."
+msgstr ""
+"Si el cambio de tantos archivos no fue tuyo, \"Restaurar los archivos cambiados como estaban...\", en la pestaña \"Restaurar\", los devuelve como estaban antes del %ls."
+
+#, c-format
+msgid ""
+"%lld file had changed or was gone when BRODALF scanned on %ls, more than usual, and was backed up like that."
+msgid_plural ""
+"%lld files had changed or were gone when BRODALF scanned on %ls, more than usual, and were backed up like that."
+msgstr[0] ""
+"%lld archivo había cambiado o ya no estaba cuando BRODALF analizó tus carpetas el %ls, más de lo habitual, y así se copió."
+msgstr[1] ""
+"%lld archivos habían cambiado o ya no estaban cuando BRODALF analizó tus carpetas el %ls, más de lo habitual, y así se copiaron."
+
+#, c-format
+msgid ""
+"%lld more had changed by the scan of %ls: ransomware can begin that way, so this goes back to before that."
+msgid_plural ""
+"%lld more had changed by the scan of %ls: ransomware can begin that way, so this goes back to before that."
+msgstr[0] ""
+"%lld más ya había cambiado en el análisis del %ls: el ransomware puede empezar así, por eso se vuelve a antes de ese análisis."
+msgstr[1] ""
+"%lld más ya habían cambiado en el análisis del %ls: el ransomware puede empezar así, por eso se vuelve a antes de ese análisis."
+
+msgid ""
+"Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean."
+msgstr ""
+"Tus unidades aún los tienen como estaban antes. Si ese cambio no fue tuyo, puede haber sido ransomware que cifró tus archivos: vuelve a antes del cambio cuando este PC esté limpio."
+
+#, c-format
+msgid "Many files had changed: %ls"
+msgstr "Muchos archivos habían cambiado: %ls"
+
+#, c-format
+msgid ""
+"Restore the changed files as they were before %ls\n"
+"%lld file that changed or was deleted since, into a folder you choose. Nothing there is overwritten."
+msgid_plural ""
+"Restore the changed files as they were before %ls\n"
+"%lld files that changed or were deleted since, into a folder you choose. Nothing there is overwritten."
+msgstr[0] ""
+"Restaurar los archivos cambiados como estaban antes del %ls\n"
+"%lld archivo que cambió o se eliminó desde entonces, en una carpeta que elijas. Allí no se sobrescribe nada."
+msgstr[1] ""
+"Restaurar los archivos cambiados como estaban antes del %ls\n"
+"%lld archivos que cambiaron o se eliminaron desde entonces, en una carpeta que elijas. Allí no se sobrescribe nada."
+
+#, c-format
+msgid ""
+"Restore it as it was before %ls\n"
+"What is newer than that is not in it. Nothing is overwritten."
+msgstr ""
+"Restaurarlo como estaba antes del %ls\n"
+"Lo más nuevo no se incluye. No se sobrescribe nada."
+
+#, c-format
+msgid ""
+"Restore everything as it was before %ls\n"
+"What is newer than that is not in it. Nothing is overwritten."
+msgstr ""
+"Restaurar todo como estaba antes del %ls\n"
+"Lo más nuevo no se incluye. No se sobrescribe nada."
+
+msgid ""
+"Restore it as it was backed up last\n"
+"The changed files come back as that change left them."
+msgstr ""
+"Restaurarlo como en la última copia\n"
+"Los archivos cambiados vuelven como los dejó ese cambio."
+
+msgid ""
+"Restore everything as it was backed up last\n"
+"The changed files come back as that change left them."
+msgstr ""
+"Restaurar todo como en la última copia\n"
+"Los archivos cambiados vuelven como los dejó ese cambio."
+
+#, c-format
+msgid ""
+"%lld file had changed by the scan of %ls, more than usual, and was backed up like that. If that was not you: Restore the changed files as they were... brings it back as it was before %ls."
+msgid_plural ""
+"%lld files had changed by the scan of %ls, more than usual, and were backed up like that. If that was not you: Restore the changed files as they were... brings them back as they were before %ls."
+msgstr[0] ""
+"%lld archivo había cambiado en el análisis del %ls, más de lo habitual, y así se copió. Si no fuiste tú, \"Restaurar los archivos cambiados como estaban...\" lo devuelve como estaba antes del %ls."
+msgstr[1] ""
+"%lld archivos habían cambiado en el análisis del %ls, más de lo habitual, y así se copiaron. Si no fuiste tú, \"Restaurar los archivos cambiados como estaban...\" los devuelve como estaban antes del %ls."

@@ -1076,10 +1076,17 @@ static bd_status take_in(bd_catalog *cat, int64_t into, const inner_root *in)
         free(have);
         free(moved);
     }
-    static const char *const keys[] = {"skip_list", "wait_disk", "moved_from", "scan_stopped", "root_top", "held_root", "held_new"};
+    static const char *const keys[] = {"skip_list", "wait_disk", "moved_from", "scan_stopped", "root_top", "held_root", "held_new", "journal"};
     for (size_t i = 0; s == BD_OK && i < sizeof(keys) / sizeof(keys[0]); i++) {
         char key[48];
         snprintf(key, sizeof(key), "%s.%lld", keys[i], (long long)in->id);
+        if (bd_setting_del(cat, key) != 0) s = bd_fail_db(cat, "forget the folder's settings");
+    }
+    if (s == BD_OK) {
+        /* What was written in it since its own last scan is not in what the
+         * new root's journal is asked for (journal_look). */
+        char key[48];
+        snprintf(key, sizeof(key), "journal.%lld", (long long)into);
         if (bd_setting_del(cat, key) != 0) s = bd_fail_db(cat, "forget the folder's settings");
     }
     /* Files in it that are behind their last backup are so in the new root
@@ -1890,6 +1897,7 @@ typedef struct {
     int efs; /* Windows encrypts it (EFS) */
     int test_in_use; /* bd_test_in_use: reading it fails as for a file in use */
     char expect[BD_HASH_HEX_LEN + 1]; /* with bitrot: the hash on record */
+    int rewritten; /* only the disk's journal says that it changed */
     /* From the worker. */
     int done, rc, in_use;
     int changing; /* with bitrot, its contents not those on record: it changed since the walk, or may still (still_changing) */
@@ -2019,6 +2027,11 @@ typedef struct {
     int64_t changes_then;      /* sqlite3_total_changes when the root's rows had been read */
     unsigned until_look;       /* entries until the clock is looked at again */
     int checkpointed;          /* saved part way: stop_key is set */
+    /* The files of the root's disk whose contents were written over since
+     * its last whole scan, by the disk's journal (bd_journal_rewritten). */
+    uint64_t volume, (*rewritten)[2];
+    size_t n_rewritten;
+    int said_rewritten; /* the one scan_item looks at is among them */
 } scan_ctx;
 
 /* A file back in its folder as BRODALF had it; was 2: it was never
@@ -2696,6 +2709,8 @@ static void apply_hash(scan_ctx *c, hash_job *j)
     }
     if (j->rc != 0) unread_mark(c, j, j->in_use ? BD_UNREAD_IN_USE : BD_UNREAD_FAILED);
     else if (unread_clear(c, j->node_id) != 0) goto done;
+    /* The next scan asks the journal from this one on: the file keeps the sign. */
+    if (j->rc != 0 && j->rewritten && note_ctime(c, j->node_id, CTIME_RACY) != 0) goto done;
     if (j->rc != 0 && j->in_use) {
         bd_note_in_use(c->cat, j->full, j->size);
         c->stats->files_in_use++;
@@ -4064,6 +4079,10 @@ static int scan_item(scan_ctx *c, const char *rel, const char *skey, const bd_st
      * then, or not known now, says as little: that is no sign that nothing
      * changed. Not known either time (FAT, exFAT) is all there is. */
     int ctime_moved = ctime_ns ? !had_ctime || old_ctime != ctime_ns : had_ctime;
+    /* Nor does a write through a memory map move any time of it on NTFS, but
+     * the disk's journal has it: as good a sign. */
+    int rewritten = !ctime_moved && c->said_rewritten;
+    ctime_moved |= rewritten;
     /* What matters when it is copied, kept for it; a cloud file not on
      * this PC is left as it was. */
     int efs = st->efs || (bd_test_efs && bd_rel_ends_with(rel, bd_test_efs));
@@ -4145,6 +4164,7 @@ static int scan_item(scan_ctx *c, const char *rel, const char *skey, const bd_st
     j.old_ctime = old_ctime;
     j.had_ctime = had_ctime;
     j.bitrot = bitrot;
+    j.rewritten = rewritten;
     if (pool_submit(c, &j) != 0) {
         read_job(&j);
         apply_hash(c, &j);
@@ -4259,6 +4279,49 @@ static int64_t files_known(scan_ctx *c)
     return n;
 }
 
+bd_test_journal_t *bd_test_journal;
+
+static int is_rewritten(const scan_ctx *c, const bd_walk_entry *e)
+{
+    if (!c->n_rewritten || !e->st.is_file || e->volume != c->volume || !(e->id[0] || e->id[1])) return 0;
+    size_t lo = 0, hi = c->n_rewritten;
+    while (lo < hi) {
+        size_t mid = (lo + hi) / 2;
+        const uint64_t *v = c->rewritten[mid];
+        if (v[1] < e->id[1] || (v[1] == e->id[1] && v[0] < e->id[0])) lo = mid + 1;
+        else hi = mid;
+    }
+    return lo < c->n_rewritten && c->rewritten[lo][0] == e->id[0] && c->rewritten[lo][1] == e->id[1];
+}
+
+/* The journal of the root's disk: where it is now, for the next scan
+ * (journal_keep), into *now, 0 or -1; and what it has since the last. */
+static int journal_look(scan_ctx *c, bd_journal_at *now)
+{
+    char key[48], v[80];
+    unsigned long long volume, journal;
+    long long next;
+    int there = bd_test_journal ? (*now = bd_test_journal->now, 0) : bd_journal_now(c->root, now);
+    snprintf(key, sizeof(key), "journal.%lld", (long long)c->source_id);
+    if (there != 0 || !bd_setting_get(c->cat, key, v, sizeof(v)) || sscanf(v, "%llx %llx %lld", &volume, &journal, &next) != 3) return there;
+    bd_journal_at from = {volume, journal, next};
+    if (bd_test_journal) {
+        c->rewritten = calloc(1, sizeof(*c->rewritten));
+        if (c->rewritten && from.next < now->next) memcpy(c->rewritten[c->n_rewritten++], bd_test_journal->id, sizeof(*c->rewritten));
+    } else
+        bd_journal_rewritten(c->root, &from, &c->rewritten, &c->n_rewritten);
+    c->volume = volume;
+    return 0;
+}
+
+static int journal_keep(scan_ctx *c, const bd_journal_at *at)
+{
+    char key[48], v[80];
+    snprintf(key, sizeof(key), "journal.%lld", (long long)c->source_id);
+    snprintf(v, sizeof(v), "%llx %llx %lld", (unsigned long long)at->volume, (unsigned long long)at->journal, (long long)at->next);
+    return bd_setting_set(c->cat, key, v);
+}
+
 /* One folder with what is in it, in the order of the names: held against
  * what the catalog has there, which is in the same order. */
 static int scan_folder(void *ctx, bd_walk_folder *f)
@@ -4297,6 +4360,7 @@ static int scan_folder(void *ctx, bd_walk_folder *f)
             }
         }
         c->kept_out = !e->enter;
+        c->said_rewritten = is_rewritten(c, e);
         int r = scan_item(c, rel, key, &e->st, &had, parent, other);
         if (r == BD_WALK_SKIP) e->enter = 0;
         else if (r) return 1;
@@ -5834,6 +5898,8 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
         }
     }
     find_own_files(&c);
+    bd_journal_at journal;
+    int journaled = !only && journal_look(&c, &journal) == 0;
     int walk_rc = only ? walk_in_use(&c, only) : walk_root(&c);
     /* The files still with the workers: those read to the end are kept,
      * also when the scan is being stopped. */
@@ -6011,10 +6077,10 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
             sqlite3_step(u);
             sqlite3_finalize(u);
         }
-        if (note_root_scan(&c, 1, &before) != 0) s = bd_fail_db(cat, "record scan results");
+        if (note_root_scan(&c, 1, &before) != 0 || (journaled && journal_keep(&c, &journal) != 0)) s = bd_fail_db(cat, "record scan results");
         if ((resumed || c.checkpointed) && bd_setting_del(cat, stop_key) != 0) s = bd_fail_db(cat, "record scan results");
     }
-    if (quiet >= 0) quiet = sqlite3_total_changes64(cat->db) == quiet + 2 ? quiet + 2 : -1;
+    if (quiet >= 0) quiet = sqlite3_total_changes64(cat->db) == quiet + 2 + journaled ? quiet + 2 + journaled : -1;
     if (s == BD_OK && (quiet >= 0 ? bd_commit_bookkeeping(cat, quiet) : bd_commit(cat)) != 0) s = bd_fail_db(cat, "commit scan");
     if (s != BD_OK) bd_exec(cat, "ROLLBACK");
 
@@ -6024,6 +6090,7 @@ done:
     fresh_drop(&c);
     for (size_t i = 0; i < c.n_recased; i++) free(c.recased[i]);
     free(c.recased);
+    free(c.rewritten);
     free(c.fresh);
     free(c.seen);
     bd_known_free(&c.known);

@@ -416,6 +416,22 @@ int bd_create_exclusive(const char *path);
  * 0, or -1 when it cannot be told. */
 int bd_file_ident(const char *path, char id[40], int64_t *made_ns);
 
+/* Windows can keep a journal of what is written to the files of an NTFS or
+ * ReFS disk (the change journal; on its own disk it does by default). It has
+ * the writes a program makes through a memory map too, which move no time of
+ * the file. A place in it: */
+typedef struct {
+    uint64_t volume, journal;
+    int64_t next; /* what is written from now on comes from here on */
+} bd_journal_at;
+/* Where the journal of the disk folder is on is now. 0, or -1: it has none
+ * (elsewhere never one). No administrator is needed. */
+int bd_journal_now(const char *folder, bd_journal_at *at);
+/* The files there whose contents were written over since from, by their
+ * numbers (bd_walk_entry.id), sorted, each once; the caller frees *ids. 0,
+ * or -1 when the journal does not go back that far, or is another one. */
+int bd_journal_rewritten(const char *folder, const bd_journal_at *from, uint64_t (**ids)[2], size_t *n);
+
 /* Keep a second BRODALF from opening the same catalog. On Windows a named
  * mutex (Local\BRODALF-catalog-<hash of the full path>) plus the lock file
  * held open without sharing; both go away when the process ends, crash or

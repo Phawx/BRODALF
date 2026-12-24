@@ -1956,6 +1956,24 @@ bd_status bd_list_changed_on_media(bd_catalog *cat, int64_t media_id, bd_changed
  * size_on_drive are that version, changed_ms when the burst was found.
  * fn may be NULL; *count (may be NULL) gets how many (critique 0.25.0, 6). */
 bd_status bd_list_earlier_burst(bd_catalog *cat, bd_changed_fn fn, void *ctx, int64_t *count);
+/* A change of many files at once that the user had backed up
+ * (bd_mass_change_accept): the drives hold the files as they were before it
+ * too, and a restore with bd_restore_opts.before_ms brings them back. */
+typedef struct {
+    int64_t before_ms;     /* the date to restore to: before the change, or before earlier_ms */
+    int64_t changed_ms;    /* when the scan began that first found it */
+    int64_t files;         /* how many files it changed or deleted ... */
+    int64_t files_deleted; /* ... and of those, deleted */
+    int64_t earlier_ms;    /* a scan in the week before had found fewer files rewritten at once, as when
+                              ransomware begins: when the first such began; 0 none did */
+    int64_t files_earlier; /* how many those scans found */
+    int64_t files_back;    /* how many files changed_only with before_ms brings back, of source_id and rel_prefix */
+} bd_mass_past;
+/* Those there were, newest first, at most cap; *n: how many. Those within a
+ * week of one another are one. Only those of which files that source_id (0:
+ * any) and rel_prefix ("" or NULL: all of it) had then can still be brought
+ * back: not one that was undone since. */
+bd_status bd_list_mass_past(bd_catalog *cat, int64_t source_id, const char *rel_prefix, bd_mass_past *out, int cap, int *n);
 /* Files deleted from their folder earlier that a restore of the changed
  * files (bd_restore_opts.changed_only) brings back too, though they no
  * longer count toward a mass change, as backups went through since: not
@@ -2400,8 +2418,9 @@ typedef struct {
      * file or folder under rel_prefix now comes too. Contents of then that
      * have no copy: the ones the file had last before with one (counted in
      * files_older_version), else it is one never backed up
-     * (files_no_copy). The other choices above are not looked at, but
-     * keep_both. */
+     * (files_no_copy). Of the other choices above only keep_both is looked
+     * at, and changed_only, which is then: of those files only the ones that
+     * have been deleted since or hold something else now. */
     int64_t before_ms;
     /* A plan stops, with BD_ERR_CANCELLED, once *stop is not 0 (NULL: only
      * when the catalog's jobs are, bd_catalog_cancel); a restore does not

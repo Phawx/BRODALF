@@ -2026,7 +2026,7 @@ static int dest_written(bd_store *store, pending_copy *p, int rc, int failed, in
          * store): like a file in use, a shadow copy can back it up. */
         if (!*in_use_noted && damaged_on_pc(cat, it, p->orig, hash)) {
             forget_copy_changed(cat, p->orig);
-            bd_logf(log, log_ctx, "probably damaged on this PC, not copied (its size and dates are as the last scan found them, "
+            bd_logf(log, log_ctx, "damaged on this PC, or changed with its dates kept: not copied (its size and dates are as the last scan found them, "
                                   "its contents are not): %s", p->orig);
             *in_use_noted = 4;
         }
@@ -4860,6 +4860,11 @@ bd_status bd_mass_change_hold_drive(bd_catalog *cat, int64_t media_id)
 
 bd_status bd_mass_change_accept(bd_catalog *cat)
 {
+    /* What is accepted is on record as a change of many files, so that it can
+     * be undone later (bd_list_mass_past), also when nothing had looked for
+     * it yet. */
+    bd_status found = hold_counted(cat, 0);
+    if (found != BD_OK) return found;
     /* The deletions known now are part of it, for every drive (critique
      * 0.26.0, 11): they were found by jobs before this one. */
     int64_t first = 0;
@@ -5581,7 +5586,7 @@ typedef struct { int held, alike, runs, lent; int64_t who; /* temp.restore_pick,
 
 static void same_now_clear(bd_catalog *cat);
 
-static int restore_bursts_fill(bd_catalog *cat, int mode);
+static int restore_bursts_fill(bd_catalog *cat, const bd_restore_opts *opts);
 static int then_fill(bd_catalog *cat, const bd_restore_opts *opts);
 static int restore_mode(const bd_restore_opts *opts);
 static int64_t restore_before(const bd_restore_opts *opts);
@@ -5625,7 +5630,7 @@ static int restore_tables_begin(bd_catalog *cat, restore_tables *t, const bd_res
         cat->restoring = t->runs = 1;
         cat->restore_opts = *opts;
     }
-    if (rc == 0 && (runs || other || !cat->restoring) && (restore_bursts_fill(cat, restore_mode(opts)) != 0 || then_fill(cat, opts) != 0)) rc = -1;
+    if (rc == 0 && (runs || other || !cat->restoring) && (restore_bursts_fill(cat, opts) != 0 || then_fill(cat, opts) != 0)) rc = -1;
     if (other) t->lent = 1; /* the lock is kept */
     else bd_db_unlock(cat);
     return rc;
@@ -5688,7 +5693,7 @@ static void restore_tables_end(bd_catalog *cat, restore_tables *t)
 {
     if (!t->held) return;
     if (t->lent) {
-        restore_bursts_fill(cat, restore_mode(&cat->restore_opts));
+        restore_bursts_fill(cat, &cat->restore_opts);
         then_fill(cat, &cat->restore_opts);
         bd_db_unlock(cat);
     }
@@ -5853,10 +5858,12 @@ int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_l
  * contents now never backed up) or deleted and not yet seen, those deleted
  * before it too (GONE_COMES_BACK). ?7 (before_ms > 0): every file and
  * folder there after the job of that date (then_fill), one never backed up
- * included; ?4 is not looked at. 4 (behind_only): files that are behind
+ * included; ?4 is looked at only when it is 3. 4 (behind_only): files that are behind
  * here, whose last version is on a drive plugged in. */
+/* With ?4=3 and ?7: of those, the files gone since or that hold something
+ * else now. */
 #define RESTORE_WHERE                                                                                       \
-    " (CASE WHEN ?7>0 THEN " THEN_THERE                                                                     \
+    " (CASE WHEN ?7>0 THEN " THEN_THERE " AND (?4<>3 OR (n.is_dir=0 AND " OTHER_SINCE "))"                  \
     "  WHEN ?4=3 THEN n.is_dir=0 AND (" GONE_COMES_BACK("n") " OR " DELETED_IN_HELD_CHANGE("n")          \
     "  OR (n.deleted=0 AND NOT "                                                                        \
     CURRENT_BACKED_UP("n") " AND EXISTS(SELECT 1 FROM versions ov JOIN copies oc ON oc.version_id=ov.id"     \
@@ -5974,10 +5981,10 @@ static int bursts_of(bd_catalog *cat, const char *kinds)
     return 0;
 }
 
-static int restore_bursts_fill(bd_catalog *cat, int mode)
+static int restore_bursts_fill(bd_catalog *cat, const bd_restore_opts *opts)
 {
     if (bd_exec(cat, "DELETE FROM temp.restore_burst") != 0) return -1;
-    if (mode != 3) return 0;
+    if (restore_mode(opts) != 3 || restore_before(opts)) return 0;
     bd_facts *t = bd_facts_get(cat);
     char *kinds = t ? bd_kinds_json(t, burst_kind, NULL) : NULL;
     bd_facts_done(cat, t);
@@ -6017,6 +6024,11 @@ static int then_fill(bd_catalog *cat, const bd_restore_opts *opts)
  * then; its state (BD_PAST_*) and version then. */
 #define THEN_THERE                                                                                      \
     "(CASE WHEN ts.node_id IS NULL THEN n.deleted=0 ELSE ts.state&(" BD_STR(BD_PAST_DELETED) "|" BD_STR(BD_PAST_NOT_YET) ")=0 END)"
+/* ... and has been deleted since, or has other contents now than then. */
+#define OTHER_SINCE                                                                                     \
+    "(ts.node_id IS NOT NULL AND ((n.deleted<>0 AND n.left_out=0) OR (ts.version_id IS NOT n.current_version_id" \
+    " AND NOT EXISTS(SELECT 1 FROM versions tv JOIN versions nv ON nv.hash=tv.hash AND nv.size=tv.size"       \
+    "  WHERE tv.id=ts.version_id AND nv.id=n.current_version_id))))"
 #define THEN_VERSION "(CASE WHEN ts.node_id IS NULL THEN n.current_version_id ELSE ts.version_id END)"
 #define THEN_NOT_READ                                                                                   \
     "(CASE WHEN ts.node_id IS NULL THEN " BD_SQL_NOT_CURRENT("n") " ELSE ts.state&(" BD_STR(BD_PAST_UNREAD) "|" \
@@ -6160,6 +6172,138 @@ bd_status bd_list_earlier_burst(bd_catalog *cat, bd_changed_fn fn, void *ctx, in
     return rc == SQLITE_DONE ? BD_OK : bd_fail_db(cat, "list the files of an earlier burst");
 }
 
+/* ---- Changes of many files that were backed up ---------------------------- */
+
+typedef struct { int64_t first, last, ms; } past_span; /* the jobs [first, last), and when first began */
+
+/* The accepted alarms, newest first, those that follow one another within
+ * BURST_WINDOW_MS as one. The number of them, or -1. */
+static int past_spans(bd_catalog *cat, int64_t source_id, past_span *v, int cap)
+{
+    sqlite3_stmt *q;
+    int n = 0, rc;
+    if (sqlite3_prepare_v2(cat->db, "SELECT a.first_job, a.accepted_job, " BD_SQL_JOB_MS("a.first_job") " FROM alarms a"
+                                    " WHERE a.accepted_job>a.first_job AND (?1=0 OR a.source_id IS NULL OR a.source_id=?1)"
+                                    " AND NOT EXISTS(SELECT 1 FROM sources s WHERE s.id=a.source_id AND s.active=0)"
+                                    " ORDER BY a.first_job DESC", -1, &q, NULL) != SQLITE_OK)
+        return -1;
+    sqlite3_bind_int64(q, 1, source_id);
+    while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
+        past_span a = {sqlite3_column_int64(q, 0), sqlite3_column_int64(q, 1), sqlite3_column_int64(q, 2)};
+        if (n && (a.last >= v[n - 1].first || v[n - 1].ms - a.ms <= BURST_WINDOW_MS)) {
+            v[n - 1].first = a.first;
+            v[n - 1].ms = a.ms;
+            if (a.last > v[n - 1].last) v[n - 1].last = a.last;
+        } else if (n < cap) {
+            v[n++] = a;
+        } else {
+            break;
+        }
+    }
+    sqlite3_finalize(q);
+    return rc == SQLITE_DONE || rc == SQLITE_ROW ? n : -1;
+}
+
+/* One row of up to three numbers; 0, or -1. */
+static int past_ask(bd_catalog *cat, const char *sql, int64_t a, int64_t b, int64_t c, int64_t *x, int64_t *y)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) return -1;
+    sqlite3_bind_int64(q, 1, a);
+    sqlite3_bind_int64(q, 2, b);
+    sqlite3_bind_int64(q, 3, c);
+    int rc = sqlite3_step(q);
+    *x = rc == SQLITE_ROW ? sqlite3_column_int64(q, 0) : 0;
+    if (y) *y = rc == SQLITE_ROW ? sqlite3_column_int64(q, 1) : 0;
+    sqlite3_finalize(q);
+    return rc == SQLITE_ROW || rc == SQLITE_DONE ? 0 : -1;
+}
+
+/* The scans in the week before span s that rewrote fewer files at once, as
+ * bursts_of takes them: BURST_MIN_FILES of those the change hit, or one in
+ * BURST_SHARE of all. */
+static int past_earlier(bd_catalog *cat, const past_span *s, bd_mass_past *out)
+{
+    sqlite3_stmt *q;
+    int64_t files = 0;
+    if (past_ask(cat, "SELECT COUNT(*) FROM nodes n WHERE n.is_dir=0 AND n.deleted=0 AND " BD_SQL_ACTIVE("n") " AND ?1=?1 AND ?2=?2 AND ?3=?3", 0, 0, 0, &files, NULL) != 0 ||
+        sqlite3_prepare_v2(cat->db, "SELECT j.id, j.started_ms FROM jobs j WHERE j.id<?1 AND (j.started_ms>=?2 OR j.started_ms>?3)"
+                                    " AND (SELECT SUM(r.changed) FROM root_scans r WHERE r.job_id=j.id)>=?4 ORDER BY j.id DESC", -1, &q, NULL) != SQLITE_OK)
+        return -1;
+    sqlite3_bind_int64(q, 1, s->first);
+    sqlite3_bind_int64(q, 2, s->ms - BURST_WINDOW_MS);
+    sqlite3_bind_int64(q, 3, bd_now_ms());
+    sqlite3_bind_int(q, 4, BURST_MIN_FILES);
+    int rc, bad = 0;
+    while (!bad && (rc = sqlite3_step(q)) == SQLITE_ROW) {
+        int64_t rewrote = 0, again = 0, job = sqlite3_column_int64(q, 0);
+        bad = past_ask(cat, "SELECT COUNT(*), COALESCE(SUM(EXISTS(SELECT 1 FROM past p WHERE p.node_id=v.node_id AND p.to_job>=?2 AND p.to_job<?3)),0)"
+                            " FROM versions v JOIN nodes n ON n.id=v.node_id WHERE v.first_job=?1 AND v.version_no>1 AND " BD_SQL_ACTIVE("n"),
+                       job, s->first, s->last, &rewrote, &again) != 0;
+        if (rewrote < BURST_MIN_FILES || (again < BURST_MIN_FILES && rewrote * BURST_SHARE < files)) continue;
+        out->files_earlier += rewrote;
+        out->earlier_ms = out->before_ms = sqlite3_column_int64(q, 1);
+    }
+    sqlite3_finalize(q);
+    return bad || rc != SQLITE_DONE ? -1 : 0;
+}
+
+/* The files a restore of those changed since out->before_ms would bring back
+ * from source_id (0: any) and prefix. */
+static int past_back(bd_catalog *cat, int64_t source_id, const char *prefix, bd_mass_past *out)
+{
+    restore_tables t;
+    bd_restore_opts then;
+    sqlite3_stmt *q;
+    memset(&then, 0, sizeof(then));
+    then.changed_only = 1;
+    then.before_ms = out->before_ms;
+    int rc = restore_tables_begin(cat, &t, &then, -1);
+    if (rc == 0) rc = sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM " RESTORE_FROM " LEFT JOIN versions v ON v.id=" RESTORE_VERSION
+                                                  " WHERE n.is_dir=0 AND " BD_SQL_ACTIVE("n") " AND" RESTORE_WHERE " AND ?3=?3 AND " BD_SQL_RESTORABLE("v.id"),
+                                         -1, &q, NULL) == SQLITE_OK ? 0 : -1;
+    if (rc == 0) {
+        sqlite3_bind_int64(q, 1, source_id);
+        sqlite3_bind_text(q, 2, prefix, -1, SQLITE_STATIC);
+        sqlite3_bind_int64(q, 3, 0);
+        sqlite3_bind_int(q, 4, 3);
+        sqlite3_bind_int64(q, 7, out->before_ms);
+        rc = sqlite3_step(q) == SQLITE_ROW ? 0 : -1;
+        if (rc == 0) out->files_back = sqlite3_column_int64(q, 0);
+        sqlite3_finalize(q);
+    }
+    restore_tables_end(cat, &t);
+    return rc;
+}
+
+bd_status bd_list_mass_past(bd_catalog *cat, int64_t source_id, const char *rel_prefix, bd_mass_past *out, int cap, int *n)
+{
+    past_span v[16];
+    *n = 0;
+    char *prefix = bd_strdup(rel_prefix ? rel_prefix : "");
+    if (!prefix) return BD_ERR_NOMEM;
+    for (char *p = prefix; *p; p++) if (*p == '\\') *p = '/';
+    for (size_t len = strlen(prefix); len > 0 && prefix[len - 1] == '/'; len--) prefix[len - 1] = '\0';
+    int spans = past_spans(cat, source_id, v, (int)(sizeof(v) / sizeof(v[0]))), bad = spans < 0;
+    for (int i = 0; i < spans && !bad && *n < cap; i++) {
+        bd_mass_past p;
+        memset(&p, 0, sizeof(p));
+        p.before_ms = p.changed_ms = v[i].ms;
+        bad = past_ask(cat, "SELECT COUNT(*), COALESCE(SUM(gone),0) FROM (SELECT nid, MAX(gone) AS gone FROM ("
+                            "SELECT v.node_id AS nid, 0 AS gone FROM versions v WHERE v.first_job>=?1 AND v.first_job<?2 AND v.version_no>1"
+                            " UNION ALL SELECT p.node_id, 1 FROM past p JOIN nodes g ON g.id=p.node_id WHERE p.to_job>=?1 AND p.to_job<?2"
+                            "  AND p.state&" BD_STR(BD_PAST_DELETED) "=0 AND g.is_dir=0 AND g.left_out=0 AND COALESCE((SELECT x.state&" BD_STR(BD_PAST_DELETED)
+                            "   FROM past x WHERE x.node_id=p.node_id AND x.from_job=p.to_job), g.deleted<>0)<>0)"
+                            " GROUP BY nid) c JOIN nodes n ON n.id=c.nid WHERE ?3=?3 AND " BD_SQL_ACTIVE("n"),
+                       v[i].first, v[i].last, 0, &p.files, &p.files_deleted) != 0 ||
+              past_earlier(cat, &v[i], &p) != 0 || past_back(cat, source_id, prefix, &p) != 0;
+        /* A few are what is left of one that was undone. */
+        if (!bad && p.files_back >= (source_id || *prefix ? 1 : BURST_MIN_FILES)) out[(*n)++] = p;
+    }
+    free(prefix);
+    return bad ? bd_fail_db(cat, "look for changes of many files that were backed up") : BD_OK;
+}
+
 bd_status bd_list_gone_before(bd_catalog *cat, int64_t media_id, bd_changed_fn fn, void *ctx, int64_t *count)
 {
     if (count) *count = 0;
@@ -6260,7 +6404,7 @@ static int has_copy(sqlite3_stmt *has, int64_t version_id, int64_t node_id)
     " size INTEGER NOT NULL, mtime_ns INTEGER NOT NULL, ctime_ns INTEGER);"                             \
     "CREATE TABLE IF NOT EXISTS restore_pending(id INTEGER PRIMARY KEY CHECK(id=1), source_id INTEGER NOT NULL," \
     " rel_path TEXT NOT NULL, dest TEXT NOT NULL, opts INTEGER NOT NULL, offer_root INTEGER NOT NULL,"  \
-    " saved_ms INTEGER NOT NULL)"
+    " saved_ms INTEGER NOT NULL, before_ms INTEGER NOT NULL)"
 #define CHECKED_FOR_SQL "SELECT 1 FROM settings WHERE key='restore_checked_for' AND value=?"
 #define CHECKED_SQL                                                                                     \
     "SELECT 1 FROM restore_checked WHERE node_id=?1 AND version_id=?2 AND size=?3 AND mtime_ns=?4 AND ctime_ns=?5"
@@ -9997,6 +10141,7 @@ done:
 #define PENDING_DELETED_ONLY 1
 #define PENDING_WITH_DELETED 2
 #define PENDING_KEEP_BOTH 4
+#define PENDING_CHANGED_ONLY 8
 
 bd_status bd_restore_pending_set(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest,
                                  const bd_restore_opts *opts, int64_t offer_root)
@@ -10005,18 +10150,19 @@ bd_status bd_restore_pending_set(bd_catalog *cat, int64_t source_id, const char 
     if (bd_exec(cat, RESTORE_TABLES) != 0) return bd_fail_db(cat, "keep the restore that waits");
     sqlite3_stmt *u;
     if (sqlite3_prepare_v2(cat->db,
-                           "INSERT OR REPLACE INTO restore_pending(id, source_id, rel_path, dest, opts, offer_root, saved_ms)"
-                           " VALUES(1,?,?,?,?,?,?)", -1, &u, NULL) != SQLITE_OK)
+                           "INSERT OR REPLACE INTO restore_pending(id, source_id, rel_path, dest, opts, offer_root, saved_ms, before_ms)"
+                           " VALUES(1,?,?,?,?,?,?,?)", -1, &u, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "keep the restore that waits");
     int bits = !opts ? 0
                      : (opts->deleted_only ? PENDING_DELETED_ONLY : 0) | (opts->with_deleted ? PENDING_WITH_DELETED : 0) |
-                           (opts->keep_both ? PENDING_KEEP_BOTH : 0);
+                           (opts->keep_both ? PENDING_KEEP_BOTH : 0) | (opts->changed_only ? PENDING_CHANGED_ONLY : 0);
     sqlite3_bind_int64(u, 1, source_id);
     sqlite3_bind_text(u, 2, rel_prefix ? rel_prefix : "", -1, SQLITE_STATIC);
     sqlite3_bind_text(u, 3, dest, -1, SQLITE_STATIC);
     sqlite3_bind_int(u, 4, bits);
     sqlite3_bind_int64(u, 5, offer_root);
     sqlite3_bind_int64(u, 6, bd_now_ms());
+    sqlite3_bind_int64(u, 7, restore_before(opts));
     bd_status s = sqlite3_step(u) == SQLITE_DONE ? BD_OK : bd_fail_db(cat, "keep the restore that waits");
     sqlite3_finalize(u);
     return s;
@@ -10027,7 +10173,7 @@ bd_status bd_restore_pending_get(bd_catalog *cat, bd_restore_pending *out)
     memset(out, 0, sizeof(*out));
     sqlite3_stmt *q;
     /* No table: no restore ever waited in this database. */
-    if (sqlite3_prepare_v2(cat->db, "SELECT source_id, rel_path, dest, opts, offer_root, saved_ms FROM restore_pending WHERE id=1",
+    if (sqlite3_prepare_v2(cat->db, "SELECT source_id, rel_path, dest, opts, offer_root, saved_ms, before_ms FROM restore_pending WHERE id=1",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail(cat, BD_ERR_NOT_FOUND, "no restore waits");
     bd_status s = bd_fail(cat, BD_ERR_NOT_FOUND, "no restore waits");
@@ -10039,6 +10185,8 @@ bd_status bd_restore_pending_get(bd_catalog *cat, bd_restore_pending *out)
         out->opts.deleted_only = (bits & PENDING_DELETED_ONLY) != 0;
         out->opts.with_deleted = (bits & PENDING_WITH_DELETED) != 0;
         out->opts.keep_both = (bits & PENDING_KEEP_BOTH) != 0;
+        out->opts.changed_only = (bits & PENDING_CHANGED_ONLY) != 0;
+        out->opts.before_ms = sqlite3_column_int64(q, 6);
         out->offer_root = sqlite3_column_int64(q, 4);
         out->saved_ms = sqlite3_column_int64(q, 5);
         s = BD_OK;

@@ -1776,4 +1776,20 @@ void bd_catalog_lock_release(void *handle, const char *lock_path)
     free(h);
 }
 
+int bd_journal_now(const char *folder, bd_journal_at *at)
+{
+    (void)folder;
+    (void)at;
+    return -1;
+}
+
+int bd_journal_rewritten(const char *folder, const bd_journal_at *from, uint64_t (**ids)[2], size_t *n)
+{
+    (void)folder;
+    (void)from;
+    *ids = NULL;
+    *n = 0;
+    return -1;
+}
+
 #endif

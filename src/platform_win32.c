@@ -4002,4 +4002,126 @@ void bd_catalog_lock_release(void *handle, const char *lock_path)
     free(l);
 }
 
+/* ---- The change journal --------------------------------------------------- */
+
+/* As in winioctl.h, which leaves some of it out for older Windows. */
+#define ASK_JOURNAL 0x000900f4               /* FSCTL_QUERY_USN_JOURNAL */
+#define READ_JOURNAL_UNPRIVILEGED 0x000903ab /* FSCTL_READ_UNPRIVILEGED_USN_JOURNAL */
+#define REASON_DATA_OVERWRITE 0x00000001
+typedef struct {
+    ULONGLONG id;
+    LONGLONG first, next, lowest_valid, max;
+    ULONGLONG size, step;
+    WORD oldest_kind, newest_kind;
+    ULONG more[5];
+} journal_info; /* USN_JOURNAL_DATA_V2 */
+typedef struct {
+    LONGLONG start;
+    DWORD reasons, only_on_close;
+    ULONGLONG timeout, wait_for, id;
+    WORD oldest_kind, newest_kind;
+} journal_from; /* READ_USN_JOURNAL_DATA_V1 */
+
+static HANDLE journal_open(const char *folder, uint64_t *volume, journal_info *info)
+{
+    wchar_t *w = to_wide(folder);
+    if (!w) return INVALID_HANDLE_VALUE;
+    HANDLE h = CreateFileW(w, FILE_LIST_DIRECTORY | SYNCHRONIZE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                           OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    free(w);
+    if (h == INVALID_HANDLE_VALUE) return h;
+    FILE_ID_INFO id;
+    DWORD got = 0;
+    memset(info, 0, sizeof(*info));
+    if (GetFileInformationByHandleEx(h, FileIdInfo, &id, sizeof(id)) &&
+        DeviceIoControl(h, ASK_JOURNAL, NULL, 0, info, sizeof(*info), &got, NULL) && got >= offsetof(journal_info, oldest_kind)) {
+        *volume = id.VolumeSerialNumber;
+        return h;
+    }
+    CloseHandle(h);
+    return INVALID_HANDLE_VALUE;
+}
+
+int bd_journal_now(const char *folder, bd_journal_at *at)
+{
+    journal_info info;
+    HANDLE h = journal_open(folder, &at->volume, &info);
+    if (h == INVALID_HANDLE_VALUE) return -1;
+    CloseHandle(h);
+    at->journal = info.id;
+    at->next = info.next;
+    return 0;
+}
+
+static int cmp_number(const void *a, const void *b)
+{
+    const uint64_t *x = a, *y = b;
+    if (x[1] != y[1]) return x[1] < y[1] ? -1 : 1;
+    return x[0] < y[0] ? -1 : x[0] > y[0];
+}
+
+int bd_journal_rewritten(const char *folder, const bd_journal_at *from, uint64_t (**ids)[2], size_t *n)
+{
+    enum { BATCH = 256 * 1024 };
+    journal_info info;
+    uint64_t volume = 0, (*v)[2] = NULL;
+    size_t have = 0, cap = 0;
+    *ids = NULL;
+    *n = 0;
+    HANDLE h = journal_open(folder, &volume, &info);
+    if (h == INVALID_HANDLE_VALUE) return -1;
+    unsigned char *batch = malloc(BATCH);
+    int rc = batch && volume == from->volume && info.id == from->journal && from->next >= info.first && from->next <= info.next ? 0 : -1;
+    journal_from ask;
+    memset(&ask, 0, sizeof(ask));
+    ask.start = from->next;
+    ask.reasons = REASON_DATA_OVERWRITE;
+    ask.id = info.id;
+    ask.oldest_kind = 2;
+    ask.newest_kind = 3;
+    /* What is written while this reads is for the next time. */
+    while (rc == 0 && ask.start < info.next) {
+        DWORD got = 0;
+        if (!DeviceIoControl(h, READ_JOURNAL_UNPRIVILEGED, &ask, sizeof(ask), batch, BATCH, &got, NULL) || got < 8) { rc = -1; break; }
+        LONGLONG next;
+        memcpy(&next, batch, 8);
+        for (DWORD at = 8; at + 16 <= got;) {
+            DWORD len;
+            WORD kind;
+            uint64_t id[2] = {0, 0};
+            memcpy(&len, batch + at, 4);
+            memcpy(&kind, batch + at + 4, 2);
+            if (len < 16 || len > got - at) break;
+            if (kind == 2) memcpy(id, batch + at + 8, 8);
+            else if (kind == 3 && len >= 24) memcpy(id, batch + at + 8, 16);
+            if ((id[0] || id[1]) && !(have && v[have - 1][0] == id[0] && v[have - 1][1] == id[1])) {
+                if (have == cap) {
+                    size_t c = cap ? cap * 2 : 1024;
+                    void *p = realloc(v, c * sizeof(*v));
+                    if (!p) { rc = -1; break; }
+                    v = p;
+                    cap = c;
+                }
+                memcpy(v[have++], id, sizeof(id));
+            }
+            at += len;
+        }
+        if (next <= ask.start) break;
+        ask.start = next;
+    }
+    free(batch);
+    CloseHandle(h);
+    if (rc != 0) {
+        free(v);
+        return -1;
+    }
+    if (have) qsort(v, have, sizeof(*v), cmp_number);
+    size_t kept = 0;
+    for (size_t i = 0; i < have; i++)
+        if (!kept || cmp_number(v[kept - 1], v[i]) != 0) memmove(v[kept++], v[i], sizeof(*v));
+    *ids = v;
+    *n = kept;
+    return 0;
+}
+
 #endif

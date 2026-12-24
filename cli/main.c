@@ -1963,6 +1963,50 @@ static int parse_local_time(const char *text, int64_t *ms)
     return 1;
 }
 
+/* A time as --before reads it. */
+static void before_words(int64_t ms, char *out, size_t cap)
+{
+    time_t t = (time_t)(ms / 1000);
+    struct tm *tm = localtime(&t);
+    if (!tm || !strftime(out, cap, "%Y-%m-%d %H:%M:%S", tm)) snprintf(out, cap, "?");
+}
+
+/* The command that brings the files back as they were before a change of
+ * many files, and what its date is from. */
+static void say_way_back(FILE *to, const bd_mass_past *p)
+{
+    char when[32];
+    before_words(p->before_ms, when, sizeof(when));
+    fprintf(to, "  brodalf-cli restore %s <folder to restore to> --before \"%s\"\n", CATT("<database>"), when);
+    if (!p->earlier_ms) return;
+    fprintf(to, "That is from before an earlier scan too, in the week before, which found %s changed:\n"
+                "ransomware can begin that way. If that was you, this leaves out only the later change:\n",
+            count_of(p->files_earlier, "file", "files"));
+    before_words(p->changed_ms, when, sizeof(when));
+    fprintf(to, "  brodalf-cli restore %s <folder to restore to> --before \"%s\"\n", CATT("<database>"), when);
+}
+
+/* The changes of many files that were backed up: when, and the way back.
+ * How many there are. */
+#define MASS_PAST_SHOWN 3
+static void format_day(int64_t ms, char *out, size_t cap);
+static int say_mass_past(bd_catalog *cat, int64_t source_id, const char *rel)
+{
+    bd_mass_past p[MASS_PAST_SHOWN];
+    int n = 0;
+    if (bd_list_mass_past(cat, source_id, rel, p, MASS_PAST_SHOWN, &n) != BD_OK) return 0;
+    for (int i = 0; i < n; i++) {
+        char day[48];
+        format_day(p[i].changed_ms, day, sizeof(day));
+        printf("%s changed or gone by the scan of %s, more than usual, and %s backed up like that. Your\n"
+               "drives still hold %s as before. If you did not make that change, this brings every file\n"
+               "back as it was then; what is newer is not in it, and nothing is overwritten:\n",
+               count_of(p[i].files, "file was", "files were"), day, p[i].files == 1 ? "was" : "were", p[i].files == 1 ? "it" : "them");
+        say_way_back(stdout, &p[i]);
+    }
+    return n;
+}
+
 /* restore and restore-plan: --changed and --before (U27, U28). 0, or a
  * refusal already said. */
 static int restore_choices(bd_catalog *cat, int argc, char **argv, bd_restore_opts *ro)
@@ -8441,6 +8485,13 @@ static void hit_json(bd_catalog *cat, int64_t source_id, const char *rel)
     if (bd_restore_hit_get(cat, source_id, rel, &h) != BD_OK) return;
     j_int("files_gone_in_change", h.gone);
     j_int("files_came_in_change", h.came);
+    bd_mass_past p;
+    int n = 0;
+    if (bd_list_mass_past(cat, source_id, rel, &p, 1, &n) != BD_OK || !n) return;
+    char when[32];
+    before_words(p.before_ms, when, sizeof(when));
+    j_int("files_differ_since_change", p.files_back);
+    j_str("before_change", when);
 }
 
 static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
@@ -9904,9 +9955,9 @@ static void print_backup_result(bd_catalog *cat, const char *label, int64_t medi
         /* Not "in use by another program" (critique 0.26.0, 14). */
         damaged_ctx dc;
         memset(&dc, 0, sizeof(dc));
-        printf("of those that failed, %s probably damaged on this PC's disk, so %s not copied: the contents are not\n"
-               "what the last scan read, though the size and dates are\n",
-               count_of(bs->files_damaged, "file is", "files are"), bs->files_damaged == 1 ? "it was" : "they were");
+        printf("of those that failed, %s not copied because the contents are not what the last scan read, though\n"
+               "the size and dates are: damage on this PC's disk, or a program that keeps a file's dates when it changes it\n",
+               count_of(bs->files_damaged, "file was", "files were"));
         bd_list_damaged(cat, print_damaged, &dc);
         if (dc.shown)
             printf("if a change is yours, scan again with --accept ROOT/PATH to back up that version;\n"
@@ -10708,8 +10759,15 @@ static const char *nothing_why(bd_catalog *cat, int64_t source_id, const char *r
         snprintf(why, sizeof(why), "no file%s was in the database yet before %s: the first was found on %s", under, before ? before : "then", day);
     } else if (ro->before_ms > 0)
         snprintf(why, sizeof(why), "no file%s was in its folder at %s, as far as the scans saw", under, before ? before : "that time");
-    else if (ro->changed_only)
-        snprintf(why, sizeof(why), "no file%s is counted as part of a large change (changed lists what counts)", under);
+    else if (ro->changed_only) {
+        bd_mass_past p;
+        int n = 0;
+        if (g_json && bd_list_mass_past(cat, source_id, rel, &p, 1, &n) == BD_OK && n) {
+            before_words(p.before_ms, day, sizeof(day));
+            snprintf(why, sizeof(why), "no file%s is counted as part of a large change now; one was backed up: --before \"%s\" restores the files as they were before it", under, day);
+        } else
+            snprintf(why, sizeof(why), "no file%s is counted as part of a large change (changed lists what counts)", under);
+    }
     else if (ro->deleted_only)
         snprintf(why, sizeof(why), "no file%s was deleted from its folder (deleted lists those that were)", under);
     else if (k.files == k.files_deleted)
@@ -11529,25 +11587,22 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
     if (has_flag(argc, argv, "--accept-changes")) {
         /* The user expected it: the change is no longer held back. Said
          * once, with the way back should it turn out unwanted (U28). */
+        int mass = 0;
         for (int i = 0; i < n; i++)
-            if (pv[i].mass_change) {
-                int64_t first = bd_mass_change_since(cat, 0);
-                for (int k = i; k < n && !first; k++)
-                    if (pv[k].mass_change) first = bd_mass_change_since(cat, ids[k]);
-                if (bd_mass_change_accept(cat) != BD_OK) return die(cat, "cannot record that the change is expected");
-                if (first > 0 && !g_json) {
-                    char when[32];
-                    time_t ft = (time_t)(first / 1000);
-                    struct tm *ftm = localtime(&ft);
-                    if (!ftm || !strftime(when, sizeof(when), "%Y-%m-%d %H:%M:%S", ftm)) snprintf(when, sizeof(when), "?");
-                    fprintf(msg_out(), "backing up the change, as you said. Should you find you did not mean\n"
-                                       "the change, this brings back every file as it was before it, from the drives that hold\n"
-                                       "those versions:\n"
-                                       "  brodalf-cli restore %s <folder to restore to> --before \"%s\"\n",
-                            CATT("<database>"), when);
-                }
-                break;
+            if (pv[i].mass_change && !mass++ && bd_mass_change_hold(cat) != BD_OK) return die(cat, "cannot record that the change is expected");
+        for (int i = 0; i < n; i++)
+            if (pv[i].mass_change && bd_mass_change_hold_drive(cat, ids[i]) != BD_OK) return die(cat, "cannot record that the change is expected");
+        if (mass) {
+            bd_mass_past mp;
+            int np = 0;
+            if (bd_mass_change_accept(cat) != BD_OK) return die(cat, "cannot record that the change is expected");
+            if (!g_json && bd_list_mass_past(cat, 0, NULL, &mp, 1, &np) == BD_OK && np) {
+                fprintf(msg_out(), "backing up the change, as you said. Should you find you did not mean\n"
+                                   "the change, this brings back every file as it was before it, from the drives that hold\n"
+                                   "those versions:\n");
+                say_way_back(msg_out(), &mp);
             }
+        }
     } else {
         int changed = 0;
         for (int i = 0; i < n; i++) changed += pv[i].mass_change != 0;
@@ -14344,6 +14399,7 @@ static int run(int argc, char **argv)
                 puts(id ? "every file this drive holds is as it is now" : "every file your drives hold is as it is now");
         }
         if (!g_json && unseen_any(&us)) say_unseen(cat, &us, 50, stdout);
+        if (!g_json) say_mass_past(cat, 0, NULL);
     } else if (strcmp(cmd, "backup") == 0 || strcmp(cmd, "check") == 0 || strcmp(cmd, "preview") == 0 ||
                strcmp(cmd, "verify") == 0) {
         int64_t media_id = 0;
@@ -15343,6 +15399,8 @@ static int run(int argc, char **argv)
         if (nothing && !g_json) {
             printf("nothing to restore: %s\n", nothing_why(cat, source_id, rel, &ro, g_before_text));
         }
+        /* The files may be back as a change of many of them left them. */
+        if (!g_json && !one && !ro.before_ms && !ro.deleted_only && (nothing || !ro.changed_only)) say_mass_past(cat, source_id, rel);
         if (nothing && before_any_scan(cat, source_id, &ro)) problems = 1;
         /* A file that came back older than it is, or could not be written,
          * is a problem too: a script can tell (critique 0.21.0, 38). */
@@ -15454,6 +15512,7 @@ static int run(int argc, char **argv)
                        counts.copies_untried == 1 ? "was" : "were");
             if (!total && !counts.files_checked)
                 printf("nothing to restore: %s\n", nothing_why(cat, source_id, rel, &ro, g_before_text));
+            if (!ro.before_ms && !ro.deleted_only && (!total || !ro.changed_only)) say_mass_past(cat, source_id, rel);
             /* As the restore will say it (critique 0.25.0, 42). */
             if (counts.files_older)
                 printf("%lld of them %s back only as an older version (%s newest contents were never backed up or read by\n"

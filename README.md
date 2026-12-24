@@ -1096,9 +1096,11 @@ name at the next backup.
 
 **Tools > Check files for damage: read every file again...** (a bit-rot scan) reads every file again, including ones whose
 size and time did not change. A file whose checksum changed anyway is
-usually damage on this PC's disk, and the copies on your drives are the good
-ones. **View > Damaged files** lists them, to restore from a drive or to
-keep as they are now; one no drive has a good copy of can only be kept. A
+damaged on this PC's disk, or a program changed it and kept its dates (some
+write their data files through the PC's memory, as scientific programs and a
+few databases do); BRODALF cannot tell which. **View > Damaged files** lists
+them: **Back up this version** when the change is yours (`--accept` on the
+command line), or restore the good copy from a drive; one no drive has a good copy of can only be kept. A
 file such a scan could not read is listed apart (`scan --bitrot`): it was
 not checked. **Put the good copy back in its place** restores the
 good copy beside the damaged file first and checks it; only then is the
@@ -1254,6 +1256,16 @@ After many files changed at once, as when ransomware renamed what it
 encrypted, the files that are gone are not in a restore of what is in the
 folders now. Restore says so first, and **Restore the changed files as they
 were...** on the **Restore** tab brings all of them back.
+
+It can still be undone after such a change was backed up, as the drives keep
+the older versions. The backup that took it in says how. **Restore
+everything...** (or a folder) first says on which day many files changed at
+once, and offers them as they were before that; **Restore the changed files
+as they were...** brings back only those that changed or were deleted since.
+Changes within a week of one another are taken as one, and when an earlier
+scan in the week before had found fewer files changed at once, it goes back
+to before that one too: ransomware can begin that way. On the command line
+`changed`, `restore` and `restore-plan` give the `--before` date to use.
 
 On the command line `restore --before` gives every file as the last scan or
 backup before a date found it: under the name it had then, with its contents
@@ -2883,8 +2895,17 @@ limits of the new work:
   share keeps no change time (exFAT, FAT32), each scan reads encrypted
   containers and virtual disks again (`.hc`, `.tc`, `.vhd`, `.vhdx`, `.vmdk`,
   `.vdi`, `.img`, `.qcow2`); any other file that changes and keeps its size
-  and date there is only caught by a bit-rot scan. So is a change that a program
-  makes through memory while it keeps the file open, until it closes it.
+  and date there is only caught by a bit-rot scan.
+- Some programs change a file through the PC's memory (a memory map: NumPy's
+  `memmap`, some databases, scientific programs). On NTFS that moves
+  neither its date nor its change time, even once it is closed. A scan finds
+  it all the same where Windows keeps a journal of what is written to the
+  disk (it does on its own disk, usually `C:`; not always on others), as
+  long as the journal goes back to the last scan: the busier the disk, the
+  shorter it lasts, so scan often. Otherwise, when the size stays too, only **Check files
+  for damage** finds it. For folders with such files on another disk, run
+  that now and then, or have an administrator turn the journal on:
+  `fsutil usn createjournal m=33554432 a=8388608 D:`.
 - The default skip list leaves out Windows' own busy profile files
   (`NTUSER.DAT`, `UsrClass.dat`) and the caches and temporary files in
   `AppData`. In a backup root scanned before 0.15.0 with the default list,

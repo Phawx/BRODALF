@@ -956,11 +956,6 @@ msgstr ""
 
 #, c-format
 msgid ""
-"Probably damaged on this PC, so it was not copied (its size and dates are as the last scan found them, its contents are not): %ls"
-msgstr ""
-
-#, c-format
-msgid ""
 "The drive did not confirm that the damaged copy of %ls was moved aside, so the good copy goes alongside it."
 msgstr ""
 
@@ -3307,14 +3302,6 @@ msgid ""
 "%lld file did not fit and still lacks the copies you want: it waits for another drive."
 msgid_plural ""
 "%lld files did not fit and still lack the copies you want: they wait for another drive."
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid ""
-" %lld file is probably damaged on this PC's disk, so it was not copied. Restore its good copy: View > Damaged files (found by the damage check)..."
-msgid_plural ""
-" %lld files are probably damaged on this PC's disk, so they were not copied. Restore their good copies: View > Damaged files (found by the damage check)..."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -15447,3 +15434,89 @@ msgstr ""
 msgid ""
 "%ls gives read errors, so do not rely on it. Set up another drive and back up to that one."
 msgstr ""
+
+#, c-format
+msgid ""
+"Damaged on this PC, or changed by a program that keeps its dates, so it was not copied (its size and dates are as the last scan found them, its contents are not): %ls"
+msgstr ""
+
+#, c-format
+msgid ""
+" %lld file was not copied: its contents changed although its size and dates did not. That is damage on this PC's disk, or a program that keeps a file's dates when it changes it. Back up this version if the change is yours, or restore the good copy: View > Damaged files (found by the damage check)..."
+msgid_plural ""
+" %lld files were not copied: their contents changed although their size and dates did not. That is damage on this PC's disk, or a program that keeps a file's dates when it changes it. Back up the versions that are yours, or restore the good copies: View > Damaged files (found by the damage check)..."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid " They are as they were before %ls."
+msgstr ""
+
+#, c-format
+msgid ""
+"If the change of many files was not yours: Restore the changed files as they were... on the Restore tab brings them back as they were before %ls."
+msgstr ""
+
+#, c-format
+msgid ""
+"%lld file had changed or was gone when BRODALF scanned on %ls, more than usual, and was backed up like that."
+msgid_plural ""
+"%lld files had changed or were gone when BRODALF scanned on %ls, more than usual, and were backed up like that."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"%lld more had changed by the scan of %ls: ransomware can begin that way, so this goes back to before that."
+msgid_plural ""
+"%lld more had changed by the scan of %ls: ransomware can begin that way, so this goes back to before that."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid ""
+"Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean."
+msgstr ""
+
+#, c-format
+msgid "Many files had changed: %ls"
+msgstr ""
+
+#, c-format
+msgid ""
+"Restore the changed files as they were before %ls\n"
+"%lld file that changed or was deleted since, into a folder you choose. Nothing there is overwritten."
+msgid_plural ""
+"Restore the changed files as they were before %ls\n"
+"%lld files that changed or were deleted since, into a folder you choose. Nothing there is overwritten."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"Restore it as it was before %ls\n"
+"What is newer than that is not in it. Nothing is overwritten."
+msgstr ""
+
+#, c-format
+msgid ""
+"Restore everything as it was before %ls\n"
+"What is newer than that is not in it. Nothing is overwritten."
+msgstr ""
+
+msgid ""
+"Restore it as it was backed up last\n"
+"The changed files come back as that change left them."
+msgstr ""
+
+msgid ""
+"Restore everything as it was backed up last\n"
+"The changed files come back as that change left them."
+msgstr ""
+
+#, c-format
+msgid ""
+"%lld file had changed by the scan of %ls, more than usual, and was backed up like that. If that was not you: Restore the changed files as they were... brings it back as it was before %ls."
+msgid_plural ""
+"%lld files had changed by the scan of %ls, more than usual, and were backed up like that. If that was not you: Restore the changed files as they were... brings them back as they were before %ls."
+msgstr[0] ""
+msgstr[1] ""

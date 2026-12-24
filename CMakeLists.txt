@@ -1017,6 +1017,18 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r5_q2_marked
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r5_q2_marked.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r5-q2-marked)
+            # A file whose size and times stay while its contents change, and
+            # the disk's journal.
+            add_executable(r5_q3_journal tests/r5_q3_journal.c)
+            target_link_libraries(r5_q3_journal PRIVATE brodalf_core)
+            target_include_directories(r5_q3_journal PRIVATE src)
+            add_test(NAME r5_q3_journal COMMAND r5_q3_journal)
+            # A change of many files that was backed up can still be undone.
+            add_executable(r5_q3_past tests/r5_q3_past.c)
+            target_link_libraries(r5_q3_past PRIVATE brodalf_core)
+            add_test(NAME r5_q3_undo
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r5_q3_undo.py
+                             $<TARGET_FILE:brodalf-cli-hw> $<TARGET_FILE:r5_q3_past> ${CMAKE_CURRENT_BINARY_DIR}/r5-q3-undo)
             # The window app's side of the fix check of 0.24.0, group abi.
             add_test(NAME gui_text_024abi
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_024abi.py ${CMAKE_CURRENT_SOURCE_DIR})

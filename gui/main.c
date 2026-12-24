@@ -3205,6 +3205,9 @@ typedef struct job {
     wchar_t waits_for[700]; /* restore: the drives offline waits for, by name; empty with many */
     int64_t need_pass, rest_failed, rest_conflict; /* restore: files only on encrypted copies; that failed; left alone */
     int undo_changes;   /* restore: every file a mass change counts, as it was before (bd_restore_opts.changed_only) */
+    int64_t before_ms;  /* restore: the files as they were then (bd_restore_opts.before_ms) */
+    wchar_t way_back[500]; /* backup: how to undo that change; the end of summary */
+    int took_change;    /* backup: the first since the person took in many files changed at once */
     int64_t held_root, held_files; /* restore, undo_changes: a held backup root whose files are not among those (bd_root_replaced) */
     wchar_t held_name[200];
     int pend;           /* restore: 1 kept as the restore that waits (in the database), 2 it finished the one that waited */
@@ -3313,6 +3316,7 @@ static const wchar_t *pending_own(int64_t source_id);
 static int pc_unclean(void);
 static int clean_first(void);
 static int clean_ask(void);
+static int ask_links(const wchar_t *head, const wchar_t *text, TASKDIALOG_BUTTON *b, int n, int first);
 static void unplug_drives_ui(void);
 static void alarm_what(wchar_t *out, size_t cap);
 static int alarm_ui(const wchar_t *head, const wchar_t *what, int64_t root);
@@ -5024,8 +5028,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"The copy that could not be read was moved aside (under .versions on the drive), to make room for a good one: %ls")},
     {"repaired: a good copy is back in the place of the damaged one: %p",
      N_(L"Repaired: a good copy is back in the place of the damaged one: %ls")},
-    {"probably damaged on this PC, not copied (its size and dates are as the last scan found them, its contents are not): %p",
-     N_(L"Probably damaged on this PC, so it was not copied (its size and dates are as the last scan found them, its contents are not): %ls")},
+    {"damaged on this PC, or changed with its dates kept: not copied (its size and dates are as the last scan found them, its contents are not): %p",
+     N_(L"Damaged on this PC, or changed by a program that keeps its dates, so it was not copied (its size and dates are as the last scan found them, its contents are not): %ls")},
     {"the drive did not confirm that the damaged copy of %p was moved aside; the good copy goes alongside it",
      N_(L"The drive did not confirm that the damaged copy of %ls was moved aside, so the good copy goes alongside it.")},
     {"cannot move the damaged copy of %p aside: %e; the good copy goes alongside it",
@@ -7098,13 +7102,17 @@ static void say_room_problems(job *j)
     report_wide(j, w);
 }
 
-/* Files whose contents went wrong on this PC's disk: not "in use by
+/* Files whose contents are not what was scanned, though their dates are: not "in use by
  * another program" (critique 0.26.0, 14). */
 static void say_damaged_pc(job *j, int64_t n)
 {
     if (n > 0)
-        say(j, TN(n, L" %lld file is probably damaged on this PC's disk, so it was not copied. Restore its good copy: View > Damaged files (found by the damage check)...",
-                  L" %lld files are probably damaged on this PC's disk, so they were not copied. Restore their good copies: View > Damaged files (found by the damage check)..."),
+        say(j, TN(n, L" %lld file was not copied: its contents changed although its size and dates did not. That is damage on this PC's disk, or a program "
+                     L"that keeps a file's dates when it changes it. Back up this version if the change is yours, or restore the good copy: View > "
+                     L"Damaged files (found by the damage check)...",
+                  L" %lld files were not copied: their contents changed although their size and dates did not. That is damage on this PC's disk, or a "
+                  L"program that keeps a file's dates when it changes it. Back up the versions that are yours, or restore the good copies: View > "
+                  L"Damaged files (found by the damage check)..."),
             (long long)n);
 }
 
@@ -8475,6 +8483,7 @@ static DWORD WINAPI worker(LPVOID arg)
         ro.with_deleted = j->with_deleted;
         ro.keep_both = j->keep_both;
         ro.changed_only = j->undo_changes;
+        ro.before_ms = j->before_ms;
         {
             restore_from rf;
             memset(&rf, 0, sizeof(rf));
@@ -8511,8 +8520,8 @@ static DWORD WINAPI worker(LPVOID arg)
         int had_before = 0, same_before = 0, kept_early = 0, other_waits = 0;
         memset(&before, 0, sizeof(before));
         /* The changed files as they were are not kept waiting: which they
-         * are changes with the next scan. */
-        if (!j->version_id && !j->n_picks && !j->undo_changes && j->dest) {
+         * are changes with the next scan, unless a date says it. */
+        if (!j->version_id && !j->n_picks && (!j->undo_changes || j->before_ms) && j->dest) {
             const char *rel0 = j->rel ? j->rel : "";
             if (bd_restore_pending_get(g_cat, &before) == BD_OK) {
                 had_before = 1;
@@ -8590,6 +8599,11 @@ static DWORD WINAPI worker(LPVOID arg)
                          (long long)rs.files_restored, size, dw ? dw : L"");
             free(dw);
             j->restored = rs.files_restored;
+            if (j->before_ms) {
+                wchar_t when[160];
+                format_time_ms(j->before_ms, when, 160);
+                say(j, T(L" They are as they were before %ls."), when);
+            }
         }
         if (j->damaged_node < 0) say(j, L"%ls", T(L" The damaged file is no longer listed: the good copy is back in its place."));
         put_back_say(j);
@@ -8711,7 +8725,7 @@ static DWORD WINAPI worker(LPVOID arg)
          * done. Kept before it started (above): a restore that is done, or
          * stopped or failed otherwise, leaves the one that waited before it
          * as it was. */
-        if (!j->version_id && !j->n_picks && !j->undo_changes && j->dest) {
+        if (!j->version_id && !j->n_picks && (!j->undo_changes || j->before_ms) && j->dest) {
             const char *rel = j->rel ? j->rel : "";
             int waits = (s == BD_OK && (j->offline > 0 || rs.files_need_passphrase > 0)) || s == BD_ERR_IO || s == BD_ERR_DRIVE_GONE;
             if (waits && other_waits) {
@@ -8746,6 +8760,19 @@ static DWORD WINAPI worker(LPVOID arg)
     }
     }
     j->status = s;
+    if (s == BD_OK && j->kind == JOB_BACKUP && j->took_change) {
+        /* As the command line says it when the change is taken in. */
+        bd_mass_past mp;
+        int np = 0;
+        if (bd_list_mass_past(g_cat, 0, NULL, &mp, 1, &np) == BD_OK && np) {
+            wchar_t when[160];
+            format_time_ms(mp.before_ms, when, 160);
+            swprintf(j->way_back, COUNT_OF(j->way_back),
+                     T(L"If the change of many files was not yours: Restore the changed files as they were... on the Restore tab brings them back "
+                       L"as they were before %ls."), when);
+            say(j, L" %ls", j->way_back);
+        }
+    }
     if (s == BD_OK && old_scan) { /* what changed since is on no drive: not left for the person to find out */
         wchar_t when[96];
         friendly_time(old_scan, when, 96);
@@ -9202,9 +9229,15 @@ static void stop_job(void)
     jp_stopping();
 }
 
+static int g_change_taken; /* many files changed at once were taken in (mass_change_said): the next backup says how to undo it */
+
 static void enqueue(job *j)
 {
     if (!j) return;
+    if (j->kind == JOB_BACKUP) {
+        j->took_change = g_change_taken;
+        g_change_taken = 0;
+    }
     /* Every job of the person's that reads or writes a backup drive, whatever
      * button or menu it comes from. */
     if ((j->kind == JOB_BACKUP || j->kind == JOB_CHECK || j->kind == JOB_VERIFY || j->kind == JOB_RESTORE || j->kind == JOB_COMPRESS ||
@@ -16010,6 +16043,7 @@ static void mass_change_said(int accepted, int64_t media_id)
 {
     if (!g_cat) return;
     if ((accepted ? bd_mass_change_accept(g_cat) : bd_mass_change_hold_drive(g_cat, media_id)) == BD_OK) ui_save();
+    if (accepted) g_change_taken = 1;
 }
 
 static void back_up_changes(int64_t media_id)
@@ -17713,6 +17747,7 @@ static job *restore_job_copy(const job *j)
     r->keep_both = j->keep_both;
     r->version_id = j->version_id;
     r->undo_changes = j->undo_changes;
+    r->before_ms = j->before_ms;
     r->offer_root = j->offer_root;
     if (j->n_picks > 0) {
         r->pick_src = calloc((size_t)j->n_picks, sizeof(int64_t));
@@ -17742,6 +17777,7 @@ static int same_text(const char *a, const char *b) { return !strcmp(a ? a : "", 
 static int same_restore(const job *a, const job *b)
 {
     if (a->source_id != b->source_id || a->version_id != b->version_id || a->undo_changes != b->undo_changes ||
+        a->before_ms != b->before_ms ||
         a->deleted != b->deleted || a->n_picks != b->n_picks || !same_text(a->rel, b->rel) || !same_text(a->dest, b->dest))
         return 0;
     for (int i = 0; i < a->n_picks; i++)
@@ -18260,6 +18296,8 @@ static void pending_from_job(const job *j)
     g_pending.ro.deleted_only = j->deleted;
     g_pending.ro.with_deleted = j->with_deleted;
     g_pending.ro.keep_both = j->keep_both;
+    g_pending.ro.changed_only = j->undo_changes;
+    g_pending.ro.before_ms = j->before_ms;
     g_pending.offer_root = j->offer_root;
     pending_note_own();
 }
@@ -18318,7 +18356,7 @@ static void after_restore(job *j)
     if (j->put_back && j->restored > 0) enqueue(new_job(JOB_SCAN));
     /* No question: the job panel offers to compare them, and the Restore
      * tab lists them. */
-    if (j->version_id || j->n_picks || j->undo_changes) {
+    if (j->version_id || j->n_picks || (j->undo_changes && !j->before_ms)) {
         /* Not kept waiting: the user picks them again. */
         if (j->offline > 0) {
             wchar_t line[300];
@@ -18373,6 +18411,8 @@ static void after_restore(job *j)
     memset(&ro, 0, sizeof(ro));
     ro.with_deleted = j->with_deleted;
     ro.keep_both = j->keep_both;
+    ro.changed_only = j->undo_changes;
+    ro.before_ms = j->before_ms;
     bd_restore_plan_ex(g_cat, j->source_id, j->rel, j->dest, &ro, plan_text_cb, &p, NULL, NULL);
     if (p.t.p) {
         wtext msg = {NULL, 0, 0};
@@ -18526,6 +18566,8 @@ static void continue_restore(void)
     r->deleted = g_pending.ro.deleted_only;
     r->with_deleted = g_pending.ro.with_deleted;
     r->keep_both = g_pending.ro.keep_both;
+    r->undo_changes = g_pending.ro.changed_only;
+    r->before_ms = g_pending.ro.before_ms;
     r->offer_root = g_pending.offer_root;
     enqueue(r);
 }
@@ -23005,11 +23047,12 @@ static void say_nothing_to_restore(const bd_restore_counts *rc)
 
 /* Files gone from what is restored in a change of many files at once, as
  * ransomware leaves it: a restore of what is there now has not got them.
- * 1 restore them as they were instead, 2 restore what is there now, 0 no. */
+ * 1 restore them as they were instead, 2 restore what is there now, 0 no;
+ * 3 there are none, and nothing was asked. */
 static int ask_restore_hit(int64_t source_id, const char *rel)
 {
     bd_restore_hit h;
-    if (bd_restore_hit_get(g_cat, source_id, rel, &h) != BD_OK || !h.gone) return 2;
+    if (bd_restore_hit_get(g_cat, source_id, rel, &h) != BD_OK || !h.gone) return 3;
     wchar_t title[300], text[1200];
     swprintf(title, 300, TN(h.gone, L"%lld file is gone from here, in a change of many files at once", L"%lld files are gone from here, in a change of many files at once"), (long long)h.gone);
     swprintf(text, 1200, L"%ls", T(L"That is what ransomware encrypting your files looks like. Your drives hold the files as they were at their last backup. A restore of what is in the folders "
@@ -23039,6 +23082,68 @@ static int ask_restore_hit(int64_t source_id, const char *rel)
     int pressed = 4312;
     if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return 0;
     return pressed == 4310 ? 1 : pressed == 4311 ? 2 : 0;
+}
+
+/* Changes of many files at once that were backed up, whose files the drives
+ * still hold as they were (bd_list_mass_past): what a restore of all that is
+ * there now gives back is what the change left. All of it (what 0), a backup
+ * root or folder (1), or only the changed files (2).
+ * 1 as it was before one of them, *before; 2 as it is now, 0 no. Without one
+ * (n 0) nothing is asked: 2. */
+#define MASS_PAST_ASKED 3
+static int ask_mass_past(int64_t source_id, const char *rel, int what, int64_t *before)
+{
+    bd_mass_past p[MASS_PAST_ASKED];
+    int n = 0;
+    if (bd_list_mass_past(g_cat, source_id, rel, p, MASS_PAST_ASKED, &n) != BD_OK || !n) return 2;
+    wtext t = {NULL, 0, 0};
+    wchar_t when[160], was[160], title[300];
+    for (int i = 0; i < n; i++) {
+        format_time_ms(p[i].changed_ms, when, 160);
+        wadd(&t, TN(p[i].files, L"%lld file had changed or was gone when BRODALF scanned on %ls, more than usual, and was backed up like that.",
+                    L"%lld files had changed or were gone when BRODALF scanned on %ls, more than usual, and were backed up like that."),
+             (long long)p[i].files, when);
+        if (p[i].earlier_ms) {
+            format_time_ms(p[i].earlier_ms, was, 160);
+            wadd(&t, L" ");
+            wadd(&t, TN(p[i].files_earlier, L"%lld more had changed by the scan of %ls: ransomware can begin that way, so this goes back to before that.",
+                        L"%lld more had changed by the scan of %ls: ransomware can begin that way, so this goes back to before that."),
+                 (long long)p[i].files_earlier, was);
+        }
+        wadd(&t, L"\n\n");
+    }
+    wadd(&t, L"%ls", T(L"Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your "
+                       L"files: go back to before it, once this PC is clean."));
+    format_time_ms(p[0].changed_ms, when, 160);
+    swprintf(title, 300, T(L"Many files had changed: %ls"), when);
+    TASKDIALOG_BUTTON b[MASS_PAST_ASKED + 1];
+    wchar_t words[MASS_PAST_ASKED][400];
+    int nb = 0;
+    for (int i = 0; i < n; i++) {
+        format_time_ms(p[i].before_ms, was, 160);
+        if (what == 2)
+            swprintf(words[i], 400, TN(p[i].files_back, L"Restore the changed files as they were before %ls\n%lld file that changed or was deleted since, into a folder you "
+                                       L"choose. Nothing there is overwritten.",
+                                       L"Restore the changed files as they were before %ls\n%lld files that changed or were deleted since, into a folder you "
+                                       L"choose. Nothing there is overwritten."),
+                     was, (long long)p[i].files_back);
+        else
+            swprintf(words[i], 400, what ? T(L"Restore it as it was before %ls\nWhat is newer than that is not in it. Nothing is overwritten.")
+                                         : T(L"Restore everything as it was before %ls\nWhat is newer than that is not in it. Nothing is overwritten."), was);
+        b[nb].nButtonID = 4320 + i;
+        b[nb++].pszButtonText = words[i];
+    }
+    if (what != 2) {
+        b[nb].nButtonID = 4330;
+        b[nb++].pszButtonText = what ? T(L"Restore it as it was backed up last\nThe changed files come back as that change left them.")
+                                     : T(L"Restore everything as it was backed up last\nThe changed files come back as that change left them.");
+    }
+    int r = ask_links(title, t.p ? t.p : L"", b, nb, 4320);
+    free(t.p);
+    if (r == 4330) return 2;
+    if (r < 4320 || r >= 4320 + n) return 0;
+    *before = p[r - 4320].before_ms;
+    return 1;
 }
 
 /* Restore what is selected in the tree (or everything, with whole set, or
@@ -23160,14 +23265,16 @@ static int ask_root_place(int64_t source_id, char **dest)
 }
 
 /* changed: instead, every file a mass change counts, as it was before
- * (bd_restore_opts.changed_only). 1 if the restore started. */
-static int restore_selection_as(int whole, int64_t source_id, int changed)
+ * (bd_restore_opts.changed_only); before: as it was at that time, all of it
+ * or, with changed, the files that are not so now. 1 if the restore
+ * started. */
+static int restore_selection_as(int whole, int64_t source_id, int changed, int64_t before)
 {
     node_ref all = {0}, *r = whole ? &all : sel_ref();
     all.source_id = source_id;
     /* Not into a PC that may still encrypt them, nor from drives it would
      * encrypt too: also for files changed at once, until said since. */
-    if (changed && !g_ransom.clean ? !clean_ask() : !clean_first()) return 0;
+    if (changed && !before && !g_ransom.clean ? !clean_ask() : !clean_first()) return 0;
     if (!r) {
         /* Say where the picking is done, and go there. */
         show_tab(TAB_DB);
@@ -23190,10 +23297,14 @@ static int restore_selection_as(int whole, int64_t source_id, int changed)
     if (!changed && (whole || (r->is_dir && r->state != BD_STATE_DELETED))) {
         int as = ask_restore_hit(r->source_id, rel);
         if (!as) return 0;
-        if (as == 1) return restore_selection_as(1, 0, 1);
+        if (as == 1) return restore_selection_as(1, 0, 1, 0);
+        if (as == 3 && !ask_mass_past(r->source_id, rel, whole && !source_id ? 0 : 1, &before)) return 0;
     }
+    ro.before_ms = before;
     if (changed) {
         ro.changed_only = 1;
+    } else if (before) {
+        /* Those deleted since are in it. */
     } else if (!whole && r->state == BD_STATE_DELETED) {
         ro.with_deleted = 1;
     } else if (whole || r->is_dir) {
@@ -23333,7 +23444,7 @@ static int restore_selection_as(int whole, int64_t source_id, int changed)
                           L"\n%lld files are restored there already: they were compared with their backups, and have not changed "
                           L"since.\n"),
                  (long long)rc.files_checked);
-        if (p.any_offline && changed) /* it is not kept to continue: which files these are changes with the next scan */
+        if (p.any_offline && changed && !before) /* it is not kept to continue: which files these are changes with the next scan */
             wadd(&msg, T(L"\nBRODALF restores what the plugged-in drives hold now. For the files on another drive, plug it in and "
                        L"choose Restore all of these as they were... again, into the same folder: this restore does not wait for it.\n"));
         else if (p.any_offline)
@@ -23395,14 +23506,15 @@ static int restore_selection_as(int whole, int64_t source_id, int changed)
     /* A whole root: when it was missing, its place is settled after. */
     j->offer_root = one_root ? r->source_id : 0;
     j->undo_changes = changed;
-    if (!changed) forget_pending();
+    j->before_ms = before;
+    if (!changed || before) forget_pending();
     enqueue(j);
     return 1;
 }
 
 static void restore_selection(int whole, int64_t source_id)
 {
-    restore_selection_as(whole, source_id, 0);
+    restore_selection_as(whole, source_id, 0, 0);
 }
 
 /* The changed files' list: all of them as they were before the change,
@@ -23410,7 +23522,24 @@ static void restore_selection(int whole, int64_t source_id)
  * 13). */
 static int restore_changed(void)
 {
-    return restore_selection_as(1, 0, 1);
+    return restore_selection_as(1, 0, 1, 0);
+}
+
+/* The changed files as they were, from the Restore tab: those of a change
+ * that waits for the person's word, or of one that was backed up. */
+static int mass_change_waits(void)
+{
+    bd_restore_hit hit;
+    int64_t held = 0, held_changed = 0;
+    int mass = 0;
+    return (bd_restore_hit_get(g_cat, 0, "", &hit) == BD_OK && hit.gone) || (bd_mass_change(g_cat, &held, &held_changed, NULL, &mass) == BD_OK && mass);
+}
+
+static void cmd_restore_changed(void)
+{
+    int64_t before = 0;
+    if (mass_change_waits()) restore_changed();
+    else if (ask_mass_past(0, "", 2, &before) == 1) restore_selection_as(1, 0, 1, before);
 }
 
 /* Continue the restore that waits, or start another: the screenshot
@@ -30276,6 +30405,27 @@ static int reads_while_busy(int id)
 /* Which buttons work now: only with a database open and no job running,
  * and some only with something chosen; while a job runs, those that only
  * read (reads_while_busy). */
+/* What Restore the changed files as they were... has to work on: 1 a change
+ * that waits for the person's word, 2 the one in g_mass_past, 0 nothing.
+ * The tab asks each time something is selected: a change that was backed up
+ * is looked for again only when the database has changed. */
+static bd_mass_past g_mass_past;
+static int mass_change_waits(void);
+static int changes_to_undo(void)
+{
+    static bd_catalog *of;
+    static int64_t at = -1;
+    static int n;
+    if (mass_change_waits()) return 1;
+    int64_t now = bd_catalog_changes(g_cat);
+    if (of != g_cat || at != now) {
+        if (bd_list_mass_past(g_cat, 0, NULL, &g_mass_past, 1, &n) != BD_OK) n = 0;
+        of = g_cat;
+        at = bd_catalog_changes(g_cat);
+    }
+    return n ? 2 : 0;
+}
+
 static void page_buttons_state(void)
 {
     if (!g_page[0]) return;
@@ -30353,24 +30503,33 @@ static void page_buttons_state(void)
     EnableWindow(CTL(ID_ENC_SHOW), has_enc);
 
     EnableWindow(CTL(ID_REST_SEL), r != NULL);
+    int undo = changes_to_undo();
     {
         /* Why Restore what is selected is greyed, and what to do (UX review
          * 0.20.0, 8). */
         const wchar_t *intro = T(L"Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a "
                                  L"file already where one would go is left alone and listed below, so you can compare the two.");
-        wchar_t rt[1200];
-        if (r) swprintf(rt, 1200, L"%ls", intro);
-        else swprintf(rt, 1200, L"%ls\r\n%ls", intro, T(L"Nothing is selected yet. Pick files on the Files tab, or search for them there."));
+        wchar_t rt[1600];
+        if (r) swprintf(rt, 1600, L"%ls", intro);
+        else swprintf(rt, 1600, L"%ls\r\n%ls", intro, T(L"Nothing is selected yet. Pick files on the Files tab, or search for them there."));
+        if (undo == 2 && !bd_is_old(g_mass_past.changed_ms, 90 * 86400000LL)) {
+            wchar_t when[160], was[160];
+            size_t len = wcslen(rt);
+            format_time_ms(g_mass_past.changed_ms, when, 160);
+            format_time_ms(g_mass_past.before_ms, was, 160);
+            swprintf(rt + len, 1600 - len, L"\r\n");
+            len += 2;
+            swprintf(rt + len, 1600 - len,
+                     TN(g_mass_past.files, L"%lld file had changed by the scan of %ls, more than usual, and was backed up like that. If that was not you: Restore the changed "
+                        L"files as they were... brings it back as it was before %ls.",
+                        L"%lld files had changed by the scan of %ls, more than usual, and were backed up like that. If that was not you: Restore the changed "
+                        L"files as they were... brings them back as they were before %ls."),
+                     (long long)g_mass_past.files, when, was);
+        }
         set_text_if(ID_REST_TEXT, rt, &changed);
     }
     EnableWindow(CTL(ID_REST_CONTINUE), g_pending.active);
-    {
-        bd_restore_hit hit;
-        int64_t held = 0, held_changed = 0;
-        int mass = 0;
-        EnableWindow(CTL(ID_REST_CHANGED), (bd_restore_hit_get(g_cat, 0, "", &hit) == BD_OK && hit.gone) ||
-                                               (bd_mass_change(g_cat, &held, &held_changed, NULL, &mass) == BD_OK && mass));
-    }
+    EnableWindow(CTL(ID_REST_CHANGED), undo != 0);
     int cr = lv_selected(ID_REST_LIST);
     EnableWindow(CTL(ID_REST_OPEN), cr >= 0 && cr < g_n_conflicts);
     EnableWindow(CTL(ID_REST_TABLE), g_n_conflicts > 0);
@@ -31494,7 +31653,7 @@ static void page_command(int id, int code)
         restore_selection(1, 0);
         break;
     case ID_REST_DELETED: cmd_deleted(); break;
-    case ID_REST_CHANGED: restore_changed(); break;
+    case ID_REST_CHANGED: cmd_restore_changed(); break;
     case ID_REST_CONTINUE: continue_restore(); break;
     case ID_REST_TABLE: cmd_table(TABLE_CONFLICTS); break;
     case ID_REST_CLEAR: /* seen: the list only, no file is touched */
@@ -35518,6 +35677,12 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped)
     int k = (int)j->kind;
     if (k < 0 || k > JOB_REFRESH) k = JOB_REFRESH;
     swprintf(g_jp_line, SUMMARY_LEN + 400, L"%ls", j->summary);
+    {
+        /* First: the end of a long line is cut off. */
+        size_t n = wcslen(j->summary), w = wcslen(j->way_back);
+        if (w && n > w && wcscmp(j->summary + n - w, j->way_back) == 0)
+            swprintf(g_jp_line, SUMMARY_LEN + 400, L"%ls %.*ls", j->way_back, (int)(n - w), j->summary);
+    }
     if (j->kind == JOB_RESTORE && j->status == BD_OK && g_last_restore_n > 1) { /* restores that ran in a row: one result */
         size_t n = 0;
         for (const wchar_t *c = g_last_restore; *c && n + 1 < COUNT_OF(g_jp_line); c++)

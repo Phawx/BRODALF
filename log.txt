@@ -1,0 +1,82 @@
+3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]
+Collecting libtorrent
+  Downloading libtorrent-2.1.3-cp312-cp312-win_amd64.whl.metadata (377 bytes)
+Downloading libtorrent-2.1.3-cp312-cp312-win_amd64.whl (5.0 MB)
+   ---------------------------------------- 5.0/5.0 MB 43.5 MB/s  0:00:00
+Installing collected packages: libtorrent
+Successfully installed libtorrent-2.1.3
+
+libtorrent 2.1.3.0
+D:\a\BRODALF\BRODALF\main.py:13: DeprecationWarning: add_files is deprecated, use list_files() instead
+  fs = lt.file_storage(); lt.add_files(fs, str(seed / "holiday.mp4")); t = lt.create_torrent(fs); lt.set_piece_hashes(t, str(seed)); ti = lt.torrent_info(t.generate())
+D:\a\BRODALF\BRODALF\main.py:13: DeprecationWarning: create_torrent constructor from file_storage is deprecated
+  fs = lt.file_storage(); lt.add_files(fs, str(seed / "holiday.mp4")); t = lt.create_torrent(fs); lt.set_piece_hashes(t, str(seed)); ti = lt.torrent_info(t.generate())
+D:\a\BRODALF\BRODALF\main.py:17: DeprecationWarning: add_torrent(dict) is deprecated
+  ha = a.add_torrent({"ti": ti, "save_path": str(seed)}); hb = b.add_torrent({"ti": ti, "save_path": str(DL)})
+$ brodalf-cli new C:\st\x.brodalf C:\st\Downloads
+will back up C:\st\Downloads
+created C:\st\x.brodalf (database f3c2bafb-071d-4bcc-becf-5120bc82ee20)
+scan it next:  brodalf-cli scan C:\st\x.brodalf
+[exit 0]
+
+$ brodalf-cli target C:\st\x.brodalf 2
+note: no drive of yours counts, each on a separate disk: set up 2 drives more, on other disks, before every file can have 2 copies (brodalf-cli drive C:\st\x.brodalf <drive folder> <name>)
+goal: 2 copies of every file, in 2 different places
+[exit 0]
+
+$ brodalf-cli drive C:\st\x.brodalf Z:\ Red --new
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\st\x.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\st\x.brodalf Y:\ Blue --new
+set up Y:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\st\x.brodalf Y:\ write
+[exit 0]
+
+downloaded 0.4145149886608124 of it; size on disk 59768832 (134426006741061737, 134426006741061737)
+$ brodalf-cli backup C:\st\x.brodalf Z:\ Y:\ --scan
+  scanning C:\st\Downloads
+scanned 1 file in 1 folder: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+  changed while copying, scan again: C:\st\Downloads\holiday.mp4
+Red: 0 copied (0 bytes), 0 already there, 1 failed
+1 file had changed since the scan, so it was read again and backed up as it is now
+of those that failed, 1 file changed while it was copied, so its copy was not kept: scan again, then back up, to copy it as it is now
+  changed while copying again, so another program keeps writing it: C:\st\Downloads\holiday.mp4
+Blue: 0 copied (0 bytes), 0 already there, 1 failed
+1 file had changed since the scan, so it was read again and backed up as it is now
+1 file is in use by another program and was skipped; close it and run this again, or run this as
+administrator with --shadow-copy to read it from a shadow copy of its drive:
+  C:\st\Downloads/holiday.mp4
+the full copies now:
+backup 1: [....................]   0%  0 of 1 file, 0 bytes of 57 MB
+backup 2: [....................]   0%  0 of 1 file, 0 bytes of 57 MB
+[exit 2]
+
+now 1.0
+finished: True
+whole: True times then (134426006752369605, 134426006752369605) now (134426006757599386, 134426006757599386)
+$ brodalf-cli backup C:\st\x.brodalf Z:\ Y:\ --scan
+  scanning C:\st\Downloads
+scanned 1 file in 1 folder: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Red: 1 copied (57 MB), 0 already there, 0 failed
+Blue: 1 copied (57 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  1 of 1 file, 57 MB of 57 MB, on "Red"; 1 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  1 of 1 file, 57 MB of 57 MB, on "Blue"; 1 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st\x.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli need C:\st\x.brodalf
+0 of 1 file (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+Red has the whole film: True
+Blue has the whole film: True
+windows: [('x.brodalf - BRODALF', 'BrodalfMain')]
+shot T1

@@ -48,6 +48,9 @@ def tree(top):
 class Story:
     def __init__(self, seed):
         self.r = random.Random(seed)
+        self.r2 = random.Random("more %d" % seed)  # for steps added later: the others stay as they were
+        self.moves = 0
+        self.dropped = False  # files were deleted that no scan has missed yet
         self.t = os.path.join(WORK, "s%d" % seed)
         shutil.rmtree(self.t, ignore_errors=True)
         self.n_drives = self.r.randint(2, 3)
@@ -242,7 +245,7 @@ class Story:
         return rows
 
     def step(self, what, kill=0.0):
-        r = self.r
+        r, r2 = self.r, self.r2
         if what == "take-in":
             away = [i for i in range(self.n_drives) if i not in self.taken]
             if not away:
@@ -266,6 +269,22 @@ class Story:
                 os.makedirs(to)
             self.run("root-move", self.db, root, to)
             self.where[root] = to
+        elif what == "folder again":
+            # The same folder, with what is in it now, has another name.
+            root = r2.choice(self.roots)
+            if os.path.isdir(self.where[root]):
+                self.moves += 1
+                to = self.p("pc", "other%d-%s" % (self.moves, root))
+                os.rename(self.where[root], to)
+                self.run("root-move", self.db, root, to)
+                self.where[root] = to
+        elif what == "drop":
+            # As it asks to: files deleted on the lost PC go here too.
+            for name, in self.sql("SELECT s.name||'/'||n.rel_path FROM parted d JOIN nodes n ON n.id=d.node_id JOIN sources s ON s.id=n.source_id WHERE d.kind=3 ORDER BY 1"):
+                root, rel = name.split("/", 1)
+                if name not in self.mine and os.path.isfile(os.path.join(self.where[root], rel)):
+                    os.unlink(os.path.join(self.where[root], rel))
+                    self.say("deleted, as it was on the lost PC: " + name)
         elif what == "restore":
             for root in self.roots:
                 os.makedirs(self.where[root], exist_ok=True)
@@ -326,8 +345,15 @@ class Story:
             kill = r.uniform(0.004, 0.08) if r.random() < often else 0.0
             before = self.killed
             self.step(x, kill)
-            self.steady = self.killed == before and x in ("scan", "catch-up")
+            self.dropped &= x != "scan" or self.killed != before
+            self.steady = self.killed == before and x in ("scan", "catch-up") and not self.dropped
             self.look()
+            for more in ("drop", "folder again"):
+                if self.r2.random() < 0.15:
+                    self.steady = False
+                    self.dropped |= more == "drop"
+                    self.step(more)
+                    self.look()
         # and then all of it, to the end
         self.say("---- to the end")
         while len(self.taken) < self.n_drives:
@@ -335,7 +361,8 @@ class Story:
             self.look()
         for x in ([] if self.restored else ["restore"]) + r.choice([["scan", "catch-up"], ["restore", "scan", "catch-up"], ["catch-up", "scan", "catch-up"], ["backup", "catch-up"]]) + ["scan"]:
             self.step(x)
-            self.steady = x in ("scan", "catch-up")
+            self.dropped &= x != "scan"
+            self.steady = x in ("scan", "catch-up") and not self.dropped
             self.look()
 
     def end(self):
@@ -355,8 +382,10 @@ class Story:
         for k in now:
             if k in want or k in left:
                 continue
-            # An older file that a killed catch-up had put aside may stay.
-            if self.killed and k.endswith(".brodalf-older") and now[k] in self.names.get(k[:-14], ()):
+            # An older file that a killed catch-up had put aside may stay; and
+            # what a killed restore had not named yet, when its folder is
+            # another one by the next restore.
+            if self.killed and (k.endswith(".brodalf-older") and now[k] in self.names.get(k[:-14], ()) or k.endswith(".brodalf-tmp") and self.moves):
                 continue
             if any(m in k or now[k] == self.mine[m] for m in self.mine):
                 continue

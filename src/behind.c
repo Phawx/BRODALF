@@ -212,7 +212,9 @@ int bd_behind_marks_tidy(bd_catalog *cat)
                    "DELETE FROM parted WHERE kind=" BD_STR(BD_PARTED_CONTENTS) " AND (NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=parted.version_id AND c.state='ok')"
                    "  OR EXISTS(SELECT 1 FROM nodes n WHERE n.id=parted.node_id AND n.deleted=0 AND n.current_version_id=parted.version_id));"
                    " DELETE FROM parted WHERE kind=" BD_STR(BD_PARTED_NAME) " AND EXISTS(SELECT 1 FROM nodes n WHERE n.id=parted.node_id AND (n.deleted<>0 OR n.rel_path=parted.rel_path"
-                   "  OR EXISTS(SELECT 1 FROM nodes o WHERE o.source_id=n.source_id AND o.rel_path=parted.rel_path AND o.deleted=0 AND o.id<>n.id)));"
+                   /* Another file has that name, and does not wait for another one itself. */
+                   "  OR EXISTS(SELECT 1 FROM nodes o WHERE o.source_id=n.source_id AND o.rel_path=parted.rel_path AND o.deleted=0 AND o.id<>n.id"
+                   "    AND NOT EXISTS(SELECT 1 FROM parted w WHERE w.node_id=o.id AND w.kind=" BD_STR(BD_PARTED_NAME) "))));"
                    " DELETE FROM parted WHERE kind=" BD_STR(BD_PARTED_DELETED) " AND EXISTS(SELECT 1 FROM nodes n WHERE n.id=parted.node_id AND (n.deleted<>0 OR n.current_version_id IS NOT parted.version_id))");
 }
 
@@ -266,6 +268,10 @@ int bd_behind_look(bd_catalog *cat, int64_t source_id)
 #define HERE_UNTIL(r)                                                                                       \
     "COALESCE((SELECT MAX(hv.first_job) FROM nodes h JOIN versions hv ON hv.id=h.current_version_id WHERE h.source_id=" r " AND h.is_dir=0 AND h.deleted=0 AND h.unread=0" \
     "  AND NOT " LOOKED("h.source_id", "h.since") " AND h.id NOT IN (SELECT id FROM temp.behind_now)),0)"
+/* SQL: file n was, as b of temp.look_base says it was, one that is deleted in
+ * the other place. */
+#define LEFT_OVER(n, b)                                                                                     \
+    "EXISTS(SELECT 1 FROM parted lp WHERE lp.node_id=" n ".id AND lp.kind=" BD_STR(BD_PARTED_DELETED) " AND lp.version_id=" b ".version_id)"
 /* Node n is as it was before the scans of the folder (b) again. */
 #define TAKE_BACK                                                                                           \
     " deleted=0, left_out=0, current_version_id=b.version_id, mtime_ns=b.mtime_ns, btime_ns=b.btime_ns, since=b.from_job"
@@ -344,7 +350,14 @@ static int judge(bd_catalog *cat, int64_t job, bd_scan_stats *stats, bd_log_fn l
         " WHERE b.state=0 AND b.rel_path IS NULL AND n.is_dir=0 AND n.left_out=0"
         " AND (n.deleted<>0 OR (v.id<>pv.id AND " BD_SQL_UNREAD("n") "=0 AND n.cloud=0"
         "   AND (NOT " LOOKED("n.source_id", "v.first_job") " OR (v.size>0 AND " HAD_HERE("n", "v") "))))"
+        " AND (n.deleted=0 OR NOT " LEFT_OVER("n", "b") ")"
         " AND " HAS_COPY("pv.id") " AND (n.id IN (SELECT node_id FROM look_waits) OR " UNKNOWN("n.source_id") ")",
+        /* One that was here still though deleted in the other place, and is
+         * not here either any more: that is no news. */
+        "CREATE TEMP TABLE IF NOT EXISTS behind_over(id INTEGER PRIMARY KEY, now INTEGER NOT NULL)",
+        "DELETE FROM temp.behind_over",
+        "INSERT INTO temp.behind_over SELECT n.id, b.now FROM temp.look_base b CROSS JOIN nodes n ON n.id=b.id WHERE b.state=0 AND n.is_dir=0 AND n.deleted<>0 AND n.deleted_ack=0"
+        " AND " UNKNOWN("n.source_id") " AND " LEFT_OVER("n", "b"),
         /* Worked on here, from an earlier version than the last: it was one
          * of those that waited; or others of the root are from before, and
          * none here is as late as that version. */
@@ -420,6 +433,10 @@ static int judge(bd_catalog *cat, int64_t job, bd_scan_stats *stats, bd_log_fn l
     int rc = 0;
     bd_history_as(cat, -1);
     for (size_t i = 0; all && !rc && i < sizeof(TAKE) / sizeof(TAKE[0]); i++) rc = run1(cat, TAKE[i], job, 0);
+    if (one(cat, "SELECT EXISTS(SELECT 1 FROM temp.behind_over)", 0) == 1) {
+        stats->files_deleted -= one(cat, "SELECT COUNT(*) FROM temp.behind_over WHERE now", 0);
+        rc = run1(cat, "UPDATE nodes SET deleted_ack=1 WHERE id IN (SELECT id FROM temp.behind_over)", 0, 0) || run1(cat, "DELETE FROM temp.scan_gone WHERE node_id IN (SELECT id FROM temp.behind_over)", 0, 0) ? -1 : 0;
+    }
     stats->files_older_here += older;
     stats->files_missing_here += all - older;
     stats->files_changed -= older_now;
@@ -460,11 +477,13 @@ int bd_behind_before_moves(bd_catalog *cat)
     /* A file found under a name that another had, with contents of that one,
      * is that one as it was before (old_names): nobody moved it now, and it is
      * no other file that is gone, though that had the same contents. One that no
-     * drive has is matched as always, or it would be lost. */
+     * drive has is matched as always, or it would be lost; so is one that was
+     * here as it is known, and has another of its names now. */
     return run1(cat, "DELETE FROM temp.scan_new WHERE node_id IN (SELECT f.id FROM temp.scan_new w CROSS JOIN nodes f ON f.id=w.node_id JOIN versions v ON v.id=f.current_version_id"
                      " WHERE EXISTS(SELECT 1 FROM folder_looks l WHERE l.source_id=f.source_id) AND f.source_id NOT IN (SELECT source_id FROM temp.root_shifts) AND " HAD_HERE("f", "v")
                      " AND NOT EXISTS(SELECT 1 FROM past e JOIN temp.scan_gone g ON g.node_id=e.node_id JOIN nodes o ON o.id=e.node_id JOIN versions ov ON ov.id=o.current_version_id"
-                     "  WHERE e.source_id=f.source_id AND e.rel_path=f.rel_path AND o.source_id=f.source_id AND ov.hash=v.hash AND NOT " HAS_COPY("ov.id") "))", 0, 0);
+                     "  WHERE e.source_id=f.source_id AND e.rel_path=f.rel_path AND o.source_id=f.source_id AND ov.hash=v.hash"
+                     "   AND (NOT " HAS_COPY("ov.id") " OR (o.id NOT IN (SELECT node_id FROM look_waits) AND NOT EXISTS(SELECT 1 FROM settings ks WHERE ks.key='" KEY "'||o.source_id)))))", 0, 0);
 }
 
 int bd_behind_scan_end(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)
@@ -897,7 +916,7 @@ static void drop_empty(const char *top, const char *path)
  * up to date. */
 static bd_status rename_as_last(bd_catalog *cat, int64_t source_id, const char *root, bd_catch_up_stats *out, bd_log_fn log, void *log_ctx)
 {
-    typedef struct { int64_t id, size, mtime; char *rel, *to; } one;
+    typedef struct { int64_t id, size, mtime; char *rel, *to; int named; } one;
     one *v = NULL;
     size_t n = 0, cap = 0;
     sqlite3_stmt *q;
@@ -916,6 +935,7 @@ static bd_status rename_as_last(bd_catalog *cat, int64_t source_id, const char *
             }
             v = p;
         }
+        v[n].named = 0;
         v[n].id = sqlite3_column_int64(q, 0);
         v[n].size = sqlite3_column_int64(q, 1);
         v[n].mtime = sqlite3_column_int64(q, 2);
@@ -927,7 +947,15 @@ static bd_status rename_as_last(bd_catalog *cat, int64_t source_id, const char *
     sqlite3_finalize(q);
     int began = s == BD_OK && n && bd_exec(cat, "BEGIN") == 0;
     if (began) bd_edit_begin(cat);
-    for (size_t i = 0; began && i < n && !bd_cancelled(cat); i++) {
+    /* One waits for the name that another gives up: each round names those
+     * that can be, and the last one says why the others cannot. */
+    for (size_t i = 0, named = 0, last = n < 2; began && !bd_cancelled(cat); i++) {
+        if (i == n) {
+            if (last) break;
+            last = !named;
+            named = i = 0;
+        }
+        if (v[i].named) continue;
         char *from = bd_path_join(root, v[i].rel), *to = bd_path_join(root, v[i].to), *link = NULL;
         bd_stat_t st, there;
         const char *why = NULL;
@@ -946,11 +974,15 @@ static bd_status rename_as_last(bd_catalog *cat, int64_t source_id, const char *
             if (!dir || bd_mkdirs(dir) != 0 || bd_rename_noreplace(from, to) == -1) why = "the disk did not take the name";
             free(dir);
         }
-        if (why) {
+        if (why && !last) {
+            /* the next round */
+        } else if (why) {
             out->files_failed++;
             bd_logf(log, log_ctx, "%s was called %s when it was backed up last, and keeps its earlier name: %s", v[i].rel, v[i].to, why);
         } else {
             out->files_renamed++;
+            v[i].named = 1;
+            named++;
             size_t top = strlen(root);
             char *first = bd_sprintf("%s/", root); /* the root itself stays */
             if (first && strlen(from) > top) drop_empty(first, from);
@@ -1054,6 +1086,25 @@ bd_status bd_behind_beside(bd_catalog *cat, int64_t source_id, bd_catch_up_stats
     return s;
 }
 
+/* The file that was where a folder is now is no more under its name. */
+static int set_gone(bd_catalog *cat, const behind_file *f)
+{
+    static const char *const SET[] = {
+        "UPDATE nodes SET deleted=1, deleted_ack=1, unread=0, unread_size=NULL, unread_ms=NULL WHERE source_id=?1 AND rel_path=?2 AND is_dir=0 AND deleted=0",
+        "DELETE FROM parted WHERE node_id IN (SELECT id FROM nodes WHERE source_id=?1 AND rel_path=?2 AND is_dir=0)",
+    };
+    int rc = 0;
+    for (size_t i = 0; !rc && i < 2; i++) {
+        sqlite3_stmt *q;
+        if (sqlite3_prepare_v2(cat->db, SET[i], -1, &q, NULL) != SQLITE_OK) return -1;
+        sqlite3_bind_int64(q, 1, f->source_id);
+        sqlite3_bind_text(q, 2, f->rel, -1, SQLITE_STATIC);
+        rc = sqlite3_step(q) == SQLITE_DONE ? 0 : -1;
+        sqlite3_finalize(q);
+    }
+    return rc;
+}
+
 static bd_status catch_up_root(bd_catalog *cat, int64_t source_id, const char *root, bd_catch_up_stats *out, bd_log_fn log, void *log_ctx)
 {
     sqlite3_stmt *q;
@@ -1133,7 +1184,10 @@ static bd_status catch_up_root(bd_catalog *cat, int64_t source_id, const char *r
             else if (bd_stat(in->path, &st) != 0) drop_empty(f->path, in->path);
         }
         if (bd_stat(f->path, &st) != 0) put_back(f, log, log_ctx);
-        else if (st.is_dir) drop_aside(cat, f, lasts, &store, out, log, log_ctx);
+        else if (st.is_dir) {
+            drop_aside(cat, f, lasts, &store, out, log, log_ctx);
+            if (set_gone(cat, f) != 0 && s == BD_OK) s = bd_fail_db(cat, "record the files brought up to date");
+        }
     }
     bd_store_close(store);
     sqlite3_finalize(u);

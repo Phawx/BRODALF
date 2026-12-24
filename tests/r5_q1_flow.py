@@ -15,6 +15,11 @@ cut      a catch-up killed part way, and the folder renamed: what it left is not
          taken for a file of its own
 killed   a scan that was killed before it was held against the last backup:
          neither the views nor a restore take what it found for a change
+three    three drives, each with a later copy of the database: names that wait
+         for one another are given in turn
+over     what was deleted there and then here too is no news, wherever the folder is
+hand     a folder that got its last name by hand
+way      a folder where a file was
 lacks    the newest copy of the database is damaged: that newer files are on
          the drive is said until they are here, taken in, or the person says so
 
@@ -60,8 +65,9 @@ def tree(top):
 
 def run(*args, code=(0, 2), has=(), lacks=()):
     e = {k: v for k, v in os.environ.items() if not k.startswith("BRODALF_") and k != "LD_PRELOAD"}
-    e.update(BRODALF_AUDIT="1", HOME=p("home"), TMPDIR=p("home"), BRODALF_STATE=p("home"), BRODALF_LOG=p("log"), BRODALF_TEST_MOUNTS=p("none"), BRODALF_TEST_VOLUMES=p("red") + ";" + p("blue"),
-             BRODALF_TEST_HW="%s=WD|S1|1000000000000|V1|sdb|i1;%s=WD|S2|1000000000000|V2|sdc|i2;%s=PC|S0|1000000000000|V0|sda|i0" % (p("red"), p("blue"), p("pc")))
+    e.update(BRODALF_AUDIT="1", HOME=p("home"), TMPDIR=p("home"), BRODALF_STATE=p("home"), BRODALF_LOG=p("log"), BRODALF_TEST_MOUNTS=p("none"), BRODALF_TEST_VOLUMES=";".join(p(d) for d in ("red", "blue", "green")),
+             BRODALF_TEST_HW="%s=WD|S1|1000000000000|V1|sdb|i1;%s=WD|S2|1000000000000|V2|sdc|i2;%s=WD|S3|1000000000000|V3|sdd|i3;%s=PC|S0|1000000000000|V0|sda|i0"
+             % (p("red"), p("blue"), p("green"), p("pc")))
     r = subprocess.run([CLI] + list(args), env=e, cwd=p(), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=120)
     flat = " ".join(r.stdout.split())
     if r.returncode not in code:
@@ -291,6 +297,110 @@ run("restore", DB(), docs, "--root", "Docs")
 run("scan", DB(), has=(NOTE,))
 run("catch-up", DB(), "--keep")
 run("scan", DB(), lacks=(NOTE,))
+
+# Three drives, each with a later copy of the database than the one before. A
+# file got the name another had, which has its earlier name here still: its own
+# older version is here under its earlier name, and is not missing.
+for case in ("three", "three-gone", "three-back"):
+    shutil.rmtree(p(), ignore_errors=True)
+    for d in ("pc/Docs/old", "red", "blue", "green", "home"):
+        os.makedirs(p(d))
+    docs = p("pc", "Docs")
+    for k in ("one.txt", "two.txt", "keep.txt", "old/x.txt"):
+        put(os.path.join(docs, k), k + " at first")
+    run("new", DB(), docs)
+    for d in ("red", "blue", "green"):
+        run("drive", DB(), p(d), d.capitalize(), "--new")
+    run("backup", DB(), p("red"), p("blue"), p("green"), "--scan")
+    os.rename(docs + "/two.txt", docs + "/old/two.txt")
+    put(docs + "/one.txt", "one, longer than it was")
+    run("backup", DB(), p("blue"), "--scan")
+    os.rename(docs + "/one.txt", docs + "/two.txt")
+    if case == "three-back":
+        run("scan", DB())
+    if case != "three":
+        os.unlink(docs + "/two.txt")
+    run("backup", DB(), p("green"), "--scan")
+    last = tree(docs)
+    shutil.rmtree(p("pc"))
+    os.makedirs(docs)
+    run("recover", p("red"), DB())
+    run("restore", DB(), docs, "--root", "Docs")
+    run("scan", DB())
+    run("take-in", DB(), p("blue"), has=("one.txt: an older version is here", "two.txt: was called old/two.txt"))
+    run("take-in", DB(), p("green"), lacks=("not here",))
+    run("scan", DB(), has=(" 0 changed",), lacks=("not here",))
+    for _ in range(3):
+        run("catch-up", DB())
+        run("scan", DB())
+    now = tree(docs)
+    if case != "three":
+        run("scan", DB(), has=("still here though deleted",))
+        if now.pop("one.txt", "") != "one.txt at first":
+            bad("a file deleted there was brought up to date")
+    if now != last:
+        bad("the files are %r, last were %r" % (now, last))
+
+# Deleted on the lost PC, still here, and then deleted here too; the folder is
+# renamed before a scan sees it. And a folder is where a file was.
+case = "over"
+last = lost_pc(case)
+run("recover", p("red"), DB())
+docs = p("pc", "Docs")
+os.makedirs(docs)
+run("restore", DB(), docs, "--root", "Docs")
+run("scan", DB())
+os.rename(p("blue-off"), p("blue"))
+run("take-in", DB(), p("blue"), has=("gone.txt",))
+run("catch-up", DB(), has=("still here though", "gone.txt"))
+run("scan", DB(), has=("still here though", "gone.txt"))
+for name in set(tree(docs)) - set(last):
+    os.unlink(os.path.join(docs, name))
+os.rename(docs, docs + "2")
+run("root-move", DB(), "Docs", docs + "2")
+run("scan", DB(), has=(" 0 deleted",), lacks=CLAIMS)
+run("catch-up", DB(), lacks=CLAIMS)
+if tree(docs + "2") != last:
+    bad("the files are %r, last were %r" % (tree(docs + "2"), last))
+
+# The person gives a folder its last name: its files moved, and are no new ones.
+case = "hand"
+lost_pc(case)
+run("recover", p("red"), DB())
+docs = p("pc", "Docs")
+os.makedirs(docs)
+run("restore", DB(), docs, "--root", "Docs")
+run("scan", DB())
+os.rename(p("blue-off"), p("blue"))
+run("take-in", DB(), p("blue"), has=("Letters/a.txt: was called Letters old/a.txt",))
+os.rename(docs + "/Letters", docs + "/Letters old")
+run("scan", DB(), has=(" 0 new, 0 changed", " 0 deleted"), lacks=("Letters/", "Letters old/a.txt "))
+
+case = "way"
+shutil.rmtree(p(), ignore_errors=True)
+for d in ("pc/Docs", "red", "blue", "home"):
+    os.makedirs(p(d))
+docs = p("pc", "Docs")
+for k in ("a.txt", "b.txt", "keep.txt"):
+    put(os.path.join(docs, k), k + " at first")
+run("new", DB(), docs)
+run("drive", DB(), p("red"), "Red", "--new")
+run("drive", DB(), p("blue"), "Blue", "--new")
+run("backup", DB(), p("red"), p("blue"), "--scan")
+os.unlink(docs + "/a.txt")
+put(docs + "/a.txt/in/b.txt", "in a folder now")
+run("backup", DB(), p("blue"), "--scan")
+last = tree(docs)
+shutil.rmtree(p("pc"))
+os.makedirs(docs)
+run("recover", p("red"), DB())
+run("restore", DB(), docs, "--root", "Docs")
+run("scan", DB())
+run("take-in", DB(), p("blue"))
+run("catch-up", DB(), lacks=CLAIMS)
+run("scan", DB(), has=(" 0 changed",), lacks=CLAIMS)
+if tree(docs) != last:
+    bad("the files are %r, last were %r" % (tree(docs), last))
 
 if failures:
     print("%d failed" % len(failures))

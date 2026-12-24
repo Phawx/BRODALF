@@ -1031,6 +1031,25 @@ static int live(taking *k, int64_t id)
     return one(k->cat, sql) == 1;
 }
 
+/* A folder has the place of this file in the other place, where the file is
+ * deleted; here it is as both had it. Bringing the files up to date puts it
+ * aside. */
+static int gives_way(taking *k, int64_t file)
+{
+    char sql[200];
+    snprintf(sql, sizeof(sql), "SELECT 1 FROM main.parted WHERE node_id=%lld AND kind=" BD_STR(BD_PARTED_DELETED), (long long)file);
+    if (one(k->cat, sql) == 1) return 1;
+    story s = {0};
+    int yes = story_read(k, 0, file, &s) == 0 && s.n;
+    for (size_t i = 0; i < s.n; i++) s.v[i].ours = job_is_ours(k, s.v[i].job);
+    if (yes) {
+        since_alike did = since_of(&s);
+        yes = did.alike && !did.changed;
+    }
+    story_free(&s);
+    return yes;
+}
+
 /* The folder of the file at rel, made or there again when alive is set: its
  * row, 0 when it is in the root itself, -1 when a file is in the way or on
  * an error (*bad). */
@@ -1041,7 +1060,7 @@ static int64_t folder_for(taking *k, int64_t root, const char *rel, int alive, i
         char *part = bd_sprintf("%.*s", (int)(e - rel), rel);
         if (!part) { *bad = 1; return -1; }
         int64_t id = node_at(k, root, part, 1), file = alive ? node_at(k, root, part, 0) : 0;
-        if (file && live(k, file)) {
+        if (file && live(k, file) && !gives_way(k, file)) {
             free(part);
             return -1;
         }
@@ -1080,10 +1099,12 @@ typedef struct moving {
     int alive, stays;
     int64_t left;  /* a file with the contents of this version is under the earlier name on this PC; 0 none */
     int64_t left_mtime, left_btime;
+    int unread;    /* nodes.unread and unread_size of one that stays where it is here */
+    int64_t unread_size;
 } moving;
 
 /* Takes over s. */
-static int place_later(taking *k, int64_t node, const was *here, const was *to, story *s, const was *end, int left)
+static int place_later(taking *k, int64_t node, const was *here, const was *to, story *s, const was *end, int left, int unread, int64_t unread_size)
 {
     if (k->n_moves == k->cap_moves) {
         size_t cap = k->cap_moves ? k->cap_moves * 2 : 64;
@@ -1102,6 +1123,8 @@ static int place_later(taking *k, int64_t node, const was *here, const was *to, 
     m->end = *end;
     m->end.rel = NULL;
     m->alive = there(end);
+    m->unread = unread;
+    m->unread_size = unread_size;
     if (left) {
         m->left = here->version;
         m->left_mtime = here->mtime;
@@ -1177,7 +1200,7 @@ static int place_held(taking *k, const moving *m)
     for (const char *e = strchr(m->to, '/'); e && !held; e = strchr(e + 1, '/')) {
         char *part = bd_sprintf("%.*s", (int)(e - m->to), m->to);
         int64_t file = part ? node_at(k, m->root, part, 0) : 0;
-        held = !part || (file && !leaves(k, file) && live(k, file));
+        held = !part || (file && !leaves(k, file) && live(k, file) && !gives_way(k, file));
         free(part);
     }
     return held;
@@ -1223,6 +1246,41 @@ static int left_here(taking *k, const moving *m)
     return bad || bd_exec(k->cat, sql) != 0 ? -1 : 0;
 }
 
+/* The file of m, which was to get another place and stays, is on this PC as
+ * it was: as it was backed up last, an older version of that, or one that is
+ * deleted in the other place. 0, or -1. */
+static int stays_here(taking *k, moving *m)
+{
+    char sql[600];
+    if (!m->alive) {
+        if (!m->left) return 0;
+        bd_history_as(k->cat, k->job);
+        snprintf(sql, sizeof(sql),
+                 "UPDATE main.nodes SET deleted=0, deleted_ack=0, unread=0, unread_ms=NULL, unread_size=NULL, current_version_id=%lld, size=(SELECT size FROM main.versions WHERE id=%lld), mtime_ns=%lld, btime_ns=%lld WHERE id=%lld",
+                 (long long)m->left, (long long)m->left, (long long)m->left_mtime, (long long)m->left_btime, (long long)m->node);
+        int rc = bd_exec(k->cat, sql);
+        bd_history_as(k->cat, -1);
+        if (rc != 0 || parted_set(k, m->node, BD_PARTED_DELETED, m->left, NULL) != 0) return -1;
+        m->end.state = 0;
+        m->end.version = m->left;
+        m->end.mtime = m->left_mtime;
+        m->end.btime = m->left_btime;
+        k->st->deleted++;
+        return 0;
+    }
+    snprintf(sql, sizeof(sql), "SELECT unread FROM main.nodes WHERE id=%lld", (long long)m->node);
+    int64_t was_marked = one(k->cat, sql);
+    if (was_marked < 0) return -1;
+    if (was_marked == m->unread) return 0;
+    k->st->missing += (m->unread == BD_UNREAD_MISSING_NO) - (was_marked == BD_UNREAD_MISSING_NO);
+    k->st->older += (m->unread == BD_UNREAD_OLDER_NO) - (was_marked == BD_UNREAD_OLDER_NO);
+    char size[32] = "NULL";
+    if (m->unread && m->unread != BD_UNREAD_MISSING_NO && m->unread_size >= 0) snprintf(size, sizeof(size), "%lld", (long long)m->unread_size);
+    snprintf(sql, sizeof(sql), "UPDATE main.nodes SET unread=%d, unread_ms=CASE WHEN %d THEN COALESCE(unread_ms, (SELECT started_ms FROM main.jobs WHERE id=%lld)) END, unread_size=%s WHERE id=%lld",
+             m->unread, m->unread, (long long)k->job, size, (long long)m->node);
+    return bd_exec(k->cat, sql);
+}
+
 static bd_status places_give(taking *k)
 {
     if (!k->n_moves) return BD_OK;
@@ -1244,7 +1302,8 @@ static bd_status places_give(taking *k)
         char *other = NULL;
         int bad = 0;
         if (m->stays && m->here) {
-            /* It keeps the name it has here. */
+            /* It keeps the name it has here, and the file is there under it. */
+            if (stays_here(k, m) != 0) return fails(k);
             if (m->alive && m->root == m->here_root) {
                 if (parted_set(k, m->node, BD_PARTED_NAME, 0, m->to) != 0) return fails(k);
                 k->st->renamed++;
@@ -1426,7 +1485,7 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
                  (long long)(parent > 0 ? parent : 0), gone, gone, left, (long long)end.version, (long long)end.mtime, (long long)end.btime, (long long)end.version, (long long)id,
                  missing ? BD_UNREAD_MISSING_NO : 0, missing ? "(SELECT started_ms FROM main.jobs WHERE id=(SELECT MAX(id) FROM main.jobs))" : "NULL", (long long)node);
         if (left) end.state |= BD_PAST_DELETED;
-        if (bd_exec(cat, sql) != 0 || (held ? place_later(k, node, NULL, &now, &all, &end, 0) : story_ends(k, &all, &end) != 0 || story_write(k, node, &all) != 0)) goto fail;
+        if (bd_exec(cat, sql) != 0 || (held ? place_later(k, node, NULL, &now, &all, &end, 0, 0, 0) : story_ends(k, &all, &end) != 0 || story_write(k, node, &all) != 0)) goto fail;
         if (blocked && !is_dir && want && parted_set(k, node, BD_PARTED_CONTENTS, want->mine, NULL) != 0) goto fail;
         if (blocked && !is_dir) k->st->both++;
         if (!is_dir) k->st->files++;
@@ -1439,6 +1498,8 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
     was here = m.v[m.n - 1];
     snprintf(sql, sizeof(sql), "SELECT unread FROM main.nodes WHERE id=%lld", (long long)node);
     int unread = (int)one(cat, sql), behind = unread >= BD_UNREAD_OLDER_NO;
+    snprintf(sql, sizeof(sql), "SELECT COALESCE(CASE WHEN unread<>0 THEN unread_size END, size, -1) FROM main.nodes WHERE id=%lld", (long long)node);
+    int64_t size_here = one(cat, sql);
     int m_changed = m_did.changed || (here.state & ~(BD_PAST_DELETED | BD_PAST_LEFT_OUT)) != 0, m_moved = m_did.moved && !name_unsettled(k, node);
     /* No scan found it in its folder on this PC, or that it is not: its row
      * only says how it was backed up last, and does so again. */
@@ -1448,6 +1509,25 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
      * where another file has its name now, there or here, or it is in
      * another root. The file under the earlier name is then for a scan to
      * tell of, and it is not here itself. */
+    /* An older version waited here for one that is deleted there: it waits for
+     * nothing then. It is what is still here, though deleted. */
+    if (unread == BD_UNREAD_OLDER_NO && how != HOW_BESIDE && t_gone && !m_changed && there(&here)) {
+        snprintf(sql, sizeof(sql), "SELECT COALESCE((SELECT v.id FROM main.nodes n JOIN main.versions v ON v.node_id=n.id AND v.id<>n.current_version_id AND v.size=n.unread_size"
+                                   " WHERE n.id=%lld ORDER BY v.version_no DESC LIMIT 1),0)", (long long)node);
+        int64_t old = one(cat, sql);
+        if (old < 0) goto fail;
+        if (old) {
+            here.version = old;
+            snprintf(sql, sizeof(sql), "SELECT mtime_ns FROM main.versions WHERE id=%lld", (long long)old);
+            here.mtime = one(cat, sql);
+            snprintf(sql, sizeof(sql), "UPDATE main.nodes SET unread=0, unread_size=NULL, unread_ms=NULL, current_version_id=%lld, size=%lld, mtime_ns=%lld,"
+                                       " ctime_ns=" BD_STR(BD_CTIME_READ_AGAIN) ", data_size=NULL, data_bytes=NULL WHERE id=%lld",
+                     (long long)old, (long long)size_here, (long long)here.mtime, (long long)node);
+            if (bd_exec(cat, sql) != 0) goto fail;
+            k->st->older--;
+            unread = behind = 0;
+        }
+    }
     int moves = how != HOW_BESIDE && t_moved && !m_moved && !same_place(&here, &now), renamed = 0;
     int64_t at = moves ? node_at(k, now.root, now.rel, 0) : 0;
     if (moves && !not_here && !(here.root != now.root || place_wanted(k, here.root, here.rel, id) || (at && at != node))) moves = 0, renamed = 1;
@@ -1483,7 +1563,9 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
         end.btime = now.btime;
         if (parted_drop(k, node, v, nv) != 0) goto fail;
     }
-    /* What is so of the file on this PC then. */
+    /* What is so of the file on this PC then; and should another hold the
+     * place it was to get (stays_here). */
+    int stays = unknown ? 0 : older && !behind ? there(&here) ? BD_UNREAD_OLDER_NO : BD_UNREAD_MISSING_NO : unread;
     if (!there(&end)) mark = older || end.state != here.state ? 0 : unread;
     else if (moves ? root_unknown(k, now.root) : unknown) mark = 0;
     else if (moves) mark = BD_UNREAD_MISSING_NO;
@@ -1516,7 +1598,7 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
         }
     }
     if (how != HOW_BESIDE &&
-        (moves ? place_later(k, node, &here, &now, &all, &end, !not_here && !unread && there(&here) && here.version) != 0 : story_ends(k, &all, &end) != 0 || story_write(k, node, &all) != 0)) goto fail;
+        (moves ? place_later(k, node, &here, &now, &all, &end, !not_here && !unread && there(&here) && here.version, stays, size_here) != 0 : story_ends(k, &all, &end) != 0 || story_write(k, node, &all) != 0)) goto fail;
 map:
     if (node && added) {
         snprintf(sql, sizeof(sql), "INSERT OR IGNORE INTO temp.take_order VALUES(%lld)", (long long)node);

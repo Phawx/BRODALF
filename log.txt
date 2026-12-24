@@ -1,0 +1,142 @@
+
+########## de  t=1
+$ brodalf-cli new C:\w\one.brodalf C:\one\Documents C:\one\Pictures
+will back up C:\one\Documents
+will back up C:\one\Pictures
+created C:\w\one.brodalf (database 8a19a533-a56f-4fdc-8bd5-c96ef875ca30)
+scan it next:  brodalf-cli scan C:\w\one.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\w\one.brodalf Z:\ Red
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\one.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\w\one.brodalf Y:\ Blue
+set up Y:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\one.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\w\one.brodalf --plugged --scan
+"Blue" is plugged in at Y:\, "Red" at Z:\
+  scanning C:\one\Documents
+  scanning C:\one\Pictures
+scanned 200 files in 7 folders: 200 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Blue: 200 copied (452 KB), 0 already there, 0 failed
+Red: 200 copied (452 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  200 of 200 files, 452 KB of 452 KB, on "Red"; 200 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  200 of 200 files, 452 KB of 452 KB, on "Blue"; 200 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\one.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+windows: [('one.brodalf - BRODALF', 'BrodalfMain')]
+press 'Später'
+windows: [('one.brodalf - BRODALF', 'BrodalfMain')]
+shot de-tab
+-- [de-tab] window 'one.brodalf - BRODALF' BrodalfMain
+   Button: 'Jetzt scannen'
+   Button: 'Sichern...'
+   Button: 'Laufwerk prüfen...'
+   Button: 'Wiederherstellen...'
+   Button: 'Laufwerke...'
+   Button: 'Einstellungen...'
+   Button: 'Gefährdete Dateien (130)...'
+   Button: 'Geänderte Dateien ansehen...'
+   Button: 'Red trennen'
+   Button: 'Auswahl in „Dateien“ wiederherstellen...'
+   Button: 'Alles wiederherstellen...'
+   Button: 'Gelöschte Dateien wiederherstellen...'
+   Button: 'Geänderte Dateien wiederherstellen, wie sie waren...'
+   Button: 'Auf Laufwerke wartende Wiederherstellung fortsetzen' (grey)
+   Button: 'Im Explorer öffnen' (grey)
+   Button: 'In einem Fenster anzeigen...' (grey)
+   Button: 'Liste leeren' (grey)
+   Button: 'Protokoll ausblenden'
+   Button: 'Schließen'
+   Text: 'Datenbank: one.brodalf'
+   Text: 'Ziel: 2 Kopien an 2 Orten'
+   Text: 'Letzter Scan heute um 21:48'
+   Button: 'Close'
+-- log: 2026-12-24 21:47:45  BRODALF 0.29.0 started
+   2026-12-24 21:47:45  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+   2026-12-24 21:47:45  1 backup drive is plugged in.
+   2026-12-24 21:47:45  Red is plugged in.
+   2026-12-24 21:47:45  Scanning C:\one\Documents
+   2026-12-24 21:47:46  Scanning C:\one\Pictures
+   2026-12-24 21:47:46  Scan done: 200 files. Since the last scan: 0 new, 130 changed, 0 moved or renamed, 0 deleted; 38 KB read.
+   2026-12-24 21:48:03  BRODALF 0.29.0 started
+   2026-12-24 21:48:04  Datenbank geöffnet. Ihre Quellordner werden gescannt, um Änderungen seit dem letzten Scan zu finden. Gesichert wird erst, wenn Sie auf „Sichern“ klicken.
+   2026-12-24 21:48:04  1 Sicherungslaufwerk ist angeschlossen.
+   2026-12-24 21:48:04  Red ist angeschlossen.
+   2026-12-24 21:48:04  Scannen: C:\one\Documents
+   2026-12-24 21:48:04  Scannen: C:\one\Pictures
+   2026-12-24 21:48:04  Scan abgeschlossen: 200 Dateien. Seit dem letzten Scan: 0 neu, 0 geändert, 0 verschoben oder umbenannt, 0 gelöscht; 0 Bytes gelesen.
+press 'Alles wiederherstellen...'
+shot de-only-changed
+-- [de-only-changed] window 'BRODALF' #32770
+   Text: '130 Dateien hier wurden geändert, bei einer Änderung vieler Dateien auf einmal'
+   Text: 'So sieht es aus, wenn Ransomware Ihre Dateien verschlüsselt. Ihre Laufwerke haben die Dateien, wie sie davor waren.'
+   Button: 'Die Dateien so wiederherstellen, wie sie vor der Änderung waren'
+   Button: 'Wiederherstellen, was jetzt in den Ordnern ist'
+   Button: 'Abbrechen'
+   Button: 'Close'
+-- log: 2026-12-24 21:47:45  BRODALF 0.29.0 started
+   2026-12-24 21:47:45  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+   2026-12-24 21:47:45  1 backup drive is plugged in.
+   2026-12-24 21:47:45  Red is plugged in.
+   2026-12-24 21:47:45  Scanning C:\one\Documents
+   2026-12-24 21:47:46  Scanning C:\one\Pictures
+   2026-12-24 21:47:46  Scan done: 200 files. Since the last scan: 0 new, 130 changed, 0 moved or renamed, 0 deleted; 38 KB read.
+   2026-12-24 21:48:03  BRODALF 0.29.0 started
+   2026-12-24 21:48:04  Datenbank geöffnet. Ihre Quellordner werden gescannt, um Änderungen seit dem letzten Scan zu finden. Gesichert wird erst, wenn Sie auf „Sichern“ klicken.
+   2026-12-24 21:48:04  1 Sicherungslaufwerk ist angeschlossen.
+   2026-12-24 21:48:04  Red ist angeschlossen.
+   2026-12-24 21:48:04  Scannen: C:\one\Documents
+   2026-12-24 21:48:04  Scannen: C:\one\Pictures
+   2026-12-24 21:48:04  Scan abgeschlossen: 200 Dateien. Seit dem letzten Scan: 0 neu, 0 geändert, 0 verschoben oder umbenannt, 0 gelöscht; 0 Bytes gelesen.
+windows: [('one.brodalf - BRODALF', 'BrodalfMain')]
+press 'Alles wiederherstellen...'
+press 'Wiederherstellen, was jetzt in den Ordnern ist'
+shot de-next
+-- [de-next] window 'Wählen Sie, wohin die wiederhergestellten Dateien sollen.' #32770
+   Button: '&Help'
+   Button: 'Organize'
+   Button: 'New folder'
+   ListItem: 'Visual Studio 18'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   Text: 'Jeder Quellordner erhält einen nach ihm benannten Ordner; dort wird nichts überschrieben.'
+   Text: 'Folder:'
+   Edit: 'Folder:'
+   Button: 'Diesen Ordner wählen'
+   Button: 'Cancel'
+   Button: 'Back (Alt + Left Arrow)' (grey)
+   Button: 'Forward (Alt + Right Arrow)' (grey)
+   Button: 'Recent locations' (grey)
+   Button: 'Up to "Desktop" (Alt + Up Arrow)'
+   Button: 'Previous Locations'
+   Button: 'Refresh "Documents" (F5)'
+   Edit: '\r'
+   Button: 'Search'
+   Button: 'Close'
+-- log: 2026-12-24 21:48:03  BRODALF 0.29.0 started
+   2026-12-24 21:48:04  Datenbank geöffnet. Ihre Quellordner werden gescannt, um Änderungen seit dem letzten Scan zu finden. Gesichert wird erst, wenn Sie auf „Sichern“ klicken.
+   2026-12-24 21:48:04  1 Sicherungslaufwerk ist angeschlossen.
+   2026-12-24 21:48:04  Red ist angeschlossen.
+   2026-12-24 21:48:04  Scannen: C:\one\Documents
+   2026-12-24 21:48:04  Scannen: C:\one\Pictures
+   2026-12-24 21:48:04  Scan abgeschlossen: 200 Dateien. Seit dem letzten Scan: 0 neu, 0 geändert, 0 verschoben oder umbenannt, 0 gelöscht; 0 Bytes gelesen.
+   2026-12-24 21:48:19  BRODALF 0.29.0 started
+   2026-12-24 21:48:19  Datenbank geöffnet. Ihre Quellordner werden gescannt, um Änderungen seit dem letzten Scan zu finden. Gesichert wird erst, wenn Sie auf „Sichern“ klicken.
+   2026-12-24 21:48:19  1 Sicherungslaufwerk ist angeschlossen.
+   2026-12-24 21:48:19  Red ist angeschlossen.
+   2026-12-24 21:48:20  Scannen: C:\one\Documents
+   2026-12-24 21:48:20  Scannen: C:\one\Pictures
+   2026-12-24 21:48:20  Scan abgeschlossen: 200 Dateien. Seit dem letzten Scan: 0 neu, 0 geändert, 0 verschoben oder umbenannt, 0 gelöscht; 0 Bytes gelesen.

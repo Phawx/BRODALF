@@ -1,0 +1,300 @@
+
+################ pulled out mid-backup, plugged in again, then the PC is lost: plain
+$ brodalf-cli new C:\Users\Public\plain\home.brodalf C:\Users\Public\plain\Pictures
+will back up C:\Users\Public\plain\Pictures
+created C:\Users\Public\plain\home.brodalf (database a6c2705c-214a-42c8-bbd3-181543c0c3be)
+scan it next:  brodalf-cli scan C:\Users\Public\plain\home.brodalf
+[exit 0]
+
+$ brodalf-cli target C:\Users\Public\plain\home.brodalf 1
+note: no drive of yours counts, each on a separate disk: set up 1 drive more, on other disks, before every file can have 1 copy (brodalf-cli drive C:\Users\Public\plain\home.brodalf <drive folder> <name>)
+goal: 1 copy of every file, in 1 place
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Public\plain\home.brodalf Z:\ Red
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Users\Public\plain\home.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\plain\home.brodalf Z:\
+backup: 20 copied (781 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  20 of 20 files, 781 KB of 781 KB, on "Red"; 20 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\plain\home.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+windows: [('home.brodalf - BRODALF', 'BrodalfMain')]
+
+===== plain-open 21:06:41
+shot 001-plain-open
+LOG+ 
+
+===== plain-pulled 21:06:44
+shot 002-plain-mid
+job runs True
+DIALOG 'BRODALF': [('Text', 'Red was unplugged or stopped answering'), ('Text', 'What was done until then is kept. Plug Red in again, then back up to it again: a backup copies only what the drive is still missing.'), ('Button', 'Show the app log'), ('Button', 'Close'), ('Button', 'Close')]
+shot 003-plain-pulled-BRODALF
+   -> pressed Close
+shot 004-plain-pulled
+LOG+ 9:06:52 PM   Red stopped answering or was unplugged, so nothing more is copied to it.
+9:06:52 PM   Red stopped answering or was unplugged during the backup. The copies finished before are kept, and nothing on it was marked missing. Plug it in again and back up again.
+9:06:54 PM   No backup drive is plugged in.
+
+
+===== plain-back 21:06:57
+shot 005-plain-back
+LOG+ 9:06:57 PM   1 backup drive is plugged in.
+9:06:57 PM   Red is plugged in.
+
+
+===== plain-local 21:07:09
+shot 006-plain-local
+LOG+ 
+[BrodalfMain] 'home.brodalf - BRODALF'
+  id=107 Button enabled=True '&Scan now'
+  id=108 Button enabled=True '&Back up...'
+  id=109 Button enabled=True '&Check drive...'
+  id=110 Button enabled=True '&Restore...'
+  id=112 Button enabled=True '&Drives...'
+  id=111 Button enabled=True 'Settin&gs...'
+  id=113 Button enabled=True 'Files at ris&k (564)...'
+  id=122 BrodalfHeader enabled=True ''
+  id=125 Button enabled=True 'Back up to Red'
+  id=707 Button enabled=True 'Change...'
+  id=705 Button enabled=True 'Add another drive...'
+  id=0 BrodalfPage enabled=True ''
+  id=222 Button enabled=True 'Set up a drive...'
+  id=223 Button enabled=True 'Back up to it'
+  id=225 Button enabled=True 'Check every copy'
+  id=236 Button enabled=True 'More ▾'
+  id=237 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=238 Edit enabled=True 'Red\r\n    Plugged in now at Z:\\\r\n    Holds 260 MB of copies; 156 not checked yet (the oldest written 12/24/2026 9:06 PM)\r\n    Set up 12/24/2026 9:06 PM, 156 copies recorded\r\n\r\nWhere it stands\r\n    156 files as they are now (260 MB)\r\n    564 not on it at all (1.1 GB)\r\n    Last backup 12/24/2026 9:06 PM: failed, 136 files copied, 1 failed\r\n    156 copies were never checked since they were written (Check drive...)\r\n    Database copy on it: version 6, written 12/24/2026 9:06 PM\r\n    Database copies: 2 (26 KB; one more at each backup, none is ever removed)\r\n    BRODALF\'s other files: 10 MB: the lists beside the database copies, the program and READ ME.txt\r\n\r\nDisk: Msft Virtual Disk, 5.9 GB, Virtual disk file\r\nVolume "Redpla" (NTFS, serial E2A5-9DAC)\r\nRead from the drive 12/24/2026 9:06 PM\r\n5.6 GB free of 5.9 GB when last seen\r\n'
+  id=150 SysTabControl32 enabled=True ''
+  id=124 BrodalfJob enabled=True ''
+  id=126 Button enabled=True 'Back up again'
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True '9:06:37 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n9:06:37 PM   1 backup drive is plugged in.\r\n9:06:37 PM   Red is plugged in.\r\n9:06:37 PM   Scanning C:\\Users\\Public\\plain\\Pictures\r\n9:06:37 PM   Scan done: 720 files. Since the last scan: 700 new, 0 changed, 0 moved or renamed, 0 deleted; 1.3 GB read.\r\n9:06:52 PM   Red stopped answering or was unplugged, so nothing more is copied to it.\r\n9:06:52 PM   Red stopped answering or was unplugged during the backup. The copies finished before are kept, and nothing on it was marked missing. Plug it in again and back up again.\r\n9:06:54 PM   No backup drive is plugged in.\r\n9:06:57 PM   1 backup drive is plugged in.\r\n9:06:57 PM   Red is plugged in.\r\n'
+  id=103 msctls_statusbar32 enabled=True 'Database: home.brodalf'
+$ brodalf-cli need C:\Users\Public\plain\home.brodalf
+564 of 720 files (1.1 GB) have no copy yet
+back up to it next:
+  Red: would help 564 files (1.1 GB), 5.6 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\Users\Public\plain\home.brodalf "Red"
+which files: brodalf-cli at-risk C:\Users\Public\plain\home.brodalf
+[exit 2]
+
+$ brodalf-cli status C:\Users\Public\plain\home.brodalf
+Red  [plugged in at Z:\]
+  up to date:    156 files (260 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     564 files (1.1 GB)
+  last backup:   2026-12-24 21:06, the drive went away during it: 136 copied
+  last check:    never
+  database copy: revision 6, written 2026-12-24 21:06
+  database:      2 copies of the database (26 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 156 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [+++.................]  19%  156 of 720 files, 260 MB of 1.3 GB, on "Red"; 156 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\plain\home.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+SAID to be on Red: 156 ; their bytes are on it: 156
+$ brodalf-cli recover Z:\ C:\Users\Public\plain\recovered.brodalf
+looking for database copies in Z:\
+  database a6c2705c-214a-42c8-bbd3-181543c0c3be: revision 6, saved 2026-12-24 21:06 (Z:/BRODALF/a6c2705c-214a-42c8-bbd3-181543c0c3be/catalog-r00000006-c326a9ec.brodalf)
+    20 files in Pictures
+  scanning C:\Users\Public\plain\Pictures
+  backup root C:\Users\Public\plain\Pictures is not reachable; skipped (nothing marked deleted)
+recovered the database to C:\Users\Public\plain\recovered.brodalf from Z:/BRODALF/a6c2705c-214a-42c8-bbd3-181543c0c3be/catalog-r00000006-c326a9ec.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+A check of copies done after the last backup is in no copy of the database (a check writes none to
+the drive): copies it found damaged count as good again. A check of each drive finds them again:
+  brodalf-cli check C:\Users\Public\plain\recovered.brodalf "Red"
+  Pictures was at C:\Users\Public\plain\Pictures, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+$ brodalf-cli restore C:\Users\Public\plain\recovered.brodalf C:\Users\Public\plain\got
+"Red" is plugged in at Z:\
+restoring into C:\Users\Public\plain\got (the files go straight in, in their folders)
+restore: 20 restored (781 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+GIVEN BACK right: 20 of 156
+$ brodalf-cli check C:\Users\Public\plain\recovered.brodalf Z:\
+check: 20 copies: 20 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli status C:\Users\Public\plain\recovered.brodalf
+Red  [plugged in at Z:\]
+  up to date:    20 files (781 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-24 21:06: 20 copied
+  last check:    2026-12-24 21:07 (every copy: nothing wrong found)
+  database copy: revision 6, written 2026-12-24 21:06
+  database:      2 copies of the database (26 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [####################] 100%  20 of 20 files, 781 KB of 781 KB, on "Red"
+backup root Pictures (C:\Users\Public\plain\Pictures) cannot be found: it is left out of backups. Plug in its drive, or say where
+it is now:  brodalf-cli root-move C:\Users\Public\plain\recovered.brodalf Pictures <its folder now>
+[exit 0]
+
+
+################ pulled out mid-backup, plugged in again, then the PC is lost: enc
+$ brodalf-cli new C:\Users\Public\enc\home.brodalf C:\Users\Public\enc\Pictures
+will back up C:\Users\Public\enc\Pictures
+created C:\Users\Public\enc\home.brodalf (database f5a1160c-a12d-46f9-82c7-d6183ab7b9f6)
+scan it next:  brodalf-cli scan C:\Users\Public\enc\home.brodalf
+[exit 0]
+
+$ brodalf-cli target C:\Users\Public\enc\home.brodalf 1
+note: no drive of yours counts, each on a separate disk: set up 1 drive more, on other disks, before every file can have 1 copy (brodalf-cli drive C:\Users\Public\enc\home.brodalf <drive folder> <name>)
+goal: 1 copy of every file, in 1 place
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Public\enc\home.brodalf Y:\ Red --encrypt
+set up Y:\ as "Red", encrypted
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Users\Public\enc\home.brodalf Y:\ write
+If the passphrase is ever forgotten, a recovery key is the only other way in. Make one now and
+print its sheet:  brodalf-cli recovery-key C:\Users\Public\enc\home.brodalf --sheet recovery-sheet.html
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\enc\home.brodalf Y:\
+backup: 20 copied (781 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  20 of 20 files, 781 KB of 781 KB, on "Red"; 20 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\enc\home.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+windows: [('home.brodalf - BRODALF', 'BrodalfMain')]
+
+===== enc-open 21:07:34
+shot 007-enc-open
+LOG+ 
+
+===== enc-pulled 21:07:38
+shot 008-enc-mid
+job runs False
+DIALOG 'Enter the passphrase': [('Text', 'This drive is encrypted. Enter the passphrase to back up to it. There is no recovery key: only the passphrase opens the encrypted copies.'), ('Edit', 'This drive is encrypted. Enter the passphrase to back up to it. There is no recovery key: only the passphrase opens the encrypted copies.'), ('CheckBox', 'Show'), ('Button', 'OK'), ('Button', 'Cancel'), ('Button', 'Close')]
+shot 009-enc-pulled-Enter the passphrase
+   -> pressed Close
+shot 010-enc-pulled
+LOG+ 9:07:52 PM   No backup drive is plugged in.
+
+
+===== enc-back 21:07:55
+shot 011-enc-back
+LOG+ 
+
+===== enc-local 21:07:59
+shot 012-enc-local
+LOG+ 
+[BrodalfMain] 'home.brodalf - BRODALF'
+  id=107 Button enabled=True '&Scan now'
+  id=108 Button enabled=True '&Back up...'
+  id=109 Button enabled=True '&Check drive...'
+  id=110 Button enabled=True '&Restore...'
+  id=112 Button enabled=True '&Drives...'
+  id=111 Button enabled=True 'Settin&gs...'
+  id=113 Button enabled=True 'Files at ris&k (700)...'
+  id=122 BrodalfHeader enabled=True ''
+  id=125 Button enabled=True 'Back up to Red'
+  id=707 Button enabled=True 'Change...'
+  id=705 Button enabled=True 'Add another drive...'
+  id=0 BrodalfPage enabled=True ''
+  id=222 Button enabled=True 'Set up a drive...'
+  id=223 Button enabled=True 'Back up to it'
+  id=225 Button enabled=True 'Check every copy'
+  id=236 Button enabled=True 'More ▾'
+  id=237 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=238 Edit enabled=True 'Red (encrypted)\r\n    Plugged in now at Y:\\\r\n    Holds 781 KB of copies; 20 not checked yet (the oldest written 12/24/2026 9:07 PM)\r\n    Set up 12/24/2026 9:07 PM, 20 copies recorded\r\n\r\nWhere it stands\r\n    20 files as they are now (781 KB)\r\n    700 not on it at all (1.3 GB)\r\n    Last backup 12/24/2026 9:07 PM: finished, 20 files copied\r\n    20 copies were never checked since they were written (Check drive...)\r\n    Database copy on it: version 6, written 12/24/2026 9:07 PM\r\n    Database copies: 2 (26 KB; one more at each backup, none is ever removed)\r\n    BRODALF\'s other files: 10 MB: the lists beside the database copies, the program and READ ME.txt\r\n\r\nDisk: Msft Virtual Disk, 5.9 GB, Virtual disk file\r\nVolume "Redenc" (NTFS, serial 50C3-B5E4)\r\nRead from the drive 12/24/2026 9:07 PM\r\n5.8 GB free of 5.9 GB when last seen\r\n'
+  id=150 SysTabControl32 enabled=True ''
+  id=124 BrodalfJob enabled=True ''
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True '9:07:30 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n9:07:31 PM   1 backup drive is plugged in.\r\n9:07:31 PM   Red is plugged in.\r\n9:07:31 PM   Scanning C:\\Users\\Public\\enc\\Pictures\r\n9:07:31 PM   Scan done: 720 files. Since the last scan: 700 new, 0 changed, 0 moved or renamed, 0 deleted; 1.3 GB read.\r\n9:07:52 PM   No backup drive is plugged in.\r\n9:07:55 PM   1 backup drive is plugged in.\r\n9:07:55 PM   Red is plugged in.\r\n'
+  id=103 msctls_statusbar32 enabled=True 'Database: home.brodalf'
+$ brodalf-cli need C:\Users\Public\enc\home.brodalf
+700 of 720 files (1.3 GB) have no copy yet
+back up to it next:
+  Red: would help 700 files (1.3 GB), 5.8 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\Users\Public\enc\home.brodalf "Red"
+which files: brodalf-cli at-risk C:\Users\Public\enc\home.brodalf
+[exit 2]
+
+$ brodalf-cli status C:\Users\Public\enc\home.brodalf
+Red  [plugged in at Y:\]
+  up to date:    20 files (781 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     700 files (1.3 GB)
+  last backup:   2026-12-24 21:07: 20 copied
+  last check:    never
+  database copy: revision 6, written 2026-12-24 21:07
+  database:      2 copies of the database (26 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 20 copies written, not read back from the drive yet
+
+warning: a drive is encrypted and there is no recovery key yet: if the passphrase is forgotten, its copies can never be read, by you or anyone. brodalf-cli recovery-key C:\Users\Public\enc\home.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [....................]   0%  20 of 720 files, 781 KB of 1.3 GB, on "Red"; 20 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\enc\home.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+SAID to be on Red: 20 ; their bytes are on it: 0
+$ brodalf-cli recover Y:\ C:\Users\Public\enc\recovered.brodalf
+looking for database copies in Y:\
+  database f5a1160c-a12d-46f9-82c7-d6183ab7b9f6: revision 6, saved 2026-12-24 21:07 (Y:/BRODALF/f5a1160c-a12d-46f9-82c7-d6183ab7b9f6/catalog-r00000006-35d598ae.brodalf)
+  scanning C:\Users\Public\enc\Pictures
+  backup root C:\Users\Public\enc\Pictures is not reachable; skipped (nothing marked deleted)
+recovered the database to C:\Users\Public\enc\recovered.brodalf from Y:/BRODALF/f5a1160c-a12d-46f9-82c7-d6183ab7b9f6/catalog-r00000006-35d598ae.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+A check of copies done after the last backup is in no copy of the database (a check writes none to
+the drive): copies it found damaged count as good again. A check of each drive finds them again:
+  brodalf-cli check C:\Users\Public\enc\recovered.brodalf "Red"
+  Pictures was at C:\Users\Public\enc\Pictures, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+$ brodalf-cli restore C:\Users\Public\enc\recovered.brodalf C:\Users\Public\enc\got
+"Red" is plugged in at Y:\
+restoring into C:\Users\Public\enc\got (the files go straight in, in their folders)
+restore: 20 restored (781 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+GIVEN BACK right: 20 of 20
+$ brodalf-cli check C:\Users\Public\enc\recovered.brodalf Y:\
+check: 20 copies: 20 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli status C:\Users\Public\enc\recovered.brodalf
+Red  [plugged in at Y:\]
+  up to date:    20 files (781 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-24 21:07: 20 copied
+  last check:    2026-12-24 21:08 (every copy: nothing wrong found)
+  database copy: revision 6, written 2026-12-24 21:07
+  database:      2 copies of the database (26 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+warning: a drive is encrypted and there is no recovery key yet: if the passphrase is forgotten, its copies can never be read, by you or anyone. brodalf-cli recovery-key C:\Users\Public\enc\recovered.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [####################] 100%  20 of 20 files, 781 KB of 781 KB, on "Red"
+backup root Pictures (C:\Users\Public\enc\Pictures) cannot be found: it is left out of backups. Plug in its drive, or say where
+it is now:  brodalf-cli root-move C:\Users\Public\enc\recovered.brodalf Pictures <its folder now>
+[exit 0]
+

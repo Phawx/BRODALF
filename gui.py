@@ -109,4 +109,4 @@ def folder(app,path):
     from pywinauto.keyboard import send_keys
     time.sleep(1); showd(app,"folderpick"); send_keys(path.replace(" ","{SPACE}"),with_spaces=True); time.sleep(.6); send_keys("{ENTER}"); time.sleep(2)
     for _ in range(2):
-        if any(t in("Select Folder","Select folder") for k,t,c in dtexts(app)): pd(app,r"^Select [Ff]older$")
+        if any(t in("Select Folder","Select folder","Choose this folder") for k,t,c in dtexts(app)): pd(app,r"^Select [Ff]older$|^Choose this folder$")

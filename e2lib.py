@@ -5,7 +5,7 @@ T0=time.time()
 def step(name):
     print(f"\n######## [{time.time()-T0:.0f}s] {name}", flush=True)
 def sha(p):
-    try: return hashlib.sha256(open("\\\\?\\"+str(p),"rb").read()).hexdigest()
+    try: return hashlib.sha256(open("\\\\?\\"+os.path.abspath(p),"rb").read()).hexdigest()
     except Exception as e: return "ERR "+str(e)
 def tree(root):
     r={}
@@ -187,3 +187,25 @@ def swap_letter(drv,new):
     old=drv.letters[0]; drv.plug(); diskpart([f"select volume {old}",f"remove letter={old}",f"assign letter={new}"]); drv.letters=[new]; time.sleep(2)
 def run(*fs):
     for f in fs: step(f.__name__); attempt(f)
+
+    
+def _sel(s,name):
+    s.tab("local")
+    for c in s.win.descendants(class_name="SysListView32"):
+        if c.is_visible():
+            for i in range(c.item_count()):
+                if c.get_item(i,0).text().startswith(name): c.get_item(i,0).click_input(); time.sleep(1); return True
+def _pressx(s,text):
+    for c in s.win.descendants(class_name="Button"):
+        if c.is_visible() and c.window_text().replace("&","")==text:
+            print("   > exact",text,"enabled",c.is_enabled()); c.click(); time.sleep(1.2); return True
+    print("   !! no exact",text)
+FT.sel=_sel; FT.pressx=_pressx
+def warnbtns(app): return [c for w in app.win.descendants(class_name="BrodalfWarnings") for c in w.descendants(class_name="Button") if c.is_visible()]
+def compare(label,want,roots):
+    cur={}
+    for i,r in enumerate(roots):
+        for k,v in tree(r).items(): cur[(i,k)]=v
+    f=lambda l:(len(l),l[:8])
+    print("COMPARE",label,"wanted",len(want),"there",len(cur),"same",sum(cur.get(k)==v for k,v in want.items()),"MISSING",f([k[1] for k in want if k not in cur]),"DIFFER",f([k[1] for k in want if k in cur and cur[k]!=want[k]]),"EXTRA",f([k[1] for k in cur if k not in want]))
+def snap(roots): return {(i,k):v for i,r in enumerate(roots) for k,v in tree(r).items()}

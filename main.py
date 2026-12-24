@@ -1,40 +1,48 @@
 import sys; sys.stderr=sys.stdout
 from e2lib import *
-PCD=Drive("Data",mb=9000); PIC=Path(PCD.root)/"Photos"; make_pc(PIC); T=Truth(); ROOTS=[DOC,PIC]
-app=None
+PCD=Drive("Data",mb=5000); PIC=Path(PCD.root)/"Photos"; make_pc(PIC); T=Truth(); ROOTS=[DOC,PIC]
+P=("Back where it was","Put ","Restore it too","Restore them too","Restore ","Continue","Choose this folder","Yes")
 def a_first():
-    global app,red,blue
-    app=FT(None); newdb(app,PIC); red=setup_drive(app,"Red"); red.unplug(); time.sleep(4); app.go("red pulled"); T.say(ROOTS)
-    T.on["Red"]=set(tree(DOC).values())|set(tree(PIC).values())
-    blue=setup_drive(app,"Blue"); T.say(ROOTS,[blue]); app.go("blue done"); app.press("Eject",quiet=True); time.sleep(2); blue.unplug(); time.sleep(4); app.go("both away"); app.risk("both away"); app.tabs("both away")
-def b_week():
-    fs=sorted(PIC.joinpath("2025").iterdir())
-    for p in fs[:6]: p.write_bytes(R.randbytes(120000))
-    (PIC/"2024").rename(PIC/"2024 Spain")
-    for p in fs[6:10]: shutil.move(str(p),str(DOC/"Letters"/p.name))
-    for p in fs[10:14]: p.unlink()
-    for i in range(12): mk(PIC/"2026 Summer"/f"S{i:02}.jpg",300000)
-    app.press("Scan now"); app.go("week scanned"); T.say(ROOTS); app.risk("week"); app.tabs("week")
-def c_red():
-    red.plug(); time.sleep(4); app.go("red back"); app.big(); app.go("red backed up"); T.say(ROOTS,[red]); app.tabs("red up",("local","files")); app.risk("red up")
-def d_pull():
-    for i in range(45): mk(PIC/"Videos"/f"V{i:02}.mp4",60_000_000)
-    app.press("Scan now"); app.go("videos scanned"); app.big(); time.sleep(1.5); app.state("mid backup"); red.unplug(); time.sleep(5); app.go("red pulled mid backup"); T.say(ROOTS); app.risk("pulled"); app.tabs("pulled",("local","files"))
-    print("(truth for Red below is after plugging it in again)"); red.plug(); time.sleep(4); T.say(ROOTS,[red]); app.go("red again after pull"); app.risk("red again")
-    app.big(); app.go("red finished"); T.say(ROOTS,[red]); print("tmp:",[k for k in tree(red.root) if "tmp" in k])
-def e_kill():
+    global app,red,blue,WANT
+    app=FT(None); newdb(app,PIC); red=setup_drive(app,"Red",3000); red.unplug(); blue=setup_drive(app,"Blue",3000)
+    for i in range(10): mk(PIC/"2027"/f"N{i:02}.jpg",200000)
+    fs=sorted((DOC/"Taxes").iterdir())
+    for p in fs[:5]: p.write_bytes(R.randbytes(30000))
+    (DOC/"Letters").rename(DOC/"Letters old"); (DOC/"Work/Plans/Wor03.docx").unlink()
+    app.press("Scan now"); app.go("newer scanned"); app.big(); app.go("newer on blue only"); WANT=snap(ROOTS); blue.unplug(); red.plug(); time.sleep(4); app.go("red in")
+def b_wipe():
+    for r in ROOTS:
+        for x in list(Path(r).iterdir()): shutil.rmtree(x) if x.is_dir() else x.unlink()
+    app.press("Scan now"); app.go("all gone scanned","Leave it for now"); app.risk("all gone")
+    for k in range(2):
+        b=[c for c in warnbtns(app) if c.window_text().startswith("Restore it")]
+        if not b: print("no Restore it button",[c.window_text() for c in warnbtns(app)]); break
+        b[0].click(); time.sleep(1.5); app.go(f"root{k} back with red",*P); compare(f"root {k}",WANT,ROOTS); app.risk(f"root{k} back")
+    app.tabs("after red restore",("restore","files","local","next"))
+def c_between():
+    app.press("Scan now"); app.go("scan between","Leave it for now","Not now"); compare("scan between",WANT,ROOTS); app.risk("scan between")
+    (DOC/"Taxes"/"Tax09.docx").write_bytes(R.randbytes(4444)); mk(PIC/"2028"/"while waiting.jpg",55555)
+    app.press("Scan now"); app.go("worked on between","Leave it for now","Not now"); app.big(); app.go("big between","Not now","Leave it for now"); T.say(ROOTS,[red]); app.risk("worked between")
+    app.close(); 
+def d_blue():
     global app
-    red.unplug(); time.sleep(3); blue.plug(); time.sleep(4); app.go("blue in"); app.big(); time.sleep(2.5); app.state("blue mid"); app.kill(); print("KILLED"); T.say(ROOTS,[blue])
-    app=FT(None,wait=5); app.go("reopened after kill","Open"); T.say(ROOTS,[blue]); app.risk("after kill"); app.big(); app.go("blue finished"); T.say(ROOTS,[blue]); app.tabs("blue fin",("local","files")); app.risk("blue fin")
-def f_letter():
-    global app,PIC,ROOTS
-    blue.unplug(); time.sleep(3); PCD.unplug(); time.sleep(4); app.go("data disk gone while open"); app.press("Scan now"); app.idle(); app.state("scan without data disk"); app.go("scan without data disk after","Not now","Later"); app.risk("data gone"); 
-    app.close(); app=FT(DB,wait=6); app.go("opened without data disk","Later","Not now")
-    app.close(); swap_letter(PCD,"M"); PIC=Path("M:/Photos"); ROOTS[1]=PIC; app=FT(DB,wait=6); app.go("data disk on M"); T.say(ROOTS); app.tabs("on M",("files","local"))
-    for p in sorted((PIC/"2026").iterdir())[:3]: p.write_bytes(R.randbytes(99999))
-    app.press("Scan now"); app.go("edit on M"); T.say(ROOTS); red.plug(); time.sleep(4); app.go("red on M"); app.big(); app.go("red on M done"); T.say(ROOTS,[red])
-def g_check():
-    victim=[k for k in tree(red.root+"BRODALF") if k.endswith("S03.jpg")]; print(victim)
-    p=red.root+"BRODALF\\"+victim[0]; b=bytearray(open(p,"rb").read()); b[1000]^=255; st=os.stat(p); open(p,"r+b").write(b); os.utime(p,(st.st_atime,st.st_mtime))
-    app.tab("local"); app.press("Check every copy","Check"); app.go("checked red with damaged copy","Check"); T.say(ROOTS,[red]); app.risk("damaged"); app.big(); app.go("after damaged fix"); T.say(ROOTS,[red]); app.close()
-run(a_first,b_week,c_red,d_pull,e_kill,f_letter,g_check)
+    red.unplug(); time.sleep(2); app=FT(DB,wait=6); app.go("reopened waiting","Not now","Leave it for now"); blue.plug(); time.sleep(4); app.go("blue in","Not now"); app.tab("restore"); app.state("blue in restore tab"); print([(c.window_text(),c.is_enabled()) for c in app.win.descendants(class_name="Button") if c.is_visible()])
+    app.press("Continue the restore"); app.go("continued","Continue",*P); compare("after Blue continue",WANT,ROOTS); print(app.next_text())
+    if any("up to date" in x for x in app.next_text()): app.big(); app.go("bring up to date","Bring them up to date",*P); compare("after bring",WANT,ROOTS)
+    app.press("Scan now"); app.go("scan after blue","Leave it for now","Not now"); compare("after scan",WANT,ROOTS); T.say(ROOTS,[blue]); app.risk("after blue"); app.tabs("after blue",("restore","files"))
+    app.big(); app.go("big after blue","Not now","Leave it for now"); T.say(ROOTS,[blue]); app.risk("end pc")
+def e_newpc():
+    global app,WANT2
+    WANT2=snap(ROOTS); app.close(); blue.unplug(); PCD.unplug(); shutil.rmtree(DOC,ignore_errors=True); os.rename(DB,"C:/gone.brodalf"); shutil.rmtree(Path(os.environ["LOCALAPPDATA"])/"BRODALF",ignore_errors=True)
+    red.plug(); time.sleep(2); app=FT(None); app.state("new pc start"); app.press("Recover the database",main=False)
+    app.state("recover 1"); app.press("Recover it",main=False); app.path_dialog(DB,"Save"); time.sleep(3); app.go("recovered","Leave it for now","Not now")
+    blue.plug(); time.sleep(4); app.go("newpc blue in","Bring in","Not now"); print("ON PC NOW:",len(snap([DOC])),"files"); app.risk("newpc blue")
+    app.big(); app.go("newpc bring up to date","Bring them up to date","Leave it","Not now"); print("ON PC AFTER BRING:",len(snap([DOC])),"files")
+    os.makedirs("C:/Users/runneradmin/Restored",exist_ok=True); app.tab("restore"); app.press("Restore everything"); time.sleep(1); app.state("newpc all q")
+    for k in range(4):
+        if not app.dlg(): break
+        if any(d.window_text().startswith("Choose") for d in app.dlg()): app.path_dialog("C:\\Users\\runneradmin\\Restored","Choose"); break
+        app.press("Restore it too","Restore them too","Restore everything",main=False)
+    app.go("newpc restored","Restore ","Back it up from here","Yes"); RR=["C:/Users/runneradmin/Restored/Papers","C:/Users/runneradmin/Restored/Photos"]; compare("new pc",WANT2,RR); app.risk("newpc end"); app.tabs("newpc end",("files",))
+    app.press("Scan now"); app.go("newpc scan","Leave it for now","Not now"); app.risk("newpc scan"); T.say(RR,[red,blue]); app.big(); app.go("newpc big","Bring them up to date","Leave it","Not now"); compare("new pc after big",WANT2,RR); app.close()
+run(a_first,b_wipe,c_between,d_blue,e_newpc)

@@ -66,7 +66,7 @@ class S:
                 if c.is_visible() and c.control_id()==1152: c.set_edit_text(str(p)); s.look(name+'-typed',True); break
         for w in d:
             for c in w.descendants(class_name='Button'):
-                if c.is_visible() and c.window_text().replace('&','')in('Select Folder','OK'): c.click(); time.sleep(wait); s.look(name); return
+                if c.is_visible() and c.control_id()==1: c.click(); time.sleep(wait); s.look(name); return
         print('  !! no folder dialog'); s.look('nofolder')
     def auto(s,prios,rounds=10,idle=2):
         """answer whatever dialog is up, by the first of prios it has; stop when none is up for a while"""

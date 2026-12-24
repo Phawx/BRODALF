@@ -913,7 +913,8 @@ extern int64_t bd_test_presence_asks;
 typedef enum { BD_COPY_MISSING, BD_COPY_BAD, BD_COPY_UNREADABLE, BD_COPY_NO_ACCESS } bd_copy_found;
 /* Which of the last two, of a copy at path that could just not be read. */
 bd_copy_found bd_copy_why_unreadable(const char *path);
-/* Tests: copies whose path ends so give a read error (an I/O error). */
+/* Tests: copies whose path ends so give a read error (an I/O error); with
+ * "part|end", only those with that part in their path too. */
 extern const char *bd_test_copy_unreadable;
 int bd_test_copy_fails(const char *path);
 

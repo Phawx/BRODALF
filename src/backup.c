@@ -14,6 +14,7 @@
  *
  * On an encrypted drive each copy is sealed with the catalog's master key
  * and named <name>.bdenc; names stay readable. */
+#include "disks.h"
 #include "pagefile.h"
 #include "crew.h"
 #include "hashfast.h"
@@ -326,7 +327,7 @@ static const char *const SQL_TEXT[SQL_COUNT] = {
     "SELECT id, path_on_media, stored_size, encrypted FROM copies"
     " WHERE version_id=? AND media_id=? AND state IN ('missing','unreadable')",
     /* SQL_AT_PATH: dest_prepare */
-    "SELECT c.id, c.version_id, c.state='missing', c.stored_size, c.encrypted, v.hash, c.state IN ('bad','unreadable') FROM copies c"
+    "SELECT c.id, c.version_id, c.state='missing', c.stored_size, c.encrypted, v.hash, (c.state='bad')+2*(c.state='unreadable') FROM copies c"
     " JOIN versions v ON v.id=c.version_id WHERE c.media_id=? AND c.path_on_media=?",
     /* SQL_LEFT: record_copy, the plain file whose record it is about to take */
     "INSERT OR REPLACE INTO plain_left(media_id, path_on_media, version_id, source_id, rel_path)"
@@ -334,7 +335,7 @@ static const char *const SQL_TEXT[SQL_COUNT] = {
     " JOIN nodes n ON n.id=v.node_id JOIN media m ON m.id=c.media_id AND m.encrypted=0"
     " WHERE c.version_id=? AND c.media_id=? AND c.path_on_media<>? AND c.encrypted=0 AND c.state<>'missing'",
     /* SQL_OWN_BAD: damaged_alongside */
-    "SELECT path_on_media FROM copies WHERE version_id=? AND media_id=? AND state IN ('bad','unreadable') AND encrypted=? AND path_on_media<>?",
+    "SELECT path_on_media, 1+(state='unreadable') FROM copies WHERE version_id=? AND media_id=? AND state IN ('bad','unreadable') AND encrypted=? AND path_on_media<>?",
 };
 
 typedef struct {
@@ -354,6 +355,7 @@ typedef struct {
      * (critique 0.23.0, U225). The first one's name, for when it is one. */
     int64_t revived;
     char *revived_one;
+    int revived_unreadable; /* some of them could not be read before, rather than being gone */
     char db_err[1024]; /* why the database could not be read or written, when it could not, */
     int db_errno;      /* ... and the errno (bd_catalog.fail_errno) */
     int full;          /* the disk of the database was full while a copy of this batch was recorded */
@@ -1373,7 +1375,12 @@ static int revive_row(backup_sql *sq, const found_copy *c)
     bd_catalog *cat = sq->cat;
     sqlite3_stmt *u;
     int64_t now = bd_now_ms();
-    int done = 0, back = 0;
+    int done = 0, back = 0, unreadable = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT state='unreadable' FROM copies WHERE id=?", -1, &u, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(u, 1, c->copy_id);
+        unreadable = sqlite3_step(u) == SQLITE_ROW && sqlite3_column_int(u, 0);
+        sqlite3_finalize(u);
+    }
     if (sqlite3_prepare_v2(cat->db,
                            "UPDATE copies SET state='ok', stored_mtime_ns=?, last_quick_check_ms=?,"
                            " last_full_check_ms=COALESCE(?, last_full_check_ms) WHERE id=? AND state IN ('missing','unreadable')",
@@ -1390,6 +1397,7 @@ static int revive_row(backup_sql *sq, const found_copy *c)
         if (bd_txn_end(cat, own, done) != 0) done = back = 0;
     }
     if (back && !sq->revived++) sq->revived_one = bd_strdup(c->shown);
+    if (back && unreadable) sq->revived_unreadable = 1;
     return done;
 }
 
@@ -1591,7 +1599,8 @@ static int kind_blocked(bd_store *store, const char *rel)
     return blocked;
 }
 
-/* This version's copy at from was found damaged by a check: moved aside,
+/* This version's copy at from was found damaged by a check (bad 1), or could
+ * not be read (2): moved aside,
  * whole, to .versions as <name>.damaged<ext>, so that the good copy goes
  * back to its place. Written alongside, it would leave the damaged file
  * where anyone copying the drive by hand (or following the recovery sheet)
@@ -1599,19 +1608,22 @@ static int kind_blocked(bd_store *store, const char *rel)
  * move cannot be done: the good copy goes alongside. A cut after the move
  * leaves the place empty and the copy recorded there (damaged), and it is
  * written again there next time. */
-static int damaged_aside(backup_sql *sq, bd_store *store, const backup_item *it, const char *main_rel, const char *from, int sealed,
+static int damaged_aside(backup_sql *sq, bd_store *store, const backup_item *it, const char *main_rel, const char *from, int bad, int sealed,
                          const char *shown, bd_log_fn log, void *log_ctx)
 {
     char *aside = tagged_free_path(sq, store, main_rel, "damaged");
     int mv = aside ? store->ops->move(store, from, aside, 0) : -1;
     if (mv == 0) {
         if (!sealed) bd_plain_left_add(sq->cat, it->version_id, store->media_id, aside);
-        bd_logf(log, log_ctx, "the copy found damaged was moved aside, under .versions, to make room for a good one: %s", shown);
+        bd_logf(log, log_ctx, bad == 2 ? "the copy that could not be read was moved aside, under .versions, to make room for a good one: %s"
+                                       : "the copy found damaged was moved aside, under .versions, to make room for a good one: %s", shown);
     } else if (mv == -2) {
-        bd_logf(log, log_ctx, "the drive did not confirm that the damaged copy of %s was moved aside; the good copy goes alongside it",
+        bd_logf(log, log_ctx, bad == 2 ? "the drive did not confirm that the unreadable copy of %s was moved aside; the good copy goes alongside it"
+                                       : "the drive did not confirm that the damaged copy of %s was moved aside; the good copy goes alongside it",
                 shown);
     } else {
-        bd_logf(log, log_ctx, "cannot move the damaged copy of %s aside%s%s; the good copy goes alongside it", shown,
+        bd_logf(log, log_ctx, bad == 2 ? "cannot move the unreadable copy of %s aside%s%s; the good copy goes alongside it"
+                                       : "cannot move the damaged copy of %s aside%s%s; the good copy goes alongside it", shown,
                 aside ? ": " : "", aside ? store->err : "");
     }
     free(aside);
@@ -1630,12 +1642,16 @@ static char *damaged_alongside(backup_sql *sq, bd_store *store, const backup_ite
     sqlite3_bind_int64(q, 2, store->media_id);
     sqlite3_bind_int(q, 3, sealed ? 1 : 0);
     sqlite3_bind_text(q, 4, main_disk, -1, SQLITE_STATIC);
-    if (sqlite3_step(q) == SQLITE_ROW) at = bd_strdup((const char *)sqlite3_column_text(q, 0));
+    int bad = 1;
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        at = bd_strdup((const char *)sqlite3_column_text(q, 0));
+        bad = sqlite3_column_int(q, 1);
+    }
     sql_done(q);
     if (!at) return NULL;
     bd_remote_stat st;
     int there = store->ops->stat(store, at, &st);
-    if (there == 1 || (there == 0 && damaged_aside(sq, store, it, main_rel, at, sealed, store->hide_names ? it->orig : at, log, log_ctx))) return at;
+    if (there == 1 || (there == 0 && damaged_aside(sq, store, it, main_rel, at, bad, sealed, store->hide_names ? it->orig : at, log, log_ctx))) return at;
     free(at);
     return NULL;
 }
@@ -1748,7 +1764,7 @@ static int dest_place(backup_sql *sq, bd_store *store, const uint8_t *key, backu
         }
     } else if (row_copy && row_bad && row_version == it->version_id) {
         /* This version's own copy is here, and a check found it damaged. */
-        if (damaged_aside(sq, store, it, main_rel, main_disk, row_sealed, store->hide_names ? it->orig : main_rel, log, log_ctx)) {
+        if (damaged_aside(sq, store, it, main_rel, main_disk, row_bad, row_sealed, store->hide_names ? it->orig : main_rel, log, log_ctx)) {
             use_main = 1;
             p->repaired = 1;
         }
@@ -3872,7 +3888,7 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
         return r;
     }
     free(item_sql);
-    backup_sql sql = {cat, {0}, 0, NULL, 0, NULL, 0, 0, NULL, "", 0, 0};
+    backup_sql sql = {cat, {0}, 0, NULL, 0, NULL, 0, 0, NULL, 0, "", 0, 0};
 
     /* Totals for the progress bar: each file is read once, whatever the
      * number of drives. */
@@ -4361,7 +4377,8 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
     if (sql.revived == 1)
         bd_logf(log, log_ctx, "the copy is there again as it was, so it counts again: %s", sql.revived_one ? sql.revived_one : "");
     else if (sql.revived > 1)
-        bd_logf(log, log_ctx, "%lld copies marked missing are there again as they were, so they count again",
+        bd_logf(log, log_ctx, sql.revived_unreadable ? "%lld copies marked missing or unreadable are there again as they were, so they count again"
+                                                       : "%lld copies marked missing are there again as they were, so they count again",
                 (long long)sql.revived);
     sql_end(&sql);
 
@@ -6368,7 +6385,7 @@ typedef struct {
     bd_copy_marks marks;       /* copies found missing or damaged, recorded at the end */
     int64_t gone_id;           /* the drive that went, if one did */
     int64_t began_ms;          /* marked copies read since then are not tried again (marked_next) */
-    int64_t read_errors[4];    /* the drives that gave read errors: said once each */
+    int64_t read_errors[4];    /* the drives that gave read errors, which is news: said once each */
     char *dest_root;           /* where the files go */
     int keep_both;             /* bd_restore_opts.keep_both */
     int wiped;                 /* a drive looks wiped (bd_drives_wiped) */
@@ -7629,8 +7646,8 @@ int bd_marked_version(bd_catalog *cat, int64_t version_id)
 static void restore_say_no_copy(restore_run *r, const char *target, int was, bd_log_fn log, void *log_ctx)
 {
     if (++r->no_copy > NO_COPY_NAMED) return; /* counted at the end */
-    bd_logf(log, log_ctx, was && r->then ? "%s: every copy of what it held then was found damaged or missing, so it was not restored"
-                          : was      ? "%s: every copy of it was found damaged or missing, so it was not restored"
+    bd_logf(log, log_ctx, was && r->then ? "%s: every copy of what it held then was found damaged, missing or unreadable, so it was not restored"
+                          : was      ? "%s: every copy of it was found damaged, missing or unreadable, so it was not restored"
                           : r->then  ? "%s was not backed up while it was as it was then, so it was not restored"
                                      : "%s was never backed up, so it was not restored", target);
 }
@@ -8052,7 +8069,8 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
             same_copy_drop(cat, r, it, c);
             bd_copy_marks_add(&r->marks, c->copy_id, c->media_id, why, 0);
             for (size_t k = 0; why == BD_COPY_UNREADABLE && k < sizeof(r->read_errors) / sizeof(r->read_errors[0]); k++) {
-                if (r->read_errors[k] && r->read_errors[k] != c->media_id) continue;
+                if (r->read_errors[k] == c->media_id || bd_drive_stands(cat, c->media_id, BD_STAND_READ_ERRORS)) break;
+                if (r->read_errors[k]) continue;
                 r->read_errors[k] = c->media_id;
                 break;
             }

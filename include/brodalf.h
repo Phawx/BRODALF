@@ -2617,7 +2617,7 @@ typedef enum {
     BD_STATE_AVAILABLE_OLDER,  /* changed since: only an older version can be restored, from a drive plugged in */
     BD_STATE_OFFLINE,          /* backed up, on drives not plugged in (folders: some file in it is) */
     BD_STATE_NO_COPY,          /* no version of it has a good copy */
-    BD_STATE_BAD,              /* the copy on connected storage is missing or damaged */
+    BD_STATE_BAD,              /* the copy on connected storage is missing, damaged or could not be read */
     BD_STATE_DELETED,          /* gone from the source folder, copies still tracked */
     BD_STATE_PARTIAL,          /* folders only: some files inside are available */
     /* No drive holds a copy of the current version (nor, with no copy of
@@ -2740,7 +2740,7 @@ typedef struct {
     int64_t media_id;        /* 0 if this version has no copy */
     const char *media_label;
     const char *path_on_media;
-    const char *copy_state;  /* "ok", "missing", "bad" */
+    const char *copy_state;  /* "ok", "missing", "bad" (it reads, but not as written), "unreadable" */
     int connected;
     int64_t last_check_ms;
     int encrypted;           /* the copy is encrypted: its drive is, or its folder is set to be */

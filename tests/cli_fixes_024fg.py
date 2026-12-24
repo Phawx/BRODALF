@@ -284,7 +284,7 @@ if want("U71"):
     expect(0, "U71: scan the new file", "scan", cat)
     expect(None, "U71: restore finds them damaged", "restore", cat, os.path.join(base, "o1"))
     o, e = expect(None, "U71: restore again", "restore", cat, os.path.join(base, "o2"),
-                  out=["1 file came back as an older version: every copy of its newest contents was found damaged or missing",
+                  out=["1 file came back as an older version: every copy of its newest contents was found damaged, missing or unreadable",
                        "1 never backed up", "1 with no good copy left"],
                   no_out="newest contents were never backed up")
     if read(os.path.join(base, "o2", "a.txt")) != "version one":

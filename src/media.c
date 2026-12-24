@@ -2699,8 +2699,13 @@ const char *bd_test_copy_unreadable = NULL;
 
 int bd_test_copy_fails(const char *path)
 {
-    size_t n = strlen(path), t = bd_test_copy_unreadable ? strlen(bd_test_copy_unreadable) : 0;
-    if (!t || n < t || strcmp(path + n - t, bd_test_copy_unreadable) != 0 || !strstr(path, "BRODALF")) return 0;
+    const char *in = bd_test_copy_unreadable, *end = in ? strchr(in, '|') : NULL;
+    if (!in || !*in) return 0;
+    char part[256];
+    snprintf(part, sizeof(part), "%.*s", end ? (int)(end - in) : 0, in);
+    end = end ? end + 1 : in;
+    size_t n = strlen(path), t = strlen(end);
+    if (n < t || strcmp(path + n - t, end) != 0 || !strstr(path, "BRODALF") || !strstr(path, part)) return 0;
     errno = EIO;
     return 1;
 }
@@ -3352,11 +3357,6 @@ bd_status bd_media_check(bd_catalog *cat, int64_t media_id, bd_check_stats *stat
     if (s != BD_OK) return s;
     if (replaced) say_replaced(cat, media_id, stats, log, log_ctx);
     if (!stats->skipped) bd_look_due_set(cat, media_id, 0);
-    if (!stats->skipped && !stats->read_errors && bd_drive_stand(cat, media_id, 0, BD_STAND_READ_ERRORS)) {
-        char *label = bd_media_label_of(cat, media_id);
-        bd_logf(log, log_ctx, "\"%s\" gave read errors before; now every copy on it could be read", label ? label : "?");
-        free(label);
-    }
     /* Every copy on the disk plugged in now was read: what it holds is
      * known, so a drive whose ID turned up on another disk counts again,
      * unless that other disk is still plugged in with the same ID. */
@@ -3392,8 +3392,15 @@ bd_status bd_media_check(bd_catalog *cat, int64_t media_id, bd_check_stats *stat
         if (r == BD_OK) {
             stats->catalog_copy = 1;
         } else if (r != BD_ERR_PASSPHRASE) {
+            char hash[BD_HASH_HEX_LEN + 1];
+            int unread = bd_hash_copy(nr.path, NULL, NULL, NULL, hash, NULL) == -1;
             stats->catalog_copy = -1;
-            bd_logf(log, log_ctx, "the newest copy of the catalog on the drive (revision %lld) is damaged: the next backup puts a new one there",
+            if (unread && bd_copy_why_unreadable(nr.path) == BD_COPY_UNREADABLE) {
+                stats->read_errors = 1;
+                bd_drive_stand(cat, media_id, BD_STAND_READ_ERRORS, 0);
+            }
+            bd_logf(log, log_ctx, unread ? "the newest copy of the catalog on the drive (revision %lld) could not be read: the next backup puts a new one there"
+                                         : "the newest copy of the catalog on the drive (revision %lld) is damaged: the next backup puts a new one there",
                     (long long)stats->catalog_revision);
             /* So that the next save is a new revision, under a new name. */
             bd_catalog_mark_changed(cat);
@@ -3402,6 +3409,11 @@ bd_status bd_media_check(bd_catalog *cat, int64_t media_id, bd_check_stats *stat
     free(nr.path);
     free(dir);
     free(root);
+    if (!stats->skipped && !stats->read_errors && bd_drive_stand(cat, media_id, 0, BD_STAND_READ_ERRORS)) {
+        char *label = bd_media_label_of(cat, media_id);
+        bd_logf(log, log_ctx, "\"%s\" gave read errors before; now every copy on it could be read", label ? label : "?");
+        free(label);
+    }
     leftovers(cat, media_id, 0, left_before_ms(cat, LEFT_ALL), &stats->leftovers, &stats->leftover_bytes);
     /* One is "1 half-written file" (critique 0.25.0, 31). */
     if (stats->leftovers == 1 && bd_media_needs_check(cat, media_id) == 1)
@@ -4049,7 +4061,6 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
         else if (!cancelled) bd_plain_left_check(cat, store, media_id);
     }
     bd_copy_marks_free(&marks);
-    if (s == BD_OK && !gone && stats->read_errors) bd_say_read_errors(cat, media_id, log, log_ctx);
     /* One that reads well again is accepted no longer. */
     if (s == BD_OK && !gone)
         bd_exec(cat, "DELETE FROM copies_accepted WHERE copy_id IN (SELECT a.copy_id FROM copies_accepted a JOIN copies c"

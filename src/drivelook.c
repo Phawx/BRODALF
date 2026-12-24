@@ -438,7 +438,7 @@ int64_t bd_media_copies_present(bd_catalog *cat, int64_t media_id, const char *r
 
 /* ---- The copy of the database on it --------------------------------------- */
 
-typedef struct { int64_t rev; int state; } last_db; /* state: 0 not there, 1 reads as one, -1 it does not */
+typedef struct { int64_t rev; int state; } last_db; /* state: 0 not there, 1 reads as one, -1 it does not, -2 it cannot be read */
 
 static int last_db_cb(void *ctx, const bd_catalog_copy_info *info)
 {
@@ -447,6 +447,7 @@ static int last_db_cb(void *ctx, const bd_catalog_copy_info *info)
     bd_dbheader h;
     int d = l->state == 1 ? BD_DBH_CANNOT_READ : bd_dbh_read(info->path, &h);
     if (d != BD_DBH_CANNOT_READ) l->state = d == BD_DBH_OK ? 1 : -1;
+    else if (!l->state) l->state = -2;
     return 0;
 }
 
@@ -473,8 +474,9 @@ static void look_database(looker *k, const char *label, bd_log_fn log, void *log
     sqlite3_step(q);
     sqlite3_finalize(q);
     bd_catalog_mark_changed(cat);
-    bd_logf(log, log_ctx, l.state ? "the newest copy of the database on \"%s\" was written over by something else: a backup to it puts a new one there"
-                                  : "the newest copy of the database on \"%s\" is gone from it: a backup to it puts a new one there", label);
+    bd_logf(log, log_ctx, l.state == -2 ? "the newest copy of the database on \"%s\" could not be read: a backup to it puts a new one there"
+                          : l.state   ? "the newest copy of the database on \"%s\" was written over by something else: a backup to it puts a new one there"
+                                      : "the newest copy of the database on \"%s\" is gone from it: a backup to it puts a new one there", label);
 }
 
 /* ---- The whole look -------------------------------------------------------- */
@@ -531,7 +533,7 @@ static int look_every(looker *k, bd_copy_marks *marks)
     return stopped ? -1 : 0;
 }
 
-static void say_look(const looker *k, const char *label, int hit, bd_log_fn log, void *log_ctx)
+static void say_look(const looker *k, const char *label, int hit, int news, bd_log_fn log, void *log_ctx)
 {
     long long gone = k->f.gone, sized = k->f.longer + k->f.shorter, wrong = k->f.wrong, unreadable = k->f.unreadable;
     if (hit) {
@@ -564,7 +566,7 @@ static void say_look(const looker *k, const char *label, int hit, bd_log_fn log,
     else if (unreadable)
         bd_logf(log, log_ctx, "%lld copies on \"%s\" could not be read just now: they do not count. Others on it may be so too: check every copy "
                               "on it", unreadable, label);
-    if (k->read_errors) bd_say_read_errors(k->cat, k->media_id, log, log_ctx);
+    if (news) bd_say_read_errors(k->cat, k->media_id, log, log_ctx);
 }
 
 /* connecting: just plugged in. unnamed: the disk has no ID file that reads, and is
@@ -604,6 +606,7 @@ static int look(bd_catalog *cat, int64_t media_id, const char *root, int connect
     int save = bd_exec(cat, "SAVEPOINT look") == 0;
     /* Nothing is marked when the drive itself went meanwhile. */
     int any = marks.n > 0;
+    int erred = bd_drive_stands(cat, media_id, BD_STAND_READ_ERRORS); /* said before */
     int64_t dropped = bd_copy_marks_apply(cat, &marks);
     if (dropped == 0 && whole && !unnamed) bd_look_due_set(cat, media_id, 0);
     if (dropped == 0 && hit && (unnamed || bd_media_present(cat, media_id))) bd_drive_stand(cat, media_id, BD_STAND_HIT, 0);
@@ -611,7 +614,7 @@ static int look(bd_catalog *cat, int64_t media_id, const char *root, int connect
     if (save) bd_exec(cat, "RELEASE look");
     if (dropped == 0) {
         changed = any || hit;
-        say_look(&k, label ? label : "?", hit, log, log_ctx);
+        say_look(&k, label ? label : "?", hit, k.read_errors && !erred, log, log_ctx);
         if (!hit && !unnamed) look_database(&k, label ? label : "?", log, log_ctx);
     }
 done:

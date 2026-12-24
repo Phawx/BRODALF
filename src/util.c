@@ -692,7 +692,7 @@ const char *bd_node_state_name(bd_node_state s)
     case BD_STATE_AVAILABLE_OLDER: return "older version available";
     case BD_STATE_OFFLINE: return "offline";
     case BD_STATE_NO_COPY: return "no copy";
-    case BD_STATE_BAD: return "copy missing or damaged";
+    case BD_STATE_BAD: return "copy missing, damaged or unreadable";
     case BD_STATE_DELETED: return "deleted from source";
     case BD_STATE_NOT_COUNTED: return "on no drive that counts";
     case BD_STATE_CHANGED: return "changed since backup";

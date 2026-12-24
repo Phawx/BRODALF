@@ -29,6 +29,9 @@
  * than 0, behind).
  * BRODALF_TEST_NO_CTIME, when set: the disk keeps no change times, as FAT
  * and exFAT, so a file changed with its dates put back reads as bit rot.
+ * BRODALF_TEST_COPY_UNREADABLE=.ext: copies on a drive whose path ends so
+ * give a read error, as from a failing disk; "/Red/|.ext": only those with
+ * /Red/ in their path.
  * brodalf-cli itself has no such hook. */
 #include "internal.h"
 #include "platform.h"
@@ -259,6 +262,8 @@ __attribute__((constructor)) static void set_hw_hook(void)
     /* BRODALF_TEST_UNREADABLE=.ext: the scan cannot read files ending so. */
     const char *unreadable = getenv("BRODALF_TEST_UNREADABLE");
     if (unreadable && *unreadable) bd_test_unreadable = unreadable;
+    const char *copy_unreadable = getenv("BRODALF_TEST_COPY_UNREADABLE");
+    if (copy_unreadable && *copy_unreadable) bd_test_copy_unreadable = copy_unreadable;
     const char *no_ctime = getenv("BRODALF_TEST_NO_CTIME");
     if (no_ctime && *no_ctime) bd_test_no_change_time = 1;
     const char *free_bytes = getenv("BRODALF_TEST_FREE");

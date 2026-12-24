@@ -281,7 +281,7 @@ static const char g_usage_text[] =
          "  pending  <database> [drive] [--all]        what the next backup copies: to that drive, or every file short\n"
          "                                             of the copies you want (first 50; --all for all)\n"
          "  check    <database> <drive>                read every copy on the drive back and check it\n"
-         "  check    <database> <drive> --accept-old   stop listing its damaged or missing copies of older versions\n"
+         "  check    <database> <drive> --accept-old   stop listing its bad copies of older versions\n"
          "                                             (no backup writes those again)\n"
          "  verify   <database> <drive> [--days N]     read back only copies not read back in N days\n"
          "  verify   <database> <drive> --unread       read back only copies never read back since they were written\n"
@@ -1044,6 +1044,8 @@ static int copy_behind_cb(void *ctx, const bd_media_info *m)
     bd_media_status ws;
     if (m->lost_ms || bd_media_status_light(c->cat, m->media_id, &ws) != BD_OK) return 0;
     if (!ws.catalog_failed_ms && !ws.list_missing_rev && !ws.opens_with_earlier && !ws.opens_with_old_key) return 0;
+    /* Nobody is sent back to a drive that gives read errors for that. */
+    if (m->read_errors && !g_json && !ws.opens_with_earlier && !ws.opens_with_old_key) return 0;
     c->n++;
     if (g_json) {
         J_OBJ(NULL);
@@ -5650,7 +5652,7 @@ static int print_risk(void *ctx, const bd_risk_info *r)
     if (r->copies == 0) printf("  %s: ", r->unread && r->older_copies ? "no copy as it is now" : p->none_words ? p->none_words : "no copy");
     else printf("  %d %s in %d %s: ", r->copies, r->copies == 1 ? "copy" : "copies", r->places, r->places == 1 ? "place" : "places");
     printf("%s/%s (%s)%s%s%s\n", r->source_name, shown_name(r->rel_path), size,
-           r->copies_gone ? ", backed up, but its copies were found damaged or missing, or are on a lost drive"
+           r->copies_gone ? ", backed up, but its copies were found damaged, missing or unreadable, or are on a lost drive"
            : r->older_copies ? ", changed since its last backup" : "", unread_words(r->unread), list_twin(r->source_name, r->rel_path));
     return 0;
 }
@@ -5704,6 +5706,7 @@ static void risk_help_json(const char *key, const bd_risk_help *h)
     j_int("free_bytes", h->free_bytes);
     j_bool("fits", h->fits);
     j_bool("read_only_at_last_backup", h->write_refused != 0);
+    j_bool("gives_read_errors", h->read_errors);
     j_int("files_fit", h->files_fit);
     j_int("room_bytes", h->room_bytes);
     j_int("kept_free_bytes", h->reserve_bytes);
@@ -5715,9 +5718,31 @@ static void risk_help_json(const char *key, const bd_risk_help *h)
  * to name when it suggests no other (critique 0.23.0, U160). */
 static int refused_help_cb(void *ctx, const bd_risk_help *h)
 {
-    if (!h->write_refused) return 0;
+    if (!h->write_refused || h->read_errors) return 0;
     snprintf(ctx, 256, "%s", h->label ? h->label : "");
     return 1;
+}
+
+/* ... or that gives read errors: another drive is what is needed. */
+static int failing_help_cb(void *ctx, const bd_risk_help *h)
+{
+    if (!h->read_errors) return 0;
+    snprintf(ctx, 256, "%s", h->label ? h->label : "");
+    return 1;
+}
+
+/* What to do about a drive that gives read errors. */
+static void say_read_errors(const char *label)
+{
+    printf("\"%s\" gives read errors: do not rely on it, and back up to another drive. A loose cable or a bad port can cause\n"
+           "them too: try others, then check it again\n", label);
+}
+
+static int read_errors_cb(void *ctx, const bd_media_info *m)
+{
+    const char *said = ctx; /* a drive named already */
+    if (m->read_errors && !m->lost_ms && strcmp(m->label, said) != 0) say_read_errors(m->label);
+    return 0;
 }
 
 /* What is kept free on a drive: the setting, and apart from it what
@@ -5816,6 +5841,12 @@ static int print_risk_help(void *ctx, const bd_risk_help *h)
         else
             snprintf(part, sizeof(part), ", not enough room for all of it, so the rest needs another or a bigger drive");
     }
+    if (h->read_errors) {
+        printf("  %s%s%s%s: would help %lld %s (%s), but it gives read errors: do not rely on it, use another drive%s\n",
+               h->label, h->location[0] ? " (kept in " : "", h->location, h->location[0] ? ")" : "", (long long)h->files,
+               h->files == 1 ? "file" : "files", size, h->connected ? "  [connected]" : "");
+        return 0;
+    }
     if (h->write_refused) {
         /* Not a place with room: the last backup could write nothing there
          * (critique 0.23.0, U160). */
@@ -5850,7 +5881,7 @@ typedef struct { int n, have; bd_risk_help best; char label[256]; const char *he
 static int print_help_best(void *ctx, const bd_risk_help *h)
 {
     help_print *p = ctx;
-    if (!p->have && !h->write_refused) {
+    if (!p->have && !h->write_refused && !h->read_errors) {
         p->have = 1;
         p->best = *h;
         snprintf(p->label, sizeof(p->label), "%s", h->label ? h->label : "");
@@ -6074,6 +6105,7 @@ static int print_drive(void *ctx, const bd_media_info *m)
         j_int("reserve_bytes", m->reserve_bytes);
         j_int("copies", m->copies);
         j_int("copies_damaged", m->copies_damaged); /* of copies; bytes_held leaves them out */
+        j_int("copies_unreadable", m->copies_unreadable); /* so are these */
         j_int("bytes_held", m->bytes_held);
         j_int("oldest_check_ms", m->oldest_check_ms);
         j_int("copies_never_read_back", m->copies_unread);
@@ -6089,6 +6121,7 @@ static int print_drive(void *ctx, const bd_media_info *m)
         j_bool("plugged_in_without_id_file", drive_without_id(cat, m) != 0);
         j_bool("wiped", m->wiped);
         j_bool("looks_hit_by_ransomware", m->hit);
+        j_bool("gives_read_errors", m->read_errors);
         j_str("wiped_disk_is_now", m->wiped_set_up_new ? m->wiped_place_of : "");
         j_str("maybe_same_disk_as", m->maybe_same_disk_as ? m->maybe_same_disk_as : "");
         j_str("drive_test", drive_test_name(m->drive_test));
@@ -6123,6 +6156,7 @@ static int print_drive(void *ctx, const bd_media_info *m)
         printf("  [wiped: its disk is the drive \"%s\" now; its copies do not count: drive-lost marks it lost]", m->wiped_place_of);
     else if (m->hit && !m->lost_ms) printf("  [looks hit by ransomware: unplug it; its copies do not count, and nothing is written to it]");
     else if (m->uncounted == 5 && !m->lost_ms) printf("  [looks wiped: its copies are gone from it and do not count]");
+    if (m->read_errors && !m->lost_ms) printf("  [gives read errors: do not rely on it, back up to another drive]");
     if (m->maybe_same_disk_as && m->maybe_same_disk_as[0])
         printf("  [may be on the same disk as the drive \"%s\": plug both in at once to tell]", m->maybe_same_disk_as);
     if (m->ram_disk) printf("  [on a RAM disk: nothing on it outlasts a restart, so it is never suggested]");
@@ -6247,9 +6281,10 @@ static int print_drive(void *ctx, const bd_media_info *m)
     char held[32];
     human_bytes(m->bytes_held, held, sizeof(held));
     /* Good copies in both figures (critique 0.26.0, 68). */
-    printf("  copies:    %lld (%s)", (long long)(m->copies - m->copies_damaged), held);
+    printf("  copies:    %lld (%s)", (long long)(m->copies - m->copies_damaged - m->copies_unreadable), held);
     if (m->copies_damaged)
         printf(", and %s found damaged when last read", count_of(m->copies_damaged, "copy", "copies"));
+    if (m->copies_unreadable) printf(", and %s that could not be read", count_of(m->copies_unreadable, "copy", "copies"));
     putchar('\n');
     print_own(cat, m, 11);
     putchar('\n');
@@ -6531,7 +6566,7 @@ static int print_copy(void *ctx, const bd_copy_info *c)
     format_day(c->first_seen_ms, found, sizeof(found));
     printf("  modified %s, found %s", mod, found);
     if (c->media_id)
-        printf("  on %s (%s%s%s%s%s%s%s%s%s) %s", c->media_label, c->copy_state, c->connected ? ", connected" : ", offline",
+        printf("  on %s (%s%s%s%s%s%s%s%s%s) %s", c->media_label, strcmp(c->copy_state, "unreadable") == 0 ? "could not be read" : c->copy_state, c->connected ? ", connected" : ", offline",
                c->read_back || strcmp(c->copy_state, "ok") != 0 ? "" : ", not read back yet", c->encrypted ? ", encrypted" : "",
                c->media_lost ? (media_lost_why(c->media_id) ? ", drive marked broken" : ", drive marked lost") : "",
                c->test_failed ? ", drive failed the drive test: does not count" : "",
@@ -6857,7 +6892,7 @@ static void print_preview(bd_catalog *cat, const char *label, const bd_backup_pr
     if (cat && p->roots_left_out) bd_list_roots_left_out(cat, 0, print_left_out, NULL, NULL);
     printf("to copy: %lld file%s (%s): %lld new to this drive, %lld changed since their copy here",
            (long long)p->files_to_copy, PL(p->files_to_copy), size, (long long)p->files_new, (long long)p->files_changed);
-    if (p->files_again) printf(", %lld whose copy here was found missing or damaged", (long long)p->files_again);
+    if (p->files_again) printf(", %lld whose copy here was found missing, damaged or unreadable", (long long)p->files_again);
     if (p->files_to_encrypt) printf(", %lld whose copy here is not encrypted, as it is now to be", (long long)p->files_to_encrypt);
     putchar('\n');
     /* A sparse file "fits" in far less room than its size: said why
@@ -6872,7 +6907,8 @@ static void print_preview(bd_catalog *cat, const char *label, const bd_backup_pr
     if (p->files_changed) puts("changed files go alongside their older copies, under .versions; nothing is overwritten");
     if (p->files_to_encrypt) puts("an encrypted copy goes beside one that is not, which stays: nothing on the drive is deleted");
     if (p->files_again)
-        puts("copies found missing or damaged are written again at their place; a damaged one is moved aside first, under .versions");
+        puts("copies found missing, damaged or unreadable are written again at their place; one that is still there is moved aside first,\n"
+             "under .versions");
     if (p->free_bytes >= 0) {
         char res[128], room_s[32];
         human_bytes(p->free_bytes, free_s, sizeof(free_s));
@@ -7111,6 +7147,8 @@ static int print_status(void *ctx, const bd_media_info *m)
         j_int("old_versions", st.old_versions);
         j_int("old_bytes", st.old_bytes);
         j_int("copies_bad", st.copies_bad);
+        j_int("copies_unreadable", st.copies_unreadable);
+        j_bool("gives_read_errors", st.read_errors);
         j_int("copies_wiped", st.copies_wiped);
         j_int("copies_wiped_old", st.copies_wiped_old);
         j_int("wiped_ms", st.wiped_ms);
@@ -7199,7 +7237,9 @@ static int print_status(void *ctx, const bd_media_info *m)
         /* What it read and what it found, in words (critique 0.22.0, 23):
          * "partial" is a check that found copies damaged or missing. */
         const char *found = strcmp(st.last_check_status, "done") == 0      ? "nothing wrong found"
-                            : strcmp(st.last_check_status, "partial") == 0 ? "found damaged or missing copies"
+                            : strcmp(st.last_check_status, "partial") == 0 ? (!st.copies_unreadable ? "found damaged or missing copies"
+                                                                              : st.copies_bad ? "found damaged or missing copies, and some it could not read"
+                                                                                              : "found copies it could not read")
                             : strcmp(st.last_check_status, "locked") == 0
                                 ? "nothing wrong in what it read, but encrypted copies were not checked (passphrase needed)"
                             : strcmp(st.last_check_status, "stopped") == 0 ? "stopped partway"
@@ -7323,6 +7363,13 @@ static int print_status(void *ctx, const bd_media_info *m)
             printf(CATF("                 not found by a check, so others may be too. Check every copy: brodalf-cli check <database> %s\n"),
                    sh_word(m->label));
     }
+    if (!gone && st.copies_unreadable)
+        printf("  problems:      %s could not be read when last looked at%s\n", count_of(st.copies_unreadable, "copy", "copies"),
+               st.copies_unreadable == 1 ? ": it does not count" : ": they do not count");
+    if (!gone && st.read_errors && !m->lost_ms)
+        printf(CATF("  problems:      it gives read errors: do not rely on it, and back up to another drive. A loose cable or\n"
+                    "                 a bad port can cause them too: try others, then brodalf-cli check <database> %s\n"),
+               sh_word(m->label));
     /* Of older versions: no backup writes them again (U30). */
     if (st.copies_bad_old)
         printf(CATF("  older:         %s of older versions (or of deleted files) missing or damaged when last looked at:\n"
@@ -7477,7 +7524,7 @@ static int print_deleted(void *ctx, const bd_deleted_info *d)
                d->source_name, shown_name(d->rel_path), size, when, d->lost_drives);
     else
         printf("%s %s/%s (%s), last seen %s: %s\n", d->acknowledged ? " " : "*", d->source_name, shown_name(d->rel_path), size, when,
-               d->drives[0] ? drives : d->copies_bad ? "no good copy left (each was found damaged or missing)"
+               d->drives[0] ? drives : d->copies_bad ? "no good copy left (each was found damaged, missing or unreadable)"
                                                      : "on no drive (it was never backed up)");
     return 0;
 }
@@ -7499,9 +7546,9 @@ static const char *no_copy_words(int64_t n, int64_t bad)
 {
     static char b[160];
     if (!bad) snprintf(b, sizeof(b), "%s never backed up", n == 1 ? "it was" : "they were");
-    else if (bad >= n) snprintf(b, sizeof(b), "no good copy of %s is left (each was found damaged or missing)", n == 1 ? "it" : "them");
+    else if (bad >= n) snprintf(b, sizeof(b), "no good copy of %s is left (each was found damaged, missing or unreadable)", n == 1 ? "it" : "them");
     else
-        snprintf(b, sizeof(b), "%lld %s never backed up, and of %lld no good copy is left (found damaged or missing)",
+        snprintf(b, sizeof(b), "%lld %s never backed up, and of %lld no good copy is left (found damaged, missing or unreadable)",
                  (long long)(n - bad), n - bad == 1 ? "was" : "were", (long long)bad);
     return b;
 }
@@ -7835,8 +7882,8 @@ static void deleted_words(const bd_scan_stats *st, char *out, size_t cap)
     }
     const struct { int64_t n; const char *one, *each, *some1, *some; } w[] = {
         {never, "", "", "was never backed up", "were never backed up"},
-        {st->deleted_no_good, "no good copy of it is left: each was found damaged or missing",
-         "no good copy of them is left: each was found damaged or missing", "has no good copy left", "have no good copy left"},
+        {st->deleted_no_good, "no good copy of it is left: each was found damaged, missing or unreadable",
+         "no good copy of them is left: each was found damaged, missing or unreadable", "has no good copy left", "have no good copy left"},
         {st->deleted_older_only, "only an older version of it is on a drive: its last contents were never backed up",
          "only an older version of each is on a drive: their last contents were never backed up",
          "has only an older version on a drive", "have only an older version on a drive"},
@@ -8010,7 +8057,7 @@ static void say_no_room(const bd_risk_unhelped_info *un)
 static int other_help_cb(void *ctx, const bd_risk_help *h)
 {
     int64_t *w = ctx; /* the drive suggested; then whether another has room */
-    if (h->media_id != w[0] && !h->write_refused && (h->free_bytes < 0 || h->files_fit > 0)) w[1] = 1;
+    if (h->media_id != w[0] && !h->write_refused && !h->read_errors && (h->free_bytes < 0 || h->files_fit > 0)) w[1] = 1;
     return (int)w[1];
 }
 
@@ -8452,7 +8499,7 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
                " (each is named above)\n", (long long)older_never, older_never == 1 ? " came" : "s came",
                older_never == 1 ? "its" : "their");
     if (rs->files_older_damaged)
-        printf("%lld file%s back as an older version: every copy of %s newest contents was found damaged or missing"
+        printf("%lld file%s back as an older version: every copy of %s newest contents was found damaged, missing or unreadable"
                " (each is named above)\n", (long long)rs->files_older_damaged, rs->files_older_damaged == 1 ? " came" : "s came",
                rs->files_older_damaged == 1 ? "its" : "their");
     if (rs->files_older_retired)
@@ -14293,10 +14340,10 @@ static int run(int argc, char **argv)
                 J_END();
             } else if (n) {
                 printf("%s of older versions (or of deleted files) on \"%s\" no longer listed as %s; %s stay%s as %s %s\n",
-                       count_of(n, "damaged or missing copy", "damaged or missing copies"), pos[0], n == 1 ? "a problem" : "problems",
+                       count_of(n, "damaged, missing or unreadable copy", "damaged, missing or unreadable copies"), pos[0], n == 1 ? "a problem" : "problems",
                        n == 1 ? "it" : "they", n == 1 ? "s" : "", n == 1 ? "it" : "they", n == 1 ? "is" : "are");
             } else {
-                printf("\"%s\" has no damaged or missing copies of older versions to accept\n", pos[0]);
+                printf("\"%s\" has no damaged, missing or unreadable copies of older versions to accept\n", pos[0]);
             }
             if (bd_catalog_save(cat) != BD_OK) return die_save(cat);
             close_cat(cat);
@@ -14378,6 +14425,8 @@ static int run(int argc, char **argv)
                 j_int("ok", cs.ok);
                 j_int("missing", cs.missing);
                 j_int("damaged", cs.bad);
+                j_int("unreadable", cs.unreadable);
+                j_bool("gives_read_errors", cs.read_errors);
                 if (!verify) j_int("long_paths", cs.long_paths);
                 if (!verify) j_int("leftovers", cs.leftovers);
                 if (!verify) j_int("leftover_bytes", cs.leftover_bytes);
@@ -14389,21 +14438,22 @@ static int run(int argc, char **argv)
             } else {
                 /* Each copy once: read back ok, damaged, missing or not
                  * checked (critique 0.22.0, 23). */
-                char unchecked[80] = "";
+                char unchecked[80] = "", unread_s[80] = "";
+                if (cs.unreadable > 0) snprintf(unread_s, sizeof(unread_s), ", %lld could not be read", (long long)cs.unreadable);
                 if (cs.skipped > 0) snprintf(unchecked, sizeof(unchecked), ", %lld not checked", (long long)cs.skipped);
                 if (verify && !cs.copies) {
                     if (unread) printf("verify: nothing was read: every copy on it was read back since it was written\n");
                     else printf("verify: nothing was read: every copy on it was read back in the last %s, so none is due\n",
                                 count_of(days, "day", "days"));
                 } else
-                printf("%s: %s: %lld read back ok, %lld damaged, %lld missing%s\n", verify ? "verify" : "check",
-                       count_of(cs.copies, "copy", "copies"), (long long)cs.ok, (long long)cs.bad, (long long)cs.missing, unchecked);
+                printf("%s: %s: %lld read back ok, %lld damaged, %lld missing%s%s\n", verify ? "verify" : "check",
+                       count_of(cs.copies, "copy", "copies"), (long long)cs.ok, (long long)cs.bad, (long long)cs.missing, unread_s, unchecked);
                 if (!verify && cs.twice)
                     printf(CATF("\"%s\" is still plugged in at two places, so its copies do not count yet: unplug the other disk and\n"
                                 "check it again, or make one a drive of its own (drive <database> <its folder> <another name> --new)\n"),
                            label_of(cat, media_id));
                 if (cs.accepted)
-                    printf("%s of older versions (or of deleted files) still damaged or missing, as accepted before: nothing to do\n",
+                    printf("%s of older versions (or of deleted files) still damaged, missing or unreadable, as accepted before: nothing to do\n",
                            count_of(cs.accepted, "copy", "copies"));
                 if (standing)
                     printf(CATF("%s found damaged or missing before still %s so (brodalf-cli check <database> %s names %s)\n"),
@@ -14420,6 +14470,10 @@ static int run(int argc, char **argv)
                     printf(CATF("\"%s\" is marked lost or broken, so its copies still do not count. If it works after all:\n"
                                 "  brodalf-cli drive-found <database> \"%s\"\n"),
                            label_of(cat, media_id), label_of(cat, media_id));
+                if (cs.unreadable)
+                    printf(cs.unreadable == 1 ? "the copy that could not be read does not count until a check can read it\n"
+                                              : "the copies that could not be read do not count until a check can read them\n");
+                if (cs.read_errors) say_read_errors(label_of(cat, media_id));
                 /* Only the files as they are now are backed up: a copy of an
                  * older version is never written again (U30). */
                 int64_t found = cs.missing + cs.bad, old = ms.copies_bad_old < found ? ms.copies_bad_old : found, cur = found - old;
@@ -14465,7 +14519,7 @@ static int run(int argc, char **argv)
                 }
             }
             if (cs.skipped) say_key_env();
-            if (cs.missing || cs.bad || cs.skipped || standing) problems = 1;
+            if (cs.missing || cs.bad || cs.unreadable || cs.skipped || standing) problems = 1;
         } else if (strcmp(cmd, "preview") == 0) {
             /* As restore: with BRODALF_PASSPHRASE the files that need it
              * are not counted as waiting for it (U124). */
@@ -15370,9 +15424,13 @@ static int run(int argc, char **argv)
                    (long long)(total - rh.came), PL(total - rh.came), (long long)(no_copy - rh.came));
             if (rh.came) printf(", without the %lld that came in that change", (long long)rh.came);
             if (counts.files_no_good_copy)
-                printf(", %lld with no good copy left (each copy was found damaged or missing)",
+                printf(", %lld with no good copy left (each copy was found damaged, missing or unreadable)",
                        (long long)counts.files_no_good_copy);
             putchar('\n');
+            if (counts.copies_untried)
+                printf("%s found damaged, missing or unreadable before %s not read again here, for want of time: the restore does so,\n"
+                       "and may bring back more, or newer, than this says\n", count_of(counts.copies_untried, "copy", "copies"),
+                       counts.copies_untried == 1 ? "was" : "were");
             if (!total && !counts.files_checked)
                 printf("nothing to restore: %s\n", nothing_why(cat, source_id, rel, &ro, g_before_text));
             /* As the restore will say it (critique 0.25.0, 42). */
@@ -15446,6 +15504,7 @@ static int run(int argc, char **argv)
          * (critique 0.23.0, U11); of the rest, those no drive can take
          * and the drives the goal still asks for (U110). */
         const int64_t away = sf.waiting;
+        char failing[256] = ""; /* a drive named as one that gives read errors */
         int goal_said = 0; /* the goal's advice is given once (critique 0.25.0, 39) */
         bd_risk_unhelped_info un;
         memset(&un, 0, sizeof(un));
@@ -15596,7 +15655,12 @@ static int run(int argc, char **argv)
                     bd_list_media_light(cat, media_count_cb, &mc);
                     char ro[256] = "";
                     bd_list_risk_help(cat, refused_help_cb, ro);
-                    if (ro[0])
+                    bd_list_risk_help(cat, failing_help_cb, failing);
+                    if (failing[0])
+                        printf(CATF("\"%s\" would help, but it gives read errors: set up another drive, on another disk than your\n"
+                                    "files, and back up to that one:\n"
+                                    "  brodalf-cli drive <database> <drive folder> <name>\n"), failing);
+                    else if (ro[0])
                         printf(CATF("\"%s\" would help, but it was read-only at its last backup: make it writable (a write-protect "
                                     "switch, or the disk's settings), then back up to it:\n  brodalf-cli backup <database> \"%s\"\n"),
                                ro, ro);
@@ -15658,6 +15722,7 @@ static int run(int argc, char **argv)
         if (!g_json) {
             copy_behind cb = {cat, 0};
             bd_list_media_light(cat, copy_behind_cb, &cb);
+            bd_list_media_light(cat, read_errors_cb, failing);
         }
         /* Files that only wait for their root's disk need no drive. */
         if (sf.to_do || doubts) problems = 1;

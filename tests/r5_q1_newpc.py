@@ -60,7 +60,7 @@ class Story:
         self.names = {}      # root/path -> contents it ever had there
         self.killed = self.unclaimed = 0
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("BRODALF_") and k != "LD_PRELOAD"}
-        self.env.update(HOME=self.p("home"), TMPDIR=self.p("tmp"), BRODALF_STATE=self.p("state"), BRODALF_LOG=self.p("log"),
+        self.env.update(BRODALF_AUDIT="1", HOME=self.p("home"), TMPDIR=self.p("tmp"), BRODALF_STATE=self.p("state"), BRODALF_LOG=self.p("log"),
                         BRODALF_TEST_MOUNTS=self.p("none"), BRODALF_TEST_VOLUMES=";".join(self.drive(i) for i in range(self.n_drives)))
         self.pc_is("S0")
 

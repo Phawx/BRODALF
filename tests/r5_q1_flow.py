@@ -60,7 +60,7 @@ def tree(top):
 
 def run(*args, code=(0, 2), has=(), lacks=()):
     e = {k: v for k, v in os.environ.items() if not k.startswith("BRODALF_") and k != "LD_PRELOAD"}
-    e.update(HOME=p("home"), TMPDIR=p("home"), BRODALF_STATE=p("home"), BRODALF_LOG=p("log"), BRODALF_TEST_MOUNTS=p("none"), BRODALF_TEST_VOLUMES=p("red") + ";" + p("blue"),
+    e.update(BRODALF_AUDIT="1", HOME=p("home"), TMPDIR=p("home"), BRODALF_STATE=p("home"), BRODALF_LOG=p("log"), BRODALF_TEST_MOUNTS=p("none"), BRODALF_TEST_VOLUMES=p("red") + ";" + p("blue"),
              BRODALF_TEST_HW="%s=WD|S1|1000000000000|V1|sdb|i1;%s=WD|S2|1000000000000|V2|sdc|i2;%s=PC|S0|1000000000000|V0|sda|i0" % (p("red"), p("blue"), p("pc")))
     r = subprocess.run([CLI] + list(args), env=e, cwd=p(), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=120)
     flat = " ".join(r.stdout.split())
@@ -238,7 +238,7 @@ sql("INSERT INTO jobs(kind, started_ms, status, changed) VALUES('scan', 1, 'runn
     " INSERT INTO folder_looks(source_id, job_id) SELECT 1, MAX(id) FROM jobs;"
     " INSERT INTO past(node_id, from_job, to_job, state, version_id, mtime_ns, btime_ns) SELECT id, since, (SELECT MAX(id) FROM jobs), 0, current_version_id, mtime_ns, btime_ns FROM nodes WHERE rel_path IN ('f1.txt','n.txt');"
     " DROP TRIGGER IF EXISTS temp.nodes_past;"
-    " UPDATE nodes SET since=(SELECT MAX(id) FROM jobs), current_version_id=(SELECT MIN(id) FROM versions v WHERE v.node_id=nodes.id) WHERE rel_path='f1.txt';"
+    " UPDATE nodes SET since=(SELECT MAX(id) FROM jobs), (current_version_id, size)=(SELECT id, size FROM versions v WHERE v.node_id=nodes.id ORDER BY id LIMIT 1) WHERE rel_path='f1.txt';"
     " UPDATE nodes SET since=(SELECT MAX(id) FROM jobs), deleted=1 WHERE rel_path='n.txt'")
 got = sql("SELECT n.rel_path, n.deleted, n.unread, (SELECT MAX(version_no) FROM versions v WHERE v.node_id=n.id)=(SELECT version_no FROM versions v WHERE v.id=n.current_version_id) FROM nodes n WHERE n.rel_path IN ('f1.txt','n.txt') ORDER BY 1")
 if got != [["f1.txt", "0", "5", "1"], ["n.txt", "0", "6", "1"]]:

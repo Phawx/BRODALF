@@ -1443,7 +1443,7 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
     /* No scan found it in its folder on this PC, or that it is not: its row
      * only says how it was backed up last, and does so again. */
     int unknown = how != HOW_BESIDE && !behind && root_unknown(k, here.root) && !job_looked(k, here.root, here.job);
-    int not_here = unknown || (how != HOW_BESIDE && unread == BD_UNREAD_MISSING_NO);
+    int not_here = unknown || (how != HOW_BESIDE && (unread == BD_UNREAD_MISSING_NO || !there(&here)));
     /* It gets the place it has there; with a file on this PC that is so only
      * where another file has its name now, there or here, or it is in
      * another root. The file under the earlier name is then for a scan to
@@ -1485,7 +1485,7 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
     }
     /* What is so of the file on this PC then. */
     if (!there(&end)) mark = older || end.state != here.state ? 0 : unread;
-    else if (unknown || (moves && root_unknown(k, now.root))) mark = 0;
+    else if (moves ? root_unknown(k, now.root) : unknown) mark = 0;
     else if (moves) mark = BD_UNREAD_MISSING_NO;
     else if (older && !behind) mark = there(&here) ? BD_UNREAD_OLDER_NO : BD_UNREAD_MISSING_NO;
     if (mark != unread || older || end.state != here.state) {

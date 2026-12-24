@@ -10,8 +10,8 @@ kill -9 part way.
 
 After every step: nothing is claimed that is not so. At the end, whatever the
 order was: every file is as the lost PC's last backup had it, a file that is
-there besides was deleted on the lost PC and is named as such, or is under a
-name it had before; and each version that a drive holds is in the database.
+there besides was deleted on the lost PC, or had that name no more, and is
+named as such; and each version that a drive holds is in the database.
 
 Run as  r5_q1_newpc.py <brodalf-cli-hw> <empty work folder> [first seed, end]... [--keep]
 (cli_fixture is taken from beside the program.)
@@ -58,7 +58,7 @@ class Story:
         self.count = 0
         self.log = []
         self.names = {}      # root/path -> contents it ever had there
-        self.killed = self.unclaimed = 0
+        self.killed = 0
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("BRODALF_") and k != "LD_PRELOAD"}
         self.env.update(BRODALF_AUDIT="1", HOME=self.p("home"), TMPDIR=self.p("tmp"), BRODALF_STATE=self.p("state"), BRODALF_LOG=self.p("log"),
                         BRODALF_TEST_MOUNTS=self.p("none"), BRODALF_TEST_VOLUMES=";".join(self.drive(i) for i in range(self.n_drives)))
@@ -356,13 +356,11 @@ class Story:
             if k in want or k in left:
                 continue
             # An older file that a killed catch-up had put aside may stay.
-            if now[k] in self.names.get(k, ()) or (self.killed and k.endswith(".brodalf-older") and now[k] in self.names.get(k[:-14], ())):
-                self.say("UNCLAIMED %s" % k)
-                self.unclaimed += 1
+            if self.killed and k.endswith(".brodalf-older") and now[k] in self.names.get(k[:-14], ()):
                 continue
             if any(m in k or now[k] == self.mine[m] for m in self.mine):
                 continue
-            raise Wrong("%s was never there: %r" % (k, now[k]))
+            raise Wrong("%s is there, was not, and that is not said: %r" % (k, now[k]))
         behind = [x for x in s if x[2] in ("5", "6") or x[0] == "parted2"]
         if behind:
             raise Wrong("still said to be behind: %s" % behind)
@@ -404,8 +402,6 @@ def main():
             print("FAIL: seed %d: %s" % (seed, e))
             sys.stdout.flush()
         killed += s.killed
-        if s.unclaimed:
-            print("unclaimed", seed, s.unclaimed)
         with open(s.p("story.txt"), "w") as f:
             f.write("\n".join(s.log))
         if not KEEP and seed not in failed:

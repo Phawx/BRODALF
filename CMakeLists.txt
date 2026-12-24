@@ -1006,7 +1006,7 @@ if(BRODALF_BUILD_TESTS)
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r5-q1-flow)
             add_test(NAME r5_q1_newpc
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r5_q1_newpc.py
-                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r5-q1-newpc 0 10 6188 6189)
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r5-q1-newpc 0 9 6188 6189 15027 15028 15038 15039)
             # A restore into the backup root itself that is not finished: the
             # files not back yet are not deleted ones.
             add_test(NAME r4_n1_restore

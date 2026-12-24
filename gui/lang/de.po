@@ -4220,6 +4220,23 @@ msgstr ""
 "Die beschädigte Datei %ls wurde in %ls umbenannt, um die intakte Kopie wieder an ihren Platz zu legen."
 
 #, c-format
+msgid "This copy of the database is damaged, so the one before it on that drive is used: %ls"
+msgstr "Diese Kopie der Datenbank ist beschädigt, daher wird die vorige auf dem Laufwerk verwendet: %ls"
+
+#, c-format
+msgid "The copy of the database on %.200ls that knew more is damaged, and the open database knows all that the others there know."
+msgstr "Die Kopie der Datenbank auf %.200ls, die mehr wusste, ist beschädigt, und die geöffnete Datenbank weiß alles, was die anderen dort wissen."
+
+msgid "The newest copy of the database there is damaged, so the newest one that opens was used."
+msgstr "Die neueste Kopie der Datenbank dort ist beschädigt, daher wurde die neueste verwendet, die sich öffnen lässt."
+
+#, c-format
+msgid " %lld file waits for the passphrase: its only copy plugged in is encrypted."
+msgid_plural " %lld files wait for the passphrase: their only copies plugged in are encrypted."
+msgstr[0] " %lld Datei wartet auf die Passphrase: Ihre einzige angeschlossene Kopie ist verschlüsselt."
+msgstr[1] " %lld Dateien warten auf die Passphrase: Ihre einzigen angeschlossenen Kopien sind verschlüsselt."
+
+#, c-format
 msgid "The open database knows all that %.200ls knows."
 msgstr "Die geöffnete Datenbank weiß alles, was %.200ls weiß."
 

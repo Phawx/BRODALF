@@ -41,8 +41,7 @@ has("cut_warning", "WA_TAKE_IN")
 # It is a job that scans after it, and no other scan takes its place.
 has("take_in_from", "unlock_ui(", "new_job(JOB_SCAN)", "take_from")
 has("enqueue", "!j->catch_up && !j->take_from")
-has("worker", "take_in_all(", "bd_behind_beside(")
-has("take_in_all", "bd_take_in(")
+has("worker", "bd_take_in_drive(", "bd_behind_beside(")
 # Both versions of a file changed in two places can be had side by side.
 has("ask_behind", "bd_list_behind", "BD_PARTED_BOTH", "BD_PARTED_RENAMED", "BD_PARTED_GONE", "Put the other version beside mine")
 has("parted_warning", "WA_BEHIND")

@@ -3667,6 +3667,23 @@ msgid ""
 msgstr ""
 
 #, c-format
+msgid "This copy of the database is damaged, so the one before it on that drive is used: %ls"
+msgstr ""
+
+#, c-format
+msgid "The copy of the database on %.200ls that knew more is damaged, and the open database knows all that the others there know."
+msgstr ""
+
+msgid "The newest copy of the database there is damaged, so the newest one that opens was used."
+msgstr ""
+
+#, c-format
+msgid " %lld file waits for the passphrase: its only copy plugged in is encrypted."
+msgid_plural " %lld files wait for the passphrase: their only copies plugged in are encrypted."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
 msgid "The open database knows all that %.200ls knows."
 msgstr ""
 

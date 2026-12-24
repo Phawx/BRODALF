@@ -671,7 +671,33 @@ static int write_errno(const char *path)
     return 0;
 }
 
-bd_status bd_catalog_recover_with(const char *copy, const char *dest_path, const char *secret, int recovery)
+/* The database made at work gets its name, over nothing. */
+static bd_status recover_name(const char *work, const char *dest_path)
+{
+    bd_stat_t st;
+    int r = bd_rename_noreplace(work, dest_path), e = errno;
+    if (r == 0) return BD_OK;
+    if (r == -1 && bd_stat_ex(dest_path, &st) == 0) {
+        bd_open_error_say(0, 0, "%s already exists", dest_path);
+        return BD_ERR_EXISTS;
+    }
+    if (r != -1) bd_remove(dest_path); /* named, and the disk did not confirm that */
+    return recover_write_failed(dest_path, e);
+}
+
+/* What a recovery that was stopped left under its working name. */
+static void recover_drop_work(const char *work)
+{
+    static const char *const ENDS[] = {"-wal", ".lock", ".new", ""};
+    for (size_t i = 0; i < sizeof(ENDS) / sizeof(ENDS[0]); i++) {
+        char *p = bd_sprintf("%s%s", work, ENDS[i]);
+        bd_stat_t st;
+        if (p && bd_stat_ex(p, &st) == 0) bd_remove(p);
+        free(p);
+    }
+}
+
+bd_status bd_catalog_recover_from(const char *copy, const char *dest_path, const char *secret, int recovery, const char *lost_copy)
 {
     g_recover_write_errno = 0;
     bd_open_error_say(0, 0, "%s", "");
@@ -727,8 +753,15 @@ bd_status bd_catalog_recover_with(const char *copy, const char *dest_path, const
         s = BD_ERR_IO;
     }
     bd_pf_report rep;
+    /* It is made whole under another name, and says there that it goes on as
+     * a line of its own and that the files here may be older than it. With
+     * its name it has all that: a stop, or a power cut, leaves nothing that
+     * takes old files for the newest ones. */
+    char *work = bd_sprintf("%s.new", dest_path);
+    if (!work) s = BD_ERR_NOMEM;
     if (s == BD_OK) {
-        int rc = bd_pf_unpack(copy, sealed ? key : NULL, dest_path, &rep);
+        recover_drop_work(work);
+        int rc = bd_pf_unpack(copy, sealed ? key : NULL, work, &rep);
         int of_copy = strncmp(rep.text, "the copy", 8) == 0;
         if (rc == BD_PF_EXISTS) {
             bd_open_error_say(0, 0, "%s already exists", dest_path);
@@ -742,17 +775,22 @@ bd_status bd_catalog_recover_with(const char *copy, const char *dest_path, const
             s = rc == BD_PF_NOMEM ? BD_ERR_NOMEM : rc == BD_PF_DAMAGED ? BD_ERR_FORMAT : BD_ERR_IO;
         }
     }
-    /* It goes on as a line of its own, and says so before anybody opens it. */
     if (s == BD_OK) {
-        s = bd_catalog_recovered(dest_path, sealed ? key : NULL);
+        s = bd_catalog_recovered(work, sealed ? key : NULL, lost_copy);
         if (s != BD_OK) {
             int e = bd_open_failed_on_disk();
             if (e) s = recover_write_failed(dest_path, e);
-            bd_remove(dest_path);
-        }
+        } else s = recover_name(work, dest_path);
+        if (s != BD_OK) recover_drop_work(work);
     }
+    free(work);
     bd_wipe(key, sizeof(key));
     return s;
+}
+
+bd_status bd_catalog_recover_with(const char *copy, const char *dest_path, const char *secret, int recovery)
+{
+    return bd_catalog_recover_from(copy, dest_path, secret, recovery, NULL);
 }
 
 bd_status bd_catalog_recover(const char *copy, const char *dest_path) { return bd_catalog_recover_with(copy, dest_path, NULL, 0); }

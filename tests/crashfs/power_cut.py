@@ -156,8 +156,9 @@ import sys
 import time
 
 # The catalog's log, and the new file made when its encryption is turned on or
-# off, are its own; the catalog itself is used in place (in_place).
-SCRATCH_ENDS = (".brodalf-tmp", ".lock", ".brodalf-wal", ".brodalf.new")
+# off, are its own; the catalog itself is used in place (in_place). A
+# recovery makes the database under <name>.new, and that has a log too.
+SCRATCH_ENDS = (".brodalf-tmp", ".lock", ".brodalf-wal", ".brodalf.new", ".brodalf.new-wal", ".brodalf.new.new")
 
 
 def is_scratch(path):

@@ -8428,9 +8428,9 @@ static int say_lacks(bd_catalog *cat, int roots)
     int64_t saved = 0;
     if (!bd_recover_lacks(cat, &saved, folder, sizeof(folder), list, sizeof(list))) return 0;
     format_day(saved, when, sizeof(when));
-    fprintf(msg_out(), "note: this database was recovered from a copy saved %s, as a later one did not open: files backed up\n"
+    fprintf(msg_out(), "note: a copy of this database did not open, and the newest before it was saved %s: files backed up\n"
                        "after that may be on the drive although this database does not list them, and a restore does not bring\n"
-                       "them back%s\n", when, roots == 1 ? "; with a backup root's folder gone, a scan cannot find them again either" : "");
+                       "them back%s\n", saved > 0 ? when : "at a time not known", roots == 1 ? "; with a backup root's folder gone, a scan cannot find them again either" : "");
     if (list[0])
         fprintf(msg_out(), "to find them, look in %s:\n%s there names where the newest copy of each file is\n", folder, list);
     else
@@ -8875,48 +8875,28 @@ static int take_in(bd_catalog *cat, const char *target)
         return 1;
     }
     char secret[512] = "";
-    for (int i = 0; i < 16; i++) {
+    bd_status s = one_copy ? bd_take_in(cat, target, NULL, g_recovery, &all, log_line, NULL) : bd_take_in_drive(cat, media, NULL, g_recovery, &all, log_line, NULL);
+    if (s == BD_ERR_PASSPHRASE) {
         bd_drive_catalog dc;
         memset(&dc, 0, sizeof(dc));
-        if (one_copy) dc.path = NULL;
-        else if (bd_media_catalog_compare(cat, media, &dc) != BD_OK) return die(cat, "cannot read the copies of the database on the drive");
-        else if (!dc.newer && !dc.other_copy) {
-            free(dc.path);
-            break;
-        }
-        const char *path = one_copy ? target : dc.path;
-        bd_take_in_stats st;
-        bd_status s = bd_take_in(cat, path, secret[0] ? secret : NULL, g_recovery, &st, log_line, NULL);
-        if (s == BD_ERR_PASSPHRASE && !secret[0]) {
-            fprintf(stderr, "%s opens with a passphrase that this database does not have\n", path);
-            if ((g_recovery ? get_recovery_key(secret, sizeof(secret)) : get_passphrase(secret, sizeof(secret))) != 0) {
-                free(dc.path);
-                close_cat(cat);
-                return 1;
-            }
-            s = bd_take_in(cat, path, secret, g_recovery, &st, log_line, NULL);
-        }
-        clear_progress();
+        if (!one_copy) bd_media_catalog_compare(cat, media, &dc);
+        fprintf(stderr, "%s opens with a passphrase that this database does not have\n", dc.path ? dc.path : target);
         free(dc.path);
-        if (s != BD_OK) memset(secret, 0, sizeof(secret));
-        if (s == BD_ERR_INVALID || s == BD_ERR_PASSPHRASE || s == BD_ERR_FORMAT || s == BD_ERR_NOT_FOUND) {
-            char m[1200];
-            snprintf(m, sizeof(m), "%s. Nothing was changed", bd_catalog_error(cat));
-            return refuse(cat, m);
+        if ((g_recovery ? get_recovery_key(secret, sizeof(secret)) : get_passphrase(secret, sizeof(secret))) != 0) {
+            close_cat(cat);
+            return 1;
         }
-        if (s != BD_OK) return fail(cat, s, "cannot bring in what the drive knows");
-        n += !st.known;
-        all.passphrase |= st.passphrase;
-        all.jobs += st.jobs;
-        all.files += st.files;
-        all.versions += st.versions;
-        all.copies += st.copies;
-        all.drives += st.drives;
-        all.roots += st.roots;
-        all.never_backed += st.never_backed;
-        if (one_copy) break;
+        s = one_copy ? bd_take_in(cat, target, secret, g_recovery, &all, log_line, NULL) : bd_take_in_drive(cat, media, secret, g_recovery, &all, log_line, NULL);
     }
+    clear_progress();
     memset(secret, 0, sizeof(secret));
+    if (s == BD_ERR_INVALID || s == BD_ERR_PASSPHRASE || s == BD_ERR_FORMAT || s == BD_ERR_NOT_FOUND) {
+        char m[1200];
+        snprintf(m, sizeof(m), all.taken ? "%s. What other copies there know was brought in" : "%s. Nothing was changed", bd_catalog_error(cat));
+        return refuse(cat, m);
+    }
+    if (s != BD_OK) return fail(cat, s, "cannot bring in what the drive knows");
+    n = one_copy ? !all.known : all.taken;
     bd_behind b;
     memset(&b, 0, sizeof(b));
     bd_behind_get(cat, 0, &b);
@@ -8932,12 +8912,15 @@ static int take_in(bd_catalog *cat, const char *target)
         j_int("never_backed_up_there", all.never_backed);
         j_int("files_older_here", b.older);
         j_int("files_missing_here", b.missing);
+        j_int("copies_of_the_database_damaged", all.damaged);
+        lacks_json(cat);
         behind_json(cat, 0);
         J_END();
         return -1;
     }
     if (!n) {
-        puts("this database knows all that the copy knows: nothing to bring in");
+        puts(all.damaged ? "this database knows all that the other copies there know: nothing to bring in" : "this database knows all that the copy knows: nothing to bring in");
+        say_lacks(cat, -1);
         return -1;
     }
     printf("brought in: %s with %s and %s on the drives. No file on this PC or on a drive was changed\n", count_of(all.jobs, "backup", "backups"), count_of(all.versions, "version", "versions"),
@@ -8947,6 +8930,7 @@ static int take_in(bd_catalog *cat, const char *target)
     if (all.passphrase) puts("this database has the passphrase of the other one now, as that encrypted copies with it");
     if (all.never_backed)
         printf("%s changed there after the last backup, so what %s last held there is on no drive\n", count_of(all.never_backed, "file was", "files were"), all.never_backed == 1 ? "it" : "they");
+    say_lacks(cat, -1);
     say_behind(cat, 0, 20, stdout);
     return -1;
 }
@@ -9120,7 +9104,7 @@ static int cmd_recover(int argc, char **argv)
     /* On a terminal a wrong passphrase is asked for again, three tries in
      * all (UX review 0.19.0, 35a). */
     int ask_again = isatty(fileno(stdin)) && !env_set(g_recovery ? "BRODALF_RECOVERY_KEY" : "BRODALF_PASSPHRASE");
-    int have_secret = 0, wrong = 0, no_more_asking = 0;
+    int have_secret = 0, wrong = 0, no_more_asking = 0, lost = -1;
     const char *secret_word = g_recovery ? "recovery key" : "passphrase";
 #define RECOVER_ENDS() do { memset(secret, 0, sizeof(secret)); if (g_json) J_END(); free(ct); free(f.tries); } while (0)
     while (!cat) {
@@ -9253,7 +9237,11 @@ static int cmd_recover(int argc, char **argv)
         }
         if (now_bad && !pk.switched && !is_file && !g_json)
             fprintf(msg_out(), "trying an older copy: revision %lld (%s)\n", (long long)t->revision, t->path);
-        s = bd_catalog_recover_with(t->path, dest, have_secret ? secret : NULL, g_recovery);
+        /* The newest copy that did not open and was later than this one: of a
+         * higher number, or where the numbers do not tell (another line has
+         * the highest), of a later file date. */
+        lost = bd_copies_later_bad(ct, f.ntries, &pk, ct[pk.best].revision, best_ms, NULL);
+        s = bd_catalog_recover_from(t->path, dest, have_secret ? secret : NULL, g_recovery, lost >= 0 ? f.tries[lost].path : NULL);
         if (s == BD_ERR_IO && bd_recover_write_failed()) {
             /* The destination would not take it: an older copy fares no
              * better, and the copies are fine (critique 0.23.0, U210). */
@@ -9324,17 +9312,11 @@ static int cmd_recover(int argc, char **argv)
          * 0.25.0, 47). */
         from_saved_ms = bd_catalog_saved_ms(cat);
     }
-    /* The newest copy that did not open and was later than this one: of a
-     * higher number, or where the numbers do not tell (another line has the
-     * highest), of a later file date. */
-    int lost = bd_copies_later_bad(ct, f.ntries, &pk, from_rev, from_saved_ms, NULL);
     int fell_back = lost >= 0;
     char this_when[32];
     format_day(from_saved_ms, this_when, sizeof(this_when));
     bd_applog("recovered the database from %s to %s", from_path, dest);
-    bd_behind_begin(cat);
     if (fell_back) {
-        bd_recover_lacks_set(cat, from_saved_ms, f.tries[lost].path);
         char newer_when[64];
         copy_when(f.tries[lost].path, f.tries[lost].saved_ms, newer_when, sizeof(newer_when));
         if (!g_json)
@@ -12465,7 +12447,11 @@ static int run(int argc, char **argv)
         bd_catch_up_stats cs, bs;
         memset(&cs, 0, sizeof(cs));
         memset(&bs, 0, sizeof(bs));
+        int64_t sealed = both ? b.both_need_passphrase : b.need_passphrase;
         if (all && !keep) {
+            /* Files only on encrypted copies: the passphrase, as for restore. */
+            if (sealed && unlock_if_given(cat) != 0) { close_cat(cat); return 1; }
+            if (sealed) restore_ask_passphrase(cat, sealed);
             bd_status s = both ? BD_OK : bd_catch_up(cat, source_id, &cs, log_line, NULL);
             if (both) s = bd_behind_beside(cat, source_id, &bs, log_line, NULL);
             clear_progress();
@@ -12495,6 +12481,7 @@ static int run(int argc, char **argv)
             j_int("files_renamed", cs.files_renamed);
             j_int("put_beside", bs.files_done);
             j_int("files_offline", cs.files_offline + bs.files_offline);
+            j_int("files_need_passphrase", cs.files_need_passphrase + bs.files_need_passphrase);
             j_int("files_failed", cs.files_failed + bs.files_failed);
             behind_json(cat, source_id);
             J_END();
@@ -12515,12 +12502,18 @@ static int run(int argc, char **argv)
                 printf("%s older version stays beside the new one, named .brodalf-older: the lines above say why\n", count_of(cs.files_kept, "file's", "files'"));
             int64_t failed = cs.files_failed + bs.files_failed;
             if (failed) printf("%s left as %s: the lines above say why\n", count_of(failed, "file was", "files were"), failed == 1 ? "it was" : "they were");
+            sealed = cs.files_need_passphrase + bs.files_need_passphrase;
+            if (sealed) {
+                printf("%s for the passphrase: the only copies of %s plugged in now are encrypted (in a terminal this\n"
+                       "command asks for it; BRODALF_PASSPHRASE for scripts)\n", count_of(sealed, "file waits", "files wait"), sealed == 1 ? "it" : "them");
+                say_key_env();
+            }
             if (b.older + b.missing + b.both + b.renamed + b.deleted) {
-                if (b.older + b.missing > b.lost + b.only_older) puts("still to do, once the drives named are plugged in:");
+                if (b.older + b.missing > b.lost + b.only_older) puts(sealed ? "still to do:" : "still to do, once the drives named are plugged in:");
                 say_behind(cat, source_id, 20, stdout);
             }
         }
-        if (away || cs.files_failed || cs.files_offline || bs.files_failed || bs.files_offline) problems = 1;
+        if (away || cs.files_failed || cs.files_offline || cs.files_need_passphrase || bs.files_failed || bs.files_offline || bs.files_need_passphrase) problems = 1;
         save = 1;
     } else if (strcmp(cmd, "take-in") == 0) {
         if (npos < 1) { usage(); close_cat(cat); return 1; }

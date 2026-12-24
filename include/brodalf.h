@@ -115,7 +115,13 @@ bd_status bd_catalog_reopen(bd_catalog *cat);
  * passphrase the copy had, or with recovery its recovery key; NULL for a
  * plain one. Every byte of the copy is checked. BD_ERR_FORMAT when it is
  * damaged or no such copy, BD_ERR_PASSPHRASE when secret does not open it;
- * bd_open_error says why. Nothing is left at dest_path when it fails. */
+ * bd_open_error says why. Nothing is left at dest_path when it fails.
+ *
+ * The file gets its name once it is whole and has in it that the files on
+ * this PC may be older than it (bd_list_behind), and with lost_copy, a later
+ * copy that did not open, that newer files may be on that drive
+ * (bd_recover_lacks). */
+bd_status bd_catalog_recover_from(const char *copy_path, const char *dest_path, const char *secret, int recovery, const char *lost_copy);
 bd_status bd_catalog_recover_with(const char *copy_path, const char *dest_path, const char *secret, int recovery);
 bd_status bd_catalog_recover(const char *copy_path, const char *dest_path); /* a plain one */
 /* After a bd_catalog_recover that failed: the errno of the write at the
@@ -218,9 +224,10 @@ int bd_catalog_copy_is_damaged(bd_catalog *cat, int64_t revision, int64_t writte
  * recovered from: recorded with the drive it is on, so that no later look
  * at the drive takes it for another database's (critique 0.26.0, 34). */
 void bd_catalog_copy_is_own(bd_catalog *cat, const char *path, int64_t revision);
-/* Recovered from a copy saved at saved_ms because the later one at
- * lost_copy did not open: kept until this database knows the contents of
- * all files listed with that copy, or bd_behind_keep.
+/* Recovered from (or on that drive only as far as) a copy saved at
+ * saved_ms, because the later one at lost_copy did not open: kept until this
+ * database knows the contents of all files listed with that copy, or
+ * bd_behind_keep. One for each folder of copies, told of one after another.
  * bd_recover_lacks: 1 while files backed up after *saved_ms may be on that
  * copy's drive and not in the catalog, with the folder the copy is in and
  * the newest plain list there of where each file's newest copy is ("" when
@@ -1779,10 +1786,12 @@ typedef struct {
     int64_t older, missing;
     int64_t ready;        /* of both, those whose last version is on a drive plugged in now */
     int64_t ready_bytes;
+    int64_t need_passphrase; /* of those ready, the ones only on encrypted copies, while the passphrase was not given */
     int64_t lost;         /* of both, those whose last version no drive has: the next scan takes them as they are */
     int64_t only_older;   /* ... but a restore into the root was asked for them and brings an older version: not in lost */
     /* bd_list_parted: they stand as they are here, and backups take them. */
     int64_t both, both_ready; /* changed here and elsewhere; those whose other version is on a drive plugged in now */
+    int64_t both_need_passphrase; /* of those ready, as need_passphrase */
     int64_t renamed, deleted;
 } bd_behind;
 typedef struct {
@@ -1796,7 +1805,7 @@ typedef struct {
 } bd_behind_info;
 typedef int (*bd_behind_fn)(void *ctx, const bd_behind_info *f);
 
-/* Right after opening a database recovered from a drive. */
+/* A recovery does this before the new database gets its name. */
 bd_status bd_behind_begin(bd_catalog *cat);
 /* Whether it is not known how the files of the root (0: of any root still
  * backed up) stand on this PC; the functions below say nothing of them then:
@@ -1837,6 +1846,7 @@ typedef struct {
     int64_t files_kept;    /* of them, those whose older version stays beside as "<name>.brodalf-older": no drive holds
                               it, or it could not be removed (the log says which) */
     int64_t files_offline; /* on drives not plugged in */
+    int64_t files_need_passphrase; /* only on encrypted copies, and the passphrase was not given: left as they were */
     int64_t files_failed;  /* left as they were; the log says why */
     int64_t files_renamed; /* they had an earlier name (BD_PARTED_RENAMED), and have their last one now */
 } bd_catch_up_stats;
@@ -1848,7 +1858,7 @@ bd_status bd_catch_up(bd_catalog *cat, int64_t source_id, bd_catch_up_stats *sta
 /* Beside each file changed in both (BD_PARTED_BOTH) the version from there,
  * from the drives plugged in, as "<name> (restored <day>).<ext>"; at its own
  * name when nothing is there. Then it is not listed any more. stats:
- * files_done, files_offline, files_failed. */
+ * files_done, files_offline, files_need_passphrase, files_failed. */
 bd_status bd_behind_beside(bd_catalog *cat, int64_t source_id, bd_catch_up_stats *stats, bd_log_fn log, void *log_ctx);
 /* They are right as they are here: the next scan takes them as changed and
  * deleted since the last backup, and nothing is listed by bd_list_parted. For
@@ -2065,8 +2075,18 @@ typedef struct {
     int64_t both;            /* changed there and here */
     int64_t renamed, deleted; /* renamed or moved there, deleted there; here they are as they were */
     int64_t never_backed;    /* files whose last contents there were on no drive */
+    int damaged;             /* the copy is damaged or cannot be read: nothing was taken in. Of a drive: how many are */
+    int taken;               /* bd_take_in_drive: copies something new was in */
 } bd_take_in_stats;
 bd_status bd_take_in(bd_catalog *cat, const char *path, const char *secret, int recovery, bd_take_in_stats *stats, bd_log_fn log, void *log_ctx);
+/* All that the copies of the database on the plugged-in drive know and the
+ * open one does not (bd_media_catalog_compare), one copy after another. For
+ * one that is damaged the next older one is taken, as a recovery does; it is
+ * noted (bd_catalog_copy_damaged), and with it that newer files may be on the
+ * drive (bd_recover_lacks). Added to *all, which the caller sets to zero
+ * first: after BD_ERR_PASSPHRASE call again with the secret, and what was
+ * taken in until then stays. */
+bd_status bd_take_in_drive(bd_catalog *cat, int64_t media_id, const char *secret, int recovery, bd_take_in_stats *all, bd_log_fn log, void *log_ctx);
 /* 1 if, this session, a copy of the database went beside another copy of
  * the same revision on that drive (two copies of this database were used apart);
  * *revision is that revision. */

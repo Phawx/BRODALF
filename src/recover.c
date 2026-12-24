@@ -860,7 +860,8 @@ bd_status bd_find_catalog_copies(const char *dir, bd_catalog_copy_fn fn, void *c
 /* ---- What a recovered database lacks ------------------------------------- */
 
 /* The setting recover_lacks holds "<saved ms>\t<copy>": the database was
- * recovered from a copy saved then, as the later one at that path did not
+ * recovered from a copy saved then, or knows of that drive only what a copy
+ * saved then does (bd_take_in_drive), as the later one at that path did not
  * open. Files backed up after it are on the drive and not in this
  * database (critique 0.26.0, 20). It goes once this database knows the
  * contents of every file in the list of checksums written with that copy
@@ -868,33 +869,74 @@ bd_status bd_find_catalog_copies(const char *dir, bd_catalog_copy_fn fn, void *c
  * PC, or taken in. That the backup roots are here says nothing: they may have
  * been restored from this same database. A drive with sealed copies, or none
  * that can be read now, cannot tell, and then the person does
- * (bd_behind_keep). */
+ * (bd_behind_keep). One line for each folder of copies, the last one first:
+ * that one is told of, and when it goes, the next. */
+#define LACKS_CAP 16384
+
+/* The setting, malloc'd; NULL when there is none. */
+static char *lacks_read(bd_catalog *cat)
+{
+    char *v = cat && cat->db ? malloc(LACKS_CAP) : NULL;
+    if (v && bd_setting_get(cat, "recover_lacks", v, LACKS_CAP) && v[0]) return v;
+    free(v);
+    return NULL;
+}
+
+static int lacks_write(bd_catalog *cat, const char *v)
+{
+    return v[0] ? bd_setting_set(cat, "recover_lacks", v) : bd_setting_del(cat, "recover_lacks");
+}
+
+/* The length of the folder part of path, its last separator too. */
+static size_t folder_len(const char *path, size_t n)
+{
+    while (n > 0 && !is_sep(path[n - 1])) n--;
+    return n;
+}
+
 void bd_recover_lacks_set(bd_catalog *cat, int64_t saved_ms, const char *lost_copy)
 {
-    char *v = bd_sprintf("%lld\t%s", (long long)saved_ms, lost_copy ? lost_copy : "");
-    if (v) bd_setting_set(cat, "recover_lacks", v);
+    if (!lost_copy) return;
+    char *was = lacks_read(cat), *v = malloc(LACKS_CAP);
+    size_t dir = folder_len(lost_copy, strlen(lost_copy));
+    int n = v ? snprintf(v, LACKS_CAP, "%lld\t%s", (long long)saved_ms, lost_copy) : 0;
+    /* Those of other folders stay. */
+    for (const char *line = was; n > 0 && n < LACKS_CAP && line;) {
+        const char *end = strchr(line, '\n'), *tab = strchr(line, '\t');
+        size_t len = end ? (size_t)(end - line) : strlen(line);
+        if (tab && tab < line + len) {
+            size_t d = folder_len(tab + 1, len - (size_t)(tab + 1 - line));
+            char *a = bd_sprintf("%.*s", (int)d, tab + 1), *b = bd_sprintf("%.*s", (int)dir, lost_copy);
+            int same = a && b && (strcmp(a, b) == 0 || (d && dir && bd_same_folder(a, b) == 1));
+            free(a);
+            free(b);
+            if (!same && (size_t)n + len + 2 < LACKS_CAP)
+                n += snprintf(v + n, LACKS_CAP - (size_t)n, "\n%.*s", (int)len, line);
+        }
+        line = end ? end + 1 : NULL;
+    }
+    if (n > 0 && n < LACKS_CAP) lacks_write(cat, v);
+    free(was);
     free(v);
 }
 
 bd_status bd_recover_lacks_done(bd_catalog *cat)
 {
-    char v[8];
-    if (!bd_setting_get(cat, "recover_lacks", v, sizeof(v))) return BD_OK;
-    return bd_setting_del(cat, "recover_lacks") == 0 ? BD_OK : bd_fail_db(cat, "note that the newer files are dealt with");
+    char *v = lacks_read(cat);
+    if (!v) return BD_OK;
+    const char *next = strchr(v, '\n');
+    int rc = lacks_write(cat, next ? next + 1 : "");
+    free(v);
+    return rc == 0 ? BD_OK : bd_fail_db(cat, "note that the newer files are dealt with");
 }
 
-void bd_recover_lacks_known(bd_catalog *cat)
+/* This database knows all contents listed with the copy (len bytes). */
+static int lacks_nothing(bd_catalog *cat, const char *copy, size_t len)
 {
-    char v[4400];
-    if (!cat || !bd_setting_get(cat, "recover_lacks", v, sizeof(v))) return;
-    char *copy = strchr(v, '\t');
-    if (!copy) return;
-    copy++;
-    size_t dir = strlen(copy);
-    while (dir > 0 && !is_sep(copy[dir - 1])) dir--;
+    size_t dir = folder_len(copy, len);
     static const char was[] = "catalog-r", ends[] = ".brodalf";
-    size_t n = strlen(copy + dir), a = sizeof(was) - 1, b = sizeof(ends) - 1;
-    if (n <= a + b || strncmp(copy + dir, was, a) != 0 || strcmp(copy + dir + n - b, ends) != 0) return;
+    size_t n = len - dir, a = sizeof(was) - 1, b = sizeof(ends) - 1;
+    if (n <= a + b || strncmp(copy + dir, was, a) != 0 || strncmp(copy + dir + n - b, ends, b) != 0) return 0;
     char *list = bd_sprintf("%.*schecksums-r%.*s.txt", (int)dir, copy, (int)(n - a - b), copy + dir + a);
     sqlite3_stmt *q = NULL;
     /* What is sealed is not in the list. */
@@ -934,10 +976,30 @@ void bd_recover_lacks_known(bd_catalog *cat)
     }
     if (ok) bd_exec(cat, "DELETE FROM temp.lacks_sums");
     bd_own_end(cat, own);
-    if (known) bd_setting_del(cat, "recover_lacks");
+    return known;
 }
 
-typedef struct { int64_t rev; char name[128]; } list_newest;
+void bd_recover_lacks_known(bd_catalog *cat)
+{
+    char *v = lacks_read(cat), *kept = v ? malloc(LACKS_CAP) : NULL;
+    size_t n = 0;
+    int drop = 0;
+    for (const char *line = kept ? v : NULL; line;) {
+        const char *end = strchr(line, '\n'), *tab = strchr(line, '\t');
+        size_t len = end ? (size_t)(end - line) : strlen(line);
+        if (tab && tab < line + len && lacks_nothing(cat, tab + 1, len - (size_t)(tab + 1 - line))) drop = 1;
+        else n += (size_t)snprintf(kept + n, LACKS_CAP - n, "%s%.*s", n ? "\n" : "", (int)len, line);
+        line = end ? end + 1 : NULL;
+    }
+    if (drop) lacks_write(cat, n ? kept : "");
+    free(kept);
+    free(v);
+}
+
+/* The newest list written with that copy or before it, in the line of its
+ * letters when there is one: the lists of later backups are of a database
+ * that does not know what the copy knew. */
+typedef struct { int64_t rev, upto; char tag[32], name[128]; int own; } list_newest;
 
 static int list_newest_cb(void *ctx, const char *rel, const bd_stat_t *st)
 {
@@ -946,25 +1008,37 @@ static int list_newest_cb(void *ctx, const char *rel, const bd_stat_t *st)
     if (!st->is_file || strlen(rel) >= sizeof(l->name) || !bd_newest_list_name(rel)) return 0;
     const char *d = rel + strcspn(rel, "0123456789");
     int64_t r = strtoll(d, NULL, 10);
-    if (r <= l->rev) return 0;
+    d += strspn(d, "0123456789");
+    int own = l->tag[0] && strncmp(d, l->tag, strlen(l->tag)) == 0;
+    if ((l->upto >= 0 && r > l->upto) || own < l->own || (own == l->own && r <= l->rev)) return 0;
     l->rev = r;
+    l->own = own;
     snprintf(l->name, sizeof(l->name), "%s", rel);
     return 0;
 }
 
 int bd_recover_lacks(bd_catalog *cat, int64_t *saved_ms, char *folder, size_t cap, char *list, size_t list_cap)
 {
-    char v[4400];
     if (saved_ms) *saved_ms = 0;
     if (cap) folder[0] = '\0';
     if (list_cap) list[0] = '\0';
-    if (!cat || !cat->db || !bd_setting_get(cat, "recover_lacks", v, sizeof(v))) return 0;
-    char *copy = strchr(v, '\t');
-    if (!copy) return 0;
+    char *v = lacks_read(cat), *copy = v ? strchr(v, '\t') : NULL;
+    if (!copy) {
+        free(v);
+        return 0;
+    }
     *copy++ = '\0';
+    copy[strcspn(copy, "\n")] = '\0';
+    list_newest l = {-1, -1, "", "", 0};
     if (saved_ms) *saved_ms = atoll(v);
     size_t n = strlen(copy);
     while (n > 0 && !is_sep(copy[n - 1])) n--;
+    if (strncmp(copy + n, "catalog-r", 9) == 0) {
+        const char *d = copy + n + 9;
+        size_t digits = strspn(d, "0123456789");
+        if (digits) l.upto = strtoll(d, NULL, 10);
+        snprintf(l.tag, sizeof(l.tag), "%.*s", (int)strcspn(d + digits, "."), d + digits); /* "-1a2b3c4d" */
+    }
     if (n > 1) n--;
     copy[n] = '\0';
     snprintf(folder, cap, "%s", copy);
@@ -974,10 +1048,10 @@ int bd_recover_lacks(bd_catalog *cat, int64_t *saved_ms, char *folder, size_t ca
 #endif
     /* The plain list beside the copies names where each newest copy is; a
      * drive that is encrypted or hides names has none. */
-    list_newest l = {-1, ""};
     bd_stat_t st;
     if (n && bd_stat(copy, &st) == 0 && st.is_dir) bd_walk(copy, list_newest_cb, quiet_err, &l);
     if (list_cap) snprintf(list, list_cap, "%s", l.name);
+    free(v);
     return 1;
 }
 

@@ -88,6 +88,32 @@ static int drive_heads(bd_catalog *cat, int64_t media_id, bd_copy_head *heads)
     return n;
 }
 
+typedef struct { int64_t after_ms; bd_catalog *cat; bd_drive_catalog *out; } headless;
+
+static int headless_cb(void *ctx, const bd_catalog_copy_info *info)
+{
+    headless *x = ctx;
+    bd_dbheader h;
+    if (info->saved_ms <= x->after_ms || (x->out->path && info->saved_ms <= x->out->written_ms) || bd_dbh_read(info->path, &h) != BD_DBH_DAMAGED ||
+        bd_catalog_copy_is_damaged(x->cat, info->revision, info->saved_ms))
+        return 0;
+    free(x->out->path);
+    x->out->path = bd_strdup(info->path);
+    x->out->revision = info->revision;
+    x->out->written_ms = info->saved_ms;
+    return 0;
+}
+
+int bd_media_copy_headless(bd_catalog *cat, int64_t media_id, int64_t after_ms, bd_drive_catalog *out)
+{
+    headless x = {after_ms, cat, out};
+    memset(out, 0, sizeof(*out));
+    char *dir = copies_dir(cat, media_id);
+    if (dir) bd_find_catalog_revisions(dir, headless_cb, &x);
+    free(dir);
+    return out->path != NULL;
+}
+
 /* ---- What was put on a drive ------------------------------------------- */
 
 /* media_catalog's row of a drive; zeros and "" when there is none. */

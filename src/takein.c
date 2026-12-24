@@ -1948,7 +1948,7 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
     bd_pf_report rep;
     bd_dbheader h;
     uint8_t key[32];
-    int have = 0, attached = 0;
+    int have = 0, attached = 0, bad = 0;
     if (!stats) stats = &local;
     memset(stats, 0, sizeof(*stats));
     memset(&k, 0, sizeof(k));
@@ -1960,6 +1960,7 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
     bd_status s = bd_catalog_can_write(cat);
     if (s != BD_OK) return s;
     int d = bd_dbh_read(copy, &h);
+    stats->damaged = d == BD_DBH_DAMAGED;
     if (d != BD_DBH_OK || !(h.flags & BD_DBH_PACKED))
         return bd_copy_status(cat, copy, d == BD_DBH_CANNOT_READ ? BD_PF_NOT_FOUND : d == BD_DBH_OTHER_FORMAT ? BD_PF_OTHER_FORMAT : BD_PF_NOT_OURS, &rep);
     if (memcmp(h.catalog_id, bd_pf_header(cat->pf)->catalog_id, 16) != 0)
@@ -1973,6 +1974,9 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
     }
     if ((s = key_for(cat, copy, &h, secret, recovery, key, &have)) != BD_OK) return s;
     int rc = bd_look_open(copy, have ? key : NULL, &l, &rep);
+    /* Damaged, or not to be read while its drive is there: not a temp folder
+     * that is full. */
+    bad = rc == BD_PF_DAMAGED || (rc == BD_PF_IO && strncmp(rep.text, "the copy", 8) == 0 && bd_dbh_read(copy, &h) == BD_DBH_OK);
     s = bd_copy_status(cat, copy, rc, &rep);
     if (s == BD_OK && bd_pf_attach(l.pf, cat->db, "theirs") != SQLITE_OK) s = fails(&k);
     else if (s == BD_OK) attached = 1;
@@ -2056,8 +2060,69 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
         s = bd_catalog_save(cat);
     } else {
         memset(stats, 0, sizeof(*stats));
+        stats->damaged = bad;
         (void)log;
         (void)log_ctx;
     }
+    return s;
+}
+
+/* The copy dc does not open: what it knew is lost to this database. */
+static void copy_lost(bd_catalog *cat, const bd_drive_catalog *dc, bd_take_in_stats *all, bd_log_fn log, void *log_ctx)
+{
+    bd_catalog_copy_damaged(cat, dc->revision, dc->written_ms);
+    all->damaged++;
+    bd_logf(log, log_ctx, "the copy of the database %s is damaged: the one before it on that drive is used", dc->path);
+}
+
+bd_status bd_take_in_drive(bd_catalog *cat, int64_t media_id, const char *secret, int recovery, bd_take_in_stats *all, bd_log_fn log, void *log_ctx)
+{
+    bd_drive_catalog dc, lost;
+    bd_status s = BD_OK;
+    memset(&lost, 0, sizeof(lost));
+    /* Each ends one copy of the drive: taken in, or marked as damaged. */
+    for (int i = 0; i < 100; i++) {
+        bd_take_in_stats st;
+        if ((s = bd_media_catalog_compare(cat, media_id, &dc)) != BD_OK) break;
+        /* The newest copy that does not open: files backed up between the
+         * one before it and that one may be on the drive, and unknown. */
+        if (lost.path) {
+            int64_t upto = dc.path ? dc.written_ms : 0;
+            bd_recover_lacks_set(cat, upto < lost.written_ms ? upto : lost.written_ms, lost.path);
+            bd_recover_lacks_known(cat);
+            free(lost.path);
+            memset(&lost, 0, sizeof(lost));
+        }
+        if (!dc.path || (!dc.newer && !dc.other_copy)) {
+            bd_drive_catalog bad;
+            if (!all->damaged && bd_media_copy_headless(cat, media_id, dc.path ? dc.written_ms : 0, &bad)) {
+                copy_lost(cat, &bad, all, log, log_ctx);
+                bd_recover_lacks_set(cat, dc.path ? dc.written_ms : 0, bad.path);
+                bd_recover_lacks_known(cat);
+                free(bad.path);
+            }
+            free(dc.path);
+            break;
+        }
+        s = bd_take_in(cat, dc.path, secret, recovery, &st, log, log_ctx);
+        if (s != BD_OK && st.damaged) {
+            copy_lost(cat, &dc, all, log, log_ctx);
+            if (all->damaged == 1) lost = dc;
+            else free(dc.path);
+            continue;
+        }
+        free(dc.path);
+        if (s != BD_OK) break;
+        all->taken += !st.known;
+        all->passphrase |= st.passphrase;
+        all->jobs += st.jobs;
+        all->files += st.files;
+        all->versions += st.versions;
+        all->copies += st.copies;
+        all->drives += st.drives;
+        all->roots += st.roots;
+        all->never_backed += st.never_backed;
+    }
+    free(lost.path);
     return s;
 }

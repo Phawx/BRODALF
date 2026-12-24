@@ -90,7 +90,7 @@ has(rec, "if (alone && rp.c[start].bad)", "recover_copy", "i1")
 has(rec, "gather_revs(path, &rp); /* every drive's", "recover_copy", "i1")
 lacks(rec, "bd_find_catalog_revisions(folder", "recover_copy", "i1")
 ask = rec.find("!recover_other_ok(c, exact)")
-if not 0 <= ask < rec.find("bd_catalog_recover_with("):
+if not 0 <= ask < rec.find("bd_catalog_recover_from("):
     bad("i1: recover_copy copies another drive's copy before it asks")
 has(body("recover_other_ok"), "ask_recover_older(", "recover_other_ok", "i1")
 

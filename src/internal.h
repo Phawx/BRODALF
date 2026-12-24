@@ -1129,8 +1129,10 @@ int bd_db_broken(const bd_catalog *cat);
 /* bd_catalog_open's last error, set by what opens or recovers. */
 void bd_open_error_say(int damaged, int e, const char *fmt, ...);
 /* The file a recovery just made at path (key: when it is encrypted) made a
- * line of its own (catalog.c). As bd_catalog_open says a failure. */
-bd_status bd_catalog_recovered(const char *path, const uint8_t *key);
+ * line of its own (catalog.c), with what is noted of a recovered one:
+ * bd_behind_begin, and with lost_copy (or NULL) bd_recover_lacks_set. As
+ * bd_catalog_open says a failure. */
+bd_status bd_catalog_recovered(const char *path, const uint8_t *key, const char *lost_copy);
 /* What opening does with the keys and with jobs that never ended. */
 void bd_keys_opened(bd_catalog *cat);
 void bd_jobs_opened(bd_catalog *cat);
@@ -1250,6 +1252,11 @@ char *bd_link_on_way(const char *root, const char *path);
 /* bd_media_catalog_compare from the names and times of the copies alone:
  * other_copy is always 0 (dbcopy.c). */
 bd_status bd_media_catalog_newest(bd_catalog *cat, int64_t media_id, bd_drive_catalog *out);
+
+/* The newest copy of the database on the plugged-in drive that is dated after
+ * after_ms and whose header is damaged, so that no compare names it: 1, with
+ * path (malloc'd), revision and written_ms. */
+int bd_media_copy_headless(bd_catalog *cat, int64_t media_id, int64_t after_ms, bd_drive_catalog *out);
 
 /* Encrypted copies on a drive carry this suffix. */
 #define BD_SEALED_SUFFIX ".bdenc"

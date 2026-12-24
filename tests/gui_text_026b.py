@@ -75,7 +75,7 @@ def before(text, first, then, where, name):
 # ---- 4 -----------------------------------------------------------------------------------------------
 rec = body("recover_copy")
 has(rec, "bd_catalog_copies_pick(rp.c, rp.n, secret, recovery, &t.pk)", "recover_copy", "4")
-has(rec, "bd_catalog_recover_with(c->path, d8, secret, recovery)", "recover_copy", "4")
+has(rec, "bd_catalog_recover_from(c->path, d8, secret, recovery, lost >= 0 ? rp.c[lost].path : NULL)", "recover_copy", "4")
 has(rec, "if (!c->other_line || k == t.pk.best) continue;", "recover_copy", "4")
 has(rec, "of another line of it", "recover_copy", "4")
 lacks(rec, "from another drive: version", "recover_copy", "4")
@@ -88,7 +88,6 @@ has(body("offer_drive_database"), "take_in_from(id", "offer_drive_database", "4"
 lacks(body("offer_drive_database"), "recover_copy(", "offer_drive_database", "4")
 
 # ---- 20 ----------------------------------------------------------------------------------------------
-has(rec, "bd_recover_lacks_set(g_cat, used_saved, rp.c[lost].path)", "recover_copy", "20")
 lacks(main, "The next scan and backup catch up.", "gui/main.c", "20")
 later = body("later_files_words")
 has(later, "a restore does not bring them back", "later_files_words", "20")

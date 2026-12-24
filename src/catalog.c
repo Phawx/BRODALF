@@ -1403,7 +1403,7 @@ int bd_catalog_damaged(bd_catalog *cat)
     return cat && cat->pf && bd_pf_damage(cat->pf, NULL) && bd_db_trouble(cat, "BRODALF cannot go on");
 }
 
-bd_status bd_catalog_recovered(const char *path, const uint8_t *key)
+bd_status bd_catalog_recovered(const char *path, const uint8_t *key, const char *lost_copy)
 {
     bd_catalog *cat = catalog_alloc(path);
     if (!cat) return BD_ERR_NOMEM;
@@ -1419,6 +1419,8 @@ bd_status bd_catalog_recovered(const char *path, const uint8_t *key)
     /* The jobs that ran as the copy was made, the making of it too, were not
      * cut short. */
     if (s == BD_OK && bd_exec(cat, "DELETE FROM jobs_open") != 0) s = bd_fail_db(cat, "forget the jobs that ran");
+    /* What is on this PC may be older than it, and lost_copy knows more. */
+    if (s == BD_OK && (s = bd_behind_begin(cat)) == BD_OK && lost_copy) bd_recover_lacks_set(cat, bd_catalog_saved_ms(cat), lost_copy);
     /* No number of its own yet: it is the save it was copied from. */
     if (s == BD_OK && bd_line_new(cat, bd_catalog_revision(cat), "recovered") != 0) s = bd_fail_db(cat, "begin a new line of the database");
     cat->numbered = cat->changes;

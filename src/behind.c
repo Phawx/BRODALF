@@ -576,6 +576,11 @@ static int known_here(bd_catalog *cat)
 
 #define READY                                                                                               \
     "EXISTS(SELECT 1 FROM copies c JOIN temp.connected k ON k.media_id=c.media_id WHERE c.version_id=n.current_version_id AND c.state='ok')"
+/* ... and one that opens without the passphrase: neither it nor its drive is
+ * encrypted. */
+#define PLAIN_HERE(v)                                                                                       \
+    "EXISTS(SELECT 1 FROM copies c JOIN temp.connected k ON k.media_id=c.media_id JOIN media m ON m.id=c.media_id WHERE c.version_id=" v \
+    " AND c.state='ok' AND c.encrypted=0 AND m.encrypted=0)"
 #define BEHIND_FROM                                                                                         \
     " FROM nodes n INDEXED BY nodes_unread JOIN sources s ON s.id=n.source_id AND s.id IN (SELECT source_id FROM temp.known_here) JOIN versions v ON v.id=n.current_version_id" \
     " WHERE n.is_dir=0 AND n.unread<>0 AND n.deleted=0 AND " BD_SQL_BEHIND("n") " AND (?1=0 OR n.source_id=?1)"
@@ -589,8 +594,10 @@ bd_status bd_behind_get(bd_catalog *cat, int64_t source_id, bd_behind *out)
 {
     memset(out, 0, sizeof(*out));
     sqlite3_stmt *q;
+    int locked = !bd_catalog_is_unlocked(cat);
     if (known_here(cat) != 0 || sqlite3_prepare_v2(cat->db, "SELECT COALESCE(SUM(u=" BD_STR(BD_UNREAD_OLDER_NO) "),0), COUNT(*), COALESCE(SUM(r),0), COALESCE(SUM(CASE WHEN r THEN size END),0)"
-                                    ", COALESCE(SUM(NOT h AND NOT w),0), COALESCE(SUM(NOT h AND w),0) FROM (SELECT n.unread AS u, v.size AS size, " READY " AS r, " HAS_COPY("v.id") " AS h,"
+                                    ", COALESCE(SUM(NOT h AND NOT w),0), COALESCE(SUM(NOT h AND w),0), COALESCE(SUM(r AND NOT p),0)"
+                                    " FROM (SELECT n.unread AS u, v.size AS size, " READY " AS r, " PLAIN_HERE("v.id") " AS p, " HAS_COPY("v.id") " AS h,"
                                     " EXISTS(SELECT 1 FROM restore_waits rw WHERE rw.node_id=n.id) AS w" BEHIND_FROM ")", -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "count the files not brought up to date yet");
     sqlite3_bind_int64(q, 1, source_id);
@@ -601,9 +608,10 @@ bd_status bd_behind_get(bd_catalog *cat, int64_t source_id, bd_behind *out)
         out->ready_bytes = sqlite3_column_int64(q, 3);
         out->lost = sqlite3_column_int64(q, 4);
         out->only_older = sqlite3_column_int64(q, 5);
+        if (locked) out->need_passphrase = sqlite3_column_int64(q, 6);
     }
     sqlite3_finalize(q);
-    if (sqlite3_prepare_v2(cat->db, "SELECT COALESCE(SUM(d.kind=1),0), COALESCE(SUM(d.kind=2),0), COALESCE(SUM(d.kind=3),0), COALESCE(SUM(d.kind=1 AND " PARTED_READY "),0)" PARTED_FROM, -1, &q, NULL) != SQLITE_OK)
+    if (sqlite3_prepare_v2(cat->db, "SELECT COALESCE(SUM(d.kind=1),0), COALESCE(SUM(d.kind=2),0), COALESCE(SUM(d.kind=3),0), COALESCE(SUM(d.kind=1 AND " PARTED_READY "),0), COALESCE(SUM(d.kind=1 AND " PARTED_READY " AND NOT " PLAIN_HERE("d.version_id") "),0)" PARTED_FROM, -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "count the files changed in two places");
     sqlite3_bind_int64(q, 1, source_id);
     if (bd_row(cat, q)) {
@@ -611,6 +619,7 @@ bd_status bd_behind_get(bd_catalog *cat, int64_t source_id, bd_behind *out)
         out->renamed = sqlite3_column_int64(q, 1);
         out->deleted = sqlite3_column_int64(q, 2);
         out->both_ready = sqlite3_column_int64(q, 3);
+        if (locked) out->both_need_passphrase = sqlite3_column_int64(q, 4);
     }
     sqlite3_finalize(q);
     return BD_OK;
@@ -1066,7 +1075,7 @@ bd_status bd_behind_beside(bd_catalog *cat, int64_t source_id, bd_catch_up_stats
     bd_status s = BD_OK;
     int64_t last = 0, version = 0;
     bd_cancel_reset(cat);
-    if (known_here(cat) != 0 || sqlite3_prepare_v2(cat->db, "SELECT n.id, d.version_id, s.path, n.rel_path, " PARTED_READY PARTED_FROM " AND d.kind=" BD_STR(BD_PARTED_CONTENTS) " AND (n.id, d.version_id)>(?2, ?3) ORDER BY n.id, d.version_id LIMIT 1", -1, &q, NULL) != SQLITE_OK)
+    if (known_here(cat) != 0 || sqlite3_prepare_v2(cat->db, "SELECT n.id, d.version_id, s.path, n.rel_path, " PARTED_READY ", " PLAIN_HERE("d.version_id") PARTED_FROM " AND d.kind=" BD_STR(BD_PARTED_CONTENTS) " AND (n.id, d.version_id)>(?2, ?3) ORDER BY n.id, d.version_id LIMIT 1", -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list the files changed in two places");
     while (s == BD_OK && !bd_cancelled(cat)) {
         sqlite3_reset(q);
@@ -1077,11 +1086,12 @@ bd_status bd_behind_beside(bd_catalog *cat, int64_t source_id, bd_catch_up_stats
         last = sqlite3_column_int64(q, 0);
         version = sqlite3_column_int64(q, 1);
         char *root = bd_strdup((const char *)sqlite3_column_text(q, 2)), *rel = bd_strdup((const char *)sqlite3_column_text(q, 3));
-        int ready = sqlite3_column_int(q, 4);
+        int ready = sqlite3_column_int(q, 4), waits = ready && !sqlite3_column_int(q, 5) && !bd_catalog_is_unlocked(cat);
         sqlite3_reset(q);
         char *path = root && rel && bd_stored_path_safe(rel) ? bd_path_join(root, rel) : NULL, *link = NULL;
         bd_stat_t st;
-        if (!ready && !bd_marked_version(cat, version)) stats->files_offline++;
+        if (waits) stats->files_need_passphrase++;
+        else if (!ready && !bd_marked_version(cat, version)) stats->files_offline++;
         else if (!path || bd_stat(root, &st) != 0 || !st.is_dir) stats->files_failed++;
         else if ((link = bd_link_on_way(root, path)) != NULL) {
             stats->files_failed++;
@@ -1144,11 +1154,17 @@ static bd_status catch_up_root(bd_catalog *cat, int64_t source_id, const char *r
     sqlite3_stmt *q;
     behind_list l = {0};
     bd_status s = BD_OK;
-    if (sqlite3_prepare_v2(cat->db, "SELECT n.id, n.rel_path, v.size, v.id, v.hash" BEHIND_FROM " AND " READY, -1, &q, NULL) != SQLITE_OK)
+    int locked = !bd_catalog_is_unlocked(cat);
+    if (sqlite3_prepare_v2(cat->db, "SELECT n.id, n.rel_path, v.size, v.id, v.hash, " PLAIN_HERE("v.id") BEHIND_FROM " AND " READY, -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list the files not brought up to date yet");
     sqlite3_bind_int64(q, 1, source_id);
     while (s == BD_OK && bd_row(cat, q)) {
         const char *rel = (const char *)sqlite3_column_text(q, 1);
+        /* Left as it is, with nothing put aside for it. */
+        if (locked && !sqlite3_column_int(q, 5)) {
+            out->files_need_passphrase++;
+            continue;
+        }
         if (!rel || !bd_stored_path_safe(rel)) {
             out->files_failed++;
             continue;

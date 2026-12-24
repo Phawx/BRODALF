@@ -4936,6 +4936,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"The newest copy of the database on the drive (revision %ls) is damaged. The next backup puts a new one there.")},
     {"the newest copy of the catalog on the drive (revision %n) could not be read: the next backup puts a new one there",
      N_(L"The newest copy of the database on the drive (revision %ls) could not be read. The next backup puts a new one there.")},
+    {"the copy of the database %p is damaged: the one before it on that drive is used",
+     N_(L"This copy of the database is damaged, so the one before it on that drive is used: %ls")},
     {"1 half-written file from a copy that stopped is on the drive (%n bytes); it can be removed",
      N_(L"A half-written file from a copy that stopped is on the drive (%ls bytes). It can be removed."), 0},
     {"1 half-written file from a copy that stopped is on the drive (%n bytes); it stays until the drive is checked",
@@ -7713,41 +7715,13 @@ static const char **picks_of_root(const int64_t *roots, char *const *rels, int n
     return out;
 }
 
-/* What each copy of the database on the drive knows that the open one does
- * not, taken in one after another. */
-static bd_status take_in_all(job *j, bd_take_in_stats *all)
-{
-    for (int i = 0; i < 16; i++) {
-        bd_drive_catalog dc;
-        bd_take_in_stats st;
-        bd_status s = bd_media_catalog_compare(g_cat, j->take_from, &dc);
-        if (s != BD_OK) return s;
-        if (!dc.path || (!dc.newer && !dc.other_copy)) {
-            free(dc.path);
-            return BD_OK;
-        }
-        s = bd_take_in(g_cat, dc.path, j->take_secret, j->take_recovery, &st, job_log, j);
-        free(dc.path);
-        if (s != BD_OK) return s;
-        j->n_took += !st.known;
-        all->passphrase |= st.passphrase;
-        all->jobs += st.jobs;
-        all->files += st.files;
-        all->versions += st.versions;
-        all->copies += st.copies;
-        all->drives += st.drives;
-        all->roots += st.roots;
-        all->never_backed += st.never_backed;
-    }
-    return BD_OK;
-}
-
 static void took_words(const job *j, const bd_take_in_stats *got, wchar_t *out, size_t cap)
 {
     wchar_t name[600], a[120], b[120];
     media_name(j->take_from, name, 600);
     if (!j->n_took) {
-        swprintf(out, cap, T(L"The open database knows all that %.200ls knows."), name);
+        swprintf(out, cap, got->damaged ? T(L"The copy of the database on %.200ls that knew more is damaged, and the open database knows all that the others there know.")
+                                        : T(L"The open database knows all that %.200ls knows."), name);
         return;
     }
     swprintf(a, 120, TN(got->jobs, L"%lld backup", L"%lld backups"), (long long)got->jobs);
@@ -7768,6 +7742,10 @@ static void took_words(const job *j, const bd_take_in_stats *got, wchar_t *out, 
     if (got->never_backed) {
         swprintf(out + n, cap - n, TN(got->never_backed, L" %lld file changed there after its last backup: what it held last is on no drive.",
                                       L" %lld files changed there after their last backup: what they held last is on no drive."), (long long)got->never_backed);
+        n = wcslen(out);
+    }
+    if (got->damaged) {
+        swprintf(out + n, cap - n, L" %ls", T(L"The newest copy of the database there is damaged, so the newest one that opens was used."));
         n = wcslen(out);
     }
     if (got->passphrase)
@@ -7810,7 +7788,8 @@ static DWORD WINAPI worker(LPVOID arg)
         if (j->take_from) {
             bd_take_in_stats got;
             memset(&got, 0, sizeof(got));
-            if ((s = take_in_all(j, &got)) != BD_OK) break;
+            if ((s = bd_take_in_drive(g_cat, j->take_from, j->take_secret, j->take_recovery, &got, job_log, j)) != BD_OK) break;
+            j->n_took = got.taken;
             took_words(j, &got, took, COUNT_OF(took));
         }
         if (j->catch_up) {
@@ -7863,6 +7842,10 @@ static DWORD WINAPI worker(LPVOID arg)
             say(j, TN(cu.files_failed, L" %lld file could not be brought up to date; the log says why.",
                       L" %lld files could not be brought up to date; the log says why."),
                 (long long)cu.files_failed);
+        if (cu.files_need_passphrase)
+            say(j, TN(cu.files_need_passphrase, L" %lld file waits for the passphrase: its only copy plugged in is encrypted.",
+                      L" %lld files wait for the passphrase: their only copies plugged in are encrypted."),
+                (long long)cu.files_need_passphrase);
         if (j->behind)
             say(j, TN(j->behind, L" %lld file is not brought up to date yet: it is older here than its last backup, or not here.",
                       L" %lld files are not brought up to date yet: they are older here than their last backup, or not here."),
@@ -27135,6 +27118,13 @@ static void ask_behind(void)
     tc.nDefaultButton = first;
     int pressed = 4302;
     if (FAILED(task_dialog(&tc, &pressed, NULL, NULL)) || (pressed != 4300 && pressed != 4301 && pressed != 4303)) return;
+    /* As a restore asks for it; without it, the others. */
+    int64_t need = pressed == 4300 ? b.need_passphrase : pressed == 4303 ? b.both_need_passphrase : 0;
+    if (need) {
+        swprintf(part, 600, TN(need, L"%lld file is only on encrypted copies. Enter the passphrase to restore it too.",
+                               L"%lld files are only on encrypted copies. Enter the passphrase to restore them too."), (long long)need);
+        if (!unlock_ui(part) && need == (pressed == 4300 ? b.ready + b.renamed : b.both_ready)) return;
+    }
     job *s = new_job(JOB_SCAN);
     if (!s) return;
     s->catch_up = pressed == 4300 ? 1 : pressed == 4303 ? 3 : 2;
@@ -39968,7 +39958,7 @@ static int recover_copy(const char *path, int exact)
     memset(&t, 0, sizeof(t));
     t.rp = &rp;
     char *secret = NULL;
-    int recovery = 0, older_ok = 0, asked_unread = 0;
+    int recovery = 0, older_ok = 0, asked_unread = 0, lost = -1, n_later = 0;
     bd_status s = d8 && rp.n ? BD_ERR_FORMAT : BD_ERR_NOMEM;
     while (d8 && rp.n) {
         if (alone && rp.c[start].bad) {
@@ -40031,7 +40021,10 @@ static int recover_copy(const char *path, int exact)
             s = BD_ERR_PASSPHRASE; /* declined: nothing is opened, nothing to say */
             break;
         }
-        s = bd_catalog_recover_with(c->path, d8, secret, recovery);
+        /* The newest that did not open and was later than this one: what it
+         * held is lost to the database. */
+        lost = bd_copies_later_bad(rp.c, rp.n, &t.pk, c->revision, c->saved_ms > 0 ? c->saved_ms : c->file_ms, &n_later);
+        s = bd_catalog_recover_from(c->path, d8, secret, recovery, lost >= 0 ? rp.c[lost].path : NULL);
         int made = s == BD_OK;
         if (s == BD_OK) {
             bd_applog("recovered the catalog from %s to %s", c->path, d8);
@@ -40075,18 +40068,14 @@ static int recover_copy(const char *path, int exact)
         save_before_close(SAVE_CLOSING_DB, 0); /* the recovered one opens in its place */
         close_database();
         g_cat = nc;
-        bd_behind_begin(g_cat); /* what is on this PC may be older than it */
         /* Copies that did not open are left out of later notes that a drive
          * holds a newer copy (U31); those of this database are known as its
-         * own (critique 0.26.0, 34). The newest that did not open and was
-         * later than the one that did: what it held is lost to the database. */
+         * own (critique 0.26.0, 34). */
         for (int i = 0; i < rp.n; i++) {
             const bd_copy_try *c = &rp.c[i];
             if (c->bad && c->revision >= 0) bd_catalog_copy_damaged(g_cat, c->revision, c->file_ms);
             if (!c->bad && c->line == 1) bd_catalog_copy_is_own(g_cat, c->path, c->revision);
         }
-        int n_later = 0, lost = bd_copies_later_bad(rp.c, rp.n, &t.pk, used->revision, used_saved, &n_later);
-        if (lost >= 0) bd_recover_lacks_set(g_cat, used_saved, rp.c[lost].path);
         /* Which copy it was, said in the log and, after the scan, with what
          * changed since (UX review 8). */
         copy_words(used->path, used_saved, g_recovered_from, COUNT_OF(g_recovered_from));

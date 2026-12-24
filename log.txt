@@ -1,0 +1,315 @@
+
+
+######## ransomware, then its changes are backed up in the window  t=0
+$ backup C:\e4\ran\main.brodalf Y:\ --scan
+  scanning C:\e4\ran\u\Documents
+  scanning C:\e4\ran\u\Pictures
+scanned 154 files in 16 folders: 0 new, 15 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 15 copied (256 KB), 0 already there, 0 failed
+... 6 more
+[exit 0]
+
+windows: [('main.brodalf - BRODALF', 'BrodalfMain')]
+* menu Back up to &every plugged-in drive True
+shot 01-mass0
+    Text : Many files changed since the last backup. Back up to Blue?
+    Text : 139 of the 154 files whose copies on this drive were up to date have changed since. That many can mean ransomware encrypted your files. If you did not change them, unplug your backup drives now, and plug one in only once this PC is clean; then restore them. /  / Backing up overwrites nothing: the copies already on the drive stay as they are and the changed files go alongside them.
+    Button : Show the changed files
+    Button : I did not change them
+    Button : Back up anyway: 139 files, 11 MB to Blue
+    Button : Cancel
+    Button : Close
+* press 'Back up anyway: 139 files, 11 MB to Blue'
+shot 02-after anyway
+   | &Check drive...
+   | Files at ris&k (154)...
+   | Which drive to plug in...
+   | Add another drive...
+   | Add backup root...
+   | What to leave out...
+   | C:\e4\ran\u\Documents
+   | Check what was just &written
+   | 4:51:27 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up. / 4:51:27 PM   1 backup drive is plugged in. / 4:51:27 PM   Blue is plugged in. / 4:51:27 PM   Scanning C:\e4\ran\u\Documents / 4:51:27 PM   Scanning C:\e4\ran\u\Pictures / 4:51:27 PM   Scan done: 154 files. Since the last scan: 0 new, 139 changed, 0 moved or renamed, 0 deleted; 11 MB read. / 4:51:39 PM   Backup to Blue done: 139 files copied (11 MB), 0 already there, 0 failed. 139 went alongside older copies (under .versions on the drive): nothing there was overwritten. If the change of many files was not yours: Restore the changed files as they were... on the Restore tab brings them back as they were before 12/24/2026 4:51 PM.
+   | Database: main.brodalf
+* menu Res&tore	Ctrl+6 True
+shot 03-restore tab
+   | &Check drive...
+   | Files at ris&k (154)...
+   | Which drive to plug in...
+   | Add another drive...
+   | Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two. / 139 files had changed by the scan of 12/24/2026 4:51 PM, more than usual, and were backed up like that. If that was not you: Restore the changed files as they were... brings them back as they were before 12/24/2026 4:51 PM.
+   | Restore what is selected in Files...
+   | Restore everything...
+   | Restore deleted files...
+   | Restore the changed files as they were...
+   | Continue the restore that waits for drives
+   | Selected on the Files tab: C:\e4\ran\u\Documents / Restoring it takes these drives, in this order: /     1. Blue: 74 files (1.4 MB), plugged in
+   | Files that restores left alone: none.
+   | Open in Explorer
+   | Show them in a window...
+   | Clear this list
+   | Check what was just &written
+   | 4:51:27 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up. / 4:51:27 PM   1 backup drive is plugged in. / 4:51:27 PM   Blue is plugged in. / 4:51:27 PM   Scanning C:\e4\ran\u\Documents / 4:51:27 PM   Scanning C:\e4\ran\u\Pictures / 4:51:27 PM   Scan done: 154 files. Since the last scan: 0 new, 139 changed, 0 moved or renamed, 0 deleted; 11 MB read. / 4:51:39 PM   Backup to Blue done: 139 files copied (11 MB), 0 already there, 0 failed. 139 went alongside older copies (under .versions on the drive): nothing there was overwritten. If the change of many files was not yours: Restore the changed files as they were... on the Restore tab brings them back as they were before 12/24/2026 4:51 PM.
+   | Database: main.brodalf
+
+
+######## a day later  t=36
+* menu Res&tore	Ctrl+6 True
+* main button 'Restore everything...'
+shot 04-everything-0
+    Text : Many files had changed: 12/24/2026 4:51 PM
+    Text : 139 files had changed or were gone when BRODALF scanned on 12/24/2026 4:51 PM, more than usual, and were backed up like that. 15 more had changed by the scan of 12/24/2026 4:51 PM: ransomware can begin that way, so this goes back to before that. /  / Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.
+    Button : Restore everything as it was before 12/24/2026 4:51 PM
+    Button : Restore everything as it was backed up last
+    Button : Close
+* press 'Restore everything as it was before 12/24/2026 4:51 PM'
+shot 05-folderpick
+    Button : &Help
+    Button : View Slider
+    Button : Organize
+    Button : New folder
+    Button : Line up
+    Button : Page down
+    Button : Line down
+    Button : Filter dropdown
+    ListItem : Visual Studio 18
+    Edit : Name
+    Edit : Date modified
+    Edit : Type
+    Edit : Size
+    Text : Each backup root gets a folder named after it; nothing there is overwritten.
+    Text : Folder:
+    Button : Choose this folder
+    Button : Cancel
+    Button : Back (Alt + Left Arrow)
+    Button : Forward (Alt + Right Arrow)
+    Button : Recent locations
+    Button : Up to "Desktop" (Alt + Up Arrow)
+    Button : Previous Locations
+    Button : Refresh "Documents" (F5)
+    Button : Search
+    Button : Close
+* press 'Choose this folder'
+shot 06-everything-done
+   | &Check drive...
+   | Files at ris&k (154)...
+   | Which drive to plug in...
+   | Add another drive...
+   | Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two. / 139 files had changed by the scan of 12/24/2026 4:51 PM, more than usual, and were backed up like that. If that was not you: Restore the changed files as they were... brings them back as they were before 12/24/2026 4:51 PM.
+   | Restore what is selected in Files...
+   | Restore everything...
+   | Restore deleted files...
+   | Restore the changed files as they were...
+   | Continue the restore that waits for drives
+   | Selected on the Files tab: C:\e4\ran\u\Documents / Restoring it takes these drives, in this order: /     1. Blue: 74 files (1.4 MB), plugged in /  / Last restore, today at 4:52 PM: Restored 154 files (11 MB) into C:\e4\all. They are as they were before 12/24/2026 4:51 PM.
+   | Files that restores left alone: none.
+   | Open in Explorer
+   | Show them in a window...
+   | Clear this list
+   | Open the folder
+   | 4:51:27 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up. / 4:51:27 PM   1 backup drive is plugged in. / 4:51:27 PM   Blue is plugged in. / 4:51:27 PM   Scanning C:\e4\ran\u\Documents / 4:51:27 PM   Scanning C:\e4\ran\u\Pictures / 4:51:27 PM   Scan done: 154 files. Since the last scan: 0 new, 139 changed, 0 moved or renamed, 0 deleted; 11 MB read. / 4:51:39 PM   Backup to Blue done: 139 files copied (11 MB), 0 already there, 0 failed. 139 went alongside older copies (under .versions on the drive): nothing there was overwritten. If the change of many files was not yours: Restore the changed files as they were... on the Restore tab brings them back as they were before 12/24/2026 4:51 PM. / 4:52:05 PM   Restored 154 files (11 MB) into C:\e4\all. They are as they were before 12/24/2026 4:51 PM.
+   | Database: main.brodalf
+## Restore everything as it was before: want 154 got 154 missing 0 differ 0 extra 0
+* menu Res&tore	Ctrl+6 True
+* main button 'Restore the changed files as they were...'
+shot 07-changed-0
+    Text : Many files had changed: 12/24/2026 4:51 PM
+    Text : 139 files had changed or were gone when BRODALF scanned on 12/24/2026 4:51 PM, more than usual, and were backed up like that. 15 more had changed by the scan of 12/24/2026 4:51 PM: ransomware can begin that way, so this goes back to before that. /  / Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.
+    Button : Restore the changed files as they were before 12/24/2026 4:51 PM
+    Button : Close
+* press 'Restore the changed files as they were before 12/24/2026 4:51 PM'
+shot 08-folderpick
+    Button : &Help
+    Button : View Slider
+    Button : Organize
+    Button : New folder
+    Button : Line up
+    Button : Page up
+    Button : Page down
+    Button : Line down
+    Button : Filter dropdown
+    ListItem : Documents
+    Edit : Name
+    Edit : Date modified
+    Edit : Type
+    Edit : Size
+    ListItem : Pictures
+    Text : Folders inside keep their structure; nothing there is overwritten.
+    Text : Folder:
+    Button : Choose this folder
+    Button : Cancel
+    Button : Back (Alt + Left Arrow)
+    Button : Forward (Alt + Right Arrow)
+    Button : Recent locations
+    Button : Up to "e4" (Alt + Up Arrow)
+    Button : Previous Locations
+    Button : Refresh "all" (F5)
+    Button : Search
+    Button : Close
+* press 'Choose this folder'
+shot 09-changed-done
+   | &Check drive...
+   | Files at ris&k (154)...
+   | Which drive to plug in...
+   | Add another drive...
+   | Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two. / 139 files had changed by the scan of 12/24/2026 4:51 PM, more than usual, and were backed up like that. If that was not you: Restore the changed files as they were... brings them back as they were before 12/24/2026 4:51 PM.
+   | Restore what is selected in Files...
+   | Restore everything...
+   | Restore deleted files...
+   | Restore the changed files as they were...
+   | Continue the restore that waits for drives
+   | Selected on the Files tab: C:\e4\ran\u\Documents / Restoring it takes these drives, in this order: /     1. Blue: 74 files (1.4 MB), plugged in /  / Last restore, today at 4:52 PM: Restored 154 files (11 MB) into C:\e4\chg. They are as they were before 12/24/2026 4:51 PM.
+   | Files that restores left alone: none.
+   | Open in Explorer
+   | Show them in a window...
+   | Clear this list
+   | Open the folder
+   | 4:51:27 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up. / 4:51:27 PM   1 backup drive is plugged in. / 4:51:27 PM   Blue is plugged in. / 4:51:27 PM   Scanning C:\e4\ran\u\Documents / 4:51:27 PM   Scanning C:\e4\ran\u\Pictures / 4:51:27 PM   Scan done: 154 files. Since the last scan: 0 new, 139 changed, 0 moved or renamed, 0 deleted; 11 MB read. / 4:51:39 PM   Backup to Blue done: 139 files copied (11 MB), 0 already there, 0 failed. 139 went alongside older copies (under .versions on the drive): nothing there was overwritten. If the change of many files was not yours: Restore the changed files as they were... on the Restore tab brings them back as they were before 12/24/2026 4:51 PM. / 4:52:05 PM   Restored 154 files (11 MB) into C:\e4\all. They are as they were before 12/24/2026 4:51 PM. / 4:52:28 PM   Restored 154 files (11 MB) into C:\e4\chg. They are as they were before 12/24/2026 4:51 PM.
+   | Database: main.brodalf
+## The changed files as they were: want 154 got 154 missing 0 differ 0 extra 0
+* menu Res&tore	Ctrl+6 True
+* main button 'Restore everything...'
+shot 10-last-0
+    Text : Many files had changed: 12/24/2026 4:51 PM
+    Text : 139 files had changed or were gone when BRODALF scanned on 12/24/2026 4:51 PM, more than usual, and were backed up like that. 15 more had changed by the scan of 12/24/2026 4:51 PM: ransomware can begin that way, so this goes back to before that. /  / Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.
+    Button : Restore everything as it was before 12/24/2026 4:51 PM
+    Button : Restore everything as it was backed up last
+    Button : Close
+* press 'Restore everything as it was backed up last'
+shot 11-folderpick
+    Button : &Help
+    Button : View Slider
+    Button : Organize
+    Button : New folder
+    Button : Line up
+    Button : Page up
+    Button : Page down
+    Button : Line down
+    Button : Filter dropdown
+    ListItem : Documents
+    Edit : Name
+    Edit : Date modified
+    Edit : Type
+    Edit : Size
+    ListItem : Pictures
+    Text : Each backup root gets a folder named after it; nothing there is overwritten.
+    Text : Folder:
+    Button : Choose this folder
+    Button : Cancel
+    Button : Back (Alt + Left Arrow)
+    Button : Forward (Alt + Right Arrow)
+    Button : Recent locations
+    Button : Up to "e4" (Alt + Up Arrow)
+    Button : Previous Locations
+    Button : Refresh "chg" (F5)
+    Button : Search
+    Button : Close
+* press 'Choose this folder'
+shot 12-last-done
+   | &Check drive...
+   | Files at ris&k (154)...
+   | Which drive to plug in...
+   | Add another drive...
+   | Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two. / 139 files had changed by the scan of 12/24/2026 4:51 PM, more than usual, and were backed up like that. If that was not you: Restore the changed files as they were... brings them back as they were before 12/24/2026 4:51 PM.
+   | Restore what is selected in Files...
+   | Restore everything...
+   | Restore deleted files...
+   | Restore the changed files as they were...
+   | Continue the restore that waits for drives
+   | Selected on the Files tab: C:\e4\ran\u\Documents / Restoring it takes these drives, in this order: /     1. Blue: 74 files (1.4 MB), plugged in /  / Last restore, today at 4:52 PM: Restored 154 files (11 MB) into C:\e4\last.
+   | Files that restores left alone: none.
+   | Open in Explorer
+   | Show them in a window...
+   | Clear this list
+   | Open the folder
+   | 4:51:27 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up. / 4:51:27 PM   1 backup drive is plugged in. / 4:51:27 PM   Blue is plugged in. / 4:51:27 PM   Scanning C:\e4\ran\u\Documents / 4:51:27 PM   Scanning C:\e4\ran\u\Pictures / 4:51:27 PM   Scan done: 154 files. Since the last scan: 0 new, 139 changed, 0 moved or renamed, 0 deleted; 11 MB read. / 4:51:39 PM   Backup to Blue done: 139 files copied (11 MB), 0 already there, 0 failed. 139 went alongside older copies (under .versions on the drive): nothing there was overwritten. If the change of many files was not yours: Restore the changed files as they were... on the Restore tab brings them back as they were before 12/24/2026 4:51 PM. / 4:52:05 PM   Restored 154 files (11 MB) into C:\e4\all. They are as they were before 12/24/2026 4:51 PM. / 4:52:28 PM   Restored 154 files (11 MB) into C:\e4\chg. They are as they were before 12/24/2026 4:51 PM. / 4:52:51 PM   Restored 154 files (11 MB) into C:\e4\last.
+   | Database: main.brodalf
+## as backed up last (all differ): want 154 got 154 missing 0 differ 154 extra 0
+    differ Documents/empty.txt
+    differ Documents/same A.pdf
+    differ Documents/Ünïcode – ñandú 日本.txt
+    differ Documents/deep/er/same B.pdf
+    differ Documents/Year 2018/letter 00.docx
+    differ Documents/Year 2018/letter 06.docx
+
+
+######## German  t=106
+windows: [('main.brodalf - BRODALF', 'BrodalfMain')]
+shot 13-de-tab
+   | Laufwerk &prüfen...
+   | &Wiederherstellen...
+   | &Einstellungen...
+   | &Gefährdete Dateien (154)...
+   | Welches Laufwerk anschließen...
+   | Weiteres Laufwerk hinzufügen...
+   | Beim Wiederherstellen werden Dateien von Ihren Laufwerken in einen Ordner Ihrer Wahl kopiert. Dort wird nichts überschrieben: Liegt am Ziel schon eine Datei, bleibt sie unberührt und wird unten aufgeführt, damit Sie beide vergleichen können. / 139 Dateien hatten sich beim Scan vom 24.12.2026 16:51 geändert, mehr als üblich, und wurden so gesichert. Falls Sie das nicht waren: „Geänderte Dateien wiederherstellen, wie sie waren...“ bringt sie so zurück, wie sie vor 24.12.2026 16:51 waren.
+   | Auswahl in „Dateien“ wiederherstellen...
+   | Alles wiederherstellen...
+   | Gelöschte Dateien wiederherstellen...
+   | Geänderte Dateien wiederherstellen, wie sie waren...
+   | Auf Laufwerke wartende Wiederherstellung fortsetzen
+   | Ausgewählt auf der Registerkarte „Dateien“: C:\e4\ran\u\Documents / Für die Wiederherstellung sind diese Laufwerke nötig, in dieser Reihenfolge: /     1. Blue: 74 Dateien (1,4 MB), angeschlossen
+   | Bei Wiederherstellungen übersprungene Dateien: keine.
+   | Im Explorer öffnen
+   | In einem Fenster anzeigen...
+   | Protokoll ausblenden
+   | 16:52:59   Datenbank geöffnet. Ihre Quellordner werden gescannt, um Änderungen seit dem letzten Scan zu finden. Gesichert wird erst, wenn Sie auf „Sichern“ klicken. / 16:52:59   1 Sicherungslaufwerk ist angeschlossen. / 16:52:59   Blue ist angeschlossen. / 16:52:59   Scannen: C:\e4\ran\u\Documents / 16:52:59   Scannen: C:\e4\ran\u\Pictures / 16:52:59   Scan abgeschlossen: 154 Dateien. Seit dem letzten Scan: 0 neu, 0 geändert, 0 verschoben oder umbenannt, 0 gelöscht; 0 Bytes gelesen.
+   | Datenbank: main.brodalf
+* main button 'Alles wiederherstellen...'
+shot 14-de-dialog0
+    Text : Viele Dateien waren geändert: 24.12.2026 16:51
+    Text : 139 Dateien waren geändert oder verschwunden, als BRODALF am 24.12.2026 16:51 scannte, mehr als üblich, und wurden so gesichert. 15 weitere hatten sich schon beim Scan vom 24.12.2026 16:51 geändert: So kann Ransomware anfangen, daher geht es bis vor diesen Scan zurück. /  / Ihre Laufwerke haben sie auch noch so, wie sie davor waren. Falls die Änderung nicht von Ihnen war, kann es Ransomware gewesen sein, die Ihre Dateien verschlüsselt hat: Gehen Sie dann auf die Zeit davor zurück, sobald dieser PC sauber ist.
+    Button : Alles so wiederherstellen, wie es vor 24.12.2026 16:51 war
+    Button : Alles so wiederherstellen, wie es zuletzt gesichert wurde
+    Button : Close
+* press 'Close'
+* main button 'Geänderte Dateien wiederherstellen, wie sie waren...'
+shot 15-de-dialog1
+    Text : Viele Dateien waren geändert: 24.12.2026 16:51
+    Text : 139 Dateien waren geändert oder verschwunden, als BRODALF am 24.12.2026 16:51 scannte, mehr als üblich, und wurden so gesichert. 15 weitere hatten sich schon beim Scan vom 24.12.2026 16:51 geändert: So kann Ransomware anfangen, daher geht es bis vor diesen Scan zurück. /  / Ihre Laufwerke haben sie auch noch so, wie sie davor waren. Falls die Änderung nicht von Ihnen war, kann es Ransomware gewesen sein, die Ihre Dateien verschlüsselt hat: Gehen Sie dann auf die Zeit davor zurück, sobald dieser PC sauber ist.
+    Button : Geänderte Dateien wiederherstellen, wie sie vor 24.12.2026 16:51 waren
+    Button : Close
+* press 'Close'
+
+
+######## Spanish  t=127
+windows: [('main.brodalf - BRODALF', 'BrodalfMain')]
+* press 'Close'
+shot 16-es-tab
+   | Ana&lizar ahora
+   | Hacer &copia de seguridad...
+   | Com&probar unidad...
+   | Con&figuración...
+   | Archivos &en riesgo (154)...
+   | Qué unidad conectar...
+   | Añadir otra unidad...
+   | Al restaurar, se copian archivos de tus unidades a una carpeta que elijas. No se sobrescribe nada allí: si ya hay un archivo donde iría otro, se deja como está y aparece en la lista de abajo, para que puedas comparar los dos. / 139 archivos habían cambiado en el análisis del 24/12/2026 16:51, más de lo habitual, y así se copiaron. Si no fuiste tú, "Restaurar los archivos cambiados como estaban..." los devuelve como estaban antes del 24/12/2026 16:51.
+   | Restaurar la selección de "Archivos"...
+   | Restaurar todo...
+   | Restaurar archivos eliminados...
+   | Restaurar los archivos cambiados como estaban...
+   | Continuar la restauración que espera unidades
+   | Seleccionado en la pestaña "Archivos": C:\e4\ran\u\Documents / Restaurarlo requiere estas unidades, en este orden: /     1. Blue: 74 archivos (1,4 MB), conectada
+   | Archivos omitidos en las restauraciones: ninguno.
+   | Abrir en el Explorador
+   | Mostrarlos en una ventana...
+   | Vaciar esta lista
+   | Ocultar el registro
+   | 16:53:20   Base de datos abierta. Analizando tus carpetas de origen para ver qué ha cambiado desde el último análisis. No se hace ninguna copia de seguridad hasta que pulses "Hacer copia de seguridad". / 16:53:20   1 unidad de copia de seguridad está conectada. / 16:53:20   Blue está conectada. / 16:53:20   Analizando C:\e4\ran\u\Documents / 16:53:20   Analizando C:\e4\ran\u\Pictures / 16:53:20   Análisis: terminado. 154 archivos. Desde el último análisis: 0 nuevos, 0 cambiados, 0 movidos o renombrados, 0 eliminados; 0 bytes leídos.
+   | Base de datos: main.brodalf
+* main button 'Restaurar todo...'
+shot 17-es-dialog0
+    Text : Muchos archivos habían cambiado: 24/12/2026 16:51
+    Text : 139 archivos habían cambiado o ya no estaban cuando BRODALF analizó tus carpetas el 24/12/2026 16:51, más de lo habitual, y así se copiaron. 15 más ya habían cambiado en el análisis del 24/12/2026 16:51: el ransomware puede empezar así, por eso se vuelve a antes de ese análisis. /  / Tus unidades aún los tienen como estaban antes. Si ese cambio no fue tuyo, puede haber sido ransomware que cifró tus archivos: vuelve a antes del cambio cuando este PC esté limpio.
+    Button : Restaurar todo como estaba antes del 24/12/2026 16:51
+    Button : Restaurar todo como en la última copia
+    Button : Close
+* press 'Close'
+* main button 'Restaurar los archivos cambiados como estaban...'
+shot 18-es-dialog1
+    Text : Muchos archivos habían cambiado: 24/12/2026 16:51
+    Text : 139 archivos habían cambiado o ya no estaban cuando BRODALF analizó tus carpetas el 24/12/2026 16:51, más de lo habitual, y así se copiaron. 15 más ya habían cambiado en el análisis del 24/12/2026 16:51: el ransomware puede empezar así, por eso se vuelve a antes de ese análisis. /  / Tus unidades aún los tienen como estaban antes. Si ese cambio no fue tuyo, puede haber sido ransomware que cifró tus archivos: vuelve a antes del cambio cuando este PC esté limpio.
+    Button : Restaurar los archivos cambiados como estaban antes del 24/12/2026 16:51
+    Button : Close
+* press 'Close'

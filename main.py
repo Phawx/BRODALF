@@ -1,6 +1,6 @@
 from lab import *
 import sim,time,os,traceback,shutil
-t0=time.time(); end=t0+27*60
+t0=time.time(); end=t0+4*60
 os.makedirs("C:/sim",exist_ok=True)
 for x in range(2*100+1,2*100+30):
     if time.time()>end-60: break

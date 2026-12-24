@@ -1,6 +1,6 @@
 import os,sys,random,json,hashlib,shutil,subprocess,time,csv,io,datetime,collections,traceback
 WIN=os.name=="nt"
-LP=(lambda p:"\\\\?\\"+os.path.abspath(p)) if WIN else (lambda p:p)
+LP=(lambda p:p if p.startswith("\\\\?") else "\\\\?\\"+os.path.abspath(p)) if WIN else (lambda p:p)
 def H(p):
     with open(LP(p),"rb") as f: return hashlib.sha1(f.read()).hexdigest()
 def walk(base):
@@ -440,11 +440,11 @@ class Sim:
         rows=s.export(); cur={(x[0],x[1]):x for x in rows if x[4]!="yes"}
         if s.fresh:
             if set(cur)!=set(s.view): s.flag(f"after {why}: list differs from the PC: missing {list(set(s.view)-set(cur))[:5]} extra {list(set(cur)-set(s.view))[:5]}")
-        claims={}
+        claims={}; nc={}
         for k,x in cur.items():
             v=s.view.get(k)
             if v is None: continue
-            cl={q for q in x[6].split("; ") if q and "(" not in q}; claims[k]=cl
+            cl={q for q in x[6].split("; ") if q and "(" not in q}; claims[k]=cl; nc[k]={q.split(" (")[0] for q in x[6].split("; ") if "(" in q}
             t={n for n in s.good if v&s.truth(n)}
             if cl-t: s.flag(f"after {why}: export says {k} as now {[h[:8] for h in v]} on {cl}, really on {t}")
             if not s.under and (t-set(s.lost))-cl and s.fresh:
@@ -460,7 +460,7 @@ class Sim:
             if set(ar)!=short: s.flag(f"after {why}: at-risk differs from export: {list(set(ar)^short)[:5]}")
             for k,f in ar.items():
                 if f["copies"]>len({n for n in act if s.view.get(k,set())&s.truth(n)}): s.flag(f"after {why}: at-risk says {f['copies']} copies of {k}")
-            if a.get("files_no_copy",0)+a.get("files_uncounted_only",0)!=len(none): s.flag(f"after {why}: at-risk no_copy {a.get('files_no_copy')} export {len(none)}")
+            if a.get("files_no_copy",0)!=len(none): s.flag(f"after {why}: at-risk no_copy {a.get('files_no_copy')} export {len(none)}")
             if rcA==0 and short: s.flag("at-risk exit 0 with files short")
             z=s.js("sets",s.db)
             for i,q in enumerate(z):
@@ -482,7 +482,7 @@ class Sim:
                 k=(root,p); st=c["state"]; s.states[st]+=1
                 if k in claims:
                     cl=claims[k]
-                    if st=="available" and not (cl&on): s.flag(f"after {why}: tree {k} available, export {cl}, plugged {on}")
+                    if st=="available" and not (cl and (cl|nc[k])&on): s.flag(f"after {why}: tree {k} available, export {cl}, plugged {on}")
                     if st!="available" and cl&on: s.flag(f"after {why}: tree {k} {st}, export {cl}, plugged {on}")
                     if st=="offline" and not (cl&act): s.flag(f"after {why}: tree {k} offline, export {cl}")
                     if st in("no copy",) and cl&act: s.flag(f"after {why}: tree {k} no copy, export {cl}")

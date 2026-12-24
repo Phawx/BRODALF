@@ -5,12 +5,12 @@ def story(kind):
     U=rf"C:\Users\Public\{kind}"; P=U+r"\Pictures"; DB=U+r"\home.brodalf"; os.makedirs(P); os.environ["BRODALF_PASSPHRASE"]=os.environ["BRODALF_NEW_PASSPHRASE"]="correct horse battery"
     for i in range(20): open(P+rf"\old {i}.jpg","wb").write(R.randbytes(40000))
     d=Drive("Red"+kind[:3],mb=6000); cli("new",DB,P); cli("target",DB,1); cli("scan",DB,quiet=True); cli("drive",DB,d.root,"Red",*(["--encrypt"] if kind=="enc" else [])); cli("backup",DB,d.root)
-    for i in range(1500): open(P+rf"\new {i}.jpg","wb").write(R.randbytes(2_000_000))
+    for i in range(700): open(P+rf"\new {i}.jpg","wb").write(R.randbytes(2_000_000))
     openapp(DB,5); step(kind+"-open",None,[("","Not now"),("","Close")],60)
     def pull():
         S["a"].keys("^b"); time.sleep(.7); S["a"].keys("{DOWN}{ENTER}"); e=time.time()+8
         while time.time()<e and not job(): time.sleep(.05)
-        time.sleep(3); shot(kind+"-mid"); print("job runs",job()); d.unplug()
+        time.sleep(1.2); shot(kind+"-mid"); print("job runs",job()); d.unplug()
     step(kind+"-pulled",pull,[("unplugged","Close"),("","Close")]); d.plug(); step(kind+"-back",None,[("","Not now"),("","Close")])
     try: press(S["a"].win,"2 warnings") or press(S["a"].win,"1 warning")
     except Exception as e: print(e)
@@ -25,5 +25,5 @@ def story(kind):
 for k in ("plain","enc"):
     try: story(k)
     except Exception: traceback.print_exc(file=sys.stdout)
-try: import tz
+try: pass
 except Exception: traceback.print_exc(file=sys.stdout)

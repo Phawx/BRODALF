@@ -89,69 +89,19 @@ def drivethrough(app,first,dest,tag,choose=None):
         if not ok: break
     idle(app); dump(app,tag+"-end")
 def tabs(app,n): app.win.set_focus(); app.keys("^%d"%n); time.sleep(1)
-one=[None]
-@step("1: small wave backed up, good edits, big wave noticed by the window")
-def _():
-    w=World("one"); one[0]=w; w.write("Documents/d1/doc1.txt",b"v2 good",1); cli("backup",w.db,"Red","--scan"); time.sleep(3)
-    w.enc(D(10,25)); cli("backup",w.db,"Red","--scan"); time.sleep(3)
-    w.write("Documents/d4/doc4.txt",b"good, after wave 1",1); w.write("Documents/d0/new1.txt",b"new, after wave 1",1); cli("backup",w.db,"Red","--scan"); time.sleep(3)
-    w.enc(D(30,100)+P(0,60)); w.write("Documents/d0/doc5.txt",b"good, same day as wave 2",1)
-    app=App(w.db,wait=8); idle(app); dump(app,"1-open")
-    for x in ("Later","Not now","Close","OK","Cancel") if isdlg(app) else ():
-        if isdlg(app): press(app,x)
-    dump(app,"1-open2")
-    tabs(app,6); dump(app,"1-restoretab")
-    drivethrough(app,"Restore everything...","C:/out1all","1-all",["Restore what is in the folders now"]); w.got("C:/out1all","window: Restore everything, change pending")
-    tabs(app,6); drivethrough(app,"Restore everything...","C:/out1b","1-before",["Restore the files as they were before the change"]); w.got("C:/out1b","window: as before the change",D(10,25)+D(30,100)+P(0,60))
-    tabs(app,6)
-    drivethrough(app,"Restore the changed files as they were","C:/out1ch","1-ch"); w.got("C:/out1ch","window: Restore changed",D(10,25)+D(30,100)+P(0,60))
-    app.close()
-@step("2: change backed up anyway, good edits, then everything again")
-def _():
-    w=one[0]; cli("backup",w.db,"Red","--scan","--accept-changes"); time.sleep(3)
-    w.write("Documents/d2/doc2.txt",b"good, after wave 2",1); w.write("Documents/d0/doc30.txt",b"typed again after wave 2",1); w.write("Documents/d0/new2.txt",b"new after 2",1); w.write("Documents/d4/doc4.txt",b"good, after 1 and 2",1)
-    cli("backup",w.db,"Red","--scan"); time.sleep(3)
-    app=App(w.db,wait=8); idle(app); dump(app,"2-open")
-    for x in ("Later","Not now","Close","OK","Cancel") if isdlg(app) else ():
-        if isdlg(app): press(app,x)
-    tabs(app,6); dump(app,"2-restoretab")
-    drivethrough(app,"Restore the changed files as they were","C:/out2ch","2-ch",["Restore the changed files as they were before"]); w.got("C:/out2ch","window: changed, after accepted",D(10,25)+D(31,100)+P(0,60))
-    tabs(app,6)
-    drivethrough(app,"Restore everything...","C:/out2all","2-all",["Restore everything as it was before"]); w.got("C:/out2all","window: everything as before")
-    app.close(); cli("changed",w.db)
 
-@step("J: a disk without a change journal")
+@step("de")
 def _():
-    import mmap
-    nj=Drive("NoJ",mb=600); jj=Drive("Jyes",mb=600); fat=Drive("Fat",fs="exfat",mb=600); red=Drive("RedJ",mb=1500)
-    print(ps(f"fsutil usn createjournal m=33554432 a=4194304 {jj.letters[0]}:; fsutil usn queryjournal {jj.letters[0]}:; fsutil usn queryjournal {nj.letters[0]}:"))
-    db=W/"J.brodalf"; roots=[Path(x.root+n) for x,n in ((nj,"NoJournal"),(jj,"Journal"),(fat,"Exfat"))]
-    for r in roots:
-        r.mkdir()
-        for i in range(10): (r/f"f{i}.dat").write_bytes(rnd.randbytes(50000))
-    c=Path("C:/OnC"); c.mkdir(); (c/"x.txt").write_text("x")
-    cli("new",db,*roots,c); cli("drive",db,red.root,"Red"); cli("backup",db,red.root,"--scan"); cli("roots",db); cli("scan",db); cli("roots",db,"--json")
-    L=jj.letters[0]; print(ps(f"fsutil usn deletejournal /d {L}:; fsutil usn createjournal m=1048576 a=262144 {L}:"))
-    cli("scan",db); cli("roots",db); cli("scan",db,"--bitrot"); cli("roots",db)
-    db2=W/"J2.brodalf"; cli("new",db2,roots[0],roots[1]); 
-    app=App(db2,wait=8); 
-    for x in ("Later","Not now","Close","OK","Cancel"):
-        if isdlg(app): press(app,x)
-    app.menu("Tools->Scan now") if False else None
-    print(app.menus()); idle(app)
-    tabs(app,1); dump(app,"J-files")
-    app.keys("{F5}"); idle(app); dump(app,"J-after-f5")
-    tree=[x for x in app.win.descendants() if "TreeView" in x.class_name()][0]
-    for k in range(2):
-        try: tree.roots()[k].click()
-        except Exception as e: print(repr(e))
-        time.sleep(1.5); dump(app,f"J-root{k}")
-    app.close(); cli("scan",db2); cli("roots",db2)
-    app=App(db2,wait=8); idle(app); tabs(app,1)
-    tree=[x for x in app.win.descendants() if "TreeView" in x.class_name()][0]
-    for k in range(2):
-        try: tree.roots()[k].click()
-        except Exception as e: print(repr(e))
-        time.sleep(1.5); dump(app,f"J-again-root{k}")
+    w=World("one"); time.sleep(3)
+    w.enc(D(30,100)+P(0,60))
+    app=App(w.db,wait=8); idle(app)
+    app.menu("View->Language->Deutsch"); time.sleep(3); idle(app)
+    tabs(app,6); dump(app,"de-tab")
+    press(app,"Alles wiederherstellen"); dump(app,"de-only-changed"); app.keys("{ESC}"); time.sleep(1)
     app.close()
+    cli("backup",w.db,"Red","--scan","--accept-changes"); time.sleep(3)
+    for r in D(28,40): w.write(r,b"later work")
+    cli("backup",w.db,"Red","--scan"); time.sleep(2)
+    app=App(w.db,wait=8); idle(app); tabs(app,6)
+    press(app,"Ge\u00e4nderte Dateien wiederherstellen"); dump(app,"de-later"); app.keys("{ESC}"); time.sleep(1); app.close()
 print("total",time.time()-T0)

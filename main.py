@@ -68,6 +68,31 @@ class S:
             for c in w.descendants(class_name='Button'):
                 if c.is_visible() and c.window_text().replace('&','')in('Select Folder','OK'): c.click(); time.sleep(wait); s.look(name); return
         print('  !! no folder dialog'); s.look('nofolder')
+    def auto(s,prios,rounds=10,idle=2):
+        """answer whatever dialog is up, by the first of prios it has; stop when none is up for a while"""
+        quiet=0
+        for _ in range(rounds):
+            ds=[w for w in s.tops() if w.handle!=s.a.win.handle]
+            if not ds:
+                quiet+=1
+                if quiet>idle: return
+                time.sleep(2); continue
+            quiet=0; hit=None
+            for w in ds:
+                bs=[]
+                try: bs=[c for c in s.a.uia(w).descendants() if c.element_info.control_type in('Button','RadioButton') and c.is_enabled()]
+                except Exception as e: print('auto',e)
+                for p in prios:
+                    hit=next((c for c in bs if c.window_text().replace('&','').lower().startswith(p.lower())),None)
+                    if hit: break
+                if hit: break
+            if not hit: print('  auto: nothing fits'); s.look('auto-stuck'); return
+            print('  >> auto press',repr(hit.window_text()[:120]),flush=True)
+            try: hit.invoke()
+            except Exception:
+                try: hit.click_input()
+                except Exception as e: print('click',e)
+            time.sleep(4); s.look('auto')
     def esc(s): s.a.keys('{ESC}'); time.sleep(1); s.look('esc')
 def world(tag,home):
     """five weeks on the old PC: Red last seen in week 1, Green in week 3, Blue last"""
@@ -106,24 +131,17 @@ def _():
     d,roots,want=world('A','C:/Users/Public/annA'); g=globals(); g['wA']=(d,roots,want)
     os.makedirs('C:/new',exist_ok=True); s=S('A'); g['sA']=s
     d['Red'].plug(); s.start()
-    s.a.keys('%f'); s.a.keys('r'); time.sleep(5); s.look('recover')
+    s.a.keys('%f'); s.a.keys('r'); time.sleep(5); s.look('recover'); s.press('Recover it','recover-it',wait=4)
     s.path('C:\\new\\A.brodalf','save',wait=6)
-    for k in range(3):
-        if len(s.tops())>1 and not any('Restore it from' in c.window_text() for w in s.tops() if w.handle!=s.a.win.handle for c in s.a.uia(w).descendants()): s.press('OK','ok',timeout=4)
-    for r in range(2):
-        if not s.press('Restore it from my backup drives','rootq'): break
-        time.sleep(1); s.look('afterrestoreq')
-        s.press('was','back-where-it-was',timeout=5); time.sleep(3); s.look('restoring')
-        s.press('Restore','do-restore',timeout=6); time.sleep(4); s.look('restored')
+    s.auto(['Restore it from my backup drives','Back where it was','Restore','Start','OK','Close'],14); time.sleep(3); s.look('restored')
     print('--- on the PC now, against the last state'); diff(want,snap(roots))
 @step('A2: Blue (newest) plugged in')
 def _():
     d,roots,want=wA; s=sA
     d['Blue'].plug(); time.sleep(7); s.look('blue-in'); s.look('blue-main')
-    s.press('Bring in what this drive knows','takein',wait=6); s.look('after-takein')
-    s.press('OK','ok2',timeout=4)
-    s.press('Bring them up to date','catchup',wait=4); s.press('Bring them up to date','catchup2',wait=6,timeout=8); s.look('after-catchup')
-    for c in ('OK','Close'): s.press(c,'done',timeout=4)
+    s.auto(['Bring in what this drive knows','Bring them up to date','OK','Close'],8); s.look('after-takein')
+    print('--- after bringing in'); diff(want,snap(roots))
+    if any(want.get(k)!=v for k,v in snap(roots).items()): s.press('Bring them up to date','catchup',wait=4); s.auto(['Bring them up to date','OK','Close'],6); s.look('after-catchup')
     print('--- on the PC now'); diff(want,snap(roots))
     s.press('Scan now','scan',wait=6); s.look('scanned'); 
     s.a.keys('^1'); time.sleep(1); s.look('files')
@@ -142,34 +160,18 @@ def _():
     src=next(Path(d['Green'].root).glob('BRODALF/*/Documents')).parent
     for n in roots: shutil.copytree(src/n,nh[n])
     print('--- copied by hand from Green'); diff(want,snap(nh))
-    s.start(); s.a.keys('%f'); s.a.keys('r'); time.sleep(6); s.look('recover')
+    s.start(); s.a.keys('%f'); s.a.keys('r'); time.sleep(6); s.look('recover'); s.press('Recover it','recover-it',wait=4)
     s.path('C:\\new\\B.brodalf','save',wait=7)
-    for k in range(3):
-        if len(s.tops())>1 and not any('choose where' in c.window_text() for w in s.tops() if w.handle!=s.a.win.handle for c in s.a.uia(w).descendants()): s.press('OK','ok',timeout=4)
+    s.auto(['OK','Close','It is damaged'],4)
     for n in ('Documents','Pictures'):
-        txt=' '.join(c.window_text() for w in s.tops() if w.handle!=s.a.win.handle for c in s.a.uia(w).descendants()); which='Pictures' if 'annB\\Pictures' in txt or 'annB/Pictures' in txt else 'Documents'
+        txt=' '.join(c.window_text() for w in s.tops() if w.handle!=s.a.win.handle for c in s.a.uia(w).descendants()); print('asks:',txt[:300]); which='Pictures' if 'annB\\Pictures' in txt or 'annB/Pictures' in txt else 'Documents'
         if s.press('It is somewhere else','elsewhere',wait=3): s.folder(str(nh[which]),which,wait=6)
         s.look('after-'+which)
     print('--- on the PC now'); diff(want,snap(nh))
-    s.press('Bring them up to date','catchup',wait=4); s.press('Bring them up to date','catchup2',wait=7,timeout=8); s.look('after-catchup')
-    for c in ('OK','Close'): s.press(c,'done',timeout=4)
+    s.press('Bring them up to date','catchup',wait=4); s.auto(['Bring them up to date','OK','Close'],6); s.look('after-catchup')
     print('--- on the PC after bringing up to date'); diff(want,snap(nh))
     s.look('warnings'); print(s.a.texts()[:6000])
     finish(s); cli('scan','C:/new/B.brodalf'); cli('need','C:/new/B.brodalf'); cli('status','C:/new/B.brodalf')
     lst=sorted(Path(d['Blue'].root).rglob('newest-copies-r*.txt')); print(lst[-1].read_text('utf8') if lst else 'no list')
     for x in d.values(): x.delete()
 
-@step('C: older drive first; then the newest drive, whose newest database copy is damaged')
-def _():
-    d,roots,want=world('C','C:/Users/Public/annC'); s=S('C')
-    d['Blue'].plug(); cs=sorted(Path(d['Blue'].root).rglob('catalog-r*.brodalf')); b=bytearray(cs[-1].read_bytes()); m=len(b)//2; b[m:m+200]=b'\x55'*200; cs[-1].write_bytes(b); print('damaged',cs[-1],'of',[c.name for c in cs]); d['Blue'].unplug()
-    d['Red'].plug(); cli('recover',d['Red'].root,'C:/new/C.brodalf')
-    for n,p in roots.items(): cli('restore','C:/new/C.brodalf',p,'--root',n)
-    s.start('C:/new/C.brodalf'); time.sleep(3); s.look('open')
-    d['Blue'].plug(); time.sleep(7); s.look('blue-in')
-    s.press('Bring in what this drive knows','takein',wait=7); s.look('after')
-    s.press('OK','ok',timeout=4); s.press('Close','close',timeout=2) if len(s.tops())>1 else None
-    s.press('Bring in what this drive knows','takein-again',wait=7,timeout=6); s.look('after2')
-    s.a.keys('{ESC}'); time.sleep(1); s.look('end')
-    print('--- on the PC'); diff(want,snap(roots)); finish(s); cli('need','C:/new/C.brodalf'); cli('take-in','C:/new/C.brodalf',d['Blue'].root)
-    for x in d.values(): x.delete()

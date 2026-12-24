@@ -64,7 +64,9 @@ def press(app,text):
     print("NO BUTTON",text); return False
 def pick(app,path):
     os.makedirs(path,exist_ok=True); time.sleep(1)
-    app.keys(path.replace("/","\\")); time.sleep(.5); app.keys("{ENTER}"); time.sleep(2)
+    app.keys(path.replace("/","\\")); time.sleep(.5); app.keys("{ENTER}"); time.sleep(1.5)
+    for w in wins(app):
+        if any(c.window_text()=="Choose this folder" for c in w.descendants(control_type="Button")): press(app,"Choose this folder"); time.sleep(1); break
 def idle(app,sec=60):
     for _ in range(sec*2):
         time.sleep(.5)
@@ -118,6 +120,12 @@ def _():
     tabs(app,6)
     drivethrough(app,"Restore the changed files as they were",str(w.pc),"2-inplace",["Restore the changed files as they were before"]); dump(app,"2-inplace-list")
     app.close(); cli("changed",w.db)
+@step("B: small wave, big wave, the way the window leads: Review the changed files")
+def _():
+    w=World("two"); time.sleep(2); w.enc(D(10,25)); cli("backup",w.db,"Red","--scan",quiet=True); time.sleep(3); w.enc(D(30,100)+P(0,60)); w.good
+    app=App(w.db,wait=8); idle(app); press(app,"Review the changed files..."); dump(app,"B-review")
+    drivethrough(app,"Restore all of these as they were...","C:/oB","B-restore"); w.got("C:/oB","window: Review, Restore all of these",D(10,25)+D(30,100)+P(0,60))
+    app.close()
 @step("3: cable pulled during a restore and a check, in the window")
 def _():
     w=one[0]; big=w.pc/"Pictures"

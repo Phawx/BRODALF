@@ -14,6 +14,7 @@
 #define BD_MEDIA_FILE "BRODALF.media"
 #define BD_VERSIONS_DIR ".versions"
 #define BD_TMP_MARKER ".brodalf-tmp"
+#define BD_OLDER_MARKER ".brodalf-older" /* an older file bd_catch_up put aside */
 
 struct bd_catalog {
     sqlite3 *db;
@@ -1181,9 +1182,9 @@ void bd_put_results_free(bd_catalog *cat);
  * it holds none, -1 it cannot be read. *sealed: the copy is encrypted. Read
  * from its header. */
 int bd_catalog_copy_block(const char *path, int recovery, uint8_t block[BD_KEY_BLOCK], int *sealed);
-/* A scan found every backup root: what bd_recover_lacks_set noted is made
- * up for (recover.c). */
-void bd_recover_lacks_scanned(bd_catalog *cat);
+/* After a scan, or a take-in: when this database knows all the files now that
+ * bd_recover_lacks_set noted as not in it, that note goes (recover.c). */
+void bd_recover_lacks_known(bd_catalog *cat);
 
 /* behind.c: as a scan begins to read a root's folder, in its transaction;
  * before moved files are matched, and after that, in one transaction; and

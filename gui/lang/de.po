@@ -3955,6 +3955,11 @@ msgid "Backing up to %ls (%d of %d)"
 msgstr "Sichern auf %ls (%d von %d)"
 
 #, c-format
+msgid "%ls: nothing new to copy. Every copy that belongs there is on record."
+msgstr ""
+"%ls: Nichts Neues zu kopieren. Jede Kopie, die dorthin gehört, ist verzeichnet."
+
+#, c-format
 msgid ""
 "%ls: not finished, as it was unplugged or stopped answering. %lld file copied before that (%ls)."
 msgid_plural ""
@@ -4054,6 +4059,12 @@ msgstr[1] "%d Zusatzorte"
 #, c-format
 msgid "%ls and %ls"
 msgstr "%ls und %ls"
+
+#, c-format
+msgid ""
+"Backup to %ls done: nothing new to copy. Every copy that belongs there is on record; Check drive... reads the copies."
+msgstr ""
+"Sicherung auf %ls abgeschlossen: Nichts Neues zu kopieren. Jede Kopie, die dorthin gehört, ist verzeichnet; „Laufwerk prüfen...“ liest die Kopien."
 
 #, c-format
 msgid "Backup to %ls %ls, %ls: %lld file copied (%ls) in all, %ls."
@@ -12925,6 +12936,12 @@ msgstr ""
 msgid "Look at them..."
 msgstr "Ansehen..."
 
+msgid "Newer files may be on a drive that this database does not list"
+msgstr "Auf einem Laufwerk liegen vielleicht neuere Dateien, die diese Datenbank nicht nennt"
+
+msgid "Don't show this again"
+msgstr "Nicht mehr anzeigen"
+
 #, c-format
 msgid "%d file was in use by another program, so it was not read"
 msgid_plural "%d files were in use by another program, so they were not read"
@@ -12962,9 +12979,6 @@ msgstr[0] ""
 "%ls (%ls). Schließen Sie das Programm, das sie geöffnet hat, und scannen Sie erneut, oder lesen Sie sie aus einer Schattenkopie des Laufwerks: Windows fragt nach Administratorrechten."
 msgstr[1] ""
 "%ls (%ls insgesamt). Schließen Sie das Programm, das sie geöffnet hat, und scannen Sie erneut, oder lesen Sie sie aus einer Schattenkopie des Laufwerks: Windows fragt nach Administratorrechten."
-
-msgid "Don't show this again"
-msgstr "Nicht mehr anzeigen"
 
 #, c-format
 msgid "%d link leads to a folder that is not backed up"
@@ -13077,11 +13091,6 @@ msgstr "Bringen Sie die Dateien auf den neuesten Stand, bevor Sie sichern."
 
 msgid "Back up to bring your drives up to date."
 msgstr "Sichern Sie, um Ihre Laufwerke auf den neuesten Stand zu bringen."
-
-msgid ""
-"Files backed up later may be on the drive although this database does not list them; the log says where."
-msgstr ""
-"Später gesicherte Dateien können auf dem Laufwerk sein, obwohl diese Datenbank sie nicht aufführt; das Protokoll sagt, wo."
 
 #, c-format
 msgid ""
@@ -13756,6 +13765,12 @@ msgstr[0] ""
 "Auf dieses Laufwerk passt nichts: %ls Die %lld zu kopierende Datei wartet auf ein anderes Laufwerk."
 msgstr[1] ""
 "Auf dieses Laufwerk passt nichts: %ls Die %lld zu kopierenden Dateien warten auf ein anderes Laufwerk."
+
+#, c-format
+msgid ""
+"This drive has a copy on record of everything the scan %ls could read: the next backup to it copies nothing."
+msgstr ""
+"Auf diesem Laufwerk ist von allem, was der Scan %ls lesen konnte, eine Kopie verzeichnet: Die nächste Sicherung darauf kopiert nichts."
 
 #, c-format
 msgid ""
@@ -17714,19 +17729,7 @@ msgstr "Auch die Namen der Dateien und Ordner dort verbergen"
 msgid "Add it"
 msgstr "Hinzufügen"
 
-#, c-format
-msgid "%ls: nothing new to copy. Every copy that belongs there is on record."
-msgstr ""
-"%ls: Nichts Neues zu kopieren. Jede Kopie, die dorthin gehört, ist verzeichnet."
-
-#, c-format
-msgid ""
-"Backup to %ls done: nothing new to copy. Every copy that belongs there is on record; Check drive... reads the copies."
-msgstr ""
-"Sicherung auf %ls abgeschlossen: Nichts Neues zu kopieren. Jede Kopie, die dorthin gehört, ist verzeichnet; „Laufwerk prüfen...“ liest die Kopien."
-
-#, c-format
-msgid ""
-"This drive has a copy on record of everything the scan %ls could read: the next backup to it copies nothing."
-msgstr ""
-"Auf diesem Laufwerk ist von allem, was der Scan %ls lesen konnte, eine Kopie verzeichnet: Die nächste Sicherung darauf kopiert nichts."
+#~ msgid ""
+#~ "Files backed up later may be on the drive although this database does not list them; the log says where."
+#~ msgstr ""
+#~ "Später gesicherte Dateien können auf dem Laufwerk sein, obwohl diese Datenbank sie nicht aufführt; das Protokoll sagt, wo."

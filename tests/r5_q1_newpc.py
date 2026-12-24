@@ -58,7 +58,7 @@ class Story:
         self.count = 0
         self.log = []
         self.names = {}      # root/path -> contents it ever had there
-        self.killed = 0
+        self.killed = self.unclaimed = 0
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("BRODALF_") and k != "LD_PRELOAD"}
         self.env.update(HOME=self.p("home"), TMPDIR=self.p("tmp"), BRODALF_STATE=self.p("state"), BRODALF_LOG=self.p("log"),
                         BRODALF_TEST_MOUNTS=self.p("none"), BRODALF_TEST_VOLUMES=";".join(self.drive(i) for i in range(self.n_drives)))
@@ -178,6 +178,13 @@ class Story:
                 self.names.setdefault(os.path.relpath(f, self.p("pc")), set()).add(h.read())
             self.old_names.add(f)
 
+    def back_up(self, to):
+        args = ["backup", self.db] + [self.drive(i) for i in to] + ["--scan", "--accept-changes"]
+        if "is left out of this backup" in self.run(*args)[1]:
+            # So much of a folder changed that it could be another one.
+            self.run("scan", self.db, *[x for root in self.roots for x in ("--gone", root)])
+            self.run(*args)
+
     def old_pc(self):
         self.old_names = set()
         for root in self.roots:
@@ -190,13 +197,13 @@ class Story:
         for i in range(self.n_drives):
             self.run("drive", self.db, self.drive(i), "D%d" % i, "--new")
         self.seen()
-        self.run("backup", self.db, *[self.drive(i) for i in range(self.n_drives)], "--scan", "--accept-changes")
+        self.back_up(range(self.n_drives))
         for week in range(self.r.randint(2, 6)):
             for _ in range(self.r.randint(1, 5)):
                 self.change()
             self.seen()
             to = self.r.sample(range(self.n_drives), self.r.randint(1, self.n_drives - 1))
-            self.run("backup", self.db, *[self.drive(i) for i in to], "--scan", "--accept-changes")
+            self.back_up(to)
         self.last = {}
         for root in self.roots:
             self.last.update({root + "/" + k: v for k, v in tree(self.p("pc", root)).items()})
@@ -345,7 +352,12 @@ class Story:
             if k in self.last:
                 raise Wrong("%s is said to be deleted, and was not" % k)
         for k in now:
-            if k in want or k in left or now[k] in self.names.get(k, ()):
+            if k in want or k in left:
+                continue
+            # An older file that a killed catch-up had put aside may stay.
+            if now[k] in self.names.get(k, ()) or (self.killed and k.endswith(".brodalf-older") and now[k] in self.names.get(k[:-14], ())):
+                self.say("UNCLAIMED %s" % k)
+                self.unclaimed += 1
                 continue
             if any(m in k or now[k] == self.mine[m] for m in self.mine):
                 continue
@@ -391,6 +403,8 @@ def main():
             print("FAIL: seed %d: %s" % (seed, e))
             sys.stdout.flush()
         killed += s.killed
+        if s.unclaimed:
+            print("unclaimed", seed, s.unclaimed)
         with open(s.p("story.txt"), "w") as f:
             f.write("\n".join(s.log))
         if not KEEP and seed not in failed:

@@ -862,8 +862,13 @@ bd_status bd_find_catalog_copies(const char *dir, bd_catalog_copy_fn fn, void *c
 /* The setting recover_lacks holds "<saved ms>\t<copy>": the database was
  * recovered from a copy saved then, as the later one at that path did not
  * open. Files backed up after it are on the drive and not in this
- * database (critique 0.26.0, 20). It goes with the first scan that finds
- * every backup root: their files are then known again. */
+ * database (critique 0.26.0, 20). It goes once this database knows the
+ * contents of every file in the list of checksums written with that copy
+ * (bd_recover_lacks_known): from a scan of the files, where they are on this
+ * PC, or taken in. That the backup roots are here says nothing: they may have
+ * been restored from this same database. A drive with sealed copies, or none
+ * that can be read now, cannot tell, and then the person does
+ * (bd_behind_keep). */
 void bd_recover_lacks_set(bd_catalog *cat, int64_t saved_ms, const char *lost_copy)
 {
     char *v = bd_sprintf("%lld\t%s", (long long)saved_ms, lost_copy ? lost_copy : "");
@@ -871,10 +876,65 @@ void bd_recover_lacks_set(bd_catalog *cat, int64_t saved_ms, const char *lost_co
     free(v);
 }
 
-void bd_recover_lacks_scanned(bd_catalog *cat)
+bd_status bd_recover_lacks_done(bd_catalog *cat)
 {
     char v[8];
-    if (bd_setting_get(cat, "recover_lacks", v, sizeof(v))) bd_setting_del(cat, "recover_lacks");
+    if (!bd_setting_get(cat, "recover_lacks", v, sizeof(v))) return BD_OK;
+    return bd_setting_del(cat, "recover_lacks") == 0 ? BD_OK : bd_fail_db(cat, "note that the newer files are dealt with");
+}
+
+void bd_recover_lacks_known(bd_catalog *cat)
+{
+    char v[4400];
+    if (!cat || !bd_setting_get(cat, "recover_lacks", v, sizeof(v))) return;
+    char *copy = strchr(v, '\t');
+    if (!copy) return;
+    copy++;
+    size_t dir = strlen(copy);
+    while (dir > 0 && !is_sep(copy[dir - 1])) dir--;
+    static const char was[] = "catalog-r", ends[] = ".brodalf";
+    size_t n = strlen(copy + dir), a = sizeof(was) - 1, b = sizeof(ends) - 1;
+    if (n <= a + b || strncmp(copy + dir, was, a) != 0 || strcmp(copy + dir + n - b, ends) != 0) return;
+    char *list = bd_sprintf("%.*schecksums-r%.*s.txt", (int)dir, copy, (int)(n - a - b), copy + dir + a);
+    sqlite3_stmt *q = NULL;
+    /* What is sealed is not in the list. */
+    int sealed = 1;
+    if (sqlite3_prepare_v2(cat->db, "SELECT EXISTS(SELECT 1 FROM copies WHERE encrypted<>0) OR EXISTS(SELECT 1 FROM media WHERE encrypted<>0) OR EXISTS(SELECT 1 FROM encrypt_paths)", -1, &q, NULL) == SQLITE_OK &&
+        sqlite3_step(q) == SQLITE_ROW)
+        sealed = sqlite3_column_int(q, 0);
+    sqlite3_finalize(q);
+    q = NULL;
+    FILE *f = list && !sealed ? bd_fopen(list, "rb") : NULL;
+    free(list);
+    int64_t own = bd_own_begin(cat); /* notes of its own, for no view */
+    int ok = f && bd_exec(cat, "CREATE TEMP TABLE IF NOT EXISTS lacks_sums(hash TEXT PRIMARY KEY) WITHOUT ROWID; DELETE FROM temp.lacks_sums") == 0 &&
+             sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO temp.lacks_sums(hash) VALUES(?)", -1, &q, NULL) == SQLITE_OK;
+    char line[BD_HASH_HEX_LEN + 8];
+    int64_t rows = 0;
+    /* "<checksum>  <where it is>", a line each; the checksum is all that is
+     * asked of it. */
+    while (ok && fgets(line, sizeof(line), f)) {
+        size_t len = strlen(line), hex = strspn(line, "0123456789abcdef");
+        for (int c = 0; len && line[len - 1] != '\n' && (c = fgetc(f)) != EOF && c != '\n';) {}
+        if (hex != BD_HASH_HEX_LEN) continue;
+        sqlite3_reset(q);
+        sqlite3_bind_text(q, 1, line, BD_HASH_HEX_LEN, SQLITE_TRANSIENT);
+        ok = sqlite3_step(q) == SQLITE_DONE;
+        rows++;
+    }
+    if (f) {
+        ok = ok && !ferror(f);
+        fclose(f);
+    }
+    sqlite3_finalize(q);
+    int known = 0;
+    if (ok && rows && sqlite3_prepare_v2(cat->db, "SELECT NOT EXISTS(SELECT hash FROM temp.lacks_sums EXCEPT SELECT hash FROM versions)", -1, &q, NULL) == SQLITE_OK) {
+        known = sqlite3_step(q) == SQLITE_ROW && sqlite3_column_int(q, 0);
+        sqlite3_finalize(q);
+    }
+    if (ok) bd_exec(cat, "DELETE FROM temp.lacks_sums");
+    bd_own_end(cat, own);
+    if (known) bd_setting_del(cat, "recover_lacks");
 }
 
 typedef struct { int64_t rev; char name[128]; } list_newest;

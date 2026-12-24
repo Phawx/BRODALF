@@ -8343,6 +8343,11 @@ static int say_lacks(bd_catalog *cat, int roots)
         fprintf(msg_out(), "to find them, look in %s:\n%s there names where the newest copy of each file is\n", folder, list);
     else
         fprintf(msg_out(), "the copy that did not open is in %s\n", folder);
+    /* Said until they are known, or the person says so; not beside files that
+     * the same word would leave older than they were. */
+    bd_behind b;
+    if (roots < 0 && bd_behind_get(cat, 0, &b) == BD_OK && !b.older && !b.missing && !bd_behind_unknown(cat, 0))
+        fprintf(msg_out(), "once you have what you want of them:  brodalf-cli catch-up %s --keep\n", CATT("<database>"));
     return 1;
 }
 
@@ -11029,6 +11034,7 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
         j_int("files_deleted", st.files_deleted);
         j_int("files_older_here", st.files_older_here);
         j_int("files_missing_here", st.files_missing_here);
+        lacks_json(cat);
         j_int("files_left_out", st.files_left_out);
         j_int("deleted_no_copy", st.deleted_no_copy);
         j_int("deleted_no_good_copy", st.deleted_no_good); /* of deleted_no_copy */
@@ -11119,6 +11125,7 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
             printf("%lld backup root%s for %s disk to be plugged in\n", (long long)st.roots_waiting,
                    st.roots_waiting == 1 ? " waits" : "s wait", st.roots_waiting == 1 ? "its" : "their");
         say_behind(cat, 0, 20, stdout);
+        say_lacks(cat, -1);
         /* While the file may still be in the trash: what a restore cannot
          * bring back as it was (critique 0.26.0, 19). */
         if (st.files_deleted) {
@@ -12337,9 +12344,21 @@ static int run(int argc, char **argv)
         connect_plugged_as(cat, plugged, 64, 1);
         bd_behind b;
         if (bd_behind_get(cat, source_id, &b) != BD_OK) return die(cat, "cannot list the files");
-        int64_t n = b.older + b.missing, all = n + b.both + b.renamed + b.deleted;
         int keep = has_flag(argc, argv, "--keep"), both = has_flag(argc, argv, "--both");
         if (keep && both) return refuse(cat, "give --both or --keep, not both");
+        if (!keep && bd_behind_unknown(cat, source_id)) {
+            /* What there is to bring up to date, a scan tells. */
+            bd_scan_stats ss;
+            bd_status s = bd_scan(cat, &ss, log_line, NULL);
+            clear_progress();
+            if (s != BD_OK) bd_catalog_save(cat);
+            if (s == BD_ERR_CANCELLED) return stopped(cat, "catch-up");
+            if (s != BD_OK) return fail(cat, s, "cannot scan");
+            SAVE_FIRST();
+            if (bd_behind_get(cat, source_id, &b) != BD_OK) return die(cat, "cannot list the files");
+        }
+        int64_t n = b.older + b.missing, all = n + b.both + b.renamed + b.deleted;
+        int away = bd_behind_unknown(cat, source_id), lacked = keep && !source_id && bd_recover_lacks(cat, NULL, NULL, 0, NULL, 0);
         bd_catch_up_stats cs, bs;
         memset(&cs, 0, sizeof(cs));
         memset(&bs, 0, sizeof(bs));
@@ -12359,10 +12378,10 @@ static int run(int argc, char **argv)
                 return 4;
             }
             if (s != BD_OK) return fail(cat, s, "cannot bring the files up to date");
-        } else if (all) {
+        } else if (all || lacked) {
             if (bd_behind_keep(cat, source_id) != BD_OK) return die(cat, "cannot keep the files as they are");
         }
-        if (all) SAVE_FIRST();
+        if (all || lacked) SAVE_FIRST();
         if (bd_behind_get(cat, source_id, &b) != BD_OK) return die(cat, "cannot list the files");
         if (g_json) {
             J_OBJ(NULL);
@@ -12376,8 +12395,9 @@ static int run(int argc, char **argv)
             j_int("files_failed", cs.files_failed + bs.files_failed);
             behind_json(cat, source_id);
             J_END();
-        } else if (!all) {
-            puts("every file here is up to date with its last backup, or changed since");
+        } else if (!all && !lacked) {
+            puts(away ? "nothing to bring up to date where a backup root's folder is here. One is not (roots says which): restore it, or say\nwhere it is with root-move"
+                      : "every file here is up to date with its last backup, or changed since");
         } else if (keep) {
             if (n)
                 printf(CATF("%s kept as %s here: the next scan counts %s as changed or deleted since the last backup\n"
@@ -15487,6 +15507,7 @@ static int run(int argc, char **argv)
             j_int("files_no_room", un.files_no_room);
             j_int("drives_that_count", un.drives_that_count);
             j_int("drives_more_needed", un.drives_more);
+            lacks_json(cat);
             j_int("drives_wiped", doubt.wiped);
             j_int("drives_wiped_set_up_new", doubt.taken);
             j_int("drives_maybe_wiped", doubt.maybe_wiped);
@@ -15658,6 +15679,7 @@ static int run(int argc, char **argv)
         if (!g_json) {
             copy_behind cb = {cat, 0};
             bd_list_media_light(cat, copy_behind_cb, &cb);
+            say_lacks(cat, -1);
         }
         /* Files that only wait for their root's disk need no drive. */
         if (sf.to_do || doubts) problems = 1;
@@ -15696,6 +15718,7 @@ static int run(int argc, char **argv)
             bd_list_roots_left_out(cat, 0, collect_left, &g_left, NULL);
             bd_list_source_rows(cat, status_left_out, NULL);
         }
+        if (!only) say_lacks(cat, -1);
     } else if (strcmp(cmd, "export") == 0) {
         if (npos < 1) { usage(); close_cat(cat); return 1; }
         int64_t rows = 0;

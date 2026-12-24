@@ -4493,7 +4493,7 @@ static HWND g_header, g_warnbar, g_jobpanel, g_next_btn, g_log_btn;
 enum { WA_NONE, WA_CHANGED, WA_DAMAGED, WA_NEXT_TAB, WA_CHECK, WA_RELOCATE, WA_RESTORE_ROOT, WA_RISK, WA_LOCAL, WA_SCAN, WA_DELETED,
        WA_CUT_READ_BACK, WA_CUT_CHECK, WA_CUT_VERIFY, WA_CUT_TEST, WA_CUT_CONTINUE, WA_SHADOW_LEFT, WA_DISK_PROPS,
        WA_IN_USE_SHADOW, WA_IN_USE_QUIET, WA_LINKS_ADD, WA_LINKS_DECLINE, WA_TOO_BIG, WA_SET_UP_AT, WA_SETTINGS, WA_SET_UP_DRIVE,
-       WA_TAKE_IN, WA_BEHIND, WA_UNPLUG, WA_CLEAN };
+       WA_TAKE_IN, WA_BEHIND, WA_LACKS_DONE, WA_UNPLUG, WA_CLEAN };
 static int64_t g_gone_new; /* files gone from the backup roots since the user last looked */
 static int64_t g_gone_no_copy; /* of those, files no drive or extra place holds any version of (never backed up) */
 static int64_t g_gone_only_lost; /* of g_gone_no_copy, those with good copies on drives marked lost or broken */
@@ -4521,7 +4521,6 @@ static int g_cut_told;               /* told for the database open now: the note
 static wchar_t g_recovered_from[MAX_PATH * 2 + 300];
 static int g_recover_scan;
 static int64_t g_recovered_saved; /* when the copy it came from was saved */
-static int g_recovered_lacks;         /* a later copy did not open: files may be on its drive that this database does not list */
 /* What the note about it says is worked out from how things stand each time
  * the warnings are (recovered_words): what the scan after opening found, -1
  * with a backup root missing then; and the drives plugged in since, whose
@@ -11301,6 +11300,7 @@ typedef struct figures {
     int held_check, held_connected; /* it needs a check; it is plugged in */
     bd_unseen us;     /* those by kind, folders the scan could not list, roots away */
     bd_behind parted; /* files changed, renamed or deleted in two places */
+    wchar_t lacks[900]; /* newer files a drive may have and the database recovered does not list (later_files_words); "" none */
     int64_t waits_scan; /* files short of the goal that only a scan can help: not read, or online-only; none in away_files */
     int n_unread_named;          /* of those that could not be read, the first by name */
     int64_t unread_failed;       /* those not in use, but unreadable */
@@ -11500,6 +11500,7 @@ static void read_set_names(wchar_t (*on)[160], drive_list *dl, int add, bd_set_d
 }
 
 static figures *g_figs; /* the window's: the last ones read */
+static void later_files_words(wchar_t *out, size_t cap);
 static unsigned g_figs_gen; /* one more each time g_figs is replaced or changed */
 
 /* Figures a job left, for what the window shows while the next runs. */
@@ -11623,6 +11624,7 @@ static figures *read_figures(int64_t next_media, int next_rows)
     f->risk = safety.risk;
     f->us = safety.unseen;
     if (bd_behind_get(g_cat, 0, &f->parted) != BD_OK) memset(&f->parted, 0, sizeof(f->parted));
+    later_files_words(f->lacks, COUNT_OF(f->lacks));
     if (f->us.roots_held) bd_list_roots_left_out(g_cat, 0, fig_skip_cb, f, NULL);
     f->not_read = f->us.files_unreadable + f->us.files_not_yet + f->us.files_cloud;
     if (f->us.files_unreadable) bd_files_unread(g_cat, fig_unread_cb, f);
@@ -26494,10 +26496,24 @@ static void parted_warning(void)
     warn_button(w, 0, WA_BEHIND, 0, L"%ls", T(L"Look at them..."));
 }
 
+/* The database was recovered from an older copy, as the newest one on the
+ * drive did not open. It is said until the files are known here, or the
+ * person says that it is dealt with; closing it hides it for now only. */
+static void lacks_warning(void)
+{
+    if (!g_figs || !g_figs->lacks[0]) return;
+    warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, L"lacks");
+    if (!w) return;
+    swprintf(w->title, 200, L"%ls", T(L"Newer files may be on a drive that this database does not list"));
+    swprintf(w->text, 900, L"%ls", g_figs->lacks);
+    warn_button(w, 0, WA_LACKS_DONE, 0, L"%ls", T(L"Don't show this again"));
+}
+
 static void later_warnings(void)
 {
     wchar_t key[80];
     unread_warnings();
+    lacks_warning();
     parted_warning();
     if (g_in_use_note.n && !in_use_quiet()) {
         raw_swprintf(key, 80, L"inuse:%d:%lld", g_in_use_note.n, (long long)g_in_use_note.bytes);
@@ -26660,8 +26676,6 @@ static int gone_no_copy_cb(void *ctx, const bd_deleted_info *d)
     return 0;
 }
 
-static void later_files_words(wchar_t *out, size_t cap);
-
 /* The drives not plugged in, which may hold a newer copy of the database
  * than the one recovered (critique 0.26.0, 93), as the command line says
  * it. */
@@ -26729,10 +26743,6 @@ static void recovered_words(wchar_t *out, size_t cap)
         swprintf(out + n, cap - n, L" %ls", T(L"Bring the files up to date before you back up."));
     else if (!missing && f->has_risk && f->risk.files_at_risk > 0) swprintf(out + n, cap - n, L" %ls", T(L"Back up to bring your drives up to date."));
     n = wcslen(out);
-    /* What is gone from the roots since is only on the drive. */
-    if (g_recovered_lacks)
-        swprintf(out + n, cap - n, L" %ls",
-                 T(L"Files backed up later may be on the drive although this database does not list them; the log says where."));
     /* Drives not plugged in since: one plugged in was looked at then, and
      * a newer copy on it asked about. */
     newer_away a;
@@ -34547,6 +34557,11 @@ static void warn_action(int row, int k)
     case WA_DAMAGED: cmd_table(TABLE_DAMAGED); break;
     case WA_TAKE_IN: take_in_from(arg, NULL, 0); break;
     case WA_BEHIND: ask_behind(); break;
+    case WA_LACKS_DONE:
+        if (bd_recover_lacks_done(g_cat) == BD_OK) ui_save();
+        if (g_figs) g_figs->lacks[0] = 0;
+        update_drives_label();
+        break;
     case WA_NEXT_TAB:
         g_next_media = arg;
         g_page_stale[TAB_NEXT] = 1;
@@ -38394,7 +38409,6 @@ static void close_database(void)
     g_n_recovered_looked = 0;
     g_n_not_taken = 0;
     g_recover_scan = 0;
-    g_recovered_lacks = 0;
     g_sb_state[0] = 0;
     g_n_dbcopy_offered = 0;
     needs_check_forget();
@@ -39845,7 +39859,6 @@ static int recover_copy(const char *path, int exact)
         format_time_ms(used_saved, when, 64);
         later_files_words(later, COUNT_OF(later));
         if (later[0]) log_append(later);
-        g_recovered_lacks = later[0] != 0;
         if (lost >= 0) {
             swprintf(msg, COUNT_OF(msg),
                      TN(n_later, L"The newest copy of your database is damaged, so BRODALF opened the newest one that opens, from %ls: "

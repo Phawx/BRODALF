@@ -3926,6 +3926,11 @@ msgid "Backing up to %ls (%d of %d)"
 msgstr "Haciendo la copia de seguridad en %ls (%d de %d)"
 
 #, c-format
+msgid "%ls: nothing new to copy. Every copy that belongs there is on record."
+msgstr ""
+"%ls: nada nuevo que copiar. Constan todas las copias que deben estar allí."
+
+#, c-format
 msgid ""
 "%ls: not finished, as it was unplugged or stopped answering. %lld file copied before that (%ls)."
 msgid_plural ""
@@ -4025,6 +4030,12 @@ msgstr[1] "%d lugares adicionales"
 #, c-format
 msgid "%ls and %ls"
 msgstr "%ls y %ls"
+
+#, c-format
+msgid ""
+"Backup to %ls done: nothing new to copy. Every copy that belongs there is on record; Check drive... reads the copies."
+msgstr ""
+"Copia de seguridad en %ls terminada: nada nuevo que copiar. Constan todas las copias que deben estar allí; \"Comprobar unidad...\" lee las copias."
 
 #, c-format
 msgid "Backup to %ls %ls, %ls: %lld file copied (%ls) in all, %ls."
@@ -12879,6 +12890,12 @@ msgstr "Aquí no se cambió nada. Mira cuáles son y di qué es lo correcto."
 msgid "Look at them..."
 msgstr "Verlos..."
 
+msgid "Newer files may be on a drive that this database does not list"
+msgstr "Puede haber archivos más nuevos en una unidad que esta base de datos no menciona"
+
+msgid "Don't show this again"
+msgstr "No volver a mostrar esto"
+
 #, c-format
 msgid "%d file was in use by another program, so it was not read"
 msgid_plural "%d files were in use by another program, so they were not read"
@@ -12914,9 +12931,6 @@ msgstr[0] ""
 "%ls (%ls). Cierra el programa que lo tiene abierto y vuelve a analizar, o léelo desde una instantánea de la unidad: Windows pide permiso de administrador."
 msgstr[1] ""
 "%ls (%ls en total). Cierra el programa que los tiene abiertos y vuelve a analizar, o léelos desde una instantánea de la unidad: Windows pide permiso de administrador."
-
-msgid "Don't show this again"
-msgstr "No volver a mostrar esto"
 
 #, c-format
 msgid "%d link leads to a folder that is not backed up"
@@ -13030,11 +13044,6 @@ msgstr "Pon los archivos al día antes de hacer una copia de seguridad."
 
 msgid "Back up to bring your drives up to date."
 msgstr "Haz una copia de seguridad para poner al día tus unidades."
-
-msgid ""
-"Files backed up later may be on the drive although this database does not list them; the log says where."
-msgstr ""
-"Puede haber en la unidad archivos copiados después aunque esta base de datos no los incluya; el registro dice dónde."
 
 #, c-format
 msgid ""
@@ -13712,6 +13721,12 @@ msgstr[0] ""
 "No cabe nada en esta unidad: %ls El %lld archivo por copiar espera a otra unidad."
 msgstr[1] ""
 "No cabe nada en esta unidad: %ls Los %lld archivos por copiar esperan a otra unidad."
+
+#, c-format
+msgid ""
+"This drive has a copy on record of everything the scan %ls could read: the next backup to it copies nothing."
+msgstr ""
+"En esta unidad consta una copia de todo lo que pudo leer el análisis (%ls): la próxima copia de seguridad en ella no tiene nada que copiar."
 
 #, c-format
 msgid ""
@@ -17669,19 +17684,7 @@ msgstr "Ocultar también los nombres de los archivos y carpetas de allí"
 msgid "Add it"
 msgstr "Añadir"
 
-#, c-format
-msgid "%ls: nothing new to copy. Every copy that belongs there is on record."
-msgstr ""
-"%ls: nada nuevo que copiar. Constan todas las copias que deben estar allí."
-
-#, c-format
-msgid ""
-"Backup to %ls done: nothing new to copy. Every copy that belongs there is on record; Check drive... reads the copies."
-msgstr ""
-"Copia de seguridad en %ls terminada: nada nuevo que copiar. Constan todas las copias que deben estar allí; \"Comprobar unidad...\" lee las copias."
-
-#, c-format
-msgid ""
-"This drive has a copy on record of everything the scan %ls could read: the next backup to it copies nothing."
-msgstr ""
-"En esta unidad consta una copia de todo lo que pudo leer el análisis (%ls): la próxima copia de seguridad en ella no tiene nada que copiar."
+#~ msgid ""
+#~ "Files backed up later may be on the drive although this database does not list them; the log says where."
+#~ msgstr ""
+#~ "Puede haber en la unidad archivos copiados después aunque esta base de datos no los incluya; el registro dice dónde."

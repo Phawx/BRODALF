@@ -3439,6 +3439,10 @@ msgid "Backing up to %ls (%d of %d)"
 msgstr ""
 
 #, c-format
+msgid "%ls: nothing new to copy. Every copy that belongs there is on record."
+msgstr ""
+
+#, c-format
 msgid ""
 "%ls: not finished, as it was unplugged or stopped answering. %lld file copied before that (%ls)."
 msgid_plural ""
@@ -3523,6 +3527,11 @@ msgstr[1] ""
 
 #, c-format
 msgid "%ls and %ls"
+msgstr ""
+
+#, c-format
+msgid ""
+"Backup to %ls done: nothing new to copy. Every copy that belongs there is on record; Check drive... reads the copies."
 msgstr ""
 
 #, c-format
@@ -11103,6 +11112,12 @@ msgstr ""
 msgid "Look at them..."
 msgstr ""
 
+msgid "Newer files may be on a drive that this database does not list"
+msgstr ""
+
+msgid "Don't show this again"
+msgstr ""
+
 #, c-format
 msgid "%d file was in use by another program, so it was not read"
 msgid_plural "%d files were in use by another program, so they were not read"
@@ -11132,9 +11147,6 @@ msgid_plural ""
 "%ls (%ls in all). Close the program that has them open and scan again, or read them from a shadow copy of the drive: Windows asks for administrator permission."
 msgstr[0] ""
 msgstr[1] ""
-
-msgid "Don't show this again"
-msgstr ""
 
 #, c-format
 msgid "%d link leads to a folder that is not backed up"
@@ -11231,10 +11243,6 @@ msgid "Bring the files up to date before you back up."
 msgstr ""
 
 msgid "Back up to bring your drives up to date."
-msgstr ""
-
-msgid ""
-"Files backed up later may be on the drive although this database does not list them; the log says where."
 msgstr ""
 
 #, c-format
@@ -11821,6 +11829,11 @@ msgid_plural ""
 "Nothing fits on this drive: %ls The %lld files to copy wait for another drive."
 msgstr[0] ""
 msgstr[1] ""
+
+#, c-format
+msgid ""
+"This drive has a copy on record of everything the scan %ls could read: the next backup to it copies nothing."
+msgstr ""
 
 #, c-format
 msgid ""
@@ -15257,18 +15270,4 @@ msgid "Also hide the names of the files and folders there"
 msgstr ""
 
 msgid "Add it"
-msgstr ""
-
-#, c-format
-msgid "%ls: nothing new to copy. Every copy that belongs there is on record."
-msgstr ""
-
-#, c-format
-msgid ""
-"Backup to %ls done: nothing new to copy. Every copy that belongs there is on record; Check drive... reads the copies."
-msgstr ""
-
-#, c-format
-msgid ""
-"This drive has a copy on record of everything the scan %ls could read: the next backup to it copies nothing."
 msgstr ""

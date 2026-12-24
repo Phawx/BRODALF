@@ -219,13 +219,16 @@ int bd_catalog_copy_is_damaged(bd_catalog *cat, int64_t revision, int64_t writte
  * at the drive takes it for another database's (critique 0.26.0, 34). */
 void bd_catalog_copy_is_own(bd_catalog *cat, const char *path, int64_t revision);
 /* Recovered from a copy saved at saved_ms because the later one at
- * lost_copy did not open: kept until a scan finds every backup root.
+ * lost_copy did not open: kept until this database knows the contents of
+ * all files listed with that copy, or bd_behind_keep.
  * bd_recover_lacks: 1 while files backed up after *saved_ms may be on that
  * copy's drive and not in the catalog, with the folder the copy is in and
  * the newest plain list there of where each file's newest copy is ("" when
  * there is none, or the drive is not plugged in). */
 void bd_recover_lacks_set(bd_catalog *cat, int64_t saved_ms, const char *lost_copy);
 int bd_recover_lacks(bd_catalog *cat, int64_t *saved_ms, char *folder, size_t cap, char *list, size_t list_cap);
+/* The person has those files, or does not want them: it is not said again. */
+bd_status bd_recover_lacks_done(bd_catalog *cat);
 
 /* One copy file given by itself (recover from a copy): its revision from
  * its name as bd_find_catalog_revisions reads it (-1 when the name is not
@@ -1792,6 +1795,11 @@ typedef int (*bd_behind_fn)(void *ctx, const bd_behind_info *f);
 
 /* Right after opening a database recovered from a drive. */
 bd_status bd_behind_begin(bd_catalog *cat);
+/* 1 when no scan went through the whole folder of the root (0: of any root)
+ * since the database was recovered or the root pointed at another folder: how
+ * its files stand on this PC is not known then, and the functions below say
+ * nothing of them, nor of a root whose folder is not there. A scan tells. */
+int bd_behind_unknown(bd_catalog *cat, int64_t source_id);
 /* source_id 0: every root still backed up. fn returning non-zero stops. */
 bd_status bd_behind_get(bd_catalog *cat, int64_t source_id, bd_behind *out);
 bd_status bd_list_behind(bd_catalog *cat, int64_t source_id, bd_behind_fn fn, void *ctx);
@@ -1838,7 +1846,8 @@ bd_status bd_catch_up(bd_catalog *cat, int64_t source_id, bd_catch_up_stats *sta
  * files_done, files_offline, files_failed. */
 bd_status bd_behind_beside(bd_catalog *cat, int64_t source_id, bd_catch_up_stats *stats, bd_log_fn log, void *log_ctx);
 /* They are right as they are here: the next scan takes them as changed and
- * deleted since the last backup, and nothing is listed by bd_list_parted. */
+ * deleted since the last backup, and nothing is listed by bd_list_parted. For
+ * all roots (0), what bd_recover_lacks says is dealt with too. */
 bd_status bd_behind_keep(bd_catalog *cat, int64_t source_id);
 
 /* The files a backup would copy, one by one, for the Next backup tab.

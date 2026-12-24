@@ -620,7 +620,7 @@ bd_status bd_behind_keep(bd_catalog *cat, int64_t source_id)
         bd_exec(cat, "ROLLBACK");
         return bd_fail_db(cat, "keep the files as they are");
     }
-    return BD_OK;
+    return source_id ? BD_OK : bd_recover_lacks_done(cat);
 }
 
 /* ---- bringing them up to date ----------------------------------------------- */
@@ -689,7 +689,7 @@ static behind_file *list_add(behind_list *l, int64_t source_id, const char *root
     f->source_id = source_id;
     f->rel = bd_strdup(rel);
     f->path = bd_path_join(root, rel);
-    f->aside = f->path ? bd_sprintf("%s.brodalf-older", f->path) : NULL;
+    f->aside = f->path ? bd_sprintf("%s" BD_OLDER_MARKER, f->path) : NULL;
     if (!f->rel || !f->aside) {
         free(f->rel);
         free(f->path);

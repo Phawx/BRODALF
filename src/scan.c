@@ -3075,6 +3075,21 @@ static int is_sheet_leftover(scan_ctx *c, const char *rel)
     return is;
 }
 
+/* An older file that a catch-up put aside and, cut short, did not get to
+ * remove: the file itself waits to be brought up to date still, and the next
+ * catch-up goes on with it. It is no file of its own, nor is any moved
+ * there. */
+static int is_put_aside(scan_ctx *c, const char *rel)
+{
+    size_t n = strlen(rel), m = sizeof(BD_OLDER_MARKER) - 1;
+    if (n <= m || strcmp(rel + n - m, BD_OLDER_MARKER) != 0) return 0;
+    char *of = bd_sprintf("%.*s", (int)(n - m), rel);
+    const bd_known_item *k = of ? bd_known_find(&c->known, of, 0) : NULL;
+    const unread_row *u = k && !(k->flags & BD_KNOWN_DELETED) ? unread_find(c, k->id) : NULL;
+    free(of);
+    return u && u->why >= BD_UNREAD_OLDER_NO;
+}
+
 /* Can a file of this name be the one key is of? Tells nearly every file apart
  * without its whole path being made a key. */
 static int name_like(const char *name, const char *key)
@@ -3969,6 +3984,7 @@ static int scan_item(scan_ctx *c, const char *rel, const char *skey, const bd_st
     if (st->is_dir && (c->kept_out || is_own_store(c, rel) || is_good_copy_folder(rel))) return BD_WALK_SKIP;
     if (st->is_file && is_own_file(c, rel)) return 0;
     if (st->is_file && is_sheet_leftover(c, rel)) return 0;
+    if (st->is_file && is_put_aside(c, rel)) return 0;
 
     /* Found where it was and as it was: nothing in its row changes. */
     int as_it_was = had->node_id && had->parent == parent && !(had->flags & (BD_KNOWN_DELETED | BD_KNOWN_ACK)) &&
@@ -7748,9 +7764,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
     int64_t not_found = stats->roots_missing - stats->roots_waiting - stats->roots_emptied;
     if (not_found > 0)
         bd_logf(log, log_ctx, "%lld backup root(s) could not be found; nothing in them was marked deleted", (long long)not_found);
-    /* Every root is here and read: what a recovery from an older copy
-     * lacked of them is known again (critique 0.26.0, 20). */
-    if (s == BD_OK && !only_in_use && len > 0 && !stats->roots_missing) bd_recover_lacks_scanned(cat);
+    if (s == BD_OK && !only_in_use) bd_recover_lacks_known(cat);
     bd_report(cat, stats->files_seen, NULL, 1);
     bd_progress_end(cat);
     began = bd_exec(cat, "BEGIN") == 0;

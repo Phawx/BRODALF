@@ -1845,6 +1845,7 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
     if (s == BD_OK) {
         bd_applog("took in what %s knows: %lld backups, %lld versions, %lld copies; %lld older here, %lld not here, %lld changed in both", copy, (long long)stats->jobs,
                   (long long)stats->versions, (long long)stats->copies, (long long)stats->older, (long long)stats->missing, (long long)stats->both);
+        bd_recover_lacks_known(cat);
         s = bd_catalog_save(cat);
     } else {
         memset(stats, 0, sizeof(*stats));

@@ -12,7 +12,7 @@ def tree(root, skip=()):
     for dp,dn,fn in os.walk(root):
         for f in fn:
             p=Path(dp)/f; r=p.relative_to(root).as_posix()
-            if any(s in r for s in skip): continue
+            if any(s in r for s in skip) or "System Volume Information" in r: continue
             d[r]=sha(p)
     return d
 def allhash(root, skip=()):  return set(tree(root,skip).values())

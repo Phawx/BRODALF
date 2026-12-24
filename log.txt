@@ -1,0 +1,436 @@
+[   0.9] files 244 45
+[   0.9] === STEP start
+windows: [('BRODALF', 'BrodalfMain')]
+shot 001-first-start
+&File
+  &New database...	Ctrl+N
+  &Open database...	Ctrl+O
+  &Recover the database from a backup drive...
+  &Close database   (grey)
+  Open the &last database when BRODALF starts
+     (grey)
+  Save a recovery sheet to &print...	Ctrl+P   (grey)
+  &Export the file list (CSV)...   (grey)
+     (grey)
+  E&xit	Alt+F4
+&View
+  &Files	Ctrl+1   (grey)
+  &Next backup	Ctrl+2   (grey)
+  L&ocal backups	Ctrl+3   (grey)
+  &Starred files and extra places	Ctrl+4   (grey)
+  &Encryption	Ctrl+5   (grey)
+  Res&tore	Ctrl+6   (grey)
+  Ne&xt tab	Ctrl+Tab   (grey)
+  &Previous tab	Ctrl+Shift+Tab   (grey)
+     (grey)
+  Sear&ch for a file or folder	Ctrl+F   (grey)
+  Status of every &drive...   (grey)
+  Files at ris&k, and which drive to plug in...   (grey)
+  Lar&gest files...   (grey)
+  Older &versions using the most space...   (grey)
+  Deleted f&iles...   (grey)
+  Da&maged files (found by the damage check)...   (grey)
+  Files that were in &use at the last scan...   (grey)
+  Files t&hat restores left alone...   (grey)
+     (grey)
+  &Refresh   (grey)
+     (grey)
+  &Appearance
+    Like Windows (its app mode, light or dark)
+    Light
+    Dark
+  &Language
+    Like Windows (its display language)
+    English
+    Deutsch
+    Español
+&Tools   (grey)
+  &Add backup root...   (grey)
+  S&can the backup roots for changes now	F5   (grey)
+  C&heck files for damage: read every file again...   (grey)
+  Change &where a backup root is...   (grey)
+     (grey)
+  Back &up...	Ctrl+B   (grey)
+  Back up to &every plugged-in drive   (grey)
+  Chec&k a drive...   (grey)
+     (grey)
+  &Restore what is selected...   (grey)
+  Restore &deleted files...   (grey)
+     (grey)
+  Set up an e&xternal or removable drive...   (grey)
+  Add an extra &place for starred files...   (grey)
+  S&tar or unstar what is selected   (grey)
+  E&ncrypt what is selected, or stop...   (grey)
+  Backup dr&ives and extra places   (grey)
+     (grey)
+  Stop the running &job	Esc   (grey)
+     (grey)
+  &Settings...   (grey)
+&Help
+  Show the app &log
+  Show saved error &reports
+  What the file list &shows
+  How long &encrypting takes
+  &About BRODALF
+MAIN 'BRODALF' | buttons: ['~Scan now', '~Back up...', '~Check drive...', '~Restore...', '~Drives...', '~Settings...', '~Files at risk...', 'Open a database...', 'New database...', '~Add backup root...', '~Star it', '~Encrypt it...', '~What to leave out...', '~More ▾', 'Hide the log']
+    msctls_statusbar32 'No database open'
+[   6.6] === STEP newdb
+shot 002-newdb
+[#32770] 'New database: what to back up'
+   1090 Static  'Choose the folders to back up: these are your backup roots. BRODALF keeps track of every file and folder inside each one. You can add more later. Next you choose where to keep the database file.'
+   1092 Button  'Add a folder...'
+   1093 Button (grey) 'Remove'
+   1 Button (grey) 'Next...'
+   2 Button  'Cancel'
+   UIA: Choose the folders to back up: these are your backup roots. BRODALF keeps track of every file and folder inside each one. You can add more later. Next you choose where to keep the database file.
+[  10.6] press 'Add a folder...' in 'New database: what to back up'
+shot 003-newdb-add
+FILE DIALOG Choose a folder to back up (a backup root).
+[#32770] 'New database: what to back up'
+   1090 Static  'Choose the folders to back up: these are your backup roots. BRODALF keeps track of every file and folder inside each one. You can add more later. Next you choose where to keep the database file.'
+   1092 Button  'Add a folder...'
+   1093 Button (grey) 'Remove'
+   1 Button (grey) 'Next...'
+   2 Button  'Cancel'
+   UIA: Folder:
+   UIA: Choose the folders to back up: these are your backup roots. BRODALF keeps track of every file and folder inside each one. You can add more later. Next you choose where to keep the database file.
+[  13.1] filedlg 'Choose a folder to back up (a backup root).' proposed ['']
+shot 004-newdb-added
+[#32770] 'New database: what to back up'
+   1090 Static  'Choose the folders to back up: these are your backup roots. BRODALF keeps track of every file and folder inside each one. You can add more later. Next you choose where to keep the database file.'
+   1092 Button  'Add a folder...'
+   1093 Button (grey) 'Remove'
+   1 Button  'Next...'
+   2 Button  'Cancel'
+   UIA: Choose the folders to back up: these are your backup roots. BRODALF keeps track of every file and folder inside each one. You can add more later. Next you choose where to keep the database file.
+[  15.2] press 'Add a folder...' in 'New database: what to back up'
+[  17.3] filedlg 'Choose a folder to back up (a backup root).' proposed ['']
+shot 005-newdb-added2
+[#32770] 'New database: what to back up'
+   1090 Static  'Choose the folders to back up: these are your backup roots. BRODALF keeps track of every file and folder inside each one. You can add more later. Next you choose where to keep the database file.'
+   1092 Button  'Add a folder...'
+   1093 Button (grey) 'Remove'
+   1 Button  'Next...'
+   2 Button  'Cancel'
+   UIA: Choose the folders to back up: these are your backup roots. BRODALF keeps track of every file and folder inside each one. You can add more later. Next you choose where to keep the database file.
+[  19.4] === STEP newdb2
+[  19.4] press 'Next...' in 'New database: what to back up'
+shot 006-save-as
+FILE DIALOG Choose where to keep the new database file
+[  21.6] filedlg 'Choose where to keep the new database file' proposed ['My backups']
+shot 007-after-save
+shot 008-scanned
+MAIN 'family.brodalf - BRODALF' | buttons: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (289)...', 'Set up a drive...', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Hide the log', 'Close']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 items'
+    msctls_statusbar32 'Database: family.brodalf'
+1:45:03 PM   New database. Scanning your backup roots for the first time. Nothing is backed up until you press Back up.
+1:45:03 PM   No backup drive is plugged in.
+1:45:03 PM   Scanning C:\Users\runneradmin\Documents\Work
+1:45:03 PM   Scanning C:\Users\runneradmin\Pictures\Family
+1:45:03 PM   Scan done: 289 files. Since the last scan: 289 new, 0 changed, 0 moved or renamed, 0 deleted; 92 MB read.
+
+[  26.8] === STEP red
+shot 009-red-in
+[#32770] 'BRODALF'
+   0 Button  'Set it up as a backup drive'
+   0 Button  'Not now'
+   0 Button  'Never ask about this drive'
+   UIA: Use this drive for backups?
+   UIA: Red WD (Z:\) holds 1.3 GB, of which 18 MB is used. BRODALF does not know it as one of your backup drives.
+[  35.7] press 'Set it up as a backup drive' in 'BRODALF'
+shot 010-red-name
+[#32770] 'Name this drive'
+   1002 Static  'Give the drive a name you will recognise on its label, like "Blue WD 4TB".'
+   1001 Edit  'Red WD'
+   1003 Button  'Encrypt the files on this drive (needs a passphrase)'
+   1006 Button (grey) 'Also hide the names of the files and folders on it'
+   1007 Static  'Neither choice can be changed later for this drive.'
+   1 Button  'Set up drive'
+   2 Button  'Cancel'
+   UIA: Give the drive a name you will recognise on its label, like "Blue WD 4TB".
+   UIA: Neither choice can be changed later for this drive.
+[  36.7] press 'Set up drive' in 'Name this drive'
+shot 011-red-next
+[#32770] 'BRODALF'
+   0 Button  'Back up now'
+   0 Button  'Test it first'
+   0 Button  'Cancel'
+   UIA: Back up to Red WD (Z:\) now, or test it first?
+   UIA: Some drives say they are bigger than they are and lose what goes past their real size. The test fills the 1.3 GB free on the drive, less what BRODALF keeps free there, and reads it back, which takes hours on a big drive.
+[  37.9] press 'Back up now' in 'BRODALF'
+shot 012-red-backing
+shot 013-red-done
+1:45:03 PM   New database. Scanning your backup roots for the first time. Nothing is backed up until you press Back up.
+1:45:03 PM   No backup drive is plugged in.
+1:45:03 PM   Scanning C:\Users\runneradmin\Documents\Work
+1:45:03 PM   Scanning C:\Users\runneradmin\Pictures\Family
+1:45:03 PM   Scan done: 289 files. Since the last scan: 289 new, 0 changed, 0 moved or renamed, 0 deleted; 92 MB read.
+1:45:09 PM   No backup drive is plugged in.  (×2)
+1:45:12 PM   1 disk that is not a backup drive yet is plugged in.
+1:45:21 PM   1 copy on the drive has a full path there of more than 259 characters. File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual.
+1:45:21 PM   Backup to Red WD done: 289 files copied (92 MB), 0 already there, 0 failed.
+
+MAIN 'family.brodalf - BRODALF' | buttons: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (289)...', 'Set up another drive...', 'Change...', 'Add another drive...', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Check what was just written', 'Hide the log', 'Close']
+    Edit 'C:\\Users\\runneradmin\\Pictures\\Family'
+    Static '3 items'
+    msctls_statusbar32 'Database: family.brodalf'
+[  43.6] DRIVE red doc holds 244 of 244 lacks []
+[  44.0] DRIVE red pic holds 45 of 45 lacks []
+[  44.0] === STEP red2
+shot 014-red-after
+[  44.1] === STEP tabs
+shot 015-tab1
+LIST id 129 rows 3
+   H: ['Name', 'Status', 'Copies on', 'Date modified', 'Type', 'Size']
+    ['Baby', '15 of 15 on a plugged-in drive', 'Red WD', '', 'File folder', '']
+    ['Summer 2024', '15 of 15 on a plugged-in drive', 'Red WD', '', 'File folder', '']
+    ['Weihnachten', '15 of 15 on a plugged-in drive', 'Red WD', '', 'File folder', '']
+LIST id 104 rows 9
+   H: ['', '']
+    ['Family', '']
+    ['State', 'Backed up: a good copy is on a drive']
+    ['', 'that is plugged in.']
+    ['Files', '45 of 45 have a copy on a plugged-in']
+    ['', 'drive']
+    ['Backed up', '45 of 45 files, as they are now, on a']
+    ['', 'drive that counts']
+    ['Copies on', 'Red WD']
+    ['Plugged in', 'Red WD']
+shot 016-tab2
+LIST id 222 rows 289
+   H: ['File', 'Size', 'Copies', 'Places', 'Copy 1', 'Copy 2', 'Starred', 'Encrypted']
+    ['Family\\Baby\\IMG_0000.JPG', '1.8 MB', '1 of 2', '1 of 2', '✓', '–', '', '']
+    ['Family\\Baby\\IMG_0001.JPG', '2.1 MB', '1 of 2', '1 of 2', '✓', '–', '', '']
+    ['Family\\Baby\\IMG_0002.JPG', '1.8 MB', '1 of 2', '1 of 2', '✓', '–', '', '']
+    ['Family\\Baby\\IMG_0003.JPG', '1.2 MB', '1 of 2', '1 of 2', '✓', '–', '', '']
+    ['Family\\Baby\\IMG_0004.JPG', '1.6 MB', '1 of 2', '1 of 2', '✓', '–', '', '']
+    ['Family\\Baby\\IMG_0005.JPG', '2.4 MB', '1 of 2', '1 of 2', '✓', '–', '', '']
+    ['Family\\Baby\\IMG_0006.JPG', '1.8 MB', '1 of 2', '1 of 2', '✓', '–', '', '']
+    ['Family\\Baby\\IMG_0007.JPG', '2.8 MB', '1 of 2', '1 of 2', '✓', '–', '', '']
+    ['Family\\Baby\\IMG_0008.JPG', '2.7 MB', '1 of 2', '1 of 2', '✓', '–', '', '']
+    ['Family\\Baby\\IMG_0009.JPG', '2 MB', '1 of 2', '1 of 2', '✓', '–', '', '']
+    ['Family\\Baby\\IMG_0010.JPG', '1.9 MB', '1 of 2', '1 of 2', '✓', '–', '', '']
+    ['Family\\Baby\\IMG_0011.JPG', '1 MB', '1 of 2', '1 of 2', '✓', '–', '', '']
+shot 017-tab3
+LIST id 238 rows 1
+   H: ['Drive', 'State', 'Copies on it', 'Space', 'Health', 'Last checked']
+    ['Red WD', 'Up to date', '289 copies · 92 MB', '1.2 GB free of 1.3 GB', 'Not reported', 'Never, Copies not read back yet']
+shot 018-tab4
+LIST id 244 rows 0
+   H: ['Starred', 'Backup root', 'Files', 'Size', 'Starred on', 'Note']
+LIST id 252 rows 0
+   H: ['Extra place', 'Folder', 'Found now', 'Size limit', 'Starred files there', 'Waiting', 'Over the limit', 'Space used', 'Encrypted']
+shot 019-tab5
+LIST id 260 rows 3
+   H: ['What', 'State', 'What it means']
+    ['Passphrase', 'Not set', 'Each kind of encryption needs one: Set a passphrase... above.']
+    ['This database file', 'Not encrypted', 'The list of your files and where their copies are. Set a passphrase first, then tick Encrypt the database file above to encrypt it.']
+    ['Red WD', 'Not encrypted', 'Plain copies, except the folders you chose below. It stays as it was set up.']
+LIST id 267 rows 0
+   H: ['Encrypted', 'Backup root', 'Files', 'Size', 'Encrypting them takes', 'Chosen on']
+shot 020-tab6
+LIST id 279 rows 0
+   H: ['File', 'Where it would go', 'Backed-up size', 'Backed-up modified', 'Size there', 'Modified there', 'Newer']
+[  54.3] === STEP blue
+shot 021-red-out
+shot 022-blue-in
+[  69.4] press 'Set it up as a backup drive' in 'BRODALF'
+[  70.3] press 'Set up drive' in 'Name this drive'
+[  71.2] press 'Back up now' in 'BRODALF'
+shot 023-blue-done
+MAIN 'family.brodalf - BRODALF' | buttons: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (none)...', 'Check Blue', 'Change...', 'Add another drive...', 'Restore what is selected in Files...', 'Restore everything...', 'Restore deleted files...', '~Restore the changed files as they were...', '~Continue the restore that waits for drives', '~Open in Explorer', '~Show them in a window...', '~Clear this list', 'Check what was just written', 'Hide the log', 'Close']
+    Static 'Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.'
+    Static 'Files that restores left alone: none.'
+    msctls_statusbar32 'Database: family.brodalf'
+[  76.8] DRIVE blue doc holds 244 of 244 lacks []
+[  77.2] DRIVE blue pic holds 45 of 45 lacks []
+[  77.2] === STEP day2
+[86479.5] clock now 2026-12-24 13:46:00.572497
+shot 024-day2-before
+shot 025-day2-scanned
+shot 026-day2-scanned2
+MAIN 'family.brodalf - BRODALF' | buttons: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (2)...', 'Back up to Blue', 'Change...', 'Add another drive...', '1 warning: show it', 'Restore what is selected in Files...', 'Restore everything...', 'Restore deleted files...', '~Restore the changed files as they were...', '~Continue the restore that waits for drives', '~Open in Explorer', '~Show them in a window...', '~Clear this list', 'Hide the log', 'Close']
+    Static 'Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.'
+    Static 'Files that restores left alone: none.'
+    msctls_statusbar32 'Database: family.brodalf'
+   UIA BrodalfWarnings -	gone:1
+
+289 of your 289 files (92 MB) do not have the 2 copies in 2 places you want yet.
+Each Copy column is one full copy: ✓ means the file is in it, – that it is not.
+[86484.1] === STEP menus
+&File
+  &New database...	Ctrl+N
+  &Open database...	Ctrl+O
+  &Recover the database from a backup drive...
+  &Close database
+  Open the &last database when BRODALF starts
+     (grey)
+  Save a recovery sheet to &print...	Ctrl+P
+  &Export the file list (CSV)...
+     (grey)
+  E&xit	Alt+F4
+&View
+  &Files	Ctrl+1
+  &Next backup	Ctrl+2
+  L&ocal backups	Ctrl+3
+  &Starred files and extra places	Ctrl+4
+  &Encryption	Ctrl+5
+  Res&tore	Ctrl+6
+  Ne&xt tab	Ctrl+Tab
+  &Previous tab	Ctrl+Shift+Tab
+     (grey)
+  Sear&ch for a file or folder	Ctrl+F
+  Status of every &drive...
+  Files at ris&k, and which drive to plug in...
+  Lar&gest files...
+  Older &versions using the most space...
+  Deleted f&iles...
+  Da&maged files (found by the damage check)...
+  Files that were in &use at the last scan...
+  Files t&hat restores left alone...
+     (grey)
+  &Refresh
+     (grey)
+  &Appearance
+    Like Windows (its app mode, light or dark)
+    Light
+    Dark
+  &Language
+    Like Windows (its display language)
+    English
+    Deutsch
+    Español
+&Tools
+  &Add backup root...
+  S&can the backup roots for changes now	F5
+  C&heck files for damage: read every file again...
+  Change &where a backup root is...
+  
+  Back &up...	Ctrl+B
+  Back up to &every plugged-in drive
+  Chec&k a drive...
+  
+  &Restore what is selected...
+  Restore &deleted files...
+  
+  Set up an e&xternal or removable drive...
+  Add an extra &place for starred files...
+  S&tar or unstar what is selected
+  E&ncrypt what is selected, or stop...
+  Backup dr&ives and extra places
+    Blue  - plugged in
+      Plugged in now at Y:\, 1.2 GB free   (grey)
+         (grey)
+      Back up to it now
+      Check every copy on it
+      Check copies not checked lately
+      Open in Explorer
+      Compress the copies on it...
+      Test the drive...
+         (grey)
+      Where it stands, name, where it is kept, hardware details...
+      Mark it lost or broken...
+    Red WD
+      Not plugged in. 1.2 GB free when last seen (12/23/2026 1:45 PM)   (grey)
+         (grey)
+      Back up to it now   (grey)
+      Check every copy on it   (grey)
+      Check copies not checked lately   (grey)
+      Open in Explorer   (grey)
+      Compress the copies on it...   (grey)
+      It is in another folder now: find it...
+         (grey)
+      Where it stands, name, where it is kept, hardware details...
+      Mark it lost or broken...
+       (grey)
+    Set up an external or removable drive...
+    Add an extra place for starred files...
+    Back up to every plugged-in drive
+    Drives...
+    Status of every drive...
+    Files at risk, and which drive to plug in...
+  
+  Stop the running &job	Esc   (grey)
+  
+  &Settings...
+&Help
+  Show the app &log
+  Show saved error &reports
+  What the file list &shows
+  How long &encrypting takes
+  &About BRODALF
+[86484.2] === STEP settings
+shot 027-settings
+[#32770] 'Settings'
+   1124 Static  'Copies'
+   -1 Static  'Copies of every file to keep:'
+   1125 Edit  '2'
+   -1 Static  'Each copy must be on a separate drive: folders on one disk count once.'
+   1129 Static  'With this goal, 2 files are short of copies now.'
+   1130 Static  'Checks'
+   -1 Static  'A plugged-in drive offers a check of its copies:'
+   1131 ComboBox  'Every 6 months'
+   -1 Static  'Check copies not checked lately reads:'
+   1132 ComboBox  'Copies not checked in a month'
+   1134 Static  'Backups'
+   1135 Button  'One drive after another (easier on this PC)'
+   1136 Button  'Several drives at once'
+   -1 Static  'Faster with two or more drives, but this PC works harder while it runs, other programs may be slower, and the backup goes at the pace of the slowest drive.'
+   1137 Button  'Let other programs come first while a job runs'
+   -1 Static  "Space kept free on each drive for the database's copies:"
+   1138 ComboBox  '512 MB'
+   1139 Button  'What to leave out... (takes effect now)'
+   1140 Static  'Passphrase'
+   1141 Static  'This database has no passphrase, so nothing is encrypted.'
+   1142 Button  'Set a passphrase... (takes effect now)'
+   1143 Button (grey) 'Encrypt the database file'
+   1144 Button (grey) "Don't keep the passphrase in memory; ask when needed"
+   1 Button  'OK'
+   2 Button  'Cancel'
+   UIA: Copies
+   UIA: Copies of every file to keep:
+   UIA: Each copy must be on a separate drive: folders on one disk count once.
+   UIA: With this goal, 2 files are short of copies now.
+   UIA: Checks
+   UIA: A plugged-in drive offers a check of its copies:
+   UIA: A plugged-in drive offers a check of its copies:
+   UIA: Check copies not checked lately reads:
+   UIA: Check copies not checked lately reads:
+   UIA: Backups
+   UIA: Faster with two or more drives, but this PC works harder while it runs, other programs may be slower, and the backup goes at the pace of the slowest drive.
+   UIA: Space kept free on each drive for the database's copies:
+   UIA: Space kept free on each drive for the database's copies:
+   UIA: Passphrase
+   UIA: This database has no passphrase, so nothing is encrypted.
+[86486.4] press 'Cancel' in 'Settings'
+shot 028-legend
+[86494.0] press 'Close' in 'What the file list shows'
+shot 029-about
+[#32770] 'BRODALF'
+   0 Button  'OK'
+   UIA: BRODALF 0.27.0
+
+Keeps track of what has been backed up from your backup roots, and to which drive, and whether each copy is still good. Apart from a scan when a database opens, it does nothing until you press a button.
+
+https://github.com/Phawx/BRODALF
+[86496.9] press 'OK' in 'BRODALF'
+[86497.8] === STEP sheet
+shot 030-sheet
+FILE DIALOG Save the recovery sheet to print
+[86501.9] filedlg 'Save the recovery sheet to print' proposed ['BRODALF recovery sheet']
+shot 031-sheet2
+[86504.9] === STEP close
+[86511.0] closed in 6.0
+windows: [('BRODALF', '#32770'), ('BRODALF', 'BrodalfMain')]
+shot 032-second-start
+[#32770] 'BRODALF'
+   0 Button  'Open the last database'
+   0 Button  'Open a database...'
+   0 Button  'Create a new database...'
+   0 Button  'Recover the database from a backup drive...'
+   0 Button  'Cancel'
+   UIA: Which database do you want to use?
+   UIA: A database records every file in your backup roots and which drives hold a copy of it. It never holds the files themselves.
+[86517.8] press 'Open the last database' in 'BRODALF'
+shot 033-second-start2

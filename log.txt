@@ -1,0 +1,754 @@
+
+######## B: files copied back by hand in Explorer into another folder, then the database; newest database copy damaged
+$ brodalf-cli new C:/old/B.brodalf C:\Users\Public\annB\Documents C:\Users\Public\annB\Pictures
+will back up C:\Users\Public\annB\Documents
+will back up C:\Users\Public\annB\Pictures
+created C:/old/B.brodalf (database a7e9deec-08b0-4eb4-87fd-69e319b92c21)
+scan it next:  brodalf-cli scan C:/old/B.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:/old/B.brodalf
+  scanning C:\Users\Public\annB\Documents
+  scanning C:\Users\Public\annB\Pictures
+scanned 19 files in 5 folders: 19 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli backup C:/old/B.brodalf X:\ --scan
+  scanning C:\Users\Public\annB\Documents
+  scanning C:\Users\Public\annB\Pictures
+  moved or renamed, copies kept: 6 files from Pictures/summer to Pictures/Portugal 2026
+scanned 20 files in 5 folders: 1 new, 2 changed, 6 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+
+backup: 4 copied (52 bytes), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  20 of 20 files, 217 bytes of 217 bytes, on "Green"; 20 written, not read back yet
+backup 2: [+++++++++++++++.....]  76%  16 of 20 files, 165 bytes of 217 bytes, on "Red"; 16 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/old/B.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli backup C:/old/B.brodalf Y:\ --scan
+  scanning C:\Users\Public\annB\Documents
+  scanning C:\Users\Public\annB\Pictures
+  moved or renamed, copies kept: Documents/letters/letter 1.txt -> Documents/done/letter 1.txt
+scanned 22 files in 6 folders: 1 new, 4 changed, 1 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+
+backup: 9 copied (94 bytes), 0 already there, 0 failed
+5 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  22 of 22 files, 228 bytes of 228 bytes, on "Blue"; 22 written, not read back yet
+backup 2: [+++++++++++++++.....]  75%  16 of 22 files, 172 bytes of 228 bytes, on "Green"; 16 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/old/B.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+damaged Y:\BRODALF\a7e9deec-08b0-4eb4-87fd-69e319b92c21\catalog-r00000013-bd235d6d.brodalf
+--- copied by hand from Green
+   DIFF Documents/budget.xlsx | wanted 'budget v2 in March' | has 'budget v1'
+   DIFF Documents/done/letter 1.txt | wanted 'letter 1 first' | has '-'
+   DIFF Documents/letters/letter 1.txt | wanted '-' | has 'letter 1 first'
+   DIFF Documents/letters/letter 7.txt | wanted '-' | has 'letter 7 first'
+   DIFF Documents/taxes/2026.txt | wanted 'tax 2026 sent' | has 'tax 2026 draft'
+   DIFF Documents/thesis.docx | wanted 'thesis final' | has 'thesis draft 1'
+   DIFF Pictures/Portugal 2026/beach 1.jpg | wanted 'beach 1' | has '-'
+   DIFF Pictures/Portugal 2026/beach 2.jpg | wanted 'beach 2' | has '-'
+   DIFF Pictures/Portugal 2026/beach 3.jpg | wanted 'beach 3' | has '-'
+   DIFF Pictures/Portugal 2026/beach 4.jpg | wanted 'beach 4' | has '-'
+   DIFF Pictures/Portugal 2026/beach 5.jpg | wanted 'beach 5' | has '-'
+   DIFF Pictures/Portugal 2026/beach 6.jpg | wanted 'beach 6' | has '-'
+   DIFF Pictures/Portugal 2026/beach 9.jpg | wanted 'beach 9' | has '-'
+   DIFF Pictures/back.jpg | wanted 'cover one' | has 'back one'
+   DIFF Pictures/cover small.jpg | wanted 'beach 1' | has '-'
+   DIFF Pictures/cover.jpg | wanted 'back one' | has 'cover one'
+   DIFF Pictures/summer/beach 1.jpg | wanted '-' | has 'beach 1'
+   DIFF Pictures/summer/beach 2.jpg | wanted '-' | has 'beach 2'
+   DIFF Pictures/summer/beach 3.jpg | wanted '-' | has 'beach 3'
+   DIFF Pictures/summer/beach 4.jpg | wanted '-' | has 'beach 4'
+   DIFF Pictures/summer/beach 5.jpg | wanted '-' | has 'beach 5'
+   DIFF Pictures/summer/beach 6.jpg | wanted '-' | has 'beach 6'
+   same: 8 of 22
+windows: [('BRODALF', 'BrodalfMain')]
+shot B01-start
+  [B01] window 'BRODALF'
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk...'
+   Button: 'Open a database...'
+   Button: 'New database...'
+   Button: 'Add backup root...'
+   Button: 'Star it'
+   Button: 'Encrypt it...'
+   Button: 'What to leave out...'
+   Button: 'More ▾'
+   Button: 'Hide the log'
+   Button: 'Line up'
+   Button: 'Line down'
+   Text: 'No database open'
+   Button: 'Minimize'
+   Button: 'Maximize'
+   Button: 'Close'
+shot B02-recover
+  [B02] window 'BRODALF'
+   Text: 'Recover your database from the drive Blue (Y:)?'
+   Text: 'The newest copy there is version 13, saved 12/24/2026 9:00 PM (today). BRODALF copies it to this PC and opens it; nothing on the drive changes. What was backed up after it was saved is not in it: the scan that follows finds what changed since.'
+   Button: 'Recover it'
+   Button: 'Cancel'
+   Button: 'Close'
+  >> press 'Recover it'
+shot B03-recover-it
+  [B03] window 'Choose where to keep your database on this PC'
+   Button: '&Help'
+   Button: 'View Slider'
+   Button: 'Organize'
+   Button: 'New folder'
+   Button: 'Line up'
+   Button: 'Page down'
+   Button: 'Line down'
+   Button: 'Filter dropdown'
+   Button: 'Filter dropdown'
+   Button: 'Filter dropdown'
+   Button: 'Filter dropdown'
+   ListItem: 'Visual Studio 18'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   Text: 'File name:'
+   Edit: 'File name:'
+   Button: 'Open'
+   Text: 'Save as type:'
+   Button: 'Open'
+   Button: 'Hide Folders'
+   Button: 'Save'
+   Button: 'Cancel'
+   Button: 'Back (Alt + Left Arrow)'
+   Button: 'Forward (Alt + Right Arrow)'
+   Button: 'Recent locations'
+   Button: 'Up to "Desktop" (Alt + Up Arrow)'
+   Button: 'Previous Locations'
+   Button: 'Refresh "Documents" (F5)'
+   Edit: '\r'
+   Button: 'Search'
+   Button: 'Close'
+shot B04-save-typed
+shot B05-save
+  [B05] window 'BRODALF'
+   Text: 'The newest copy of your database is damaged, so BRODALF opened the newest one that opens, from the drive Green (X:): version 11, saved 12/24/2026 9:00 PM.\n\nWhat was backed up after it was saved is not in it. The scan that follows finds it again where the files are still in their folders on this PC.\n\nFiles backed up later may be on the drive although this database does not list them, and a restore does not bring them back. They are in Y:\\BRODALF\\a7e9deec-08b0-4eb4-87fd-69e319b92c21: the file newest-copies-r00000013-bd235d6d.txt there names where the newest copy of each file is.'
+   Button: 'OK'
+   Button: 'Close'
+shot B06-told
+  [B06] window 'BRODALF'
+   Text: 'The newest copy of your database is damaged, so BRODALF opened the newest one that opens, from the drive Green (X:): version 11, saved 12/24/2026 9:00 PM.\n\nWhat was backed up after it was saved is not in it. The scan that follows finds it again where the files are still in their folders on this PC.\n\nFiles backed up later may be on the drive although this database does not list them, and a restore does not bring them back. They are in Y:\\BRODALF\\a7e9deec-08b0-4eb4-87fd-69e319b92c21: the file newest-copies-r00000013-bd235d6d.txt there names where the newest copy of each file is.'
+   Button: 'OK'
+   Button: 'Close'
+  !! nothing to press with 'It is somewhere else'
+shot B07-nothing
+  [B07] window 'BRODALF'
+   Text: 'The newest copy of your database is damaged, so BRODALF opened the newest one that opens, from the drive Green (X:): version 11, saved 12/24/2026 9:00 PM.\n\nWhat was backed up after it was saved is not in it. The scan that follows finds it again where the files are still in their folders on this PC.\n\nFiles backed up later may be on the drive although this database does not list them, and a restore does not bring them back. They are in Y:\\BRODALF\\a7e9deec-08b0-4eb4-87fd-69e319b92c21: the file newest-copies-r00000013-bd235d6d.txt there names where the newest copy of each file is.'
+   Button: 'OK'
+   Button: 'Close'
+  >> auto press 'OK'
+shot B08-auto
+  [B08] window 'BRODALF'
+   Text: '"Documents" cannot be found'
+   Text: 'C:\\Users\\Public\\annB\\Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.'
+   Button: 'It is somewhere else: choose where...'
+   Button: 'Restore it from my backup drives...'
+   Button: 'Leave it for now'
+   Button: 'Close'
+asks: MainInstructionIcon "Documents" cannot be found C:\Users\Public\annB\Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history
+  >> press 'It is somewhere else: choose where...'
+shot B09-elsewhere
+  [B09] window 'Choose where this backup root is now.'
+   Button: '&Help'
+   Button: 'View Slider'
+   Button: 'Organize'
+   Button: 'New folder'
+   Button: 'Line up'
+   Button: 'Page up'
+   Button: 'Page down'
+   Button: 'Line down'
+   Button: 'Filter dropdown'
+   Button: 'Filter dropdown'
+   Button: 'Filter dropdown'
+   Button: 'Filter dropdown'
+   ListItem: 'annB2'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   ListItem: 'Public Documents'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   ListItem: 'Public Downloads'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   ListItem: 'Public Music'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   ListItem: 'Public Pictures'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   ListItem: 'Public Videos'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   Text: 'Folder:'
+   Edit: 'Folder:'
+   Button: 'Choose this folder'
+   Button: 'Cancel'
+   Button: 'Back (Alt + Left Arrow)'
+   Button: 'Forward (Alt + Right Arrow)'
+   Button: 'Recent locations'
+   Button: 'Up to "Users" (Alt + Up Arrow)'
+   Button: 'Previous Locations'
+   Button: 'Refresh "Public" (F5)'
+   Edit: '\r'
+   Button: 'Search'
+   Button: 'Close'
+shot B10-Documents-typed
+shot B11-Documents
+  [B11] window 'BRODALF'
+   Text: '"Pictures" cannot be found'
+   Text: 'C:\\Users\\Public\\annB\\Pictures was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.'
+   Button: 'It is somewhere else: choose where...'
+   Button: 'Restore it from my backup drives...'
+   Button: 'Leave it for now'
+   Button: 'Close'
+shot B12-after-Documents
+  [B12] window 'BRODALF'
+   Text: '"Pictures" cannot be found'
+   Text: 'C:\\Users\\Public\\annB\\Pictures was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.'
+   Button: 'It is somewhere else: choose where...'
+   Button: 'Restore it from my backup drives...'
+   Button: 'Leave it for now'
+   Button: 'Close'
+asks: MainInstructionIcon "Pictures" cannot be found C:\Users\Public\annB\Pictures was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history. 
+  >> press 'It is somewhere else: choose where...'
+shot B13-elsewhere
+  [B13] window 'Choose where this backup root is now.'
+   Button: '&Help'
+   Button: 'View Slider'
+   Button: 'Organize'
+   Button: 'New folder'
+   Button: 'Line up'
+   Button: 'Page up'
+   Button: 'Page down'
+   Button: 'Line down'
+   Button: 'Filter dropdown'
+   Button: 'Filter dropdown'
+   Button: 'Filter dropdown'
+   Button: 'Filter dropdown'
+   ListItem: 'annB2'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   ListItem: 'Public Documents'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   ListItem: 'Public Downloads'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   ListItem: 'Public Music'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   ListItem: 'Public Pictures'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   ListItem: 'Public Videos'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   Text: 'Folder:'
+   Edit: 'Folder:'
+   Button: 'Choose this folder'
+   Button: 'Cancel'
+   Button: 'Back (Alt + Left Arrow)'
+   Button: 'Forward (Alt + Right Arrow)'
+   Button: 'Recent locations'
+   Button: 'Up to "Users" (Alt + Up Arrow)'
+   Button: 'Previous Locations'
+   Button: 'Refresh "Public" (F5)'
+   Edit: '\r'
+   Button: 'Search'
+   Button: 'Close'
+shot B14-Pictures-typed
+shot B15-Pictures
+  [B15] window 'BRODALF'
+   Text: '2 files on this PC are not brought up to date yet'
+   Text: '2 files are older versions than their last backup.\n\nThey were backed up on another PC, or before the database was recovered or a backup root was pointed at another folder, or a restore has not brought them back yet: BRODALF does not count them as changed or deleted by you.\n\n6 files were renamed or moved in the other place, and have their earlier names here:\n    Pictures\\summer\\beach 1.jpg (there: Portugal 2026/beach 1.jpg)\n    Pictures\\summer\\beach 2.jpg (there: Portugal 2026/beach 2.jpg)\n    Pictures\\summer\\beach 3.jpg (there: Portugal 2026/beach 3.jpg)\n    Pictures\\summer\\beach 4.jpg (there: Portugal 2026/beach 4.jpg)\n    ...\n\n1 file was deleted in the other place, and is still here. BRODALF does not delete it; do that yourself if it is to go:\n    Documents\\letters\\letter 7.txt'
+   Button: 'Bring them up to date'
+   Button: 'They are right as they are'
+   Button: 'Not now'
+   Button: 'Close'
+shot B16-after-Pictures
+  [B16] window 'BRODALF'
+   Text: '2 files on this PC are not brought up to date yet'
+   Text: '2 files are older versions than their last backup.\n\nThey were backed up on another PC, or before the database was recovered or a backup root was pointed at another folder, or a restore has not brought them back yet: BRODALF does not count them as changed or deleted by you.\n\n6 files were renamed or moved in the other place, and have their earlier names here:\n    Pictures\\summer\\beach 1.jpg (there: Portugal 2026/beach 1.jpg)\n    Pictures\\summer\\beach 2.jpg (there: Portugal 2026/beach 2.jpg)\n    Pictures\\summer\\beach 3.jpg (there: Portugal 2026/beach 3.jpg)\n    Pictures\\summer\\beach 4.jpg (there: Portugal 2026/beach 4.jpg)\n    ...\n\n1 file was deleted in the other place, and is still here. BRODALF does not delete it; do that yourself if it is to go:\n    Documents\\letters\\letter 7.txt'
+   Button: 'Bring them up to date'
+   Button: 'They are right as they are'
+   Button: 'Not now'
+   Button: 'Close'
+--- on the PC now
+   DIFF Documents/budget.xlsx | wanted 'budget v2 in March' | has 'budget v1'
+   DIFF Documents/done/letter 1.txt | wanted 'letter 1 first' | has '-'
+   DIFF Documents/letters/letter 1.txt | wanted '-' | has 'letter 1 first'
+   DIFF Documents/letters/letter 7.txt | wanted '-' | has 'letter 7 first'
+   DIFF Documents/taxes/2026.txt | wanted 'tax 2026 sent' | has 'tax 2026 draft'
+   DIFF Documents/thesis.docx | wanted 'thesis final' | has 'thesis draft 1'
+   DIFF Pictures/Portugal 2026/beach 1.jpg | wanted 'beach 1' | has '-'
+   DIFF Pictures/Portugal 2026/beach 2.jpg | wanted 'beach 2' | has '-'
+   DIFF Pictures/Portugal 2026/beach 3.jpg | wanted 'beach 3' | has '-'
+   DIFF Pictures/Portugal 2026/beach 4.jpg | wanted 'beach 4' | has '-'
+   DIFF Pictures/Portugal 2026/beach 5.jpg | wanted 'beach 5' | has '-'
+   DIFF Pictures/Portugal 2026/beach 6.jpg | wanted 'beach 6' | has '-'
+   DIFF Pictures/Portugal 2026/beach 9.jpg | wanted 'beach 9' | has '-'
+   DIFF Pictures/back.jpg | wanted 'cover one' | has 'back one'
+   DIFF Pictures/cover small.jpg | wanted 'beach 1' | has '-'
+   DIFF Pictures/cover.jpg | wanted 'back one' | has 'cover one'
+   DIFF Pictures/summer/beach 1.jpg | wanted '-' | has 'beach 1'
+   DIFF Pictures/summer/beach 2.jpg | wanted '-' | has 'beach 2'
+   DIFF Pictures/summer/beach 3.jpg | wanted '-' | has 'beach 3'
+   DIFF Pictures/summer/beach 4.jpg | wanted '-' | has 'beach 4'
+   DIFF Pictures/summer/beach 5.jpg | wanted '-' | has 'beach 5'
+   DIFF Pictures/summer/beach 6.jpg | wanted '-' | has 'beach 6'
+   same: 8 of 22
+  >> press 'Bring them up to date'
+shot B17-catchup
+  [B17] window 'B.brodalf - BRODALF'
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (4)...'
+   Button: 'Back up to Blue'
+   Button: 'Change...'
+   Button: 'Add another drive...'
+   Button: '4 warnings: show them'
+   Button: 'Add backup root...'
+   Button: 'Star it'
+   Button: 'Encrypt it...'
+   Button: 'What to leave out...'
+   Button: 'More ▾'
+   ListItem: 'letters'
+   Text: 'letters'
+   Text: '7 of 7 on a plugged-in drive'
+   Text: 'Blue, Green, Red'
+   Text: 'File folder'
+   ListItem: 'taxes'
+   Text: 'taxes'
+   Text: '3 of 3 on a plugged-in drive'
+   Text: 'Blue, Green, Red'
+   Text: 'File folder'
+   ListItem: 'budget.xlsx'
+   Text: 'budget.xlsx'
+   Text: 'Green'
+   Text: '11/24/2026 9:00 PM'
+   Text: 'XLSX File'
+   Text: '18 bytes'
+   ListItem: 'cv.docx'
+   Text: 'cv.docx'
+   Text: 'Green'
+   Text: '11/24/2026 9:00 PM'
+   Text: 'DOCX File'
+   Text: '6 bytes'
+   ListItem: 'thesis.docx'
+   Text: 'thesis.docx'
+   Text: 'Green'
+   Text: '11/24/2026 9:00 PM'
+   Text: 'DOCX File'
+   Text: '14 bytes'
+   Text: '5 items'
+   ListItem: 'Documents'
+   Text: 'Documents'
+   ListItem: 'State'
+   Text: 'State'
+   Text: 'Backed up: a good copy is on a drive'
+   Text: 'that is plugged in.'
+   ListItem: 'Files'
+   Text: 'Files'
+   Text: '13 of 13 have a copy on a plugged-in'
+   Text: 'drive'
+   ListItem: 'Backed up'
+   Text: 'Backed up'
+   Text: '13 of 13 files, as they are now, on a'
+   Text: 'drive that counts'
+   ListItem: 'Copies on'
+   Text: 'Copies on'
+   Text: 'Blue, Green, Red'
+   ListItem: 'Plugged in'
+   Text: 'Plugged in'
+   Text: 'Blue, Green'
+   Button: 'Hide the log'
+   Button: 'Close'
+   Button: 'Line up'
+   Button: 'Page up'
+   Button: 'Line down'
+   Text: 'Database: B.brodalf'
+   Text: 'Goal: 2 copies in 2 places'
+   Text: 'Last scan today at 9:01 PM'
+   Button: 'Minimize'
+   Button: 'Maximize'
+   Button: 'Close'
+shot B18-after-catchup
+  [B18] window 'B.brodalf - BRODALF'
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (4)...'
+   Button: 'Back up to Blue'
+   Button: 'Change...'
+   Button: 'Add another drive...'
+   Button: '4 warnings: show them'
+   Button: 'Add backup root...'
+   Button: 'Star it'
+   Button: 'Encrypt it...'
+   Button: 'What to leave out...'
+   Button: 'More ▾'
+   ListItem: 'letters'
+   Text: 'letters'
+   Text: '7 of 7 on a plugged-in drive'
+   Text: 'Blue, Green, Red'
+   Text: 'File folder'
+   ListItem: 'taxes'
+   Text: 'taxes'
+   Text: '3 of 3 on a plugged-in drive'
+   Text: 'Blue, Green, Red'
+   Text: 'File folder'
+   ListItem: 'budget.xlsx'
+   Text: 'budget.xlsx'
+   Text: 'Green'
+   Text: '11/24/2026 9:00 PM'
+   Text: 'XLSX File'
+   Text: '18 bytes'
+   ListItem: 'cv.docx'
+   Text: 'cv.docx'
+   Text: 'Green'
+   Text: '11/24/2026 9:00 PM'
+   Text: 'DOCX File'
+   Text: '6 bytes'
+   ListItem: 'thesis.docx'
+   Text: 'thesis.docx'
+   Text: 'Green'
+   Text: '11/24/2026 9:00 PM'
+   Text: 'DOCX File'
+   Text: '14 bytes'
+   Text: '5 items'
+   ListItem: 'Documents'
+   Text: 'Documents'
+   ListItem: 'State'
+   Text: 'State'
+   Text: 'Backed up: a good copy is on a drive'
+   Text: 'that is plugged in.'
+   ListItem: 'Files'
+   Text: 'Files'
+   Text: '13 of 13 have a copy on a plugged-in'
+   Text: 'drive'
+   ListItem: 'Backed up'
+   Text: 'Backed up'
+   Text: '13 of 13 files, as they are now, on a'
+   Text: 'drive that counts'
+   ListItem: 'Copies on'
+   Text: 'Copies on'
+   Text: 'Blue, Green, Red'
+   ListItem: 'Plugged in'
+   Text: 'Plugged in'
+   Text: 'Blue, Green'
+   Button: 'Hide the log'
+   Button: 'Close'
+   Button: 'Line up'
+   Button: 'Page up'
+   Button: 'Line down'
+   Text: 'Database: B.brodalf'
+   Text: 'Goal: 2 copies in 2 places'
+   Text: 'Last scan today at 9:01 PM'
+   Button: 'Minimize'
+   Button: 'Maximize'
+   Button: 'Close'
+--- on the PC after bringing up to date
+   DIFF Documents/done/letter 1.txt | wanted 'letter 1 first' | has '-'
+   DIFF Documents/letters/letter 1.txt | wanted '-' | has 'letter 1 first'
+   DIFF Documents/letters/letter 7.txt | wanted '-' | has 'letter 7 first'
+   DIFF Documents/taxes/2026.txt | wanted 'tax 2026 sent' | has 'tax 2026 draft'
+   DIFF Documents/thesis.docx | wanted 'thesis final' | has 'thesis draft 2'
+   DIFF Pictures/Portugal 2026/beach 9.jpg | wanted 'beach 9' | has '-'
+   DIFF Pictures/back.jpg | wanted 'cover one' | has 'back one'
+   DIFF Pictures/cover small.jpg | wanted 'beach 1' | has '-'
+   DIFF Pictures/cover.jpg | wanted 'back one' | has 'cover one'
+   same: 15 of 22
+shot B19-warnings
+  [B19] window 'B.brodalf - BRODALF'
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (4)...'
+   Button: 'Back up to Blue'
+   Button: 'Change...'
+   Button: 'Add another drive...'
+   Button: '4 warnings: show them'
+   Button: 'Add backup root...'
+   Button: 'Star it'
+   Button: 'Encrypt it...'
+   Button: 'What to leave out...'
+   Button: 'More ▾'
+   ListItem: 'letters'
+   Text: 'letters'
+   Text: '7 of 7 on a plugged-in drive'
+   Text: 'Blue, Green, Red'
+   Text: 'File folder'
+   ListItem: 'taxes'
+   Text: 'taxes'
+   Text: '3 of 3 on a plugged-in drive'
+   Text: 'Blue, Green, Red'
+   Text: 'File folder'
+   ListItem: 'budget.xlsx'
+   Text: 'budget.xlsx'
+   Text: 'Green'
+   Text: '11/24/2026 9:00 PM'
+   Text: 'XLSX File'
+   Text: '18 bytes'
+   ListItem: 'cv.docx'
+   Text: 'cv.docx'
+   Text: 'Green'
+   Text: '11/24/2026 9:00 PM'
+   Text: 'DOCX File'
+   Text: '6 bytes'
+   ListItem: 'thesis.docx'
+   Text: 'thesis.docx'
+   Text: 'Green'
+   Text: '11/24/2026 9:00 PM'
+   Text: 'DOCX File'
+   Text: '14 bytes'
+   Text: '5 items'
+   ListItem: 'Documents'
+   Text: 'Documents'
+   ListItem: 'State'
+   Text: 'State'
+   Text: 'Backed up: a good copy is on a drive'
+   Text: 'that is plugged in.'
+   ListItem: 'Files'
+   Text: 'Files'
+   Text: '13 of 13 have a copy on a plugged-in'
+   Text: 'drive'
+   ListItem: 'Backed up'
+   Text: 'Backed up'
+   Text: '13 of 13 files, as they are now, on a'
+   Text: 'drive that counts'
+   ListItem: 'Copies on'
+   Text: 'Copies on'
+   Text: 'Blue, Green, Red'
+   ListItem: 'Plugged in'
+   Text: 'Plugged in'
+   Text: 'Blue, Green'
+   Button: 'Hide the log'
+   Button: 'Close'
+   Button: 'Line up'
+   Button: 'Page up'
+   Button: 'Line down'
+   Text: 'Database: B.brodalf'
+   Text: 'Goal: 2 copies in 2 places'
+   Text: 'Last scan today at 9:01 PM'
+   Button: 'Minimize'
+   Button: 'Maximize'
+   Button: 'Close'
+[BrodalfMain] 'B.brodalf - BRODALF'
+  id=107 Button enabled=True '&Scan now'
+  id=108 Button enabled=True '&Back up...'
+  id=109 Button enabled=True '&Check drive...'
+  id=110 Button enabled=True '&Restore...'
+  id=112 Button enabled=True '&Drives...'
+  id=111 Button enabled=True 'Settin&gs...'
+  id=113 Button enabled=True 'Files at ris&k (4)...'
+  id=122 BrodalfHeader enabled=True ''
+  id=125 Button enabled=True 'Back up to Blue'
+  id=707 Button enabled=True 'Change...'
+  id=705 Button enabled=True 'Add another drive...'
+  id=123 BrodalfWarnings enabled=True '-\tgone:1\n-\tlacks\n-\tparted:1\n-\trecovered\n'
+  id=160 Button enabled=True '4 warnings: show them'
+  id=0 BrodalfPage enabled=True ''
+  id=200 Button enabled=True 'Add backup root...'
+  id=201 Button enabled=True 'Star it'
+  id=202 Button enabled=True 'Encrypt it...'
+  id=205 Button enabled=True 'What to leave out...'
+  id=212 Button enabled=True 'More ▾'
+  id=130 Edit enabled=True 'C:\\Users\\Public\\annB2\\Documents'
+  id=114 Edit enabled=True ''
+  id=100 SysTreeView32 enabled=True ''
+  id=129 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=131 Static enabled=True '5 items'
+  id=104 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=150 SysTabControl32 enabled=True ''
+  id=124 BrodalfJob enabled=True ''
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True '9:00:54 PM   Database recovered from the drive Green (X:), the copy saved 12/24/2026 9:00 PM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.\r\n9:00:54 PM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.\r\n9:00:54 PM   Files backed up later may be on the drive although this database does not list them, and a restore does not bring them back. They are in Y:\\BRODALF\\a7e9deec-08b0-4eb4-87fd-69e319b92c21: the file newest-copies-r00000013-bd235d6d.txt there names where the newest copy of each file is.\r\n9:01:05 PM   2 backup drives are plugged in.\r\n9:01:05 PM   Blue is plugged in.\r\n9:01:05 PM   Green is plugged in.\r\n9:01:05 PM   Scanning C:\\Users\\Public\\annB\\Documents\r\n9:01:05 PM   Backup root C:\\Users\\Public\\annB\\Documents cannot be reached, so it was skipped. Nothing in it was marked deleted.\r\n9:01:05 PM   Scanning C:\\Users\\Public\\annB\\Pictures\r\n9:01:05 PM   Backup root C:\\Users\\Public\\annB\\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted.\r\n9:01:05 PM   2 backup roots could not be found; nothing in them was marked deleted.\r\n9:01:05 PM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.\r\n9:01:06 PM   Not looked at, as it is not plugged in: Red. If it was backed up after 12/24/2026 9:00 PM, it holds a newer copy of the database: plug it in, and BRODALF offers to bring in what it knows.\r\n9:01:13 PM   Backup root "Documents" is now at C:\\Users\\Public\\annB2\\Documents\r\n9:01:23 PM   Backup root "Pictures" is now at C:\\Users\\Public\\annB2\\Pictures\r\n9:01:24 PM   Scanning C:\\Users\\Public\\annB2\\Documents\r\n9:01:24 PM   Scanning C:\\Users\\Public\\annB2\\Pictures\r\n9:01:24 PM   Scan done: 21 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 222 bytes read. 2 files are not brought up to date yet: they are older here than their last backup, or not here. 7 files were changed, renamed or deleted in two places. 1 deleted file is back as it was.\r\n9:01:30 PM   Scanning C:\\Users\\Public\\annB2\\Documents\r\n9:01:30 PM   Scanning C:\\Users\\Public\\annB2\\Pictures\r\n9:01:30 PM   Scan done: 21 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 74 bytes read. 2 files were brought up to date. 6 files have their last names now. 1 file was changed, renamed or deleted in two places.\r\n'
+  id=103 msctls_statusbar32 enabled=True 'Database: B.brodalf'
+$ brodalf-cli scan C:/new/B.brodalf
+  scanning C:\Users\Public\annB2\Documents
+  scanning C:\Users\Public\annB2\Pictures
+scanned 21 files in 5 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file is still here though deleted before the last backup. Delete it here too if you do not want it:
+  Documents/letters/letter 7.txt
+if all is right as it is here:  brodalf-cli catch-up C:/new/B.brodalf --keep
+note: this database was recovered from a copy saved 2026-12-24 21:00, as a later one did not open: files backed up
+after that may be on the drive although this database does not list them, and a restore does not bring
+them back
+to find them, look in Y:\BRODALF\a7e9deec-08b0-4eb4-87fd-69e319b92c21:
+newest-copies-r00000013-bd235d6d.txt there names where the newest copy of each file is
+once you have what you want of them:  brodalf-cli catch-up C:/new/B.brodalf --keep
+[exit 0]
+
+$ brodalf-cli need C:/new/B.brodalf
+4 of 21 files (52 bytes) have fewer than 2 copies in 2 places
+1 file is still here though deleted before the last backup. Delete it here too if you do not want it:
+  Documents/letters/letter 7.txt
+if all is right as it is here:  brodalf-cli catch-up C:/new/B.brodalf --keep
+back up to it next:
+  Blue: would help 4 files (52 bytes), 1.5 GB free, room for all of it  [connected]
+  brodalf-cli backup C:/new/B.brodalf "Blue"
+which files: brodalf-cli at-risk C:/new/B.brodalf
+note: this database was recovered from a copy saved 2026-12-24 21:00, as a later one did not open: files backed up
+after that may be on the drive although this database does not list them, and a restore does not bring
+them back
+to find them, look in Y:\BRODALF\a7e9deec-08b0-4eb4-87fd-69e319b92c21:
+newest-copies-r00000013-bd235d6d.txt there names where the newest copy of each file is
+once you have what you want of them:  brodalf-cli catch-up C:/new/B.brodalf --keep
+[exit 2]
+
+$ brodalf-cli status C:/new/B.brodalf
+Blue  [plugged in at Y:\]
+  up to date:    17 files (179 bytes)
+  changed since: 2 files (32 bytes) have only an older version here
+  not on it:     2 files (20 bytes)
+  also holds:    0 deleted files, 2 older versions (23 bytes)
+  last backup:   2026-12-24 21:00: 19 copied
+  last check:    never
+  database copy: revision 8, written 2026-12-24 21:00
+  database:      3 copies of the database (44 KB; the newest 19 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 19 copies written, not read back from the drive yet
+
+Green  [plugged in at X:\]
+  up to date:    21 files (231 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    0 deleted files, 2 older versions (23 bytes)
+  last backup:   2026-12-24 21:00: 4 copied
+  last check:    never
+  database copy: revision 11, written 2026-12-24 21:00
+  database:      3 copies of the database (43 KB; the newest 17 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 23 copies written, not read back from the drive yet
+
+Red
+  up to date:    17 files (179 bytes)
+  changed since: 2 files (32 bytes) have only an older version here
+  not on it:     2 files (20 bytes)
+  also holds:    0 deleted files, 2 older versions (23 bytes)
+  last backup:   2026-12-24 21:00: 19 copied
+  last check:    never
+  database copy: revision 7, written 2026-12-24 21:00
+  database:      2 copies of the database (24 KB; the newest 14 KB), as counted 2026-12-24
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 19 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  21 of 21 files, 231 bytes of 231 bytes, on "Green"; 21 written, not read back yet
+backup 2: [+++++++++++++++.....]  77%  17 of 21 files, 179 bytes of 231 bytes, on "Red"; 17 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/new/B.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+1 file is still here though deleted before the last backup. Delete it here too if you do not want it:
+  Documents/letters/letter 7.txt
+if all is right as it is here:  brodalf-cli catch-up C:/new/B.brodalf --keep
+note: this database was recovered from a copy saved 2026-12-24 21:00, as a later one did not open: files backed up
+after that may be on the drive although this database does not list them, and a restore does not bring
+them back
+to find them, look in Y:\BRODALF\a7e9deec-08b0-4eb4-87fd-69e319b92c21:
+newest-copies-r00000013-bd235d6d.txt there names where the newest copy of each file is
+once you have what you want of them:  brodalf-cli catch-up C:/new/B.brodalf --keep
+[exit 0]
+
+﻿BRODALF: where the newest copy of each file is on this drive
+
+Drive "Blue", database a7e9deec-08b0-4eb4-87fd-69e319b92c21, revision 13, written 2026-12-24 21:00.
+It was written with the copy of the database beside it named catalog-r00000013-bd235d6d.brodalf, and goes with
+later copies too until a list with a higher number is written.
+
+To get your files back without BRODALF, copy each backup root's folder off this drive as it is.
+Those folders hold the first copy made of each file. Every file named below has its newest copy
+on this drive somewhere else: take that copy instead, and give it the name in the first column.
+
+- A file that changed has its newer copies in the .versions folder, named like report.v3.docx.
+- A file that was moved or renamed keeps its old name here.
+- A copy ending in .bdenc is sealed: only BRODALF can open it, with the passphrase or the recovery key.
+- Files deleted from the PC are still on the drive, mixed in with the rest. They are listed after
+  each backup root's other files.
+- A backup writes a new list next to its copy of the database when what the list says changed:
+  use the list with the highest number that is not above that of the newest copy of the database
+  here (catalog-r<number>-<letters>.brodalf). A list that could not be written is a problem BRODALF shows
+  for the drive until a backup writes one: until then the newest list misses what was backed up.
+- checksums-r<number>-<letters>.txt has every copy here that is not sealed, with its checksum: use the one
+  with the highest number in the same way. To check the copies without BRODALF, run
+  b3sum --check checksums-r<number>-<letters>.txt  in this folder.
+
+Each line is the file in its backup root, a tab, its newest copy here (starting from this folder),
+a tab, and what it is.
+
+== Documents (from C:\Users\Public\annB\Documents): 12 files, 12 with a copy on this drive ==
+budget.xlsx	.versions\Documents\budget.v2.xlsx	a newer version; modified 2026-11-24 21:00
+done\letter 1.txt	Documents\letters\letter 1.txt	moved or renamed: the copy has the old name; modified 2026-11-04 21:00
+taxes\2026.txt	.versions\Documents\taxes\2026.v2.txt	a newer version; modified 2026-12-19 21:00
+thesis.docx	.versions\Documents\thesis.v3.docx	a newer version; modified 2026-12-19 21:00
+Deleted from the PC (their copies are still here, mixed in with the rest):
+letters\letter 7.txt	Documents\letters\letter 7.txt	deleted, last seen 2026-12-24 21:00
+
+== Pictures (from C:\Users\Public\annB\Pictures): 10 files, 10 with a copy on this drive ==
+Portugal 2026\beach 1.jpg	Pictures\summer\beach 1.jpg	moved or renamed: the copy has the old name; modified 2026-10-25 21:00
+Portugal 2026\beach 2.jpg	Pictures\summer\beach 2.jpg	moved or renamed: the copy has the old name; modified 2026-10-25 21:00
+Portugal 2026\beach 3.jpg	Pictures\summer\beach 3.jpg	moved or renamed: the copy has the old name; modified 2026-10-25 21:00
+Portugal 2026\beach 4.jpg	Pictures\summer\beach 4.jpg	moved or renamed: the copy has the old name; modified 2026-10-25 21:00
+Portugal 2026\beach 5.jpg	Pictures\summer\beach 5.jpg	moved or renamed: the copy has the old name; modified 2026-10-25 21:00
+Portugal 2026\beach 6.jpg	Pictures\summer\beach 6.jpg	moved or renamed: the copy has the old name; modified 2026-10-25 21:00
+back.jpg	.versions\Pictures\back.v2.jpg	a newer version; modified 2026-11-04 21:00
+cover.jpg	.versions\Pictures\cover.v2.jpg	a newer version; modified 2026-11-04 21:00
+

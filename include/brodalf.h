@@ -2542,8 +2542,8 @@ typedef struct {
     int64_t files_older;      /* of files, those a restore brings back only as an older version: the newest (or, with
                                  before_ms, the one current then) was never backed up or has no good copy (critique
                                  0.25.0, 42) */
-    int64_t copies_untried;   /* copies found missing, damaged or unreadable before that the plan had no time to read
-                                 again: the restore does, so it may bring back more, or newer, than this says */
+    int64_t copies_untried;   /* copies found missing, damaged or unreadable before that the plan did not read again, for want of
+                                 time or of the passphrase: the restore does, so it may bring back more, or newer, than this says */
     int64_t bytes_holes;      /* with dest_root: of the steps' bytes, holes that take no room there (critique 0.26.0, 32) */
 } bd_restore_counts;
 bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,

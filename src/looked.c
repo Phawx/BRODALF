@@ -239,46 +239,56 @@ static int put_copies(bd_catalog *cat, const struct bd_looked *l)
     return rc;
 }
 
-/* One row as it was read: changed where it is, or added. (Not replaced: on
- * a drive's row that would take its copies along.) */
-static int put_row(bd_catalog *cat, const row_was *r)
+/* A row that is not there yet is added, one that went is taken away. */
+static int put_row_new(bd_catalog *cat, const row_was *r)
 {
-    char *sql = !r->v ? sqlite3_mprintf("DELETE FROM main.\"%w\" WHERE rowid=?1", r->table)
-                      : sqlite3_mprintf("UPDATE main.\"%w\" SET (%s)=(?2", r->table, r->cols);
-    for (int c = 1; r->v && c < r->n && sql; c++) {
-        char *more = sqlite3_mprintf("%s,?%d", sql, c + 2);
-        sqlite3_free(sql);
-        sql = more;
+    sqlite3_str *s = sqlite3_str_new(cat->db);
+    if (!r->v)
+        sqlite3_str_appendf(s, "DELETE FROM main.\"%w\" WHERE rowid=?1", r->table);
+    else {
+        sqlite3_str_appendf(s, "INSERT OR REPLACE INTO main.\"%w\"(rowid,%s) VALUES(?1", r->table, r->cols);
+        for (int c = 0; c < r->n; c++) sqlite3_str_appendf(s, ",?%d", c + 2);
+        sqlite3_str_appendf(s, ")");
     }
-    if (r->v && sql) {
-        char *more = sqlite3_mprintf("%s) WHERE rowid=?1", sql);
-        sqlite3_free(sql);
-        sql = more;
-    }
+    char *sql = sqlite3_str_finish(s);
+    sqlite3_stmt *u = NULL;
     int rc = -1;
-    for (int again = 0; sql && again < 2; again++) {
-        sqlite3_stmt *u;
-        if (sqlite3_prepare_v2(cat->db, sql, -1, &u, NULL) != SQLITE_OK) break;
+    if (sql && sqlite3_prepare_v2(cat->db, sql, -1, &u, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(u, 1, r->row);
         for (int c = 0; r->v && c < r->n; c++) sqlite3_bind_value(u, c + 2, r->v[c]);
         rc = sqlite3_step(u) == SQLITE_DONE ? 0 : -1;
-        int there = !r->v || sqlite3_changes(cat->db) > 0;
-        sqlite3_finalize(u);
-        if (rc || there || again) break;
-        /* Not there yet. */
-        char *more = sqlite3_mprintf("INSERT OR REPLACE INTO main.\"%w\"(rowid,%s) VALUES(?1", r->table, r->cols);
-        for (int c = 0; c < r->n && more; c++) {
-            char *next = sqlite3_mprintf("%s,?%d", more, c + 2);
-            sqlite3_free(more);
-            more = next;
-        }
-        sqlite3_free(sql);
-        sql = more ? sqlite3_mprintf("%s)", more) : NULL;
-        sqlite3_free(more);
-        rc = -1;
     }
+    sqlite3_finalize(u);
     sqlite3_free(sql);
     return rc;
+}
+
+/* One row as it was read: changed where it is, or added. (Not replaced: on
+ * a drive's row that would take its copies along.) u: the statement of the
+ * last row (*was), used again for the same table: preparing it for each of
+ * thousands takes longer than all the rest. */
+static int put_row(bd_catalog *cat, const row_was *r, sqlite3_stmt **u, const row_was **was)
+{
+    if (!r->v) return put_row_new(cat, r);
+    if (!*was || (*was)->n != r->n || strcmp((*was)->table, r->table) != 0) {
+        sqlite3_finalize(*u);
+        *u = NULL;
+        *was = NULL;
+        sqlite3_str *s = sqlite3_str_new(cat->db);
+        sqlite3_str_appendf(s, "UPDATE main.\"%w\" SET (%s)=(?2", r->table, r->cols);
+        for (int c = 1; c < r->n; c++) sqlite3_str_appendf(s, ",?%d", c + 2);
+        sqlite3_str_appendf(s, ") WHERE rowid=?1");
+        char *sql = sqlite3_str_finish(s);
+        if (!sql || sqlite3_prepare_v2(cat->db, sql, -1, u, NULL) != SQLITE_OK) *u = NULL;
+        sqlite3_free(sql);
+        if (!*u) return -1;
+        *was = r;
+    }
+    sqlite3_bind_int64(*u, 1, r->row);
+    for (int c = 0; c < r->n; c++) sqlite3_bind_value(*u, c + 2, r->v[c]);
+    int rc = sqlite3_step(*u) == SQLITE_DONE ? 0 : -1, there = sqlite3_changes(cat->db) > 0;
+    sqlite3_reset(*u);
+    return rc || there ? rc : put_row_new(cat, r);
 }
 
 int bd_looked_put(bd_catalog *cat, struct bd_looked *l)
@@ -294,7 +304,10 @@ int bd_looked_put(bd_catalog *cat, struct bd_looked *l)
     if (own < 0) rc = -1;
     if (!rc) {
         if (sqlite3_exec(cat->db, "PRAGMA defer_foreign_keys=ON", NULL, NULL, NULL) != SQLITE_OK) rc = -1;
-        for (size_t i = 0; i < l->n_rows && !rc; i++) rc = put_row(cat, &l->rows[i]);
+        sqlite3_stmt *u = NULL;
+        const row_was *was = NULL;
+        for (size_t i = 0; i < l->n_rows && !rc; i++) rc = put_row(cat, &l->rows[i], &u, &was);
+        sqlite3_finalize(u);
         if (!rc) rc = put_copies(cat, l);
         rc = bd_txn_end(cat, own, rc == 0) != 0 || rc ? -1 : 0;
     }

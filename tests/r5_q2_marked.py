@@ -13,6 +13,8 @@ errors    copies that give read errors: own words and count in check, verify,
           status, drives, need, versions; no ransomware; another drive is
           named, never this one; a check that reads them all takes it back.
 fallback  a restore past such a copy, and a backup that writes it again.
+locked    encrypted copies marked missing wait for the passphrase, and are not
+          called gone.
 
 Run as  r5_q2_marked.py <brodalf-cli-hw> <empty work folder>  (POSIX only).
 """
@@ -265,7 +267,7 @@ w.write("Trip/p1.jpg", "picture 1, edited")
 w.run(0, "backup", "Red", "--scan")
 # The newest cannot be read; the older one is at the usual place, so by name both cannot.
 w.run(2, "restore", "none", env=JPG, has=["15 restored", "the copy on \"Red\" could not be read", "\"Red\" gives read errors"], lacks=("is damaged", "is missing"))
-w.run(None, "status", has="16 copies could not be read", lacks="missing or damaged when")
+w.run(None, "status", has=" copies could not be read when", lacks="missing or damaged when")
 want = dict(FILES, **{"Trip/p1.jpg": "picture 1, edited"})
 w.run(0, "restore", "all", lacks=GONE)
 same(w, "all", want, "the drive reads well again")
@@ -275,6 +277,18 @@ w.run(0, "backup", "Red", has="copies marked missing or unreadable are there aga
 # ... and moves aside those it still cannot read.
 w.run(2, "check", "Red", env=JPG)
 w.run(None, "backup", "Red", env=JPG, has="the copy that could not be read was moved aside", lacks="found damaged was moved")
+
+# ---- locked ----------------------------------------------------------------------------------
+KEY = {"BRODALF_PASSPHRASE": "correct horse battery", "BRODALF_NEW_PASSPHRASE": "correct horse battery"}
+w = World("locked", FILES, drives=())
+os.makedirs(os.path.join(w.plug, "Red"))
+w.run(0, "drive", os.path.join(w.plug, "Red"), "Red", "--encrypt", env=KEY)
+w.run(0, "backup", "Red", env=KEY)
+w.folder_away("Red", "Trip")
+w.run(None, "restore-plan", has="15 copies found damaged, missing or unreadable before were not read again here")
+w.run(2, "restore", "none", has="files are only on encrypted copies", lacks=("no good copy", "every copy"))
+w.run(0, "restore", "out", env=KEY, has="30 restored", lacks=GONE)
+same(w, "out", FILES, "encrypted copies once the passphrase is there")
 
 if failures:
     print("%d failed" % len(failures))

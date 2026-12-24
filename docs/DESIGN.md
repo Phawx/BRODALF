@@ -299,7 +299,7 @@ on a drive plugged in: `marked_retry` reads against their checksum, before the
 restore starts, those on plugged-in drives of the files that have no such
 copy (none are read where one has), and those that are right count again. The
 plan and catching up do the same, the plan for at most 15 seconds; how many
-it left is `bd_restore_counts.copies_untried`. A file whose good copies all fail
+it left, for want of time or of the passphrase, is `bd_restore_counts.copies_untried`. A file whose good copies all fail
 in the run itself tries its marked ones too. Restored files are written and checked under temp names and
 flushed in groups like a backup's copies (`bd_settle_new`, 4,096
 files, 64 MB or 5 seconds), so no restored file takes its name before its data is on

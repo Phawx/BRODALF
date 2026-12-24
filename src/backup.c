@@ -7327,6 +7327,7 @@ static int came_in_change(bd_catalog *cat, int64_t node_id)
  * again or this much time passed. */
 #define MARKED_PLAN_MS 15000
 #define MARKED_AGAIN_MS (10 * 60000)
+#define MARKED_LARGE ((int64_t)4 << 20)
 
 enum { MARKED_GOOD = 100, MARKED_LOCKED, MARKED_STOPPED, MARKED_GONE };
 
@@ -7540,8 +7541,21 @@ static void marked_retry(bd_catalog *cat, int64_t source_id, const char *prefix,
     if (!plan && total > ((int64_t)64 << 20)) bd_progress_begin(cat, "verify", (int64_t)n, total);
     else total = 0;
     bd_looked_begin(cat);
-    for (size_t i = 0; i < n && !stopped; i++) {
-        if (bd_cancelled(cat) || (opts && opts->stop && *opts->stop)) break;
+    /* What is found is recorded in groups, half a second long at most and
+     * never while a large file is read: a commit for each of many small
+     * files takes longer than reading them. */
+    int group = -1;
+    int64_t group_ms = 0, group_back = 0;
+    for (size_t i = 0; i <= n; i++) {
+        if (group == 1 && (i == n || stopped || v[i].bytes > MARKED_LARGE || bd_now_ms() - group_ms > 500)) {
+            if (bd_txn_end(cat, group, 1) != 0) back -= group_back; /* each file that needs one is tried again (restore_marked_copy) */
+            group = -1;
+        }
+        if (i == n || stopped) break;
+        if (bd_cancelled(cat) || (opts && opts->stop && *opts->stop)) {
+            stopped = 1;
+            continue;
+        }
         sqlite3_reset(need);
         sqlite3_bind_int64(need, 1, v[i].version_id);
         sqlite3_bind_int64(need, 2, v[i].node_id);
@@ -7553,8 +7567,15 @@ static void marked_retry(bd_catalog *cat, int64_t source_id, const char *prefix,
             left++;
             continue;
         }
+        if (group == -1 && v[i].bytes <= MARKED_LARGE) {
+            group = bd_txn_begin(cat);
+            group_ms = bd_now_ms();
+            group_back = 0;
+        }
         int found = marked_try(cat, v[i].id, plan ? began_ms - MARKED_AGAIN_MS : 0, &read);
         back += found == MARKED_GOOD;
+        group_back += found == MARKED_GOOD;
+        left += found == MARKED_LOCKED;
         stopped = found == MARKED_STOPPED || found == MARKED_GONE;
         if (total) bd_report(cat, (int64_t)i + 1, NULL, 0);
     }

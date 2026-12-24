@@ -15429,8 +15429,8 @@ static int run(int argc, char **argv)
                        (long long)counts.files_no_good_copy);
             putchar('\n');
             if (counts.copies_untried)
-                printf("%s found damaged, missing or unreadable before %s not read again here, for want of time: the restore does so,\n"
-                       "and may bring back more, or newer, than this says\n", count_of(counts.copies_untried, "copy", "copies"),
+                printf("%s found damaged, missing or unreadable before %s not read again here, for want of time or of the passphrase: the restore\n"
+                       "does so, and may bring back more, or newer, than this says\n", count_of(counts.copies_untried, "copy", "copies"),
                        counts.copies_untried == 1 ? "was" : "were");
             if (!total && !counts.files_checked)
                 printf("nothing to restore: %s\n", nothing_why(cat, source_id, rel, &ro, g_before_text));

@@ -6604,6 +6604,7 @@ typedef struct {
     bd_copy_marks marks;       /* copies found missing or damaged, recorded at the end */
     int64_t gone_id;           /* the drive that went, if one did */
     int64_t began_ms;          /* marked copies read since then are not tried again (marked_next) */
+    sqlite3_stmt *marked[2];   /* its statements, made when first needed */
     int64_t read_errors[4];    /* the drives that gave read errors, which is news: said once each */
     char *dest_root;           /* where the files go */
     int keep_both;             /* bd_restore_opts.keep_both */
@@ -7884,8 +7885,9 @@ void bd_marked_retry(bd_catalog *cat, int64_t source_id, const bd_restore_opts *
 /* In the middle of a restore: none of the copies of the version, or of other
  * files with its contents, that count is here or read back right. The next
  * marked one that does, not tried since the restore began (since): its id, 0
- * none; *locked: one is there, but needs the passphrase. */
-static int64_t marked_next(bd_catalog *cat, int64_t version_id, const char *hash, int64_t size, int64_t since, int *locked)
+ * none; *locked: one is there, but needs the passphrase. keep: its two
+ * statements, kept from file to file by a restore (NULL: made for this one). */
+static int64_t marked_next(bd_catalog *cat, sqlite3_stmt **keep, int64_t version_id, const char *hash, int64_t size, int64_t since, int *locked)
 {
     static const char *const from[] = {
         "SELECT c.id FROM copies c JOIN temp.connected k ON k.media_id=c.media_id WHERE c.version_id=?1 AND c.state<>'ok' AND NOT " WENT_WITH_WIPE("c")
@@ -7894,8 +7896,9 @@ static int64_t marked_next(bd_catalog *cat, int64_t version_id, const char *hash
         " AND c.version_id<>?1 AND c.state<>'ok' AND NOT EXISTS(SELECT 1 FROM temp.marked_read r WHERE r.copy_id=c.id AND r.at_ms>=?2) AND c.id>?3 ORDER BY c.id LIMIT 1"};
     int64_t good = 0, bytes = 0;
     for (int i = 0; i < 2 && !good; i++) {
-        sqlite3_stmt *q;
-        if (sqlite3_prepare_v2(cat->db, from[i], -1, &q, NULL) != SQLITE_OK) return 0;
+        sqlite3_stmt *q = keep ? keep[i] : NULL;
+        if (!q && sqlite3_prepare_v2(cat->db, from[i], -1, &q, NULL) != SQLITE_OK) return 0;
+        if (keep) keep[i] = q;
         for (int64_t last = 0; !good && !bd_cancelled(cat);) {
             sqlite3_reset(q);
             sqlite3_bind_int64(q, 1, version_id);
@@ -7911,7 +7914,9 @@ static int64_t marked_next(bd_catalog *cat, int64_t version_id, const char *hash
             if (found == MARKED_LOCKED && locked) *locked = 1;
             if (found == MARKED_STOPPED || found == MARKED_GONE) break;
         }
-        sqlite3_finalize(q);
+        sqlite3_reset(q);
+        sqlite3_clear_bindings(q); /* hash is the caller's */
+        if (!keep) sqlite3_finalize(q);
     }
     return good;
 }
@@ -7938,7 +7943,7 @@ static void marked_version(bd_catalog *cat, int64_t version_id, int64_t since)
         sqlite3_finalize(q);
         bd_own_end(cat, began);
     }
-    marked_next(cat, version_id, hash, size, since, NULL);
+    marked_next(cat, NULL, version_id, hash, size, since, NULL);
     free(hash);
 }
 
@@ -8088,7 +8093,7 @@ static void same_copy_drop(bd_catalog *cat, restore_run *r, const restore_file_i
 static void restore_marked_copy(bd_catalog *cat, restore_run *r, const restore_file_item *it, restore_copy **copies, size_t *n, size_t *cap,
                                 int *nomem, int *locked)
 {
-    int64_t id = it->hash ? marked_next(cat, it->version_id, it->hash, it->size, r->began_ms, locked) : 0;
+    int64_t id = it->hash ? marked_next(cat, r->marked, it->version_id, it->hash, it->size, r->began_ms, locked) : 0;
     sqlite3_stmt *q;
     if (!id || sqlite3_prepare_v2(cat->db, MARKED_COLS, -1, &q, NULL) != SQLITE_OK) return;
     sqlite3_bind_int64(q, 1, id);
@@ -8936,6 +8941,10 @@ static void restore_run_end(bd_catalog *cat, restore_run *r, bd_log_fn log, void
     sqlite3_finalize(r->same);
     sqlite3_finalize(r->elsewhere);
     sqlite3_finalize(r->checked);
+    for (int i = 0; i < 2; i++) {
+        sqlite3_finalize(r->marked[i]);
+        r->marked[i] = NULL;
+    }
     bd_store_close(r->store);
     free(r->rows);
     for (size_t i = 0; i < r->nmade; i++) free(r->made[i]);

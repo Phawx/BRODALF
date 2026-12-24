@@ -1,0 +1,508 @@
+
+
+######## recover from the old drive and restore  t=0
+windows: [('BRODALF', 'BrodalfMain')]
+* menu &Recover the database from a backup drive... True
+shot 01-recover
+    Text : Recover your database from the drive Red (Z:)?
+    Text : The newest copy there is version 9, saved 12/24/2026 3:33 PM (today). BRODALF copies it to this PC and opens it; nothing on the drive changes. What was backed up after it was saved is not in it: the scan that follows finds what changed since.
+    Button : Recover it
+    Button : Cancel
+    Button : Close
+* press 'Recover it'
+shot 02-roots-q0
+    Text : "Documents" cannot be found
+    Text : C:\e4\gui\u\Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+    Button : It is somewhere else: choose where...
+    Button : Restore it from my backup drives...
+    Button : Leave it for now
+    Button : Close
+* press 'Restore it from my backup drives...'
+shot 03-roots-q1
+    Text : Where should "Documents" go?
+    Button : Back where it was
+    Button : Into another folder...
+    Button : Cancel
+    Button : Close
+* press 'Back where it was'
+shot 04-roots-q2
+    Text : "Pictures" cannot be found
+    Text : C:\e4\gui\u\Pictures was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+    Button : It is somewhere else: choose where...
+    Button : Restore it from my backup drives...
+    Button : Leave it for now
+    Button : Close
+* press 'Restore it from my backup drives...'
+shot 05-roots-q3
+    Text : Also restore 2 files that were deleted from your backup roots?
+    Text : They were deleted from their folders after they were backed up. They come back as they were last seen.
+    Button : Restore them too
+    Button : Only the files there now
+    Button : Close
+* press 'Restore them too'
+shot 06-roots-q4
+    Text : Where should "Pictures" go?
+    Button : Back where it was
+    Button : Into another folder...
+    Button : Cancel
+    Button : Close
+* press 'Back where it was'
+shot 07-roots-q5
+    Text : 2 files were changed, renamed or deleted in two places
+    Text : 2 files were deleted in the other place, and are still here. BRODALF does not delete them; do that yourself if they are to go: /     Pictures\Trip 1\IMG_0031.jpg /     Pictures\Trip 2\IMG_0017.jpg
+    Button : They are right as they are here
+    Button : Not now
+    Button : Close
+* none of ('^Restore it from my backup', '^Back where|^Restore|^Put', '^Continue|^OK|^Yes') in dialogs
+shot 08-restored from Red
+   | &Check drive...
+   | Files at ris&k (157)...
+   | Which drive to plug in...
+   | Add another drive...
+   | -	gone:2 / -	parted:2 / -	recovered
+   | 3 warnings: show them
+   | Add backup root...
+   | What to leave out...
+   | C:\e4\gui\u\Documents
+   | ed; 0 bytes read. 2 backup roots could not be found. / 3:33:56 PM   Not looked at, as it is not plugged in: Blue. If it was backed up after 12/24/2026 3:33 PM, it holds a newer copy of the database: plug it in, and BRODALF offers to bring in what it knows. / 3:34:22 PM   Restored 77 files (1.5 MB) into C:\e4\gui\u\Documents. / 3:34:22 PM   Restored 80 files (9.5 MB) into C:\e4\gui\u\Pictures. / 3:34:22 PM   Scanning C:\e4\gui\u\Documents / 3:34:22 PM   Scanning C:\e4\gui\u\Pictures / 3:34:22 PM   Scan done: 157 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 11 MB read. 2 files were changed, renamed or deleted in two places. 2 deleted files are back as they were.
+   | Database: my.brodalf
+## restored by the window, vs w1 (Red's): want 155 got 157 missing 0 differ 0 extra 2
+    extra Pictures/Trip 1/IMG_0031.jpg
+    extra Pictures/Trip 2/IMG_0017.jpg
+
+
+######## the newer drive turns up  t=67
+shot 09-blue-q0
+    Text : 2 files were changed, renamed or deleted in two places
+    Text : 2 files were deleted in the other place, and are still here. BRODALF does not delete them; do that yourself if they are to go: /     Pictures\Trip 1\IMG_0031.jpg /     Pictures\Trip 2\IMG_0017.jpg
+    Button : They are right as they are here
+    Button : Not now
+    Button : Close
+* press 'Close'
+shot 10-blue-q1
+    Text : This drive knows backups that the open database does not
+    Text : Blue holds a copy of this database, written there 12/24/2026 3:33 PM, that was not made by the open one: it was used on another PC, say, or before the open one was recovered from an older drive. /  / The open one does not know the last backup of 10 files (4 new, 6 changed since).
+    Button : Bring in what this drive knows
+    Button : Not now
+    Button : Close
+* press 'Bring in what this drive knows'
+shot 11-blue-q2
+    Text : 9 files on this PC are not brought up to date yet
+    Text : 6 files are older versions than their last backup. / 3 backed-up files are not here. /  / They were backed up on another PC, or before the database was recovered or a backup root was pointed at another folder, or a restore has not brought them back yet: BRODALF does not count them as changed or deleted by you. /  / 1 file was renamed or moved in the other place, and has its earlier name here: /     Pictures\Trip 4\IMG_0064.jpg (there: renamed w2 IMG_0064.jpg) /  / 4 files were deleted in the other place, and are still here. BRODALF does not delete them; do that yourself if they are to go: /     Pictures\Trip 1\IMG_0031.jpg /     Pictures\Trip 2\IMG_0017.jpg /     Pictures\Trip 4\IMG_0019.jpg /     Pictures\Trip 4\IMG_0034.jpg
+    Button : Bring them up to date
+    Button : They are right as they are
+    Button : Not now
+    Button : Close
+* press 'Bring them up to date'
+shot 12-blue in
+   | &Check drive...
+   | Files at ris&k (14)...
+   | Add another drive...
+   | -	gone:2 / -	parted:4 / -	recovered
+   | 3 warnings: show them
+   | Add backup root...
+   | What to leave out...
+   | C:\e4\gui\u\Documents
+   | e knows now what Blue knew: 1 backup and 9 versions of files more. No file on this PC or on a drive was changed. Scan done: 158 files. Since the last scan: 1 new, 0 changed, 0 moved or renamed, 0 deleted; 183 KB read. 9 files are not brought up to date yet: they are older here than their last backup, or not here. 5 files were changed, renamed or deleted in two places. / 3:34:43 PM   Scanning C:\e4\gui\u\Documents / 3:34:43 PM   Scanning C:\e4\gui\u\Pictures / 3:34:43 PM   Scan done: 161 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 310 KB read. 9 files were brought up to date. 1 file has its last name now. 4 files were changed, renamed or deleted in two places.
+   | Database: my.brodalf
+* no main button Bring them up to date|Bring up to date
+## after the newer drive, vs w2: want 156 got 161 missing 0 differ 0 extra 5
+    extra Documents/after.txt
+    extra Pictures/Trip 1/IMG_0031.jpg
+    extra Pictures/Trip 2/IMG_0017.jpg
+    extra Pictures/Trip 4/IMG_0019.jpg
+    extra Pictures/Trip 4/IMG_0034.jpg
+
+
+######## copies that were away and are back  t=89
+$ restore C:\e4\one.brodalf C:/e4/r1
+  16 copies on "Red" are gone: they no longer count; the next backup to it copies the files you still have again
+"Red" is plugged in at Z:\
+restoring into C:/e4/r1: each backup root's files go into a folder of its name there (C:/e4/r1/Documents, C:/e4/r1/Pictures); --root NAME restores one root straight into it
+  C:\e4\r1\Pictures\Trip 1\IMG_0001.jpg: every copy of it was found damaged or missing, so it was not restored
+  C:\e4\r1\Pictures\Trip 1\IMG_0006.jpg: every copy of it was found damaged or missing, so it was not restored
+  C:\e4\r1\Pictures\Trip 1\IMG_0011.jpg: every copy of it was found damaged or missing, so it was not restored
+  C:\e4\r1\Pictures\Trip 1\IMG_0016.jpg: every copy of it was found damaged or missing, so it was not restored
+  C:\e4\r1\Pictures\Trip 1\IMG_0021.jpg: every copy of it was found damaged or missing, so it was not restored
+... 11 more
+[exit 2]
+
+whole at own place: 155 of 155
+$ restore C:\e4\one.brodalf C:/e4/r1
+"Red" is plugged in at Z:\
+restoring into C:/e4/r1: each backup root's files go into a folder of its name there (C:/e4/r1/Documents, C:/e4/r1/Pictures); --root NAME restores one root straight into it
+  C:\e4\r1\Pictures\Trip 1\IMG_0001.jpg: every copy of it was found damaged or missing, so it was not restored
+  C:\e4\r1\Pictures\Trip 1\IMG_0006.jpg: every copy of it was found damaged or missing, so it was not restored
+  C:\e4\r1\Pictures\Trip 1\IMG_0011.jpg: every copy of it was found damaged or missing, so it was not restored
+  C:\e4\r1\Pictures\Trip 1\IMG_0016.jpg: every copy of it was found damaged or missing, so it was not restored
+  C:\e4\r1\Pictures\Trip 1\IMG_0021.jpg: every copy of it was found damaged or missing, so it was not restored
+  C:\e4\r1\Pictures\Trip 1\IMG_0026.jpg: every copy of it was found damaged or missing, so it was not restored
+... 10 more
+[exit 2]
+
+windows: [('BRODALF', '#32770'), ('one.brodalf - BRODALF', 'BrodalfMain')]
+shot 13-open1-q0
+    Text : "Documents" cannot be found
+    Text : C:\e4\gui\u\Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+    Button : It is somewhere else: choose where...
+    Button : Restore it from my backup drives...
+    Button : Leave it for now
+    Button : Close
+* press 'Leave it for now'
+shot 14-open1-q1
+    Text : "Pictures" cannot be found
+    Text : C:\e4\gui\u\Pictures was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+    Button : It is somewhere else: choose where...
+    Button : Restore it from my backup drives...
+    Button : Leave it for now
+    Button : Close
+* press 'Leave it for now'
+shot 15-trip1 back
+   | &Check drive...
+   | Files at ris&k (155)...
+   | Where is Documents now?...
+   | 0	missing:1 / 1	missing:2 / -	gone:2
+   | Where is it now?...
+   | Add backup root...
+   | What to leave out...
+   | C:\e4\gui\u\Documents
+   | 12 items   ·   Not on this PC: restore it from the drives its copies are on   ·   1 faded: no drive that is plugged in has it
+   | Show what went wrong
+   | you press Back up. / 3:34:55 PM   1 backup drive is plugged in. / 3:34:55 PM   Red is plugged in. / 3:34:56 PM   Scanning C:\e4\gui\u\Documents / 3:34:56 PM   Backup root C:\e4\gui\u\Documents cannot be reached, so it was skipped. Nothing in it was marked deleted. / 3:34:56 PM   Scanning C:\e4\gui\u\Pictures / 3:34:56 PM   Backup root C:\e4\gui\u\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted. / 3:34:56 PM   2 backup roots could not be found; nothing in them was marked deleted. / 3:34:56 PM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+   | Database: one.brodalf
+* menu Res&tore	Ctrl+6 True
+shot 16-restoretab
+   | &Check drive...
+   | Files at ris&k (155)...
+   | Where is Documents now?...
+   | 0	missing:1 / 1	missing:2 / -	gone:2
+   | Where is it now?...
+   | Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.
+   | Restore what is selected in Files...
+   | Restore everything...
+   | Restore deleted files...
+   | Restore the changed files as they were...
+   | Continue the restore that waits for drives
+   | Selected on the Files tab: C:\e4\gui\u\Documents / Restoring it takes these drives, in this order: /     1. Red: 77 files (1.5 MB), plugged in
+   | Files that restores left alone: none.
+   | Open in Explorer
+   | Show them in a window...
+   | Clear this list
+   | Show what went wrong
+   | you press Back up. / 3:34:55 PM   1 backup drive is plugged in. / 3:34:55 PM   Red is plugged in. / 3:34:56 PM   Scanning C:\e4\gui\u\Documents / 3:34:56 PM   Backup root C:\e4\gui\u\Documents cannot be reached, so it was skipped. Nothing in it was marked deleted. / 3:34:56 PM   Scanning C:\e4\gui\u\Pictures / 3:34:56 PM   Backup root C:\e4\gui\u\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted. / 3:34:56 PM   2 backup roots could not be found; nothing in them was marked deleted. / 3:34:56 PM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+   | Database: one.brodalf
+* main button 'Restore everything...'
+shot 17-rest0
+    Text : Also restore 1 file that was deleted from your backup roots?
+    Text : It was deleted from its folder after it was backed up. It comes back as it was last seen.
+    Button : Restore it too
+    Button : Only the files there now
+    Button : Close
+* press 'Restore it too'
+shot 18-folderpick
+    Button : &Help
+    Button : View Slider
+    Button : Organize
+    Button : New folder
+    Button : Line up
+    Button : Page down
+    Button : Line down
+    Button : Filter dropdown
+    Text : No items match your search.
+    Text : Each backup root gets a folder named after it; nothing there is overwritten.
+    Text : Folder:
+    Button : Choose this folder
+    Button : Cancel
+    Button : Back (Alt + Left Arrow)
+    Button : Forward (Alt + Right Arrow)
+    Button : Recent locations
+    Button : Up to "e4" (Alt + Up Arrow)
+    Button : Previous Locations
+    Button : Refresh "new" (F5)
+    Button : Search
+    Button : Close
+shot 19-folderpick
+    Button : &Help
+    Button : View Slider
+    Button : Organize
+    Button : New folder
+    Button : Line up
+    Button : Page up
+    Button : Page down
+    Button : Line down
+    Button : Filter dropdown
+    Text : No items match your search.
+    Text : Each backup root gets a folder named after it; nothing there is overwritten.
+    Text : Folder:
+    Button : Choose this folder
+    Button : Cancel
+    Button : Back to new (Alt + Left Arrow)
+    Button : Forward (Alt + Right Arrow)
+    Button : Recent locations
+    Button : Up to "e4" (Alt + Up Arrow)
+    Button : Previous Locations
+    Button : Refresh "r2" (F5)
+    Button : Search
+    Button : Close
+shot 20-folderpick
+    Button : &Help
+    Button : View Slider
+    Button : Organize
+    Button : New folder
+    Button : Line up
+    Button : Page up
+    Button : Page down
+    Button : Line down
+    Button : Filter dropdown
+    Text : No items match your search.
+    Text : Each backup root gets a folder named after it; nothing there is overwritten.
+    Text : Folder:
+    Button : Choose this folder
+    Button : Cancel
+    Button : Back to new (Alt + Left Arrow)
+    Button : Forward (Alt + Right Arrow)
+    Button : Recent locations
+    Button : Up to "e4" (Alt + Up Arrow)
+    Button : Previous Locations
+    Button : Refresh "r2" (F5)
+    Button : Search
+    Button : Close
+shot 21-folderpick
+    Button : &Help
+    Button : View Slider
+    Button : Organize
+    Button : New folder
+    Button : Line up
+    Button : Page up
+    Button : Page down
+    Button : Line down
+    Button : Filter dropdown
+    Text : No items match your search.
+    Text : Each backup root gets a folder named after it; nothing there is overwritten.
+    Text : Folder:
+    Button : Choose this folder
+    Button : Cancel
+    Button : Back to new (Alt + Left Arrow)
+    Button : Forward (Alt + Right Arrow)
+    Button : Recent locations
+    Button : Up to "e4" (Alt + Up Arrow)
+    Button : Previous Locations
+    Button : Refresh "r2" (F5)
+    Button : Search
+    Button : Close
+shot 22-folderpick
+    Button : &Help
+    Button : View Slider
+    Button : Organize
+    Button : New folder
+    Button : Line up
+    Button : Page up
+    Button : Page down
+    Button : Line down
+    Button : Filter dropdown
+    Text : No items match your search.
+    Text : Each backup root gets a folder named after it; nothing there is overwritten.
+    Text : Folder:
+    Button : Choose this folder
+    Button : Cancel
+    Button : Back to new (Alt + Left Arrow)
+    Button : Forward (Alt + Right Arrow)
+    Button : Recent locations
+    Button : Up to "e4" (Alt + Up Arrow)
+    Button : Previous Locations
+    Button : Refresh "r2" (F5)
+    Button : Search
+    Button : Close
+shot 23-restored r2
+   | &Check drive...
+   | Files at ris&k (155)...
+   | Where is Documents now?...
+   | 0	missing:1 / 1	missing:2 / -	gone:2
+   | Where is it now?...
+   | Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.
+   | Restore what is selected in Files...
+   | Restore everything...
+   | Restore deleted files...
+   | Restore the changed files as they were...
+   | Continue the restore that waits for drives
+   | Selected on the Files tab: C:\e4\gui\u\Documents / Restoring it takes these drives, in this order: /     1. Red: 77 files (1.5 MB), plugged in
+   | Files that restores left alone: none.
+   | Open in Explorer
+   | Show them in a window...
+   | Clear this list
+   | Show what went wrong
+   | 3:34:55 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up. / 3:34:55 PM   1 backup drive is plugged in. / 3:34:55 PM   Red is plugged in. / 3:34:56 PM   Scanning C:\e4\gui\u\Documents / 3:34:56 PM   Backup root C:\e4\gui\u\Documents cannot be reached, so it was skipped. Nothing in it was marked deleted. / 3:34:56 PM   Scanning C:\e4\gui\u\Pictures / 3:34:56 PM   Backup root C:\e4\gui\u\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted. / 3:34:56 PM   2 backup roots could not be found; nothing in them was marked deleted. / 3:34:56 PM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+   | Database: one.brodalf
+## window restore, copies whole on Red: want 155 got 0 missing 155 differ 0 extra 0
+    missing Documents/empty.txt
+    missing Documents/same A.pdf
+    missing Documents/Ünïcode – ñandú 日本.txt
+    missing Documents/deep/er/same B.pdf
+    missing Documents/new w1/n0.txt
+    missing Documents/new w1/n1.txt
+did not close by itself
+$ check C:\e4\one.brodalf Z:\
+check: 163 copies: 163 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ restore C:\e4\one.brodalf C:/e4/r3
+"Red" is plugged in at Z:\
+restoring into C:/e4/r3: each backup root's files go into a folder of its name there (C:/e4/r3/Documents, C:/e4/r3/Pictures); --root NAME restores one root straight into it
+restore: 155 restored (11 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+## after a check: want 155 got 155 missing 0 differ 0 extra 0
+
+
+######## the newest database copy on Red is damaged  t=173
+['catalog-r00000004-71ac82a1.brodalf', 'catalog-r00000007-71ac82a1.brodalf', 'catalog-r00000009-71ac82a1.brodalf']
+windows: [('BRODALF', '#32770'), ('BRODALF', 'BrodalfMain')]
+shot 24-start4
+    Text : Which database do you want to use?
+    Text : A database records every file in your backup roots and which drives hold a copy of it. It never holds the files themselves.
+    Button : Open the last database
+    Button : Open a database...
+    Button : Create a new database...
+    Button : Recover the database from a backup drive...
+    CheckBox : Always open the last database when BRODALF starts
+    Button : Cancel
+    Button : Close
+* press 'Cancel'
+* menu &Recover the database from a backup drive... True
+shot 25-recover
+    Text : Recover your database from the drive Red (Z:)?
+    Text : The newest copy there is version 9, saved 12/24/2026 3:33 PM (today). BRODALF copies it to this PC and opens it; nothing on the drive changes. What was backed up after it was saved is not in it: the scan that follows finds what changed since.
+    Button : Recover it
+    Button : Cancel
+    Button : Close
+* press 'Recover it'
+shot 26-four-q0
+    Text : The newest copy of your database is damaged, so BRODALF opened the newest one that opens, from the drive Red (Z:): version 7, saved 12/24/2026 3:33 PM. /  / What was backed up after it was saved is not in it. The scan that follows finds it again where the files are still in their folders on this PC. /  / Files backed up later may be on the drive although this database does not list them, and a restore does not bring them back. They are in Z:\BRODALF\23bf7aa2-0fca-48b5-9a7d-84d21fdaaeb6: the file newest-copies-r00000009-71ac82a1.txt there names where the newest copy of each file is.
+    Button : OK
+    Button : Close
+* press 'OK'
+shot 27-four-q1
+    Text : "Documents" cannot be found
+    Text : C:\e4\gui\u\Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+    Button : It is somewhere else: choose where...
+    Button : Restore it from my backup drives...
+    Button : Leave it for now
+    Button : Close
+* press 'Restore it from my backup drives...'
+shot 28-four-q2
+    Text : Where should "Documents" go?
+    Button : Back where it was
+    Button : Into another folder...
+    Button : Cancel
+    Button : Close
+* press 'Back where it was'
+shot 29-four-q3
+    Text : "Pictures" cannot be found
+    Text : C:\e4\gui\u\Pictures was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+    Button : It is somewhere else: choose where...
+    Button : Restore it from my backup drives...
+    Button : Leave it for now
+    Button : Close
+* press 'Restore it from my backup drives...'
+shot 30-four-q4
+    Text : Where should "Pictures" go?
+    Button : Back where it was
+    Button : Into another folder...
+    Button : Cancel
+    Button : Close
+* press 'Back where it was'
+shot 31-four restored
+   | &Check drive...
+   | Files at ris&k (154)...
+   | Which drive to plug in...
+   | Add another drive...
+   | 1 warning: show it
+   | Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.
+   | Restore what is selected in Files...
+   | Restore everything...
+   | Restore deleted files...
+   | Restore the changed files as they were...
+   | Continue the restore that waits for drives
+   | Selected on the Files tab: C:\e4\gui\u\Documents / Restoring it takes these drives, in this order: /     1. Red: 74 files (1.4 MB), plugged in /  / Last restores, today at 3:36 PM: /     Restored 74 files (1.4 MB) into C:\e4\gui\u\Documents. /     Restored 80 files (9.5 MB) into C:\e4\gui\u\Pictures.
+   | Files that restores left alone: none.
+   | Open in Explorer
+   | Show them in a window...
+   | Clear this list
+   | 3:36:31 PM   Database recovered from the drive Red (Z:), the copy saved 12/24/2026 3:33 PM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved. / 3:36:31 PM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again. / 3:36:31 PM   Files backed up later may be on the drive although this database does not list them, and a restore does not bring them back. They are in Z:\BRODALF\23bf7aa2-0fca-48b5-9a7d-84d21fdaaeb6: the file newest-copies-r00000009-71ac82a1.txt there names where the newest copy of each file is. / 3:36:39 PM   1 backup drive is plugged in. / 3:36:39 PM   Red is plugged in. / 3:36:39 PM   Scanning C:\e4\gui\u\Documents / 3:36:39 PM   Backup root C:\e4\gui\u\Documents cannot be reached, so it was skipped. Nothing in it was marked deleted. / 3:36:39 PM   Scanning C:\e4\gui\u\Pictures / 3:36:39 PM   Backup root C:\e4\gui\u\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted. / 3:36:39 PM   2 backup roots could not be found; nothing in them was marked deleted. / 3:36:39 PM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found. / 3:36:39 PM   Not looked at, as it is not plugged in: Blue. If it was backed up after 12/24/2026 3:33 PM, it holds a newer copy of the database: plug it in, and BRODALF offers to bring in what it knows. / 3:36:57 PM   Restored 74 files (1.4 MB) into C:\e4\gui\u\Documents. / 3:36:57 PM   Restored 80 files (9.5 MB) into C:\e4\gui\u\Pictures. / 3:36:57 PM   Scanning C:\e4\gui\u\Documents / 3:36:57 PM   Scanning C:\e4\gui\u\Pictures / 3:36:57 PM   Scan done: 154 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 11 MB read.
+   | Database: four.brodalf
+## restored from the older database copy: want 155 got 154 missing 4 differ 6 extra 3
+    missing Documents/new w1/n0.txt
+    missing Documents/new w1/n1.txt
+    missing Documents/new w1/n2.txt
+    missing Pictures/Trip 4/renamed w1 IMG_0074.jpg
+    differ Documents/Year 2018/letter 42.docx
+    differ Documents/Year 2018/letter 48.docx
+    differ Documents/Year 2019/letter 07.docx
+    differ Documents/Year 2021/letter 63.docx
+    differ Documents/Year 2021/letter 69.docx
+    differ Documents/Year 2023/letter 17.docx
+    extra Pictures/Trip 1/IMG_0031.jpg
+    extra Pictures/Trip 2/IMG_0017.jpg
+    extra Pictures/Trip 4/IMG_0074.jpg
+* main button '&Scan now'
+shot 32-four scanned
+   | &Check drive...
+   | Files at ris&k (154)...
+   | Which drive to plug in...
+   | Add another drive...
+   | 1 warning: show it
+   | Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.
+   | Restore what is selected in Files...
+   | Restore everything...
+   | Restore deleted files...
+   | Restore the changed files as they were...
+   | Continue the restore that waits for drives
+   | Selected on the Files tab: C:\e4\gui\u\Documents / Restoring it takes these drives, in this order: /     1. Red: 74 files (1.4 MB), plugged in /  / Last restores, today at 3:36 PM: /     Restored 74 files (1.4 MB) into C:\e4\gui\u\Documents. /     Restored 80 files (9.5 MB) into C:\e4\gui\u\Pictures.
+   | Files that restores left alone: none.
+   | Open in Explorer
+   | Show them in a window...
+   | Clear this list
+   | 3:36:31 PM   Database recovered from the drive Red (Z:), the copy saved 12/24/2026 3:33 PM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved. / 3:36:31 PM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again. / 3:36:31 PM   Files backed up later may be on the drive although this database does not list them, and a restore does not bring them back. They are in Z:\BRODALF\23bf7aa2-0fca-48b5-9a7d-84d21fdaaeb6: the file newest-copies-r00000009-71ac82a1.txt there names where the newest copy of each file is. / 3:36:39 PM   1 backup drive is plugged in. / 3:36:39 PM   Red is plugged in. / 3:36:39 PM   Scanning C:\e4\gui\u\Documents / 3:36:39 PM   Backup root C:\e4\gui\u\Documents cannot be reached, so it was skipped. Nothing in it was marked deleted. / 3:36:39 PM   Scanning C:\e4\gui\u\Pictures / 3:36:39 PM   Backup root C:\e4\gui\u\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted. / 3:36:39 PM   2 backup roots could not be found; nothing in them was marked deleted. / 3:36:39 PM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found. / 3:36:39 PM   Not looked at, as it is not plugged in: Blue. If it was backed up after 12/24/2026 3:33 PM, it holds a newer copy of the database: plug it in, and BRODALF offers to bring in what it knows. / 3:36:57 PM   Restored 74 files (1.4 MB) into C:\e4\gui\u\Documents. / 3:36:57 PM   Restored 80 files (9.5 MB) into C:\e4\gui\u\Pictures. / 3:36:57 PM   Scanning C:\e4\gui\u\Documents / 3:36:57 PM   Scanning C:\e4\gui\u\Pictures / 3:36:57 PM   Scan done: 154 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 11 MB read. / 3:37:00 PM   Scanning C:\e4\gui\u\Documents / 3:37:00 PM   Scanning C:\e4\gui\u\Pictures / 3:37:00 PM   Scan done: 154 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+   | Database: four.brodalf
+$ status C:\e4\four\four.brodalf
+Blue
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     154 files (11 MB)
+  last backup:   never
+  last check:    never
+  database copy: revision 5, written 2026-12-24 15:33
+  database:      1 copy of the database (9.9 KB; the newest 9.9 KB), as counted 2026-12-24
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    154 files (11 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-24 15:33: 154 copied
+  last check:    never
+  database copy: revision 7, written 2026-12-24 15:33
+  database:      3 copies of the database (81 KB; the newest 37 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 154 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  154 of 154 files, 11 MB of 11 MB, on "Red"; 154 written, not read back yet
+backup 2: [....................]   0%  0 of 154 files, 0 bytes of 11 MB
+  # read back from the drive, + written but not read back yet: verify C:\e4\four\four.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ need C:\e4\four\four.brodalf
+154 of 154 files (11 MB) have fewer than 2 copies in 2 places
+plug in next, and back up to it:
+  Blue: would help 154 files (11 MB), 575 MB free, room for all of it
+  brodalf-cli backup C:\e4\four\four.brodalf "Blue"  (once it is plugged in)
+which files: brodalf-cli at-risk C:\e4\four\four.brodalf
+[exit 2]
+
+$ search C:\e4\four\four.brodalf new w1
+"Red" is plugged in at Z:\
+nothing matches
+[exit 0]
+

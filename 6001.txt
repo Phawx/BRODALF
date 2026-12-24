@@ -1,0 +1,565 @@
+# unplug red
+# unplug blue
+# unplug green
+$ brodalf-cli new pc.brodalf C:\w\6001\homedir\Docs C:\w\6001\homedir\Pics
+will back up C:\w\6001\homedir\Docs
+will back up C:\w\6001\homedir\Pics
+created pc.brodalf (database 8db60fb4-79ff-4d7c-9131-0c94e0936eb0)
+scan it next:  brodalf-cli scan pc.brodalf [exit 0]
+
+# plug red
+$ brodalf-cli drive pc.brodalf Z:\ Red
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test pc.brodalf Z:\ write [exit 0]
+
+# plug blue
+$ brodalf-cli drive pc.brodalf Y:\ Blue
+set up Y:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test pc.brodalf Y:\ write [exit 0]
+
+# plug green
+$ brodalf-cli drive pc.brodalf X:\ Green
+set up X:\ as "Green"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test pc.brodalf X:\ write [exit 0]
+
+$ brodalf-cli scan pc.brodalf
+  scanning C:\w\6001\homedir\Docs
+  scanning C:\w\6001\homedir\Pics
+scanned 22 files in 9 folders: 22 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors [exit 0]
+
+$ brodalf-cli backup pc.brodalf Z:\
+backup: 22 copied (294 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  22 of 22 files, 294 KB of 294 KB, on "Red"; 22 written, not read back yet
+backup 2: [....................]   0%  0 of 22 files, 0 bytes of 294 KB
+  # read back from the drive, + written but not read back yet: verify pc.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again) [exit 0]
+
+# unplug red
+$ brodalf-cli backup pc.brodalf Y:\
+backup: 22 copied (294 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  22 of 22 files, 294 KB of 294 KB, on "Red"; 22 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  22 of 22 files, 294 KB of 294 KB, on "Blue"; 22 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify pc.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back [exit 0]
+
+# unplug blue
+$ brodalf-cli backup pc.brodalf X:\
+backup: 22 copied (294 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  22 of 22 files, 294 KB of 294 KB, on "Red"; 22 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  22 of 22 files, 294 KB of 294 KB, on "Blue"; 22 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify pc.brodalf "Green" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back [exit 0]
+
+# unplug green
+  * rename C:\w\6001\homedir\Pics\work\2024\cv final.jpg -> C:\w\6001\homedir\Pics\work\2024\plan.jpg
+$ brodalf-cli scan pc.brodalf
+  scanning C:\w\6001\homedir\Docs
+  scanning C:\w\6001\homedir\Pics
+  moved or renamed, copies kept: Pics/work/2024/cv final.jpg -> Pics/work/2024/plan.jpg
+scanned 22 files in 9 folders: 0 new, 0 changed, 1 moved or renamed, 0 deleted, 0 skipped, 0 errors [exit 0]
+
+  * del C:\w\6001\homedir\Pics\work\2024\list final.txt
+  * swap C:\w\6001\homedir\Pics\trip\plan2.jpg <-> C:\w\6001\homedir\Docs\a\cv final.xlsx
+  * edit C:\w\6001\homedir\Pics\letter_old.xlsx
+# plug green
+$ brodalf-cli scan pc.brodalf
+  scanning C:\w\6001\homedir\Docs
+  scanning C:\w\6001\homedir\Pics
+scanned 21 files in 9 folders: 0 new, 3 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget) [exit 0]
+
+$ brodalf-cli backup pc.brodalf X:\ --accept-changes
+backup: 3 copied (39 KB), 0 already there, 0 failed
+3 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  21 of 21 files, 289 KB of 289 KB, on "Green"; 21 written, not read back yet
+backup 2: [+++++++++++++++++...]  86%  18 of 21 files, 249 KB of 289 KB, on "Red"; 18 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify pc.brodalf "Green" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back [exit 0]
+
+# unplug green
+  * rename+newfile C:\w\6001\homedir\Pics\notes1.jpg -> C:\w\6001\homedir\Pics\list.xlsx
+  * new C:\w\6001\homedir\Docs\a\budget1.xlsx
+  * save-by-rename C:\w\6001\homedir\Pics\list.xlsx
+  * move C:\w\6001\homedir\Docs\work\2024\song_old.txt -> C:\w\6001\homedir\Pics\song_old.txt
+  * edit C:\w\6001\homedir\Docs\a\budget1.xlsx
+$ brodalf-cli scan pc.brodalf
+  scanning C:\w\6001\homedir\Docs
+  scanning C:\w\6001\homedir\Pics
+  moved or renamed, copies kept: Docs/work/2024/song_old.txt -> Pics/song_old.txt
+scanned 23 files in 9 folders: 2 new, 1 changed, 1 moved or renamed, 0 deleted, 0 skipped, 0 errors [exit 0]
+
+  * edit C:\w\6001\homedir\Docs\work\list.jpg
+# plug blue
+$ brodalf-cli scan pc.brodalf
+  scanning C:\w\6001\homedir\Docs
+  scanning C:\w\6001\homedir\Pics
+scanned 23 files in 9 folders: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors [exit 0]
+
+$ brodalf-cli backup pc.brodalf Y:\ --accept-changes
+backup: 7 copied (40 KB), 0 already there, 0 failed
+5 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  23 of 23 files, 286 KB of 286 KB, on "Blue"; 23 written, not read back yet
+backup 2: [+++++++++++++++++++.]  99%  19 of 23 files, 286 KB of 286 KB, on "Green"; 19 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify pc.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back [exit 0]
+
+# unplug blue
+  * save-by-rename C:\w\6001\homedir\Docs\a\report_old.xlsx
+  * save-by-rename C:\w\6001\homedir\Pics\work\2024\notes2.txt
+  * edit C:\w\6001\homedir\Docs\a\plan1.jpg
+  * new C:\w\6001\homedir\Pics\budget_old.docx
+  * copy over C:\w\6001\homedir\Pics\trip\photo1.txt -> C:\w\6001\homedir\Docs\a\cv final.xlsx
+  * save-by-rename C:\w\6001\homedir\Docs\a\plan1.jpg
+  * edit C:\w\6001\homedir\Docs\a\cv final.xlsx
+  * move C:\w\6001\homedir\Docs\trip\cv.docx -> C:\w\6001\homedir\Docs\work\2024\cv.docx
+  * save-by-rename C:\w\6001\homedir\Docs\a\plan_old.xlsx
+# plug red
+# plug blue
+# plug green
+$ brodalf-cli scan pc.brodalf
+  scanning C:\w\6001\homedir\Docs
+  scanning C:\w\6001\homedir\Pics
+  moved or renamed, copies kept: Docs/trip/cv.docx -> Docs/work/2024/cv.docx
+scanned 24 files in 9 folders: 1 new, 5 changed, 1 moved or renamed, 0 deleted, 0 skipped, 0 errors [exit 0]
+
+$ brodalf-cli backup pc.brodalf Z:\ --accept-changes
+backup: 12 copied (85 KB), 0 already there, 0 failed
+9 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  24 of 24 files, 325 KB of 325 KB, on "Red"; 24 written, not read back yet
+backup 2: [+++++++++++++++++...]  86%  18 of 24 files, 280 KB of 325 KB, on "Blue"; 18 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify pc.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back [exit 0]
+
+$ brodalf-cli backup pc.brodalf Y:\ --accept-changes
+backup: 6 copied (45 KB), 0 already there, 0 failed
+5 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  24 of 24 files, 325 KB of 325 KB, on "Red"; 24 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  24 of 24 files, 325 KB of 325 KB, on "Blue"; 24 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify pc.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back [exit 0]
+
+$ brodalf-cli backup pc.brodalf X:\ --accept-changes
+backup: 10 copied (45 KB), 0 already there, 0 failed
+7 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  24 of 24 files, 325 KB of 325 KB, on "Red"; 24 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  24 of 24 files, 325 KB of 325 KB, on "Blue"; 24 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify pc.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back [exit 0]
+
+# unplug red
+# unplug blue
+# unplug green
+  * copy C:\w\6001\homedir\Pics\work\2024\notes2.txt -> C:\w\6001\homedir\Pics\trip\notes2.txt
+  * revert C:\w\6001\homedir\Pics\budget_old.docx to some older contents
+  * copy C:\w\6001\homedir\Pics\letter_old.xlsx -> C:\w\6001\homedir\Pics\letter_old - Copy.xlsx
+  * save-by-rename C:\w\6001\homedir\Pics\work\2024\notes2.txt
+  * new C:\w\6001\homedir\Pics\trip\cv.jpg
+# plug red
+$ brodalf-cli scan pc.brodalf
+  scanning C:\w\6001\homedir\Docs
+  scanning C:\w\6001\homedir\Pics
+scanned 27 files in 9 folders: 1 new, 2 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+2 files are not new: each is the same as a file already backed up, and they get copies
+of their own at the next backup [exit 0]
+
+$ brodalf-cli backup pc.brodalf Z:\ --accept-changes
+backup: 5 copied (42 KB), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  27 of 27 files, 364 KB of 364 KB, on "Red"; 27 written, not read back yet
+backup 2: [+++++++++++++++++...]  88%  22 of 27 files, 322 KB of 364 KB, on "Blue"; 22 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify pc.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back [exit 0]
+
+# unplug red
+  * copy over C:\w\6001\homedir\Pics\letter_old - Copy.xlsx -> C:\w\6001\homedir\Pics\trip\cv.jpg
+  * move C:\w\6001\homedir\Pics\budget_old.docx -> C:\w\6001\homedir\Pics\work\budget_old.docx
+  * copy C:\w\6001\homedir\Pics\work\plan_old.xlsx -> C:\w\6001\homedir\Pics\work\plan_old - Copy.xlsx
+  * edit C:\w\6001\homedir\Docs\trip\notes final.txt
+  * rename C:\w\6001\homedir\Pics\work\plan_old - Copy.xlsx -> C:\w\6001\homedir\Pics\work\plan2.docx
+# plug blue
+$ brodalf-cli scan pc.brodalf
+  scanning C:\w\6001\homedir\Docs
+  scanning C:\w\6001\homedir\Pics
+  moved or renamed, copies kept: Pics/budget_old.docx -> Pics/work/budget_old.docx
+scanned 28 files in 9 folders: 0 new, 2 changed, 1 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup [exit 0]
+
+$ brodalf-cli backup pc.brodalf Y:\ --accept-changes
+backup: 7 copied (42 KB), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  28 of 28 files, 364 KB of 364 KB, on "Blue"; 28 written, not read back yet
+backup 2: [+++++++++++++++++++.]  99%  25 of 28 files, 364 KB of 364 KB, on "Red"; 25 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify pc.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back [exit 0]
+
+# unplug blue
+  * new C:\w\6001\homedir\Docs\budget_old.xlsx
+  * rename+newfile C:\w\6001\homedir\Docs\a\cv final.xlsx -> C:\w\6001\homedir\Docs\a\budget_old.xlsx
+  * edit C:\w\6001\homedir\Docs\work\list.jpg
+# plug red
+$ brodalf-cli scan pc.brodalf
+  scanning C:\w\6001\homedir\Docs
+  scanning C:\w\6001\homedir\Pics
+scanned 30 files in 9 folders: 1 new, 2 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup [exit 0]
+
+$ brodalf-cli backup pc.brodalf Z:\ --accept-changes
+backup: 7 copied (81 KB), 0 already there, 0 failed
+4 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  30 of 30 files, 445 KB of 445 KB, on "Red"; 30 written, not read back yet
+backup 2: [++++++++++++++++....]  81%  26 of 30 files, 364 KB of 445 KB, on "Blue"; 26 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify pc.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back [exit 0]
+
+# unplug red
+  * copy C:\w\6001\homedir\Docs\work\2024\report (1).txt -> C:\w\6001\homedir\Docs\work\2024\report (1) - Copy.txt
+  * rotate C:\w\6001\homedir\Docs\a\budget1.xlsx -> C:\w\6001\homedir\Docs\a\budget1_old.xlsx
+  * edit C:\w\6001\homedir\Docs\work\list.jpg
+  * deldir C:\w\6001\homedir\Docs\trip
+  * edit C:\w\6001\homedir\Pics\trip\budget1.jpg
+  * edit C:\w\6001\homedir\Pics\work\2024\plan.jpg
+  * renamedir C:\w\6001\homedir\Pics\work -> C:\w\6001\homedir\Pics\new1
+  * rename+newfile C:\w\6001\homedir\Docs\a\report_old.xlsx -> C:\w\6001\homedir\Docs\a\budget_old.docx
+$ brodalf-cli scan pc.brodalf
+  scanning C:\w\6001\homedir\Docs
+  scanning C:\w\6001\homedir\Pics
+  moved or renamed, copies kept: 5 files from Pics/work to Pics/new1
+scanned 32 files in 8 folders: 1 new, 4 changed, 5 moved or renamed, 2 deleted, 0 skipped, 0 errors
+3 files are not new: each is the same as a file already backed up, and they get copies
+of their own at the next backup
+2 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget) [exit 0]
+
+  * edit C:\w\6001\homedir\Pics\notes1.jpg
+# plug red
+# plug green
+# plug blue
+$ brodalf-cli scan pc.brodalf
+  scanning C:\w\6001\homedir\Docs
+  scanning C:\w\6001\homedir\Pics
+scanned 32 files in 8 folders: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors [exit 0]
+
+$ brodalf-cli backup pc.brodalf Z:\ --accept-changes
+backup: 9 copied (199 KB), 0 already there, 0 failed
+5 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  32 of 32 files, 524 KB of 524 KB, on "Red"; 32 written, not read back yet
+backup 2: [++++++++++..........]  54%  20 of 32 files, 283 KB of 524 KB, on "Blue"; 20 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify pc.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back [exit 0]
+
+$ brodalf-cli backup pc.brodalf X:\ --accept-changes
+backup: 18 copied (283 KB), 0 already there, 0 failed
+6 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  32 of 32 files, 524 KB of 524 KB, on "Red"; 32 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  32 of 32 files, 524 KB of 524 KB, on "Green"; 32 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify pc.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back [exit 0]
+
+$ brodalf-cli backup pc.brodalf Y:\ --accept-changes
+backup: 12 copied (241 KB), 0 already there, 0 failed
+6 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  32 of 32 files, 524 KB of 524 KB, on "Red"; 32 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  32 of 32 files, 524 KB of 524 KB, on "Blue"; 32 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify pc.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back [exit 0]
+
+# unplug red
+# unplug green
+# unplug blue
+########## PC LOST. last backup on blue ; per drive: {'red': 32, 'blue': 32, 'green': 32}
+# mode restore-then-move other user kill 0
+# plug blue
+# plug green
+$ brodalf-cli recover Y:\ X:\ new.brodalf
+looking for database copies in Y:\
+  database 8db60fb4-79ff-4d7c-9131-0c94e0936eb0: revision 30, saved 2026-12-24 20:46 (Y:/BRODALF/8db60fb4-79ff-4d7c-9131-0c94e0936eb0/catalog-r00000030-3a7eba02.brodalf)
+    32 files in Docs, Pics
+looking for database copies in X:\
+  database 8db60fb4-79ff-4d7c-9131-0c94e0936eb0: revision 29, saved 2026-12-24 20:46 (X:/BRODALF/8db60fb4-79ff-4d7c-9131-0c94e0936eb0/catalog-r00000029-3a7eba02.brodalf)
+    32 files in Docs, Pics
+  scanning C:\w\6001\homedir\Docs
+  backup root C:\w\6001\homedir\Docs is not reachable; skipped (nothing marked deleted)
+  scanning C:\w\6001\homedir\Pics
+  backup root C:\w\6001\homedir\Pics is not reachable; skipped (nothing marked deleted)
+recovered the database to new.brodalf from Y:/BRODALF/8db60fb4-79ff-4d7c-9131-0c94e0936eb0/catalog-r00000030-3a7eba02.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as it is not plugged in: "Red". If it was backed up after 2026-12-24 20:46, it holds a newer
+copy of the database: plug it in, and bring in what that knows:  brodalf-cli take-in new.brodalf <drive>
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check new.brodalf "Blue"
+  brodalf-cli check new.brodalf "Green"
+  brodalf-cli check new.brodalf "Red"
+  Docs was at C:\w\6001\homedir\Docs, which is not there now
+  Pics was at C:\w\6001\homedir\Pics, which is not there now
+point those at where they are now with root-move, or restore them from the drives [exit 0]
+
+$ brodalf-cli backup new.brodalf X:\
+  backup root C:\w\6001\homedir\Docs is left out of this backup: its folder cannot be found
+  backup root C:\w\6001\homedir\Pics is left out of this backup: its folder cannot be found
+backup: nothing to back up
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  32 of 32 files, 524 KB of 524 KB, on "Red"; 32 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  32 of 32 files, 524 KB of 524 KB, on "Blue"; 32 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify new.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back [exit 2]
+
+$ brodalf-cli scan new.brodalf
+  scanning C:\w\6001\homedir\Docs
+  backup root C:\w\6001\homedir\Docs is not reachable; skipped (nothing marked deleted)
+  scanning C:\w\6001\homedir\Pics
+  backup root C:\w\6001\homedir\Pics is not reachable; skipped (nothing marked deleted)
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+2 backup roots were not found and were left as they were: plug in their drive, or say where
+they are now with root-move (roots shows which) [exit 2]
+
+########## the careful end: all drives in, every hint followed
+# plug red
+$ brodalf-cli take-in new.brodalf Z:\
+this database knows all that the copy knows: nothing to bring in [exit 0]
+
+$ brodalf-cli take-in new.brodalf Y:\
+this database knows all that the copy knows: nothing to bring in [exit 0]
+
+$ brodalf-cli take-in new.brodalf X:\
+this database knows all that the copy knows: nothing to bring in [exit 0]
+
+$ brodalf-cli restore new.brodalf C:\w\6001\newpc\Docs --root Docs
+"Blue" is plugged in at Y:\, "Green" at X:\, "Red" at Z:\
+restoring into C:\w\6001\newpc\Docs (the files go straight in, in their folders)
+restore: 16 restored (319 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed [exit 0]
+
+$ brodalf-cli root-move new.brodalf Docs C:\w\6001\newpc\Docs
+Docs is at C:\w\6001\newpc\Docs now; it keeps its name, versions and copies (scan next) [exit 0]
+
+$ brodalf-cli restore new.brodalf C:\w\6001\newpc\Pics --root Pics
+"Blue" is plugged in at Y:\, "Green" at X:\, "Red" at Z:\
+restoring into C:\w\6001\newpc\Pics (the files go straight in, in their folders)
+restore: 16 restored (205 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed [exit 0]
+
+$ brodalf-cli root-move new.brodalf Pics C:\w\6001\newpc\Pics
+Pics is at C:\w\6001\newpc\Pics now; it keeps its name, versions and copies (scan next) [exit 0]
+
+$ brodalf-cli scan new.brodalf
+  scanning C:\w\6001\newpc\Docs
+  scanning C:\w\6001\newpc\Pics
+scanned 32 files in 8 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors [exit 0]
+
+$ brodalf-cli status new.brodalf
+Blue  [plugged in at Y:\]
+  up to date:    32 files (524 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    3 deleted files, 19 older versions (132 KB)
+  last backup:   2026-12-24 20:46: 12 copied
+  last check:    never
+  database copy: revision 30, written 2026-12-24 20:46
+  database:      6 copies of the database (121 KB; the newest 29 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 54 copies written, not read back from the drive yet
+
+Green  [plugged in at X:\]
+  up to date:    32 files (524 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    2 deleted files, 19 older versions (132 KB)
+  last backup:   2026-12-24 20:46: 0 copied
+  last check:    never
+  database copy: revision 31, written 2026-12-24 20:46
+  database:      6 copies of the database (126 KB; the newest 29 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 53 copies written, not read back from the drive yet
+
+Red  [plugged in at Z:\]
+  up to date:    32 files (524 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    3 deleted files, 20 older versions (171 KB)
+  last backup:   2026-12-24 20:46: 9 copied
+  last check:    never
+  database copy: revision 28, written 2026-12-24 20:46
+  database:      6 copies of the database (123 KB; the newest 27 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 55 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  32 of 32 files, 524 KB of 524 KB, on "Red"; 32 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  32 of 32 files, 524 KB of 524 KB, on "Blue"; 32 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify new.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back [exit 0]
+
+$ brodalf-cli catch-up new.brodalf
+every file here is up to date with its last backup, or changed since [exit 0]
+
+after catch-up: bad [] extra []
+$ brodalf-cli need new.brodalf
+0 of 32 files (0 bytes) have fewer than 2 copies in 2 places [exit 0]
+
+$ brodalf-cli at-risk new.brodalf
+goal: 2 copies in 2 places
+0 of 32 files are short of it (0 bytes)
+3 deleted files are kept on drives, 0 of them with fewer than 2 copies
+21 older versions are kept on drives, 2 of them with fewer than 2 copies [exit 0]
+
+$ brodalf-cli status new.brodalf
+Blue  [plugged in at Y:\]
+  up to date:    32 files (524 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    3 deleted files, 19 older versions (132 KB)
+  last backup:   2026-12-24 20:46: 12 copied
+  last check:    never
+  database copy: revision 30, written 2026-12-24 20:46
+  database:      6 copies of the database (121 KB; the newest 29 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 54 copies written, not read back from the drive yet
+
+Green  [plugged in at X:\]
+  up to date:    32 files (524 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    2 deleted files, 19 older versions (132 KB)
+  last backup:   2026-12-24 20:46: 0 copied
+  last check:    never
+  database copy: revision 31, written 2026-12-24 20:46
+  database:      6 copies of the database (126 KB; the newest 29 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 53 copies written, not read back from the drive yet
+
+Red  [plugged in at Z:\]
+  up to date:    32 files (524 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    3 deleted files, 20 older versions (171 KB)
+  last backup:   2026-12-24 20:46: 9 copied
+  last check:    never
+  database copy: revision 28, written 2026-12-24 20:46
+  database:      6 copies of the database (123 KB; the newest 27 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 55 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  32 of 32 files, 524 KB of 524 KB, on "Red"; 32 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  32 of 32 files, 524 KB of 524 KB, on "Blue"; 32 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify new.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back [exit 0]
+
+$ brodalf-cli restore new.brodalf C:\w\6001\newpc\Docs --root Docs
+"Blue" is plugged in at Y:\, "Green" at X:\, "Red" at Z:\
+restoring into C:\w\6001\newpc\Docs (the files go straight in, in their folders)
+restore: 0 restored (0 bytes), 16 already there, 0 on drives that are not connected, 0 never backed up, 0 failed [exit 0]
+
+$ brodalf-cli restore new.brodalf C:\w\6001\newpc\Pics --root Pics
+"Blue" is plugged in at Y:\, "Green" at X:\, "Red" at Z:\
+restoring into C:\w\6001\newpc\Pics (the files go straight in, in their folders)
+restore: 0 restored (0 bytes), 16 already there, 0 on drives that are not connected, 0 never backed up, 0 failed [exit 0]
+
+$ brodalf-cli scan new.brodalf
+  scanning C:\w\6001\newpc\Docs
+  scanning C:\w\6001\newpc\Pics
+scanned 32 files in 8 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors [exit 0]
+
+$ brodalf-cli catch-up new.brodalf
+every file here is up to date with its last backup, or changed since [exit 0]
+
+after restore: bad [] extra []
+$ brodalf-cli status new.brodalf
+Blue  [plugged in at Y:\]
+  up to date:    32 files (524 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    3 deleted files, 19 older versions (132 KB)
+  last backup:   2026-12-24 20:46: 12 copied
+  last check:    never
+  database copy: revision 30, written 2026-12-24 20:46
+  database:      6 copies of the database (121 KB; the newest 29 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 54 copies written, not read back from the drive yet
+
+Green  [plugged in at X:\]
+  up to date:    32 files (524 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    2 deleted files, 19 older versions (132 KB)
+  last backup:   2026-12-24 20:46: 0 copied
+  last check:    never
+  database copy: revision 31, written 2026-12-24 20:46
+  database:      6 copies of the database (126 KB; the newest 29 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 53 copies written, not read back from the drive yet
+
+Red  [plugged in at Z:\]
+  up to date:    32 files (524 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    3 deleted files, 20 older versions (171 KB)
+  last backup:   2026-12-24 20:46: 9 copied
+  last check:    never
+  database copy: revision 28, written 2026-12-24 20:46
+  database:      6 copies of the database (123 KB; the newest 27 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 55 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  32 of 32 files, 524 KB of 524 KB, on "Red"; 32 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  32 of 32 files, 524 KB of 524 KB, on "Blue"; 32 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify new.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back [exit 0]
+
+$ brodalf-cli deleted new.brodalf --json
+[{"root":"Docs","path":"trip/notes final.txt","bytes":15,"last_seen_ms":1798145169620,"drives":["Blue","Red"],"drives_not_counting":[],"older_version_drives":[],"connected":true,"backed_up":true,"restorable":true,"no_good_copy_left":false,"seen":false,"left_out":false,"failed_drive_test":[]},{"root":"Pics","path":"work/2024/plan.jpg","bytes":3010,"last_seen_ms":1798145169620,"drives":["Blue","Green","Red"],"drives_not_counting":[],"older_version_drives":[],"connected":true,"backed_up":true,"restorable":true,"no_good_copy_left":false,"seen":false,"left_out":false,"failed_drive_test":[]},{"root":"Pics","path":"work/2024/list final.txt","bytes":3010,"last_seen_ms":1798145145408,"drives":["Blue","Green","Red"],"drives_not_counting":[],"older_version_drives":[],"connected":true,"backed_up":true,"restorable":true,"no_good_copy_left":false,"seen":false,"left_out":false,"failed_drive_test":[]}] [exit 0]
+
+$ brodalf-cli backup new.brodalf Z:\ --accept-changes
+backup: nothing new since the scan of 2026-12-24 20:46; to include later changes, run
+  brodalf-cli scan new.brodalf
+first, or back up with --scan
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  32 of 32 files, 524 KB of 524 KB, on "Red"; 32 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  32 of 32 files, 524 KB of 524 KB, on "Blue"; 32 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify new.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back [exit 0]
+
+$ brodalf-cli backup new.brodalf Y:\ --accept-changes
+backup: nothing new since the scan of 2026-12-24 20:46; to include later changes, run
+  brodalf-cli scan new.brodalf
+first, or back up with --scan
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  32 of 32 files, 524 KB of 524 KB, on "Red"; 32 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  32 of 32 files, 524 KB of 524 KB, on "Blue"; 32 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify new.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back [exit 0]
+
+$ brodalf-cli backup new.brodalf X:\ --accept-changes
+backup: nothing new since the scan of 2026-12-24 20:46; to include later changes, run
+  brodalf-cli scan new.brodalf
+first, or back up with --scan
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  32 of 32 files, 524 KB of 524 KB, on "Red"; 32 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  32 of 32 files, 524 KB of 524 KB, on "Blue"; 32 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify new.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back [exit 0]
+
+$ brodalf-cli need new.brodalf
+0 of 32 files (0 bytes) have fewer than 2 copies in 2 places [exit 0]
+
+RESULT ok kills 0 dmg False mode restore-then-move touched 0 extra 0

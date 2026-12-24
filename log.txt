@@ -1,0 +1,589 @@
+
+###### a_cli_and_window
+$ brodalf-cli new C:\pcA\x.brodalf C:\pcA\Docs
+will back up C:\pcA\Docs
+created C:\pcA\x.brodalf (database 785f2507-49b3-49ea-88ab-9e004f204718)
+scan it next:  brodalf-cli scan C:\pcA\x.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\pcA\x.brodalf
+  scanning C:\pcA\Docs
+scanned 8 files in 1 folder: 8 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:\pcA\x.brodalf Z:\ Red --new
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\pcA\x.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\pcA\x.brodalf Y:\ Blue --new
+set up Y:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\pcA\x.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\pcA\x.brodalf Z:\ Y:\
+Red: 8 copied (155 bytes), 0 already there, 0 failed
+Blue: 8 copied (155 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  8 of 8 files, 155 bytes of 155 bytes, on "Red"; 8 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  8 of 8 files, 155 bytes of 155 bytes, on "Blue"; 8 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\pcA\x.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli backup C:\pcA\x.brodalf Y:\ --scan
+  scanning C:\pcA\Docs
+scanned 8 files in 1 folder: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 1 copied (39 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  8 of 8 files, 159 bytes of 159 bytes, on "Blue"; 8 written, not read back yet
+backup 2: [+++++++++++++++.....]  75%  7 of 8 files, 120 bytes of 159 bytes, on "Red"; 7 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\pcA\x.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli backup C:\pcA\x.brodalf Y:\ --scan
+  scanning C:\pcA\Docs
+scanned 7 files in 1 folder: 0 new, 2 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+
+backup: 2 copied (55 bytes), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  7 of 7 files, 145 bytes of 145 bytes, on "Blue"; 7 written, not read back yet
+backup 2: [++++++++++++........]  62%  5 of 7 files, 90 bytes of 145 bytes, on "Red"; 5 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\pcA\x.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+### the PC dies
+$ brodalf-cli recover Z:\ C:\pcA\x.brodalf
+looking for database copies in Z:\
+  database 785f2507-49b3-49ea-88ab-9e004f204718: revision 6, saved 2026-12-24 19:59 (Z:/BRODALF/785f2507-49b3-49ea-88ab-9e004f204718/catalog-r00000006-3228566e.brodalf)
+    8 files in Docs
+  scanning C:\pcA\Docs
+  backup root C:\pcA\Docs is not reachable; skipped (nothing marked deleted)
+recovered the database to C:\pcA\x.brodalf from Z:/BRODALF/785f2507-49b3-49ea-88ab-9e004f204718/catalog-r00000006-3228566e.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as it is not plugged in: "Blue". If it was backed up after 2026-12-24 19:59, it holds a newer
+copy of the database: plug it in, and bring in what that knows:  brodalf-cli take-in C:\pcA\x.brodalf <drive>
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check C:\pcA\x.brodalf "Blue"
+  brodalf-cli check C:\pcA\x.brodalf "Red"
+  Docs was at C:\pcA\Docs, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+$ brodalf-cli take-in C:\pcA\x.brodalf Y:\
+brought in: 3 backups with 3 versions and 11 copies on the drives. No file on this PC or on a drive was changed
+[exit 0]
+
+$ brodalf-cli restore C:\pcA\x.brodalf C:\pcA\Docs --root Docs
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into C:\pcA\Docs (the files go straight in, in their folders)
+restore: 7 restored (145 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+--- after the restore: {'f1.txt': 'OK', 'f2.txt': 'OK', 'f3.txt': 'OK', 'f4.txt': 'OK', 'f5.txt': 'OK', 'f6.txt': 'OK', 'thesis.txt': 'OK'} extra: []
+windows: [('x.brodalf - BRODALF', 'BrodalfMain')]
+shot A1-window-after-its-scan
+[BrodalfMain] 'x.brodalf - BRODALF'
+  id=107 Button enabled=True '&Scan now'
+  id=108 Button enabled=True '&Back up...'
+  id=109 Button enabled=True '&Check drive...'
+  id=110 Button enabled=True '&Restore...'
+  id=112 Button enabled=True '&Drives...'
+  id=111 Button enabled=True 'Settin&gs...'
+  id=113 Button enabled=True 'Files at ris&k (2)...'
+  id=122 BrodalfHeader enabled=True ''
+  id=125 Button enabled=True 'Back up to Red'
+  id=707 Button enabled=True 'Change...'
+  id=705 Button enabled=True 'Add another drive...'
+  id=0 BrodalfPage enabled=True ''
+  id=200 Button enabled=True 'Add backup root...'
+  id=201 Button enabled=True 'Star it'
+  id=202 Button enabled=True 'Encrypt it...'
+  id=205 Button enabled=True 'What to leave out...'
+  id=212 Button enabled=True 'More ▾'
+  id=130 Edit enabled=True 'C:\\pcA\\Docs'
+  id=114 Edit enabled=True ''
+  id=100 SysTreeView32 enabled=True ''
+  id=129 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=131 Static enabled=True '8 items'
+  id=104 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=150 SysTabControl32 enabled=True ''
+  id=124 BrodalfJob enabled=True ''
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True '7:59:46 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n7:59:46 PM   2 backup drives are plugged in.\r\n7:59:46 PM   Blue is plugged in.\r\n7:59:46 PM   Red is plugged in.\r\n7:59:46 PM   Scanning C:\\pcA\\Docs\r\n7:59:46 PM   Scan done: 7 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 145 bytes read.\r\n'
+  id=103 msctls_statusbar32 enabled=True 'Database: x.brodalf'
+&File
+  &New database...	Ctrl+N
+  &Open database...	Ctrl+O
+  &Recover the database from a backup drive...
+  &Close database
+  Open the &last database when BRODALF starts
+     (grey)
+  Save a recovery sheet to &print...	Ctrl+P
+  &Export the file list (CSV)...
+     (grey)
+  E&xit	Alt+F4
+&View
+  &Files	Ctrl+1
+  &Next backup	Ctrl+2
+  L&ocal backups	Ctrl+3
+  &Starred files and extra places	Ctrl+4
+  &Encryption	Ctrl+5
+  Res&tore	Ctrl+6
+  Ne&xt tab	Ctrl+Tab
+  &Previous tab	Ctrl+Shift+Tab
+     (grey)
+  Sear&ch for a file or folder	Ctrl+F
+  Status of every &drive...
+  Files at ris&k, and which drive to plug in...
+  Lar&gest files...
+  Older &versions using the most space...
+  Deleted f&iles...
+  Da&maged files (found by the damage check)...
+  Files that were in &use at the last scan...
+  Files t&hat restores left alone...
+     (grey)
+  &Refresh
+     (grey)
+  &Appearance
+    Like Windows (its app mode, light or dark)
+    Light
+    Dark
+  &Language
+    Like Windows (its display language)
+    English
+    Deutsch
+    Español
+&Tools
+  &Add backup root...
+  S&can the backup roots for changes now	F5
+  C&heck files for damage: read every file again...
+  Change &where a backup root is...
+  
+  Back &up...	Ctrl+B
+  Back up to &every plugged-in drive
+  Chec&k a drive...
+  
+  &Restore what is selected...
+  Restore &deleted files...
+  
+  Set up an e&xternal or removable drive...
+  Add an extra &place for starred files...
+  S&tar or unstar what is selected
+  E&ncrypt what is selected, or stop...
+  Backup dr&ives and extra places
+    Blue  - plugged in
+      Plugged in now at Y:\, 1.1 GB free   (grey)
+         (grey)
+      Back up to it now
+      Check every copy on it
+      Check copies not checked lately
+      Open in Explorer
+      Compress the copies on it...
+      Test the drive...
+         (grey)
+      Where it stands, name, where it is kept, hardware details...
+      Mark it lost or broken...
+    Red  - plugged in
+      Plugged in now at Z:\, 1.2 GB free   (grey)
+         (grey)
+      Back up to it now
+      Check every copy on it
+      Check copies not checked lately
+      Open in Explorer
+      Compress the copies on it...
+      Test the drive...
+         (grey)
+      Where it stands, name, where it is kept, hardware details...
+      Mark it lost or broken...
+       (grey)
+    Set up an external or removable drive...
+    Add an extra place for starred files...
+    Back up to every plugged-in drive
+    Drives...
+    Status of every drive...
+    Files at risk, and which drive to plug in...
+  
+  Stop the running &job	Esc   (grey)
+  
+  &Settings...
+&Help
+  Show the app &log
+  Show saved error &reports
+  What the file list &shows
+  How long &encrypting takes
+  &About BRODALF
+$ brodalf-cli catch-up C:\pcA\x.brodalf
+every file here is up to date with its last backup, or changed since
+[exit 0]
+
+--- after catch-up: {'f1.txt': 'OK', 'f2.txt': 'OK', 'f3.txt': 'OK', 'f4.txt': 'OK', 'f5.txt': 'OK', 'f6.txt': 'OK', 'thesis.txt': 'OK'} extra: []
+$ brodalf-cli versions C:\pcA\x.brodalf Docs thesis.txt
+"Blue" is plugged in at Y:\, "Red" at Z:\
+v2   current           39 bytes  d854d33cb686d7f1...  modified 2026-12-24 19:59:33, found 2026-12-24 19:59  on Blue (ok, connected, not read back yet) .versions/Docs/thesis.v2.txt
+v1                     12 bytes  6fc4b6e0115a7d48...  modified 2026-12-24 19:59:31, found 2026-12-24 19:59  on Blue (ok, connected, not read back yet) Docs/thesis.txt
+v1                     12 bytes  6fc4b6e0115a7d48...  modified 2026-12-24 19:59:31, found 2026-12-24 19:59  on Red (ok, connected, not read back yet) Docs/thesis.txt
+[exit 0]
+
+$ brodalf-cli need C:\pcA\x.brodalf
+2 of 7 files (55 bytes) have fewer than 2 copies in 2 places
+back up to it next:
+  Red: would help 2 files (55 bytes), 1.2 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\pcA\x.brodalf "Red"
+which files: brodalf-cli at-risk C:\pcA\x.brodalf
+[exit 2]
+
+
+###### b_window_first
+$ brodalf-cli new C:\pcB\x.brodalf C:\pcB\Docs
+will back up C:\pcB\Docs
+created C:\pcB\x.brodalf (database 16965370-5017-4b1c-95ea-5a9b75b85c1d)
+scan it next:  brodalf-cli scan C:\pcB\x.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\pcB\x.brodalf
+  scanning C:\pcB\Docs
+scanned 8 files in 1 folder: 8 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:\pcB\x.brodalf X:\ Red --new
+set up X:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\pcB\x.brodalf X:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\pcB\x.brodalf W:\ Blue --new
+set up W:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\pcB\x.brodalf W:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\pcB\x.brodalf X:\ W:\
+Red: 8 copied (155 bytes), 0 already there, 0 failed
+Blue: 8 copied (155 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  8 of 8 files, 155 bytes of 155 bytes, on "Red"; 8 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  8 of 8 files, 155 bytes of 155 bytes, on "Blue"; 8 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\pcB\x.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli backup C:\pcB\x.brodalf W:\ --scan
+  scanning C:\pcB\Docs
+scanned 8 files in 1 folder: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 1 copied (39 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  8 of 8 files, 159 bytes of 159 bytes, on "Blue"; 8 written, not read back yet
+backup 2: [+++++++++++++++.....]  75%  7 of 8 files, 120 bytes of 159 bytes, on "Red"; 7 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\pcB\x.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli backup C:\pcB\x.brodalf W:\ --scan
+  scanning C:\pcB\Docs
+scanned 7 files in 1 folder: 0 new, 2 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+
+backup: 2 copied (55 bytes), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  7 of 7 files, 145 bytes of 145 bytes, on "Blue"; 7 written, not read back yet
+backup 2: [++++++++++++........]  62%  5 of 7 files, 90 bytes of 145 bytes, on "Red"; 5 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\pcB\x.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+### the PC dies
+$ brodalf-cli recover X:\ C:\pcB\x.brodalf
+looking for database copies in X:\
+  database 16965370-5017-4b1c-95ea-5a9b75b85c1d: revision 6, saved 2026-12-24 20:00 (X:/BRODALF/16965370-5017-4b1c-95ea-5a9b75b85c1d/catalog-r00000006-03564ead.brodalf)
+    8 files in Docs
+  scanning C:\pcB\Docs
+  backup root C:\pcB\Docs is not reachable; skipped (nothing marked deleted)
+recovered the database to C:\pcB\x.brodalf from X:/BRODALF/16965370-5017-4b1c-95ea-5a9b75b85c1d/catalog-r00000006-03564ead.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as it is not plugged in: "Blue". If it was backed up after 2026-12-24 20:00, it holds a newer
+copy of the database: plug it in, and bring in what that knows:  brodalf-cli take-in C:\pcB\x.brodalf <drive>
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check C:\pcB\x.brodalf "Blue"
+  brodalf-cli check C:\pcB\x.brodalf "Red"
+  Docs was at C:\pcB\Docs, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+$ brodalf-cli take-in C:\pcB\x.brodalf W:\
+brought in: 3 backups with 3 versions and 11 copies on the drives. No file on this PC or on a drive was changed
+[exit 0]
+
+### the window is opened (its own scan) before the files are back
+windows: [('BRODALF', '#32770'), ('x.brodalf - BRODALF', 'BrodalfMain')]
+shot B1-window-before-files-are-back
+[BrodalfMain] 'x.brodalf - BRODALF'
+  id=107 Button enabled=False '&Scan now'
+  id=108 Button enabled=False '&Back up...'
+  id=109 Button enabled=False '&Check drive...'
+  id=110 Button enabled=False '&Restore...'
+  id=112 Button enabled=False '&Drives...'
+  id=111 Button enabled=False 'Settin&gs...'
+  id=113 Button enabled=False 'Files at ris&k (2)...'
+  id=122 BrodalfHeader enabled=True ''
+  id=125 Button enabled=True 'Where is it now?...'
+  id=123 BrodalfWarnings enabled=True '0\tmissing:1\n'
+  id=132 Button enabled=True 'Restore it...'
+  id=0 BrodalfPage enabled=True ''
+  id=200 Button enabled=False 'Add backup root...'
+  id=201 Button enabled=False 'Star it'
+  id=202 Button enabled=False 'Encrypt it...'
+  id=205 Button enabled=False 'What to leave out...'
+  id=212 Button enabled=False 'More ▾'
+  id=130 Edit enabled=True 'C:\\pcB\\Docs'
+  id=114 Edit enabled=True ''
+  id=100 SysTreeView32 enabled=True ''
+  id=129 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=131 Static enabled=True '8 items   ·   Not on this PC: restore it from the drives its copies are on'
+  id=104 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=150 SysTabControl32 enabled=True ''
+  id=124 BrodalfJob enabled=True ''
+  id=126 Button enabled=True 'Show what went wrong'
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True '8:00:16 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n8:00:16 PM   2 backup drives are plugged in.\r\n8:00:17 PM   Blue is plugged in.\r\n8:00:17 PM   Red is plugged in.\r\n8:00:17 PM   Scanning C:\\pcB\\Docs\r\n8:00:17 PM   Backup root C:\\pcB\\Docs cannot be reached, so it was skipped. Nothing in it was marked deleted.\r\n8:00:17 PM   1 backup root could not be found; nothing in it was marked deleted.\r\n8:00:17 PM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.\r\n'
+  id=103 msctls_statusbar32 enabled=True 'Database: x.brodalf'
+DIALOG [#32770] 'BRODALF'
+  id=0 DirectUIHWND enabled=True ''
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'It is somewhere else: choose where...'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Restore it from my backup drives...'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Leave it for now'
+shot B2
+$ brodalf-cli versions C:\pcB\x.brodalf Docs thesis.txt
+"Blue" is plugged in at W:\, "Red" at X:\
+v2   current           39 bytes  d854d33cb686d7f1...  modified 2026-12-24 20:00:05, found 2026-12-24 20:00  on Blue (ok, connected, not read back yet) .versions/Docs/thesis.v2.txt
+v1                     12 bytes  6fc4b6e0115a7d48...  modified 2026-12-24 20:00:03, found 2026-12-24 20:00  on Blue (ok, connected, not read back yet) Docs/thesis.txt
+v1                     12 bytes  6fc4b6e0115a7d48...  modified 2026-12-24 20:00:03, found 2026-12-24 20:00  on Red (ok, connected, not read back yet) Docs/thesis.txt
+[exit 0]
+
+$ brodalf-cli restore C:\pcB\x.brodalf C:\pcB\Docs --root Docs
+"Blue" is plugged in at W:\, "Red" at X:\
+restoring into C:\pcB\Docs (the files go straight in, in their folders)
+restore: 7 restored (145 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+--- after the restore: {'f1.txt': 'OK', 'f2.txt': 'OK', 'f3.txt': 'OK', 'f4.txt': 'OK', 'f5.txt': 'OK', 'f6.txt': 'OK', 'thesis.txt': 'OK'} extra: []
+$ brodalf-cli scan C:\pcB\x.brodalf
+  scanning C:\pcB\Docs
+scanned 7 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli need C:\pcB\x.brodalf
+2 of 7 files (55 bytes) have fewer than 2 copies in 2 places
+back up to it next:
+  Red: would help 2 files (55 bytes), 1.2 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\pcB\x.brodalf "Red"
+which files: brodalf-cli at-risk C:\pcB\x.brodalf
+[exit 2]
+
+
+###### c_by_hand_then_the_window
+$ brodalf-cli new C:\pcC\x.brodalf C:\pcC\Docs
+will back up C:\pcC\Docs
+created C:\pcC\x.brodalf (database 833f2446-862d-4cd3-abde-cad8716e48ee)
+scan it next:  brodalf-cli scan C:\pcC\x.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\pcC\x.brodalf
+  scanning C:\pcC\Docs
+scanned 8 files in 1 folder: 8 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:\pcC\x.brodalf V:\ Red --new
+set up V:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\pcC\x.brodalf V:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\pcC\x.brodalf U:\ Blue --new
+set up U:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\pcC\x.brodalf U:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\pcC\x.brodalf V:\ U:\
+Red: 8 copied (155 bytes), 0 already there, 0 failed
+Blue: 8 copied (155 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  8 of 8 files, 155 bytes of 155 bytes, on "Red"; 8 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  8 of 8 files, 155 bytes of 155 bytes, on "Blue"; 8 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\pcC\x.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli backup C:\pcC\x.brodalf U:\ --scan
+  scanning C:\pcC\Docs
+scanned 8 files in 1 folder: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 1 copied (39 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  8 of 8 files, 159 bytes of 159 bytes, on "Blue"; 8 written, not read back yet
+backup 2: [+++++++++++++++.....]  75%  7 of 8 files, 120 bytes of 159 bytes, on "Red"; 7 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\pcC\x.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli backup C:\pcC\x.brodalf U:\ --scan
+  scanning C:\pcC\Docs
+scanned 7 files in 1 folder: 0 new, 2 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+
+backup: 2 copied (55 bytes), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  7 of 7 files, 145 bytes of 145 bytes, on "Blue"; 7 written, not read back yet
+backup 2: [++++++++++++........]  62%  5 of 7 files, 90 bytes of 145 bytes, on "Red"; 5 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\pcC\x.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+### the PC dies
+$ brodalf-cli recover V:\ C:\pcC\x.brodalf
+looking for database copies in V:\
+  database 833f2446-862d-4cd3-abde-cad8716e48ee: revision 6, saved 2026-12-24 20:00 (V:/BRODALF/833f2446-862d-4cd3-abde-cad8716e48ee/catalog-r00000006-04d85db5.brodalf)
+    8 files in Docs
+  scanning C:\pcC\Docs
+  backup root C:\pcC\Docs is not reachable; skipped (nothing marked deleted)
+recovered the database to C:\pcC\x.brodalf from V:/BRODALF/833f2446-862d-4cd3-abde-cad8716e48ee/catalog-r00000006-04d85db5.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as it is not plugged in: "Blue". If it was backed up after 2026-12-24 20:00, it holds a newer
+copy of the database: plug it in, and bring in what that knows:  brodalf-cli take-in C:\pcC\x.brodalf <drive>
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check C:\pcC\x.brodalf "Blue"
+  brodalf-cli check C:\pcC\x.brodalf "Red"
+  Docs was at C:\pcC\Docs, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+$ brodalf-cli take-in C:\pcC\x.brodalf U:\
+brought in: 3 backups with 3 versions and 11 copies on the drives. No file on this PC or on a drive was changed
+[exit 0]
+
+--- copied by hand from Red: {'f1.txt': 'WRONG: file 1, as in June', 'f2.txt': 'OK', 'f3.txt': 'OK', 'f4.txt': 'OK', 'f5.txt': 'OK', 'f6.txt': 'OK', 'thesis.txt': 'WRONG: thesis, June'} extra: ['thesis-new.txt']
+windows: [('BRODALF', '#32770'), ('x.brodalf - BRODALF', 'BrodalfMain')]
+shot C1-window-after-its-scan
+[BrodalfMain] 'x.brodalf - BRODALF'
+  id=107 Button enabled=False '&Scan now'
+  id=108 Button enabled=False '&Back up...'
+  id=109 Button enabled=False '&Check drive...'
+  id=110 Button enabled=False '&Restore...'
+  id=112 Button enabled=False '&Drives...'
+  id=111 Button enabled=False 'Settin&gs...'
+  id=113 Button enabled=False 'Files at ris&k (2)...'
+  id=122 BrodalfHeader enabled=True ''
+  id=125 Button enabled=True 'Bring them up to date...'
+  id=707 Button enabled=True 'Change...'
+  id=705 Button enabled=True 'Add another drive...'
+  id=123 BrodalfWarnings enabled=True '-\tparted:1\n'
+  id=160 Button enabled=True '1 warning: show it'
+  id=0 BrodalfPage enabled=True ''
+  id=200 Button enabled=False 'Add backup root...'
+  id=201 Button enabled=False 'Star it'
+  id=202 Button enabled=False 'Encrypt it...'
+  id=205 Button enabled=False 'What to leave out...'
+  id=212 Button enabled=False 'More ▾'
+  id=130 Edit enabled=True 'C:\\pcC\\Docs'
+  id=114 Edit enabled=True ''
+  id=100 SysTreeView32 enabled=True ''
+  id=129 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=131 Static enabled=True '8 items'
+  id=104 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=150 SysTabControl32 enabled=True ''
+  id=124 BrodalfJob enabled=True ''
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True '8:00:50 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n8:00:50 PM   2 backup drives are plugged in.\r\n8:00:50 PM   Blue is plugged in.\r\n8:00:50 PM   Red is plugged in.\r\n8:00:50 PM   Scanning C:\\pcC\\Docs\r\n8:00:50 PM   Scan done: 8 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 155 bytes read. 2 files are not brought up to date yet: they are older here than their last backup, or not here. 1 file was changed, renamed or deleted in two places. 1 deleted file is back as it was.\r\n'
+  id=103 msctls_statusbar32 enabled=True 'Database: x.brodalf'
+DIALOG [#32770] 'BRODALF'
+  id=0 DirectUIHWND enabled=True ''
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Bring them up to date'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'They are right as they are'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Not now'
+PRESS Bring them up to date
+shot C2-window-brought-up-to-date
+[BrodalfMain] 'x.brodalf - BRODALF'
+  id=107 Button enabled=True '&Scan now'
+  id=108 Button enabled=True '&Back up...'
+  id=109 Button enabled=True '&Check drive...'
+  id=110 Button enabled=True '&Restore...'
+  id=112 Button enabled=True '&Drives...'
+  id=111 Button enabled=True 'Settin&gs...'
+  id=113 Button enabled=True 'Files at ris&k (2)...'
+  id=122 BrodalfHeader enabled=True ''
+  id=125 Button enabled=True 'Back up to Red'
+  id=707 Button enabled=True 'Change...'
+  id=705 Button enabled=True 'Add another drive...'
+  id=123 BrodalfWarnings enabled=True '-\tparted:1\n'
+  id=160 Button enabled=True '1 warning: show it'
+  id=0 BrodalfPage enabled=True ''
+  id=200 Button enabled=True 'Add backup root...'
+  id=201 Button enabled=True 'Star it'
+  id=202 Button enabled=True 'Encrypt it...'
+  id=205 Button enabled=True 'What to leave out...'
+  id=212 Button enabled=True 'More ▾'
+  id=130 Edit enabled=True 'C:\\pcC\\Docs'
+  id=114 Edit enabled=True ''
+  id=100 SysTreeView32 enabled=True ''
+  id=129 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=131 Static enabled=True '8 items'
+  id=104 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=150 SysTabControl32 enabled=True ''
+  id=124 BrodalfJob enabled=True ''
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True '8:00:50 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n8:00:50 PM   2 backup drives are plugged in.\r\n8:00:50 PM   Blue is plugged in.\r\n8:00:50 PM   Red is plugged in.\r\n8:00:50 PM   Scanning C:\\pcC\\Docs\r\n8:00:50 PM   Scan done: 8 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 155 bytes read. 2 files are not brought up to date yet: they are older here than their last backup, or not here. 1 file was changed, renamed or deleted in two places. 1 deleted file is back as it was.\r\n8:01:00 PM   Scanning C:\\pcC\\Docs\r\n8:01:00 PM   Scan done: 8 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 55 bytes read. 2 files were brought up to date. 1 file was changed, renamed or deleted in two places.\r\n'
+  id=103 msctls_statusbar32 enabled=True 'Database: x.brodalf'
+--- after the window's Bring them up to date: {'f1.txt': 'OK', 'f2.txt': 'OK', 'f3.txt': 'OK', 'f4.txt': 'OK', 'f5.txt': 'OK', 'f6.txt': 'OK', 'thesis.txt': 'OK'} extra: ['thesis-new.txt']
+$ brodalf-cli need C:\pcC\x.brodalf
+2 of 8 files (55 bytes) have fewer than 2 copies in 2 places
+1 file is still here though deleted before the last backup. Delete it here too if you do not want it:
+  Docs/thesis-new.txt
+if all is right as it is here:  brodalf-cli catch-up C:\pcC\x.brodalf --keep
+back up to it next:
+  Red: would help 2 files (55 bytes), 1.2 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\pcC\x.brodalf "Red"
+which files: brodalf-cli at-risk C:\pcC\x.brodalf
+[exit 2]
+
+$ brodalf-cli check C:\pcC\x.brodalf U:\
+check: 11 copies: 11 read back ok, 0 damaged, 0 missing
+[exit 0]
+

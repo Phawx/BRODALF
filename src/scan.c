@@ -2707,9 +2707,9 @@ static void apply_hash(scan_ctx *c, hash_job *j)
         goto done;
     }
     if (j->rc != 0) unread_mark(c, j, j->in_use ? BD_UNREAD_IN_USE : BD_UNREAD_FAILED);
+    else if (unread_clear(c, j->node_id) != 0) goto done;
     /* The next scan asks the journal from this one on: the file keeps the sign. */
     if (j->rc != 0 && j->rewritten && note_ctime(c, j->node_id, CTIME_RACY) != 0) goto done;
-    else if (unread_clear(c, j->node_id) != 0) goto done;
     if (j->rc != 0 && j->in_use) {
         bd_note_in_use(c->cat, j->full, j->size);
         c->stats->files_in_use++;

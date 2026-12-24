@@ -104,6 +104,7 @@ int main(void)
     bd_test_unreadable = "b.dat";
     st = scan(cat, 0);
     CHECK(st.files_changed == 0 && st.errors == 1);
+    CHECK(bd_files_unread(cat, NULL, NULL) == 1); /* and no copy counts as it until then */
     bd_test_unreadable = NULL;
     CHECK(scan(cat, 0).files_changed == 1);
     CHECK(scan(cat, 0).files_changed == 0);

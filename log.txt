@@ -1,0 +1,1392 @@
+
+######## C: recovered from Red, then Blue in the window, its newest database copy damaged
+$ brodalf-cli new C:/old/C.brodalf C:\Users\Public\annC\Documents C:\Users\Public\annC\Pictures
+will back up C:\Users\Public\annC\Documents
+will back up C:\Users\Public\annC\Pictures
+created C:/old/C.brodalf (database 80d22239-8eb6-46ea-a457-fcd27b81d727)
+scan it next:  brodalf-cli scan C:/old/C.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:/old/C.brodalf
+  scanning C:\Users\Public\annC\Documents
+  scanning C:\Users\Public\annC\Pictures
+scanned 19 files in 5 folders: 19 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli backup C:/old/C.brodalf X:\ --scan
+  scanning C:\Users\Public\annC\Documents
+  scanning C:\Users\Public\annC\Pictures
+  moved or renamed, copies kept: 6 files from Pictures/summer to Pictures/Portugal 2026
+scanned 20 files in 5 folders: 1 new, 2 changed, 6 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+
+backup: 4 copied (52 bytes), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  20 of 20 files, 217 bytes of 217 bytes, on "Green"; 20 written, not read back yet
+backup 2: [+++++++++++++++.....]  76%  16 of 20 files, 165 bytes of 217 bytes, on "Red"; 16 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/old/C.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli backup C:/old/C.brodalf Y:\ --scan
+  scanning C:\Users\Public\annC\Documents
+  scanning C:\Users\Public\annC\Pictures
+  moved or renamed, copies kept: Documents/letters/letter 1.txt -> Documents/done/letter 1.txt
+scanned 22 files in 6 folders: 1 new, 4 changed, 1 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+
+backup: 9 copied (94 bytes), 0 already there, 0 failed
+5 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  22 of 22 files, 228 bytes of 228 bytes, on "Blue"; 22 written, not read back yet
+backup 2: [+++++++++++++++.....]  75%  16 of 22 files, 172 bytes of 228 bytes, on "Green"; 16 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/old/C.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+['catalog-r00000004-1a1eebe6.brodalf', 'catalog-r00000008-1a1eebe6.brodalf', 'catalog-r00000013-1a1eebe6.brodalf']
+damaged X:\BRODALF\80d22239-8eb6-46ea-a457-fcd27b81d727\catalog-r00000011-1a1eebe6.brodalf
+$ brodalf-cli recover Z:\ C:/new/C.brodalf
+looking for database copies in Z:\
+  database 80d22239-8eb6-46ea-a457-fcd27b81d727: revision 7, saved 2026-12-24 21:37 (Z:/BRODALF/80d22239-8eb6-46ea-a457-fcd27b81d727/catalog-r00000007-1a1eebe6.brodalf)
+    19 files in Documents, Pictures
+  scanning C:\Users\Public\annC\Documents
+  backup root C:\Users\Public\annC\Documents is not reachable; skipped (nothing marked deleted)
+  scanning C:\Users\Public\annC\Pictures
+  backup root C:\Users\Public\annC\Pictures is not reachable; skipped (nothing marked deleted)
+recovered the database to C:/new/C.brodalf from Z:/BRODALF/80d22239-8eb6-46ea-a457-fcd27b81d727/catalog-r00000007-1a1eebe6.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as they are not plugged in: "Blue", "Green". If one was backed up after 2026-12-24 21:37, it holds a newer
+copy of the database: plug it in, and bring in what that knows:  brodalf-cli take-in C:/new/C.brodalf <drive>
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check C:/new/C.brodalf "Blue"
+  brodalf-cli check C:/new/C.brodalf "Green"
+  brodalf-cli check C:/new/C.brodalf "Red"
+  Documents was at C:\Users\Public\annC\Documents, which is not there now
+  Pictures was at C:\Users\Public\annC\Pictures, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+$ brodalf-cli restore C:/new/C.brodalf C:\Users\Public\annC\Documents --root Documents
+"Red" is plugged in at Z:\
+restoring into C:\Users\Public\annC\Documents (the files go straight in, in their folders)
+restore: 11 restored (143 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ brodalf-cli restore C:/new/C.brodalf C:\Users\Public\annC\Pictures --root Pictures
+"Red" is plugged in at Z:\
+restoring into C:\Users\Public\annC\Pictures (the files go straight in, in their folders)
+restore: 8 restored (59 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ brodalf-cli scan C:/new/C.brodalf
+  scanning C:\Users\Public\annC\Documents
+  scanning C:\Users\Public\annC\Pictures
+scanned 19 files in 5 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+windows: [('C:/new/C.brodalf - BRODALF', 'BrodalfMain')]
+shot C01-start
+  [C01] window 'C:/new/C.brodalf - BRODALF'
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (19)...'
+   Button: 'Which drive to plug in...'
+   Button: 'Change...'
+   Button: 'Add another drive...'
+   Button: 'Add backup root...'
+   Button: 'Star it'
+   Button: 'Encrypt it...'
+   Button: 'What to leave out...'
+   Button: 'More ▾'
+   ListItem: 'letters'
+   Text: 'letters'
+   Text: '7 of 7 on a plugged-in drive'
+   Text: 'Red'
+   Text: 'File folder'
+   ListItem: 'taxes'
+   Text: 'taxes'
+   Text: '2 of 2 on a plugged-in drive'
+   Text: 'Red'
+   Text: 'File folder'
+   ListItem: 'budget.xlsx'
+   Text: 'budget.xlsx'
+   Text: 'Red'
+   Text: '11/4/2026 9:37 PM'
+   Text: 'XLSX File'
+   Text: '9 bytes'
+   ListItem: 'thesis.docx'
+   Text: 'thesis.docx'
+   Text: 'Red'
+   Text: '11/4/2026 9:37 PM'
+   Text: 'DOCX File'
+   Text: '14 bytes'
+   Text: '4 items'
+   ListItem: 'Documents'
+   Text: 'Documents'
+   ListItem: 'State'
+   Text: 'State'
+   Text: 'Backed up: a good copy is on a drive'
+   Text: 'that is plugged in.'
+   ListItem: 'Files'
+   Text: 'Files'
+   Text: '11 of 11 have a copy on a plugged-in'
+   Text: 'drive'
+   ListItem: 'Backed up'
+   Text: 'Backed up'
+   Text: '11 of 11 files, as they are now, on a'
+   Text: 'drive that counts'
+   ListItem: 'Copies on'
+   Text: 'Copies on'
+   Text: 'Red'
+   ListItem: 'Plugged in'
+   Text: 'Plugged in'
+   Text: 'Red'
+   Button: 'Hide the log'
+   Button: 'Close'
+   Button: 'Line up'
+   Button: 'Page up'
+   Button: 'Line down'
+   Text: 'Database: C:/new/C.brodalf'
+   Text: 'Goal: 2 copies in 2 places'
+   Text: 'Last scan today at 9:37 PM'
+   Button: 'Minimize'
+   Button: 'Maximize'
+   Button: 'Close'
+shot C02-green-in
+  [C02] window 'BRODALF'
+   Text: 'This drive knows backups that the open database does not'
+   Text: 'Green holds a copy of this database, written there 12/24/2026 9:37 PM, that was not made by the open one: it was used on another PC, say, or before the open one was recovered from an older drive.'
+   Button: 'Bring in what this drive knows'
+   Button: 'Not now'
+   Button: 'Close'
+  >> auto press 'Bring in what this drive knows'
+shot C03-auto
+  [C03] window 'BRODALF'
+   Text: 'The newest copy of the database there is damaged, so the newest one that opens was used.\n\nFiles backed up later may be on the drive although this database does not list them, and a restore does not bring them back. They are in X:\\BRODALF\\80d22239-8eb6-46ea-a457-fcd27b81d727: the file newest-copies-r00000011-1a1eebe6.txt there names where the newest copy of each file is.'
+   Button: 'OK'
+   Button: 'Close'
+shot C04-took-in
+  [C04] window 'BRODALF'
+   Text: 'The newest copy of the database there is damaged, so the newest one that opens was used.\n\nFiles backed up later may be on the drive although this database does not list them, and a restore does not bring them back. They are in X:\\BRODALF\\80d22239-8eb6-46ea-a457-fcd27b81d727: the file newest-copies-r00000011-1a1eebe6.txt there names where the newest copy of each file is.'
+   Button: 'OK'
+   Button: 'Close'
+  >> auto press 'OK'
+shot C05-auto
+  [C05] window 'C:/new/C.brodalf - BRODALF'
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (none)...'
+   Button: 'Check Green'
+   Button: 'Change...'
+   Button: 'Add another drive...'
+   Button: '1 warning: show it'
+   Button: 'Add backup root...'
+   Button: 'Star it'
+   Button: 'Encrypt it...'
+   Button: 'What to leave out...'
+   Button: 'More ▾'
+   ListItem: 'letters'
+   Text: 'letters'
+   Text: '7 of 7 on a plugged-in drive'
+   Text: 'Blue, Green, Red'
+   Text: 'File folder'
+   ListItem: 'taxes'
+   Text: 'taxes'
+   Text: '2 of 2 on a plugged-in drive'
+   Text: 'Blue, Green, Red'
+   Text: 'File folder'
+   ListItem: 'budget.xlsx'
+   Text: 'budget.xlsx'
+   Text: 'Blue, Green, Red'
+   Text: '11/4/2026 9:37 PM'
+   Text: 'XLSX File'
+   Text: '9 bytes'
+   ListItem: 'thesis.docx'
+   Text: 'thesis.docx'
+   Text: 'Blue, Green, Red'
+   Text: '11/4/2026 9:37 PM'
+   Text: 'DOCX File'
+   Text: '14 bytes'
+   Text: '4 items'
+   ListItem: 'Documents'
+   Text: 'Documents'
+   ListItem: 'State'
+   Text: 'State'
+   Text: 'Backed up: a good copy is on a drive'
+   Text: 'that is plugged in.'
+   ListItem: 'Files'
+   Text: 'Files'
+   Text: '11 of 11 have a copy on a plugged-in'
+   Text: 'drive'
+   ListItem: 'Backed up'
+   Text: 'Backed up'
+   Text: '11 of 11 files, as they are now, on a'
+   Text: 'drive that counts'
+   ListItem: 'Copies on'
+   Text: 'Copies on'
+   Text: 'Blue, Green, Red'
+   ListItem: 'Plugged in'
+   Text: 'Plugged in'
+   Text: 'Green, Red'
+   Button: 'Hide the log'
+   Button: 'Close'
+   Button: 'Line up'
+   Button: 'Page up'
+   Button: 'Line down'
+   Text: 'Database: C:/new/C.brodalf'
+   Text: 'Goal: 2 copies in 2 places'
+   Text: 'Last scan today at 9:37 PM'
+   Button: 'Minimize'
+   Button: 'Maximize'
+   Button: 'Close'
+shot C06-green-after
+  [C06] window 'C:/new/C.brodalf - BRODALF'
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (none)...'
+   Button: 'Check Green'
+   Button: 'Change...'
+   Button: 'Add another drive...'
+   Button: '1 warning: show it'
+   Button: 'Add backup root...'
+   Button: 'Star it'
+   Button: 'Encrypt it...'
+   Button: 'What to leave out...'
+   Button: 'More ▾'
+   ListItem: 'letters'
+   Text: 'letters'
+   Text: '7 of 7 on a plugged-in drive'
+   Text: 'Blue, Green, Red'
+   Text: 'File folder'
+   ListItem: 'taxes'
+   Text: 'taxes'
+   Text: '2 of 2 on a plugged-in drive'
+   Text: 'Blue, Green, Red'
+   Text: 'File folder'
+   ListItem: 'budget.xlsx'
+   Text: 'budget.xlsx'
+   Text: 'Blue, Green, Red'
+   Text: '11/4/2026 9:37 PM'
+   Text: 'XLSX File'
+   Text: '9 bytes'
+   ListItem: 'thesis.docx'
+   Text: 'thesis.docx'
+   Text: 'Blue, Green, Red'
+   Text: '11/4/2026 9:37 PM'
+   Text: 'DOCX File'
+   Text: '14 bytes'
+   Text: '4 items'
+   ListItem: 'Documents'
+   Text: 'Documents'
+   ListItem: 'State'
+   Text: 'State'
+   Text: 'Backed up: a good copy is on a drive'
+   Text: 'that is plugged in.'
+   ListItem: 'Files'
+   Text: 'Files'
+   Text: '11 of 11 have a copy on a plugged-in'
+   Text: 'drive'
+   ListItem: 'Backed up'
+   Text: 'Backed up'
+   Text: '11 of 11 files, as they are now, on a'
+   Text: 'drive that counts'
+   ListItem: 'Copies on'
+   Text: 'Copies on'
+   Text: 'Blue, Green, Red'
+   ListItem: 'Plugged in'
+   Text: 'Plugged in'
+   Text: 'Green, Red'
+   Button: 'Hide the log'
+   Button: 'Close'
+   Button: 'Line up'
+   Button: 'Page up'
+   Button: 'Line down'
+   Text: 'Database: C:/new/C.brodalf'
+   Text: 'Goal: 2 copies in 2 places'
+   Text: 'Last scan today at 9:37 PM'
+   Button: 'Minimize'
+   Button: 'Maximize'
+   Button: 'Close'
+shot C07-blue-in
+  [C07] window 'BRODALF'
+   Text: 'This drive knows backups that the open database does not'
+   Text: 'Blue holds a copy of this database, written there 12/24/2026 9:37 PM, that was not made by the open one: it was used on another PC, say, or before the open one was recovered from an older drive.\n\nThe open one does not know the last backup of 16 files (11 new, 5 changed since).'
+   Button: 'Bring in what this drive knows'
+   Button: 'Not now'
+   Button: 'Close'
+  >> auto press 'Bring in what this drive knows'
+shot C08-auto
+  [C08] window 'BRODALF'
+   Text: '9 files on this PC are not brought up to date yet'
+   Text: '5 files are older versions than their last backup.\n4 backed-up files are not here.\n\nThey were backed up on another PC, or before the database was recovered or a backup root was pointed at another folder, or a restore has not brought them back yet: BRODALF does not count them as changed or deleted by you.\n\n7 files were renamed or moved in the other place, and have their earlier names here:\n    Documents\\letters\\letter 1.txt (there: done/letter 1.txt)\n    Pictures\\summer\\beach 1.jpg (there: Portugal 2026/beach 1.jpg)\n    Pictures\\summer\\beach 2.jpg (there: Portugal 2026/beach 2.jpg)\n    Pictures\\summer\\beach 3.jpg (there: Portugal 2026/beach 3.jpg)\n    ...\n\n1 file was deleted in the other place, and is still here. BRODALF does not delete it; do that yourself if it is to go:\n    Documents\\letters\\letter 7.txt'
+   Button: 'Bring them up to date'
+   Button: 'They are right as they are'
+   Button: 'Not now'
+   Button: 'Close'
+  >> auto press 'Bring them up to date'
+shot C09-auto
+  [C09] window 'C:/new/C.brodalf - BRODALF'
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (6)...'
+   Button: 'Back up to Red'
+   Button: 'Change...'
+   Button: 'Add another drive...'
+   Button: '1 warning: show it'
+   Button: 'Add backup root...'
+   Button: 'Star it'
+   Button: 'Encrypt it...'
+   Button: 'What to leave out...'
+   Button: 'More ▾'
+   ListItem: 'done'
+   Text: 'done'
+   Text: '1 of 1 on a plugged-in drive'
+   Text: 'Blue, Green, Red'
+   Text: 'File folder'
+   ListItem: 'letters'
+   Text: 'letters'
+   Text: '6 of 6 on a plugged-in drive'
+   Text: 'Blue, Green, Red'
+   Text: 'File folder'
+   ListItem: 'taxes'
+   Text: 'taxes'
+   Text: '3 of 3 on a plugged-in drive'
+   Text: 'Blue, Green, Red'
+   Text: 'File folder'
+   ListItem: 'budget.xlsx'
+   Text: 'budget.xlsx'
+   Text: 'Blue, Green'
+   Text: '11/24/2026 9:37 PM'
+   Text: 'XLSX File'
+   Text: '18 bytes'
+   ListItem: 'cv.docx'
+   Text: 'cv.docx'
+   Text: 'Blue, Green'
+   Text: '11/24/2026 9:37 PM'
+   Text: 'DOCX File'
+   Text: '6 bytes'
+   ListItem: 'thesis.docx'
+   Text: 'thesis.docx'
+   Text: 'Blue'
+   Text: '12/19/2026 9:37 PM'
+   Text: 'DOCX File'
+   Text: '12 bytes'
+   Text: '6 items'
+   ListItem: 'Documents'
+   Text: 'Documents'
+   ListItem: 'State'
+   Text: 'State'
+   Text: 'Backed up: a good copy is on a drive'
+   Text: 'that is plugged in.'
+   ListItem: 'Files'
+   Text: 'Files'
+   Text: '13 of 13 have a copy on a plugged-in'
+   Text: 'drive'
+   ListItem: 'Backed up'
+   Text: 'Backed up'
+   Text: '13 of 13 files, as they are now, on a'
+   Text: 'drive that counts'
+   ListItem: 'Copies on'
+   Text: 'Copies on'
+   Text: 'Blue, Green, Red'
+   ListItem: 'Plugged in'
+   Text: 'Plugged in'
+   Text: 'Blue, Green, Red'
+   Button: 'Hide the log'
+   Button: 'Close'
+   Button: 'Line up'
+   Button: 'Page up'
+   Button: 'Page down'
+   Button: 'Line down'
+   Text: 'Database: C:/new/C.brodalf'
+   Text: 'Goal: 2 copies in 2 places'
+   Text: 'Last scan today at 9:38 PM'
+   Button: 'Minimize'
+   Button: 'Maximize'
+   Button: 'Close'
+shot C10-end
+  [C10] window 'C:/new/C.brodalf - BRODALF'
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (6)...'
+   Button: 'Back up to Red'
+   Button: 'Change...'
+   Button: 'Add another drive...'
+   Button: '1 warning: show it'
+   Button: 'Add backup root...'
+   Button: 'Star it'
+   Button: 'Encrypt it...'
+   Button: 'What to leave out...'
+   Button: 'More ▾'
+   ListItem: 'done'
+   Text: 'done'
+   Text: '1 of 1 on a plugged-in drive'
+   Text: 'Blue, Green, Red'
+   Text: 'File folder'
+   ListItem: 'letters'
+   Text: 'letters'
+   Text: '6 of 6 on a plugged-in drive'
+   Text: 'Blue, Green, Red'
+   Text: 'File folder'
+   ListItem: 'taxes'
+   Text: 'taxes'
+   Text: '3 of 3 on a plugged-in drive'
+   Text: 'Blue, Green, Red'
+   Text: 'File folder'
+   ListItem: 'budget.xlsx'
+   Text: 'budget.xlsx'
+   Text: 'Blue, Green'
+   Text: '11/24/2026 9:37 PM'
+   Text: 'XLSX File'
+   Text: '18 bytes'
+   ListItem: 'cv.docx'
+   Text: 'cv.docx'
+   Text: 'Blue, Green'
+   Text: '11/24/2026 9:37 PM'
+   Text: 'DOCX File'
+   Text: '6 bytes'
+   ListItem: 'thesis.docx'
+   Text: 'thesis.docx'
+   Text: 'Blue'
+   Text: '12/19/2026 9:37 PM'
+   Text: 'DOCX File'
+   Text: '12 bytes'
+   Text: '6 items'
+   ListItem: 'Documents'
+   Text: 'Documents'
+   ListItem: 'State'
+   Text: 'State'
+   Text: 'Backed up: a good copy is on a drive'
+   Text: 'that is plugged in.'
+   ListItem: 'Files'
+   Text: 'Files'
+   Text: '13 of 13 have a copy on a plugged-in'
+   Text: 'drive'
+   ListItem: 'Backed up'
+   Text: 'Backed up'
+   Text: '13 of 13 files, as they are now, on a'
+   Text: 'drive that counts'
+   ListItem: 'Copies on'
+   Text: 'Copies on'
+   Text: 'Blue, Green, Red'
+   ListItem: 'Plugged in'
+   Text: 'Plugged in'
+   Text: 'Blue, Green, Red'
+   Button: 'Hide the log'
+   Button: 'Close'
+   Button: 'Line up'
+   Button: 'Page up'
+   Button: 'Page down'
+   Button: 'Line down'
+   Text: 'Database: C:/new/C.brodalf'
+   Text: 'Goal: 2 copies in 2 places'
+   Text: 'Last scan today at 9:38 PM'
+   Button: 'Minimize'
+   Button: 'Maximize'
+   Button: 'Close'
+--- on the PC
+   DIFF Documents/letters/letter 7.txt | wanted '-' | has 'letter 7 first'
+   same: 22 of 22
+$ brodalf-cli status C:/new/C.brodalf
+Blue  [plugged in at Y:\]
+  up to date:    23 files (242 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    0 deleted files, 5 older versions (54 bytes)
+  last backup:   2026-12-24 21:37: 9 copied
+  last check:    never
+  database copy: revision 13, written 2026-12-24 21:37
+  database:      3 copies of the database (44 KB; the newest 19 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 28 copies written, not read back from the drive yet
+
+Green  [plugged in at X:\]
+  up to date:    17 files (186 bytes)
+  changed since: 4 files (42 bytes) have only an older version here
+  not on it:     2 files (14 bytes)
+  also holds:    0 deleted files, 6 older versions (68 bytes)
+  last backup:   2026-12-24 21:37: 4 copied
+  last check:    never
+  database copy: revision 9, written 2026-12-24 21:37
+  database:      3 copies of the database (43 KB; the newest 17 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 23 copies written, not read back from the drive yet
+
+Red  [plugged in at Z:\]
+  up to date:    14 files (148 bytes)
+  changed since: 5 files (60 bytes) have only an older version here
+  not on it:     4 files (34 bytes)
+  also holds:    0 deleted files, 5 older versions (54 bytes)
+  last backup:   2026-12-24 21:37: 19 copied
+  last check:    never
+  database copy: revision 7, written 2026-12-24 21:37
+  database:      2 copies of the database (24 KB; the newest 14 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 19 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  23 of 23 files, 242 bytes of 242 bytes, on "Blue"; 23 written, not read back yet
+backup 2: [+++++++++++++++.....]  76%  17 of 23 files, 186 bytes of 242 bytes, on "Green"; 17 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/new/C.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+1 file is still here though deleted before the last backup. Delete it here too if you do not want it:
+  Documents/letters/letter 7.txt
+if all is right as it is here:  brodalf-cli catch-up C:/new/C.brodalf --keep
+[exit 0]
+
+
+######## E: two weeks on Blue, the last database copy damaged; Red first; the window
+$ brodalf-cli new C:/old/E.brodalf C:\Users\Public\annE\Documents
+will back up C:\Users\Public\annE\Documents
+created C:/old/E.brodalf (database 4cdaccbb-c81d-46c9-b3b8-676a69364003)
+scan it next:  brodalf-cli scan C:/old/E.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:/old/E.brodalf W:\ Red
+set up W:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/old/E.brodalf W:\ write
+[exit 0]
+
+$ brodalf-cli drive C:/old/E.brodalf V:\ Blue
+set up V:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/old/E.brodalf V:\ write
+[exit 0]
+
+$ brodalf-cli scan C:/old/E.brodalf
+  scanning C:\Users\Public\annE\Documents
+scanned 5 files in 1 folder: 5 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+damaged V:\BRODALF\4cdaccbb-c81d-46c9-b3b8-676a69364003\catalog-r00000011-745472eb.brodalf
+$ brodalf-cli recover W:\ C:/new/E.brodalf
+looking for database copies in W:\
+  database 4cdaccbb-c81d-46c9-b3b8-676a69364003: revision 6, saved 2026-12-24 21:38 (W:/BRODALF/4cdaccbb-c81d-46c9-b3b8-676a69364003/catalog-r00000006-745472eb.brodalf)
+    5 files in Documents
+  scanning C:\Users\Public\annE\Documents
+  backup root C:\Users\Public\annE\Documents is not reachable; skipped (nothing marked deleted)
+recovered the database to C:/new/E.brodalf from W:/BRODALF/4cdaccbb-c81d-46c9-b3b8-676a69364003/catalog-r00000006-745472eb.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as it is not plugged in: "Blue". If it was backed up after 2026-12-24 21:38, it holds a newer
+copy of the database: plug it in, and bring in what that knows:  brodalf-cli take-in C:/new/E.brodalf <drive>
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check C:/new/E.brodalf "Blue"
+  brodalf-cli check C:/new/E.brodalf "Red"
+  Documents was at C:\Users\Public\annE\Documents, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+$ brodalf-cli restore C:/new/E.brodalf C:\Users\Public\annE\Documents --root Documents
+"Red" is plugged in at W:\
+restoring into C:\Users\Public\annE\Documents (the files go straight in, in their folders)
+restore: 5 restored (46 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ brodalf-cli scan C:/new/E.brodalf
+  scanning C:\Users\Public\annE\Documents
+scanned 5 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+windows: [('C:/new/E.brodalf - BRODALF', 'BrodalfMain')]
+shot E01-start
+  [E01] window 'C:/new/E.brodalf - BRODALF'
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (5)...'
+   Button: 'Which drive to plug in...'
+   Button: 'Change...'
+   Button: 'Add another drive...'
+   Button: 'Add backup root...'
+   Button: 'Star it'
+   Button: 'Encrypt it...'
+   Button: 'What to leave out...'
+   Button: 'More ▾'
+   ListItem: 'letter 1.txt'
+   Text: 'letter 1.txt'
+   Text: 'Red'
+   Text: '11/4/2026 9:38 PM'
+   Text: 'Text Document'
+   Text: '8 bytes'
+   ListItem: 'letter 2.txt'
+   Text: 'letter 2.txt'
+   Text: 'Red'
+   Text: '11/4/2026 9:38 PM'
+   Text: 'Text Document'
+   Text: '8 bytes'
+   ListItem: 'letter 3.txt'
+   Text: 'letter 3.txt'
+   Text: 'Red'
+   Text: '11/4/2026 9:38 PM'
+   Text: 'Text Document'
+   Text: '8 bytes'
+   ListItem: 'letter 4.txt'
+   Text: 'letter 4.txt'
+   Text: 'Red'
+   Text: '11/4/2026 9:38 PM'
+   Text: 'Text Document'
+   Text: '8 bytes'
+   ListItem: 'thesis.docx'
+   Text: 'thesis.docx'
+   Text: 'Red'
+   Text: '11/4/2026 9:38 PM'
+   Text: 'DOCX File'
+   Text: '14 bytes'
+   Text: '5 items'
+   ListItem: 'Documents'
+   Text: 'Documents'
+   ListItem: 'State'
+   Text: 'State'
+   Text: 'Backed up: a good copy is on a drive'
+   Text: 'that is plugged in.'
+   ListItem: 'Files'
+   Text: 'Files'
+   Text: '5 of 5 have a copy on a plugged-in'
+   Text: 'drive'
+   ListItem: 'Backed up'
+   Text: 'Backed up'
+   Text: '5 of 5 files, as they are now, on a drive'
+   Text: 'that counts'
+   ListItem: 'Copies on'
+   Text: 'Copies on'
+   Text: 'Red'
+   ListItem: 'Plugged in'
+   Text: 'Plugged in'
+   Text: 'Red'
+   Button: 'Hide the log'
+   Button: 'Close'
+   Button: 'Line up'
+   Button: 'Line down'
+   Text: 'Database: C:/new/E.brodalf'
+   Text: 'Goal: 2 copies in 2 places'
+   Text: 'Last scan today at 9:38 PM'
+   Button: 'Minimize'
+   Button: 'Maximize'
+   Button: 'Close'
+shot E02-blue-in
+  [E02] window 'BRODALF'
+   Text: 'This drive knows backups that the open database does not'
+   Text: 'Blue holds a copy of this database, written there 12/24/2026 9:38 PM, that was not made by the open one: it was used on another PC, say, or before the open one was recovered from an older drive.'
+   Button: 'Bring in what this drive knows'
+   Button: 'Not now'
+   Button: 'Close'
+  >> auto press 'Bring in what this drive knows'
+shot E03-auto
+  [E03] window 'BRODALF'
+   Text: 'The newest copy of the database there is damaged, so the newest one that opens was used.\n\nFiles backed up later may be on the drive although this database does not list them, and a restore does not bring them back. They are in V:\\BRODALF\\4cdaccbb-c81d-46c9-b3b8-676a69364003: the file newest-copies-r00000011-745472eb.txt there names where the newest copy of each file is.'
+   Button: 'OK'
+   Button: 'Close'
+shot E04-took-in
+  [E04] window 'BRODALF'
+   Text: 'The newest copy of the database there is damaged, so the newest one that opens was used.\n\nFiles backed up later may be on the drive although this database does not list them, and a restore does not bring them back. They are in V:\\BRODALF\\4cdaccbb-c81d-46c9-b3b8-676a69364003: the file newest-copies-r00000011-745472eb.txt there names where the newest copy of each file is.'
+   Button: 'OK'
+   Button: 'Close'
+  >> auto press 'OK'
+shot E05-auto
+  [E05] window 'BRODALF'
+   Text: '1 file on this PC is not brought up to date yet'
+   Text: '1 file is an older version than its last backup.\n\nThey were backed up on another PC, or before the database was recovered or a backup root was pointed at another folder, or a restore has not brought them back yet: BRODALF does not count them as changed or deleted by you.'
+   Button: 'Bring them up to date'
+   Button: 'They are right as they are'
+   Button: 'Not now'
+   Button: 'Close'
+  >> auto press 'Bring them up to date'
+shot E06-auto
+  [E06] window 'C:/new/E.brodalf - BRODALF'
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (1)...'
+   Button: 'Back up to Red'
+   Button: 'Change...'
+   Button: 'Add another drive...'
+   Button: '1 warning: show it'
+   Button: 'Add backup root...'
+   Button: 'Star it'
+   Button: 'Encrypt it...'
+   Button: 'What to leave out...'
+   Button: 'More ▾'
+   ListItem: 'letter 1.txt'
+   Text: 'letter 1.txt'
+   Text: 'Blue, Red'
+   Text: '11/4/2026 9:38 PM'
+   Text: 'Text Document'
+   Text: '8 bytes'
+   ListItem: 'letter 2.txt'
+   Text: 'letter 2.txt'
+   Text: 'Blue, Red'
+   Text: '11/4/2026 9:38 PM'
+   Text: 'Text Document'
+   Text: '8 bytes'
+   ListItem: 'letter 3.txt'
+   Text: 'letter 3.txt'
+   Text: 'Blue, Red'
+   Text: '11/4/2026 9:38 PM'
+   Text: 'Text Document'
+   Text: '8 bytes'
+   ListItem: 'letter 4.txt'
+   Text: 'letter 4.txt'
+   Text: 'Blue, Red'
+   Text: '11/4/2026 9:38 PM'
+   Text: 'Text Document'
+   Text: '8 bytes'
+   ListItem: 'thesis.docx'
+   Text: 'thesis.docx'
+   Text: 'Blue'
+   Text: '12/19/2026 9:38 PM'
+   Text: 'DOCX File'
+   Text: '12 bytes'
+   Text: '5 items'
+   ListItem: 'Documents'
+   Text: 'Documents'
+   ListItem: 'State'
+   Text: 'State'
+   Text: 'Backed up: a good copy is on a drive'
+   Text: 'that is plugged in.'
+   ListItem: 'Files'
+   Text: 'Files'
+   Text: '5 of 5 have a copy on a plugged-in'
+   Text: 'drive'
+   ListItem: 'Backed up'
+   Text: 'Backed up'
+   Text: '5 of 5 files, as they are now, on a drive'
+   Text: 'that counts'
+   ListItem: 'Copies on'
+   Text: 'Copies on'
+   Text: 'Blue, Red'
+   ListItem: 'Plugged in'
+   Text: 'Plugged in'
+   Text: 'Blue, Red'
+   Button: 'Hide the log'
+   Button: 'Close'
+   Button: 'Line up'
+   Button: 'Page up'
+   Button: 'Line down'
+   Text: 'Database: C:/new/E.brodalf'
+   Text: 'Goal: 2 copies in 2 places'
+   Text: 'Last scan today at 9:39 PM'
+   Button: 'Minimize'
+   Button: 'Maximize'
+   Button: 'Close'
+shot E07-end
+  [E07] window 'C:/new/E.brodalf - BRODALF'
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (1)...'
+   Button: 'Back up to Red'
+   Button: 'Change...'
+   Button: 'Add another drive...'
+   Button: '1 warning: show it'
+   Button: 'Add backup root...'
+   Button: 'Star it'
+   Button: 'Encrypt it...'
+   Button: 'What to leave out...'
+   Button: 'More ▾'
+   ListItem: 'letter 1.txt'
+   Text: 'letter 1.txt'
+   Text: 'Blue, Red'
+   Text: '11/4/2026 9:38 PM'
+   Text: 'Text Document'
+   Text: '8 bytes'
+   ListItem: 'letter 2.txt'
+   Text: 'letter 2.txt'
+   Text: 'Blue, Red'
+   Text: '11/4/2026 9:38 PM'
+   Text: 'Text Document'
+   Text: '8 bytes'
+   ListItem: 'letter 3.txt'
+   Text: 'letter 3.txt'
+   Text: 'Blue, Red'
+   Text: '11/4/2026 9:38 PM'
+   Text: 'Text Document'
+   Text: '8 bytes'
+   ListItem: 'letter 4.txt'
+   Text: 'letter 4.txt'
+   Text: 'Blue, Red'
+   Text: '11/4/2026 9:38 PM'
+   Text: 'Text Document'
+   Text: '8 bytes'
+   ListItem: 'thesis.docx'
+   Text: 'thesis.docx'
+   Text: 'Blue'
+   Text: '12/19/2026 9:38 PM'
+   Text: 'DOCX File'
+   Text: '12 bytes'
+   Text: '5 items'
+   ListItem: 'Documents'
+   Text: 'Documents'
+   ListItem: 'State'
+   Text: 'State'
+   Text: 'Backed up: a good copy is on a drive'
+   Text: 'that is plugged in.'
+   ListItem: 'Files'
+   Text: 'Files'
+   Text: '5 of 5 have a copy on a plugged-in'
+   Text: 'drive'
+   ListItem: 'Backed up'
+   Text: 'Backed up'
+   Text: '5 of 5 files, as they are now, on a drive'
+   Text: 'that counts'
+   ListItem: 'Copies on'
+   Text: 'Copies on'
+   Text: 'Blue, Red'
+   ListItem: 'Plugged in'
+   Text: 'Plugged in'
+   Text: 'Blue, Red'
+   Button: 'Hide the log'
+   Button: 'Close'
+   Button: 'Line up'
+   Button: 'Page up'
+   Button: 'Line down'
+   Text: 'Database: C:/new/E.brodalf'
+   Text: 'Goal: 2 copies in 2 places'
+   Text: 'Last scan today at 9:39 PM'
+   Button: 'Minimize'
+   Button: 'Maximize'
+   Button: 'Close'
+  >> press '1 warning: show it'
+shot E08-warning
+  [E08] window 'C:/new/E.brodalf - BRODALF'
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (1)...'
+   Button: 'Back up to Red'
+   Button: 'Change...'
+   Button: 'Add another drive...'
+   Button: "Don't show this again"
+   Button: 'Close'
+   Button: 'Add backup root...'
+   Button: 'Star it'
+   Button: 'Encrypt it...'
+   Button: 'What to leave out...'
+   Button: 'More ▾'
+   ListItem: 'letter 1.txt'
+   Text: 'letter 1.txt'
+   Text: 'Blue, Red'
+   Text: '11/4/2026 9:38 PM'
+   Text: 'Text Document'
+   Text: '8 bytes'
+   ListItem: 'letter 2.txt'
+   Text: 'letter 2.txt'
+   Text: 'Blue, Red'
+   Text: '11/4/2026 9:38 PM'
+   Text: 'Text Document'
+   Text: '8 bytes'
+   ListItem: 'letter 3.txt'
+   Text: 'letter 3.txt'
+   Text: 'Blue, Red'
+   Text: '11/4/2026 9:38 PM'
+   Text: 'Text Document'
+   Text: '8 bytes'
+   ListItem: 'letter 4.txt'
+   Text: 'letter 4.txt'
+   Text: 'Blue, Red'
+   Text: '11/4/2026 9:38 PM'
+   Text: 'Text Document'
+   Text: '8 bytes'
+   ListItem: 'thesis.docx'
+   Text: 'thesis.docx'
+   Text: 'Blue'
+   Text: '12/19/2026 9:38 PM'
+   Text: 'DOCX File'
+   Text: '12 bytes'
+   Text: '5 items'
+   ListItem: 'Documents'
+   Text: 'Documents'
+   ListItem: 'State'
+   Text: 'State'
+   Text: 'Backed up: a good copy is on a drive'
+   Text: 'that is plugged in.'
+   ListItem: 'Files'
+   Text: 'Files'
+   Text: '5 of 5 have a copy on a plugged-in'
+   Text: 'drive'
+   ListItem: 'Backed up'
+   Text: 'Backed up'
+   Text: '5 of 5 files, as they are now, on a drive'
+   Text: 'that counts'
+   ListItem: 'Copies on'
+   Text: 'Copies on'
+   Text: 'Blue, Red'
+   ListItem: 'Plugged in'
+   Text: 'Plugged in'
+   Text: 'Blue, Red'
+   Button: 'Hide the log'
+   Button: 'Close'
+   Button: 'Line up'
+   Button: 'Page up'
+   Button: 'Page down'
+   Button: 'Line down'
+   Text: 'Database: C:/new/E.brodalf'
+   Text: 'Goal: 2 copies in 2 places'
+   Text: 'Last scan today at 9:39 PM'
+   Button: 'Minimize'
+   Button: 'Maximize'
+   Button: 'Close'
+--- on the PC: only cv.docx is out of reach
+   DIFF Documents/cv.docx | wanted 'cv' | has '-'
+   same: 5 of 6
+  !! nothing to press with 'Show the log'
+shot E09-nothing
+  [E09] window 'C:/new/E.brodalf - BRODALF'
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (1)...'
+   Button: 'Back up to Red'
+   Button: 'Change...'
+   Button: 'Add another drive...'
+   Button: "Don't show this again"
+   Button: 'Close'
+   Button: 'Add backup root...'
+   Button: 'Star it'
+   Button: 'Encrypt it...'
+   Button: 'What to leave out...'
+   Button: 'More ▾'
+   ListItem: 'letter 1.txt'
+   Text: 'letter 1.txt'
+   Text: 'Blue, Red'
+   Text: '11/4/2026 9:38 PM'
+   Text: 'Text Document'
+   Text: '8 bytes'
+   ListItem: 'letter 2.txt'
+   Text: 'letter 2.txt'
+   Text: 'Blue, Red'
+   Text: '11/4/2026 9:38 PM'
+   Text: 'Text Document'
+   Text: '8 bytes'
+   ListItem: 'letter 3.txt'
+   Text: 'letter 3.txt'
+   Text: 'Blue, Red'
+   Text: '11/4/2026 9:38 PM'
+   Text: 'Text Document'
+   Text: '8 bytes'
+   ListItem: 'letter 4.txt'
+   Text: 'letter 4.txt'
+   Text: 'Blue, Red'
+   Text: '11/4/2026 9:38 PM'
+   Text: 'Text Document'
+   Text: '8 bytes'
+   ListItem: 'thesis.docx'
+   Text: 'thesis.docx'
+   Text: 'Blue'
+   Text: '12/19/2026 9:38 PM'
+   Text: 'DOCX File'
+   Text: '12 bytes'
+   Text: '5 items'
+   ListItem: 'Documents'
+   Text: 'Documents'
+   ListItem: 'State'
+   Text: 'State'
+   Text: 'Backed up: a good copy is on a drive'
+   Text: 'that is plugged in.'
+   ListItem: 'Files'
+   Text: 'Files'
+   Text: '5 of 5 have a copy on a plugged-in'
+   Text: 'drive'
+   ListItem: 'Backed up'
+   Text: 'Backed up'
+   Text: '5 of 5 files, as they are now, on a drive'
+   Text: 'that counts'
+   ListItem: 'Copies on'
+   Text: 'Copies on'
+   Text: 'Blue, Red'
+   ListItem: 'Plugged in'
+   Text: 'Plugged in'
+   Text: 'Blue, Red'
+   Button: 'Hide the log'
+   Button: 'Close'
+   Button: 'Line up'
+   Button: 'Page up'
+   Button: 'Page down'
+   Button: 'Line down'
+   Text: 'Database: C:/new/E.brodalf'
+   Text: 'Goal: 2 copies in 2 places'
+   Text: 'Last scan today at 9:39 PM'
+   Button: 'Minimize'
+   Button: 'Maximize'
+   Button: 'Close'
+$ brodalf-cli status C:/new/E.brodalf
+Blue  [plugged in at V:\]
+  up to date:    5 files (44 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    0 deleted files, 1 older version (14 bytes)
+  last backup:   2026-12-24 21:38: 1 copied
+  last check:    never
+  database copy: revision 9, written 2026-12-24 21:38
+  database:      4 copies of the database (47 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 6 copies written, not read back from the drive yet
+
+Red  [plugged in at W:\]
+  up to date:    4 files (32 bytes)
+  changed since: 1 file (12 bytes) has only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    0 deleted files, 1 older version (14 bytes)
+  last backup:   2026-12-24 21:38: 5 copied
+  last check:    never
+  database copy: revision 6, written 2026-12-24 21:38
+  database:      2 copies of the database (21 KB; the newest 12 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 5 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  5 of 5 files, 44 bytes of 44 bytes, on "Blue"; 5 written, not read back yet
+backup 2: [++++++++++++++......]  72%  4 of 5 files, 32 bytes of 44 bytes, on "Red"; 4 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/new/E.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+note: a copy of this database did not open, and the newest before it was saved 2026-12-24 21:38: files backed up
+after that may be on the drive although this database does not list them, and a restore does not bring
+them back
+to find them, look in V:\BRODALF\4cdaccbb-c81d-46c9-b3b8-676a69364003:
+newest-copies-r00000011-745472eb.txt there names where the newest copy of each file is
+once you have what you want of them:  brodalf-cli catch-up C:/new/E.brodalf --keep
+[exit 0]
+
+$ brodalf-cli take-in C:/new/E.brodalf V:\
+this database knows all that the copy knows: nothing to bring in
+note: a copy of this database did not open, and the newest before it was saved 2026-12-24 21:38: files backed up
+after that may be on the drive although this database does not list them, and a restore does not bring
+them back
+to find them, look in V:\BRODALF\4cdaccbb-c81d-46c9-b3b8-676a69364003:
+newest-copies-r00000011-745472eb.txt there names where the newest copy of each file is
+once you have what you want of them:  brodalf-cli catch-up C:/new/E.brodalf --keep
+[exit 0]
+
+windows: [('BRODALF', '#32770'), ('BRODALF', 'BrodalfMain')]
+shot F01-start
+  [F01] window 'BRODALF'
+   Text: 'Which database do you want to use?'
+   Text: 'A database records every file in your backup roots and which drives hold a copy of it. It never holds the files themselves.'
+   Button: 'Open the last database'
+   Button: 'Open a database...'
+   Button: 'Create a new database...'
+   Button: 'Recover the database from a backup drive...'
+   CheckBox: 'Always open the last database when BRODALF starts'
+   Button: 'Cancel'
+   Button: 'Close'
+  >> press 'Recover the database from a backup drive...'
+shot F02-recover
+  [F02] window 'BRODALF'
+   Text: 'Recover your database from the drive Blue (V:)?'
+   Text: 'The newest copy there is version 11, saved 12/24/2026 9:38 PM (today). BRODALF copies it to this PC and opens it; nothing on the drive changes. What was backed up after it was saved is not in it: the scan that follows finds what changed since.'
+   Button: 'Recover it'
+   Button: 'Cancel'
+   Button: 'Close'
+  >> press 'Recover it'
+shot F03-recover-it
+  [F03] window 'Choose where to keep your database on this PC'
+   Button: '&Help'
+   Button: 'View Slider'
+   Button: 'Organize'
+   Button: 'New folder'
+   Button: 'Line up'
+   Button: 'Page down'
+   Button: 'Line down'
+   Button: 'Filter dropdown'
+   Button: 'Filter dropdown'
+   Button: 'Filter dropdown'
+   Button: 'Filter dropdown'
+   ListItem: 'Visual Studio 18'
+   Edit: 'Name'
+   Edit: 'Date modified'
+   Edit: 'Type'
+   Edit: 'Size'
+   Text: 'File name:'
+   Edit: 'File name:'
+   Button: 'Open'
+   Text: 'Save as type:'
+   Button: 'Open'
+   Button: 'Hide Folders'
+   Button: 'Save'
+   Button: 'Cancel'
+   Button: 'Back (Alt + Left Arrow)'
+   Button: 'Forward (Alt + Right Arrow)'
+   Button: 'Recent locations'
+   Button: 'Up to "Desktop" (Alt + Up Arrow)'
+   Button: 'Previous Locations'
+   Button: 'Refresh "Documents" (F5)'
+   Edit: '\r'
+   Button: 'Search'
+   Button: 'Close'
+shot F04-save-typed
+shot F05-save
+  [F05] window 'BRODALF'
+   Text: 'The newest copy of your database is damaged, so BRODALF opened the newest one that opens, from the drive Blue (V:): version 9, saved 12/24/2026 9:38 PM.\n\nWhat was backed up after it was saved is not in it. The scan that follows finds it again where the files are still in their folders on this PC.\n\nFiles backed up later may be on the drive although this database does not list them, and a restore does not bring them back. They are in V:\\BRODALF\\4cdaccbb-c81d-46c9-b3b8-676a69364003: the file newest-copies-r00000011-745472eb.txt there names where the newest copy of each file is.'
+   Button: 'OK'
+   Button: 'Close'
+  >> auto press 'OK'
+shot F06-auto
+  [F06] window 'BRODALF'
+   Text: '"Documents" cannot be found'
+   Text: 'C:\\Users\\Public\\annE\\Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.'
+   Button: 'It is somewhere else: choose where...'
+   Button: 'Restore it from my backup drives...'
+   Button: 'Leave it for now'
+   Button: 'Close'
+  >> auto press 'Close'
+shot F07-auto
+  [F07] window 'F.brodalf - BRODALF'
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (1)...'
+   Button: 'Where is it now?...'
+   Button: 'Restore it...'
+   Button: '2 more warnings'
+   Button: 'Add backup root...'
+   Button: 'Star it'
+   Button: 'Encrypt it...'
+   Button: 'What to leave out...'
+   Button: 'More ▾'
+   ListItem: 'letter 1.txt'
+   Text: 'letter 1.txt'
+   Text: 'Not on this PC'
+   Text: 'Blue, Red'
+   Text: '11/4/2026 9:38 PM'
+   Text: 'Text Document'
+   Text: '8 bytes'
+   ListItem: 'letter 2.txt'
+   Text: 'letter 2.txt'
+   Text: 'Not on this PC'
+   Text: 'Blue, Red'
+   Text: '11/4/2026 9:38 PM'
+   Text: 'Text Document'
+   Text: '8 bytes'
+   ListItem: 'letter 3.txt'
+   Text: 'letter 3.txt'
+   Text: 'Not on this PC'
+   Text: 'Blue, Red'
+   Text: '11/4/2026 9:38 PM'
+   Text: 'Text Document'
+   Text: '8 bytes'
+   ListItem: 'letter 4.txt'
+   Text: 'letter 4.txt'
+   Text: 'Not on this PC'
+   Text: 'Blue, Red'
+   Text: '11/4/2026 9:38 PM'
+   Text: 'Text Document'
+   Text: '8 bytes'
+   ListItem: 'thesis.docx'
+   Text: 'thesis.docx'
+   Text: 'Not on this PC'
+   Text: 'Blue'
+   Text: '12/19/2026 9:38 PM'
+   Text: 'DOCX File'
+   Text: '12 bytes'
+   Text: '5 items   ·   Not on this PC: restore it from the drives its copies are on'
+   ListItem: 'Documents'
+   Text: 'Documents'
+   ListItem: 'State'
+   Text: 'State'
+   Text: 'Backed up: a good copy is on a drive'
+   Text: 'that is plugged in.'
+   ListItem: 'On this PC'
+   Text: 'On this PC'
+   Text: 'No: its backup root is not on this PC'
+   Text: 'now'
+   ListItem: 'Files'
+   Text: 'Files'
+   Text: '5 of 5 have a copy on a plugged-in'
+   Text: 'drive'
+   ListItem: 'Backed up'
+   Text: 'Backed up'
+   Text: '5 of 5 files, as they are now, on a drive'
+   Text: 'that counts'
+   ListItem: 'Copies on'
+   Text: 'Copies on'
+   Text: 'Blue, Red'
+   ListItem: 'Plugged in'
+   Text: 'Plugged in'
+   Text: 'Blue'
+   Button: 'Show what went wrong'
+   Button: 'Hide the log'
+   Button: 'Close'
+   Button: 'Line up'
+   Button: 'Page up'
+   Button: 'Line down'
+   Text: 'Database: F.brodalf'
+   Text: 'Goal: 2 copies in 2 places'
+   Text: 'Last scan today at 9:38 PM'
+   Button: 'Minimize'
+   Button: 'Maximize'
+   Button: 'Close'
+shot F08-end
+  [F08] window 'F.brodalf - BRODALF'
+   Button: 'Scan now'
+   Button: 'Back up...'
+   Button: 'Check drive...'
+   Button: 'Restore...'
+   Button: 'Drives...'
+   Button: 'Settings...'
+   Button: 'Files at risk (1)...'
+   Button: 'Where is it now?...'
+   Button: 'Restore it...'
+   Button: '2 more warnings'
+   Button: 'Add backup root...'
+   Button: 'Star it'
+   Button: 'Encrypt it...'
+   Button: 'What to leave out...'
+   Button: 'More ▾'
+   ListItem: 'letter 1.txt'
+   Text: 'letter 1.txt'
+   Text: 'Not on this PC'
+   Text: 'Blue, Red'
+   Text: '11/4/2026 9:38 PM'
+   Text: 'Text Document'
+   Text: '8 bytes'
+   ListItem: 'letter 2.txt'
+   Text: 'letter 2.txt'
+   Text: 'Not on this PC'
+   Text: 'Blue, Red'
+   Text: '11/4/2026 9:38 PM'
+   Text: 'Text Document'
+   Text: '8 bytes'
+   ListItem: 'letter 3.txt'
+   Text: 'letter 3.txt'
+   Text: 'Not on this PC'
+   Text: 'Blue, Red'
+   Text: '11/4/2026 9:38 PM'
+   Text: 'Text Document'
+   Text: '8 bytes'
+   ListItem: 'letter 4.txt'
+   Text: 'letter 4.txt'
+   Text: 'Not on this PC'
+   Text: 'Blue, Red'
+   Text: '11/4/2026 9:38 PM'
+   Text: 'Text Document'
+   Text: '8 bytes'
+   ListItem: 'thesis.docx'
+   Text: 'thesis.docx'
+   Text: 'Not on this PC'
+   Text: 'Blue'
+   Text: '12/19/2026 9:38 PM'
+   Text: 'DOCX File'
+   Text: '12 bytes'
+   Text: '5 items   ·   Not on this PC: restore it from the drives its copies are on'
+   ListItem: 'Documents'
+   Text: 'Documents'
+   ListItem: 'State'
+   Text: 'State'
+   Text: 'Backed up: a good copy is on a drive'
+   Text: 'that is plugged in.'
+   ListItem: 'On this PC'
+   Text: 'On this PC'
+   Text: 'No: its backup root is not on this PC'
+   Text: 'now'
+   ListItem: 'Files'
+   Text: 'Files'
+   Text: '5 of 5 have a copy on a plugged-in'
+   Text: 'drive'
+   ListItem: 'Backed up'
+   Text: 'Backed up'
+   Text: '5 of 5 files, as they are now, on a drive'
+   Text: 'that counts'
+   ListItem: 'Copies on'
+   Text: 'Copies on'
+   Text: 'Blue, Red'
+   ListItem: 'Plugged in'
+   Text: 'Plugged in'
+   Text: 'Blue'
+   Button: 'Show what went wrong'
+   Button: 'Hide the log'
+   Button: 'Close'
+   Button: 'Line up'
+   Button: 'Page up'
+   Button: 'Line down'
+   Text: 'Database: F.brodalf'
+   Text: 'Goal: 2 copies in 2 places'
+   Text: 'Last scan today at 9:38 PM'
+   Button: 'Minimize'
+   Button: 'Maximize'
+   Button: 'Close'
+['C.brodalf', 'E.brodalf', 'F.brodalf']
+$ brodalf-cli status C:/new/F.brodalf
+Blue  [plugged in at V:\]
+  up to date:    5 files (44 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    0 deleted files, 1 older version (14 bytes)
+  last backup:   2026-12-24 21:38: 1 copied
+  last check:    never
+  database copy: revision 9, written 2026-12-24 21:38
+  database:      4 copies of the database (47 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 6 copies written, not read back from the drive yet
+
+Red
+  up to date:    4 files (32 bytes)
+  changed since: 1 file (12 bytes) has only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    0 deleted files, 1 older version (14 bytes)
+  last backup:   2026-12-24 21:38: 5 copied
+  last check:    never
+  database copy: revision 6, written 2026-12-24 21:38
+  database:      2 copies of the database (21 KB; the newest 12 KB), as counted 2026-12-24
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 5 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  5 of 5 files, 44 bytes of 44 bytes, on "Blue"; 5 written, not read back yet
+backup 2: [++++++++++++++......]  72%  4 of 5 files, 32 bytes of 44 bytes, on "Red"; 4 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/new/F.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+backup root Documents (C:\Users\Public\annE\Documents) cannot be found: it is left out of backups. Plug in its drive, or say where
+it is now:  brodalf-cli root-move C:/new/F.brodalf Documents <its folder now>
+note: a copy of this database did not open, and the newest before it was saved 2026-12-24 21:38: files backed up
+after that may be on the drive although this database does not list them, and a restore does not bring
+them back
+to find them, look in V:\BRODALF\4cdaccbb-c81d-46c9-b3b8-676a69364003:
+newest-copies-r00000011-745472eb.txt there names where the newest copy of each file is
+[exit 0]
+

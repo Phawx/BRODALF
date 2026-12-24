@@ -1,0 +1,40 @@
++ read -r kind what
++ what=v0.28.0
++ mkdir -p app
++ '[' branch = release ']'
++ '[' branch = branch ']'
++ git clone -q --depth 1 -b v0.28.0 https://github.com/Phawx/BRODALF src-app
+Note: switching to '07553de7310d6c11a34429a1a54da4407de53fac'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
++ cmake -S src-app -B b -DCMAKE_BUILD_TYPE=Release -DBRODALF_BUILD_TESTS=OFF
+CMake Warning (unused-cli):
+  Manually-specified variables were not used by the project:
+
+    CMAKE_BUILD_TYPE
+
+
++ cmake --build b --config Release --parallel --target brodalf brodalf-cli
++ grep -iE 'error|warning C4[0-9]*:'
++ head -40
++ true
++ cp b/Release/brodalf-cli.exe b/Release/brodalf.exe app/
++ find app
+app
+app/brodalf-cli.exe
+app/brodalf.exe
++ sleep 1

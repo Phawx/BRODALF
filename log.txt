@@ -1,0 +1,291 @@
+
+
+######## build  t=0
+
+
+######## copies that were away and are back  t=6
+$ restore C:\e4\one.brodalf C:/e4/r1
+  16 copies on "Red" are gone: they no longer count; the next backup to it copies the files you still have again
+"Red" is plugged in at Z:\
+restoring into C:/e4/r1: each backup root's files go into a folder of its name there (C:/e4/r1/Documents, C:/e4/r1/Pictures); --root NAME restores one root straight into it
+  C:\e4\r1\Pictures\Trip 1\IMG_0001.jpg: every copy of it was found damaged or missing, so it was not restored
+  C:\e4\r1\Pictures\Trip 1\IMG_0006.jpg: every copy of it was found damaged or missing, so it was not restored
+  C:\e4\r1\Pictures\Trip 1\IMG_0011.jpg: every copy of it was found damaged or missing, so it was not restored
+  C:\e4\r1\Pictures\Trip 1\IMG_0016.jpg: every copy of it was found damaged or missing, so it was not restored
+  C:\e4\r1\Pictures\Trip 1\IMG_0021.jpg: every copy of it was found damaged or missing, so it was not restored
+... 12 more
+[exit 2]
+
+whole at own place: 154 of 154
+$ restore C:\e4\one.brodalf C:/e4/r1
+"Red" is plugged in at Z:\
+restoring into C:/e4/r1: each backup root's files go into a folder of its name there (C:/e4/r1/Documents, C:/e4/r1/Pictures); --root NAME restores one root straight into it
+  C:\e4\r1\Pictures\Trip 1\IMG_0001.jpg: every copy of it was found damaged or missing, so it was not restored
+  C:\e4\r1\Pictures\Trip 1\IMG_0006.jpg: every copy of it was found damaged or missing, so it was not restored
+  C:\e4\r1\Pictures\Trip 1\IMG_0011.jpg: every copy of it was found damaged or missing, so it was not restored
+  C:\e4\r1\Pictures\Trip 1\IMG_0016.jpg: every copy of it was found damaged or missing, so it was not restored
+  C:\e4\r1\Pictures\Trip 1\IMG_0021.jpg: every copy of it was found damaged or missing, so it was not restored
+  C:\e4\r1\Pictures\Trip 1\IMG_0026.jpg: every copy of it was found damaged or missing, so it was not restored
+... 11 more
+[exit 2]
+
+windows: [('BRODALF', '#32770'), ('one.brodalf - BRODALF', 'BrodalfMain')]
+shot 01-open1-q0
+    Text : "Documents" cannot be found
+    Text : C:\e4\gui\u\Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+    Button : It is somewhere else: choose where...
+    Button : Restore it from my backup drives...
+    Button : Leave it for now
+    Button : Close
+* press 'Leave it for now'
+shot 02-open1-q1
+    Text : "Pictures" cannot be found
+    Text : C:\e4\gui\u\Pictures was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+    Button : It is somewhere else: choose where...
+    Button : Restore it from my backup drives...
+    Button : Leave it for now
+    Button : Close
+* press 'Leave it for now'
+shot 03-trip1 back
+   | &Check drive...
+   | Files at ris&k (154)...
+   | Where is Documents now?...
+   | 0	missing:1 / 1	missing:2
+   | Where is it now?...
+   | Add backup root...
+   | What to leave out...
+   | C:\e4\gui\u\Documents
+   | 11 items   ·   Not on this PC: restore it from the drives its copies are on   ·   1 faded: no drive that is plugged in has it
+   | Show what went wrong
+   | you press Back up. / 3:46:21 PM   1 backup drive is plugged in. / 3:46:21 PM   Red is plugged in. / 3:46:22 PM   Scanning C:\e4\gui\u\Documents / 3:46:22 PM   Backup root C:\e4\gui\u\Documents cannot be reached, so it was skipped. Nothing in it was marked deleted. / 3:46:22 PM   Scanning C:\e4\gui\u\Pictures / 3:46:22 PM   Backup root C:\e4\gui\u\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted. / 3:46:22 PM   2 backup roots could not be found; nothing in them was marked deleted. / 3:46:22 PM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+   | Database: one.brodalf
+* menu Res&tore	Ctrl+6 True
+shot 04-restoretab
+   | &Check drive...
+   | Files at ris&k (154)...
+   | Where is Documents now?...
+   | 0	missing:1 / 1	missing:2
+   | Where is it now?...
+   | Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.
+   | Restore what is selected in Files...
+   | Restore everything...
+   | Restore deleted files...
+   | Restore the changed files as they were...
+   | Continue the restore that waits for drives
+   | Selected on the Files tab: C:\e4\gui\u\Documents / Restoring it takes these drives, in this order: /     1. Red: 74 files (1.4 MB), plugged in
+   | Files that restores left alone: none.
+   | Open in Explorer
+   | Show them in a window...
+   | Clear this list
+   | Show what went wrong
+   | you press Back up. / 3:46:21 PM   1 backup drive is plugged in. / 3:46:21 PM   Red is plugged in. / 3:46:22 PM   Scanning C:\e4\gui\u\Documents / 3:46:22 PM   Backup root C:\e4\gui\u\Documents cannot be reached, so it was skipped. Nothing in it was marked deleted. / 3:46:22 PM   Scanning C:\e4\gui\u\Pictures / 3:46:22 PM   Backup root C:\e4\gui\u\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted. / 3:46:22 PM   2 backup roots could not be found; nothing in them was marked deleted. / 3:46:22 PM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+   | Database: one.brodalf
+* main button 'Restore everything...'
+shot 05-folderpick
+    Button : &Help
+    Button : View Slider
+    Button : Organize
+    Button : New folder
+    Button : Line up
+    Button : Page down
+    Button : Line down
+    Button : Filter dropdown
+    ListItem : Visual Studio 18
+    Edit : Name
+    Edit : Date modified
+    Edit : Type
+    Edit : Size
+    Text : Each backup root gets a folder named after it; nothing there is overwritten.
+    Text : Folder:
+    Button : Choose this folder
+    Button : Cancel
+    Button : Back (Alt + Left Arrow)
+    Button : Forward (Alt + Right Arrow)
+    Button : Recent locations
+    Button : Up to "Desktop" (Alt + Up Arrow)
+    Button : Previous Locations
+    Button : Refresh "Documents" (F5)
+    Button : Search
+    Button : Close
+* press 'Choose this folder'
+shot 06-rest1
+    Text : Restore into C:\e4\r2?
+    Text : Restoring 138 files needs these drives: /  /     1. Red: 138 files (8.8 MB), plugged in /  / 16 files have no good copy left: each copy was found damaged or missing.
+    Button : Restore 138 files to r2
+    Button : Choose another folder...
+    Button : Don't restore
+    Button : Close
+* press 'Choose another folder...'
+shot 07-folderpick
+    Button : &Help
+    Button : View Slider
+    Button : Organize
+    Button : New folder
+    Button : Line up
+    Button : Page down
+    Button : Line down
+    Button : Filter dropdown
+    Text : No items match your search.
+    Text : Each backup root gets a folder named after it; nothing there is overwritten.
+    Text : Folder:
+    Button : Choose this folder
+    Button : Cancel
+    Button : Back (Alt + Left Arrow)
+    Button : Forward (Alt + Right Arrow)
+    Button : Recent locations
+    Button : Up to "e4" (Alt + Up Arrow)
+    Button : Previous Locations
+    Button : Refresh "r2" (F5)
+    Button : Search
+    Button : Close
+* press 'Choose this folder'
+shot 08-rest3
+    Text : Restore into C:\e4\r2?
+    Text : Restoring 138 files needs these drives: /  /     1. Red: 138 files (8.8 MB), plugged in /  / 16 files have no good copy left: each copy was found damaged or missing.
+    Button : Restore 138 files to r2
+    Button : Choose another folder...
+    Button : Don't restore
+    Button : Close
+* press 'Choose another folder...'
+shot 09-folderpick
+    Button : &Help
+    Button : View Slider
+    Button : Organize
+    Button : New folder
+    Button : Line up
+    Button : Page down
+    Button : Line down
+    Button : Filter dropdown
+    Text : No items match your search.
+    Text : Each backup root gets a folder named after it; nothing there is overwritten.
+    Text : Folder:
+    Button : Choose this folder
+    Button : Cancel
+    Button : Back (Alt + Left Arrow)
+    Button : Forward (Alt + Right Arrow)
+    Button : Recent locations
+    Button : Up to "e4" (Alt + Up Arrow)
+    Button : Previous Locations
+    Button : Refresh "r2" (F5)
+    Button : Search
+    Button : Close
+* press 'Choose this folder'
+shot 10-rest5
+    Text : Restore into C:\e4\r2?
+    Text : Restoring 138 files needs these drives: /  /     1. Red: 138 files (8.8 MB), plugged in /  / 16 files have no good copy left: each copy was found damaged or missing.
+    Button : Restore 138 files to r2
+    Button : Choose another folder...
+    Button : Don't restore
+    Button : Close
+* press 'Choose another folder...'
+shot 11-restored r2
+   | &Check drive...
+   | Files at ris&k (154)...
+   | Where is Documents now?...
+   | 0	missing:1 / 1	missing:2
+   | Where is it now?...
+   | Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.
+   | Restore what is selected in Files...
+   | Restore everything...
+   | Restore deleted files...
+   | Restore the changed files as they were...
+   | Continue the restore that waits for drives
+   | Selected on the Files tab: C:\e4\gui\u\Documents / Restoring it takes these drives, in this order: /     1. Red: 74 files (1.4 MB), plugged in
+   | Files that restores left alone: none.
+   | Open in Explorer
+   | Show them in a window...
+   | Clear this list
+   | Show what went wrong
+   | 3:46:21 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up. / 3:46:21 PM   1 backup drive is plugged in. / 3:46:21 PM   Red is plugged in. / 3:46:22 PM   Scanning C:\e4\gui\u\Documents / 3:46:22 PM   Backup root C:\e4\gui\u\Documents cannot be reached, so it was skipped. Nothing in it was marked deleted. / 3:46:22 PM   Scanning C:\e4\gui\u\Pictures / 3:46:22 PM   Backup root C:\e4\gui\u\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted. / 3:46:22 PM   2 backup roots could not be found; nothing in them was marked deleted. / 3:46:22 PM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+   | Database: one.brodalf
+## window restore, copies whole on Red: want 154 got 0 missing 154 differ 0 extra 0
+    missing Documents/empty.txt
+    missing Documents/same A.pdf
+    missing Documents/Ünïcode – ñandú 日本.txt
+    missing Documents/deep/er/same B.pdf
+    missing Documents/Year 2018/letter 00.docx
+    missing Documents/Year 2018/letter 06.docx
+did not close by itself
+$ check C:\e4\one.brodalf Z:\
+check: 154 copies: 154 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ restore C:\e4\one.brodalf C:/e4/r3
+"Red" is plugged in at Z:\
+restoring into C:/e4/r3: each backup root's files go into a folder of its name there (C:/e4/r3/Documents, C:/e4/r3/Pictures); --root NAME restores one root straight into it
+restore: 154 restored (11 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+## after a check: want 154 got 154 missing 0 differ 0 extra 0
+
+
+######## encrypted drive on a new PC with the recovery key  t=94
+$ recovery-key C:\e4\enc\main.brodalf --sheet C:\e4\sheet.html --yes
+"Safe" is plugged in at Y:\
+recovery key: [recovery key redacted]
+... 3 more
+[exit 0]
+
+windows: [('BRODALF', '#32770'), ('BRODALF', 'BrodalfMain')]
+* press 'Recover the database from a backup drive...'
+shot 12-enc0
+    Text : Recover your database from the drive Safe (Y:)?
+    Text : The copy there with the highest version is version 9; its file is dated 12/24/2026 3:47 PM (today). BRODALF copies the newest one to this PC and opens it; nothing on the drive changes. What was backed up after it was saved is not in it: the scan that follows finds what changed since.
+    Button : Recover it
+    Button : Cancel
+    Button : Close
+* press 'Recover it'
+shot 13-enc1
+    Text : This database is encrypted. Enter its passphrase to open it.
+    CheckBox : Show
+    Button : Use the recovery key
+    Button : OK
+    Button : Cancel
+    Button : Close
+* press 'Use the recovery key'
+shot 14-enc2
+    Text : Type the recovery key from your recovery sheet. Dashes and spaces do not matter.
+    Button : OK
+    Button : Cancel
+    Button : Close
+edits 1
+* press 'OK'
+shot 15-enc-wrong
+    Text : That one opens no copy of the database found, new or old. A copy keeps the passphrase and the recovery key the database had when it was saved: try an earlier one.
+    Text : ✕ That recovery key is not right.
+    Button : OK
+    Button : Cancel
+    Button : Close
+edits 1
+* press 'OK'
+shot 16-enc-roots-q0
+    Text : Set a new passphrase now?
+    Text : Unlocked with the recovery key. If you no longer know the passphrase, set a new one now. The recovery key keeps working.
+    Button : Set a new passphrase
+    Button : Not now
+    Button : Close
+* none of ('^Restore it from my backup', '^Back where|^Restore|^Put', '^Continue|^OK|^Yes') in dialogs
+shot 17-enc restored
+   | &Check drive...
+   | Files at ris&k...
+   | Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.
+   | Restore what is selected in Files...
+   | Restore everything...
+   | Restore deleted files...
+   | Restore the changed files as they were...
+   | Continue the restore that waits for drives
+   | Selected on the Files tab: C:\e4\enc\u\Documents / Restoring it takes these drives, in this order: /     1. Safe: 74 files (1.5 MB) / BRODALF restores what the plugged-in drives hold first; then plug in each other drive and press Continue.
+   | Files that restores left alone: none.
+   | Open in Explorer
+   | Show them in a window...
+   | Clear this list
+   | 3:48:19 PM   Database recovered from the drive Safe (Y:), the copy saved 12/24/2026 3:47 PM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved. / 3:48:19 PM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again. / 3:48:19 PM   1 backup drive is plugged in. / 3:48:19 PM   Safe is plugged in.
+   | Database: enc.brodalf
+## encrypted drive, new PC, recovery key in the window: want 154 got 0 missing 154 differ 0 extra 0
+    missing Documents/empty.txt
+    missing Documents/same A.pdf
+    missing Documents/Ünïcode – ñandú 日本.txt
+    missing Documents/deep/er/same B.pdf
+    missing Documents/Year 2018/letter 00.docx
+    missing Documents/Year 2018/letter 06.docx
+did not close by itself

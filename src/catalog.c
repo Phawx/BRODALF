@@ -29,7 +29,7 @@
 
 /* The tables below. A file with other ones is of another version of
  * BRODALF, and is refused. */
-#define BD_SCHEMA_VERSION 102
+#define BD_SCHEMA_VERSION 103
 #define BD_STR2(x) #x
 #define BD_STR(x) BD_STR2(x)
 

@@ -1003,6 +1003,12 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r4_n1_restore
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r4_n1_restore.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r4-n1-restore)
+            # A change of many files that was backed up can still be undone.
+            add_executable(r5_q3_past tests/r5_q3_past.c)
+            target_link_libraries(r5_q3_past PRIVATE brodalf_core)
+            add_test(NAME r5_q3_undo
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r5_q3_undo.py
+                             $<TARGET_FILE:brodalf-cli-hw> $<TARGET_FILE:r5_q3_past> ${CMAKE_CURRENT_BINARY_DIR}/r5-q3-undo)
             # The window app's side of the fix check of 0.24.0, group abi.
             add_test(NAME gui_text_024abi
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_024abi.py ${CMAKE_CURRENT_SOURCE_DIR})

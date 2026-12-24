@@ -932,6 +932,7 @@ FILE *bd_fopen(const char *path, const char *mode)
         free(w);
         if (h == INVALID_HANDLE_VALUE) {
             t_in_use = err == ERROR_SHARING_VIOLATION || err == ERROR_LOCK_VIOLATION;
+            errno = win_errno(err);
             return NULL;
         }
         int fd = _open_osfhandle((intptr_t)h, _O_RDONLY | _O_BINARY);

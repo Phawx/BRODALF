@@ -4097,7 +4097,8 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
     bd_job_finish(cat, job,
                   s == BD_ERR_CANCELLED       ? "stopped"
                   : s != BD_OK                ? "failed"
-                  : stats->bad || stats->missing || stats->unreadable ? "partial"
+                  : stats->bad || stats->missing ? "partial"
+                  : stats->unreadable        ? "unread" /* nothing found damaged, but not every copy could be read */
                   : stats->skipped           ? "locked"
                                               : "done",
                   stats->copies, stats->bad + stats->missing + stats->unreadable, 0);

@@ -7750,8 +7750,8 @@ msgstr ", cabe todo"
 msgid ", not enough"
 msgstr ", no basta"
 
-msgid "Gives read errors: use another drive"
-msgstr "Da errores de lectura: usa otra unidad"
+msgid "Read errors: use another drive"
+msgstr "Errores de lectura: usa otra"
 
 msgid "(not set)"
 msgstr "(sin indicar)"

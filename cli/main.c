@@ -7235,11 +7235,12 @@ static int print_status(void *ctx, const bd_media_info *m)
     if (st.last_check_ms) {
         print_when("  last check:    ", st.last_check_ms);
         /* What it read and what it found, in words (critique 0.22.0, 23):
-         * "partial" is a check that found copies damaged or missing. */
+         * "partial" is a check that found copies damaged or missing,
+         * "unread" one that only found some it could not read. */
         const char *found = strcmp(st.last_check_status, "done") == 0      ? "nothing wrong found"
                             : strcmp(st.last_check_status, "partial") == 0 ? (!st.copies_unreadable ? "found damaged or missing copies"
-                                                                              : st.copies_bad ? "found damaged or missing copies, and some it could not read"
-                                                                                              : "found copies it could not read")
+                                                                                                     : "found damaged or missing copies, and some it could not read")
+                            : strcmp(st.last_check_status, "unread") == 0 ? "found copies it could not read"
                             : strcmp(st.last_check_status, "locked") == 0
                                 ? "nothing wrong in what it read, but encrypted copies were not checked (passphrase needed)"
                             : strcmp(st.last_check_status, "stopped") == 0 ? "stopped partway"
@@ -7359,7 +7360,7 @@ static int print_status(void *ctx, const bd_media_info *m)
                count_of(st.copies_bad - st.copies_wiped - st.copies_bad_old, "copy", "copies"));
         /* Read by a look after the last check, or with none: that did not look
          * at the others. */
-        if (strcmp(st.last_check_status, "partial") != 0 && !m->lost_ms)
+        if (strcmp(st.last_check_status, "partial") != 0 && strcmp(st.last_check_status, "unread") != 0 && !m->lost_ms)
             printf(CATF("                 not found by a check, so others may be too. Check every copy: brodalf-cli check <database> %s\n"),
                    sh_word(m->label));
     }

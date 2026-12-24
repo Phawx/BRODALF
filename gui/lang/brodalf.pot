@@ -6831,7 +6831,7 @@ msgstr ""
 msgid ", not enough"
 msgstr ""
 
-msgid "Gives read errors: use another drive"
+msgid "Read errors: use another drive"
 msgstr ""
 
 msgid "(not set)"

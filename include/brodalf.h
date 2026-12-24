@@ -3252,7 +3252,8 @@ typedef struct {
     int64_t last_check_ms;      /* when the last check of its copies finished; 0: never */
     char last_check_kind[16];   /* "check" or "read back" */
     char last_check_status[16]; /* as last_backup_status, and "locked": nothing found wrong, but encrypted
-                                   copies were not read for want of the passphrase */
+                                   copies were not read for want of the passphrase; "unread": nothing found
+                                   damaged or missing, but some copies could not be read */
     /* The newest copy of the database put on it: its revision and when
      * (0: none known; a drive plugged in now is looked at). When the last
      * try to put one there failed: when, and the revision it was to be. */

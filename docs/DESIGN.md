@@ -268,12 +268,13 @@ through the index on `path_on_media`) and some others, 64 at most. One
 gone, or one met missing by a check, a restore or a backup since
 (`look_due:<drive>`), makes it look for every good copy and mark those gone
 `missing` and those of another size `bad`, never when the drive itself
-went. A drive in doubt (`bd_media_suspect`) is left to its check. A check (`bd_media_check`) reads every
+went. One it could not read is marked `unreadable`, never `bad`. A drive in
+doubt (`bd_media_suspect`) is left to its check. A check (`bd_media_check`) reads every
 copy and compares its size, time and checksum; there is no quick check any
 more. A read back (`bd_media_verify`) does the same for the copies not read
 back in "verify_days" days (default 30; 0 every copy), so a full check can
-be spread over time. A copy found missing or damaged stays so until a
-re-read matches its hash. `bd_media_connect` identifies the drive, records
+be spread over time. A copy found missing, damaged or unreadable stays so
+until a re-read matches its hash: a check's, a restore's or a backup's. `bd_media_connect` identifies the drive, records
 its free space and health data, and looks at a few of its copies (What a
 drive still holds).
 
@@ -292,7 +293,14 @@ runs again or the person clears the list. The restore and its plan take the driv
 (`BD_SQL_READ_RANK`): the plugged-in ones, then the others, each time those
 that count and extra places before those that do not count but read as any
 other; last those whose disk is in doubt (marked broken, failing, failed the
-drive test), which give only what no other drive has. Restored files are written and checked under temp names and
+drive test), which give only what no other drive has. Copies marked `missing`,
+`bad` or `unreadable` come before all that is no good copy of the wanted version
+on a drive plugged in: `marked_retry` reads against their checksum, before the
+restore starts, those on plugged-in drives of the files that have no such
+copy (none are read where one has), and those that are right count again. The
+plan and catching up do the same, the plan for at most 15 seconds; how many
+it left is `bd_restore_counts.copies_untried`. A file whose good copies all fail
+in the run itself tries its marked ones too. Restored files are written and checked under temp names and
 flushed in groups like a backup's copies (`bd_settle_new`, 4,096
 files, 64 MB or 5 seconds), so no restored file takes its name before its data is on
 the disk; Stop between files flushes and names what was written, and a full
@@ -714,7 +722,7 @@ the contents the file has now.
 | Extra place only | The current version is only in an extra place |
 | Same | No copy of its own; another file's copy holds the same contents, and a restore takes it from there |
 | No copy | Never backed up |
-| Missing or damaged | The drive is plugged in but the copy is gone or fails its check |
+| Missing or damaged | The drive is plugged in but the copy is gone, fails its check or could not be read |
 | Deleted | Gone from the source folder; its copies are still tracked |
 | Partly available | Folders only |
 
@@ -876,6 +884,14 @@ this catalog's folder and no ID file that reads:
    are marked `missing`, those of another size or wrong contents `bad`, in
    one savepoint; not when the drive went away meanwhile.
 4. Files nobody recorded in the folders of the copies that are gone.
+
+A copy that could not be read is neither right nor wrong
+(`copies.state` `unreadable`): it does not count, and it is left out of the
+look for ransomware below. `bd_copy_why_unreadable` tells why. No permission,
+or open in another program, says nothing about the drive; an error of the drive
+sets `BD_STAND_READ_ERRORS`. The drive's good copies go on counting, but
+`need`, `at-risk` and the window name it last and never as the drive to back
+up to next. `bd_media_check` of every copy clears it when all could be read.
 
 With at least 3 copies replaced (gone with unknown files beside them, or
 longer than they were) that are 20 or a tenth of all, or at least 3 of the

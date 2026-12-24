@@ -7790,8 +7790,8 @@ msgstr ", Platz für alles"
 msgid ", not enough"
 msgstr ", nicht genug"
 
-msgid "Gives read errors: use another drive"
-msgstr "Lesefehler: anderes Laufwerk nehmen"
+msgid "Read errors: use another drive"
+msgstr "Lesefehler: anderes nehmen"
 
 msgid "(not set)"
 msgstr "(nicht festgelegt)"

@@ -3075,19 +3075,24 @@ static int is_sheet_leftover(scan_ctx *c, const char *rel)
     return is;
 }
 
-/* An older file that a catch-up put aside and, cut short, did not get to
- * remove: the file itself waits to be brought up to date still, and the next
- * catch-up goes on with it. It is no file of its own, nor is any moved
- * there. */
+/* An older file that a catch-up put aside, or one that it or a restore had
+ * half written, cut short before it was done: the file itself waits to be
+ * brought here still, and what brings it goes on with these. They are no
+ * files of their own, nor is any moved there. */
 static int is_put_aside(scan_ctx *c, const char *rel)
 {
-    size_t n = strlen(rel), m = sizeof(BD_OLDER_MARKER) - 1;
-    if (n <= m || strcmp(rel + n - m, BD_OLDER_MARKER) != 0) return 0;
-    char *of = bd_sprintf("%.*s", (int)(n - m), rel);
-    const bd_known_item *k = of ? bd_known_find(&c->known, of, 0) : NULL;
-    const unread_row *u = k && !(k->flags & BD_KNOWN_DELETED) ? unread_find(c, k->id) : NULL;
-    free(of);
-    return u && u->why >= BD_UNREAD_OLDER_NO;
+    static const char *const ENDS[] = {BD_OLDER_MARKER, BD_TMP_MARKER};
+    size_t n = strlen(rel);
+    for (int i = 0; i < 2; i++) {
+        size_t m = strlen(ENDS[i]);
+        if (n <= m || strcmp(rel + n - m, ENDS[i]) != 0) continue;
+        char *of = bd_sprintf("%.*s", (int)(n - m), rel);
+        const bd_known_item *k = of ? bd_known_find(&c->known, of, 0) : NULL;
+        const unread_row *u = k && !(k->flags & BD_KNOWN_DELETED) ? unread_find(c, k->id) : NULL;
+        free(of);
+        return u && u->why >= BD_UNREAD_OLDER_NO;
+    }
+    return 0;
 }
 
 /* Can a file of this name be the one key is of? Tells nearly every file apart

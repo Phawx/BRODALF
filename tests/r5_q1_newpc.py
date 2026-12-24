@@ -321,8 +321,9 @@ class Story:
         steps = ["take-in", "take-in", "restore", "restore", "scan", "scan", "catch-up", "backup", "plug"]
         steps += [x for x, chance in (("root-move", 0.3), ("by hand", 0.2), ("edit", 0.25), ("scan", 0.5), ("catch-up", 0.5)) if r.random() < chance]
         r.shuffle(steps)
+        often = r.choice((0.1, 0.25, 0.6))
         for x in steps[:r.randint(3, len(steps))]:
-            kill = r.uniform(0.004, 0.08) if r.random() < 0.25 else 0.0
+            kill = r.uniform(0.004, 0.08) if r.random() < often else 0.0
             before = self.killed
             self.step(x, kill)
             self.steady = self.killed == before and x in ("scan", "catch-up")

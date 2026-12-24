@@ -11,6 +11,8 @@ away     before anything is on the PC, nothing is said of files on it, and a
          was deleted
 mine     what the person does on the new PC stays: an edit, and a file copied
          over another, whose contents the database knows from elsewhere
+cut      a catch-up killed part way, and the folder renamed: what it left is not
+         taken for a file of its own
 killed   a scan that was killed before it was held against the last backup:
          neither the views nor a restore take what it found for a change
 lacks    the newest copy of the database is damaged: that newer files are on
@@ -206,6 +208,25 @@ now = tree(docs)
 for k, v in (("f1.txt", "mine, on the new PC"), ("f2.txt", "file 3 June"), ("f4.txt", "mine as well"), ("thesis.txt", "thesis finished")):
     if now.get(k) != v:
         bad("%s is %r, not %r" % (k, now.get(k), v))
+
+# A catch-up killed with the older file put aside and the last one half
+# written; the folder is renamed before the next scan.
+last = lost_pc("cut")
+step("recover")
+step("restore")
+step("take-in")
+docs = p("pc", "Docs")
+for k in ("f1.txt", "thesis.txt"):
+    os.rename(os.path.join(docs, k), os.path.join(docs, k + ".brodalf-older"))
+    put(os.path.join(docs, k + ".brodalf-tmp"), last[k])
+os.rename(docs, p("pc", "D3"))
+run("root-move", DB(), "Docs", p("pc", "D3"))
+run("scan", DB(), has=("0 moved or renamed",), lacks=("copies kept",))
+run("catch-up", DB())
+run("scan", DB())
+now = tree(p("pc", "D3"))
+if {k: now.get(k) for k in last} != last or [k for k in now if ".brodalf-" in k]:
+    bad("after a catch-up that was killed: %s" % now)
 
 # As a kill between the files' own transaction and the one that judges them
 # leaves the database: the scan's changes, and that it looked.

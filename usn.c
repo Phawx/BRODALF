@@ -5,10 +5,9 @@
 #include <string.h>
 static LONGLONG usn_of(HANDLE h, DWORD *err)
 {
-    union { USN_RECORD_V2 r; char b[1200]; } u; DWORD got = 0; *err = 0;
-    if (!DeviceIoControl(h, FSCTL_READ_FILE_USN_DATA, NULL, 0, &u, sizeof u, &got, NULL)) { *err = GetLastError(); return -1; }
-    if (u.r.MajorVersion == 2) return u.r.Usn;
-    return ((USN_RECORD_V3 *)&u.r)->Usn;
+    union { LONGLONG l[150]; WORD w[600]; } u; DWORD got = 0; *err = 0;
+    if (!DeviceIoControl(h, 0x900eb, NULL, 0, &u, sizeof u, &got, NULL)) { *err = GetLastError(); return -1; }
+    return u.w[2] == 2 ? u.l[3] : u.l[5];
 }
 static ULONGLONG lsn_of(const wchar_t *p, HANDLE h)
 {

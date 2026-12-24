@@ -1,0 +1,1548 @@
+
+######## [3s] a_first
+windows: [('BRODALF', 'BrodalfMain')]
+   > pressed 'New database...'
+   > pressed 'Add a folder...'
+   > path C:\Users\runneradmin\Documents\Papers Choose
+   > pressed 'Add a folder...'
+   > path Z:\Photos Choose
+   > pressed 'Next...'
+   > path C:\Users\runneradmin\family.brodalf Save
+   > pressed 'Set it up as a backup drive'
+   > pressed 'Set up drive'
+   > pressed 'Back up now'
+   > pressed 'Set it up as a backup drive'
+   > pressed 'Set up drive'
+   > pressed 'Back up now'
+   > pressed 'Scan now'
+--- WINDOW [newer scanned] alive=True
+   BrodalfHeader ''
+      BTN ['Back up to Blue', 'Change...', 'Add another drive...']
+   BrodalfWarnings '-\tgone:1\n'
+      BTN ['1 warning: show it']
+   BrodalfJob ''
+      BTN ['Hide the log', 'Close']
+   LOG:
+     3:59:10 PM   Scanning C:\Users\runneradmin\Documents\Papers
+     3:59:10 PM   Scanning Z:\Photos
+     3:59:10 PM   Scan done: 135 files. Since the last scan: 135 new, 0 changed, 0 moved or renamed, 0 deleted; 37 MB read.
+     3:59:18 PM   1 disk that is not a backup drive yet is plugged in.
+     3:59:25 PM   Backup to Red done: 135 files copied (37 MB), 0 already there, 0 failed.
+     3:59:29 PM   No backup drive is plugged in.
+     3:59:36 PM   1 disk that is not a backup drive yet is plugged in.
+     3:59:42 PM   Backup to Blue done: 135 files copied (37 MB), 0 already there, 0 failed.
+     3:59:45 PM   Scanning C:\Users\runneradmin\Documents\Papers
+     3:59:45 PM   Scanning Z:\Photos
+     3:59:45 PM   Moved or renamed; their copies are kept: 20 files from Papers\Letters to Papers\Letters old
+     3:59:45 PM   Scan done: 144 files. Since the last scan: 10 new, 5 changed, 20 moved or renamed, 1 deleted; 2.8 MB read.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 3:59 PM']
+   SHOT 01-newer-scanned
+   header buttons: ['Back up to Blue', 'Change...', 'Add another drive...']
+   > pressed 'Back up to Blue'
+--- WINDOW [newer on blue only] alive=True
+   BrodalfHeader ''
+      BTN ['Which drive to plug in...', 'Change...', 'Add another drive...']
+   BrodalfWarnings '-\tgone:1\n'
+      BTN ['1 warning: show it']
+   BrodalfJob ''
+      BTN ['Check what was just &written', 'Hide the log', 'Close']
+   LOG:
+     3:59:10 PM   Scanning Z:\Photos
+     3:59:10 PM   Scan done: 135 files. Since the last scan: 135 new, 0 changed, 0 moved or renamed, 0 deleted; 37 MB read.
+     3:59:18 PM   1 disk that is not a backup drive yet is plugged in.
+     3:59:25 PM   Backup to Red done: 135 files copied (37 MB), 0 already there, 0 failed.
+     3:59:29 PM   No backup drive is plugged in.
+     3:59:36 PM   1 disk that is not a backup drive yet is plugged in.
+     3:59:42 PM   Backup to Blue done: 135 files copied (37 MB), 0 already there, 0 failed.
+     3:59:45 PM   Scanning C:\Users\runneradmin\Documents\Papers
+     3:59:45 PM   Scanning Z:\Photos
+     3:59:45 PM   Moved or renamed; their copies are kept: 20 files from Papers\Letters to Papers\Letters old
+     3:59:45 PM   Scan done: 144 files. Since the last scan: 10 new, 5 changed, 20 moved or renamed, 1 deleted; 2.8 MB read.
+     3:59:52 PM   Backup to Blue done: 15 files copied (2.1 MB), 0 already there, 0 failed. 5 went alongside older copies (under .versions on the drive): nothing there was overwritten.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 3:59 PM']
+   SHOT 02-newer-on-blue-only
+--- WINDOW [red in] alive=True
+   BrodalfHeader ''
+      BTN ['Back up to Red', 'Change...', 'Add another drive...']
+   BrodalfWarnings '-\tgone:1\n'
+      BTN ['1 warning: show it']
+   BrodalfJob ''
+      BTN ['Hide the log', 'Close']
+   LOG:
+     3:59:25 PM   Backup to Red done: 135 files copied (37 MB), 0 already there, 0 failed.
+     3:59:29 PM   No backup drive is plugged in.
+     3:59:36 PM   1 disk that is not a backup drive yet is plugged in.
+     3:59:42 PM   Backup to Blue done: 135 files copied (37 MB), 0 already there, 0 failed.
+     3:59:45 PM   Scanning C:\Users\runneradmin\Documents\Papers
+     3:59:45 PM   Scanning Z:\Photos
+     3:59:45 PM   Moved or renamed; their copies are kept: 20 files from Papers\Letters to Papers\Letters old
+     3:59:45 PM   Scan done: 144 files. Since the last scan: 10 new, 5 changed, 20 moved or renamed, 1 deleted; 2.8 MB read.
+     3:59:52 PM   Backup to Blue done: 15 files copied (2.1 MB), 0 already there, 0 failed. 5 went alongside older copies (under .versions on the drive): nothing there was overwritten.
+     4:00:00 PM   No backup drive is plugged in.
+     4:00:01 PM   1 backup drive is plugged in.
+     4:00:01 PM   Red is plugged in.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 3:59 PM']
+   SHOT 03-red-in
+
+######## [85s] d_redfirst
+windows: [('BRODALF', '#32770'), ('BRODALF', 'BrodalfMain')]
+   > pressed 'Recover the database from a backup drive...'
+   > pressed 'Recover it'
+   > path C:\Users\runneradmin\family.brodalf Save
+--- WINDOW [RF recovered dialog0] alive=True
+   BrodalfHeader ''
+      BTN ['Where is Papers now?...']
+   BrodalfWarnings '0\tmissing:1\n1\tmissing:2\n-\trecovered\n'
+      BTN ['Restore it...', 'Where is it now?...', 'Restore it...', '1 more warning']
+   BrodalfJob ''
+      BTN ['Show what went wrong', 'Hide the log', 'Close']
+   LOG:
+     4:00:26 PM   Database recovered from the drive Red (Y:), the copy saved 12/24/2026 3:59 PM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.
+     4:00:26 PM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.
+     4:00:27 PM   1 backup drive is plugged in.
+     4:00:27 PM   Red is plugged in.
+     4:00:27 PM   Scanning C:\Users\runneradmin\Documents\Papers
+     4:00:27 PM   Backup root C:\Users\runneradmin\Documents\Papers cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:00:27 PM   Scanning Z:\Photos
+     4:00:27 PM   Backup root Z:\Photos cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:00:27 PM   2 backup roots could not be found; nothing in them was marked deleted.
+     4:00:27 PM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 3:59 PM']
+  DIALOG #32770 'BRODALF'
+      Window: BRODALF
+      Image: MainInstructionIcon
+      Text: "Papers" cannot be found
+      Text: C:\Users\runneradmin\Documents\Papers was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+      Button: It is somewhere else: choose where...
+      Button: Restore it from my backup drives...
+      Button: Leave it for now
+      Button: Close
+   SHOT 04-rf-recovered-dialog0
+   > pressed 'Leave it for now'
+--- WINDOW [RF recovered dialog1] alive=True
+   BrodalfHeader ''
+      BTN ['Where is Papers now?...']
+   BrodalfWarnings '0\tmissing:1\n1\tmissing:2\n-\trecovered\n'
+      BTN ['Restore it...', 'Where is it now?...', 'Restore it...', '1 more warning']
+   BrodalfJob ''
+      BTN ['Show what went wrong', 'Hide the log', 'Close']
+   LOG:
+     4:00:26 PM   Database recovered from the drive Red (Y:), the copy saved 12/24/2026 3:59 PM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.
+     4:00:26 PM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.
+     4:00:27 PM   1 backup drive is plugged in.
+     4:00:27 PM   Red is plugged in.
+     4:00:27 PM   Scanning C:\Users\runneradmin\Documents\Papers
+     4:00:27 PM   Backup root C:\Users\runneradmin\Documents\Papers cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:00:27 PM   Scanning Z:\Photos
+     4:00:27 PM   Backup root Z:\Photos cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:00:27 PM   2 backup roots could not be found; nothing in them was marked deleted.
+     4:00:27 PM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 3:59 PM']
+  DIALOG #32770 'BRODALF'
+      Window: BRODALF
+      Image: MainInstructionIcon
+      Text: Plug in the disk with "Photos"
+      Text: Z:\Photos is on Z:, and no disk is plugged in as Z: now. Plug that disk in and scan again. Nothing in it is marked deleted.
+      Button: Skip it until the disk is plugged in
+      Button: It is somewhere else: choose where...
+      Button: Restore it from my backup drives...
+      Button: Leave it for now
+      Button: Close
+   SHOT 05-rf-recovered-dialog1
+   > pressed 'Leave it for now'
+--- WINDOW [RF recovered] alive=True
+   BrodalfHeader ''
+      BTN ['Where is Papers now?...']
+   BrodalfWarnings '0\tmissing:1\n1\tmissing:2\n-\trecovered\n'
+      BTN ['Restore it...', 'Where is it now?...', 'Restore it...', '1 more warning']
+   BrodalfJob ''
+      BTN ['Show what went wrong', 'Hide the log', 'Close']
+   LOG:
+     4:00:26 PM   Database recovered from the drive Red (Y:), the copy saved 12/24/2026 3:59 PM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.
+     4:00:26 PM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.
+     4:00:27 PM   1 backup drive is plugged in.
+     4:00:27 PM   Red is plugged in.
+     4:00:27 PM   Scanning C:\Users\runneradmin\Documents\Papers
+     4:00:27 PM   Backup root C:\Users\runneradmin\Documents\Papers cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:00:27 PM   Scanning Z:\Photos
+     4:00:27 PM   Backup root Z:\Photos cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:00:27 PM   2 backup roots could not be found; nothing in them was marked deleted.
+     4:00:27 PM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 3:59 PM']
+   SHOT 06-rf-recovered
+--- WINDOW [RF papers back dialog0] alive=True
+   BrodalfHeader ''
+      BTN ['Where is Papers now?...']
+   BrodalfWarnings '0\tmissing:1\n1\tmissing:2\n-\trecovered\n'
+      BTN ['Restore it...', 'Where is it now?...', 'Restore it...', '1 more warning']
+   BrodalfJob ''
+      BTN ['Show what went wrong', 'Hide the log', 'Close']
+   LOG:
+     4:00:26 PM   Database recovered from the drive Red (Y:), the copy saved 12/24/2026 3:59 PM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.
+     4:00:26 PM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.
+     4:00:27 PM   1 backup drive is plugged in.
+     4:00:27 PM   Red is plugged in.
+     4:00:27 PM   Scanning C:\Users\runneradmin\Documents\Papers
+     4:00:27 PM   Backup root C:\Users\runneradmin\Documents\Papers cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:00:27 PM   Scanning Z:\Photos
+     4:00:27 PM   Backup root Z:\Photos cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:00:27 PM   2 backup roots could not be found; nothing in them was marked deleted.
+     4:00:27 PM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 3:59 PM']
+  DIALOG #32770 'BRODALF'
+      Window: BRODALF
+      Text: Where should "Papers" go?
+      Button: Back where it was
+      Button: Into another folder...
+      Button: Cancel
+      Button: Close
+   SHOT 07-rf-papers-back-dialog0
+   > pressed 'Back where it was'
+--- WINDOW [RF papers back] alive=True
+   BrodalfHeader ''
+      BTN ['Set up another drive...', 'Change...', 'Add another drive...']
+   BrodalfWarnings '0\tmissing:2\n-\trecovered\n'
+      BTN ['Where is it now?...', 'Restore it...', '1 more warning']
+   BrodalfJob ''
+      BTN ['Show what went wrong', 'Hide the log', 'Close']
+   LOG:
+     4:00:27 PM   Scanning C:\Users\runneradmin\Documents\Papers
+     4:00:27 PM   Backup root C:\Users\runneradmin\Documents\Papers cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:00:27 PM   Scanning Z:\Photos
+     4:00:27 PM   Backup root Z:\Photos cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:00:27 PM   2 backup roots could not be found; nothing in them was marked deleted.
+     4:00:27 PM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+     4:00:43 PM   Restored 60 files (1.9 MB) into C:\Users\runneradmin\Documents\Papers.
+     4:00:43 PM   Scanning C:\Users\runneradmin\Documents\Papers
+     4:00:43 PM   Scanning Z:\Photos
+     4:00:43 PM   Backup root Z:\Photos cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:00:43 PM   1 backup root could not be found; nothing in it was marked deleted.
+     4:00:43 PM   Scan finished with 1 problem. Scan done: 60 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 1.9 MB read. 1 backup root could not be found.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:00 PM']
+   SHOT 08-rf-papers-back
+COMPARE RF papers wanted 144 there 60 same 34 MISSING (105, ['Letters old\\Let00.docx', 'Letters old\\Let01.docx', 'Letters old\\Let02.docx', 'Letters old\\Let03.docx', 'Letters old\\Let04.docx', 'Letters old\\Let05.docx', 'Letters old\\Let06.docx', 'Letters old\\Let07.docx']) DIFFER (5, ['Taxes\\Tax00.docx', 'Taxes\\Tax01.docx', 'Taxes\\Tax02.docx', 'Taxes\\Tax03.docx', 'Taxes\\Tax04.docx']) EXTRA (21, ['Letters\\Let00.docx', 'Letters\\Let01.docx', 'Letters\\Let02.docx', 'Letters\\Let03.docx', 'Letters\\Let04.docx', 'Letters\\Let05.docx', 'Letters\\Let06.docx', 'Letters\\Let07.docx'])
+   > pressed 'Scan now'
+--- WINDOW [RF scan] alive=True
+   BrodalfHeader ''
+      BTN ['Set up another drive...', 'Change...', 'Add another drive...']
+   BrodalfWarnings '0\tmissing:2\n-\trecovered\n'
+      BTN ['Where is it now?...', 'Restore it...', '1 more warning']
+   BrodalfJob ''
+      BTN ['Show what went wrong', 'Hide the log', 'Close']
+   LOG:
+     4:00:27 PM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+     4:00:43 PM   Restored 60 files (1.9 MB) into C:\Users\runneradmin\Documents\Papers.
+     4:00:43 PM   Scanning C:\Users\runneradmin\Documents\Papers
+     4:00:43 PM   Scanning Z:\Photos
+     4:00:43 PM   Backup root Z:\Photos cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:00:43 PM   1 backup root could not be found; nothing in it was marked deleted.
+     4:00:43 PM   Scan finished with 1 problem. Scan done: 60 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 1.9 MB read. 1 backup root could not be found.
+     4:00:49 PM   Scanning C:\Users\runneradmin\Documents\Papers
+     4:00:49 PM   Scanning Z:\Photos
+     4:00:49 PM   Backup root Z:\Photos cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:00:49 PM   1 backup root could not be found; nothing in it was marked deleted.
+     4:00:49 PM   Scan finished with 1 problem. Scan done: 60 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:00 PM']
+   SHOT 09-rf-scan
+   > pressed 'Files at risk (135)...'
+--- WINDOW [RF only red risk] alive=True
+   BrodalfHeader ''
+      BTN ['Set up another drive...', 'Change...', 'Add another drive...']
+   BrodalfWarnings '0\tmissing:2\n-\trecovered\n'
+      BTN ['Where is it now?...', 'Restore it...', '1 more warning']
+   BrodalfJob ''
+      BTN ['Show what went wrong', 'Hide the log', 'Close']
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:00 PM']
+  DIALOG #32770 'Files at risk'
+      Window: Files at risk
+      Text: 135 of 135 files (37 MB) have fewer than 2 copies in 2 different places.
+      Text: Goal: 2 copies of every file, in 2 different places.
+      Button: Change goal...
+      Text: None of your drives would help. Set up another drive, on another disk than your files.
+      Button: Set up another drive...
+      Header: Header Control
+      HeaderItem: Drive
+      HeaderItem: Kept in
+      HeaderItem: Would fix
+      HeaderItem: Size
+      HeaderItem: Free space
+      Text: Files below your goal, fewest copies first:
+      List: Files below your goal, fewest copies first:
+      Header: Header Control
+      HeaderItem: File
+      HeaderItem: Copies
+      HeaderItem: Places
+      HeaderItem: Size
+      HeaderItem: Note
+      ScrollBar: Vertical
+      Button: Line up
+      Thumb: Position
+      Button: Page down
+      Button: Line down
+      ListItem: Papers\Letters\Let00.docx
+      Text: Papers\Letters\Let00.docx
+      Text: 1 of 2
+      Text: 1 of 2
+      Text: 29 KB
+      ListItem: Papers\Letters\Let01.docx
+      Text: Papers\Letters\Let01.docx
+      Text: 1 of 2
+      Text: 1 of 2
+      Text: 44 KB
+      ListItem: Papers\Letters\Let02.docx
+      Text: Papers\Letters\Let02.docx
+      Text: 1 of 2
+      Text: 1 of 2
+      Text: 21 KB
+      ListItem: Papers\Letters\Let03.docx
+      Text: Papers\Letters\Let03.docx
+      Text: 1 of 2
+      Text: 1 of 2
+      Text: 36 KB
+   SHOT 10-rf-only-red-risk
+   LIST rows=0
+   LIST rows=135
+     | Papers\Letters\Let00.docx | 1 of 2 | 1 of 2 | 29 KB | 
+     | Papers\Letters\Let01.docx | 1 of 2 | 1 of 2 | 44 KB | 
+     | Papers\Letters\Let02.docx | 1 of 2 | 1 of 2 | 21 KB | 
+     | Papers\Letters\Let03.docx | 1 of 2 | 1 of 2 | 36 KB | 
+     | Papers\Letters\Let04.docx | 1 of 2 | 1 of 2 | 18 KB | 
+     | Papers\Letters\Let05.docx | 1 of 2 | 1 of 2 | 54 KB | 
+     | Papers\Letters\Let06.docx | 1 of 2 | 1 of 2 | 23 KB | 
+     | Papers\Letters\Let07.docx | 1 of 2 | 1 of 2 | 43 KB | 
+     | Papers\Letters\Let08.docx | 1 of 2 | 1 of 2 | 21 KB | 
+     | Papers\Letters\Let09.docx | 1 of 2 | 1 of 2 | 38 KB | 
+     | Papers\Letters\Let10.docx | 1 of 2 | 1 of 2 | 32 KB | 
+     | Papers\Letters\Let11.docx | 1 of 2 | 1 of 2 | 52 KB | 
+     | Papers\Letters\Let12.docx | 1 of 2 | 1 of 2 | 52 KB | 
+     | Papers\Letters\Let13.docx | 1 of 2 | 1 of 2 | 33 KB | 
+     | Papers\Letters\Let14.docx | 1 of 2 | 1 of 2 | 3.1 KB | 
+     | Papers\Letters\Let15.docx | 1 of 2 | 1 of 2 | 49 KB | 
+     | Papers\Letters\Let16.docx | 1 of 2 | 1 of 2 | 53 KB | 
+     | Papers\Letters\Let17.docx | 1 of 2 | 1 of 2 | 18 KB | 
+     | Papers\Letters\Let18.docx | 1 of 2 | 1 of 2 | 57 KB | 
+     | Papers\Letters\Let19.docx | 1 of 2 | 1 of 2 | 50 KB | 
+     | Papers\Taxes\Tax00.docx | 1 of 2 | 1 of 2 | 14 KB | 
+     | Papers\Taxes\Tax01.docx | 1 of 2 | 1 of 2 | 51 KB | 
+     | Papers\Taxes\Tax02.docx | 1 of 2 | 1 of 2 | 2.9 KB | 
+     | Papers\Taxes\Tax03.docx | 1 of 2 | 1 of 2 | 44 KB | 
+     | Papers\Taxes\Tax04.docx | 1 of 2 | 1 of 2 | 48 KB | 
+   > pressed 'Close'
+--- WINDOW [RF blue in dialog0] alive=True
+   BrodalfHeader ''
+      BTN ['Back up to Blue']
+   BrodalfWarnings '0\tmissing:2\n-\trecovered\n'
+      BTN ['Where is it now?...', 'Restore it...', '1 more warning']
+   BrodalfJob ''
+      BTN ['Show what went wrong', 'Hide the log', 'Close']
+   LOG:
+     4:00:43 PM   Scanning Z:\Photos
+     4:00:43 PM   Backup root Z:\Photos cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:00:43 PM   1 backup root could not be found; nothing in it was marked deleted.
+     4:00:43 PM   Scan finished with 1 problem. Scan done: 60 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 1.9 MB read. 1 backup root could not be found.
+     4:00:49 PM   Scanning C:\Users\runneradmin\Documents\Papers
+     4:00:49 PM   Scanning Z:\Photos
+     4:00:49 PM   Backup root Z:\Photos cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:00:49 PM   1 backup root could not be found; nothing in it was marked deleted.
+     4:00:49 PM   Scan finished with 1 problem. Scan done: 60 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.
+     4:01:01 PM   Registered the drive Blue again
+     4:01:01 PM   2 backup drives are plugged in.
+     4:01:01 PM   Blue is plugged in.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:00 PM']
+  DIALOG #32770 'BRODALF'
+      Window: BRODALF
+      Image: MainInstructionIcon
+      Text: This drive knows backups that the open database does not
+      Text: Blue holds a copy of this database, written there 12/24/2026 3:59 PM, that was not made by the open one: it was used on another PC, say, or before the open one was recovered from an older drive.
+
+The open one does not know the last backup of 35 files (30 new, 5 changed since).
+      Button: Bring in what this drive knows
+      Button: Not now
+      Button: Close
+   SHOT 11-rf-blue-in-dialog0
+   > pressed 'Bring in what this drive knows'
+--- WINDOW [RF blue in dialog1] alive=True
+   BrodalfHeader ''
+      BTN ['Bring them up to date...']
+   BrodalfWarnings '0\tmissing:2\n-\tparted:21\n-\trecovered\n'
+      BTN ['Where is it now?...', 'Restore it...', '2 more warnings']
+   BrodalfJob ''
+      BTN ['Show what went wrong', 'Hide the log', 'Close']
+   LOG:
+     4:00:49 PM   Scanning Z:\Photos
+     4:00:49 PM   Backup root Z:\Photos cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:00:49 PM   1 backup root could not be found; nothing in it was marked deleted.
+     4:00:49 PM   Scan finished with 1 problem. Scan done: 60 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.
+     4:01:01 PM   Registered the drive Blue again
+     4:01:01 PM   2 backup drives are plugged in.
+     4:01:01 PM   Blue is plugged in.
+     4:01:06 PM   Scanning C:\Users\runneradmin\Documents\Papers
+     4:01:06 PM   Scanning Z:\Photos
+     4:01:06 PM   Backup root Z:\Photos cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:01:06 PM   1 backup root could not be found; nothing in it was marked deleted.
+     4:01:06 PM   Scan finished with 1 problem. The open database knows now what Blue knew: 2 backups and 15 versions of files more. No file on this PC or on a drive was changed. Scan done: 60 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 160 KB read. 5 files are not brought up to date yet: they are older here than their last backup, or not here. 21 files were changed, renamed or deleted in two places. 1 backup root could not be found.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:01 PM']
+  DIALOG #32770 'BRODALF'
+      Window: BRODALF
+      Image: MainInstructionIcon
+      Text: 15 files on this PC are not brought up to date yet
+      Text: 5 files are older versions than their last backup.
+10 backed-up files are not here.
+
+They were backed up on another PC, or before the database was recovered or a backup root was pointed at another folder, or a restore has not brought them back yet: BRODALF does not count them as changed or deleted by you.
+
+20 files were renamed or moved in the other place, and have their earlier names here:
+    Papers\Letters\Let00.docx (there: Let00.docx)
+    Papers\Letters\Let01.docx (there: Let01.docx)
+    Papers\Letters\Let02.docx (there: Let02.docx)
+    Papers\Letters\Let03.docx (there: Let03.docx)
+    ...
+
+1 file was deleted in the other place, and is still here. BRODALF does not delete it; do that yourself if it is to go:
+    Papers\Work\Plans\Wor03.docx
+      Button: Bring them up to date
+      Button: They are right as they are
+      Button: Not now
+      Button: Close
+   SHOT 12-rf-blue-in-dialog1
+   > pressed 'Bring them up to date'
+--- WINDOW [RF blue in] alive=True
+   BrodalfHeader ''
+      BTN ['Bring them up to date...']
+   BrodalfWarnings '0\tmissing:2\n-\tparted:1\n-\trecovered\n'
+      BTN ['Where is it now?...', 'Restore it...', '2 more warnings']
+   BrodalfJob ''
+      BTN ['Show what went wrong', 'Hide the log', 'Close']
+   LOG:
+     4:01:01 PM   2 backup drives are plugged in.
+     4:01:01 PM   Blue is plugged in.
+     4:01:06 PM   Scanning C:\Users\runneradmin\Documents\Papers
+     4:01:06 PM   Scanning Z:\Photos
+     4:01:06 PM   Backup root Z:\Photos cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:01:06 PM   1 backup root could not be found; nothing in it was marked deleted.
+     4:01:06 PM   Scan finished with 1 problem. The open database knows now what Blue knew: 2 backups and 15 versions of files more. No file on this PC or on a drive was changed. Scan done: 60 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 160 KB read. 5 files are not brought up to date yet: they are older here than their last backup, or not here. 21 files were changed, renamed or deleted in two places. 1 backup root could not be found.
+     4:01:09 PM   Scanning C:\Users\runneradmin\Documents\Papers
+     4:01:09 PM   Scanning Z:\Photos
+     4:01:09 PM   Backup root Z:\Photos cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:01:09 PM   1 backup root could not be found; nothing in it was marked deleted.
+     4:01:09 PM   Scan finished with 1 problem. Scan done: 60 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 870 KB read. 5 files were brought up to date. 20 files have their last names now. 10 files could not be brought up to date; the log says why. 1 file was changed, renamed or deleted in two places. 1 backup root could not be found.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:01 PM']
+   SHOT 13-rf-blue-in
+COMPARE RF after bring in wanted 144 there 60 same 59 MISSING (85, ['2024\\IMG_2024_000.jpg', '2024\\IMG_2024_001.jpg', '2024\\IMG_2024_002.jpg', '2024\\IMG_2024_003.jpg', '2024\\IMG_2024_004.jpg', '2024\\IMG_2024_005.jpg', '2024\\IMG_2024_006.jpg', '2024\\IMG_2024_007.jpg']) DIFFER (0, []) EXTRA (1, ['Work\\Plans\\Wor03.docx'])
+   header buttons: ['Bring them up to date...']
+   > pressed 'Bring them up to date...'
+--- WINDOW [RF big dialog0] alive=True
+   BrodalfHeader ''
+      BTN ['Bring them up to date...']
+   BrodalfWarnings '0\tmissing:2\n-\tparted:1\n-\trecovered\n'
+      BTN ['Where is it now?...', 'Restore it...', '2 more warnings']
+   BrodalfJob ''
+      BTN ['Show what went wrong', 'Hide the log', 'Close']
+   LOG:
+     4:01:01 PM   2 backup drives are plugged in.
+     4:01:01 PM   Blue is plugged in.
+     4:01:06 PM   Scanning C:\Users\runneradmin\Documents\Papers
+     4:01:06 PM   Scanning Z:\Photos
+     4:01:06 PM   Backup root Z:\Photos cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:01:06 PM   1 backup root could not be found; nothing in it was marked deleted.
+     4:01:06 PM   Scan finished with 1 problem. The open database knows now what Blue knew: 2 backups and 15 versions of files more. No file on this PC or on a drive was changed. Scan done: 60 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 160 KB read. 5 files are not brought up to date yet: they are older here than their last backup, or not here. 21 files were changed, renamed or deleted in two places. 1 backup root could not be found.
+     4:01:09 PM   Scanning C:\Users\runneradmin\Documents\Papers
+     4:01:09 PM   Scanning Z:\Photos
+     4:01:09 PM   Backup root Z:\Photos cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:01:09 PM   1 backup root could not be found; nothing in it was marked deleted.
+     4:01:09 PM   Scan finished with 1 problem. Scan done: 60 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 870 KB read. 5 files were brought up to date. 20 files have their last names now. 10 files could not be brought up to date; the log says why. 1 file was changed, renamed or deleted in two places. 1 backup root could not be found.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:01 PM']
+  DIALOG #32770 'BRODALF'
+      Window: BRODALF
+      Image: MainInstructionIcon
+      Text: 10 files on this PC are not brought up to date yet
+      Text: 10 backed-up files are not here.
+
+They were backed up on another PC, or before the database was recovered or a backup root was pointed at another folder, or a restore has not brought them back yet: BRODALF does not count them as changed or deleted by you.
+
+1 file was deleted in the other place, and is still here. BRODALF does not delete it; do that yourself if it is to go:
+    Papers\Work\Plans\Wor03.docx
+      Button: Bring them up to date
+      Button: They are right as they are
+      Button: Not now
+      Button: Close
+   SHOT 14-rf-big-dialog0
+   > pressed 'Bring them up to date'
+--- WINDOW [RF big] alive=True
+   BrodalfHeader ''
+      BTN ['Bring them up to date...']
+   BrodalfWarnings '0\tmissing:2\n-\tparted:1\n-\trecovered\n'
+      BTN ['Where is it now?...', 'Restore it...', '2 more warnings']
+   BrodalfJob ''
+      BTN ['Show what went wrong', 'Hide the log', 'Close']
+   LOG:
+     4:01:06 PM   1 backup root could not be found; nothing in it was marked deleted.
+     4:01:06 PM   Scan finished with 1 problem. The open database knows now what Blue knew: 2 backups and 15 versions of files more. No file on this PC or on a drive was changed. Scan done: 60 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 160 KB read. 5 files are not brought up to date yet: they are older here than their last backup, or not here. 21 files were changed, renamed or deleted in two places. 1 backup root could not be found.
+     4:01:09 PM   Scanning C:\Users\runneradmin\Documents\Papers
+     4:01:09 PM   Scanning Z:\Photos
+     4:01:09 PM   Backup root Z:\Photos cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:01:09 PM   1 backup root could not be found; nothing in it was marked deleted.
+     4:01:09 PM   Scan finished with 1 problem. Scan done: 60 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 870 KB read. 5 files were brought up to date. 20 files have their last names now. 10 files could not be brought up to date; the log says why. 1 file was changed, renamed or deleted in two places. 1 backup root could not be found.
+     4:01:17 PM   Scanning C:\Users\runneradmin\Documents\Papers
+     4:01:17 PM   Scanning Z:\Photos
+     4:01:17 PM   Backup root Z:\Photos cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:01:17 PM   1 backup root could not be found; nothing in it was marked deleted.
+     4:01:17 PM   Scan finished with 1 problem. Scan done: 60 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 0 files were brought up to date. 10 files could not be brought up to date; the log says why. 1 file was changed, renamed or deleted in two places. 1 backup root could not be found.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:01 PM']
+   SHOT 15-rf-big
+COMPARE RF end wanted 144 there 60 same 59 MISSING (85, ['2024\\IMG_2024_000.jpg', '2024\\IMG_2024_001.jpg', '2024\\IMG_2024_002.jpg', '2024\\IMG_2024_003.jpg', '2024\\IMG_2024_004.jpg', '2024\\IMG_2024_005.jpg', '2024\\IMG_2024_006.jpg', '2024\\IMG_2024_007.jpg']) DIFFER (0, []) EXTRA (1, ['Work\\Plans\\Wor03.docx'])
+
+######## [158s] e_big
+windows: [('BRODALF', '#32770'), ('BRODALF', 'BrodalfMain')]
+   > pressed 'Create a new database...'
+   > pressed 'Add a folder...'
+   > path C:\Big Choose
+   > pressed 'Next...'
+   > path C:\Users\runneradmin\family.brodalf Save
+--- WINDOW [big new] alive=True
+   BrodalfHeader ''
+      BTN ['Set up a drive...']
+   BrodalfJob ''
+      BTN ['Hide the log', 'Close']
+   LOG:
+     4:02:07 PM   New database. Scanning your backup roots for the first time. Nothing is backed up until you press Back up.
+     4:02:07 PM   No backup drive is plugged in.
+     4:02:07 PM   Scanning C:\Big
+     4:02:08 PM   Scan done: 40 files. Since the last scan: 40 new, 0 changed, 0 moved or renamed, 0 deleted; 2.2 GB read.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:02 PM']
+   SHOT 16-big-new
+   > pressed 'Set it up as a backup drive'
+   > pressed 'Set up drive'
+   > pressed 'Back up now'
+--- WINDOW [X while backing up] alive=True
+   BrodalfHeader ''
+      BTN []
+   BrodalfJob ''
+      BTN ['Sto&p', 'Hide the log']
+   LOG:
+     4:02:07 PM   New database. Scanning your backup roots for the first time. Nothing is backed up until you press Back up.
+     4:02:07 PM   No backup drive is plugged in.
+     4:02:07 PM   Scanning C:\Big
+     4:02:08 PM   Scan done: 40 files. Since the last scan: 40 new, 0 changed, 0 moved or renamed, 0 deleted; 2.2 GB read.
+     4:02:13 PM   No backup drive is plugged in.  (×2)
+     4:02:16 PM   1 disk that is not a backup drive yet is plugged in.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:02 PM']
+  DIALOG #32770 'BRODALF'
+      Window: BRODALF
+      Text: Stop the backup and close?
+      Text: What was done until then is kept. BRODALF closes as soon as the job has stopped.
+      Button: Stop and close
+      Button: Keep it running
+      Button: Close
+   SHOT 17-x-while-backing-up
+   > pressed 'Stop and close'
+alive False
+TRUTH: files on PC 40 | by number of drives holding this exact content: {0: 24, 1: 16}
+  on 0: [('b02.bin', []), ('b07.bin', []), ('b12.bin', []), ('b17.bin', []), ('b22.bin', []), ('b27.bin', []), ('b32.bin', []), ('b37.bin', []), ('b03.bin', []), ('b08.bin', []), ('b13.bin', []), ('b18.bin', [])]
+  on 1: [('b00.bin', ['Grey']), ('b05.bin', ['Grey']), ('b10.bin', ['Grey']), ('b15.bin', ['Grey']), ('b20.bin', ['Grey']), ('b25.bin', ['Grey']), ('b30.bin', ['Grey']), ('b35.bin', ['Grey']), ('b01.bin', ['Grey']), ('b06.bin', ['Grey']), ('b11.bin', ['Grey']), ('b16.bin', ['Grey'])]
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+--- WINDOW [reopened after X] alive=True
+   BrodalfHeader ''
+      BTN ['Back up to Grey', 'Change...', 'Add another drive...']
+   BrodalfJob ''
+      BTN ['Hide the log', 'Close']
+   LOG:
+     4:02:40 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+     4:02:40 PM   1 backup drive is plugged in.
+     4:02:40 PM   Grey is plugged in.
+     4:02:40 PM   Scanning C:\Big
+     4:02:40 PM   Scan done: 40 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:02 PM']
+   SHOT 18-reopened-after-x
+   > pressed 'Files at risk (40)...'
+--- WINDOW [after X risk] alive=True
+   BrodalfHeader ''
+      BTN ['Back up to Grey', 'Change...', 'Add another drive...']
+   BrodalfJob ''
+      BTN ['Hide the log', 'Close']
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:02 PM']
+  DIALOG #32770 'Files at risk'
+      Window: Files at risk
+      Text: 40 of 40 files (2.2 GB) have fewer than 2 copies in 2 different places. 24 have no copy of their current version at all.
+      Text: Goal: 2 copies of every file, in 2 different places.
+      Button: Change goal...
+      Text: The drives that would fix the most, best first:
+      Button: Back up to Grey
+      Header: Header Control
+      HeaderItem: Drive
+      HeaderItem: Kept in
+      HeaderItem: Would fix
+      HeaderItem: Size
+      HeaderItem: Free space
+      ListItem: Grey  (plugged in)
+      Text: Grey  (plugged in)
+      Text: (not set)
+      Text: 24 files
+      Text: 1.3 GB
+      Text: 4.9 GB free, room for all of it
+      Text: Files below your goal, fewest copies first:
+      List: Files below your goal, fewest copies first:
+      Header: Header Control
+      HeaderItem: File
+      HeaderItem: Copies
+      HeaderItem: Places
+      HeaderItem: Size
+      HeaderItem: Note
+      ScrollBar: Vertical
+      Button: Line up
+      Thumb: Position
+      Button: Page down
+      Button: Line down
+      ListItem: Big\d2\b02.bin
+      Text: Big\d2\b02.bin
+      Text: 0 of 2
+      Text: 0 of 2
+      Text: 57 MB
+      ListItem: Big\d2\b07.bin
+      Text: Big\d2\b07.bin
+      Text: 0 of 2
+      Text: 0 of 2
+      Text: 57 MB
+      ListItem: Big\d2\b12.bin
+      Text: Big\d2\b12.bin
+      Text: 0 of 2
+      Text: 0 of 2
+   SHOT 19-after-x-risk
+   LIST rows=1
+     | Grey  (plugged in) | (not set) | 24 files | 1.3 GB | 4.9 GB free, room for all of it
+   LIST rows=40
+     | Big\d2\b02.bin | 0 of 2 | 0 of 2 | 57 MB | 
+     | Big\d2\b07.bin | 0 of 2 | 0 of 2 | 57 MB | 
+     | Big\d2\b12.bin | 0 of 2 | 0 of 2 | 57 MB | 
+     | Big\d2\b17.bin | 0 of 2 | 0 of 2 | 57 MB | 
+     | Big\d2\b22.bin | 0 of 2 | 0 of 2 | 57 MB | 
+     | Big\d2\b27.bin | 0 of 2 | 0 of 2 | 57 MB | 
+     | Big\d2\b32.bin | 0 of 2 | 0 of 2 | 57 MB | 
+     | Big\d2\b37.bin | 0 of 2 | 0 of 2 | 57 MB | 
+     | Big\d3\b03.bin | 0 of 2 | 0 of 2 | 57 MB | 
+     | Big\d3\b08.bin | 0 of 2 | 0 of 2 | 57 MB | 
+     | Big\d3\b13.bin | 0 of 2 | 0 of 2 | 57 MB | 
+     | Big\d3\b18.bin | 0 of 2 | 0 of 2 | 57 MB | 
+     | Big\d3\b23.bin | 0 of 2 | 0 of 2 | 57 MB | 
+     | Big\d3\b28.bin | 0 of 2 | 0 of 2 | 57 MB | 
+     | Big\d3\b33.bin | 0 of 2 | 0 of 2 | 57 MB | 
+     | Big\d3\b38.bin | 0 of 2 | 0 of 2 | 57 MB | 
+     | Big\d4\b04.bin | 0 of 2 | 0 of 2 | 57 MB | 
+     | Big\d4\b09.bin | 0 of 2 | 0 of 2 | 57 MB | 
+     | Big\d4\b14.bin | 0 of 2 | 0 of 2 | 57 MB | 
+     | Big\d4\b19.bin | 0 of 2 | 0 of 2 | 57 MB | 
+     | Big\d4\b24.bin | 0 of 2 | 0 of 2 | 57 MB | 
+     | Big\d4\b29.bin | 0 of 2 | 0 of 2 | 57 MB | 
+     | Big\d4\b34.bin | 0 of 2 | 0 of 2 | 57 MB | 
+     | Big\d4\b39.bin | 0 of 2 | 0 of 2 | 57 MB | 
+     | Big\d0\b00.bin | 1 of 2 | 1 of 2 | 57 MB | 
+   > pressed 'Close'
+   header buttons: ['Back up to Grey', 'Change...', 'Add another drive...']
+   > pressed 'Back up to Grey'
+--- WINDOW [finish] alive=True
+   BrodalfHeader ''
+      BTN ['Set up another drive...', 'Change...', 'Add another drive...']
+   BrodalfJob ''
+      BTN ['Check what was just &written', 'Hide the log', 'Close']
+   LOG:
+     4:02:40 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+     4:02:40 PM   1 backup drive is plugged in.
+     4:02:40 PM   Grey is plugged in.
+     4:02:40 PM   Scanning C:\Big
+     4:02:40 PM   Scan done: 40 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+     4:03:04 PM   Backup to Grey done: 24 files copied (1.3 GB), 0 already there, 0 failed.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:02 PM']
+   SHOT 20-finish
+TRUTH: files on PC 40 | by number of drives holding this exact content: {1: 40}
+  on 1: [('b00.bin', ['Grey']), ('b05.bin', ['Grey']), ('b10.bin', ['Grey']), ('b15.bin', ['Grey']), ('b20.bin', ['Grey']), ('b25.bin', ['Grey']), ('b30.bin', ['Grey']), ('b35.bin', ['Grey']), ('b01.bin', ['Grey']), ('b06.bin', ['Grey']), ('b11.bin', ['Grey']), ('b16.bin', ['Grey'])]
+   > pressed 'Files at risk (40)...'
+--- WINDOW [finished risk] alive=True
+   BrodalfHeader ''
+      BTN ['Set up another drive...', 'Change...', 'Add another drive...']
+   BrodalfJob ''
+      BTN ['Check what was just &written', 'Hide the log', 'Close']
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:02 PM']
+  DIALOG #32770 'Files at risk'
+      Window: Files at risk
+      Text: 40 of 40 files (2.2 GB) have fewer than 2 copies in 2 different places.
+      Text: Goal: 2 copies of every file, in 2 different places.
+      Button: Change goal...
+      Text: None of your drives would help. Set up another drive, on another disk than your files.
+      Button: Set up another drive...
+      Header: Header Control
+      HeaderItem: Drive
+      HeaderItem: Kept in
+      HeaderItem: Would fix
+      HeaderItem: Size
+      HeaderItem: Free space
+      Text: Files below your goal, fewest copies first:
+      List: Files below your goal, fewest copies first:
+      Header: Header Control
+      HeaderItem: File
+      HeaderItem: Copies
+      HeaderItem: Places
+      HeaderItem: Size
+      HeaderItem: Note
+      ScrollBar: Vertical
+      Button: Line up
+      Thumb: Position
+      Button: Page down
+      Button: Line down
+      ListItem: Big\d0\b00.bin
+      Text: Big\d0\b00.bin
+      Text: 1 of 2
+      Text: 1 of 2
+      Text: 57 MB
+      ListItem: Big\d0\b05.bin
+      Text: Big\d0\b05.bin
+      Text: 1 of 2
+      Text: 1 of 2
+      Text: 57 MB
+      ListItem: Big\d0\b10.bin
+      Text: Big\d0\b10.bin
+      Text: 1 of 2
+      Text: 1 of 2
+      Text: 57 MB
+      ListItem: Big\d0\b15.bin
+      Text: Big\d0\b15.bin
+      Text: 1 of 2
+      Text: 1 of 2
+      Text: 57 MB
+   SHOT 21-finished-risk
+   LIST rows=0
+   LIST rows=40
+     | Big\d0\b00.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b05.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b10.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b15.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b20.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b25.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b30.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b35.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b01.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b06.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b11.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b16.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b21.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b26.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b31.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b36.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d2\b02.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d2\b07.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d2\b12.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d2\b17.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d2\b22.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d2\b27.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d2\b32.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d2\b37.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d3\b03.bin | 1 of 2 | 1 of 2 | 57 MB | 
+   > pressed 'Close'
+
+######## [271s] f_restore_kill
+   > pressed 'Scan now'
+--- WINDOW [big gone dialog0] alive=True
+   BrodalfHeader ''
+      BTN ['Where is it now?...']
+   BrodalfWarnings '0\tmissing:1\n'
+      BTN ['Restore it...']
+   BrodalfJob ''
+      BTN ['Show what went wrong', 'Hide the log', 'Close']
+   LOG:
+     4:02:40 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+     4:02:40 PM   1 backup drive is plugged in.
+     4:02:40 PM   Grey is plugged in.
+     4:02:40 PM   Scanning C:\Big
+     4:02:40 PM   Scan done: 40 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+     4:03:04 PM   Backup to Grey done: 24 files copied (1.3 GB), 0 already there, 0 failed.
+     4:03:18 PM   Scanning C:\Big
+     4:03:18 PM   Backup root C:\Big cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:03:18 PM   1 backup root could not be found; nothing in it was marked deleted.
+     4:03:18 PM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:02 PM']
+  DIALOG #32770 'BRODALF'
+      Window: BRODALF
+      Image: MainInstructionIcon
+      Text: "Big" cannot be found
+      Text: C:\Big was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+      Button: It is somewhere else: choose where...
+      Button: Restore it from my backup drives...
+      Button: Leave it for now
+      Button: Close
+   SHOT 22-big-gone-dialog0
+   > pressed 'Leave it for now'
+--- WINDOW [big gone] alive=True
+   BrodalfHeader ''
+      BTN ['Where is it now?...']
+   BrodalfWarnings '0\tmissing:1\n'
+      BTN ['Restore it...']
+   BrodalfJob ''
+      BTN ['Show what went wrong', 'Hide the log', 'Close']
+   LOG:
+     4:02:40 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+     4:02:40 PM   1 backup drive is plugged in.
+     4:02:40 PM   Grey is plugged in.
+     4:02:40 PM   Scanning C:\Big
+     4:02:40 PM   Scan done: 40 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+     4:03:04 PM   Backup to Grey done: 24 files copied (1.3 GB), 0 already there, 0 failed.
+     4:03:18 PM   Scanning C:\Big
+     4:03:18 PM   Backup root C:\Big cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:03:18 PM   1 backup root could not be found; nothing in it was marked deleted.
+     4:03:18 PM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:02 PM']
+   SHOT 23-big-gone
+   > pressed 'Back where it was'
+   !! no button ('Restore ', 'Put ')
+--- WINDOW [mid restore] alive=True
+   BrodalfHeader ''
+      BTN []
+   BrodalfWarnings '0\tmissing:1\n'
+      BTN ['Restore it...']
+   BrodalfJob ''
+      BTN ['Sto&p', 'Hide the log']
+   LOG:
+     4:02:40 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+     4:02:40 PM   1 backup drive is plugged in.
+     4:02:40 PM   Grey is plugged in.
+     4:02:40 PM   Scanning C:\Big
+     4:02:40 PM   Scan done: 40 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+     4:03:04 PM   Backup to Grey done: 24 files copied (1.3 GB), 0 already there, 0 failed.
+     4:03:18 PM   Scanning C:\Big
+     4:03:18 PM   Backup root C:\Big cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:03:18 PM   1 backup root could not be found; nothing in it was marked deleted.
+     4:03:18 PM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:02 PM']
+   SHOT 24-mid-restore
+COMPARE killed mid restore wanted 40 there 16 same 14 MISSING (26, ['d1\\b31.bin', 'd1\\b36.bin', 'd2\\b02.bin', 'd2\\b07.bin', 'd2\\b12.bin', 'd2\\b17.bin', 'd2\\b22.bin', 'd2\\b27.bin']) DIFFER (0, []) EXTRA (2, ['d1\\b31.bin.brodalf-tmp', 'd1\\b36.bin.brodalf-tmp'])
+windows: [('BRODALF', '#32770'), ('family.brodalf - BRODALF', 'BrodalfMain')]
+--- WINDOW [reopened after kill in restore dialog0] alive=True
+   BrodalfHeader ''
+      BTN ['Continue the restore...', 'Change...', 'Add another drive...']
+   BrodalfWarnings '-\tcut:1798128209158\n'
+      BTN ['1 warning: show it']
+   BrodalfJob ''
+      BTN ['Hide the log', 'Close']
+   LOG:
+     4:03:36 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+     4:03:36 PM   A restore into C:\Big was cut short. It started today at 4:03 PM and did not finish: a power cut, a crash, the disk with the database going away or BRODALF being shut down cut it short. What it finished and saved before then is kept. It waits on the Restore tab: continue it to finish it. What is already restored stays as it is, and nothing is overwritten.
+     4:03:36 PM   Removed 2 half-written files the restore left in C:\Big (ending in .brodalf-tmp, BRODALF's own).
+     4:03:37 PM   1 backup drive is plugged in.
+     4:03:37 PM   Grey is plugged in. It holds files for the restore that is waiting: press Restore... to continue it.
+     4:03:37 PM   Scanning C:\Big
+     4:03:37 PM   Scan done: 14 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 801 MB read. 26 files are not brought up to date yet: they are older here than their last backup, or not here.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:03 PM']
+  DIALOG #32770 'BRODALF'
+      Window: BRODALF
+      Image: MainInstructionIcon
+      Text: 26 files on this PC are not brought up to date yet
+      Text: 26 backed-up files are not here.
+
+They were backed up on another PC, or before the database was recovered or a backup root was pointed at another folder, or a restore has not brought them back yet: BRODALF does not count them as changed or deleted by you.
+      Button: Bring them up to date
+      Button: They are right as they are
+      Button: Not now
+      Button: Close
+   SHOT 25-reopened-after-kill-in-restore-dialog0
+   > pressed 'Not now'
+--- WINDOW [reopened after kill in restore] alive=True
+   BrodalfHeader ''
+      BTN ['Continue the restore...', 'Change...', 'Add another drive...']
+   BrodalfWarnings '-\tcut:1798128209158\n'
+      BTN ['1 warning: show it']
+   BrodalfJob ''
+      BTN ['Hide the log', 'Close']
+   LOG:
+     4:03:36 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+     4:03:36 PM   A restore into C:\Big was cut short. It started today at 4:03 PM and did not finish: a power cut, a crash, the disk with the database going away or BRODALF being shut down cut it short. What it finished and saved before then is kept. It waits on the Restore tab: continue it to finish it. What is already restored stays as it is, and nothing is overwritten.
+     4:03:36 PM   Removed 2 half-written files the restore left in C:\Big (ending in .brodalf-tmp, BRODALF's own).
+     4:03:37 PM   1 backup drive is plugged in.
+     4:03:37 PM   Grey is plugged in. It holds files for the restore that is waiting: press Restore... to continue it.
+     4:03:37 PM   Scanning C:\Big
+     4:03:37 PM   Scan done: 14 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 801 MB read. 26 files are not brought up to date yet: they are older here than their last backup, or not here.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:03 PM']
+   SHOT 26-reopened-after-kill-in-restore
+COMPARE reopened wanted 40 there 14 same 14 MISSING (26, ['d1\\b31.bin', 'd1\\b36.bin', 'd2\\b02.bin', 'd2\\b07.bin', 'd2\\b12.bin', 'd2\\b17.bin', 'd2\\b22.bin', 'd2\\b27.bin']) DIFFER (0, []) EXTRA (0, [])
+   > pressed 'Files at risk (40)...'
+--- WINDOW [killed restore risk] alive=True
+   BrodalfHeader ''
+      BTN ['Continue the restore...', 'Change...', 'Add another drive...']
+   BrodalfWarnings '-\tcut:1798128209158\n'
+      BTN ['1 warning: show it']
+   BrodalfJob ''
+      BTN ['Hide the log', 'Close']
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:03 PM']
+  DIALOG #32770 'Files at risk'
+      Window: Files at risk
+      Text: 40 of 40 files (2.2 GB) have fewer than 2 copies in 2 different places.
+      Text: Goal: 2 copies of every file, in 2 different places.
+      Button: Change goal...
+      Text: None of your drives would help. Set up another drive, on another disk than your files.
+      Button: Set up another drive...
+      Header: Header Control
+      HeaderItem: Drive
+      HeaderItem: Kept in
+      HeaderItem: Would fix
+      HeaderItem: Size
+      HeaderItem: Free space
+      Text: Files below your goal, fewest copies first:
+      List: Files below your goal, fewest copies first:
+      Header: Header Control
+      HeaderItem: File
+      HeaderItem: Copies
+      HeaderItem: Places
+      HeaderItem: Size
+      HeaderItem: Note
+      ScrollBar: Vertical
+      Button: Line up
+      Thumb: Position
+      Button: Page down
+      Button: Line down
+      ListItem: Big\d0\b00.bin
+      Text: Big\d0\b00.bin
+      Text: 1 of 2
+      Text: 1 of 2
+      Text: 57 MB
+      ListItem: Big\d0\b05.bin
+      Text: Big\d0\b05.bin
+      Text: 1 of 2
+      Text: 1 of 2
+      Text: 57 MB
+      ListItem: Big\d0\b10.bin
+      Text: Big\d0\b10.bin
+      Text: 1 of 2
+      Text: 1 of 2
+      Text: 57 MB
+      ListItem: Big\d0\b15.bin
+      Text: Big\d0\b15.bin
+      Text: 1 of 2
+      Text: 1 of 2
+      Text: 57 MB
+   SHOT 27-killed-restore-risk
+   LIST rows=0
+   LIST rows=40
+     | Big\d0\b00.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b05.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b10.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b15.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b20.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b25.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b30.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b35.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b01.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b06.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b11.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b16.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b21.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b26.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b31.bin | 1 of 2 | 1 of 2 | 57 MB | Not here: not brought up to date yet. 
+     | Big\d1\b36.bin | 1 of 2 | 1 of 2 | 57 MB | Not here: not brought up to date yet. 
+     | Big\d2\b02.bin | 1 of 2 | 1 of 2 | 57 MB | Not here: not brought up to date yet. 
+     | Big\d2\b07.bin | 1 of 2 | 1 of 2 | 57 MB | Not here: not brought up to date yet. 
+     | Big\d2\b12.bin | 1 of 2 | 1 of 2 | 57 MB | Not here: not brought up to date yet. 
+     | Big\d2\b17.bin | 1 of 2 | 1 of 2 | 57 MB | Not here: not brought up to date yet. 
+     | Big\d2\b22.bin | 1 of 2 | 1 of 2 | 57 MB | Not here: not brought up to date yet. 
+     | Big\d2\b27.bin | 1 of 2 | 1 of 2 | 57 MB | Not here: not brought up to date yet. 
+     | Big\d2\b32.bin | 1 of 2 | 1 of 2 | 57 MB | Not here: not brought up to date yet. 
+     | Big\d2\b37.bin | 1 of 2 | 1 of 2 | 57 MB | Not here: not brought up to date yet. 
+     | Big\d3\b03.bin | 1 of 2 | 1 of 2 | 57 MB | Not here: not brought up to date yet. 
+   > pressed 'Close'
+   header buttons: ['Continue the restore...', 'Change...', 'Add another drive...']
+   > pressed 'Continue the restore...'
+--- WINDOW [continue after kill dialog0] alive=True
+   BrodalfHeader ''
+      BTN ['Continue the restore...', 'Change...', 'Add another drive...']
+   BrodalfWarnings '-\tcut:1798128209158\n'
+      BTN ['1 warning: show it']
+   BrodalfJob ''
+      BTN ['Hide the log', 'Close']
+   LOG:
+     4:03:36 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+     4:03:36 PM   A restore into C:\Big was cut short. It started today at 4:03 PM and did not finish: a power cut, a crash, the disk with the database going away or BRODALF being shut down cut it short. What it finished and saved before then is kept. It waits on the Restore tab: continue it to finish it. What is already restored stays as it is, and nothing is overwritten.
+     4:03:36 PM   Removed 2 half-written files the restore left in C:\Big (ending in .brodalf-tmp, BRODALF's own).
+     4:03:37 PM   1 backup drive is plugged in.
+     4:03:37 PM   Grey is plugged in. It holds files for the restore that is waiting: press Restore... to continue it.
+     4:03:37 PM   Scanning C:\Big
+     4:03:37 PM   Scan done: 14 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 801 MB read. 26 files are not brought up to date yet: they are older here than their last backup, or not here.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:03 PM']
+  DIALOG #32770 'BRODALF'
+      Window: BRODALF
+      Text: Continue the restore that is waiting?
+      Text: A restore into C:\Big is waiting for these drives:
+
+    1. Grey: 26 files (1.5 GB), plugged in
+      Button: Continue the restore
+      Button: Restore something else
+      Button: Cancel
+      Button: Close
+   SHOT 28-continue-after-kill-dialog0
+   > pressed 'Continue the restore'
+--- WINDOW [continue after kill] alive=True
+   BrodalfHeader ''
+      BTN ['Set up another drive...', 'Change...', 'Add another drive...']
+   BrodalfWarnings '-\tcut:1798128209158\n'
+      BTN ['1 warning: show it']
+   BrodalfJob ''
+      BTN ['Open the folder', 'Hide the log', 'Close']
+   LOG:
+     4:03:36 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+     4:03:36 PM   A restore into C:\Big was cut short. It started today at 4:03 PM and did not finish: a power cut, a crash, the disk with the database going away or BRODALF being shut down cut it short. What it finished and saved before then is kept. It waits on the Restore tab: continue it to finish it. What is already restored stays as it is, and nothing is overwritten.
+     4:03:36 PM   Removed 2 half-written files the restore left in C:\Big (ending in .brodalf-tmp, BRODALF's own).
+     4:03:37 PM   1 backup drive is plugged in.
+     4:03:37 PM   Grey is plugged in. It holds files for the restore that is waiting: press Restore... to continue it.
+     4:03:37 PM   Scanning C:\Big
+     4:03:37 PM   Scan done: 14 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 801 MB read. 26 files are not brought up to date yet: they are older here than their last backup, or not here.
+     4:04:06 PM   Restored 26 files (1.5 GB) into C:\Big. 14 were already there.
+     4:04:06 PM   The restore is complete: every file that has a copy is back.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:03 PM']
+   SHOT 29-continue-after-kill
+COMPARE continued wanted 40 there 40 same 40 MISSING (0, []) DIFFER (0, []) EXTRA (0, [])
+   > pressed 'Scan now'
+--- WINDOW [scan end] alive=True
+   BrodalfHeader ''
+      BTN ['Set up another drive...', 'Change...', 'Add another drive...']
+   BrodalfWarnings '-\tcut:1798128209158\n'
+      BTN ['1 warning: show it']
+   BrodalfJob ''
+      BTN ['Hide the log', 'Close']
+   LOG:
+     4:03:36 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+     4:03:36 PM   A restore into C:\Big was cut short. It started today at 4:03 PM and did not finish: a power cut, a crash, the disk with the database going away or BRODALF being shut down cut it short. What it finished and saved before then is kept. It waits on the Restore tab: continue it to finish it. What is already restored stays as it is, and nothing is overwritten.
+     4:03:36 PM   Removed 2 half-written files the restore left in C:\Big (ending in .brodalf-tmp, BRODALF's own).
+     4:03:37 PM   1 backup drive is plugged in.
+     4:03:37 PM   Grey is plugged in. It holds files for the restore that is waiting: press Restore... to continue it.
+     4:03:37 PM   Scanning C:\Big
+     4:03:37 PM   Scan done: 14 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 801 MB read. 26 files are not brought up to date yet: they are older here than their last backup, or not here.
+     4:04:06 PM   Restored 26 files (1.5 GB) into C:\Big. 14 were already there.
+     4:04:06 PM   The restore is complete: every file that has a copy is back.
+     4:04:12 PM   Scanning C:\Big
+     4:04:13 PM   Scan done: 40 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 1.5 GB read.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:04 PM']
+   SHOT 30-scan-end
+COMPARE end wanted 40 there 40 same 40 MISSING (0, []) DIFFER (0, []) EXTRA (0, [])
+TRUTH: files on PC 40 | by number of drives holding this exact content: {1: 40}
+  on 1: [('b00.bin', ['Grey']), ('b05.bin', ['Grey']), ('b10.bin', ['Grey']), ('b15.bin', ['Grey']), ('b20.bin', ['Grey']), ('b25.bin', ['Grey']), ('b30.bin', ['Grey']), ('b35.bin', ['Grey']), ('b01.bin', ['Grey']), ('b06.bin', ['Grey']), ('b11.bin', ['Grey']), ('b16.bin', ['Grey'])]
+   > pressed 'Files at risk (40)...'
+--- WINDOW [end risk] alive=True
+   BrodalfHeader ''
+      BTN ['Set up another drive...', 'Change...', 'Add another drive...']
+   BrodalfWarnings '-\tcut:1798128209158\n'
+      BTN ['1 warning: show it']
+   BrodalfJob ''
+      BTN ['Hide the log', 'Close']
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:04 PM']
+  DIALOG #32770 'Files at risk'
+      Window: Files at risk
+      Text: 40 of 40 files (2.2 GB) have fewer than 2 copies in 2 different places.
+      Text: Goal: 2 copies of every file, in 2 different places.
+      Button: Change goal...
+      Text: None of your drives would help. Set up another drive, on another disk than your files.
+      Button: Set up another drive...
+      Header: Header Control
+      HeaderItem: Drive
+      HeaderItem: Kept in
+      HeaderItem: Would fix
+      HeaderItem: Size
+      HeaderItem: Free space
+      Text: Files below your goal, fewest copies first:
+      List: Files below your goal, fewest copies first:
+      Header: Header Control
+      HeaderItem: File
+      HeaderItem: Copies
+      HeaderItem: Places
+      HeaderItem: Size
+      HeaderItem: Note
+      ScrollBar: Vertical
+      Button: Line up
+      Thumb: Position
+      Button: Page down
+      Button: Line down
+      ListItem: Big\d0\b00.bin
+      Text: Big\d0\b00.bin
+      Text: 1 of 2
+      Text: 1 of 2
+      Text: 57 MB
+      ListItem: Big\d0\b05.bin
+      Text: Big\d0\b05.bin
+      Text: 1 of 2
+      Text: 1 of 2
+      Text: 57 MB
+      ListItem: Big\d0\b10.bin
+      Text: Big\d0\b10.bin
+      Text: 1 of 2
+      Text: 1 of 2
+      Text: 57 MB
+      ListItem: Big\d0\b15.bin
+      Text: Big\d0\b15.bin
+      Text: 1 of 2
+      Text: 1 of 2
+      Text: 57 MB
+   SHOT 31-end-risk
+   LIST rows=0
+   LIST rows=40
+     | Big\d0\b00.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b05.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b10.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b15.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b20.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b25.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b30.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b35.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b01.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b06.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b11.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b16.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b21.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b26.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b31.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b36.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d2\b02.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d2\b07.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d2\b12.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d2\b17.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d2\b22.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d2\b27.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d2\b32.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d2\b37.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d3\b03.bin | 1 of 2 | 1 of 2 | 57 MB | 
+   > pressed 'Close'
+   > pressed 'Scan now'
+--- WINDOW [big gone 2 dialog0] alive=True
+   BrodalfHeader ''
+      BTN ['Where is it now?...']
+   BrodalfWarnings '0\tmissing:1\n-\tcut:1798128209158\n'
+      BTN ['Restore it...', '1 more warning']
+   BrodalfJob ''
+      BTN ['Show what went wrong', 'Hide the log', 'Close']
+   LOG:
+     4:03:37 PM   1 backup drive is plugged in.
+     4:03:37 PM   Grey is plugged in. It holds files for the restore that is waiting: press Restore... to continue it.
+     4:03:37 PM   Scanning C:\Big
+     4:03:37 PM   Scan done: 14 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 801 MB read. 26 files are not brought up to date yet: they are older here than their last backup, or not here.
+     4:04:06 PM   Restored 26 files (1.5 GB) into C:\Big. 14 were already there.
+     4:04:06 PM   The restore is complete: every file that has a copy is back.
+     4:04:12 PM   Scanning C:\Big
+     4:04:13 PM   Scan done: 40 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 1.5 GB read.
+     4:04:29 PM   Scanning C:\Big
+     4:04:29 PM   Backup root C:\Big cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:04:29 PM   1 backup root could not be found; nothing in it was marked deleted.
+     4:04:29 PM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:04 PM']
+  DIALOG #32770 'BRODALF'
+      Window: BRODALF
+      Image: MainInstructionIcon
+      Text: "Big" cannot be found
+      Text: C:\Big was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+      Button: It is somewhere else: choose where...
+      Button: Restore it from my backup drives...
+      Button: Leave it for now
+      Button: Close
+   SHOT 32-big-gone-2-dialog0
+   > pressed 'Leave it for now'
+--- WINDOW [big gone 2] alive=True
+   BrodalfHeader ''
+      BTN ['Where is it now?...']
+   BrodalfWarnings '0\tmissing:1\n-\tcut:1798128209158\n'
+      BTN ['Restore it...', '1 more warning']
+   BrodalfJob ''
+      BTN ['Show what went wrong', 'Hide the log', 'Close']
+   LOG:
+     4:03:37 PM   1 backup drive is plugged in.
+     4:03:37 PM   Grey is plugged in. It holds files for the restore that is waiting: press Restore... to continue it.
+     4:03:37 PM   Scanning C:\Big
+     4:03:37 PM   Scan done: 14 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 801 MB read. 26 files are not brought up to date yet: they are older here than their last backup, or not here.
+     4:04:06 PM   Restored 26 files (1.5 GB) into C:\Big. 14 were already there.
+     4:04:06 PM   The restore is complete: every file that has a copy is back.
+     4:04:12 PM   Scanning C:\Big
+     4:04:13 PM   Scan done: 40 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 1.5 GB read.
+     4:04:29 PM   Scanning C:\Big
+     4:04:29 PM   Backup root C:\Big cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:04:29 PM   1 backup root could not be found; nothing in it was marked deleted.
+     4:04:29 PM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:04 PM']
+   SHOT 33-big-gone-2
+   > pressed 'Back where it was'
+   !! no button ('Restore ', 'Put ')
+--- WINDOW [drive pulled mid restore dialog0] alive=True
+   BrodalfHeader ''
+      BTN ['Bring them up to date...']
+   BrodalfWarnings '-\tcut:1798128209158\n'
+      BTN ['1 warning: show it']
+   BrodalfJob ''
+      BTN ['Hide the log', 'Close']
+   LOG:
+     4:03:37 PM   Grey is plugged in. It holds files for the restore that is waiting: press Restore... to continue it.
+     4:03:37 PM   Scanning C:\Big
+     4:03:37 PM   Scan done: 14 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 801 MB read. 26 files are not brought up to date yet: they are older here than their last backup, or not here.
+     4:04:06 PM   Restored 26 files (1.5 GB) into C:\Big. 14 were already there.
+     4:04:06 PM   The restore is complete: every file that has a copy is back.
+     4:04:12 PM   Scanning C:\Big
+     4:04:13 PM   Scan done: 40 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 1.5 GB read.
+     4:04:29 PM   Scanning C:\Big
+     4:04:29 PM   Backup root C:\Big cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:04:29 PM   1 backup root could not be found; nothing in it was marked deleted.
+     4:04:29 PM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.
+     4:04:46 PM   Grey stopped answering or was unplugged during the restore. What was restored is kept, and nothing on the drive was marked missing or damaged. Plug it in again and run the same restore again.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:04 PM']
+  DIALOG #32770 'BRODALF'
+      Window: BRODALF
+      Image: MainInstructionIcon
+      Text: Grey was unplugged or stopped answering
+      Text: What was restored until then is kept. Plug Grey in again and run the same restore again.
+      Button: Show the app log
+      Button: Close
+      Button: Close
+   SHOT 34-drive-pulled-mid-restore-dialog0
+   > pressed 'Close'
+--- WINDOW [drive pulled mid restore] alive=True
+   BrodalfHeader ''
+      BTN ['Continue the restore...', 'Change...', 'Add another drive...']
+   BrodalfWarnings '-\tcut:1798128209158\n'
+      BTN ['1 warning: show it']
+   BrodalfJob ''
+      BTN ['Hide the log', 'Close']
+   LOG:
+     4:03:37 PM   Scanning C:\Big
+     4:03:37 PM   Scan done: 14 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 801 MB read. 26 files are not brought up to date yet: they are older here than their last backup, or not here.
+     4:04:06 PM   Restored 26 files (1.5 GB) into C:\Big. 14 were already there.
+     4:04:06 PM   The restore is complete: every file that has a copy is back.
+     4:04:12 PM   Scanning C:\Big
+     4:04:13 PM   Scan done: 40 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 1.5 GB read.
+     4:04:29 PM   Scanning C:\Big
+     4:04:29 PM   Backup root C:\Big cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:04:29 PM   1 backup root could not be found; nothing in it was marked deleted.
+     4:04:29 PM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.
+     4:04:46 PM   Grey stopped answering or was unplugged during the restore. What was restored is kept, and nothing on the drive was marked missing or damaged. Plug it in again and run the same restore again.
+     4:04:50 PM   No backup drive is plugged in.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:04 PM']
+   SHOT 35-drive-pulled-mid-restore
+COMPARE pulled wanted 40 there 10 same 10 MISSING (30, ['d1\\b11.bin', 'd1\\b16.bin', 'd1\\b21.bin', 'd1\\b26.bin', 'd1\\b31.bin', 'd1\\b36.bin', 'd2\\b02.bin', 'd2\\b07.bin']) DIFFER (0, []) EXTRA (0, [])
+   > pressed 'Scan now'
+--- WINDOW [scan after pulled dialog0] alive=True
+   BrodalfHeader ''
+      BTN ['Continue the restore...', 'Change...', 'Add another drive...']
+   BrodalfWarnings '-\tcut:1798128209158\n'
+      BTN ['1 warning: show it']
+   BrodalfJob ''
+      BTN ['Hide the log', 'Close']
+   LOG:
+     4:04:06 PM   Restored 26 files (1.5 GB) into C:\Big. 14 were already there.
+     4:04:06 PM   The restore is complete: every file that has a copy is back.
+     4:04:12 PM   Scanning C:\Big
+     4:04:13 PM   Scan done: 40 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 1.5 GB read.
+     4:04:29 PM   Scanning C:\Big
+     4:04:29 PM   Backup root C:\Big cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:04:29 PM   1 backup root could not be found; nothing in it was marked deleted.
+     4:04:29 PM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.
+     4:04:46 PM   Grey stopped answering or was unplugged during the restore. What was restored is kept, and nothing on the drive was marked missing or damaged. Plug it in again and run the same restore again.
+     4:04:50 PM   No backup drive is plugged in.
+     4:04:57 PM   Scanning C:\Big
+     4:04:57 PM   Scan done: 10 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 572 MB read. 30 files are not brought up to date yet: they are older here than their last backup, or not here.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:04 PM']
+  DIALOG #32770 'BRODALF'
+      Window: BRODALF
+      Image: MainInstructionIcon
+      Text: 30 files on this PC are not brought up to date yet
+      Text: 30 backed-up files are not here.
+
+They were backed up on another PC, or before the database was recovered or a backup root was pointed at another folder, or a restore has not brought them back yet: BRODALF does not count them as changed or deleted by you.
+
+Plug in the drives that have the last versions of 30 of them: Grey.
+      Button: They are right as they are
+      Button: Not now
+      Button: Close
+   SHOT 36-scan-after-pulled-dialog0
+   > pressed 'Not now'
+--- WINDOW [scan after pulled] alive=True
+   BrodalfHeader ''
+      BTN ['Continue the restore...', 'Change...', 'Add another drive...']
+   BrodalfWarnings '-\tcut:1798128209158\n'
+      BTN ['1 warning: show it']
+   BrodalfJob ''
+      BTN ['Hide the log', 'Close']
+   LOG:
+     4:04:06 PM   Restored 26 files (1.5 GB) into C:\Big. 14 were already there.
+     4:04:06 PM   The restore is complete: every file that has a copy is back.
+     4:04:12 PM   Scanning C:\Big
+     4:04:13 PM   Scan done: 40 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 1.5 GB read.
+     4:04:29 PM   Scanning C:\Big
+     4:04:29 PM   Backup root C:\Big cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:04:29 PM   1 backup root could not be found; nothing in it was marked deleted.
+     4:04:29 PM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.
+     4:04:46 PM   Grey stopped answering or was unplugged during the restore. What was restored is kept, and nothing on the drive was marked missing or damaged. Plug it in again and run the same restore again.
+     4:04:50 PM   No backup drive is plugged in.
+     4:04:57 PM   Scanning C:\Big
+     4:04:57 PM   Scan done: 10 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 572 MB read. 30 files are not brought up to date yet: they are older here than their last backup, or not here.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:04 PM']
+   SHOT 37-scan-after-pulled
+   > pressed 'Files at risk (40)...'
+--- WINDOW [pulled restore risk] alive=True
+   BrodalfHeader ''
+      BTN ['Continue the restore...', 'Change...', 'Add another drive...']
+   BrodalfWarnings '-\tcut:1798128209158\n'
+      BTN ['1 warning: show it']
+   BrodalfJob ''
+      BTN ['Hide the log', 'Close']
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:04 PM']
+  DIALOG #32770 'Files at risk'
+      Window: Files at risk
+      Text: 40 of 40 files (2.2 GB) have fewer than 2 copies in 2 different places.
+      Text: Goal: 2 copies of every file, in 2 different places.
+      Button: Change goal...
+      Text: None of your drives would help. Set up another drive, on another disk than your files.
+      Button: Set up another drive...
+      Header: Header Control
+      HeaderItem: Drive
+      HeaderItem: Kept in
+      HeaderItem: Would fix
+      HeaderItem: Size
+      HeaderItem: Free space
+      Text: Files below your goal, fewest copies first:
+      List: Files below your goal, fewest copies first:
+      Header: Header Control
+      HeaderItem: File
+      HeaderItem: Copies
+      HeaderItem: Places
+      HeaderItem: Size
+      HeaderItem: Note
+      ScrollBar: Vertical
+      Button: Line up
+      Thumb: Position
+      Button: Page down
+      Button: Line down
+      ListItem: Big\d0\b00.bin
+      Text: Big\d0\b00.bin
+      Text: 1 of 2
+      Text: 1 of 2
+      Text: 57 MB
+      ListItem: Big\d0\b05.bin
+      Text: Big\d0\b05.bin
+      Text: 1 of 2
+      Text: 1 of 2
+      Text: 57 MB
+      ListItem: Big\d0\b10.bin
+      Text: Big\d0\b10.bin
+      Text: 1 of 2
+      Text: 1 of 2
+      Text: 57 MB
+      ListItem: Big\d0\b15.bin
+      Text: Big\d0\b15.bin
+      Text: 1 of 2
+      Text: 1 of 2
+      Text: 57 MB
+   SHOT 38-pulled-restore-risk
+   LIST rows=0
+   LIST rows=40
+     | Big\d0\b00.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b05.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b10.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b15.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b20.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b25.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b30.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b35.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b01.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b06.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b11.bin | 1 of 2 | 1 of 2 | 57 MB | Not here: not brought up to date yet. 
+     | Big\d1\b16.bin | 1 of 2 | 1 of 2 | 57 MB | Not here: not brought up to date yet. 
+     | Big\d1\b21.bin | 1 of 2 | 1 of 2 | 57 MB | Not here: not brought up to date yet. 
+     | Big\d1\b26.bin | 1 of 2 | 1 of 2 | 57 MB | Not here: not brought up to date yet. 
+     | Big\d1\b31.bin | 1 of 2 | 1 of 2 | 57 MB | Not here: not brought up to date yet. 
+     | Big\d1\b36.bin | 1 of 2 | 1 of 2 | 57 MB | Not here: not brought up to date yet. 
+     | Big\d2\b02.bin | 1 of 2 | 1 of 2 | 57 MB | Not here: not brought up to date yet. 
+     | Big\d2\b07.bin | 1 of 2 | 1 of 2 | 57 MB | Not here: not brought up to date yet. 
+     | Big\d2\b12.bin | 1 of 2 | 1 of 2 | 57 MB | Not here: not brought up to date yet. 
+     | Big\d2\b17.bin | 1 of 2 | 1 of 2 | 57 MB | Not here: not brought up to date yet. 
+     | Big\d2\b22.bin | 1 of 2 | 1 of 2 | 57 MB | Not here: not brought up to date yet. 
+     | Big\d2\b27.bin | 1 of 2 | 1 of 2 | 57 MB | Not here: not brought up to date yet. 
+     | Big\d2\b32.bin | 1 of 2 | 1 of 2 | 57 MB | Not here: not brought up to date yet. 
+     | Big\d2\b37.bin | 1 of 2 | 1 of 2 | 57 MB | Not here: not brought up to date yet. 
+     | Big\d3\b03.bin | 1 of 2 | 1 of 2 | 57 MB | Not here: not brought up to date yet. 
+   > pressed 'Close'
+--- WINDOW [back after pulled] alive=True
+   BrodalfHeader ''
+      BTN ['Continue the restore...', 'Change...', 'Add another drive...']
+   BrodalfWarnings '-\tcut:1798128209158\n'
+      BTN ['1 warning: show it']
+   BrodalfJob ''
+      BTN ['Hide the log', 'Close']
+   LOG:
+     4:04:12 PM   Scanning C:\Big
+     4:04:13 PM   Scan done: 40 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 1.5 GB read.
+     4:04:29 PM   Scanning C:\Big
+     4:04:29 PM   Backup root C:\Big cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:04:29 PM   1 backup root could not be found; nothing in it was marked deleted.
+     4:04:29 PM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.
+     4:04:46 PM   Grey stopped answering or was unplugged during the restore. What was restored is kept, and nothing on the drive was marked missing or damaged. Plug it in again and run the same restore again.
+     4:04:50 PM   No backup drive is plugged in.
+     4:04:57 PM   Scanning C:\Big
+     4:04:57 PM   Scan done: 10 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 572 MB read. 30 files are not brought up to date yet: they are older here than their last backup, or not here.
+     4:05:10 PM   1 backup drive is plugged in.
+     4:05:11 PM   Grey is plugged in. It holds files for the restore that is waiting: press Restore... to continue it.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:04 PM']
+   SHOT 39-back-after-pulled
+   header buttons: ['Continue the restore...', 'Change...', 'Add another drive...']
+   > pressed 'Continue the restore...'
+--- WINDOW [continue after pulled dialog0] alive=True
+   BrodalfHeader ''
+      BTN ['Continue the restore...', 'Change...', 'Add another drive...']
+   BrodalfWarnings '-\tcut:1798128209158\n'
+      BTN ['1 warning: show it']
+   BrodalfJob ''
+      BTN ['Hide the log', 'Close']
+   LOG:
+     4:04:12 PM   Scanning C:\Big
+     4:04:13 PM   Scan done: 40 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 1.5 GB read.
+     4:04:29 PM   Scanning C:\Big
+     4:04:29 PM   Backup root C:\Big cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:04:29 PM   1 backup root could not be found; nothing in it was marked deleted.
+     4:04:29 PM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.
+     4:04:46 PM   Grey stopped answering or was unplugged during the restore. What was restored is kept, and nothing on the drive was marked missing or damaged. Plug it in again and run the same restore again.
+     4:04:50 PM   No backup drive is plugged in.
+     4:04:57 PM   Scanning C:\Big
+     4:04:57 PM   Scan done: 10 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 572 MB read. 30 files are not brought up to date yet: they are older here than their last backup, or not here.
+     4:05:10 PM   1 backup drive is plugged in.
+     4:05:11 PM   Grey is plugged in. It holds files for the restore that is waiting: press Restore... to continue it.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:04 PM']
+  DIALOG #32770 'BRODALF'
+      Window: BRODALF
+      Text: Continue the restore that is waiting?
+      Text: A restore into C:\Big is waiting for these drives:
+
+    1. Grey: 30 files (1.7 GB), plugged in
+      Button: Continue the restore
+      Button: Restore something else
+      Button: Cancel
+      Button: Close
+   SHOT 40-continue-after-pulled-dialog0
+   > pressed 'Continue the restore'
+--- WINDOW [continue after pulled] alive=True
+   BrodalfHeader ''
+      BTN ['Set up another drive...', 'Change...', 'Add another drive...']
+   BrodalfWarnings '-\tcut:1798128209158\n'
+      BTN ['1 warning: show it']
+   BrodalfJob ''
+      BTN ['Open the folder', 'Hide the log', 'Close']
+   LOG:
+     4:04:29 PM   Scanning C:\Big
+     4:04:29 PM   Backup root C:\Big cannot be reached, so it was skipped. Nothing in it was marked deleted.
+     4:04:29 PM   1 backup root could not be found; nothing in it was marked deleted.
+     4:04:29 PM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.
+     4:04:46 PM   Grey stopped answering or was unplugged during the restore. What was restored is kept, and nothing on the drive was marked missing or damaged. Plug it in again and run the same restore again.
+     4:04:50 PM   No backup drive is plugged in.
+     4:04:57 PM   Scanning C:\Big
+     4:04:57 PM   Scan done: 10 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 572 MB read. 30 files are not brought up to date yet: they are older here than their last backup, or not here.
+     4:05:10 PM   1 backup drive is plugged in.
+     4:05:11 PM   Grey is plugged in. It holds files for the restore that is waiting: press Restore... to continue it.
+     4:05:58 PM   Restored 30 files (1.7 GB) into C:\Big. 10 were already there.
+     4:05:58 PM   The restore is complete: every file that has a copy is back.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:04 PM']
+   SHOT 41-continue-after-pulled
+COMPARE after pulled continue wanted 40 there 40 same 40 MISSING (0, []) DIFFER (0, []) EXTRA (0, [])
+   > pressed 'Scan now'
+--- WINDOW [final scan] alive=True
+   BrodalfHeader ''
+      BTN ['Set up another drive...', 'Change...', 'Add another drive...']
+   BrodalfWarnings '-\tcut:1798128209158\n'
+      BTN ['1 warning: show it']
+   BrodalfJob ''
+      BTN ['Hide the log', 'Close']
+   LOG:
+     4:04:29 PM   1 backup root could not be found; nothing in it was marked deleted.
+     4:04:29 PM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.
+     4:04:46 PM   Grey stopped answering or was unplugged during the restore. What was restored is kept, and nothing on the drive was marked missing or damaged. Plug it in again and run the same restore again.
+     4:04:50 PM   No backup drive is plugged in.
+     4:04:57 PM   Scanning C:\Big
+     4:04:57 PM   Scan done: 10 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 572 MB read. 30 files are not brought up to date yet: they are older here than their last backup, or not here.
+     4:05:10 PM   1 backup drive is plugged in.
+     4:05:11 PM   Grey is plugged in. It holds files for the restore that is waiting: press Restore... to continue it.
+     4:05:58 PM   Restored 30 files (1.7 GB) into C:\Big. 10 were already there.
+     4:05:58 PM   The restore is complete: every file that has a copy is back.
+     4:06:05 PM   Scanning C:\Big
+     4:06:06 PM   Scan done: 40 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 1.7 GB read.
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:06 PM']
+   SHOT 42-final-scan
+   > pressed 'Files at risk (40)...'
+--- WINDOW [final risk] alive=True
+   BrodalfHeader ''
+      BTN ['Set up another drive...', 'Change...', 'Add another drive...']
+   BrodalfWarnings '-\tcut:1798128209158\n'
+      BTN ['1 warning: show it']
+   BrodalfJob ''
+      BTN ['Hide the log', 'Close']
+   status: ['Database: family.brodalf', 'Database: family.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 4:06 PM']
+  DIALOG #32770 'Files at risk'
+      Window: Files at risk
+      Text: 40 of 40 files (2.2 GB) have fewer than 2 copies in 2 different places.
+      Text: Goal: 2 copies of every file, in 2 different places.
+      Button: Change goal...
+      Text: None of your drives would help. Set up another drive, on another disk than your files.
+      Button: Set up another drive...
+      Header: Header Control
+      HeaderItem: Drive
+      HeaderItem: Kept in
+      HeaderItem: Would fix
+      HeaderItem: Size
+      HeaderItem: Free space
+      Text: Files below your goal, fewest copies first:
+      List: Files below your goal, fewest copies first:
+      Header: Header Control
+      HeaderItem: File
+      HeaderItem: Copies
+      HeaderItem: Places
+      HeaderItem: Size
+      HeaderItem: Note
+      ScrollBar: Vertical
+      Button: Line up
+      Thumb: Position
+      Button: Page down
+      Button: Line down
+      ListItem: Big\d0\b00.bin
+      Text: Big\d0\b00.bin
+      Text: 1 of 2
+      Text: 1 of 2
+      Text: 57 MB
+      ListItem: Big\d0\b05.bin
+      Text: Big\d0\b05.bin
+      Text: 1 of 2
+      Text: 1 of 2
+      Text: 57 MB
+      ListItem: Big\d0\b10.bin
+      Text: Big\d0\b10.bin
+      Text: 1 of 2
+      Text: 1 of 2
+      Text: 57 MB
+      ListItem: Big\d0\b15.bin
+      Text: Big\d0\b15.bin
+      Text: 1 of 2
+      Text: 1 of 2
+      Text: 57 MB
+   SHOT 43-final-risk
+   LIST rows=0
+   LIST rows=40
+     | Big\d0\b00.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b05.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b10.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b15.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b20.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b25.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b30.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d0\b35.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b01.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b06.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b11.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b16.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b21.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b26.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b31.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d1\b36.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d2\b02.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d2\b07.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d2\b12.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d2\b17.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d2\b22.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d2\b27.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d2\b32.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d2\b37.bin | 1 of 2 | 1 of 2 | 57 MB | 
+     | Big\d3\b03.bin | 1 of 2 | 1 of 2 | 57 MB | 
+   > pressed 'Close'
+TRUTH: files on PC 40 | by number of drives holding this exact content: {1: 40}
+  on 1: [('b00.bin', ['Grey']), ('b05.bin', ['Grey']), ('b10.bin', ['Grey']), ('b15.bin', ['Grey']), ('b20.bin', ['Grey']), ('b25.bin', ['Grey']), ('b30.bin', ['Grey']), ('b35.bin', ['Grey']), ('b01.bin', ['Grey']), ('b06.bin', ['Grey']), ('b11.bin', ['Grey']), ('b16.bin', ['Grey'])]

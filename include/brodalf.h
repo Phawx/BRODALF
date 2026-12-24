@@ -1795,10 +1795,12 @@ typedef int (*bd_behind_fn)(void *ctx, const bd_behind_info *f);
 
 /* Right after opening a database recovered from a drive. */
 bd_status bd_behind_begin(bd_catalog *cat);
-/* 1 when no scan went through the whole folder of the root (0: of any root)
- * since the database was recovered or the root pointed at another folder: how
- * its files stand on this PC is not known then, and the functions below say
- * nothing of them, nor of a root whose folder is not there. A scan tells. */
+/* Whether it is not known how the files of the root (0: of any root still
+ * backed up) stand on this PC; the functions below say nothing of them then:
+ * BD_UNKNOWN_SCAN no scan went through the whole folder since the database was
+ * recovered or the root pointed at another folder: a scan tells;
+ * BD_UNKNOWN_AWAY its folder is not there. Of several roots, either or both. */
+enum { BD_UNKNOWN_SCAN = 1, BD_UNKNOWN_AWAY = 2 };
 int bd_behind_unknown(bd_catalog *cat, int64_t source_id);
 /* source_id 0: every root still backed up. fn returning non-zero stops. */
 bd_status bd_behind_get(bd_catalog *cat, int64_t source_id, bd_behind *out);

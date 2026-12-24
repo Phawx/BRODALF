@@ -1690,8 +1690,13 @@ is known to open.
 When a later copy did not open, `recover_lacks` ("<saved ms><TAB><that
 copy>") keeps that files backed up after the one recovered may be on that
 drive without the catalog knowing, and `bd_recover_lacks` gives the folder
-and the plain list there; recover, restore and the GUI say so until a scan
-has found every backup root. The GUI's "Recover the
+and the plain list there. It is said after every scan and restore, by `need`
+and `status`, and in the GUI's warnings, until the database knows the contents
+of every file in the list of checksums written with that copy
+(`bd_recover_lacks_known`, after a scan or a take-in), or the person says that
+it is dealt with (`catch-up --keep`, "Don't show this again"). That the backup
+roots are here says nothing: they may have been restored from that same
+database. The GUI's "Recover the
 database from a backup drive" looks on every drive letter (C: to Z:, not
 CD drives), offers the newest copy of each catalog, or a folder the user
 picks, and `bd_catalog_recover` copies it to a new file the user names
@@ -1735,7 +1740,14 @@ their place), contents by checksum.
   takes their last version, and it is behind (below), older here or missing.
   Changed in both: this one's version stays the last, theirs is a version of the
   same file, and `parted` names it. Moved or deleted only there: `parted` says
-  so. A file that is not here at all is as it is there.
+  so. A file that is not here at all is as it is there: its name, its contents,
+  or deleted. So is every file of a root whose folder no scan went through yet
+  (`catch_up.<root>`, below): nothing is known of it here, so nothing is said.
+- Files get their places last, all at once (`places_give`), as one may get the
+  name that another leaves. Where a file on this PC has a name that another file
+  has now, or belongs in another root, its row goes to the new place, as not here; the file under
+  the old name is an older one of the file that has the name now, or one still
+  here though it is gone from there.
 - Copies, drives with what was found of them, stars and folders set to be
   encrypted: those of both. Settings and skip lists are this database's; a root
   that it did not have comes with its own.
@@ -1756,21 +1768,33 @@ that each of them made.
 
 On a new PC the files may come from the drive at hand and the database from
 the one backed up last. What the first drive did not have is then neither
-changed nor deleted by anyone. `src/behind.c`: after a recovery
-(`bd_behind_begin`), or when a root is pointed at another folder, the setting
-`catch_up.<root>` holds the last job from before. The next whole scan takes a
-file nothing had happened to since that job, and that is now an older version
-or missing, as not brought up to date yet: its row stays as it was backed up
-last, and `nodes.unread` says `BD_UNREAD_OLDER` or `BD_UNREAD_MISSING`. A
-file's contents that only another file had before count as older too. After
-that scan only the files marked are looked at so; one the user edits is a
-changed file like any other. A root now the folder above or inside the one it
-was is left out of this.
+changed nor deleted by anyone. `src/behind.c`: a row of `nodes` says how a file
+was backed up last, wherever that was. How the files of a root are on this PC
+is not known from when the database was recovered (`bd_behind_begin`), or the
+root pointed at another folder, until a scan went through the whole folder; the
+setting `catch_up.<root>` says so meanwhile, no backup takes the root, and
+nothing is said of its files (`bd_behind_unknown`), nor of those of a root
+whose folder is not there.
+
+What a scan finds in such a folder is kept apart by the job that found it:
+`folder_looks` has the scans that read it, written with the first change each
+makes. Only what those changed was found on this PC; what a take-in, a restore,
+a catch-up or a recovery wrote never is. When a scan ends, each file it
+changed is held against how it was before the first of them. One that is now an
+older version, or missing, is not brought up to date yet: its row is again as it was backed up
+last, and `nodes.unread` says `BD_UNREAD_OLDER` or `BD_UNREAD_MISSING`. Older
+are the file's own earlier versions, and what a file that had this name before
+had in it; contents known from any other file only are a change made here.
+After a whole scan only the files marked are looked at so (`look_waits`); one
+the user edits is a changed file like any other. A root now the folder above or
+inside the one it was is left out of this. A scan that was killed is judged
+when the database is opened next. No version that a drive has, or had, is ever
+taken out of the database by any of this.
 
 No backup copies such a file, nothing calls its copies missing, and
 `bd_unseen` counts it, so no view says that all is well. `bd_catch_up`
 restores the last versions into the root itself, the one thing that writes in
-the person's own folders. An older file is read (a version the database knows,
+the person's own folders; where a folder was not gone through yet, the command line scans first. An older file is read (an earlier version of it, or of a file that had its name,
 no link, open nowhere else: `bd_open_elsewhere`, a write lease on Linux, an
 open that shares nothing on Windows) and renamed to `<name>.brodalf-older`,
 which lasts before anything else is done. The restore gives the last version
@@ -1780,9 +1804,8 @@ a drive plugged in now (`bd_read_back_somewhere`); else it stays, and the log
 says why. What was not restored gets its older file back. So at every moment
 what was there is there under one of two names, or was just read from a drive;
 the scenario `catch-up` of `tests/crashfs/power_cut.py` cuts it everywhere.
-What a stop left aside, or half written, the next run finishes. The setting
-stays until a whole scan, so what a scan cut short recorded as changed is taken
-back by the next one, and goes along when a root becomes part of a larger one. `bd_behind_keep` says that they
+What a stop left aside, or half written, the next run finishes; a scan in between
+leaves the file put aside out. `catch_up.<root>` goes along when a root becomes part of a larger one. `bd_behind_keep` says that they
 are right as they are, and the next scan counts them as changed and deleted.
 
 A restore into a backup root's own folder (one root, all of them into the
@@ -1802,13 +1825,17 @@ What a person has to settle, and not BRODALF, is in the table `parted`: a file
 changed here from an older version than its last (`BD_PARTED_CONTENTS`, with the
 last one's id), one that has an earlier name here (`BD_PARTED_NAME`; its older
 contents are found at that name, and it is that file, not a new one), and one
-deleted later that is here (`BD_PARTED_DELETED`). Backups take them as they are.
+deleted later that is here, or left under a name that its file no longer has (`BD_PARTED_DELETED`). Backups take them as they are.
 `bd_catch_up` gives renamed files their last names, `bd_behind_beside` restores
 the other version beside, and `bd_behind_keep` clears the marks; each goes by
 itself once it no longer says anything. A file that waits for a version that no
 drive has a good copy of any more waits for nothing: the next scan takes it as
 it is and says so.
-`tests/r2_h1_behind.c` tries it on random PCs.
+`tests/r2_h1_behind.c` tries it on random PCs. `tests/r5_q1_newpc.py` loses
+random PCs with two or three drives and goes through recover, take-in,
+root-move, scan, restore, catch-up and backup on the new one in random orders,
+some killed: every file ends as the lost PC's last backup had it, nothing false
+is said on the way, and the database knows every version that a drive holds.
 
 ## Copies wanted and full copies
 

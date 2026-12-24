@@ -12346,7 +12346,7 @@ static int run(int argc, char **argv)
         if (bd_behind_get(cat, source_id, &b) != BD_OK) return die(cat, "cannot list the files");
         int keep = has_flag(argc, argv, "--keep"), both = has_flag(argc, argv, "--both");
         if (keep && both) return refuse(cat, "give --both or --keep, not both");
-        if (!keep && bd_behind_unknown(cat, source_id)) {
+        if (!keep && (bd_behind_unknown(cat, source_id) & BD_UNKNOWN_SCAN)) {
             /* What there is to bring up to date, a scan tells. */
             bd_scan_stats ss;
             bd_status s = bd_scan(cat, &ss, log_line, NULL);
@@ -12358,7 +12358,7 @@ static int run(int argc, char **argv)
             if (bd_behind_get(cat, source_id, &b) != BD_OK) return die(cat, "cannot list the files");
         }
         int64_t n = b.older + b.missing, all = n + b.both + b.renamed + b.deleted;
-        int away = bd_behind_unknown(cat, source_id), lacked = keep && !source_id && bd_recover_lacks(cat, NULL, NULL, 0, NULL, 0);
+        int away = bd_behind_unknown(cat, source_id) != 0, lacked = keep && !source_id && bd_recover_lacks(cat, NULL, NULL, 0, NULL, 0);
         bd_catch_up_stats cs, bs;
         memset(&cs, 0, sizeof(cs));
         memset(&bs, 0, sizeof(bs));
@@ -12396,7 +12396,7 @@ static int run(int argc, char **argv)
             behind_json(cat, source_id);
             J_END();
         } else if (!all && !lacked) {
-            puts(away ? "nothing to bring up to date where a backup root's folder is here. One is not (roots says which): restore it, or say\nwhere it is with root-move"
+            puts(away ? "nothing else to bring up to date: a backup root's folder is not here, or not with its files (roots says which).\nRestore it from the drives, or say where it is with root-move"
                       : "every file here is up to date with its last backup, or changed since");
         } else if (keep) {
             if (n)
@@ -12417,7 +12417,7 @@ static int run(int argc, char **argv)
                 say_behind(cat, source_id, 20, stdout);
             }
         }
-        if (cs.files_failed || cs.files_offline || bs.files_failed || bs.files_offline) problems = 1;
+        if (away || cs.files_failed || cs.files_offline || bs.files_failed || bs.files_offline) problems = 1;
         save = 1;
     } else if (strcmp(cmd, "take-in") == 0) {
         if (npos < 1) { usage(); close_cat(cat); return 1; }

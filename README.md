@@ -1256,7 +1256,10 @@ the open one does not, BRODALF says so and offers **Bring in what this drive
 knows** (`take-in <database> <drive>`): the open database then knows every
 backup, version, copy, drive and deletion that either of the two did, and the
 copies that both made are in one list. Nothing on the PC or on a drive is
-changed by that, and no drive asks about it again. Then files on this PC can
+changed by that, and no drive asks about it again. The order does not matter:
+restore first and bring in the rest later, or the other way round. If the files
+are not back yet, a restore then brings each as it was last, with its last
+name, and leaves out what was deleted. If they are, files on this PC can
 be older than their last backup, or missing. BRODALF does not take those as changed or
 deleted, backs none of them up, and the top of the window says that they are
 **not brought up to date yet**. **Bring them up to date...** (`catch-up`)
@@ -1638,6 +1641,11 @@ clock is asked): after a recovery from an older copy that is not always the
 one with the highest number. When copies of the
 database that were used apart are there, it says so and names the others;
 `take-in` then brings in what they know.
+When the newest copy on a drive is damaged and an older one was opened, files
+backed up after that may be on the drive although the database does not list
+them. BRODALF goes on saying so, and where they are, until it knows them all, or
+until you say that you have what you want of them (`catch-up --keep`; in the
+window **Don't show this again**).
 It asks for the passphrase (or recovery key) before it makes anything, so
 Ctrl+C there leaves nothing, and tries it on every different one the copies
 have.

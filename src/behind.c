@@ -105,7 +105,17 @@ int bd_behind_into(bd_catalog *cat, int64_t from, int64_t into)
 
 int bd_behind_unknown(bd_catalog *cat, int64_t source_id)
 {
-    return one(cat, "SELECT EXISTS(SELECT 1 FROM sources s JOIN settings k ON k.key='" KEY "'||s.id WHERE s.active<>0 AND (?1=0 OR s.id=?1))", source_id) == 1;
+    sqlite3_stmt *q;
+    int why = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT s.path, EXISTS(SELECT 1 FROM settings k WHERE k.key='" KEY "'||s.id) FROM sources s WHERE s.active<>0 AND (?1=0 OR s.id=?1)", -1, &q, NULL) != SQLITE_OK) return 0;
+    sqlite3_bind_int64(q, 1, source_id);
+    while (sqlite3_step(q) == SQLITE_ROW) {
+        bd_stat_t st;
+        const char *path = (const char *)sqlite3_column_text(q, 0);
+        why |= !path || bd_stat(path, &st) != 0 || !st.is_dir ? BD_UNKNOWN_AWAY : sqlite3_column_int(q, 1) ? BD_UNKNOWN_SCAN : 0;
+    }
+    sqlite3_finalize(q);
+    return why;
 }
 
 bd_status bd_waits_settle(bd_catalog *cat)

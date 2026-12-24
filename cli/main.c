@@ -8472,8 +8472,8 @@ static int j_path_cb(void *ctx, const char *path)
 static void say_as_now(const bd_restore_hit *h)
 {
     const char *it = h->as_now == 1 ? "it" : "them";
-    printf("NOTE: %s rewritten in it, or in a smaller burst in the week before, and backed up like that. A restore\n"
-           "of the folders as they are now brings %s back like that too, not as before the change; --changed does.\n",
+    printf("NOTE: %s rewritten in that change, or in a smaller one in the week before, and backed up like that. A\n"
+           "restore of the folders as they are now brings %s back like that too, not as before the change; --changed does.\n",
            count_of(h->as_now, "file was", "files were"), it);
 }
 

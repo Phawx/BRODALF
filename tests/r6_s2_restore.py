@@ -128,7 +128,7 @@ run("restore-plan", "f.brodalf", lacks=["of many files at once"])
 time.sleep(1.1)
 encrypt(range(14, 60))
 run("backup", "f.brodalf", p("A"), "--scan", code=5)
-say = ["46 files were changed in a change of many files at once", "NOTE: 14 files were rewritten in it, or in a smaller burst", "--changed"]
+say = ["46 files were changed in a change of many files at once", "NOTE: 14 files were rewritten in that change, or in a smaller one", "--changed"]
 run("restore-plan", "f.brodalf", code=2, has=say)
 out = run("restore", "f.brodalf", p("o1"), code=2, has=say)
 if out.find("NOTE: 14 files") > out.find("restore: "):

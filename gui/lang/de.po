@@ -667,6 +667,18 @@ msgstr "Scannen: %ls"
 
 #, c-format
 msgid ""
+"Note: Windows' change journal is off on the disk %ls is on. Files a program changes through memory (some databases and scientific programs do) are found there only when every file is read: Tools > Check files for damage..."
+msgstr ""
+"Hinweis: Das Änderungsjournal von Windows ist auf dem Datenträger von %ls ausgeschaltet. Dateien, die ein Programm über den Arbeitsspeicher ändert (manche Datenbanken und wissenschaftliche Programme tun das), werden dort nur gefunden, wenn jede Datei gelesen wird: „Extras > Dateien auf Schäden prüfen...“"
+
+#, c-format
+msgid ""
+"Note: Windows' change journal does not go back to the last scan of %ls. Files a program changed through memory since (some databases and scientific programs do) are found only when every file is read: Tools > Check files for damage..."
+msgstr ""
+"Hinweis: Das Änderungsjournal von Windows reicht nicht bis zum letzten Scan von %ls zurück. Dateien, die ein Programm seitdem über den Arbeitsspeicher geändert hat (manche Datenbanken und wissenschaftliche Programme tun das), werden nur gefunden, wenn jede Datei gelesen wird: „Extras > Dateien auf Schäden prüfen...“"
+
+#, c-format
+msgid ""
 "Changed although its size and time did not (damage, or a program that keeps its dates?): %ls"
 msgstr ""
 "Geändert, obwohl Größe und Zeit gleich blieben (ein Schaden oder ein Programm, das die Zeitstempel beibehält?): %ls"
@@ -702,6 +714,26 @@ msgstr "Fehlt am Zusatzort: %ls"
 #, c-format
 msgid "Damaged on the extra place: %ls"
 msgstr "Beschädigt am Zusatzort: %ls"
+
+#, c-format
+msgid "Could not be read from the drive: %ls"
+msgstr "Vom Laufwerk nicht lesbar: %ls"
+
+#, c-format
+msgid "Could not be read from the extra place: %ls"
+msgstr "Vom Zusatzort nicht lesbar: %ls"
+
+#, c-format
+msgid ""
+"No permission to read it on the drive, or another program has it open: %ls"
+msgstr ""
+"Keine Berechtigung, sie auf dem Laufwerk zu lesen, oder ein anderes Programm hat sie geöffnet: %ls"
+
+#, c-format
+msgid ""
+"No permission to read it on the extra place, or another program has it open: %ls"
+msgstr ""
+"Keine Berechtigung, sie am Zusatzort zu lesen, oder ein anderes Programm hat sie geöffnet: %ls"
 
 #, c-format
 msgid "In use by another program, so it was skipped: %ls"
@@ -901,6 +933,12 @@ msgstr ""
 
 #, c-format
 msgid ""
+"The newest copy of the database on the drive (revision %ls) could not be read. The next backup puts a new one there."
+msgstr ""
+"Die neueste Kopie der Datenbank auf dem Laufwerk (Version %ls) war nicht lesbar. Die nächste Sicherung legt eine neue ab."
+
+#, c-format
+msgid ""
 "A half-written file from a copy that stopped is on the drive (%ls bytes). It can be removed."
 msgstr ""
 "Auf dem Laufwerk liegt eine halb geschriebene Datei von einem abgebrochenen Kopiervorgang (%ls Bytes). Sie kann entfernt werden."
@@ -1079,9 +1117,21 @@ msgstr ""
 "Die als beschädigt erkannte Kopie wurde beiseitegelegt (unter .versions auf dem Laufwerk), um Platz für eine intakte zu machen: %ls"
 
 #, c-format
+msgid ""
+"The copy that could not be read was moved aside (under .versions on the drive), to make room for a good one: %ls"
+msgstr ""
+"Die nicht lesbare Kopie wurde beiseitegelegt (unter .versions auf dem Laufwerk), um Platz für eine intakte zu machen: %ls"
+
+#, c-format
 msgid "Repaired: a good copy is back in the place of the damaged one: %ls"
 msgstr ""
 "Repariert: Eine intakte Kopie liegt wieder am Platz der beschädigten: %ls"
+
+#, c-format
+msgid ""
+"Damaged on this PC, or changed by a program that keeps its dates, so it was not copied (its size and dates are as the last scan found them, its contents are not): %ls"
+msgstr ""
+"Auf diesem PC beschädigt oder von einem Programm geändert, das das Datum nicht ändert, daher nicht kopiert (Größe und Datum sind wie beim letzten Scan, der Inhalt nicht): %ls"
 
 #, c-format
 msgid ""
@@ -1100,6 +1150,24 @@ msgid ""
 "Could not move the damaged copy of %ls aside, so the good copy goes alongside it."
 msgstr ""
 "Die beschädigte Kopie von %ls konnte nicht beiseitegelegt werden, daher wird die intakte Kopie daneben abgelegt."
+
+#, c-format
+msgid ""
+"The drive did not confirm that the unreadable copy of %ls was moved aside, so the good copy goes alongside it."
+msgstr ""
+"Das Laufwerk hat nicht bestätigt, dass die nicht lesbare Kopie von %ls beiseitegelegt wurde, daher wird die intakte Kopie daneben abgelegt."
+
+#, c-format
+msgid ""
+"Could not move the unreadable copy of %ls aside (%ls), so the good copy goes alongside it."
+msgstr ""
+"Die nicht lesbare Kopie von %ls konnte nicht beiseitegelegt werden (%ls), daher wird die intakte Kopie daneben abgelegt."
+
+#, c-format
+msgid ""
+"Could not move the unreadable copy of %ls aside, so the good copy goes alongside it."
+msgstr ""
+"Die nicht lesbare Kopie von %ls konnte nicht beiseitegelegt werden, daher wird die intakte Kopie daneben abgelegt."
 
 #, c-format
 msgid "The copy is there again as it was, so it counts again: %ls"
@@ -1317,6 +1385,27 @@ msgstr ""
 #, c-format
 msgid "The copy on %ls is damaged: %ls"
 msgstr "Die Kopie auf %ls ist beschädigt: %ls"
+
+#, c-format
+msgid "The copy on %ls could not be read: %ls. Trying the next copy."
+msgstr ""
+"Die Kopie auf %ls war nicht lesbar: %ls. Die nächste Kopie wird versucht."
+
+#, c-format
+msgid "The copy on %ls could not be read: %ls"
+msgstr "Die Kopie auf %ls war nicht lesbar: %ls"
+
+#, c-format
+msgid ""
+"The copy on %ls could not be opened (no permission, or another program has it open): %ls. Trying the next copy."
+msgstr ""
+"Die Kopie auf %ls ließ sich nicht öffnen (keine Berechtigung, oder ein anderes Programm hat sie geöffnet): %ls. Die nächste Kopie wird versucht."
+
+#, c-format
+msgid ""
+"The copy on %ls could not be opened (no permission, or another program has it open): %ls"
+msgstr ""
+"Die Kopie auf %ls ließ sich nicht öffnen (keine Berechtigung, oder ein anderes Programm hat sie geöffnet): %ls"
 
 #, c-format
 msgid ""
@@ -1676,9 +1765,38 @@ msgstr ""
 
 #, c-format
 msgid ""
+"1 copy on %ls could not be read just now: it does not count. Others on it may be so too: check every copy on it."
+msgstr ""
+"1 Kopie auf %ls war gerade nicht lesbar: Sie zählt nicht. Andere darauf können es auch sein: Prüfen Sie jede Kopie darauf."
+
+#, c-format
+msgid ""
+"%ls copies on %ls could not be read just now: they do not count. Others on it may be so too: check every copy on it."
+msgstr ""
+"%ls Kopien auf %ls waren gerade nicht lesbar: Sie zählen nicht. Andere darauf können es auch sein: Prüfen Sie jede Kopie darauf."
+
+#, c-format
+msgid ""
+"%ls gives read errors: do not rely on it, and back up to another drive. A loose cable or a bad port can cause them too."
+msgstr ""
+"%ls meldet Lesefehler: Verlassen Sie sich nicht darauf, und sichern Sie auf ein anderes Laufwerk. Auch ein loses Kabel oder ein defekter Anschluss kann die Ursache sein."
+
+#, c-format
+msgid "%ls gave read errors before. Now every copy on it could be read."
+msgstr ""
+"%ls hatte zuvor Lesefehler gemeldet. Jetzt war jede Kopie darauf lesbar."
+
+#, c-format
+msgid ""
 "The newest copy of the database on %ls is gone from it. A backup to it puts a new one there."
 msgstr ""
 "Die neueste Kopie der Datenbank auf %ls fehlt dort. Eine Sicherung darauf legt eine neue ab."
+
+#, c-format
+msgid ""
+"The newest copy of the database on %ls could not be read. A backup to it puts a new one there."
+msgstr ""
+"Die neueste Kopie der Datenbank auf %ls war nicht lesbar. Eine Sicherung darauf legt eine neue ab."
 
 #, c-format
 msgid ""
@@ -2159,6 +2277,12 @@ msgstr ""
 
 #, c-format
 msgid ""
+"%ls: every copy of what it held then was found damaged, missing or unreadable, so it was not restored."
+msgstr ""
+"%ls: Jede Kopie des damaligen Inhalts war beschädigt, fehlte oder war nicht lesbar, daher wurde die Datei nicht wiederhergestellt."
+
+#, c-format
+msgid ""
 "%ls was not backed up while it was as it was then, so it was not restored."
 msgstr ""
 "%ls wurde in dem damaligen Zustand nie gesichert und daher nicht wiederhergestellt."
@@ -2294,6 +2418,12 @@ msgstr ""
 #, c-format
 msgid "%ls was never backed up, so it was not restored."
 msgstr "%ls wurde nie gesichert und daher nicht wiederhergestellt."
+
+#, c-format
+msgid ""
+"%ls was not restored: every copy of it was found damaged, missing or unreadable."
+msgstr ""
+"%ls wurde nicht wiederhergestellt: Jede Kopie davon war beschädigt, fehlte oder war nicht lesbar."
 
 #, c-format
 msgid ""
@@ -3547,6 +3677,30 @@ msgstr[0] ""
 msgstr[1] ""
 "%ls als fehlend markierte Kopien sind wieder unverändert da und zählen wieder."
 
+#, c-format
+msgid ""
+"%ls copy marked missing or unreadable is there again as it was, so it counts again."
+msgid_plural ""
+"%ls copies marked missing or unreadable are there again as they were, so they count again."
+msgstr[0] ""
+"%ls als fehlend oder nicht lesbar markierte Kopie ist wieder unverändert da und zählt wieder."
+msgstr[1] ""
+"%ls als fehlend oder nicht lesbar markierte Kopien sind wieder unverändert da und zählen wieder."
+
+#, c-format
+msgid ""
+"%ls copy found missing, damaged or unreadable before is there now and reads right, so it counts again."
+msgid_plural ""
+"%ls copies found missing, damaged or unreadable before are there now and read right, so they count again."
+msgstr[0] ""
+"%ls Kopie, die zuvor fehlte, beschädigt oder nicht lesbar war, ist jetzt da und intakt und zählt wieder."
+msgstr[1] ""
+"%ls Kopien, die zuvor fehlten, beschädigt oder nicht lesbar waren, sind jetzt da und intakt und zählen wieder."
+
+#, c-format
+msgid "Left out, as it changed again later: %ls"
+msgstr "Ausgelassen, da später noch einmal geändert: %ls"
+
 msgid ", less than a minute left"
 msgstr ", noch weniger als eine Minute"
 
@@ -3801,6 +3955,16 @@ msgstr[0] ""
 "%lld Datei passte nicht und hat noch nicht die Kopien, die Sie wünschen: Sie wartet auf ein anderes Laufwerk."
 msgstr[1] ""
 "%lld Dateien passten nicht und haben noch nicht die Kopien, die Sie wünschen: Sie warten auf ein anderes Laufwerk."
+
+#, c-format
+msgid ""
+" %lld file was not copied: its contents changed although its size and dates did not. That is damage on this PC's disk, or a program that keeps a file's dates when it changes it. Back up this version if the change is yours, or restore the good copy: View > Damaged files (found by the damage check)..."
+msgid_plural ""
+" %lld files were not copied: their contents changed although their size and dates did not. That is damage on this PC's disk, or a program that keeps a file's dates when it changes it. Back up the versions that are yours, or restore the good copies: View > Damaged files (found by the damage check)..."
+msgstr[0] ""
+" %lld Datei wurde nicht kopiert: Ihr Inhalt hat sich geändert, Größe und Datum aber nicht. Das ist ein Schaden auf dem Datenträger dieses PCs oder ein Programm, das eine Datei ändert, ohne ihr Datum zu ändern. Sichern Sie diese Version, wenn die Änderung von Ihnen ist, oder stellen Sie die intakte Kopie wieder her: „Ansicht > Beschädigte Dateien (von der Schadensprüfung gefunden)...“"
+msgstr[1] ""
+" %lld Dateien wurden nicht kopiert: Ihr Inhalt hat sich geändert, Größe und Datum aber nicht. Das ist ein Schaden auf dem Datenträger dieses PCs oder ein Programm, das eine Datei ändert, ohne ihr Datum zu ändern. Sichern Sie die Versionen, die von Ihnen sind, oder stellen Sie die intakten Kopien wieder her: „Ansicht > Beschädigte Dateien (von der Schadensprüfung gefunden)...“"
 
 msgid " and "
 msgstr " und "
@@ -4161,6 +4325,20 @@ msgstr[0] ""
 msgstr[1] ""
 " Hinweis: %lld Dateien mit Stern liegen über den Größenlimits, die Sie für Zusatzorte festgelegt haben, und wurden daher nicht dorthin kopiert; das Protokoll nennt sie."
 
+msgid ""
+" The drive gives read errors: do not rely on it, and back up to another drive. A loose cable or a bad port can cause them too."
+msgstr ""
+" Das Laufwerk meldet Lesefehler: Verlassen Sie sich nicht darauf, und sichern Sie auf ein anderes Laufwerk. Auch ein loses Kabel oder ein defekter Anschluss kann die Ursache sein."
+
+msgid ""
+" BRODALF has no permission to read it, or another program has it open: it does not count until a check can read it."
+msgid_plural ""
+" BRODALF has no permission to read them, or another program has them open: they do not count until a check can read them."
+msgstr[0] ""
+" BRODALF darf sie nicht lesen, oder ein anderes Programm hat sie geöffnet: Sie zählt nicht, bis eine Prüfung sie lesen kann."
+msgstr[1] ""
+" BRODALF darf sie nicht lesen, oder ein anderes Programm hat sie geöffnet: Sie zählen nicht, bis eine Prüfung sie lesen kann."
+
 #, c-format
 msgid "%lld good"
 msgid_plural "%lld good"
@@ -4178,6 +4356,12 @@ msgid "%lld missing"
 msgid_plural "%lld missing"
 msgstr[0] "%lld fehlt"
 msgstr[1] "%lld fehlen"
+
+#, c-format
+msgid "%lld could not be read"
+msgid_plural "%lld could not be read"
+msgstr[0] "%lld nicht lesbar"
+msgstr[1] "%lld nicht lesbar"
 
 #, c-format
 msgid "The damaged file was kept beside it, renamed to \"%ls\"."
@@ -4395,6 +4579,16 @@ msgid " %lld of the deleted files was never backed up."
 msgid_plural " %lld of the deleted files were never backed up."
 msgstr[0] " %lld der gelöschten Dateien wurde nie gesichert."
 msgstr[1] " %lld der gelöschten Dateien wurden nie gesichert."
+
+#, c-format
+msgid ""
+" %lld of the deleted files has no good copy left: each was found damaged, missing or unreadable."
+msgid_plural ""
+" %lld of the deleted files have no good copy left: each was found damaged, missing or unreadable."
+msgstr[0] ""
+" Von %lld der gelöschten Dateien gibt es keine intakte Kopie mehr: Jede war beschädigt, fehlte oder war nicht lesbar."
+msgstr[1] ""
+" Von %lld der gelöschten Dateien gibt es keine intakte Kopie mehr: Jede war beschädigt, fehlte oder war nicht lesbar."
 
 #, c-format
 msgid ""
@@ -4950,6 +5144,20 @@ msgid_plural "Restored %lld files (%ls) into %ls."
 msgstr[0] "%lld Datei (%ls) nach %ls wiederhergestellt."
 msgstr[1] "%lld Dateien (%ls) nach %ls wiederhergestellt."
 
+#, c-format
+msgid " They are as they were before %ls."
+msgstr " Sie sind so, wie sie vor %ls waren."
+
+#, c-format
+msgid ""
+" %lld file that you changed again or deleted after that change was left out; the log names it."
+msgid_plural ""
+" %lld files that you changed again or deleted after that change were left out; the log names them."
+msgstr[0] ""
+" %lld Datei, die Sie nach dieser Änderung noch einmal geändert oder gelöscht haben, wurde ausgelassen; das Protokoll nennt sie."
+msgstr[1] ""
+" %lld Dateien, die Sie nach dieser Änderung noch einmal geändert oder gelöscht haben, wurden ausgelassen; das Protokoll nennt sie."
+
 msgid ""
 " The damaged file is no longer listed: the good copy is back in its place."
 msgstr ""
@@ -4982,6 +5190,16 @@ msgid " %lld was never backed up."
 msgid_plural " %lld were never backed up."
 msgstr[0] " %lld wurde nie gesichert."
 msgstr[1] " %lld wurden nie gesichert."
+
+#, c-format
+msgid ""
+" %lld has no good copy left: each copy was found damaged, missing or unreadable."
+msgid_plural ""
+" %lld have no good copy left: each copy was found damaged, missing or unreadable."
+msgstr[0] ""
+" %lld hat keine intakte Kopie mehr: Jede Kopie war beschädigt, fehlte oder war nicht lesbar."
+msgstr[1] ""
+" %lld haben keine intakte Kopie mehr: Jede Kopie war beschädigt, fehlte oder war nicht lesbar."
 
 #, c-format
 msgid " %lld failed."
@@ -5054,6 +5272,16 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
+" %lld file came back as an older version, because every copy of its newest contents was found damaged, missing or unreadable (the log names it)."
+msgid_plural ""
+" %lld files came back as an older version, because every copy of their newest contents was found damaged, missing or unreadable (the log names them)."
+msgstr[0] ""
+" %lld Datei wurde als ältere Version wiederhergestellt, weil jede Kopie ihres neuesten Inhalts beschädigt war, fehlte oder nicht lesbar war (das Protokoll nennt sie)."
+msgstr[1] ""
+" %lld Dateien wurden als ältere Version wiederhergestellt, weil jede Kopie ihres neuesten Inhalts beschädigt war, fehlte oder nicht lesbar war (das Protokoll nennt sie)."
+
+#, c-format
+msgid ""
 " %lld file came back as an older version, because its newest contents are only on drives marked lost or broken (the log names it)."
 msgid_plural ""
 " %lld files came back as an older version, because their newest contents are only on drives marked lost or broken (the log names them)."
@@ -5103,6 +5331,12 @@ msgid ""
 "What is left of the restore into %ls is not kept to continue later: a restore into %ls waits already, and BRODALF keeps one waiting restore at a time. Continue that one, then restore this one again."
 msgstr ""
 "Der Rest der Wiederherstellung nach %ls wird nicht aufbewahrt, um später fortzufahren: Eine Wiederherstellung nach %ls wartet bereits, und BRODALF bewahrt jeweils nur eine wartende Wiederherstellung auf. Setzen Sie diese fort und stellen Sie danach diese hier erneut wieder her."
+
+#, c-format
+msgid ""
+"If the change of many files was not yours: Restore the changed files as they were... on the Restore tab brings them back as they were before %ls."
+msgstr ""
+"Falls die Änderung vieler Dateien nicht von Ihnen war: „Geänderte Dateien wiederherstellen, wie sie waren...“ auf der Registerkarte „Wiederherstellung“ bringt sie so zurück, wie sie vor %ls waren."
 
 #, c-format
 msgid ""
@@ -5668,6 +5902,9 @@ msgstr "Dieser Ordner ist leer."
 msgid "Missing from drive"
 msgstr "Fehlt auf dem Laufwerk"
 
+msgid "Could not be read"
+msgstr "Nicht lesbar"
+
 msgid "Damaged"
 msgstr "Beschädigt"
 
@@ -5731,6 +5968,11 @@ msgstr " (verschlüsselt)"
 
 msgid "For example: desk drawer at home"
 msgstr "Zum Beispiel: Schreibtischschublade zu Hause"
+
+msgid ""
+"The drive gives read errors: do not rely on it. Set up another drive and back up to that one. A loose cable or a bad port can cause them too: try others, then check it."
+msgstr ""
+"Das Laufwerk meldet Lesefehler: Verlassen Sie sich nicht darauf. Richten Sie ein anderes Laufwerk ein, und sichern Sie darauf. Auch ein loses Kabel oder ein defekter Anschluss kann die Ursache sein: Versuchen Sie andere, und prüfen Sie es dann."
 
 msgid ""
 "The drive says it is failing, so its copies no longer count. Set up another drive and back up to it; then mark this one broken."
@@ -6158,6 +6400,19 @@ msgstr[0] ""
 msgstr[1] ""
 "%ls weitere Dateien haben eine nur auf einem Laufwerk, dessen Kopien zurzeit nicht zählen. Warum, steht unter „Lokale Sicherungen“."
 
+msgid "What a scan misses"
+msgstr "Was ein Scan nicht sieht"
+
+msgid ""
+"Files a program changes through memory (some databases and scientific programs do), as Windows' change journal is off on this disk. Tools > Check files for damage... reads every file and finds them."
+msgstr ""
+"Dateien, die ein Programm über den Arbeitsspeicher ändert (manche Datenbanken und wissenschaftliche Programme tun das), da das Änderungsjournal von Windows auf diesem Datenträger ausgeschaltet ist. „Extras > Dateien auf Schäden prüfen...“ liest jede Datei und findet sie."
+
+msgid ""
+"Files a program changed through memory (some databases and scientific programs do), as Windows' change journal did not go back to the scan before. Tools > Check files for damage... reads every file and finds them."
+msgstr ""
+"Dateien, die ein Programm über den Arbeitsspeicher geändert hat (manche Datenbanken und wissenschaftliche Programme tun das), da das Änderungsjournal von Windows nicht bis zum Scan davor zurückreichte. „Extras > Dateien auf Schäden prüfen...“ liest jede Datei und findet sie."
+
 msgid ""
 "This database file is in this backup root. BRODALF leaves it out of the root's backups: every backup puts a copy of it on the drive instead."
 msgstr ""
@@ -6455,6 +6710,16 @@ msgstr[0] ""
 "%ls    %lld Kopie einer älteren Version (oder einer gelöschten Datei) fehlte beim letzten Nachsehen oder war beschädigt: Keine Sicherung schreibt sie neu\r\n"
 msgstr[1] ""
 "%ls    %lld Kopien älterer Versionen (oder gelöschter Dateien) fehlten beim letzten Nachsehen oder waren beschädigt: Keine Sicherung schreibt sie neu\r\n"
+
+#, c-format
+msgid ""
+"%ls    %lld copy could not be read when last looked at: it does not count until a check can read it\r\n"
+msgid_plural ""
+"%ls    %lld copies could not be read when last looked at: they do not count until a check can read them\r\n"
+msgstr[0] ""
+"%ls    %lld Kopie war beim letzten Nachsehen nicht lesbar: Sie zählt nicht, bis eine Prüfung sie lesen kann\r\n"
+msgstr[1] ""
+"%ls    %lld Kopien waren beim letzten Nachsehen nicht lesbar: Sie zählen nicht, bis eine Prüfung sie lesen kann\r\n"
 
 #, c-format
 msgid ""
@@ -6882,6 +7147,16 @@ msgstr[0] ""
 msgstr[1] ""
 "%lld Kopien beim letzten Nachsehen beschädigt oder fehlend: Keine Sicherung schreibt sie neu („Laufwerk prüfen...“ bietet an, sie nicht mehr aufzuführen)"
 
+#, c-format
+msgid ""
+"%lld copy when last looked at: it does not count until a check can read it"
+msgid_plural ""
+"%lld copies when last looked at: they do not count until a check can read them"
+msgstr[0] ""
+"%lld Kopie beim letzten Nachsehen: Sie zählt nicht, bis eine Prüfung sie lesen kann"
+msgstr[1] ""
+"%lld Kopien beim letzten Nachsehen: Sie zählen nicht, bis eine Prüfung sie lesen kann"
+
 msgid "Never checked"
 msgstr "Nie geprüft"
 
@@ -7110,6 +7385,9 @@ msgstr "  - als defekt gemeldet"
 msgid "  - marked lost"
 msgstr "  - als verloren gemeldet"
 
+msgid "  - gives read errors"
+msgstr "  - meldet Lesefehler"
+
 msgid "  - its health data warns"
 msgstr "  - Zustandsdaten warnen"
 
@@ -7234,6 +7512,10 @@ msgstr[1] ""
 "Es ist mit FAT32 formatiert, daher passen %lld Dateien nicht darauf. Formatieren Sie es mit exFAT oder NTFS neu."
 
 #, c-format
+msgid "%ls gives read errors"
+msgstr "%ls meldet Lesefehler"
+
+#, c-format
 msgid "%ls: its health data warns"
 msgstr "%ls: Zustandsdaten warnen"
 
@@ -7325,6 +7607,25 @@ msgstr[1] ""
 
 msgid "You can restore the others."
 msgstr "Die anderen können Sie wiederherstellen."
+
+msgid ""
+"No good copy of it is left: its copies were found damaged, missing or unreadable. If it is still in the Recycle Bin, put it back from there."
+msgid_plural ""
+"No good copies of them are left: they were never backed up, or their copies were found damaged, missing or unreadable. If they are still in the Recycle Bin, put them back from there."
+msgstr[0] ""
+"Es gibt keine intakte Kopie mehr davon: Ihre Kopien waren beschädigt, fehlten oder waren nicht lesbar. Falls sie noch im Papierkorb ist, holen Sie sie von dort zurück."
+msgstr[1] ""
+"Es gibt keine intakten Kopien mehr davon: Sie wurden nie gesichert, oder ihre Kopien waren beschädigt, fehlten oder waren nicht lesbar. Falls sie noch im Papierkorb sind, holen Sie sie von dort zurück."
+
+#, c-format
+msgid ""
+"No good copy of %lld of them is left: it was never backed up, or its copies were found damaged, missing or unreadable. You can restore the others, keep tracking them, or forget them."
+msgid_plural ""
+"No good copies of %lld of them are left: they were never backed up, or their copies were found damaged, missing or unreadable. You can restore the others, keep tracking them, or forget them."
+msgstr[0] ""
+"Von %lld davon gibt es keine intakte Kopie mehr: Sie wurde nie gesichert, oder ihre Kopien waren beschädigt, fehlten oder waren nicht lesbar. Die anderen können Sie wiederherstellen, weiter verfolgen oder vergessen."
+msgstr[1] ""
+"Von %lld davon gibt es keine intakten Kopien mehr: Sie wurden nie gesichert, oder ihre Kopien waren beschädigt, fehlten oder waren nicht lesbar. Die anderen können Sie wiederherstellen, weiter verfolgen oder vergessen."
 
 msgid ""
 "None of your drives has a copy of it, so it cannot be brought back. You can keep tracking it, or forget it."
@@ -7511,6 +7812,11 @@ msgstr "Noch nicht gelesen: Der Scan wurde vorher abgebrochen. "
 msgid "The scan could not read it. "
 msgstr "Der Scan konnte es nicht lesen. "
 
+msgid ""
+"Backed up, but its copies were found damaged, missing or unreadable, or are on a lost drive. "
+msgstr ""
+"Gesichert, aber die Kopien waren beschädigt, fehlten oder waren nicht lesbar, oder sie sind auf einem verlorenen Laufwerk. "
+
 msgid "Changed since its last backup. "
 msgstr "Seit der letzten Sicherung geändert. "
 
@@ -7532,6 +7838,9 @@ msgstr ", Platz für alles"
 
 msgid ", not enough"
 msgstr ", nicht genug"
+
+msgid "Read errors: use another drive"
+msgstr "Lesefehler: anderes nehmen"
 
 msgid "(not set)"
 msgstr "(nicht festgelegt)"
@@ -7716,6 +8025,10 @@ msgid ""
 msgstr ""
 "es sieht aus wie von Ransomware getroffen: Trennen Sie es. Seine Kopien zählen nicht, und es wird nichts darauf geschrieben"
 
+msgid "it gives read errors: do not rely on it, back up to another drive"
+msgstr ""
+"es meldet Lesefehler: verlassen Sie sich nicht darauf, sichern Sie auf ein anderes Laufwerk"
+
 msgid "its health data says the disk is failing: its copies do not count"
 msgstr ""
 "laut seinen Zustandsdaten fällt der Datenträger aus: Seine Kopien zählen nicht"
@@ -7828,6 +8141,10 @@ msgstr "als verloren gemeldet: Seine Kopien zählen nicht mehr"
 #, c-format
 msgid "%ls%lld missing or damaged"
 msgstr "%ls%lld fehlend oder beschädigt"
+
+#, c-format
+msgid "%ls%lld could not be read"
+msgstr "%ls%lld nicht lesbar"
 
 #, c-format
 msgid "%ls%lld never checked"
@@ -11148,6 +11465,34 @@ msgstr[1] ""
 #, c-format
 msgid ""
 "\n"
+"%lld file has no good copy left: each copy was found damaged, missing or unreadable.\n"
+msgid_plural ""
+"\n"
+"%lld files have no good copy left: each copy was found damaged, missing or unreadable.\n"
+msgstr[0] ""
+"\n"
+"%lld Datei hat keine intakte Kopie mehr: Jede Kopie war beschädigt, fehlte oder war nicht lesbar.\n"
+msgstr[1] ""
+"\n"
+"%lld Dateien haben keine intakte Kopie mehr: Jede Kopie war beschädigt, fehlte oder war nicht lesbar.\n"
+
+#, c-format
+msgid ""
+"\n"
+"%lld copy that was no good before was not tried yet: the restore tries it, and may bring back more, or newer, than this says.\n"
+msgid_plural ""
+"\n"
+"%lld copies that were no good before were not tried yet: the restore tries them, and may bring back more, or newer, than this says.\n"
+msgstr[0] ""
+"\n"
+"%lld zuvor nicht intakte Kopie wurde noch nicht versucht: Die Wiederherstellung versucht sie und bringt vielleicht mehr oder Neueres zurück, als hier steht.\n"
+msgstr[1] ""
+"\n"
+"%lld zuvor nicht intakte Kopien wurden noch nicht versucht: Die Wiederherstellung versucht sie und bringt vielleicht mehr oder Neueres zurück, als hier steht.\n"
+
+#, c-format
+msgid ""
+"\n"
 "%lld file is only on drives marked lost or broken: if one is back and working, open Drives..., choose it and press Found it.\n"
 msgid_plural ""
 "\n"
@@ -11183,6 +11528,24 @@ msgstr[1] ""
 "Keine der %lld Dateien hier hat auf einem Laufwerk eine Kopie, daher können sie nicht wiederhergestellt werden."
 
 #, c-format
+msgid ""
+"%lld file was rewritten in that change, or in a smaller one in the week before, and backed up like that: a restore of what is in the folders now brings it back like that too."
+msgid_plural ""
+"%lld files were rewritten in that change, or in a smaller one in the week before, and backed up like that: a restore of what is in the folders now brings them back like that too."
+msgstr[0] ""
+"%lld Datei wurde bei dieser Änderung oder einer kleineren in der Woche davor überschrieben und so gesichert: Eine Wiederherstellung dessen, was jetzt in den Ordnern ist, bringt auch sie so zurück."
+msgstr[1] ""
+"%lld Dateien wurden bei dieser Änderung oder einer kleineren in der Woche davor überschrieben und so gesichert: Eine Wiederherstellung dessen, was jetzt in den Ordnern ist, bringt auch sie so zurück."
+
+#, c-format
+msgid "%lld file here changed, in a change of many files at once"
+msgid_plural "%lld files here changed, in a change of many files at once"
+msgstr[0] ""
+"%lld Datei hier wurde geändert, bei einer Änderung vieler Dateien auf einmal"
+msgstr[1] ""
+"%lld Dateien hier wurden geändert, bei einer Änderung vieler Dateien auf einmal"
+
+#, c-format
 msgid "%lld file is gone from here, in a change of many files at once"
 msgid_plural "%lld files are gone from here, in a change of many files at once"
 msgstr[0] ""
@@ -11194,6 +11557,11 @@ msgid ""
 "That is what ransomware encrypting your files looks like. Your drives hold the files as they were at their last backup. A restore of what is in the folders now leaves them out."
 msgstr ""
 "So sieht es aus, wenn Ransomware Ihre Dateien verschlüsselt. Ihre Laufwerke haben die Dateien, wie sie bei ihrer letzten Sicherung waren. Eine Wiederherstellung dessen, was jetzt in den Ordnern ist, lässt sie aus."
+
+msgid ""
+"That is what ransomware encrypting your files looks like. Your drives hold the files as they were before."
+msgstr ""
+"So sieht es aus, wenn Ransomware Ihre Dateien verschlüsselt. Ihre Laufwerke haben die Dateien, wie sie davor waren."
 
 #, c-format
 msgid ""
@@ -11226,6 +11594,105 @@ msgid ""
 msgstr ""
 "Wiederherstellen, was jetzt in den Ordnern ist\n"
 "Ohne die verschwundenen Dateien."
+
+msgid ""
+"Restore what is in the folders now\n"
+"The files that were backed up after they changed come back as they are now."
+msgstr ""
+"Wiederherstellen, was jetzt in den Ordnern ist\n"
+"Die Dateien, die nach ihrer Änderung gesichert wurden, kommen so zurück, wie sie jetzt sind."
+
+msgid ""
+"Restore what is in the folders now\n"
+"The files that changed come back as they were backed up last."
+msgstr ""
+"Wiederherstellen, was jetzt in den Ordnern ist\n"
+"Die geänderten Dateien kommen so zurück, wie sie zuletzt gesichert wurden."
+
+#, c-format
+msgid ""
+"%lld file had changed or was gone when BRODALF scanned on %ls, more than usual, and was backed up like that."
+msgid_plural ""
+"%lld files had changed or were gone when BRODALF scanned on %ls, more than usual, and were backed up like that."
+msgstr[0] ""
+"%lld Datei war geändert oder verschwunden, als BRODALF am %ls scannte, mehr als üblich, und wurde so gesichert."
+msgstr[1] ""
+"%lld Dateien waren geändert oder verschwunden, als BRODALF am %ls scannte, mehr als üblich, und wurden so gesichert."
+
+#, c-format
+msgid ""
+"%lld more had changed by the scan of %ls: ransomware can begin that way, so this goes back to before that."
+msgid_plural ""
+"%lld more had changed by the scan of %ls: ransomware can begin that way, so this goes back to before that."
+msgstr[0] ""
+"%lld weitere hatte sich schon beim Scan vom %ls geändert: So kann Ransomware anfangen, daher geht es bis vor diesen Scan zurück."
+msgstr[1] ""
+"%lld weitere hatten sich schon beim Scan vom %ls geändert: So kann Ransomware anfangen, daher geht es bis vor diesen Scan zurück."
+
+#, c-format
+msgid "%lld file that you changed again or deleted after it is left out: "
+msgid_plural "%lld files that you changed again or deleted after it are left out: "
+msgstr[0] ""
+"%lld Datei, die Sie danach noch einmal geändert oder gelöscht haben, bleibt außen vor: "
+msgstr[1] ""
+"%lld Dateien, die Sie danach noch einmal geändert oder gelöscht haben, bleiben außen vor: "
+
+#, c-format
+msgid " and %lld more"
+msgstr " und %lld weitere"
+
+msgid ""
+"Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean."
+msgstr ""
+"Ihre Laufwerke haben sie auch noch so, wie sie davor waren. Falls die Änderung nicht von Ihnen war, kann es Ransomware gewesen sein, die Ihre Dateien verschlüsselt hat: Gehen Sie dann auf die Zeit davor zurück, sobald dieser PC sauber ist."
+
+#, c-format
+msgid "Many files had changed: %ls"
+msgstr "Viele Dateien waren geändert: %ls"
+
+#, c-format
+msgid ""
+"Restore the changed files as they were before %ls\n"
+"%lld file that it changed or deleted, into a folder you choose. Nothing there is overwritten."
+msgid_plural ""
+"Restore the changed files as they were before %ls\n"
+"%lld files that it changed or deleted, into a folder you choose. Nothing there is overwritten."
+msgstr[0] ""
+"Geänderte Dateien wiederherstellen, wie sie vor %ls waren\n"
+"%lld Datei, die dabei geändert oder gelöscht wurde, in einen Ordner, den Sie wählen. Dort wird nichts überschrieben."
+msgstr[1] ""
+"Geänderte Dateien wiederherstellen, wie sie vor %ls waren\n"
+"%lld Dateien, die dabei geändert oder gelöscht wurden, in einen Ordner, den Sie wählen. Dort wird nichts überschrieben."
+
+#, c-format
+msgid ""
+"Restore it as it was before %ls\n"
+"What is newer than that is not in it. Nothing is overwritten."
+msgstr ""
+"So wiederherstellen, wie es vor %ls war\n"
+"Was neuer ist, ist nicht dabei. Nichts wird überschrieben."
+
+#, c-format
+msgid ""
+"Restore everything as it was before %ls\n"
+"What is newer than that is not in it. Nothing is overwritten."
+msgstr ""
+"Alles so wiederherstellen, wie es vor %ls war\n"
+"Was neuer ist, ist nicht dabei. Nichts wird überschrieben."
+
+msgid ""
+"Restore it as it was backed up last\n"
+"The changed files come back as that change left them."
+msgstr ""
+"So wiederherstellen, wie es zuletzt gesichert wurde\n"
+"Die geänderten Dateien kommen so zurück, wie diese Änderung sie hinterlassen hat."
+
+msgid ""
+"Restore everything as it was backed up last\n"
+"The changed files come back as that change left them."
+msgstr ""
+"Alles so wiederherstellen, wie es zuletzt gesichert wurde\n"
+"Die geänderten Dateien kommen so zurück, wie diese Änderung sie hinterlassen hat."
 
 #, c-format
 msgid "%.*ls (restored %ls)"
@@ -13748,6 +14215,16 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
+" %lld of them had its copy here found missing, damaged or unreadable: it is written again at its place, and a file that is no good is moved aside first."
+msgid_plural ""
+" %lld of them had their copies here found missing, damaged or unreadable: they are written again at their places, and files that are no good are moved aside first."
+msgstr[0] ""
+" Bei %lld davon fehlte die Kopie hier, war beschädigt oder nicht lesbar: Sie wird an ihrem Platz neu geschrieben, und eine unbrauchbare Datei wird zuerst beiseitegelegt."
+msgstr[1] ""
+" Bei %lld davon fehlten die Kopien hier, waren beschädigt oder nicht lesbar: Sie werden an ihren Plätzen neu geschrieben, und unbrauchbare Dateien werden zuerst beiseitegelegt."
+
+#, c-format
+msgid ""
 " %lld of them is now to be encrypted: an encrypted copy goes beside the one that is not, which stays."
 msgid_plural ""
 " %lld of them are now to be encrypted: encrypted copies go beside those that are not, which stay."
@@ -14295,6 +14772,16 @@ msgid_plural "%lld new files came in that change. No drive holds them.\n"
 msgstr[0] "%lld neue Datei kam mit dieser Änderung. Kein Laufwerk hat sie.\n"
 msgstr[1] "%lld neue Dateien kamen mit dieser Änderung. Kein Laufwerk hat sie.\n"
 
+#, c-format
+msgid ""
+"%lld file changed in it, in a change of many files at once, as ransomware leaves it. Press Restore the changed files as they were... to get it back as it was.\n"
+msgid_plural ""
+"%lld files changed in it, in a change of many files at once, as ransomware leaves it. Press Restore the changed files as they were... to get them back as they were.\n"
+msgstr[0] ""
+"%lld Datei darin wurde geändert, bei einer Änderung vieler Dateien auf einmal, wie Ransomware sie hinterlässt. „Geänderte Dateien wiederherstellen, wie sie waren...“ bringt sie so zurück, wie sie war.\n"
+msgstr[1] ""
+"%lld Dateien darin wurden geändert, bei einer Änderung vieler Dateien auf einmal, wie Ransomware sie hinterlässt. „Geänderte Dateien wiederherstellen, wie sie waren...“ bringt sie so zurück, wie sie waren.\n"
+
 msgid "    There is nothing in it to restore.\n"
 msgstr "    Darin gibt es nichts wiederherzustellen.\n"
 
@@ -14398,6 +14885,16 @@ msgid ""
 "Nothing is selected yet. Pick files on the Files tab, or search for them there."
 msgstr ""
 "Noch ist nichts ausgewählt. Wählen Sie Dateien auf der Registerkarte „Dateien“ aus oder suchen Sie dort danach."
+
+#, c-format
+msgid ""
+"%lld file had changed by the scan of %ls, more than usual, and was backed up like that. If that was not you: Restore the changed files as they were... brings it back as it was before %ls."
+msgid_plural ""
+"%lld files had changed by the scan of %ls, more than usual, and were backed up like that. If that was not you: Restore the changed files as they were... brings them back as they were before %ls."
+msgstr[0] ""
+"%lld Datei hatte sich beim Scan vom %ls geändert, mehr als üblich, und wurde so gesichert. Falls Sie das nicht waren: „Geänderte Dateien wiederherstellen, wie sie waren...“ bringt sie so zurück, wie sie vor %ls war."
+msgstr[1] ""
+"%lld Dateien hatten sich beim Scan vom %ls geändert, mehr als üblich, und wurden so gesichert. Falls Sie das nicht waren: „Geänderte Dateien wiederherstellen, wie sie waren...“ bringt sie so zurück, wie sie vor %ls waren."
 
 msgid "Could not star it."
 msgstr "Konnte nicht mit Stern markiert werden."
@@ -14907,6 +15404,9 @@ msgstr "Test: noch zurücklesen"
 
 msgid "Test not finished"
 msgstr "Test nicht abgeschlossen"
+
+msgid "Gives read errors"
+msgstr "Meldet Lesefehler"
 
 msgid "Health warning"
 msgstr "Zustandswarnung"
@@ -15643,6 +16143,12 @@ msgid ""
 "Nothing fits on %ls: BRODALF keeps space free on each drive for its database copies, and it has less free than that. Set up a bigger drive."
 msgstr ""
 "Auf %ls passt nichts: BRODALF hält auf jedem Laufwerk Platz für seine Kopien der Datenbank frei, und es hat weniger frei als das. Richten Sie ein größeres Laufwerk ein."
+
+#, c-format
+msgid ""
+"%ls gives read errors, so do not rely on it. Set up another drive and back up to that one."
+msgstr ""
+"%ls meldet Lesefehler: Verlassen Sie sich nicht darauf. Richten Sie ein anderes Laufwerk ein, und sichern Sie darauf."
 
 msgid ""
 "Its only copy is on a drive that does not count, such as one on the same disk as your files (Local backups says why). Set up a backup drive on another disk."
@@ -16502,9 +17008,6 @@ msgstr "Ältere Version hier"
 
 msgid "Not here yet"
 msgstr "Noch nicht hier"
-
-msgid "Could not be read"
-msgstr "Nicht lesbar"
 
 msgid "May be damaged"
 msgstr "Möglicherweise beschädigt"
@@ -17626,408 +18129,3 @@ msgstr "Auch die Namen der Dateien und Ordner dort verbergen"
 
 msgid "Add it"
 msgstr "Hinzufügen"
-
-#, c-format
-msgid "Could not be read from the drive: %ls"
-msgstr "Vom Laufwerk nicht lesbar: %ls"
-
-#, c-format
-msgid "Could not be read from the extra place: %ls"
-msgstr "Vom Zusatzort nicht lesbar: %ls"
-
-#, c-format
-msgid ""
-"No permission to read it on the drive, or another program has it open: %ls"
-msgstr ""
-"Keine Berechtigung, sie auf dem Laufwerk zu lesen, oder ein anderes Programm hat sie geöffnet: %ls"
-
-#, c-format
-msgid ""
-"No permission to read it on the extra place, or another program has it open: %ls"
-msgstr ""
-"Keine Berechtigung, sie am Zusatzort zu lesen, oder ein anderes Programm hat sie geöffnet: %ls"
-
-#, c-format
-msgid ""
-"The newest copy of the database on the drive (revision %ls) could not be read. The next backup puts a new one there."
-msgstr ""
-"Die neueste Kopie der Datenbank auf dem Laufwerk (Version %ls) war nicht lesbar. Die nächste Sicherung legt eine neue ab."
-
-#, c-format
-msgid ""
-"The copy that could not be read was moved aside (under .versions on the drive), to make room for a good one: %ls"
-msgstr ""
-"Die nicht lesbare Kopie wurde beiseitegelegt (unter .versions auf dem Laufwerk), um Platz für eine intakte zu machen: %ls"
-
-#, c-format
-msgid ""
-"The drive did not confirm that the unreadable copy of %ls was moved aside, so the good copy goes alongside it."
-msgstr ""
-"Das Laufwerk hat nicht bestätigt, dass die nicht lesbare Kopie von %ls beiseitegelegt wurde, daher wird die intakte Kopie daneben abgelegt."
-
-#, c-format
-msgid ""
-"Could not move the unreadable copy of %ls aside (%ls), so the good copy goes alongside it."
-msgstr ""
-"Die nicht lesbare Kopie von %ls konnte nicht beiseitegelegt werden (%ls), daher wird die intakte Kopie daneben abgelegt."
-
-#, c-format
-msgid ""
-"Could not move the unreadable copy of %ls aside, so the good copy goes alongside it."
-msgstr ""
-"Die nicht lesbare Kopie von %ls konnte nicht beiseitegelegt werden, daher wird die intakte Kopie daneben abgelegt."
-
-#, c-format
-msgid "The copy on %ls could not be read: %ls. Trying the next copy."
-msgstr ""
-"Die Kopie auf %ls war nicht lesbar: %ls. Die nächste Kopie wird versucht."
-
-#, c-format
-msgid "The copy on %ls could not be read: %ls"
-msgstr "Die Kopie auf %ls war nicht lesbar: %ls"
-
-#, c-format
-msgid ""
-"The copy on %ls could not be opened (no permission, or another program has it open): %ls. Trying the next copy."
-msgstr ""
-"Die Kopie auf %ls ließ sich nicht öffnen (keine Berechtigung, oder ein anderes Programm hat sie geöffnet): %ls. Die nächste Kopie wird versucht."
-
-#, c-format
-msgid ""
-"The copy on %ls could not be opened (no permission, or another program has it open): %ls"
-msgstr ""
-"Die Kopie auf %ls ließ sich nicht öffnen (keine Berechtigung, oder ein anderes Programm hat sie geöffnet): %ls"
-
-#, c-format
-msgid ""
-"1 copy on %ls could not be read just now: it does not count. Others on it may be so too: check every copy on it."
-msgstr ""
-"1 Kopie auf %ls war gerade nicht lesbar: Sie zählt nicht. Andere darauf können es auch sein: Prüfen Sie jede Kopie darauf."
-
-#, c-format
-msgid ""
-"%ls copies on %ls could not be read just now: they do not count. Others on it may be so too: check every copy on it."
-msgstr ""
-"%ls Kopien auf %ls waren gerade nicht lesbar: Sie zählen nicht. Andere darauf können es auch sein: Prüfen Sie jede Kopie darauf."
-
-#, c-format
-msgid ""
-"%ls gives read errors: do not rely on it, and back up to another drive. A loose cable or a bad port can cause them too."
-msgstr ""
-"%ls meldet Lesefehler: Verlassen Sie sich nicht darauf, und sichern Sie auf ein anderes Laufwerk. Auch ein loses Kabel oder ein defekter Anschluss kann die Ursache sein."
-
-#, c-format
-msgid "%ls gave read errors before. Now every copy on it could be read."
-msgstr ""
-"%ls hatte zuvor Lesefehler gemeldet. Jetzt war jede Kopie darauf lesbar."
-
-#, c-format
-msgid ""
-"The newest copy of the database on %ls could not be read. A backup to it puts a new one there."
-msgstr ""
-"Die neueste Kopie der Datenbank auf %ls war nicht lesbar. Eine Sicherung darauf legt eine neue ab."
-
-#, c-format
-msgid ""
-"%ls: every copy of what it held then was found damaged, missing or unreadable, so it was not restored."
-msgstr ""
-"%ls: Jede Kopie des damaligen Inhalts war beschädigt, fehlte oder war nicht lesbar, daher wurde die Datei nicht wiederhergestellt."
-
-#, c-format
-msgid ""
-"%ls was not restored: every copy of it was found damaged, missing or unreadable."
-msgstr ""
-"%ls wurde nicht wiederhergestellt: Jede Kopie davon war beschädigt, fehlte oder war nicht lesbar."
-
-#, c-format
-msgid ""
-"%ls copy marked missing or unreadable is there again as it was, so it counts again."
-msgid_plural ""
-"%ls copies marked missing or unreadable are there again as they were, so they count again."
-msgstr[0] ""
-"%ls als fehlend oder nicht lesbar markierte Kopie ist wieder unverändert da und zählt wieder."
-msgstr[1] ""
-"%ls als fehlend oder nicht lesbar markierte Kopien sind wieder unverändert da und zählen wieder."
-
-#, c-format
-msgid ""
-"%ls copy found missing, damaged or unreadable before is there now and reads right, so it counts again."
-msgid_plural ""
-"%ls copies found missing, damaged or unreadable before are there now and read right, so they count again."
-msgstr[0] ""
-"%ls Kopie, die zuvor fehlte, beschädigt oder nicht lesbar war, ist jetzt da und intakt und zählt wieder."
-msgstr[1] ""
-"%ls Kopien, die zuvor fehlten, beschädigt oder nicht lesbar waren, sind jetzt da und intakt und zählen wieder."
-
-msgid ""
-" The drive gives read errors: do not rely on it, and back up to another drive. A loose cable or a bad port can cause them too."
-msgstr ""
-" Das Laufwerk meldet Lesefehler: Verlassen Sie sich nicht darauf, und sichern Sie auf ein anderes Laufwerk. Auch ein loses Kabel oder ein defekter Anschluss kann die Ursache sein."
-
-msgid ""
-" BRODALF has no permission to read it, or another program has it open: it does not count until a check can read it."
-msgid_plural ""
-" BRODALF has no permission to read them, or another program has them open: they do not count until a check can read them."
-msgstr[0] ""
-" BRODALF darf sie nicht lesen, oder ein anderes Programm hat sie geöffnet: Sie zählt nicht, bis eine Prüfung sie lesen kann."
-msgstr[1] ""
-" BRODALF darf sie nicht lesen, oder ein anderes Programm hat sie geöffnet: Sie zählen nicht, bis eine Prüfung sie lesen kann."
-
-#, c-format
-msgid "%lld could not be read"
-msgid_plural "%lld could not be read"
-msgstr[0] "%lld nicht lesbar"
-msgstr[1] "%lld nicht lesbar"
-
-#, c-format
-msgid ""
-" %lld of the deleted files has no good copy left: each was found damaged, missing or unreadable."
-msgid_plural ""
-" %lld of the deleted files have no good copy left: each was found damaged, missing or unreadable."
-msgstr[0] ""
-" Von %lld der gelöschten Dateien gibt es keine intakte Kopie mehr: Jede war beschädigt, fehlte oder war nicht lesbar."
-msgstr[1] ""
-" Von %lld der gelöschten Dateien gibt es keine intakte Kopie mehr: Jede war beschädigt, fehlte oder war nicht lesbar."
-
-#, c-format
-msgid ""
-" %lld has no good copy left: each copy was found damaged, missing or unreadable."
-msgid_plural ""
-" %lld have no good copy left: each copy was found damaged, missing or unreadable."
-msgstr[0] ""
-" %lld hat keine intakte Kopie mehr: Jede Kopie war beschädigt, fehlte oder war nicht lesbar."
-msgstr[1] ""
-" %lld haben keine intakte Kopie mehr: Jede Kopie war beschädigt, fehlte oder war nicht lesbar."
-
-#, c-format
-msgid ""
-" %lld file came back as an older version, because every copy of its newest contents was found damaged, missing or unreadable (the log names it)."
-msgid_plural ""
-" %lld files came back as an older version, because every copy of their newest contents was found damaged, missing or unreadable (the log names them)."
-msgstr[0] ""
-" %lld Datei wurde als ältere Version wiederhergestellt, weil jede Kopie ihres neuesten Inhalts beschädigt war, fehlte oder nicht lesbar war (das Protokoll nennt sie)."
-msgstr[1] ""
-" %lld Dateien wurden als ältere Version wiederhergestellt, weil jede Kopie ihres neuesten Inhalts beschädigt war, fehlte oder nicht lesbar war (das Protokoll nennt sie)."
-
-msgid ""
-"The drive gives read errors: do not rely on it. Set up another drive and back up to that one. A loose cable or a bad port can cause them too: try others, then check it."
-msgstr ""
-"Das Laufwerk meldet Lesefehler: Verlassen Sie sich nicht darauf. Richten Sie ein anderes Laufwerk ein, und sichern Sie darauf. Auch ein loses Kabel oder ein defekter Anschluss kann die Ursache sein: Versuchen Sie andere, und prüfen Sie es dann."
-
-#, c-format
-msgid ""
-"%ls    %lld copy could not be read when last looked at: it does not count until a check can read it\r\n"
-msgid_plural ""
-"%ls    %lld copies could not be read when last looked at: they do not count until a check can read them\r\n"
-msgstr[0] ""
-"%ls    %lld Kopie war beim letzten Nachsehen nicht lesbar: Sie zählt nicht, bis eine Prüfung sie lesen kann\r\n"
-msgstr[1] ""
-"%ls    %lld Kopien waren beim letzten Nachsehen nicht lesbar: Sie zählen nicht, bis eine Prüfung sie lesen kann\r\n"
-
-#, c-format
-msgid ""
-"%lld copy when last looked at: it does not count until a check can read it"
-msgid_plural ""
-"%lld copies when last looked at: they do not count until a check can read them"
-msgstr[0] ""
-"%lld Kopie beim letzten Nachsehen: Sie zählt nicht, bis eine Prüfung sie lesen kann"
-msgstr[1] ""
-"%lld Kopien beim letzten Nachsehen: Sie zählen nicht, bis eine Prüfung sie lesen kann"
-
-msgid "  - gives read errors"
-msgstr "  - meldet Lesefehler"
-
-#, c-format
-msgid "%ls gives read errors"
-msgstr "%ls meldet Lesefehler"
-
-msgid ""
-"No good copy of it is left: its copies were found damaged, missing or unreadable. If it is still in the Recycle Bin, put it back from there."
-msgid_plural ""
-"No good copies of them are left: they were never backed up, or their copies were found damaged, missing or unreadable. If they are still in the Recycle Bin, put them back from there."
-msgstr[0] ""
-"Es gibt keine intakte Kopie mehr davon: Ihre Kopien waren beschädigt, fehlten oder waren nicht lesbar. Falls sie noch im Papierkorb ist, holen Sie sie von dort zurück."
-msgstr[1] ""
-"Es gibt keine intakten Kopien mehr davon: Sie wurden nie gesichert, oder ihre Kopien waren beschädigt, fehlten oder waren nicht lesbar. Falls sie noch im Papierkorb sind, holen Sie sie von dort zurück."
-
-#, c-format
-msgid ""
-"No good copy of %lld of them is left: it was never backed up, or its copies were found damaged, missing or unreadable. You can restore the others, keep tracking them, or forget them."
-msgid_plural ""
-"No good copies of %lld of them are left: they were never backed up, or their copies were found damaged, missing or unreadable. You can restore the others, keep tracking them, or forget them."
-msgstr[0] ""
-"Von %lld davon gibt es keine intakte Kopie mehr: Sie wurde nie gesichert, oder ihre Kopien waren beschädigt, fehlten oder waren nicht lesbar. Die anderen können Sie wiederherstellen, weiter verfolgen oder vergessen."
-msgstr[1] ""
-"Von %lld davon gibt es keine intakten Kopien mehr: Sie wurden nie gesichert, oder ihre Kopien waren beschädigt, fehlten oder waren nicht lesbar. Die anderen können Sie wiederherstellen, weiter verfolgen oder vergessen."
-
-msgid ""
-"Backed up, but its copies were found damaged, missing or unreadable, or are on a lost drive. "
-msgstr ""
-"Gesichert, aber die Kopien waren beschädigt, fehlten oder waren nicht lesbar, oder sie sind auf einem verlorenen Laufwerk. "
-
-msgid "Read errors: use another drive"
-msgstr "Lesefehler: anderes nehmen"
-
-msgid "it gives read errors: do not rely on it, back up to another drive"
-msgstr ""
-"es meldet Lesefehler: verlassen Sie sich nicht darauf, sichern Sie auf ein anderes Laufwerk"
-
-#, c-format
-msgid "%ls%lld could not be read"
-msgstr "%ls%lld nicht lesbar"
-
-#, c-format
-msgid ""
-"\n"
-"%lld file has no good copy left: each copy was found damaged, missing or unreadable.\n"
-msgid_plural ""
-"\n"
-"%lld files have no good copy left: each copy was found damaged, missing or unreadable.\n"
-msgstr[0] ""
-"\n"
-"%lld Datei hat keine intakte Kopie mehr: Jede Kopie war beschädigt, fehlte oder war nicht lesbar.\n"
-msgstr[1] ""
-"\n"
-"%lld Dateien haben keine intakte Kopie mehr: Jede Kopie war beschädigt, fehlte oder war nicht lesbar.\n"
-
-#, c-format
-msgid ""
-"\n"
-"%lld copy that was no good before was not tried yet: the restore tries it, and may bring back more, or newer, than this says.\n"
-msgid_plural ""
-"\n"
-"%lld copies that were no good before were not tried yet: the restore tries them, and may bring back more, or newer, than this says.\n"
-msgstr[0] ""
-"\n"
-"%lld zuvor nicht intakte Kopie wurde noch nicht versucht: Die Wiederherstellung versucht sie und bringt vielleicht mehr oder Neueres zurück, als hier steht.\n"
-msgstr[1] ""
-"\n"
-"%lld zuvor nicht intakte Kopien wurden noch nicht versucht: Die Wiederherstellung versucht sie und bringt vielleicht mehr oder Neueres zurück, als hier steht.\n"
-
-#, c-format
-msgid ""
-" %lld of them had its copy here found missing, damaged or unreadable: it is written again at its place, and a file that is no good is moved aside first."
-msgid_plural ""
-" %lld of them had their copies here found missing, damaged or unreadable: they are written again at their places, and files that are no good are moved aside first."
-msgstr[0] ""
-" Bei %lld davon fehlte die Kopie hier, war beschädigt oder nicht lesbar: Sie wird an ihrem Platz neu geschrieben, und eine unbrauchbare Datei wird zuerst beiseitegelegt."
-msgstr[1] ""
-" Bei %lld davon fehlten die Kopien hier, waren beschädigt oder nicht lesbar: Sie werden an ihren Plätzen neu geschrieben, und unbrauchbare Dateien werden zuerst beiseitegelegt."
-
-msgid "Gives read errors"
-msgstr "Meldet Lesefehler"
-
-#, c-format
-msgid ""
-"%ls gives read errors, so do not rely on it. Set up another drive and back up to that one."
-msgstr ""
-"%ls meldet Lesefehler: Verlassen Sie sich nicht darauf. Richten Sie ein anderes Laufwerk ein, und sichern Sie darauf."
-
-#, c-format
-msgid ""
-"Damaged on this PC, or changed by a program that keeps its dates, so it was not copied (its size and dates are as the last scan found them, its contents are not): %ls"
-msgstr ""
-"Auf diesem PC beschädigt oder von einem Programm geändert, das das Datum nicht ändert, daher nicht kopiert (Größe und Datum sind wie beim letzten Scan, der Inhalt nicht): %ls"
-
-#, c-format
-msgid ""
-" %lld file was not copied: its contents changed although its size and dates did not. That is damage on this PC's disk, or a program that keeps a file's dates when it changes it. Back up this version if the change is yours, or restore the good copy: View > Damaged files (found by the damage check)..."
-msgid_plural ""
-" %lld files were not copied: their contents changed although their size and dates did not. That is damage on this PC's disk, or a program that keeps a file's dates when it changes it. Back up the versions that are yours, or restore the good copies: View > Damaged files (found by the damage check)..."
-msgstr[0] ""
-" %lld Datei wurde nicht kopiert: Ihr Inhalt hat sich geändert, Größe und Datum aber nicht. Das ist ein Schaden auf dem Datenträger dieses PCs oder ein Programm, das eine Datei ändert, ohne ihr Datum zu ändern. Sichern Sie diese Version, wenn die Änderung von Ihnen ist, oder stellen Sie die intakte Kopie wieder her: „Ansicht > Beschädigte Dateien (von der Schadensprüfung gefunden)...“"
-msgstr[1] ""
-" %lld Dateien wurden nicht kopiert: Ihr Inhalt hat sich geändert, Größe und Datum aber nicht. Das ist ein Schaden auf dem Datenträger dieses PCs oder ein Programm, das eine Datei ändert, ohne ihr Datum zu ändern. Sichern Sie die Versionen, die von Ihnen sind, oder stellen Sie die intakten Kopien wieder her: „Ansicht > Beschädigte Dateien (von der Schadensprüfung gefunden)...“"
-
-#, c-format
-msgid " They are as they were before %ls."
-msgstr " Sie sind so, wie sie vor %ls waren."
-
-#, c-format
-msgid ""
-"If the change of many files was not yours: Restore the changed files as they were... on the Restore tab brings them back as they were before %ls."
-msgstr ""
-"Falls die Änderung vieler Dateien nicht von Ihnen war: „Geänderte Dateien wiederherstellen, wie sie waren...“ auf der Registerkarte „Wiederherstellung“ bringt sie so zurück, wie sie vor %ls waren."
-
-#, c-format
-msgid ""
-"%lld file had changed or was gone when BRODALF scanned on %ls, more than usual, and was backed up like that."
-msgid_plural ""
-"%lld files had changed or were gone when BRODALF scanned on %ls, more than usual, and were backed up like that."
-msgstr[0] ""
-"%lld Datei war geändert oder verschwunden, als BRODALF am %ls scannte, mehr als üblich, und wurde so gesichert."
-msgstr[1] ""
-"%lld Dateien waren geändert oder verschwunden, als BRODALF am %ls scannte, mehr als üblich, und wurden so gesichert."
-
-#, c-format
-msgid ""
-"%lld more had changed by the scan of %ls: ransomware can begin that way, so this goes back to before that."
-msgid_plural ""
-"%lld more had changed by the scan of %ls: ransomware can begin that way, so this goes back to before that."
-msgstr[0] ""
-"%lld weitere hatte sich schon beim Scan vom %ls geändert: So kann Ransomware anfangen, daher geht es bis vor diesen Scan zurück."
-msgstr[1] ""
-"%lld weitere hatten sich schon beim Scan vom %ls geändert: So kann Ransomware anfangen, daher geht es bis vor diesen Scan zurück."
-
-msgid ""
-"Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean."
-msgstr ""
-"Ihre Laufwerke haben sie auch noch so, wie sie davor waren. Falls die Änderung nicht von Ihnen war, kann es Ransomware gewesen sein, die Ihre Dateien verschlüsselt hat: Gehen Sie dann auf die Zeit davor zurück, sobald dieser PC sauber ist."
-
-#, c-format
-msgid "Many files had changed: %ls"
-msgstr "Viele Dateien waren geändert: %ls"
-
-#, c-format
-msgid ""
-"Restore the changed files as they were before %ls\n"
-"%lld file that changed or was deleted since, into a folder you choose. Nothing there is overwritten."
-msgid_plural ""
-"Restore the changed files as they were before %ls\n"
-"%lld files that changed or were deleted since, into a folder you choose. Nothing there is overwritten."
-msgstr[0] ""
-"Geänderte Dateien wiederherstellen, wie sie vor %ls waren\n"
-"%lld Datei, die seither geändert oder gelöscht wurde, in einen Ordner, den Sie wählen. Dort wird nichts überschrieben."
-msgstr[1] ""
-"Geänderte Dateien wiederherstellen, wie sie vor %ls waren\n"
-"%lld Dateien, die seither geändert oder gelöscht wurden, in einen Ordner, den Sie wählen. Dort wird nichts überschrieben."
-
-#, c-format
-msgid ""
-"Restore it as it was before %ls\n"
-"What is newer than that is not in it. Nothing is overwritten."
-msgstr ""
-"So wiederherstellen, wie es vor %ls war\n"
-"Was neuer ist, ist nicht dabei. Nichts wird überschrieben."
-
-#, c-format
-msgid ""
-"Restore everything as it was before %ls\n"
-"What is newer than that is not in it. Nothing is overwritten."
-msgstr ""
-"Alles so wiederherstellen, wie es vor %ls war\n"
-"Was neuer ist, ist nicht dabei. Nichts wird überschrieben."
-
-msgid ""
-"Restore it as it was backed up last\n"
-"The changed files come back as that change left them."
-msgstr ""
-"So wiederherstellen, wie es zuletzt gesichert wurde\n"
-"Die geänderten Dateien kommen so zurück, wie diese Änderung sie hinterlassen hat."
-
-msgid ""
-"Restore everything as it was backed up last\n"
-"The changed files come back as that change left them."
-msgstr ""
-"Alles so wiederherstellen, wie es zuletzt gesichert wurde\n"
-"Die geänderten Dateien kommen so zurück, wie diese Änderung sie hinterlassen hat."
-
-#, c-format
-msgid ""
-"%lld file had changed by the scan of %ls, more than usual, and was backed up like that. If that was not you: Restore the changed files as they were... brings it back as it was before %ls."
-msgid_plural ""
-"%lld files had changed by the scan of %ls, more than usual, and were backed up like that. If that was not you: Restore the changed files as they were... brings them back as they were before %ls."
-msgstr[0] ""
-"%lld Datei hatte sich beim Scan vom %ls geändert, mehr als üblich, und wurde so gesichert. Falls Sie das nicht waren: „Geänderte Dateien wiederherstellen, wie sie waren...“ bringt sie so zurück, wie sie vor %ls war."
-msgstr[1] ""
-"%lld Dateien hatten sich beim Scan vom %ls geändert, mehr als üblich, und wurden so gesichert. Falls Sie das nicht waren: „Geänderte Dateien wiederherstellen, wie sie waren...“ bringt sie so zurück, wie sie vor %ls waren."

@@ -2248,6 +2248,12 @@ static class Shots {
                     Shot(d, name + "-a-restore-waits");
                     Log(name + ": a restore waits: " + DialogWords(d).Replace("\r", " ").Replace("\n", " / "));
                     ClickTask(d, 631);
+                } else if (N.GetProp(d, "BrodalfLinks") == (IntPtr)4320) {
+                    // 40 photos changed at once (make-sample.ps1) and were
+                    // backed up: as they were before, or as backed up last?
+                    // The last button: as backed up last.
+                    Shot(d, name + "-many-files-had-changed");
+                    ClickTask(d, 4330);
                 } else if (IsPassphrase(d)) {
                     Shot(d, name + "-passphrase");
                     SetText(N.GetDlgItem(d, Id("IDC_PASS_EDIT")), pass);

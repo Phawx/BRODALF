@@ -7483,15 +7483,30 @@ static sqlite3_stmt *same_contents_stmt(bd_catalog *cat, restore_run *r);
 /* SQL: node n is of root ?1 (0: any), and is ?2 or in it ('': all). */
 #define IN_SCOPE(n) "(?1=0 OR " n ".source_id=?1) AND (?2='' OR " n ".rel_path=?2 OR substr(" n ".rel_path,1,length(?2)+1)=?2||'/')"
 
-typedef struct { bd_restore_hit *hit; sqlite3_stmt *in; } burst_scope;
-
-static int burst_scope_cb(void *ctx, const bd_changed_info *f)
+static int burst_keep_cb(void *ctx, const bd_changed_info *f)
 {
-    burst_scope *b = ctx;
-    sqlite3_bind_int64(b->in, 3, f->node_id);
-    if (sqlite3_step(b->in) == SQLITE_ROW) b->hit->as_now++;
-    sqlite3_reset(b->in);
+    bd_catalog *cat = ctx;
+    if (cat->burst_n % 1024 == 0) {
+        int64_t *v = realloc(cat->burst, (cat->burst_n + 1024) * sizeof(*v));
+        if (!v) return 1;
+        cat->burst = v;
+    }
+    cat->burst[cat->burst_n++] = f->node_id;
     return 0;
+}
+
+/* cat->burst: the window asks about each folder selected, and looking for
+ * them goes through every file. */
+static bd_status burst_keep(bd_catalog *cat)
+{
+    if (cat->burst_at == cat->changes + 1) return BD_OK;
+    int64_t count = 0;
+    cat->burst_at = 0;
+    cat->burst_n = 0;
+    bd_status s = bd_list_earlier_burst(cat, burst_keep_cb, cat, &count);
+    if (s == BD_OK && (int64_t)cat->burst_n != count) return BD_ERR_NOMEM;
+    if (s == BD_OK) cat->burst_at = cat->changes + 1;
+    return s;
 }
 
 bd_status bd_restore_hit_get(bd_catalog *cat, int64_t source_id, const char *rel_prefix, bd_restore_hit *out)
@@ -7522,15 +7537,21 @@ bd_status bd_restore_hit_get(bd_catalog *cat, int64_t source_id, const char *rel
         out->as_now = sqlite3_column_int64(q, 1);
     }
     sqlite3_finalize(q);
-    burst_scope b = {out, NULL};
-    if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM nodes n WHERE n.id=?3 AND " IN_SCOPE("n"), -1, &b.in, NULL) != SQLITE_OK) {
-        free(prefix);
-        return bd_fail_db(cat, "count the files of the change");
+    bd_db_lock(cat);
+    bd_status s = burst_keep(cat);
+    if (s == BD_OK && sqlite3_prepare_v2(cat->db, "SELECT 1 FROM nodes n WHERE n.id=?3 AND " IN_SCOPE("n"), -1, &q, NULL) != SQLITE_OK)
+        s = bd_fail_db(cat, "count the files of the change");
+    if (s == BD_OK) {
+        sqlite3_bind_int64(q, 1, source_id);
+        sqlite3_bind_text(q, 2, prefix, -1, SQLITE_STATIC);
+        for (size_t i = 0; i < cat->burst_n; i++) {
+            sqlite3_bind_int64(q, 3, cat->burst[i]);
+            if (sqlite3_step(q) == SQLITE_ROW) out->as_now++;
+            sqlite3_reset(q);
+        }
+        sqlite3_finalize(q);
     }
-    sqlite3_bind_int64(b.in, 1, source_id);
-    sqlite3_bind_text(b.in, 2, prefix, -1, SQLITE_STATIC);
-    bd_status s = bd_list_earlier_burst(cat, burst_scope_cb, &b, NULL);
-    sqlite3_finalize(b.in);
+    bd_db_unlock(cat);
     if (s != BD_OK) {
         free(prefix);
         return s;

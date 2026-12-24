@@ -524,6 +524,7 @@ static void catalog_free(bd_catalog *cat, int owns_lock)
     bd_secret_unlock(cat->key, sizeof(cat->key));
     if (owns_lock && cat->lock) bd_catalog_lock_release(cat->lock, cat->lock_path);
     free(cat->path);
+    free(cat->burst);
     free(cat->lock_path);
     free(cat);
 }

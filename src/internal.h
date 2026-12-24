@@ -76,6 +76,10 @@ struct bd_catalog {
      * backup.c), and the restore that runs, with what it asked for. */
     int same_holds, restoring;
     int64_t restore_whos; /* temp.restore_pick.who, the last given */
+    /* The files of an earlier burst (bd_list_earlier_burst), as they were
+     * when changes was burst_at - 1 (0: not looked for). */
+    int64_t burst_at, *burst;
+    size_t burst_n;
     bd_restore_opts restore_opts;
     int substitutes; /* files read from a shadow copy now (temp.substitute) */
     /* The disks of the backup roots, read once while the catalog is open

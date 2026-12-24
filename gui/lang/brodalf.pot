@@ -3439,6 +3439,10 @@ msgid "Backing up to %ls (%d of %d)"
 msgstr ""
 
 #, c-format
+msgid "%ls: nothing new to copy. Every copy that belongs there is on record."
+msgstr ""
+
+#, c-format
 msgid ""
 "%ls: not finished, as it was unplugged or stopped answering. %lld file copied before that (%ls)."
 msgid_plural ""
@@ -3523,6 +3527,11 @@ msgstr[1] ""
 
 #, c-format
 msgid "%ls and %ls"
+msgstr ""
+
+#, c-format
+msgid ""
+"Backup to %ls done: nothing new to copy. Every copy that belongs there is on record; Check drive... reads the copies."
 msgstr ""
 
 #, c-format
@@ -4312,6 +4321,10 @@ msgid_plural "Restored %lld files (%ls) into %ls."
 msgstr[0] ""
 msgstr[1] ""
 
+#, c-format
+msgid " They are as they were before %ls."
+msgstr ""
+
 msgid ""
 " The damaged file is no longer listed: the good copy is back in its place."
 msgstr ""
@@ -4453,6 +4466,11 @@ msgstr[1] ""
 #, c-format
 msgid ""
 "What is left of the restore into %ls is not kept to continue later: a restore into %ls waits already, and BRODALF keeps one waiting restore at a time. Continue that one, then restore this one again."
+msgstr ""
+
+#, c-format
+msgid ""
+" The files that changed at once are backed up as they are now. If that change was not yours: Restore the changed files as they were... on the Restore tab brings them back as they were before %ls."
 msgstr ""
 
 #, c-format
@@ -9750,6 +9768,62 @@ msgid ""
 msgstr ""
 
 #, c-format
+msgid ""
+"%lld file had been changed or deleted at once when BRODALF scanned on %ls, and was backed up like that."
+msgid_plural ""
+"%lld files had been changed or deleted at once when BRODALF scanned on %ls, and were backed up like that."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"%lld more had changed at once by the scan of %ls: ransomware can begin that way, so this goes back to before that."
+msgid_plural ""
+"%lld more had changed at once by the scan of %ls: ransomware can begin that way, so this goes back to before that."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid ""
+"Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean."
+msgstr ""
+
+#, c-format
+msgid "Many files changed at once: %ls"
+msgstr ""
+
+#, c-format
+msgid ""
+"Restore the changed files as they were before %ls\n"
+"%lld file that changed or was deleted since, into a folder you choose. Nothing there is overwritten."
+msgid_plural ""
+"Restore the changed files as they were before %ls\n"
+"%lld files that changed or were deleted since, into a folder you choose. Nothing there is overwritten."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"Restore it as it was before %ls\n"
+"What is newer than that is not in it. Nothing is overwritten."
+msgstr ""
+
+#, c-format
+msgid ""
+"Restore everything as it was before %ls\n"
+"What is newer than that is not in it. Nothing is overwritten."
+msgstr ""
+
+msgid ""
+"Restore it as it was backed up last\n"
+"The changed files come back as that change left them."
+msgstr ""
+
+msgid ""
+"Restore everything as it was backed up last\n"
+"The changed files come back as that change left them."
+msgstr ""
+
+#, c-format
 msgid "%.*ls (restored %ls)"
 msgstr ""
 
@@ -11824,6 +11898,11 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
+"This drive has a copy on record of everything the scan %ls could read: the next backup to it copies nothing."
+msgstr ""
+
+#, c-format
+msgid ""
 "%d backup root could not be found at the last scan, so its new and changed files are not counted."
 msgid_plural ""
 "%d backup roots could not be found at the last scan, so their new and changed files are not counted."
@@ -12434,6 +12513,14 @@ msgstr ""
 msgid ""
 "Nothing is selected yet. Pick files on the Files tab, or search for them there."
 msgstr ""
+
+#, c-format
+msgid ""
+"%lld file had changed at once by the scan of %ls and was backed up like that. If that was not you: Restore the changed files as they were... brings it back as it was before %ls."
+msgid_plural ""
+"%lld files had changed at once by the scan of %ls and were backed up like that. If that was not you: Restore the changed files as they were... brings them back as they were before %ls."
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "Could not star it."
 msgstr ""
@@ -15257,18 +15344,4 @@ msgid "Also hide the names of the files and folders there"
 msgstr ""
 
 msgid "Add it"
-msgstr ""
-
-#, c-format
-msgid "%ls: nothing new to copy. Every copy that belongs there is on record."
-msgstr ""
-
-#, c-format
-msgid ""
-"Backup to %ls done: nothing new to copy. Every copy that belongs there is on record; Check drive... reads the copies."
-msgstr ""
-
-#, c-format
-msgid ""
-"This drive has a copy on record of everything the scan %ls could read: the next backup to it copies nothing."
 msgstr ""

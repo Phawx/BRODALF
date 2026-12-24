@@ -3926,6 +3926,11 @@ msgid "Backing up to %ls (%d of %d)"
 msgstr "Haciendo la copia de seguridad en %ls (%d de %d)"
 
 #, c-format
+msgid "%ls: nothing new to copy. Every copy that belongs there is on record."
+msgstr ""
+"%ls: nada nuevo que copiar. Constan todas las copias que deben estar allí."
+
+#, c-format
 msgid ""
 "%ls: not finished, as it was unplugged or stopped answering. %lld file copied before that (%ls)."
 msgid_plural ""
@@ -4025,6 +4030,12 @@ msgstr[1] "%d lugares adicionales"
 #, c-format
 msgid "%ls and %ls"
 msgstr "%ls y %ls"
+
+#, c-format
+msgid ""
+"Backup to %ls done: nothing new to copy. Every copy that belongs there is on record; Check drive... reads the copies."
+msgstr ""
+"Copia de seguridad en %ls terminada: nada nuevo que copiar. Constan todas las copias que deben estar allí; \"Comprobar unidad...\" lee las copias."
 
 #, c-format
 msgid "Backup to %ls %ls, %ls: %lld file copied (%ls) in all, %ls."
@@ -4938,6 +4949,10 @@ msgid_plural "Restored %lld files (%ls) into %ls."
 msgstr[0] "Se restauró %lld archivo (%ls) en %ls."
 msgstr[1] "Se restauraron %lld archivos (%ls) en %ls."
 
+#, c-format
+msgid " They are as they were before %ls."
+msgstr " Están como estaban antes del %ls."
+
 msgid ""
 " The damaged file is no longer listed: the good copy is back in its place."
 msgstr ""
@@ -5108,6 +5123,12 @@ msgid ""
 "What is left of the restore into %ls is not kept to continue later: a restore into %ls waits already, and BRODALF keeps one waiting restore at a time. Continue that one, then restore this one again."
 msgstr ""
 "Lo que queda de la restauración en %ls no se guarda para continuar más tarde: ya espera una restauración en %ls, y BRODALF guarda una sola restauración en espera a la vez. Continúa esa y luego vuelve a restaurar esta."
+
+#, c-format
+msgid ""
+" The files that changed at once are backed up as they are now. If that change was not yours: Restore the changed files as they were... on the Restore tab brings them back as they were before %ls."
+msgstr ""
+" Los archivos que cambiaron de golpe están en la copia tal como están ahora. Si ese cambio no fue tuyo, \"Restaurar los archivos cambiados como estaban...\", en la pestaña \"Restaurar\", los devuelve como estaban antes del %ls."
 
 #, c-format
 msgid ""
@@ -11267,6 +11288,79 @@ msgstr ""
 "Sin los archivos que ya no están."
 
 #, c-format
+msgid ""
+"%lld file had been changed or deleted at once when BRODALF scanned on %ls, and was backed up like that."
+msgid_plural ""
+"%lld files had been changed or deleted at once when BRODALF scanned on %ls, and were backed up like that."
+msgstr[0] ""
+"%lld archivo había cambiado o se había eliminado de golpe cuando BRODALF analizó tus carpetas el %ls, y así se copió."
+msgstr[1] ""
+"%lld archivos habían cambiado o se habían eliminado de golpe cuando BRODALF analizó tus carpetas el %ls, y así se copiaron."
+
+#, c-format
+msgid ""
+"%lld more had changed at once by the scan of %ls: ransomware can begin that way, so this goes back to before that."
+msgid_plural ""
+"%lld more had changed at once by the scan of %ls: ransomware can begin that way, so this goes back to before that."
+msgstr[0] ""
+"%lld más ya había cambiado en el análisis del %ls: el ransomware puede empezar así, por eso se vuelve a antes de ese análisis."
+msgstr[1] ""
+"%lld más ya habían cambiado de golpe en el análisis del %ls: el ransomware puede empezar así, por eso se vuelve a antes de ese análisis."
+
+msgid ""
+"Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean."
+msgstr ""
+"Tus unidades aún los tienen como estaban antes. Si ese cambio no fue tuyo, puede haber sido ransomware que cifró tus archivos: vuelve a antes del cambio cuando este PC esté limpio."
+
+#, c-format
+msgid "Many files changed at once: %ls"
+msgstr "Muchos archivos cambiaron de golpe: %ls"
+
+#, c-format
+msgid ""
+"Restore the changed files as they were before %ls\n"
+"%lld file that changed or was deleted since, into a folder you choose. Nothing there is overwritten."
+msgid_plural ""
+"Restore the changed files as they were before %ls\n"
+"%lld files that changed or were deleted since, into a folder you choose. Nothing there is overwritten."
+msgstr[0] ""
+"Restaurar los archivos cambiados como estaban antes del %ls\n"
+"%lld archivo que cambió o se eliminó desde entonces, en una carpeta que elijas. Allí no se sobrescribe nada."
+msgstr[1] ""
+"Restaurar los archivos cambiados como estaban antes del %ls\n"
+"%lld archivos que cambiaron o se eliminaron desde entonces, en una carpeta que elijas. Allí no se sobrescribe nada."
+
+#, c-format
+msgid ""
+"Restore it as it was before %ls\n"
+"What is newer than that is not in it. Nothing is overwritten."
+msgstr ""
+"Restaurarlo como estaba antes del %ls\n"
+"Lo más nuevo no se incluye. No se sobrescribe nada."
+
+#, c-format
+msgid ""
+"Restore everything as it was before %ls\n"
+"What is newer than that is not in it. Nothing is overwritten."
+msgstr ""
+"Restaurar todo como estaba antes del %ls\n"
+"Lo más nuevo no se incluye. No se sobrescribe nada."
+
+msgid ""
+"Restore it as it was backed up last\n"
+"The changed files come back as that change left them."
+msgstr ""
+"Restaurarlo como en la última copia\n"
+"Los archivos cambiados vuelven como los dejó ese cambio."
+
+msgid ""
+"Restore everything as it was backed up last\n"
+"The changed files come back as that change left them."
+msgstr ""
+"Restaurar todo como en la última copia\n"
+"Los archivos cambiados vuelven como los dejó ese cambio."
+
+#, c-format
 msgid "%.*ls (restored %ls)"
 msgstr "%.*ls (restaurada %ls)"
 
@@ -13715,6 +13809,12 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
+"This drive has a copy on record of everything the scan %ls could read: the next backup to it copies nothing."
+msgstr ""
+"En esta unidad consta una copia de todo lo que pudo leer el análisis (%ls): la próxima copia de seguridad en ella no tiene nada que copiar."
+
+#, c-format
+msgid ""
 "%d backup root could not be found at the last scan, so its new and changed files are not counted."
 msgid_plural ""
 "%d backup roots could not be found at the last scan, so their new and changed files are not counted."
@@ -14439,6 +14539,16 @@ msgid ""
 "Nothing is selected yet. Pick files on the Files tab, or search for them there."
 msgstr ""
 "Aún no hay nada seleccionado. Elige archivos en la pestaña \"Archivos\", o búscalos allí."
+
+#, c-format
+msgid ""
+"%lld file had changed at once by the scan of %ls and was backed up like that. If that was not you: Restore the changed files as they were... brings it back as it was before %ls."
+msgid_plural ""
+"%lld files had changed at once by the scan of %ls and were backed up like that. If that was not you: Restore the changed files as they were... brings them back as they were before %ls."
+msgstr[0] ""
+"%lld archivo había cambiado de golpe en el análisis del %ls y así se copió. Si no fuiste tú, \"Restaurar los archivos cambiados como estaban...\" lo devuelve como estaba antes del %ls."
+msgstr[1] ""
+"%lld archivos habían cambiado de golpe en el análisis del %ls y así se copiaron. Si no fuiste tú, \"Restaurar los archivos cambiados como estaban...\" los devuelve como estaban antes del %ls."
 
 msgid "Could not star it."
 msgstr "No se ha podido destacar."
@@ -17668,20 +17778,3 @@ msgstr "Ocultar también los nombres de los archivos y carpetas de allí"
 
 msgid "Add it"
 msgstr "Añadir"
-
-#, c-format
-msgid "%ls: nothing new to copy. Every copy that belongs there is on record."
-msgstr ""
-"%ls: nada nuevo que copiar. Constan todas las copias que deben estar allí."
-
-#, c-format
-msgid ""
-"Backup to %ls done: nothing new to copy. Every copy that belongs there is on record; Check drive... reads the copies."
-msgstr ""
-"Copia de seguridad en %ls terminada: nada nuevo que copiar. Constan todas las copias que deben estar allí; \"Comprobar unidad...\" lee las copias."
-
-#, c-format
-msgid ""
-"This drive has a copy on record of everything the scan %ls could read: the next backup to it copies nothing."
-msgstr ""
-"En esta unidad consta una copia de todo lo que pudo leer el análisis (%ls): la próxima copia de seguridad en ella no tiene nada que copiar."

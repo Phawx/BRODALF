@@ -1998,6 +1998,7 @@ typedef struct {
     /* What the catalog has of the root, or with only_some (the files in use
      * alone are read again) nothing: then it is asked for each file. */
     bd_known known;
+    int unknown;   /* no scan went through this folder yet since it is another one (bd_behind_unknown) */
     int only_some;
     int kept_out;  /* the folder scan_item looks at is not entered */
     int64_t *seen; /* only_some: the files found as they were */
@@ -3077,7 +3078,8 @@ static int is_sheet_leftover(scan_ctx *c, const char *rel)
 
 /* An older file that a catch-up put aside, or one that it or a restore had
  * half written, cut short before it was done: the file itself waits to be
- * brought here still, and what brings it goes on with these. They are no
+ * brought here still (or it is not known yet whether it does), and what brings
+ * it goes on with these. They are no
  * files of their own, nor is any moved there. */
 static int is_put_aside(scan_ctx *c, const char *rel)
 {
@@ -3090,7 +3092,7 @@ static int is_put_aside(scan_ctx *c, const char *rel)
         const bd_known_item *k = of ? bd_known_find(&c->known, of, 0) : NULL;
         const unread_row *u = k && !(k->flags & BD_KNOWN_DELETED) ? unread_find(c, k->id) : NULL;
         free(of);
-        return u && u->why >= BD_UNREAD_OLDER_NO;
+        return (u && u->why >= BD_UNREAD_OLDER_NO) || (k && c->unknown);
     }
     return 0;
 }
@@ -5690,6 +5692,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
     c.log_ctx = log_ctx;
     c.pool = pool;
     c.only_some = only != NULL;
+    c.unknown = (bd_behind_unknown(cat, source_id) & BD_UNKNOWN_SCAN) != 0;
     c.stop_key = stop_key;
     c.seen_before = stats->files_seen;
     c.save_every = only ? INT64_MAX : bd_test_scan_save_every_ms ? bd_test_scan_save_every_ms : SAVE_EVERY_MS;

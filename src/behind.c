@@ -451,12 +451,13 @@ int bd_behind_opened(bd_catalog *cat)
 int bd_behind_before_moves(bd_catalog *cat)
 {
     /* A file found under a name that another had, with contents of that one,
-     * is that one as it was before: not some file that is gone, moved there,
-     * though it had the same contents. */
+     * is that one as it was before (old_names): nobody moved it now, and it is
+     * no other file that is gone, though that had the same contents. One that no
+     * drive has is matched as always, or it would be lost. */
     return run1(cat, "DELETE FROM temp.scan_new WHERE node_id IN (SELECT f.id FROM temp.scan_new w CROSS JOIN nodes f ON f.id=w.node_id JOIN versions v ON v.id=f.current_version_id"
                      " WHERE EXISTS(SELECT 1 FROM folder_looks l WHERE l.source_id=f.source_id) AND " HAD_HERE("f", "v")
                      " AND NOT EXISTS(SELECT 1 FROM past e JOIN temp.scan_gone g ON g.node_id=e.node_id JOIN nodes o ON o.id=e.node_id JOIN versions ov ON ov.id=o.current_version_id"
-                     "  WHERE e.source_id=f.source_id AND e.rel_path=f.rel_path AND o.source_id=f.source_id AND ov.hash=v.hash))", 0, 0);
+                     "  WHERE e.source_id=f.source_id AND e.rel_path=f.rel_path AND o.source_id=f.source_id AND ov.hash=v.hash AND NOT " HAS_COPY("ov.id") "))", 0, 0);
 }
 
 int bd_behind_scan_end(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)

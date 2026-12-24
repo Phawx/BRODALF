@@ -1,68 +1,36 @@
-from lab import *
-import hashlib, shutil, traceback, time
-def step(f):
-    print("\n######", f.__name__)
-    try: f()
-    except Exception: traceback.print_exc()
-def h(p): return hashlib.sha256(Path(p).read_bytes()).hexdigest()[:16] if Path(p).exists() else None
-def state(root): return {str(p.relative_to(root)): h(p) for p in Path(root).rglob('*') if p.is_file()} if Path(root).exists() else {}
-def w(p, t): p = Path(p); p.parent.mkdir(parents=True, exist_ok=True); p.write_text(t)
-S = {}
-def setup(tag):
-    red, blue = Drive("Red" + tag, fs="exfat"), Drive("Blue" + tag)
-    pc = Path(f"C:/pc{tag}"); docs = pc / "Docs"; db = pc / "x.brodalf"
-    for i in range(1, 7): w(docs / f"f{i}.txt", f"file {i}, as in June")
-    w(docs / "thesis.txt", "thesis, June"); w(docs / "thesis-new.txt", "thesis, first draft of the new text")
-    cli("new", db, docs); cli("scan", db)
-    cli("drive", db, red.root, "Red", "--new"); cli("drive", db, blue.root, "Blue", "--new")
-    cli("backup", db, red.root, blue.root)
-    red.unplug()
-    w(docs / "thesis-new.txt", "thesis, FINISHED in November, 200 pages"); time.sleep(3)
-    cli("backup", db, blue.root, "--scan")
-    os.replace(docs / "thesis-new.txt", docs / "thesis.txt"); w(docs / "f1.txt", "file 1, December"); time.sleep(3)
-    cli("backup", db, blue.root, "--scan")
-    last = state(docs)
-    print("### the PC dies"); shutil.rmtree(pc); blue.unplug(); red.plug(); pc.mkdir()
-    cli("recover", red.root, db)
-    blue.plug(); cli("take-in", db, blue.root)
-    return red, blue, docs, db, last
-def cmp(docs, last, when):
-    now = state(docs); print(f"--- {when}:", {k: ("OK" if now.get(k) == v else "WRONG: " + (Path(docs) / k).read_text() if (Path(docs) / k).exists() else "NOT THERE") for k, v in last.items()}, "extra:", sorted(set(now) - set(last)))
-def dump(app):
-    print(app.texts())
-    for d in app.dialogs(): print("DIALOG", app.texts(d))
-def a_cli_and_window():
-    red, blue, docs, db, last = setup("A")
-    docs.mkdir(parents=True, exist_ok=True)
-    cli("restore", db, docs, "--root", "Docs"); cmp(docs, last, "after the restore")
-    app = App(db, wait=10); app.shot("A1-window-after-its-scan"); dump(app)
-    S["A"] = (app, docs, db, last)
-    print(app.menus())
-    app.close()
-    cli("catch-up", db); cmp(docs, last, "after catch-up")
-    cli("versions", db, "Docs", "thesis.txt"); cli("need", db)
-    red.unplug(); blue.unplug()
-def b_window_first():
-    red, blue, docs, db, last = setup("B")
-    print("### the window is opened (its own scan) before the files are back")
-    app = App(db, wait=10); app.shot("B1-window-before-files-are-back"); dump(app)
-    for d in app.dialogs(): app.keys("{ESC}")
-    app.shot("B2"); app.close()
-    cli("versions", db, "Docs", "thesis.txt")
-    docs.mkdir(parents=True, exist_ok=True)
-    cli("restore", db, docs, "--root", "Docs"); cmp(docs, last, "after the restore")
-    cli("scan", db); cli("need", db)
-    red.unplug(); blue.unplug()
-def c_by_hand_then_the_window():
-    red, blue, docs, db, last = setup("C")
-    src = next(Path(red.root).glob("BRODALF/*/BRODALF.media")).parent / "Docs"
-    shutil.copytree(src, docs); cmp(docs, last, "copied by hand from Red")
-    app = App(db, wait=10); app.shot("C1-window-after-its-scan"); dump(app)
-    for d in app.dialogs():
-        try:
-            for b in app.uia(d).descendants(control_type="Button"):
-                if "Bring them up to date" in b.window_text(): print("PRESS", b.window_text()[:60]); b.click(); break
-        except Exception: traceback.print_exc()
-    time.sleep(12); app.shot("C2-window-brought-up-to-date"); dump(app); cmp(docs, last, "after the window's Bring them up to date"); app.close()
-    cli("need", db); cli("check", db, blue.root); red.unplug(); blue.unplug()
-step(a_cli_and_window); step(b_window_first); step(c_by_hand_then_the_window)
+import sys; sys.stderr=sys.stdout
+from e2lib import *
+PCD=Drive("Data",mb=5000); PIC=Path(PCD.root)/"Photos"; make_pc(PIC); T=Truth(); ROOTS=[DOC,PIC]
+P=("Back where it was","Put ","Restore it too","Restore them too","Restore ","Continue","Choose this folder","Yes")
+def a_first():
+    global app,red,blue,WANT
+    app=FT(None); newdb(app,PIC); red=setup_drive(app,"Red",3000); red.unplug(); blue=setup_drive(app,"Blue",3000)
+    for i in range(10): mk(PIC/"2027"/f"N{i:02}.jpg",200000)
+    fs=sorted((DOC/"Taxes").iterdir())
+    for p in fs[:5]: p.write_bytes(R.randbytes(30000))
+    (DOC/"Letters").rename(DOC/"Letters old"); (DOC/"Work/Plans/Wor03.docx").unlink()
+    app.press("Scan now"); app.go("newer scanned"); app.big(); app.go("newer on blue only"); WANT=snap(ROOTS); blue.unplug(); red.plug(); time.sleep(4); app.go("red in")
+def fresh():
+    shutil.rmtree(DOC,ignore_errors=True); shutil.rmtree("C:/Restored",ignore_errors=True); os.makedirs("C:/Restored")
+    n=0
+    while os.path.exists(f"C:/gone{n}.brodalf"): n+=1
+    os.rename(DB,f"C:/gone{n}.brodalf"); shutil.rmtree(Path(os.environ["LOCALAPPDATA"])/"BRODALF",ignore_errors=True)
+def recover(tag):
+    global app
+    app=FT(None); app.press("Recover the database",main=False); app.press("Recover it",main=False); app.path_dialog(DB,"Save"); time.sleep(3); app.go(tag+" recovered","Leave it for now","Not now")
+def restore_all(tag):
+    app.tab("restore"); app.press("Restore everything"); time.sleep(1)
+    for k in range(4):
+        if not app.dlg(): break
+        if any(d.window_text().startswith("Choose") for d in app.dlg()): app.path_dialog("C:\\Restored","Choose"); break
+        app.press("Restore it too","Restore them too","Restore everything",main=False)
+    app.go(tag+" restored","Restore ","Back it up from here","Back them up","Yes"); compare(tag,WANT,["C:/Restored/Papers","C:/Restored/Photos"]); app.risk(tag+" end"); print(app.next_text(),[c.window_text() for c in warnbtns(app)])
+def b_control():
+    global WANT
+    app.close(); red.unplug(); PCD.unplug(); fresh(); blue.plug(); time.sleep(2); recover("control"); restore_all("control"); app.press("Scan now"); app.go("control scan","Leave it for now","Not now"); app.close()
+def c_redblue():
+    fresh(); blue.unplug(); red.plug(); time.sleep(2); recover("RB"); blue.plug(); time.sleep(4); app.go("RB blue in","Bring in","Not now")
+    b=[c for c in warnbtns(app) if c.window_text().startswith("Restore it")]; b[0].click(); time.sleep(1.5); app.go("RB papers back",*P); compare("RB papers",WANT,ROOTS); print(app.next_text())
+    app.press("Scan now"); app.go("RB scan","Not now","Leave it for now"); compare("RB scan",WANT,ROOTS); app.risk("RB scan")
+    app.big(); app.go("RB big","Bring them up to date","Not now"); compare("RB big",WANT,ROOTS); app.tabs("RB",("files",)); app.close()
+run(a_first,b_control,c_redblue)

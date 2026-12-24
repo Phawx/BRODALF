@@ -421,7 +421,10 @@ static int judge(bd_catalog *cat, int64_t job, bd_scan_stats *stats, bd_log_fn l
     stats->files_missing_here += all - older;
     stats->files_changed -= older_now;
     stats->files_deleted -= all_now - older_now;
+    /* The name it has here is a step of its history, in the scan that found it. */
+    bd_history_as(cat, job ? 0 : one(cat, "SELECT MAX(job_id) FROM folder_looks", 0));
     if (!rc) rc = all ? old_names(cat, job, stats) : 0;
+    bd_history_as(cat, -1);
     /* A file with a name another had, and the contents of that, which is here
      * as it was backed up last, or waits to be: it is left from before. */
     if (!rc)

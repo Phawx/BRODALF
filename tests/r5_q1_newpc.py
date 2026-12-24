@@ -13,7 +13,7 @@ order was: every file is as the lost PC's last backup had it, a file that is
 there besides was deleted on the lost PC and is named as such, or is under a
 name it had before; and each version that a drive holds is in the database.
 
-Run as  r5_q1_newpc.py <brodalf-cli-hw> <empty work folder> [first seed] [end] [--keep]
+Run as  r5_q1_newpc.py <brodalf-cli-hw> <empty work folder> [first seed, end]... [--keep]
 (cli_fixture is taken from beside the program.)
 """
 import os
@@ -27,7 +27,7 @@ import time
 CLI, WORK = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 NUMS = [int(a) for a in sys.argv[3:] if a.isdigit()]
 FIXTURE = os.path.join(os.path.dirname(CLI), "cli_fixture")
-FIRST, END = (NUMS + [0, 40])[:2] if len(NUMS) >= 2 else (NUMS[0], NUMS[0] + 1) if NUMS else (0, 40)
+SEEDS = [n for a, b in zip(NUMS[::2], NUMS[1::2]) for n in range(a, b)] or list(range(40))
 KEEP = "--keep" in sys.argv
 
 
@@ -392,7 +392,7 @@ class Story:
 def main():
     os.makedirs(WORK, exist_ok=True)
     failed, killed, began = [], 0, time.time()
-    for seed in range(FIRST, END):
+    for seed in SEEDS:
         s = Story(seed)
         try:
             s.old_pc()
@@ -410,7 +410,7 @@ def main():
             f.write("\n".join(s.log))
         if not KEEP and seed not in failed:
             shutil.rmtree(s.t)
-    print("%d stories, %d steps killed, %d wrong%s, %.0f s" % (END - FIRST, killed, len(failed), " " + str(failed) if failed else "", time.time() - began))
+    print("%d stories, %d steps killed, %d wrong%s, %.0f s" % (len(SEEDS), killed, len(failed), " " + str(failed) if failed else "", time.time() - began))
     sys.exit(1 if failed else 0)
 
 

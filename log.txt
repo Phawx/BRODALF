@@ -1,0 +1,303 @@
+
+
+######## C
+$ brodalf-cli new C:\lab-map\C.brodalf C:\lab-c\Data
+will back up C:\lab-c\Data
+created C:\lab-map\C.brodalf (database 97b4d469-9282-468f-823b-5045b6635261)
+scan it next:  brodalf-cli scan C:\lab-map\C.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\lab-map\C.brodalf
+  scanning C:\lab-c\Data
+scanned 5 files in 1 folder: 5 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+settle
+$ brodalf-cli scan C:\lab-map\C.brodalf
+  scanning C:\lab-c\Data
+scanned 5 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+
+--- three changed through memory, round 1
+$ brodalf-cli scan C:\lab-map\C.brodalf
+  scanning C:\lab-c\Data
+scanned 5 files in 1 folder: 0 new, 3 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli scan C:\lab-map\C.brodalf
+  scanning C:\lab-c\Data
+scanned 5 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+
+--- three changed through memory, round 2
+$ brodalf-cli scan C:\lab-map\C.brodalf
+  scanning C:\lab-c\Data
+scanned 5 files in 1 folder: 0 new, 3 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli scan C:\lab-map\C.brodalf
+  scanning C:\lab-c\Data
+scanned 5 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+--- one changed, bit-rot scan
+$ brodalf-cli scan C:\lab-map\C.brodalf --bitrot
+  scanning C:\lab-c\Data
+scanned 5 files in 1 folder: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+no damaged files found
+[exit 0]
+
+
+######## with a journal
+$ brodalf-cli new C:\lab-map\withajournal.brodalf Y:\Data
+will back up Y:\Data
+created C:\lab-map\withajournal.brodalf (database 13dcd190-6e0d-4c56-8766-09b9c7ab19c7)
+scan it next:  brodalf-cli scan C:\lab-map\withajournal.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\lab-map\withajournal.brodalf
+  scanning Y:\Data
+scanned 5 files in 1 folder: 5 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+settle
+$ brodalf-cli scan C:\lab-map\withajournal.brodalf
+  scanning Y:\Data
+scanned 5 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+
+--- three changed through memory, round 1
+$ brodalf-cli scan C:\lab-map\withajournal.brodalf
+  scanning Y:\Data
+scanned 5 files in 1 folder: 0 new, 3 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli scan C:\lab-map\withajournal.brodalf
+  scanning Y:\Data
+scanned 5 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+
+--- three changed through memory, round 2
+$ brodalf-cli scan C:\lab-map\withajournal.brodalf
+  scanning Y:\Data
+scanned 5 files in 1 folder: 0 new, 3 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli scan C:\lab-map\withajournal.brodalf
+  scanning Y:\Data
+scanned 5 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+--- one changed, bit-rot scan
+$ brodalf-cli scan C:\lab-map\withajournal.brodalf --bitrot
+  scanning Y:\Data
+scanned 5 files in 1 folder: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+no damaged files found
+[exit 0]
+
+
+######## without a journal
+$ brodalf-cli new C:\lab-map\withoutajournal.brodalf X:\Data
+will back up X:\Data
+created C:\lab-map\withoutajournal.brodalf (database 8b153ceb-25e7-42a9-a194-4cfc561892c7)
+scan it next:  brodalf-cli scan C:\lab-map\withoutajournal.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\lab-map\withoutajournal.brodalf
+  scanning X:\Data
+scanned 5 files in 1 folder: 5 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+settle
+$ brodalf-cli scan C:\lab-map\withoutajournal.brodalf
+  scanning X:\Data
+scanned 5 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+
+--- three changed through memory, round 1
+$ brodalf-cli scan C:\lab-map\withoutajournal.brodalf
+  scanning X:\Data
+scanned 5 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli scan C:\lab-map\withoutajournal.brodalf
+  scanning X:\Data
+scanned 5 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+
+--- three changed through memory, round 2
+$ brodalf-cli scan C:\lab-map\withoutajournal.brodalf
+  scanning X:\Data
+scanned 5 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli scan C:\lab-map\withoutajournal.brodalf
+  scanning X:\Data
+scanned 5 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+--- one changed, bit-rot scan
+$ brodalf-cli scan C:\lab-map\withoutajournal.brodalf --bitrot
+  scanning X:\Data
+  contents changed but size and time did not (damage?): dotnet.dat
+  contents changed but size and time did not (damage?): flush.dat
+  contents changed but size and time did not (damage?): noflush.dat
+scanned 5 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+3 files changed without their size or modified time changing (a bit-rot scan found them):
+damage on this PC's disk, or a program that keeps a file's dates when it changes it?
+  Data/dotnet.dat
+  Data/flush.dat
+  Data/noflush.dat
+if a change is yours, scan again with --accept ROOT/PATH to back up that version;
+no drive has a good copy of them: keep them where they are:
+  Data/dotnet.dat
+  Data/flush.dat
+  Data/noflush.dat
+[exit 2]
+
+
+DriveLetter FriendlyName FileSystemType DriveType HealthStatus OperationalStatus SizeRemaining    Size
+----------- ------------ -------------- --------- ------------ ----------------- -------------    ----
+W           Refs         ReFS           Fixed     Healthy      OK                      1.86 GB 2.88 GB
+
+
+
+
+
+######## ReFS
+$ brodalf-cli new C:\lab-map\ReFS.brodalf W:\Data
+will back up W:\Data
+created C:\lab-map\ReFS.brodalf (database 899b45d0-b483-454f-b368-68c1f1887c62)
+scan it next:  brodalf-cli scan C:\lab-map\ReFS.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\lab-map\ReFS.brodalf
+  scanning W:\Data
+scanned 5 files in 1 folder: 5 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+settle
+$ brodalf-cli scan C:\lab-map\ReFS.brodalf
+  scanning W:\Data
+scanned 5 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+
+--- three changed through memory, round 1
+$ brodalf-cli scan C:\lab-map\ReFS.brodalf
+  scanning W:\Data
+scanned 5 files in 1 folder: 0 new, 3 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli scan C:\lab-map\ReFS.brodalf
+  scanning W:\Data
+scanned 5 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+
+--- three changed through memory, round 2
+$ brodalf-cli scan C:\lab-map\ReFS.brodalf
+  scanning W:\Data
+scanned 5 files in 1 folder: 0 new, 3 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli scan C:\lab-map\ReFS.brodalf
+  scanning W:\Data
+scanned 5 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+--- one changed, bit-rot scan
+$ brodalf-cli scan C:\lab-map\ReFS.brodalf --bitrot
+  scanning W:\Data
+scanned 5 files in 1 folder: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+no damaged files found
+[exit 0]
+
+Alias name     Administrators
+Comment        Administrators have complete and unrestricted access to the computer/domain
+
+Members
+
+-------------------------------------------------------------------------------
+runneradmin
+The command completed successfully.
+
+
+
+######## ordinary user
+$ (labuser) new C:\lab-map\ordinaryuser.brodalf C:\lab-u\Data
+will back up C:\lab-u\Data
+created C:\lab-map\ordinaryuser.brodalf (database 11fccc4a-d0bd-43d8-a4cd-c423e75bc62b)
+scan it next:  brodalf-cli scan C:\lab-map\ordinaryuser.brodalf
+  exit 0
+
+$ (labuser) drive C:\lab-map\ordinaryuser.brodalf Z:\ ordinary use --new
+set up Z:\ as "ordinary use"
+ brodalf: warning: drive "ordinary use" is on the same disk as your files (Data), so one disk failure would lose both: its copies do not count as a backup. Use a drive on another disk.
+ exit 0
+
+$ (labuser) scan C:\lab-map\ordinaryuser.brodalf
+  scanning C:\lab-u\Data
+scanned 5 files in 1 folder: 5 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+  exit 0
+
+settle
+$ (labuser) scan C:\lab-map\ordinaryuser.brodalf
+  scanning C:\lab-u\Data
+scanned 5 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+  exit 0
+
+
+--- three changed through memory, round 1
+$ (labuser) scan C:\lab-map\ordinaryuser.brodalf
+  scanning C:\lab-u\Data
+scanned 5 files in 1 folder: 0 new, 3 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+  exit 0
+
+$ (labuser) scan C:\lab-map\ordinaryuser.brodalf
+  scanning C:\lab-u\Data
+scanned 5 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+  exit 0
+
+
+--- three changed through memory, round 2
+$ (labuser) scan C:\lab-map\ordinaryuser.brodalf
+  scanning C:\lab-u\Data
+scanned 5 files in 1 folder: 0 new, 3 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+  exit 0
+
+$ (labuser) scan C:\lab-map\ordinaryuser.brodalf
+  scanning C:\lab-u\Data
+scanned 5 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+  exit 0
+
+--- one changed, bit-rot scan
+$ (labuser) scan C:\lab-map\ordinaryuser.brodalf --bitrot
+  scanning C:\lab-u\Data
+scanned 5 files in 1 folder: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+no damaged files found
+  exit 0
+
+$ brodalf-cli new C:\lab-map\many.brodalf C:\lab-many
+will back up C:\lab-many
+created C:\lab-map\many.brodalf (database cf2160ef-4dd9-4aa6-be7a-0aa13dc78606)
+scan it next:  brodalf-cli scan C:\lab-map\many.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\lab-map\many.brodalf
+  scanning C:\lab-many
+scanned 100000 files in 501 folders: 100000 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+unchanged scan 0.44 s
+unchanged scan 0.43 s
+unchanged scan 0.42 s
+unchanged scan 0.40 s
+unchanged scan 0.41 s
+unchanged scan 0.41 s

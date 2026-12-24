@@ -433,7 +433,7 @@ static int judge(bd_catalog *cat, int64_t job, bd_scan_stats *stats, bd_log_fn l
     if (!rc)
         rc = run1(cat, "INSERT OR IGNORE INTO parted(node_id, kind, version_id) SELECT f.id, " BD_STR(BD_PARTED_DELETED) ", v.id FROM folder_looks l JOIN nodes f ON f.source_id=l.source_id"
                        " AND f.since=l.job_id AND f.is_dir=0 AND f.deleted=0 AND f.left_out=0 JOIN versions v ON v.id=f.current_version_id AND v.size>0"
-                       " WHERE ?1=?1 AND l.judged=0 AND NOT EXISTS(SELECT 1 FROM past p WHERE p.node_id=f.id) AND " HAD_HERE("f", "v"), job, 0);
+                       " WHERE ?1=?1 AND l.judged=0 AND l.source_id NOT IN (SELECT source_id FROM temp.root_shifts) AND NOT EXISTS(SELECT 1 FROM past p WHERE p.node_id=f.id) AND " HAD_HERE("f", "v"), job, 0);
     bd_history_as(cat, 0);
     /* Each is judged once: the next is held against what came of this. */
     if (rc || run1(cat, "UPDATE folder_looks SET judged=1 WHERE judged=0", 0, 0) != 0 || run1(cat, "DELETE FROM look_waits", 0, 0) != 0) return -1;
@@ -462,7 +462,7 @@ int bd_behind_before_moves(bd_catalog *cat)
      * no other file that is gone, though that had the same contents. One that no
      * drive has is matched as always, or it would be lost. */
     return run1(cat, "DELETE FROM temp.scan_new WHERE node_id IN (SELECT f.id FROM temp.scan_new w CROSS JOIN nodes f ON f.id=w.node_id JOIN versions v ON v.id=f.current_version_id"
-                     " WHERE EXISTS(SELECT 1 FROM folder_looks l WHERE l.source_id=f.source_id) AND " HAD_HERE("f", "v")
+                     " WHERE EXISTS(SELECT 1 FROM folder_looks l WHERE l.source_id=f.source_id) AND f.source_id NOT IN (SELECT source_id FROM temp.root_shifts) AND " HAD_HERE("f", "v")
                      " AND NOT EXISTS(SELECT 1 FROM past e JOIN temp.scan_gone g ON g.node_id=e.node_id JOIN nodes o ON o.id=e.node_id JOIN versions ov ON ov.id=o.current_version_id"
                      "  WHERE e.source_id=f.source_id AND e.rel_path=f.rel_path AND o.source_id=f.source_id AND ov.hash=v.hash AND NOT " HAS_COPY("ov.id") "))", 0, 0);
 }

@@ -223,6 +223,11 @@ bd_status bd_behind_begin(bd_catalog *cat)
 
 int bd_behind_look(bd_catalog *cat, int64_t source_id)
 {
+    /* Nearly always: nothing is written, so a scan that finds nothing is no
+     * change. */
+    if (one(cat, "SELECT EXISTS(SELECT 1 FROM settings WHERE key='" KEY "'||?1) OR EXISTS(SELECT 1 FROM nodes n INDEXED BY nodes_unread WHERE n.is_dir=0 AND n.source_id=?1 AND n.unread<>0 AND "
+                 BD_SQL_BEHIND("n") ")", source_id) == 0)
+        return 0;
     return run1(cat, "INSERT OR IGNORE INTO look_waits(node_id) SELECT n.id FROM nodes n INDEXED BY nodes_unread WHERE n.is_dir=0 AND n.source_id=?1 AND n.unread<>0 AND "
                      BD_SQL_BEHIND("n"), source_id, 0) != 0 ||
                    run1(cat, "INSERT OR IGNORE INTO folder_looks(source_id, job_id) SELECT ?1, ?2 WHERE EXISTS(SELECT 1 FROM settings WHERE key='" KEY "'||?1)"
@@ -441,7 +446,7 @@ int bd_behind_before_moves(bd_catalog *cat)
     return run1(cat, "DELETE FROM temp.scan_new WHERE node_id IN (SELECT f.id FROM temp.scan_new w CROSS JOIN nodes f ON f.id=w.node_id JOIN versions v ON v.id=f.current_version_id"
                      " WHERE EXISTS(SELECT 1 FROM folder_looks l WHERE l.source_id=f.source_id) AND " HAD_HERE("f", "v")
                      " AND NOT EXISTS(SELECT 1 FROM past e JOIN temp.scan_gone g ON g.node_id=e.node_id JOIN nodes o ON o.id=e.node_id JOIN versions ov ON ov.id=o.current_version_id"
-                     "  WHERE e.source_id=f.source_id AND e.rel_path=f.rel_path AND ov.hash=v.hash))", 0, 0);
+                     "  WHERE e.source_id=f.source_id AND e.rel_path=f.rel_path AND o.source_id=f.source_id AND ov.hash=v.hash))", 0, 0);
 }
 
 int bd_behind_scan_end(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)

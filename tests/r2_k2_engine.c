@@ -107,14 +107,14 @@ static void test_scan_cut(void)
     char rel[300], differs[512];
     const char *name = "cut";
     bd_catalog *cat = behind(name, &src);
-    int64_t was = num(cat, "SELECT CAST(value AS INTEGER) FROM settings WHERE key GLOB 'catch_up.*'");
-    CHECK(was > 0);
+    CHECK(num(cat, "SELECT COUNT(*) FROM settings WHERE key GLOB 'catch_up.*'") == 1);
     bd_scan_stats ss;
     CHECK(bd_exec(cat, "DELETE FROM settings WHERE key GLOB 'catch_up.*'") == 0);
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     CHECK(ss.files_changed == 1 && ss.files_deleted == 1);
     char sql[200];
-    snprintf(sql, sizeof(sql), "INSERT INTO settings(key, value) VALUES('catch_up.%lld','%lld')", (long long)src, (long long)was);
+    snprintf(sql, sizeof(sql), "INSERT INTO settings(key, value) VALUES('catch_up.%lld','recovered'); INSERT INTO folder_looks(source_id, job_id) SELECT %lld, MAX(id) FROM jobs", (long long)src,
+             (long long)src);
     CHECK(bd_exec(cat, sql) == 0);
     CHECK(bd_exec(cat, "DELETE FROM root_scans WHERE job_id=(SELECT MAX(job_id) FROM root_scans)") == 0);
 

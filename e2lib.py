@@ -46,7 +46,7 @@ class A2(App):
     def rebind(s):
         ws=[w for w in s.app.windows() if w.is_visible() and w.class_name() not in("#32770","tooltips_class32","#32768")]
         if ws: s.win=max(ws,key=lambda w:w.rectangle().width()*w.rectangle().height())
-    def utext(s,h,limit=80):
+    def utext(s,h,limit=45):
         from pywinauto import Application
         try:
             a=Application(backend="uia").connect(process=s.p.pid); w=a.window(handle=h).wrapper_object(); r=[]
@@ -74,7 +74,12 @@ class A2(App):
                 if t.count("\n")>=1: print("   LOG:\n     "+"\n     ".join(t.strip().splitlines()[-log:]))
         for d in s.dlg():
             print("  DIALOG",d.class_name(),repr(d.window_text())); print("     ","\n      ".join(s.utext(d.handle)))
-        if shot: s.n+=1; s.shot(f"{s.n:02}-{re.sub('[^a-z0-9]+','-',label.lower())}"[:60]) if False else s.shot(re.sub('[^a-z0-9]+','-',label.lower())[:60])
+        if shot:
+            s.__class__.N=getattr(s.__class__,"N",0)+1
+            from PIL import ImageGrab
+            rs=[s.win.rectangle()]+[d.rectangle() for d in s.dlg()]
+            im=ImageGrab.grab(all_screens=True); b=(max(0,min(r.left for r in rs)),max(0,min(r.top for r in rs)),min(1920,max(r.right for r in rs)),min(1080,max(r.bottom for r in rs)))
+            nm=f"{s.__class__.N:02}-{re.sub('[^a-z0-9]+','-',label.lower())}"[:60]; im.crop(b).save(OUT/f"{nm}.png"); print("   SHOT",nm)
         sys.stdout.flush()
     def press(s,*texts,quiet=False,main=True):
         ws=s.dlg()+([s.win] if main else [])
@@ -138,3 +143,47 @@ class A2(App):
 def attempt(f,*a,**k):
     try: return f(*a,**k)
     except Exception: traceback.print_exc(file=sys.stdout); sys.stdout.flush()
+
+class FT(A2):
+    def go(s,label,*prefs,t=150,maxd=6):
+        """idle; answer dialogs with the first matching preference, else stop at Cancel/Close"""
+        for k in range(maxd):
+            s.idle(t)
+            if not s.dlg(): break
+            s.state(label+f" dialog{k}")
+            if not s.press(*prefs,main=False,quiet=True) and not s.press("Not now","Later","Cancel","Close","OK",main=False): s.keys("{ESC}")
+        s.idle(t); s.state(label)
+    def big(s): 
+        b=s.next_text(); print("   header buttons:",b)
+        if b: s.press(b[0].replace("&",""))
+    def risk(s,label):
+        s.press("Files at risk"); time.sleep(1); s.state(label+" risk",log=0)
+        s.lists_of(s.dlg()); s.press("Close",main=False)
+    def lists_of(s,ws,n=25):
+        for w in ws:
+            for c in w.descendants(class_name="SysListView32"):
+                try:
+                    k=c.item_count(); cols=c.column_count(); print(f"   LIST rows={k}")
+                    for i in range(min(k,n)): print("     |"," | ".join(c.get_item(i,j).text() for j in range(cols)))
+                except Exception as e: print("list err",str(e)[:100])
+    def tabs(s,label,names=("next","local","files"),n=15):
+        for t in names: s.tab(t); s.state(label+" tab "+t,log=0); s.lists(n)
+R=random.Random(7)
+DOC=Path.home()/"Documents"/"Papers"
+DB=Path.home()/"family.brodalf"
+def mk(p,n): p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes(R.randbytes(n))
+def make_pc(PIC):
+    for y in (2024,2025,2026):
+        for i in range(25): mk(PIC/f"{y}"/f"IMG_{y}_{i:03}.jpg", R.randint(50_000,900_000))
+    for t in ("Taxes","Letters","Work/Plans"):
+        for i in range(20): mk(DOC/t/f"{t[:3]}{i:02}.docx", R.randint(2000,60000))
+def newdb(app,PIC):
+    app.press("New database")
+    for p in (DOC,PIC): app.press("Add a folder"); app.path_dialog(p,"Choose")
+    app.press("Next"); app.path_dialog(DB,"Save"); app.idle()
+def setup_drive(app,label,mb=6000):
+    d=Drive(label,mb=mb); time.sleep(4); app.press("Set it up"); app.press("Set up drive"); time.sleep(1.5); app.press("Back up now"); app.idle(); return d
+def swap_letter(drv,new):
+    old=drv.letters[0]; drv.plug(); diskpart([f"select volume {old}",f"remove letter={old}",f"assign letter={new}"]); drv.letters=[new]; time.sleep(2)
+def run(*fs):
+    for f in fs: step(f.__name__); attempt(f)

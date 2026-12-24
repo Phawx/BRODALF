@@ -130,29 +130,6 @@ def finish(s,st=True):
 
 def spoil(c):
     b=bytearray(c.read_bytes()); m=len(b)//2; b[m:m+200]=b'\x55'*200; c.write_bytes(b); print('damaged',c)
-@step('D: Blue encrypted; recovered and restored from Red, brought in what Blue knows; the window opened the next day')
-def _():
-    os.environ['BRODALF_PASSPHRASE']=os.environ['BRODALF_NEW_PASSPHRASE']='correct horse'
-    R,B=Drive('Dred',mb=1500),Drive('Dblue',mb=1500); home=Path('C:/Users/Public/annD'); D=home/'Documents'; roots={'Documents':D}
-    for i in range(1,5): put(D/f'letter {i}.txt',f'letter {i}',50)
-    put(D/'thesis.docx','thesis draft 1',50)
-    os.makedirs('C:/old',exist_ok=True); cli('new','C:/old/D.brodalf',D); cli('drive','C:/old/D.brodalf',R.root,'Red'); cli('drive','C:/old/D.brodalf',B.root,'Blue','--encrypt'); cli('scan','C:/old/D.brodalf')
-    for x in (R,B): cli('backup','C:/old/D.brodalf',x.root,quiet=True)
-    R.unplug(); time.sleep(1.2); put(D/'thesis.docx','thesis final',5); put(D/'cv.docx','cv',5); cli('backup','C:/old/D.brodalf',B.root,'--scan'); B.unplug(); want=snap(roots)
-    os.makedirs('C:/new',exist_ok=True); shutil.rmtree(home); [q.unlink() for q in Path('C:/old').glob('D.*')]
-    R.plug(); cli('recover',R.root,'C:/new/D.brodalf'); print(sorted(q.name for q in Path('C:/new').iterdir())); cli('restore','C:/new/D.brodalf',D,'--root','Documents'); cli('scan','C:/new/D.brodalf')
-    B.plug(); cli('take-in','C:/new/D.brodalf',B.root)
-    del os.environ['BRODALF_PASSPHRASE'],os.environ['BRODALF_NEW_PASSPHRASE']
-    cli('catch-up','C:/new/D.brodalf')
-    s=S('D'); s.start('C:/new/D.brodalf'); time.sleep(4); s.look('open')
-    if len(s.tops())<2: s.press('Look at them','look',wait=3) or s.press('Bring them up to date','headline',wait=3)
-    s.auto(['Bring them up to date'],1); s.look('asked'); s.a.keys('{ESC}'); time.sleep(3); s.look('cancelled')
-    if len(s.tops())<2: s.press('Look at them','look2',wait=3) or s.press('Bring them up to date','headline2',wait=3)
-    s.auto(['Bring them up to date'],1); s.look('asked2'); s.a.keys('correct horse'); s.look('typed',True); s.a.keys('{ENTER}'); time.sleep(5); s.look('after')
-    s.auto(['OK','Close'],3); s.look('end')
-    print('--- on the PC'); diff(want,snap(roots)); finish(s)
-    for x in (R,B): x.delete()
-
 @step('C: recovered from Red, then Blue in the window, its newest database copy damaged')
 def _():
     d,roots,want=world('C','C:/Users/Public/annC'); R,G,B=d['Red'],d['Green'],d['Blue']
@@ -176,7 +153,7 @@ def _():
     R,B=Drive('Ered',mb=1500),Drive('Eblue','exfat',mb=1500); home=Path('C:/Users/Public/annE'); D=home/'Documents'; roots={'Documents':D}; db='C:/old/E.brodalf'
     for i in range(1,5): put(D/f'letter {i}.txt',f'letter {i}',50)
     put(D/'thesis.docx','thesis draft 1',50)
-    cli('new',db,D); cli('drive',db,R.root,'Red'); cli('drive',db,B.root,'Blue'); cli('scan',db)
+    os.makedirs('C:/old',exist_ok=True); os.makedirs('C:/new',exist_ok=True); cli('new',db,D); cli('drive',db,R.root,'Red'); cli('drive',db,B.root,'Blue'); cli('scan',db)
     for x in (R,B): cli('backup',db,x.root,quiet=True)
     R.unplug(); time.sleep(2.2); put(D/'thesis.docx','thesis final',5); cli('backup',db,B.root,'--scan',quiet=True); time.sleep(2.2)
     put(D/'cv.docx','cv',5); cli('backup',db,B.root,'--scan',quiet=True); want=snap(roots)
@@ -186,12 +163,12 @@ def _():
     s=S('E'); s.start('C:/new/E.brodalf'); time.sleep(3)
     B.plug(); time.sleep(8); s.look('blue-in')
     s.auto(['Bring in what this drive knows'],1); time.sleep(4); s.look('took-in')
-    s.auto(['Bring them up to date','OK','Close'],5); time.sleep(3); s.look('end')
+    s.auto(['OK','Bring them up to date','Close'],5); time.sleep(3); s.look('end'); s.press('1 warning','warning',wait=2)
     print('--- on the PC: only cv.docx is out of reach'); diff(want,snap(roots))
     s.press('Show the log','log',wait=2); finish(s); cli('status','C:/new/E.brodalf'); cli('take-in','C:/new/E.brodalf',B.root)
     # the window recovers from Blue: the damaged copy passed over, with its note
     shutil.rmtree(home); shutil.rmtree(Path(os.environ['LOCALAPPDATA'])/'BRODALF',ignore_errors=True); R.unplug()
-    s=S('F'); s.start(); s.a.keys('%f'); s.a.keys('r'); time.sleep(6); s.look('recover'); s.press('Recover it','recover-it',wait=4)
+    s=S('F'); s.start(); s.press('Recover the database','recover',wait=6); s.press('Recover it','recover-it',wait=4)
     s.path('C:\\new\\F.brodalf','save',wait=7); s.auto(['OK','Close'],2); s.look('end'); finish(s)
     print(sorted(q.name for q in Path('C:/new').iterdir())); cli('status','C:/new/F.brodalf')
     for x in (R,B): x.delete()

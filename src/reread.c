@@ -317,32 +317,53 @@ void bd_rereads_free(bd_rereads *r)
 /* ---- dealt with --------------------------------------------------------------- */
 
 /* The file with these contents is known. */
-static int reread_known(sqlite3_stmt *q, const bd_reread *r)
+static int reread_known(sqlite3_stmt *q, const bd_reread *r, const char *hash)
 {
     sqlite3_reset(q);
     sqlite3_bind_text(q, 1, r->source, -1, SQLITE_STATIC);
     sqlite3_bind_text(q, 2, r->rel, -1, SQLITE_STATIC);
-    sqlite3_bind_text(q, 3, r->hash, -1, SQLITE_STATIC);
+    sqlite3_bind_text(q, 3, hash, -1, SQLITE_STATIC);
     int known = sqlite3_step(q) == SQLITE_ROW;
     sqlite3_reset(q);
     return known;
 }
 
-int64_t bd_rereads_unknown(bd_catalog *cat, const char *dir, const uint8_t *key)
+typedef struct { const bd_reread *r; } of_file;
+
+static int same_file(const bd_reread *a, const bd_reread *b)
+{
+    int c = strcmp(a->source, b->source);
+    return c ? c : strcmp(a->rel, b->rel);
+}
+
+/* The last of a file first. */
+static int by_file(const void *a, const void *b)
+{
+    const bd_reread *x = ((const of_file *)a)->r, *y = ((const of_file *)b)->r;
+    int c = same_file(x, y);
+    return c ? c : by_time(y, x);
+}
+
+int64_t bd_rereads_unknown(bd_catalog *cat, const char *dir, const uint8_t *key, int64_t *before)
 {
     bd_rereads all;
     sqlite3_stmt *q;
     int64_t n = 0;
     bd_rereads_read(dir, key, &all);
     n = all.locked;
-    if (all.n && sqlite3_prepare_v2(cat->db, BD_SQL_REREAD_KNOWN, -1, &q, NULL) == SQLITE_OK) {
+    *before = 0;
+    of_file *f = calloc(all.n + 1, sizeof(*f));
+    for (size_t i = 0; f && i < all.n; i++) f[i].r = &all.v[i];
+    if (f) qsort(f, all.n, sizeof(*f), by_file);
+    if (all.n && f && sqlite3_prepare_v2(cat->db, BD_SQL_REREAD_KNOWN, -1, &q, NULL) == SQLITE_OK) {
         for (size_t i = 0; i < all.n; i++) {
-            int again = 0; /* one file, read again by several backups */
-            for (size_t k = i + 1; k < all.n && !again; k++) again = strcmp(all.v[i].rel, all.v[k].rel) == 0 && strcmp(all.v[i].source, all.v[k].source) == 0;
-            n += !again && !reread_known(q, &all.v[i]);
+            if ((i && same_file(f[i].r, f[i - 1].r) == 0) || reread_known(q, f[i].r, f[i].r->hash)) continue;
+            n++;
+            *before += reread_known(q, f[i].r, f[i].r->was);
         }
         sqlite3_finalize(q);
     }
+    free(f);
     bd_rereads_free(&all);
     return n;
 }
@@ -361,7 +382,7 @@ static int tidy_cb(void *ctx, const char *rel, const bd_stat_t *st)
     sqlite3_bind_int64(t->job, 1, job);
     int ours = t->looked && sqlite3_step(t->job) == SQLITE_ROW, done = 1;
     for (size_t i = 0; i < t->all->n && done && !ours; i++)
-        if (t->all->v[i].job_uid == job) done = reread_known(t->known, &t->all->v[i]);
+        if (t->all->v[i].job_uid == job) done = reread_known(t->known, &t->all->v[i], t->all->v[i].hash);
     if (done && (t->drop[t->n] = bd_path_join(t->dir, rel)) != NULL) t->n++;
     return 0;
 }

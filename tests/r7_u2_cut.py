@@ -101,8 +101,10 @@ def spared():
     run("backup", "a.brodalf", p("d0"), p("d1"), "--scan")
     old = pc_files()
     edit(["Docs/o0.txt", "Docs/o1.txt", "Docs/later.txt"])
+    run("scan", "a.brodalf")
+    edit(["Docs/o1.txt", "Docs/later.txt"])  # and once more after the scan: still one file each
     state = pc_files()
-    run("backup", "a.brodalf", p("d1"), "--scan", cut_after=0)
+    run("backup", "a.brodalf", p("d1"), cut_after=0)
     whole = temps("d1")
     half = top("d1") + "/Docs/half.txt" + TMP
     put(half, os.urandom(500))

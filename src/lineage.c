@@ -419,11 +419,13 @@ bd_status bd_catalog_copy_lacks(bd_catalog *cat, const char *path, bd_copy_lacks
     bd_look_close(&l);
     /* Files edited after the scan, that the backup read again. */
     char *dir = s == BD_OK ? bd_folder_of(path) : NULL;
-    int64_t again = dir && *dir ? bd_rereads_unknown(cat, dir, cat->have_key ? cat->key : NULL) : 0;
+    int64_t before = 0, again = dir && *dir ? bd_rereads_unknown(cat, dir, cat->have_key ? cat->key : NULL, &before) : 0;
     free(dir);
     if (again) {
         out->anything = out->cut = 1;
-        if (again > out->newer_files) out->newer_files = again;
+        /* The others the copy knows as the scan had them: counted above. */
+        out->newer_files += before;
+        if (again > out->new_files + out->newer_files) out->newer_files = again - out->new_files;
     }
     return s;
 }

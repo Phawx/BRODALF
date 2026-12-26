@@ -433,7 +433,7 @@ void bd_reread_flush(bd_reread_list *l); /* before the copies it names get their
 void bd_reread_close(bd_reread_list *l);
 int bd_rereads_read(const char *dir, const uint8_t *key, bd_rereads *out); /* in the order of the time; -1 not all could be read */
 void bd_rereads_free(bd_rereads *r);
-int64_t bd_rereads_unknown(bd_catalog *cat, const char *dir, const uint8_t *key); /* files whose last such contents the database does not know */
+int64_t bd_rereads_unknown(bd_catalog *cat, const char *dir, const uint8_t *key, int64_t *before); /* files whose last such contents the database does not know; before: of them, how many it knows as the scan before had them */
 void bd_rereads_tidy(bd_catalog *cat, int64_t media_id); /* lists that a copy of the database there knows all of go */
 #define BD_SQL_REREAD_KNOWN                                                                                 \
     "SELECT 1 FROM versions v WHERE v.hash=?3 AND v.node_id IN (SELECT n.id FROM nodes n WHERE n.source_id=(SELECT id FROM sources WHERE name=?1)" \

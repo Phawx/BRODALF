@@ -11641,6 +11641,7 @@ static void read_set_names(wchar_t (*on)[160], drive_list *dl, int add, bd_set_d
 }
 
 static figures *g_figs; /* the window's: the last ones read */
+static int not_taken_newer(const figures *f); /* below */
 static void later_files_words(wchar_t *out, size_t cap);
 static int64_t unlisted_words(wchar_t *out, size_t cap);
 static unsigned g_figs_gen; /* one more each time g_figs is replaced or changed */
@@ -14524,7 +14525,7 @@ static void update_drives_label(void)
     wcscpy(risk, T(L"Files at ris&k..."));
     if (g_figs && g_figs->has_risk && g_figs->risk.files_at_risk > 0)
         swprintf(risk, 64, T(L"Files at ris&k (%ls)..."), count_str(g_figs->risk.files_at_risk, (wchar_t[COUNT_CAP]){0}));
-    else if (g_figs && g_figs->has_risk)
+    else if (g_figs && g_figs->has_risk && not_taken_newer(g_figs) < 0)
         wcscpy(risk, T(L"Files at ris&k (none)..."));
     int changed = set_text_changed(g_buttons[6], risk);
     if (g_header && header_height(hr.right) != hr.bottom) changed = 1;

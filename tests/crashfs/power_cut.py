@@ -1100,11 +1100,11 @@ def cut_backup(scen, run, cat, skip, args=()):
 
 
 def whole_on(drive, want, sizes=None):
-    """The files of want (path: hash) whose contents are on the drive under
-    a real name; with sizes (path: bytes), encrypted ones, told by the size
+    """The files of want (path: hash) whose contents are on the drive, under
+    a real name or still a temp name; with sizes (path: bytes), encrypted ones, told by the size
     at the place where a new file goes."""
     if sizes is None:
-        there = {h for p, h in tree(drive, skip_scratch=True).items() if "/" in p}
+        there = {h for p, h in tree(drive).items() if "/" in p}
         return {p for p, h in want.items() if h in there}
     out = set()
     for folder in glob.glob(os.path.join(drive, "BRODALF", "*", "src")):
@@ -1539,8 +1539,11 @@ class TakeIn(Scenario):
         return ["take-in", CAT, os.path.join(base, "drive")]
 
     def state(self, case, base, variant, bad):
-        if tree(os.path.join(base, "drive")) != tree(os.path.join(case.snap, "drive")):
+        if self.names_given(case, base) != tree(os.path.join(case.snap, "drive")):
             bad.append("the drive changed")
+
+    def names_given(self, case, base):
+        return tree(os.path.join(base, "drive"))
 
     def afterwards(self, case, base, ctx, bad):
         rc, out = case.cli_run(base, self.cmd(base), ctx.get("env"))
@@ -1884,6 +1887,16 @@ class TakeInCut(TakeIn):
         cut_backup(self, run, other, 20, ["--scan"])
         for p in glob.glob(os.path.join(run, "cat", "other*")):
             os.remove(p)
+
+    def names_given(self, case, base):
+        """As it was before the whole files got their proper names."""
+        was, now = tree(os.path.join(case.snap, "drive")), tree(os.path.join(base, "drive"))
+        for p, h in was.items():
+            if p.endswith(".brodalf-tmp") and p not in now:
+                q = [q for q in now if q not in was and now[q] == h]
+                if q:
+                    now[p] = now.pop(q[0])
+        return now
 
     def afterwards(self, case, base, ctx, bad):
         whole = whole_on(os.path.join(base, "drive"), case.src_tree)

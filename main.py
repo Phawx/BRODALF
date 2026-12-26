@@ -17,16 +17,16 @@ def round(n):
     print("ROUND",n)
     A["Red"].unplug(); time.sleep(2)
     w("Documents/thesis.docx",(f"thesis afternoon {n}"*400).encode()); w(f"Documents/new-chapter-{n}.docx",(f"new chapter {n}"*400).encode())
-    time.sleep(70)
+    time.sleep(20)
     s().app.win.minimize(); time.sleep(2); s().app.win.restore(); time.sleep(3); A["Red"].plug(); time.sleep(5); s().settle(["Check every copy"]); s().shot(f"r{n}-edited"); s().say(f"r{n} edited"); 
-    s().app.button("Back up..."); time.sleep(1); s().shot(f"r{n}-menu")
+    s().app.win.set_focus(); time.sleep(1); s().app.button("Back up..."); time.sleep(1); s().shot(f"r{n}-menu")
     s().app.keys("{DOWN}"); s().shot(f"r{n}-menu2"); s().app.keys("{ENTER}"); time.sleep(3); s().settle(); s().shot(f"r{n}-after"); s().say(f"r{n} after backup")
     drivecheck(ALL,"after"); pc=tree(PC)
     for k in ("Documents/thesis.docx",f"Documents/new-chapter-{n}.docx"): print("ROUND",n,k,"on Red, on Blue:",onred(pc[k]))
 @step
 def round1(): round(1)
 @step
-def round2(): scan(s()); untilgreen(s(),"between",CK); round(2)
+def round2(): untilgreen(s(),"between",CK); round(2)
 @step
 def disaster():
     s().app.close(); a=tree(PC)
@@ -36,7 +36,8 @@ def behind():
     """an older version put back, never backed up; the database recovered from a drive"""
     shutil.move(str(PC)+"-gone",str(PC)); A["s"]=S(); s().settle(); scan(s()); untilgreen(s(),"b0",CK)
     for d in ALL: d.unplug()
-    w("Documents/doc1.txt","version two, never on a drive"); scan(s()); two=(PC/"Documents/doc1.txt").read_bytes()
+    time.sleep(3); s().settle()
+    w("Documents/doc1.txt","version two, never on a drive"); s().settle(); scan(s()); two=(PC/"Documents/doc1.txt").read_bytes()
     w("Documents/doc1.txt","version three"); scan(s())
     for d in ALL: d.plug()
     time.sleep(3); s().settle(); untilgreen(s(),"b1",CK); s().app.close(); w("Documents/doc1.txt",two)

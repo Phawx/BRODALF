@@ -1,0 +1,384 @@
+
+===== storyL
+$ brodalf-cli new C:\Users\Public\work\family.brodalf C:\Users\Public\work\Documents C:\Users\Public\work\Pictures
+will back up C:\Users\Public\work\Documents
+will back up C:\Users\Public\work\Pictures
+created C:\Users\Public\work\family.brodalf (database dcdc78d7-2af7-42eb-977b-3453d3237aea)
+scan it next:  brodalf-cli scan C:\Users\Public\work\family.brodalf
+[exit 0]
+
+$ brodalf-cli option C:\Users\Public\work\family.brodalf reserve_mb 20
+reserve_mb      20   space kept free on every drive so the newest database always fits there
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Public\work\family.brodalf Z:\ Red --new
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Users\Public\work\family.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Public\work\family.brodalf Y:\ Blue --new
+set up Y:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Users\Public\work\family.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli scan C:\Users\Public\work\family.brodalf
+  scanning C:\Users\Public\work\Documents
+  scanning C:\Users\Public\work\Pictures
+scanned 240 files in 11 folders: 240 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\work\family.brodalf Red
+backup: 240 copied (61 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  240 of 240 files, 61 MB of 61 MB, on "Red"; 240 written, not read back yet
+backup 2: [....................]   0%  0 of 240 files, 0 bytes of 61 MB
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\work\family.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\work\family.brodalf Blue
+backup: 240 copied (61 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  240 of 240 files, 61 MB of 61 MB, on "Red"; 240 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  240 of 240 files, 61 MB of 61 MB, on "Blue"; 240 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\work\family.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+
+DriveLetter FriendlyName FileSystemType DriveType HealthStatus OperationalStatus SizeRemaining      Size
+----------- ------------ -------------- --------- ------------ ----------------- -------------      ----
+Z           Red          exFAT          Fixed     Healthy      OK                    898.59 MB 898.75 MB
+
+
+
+$ brodalf-cli drive C:\Users\Public\work\family.brodalf Z:\ --wiped Red --yes
+set up Z:\ again as "Red"; its 240 old copies are marked missing, and the next backup copies those files to it again
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\work\family.brodalf Red --scan --accept-changes
+  scanning C:\Users\Public\work\Documents
+  scanning C:\Users\Public\work\Pictures
+scanned 288 files in 13 folders: 48 new, 24 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 288 copied (96 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  288 of 288 files, 96 MB of 96 MB, on "Red"; 288 written, not read back yet
+backup 2: [++++++++++++........]  63%  216 of 288 files, 60 MB of 96 MB, on "Blue"; 216 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\work\family.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli check C:\Users\Public\work\family.brodalf Red
+check: 288 copies: 288 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+L: whole on Red: 288 of 288
+*** the PC is gone
+windows: [('BRODALF', 'BrodalfMain')]
+shot 01-recover
+--- dialog 01-recover: 'BRODALF' buttons ['Recover it', 'Cancel']
+    Static:'Recover your database from the drive Blue (Y:)?'
+    Static:'The newest copy there is version 8, saved 12/26/2026 9:51 PM (today). BRODALF copies it to this PC and opens it; nothing on the drive changes. What was backed up after it was saved is not in it: the scan that follows finds what changed since.'
+    Button:'Recover it'
+    Button:'Cancel'
+    Button:'Close'
+   press Recover it
+shot 02-recover
+--- dialog 02-recover: 'Choose where to keep your database on this PC' buttons ['Save', 'Cancel']
+    Toolbar:'Command Module'
+    Button:'&Help'
+    SplitButton:'Details'
+    Button:'View Slider'
+    Button:'Organize'
+    Button:'New folder'
+    Pane:'Control Host'
+    TreeView:'Navigation Pane'
+    Button:'Line up'
+    Thumb:'Position'
+    Button:'Page down'
+    Button:'Line down'
+    TreeItem:'Desktop'
+    TreeItem:'Home'
+    TreeItem:'Gallery'
+    TreeItem:'Start of Quick Access - Desktop (pinned)'
+    TreeItem:'Downloads (pinned)'
+    TreeItem:'Documents (pinned)'
+    TreeItem:'Pictures (pinned)'
+    TreeItem:'Music (pinned)'
+    TreeItem:'End of Quick Access - Videos (pinned)'
+    TreeItem:'This PC'
+    TreeItem:'Temp (D:)'
+    TreeItem:'Network'
+    Pane:'Shell Folder View'
+    ListBox:'Items View'
+    Header:'Header'
+    SplitButton:'Name'
+    Button:'Filter dropdown'
+    SplitButton:'Date modified'
+    Button:'Filter dropdown'
+    SplitButton:'Type'
+    Button:'Filter dropdown'
+    SplitButton:'Size'
+    Button:'Filter dropdown'
+    ListItem:'Visual Studio 18'
+    Edit:'Name'
+    Edit:'Date modified'
+    Edit:'Type'
+    Edit:'Size'
+    Static:'File name:'
+    ComboBox:'File name:'
+    Edit:'File name:'
+    Button:'Open'
+    Static:'Save as type:'
+    ComboBox:'Save as type:'
+    Button:'Open'
+    TreeView:'Save Fields'
+    TreeView:'Application Controls'
+    Button:'Hide Folders'
+    Button:'Save'
+    Button:'Cancel'
+    Toolbar:'Navigation buttons'
+    Button:'Back (Alt + Left Arrow)'
+    Button:'Forward (Alt + Right Arrow)'
+    Button:'Recent locations'
+    Toolbar:'Up band'
+    Button:'Up to "Desktop" (Alt + Up Arrow)'
+    Progress:'Loading'
+    Toolbar:'Address: Documents'
+    SplitButton:'All locations'
+    SplitButton:'Documents'
+    Toolbar:'Address band'
+    Button:'Previous Locations'
+    Button:'Refresh "Documents" (F5)'
+    Edit:'\r'
+    Button:'Search'
+    Menu:'System'
+    MenuItem:'System'
+    Button:'Close'
+   path C:\Users\Public\work\family.brodalf
+shot 03-recover
+--- dialog 03-recover: 'BRODALF' buttons ['It is somewhere else: choose where...', 'Restore it from my backup drives...', 'Leave it for now']
+    Image:'MainInstructionIcon'
+    Static:'"Documents" cannot be found'
+    Static:'C:\\Users\\Public\\work\\Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.'
+    Button:'It is somewhere else: choose where...'
+    Button:'Restore it from my backup drives...'
+    Button:'Leave it for now'
+    Button:'Close'
+   press Restore it
+shot 04-recover
+--- dialog 04-recover: 'BRODALF' buttons ['Back where it was', 'Into another folder...', 'Cancel']
+    Static:'Where should "Documents" go?'
+    Button:'Back where it was'
+    Button:'Into another folder...'
+    Button:'Cancel'
+    Button:'Close'
+   press Back where it was
+shot 05-recover
+--- dialog 05-recover: 'BRODALF' buttons ['It is somewhere else: choose where...', 'Restore it from my backup drives...', 'Leave it for now']
+    Image:'MainInstructionIcon'
+    Static:'"Pictures" cannot be found'
+    Static:'C:\\Users\\Public\\work\\Pictures was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.'
+    Button:'It is somewhere else: choose where...'
+    Button:'Restore it from my backup drives...'
+    Button:'Leave it for now'
+    Button:'Close'
+   press Restore it
+shot 06-recover
+--- dialog 06-recover: 'BRODALF' buttons ['Back where it was', 'Into another folder...', 'Cancel']
+    Static:'Where should "Pictures" go?'
+    Button:'Back where it was'
+    Button:'Into another folder...'
+    Button:'Cancel'
+    Button:'Close'
+   press Back where it was
+shot 07-recovered
+--- main: recovered
+   | &Scan now
+   | &Back up...
+   | &Check drive...
+   | &Restore...
+   | &Drives...
+   | Settin&gs...
+   | Files at ris&k (none)...
+   | Check Blue
+   | Change...
+   | Add another drive...
+   | -	recovered
+   | 1 warning: show it
+   | Add backup root...
+   | Star it
+   | Encrypt it...
+   | What to leave out...
+   | More ▾
+   | C:\Users\Public\work\Documents
+   | 3 items
+   | Hide the log
+   | Close
+   | 9:52:06 PM   Database recovered from the drive Blue (Y:), the copy saved 12/26/2026 9:51 PM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.
+   |   9:52:06 PM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.
+   |   9:52:06 PM   1 backup drive is plugged in.
+   |   9:52:06 PM   Blue is plugged in.
+   |   9:52:06 PM   Scanning C:\Users\Public\work\Documents
+   |   9:52:06 PM   Backup root C:\Users\Public\work\Documents cannot be reached, so i
+   | Database: family.brodalf
+shot 08-plugged-in
+--- main: plugged-in
+   | &Scan now
+   | &Back up...
+   | &Check drive...
+   | &Restore...
+   | &Drives...
+   | Settin&gs...
+   | Files at ris&k (240)...
+   | Unplug the backup drives
+   | 0	hit:1
+-	recovered
+   | This PC is clean...
+   | 1 more warning
+   | Add backup root...
+   | Star it
+   | Encrypt it...
+   | What to leave out...
+   | More ▾
+   | C:\Users\Public\work\Documents
+   | 3 items
+   | Hide the log
+   | Close
+   | 9:52:06 PM   Database recovered from the drive Blue (Y:), the copy saved 12/26/2026 9:51 PM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.
+   |   9:52:06 PM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.
+   |   9:52:06 PM   1 backup drive is plugged in.
+   |   9:52:06 PM   Blue is plugged in.
+   |   9:52:06 PM   Scanning C:\Users\Public\work\Documents
+   |   9:52:06 PM   Backup root C:\Users\Public\work\Documents cannot be reached, so i
+   | Database: family.brodalf
+shot 09-plugged
+--- dialog 09-plugged: 'BRODALF' buttons ['Unplug the backup drives', 'This PC is clean, or it was not ransomware...', 'Close']
+    Image:'MainInstructionIcon'
+    Static:'Red looks hit by ransomware'
+    Static:'Other files or contents are where its copies were, so they do not count, and nothing is written to it.\n\nIf it was not you, ransomware may still run on this PC, and it encrypts every drive it finds. Do this, in this order:\n\n1. Unplug every backup drive now.\n2. Clean this PC.\n3. Plug in one drive at a time: BRODALF checks it, and restores your files.'
+    Button:'Unplug the backup drives'
+    Button:'This PC is clean, or it was not ransomware...'
+    Button:'Close'
+    Button:'Close'
+   press Close
+shot 10-after-plug
+--- main: after-plug
+   | &Scan now
+   | &Back up...
+   | &Check drive...
+   | &Restore...
+   | &Drives...
+   | Settin&gs...
+   | Files at ris&k (240)...
+   | Unplug the backup drives
+   | 0	hit:1
+-	recovered
+   | This PC is clean...
+   | 1 more warning
+   | Add backup root...
+   | Star it
+   | Encrypt it...
+   | What to leave out...
+   | More ▾
+   | C:\Users\Public\work\Documents
+   | 3 items
+   | Hide the log
+   | Close
+   | 9:52:06 PM   Database recovered from the drive Blue (Y:), the copy saved 12/26/2026 9:51 PM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.
+   |   9:52:06 PM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.
+   |   9:52:06 PM   1 backup drive is plugged in.
+   |   9:52:06 PM   Blue is plugged in.
+   |   9:52:06 PM   Scanning C:\Users\Public\work\Documents
+   |   9:52:06 PM   Backup root C:\Users\Public\work\Documents cannot be reached, so i
+   | Database: family.brodalf
+NO main button Bring in what ['&Scan now', '&Back up...', '&Check drive...', '&Restore...', '&Drives...', 'Settin&gs...', 'Files at ris&k (240)...', 'Unplug the backup drives', 'This PC is clean...', '1 more warning', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Hide the log', 'Close']
+NO main button Look at them ['&Scan now', '&Back up...', '&Check drive...', '&Restore...', '&Drives...', 'Settin&gs...', 'Files at ris&k (240)...', 'Unplug the backup drives', 'This PC is clean...', '1 more warning', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Hide the log', 'Close']
+NO main button Bring them up ['&Scan now', '&Back up...', '&Check drive...', '&Restore...', '&Drives...', 'Settin&gs...', 'Files at ris&k (240)...', 'Unplug the backup drives', 'This PC is clean...', '1 more warning', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Hide the log', 'Close']
+NO main button Continue the restore ['&Scan now', '&Back up...', '&Check drive...', '&Restore...', '&Drives...', 'Settin&gs...', 'Files at ris&k (240)...', 'Unplug the backup drives', 'This PC is clean...', '1 more warning', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Hide the log', 'Close']
+shot 11-L after Red
+--- main: L after Red
+   | &Scan now
+   | &Back up...
+   | &Check drive...
+   | &Restore...
+   | &Drives...
+   | Settin&gs...
+   | Files at ris&k (240)...
+   | Unplug the backup drives
+   | 0	hit:1
+-	recovered
+   | This PC is clean...
+   | 1 more warning
+   | Add backup root...
+   | Star it
+   | Encrypt it...
+   | What to leave out...
+   | More ▾
+   | C:\Users\Public\work\Documents
+   | 3 items
+   | Hide the log
+   | Close
+   | 9:52:06 PM   Database recovered from the drive Blue (Y:), the copy saved 12/26/2026 9:51 PM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.
+   |   9:52:06 PM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.
+   |   9:52:06 PM   1 backup drive is plugged in.
+   |   9:52:06 PM   Blue is plugged in.
+   |   9:52:06 PM   Scanning C:\Users\Public\work\Documents
+   |   9:52:06 PM   Backup root C:\Users\Public\work\Documents cannot be reached, so i
+   | Database: family.brodalf
+JUDGE L: lost PC had 288, whole on ['Red', 'Blue'] 288; back as last 216; NOT back [('D/Letters\\doc 009.docx', 'other'), ('D/Letters\\doc 018.docx', 'other'), ('D/Letters\\doc 042.docx', 'other'), ('D/Letters\\doc 051.docx', 'other'), ('D/Letters\\doc 054.docx', 'other'), ('D/Letters\\doc 081.docx', 'other'), ('D/New 24\\fresh 00.txt', 'absent'), ('D/New 24\\fresh 01.txt', 'absent'), ('D/New 24\\fresh 02.txt', 'absent'), ('D/New 24\\fresh 03.txt', 'absent'), ('D/New 24\\fresh 04.txt', 'absent'), ('D/New 24\\fresh 05.txt', 'absent'), ('D/New 24\\fresh 06.txt', 'absent'), ('D/New 24\\fresh 07.txt', 'absent'), ('D/New 24\\fresh 08.txt', 'absent')] extra []
+$ brodalf-cli need C:\Users\Public\work\family.brodalf
+note: drive "Red" has a copy of this database that was used apart from this one, on another PC or before
+this one was recovered (written 2026-12-26 21:51): it knows backups that this one does not.
+This one does not know the last backup of 72 files there (48 new, 24 changed since).
+Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in C:\Users\Public\work\family.brodalf Red
+note: drive "Red" looks hit by ransomware: other files or contents are where its copies were. Its
+copies do not count, and nothing is written to it. Unplug it now, and plug in none of your other
+backup drives until this PC is clean. Then plug it in and check it; the copies that are whole count
+again, and the next backup writes the others again:
+  brodalf-cli check C:\Users\Public\work\family.brodalf Z:\
+240 of 240 files (61 MB) have fewer than 2 copies in 2 places
+none of your drives can help: set up another drive, on another disk than your files (your goal
+is 2 copies of every file, each on a separate disk, but only 1 of your drives counts: 1 drive more)
+  brodalf-cli drive C:\Users\Public\work\family.brodalf <drive folder> <name>
+(brodalf-cli drives C:\Users\Public\work\family.brodalf says why a drive does not count)
+which files: brodalf-cli at-risk C:\Users\Public\work\family.brodalf
+[exit 2]
+
+$ brodalf-cli check C:\Users\Public\work\family.brodalf Red
+note: drive "Red" has a copy of this database that was used apart from this one, on another PC or before
+this one was recovered (written 2026-12-26 21:51): it knows backups that this one does not.
+This one does not know the last backup of 72 files there (48 new, 24 changed since).
+Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in C:\Users\Public\work\family.brodalf Red
+  damaged on drive: Documents/Letters/doc 009.docx
+  damaged on drive: Documents/Letters/doc 018.docx
+  damaged on drive: Documents/Letters/doc 042.docx
+  damaged on drive: Documents/Letters/doc 051.docx
+  damaged on drive: Documents/Letters/doc 054.docx
+  damaged on drive: Documents/Letters/doc 081.docx
+  damaged on drive: Documents/Tax/doc 001.docx
+  damaged on drive: Documents/Tax/doc 016.docx
+  damaged on drive: Documents/Tax/doc 037.docx
+  damaged on drive: Documents/Tax/doc 058.docx
+  damaged on drive: Documents/Tax/doc 064.docx
+  damaged on drive: Documents/Tax/doc 070.docx
+  damaged on drive: Documents/Tax/doc 076.docx
+  damaged on drive: Documents/Tax/doc 100.docx
+  damaged on drive: Documents/Tax/doc 109.docx
+  damaged on drive: Documents/Work/2025/doc 035.docx
+  damaged on drive: Documents/Work/2025/doc 038.docx
+  damaged on drive: Documents/Work/2025/doc 053.docx
+  damaged on drive: Documents/Work/2025/doc 071.docx
+  damaged on drive: Documents/Work/2025/doc 083.docx
+  damaged on drive: Documents/Work/2025/doc 089.docx
+  damaged on drive: Documents/Work/2025/doc 098.docx
+  damaged on drive: Documents/Work/2025/doc 107.docx
+  damaged on drive: Documents/Work/2025/doc 116.docx
+  every copy on the drive was checked: those that read back right count again
+check: 240 copies: 216 read back ok, 24 damaged, 0 missing
+those copies no longer count; the next backup to this drive writes them again, if there is room on it
+[exit 2]
+

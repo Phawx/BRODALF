@@ -1,0 +1,314 @@
+
+===== first 21:41:57
+$ brodalf-cli new C:\Users\Public\db\family.brodalf C:\Users\Public\pc\Documents
+will back up C:\Users\Public\pc\Documents
+created C:\Users\Public\db\family.brodalf (database 4acb5e94-b916-41e0-8670-d1649f6ff45d)
+scan it next:  brodalf-cli scan C:\Users\Public\db\family.brodalf
+[exit 0]
+
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+   DIALOG 'BRODALF' | Use this drive for backups? / Red (Z:\) holds 1.7 GB, of which 18 MB is used. BRODALF does not know it as one of your backup drives. | buttons: ['Set it up as a backup drive', 'Not now', 'Never ask about this drive']
+shot 01-dlg
+   PRESS Set it up as a backup drive
+   DIALOG 'Name this drive' | Give the drive a name you will recognise on its label, like "Blue WD 4TB". / Encrypt the files on this drive (needs a passphrase) / Also hide the names of the files and folders on it / Neither choice can be changed later for this drive. | buttons: ['Set up drive', 'Cancel']
+shot 02-dlg
+   PRESS Set up drive
+   DIALOG 'BRODALF' | Back up to Red (Z:\) now, or test it first? / Some drives say they are bigger than they are and lose what goes past their real size. The test fills the 1.6 GB free on the drive, less what BRODALF keeps free there, and reads it back, which takes hours on a big drive. | buttons: ['Back up now', 'Test it first', 'Cancel']
+shot 03-dlg
+   PRESS Back up now
+   DIALOG 'BRODALF' | Use this drive for backups? / Blue (Y:\) holds 1.1 GB, of which 160 KB is used. BRODALF does not know it as one of your backup drives. | buttons: ['Set it up as a backup drive', 'Not now', 'Never ask about this drive']
+shot 04-dlg
+   PRESS Set it up as a backup drive
+   DIALOG 'Name this drive' | Give the drive a name you will recognise on its label, like "Blue WD 4TB". / Encrypt the files on this drive (needs a passphrase) / Also hide the names of the files and folders on it / Neither choice can be changed later for this drive. | buttons: ['Set up drive', 'Cancel']
+shot 05-dlg
+   PRESS Set up drive
+   DIALOG 'BRODALF' | Back up to Blue (Y:\) now, or test it first? / Some drives say they are bigger than they are and lose what goes past their real size. The test fills the 1.1 GB free on the drive, less what BRODALF keeps free there, and reads it back, which takes hours on a big drive. | buttons: ['Back up now', 'Test it first', 'Cancel']
+shot 06-dlg
+   PRESS Back up now
+   BIG BUTTON: 'Check Blue' 
+   DIALOG 'BRODALF' | How should BRODALF check the drive? / None of the copies on Blue was checked since it was written (the oldest 12/26/2026 9:42 PM). Checking changes nothing there. | buttons: ['Check every copy', 'Check copies not checked lately', 'Cancel']
+shot 07-dlg
+   PRESS Check every copy
+   BIG BUTTON: 'Check Red' 
+   DIALOG 'BRODALF' | How should BRODALF check the drive? / None of the copies on Red was checked since it was written (the oldest 12/26/2026 9:42 PM). Checking changes nothing there. | buttons: ['Check every copy', 'Check copies not checked lately', 'Cancel']
+shot 08-dlg
+   PRESS Check every copy
+   BIG BUTTON: 'Change...' 
+   ORACLE morning: need exit 0: 0 of 7 files (0 bytes) have fewer than 2 copies in 2 places | big: 'Change...'
+   files 7, short of 2 real copies 0, false claims 0
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+
+===== round1 21:42:40
+ROUND 1
+shot 10-r1-edited
+--- window [r1 edited]
+    Button  '&Scan now'
+    Button  '&Back up...'
+    Button  '&Check drive...'
+    Button  '&Restore...'
+    Button  '&Drives...'
+    Button  'Settin&gs...'
+    Button  'Files at ris&k (none)...'
+    Button  'Change...'
+    Button  'Add another drive...'
+    Button  'Add backup root...'
+    Button  'Star it'
+    Button  'Encrypt it...'
+    Button  'What to leave out...'
+    Button  'More ▾'
+    Edit  'C:\\Users\\Public\\pc\\Documents'
+    Static  '7 items'
+    Button  'Hide the log'
+    Button  'Close'
+    Edit  '9:42:36 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n9:42:36 PM   2 backup drives are plugged in.\r\n9:42:36 PM   Blue is plugged in.\r\n9:42:36 PM   Red is plugged in.\r\n9:42:36 PM   Scanning C:\\Users\\Public\\pc\\Documents\r\n9:42:36 PM   Scan done: 7 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n9:42:41 PM   1 backup drive is plugged in.\r\n9:43:09 PM   2 backup drives are plugged in.\r\n9:43:10 PM   Red is plugged in.'
+    msctls_statusbar32  'Database: family.brodalf'
+shot 11-r1-menu
+shot 12-r1-menu2
+shot 13-r1-after
+--- window [r1 after backup]
+    Button  '&Scan now'
+    Button  '&Back up...'
+    Button  '&Check drive...'
+    Button  '&Restore...'
+    Button  '&Drives...'
+    Button  'Settin&gs...'
+    Button  'Files at ris&k (none)...'
+    Button  'Change...'
+    Button  'Add another drive...'
+    Button  'Add backup root...'
+    Button  'Star it'
+    Button  'Encrypt it...'
+    Button  'What to leave out...'
+    Button  'More ▾'
+    Edit  'C:\\Users\\Public\\pc\\Documents'
+    Static  '7 items'
+    Button  'Hide the log'
+    Button  'Close'
+    Edit  '9:42:36 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n9:42:36 PM   2 backup drives are plugged in.\r\n9:42:36 PM   Blue is plugged in.\r\n9:42:36 PM   Red is plugged in.\r\n9:42:36 PM   Scanning C:\\Users\\Public\\pc\\Documents\r\n9:42:36 PM   Scan done: 7 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n9:42:41 PM   1 backup drive is plugged in.\r\n9:43:09 PM   2 backup drives are plugged in.\r\n9:43:10 PM   Red is plugged in.\r\n9:43:20 PM   Backup to Blue done: nothing new to copy. Every copy that belongs there is on record; Check drive... reads the copies.'
+    msctls_statusbar32  'Database: family.brodalf'
+ROUND 1 Documents/thesis.docx on Red, on Blue: (False, False)
+ROUND 1 Documents/new-chapter-1.docx on Red, on Blue: (False, False)
+
+===== round2 21:43:24
+   BIG BUTTON: 'Change...' 
+   ORACLE between: need exit 0: 0 of 7 files (0 bytes) have fewer than 2 copies in 2 places | big: 'Change...'
+!!! CLAIMED ON Blue BUT NOT THERE: Documents/thesis.docx
+!!! CLAIMED ON Red BUT NOT THERE: Documents/thesis.docx
+   ! on the PC, not in the list: Documents/new-chapter-1.docx
+   files 8, short of 2 real copies 1, false claims 2
+!!! NEED SAYS FINE, SHORT 1
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+ROUND 2
+shot 15-r2-edited
+--- window [r2 edited]
+    Button  '&Scan now'
+    Button  '&Back up...'
+    Button  '&Check drive...'
+    Button  '&Restore...'
+    Button  '&Drives...'
+    Button  'Settin&gs...'
+    Button  'Files at ris&k (2)...'
+    Button  'Back up to Blue'
+    Button  'Change...'
+    Button  'Add another drive...'
+    Button  'Add backup root...'
+    Button  'Star it'
+    Button  'Encrypt it...'
+    Button  'What to leave out...'
+    Button  'More ▾'
+    Edit  'C:\\Users\\Public\\pc\\Documents'
+    Static  '8 items'
+    Button  'Hide the log'
+    Button  'Close'
+    Edit  '9:43:26 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n9:43:26 PM   2 backup drives are plugged in.\r\n9:43:27 PM   Blue is plugged in.\r\n9:43:27 PM   Red is plugged in.\r\n9:43:27 PM   Scanning C:\\Users\\Public\\pc\\Documents\r\n9:43:27 PM   Scan done: 8 files. Since the last scan: 1 new, 1 changed, 0 moved or renamed, 0 deleted; 12 KB read.\r\n9:43:31 PM   1 backup drive is plugged in.\r\n9:44:00 PM   2 backup drives are plugged in.\r\n9:44:00 PM   Red is plugged in.'
+    msctls_statusbar32  'Database: family.brodalf'
+shot 16-r2-menu
+shot 17-r2-menu2
+shot 18-r2-after
+--- window [r2 after backup]
+    Button  '&Scan now'
+    Button  '&Back up...'
+    Button  '&Check drive...'
+    Button  '&Restore...'
+    Button  '&Drives...'
+    Button  'Settin&gs...'
+    Button  'Files at ris&k (2)...'
+    Button  'Back up to Red'
+    Button  'Change...'
+    Button  'Add another drive...'
+    Button  'Add backup root...'
+    Button  'Star it'
+    Button  'Encrypt it...'
+    Button  'What to leave out...'
+    Button  'More ▾'
+    Edit  'C:\\Users\\Public\\pc\\Documents'
+    Static  '8 items'
+    Button  'Check what was just &written'
+    Button  'Hide the log'
+    Button  'Close'
+    Edit  's are plugged in.\r\n9:43:27 PM   Blue is plugged in.\r\n9:43:27 PM   Red is plugged in.\r\n9:43:27 PM   Scanning C:\\Users\\Public\\pc\\Documents\r\n9:43:27 PM   Scan done: 8 files. Since the last scan: 1 new, 1 changed, 0 moved or renamed, 0 deleted; 12 KB read.\r\n9:43:31 PM   1 backup drive is plugged in.\r\n9:44:00 PM   2 backup drives are plugged in.\r\n9:44:00 PM   Red is plugged in.\r\n9:44:10 PM   Files changed since the scan are read again and backed up as they are now.\r\n9:44:10 PM   Backup to Blue done: 2 files copied (12 KB), 0 already there, 0 failed. 1 went alongside an older copy (under .versions on the drive): nothing there was overwritten. 1 file changed since the scan and was read again first.'
+    msctls_statusbar32  'Database: family.brodalf'
+ROUND 2 Documents/thesis.docx on Red, on Blue: (False, True)
+ROUND 2 Documents/new-chapter-2.docx on Red, on Blue: (False, False)
+
+===== disaster 21:44:14
+$ brodalf-cli need C:\Users\Public\db\family.brodalf
+2 of 8 files (12 KB) have fewer than 2 copies in 2 places
+back up to it next:
+  Red: would help 2 files (12 KB), 1.6 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\Users\Public\db\family.brodalf "Red"
+which files: brodalf-cli at-risk C:\Users\Public\db\family.brodalf
+[exit 2]
+
+$ brodalf-cli recover Z:\ C:\lab-tmp\r.brodalf
+looking for database copies in Z:\
+  database 4acb5e94-b916-41e0-8670-d1649f6ff45d: revision 5, saved 2026-12-26 21:42 (Z:/BRODALF/4acb5e94-b916-41e0-8670-d1649f6ff45d/catalog-r00000005-994821d0.brodalf)
+    7 files in Documents
+  re-registered drive "Blue"
+note: drive "Blue" has a copy of this database that was used apart from this one, on another PC or before
+this one was recovered (written 2026-12-26 21:44): it knows backups that this one does not.
+This one does not know the last backup of 2 files there (1 new, 1 changed since).
+Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in C:\lab-tmp\r.brodalf Blue
+  scanning C:\Users\Public\pc\Documents
+recovered the database to C:\lab-tmp\r.brodalf from Z:/BRODALF/4acb5e94-b916-41e0-8670-d1649f6ff45d/catalog-r00000005-994821d0.brodalf
+scanned 9 files: since that copy was saved 2 new, 1 changed, 0 moved or renamed, 0 deleted
+A newer copy of the database is on Y:\, which was not given: revision 12, saved 2026-12-26 21:44.
+This one (revision 5, saved 2026-12-26 21:42) lacks what changed after it was saved: drives set up, backups,
+checks of copies, a passphrase or recovery key made or changed. Bring that in:
+  brodalf-cli take-in C:\lab-tmp\r.brodalf Y:\
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check C:\lab-tmp\r.brodalf "Blue"
+  brodalf-cli check C:\lab-tmp\r.brodalf "Red"
+[exit 0]
+
+$ brodalf-cli restore C:\lab-tmp\r.brodalf C:\lab-tmp\back
+note: drive "Blue" has a copy of this database that was used apart from this one, on another PC or before
+this one was recovered (written 2026-12-26 21:44): it knows backups that this one does not.
+Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in C:\lab-tmp\r.brodalf Blue
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into C:\lab-tmp\back (the files go straight in, in their folders)
+  C:\lab-tmp\back\new-chapter-1.docx was never backed up, so it was not restored
+  C:\lab-tmp\back\new-chapter-2.docx was never backed up, so it was not restored
+  C:\lab-tmp\back\thesis.docx: restored the version from 2026-12-26 21:41; the newer one was never backed up
+restore: 7 restored (7.9 KB), 0 already there, 0 on drives that are not connected, 2 never backed up, 0 failed
+1 file came back as an older version: its newest contents were never backed up (each is named above)
+[exit 2]
+
+LOST: ['Documents/new-chapter-1.docx', 'Documents/new-chapter-2.docx', 'Documents/thesis.docx']
+
+===== behind 21:44:15
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+   BIG BUTTON: 'Back up to Red' 
+   BIG BUTTON: 'Back up to Blue' 
+   BIG BUTTON: 'Check Blue' 
+   DIALOG 'BRODALF' | How should BRODALF check the drive? / Some copies on Blue were never checked since they were written (the oldest 12/26/2026 9:44 PM). Checking changes nothing there. | buttons: ['Check every copy', 'Check copies not checked lately', 'Cancel']
+shot 01-dlg
+   PRESS Check every copy
+   BIG BUTTON: 'Check Red' 
+   DIALOG 'BRODALF' | How should BRODALF check the drive? / Some copies on Red were never checked since they were written (the oldest 12/26/2026 9:44 PM). Checking changes nothing there. | buttons: ['Check every copy', 'Check copies not checked lately', 'Cancel']
+shot 02-dlg
+   PRESS Check every copy
+   BIG BUTTON: 'Change...' 
+   ORACLE b0: need exit 0: 0 of 9 files (0 bytes) have fewer than 2 copies in 2 places | big: 'Change...'
+   files 9, short of 2 real copies 0, false claims 0
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+   BIG BUTTON: 'Back up to Blue' 
+   BIG BUTTON: 'Back up to Red' 
+   BIG BUTTON: 'Check Blue' 
+   DIALOG 'BRODALF' | How should BRODALF check the drive? / Some copies on Blue were never checked since they were written (the oldest 12/26/2026 9:45 PM). Checking changes nothing there. | buttons: ['Check every copy', 'Check copies not checked lately', 'Cancel']
+shot 04-dlg
+   PRESS Check every copy
+   BIG BUTTON: 'Check Red' 
+   DIALOG 'BRODALF' | How should BRODALF check the drive? / Some copies on Red were never checked since they were written (the oldest 12/26/2026 9:45 PM). Checking changes nothing there. | buttons: ['Check every copy', 'Check copies not checked lately', 'Cancel']
+shot 05-dlg
+   PRESS Check every copy
+   BIG BUTTON: 'Change...' 
+   ORACLE b1: need exit 0: 0 of 9 files (0 bytes) have fewer than 2 copies in 2 places | big: 'Change...'
+   files 9, short of 2 real copies 0, false claims 0
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+$ brodalf-cli recover Z:\ C:\Users\Public\db\family.brodalf
+looking for database copies in Z:\
+  database 4acb5e94-b916-41e0-8670-d1649f6ff45d: revision 23, saved 2026-12-26 21:45 (Z:/BRODALF/4acb5e94-b916-41e0-8670-d1649f6ff45d/catalog-r00000023-994821d0.brodalf)
+    9 files in Documents
+  scanning C:\Users\Public\pc\Documents
+recovered the database to C:\Users\Public\db\family.brodalf from Z:/BRODALF/4acb5e94-b916-41e0-8670-d1649f6ff45d/catalog-r00000023-994821d0.brodalf
+scanned 9 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+1 file is not brought up to date yet: it is an older version. The last version was backed up elsewhere,
+or before the database was recovered or a backup root moved, or a restore has not brought it back yet;
+nobody changed or deleted it here
+  Documents/doc1.txt: an older version is here, v3 is on Blue, Red
+bring it up to date:  brodalf-cli catch-up C:\Users\Public\db\family.brodalf
+or, if it is right as it is here:  brodalf-cli catch-up C:\Users\Public\db\family.brodalf --keep
+A check of copies done after the last backup is in no copy of the database (a check writes none to
+the drive): copies it found damaged count as good again. A check of each drive finds them again:
+  brodalf-cli check C:\Users\Public\db\family.brodalf "Blue"
+  brodalf-cli check C:\Users\Public\db\family.brodalf "Red"
+[exit 0]
+
+windows: [('BRODALF', '#32770'), ('family.brodalf - BRODALF', 'BrodalfMain')]
+   DIALOG 'BRODALF' | 1 file on this PC is not brought up to date yet / 1 file is an older version than its last backup.
+
+They were backed up on another PC, or before the database was recovered or a backup root was pointed at another folder, or a restore has not brought them back yet: BRODALF does not count them as changed or deleted by you. | buttons: ['Bring them up to date', 'They are right as they are', 'Not now']
+shot 01-dlg
+   PRESS Not now
+shot 02-behind
+--- window [behind]
+    Button  '&Scan now'
+    Button  '&Back up...'
+    Button  '&Check drive...'
+    Button  '&Restore...'
+    Button  '&Drives...'
+    Button  'Settin&gs...'
+    Button  'Files at ris&k (none)...'
+    Button  'Bring them up to date...'
+    Button  'Change...'
+    Button  'Add another drive...'
+    Button  'Add backup root...'
+    Button  'Star it'
+    Button  'Encrypt it...'
+    Button  'What to leave out...'
+    Button  'More ▾'
+    Edit  'C:\\Users\\Public\\pc\\Documents'
+    Static  '9 items'
+    Button  'Hide the log'
+    Button  'Close'
+    Edit  '9:45:26 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n9:45:26 PM   2 backup drives are plugged in.\r\n9:45:26 PM   Blue is plugged in.\r\n9:45:26 PM   Red is plugged in.\r\n9:45:26 PM   Scanning C:\\Users\\Public\\pc\\Documents\r\n9:45:26 PM   Scan done: 9 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 29 bytes read. 1 file is not brought up to date yet: it is older here than its last backup, or not here.'
+    msctls_statusbar32  'Database: family.brodalf'
+$ brodalf-cli versions C:\Users\Public\db\family.brodalf Documents doc1.txt
+brodalf: C:\Users\Public\db\family.brodalf is in use by another BRODALF command or window. Wait for it to finish, or stop it, and try again.
+[exit 4]
+
+$ brodalf-cli versions C:\Users\Public\db\family.brodalf Documents doc1.txt
+"Blue" is plugged in at Y:\, "Red" at Z:\
+v3   current           13 bytes  a0c6c5a0a9eb7bb1...  modified 2026-12-26 21:44:55, found 2026-12-26 21:44  on Blue (ok, connected, not read back yet) .versions/Documents/doc1.v3.txt
+v3   current           13 bytes  a0c6c5a0a9eb7bb1...  modified 2026-12-26 21:44:55, found 2026-12-26 21:44  on Red (ok, connected, not read back yet) .versions/Documents/doc1.v3.txt
+v2                     29 bytes  eef6a8a9c951bd4d...  modified 2026-12-26 21:44:51, found 2026-12-26 21:44  no copy
+v1                    180 bytes  be226e01554fc791...  modified 2026-12-26 21:41:57, found 2026-12-26 21:41  on Blue (ok, connected) Documents/doc1.txt
+v1                    180 bytes  be226e01554fc791...  modified 2026-12-26 21:41:57, found 2026-12-26 21:41  on Red (ok, connected) Documents/doc1.txt
+[exit 0]
+
+$ brodalf-cli need C:\Users\Public\db\family.brodalf
+0 of 9 files (0 bytes) have fewer than 2 copies in 2 places
+1 file is not brought up to date yet: it is an older version. The last version was backed up elsewhere,
+or before the database was recovered or a backup root moved, or a restore has not brought it back yet;
+nobody changed or deleted it here
+  Documents/doc1.txt: an older version is here, v3 is on Blue, Red
+bring it up to date:  brodalf-cli catch-up C:\Users\Public\db\family.brodalf
+or, if it is right as it is here:  brodalf-cli catch-up C:\Users\Public\db\family.brodalf --keep
+[exit 2]
+
+$ brodalf-cli sets C:\Users\Public\db\family.brodalf
+backup 1: [###################+] 100%  9 of 9 files, 18 KB of 18 KB, on "Red"; 1 written, not read back yet
+backup 2: [###################+] 100%  9 of 9 files, 18 KB of 18 KB, on "Blue"; 1 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\db\family.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+1 file is not brought up to date yet: it is an older version. The last version was backed up elsewhere,
+or before the database was recovered or a backup root moved, or a restore has not brought it back yet;
+nobody changed or deleted it here
+  Documents/doc1.txt: an older version is here, v3 is on Blue, Red
+bring it up to date:  brodalf-cli catch-up C:\Users\Public\db\family.brodalf
+or, if it is right as it is here:  brodalf-cli catch-up C:\Users\Public\db\family.brodalf --keep
+[exit 0]
+
+version two on Red, on Blue: (False, False)

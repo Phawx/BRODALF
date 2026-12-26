@@ -390,10 +390,12 @@ bd_status bd_catalog_copy_lacks(bd_catalog *cat, const char *path, bd_copy_lacks
     bd_status s = bd_copy_status(cat, path, opened, &rep);
     sqlite3_stmt *q = NULL, *f = NULL;
     int rc = SQLITE_ERROR;
+    /* The last contents of a file with no copy recorded there: a backup puts
+     * the copy of the database on the drive before the first file, so after one
+     * that was cut off they may be whole there all the same (unlisted.c). */
     if (s == BD_OK &&
-        sqlite3_prepare_v2(bd_pf_db(l.pf), "SELECT s.name, n.rel_path, v.hash FROM nodes n JOIN sources s ON s.id=n.source_id"
-                               " JOIN versions v ON v.id=n.current_version_id"
-                               " WHERE n.is_dir=0 AND n.deleted=0 AND EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.state='ok')",
+        sqlite3_prepare_v2(bd_pf_db(l.pf), "SELECT s.name, n.rel_path, v.hash, EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.state='ok')"
+                               " FROM nodes n JOIN sources s ON s.id=n.source_id JOIN versions v ON v.id=n.current_version_id WHERE n.is_dir=0 AND n.deleted=0",
                            -1, &q, NULL) == SQLITE_OK &&
         sqlite3_prepare_v2(cat->db, "SELECT EXISTS(SELECT 1 FROM versions v WHERE v.node_id=n.id AND v.hash=?3) FROM nodes n"
                                     " WHERE n.source_id=(SELECT id FROM sources WHERE name=?1) AND n.rel_path=?2 AND n.is_dir=0",
@@ -408,12 +410,21 @@ bd_status bd_catalog_copy_lacks(bd_catalog *cat, const char *path, bd_copy_lacks
             }
             if (!known) out->new_files++;
             else if (!has) out->newer_files++;
+            if (!has && !sqlite3_column_int(q, 3)) out->cut = 1;
         }
     if (s == BD_OK && rc != SQLITE_DONE) s = bd_fail(cat, BD_ERR_FORMAT, "the copy of the database cannot be read");
     sqlite3_finalize(q);
     sqlite3_finalize(f);
     if (s == BD_OK && (out->anything = knows_more(cat, bd_pf_db(l.pf))) < 0) s = bd_fail(cat, BD_ERR_FORMAT, "the copy of the database cannot be read");
     bd_look_close(&l);
+    /* Files edited after the scan, that the backup read again. */
+    char *dir = s == BD_OK ? bd_folder_of(path) : NULL;
+    int64_t again = dir && *dir ? bd_rereads_unknown(cat, dir, cat->have_key ? cat->key : NULL) : 0;
+    free(dir);
+    if (again) {
+        out->anything = out->cut = 1;
+        if (again > out->newer_files) out->newer_files = again;
+    }
     return s;
 }
 

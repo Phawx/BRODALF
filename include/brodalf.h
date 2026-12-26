@@ -246,8 +246,12 @@ bd_status bd_recover_lacks_done(bd_catalog *cat);
 typedef struct {
     int64_t media_id;
     int64_t taken, taken_bytes;     /* recorded as copies now */
+    int64_t named;                  /* of them, those that had a temp name still and got their own */
+    int64_t newer;                  /* of them, contents the database did not know: files edited after the scan, which the backup read again */
+    int64_t apart;                  /* such contents that go in with what the drive's copy of the database knows (bd_take_in) */
     int64_t unknown, unknown_bytes; /* match no version the database knows */
     int64_t locked;                 /* not told: encrypted, and the passphrase was not given */
+    int64_t temps;                  /* not told, as this only reads: files with a temp name that may be whole copies */
     int whole;                      /* the drive's folder was gone through to its end, and all is told */
     char folder[1024];              /* the database's folder on the drive, which they are in */
     char example[1024];             /* one of the unknown, in that folder */
@@ -255,6 +259,10 @@ typedef struct {
 /* The next drive after number after (0: the first) with files on it that
  * match nothing. 1 there is one. */
 int bd_unlisted_next(bd_catalog *cat, int64_t after, bd_unlisted *out);
+/* Each of those files: where it is in that folder, and the file whose place
+ * on the drive it has ("" none). */
+typedef int (*bd_unlisted_file_fn)(void *ctx, const char *path, int64_t size, const char *file);
+bd_status bd_list_unlisted(bd_catalog *cat, int64_t media_id, bd_unlisted_file_fn fn, void *ctx);
 /* Look now on each drive plugged in that is due: once the passphrase is
  * there. Nothing is done for the others. */
 void bd_unlisted_look_all(bd_catalog *cat, bd_log_fn log, void *log_ctx);
@@ -1261,9 +1269,14 @@ int64_t bd_media_long_paths(bd_catalog *cat, int64_t media_id, const char *root)
 /* Count the half-written files bd_media_check counts in leftovers, on a
  * connected drive, without checking its copies. */
 bd_status bd_media_leftovers(bd_catalog *cat, int64_t media_id, int64_t *n, int64_t *bytes);
+/* Files named like half-written ones that are none of those, and never removed:
+ * all of a copy that is nowhere else on the drive, or that cannot be told (it
+ * is encrypted and the passphrase was not given, or the drive has a copy of
+ * the database that knows more than the open one). */
+int64_t bd_media_leftovers_kept(bd_catalog *cat, int64_t media_id, int64_t *bytes);
 /* Remove the half-written files bd_media_check counted in leftovers: only
- * BRODALF's own .brodalf-tmp files in its folder on the drive, never a
- * copy. *removed is how many went. On a drive that needs a check
+ * BRODALF's own .brodalf-tmp files in its folder on the drive, never one that
+ * is all of a copy (those get their names first). *removed is how many went. On a drive that needs a check
  * (bd_media_needs_check) it removes nothing and fails with BD_ERR_INVALID. */
 bd_status bd_media_remove_leftovers(bd_catalog *cat, int64_t media_id, int64_t *removed);
 
@@ -2095,6 +2108,7 @@ typedef struct {
     char *path;           /* that copy (free it); NULL when none */
     int newer;            /* 1: later than the open database, in its own line or one that goes on from it: it holds
                              changes the open one lacks */
+    int reread;           /* 1: only this: files a backup cut off had read again are whole there, and go in with that copy (other_copy is set too) */
     int other_copy;       /* 1: the copy (revision and path are its) is of another line, which went apart from the
                              open one: another copy of this database was used apart from this one (one recovered
                              from an older drive, say) and backed up to this drive. 0 once the open database put a
@@ -2102,11 +2116,11 @@ typedef struct {
 } bd_drive_catalog;
 bd_status bd_media_catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_catalog *out);
 /* What the copy of the database at path knows that the open one does not:
- * files it says are backed up that the open one never heard of (new_files),
- * and those whose last contents there are a version the open one does not
- * know (newer_files). */
+ * files the open one never heard of (new_files), and those whose last contents
+ * there are a version the open one does not know (newer_files). */
 typedef struct {
     int64_t new_files, newer_files;
+    int cut;      /* up to so many: of some that copy does not know whether they are backed up, as it is from before a backup's first file */
     int anything; /* 0: that copy knows nothing at all that the open one does not, not of files nor of copies */
 } bd_copy_lacks;
 bd_status bd_catalog_copy_lacks(bd_catalog *cat, const char *path, bd_copy_lacks *out);
@@ -2132,6 +2146,7 @@ typedef struct {
     int64_t both;            /* changed there and here */
     int64_t renamed, deleted; /* renamed or moved there, deleted there; here they are as they were */
     int64_t unlisted;        /* whole files found on the drive that the copy did not list, as a backup was cut off: among copies */
+    int64_t reread;          /* of them, contents no copy of the database knew: files edited after the scan, which the backup read again */
     int64_t media_id;        /* the drive it was on; 0 none */
     int look_again;          /* some there match nothing that it knew */
     int64_t never_backed;    /* files whose last contents there were on no drive */

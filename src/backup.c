@@ -359,6 +359,8 @@ typedef struct {
     char db_err[1024]; /* why the database could not be read or written, when it could not, */
     int db_errno;      /* ... and the errno (bd_catalog.fail_errno) */
     int full;          /* the disk of the database was full while a copy of this batch was recorded */
+    bd_whole_temps *whole; /* files named like half a copy on drive whole_media that are all of one */
+    int64_t whole_media;
 } backup_sql;
 
 /* Keep why the database just failed, before another call to it says
@@ -401,6 +403,8 @@ static void sql_end(backup_sql *sq)
     sq->nfolds = 0;
     free(sq->revived_one);
     sq->revived_one = NULL;
+    bd_whole_temps_close(sq->whole);
+    sq->whole = NULL;
 }
 
 /* Is this path on the drive one a catalog row already gives to a copy?
@@ -435,8 +439,9 @@ static int path_claimed(backup_sql *sq, int64_t media_id, const char *rel)
  * Not if a catalog row gives the path to a copy, nor if it may be the copy
  * of a user's file named x.brodalf-tmp, backed up like any other (recorded
  * or not, forgotten since or not: bd_tmp_name_may_be_copy, which also
- * knows the names of such copies kept alongside). 1 if it is BRODALF's
- * own. */
+ * knows the names of such copies kept alongside), nor if it is all of a
+ * copy that is nowhere else on the drive (bd_whole_temp). 1 if it is
+ * BRODALF's own and may go. */
 static int leftover_ours(backup_sql *sq, bd_store *store, const char *rel)
 {
     int64_t media_id = store->media_id;
@@ -450,14 +455,25 @@ static int leftover_ours(backup_sql *sq, bd_store *store, const char *rel)
     size_t n = strlen(rel), m = sizeof(BD_TMP_MARKER) - 1;
     int brief = bd_temp_name_is_short(bd_rel_basename(rel));
     char *dest = brief ? bd_temp_short_dest(sq->cat, media_id, rel) : n > m ? bd_strdup(rel) : NULL;
-    if (!dest) return brief;
-    if (!brief) dest[n - m] = '\0';
-    int ours = 1;
-    if (path_claimed(sq, media_id, dest)) {
+    int ours = dest || brief;
+    if (dest && !brief) dest[n - m] = '\0';
+    if (dest && path_claimed(sq, media_id, dest)) {
         bd_remote_stat st;
         ours = store->ops->stat(store, dest, &st) == 0;
     }
     free(dest);
+    /* Or all of a copy, whose backup was cut off before it had its name. */
+    bd_remote_stat is;
+    if (ours && store->ops->stat(store, rel, &is) == 0) {
+        if (!sq->whole || sq->whole_media != media_id) {
+            char *dir = store->ops->local_path ? store->ops->local_path(store, "") : NULL;
+            bd_whole_temps_close(sq->whole);
+            sq->whole = bd_whole_temps_open(sq->cat, media_id, dir ? dir : "");
+            sq->whole_media = media_id;
+            free(dir);
+        }
+        ours = !bd_whole_temp(sq->whole, rel, is.size);
+    }
     return ours;
 }
 
@@ -2619,6 +2635,7 @@ typedef struct {
     int64_t job;
     bd_copy_marks marks; /* copies found gone from it, recorded at the end */
     found_list found;    /* copies found on it, recorded once flushed */
+    bd_reread_list *reread; /* files read again, noted there (reread.c); NULL none yet */
     int gone;            /* it was unplugged or stopped answering: nothing more goes to it */
     int left_out;        /* ... and it is out of the list of drives still to copy to */
     int64_t max_file;            /* the biggest copy its file system holds; -1: no limit */
@@ -3355,6 +3372,7 @@ static int dest_flush_begin(backup_sql *sq, backup_dest *d, bd_log_fn log, void 
     }
     d->flush_failed = d->stats->files_failed;
     d->flush_had = d->ng + d->found.n;
+    bd_reread_flush(d->reread);
     found_settle(sq, d->store, &d->found, d->stats, log, log_ctx);
     if (d->ng && bd_test_before_settle) bd_test_before_settle(bd_test_before_settle_ctx);
     d->settling = d->ng ? calloc(d->ng, sizeof(*d->settling)) : NULL;
@@ -3454,6 +3472,8 @@ static void dest_close(backup_dest *d)
     found_free(&d->found);
     bd_copy_marks_free(&d->marks);
     folders_end(&d->folders);
+    bd_reread_close(d->reread);
+    d->reread = NULL;
     bd_store_close(d->store);
 }
 
@@ -3936,7 +3956,7 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
         return r;
     }
     free(item_sql);
-    backup_sql sql = {cat, {0}, 0, NULL, 0, NULL, 0, 0, NULL, 0, "", 0, 0};
+    backup_sql sql = {cat, {0}, 0, NULL, 0, NULL, 0, 0, NULL, 0, "", 0, 0, NULL, 0};
 
     /* Totals for the progress bar: each file is read once, whatever the
      * number of drives. */
@@ -4099,6 +4119,7 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
                 }
             }
             int prep = PREP_OK, rehashed = 0;
+            char was[BD_HASH_HEX_LEN + 1] = "";
             /* Read already, and as the scan left it: its copies are written
              * from memory, beside others. Else on its own, as every file
              * whose copies changed while they were made before. */
@@ -4106,6 +4127,7 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
             batch_bytes += it->version_size;
             if (fits_one && !ready) {
                 for (int k = 0; k < n; k++) writes_drain(&sql, &dests[k], 0, log, log_ctx);
+                snprintf(was, sizeof(was), "%s", it->hash);
                 prep = item_prepare(cat, it, &rehashed, &gone_roots, log, log_ctx);
             }
             if (prep != PREP_OK) {
@@ -4124,6 +4146,13 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
                 for (int k = 0; k < n; k++) {
                     if (!want[k]) continue;
                     stats[k].files_rehashed++;
+                    /* Only the database here knows what it is now. */
+                    if (strcmp(was, it->hash) != 0) {
+                        bd_reread r = {it->source_name, it->rel, "", "", it->version_size, it->node_mtime, bd_now_ms(), 0, 0};
+                        snprintf(r.hash, sizeof(r.hash), "%s", it->hash);
+                        snprintf(r.was, sizeof(r.was), "%s", was);
+                        bd_reread_note(cat, &dests[k].reread, dests[k].media_id, dests[k].job, dests[k].encrypted || it->encrypt ? cat->key : NULL, &r);
+                    }
                     /* As it is now, it may be on this drive already. */
                     if (has_good_copy(cat, it->version_id, dests[k].media_id)) {
                         stats[k].files_already_there++;

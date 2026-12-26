@@ -13,8 +13,26 @@
  * and its date; where those leave a doubt, or the place is another one (a
  * folder's name was taken, the file was renamed since), by its checksum. What
  * it tells is recorded as a backup records a copy: written, not read back
- * yet. Files that match no version are counted and named (bd_unlisted_get),
- * as nothing brings them back. Nothing on the drive changes.
+ * yet.
+ *
+ * A group of copies gets its names once all of it was flushed. Cut off before
+ * that, its files are whole and still named like half a copy. So those are
+ * told by their checksum alone, and one that is a version gets the name a
+ * backup would have given it, never over a file there. Nothing else on the
+ * drive changes. Until then none of them is removed as a leftover
+ * (bd_whole_temp).
+ *
+ * A file edited after the scan was read again by the backup, and only the PC's
+ * database knew those contents. The backup noted each on the drive with its
+ * checksum (reread.c): a whole file that such a line names is that file's
+ * newer contents, and becomes a version of it, its last one unless the file
+ * was found otherwise after that. On an encrypted drive a file that opens with
+ * the key was written by BRODALF, so there the line may be missing: the place
+ * and a later date do. A plain file at a known place that no line names may as
+ * well be a copy that the disk damaged, or that somebody or something changed
+ * on the drive: it is never taken for the person's file. Files that match no
+ * version are counted and each is named with the file whose place it has
+ * (bd_unlisted_get, bd_list_unlisted), as nothing brings them back.
  *
  * When: a database being recovered, before it has its name; a drive's copy of
  * it being taken in, before it is held against this one; and any drive that
@@ -42,9 +60,20 @@ typedef struct {
  * usual place, of any version of the file; else that version's own. */
 typedef struct { uint64_t h; size_t first; int64_t no; int sealed; } spot;
 
-typedef struct { char *rel; int64_t size, mtime_ns; int temp, suspect; } stray;
+/* temp: named like half a copy; suspect: a copy that was found missing had
+ * this place (2: that is what the database says there is; its copy of the
+ * drive is from before the drive was emptied and filled again); aside: named like a damaged copy that a backup moved aside. */
+typedef struct { char *rel; int64_t size, mtime_ns; int temp, suspect, aside; } stray;
 
-typedef struct { int64_t version, size, mtime_ns; char *rel; int sealed, read_back, evict; } taken;
+/* no, node: whose it is. entry: the contents of f->e[entry - 1], a version
+ * once they are recorded. */
+typedef struct { int64_t version, node, no, size, mtime_ns; char *rel; int sealed, read_back, evict, temp; size_t entry; } taken;
+
+/* Contents a backup read again (reread.c), or that only the seal vouches for
+ * (sealed). */
+typedef struct { bd_reread r; int64_t node; int sealed, have, apart; } entry;
+
+typedef struct { char *rel, *file; int64_t size; } unknown;
 
 typedef struct {
     bd_catalog *cat;
@@ -66,6 +95,16 @@ typedef struct {
     size_t n_spots, cap_spots;
     taken *t;
     size_t n_t, cap_t;
+    entry *e;      /* in the order of the time */
+    size_t n_e, cap_e;
+    int64_t *e_sizes; /* of the first n_e_sizes / 2, plain and sealed, in order */
+    size_t n_e_sizes;
+    unknown *u;
+    size_t n_u, cap_u;
+    uint64_t *given; /* names given in this run */
+    size_t n_given, cap_given;
+    int64_t job;     /* what is recorded of f->e belongs to it; 0 none yet */
+    int fresh;       /* schema is a database that no scan of this PC followed: a recovery, or a copy taken in */
     int broken; /* out of memory, or the database cannot be read */
     int partly; /* not all of the folder could be listed, or stopped */
     bd_unlisted *out;
@@ -216,7 +255,7 @@ static int folder_cb(void *ctx, bd_walk_folder *w)
         }
         uint64_t h = path_hash(f, rel);
         int suspect = f->n_gone && bsearch(&h, f->gone, f->n_gone, sizeof(h), by_u64) != NULL;
-        if ((!suspect && f->n_known && bsearch(&h, f->known, f->n_known, sizeof(h), by_u64)) || (!f->hide && set_aside(rel))) {
+        if (!suspect && f->n_known && bsearch(&h, f->known, f->n_known, sizeof(h), by_u64)) {
             free(rel);
             continue;
         }
@@ -231,6 +270,7 @@ static int folder_cb(void *ctx, bd_walk_folder *w)
         s->mtime_ns = e->st.mtime_ns;
         s->temp = ends_in(e->name, BD_TMP_MARKER) || bd_temp_name_is_short(e->name);
         s->suspect = suspect;
+        s->aside = !f->hide && set_aside(rel);
     }
     return 0;
 }
@@ -279,6 +319,8 @@ static void spot_add(finder *f, char *plain, size_t first, int64_t no, int seale
     free(plain);
 }
 
+#define NOT_KNOWN_YET 3
+
 /* The places of a file's versions (from f->v[first] on) under one name. */
 static void spots_of(finder *f, const char *root, const char *name, size_t first, int alongside, int sealed_too)
 {
@@ -289,6 +331,14 @@ static void spots_of(finder *f, const char *root, const char *name, size_t first
             char tag[32];
             snprintf(tag, sizeof(tag), "v%lld", (long long)f->v[i].no);
             spot_add(f, bd_copy_versions_rel(f->hide, at, tag), first, f->v[i].no, sealed);
+        }
+        /* Hidden, a number not known here cannot be read from the name. */
+        for (int64_t k = 1; at && f->hide && k <= NOT_KNOWN_YET; k++) {
+            size_t last = first;
+            while (last + 1 < f->n_v && f->v[last + 1].node == f->v[first].node) last++;
+            char tag[32];
+            snprintf(tag, sizeof(tag), "v%lld", (long long)(f->v[last].no + k));
+            spot_add(f, bd_copy_versions_rel(1, at, tag), first, f->v[last].no + k, sealed);
         }
         spot_add(f, at, first, 0, sealed);
     }
@@ -383,6 +433,36 @@ static size_t first_sized(const finder *f, int64_t size, int sealed)
     return lo;
 }
 
+/* A place on the drive of the file's own: rel, or the name rel is to get. */
+static int names_file(const finder *f, const char *rel, int64_t node)
+{
+    uint64_t h = path_hash(f, rel);
+    for (size_t i = first_spot(f, h); i < f->n_spots && f->spots[i].h == h; i++)
+        if (f->v[f->spots[i].first].node == node) return 1;
+    return 0;
+}
+
+static taken *taken_add(finder *f, stray *s, int64_t node, int sealed, int read_back)
+{
+    if (more((void **)&f->t, f->n_t, &f->cap_t, sizeof(*f->t)) != 0) {
+        f->broken = 1;
+        return NULL;
+    }
+    taken *t = &f->t[f->n_t++];
+    memset(t, 0, sizeof(*t));
+    t->node = node;
+    t->size = s->size;
+    t->mtime_ns = s->mtime_ns;
+    t->sealed = sealed;
+    t->read_back = read_back;
+    t->evict = s->suspect;
+    /* (A file of the person's own may be named like half a copy.) */
+    t->temp = s->temp && !names_file(f, s->rel, node);
+    t->rel = s->rel;
+    s->rel = NULL;
+    return t;
+}
+
 static void take(finder *f, stray *s, ver *v, int sealed, int read_back)
 {
     if (v->row == 'o') return; /* its contents twice there: the one recorded is enough */
@@ -393,13 +473,185 @@ static void take(finder *f, stray *s, ver *v, int sealed, int read_back)
         f->partly = 1;
         return;
     }
-    if (more((void **)&f->t, f->n_t, &f->cap_t, sizeof(*f->t)) != 0) {
-        f->broken = 1;
-        return;
-    }
-    f->t[f->n_t++] = (taken){v->id, s->size, s->mtime_ns, s->rel, sealed, read_back, s->suspect};
-    s->rel = NULL;
+    taken *t = taken_add(f, s, v->node, sealed, read_back);
+    if (!t) return;
+    t->version = v->id;
+    t->no = v->no;
     v->row = 'o';
+}
+
+static void take_entry(finder *f, stray *s, entry *e, int sealed)
+{
+    if (e->have) return; /* there twice */
+    taken *t = taken_add(f, s, e->node, sealed, 1);
+    if (!t) return;
+    t->entry = (size_t)(e - f->e) + 1;
+    e->have = 1;
+}
+
+/* The file with a place at rel, or at the name that a file with a temp name
+ * was to get; under .versions also with a number that is not known here. Its
+ * first version; n_v none. */
+static size_t place_of(const finder *f, const stray *s)
+{
+    char *rel = bd_strdup(s->rel);
+    size_t n = rel ? strlen(rel) : 0, m = sizeof(BD_TMP_MARKER) - 1, at = f->n_v;
+    for (int step = 0; rel && at == f->n_v && step < 4; step++) {
+        if (step == 1) {
+            if (!s->temp || n <= m || bd_temp_name_is_short(bd_rel_basename(rel))) continue;
+            rel[n - m] = '\0';
+        } else if (step == 2) { /* <name>.<k>.brodalf-tmp */
+            char *dot = s->temp ? strrchr(rel, '.') : NULL;
+            if (!dot || !dot[1] || dot[1 + strspn(dot + 1, "0123456789")]) continue;
+            *dot = '\0';
+        } else if (step == 3) {
+            size_t k = sizeof(BD_VERSIONS_DIR), len = strlen(rel);
+            if (f->hide || strncmp(rel, BD_VERSIONS_DIR "/", k) != 0) continue;
+            memmove(rel, rel + k, len - k + 1);
+            char *v = NULL;
+            for (char *p = strstr((char *)bd_rel_basename(rel), ".v"); p; p = strstr(p + 1, ".v"))
+                if (p[2] >= '0' && p[2] <= '9') v = p;
+            char *e = v ? v + 2 + strspn(v + 2, "0123456789") : NULL;
+            if (e && *e == '-') e += 1 + strspn(e + 1, "0123456789");
+            if (!e || (*e && *e != '.')) continue;
+            memmove(v, e, strlen(e) + 1);
+        }
+        uint64_t h = path_hash(f, rel);
+        size_t i = first_spot(f, h);
+        if (i < f->n_spots && f->spots[i].h == h) at = f->spots[i].first;
+    }
+    free(rel);
+    return at;
+}
+
+/* ---- read again by the backup -------------------------------------------------- */
+
+static int by_i64(const void *a, const void *b)
+{
+    int64_t x = *(const int64_t *)a, y = *(const int64_t *)b;
+    return x < y ? -1 : x > y;
+}
+
+static int64_t one_i64(finder *f, const char *fmt, int64_t a, int64_t b)
+{
+    sqlite3_stmt *q;
+    int64_t v = 0;
+    if (ask(f, &q, fmt) != 0) return 0;
+    if (sqlite3_bind_parameter_count(q) >= 1) sqlite3_bind_int64(q, 1, a);
+    if (sqlite3_bind_parameter_count(q) >= 2) sqlite3_bind_int64(q, 2, b);
+    if (sqlite3_step(q) == SQLITE_ROW) v = sqlite3_column_int64(q, 0);
+    ended(f, q);
+    return v;
+}
+
+/* The file on this PC is what the backup read. */
+static int here_now(finder *f, const entry *e)
+{
+    sqlite3_stmt *q;
+    bd_stat_t st;
+    int yes = 0;
+    if (ask(f, &q, "SELECT s.path, n.rel_path FROM @nodes n JOIN @sources s ON s.id=n.source_id WHERE n.id=?1") != 0) return 0;
+    sqlite3_bind_int64(q, 1, e->node);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        char *p = bd_path_join((const char *)sqlite3_column_text(q, 0), (const char *)sqlite3_column_text(q, 1));
+        yes = p && bd_stat(p, &st) == 0 && st.is_file && st.size == e->r.size && st.mtime_ns == e->r.mtime_ns;
+        free(p);
+    }
+    sqlite3_finalize(q);
+    return yes;
+}
+
+/* The database is the one whose backup it was, on the PC with the files: the
+ * next scan goes on from what the backup found. Any other holds what the
+ * drive's copy of the database knows against its own first (takein.c), as a
+ * file here may be older than either. */
+static int goes_on(finder *f, const entry *e)
+{
+    if (f->fresh) return 1;
+    return one_i64(f, "SELECT EXISTS(SELECT 1 FROM @jobs WHERE uid=?1) AND COALESCE((SELECT MAX(began_ms) FROM @lines WHERE own<>0),0)<=?2", e->r.job_uid, e->r.at_ms) != 0 || here_now(f, e);
+}
+
+static void entries_read(finder *f)
+{
+    bd_rereads all;
+    if (bd_rereads_read(f->dir, f->key, &all) != 0) f->partly = 1;
+    f->out->locked += all.locked;
+    sqlite3_stmt *q = NULL;
+    if (all.n && ask(f, &q, "SELECT n.id FROM @nodes n WHERE n.source_id=(SELECT id FROM @sources WHERE name=?1) AND n.rel_path=?2 AND n.is_dir=0"
+                            " UNION ALL SELECT p.node_id FROM @past p WHERE p.source_id=(SELECT id FROM @sources WHERE name=?1) AND p.rel_path=?2 LIMIT 1") != 0)
+        all.n = 0;
+    for (size_t i = 0; i < all.n && !f->broken; i++) {
+        if (more((void **)&f->e, f->n_e, &f->cap_e, sizeof(*f->e)) != 0) {
+            f->broken = 1;
+            break;
+        }
+        entry *e = &f->e[f->n_e++];
+        memset(e, 0, sizeof(*e));
+        e->r = all.v[i];
+        all.v[i].source = all.v[i].rel = NULL;
+        sqlite3_reset(q);
+        sqlite3_bind_text(q, 1, e->r.source, -1, SQLITE_STATIC);
+        sqlite3_bind_text(q, 2, e->r.rel, -1, SQLITE_STATIC);
+        if (sqlite3_step(q) == SQLITE_ROW) e->node = sqlite3_column_int64(q, 0);
+    }
+    if (q) ended(f, q);
+    bd_rereads_free(&all);
+    if (f->n_e && !(f->e_sizes = malloc(2 * f->n_e * sizeof(*f->e_sizes)))) f->broken = 1;
+    if (f->broken || !f->n_e) return;
+    for (size_t i = 0; i < f->n_e; i++) {
+        f->e_sizes[2 * i] = f->e[i].r.size;
+        f->e_sizes[2 * i + 1] = (int64_t)bd_sealed_size((size_t)f->e[i].r.size);
+    }
+    f->n_e_sizes = 2 * f->n_e;
+    qsort(f->e_sizes, f->n_e_sizes, sizeof(*f->e_sizes), by_i64);
+}
+
+static int entry_sized(const finder *f, int64_t size)
+{
+    return f->n_e_sizes && bsearch(&size, f->e_sizes, f->n_e_sizes, sizeof(size), by_i64) != NULL;
+}
+
+/* The places that the database gives to copies of files that were read again,
+ * where a file as big as the new contents is now: looked at too. */
+static void entries_places(finder *f)
+{
+    sqlite3_stmt *q;
+    if (!f->n_e || ask(f, &q, "SELECT c.path_on_media, c.stored_size, c.stored_mtime_ns FROM @versions v JOIN @copies c ON c.version_id=v.id AND c.media_id=?2 AND c.state<>'missing' WHERE v.node_id=?1") != 0) return;
+    for (size_t i = 0; i < f->n_e && !f->broken; i++) {
+        const entry *e = &f->e[i];
+        int again = !e->node;
+        for (size_t k = 0; k < i && !again; k++) again = f->e[k].node == e->node;
+        if (again) continue;
+        sqlite3_reset(q);
+        sqlite3_bind_int64(q, 1, e->node);
+        sqlite3_bind_int64(q, 2, f->media_id);
+        while (!f->broken && sqlite3_step(q) == SQLITE_ROW) {
+            const char *rel = (const char *)sqlite3_column_text(q, 0);
+            char *p = bd_path_join(f->dir, rel);
+            bd_stat_t st;
+            if (p && bd_stat(p, &st) == 0 && st.is_file && !st.is_link && entry_sized(f, st.size) &&
+                (st.size != sqlite3_column_int64(q, 1) || !same_date(st.mtime_ns, sqlite3_column_int64(q, 2)))) {
+                if (more((void **)&f->s, f->n_s, &f->cap_s, sizeof(*f->s)) != 0) f->broken = 1;
+                else f->s[f->n_s++] = (stray){bd_strdup(rel), st.size, st.mtime_ns, 0, 2, 0};
+            }
+            free(p);
+        }
+    }
+    ended(f, q);
+}
+
+/* The contents hash as a backup read them again: of the file with this place
+ * (node), or of any. NULL none. */
+static entry *entry_with(const finder *f, const char *hash, int64_t node, int any)
+{
+    entry *best = NULL;
+    for (size_t i = 0; i < f->n_e; i++) {
+        entry *e = &f->e[i];
+        if (strcmp(e->r.hash, hash) != 0) continue;
+        if (node && e->node == node) return e;
+        if (any && (!best || (best->have && !e->have))) best = e;
+    }
+    return best;
 }
 
 /* By its place, size and date: 1 it is told. */
@@ -420,20 +672,26 @@ static int by_place(finder *f, stray *s, int *sealed)
         }
     }
     /* What may be half a file, or what was found gone, is read. */
-    if (n != 1 || s->temp || s->suspect) return 0;
+    if (n != 1 || s->temp || s->suspect || entry_sized(f, s->size)) return 0;
     take(f, s, is, *sealed, 0);
     return 1;
 }
 
 /* By its checksum: 1 it is told, 0 no version is that, -1 it could not be
- * read, -2 it is encrypted and there is no key, -3 stopped. */
+ * read, -2 it is encrypted and there is no key, -3 stopped, -4 left for a
+ * command that writes. */
 static int by_sum(finder *f, stray *s, int sealed)
 {
-    size_t from = first_sized(f, s->size, sealed);
-    if (from == f->n_v || size_as(&f->v[f->by_size[from]], sealed) != s->size) return 0;
-    if (sealed && !f->key) return -2;
+    size_t from = first_sized(f, s->size, sealed), place = f->n_v;
+    int known = from < f->n_v && size_as(&f->v[f->by_size[from]], sealed) == s->size, noted = entry_sized(f, s->size), vouched = 0;
+    /* A sealed file is BRODALF's own: with a place, it is that file. */
+    if (sealed && f->fresh && !s->aside && s->suspect != 2 && (place = place_of(f, s)) < f->n_v) vouched = 1;
+    if (!known && !noted && !vouched) return 0;
+    if (sealed && !f->key) return known || noted ? -2 : 0;
+    if (s->temp && f->cat->reading && strcmp(f->schema, "main") == 0) return -4;
     char hash[BD_HASH_HEX_LEN + 1], *path = bd_sprintf("%s/%s", f->dir, s->rel);
-    int rc = path ? bd_hash_copy_fresh(path, sealed ? f->key : NULL, hash, NULL) : -1;
+    int64_t size = 0;
+    int rc = path ? bd_hash_copy_fresh(path, sealed ? f->key : NULL, hash, &size) : -1;
     free(path);
     if (rc == -4) return -3;
     if (rc == -3) return 0; /* damaged, or another key's */
@@ -443,25 +701,55 @@ static int by_sum(finder *f, stray *s, int sealed)
     /* Of several with these contents: one the place says, one with no copy
      * there, one that is a file's version now. */
     ver *best = NULL;
-    int most = -1;
-    uint64_t h = path_hash(f, s->rel);
-    size_t at = first_spot(f, h);
-    for (size_t i = from; i < f->n_v && size_as(&f->v[f->by_size[i]], sealed) == s->size; i++) {
+    int most = -1, best_placed = 0;
+    if (place == f->n_v) place = place_of(f, s);
+    int64_t node = place < f->n_v ? f->v[place].node : 0;
+    for (size_t i = from; known && i < f->n_v && size_as(&f->v[f->by_size[i]], sealed) == s->size; i++) {
         ver *v = &f->v[f->by_size[i]];
         sqlite3_reset(q);
         sqlite3_bind_int64(q, 1, v->id);
         sqlite3_bind_text(q, 2, hash, -1, SQLITE_STATIC);
         if (sqlite3_step(q) != SQLITE_ROW) continue;
-        int placed = 0;
-        for (size_t k = at; k < f->n_spots && f->spots[k].h == h && !placed; k++) placed = f->v[f->spots[k].first].node == v->node;
-        int worth = (placed ? 4 : 0) + (v->row != 'o' ? 2 : 0) + v->now;
-        if (worth > most && (placed || !s->temp)) {
+        int placed = node && v->node == node, worth = (placed ? 4 : 0) + (v->row != 'o' ? 2 : 0) + v->now;
+        if (worth > most) {
             most = worth;
             best = v;
+            best_placed = placed;
         }
     }
     sqlite3_finalize(q);
-    if (!best) return 0;
+    entry *e = best_placed ? NULL : entry_with(f, hash, node, !best);
+    if (!e && !best && vouched && size >= 0) {
+        /* Later than what is known of the file: else it cannot be said which
+         * of the two is the newer. */
+        size_t now = place;
+        for (size_t k = place; k < f->n_v && f->v[k].node == node; k++)
+            if (f->v[k].now) now = k;
+        if (s->mtime_ns <= f->v[now].mtime_ns + 2000000000LL) return 0;
+        if (more((void **)&f->e, f->n_e, &f->cap_e, sizeof(*f->e)) != 0) {
+            f->broken = 1;
+            return -1;
+        }
+        e = &f->e[f->n_e++];
+        memset(e, 0, sizeof(*e));
+        snprintf(e->r.hash, sizeof(e->r.hash), "%s", hash);
+        e->r.size = size;
+        e->r.mtime_ns = s->mtime_ns;
+        e->r.at_ms = s->mtime_ns / 1000000;
+        e->node = node;
+        e->sealed = 1;
+    }
+    if (e) {
+        if (!e->node) return 0;
+        if (f->cat->reading && strcmp(f->schema, "main") == 0) return -4;
+        if (!e->sealed && !goes_on(f, e)) {
+            if (!e->apart++) f->out->apart++;
+            return 1;
+        }
+        take_entry(f, s, e, sealed);
+        return 1;
+    }
+    if (!best || s->suspect == 2) return 0;
     take(f, s, best, sealed, 1);
     return 1;
 }
@@ -475,6 +763,39 @@ static int empty_there(finder *f, const stray *s)
     return 0;
 }
 
+/* "root/path" of a file, "" none. To free. */
+static char *file_named(finder *f, int64_t node)
+{
+    sqlite3_stmt *q;
+    char *name = NULL;
+    if (node && ask(f, &q, "SELECT s.name||'/'||n.rel_path FROM @nodes n JOIN @sources s ON s.id=n.source_id WHERE n.id=?1") == 0) {
+        sqlite3_bind_int64(q, 1, node);
+        if (sqlite3_step(q) == SQLITE_ROW) name = bd_strdup((const char *)sqlite3_column_text(q, 0));
+        sqlite3_finalize(q);
+    }
+    return name ? name : bd_strdup("");
+}
+
+static void not_known(finder *f, stray *s)
+{
+    if (s->suspect == 2) return; /* for a check to say */
+    size_t place = place_of(f, s);
+    /* A damaged copy moved aside, where no file is really named so. */
+    if (s->aside && place == f->n_v) return;
+    if (!f->out->unknown) snprintf(f->out->example, sizeof(f->out->example), "%s", s->rel);
+    f->out->unknown++;
+    f->out->unknown_bytes += s->size;
+    if (more((void **)&f->u, f->n_u, &f->cap_u, sizeof(*f->u)) != 0) {
+        f->broken = 1;
+        return;
+    }
+    unknown *u = &f->u[f->n_u++];
+    u->file = file_named(f, place < f->n_v ? f->v[place].node : 0);
+    u->size = s->size;
+    u->rel = s->rel;
+    s->rel = NULL;
+}
+
 static void tell(finder *f, stray *s)
 {
     int sealed = f->encrypted;
@@ -482,33 +803,151 @@ static void tell(finder *f, stray *s)
     /* Nothing is in it: a copy of an empty file only where that one goes, else
      * what is left of a copy that did not last. */
     if (!s->size && !empty_there(f, s)) return;
-    /* A file of the person's own may be named like half a copy; else it is. */
-    if (s->temp) {
-        uint64_t h = path_hash(f, s->rel);
-        size_t at = first_spot(f, h);
-        if (at == f->n_spots || f->spots[at].h != h) return;
-    }
     /* A plain drive has encrypted copies of what is in a folder set to be
      * encrypted, and a file may be named like one. */
-    int maybe = !f->encrypted && ends_in(s->rel, BD_SEALED_SUFFIX);
+    size_t n = strlen(s->rel), m = sizeof(BD_SEALED_SUFFIX BD_TMP_MARKER) - 1;
+    int maybe = !f->encrypted && (ends_in(s->rel, BD_SEALED_SUFFIX) || (s->temp && (n < m || strstr(s->rel + n - m, BD_SEALED_SUFFIX) || bd_temp_name_is_short(bd_rel_basename(s->rel)))));
     int r = by_sum(f, s, maybe ? 1 : sealed);
     if (maybe && (r == 0 || r == -2)) {
         int plain = by_sum(f, s, 0);
         if (plain) r = plain;
     }
-    if (r > 0) return;
+    if (r > 0 || f->broken) return;
     if (r == -3) {
         f->partly = 1;
         return;
     }
-    if (s->temp || s->suspect) return; /* half a file; or what is known to be gone, with something else there */
+    if (r == -4) {
+        f->out->temps++;
+        f->partly = 1;
+        return;
+    }
     if (r == -2) {
         f->out->locked++;
         return;
     }
-    if (!f->out->unknown) snprintf(f->out->example, sizeof(f->out->example), "%s", s->rel);
-    f->out->unknown++;
-    f->out->unknown_bytes += s->size;
+    if (s->temp) { /* half a file, unless it could not be read */
+        if (r == -1) f->partly = 1;
+        return;
+    }
+    not_known(f, s);
+}
+
+/* ---- names --------------------------------------------------------------------- */
+
+static int name_free(const finder *f, const char *rel, int *missing)
+{
+    uint64_t h = path_hash(f, rel);
+    *missing = 0;
+    for (size_t i = 0; i < f->n_given; i++)
+        if (f->given[i] == h) return 0;
+    if (f->n_known && bsearch(&h, f->known, f->n_known, sizeof(h), by_u64)) {
+        if (!f->n_gone || !bsearch(&h, f->gone, f->n_gone, sizeof(h), by_u64)) return 0;
+        *missing = 1;
+    }
+    char *p = bd_path_join(f->dir, rel);
+    bd_stat_t st;
+    int none = p && bd_stat_ex(p, &st) != 0 && errno != EIO;
+    free(p);
+    return none;
+}
+
+/* Where a backup puts a copy of version no of the file node (backup.c,
+ * dest_place). NULL: there is no place for it. */
+static char *name_for(finder *f, const taken *t, int *evicts)
+{
+    char *file = file_named(f, t->node), *at, *to = NULL;
+    int missing;
+    *evicts = 0;
+    if (!file || !*file) {
+        free(file);
+        return NULL;
+    }
+    at = t->sealed ? bd_copy_rel_with(f->hide, file, "", BD_SEALED_SUFFIX) : bd_strdup(file);
+    int64_t no = t->no ? t->no : one_i64(f, "SELECT MAX(version_no)+1 FROM @versions WHERE node_id=?1", t->node, 0);
+    for (int k = 0; at && k < 1000; k++) {
+        char tag[48], *plain;
+        snprintf(tag, sizeof(tag), k < 2 ? "v%lld" : "v%lld-%d", (long long)no, k);
+        plain = k ? bd_copy_versions_rel(f->hide, at, tag) : bd_strdup(at);
+        to = plain && f->hide ? bd_hide_rel(f->names, plain) : plain;
+        if (to != plain) free(plain);
+        if (!to) break;
+        /* Only at the usual place does the row of a copy that is gone give way. */
+        if (name_free(f, to, &missing) && (!missing || !k)) {
+            *evicts = missing;
+            break;
+        }
+        free(to);
+        to = NULL;
+    }
+    free(at);
+    free(file);
+    return to;
+}
+
+/* Those with a temp name get their own, as the end of their group would have
+ * given it: their data is flushed, then each is renamed, over nothing. Where
+ * the drive cannot be written to, they count under the name they have. */
+static void names_give(finder *f)
+{
+    size_t n = 0, k = 0;
+    for (size_t i = 0; i < f->n_t; i++) n += f->t[i].temp;
+    if (!n) return;
+    char **from = calloc(n, sizeof(*from)), **to = calloc(n, sizeof(*to)), **rel = calloc(n, sizeof(*rel));
+    size_t *of = calloc(n, sizeof(*of));
+    int *res = calloc(n, sizeof(*res)), *err = calloc(n, sizeof(*err)), *evicts = calloc(n, sizeof(*evicts));
+    if (!from || !to || !rel || !of || !res || !err || !evicts) f->broken = 1;
+    for (size_t i = 0; i < f->n_t && !f->broken; i++) {
+        if (!f->t[i].temp) continue;
+        if (!(rel[k] = name_for(f, &f->t[i], &evicts[k]))) continue;
+        from[k] = bd_path_join(f->dir, f->t[i].rel);
+        to[k] = bd_path_join(f->dir, rel[k]);
+        char *dir = to[k] ? bd_folder_of(to[k]) : NULL;
+        if (dir) bd_mkdirs(dir);
+        free(dir);
+        if (!from[k] || !to[k] || more((void **)&f->given, f->n_given, &f->cap_given, sizeof(*f->given)) != 0) {
+            f->broken = 1;
+            break;
+        }
+        f->given[f->n_given++] = path_hash(f, rel[k]);
+        of[k++] = i;
+    }
+    if (!f->broken && k) bd_settle_files(from, to, k, res, err);
+    for (size_t i = 0; i < k && !f->broken; i++) {
+        taken *t = &f->t[of[i]];
+        if (res[i] == 0) {
+            free(t->rel);
+            t->rel = rel[i];
+            rel[i] = NULL;
+            t->evict = evicts[i];
+            t->temp = 0;
+            f->out->named++;
+        } else if (res[i] == 1 || (err[i] != EROFS && err[i] != EACCES && err[i] != EPERM)) {
+            f->partly = 1; /* another time */
+            t->temp = -1;
+        }
+    }
+    /* Taken out, those that could get none now. */
+    size_t m = 0;
+    for (size_t i = 0; i < f->n_t; i++) {
+        if (f->t[i].temp < 0) {
+            if (f->t[i].entry) f->e[f->t[i].entry - 1].have = 0;
+            free(f->t[i].rel);
+        } else f->t[m++] = f->t[i];
+    }
+    f->n_t = m;
+    for (size_t i = 0; from && to && rel && i < n; i++) {
+        free(from[i]);
+        free(to[i]);
+        free(rel[i]);
+    }
+    free(from);
+    free(to);
+    free(rel);
+    free(of);
+    free(res);
+    free(err);
+    free(evicts);
 }
 
 /* ---- recorded --------------------------------------------------------------- */
@@ -541,7 +980,7 @@ static int evict(finder *f, const taken *t)
     }
     ended(f, q);
     if (!id) return 0;
-    if (ask(f, &u, "UPDATE OR IGNORE @copies SET path_on_media=?2 WHERE id=?1 AND state='missing'") != 0) return -1;
+    if (ask(f, &u, t->evict == 2 ? "UPDATE OR IGNORE @copies SET path_on_media=?2, state='missing' WHERE id=?1" : "UPDATE OR IGNORE @copies SET path_on_media=?2 WHERE id=?1 AND state='missing'") != 0) return -1;
     int moved = 0;
     for (int k = 1; k < 1000 && !moved; k++) {
         char tag[48];
@@ -560,10 +999,163 @@ static int evict(finder *f, const taken *t)
     return moved ? 0 : -1;
 }
 
+/* The job that what a backup read again is recorded with: the same in every
+ * database that takes in the same. */
+static int64_t entry_job(finder *f, const entry *e)
+{
+    sqlite3_stmt *q;
+    if (f->job) return f->job;
+    blake3_hasher h;
+    int64_t uid;
+    blake3_hasher_init(&h);
+    blake3_hasher_update(&h, "read again", 10);
+    blake3_hasher_update(&h, &e->r.job_uid, sizeof(e->r.job_uid));
+    blake3_hasher_update(&h, e->r.hash, strlen(e->r.hash));
+    blake3_hasher_finalize(&h, (uint8_t *)&uid, sizeof(uid));
+    /* Never before the job it comes after: the history goes by their order,
+     * and by their times where a date is asked for. */
+    if (ask(f, &q, "INSERT INTO @jobs(kind, media_id, started_ms, finished_ms, status, changed, uid)"
+                   " SELECT 'take-in', ?1, t, t, 'done', 1, CASE WHEN EXISTS(SELECT 1 FROM @jobs WHERE uid=?3) THEN random() ELSE ?3 END"
+                   " FROM (SELECT MAX(?2, COALESCE((SELECT started_ms FROM @jobs ORDER BY id DESC LIMIT 1),0)) AS t)") != 0)
+        return 0;
+    sqlite3_bind_int64(q, 1, f->media_id);
+    sqlite3_bind_int64(q, 2, e->r.at_ms);
+    sqlite3_bind_int64(q, 3, uid);
+    int rc = sqlite3_step(q);
+    sqlite3_finalize(q);
+    if (rc != SQLITE_DONE) return 0;
+    return f->job = one_i64(f, "SELECT MAX(id) FROM @jobs", 0, 0);
+}
+
+/* What a backup read again of a file, as a version of it: its number, 0 on an
+ * error. Its last one, unless it was found otherwise, or gone, after that. */
+static int64_t entry_version(finder *f, const entry *e)
+{
+    sqlite3_stmt *q;
+    int64_t since = 0, id = 0, no = 0, was_no = 0, was_seq = 0, now_no = 0;
+    char now[BD_HASH_HEX_LEN + 1] = "";
+    int deleted = 0;
+    if (ask(f, &q, "SELECT n.since, n.deleted, v.hash, v.version_no FROM @nodes n LEFT JOIN @versions v ON v.id=n.current_version_id WHERE n.id=?1") != 0) return 0;
+    sqlite3_bind_int64(q, 1, e->node);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        since = sqlite3_column_int64(q, 0);
+        deleted = sqlite3_column_int(q, 1);
+        if (sqlite3_column_text(q, 2)) snprintf(now, sizeof(now), "%s", (const char *)sqlite3_column_text(q, 2));
+        now_no = sqlite3_column_int64(q, 3);
+    }
+    ended(f, q);
+    if (ask(f, &q, "SELECT id, version_no, COALESCE(current_seq,0), hash=?2 FROM @versions WHERE node_id=?1 AND hash IN (?2, ?3)") != 0) return 0;
+    sqlite3_bind_int64(q, 1, e->node);
+    sqlite3_bind_text(q, 2, e->r.hash, -1, SQLITE_STATIC);
+    sqlite3_bind_text(q, 3, e->r.was, -1, SQLITE_STATIC);
+    while (sqlite3_step(q) == SQLITE_ROW) {
+        if (sqlite3_column_int(q, 3)) id = sqlite3_column_int64(q, 0);
+        else {
+            was_no = sqlite3_column_int64(q, 1);
+            was_seq = sqlite3_column_int64(q, 2);
+        }
+    }
+    ended(f, q);
+    if (f->broken || !since) return 0;
+    if (id && strcmp(now, e->r.hash) == 0) return id;
+    int64_t ran = one_i64(f, "SELECT id FROM @jobs WHERE uid=?1", e->r.job_uid, 0);
+    int newer = e->sealed || strcmp(now, e->r.was) == 0 || (ran && since <= ran) ||
+                (!ran && e->r.at_ms > one_i64(f, "SELECT started_ms FROM @jobs ORDER BY id DESC LIMIT 1", 0, 0));
+    if (deleted) newer = 0;
+    if (id && !newer) return id;
+    int64_t job = entry_job(f, e);
+    if (!job) return 0;
+    if (!id) {
+        no = one_i64(f, "SELECT COALESCE(MAX(version_no),0)+1 FROM @versions WHERE node_id=?1", e->node, 0);
+        if (!newer && (was_no || now_no)) {
+            /* Between what it was before and what was found after it. */
+            no = was_no ? was_no + 1 : now_no;
+            for (int back = 0; back < 2; back++) {
+                if (ask(f, &q, back ? "UPDATE @versions SET version_no=-version_no WHERE node_id=?1 AND version_no<0 AND ?2"
+                                    : "UPDATE @versions SET version_no=-(version_no+1) WHERE node_id=?1 AND version_no>=?2") != 0) return 0;
+                sqlite3_bind_int64(q, 1, e->node);
+                sqlite3_bind_int64(q, 2, no);
+                sqlite3_step(q);
+                ended(f, q);
+            }
+        }
+        if (f->broken || ask(f, &q, "INSERT INTO @versions(node_id, version_no, hash, size, mtime_ns, first_seen_ms, first_job, current_seq) VALUES(?1,?2,?3,?4,?5,?6,?7,NULLIF(?8,0))") != 0) return 0;
+        sqlite3_bind_int64(q, 1, e->node);
+        sqlite3_bind_int64(q, 2, no);
+        sqlite3_bind_text(q, 3, e->r.hash, -1, SQLITE_STATIC);
+        sqlite3_bind_int64(q, 4, e->r.size);
+        sqlite3_bind_int64(q, 5, e->r.mtime_ns);
+        sqlite3_bind_int64(q, 6, e->r.at_ms);
+        sqlite3_bind_int64(q, 7, !newer && ran ? ran : job);
+        sqlite3_bind_int64(q, 8, newer ? 0 : was_seq);
+        if (sqlite3_step(q) == SQLITE_DONE) id = sqlite3_last_insert_rowid(f->cat->db);
+        ended(f, q);
+        if (f->broken || !id) return 0;
+        f->out->newer++;
+    }
+    if (!newer) return id;
+    /* As a backup writes it. The history: of the open database its triggers
+     * write it; one that is taken in has none. */
+    int main_db = strcmp(f->schema, "main") == 0;
+    if (!main_db) {
+        if (ask(f, &q, "INSERT INTO @past(node_id, from_job, to_job, state, version_id, mtime_ns, btime_ns)"
+                       " SELECT id, since, ?2, (deleted<>0)+2*(left_out<>0)+4*(unread BETWEEN 1 AND 4)+8*(cloud=1)+16*(cloud>1), current_version_id, mtime_ns, btime_ns"
+                       " FROM @nodes WHERE id=?1 AND since<?2") != 0) return 0;
+        sqlite3_bind_int64(q, 1, e->node);
+        sqlite3_bind_int64(q, 2, job);
+        sqlite3_step(q);
+        ended(f, q);
+    }
+    if (f->broken || ask(f, &q, main_db ? "UPDATE @nodes SET size=?3, mtime_ns=?4, current_version_id=?5, unread=0, cloud=0, ctime_ns=" BD_STR(BD_CTIME_READ_AGAIN) " WHERE id=?1 AND ?2"
+                                        : "UPDATE @nodes SET size=?3, mtime_ns=?4, current_version_id=?5, unread=0, cloud=0, ctime_ns=" BD_STR(BD_CTIME_READ_AGAIN) ", since=?2 WHERE id=?1") != 0)
+        return 0;
+    sqlite3_bind_int64(q, 1, e->node);
+    sqlite3_bind_int64(q, 2, job);
+    sqlite3_bind_int64(q, 3, e->r.size);
+    sqlite3_bind_int64(q, 4, e->r.mtime_ns);
+    sqlite3_bind_int64(q, 5, id);
+    int64_t as = f->cat->job_as;
+    if (main_db) bd_history_as(f->cat, job);
+    sqlite3_step(q);
+    bd_history_as(f->cat, as);
+    ended(f, q);
+    return f->broken ? 0 : id;
+}
+
+/* What the backups read again, in the order they did. An entry that no file
+ * taken now has: contents known before, with a good copy there, that the file
+ * had again. */
+static int entries_record(finder *f)
+{
+    if (f->cat->reading && strcmp(f->schema, "main") == 0) return 0;
+    for (size_t i = 0; i < f->n_e; i++) {
+        entry *e = &f->e[i];
+        if (!e->node || e->apart) continue;
+        if (!e->have) {
+            sqlite3_stmt *q;
+            int there = 0;
+            if (ask(f, &q, "SELECT 1 FROM @versions v JOIN @copies c ON c.version_id=v.id AND c.media_id=?2 AND c.state='ok' WHERE v.node_id=?1 AND v.hash=?3") != 0) return -1;
+            sqlite3_bind_int64(q, 1, e->node);
+            sqlite3_bind_int64(q, 2, f->media_id);
+            sqlite3_bind_text(q, 3, e->r.hash, -1, SQLITE_STATIC);
+            there = sqlite3_step(q) == SQLITE_ROW;
+            sqlite3_finalize(q);
+            if (!there || !goes_on(f, e)) continue;
+        }
+        int64_t id = entry_version(f, e);
+        if (!id) return -1;
+        for (size_t k = 0; k < f->n_t && e->have; k++)
+            if (f->t[k].entry == i + 1) f->t[k].version = id;
+    }
+    return 0;
+}
+
 static int record(finder *f)
 {
-    if (!f->n_t) return 0;
-    if (names_last(f) != 0) {
+    if (!f->n_t && !f->n_e) return 0;
+    if (f->n_t) names_give(f);
+    if (f->broken) return -1;
+    if (f->n_t && names_last(f) != 0) {
         f->partly = 1; /* another time */
         return 0;
     }
@@ -582,6 +1174,7 @@ static int record(finder *f)
     }
     int own = bd_txn_begin(f->cat), rc = own < 0 ? -1 : 0;
     int64_t now = bd_now_ms();
+    if (!rc) rc = entries_record(f);
     for (size_t i = 0; i < f->n_t && !rc; i++) {
         const taken *t = &f->t[i];
         if (t->evict) rc = evict(f, t);
@@ -606,7 +1199,7 @@ static int record(finder *f)
     sqlite3_finalize(left);
     sqlite3_finalize(u);
     if (own >= 0 && bd_txn_end(f->cat, own, rc == 0) != 0) rc = -1;
-    if (rc) f->out->taken = f->out->taken_bytes = 0;
+    if (rc) f->out->taken = f->out->taken_bytes = f->out->newer = 0;
     return rc;
 }
 
@@ -628,6 +1221,29 @@ static int drive_read(finder *f)
     return there ? 0 : -1;
 }
 
+/* Those that match nothing, for bd_unlisted_keep. */
+static int unknown_note(finder *f)
+{
+    sqlite3_stmt *q;
+    int64_t before = f->cat->changes;
+    int rc = bd_exec(f->cat, "CREATE TEMP TABLE IF NOT EXISTS unlisted_found(path TEXT, size INTEGER, file TEXT); DELETE FROM temp.unlisted_found");
+    if (!rc && f->n_u) {
+        int own = bd_txn_begin(f->cat);
+        if (sqlite3_prepare_v2(f->cat->db, "INSERT INTO temp.unlisted_found VALUES(?1,?2,?3)", -1, &q, NULL) != SQLITE_OK) rc = -1;
+        for (size_t i = 0; i < f->n_u && !rc; i++) {
+            sqlite3_reset(q);
+            sqlite3_bind_text(q, 1, f->u[i].rel, -1, SQLITE_STATIC);
+            sqlite3_bind_int64(q, 2, f->u[i].size);
+            sqlite3_bind_text(q, 3, f->u[i].file ? f->u[i].file : "", -1, SQLITE_STATIC);
+            if (sqlite3_step(q) != SQLITE_DONE) rc = -1;
+        }
+        sqlite3_finalize(q);
+        if (own >= 0 && bd_txn_end(f->cat, own, rc == 0) != 0) rc = -1;
+    }
+    bd_catalog_noted(f->cat, before);
+    return rc;
+}
+
 bd_status bd_unlisted_find(bd_catalog *cat, const char *schema, int64_t media_id, const char *dir, const uint8_t *key, bd_unlisted *out)
 {
     finder f;
@@ -640,6 +1256,7 @@ bd_status bd_unlisted_find(bd_catalog *cat, const char *schema, int64_t media_id
     f.media_id = media_id;
     f.key = key;
     f.out = out;
+    f.fresh = strcmp(schema, "main") != 0 || cat->recovering;
     snprintf(out->folder, sizeof(out->folder), "%s", dir);
     if (bd_stat(dir, &st) != 0 || !st.is_dir) return BD_ERR_NOT_FOUND;
     if (drive_read(&f) != 0) return bd_fail_db(cat, "look for the drive");
@@ -647,7 +1264,11 @@ bd_status bd_unlisted_find(bd_catalog *cat, const char *schema, int64_t media_id
     known_read(&f);
     if (!f.broken && bd_walk_folders(dir, NULL, folder_cb, &f) != 0) f.broken = 1;
     if (!f.broken && f.n_s && f.hide && !f.key) out->locked = (int64_t)f.n_s;
-    else if (!f.broken && f.n_s) {
+    else if (!f.broken) {
+        entries_read(&f);
+        if (!f.broken) entries_places(&f);
+    }
+    if (!f.broken && (f.n_s || f.n_e) && !(f.hide && !f.key)) {
         bd_db_lock(cat);
         versions_read(&f);
         bd_db_unlock(cat);
@@ -660,8 +1281,21 @@ bd_status bd_unlisted_find(bd_catalog *cat, const char *schema, int64_t media_id
     /* Not to its end, or the drive went: what was found counts, and what was
      * not is not known. */
     out->whole = !f.broken && !f.partly && !out->locked && bd_stat(dir, &st) == 0;
+    if (s == BD_OK && strcmp(schema, "main") == 0 && unknown_note(&f) != 0) s = bd_fail_db(cat, "note the files on the drive that are no version of a file");
     for (size_t i = 0; i < f.n_s; i++) free(f.s[i].rel);
     for (size_t i = 0; i < f.n_t; i++) free(f.t[i].rel);
+    for (size_t i = 0; i < f.n_u; i++) {
+        free(f.u[i].rel);
+        free(f.u[i].file);
+    }
+    for (size_t i = 0; i < f.n_e; i++) {
+        free(f.e[i].r.source);
+        free(f.e[i].r.rel);
+    }
+    free(f.u);
+    free(f.e);
+    free(f.e_sizes);
+    free(f.given);
     free(f.s);
     free(f.t);
     free(f.known);
@@ -751,6 +1385,13 @@ static int same_as_seen(bd_catalog *cat, int64_t media_id, const bd_unlisted *u)
     return strncmp(seen, now, (size_t)n) == 0 && example && strcmp(example + 1, u->example) == 0;
 }
 
+static void files_drop(bd_catalog *cat, int64_t media_id)
+{
+    char sql[96];
+    snprintf(sql, sizeof(sql), "DELETE FROM unlisted_files WHERE media_id=%lld", (long long)media_id);
+    bd_exec(cat, sql);
+}
+
 /* unlisted:<drive> = "<files>\t<bytes>\t<folder>\t<one of them>" */
 void bd_unlisted_keep(bd_catalog *cat, int64_t media_id, const bd_unlisted *u)
 {
@@ -759,8 +1400,44 @@ void bd_unlisted_keep(bd_catalog *cat, int64_t media_id, const bd_unlisted *u)
     int is = bd_setting_get(cat, key, was, sizeof(was));
     snprintf(now, sizeof(now), "%lld\t%lld\t%s\t%s", (long long)u->unknown, (long long)u->unknown_bytes, u->folder, u->example);
     if (!u->unknown || same_as_seen(cat, media_id, u)) {
-        if (is) bd_setting_del(cat, key);
-    } else if (!is || strcmp(was, now) != 0) bd_setting_set(cat, key, now);
+        if (!is) goto apart;
+        bd_setting_del(cat, key);
+        files_drop(cat, media_id);
+    } else if (!is || strcmp(was, now) != 0) {
+        bd_setting_set(cat, key, now);
+        files_drop(cat, media_id);
+        sqlite3_stmt *q;
+        if (sqlite3_prepare_v2(cat->db, "INSERT INTO unlisted_files(media_id, path_on_media, size, file) SELECT ?1, path, size, file FROM temp.unlisted_found ORDER BY file='', file, path", -1, &q, NULL) == SQLITE_OK) {
+            sqlite3_bind_int64(q, 1, media_id);
+            sqlite3_step(q);
+            sqlite3_finalize(q);
+        }
+    }
+apart:
+    key_of(key, "unlisted_apart", media_id);
+    is = bd_setting_get(cat, key, now, sizeof(now));
+    if (u->apart && !is) bd_setting_set(cat, key, "1");
+    else if (!u->apart && is) bd_setting_del(cat, key);
+}
+
+int bd_unlisted_apart(bd_catalog *cat, int64_t media_id)
+{
+    char key[48], v[8];
+    key_of(key, "unlisted_apart", media_id);
+    return bd_setting_get(cat, key, v, sizeof(v));
+}
+
+bd_status bd_list_unlisted(bd_catalog *cat, int64_t media_id, bd_unlisted_file_fn fn, void *ctx)
+{
+    sqlite3_stmt *q;
+    int rc = SQLITE_ROW;
+    if (sqlite3_prepare_v2(cat->db, "SELECT path_on_media, size, file FROM unlisted_files WHERE media_id=? ORDER BY rowid", -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "list the files on the drive that are no version of a file");
+    sqlite3_bind_int64(q, 1, media_id);
+    while ((rc = sqlite3_step(q)) == SQLITE_ROW)
+        if (fn(ctx, (const char *)sqlite3_column_text(q, 0), sqlite3_column_int64(q, 1), (const char *)sqlite3_column_text(q, 2)) != 0) break;
+    sqlite3_finalize(q);
+    return rc == SQLITE_ROW || rc == SQLITE_DONE ? BD_OK : bd_fail_db(cat, "list the files on the drive that are no version of a file");
 }
 
 int bd_unlisted_next(bd_catalog *cat, int64_t after, bd_unlisted *out)
@@ -791,7 +1468,7 @@ int bd_unlisted_next(bd_catalog *cat, int64_t after, bd_unlisted *out)
 bd_status bd_unlisted_seen(bd_catalog *cat)
 {
     return bd_exec(cat, "INSERT OR REPLACE INTO settings(key, value) SELECT 'unlisted_seen:'||substr(key,10), value FROM settings WHERE key GLOB 'unlisted:*';"
-                        " DELETE FROM settings WHERE key GLOB 'unlisted:*'") == 0 ? BD_OK : bd_fail_db(cat, "note that the files are dealt with");
+                        " DELETE FROM settings WHERE key GLOB 'unlisted:*'; DELETE FROM unlisted_files") == 0 ? BD_OK : bd_fail_db(cat, "note that the files are dealt with");
 }
 
 void bd_unlisted_look(bd_catalog *cat, int64_t media_id, bd_log_fn log, void *log_ctx)
@@ -809,6 +1486,12 @@ void bd_unlisted_look(bd_catalog *cat, int64_t media_id, bd_log_fn log, void *lo
         else if (u.taken)
             bd_logf(log, log_ctx, "%lld whole files on \"%s\" were not in this database's list, as a backup to it was cut off: they count as backed up now",
                     (long long)u.taken, label ? label : "?");
+        if (u.temps == 1)
+            bd_logf(log, log_ctx, "1 file on \"%s\" still has the temp name a backup that was cut off gave it, and may be a whole copy: the next backup, check or restore looks",
+                    label ? label : "?");
+        else if (u.temps)
+            bd_logf(log, log_ctx, "%lld files on \"%s\" still have the temp names a backup that was cut off gave them, and may be whole copies: the next backup, check or restore looks",
+                    (long long)u.temps, label ? label : "?");
         if (u.whole && bd_media_present(cat, media_id)) {
             bd_unlisted_keep(cat, media_id, &u);
             bd_unlisted_due_set(cat, media_id, 0);
@@ -819,6 +1502,117 @@ void bd_unlisted_look(bd_catalog *cat, int64_t media_id, bd_log_fn log, void *lo
     free(label);
     free(dir);
     free(root);
+}
+
+void bd_unlisted_before_removal(bd_catalog *cat, int64_t media_id, bd_log_fn log, void *log_ctx)
+{
+    if (cat->read_only || cat->reading) return;
+    bd_unlisted_due_set(cat, media_id, 1);
+    bd_unlisted_look(cat, media_id, log, log_ctx);
+}
+
+/* ---- leftovers that are whole ------------------------------------------------ */
+
+struct bd_whole_temps {
+    bd_catalog *cat;
+    int64_t media_id;
+    char *dir;
+    int state;  /* 0 nothing read yet; 1 read; 2 cannot be told: each is spared */
+    int encrypted;
+    struct sized { int64_t size, version; } *v; /* the versions with no good copy there, by size */
+    size_t n, cap;
+    bd_rereads again;
+};
+
+static int by_sized(const void *a, const void *b)
+{
+    const struct sized *x = a, *y = b;
+    return x->size != y->size ? (x->size < y->size ? -1 : 1) : x->version < y->version ? -1 : x->version > y->version;
+}
+
+bd_whole_temps *bd_whole_temps_open(bd_catalog *cat, int64_t media_id, const char *dir)
+{
+    bd_whole_temps *w = calloc(1, sizeof(*w));
+    if (!w) return NULL;
+    w->cat = cat;
+    w->media_id = media_id;
+    w->dir = bd_strdup(dir);
+    return w;
+}
+
+static void whole_read(bd_whole_temps *w)
+{
+    bd_catalog *cat = w->cat;
+    sqlite3_stmt *q;
+    int rc = SQLITE_ERROR;
+    w->state = 2;
+    if (!w->dir || bd_media_hit(cat, w->media_id) || bd_media_suspect(cat, w->media_id, NULL, NULL) || bd_media_copy_not_held(cat, w->media_id)) return;
+    w->encrypted = bd_media_encrypted(cat, w->media_id);
+    if (sqlite3_prepare_v2(cat->db, "SELECT v.size, v.id FROM versions v WHERE NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.media_id=?1 AND c.state='ok')", -1, &q, NULL) != SQLITE_OK) return;
+    sqlite3_bind_int64(q, 1, w->media_id);
+    while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
+        if (more((void **)&w->v, w->n, &w->cap, sizeof(*w->v)) != 0) break;
+        w->v[w->n++] = (struct sized){sqlite3_column_int64(q, 0), sqlite3_column_int64(q, 1)};
+    }
+    sqlite3_finalize(q);
+    if (rc != SQLITE_DONE || bd_rereads_read(w->dir, cat->have_key ? cat->key : NULL, &w->again) != 0 || w->again.locked) return;
+    if (w->n) qsort(w->v, w->n, sizeof(*w->v), by_sized);
+    w->state = 1;
+}
+
+/* The first version whose copy has this size, sealed or not; n none. */
+static size_t whole_sized(const bd_whole_temps *w, int64_t size, int sealed)
+{
+    size_t lo = 0, hi = w->n;
+    while (lo < hi) {
+        size_t mid = lo + (hi - lo) / 2;
+        if ((sealed ? (int64_t)bd_sealed_size((size_t)w->v[mid].size) : w->v[mid].size) < size) lo = mid + 1;
+        else hi = mid;
+    }
+    return lo;
+}
+
+int bd_whole_temp(bd_whole_temps *w, const char *rel, int64_t size)
+{
+    if (!w) return 1;
+    if (!w->state) whole_read(w);
+    if (w->state == 2) return 1;
+    bd_catalog *cat = w->cat;
+    int spare = 0;
+    for (int sealed = w->encrypted; sealed < 2 && !spare; sealed++) {
+        size_t from = whole_sized(w, size, sealed);
+        int fits = from < w->n && (sealed ? (int64_t)bd_sealed_size((size_t)w->v[from].size) : w->v[from].size) == size;
+        for (size_t i = 0; i < w->again.n && !fits; i++)
+            fits = (sealed ? (int64_t)bd_sealed_size((size_t)w->again.v[i].size) : w->again.v[i].size) == size;
+        if (!fits) continue;
+        if (!size) return 0; /* nothing is in it */
+        if (sealed && !cat->have_key) return 1;
+        char hash[BD_HASH_HEX_LEN + 1], *path = bd_path_join(w->dir, rel);
+        int rc = path ? bd_hash_copy_fresh(path, sealed ? cat->key : NULL, hash, NULL) : -1;
+        free(path);
+        if (rc == -3) continue; /* cut short */
+        if (rc != 0) return 1;
+        for (size_t i = 0; i < w->again.n && !spare; i++) spare = strcmp(w->again.v[i].hash, hash) == 0;
+        sqlite3_stmt *q;
+        if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM versions WHERE id=?1 AND hash=?2", -1, &q, NULL) != SQLITE_OK) return 1;
+        for (size_t i = from; i < w->n && !spare && (sealed ? (int64_t)bd_sealed_size((size_t)w->v[i].size) : w->v[i].size) == size; i++) {
+            sqlite3_reset(q);
+            sqlite3_bind_int64(q, 1, w->v[i].version);
+            sqlite3_bind_text(q, 2, hash, -1, SQLITE_STATIC);
+            spare = sqlite3_step(q) == SQLITE_ROW;
+        }
+        sqlite3_finalize(q);
+    }
+    return spare;
+}
+
+void bd_whole_temps_close(bd_whole_temps *w)
+{
+    if (!w) return;
+    bd_rereads_free(&w->again);
+    free(w->v);
+    free(w->dir);
+    free(w);
 }
 
 void bd_unlisted_look_all(bd_catalog *cat, bd_log_fn log, void *log_ctx)

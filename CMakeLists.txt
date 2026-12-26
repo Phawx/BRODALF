@@ -151,6 +151,7 @@ add_library(brodalf_core STATIC
     src/sheet.c
     src/status.c
     src/unlisted.c
+    src/reread.c
     src/util.c
     src/known.c
     src/walk.c)

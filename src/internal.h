@@ -171,6 +171,7 @@ char *bd_sprintf(const char *fmt, ...);
 char *bd_path_join(const char *a, const char *b);
 /* Directory part of a '/'-joined relative path ("" if none). */
 char *bd_rel_dirname(const char *rel);
+char *bd_folder_of(const char *path); /* of a full path, with either slash; "" none */
 const char *bd_rel_basename(const char *rel);
 
 /* Hash a file with BLAKE3. If copy_to is non-NULL the bytes are also written
@@ -406,6 +407,37 @@ int bd_unlisted_due(bd_catalog *cat, int64_t media_id);
 void bd_unlisted_due_set(bd_catalog *cat, int64_t media_id, int due);
 void bd_unlisted_due_all(bd_catalog *cat);
 void bd_unlisted_look(bd_catalog *cat, int64_t media_id, bd_log_fn log, void *log_ctx);
+/* A file on the drive named like half a copy (rel, of size bytes) may be all
+ * of one: its contents are a version that has no good copy there under its own
+ * name, or that cannot be told (encrypted and no key, a copy of the database
+ * there that knows more). Never removed then. Opened for a run through the
+ * drive's folder dir; nothing is read until a size fits. */
+typedef struct bd_whole_temps bd_whole_temps;
+bd_whole_temps *bd_whole_temps_open(bd_catalog *cat, int64_t media_id, const char *dir);
+int bd_whole_temp(bd_whole_temps *w, const char *rel, int64_t size);
+void bd_whole_temps_close(bd_whole_temps *w);
+/* Leftovers are to be removed: whole copies among them get their names first. */
+void bd_unlisted_before_removal(bd_catalog *cat, int64_t media_id, bd_log_fn log, void *log_ctx);
+/* Files edited after the scan, read again by a backup and noted on the drive
+ * (reread.c). hash: the contents copied; was: those the database had. */
+typedef struct {
+    char *source, *rel;
+    char hash[BD_HASH_HEX_LEN + 1], was[BD_HASH_HEX_LEN + 1];
+    int64_t size, mtime_ns, at_ms, job_uid;
+    size_t seq;
+} bd_reread;
+typedef struct { bd_reread *v; size_t n, cap; int64_t locked; int lists; } bd_rereads; /* locked: lines that need the key; lists: files */
+typedef struct bd_reread_list bd_reread_list;
+int bd_reread_note(bd_catalog *cat, bd_reread_list **list, int64_t media_id, int64_t job, const uint8_t *key, const bd_reread *r);
+void bd_reread_flush(bd_reread_list *l); /* before the copies it names get their names */
+void bd_reread_close(bd_reread_list *l);
+int bd_rereads_read(const char *dir, const uint8_t *key, bd_rereads *out); /* in the order of the time; -1 not all could be read */
+void bd_rereads_free(bd_rereads *r);
+int64_t bd_rereads_unknown(bd_catalog *cat, const char *dir, const uint8_t *key); /* files whose last such contents the database does not know */
+void bd_rereads_tidy(bd_catalog *cat, int64_t media_id); /* lists that a copy of the database there knows all of go */
+#define BD_SQL_REREAD_KNOWN                                                                                 \
+    "SELECT 1 FROM versions v WHERE v.hash=?3 AND v.node_id IN (SELECT n.id FROM nodes n WHERE n.source_id=(SELECT id FROM sources WHERE name=?1)" \
+    " AND n.rel_path=?2 AND n.is_dir=0 UNION ALL SELECT p.node_id FROM past p WHERE p.source_id=(SELECT id FROM sources WHERE name=?1) AND p.rel_path=?2)"
 /* Before the first file of a backup is copied to the drives (what is to be
  * copied: temp.bk_order; before_job: the last job before the backup's own):
  * a copy of the database as it is on each that gets something, but where the
@@ -428,6 +460,7 @@ void bd_media_note_cut_backup(bd_catalog *cat, int64_t media_id);
 int bd_media_has_lists(bd_catalog *cat, int64_t media_id); /* neither encrypted nor with hidden names (newest.c) */
 int bd_media_copy_not_held(bd_catalog *cat, int64_t media_id); /* one on the drive knows, or may know, more (dbcopy.c) */
 void bd_unlisted_keep(bd_catalog *cat, int64_t media_id, const bd_unlisted *u);
+int bd_unlisted_apart(bd_catalog *cat, int64_t media_id); /* files a backup read again are whole on the drive, and go in with its copy of the database */
 /* rel is there, of the size it was written with; dir ends in a slash. */
 int bd_copy_there(const char *dir, const char *rel, int64_t stored_size);
 /* media.c's, for drivelook.c. */

@@ -207,6 +207,13 @@ char *bd_rel_dirname(const char *rel)
     return d;
 }
 
+char *bd_folder_of(const char *path)
+{
+    size_t n = strlen(path);
+    while (n > 0 && path[n - 1] != '/' && path[n - 1] != '\\') n--;
+    return bd_sprintf("%.*s", (int)(n > 1 ? n - 1 : n), path);
+}
+
 /* bd_nfd (below, with the table in nfd_table.h) gives a name in its
  * decomposed form, so names typed either way compare equal. */
 char *bd_nfd(const char *s);

@@ -29,7 +29,7 @@
 
 /* The tables below. A file with other ones is of another version of
  * BRODALF, and is refused. */
-#define BD_SCHEMA_VERSION 104
+#define BD_SCHEMA_VERSION 105
 #define BD_STR2(x) #x
 #define BD_STR(x) BD_STR2(x)
 
@@ -417,7 +417,15 @@ static const char *SCHEMA_SQL =
     "  source_id INTEGER REFERENCES sources(id) ON DELETE CASCADE,"
     "  rel_path TEXT,"
     "  PRIMARY KEY(media_id, path_on_media));"
-    "CREATE INDEX plain_left_version ON plain_left(version_id);";
+    "CREATE INDEX plain_left_version ON plain_left(version_id);"
+    /* Whole files on a drive that are no version of a file (unlisted.c): file
+     * is the one whose place they have, "root/path", or "". */
+    "CREATE TABLE unlisted_files("
+    "  media_id INTEGER NOT NULL REFERENCES media(id) ON DELETE CASCADE,"
+    "  path_on_media TEXT NOT NULL,"
+    "  size INTEGER NOT NULL,"
+    "  file TEXT NOT NULL);"
+    "CREATE INDEX unlisted_files_of ON unlisted_files(media_id);";
 
 #define BD_SQL_NOW_MS "CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)"
 

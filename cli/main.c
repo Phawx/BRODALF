@@ -235,7 +235,8 @@ static const char g_usage_text[] =
          "  leftovers <database> <drive> [--remove [--yes]]\n"
          "                                             half-written files that copies which stopped partway (as at a\n"
          "                                             power cut) left on the drive: BRODALF's own, ending in\n"
-         "                                             .brodalf-tmp. --remove removes them, and nothing else\n"
+         "                                             .brodalf-tmp. --remove removes them, and nothing else. Also the\n"
+         "                                             files there that are no version of a file of yours\n"
          "  drive-test     <database> <drive> write [--yes] [--anyway]\n"
          "                                             test whether the drive holds what it says: fill its free space\n"
          "                                             (less what BRODALF keeps free) with test data, BRODALF's own\n"
@@ -3203,11 +3204,18 @@ static void note_drive_database(bd_catalog *cat, int64_t id)
     if (dc.path && (dc.other_copy || dc.newer)) {
         bd_copy_lacks la;
         memset(&la, 0, sizeof(la));
-        fprintf(msg_out(), dc.newer ? "note: drive \"%s\" has a newer copy of this database, written %s: it knows backups that this one does not.\n"
+        if (dc.reread)
+            fprintf(msg_out(), "note: drive \"%s\" has whole files that a backup cut off had read again, as they were edited after the\n"
+                               "scan: this database does not know them.\n", label_of(cat, id));
+        else fprintf(msg_out(), dc.newer ? "note: drive \"%s\" has a newer copy of this database, written %s: it knows backups that this one does not.\n"
                                     : "note: drive \"%s\" has a copy of this database that was used apart from this one, on another PC or before\n"
                                       "this one was recovered (written %s): it knows backups that this one does not.\n",
                 label_of(cat, id), written);
-        if (bd_catalog_copy_lacks(cat, dc.path, &la) == BD_OK && la.new_files + la.newer_files)
+        if (bd_catalog_copy_lacks(cat, dc.path, &la) == BD_OK && la.cut && la.new_files + la.newer_files)
+            fprintf(msg_out(), "A backup to it was cut off: up to %s on it may be newer than what this one knows (%lld new, %lld\n"
+                               "changed since). They are not counted here until they are brought in.\n", count_of(la.new_files + la.newer_files, "file", "files"),
+                    (long long)la.new_files, (long long)la.newer_files);
+        else if (la.new_files + la.newer_files)
             fprintf(msg_out(), "This one does not know the last backup of %s there (%lld new, %lld changed since).\n", count_of(la.new_files + la.newer_files, "file", "files"),
                     (long long)la.new_files, (long long)la.newer_files);
         fprintf(msg_out(), "Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in %s %s\n", CATT("<database>"), sh_word(label_of(cat, id)));
@@ -8445,6 +8453,32 @@ static int no_copy_cb(void *ctx, const char *path)
 
 static const char *g_rs_nothing; /* why the restore matched no file; NULL when it did */
 
+#define UNLISTED_SHOWN 8
+
+typedef struct { FILE *out; int n, most; } unlisted_shown; /* most 0: all */
+
+static int unlisted_cb(void *ctx, const char *path, int64_t size, const char *file)
+{
+    unlisted_shown *l = ctx;
+    char bytes[32];
+    if (l->most && l->n++ >= l->most) return 1;
+    human_bytes(size, bytes, sizeof(bytes));
+    if (*file) fprintf(l->out, "  %s (%s), in the place of %s\n", path, bytes, file);
+    else fprintf(l->out, "  %s (%s)\n", path, bytes);
+    return 0;
+}
+
+static int unlisted_json_cb(void *ctx, const char *path, int64_t size, const char *file)
+{
+    (void)ctx;
+    J_OBJ(NULL);
+    j_str("path", path);
+    j_int("bytes", size);
+    if (*file) j_str("in_the_place_of", file);
+    J_END();
+    return 0;
+}
+
 /* Files backed up after the copy this database was recovered from: they are
  * on the drive, and not in this database, so neither a restore nor a scan
  * without their folders brings them back (critique 0.26.0, 20). roots: 1 a
@@ -8459,10 +8493,14 @@ static void say_unlisted(bd_catalog *cat)
         char size[32];
         human_bytes(u.unknown_bytes, size, sizeof(size));
         fprintf(msg_out(), u.unknown == 1 ? "note: %s (%s) on \"%s\" is no version of a file that this database knows, so no restore\n"
-                                            "brings it back: a backup cut off may have left it, or it is not BRODALF's. In\n%s\nit is %s\n"
+                                            "brings it back: a copy the disk damaged, a file changed on the drive, or not BRODALF's. In\n%s\n"
                                           : "note: %s (%s) on \"%s\" are no version of a file that this database knows, so no restore\n"
-                                            "brings them back: a backup cut off may have left them, or they are not BRODALF's. In\n%s\none is %s\n",
-                count_of(u.unknown, "file", "files"), size, label_of(cat, u.media_id), u.folder, u.example);
+                                            "brings them back: copies the disk damaged, files changed on the drive, or not BRODALF's. In\n%s\n",
+                count_of(u.unknown, "file", "files"), size, label_of(cat, u.media_id), u.folder);
+        unlisted_shown l = {msg_out(), 0, UNLISTED_SHOWN};
+        bd_list_unlisted(cat, u.media_id, unlisted_cb, &l);
+        if (u.unknown > UNLISTED_SHOWN)
+            fprintf(msg_out(), "  and %lld more; all of them:  brodalf-cli leftovers %s %s\n", (long long)(u.unknown - UNLISTED_SHOWN), CATT("<database>"), sh_word(label_of(cat, u.media_id)));
         any = said = 1;
     }
     if (any) fprintf(msg_out(), "look at them before you wipe the drive. Once that is dealt with:  brodalf-cli catch-up %s --keep\n", CATT("<database>"));
@@ -8503,6 +8541,9 @@ static void lacks_json(bd_catalog *cat)
             j_int("bytes", u.unknown_bytes);
             j_str("folder", u.folder);
             j_str("example", u.example);
+            J_ARR("all");
+            bd_list_unlisted(cat, u.media_id, unlisted_json_cb, NULL);
+            J_END_ARR();
             J_END();
         }
         J_END_ARR();
@@ -9535,6 +9576,7 @@ static int cmd_recover(int argc, char **argv)
         j_int("revision", from_rev);
         j_bool("older_copy", fell_back);
         j_int("files_found_not_listed", more.taken);
+        j_int("files_found_newer", more.newer);
         lacks_json(cat);
         j_int("roots_missing", st.roots_missing);
         j_int("roots_found", st.roots_found);
@@ -9558,6 +9600,10 @@ static int cmd_recover(int argc, char **argv)
             printf(more.taken == 1 ? "%s on the drive was not in that copy's list, as a backup to it was cut off: it counts as backed up\n"
                                    : "%s on the drive were not in that copy's list, as a backup to it was cut off: they count as backed up\n",
                    count_of(more.taken, "whole file", "whole files"));
+        if (more.newer)
+            printf(more.newer == 1 ? "%s of them was edited after the scan before that backup: the drive has it newer than that copy knew\n"
+                                   : "%s of them were edited after the scan before that backup: the drive has them newer than that copy knew\n",
+                   count_of(more.newer, "file", "files"));
         if (!fell_back) say_unlisted(cat);
         /* What the scan found since that copy was saved, and many files
          * changed at once, as scan says them (U131). */
@@ -13594,15 +13640,23 @@ static int run(int argc, char **argv)
             if (!confirm_typed(argc, argv, q)) { close_cat(cat); return 1; }
             if (bd_media_remove_leftovers(cat, media_id, &removed) != BD_OK) return die(cat, "cannot remove the half-written files");
         }
+        /* Named like half-written ones, and spared. */
+        int64_t kept_bytes = 0, kept_whole = bd_media_leftovers_kept(cat, media_id, &kept_bytes);
         if (g_json) {
             J_OBJ(NULL);
             j_str("drive", label);
             j_int("leftovers", n);
             j_int("leftover_bytes", bytes);
             j_int("removed", removed);
+            j_int("may_be_whole", kept_whole);
+            J_ARR("files_matching_nothing");
+            bd_list_unlisted(cat, media_id, unlisted_json_cb, NULL);
+            J_END_ARR();
             J_END();
-        } else if (!n) {
+        } else if (!n && !kept_whole) {
             printf("no half-written files on \"%s\"\n", label);
+        } else if (!n) {
+            /* Said below. */
         } else if (remove) {
             printf(removed == 1 ? "Removed %lld half-written file from the drive.\n" : "Removed %lld half-written files from the drive.\n",
                    (long long)removed);
@@ -13627,6 +13681,21 @@ static int run(int argc, char **argv)
                                   : "They stay until the drive is checked; then, to remove them (and nothing else): add --remove\n")
                         : (n == 1 ? "To remove it (and nothing else): add --remove\n"
                                   : "To remove them (and nothing else): add --remove\n"));
+        }
+        if (!g_json && kept_whole) {
+            human_bytes(kept_bytes, size, sizeof(size));
+            printf(kept_whole == 1 ? "%s (%s) named like that may be a whole copy, and is never removed: "
+                                   : "%s (%s) named like that may be whole copies, and are never removed: ",
+                   count_of(kept_whole, "file", "files"), size);
+            if (bd_catalog_has_passphrase(cat) && !bd_catalog_is_unlocked(cat)) puts("with the passphrase BRODALF can tell");
+            else printf("bring in what the drive knows first:\n  brodalf-cli take-in %s %s\n", CATT("<database>"), sh_word(label));
+        }
+        bd_unlisted ul;
+        for (int64_t at = 0; !g_json && bd_unlisted_next(cat, at, &ul); at = ul.media_id) {
+            if (ul.media_id != media_id) continue;
+            printf("%s on \"%s\" %s no version of a file that this database knows, in\n%s\n", count_of(ul.unknown, "file", "files"), label, ul.unknown == 1 ? "is" : "are", ul.folder);
+            unlisted_shown all = {stdout, 0, 0};
+            bd_list_unlisted(cat, media_id, unlisted_cb, &all);
         }
         save = 1;
     } else if (strcmp(cmd, "drives") == 0) {

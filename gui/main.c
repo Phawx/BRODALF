@@ -4484,7 +4484,7 @@ static wchar_t g_verdict[400], g_verdict_sub[600];
 static int g_next_kind; /* NEXT_*: what the header's button does */
 static int64_t g_next_id;
 enum { NEXT_NONE, NEXT_WIPED, NEXT_ADD_ROOT, NEXT_ADD_DRIVE, NEXT_BACKUP, NEXT_RISK, NEXT_SCAN, NEXT_SHEET, NEXT_CHECK, NEXT_CHANGED,
-       NEXT_ROOT, NEXT_SETTINGS, NEXT_BEHIND, NEXT_UNPLUG, NEXT_CLEAN, NEXT_RESTORE_ROOT, NEXT_CONTINUE };
+       NEXT_ROOT, NEXT_SETTINGS, NEXT_BEHIND, NEXT_UNPLUG, NEXT_CLEAN, NEXT_RESTORE_ROOT, NEXT_CONTINUE, NEXT_TAKE_IN };
 static int64_t g_job_ids[16]; /* the drives the running job writes to or reads */
 static int g_njob_ids;
 static HWND g_goal_btn, g_add_drive_btn; /* links beside the goal */
@@ -4498,7 +4498,7 @@ static HWND g_header, g_warnbar, g_jobpanel, g_next_btn, g_log_btn;
 enum { WA_NONE, WA_CHANGED, WA_DAMAGED, WA_NEXT_TAB, WA_CHECK, WA_RELOCATE, WA_RESTORE_ROOT, WA_RISK, WA_LOCAL, WA_SCAN, WA_DELETED,
        WA_CUT_READ_BACK, WA_CUT_CHECK, WA_CUT_VERIFY, WA_CUT_TEST, WA_CUT_CONTINUE, WA_SHADOW_LEFT, WA_DISK_PROPS,
        WA_IN_USE_SHADOW, WA_IN_USE_QUIET, WA_LINKS_ADD, WA_LINKS_DECLINE, WA_TOO_BIG, WA_SET_UP_AT, WA_SETTINGS, WA_SET_UP_DRIVE,
-       WA_TAKE_IN, WA_BEHIND, WA_LACKS_DONE, WA_UNLISTED_DONE, WA_UNPLUG, WA_CLEAN };
+       WA_TAKE_IN, WA_BEHIND, WA_LACKS_DONE, WA_UNLISTED_DONE, WA_UNLISTED_SHOW, WA_UNPLUG, WA_CLEAN };
 static int64_t g_gone_new; /* files gone from the backup roots since the user last looked */
 static int64_t g_gone_no_copy; /* of those, files no drive or extra place holds any version of (never backed up) */
 static int64_t g_gone_only_lost; /* of g_gone_no_copy, those with good copies on drives marked lost or broken */
@@ -4536,8 +4536,9 @@ static int64_t g_recovered_looked[64];
 static int g_n_recovered_looked;
 /* Drives whose copy of this database knows what the open one does not, and
  * the person did not want it brought in now: said in a warning until it is.
- * lacks: files whose last backup the open one does not know. */
-static struct { int64_t id, lacks; } g_not_taken[8];
+ * lacks: files whose last backup the open one does not know; upto: at most
+ * so many, as a backup to the drive was cut off. */
+static struct { int64_t id, lacks; int upto; } g_not_taken[8];
 static int g_n_not_taken;
 static int64_t g_behind_asked; /* what ask_behind asks about, as it was asked last */
 /* Plugged-in disks with this database's folder whose drive ID file is
@@ -14162,7 +14163,7 @@ static void warn_drop_repeats(void)
     static const struct { int next, act; } same[] = {
         {NEXT_ROOT, WA_RELOCATE}, {NEXT_RESTORE_ROOT, WA_RESTORE_ROOT}, {NEXT_CONTINUE, WA_CUT_CONTINUE}, {NEXT_CHECK, WA_CHECK},
         {NEXT_WIPED, WA_SET_UP_DRIVE}, {NEXT_SCAN, WA_SCAN}, {NEXT_CLEAN, WA_CLEAN}, {NEXT_UNPLUG, WA_UNPLUG}, {NEXT_CHANGED, WA_CHANGED},
-        {NEXT_BEHIND, WA_BEHIND},
+        {NEXT_BEHIND, WA_BEHIND}, {NEXT_TAKE_IN, WA_TAKE_IN},
     };
     for (int i = 0; i < g_nwarn; i++) {
         warn_item *w = &g_warns[i];
@@ -15123,8 +15124,9 @@ static INT_PTR CALLBACK risk_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 /* IDD_TABLE in one of four modes: the status of every drive (double-click
  * or Details... opens one), the largest files, the files a bit-rot scan
  * found changed without their dates changing (Back up this version records
- * one as a new version), and the files the last restore left alone. */
-enum { TABLE_DRIVES, TABLE_LARGEST, TABLE_DAMAGED, TABLE_CONFLICTS, TABLE_CHANGED, TABLE_REPORT, TABLE_VERSIONS };
+ * one as a new version), the files the last restore left alone, and those on
+ * the drives that are no version of a file. */
+enum { TABLE_DRIVES, TABLE_LARGEST, TABLE_DAMAGED, TABLE_CONFLICTS, TABLE_CHANGED, TABLE_REPORT, TABLE_VERSIONS, TABLE_UNLISTED };
 /* What the engine reported during the last job that had problems. */
 static wchar_t **g_report;
 static int g_n_report;
@@ -15823,6 +15825,54 @@ static void table_report(HWND lv)
                     T(L"Everything BRODALF reported while the job ran, in order. The app log keeps it too, with the time of each line."));
 }
 
+typedef struct { HWND lv; const wchar_t *drive; } unlisted_rows;
+
+static int table_unlisted_cb(void *ctx, const char *path, int64_t size, const char *file)
+{
+    unlisted_rows *t = ctx;
+    wchar_t *at = widen(path), *of = widen(file), sz[64];
+    for (wchar_t *p = at; p && *p; p++)
+        if (*p == L'/') *p = L'\\';
+    for (wchar_t *p = of; p && *p; p++)
+        if (*p == L'/') *p = L'\\';
+    format_bytes(size, sz, 64);
+    const wchar_t *cells[] = {of && *of ? of : T(L"none"), at ? at : L"", sz, t->drive};
+    lv_row(t->lv, cells, 4);
+    free(at);
+    free(of);
+    g_table_n++;
+    return 0;
+}
+
+static void table_unlisted(HWND lv)
+{
+    static const wchar_t *cols[] = {N_(L"In the place of"), N_(L"File on the drive"), N_(L"Size"), N_(L"Drive")};
+    static const int w[] = {260, 300, 80, 100};
+    wchar_t text[1200], folders[700] = L"";
+    bd_unlisted u;
+    lv_columns(lv, cols, w, 4);
+    for (int64_t at = 0; bd_unlisted_next(g_cat, at, &u); at = u.media_id) {
+        wchar_t name[600];
+        media_name(u.media_id, name, 600);
+        unlisted_rows t = {lv, name};
+        bd_list_unlisted(g_cat, u.media_id, table_unlisted_cb, &t);
+        for (char *p = u.folder; *p; p++)
+            if (*p == '/') *p = '\\';
+        wchar_t *folder = widen(u.folder);
+        size_t len = wcslen(folders);
+        if (len < 600) swprintf(folders + len, 700 - len, L" %.40ls: %.300ls.", name, folder ? folder : L"?");
+        folders[699] = 0;
+        free(folder);
+    }
+    swprintf(g_table_empty, 400, L"%ls", T(L"None."));
+    lv_fit_all(lv, 1);
+    swprintf(text, 1200, L"%ls%ls",
+             T(L"These files are whole, but match nothing this database knows: a copy that the disk damaged, a file changed on the drive, or one you put there. "
+               L"BRODALF leaves them alone, and no restore brings them back. Look at them before you wipe the drive. They are in this folder there."),
+             folders);
+    SetDlgItemTextW(GetParent(lv), IDC_TABLE_TEXT, text);
+}
+
 /* A button that acts on one row waits until a row is picked. */
 static void table_buttons(HWND dlg)
 {
@@ -15843,12 +15893,12 @@ static INT_PTR CALLBACK table_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
     case WM_INITDIALOG: {
         static const wchar_t *titles[] = {N_(L"Status of every drive"), N_(L"Largest files"), N_(L"Damaged files"), N_(L"Left alone by the last restore"),
                                           N_(L"Changed since the copy on the drive"), N_(L"What went wrong"),
-                                          N_(L"Older versions using the most space")};
+                                          N_(L"Older versions using the most space"), N_(L"Files on your drives that match nothing")};
         static const wchar_t *buttons[] = {N_(L"Details..."), N_(L"Leave it out..."), N_(L"Back up this version"), N_(L"Open in Explorer"), L"",
-                                           N_(L"Show the app log"), N_(L"Leave it out...")};
+                                           N_(L"Show the app log"), N_(L"Leave it out..."), L""};
         /* The lists that say to restore have a button that does it. */
         static const wchar_t *restores[] = {L"", L"", N_(L"Restore the good copy..."), N_(L"Restore the file..."),
-                                            N_(L"Restore the drive's copy..."), L"", L""};
+                                            N_(L"Restore the drive's copy..."), L"", L"", L""};
         SetWindowTextW(dlg, T(titles[g_table_mode]));
         SetDlgItemTextW(dlg, IDC_TABLE_OPEN, T(buttons[g_table_mode]));
         ShowWindow(GetDlgItem(dlg, IDC_TABLE_OPEN), *buttons[g_table_mode] ? SW_SHOW : SW_HIDE);
@@ -15864,6 +15914,7 @@ static INT_PTR CALLBACK table_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         else if (g_table_mode == TABLE_CHANGED) table_changed(lv);
         else if (g_table_mode == TABLE_REPORT) table_report(lv);
         else if (g_table_mode == TABLE_VERSIONS) table_versions(lv);
+        else if (g_table_mode == TABLE_UNLISTED) table_unlisted(lv);
         else table_conflicts(lv);
         table_buttons(dlg);
         wchar_t repair[200];
@@ -19298,7 +19349,16 @@ static int offer_drive_database(int64_t id)
                             L"or before the open one was recovered from an older drive."),
              name, written);
     size_t len = wcslen(content);
-    if (lacks)
+    if (dc.reread) {
+        swprintf(content, 2000, T(L"%ls holds whole files that a backup had read again, as they were edited after the scan, before it was cut off."), name);
+        len = wcslen(content);
+    }
+    if (lacks && la.cut)
+        swprintf(content + len, 2000 - len,
+                 TN(lacks, L"\n\nA backup to it was cut off. The open one does not know the last contents of %lld file, which may be whole on it (%lld new, %lld changed since).",
+                    L"\n\nA backup to it was cut off. The open one does not know the last contents of up to %lld files, which may be whole on it (%lld new, %lld changed since)."),
+                 (long long)lacks, (long long)la.new_files, (long long)la.newer_files);
+    else if (lacks)
         swprintf(content + len, 2000 - len,
                  TN(lacks, L"\n\nThe open one does not know the last backup of %lld file (%lld new, %lld changed since).",
                     L"\n\nThe open one does not know the last backup of %lld files (%lld new, %lld changed since)."),
@@ -19329,6 +19389,7 @@ static int offer_drive_database(int64_t id)
     /* Until it is in, also when that fails or is stopped. */
     if (g_n_not_taken < (int)COUNT_OF(g_not_taken)) {
         g_not_taken[g_n_not_taken].id = id;
+        g_not_taken[g_n_not_taken].upto = la.cut;
         g_not_taken[g_n_not_taken++].lacks = lacks;
     }
     return SUCCEEDED(task_dialog(&tc, &pressed, NULL, NULL)) && pressed == 4200 && take_in_from(id, NULL, 0);
@@ -26851,7 +26912,8 @@ static void unlisted_warning(void)
     swprintf(w->title, 200, TN(g_figs->n_unlisted, L"%lld file on your backup drives is no version of a file that this database knows",
                                L"%lld files on your backup drives are no version of a file that this database knows"), (long long)g_figs->n_unlisted);
     swprintf(w->text, 900, L"%.899ls", g_figs->unlisted);
-    warn_button(w, 0, WA_UNLISTED_DONE, 0, L"%ls", T(L"Don't show this again"));
+    warn_button(w, 0, WA_UNLISTED_SHOW, 0, L"%ls", TN(g_figs->n_unlisted, L"Show it", L"Show them"));
+    warn_button(w, 1, WA_UNLISTED_DONE, 0, L"%ls", T(L"Don't show this again"));
 }
 
 static void later_warnings(void)
@@ -32354,6 +32416,23 @@ static void keep_units(wchar_t *s)
 /* What else holds beside the headline, and is not in it or the line under
  * it: in few words, the most serious first, so that none of them hides
  * another. said: those told already (ALSO_*). */
+static int drive_is_in(const figures *f, int64_t id)
+{
+    for (int i = 0; i < f->dl.n; i++)
+        if (f->dl.items[i].id == id) return f->dl.items[i].connected;
+    return 0;
+}
+
+/* The drive, of those whose copy of the database was not brought in, that
+ * knows files the open one does not, a plugged-in one first; -1 none. */
+static int not_taken_newer(const figures *f)
+{
+    int at = -1;
+    for (int i = 0; i < g_n_not_taken; i++)
+        if (g_not_taken[i].lacks && (at < 0 || (!drive_is_in(f, g_not_taken[at].id) && drive_is_in(f, g_not_taken[i].id)))) at = i;
+    return at;
+}
+
 enum { ALSO_WIPED = 1, ALSO_UNREAD = 2, ALSO_NOT_YET = 4, ALSO_CLOUD = 8, ALSO_NOT_SCANNED = 16, ALSO_ROOTS = 32, ALSO_FOLDERS = 64, ALSO_DOUBT = 128, ALSO_HIT = 256 };
 
 static void also_piece(wchar_t *list, size_t cap, const wchar_t *piece)
@@ -32622,6 +32701,7 @@ static void header_refresh(void)
      * reads them (critique 0.26.0, 1, 25). */
     int only_unread = f && f->has_risk && f->risk.files_at_risk <= f->risk.files_unread + f->risk.files_cloud + f->risk.files_behind;
     int said = 0; /* ALSO_*: what the headline and its line tell */
+    int newer_on = -1;
     int alarm = 0; /* files replaced as ransomware does: nothing of less weight is added to it */
     wchar_t hit_was[128] = L""; /* a drive found hit whose copies were all checked since */
     for (int i = 0; f && i < f->dl.n; i++)
@@ -32859,6 +32939,23 @@ static void header_refresh(void)
                     L"Every other file has its copies."));
         swprintf(btn, 200, L"%ls", T(L"Scan now"));
         g_next_kind = NEXT_SCAN;
+    } else if (f->risk.files_at_risk == 0 && (newer_on = not_taken_newer(f)) >= 0) {
+        /* Every file as this database knows it: a drive may have newer ones. */
+        int64_t n = g_not_taken[newer_on].lacks;
+        wchar_t name[600];
+        media_name(g_not_taken[newer_on].id, name, 600);
+        g_verdict_tone = TONE_WARN;
+        g_verdict_glyph = GLYPH_BANG;
+        swprintf(g_verdict, 400, g_not_taken[newer_on].upto ? TN(n, L"%.120ls may have %lld file newer than here", L"%.120ls may have up to %lld files newer than here")
+                                                            : TN(n, L"%.120ls has %lld file newer than here", L"%.120ls has %lld files newer than here"),
+                 name, (long long)n);
+        swprintf(g_verdict_sub, 600, L"%ls",
+                 T(L"The open database does not know them, so they are not counted here. Bring in what the drive knows, and BRODALF says what is newer there."));
+        if (drive_is_in(f, g_not_taken[newer_on].id)) {
+            swprintf(btn, 200, L"%ls", T(L"Bring in what it knows"));
+            g_next_kind = NEXT_TAKE_IN;
+            g_next_id = g_not_taken[newer_on].id;
+        }
     } else if (f->risk.files_at_risk == 0 && f->us.folders > 0) {
         said = ALSO_FOLDERS;
         g_verdict_tone = TONE_WARN;
@@ -34705,7 +34802,11 @@ static void cut_warning(void)
         wchar_t *name = widen(d->label);
         swprintf(w->title, 200, T(L"%.120ls knows backups that the open database does not"), name ? name : L"");
         int64_t lacks = g_not_taken[i].lacks;
-        if (lacks)
+        if (lacks && g_not_taken[i].upto)
+            swprintf(w->text, 900, TN(lacks, L"A backup to it was cut off, and %lld file on it may be newer than what the open database knows. What is on this PC may be an older version, and a restore from the open database misses the newer one.",
+                                      L"A backup to it was cut off, and up to %lld files on it may be newer than what the open database knows. What is on this PC may be older versions, and a restore from the open database misses the newer ones."),
+                     (long long)lacks);
+        else if (lacks)
             swprintf(w->text, 900, TN(lacks, L"The open database does not know the last backup of %lld file. What is on this PC may be an older version, and a restore from the open database misses the newer one.",
                                       L"The open database does not know the last backup of %lld files. What is on this PC may be older versions, and a restore from the open database misses the newer ones."),
                      (long long)lacks);
@@ -34992,6 +35093,7 @@ static void warn_action(int row, int k)
         if (g_figs) g_figs->lacks[0] = 0;
         update_drives_label();
         break;
+    case WA_UNLISTED_SHOW: cmd_table(TABLE_UNLISTED); break;
     case WA_UNLISTED_DONE:
         if (bd_unlisted_seen(g_cat) == BD_OK) ui_save();
         if (g_figs) g_figs->n_unlisted = 0;
@@ -36241,6 +36343,7 @@ static void header_next(void)
     case NEXT_CHECK: check_drive(g_next_id); break;
     case NEXT_SETTINGS: cmd_settings(); break;
     case NEXT_BEHIND: ask_behind(); break;
+    case NEXT_TAKE_IN: take_in_from(g_next_id, NULL, 0); break;
     case NEXT_CHANGED: review_changed(g_next_id); break;
     case NEXT_UNPLUG: unplug_drives_ui(); break;
     case NEXT_CLEAN: clean_ask(); break;
@@ -40355,6 +40458,12 @@ static int recover_copy(const char *path, int exact)
                                    L"%lld whole files on the drive were not in that copy's list, as a backup to it was cut off. They count as backed up."),
                      (long long)more.taken);
             log_append(line);
+            if (more.newer) {
+                swprintf(line, 400, TN(more.newer, L"%lld of them was edited after the scan before that backup: the drive has it newer than that copy knew.",
+                                       L"%lld of them were edited after the scan before that backup: the drive has them newer than that copy knew."),
+                         (long long)more.newer);
+                log_append(line);
+            }
         }
         if (lost >= 0) {
             swprintf(msg, COUNT_OF(msg),

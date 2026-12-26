@@ -247,6 +247,10 @@ static bd_status catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_cat
             out->other_copy = origin && !out->newer;
         }
     }
+    if (look && !foreign) bd_unlisted_look(cat, media_id, NULL, NULL);
+    /* All of it is held, and beside it on the drive are files that a backup
+     * read again: how they stand to the files here is told by taking it in. */
+    if (n && origin && !foreign && bd_unlisted_apart(cat, media_id)) foreign = out->other_copy = out->reread = 1;
     if (n) {
         out->path = heads[use].path;
         heads[use].path = NULL;
@@ -254,7 +258,6 @@ static bd_status catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_cat
         out->written_ms = heads[use].file_ms;
     }
     bd_copy_heads_free(heads, n);
-    if (look && !foreign) bd_unlisted_look(cat, media_id, NULL, NULL);
     return BD_OK;
 }
 
@@ -1284,6 +1287,7 @@ bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
         media_file_relabel(cat, media_id);
         memcpy(cat->err, keep, sizeof(keep));
         first_drop(cat, media_id);
+        bd_rereads_tidy(cat, media_id);
     } else if (!cat->copy_not_saved) {
         put_note(cat, "UPDATE media_catalog SET failed_revision=?2, failed_ms=?3 WHERE media_id=?1", media_id, bd_catalog_revision(cat),
                  bd_now_ms(), NULL);

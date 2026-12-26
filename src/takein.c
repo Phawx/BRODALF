@@ -1966,11 +1966,30 @@ static int keys_differ(bd_catalog *cat, const bd_dbheader *h)
     return one(cat, "SELECT EXISTS(SELECT 1 FROM theirs.copies WHERE encrypted<>0) OR EXISTS(SELECT 1 FROM theirs.media WHERE encrypted<>0) OR EXISTS(SELECT 1 FROM theirs.encrypt_paths)") ? -1 : 0;
 }
 
+/* The number here of the drive that the copy is on; 0 none. */
+static int64_t copy_drive(bd_catalog *cat, const char *copy)
+{
+    char *dir = bd_folder_of(copy), *id = dir && *dir ? bd_path_join(dir, BD_MEDIA_FILE) : NULL;
+    bd_media_file mf;
+    int64_t media = id && bd_media_file_read(id, &mf) == 0 && strcmp(mf.catalog_uuid, cat->uuid) == 0 ? bd_media_id_for_uuid(cat, mf.media_uuid) : 0;
+    free(id);
+    free(dir);
+    return media;
+}
+
+/* All that the copy knows is held here, but for files beside it on the drive
+ * that a backup had read again (unlisted.c). */
+static int copy_apart(bd_catalog *cat, const char *copy)
+{
+    int64_t media = copy_drive(cat, copy);
+    return media && bd_unlisted_apart(cat, media);
+}
+
 /* The whole files on the drive the copy is on that it does not list, as a
  * backup cut off leaves them: recorded in it, as unpacked here, before it is
  * held against this database. What matches nothing it knows may be known
  * here: the drive is looked through once more afterwards. */
-static void files_unlisted(bd_catalog *cat, const char *copy, const uint8_t *key, bd_take_in_stats *stats, char uuid[64], int *through)
+static void files_unlisted(bd_catalog *cat, const char *copy, const uint8_t *key, bd_take_in_stats *stats, char uuid[64], int *through, bd_log_fn log, void *log_ctx)
 {
     char *dir = bd_strdup(copy);
     size_t n = dir ? strlen(dir) : 0;
@@ -1991,6 +2010,9 @@ static void files_unlisted(bd_catalog *cat, const char *copy, const uint8_t *key
     if (media) {
         bd_status s = bd_unlisted_find(cat, "theirs", media, dir, key, &u);
         stats->unlisted = u.taken;
+        stats->reread = u.newer;
+        if (u.named == 1) bd_logf(log, log_ctx, "1 whole copy on the drive that still had the temp name of a backup cut off has its own name now");
+        else if (u.named) bd_logf(log, log_ctx, "%lld whole copies on the drive that still had the temp names of a backup cut off have their own names now", (long long)u.named);
         snprintf(uuid, 64, "%s", mf.media_uuid);
         *through = s == BD_OK && u.whole;
         stats->look_again = s != BD_OK || !u.whole || u.unknown;
@@ -2029,7 +2051,7 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
     /* What is known of the files here, first: a scan that failed may not have
      * got to it. */
     if (bd_behind_opened(cat) != 0) return bd_fail_db(cat, "take in what the other copy of the database knows");
-    if (bd_line_holds(cat, &h)) {
+    if (bd_line_holds(cat, &h) && !copy_apart(cat, copy)) {
         stats->known = 1;
         return BD_OK;
     }
@@ -2041,7 +2063,7 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
     s = bd_copy_status(cat, copy, rc, &rep);
     if (s == BD_OK && bd_pf_attach(l.pf, cat->db, "theirs") != SQLITE_OK) s = fails(&k);
     else if (s == BD_OK) attached = 1;
-    if (s == BD_OK && sqlite3_exec(cat->db, "PRAGMA theirs.journal_mode=MEMORY", NULL, NULL, NULL) == SQLITE_OK) files_unlisted(cat, copy, have ? key : NULL, stats, drive, &through);
+    if (s == BD_OK && sqlite3_exec(cat->db, "PRAGMA theirs.journal_mode=MEMORY", NULL, NULL, NULL) == SQLITE_OK) files_unlisted(cat, copy, have ? key : NULL, stats, drive, &through, log, log_ctx);
     int keys = s == BD_OK ? keys_differ(cat, &h) : 0;
     if (keys < 0)
         s = bd_fail(cat, BD_ERR_INVALID, "this database and the copy on the drive were each set to encrypt after they parted, with a key of its own. One database cannot open what both encrypted, "

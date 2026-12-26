@@ -291,6 +291,24 @@ def not_theirs(kind):
     check("no version of a file" not in out, "%s: dealt with" % kind, out)
 
 
+def named_as_theirs():
+    """A file only the copy of the database there knows: it is named, too."""
+    story("named-theirs")
+    start("plain")
+    run("drive", "a.brodalf", p("d1"), "Blue")
+    run("backup", "a.brodalf", p("d0"), p("d1"), "--scan")
+    edit(["Docs/new%d.txt" % i for i in range(4)])
+    run("backup", "a.brodalf", p("d1"), "--scan", cut_after=3)
+    named = [f for f in sorted(tree("d1")) if "/Docs/new" in f and not f.endswith(TMP)]
+    check(named, "one has its name", str(sorted(tree("d1"))))
+    put("d1/" + named[0], b"changed by a person" * 50)
+    lab.lose_pc()
+    run("recover", p("d0"), "a.brodalf")
+    run("take-in", "a.brodalf", p("d1"))
+    code, out = run("leftovers", "a.brodalf", p("d1"))
+    check("in the place of Docs/" + os.path.basename(named[0]) in out, "it is named with its file", out)
+
+
 def named_damaged():
     story("named")
     start("plain")
@@ -340,6 +358,7 @@ def main():
     spared()
     older_first()
     held_copy()
+    named_as_theirs()
     named_damaged()
     with_the_pc()
     if lab.failures:

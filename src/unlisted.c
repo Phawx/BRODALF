@@ -1253,12 +1253,17 @@ static int drive_read(finder *f)
     return there ? 0 : -1;
 }
 
-/* Those that match nothing, for bd_unlisted_keep. */
+/* Those that match nothing, for bd_unlisted_keep. A file that the copy taken
+ * in knows may be none of here, as no drive has its contents: that one was
+ * asked first. */
 static int unknown_note(finder *f)
 {
     sqlite3_stmt *q;
     int64_t before = f->cat->changes;
-    int rc = bd_exec(f->cat, "CREATE TEMP TABLE IF NOT EXISTS unlisted_found(path TEXT, size INTEGER, file TEXT); DELETE FROM temp.unlisted_found");
+    int rc = bd_exec(f->cat, "CREATE TEMP TABLE IF NOT EXISTS unlisted_found(path TEXT, size INTEGER, file TEXT);"
+                             " CREATE TEMP TABLE IF NOT EXISTS unlisted_theirs(path TEXT PRIMARY KEY, file TEXT); DELETE FROM temp.unlisted_found");
+    int theirs = strcmp(f->schema, "main") != 0;
+    if (!rc && theirs) rc = bd_exec(f->cat, "DELETE FROM temp.unlisted_theirs");
     if (!rc && f->n_u) {
         int own = bd_txn_begin(f->cat);
         if (sqlite3_prepare_v2(f->cat->db, "INSERT INTO temp.unlisted_found VALUES(?1,?2,?3)", -1, &q, NULL) != SQLITE_OK) rc = -1;
@@ -1270,6 +1275,10 @@ static int unknown_note(finder *f)
             if (sqlite3_step(q) != SQLITE_DONE) rc = -1;
         }
         sqlite3_finalize(q);
+        if (!rc)
+            rc = bd_exec(f->cat, theirs ? "INSERT OR IGNORE INTO temp.unlisted_theirs SELECT path, file FROM temp.unlisted_found WHERE file<>''"
+                                        : "UPDATE temp.unlisted_found SET file=COALESCE((SELECT t.file FROM temp.unlisted_theirs t WHERE t.path=unlisted_found.path),"
+                                          "(SELECT u.file FROM main.unlisted_files u WHERE u.path_on_media=unlisted_found.path),'') WHERE file=''");
         if (own >= 0 && bd_txn_end(f->cat, own, rc == 0) != 0) rc = -1;
     }
     bd_catalog_noted(f->cat, before);
@@ -1313,7 +1322,7 @@ bd_status bd_unlisted_find(bd_catalog *cat, const char *schema, int64_t media_id
     /* Not to its end, or the drive went: what was found counts, and what was
      * not is not known. */
     out->whole = !f.broken && !f.partly && !out->locked && bd_stat(dir, &st) == 0;
-    if (s == BD_OK && strcmp(schema, "main") == 0 && unknown_note(&f) != 0) s = bd_fail_db(cat, "note the files on the drive that are no version of a file");
+    if (s == BD_OK && unknown_note(&f) != 0) s = bd_fail_db(cat, "note the files on the drive that are no version of a file");
     for (size_t i = 0; i < f.n_s; i++) free(f.s[i].rel);
     for (size_t i = 0; i < f.n_t; i++) free(f.t[i].rel);
     for (size_t i = 0; i < f.n_u; i++) {

@@ -52,7 +52,7 @@ typedef struct {
 } taking;
 
 enum {
-    Q_T_PAST, Q_T_NODE, Q_M_PAST, Q_M_NODE, Q_FIND_ID, Q_FIND_BIRTH, Q_FIND_AT, Q_FIND_FOLD, Q_MAP_NODE, Q_MAPPED_NODE, Q_T_VERSIONS, Q_M_VERSION,
+    Q_T_PAST, Q_T_NODE, Q_M_PAST, Q_M_NODE, Q_FIND_ID, Q_FIND_BIRTH, Q_FIND_AT, Q_FIND_FOLD, Q_MAP_NODE, Q_MAPPED_NODE, Q_T_VERSIONS, Q_M_VERSION, Q_M_COPIED,
     Q_ADD_VERSION, Q_MAP_VERSION, Q_MAPPED_VERSION, Q_ADD_NODE, Q_PAST_DROP, Q_PAST_ADD, Q_SINCE, Q_ROW, Q_PARTED, Q_PARTED_DROP, Q_OLDER_JOB,
     Q_PLACE, Q_UNKNOWN, Q_LOOKED, Q_THEIRS_AT, Q_THEIRS_ELSEWHERE, Q_UNSETTLED
 };
@@ -946,6 +946,13 @@ static int versions_take(taking *k, int64_t id, int64_t node, their_version **ou
         if (sqlite3_step(f) == SQLITE_ROW) v->mine = sqlite3_column_int64(f, 0);
         sqlite3_reset(f);
         v->was_here = v->mine != 0;
+        if (v->mine && !v->ok) { /* a drive has it that theirs did not know of */
+            f = st(k, Q_M_COPIED, "SELECT EXISTS(SELECT 1 FROM main.copies c JOIN main.media m ON m.id=c.media_id WHERE c.version_id=?1 AND c.state='ok' AND NOT drive_gone(m.standing))");
+            if (!f) { bad = 1; break; }
+            sqlite3_bind_int64(f, 1, v->mine);
+            if (sqlite3_step(f) == SQLITE_ROW && sqlite3_column_int(f, 0)) v->ok = v->copied = 1;
+            sqlite3_reset(f);
+        }
         if (v->mine) {
             f = st(k, Q_OLDER_JOB, "UPDATE main.versions SET first_job=MIN(first_job,?2), taken_job=CASE WHEN ?3 THEN MIN(COALESCE(taken_job,?3),?3) ELSE taken_job END"
                                    " WHERE id=?1 AND (first_job>?2 OR (?3 AND COALESCE(taken_job,?3+1)>?3))");

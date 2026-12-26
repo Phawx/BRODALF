@@ -694,6 +694,21 @@ void bd_unlisted_due_all(bd_catalog *cat)
     bd_exec(cat, "INSERT OR REPLACE INTO settings(key, value) SELECT 'unlisted_due:'||id, '1' FROM media WHERE retired_ms IS NULL");
 }
 
+int bd_unlisted_drives(bd_catalog *cat, char *out, size_t cap)
+{
+    sqlite3_stmt *q;
+    int n = 0;
+    size_t len = 0;
+    if (cap) out[0] = '\0';
+    if (sqlite3_prepare_v2(cat->db, "SELECT m.label FROM media m JOIN settings k ON k.key='unlisted_due:'||m.id WHERE m.retired_ms IS NULL ORDER BY m.label", -1, &q, NULL) != SQLITE_OK) return 0;
+    while (sqlite3_step(q) == SQLITE_ROW) {
+        if (len < cap) len += (size_t)snprintf(out + len, cap - len, "%s%s", n ? ", " : "", (const char *)sqlite3_column_text(q, 0));
+        n++;
+    }
+    sqlite3_finalize(q);
+    return n;
+}
+
 /* unlisted:<drive> = "<files>\t<bytes>\t<folder>\t<one of them>" */
 void bd_unlisted_keep(bd_catalog *cat, int64_t media_id, const bd_unlisted *u)
 {

@@ -258,6 +258,10 @@ int bd_unlisted_next(bd_catalog *cat, int64_t after, bd_unlisted *out);
 /* Look now on each drive plugged in that is due: once the passphrase is
  * there. Nothing is done for the others. */
 void bd_unlisted_look_all(bd_catalog *cat, bd_log_fn log, void *log_ctx);
+/* The drives not gone through yet for files that the database does not list:
+ * those not plugged in since it was recovered, or since a backup to them was
+ * cut off. How many; their names in out, "a, b". */
+int bd_unlisted_drives(bd_catalog *cat, char *out, size_t cap);
 /* What the last bd_catalog_recover_from found on the drive that the copy is
  * on; all 0 when the copy is on none. */
 void bd_recover_unlisted(bd_unlisted *out);
@@ -1830,6 +1834,7 @@ typedef struct {
     int64_t need_passphrase; /* of those ready, the ones only on encrypted copies, while the passphrase was not given */
     int64_t lost;         /* of both, those whose last version no drive has: the next scan takes them as they are */
     int64_t only_older;   /* ... but a restore into the root was asked for them and brings an older version: not in lost */
+    int64_t unlisted;     /* no drive is known to have their last version, and one not gone through yet may (bd_unlisted_drives): not in lost */
     /* bd_list_parted: they stand as they are here, and backups take them. */
     int64_t both, both_ready; /* changed here and elsewhere; those whose other version is on a drive plugged in now */
     int64_t both_need_passphrase; /* of those ready, as need_passphrase */

@@ -5654,10 +5654,16 @@ static void say_behind(bd_catalog *cat, int64_t root, int limit, FILE *out)
         if (b.lost)
             fprintf(out, "no drive has a good copy of the last version of %s: the next scan takes %s as %s here\n", b.lost == n ? n == 1 ? "it" : "them" : count_of(b.lost, "of these", "of these"),
                     b.lost == 1 ? "it" : "them", b.lost == 1 ? "it is" : "they are");
+        if (b.unlisted) {
+            char names[600];
+            int k = bd_unlisted_drives(cat, names, sizeof(names));
+            fprintf(out, "no drive is known to have the last version of %s. Plug in %s: what is on %s is not all known yet\n",
+                    b.unlisted == n ? n == 1 ? "it" : "them" : count_of(b.unlisted, "of these", "of these"), names, k == 1 ? "it" : "them");
+        }
         if (b.only_older)
             fprintf(out, "no drive has the last version of %s, but the restore brings an older one: run it again with the other drives\n",
                     b.only_older == n ? n == 1 ? "it" : "them" : count_of(b.only_older, "of these", "of these"));
-        int64_t none = b.lost + b.only_older;
+        int64_t none = b.lost + b.only_older + b.unlisted;
         if (none < n)
             fprintf(out, "bring %s up to date%s:  brodalf-cli catch-up %s\n",
                     n == 1 ? "it" : none ? "the others" : "them", b.ready == n - none ? "" : b.ready ? " (for the rest plug in the other drives)" : ", with the drive that has the newer ones plugged in",

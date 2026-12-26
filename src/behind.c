@@ -291,6 +291,10 @@ int bd_behind_look(bd_catalog *cat, int64_t source_id)
 #define UNKNOWN(r) "(EXISTS(SELECT 1 FROM settings ks WHERE ks.key='" KEY "'||" r ") AND " r " NOT IN (SELECT source_id FROM temp.root_shifts))"
 /* A drive that is not lost has version v, or one plugged in. */
 #define HAS_COPY(v) BD_SQL_RESTORABLE_OWN(v)
+/* ... or may have one that is not listed: a drive was not gone through yet
+ * (unlisted.c). A file whose last version has no copy waits until it was. */
+#define MAY_BE_ON_A_DRIVE "EXISTS(SELECT 1 FROM media dm JOIN settings ds ON ds.key='unlisted_due:'||dm.id WHERE dm.retired_ms IS NULL)"
+#define MAY_HAVE_COPY(v) "(" HAS_COPY(v) " OR " MAY_BE_ON_A_DRIVE ")"
 /* SQL: contents v (of versions) were had by another file under the name that
  * file n has here. */
 #define HAD_HERE(n, v)                                                                                      \
@@ -384,7 +388,7 @@ static int judge(bd_catalog *cat, int64_t job, bd_scan_stats *stats, bd_log_fn l
         " AND (n.deleted<>0 OR (v.id<>pv.id AND " BD_SQL_UNREAD("n") "=0 AND n.cloud=0"
         "   AND (NOT " LOOKED("n.source_id", "v.first_job") " OR (v.size>0 AND " HAD_HERE("n", "v") "))))"
         " AND (n.deleted=0 OR NOT " LEFT_OVER("n", "b") ")"
-        " AND " HAS_COPY("pv.id") " AND (n.id IN (SELECT node_id FROM look_waits) OR " UNKNOWN("n.source_id") ")",
+        " AND " MAY_HAVE_COPY("pv.id") " AND (n.id IN (SELECT node_id FROM look_waits) OR " UNKNOWN("n.source_id") ")",
         /* One that was here still though deleted in the other place, and is
          * not here either any more: that is no news. */
         "CREATE TEMP TABLE IF NOT EXISTS behind_over(id INTEGER PRIMARY KEY, now INTEGER NOT NULL)",
@@ -424,7 +428,7 @@ static int judge(bd_catalog *cat, int64_t job, bd_scan_stats *stats, bd_log_fn l
         /* What waited, and has nothing to wait for any more. */
         "CREATE TEMP TABLE IF NOT EXISTS behind_lost(id INTEGER PRIMARY KEY)",
         "DELETE FROM temp.behind_lost",
-        "INSERT INTO temp.behind_lost SELECT n.id FROM look_waits w JOIN nodes n ON n.id=w.node_id JOIN temp.look_base b ON b.id=n.id WHERE b.now AND NOT " HAS_COPY("b.version_id"),
+        "INSERT INTO temp.behind_lost SELECT n.id FROM look_waits w JOIN nodes n ON n.id=w.node_id JOIN temp.look_base b ON b.id=n.id WHERE b.now AND NOT " MAY_HAVE_COPY("b.version_id"),
     };
     static const char *const TAKE[] = {
         "UPDATE nodes SET unread_ms=CASE WHEN nodes.id IN (SELECT w.node_id FROM look_waits w) AND nodes.unread_ms IS NOT NULL THEN nodes.unread_ms"
@@ -516,7 +520,7 @@ int bd_behind_before_moves(bd_catalog *cat)
                      " WHERE EXISTS(SELECT 1 FROM folder_looks l WHERE l.source_id=f.source_id) AND f.source_id NOT IN (SELECT source_id FROM temp.root_shifts) AND " HAD_HERE("f", "v")
                      " AND NOT EXISTS(SELECT 1 FROM past e JOIN temp.scan_gone g ON g.node_id=e.node_id JOIN nodes o ON o.id=e.node_id JOIN versions ov ON ov.id=o.current_version_id"
                      "  WHERE e.source_id=f.source_id AND e.rel_path=f.rel_path AND o.source_id=f.source_id AND ov.hash=v.hash"
-                     "   AND (NOT " HAS_COPY("ov.id") " OR (o.id NOT IN (SELECT node_id FROM look_waits) AND NOT EXISTS(SELECT 1 FROM settings ks WHERE ks.key='" KEY "'||o.source_id)))))", 0, 0);
+                     "   AND (NOT " MAY_HAVE_COPY("ov.id") " OR (o.id NOT IN (SELECT node_id FROM look_waits) AND NOT EXISTS(SELECT 1 FROM settings ks WHERE ks.key='" KEY "'||o.source_id)))))", 0, 0);
 }
 
 int bd_behind_scan_end(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)
@@ -596,7 +600,7 @@ bd_status bd_behind_get(bd_catalog *cat, int64_t source_id, bd_behind *out)
     sqlite3_stmt *q;
     int locked = !bd_catalog_is_unlocked(cat);
     if (known_here(cat) != 0 || sqlite3_prepare_v2(cat->db, "SELECT COALESCE(SUM(u=" BD_STR(BD_UNREAD_OLDER_NO) "),0), COUNT(*), COALESCE(SUM(r),0), COALESCE(SUM(CASE WHEN r THEN size END),0)"
-                                    ", COALESCE(SUM(NOT h AND NOT w),0), COALESCE(SUM(NOT h AND w),0), COALESCE(SUM(r AND NOT p),0)"
+                                    ", COALESCE(SUM(NOT h AND NOT w AND NOT " MAY_BE_ON_A_DRIVE "),0), COALESCE(SUM(NOT h AND w),0), COALESCE(SUM(r AND NOT p),0), COALESCE(SUM(NOT h AND NOT w AND " MAY_BE_ON_A_DRIVE "),0)"
                                     " FROM (SELECT n.unread AS u, v.size AS size, " READY " AS r, " PLAIN_HERE("v.id") " AS p, " HAS_COPY("v.id") " AS h,"
                                     " EXISTS(SELECT 1 FROM restore_waits rw WHERE rw.node_id=n.id) AS w" BEHIND_FROM ")", -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "count the files not brought up to date yet");
@@ -609,6 +613,7 @@ bd_status bd_behind_get(bd_catalog *cat, int64_t source_id, bd_behind *out)
         out->lost = sqlite3_column_int64(q, 4);
         out->only_older = sqlite3_column_int64(q, 5);
         if (locked) out->need_passphrase = sqlite3_column_int64(q, 6);
+        out->unlisted = sqlite3_column_int64(q, 7);
     }
     sqlite3_finalize(q);
     if (sqlite3_prepare_v2(cat->db, "SELECT COALESCE(SUM(d.kind=1),0), COALESCE(SUM(d.kind=2),0), COALESCE(SUM(d.kind=3),0), COALESCE(SUM(d.kind=1 AND " PARTED_READY "),0), COALESCE(SUM(d.kind=1 AND " PARTED_READY " AND NOT " PLAIN_HERE("d.version_id") "),0)" PARTED_FROM, -1, &q, NULL) != SQLITE_OK)

@@ -27211,6 +27211,15 @@ static void ask_behind(void)
                                L"\n\nNo drive has the last versions of %lld of them any more: the next scan takes them as they are here."), (long long)b.lost);
         wcscat(text, part);
     }
+    if (b.unlisted) {
+        char names[600];
+        bd_unlisted_drives(g_cat, names, sizeof(names));
+        wchar_t *w = widen(names);
+        swprintf(part, 600, TN(b.unlisted, L"\n\nNo drive is known to have the last version of %lld of them. Plug in %.300ls: what is on it is not all known yet.",
+                               L"\n\nNo drive is known to have the last versions of %lld of them. Plug in %.300ls: what is on it is not all known yet."), (long long)b.unlisted, w ? w : L"?");
+        wcscat(text, part);
+        free(w);
+    }
     if (b.only_older) {
         swprintf(part, 600, TN(b.only_older, L"\n\nNo drive has the last version of %lld of them, but the restore brings an older one: run it again.",
                                L"\n\nNo drive has the last versions of %lld of them, but the restore brings older ones: run it again."), (long long)b.only_older);

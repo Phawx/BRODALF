@@ -214,7 +214,7 @@ jobs:
         if: steps.how.outputs.args
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release "-DBRODALF_BUILD_ID=${{ github.sha }}"
-          cmake --build build --parallel --target brodalf-cli-cut crashfs
+          cmake --build build --parallel --target brodalf-cli-cut crashfs kill_at_rename
       - name: Power cuts
         if: steps.how.outputs.args
         run: >-
@@ -236,7 +236,7 @@ jobs:
       - name: Build
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release "-DBRODALF_BUILD_ID=${{ github.sha }}"
-          cmake --build build --parallel --target brodalf-cli-cut crashfs
+          cmake --build build --parallel --target brodalf-cli-cut crashfs kill_at_rename
       - name: Power cuts at 100 points, 2 seeds and 4 second cuts
         run: >-
           python3 tests/crashfs/power_cut.py --cli build/brodalf-cli-cut --shim build/libcrashfs.so

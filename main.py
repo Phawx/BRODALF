@@ -39,49 +39,38 @@ def walk(app,n,k=6):
         ts=tops(app)
         if not ts: break
         app.keys('{ENTER}'); time.sleep(2.5); show(app,f'{n}_{i}')
-def skipA(n='A'):
-    s=S(n)
-    for i in range(12): w(s.D/f'Videos/wedding{i}.mov',R.randbytes(50000))
-    cli('backup',s.DB,'Red','Blue','--scan',quiet=True); cli('skip',s.DB,'--root','Documents','--add','/Videos/',quiet=True); cli('backup',s.DB,'Red','Blue','--scan',quiet=True)
-    T=tree(s.D); shutil.rmtree(lp(s.D)); os.remove(s.DB); cli('recover',s.red.root,s.blue.root,s.DB,quiet=True)
-    app=App(s.DB); time.sleep(4); show(app,n+'0'); press(app,'Restore it from'); time.sleep(3); show(app,n+'1'); walk(app,n+'2'); time.sleep(4); show(app,n+'9')
-    diff(T,tree(s.D) if s.D.exists() else {},'open dialog > Restore it from my backup drives')
-    try: app.button('1 warning')
-    except Exception as e: print(e)
-    time.sleep(1); app.keys('^1'); time.sleep(1); show(app,n+'10'); print(app.texts()[-3000:]); app.menu('Tools->Restore deleted files...'); time.sleep(2); show(app,n+'11'); app.p.kill(); app.p.wait()
-    cli('deleted',s.DB); cli('status',s.DB,'Red'); s.end()
-def skipB(): skipA('B')
-def dmg():
-    s=S('E',fs2='ntfs',mb=600); w(s.D/'Work0/report 0.docx','newest version two'); cli('backup',s.DB,'Red','--scan'); T=tree(s.D)
-    for q in Path(s.red.root).rglob('report 0.v2.docx'): q.write_bytes(b'newest versiox two')
-    q=next(Path(s.red.root).rglob('report 1.docx')); q.unlink(); s.blue.unplug()
-    app=App(s.DB); time.sleep(5); show(app,'E0'); app.keys('^6'); app.button('Restore everything'); time.sleep(2); show(app,'E1'); press(app,'Into another folder') ; folder(app,s.b/'gr'); show(app,'E2'); walk(app,'E3'); time.sleep(3); show(app,'E9'); print(app.texts()[-3000:]); app.close(); diff(T,tree(s.b/'gr'),'window restore, newest damaged, one copy gone, Blue away'); s.end()
-def oldb():
-    s=S('F',fs2='ntfs',mb=600); shutil.copy2(s.DB,s.b/'old.brodalf'); w(s.D/'Work0/report 0.docx','newest version two'); w(s.D/'added.docx','added'); cli('backup',s.DB,'Red','--scan'); T=tree(s.D)
-    os.remove(s.DB); shutil.copy2(s.b/'old.brodalf',s.DB); shutil.rmtree(lp(s.D))
-    app=App(s.DB); time.sleep(5); show(app,'F0'); 
-    for i in range(3):
-        if tops(app): app.keys('{ENTER}'); time.sleep(3); show(app,f'F1_{i}')
-    app.keys('^6'); time.sleep(1); show(app,'F5'); app.close(); diff(T,tree(s.D) if s.D.exists() else {},'older database put back, PC folder gone, window with default answers'); s.end()
-def ransom_gui():
-    s=S('D',fs2='ntfs',mb=600)
-    for i in range(140): w(s.D/f'Pics/p{i}.jpg',R.randbytes(9000))
-    cli('backup',s.DB,'Red','Blue','--scan',quiet=True); T=tree(s.D)
-    def enc(root,ext,frac=1):
-        for f in list(tree(root)):
-            if 'catalog' in f or 'System Volume' in f or 'exe' in f or 'BRODALF.media' in f or R.random()>frac: continue
-            p=lp(Path(root)/f); b=open(p,'rb').read(); 
-            if len(b)>300_000: continue
-            os.remove(p); open(p+ext,'wb').write(R.randbytes(len(b)+40))
-    enc(s.D,'.locked',.05); cli('backup',s.DB,'Red','--scan')
-    enc(s.D,'.locked',.95); enc(s.red.root,'.locked')
-    app=App(s.DB); time.sleep(6); show(app,'ran1')
-    for i in range(3):
+
+def forget_dup():
+    s=S('G',fs2='ntfs',mb=600); w(s.D/'Inbox/scan0001.pdf','the only scan of the contract'); cli('backup',s.DB,'Red','Blue','--scan',quiet=True)
+    os.makedirs(s.D/'Contracts'); shutil.copy2(s.D/'Inbox/scan0001.pdf',s.D/'Contracts/house.pdf'); cli('scan',s.DB); os.remove(s.D/'Inbox/scan0001.pdf'); cli('scan',s.DB); cli('restore-plan',s.DB,'--path','Documents/Contracts/house.pdf','--dest',s.b/'x')
+    cli('deleted-forget',s.DB,'--all','--yes'); os.remove(s.D/'Contracts/house.pdf'); cli('restore',s.DB,s.D); print('back?',(s.D/'Contracts/house.pdf').exists(),[str(q) for q in Path(s.red.root).rglob('scan0001.pdf')]); s.end()
+def forget_alarm():
+    s=S('H',fs2='ntfs',mb=600)
+    T=tree(s.D)
+    for f in list(T)[:50]:
+        p=s.D/f; b=p.read_bytes(); p.unlink(); Path(str(p)+'.locked').write_bytes(R.randbytes(len(b)))
+    for f in list(T)[50:]: 
+        p=s.D/f; p.write_bytes(p.read_bytes()+b'x') if f.endswith('9.docx') else None
+    cli('scan',s.DB)
+    app=App(s.DB); time.sleep(6); show(app,'H0')
+    for i in range(4):
         if not tops(app): break
-        app.keys('{ESC}'); time.sleep(1.5); show(app,f'ran2_{i}')
-    app.button('2 warn') if '2 warnings: show' in app.texts() else None
-    app.keys('^6'); time.sleep(1); show(app,'ran3')
-    try: app.button('Restore the changed files'); time.sleep(2); show(app,'ran4')
-    except Exception as e: print(e)
-    app.p.kill(); app.p.wait(); cli('status',s.DB); cli('restore',s.DB,s.b/'ch','--changed'); g=tree(s.b/'ch'); diff(T,g,'--changed after ransomware on PC and Red (Blue whole)'); s.end()
-for f in (skipA,skipB,dmg,oldb,ransom_gui): step(f)
+        app.keys('{ESC}'); time.sleep(1.5); show(app,f'H1_{i}')
+    app.menu('Tools->Restore deleted files...'); time.sleep(2); show(app,'H2'); 
+    app.keys('^a'); time.sleep(.5)
+    try:
+        d=[x for x in tops(app) if x.window_text()=='Deleted files'][0]
+        for c in d.descendants(class_name='SysListView32'): c.set_focus(); app.keys('^a')
+        print(press(app,'Forget selected')); time.sleep(1); show(app,'H3')
+        for x in reversed(tops(app)):
+            for e in app.uia(x).descendants():
+                if e.element_info.control_type=='CheckBox': e.click_input(); time.sleep(.5); break
+        print(press(app,'Forget')); time.sleep(2); show(app,'H4'); app.keys('{ESC}'); time.sleep(2); app.shot('H5'); print(app.texts()[-2500:])
+    except Exception: print(traceback.format_exc())
+    app.p.kill(); app.p.wait(); cli('changed',s.DB); cli('need',s.DB); cli('restore',s.DB,s.b/'o','--changed'); cli('backup',s.DB,'Red'); cli('restore',s.DB,s.b/'o2'); g=set(tree(s.b/'o2').values())|set(tree(s.b/'o').values() if (s.b/'o').exists() else []); print('good files nothing gave back:',len([1 for h in T.values() if h not in g])); s.end()
+def skip_gone():
+    s=S('I',fs2='ntfs',mb=600)
+    for i in range(12): w(s.D/f'Videos/wedding{i}.mov',R.randbytes(50000))
+    cli('backup',s.DB,'Red','--scan',quiet=True); cli('skip',s.DB,'--root','Documents','--add','/Videos/',quiet=True); cli('scan',s.DB); shutil.rmtree(lp(s.D/'Videos')); cli('scan',s.DB); cli('deleted',s.DB); cli('at-risk',s.DB)
+    app=App(s.DB); time.sleep(5); show(app,'I0'); app.menu('Tools->Restore deleted files...'); time.sleep(2); show(app,'I1'); app.p.kill(); app.p.wait(); s.end()
+for f in (forget_dup,forget_alarm,skip_gone): step(f)

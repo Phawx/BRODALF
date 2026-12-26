@@ -5657,8 +5657,12 @@ static void say_behind(bd_catalog *cat, int64_t root, int limit, FILE *out)
         if (b.unlisted) {
             char names[600];
             int k = bd_unlisted_drives(cat, names, sizeof(names));
-            fprintf(out, "no drive is known to have the last version of %s. Plug in %s: what is on %s is not all known yet\n",
-                    b.unlisted == n ? n == 1 ? "it" : "them" : count_of(b.unlisted, "of these", "of these"), names, k == 1 ? "it" : "them");
+            const char *these = b.unlisted == n ? n == 1 ? "it" : "them" : count_of(b.unlisted, "of these", "of these");
+            if (bd_unlisted_needs_key(cat))
+                fprintf(out, "no drive is known to have the last version of %s. What is on %s is not all known yet: the names there are\n"
+                             "hidden, so do this again with BRODALF_PASSPHRASE set\n", these, names);
+            else
+                fprintf(out, "no drive is known to have the last version of %s. Plug in %s: what is on %s is not all known yet\n", these, names, k == 1 ? "it" : "them");
         }
         if (b.only_older)
             fprintf(out, "no drive has the last version of %s, but the restore brings an older one: run it again with the other drives\n",
@@ -10404,6 +10408,9 @@ static int connect_plugged_after(bd_catalog *cat, int64_t *ids, int n0, int cap,
         bd_media_note_unnamed(cat, r.roots[i]);
         free(r.roots[i]);
     }
+    /* Names that are hidden are told only with the passphrase: asked for by
+     * the commands that need it otherwise, taken here where it was given. */
+    if (bd_unlisted_needs_key(cat) && unlock_if_given(cat) == 0) bd_unlisted_look_all(cat, log_line, NULL);
     g_suspect_later = 0;
     for (int i = 0; i < n; i++) note_drive_suspect(cat, ids[i]);
     bd_media_note_wiped(cat);

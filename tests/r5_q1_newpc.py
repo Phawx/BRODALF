@@ -80,7 +80,7 @@ class Story:
         self.r = random.Random(seed)
         self.r2 = random.Random("more %d" % seed)  # for steps added later: the others stay as they were
         self.moves = 0
-        self.unsure = self.asked = False
+        self.unsure = self.asked = self.only_older = False
         self.again = False
         self.stuck = set()  # what a killed catch-up put aside, and is in the way, as it said
         self.by_hand = set()
@@ -430,6 +430,7 @@ class Story:
             self.stuck |= {w for w in out.split() if w.endswith(".brodalf-older")} if "Move that away and do this again" in out else set()
             # All of its files gone at once: the scan asks before it believes that.
             self.ahead |= not self.by_hand <= self.taken
+            self.only_older = "the restore brings an older one: run it again" in out
             self.unsure = any(x in " ".join(out.split()) for x in ("was left as it was", "were left as they were"))
 
     def plug(self, i):
@@ -526,6 +527,12 @@ class Story:
             if any(m in k or now[k] == self.mine[m] for m in self.mine):
                 continue
             raise Wrong("%s is there, was not, and that is not said: %s" % (k, short(now[k])))
+        if self.only_older and not self.asked:
+            # As it asks to: an older version, where no drive has the last one.
+            self.asked = True
+            for x in ("restore", "catch-up", "scan"):
+                self.step(x)
+            return self.end()
         behind = [x for x in s if x[2] in ("5", "6") or x[0] == "parted2"]
         if behind:
             raise Wrong("still said to be behind: %s" % behind)

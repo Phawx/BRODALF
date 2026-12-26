@@ -709,6 +709,18 @@ int bd_unlisted_drives(bd_catalog *cat, char *out, size_t cap)
     return n;
 }
 
+int bd_unlisted_needs_key(bd_catalog *cat)
+{
+    sqlite3_stmt *q;
+    if (bd_catalog_is_unlocked(cat) || !bd_catalog_has_passphrase(cat) ||
+        sqlite3_prepare_v2(cat->db, "SELECT 1 FROM temp.connected c JOIN media m ON m.id=c.media_id AND m.encrypted AND m.hide_names JOIN settings k ON k.key='unlisted_due:'||m.id", -1, &q,
+                           NULL) != SQLITE_OK)
+        return 0;
+    int needs = sqlite3_step(q) == SQLITE_ROW;
+    sqlite3_finalize(q);
+    return needs;
+}
+
 /* unlisted:<drive> = "<files>\t<bytes>\t<folder>\t<one of them>" */
 void bd_unlisted_keep(bd_catalog *cat, int64_t media_id, const bd_unlisted *u)
 {

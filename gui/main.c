@@ -27176,6 +27176,12 @@ static void ask_behind(void)
     static wchar_t text[6000];
     bd_behind b;
     if (!g_cat || bd_behind_get(g_cat, 0, &b) != BD_OK) return;
+    if (b.unlisted && bd_unlisted_needs_key(g_cat) &&
+        unlock_ui(T(L"A drive that is plugged in may have files that are missing here, but their names on it are hidden. Enter the passphrase to look for them."))) {
+        enqueue(new_job(JOB_DRIVES));
+        enqueue(new_job(JOB_SCAN)); /* and what is to be said then */
+        return;
+    }
     int64_t n = b.older + b.missing, parted = b.both + b.renamed + b.deleted;
     if (!n && !parted) return;
     wchar_t title[300], part[600];

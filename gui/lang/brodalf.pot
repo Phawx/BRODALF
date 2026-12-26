@@ -11630,6 +11630,10 @@ msgid ""
 "    %.120ls (there: %.60ls)"
 msgstr ""
 
+msgid ""
+"A drive that is plugged in may have files that are missing here, but their names on it are hidden. Enter the passphrase to look for them."
+msgstr ""
+
 #, c-format
 msgid "%lld file on this PC is not brought up to date yet"
 msgid_plural "%lld files on this PC are not brought up to date yet"

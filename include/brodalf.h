@@ -262,6 +262,9 @@ void bd_unlisted_look_all(bd_catalog *cat, bd_log_fn log, void *log_ctx);
  * those not plugged in since it was recovered, or since a backup to them was
  * cut off. How many; their names in out, "a, b". */
 int bd_unlisted_drives(bd_catalog *cat, char *out, size_t cap);
+/* 1 when one of them is plugged in and waits only for the passphrase, as the
+ * names of the files on it are hidden: once it is given, bd_unlisted_look_all. */
+int bd_unlisted_needs_key(bd_catalog *cat);
 /* What the last bd_catalog_recover_from found on the drive that the copy is
  * on; all 0 when the copy is on none. */
 void bd_recover_unlisted(bd_unlisted *out);

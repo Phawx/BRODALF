@@ -13564,6 +13564,11 @@ msgstr ""
 "\n"
 "    %.120ls (dort: %.60ls)"
 
+msgid ""
+"A drive that is plugged in may have files that are missing here, but their names on it are hidden. Enter the passphrase to look for them."
+msgstr ""
+"Auf einem angeschlossenen Laufwerk können Dateien liegen, die hier fehlen, aber ihre Namen sind dort verborgen. Geben Sie die Passphrase ein, um nach ihnen zu suchen."
+
 #, c-format
 msgid "%lld file on this PC is not brought up to date yet"
 msgid_plural "%lld files on this PC are not brought up to date yet"

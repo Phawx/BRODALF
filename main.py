@@ -97,10 +97,12 @@ def fresh():
 def people(n=120):
     for i in range(n):
         mk(f'{DOC}\\{["Letters","Tax","Work\\\\2025"][i%3]}\\doc {i:03d}.docx',R.randint(2000,90000)); mk(f'{PIC}\\{2020+i%5}\\IMG_{i:04d}.jpg',R.randint(100000,900000))
-def work(k):
+def work(k,rename=True,big=0):
+    for i in range(big): mk(f'{PIC}\\2026\\VID_{k}_{i}.mp4',30000000+i)
     fs=sorted(tree(DOC)); 
     for f in R.sample(fs,k): mk(f'{DOC}\\{f}',R.randint(2000,90000))
     for i in range(k): mk(f'{DOC}\\New {k}\\fresh {i:02d}.txt',R.randint(500,60000)); mk(f'{PIC}\\2026\\NEW_{k}_{i:03d}.jpg',R.randint(300000,2500000))
+    if not rename: return
     f=R.choice(sorted(tree(DOC))); os.makedirs(f'{DOC}\\Sorted',exist_ok=True); os.rename(f'{DOC}\\{f}',f'{DOC}\\Sorted\\kept {k}.docx'); print('renamed',f)
 def nfiles(root): return sum(1 for dp,_,fn in os.walk(root+'BRODALF') for x in fn if not x.endswith('.brodalf-tmp'))
 def cutbackup(drive,d,n,pull=False):
@@ -122,7 +124,7 @@ def expected(drives):
     for d in drives:
         for s,p in held(d.root).items(): H.setdefault(s,[]).append(d.label)
     return H
-def two(kind2=(),fs1='exfat',fs2='ntfs',mb=700):
+def two(kind2=(),fs1='exfat',fs2='ntfs',mb=1500):
     fresh(); people(); red=Drive('Red',fs=fs1,mb=mb); blue=Drive('Blue',fs=fs2,mb=mb); E={'BRODALF_PASSPHRASE':PASS,'BRODALF_NEW_PASSPHRASE':PASS}; os.environ.update(E if kind2 else {})
     cli('new',DB,DOC,PIC); cli('option',DB,'reserve_mb','20'); cli('drive',DB,red.root,'Red','--new'); cli('drive',DB,blue.root,'Blue','--new',*kind2); cli('scan',DB)
     return red,blue
@@ -131,7 +133,9 @@ def takein_ui(app):
     for b in ('Bring in what','Look at them','Bring them up','Continue the restore'):
         if press(app,b): pilot(app,YES,'takein'); main_say(app,'after-'+b.split()[0])
 def recover_ui(app):
-    app.menu('File->Recover the database from a backup drive...'); pilot(app,YES,'recover',paths=[DB],rounds=20); main_say(app,'recovered')
+    if app.dialogs(): print('asked at the start')
+    else: app.menu('File->Recover the database from a backup drive...')
+    pilot(app,YES,'recover',paths=[DB],rounds=20); main_say(app,'recovered')
     for _ in range(2):
         if any(b.window_text().startswith('Restore it') for b in btns(app.win)): press(app,'Restore it'); pilot(app,YES,'restore'); main_say(app,'restored')
 def storyA():
@@ -144,12 +148,12 @@ def storyA():
     cli('need',DB); cli('at-risk',DB); red.delete(); blue.delete()
 def storyB():
     """backup from the window to an encrypted drive with hidden names, the program ended in it; then the PC is lost"""
-    red,blue=two(['--encrypt','--hide-names'],'ntfs','exfat'); cli('backup',DB,'Red'); red.unplug(); old=now(); work(30); last=now()
+    red,blue=two(['--encrypt','--hide-names'],'ntfs','exfat'); cli('backup',DB,'Red'); red.unplug(); old=now(); work(20,big=5); last=now()
     app=App(DB)
     try:
         pilot(app,YES,'open'); main_say(app,'opened'); base=nfiles(blue.root)
-        press(app,'Back up'); time.sleep(1); app.shot('b-menu'); app.keys('{DOWN}{ENTER}'); t=time.time(); 
-        while time.time()-t<40 and nfiles(blue.root)<base+100:
+        press(app,'Back up to'); t=time.time(); 
+        while time.time()-t<40 and nfiles(blue.root)<base+30:
             if app.dialogs(): pilot(app,['Scan first','Back up','Yes','OK'],'backup',rounds=1)
             time.sleep(.01)
         app.shot('b-backing'); 
@@ -163,14 +167,32 @@ def storyB():
     cli('need',DB); cli('at-risk',DB); red.delete(); blue.delete()
 def storyC():
     """the drive pulled out while the window backs up; plugged in again; what is said and done"""
-    red,blue=two(); cli('backup',DB,'Red'); work(30); app=App(DB)
+    red,blue=two(); cli('backup',DB,'Red'); work(20,big=5); app=App(DB)
     try:
-        pilot(app,YES,'open'); base=nfiles(blue.root); press(app,'Back up'); time.sleep(1); app.shot('c-menu'); app.keys('{DOWN}{ENTER}'); t=time.time()
-        while time.time()-t<40 and nfiles(blue.root)<base+60 and nfiles(red.root)<310: time.sleep(.01)
+        pilot(app,YES,'open'); base=nfiles(blue.root); press(app,'Back up to'); t=time.time()
+        while time.time()-t<40 and nfiles(blue.root)<base+30: time.sleep(.01)
         (blue if nfiles(blue.root)>base else red).unplug(); time.sleep(3); main_say(app,'pulled'); pilot(app,['OK','Close','Not now'],'pulled')
         blue.plug() if not os.path.exists(blue.root) else red.plug(); time.sleep(6); main_say(app,'plugged again'); pilot(app,YES,'again'); main_say(app,'plugged again 2')
-        press(app,'Back up'); time.sleep(1); app.shot('c-menu2'); app.keys('{UP}{ENTER}'); time.sleep(5); pilot(app,['Scan first','Back up','OK'],'all'); idle(app,60); main_say(app,'backed up all')
+        press(app,'Back up to'); time.sleep(5); pilot(app,['Scan first','Back up','OK'],'all'); idle(app,60); main_say(app,'backed up all')
     finally: app.close()
     cli('need',DB); last=now(); Hr,Hb=expected([red]),expected([blue]); print('C: of',len(last),'on Red',sum(v in Hr for v in last.values()),'on Blue',sum(v in Hb for v in last.values()))
     red.delete(); blue.delete()
-for f in (storyA,storyB,storyC): step(f)
+def storyD():
+    """as A, no rename, small files whole and big ones cut; the offer answered with Not now, twice"""
+    red,blue=two(); cli('backup',DB,'Red'); cli('backup',DB,'Blue'); red.unplug(); work(20,rename=False,big=6); last=now()
+    cutbackup('Blue',blue,30); H=expected([blue]); print('whole on Blue:',sum(v in H for v in last.values()),'of',len(last))
+    blue.unplug(); lose(); red.plug(); NN=['Not now']+[y for y in YES if not y.startswith('Bring')]; app=App(None)
+    try:
+        recover_ui(app); judge('D after Red',last,[red]); blue.plug(); time.sleep(6); pilot(app,NN,'D-offer'); main_say(app,'D after Not now')
+        for b in btns(app.win):
+            if 'warning' in b.window_text(): b.click(); time.sleep(1); main_say(app,'D warnings'); break
+        press(app,'Scan now'); pilot(app,NN,'D-scan'); main_say(app,'D scanned')
+        judge('D with Not now',last,[red,blue]); 
+    finally: app.close()
+    cli('need',DB); cli('restore',DB,str(P/'elsewhere')); cli('status',DB)
+    cli('backup',DB,'--plugged'); cli('need',DB)
+    app=App(DB)
+    try: pilot(app,YES,'D-again'); main_say(app,'D again'); takein_ui(app); judge('D at last',last,[red,blue])
+    finally: app.close()
+    red.delete(); blue.delete()
+for f in (storyD,storyB,storyC): step(f)

@@ -5,9 +5,9 @@ DBP.parent.mkdir(parents=True,exist_ok=True)
 E={"BRODALF_PASSPHRASE":"correct-horse-9","BRODALF_NEW_PASSPHRASE":"correct-horse-9"}
 TMPD=Path("C:/lab-tmp"); TMPD.mkdir(exist_ok=True)
 def sealed(n): return 40+n+(n//65536+1)*16
-R=random.Random(7); size=[100000]
+R=random.Random(7); size=[130000]
 def data():
-    size[0]+=R.randint(1,60); return R.randbytes(size[0])
+    size[0]+=R.randint(1,20); return R.randbytes(size[0])
 def step(fn):
     print(f"\n======== {fn.__name__}",flush=True)
     try: fn()
@@ -27,20 +27,20 @@ def story(kind,fs):
     def put(rel,b):
         p=pc/rel; p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes(b)
     for i in range(40): put(f"a/old{i}.dat",data())
-    red=Drive("Red-"+kind[:3],mb=1500,fs=fs); blue=Drive("Blue-"+kind[:3],mb=1500,fs="ntfs")
+    red=Drive("Red-"+kind[:3],mb=2500,fs=fs); blue=Drive("Blue-"+kind[:3],mb=2500,fs="ntfs")
     cli("new",db,pc,env=e)
     for d in (red,blue): cli("drive",db,d.root,d.label,"--new",*enc,env=e)
     cli("backup",db,red.root,blue.root,"--scan",env=e); blue.unplug()
-    for i in range(1500): put(f"b{i%7}/new{i}.dat",data())
+    for i in range(4000): put(f"b{i%7}/new{i}.dat",data())
     for i in range(0,40,2): put(f"a/old{i}.dat",data())
     cli("scan",db,env=e)
-    for i in range(0,1500,9): put(f"b{i%7}/new{i}.dat",data())   # edited after the scan
+    for i in range(0,4000,9): put(f"b{i%7}/new{i}.dat",data())   # edited after the scan
     before=len(names(red.root)); env=dict(os.environ); env.update(e)
     log=open(TMPD/f"{kind}.txt","wb"); p=subprocess.Popen([CLI,"backup",str(db),red.root],stdin=subprocess.DEVNULL,stdout=log,stderr=log,env=env)
     end=time.time()+300
     while time.time()<end and p.poll() is None:
         n=names(red.root); done=sum(not k.endswith(".brodalf-tmp") for k in n)-before
-        if done>=700: break
+        if done>=(300 if not enc else 700): break
     print("pulled at",done,"named,",len(n)-done-before,"temp; ran still:",p.poll() is None,flush=True)
     diskpart([f'select vdisk file="{red.vhd}"',"detach vdisk"])
     p.wait(120); log.close(); print(open(TMPD/f"{kind}.txt",encoding="utf-8",errors="replace").read()[-2500:],"exit",p.returncode)
@@ -76,27 +76,38 @@ def story(kind,fs):
         red.plug(); y=[x for k,x in names(red.root).items() if not k.endswith("-tmp") and "\\b1\\" in k][0]; Path(y).write_bytes(b"changed by hand "*3000); print("changed by hand:",y); red.unplug(); time.sleep(1)
     os.environ.update(e)
     app=App(str(rec),wait=6); app.shot(kind+"-1-blue")
-    red.plug(); time.sleep(8); app.shot(kind+"-2-red-plugged"); print(app.texts()[-5000:]); [print(app.texts(d)[:3000]) for d in app.dialogs()]
-    for t in ("Not now","Later"):
-        for d in app.dialogs():
-            try: app.button(t,d); print("pressed",t)
-            except Exception: pass
-    time.sleep(2); app.shot(kind+"-3-declined"); print(app.texts()[-4000:])
+    if enc: app.keys("correct-horse-9{ENTER}"); time.sleep(6)
+    n=[0]
+    def answer(want,most=6):
+        for i in range(most):
+            ds=[d for d in app.dialogs() if d.class_name()=="#32770"]
+            if not ds: time.sleep(3); ds=[d for d in app.dialogs() if d.class_name()=="#32770"]
+            if not ds: return
+            for d in ds:
+                n[0]+=1; app.shot(f"{kind}-dlg{n[0]}")
+                try: t,_=uiatexts(d.handle); print("DIALOG",d.window_text(),"|"," / ".join(t)[:1500],flush=True)
+                except Exception as x: print("dialog",x)
+                for t in want:
+                    try: app.button(t,d); print("pressed",t,flush=True); break
+                    except Exception: pass
+                else: app.keys("{ESC}"); print("pressed Esc")
+            time.sleep(4)
+    NO=["Not now","Later","Leave it for now","Leave","Close"]
+    answer(NO); app.shot(kind+"-1b")
+    red.plug(); time.sleep(10); answer(NO)
+    app.shot(kind+"-3-declined"); print(app.texts()[:6000])
+    cli("need",rec,env=e)
     try: app.button("Bring in what"); time.sleep(3); app.shot(kind+"-4-bring")
     except Exception as x: print("no button:",x)
-    for i in range(6):
-        ds=app.dialogs()
-        if not ds: break
-        for d in ds:
-            print(app.texts(d)[:3000]); app.shot(f"{kind}-5-dlg{i}")
-            for t in ("Bring in","Continue","OK","Not now","Later","Close"):
-                try: app.button(t,d); print("pressed",t); break
-                except Exception: pass
-            else: app.keys("{ENTER}")
-        time.sleep(6)
-    app.shot(kind+"-6-after"); print(app.texts()[-5000:])
-    try: app.button("Show"); time.sleep(3); app.shot(kind+"-7-show"); [print(app.texts(d)[:3000]) for d in app.dialogs()]; app.keys("{ESC}")
-    except Exception as x: print("no show:",x)
+    answer(["Bring in"]+NO,8)
+    time.sleep(5); app.shot(kind+"-6-after"); print(app.texts()[:6000])
+    for t in ("2 warnings","3 warnings","4 warnings","1 warning"):
+        try: app.button(t); time.sleep(2); app.shot(kind+"-6b-warnings"); break
+        except Exception: pass
+    try: app.button("Show it"); time.sleep(3); app.shot(kind+"-7-show"); [print(app.texts(d)[:3000]) for d in app.dialogs()]; app.keys("{ESC}")
+    except Exception as x:
+        try: app.button("Show them"); time.sleep(3); app.shot(kind+"-7-show"); [print(app.texts(d)[:3000]) for d in app.dialogs()]; app.keys("{ESC}")
+        except Exception as x: print("no show:",x)
     app.close()
     cli("status",rec,env=e); cli("need",rec,env=e); cli("leftovers",rec,red.root,env=e)
     back("window",rec)

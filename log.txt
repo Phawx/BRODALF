@@ -1,0 +1,177 @@
+
+================ pullcheck 21:29:01
+$ brodalf-cli backup C:\lab\P\my.brodalf Red Blue --scan
+  scanning C:\lab\P\Documents
+scanned 60 files in 7 folders: 60 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Red: 60 copied (2.1 MB), 0 already there, 0 failed
+Blue: 60 copied (2.1 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  60 of 60 files, 2.1 MB of 2.1 MB, on "Red"; 60 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  60 of 60 files, 2.1 MB of 2.1 MB, on "Blue"; 60 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\lab\P\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+PULLED RedP
+$ brodalf-cli check C:\lab\P\my.brodalf Red
+brodalf: "Red" stopped answering or was unplugged during the check, so nothing on it was marked missing or damaged; plug it in again and run it again:  brodalf-cli check C:\lab\P\my.brodalf Red
+[exit 4]
+
+$ brodalf-cli need C:\lab\P\my.brodalf
+0 of 110 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+$ brodalf-cli status C:\lab\P\my.brodalf Red
+Red  [plugged in at Z:\]
+  up to date:    110 files (956 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-26 21:29: 50 copied
+  last check:    2026-12-26 21:29 (every copy: did not finish)
+  database copy: revision 9, written 2026-12-26 21:29
+  database:      3 copies of the database (60 KB; the newest 30 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 95 copies written, not read back from the drive yet
+[exit 0]
+
+PULLED RedP
+$ brodalf-cli restore C:\lab\P\my.brodalf C:\lab\P\Documents
+"Red" is plugged in at Z:\
+restoring into C:\lab\P\Documents (the files go straight in, in their folders)
+brodalf: "Red" stopped answering or was unplugged during the restore. What was restored is kept, and nothing on the drive was marked missing or damaged; plug it in again and run the same restore again
+[exit 4]
+
+$ brodalf-cli scan C:\lab\P\my.brodalf
+  scanning C:\lab\P\Documents
+scanned 70 files in 8 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+40 files are not brought up to date yet: they are not here. The last version was backed up elsewhere,
+or before the database was recovered or a backup root moved, or a restore has not brought it back yet;
+nobody changed or deleted them here
+  Documents/Big/v18.bin: not here, v1 is on Blue, Red
+  Documents/Big/v19.bin: not here, v1 is on Blue, Red
+  Documents/Big/v2.bin: not here, v1 is on Blue, Red
+  Documents/Big/v20.bin: not here, v1 is on Blue, Red
+  Documents/Big/v21.bin: not here, v1 is on Blue, Red
+  Documents/Big/v22.bin: not here, v1 is on Blue, Red
+  Documents/Big/v23.bin: not here, v1 is on Blue, Red
+  Documents/Big/v24.bin: not here, v1 is on Blue, Red
+  Documents/Big/v25.bin: not here, v1 is on Blue, Red
+  Documents/Big/v26.bin: not here, v1 is on Blue, Red
+  Documents/Big/v27.bin: not here, v1 is on Blue, Red
+  Documents/Big/v28.bin: not here, v1 is on Blue, Red
+  Documents/Big/v29.bin: not here, v1 is on Blue, Red
+  Documents/Big/v3.bin: not here, v1 is on Blue, Red
+  Documents/Big/v30.bin: not here, v1 is on Blue, Red
+  Documents/Big/v31.bin: not here, v1 is on Blue, Red
+  Documents/Big/v32.bin: not here, v1 is on Blue, Red
+  Documents/Big/v33.bin: not here, v1 is on Blue, Red
+  Documents/Big/v34.bin: not here, v1 is on Blue, Red
+  Documents/Big/v35.bin: not here, v1 is on Blue, Red
+  ... and 20 more
+bring them up to date, with the drive that has the newer ones plugged in:  brodalf-cli catch-up C:\lab\P\my.brodalf
+or, if they are right as they are here:  brodalf-cli catch-up C:\lab\P\my.brodalf --keep
+[exit 0]
+
+$ brodalf-cli need C:\lab\P\my.brodalf
+0 of 110 files (0 bytes) have fewer than 2 copies in 2 places
+40 files are not brought up to date yet: they are not here. The last version was backed up elsewhere,
+or before the database was recovered or a backup root moved, or a restore has not brought it back yet;
+nobody changed or deleted them here
+  Documents/Big/v18.bin: not here, v1 is on Blue, Red
+  Documents/Big/v19.bin: not here, v1 is on Blue, Red
+  Documents/Big/v2.bin: not here, v1 is on Blue, Red
+  Documents/Big/v20.bin: not here, v1 is on Blue, Red
+  Documents/Big/v21.bin: not here, v1 is on Blue, Red
+  ... and 35 more
+bring them up to date, with the drive that has the newer ones plugged in:  brodalf-cli catch-up C:\lab\P\my.brodalf
+or, if they are right as they are here:  brodalf-cli catch-up C:\lab\P\my.brodalf --keep
+[exit 2]
+
+KILLED catch-up
+$ brodalf-cli scan C:\lab\P\my.brodalf
+brodalf: A restore to C:\lab\P\Documents, started 2026-12-26 21:30, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  Run the same restore again: it leaves the files already there whole as they are and restores the rest.
+  The 4 half-written files it left in C:\lab\P\Documents (76 MB, ending in .brodalf-tmp, BRODALF's own) were removed.
+  scanning C:\lab\P\Documents
+scanned 74 files in 8 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+36 files are not brought up to date yet: they are not here. The last version was backed up elsewhere,
+or before the database was recovered or a backup root moved, or a restore has not brought it back yet;
+nobody changed or deleted them here
+  Documents/Big/v21.bin: not here, v1 is on Blue, Red
+  Documents/Big/v22.bin: not here, v1 is on Blue, Red
+  Documents/Big/v23.bin: not here, v1 is on Blue, Red
+  Documents/Big/v24.bin: not here, v1 is on Blue, Red
+  Documents/Big/v25.bin: not here, v1 is on Blue, Red
+  Documents/Big/v26.bin: not here, v1 is on Blue, Red
+  Documents/Big/v27.bin: not here, v1 is on Blue, Red
+  Documents/Big/v28.bin: not here, v1 is on Blue, Red
+  Documents/Big/v29.bin: not here, v1 is on Blue, Red
+  Documents/Big/v3.bin: not here, v1 is on Blue, Red
+  Documents/Big/v30.bin: not here, v1 is on Blue, Red
+  Documents/Big/v31.bin: not here, v1 is on Blue, Red
+  Documents/Big/v32.bin: not here, v1 is on Blue, Red
+  Documents/Big/v33.bin: not here, v1 is on Blue, Red
+  Documents/Big/v34.bin: not here, v1 is on Blue, Red
+  Documents/Big/v35.bin: not here, v1 is on Blue, Red
+  Documents/Big/v36.bin: not here, v1 is on Blue, Red
+  Documents/Big/v37.bin: not here, v1 is on Blue, Red
+  Documents/Big/v38.bin: not here, v1 is on Blue, Red
+  Documents/Big/v39.bin: not here, v1 is on Blue, Red
+  ... and 16 more
+bring them up to date, with the drive that has the newer ones plugged in:  brodalf-cli catch-up C:\lab\P\my.brodalf
+or, if they are right as they are here:  brodalf-cli catch-up C:\lab\P\my.brodalf --keep
+[exit 0]
+
+$ brodalf-cli catch-up C:\lab\P\my.brodalf
+36 files are up to date now
+[exit 0]
+
+COMPARE after pull, kill and catch-up: want 110 got 110 missing 0 [] different 0 [] extra 0 []
+$ brodalf-cli need C:\lab\P\my.brodalf
+0 of 110 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+PULLED RedP
+$ brodalf-cli backup C:\lab\P\my.brodalf Red --scan
+  scanning C:\lab\P\Documents
+scanned 130 files in 9 folders: 20 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+brodalf: "Red" went away; 13 of 21 files were copied first. Plug it in again and back up again: what was copied is kept
+[exit 4]
+
+$ brodalf-cli recover Z:\ C:\lab\P\my.brodalf
+looking for database copies in Z:\
+  database 14e0a21f-7bcd-455e-9fe1-7c95e3bf1f62: revision 17, saved 2026-12-26 21:30 (Z:/BRODALF/14e0a21f-7bcd-455e-9fe1-7c95e3bf1f62/catalog-r00000017-f80d6f0e.brodalf)
+    130 files in Documents
+  scanning C:\lab\P\Documents
+  backup root C:\lab\P\Documents is not reachable; skipped (nothing marked deleted)
+recovered the database to C:\lab\P\my.brodalf from Z:/BRODALF/14e0a21f-7bcd-455e-9fe1-7c95e3bf1f62/catalog-r00000017-f80d6f0e.brodalf
+13 whole files on the drive were not in that copy's list, as a backup to it was cut off: they count as backed up
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as it is not plugged in: "Blue". If it was backed up after 2026-12-26 21:30, it holds a newer
+copy of the database: plug it in, and bring in what that knows:  brodalf-cli take-in C:\lab\P\my.brodalf <drive>
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check C:\lab\P\my.brodalf "Blue"
+  brodalf-cli check C:\lab\P\my.brodalf "Red"
+  Documents was at C:\lab\P\Documents, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+$ brodalf-cli restore C:\lab\P\my.brodalf C:\lab\P\Documents
+"Red" is plugged in at Z:\
+restoring into C:\lab\P\Documents (the files go straight in, in their folders)
+  C:\lab\P\Documents\Big2\z2.bin was never backed up, so it was not restored
+  C:\lab\P\Documents\Big2\z3.bin was never backed up, so it was not restored
+  C:\lab\P\Documents\Big2\z4.bin was never backed up, so it was not restored
+  C:\lab\P\Documents\Big2\z5.bin was never backed up, so it was not restored
+  C:\lab\P\Documents\Big2\z6.bin was never backed up, so it was not restored
+  C:\lab\P\Documents\Big2\z7.bin was never backed up, so it was not restored
+  C:\lab\P\Documents\Big2\z8.bin was never backed up, so it was not restored
+  C:\lab\P\Documents\Big2\z9.bin was never backed up, so it was not restored
+restore: 122 restored (1.2 GB), 0 already there, 0 on drives that are not connected, 8 never backed up, 0 failed
+[exit 2]
+
+whole on Red but not given back: []
+not on Red: 8

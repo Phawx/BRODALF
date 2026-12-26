@@ -21,6 +21,14 @@ order they took effect. The scenarios (--scenario NAME):
                                what was there is there, under its name or
                                beside it, or whole on the drive with the
                                last version in its place
+  backup-pc-lost, encrypted-backup-pc-lost   a backup as above, and with
+                               the power the PC goes: the drive alone gives
+                               back every file that is whole on it, and says
+                               of the others that they are not
+  recover-cut                  the catalog recovered from a drive whose last
+                               backup was cut off
+  take-in-cut                  what another copy of the database knows brought
+                               in, the last backup of that one cut off
   take-in                      what another copy of the database on the drive
                                knows brought in: all of it or nothing
   leftovers                    leftovers --remove --yes: only .brodalf-tmp
@@ -317,7 +325,8 @@ def build_effects(model, ops):
         effects.append(kw)
 
     def destructive(what, path):
-        if path in initial_names and not is_scratch(path) and not path.endswith(".brodalf"):
+        db = path.endswith(".brodalf") and not (root_of(model.roots, path) or "").endswith("/drive")  # the database itself; its copies on a drive stay
+        if path in initial_names and not is_scratch(path) and not db:
             problems.append("%s %s, which was there before the run" % (what, path))
 
     for op, f, payload in ops:
@@ -1081,6 +1090,95 @@ def restore_setup(cli, run):
     write_file(os.path.join(dest, "notes.txt"), b"mine")
 
 
+def cut_backup(scen, run, cat, skip, args=()):
+    """A backup to the drive ended with kill -9 once skip files have their
+    names there."""
+    env = {"LD_PRELOAD": os.path.join(os.path.dirname(scen.shim), "libkill_at_rename.so"),
+           "KILL_AT_RENAME": "*/BRODALF/", "KILL_AT_RENAME_SKIP": str(skip)}
+    must(scen.cli, run, ["backup", cat, "drive"] + list(args), code=-9, env=env)
+    remove_locks(run)
+
+
+def whole_on(drive, want, sizes=None):
+    """The files of want (path: hash) whose contents are on the drive under
+    a real name; with sizes (path: bytes), encrypted ones, told by the size
+    at the place where a new file goes."""
+    if sizes is None:
+        there = {h for p, h in tree(drive, skip_scratch=True).items() if "/" in p}
+        return {p for p, h in want.items() if h in there}
+    out = set()
+    for folder in glob.glob(os.path.join(drive, "BRODALF", "*", "src")):
+        for p, n in sizes.items():
+            q = os.path.join(folder, p + ".bdenc")
+            if os.path.exists(q) and os.path.getsize(q) == 40 + n + (n // 65536 + 1) * 16:
+                out.add(p)
+    return out
+
+
+class BackupPcLost(NextBackup):
+    """The power goes during a backup, and the PC with it: only the drive is
+    left."""
+    name = "backup-pc-lost"
+    encrypted = False
+
+    def setup(self, run):
+        first_backup_setup(self.cli, run, encrypt=self.encrypted)
+        must(self.cli, run, ["backup", CAT, "drive"])
+        self.old = tree(os.path.join(run, "src"))
+        change_sources(os.path.join(run, "src"), random.Random(2))
+        must(self.cli, run, ["scan", CAT])
+        self.sizes = None
+        if self.encrypted:  # those that have a place of their own there
+            self.sizes = {p: os.path.getsize(os.path.join(run, "src", p)) for p in tree(os.path.join(run, "src")) if p not in self.old}
+
+    def opens(self, case, base, ctx, bad):
+        return False  # it is lost
+
+    def state(self, case, base, variant, bad):
+        drive, new = os.path.join(base, "drive"), os.path.join(base, "new")
+        for d in ("state", "cat", "new", "back"):
+            shutil.rmtree(os.path.join(base, d), ignore_errors=True)
+        os.makedirs(new)
+        before = tree(drive, skip_scratch=True)
+        rc, out = case.cli_run(base, ["recover", "drive", "new/r.brodalf"])
+        if rc != 0:
+            if is_liar(variant):
+                drive_gets_in(case, base, [({}, [])], bad, what="with the PC lost")
+            else:
+                bad.append("the PC lost, recover: exit %d: %s" % (rc, out.strip()[-500:]))
+            return
+        rc, said = case.cli_run(base, ["restore", "new/r.brodalf", "back", "--drive", "drive"])
+        got = tree(os.path.join(base, "back"))
+        for p, h in sorted(got.items()):
+            if h not in (case.src_tree.get(p), self.old.get(p)):
+                bad.append("the PC lost, %s came back as it never was" % p)
+        if not is_liar(variant):
+            whole = whole_on(drive, case.src_tree, self.sizes)
+            gone = sorted(p for p in whole if got.get(p) != case.src_tree[p])
+            if gone:
+                bad.append("the PC lost, %d files whole on the drive do not come back: %s (recover: %s; restore: %s)" %
+                           (len(gone), gone[:5], out.strip()[-300:], said.strip()[-300:]))
+            if rc not in (0, 2):
+                bad.append("the PC lost, restore: exit %d: %s" % (rc, said.strip()[-300:]))
+            # A file that the copy of the database knows, and that is not on
+            # the drive, is not passed over.
+            rc2, js = case.cli_run(base, ["check", "new/r.brodalf", "drive"])
+            if rc2 != 0:
+                bad.append("the PC lost, a check of the drive: exit %d: %s" % (rc2, js.strip()[-300:]))
+            m = re.search(r"(\d+) never backed up", said)
+            known = len(got) + (int(m.group(1)) if m else 0)
+            if known < len(self.old) - 4 or (rc == 0) != (not m or m.group(1) == "0"):
+                bad.append("the PC lost, restore does not say what is not there: exit %d: %s" % (rc, said.strip()[-300:]))
+        now = tree(drive, skip_scratch=True)
+        if any(now.get(p) != h for p, h in before.items()):
+            bad.append("the PC lost, the drive's files changed")
+
+
+class EncryptedPcLost(BackupPcLost):
+    name = "encrypted-backup-pc-lost"
+    encrypted = True
+
+
 class Restore(Scenario):
     name = "restore"
 
@@ -1269,6 +1367,34 @@ class Recover(Scenario):
             bad.append("the catalog recovered again does not open: " + out.strip()[:300])
         if os.path.exists(rec + ".lock"):
             bad.append("recovering left a lock file")
+
+
+class RecoverCut(Recover):
+    """The drive's last backup was cut off: recovering finds what that one
+    had copied beside the list."""
+    name = "recover-cut"
+
+    def setup(self, run):
+        first_backup_setup(self.cli, run)
+        must(self.cli, run, ["backup", CAT, "drive"])
+        change_sources(os.path.join(run, "src"), random.Random(2))
+        must(self.cli, run, ["scan", CAT])
+        cut_backup(self, run, CAT, 20)
+        must(self.cli, run, ["check", CAT, "drive"])  # this one knows what is there, too
+
+    def again(self, case, base, ctx, bad):
+        Recover.again(self, case, base, ctx, bad)
+        if bad or ctx.get("level") == 2 or is_liar(ctx["variant"]):
+            return
+        rc, out = case.cli_run(base, ["restore", "cat/recovered.brodalf", "back", "--drive", "drive"])
+        got = tree(os.path.join(base, "back"))
+        shutil.rmtree(os.path.join(base, "back"), ignore_errors=True)
+        gone = sorted(p for p in whole_on(os.path.join(base, "drive"), case.src_tree) if got.get(p) != case.src_tree[p])
+        if rc not in (0, 2) or gone:
+            bad.append("recovered again, a restore: exit %d, not back though whole on the drive: %s %s" % (rc, gone[:5], out.strip()[-300:]))
+
+    def afterwards(self, case, base, ctx, bad):
+        standard_after(case, base, ctx, bad, status=True, backup_first=True)
 
 
 class Scan(Scenario):
@@ -1744,9 +1870,36 @@ class EncryptCatalog(PassphraseScenario):
         standard_after(case, base, ctx, bad)
 
 
+class TakeInCut(TakeIn):
+    """... whose last backup was cut off."""
+    name = "take-in-cut"
+
+    def setup(self, run):
+        first_backup_setup(self.cli, run)
+        must(self.cli, run, ["backup", CAT, "drive"])
+        other = "cat/other.brodalf"
+        must(self.cli, run, ["recover", "drive", other])
+        change_sources(os.path.join(run, "src"), random.Random(2))
+        cut_backup(self, run, other, 20, ["--scan"])
+        for p in glob.glob(os.path.join(run, "cat", "other*")):
+            os.remove(p)
+
+    def afterwards(self, case, base, ctx, bad):
+        whole = whole_on(os.path.join(base, "drive"), case.src_tree)
+        rc, out = case.cli_run(base, ["restore", CAT, "back", "--drive", "drive"], ctx.get("env"))
+        got = tree(os.path.join(base, "back"))
+        shutil.rmtree(os.path.join(base, "back"), ignore_errors=True)
+        # (One that was moved has its earlier name here until the scan.)
+        gone = sorted(p for p in whole if got.get(p) != case.src_tree[p] and case.src_tree[p] not in got.values())
+        if gone:
+            bad.append("brought in, %d files whole on the drive do not come back: %s: %s" % (len(gone), gone[:5], out.strip()[-300:]))
+        rc, out = case.cli_run(base, ["scan", CAT], ctx.get("env"))
+        standard_after(case, base, ctx, bad, backup_first=True)
+
+
 SCENARIOS = [FirstBackup, NextBackup, Restore, Check, DriveSetup, Recover, EncryptedBackup,
              DriveTestWrite, DriveTestRead, Wiped, Same, Scan, CatchUp, TakeIn, Passphrase, RecoveryKey, EncryptCatalog, Place, Verify,
-             Leftovers, KeepBoth]
+             Leftovers, KeepBoth, BackupPcLost, EncryptedPcLost, RecoverCut, TakeInCut]
 
 
 # ---- One scenario on one kind of file system ------------------------------
@@ -2331,6 +2484,9 @@ def main():
     os.makedirs(own)
     shutil.copy2(cli, os.path.join(own, os.path.basename(cli)))
     shutil.copy2(shim, os.path.join(own, os.path.basename(shim)))
+    killer = os.path.join(os.path.dirname(os.path.abspath(shim)), "libkill_at_rename.so")
+    if os.path.exists(killer):  # for a backup cut off before the run (cut_backup)
+        shutil.copy2(killer, own)
     cli = os.path.join(own, os.path.basename(cli))
     shim = os.path.join(own, os.path.basename(shim))
     SHIM = shim

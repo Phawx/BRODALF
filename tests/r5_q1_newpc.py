@@ -11,8 +11,11 @@ kill -9 part way.
 In most of them the last backups before the loss are cut off: ended with
 kill -9 at a random moment or at a random file, or a drive's folder gone in the
 middle, on drives that are plain, encrypted, or encrypted with hidden names.
-What must come back then is held against what is really whole on the drives:
-the last version of each file, where it is on any of them.
+Some of those drives were wiped or emptied before and are being filled again,
+and some files are edited between the scan and the backup, which copies them as
+they are then. What must come back is held against what is really whole on the
+drives, under its own name or still a temp name: the last version of each file,
+where it is on any of them.
 
 After every step: nothing is claimed that is not so. At the end, whatever the
 order was: every file is as the lost PC's last backup had it, a file that is
@@ -65,10 +68,10 @@ def sealed(n):
 SEALED_HEAD, SEALED_CHUNK, SEALED_TAG = 40, 65536, 16
 
 
-def is_copy(name):
+def is_copy(name, temps=False):
     """A file in a drive's folder of the database that is no file of BRODALF's own."""
     base = os.path.basename(name)
-    return "/" in name and not base.endswith(".brodalf-tmp") and base != "BRODALF.media"
+    return "/" in name and (temps or not base.endswith(".brodalf-tmp")) and base != "BRODALF.media"
 
 
 class Story:
@@ -77,6 +80,8 @@ class Story:
         self.cut_story = self.r3.random() < 0.7
         self.kinds = {}  # of a drive: "" plain, "enc", "hide"
         self.free = set()  # files whose last version is on no drive: they may be absent, or older
+        self.r4 = random.Random("refill %d" % seed)  # drives filled again, and files edited after the scan
+        self.refilled = None  # a drive that was: the database is recovered from it
         self.r = random.Random(seed)
         self.r2 = random.Random("more %d" % seed)  # for steps added later: the others stay as they were
         self.moves = 0
@@ -253,6 +258,11 @@ class Story:
         if self.cut_story:
             self.cut_off()
         self.held = self.copies()
+        # Whole under a temp name: the backup was cut off before it gave them theirs.
+        ever = [v for old in self.names.values() for v in old if len(v) > 60]
+        plain, sizes = set(ever), {sealed(len(v)) for v in ever}
+        self.temps = {at: v for at, v in self.copies(temps=True).items() if at not in self.held
+                      and (len(v) in sizes if self.kinds[int(at[0][1:])] else v in plain)}
 
     # ---- backups cut off before the loss
 
@@ -268,7 +278,29 @@ class Story:
                 return True
         return False
 
+    def state(self):
+        out = {}
+        for root in self.roots:
+            out.update({root + "/" + k: v for k, v in tree(self.p("pc", root)).items()})
+        return out
+
+    def empty(self, i):
+        """The drive is wiped and set up again, or its files are deleted by hand."""
+        self.refilled = i
+        if self.r4.random() < 0.6:
+            shutil.rmtree(self.drive(i) + "/BRODALF")
+            self.run("drive", self.db, self.drive(i), "--wiped", "D%d" % i, "--yes")
+            return
+        for box in os.listdir(self.drive(i) + "/BRODALF"):
+            top = self.drive(i) + "/BRODALF/" + box
+            for x in os.listdir(top) if os.path.isdir(top) else ():
+                if os.path.isdir(top + "/" + x):
+                    shutil.rmtree(top + "/" + x)
+        self.say("emptied D%d" % i)
+        self.run("check", self.db, self.drive(i))
+
     def cut_off(self):
+        self.vague = {}
         r = self.r3
         big = [300]
         def text():
@@ -294,10 +326,20 @@ class Story:
                 self.run("scan", self.db, *[x for root in self.roots for x in ("--gone", root)])
             to = r.sample(range(self.n_drives), r.randint(1, self.n_drives))
             args = ["backup", self.db] + [self.drive(i) for i in to] + ["--scan", "--accept-changes"]
+            if self.refilled is None and self.r4.random() < 0.3:
+                self.empty(self.r4.choice(to))
+            state, edited = self.state(), {}
+            if self.r4.random() < 0.5:
+                # (Under a minute: a scan is done, and nothing asks for one more.)
+                if "left as " in " ".join(self.run("scan", self.db)[1].split()):
+                    self.run("scan", self.db, *[x for root in self.roots for x in ("--gone", root)])
+                args.remove("--scan")
+                for k in self.r4.sample(sorted(state), min(len(state), self.r4.randint(1, 8))):
+                    self.write(self.p("pc", k), text())
+                    self.say("edit after the scan " + k)
+                edited = {k: v for k, v in self.state().items() if state.get(k) != v}
+                self.seen()
             was, how = self.databases(), r.random()
-            state = {}
-            for root in self.roots:
-                state.update({root + "/" + k: v for k, v in tree(self.p("pc", root)).items()})
             if how < 0.15:
                 self.run(*args)  # to its end
             elif how < 0.45:
@@ -312,10 +354,17 @@ class Story:
                 self.run(*args, ok=(0, 1, 2, 4, 5))
                 away.join()
                 os.rename(self.p("off/d%d" % gone), self.drive(gone))
+            if self.refilled is not None and not any(d.startswith(self.drive(self.refilled) + "/") for d in self.databases()):
+                self.run("backup", self.db, self.drive(self.refilled), "--accept-changes")  # cut off before it had anything
             if self.databases() - was:
                 self.last = state  # that this is how the files were, a drive knows
-        self.on_drives = self.copies()
-        self.free = {k for k, v in self.last.items() if not self.whole(v)}
+            self.on_drives = self.copies(temps=True)
+            for k, v in edited.items():
+                if self.whole(v):
+                    self.last[k] = v
+                else:
+                    self.vague[k] = v
+        self.free = {k for k, v in self.last.items() if not self.whole(v)} | {k for k, v in self.vague.items() if self.state().get(k) == v and self.last.get(k) != v}
         self.say("(on no drive as they were last: %s)" % ", ".join(sorted(self.free)))
 
     # ---- the new one
@@ -455,6 +504,8 @@ class Story:
         self.mine = {}
         self.restored = self.steady = False
         first = r.randrange(self.n_drives)
+        if self.refilled is not None:
+            first = self.refilled
         for i in range(self.n_drives):
             if i != first:
                 os.rename(self.drive(i), self.p("off/d%d" % i))
@@ -548,13 +599,13 @@ class Story:
             raise Wrong("still said to be behind: %s" % behind)
         self.versions()
 
-    def copies(self):
+    def copies(self, temps=False):
         """What is on the drives of files: (drive, place) and the contents."""
         out = {}
         for i in range(self.n_drives):
             for k, v in tree(self.drive(i) + "/BRODALF").items():
                 name = k.split("/", 1)[-1]
-                if is_copy(name):
+                if is_copy(name, temps):
                     out["D%d" % i, name] = v
         return out
 
@@ -568,6 +619,11 @@ class Story:
             enc = self.kinds[int(at[0][1:])]
             if at not in known and not any(at[0] == other[0] and (data == now[other] or enc and len(data) == len(now[other])) for other in known if other in now):
                 raise Wrong("the database does not know the copy %s %s: %s" % (at + (short(data),)))
+        named = {(m, p) for m, p in self.sql("SELECT m.label, f.path_on_media FROM unlisted_files f JOIN media m ON m.id=f.media_id")}
+        for at, data in self.temps.items():
+            enc = self.kinds[int(at[0][1:])]
+            if at not in named and not any(at[0] == other[0] and other in now and (data == now[other] or enc and len(data) == len(now[other])) for other in known):
+                raise Wrong("a whole file under a temp name neither came back nor is named: %s %s: %s" % (at + (short(data),)))
 
 
 def main():

@@ -52,7 +52,7 @@
 
 typedef struct {
     int64_t id, node, no, size, mtime_ns;
-    char row; /* its row for a copy on the drive: 0 none, 'o' ok, else the first letter of its state */
+    char row; /* its row for a copy on the drive: 0 none, 'o' ok, else the first letter of its state; 'T' taken in this run */
     char now; /* the file's version now */
 } ver;
 
@@ -442,6 +442,31 @@ static int names_file(const finder *f, const char *rel, int64_t node)
     return 0;
 }
 
+/* Where the database says a copy of the version is; NULL none. To free. */
+static char *recorded_at(finder *f, int64_t version)
+{
+    sqlite3_stmt *q;
+    char *rel = NULL;
+    if (ask(f, &q, "SELECT path_on_media FROM @copies WHERE version_id=?1 AND media_id=?2") != 0) return NULL;
+    sqlite3_bind_int64(q, 1, version);
+    sqlite3_bind_int64(q, 2, f->media_id);
+    if (sqlite3_step(q) == SQLITE_ROW) rel = bd_strdup((const char *)sqlite3_column_text(q, 0));
+    ended(f, q);
+    return rel;
+}
+
+/* A file is where that copy is to be. (The drive was emptied since the copy of
+ * the database was made, say, and is being filled again.) */
+static int recorded_there(finder *f, const ver *v)
+{
+    char *rel = recorded_at(f, v->id), *p = rel ? bd_path_join(f->dir, rel) : NULL;
+    bd_stat_t st;
+    int there = !p || bd_stat_ex(p, &st) == 0;
+    free(p);
+    free(rel);
+    return there;
+}
+
 static taken *taken_add(finder *f, stray *s, int64_t node, int sealed, int read_back)
 {
     if (more((void **)&f->t, f->n_t, &f->cap_t, sizeof(*f->t)) != 0) {
@@ -465,7 +490,8 @@ static taken *taken_add(finder *f, stray *s, int64_t node, int sealed, int read_
 
 static void take(finder *f, stray *s, ver *v, int sealed, int read_back)
 {
-    if (v->row == 'o') return; /* its contents twice there: the one recorded is enough */
+    /* Its contents twice there: the one recorded is enough, while it is there. */
+    if (v->row == 'T' || (v->row == 'o' && recorded_there(f, v))) return;
     /* A command that only reads keeps rows it adds, and of others no more than
      * their state (looked.c): a copy with another place now waits for one that
      * writes. */
@@ -477,7 +503,7 @@ static void take(finder *f, stray *s, ver *v, int sealed, int read_back)
     if (!t) return;
     t->version = v->id;
     t->no = v->no;
-    v->row = 'o';
+    v->row = 'T';
 }
 
 static void take_entry(finder *f, stray *s, entry *e, int sealed)
@@ -568,6 +594,9 @@ static int here_now(finder *f, const entry *e)
 static int goes_on(finder *f, const entry *e)
 {
     if (f->fresh) return 1;
+    /* Older than what this one knows, and knew when it came from the lost PC. */
+    if (one_i64(f, "SELECT EXISTS(SELECT 1 FROM @jobs j, @nodes n JOIN @jobs s ON s.id=n.since WHERE j.uid=?1 AND n.id=?2 AND n.since>j.id"
+                   " AND s.started_ms<=(SELECT MAX(began_ms) FROM @lines WHERE own<>0))", e->r.job_uid, e->node)) return 1;
     return one_i64(f, "SELECT EXISTS(SELECT 1 FROM @jobs WHERE uid=?1) AND COALESCE((SELECT MAX(began_ms) FROM @lines WHERE own<>0),0)<=?2", e->r.job_uid, e->r.at_ms) != 0 || here_now(f, e);
 }
 
@@ -710,7 +739,7 @@ static int by_sum(finder *f, stray *s, int sealed)
         sqlite3_bind_int64(q, 1, v->id);
         sqlite3_bind_text(q, 2, hash, -1, SQLITE_STATIC);
         if (sqlite3_step(q) != SQLITE_ROW) continue;
-        int placed = node && v->node == node, worth = (placed ? 4 : 0) + (v->row != 'o' ? 2 : 0) + v->now;
+        int placed = node && v->node == node, worth = (placed ? 4 : 0) + (v->row != 'o' && v->row != 'T' ? 2 : 0) + v->now;
         if (worth > most) {
             most = worth;
             best = v;
@@ -824,6 +853,7 @@ static void tell(finder *f, stray *s)
     }
     if (r == -2) {
         f->out->locked++;
+        f->out->temps += s->temp;
         return;
     }
     if (s->temp) { /* half a file, unless it could not be read */
@@ -835,13 +865,13 @@ static void tell(finder *f, stray *s)
 
 /* ---- names --------------------------------------------------------------------- */
 
-static int name_free(const finder *f, const char *rel, int *missing)
+static int name_free(const finder *f, const char *rel, const char *own, int *missing)
 {
     uint64_t h = path_hash(f, rel);
     *missing = 0;
     for (size_t i = 0; i < f->n_given; i++)
         if (f->given[i] == h) return 0;
-    if (f->n_known && bsearch(&h, f->known, f->n_known, sizeof(h), by_u64)) {
+    if ((!own || path_hash(f, own) != h) && f->n_known && bsearch(&h, f->known, f->n_known, sizeof(h), by_u64)) {
         if (!f->n_gone || !bsearch(&h, f->gone, f->n_gone, sizeof(h), by_u64)) return 0;
         *missing = 1;
     }
@@ -864,6 +894,7 @@ static char *name_for(finder *f, const taken *t, int *evicts)
         return NULL;
     }
     at = t->sealed ? bd_copy_rel_with(f->hide, file, "", BD_SEALED_SUFFIX) : bd_strdup(file);
+    char *own = t->version ? recorded_at(f, t->version) : NULL;
     int64_t no = t->no ? t->no : one_i64(f, "SELECT MAX(version_no)+1 FROM @versions WHERE node_id=?1", t->node, 0);
     for (int k = 0; at && k < 1000; k++) {
         char tag[48], *plain;
@@ -873,13 +904,14 @@ static char *name_for(finder *f, const taken *t, int *evicts)
         if (to != plain) free(plain);
         if (!to) break;
         /* Only at the usual place does the row of a copy that is gone give way. */
-        if (name_free(f, to, &missing) && (!missing || !k)) {
+        if (name_free(f, to, own, &missing) && (!missing || !k)) {
             *evicts = missing;
             break;
         }
         free(to);
         to = NULL;
     }
+    free(own);
     free(at);
     free(file);
     return to;

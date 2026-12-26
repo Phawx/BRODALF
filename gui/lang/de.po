@@ -3726,6 +3726,26 @@ msgstr[1] ""
 "%ls vollständige Dateien auf %ls standen nicht in der Liste dieser Datenbank, weil eine Sicherung darauf abgebrochen wurde. Sie gelten jetzt als gesichert."
 
 #, c-format
+msgid ""
+"%ls whole copy on the drive still had the temp name of a backup that was cut off. It has its own name now."
+msgid_plural ""
+"%ls whole copies on the drive still had the temp names of a backup that was cut off. They have their own names now."
+msgstr[0] ""
+"%ls vollständige Kopie auf dem Laufwerk hatte noch den vorläufigen Namen einer abgebrochenen Sicherung. Sie hat jetzt ihren eigenen Namen."
+msgstr[1] ""
+"%ls vollständige Kopien auf dem Laufwerk hatten noch die vorläufigen Namen einer abgebrochenen Sicherung. Sie haben jetzt ihre eigenen Namen."
+
+#, c-format
+msgid ""
+"%ls file on %ls still has the temp name of a backup that was cut off, and may be a whole copy. The next backup, check or restore looks."
+msgid_plural ""
+"%ls files on %ls still have the temp names of a backup that was cut off, and may be whole copies. The next backup, check or restore looks."
+msgstr[0] ""
+"%ls Datei auf %ls hat noch den vorläufigen Namen einer abgebrochenen Sicherung und kann eine vollständige Kopie sein. Die nächste Sicherung, Prüfung oder Wiederherstellung sieht nach."
+msgstr[1] ""
+"%ls Dateien auf %ls haben noch die vorläufigen Namen einer abgebrochenen Sicherung und können vollständige Kopien sein. Die nächste Sicherung, Prüfung oder Wiederherstellung sieht nach."
+
+#, c-format
 msgid "Left out, as it changed again later: %ls"
 msgstr "Ausgelassen, da später noch einmal geändert: %ls"
 
@@ -8486,6 +8506,20 @@ msgid ""
 msgstr ""
 "Alles, was BRODALF während des Vorgangs gemeldet hat, der Reihe nach. Das App-Protokoll enthält es auch, mit der Uhrzeit jeder Zeile."
 
+msgid "In the place of"
+msgstr "An der Stelle von"
+
+msgid "File on the drive"
+msgstr "Datei auf dem Laufwerk"
+
+msgid "None."
+msgstr "Keine."
+
+msgid ""
+"These files are whole, but match nothing this database knows: a copy that the disk damaged, a file changed on the drive, or one you put there. BRODALF leaves them alone, and no restore brings them back. Look at them before you wipe the drive. They are here:"
+msgstr ""
+"Diese Dateien passen zu nichts, was diese Datenbank kennt: eine Kopie, die der Datenträger beschädigt hat, eine auf dem Laufwerk geänderte Datei oder eine, die Sie dort abgelegt haben. BRODALF lässt sie in Ruhe, und keine Wiederherstellung bringt sie zurück. Sehen Sie sie an, bevor Sie das Laufwerk löschen. Sie liegen hier:"
+
 msgid "Status of every drive"
 msgstr "Stand aller Laufwerke"
 
@@ -8506,6 +8540,9 @@ msgstr "Was schiefgegangen ist"
 
 msgid "Older versions using the most space"
 msgstr "Ältere Versionen mit dem meisten Platzbedarf"
+
+msgid "Files on your drives that match nothing"
+msgstr "Dateien auf Ihren Laufwerken, die zu nichts passen"
 
 msgid "Details..."
 msgstr "Details..."
@@ -9830,6 +9867,30 @@ msgid ""
 "%ls holds a copy of this database, written there %ls, that was not made by the open one: it was used on another PC, say, or before the open one was recovered from an older drive."
 msgstr ""
 "%ls enthält eine Kopie dieser Datenbank, dort geschrieben am %ls, die nicht von der geöffneten stammt: Sie wurde zum Beispiel auf einem anderen PC verwendet oder bevor die geöffnete von einem älteren Laufwerk zurückgeholt wurde."
+
+#, c-format
+msgid ""
+"%ls holds whole files that a backup had read again, as they were edited after the scan, before it was cut off."
+msgstr ""
+"Auf %ls liegen vollständige Dateien, die eine Sicherung neu gelesen hatte, weil sie nach dem Scan bearbeitet wurden, bevor sie abgebrochen wurde."
+
+#, c-format
+msgid ""
+"\n"
+"\n"
+"A backup to it was cut off. The open one does not know the last contents of %lld file, which may be whole on it (%lld new, %lld changed since)."
+msgid_plural ""
+"\n"
+"\n"
+"A backup to it was cut off. The open one does not know the last contents of up to %lld files, which may be whole on it (%lld new, %lld changed since)."
+msgstr[0] ""
+"\n"
+"\n"
+"Eine Sicherung darauf wurde abgebrochen. Die geöffnete Datenbank kennt den letzten Inhalt von %lld Datei nicht, die vollständig darauf sein kann (%lld neu, %lld seitdem geändert)."
+msgstr[1] ""
+"\n"
+"\n"
+"Eine Sicherung darauf wurde abgebrochen. Die geöffnete Datenbank kennt den letzten Inhalt von bis zu %lld Dateien nicht, die vollständig darauf sein können (%lld neu, %lld seitdem geändert)."
 
 #, c-format
 msgid ""
@@ -15970,6 +16031,26 @@ msgstr[0] ""
 msgstr[1] ""
 "Sie sind in der Cloud und nicht auf diesem PC. Stellen Sie sie auf „Immer auf diesem Gerät beibehalten“ (Rechtsklick im Explorer) und scannen Sie dann erneut. Jede andere Datei hat ihre Kopien."
 
+#, c-format
+msgid "%.120ls may have %lld file newer than here"
+msgid_plural "%.120ls may have up to %lld files newer than here"
+msgstr[0] "%.120ls hat vielleicht %lld neuere Datei als hier"
+msgstr[1] "%.120ls hat vielleicht bis zu %lld neuere Dateien als hier"
+
+#, c-format
+msgid "%.120ls has %lld file newer than here"
+msgid_plural "%.120ls has %lld files newer than here"
+msgstr[0] "%.120ls hat %lld neuere Datei als hier"
+msgstr[1] "%.120ls hat %lld neuere Dateien als hier"
+
+msgid ""
+"The open database does not know them, so they are not counted here. Bring in what the drive knows, and BRODALF says what is newer there."
+msgstr ""
+"Die geöffnete Datenbank kennt sie nicht, daher zählen sie hier nicht mit. Übernehmen Sie, was das Laufwerk weiß, dann sagt BRODALF, was dort neuer ist."
+
+msgid "Bring in what it knows"
+msgstr "Übernehmen, was es weiß"
+
 msgid ""
 "What is new or changed in it is not known, so it is not backed up. Give BRODALF permission to open it (or plug in the disk mounted there), then scan again. Every other file has its copies."
 msgid_plural ""
@@ -16675,6 +16756,16 @@ msgstr "Ihre Datenbank wurde von einem Sicherungslaufwerk zurückgeholt"
 #, c-format
 msgid "%.120ls knows backups that the open database does not"
 msgstr "%.120ls kennt Sicherungen, die die geöffnete Datenbank nicht kennt"
+
+#, c-format
+msgid ""
+"A backup to it was cut off, and %lld file on it may be newer than what the open database knows. What is on this PC may be an older version, and a restore from the open database misses the newer one."
+msgid_plural ""
+"A backup to it was cut off, and up to %lld files on it may be newer than what the open database knows. What is on this PC may be older versions, and a restore from the open database misses the newer ones."
+msgstr[0] ""
+"Eine Sicherung darauf wurde abgebrochen, und %lld Datei darauf kann neuer sein, als die geöffnete Datenbank weiß. Auf diesem PC liegt vielleicht eine ältere Version, und eine Wiederherstellung aus der geöffneten Datenbank lässt die neuere aus."
+msgstr[1] ""
+"Eine Sicherung darauf wurde abgebrochen, und bis zu %lld Dateien darauf können neuer sein, als die geöffnete Datenbank weiß. Auf diesem PC liegen vielleicht ältere Versionen, und eine Wiederherstellung aus der geöffneten Datenbank lässt die neueren aus."
 
 #, c-format
 msgid ""
@@ -17925,7 +18016,8 @@ msgstr ""
 "Später gesicherte Dateien können auf dem Laufwerk sein, obwohl diese Datenbank sie nicht aufführt, und eine Wiederherstellung bringt sie nicht zurück. Die Kopie, die sich nicht öffnen ließ, liegt in %ls."
 
 msgid "No restore brings them back: look at them before you wipe the drive."
-msgstr "Keine Wiederherstellung bringt sie zurück: Sehen Sie sie an, bevor Sie das Laufwerk löschen."
+msgstr ""
+"Keine Wiederherstellung bringt sie zurück: Sehen Sie sie an, bevor Sie das Laufwerk löschen."
 
 #, c-format
 msgid "%.200ls: %lld file (%ls) in %.300ls: %.300ls. "
@@ -17976,6 +18068,16 @@ msgstr[0] ""
 "%lld vollständige Datei auf dem Laufwerk stand nicht in der Liste dieser Kopie, weil eine Sicherung darauf abgebrochen wurde. Sie gilt als gesichert."
 msgstr[1] ""
 "%lld vollständige Dateien auf dem Laufwerk standen nicht in der Liste dieser Kopie, weil eine Sicherung darauf abgebrochen wurde. Sie gelten als gesichert."
+
+#, c-format
+msgid ""
+"%lld of them was edited after the scan before that backup: the drive has it newer than that copy knew."
+msgid_plural ""
+"%lld of them were edited after the scan before that backup: the drive has them newer than that copy knew."
+msgstr[0] ""
+"%lld davon wurde nach dem Scan vor dieser Sicherung bearbeitet: Das Laufwerk hat sie neuer, als diese Kopie wusste."
+msgstr[1] ""
+"%lld davon wurden nach dem Scan vor dieser Sicherung bearbeitet: Das Laufwerk hat sie neuer, als diese Kopie wusste."
 
 #, c-format
 msgid ""
@@ -18260,4 +18362,3 @@ msgstr "Auch die Namen der Dateien und Ordner dort verbergen"
 
 msgid "Add it"
 msgstr "Hinzufügen"
-

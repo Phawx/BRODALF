@@ -476,6 +476,9 @@ if want("U08"):
     killed("U08: backup killed as big.bin takes its name", "docs/big.bin", "backup", c08, "Owl")
     if not temps_in(d08):
         bad("U08: the kill left no half-written file")
+    # Cut short: a whole one is a copy, and gets its name (r7_u2_cut.py).
+    for t in temps_in(d08):
+        os.truncate(t if os.path.isabs(t) else os.path.join(d08, t), 2 << 20)
     o, e = expect(0, "U08: leftovers finds the young one", "leftovers", c08, "Owl", any_="1 half-written file")
     # As if the half-written file took the room: 1 MB free, and big.bin is 3 MB.
     o, e = expect(0, "U08: back up again", "backup", c08, "Owl", env={"BRODALF_TEST_FREE": str(1 << 20)},

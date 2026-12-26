@@ -3232,6 +3232,22 @@ msgstr[0] ""
 msgstr[1] ""
 
 #, c-format
+msgid ""
+"%ls whole copy on the drive still had the temp name of a backup that was cut off. It has its own name now."
+msgid_plural ""
+"%ls whole copies on the drive still had the temp names of a backup that was cut off. They have their own names now."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"%ls file on %ls still has the temp name of a backup that was cut off, and may be a whole copy. The next backup, check or restore looks."
+msgid_plural ""
+"%ls files on %ls still have the temp names of a backup that was cut off, and may be whole copies. The next backup, check or restore looks."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
 msgid "Left out, as it changed again later: %ls"
 msgstr ""
 
@@ -7447,6 +7463,19 @@ msgid ""
 "Everything BRODALF reported while the job ran, in order. The app log keeps it too, with the time of each line."
 msgstr ""
 
+msgid "In the place of"
+msgstr ""
+
+msgid "File on the drive"
+msgstr ""
+
+msgid "None."
+msgstr ""
+
+msgid ""
+"These files are whole, but match nothing this database knows: a copy that the disk damaged, a file changed on the drive, or one you put there. BRODALF leaves them alone, and no restore brings them back. Look at them before you wipe the drive. They are here:"
+msgstr ""
+
 msgid "Status of every drive"
 msgstr ""
 
@@ -7466,6 +7495,9 @@ msgid "What went wrong"
 msgstr ""
 
 msgid "Older versions using the most space"
+msgstr ""
+
+msgid "Files on your drives that match nothing"
 msgstr ""
 
 msgid "Details..."
@@ -8552,6 +8584,23 @@ msgstr ""
 msgid ""
 "%ls holds a copy of this database, written there %ls, that was not made by the open one: it was used on another PC, say, or before the open one was recovered from an older drive."
 msgstr ""
+
+#, c-format
+msgid ""
+"%ls holds whole files that a backup had read again, as they were edited after the scan, before it was cut off."
+msgstr ""
+
+#, c-format
+msgid ""
+"\n"
+"\n"
+"A backup to it was cut off. The open one does not know the last contents of %lld file, which may be whole on it (%lld new, %lld changed since)."
+msgid_plural ""
+"\n"
+"\n"
+"A backup to it was cut off. The open one does not know the last contents of up to %lld files, which may be whole on it (%lld new, %lld changed since)."
+msgstr[0] ""
+msgstr[1] ""
 
 #, c-format
 msgid ""
@@ -13696,6 +13745,25 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
+#, c-format
+msgid "%.120ls may have %lld file newer than here"
+msgid_plural "%.120ls may have up to %lld files newer than here"
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid "%.120ls has %lld file newer than here"
+msgid_plural "%.120ls has %lld files newer than here"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid ""
+"The open database does not know them, so they are not counted here. Bring in what the drive knows, and BRODALF says what is newer there."
+msgstr ""
+
+msgid "Bring in what it knows"
+msgstr ""
+
 msgid ""
 "What is new or changed in it is not known, so it is not backed up. Give BRODALF permission to open it (or plug in the disk mounted there), then scan again. Every other file has its copies."
 msgid_plural ""
@@ -14318,6 +14386,14 @@ msgstr ""
 #, c-format
 msgid "%.120ls knows backups that the open database does not"
 msgstr ""
+
+#, c-format
+msgid ""
+"A backup to it was cut off, and %lld file on it may be newer than what the open database knows. What is on this PC may be an older version, and a restore from the open database misses the newer one."
+msgid_plural ""
+"A backup to it was cut off, and up to %lld files on it may be newer than what the open database knows. What is on this PC may be older versions, and a restore from the open database misses the newer ones."
+msgstr[0] ""
+msgstr[1] ""
 
 #, c-format
 msgid ""
@@ -15455,6 +15531,14 @@ msgid ""
 "%lld whole file on the drive was not in that copy's list, as a backup to it was cut off. It counts as backed up."
 msgid_plural ""
 "%lld whole files on the drive were not in that copy's list, as a backup to it was cut off. They count as backed up."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"%lld of them was edited after the scan before that backup: the drive has it newer than that copy knew."
+msgid_plural ""
+"%lld of them were edited after the scan before that backup: the drive has them newer than that copy knew."
 msgstr[0] ""
 msgstr[1] ""
 

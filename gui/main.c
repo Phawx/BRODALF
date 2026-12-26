@@ -4742,7 +4742,7 @@ static SRWLOCK g_report_lock = SRWLOCK_INIT;
  * particular. A line not here keeps its words, with a capital letter. */
 enum { CL_ROOTS_MISSING = 1, CL_CONFLICTS, CL_SAVED_SO_FAR, CL_COMPRESSED, CL_UNCOMPRESSED, CL_MORE_PATHS, CL_WAIT_PASSPHRASE,
        CL_LONG_PATHS, CL_LONG_PATHS_ON, CL_REVIVED, CL_REVIVED_TOO, CL_READ_RIGHT,
-       CL_UNLISTED };
+       CL_UNLISTED, CL_NAMED, CL_TEMPS };
 #ifdef __GNUC__ /* a line without plural has 0 there, as C says */
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wmissing-field-initializers"
@@ -5335,6 +5335,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"%n copies found missing, damaged or unreadable before are there now and read right: they count again", NULL, CL_READ_RIGHT},
     {"%n whole file on \"%s\" was not in this database's list, as a backup to it was cut off: it counts as backed up now", NULL, CL_UNLISTED},
     {"%n whole files on \"%s\" were not in this database's list, as a backup to it was cut off: they count as backed up now", NULL, CL_UNLISTED},
+    {"%n whole copy on the drive that still had the temp name of a backup cut off has its own name now", NULL, CL_NAMED},
+    {"%n whole copies on the drive that still had the temp names of a backup cut off have their own names now", NULL, CL_NAMED},
+    {"%n file on \"%s\" still has the temp name a backup that was cut off gave it, and may be a whole copy: the next backup, check or restore looks", NULL, CL_TEMPS},
+    {"%n files on \"%s\" still have the temp names a backup that was cut off gave them, and may be whole copies: the next backup, check or restore looks", NULL, CL_TEMPS},
     {"\"%s\" is plugged in at %p, with its drive ID file, so the disk at %p is another one; nothing was changed",
      N_(L"\"%ls\" is plugged in at %ls, with its drive ID file, so the disk at %ls is another one. Nothing was changed.")},
     {"\"%s\" is in another USB case than last time, or this is a copy of its whole disk: its copies count as long as what was copied "
@@ -6120,6 +6124,12 @@ static const wchar_t *core_plural(int which, long long n)
     case CL_UNLISTED:
         return TN(n, L"%ls whole file on %ls was not in this database's list, as a backup to it was cut off. It counts as backed up now.",
                   L"%ls whole files on %ls were not in this database's list, as a backup to it was cut off. They count as backed up now.");
+    case CL_NAMED:
+        return TN(n, L"%ls whole copy on the drive still had the temp name of a backup that was cut off. It has its own name now.",
+                  L"%ls whole copies on the drive still had the temp names of a backup that was cut off. They have their own names now.");
+    case CL_TEMPS:
+        return TN(n, L"%ls file on %ls still has the temp name of a backup that was cut off, and may be a whole copy. The next backup, check or restore looks.",
+                  L"%ls files on %ls still have the temp names of a backup that was cut off, and may be whole copies. The next backup, check or restore looks.");
     }
     return L"%ls";
 }
@@ -15868,7 +15878,7 @@ static void table_unlisted(HWND lv)
     lv_fit_all(lv, 1);
     swprintf(text, 1200, L"%ls%ls",
              T(L"These files are whole, but match nothing this database knows: a copy that the disk damaged, a file changed on the drive, or one you put there. "
-               L"BRODALF leaves them alone, and no restore brings them back. Look at them before you wipe the drive. They are in this folder there."),
+               L"BRODALF leaves them alone, and no restore brings them back. Look at them before you wipe the drive. They are here:"),
              folders);
     SetDlgItemTextW(GetParent(lv), IDC_TABLE_TEXT, text);
 }

@@ -274,6 +274,9 @@ if want("U08") and KILL:
             bad("%s: the backup was not killed at big.bin's copy (exit %d)\n%s%s" % (tag, rc, o, e))
         if not glob.glob(os.path.join(red, "**", "*.brodalf-tmp"), recursive=True):
             bad(tag + ": no half-written file was left")
+        # Not all of it: a whole one is a copy, and gets its name.
+        for t in glob.glob(os.path.join(red, "**", "*.brodalf-tmp"), recursive=True):
+            os.truncate(t, os.path.getsize(t) - 1)
         o, e = expect(0, tag + ": preview, room enough", "--json", "preview", cat, "Red", cli=HW,
                       env={"BRODALF_TEST_SPACE": "%s=%d" % (red, 1 << 30)})
         keep = json.loads(o)["reserve_bytes"]
@@ -281,7 +284,7 @@ if want("U08") and KILL:
         space = {"BRODALF_TEST_SPACE": "%s=%d" % (red, held_under(red) + keep + 10000)}
         o, e = expect(0, tag + ": preview --json", "--json", "preview", cat, "Red", cli=HW, env=space)
         pv = json.loads(o)
-        if pv.get("nothing_fits") or pv.get("files_wont_fit") or pv.get("leftover_bytes", 0) < 300000:
+        if pv.get("nothing_fits") or pv.get("files_wont_fit") or pv.get("leftover_bytes", 0) < 299999:
             bad("%s: the preview does not count the half-written file's room: %s" % (tag, o))
         expect(0, tag + ": preview", "preview", cat, "Red", cli=HW, env=space,
                out="half-written files of copies that stopped, which the backup removes first",

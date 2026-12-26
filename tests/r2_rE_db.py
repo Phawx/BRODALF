@@ -158,6 +158,11 @@ if tests("cut"):
     rc, o = run("backup", db, "Red", **kill)
     if rc != -9:
         bad("cut: the backup was not killed (exit %d)\n%s" % (rc, o))
+    # The others of the group were half there: whole ones are found too.
+    for d, _, names in os.walk(red):
+        for x in names:
+            if x.endswith(".brodalf-tmp"):
+                os.truncate(os.path.join(d, x), 1)
     if not os.path.exists(db + "-wal"):
         bad("cut: no log beside the file after a kill")
     was = held(os.path.dirname(db))

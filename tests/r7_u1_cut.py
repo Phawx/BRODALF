@@ -70,14 +70,31 @@ def story(name, drives=2):
         os.makedirs(p("d%d" % i))
 
 
+HALVE = True  # the files of the group that was cut off are half there (whole ones: r7_u2_cut.py)
+
+
+CUT_ENV = {}
+
+
+def halve():
+    """As a power cut leaves what had no name yet: not all of it is there."""
+    for d, _, names in os.walk(T):
+        for n in names:
+            if n.endswith(".brodalf-tmp"):
+                os.truncate(os.path.join(d, n), os.path.getsize(os.path.join(d, n)) // 2)
+
+
 def run(*args, cut_after=None, env=None):
     e = dict(ENV, **(env or {}))
     if cut_after is not None:
         e.update(LD_PRELOAD=KILL, KILL_AT_RENAME="*BRODALF", KILL_AT_RENAME_SKIP=str(cut_after))
+        e.update(CUT_ENV)
     r = subprocess.run([CLI] + [a for a in args], cwd=T, env=e, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
     out = r.stdout.decode("utf-8", "replace")
     if cut_after is not None:
         check(r.returncode == -signal.SIGKILL, "%s was to be cut off, and ended with %d" % (" ".join(args), r.returncode), out)
+        if HALVE:
+            halve()
     return r.returncode, out
 
 

@@ -2,7 +2,8 @@
  * (SIGKILL, as a power cut or a closed console) at a rename whose new name
  * ends with KILL_AT_RENAME, or has it in it when it starts with '*'. KILL_AT_RENAME_SKIP=N lets the first N such
  * renames happen; KILL_AT_RENAME_WHEN=after kills just after the rename
- * instead of just before it. KILL_AT_FLUSH=<end of a name>, with
+ * instead of just before it; KILL_AT_RENAME_NOT=<text>: names with that in
+ * them do not count. KILL_AT_FLUSH=<end of a name>, with
  * KILL_AT_FLUSH_SKIP=N, kills just after the flush (fsync) of a file whose
  * name ends so, once N such flushes are done: a point where the database
  * was written. Everything else is as usual. For tests/cli_critique_023e.py. */
@@ -21,6 +22,8 @@ static int matches(const char *to)
     if (!want || !*want || !to) return 0;
     size_t lt = strlen(to), lw = strlen(want);
     if (want[0] == '*' ? !strstr(to, want + 1) : lt < lw || strcmp(to + lt - lw, want) != 0) return 0;
+    const char *not = getenv("KILL_AT_RENAME_NOT");
+    if (not && *not && strstr(to, not)) return 0;
     static atomic_int seen; /* the names are given by several threads */
     const char *skip = getenv("KILL_AT_RENAME_SKIP");
     return atomic_fetch_add(&seen, 1) >= (skip ? atoi(skip) : 0);

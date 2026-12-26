@@ -251,7 +251,7 @@ typedef struct {
     int64_t apart;                  /* such contents that go in with what the drive's copy of the database knows (bd_take_in) */
     int64_t unknown, unknown_bytes; /* match no version the database knows */
     int64_t locked;                 /* not told: encrypted, and the passphrase was not given */
-    int64_t temps;                  /* not told, as this only reads: files with a temp name that may be whole copies */
+    int64_t temps;                  /* not told, as this only reads or lacks the passphrase: files with a temp name that may be whole copies */
     int whole;                      /* the drive's folder was gone through to its end, and all is told */
     char folder[1024];              /* the database's folder on the drive, which they are in */
     char example[1024];             /* one of the unknown, in that folder */

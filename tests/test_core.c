@@ -3452,9 +3452,11 @@ static void test_drive_gone(void)
     CHECK(strstr(gone_log.text, "stopped answering or was unplugged: nothing more is copied to it") != NULL);
     CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies") == copies_before);
     CHECK(bd_rename_noreplace(at("dg/drive-away"), at("dg/drive")) == 0);
+    /* They are whole there, but for their names: they get them now. */
     REQUIRE_OK(bd_media_connect(cat, at("dg/drive"), NULL, quiet, NULL), cat);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies WHERE state='ok'") == copies_before + 12);
     REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
-    CHECK(bs.files_copied == 12 && bs.files_failed == 0);
+    CHECK(bs.files_copied == 0 && bs.files_failed == 0);
     check_drive_consistent(cat, drive, "dg/drive");
     bd_catalog_close(cat);
 }

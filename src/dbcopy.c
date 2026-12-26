@@ -1038,7 +1038,8 @@ static int to_copy(bd_catalog *cat, int64_t media_id, int64_t known)
 }
 
 /* The copy this line of the database put on the drive last is there, sealed
- * as one would be now. */
+ * as one would be now. Not where the database was used apart, or may have
+ * been: the other one tells by a new copy there that it was backed up to. */
 static int own_copy_there(bd_catalog *cat, int64_t media_id, const put_there *p)
 {
     uint8_t now[BD_KEY_BLOCK];
@@ -1047,16 +1048,23 @@ static int own_copy_there(bd_catalog *cat, int64_t media_id, const put_there *p)
     if (block_now(cat, 0, now)) bd_key_mark(now, mine);
     if (block_now(cat, 1, now)) bd_key_mark(now, rec);
     if (strcmp(mine, p->key8) != 0 || strcmp(rec, p->recovery8) != 0) return 0;
+    sqlite3_stmt *q;
+    int alone = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*)=1 FROM lines", -1, &q, NULL) != SQLITE_OK) return 0;
+    if (sqlite3_step(q) == SQLITE_ROW) alone = sqlite3_column_int(q, 0);
+    sqlite3_finalize(q);
+    if (!alone) return 0;
     bd_copy_head heads[BD_COPY_HEADS];
     bd_dbheader line;
-    int n = bd_line_now(cat, &line) == 0 ? drive_heads(cat, media_id, heads) : 0, there = 0;
+    int n = bd_line_now(cat, &line) == 0 ? drive_heads(cat, media_id, heads) : 0, there = 0, others = 0;
     for (int i = 0; i < n; i++) {
         char id[37];
         bd_id_text(heads[i].h.save_id, id);
-        there |= strcmp(id, p->save_id) == 0 && memcmp(heads[i].h.line_id, line.line_id, 16) == 0;
+        others |= memcmp(heads[i].h.line_id, line.line_id, 16) != 0;
+        there |= strcmp(id, p->save_id) == 0;
     }
     if (n) bd_copy_heads_free(heads, n);
-    return there;
+    return there && !others;
 }
 
 int bd_catalog_copy_first(bd_catalog *cat, const int64_t *media_ids, int n, int64_t before_job, bd_first_put *out)

@@ -386,6 +386,13 @@ static size_t first_sized(const finder *f, int64_t size, int sealed)
 static void take(finder *f, stray *s, ver *v, int sealed, int read_back)
 {
     if (v->row == 'o') return; /* its contents twice there: the one recorded is enough */
+    /* A command that only reads keeps rows it adds, and of others no more than
+     * their state (looked.c): a copy with another place now waits for one that
+     * writes. */
+    if ((v->row || s->suspect) && f->cat->reading && strcmp(f->schema, "main") == 0) {
+        f->partly = 1;
+        return;
+    }
     if (more((void **)&f->t, f->n_t, &f->cap_t, sizeof(*f->t)) != 0) {
         f->broken = 1;
         return;
@@ -721,6 +728,17 @@ int bd_unlisted_needs_key(bd_catalog *cat)
     return needs;
 }
 
+/* What was said of the drive before, and was dealt with (bd_unlisted_seen). */
+static int same_as_seen(bd_catalog *cat, int64_t media_id, const bd_unlisted *u)
+{
+    char key[48], seen[2400] = "", now[64];
+    key_of(key, "unlisted_seen", media_id);
+    if (!bd_setting_get(cat, key, seen, sizeof(seen))) return 0;
+    int n = snprintf(now, sizeof(now), "%lld\t%lld\t", (long long)u->unknown, (long long)u->unknown_bytes);
+    const char *example = strrchr(seen, '\t'); /* the folder in between may have another drive letter now */
+    return strncmp(seen, now, (size_t)n) == 0 && example && strcmp(example + 1, u->example) == 0;
+}
+
 /* unlisted:<drive> = "<files>\t<bytes>\t<folder>\t<one of them>" */
 void bd_unlisted_keep(bd_catalog *cat, int64_t media_id, const bd_unlisted *u)
 {
@@ -728,7 +746,7 @@ void bd_unlisted_keep(bd_catalog *cat, int64_t media_id, const bd_unlisted *u)
     key_of(key, "unlisted", media_id);
     int is = bd_setting_get(cat, key, was, sizeof(was));
     snprintf(now, sizeof(now), "%lld\t%lld\t%s\t%s", (long long)u->unknown, (long long)u->unknown_bytes, u->folder, u->example);
-    if (!u->unknown) {
+    if (!u->unknown || same_as_seen(cat, media_id, u)) {
         if (is) bd_setting_del(cat, key);
     } else if (!is || strcmp(was, now) != 0) bd_setting_set(cat, key, now);
 }
@@ -760,7 +778,8 @@ int bd_unlisted_next(bd_catalog *cat, int64_t after, bd_unlisted *out)
 
 bd_status bd_unlisted_seen(bd_catalog *cat)
 {
-    return bd_exec(cat, "DELETE FROM settings WHERE key GLOB 'unlisted:*'") == 0 ? BD_OK : bd_fail_db(cat, "note that the files are dealt with");
+    return bd_exec(cat, "INSERT OR REPLACE INTO settings(key, value) SELECT 'unlisted_seen:'||substr(key,10), value FROM settings WHERE key GLOB 'unlisted:*';"
+                        " DELETE FROM settings WHERE key GLOB 'unlisted:*'") == 0 ? BD_OK : bd_fail_db(cat, "note that the files are dealt with");
 }
 
 void bd_unlisted_look(bd_catalog *cat, int64_t media_id, bd_log_fn log, void *log_ctx)

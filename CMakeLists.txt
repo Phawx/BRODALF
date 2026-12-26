@@ -472,6 +472,11 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(test_catalog_saves PRIVATE brodalf_core)
     target_include_directories(test_catalog_saves PRIVATE src)
     add_test(NAME catalog_saves COMMAND test_catalog_saves)
+    # The copy of the database that goes on a drive before the first file.
+    add_executable(r7_u1_first tests/r7_u1_first.c)
+    target_link_libraries(r7_u1_first PRIVATE brodalf_core)
+    target_include_directories(r7_u1_first PRIVATE src)
+    add_test(NAME r7_u1_first COMMAND r7_u1_first)
     # The scan findings of the 0.16 flow critique.
     add_executable(test_flow_rescan tests/test_flow_rescan.c)
     target_link_libraries(test_flow_rescan PRIVATE brodalf_core)
@@ -1013,6 +1018,11 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r6_s1_cli
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r6_s1_cli.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r6-s1-cli)
+            # A backup cut off, the PC lost: the drive gives back all that is
+            # whole on it, and what no list names is said.
+            add_test(NAME r7_u1_cut
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r7_u1_cut.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r7-u1-cut)
             # A restore into the backup root itself that is not finished: the
             # files not back yet are not deleted ones.
             add_test(NAME r4_n1_restore

@@ -2300,13 +2300,16 @@ static int now_is_original(bd_catalog *cat, int64_t media_id, const char *first,
 }
 
 /* The drive's free space as last noted, when this database is not the only
- * one of its kind there was: recovered from a copy, or one that took in
- * another; else -1. */
+ * one of its kind there was (recovered from a copy, or one that took in
+ * another), and has put no copy of its own on the drive: the other one may
+ * go on there with a backup that was cut off, and put no new copy of the
+ * database there first (own_copy_there). Else -1. */
 static int64_t apart_free(bd_catalog *cat, int64_t media_id)
 {
     sqlite3_stmt *q;
     int64_t n = -1;
-    if (sqlite3_prepare_v2(cat->db, "SELECT CASE WHEN (SELECT COUNT(*) FROM lines)>1 THEN free_bytes END FROM media WHERE id=?", -1, &q, NULL) != SQLITE_OK) return -1;
+    if (sqlite3_prepare_v2(cat->db, "SELECT CASE WHEN (SELECT COUNT(*) FROM lines)>1 AND NOT EXISTS(SELECT 1 FROM media_catalog p JOIN saves s ON s.save_id=p.save_id"
+                                    " JOIN lines l ON l.line_id=s.line_id AND l.own<>0 WHERE p.media_id=media.id) THEN free_bytes END FROM media WHERE id=?", -1, &q, NULL) != SQLITE_OK) return -1;
     sqlite3_bind_int64(q, 1, media_id);
     if (sqlite3_step(q) == SQLITE_ROW && sqlite3_column_type(q, 0) != SQLITE_NULL) n = sqlite3_column_int64(q, 0);
     sqlite3_finalize(q);

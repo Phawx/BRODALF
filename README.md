@@ -587,7 +587,9 @@ except a copy a check found damaged (set aside under `.versions`, kept, so
 the good copy goes back to its place) and a damaged drive ID file (kept as
 `BRODALF.media.damaged` when you set the drive up again). The one exception to
 deleting is BRODALF's own scratch files: the half-written `.brodalf-tmp` files a
-stopped copy leaves, and the drive test's test files (see Testing a drive).
+stopped copy leaves, the copy of the database a backup puts there before its
+first file, once the one from its end is there, and the drive test's test files
+(see Testing a drive).
 The half-written files are not your files and hold no whole copy. The next
 backup to that drive removes, without asking, those of the files it writes
 again, and all of them when the drive is short of room; `leftovers
@@ -688,17 +690,23 @@ beside them, for BRODALF itself when this version is not on the drive
 yet, and for the next copy of every other database backed up to the same
 drive (as big as its newest copy there). Files that don't fit wait for another drive, and each drive
 gets whatever it is missing, so a big folder spreads across as many drives
-as it needs. At the end of every backup, a copy of the database goes onto
+as it needs. Before its first file, a backup puts a copy of the database onto
 the drive as `catalog-r<number>-<letters>.brodalf`, next to the older ones,
-once SQLite's own check of the database finds it sound, and is read back;
-when nothing changed since the drive's last copy, none is made. The number
+once SQLite's own check of the database finds it sound, and reads it back;
+at its end it puts another one, which has all that it did, and takes the one
+from the start away again. So the drive alone gives back every file that is
+whole on it, also when the backup is cut off and the PC is lost with it. None
+goes there first when the newest one there knows every file to be copied, and
+none at the end when nothing changed since. When the first one cannot be
+written, the backup goes on and says what that means. The number
 goes up with each change; the letters stay the same until a database is
 recovered from a copy or used apart, so the copies of two that went separate
 ways are told apart by their names. A database damaged
 inside is not copied: the copies on the drive stay the last good ones, and
 the backup says so, so you can recover from one of them.
 
-Those copies add up, one per backup, as none is ever removed. A drive's
+Those copies add up, one per backup, as none but the one from a backup's start
+is ever removed (a backup that is cut off leaves that one). A drive's
 details (and `brodalf-cli drives`, `status` and `places`) say how many
 there are and how much space they take, and warn when the free space is
 getting near what is kept free for them. On an extra place they count
@@ -1276,6 +1284,19 @@ backup before a date found it: under the name it had then, with its contents
 and date then, files deleted since included. What no backup ever copied as
 it was then is named. If the PC's clock was wrong around that date, it says
 so.
+
+**When a backup was cut off** (a power cut, the drive pulled out, BRODALF
+ended), whole files can be on the drive that no list names yet. BRODALF looks
+for them once: when the database is recovered from the drive, when what the
+drive knows is brought in, and else when the drive is next plugged in. Those
+that are a version of a file it knows count as backed up, written and not read
+back yet. Files that match no version cannot be restored by BRODALF: recover,
+restore, `check`, `need` and `status` say how many there are and where, until
+you say that you have dealt with them (`catch-up --keep`; in the window
+**Don't show this again**). Nothing on the drive is changed. On an encrypted
+drive with hidden names this needs the passphrase. Until each drive was gone
+through, a file whose last version has no copy waits, and BRODALF names the
+drives to plug in.
 
 **On a new PC** you may have only an older drive at hand, recover the
 database and restore from it, and get to the newer drive later. Or two PCs
@@ -1861,6 +1882,7 @@ cmake --build build-win
 | `src/pagefile.c`, `src/dbheader.c`, `src/fastseal.c` | The `.brodalf` file: a SQLite file layer with a check and, if wanted, encryption on every page, packed copies, headers |
 | `src/dbcopy.c`, `src/lineage.c` | Copies of the database on the drives, and which copy comes from which |
 | `src/jobcut.c` | Which job was cut short |
+| `src/unlisted.c` | Whole files on a drive that no list names, after a backup that was cut off |
 | `src/scan.c` | Scanning backup roots, versions, moves, the bit-rot scan |
 | `src/media.c` | Drive IDs, connecting drives, lost and broken drives, checks and read-back |
 | `src/backup.c` | Backup (never overwriting), restore, one version restored |

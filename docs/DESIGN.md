@@ -24,7 +24,8 @@ shape everything below: nothing on a drive is ever overwritten or deleted
 (BRODALF's own scratch files aside: half-written `.brodalf-tmp` files,
 removed on a yes, by the next backup that writes those files again or finds
 the drive short of room, and, where a restore wrote, when the database is
-next opened; and the drive test's test files, which the owner said on
+next opened; the copy of the database from a backup's start, once the one from
+its end is there; and the drive test's test files, which the owner said on
 2026-12-06 can always be deleted), and nothing there is moved except a copy
 a check found damaged, set aside whole under `.versions` so the good copy
 goes back to its place (approved in the 0.18.0 review), and a damaged drive
@@ -964,6 +965,9 @@ the drive needs a check. Nothing goes into a database that was met damaged:
 the command says so and ends with 1. So a damaged copy, a drive found wiped or one
 plugged in with its clone counts for no later command either.
 
+Whole files that no list names, which a backup cut off leaves, are looked for
+separately (see [Files no list names](#files-no-list-names)).
+
 The newest copy of the catalog on the drive is looked at with them: gone, or
 not a catalog any more, `media_catalog.revision` is emptied, so the next
 backup writes one though nothing else is new.
@@ -1039,8 +1043,9 @@ overwritten or deleted (answers 95 and 97), and nothing is moved but a copy
 a check found damaged (see below) and a damaged drive ID file; the one
 exception to deleting is BRODALF's own scratch files: half-written `.brodalf-tmp` files (removed on a yes, or without
 asking by the next backup that writes the same files again or finds the
-drive short of room, `bd_media_leftovers_clear`), and
-the drive test's files (`test-00001.bin` and on, in
+drive short of room, `bd_media_leftovers_clear`), the copy of the database
+that a backup put there before its first file, once its one from the end is
+there (below), and the drive test's files (`test-00001.bin` and on, in
 `BRODALF/<catalog id>-drive-test`), removed with their folder once read
 back or when the user removes the test data. Answer 67 says BRODALF
 deletes nothing; the owner's follow-up of 2026-12-06 makes the exception:
@@ -1310,6 +1315,31 @@ the newest there already is this number (`bd_catalog_copy_to_media`; see
 drive always gets an encrypted copy. Its list of newest copies has the same
 number and line in its name.
 
+One goes there before the first file too, by the same code
+(`bd_catalog_copy_first`: checked, flushed, named, read back), so that the
+drive alone tells what each file on it is, wherever the backup is cut. All
+drives of a backup get theirs at once.
+
+- `media_catalog.known_job` is the last job whose findings the drive's copy
+  has. None goes there first when there is nothing to copy, or when the newest
+  copy there is this line's own, sealed as one would be now, and knows every
+  version to be copied (a backup that was cut off and goes on). Where the
+  database has been used apart, one always does: that is how the other one
+  sees that the drive was written to.
+- The one from the end takes its place: once that is there, flushed and read
+  back, the one that this run put there first is removed, by its exact name and
+  save id. It is the only copy of a database that is ever removed. One that a
+  cut backup left stays, as the only one that knows what that backup copied.
+- It comes out of the space kept free (`reserve_mb`), but for the room that the
+  one from the end needs; an extra place with a limit gets it only when it fits
+  under the limit, and may hold one copy more while the backup runs.
+- When it cannot be put there, the backup goes on and says that the drive alone
+  would not give back what is copied until the end.
+
+`bd_media_copy_misses` counts the copies on a drive that the copy of the
+database there does not have (a drive that was pulled out in the middle):
+`status`, `need`, `drives` and the drive's details say so while the PC is there.
+
 A scan also leaves out BRODALF's own store inside a backup root: a folder
 named `BRODALF` that holds this catalog's `BRODALF.media` (an extra place
 inside a backed-up Dropbox folder, say). Any other folder of that name is
@@ -1521,6 +1551,50 @@ Windows Ctrl+Break, the console closing, signing out and shutting down
 stop a job between files as Ctrl+C does, and what it finished is saved.
 The handler reaches the open catalog under a lock that closing takes
 too, so it never stops a catalog being closed or freed.
+
+### Files no list names
+
+A copy counts once the database has its row. A backup that is cut off leaves
+whole files without one: those of its last batch in the database on the PC, and
+all of them in the drive's copy of the database, which knows the versions but
+not where they went. `bd_unlisted_find` (`src/unlisted.c`) goes through the
+drive's folder of the database once and tells what each file there is that no
+row names: by its place (the usual one, or `.v<N>` under `.versions`, for every
+name the file had, sealed or not, hidden names with the key), its size and its
+date. Where these fit no version, or more than one, it is read and told by its checksum. What
+is told gets a row: written, not read back yet; what was read counts as read
+back. The drive is flushed first. A file named as half written is never taken,
+unless a file of that very name is known and its checksum fits. Files that fit
+no version are counted (`unlisted:<drive>` in `settings`, with where and one of
+them) and said until they are gone or the person says they are dealt with
+(`bd_unlisted_seen`).
+
+It is done when `unlisted_due:<drive>` is set, as the drive is connected and
+before each backup, restore and check:
+
+- in a recovery, for the drive that the copy comes from, before the new database
+  has its name; every other drive becomes due;
+- in a take-in, for the drive of the copy, in the copy itself (`theirs`), before
+  the two are held against each other; drives that come with it, that are due
+  there, or that had files of no version, become due;
+- for a drive whose backup was cut off, with the PC there, or that went away;
+- for a drive with a copy of the database that this one holds already though it
+  did not write it; and, while a recovered database has put no copy of its own
+  on a drive, when that has less free space than it was left with.
+
+A drive whose copy of the database knows more is taken in first. A command that
+only reads keeps the rows it added (`src/looked.c`); a version that has a row
+of another state waits for one that writes.
+
+Until every drive that is not lost was gone through, a version without a copy may
+still be on one. So a file waits then (`MAY_HAVE_COPY` in `src/behind.c`,
+`bd_behind.unlisted`), and a take-in brings versions without copies too, which it
+else leaves out.
+
+`tests/r7_u1_cut.py`, `tests/r5_q1_newpc.py` (random stories, most with the last
+backups cut) and the scenarios `backup-pc-lost`, `encrypted-backup-pc-lost`,
+`recover-cut` and `take-in-cut` of `tests/crashfs/power_cut.py` hold what comes
+back against what is whole on the drives.
 
 ### A drive that was not closed properly (FAT and exFAT)
 
@@ -1766,7 +1840,8 @@ picks, and `bd_catalog_recover` copies it to a new file the user names
 (never over an existing one, nor among a drive's catalog copies, through a
 link either; made as `<name>.new`). There it is opened, begun as a new line, and
 gets the notes that the files on this PC may be older than it
-(`bd_behind_begin`) and that a later copy did not open (`recover_lacks`); only
+(`bd_behind_begin`) and that a later copy did not open (`recover_lacks`), and the
+drive is gone through for [files no list names](#files-no-list-names); only
 then does it get its name. So a recovery that is stopped or cut leaves either
 nothing under that name or a database that knows it was recovered. The
 passphrase or recovery key of the copy opens it. It is then opened as usual (passphrase asked if the copy is
@@ -1815,6 +1890,8 @@ their place), contents by checksum.
   has now, or belongs in another root, its row goes to the new place, as not here; the file under
   the old name is an older one of the file that has the name now, or one still
   here though it is gone from there.
+- Versions that no drive has are left out, unless a drive may have them that was
+  not gone through yet ([files no list names](#files-no-list-names)).
 - Copies, drives with what was found of them, stars and folders set to be
   encrypted: those of both. Settings and skip lists are this database's; a root
   that it did not have comes with its own.
@@ -1917,7 +1994,9 @@ it is and says so.
 random PCs with two or three drives and goes through recover, take-in,
 root-move, scan, restore, catch-up and backup on the new one in random orders,
 some killed: every file ends as the lost PC's last backup had it, nothing false
-is said on the way, and the database knows every version that a drive holds.
+is said on the way, and the database knows every version that a drive holds. In
+most of them the last backups before the loss are cut off, and the files must come
+back that are whole on some drive.
 
 ## Copies wanted and full copies
 

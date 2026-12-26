@@ -1,9 +1,9 @@
 import os, sys, time, shutil, hashlib, random, traceback, re, threading, subprocess
 from lab import *
 R=random.Random(7); sha=lambda p: hashlib.sha256(open(p,'rb').read()).hexdigest()
-ALL={}   # hash -> name
+SZ={}; ALL={}   # hash -> name
 def mk(p,n):
-    os.makedirs(os.path.dirname(p),exist_ok=True); b=R.randbytes(n); open(p,'wb').write(b); ALL[hashlib.sha256(b).hexdigest()]=p; 
+    os.makedirs(os.path.dirname(p),exist_ok=True); b=R.randbytes(n); open(p,'wb').write(b); h=hashlib.sha256(b).hexdigest(); ALL[h]=p; SZ[h]=n
 def tree(f): return {os.path.relpath(dp+'\\'+x,f):sha(dp+'\\'+x) for dp,_,fn in os.walk(f) for x in fn}
 def held(root):
     h={}
@@ -102,39 +102,75 @@ def work(k):
     for f in R.sample(fs,k): mk(f'{DOC}\\{f}',R.randint(2000,90000))
     for i in range(k): mk(f'{DOC}\\New {k}\\fresh {i:02d}.txt',R.randint(500,60000)); mk(f'{PIC}\\2026\\NEW_{k}_{i:03d}.jpg',R.randint(300000,2500000))
     f=R.choice(sorted(tree(DOC))); os.makedirs(f'{DOC}\\Sorted',exist_ok=True); os.rename(f'{DOC}\\{f}',f'{DOC}\\Sorted\\kept {k}.docx'); print('renamed',f)
-def cutbackup(drive,ms,pull=None):
-    p=subprocess.Popen([CLI,'backup',DB,drive,'--scan','--accept-changes'],stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT); time.sleep(ms/1000)
-    if pull: pull.unplug()
+def nfiles(root): return sum(1 for dp,_,fn in os.walk(root+'BRODALF') for x in fn if not x.endswith('.brodalf-tmp'))
+def cutbackup(drive,d,n,pull=False):
+    base=nfiles(d.root); p=subprocess.Popen([CLI,'backup',DB,drive,'--scan','--accept-changes'],stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+    while p.poll() is None and nfiles(d.root)<base+n: time.sleep(.002)
+    if pull: d.unplug()
     else: p.kill()
-    o,_=p.communicate(); print('CUT',drive,ms,p.returncode,o.decode('utf8','replace')[-900:])
+    o,_=p.communicate(); print('CUT',drive,n,p.returncode,o.decode('utf8','replace')[-900:])
+def now(): return {**{'D/'+k:v for k,v in tree(DOC).items()},**{'P/'+k:v for k,v in tree(PIC).items()}}
+def judge(tag,last,drives,have=None):
+    H=have or expected(drives); t=now(); want={k:v for k,v in last.items() if v in H}; bad=[k for k,v in want.items() if t.get(k)!=v]
+    print(f'JUDGE {tag}: lost PC had {len(last)}, whole on {[d.label for d in drives]} {len(want)}; back as last {len(want)-len(bad)}; NOT back {[(k,"other" if k in t else "absent") for k in bad][:15]} extra {[k for k in t if k not in last][:8]}')
+    return want
 def lose(): shutil.rmtree(P); P.mkdir(); print('*** the PC is gone')
-YES=['Recover it','Recover this','Recover the','Recover','Restore it to its old','Restore it to','Restore it','Restore them','Restore','Bring in what','Bring them up','Continue the restore','Scan','Not now','OK','Close']
+YES=['Back where it was','Recover it','Recover this','Recover the','Recover','Restore it to its old','Restore it to','Restore it','Restore them','Restore','Bring in what','Bring them up','Continue the restore','Scan','Not now','OK','Close']
 def expected(drives):
     """each file as the lost PC had it: newest contents whole on one of these drives"""
     H={}
     for d in drives:
         for s,p in held(d.root).items(): H.setdefault(s,[]).append(d.label)
     return H
+def two(kind2=(),fs1='exfat',fs2='ntfs',mb=700):
+    fresh(); people(); red=Drive('Red',fs=fs1,mb=mb); blue=Drive('Blue',fs=fs2,mb=mb); E={'BRODALF_PASSPHRASE':PASS,'BRODALF_NEW_PASSPHRASE':PASS}; os.environ.update(E if kind2 else {})
+    cli('new',DB,DOC,PIC); cli('option',DB,'reserve_mb','20'); cli('drive',DB,red.root,'Red','--new'); cli('drive',DB,blue.root,'Blue','--new',*kind2); cli('scan',DB)
+    return red,blue
+def takein_ui(app):
+    time.sleep(6); main_say(app,'plugged-in'); pilot(app,YES,'plugged'); main_say(app,'after-plug')
+    for b in ('Bring in what','Look at them','Bring them up','Continue the restore'):
+        if press(app,b): pilot(app,YES,'takein'); main_say(app,'after-'+b.split()[0])
+def recover_ui(app):
+    app.menu('File->Recover the database from a backup drive...'); pilot(app,YES,'recover',paths=[DB],rounds=20); main_say(app,'recovered')
+    for _ in range(2):
+        if any(b.window_text().startswith('Restore it') for b in btns(app.win)): press(app,'Restore it'); pilot(app,YES,'restore'); main_say(app,'restored')
 def storyA():
-    fresh(); people(); red=Drive('Red',fs='exfat',mb=700); blue=Drive('Blue',fs='ntfs',mb=700)
-    cli('new',DB,DOC,PIC); cli('option',DB,'reserve_mb','20'); cli('drive',DB,red.root,'Red','--new'); cli('drive',DB,blue.root,'Blue','--new'); cli('scan',DB)
-    cli('backup',DB,'Red'); old={**{'D\\'+k:v for k,v in tree(DOC).items()},**{'P\\'+k:v for k,v in tree(PIC).items()}}; cli('backup',DB,'Blue'); red.unplug()
-    work(25); last={**{'D\\'+k:v for k,v in tree(DOC).items()},**{'P\\'+k:v for k,v in tree(PIC).items()}}
-    cutbackup('Blue',900); H=expected([blue]); print('on Blue whole:',sum(v in H for v in last.values()),'of',len(last)); lastwant={k:v for k,v in last.items() if v in H}
-    blue.unplug(); lose(); red.plug()
-    app=App(None); main_say(app,'start')
+    """old whole Red, newer Blue cut in its backup; Red first, then Blue"""
+    red,blue=two(); cli('backup',DB,'Red'); old=now(); cli('backup',DB,'Blue'); red.unplug()
+    work(25); last=now(); cutbackup('Blue',blue,40); H=expected([blue]); blue.unplug(); lose(); red.plug(); app=App(None)
     try:
-        app.menu('File->Recover the database from a backup drive...'); pilot(app,YES,'recover',paths=[DB]); main_say(app,'recovered')
-        press(app,'Restore it...'); pilot(app,YES,'restore',paths=[str(DOC),str(PIC)]); main_say(app,'restored1')
-        press(app,'Restore it...'); pilot(app,YES,'restore',paths=[str(PIC),str(PIC)]); main_say(app,'restored2')
-        now=lambda:{**{'D\\'+k:v for k,v in tree(DOC).items()},**{'P\\'+k:v for k,v in tree(PIC).items()}} if DOC.is_dir() else {}
-        t=now(); print('after Red: as old',sum(t.get(k)==v for k,v in old.items()),'of',len(old),'there',len(t))
-        blue.plug(); time.sleep(6); main_say(app,'blue-in'); pilot(app,YES,'blue'); main_say(app,'blue-in2')
-        for b in ('Bring in what','Look at them','Bring them up'):
-            if press(app,b): pilot(app,YES,'takein'); main_say(app,'after-'+b.split()[0])
-        t=now(); bad=[k for k,v in lastwant.items() if t.get(k)!=v]; print('after Blue: as last & whole',len(lastwant)-len(bad),'of',len(lastwant),'missing',bad[:10],'extra',[k for k in t if k not in last][:10])
-        main_say(app,'end')
+        recover_ui(app); judge('A after Red (old)',old,[red]); blue.plug(); takein_ui(app); judge('A after Blue',last,[red,blue])
     finally: app.close()
-    cli('need',DB); cli('status',DB)
+    cli('need',DB); cli('at-risk',DB); red.delete(); blue.delete()
+def storyB():
+    """backup from the window to an encrypted drive with hidden names, the program ended in it; then the PC is lost"""
+    red,blue=two(['--encrypt','--hide-names'],'ntfs','exfat'); cli('backup',DB,'Red'); red.unplug(); old=now(); work(30); last=now()
+    app=App(DB)
+    try:
+        pilot(app,YES,'open'); main_say(app,'opened'); base=nfiles(blue.root)
+        press(app,'Back up'); time.sleep(1); app.shot('b-menu'); app.keys('{DOWN}{ENTER}'); t=time.time(); 
+        while time.time()-t<40 and nfiles(blue.root)<base+100:
+            if app.dialogs(): pilot(app,['Scan first','Back up','Yes','OK'],'backup',rounds=1)
+            time.sleep(.01)
+        app.shot('b-backing'); 
+    finally: app.p.kill(); app.p.wait()
+    n=nfiles(blue.root); print('B: files on Blue at the kill',n); time.sleep(2); blue.unplug(); lose(); blue.plug(); app=App(None)
+    sizes={os.path.getsize(dp+'\\'+x) for dp,_,fn in os.walk(blue.root+'BRODALF') for x in fn if x.endswith('.bdenc')}
+    def sl(h): return next((40+z+16*max(1,(z+65535)//65536) for z in [SZ[h]]))
+    try:
+        recover_ui(app); H={h:1 for h in ALL if sl(h) in sizes}; judge('B after Blue',last,[blue],H); red.plug(); takein_ui(app); H.update(expected([red])); judge('B after Red too',last,[red,blue],H)
+    finally: app.close()
+    cli('need',DB); cli('at-risk',DB); red.delete(); blue.delete()
+def storyC():
+    """the drive pulled out while the window backs up; plugged in again; what is said and done"""
+    red,blue=two(); cli('backup',DB,'Red'); work(30); app=App(DB)
+    try:
+        pilot(app,YES,'open'); base=nfiles(blue.root); press(app,'Back up'); time.sleep(1); app.shot('c-menu'); app.keys('{DOWN}{ENTER}'); t=time.time()
+        while time.time()-t<40 and nfiles(blue.root)<base+60 and nfiles(red.root)<310: time.sleep(.01)
+        (blue if nfiles(blue.root)>base else red).unplug(); time.sleep(3); main_say(app,'pulled'); pilot(app,['OK','Close','Not now'],'pulled')
+        blue.plug() if not os.path.exists(blue.root) else red.plug(); time.sleep(6); main_say(app,'plugged again'); pilot(app,YES,'again'); main_say(app,'plugged again 2')
+        press(app,'Back up'); time.sleep(1); app.shot('c-menu2'); app.keys('{UP}{ENTER}'); time.sleep(5); pilot(app,['Scan first','Back up','OK'],'all'); idle(app,60); main_say(app,'backed up all')
+    finally: app.close()
+    cli('need',DB); last=now(); Hr,Hb=expected([red]),expected([blue]); print('C: of',len(last),'on Red',sum(v in Hr for v in last.values()),'on Blue',sum(v in Hb for v in last.values()))
     red.delete(); blue.delete()
-for f in (storyA,): step(f)
+for f in (storyA,storyB,storyC): step(f)

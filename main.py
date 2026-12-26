@@ -249,4 +249,37 @@ def storyG():
     try: recover_ui(app); takein_ui(app); warns(app,'G2'); judge('G second PC',last,[red,blue])
     finally: app.close()
     cli('need',DB); red.delete(); blue.delete()
-for f in (storyF,storyE,storyG): step(f)
+def storyH():
+    """Blue plain, Red encrypted; the passphrase changed while Blue was away; PC lost; Blue first, then Red; the person knows the one in use"""
+    global PASS
+    OLD='old passphrase 1'; NEW=PASS; fresh(); people(); red=Drive('Red',fs='ntfs',mb=700); blue=Drive('Blue',fs='exfat',mb=700)
+    os.environ.update(BRODALF_PASSPHRASE=OLD,BRODALF_NEW_PASSPHRASE=OLD)
+    cli('new',DB,DOC,PIC); cli('option',DB,'reserve_mb','20'); cli('drive',DB,red.root,'Red','--new','--encrypt'); cli('drive',DB,blue.root,'Blue','--new'); cli('scan',DB); cli('backup',DB,'--plugged'); blue.unplug()
+    cli('passphrase',DB,env={'BRODALF_NEW_PASSPHRASE':NEW}); os.environ['BRODALF_PASSPHRASE']=NEW; work(20); last=now(); cli('backup',DB,'Red','--scan'); 
+    red.unplug(); lose(); blue.plug(); app=App(None)
+    try:
+        recover_ui(app); judge('H after Blue',last,[blue]); red.plug(); time.sleep(6); main_say(app,'H red in'); pilot(app,YES,'H-red',rounds=5); app.keys('{ESC}'); time.sleep(2); warns(app,'H after the new passphrase')
+        press(app,'Back up to'); pilot(app,YES,'H-backup',rounds=4); app.keys('{ESC}'); warns(app,'H after backup')
+        t=now(); print('H as last',sum(t.get(k)==v for k,v in last.items()),'of',len(last))
+        app.win.set_focus(); PASS=OLD; press(app,'Bring in what'); pilot(app,YES,'H-old',rounds=8); warns(app,'H with the old one'); t=now(); print('H as last with the old passphrase',sum(t.get(k)==v for k,v in last.items()),'of',len(last))
+    finally: PASS=NEW; app.close()
+    red.delete(); blue.delete()
+def storyI():
+    """Blue formatted, set up again as Blue; refilled while the person works on; the PC dies in it"""
+    fresh(); people(); blue=Drive('Blue',fs='exfat',mb=1500); os.environ.pop('BRODALF_PASSPHRASE',None); os.environ.pop('BRODALF_NEW_PASSPHRASE',None)
+    work(5,rename=False,big=8); cli('new',DB,DOC,PIC); cli('option',DB,'reserve_mb','20'); cli('drive',DB,blue.root,'Blue','--new'); cli('scan',DB); cli('backup',DB,'Blue')
+    print(ps(f"Format-Volume -DriveLetter {blue.letters[0]} -FileSystem exFAT -NewFileSystemLabel Blue -Force -Confirm:$false")); cli('drive',DB,blue.root,'--wiped','Blue','--yes')
+    app=App(DB)
+    try:
+        pilot(app,YES,'I-open'); late=sorted(tree(DOC))[:8]
+        for f in late: mk(f'{DOC}\\{f}',R.randint(20000,60000))
+        last=now(); press(app,'Back up to'); t=time.time()
+        while time.time()-t<40 and nfiles(blue.root)<120:
+            if app.dialogs(): pilot(app,['Scan first','Back up','OK'],'I-backup',rounds=1)
+            time.sleep(.01)
+    finally: app.p.kill(); app.p.wait()
+    time.sleep(2); H=expected([blue]); print('I: edited after the scan, whole on Blue:',[H.get(last['D/'+f]) for f in late]); blue.unplug(); lose(); blue.plug(); app=App(None)
+    try: recover_ui(app); warns(app,'I recovered'); judge('I',last,[blue]); press(app,'Scan now'); pilot(app,YES,'I-scan'); warns(app,'I scanned')
+    finally: app.close()
+    cli('restore',DB,str(P/'other')); cli('check',DB,'Blue'); cli('need',DB); cli('status',DB); blue.delete()
+for f in (storyI,storyH): step(f)

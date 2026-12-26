@@ -40,10 +40,15 @@
 
 typedef struct { int64_t id, uid, ms, to; int changed, known, added; } job_row; /* to: its number in the end */
 typedef struct { job_row *v; size_t n; } job_list;
+/* A job in which files got the contents that a backup cut off had read again
+ * (unlisted.c), and that backup, as numbered in the end. */
+typedef struct { int64_t job, backup, ms; } later_read;
 
 typedef struct {
     bd_catalog *cat;
     job_list mine, theirs;
+    later_read *read[2]; /* here, and theirs, for a backup that both know */
+    size_t n_read[2];
     int64_t job; /* this one */
     int may; /* a drive was not gone through yet for files that no list names: a version with no copy may be there (unlisted.c) */
     bd_take_in_stats *st;
@@ -223,6 +228,34 @@ static int jobs_shift(taking *k)
                                   " DROP TABLE temp.job_shift");
 }
 
+/* Before a number here changes. */
+static int reads_read(taking *k, int theirs)
+{
+    const job_list *l = theirs ? &k->theirs : &k->mine;
+    char sql[400];
+    sqlite3_stmt *q;
+    size_t cap = 0;
+    int rc;
+    snprintf(sql, sizeof(sql),
+             "SELECT j.id, COALESCE((SELECT o.id FROM %s.jobs o WHERE o.kind='backup' AND o.media_id=j.media_id AND o.id<j.id ORDER BY o.id DESC LIMIT 1),0)"
+             " FROM %s.jobs j WHERE j.kind='take-in' AND j.media_id IS NOT NULL", theirs ? "theirs" : "main", theirs ? "theirs" : "main");
+    if (sqlite3_prepare_v2(k->cat->db, sql, -1, &q, NULL) != SQLITE_OK) return -1;
+    while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
+        int64_t job = sqlite3_column_int64(q, 0), backup = sqlite3_column_int64(q, 1);
+        ptrdiff_t j = job_at(l, job), b = job_at(l, backup);
+        if (j < 0 || b < 0 || l->v[b].id != backup || !l->v[b].known) continue;
+        if (k->n_read[theirs] == cap) {
+            cap = cap ? cap * 2 : 8;
+            later_read *v = realloc(k->read[theirs], cap * sizeof(*v));
+            if (!v) break;
+            k->read[theirs] = v;
+        }
+        k->read[theirs][k->n_read[theirs]++] = (later_read){theirs ? job : l->v[j].to, l->v[b].to, l->v[b].ms};
+    }
+    sqlite3_finalize(q);
+    return rc == SQLITE_DONE ? 0 : -1;
+}
+
 /* Their jobs among those of here, and all of them into the table. */
 static int jobs_join(taking *k)
 {
@@ -293,7 +326,7 @@ static int jobs_join(taking *k)
     /* The order of the two differs: never backwards. */
     for (size_t i = 1; i < t->n; i++)
         if (t->v[i].known && t->v[i].to < t->v[i - 1].to) t->v[i].to = t->v[i - 1].to;
-    int rc = jobs_shift(k);
+    int rc = reads_read(k, 0) != 0 || reads_read(k, 1) != 0 ? -1 : jobs_shift(k);
     sqlite3_stmt *q = NULL;
     if (!rc && (bd_exec(cat, "DROP TABLE IF EXISTS temp.take_jobs; CREATE TEMP TABLE take_jobs(t INTEGER PRIMARY KEY, m INTEGER NOT NULL, added INTEGER NOT NULL)") != 0 ||
                 sqlite3_prepare_v2(cat->db, "INSERT INTO temp.take_jobs VALUES(?,?,?)", -1, &q, NULL) != SQLITE_OK))
@@ -1427,6 +1460,37 @@ static int64_t older_here(taking *k, int64_t node)
     return one(k->cat, sql);
 }
 
+/* What a side got from a backup cut off, though the database that ran it saw
+ * the file once more since: the other side went on from there, and it is no
+ * change of this one. Not where the other began anew in between, on a PC that
+ * never had these contents. */
+static int reads_known(taking *k, int theirs, story *s, const story *other)
+{
+    for (size_t i = 0; k->n_read[theirs] && other->n && i < s->n; i++) {
+        const later_read *r = NULL;
+        for (size_t x = 0; s->v[i].ours && x < k->n_read[theirs]; x++)
+            if (k->read[theirs][x].job == s->v[i].job) r = &k->read[theirs][x];
+        if (!r) continue;
+        const job_list *l = theirs ? &k->mine : &k->theirs;
+        int64_t seen = other->v[other->n - 1].job, ms = 0;
+        if (theirs) {
+            for (size_t x = l->n; x-- > 0 && !ms;)
+                if (l->v[x].to <= seen) ms = l->v[x].ms;
+        } else {
+            ptrdiff_t at = job_at(l, seen);
+            ms = at < 0 ? 0 : l->v[at].ms;
+            seen = job_here(k, seen);
+        }
+        if (seen <= r->backup) continue;
+        char sql[160];
+        snprintf(sql, sizeof(sql), "SELECT EXISTS(SELECT 1 FROM %s.lines WHERE began_ms>%lld AND began_ms<=%lld)", theirs ? "main" : "theirs", (long long)r->ms, (long long)ms);
+        int64_t anew = one(k->cat, sql);
+        if (anew < 0) return -1;
+        if (!anew) s->v[i].ours = 0;
+    }
+    return 0;
+}
+
 static bd_status file_take(taking *k, int64_t id, int is_dir)
 {
     bd_catalog *cat = k->cat;
@@ -1472,6 +1536,7 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
         if (bad || !(node = node_add(k, now.root, held ? tmp : now.rel, is_dir, parent > 0 ? parent : 0, job_here(k, t.v[0].job)))) goto fail;
     } else if (story_read(k, 0, node, &m) != 0) goto fail;
     for (size_t i = 0; i < m.n; i++) m.v[i].ours = job_is_ours(k, m.v[i].job);
+    if (reads_known(k, 0, &m, &t) != 0 || reads_known(k, 1, &t, &m) != 0) goto fail;
     if (!is_dir && versions_take(k, id, node, &v, &nv, &added) != 0) goto fail;
 
     /* Their last contents that a drive has. */
@@ -2138,6 +2203,8 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
     places_free(&k);
     free(k.mine.v);
     free(k.theirs.v);
+    free(k.read[0]);
+    free(k.read[1]);
     if (s == BD_OK) {
         bd_applog("took in what %s knows: %lld backups, %lld versions, %lld copies; %lld older here, %lld not here, %lld changed in both", copy, (long long)stats->jobs,
                   (long long)stats->versions, (long long)stats->copies, (long long)stats->older, (long long)stats->missing, (long long)stats->both);

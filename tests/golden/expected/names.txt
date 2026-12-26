@@ -2354,7 +2354,9 @@ $ leftovers Ada's big drive --json
  "drive": "Ada's big drive",
  "leftovers": 0,
  "leftover_bytes": 0,
- "removed": 0
+ "removed": 0,
+ "may_be_whole": 0,
+ "files_matching_nothing": []
 }
 
 $ versions Docs café.txt

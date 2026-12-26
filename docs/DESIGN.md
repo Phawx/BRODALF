@@ -1010,6 +1010,7 @@ X:\BRODALF\<catalog id>\<root name>\<path>              first copy of a file on 
 X:\BRODALF\<catalog id>\.versions\<root name>\<dir>\<stem>.v<N><ext>   later versions
 X:\BRODALF\<catalog id>\catalog-r<number>-<line>.brodalf           copies of the database
 X:\BRODALF\<catalog id>\newest-copies-r<number>-<line>.txt         where each file's newest copy is (plain drives)
+X:\BRODALF\<catalog id>\read-again-<16 hex digits>.list             files a backup found edited after the scan, until its end
 ```
 
 A root's folder holds the first copy made of each file on that drive; a
@@ -1043,9 +1044,11 @@ overwritten or deleted (answers 95 and 97), and nothing is moved but a copy
 a check found damaged (see below) and a damaged drive ID file; the one
 exception to deleting is BRODALF's own scratch files: half-written `.brodalf-tmp` files (removed on a yes, or without
 asking by the next backup that writes the same files again or finds the
-drive short of room, `bd_media_leftovers_clear`), the copy of the database
+drive short of room, `bd_media_leftovers_clear`; never one that may be the only whole
+copy of a version, `bd_whole_temp`), the copy of the database
 that a backup put there before its first file, once its one from the end is
-there (below), and the drive test's files (`test-00001.bin` and on, in
+there (below), the list of files that a backup read again, once a copy of the database there knows them
+([Files no list names](#files-no-list-names)), and the drive test's files (`test-00001.bin` and on, in
 `BRODALF/<catalog id>-drive-test`), removed with their folder once read
 back or when the user removes the test data. Answer 67 says BRODALF
 deletes nothing; the owner's follow-up of 2026-12-06 makes the exception:
@@ -1124,10 +1127,12 @@ opened over one there: where names ignore letter case (Windows, exFAT,
 macOS) `Makefile` and `makefile` are one name, and a copy still waiting in
 its group under that temp name would be written over and then recorded as
 the other file. A name taken by a copy still waiting (`bd_same_file`) makes
-the next copy take `<path>.1.brodalf-tmp`, and so on. On a drive, one left
-by a copy that stopped before (a power cut, an unplugged drive) is
-BRODALF's own and is removed and the name used, as it was always written
-over, but only when no copy row has that path and no file the catalog
+the next copy take `<path>.1.brodalf-tmp`, and so on. One left
+by a copy that stopped before (a power cut, an unplugged drive) can be whole: up to a
+group's worth waits under these names for its flush. On a drive such a file gets its
+name and counts ([Files no list names](#files-no-list-names)). One that is not whole, or whose version has a good copy
+on that drive, is
+BRODALF's own and is removed and the name used, but only when no copy row has that path and no file the catalog
 knows has that name, nor that of a copy of it kept alongside, in any
 letter case where names ignore it (`bd_case_key`: folded as Windows folds
 names, and past ASCII too, so `É.brodalf-tmp` and `é.brodalf-tmp` are one
@@ -1557,17 +1562,44 @@ too, so it never stops a catalog being closed or freed.
 A copy counts once the database has its row. A backup that is cut off leaves
 whole files without one: those of its last batch in the database on the PC, and
 all of them in the drive's copy of the database, which knows the versions but
-not where they went. `bd_unlisted_find` (`src/unlisted.c`) goes through the
+not where they went; and some that are whole still have their temp name. `bd_unlisted_find` (`src/unlisted.c`) goes through the
 drive's folder of the database once and tells what each file there is that no
 row names: by its place (the usual one, or `.v<N>` under `.versions`, for every
 name the file had, sealed or not, hidden names with the key), its size and its
 date. Where these fit no version, or more than one, it is read and told by its checksum. What
 is told gets a row: written, not read back yet; what was read counts as read
-back. The drive is flushed first. A file named as half written is never taken,
-unless a file of that very name is known and its checksum fits. Files that fit
-no version are counted (`unlisted:<drive>` in `settings`, with where and one of
-them) and said until they are gone or the person says they are dealt with
-(`bd_unlisted_seen`).
+back. The drive is flushed first.
+
+- *Under a temp name.* Told by its checksum alone. Whole, it is flushed and gets the name
+  a backup would give it, or, where a file has that, the one alongside: never over a
+  file. Where the version has a good copy there already, it stays a leftover. A file of
+  the person's own that is named like one is told by its place first, as any copy.
+- *Contents of no version, on the list of files read again.* A backup copies a file that was
+  edited after the scan as it is then, which the copy of the database from its start
+  does not know. So before such a copy gets its name, the backup writes a line for it into
+  `read-again-<job>.list` on the drive (`src/reread.c`: root and path, checksum, the checksum it had,
+  size, date; sealed on an encrypted drive) and flushes it. The list goes once a
+  copy of the database from a backup's end is there. A file whose checksum is on that list
+  becomes a version of its file with that date: the last one, unless the database
+  knows a later one, and then between the others.
+- *Contents of no version, and on no list.* On an encrypted drive, what opens with the
+  key was written by BRODALF: at the place of a file and later than its last version, it
+  becomes the last version in a database just recovered. On a plain drive anyone can have
+  written it (a person, a program, ransomware), so it is never taken in. It is counted
+  (`unlisted:<drive>` in `settings`) and named with the file whose place it has
+  (table `unlisted_files`), in `status`, `leftovers` and the window, until
+  it is gone or the person says it is dealt with (`bd_unlisted_seen`).
+
+A version from the list goes straight into the database only where the files on the PC cannot be older
+than it: in a recovery, in the database that ran that backup, or where the file here has these contents.
+Else the drive is offered to be taken in
+(`unlisted_apart:<drive>`), and the file here is then behind like any other: it is replaced only by
+the usual step that brings files up to date.
+
+A command that only reads neither reads nor renames temp files: it says that
+some may be whole copies, and the drive stays due. `leftovers --remove`, Check drive and a backup short of
+room go through the drive first when it has any, and leave those that are the only whole copy of a
+version there, or of which that cannot be told (no key, a copy of the database not taken in).
 
 It is done when `unlisted_due:<drive>` is set, as the drive is connected and
 before each backup, restore and check:
@@ -1582,6 +1614,11 @@ before each backup, restore and check:
   did not write it; and, while a recovered database has put no copy of its own
   on a drive, when that has less free space than it was left with.
 
+Until then `bd_catalog_copy_lacks` counts, of a copy whose backup did not end, the
+versions that no drive is known to have, as "up to N files": nobody knows yet how many got
+there. While that is open or was declined, `need` and the window's headline say so and
+do not call the files safe.
+
 A drive whose copy of the database knows more is taken in first. A command that
 only reads keeps the rows it added (`src/looked.c`); a version that has a row
 of another state waits for one that writes.
@@ -1591,8 +1628,8 @@ still be on one. So a file waits then (`MAY_HAVE_COPY` in `src/behind.c`,
 `bd_behind.unlisted`), and a take-in brings versions without copies too, which it
 else leaves out.
 
-`tests/r7_u1_cut.py`, `tests/r5_q1_newpc.py` (random stories, most with the last
-backups cut) and the scenarios `backup-pc-lost`, `encrypted-backup-pc-lost`,
+`tests/r7_u1_cut.py`, `tests/r7_u2_cut.py`, `tests/r5_q1_newpc.py` (random stories, most with the last
+backups cut, some to a drive that was wiped or emptied, or of files edited after the scan) and the scenarios `backup-pc-lost`, `encrypted-backup-pc-lost`,
 `recover-cut` and `take-in-cut` of `tests/crashfs/power_cut.py` hold what comes
 back against what is whole on the drives.
 
@@ -1881,7 +1918,8 @@ their place), contents by checksum.
   is asked how it was when both last had it alike. Changed only there: its row
   takes their last version, and it is behind (below), older here or missing.
   Changed in both: this one's version stays the last, theirs is a version of the
-  same file, and `parted` names it. Moved or deleted only there: `parted` says
+  same file, and `parted` names it. (Contents that one side has only from the list of files a cut-off backup
+  read again are no change of that side, where the other saw the file later on the same PC.) Moved or deleted only there: `parted` says
   so. A file that is not here at all is as it is there: its name, its contents,
   or deleted. So is every file of a root whose folder no scan went through yet
   (`catch_up.<root>`, below): nothing is known of it here, so nothing is said.
@@ -1996,7 +2034,7 @@ root-move, scan, restore, catch-up and backup on the new one in random orders,
 some killed: every file ends as the lost PC's last backup had it, nothing false
 is said on the way, and the database knows every version that a drive holds. In
 most of them the last backups before the loss are cut off, and the files must come
-back that are whole on some drive.
+back that are whole on some drive, under a temp name too.
 
 ## Copies wanted and full copies
 
@@ -2501,6 +2539,7 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
   | N files are not read yet, so they are not backed up | Scan now |
   | N files could not be read (close the program or give the permission, then scan) | Scan now |
   | N files are online-only (keep them on this device, then scan) | Scan now |
+  | *X* has / may have up to N files newer than here | Bring in what it knows |
   | N folders could not be looked into (give the permission, then scan) | Scan now |
   | N backup roots are left out of backups | Restore it or say where it is... / Where is it now?...; Scan now when it is there again |
   | Plug in *X* and *Y* at once to be sure of your copies | none: it is done by hand |

@@ -1013,7 +1013,7 @@ if(BRODALF_BUILD_TESTS)
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r5-q1-flow)
             add_test(NAME r5_q1_newpc
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r5_q1_newpc.py
-                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r5-q1-newpc 0 10 16 19 6188 6189 15027 15028 15038 15039)
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r5-q1-newpc 0 10 16 19 1015 1016 6188 6189 15027 15028 15038 15039)
             # ... the newer drive encrypted, or its copy of the database
             # damaged; a recovery ended partway.
             add_test(NAME r6_s1_cli

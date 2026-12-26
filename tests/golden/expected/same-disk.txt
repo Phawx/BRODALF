@@ -2850,7 +2850,9 @@ $ leftovers Blue --json
  "drive": "Blue",
  "leftovers": 0,
  "leftover_bytes": 0,
- "removed": 0
+ "removed": 0,
+ "may_be_whole": 0,
+ "files_matching_nothing": []
 }
 ! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
 
@@ -2865,7 +2867,9 @@ $ leftovers Green --json
  "drive": "Green",
  "leftovers": 0,
  "leftover_bytes": 0,
- "removed": 0
+ "removed": 0,
+ "may_be_whole": 0,
+ "files_matching_nothing": []
 }
 ! brodalf: warning: drive "Green" is on the same disk as the drive "Blue", so one disk failure would lose both: copies on the two count as one.
 
@@ -2879,7 +2883,9 @@ $ leftovers Grey --json
  "drive": "Grey",
  "leftovers": 0,
  "leftover_bytes": 0,
- "removed": 0
+ "removed": 0,
+ "may_be_whole": 0,
+ "files_matching_nothing": []
 }
 
 $ leftovers Red
@@ -2893,7 +2899,9 @@ $ leftovers Red --json
  "drive": "Red",
  "leftovers": 0,
  "leftover_bytes": 0,
- "removed": 0
+ "removed": 0,
+ "may_be_whole": 0,
+ "files_matching_nothing": []
 }
 ! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
 

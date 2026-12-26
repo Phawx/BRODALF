@@ -588,12 +588,17 @@ the good copy goes back to its place) and a damaged drive ID file (kept as
 `BRODALF.media.damaged` when you set the drive up again). The one exception to
 deleting is BRODALF's own scratch files: the half-written `.brodalf-tmp` files a
 stopped copy leaves, the copy of the database a backup puts there before its
-first file, once the one from its end is there, and the drive test's test files
+first file and its list of files edited since the scan (`read-again-*.list`),
+once the copy from its end is there, and the drive test's test files
 (see Testing a drive).
-The half-written files are not your files and hold no whole copy. The next
+Some of the `.brodalf-tmp` files can be whole: those get their proper names and
+count as copies as soon as BRODALF looks through the drive. The others are of
+no use. The next
 backup to that drive removes, without asking, those of the files it writes
 again, and all of them when the drive is short of room; `leftovers
---remove` or Check drive removes them on your word. Those a stopped restore
+--remove` or Check drive removes them on your word. One that is, or may be, the
+only whole copy of a version on that drive is never removed, and BRODALF says
+so. Those a stopped restore
 left in the folder it wrote to are removed when the database is next opened,
 or, when that disk was unplugged, once a restore to it is done, and BRODALF
 says so. On a drive that was not closed properly
@@ -1290,13 +1295,19 @@ ended), whole files can be on the drive that no list names yet. BRODALF looks
 for them once: when the database is recovered from the drive, when what the
 drive knows is brought in, and else when the drive is next plugged in. Those
 that are a version of a file it knows count as backed up, written and not read
-back yet. Files that match no version cannot be restored by BRODALF: recover,
-restore, `check`, `need` and `status` say how many there are and where, until
+back yet; so do those still named `.brodalf-tmp`, which get their proper names.
+A file that you edited between the scan and its copy comes back as it was
+copied. Files that match no version, and that no backup noted there, are never
+taken for yours, as a person or ransomware may have changed them: recover,
+restore, `check`, `need` and `status` say how many there are and where, and
+`leftovers` and **Show them** in the window name each with the file whose place
+it has, until
 you say that you have dealt with them (`catch-up --keep`; in the window
-**Don't show this again**). Nothing on the drive is changed. On an encrypted
+**Don't show this again**). No other file on the drive is changed. On an encrypted
 drive with hidden names this needs the passphrase. Until each drive was gone
 through, a file whose last version has no copy waits, and BRODALF names the
-drives to plug in.
+drives to plug in. And until what such a drive knows is brought in, BRODALF says
+that "up to" so many files on it may be newer, and calls nothing safe.
 
 **On a new PC** you may have only an older drive at hand, recover the
 database and restore from it, and get to the newer drive later. Or two PCs
@@ -1547,7 +1558,7 @@ brodalf-cli drive family.brodalf E:\ "Blue WD 4TB" --wiped "Blue WD 4TB"   # wip
 brodalf-cli drive family.brodalf E:\ "Green 2TB" --new         # not the drive it looks like: a new one
 brodalf-cli drive family.brodalf E:\ "Blue WD 4TB" --same "Blue WD 4TB"   # its ID file lost, its copies still there
 brodalf-cli old-versions family.brodalf               # the files whose older versions take the most space
-brodalf-cli leftovers family.brodalf E:\ --remove      # remove half-written files a stopped copy left (only those)
+brodalf-cli leftovers family.brodalf E:\ --remove      # remove half-written files a stopped copy left (only those, and no whole copy)
 brodalf-cli drive-lost family.brodalf "Blue WD 4TB" lost --id 3   # two drives share the name: the one with ID 3
 ```
 
@@ -1883,6 +1894,7 @@ cmake --build build-win
 | `src/dbcopy.c`, `src/lineage.c` | Copies of the database on the drives, and which copy comes from which |
 | `src/jobcut.c` | Which job was cut short |
 | `src/unlisted.c` | Whole files on a drive that no list names, after a backup that was cut off |
+| `src/reread.c` | The list on the drive of files that a backup read again, as they were edited after the scan |
 | `src/scan.c` | Scanning backup roots, versions, moves, the bit-rot scan |
 | `src/media.c` | Drive IDs, connecting drives, lost and broken drives, checks and read-back |
 | `src/backup.c` | Backup (never overwriting), restore, one version restored |

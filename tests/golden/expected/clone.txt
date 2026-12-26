@@ -2810,7 +2810,9 @@ $ leftovers Blue --json
  "drive": "Blue",
  "leftovers": 0,
  "leftover_bytes": 0,
- "removed": 0
+ "removed": 0,
+ "may_be_whole": 0,
+ "files_matching_nothing": []
 }
 
 $ leftovers Red
@@ -2827,7 +2829,9 @@ $ leftovers Red --json
  "drive": "Red",
  "leftovers": 0,
  "leftover_bytes": 0,
- "removed": 0
+ "removed": 0,
+ "may_be_whole": 0,
+ "files_matching_nothing": []
 }
 ! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
 !   brodalf-cli check <W>/my.brodalf "<W>/Red copy"

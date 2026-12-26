@@ -1911,7 +1911,9 @@ $ leftovers Blue --json
  "drive": "Blue",
  "leftovers": 0,
  "leftover_bytes": 0,
- "removed": 0
+ "removed": 0,
+ "may_be_whole": 0,
+ "files_matching_nothing": []
 }
 
 $ leftovers Red
@@ -1924,7 +1926,9 @@ $ leftovers Red --json
  "drive": "Red",
  "leftovers": 0,
  "leftover_bytes": 0,
- "removed": 0
+ "removed": 0,
+ "may_be_whole": 0,
+ "files_matching_nothing": []
 }
 
 $ restore-plan --path Docs/work

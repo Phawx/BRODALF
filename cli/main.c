@@ -4601,8 +4601,8 @@ static void tell_cut_job(bd_catalog *cat, const bd_job_cut *cut, int nth)
     if (strcmp(k, "backup") == 0 && kept == 0)
         snprintf(line, sizeof(line),
                  CATF("  None of what it copied was recorded. Back up to it again: the backup finds the copies already there\n"
-                      "  that it finished, and records them without copying them again; those it was still writing (left\n"
-                      "  as .brodalf-tmp files) are copied again:  brodalf-cli backup <database> %s"), dn);
+                      "  that it finished, whole ones still named .brodalf-tmp too, and records them without copying them\n"
+                      "  again; the others are copied again:  brodalf-cli backup <database> %s"), dn);
     else if (strcmp(k, "backup") == 0)
         snprintf(line, sizeof(line),
                  CATF("  A drive can lose what it was sent last when the power goes: read it back with  "

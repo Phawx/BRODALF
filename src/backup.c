@@ -9281,6 +9281,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
     if (!stats) stats = &local;
     memset(stats, 0, sizeof(*stats));
     bd_cancel_reset(cat);
+    bd_unlisted_look_all(cat, log, log_ctx);
     bd_exec(cat, "DELETE FROM temp.restore_conflicts; DELETE FROM temp.restore_no_room");
     if (!rel_prefix) rel_prefix = "";
     char *prefix = bd_strdup(rel_prefix);
@@ -9602,6 +9603,7 @@ bd_status bd_restore_version_ex(bd_catalog *cat, int64_t version_id, const char 
     if (!stats) stats = &local;
     memset(stats, 0, sizeof(*stats));
     bd_cancel_reset(cat);
+    bd_unlisted_look_all(cat, log, log_ctx);
     bd_exec(cat, "DELETE FROM temp.restore_conflicts; DELETE FROM temp.restore_no_room");
     sqlite3_stmt *q = NULL;
     restore_run run;

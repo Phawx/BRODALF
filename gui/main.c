@@ -4498,7 +4498,7 @@ static HWND g_header, g_warnbar, g_jobpanel, g_next_btn, g_log_btn;
 enum { WA_NONE, WA_CHANGED, WA_DAMAGED, WA_NEXT_TAB, WA_CHECK, WA_RELOCATE, WA_RESTORE_ROOT, WA_RISK, WA_LOCAL, WA_SCAN, WA_DELETED,
        WA_CUT_READ_BACK, WA_CUT_CHECK, WA_CUT_VERIFY, WA_CUT_TEST, WA_CUT_CONTINUE, WA_SHADOW_LEFT, WA_DISK_PROPS,
        WA_IN_USE_SHADOW, WA_IN_USE_QUIET, WA_LINKS_ADD, WA_LINKS_DECLINE, WA_TOO_BIG, WA_SET_UP_AT, WA_SETTINGS, WA_SET_UP_DRIVE,
-       WA_TAKE_IN, WA_BEHIND, WA_LACKS_DONE, WA_UNPLUG, WA_CLEAN };
+       WA_TAKE_IN, WA_BEHIND, WA_LACKS_DONE, WA_UNLISTED_DONE, WA_UNPLUG, WA_CLEAN };
 static int64_t g_gone_new; /* files gone from the backup roots since the user last looked */
 static int64_t g_gone_no_copy; /* of those, files no drive or extra place holds any version of (never backed up) */
 static int64_t g_gone_only_lost; /* of g_gone_no_copy, those with good copies on drives marked lost or broken */
@@ -4740,7 +4740,8 @@ static SRWLOCK g_report_lock = SRWLOCK_INIT;
  * could be mistaken for (a longer line ending the same way) is the more
  * particular. A line not here keeps its words, with a capital letter. */
 enum { CL_ROOTS_MISSING = 1, CL_CONFLICTS, CL_SAVED_SO_FAR, CL_COMPRESSED, CL_UNCOMPRESSED, CL_MORE_PATHS, CL_WAIT_PASSPHRASE,
-       CL_LONG_PATHS, CL_LONG_PATHS_ON, CL_REVIVED, CL_REVIVED_TOO, CL_READ_RIGHT };
+       CL_LONG_PATHS, CL_LONG_PATHS_ON, CL_REVIVED, CL_REVIVED_TOO, CL_READ_RIGHT,
+       CL_UNLISTED };
 #ifdef __GNUC__ /* a line without plural has 0 there, as C says */
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wmissing-field-initializers"
@@ -5116,6 +5117,14 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"The database on this PC could not be saved, so no copy of it went to the drive: %ls"), 0},
     {"the database on this PC could not be saved, so no copy of it went to \"%s\": %e",
      N_(L"The database on this PC could not be saved, so no copy of it went to %ls: %ls"), 0},
+    {"no copy of the database could be put on \"%s\" before the first file: %e. The backup goes on. Should it be cut off, and this PC be lost "
+     "before the next one, \"%s\" alone does not give back what it copied until then",
+     N_(L"No copy of the database could be put on %ls before the first file: %ls. The backup goes on. If it is cut off, and this PC is lost before "
+        L"the next one, %ls alone does not give back what was copied to it until then.")},
+    {"no copy of the database could be put on the drive before the first file: %e. The backup goes on. Should it be cut off, and this PC be lost "
+     "before the next one, the drive alone does not give back what it copied until then",
+     N_(L"No copy of the database could be put on the drive before the first file: %ls. The backup goes on. If it is cut off, and this PC is lost "
+        L"before the next one, the drive alone does not give back what was copied to it until then.")},
     {"the catalog could not be copied to the drive, so no copy of it there knows what this backup copied: %e",
      N_(L"The database could not be copied to the drive, so no copy of it there knows what this backup copied: %ls")},
     {"the copy on \"%s\" is recorded at a path that could lead outside its folder, so it is not read: %p",
@@ -5323,6 +5332,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"%n copies marked missing or unreadable are there again as they were, so they count again", NULL, CL_REVIVED_TOO},
     {"%n copy found missing, damaged or unreadable before is there now and reads right: it counts again", NULL, CL_READ_RIGHT},
     {"%n copies found missing, damaged or unreadable before are there now and read right: they count again", NULL, CL_READ_RIGHT},
+    {"%n whole file on \"%s\" was not in this database's list, as a backup to it was cut off: it counts as backed up now", NULL, CL_UNLISTED},
+    {"%n whole files on \"%s\" were not in this database's list, as a backup to it was cut off: they count as backed up now", NULL, CL_UNLISTED},
     {"\"%s\" is plugged in at %p, with its drive ID file, so the disk at %p is another one; nothing was changed",
      N_(L"\"%ls\" is plugged in at %ls, with its drive ID file, so the disk at %ls is another one. Nothing was changed.")},
     {"\"%s\" is in another USB case than last time, or this is a copy of its whole disk: its copies count as long as what was copied "
@@ -6105,6 +6116,9 @@ static const wchar_t *core_plural(int which, long long n)
     case CL_READ_RIGHT:
         return TN(n, L"%ls copy found missing, damaged or unreadable before is there now and reads right, so it counts again.",
                   L"%ls copies found missing, damaged or unreadable before are there now and read right, so they count again.");
+    case CL_UNLISTED:
+        return TN(n, L"%ls whole file on %ls was not in this database's list, as a backup to it was cut off. It counts as backed up now.",
+                  L"%ls whole files on %ls were not in this database's list, as a backup to it was cut off. They count as backed up now.");
     }
     return L"%ls";
 }
@@ -7762,6 +7776,11 @@ static void took_words(const job *j, const bd_take_in_stats *got, wchar_t *out, 
         swprintf(out + n, cap - n, TN(got->roots, L" %lld more backup root is listed.", L" %lld more backup roots are listed."), (long long)got->roots);
         n = wcslen(out);
     }
+    if (got->unlisted) {
+        swprintf(out + n, cap - n, TN(got->unlisted, L" %lld whole file on the drive was not in its list, as a backup to it was cut off: it is known now too.",
+                                      L" %lld whole files on the drive were not in its list, as a backup to it was cut off: they are known now too."), (long long)got->unlisted);
+        n = wcslen(out);
+    }
     if (got->never_backed) {
         swprintf(out + n, cap - n, TN(got->never_backed, L" %lld file changed there after its last backup: what it held last is on no drive.",
                                       L" %lld files changed there after their last backup: what they held last is on no drive."), (long long)got->never_backed);
@@ -7793,6 +7812,7 @@ static DWORD WINAPI worker(LPVOID arg)
         bd_media_seen(g_cat);
         int64_t changes = bd_catalog_changes(g_cat);
         run_drives(j);
+        bd_unlisted_look_all(g_cat, job_log, j); /* the passphrase may have come since they were plugged in */
         /* Nothing to read again for the window: the figures stay. */
         j->unchanged = j->changed_only && !gone && !j->n_new && bd_catalog_changes(g_cat) == changes;
         if (j->unchanged) j->skip_figures = 1;
@@ -11408,6 +11428,8 @@ typedef struct figures {
     int held_check, held_connected; /* it needs a check; it is plugged in */
     bd_unseen us;     /* those by kind, folders the scan could not list, roots away */
     bd_behind parted; /* files changed, renamed or deleted in two places */
+    wchar_t unlisted[1200]; /* files on drives that are no version the database knows (unlisted_words); "" none */
+    int64_t n_unlisted;
     wchar_t lacks[900]; /* newer files a drive may have and the database recovered does not list (later_files_words); "" none */
     int64_t waits_scan; /* files short of the goal that only a scan can help: not read, or online-only; none in away_files */
     int n_unread_named;          /* of those that could not be read, the first by name */
@@ -11609,6 +11631,7 @@ static void read_set_names(wchar_t (*on)[160], drive_list *dl, int add, bd_set_d
 
 static figures *g_figs; /* the window's: the last ones read */
 static void later_files_words(wchar_t *out, size_t cap);
+static int64_t unlisted_words(wchar_t *out, size_t cap);
 static unsigned g_figs_gen; /* one more each time g_figs is replaced or changed */
 
 /* Figures a job left, for what the window shows while the next runs. */
@@ -11734,6 +11757,7 @@ static figures *read_figures(int64_t next_media, int next_rows)
     f->us = safety.unseen;
     if (bd_behind_get(g_cat, 0, &f->parted) != BD_OK) memset(&f->parted, 0, sizeof(f->parted));
     later_files_words(f->lacks, COUNT_OF(f->lacks));
+    f->n_unlisted = unlisted_words(f->unlisted, COUNT_OF(f->unlisted));
     if (f->us.roots_held) bd_list_roots_left_out(g_cat, 0, fig_skip_cb, f, NULL);
     f->not_read = f->us.files_unreadable + f->us.files_not_yet + f->us.files_cloud;
     if (f->us.files_unreadable) bd_files_unread(g_cat, fig_unread_cb, f);
@@ -13297,7 +13321,11 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
     if (ms.opens_with_old_key)
         wadd(t, T(L"%ls    The newest recovery key does not open what is encrypted on it until its next backup: keep the sheet from before until then\r\n"),
              indent);
-    if (ms.list_missing_rev && !ms.catalog_failed_ms)
+    if (ms.catalog_misses && !ms.catalog_failed_ms)
+        wadd(t, TN(ms.catalog_misses, L"%ls    Its copy of the database does not know %lld copy on it: if this PC is lost, this drive alone does not give it back. Back up to it again\r\n",
+                   L"%ls    Its copy of the database does not know %lld copies on it: if this PC is lost, this drive alone does not give them back. Back up to it again\r\n"),
+             indent, (long long)ms.catalog_misses);
+    else if (ms.list_missing_rev && !ms.catalog_failed_ms)
         wadd(t, T(L"%ls    Its list of where each file's newest copy is misses version %lld of the database: back up to it again to write one\r\n"),
              indent, (long long)ms.list_missing_rev);
 }
@@ -13615,7 +13643,12 @@ static void drive_form(HWND lv, const drive_snap *d)
                 kv_row(lv, KV_FACT, T(L"Recovery key"),
                        L"%ls", T(L"The newest one does not open what is encrypted on it until its next backup: keep the sheet from before "
                                  L"until then"));
-            if (ms.list_missing_rev && !ms.catalog_failed_ms)
+            if (ms.catalog_misses && !ms.catalog_failed_ms)
+                kv_row(lv, KV_FACT, T(L"Database copy"),
+                       TN(ms.catalog_misses, L"Does not know %lld copy on the drive: if this PC is lost, this drive alone does not give it back. Back up to it again",
+                          L"Does not know %lld copies on the drive: if this PC is lost, this drive alone does not give them back. Back up to it again"),
+                       (long long)ms.catalog_misses);
+            else if (ms.list_missing_rev && !ms.catalog_failed_ms)
                 /* Critique 0.23.0, U206. */
                 kv_row(lv, KV_FACT, T(L"List of newest copies"),
                        T(L"Misses version %lld of the database: back up to it again to write one"), (long long)ms.list_missing_rev);
@@ -26808,11 +26841,25 @@ static void lacks_warning(void)
     warn_button(w, 0, WA_LACKS_DONE, 0, L"%ls", T(L"Don't show this again"));
 }
 
+/* Files on a drive that no restore brings back, as they are no version of a
+ * file the database knows. */
+static void unlisted_warning(void)
+{
+    if (!g_figs || !g_figs->n_unlisted) return;
+    warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, L"unlisted");
+    if (!w) return;
+    swprintf(w->title, 200, TN(g_figs->n_unlisted, L"%lld file on your backup drives is no version of a file that this database knows",
+                               L"%lld files on your backup drives are no version of a file that this database knows"), (long long)g_figs->n_unlisted);
+    swprintf(w->text, 900, L"%.899ls", g_figs->unlisted);
+    warn_button(w, 0, WA_UNLISTED_DONE, 0, L"%ls", T(L"Don't show this again"));
+}
+
 static void later_warnings(void)
 {
     wchar_t key[80];
     unread_warnings();
     lacks_warning();
+    unlisted_warning();
     parted_warning();
     if (g_in_use_note.n && !in_use_quiet()) {
         raw_swprintf(key, 80, L"inuse:%d:%lld", g_in_use_note.n, (long long)g_in_use_note.bytes);
@@ -34930,6 +34977,11 @@ static void warn_action(int row, int k)
         if (g_figs) g_figs->lacks[0] = 0;
         update_drives_label();
         break;
+    case WA_UNLISTED_DONE:
+        if (bd_unlisted_seen(g_cat) == BD_OK) ui_save();
+        if (g_figs) g_figs->n_unlisted = 0;
+        update_drives_label();
+        break;
     case WA_NEXT_TAB:
         g_next_media = arg;
         g_page_stale[TAB_NEXT] = 1;
@@ -39987,6 +40039,40 @@ static void later_files_words(wchar_t *out, size_t cap)
     free(wl);
 }
 
+/* The files on the drives that are no version the database knows, where they
+ * are, and what to do; how many. */
+static int64_t unlisted_words(wchar_t *out, size_t cap)
+{
+    bd_unlisted u;
+    int64_t n = 0;
+    size_t len = 0;
+    out[0] = 0;
+    for (int64_t at = 0; bd_unlisted_next(g_cat, at, &u); at = u.media_id) {
+        wchar_t name[600], size[64];
+        media_name(u.media_id, name, 600);
+        format_bytes(u.unknown_bytes, size, 64);
+        for (char *p = u.example; *p; p++)
+            if (*p == '/') *p = '\\';
+        for (char *p = u.folder; *p; p++)
+            if (*p == '/') *p = '\\';
+        wchar_t *folder = widen(u.folder), *one = widen(u.example);
+        if (len + 1 < cap) {
+            swprintf(out + len, cap - len, TN(u.unknown, L"%.200ls: %lld file (%ls) in %.300ls: %.300ls. ", L"%.200ls: %lld files (%ls) in %.300ls, such as %.300ls. "), name,
+                     (long long)u.unknown, size, folder ? folder : L"?", one ? one : L"?");
+            out[cap - 1] = 0;
+            len = wcslen(out);
+        }
+        free(folder);
+        free(one);
+        n += u.unknown;
+    }
+    if (n && len + 1 < cap) {
+        swprintf(out + len, cap - len, L"%ls", T(L"No restore brings them back: a backup that was cut off may have left them, or they are not BRODALF's. Look at them before you wipe the drive."));
+        out[cap - 1] = 0;
+    }
+    return n;
+}
+
 /* Recovering an older copy than the open database was said yes to, of this
  * time or later: not asked again for one no older. 0 not. */
 static int64_t g_older_ok_ms;
@@ -40245,6 +40331,15 @@ static int recover_copy(const char *path, int exact)
         format_time_ms(used_saved, when, 64);
         later_files_words(later, COUNT_OF(later));
         if (later[0]) log_append(later);
+        bd_unlisted more;
+        bd_recover_unlisted(&more);
+        if (more.taken) {
+            wchar_t line[400];
+            swprintf(line, 400, TN(more.taken, L"%lld whole file on the drive was not in that copy's list, as a backup to it was cut off. It counts as backed up.",
+                                   L"%lld whole files on the drive were not in that copy's list, as a backup to it was cut off. They count as backed up."),
+                     (long long)more.taken);
+            log_append(line);
+        }
         if (lost >= 0) {
             swprintf(msg, COUNT_OF(msg),
                      TN(n_later, L"The newest copy of your database is damaged, so BRODALF opened the newest one that opens, from %ls: "

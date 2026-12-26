@@ -671,7 +671,7 @@ int bd_unlisted_due(bd_catalog *cat, int64_t media_id)
 {
     char key[48], v[8];
     key_of(key, "unlisted_due", media_id);
-    if (bd_setting_get(cat, key, v, sizeof(v))) return 1;
+    if (cat->look_unlisted == media_id || bd_setting_get(cat, key, v, sizeof(v))) return 1;
     /* A backup to it was cut off, and this database is only read since. */
     sqlite3_stmt *q;
     int cut = 0;
@@ -802,6 +802,7 @@ void bd_unlisted_look(bd_catalog *cat, int64_t media_id, bd_log_fn log, void *lo
             bd_unlisted_due_set(cat, media_id, 0);
         }
     }
+    if (cat->look_unlisted == media_id) cat->look_unlisted = 0;
     bd_looked_end(cat);
     free(label);
     free(dir);

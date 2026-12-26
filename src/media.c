@@ -2406,7 +2406,10 @@ static bd_status connect_at(bd_catalog *cat, const char *root, int64_t *out_medi
     if (s != BD_OK) { sqlite3_free(state); return s; }
     /* Written to since it was here last: another copy of this database may
      * have backed up to it, and been cut off. */
-    if (first && free_was > 0 && apart_free(cat, id) < free_was) bd_unlisted_due_set(cat, id, 1);
+    if (first && free_was > 0 && apart_free(cat, id) < free_was) {
+        if (cat->reading) cat->look_unlisted = id;
+        else bd_unlisted_due_set(cat, id, 1);
+    }
     /* A rename in the app stays in the catalog: the ID file keeps the name
      * the drive was set up with. Writing it again would replace it, which
      * on FAT and exFAT is a delete and then a rename, and a power cut in

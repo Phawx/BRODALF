@@ -101,6 +101,7 @@ struct bd_catalog {
     /* Opened to read (bd_catalog_open_read): nothing is written, and no lock
      * file made. */
     int reading;
+    int64_t look_unlisted; /* then: a drive to go through for files no list names, with nothing to write when it has none (unlisted.c) */
     /* What bd_catalog_log_aside says; "" nothing. */
     char log_aside[32];
     /* While it is: what looks at the drives have learnt (looked.c), to be put

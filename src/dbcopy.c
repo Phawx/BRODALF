@@ -726,6 +726,7 @@ typedef struct {
     int64_t media_id;
     bd_store *store;
     int sealed, done; /* done: with it, well or not */
+    int found; /* it was there: an earlier run put it there */
     char rel[64], tmp[96];
     char *staged;
     FILE *f;
@@ -770,7 +771,7 @@ static void put_begin(bd_catalog *cat, putting *p, const bd_dbheader *h)
          * and the caller tries a new number. */
         char *dir = copies_dir(cat, p->media_id), *path = dir ? bd_path_join(dir, p->rel) : NULL;
         bd_dbheader is;
-        if (path && bd_dbh_read(path, &is) == BD_DBH_OK && memcmp(is.save_id, h->save_id, 16) == 0 && bd_catalog_copy_readable(cat, path) == BD_OK) p->done = 1;
+        if (path && bd_dbh_read(path, &is) == BD_DBH_OK && memcmp(is.save_id, h->save_id, 16) == 0 && bd_catalog_copy_readable(cat, path) == BD_OK) p->done = p->found = 1;
         else put_fails(cat, p, bd_fail(cat, BD_ERR_FORMAT, "the copy of the database on the drive did not read back right (number %lld)", (long long)h->number));
         free(path);
         free(dir);
@@ -1099,7 +1100,7 @@ int bd_catalog_copy_first(bd_catalog *cat, const int64_t *media_ids, int n, int6
                  * not know. */
                 put_done(cat, p[i].media_id, &h, bd_now_ms(), before_job);
                 o->bytes = st.size;
-                if (cat->first) {
+                if (cat->first && !p[i].found) {
                     struct bd_first_copy *c = &cat->first[cat->n_first++];
                     c->media_id = p[i].media_id;
                     c->bytes = st.size;

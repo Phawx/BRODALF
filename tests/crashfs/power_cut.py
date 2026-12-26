@@ -1167,7 +1167,8 @@ class BackupPcLost(NextBackup):
                 bad.append("the PC lost, a check of the drive: exit %d: %s" % (rc2, js.strip()[-300:]))
             m = re.search(r"(\d+) never backed up", said)
             known = len(got) + (int(m.group(1)) if m else 0)
-            if known < len(self.old) - 4 or (rc == 0) != (not m or m.group(1) == "0"):
+            short = m and m.group(1) != "0" or "as an older version" in said
+            if known < len(self.old) - 4 or (rc == 2) != bool(short):
                 bad.append("the PC lost, restore does not say what is not there: exit %d: %s" % (rc, said.strip()[-300:]))
         now = tree(drive, skip_scratch=True)
         if any(now.get(p) != h for p, h in before.items()):

@@ -466,10 +466,22 @@ static int by_sum(finder *f, stray *s, int sealed)
     return 1;
 }
 
+static int empty_there(finder *f, const stray *s)
+{
+    uint64_t h = path_hash(f, s->rel);
+    for (size_t i = first_spot(f, h); i < f->n_spots && f->spots[i].h == h; i++)
+        for (size_t k = f->spots[i].first; k < f->n_v && f->v[k].node == f->v[f->spots[i].first].node; k++)
+            if (!f->v[k].size) return 1;
+    return 0;
+}
+
 static void tell(finder *f, stray *s)
 {
     int sealed = f->encrypted;
     if (by_place(f, s, &sealed) || f->broken) return;
+    /* Nothing is in it: a copy of an empty file only where that one goes, else
+     * what is left of a copy that did not last. */
+    if (!s->size && !empty_there(f, s)) return;
     /* A file of the person's own may be named like half a copy; else it is. */
     if (s->temp) {
         uint64_t h = path_hash(f, s->rel);

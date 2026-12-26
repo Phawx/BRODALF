@@ -56,7 +56,7 @@ def story(kind,fs):
             if b.strip(b"\0") and b[-16:]!=bytes(16): have.add(len(b))
         else: have.add(hashlib.sha256(b).hexdigest())
     whole={k for k,(s,h) in want.items() if (sealed(s) if enc else h) in have}
-    print("on the drive after the pull:",len(n),"files,",tmps,"temp;",[x for x in os.listdir(next(Path(red.root+"BRODALF").iterdir())) if x.startswith("read-again")],"; whole last versions there:",len(whole),"of",len(want),flush=True)
+    print("on the drive after the pull:",len(n),"files,",tmps,"temp;",[x for x in os.listdir(next(x for x in Path(red.root+"BRODALF").iterdir() if x.is_dir())) if x.startswith("read-again")],"; whole last versions there:",len(whole),"of",len(want),flush=True)
     cli("--json","leftovers",db.parent/"none.brodalf",red.root,env=e) if 0 else None
     def back(name,d):
         out=TMPD/f"back-{kind}-{name}"
@@ -101,7 +101,7 @@ def story(kind,fs):
     except Exception as x: print("no button:",x)
     answer(["Bring in"]+NO,8)
     time.sleep(5); app.shot(kind+"-6-after"); print(app.texts()[:6000])
-    for t in ("2 warnings","3 warnings","4 warnings","1 warning"):
+    for t in ("1 more warning","2 more warnings","3 more warnings","2 warnings"):
         try: app.button(t); time.sleep(2); app.shot(kind+"-6b-warnings"); break
         except Exception: pass
     try: app.button("Show it"); time.sleep(3); app.shot(kind+"-7-show"); [print(app.texts(d)[:3000]) for d in app.dialogs()]; app.keys("{ESC}")

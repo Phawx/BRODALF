@@ -39,22 +39,15 @@ def story(kind, first):
     print("GIVEN BACK right (command line):",sum(got.get(x)==truth[x] for x in whole),"of",len(whole),"whole; files back in all",len(got))
     cli("check",new,d.root); shutil.rmtree(U+r"\got",ignore_errors=True); [os.remove(U+"\\"+x) for x in os.listdir(U) if os.path.isfile(U+"\\"+x)]
     # the same through the window
-    openapp(None,5); shot(tag+"-new-pc")
-    step(tag+"-start",None,[("","Not now")],15)
-    S["a"].keys("%f"); S["a"].keys("r"); time.sleep(6); shot(tag+"-recover-dialog")
-    for w in S["a"].dialogs(): print("DIALOG",w.window_text(),uiadump(w))
-    def go():
-        for w in S["a"].dialogs():
-            for t in ("Recover it",):
-                if press(w,t): print("pressed",t); return
     top=[os.path.join(b) for b,ds,fs in os.walk(d.root) if "BRODALF.media" in fs][0]
-    open(os.path.join(top,"Pictures" if kind!="hide" else os.listdir(top)[0],"holiday from another place.jpg"),"wb").write(R.randbytes(12345)) if kind=="plain" else None
-    step(tag+"-recovering",go,[("Choose where to keep","Save"),("nter the passphrase","TYPE"),("nter its passphrase","TYPE"),("Restore them now","Restore them now"),("","OK"),("","Yes"),("","Close"),("","Not now")],120,texts=True)
-    if False: step(tag+"-recovering2",None,[("","OK"),("","Close"),("","Not now")],120,texts=True)
+    if kind=="plain": open(os.path.join(top,"Pictures","holiday from another place.jpg"),"wb").write(R.randbytes(12345))
+    openapp(None,5); shot(tag+"-new-pc")
+    step(tag+"-recovering",None,[("last database cannot","Recover the database"),("Recover your database","Recover it"),("Choose where to keep","Save"),("nter the passphrase","TYPE"),("nter its passphrase","TYPE"),("cannot be found","Leave it for now"),("","OK"),("","Close")],90,texts=True)
     step(tag+"-status",lambda:S["a"].keys("^3"),texts=True); step(tag+"-drives",lambda:S["a"].keys("%d"),texts=True)
-    try: _press(S["a"].win,"2 warnings") or _press(S["a"].win,"1 warning"); time.sleep(1); shot(tag+"-warnings"); print(S["a"].texts())
+    try: _press(S["a"].win,"2 more") or _press(S["a"].win,"1 more") or _press(S["a"].win,"3 more"); time.sleep(1); shot(tag+"-warnings"); print(S["a"].texts())
     except Exception as e: print(e)
-    step(tag+"-restore",lambda:S["a"].button("Restore..."),[("","Close")],20)
+    step(tag+"-restore",lambda:S["a"].button("Restore..."),[("Where should","Back where it was"),("","OK"),("","Close")],60,texts=True)
+    print("BACK through the window:",sum(tree(P).get(x)==truth[x] for x in whole),"of",len(whole)) if os.path.exists(P) else print("NOT BACK")
     S["a"].close(); d.delete()
 _press=press
 import gui

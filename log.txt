@@ -1,0 +1,137 @@
+
+===== first 21:37:48
+$ brodalf-cli new C:\Users\Public\db\family.brodalf C:\Users\Public\pc\Documents
+will back up C:\Users\Public\pc\Documents
+created C:\Users\Public\db\family.brodalf (database ae845e54-7960-40b9-a4f7-9964d50cc743)
+scan it next:  brodalf-cli scan C:\Users\Public\db\family.brodalf
+[exit 0]
+
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+   DIALOG 'BRODALF' | Use this drive for backups? / Red (Z:\) holds 1.7 GB, of which 18 MB is used. BRODALF does not know it as one of your backup drives. | buttons: ['Set it up as a backup drive', 'Not now', 'Never ask about this drive']
+shot 01-dlg
+   PRESS Set it up as a backup drive
+   DIALOG 'Name this drive' | Give the drive a name you will recognise on its label, like "Blue WD 4TB". / Encrypt the files on this drive (needs a passphrase) / Also hide the names of the files and folders on it / Neither choice can be changed later for this drive. | buttons: ['Set up drive', 'Cancel']
+shot 02-dlg
+   PRESS Set up drive
+   DIALOG 'BRODALF' | Back up to Red (Z:\) now, or test it first? / Some drives say they are bigger than they are and lose what goes past their real size. The test fills the 1.6 GB free on the drive, less what BRODALF keeps free there, and reads it back, which takes hours on a big drive. | buttons: ['Back up now', 'Test it first', 'Cancel']
+shot 03-dlg
+   PRESS Back up now
+   DIALOG 'BRODALF' | Use this drive for backups? / Blue (Y:\) holds 1.1 GB, of which 160 KB is used. BRODALF does not know it as one of your backup drives. | buttons: ['Set it up as a backup drive', 'Not now', 'Never ask about this drive']
+shot 04-dlg
+   PRESS Set it up as a backup drive
+   DIALOG 'Name this drive' | Give the drive a name you will recognise on its label, like "Blue WD 4TB". / Encrypt the files on this drive (needs a passphrase) / Also hide the names of the files and folders on it / Neither choice can be changed later for this drive. | buttons: ['Set up drive', 'Cancel']
+shot 05-dlg
+   PRESS Set up drive
+   DIALOG 'BRODALF' | Back up to Blue (Y:\) now, or test it first? / Some drives say they are bigger than they are and lose what goes past their real size. The test fills the 1.1 GB free on the drive, less what BRODALF keeps free there, and reads it back, which takes hours on a big drive. | buttons: ['Back up now', 'Test it first', 'Cancel']
+shot 06-dlg
+   PRESS Back up now
+   BIG BUTTON: 'Check Blue' 
+   DIALOG 'BRODALF' | How should BRODALF check the drive? / None of the copies on Blue was checked since it was written (the oldest 12/26/2026 9:38 PM). Checking changes nothing there. | buttons: ['Check every copy', 'Check copies not checked lately', 'Cancel']
+shot 07-dlg
+   PRESS Check every copy
+   BIG BUTTON: 'Check Red' 
+   DIALOG 'BRODALF' | How should BRODALF check the drive? / None of the copies on Red was checked since it was written (the oldest 12/26/2026 9:38 PM). Checking changes nothing there. | buttons: ['Check every copy', 'Check copies not checked lately', 'Cancel']
+shot 08-dlg
+   PRESS Check every copy
+   BIG BUTTON: 'Change...' 
+   ORACLE first: need exit 0: 0 of 6 files (0 bytes) have fewer than 2 copies in 2 places | big: 'Change...'
+   files 6, short of 2 real copies 0, false claims 0
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+
+===== f1 21:38:30
+shot 10-a-Red-away
+
+DriveLetter FriendlyName FileSystemType DriveType HealthStatus OperationalStatus SizeRemaining    Size
+----------- ------------ -------------- --------- ------------ ----------------- -------------    ----
+Z           Red          NTFS           Fixed     Healthy      OK                      1.64 GB 1.66 GB
+
+
+
+shot 11-a-Red-back
+shot 12-a-Red-settled
+--- window [after format]
+    Button  '&Scan now'
+    Button  '&Back up...'
+    Button  '&Check drive...'
+    Button  '&Restore...'
+    Button  '&Drives...'
+    Button  'Settin&gs...'
+    Button  'Files at ris&k (6)...'
+    Button  'Set it up again...'
+    Button  'Change...'
+    Button  'Add another drive...'
+    Button  'Add backup root...'
+    Button  'Star it'
+    Button  'Encrypt it...'
+    Button  'What to leave out...'
+    Button  'More ▾'
+    Edit  'C:\\Users\\Public\\pc\\Documents'
+    Static  '6 items'
+    Button  'Hide the log'
+    Button  'Close'
+    Edit  '9:38:26 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n9:38:27 PM   2 backup drives are plugged in.\r\n9:38:27 PM   Blue is plugged in.\r\n9:38:27 PM   Red is plugged in.\r\n9:38:27 PM   Scanning C:\\Users\\Public\\pc\\Documents\r\n9:38:27 PM   Scan done: 6 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n9:38:43 PM   1 backup drive is plugged in.'
+    msctls_statusbar32  'Database: family.brodalf'
+   BIG BUTTON: 'Set it up again...' 
+   DIALOG 'BRODALF' | Is this disk your drive below, wiped? / The disk at Z:\ has no BRODALF folder. If it is one of these drives, reformatted or erased, the copies BRODALF recorded on it are gone and no longer count. Choose it, and BRODALF puts its folder back and backs up to it again. Nothing else on the disk is touched. | buttons: ['Red', 'No, set it up as a new drive', 'Cancel']
+shot 13-dlg
+   PRESS Enter
+   DIALOG 'BRODALF' | Set this disk up again as Red? / Its 6 old copies went with the wipe: they stop counting toward the copies you want, and the next backup copies those files to the disk again. Older versions and deleted files that only it held are gone for good. If the disk was not wiped after all, choose Cancel. | buttons: ['Set it up again', 'Cancel']
+shot 14-dlg
+   PRESS Set it up again
+   BIG BUTTON: 'Check Red' 
+   DIALOG 'BRODALF' | How should BRODALF check the drive? / None of the copies on Red was checked since it was written (the oldest 12/26/2026 9:38 PM). Checking changes nothing there. | buttons: ['Check every copy', 'Check copies not checked lately', 'Cancel']
+shot 15-dlg
+   PRESS Check every copy
+   BIG BUTTON: 'Change...' 
+   ORACLE a-Red: need exit 0: 0 of 6 files (0 bytes) have fewer than 2 copies in 2 places | big: 'Change...'
+   files 6, short of 2 real copies 0, false claims 0
+windows: [('Text Document', 'tooltips_class32'), ('family.brodalf - BRODALF', 'BrodalfMain')]
+
+===== f2 21:39:07
+shot 17-b-Blue-away
+
+DriveLetter FriendlyName FileSystemType DriveType HealthStatus OperationalStatus SizeRemaining    Size
+----------- ------------ -------------- --------- ------------ ----------------- -------------    ----
+Y           Blue         exFAT          Fixed     Healthy      OK                      1.07 GB 1.07 GB
+
+
+
+shot 18-b-Blue-back
+shot 19-b-Blue-settled
+--- window [after format]
+    Button  '&Scan now'
+    Button  '&Back up...'
+    Button  '&Check drive...'
+    Button  '&Restore...'
+    Button  '&Drives...'
+    Button  'Settin&gs...'
+    Button  'Files at ris&k (6)...'
+    Button  'Set it up again...'
+    Button  'Change...'
+    Button  'Add another drive...'
+    Button  'Add backup root...'
+    Button  'Star it'
+    Button  'Encrypt it...'
+    Button  'What to leave out...'
+    Button  'More ▾'
+    Edit  'C:\\Users\\Public\\pc\\Documents'
+    Static  '6 items'
+    Button  'Hide the log'
+    Button  'Close'
+    Edit  '9:39:03 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n9:39:03 PM   2 backup drives are plugged in.\r\n9:39:03 PM   Blue is plugged in.\r\n9:39:03 PM   Red is plugged in.\r\n9:39:04 PM   Scanning C:\\Users\\Public\\pc\\Documents\r\n9:39:04 PM   Scan done: 6 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n9:39:17 PM   1 backup drive is plugged in.'
+    msctls_statusbar32  'Database: family.brodalf'
+   BIG BUTTON: 'Set it up again...' 
+   DIALOG 'BRODALF' | Is this disk your drive below, wiped? / The disk at Y:\ has no BRODALF folder. If it is one of these drives, reformatted or erased, the copies BRODALF recorded on it are gone and no longer count. Choose it, and BRODALF puts its folder back and backs up to it again. Nothing else on the disk is touched. | buttons: ['Blue', 'No, set it up as a new drive', 'Cancel']
+shot 20-dlg
+   PRESS Enter
+   DIALOG 'BRODALF' | Set this disk up again as Blue? / Its 6 old copies went with the wipe: they stop counting toward the copies you want, and the next backup copies those files to the disk again. Older versions and deleted files that only it held are gone for good. If the disk was not wiped after all, choose Cancel. | buttons: ['Set it up again', 'Cancel']
+shot 21-dlg
+   PRESS Set it up again
+   BIG BUTTON: 'Check Blue' 
+   DIALOG 'BRODALF' | How should BRODALF check the drive? / None of the copies on Blue was checked since it was written (the oldest 12/26/2026 9:39 PM). Checking changes nothing there. | buttons: ['Check every copy', 'Check copies not checked lately', 'Cancel']
+shot 22-dlg
+   PRESS Check every copy
+   BIG BUTTON: 'Change...' 
+   ORACLE b-Blue: need exit 0: 0 of 6 files (0 bytes) have fewer than 2 copies in 2 places | big: 'Change...'
+   files 6, short of 2 real copies 0, false claims 0
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]

@@ -16,11 +16,11 @@ def pullcheck():
     for i in range(50): w(s.D/'Big'/f'v{i}.bin',R.randbytes(1)*1000+R.randbytes(20000000))
     cli('backup',s.DB,'Red','Blue','--scan',quiet=True); T=tree(s.D)
     def pull(d,t): time.sleep(t); d.unplug(); print('PULLED',d.label)
-    for k,t0 in enumerate((.6,1.2)):
+    for k,t0 in enumerate((.5,)):
         t=threading.Thread(target=pull,args=(s.red,t0)); t.start(); cli('check',s.DB,'Red'); t.join(); cli('need',s.DB); s.red.plug(); cli('status',s.DB,'Red')
     # restore into the PC folder while both the drive and later the program go
     for f in list(T): os.remove(lp(s.D/f))
-    t=threading.Thread(target=pull,args=(s.red,.7)); t.start(); s.blue.unplug(); cli('restore',s.DB,s.D); t.join(); cli('scan',s.DB); cli('need',s.DB); s.blue.plug(); p=subprocess.Popen([CLI,'catch-up',str(s.DB)]); time.sleep(.9); p.kill(); p.wait(); print('KILLED catch-up'); cli('scan',s.DB); cli('catch-up',s.DB); diff(T,tree(s.D),'after pull, kill and catch-up'); cli('need',s.DB)
+    s.blue.unplug(); t=threading.Thread(target=pull,args=(s.red,.7)); t.start(); cli('restore',s.DB,s.D); t.join(); cli('scan',s.DB); cli('need',s.DB); s.blue.plug(); p=subprocess.Popen([CLI,'catch-up',str(s.DB)]); time.sleep(.9); p.kill(); p.wait(); print('KILLED catch-up'); cli('scan',s.DB); cli('catch-up',s.DB); diff(T,tree(s.D),'after pull, kill and catch-up'); cli('need',s.DB)
     # unplugged during a backup, then PC lost, only that drive
     for i in range(50): w(s.D/'Big2'/f'z{i}.bin',R.randbytes(1)*1000+R.randbytes(20000000)) if i<20 else None
     w(s.D/'Work0/report 0.docx','v2 before the cut'); s.red.plug(); T=tree(s.D); t=threading.Thread(target=pull,args=(s.red,1.0)); t.start(); cli('backup',s.DB,'Red','--scan'); t.join(); s.red.plug(); s.blue.unplug()

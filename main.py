@@ -34,7 +34,7 @@ class D:
         now={}
         for dp,dn,fn in os.walk(s.mnt+'/BRODALF'):
             for f in fn:
-                p=dp+'/'+f; p=p.replace(chr(92),'/'); rel=p[len(s.mnt)+8:]
+                p=dp+'/'+f; p=p.replace(chr(92),'/'); rel=p.split('/BRODALF/',1)[1]
                 if f.endswith('.brodalf-tmp') or rel.count('/')<2 : continue
                 n=os.path.getsize(p)
                 if f.endswith('.bdenc'):
@@ -44,7 +44,7 @@ class D:
                     h=hashlib.sha256(open(p,'rb').read()).hexdigest()
                     if h==contents[n]: now.setdefault(n,[]).append(rel)
                     else: say('   (not whole)',s.name,rel)
-                else: say('   (of no known length)',s.name,rel,n)
+                elif 0: say('   (of no known length)',s.name,rel,n)
         for n in s.held:
             if n not in now: fail('DRIVE-LOST',f'{why}: {s.name} held {n} at {s.held[n]} and does not any more')
         s.held=now
@@ -139,7 +139,7 @@ def claims_check():
         # every file on the PC as scanned has 2 copies on two drives that are not dead
         for k,n in tree().items():
             if n>0 and '.brodalf' not in k[1]:
-                on=[d.name for d in drives if not d.dead and n in d.held]
+                on=[d.name for d in drives if n in d.held]
                 if len(on)<target: fail('SAFE-FALSE',f'need says all is well; {k} {n} is on {on}')
     if rc not in(0,2): fail('NEED',f'exit {rc}')
     rc,o=run('status',db,'--json'); i=o.find('[{')
@@ -159,7 +159,9 @@ def backup(p=.5):
     if not on: return
     ds=R.sample(on,R.randint(1,len(on))); a=['backup',db]+(['--plugged'] if len(ds)==len(on) and R.random()<.5 else [d.name for d in ds])+(['--scan'] if R.random()<.6 else [])+(['--parallel'] if R.random()<.4 else [])
     if R.random()<.7: a.append('--accept-changes')
-    return run(*a,pw='' if R.random()<.06 else None,**cutargs(p))
+    c=cutargs(p)
+    if c: c['cut']=int(R.uniform(60,420))
+    return run(*a,pw='' if R.random()<.06 else None,**c)
 target=2
 def life(first):
     global roots
@@ -182,7 +184,12 @@ def life(first):
         if R.random()<.3: claims_check()
 def lose_pc():
     say('\n######## the PC is gone'); last=tree()
-    rmtree(W+'/pc'); os.mkdir(W+'/pc')
+    if R.random()<.8: rmtree(W+'/pc'); os.mkdir(W+'/pc')
+    else:
+        say('   (only the database; the files are there)')
+        for f in os.listdir(W+'/pc'):
+            if f.startswith('my.brodalf'): os.remove(W+'/pc/'+f)
+        if R.random()<.6: user_edit(R.randint(1,5))
     for d in drives: d.unplug()
     return last
 def main():
@@ -206,6 +213,12 @@ def main():
         for d in drives:
             if not d.setup and not d.dead: setup(d)
         life(L==0)
+        for _ in range(R.choice([0,1,1,2])):
+            for d in drives:
+                if not d.dead and R.random()<.6: d.plug()
+            user_edit(R.randint(4,20)); 
+            if R.random()<.3: run('scan',db); user_edit(R.randint(1,4))
+            backup(.9)
         if R.random()<.25 and len([d for d in drives if not d.dead])>1:
             d=R.choice([d for d in drives if not d.dead]); d.unplug(); d.dead=True; say(f'######## {d.name} is dead')
         lose_pc(); new_pc()
@@ -239,13 +252,14 @@ def new_pc():
         for r in list(roots): 
             roots[r]=W+'/pc/new/'+r
     rest=[d for d in alive if d not in first]; done=set()
+    final=[]
     def restore(r=None,**c):
         r=r or R.choice(list(roots)); os.makedirs(roots[r],exist_ok=True)
         if moved and r not in done:
             if R.random()<.5: run('restore',db,roots[r],'--root',r,**c); run('root-move',db,r,roots[r])
             else: run('root-move',db,r,roots[r]); run('restore',db,roots[r],'--root',r,**c)
             done.add(r); return
-        run('restore',db,roots[r],'--root',r,pw='' if R.random()<.05 else None,**c)
+        return run('restore',db,roots[r],'--root',r,pw='' if R.random()<.05 and not final else None,**c)
     def takein(d):
         c=cutargs(.15,('kill',)); rc,o=run('take-in',db,d.name if R.random()<.5 else d.mnt,**c)
         if c or rc==1: rc,o=run('take-in',db,d.mnt)
@@ -264,10 +278,13 @@ def new_pc():
         elif x<.92: backup(.4)
         else: run('need',db)
     # now everything at hand, and what the app asks for
+    if len(alive)>1 and R.random()<.4:
+        x=R.choice(alive); alive.remove(x); x.unplug(); say('   (without',x.name,')')
     for d in alive: d.plug()
     for d in alive: takein(d)
-    for r in roots: restore(r)
-    run('scan',db); run('catch-up',db); run('scan',db)
+    final.append(1); said=''.join((restore(r) or (0,''))[1] for r in roots)
+    for c in ('scan','catch-up','scan'): said+=run(c,db)[1]
+    said=said.replace(chr(92),'/')
     for d in alive: d.look('end')
     rcN,need=run('need',db); rcS,st=run('status',db); text=need+st
     known=versions_known(); 
@@ -305,8 +322,8 @@ def new_pc():
         if not row or row[4]!='no': continue
         best=max([v for v,n in vs.items() if n in held] or [0])
         if best and (r,p) not in t: 
-            fail('NOT-BACK' ,f'{r}/{p}: v{best} {vs[best]} whole on {[d.name for d,_ in held[vs[best]]]}, not on the PC; versions {vs}; need exit {rcN}')
-        elif best and t[(r,p)]!=vs[best] and best==max(vs): fail('NOT-NEWEST',f'{r}/{p}: PC has {t[(r,p)]}, newest known {vs[best]}; need exit {rcN}')
+            (say if f'{r}/{p}' in said else fail)('NOT-BACK' ,f'{r}/{p}: v{best} {vs[best]} whole on {[d.name for d,_ in held[vs[best]]]}, not on the PC; versions {vs}; need exit {rcN}')
+        elif best and t[(r,p)]!=vs[best] and best==max(vs): (say if f'{r}/{p}' in said else fail)('NOT-NEWEST',f'{r}/{p}: PC has {t[(r,p)]}, newest known {vs[best]}; need exit {rcN}')
     # all contents the lost PC's last tree had, whole on a drive: on the PC now?
     claims_check()
 

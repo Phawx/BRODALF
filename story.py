@@ -96,3 +96,56 @@ def runall():
         try: f()
         except Exception: traceback.print_exc(); print("!!! STEP FAILED",f.__name__)
         sys.stdout.flush()
+
+TMP=Path("C:/lab-tmp"); TMP.mkdir(exist_ok=True)
+def crop(s,name):
+    from PIL import ImageGrab
+    r=s.app.win.rectangle(); s.n+=1
+    try: s.app.win.set_focus()
+    except Exception: pass
+    time.sleep(.4)
+    ImageGrab.grab(all_screens=True).crop((r.left,r.top,r.right,r.top+ (r.bottom-r.top)*42//100)).save(OUT/f"{s.n:02d}-top-{name}.png")
+def big(s):
+    """the big button"""
+    seen=False
+    for c,t,e in s.top():
+        if c!="Button": continue
+        if t.replace("&","").startswith("Files at risk") : seen=True; continue
+        if seen: return (t,e)
+    return ("",False)
+def pressbig(s,press=None,most=180):
+    t,e=big(s); print("   BIG BUTTON:",repr(t),"" if e else "(grey)")
+    if t.replace("&","") in("Change...","Add another drive...","") or not e: return None
+    s.app.button(t.replace("&","")); time.sleep(1); s.settle(press,most); return t
+def oracle(s,name,skip=()):
+    """what the database claims against the bytes"""
+    s.settle(); crop(s,name)
+    f=TMP/"x.csv"; f.unlink(missing_ok=True)
+    rc,o=cli("export",DBP,f,"--yes",quiet=True)
+    rn,on=cli("need",DBP,quiet=True)
+    print(f"   ORACLE {name}: need exit {rn}: {on.strip().splitlines()[0][:160] if on.strip() else ''} | big: {big(s)[0]!r}")
+    if not f.exists(): print("!!! no export",rc,o); return
+    pcn=tree(PC); seen=set(); short=0; bad=0
+    held={l:set(t.values()) for l,t in Dold.items()}
+    for row in list(csv.reader(open(f,encoding="utf-8-sig",newline="")))[1:]:
+        p=os.path.join(row[0],row[1]).replace("\\","/")
+        if row[4]!="no": continue
+        k=os.path.relpath(p,PC).replace("\\","/"); seen.add(k)
+        if k not in pcn: print("   (listed as there, not on PC now)",k); continue
+        n=0
+        for l in [x for x in row[6].split("; ") if x]:
+            if l not in held: print("   (unknown drive)",l); continue
+            if pcn[k] in held[l]: n+=1
+            elif k not in skip: print("!!! CLAIMED ON",l,"BUT NOT THERE:",k); bad+=1
+        if n<2: short+=1
+    for k in pcn:
+        if k not in seen: print("   ! on the PC, not in the list:",k)
+    print(f"   files {len(pcn)}, short of 2 real copies {short}, false claims {bad}")
+    if rn==0 and short: print("!!! NEED SAYS FINE, SHORT",short)
+def untilgreen(s,name,press=None,rounds=6):
+    for i in range(rounds):
+        if not pressbig(s,press): break
+        drivecheck(ALL,name)
+    oracle(s,name)
+ALL=[]
+def scan(s): s.app.button("Scan now"); time.sleep(.5); s.settle()

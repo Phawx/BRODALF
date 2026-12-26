@@ -348,9 +348,10 @@ if want("52"):
 if want("53") and KILL and FIXTURE:
     b, r, db, ds = setup("l53", ("J",))
     expect(0, "53: scan", "scan", db)
-    # Killed as the copy of the database takes its name on the drive: the
-    # backup and the copy of the database are both cut.
-    rc, o, e = run("backup", db, "J", env={"LD_PRELOAD": KILL, "KILL_AT_RENAME": "*/catalog-r"})
+    # Killed as the copy of the database takes its name on the drive, the one
+    # from the end (one goes there before the first file too): the backup and
+    # the copy of the database are both cut.
+    rc, o, e = run("backup", db, "J", env={"LD_PRELOAD": KILL, "KILL_AT_RENAME": "*/catalog-r", "KILL_AT_RENAME_SKIP": "1"})
     if rc != -9 and rc != 137:
         bad("53: the backup was not killed at the database's save (exit %d)\n%s%s" % (rc, o, e))
     # (A backup and a copy of the database run one after the other here, side

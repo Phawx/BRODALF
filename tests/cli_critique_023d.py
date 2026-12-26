@@ -159,18 +159,21 @@ if want("U37"):
     _, c37, (d37,) = new_db("u37", drives=("Owl",))
     write(os.path.join(WORK, "src-u37", "docs", "new.txt"), "new " * 500)
     before = reports()
-    # The database's disk is full from the moment the file goes to the drive.
-    full37 = {"LD_PRELOAD": FAIL, "FAIL_WRITE": ".brodalf-wal", "FAIL_WRITE_AFTER": "Owl/"}
+    # The database's disk is full from the moment the file goes to the drive
+    # (a copy of the database goes there first).
+    full37 = {"LD_PRELOAD": FAIL, "FAIL_WRITE": ".brodalf-wal", "FAIL_WRITE_AFTER": "src-u37/docs/new"}
     o, e = expect(1, "U37: backup, the save refused", "backup", c37, "Owl", "--scan", env=full37,
                   err=["is on is full", "back up again"], no_any="error report")
     if reports() != before:
         bad("U37: an error report was saved for a full disk")
+    write(os.path.join(WORK, "src-u37", "docs", "newer.txt"), "newer " * 500)
+    full37["FAIL_WRITE_AFTER"] = "src-u37/docs/newer"
     o, e = expect(1, "U37: --json", "backup", c37, "Owl", "--scan", "--json", env=full37)
     j = as_json("U37: --json", o)
     if j.get("error", {}).get("kind") != "refused":
         bad("U37: --json kind is not refused\n%s" % o)
-    # The next backup records the copies the first one left, copying nothing again.
-    expect(0, "U37: the backup after", "backup", c37, "Owl", "--scan", any_="already there")
+    # The copies the first one left are found there, and nothing is copied again.
+    expect(0, "U37: the backup after", "backup", c37, "Owl", "--scan", any_="counts as backed up now")
 
 # ---- U38: a database in a folder that cannot be written --------------------------
 if want("U38"):

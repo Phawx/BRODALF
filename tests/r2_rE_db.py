@@ -152,20 +152,33 @@ if tests("cut"):
     b, db = setup("cut", n=4700)  # one full group of 4,096 copies, and more
     red = os.path.join(b, "Red")
     # Counted, not one named: which file is copied when is the folder's order.
-    kill = {"LD_PRELOAD": KILL, "KILL_AT_RENAME": ".txt", "KILL_AT_RENAME_SKIP": "4600"}
+    # As the first of the second group gets its name: a file that has its name
+    # and is not recorded is found by the next look, which then writes that.
+    kill = {"LD_PRELOAD": KILL, "KILL_AT_RENAME": ".txt", "KILL_AT_RENAME_SKIP": "4096"}
     rc, o = run("backup", db, "Red", **kill)
     if rc != -9:
         bad("cut: the backup was not killed (exit %d)\n%s" % (rc, o))
     if not os.path.exists(db + "-wal"):
         bad("cut: no log beside the file after a kill")
     was = held(os.path.dirname(db))
-    # A look takes the log in without touching it, and tells the job.
-    expect(0, "cut: status", "status", db, "Red", has="cut short")
+    kept = os.path.join(b, "kept")
+    shutil.copytree(os.path.dirname(db), kept)
+    # A look with the drive away takes the log in without touching it, and
+    # tells the job. With the drive there it goes through what is on it,
+    # once: that this was done is kept, and so the database is written.
+    os.rename(red, red + "-away")
+    expect(0, "cut: status, the drive away", "status", db, "Red", has="cut short")
     if held(os.path.dirname(db)) != was:
         bad("cut: status changed the database's folder after a kill")
+    os.rename(red + "-away", red)
+    expect(0, "cut: status", "status", db, "Red", has="cut short")
+    if os.listdir(os.path.dirname(db)) != ["c.brodalf"]:
+        bad("cut: status with the drive there did not keep that it was gone through")
     j = json.loads(run("status", db, "Red", "--json")[1].splitlines()[0])[0]
     if not 4096 <= j["files_current"] + j["files_held"] <= 4700:
         bad("cut: the group before the kill are not recorded: %r" % j)
+    shutil.rmtree(os.path.dirname(db))
+    shutil.move(kept, os.path.dirname(db))
     # The log gone, or that of another database there: said, and left alone.
     side = os.path.join(b, "aside-wal")
     os.rename(db + "-wal", side)
@@ -181,7 +194,7 @@ if tests("cut"):
     if open(db, "rb").read() != was[1]:
         bad("cut: a database refused was changed")
     shutil.move(side, db + "-wal")
-    o = expect(0, "cut: the backup again", "backup", db, "Red", has="already there")
+    o = expect(0, "cut: the backup again", "backup", db, "Red", has="604 copied")
     if os.listdir(os.path.dirname(db)) != ["c.brodalf"]:
         bad("cut: after a command ended there is %s" % os.listdir(os.path.dirname(db)))
     expect(0, "cut: check", "check", db, "Red", has="4700 read back ok, 0 damaged, 0 missing")

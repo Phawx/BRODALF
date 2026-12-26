@@ -1052,7 +1052,7 @@ static int copy_behind_cb(void *ctx, const bd_media_info *m)
         j_str("drive", m->label);
         j_bool("database_copy_failed", ws.catalog_failed_ms != 0);
         j_int("list_missing_revision", ws.catalog_failed_ms ? 0 : ws.list_missing_rev);
-        j_int("copies_its_database_copy_does_not_know", ws.catalog_misses);
+        j_int("copies_not_in_database_copy", ws.catalog_misses);
         j_bool("opens_with_earlier_passphrase", ws.opens_with_earlier);
         j_bool("newest_recovery_key_does_not_open_it", ws.opens_with_old_key);
         J_END();
@@ -7225,7 +7225,7 @@ static int print_status(void *ctx, const bd_media_info *m)
         j_int("catalog_written_ms", st.catalog_written_ms);
         j_int("catalog_failed_ms", st.catalog_failed_ms);
         j_int("list_missing_revision", st.list_missing_rev);
-        j_int("copies_its_database_copy_does_not_know", st.catalog_misses);
+        j_int("copies_not_in_database_copy", st.catalog_misses);
         j_bool("opens_with_earlier_passphrase", st.opens_with_earlier && !m->lost_ms);
         j_bool("newest_recovery_key_does_not_open_it", st.opens_with_old_key && !m->lost_ms);
         j_str("last_write_refused", st.write_refused == ENOSPC  ? "full"
@@ -9477,12 +9477,6 @@ static int cmd_recover(int argc, char **argv)
         fprintf(msg_out(), "%s in the recovered database could lead outside %s folder; %s never"
                            " restored or backed up\n", count_of(unsafe, "path", "paths"), unsafe == 1 ? "its" : "their",
                 unsafe == 1 ? "that file is" : "those files are");
-    /* The drives plugged in, first: what is whole on them and was not in that
-     * copy's list, a scan has to know, or it takes older files here for the
-     * last ones. */
-    int64_t plugged[64];
-    connect_plugged_as(cat, plugged, 64, 1);
-    bd_unlisted_look_all(cat, log_line, NULL);
     /* A scan finds which roots are where they were; a missing one is left
      * as it was, nothing in it marked deleted. */
     bd_scan_stats st;
@@ -9497,7 +9491,13 @@ static int cmd_recover(int argc, char **argv)
 #else
     g_catalog_open = 1;
 #endif
-    if (bd_scan(cat, &st, log_line, NULL) == BD_ERR_CANCELLED) {
+    /* The drives plugged in, first: what is whole on them and was not in that
+     * copy's list, a scan has to know, or it takes older files here for the
+     * last ones. */
+    int64_t plugged[64];
+    connect_plugged_as(cat, plugged, 64, 1);
+    bd_unlisted_look_all(cat, log_line, NULL);
+    if (g_stop_asked || bd_scan(cat, &st, log_line, NULL) == BD_ERR_CANCELLED) {
         free(f.tries);
         if (g_json) {
             j_str("catalog", dest);

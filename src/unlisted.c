@@ -448,7 +448,7 @@ static int by_sum(finder *f, stray *s, int sealed)
         int placed = 0;
         for (size_t k = at; k < f->n_spots && f->spots[k].h == h && !placed; k++) placed = f->v[f->spots[k].first].node == v->node;
         int worth = (placed ? 4 : 0) + (v->row != 'o' ? 2 : 0) + v->now;
-        if (worth > most) {
+        if (worth > most && (placed || !s->temp)) {
             most = worth;
             best = v;
         }
@@ -463,6 +463,12 @@ static void tell(finder *f, stray *s)
 {
     int sealed = f->encrypted;
     if (by_place(f, s, &sealed) || f->broken) return;
+    /* A file of the person's own may be named like half a copy; else it is. */
+    if (s->temp) {
+        uint64_t h = path_hash(f, s->rel);
+        size_t at = first_spot(f, h);
+        if (at == f->n_spots || f->spots[at].h != h) return;
+    }
     /* A plain drive has encrypted copies of what is in a folder set to be
      * encrypted, and a file may be named like one. */
     int maybe = !f->encrypted && ends_in(s->rel, BD_SEALED_SUFFIX);

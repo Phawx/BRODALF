@@ -258,10 +258,11 @@ static void test_note_no_change(void)
     write_file(at("n-src/Docs/new.txt"), "a new file");
     bd_scan_stats ss;
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    /* One before the first file, and one after the last. */
     REQUIRE_OK(bd_backup(cat, a, 0, &bs, quiet, NULL), cat);
-    CHECK(!bs.catalog_copy_failed && bs.catalog_revision == rev + 1);
+    CHECK(!bs.catalog_copy_failed && bs.catalog_revision == rev + 2);
     REQUIRE_OK(bd_catalog_save(cat), cat);
-    CHECK(bd_catalog_revision(cat) == rev + 1);
+    CHECK(bd_catalog_revision(cat) == rev + 2);
 
     /* Anything else is saved, the note with it. */
     bd_target t;
@@ -269,26 +270,26 @@ static void test_note_no_change(void)
     t.copies++;
     REQUIRE_OK(bd_target_set(cat, &t), cat);
     REQUIRE_OK(bd_catalog_save(cat), cat);
-    CHECK(bd_catalog_revision(cat) == rev + 2);
+    CHECK(bd_catalog_revision(cat) == rev + 3);
     bd_catalog_close(cat);
     REQUIRE_OK(bd_catalog_open(at("n/db.brodalf"), &cat), NULL);
     REQUIRE_OK(bd_media_status_get(cat, a, &ms), cat);
-    CHECK(ms.catalog_revision == rev + 1 && !ms.catalog_failed_ms);
+    CHECK(ms.catalog_revision == rev + 2 && !ms.catalog_failed_ms);
 
     /* The note is in the file, too. */
     REQUIRE_OK(bd_media_connect(cat, at("n/A"), &a, quiet, NULL), cat);
     write_file(at("n-src/Docs/newer.txt"), "a newer file");
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     REQUIRE_OK(bd_backup(cat, a, 0, &bs, quiet, NULL), cat);
-    CHECK(!bs.catalog_copy_failed && bs.catalog_revision == rev + 3);
+    CHECK(!bs.catalog_copy_failed && bs.catalog_revision == rev + 5);
     REQUIRE_OK(bd_catalog_save(cat), cat);
-    CHECK(bd_catalog_revision(cat) == rev + 3);
+    CHECK(bd_catalog_revision(cat) == rev + 5);
     REQUIRE_OK(bd_catalog_save(cat), cat);
     bd_catalog_close(cat);
     REQUIRE_OK(bd_catalog_open(at("n/db.brodalf"), &cat), NULL);
     REQUIRE_OK(bd_media_status_get(cat, a, &ms), cat);
-    CHECK(bd_catalog_revision(cat) == rev + 3);
-    CHECK(ms.catalog_revision == rev + 3 && !ms.catalog_failed_ms);
+    CHECK(bd_catalog_revision(cat) == rev + 5);
+    CHECK(ms.catalog_revision == rev + 5 && !ms.catalog_failed_ms);
 
     /* A copy that failed is kept: the drive's problem is not lost. */
     REQUIRE_OK(bd_media_connect(cat, at("n/A"), &a, quiet, NULL), cat);

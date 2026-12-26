@@ -227,7 +227,7 @@ Red  [plugged in at <W>/Red copy]
   not on it:     0 files (0 bytes)
   last backup:   <today>: 1 copied
   last check:    never
-  database copy: revision 9, written <today>
+  database copy: revision 10, written <today>
   database:      3 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   problems:      its ID turned up on another disk too, as when a drive is cloned: its copies do not count
@@ -282,6 +282,7 @@ $ status --json
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
+  "copies_not_in_database_copy": 0,
   "opens_with_earlier_passphrase": false,
   "newest_recovery_key_does_not_open_it": false,
   "last_write_refused": "",
@@ -333,10 +334,11 @@ $ status --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 9,
+  "catalog_revision": 10,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
+  "copies_not_in_database_copy": 0,
   "opens_with_earlier_passphrase": false,
   "newest_recovery_key_does_not_open_it": false,
   "last_write_refused": "",
@@ -419,6 +421,7 @@ $ status Blue --json
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
+  "copies_not_in_database_copy": 0,
   "opens_with_earlier_passphrase": false,
   "newest_recovery_key_does_not_open_it": false,
   "last_write_refused": "",
@@ -453,7 +456,7 @@ Red  [plugged in at <W>/Red copy]
   not on it:     0 files (0 bytes)
   last backup:   <today>: 1 copied
   last check:    never
-  database copy: revision 9, written <today>
+  database copy: revision 10, written <today>
   database:      3 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
   problems:      its ID turned up on another disk too, as when a drive is cloned: its copies do not count
@@ -499,10 +502,11 @@ $ status Red --json
   "last_check_ms": 0,
   "last_check_kind": "",
   "last_check_status": "",
-  "catalog_revision": 9,
+  "catalog_revision": 10,
   "catalog_written_ms": <now>,
   "catalog_failed_ms": 0,
   "list_missing_revision": 0,
+  "copies_not_in_database_copy": 0,
   "opens_with_earlier_passphrase": false,
   "newest_recovery_key_does_not_open_it": false,
   "last_write_refused": "",

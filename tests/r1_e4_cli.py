@@ -124,9 +124,9 @@ def not_the_drive():
     expect(0, ["scan", db])
     o = expect(1, ["backup", db, b + "/Amber"], has=["the database could not be written", "back up again"],
                lacks=["the drive is write-protected", "it is read-only", "make it writable"], LD_PRELOAD=FAIL, FAIL_WRITE="/blame/c.brodalf-wal",
-               FAIL_WRITE_AFTER="/Amber/", FAIL_ERRNO="EACCES")
-    o = expect(0, ["status", db], lacks=["no permission to write"])
-    expect(0, ["backup", db, b + "/Amber"], has=["already there"])
+               FAIL_WRITE_AFTER="/Home/new.txt", FAIL_ERRNO="EACCES")
+    o = expect(0, ["status", db], has=["counts as backed up now"], lacks=["no permission to write"])
+    expect(0, ["backup", db, b + "/Amber"])
 
 
 NEW = {"BRODALF_PASSPHRASE": "first pass phrase", "BRODALF_NEW_PASSPHRASE": "second pass phrase"}

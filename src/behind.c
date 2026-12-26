@@ -36,6 +36,12 @@
 #include <string.h>
 
 #define KEY "catch_up."
+/* A drive that is not lost has version v, or one plugged in. */
+#define HAS_COPY(v) BD_SQL_RESTORABLE_OWN(v)
+/* ... or may have one that is not listed: a drive was not gone through yet
+ * (unlisted.c). A file whose last version has no copy waits until it was. */
+#define MAY_BE_ON_A_DRIVE "EXISTS(SELECT 1 FROM media dm JOIN settings ds ON ds.key='unlisted_due:'||dm.id WHERE dm.retired_ms IS NULL)"
+#define MAY_HAVE_COPY(v) "(" HAS_COPY(v) " OR " MAY_BE_ON_A_DRIVE ")"
 
 static int run1(bd_catalog *cat, const char *sql, int64_t a, int64_t b)
 {
@@ -242,7 +248,7 @@ int bd_behind_marks_tidy(bd_catalog *cat)
     sqlite3_finalize(q);
     if (!any) return 0;
     return bd_exec(cat,
-                   "DELETE FROM parted WHERE kind=" BD_STR(BD_PARTED_CONTENTS) " AND (NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=parted.version_id AND c.state='ok')"
+                   "DELETE FROM parted WHERE kind=" BD_STR(BD_PARTED_CONTENTS) " AND (NOT (EXISTS(SELECT 1 FROM copies c WHERE c.version_id=parted.version_id AND c.state='ok') OR " MAY_BE_ON_A_DRIVE ")"
                    "  OR EXISTS(SELECT 1 FROM nodes n WHERE n.id=parted.node_id AND n.deleted=0 AND n.current_version_id=parted.version_id));"
                    " DELETE FROM parted WHERE kind=" BD_STR(BD_PARTED_NAME) " AND EXISTS(SELECT 1 FROM nodes n WHERE n.id=parted.node_id AND (n.deleted<>0 OR n.rel_path=parted.rel_path"
                    /* Another file has that name, and does not wait for another one itself. */
@@ -289,12 +295,6 @@ int bd_behind_look(bd_catalog *cat, int64_t source_id)
  * nor was it pointed at the folder above it, or one inside it, in this scan:
  * what is outside it now was left out on purpose. */
 #define UNKNOWN(r) "(EXISTS(SELECT 1 FROM settings ks WHERE ks.key='" KEY "'||" r ") AND " r " NOT IN (SELECT source_id FROM temp.root_shifts))"
-/* A drive that is not lost has version v, or one plugged in. */
-#define HAS_COPY(v) BD_SQL_RESTORABLE_OWN(v)
-/* ... or may have one that is not listed: a drive was not gone through yet
- * (unlisted.c). A file whose last version has no copy waits until it was. */
-#define MAY_BE_ON_A_DRIVE "EXISTS(SELECT 1 FROM media dm JOIN settings ds ON ds.key='unlisted_due:'||dm.id WHERE dm.retired_ms IS NULL)"
-#define MAY_HAVE_COPY(v) "(" HAS_COPY(v) " OR " MAY_BE_ON_A_DRIVE ")"
 /* SQL: contents v (of versions) were had by another file under the name that
  * file n has here. */
 #define HAD_HERE(n, v)                                                                                      \
@@ -403,7 +403,7 @@ static int judge(bd_catalog *cat, int64_t job, bd_scan_stats *stats, bd_log_fn l
         "INSERT INTO temp.behind_both SELECT n.id, pv.id, n.source_id, pv.first_job, n.id IN (SELECT node_id FROM look_waits)"
         " FROM temp.look_base b CROSS JOIN nodes n ON n.id=b.id JOIN versions pv ON pv.id=b.version_id JOIN versions v ON v.id=n.current_version_id"
         " WHERE b.state=0 AND n.is_dir=0 AND n.deleted=0 AND n.left_out=0 AND " BD_SQL_UNREAD("n") "=0 AND n.cloud=0 AND v.id<>pv.id"
-        " AND n.id NOT IN (SELECT id FROM temp.behind_now) AND " HAS_COPY("pv.id")
+        " AND n.id NOT IN (SELECT id FROM temp.behind_now) AND " MAY_HAVE_COPY("pv.id")
         " AND (n.id IN (SELECT node_id FROM look_waits) OR (" UNKNOWN("n.source_id")
         "  AND EXISTS(SELECT 1 FROM versions ev WHERE ev.node_id=n.id AND ev.first_job<pv.first_job)"
         "  AND (n.source_id IN (SELECT o.source_id FROM temp.behind_now x JOIN nodes o ON o.id=x.id)"

@@ -80,6 +80,7 @@ class Story:
         self.r = random.Random(seed)
         self.r2 = random.Random("more %d" % seed)  # for steps added later: the others stay as they were
         self.moves = 0
+        self.said = ""
         self.unsure = self.asked = self.only_older = False
         self.again = False
         self.stuck = set()  # what a killed catch-up put aside, and is in the way, as it said
@@ -348,12 +349,17 @@ class Story:
                 raise Wrong("%s is said to be changed here and elsewhere, and nobody changed it here" % name)
             if not self.steady or root in unsure:  # nobody looked at that folder yet
                 continue
+            # (Of a file that is on no drive the restore said so, and the scan
+            # that comes next says that it is gone.)
+            if kind == "file" and unread == "0" and name in self.free and self.said != "scan":
+                continue
             if (kind != "file" and unread != "6" and name not in now) or (kind == "file" and (name in now) != (unread != "6")):
                 raise Wrong("%s: %s %s, and it is %s" % (name, kind, unread, "there" if name in now else "not there"))
         return rows
 
     def step(self, what, kill=0.0):
         r, r2 = self.r, self.r2
+        self.said = what
         if what == "take-in":
             away = [i for i in range(self.n_drives) if i not in self.taken]
             if not away:

@@ -45,6 +45,7 @@ typedef struct {
     bd_catalog *cat;
     job_list mine, theirs;
     int64_t job; /* this one */
+    int may; /* a drive was not gone through yet for files that no list names: a version with no copy may be there (unlisted.c) */
     bd_take_in_stats *st;
     struct moving *moves; /* files that get another place, all at the end (places_give) */
     size_t n_moves, cap_moves;
@@ -395,6 +396,22 @@ static int media_join(taking *k)
 }
 
 /* After the jobs: what was found of the drives. */
+/* The drives to go through for files that no list names: those that came with
+ * this copy, those that had some, as they may be of a version that comes
+ * with it, and those they did not get to. id: the drive of the copy, when
+ * that was just done with it; else 0. */
+static int media_due(taking *k, int64_t id)
+{
+    char sql[300];
+    if (bd_exec(k->cat, "INSERT OR REPLACE INTO main.settings(key, value) SELECT 'unlisted_due:'||t.m, '1' FROM temp.take_media t JOIN main.media m ON m.id=t.m AND m.retired_ms IS NULL"
+                        " WHERE t.added OR EXISTS(SELECT 1 FROM main.settings s WHERE s.key IN ('unlisted:'||t.m, 'unlisted_seen:'||t.m))"
+                        "  OR EXISTS(SELECT 1 FROM theirs.settings s WHERE s.key='unlisted_due:'||t.t)") != 0)
+        return -1;
+    snprintf(sql, sizeof(sql), "SELECT EXISTS(SELECT 1 FROM main.media m JOIN main.settings s ON s.key='unlisted_due:'||m.id WHERE m.retired_ms IS NULL AND m.id<>%lld)", (long long)id);
+    k->may = one(k->cat, sql) == 1;
+    return 0;
+}
+
 static int media_facts(bd_catalog *cat)
 {
     char sql[2600];
@@ -1435,11 +1452,12 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
     if (!node) how = HOW_NEW;
     was now = t.v[t.n - 1]; /* as they have it, in numbers of theirs */
     if (!node && !is_dir) {
-        /* A file never backed up is only on the other PC. */
+        /* A file never backed up is only on the other PC, once each drive was
+         * gone through. */
         if (versions_take(k, id, 0, &v, &nv, &added) != 0) goto fail;
         int copied = 0;
         for (size_t i = 0; i < nv; i++) copied |= v[i].copied;
-        if (!copied) {
+        if (!copied && !k->may) {
             if (there(&now)) k->st->never_backed++;
             goto map;
         }
@@ -1458,6 +1476,7 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
 
     /* Their last contents that a drive has. */
     since_alike t_did = since_of(&t), m_did = since_of(&m);
+    for (size_t i = 0; i < nv && k->may && there(&now); i++) v[i].ok |= v[i].id == now.version;
     const their_version *last = version_of(v, nv, now.version), *want = last;
     if (last && !last->ok) {
         want = NULL;
@@ -1951,7 +1970,7 @@ static int keys_differ(bd_catalog *cat, const bd_dbheader *h)
  * backup cut off leaves them: recorded in it, as unpacked here, before it is
  * held against this database. What matches nothing it knows may be known
  * here: the drive is looked through once more afterwards. */
-static void files_unlisted(bd_catalog *cat, const char *copy, const uint8_t *key, bd_take_in_stats *stats, char uuid[64])
+static void files_unlisted(bd_catalog *cat, const char *copy, const uint8_t *key, bd_take_in_stats *stats, char uuid[64], int *through)
 {
     char *dir = bd_strdup(copy);
     size_t n = dir ? strlen(dir) : 0;
@@ -1973,6 +1992,7 @@ static void files_unlisted(bd_catalog *cat, const char *copy, const uint8_t *key
         bd_status s = bd_unlisted_find(cat, "theirs", media, dir, key, &u);
         stats->unlisted = u.taken;
         snprintf(uuid, 64, "%s", mf.media_uuid);
+        *through = s == BD_OK && u.whole;
         stats->look_again = s != BD_OK || !u.whole || u.unknown;
     }
     free(id);
@@ -1989,7 +2009,7 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
     bd_dbheader h;
     uint8_t key[32];
     char drive[64] = "";
-    int have = 0, attached = 0, bad = 0;
+    int have = 0, attached = 0, bad = 0, through = 0;
     if (!stats) stats = &local;
     memset(stats, 0, sizeof(*stats));
     memset(&k, 0, sizeof(k));
@@ -2021,7 +2041,7 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
     s = bd_copy_status(cat, copy, rc, &rep);
     if (s == BD_OK && bd_pf_attach(l.pf, cat->db, "theirs") != SQLITE_OK) s = fails(&k);
     else if (s == BD_OK) attached = 1;
-    if (s == BD_OK && sqlite3_exec(cat->db, "PRAGMA theirs.journal_mode=MEMORY", NULL, NULL, NULL) == SQLITE_OK) files_unlisted(cat, copy, have ? key : NULL, stats, drive);
+    if (s == BD_OK && sqlite3_exec(cat->db, "PRAGMA theirs.journal_mode=MEMORY", NULL, NULL, NULL) == SQLITE_OK) files_unlisted(cat, copy, have ? key : NULL, stats, drive, &through);
     int keys = s == BD_OK ? keys_differ(cat, &h) : 0;
     if (keys < 0)
         s = bd_fail(cat, BD_ERR_INVALID, "this database and the copy on the drive were each set to encrypt after they parted, with a key of its own. One database cannot open what both encrypted, "
@@ -2060,6 +2080,7 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
         /* job_as -1: what is written of the past is written here. */
         bd_history_as(cat, -1);
         if (bd_exec(cat, "PRAGMA defer_foreign_keys=ON") != 0 || media_join(&k) != 0 || roots_join(&k) != 0 || jobs_join(&k) != 0 || jobs_add(cat) != 0 || media_facts(cat) != 0 ||
+            media_due(&k, through ? bd_media_id_for_uuid(cat, drive) : 0) != 0 ||
             (k.job = job_begin(cat)) <= 0)
             s = fails(&k);
         if (s == BD_OK) s = files_take(&k);
@@ -2107,8 +2128,8 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
                 bd_unlisted_keep(cat, stats->media_id, &none);
             }
             bd_unlisted_due_set(cat, stats->media_id, stats->look_again);
-            bd_unlisted_look(cat, stats->media_id, log, log_ctx);
         }
+        bd_unlisted_look_all(cat, log, log_ctx);
         s = bd_catalog_save(cat);
     } else {
         memset(stats, 0, sizeof(*stats));

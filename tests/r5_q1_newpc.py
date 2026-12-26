@@ -503,11 +503,15 @@ class Story:
             self.step("catch-up")
             self.step("scan")
             return self.end()
-        if wrong and self.unsure and not self.asked:
+        if self.unsure and not self.asked and (wrong or any(x[2] in ("5", "6") for x in s)):
             # As it asks to, of a folder that has few of the files it should have.
             self.asked = True
             for x in ("restore", "scan", "catch-up", "scan"):
                 self.step(x)
+            if self.unsure:  # as few of them are on any drive
+                self.run("scan", self.db, *[x for root in self.roots for x in ("--gone", root)])
+                self.step("catch-up")
+                self.step("scan")
             return self.end()
         # Edited here, and renamed on the lost PC: the edit is not lost.
         for k in [k for k in wrong if k in self.mine and self.mine[k] in now.values()]:

@@ -15412,15 +15412,14 @@ msgid ""
 "Files backed up later may be on the drive although this database does not list them, and a restore does not bring them back. The copy that did not open is in %ls."
 msgstr ""
 
+msgid "No restore brings them back: look at them before you wipe the drive."
+msgstr ""
+
 #, c-format
 msgid "%.200ls: %lld file (%ls) in %.300ls: %.300ls. "
 msgid_plural "%.200ls: %lld files (%ls) in %.300ls, such as %.300ls. "
 msgstr[0] ""
 msgstr[1] ""
-
-msgid ""
-"No restore brings them back: a backup that was cut off may have left them, or they are not BRODALF's. Look at them before you wipe the drive."
-msgstr ""
 
 #, c-format
 msgid ""

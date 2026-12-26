@@ -17924,16 +17924,14 @@ msgid ""
 msgstr ""
 "Später gesicherte Dateien können auf dem Laufwerk sein, obwohl diese Datenbank sie nicht aufführt, und eine Wiederherstellung bringt sie nicht zurück. Die Kopie, die sich nicht öffnen ließ, liegt in %ls."
 
+msgid "No restore brings them back: look at them before you wipe the drive."
+msgstr "Keine Wiederherstellung bringt sie zurück: Sehen Sie sie an, bevor Sie das Laufwerk löschen."
+
 #, c-format
 msgid "%.200ls: %lld file (%ls) in %.300ls: %.300ls. "
 msgid_plural "%.200ls: %lld files (%ls) in %.300ls, such as %.300ls. "
 msgstr[0] "%.200ls: %lld Datei (%ls) in %.300ls: %.300ls. "
 msgstr[1] "%.200ls: %lld Dateien (%ls) in %.300ls, zum Beispiel %.300ls. "
-
-msgid ""
-"No restore brings them back: a backup that was cut off may have left them, or they are not BRODALF's. Look at them before you wipe the drive."
-msgstr ""
-"Keine Wiederherstellung bringt sie zurück: Eine abgebrochene Sicherung kann sie hinterlassen haben, oder sie sind nicht von BRODALF. Sehen Sie sie an, bevor Sie das Laufwerk löschen."
 
 #, c-format
 msgid ""
@@ -18262,3 +18260,4 @@ msgstr "Auch die Namen der Dateien und Ordner dort verbergen"
 
 msgid "Add it"
 msgstr "Hinzufügen"
+

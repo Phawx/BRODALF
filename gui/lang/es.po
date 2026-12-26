@@ -17873,16 +17873,14 @@ msgid ""
 msgstr ""
 "Puede haber en la unidad archivos copiados después aunque esta base de datos no los incluya, y una restauración no los recupera. La copia que no se abrió está en %ls."
 
+msgid "No restore brings them back: look at them before you wipe the drive."
+msgstr "Ninguna restauración los devuelve: míralos antes de borrar la unidad."
+
 #, c-format
 msgid "%.200ls: %lld file (%ls) in %.300ls: %.300ls. "
 msgid_plural "%.200ls: %lld files (%ls) in %.300ls, such as %.300ls. "
 msgstr[0] "%.200ls: %lld archivo (%ls) en %.300ls: %.300ls. "
 msgstr[1] "%.200ls: %lld archivos (%ls) en %.300ls, como %.300ls. "
-
-msgid ""
-"No restore brings them back: a backup that was cut off may have left them, or they are not BRODALF's. Look at them before you wipe the drive."
-msgstr ""
-"Ninguna restauración los devuelve: puede que los dejara una copia de seguridad interrumpida, o no son de BRODALF. Míralos antes de borrar la unidad."
 
 #, c-format
 msgid ""
@@ -18216,3 +18214,4 @@ msgstr "Ocultar también los nombres de los archivos y carpetas de allí"
 
 msgid "Add it"
 msgstr "Añadir"
+

@@ -40071,6 +40071,11 @@ static int64_t unlisted_words(wchar_t *out, size_t cap)
         for (char *p = u.folder; *p; p++)
             if (*p == '/') *p = '\\';
         wchar_t *folder = widen(u.folder), *one = widen(u.example);
+        if (!len) { /* first, as the row may cut the end off */
+            swprintf(out, cap, L"%ls ", T(L"No restore brings them back: look at them before you wipe the drive."));
+            out[cap - 1] = 0;
+            len = wcslen(out);
+        }
         if (len + 1 < cap) {
             swprintf(out + len, cap - len, TN(u.unknown, L"%.200ls: %lld file (%ls) in %.300ls: %.300ls. ", L"%.200ls: %lld files (%ls) in %.300ls, such as %.300ls. "), name,
                      (long long)u.unknown, size, folder ? folder : L"?", one ? one : L"?");
@@ -40080,10 +40085,6 @@ static int64_t unlisted_words(wchar_t *out, size_t cap)
         free(folder);
         free(one);
         n += u.unknown;
-    }
-    if (n && len + 1 < cap) {
-        swprintf(out + len, cap - len, L"%ls", T(L"No restore brings them back: a backup that was cut off may have left them, or they are not BRODALF's. Look at them before you wipe the drive."));
-        out[cap - 1] = 0;
     }
     return n;
 }

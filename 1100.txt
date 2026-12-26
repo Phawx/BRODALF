@@ -1,0 +1,1047 @@
+  user: Docs/a b/Brief3.v2.txt = 1283
+  user: Pics/sub/photo6.jpg = 1335
+  user: Docs/sub/tax28.txt = 1701
+  user: Docs/sub/photo29.txt = 1050666
+  user: Docs/Ünï/tax22.jpg = 2171
+  user: Docs/Ünï/tax31.txt = 1837562
+  user: Pics/a b/note21 = 2949
+  user: Pics/Ünï/note32.txt = 3005
+  user: Docs/Ünï/photo36 = 3187
+  user: Docs/sub/Brief38.txt = 3236
+  user: Pics/sub/deep/tax2 = 3280
+  user: Docs/Brief33.v2.txt = 3525
+  user: Docs/photo3.v2.txt = 3688
+  user: Docs/sub/note39.v2.txt = 1445704
+
+$ new C:\s\1100\pc\my.brodalf C:\s\1100\pc\Docs C:\s\1100\pc\Pics
+will back up ~\pc\Docs
+will back up ~\pc\Pics
+created ~\pc\my.brodalf (database c253250d-0cbb-4dc5-995b-11eb069bf56e)
+scan it next:  brodalf-cli scan ~\pc\my.brodalf
+[exit 0]
+
+$ option C:\s\1100\pc\my.brodalf reserve_mb 28
+reserve_mb      28   space kept free on every drive so the newest database always fits there
+[exit 0]
+
+$ drive C:\s\1100\pc\my.brodalf Z:\ Red --new
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test ~\pc\my.brodalf Z:\ write
+[exit 0]
+
+$ scan C:\s\1100\pc\my.brodalf
+  scanning ~\pc\Docs
+  scanning ~\pc\Pics
+scanned 14 files in 9 folders: 14 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ drive C:\s\1100\pc\my.brodalf Y:\ Blue --new
+set up Y:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test ~\pc\my.brodalf Y:\ write
+[exit 0]
+  user: Pics/sub/deep/tax2 = 3991
+  user: Docs/sub/Brief38.txt = 4355
+  user: Pics/sub/photo6.jpg = 4713
+  user: Docs/Ünï/tax22.jpg = 4879
+  user: Docs/Ünï/Brief17.jpg = 4912
+  user: Docs/sub/Brief38.txt -> re77Brief38.txt
+  user: deleted Docs/photo3.v2.txt
+
+$ backup C:\s\1100\pc\my.brodalf Blue --scan --parallel   [cut kill at 206 ms]
+
+[exit 1]
+  user: Pics/Brief1.txt = 5043
+  user: Pics/a b/note21 -> re34note21
+
+$ scan C:\s\1100\pc\my.brodalf
+  scanning ~\pc\Docs
+  scanning ~\pc\Pics
+  moved or renamed, copies kept: Pics/a b/note21 -> Pics/re34note21
+scanned 15 files in 9 folders: 1 new, 0 changed, 1 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+  user: Docs/Ünï/photo36 = 5351
+
+$ backup C:\s\1100\pc\my.brodalf Red --accept-changes   [cut pull at 406 ms]
+backup: 15 copied (4.2 MB), 0 already there, 0 failed
+1 file had changed since the scan, so it was read again and backed up as it is now
+1 empty folder made on the drive, as in the backup roots
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  15 of 15 files, 4.2 MB of 4.2 MB, on "Red"; 15 written, not read back yet
+backup 2: [....................]   0%  0 of 15 files, 0 bytes of 4.2 MB
+  # read back from the drive, + written but not read back yet: verify ~\pc\my.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+   (Blue was pulled out)
+
+$ scan C:\s\1100\pc\my.brodalf
+  scanning ~\pc\Docs
+  scanning ~\pc\Pics
+scanned 15 files in 9 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ need C:\s\1100\pc\my.brodalf
+15 of 15 files (4.2 MB) have fewer than 2 copies in 2 places
+back up to it next:
+  Blue: would help 15 files (4.2 MB), 285 MB free, room for all of it  [connected]
+  brodalf-cli backup ~\pc\my.brodalf "Blue"
+which files: brodalf-cli at-risk ~\pc\my.brodalf
+[exit 2]
+
+$ status C:\s\1100\pc\my.brodalf --json
+[{"drive":"Blue","kept_in":"","connected":true,"lost":"","files_current":0,"bytes_current":0,"files_held":0,"bytes_held":0,"counts":true,"files_behind":0,"bytes_behind":0,"files_not_here":15,"bytes_not_here":4379639,"files_stopped_roots":0,"bytes_stopped_roots":0,"deleted_kept":0,"left_out_kept":0,"old_versions":0,"old_bytes":0,"copies_bad":0,"copies_unreadable":0,"gives_read_errors":false,"copies_wiped":0,"copies_wiped_old":0,"wiped_ms":0,"copies_never_read":0,"last_backup_ms":0,"last_backup_end_ms":0,"last_backup_status":"","last_backup_files":0,"last_backup_already_there":0,"last_check_ms":0,"last_check_kind":"","last_check_status":"","catalog_revision":6,"catalog_written_ms":1798320002698,"catalog_failed_ms":0,"list_missing_revision":0,"copies_not_in_database_copy":0,"opens_with_earlier_passphrase":false,"newest_recovery_key_does_not_open_it":false,"last_write_refused":"","last_write_refused_ms":0,"uncounted":0,"plugged_in_without_id_file":false,"same_disk_as":"","drive_test":"none","database_copies":1,"database_copies_bytes":13513,"database_newest_bytes":13513,"database_copies_not_encrypted":1,"database_copies_old_passphrase":0,"brodalf_other_bytes":10715985,"counted_ms":1798320009994},{"drive":"Red","kept_in":"","connected":true,"lost":"","files_current":15,"bytes_current":4379639,"files_held":15,"bytes_held":4379639,"counts":true,"files_behind":0,"bytes_behind":0,"files_not_here":0,"bytes_not_here":0,"files_stopped_roots":0,"bytes_stopped_roots":0,"deleted_kept":0,"left_out_kept":0,"old_versions":0,"old_bytes":0,"copies_bad":0,"copies_unreadable":0,"gives_read_errors":false,"copies_wiped":0,"copies_wiped_old":0,"wiped_ms":0,"copies_never_read":15,"last_backup_ms":1798320006531,"last_backup_end_ms":1798320007424,"last_backup_status":"done","last_backup_files":15,"last_backup_already_there":0,"last_check_ms":0,"last_check_kind":"","last_check_status":"","catalog_revision":8,"catalog_written_ms":1798320007618,"catalog_failed_ms":0,"list_missing_revision":0,"copies_not_in_database_copy":0,"opens_with_earlier_passphrase":false,"newest_recovery_key_does_not_open_it":false,"last_write_refused":"","last_write_refused_ms":0,"uncounted":0,"plugged_in_without_id_file":false,"same_disk_as":"","drive_test":"none","database_copies":2,"database_copies_bytes":25720,"database_newest_bytes":15786,"database_copies_not_encrypted":2,"database_copies_old_passphrase":0,"brodalf_other_bytes":10719188,"counted_ms":1798320009996}]
+[exit 0]
+  user: Pics/a b/note2 = 5548
+  user: Docs/copy2-photo29.txt = 1050666
+  user: Pics/sub/deep/photo2.jpg = 5584
+  user: Docs/Ünï/photo36 = 5711
+
+$ backup C:\s\1100\pc\my.brodalf --plugged --scan --accept-changes   [cut kill at 210 ms]  [no passphrase]
+"Blue" is plugged in at Y:\, "Red" at Z:\
+[exit 1]
+
+$ verify C:\s\1100\pc\my.brodalf Blue   [cut kill at 63 ms]
+brodalf: A backup to "Blue", started 2026-12-26 21:20, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended. 1 other job was cut short too, named below.
+  None of what it copied was recorded. Back up to it again: the backup finds the copies already there
+  that it finished, and records them without copying them again; those it was still writing (left
+  as .brodalf-tmp files) are copied again:  brodalf-cli backup ~\pc\my.brodalf "Blue"
+brodalf: Putting a copy of the database on "Blue", started 2026-12-26 21:20, was cut short too.
+  The copy of the database there (and its list of newest copies) may be missing or behind, without
+  what was done since the last one. Back up to it again to put one there:  brodalf-cli backup ~\pc\my.brodalf "Blue"
+[exit 1]
+
+$ scan C:\s\1100\pc\my.brodalf
+brodalf: A backup to "Blue", started 2026-12-26 21:20, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended. 1 other job was cut short too, named below.
+  None of what it copied was recorded. Back up to it again: the backup finds the copies already there
+  that it finished, and records them without copying them again; those it was still writing (left
+  as .brodalf-tmp files) are copied again:  brodalf-cli backup ~\pc\my.brodalf "Blue"
+brodalf: Putting a copy of the database on "Blue", started 2026-12-26 21:20, was cut short too.
+  The copy of the database there (and its list of newest copies) may be missing or behind, without
+  what was done since the last one. Back up to it again to put one there:  brodalf-cli backup ~\pc\my.brodalf "Blue"
+  scanning ~\pc\Docs
+  scanning ~\pc\Pics
+scanned 18 files in 9 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ need C:\s\1100\pc\my.brodalf
+18 of 18 files (5.2 MB) have fewer than 2 copies in 2 places
+back up to it next:
+  Blue: would help 18 files (5.2 MB), 285 MB free, room for all of it  [connected]
+  brodalf-cli backup ~\pc\my.brodalf "Blue"
+which files: brodalf-cli at-risk ~\pc\my.brodalf
+"Blue": the database could not be copied to it at its last backup, so no copy there knows what that backup copied: back up to it again
+  brodalf-cli backup ~\pc\my.brodalf "Blue"
+[exit 2]
+
+$ status C:\s\1100\pc\my.brodalf --json
+[{"drive":"Blue","kept_in":"","connected":true,"lost":"","files_current":0,"bytes_current":0,"files_held":0,"bytes_held":0,"counts":true,"files_behind":0,"bytes_behind":0,"files_not_here":18,"bytes_not_here":5441797,"files_stopped_roots":0,"bytes_stopped_roots":0,"deleted_kept":0,"left_out_kept":0,"old_versions":0,"old_bytes":0,"copies_bad":0,"copies_unreadable":0,"gives_read_errors":false,"copies_wiped":0,"copies_wiped_old":0,"wiped_ms":0,"copies_never_read":0,"last_backup_ms":1798320010208,"last_backup_end_ms":0,"last_backup_status":"stopped","last_backup_files":0,"last_backup_already_there":0,"last_check_ms":0,"last_check_kind":"","last_check_status":"","catalog_revision":6,"catalog_written_ms":1798320002698,"catalog_failed_ms":1798320010216,"list_missing_revision":0,"copies_not_in_database_copy":0,"opens_with_earlier_passphrase":false,"newest_recovery_key_does_not_open_it":false,"last_write_refused":"","last_write_refused_ms":0,"uncounted":0,"plugged_in_without_id_file":false,"same_disk_as":"","drive_test":"none","database_copies":1,"database_copies_bytes":13513,"database_newest_bytes":13513,"database_copies_not_encrypted":1,"database_copies_old_passphrase":0,"brodalf_other_bytes":10715985,"counted_ms":1798320010737},{"drive":"Red","kept_in":"","connected":true,"lost":"","files_current":14,"bytes_current":4374288,"files_held":14,"bytes_held":4374288,"counts":true,"files_behind":1,"bytes_behind":5711,"files_not_here":3,"bytes_not_here":1061798,"files_stopped_roots":0,"bytes_stopped_roots":0,"deleted_kept":0,"left_out_kept":0,"old_versions":1,"old_bytes":5351,"copies_bad":0,"copies_unreadable":0,"gives_read_errors":false,"copies_wiped":0,"copies_wiped_old":0,"wiped_ms":0,"copies_never_read":15,"last_backup_ms":1798320006531,"last_backup_end_ms":1798320007424,"last_backup_status":"done","last_backup_files":15,"last_backup_already_there":0,"last_check_ms":0,"last_check_kind":"","last_check_status":"","catalog_revision":8,"catalog_written_ms":1798320007618,"catalog_failed_ms":0,"list_missing_revision":0,"copies_not_in_database_copy":0,"opens_with_earlier_passphrase":false,"newest_recovery_key_does_not_open_it":false,"last_write_refused":"","last_write_refused_ms":0,"uncounted":0,"plugged_in_without_id_file":false,"same_disk_as":"","drive_test":"none","database_copies":2,"database_copies_bytes":25720,"database_newest_bytes":15786,"database_copies_not_encrypted":2,"database_copies_old_passphrase":0,"brodalf_other_bytes":10719188,"counted_ms":1798320010737}]
+[exit 0]
+  user: Docs/Ünï/photo36 = 2627294
+
+$ scan C:\s\1100\pc\my.brodalf
+  scanning ~\pc\Docs
+  scanning ~\pc\Pics
+scanned 18 files in 9 folders: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ need C:\s\1100\pc\my.brodalf
+18 of 18 files (7.7 MB) have fewer than 2 copies in 2 places
+plug in next, and back up to it:
+  Blue: would help 18 files (7.7 MB), 285 MB free, room for all of it
+  brodalf-cli backup ~\pc\my.brodalf "Blue"  (once it is plugged in)
+which files: brodalf-cli at-risk ~\pc\my.brodalf
+"Blue": the database could not be copied to it at its last backup, so no copy there knows what that backup copied: back up to it again
+  brodalf-cli backup ~\pc\my.brodalf "Blue"
+[exit 2]
+
+$ status C:\s\1100\pc\my.brodalf --json
+[{"drive":"Blue","kept_in":"","connected":false,"lost":"","files_current":0,"bytes_current":0,"files_held":0,"bytes_held":0,"counts":true,"files_behind":0,"bytes_behind":0,"files_not_here":18,"bytes_not_here":8063380,"files_stopped_roots":0,"bytes_stopped_roots":0,"deleted_kept":0,"left_out_kept":0,"old_versions":0,"old_bytes":0,"copies_bad":0,"copies_unreadable":0,"gives_read_errors":false,"copies_wiped":0,"copies_wiped_old":0,"wiped_ms":0,"copies_never_read":0,"last_backup_ms":1798320010208,"last_backup_end_ms":0,"last_backup_status":"stopped","last_backup_files":0,"last_backup_already_there":0,"last_check_ms":0,"last_check_kind":"","last_check_status":"","catalog_revision":6,"catalog_written_ms":1798320002698,"catalog_failed_ms":1798320010216,"list_missing_revision":6,"copies_not_in_database_copy":0,"opens_with_earlier_passphrase":false,"newest_recovery_key_does_not_open_it":false,"last_write_refused":"","last_write_refused_ms":0,"uncounted":0,"plugged_in_without_id_file":false,"same_disk_as":"","drive_test":"none","database_copies":1,"database_copies_bytes":13513,"database_newest_bytes":13513,"database_copies_not_encrypted":1,"database_copies_old_passphrase":0,"brodalf_other_bytes":10715985,"counted_ms":1798320003303},{"drive":"Red","kept_in":"","connected":true,"lost":"","files_current":14,"bytes_current":4374288,"files_held":14,"bytes_held":4374288,"counts":true,"files_behind":1,"bytes_behind":2627294,"files_not_here":3,"bytes_not_here":1061798,"files_stopped_roots":0,"bytes_stopped_roots":0,"deleted_kept":0,"left_out_kept":0,"old_versions":1,"old_bytes":5351,"copies_bad":0,"copies_unreadable":0,"gives_read_errors":false,"copies_wiped":0,"copies_wiped_old":0,"wiped_ms":0,"copies_never_read":15,"last_backup_ms":1798320006531,"last_backup_end_ms":1798320007424,"last_backup_status":"done","last_backup_files":15,"last_backup_already_there":0,"last_check_ms":0,"last_check_kind":"","last_check_status":"","catalog_revision":8,"catalog_written_ms":1798320007618,"catalog_failed_ms":0,"list_missing_revision":0,"copies_not_in_database_copy":0,"opens_with_earlier_passphrase":false,"newest_recovery_key_does_not_open_it":false,"last_write_refused":"","last_write_refused_ms":0,"uncounted":0,"plugged_in_without_id_file":false,"same_disk_as":"","drive_test":"none","database_copies":2,"database_copies_bytes":25720,"database_newest_bytes":15786,"database_copies_not_encrypted":2,"database_copies_old_passphrase":0,"brodalf_other_bytes":10719188,"counted_ms":1798320012676}]
+[exit 0]
+  user: Pics/re34note21 -> moved/re65re34note21
+  user: deleted Docs/sub/photo29.txt
+  user: Docs/photo13.jpg = 5857
+  user: Docs/sub/deep/photo11.v2.txt = 5911
+
+$ scan C:\s\1100\pc\my.brodalf
+  scanning ~\pc\Docs
+  scanning ~\pc\Pics
+  moved or renamed, copies kept: Pics/re34note21 -> Pics/moved/re65re34note21
+scanned 19 files in 11 folders: 2 new, 0 changed, 1 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+[exit 0]
+  user: Docs/Brief33.v2.txt = 6119
+  user: Docs/Ünï/note38.txt = 6150
+  user: Docs/sub/note3 = 6332
+
+$ scan C:\s\1100\pc\my.brodalf   [cut kill at 763 ms]
+  scanning ~\pc\Docs
+  scanning ~\pc\Pics
+scanned 21 files in 11 folders: 2 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+  user: Pics/Ünï/note32.txt = 6447
+  user: Docs/Brief16.txt = 6826
+  user: Pics/sub/tax28 = 7214
+  user: Docs/sub/tax28.txt = 7264
+  user: Pics/moved/re65re34note21 = 7316
+  user: Docs/Brief4.jpg = 7658
+  user: Pics/Ünï/note32.txt = 7661
+  user: Docs/copy94-photo36 = 2627294
+  user: deleted Docs/Ünï/photo36
+  user: Docs/sub/deep/tax17.jpg = 8061
+  user: Pics/copy25-note2 = 5548
+  user: Pics/Brief37 = 8066
+  user: Docs/sub/photo19.jpg = 2105405
+  user: Docs/Ünï/Brief8.v2.txt = 8364
+  user: Pics/Brief29 = 8496
+  user: Docs/Ünï/note24.jpg = 8731
+  user: Pics/Ünï/Brief35.txt = 8856
+  user: Pics/copy86-photo2.jpg = 5584
+  user: Pics/sub/photo32 = 9037
+
+$ backup C:\s\1100\pc\my.brodalf --plugged   [cut pull at 291 ms]
+"Red" is plugged in at Z:\
+  source file missing, scan again: ~\pc\Docs\Ünï\photo36
+Red: 8 copied (1 MB), 0 already there, 1 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++........]  62%  20 of 21 files, 4.2 MB of 6.7 MB, on "Red"; 20 written, not read back yet
+backup 2: [....................]   0%  0 of 21 files, 0 bytes of 6.7 MB
+  # read back from the drive, + written but not read back yet: verify ~\pc\my.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 2]
+   (Red was pulled out)
+leted...                
+91 percent completed....               
+100 percent completed.....              
+50 percent completed......             
+File and folder verification is complete.
+
+Windows has scanned the file system and found no problems.
+No further action is required.
+
+    121600 KB total disk space.
+     15936 KB in 37 files.
+        64 KB in 16 indexes.
+         0 KB in bad sectors.
+        12 KB in use by the system.
+    105588 KB available on disk.
+
+      4096 bytes in each allocation unit.
+     30400 total allocation units on disk.
+     26397 allocation units available on disk.
+
+  user: deleted Pics/Brief37
+  user: Pics/copy58-Brief35.txt = 8856
+  user: Pics/sub/deep/photo2.jpg = 9134
+  user: Pics/copy86-photo2.jpg -> sub/re44copy86-photo2.jpg
+  user: Docs/Ünï/Brief8.v2.txt = 9411
+  user: Pics/sub/deep/photo2.jpg = 9741
+  user: Pics/sub/tax40.txt = 9930
+
+$ scan C:\s\1100\pc\my.brodalf
+  scanning ~\pc\Docs
+  scanning ~\pc\Pics
+  moved or renamed, copies kept: Docs/Ünï/photo36 -> Docs/copy94-photo36
+scanned 35 files in 11 folders: 12 new, 4 changed, 1 moved or renamed, 0 deleted, 0 skipped, 0 errors
+2 files are not new: each is the same as a file already backed up, and they get copies
+of their own at the next backup
+[exit 0]
+  user: deleted Pics/Brief29
+  user: Docs/a b/tax37.jpg = 1320790
+  user: Pics/Brief1.txt = 10122
+  user: deleted Pics/Brief1.txt
+
+$ backup C:\s\1100\pc\my.brodalf Red --scan --accept-changes   [cut pull at 269 ms]
+  scanning ~\pc\Docs
+  scanning ~\pc\Pics
+scanned 34 files in 11 folders: 1 new, 0 changed, 0 moved or renamed, 2 deleted, 0 skipped, 0 errors
+2 files were deleted from their folders (1 of them was never backed up); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+
+backup: 19 copied (5.9 MB), 0 already there, 0 failed
+3 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  34 of 34 files, 10 MB of 10 MB, on "Red"; 34 written, not read back yet
+backup 2: [....................]   0%  0 of 34 files, 0 bytes of 10 MB
+  # read back from the drive, + written but not read back yet: verify ~\pc\my.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+   (Blue was pulled out)
+d.                  
+64 percent completed..                 
+99 percent completed...                
+100 percent completed....               
+File and folder verification is complete.
+
+Windows has scanned the file system and found no problems.
+No further action is required.
+
+  309,264,384 bytes total disk space.
+        4,096 bytes in 1 hidden files.
+        8,192 bytes in 2 folders.
+   10,747,904 bytes in 8 files.
+  298,500,096 bytes available on disk.
+
+        4,096 bytes in each allocation unit.
+       75,504 total allocation units on disk.
+       72,876 allocation units available on disk.
+
+
+######## the PC is gone
+
+$ recover Y:\ C:\s\1100\pc\my.brodalf   [cut kill at 138 ms]
+
+[exit 1]
+
+$ recover Y:\ C:\s\1100\pc\my.brodalf
+looking for database copies in Y:\
+  database c253250d-0cbb-4dc5-995b-11eb069bf56e: revision 6, saved 2026-12-26 21:20 (Y:/BRODALF/c253250d-0cbb-4dc5-995b-11eb069bf56e/catalog-r00000006-2416cb52.brodalf)
+    14 files in Docs, Pics
+  scanning ~\pc\Docs
+  backup root ~\pc\Docs is not reachable; skipped (nothing marked deleted)
+  scanning ~\pc\Pics
+  backup root ~\pc\Pics is not reachable; skipped (nothing marked deleted)
+recovered the database to ~\pc\my.brodalf from Y:/BRODALF/c253250d-0cbb-4dc5-995b-11eb069bf56e/catalog-r00000006-2416cb52.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as it is not plugged in: "Red". If it was backed up after 2026-12-26 21:20, it holds a newer
+copy of the database: plug it in, and bring in what that knows:  brodalf-cli take-in ~\pc\my.brodalf <drive>
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check ~\pc\my.brodalf "Blue"
+  brodalf-cli check ~\pc\my.brodalf "Red"
+  Docs was at ~\pc\Docs, which is not there now (no drive has a copy of any of them)
+  Pics was at ~\pc\Pics, which is not there now (no drive has a copy of any of them)
+point those at where they are now with root-move
+[exit 0]
+
+$ roots C:\s\1100\pc\my.brodalf
+Docs                       10 files 4.2 MB     scanned 2026-12-26 21:20 ~\pc\Docs  [not found: left out of backups]
+Pics                        4 files 10 KB      scanned 2026-12-26 21:20 ~\pc\Pics  [not found: left out of backups]
+[exit 0]
+
+$ backup C:\s\1100\pc\my.brodalf Blue
+  backup root ~\pc\Docs is left out of this backup: its folder cannot be found
+  backup root ~\pc\Pics is left out of this backup: its folder cannot be found
+backup: nothing to back up
+the full copies now:
+backup 1: [....................]   0%  0 of 14 files, 0 bytes of 4.2 MB
+backup 2: [....................]   0%  0 of 14 files, 0 bytes of 4.2 MB
+[exit 2]
+
+$ take-in C:\s\1100\pc\my.brodalf Blue
+this database knows all that the copy knows: nothing to bring in
+[exit 0]
+
+$ take-in C:\s\1100\pc\my.brodalf Red
+brought in: 4 backups with 34 versions and 42 copies on the drives. No file on this PC or on a drive was changed
+[exit 0]
+
+$ restore C:\s\1100\pc\my.brodalf C:\s\1100\pc\Docs --root Docs
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into ~\pc\Docs (the files go straight in, in their folders)
+restore: 21 restored (10 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ restore C:\s\1100\pc\my.brodalf C:\s\1100\pc\Pics --root Pics
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into ~\pc\Pics (the files go straight in, in their folders)
+restore: 13 restored (92 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ scan C:\s\1100\pc\my.brodalf
+  scanning ~\pc\Docs
+  scanning ~\pc\Pics
+scanned 34 files in 11 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ catch-up C:\s\1100\pc\my.brodalf
+every file here is up to date with its last backup, or changed since
+[exit 0]
+
+$ scan C:\s\1100\pc\my.brodalf
+  scanning ~\pc\Docs
+  scanning ~\pc\Pics
+scanned 34 files in 11 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ need C:\s\1100\pc\my.brodalf
+34 of 34 files (10 MB) have fewer than 2 copies in 2 places
+back up to it next:
+  Blue: would help 34 files (10 MB), 285 MB free, room for all of it  [connected]
+  brodalf-cli backup ~\pc\my.brodalf "Blue"
+which files: brodalf-cli at-risk ~\pc\my.brodalf
+[exit 2]
+
+$ status C:\s\1100\pc\my.brodalf
+Blue  [plugged in at Y:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     34 files (10 MB)
+  last backup:   2026-12-26 21:20: 0 copied
+  last check:    never
+  database copy: revision 6, written 2026-12-26 21:20
+  database:      1 copy of the database (13 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Red  [plugged in at Z:\]
+  up to date:    34 files (10 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    2 deleted files, 6 older versions (22 KB)
+  last backup:   2026-12-26 21:20: 19 copied
+  last check:    never
+  database copy: revision 18, written 2026-12-26 21:20
+  database:      4 copies of the database (65 KB; the newest 22 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 42 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  34 of 34 files, 10 MB of 10 MB, on "Red"; 34 written, not read back yet
+backup 2: [....................]   0%  0 of 34 files, 0 bytes of 10 MB
+  # read back from the drive, + written but not read back yet: verify ~\pc\my.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ export C:\s\1100\pc\my.brodalf C:\s\1100\x.csv --replace
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs a b\Brief3.v2.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs a b\tax37.jpg --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs Brief16.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs Brief33.v2.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs Brief4.jpg --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs copy2-photo29.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs copy94-photo36 --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs photo13.jpg --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs photo3.v2.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs re77Brief38.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs sub\Brief38.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs sub\deep\photo11.v2.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs sub\deep\tax17.jpg --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs sub\note3 --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs sub\note39.v2.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs sub\photo19.jpg --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs sub\photo29.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs sub\tax28.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs Ünï\Brief17.jpg --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs Ünï\Brief8.v2.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs Ünï\note24.jpg --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs Ünï\note38.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs Ünï\tax22.jpg --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs Ünï\tax31.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics a b\note2 --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics Brief1.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics copy25-note2 --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics copy58-Brief35.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics moved\re65re34note21 --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics sub\deep\photo2.jpg --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics sub\deep\tax2 --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics sub\photo32 --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics sub\photo6.jpg --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics sub\re44copy86-photo2.jpg --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics sub\tax28 --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics sub\tax40.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics Ünï\Brief35.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics Ünï\note32.txt --json
+[exit 0]
+
+$ restore-version C:\s\1100\pc\my.brodalf Docs Ünï/tax31.txt 1 C:\s\1100\out
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restore: 1 restored (1.8 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ restore-version C:\s\1100\pc\my.brodalf Pics Ünï/Brief35.txt 1 C:\s\1100\out
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restore: 1 restored (8.6 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ restore-version C:\s\1100\pc\my.brodalf Docs a b/Brief3.v2.txt 1 C:\s\1100\out
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restore: 1 restored (1.3 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ restore-version C:\s\1100\pc\my.brodalf Docs Brief33.v2.txt 1 C:\s\1100\out
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restore: 1 restored (3.4 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ restore-version C:\s\1100\pc\my.brodalf Docs sub/note3 1 C:\s\1100\out
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restore: 1 restored (6.2 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ restore-version C:\s\1100\pc\my.brodalf Pics sub/deep/tax2 2 C:\s\1100\out
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restore: 1 restored (3.9 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ scan C:\s\1100\pc\my.brodalf
+  scanning ~\pc\Docs
+  scanning ~\pc\Pics
+scanned 34 files in 11 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ need C:\s\1100\pc\my.brodalf
+34 of 34 files (10 MB) have fewer than 2 copies in 2 places
+back up to it next:
+  Blue: would help 34 files (10 MB), 285 MB free, room for all of it  [connected]
+  brodalf-cli backup ~\pc\my.brodalf "Blue"
+which files: brodalf-cli at-risk ~\pc\my.brodalf
+[exit 2]
+
+$ status C:\s\1100\pc\my.brodalf --json
+[{"drive":"Blue","kept_in":"","connected":true,"lost":"","files_current":0,"bytes_current":0,"files_held":0,"bytes_held":0,"counts":true,"files_behind":0,"bytes_behind":0,"files_not_here":34,"bytes_not_here":10575165,"files_stopped_roots":0,"bytes_stopped_roots":0,"deleted_kept":0,"left_out_kept":0,"old_versions":0,"old_bytes":0,"copies_bad":0,"copies_unreadable":0,"gives_read_errors":false,"copies_wiped":0,"copies_wiped_old":0,"wiped_ms":0,"copies_never_read":0,"last_backup_ms":1798320029143,"last_backup_end_ms":1798320029155,"last_backup_status":"done","last_backup_files":0,"last_backup_already_there":0,"last_check_ms":0,"last_check_kind":"","last_check_status":"","catalog_revision":6,"catalog_written_ms":1798320004000,"catalog_failed_ms":0,"list_missing_revision":0,"copies_not_in_database_copy":0,"opens_with_earlier_passphrase":false,"newest_recovery_key_does_not_open_it":false,"last_write_refused":"","last_write_refused_ms":0,"uncounted":0,"plugged_in_without_id_file":false,"same_disk_as":"","drive_test":"none","database_copies":1,"database_copies_bytes":13513,"database_newest_bytes":13513,"database_copies_not_encrypted":1,"database_copies_old_passphrase":0,"brodalf_other_bytes":10715985,"counted_ms":1798320038572},{"drive":"Red","kept_in":"","connected":true,"lost":"","files_current":34,"bytes_current":10575165,"files_held":34,"bytes_held":10575165,"counts":true,"files_behind":0,"bytes_behind":0,"files_not_here":0,"bytes_not_here":0,"files_stopped_roots":0,"bytes_stopped_roots":0,"deleted_kept":2,"left_out_kept":0,"old_versions":6,"old_bytes":22115,"copies_bad":0,"copies_unreadable":0,"gives_read_errors":false,"copies_wiped":0,"copies_wiped_old":0,"wiped_ms":0,"copies_never_read":42,"last_backup_ms":1798320020868,"last_backup_end_ms":1798320021437,"last_backup_status":"done","last_backup_files":19,"last_backup_already_there":0,"last_check_ms":0,"last_check_kind":"","last_check_status":"","catalog_revision":18,"catalog_written_ms":1798320022000,"catalog_failed_ms":0,"list_missing_revision":0,"copies_not_in_database_copy":0,"opens_with_earlier_passphrase":false,"newest_recovery_key_does_not_open_it":false,"last_write_refused":"","last_write_refused_ms":0,"uncounted":0,"plugged_in_without_id_file":false,"same_disk_as":"","drive_test":"none","database_copies":4,"database_copies_bytes":66632,"database_newest_bytes":22379,"database_copies_not_encrypted":4,"database_copies_old_passphrase":0,"brodalf_other_bytes":10730005,"counted_ms":1798320038572}]
+[exit 0]
+  user: Pics/Ünï/tax23.jpg = 10162
+  user: Docs/Brief4.jpg -> re27Brief4.jpg
+  user: Pics/Ünï/tax32.txt = 10235
+  user: deleted Docs/Ünï/Brief8.v2.txt
+  user: Pics/copy25-note2 -> re16copy25-note2
+  user: deleted Docs/sub/note3
+
+$ scan C:\s\1100\pc\my.brodalf
+  scanning ~\pc\Docs
+  scanning ~\pc\Pics
+  moved or renamed, copies kept: Docs/Brief4.jpg -> Docs/re27Brief4.jpg
+  moved or renamed, copies kept: Pics/copy25-note2 -> Pics/re16copy25-note2
+scanned 34 files in 11 folders: 2 new, 0 changed, 2 moved or renamed, 2 deleted, 0 skipped, 0 errors
+2 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+[exit 0]
+
+$ backup C:\s\1100\pc\my.brodalf Red --scan
+  scanning ~\pc\Docs
+  scanning ~\pc\Pics
+scanned 34 files in 11 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 2 copied (20 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  34 of 34 files, 10 MB of 10 MB, on "Red"; 34 written, not read back yet
+backup 2: [....................]   0%  0 of 34 files, 0 bytes of 10 MB
+  # read back from the drive, + written but not read back yet: verify ~\pc\my.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+  user: deleted Docs/sub/deep/tax17.jpg
+
+$ backup C:\s\1100\pc\my.brodalf --plugged   [cut kill at 80 ms]
+"Blue" is plugged in at Y:\
+[exit 1]
+  user: deleted Docs/copy2-photo29.txt
+  user: Pics/sub/tax28 = 10314
+  user: Docs/copy22-tax22.jpg = 4879
+  user: Docs/a b/Brief35 = 10556
+  user: Docs/copy45-Brief3.v2.txt = 1283
+  user: Pics/Ünï/note32.txt = 10623
+
+$ backup C:\s\1100\pc\my.brodalf Blue --scan --parallel --accept-changes   [cut pull at 64 ms]
+brodalf: A backup to "Blue", started 2026-12-26 21:20, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended. 1 other job was cut short too, named below.
+  None of what it copied was recorded. Back up to it again: the backup finds the copies already there
+  that it finished, and records them without copying them again; those it was still writing (left
+  as .brodalf-tmp files) are copied again:  brodalf-cli backup ~\pc\my.brodalf "Blue"
+brodalf: Putting a copy of the database on "Blue", started 2026-12-26 21:20, was cut short too.
+  The copy of the database there (and its list of newest copies) may be missing or behind, without
+  what was done since the last one. Back up to it again to put one there:  brodalf-cli backup ~\pc\my.brodalf "Blue"
+  scanning ~\pc\Docs
+  scanning ~\pc\Pics
+scanned 35 files in 11 folders: 1 new, 2 changed, 0 moved or renamed, 2 deleted, 0 skipped, 0 errors
+2 files are not new: each is the same as a file already backed up, and they get copies
+of their own at the next backup
+2 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+
+backup: 35 copied (9.1 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  35 of 35 files, 9.1 MB of 9.1 MB, on "Blue"; 35 written, not read back yet
+backup 2: [+++++++++++++++++++.]  99%  30 of 35 files, 9.1 MB of 9.1 MB, on "Red"; 30 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify ~\pc\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+   (Red was pulled out)
+leted....               
+94 percent completed.....              
+100 percent completed......             
+50 percent completed.                  
+File and folder verification is complete.
+
+Windows has scanned the file system and found no problems.
+No further action is required.
+
+    121600 KB total disk space.
+     22100 KB in 64 files.
+        88 KB in 22 indexes.
+         0 KB in bad sectors.
+        12 KB in use by the system.
+     99400 KB available on disk.
+
+      4096 bytes in each allocation unit.
+     30400 total allocation units on disk.
+     24850 allocation units available on disk.
+
+
+$ leftovers C:\s\1100\pc\my.brodalf Red --remove --yes
+no half-written files on "Red"
+[exit 0]
+  user: Docs/Ünï/photo27 = 10957
+  user: Docs/Ünï/Brief17.jpg = 11142
+  user: Docs/sub/tax28.txt -> re1tax28.txt
+  user: Docs/a b/photo12.jpg = 2763870
+  user: deleted Docs/Brief33.v2.txt
+  user: Pics/sub/tax28 = 11707
+  user: Pics/a b/photo27.v2.txt = 11775
+  user: Pics/sub/photo32 = 12056
+  user: deleted Docs/sub/note39.v2.txt
+
+$ backup C:\s\1100\pc\my.brodalf Red   [cut kill at 295 ms]  [no passphrase]
+
+[exit 1]
+  user: Pics/sub/note30 = 1585185
+  user: Docs/re77Brief38.txt = 12561
+  user: Docs/re1tax28.txt = 12931
+  user: Pics/copy58-Brief35.txt = 12955
+  user: Pics/moved/re65re34note21 = 13026
+  user: Docs/copy22-tax22.jpg = 13146
+  user: Docs/sub/photo19.jpg = 13335
+  user: Docs/sub/deep/tax5.txt = 13452
+  user: Pics/sub/photo6.jpg = 13800
+  user: Docs/a b/photo12.jpg = 14095
+  user: Pics/a b/note4.jpg = 14216
+
+$ backup C:\s\1100\pc\my.brodalf --plugged --scan --accept-changes   [cut pull at 213 ms]
+brodalf: A backup to "Red", started 2026-12-26 21:20, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  None of what it copied was recorded. Back up to it again: the backup finds the copies already there
+  that it finished, and records them without copying them again; those it was still writing (left
+  as .brodalf-tmp files) are copied again:  brodalf-cli backup ~\pc\my.brodalf "Red"
+  4 whole files on "Red" were not in this database's list, as a backup to it was cut off: they count as backed up now
+"Blue" is plugged in at Y:\, "Red" at Z:\
+  scanning ~\pc\Docs
+  scanning ~\pc\Pics
+scanned 39 files in 11 folders: 7 new, 9 changed, 0 moved or renamed, 3 deleted, 0 skipped, 0 errors
+note: 1 file (11 KB) on "Red" is no version of a file that this database knows, so no restore
+brings it back: a backup cut off may have left it, or it is not BRODALF's. In
+Z:/BRODALF/c253250d-0cbb-4dc5-995b-11eb069bf56e
+it is .versions/Pics/sub/tax28.v3
+look at them before you wipe the drive. Once that is dealt with:  brodalf-cli catch-up ~\pc\my.brodalf --keep
+3 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+
+Blue: 16 copied (1.7 MB), 0 already there, 0 failed
+9 went alongside an older copy (under .versions), so nothing was overwritten
+Red: 15 copied (1.7 MB), 1 already there, 0 failed
+8 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  39 of 39 files, 7.3 MB of 7.3 MB, on "Red"; 38 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  39 of 39 files, 7.3 MB of 7.3 MB, on "Blue"; 39 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify ~\pc\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+   (Blue was pulled out)
+
+######## the PC is gone
+
+$ recover Z:\ C:\s\1100\pc\my.brodalf
+looking for database copies in Z:\
+  database c253250d-0cbb-4dc5-995b-11eb069bf56e: revision 23, saved 2026-12-26 21:20 (Z:/BRODALF/c253250d-0cbb-4dc5-995b-11eb069bf56e/catalog-r00000023-eaa0263e.brodalf)
+    39 files in Docs, Pics
+  scanning ~\pc\Docs
+  backup root ~\pc\Docs is not reachable; skipped (nothing marked deleted)
+  scanning ~\pc\Pics
+  backup root ~\pc\Pics is not reachable; skipped (nothing marked deleted)
+recovered the database to ~\pc\my.brodalf from Z:/BRODALF/c253250d-0cbb-4dc5-995b-11eb069bf56e/catalog-r00000023-eaa0263e.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as it is not plugged in: "Blue". If it was backed up after 2026-12-26 21:20, it holds a newer
+copy of the database: plug it in, and bring in what that knows:  brodalf-cli take-in ~\pc\my.brodalf <drive>
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check ~\pc\my.brodalf "Blue"
+  brodalf-cli check ~\pc\my.brodalf "Red"
+  Docs was at ~\pc\Docs, which is not there now
+  Pics was at ~\pc\Pics, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+$ roots C:\s\1100\pc\my.brodalf
+Docs                       21 files 5.7 MB     scanned 2026-12-26 21:20 ~\pc\Docs  [not found: left out of backups]
+Pics                       18 files 1.7 MB     scanned 2026-12-26 21:20 ~\pc\Pics  [not found: left out of backups]
+[exit 0]
+
+$ catch-up C:\s\1100\pc\my.brodalf   [cut kill at 65 ms]
+
+[exit 1]
+
+$ scan C:\s\1100\pc\my.brodalf
+  scanning ~\pc\Docs
+  backup root ~\pc\Docs is not reachable; skipped (nothing marked deleted)
+  scanning ~\pc\Pics
+  backup root ~\pc\Pics is not reachable; skipped (nothing marked deleted)
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+2 backup roots were not found and were left as they were: plug in their drive, or say where
+they are now with root-move (roots shows which)
+[exit 2]
+
+$ take-in C:\s\1100\pc\my.brodalf Red
+this database knows all that the copy knows: nothing to bring in
+[exit 0]
+
+$ take-in C:\s\1100\pc\my.brodalf Y:\
+this database knows all that the copy knows: nothing to bring in
+[exit 0]
+
+$ restore C:\s\1100\pc\my.brodalf C:\s\1100\pc\Docs --root Docs
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into ~\pc\Docs (the files go straight in, in their folders)
+restore: 21 restored (5.7 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ restore C:\s\1100\pc\my.brodalf C:\s\1100\pc\Pics --root Pics
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into ~\pc\Pics (the files go straight in, in their folders)
+restore: 18 restored (1.7 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ scan C:\s\1100\pc\my.brodalf
+  scanning ~\pc\Docs
+  scanning ~\pc\Pics
+scanned 39 files in 11 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ catch-up C:\s\1100\pc\my.brodalf
+every file here is up to date with its last backup, or changed since
+[exit 0]
+
+$ scan C:\s\1100\pc\my.brodalf
+  scanning ~\pc\Docs
+  scanning ~\pc\Pics
+scanned 39 files in 11 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ need C:\s\1100\pc\my.brodalf
+0 of 39 files (0 bytes) have fewer than 2 copies in 2 places
+"Red": its list of where each file's newest copy is misses revision 20 of the database: back up to it again
+  brodalf-cli backup ~\pc\my.brodalf "Red"
+[exit 0]
+
+$ status C:\s\1100\pc\my.brodalf
+Blue  [plugged in at Y:\]
+  up to date:    39 files (7.3 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    3 deleted files, 9 older versions (2.1 MB)
+  last backup:   2026-12-26 21:20: 16 copied
+  last check:    never
+  database copy: revision 22, written 2026-12-26 21:20
+  database:      3 copies of the database (69 KB; the newest 30 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 51 copies written, not read back from the drive yet
+
+Red  [plugged in at Z:\]
+  up to date:    39 files (7.3 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    9 deleted files, 16 older versions (2.1 MB)
+  last backup:   2026-12-26 21:20: 15 copied, 1 already there
+  last check:    never
+  database copy: revision 23, written 2026-12-26 21:20
+  database:      7 copies of the database (146 KB; the newest 30 KB)
+                 one more at each backup; none is ever removed, so they add up
+  problems:      the list of where each file's newest copy is was not written to it with the database's
+                 copy (revision 20), so the list there is an older one: back up to it again to write one
+  not read back: 63 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  39 of 39 files, 7.3 MB of 7.3 MB, on "Red"; 38 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  39 of 39 files, 7.3 MB of 7.3 MB, on "Blue"; 39 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify ~\pc\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ export C:\s\1100\pc\my.brodalf C:\s\1100\x.csv --replace
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs a b\Brief3.v2.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs a b\Brief35 --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs a b\photo12.jpg --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs a b\tax37.jpg --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs Brief16.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs Brief33.v2.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs copy2-photo29.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs copy22-tax22.jpg --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs copy45-Brief3.v2.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs copy94-photo36 --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs photo13.jpg --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs photo3.v2.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs re1tax28.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs re27Brief4.jpg --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs re77Brief38.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs sub\Brief38.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs sub\deep\photo11.v2.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs sub\deep\tax17.jpg --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs sub\deep\tax5.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs sub\note3 --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs sub\note39.v2.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs sub\photo19.jpg --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs sub\photo29.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs sub\tax28.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs Ünï\Brief17.jpg --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs Ünï\Brief8.v2.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs Ünï\note24.jpg --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs Ünï\note38.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs Ünï\photo27 --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs Ünï\tax22.jpg --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Docs Ünï\tax31.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics a b\note2 --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics a b\note4.jpg --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics a b\photo27.v2.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics Brief1.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics copy58-Brief35.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics moved\re65re34note21 --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics re16copy25-note2 --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics sub\deep\photo2.jpg --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics sub\deep\tax2 --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics sub\note30 --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics sub\photo32 --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics sub\photo6.jpg --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics sub\re44copy86-photo2.jpg --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics sub\tax28 --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics sub\tax40.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics Ünï\Brief35.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics Ünï\note32.txt --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics Ünï\tax23.jpg --json
+[exit 0]
+
+$ versions C:\s\1100\pc\my.brodalf Pics Ünï\tax32.txt --json
+[exit 0]
+
+$ restore-version C:\s\1100\pc\my.brodalf Docs copy22-tax22.jpg 2 C:\s\1100\out
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restore: 1 restored (13 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ restore-version C:\s\1100\pc\my.brodalf Docs photo13.jpg 1 C:\s\1100\out
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restore: 1 restored (5.7 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ restore-version C:\s\1100\pc\my.brodalf Pics Ünï/note32.txt 3 C:\s\1100\out
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restore: 1 restored (10 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ restore-version C:\s\1100\pc\my.brodalf Pics Brief1.txt 1 C:\s\1100\out
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restore: 1 restored (4.9 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ restore-version C:\s\1100\pc\my.brodalf Docs Ünï/Brief17.jpg 2 C:\s\1100\out
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restore: 1 restored (11 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ restore-version C:\s\1100\pc\my.brodalf Pics copy58-Brief35.txt 1 C:\s\1100\out
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restore: 1 restored (8.6 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ scan C:\s\1100\pc\my.brodalf
+  scanning ~\pc\Docs
+  scanning ~\pc\Pics
+scanned 39 files in 11 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ need C:\s\1100\pc\my.brodalf
+0 of 39 files (0 bytes) have fewer than 2 copies in 2 places
+"Red": its list of where each file's newest copy is misses revision 20 of the database: back up to it again
+  brodalf-cli backup ~\pc\my.brodalf "Red"
+[exit 0]
+
+$ status C:\s\1100\pc\my.brodalf --json
+[{"drive":"Blue","kept_in":"","connected":true,"lost":"","files_current":39,"bytes_current":7701337,"files_held":39,"bytes_held":7701337,"counts":true,"files_behind":0,"bytes_behind":0,"files_not_here":0,"bytes_not_here":0,"files_stopped_roots":0,"bytes_stopped_roots":0,"deleted_kept":3,"left_out_kept":0,"old_versions":9,"old_bytes":2159787,"copies_bad":0,"copies_unreadable":0,"gives_read_errors":false,"copies_wiped":0,"copies_wiped_old":0,"wiped_ms":0,"copies_never_read":51,"last_backup_ms":1798320049835,"last_backup_end_ms":1798320050197,"last_backup_status":"done","last_backup_files":16,"last_backup_already_there":0,"last_check_ms":0,"last_check_kind":"","last_check_status":"","catalog_revision":22,"catalog_written_ms":1798320050383,"catalog_failed_ms":0,"list_missing_revision":0,"copies_not_in_database_copy":0,"opens_with_earlier_passphrase":false,"newest_recovery_key_does_not_open_it":false,"last_write_refused":"","last_write_refused_ms":0,"uncounted":0,"plugged_in_without_id_file":false,"same_disk_as":"","drive_test":"none","database_copies":3,"database_copies_bytes":70652,"database_newest_bytes":30427,"database_copies_not_encrypted":3,"database_copies_old_passphrase":0,"brodalf_other_bytes":10728759,"counted_ms":1798320074109},{"drive":"Red","kept_in":"","connected":true,"lost":"","files_current":39,"bytes_current":7701337,"files_held":39,"bytes_held":7701337,"counts":true,"files_behind":0,"bytes_behind":0,"files_not_here":0,"bytes_not_here":0,"files_stopped_roots":0,"bytes_stopped_roots":0,"deleted_kept":9,"left_out_kept":0,"old_versions":16,"old_bytes":2186463,"copies_bad":0,"copies_unreadable":0,"gives_read_errors":false,"copies_wiped":0,"copies_wiped_old":0,"wiped_ms":0,"copies_never_read":63,"last_backup_ms":1798320050496,"last_backup_end_ms":1798320050761,"last_backup_status":"done","last_backup_files":15,"last_backup_already_there":1,"last_check_ms":0,"last_check_kind":"","last_check_status":"","catalog_revision":23,"catalog_written_ms":1798320052000,"catalog_failed_ms":0,"list_missing_revision":20,"copies_not_in_database_copy":0,"opens_with_earlier_passphrase":false,"newest_recovery_key_does_not_open_it":false,"last_write_refused":"","last_write_refused_ms":0,"uncounted":0,"plugged_in_without_id_file":false,"same_disk_as":"","drive_test":"none","database_copies":7,"database_copies_bytes":149131,"database_newest_bytes":31162,"database_copies_not_encrypted":7,"database_copies_old_passphrase":0,"brodalf_other_bytes":10746685,"counted_ms":1798320074109}]
+[exit 0]
+
+$ scan C:\s\1100\pc\my.brodalf
+  scanning ~\pc\Docs
+  scanning ~\pc\Pics
+scanned 39 files in 11 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ need C:\s\1100\pc\my.brodalf
+0 of 39 files (0 bytes) have fewer than 2 copies in 2 places
+"Red": its list of where each file's newest copy is misses revision 20 of the database: back up to it again
+  brodalf-cli backup ~\pc\my.brodalf "Red"
+[exit 0]
+
+$ status C:\s\1100\pc\my.brodalf --json
+[{"drive":"Blue","kept_in":"","connected":true,"lost":"","files_current":39,"bytes_current":7701337,"files_held":39,"bytes_held":7701337,"counts":true,"files_behind":0,"bytes_behind":0,"files_not_here":0,"bytes_not_here":0,"files_stopped_roots":0,"bytes_stopped_roots":0,"deleted_kept":3,"left_out_kept":0,"old_versions":9,"old_bytes":2159787,"copies_bad":0,"copies_unreadable":0,"gives_read_errors":false,"copies_wiped":0,"copies_wiped_old":0,"wiped_ms":0,"copies_never_read":51,"last_backup_ms":1798320049835,"last_backup_end_ms":1798320050197,"last_backup_status":"done","last_backup_files":16,"last_backup_already_there":0,"last_check_ms":0,"last_check_kind":"","last_check_status":"","catalog_revision":22,"catalog_written_ms":1798320050383,"catalog_failed_ms":0,"list_missing_revision":0,"copies_not_in_database_copy":0,"opens_with_earlier_passphrase":false,"newest_recovery_key_does_not_open_it":false,"last_write_refused":"","last_write_refused_ms":0,"uncounted":0,"plugged_in_without_id_file":false,"same_disk_as":"","drive_test":"none","database_copies":3,"database_copies_bytes":70652,"database_newest_bytes":30427,"database_copies_not_encrypted":3,"database_copies_old_passphrase":0,"brodalf_other_bytes":10728759,"counted_ms":1798320074484},{"drive":"Red","kept_in":"","connected":true,"lost":"","files_current":39,"bytes_current":7701337,"files_held":39,"bytes_held":7701337,"counts":true,"files_behind":0,"bytes_behind":0,"files_not_here":0,"bytes_not_here":0,"files_stopped_roots":0,"bytes_stopped_roots":0,"deleted_kept":9,"left_out_kept":0,"old_versions":16,"old_bytes":2186463,"copies_bad":0,"copies_unreadable":0,"gives_read_errors":false,"copies_wiped":0,"copies_wiped_old":0,"wiped_ms":0,"copies_never_read":63,"last_backup_ms":1798320050496,"last_backup_end_ms":1798320050761,"last_backup_status":"done","last_backup_files":15,"last_backup_already_there":1,"last_check_ms":0,"last_check_kind":"","last_check_status":"","catalog_revision":23,"catalog_written_ms":1798320052000,"catalog_failed_ms":0,"list_missing_revision":20,"copies_not_in_database_copy":0,"opens_with_earlier_passphrase":false,"newest_recovery_key_does_not_open_it":false,"last_write_refused":"","last_write_refused_ms":0,"uncounted":0,"plugged_in_without_id_file":false,"same_disk_as":"","drive_test":"none","database_copies":7,"database_copies_bytes":149131,"database_newest_bytes":31162,"database_copies_not_encrypted":7,"database_copies_old_passphrase":0,"brodalf_other_bytes":10746685,"counted_ms":1798320074486}]
+[exit 0]
+RESULT ok

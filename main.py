@@ -46,7 +46,7 @@ def story(kind, first):
     step(tag+"-status",lambda:S["a"].keys("^3"),texts=True); step(tag+"-drives",lambda:S["a"].keys("%d"),texts=True)
     try: _press(S["a"].win,"2 more") or _press(S["a"].win,"1 more") or _press(S["a"].win,"3 more"); time.sleep(1); shot(tag+"-warnings"); print(S["a"].texts())
     except Exception as e: print(e)
-    step(tag+"-restore",lambda:S["a"].button("Restore..."),[("Where should","Back where it was"),("","OK"),("","Close")],60,texts=True)
+    step(tag+"-restore",lambda:S["a"].button("Restore..."),[("Restore into","Restore "),("Where should","Back where it was"),("","OK"),("","Close")],60,texts=True)
     print("BACK through the window:",sum(tree(P).get(x)==truth[x] for x in whole),"of",len(whole)) if os.path.exists(P) else print("NOT BACK")
     S["a"].close(); d.delete()
 _press=press

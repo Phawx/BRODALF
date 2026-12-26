@@ -1,0 +1,89 @@
+run 52003566602: success; results in /home/claude/b/u1-lab/result-4
+001-plain-open.png
+002-plain-mid.png
+003-plain-pulled-BRODALF.png
+004-plain-pulled.png
+005-plain-new-pc.png
+006-plain-recovering-BRODALF.png
+007-plain-recovering-BRODALF.png
+008-plain-recovering-Choose where to keep your.png
+009-plain-recovering-BRODALF.png
+010-plain-recovering.png
+011-plain-status.png
+012-plain-drives.png
+013-plain-warnings.png
+014-plain-restore-BRODALF.png
+015-plain-restore-BRODALF.png
+016-plain-restore.png
+017-hide-first-open.png
+018-passphrase.png
+019-hide-first-mid.png
+020-hide-first-pulled-BRODALF.png
+021-hide-first-pulled.png
+022-hide-first-new-pc.png
+023-hide-first-recovering-BRODALF.png
+024-hide-first-recovering-BRODALF.png
+025-hide-first-recovering-Choose where to keep your.png
+026-hide-first-recovering-Choose where to keep your.png
+027-hide-first-recovering-Enter the passphrase.png
+028-hide-first-recovering.png
+029-hide-first-status-BRODALF.png
+030-hide-first-status.png
+031-hide-first-drives.png
+032-hide-first-warnings.png
+033-hide-first-restore-BRODALF.png
+034-hide-first-restore-BRODALF.png
+035-hide-first-restore.png
+036-enc-open.png
+037-passphrase.png
+038-enc-mid.png
+039-enc-pulled-BRODALF.png
+040-enc-pulled.png
+/26/2026 8:27 PM: did not finish (BRODALF was closed during it), 0 files copied\r\n    91 copies were never checked since they were written (Check drive...)\r\n    Database copy on it: version 7, written 12/26/2026 8:27 PM\r\n    Database copies: 3 (101 KB; one more at each backup, none is ever removed)\r\n    BRODALF\'s other files: 10 MB: the lists beside the database copies, the program and READ ME.txt\r\n\r\nDisk: Msft Virtual Disk, 5.9 GB, Virtual disk file\r\nVolume "Redenc" (NTFS, serial B485-C2BC)\r\nRead from the drive 12/26/2026 8:28 PM\r\n5.6 GB free of 5.9 GB when last seen\r\n'
+  id=150 SysTabControl32 enabled=True ''
+  id=124 BrodalfJob enabled=True ''
+  id=126 Button enabled=True 'Show what went wrong'
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True "8:28:19 PM   Database recovered from the drive Red (X:), the copy saved 12/26/2026 8:27 PM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.\r\n8:28:19 PM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.\r\n8:28:19 PM   71 whole files on the drive were not in that copy's list, as a backup to it was cut off. They count as backed up.\r\n8:28:19 PM   1 backup drive is plugged in.\r\n8:28:19 PM   Red is plugged in.\r\n8:28:19 PM   Scanning C:\\Users\\Public\\enc\\Pictures\r\n8:28:19 PM   Backup root C:\\Users\\Public\\enc\\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted.\r\n8:28:19 PM   1 backup root could not be found; nothing in it was marked deleted.\r\n8:28:19 PM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.\r\n"
+  id=103 msctls_statusbar32 enabled=True 'Database: home.brodalf'
+
+===== enc-restore 20:28:29
+DIALOG 'BRODALF': [('Text', 'Where should "Pictures" go?'), ('Button', 'Back where it was'), ('Button', 'Into another folder...'), ('Button', 'Cancel'), ('Button', 'Close')]
+shot 051-enc-restore-BRODALF
+   -> pressed Back where it was
+DIALOG 'BRODALF': [('Text', 'Restore into C:\\Users\\Public\\enc\\Pictures?'), ('Text', 'Restoring 88 files needs these drives:\n\n    1. Red: 88 files (130 MB), plugged in\n\n432 files have no copy on any drive.\n'), ('Button', 'Restore 88 files to Pictures'), ('Button', 'Choose another folder...'), ('Button', "Don't restore"), ('Button', 'Close')]
+shot 052-enc-restore-BRODALF
+   -> pressed Close
+shot 053-enc-restore
+LOG+ 
+[BrodalfMain] 'home.brodalf - BRODALF'
+  id=107 Button enabled=True '&Scan now'
+  id=108 Button enabled=True '&Back up...'
+  id=109 Button enabled=True '&Check drive...'
+  id=110 Button enabled=True '&Restore...'
+  id=112 Button enabled=True '&Drives...'
+  id=111 Button enabled=True 'Settin&gs...'
+  id=113 Button enabled=True 'Files at ris&k (432)...'
+  id=122 BrodalfHeader enabled=True ''
+  id=125 Button enabled=True 'Where is it now?...'
+  id=123 BrodalfWarnings enabled=True '0\tmissing:1\n1\trecovered\n'
+  id=132 Button enabled=True 'Restore it...'
+  id=164 Button enabled=True 'Close'
+  id=160 Button enabled=True 'Show fewer warnings'
+  id=0 BrodalfPage enabled=True ''
+  id=222 Button enabled=True 'Set up a drive...'
+  id=223 Button enabled=True 'Check every copy'
+  id=225 Button enabled=True 'Back up to it'
+  id=236 Button enabled=True 'More ▾'
+  id=237 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=238 Edit enabled=True 'Red (encrypted)\r\n    Plugged in now at X:\\\r\n    Holds 131 MB of copies; 91 not checked yet (the oldest written 12/26/2026 8:27 PM)\r\n    Set up 12/26/2026 8:27 PM, 91 copies recorded\r\n\r\nWhere it stands\r\n    88 files as they are now (130 MB)\r\n    432 not on it at all (824 MB)\r\n    3 older versions kept on it (117 KB)\r\n    Last backup 12/26/2026 8:27 PM: did not finish (BRODALF was closed during it), 0 files copied\r\n    91 copies were never checked since they were written (Check drive...)\r\n    Database copy on it: version 7, written 12/26/2026 8:27 PM\r\n    Database copies: 3 (101 KB; one more at each backup, none is ever removed)\r\n    BRODALF\'s other files: 10 MB: the lists beside the database copies, the program and READ ME.txt\r\n\r\nDisk: Msft Virtual Disk, 5.9 GB, Virtual disk file\r\nVolume "Redenc" (NTFS, serial B485-C2BC)\r\nRead from the drive 12/26/2026 8:28 PM\r\n5.6 GB free of 5.9 GB when last seen\r\n'
+  id=150 SysTabControl32 enabled=True ''
+  id=124 BrodalfJob enabled=True ''
+  id=126 Button enabled=True 'Show what went wrong'
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True "8:28:19 PM   Database recovered from the drive Red (X:), the copy saved 12/26/2026 8:27 PM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.\r\n8:28:19 PM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.\r\n8:28:19 PM   71 whole files on the drive were not in that copy's list, as a backup to it was cut off. They count as backed up.\r\n8:28:19 PM   1 backup drive is plugged in.\r\n8:28:19 PM   Red is plugged in.\r\n8:28:19 PM   Scanning C:\\Users\\Public\\enc\\Pictures\r\n8:28:19 PM   Backup root C:\\Users\\Public\\enc\\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted.\r\n8:28:19 PM   1 backup root could not be found; nothing in it was marked deleted.\r\n8:28:19 PM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.\r\n"
+  id=103 msctls_statusbar32 enabled=True 'Database: home.brodalf'
+NOT BACK

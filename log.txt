@@ -1,0 +1,331 @@
+
+######## tags_with_real_dates
+$ brodalf-cli new C:\w\t7.brodalf Z:\Photos
+will back up Z:\Photos
+created C:\w\t7.brodalf (database ef433dbe-e510-4d00-83b1-665569e9ad1f)
+scan it next:  brodalf-cli scan C:\w\t7.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\w\t7.brodalf
+  scanning Z:\Photos
+scanned 61 files in 1 folder: 61 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+windows: [('t7.brodalf - BRODALF', 'BrodalfMain')]
+shot t7-verdict
+  window says: ['&Check drive...', 'Files at ris&k (none)...', 'Add another drive...', 'Add backup root...', 'Encrypt it...', 'What to leave out...', '9:08:11 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n9:08:11 PM   2 backup drives are plugged in.\r\n9:08:11 PM   Blue is plugged in.\r\n9:08:11 PM   Red is plugged in.\r\n9:08:11 PM   Scanning Z:\\Photos\r\n9:08:11 PM   Scan done: 61 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n', 'Database: t7.brodalf']
+$ brodalf-cli backup C:\w\t7.brodalf Y:\ --scan
+  scanning Z:\Photos
+scanned 61 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  61 of 61 files, 13 MB of 13 MB, on "Blue"; 61 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  61 of 61 files, 13 MB of 13 MB, on "Red"; 61 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\t7.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli backup C:\w\t7.brodalf X:\
+backup: nothing new since the scan of 2026-12-26 21:08; to include later changes, run
+  brodalf-cli scan C:\w\t7.brodalf
+first, or back up with --scan
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  61 of 61 files, 13 MB of 13 MB, on "Blue"; 61 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  61 of 61 files, 13 MB of 13 MB, on "Red"; 61 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\t7.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli need C:\w\t7.brodalf
+0 of 61 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+$ brodalf-cli status C:\w\t7.brodalf
+Blue  [plugged in at Y:\]
+  up to date:    61 files (13 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-26 21:08: 0 copied
+  last check:    never
+  database copy: revision 9, written 2026-12-26 21:08
+  database:      3 copies of the database (54 KB; the newest 20 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 61 copies written, not read back from the drive yet
+
+Red  [plugged in at X:\]
+  up to date:    61 files (13 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-26 21:08: 0 copied
+  last check:    never
+  database copy: revision 9, written 2026-12-26 21:08
+  database:      3 copies of the database (58 KB; the newest 20 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 61 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  61 of 61 files, 13 MB of 13 MB, on "Blue"; 61 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  61 of 61 files, 13 MB of 13 MB, on "Red"; 61 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\t7.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+== PC's exFAT disk dies; restore
+$ brodalf-cli restore C:\w\t7.brodalf C:\w\t7out --drive Y:\ --drive X:\
+connected Y:\ as "Blue"
+connected X:\ as "Red"
+restoring into C:\w\t7out (the files go straight in, in their folders)
+restore: 61 restored (13 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+restored but not as they were on the disk: ['IMG_0000.jpg', 'IMG_0001.jpg', 'IMG_0002.jpg', 'IMG_0003.jpg', 'IMG_0004.jpg', 'IMG_0005.jpg', 'IMG_0006.jpg', 'IMG_0007.jpg', 'IMG_0008.jpg', 'IMG_0009.jpg', 'Vault']
+
+######## junction
+Junction created for C:\w\jdocs\big <<===>> V:\big
+$ brodalf-cli scan C:\w\j.brodalf
+  scanning C:\w\jdocs
+  link not followed, so V:\big is not backed up: big
+scanned 20 files in 2 folders: 0 new, 0 changed, 0 moved or renamed, 20 deleted, 1 skipped, 0 errors
+20 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+1 link leads outside your backup roots and was not followed, so what it leads to is not
+backed up (the log says where each leads): add it as a backup root
+[exit 2]
+
+$ brodalf-cli need C:\w\j.brodalf
+0 of 20 files (0 bytes) have no copy yet
+[exit 0]
+
+windows: [('j.brodalf - BRODALF', 'BrodalfMain')]
+shot junction
+  window says: ['&Check drive...', 'Files at ris&k (none)...', 'Add another drive...', '-\tgone:20\n-\tlinks:1\n', '2 warnings: show them', 'Add backup root...', 'Encrypt it...', 'What to leave out...', '9:08:34 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n9:08:34 PM   1 backup drive is plugged in.\r\n9:08:34 PM   Blue is plugged in.\r\n9:08:34 PM   Scanning C:\\w\\jdocs\r\n9:08:34 PM   A link was not followed, so V:\\big is not backed up: big\r\n9:08:35 PM   Scan done: 20 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 link to a folder or file outside your backup roots was not followed, so what it leads to is not backed up.\r\n', 'Database: j.brodalf']
+
+######## timezone
+Tokyo Standard Time
+$ brodalf-cli need C:\w\tz.brodalf
+0 of 40 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+$ brodalf-cli check C:\w\tz.brodalf U:\
+check: 40 copies: 40 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli check C:\w\tz.brodalf T:\
+check: 40 copies: 40 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli scan C:\w\tz.brodalf
+  scanning C:\w\tz
+scanned 40 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli backup C:\w\tz.brodalf U:\
+backup: nothing new since the scan of 2026-12-27 06:09; to include later changes, run
+  brodalf-cli scan C:\w\tz.brodalf
+first, or back up with --scan
+the full copies now:
+backup 1: [####################] 100%  40 of 40 files, 270 bytes of 270 bytes, on "Fat"
+backup 2: [####################] 100%  40 of 40 files, 270 bytes of 270 bytes, on "Ex"
+[exit 0]
+
+
+######## pulled_out
+brodalf: "Pull" went away; 0 of 3000 files were copied first. Plug it in again and back up again
+
+[exit 4 ]
+$ brodalf-cli need C:\w\pullexfat.brodalf
+2756 of 3000 files (57 MB) have no copy yet
+back up to it next:
+  Pull: would help 2756 files (57 MB), 1.1 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\w\pullexfat.brodalf "Pull"
+which files: brodalf-cli at-risk C:\w\pullexfat.brodalf
+[exit 2]
+
+  exfat round 0: whole on the drive: 216 of 3000
+brodalf: "Pull" went away; 0 of 2756 files were copied first. Plug it in again and back up again
+
+[exit 4 ]
+$ brodalf-cli need C:\w\pullexfat.brodalf
+2757 of 3000 files (57 MB) have no copy yet
+back up to it next:
+  Pull: would help 2757 files (57 MB), 1.1 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\w\pullexfat.brodalf "Pull"
+which files: brodalf-cli at-risk C:\w\pullexfat.brodalf
+[exit 2]
+
+  exfat round 1: whole on the drive: 216 of 3000
+  the copy found damaged was moved aside, under .versions, to make room for a good one: many/f119.bin
+brodalf: "Pull" went away; 0 of 2757 files were copied first. Plug it in again and back up again
+
+[exit 4 ]
+$ brodalf-cli need C:\w\pullexfat.brodalf
+2757 of 3000 files (57 MB) have no copy yet
+back up to it next:
+  Pull: would help 2757 files (57 MB), 1.1 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\w\pullexfat.brodalf "Pull"
+which files: brodalf-cli at-risk C:\w\pullexfat.brodalf
+[exit 2]
+
+  exfat round 2: whole on the drive: 216 of 3000
+$ brodalf-cli check C:\w\pullexfat.brodalf S:\
+  damaged on drive: many/f1175.bin
+  damaged on drive: many/f1176.bin
+  damaged on drive: many/f1177.bin
+  damaged on drive: many/f1180.bin
+  damaged on drive: many/f1181.bin
+  damaged on drive: many/f1182.bin
+  damaged on drive: many/f1183.bin
+  damaged on drive: many/f1184.bin
+  damaged on drive: many/f1188.bin
+  damaged on drive: many/f1189.bin
+  the copy was on the drive under its temp name (it had not taken its own name for good); it has it now: many/f119.bin
+  damaged on drive: many/f1190.bin
+  damaged on drive: many/f1191.bin
+  damaged on drive: many/f1195.bin
+  damaged on drive: many/f1196.bin
+  damaged on drive: many/f1197.bin
+  damaged on drive: many/f1198.bin
+  damaged on drive: many/f1199.bin
+  damaged on drive: many/f1201.bin
+  damaged on drive: many/f1202.bin
+  damaged on drive: many/f1203.bin
+  damaged on drive: many/f1205.bin
+  damaged on drive: many/f1208.bin
+  damaged on drive: many/f1209.bin
+  damaged on drive: many/f1210.bin
+  damaged on drive: many/f1211.bin
+  damaged on drive: many/f1215.bin
+  damaged on drive: many/f1216.bin
+  1867 half-written files from a copy that stopped are on the drive (40835569 bytes); they can be removed
+check: 244 copies: 217 read back ok, 27 damaged, 0 missing
+those copies no longer count; the next backup to this drive writes them again, if there is room on it
+1867 half-written files (39 MB) from a copy that stopped are on it; to remove them
+(BRODALF's own, nothing else): brodalf-cli leftovers C:\w\pullexfat.brodalf S:\ --remove
+[exit 2]
+
+$ brodalf-cli backup C:\w\pullexfat.brodalf S:\
+  the copy found damaged was moved aside, under .versions, to make room for a good one: many/f1175.bin
+  the copy found damaged was moved aside, under .versions, to make room for a good one: many/f1176.bin
+  the copy found damaged was moved aside, under .versions, to make room for a good one: many/f1177.bin
+  the copy found damaged was moved aside, under .versions, to make room for a good one: many/f1180.bin
+  the copy found damaged was moved aside, under .versions, to make room for a good one: many/f1181.bin
+  the copy found damaged was moved aside, under .versions, to make room for a good one: many/f1182.bin
+  the copy found damaged was moved aside, under .versions, to make room for a good one: many/f1183.bin
+  the copy found damaged was moved aside, under .versions, to make room for a good one: many/f1184.bin
+  the copy found damaged was moved aside, under .versions, to make room for a good one: many/f1188.bin
+  the copy found damaged was moved aside, under .versions, to make room for a good one: many/f1189.bin
+  the copy found damaged was moved aside, under .versions, to make room for a good one: many/f1190.bin
+  the copy found damaged was moved aside, under .versions, to make room for a good one: many/f1191.bin
+  the copy found damaged was moved aside, under .versions, to make room for a good one: many/f1195.bin
+  the copy found damaged was moved aside, under .versions, to make room for a good one: many/f1196.bin
+  the copy found damaged was moved aside, under .versions, to make room for a good one: many/f1197.bin
+  the copy found damaged was moved aside, under .versions, to make room for a good one: many/f1198.bin
+  the copy found damaged was moved aside, under .versions, to make room for a good one: many/f1199.bin
+  the copy found damaged was moved aside, under .versions, to make room for a good one: many/f1201.bin
+  the copy found damaged was moved aside, under .versions, to make room for a good one: many/f1202.bin
+  the copy found damaged was moved aside, under .versions, to make room for a good one: many/f1203.bin
+  the copy found damaged was moved aside, under .versions, to make room for a good one: many/f1205.bin
+  the copy found damaged was moved aside, under .versions, to make room for a good one: many/f1208.bin
+  the copy found damaged was moved aside, under .versions, to make room for a good one: many/f1209.bin
+  the copy found damaged was moved aside, under .versions, to make room for a good one: many/f1210.bin
+  the copy found damaged was moved aside, under .versions, to make room for a good one: many/f1211.bin
+  the copy found damaged was moved aside, under .versions, to make room for a good one: many/f1215.bin
+  the copy found damaged was moved aside, under .versions, to make room for a good one: many/f1216.bin
+  repaired: a good copy is back in the place of the damaged one: many/f1175.bin
+  repaired: a good copy is back in the place of the damaged one: many/f1176.bin
+  repaired: a good copy is back in the place of the damaged one: many/f1177.bin
+  repaired: a good copy is back in the place of the damaged one: many/f1180.bin
+  repaired: a good copy is back in the place of the damaged one: many/f1181.bin
+  repaired: a good copy is back in the place of the damaged one: many/f1182.bin
+  repaired: a good copy is back in the place of the damaged one: many/f1183.bin
+  repaired: a good copy is back in the place of the damaged one: many/f1184.bin
+  repaired: a good copy is back in the place of the damaged one: many/f1188.bin
+  repaired: a good copy is back in the place of the damaged one: many/f1189.bin
+  repaired: a good copy is back in the place of the damaged one: many/f1190.bin
+  repaired: a good copy is back in the place of the damaged one: many/f1191.bin
+  repaired: a good copy is back in the place of the damaged one: many/f1195.bin
+  repaired: a good copy is back in the place of the damaged one: many/f1196.bin
+  repaired: a good copy is back in the place of the damaged one: many/f1197.bin
+  repaired: a good copy is back in the place of the damaged one: many/f1198.bin
+  repaired: a good copy is back in the place of the damaged one: many/f1199.bin
+  repaired: a good copy is back in the place of the damaged one: many/f1201.bin
+  repaired: a good copy is back in the place of the damaged one: many/f1202.bin
+  repaired: a good copy is back in the place of the damaged one: many/f1203.bin
+  repaired: a good copy is back in the place of the damaged one: many/f1205.bin
+  repaired: a good copy is back in the place of the damaged one: many/f1208.bin
+  repaired: a good copy is back in the place of the damaged one: many/f1209.bin
+  repaired: a good copy is back in the place of the damaged one: many/f1210.bin
+  repaired: a good copy is back in the place of the damaged one: many/f1211.bin
+  repaired: a good copy is back in the place of the damaged one: many/f1215.bin
+  repaired: a good copy is back in the place of the damaged one: many/f1216.bin
+backup: 2783 copied (57 MB), 0 already there, 0 failed
+27 damaged copies repaired: the good copies are back at their place, the damaged files moved aside under .versions
+the full copies now:
+backup 1: [#+++++++++++++++++++] 100%  3000 of 3000 files, 62 MB of 62 MB, on "Pull"; 2783 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\pullexfat.brodalf "Pull" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli need C:\w\pullexfat.brodalf
+0 of 3000 files (0 bytes) have no copy yet
+[exit 0]
+
+  at the end whole: 3000
+backup: 3000 copied (62 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  3000 of 3000 files, 62 MB of 62 MB, on "Pull"; 3000 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\pullntfs.brodalf "Pull" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+
+[exit 0 ]
+$ brodalf-cli need C:\w\pullntfs.brodalf
+0 of 3000 files (0 bytes) have no copy yet
+[exit 0]
+
+  ntfs round 0: whole on the drive: 3000 of 3000
+backup: nothing new since the scan of 2026-12-26 21:10; to include later changes, run
+  brodalf-cli scan C:\w\pullntfs.brodalf
+first, or back up with --scan
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  3000 of 3000 files, 62 MB of 62 MB, on "Pull"; 3000 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\pullntfs.brodalf "Pull" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+
+[exit 0 ]
+$ brodalf-cli need C:\w\pullntfs.brodalf
+0 of 3000 files (0 bytes) have no copy yet
+[exit 0]
+
+  ntfs round 1: whole on the drive: 3000 of 3000
+backup: nothing new since the scan of 2026-12-26 21:10; to include later changes, run
+  brodalf-cli scan C:\w\pullntfs.brodalf
+first, or back up with --scan
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  3000 of 3000 files, 62 MB of 62 MB, on "Pull"; 3000 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\pullntfs.brodalf "Pull" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+
+[exit 0 ]
+$ brodalf-cli need C:\w\pullntfs.brodalf
+0 of 3000 files (0 bytes) have no copy yet
+[exit 0]
+
+  ntfs round 2: whole on the drive: 3000 of 3000
+$ brodalf-cli check C:\w\pullntfs.brodalf R:\
+check: 3000 copies: 3000 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli backup C:\w\pullntfs.brodalf R:\
+backup: nothing new since the scan of 2026-12-26 21:10; to include later changes, run
+  brodalf-cli scan C:\w\pullntfs.brodalf
+first, or back up with --scan
+the full copies now:
+backup 1: [####################] 100%  3000 of 3000 files, 62 MB of 62 MB, on "Pull"
+[exit 0]
+
+$ brodalf-cli need C:\w\pullntfs.brodalf
+0 of 3000 files (0 bytes) have no copy yet
+[exit 0]
+
+  at the end whole: 3000

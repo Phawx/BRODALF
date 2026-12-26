@@ -1,0 +1,142 @@
+
+================ waves 21:34:32
+$ brodalf-cli backup C:\lab\W\my.brodalf Red Blue --scan
+  scanning C:\lab\W\Documents
+scanned 60 files in 7 folders: 60 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Red: 60 copied (2.1 MB), 0 already there, 0 failed
+Blue: 60 copied (2.1 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  60 of 60 files, 2.1 MB of 2.1 MB, on "Red"; 60 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  60 of 60 files, 2.1 MB of 2.1 MB, on "Blue"; 60 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\lab\W\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli backup C:\lab\W\my.brodalf Red Blue --scan
+  scanning C:\lab\W\Documents
+scanned 200 files in 8 folders: 140 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Red: 140 copied (1.2 MB), 0 already there, 0 failed
+Blue: 140 copied (1.2 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  200 of 200 files, 3.3 MB of 3.3 MB, on "Red"; 200 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  200 of 200 files, 3.3 MB of 3.3 MB, on "Blue"; 200 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\lab\W\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli backup C:\lab\W\my.brodalf Red --scan
+  scanning C:\lab\W\Documents
+scanned 200 files in 8 folders: 25 new, 0 changed, 0 moved or renamed, 25 deleted, 0 skipped, 0 errors
+25 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+
+backup: 25 copied (452 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  200 of 200 files, 3.3 MB of 3.3 MB, on "Red"; 200 written, not read back yet
+backup 2: [+++++++++++++++++...]  86%  175 of 200 files, 2.9 MB of 3.3 MB, on "Blue"; 175 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\lab\W\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli backup C:\lab\W\my.brodalf Red --scan
+  scanning C:\lab\W\Documents
+scanned 200 files in 8 folders: 165 new, 0 changed, 0 moved or renamed, 165 deleted, 0 skipped, 0 errors
+165 files were deleted from their folders (each has a copy on a drive); they stay in the database and are part of
+the change below (deleted lists them)
+WARNING: 165 of the 200 files your drives hold have different contents now or are gone from
+their folder, all since their last backup. That is what ransomware encrypting your files looks
+like. If you did not do this, unplug your backup drives now, and plug one in only once this PC is
+clean. Do not back up; look at them with
+  brodalf-cli changed C:\lab\W\my.brodalf
+and put them back as they were before the change (only those files, from the drives that
+hold their earlier versions) with
+  brodalf-cli restore C:\lab\W\my.brodalf <folder to restore to> --changed
+It also puts back 25 files deleted from their folders earlier, before backups that went through
+since (changed lists them)
+Most of them are gone from their folder. If you deleted them yourself, back up with
+--accept-changes, or mark them as seen with deleted-ack (brodalf-cli deleted C:\lab\W\my.brodalf lists
+them): either way no drive stops for them any more
+
+brodalf: many files changed or were deleted since their last backup, so nothing was backed up. Most
+of them are gone from their folder: if you deleted them yourself, run the backup again with
+--accept-changes, or mark them as seen with deleted-ack (deleted lists them)
+[exit 5]
+
+$ brodalf-cli backup C:\lab\W\my.brodalf Red --accept-changes
+backing up the change, as you said. Should you find you did not mean
+the change, this brings back every file as it was before it, from the drives that hold
+those versions:
+  brodalf-cli restore C:\lab\W\my.brodalf <folder to restore to> --before "2026-12-26 21:34:45"
+backup: 165 copied (2.7 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  200 of 200 files, 3.3 MB of 3.3 MB, on "Red"; 200 written, not read back yet
+backup 2: [....................]   4%  10 of 200 files, 161 KB of 3.3 MB, on "Blue"; 10 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\lab\W\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+PRINTED ['2026-12-26 21:34:45']
+$ brodalf-cli restore C:\lab\W\my.brodalf C:\lab\W\r0 --before 2026-12-26 21:34:45
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into C:\lab\W\r0 (the files go straight in, in their folders)
+restore: 200 restored (3.3 MB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+every file is as the scan of 2026-12-26 21:34 found it
+[exit 0]
+
+COMPARE printed command 2026-12-26 21:34:45: want 200 got 200 missing 25 ['Pics\\p102.jpg', 'Pics\\p105.jpg', 'Pics\\p108.jpg', 'Pics\\p115.jpg', 'Pics\\p118.jpg', 'Pics\\p122.jpg', 'Pics\\p125.jpg', 'Pics\\p138.jpg'] different 0 [] extra 25 ['Pics\\p102.jpg.locked', 'Pics\\p105.jpg.locked', 'Pics\\p108.jpg.locked', 'Pics\\p115.jpg.locked', 'Pics\\p118.jpg.locked', 'Pics\\p122.jpg.locked', 'Pics\\p125.jpg.locked', 'Pics\\p138.jpg.locked']
+windows: [('my.brodalf - BRODALF', 'BrodalfMain')]
+shot W0
+shot W1
+DIALOG 'BRODALF' #32770
+   'Restore everything as it was before 12/26/2026 9:34 PM'
+   'Restore everything as it was backed up last'
+   '&Close'
+   UIA [('Image', 'MainInstructionIcon'), ('Text', 'Many files had changed: 12/26/2026 9:34 PM'), ('Text', '165 files had changed or were gone when BRODALF scanned on 12/26/2026 9:34 PM, more than usual, and were backed up like that.\n\nYour drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.'), ('Button', 'Restore everything as it was before 12/26/2026 9:34 PM'), ('Button', 'Restore everything as it was backed up last'), ('Button', 'Close'), ('Button', 'Close')]
+NO BUTTON As they were
+NO BUTTON Restore them as they were
+NO BUTTON Into another folder
+shot W2_0
+DIALOG 'Choose the folder for "Documents".' #32770
+   'Namespace Tree Control'
+   'Navigation Pane'
+   'ShellView'
+   'BRODALF makes the folder "Documents" in it; nothing there is overwritten.'
+   'Folder:'
+   'Choose this folder'
+   'Cancel'
+   'Navigation buttons'
+   'Up band'
+   'Address: Documents'
+   'Address band'
+   UIA [('ToolBar', 'Command Module'), ('Button', '&Help'), ('SplitButton', 'Details'), ('Button', 'View Slider'), ('Button', 'Organize'), ('Button', 'New folder'), ('Pane', 'Control Host'), ('Tree', 'Navigation Pane'), ('ScrollBar', 'Vertical'), ('Button', 'Line up'), ('Thumb', 'Position'), ('Button', 'Page down'), ('Button', 'Line down'), ('TreeItem', 'Desktop'), ('TreeItem', 'Home'), ('TreeItem', 'Start of Quick Access - Desktop (pinned)'), ('TreeItem', 'Downloads (pinned)'), ('TreeItem', 'Documents (pinned)'), ('TreeItem', 'Pictures (pinned)'), ('TreeItem', 'Music (pinned)'), ('TreeItem', 'End of Quick Access - Videos (pinned)'), ('TreeItem', 'This PC'), ('TreeItem', 'Network'), ('Pane', 'Shell Folder View'), ('List', 'Items View'), ('Header', 'Header'), ('SplitButton', 'Name'), ('Button', 'Filter dropdown'), ('SplitButton', 'Date modified'), ('Button', 'Filter dropdown')]
+shot W2_1
+shot W9
+up to Blue'
+  id=707 Button enabled=True 'Change...'
+  id=705 Button enabled=True 'Add another drive...'
+  id=123 BrodalfWarnings enabled=True '-\tgone:190\n'
+  id=160 Button enabled=True '1 warning: show it'
+  id=0 BrodalfPage enabled=True ''
+  id=267 Static enabled=True 'Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.\r\n165 files had changed by the scan of 12/26/2026 9:34 PM, more than usual, and were backed up like that. If that was not you: Restore the changed files as they were... brings them back as they were before 12/26/2026 9:34 PM.'
+  id=268 Button enabled=True 'Restore what is selected in Files...'
+  id=269 Button enabled=True 'Restore everything...'
+  id=270 Button enabled=True 'Restore deleted files...'
+  id=272 Button enabled=True 'Restore the changed files as they were...'
+  id=271 Button enabled=False 'Continue the restore that waits for drives'
+  id=273 Edit enabled=True 'Selected on the Files tab: C:\\lab\\W\\Documents\r\nRestoring it takes these drives, in this order:\r\n    1. Red: 200 files (3.3 MB), plugged in\r\n\r\nLast restore, today at 9:35 PM: Restored 200 files (3.3 MB) into C:\\lab\\W\\gw\\Documents. They are as they were before 12/26/2026 9:34 PM.\r\n'
+  id=274 Static enabled=True 'Files that restores left alone: none.'
+  id=275 Button enabled=False 'Open in Explorer'
+  id=276 Button enabled=False 'Show them in a window...'
+  id=277 Button enabled=False 'Clear this list'
+  id=278 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=150 SysTabControl32 enabled=True ''
+  id=124 BrodalfJob enabled=True ''
+  id=126 Button enabled=True 'Open the folder'
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True '9:34:48 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n9:34:48 PM   2 backup drives are plugged in.\r\n9:34:48 PM   Blue is plugged in.\r\n9:34:48 PM   Red is plugged in.\r\n9:34:48 PM   Scanning C:\\lab\\W\\Documents\r\n9:34:48 PM   Scan done: 200 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n9:35:07 PM   Restored 200 files (3.3 MB) into C:\\lab\\W\\gw\\Documents. They are as they were before 12/26/2026 9:34 PM.\r\n'
+  id=103 msctls_statusbar32 enabled=True 'Database: my.brodalf'
+WINDOW gave files 200 originals not given back 25 locked 25

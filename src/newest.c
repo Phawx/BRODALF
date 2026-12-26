@@ -396,6 +396,14 @@ static int plain_drive(bd_catalog *cat, int64_t media_id, char **label)
     return plain;
 }
 
+int bd_media_has_lists(bd_catalog *cat, int64_t media_id)
+{
+    char *label;
+    int yes = plain_drive(cat, media_id, &label) == 1;
+    free(label);
+    return yes;
+}
+
 /* A file's bytes copied to to, flushed to the disk; to made new when
  * fresh (never written over). 0 or -1. */
 static int copy_flushed(const char *from, const char *to, int fresh)

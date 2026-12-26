@@ -1,7 +1,10 @@
 /* The copies of the database on the drives.
  *
- * Every backup puts one on each drive it wrote to, when something changed
- * since the one there: catalog-r<number>-<line>.brodalf (lineage.c), packed
+ * Every backup puts one on each drive before its first file, unless the one
+ * there knows all that is to be copied (bd_catalog_copy_first), and one after
+ * its last, when something changed since; then the first one goes again. So
+ * a drive alone gives back what is whole on it, wherever a backup is cut
+ * (unlisted.c). Each is catalog-r<number>-<line>.brodalf (lineage.c), packed
  * (pagefile.c), under a name of its own, so none is ever written over. It is
  * packed once and written to all drives in one go, from a state of the
  * database held still meanwhile, while SQLite's own check looks that state
@@ -118,7 +121,7 @@ int bd_media_copy_headless(bd_catalog *cat, int64_t media_id, int64_t after_ms, 
 
 /* media_catalog's row of a drive; zeros and "" when there is none. */
 typedef struct {
-    int64_t revision, list_missing, written_ms;
+    int64_t revision, list_missing, written_ms, known_job;
     char save_id[37], key8[17], recovery8[17];
     int sealed, failed;
 } put_there;
@@ -129,7 +132,7 @@ static void put_read(bd_catalog *cat, int64_t media_id, put_there *p)
     memset(p, 0, sizeof(*p));
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT COALESCE(revision,0), COALESCE(list_missing_rev,0), COALESCE(save_id,''),"
-                           " COALESCE(key8,''), COALESCE(recovery8,''), COALESCE(sealed,0), failed_ms IS NOT NULL, COALESCE(written_ms,0)"
+                           " COALESCE(key8,''), COALESCE(recovery8,''), COALESCE(sealed,0), failed_ms IS NOT NULL, COALESCE(written_ms,0), COALESCE(known_job,0)"
                            " FROM media_catalog WHERE media_id=?",
                            -1, &q, NULL) != SQLITE_OK)
         return;
@@ -143,6 +146,7 @@ static void put_read(bd_catalog *cat, int64_t media_id, put_there *p)
         p->sealed = sqlite3_column_int(q, 5);
         p->failed = sqlite3_column_int(q, 6);
         p->written_ms = sqlite3_column_int64(q, 7);
+        p->known_job = sqlite3_column_int64(q, 8);
     }
     sqlite3_finalize(q);
 }
@@ -168,8 +172,9 @@ static void put_note(bd_catalog *cat, const char *sql, int64_t media_id, int64_t
     bd_catalog_noted(cat, before);
 }
 
-/* The copy with header h is on the drive. */
-static void put_done(bd_catalog *cat, int64_t media_id, const bd_dbheader *h, int64_t ms)
+/* The copy with header h is on the drive. known: it has all that jobs up to
+ * this one found of files; 0: not known of it. */
+static void put_done(bd_catalog *cat, int64_t media_id, const bd_dbheader *h, int64_t ms, int64_t known)
 {
     static const uint8_t none[BD_KEY_BLOCK];
     char id[37], key8[17], rec8[17], marks[80];
@@ -181,6 +186,7 @@ static void put_done(bd_catalog *cat, int64_t media_id, const bd_dbheader *h, in
              "UPDATE media_catalog SET revision=?2, written_ms=?3, failed_ms=NULL, failed_revision=NULL, save_id=substr(?4,1,36),"
              " key8=trim(substr(?4,37,16)), recovery8=trim(substr(?4,53,16)), sealed=CAST(substr(?4,69) AS INTEGER) WHERE media_id=?1",
              media_id, (int64_t)h->number, ms, marks);
+    if (known > 0) put_note(cat, "UPDATE media_catalog SET known_job=?2 WHERE media_id=?1", media_id, known, 0, NULL);
 }
 
 void bd_catalog_copy_is_own(bd_catalog *cat, const char *path, int64_t revision)
@@ -199,7 +205,7 @@ void bd_catalog_copy_is_own(bd_catalog *cat, const char *path, int64_t revision)
         int64_t media = bd_media_id_for_uuid(cat, mf.media_uuid);
         put_there p;
         if (media) put_read(cat, media, &p);
-        if (media && p.revision < (int64_t)h.number) put_done(cat, media, &h, st.mtime_ns / 1000000);
+        if (media && p.revision < (int64_t)h.number) put_done(cat, media, &h, st.mtime_ns / 1000000, (int64_t)h.number == bd_catalog_revision(cat) ? bd_last_job(cat) : 0);
     }
     free(id);
     free(dir);
@@ -214,7 +220,7 @@ static bd_status catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_cat
     free(root);
     bd_copy_head heads[BD_COPY_HEADS];
     bd_dbheader mine;
-    int n = drive_heads(cat, media_id, heads), use = 0, foreign = 0;
+    int n = drive_heads(cat, media_id, heads), use = 0, foreign = 0, look = 0;
     if (n && bd_line_now(cat, &mine) == 0) {
         /* One whose save this database does not hold is what there is to
          * tell, also once this one has a copy of its own there: what the
@@ -226,7 +232,13 @@ static bd_status catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_cat
             bd_status r = origin ? bd_catalog_copy_lacks(cat, heads[i].path, &lacks) : BD_OK;
             if (origin && r == BD_OK && !lacks.anything) {
                 int64_t before = cat->changes;
-                if (!cat->reading && !cat->read_only && bd_line_note_held(cat, &heads[i].h) == 0) bd_catalog_noted(cat, before);
+                /* It may be from before a backup that was cut off, and the
+                 * drive have files of that which are not listed here. */
+                if (!cat->reading && !cat->read_only && bd_line_note_held(cat, &heads[i].h) == 0) {
+                    bd_catalog_noted(cat, before);
+                    bd_unlisted_due_set(cat, media_id, 1);
+                    look = 1;
+                }
                 continue;
             }
             foreign = 1;
@@ -242,7 +254,17 @@ static bd_status catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_cat
         out->written_ms = heads[use].file_ms;
     }
     bd_copy_heads_free(heads, n);
+    if (look && !foreign) bd_unlisted_look(cat, media_id, NULL, NULL);
     return BD_OK;
+}
+
+int bd_media_copy_not_held(bd_catalog *cat, int64_t media_id)
+{
+    bd_copy_head heads[BD_COPY_HEADS];
+    int n = drive_heads(cat, media_id, heads), other = 0;
+    for (int i = 0; i < n && !other; i++) other = !bd_line_holds(cat, &heads[i].h);
+    bd_copy_heads_free(heads, n);
+    return other;
 }
 
 bd_status bd_media_catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_catalog *out)
@@ -458,11 +480,20 @@ int64_t bd_media_list_missing(bd_catalog *cat, int64_t media_id)
     return rev;
 }
 
+void bd_media_note_cut_backup(bd_catalog *cat, int64_t media_id)
+{
+    put_there p;
+    put_read(cat, media_id, &p);
+    if (p.revision > 0 && bd_media_has_lists(cat, media_id)) keep_list_missing(cat, media_id, p.revision);
+}
+
 void bd_media_note_cut_copies(bd_catalog *cat)
 {
     bd_job_cut j;
     int64_t rev = bd_catalog_revision(cat);
     for (int i = 0; cat && cat->db && bd_catalog_job_cut_at(cat, i, &j); i++) {
+        /* The copy put there before its first file has no list beside it. */
+        if (strcmp(j.kind, "backup") == 0 && j.media_id > 0) bd_media_note_cut_backup(cat, j.media_id);
         if (strcmp(j.kind, "database copy") != 0 || j.media_id <= 0 || rev <= 0) continue;
         put_there p;
         put_read(cat, j.media_id, &p);
@@ -943,6 +974,165 @@ static struct bd_put_result *result_of(bd_catalog *cat, int64_t media_id)
     return NULL;
 }
 
+/* ---- Before the first file ------------------------------------------------ */
+
+/* A copy put on a drive before the first file of the backup that runs. */
+struct bd_first_copy {
+    int64_t media_id, bytes;
+    char save_id[37], name[64];
+};
+
+/* Once the copy from the end is there, flushed and read back, the one from
+ * the start tells nothing more: it is this run's own scratch, and goes, or
+ * each backup would leave two. Only the very file this run put there. */
+static void first_drop(bd_catalog *cat, int64_t media_id)
+{
+    for (int i = 0; i < cat->n_first; i++) {
+        struct bd_first_copy *c = &cat->first[i];
+        if (c->media_id != media_id) continue;
+        char *dir = copies_dir(cat, media_id), *path = dir ? bd_path_join(dir, c->name) : NULL, id[37];
+        bd_dbheader h;
+        if (path && bd_dbh_read(path, &h) == BD_DBH_OK) {
+            bd_id_text(h.save_id, id);
+            if (strcmp(id, c->save_id) == 0) bd_remove_left(path);
+        }
+        free(path);
+        free(dir);
+        c->media_id = 0;
+    }
+}
+
+int64_t bd_first_copy_bytes(bd_catalog *cat, int64_t media_id)
+{
+    int64_t n = 0;
+    for (int i = 0; i < cat->n_first; i++)
+        if (cat->first[i].media_id == media_id) n += cat->first[i].bytes;
+    return n;
+}
+
+void bd_first_copies_free(bd_catalog *cat)
+{
+    free(cat->first);
+    cat->first = NULL;
+    cat->n_first = 0;
+}
+
+/* Of the files to be copied (temp.bk_order), is there one for the drive, and
+ * one that the copy there, which knows what jobs up to known found, does
+ * not know? -1 an error. */
+static int to_copy(bd_catalog *cat, int64_t media_id, int64_t known)
+{
+    sqlite3_stmt *q;
+    int any = -1;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT EXISTS(SELECT 1 FROM temp.bk_order o CROSS JOIN nodes n ON n.id=o.node_id CROSS JOIN versions v ON v.id=n.current_version_id"
+                           " WHERE (n.since>?2 OR v.first_job>?2) AND ((SELECT secondary FROM media WHERE id=?1)=0 OR " BD_SQL_MARKED("stars", "n") ")"
+                           " AND NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.media_id=?1 AND c.state='ok'))",
+                           -1, &q, NULL) != SQLITE_OK)
+        return -1;
+    sqlite3_bind_int64(q, 1, media_id);
+    sqlite3_bind_int64(q, 2, known);
+    if (sqlite3_step(q) == SQLITE_ROW) any = sqlite3_column_int(q, 0);
+    sqlite3_finalize(q);
+    return any;
+}
+
+/* The copy this line of the database put on the drive last is there, sealed
+ * as one would be now. */
+static int own_copy_there(bd_catalog *cat, int64_t media_id, const put_there *p)
+{
+    uint8_t now[BD_KEY_BLOCK];
+    char mine[17] = "", rec[17] = "";
+    if (p->revision <= 0 || p->failed || p->sealed != (bd_catalog_file_encrypted(cat) || bd_media_encrypted(cat, media_id))) return 0;
+    if (block_now(cat, 0, now)) bd_key_mark(now, mine);
+    if (block_now(cat, 1, now)) bd_key_mark(now, rec);
+    if (strcmp(mine, p->key8) != 0 || strcmp(rec, p->recovery8) != 0) return 0;
+    bd_copy_head heads[BD_COPY_HEADS];
+    bd_dbheader line;
+    int n = bd_line_now(cat, &line) == 0 ? drive_heads(cat, media_id, heads) : 0, there = 0;
+    for (int i = 0; i < n; i++) {
+        char id[37];
+        bd_id_text(heads[i].h.save_id, id);
+        there |= strcmp(id, p->save_id) == 0 && memcmp(heads[i].h.line_id, line.line_id, 16) == 0;
+    }
+    if (n) bd_copy_heads_free(heads, n);
+    return there;
+}
+
+int bd_catalog_copy_first(bd_catalog *cat, const int64_t *media_ids, int n, int64_t before_job, bd_first_put *out)
+{
+    putting *p = calloc(n > 0 ? (size_t)n : 1, sizeof(*p));
+    int m = 0, at[AT_ONCE], put = 0;
+    for (int i = 0; i < n; i++) memset(&out[i], 0, sizeof(out[i]));
+    if (!p) return 0;
+    for (int i = 0; i < n && m < AT_ONCE; i++) {
+        put_there is;
+        put_read(cat, media_ids[i], &is);
+        if (to_copy(cat, media_ids[i], 0) == 0) continue;
+        if (is.known_job > 0 && own_copy_there(cat, media_ids[i], &is) && to_copy(cat, media_ids[i], is.known_job) == 0) continue;
+        at[m] = i;
+        p[m++].media_id = media_ids[i];
+    }
+    if (m) {
+        for (int i = 0; i < m; i++) bd_jobs_running_add(cat, -p[i].media_id, "database copy", p[i].media_id, NULL, bd_now_ms());
+        put_all(cat, p, m);
+        cat->first = calloc((size_t)m, sizeof(*cat->first));
+        for (int i = 0; i < m; i++) {
+            bd_first_put *o = &out[at[i]];
+            char *dir = copies_dir(cat, p[i].media_id), *path = dir ? bd_path_join(dir, p[i].rel) : NULL;
+            bd_dbheader h;
+            bd_stat_t st;
+            o->tried = 1;
+            o->s = p[i].s;
+            o->why = p[i].why;
+            snprintf(o->err, sizeof(o->err), "%s", p[i].err);
+            if (p[i].s == BD_OK && path && bd_dbh_read(path, &h) == BD_DBH_OK && bd_stat(path, &st) == 0) {
+                /* What the backup itself finds changed from here on it does
+                 * not know. */
+                put_done(cat, p[i].media_id, &h, bd_now_ms(), before_job);
+                o->bytes = st.size;
+                if (cat->first) {
+                    struct bd_first_copy *c = &cat->first[cat->n_first++];
+                    c->media_id = p[i].media_id;
+                    c->bytes = st.size;
+                    bd_id_text(h.save_id, c->save_id);
+                    snprintf(c->name, sizeof(c->name), "%s", p[i].rel);
+                }
+                put++;
+            } else if (!cat->copy_not_saved) {
+                put_note(cat, "UPDATE media_catalog SET failed_revision=?2, failed_ms=?3 WHERE media_id=?1", p[i].media_id, bd_catalog_revision(cat), bd_now_ms(), NULL);
+            }
+            bd_jobs_running_remove(cat, -p[i].media_id);
+            free(path);
+            free(dir);
+            free(p[i].staged);
+            if (p[i].store) bd_store_close(p[i].store);
+        }
+    }
+    free(p);
+    return put;
+}
+
+int64_t bd_media_copy_misses(bd_catalog *cat, int64_t media_id)
+{
+    put_there p;
+    put_read(cat, media_id, &p);
+    if (p.revision <= 0) return -1;
+    sqlite3_stmt *q;
+    int64_t n = 0;
+    if (p.known_job <= 0 ||
+        sqlite3_prepare_v2(cat->db,
+                           "SELECT CASE WHEN ?2>=COALESCE((SELECT MAX(id) FROM jobs WHERE changed<>0),0) THEN 0 ELSE (SELECT COUNT(*) FROM copies c CROSS JOIN versions v ON v.id=c.version_id"
+                           " WHERE c.media_id=?1 AND c.state='ok' AND c.job>=?2 AND v.first_job>?2) END",
+                           -1, &q, NULL) != SQLITE_OK)
+        return 0;
+    sqlite3_bind_int64(q, 1, media_id);
+    sqlite3_bind_int64(q, 2, p.known_job);
+    if (sqlite3_step(q) == SQLITE_ROW) n = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    return n;
+}
+
 void bd_put_results_free(bd_catalog *cat)
 {
     free(cat->put);
@@ -1060,7 +1250,7 @@ bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
         snprintf(det, sizeof(det), "list %lld", (long long)bd_catalog_revision(cat));
         bd_jobs_running_detail(cat, mark, det);
         char *dir = copies_dir(cat, media_id), *path = dir ? bd_path_join(dir, name) : NULL;
-        if (path && bd_dbh_read(path, &h) == BD_DBH_OK) put_done(cat, media_id, &h, bd_now_ms());
+        if (path && bd_dbh_read(path, &h) == BD_DBH_OK) put_done(cat, media_id, &h, bd_now_ms(), bd_last_job(cat));
         free(path);
         free(dir);
         /* Beside it, the plain list of where each file's newest copy is on
@@ -1084,6 +1274,7 @@ bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
         /* Its name now, in its ID file too (U74). */
         media_file_relabel(cat, media_id);
         memcpy(cat->err, keep, sizeof(keep));
+        first_drop(cat, media_id);
     } else if (!cat->copy_not_saved) {
         put_note(cat, "UPDATE media_catalog SET failed_revision=?2, failed_ms=?3 WHERE media_id=?1", media_id, bd_catalog_revision(cat),
                  bd_now_ms(), NULL);

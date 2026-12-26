@@ -878,6 +878,20 @@ int bd_fsync_volume(const char *path)
     return 0;
 }
 
+int bd_sync_volume(const char *path)
+{
+    char *p = dup_native(path);
+    int fd = p ? open(p, O_RDONLY | O_DIRECTORY | O_CLOEXEC) : -1, rc = fd < 0 ? -1 : 0;
+    free(p);
+#if defined(__linux__)
+    if (!rc) rc = syncfs(fd);
+#else
+    if (!rc) sync();
+#endif
+    if (fd >= 0) close(fd);
+    return rc;
+}
+
 void bd_test_folder_flushes(long *done, long *unsupported, long *failed)
 {
     *done = *unsupported = *failed = 0;

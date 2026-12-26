@@ -237,6 +237,38 @@ int bd_recover_lacks(bd_catalog *cat, int64_t *saved_ms, char *folder, size_t ca
 /* The person has those files, or does not want them: it is not said again. */
 bd_status bd_recover_lacks_done(bd_catalog *cat);
 
+/* Whole files on a backup drive that the database had no copy recorded of,
+ * as a backup cut off leaves them: looked for in a database being recovered
+ * or taken in, and once on each drive that may have such, as it is plugged in
+ * (bd_media_connect). Those that are a version the database knows are
+ * recorded as copies. The others match nothing: no restore brings them back,
+ * which is kept for the drive until they are gone or bd_behind_keep. */
+typedef struct {
+    int64_t media_id;
+    int64_t taken, taken_bytes;     /* recorded as copies now */
+    int64_t unknown, unknown_bytes; /* match no version the database knows */
+    int64_t locked;                 /* not told: encrypted, and the passphrase was not given */
+    int whole;                      /* the drive's folder was gone through to its end, and all is told */
+    char folder[1024];              /* the database's folder on the drive, which they are in */
+    char example[1024];             /* one of the unknown, in that folder */
+} bd_unlisted;
+/* The next drive after number after (0: the first) with files on it that
+ * match nothing. 1 there is one. */
+int bd_unlisted_next(bd_catalog *cat, int64_t after, bd_unlisted *out);
+/* Look now on each drive plugged in that is due: once the passphrase is
+ * there. Nothing is done for the others. */
+void bd_unlisted_look_all(bd_catalog *cat, bd_log_fn log, void *log_ctx);
+/* What the last bd_catalog_recover_from found on the drive that the copy is
+ * on; all 0 when the copy is on none. */
+void bd_recover_unlisted(bd_unlisted *out);
+/* Copies on the plugged-in or away drive whose contents the copy of the
+ * database put there last does not know (they changed while the backup ran,
+ * or it is an older one): from the drive alone they do not come back. -1 when
+ * it has no copy of the database. */
+int64_t bd_media_copy_misses(bd_catalog *cat, int64_t media_id);
+/* The person has dealt with them: not said again. */
+bd_status bd_unlisted_seen(bd_catalog *cat);
+
 /* One copy file given by itself (recover from a copy): its revision from
  * its name as bd_find_catalog_revisions reads it (-1 when the name is not
  * a copy's), and its modified time. BD_ERR_NOT_FOUND when there is no file
@@ -2091,6 +2123,9 @@ typedef struct {
     int64_t older, missing;  /* files not brought up to date yet since: an older version is here, none is */
     int64_t both;            /* changed there and here */
     int64_t renamed, deleted; /* renamed or moved there, deleted there; here they are as they were */
+    int64_t unlisted;        /* whole files found on the drive that the copy did not list, as a backup was cut off: among copies */
+    int64_t media_id;        /* the drive it was on; 0 none */
+    int look_again;          /* some there match nothing that it knew */
     int64_t never_backed;    /* files whose last contents there were on no drive */
     int damaged;             /* the copy is damaged or cannot be read: nothing was taken in. Of a drive: how many are */
     int taken;               /* bd_take_in_drive: copies something new was in */
@@ -3349,6 +3384,10 @@ typedef struct {
      * or behind (its write failed, or was cut short); 0 when the list there
      * is the newest (critique 0.23.0, U206). */
     int64_t list_missing_rev;
+    /* Copies on it that its copy of the database does not know
+     * (bd_media_copy_misses): with this PC lost, the drive alone does not
+     * give them back. */
+    int64_t catalog_misses;
     /* Why the last backup to it could write nothing, or not the database's
      * copy: ENOSPC (full), EROFS (read-only), EACCES or EPERM (no
      * permission); 0 when a write there worked since. And when (U62, U160). */

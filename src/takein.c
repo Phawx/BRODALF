@@ -163,7 +163,8 @@ static int cmp_uid(const void *a, const void *b)
 /* Every column that holds a job's number. */
 static const char *const JOB_COLUMNS[][2] = {
     {"nodes", "since"}, {"versions", "first_job"}, {"versions", "taken_job"}, {"media", "through_job"}, {"copies", "job"}, {"alarms", "first_job"},
-    {"alarms", "found_job"}, {"alarms", "accepted_job"}, {"stars", "after_job"}, {"encrypt_paths", "after_job"}, {"root_scans", "job_id"}, {"folder_looks", "job_id"}, {"jobs", "id"},
+    {"alarms", "found_job"}, {"alarms", "accepted_job"}, {"stars", "after_job"}, {"encrypt_paths", "after_job"}, {"root_scans", "job_id"}, {"folder_looks", "job_id"},
+    {"media_catalog", "known_job"}, {"jobs", "id"},
 };
 
 /* The jobs of here get the numbers they have in the end. */
@@ -428,8 +429,8 @@ static int media_facts(bd_catalog *cat)
                    "  FROM temp.take_media t JOIN theirs.drive_tests x ON x.media_id=t.t WHERE x.result IS NOT NULL"
                    "  AND NOT EXISTS(SELECT 1 FROM main.drive_tests y WHERE y.media_id=t.m AND (y.seed=x.seed OR y.began_ms>=x.began_ms)) ORDER BY x.id;"
                    " INSERT OR IGNORE INTO main.media_catalog(media_id, revision, written_ms, own_db_copies, own_db_bytes, own_db_newest, own_db_plain, own_db_old_key,"
-                   "  own_other_bytes, own_ms, save_id, key8, recovery8, sealed) SELECT t.m, c.revision, c.written_ms, c.own_db_copies, c.own_db_bytes, c.own_db_newest, c.own_db_plain,"
-                   "  c.own_db_old_key, c.own_other_bytes, c.own_ms, c.save_id, c.key8, c.recovery8, c.sealed FROM temp.take_media t JOIN theirs.media_catalog c ON c.media_id=t.t WHERE t.added;"
+                   "  own_other_bytes, own_ms, save_id, key8, recovery8, sealed, known_job) SELECT t.m, c.revision, c.written_ms, c.own_db_copies, c.own_db_bytes, c.own_db_newest, c.own_db_plain,"
+                   "  c.own_db_old_key, c.own_other_bytes, c.own_ms, c.save_id, c.key8, c.recovery8, c.sealed, (SELECT MAX(j.m) FROM temp.take_jobs j WHERE j.t<=c.known_job) FROM temp.take_media t JOIN theirs.media_catalog c ON c.media_id=t.t WHERE t.added;"
                    " INSERT OR IGNORE INTO main.forgotten_copies SELECT t.m, f.path_on_media FROM temp.take_media t JOIN theirs.forgotten_copies f ON f.media_id=t.t"
                    "  WHERE NOT EXISTS(SELECT 1 FROM main.copies c WHERE c.media_id=t.m AND c.path_on_media=f.path_on_media)") != 0
                ? -1
@@ -1939,6 +1940,37 @@ static int keys_differ(bd_catalog *cat, const bd_dbheader *h)
     return one(cat, "SELECT EXISTS(SELECT 1 FROM theirs.copies WHERE encrypted<>0) OR EXISTS(SELECT 1 FROM theirs.media WHERE encrypted<>0) OR EXISTS(SELECT 1 FROM theirs.encrypt_paths)") ? -1 : 0;
 }
 
+/* The whole files on the drive the copy is on that it does not list, as a
+ * backup cut off leaves them: recorded in it, as unpacked here, before it is
+ * held against this database. What matches nothing it knows may be known
+ * here: the drive is looked through once more afterwards. */
+static void files_unlisted(bd_catalog *cat, const char *copy, const uint8_t *key, bd_take_in_stats *stats)
+{
+    char *dir = bd_strdup(copy);
+    size_t n = dir ? strlen(dir) : 0;
+    while (n > 0 && dir[n - 1] != '/' && dir[n - 1] != '\\') n--;
+    if (n > 1) dir[n - 1] = '\0';
+    char *id = n > 1 ? bd_path_join(dir, BD_MEDIA_FILE) : NULL;
+    bd_media_file mf;
+    sqlite3_stmt *q;
+    int64_t media = 0;
+    if (id && bd_media_file_read(id, &mf) == 0 && strcmp(mf.catalog_uuid, cat->uuid) == 0 &&
+        sqlite3_prepare_v2(cat->db, "SELECT id FROM theirs.media WHERE uuid=? COLLATE NOCASE", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_text(q, 1, mf.media_uuid, -1, SQLITE_STATIC);
+        if (sqlite3_step(q) == SQLITE_ROW) media = sqlite3_column_int64(q, 0);
+        sqlite3_finalize(q);
+    }
+    bd_unlisted u;
+    memset(&u, 0, sizeof(u));
+    if (media && bd_unlisted_find(cat, "theirs", media, dir, key, &u) == BD_OK) {
+        stats->unlisted = u.taken;
+        stats->media_id = bd_media_id_for_uuid(cat, mf.media_uuid);
+        stats->look_again = !u.whole || u.unknown;
+    }
+    free(id);
+    free(dir);
+}
+
 bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int recovery, bd_take_in_stats *stats, bd_log_fn log, void *log_ctx)
 {
     static const char *const TEMP[] = {"take_jobs", "take_media", "take_roots", "take_nodes", "take_versions", "take_order", "take_todo", "take_born", "take_copies", "took_saves"};
@@ -1980,6 +2012,7 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
     s = bd_copy_status(cat, copy, rc, &rep);
     if (s == BD_OK && bd_pf_attach(l.pf, cat->db, "theirs") != SQLITE_OK) s = fails(&k);
     else if (s == BD_OK) attached = 1;
+    if (s == BD_OK) files_unlisted(cat, copy, have ? key : NULL, stats);
     int keys = s == BD_OK ? keys_differ(cat, &h) : 0;
     if (keys < 0)
         s = bd_fail(cat, BD_ERR_INVALID, "this database and the copy on the drive were each set to encrypt after they parted, with a key of its own. One database cannot open what both encrypted, "
@@ -2057,12 +2090,19 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
         bd_applog("took in what %s knows: %lld backups, %lld versions, %lld copies; %lld older here, %lld not here, %lld changed in both", copy, (long long)stats->jobs,
                   (long long)stats->versions, (long long)stats->copies, (long long)stats->older, (long long)stats->missing, (long long)stats->both);
         bd_recover_lacks_known(cat);
+        if (stats->media_id) {
+            if (!stats->look_again) {
+                bd_unlisted none;
+                memset(&none, 0, sizeof(none));
+                bd_unlisted_keep(cat, stats->media_id, &none);
+            }
+            bd_unlisted_due_set(cat, stats->media_id, stats->look_again);
+            bd_unlisted_look(cat, stats->media_id, log, log_ctx);
+        }
         s = bd_catalog_save(cat);
     } else {
         memset(stats, 0, sizeof(*stats));
         stats->damaged = bad;
-        (void)log;
-        (void)log_ctx;
     }
     return s;
 }
@@ -2121,6 +2161,7 @@ bd_status bd_take_in_drive(bd_catalog *cat, int64_t media_id, const char *secret
         all->copies += st.copies;
         all->drives += st.drives;
         all->roots += st.roots;
+        all->unlisted += st.unlisted;
         all->never_backed += st.never_backed;
     }
     free(lost.path);

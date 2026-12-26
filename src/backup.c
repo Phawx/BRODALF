@@ -253,9 +253,9 @@ static void item_free(backup_item *it)
 /* The plain path rel with tag before its extension and suffix after it. On a
  * drive with hidden names the name on the drive is made from it, so it is
  * never cut; else it is when it gets too long (bd_name_with). */
-static char *rel_with(const bd_store *store, const char *rel, const char *tag, const char *suffix)
+char *bd_copy_rel_with(int hide_names, const char *rel, const char *tag, const char *suffix)
 {
-    if (!store->hide_names) return bd_name_with(rel, tag, suffix);
+    if (!hide_names) return bd_name_with(rel, tag, suffix);
     const char *base = bd_rel_basename(rel), *dot = tag[0] ? strrchr(base, '.') : NULL;
     if (!dot || dot == base) dot = base + strlen(base); /* ".bashrc" has no extension */
     return bd_sprintf("%.*s%s%s%s", (int)(dot - rel), rel, tag, dot, suffix);
@@ -265,7 +265,7 @@ static char *rel_with(const bd_store *store, const char *rel, const char *tag, c
 static char *main_rel_path(const bd_store *store, const backup_item *it, int sealed)
 {
     char *rel = bd_sprintf("%s/%s", it->source_name, it->rel);
-    char *r = rel && sealed ? rel_with(store, rel, "", BD_SEALED_SUFFIX) : NULL;
+    char *r = rel && sealed ? bd_copy_rel_with(store->hide_names, rel, "", BD_SEALED_SUFFIX) : NULL;
     if (!sealed) return rel;
     free(rel);
     return r;
@@ -273,13 +273,13 @@ static char *main_rel_path(const bd_store *store, const backup_item *it, int sea
 
 /* "<dir>/<stem>.v<N><ext>" under .versions, or with a tag instead of vN.
  * A .bdenc suffix stays last: "a.txt.bdenc" becomes "a.v1.txt.bdenc". */
-static char *versions_rel_path(const bd_store *store, const char *dest_rel, const char *tag)
+char *bd_copy_versions_rel(int hide_names, const char *dest_rel, const char *tag)
 {
     size_t len = strlen(dest_rel), slen = strlen(BD_SEALED_SUFFIX);
     int sealed = len > slen && strcmp(dest_rel + len - slen, BD_SEALED_SUFFIX) == 0;
     char *plain = bd_sprintf(BD_VERSIONS_DIR "/%.*s", (int)(sealed ? len - slen : len), dest_rel);
     char *dotted = bd_sprintf(".%s", tag);
-    char *r = plain && dotted ? rel_with(store, plain, dotted, sealed ? BD_SEALED_SUFFIX : "") : NULL;
+    char *r = plain && dotted ? bd_copy_rel_with(hide_names, plain, dotted, sealed ? BD_SEALED_SUFFIX : "") : NULL;
     free(plain);
     free(dotted);
     return r;
@@ -482,14 +482,14 @@ static int at_place(bd_store *store, const char *rel, bd_remote_stat *st)
     return r;
 }
 
-/* versions_rel_path as on the drive, where every folder above it can be
+/* bd_copy_versions_rel as on the drive, where every folder above it can be
  * made: a folder's name that a file has there (the copy "plan.v2" of the
  * file "plan", when the backup root has a folder "plan.v2" too) gets "-2"
  * after it, or "-3" and so on. NULL when out of memory or the drive cannot
  * be read. */
 static char *versions_place(bd_store *store, const char *dest_rel, const char *tag)
 {
-    char *plain = versions_rel_path(store, dest_rel, tag);
+    char *plain = bd_copy_versions_rel(store->hide_names, dest_rel, tag);
     char *rel = plain ? on_drive(store, plain) : NULL;
     bd_remote_stat st;
     if (rel && store->ops->folder_ready && store->ops->folder_ready(store, rel)) {
@@ -1315,6 +1315,8 @@ static int adopt_unknown_at_place(backup_sql *sq, bd_store *store, const uint8_t
  * there, BRODALF's own files included; else 0. */
 static int64_t place_db_copy_over(bd_catalog *cat, int64_t media_id)
 {
+    /* Not the one from before the first file, which goes once this is there. */
+    int64_t first = bd_first_copy_bytes(cat, media_id);
     sqlite3_stmt *q;
     int64_t limit = 0, used = 0;
     if (sqlite3_prepare_v2(cat->db,
@@ -1333,7 +1335,7 @@ static int64_t place_db_copy_over(bd_catalog *cat, int64_t media_id)
     bd_media_own own;
     int64_t next = 0;
     if (bd_media_own_get(cat, media_id, &own) == BD_OK) {
-        used += own.db_bytes + own.other_bytes;
+        used += own.db_bytes - first + own.other_bytes;
         next = own.db_newest_bytes;
     }
     if (bd_db_copy_size(cat) > next) next = bd_db_copy_size(cat);
@@ -3534,6 +3536,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                          bd_backup_stats *stats, bd_log_fn log, void *log_ctx)
 {
     int gone[MAX_DESTS] = {0}, hit = 0;
+    bd_unlisted_look_all(cat, log, log_ctx);
     if (n <= 1 || n > MAX_DESTS || !stats) return backup_to(cat, media_ids, n, source_id, stats, NULL, log, log_ctx);
     for (int i = 0; i < n; i++) {
         memset(&stats[i], 0, sizeof(stats[i]));
@@ -3598,6 +3601,51 @@ static int everything_fits(bd_catalog *cat, const backup_dest *dests, int n)
         if (d->space_free < 0 || d->budget >= 0 || d->max_file >= 0 || most > d->space_free - d->reserve) return 0;
     }
     return 1;
+}
+
+/* A copy of the database on each drive that gets something, before its first
+ * file: the names, checksums and versions of all that is copied, so that the
+ * drive alone gives back what is whole on it, wherever the backup is cut
+ * (unlisted.c). It takes of the room kept free there, not of the files'. */
+static void first_copies(bd_catalog *cat, backup_dest *dests, int n, bd_log_fn log, void *log_ctx)
+{
+    int64_t ids[MAX_DESTS], first = dests[0].job;
+    int at[MAX_DESTS], m = 0;
+    bd_first_put put[MAX_DESTS];
+    for (int k = 0; k < n; k++) {
+        if (dests[k].job && dests[k].job < first) first = dests[k].job;
+        /* Where nothing fits, nothing is copied. */
+        if (dests[k].no_room || dests[k].budget == 0 || (dests[k].secondary && place_db_copy_over(cat, dests[k].media_id) > 0)) continue;
+        at[m] = k;
+        ids[m++] = dests[k].media_id;
+    }
+    if (!m) return;
+    bd_catalog_copy_first(cat, ids, m, first - 1, put);
+    for (int i = 0; i < m; i++) {
+        backup_dest *d = &dests[at[i]];
+        int64_t total = 0, freeb = -1;
+        if (!put[i].tried) continue;
+        if (put[i].s == BD_OK) {
+            /* What is kept free is for these copies: less of it is left to
+             * keep, but for the room the one from the end needs. */
+            int64_t next = bd_next_db_copy_room(cat, put[i].bytes), over = d->reserve - next;
+            if (d->space_free >= 0 && bd_test_free_bytes < 0 && d->store->ops->space(d->store, &total, &freeb) == 0) {
+                int64_t took = d->space_free > freeb ? d->space_free - freeb : 0;
+                if (took > put[i].bytes + (1 << 20)) took = put[i].bytes + (1 << 20); /* others write there too */
+                if (over > 0) d->reserve -= took < over ? took : over;
+                d->space_free = freeb;
+            }
+        } else if (bd_media_present(cat, d->media_id)) {
+            if (n > 1)
+                bd_logf(log, log_ctx, "no copy of the database could be put on \"%s\" before the first file: %s. The backup goes on. Should it be cut off, "
+                                      "and this PC be lost before the next one, \"%s\" alone does not give back what it copied until then",
+                        d->label, put[i].err, d->label);
+            else
+                bd_logf(log, log_ctx, "no copy of the database could be put on the drive before the first file: %s. The backup goes on. Should it be cut off, "
+                                      "and this PC be lost before the next one, the drive alone does not give back what it copied until then",
+                        put[i].err);
+        }
+    }
 }
 
 /* found_hit (NULL for one drive): 1 when the look at the drives, before
@@ -3927,6 +3975,8 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
         memcpy(cat->err, err, sizeof(err)); /* the preview leaves the last error as it was */
         cat->fail_errno = fe;
     }
+    bd_first_copies_free(cat);
+    if (todo_files > 0 && !bd_cancelled(cat)) first_copies(cat, dests, n, log, log_ctx);
     bd_progress_begin(cat, "backup", todo_files - ahead_files, todo_bytes - ahead_bytes);
 
     int64_t files_read = 0, rehashed_total = 0;
@@ -4430,6 +4480,13 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
         bd_catalog_noted(cat, before_note);
     }
     bd_exec(cat, "DELETE FROM temp.bk_dests; DELETE FROM temp.bk_order");
+    /* Cut off for a drive: what it copied last may be whole there and not be
+     * recorded. */
+    for (int k = 0; k < n; k++) {
+        if (!dests[k].gone && !unrecorded) continue;
+        bd_unlisted_due_set(cat, dests[k].media_id, 1);
+        if (dests[k].gone) bd_media_note_cut_backup(cat, dests[k].media_id);
+    }
     if (bd_db_away(cat)) {
         roots_gone_free(&gone_roots);
         free(dests);

@@ -2700,6 +2700,12 @@ int bd_fsync_volume(const char *path)
     return rc;
 }
 
+int bd_sync_volume(const char *path)
+{
+    /* NTFS writes out its log, names in it, with the full flush of any file. */
+    return bd_fsync_volume(path) < 0 ? -1 : 0;
+}
+
 int bd_create_exclusive(const char *path)
 {
     wchar_t *w = to_wide(path);

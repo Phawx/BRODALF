@@ -150,6 +150,7 @@ add_library(brodalf_core STATIC
     src/shadow.c
     src/sheet.c
     src/status.c
+    src/unlisted.c
     src/util.c
     src/known.c
     src/walk.c)

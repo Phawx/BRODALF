@@ -2299,6 +2299,20 @@ static int now_is_original(bd_catalog *cat, int64_t media_id, const char *first,
     return w->last_root && *w->last_root && bd_same_root(w->last_root, now) && !bd_same_root(w->last_root, first);
 }
 
+/* The drive's free space as last noted, when this database is not the only
+ * one of its kind there was: recovered from a copy, or one that took in
+ * another; else -1. */
+static int64_t apart_free(bd_catalog *cat, int64_t media_id)
+{
+    sqlite3_stmt *q;
+    int64_t n = -1;
+    if (sqlite3_prepare_v2(cat->db, "SELECT CASE WHEN (SELECT COUNT(*) FROM lines)>1 THEN free_bytes END FROM media WHERE id=?", -1, &q, NULL) != SQLITE_OK) return -1;
+    sqlite3_bind_int64(q, 1, media_id);
+    if (sqlite3_step(q) == SQLITE_ROW && sqlite3_column_type(q, 0) != SQLITE_NULL) n = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    return n;
+}
+
 static bd_status connect_at(bd_catalog *cat, const char *root, int64_t *out_media_id, bd_log_fn log, void *log_ctx)
 {
     int64_t before = cat->changes;
@@ -2350,6 +2364,7 @@ static bd_status connect_at(bd_catalog *cat, const char *root, int64_t *out_medi
             bd_logf(log, log_ctx, "re-registered drive \"%s\" as \"%s\", as another drive is called \"%s\"", want, label, want);
         else
             bd_logf(log, log_ctx, "re-registered drive \"%s\"", mf.label);
+        bd_unlisted_due_set(cat, id, 1);
         before = -1;
     }
     char *state = before >= 0 ? counting_state(cat, id) : NULL;
@@ -2381,9 +2396,14 @@ static bd_status connect_at(bd_catalog *cat, const char *root, int64_t *out_medi
             return BD_OK;
         }
     }
+    int64_t free_was = apart_free(cat, id);
+    int first = !was;
     free(was);
     bd_status s = plugged_in(cat, id, root, log, log_ctx);
     if (s != BD_OK) { sqlite3_free(state); return s; }
+    /* Written to since it was here last: another copy of this database may
+     * have backed up to it, and been cut off. */
+    if (first && free_was > 0 && apart_free(cat, id) < free_was) bd_unlisted_due_set(cat, id, 1);
     /* A rename in the app stays in the catalog: the ID file keeps the name
      * the drive was set up with. Writing it again would replace it, which
      * on FAT and exFAT is a delete and then a rename, and a power cut in
@@ -2402,6 +2422,7 @@ static bd_status connect_at(bd_catalog *cat, const char *root, int64_t *out_medi
     /* Its copies of the database may say which earlier version of a file
      * was current last (U40). */
     bd_drive_test_tidy(cat, id, log, log_ctx);
+    bd_unlisted_look(cat, id, log, log_ctx);
     if (out_media_id) *out_media_id = id;
     return BD_OK;
 }
@@ -3352,6 +3373,7 @@ bd_status bd_media_check(bd_catalog *cat, int64_t media_id, bd_check_stats *stat
     bd_check_stats local;
     if (!stats) stats = &local;
     bd_cancel_reset(cat);
+    bd_unlisted_look(cat, media_id, log, log_ctx);
     int replaced = replaced_since(cat, media_id);
     bd_status s = check_copies(cat, media_id, CHECK_EVERY, 0, stats, log, log_ctx);
     if (s != BD_OK) return s;

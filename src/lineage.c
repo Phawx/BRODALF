@@ -645,6 +645,10 @@ static int g_recover_write_errno;
 
 int bd_recover_write_failed(void) { return g_recover_write_errno; }
 
+static bd_unlisted g_recover_unlisted;
+
+void bd_recover_unlisted(bd_unlisted *out) { *out = g_recover_unlisted; }
+
 /* The destination of a recovery would not take the copy: said of the
  * destination, with the system's reason, and of the copies, which are
  * fine (critique 0.23.0, U210). */
@@ -700,6 +704,7 @@ static void recover_drop_work(const char *work)
 bd_status bd_catalog_recover_from(const char *copy, const char *dest_path, const char *secret, int recovery, const char *lost_copy)
 {
     g_recover_write_errno = 0;
+    memset(&g_recover_unlisted, 0, sizeof(g_recover_unlisted));
     bd_open_error_say(0, 0, "%s", "");
     bd_stat_t st;
     if (bd_stat(dest_path, &st) == 0) {
@@ -726,6 +731,9 @@ bd_status bd_catalog_recover_from(const char *copy, const char *dest_path, const
             return rc == -1 ? BD_ERR_NOMEM : rc == -2 ? BD_ERR_FORMAT : BD_ERR_PASSPHRASE;
         }
     }
+    /* A copy in plain may be of a database with encrypted copies of files. */
+    int have = sealed;
+    if (!sealed && secret) have = (recovery ? bd_unwrap_recovery_block(secret, h.recovery_block, key) : bd_unwrap_key_block(secret, h.key_block, key)) == 0;
     bd_status s = BD_OK;
     /* The folder it goes in may not exist yet. */
     char *dir = bd_strdup(dest_path);
@@ -776,7 +784,7 @@ bd_status bd_catalog_recover_from(const char *copy, const char *dest_path, const
         }
     }
     if (s == BD_OK) {
-        s = bd_catalog_recovered(work, sealed ? key : NULL, lost_copy);
+        s = bd_catalog_recovered(work, sealed ? key : NULL, copy, have ? key : NULL, lost_copy, &g_recover_unlisted);
         if (s != BD_OK) {
             int e = bd_open_failed_on_disk();
             if (e) s = recover_write_failed(dest_path, e);

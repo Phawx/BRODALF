@@ -29,7 +29,7 @@
 
 /* The tables below. A file with other ones is of another version of
  * BRODALF, and is refused. */
-#define BD_SCHEMA_VERSION 103
+#define BD_SCHEMA_VERSION 104
 #define BD_STR2(x) #x
 #define BD_STR(x) BD_STR2(x)
 
@@ -269,8 +269,9 @@ static const char *SCHEMA_SQL =
      * (revision), save id and when; the start of the hash of the key as the
      * passphrase and the recovery key wrap it there (key8, recovery8; ''
      * none) and whether it is sealed; failed_ms when the last try failed
-     * (failed_revision is the number it was to have). own_*: what BRODALF's
-     * own files take there. */
+     * (failed_revision is the number it was to have). known_job: it has all
+     * that jobs up to this one found of files; NULL: not known. own_*: what
+     * BRODALF's own files take there. */
     "CREATE TABLE media_catalog("
     "  media_id INTEGER PRIMARY KEY REFERENCES media(id) ON DELETE CASCADE,"
     "  revision INTEGER,"
@@ -279,7 +280,7 @@ static const char *SCHEMA_SQL =
     "  failed_revision INTEGER,"
     "  own_db_copies INTEGER, own_db_bytes INTEGER, own_db_newest INTEGER, own_db_plain INTEGER,"
     "  own_db_old_key INTEGER, own_other_bytes INTEGER, own_ms INTEGER, list_missing_rev INTEGER,"
-    "  save_id TEXT, key8 TEXT, recovery8 TEXT, sealed INTEGER);"
+    "  save_id TEXT, key8 TEXT, recovery8 TEXT, sealed INTEGER, known_job INTEGER);"
     /* The line of the database this is (own), and the saves of other lines
      * it holds (lineage.c, bd_dbh_ancestor). */
     "CREATE TABLE lines("
@@ -515,6 +516,7 @@ static void catalog_free(bd_catalog *cat, int owns_lock)
 {
     if (!cat) return;
     bd_put_results_free(cat);
+    bd_first_copies_free(cat);
     bd_catalog_set_progress(cat, NULL, NULL);
     bd_cancel_forget(cat);
     bd_scan_forget_disks(cat);
@@ -1407,7 +1409,33 @@ int bd_catalog_damaged(bd_catalog *cat)
     return cat && cat->pf && bd_pf_damage(cat->pf, NULL) && bd_db_trouble(cat, "BRODALF cannot go on");
 }
 
-bd_status bd_catalog_recovered(const char *path, const uint8_t *key, const char *lost_copy)
+/* The whole files on the drive that copy is on which this database, as that
+ * copy had it, does not list; every other drive is looked through as it is
+ * plugged in. */
+static bd_status recovered_files(bd_catalog *cat, const char *copy, const uint8_t *key, bd_unlisted *found)
+{
+    bd_unlisted_due_all(cat);
+    char *dir = bd_strdup(copy ? copy : "");
+    size_t n = dir ? strlen(dir) : 0;
+    while (n > 0 && dir[n - 1] != '/' && dir[n - 1] != '\\') n--;
+    if (n > 1) dir[n - 1] = '\0';
+    char *id = n > 1 ? bd_path_join(dir, BD_MEDIA_FILE) : NULL;
+    bd_media_file mf;
+    int64_t media = id && bd_media_file_read(id, &mf) == 0 && strcmp(mf.catalog_uuid, cat->uuid) == 0 ? bd_media_id_for_uuid(cat, mf.media_uuid) : 0;
+    bd_status s = media ? bd_unlisted_find(cat, "main", media, dir, key, found) : BD_OK;
+    if (media && s == BD_OK) {
+        found->media_id = media;
+        if (found->whole) {
+            bd_unlisted_keep(cat, media, found);
+            bd_unlisted_due_set(cat, media, 0);
+        }
+    }
+    free(id);
+    free(dir);
+    return s;
+}
+
+bd_status bd_catalog_recovered(const char *path, const uint8_t *key, const char *copy, const uint8_t *files_key, const char *lost_copy, bd_unlisted *found)
 {
     bd_catalog *cat = catalog_alloc(path);
     if (!cat) return BD_ERR_NOMEM;
@@ -1425,6 +1453,7 @@ bd_status bd_catalog_recovered(const char *path, const uint8_t *key, const char 
     if (s == BD_OK && bd_exec(cat, "DELETE FROM jobs_open") != 0) s = bd_fail_db(cat, "forget the jobs that ran");
     /* What is on this PC may be older than it, and lost_copy knows more. */
     if (s == BD_OK && (s = bd_behind_begin(cat)) == BD_OK && lost_copy) bd_recover_lacks_set(cat, bd_catalog_saved_ms(cat), lost_copy);
+    if (s == BD_OK) s = recovered_files(cat, copy, files_key, found);
     /* No number of its own yet: it is the save it was copied from. */
     if (s == BD_OK && bd_line_new(cat, bd_catalog_revision(cat), "recovered") != 0) s = bd_fail_db(cat, "begin a new line of the database");
     cat->numbered = cat->changes;

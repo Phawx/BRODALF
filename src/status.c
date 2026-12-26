@@ -169,6 +169,8 @@ static bd_status media_status(bd_catalog *cat, int64_t media_id, int counts, bd_
         }
         sqlite3_finalize(q);
     }
+    out->catalog_misses = bd_media_copy_misses(cat, media_id);
+    if (out->catalog_misses < 0) out->catalog_misses = 0; /* it has none at all: catalog_revision 0 */
     /* A cut just after the list took its name leaves the note behind: on a
      * drive plugged in now, a list of that revision at its own name is
      * there, so it is not missing (critique 0.25.0, 60). */

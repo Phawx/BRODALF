@@ -20,7 +20,8 @@
 
 typedef struct { int table; sqlite3_int64 row; } touched;
 
-/* copies: only what a look changes of one, as it can be of very many. */
+/* copies: only what a look changes of one, as it can be of very many (one it
+ * adds is a row like any other: "+copies"). */
 typedef struct { sqlite3_int64 row, quick_ms, full_ms; char state; } copy_was;
 
 typedef struct { char *table, *cols; sqlite3_int64 row; int n; sqlite3_value **v; } row_was; /* v NULL: the row is gone */
@@ -42,8 +43,10 @@ struct bd_looked {
 static void on_row(void *ctx, int op, const char *db, const char *table, sqlite3_int64 row)
 {
     struct bd_looked *l = ctx;
-    (void)op;
     if (!l->depth || strcmp(db, "main") != 0) return;
+    /* A copy found that was not recorded: the whole row, not what a look
+     * changes of one. */
+    if (op == SQLITE_INSERT && strcmp(table, "copies") == 0) table = "+copies";
     int k = 0;
     while (k < l->n_tables && strcmp(l->tables[k], table) != 0) k++;
     if (k == l->n_tables) {
@@ -161,6 +164,7 @@ static int take_copies(bd_catalog *cat, struct bd_looked *l, size_t from, size_t
 static int take_rows(bd_catalog *cat, struct bd_looked *l, size_t from, size_t to)
 {
     const char *table = l->tables[l->t[from].table];
+    if (*table == '+') table++;
     row_was *more = realloc(l->rows, (l->n_rows + (to - from)) * sizeof(*more));
     if (!more) return -1;
     l->rows = more;

@@ -26,7 +26,11 @@ void bd_jobs_opened(bd_catalog *cat)
         any = sqlite3_step(q) == SQLITE_ROW;
         sqlite3_finalize(q);
     }
-    if (any) bd_exec(cat, "UPDATE jobs_open SET cut=1");
+    /* What a backup had copied last may be whole on its drive and not be
+     * recorded here (unlisted.c). */
+    if (any)
+        bd_exec(cat, "INSERT OR REPLACE INTO settings(key, value) SELECT 'unlisted_due:'||media_id, '1' FROM jobs_open WHERE cut=0 AND kind='backup' AND media_id IS NOT NULL;"
+                     " UPDATE jobs_open SET cut=1");
 }
 
 void bd_jobs_running_add(bd_catalog *cat, int64_t job_id, const char *kind, int64_t media_id, const char *detail,

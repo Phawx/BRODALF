@@ -53,6 +53,8 @@ struct bd_catalog {
     int copy_put; /* the last bd_catalog_copy_to_media wrote one: none was due, or it failed, else */
     struct bd_put_result *put; /* dbcopy.c: copies written, their lists not yet */
     int n_put;
+    struct bd_first_copy *first; /* ... and those put there before the first file of the backup that runs */
+    int n_first;
     /* What the views worked out, kept while nothing changes (pass.c), and
      * how many of the connection's changes were BRODALF's own notes for a
      * view, which change no answer (bd_memo_key). */
@@ -391,6 +393,40 @@ void bd_say_read_errors(bd_catalog *cat, int64_t media_id, bd_log_fn log, void *
 void bd_ransom_new_change(bd_catalog *cat); /* many files changed at once: nobody said since that this PC is clean */
 int bd_roots_replaced(bd_catalog *cat); /* the backup roots in use that are held so */
 int bd_none_left(const bd_copies_found *f);
+/* Whole files on a drive that the database has no copy recorded of
+ * (unlisted.c). Looked for in dir, the drive's folder of the database, for
+ * the database attached as schema ("main", or one being taken in), whose
+ * number for the drive is media_id, with its master key or NULL. Those that
+ * are a version it knows are recorded as copies. */
+bd_status bd_unlisted_find(bd_catalog *cat, const char *schema, int64_t media_id, const char *dir, const uint8_t *key, bd_unlisted *out);
+/* May the drive hold such files? They are looked for once, as it is plugged
+ * in (bd_unlisted_look, which does nothing when it is not due). */
+int bd_unlisted_due(bd_catalog *cat, int64_t media_id);
+void bd_unlisted_due_set(bd_catalog *cat, int64_t media_id, int due);
+void bd_unlisted_due_all(bd_catalog *cat);
+void bd_unlisted_look(bd_catalog *cat, int64_t media_id, bd_log_fn log, void *log_ctx);
+/* Before the first file of a backup is copied to the drives (what is to be
+ * copied: temp.bk_order; before_job: the last job before the backup's own):
+ * a copy of the database as it is on each that gets something, but where the
+ * newest there knows all of it. out: for each drive what came of it. How
+ * many were put. The copy from the end takes its place
+ * (bd_catalog_copy_to_media). dbcopy.c. */
+typedef struct {
+    int tried;
+    bd_status s;
+    int why; /* what the drive's disk refused (errno), or 0 */
+    int64_t bytes;
+    char err[1024];
+} bd_first_put;
+int bd_catalog_copy_first(bd_catalog *cat, const int64_t *media_ids, int n, int64_t before_job, bd_first_put *out);
+int64_t bd_first_copy_bytes(bd_catalog *cat, int64_t media_id); /* what that one takes there until then */
+void bd_first_copies_free(bd_catalog *cat);
+/* A backup to the drive was cut off: the copy of the database there may have
+ * no list of newest copies beside it. */
+void bd_media_note_cut_backup(bd_catalog *cat, int64_t media_id);
+int bd_media_has_lists(bd_catalog *cat, int64_t media_id); /* neither encrypted nor with hidden names (newest.c) */
+int bd_media_copy_not_held(bd_catalog *cat, int64_t media_id); /* one on the drive knows, or may know, more (dbcopy.c) */
+void bd_unlisted_keep(bd_catalog *cat, int64_t media_id, const bd_unlisted *u);
 /* rel is there, of the size it was written with; dir ends in a slash. */
 int bd_copy_there(const char *dir, const char *rel, int64_t stored_size);
 /* media.c's, for drivelook.c. */
@@ -433,6 +469,11 @@ int bd_temp_name_is_short(const char *name);
  * ".v2" and ".bdenc": "a.v2.txt.bdenc"). A name that gets too long that way
  * is cut before its extension, with a mark made from the whole name. */
 char *bd_name_with(const char *path, const char *tag, const char *suffix);
+/* Names of copies on a drive (backup.c): the plain path rel with tag before
+ * its extension and suffix after it, never cut where names are hidden; and
+ * where it goes under .versions, the tag "v<N>" or another. malloc'd. */
+char *bd_copy_rel_with(int hide_names, const char *rel, const char *tag, const char *suffix);
+char *bd_copy_versions_rel(int hide_names, const char *dest_rel, const char *tag);
 /* 1 if base may be name cut that way. */
 int bd_name_is_cut_of(const char *base, const char *name);
 /* A temp file of Brodalf's own for path, made new: the first of
@@ -1136,7 +1177,7 @@ void bd_open_error_say(int damaged, int e, const char *fmt, ...);
  * line of its own (catalog.c), with what is noted of a recovered one:
  * bd_behind_begin, and with lost_copy (or NULL) bd_recover_lacks_set. As
  * bd_catalog_open says a failure. */
-bd_status bd_catalog_recovered(const char *path, const uint8_t *key, const char *lost_copy);
+bd_status bd_catalog_recovered(const char *path, const uint8_t *key, const char *copy, const uint8_t *files_key, const char *lost_copy, bd_unlisted *found);
 /* What opening does with the keys and with jobs that never ended. */
 void bd_keys_opened(bd_catalog *cat);
 void bd_jobs_opened(bd_catalog *cat);

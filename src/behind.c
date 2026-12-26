@@ -703,7 +703,9 @@ bd_status bd_behind_keep(bd_catalog *cat, int64_t source_id)
         bd_exec(cat, "ROLLBACK");
         return bd_fail_db(cat, "keep the files as they are");
     }
-    return source_id ? BD_OK : bd_recover_lacks_done(cat);
+    if (source_id) return BD_OK;
+    bd_status s = bd_unlisted_seen(cat);
+    return s == BD_OK ? bd_recover_lacks_done(cat) : s;
 }
 
 /* ---- bringing them up to date ----------------------------------------------- */

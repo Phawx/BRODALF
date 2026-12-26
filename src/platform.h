@@ -293,6 +293,11 @@ extern long bd_test_removals_made_last;
  * any folder. 0 done (or nothing to do), 1 the drive does not do that (its
  * folders are left to it, as they always were), -1 it failed (errno). */
 int bd_fsync_volume(const char *path);
+/* Have the system write out all it still keeps for the volume path is on,
+ * whoever wrote it, but the disk's own cache, which the flush of any file
+ * there (bd_fsync_paths) then writes out. For files found there, that a run
+ * which was stopped wrote. 0, or -1 (errno). */
+int bd_sync_volume(const char *path);
 
 /* Tests: how often a volume was flushed whole through its top folder
  * (Windows, volumes of this PC other than NTFS on a disk: on FAT and

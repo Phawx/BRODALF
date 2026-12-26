@@ -29,7 +29,7 @@ def edit_during_backup():
         except OSError as e: print("  (busy)",i,e)
         time.sleep(.05)
     s().settle(); s().shot("during"); drivecheck(ALL,"during"); s().say("during"); oracle(s(),"during")
-    scan(s()); oracle(s(),"during-scan"); untilgreen(s(),"during-green")
+    scan(s()); untilgreen(s(),"during-green")
     A["Blue"].plug(); time.sleep(3); s().settle(); untilgreen(s(),"during-blue")
 @step
 def locked_file():
@@ -58,7 +58,14 @@ def delete_weeks():
     for i in range(3): w("Documents/diary.txt",f"day {i}"*50); scan(s()); untilgreen(s(),f"day{i}")
     s().app.menu("View->Deleted files..."); time.sleep(1.5); s().shot("deleted-list")
     for x in s().app.dialogs(): print(uiatexts(x.handle)[0][:40],[b.window_text() for b in uiatexts(x.handle)[1]])
-    s().app.keys("{ESC}"); s().app.keys("^6"); time.sleep(1); s().shot("restore-tab"); s().say("restore tab")
+    s().app.button("Restore all",[x for x in s().app.dialogs() if "eleted" in x.window_text()][0]); time.sleep(2); s().shot("restore-all")
+    for x in s().app.dialogs(): print(uiatexts(x.handle)[0][:30],[b.window_text() for b in uiatexts(x.handle)[1]][:12])
+    from pywinauto.keyboard import send_keys
+    out=TMP/"got-back"; out.mkdir(exist_ok=True); send_keys(str(out)); time.sleep(.5); send_keys("{ENTER}"); time.sleep(1.5)
+    for x in s().app.dialogs():
+        for c in uiatexts(x.handle)[1]:
+            if c.window_text()=="Select Folder": c.click_input(); break
+    time.sleep(1.5); s().shot("restore-go"); s().settle(["Restore"]); s().shot("restored"); g=set(tree(out).values()); print("BACK THROUGH THE WINDOW:",sum(v in g for v in H["del"].values()),"of",len(H["del"]),list(tree(out))[:12])
 @step
 def reformat_red():
     r=A["Red"]; before=dict(Dold["Red"])

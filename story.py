@@ -59,7 +59,7 @@ class S:
                 if d.class_name() in ("tooltips_class32",) or not d.is_enabled(): continue
                 t,b=uiatexts(d.handle); names=[x.window_text() for x in b]
                 if not t and not b: continue
-                print("   DIALOG",repr(d.window_text()),"|"," / ".join(t)[:1500],"| buttons:",names)
+                print("   DIALOG",repr(d.window_text()),"|"," / ".join(dict.fromkeys(t))[:700],"| buttons:",names)
                 s.shot("dlg")
                 c=None
                 for p in press or []:
@@ -70,17 +70,18 @@ class S:
                 if c:
                     try: c.invoke()
                     except Exception: c.click_input()
-                else: print("   PRESS Enter"); d.set_focus(); s.app.keys("{ENTER}")
+                elif d.window_text() in ("BRODALF","Name this drive"): print("   PRESS Enter"); d.set_focus(); s.app.keys("{ENTER}")
+                else: print("   PRESS Esc"); d.set_focus(); s.app.keys("{ESC}")
                 did=True; time.sleep(1.2)
             except Exception as e: print("   (dialog gone)",e)
         return did
     def settle(s,press=None,most=120):
-        t=time.time(); calm=0
+        t=time.time(); calm=0; nd=0
         while time.time()-t<most and calm<3:
-            if s.dlg(press): calm=0; continue
+            if nd<8 and s.dlg(press): calm=0; nd+=1; continue
             if s.running(): calm=0
             else: calm+=1
-            time.sleep(.7)
+            time.sleep(.4)
         if calm<3: print("!!! NOT SETTLED"); s.shot("notsettled")
     def running(s):
         for c in s.app.win.descendants(class_name="Button"):
@@ -115,16 +116,17 @@ def big(s):
     return ("",False)
 def pressbig(s,press=None,most=180):
     t,e=big(s); print("   BIG BUTTON:",repr(t),"" if e else "(grey)")
-    if t.replace("&","") in("Change...","Add another drive...","") or not e: return None
+    if t.replace("&","") in("Change...","Add another drive...","Which drive to plug in...","Set up another drive...","") or not e: return None
     s.app.button(t.replace("&","")); time.sleep(1); s.settle(press,most); return t
 def oracle(s,name,skip=()):
     """what the database claims against the bytes"""
-    s.settle(); crop(s,name)
+    s.settle(); crop(s,name); bt=big(s)[0]
+    s.app.close()
     f=TMP/"x.csv"; f.unlink(missing_ok=True)
     rc,o=cli("export",DBP,f,"--yes",quiet=True)
     rn,on=cli("need",DBP,quiet=True)
-    print(f"   ORACLE {name}: need exit {rn}: {on.strip().splitlines()[0][:160] if on.strip() else ''} | big: {big(s)[0]!r}")
-    if not f.exists(): print("!!! no export",rc,o); return
+    print(f"   ORACLE {name}: need exit {rn}: {on.strip().splitlines()[0][:160] if on.strip() else ''} | big: {bt!r}")
+    if not f.exists(): print("!!! no export",rc,o); s.app=App(str(DBP),wait=3); s.settle(); return
     pcn=tree(PC); seen=set(); short=0; bad=0
     held={l:set(t.values()) for l,t in Dold.items()}
     for row in list(csv.reader(open(f,encoding="utf-8-sig",newline="")))[1:]:
@@ -142,6 +144,8 @@ def oracle(s,name,skip=()):
         if k not in seen: print("   ! on the PC, not in the list:",k)
     print(f"   files {len(pcn)}, short of 2 real copies {short}, false claims {bad}")
     if rn==0 and short: print("!!! NEED SAYS FINE, SHORT",short)
+    if rn and not short: print("   (need not content though all is there):",on[:600])
+    s.app=App(str(DBP),wait=3); s.settle()
 def untilgreen(s,name,press=None,rounds=6):
     for i in range(rounds):
         if not pressbig(s,press): break

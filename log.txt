@@ -1,0 +1,167 @@
+
+######## lt1
+$ brodalf-cli scan C:\w\lt1.brodalf
+  scanning Z:\Photos
+  note: Windows' change journal is off on the disk Z:\Photos is on: files a program changes through memory (some databases and scientific programs do) are found there only by a scan that reads every file (scan --bitrot)
+scanned 100 files in 3 folders: 100 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+== the real disk is unplugged; the old one is plugged in and Windows gives it the letter Z
+windows: [('lt1.brodalf - BRODALF', 'BrodalfMain')]
+shot lt1-1-old-has-the-letter
+  window says: ['&Check drive...', 'Files at ris&k (3)...', 'Back up to Blue', 'Add another drive...', '1 warning: show it', 'Add backup root...', 'Encrypt it...', 'What to leave out...', '9:10:45 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n9:10:45 PM   1 backup drive is plugged in.\r\n9:10:45 PM   Blue is plugged in.\r\n9:10:45 PM   Scanning Z:\\Photos\r\n9:10:45 PM   Scan done: 90 files. Since the last scan: 0 new, 3 changed, 0 moved or renamed, 10 deleted; 8.8 KB read.\r\n', 'Database: lt1.brodalf']
+$ brodalf-cli backup C:\w\lt1.brodalf X:\ --scan
+  scanning Z:\Photos
+scanned 90 files in 2 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 3 copied (8.8 KB), 0 already there, 0 failed
+3 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  90 of 90 files, 268 KB of 268 KB, on "Blue"; 90 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\lt1.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli need C:\w\lt1.brodalf
+0 of 90 files (0 bytes) have no copy yet
+[exit 0]
+
+$ brodalf-cli restore C:\w\lt1.brodalf C:\w\ltout1 --drive X:\
+connected X:\ as "Blue"
+restoring into C:\w\ltout1 (the files go straight in, in their folders)
+restore: 90 restored (268 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+restored as it was on the real disk: 87 of 100
+== the real disk comes back as another letter; new pictures on it
+
+DriveLetter FileSystemLabel
+----------- ---------------
+                           
+C           Windows        
+D           Temp           
+E           Real1          
+Z           Old1           
+X           Blue1          
+
+
+
+
+W:\Photos True
+$ brodalf-cli backup C:\w\lt1.brodalf X:\ --scan
+  scanning Z:\Photos
+scanned 90 files in 2 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  90 of 90 files, 268 KB of 268 KB, on "Blue"; 90 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\lt1.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli need C:\w\lt1.brodalf
+0 of 90 files (0 bytes) have no copy yet
+[exit 0]
+
+windows: [('lt1.brodalf - BRODALF', 'BrodalfMain')]
+shot lt1-2-real-back-elsewhere
+  window says: ['&Check drive...', 'Files at ris&k (none)...', 'Add another drive...', '1 warning: show it', 'Add backup root...', 'Encrypt it...', 'What to leave out...', '9:11:09 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n9:11:09 PM   1 backup drive is plugged in.\r\n9:11:09 PM   Blue is plugged in.\r\n9:11:09 PM   Scanning Z:\\Photos\r\n9:11:09 PM   Scan done: 90 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n', 'Database: lt1.brodalf']
+
+######## lt2
+$ brodalf-cli scan C:\w\lt2.brodalf
+  scanning V:\Photos
+  note: Windows' change journal is off on the disk V:\Photos is on: files a program changes through memory (some databases and scientific programs do) are found there only by a scan that reads every file (scan --bitrot)
+scanned 100 files in 3 folders: 100 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+== the real disk is unplugged; the old one is plugged in and Windows gives it the letter V
+windows: [('lt2.brodalf - BRODALF', 'BrodalfMain')]
+shot lt2-1-old-has-the-letter
+  window says: ['&Check drive...', 'Files at ris&k (3)...', 'Back up to Blue', 'Add another drive...', '1 warning: show it', 'Add backup root...', 'Encrypt it...', 'What to leave out...', '9:11:39 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n9:11:39 PM   1 backup drive is plugged in.\r\n9:11:39 PM   Blue is plugged in.\r\n9:11:39 PM   Scanning V:\\Photos\r\n9:11:39 PM   Scan done: 90 files. Since the last scan: 0 new, 3 changed, 0 moved or renamed, 10 deleted; 8.8 KB read.\r\n', 'Database: lt2.brodalf']
+$ brodalf-cli backup C:\w\lt2.brodalf T:\ --scan
+  scanning V:\Photos
+scanned 90 files in 2 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 3 copied (8.8 KB), 0 already there, 0 failed
+3 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  90 of 90 files, 268 KB of 268 KB, on "Blue"; 90 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\lt2.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli need C:\w\lt2.brodalf
+0 of 90 files (0 bytes) have no copy yet
+[exit 0]
+
+$ brodalf-cli restore C:\w\lt2.brodalf C:\w\ltout2 --drive T:\
+connected T:\ as "Blue"
+restoring into C:\w\ltout2 (the files go straight in, in their folders)
+restore: 90 restored (268 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+restored as it was on the real disk: 87 of 100
+== the real disk comes back as another letter; new pictures on it
+
+DriveLetter FileSystemLabel
+----------- ---------------
+                           
+C           Windows        
+D           Temp           
+E           Real2          
+V           Old2           
+T           Blue2          
+
+
+
+
+S:\Photos True
+$ brodalf-cli backup C:\w\lt2.brodalf T:\ --scan
+  scanning V:\Photos
+scanned 90 files in 2 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  90 of 90 files, 268 KB of 268 KB, on "Blue"; 90 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\lt2.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli need C:\w\lt2.brodalf
+0 of 90 files (0 bytes) have no copy yet
+[exit 0]
+
+windows: [('lt2.brodalf - BRODALF', 'BrodalfMain')]
+shot lt2-2-real-back-elsewhere
+  window says: ['&Check drive...', 'Files at ris&k (none)...', 'Add another drive...', '1 warning: show it', 'Add backup root...', 'Encrypt it...', 'What to leave out...', '9:12:03 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n9:12:03 PM   1 backup drive is plugged in.\r\n9:12:03 PM   Blue is plugged in.\r\n9:12:03 PM   Scanning V:\\Photos\r\n9:12:03 PM   Scan done: 90 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n', 'Database: lt2.brodalf']
+
+######## ad1
+windows: [('ad1.brodalf - BRODALF', 'BrodalfMain')]
+shot ad1-1-away
+  window says: ['&Check drive...', 'Files at ris&k (none)...', 'Add another drive...', 'Add backup root...', 'Encrypt it...', 'What to leave out...', '9:12:30 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n9:12:30 PM   1 backup drive is plugged in.\r\n9:12:30 PM   Blue is plugged in.\r\n9:12:30 PM   Backup root R:\\Photos is now at Q:\\Photos: BRODALF found its files there (64 of the 64 it checked, and the contents of the smallest ones).\r\n9:12:30 PM   Scanning Q:\\Photos\r\n9:12:30 PM   Scan done: 100 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root was not where it was and was found by its files.\r\n', 'Database: ad1.brodalf']
+the backup drive has the letter R now
+O:\Photos True
+$ brodalf-cli backup C:\w\ad1.brodalf R:\ --scan
+  scanning Q:\Photos
+scanned 100 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  100 of 100 files, 298 KB of 298 KB, on "Blue"; 100 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\ad1.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli need C:\w\ad1.brodalf
+0 of 100 files (0 bytes) have no copy yet
+[exit 0]
+
+$ brodalf-cli roots C:\w\ad1.brodalf
+Photos                    100 files 298 KB     scanned 2026-12-26 21:12 Q:\Photos
+                     files changed through memory are found only by a scan that reads every file (scan --bitrot):
+                     Windows' change journal is off on its disk
+[exit 0]
+
+windows: [('ad1.brodalf - BRODALF', 'BrodalfMain')]
+shot ad1-2-back
+  window says: ['&Check drive...', 'Files at ris&k (none)...', 'Add another drive...', 'Add backup root...', 'Encrypt it...', 'What to leave out...', '9:12:55 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n9:12:55 PM   1 backup drive is plugged in.\r\n9:12:55 PM   Blue is plugged in.\r\n9:12:55 PM   Scanning Q:\\Photos\r\n9:12:55 PM   Scan done: 100 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n', 'Database: ad1.brodalf']

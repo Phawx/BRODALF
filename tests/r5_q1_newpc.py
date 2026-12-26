@@ -8,6 +8,12 @@ database is recovered from any of the drives, and the steps a person may take
 restore, copy by hand, catch up, back up) come in any order, some ended with
 kill -9 part way.
 
+In most of them the last backups before the loss are cut off: ended with
+kill -9 at a random moment or at a random file, or a drive's folder gone in the
+middle, on drives that are plain, encrypted, or encrypted with hidden names.
+What must come back then is held against what is really whole on the drives:
+the last version of each file, where it is on any of them.
+
 After every step: nothing is claimed that is not so. At the end, whatever the
 order was: every file is as the lost PC's last backup had it, a file that is
 there besides was deleted on the lost PC, or had that name no more, and is
@@ -22,11 +28,13 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 
 CLI, WORK = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 NUMS = [int(a) for a in sys.argv[3:] if a.isdigit()]
 FIXTURE = os.path.join(os.path.dirname(CLI), "cli_fixture")
+KILL = os.path.join(os.path.dirname(CLI), "libkill_at_rename.so")
 SEEDS = [n for a, b in zip(NUMS[::2], NUMS[1::2]) for n in range(a, b)] or list(range(40)) + [180]
 KEEP = "--keep" in sys.argv
 
@@ -45,12 +53,34 @@ def tree(top):
     return out
 
 
+def short(data):
+    return data if data is None or len(data) < 80 else "%d bytes" % len(data)
+
+
+def sealed(n):
+    """The size of the encrypted copy of n bytes (bd_sealed_size)."""
+    return SEALED_HEAD + n + (n // SEALED_CHUNK + 1) * SEALED_TAG
+
+
+SEALED_HEAD, SEALED_CHUNK, SEALED_TAG = 40, 65536, 16
+
+
+def is_copy(name):
+    """A file in a drive's folder of the database that is no file of BRODALF's own."""
+    base = os.path.basename(name)
+    return "/" in name and not base.endswith(".brodalf-tmp") and base != "BRODALF.media"
+
+
 class Story:
     def __init__(self, seed):
+        self.r3 = random.Random("cut %d" % seed)  # for the backups cut off before the loss
+        self.cut_story = self.r3.random() < 0.7
+        self.kinds = {}  # of a drive: "" plain, "enc", "hide"
+        self.free = set()  # files whose last version is on no drive: they may be absent, or older
         self.r = random.Random(seed)
         self.r2 = random.Random("more %d" % seed)  # for steps added later: the others stay as they were
         self.moves = 0
-        self.unsure = False
+        self.unsure = self.asked = False
         self.again = False
         self.stuck = set()  # what a killed catch-up put aside, and is in the way, as it said
         self.by_hand = set()
@@ -70,6 +100,10 @@ class Story:
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("BRODALF_") and k != "LD_PRELOAD"}
         self.env.update(BRODALF_AUDIT="1", HOME=self.p("home"), TMPDIR=self.p("tmp"), BRODALF_STATE=self.p("state"), BRODALF_LOG=self.p("log"),
                         BRODALF_TEST_MOUNTS=self.p("none"), BRODALF_TEST_VOLUMES=";".join(self.drive(i) for i in range(self.n_drives)))
+        for i in range(self.n_drives):
+            self.kinds[i] = self.r3.choice(["", "", "enc", "hide"]) if self.cut_story else ""
+        if any(self.kinds.values()):
+            self.env.update(BRODALF_PASSPHRASE="correct-horse-9", BRODALF_NEW_PASSPHRASE="correct-horse-9")
         self.pc_is("S0")
 
     def p(self, *a):
@@ -85,10 +119,10 @@ class Story:
     def say(self, line):
         self.log.append(line)
 
-    def run(self, *args, kill=0.0, ok=(0, 2)):
-        self.say("$ " + " ".join(args).replace(self.t + "/", ""))
+    def run(self, *args, kill=0.0, ok=(0, 2), env={}):
+        self.say("$ " + " ".join(args).replace(self.t + "/", "") + "".join("  [%s=%s]" % kv for kv in env.items()))
         with open(self.p("tmp-out"), "w+b") as f:
-            c = subprocess.Popen([CLI] + list(args), cwd=self.t, env=self.env, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT)
+            c = subprocess.Popen([CLI] + list(args), cwd=self.t, env=dict(self.env, **env), stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT)
             if kill:
                 try:
                     c.wait(kill)
@@ -203,7 +237,7 @@ class Story:
             self.write(self.p("pc", root, "keep.txt"), self.text())
         self.run("new", self.db, *[self.p("pc", x) for x in self.roots])
         for i in range(self.n_drives):
-            self.run("drive", self.db, self.drive(i), "D%d" % i, "--new")
+            self.run("drive", self.db, self.drive(i), "D%d" % i, "--new", *{"": [], "enc": ["--encrypt"], "hide": ["--encrypt", "--hide-names"]}[self.kinds[i]])
         self.seen()
         self.back_up(range(self.n_drives))
         for week in range(self.r.randint(2, 6)):
@@ -215,7 +249,73 @@ class Story:
         self.last = {}
         for root in self.roots:
             self.last.update({root + "/" + k: v for k, v in tree(self.p("pc", root)).items()})
+        if self.cut_story:
+            self.cut_off()
         self.held = self.copies()
+
+    # ---- backups cut off before the loss
+
+    def databases(self):
+        return {os.path.join(d, n) for i in range(self.n_drives) for d, _, names in os.walk(self.drive(i)) for n in names
+                if n.startswith("catalog-r") and n.endswith(".brodalf")}
+
+    def whole(self, data):
+        """Is a whole file with these contents on some drive? (Every one made
+        here has a size of its own, by which it is told where it is encrypted.)"""
+        for (label, name), have in self.on_drives.items():
+            if have == data or (self.kinds[int(label[1:])] and len(data) > 60 and len(have) == sealed(len(data))):
+                return True
+        return False
+
+    def cut_off(self):
+        r = self.r3
+        big = [300]
+        def text():
+            self.count += 1
+            big[0] += r.randint(1, 40)
+            return os.urandom(big[0] if r.random() < 0.8 else 70000 + big[0])
+        for turn in range(r.choice((1, 1, 2, 3))):
+            few = any(len(tree(self.p("pc", root))) < 10 for root in self.roots)
+            for _ in range(r.randint(3, 40)):
+                fs = self.files()
+                k = r.random()
+                if k < 0.45 and fs:
+                    self.write(r.choice(fs), text())
+                elif k < 0.9 or not fs:
+                    self.write(self.p("pc", r.choice(self.roots), r.choice(["", "a", "b", "c/d", "e"]), "m%d.dat" % self.count), text())
+                elif k < 0.95:
+                    os.unlink(r.choice(fs))
+                else:
+                    f = r.choice(fs)
+                    os.rename(f, os.path.join(os.path.dirname(f), "q%d.dat" % self.count))
+            self.seen()
+            if few and "left as " in " ".join(self.run("scan", self.db)[1].split()):
+                self.run("scan", self.db, *[x for root in self.roots for x in ("--gone", root)])
+            to = r.sample(range(self.n_drives), r.randint(1, self.n_drives))
+            args = ["backup", self.db] + [self.drive(i) for i in to] + ["--scan", "--accept-changes"]
+            was, how = self.databases(), r.random()
+            state = {}
+            for root in self.roots:
+                state.update({root + "/" + k: v for k, v in tree(self.p("pc", root)).items()})
+            if how < 0.15:
+                self.run(*args)  # to its end
+            elif how < 0.45:
+                self.run(*args, kill=r.uniform(0.01, 0.12))
+            elif how < 0.75:
+                self.run(*args, ok=(0, 2, -9), env={"LD_PRELOAD": KILL, "KILL_AT_RENAME": "*BRODALF", "KILL_AT_RENAME_SKIP": str(r.randint(0, 40))})
+            else:
+                gone = r.choice(to)
+                self.say("(D%d goes in the middle)" % gone)
+                away = threading.Timer(r.uniform(0.01, 0.12), lambda: os.rename(self.drive(gone), self.p("off/d%d" % gone)))
+                away.start()
+                self.run(*args, ok=(0, 1, 2, 4, 5))
+                away.join()
+                os.rename(self.p("off/d%d" % gone), self.drive(gone))
+            if self.databases() - was:
+                self.last = state  # that this is how the files were, a drive knows
+        self.on_drives = self.copies()
+        self.free = {k for k, v in self.last.items() if not self.whole(v)}
+        self.say("(on no drive as they were last: %s)" % ", ".join(sorted(self.free)))
 
     # ---- the new one
 
@@ -226,7 +326,8 @@ class Story:
         return out
 
     def sql(self, text):
-        r = subprocess.run([FIXTURE, "sql", self.db, text], env=self.env, cwd=self.t, capture_output=True, text=True, timeout=60)
+        secret = [self.env["BRODALF_PASSPHRASE"]] if any(self.kinds.values()) else []
+        r = subprocess.run([FIXTURE, "sql", self.db, text] + secret, env=self.env, cwd=self.t, capture_output=True, text=True, timeout=60)
         if r.returncode:
             raise Wrong("cannot ask the database: " + r.stderr)
         return [line.split("\t") for line in r.stdout.splitlines()]
@@ -301,6 +402,8 @@ class Story:
             self.restored = True
         elif what == "by hand":
             i = r.choice(sorted(self.plugged))
+            if self.kinds[i]:
+                return
             top = self.drive(i) + "/BRODALF"
             for box in os.listdir(top):
                 for root in self.roots:
@@ -380,7 +483,7 @@ class Story:
 
     def end(self):
         now, s = self.now(), self.look()
-        want = dict(self.last)
+        want = {k: v for k, v in self.last.items() if k not in self.free}
         want.update(self.mine)
         wrong = {k: now.get(k) for k in want if now.get(k) != want[k]}
         if wrong and self.stuck and not self.again:
@@ -393,11 +496,17 @@ class Story:
             self.step("catch-up")
             self.step("scan")
             return self.end()
+        if wrong and self.unsure and not self.asked:
+            # As it asks to, of a folder that has few of the files it should have.
+            self.asked = True
+            for x in ("restore", "scan", "catch-up", "scan"):
+                self.step(x)
+            return self.end()
         # Edited here, and renamed on the lost PC: the edit is not lost.
         for k in [k for k in wrong if k in self.mine and self.mine[k] in now.values()]:
             del wrong[k]
         if wrong:
-            raise Wrong("not as they were backed up last:\n" + "\n".join("  %s: %r, should be %r" % (k, v, want[k]) for k, v in sorted(wrong.items())))
+            raise Wrong("not as they were backed up last:\n" + "\n".join("  %s: %s, should be %s" % (k, short(v), short(want[k])) for k, v in sorted(wrong.items())))
         left = {name for kind, name, _, _ in s if kind == "parted3"}
         for k in left:
             if k in self.last:
@@ -405,16 +514,18 @@ class Story:
         for k in now:
             if k in want or k in left:
                 continue
+            if k in self.free and now[k] in {v for old in self.names.values() for v in old}:
+                continue
             # An older file that a killed catch-up had put aside may stay; and
-            # what a killed restore had not named yet, when its folder is
-            # another one by the next restore.
-            if self.killed and (k.endswith(".brodalf-older") and now[k] in self.names.get(k[:-14], ()) or k.endswith(".brodalf-tmp") and self.moves):
+            # what a killed restore had not named yet, when its folder or its
+            # name is another one by the next restore.
+            if self.killed and (k.endswith(".brodalf-older") and now[k] in self.names.get(k[:-14], ()) or k.endswith(".brodalf-tmp") and (self.moves or k[:-12] not in self.last)):
                 continue
             if self.ahead and now[k] in self.names.get(k, ()):
                 continue
             if any(m in k or now[k] == self.mine[m] for m in self.mine):
                 continue
-            raise Wrong("%s is there, was not, and that is not said: %r" % (k, now[k]))
+            raise Wrong("%s is there, was not, and that is not said: %s" % (k, short(now[k])))
         behind = [x for x in s if x[2] in ("5", "6") or x[0] == "parted2"]
         if behind:
             raise Wrong("still said to be behind: %s" % behind)
@@ -426,7 +537,7 @@ class Story:
         for i in range(self.n_drives):
             for k, v in tree(self.drive(i) + "/BRODALF").items():
                 name = k.split("/", 1)[-1]
-                if "/" in name:
+                if is_copy(name):
                     out["D%d" % i, name] = v
         return out
 
@@ -437,8 +548,9 @@ class Story:
         for at, data in self.held.items():
             if now.get(at) != data:
                 raise Wrong("the copy %s %s was changed" % at)
-            if at not in known and not any(at[0] == other[0] and data == now[other] for other in known if other in now):
-                raise Wrong("the database does not know the copy %s %s: %r" % (at + (data,)))
+            enc = self.kinds[int(at[0][1:])]
+            if at not in known and not any(at[0] == other[0] and (data == now[other] or enc and len(data) == len(now[other])) for other in known if other in now):
+                raise Wrong("the database does not know the copy %s %s: %s" % (at + (short(data),)))
 
 
 def main():

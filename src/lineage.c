@@ -286,7 +286,7 @@ bd_status bd_catalog_copy_readable(bd_catalog *cat, const char *path)
     return bd_copy_status(cat, path, rc, &rep);
 }
 
-int bd_look_open(const char *path, const uint8_t *key, bd_look *l, bd_pf_report *rep)
+int bd_look_open(const char *path, const uint8_t *key, int scratch, bd_look *l, bd_pf_report *rep)
 {
     char dir[1024], id[37];
     memset(l, 0, sizeof(*l));
@@ -298,7 +298,7 @@ int bd_look_open(const char *path, const uint8_t *key, bd_look *l, bd_pf_report 
     bd_uuid_v4(id);
     l->tmp = bd_sprintf("%s%cbrodalf-look-%s.brodalf", dir, BD_SEP, id);
     int rc = l->tmp ? bd_pf_unpack(path, key, l->tmp, rep) : BD_PF_NOMEM;
-    return rc == BD_PF_OK ? bd_pf_open(l->tmp, key, BD_PF_READ, &l->pf, rep) : rc;
+    return rc == BD_PF_OK ? bd_pf_open(l->tmp, key, BD_PF_READ | (scratch ? BD_PF_SCRATCH : 0), &l->pf, rep) : rc;
 }
 
 void bd_look_close(bd_look *l)
@@ -316,7 +316,7 @@ bd_status bd_catalog_copy_about(const char *path, char *roots, size_t cap, int *
     if (bd_catalog_file_needs_passphrase(path)) return BD_ERR_PASSPHRASE;
     bd_look l;
     bd_pf_report rep;
-    int rc = bd_look_open(path, NULL, &l, &rep);
+    int rc = bd_look_open(path, NULL, 0, &l, &rep);
     bd_pf *pf = l.pf;
     bd_status s = rc == BD_PF_OK ? BD_OK : rc == BD_PF_NOMEM ? BD_ERR_NOMEM : BD_ERR_FORMAT;
     sqlite3_stmt *q = NULL;
@@ -385,7 +385,7 @@ bd_status bd_catalog_copy_lacks(bd_catalog *cat, const char *path, bd_copy_lacks
     uint8_t key[32];
     if (cat->have_key) memcpy(key, cat->key, sizeof(key));
     int have = cat->have_key || (cat->pf && bd_pf_key(cat->pf, key));
-    int opened = bd_look_open(path, have ? key : NULL, &l, &rep);
+    int opened = bd_look_open(path, have ? key : NULL, 0, &l, &rep);
     bd_wipe(key, sizeof(key));
     bd_status s = bd_copy_status(cat, path, opened, &rep);
     sqlite3_stmt *q = NULL, *f = NULL;

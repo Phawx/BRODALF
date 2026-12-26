@@ -1951,7 +1951,7 @@ static int keys_differ(bd_catalog *cat, const bd_dbheader *h)
  * backup cut off leaves them: recorded in it, as unpacked here, before it is
  * held against this database. What matches nothing it knows may be known
  * here: the drive is looked through once more afterwards. */
-static void files_unlisted(bd_catalog *cat, const char *copy, const uint8_t *key, bd_take_in_stats *stats)
+static void files_unlisted(bd_catalog *cat, const char *copy, const uint8_t *key, bd_take_in_stats *stats, char uuid[64])
 {
     char *dir = bd_strdup(copy);
     size_t n = dir ? strlen(dir) : 0;
@@ -1969,10 +1969,11 @@ static void files_unlisted(bd_catalog *cat, const char *copy, const uint8_t *key
     }
     bd_unlisted u;
     memset(&u, 0, sizeof(u));
-    if (media && bd_unlisted_find(cat, "theirs", media, dir, key, &u) == BD_OK) {
+    if (media) {
+        bd_status s = bd_unlisted_find(cat, "theirs", media, dir, key, &u);
         stats->unlisted = u.taken;
-        stats->media_id = bd_media_id_for_uuid(cat, mf.media_uuid);
-        stats->look_again = !u.whole || u.unknown;
+        snprintf(uuid, 64, "%s", mf.media_uuid);
+        stats->look_again = s != BD_OK || !u.whole || u.unknown;
     }
     free(id);
     free(dir);
@@ -1987,6 +1988,7 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
     bd_pf_report rep;
     bd_dbheader h;
     uint8_t key[32];
+    char drive[64] = "";
     int have = 0, attached = 0, bad = 0;
     if (!stats) stats = &local;
     memset(stats, 0, sizeof(*stats));
@@ -2012,14 +2014,14 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
         return BD_OK;
     }
     if ((s = key_for(cat, copy, &h, secret, recovery, key, &have)) != BD_OK) return s;
-    int rc = bd_look_open(copy, have ? key : NULL, &l, &rep);
+    int rc = bd_look_open(copy, have ? key : NULL, 1, &l, &rep);
     /* Damaged, or not to be read while its drive is there: not a temp folder
      * that is full. */
     bad = rc == BD_PF_DAMAGED || (rc == BD_PF_IO && strncmp(rep.text, "the copy", 8) == 0 && bd_dbh_read(copy, &h) == BD_DBH_OK);
     s = bd_copy_status(cat, copy, rc, &rep);
     if (s == BD_OK && bd_pf_attach(l.pf, cat->db, "theirs") != SQLITE_OK) s = fails(&k);
     else if (s == BD_OK) attached = 1;
-    if (s == BD_OK) files_unlisted(cat, copy, have ? key : NULL, stats);
+    if (s == BD_OK && sqlite3_exec(cat->db, "PRAGMA theirs.journal_mode=MEMORY", NULL, NULL, NULL) == SQLITE_OK) files_unlisted(cat, copy, have ? key : NULL, stats, drive);
     int keys = s == BD_OK ? keys_differ(cat, &h) : 0;
     if (keys < 0)
         s = bd_fail(cat, BD_ERR_INVALID, "this database and the copy on the drive were each set to encrypt after they parted, with a key of its own. One database cannot open what both encrypted, "
@@ -2097,6 +2099,7 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
         bd_applog("took in what %s knows: %lld backups, %lld versions, %lld copies; %lld older here, %lld not here, %lld changed in both", copy, (long long)stats->jobs,
                   (long long)stats->versions, (long long)stats->copies, (long long)stats->older, (long long)stats->missing, (long long)stats->both);
         bd_recover_lacks_known(cat);
+        if (drive[0]) stats->media_id = bd_media_id_for_uuid(cat, drive);
         if (stats->media_id) {
             if (!stats->look_again) {
                 bd_unlisted none;

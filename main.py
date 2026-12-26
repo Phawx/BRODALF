@@ -195,4 +195,58 @@ def storyD():
     try: pilot(app,YES,'D-again'); main_say(app,'D again'); takein_ui(app); judge('D at last',last,[red,blue])
     finally: app.close()
     red.delete(); blue.delete()
-for f in (storyD,storyB,storyC): step(f)
+def warns(app,tag):
+    for b in btns(app.win):
+        if 'warning' in b.window_text() and 'show' in b.window_text(): b.click(); time.sleep(1); break
+    main_say(app,tag)
+def storyF():
+    """as D, then the big button to Blue: what the window says at the end"""
+    red,blue=two(); cli('backup',DB,'Red'); cli('backup',DB,'Blue'); red.unplug(); work(20,rename=False,big=6); last=now(); cutbackup('Blue',blue,30)
+    blue.unplug(); lose(); red.plug(); NN=['Not now']+[y for y in YES if not y.startswith('Bring')]; app=App(None)
+    try:
+        recover_ui(app); blue.plug(); time.sleep(6); pilot(app,NN,'F-offer'); press(app,'Back up to'); pilot(app,NN,'F-backup'); idle(app); time.sleep(3); warns(app,'F after backup to Blue'); judge('F',last,[red,blue])
+    finally: app.close()
+    red.delete(); blue.delete()
+def storyE():
+    """encrypted drive with hidden names; files edited after the scan of the opening; the PC dies in the backup"""
+    red,blue=two(['--encrypt','--hide-names'],'exfat','ntfs'); cli('backup',DB,'Blue'); red.unplug(); work(20,rename=False,big=5); app=App(DB)
+    try:
+        pilot(app,YES,'E-open'); late=sorted(tree(DOC))[:8]
+        for f in late: mk(f'{DOC}\\{f}',R.randint(100000,190000))
+        last=now(); base=nfiles(blue.root); press(app,'Back up to'); t=time.time()
+        while time.time()-t<40 and nfiles(blue.root)<base+30:
+            if app.dialogs(): pilot(app,['Scan first','Back up','OK'],'E-backup',rounds=1)
+            time.sleep(.01)
+    finally: app.p.kill(); app.p.wait()
+    print('E files on Blue',nfiles(blue.root)); time.sleep(2); blue.unplug(); lose(); blue.plug(); app=App(None)
+    sizes={os.path.getsize(dp+'\\'+x) for dp,_,fn in os.walk(blue.root+'BRODALF') for x in fn if x.endswith('.bdenc')}
+    H={h:1 for h in ALL if 40+SZ[h]+16*max(1,(SZ[h]+65535)//65536) in sizes}
+    try: 
+        recover_ui(app); warns(app,'E recovered'); judge('E',last,[blue],H); print('E: edited after the scan, whole on Blue:',sum(last['D/'+f] in H for f in late),'of 8')
+    finally: app.close()
+    cli('need',DB); cli('check',DB,'Blue'); red.delete(); blue.delete()
+def storyG():
+    """a restore ended in the middle, opened again; new work; a backup cut; that PC lost too"""
+    red,blue=two(fs2='exfat'); cli('backup',DB,'--plugged'); work(20,big=5); cli('backup',DB,'Red','--scan'); last=now(); blue.unplug(); red.unplug(); lose(); blue.plug(); app=App(None)
+    if app.dialogs(): print('asked')
+    else: app.menu('File->Recover the database from a backup drive...')
+    pilot(app,[y for y in YES if not y.startswith('Restore')],'G-recover',paths=[DB]); red.plug(); time.sleep(6); pilot(app,[y for y in YES if not y.startswith('Restore')],'G-red'); warns(app,'G red in')
+    press(app,'Restore it'); t=time.time()
+    try:
+        while time.time()-t<30 and len(now())<100:
+            if app.dialogs(): pilot(app,YES,'G-restore',rounds=1)
+            time.sleep(.01)
+    finally: app.p.kill(); app.p.wait()
+    print('G there at the kill',len(now())); app=App(DB)
+    try:
+        pilot(app,YES,'G-reopen'); warns(app,'G reopened')
+        for _ in range(3):
+            for b in ('Continue the restore','Restore it','Look at them'):
+                if any(x.window_text().startswith(b) for x in btns(app.win)): press(app,b); pilot(app,YES,'G-go-on')
+        warns(app,'G restored'); judge('G back',last,[red,blue])
+    finally: app.close()
+    cli('need',DB); work(15,big=4); last=now(); cutbackup('Blue',blue,25,pull=True); blue.plug(); print('whole on Blue',sum(v in expected([blue]) for v in last.values()),'of',len(last)); red.unplug(); blue.unplug(); lose(); red.plug(); blue.plug(); app=App(None)
+    try: recover_ui(app); takein_ui(app); warns(app,'G2'); judge('G second PC',last,[red,blue])
+    finally: app.close()
+    cli('need',DB); red.delete(); blue.delete()
+for f in (storyF,storyE,storyG): step(f)

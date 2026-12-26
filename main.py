@@ -62,9 +62,8 @@ def forget_alarm():
         d=[x for x in tops(app) if x.window_text()=='Deleted files'][0]
         for c in d.descendants(class_name='SysListView32'): c.set_focus(); app.keys('^a')
         print(press(app,'Forget selected')); time.sleep(1); show(app,'H3')
-        for x in reversed(tops(app)):
-            for e in app.uia(x).descendants():
-                if e.element_info.control_type=='CheckBox': e.click_input(); time.sleep(.5); break
+        x=[x for x in tops(app) if x.window_text()=='BRODALF'][0]
+        e=[e for e in app.uia(x).descendants() if e.element_info.control_type=='CheckBox'][0]; e.click_input(); time.sleep(.7); show(app,'H3b')
         print(press(app,'Forget')); time.sleep(2); show(app,'H4'); app.keys('{ESC}'); time.sleep(2); app.shot('H5'); print(app.texts()[-2500:])
     except Exception: print(traceback.format_exc())
     app.p.kill(); app.p.wait(); cli('changed',s.DB); cli('need',s.DB); cli('restore',s.DB,s.b/'o','--changed'); cli('backup',s.DB,'Red'); cli('restore',s.DB,s.b/'o2'); g=set(tree(s.b/'o2').values())|set(tree(s.b/'o').values() if (s.b/'o').exists() else []); print('good files nothing gave back:',len([1 for h in T.values() if h not in g])); s.end()
@@ -73,4 +72,4 @@ def skip_gone():
     for i in range(12): w(s.D/f'Videos/wedding{i}.mov',R.randbytes(50000))
     cli('backup',s.DB,'Red','--scan',quiet=True); cli('skip',s.DB,'--root','Documents','--add','/Videos/',quiet=True); cli('scan',s.DB); shutil.rmtree(lp(s.D/'Videos')); cli('scan',s.DB); cli('deleted',s.DB); cli('at-risk',s.DB)
     app=App(s.DB); time.sleep(5); show(app,'I0'); app.menu('Tools->Restore deleted files...'); time.sleep(2); show(app,'I1'); app.p.kill(); app.p.wait(); s.end()
-for f in (forget_dup,forget_alarm,skip_gone): step(f)
+for f in (forget_alarm,): step(f)

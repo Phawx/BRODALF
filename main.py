@@ -199,40 +199,64 @@ def warns(app,tag):
     for b in btns(app.win):
         if 'warning' in b.window_text() and 'show' in b.window_text(): b.click(); time.sleep(1); break
     main_say(app,tag)
-def tmps(root):
-    r=[]
-    for dp,_,fn in os.walk(root+'BRODALF'):
-        for x in fn:
-            if x.endswith('.brodalf-tmp'):
-                try: s=sha(dp+'\\'+x)
-                except OSError: s=''
-                r.append((x,s in ALL))
-    return r
-def ntmp(root): return sum(1 for dp,_,fn in os.walk(root+'BRODALF') for x in fn if x.endswith('.brodalf-tmp'))
-def storyK(fs,how,ui):
-    """first backup to a new drive, cut while a group is written; the PC lost; what is whole under temp names, and what is said"""
-    print('##### K',fs,how,ui); fresh(); people(150); blue=Drive('Blue',fs=fs,mb=700)
-    for i in range(1500): mk(f'{DOC}\\Notes\\{i//100:02d}\\note {i:04d}.txt',R.randint(500,30000))
-    cli('new',DB,DOC,PIC); cli('option',DB,'reserve_mb','20'); cli('drive',DB,blue.root,'Blue','--new'); cli('scan',DB); last=now()
-    if ui:
-        app=App(DB); pilot(app,YES,'K-open'); press(app,'Back up to'); p=app.p
-    else: p=subprocess.Popen([CLI,'backup',DB,'Blue'],stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
-    t=time.time()
-    while time.time()-t<40 and p.poll() is None and ntmp(blue.root)<400: time.sleep(.003)
-    if how=='kill': p.kill()
-    else: blue.unplug()
-    p.wait(20) if not ui else (time.sleep(3), p.kill(), p.wait())
-    time.sleep(2)
-    if how!='kill': blue.plug()
-    else: blue.unplug(); blue.plug()
-    H=expected([blue]); T=tmps(blue.root); print('K',fs,how,'whole under their own names',sum(v in H for v in last.values()),'; temp files',len(T),', whole:',sum(w for _,w in T),'of',len(last),T[:2])
-    lose(); 
-    if ui:
-        app=App(None)
-        try: recover_ui(app); warns(app,'K recovered'); judge('K',last,[blue]); app.menu('Tools->Check a drive...'); pilot(app,['Check every','Check','Remove','OK','Close'],'K-check'); warns(app,'K checked')
-        finally: app.close()
-    else: cli('recover',blue.root,DB); cli('restore',DB,str(P/'back'))
-    cli('leftovers',DB,'Blue'); cli('check',DB,'Blue'); T=tmps(blue.root); print('K temp files at the end',len(T),'whole',sum(w for _,w in T)); blue.delete()
-for a in (('exfat','kill',0),('ntfs','pull',0),('exfat','pull',0),('exfat','kill',1)):
-    try: storyK(*a)
-    except Exception: print('STEP FAILED K',a); traceback.print_exc(file=sys.stdout)
+def storyF():
+    """as D, then the big button to Blue: what the window says at the end"""
+    red,blue=two(); cli('backup',DB,'Red'); cli('backup',DB,'Blue'); red.unplug(); work(20,rename=False,big=6); last=now(); cutbackup('Blue',blue,30)
+    blue.unplug(); lose(); red.plug(); NN=['Not now']+[y for y in YES if not y.startswith('Bring')]; app=App(None)
+    try:
+        recover_ui(app); blue.plug(); time.sleep(6); pilot(app,NN,'F-offer'); press(app,'Back up to'); pilot(app,NN,'F-backup'); idle(app); time.sleep(3); warns(app,'F after backup to Blue'); judge('F',last,[red,blue])
+    finally: app.close()
+    red.delete(); blue.delete()
+def storyE():
+    """encrypted drive with hidden names; files edited after the scan of the opening; the PC dies in the backup"""
+    red,blue=two(['--encrypt','--hide-names'],'exfat','ntfs'); cli('backup',DB,'Blue'); red.unplug(); work(20,rename=False,big=5); app=App(DB)
+    try:
+        pilot(app,YES,'E-open'); late=sorted(tree(DOC))[:8]
+        for f in late: mk(f'{DOC}\\{f}',R.randint(100000,190000))
+        last=now(); base=nfiles(blue.root); press(app,'Back up to'); t=time.time()
+        while time.time()-t<40 and nfiles(blue.root)<base+30:
+            if app.dialogs(): pilot(app,['Scan first','Back up','OK'],'E-backup',rounds=1)
+            time.sleep(.01)
+    finally: app.p.kill(); app.p.wait()
+    print('E files on Blue',nfiles(blue.root)); time.sleep(2); blue.unplug(); lose(); blue.plug(); app=App(None)
+    sizes={os.path.getsize(dp+'\\'+x) for dp,_,fn in os.walk(blue.root+'BRODALF') for x in fn if x.endswith('.bdenc')}
+    H={h:1 for h in ALL if 40+SZ[h]+16*max(1,(SZ[h]+65535)//65536) in sizes}
+    try: 
+        recover_ui(app); warns(app,'E recovered'); judge('E',last,[blue],H); print('E: edited after the scan, whole on Blue:',sum(last['D/'+f] in H for f in late),'of 8')
+    finally: app.close()
+    cli('need',DB); cli('check',DB,'Blue'); red.delete(); blue.delete()
+def storyG():
+    """a restore ended in the middle, opened again; new work; a backup cut; that PC lost too"""
+    red,blue=two(fs2='exfat'); cli('backup',DB,'--plugged'); work(20,big=5); cli('backup',DB,'Red','--scan'); last=now(); blue.unplug(); red.unplug(); lose(); blue.plug(); app=App(None)
+    if app.dialogs(): print('asked')
+    else: app.menu('File->Recover the database from a backup drive...')
+    pilot(app,[y for y in YES if not y.startswith('Restore')],'G-recover',paths=[DB]); red.plug(); time.sleep(6); pilot(app,[y for y in YES if not y.startswith('Restore')],'G-red'); warns(app,'G red in')
+    press(app,'Restore it'); t=time.time()
+    try:
+        while time.time()-t<30 and len(now())<100:
+            if app.dialogs(): pilot(app,YES,'G-restore',rounds=1)
+            time.sleep(.01)
+    finally: app.p.kill(); app.p.wait()
+    print('G there at the kill',len(now())); app=App(DB)
+    try:
+        pilot(app,YES,'G-reopen'); warns(app,'G reopened')
+        for _ in range(3):
+            for b in ('Continue the restore','Restore it','Look at them'):
+                if any(x.window_text().startswith(b) for x in btns(app.win)): press(app,b); pilot(app,YES,'G-go-on')
+        warns(app,'G restored'); judge('G back',last,[red,blue])
+    finally: app.close()
+    cli('need',DB); work(15,big=4); last=now(); cutbackup('Blue',blue,25,pull=True); blue.plug(); print('whole on Blue',sum(v in expected([blue]) for v in last.values()),'of',len(last)); red.unplug(); blue.unplug(); lose(); red.plug(); blue.plug(); app=App(None)
+    try: recover_ui(app); takein_ui(app); warns(app,'G2'); judge('G second PC',last,[red,blue])
+    finally: app.close()
+    cli('need',DB); red.delete(); blue.delete()
+def storyL():
+    """nothing cut: Red formatted and filled again, whole; the PC lost; the older Blue first, then Red"""
+    fresh(); people(); red=Drive('Red',fs='exfat',mb=900); blue=Drive('Blue',fs='ntfs',mb=900)
+    cli('new',DB,DOC,PIC); cli('option',DB,'reserve_mb','20'); cli('drive',DB,red.root,'Red','--new'); cli('drive',DB,blue.root,'Blue','--new'); cli('scan',DB); cli('backup',DB,'Red'); cli('backup',DB,'Blue'); blue.unplug()
+    work(24,rename=False)
+    print(ps(f"Format-Volume -DriveLetter {red.letters[0]} -FileSystem exFAT -NewFileSystemLabel Red -Force -Confirm:$false")); cli('drive',DB,red.root,'--wiped','Red','--yes'); cli('backup',DB,'Red','--scan','--accept-changes'); cli('check',DB,'Red'); last=now()
+    H=expected([red]); print('L: whole on Red:',sum(v in H for v in last.values()),'of',len(last)); red.unplug(); lose(); blue.plug(); app=App(None)
+    try: recover_ui(app); red.plug(); takein_ui(app); warns(app,'L after Red'); judge('L',last,[red,blue])
+    finally: app.close()
+    cli('need',DB); cli('check',DB,'Red'); red.delete(); blue.delete()
+for f in (storyL,): step(f)

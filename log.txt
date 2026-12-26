@@ -1,0 +1,576 @@
+
+======== plain
+######## plain exfat
+$ brodalf-cli new C:\Users\Public\db\plain.brodalf C:\Users\Public\pc-plain\Documents
+will back up C:\Users\Public\pc-plain\Documents
+created C:\Users\Public\db\plain.brodalf (database 87d88444-b2ab-4734-a617-6b7758fc13dd)
+scan it next:  brodalf-cli scan C:\Users\Public\db\plain.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Public\db\plain.brodalf Z:\ Red-pla --new
+set up Z:\ as "Red-pla"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Users\Public\db\plain.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Public\db\plain.brodalf Y:\ Blue-pla --new
+set up Y:\ as "Blue-pla"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Users\Public\db\plain.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\db\plain.brodalf Z:\ Y:\ --scan
+  scanning C:\Users\Public\pc-plain\Documents
+scanned 40 files in 2 folders: 40 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Red-pla: 40 copied (5 MB), 0 already there, 0 failed
+Blue-pla: 40 copied (5 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  40 of 40 files, 5 MB of 5 MB, on "Red-pla"; 40 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  40 of 40 files, 5 MB of 5 MB, on "Blue-pla"; 40 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\db\plain.brodalf "Blue-pla" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli scan C:\Users\Public\db\plain.brodalf
+  scanning C:\Users\Public\pc-plain\Documents
+scanned 4040 files in 9 folders: 4000 new, 20 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+pulled at 326 named, 107 temp; ran still: True
+brodalf: "Red-pla" went away; 1333 of 4020 files were copied first. Plug it in again and back up again: what was copied is kept
+ exit 4
+on the drive after the pull: 1484 files, 111 temp; ['read-again-4ff657f3fa39a28b.list'] ; whole last versions there: 1416 of 4040
+$ brodalf-cli recover Y:\ C:\Users\Public\db\plain-blue.brodalf
+looking for database copies in Y:\
+  database 87d88444-b2ab-4734-a617-6b7758fc13dd: revision 7, saved 2026-12-26 23:27 (Y:/BRODALF/87d88444-b2ab-4734-a617-6b7758fc13dd/catalog-r00000007-ee09e458.brodalf)
+    40 files in Documents
+  scanning C:\Users\Public\pc-plain\Documents
+  backup root C:\Users\Public\pc-plain\Documents is not reachable; skipped (nothing marked deleted)
+recovered the database to C:\Users\Public\db\plain-blue.brodalf from Y:/BRODALF/87d88444-b2ab-4734-a617-6b7758fc13dd/catalog-r00000007-ee09e458.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as it is not plugged in: "Red-pla". If it was backed up after 2026-12-26 23:27, it holds a newer
+copy of the database: plug it in, and bring in what that knows:  brodalf-cli take-in C:\Users\Public\db\plain-blue.brodalf <drive>
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check C:\Users\Public\db\plain-blue.brodalf "Blue-pla"
+  brodalf-cli check C:\Users\Public\db\plain-blue.brodalf "Red-pla"
+  Documents was at C:\Users\Public\pc-plain\Documents, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+changed by hand: Z:\BRODALF\87d88444-b2ab-4734-a617-6b7758fc13dd\Documents\b1\new2815.dat
+windows: [('BRODALF', '#32770'), ('plain-blue.brodalf - BRODALF', 'BrodalfMain')]
+shot plain-1-blue
+shot plain-dlg1
+DIALOG BRODALF | "Documents" cannot be found / C:\Users\Public\pc-plain\Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+pressed Leave it for now
+shot plain-1b
+shot plain-dlg2
+DIALOG BRODALF | This drive knows backups that the open database does not / Red-pla holds a copy of this database, written there 12/26/2026 11:27 PM, that was not made by the open one: it was used on another PC, say, or before the open one was recovered from an older drive.
+
+A backup to it was cut off. The open one does not know the last contents of up to 4,020 files, which may be whole on it (4,000 new, 20 changed since).
+pressed Not now
+shot plain-3-declined
+[BrodalfMain] 'plain-blue.brodalf - BRODALF'
+  id=107 Button enabled=True '&Scan now'
+  id=108 Button enabled=True '&Back up...'
+  id=109 Button enabled=True '&Check drive...'
+  id=110 Button enabled=True '&Restore...'
+  id=112 Button enabled=True '&Drives...'
+  id=111 Button enabled=True 'Settin&gs...'
+  id=113 Button enabled=True 'Files at ris&k...'
+  id=122 BrodalfHeader enabled=True ''
+  id=125 Button enabled=True 'Bring in what it knows'
+  id=123 BrodalfWarnings enabled=True '0\tmissing:1\n-\tkeptopen:1\n'
+  id=132 Button enabled=True 'Where is it now?...'
+  id=133 Button enabled=True 'Restore it...'
+  id=160 Button enabled=True '1 more warning'
+  id=0 BrodalfPage enabled=True ''
+  id=200 Button enabled=True 'Add backup root...'
+  id=201 Button enabled=True 'Star it'
+  id=202 Button enabled=True 'Encrypt it...'
+  id=205 Button enabled=True 'What to leave out...'
+  id=212 Button enabled=True 'More ▾'
+  id=130 Edit enabled=True 'C:\\Users\\Public\\pc-plain\\Documents'
+  id=114 Edit enabled=True ''
+  id=100 SysTreeView32 enabled=True ''
+  id=129 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=131 Static enabled=True '1 item   ·   Not on this PC: restore it from the drives its copies are on'
+  id=104 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=150 SysTabControl32 enabled=True ''
+  id=124 BrodalfJob enabled=True ''
+  id=126 Button enabled=True 'Show what went wrong'
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True '11:27:52 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n11:27:52 PM   1 backup drive is plugged in.\r\n11:27:52 PM   Blue-pla is plugged in.\r\n11:27:53 PM   Scanning C:\\Users\\Public\\pc-plain\\Documents\r\n11:27:53 PM   Backup root C:\\Users\\Public\\pc-plain\\Documents cannot be reached, so it was skipped. Nothing in it was marked deleted.\r\n11:27:53 PM   1 backup root could not be found; nothing in it was marked deleted.\r\n11:27:53 PM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.\r\n11:28:08 PM   2 backup drives are plugged in.\r\n11:28:08 PM   Red-pla is plugged in.\r\n'
+  id=103 msctls_statusbar32 enabled=True 'Database: plain-blue.brodalf'
+$ brodalf-cli need C:\Users\Public\db\plain-blue.brodalf
+brodalf: C:\Users\Public\db\plain-blue.brodalf is in use by another BRODALF command or window. Wait for it to finish, or stop it, and try again.
+[exit 4]
+
+shot plain-4-bring
+shot plain-6-after
+[BrodalfMain] 'plain-blue.brodalf - BRODALF'
+  id=107 Button enabled=True '&Scan now'
+  id=108 Button enabled=True '&Back up...'
+  id=109 Button enabled=True '&Check drive...'
+  id=110 Button enabled=True '&Restore...'
+  id=112 Button enabled=True '&Drives...'
+  id=111 Button enabled=True 'Settin&gs...'
+  id=113 Button enabled=True 'Files at ris&k (1,395)...'
+  id=122 BrodalfHeader enabled=True ''
+  id=125 Button enabled=True 'Where is it now?...'
+  id=123 BrodalfWarnings enabled=True '0\tmissing:1\n-\tunlisted\n'
+  id=132 Button enabled=True 'Restore it...'
+  id=160 Button enabled=True '1 more warning'
+  id=0 BrodalfPage enabled=True ''
+  id=200 Button enabled=True 'Add backup root...'
+  id=201 Button enabled=True 'Star it'
+  id=202 Button enabled=True 'Encrypt it...'
+  id=205 Button enabled=True 'What to leave out...'
+  id=212 Button enabled=True 'More ▾'
+  id=130 Edit enabled=True 'C:\\Users\\Public\\pc-plain\\Documents'
+  id=114 Edit enabled=True ''
+  id=100 SysTreeView32 enabled=True ''
+  id=129 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=131 Static enabled=True '8 items   ·   Not on this PC: restore it from the drives its copies are on   ·   4 faded: no drive that is plugged in has them'
+  id=104 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=150 SysTabControl32 enabled=True ''
+  id=124 BrodalfJob enabled=True ''
+  id=126 Button enabled=True 'Show what went wrong'
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True '11:27:52 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n11:27:52 PM   1 backup drive is plugged in.\r\n11:27:52 PM   Blue-pla is plugged in.\r\n11:27:53 PM   Scanning C:\\Users\\Public\\pc-plain\\Documents\r\n11:27:53 PM   Backup root C:\\Users\\Public\\pc-plain\\Documents cannot be reached, so it was skipped. Nothing in it was marked deleted.\r\n11:27:53 PM   1 backup root could not be found; nothing in it was marked deleted.\r\n11:27:53 PM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.\r\n11:28:08 PM   2 backup drives are plugged in.\r\n11:28:08 PM   Red-pla is plugged in.\r\n11:28:27 PM   63 whole copies on the drive still had the temp names of a backup that was cut off. They have their own names now.\r\n11:28:27 PM   Scanning C:\\Users\\Public\\pc-plain\\Documents\r\n11:28:27 PM   Backup root C:\\Users\\Public\\pc-plain\\Documents cannot be reached, so it was skipped. Nothing in it was marked deleted.\r\n11:28:27 PM   1 backup root could not be found; nothing in it was marked deleted.\r\n11:28:27 PM   Scan finished with 1 problem. The open database knows now what Red-pla knew: 1 backup and 1,395 versions of files more. No file on this PC or on a drive was changed. 1,395 whole files on the drive were not in its list, as a backup to it was cut off: they are known now too. 2,625 files changed there after their last backup: what they held last is on no drive. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.\r\n'
+  id=103 msctls_statusbar32 enabled=True 'Database: plain-blue.brodalf'
+shot plain-6b-warnings
+shot plain-7-show
+[#32770] 'Files on your drives that match nothing'
+  id=1080 Static enabled=True 'These files are whole, but match nothing this database knows: a copy that the disk damaged, a file changed on the drive, or one you put there. BRODALF leaves them alone, and no restore brings them back. Look at them before you wipe the drive. They are here: Red-pla: Z:\\BRODALF\\87d88444-b2ab-4734-a617-6b7758fc13dd.'
+  id=1081 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=2 Button enabled=True 'Close'
+$ brodalf-cli status C:\Users\Public\db\plain-blue.brodalf
+Blue-pla  [plugged in at Y:\]
+  up to date:    20 files (2.5 MB)
+  changed since: 20 files (3.3 MB) have only an older version here
+  not on it:     1375 files (202 MB)
+  also holds:    0 deleted files, 20 older versions (2.5 MB)
+  last backup:   2026-12-26 23:27: 40 copied
+  last check:    never
+  database copy: revision 7, written 2026-12-26 23:27
+  database:      2 copies of the database (28 KB; the newest 18 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 40 copies written, not read back from the drive yet
+
+Red-pla  [plugged in at Z:\]
+  up to date:    1415 files (207 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    0 deleted files, 20 older versions (2.5 MB)
+  last backup:   2026-12-26 23:27, did not finish (BRODALF closed during it): 0 copied
+  last check:    never
+  database copy: revision 8, written 2026-12-26 23:27
+  database:      3 copies of the database (499 KB; the newest 472 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 1226 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [###+++++++++++++++++] 100%  1415 of 1415 files, 207 MB of 207 MB, on "Red-pla"; 1206 written, not read back yet
+backup 2: [....................]   1%  20 of 1415 files, 2.5 MB of 207 MB, on "Blue-pla"; 20 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\db\plain-blue.brodalf "Blue-pla" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+backup root Documents (C:\Users\Public\pc-plain\Documents) cannot be found: it is left out of backups. Plug in its drive, or say where
+it is now:  brodalf-cli root-move C:\Users\Public\db\plain-blue.brodalf Documents <its folder now>
+note: 1 file (47 KB) on "Red-pla" is no version of a file that this database knows, so no restore
+brings it back: a copy the disk damaged, a file changed on the drive, or not BRODALF's. In
+Z:/BRODALF/87d88444-b2ab-4734-a617-6b7758fc13dd
+  Documents/b1/new2815.dat (47 KB)
+look at them before you wipe the drive. Once that is dealt with:  brodalf-cli catch-up C:\Users\Public\db\plain-blue.brodalf --keep
+[exit 0]
+
+$ brodalf-cli need C:\Users\Public\db\plain-blue.brodalf
+1395 of 1415 files (205 MB) have fewer than 2 copies in 2 places
+1395 files (205 MB) of them in Documents wait for it: its folder cannot be found; no drive can take them until then
+backup root Documents (C:\Users\Public\pc-plain\Documents) cannot be found: it is left out of backups, so nothing in it is backed up, new
+files included. Plug in its drive, or say where it is now:
+  brodalf-cli root-move C:\Users\Public\db\plain-blue.brodalf Documents <its folder now>
+"Red-pla": its copy of the database does not know 1395 copies on it, so with this PC lost that drive alone does not give them back: back up to it again
+  brodalf-cli backup C:\Users\Public\db\plain-blue.brodalf "Red-pla"
+note: 1 file (47 KB) on "Red-pla" is no version of a file that this database knows, so no restore
+brings it back: a copy the disk damaged, a file changed on the drive, or not BRODALF's. In
+Z:/BRODALF/87d88444-b2ab-4734-a617-6b7758fc13dd
+  Documents/b1/new2815.dat (47 KB)
+look at them before you wipe the drive. Once that is dealt with:  brodalf-cli catch-up C:\Users\Public\db\plain-blue.brodalf --keep
+[exit 2]
+
+$ brodalf-cli leftovers C:\Users\Public\db\plain-blue.brodalf Z:\
+48 half-written files (7.1 MB) from a copy that stopped are on "Red-pla": files ending in .brodalf-tmp,
+BRODALF's own, not your files or copies. To remove them (and nothing else): add --remove
+1 file on "Red-pla" is no version of a file that this database knows, in
+Z:/BRODALF/87d88444-b2ab-4734-a617-6b7758fc13dd
+  Documents/b1/new2815.dat (47 KB)
+[exit 0]
+
+$ brodalf-cli restore C:\Users\Public\db\plain-blue.brodalf C:\lab-tmp\back-plain-window --root Documents
+"Blue-pla" is plugged in at Y:\, "Red-pla" at Z:\
+restoring into C:\lab-tmp\back-plain-window (the files go straight in, in their folders)
+restore: 1415 restored (207 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+note: 1 file (47 KB) on "Red-pla" is no version of a file that this database knows, so no restore
+brings it back: a copy the disk damaged, a file changed on the drive, or not BRODALF's. In
+Z:/BRODALF/87d88444-b2ab-4734-a617-6b7758fc13dd
+  Documents/b1/new2815.dat (47 KB)
+look at them before you wipe the drive. Once that is dealt with:  brodalf-cli catch-up C:\Users\Public\db\plain-blue.brodalf --keep
+[exit 0]
+
+RESULT plain window: 1415 of 1416 whole ones back; missing: ['b1/new2815.dat']
+$ brodalf-cli recover Z:\ C:\Users\Public\db\plain-red.brodalf
+looking for database copies in Z:\
+  database 87d88444-b2ab-4734-a617-6b7758fc13dd: revision 8, saved 2026-12-26 23:27 (Z:/BRODALF/87d88444-b2ab-4734-a617-6b7758fc13dd/catalog-r00000008-ee09e458.brodalf)
+    4040 files in Documents
+  scanning C:\Users\Public\pc-plain\Documents
+  backup root C:\Users\Public\pc-plain\Documents is not reachable; skipped (nothing marked deleted)
+recovered the database to C:\Users\Public\db\plain-red.brodalf from Z:/BRODALF/87d88444-b2ab-4734-a617-6b7758fc13dd/catalog-r00000008-ee09e458.brodalf
+1396 whole files on the drive were not in that copy's list, as a backup to it was cut off: they count as backed up
+158 files of them were edited after the scan before that backup: the drive has them newer than that copy knew
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as it is not plugged in: "Blue-pla". If it was backed up after 2026-12-26 23:27, it holds a newer
+copy of the database: plug it in, and bring in what that knows:  brodalf-cli take-in C:\Users\Public\db\plain-red.brodalf <drive>
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check C:\Users\Public\db\plain-red.brodalf "Blue-pla"
+  brodalf-cli check C:\Users\Public\db\plain-red.brodalf "Red-pla"
+  Documents was at C:\Users\Public\pc-plain\Documents, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+$ brodalf-cli restore C:\Users\Public\db\plain-red.brodalf C:\lab-tmp\back-plain-direct --root Documents
+"Red-pla" is plugged in at Z:\
+restoring into C:\lab-tmp\back-plain-direct (the files go straight in, in their folders)
+  C:\lab-tmp\back-plain-direct\b2\new2347.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-plain-direct\b2\new2354.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-plain-direct\b2\new2361.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-plain-direct\b2\new2368.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-plain-direct\b2\new2375.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-plain-direct\b2\new2382.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-plain-direct\b2\new240.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-plain-direct\b2\new2410.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-plain-direct\b2\new2417.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-plain-direct\b2\new2424.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-plain-direct\b2\new2431.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-plain-direct\b2\new2438.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-plain-direct\b2\new2445.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-plain-direct\b2\new2452.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-plain-direct\b2\new2459.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-plain-direct\b2\new247.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-plain-direct\b2\new2473.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-plain-direct\b2\new2480.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-plain-direct\b2\new2487.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-plain-direct\b2\new2494.dat was never backed up, so it was not restored
+  2604 more were not restored for the same reason: only the first 20 are named here
+restore: 1416 restored (207 MB), 0 already there, 0 on drives that are not connected, 2624 never backed up, 0 failed
+[exit 2]
+
+RESULT plain direct: 1416 of 1416 whole ones back; missing: []
+$ brodalf-cli check C:\Users\Public\db\plain-red.brodalf Z:\
+  45 half-written files from a copy that stopped are on the drive (6980143 bytes); they can be removed
+check: 1436 copies: 1436 read back ok, 0 damaged, 0 missing
+45 half-written files (6.7 MB) from a copy that stopped are on it; to remove them
+(BRODALF's own, nothing else): brodalf-cli leftovers C:\Users\Public\db\plain-red.brodalf Z:\ --remove
+[exit 0]
+
+$ brodalf-cli leftovers C:\Users\Public\db\plain-red.brodalf Z:\
+45 half-written files (6.7 MB) from a copy that stopped are on "Red-pla": files ending in .brodalf-tmp,
+BRODALF's own, not your files or copies. To remove them (and nothing else): add --remove
+3 files (463 KB) named like that may be whole copies, and are never removed: bring in what the drive knows first:
+  brodalf-cli take-in C:\Users\Public\db\plain-red.brodalf Red-pla
+[exit 0]
+
+
+======== encrypted
+######## encrypted ntfs
+$ brodalf-cli new C:\Users\Public\db\encrypted.brodalf C:\Users\Public\pc-encrypted\Documents
+will back up C:\Users\Public\pc-encrypted\Documents
+created C:\Users\Public\db\encrypted.brodalf (database 6ad3b948-0ea8-4e0c-a5b2-e2a1924b497e)
+scan it next:  brodalf-cli scan C:\Users\Public\db\encrypted.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Public\db\encrypted.brodalf X:\ Red-enc --new --encrypt --hide-names
+set up X:\ as "Red-enc", encrypted, with file and folder names hidden
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Users\Public\db\encrypted.brodalf X:\ write
+If the passphrase is ever forgotten, a recovery key is the only other way in. Make one now and
+print its sheet:  brodalf-cli recovery-key C:\Users\Public\db\encrypted.brodalf --sheet recovery-sheet.html
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Public\db\encrypted.brodalf W:\ Blue-enc --new --encrypt --hide-names
+set up W:\ as "Blue-enc", encrypted, with file and folder names hidden
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Users\Public\db\encrypted.brodalf W:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\db\encrypted.brodalf X:\ W:\ --scan
+  scanning C:\Users\Public\pc-encrypted\Documents
+scanned 40 files in 2 folders: 40 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Red-enc: 40 copied (6.8 MB), 0 already there, 0 failed
+Blue-enc: 40 copied (6.8 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  40 of 40 files, 6.8 MB of 6.8 MB, on "Red-enc"; 40 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  40 of 40 files, 6.8 MB of 6.8 MB, on "Blue-enc"; 40 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\db\encrypted.brodalf "Blue-enc" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli scan C:\Users\Public\db\encrypted.brodalf
+  scanning C:\Users\Public\pc-encrypted\Documents
+scanned 4040 files in 9 folders: 4000 new, 20 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+pulled at 716 named, 290 temp; ran still: True
+s\b1\new918.dat but could not record it: not an error
+  copied C:\Users\Public\pc-encrypted\Documents\b1\new981.dat but could not record it: not an error
+  copied C:\Users\Public\pc-encrypted\Documents\b1\new99.dat but could not record it: not an error
+  copied C:\Users\Public\pc-encrypted\Documents\b2\new1017.dat but could not record it: not an error
+  copied C:\Users\Public\pc-encrypted\Documents\b2\new1080.dat but could not record it: not an error
+  copied C:\Users\Public\pc-encrypted\Documents\b2\new1143.dat but could not record it: not an error
+  copied C:\Users\Public\pc-encrypted\Documents\b2\new1206.dat but could not record it: not an error
+  copied C:\Users\Public\pc-encrypted\Documents\b2\new1269.dat but could not record it: not an error
+  copied C:\Users\Public\pc-encrypted\Documents\b2\new1332.dat but could not record it: not an error
+  copied C:\Users\Public\pc-encrypted\Documents\b2\new135.dat but could not record it: not an error
+  copied C:\Users\Public\pc-encrypted\Documents\b2\new1395.dat but could not record it: not an error
+  copied C:\Users\Public\pc-encrypted\Documents\b2\new1458.dat but could not record it: not an error
+  copied C:\Users\Public\pc-encrypted\Documents\b2\new1521.dat but could not record it: not an error
+  copied C:\Users\Public\pc-encrypted\Documents\b2\new1584.dat but could not record it: not an error
+  copied C:\Users\Public\pc-encrypted\Documents\b2\new1647.dat but could not record it: not an error
+  copied C:\Users\Public\pc-encrypted\Documents\b2\new1710.dat but could not record it: not an error
+  copied C:\Users\Public\pc-encrypted\Documents\b2\new1773.dat but could not record it: not an error
+  copied C:\Users\Public\pc-encrypted\Documents\b2\new1836.dat but could not record it: not an error
+  copied C:\Users\Public\pc-encrypted\Documents\b2\new1899.dat but could not record it: not an error
+  copied C:\Users\Public\pc-encrypted\Documents\b2\new1962.dat but could not record it: not an error
+  copied C:\Users\Public\pc-encrypted\Documents\b2\new198.dat but could not record it: not an error
+  copied C:\Users\Public\pc-encrypted\Documents\b2\new2025.dat but could not record it: not an error
+  copied C:\Users\Public\pc-encrypted\Documents\b2\new2088.dat but could not record it: not an error
+  copied C:\Users\Public\pc-encrypted\Documents\b2\new2151.dat but could not record it: not an error
+brodalf: "Red-enc" went away; 1010 of 4020 files were copied first. Plug it in again and back up again: what was copied is kept
+ exit 4
+on the drive after the pull: 1396 files, 308 temp; ['read-again-eb5f16bfd28aa8f6.list'] ; whole last versions there: 1376 of 4040
+$ brodalf-cli recover W:\ C:\Users\Public\db\encrypted-blue.brodalf
+looking for database copies in W:\
+  database 6ad3b948-0ea8-4e0c-a5b2-e2a1924b497e: revision 7, saved 2026-12-26 23:29 (W:/BRODALF/6ad3b948-0ea8-4e0c-a5b2-e2a1924b497e/catalog-r00000007-a06d4c35.brodalf)
+  scanning C:\Users\Public\pc-encrypted\Documents
+  backup root C:\Users\Public\pc-encrypted\Documents is not reachable; skipped (nothing marked deleted)
+recovered the database to C:\Users\Public\db\encrypted-blue.brodalf from W:/BRODALF/6ad3b948-0ea8-4e0c-a5b2-e2a1924b497e/catalog-r00000007-a06d4c35.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as it is not plugged in: "Red-enc". If it was backed up after 2026-12-26 23:29, it holds a newer
+copy of the database: plug it in, and bring in what that knows:  brodalf-cli take-in C:\Users\Public\db\encrypted-blue.brodalf <drive>
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check C:\Users\Public\db\encrypted-blue.brodalf "Blue-enc"
+  brodalf-cli check C:\Users\Public\db\encrypted-blue.brodalf "Red-enc"
+  Documents was at C:\Users\Public\pc-encrypted\Documents, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+windows: [('Enter the passphrase', '#32770'), ('BRODALF', 'BrodalfMain')]
+shot encrypted-1-blue
+shot encrypted-dlg1
+DIALOG BRODALF | "Documents" cannot be found / C:\Users\Public\pc-encrypted\Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+pressed Leave it for now
+shot encrypted-1b
+shot encrypted-dlg2
+DIALOG BRODALF | This drive knows backups that the open database does not / Red-enc holds a copy of this database, written there 12/26/2026 11:29 PM, that was not made by the open one: it was used on another PC, say, or before the open one was recovered from an older drive.
+
+A backup to it was cut off. The open one does not know the last contents of up to 4,020 files, which may be whole on it (4,000 new, 20 changed since).
+pressed Not now
+shot encrypted-3-declined
+[BrodalfMain] 'encrypted-blue.brodalf - BRODALF'
+  id=107 Button enabled=True '&Scan now'
+  id=108 Button enabled=True '&Back up...'
+  id=109 Button enabled=True '&Check drive...'
+  id=110 Button enabled=True '&Restore...'
+  id=112 Button enabled=True '&Drives...'
+  id=111 Button enabled=True 'Settin&gs...'
+  id=113 Button enabled=True 'Files at ris&k...'
+  id=122 BrodalfHeader enabled=True ''
+  id=125 Button enabled=True 'Bring in what it knows'
+  id=123 BrodalfWarnings enabled=True '0\tmissing:1\n-\tkeptopen:1\n'
+  id=132 Button enabled=True 'Where is it now?...'
+  id=133 Button enabled=True 'Restore it...'
+  id=160 Button enabled=True '1 more warning'
+  id=0 BrodalfPage enabled=True ''
+  id=200 Button enabled=True 'Add backup root...'
+  id=201 Button enabled=True 'Star it'
+  id=202 Button enabled=True 'Encrypt it...'
+  id=205 Button enabled=True 'What to leave out...'
+  id=212 Button enabled=True 'More ▾'
+  id=130 Edit enabled=True 'C:\\Users\\Public\\pc-encrypted\\Documents'
+  id=114 Edit enabled=True ''
+  id=100 SysTreeView32 enabled=True ''
+  id=129 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=131 Static enabled=True '1 item   ·   Not on this PC: restore it from the drives its copies are on'
+  id=104 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=150 SysTabControl32 enabled=True ''
+  id=124 BrodalfJob enabled=True ''
+  id=126 Button enabled=True 'Show what went wrong'
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True '11:29:55 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n11:29:55 PM   1 backup drive is plugged in.\r\n11:29:55 PM   Blue-enc is plugged in.\r\n11:29:55 PM   Scanning C:\\Users\\Public\\pc-encrypted\\Documents\r\n11:29:55 PM   Backup root C:\\Users\\Public\\pc-encrypted\\Documents cannot be reached, so it was skipped. Nothing in it was marked deleted.\r\n11:29:55 PM   1 backup root could not be found; nothing in it was marked deleted.\r\n11:29:55 PM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.\r\n11:30:11 PM   2 backup drives are plugged in.\r\n11:30:11 PM   Red-enc is plugged in.\r\n'
+  id=103 msctls_statusbar32 enabled=True 'Database: encrypted-blue.brodalf'
+$ brodalf-cli need C:\Users\Public\db\encrypted-blue.brodalf
+brodalf: C:\Users\Public\db\encrypted-blue.brodalf is in use by another BRODALF command or window. Wait for it to finish, or stop it, and try again.
+[exit 4]
+
+shot encrypted-4-bring
+shot encrypted-6-after
+[BrodalfMain] 'encrypted-blue.brodalf - BRODALF'
+  id=107 Button enabled=True '&Scan now'
+  id=108 Button enabled=True '&Back up...'
+  id=109 Button enabled=True '&Check drive...'
+  id=110 Button enabled=True '&Restore...'
+  id=112 Button enabled=True '&Drives...'
+  id=111 Button enabled=True 'Settin&gs...'
+  id=113 Button enabled=True 'Files at ris&k (1,356)...'
+  id=122 BrodalfHeader enabled=True ''
+  id=125 Button enabled=True 'Where is it now?...'
+  id=123 BrodalfWarnings enabled=True '0\tmissing:1\n'
+  id=132 Button enabled=True 'Restore it...'
+  id=0 BrodalfPage enabled=True ''
+  id=200 Button enabled=True 'Add backup root...'
+  id=201 Button enabled=True 'Star it'
+  id=202 Button enabled=True 'Encrypt it...'
+  id=205 Button enabled=True 'What to leave out...'
+  id=212 Button enabled=True 'More ▾'
+  id=130 Edit enabled=True 'C:\\Users\\Public\\pc-encrypted\\Documents'
+  id=114 Edit enabled=True ''
+  id=100 SysTreeView32 enabled=True ''
+  id=129 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=131 Static enabled=True '8 items   ·   Not on this PC: restore it from the drives its copies are on   ·   4 faded: no drive that is plugged in has them'
+  id=104 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=150 SysTabControl32 enabled=True ''
+  id=124 BrodalfJob enabled=True ''
+  id=126 Button enabled=True 'Show what went wrong'
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True '11:29:55 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n11:29:55 PM   1 backup drive is plugged in.\r\n11:29:55 PM   Blue-enc is plugged in.\r\n11:29:55 PM   Scanning C:\\Users\\Public\\pc-encrypted\\Documents\r\n11:29:55 PM   Backup root C:\\Users\\Public\\pc-encrypted\\Documents cannot be reached, so it was skipped. Nothing in it was marked deleted.\r\n11:29:55 PM   1 backup root could not be found; nothing in it was marked deleted.\r\n11:29:55 PM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.\r\n11:30:11 PM   2 backup drives are plugged in.\r\n11:30:11 PM   Red-enc is plugged in.\r\n11:30:31 PM   308 whole copies on the drive still had the temp names of a backup that was cut off. They have their own names now.\r\n11:30:31 PM   Scanning C:\\Users\\Public\\pc-encrypted\\Documents\r\n11:30:31 PM   Backup root C:\\Users\\Public\\pc-encrypted\\Documents cannot be reached, so it was skipped. Nothing in it was marked deleted.\r\n11:30:31 PM   1 backup root could not be found; nothing in it was marked deleted.\r\n11:30:31 PM   Scan finished with 1 problem. The open database knows now what Red-enc knew: 1 backup and 1,356 versions of files more. No file on this PC or on a drive was changed. 1,356 whole files on the drive were not in its list, as a backup to it was cut off: they are known now too. 2,664 files changed there after their last backup: what they held last is on no drive. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.\r\n'
+  id=103 msctls_statusbar32 enabled=True 'Database: encrypted-blue.brodalf'
+no show: no button 'Show them' in 'encrypted-blue.brodalf - BRODALF'
+$ brodalf-cli status C:\Users\Public\db\encrypted-blue.brodalf
+Blue-enc  [plugged in at W:\]
+  up to date:    20 files (3.4 MB)
+  changed since: 20 files (4.2 MB) have only an older version here
+  not on it:     1336 files (256 MB)
+  also holds:    0 deleted files, 20 older versions (3.4 MB)
+  last backup:   2026-12-26 23:29: 40 copied
+  last check:    never
+  database copy: revision 7, written 2026-12-26 23:29
+  database:      2 copies of the database (30 KB; the newest 20 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 40 copies written, not read back from the drive yet
+
+Red-enc  [plugged in at X:\]
+  up to date:    1376 files (263 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    0 deleted files, 20 older versions (3.4 MB)
+  last backup:   2026-12-26 23:29, did not finish (BRODALF closed during it): 0 copied
+  last check:    never
+  database copy: revision 8, written 2026-12-26 23:29
+  database:      3 copies of the database (502 KB; the newest 474 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 939 copies written, not read back from the drive yet
+
+warning: drives are encrypted and there is no recovery key yet: if the passphrase is forgotten, their copies can never be read, by you or anyone. brodalf-cli recovery-key C:\Users\Public\db\encrypted-blue.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [######++++++++++++++] 100%  1376 of 1376 files, 263 MB of 263 MB, on "Red-enc"; 919 written, not read back yet
+backup 2: [....................]   1%  20 of 1376 files, 3.4 MB of 263 MB, on "Blue-enc"; 20 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\db\encrypted-blue.brodalf "Blue-enc" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+backup root Documents (C:\Users\Public\pc-encrypted\Documents) cannot be found: it is left out of backups. Plug in its drive, or say where
+it is now:  brodalf-cli root-move C:\Users\Public\db\encrypted-blue.brodalf Documents <its folder now>
+[exit 0]
+
+$ brodalf-cli need C:\Users\Public\db\encrypted-blue.brodalf
+1356 of 1376 files (260 MB) have fewer than 2 copies in 2 places
+1356 files (260 MB) of them in Documents wait for it: its folder cannot be found; no drive can take them until then
+backup root Documents (C:\Users\Public\pc-encrypted\Documents) cannot be found: it is left out of backups, so nothing in it is backed up, new
+files included. Plug in its drive, or say where it is now:
+  brodalf-cli root-move C:\Users\Public\db\encrypted-blue.brodalf Documents <its folder now>
+"Red-enc": its copy of the database does not know 1356 copies on it, so with this PC lost that drive alone does not give them back: back up to it again
+  brodalf-cli backup C:\Users\Public\db\encrypted-blue.brodalf "Red-enc"
+[exit 2]
+
+$ brodalf-cli leftovers C:\Users\Public\db\encrypted-blue.brodalf X:\
+no half-written files on "Red-enc"
+[exit 0]
+
+$ brodalf-cli restore C:\Users\Public\db\encrypted-blue.brodalf C:\lab-tmp\back-encrypted-window --root Documents
+"Blue-enc" is plugged in at W:\, "Red-enc" at X:\
+restoring into C:\lab-tmp\back-encrypted-window (the files go straight in, in their folders)
+restore: 1376 restored (263 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+RESULT encrypted window: 1376 of 1376 whole ones back; missing: []
+$ brodalf-cli recover X:\ C:\Users\Public\db\encrypted-red.brodalf
+looking for database copies in X:\
+  database 6ad3b948-0ea8-4e0c-a5b2-e2a1924b497e: revision 8, saved 2026-12-26 23:29 (X:/BRODALF/6ad3b948-0ea8-4e0c-a5b2-e2a1924b497e/catalog-r00000008-a06d4c35.brodalf)
+  scanning C:\Users\Public\pc-encrypted\Documents
+  backup root C:\Users\Public\pc-encrypted\Documents is not reachable; skipped (nothing marked deleted)
+recovered the database to C:\Users\Public\db\encrypted-red.brodalf from X:/BRODALF/6ad3b948-0ea8-4e0c-a5b2-e2a1924b497e/catalog-r00000008-a06d4c35.brodalf
+1356 whole files on the drive were not in that copy's list, as a backup to it was cut off: they count as backed up
+148 files of them were edited after the scan before that backup: the drive has them newer than that copy knew
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as it is not plugged in: "Blue-enc". If it was backed up after 2026-12-26 23:29, it holds a newer
+copy of the database: plug it in, and bring in what that knows:  brodalf-cli take-in C:\Users\Public\db\encrypted-red.brodalf <drive>
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check C:\Users\Public\db\encrypted-red.brodalf "Blue-enc"
+  brodalf-cli check C:\Users\Public\db\encrypted-red.brodalf "Red-enc"
+  Documents was at C:\Users\Public\pc-encrypted\Documents, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+$ brodalf-cli restore C:\Users\Public\db\encrypted-red.brodalf C:\lab-tmp\back-encrypted-direct --root Documents
+"Red-enc" is plugged in at X:\
+restoring into C:\lab-tmp\back-encrypted-direct (the files go straight in, in their folders)
+  C:\lab-tmp\back-encrypted-direct\b2\new2207.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-encrypted-direct\b2\new2214.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-encrypted-direct\b2\new2221.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-encrypted-direct\b2\new2228.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-encrypted-direct\b2\new2235.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-encrypted-direct\b2\new2242.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-encrypted-direct\b2\new2249.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-encrypted-direct\b2\new2256.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-encrypted-direct\b2\new226.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-encrypted-direct\b2\new2263.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-encrypted-direct\b2\new2270.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-encrypted-direct\b2\new2277.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-encrypted-direct\b2\new2284.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-encrypted-direct\b2\new2291.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-encrypted-direct\b2\new2298.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-encrypted-direct\b2\new23.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-encrypted-direct\b2\new2305.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-encrypted-direct\b2\new2312.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-encrypted-direct\b2\new2319.dat was never backed up, so it was not restored
+  C:\lab-tmp\back-encrypted-direct\b2\new2326.dat was never backed up, so it was not restored
+  2644 more were not restored for the same reason: only the first 20 are named here
+restore: 1376 restored (263 MB), 0 already there, 0 on drives that are not connected, 2664 never backed up, 0 failed
+[exit 2]
+
+RESULT encrypted direct: 1376 of 1376 whole ones back; missing: []
+$ brodalf-cli check C:\Users\Public\db\encrypted-red.brodalf X:\
+check: 1396 copies: 1396 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli leftovers C:\Users\Public\db\encrypted-red.brodalf X:\
+no half-written files on "Red-enc"
+[exit 0]
+

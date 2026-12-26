@@ -6,7 +6,7 @@ def typed_pass():
     while time.time()<e:
         w=[x for x in a.dialogs() if "passphrase" in x.window_text().lower()]
         if w:
-            w[0].set_focus(); time.sleep(.4); shot("passphrase"); a.keys(PASS+"{ENTER}"); return True
+            print(uiadump(w[0])); w[0].set_focus(); time.sleep(.4); shot("passphrase"); a.keys(PASS+"{ENTER}"); return True
         if job(): return False
         time.sleep(.2)
     return False
@@ -45,13 +45,26 @@ def story(kind, first):
     for w in S["a"].dialogs(): print("DIALOG",w.window_text(),uiadump(w))
     def go():
         for w in S["a"].dialogs():
-            for t in ("Recover it","Recover","OK"):
+            for t in ("Recover it",):
                 if press(w,t): print("pressed",t); return
-    ans=[("asspase","")]
-    step(tag+"-recovering",go,[("Restore them now","Restore them now"),("","OK"),("","Yes"),("","Close"),("","Not now")],120,texts=True)
-    if kind!="plain": print("typed",typed_pass()); step(tag+"-recovering2",None,[("","OK"),("","Close"),("","Not now")],120,texts=True)
-    step(tag+"-status",lambda:S["a"].keys("^3"),texts=True); step(tag+"-drives",lambda:S["a"].keys("^4"),texts=True)
+    top=[os.path.join(b) for b,ds,fs in os.walk(d.root) if "BRODALF.media" in fs][0]
+    open(os.path.join(top,"Pictures" if kind!="hide" else os.listdir(top)[0],"holiday from another place.jpg"),"wb").write(R.randbytes(12345)) if kind=="plain" else None
+    step(tag+"-recovering",go,[("Choose where to keep","Save"),("nter the passphrase","TYPE"),("nter its passphrase","TYPE"),("Restore them now","Restore them now"),("","OK"),("","Yes"),("","Close"),("","Not now")],120,texts=True)
+    if False: step(tag+"-recovering2",None,[("","OK"),("","Close"),("","Not now")],120,texts=True)
+    step(tag+"-status",lambda:S["a"].keys("^3"),texts=True); step(tag+"-drives",lambda:S["a"].keys("%d"),texts=True)
+    try: _press(S["a"].win,"2 warnings") or _press(S["a"].win,"1 warning"); time.sleep(1); shot(tag+"-warnings"); print(S["a"].texts())
+    except Exception as e: print(e)
+    step(tag+"-restore",lambda:S["a"].button("Restore..."),[("","Close")],20)
     S["a"].close(); d.delete()
-for k,f in (("plain",False),("enc",False),("hide",True)):
+_press=press
+import gui
+def press2(w,t):
+    if t=="TYPE":
+        try: w.set_focus()
+        except Exception: pass
+        time.sleep(.4); S["a"].keys(PASS+"{ENTER}"); return True
+    return _press(w,t)
+gui.press=press2
+for k,f in (("plain",False),("hide",True),("enc",False)):
     try: story(k,f)
     except Exception: traceback.print_exc(file=sys.stdout)

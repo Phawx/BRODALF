@@ -53,7 +53,7 @@ def idle(app,secs=60):
     return False
 def pilot(app,prefs,tag,rounds=14,paths=(),quiet=3):
     """answers dialogs: first of prefs whose text a button starts with; file dialogs get paths in turn"""
-    paths=list(paths); none=0; last=None; same=0
+    paths=list(paths); lastp=None; none=0; last=None; same=0
     for i in range(rounds*4):
         time.sleep(1); ds=app.dialogs()
         if not ds:
@@ -68,10 +68,10 @@ def pilot(app,prefs,tag,rounds=14,paths=(),quiet=3):
         if same>4: print('stuck; Esc'); app.keys('{ESC}'); same=0; continue
         eds=[c for c in w.descendants() if c.class_name()=='Edit' and c.is_visible()]
         if w.class_name()=='#32770' and any(n in('Save','Open','Select Folder') for n in names) and eds:
-            p=paths.pop(0) if paths else None
+            p=paths.pop(0) if paths else lastp; lastp=p
             if not p: print('no path; cancel'); app.keys('{ESC}'); continue
             print('   path',p); w.set_focus(); eds[-1].set_edit_text(p) if len(eds)==1 else eds[-1].set_edit_text(p)
-            time.sleep(.3); app.button([n for n in names if n in('Save','Open','Select Folder')][0],w); time.sleep(1); continue
+            time.sleep(.5); app.button([n for n in names if n in('Save','Open','Select Folder')][0],w); time.sleep(3); continue
         if eds and any('assphrase' in x for x in dlg_text(app,w)):
             for e in eds: e.set_edit_text(PASS)
             time.sleep(.2); app.keys('{ENTER}'); continue
@@ -282,4 +282,22 @@ def storyI():
     try: recover_ui(app); warns(app,'I recovered'); judge('I',last,[blue]); press(app,'Scan now'); pilot(app,YES,'I-scan'); warns(app,'I scanned')
     finally: app.close()
     cli('restore',DB,str(P/'other')); cli('check',DB,'Blue'); cli('need',DB); cli('status',DB); blue.delete()
-for f in (storyI,storyH): step(f)
+def storyJ():
+    """as I with an older drive Red: Blue formatted, set up again as Blue; refilled while the person works on; the PC dies in it"""
+    fresh(); people(); blue=Drive('Blue',fs='exfat',mb=1500); os.environ.pop('BRODALF_PASSPHRASE',None); os.environ.pop('BRODALF_NEW_PASSPHRASE',None)
+    red=Drive('Red',fs='ntfs',mb=1500); work(5,rename=False,big=8); cli('new',DB,DOC,PIC); cli('option',DB,'reserve_mb','20'); cli('drive',DB,blue.root,'Blue','--new'); cli('drive',DB,red.root,'Red','--new'); cli('scan',DB); cli('backup',DB,'--plugged'); red.unplug()
+    print(ps(f"Format-Volume -DriveLetter {blue.letters[0]} -FileSystem exFAT -NewFileSystemLabel Blue -Force -Confirm:$false")); cli('drive',DB,blue.root,'--wiped','Blue','--yes')
+    app=App(DB)
+    try:
+        pilot(app,YES,'J-open'); late=sorted(tree(DOC))[:8]
+        for f in late: mk(f'{DOC}\\{f}',R.randint(20000,60000))
+        last=now(); press(app,'Back up to'); t=time.time()
+        while time.time()-t<40 and nfiles(blue.root)<120:
+            if app.dialogs(): pilot(app,['Scan first','Back up','OK'],'J-backup',rounds=1)
+            time.sleep(.01)
+    finally: app.p.kill(); app.p.wait()
+    time.sleep(2); H=expected([blue]); print('J: edited after the scan, whole on Blue:',[H.get(last['D/'+f]) for f in late]); blue.unplug(); lose(); blue.plug(); red.plug(); app=App(None)
+    try: recover_ui(app); warns(app,'J recovered'); judge('J',last,[blue,red]); press(app,'Scan now'); pilot(app,YES,'J-scan'); warns(app,'J scanned')
+    finally: app.close()
+    cli('restore',DB,str(P/'other')); cli('check',DB,'Blue'); cli('need',DB); cli('status',DB); blue.delete(); red.delete()
+for f in (storyJ,storyE): step(f)

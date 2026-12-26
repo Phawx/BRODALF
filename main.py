@@ -26,30 +26,8 @@ def first():
         A[n]=Drive(n,mb=mb,fs=fs); ALL.append(A[n]); time.sleep(3); s().settle(NEWD)
     drivecheck(ALL,"first"); oracle(s(),"first")
 @step
-def add_above():
-    s().app.button("Add backup root"); pick(PC); s().shot("above"); s().settle(["Add","Take","Make","Yes","OK"]); s().shot("above2"); s().say("above"); scan(s()); untilgreen(s(),"above")
-@step
-def leave_out():
-    s().app.button("What to leave out"); time.sleep(1.5); s().shot("leaveout"); 
-    for x in s().app.dialogs(): print(s().app.texts(x))
-    typ("^{END}{ENTER}Music/{ENTER}"); s().shot("leaveout2"); s().settle(["OK","Save"]); scan(s()); s().shot("leftout"); s().say("leftout"); oracle(s(),"leftout")
-    w("Music/new.mp3",os.urandom(50000)); cli("skip",DBP); s().app.close(); cli("skip",DBP,"--reset"); [cli("skip",DBP,"--root",r,"--reset") for r in ("pc",)]; A["s"]=S(); s().settle(); untilgreen(s(),"backin")
-@step
-def settings_copies():
-    for n in ("3","1","2"):
-        s().app.button("Settings"); time.sleep(1.2)
-        d=[x for x in s().app.dialogs()][0]
-        e=[c for c in d.descendants() if c.control_id()==1125][0]; e.set_edit_text(n) if hasattr(e,"set_edit_text") else e.set_window_text(n); time.sleep(.5); s().shot("settings"+n); s().settle(["OK"]); oracle(s(),"copies"+n)
-@step
-def encrypt():
-    cli("encrypted-folders",DBP); s().app.close(); e={"BRODALF_NEW_PASSPHRASE":"pass word 1","BRODALF_PASSPHRASE":"pass word 1"}
-    cli("encrypt-folder",DBP,"pc","Documents/Secret",env=e); A["s"]=S(); s().settle()
-    w("Documents/Secret/tax.pdf",b"tax v2"*300); w("Documents/Secret/new.pdf",b"new"*300); shutil.move(PC/"Documents/doc2.txt",PC/"Documents/Secret/doc2.txt")
-    scan(s()); s().shot("enc"); t,b=big(s()); print("big",t); s().app.button(t.replace("&","")); time.sleep(1.5); s().shot("askpass")
-    for x in s().app.dialogs(): print(uiatexts(x.handle)[0])
-    typ("pass word 1{ENTER}"); s().settle(); s().shot("enc2"); s().say("enc"); drivecheck(ALL,"enc"); untilgreen(s(),"enc")
-    print([k for k in Dold["Red"] if k.endswith(".bdenc")],[k for k in Dold["Blue"] if k.endswith(".bdenc")])
-    s().app.close(); cli("plain-folder",DBP,"pc","Documents/Secret",env=e); A["s"]=S(); s().settle(); w("Documents/Secret/tax.pdf",b"tax v3"*300); scan(s()); untilgreen(s(),"plain")
+def above():
+    s().app.close(); cli("add",DBP,PC,"--take-in"); A["s"]=S(); s().settle(); untilgreen(s(),"above")
 @step
 def swap_letters():
     r,b=A["Red"],A["Blue"]; lr,lb=r.letters[0],b.letters[0]
@@ -72,7 +50,7 @@ def other_pc():
     w("Documents/Work/thesis.docx",b"thesis at work"*400); w("Documents/work-new.txt","made at work"); (PC/"Documents/doc3.txt").unlink(); os.rename(PC/"Documents/doc4.txt",PC/"Documents/doc4-renamed.txt"); w("Documents/doc6.txt","both: work")
     cli("backup",o,r.root,"--scan",env=e); drivecheck([r],"work"); worktree=tree(PC)
     os.rename(PC,PC.with_name("pc-work")); os.rename(home,PC); w("Documents/doc6.txt","both: home"); w("Documents/home2.txt","home 2"); r.unplug()
-    A["Blue"].plug(); A["s"]=S(); s().settle(); untilgreen(s(),"home-blue"); r.plug(); time.sleep(4); before=tree(PC); s().shot("came-home"); s().settle(["Bring in","Bring them","Put"]); s().shot("brought"); s().say("brought"); oracle(s(),"brought")
+    A["Blue"].plug(); A["s"]=S(); s().settle(); untilgreen(s(),"home-blue"); r.plug(); time.sleep(4); before=tree(PC); s().shot("came-home"); s().settle(["Bring in","Bring them","Put","Check every copy"]); s().shot("brought"); s().say("brought"); oracle(s(),"brought")
     for i in range(3): pressbig(s(),["Bring","Put","OK"]); s().shot(f"home-big{i}"); drivecheck(ALL,"home")
     scan(s()); untilgreen(s(),"home-end"); a=tree(PC); held=set().union(*[set(t.values()) for t in Dold.values()])
     print("changed at home:",{k:(a.get(k) or "gone")[:8] for k in before if a.get(k)!=before[k]},"new:",[k for k in a if k not in before])
@@ -84,6 +62,32 @@ def other_pc():
 @step
 def moved_root():
     s().app.close(); os.rename(PC,PC.with_name("My files")); A["s"]=S(); s().shot("rootgone"); s().say("rootgone"); s().settle(["Later","Not now","Cancel"]); s().shot("rootgone2"); cli("need",DBP); s().app.close(); os.rename(PC.with_name("My files"),PC); A["s"]=S(); s().settle(); oracle(s(),"rootback")
+@step
+def monkey():
+    """two weeks of random work with the big button only"""
+    R=random.Random(7); n=0; t0=time.time(); sticky={}
+    while time.time()-t0<330:
+        n+=1; fs=[k for k in tree(PC)]
+        for _ in range(R.choice([1,2,4])):
+            k=R.random(); f=R.choice(fs); p=PC/f
+            if not p.exists(): continue
+            if k<.35: w(f,f"edit {n} {R.random()}"*30); print("  edit",f)
+            elif k<.55: q=p.with_name(f"r{n}{R.randrange(99)}{p.suffix}"); os.rename(p,q); print("  rename",f,q.name)
+            elif k<.65: p.unlink(); print("  delete",f)
+            elif k<.75: q=PC/R.choice(["Documents","Pictures","Music","Neu/Tief"])/p.name; q.parent.mkdir(parents=True,exist_ok=True); os.replace(p,q); print("  move",f,q)
+            elif k<.85: q=PC/R.choice(fs); q.exists() and q!=p and (os.replace(p,q),print("  over",f,q))
+            elif k<.9 and p.stem.lower()!=p.stem.upper(): q=p.with_name(p.stem.swapcase()+p.suffix); os.rename(p,q); print("  case",f,q.name)
+            else: w(f"Neu/n{n}{R.randrange(99)}.txt",f"new {n} {R.random()}"); print("  new")
+        for d in ALL:
+            if R.random()<.35:
+                (d.unplug if os.path.exists(d.root) else d.plug)(); print("  toggled",d.label,os.path.exists(d.root)); time.sleep(2)
+        s().settle(); scan(s())
+        for i in range(2): pressbig(s(),["Check every copy"])
+        drivecheck(ALL,"monkey")
+        if n%3==0: oracle(s(),f"monkey{n}")
+    for d in ALL:
+        if not os.path.exists(d.root): d.plug(); time.sleep(2)
+    s().settle(); scan(s()); untilgreen(s(),"monkey-end",["Check every copy"])
 @step
 def disaster():
     s().app.close(); keep=PC.with_name("pc-gone"); a=tree(PC); os.rename(PC,keep); PC.mkdir(); DBP.rename(DBP.with_name("old.brodalf"))

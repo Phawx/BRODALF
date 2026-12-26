@@ -40,36 +40,25 @@ def walk(app,n,k=6):
         if not ts: break
         app.keys('{ENTER}'); time.sleep(2.5); show(app,f'{n}_{i}')
 
-def forget_dup():
-    s=S('G',fs2='ntfs',mb=600); w(s.D/'Inbox/scan0001.pdf','the only scan of the contract'); cli('backup',s.DB,'Red','Blue','--scan',quiet=True)
-    os.makedirs(s.D/'Contracts'); shutil.copy2(s.D/'Inbox/scan0001.pdf',s.D/'Contracts/house.pdf'); cli('scan',s.DB); os.remove(s.D/'Inbox/scan0001.pdf'); cli('scan',s.DB); cli('restore-plan',s.DB,'--path','Documents/Contracts/house.pdf','--dest',s.b/'x')
-    cli('deleted-forget',s.DB,'--all','--yes'); os.remove(s.D/'Contracts/house.pdf'); cli('restore',s.DB,s.D); print('back?',(s.D/'Contracts/house.pdf').exists(),[str(q) for q in Path(s.red.root).rglob('scan0001.pdf')]); s.end()
-def forget_alarm():
-    s=S('H',fs2='ntfs',mb=600)
-    T=tree(s.D)
-    for f in list(T)[:50]:
-        p=s.D/f; b=p.read_bytes(); p.unlink(); Path(str(p)+'.locked').write_bytes(R.randbytes(len(b)))
-    for f in list(T)[50:]: 
-        p=s.D/f; p.write_bytes(p.read_bytes()+b'x') if f.endswith('9.docx') else None
-    cli('scan',s.DB)
-    app=App(s.DB); time.sleep(6); show(app,'H0')
-    for i in range(4):
-        if not tops(app): break
-        app.keys('{ESC}'); time.sleep(1.5); show(app,f'H1_{i}')
-    app.menu('Tools->Restore deleted files...'); time.sleep(2); show(app,'H2'); 
-    app.keys('^a'); time.sleep(.5)
-    try:
-        d=[x for x in tops(app) if x.window_text()=='Deleted files'][0]
-        for c in d.descendants(class_name='SysListView32'): c.set_focus(); app.keys('^a')
-        print(press(app,'Forget selected')); time.sleep(1); show(app,'H3')
-        app.keys('{TAB}'); app.keys('{SPACE}'); time.sleep(.5); app.shot('H3b'); app.keys('{TAB}'); app.shot('H3c'); app.keys('{ENTER}'); time.sleep(2); show(app,'H4'); app.keys('{ESC}'); time.sleep(2); app.keys('^1'); time.sleep(2); app.shot('H5'); print(app.texts()[-2500:])
-    except Exception: print(traceback.format_exc())
-    app.p.kill(); app.p.wait(); rc,o=cli('changed',s.DB)
-    if 'gone' in o: print('WINDOW DID NOT FORGET; command line'); cli('deleted-forget',s.DB,'--all','--yes'); cli('changed',s.DB)
-    cli('need',s.DB); cli('restore',s.DB,s.b/'o','--changed'); cli('backup',s.DB,'Red'); cli('restore',s.DB,s.b/'o2'); g=set(tree(s.b/'o2').values())|set(tree(s.b/'o').values() if (s.b/'o').exists() else []); print('good files nothing gave back:',len([1 for h in T.values() if h not in g])); s.end()
-def skip_gone():
-    s=S('I',fs2='ntfs',mb=600)
-    for i in range(12): w(s.D/f'Videos/wedding{i}.mov',R.randbytes(50000))
-    cli('backup',s.DB,'Red','--scan',quiet=True); cli('skip',s.DB,'--root','Documents','--add','/Videos/',quiet=True); cli('scan',s.DB); shutil.rmtree(lp(s.D/'Videos')); cli('scan',s.DB); cli('deleted',s.DB); cli('at-risk',s.DB)
-    app=App(s.DB); time.sleep(5); show(app,'I0'); app.menu('Tools->Restore deleted files...'); time.sleep(2); show(app,'I1'); app.p.kill(); app.p.wait(); s.end()
-for f in (forget_alarm,): step(f)
+def waves():
+    s=S('W',fs2='ntfs',mb=600)
+    for i in range(140): w(s.D/f'Pics/p{i}.jpg',R.randbytes(9000))
+    cli('backup',s.DB,'Red','Blue','--scan'); T=tree(s.D); fs=sorted(T); R.shuffle(fs)
+    def enc(L):
+        for f in L: p=s.D/f; n=p.stat().st_size; p.unlink(); Path(str(p)+'.locked').write_bytes(R.randbytes(n+40))
+    enc(fs[:25]); time.sleep(2); cli('backup',s.DB,'Red','--scan'); time.sleep(3)
+    enc(fs[25:190]); cli('backup',s.DB,'Red','--scan'); 
+    rc,o=cli('backup',s.DB,'Red','--accept-changes'); import re; b=re.findall('--before "([^"]+)"',o); print('PRINTED',b)
+    for i,x in enumerate(b): cli('restore',s.DB,s.b/f'r{i}','--before',x); g=tree(s.b/f'r{i}'); diff(T,g,'printed command '+x)
+    app=App(s.DB); time.sleep(5); show(app,'W0'); app.keys('^6'); time.sleep(1); app.button('Restore everything'); time.sleep(2); show(app,'W1')
+    for i in range(5):
+        ts=tops(app)
+        if not ts: break
+        if 'Choose the folder' in ts[0].window_text() or any('Choose the folder' in t.window_text() for t in ts): os.makedirs(s.b/'gw',exist_ok=True); app.keys('%d'); app.keys(str(s.b/'gw')+'{ENTER}'); time.sleep(1); press(app,'Choose this folder') 
+        elif not (press(app,'As they were') or press(app,'Restore them as they were') or press(app,'Into another folder')): app.keys('{ENTER}')
+        time.sleep(2.5); show(app,f'W2_{i}')
+    time.sleep(3); show(app,'W9'); print(app.texts()[-2500:]); app.p.kill(); app.p.wait()
+    if (s.b/'gw').exists():
+        g=tree(s.b/'gw'); have=set(g.values()); print('WINDOW gave files',len(g),'originals not given back',len([f for f in T if T[f] not in have]),'locked',len([f for f in g if f.endswith('.locked')]))
+    s.end()
+for f in (waves,): step(f)

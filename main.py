@@ -62,11 +62,11 @@ def forget_alarm():
         d=[x for x in tops(app) if x.window_text()=='Deleted files'][0]
         for c in d.descendants(class_name='SysListView32'): c.set_focus(); app.keys('^a')
         print(press(app,'Forget selected')); time.sleep(1); show(app,'H3')
-        x=[x for x in tops(app) if x.window_text()=='BRODALF'][0]
-        e=[e for e in app.uia(x).descendants() if e.element_info.control_type=='CheckBox'][0]; e.click_input(); time.sleep(.7); show(app,'H3b')
-        print(press(app,'Forget')); time.sleep(2); show(app,'H4'); app.keys('{ESC}'); time.sleep(2); app.shot('H5'); print(app.texts()[-2500:])
+        app.keys('{TAB}'); app.keys('{SPACE}'); time.sleep(.5); app.shot('H3b'); app.keys('{TAB}'); app.shot('H3c'); app.keys('{ENTER}'); time.sleep(2); show(app,'H4'); app.keys('{ESC}'); time.sleep(2); app.keys('^1'); time.sleep(2); app.shot('H5'); print(app.texts()[-2500:])
     except Exception: print(traceback.format_exc())
-    app.p.kill(); app.p.wait(); cli('changed',s.DB); cli('need',s.DB); cli('restore',s.DB,s.b/'o','--changed'); cli('backup',s.DB,'Red'); cli('restore',s.DB,s.b/'o2'); g=set(tree(s.b/'o2').values())|set(tree(s.b/'o').values() if (s.b/'o').exists() else []); print('good files nothing gave back:',len([1 for h in T.values() if h not in g])); s.end()
+    app.p.kill(); app.p.wait(); rc,o=cli('changed',s.DB)
+    if 'gone' in o: print('WINDOW DID NOT FORGET; command line'); cli('deleted-forget',s.DB,'--all','--yes'); cli('changed',s.DB)
+    cli('need',s.DB); cli('restore',s.DB,s.b/'o','--changed'); cli('backup',s.DB,'Red'); cli('restore',s.DB,s.b/'o2'); g=set(tree(s.b/'o2').values())|set(tree(s.b/'o').values() if (s.b/'o').exists() else []); print('good files nothing gave back:',len([1 for h in T.values() if h not in g])); s.end()
 def skip_gone():
     s=S('I',fs2='ntfs',mb=600)
     for i in range(12): w(s.D/f'Videos/wedding{i}.mov',R.randbytes(50000))

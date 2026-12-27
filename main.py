@@ -36,15 +36,28 @@ def press(a,words,n):
 def tidied():
     H,db,D=mk("one","Red"); os.remove(H/"Photos/2019/p1.jpg"); w(H/"Docs/d2.txt","edited"); cli("scan",db)
     os.makedirs(D.root+"Backups"); os.rename(D.root+"BRODALF",D.root+"Backups\\BRODALF")
-    a=App(db,6); a.button("Drives"); a.keys("{DOWN}{ENTER}"); time.sleep(1.5); dump(a,"12-red")
-    press(a,("Set it up again","Set up again"),"13-ask")
-    for k in range(4):
-        if not a.dialogs() or not press(a,("Set it up","Set up","Yes","OK","Continue","Back up"),f"14-{k}"): break
-    for k in range(3):
-        if a.dialogs(): a.keys("{ESC}"); time.sleep(.6)
-    dump(a,"15-end"); tail(a); a.close(); cli("status",db); cli("deleted",db); cli("backup",db,D.root); cli("restore",db,"C:/o1","--deleted"); cli("versions",db,"Home","Docs/d2.txt")
-    print([str(p) for p in Path(D.root).rglob("p1.jpg")],"whole on the drive")
-    os.rename(D.root+"BRODALF",D.root+"BRODALF.new"); os.rename(D.root+"Backups\\BRODALF",D.root+"BRODALF"); cli("restore",db,"C:/o2","--deleted","--drive",D.root); D.unplug()
+    a=App(db,6)
+    import threading; threading.Thread(target=lambda: a.button("Set it up again"),daemon=True).start(); time.sleep(3); dump(a,"13-ask")
+    for k in range(5):
+        if not a.dialogs(): break
+        if not press(a,("Yes","Set it up","Set up","OK","Continue","Back up"),f"14-{k}"): break
+    time.sleep(5); dump(a,"15-end"); tail(a)
+    a.menu("View->Deleted files..."); time.sleep(1); a.shot("16-deleted"); a.keys("{ESC}"); a.close()
+    cli("deleted",db); cli("restore",db,"C:/o1","--deleted"); cli("versions",db,"Home","Docs/d2.txt")
+    print([str(p) for p in Path(D.root).rglob("p1.jpg")],"whole on the drive"); print(os.listdir(D.root))
+def cut():
+    P=Path("C:/PC/cut"); H=P/"Home"; db=P/"db"/"x.brodalf"; (P/"db").mkdir(parents=True); (H/"Done").mkdir(parents=True); (H/"Big").mkdir()
+    w(H/"report.txt","the report, FIRST version, 40 pages")
+    for i in range(60): (H/"Big"/f"f{i}.bin").write_bytes(os.urandom(3000000))
+    D=Drive("Cut",mb=3000); cli("new",db,H,quiet=True); cli("scan",db,quiet=True); cli("drive",db,D.root,"Cut",quiet=True)
+    os.rename(H/"report.txt",H/"report-old.txt"); w(H/"report.txt","the report, SECOND version")
+    p=subprocess.Popen([CLI,"backup",str(db),D.root],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    t=time.time()
+    while time.time()-t<20 and len(list(Path(D.root).rglob("*f*.bin*")))<5: pass
+    p.kill(); p.wait(); os.rename(H/"report.txt",H/"Done"/"report.txt")
+    cli("scan",db); cli("backup",db,D.root); cli("tree",db)
+    print("FIRST version on the drive:",[str(f) for f in Path(D.root).rglob("*report*") if b"FIRST" in f.read_bytes()])
+    print("on the PC:",[str(f) for f in H.rglob("*report*") if b"FIRST" in f.read_bytes()])
 def overcopy():
     H,db,R=mk("four","Red"); Bl=Drive("Blue","exfat",mb=3000); G=Drive("Green",mb=3000)
     cli("drive",db,Bl.root,"Blue",quiet=True); cli("drive",db,G.root,"Green",quiet=True)
@@ -74,4 +87,4 @@ def folderdrive():
     except Exception as e: print(e)
     time.sleep(4); dump(a,"61-deleted"); tail(a); a.close(); time.sleep(1)
     a=App(db,7); dump(a,"62-reopened"); tail(a); a.close(); cli("need",db); cli("status",db); cli("backup",db,"--plugged")
-for f in (folderdrive,wiped_elsewhere,overcopy,tidied): step(f)
+for f in (tidied,cut,folderdrive,wiped_elsewhere,overcopy): step(f)

@@ -21,7 +21,7 @@ def cli(*a,ok=(0,2),inp=None):
 def cj(*a):
     r=subprocess.run([CLI,*a,'--json'],stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=200)
     say('$',*a,'--json',r.returncode); return json.loads(r.stdout)
-nbad=0
+nbad=0; step=0
 def bad(m):
     global nbad; nbad+=1; print(f'[{W}] step {step}: {m}',flush=True); say('!!!!',m)
 def disk(root):
@@ -40,7 +40,7 @@ def dshas(d):
             if any(x in f for x in('catalog-r','newest-copies','checksums-r','BRODALF.media','READ ME','brodalf-cli','.zip','read-again')): continue
             r.setdefault(sha(open(p,'rb').read()),[]).append(os.path.relpath(p,ddir(d)))
     DC[d]=r; return r
-held={d:{} for d in drives}
+held={}
 TK=[time.time()-90000]
 def tick(): TK[0]+=4
 def content():
@@ -96,7 +96,7 @@ def walk(n,pre=''):
         else: yield pre+c['name'],c
 SAFE=('backed up','available','offline','same')
 states={}
-def isskip(p): return any(p==s or p.startswith(s+'/') or p.split('/')[-1]==s for s in skipped)
+def isskip(p): return any(p==s or p.startswith(s+'/') or s in p.split('/') for s in skipped)
 def after_scan(o):
     if 'was left as it was' in o or 'left as it was (nothing' in o:
         states['*held root']=states.get('*held root',0)+1

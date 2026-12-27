@@ -15962,7 +15962,7 @@ msgstr "Al día"
 
 #, c-format
 msgid "Up to date as of %ls"
-msgstr "Al día a las %ls"
+msgstr "Al día (%ls)"
 
 msgid "Broken, now plugged in"
 msgstr "Averiada, ahora conectada"
@@ -18843,3 +18843,133 @@ msgstr "Ocultar también los nombres de los archivos y carpetas de allí"
 
 msgid "Add it"
 msgstr "Añadir"
+
+#, c-format
+msgid ""
+"1 copy on %ls is gone: it no longer counts. This backup copies that file again if you still have it."
+msgstr ""
+"Falta 1 copia en %ls: ya no cuenta. Esta copia de seguridad vuelve a copiar ese archivo si aún lo tienes."
+
+#, c-format
+msgid ""
+"%ls copies on %ls are gone: they no longer count. This backup copies the files you still have again."
+msgstr ""
+"Faltan %ls copias en %ls: ya no cuentan. Esta copia de seguridad vuelve a copiar los archivos que aún tienes."
+
+#, c-format
+msgid ""
+"1 copy on %ls has another size than it was written with: it no longer counts. This backup copies that file again if you still have it."
+msgstr ""
+"1 copia en %ls tiene un tamaño distinto del que tenía al escribirse: ya no cuenta. Esta copia de seguridad vuelve a copiar ese archivo si aún lo tienes."
+
+#, c-format
+msgid ""
+"%ls copies on %ls have another size than they were written with: they no longer count. This backup copies the files you still have again."
+msgstr ""
+"%ls copias en %ls tienen un tamaño distinto del que tenían al escribirse: ya no cuentan. Esta copia de seguridad vuelve a copiar los archivos que aún tienes."
+
+#, c-format
+msgid "Gone from %ls: the folder %ls (%ls copy)."
+msgstr "Falta en %ls: la carpeta %ls (%ls copia)."
+
+#, c-format
+msgid "Gone from %ls: the folder %ls (%ls copies)."
+msgstr "Falta en %ls: la carpeta %ls (%ls copias)."
+
+#, c-format
+msgid "Gone from %ls: files in the folder %ls (%ls copy)."
+msgstr "Faltan en %ls: archivos de la carpeta %ls (%ls copia)."
+
+#, c-format
+msgid "Gone from %ls: files in the folder %ls (%ls copies)."
+msgstr "Faltan en %ls: archivos de la carpeta %ls (%ls copias)."
+
+#, c-format
+msgid "Of another size on %ls: files in the folder %ls (%ls copy)."
+msgstr "De otro tamaño en %ls: archivos de la carpeta %ls (%ls copia)."
+
+#, c-format
+msgid "Of another size on %ls: files in the folder %ls (%ls copies)."
+msgstr "De otro tamaño en %ls: archivos de la carpeta %ls (%ls copias)."
+
+#, c-format
+msgid "And in %ls more folder there."
+msgstr "Y en %ls carpeta más de esa unidad."
+
+#, c-format
+msgid "And in %ls more folders there."
+msgstr "Y en %ls carpetas más de esa unidad."
+
+#, c-format
+msgid ""
+"The only copy of %ls was among them, and it is not on this PC any more: no backup can copy it again."
+msgstr ""
+"Entre ellas estaba la única copia de %ls, que ya no está en este PC: ninguna copia de seguridad puede volver a copiarlo."
+
+#, c-format
+msgid ""
+"The only copy of an older version of %ls (version %ls) was among them: no backup can copy that one again."
+msgstr ""
+"Entre ellas estaba la única copia de una versión anterior de %ls (versión %ls): ninguna copia de seguridad puede volver a copiarla."
+
+#, c-format
+msgid "And the only copy of %ls more like those."
+msgstr "Y la única copia de %ls más como esas."
+
+#, c-format
+msgid "And the only copies of %ls more like those."
+msgstr "Y las únicas copias de %ls más como esas."
+
+msgid ""
+"1 of them is an older version, or of a file not on this PC any more: no backup copies it to this drive again, but there is another copy of it."
+msgstr ""
+"1 de ellas es de una versión anterior o de un archivo que ya no está en este PC: ninguna copia de seguridad vuelve a copiarla en esta unidad, pero hay otra copia."
+
+#, c-format
+msgid ""
+"%ls of them are older versions, or of files not on this PC any more: no backup copies them to this drive again, but there are other copies of them."
+msgstr ""
+"%ls de ellas son de versiones anteriores o de archivos que ya no están en este PC: ninguna copia de seguridad vuelve a copiarlas en esta unidad, pero hay otras copias."
+
+#, c-format
+msgid ""
+"%ls copy on %ls could not be looked for: the folder %ls there cannot be listed."
+msgstr ""
+"No se pudo buscar %ls copia en %ls: allí no se puede leer el contenido de la carpeta %ls."
+
+#, c-format
+msgid ""
+"%ls copies on %ls could not be looked for: the folder %ls there cannot be listed."
+msgstr ""
+"No se pudieron buscar %ls copias en %ls: allí no se puede leer el contenido de la carpeta %ls."
+
+msgid "Looking for the copies on the drive"
+msgstr "Buscando las copias en la unidad"
+
+msgid "files found"
+msgstr "archivos encontrados"
+
+#, c-format
+msgid "%ls: %lld of about %lld %ls."
+msgstr "%ls: %lld de unos %lld %ls."
+
+msgid "Looked through"
+msgstr "Revisada"
+
+#, c-format
+msgid "%ls (every copy, by name and size)"
+msgstr "%ls (todas las copias, por nombre y tamaño)"
+
+#, c-format
+msgid ""
+"All its copies last looked for: %ls. A backup to it does it, and so does a check."
+msgstr ""
+"Todas sus copias se buscaron por última vez: %ls. Lo hace cada copia de seguridad en ella y cada comprobación."
+
+#, c-format
+msgid " Copies on %.120ls last looked for: %ls."
+msgstr " Copias en %.120ls buscadas por última vez: %ls."
+
+#, c-format
+msgid "Complete as of %ls"
+msgstr "Completa (%ls)"

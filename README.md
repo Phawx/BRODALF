@@ -956,15 +956,41 @@ it is. When a camera card gets the letter your backup drive had, a folder on
 it can be a backup root, and a new drive that gets the letter of a backup
 root's disk can be set up as a backup drive; BRODALF compares the disks.
 
-When a drive is plugged in, and before each backup to it, BRODALF looks
-whether its copies are still there as they were written: a few dozen of
-them by name and size, and a few small ones read through, for a second at
-most. When one is not right, it looks at all of them by name and size, says
-how many are gone or have another size, and they stop counting; the next
-backup to that drive copies those files again. The newest copy of the
-database on the drive is looked at too: when it is gone or was written over,
-BRODALF says so, and a backup puts a new one there.
-Each look reads other copies, so what one finds stays in the database, also
+Before each backup to a drive, BRODALF looks whether every copy recorded on
+it is still there, by name and size: it goes through the drive's folders once
+and compares. So a file or folder you deleted, moved or cut short on the drive
+by hand is found by the next backup to it at the latest. BRODALF says how many
+copies are gone and from which folders, and the same backup copies those files
+again. It cannot when a file is not on the PC any more, or for an older
+version: when that was the only copy, it is named. A few small copies are read
+through as well, others each time, for a second at most; all contents are read
+only by a check.
+
+The same look is made when a drive is plugged in, if its folders are listed
+within a second and a half. On a drive with very many folders, or a slow one,
+only a few dozen copies are looked for then, and all of them when one of these
+is not right. Going through 10,000 folders takes less than a second once
+Windows has them in memory and a few seconds on a drive just plugged in; a
+slow USB hard disk may need a minute or two. When it takes a while, the
+progress shows how far it is, and you can stop it: nothing is marked or copied
+then.
+
+`drives`, `status` and the window say when each drive was last looked through;
+a check of every copy counts as that too. `need`, `sets`, `at-risk`, `status` and
+`export` count the copies as they were then, and add a line with the time for a
+drive that is plugged in and was not looked through since, and for one that is
+away and was last looked through more than a day ago. In the window the card of
+such a drive that is plugged in says "Up to date as of" that time, with no green
+tick, also when the look is more than an hour old. What was deleted on a drive
+since is not known before the next look.
+
+A folder on the drive that cannot be listed says nothing about the copies in
+it: they stay as they were, and BRODALF names the folder. Files you renamed or
+moved on the drive count as gone from their place and are copied there again;
+yours stay where you put them. The newest copy of the database on the drive is
+looked at too: when it is gone or was written over, BRODALF says so, and a
+backup puts a new one there.
+What a look finds stays in the database, also
 when it was a command that only looks (`need`, `tree`). If that cannot be
 written just then, as another BRODALF is using it, the command says so: check
 the drive, or run it again later.

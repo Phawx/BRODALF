@@ -4498,6 +4498,7 @@ typedef struct {
     int set;
     int64_t files_done, files_total, bytes_done, bytes_total;
     int64_t files_read_back, bytes_read_back; /* of the done: read back from their drives */
+    int64_t looked_ms; /* not 0: only as of then, as a drive with a part of it was not looked through since (look_is_old) */
     int nseg;
     hd_seg seg[16];
     wchar_t tip[900];
@@ -5350,6 +5351,36 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"1 copy on %ls is gone: it no longer counts. The next backup to it copies that file again if you still have it."), 0},
     {"%n copies on \"%s\" are gone: they no longer count; the next backup to it copies the files you still have again",
      N_(L"%ls copies on %ls are gone: they no longer count. The next backup to it copies the files you still have again."), 0},
+    {"1 copy on \"%s\" is gone: it no longer counts; this backup copies that file again if you still have it",
+     N_(L"1 copy on %ls is gone: it no longer counts. This backup copies that file again if you still have it."), 0},
+    {"%n copies on \"%s\" are gone: they no longer count; this backup copies the files you still have again",
+     N_(L"%ls copies on %ls are gone: they no longer count. This backup copies the files you still have again."), 0},
+    {"1 copy on \"%s\" has another size than it was written with: it no longer counts; this backup copies that file again if you still have it",
+     N_(L"1 copy on %ls has another size than it was written with: it no longer counts. This backup copies that file again if you still have it."), 0},
+    {"%n copies on \"%s\" have another size than they were written with: they no longer count; this backup copies the files you still have again",
+     N_(L"%ls copies on %ls have another size than they were written with: they no longer count. This backup copies the files you still have again."), 0},
+    {"gone from \"%s\": the folder \"%p\" (%n copy)", N_(L"Gone from %ls: the folder %ls (%ls copy)."), 0},
+    {"gone from \"%s\": the folder \"%p\" (%n copies)", N_(L"Gone from %ls: the folder %ls (%ls copies)."), 0},
+    {"gone from \"%s\": files in the folder \"%p\" (%n copy)", N_(L"Gone from %ls: files in the folder %ls (%ls copy)."), 0},
+    {"gone from \"%s\": files in the folder \"%p\" (%n copies)", N_(L"Gone from %ls: files in the folder %ls (%ls copies)."), 0},
+    {"of another size on \"%s\": files in the folder \"%p\" (%n copy)", N_(L"Of another size on %ls: files in the folder %ls (%ls copy)."), 0},
+    {"of another size on \"%s\": files in the folder \"%p\" (%n copies)", N_(L"Of another size on %ls: files in the folder %ls (%ls copies)."), 0},
+    {"and in %n more folder there", N_(L"And in %ls more folder there."), 0},
+    {"and in %n more folders there", N_(L"And in %ls more folders there."), 0},
+    {"the only copy of \"%p\" was among them, and it is not on this PC any more: no backup can copy it again",
+     N_(L"The only copy of %ls was among them, and it is not on this PC any more: no backup can copy it again."), 0},
+    {"the only copy of an older version of \"%p\" (version %n) was among them: no backup can copy that one again",
+     N_(L"The only copy of an older version of %ls (version %ls) was among them: no backup can copy that one again."), 0},
+    {"and the only copy of %n more like those", N_(L"And the only copy of %ls more like those."), 0},
+    {"and the only copies of %n more like those", N_(L"And the only copies of %ls more like those."), 0},
+    {"1 of them is an older version, or of a file not on this PC any more: no backup copies it to this drive again, but there is another copy of it",
+     N_(L"1 of them is an older version, or of a file not on this PC any more: no backup copies it to this drive again, but there is another copy of it."), 0},
+    {"%n of them are older versions, or of files not on this PC any more: no backup copies them to this drive again, but there are other copies of them",
+     N_(L"%ls of them are older versions, or of files not on this PC any more: no backup copies them to this drive again, but there are other copies of them."), 0},
+    {"%n copy on \"%s\" could not be looked for: the folder \"%p\" there cannot be listed",
+     N_(L"%ls copy on %ls could not be looked for: the folder %ls there cannot be listed."), 0},
+    {"%n copies on \"%s\" could not be looked for: the folder \"%p\" there cannot be listed",
+     N_(L"%ls copies on %ls could not be looked for: the folder %ls there cannot be listed."), 0},
     {"1 copy on \"%s\" has another size than it was written with: it no longer counts; the next backup to it copies that file again if "
      "you still have it",
      N_(L"1 copy on %ls has another size than it was written with: it no longer counts. The next backup to it copies that file again if "
@@ -6713,14 +6744,17 @@ static void job_progress(void *ctx, const bd_progress *p)
     const char *ph = p->phase;
     const wchar_t *verb = strcmp(ph, "scan") == 0 ? T(L"Scanning") : strcmp(ph, "backup") == 0 ? T(L"Backing up")
                         : strcmp(ph, "restore") == 0 ? T(L"Restoring") : strcmp(ph, "verify") == 0 ? T(L"Checking copies")
+                        : strcmp(ph, "look") == 0 ? T(L"Looking for the copies on the drive")
                         : strcmp(ph, "test write") == 0 ? T(L"Writing test data") : strcmp(ph, "test read") == 0 ? T(L"Reading the test data back")
                         : T(L"Checking copies");
     const wchar_t *unit = strcmp(ph, "scan") == 0 ? T(L"files looked at") : strcmp(ph, "backup") == 0 ? T(L"files copied")
+                        : strcmp(ph, "look") == 0 ? T(L"files found")
                         : strcmp(ph, "restore") == 0 ? T(L"files restored") : strcmp(ph, "test write") == 0 ? T(L"test files written")
                         : strcmp(ph, "test read") == 0 ? T(L"test files read") : T(L"copies read");
     /* Which drive, and how many there are: a backup to several drives
      * starts over for each, and the line says so. */
-    if (g_job_dest[0]) verb = g_job_dest;
+    int look = strcmp(ph, "look") == 0; /* before the backup's first file */
+    if (g_job_dest[0] && !look) verb = g_job_dest;
     /* Copies were just recorded, on the job's own thread: the full-copy
      * bars grow with them, at most once a second. */
     if (p->recorded && strcmp(ph, "backup") == 0) post_live_sets();
@@ -6735,6 +6769,8 @@ static void job_progress(void *ctx, const bd_progress *p)
             format_left(bd_eta_left_ms(&g_eta, p->files_total - p->files_done, p->bytes_total - p->bytes_done), left, 64);
         swprintf(m->text, 1024, T(L"%ls: %lld of %lld %ls, %ls of %ls%ls%ls%ls."), verb, (long long)p->files_done,
                  (long long)p->files_total, unit, done, total, *rate ? L", " : L"", rate, left);
+    } else if (look) { /* nothing is read */
+        swprintf(m->text, 1024, T(L"%ls: %lld of about %lld %ls."), verb, (long long)p->files_done, (long long)p->files_total, unit);
     } else if (p->files_total > 0) {
         swprintf(m->text, 1024, T(L"%ls: %lld of about %lld %ls, %ls read%ls%ls."), verb, (long long)p->files_done,
                  (long long)p->files_total, unit, done, *rate ? T(L" at ") : L"", rate);
@@ -11393,6 +11429,8 @@ typedef struct {
     int64_t last_seen_ms, hw_read_ms, total, freeb, copies, added_ms, space_ms;
     int64_t lost_ms, oldest_check_ms, oldest_unread_ms, bytes_held, reserve_bytes;
     int64_t copies_unread; /* good copies never read back since they were written */
+    int64_t looked_ms;     /* when every copy on it was last looked for (bd_media_info.looked_ms) */
+    int looked_since;      /* since it was plugged in */
     char lost_why[16];
     int check_due;
     int secondary;       /* an extra place for starred files */
@@ -11485,6 +11523,8 @@ static int drive_snap_cb(void *ctx, const bd_media_info *m)
     d->oldest_check_ms = m->oldest_check_ms;
     d->oldest_unread_ms = m->oldest_unread_ms;
     d->copies_unread = m->copies_unread;
+    d->looked_ms = m->looked_ms;
+    d->looked_since = m->looked_since_plugged;
     d->check_due = m->check_due;
     d->secondary = m->secondary;
     d->limit_bytes = m->limit_bytes;
@@ -13710,6 +13750,8 @@ static void drive_form(HWND lv, const drive_snap *d)
     if (!d->lost_ms && d->copies) {
         format_bytes(d->bytes_held, a, 64);
         kv_row(lv, KV_FACT, T(L"Good copies"), L"%ls", a);
+        friendly_time(d->looked_ms, when, 64);
+        kv_row(lv, KV_FACT, T(L"Looked through"), T(L"%ls (every copy, by name and size)"), when);
         if (d->oldest_unread_ms && d->copies_unread >= d->copies) {
             /* Not "some" when none was ever read back (full pass 0.23.0, U91). */
             format_time_ms(d->oldest_unread_ms, when, 64);
@@ -32435,19 +32477,37 @@ static int roots_unread_now(void)
     return f->n_missing + (f->has_risk ? (int)f->risk.roots_not_scanned : 0) + (f->away_files > 0 ? f->away_roots : 0) + (f->us.folders > 0);
 }
 
-/* "Up to date", and as of when: the last scan's time of day, as it is less
- * than SCAN_OLD_MS ago. */
-static void up_to_date_chip(hd_card *c)
+/* It is plugged in, and nobody looked whether all its copies are there since
+ * (its folders take long to list), or for a while: what was deleted on it is
+ * not known. */
+static int look_is_old(const drive_snap *d)
+{
+    return d->connected && d->copies > 0 && (!d->looked_since || scan_is_old(d->looked_ms));
+}
+
+/* The time of day, or the date when that is not today. */
+static void short_when(int64_t ms, wchar_t *out, size_t cap)
+{
+    SYSTEMTIME st;
+    local_time_of(ms, &st);
+    if (days_ago(ms)) {
+        if (!GetDateFormatEx(fmt_locale(), DATE_SHORTDATE, &st, NULL, out, (int)cap, NULL)) swprintf(out, cap, L"%04d-%02d-%02d", st.wYear, st.wMonth, st.wDay);
+    } else if (!GetTimeFormatEx(fmt_locale(), TIME_NOSECONDS, &st, NULL, out, (int)cap)) swprintf(out, cap, L"%02d:%02d", st.wHour, st.wMinute);
+}
+
+/* "Up to date", and as of when: the last scan, or the last look for the
+ * drive's copies, whichever was first. */
+static void up_to_date_chip(hd_card *c, const drive_snap *d)
 {
     wchar_t at[64] = L"";
-    SYSTEMTIME st;
-    if (!g_figs || g_figs->oldest_scan_ms <= 0) {
+    int64_t ms = g_figs ? g_figs->oldest_scan_ms : 0;
+    if (ms <= 0) {
         swprintf(c->chip, 120, L"%ls", T(L"Up to date"));
         return;
     }
     c->as_of = 1;
-    local_time_of(g_figs->oldest_scan_ms, &st);
-    if (!GetTimeFormatEx(fmt_locale(), TIME_NOSECONDS, &st, NULL, at, 64)) swprintf(at, 64, L"%02d:%02d", st.wHour, st.wMinute);
+    if (d->copies > 0 && d->looked_ms > 0 && d->looked_ms < ms) ms = d->looked_ms;
+    short_when(ms, at, 64);
     swprintf(c->chip, 120, T(L"Up to date as of %ls"), at);
 }
 
@@ -32487,9 +32547,12 @@ static void card_state(hd_card *c, const drive_snap *d, const drive_fig *g)
             } else if (g_figs && scan_is_old(g_figs->oldest_scan_ms)) {
                 c->scan_old = c->as_of = 1;
                 swprintf(c->chip, 120, L"%ls", T(L"Up to date as of the last scan"));
+            } else if (look_is_old(d)) {
+                c->scan_old = 1; /* no green tick */
+                up_to_date_chip(c, d);
             } else {
                 c->tone = TONE_SAFE;
-                up_to_date_chip(c);
+                up_to_date_chip(c, d);
             }
         } else {
             swprintf(c->chip, 120, L"%ls", T(L"Found"));
@@ -32591,9 +32654,12 @@ static void card_state(hd_card *c, const drive_snap *d, const drive_fig *g)
         } else if (g_figs && scan_is_old(g_figs->oldest_scan_ms)) {
             c->scan_old = c->as_of = 1;
             swprintf(c->chip, 120, L"%ls", T(L"Up to date as of the last scan"));
+        } else if (look_is_old(d)) {
+            c->scan_old = 1; /* no green tick */
+            up_to_date_chip(c, d);
         } else {
             c->tone = TONE_SAFE;
-            up_to_date_chip(c);
+            up_to_date_chip(c, d);
         }
         return;
     }
@@ -32648,6 +32714,10 @@ static void card_tip(hd_card *c, const drive_snap *d, const drive_fig *g)
         if (g->ms.last_check_ms && g->ms.copies_never_read > 0)
             tip_line(c->tip, 900, TN(g->ms.copies_never_read, L"%lld copy was never checked.", L"%lld copies were never checked."),
                      (long long)g->ms.copies_never_read);
+    }
+    if (d->copies > 0 && !d->lost_ms && d->uncounted != 5) {
+        friendly_time(d->looked_ms, a, 96);
+        tip_line(c->tip, 900, T(L"All its copies last looked for: %ls. A backup to it does it, and so does a check."), a);
     }
     tip_line(c->tip, 900, L"%ls", c->chip);
     if (!d->secondary && !c->same_disk) {
@@ -32750,8 +32820,12 @@ static void header_bars_refresh(void)
         wchar_t a[64], t[64], on[300] = L"";
         for (int k = 0; k < b->nseg; k++) {
             const char *label = "";
-            for (int m = 0; m < g_figs->dl.n; m++)
-                if (g_figs->dl.items[m].id == b->seg[k].media_id) label = g_figs->dl.items[m].label;
+            for (int m = 0; m < g_figs->dl.n; m++) {
+                const drive_snap *d = &g_figs->dl.items[m];
+                if (d->id != b->seg[k].media_id) continue;
+                label = d->label;
+                if (look_is_old(d) && d->looked_ms > 0 && (!b->looked_ms || d->looked_ms < b->looked_ms)) b->looked_ms = d->looked_ms;
+            }
             wchar_t *w = widen(label);
             size_t len = wcslen(on);
             if (len < 240)
@@ -33443,8 +33517,19 @@ static void header_refresh(void)
         /* As of when in the line itself: what changed since is not known. */
         wchar_t lb[96], ls[96];
         friendly_time(f->oldest_scan_ms, ls, 96);
-        g_verdict_tone = TONE_SAFE;
-        g_verdict_glyph = GLYPH_CHECK;
+        /* Nor over copies nobody has looked for since: on a drive plugged in
+         * for a while (its card says so too), or, said only, on one that is
+         * away for longer than a day. */
+        const drive_snap *unseen = NULL;
+        for (int i = 0; i < f->dl.n; i++) {
+            const drive_snap *d = &f->dl.items[i];
+            if (d->lost_ms || d->secondary || d->uncounted || !d->copies) continue;
+            if (!look_is_old(d) && (d->connected || !bd_is_old(d->looked_ms, 24 * SCAN_OLD_MS))) continue;
+            if (!unseen || look_is_old(d) > look_is_old(unseen) || (look_is_old(d) == look_is_old(unseen) && d->looked_ms < unseen->looked_ms)) unseen = d;
+        }
+        int here = unseen && look_is_old(unseen);
+        g_verdict_tone = here ? TONE_NEUTRAL : TONE_SAFE;
+        g_verdict_glyph = here ? GLYPH_INFO : GLYPH_CHECK;
         if (g_target_places > 1)
             swprintf(g_verdict, 400, T(L"Every file has %d copies, in %d different places, as of the scan %ls"), g_target_copies, g_target_places, ls);
         else
@@ -33454,6 +33539,13 @@ static void header_refresh(void)
         wchar_t ct[COUNT_CAP];
         swprintf(g_verdict_sub, 600, TN(f->risk.files_total, L"%ls file. Last backup %ls.", L"%ls files. Last backup %ls."),
                  count_str(f->risk.files_total, ct), lb);
+        if (unseen) {
+            wchar_t on[600], at[96];
+            size_t len = wcslen(g_verdict_sub);
+            media_name(unseen->id, on, 600);
+            friendly_time(unseen->looked_ms, at, 96);
+            swprintf(g_verdict_sub + len, 600 - len, T(L" Copies on %.120ls last looked for: %ls."), on, at);
+        }
         /* Green counts copies whose checksums were right as they were
          * written; what was never read back since is said beside it, with
          * the check that does it (UX review 4). */
@@ -34367,6 +34459,11 @@ static void bar_info(const hd_bar *b, wchar_t *info, size_t cap)
     count_str(b->files_total, ct);
     count_str(unread, cu);
     if (b->files_total == 0) swprintf(info, cap, L"%ls", T(L"Nothing to back up yet"));
+    else if (complete && b->looked_ms) {
+        wchar_t at[64] = L"";
+        short_when(b->looked_ms, at, 64);
+        swprintf(info, cap, T(L"Complete as of %ls"), at);
+    }
     else if (complete && unread > 0)
         swprintf(info, cap, TN(unread, L"Complete; %ls file not read back yet", L"Complete; %ls files not read back yet"), cu);
     else if (complete) swprintf(info, cap, TN(b->files_total, L"Complete: %ls file (%ls)", L"Complete: %ls files (%ls)"), ct, t);
@@ -34386,7 +34483,7 @@ static void paint_bar_row(HDC dc, const hd_bar *b, int y)
     bar_info(b, info, COUNT_OF(info));
     int bar_l = x + g_hd_label_w + S(12), bar_r = right - g_hd_right_w - S(12);
     RECT ir = {bar_r + S(12), y, right, y + row};
-    draw_str(dc, g_font, complete ? tone_text(TONE_SAFE) : ui_sub(), info, ir, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    draw_str(dc, g_font, complete && !b->looked_ms ? tone_text(TONE_SAFE) : ui_sub(), info, ir, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     if (bar_r - bar_l < S(40)) return;
     int bh = S(16);
     RECT br = {bar_l, y + (row - bh) / 2, bar_r, y + (row - bh) / 2 + bh};

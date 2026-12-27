@@ -1375,7 +1375,10 @@ static void on_progress(void *ctx, const bd_progress *p)
     else
         snprintf(phase, sizeof(phase), "%s", p->phase);
     char core[600];
-    if (p->files_total > 0)
+    if (!strcmp(p->phase, "look")) /* before a backup: nothing is read */
+        snprintf(core, sizeof(core), "looking for the copies on the drive: %lld of %lld file%s found", (long long)p->files_done, (long long)p->files_total,
+                 PL(p->files_total));
+    else if (p->files_total > 0)
         snprintf(core, sizeof(core), "%s: %lld of %lld file%s, %s of %s", phase, (long long)p->files_done,
                  (long long)p->files_total, PL(p->files_total), done_s, total_s);
     else
@@ -6283,6 +6286,7 @@ static int print_drive(void *ctx, const bd_media_info *m)
         j_int("oldest_check_ms", m->oldest_check_ms);
         j_int("copies_never_read_back", m->copies_unread);
         j_int("oldest_read_back_ms", m->oldest_read_back_ms);
+        j_int("looked_through_ms", m->looked_ms);
         j_bool("check_due", m->check_due);
         j_str("lost", m->lost_ms ? m->lost_why : "");
         j_int("lost_ms", m->lost_ms);
@@ -6360,6 +6364,11 @@ static int print_drive(void *ctx, const bd_media_info *m)
         human_bytes(m->reserve_bytes, res, sizeof(res));
         format_day(m->space_ms, when, sizeof(when));
         printf("  space:     %s free of %s (read %s); %s kept free for the database\n", free_s, total_s, when, res);
+    }
+    if (m->copies > 0 && !m->lost_ms) {
+        char when[32] = "never";
+        if (m->looked_ms > 0) format_day(m->looked_ms, when, sizeof(when));
+        printf("  looked:    every copy looked for by name and size: %s\n", when);
     }
     /* Only real read-backs are called read back (UX review 0.19.0, 4): a
      * copy never read back is said to be so, never dated by its writing. */
@@ -6847,6 +6856,71 @@ static void say_scan_when(bd_catalog *cat)
         printf("this is as of a scan %s: files changed since are not counted (scan first)\n", scan_old_words(ms));
     else
         printf("this is as of the scan of %s: files changed since are not counted (scan first)\n", when);
+}
+
+/* The drives whose copies count, by when every copy on them was last looked
+ * for (bd_media_info.looked_ms). */
+typedef struct { char label[200]; int64_t ms; int old; } looked_drive;
+typedef struct { looked_drive v[64]; int n, old; } looked_drives;
+
+static int looked_cb(void *ctx, const bd_media_info *m)
+{
+    looked_drives *l = ctx;
+    if (l->n >= 64 || m->copies <= 0 || m->lost_ms || why_not_counted(m, NULL)) return 0;
+    looked_drive *d = &l->v[l->n++];
+    snprintf(d->label, sizeof(d->label), "%s", m->label);
+    d->ms = m->looked_ms;
+    d->old = m->connected ? !m->looked_since_plugged : bd_is_old(d->ms, (int64_t)24 * 3600 * 1000);
+    l->old += d->old;
+    return 0;
+}
+
+static int by_looked(const void *a, const void *b)
+{
+    int64_t x = ((const looked_drive *)a)->ms, y = ((const looked_drive *)b)->ms;
+    return x < y ? -1 : x > y;
+}
+
+/* When all copies on the drives that count were last looked for, of the drive
+ * where that is longest ago (0: never). */
+static int64_t looked_longest_ago(bd_catalog *cat)
+{
+    looked_drives *l = calloc(1, sizeof(*l));
+    int64_t ms = 0;
+    if (!l) return 0;
+    bd_list_media(cat, looked_cb, l);
+    if (l->n) qsort(l->v, (size_t)l->n, sizeof(l->v[0]), by_looked);
+    if (l->n) ms = l->v[0].ms;
+    free(l);
+    return ms;
+}
+
+/* What is said of copies is as each drive was when it was last looked
+ * through: as of when, unless this command did it, or it was today and the
+ * drive is not plugged in. */
+static void say_looked_when(bd_catalog *cat)
+{
+    enum { NAMED = 3 };
+    looked_drives *l = g_json ? NULL : calloc(1, sizeof(*l));
+    if (!l) return;
+    bd_list_media(cat, looked_cb, l);
+    if (l->old) {
+        qsort(l->v, (size_t)l->n, sizeof(l->v[0]), by_looked);
+        printf("copies are counted as each drive was when last looked through:");
+        int named = 0;
+        for (int i = 0; i < l->n; i++) {
+            if (!l->v[i].old) continue;
+            if (named == NAMED) {
+                printf(" and %d more", l->old - NAMED);
+                break;
+            }
+            char when[32] = "never";
+            if (l->v[i].ms > 0) format_day(l->v[i].ms, when, sizeof(when));
+            printf("%s \"%s\" %s", named++ ? "," : "", l->v[i].label, when);
+        }
+        puts("\n(a backup to a drive, or a check of it, looks for every copy on it)");
+    }
+    free(l);
 }
 
 /* The backup roots a backup leaves out, and why. */
@@ -7352,6 +7426,7 @@ static int print_status(void *ctx, const bd_media_info *m)
         j_int("copies_wiped_old", st.copies_wiped_old);
         j_int("wiped_ms", st.wiped_ms);
         j_int("copies_never_read", st.copies_never_read);
+        j_int("looked_through_ms", m->looked_ms);
         j_int("last_backup_ms", st.last_backup_ms);
         j_int("last_backup_end_ms", st.last_backup_end_ms);
         j_str("last_backup_status", st.last_backup_status);
@@ -7454,6 +7529,11 @@ static int print_status(void *ctx, const bd_media_info *m)
         puts(")");
     } else {
         puts("  last check:    never");
+    }
+    if (m->copies > 0 && !m->lost_ms && !gone) {
+        if (m->looked_ms > 0) print_when("  looked at:     every copy looked for by name and size ", m->looked_ms);
+        else printf("  looked at:     not yet: its copies were never all looked for");
+        puts(m->connected ? "" : "; what was deleted there since is not known");
     }
     /* Of a wiped drive, what was on it tells nothing. */
     if (gone) {
@@ -8337,6 +8417,7 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all, int n_w
         printf(", %lld with copies only on drives that do not count (drives says why)", (long long)st.files_uncounted_only);
     putchar('\n');
     say_scan_when(cat);
+    say_looked_when(cat);
     say_by_date(cat, -1, stdout);
     /* What those wait for is the passphrase, not a drive (critique 0.21.0, 12). */
     if (st.files_need_passphrase) say_key_env();
@@ -11878,6 +11959,7 @@ static void left_out_json(void)
 static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, int npos, int *problems)
 {
     int plugged = has_flag(argc, argv, "--plugged");
+    bd_catalog_backup_follows(cat, 1);
     if (plugged && npos) return refuse(cat, "give the drives, or --plugged, not both");
     if (!plugged && npos < 1) { usage(); close_cat(cat); return 1; }
     /* Any number of drives, one after another (answer 86): with
@@ -13900,6 +13982,7 @@ static int run(int argc, char **argv)
         } else {
             print_sets(sets, n < 16 ? n : 16);
             say_scan_when(cat);
+            say_looked_when(cat);
         }
         if (unseen_any(&us)) say_unseen(cat, &us, 5, msg_out());
         if (!g_json) bd_list_source_rows(cat, stopped_root_line, NULL);
@@ -16169,6 +16252,7 @@ static int run(int argc, char **argv)
             j_int("files_no_drive", un.files_no_drive);
             j_int("files_no_room", un.files_no_room);
             j_int("drives_that_count", un.drives_that_count);
+            j_int("looked_through_longest_ago_ms", looked_longest_ago(cat)); /* as of when their copies are counted */
             j_int("drives_more_needed", un.drives_more);
             lacks_json(cat);
             j_int("drives_wiped", doubt.wiped);
@@ -16199,6 +16283,7 @@ static int run(int argc, char **argv)
                        count_of(rs.files_total, "file", "files"), size, rs.files_at_risk == 1 ? "has" : "have",
                        count_of(t.copies, "copy", "copies"), count_of(t.places, "place", "places"));
             say_scan_when(cat);
+            say_looked_when(cat);
             say_by_date(cat, -1, stdout);
             /* g_left is empty here: only the stopped roots (U148). */
             bd_list_source_rows(cat, status_left_out, NULL);
@@ -16379,6 +16464,7 @@ static int run(int argc, char **argv)
             print_sets(sets, n < 16 ? n : 16);
         }
         if (sc.shown) say_scan_when(cat);
+        if (sc.shown && !only) say_looked_when(cat);
         /* What the bars cannot count (critique 0.26.0, 1, 8). */
         bd_unseen us;
         if (!only && bd_unseen_get(cat, 0, &us) == BD_OK) {
@@ -16428,6 +16514,7 @@ static int run(int argc, char **argv)
         if (es != BD_OK) return die(cat, "cannot export the file list");
         if (g_json) { J_OBJ(NULL); j_str("file", pos[0]); j_int("rows", rows); J_END(); }
         else printf("wrote %lld file%s to %s\n", (long long)rows, PL(rows), pos[0]);
+        say_looked_when(cat);
     } else if (strcmp(cmd, "skip") == 0) {
         int64_t root = root_opt(cat, argc, argv);
         if (root < 0) { close_cat(cat); return 1; }

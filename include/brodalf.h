@@ -558,7 +558,8 @@ int bd_catalog_encrypts_any(bd_catalog *cat);
  * (hashed, copied or checked), so it gives the data rate. Totals are 0 while
  * not known; a scan's files_total is what the last scan found. */
 typedef struct {
-    const char *phase;     /* "scan", "backup", "check", "verify", "restore", and for a drive
+    const char *phase;     /* "scan", "look" (for the copies on a drive, before a backup to it),
+                              "backup", "check", "verify", "restore", and for a drive
                               test (bd_drive_test_write, _read) "test write", "test read" */
     const char *current;   /* the file being worked on; "" between files */
     int64_t files_done;
@@ -1243,6 +1244,9 @@ typedef struct {
 } bd_check_stats;
 
 bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media_id, bd_log_fn log, void *log_ctx);
+/* A backup to the drives connected from now on (on 1) follows at once: it
+ * looks for every copy on them, so connecting them does not do it too. */
+void bd_catalog_backup_follows(bd_catalog *cat, int on);
 /* A drive not found where it was last, such as a folder on a NAS whose
  * drive letter changed: the same folder on the other drive letters, and
  * under this user's home folder when it was under another's. The first
@@ -3207,6 +3211,13 @@ typedef struct {
      * back). oldest_check_ms above falls back to the write time. */
     int64_t copies_unread;
     int64_t oldest_read_back_ms;
+    /* When every copy on it was last looked for by name and size: at each
+     * backup to it, at each check of every copy, and as it is plugged in when
+     * its folders take no time to list. What was deleted there by hand since
+     * still counts. 0: never. looked_since_plugged: that was since it was
+     * plugged in now, or since this database was opened with it. */
+    int64_t looked_ms;
+    int looked_since_plugged;
 } bd_media_info;
 
 /* Read make, model, serial and SMART data for the disk holding root. 0 on

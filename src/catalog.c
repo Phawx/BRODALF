@@ -920,7 +920,7 @@ static bd_status open_db(bd_catalog *cat, int recovered)
      * crash left was counted: it is, again. */
     cat->numbered = before - (recovered != 0);
     bd_pf_lazy(cat->pf, lazy);
-    if (bd_exec(cat, "CREATE TEMP TABLE IF NOT EXISTS connected(media_id INTEGER PRIMARY KEY, root TEXT NOT NULL);"
+    if (bd_exec(cat, "CREATE TEMP TABLE IF NOT EXISTS connected(media_id INTEGER PRIMARY KEY, root TEXT NOT NULL, looked INTEGER NOT NULL DEFAULT 0);"
                      "CREATE TEMP TABLE IF NOT EXISTS in_use(path TEXT PRIMARY KEY, size INTEGER NOT NULL);"
                      /* Copies of files in use taken from a shadow copy, read in their place. */
                      "CREATE TEMP TABLE IF NOT EXISTS substitute(path TEXT PRIMARY KEY, staged TEXT NOT NULL);"

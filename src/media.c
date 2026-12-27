@@ -328,19 +328,22 @@ static int newest_seen_cb(void *ctx, const bd_catalog_copy_info *info)
 }
 
 /* The disk at root is an older copy of the drive (its disk cloned, or an
- * older image of it put back), or it lost what was written last: its newest
- * copy of the database is from before the drive's last backup, and files
- * copied to the drive since then are not on it. Its copies do not count
- * until a check (critique 0.26.0, 36). A drive with nothing amiss got its
- * copy of the database after its last files, so nothing more is looked at. */
+ * older image of it put back), or it lost what was written last: the copy of
+ * the database put on the drive last is not on it, or the last backup could
+ * put none there, and files copied to it since the newest one there are not
+ * on it. Its copies do not count until a check (critique 0.26.0, 36). When
+ * that copy is there, the disk is the drive as it was last, whatever its
+ * date says there (FAT rounds it, and shifts it with the time zone): what is
+ * not on it was deleted from it, and the look finds each. */
 void bd_note_older_disk(bd_catalog *cat, int64_t media_id, const char *root, bd_log_fn log, void *log_ctx)
 {
     sqlite3_stmt *q;
-    int64_t put = 0, last = 0;
+    int64_t put = 0, put_ms = 0, last = 0;
     char label[256] = "";
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT m.label, COALESCE((SELECT mc.revision FROM media_catalog mc WHERE mc.media_id=m.id),0),"
+                           "SELECT m.label, COALESCE(mc.revision,0), COALESCE(mc.written_ms,0),"
                            " COALESCE((SELECT MAX(j.started_ms) FROM jobs j WHERE j.media_id=m.id AND j.kind='backup'),0) FROM media m"
+                           " LEFT JOIN media_catalog mc ON mc.media_id=m.id"
                            " WHERE m.id=?1 AND m.secondary=0 AND drive_doubt(m.standing)=0 AND NOT drive_wiped(m.standing)",
                            -1, &q, NULL) != SQLITE_OK)
         return;
@@ -348,7 +351,8 @@ void bd_note_older_disk(bd_catalog *cat, int64_t media_id, const char *root, bd_
     if (sqlite3_step(q) == SQLITE_ROW) {
         snprintf(label, sizeof(label), "%s", (const char *)sqlite3_column_text(q, 0));
         put = sqlite3_column_int64(q, 1);
-        last = sqlite3_column_int64(q, 2);
+        put_ms = sqlite3_column_int64(q, 2);
+        last = sqlite3_column_int64(q, 3);
     }
     sqlite3_finalize(q);
     if (!last) return;
@@ -356,13 +360,13 @@ void bd_note_older_disk(bd_catalog *cat, int64_t media_id, const char *root, bd_
     newest_seen there = {0, 0};
     if (dir) bd_find_catalog_revisions(dir, newest_seen_cb, &there);
     int missing = 0;
-    if (dir && (there.saved_ms < last || there.revision < put) &&
+    if (dir && (there.revision < put || (put_ms < last && there.saved_ms < last)) &&
         sqlite3_prepare_v2(cat->db,
                            "SELECT path_on_media, stored_size FROM (SELECT path_on_media, stored_size, written_ms, state FROM copies"
                            " WHERE media_id=?1 ORDER BY id DESC LIMIT 40) WHERE state='ok' AND written_ms>=?2",
                            -1, &q, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(q, 1, media_id);
-        sqlite3_bind_int64(q, 2, there.saved_ms);
+        sqlite3_bind_int64(q, 2, put && there.revision == put ? put_ms : there.saved_ms);
         while (!missing && bd_row(cat, q)) {
             char *p = bd_path_join(dir, (const char *)sqlite3_column_text(q, 0));
             bd_stat_t st;
@@ -3472,12 +3476,16 @@ bd_status bd_media_check(bd_catalog *cat, int64_t media_id, bd_check_stats *stat
     bd_check_stats local;
     if (!stats) stats = &local;
     bd_cancel_reset(cat);
+    int64_t began = bd_now_ms();
     bd_unlisted_look(cat, media_id, log, log_ctx);
     int replaced = replaced_since(cat, media_id);
     bd_status s = check_copies(cat, media_id, CHECK_EVERY, 0, stats, log, log_ctx);
     if (s != BD_OK) return s;
     if (replaced) say_replaced(cat, media_id, stats, log, log_ctx);
-    if (!stats->skipped) bd_look_due_set(cat, media_id, 0);
+    if (!stats->skipped) {
+        bd_look_due_set(cat, media_id, 0);
+        bd_looked_by_check(cat, media_id, began);
+    }
     /* Every copy on the disk plugged in now was read: what it holds is
      * known, so a drive whose ID turned up on another disk counts again,
      * unless that other disk is still plugged in with the same ID. */

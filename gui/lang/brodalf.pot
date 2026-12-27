@@ -16222,3 +16222,122 @@ msgstr ""
 
 msgid "Add it"
 msgstr ""
+
+#, c-format
+msgid ""
+"1 copy on %ls is gone: it no longer counts. This backup copies that file again if you still have it."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls copies on %ls are gone: they no longer count. This backup copies the files you still have again."
+msgstr ""
+
+#, c-format
+msgid ""
+"1 copy on %ls has another size than it was written with: it no longer counts. This backup copies that file again if you still have it."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls copies on %ls have another size than they were written with: they no longer count. This backup copies the files you still have again."
+msgstr ""
+
+#, c-format
+msgid "Gone from %ls: the folder %ls (%ls copy)."
+msgstr ""
+
+#, c-format
+msgid "Gone from %ls: the folder %ls (%ls copies)."
+msgstr ""
+
+#, c-format
+msgid "Gone from %ls: files in the folder %ls (%ls copy)."
+msgstr ""
+
+#, c-format
+msgid "Gone from %ls: files in the folder %ls (%ls copies)."
+msgstr ""
+
+#, c-format
+msgid "Of another size on %ls: files in the folder %ls (%ls copy)."
+msgstr ""
+
+#, c-format
+msgid "Of another size on %ls: files in the folder %ls (%ls copies)."
+msgstr ""
+
+#, c-format
+msgid "And in %ls more folder there."
+msgstr ""
+
+#, c-format
+msgid "And in %ls more folders there."
+msgstr ""
+
+#, c-format
+msgid ""
+"The only copy of %ls was among them, and it is not on this PC any more: no backup can copy it again."
+msgstr ""
+
+#, c-format
+msgid ""
+"The only copy of an older version of %ls (version %ls) was among them: no backup can copy that one again."
+msgstr ""
+
+#, c-format
+msgid "And the only copy of %ls more like those."
+msgstr ""
+
+#, c-format
+msgid "And the only copies of %ls more like those."
+msgstr ""
+
+msgid ""
+"1 of them is an older version, or of a file not on this PC any more: no backup copies it to this drive again, but there is another copy of it."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls of them are older versions, or of files not on this PC any more: no backup copies them to this drive again, but there are other copies of them."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls copy on %ls could not be looked for: the folder %ls there cannot be listed."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls copies on %ls could not be looked for: the folder %ls there cannot be listed."
+msgstr ""
+
+msgid "Looking for the copies on the drive"
+msgstr ""
+
+msgid "files found"
+msgstr ""
+
+#, c-format
+msgid "%ls: %lld of about %lld %ls."
+msgstr ""
+
+msgid "Looked through"
+msgstr ""
+
+#, c-format
+msgid "%ls (every copy, by name and size)"
+msgstr ""
+
+#, c-format
+msgid ""
+"All its copies last looked for: %ls. A backup to it does it, and so does a check."
+msgstr ""
+
+#, c-format
+msgid " Copies on %.120ls last looked for: %ls."
+msgstr ""
+
+#, c-format
+msgid "Complete as of %ls"
+msgstr ""

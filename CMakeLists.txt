@@ -132,6 +132,7 @@ add_library(brodalf_core STATIC
     src/store_local.c
     src/marks.c
     src/disks.c
+    src/drivelist.c
     src/drivelook.c
     src/drivesays.c
     src/looked.c
@@ -1044,6 +1045,10 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r8_w4_refilled
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r8_w4_refilled.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r8-w4-refilled)
+            # A drive tidied by hand: the next backup to it finds what is gone.
+            add_test(NAME r9_x2_tidied
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r9_x2_tidied.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r9-x2-tidied)
             add_test(NAME r7_u3_lines
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r7_u3_lines.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r7-u3-lines)

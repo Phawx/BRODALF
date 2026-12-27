@@ -70,7 +70,11 @@ if not re.search(r"#define SCAN_OLD_MS \(3600 \* 1000LL\)", code):
 for m in re.finditer(r'"Every file has %d cop[^"]*"', code):
     if "as of the scan %ls" not in m.group(0):
         bad("a green headline does not say as of when: " + m.group(0))
-has("card_state", "up_to_date_chip(c);")
+# ... nor over copies nobody has looked for since the drive was plugged in
+has("look_is_old", "!d->looked_since || scan_is_old(d->looked_ms)")
+has("card_state", "} else if (look_is_old(d)) {")
+has("header_refresh", "g_verdict_tone = here ? TONE_NEUTRAL : TONE_SAFE;")
+has("card_state", "up_to_date_chip(c, d);")
 has("worker", "j->no_scan || bd_is_old(as_of, SCAN_SAID_MS)", "This is as of the scan %ls")
 
 if failures:

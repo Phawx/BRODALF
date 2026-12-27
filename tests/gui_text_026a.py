@@ -52,7 +52,7 @@ has(v, "the verdict", "1", "only_unread && f->us.files_unreadable > 0", "f->risk
     "could not be read, so it is not backed up as it is now", "waits for a scan to read it")
 has(v, "the verdict", "25", "f->us.files_unreadable == 0 && f->us.files_not_yet > 0", "is not read yet, so it is not backed up")
 has(v, "the verdict", "7", "f->us.roots_not_found + f->us.roots_held + f->us.roots_to_scan > 0")
-i, j = v.find("f->us.folders > 0"), v.find("g_verdict_tone = TONE_SAFE")
+i, j = v.find("f->us.folders > 0"), v.find("g_verdict_tone = here ? TONE_NEUTRAL : TONE_SAFE")
 if not 0 <= i < j:
     bad("1: the verdict turns green before it asks for folders the scan could not list")
 has(body("later_warnings"), "later_warnings", "1", "unread_warnings();")

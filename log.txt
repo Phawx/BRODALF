@@ -1,0 +1,142 @@
+===== a 06:31:10
+$ brodalf-cli backup C:\Users\Public\pc\my.brodalf --plugged --scan
+"Blue" is plugged in at Z:\
+  scanning C:\Users\Public\pc\Docs
+scanned 240 files in 1 folder: 240 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Blue: 240 copied (147 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  240 of 240 files, 147 KB of 147 KB, on "Blue"; 240 written, not read back yet
+backup 2: [....................]   0%  0 of 240 files, 0 bytes of 147 KB
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\pc\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\pc\my.brodalf Z:\ --scan
+  scanning C:\Users\Public\pc\Docs
+scanned 240 files in 1 folder: 0 new, 15 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 15 copied (8.6 KB), 0 already there, 0 failed
+15 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  240 of 240 files, 147 KB of 147 KB, on "Blue"; 240 written, not read back yet
+backup 2: [....................]   0%  0 of 240 files, 0 bytes of 147 KB
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\pc\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\pc\my.brodalf Z:\ --scan
+  scanning C:\Users\Public\pc\Docs
+scanned 240 files in 1 folder: 0 new, 45 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 45 copied (27 KB), 0 already there, 0 failed
+45 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  240 of 240 files, 148 KB of 148 KB, on "Blue"; 240 written, not read back yet
+backup 2: [....................]   0%  0 of 240 files, 0 bytes of 148 KB
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\pc\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\pc\my.brodalf Z:\ --scan
+  scanning C:\Users\Public\pc\Docs
+scanned 240 files in 1 folder: 0 new, 180 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+WARNING: 180 of the 240 files your drives hold have different contents now or are gone from
+their folder, all since their last backup. That is what ransomware encrypting your files looks
+like. If you did not do this, unplug your backup drives now, and plug one in only once this PC is
+clean. Do not back up; look at them with
+  brodalf-cli changed C:\Users\Public\pc\my.brodalf
+60 more files were rewritten 2026-12-27 06:31, in the week before: an earlier burst, too small to warn
+about, that was backed up. changed lists them too, and the restore below puts them back as
+they were before it
+and put them back as they were before the change (only those files, from the drives that
+hold their earlier versions) with
+  brodalf-cli restore C:\Users\Public\pc\my.brodalf <folder to restore to> --changed
+
+brodalf: many files changed since their last backup, so nothing was backed up. If you expected the
+change, run the backup again with --accept-changes to back them up
+[exit 5]
+
+===== b 06:31:18
+windows: [('BRODALF', 'BrodalfMain')]
+PRESS 'Recover it' in 'BRODALF'
+shot 01-recovered
+DIALOG 'BRODALF' #32770
+     Static '"Docs" cannot be found'
+     Static 'C:\\Users\\Public\\pc\\Docs was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.'
+     Button 'It is somewhere else: choose where...'
+     Button 'Restore it from my backup drives...'
+     Button 'Leave it for now'
+     Button 'Close'
+LOG tail: 6:31:34 AM   Database recovered from the drive Blue (Z:), the copy saved 12/27/2026 6:31 AM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.
+6:31:34 AM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.
+6:31:35 AM   1 backup drive is plugged in.
+6:31:35 AM   Blue is plugged in.
+6:31:35 AM   Scanning C:\Users\Public\pc\Docs
+6:31:35 AM   Backup root C:\Users\Public\pc\Docs cannot be reached, so it was skipped. Nothing in it was marked deleted.
+6:31:35 AM   1 backup root could not be found; nothing in it was marked deleted.
+6:31:35 AM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.
+
+HEADER uia: ['"Docs" cannot be found', 'C:\\Users\\Public\\pc\\Docs was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.', 'It is somewhere else: choose where...', 'Restore it from my backup drives...', 'Leave it for now', 'Close', 'Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (240)...', 'Where is it now?...', 'Restore it...', '1 more warning', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Line up', 'Page down', 'Line down', 'doc 0.docx', 'Not on this PC', 'Blue', '12/27/2026 6:31 AM', 'DOCX File', '576 bytes', 'doc 1.docx', 'Not on this PC', 'Blue', '12/27/2026 6:31 AM', 'DOCX File', '576 bytes', 'doc 2.docx', 'Not on this PC', 'Blue', '12/27/2026 6:31 AM', 'DOCX File', '576 bytes', 'doc 3.docx', 'Not on this PC', 'Blue', '12/27/2026 6:31 AM', 'DOCX File', '576 bytes', 'doc 4.docx', 'Not on this PC', 'Blue', '12/27/2026 6:31 AM', 'DOCX File', '576 bytes', 'doc 5.docx', 'Not on this PC', 'Blue', '12/27/2026 6:31 AM', 'DOCX File', '576 bytes']
+PRESS 'Restore it from my backup drives...' in 'BRODALF'
+PRESS 'Back where it was' in 'BRODALF'
+shot 02-restored
+LOG tail: 6:31:34 AM   Database recovered from the drive Blue (Z:), the copy saved 12/27/2026 6:31 AM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.
+6:31:34 AM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.
+6:31:35 AM   1 backup drive is plugged in.
+6:31:35 AM   Blue is plugged in.
+6:31:35 AM   Scanning C:\Users\Public\pc\Docs
+6:31:35 AM   Backup root C:\Users\Public\pc\Docs cannot be reached, so it was skipped. Nothing in it was marked deleted.
+6:31:35 AM   1 backup root could not be found; nothing in it was marked deleted.
+6:31:35 AM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.
+6:31:46 AM   Restored 240 files (148 KB) into C:\Users\Public\pc\Docs.
+6:31:46 AM   Scanning C:\Users\Public\pc\Docs
+6:31:46 AM   Scan done: 240 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 148 KB read.
+
+HEADER uia: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (240)...', 'Set up another drive...', 'Change...', 'Add another drive...', '1 warning: show it', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Line up', 'Page down', 'Line down', 'doc 0.docx', 'Blue', '12/27/2026 6:31 AM', 'DOCX File', '576 bytes', 'doc 1.docx', 'Blue', '12/27/2026 6:31 AM', 'DOCX File', '576 bytes', 'doc 2.docx', 'Blue', '12/27/2026 6:31 AM', 'DOCX File', '576 bytes', 'doc 3.docx', 'Blue', '12/27/2026 6:31 AM', 'DOCX File', '576 bytes', 'doc 4.docx', 'Blue', '12/27/2026 6:31 AM', 'DOCX File', '576 bytes', 'doc 5.docx', 'Blue', '12/27/2026 6:31 AM', 'DOCX File', '576 bytes', 'doc 6.docx', 'Blue', '12/27/2026 6:31 AM', 'DOCX File', '576 bytes', 'doc 7.docx', 'Blue', '12/27/2026 6:31 AM', 'DOCX File', '576 bytes', 'doc 8.docx']
+COMPARE after the restore: same 180 missing [] (0) other ['doc 0.docx', 'doc 1.docx', 'doc 10.docx', 'doc 11.docx', 'doc 12.docx', 'doc 13.docx', 'doc 14.docx', 'doc 15.docx', 'doc 16.docx', 'doc 17.docx', 'doc 18.docx', 'doc 19.docx'] (60) extra [] (0)
+.'
+  id=110 Button enabled=True '&Restore...'
+  id=112 Button enabled=True '&Drives...'
+  id=111 Button enabled=True 'Settin&gs...'
+  id=113 Button enabled=True 'Files at ris&k (240)...'
+  id=122 BrodalfHeader enabled=True ''
+  id=125 Button enabled=True 'Set up another drive...'
+  id=707 Button enabled=True 'Change...'
+  id=705 Button enabled=True 'Add another drive...'
+  id=123 BrodalfWarnings enabled=True '-\trecovered\n'
+  id=160 Button enabled=True '1 warning: show it'
+  id=0 BrodalfPage enabled=True ''
+  id=200 Button enabled=True 'Add backup root...'
+  id=201 Button enabled=True 'Star it'
+  id=202 Button enabled=True 'Encrypt it...'
+  id=205 Button enabled=True 'What to leave out...'
+  id=212 Button enabled=True 'More ▾'
+  id=130 Edit enabled=True 'C:\\Users\\Public\\pc\\Docs'
+  id=114 Edit enabled=True ''
+  id=100 SysTreeView32 enabled=True ''
+  id=129 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=131 Static enabled=True '240 items'
+  id=104 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=150 SysTabControl32 enabled=True ''
+  id=124 BrodalfJob enabled=True ''
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True '6:31:34 AM   Database recovered from the drive Blue (Z:), the copy saved 12/27/2026 6:31 AM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.\r\n6:31:34 AM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.\r\n6:31:35 AM   1 backup drive is plugged in.\r\n6:31:35 AM   Blue is plugged in.\r\n6:31:35 AM   Scanning C:\\Users\\Public\\pc\\Docs\r\n6:31:35 AM   Backup root C:\\Users\\Public\\pc\\Docs cannot be reached, so it was skipped. Nothing in it was marked deleted.\r\n6:31:35 AM   1 backup root could not be found; nothing in it was marked deleted.\r\n6:31:35 AM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.\r\n6:31:46 AM   Restored 240 files (148 KB) into C:\\Users\\Public\\pc\\Docs.\r\n6:31:46 AM   Scanning C:\\Users\\Public\\pc\\Docs\r\n6:31:46 AM   Scan done: 240 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 148 KB read.\r\n'
+  id=103 msctls_statusbar32 enabled=True 'Database: My backups (recovered).brodalf'
+shot 03-restore-tab
+LOG tail: 6:31:34 AM   Database recovered from the drive Blue (Z:), the copy saved 12/27/2026 6:31 AM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.
+6:31:34 AM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.
+6:31:35 AM   1 backup drive is plugged in.
+6:31:35 AM   Blue is plugged in.
+6:31:35 AM   Scanning C:\Users\Public\pc\Docs
+6:31:35 AM   Backup root C:\Users\Public\pc\Docs cannot be reached, so it was skipped. Nothing in it was marked deleted.
+6:31:35 AM   1 backup root could not be found; nothing in it was marked deleted.
+6:31:35 AM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.
+6:31:46 AM   Restored 240 files (148 KB) into C:\Users\Public\pc\Docs.
+6:31:46 AM   Scanning C:\Users\Public\pc\Docs
+6:31:46 AM   Scan done: 240 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 148 KB read.
+
+HEADER uia: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (240)...', 'Set up another drive...', 'Change...', 'Add another drive...', '1 warning: show it', 'Restore what is selected in Files...', 'Restore everything...', 'Restore deleted files...', 'Restore the changed files as they were...', 'Continue the restore that waits for drives', 'Line up', 'Page down', 'Line down', 'Open in Explorer', 'Show them in a window...', 'Clear this list', 'Hide the log', 'Close', 'Line up', 'Page up', 'Line down', 'Database: My backups (recovered).brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 6:31 AM', 'Minimize', 'Maximize', 'Close']

@@ -1,0 +1,110 @@
+
+================ german 04:38:50
+$ brodalf-cli backup C:\lab\G\my.brodalf Red Blue --scan
+  scanning C:\lab\G\Documents
+scanned 60 files in 7 folders: 60 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Red: 60 copied (2.1 MB), 0 already there, 0 failed
+Blue: 60 copied (2.1 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  60 of 60 files, 2.1 MB of 2.1 MB, on "Red"; 60 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  60 of 60 files, 2.1 MB of 2.1 MB, on "Blue"; 60 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\lab\G\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli backup C:\lab\G\my.brodalf Red Blue --scan
+  scanning C:\lab\G\Documents
+scanned 60 files in 7 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 1 skipped, 0 errors
+12 files now left out by a skip rule: still in their folders, no longer backed up. The database keeps
+them with their copies, and a restore brings them back as they are now. See them with deleted, then keep
+them (deleted-ack) or forget them (deleted-forget)
+
+Red: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+Blue: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  60 of 60 files, 2.1 MB of 2.1 MB, on "Red"; 60 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  60 of 60 files, 2.1 MB of 2.1 MB, on "Blue"; 60 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\lab\G\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+windows: [('my.brodalf - BRODALF', 'BrodalfMain')]
+Software\BRODALF
+windows: [('my.brodalf - BRODALF', 'BrodalfMain')]
+shot G1
+shot G2
+DIALOG 'BRODALF' #32770
+   'Auch diese wiederherstellen'
+   'Nur die Dateien, die jetzt gesichert werden'
+   '&Close'
+   UIA [('Text', 'Auch 12 Dateien wiederherstellen, die Sie von Sicherungen ausgelassen haben?'), ('Text', 'Sie wurden nicht gelöscht: Eine Ausschlussregel lässt sie von Sicherungen aus (seit 27.12.2026 04:38). Ihre Laufwerke haben sie so, wie sie damals waren, und so kommen sie zurück (586 KB).'), ('Button', 'Auch diese wiederherstellen'), ('Button', 'Nur die Dateien, die jetzt gesichert werden'), ('Button', 'Close'), ('Button', 'Close')]
+shot G3
+DIALOG 'Wählen Sie den Ordner für „Documents“.' #32770
+   'Namespace Tree Control'
+   'Navigation Pane'
+   'ShellView'
+   'BRODALF legt darin den Ordner „Documents“ an; dort wird nichts überschrieben.'
+   'Folder:'
+   'Diesen Ordner wählen'
+   'Cancel'
+   'Navigation buttons'
+   'Up band'
+   'Address: Documents'
+   'Address band'
+   UIA [('ToolBar', 'Command Module'), ('Button', '&Help'), ('SplitButton', 'Details'), ('Button', 'View Slider'), ('Button', 'Organize'), ('Button', 'New folder'), ('Pane', 'Control Host'), ('Tree', 'Navigation Pane'), ('ScrollBar', 'Vertical'), ('Button', 'Line up'), ('Thumb', 'Position'), ('Button', 'Page down'), ('Button', 'Line down'), ('TreeItem', 'Desktop'), ('TreeItem', 'Home'), ('TreeItem', 'Start of Quick Access - Desktop (pinned)'), ('TreeItem', 'Downloads (pinned)'), ('TreeItem', 'Documents (pinned)'), ('TreeItem', 'Pictures (pinned)'), ('TreeItem', 'Music (pinned)'), ('TreeItem', 'End of Quick Access - Videos (pinned)'), ('TreeItem', 'This PC'), ('TreeItem', 'Network'), ('Pane', 'Shell Folder View'), ('List', 'Items View'), ('Header', 'Header'), ('SplitButton', 'Name'), ('Button', 'Filter dropdown'), ('SplitButton', 'Date modified'), ('Button', 'Filter dropdown')]
+shot G4
+shot G5
+shot G6
+DIALOG 'Gelöschte Dateien' #32770
+   '12 Dateien aus Ihren Quellordnern gelöscht, zuletzt gelöschte zuerst. 0 sind neu. Stellen Sie alle wieder her, oder wählen Sie einige aus (Strg+A für alle aufgeführten), um sie wiederherzustellen, als gesehen zu markieren (sie bleiben wiederherstellbar) oder zu vergessen (BRODALF verfolgt sie nicht mehr; auf den Laufwerken wird nichts gelöscht).'
+   'Alle wiederherstellen...'
+   'Ordner wiederherstellen...'
+   'Alle neuen als gesehen markieren'
+   'Auswahl vergessen...'
+   'Schließen'
+   UIA [('Text', '12 Dateien aus Ihren Quellordnern gelöscht, zuletzt gelöschte zuerst. 0 sind neu. Stellen Sie alle wieder her, oder wählen Sie einige aus (Strg+A für alle aufgeführten), um sie wiederherzustellen, als gesehen zu markieren (sie bleiben wiederherstellbar) oder zu vergessen (BRODALF verfolgt sie nicht mehr; auf den Laufwerken wird nichts gelöscht).'), ('List', '12 Dateien aus Ihren Quellordnern gelöscht, zuletzt gelöschte zuerst. 0 sind neu. Stellen Sie alle wieder her, oder wählen Sie einige aus (Strg+A für alle aufgeführten), um sie wiederherzustellen, als gesehen zu markieren (sie bleiben wiederherstellbar) oder zu vergessen (BRODALF verfolgt sie nicht mehr; auf den Laufwerken wird nichts gelöscht).'), ('Header', 'Header Control'), ('HeaderItem', 'Datei'), ('HeaderItem', 'Zuletzt gesehen'), ('HeaderItem', 'Größe'), ('HeaderItem', 'Auf Laufwerken'), ('Text', 'Documents\\Videos\\wedding0.mov'), ('Text', '27.12.2026 04:39'), ('Text', '49 KB'), ('Text', 'Blue (angeschlossen), Red (angeschlossen)'), ('Text', 'Documents\\Videos\\wedding1.mov'), ('Text', '27.12.2026 04:39'), ('Text', '49 KB'), ('Text', 'Blue (angeschlossen), Red (angeschlossen)'), ('Text', 'Documents\\Videos\\wedding10.mov'), ('Text', '27.12.2026 04:39'), ('Text', '49 KB'), ('Text', 'Blue (angeschlossen), Red (angeschlossen)'), ('Text', 'Documents\\Videos\\wedding11.mov'), ('Text', '27.12.2026 04:39'), ('Text', '49 KB'), ('Text', 'Blue (angeschlossen), Red (angeschlossen)'), ('Text', 'Documents\\Videos\\wedding2.mov'), ('Text', '27.12.2026 04:39'), ('Text', '49 KB'), ('Text', 'Blue (angeschlossen), Red (angeschlossen)'), ('Text', 'Documents\\Videos\\wedding3.mov'), ('Text', '27.12.2026 04:39'), ('Text', '49 KB')]
+
+================ small 04:39:39
+$ brodalf-cli backup C:\lab\U\my.brodalf Red Blue --scan
+  scanning C:\lab\U\Documents
+scanned 60 files in 7 folders: 60 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Red: 60 copied (1.7 MB), 0 already there, 0 failed
+Blue: 60 copied (1.7 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  60 of 60 files, 1.7 MB of 1.7 MB, on "Red"; 60 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  60 of 60 files, 1.7 MB of 1.7 MB, on "Blue"; 60 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\lab\U\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli backup C:\lab\U\my.brodalf Red --accept-changes
+backing up the change, as you said. Should you find you did not mean
+the change, this brings back every file as it was before it, from the drives that hold
+those versions:
+  brodalf-cli restore C:\lab\U\my.brodalf <folder to restore to> --before "2026-12-27 04:39:52"
+backup: 142 copied (1.8 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  200 of 200 files, 2.9 MB of 2.9 MB, on "Red"; 200 written, not read back yet
+backup 2: [++++++..............]  30%  50 of 200 files, 897 KB of 2.9 MB, on "Blue"; 50 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\lab\U\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+windows: [('my.brodalf - BRODALF', 'BrodalfMain')]
+shot U0
+STEP FAILED Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\com.py", line 22, in step
+    try: f()
+         ^^^
+  File "D:\a\BRODALF\BRODALF\main.py", line 101, in small
+    app=tab_restore(s,'U',[],s.b/'gu'); app.p.kill(); app.p.wait(); g=tree(s.b/'gu'); have=set(g.values()); print('KEPT DATE: not given back',len([f for f in T if T[f] not in have]))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\main.py", line 49, in tab_restore
+    app.keys('^6'); time.sleep(1); app.button('Restore everything'); time.sleep(3); show(app,n+'1')
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\lab.py", line 115, in button
+    raise RuntimeError(f"no button {text!r} in {w.window_text()!r}")
+RuntimeError: no button 'Restore everything' in 'my.brodalf - BRODALF'
+

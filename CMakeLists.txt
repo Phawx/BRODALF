@@ -116,7 +116,7 @@ target_include_directories(brodalf_monocypher PUBLIC third_party/monocypher)
 set(BRODALF_BUILD_ID "" CACHE STRING "Commit the build came from")
 
 add_library(brodalf_core STATIC
-    src/backup.c
+    src/backup.c src/changes.c
     src/catalog.c
     src/compress.c
     src/crypto.c

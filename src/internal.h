@@ -82,8 +82,8 @@ struct bd_catalog {
     int64_t restore_whos; /* temp.restore_pick.who, the last given */
     /* The files of an earlier burst (bd_list_earlier_burst), as they were
      * when changes was burst_at - 1 (0: not looked for). */
-    int64_t change_jobs_at; /* so for temp.change_job (bd_change_jobs) */
-    int change_jobs;
+    int64_t change_jobs_at; /* so for temp.change_ver (bd_change_jobs) */
+    int change_jobs, change_few;
     int64_t burst_at, *burst;
     size_t burst_n;
     bd_restore_opts restore_opts;
@@ -195,7 +195,8 @@ int bd_hash_file(const char *path, FILE *copy_to, char hex_out[BD_HASH_HEX_LEN +
 #define LOOKS_KNOWN 2 /* a type known by its mark */
 #define LOOKS_OTHER 3 /* neither, with some structure */
 #define LOOKS_NOISE 4 /* neither, and none: encrypted, or compressed with no mark of it */
-enum { BD_LOOKS_UNKNOWN = 0, BD_LOOKS_TEXT = LOOKS_TEXT, BD_LOOKS_KNOWN = LOOKS_KNOWN, BD_LOOKS_OTHER = LOOKS_OTHER, BD_LOOKS_NOISE = LOOKS_NOISE };
+#define LOOKS_WEAK 5  /* noise that begins with the two bytes of a type: one in some ten thousand encrypted files does so by chance */
+enum { BD_LOOKS_UNKNOWN = 0, BD_LOOKS_TEXT = LOOKS_TEXT, BD_LOOKS_KNOWN = LOOKS_KNOWN, BD_LOOKS_OTHER = LOOKS_OTHER, BD_LOOKS_NOISE = LOOKS_NOISE, BD_LOOKS_WEAK = LOOKS_WEAK };
 #define BD_LOOKS_HEAD 4096
 int bd_looks_of(const void *data, size_t n);
 void bd_looks_set(int looks);
@@ -639,6 +640,20 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
     "(CASE WHEN " n ".data_bytes IS NOT NULL AND " n ".data_size=" size " AND " n ".data_size-" n ".data_bytes>=" BD_HOLES_MIN_SQL \
     " THEN " n ".data_size-" n ".data_bytes ELSE 0 END)"
 
+/* SQL: contents that looked like o look like n now as encryption leaves them:
+ * what was text or of a known type is neither, or what had a structure has none
+ * any more. NOISY: neither had one, so that it cannot be told. */
+#define TURNED(o, n)                                                                                     \
+    "((" n ".looks IN (" BD_STR(LOOKS_OTHER) "," BD_STR(LOOKS_NOISE) ") AND " o ".looks IN (" BD_STR(LOOKS_TEXT) "," BD_STR(LOOKS_KNOWN) "))" \
+    " OR (" n ".looks=" BD_STR(LOOKS_NOISE) " AND " o ".looks=" BD_STR(LOOKS_OTHER) "))"
+#define NOISY(o, n) "(" o ".looks=" BD_STR(LOOKS_NOISE) " AND " n ".looks IN (" BD_STR(LOOKS_OTHER) "," BD_STR(LOOKS_NOISE) "))"
+
+/* An earlier burst of a mass change: a scan, in the week before the change, that
+ * rewrote at least this many of the files the change counts (U111); or that many
+ * other files, and at least one in BURST_SHARE of all (critique 0.25.0, 6). */
+#define BURST_MIN_FILES 10
+#define BURST_WINDOW_MS (7 * 86400000LL)
+#define BURST_SHARE 20
 /* 1 when so many files changed that bd_mass_change_hold has something to
  * mark (or that could not be told). */
 int bd_mass_change_large(bd_catalog *cat);
@@ -648,11 +663,49 @@ int bd_alarms_changed(bd_catalog *cat, int64_t first); /* what waits, or no long
  * alarm says so, get one (BD_ALARM_LOOKED_BACK), so that bd_list_mass_past has
  * them. In the caller's transaction. 0, or -1. */
 int bd_changes_look_back(bd_catalog *cat);
-/* temp.change_job: the jobs of the changes of many files that were backed up,
- * those of an earlier, smaller burst of one too, or that wait for the person's
- * word: job, src (a root, 0: any), ev (which change, 0 one that waits), and
- * first, the first job of that change. 1 when there are any, 0, or -1. */
-int bd_change_jobs(bd_catalog *cat);
+/* What the changes of many files at once hit, file by file (changes.c), those that
+ * were backed up and those that wait for the person's word; few: also files that
+ * look encrypted and are too few for a change:
+ *  temp.change_ver: versions that came with one: id, node_id, job, ev (which
+ *    change; 0 the one that waits), how (CHANGE_*);
+ *  temp.change_went: files that went from their folders with one: node_id, job, ev;
+ *    paired: others came in their place;
+ *  temp.change_ev: each change: first and last, the first and the last job of it.
+ * 1 when there are any, 0, or -1. */
+#define CHANGE_HIT 1    /* it turned from text or a known type to noise */
+#define CHANGE_UNSURE 2 /* noise before too, or unknown: whether the change left it so cannot be told; taken with it */
+#define CHANGE_KEPT 3   /* the same, but none that turned was found by that scan: no part of it, and named */
+#define CHANGE_ALL 4    /* of a change that did not encrypt, which is all that its scans found */
+int bd_change_jobs(bd_catalog *cat, int few);
+/* Which of them a restore or a catch-up undoes, into temp.change_pick(ev, from_job):
+ * those that go on at since_ms or later, what came with them from then on. 1 there
+ * are any, 0, or -1. bd_change_since: the since_ms of the one to speak of first (one that
+ * waits, else the newest there is), 0 none. */
+int bd_change_pick(bd_catalog *cat, int64_t since_ms);
+int64_t bd_change_since(bd_catalog *cat);
+/* SQL: version v came with a change; with one that encrypted, or that was picked. */
+#define BD_SQL_OF_CHANGE(v) "EXISTS(SELECT 1 FROM temp.change_ver hv WHERE hv.id=" v ".id AND hv.how<>" BD_STR(CHANGE_KEPT) ")"
+#define BD_SQL_HIT(v)                                                                                       \
+    "EXISTS(SELECT 1 FROM temp.change_ver hv WHERE hv.id=" v ".id AND (hv.how<" BD_STR(CHANGE_KEPT)          \
+    " OR (hv.how=" BD_STR(CHANGE_ALL) " AND hv.ev IN (SELECT ev FROM temp.change_pick))))"
+/* SQL: when deleted node n went from its folder: the job. */
+#define BD_SQL_WENT_AT(n) "COALESCE((SELECT MAX(gp.to_job) FROM past gp WHERE gp.node_id=" n ".id AND gp.state&" BD_STR(BD_PAST_DELETED) "=0)," n ".since)"
+/* SQL: node n is now as a change picked left it (temp.change_pick): it holds what
+ * came with that, or went with it. */
+#define BD_SQL_HIT_NOW(n)                                                                                          \
+    "(CASE WHEN " n ".deleted THEN " n ".left_out=0 AND (EXISTS(SELECT 1 FROM temp.change_went cw JOIN temp.change_pick cp ON cp.ev=cw.ev WHERE cw.node_id=" n ".id" \
+    "  AND cw.job>=cp.from_job AND cw.job=" BD_SQL_WENT_AT(n) ") OR " BD_SQL_HOLDS_HIT(n) ") ELSE " BD_SQL_HOLDS_HIT(n) " END)"
+#define BD_SQL_HOLDS_HIT(n)                                                                                        \
+    "EXISTS(SELECT 1 FROM temp.change_ver ch JOIN temp.change_pick cp ON cp.ev=ch.ev WHERE ch.id=" n ".current_version_id AND ch.job>=cp.from_job AND ch.how<>" BD_STR(CHANGE_KEPT) ")"
+/* SQL: the files that a change picked may have left as they are now. */
+#define BD_CHANGE_FROM                                                                                            \
+    "(SELECT node_id AS id FROM temp.change_ver WHERE ev IN (SELECT ev FROM temp.change_pick) UNION SELECT node_id FROM temp.change_went WHERE ev IN (SELECT ev FROM temp.change_pick)) hf" \
+    " CROSS JOIN nodes n ON n.id=hf.id"
+/* SQL: the version that node n held last before a change picked: rather one that
+ * can be restored, else NULL when it had none before. */
+#define BD_SQL_BEFORE_CHANGE(n)                                                                             \
+    "(SELECT bv.id FROM versions bv WHERE bv.node_id=" n ".id AND NOT " BD_SQL_HIT("bv")                     \
+    " ORDER BY " BD_SQL_RESTORABLE_OWN("bv.id") " DESC, " BD_SQL_RECENT_FIRST("bv") " LIMIT 1)"
 /* A restore of the files as they were at before_ms, before a change of many of
  * them, into the folder of root source_id itself (rel_prefix of it), of which no
  * scan has said yet how it stands: the database takes them as they were then

@@ -1,0 +1,1232 @@
+/* Changes of many files at once, and which files they hit.
+ *
+ * alarms has the changes: one that waits for the person's word, those that were
+ * accepted, and those found by looking back (bd_changes_look_back). A job says
+ * when, but not what: the scan that finds what ransomware encrypted finds what
+ * the person wrote that day too, and the first and the last few files of an
+ * attack are found by scans that raise no alarm. So what belongs to a change is
+ * told file by file, here, and every view goes by it (temp.change_ver,
+ * temp.change_went, temp.change_ev, filled by bd_change_jobs):
+ *
+ *  - A change encrypts when ENCRYPTS_MIN files or more of its scans turned (TURNED:
+ *    text or a known type before, noise since), or most were noise before and
+ *    since. Then its files are those that turned, however few in a scan, in its own
+ *    scans, in those of the weeks before (AROUND_MS) and in those after it, one
+ *    after another. <name>.<more> that came as <name> went counts as the same file.
+ *  - What was changed or came in the same scans and is text or of a known type
+ *    still is the person's own work, and no part of it.
+ *  - Of what was noise before too (an encrypted vault, a type not known) nothing
+ *    can be told: CHANGE_UNSURE where the scan also found files that turned, or
+ *    is between such scans, and taken with the change, but named apart;
+ *    CHANGE_KEPT elsewhere around it, and left as the newest, and named.
+ *  - A change that did not encrypt (many files edited, or deleted) is all that its
+ *    scans found, as nothing tells one file from another.
+ *
+ * And where no alarm says anything, FEW_MIN files or more that turned, weeks apart
+ * at most, are a few (change_ev.few): no warning of their own, but said when a
+ * restore brings them or a catch-up would put them over what is here. */
+#include "internal.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+/* The weeks before and after a change in which a file that turned is of it. */
+#define AROUND_MS (35 * 86400000LL)
+#define ENCRYPTS_MIN 3
+#define FEW_MIN 3
+
+/* The jobs [first, last), and when first began; asked: a backup had been held
+ * back for one of them, and somebody said that it was right (not BD_ALARM_LOOKED_BACK). */
+typedef struct { int64_t first, last, ms; int asked, brought, looked; } past_span; /* looked: the first of it was found by looking back */
+enum { PAST_SPANS = 16 };
+
+/* The accepted alarms, newest first, those that follow one another within
+ * BURST_WINDOW_MS as one. One that began long before waves that go on after it
+ * (bd_changes_look_back) ends where they begin. The number of them, or -1. */
+static int past_spans(bd_catalog *cat, int64_t source_id, past_span *v, int cap)
+{
+    sqlite3_stmt *q;
+    int n = 0, rc;
+    if (sqlite3_prepare_v2(cat->db, "SELECT a.first_job, a.accepted_job, " BD_SQL_JOB_MS("a.first_job") ", a.how<>" BD_STR(BD_ALARM_LOOKED_BACK) ", a.how<>" BD_STR(BD_ALARM_HERE) " FROM alarms a"
+                                    " WHERE a.accepted_job>a.first_job AND (?1=0 OR a.source_id IS NULL OR a.source_id=?1)"
+                                    " AND NOT EXISTS(SELECT 1 FROM sources s WHERE s.id=a.source_id AND s.active=0)"
+                                    " ORDER BY a.first_job DESC", -1, &q, NULL) != SQLITE_OK)
+        return -1;
+    sqlite3_bind_int64(q, 1, source_id);
+    while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
+        past_span a = {sqlite3_column_int64(q, 0), sqlite3_column_int64(q, 1), sqlite3_column_int64(q, 2), sqlite3_column_int(q, 3), sqlite3_column_int(q, 4), !sqlite3_column_int(q, 3)};
+        int apart = n && v[n - 1].looked && a.first < v[n - 1].first && a.last >= v[n - 1].first && v[n - 1].ms - a.ms > BURST_WINDOW_MS;
+        if (apart) a.last = v[n - 1].first;
+        if (n && !apart && (a.last >= v[n - 1].first || v[n - 1].ms - a.ms <= BURST_WINDOW_MS)) {
+            v[n - 1].first = a.first;
+            v[n - 1].ms = a.ms;
+            v[n - 1].looked = a.looked;
+            if (a.last > v[n - 1].last) v[n - 1].last = a.last;
+            v[n - 1].asked |= a.asked;
+            v[n - 1].brought |= a.brought;
+        } else if (n < cap) {
+            v[n++] = a;
+        } else {
+            break;
+        }
+    }
+    sqlite3_finalize(q);
+    return rc == SQLITE_DONE || rc == SQLITE_ROW ? n : -1;
+}
+
+/* One row of up to three numbers; 0, or -1. */
+static int past_ask(bd_catalog *cat, const char *sql, int64_t a, int64_t b, int64_t c, int64_t *x, int64_t *y)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) return -1;
+    sqlite3_bind_int64(q, 1, a);
+    sqlite3_bind_int64(q, 2, b);
+    sqlite3_bind_int64(q, 3, c);
+    int rc = sqlite3_step(q);
+    *x = rc == SQLITE_ROW ? sqlite3_column_int64(q, 0) : 0;
+    if (y) *y = rc == SQLITE_ROW ? sqlite3_column_int64(q, 1) : 0;
+    sqlite3_finalize(q);
+    return rc == SQLITE_ROW || rc == SQLITE_DONE ? 0 : -1;
+}
+
+/* SQL: the files that went from their folders in the jobs ?1 to ?2 (not ?2),
+ * by the job that found them gone, but not one moved, or whose contents
+ * another file has at that point: a folder copied, and the old one deleted
+ * later. Contents are looked for in one pass over all versions. */
+#define STATE_AFTER(n, j) /* 1: node n is not in its folder after job j */                             \
+    "COALESCE((SELECT xa.state&" BD_STR(BD_PAST_DELETED) " FROM past xa WHERE xa.node_id=" n ".id AND xa.from_job<=" j " AND xa.to_job>" j ")," \
+    " CASE WHEN " n ".since<=" j " THEN " n ".deleted<>0 ELSE 1 END)"
+#define WENT_CTE                                                                                        \
+    "went AS MATERIALIZED (SELECT p.to_job AS job, p.from_job AS from_job, g.id AS id, g.source_id AS src, COALESCE(g.parent_id,0) AS dir," \
+    "  v.id AS vid, v.hash AS hash, v.size AS size FROM past p JOIN nodes g ON g.id=p.node_id LEFT JOIN versions v ON v.id=p.version_id" \
+    "  WHERE p.to_job>=?1 AND p.to_job<?2 AND p.state&" BD_STR(BD_PAST_DELETED) "=0 AND g.is_dir=0 AND " BD_SQL_ACTIVE("g") \
+    "  AND COALESCE((SELECT x.state FROM past x WHERE x.node_id=p.node_id AND x.from_job=p.to_job), (g.deleted<>0)+2*(g.left_out<>0))" \
+    "   &(" BD_STR(BD_PAST_DELETED) "|" BD_STR(BD_PAST_LEFT_OUT) ")=" BD_STR(BD_PAST_DELETED) "),"         \
+    " kept AS MATERIALIZED (SELECT DISTINCT w.job AS job, w.id AS id FROM versions o CROSS JOIN went w ON w.hash=o.hash AND w.size=o.size" \
+    "  JOIN nodes n ON n.id=o.node_id WHERE n.id<>w.id AND o.first_job<=w.job AND NOT " STATE_AFTER("n", "w.job") ")," \
+    " lost AS MATERIALIZED (SELECT * FROM went w WHERE NOT EXISTS(SELECT 1 FROM kept k WHERE k.job=w.job AND k.id=w.id))"
+
+/* The first job of the week before ms that a look back from job `to` goes
+ * to; or `to`. */
+static int week_before(bd_catalog *cat, int64_t to, int64_t ms, int64_t *from)
+{
+    if (past_ask(cat, "SELECT MIN(j.id) FROM jobs j WHERE j.id<?1 AND (j.started_ms>=?2 OR j.started_ms>?3)", to, ms - BURST_WINDOW_MS, bd_now_ms(), from, NULL) != 0) return -1;
+    if (!*from) *from = to;
+    return 0;
+}
+
+/* The scans in the week before span s that hit fewer files at once, as
+ * bursts_of takes them: BURST_MIN_FILES rewritten of those the change hit
+ * too, or as many files as that, and one in BURST_SHARE of all, rewritten
+ * or gone. Of those gone only as many as came new in the same folder in the
+ * same scan, as when ransomware puts <name>.locked in the place of each: a
+ * folder the user cleared up is none. But where the change itself was files
+ * deleted and nothing in their place, so is what began it. note: given each of
+ * those scans as its first parameter, or NULL. */
+static int past_earlier(bd_catalog *cat, const past_span *s, bd_mass_past *out, sqlite3_stmt *note)
+{
+    sqlite3_stmt *q;
+    int64_t files = 0, from = 0, went = 0, replaced = 0;
+    if (past_ask(cat, "SELECT COUNT(*) FROM nodes n WHERE n.is_dir=0 AND n.deleted=0 AND " BD_SQL_ACTIVE("n") " AND ?1=?1 AND ?2=?2 AND ?3=?3", 0, 0, 0, &files, NULL) != 0 ||
+        week_before(cat, s->first, s->ms, &from) != 0)
+        return -1;
+    if (from == s->first) return 0;
+    if (sqlite3_prepare_v2(cat->db,
+                           "WITH " WENT_CTE ","
+                           " came AS MATERIALIZED (SELECT v.first_job AS job, n.source_id AS src, COALESCE(n.parent_id,0) AS dir, COUNT(*) AS files"
+                           "  FROM versions v JOIN nodes n ON n.id=v.node_id WHERE v.first_job>=?1 AND v.first_job<?2 AND v.version_no=1 GROUP BY 1, 2, 3),"
+                           " per AS (SELECT job, src, dir, COUNT(*) AS files FROM lost GROUP BY 1, 2, 3)"
+                           " SELECT j.id, j.started_ms, SUM(c.rewrote), SUM(c.again), SUM(c.went), SUM(c.replaced) FROM ("
+                           "  SELECT per.job AS job, 0 AS rewrote, 0 AS again, per.files AS went, MIN(per.files, COALESCE(came.files,0)) AS replaced"
+                           "   FROM per LEFT JOIN came ON came.job=per.job AND came.src=per.src AND came.dir=per.dir"
+                           "  UNION ALL SELECT v.first_job, 1, EXISTS(SELECT 1 FROM past p WHERE p.node_id=v.node_id AND p.to_job>=?3 AND p.to_job<?2), 0, 0"
+                           "   FROM versions v JOIN nodes n ON n.id=v.node_id WHERE v.first_job>=?1 AND v.first_job<?3 AND v.version_no>1 AND " BD_SQL_ACTIVE("n")
+                           " ) c JOIN jobs j ON j.id=c.job GROUP BY j.id ORDER BY j.id DESC", -1, &q, NULL) != SQLITE_OK)
+        return -1;
+    sqlite3_bind_int64(q, 1, from);
+    sqlite3_bind_int64(q, 2, s->last);
+    sqlite3_bind_int64(q, 3, s->first);
+    int rc;
+    while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
+        int64_t at = sqlite3_column_int64(q, 1), gone = sqlite3_column_int64(q, 4), instead = sqlite3_column_int64(q, 5);
+        if (sqlite3_column_int64(q, 0) >= s->first) { /* the change itself: first, as the newest */
+            went += gone;
+            replaced += instead;
+            continue;
+        }
+        if (at < s->ms - BURST_WINDOW_MS) continue;
+        int64_t hit = sqlite3_column_int64(q, 2) + (replaced * 2 < went ? gone : instead);
+        if (hit < BURST_MIN_FILES || (sqlite3_column_int64(q, 3) < BURST_MIN_FILES && hit * BURST_SHARE < files)) continue;
+        out->files_earlier += hit;
+        out->earlier_ms = out->before_ms = at;
+        if (note) {
+            sqlite3_reset(note);
+            sqlite3_bind_int64(note, 1, sqlite3_column_int64(q, 0));
+            if (sqlite3_step(note) != SQLITE_DONE) break;
+        }
+    }
+    sqlite3_finalize(q);
+    return rc == SQLITE_DONE ? 0 : -1;
+}
+
+/* ---- File by file ------------------------------------------------------------ */
+
+typedef struct {
+    int64_t node, ver, job, ms, prev, size, prev_size, src, dir;
+    int first, looks, was, pair, sure, how, ev; /* first: the file's first contents; pair: what it took the place of (PAIR_*), looked like was */
+    char *name;                                  /* of a first one */
+} hit_row;
+typedef struct {
+    int64_t node, job, ms, src, dir;
+    int looks, kept, pair, ev; /* kept: its contents are there under another name */
+    char *name;
+} went_row;
+enum { PAIR_NONE = 0, PAIR_NAME, PAIR_FOLDER };
+/* An event: a change with what is around it. ev: its number. */
+typedef struct {
+    int64_t first, last, ms;        /* its own scans, [first, last) */
+    int64_t lo, lo_ms, hi, hi_ms;   /* the first and the last job with a file of it */
+    int64_t noise, other, noisy;    /* files that turned into noise, into something else; that were noise before too */
+    int64_t noise_asked;            /* of those that turned, those of a scan that somebody was asked about */
+    int ev, encrypts, by_other, by_noisy, few, asked, brought;
+} event;
+typedef struct { int64_t first, last, src; int ev, asked; } own_scan; /* alarms, each with the event it is part of */
+typedef struct {
+    hit_row *v;
+    size_t n, cap;
+    went_row *w;
+    size_t nw, capw;
+    event *e;
+    int ne;
+    own_scan *a;
+    int na;
+} hits;
+
+static void hits_free(hits *h)
+{
+    for (size_t i = 0; i < h->n; i++) free(h->v[i].name);
+    for (size_t i = 0; i < h->nw; i++) free(h->w[i].name);
+    free(h->v);
+    free(h->w);
+    free(h->e);
+    free(h->a);
+    memset(h, 0, sizeof(*h));
+}
+
+static int more_room(void **v, size_t n, size_t *cap, size_t each)
+{
+    if (n < *cap) return 0;
+    size_t c = *cap ? *cap * 2 : 256;
+    void *p = realloc(*v, c * each);
+    if (!p) return -1;
+    *v = p;
+    *cap = c;
+    return 0;
+}
+
+/* The event whose own scans, of that root, job is one of; NULL: of none. */
+static const own_scan *own_scan_of(const hits *h, int64_t job, int64_t src)
+{
+    for (int i = 0; i < h->na; i++)
+        if (job >= h->a[i].first && job < h->a[i].last && (!h->a[i].src || h->a[i].src == src)) return &h->a[i];
+    return NULL;
+}
+
+/* The events there are by the alarms: 0 the one that waits, then the others,
+ * newest first. */
+static int events_find(bd_catalog *cat, hits *h)
+{
+    past_span v[PAST_SPANS];
+    sqlite3_stmt *q;
+    int n = past_spans(cat, 0, v, PAST_SPANS), rc, cap = 0;
+    if (n < 0 || !(h->e = calloc((size_t)n + 1, sizeof(*h->e)))) return -1;
+    for (int i = 0; i < n; i++) {
+        event *e = &h->e[h->ne++];
+        e->first = v[i].first;
+        e->last = v[i].last;
+        e->ms = v[i].ms;
+        e->ev = i + 1;
+        e->asked = v[i].asked;
+        e->brought = v[i].brought;
+    }
+    if (sqlite3_prepare_v2(cat->db, "SELECT a.first_job, COALESCE(a.accepted_job,0), COALESCE(a.source_id,0), a.how<>" BD_STR(BD_ALARM_LOOKED_BACK) ", COALESCE(" BD_SQL_JOB_MS("a.first_job") ",0)"
+                                    " FROM alarms a WHERE (a.accepted_job IS NULL OR a.accepted_job>a.first_job)"
+                                    " AND NOT EXISTS(SELECT 1 FROM sources s WHERE s.id=a.source_id AND s.active=0) ORDER BY a.accepted_job IS NOT NULL, a.first_job DESC", -1, &q, NULL) != SQLITE_OK)
+        return -1;
+    event *waits = NULL;
+    while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
+        own_scan a = {sqlite3_column_int64(q, 0), sqlite3_column_int64(q, 1), sqlite3_column_int64(q, 2), -1, sqlite3_column_int(q, 3)};
+        if (!a.last) {
+            a.last = INT64_MAX;
+            a.ev = 0;
+            if (!waits) {
+                waits = &h->e[h->ne++];
+                waits->asked = 1;
+                waits->first = a.first;
+                waits->last = INT64_MAX;
+                waits->ms = sqlite3_column_int64(q, 4);
+            } else if (a.first < waits->first) {
+                waits->first = a.first;
+                waits->ms = sqlite3_column_int64(q, 4);
+            }
+        } else {
+            for (int i = 0; i < n && a.ev < 0; i++) if (a.first >= v[i].first && a.first < v[i].last) a.ev = i + 1;
+        }
+        if (a.ev < 0) continue;
+        if (h->na == cap) {
+            own_scan *p = realloc(h->a, (size_t)(cap = cap ? 2 * cap : 16) * sizeof(*p));
+            if (!p) break;
+            h->a = p;
+        }
+        h->a[h->na++] = a;
+    }
+    sqlite3_finalize(q);
+    return rc == SQLITE_DONE ? 0 : -1;
+}
+
+/* SQL: the job j is one of the changes' own (temp.change_own). */
+#define OWN_JOB(j) "EXISTS(SELECT 1 FROM temp.change_own co WHERE " j ">=co.first AND " j "<co.last)"
+/* SQL: the folders that a file went from. */
+#define DIRS_CTE                                                                                        \
+    "dirs AS MATERIALIZED (SELECT source_id AS src, COALESCE(parent_id,0) AS dir FROM nodes WHERE is_dir=0 AND deleted<>0 AND left_out=0" \
+    " UNION SELECT n.source_id, COALESCE(n.parent_id,0) FROM past p JOIN nodes n ON n.id=p.node_id WHERE p.state&" BD_STR(BD_PAST_DELETED) "<>0 AND n.is_dir=0)"
+
+/* The versions from job `from` on that a change may have left: all that its own
+ * scans found; of the others what looks like nothing known, a file's first
+ * contents only where others went from the folder, or from job `news` on. */
+static int rows_find(bd_catalog *cat, hits *h, int64_t from, int64_t news)
+{
+    sqlite3_stmt *q;
+    int rc;
+    if (sqlite3_prepare_v2(cat->db,
+                           "WITH " DIRS_CTE
+                           " SELECT v.node_id, v.id, v.first_job, (SELECT j.started_ms FROM jobs j WHERE j.id=v.first_job), v.version_no=1, COALESCE(v.looks,0), v.size,"
+                           "  COALESCE(o.id,0), COALESCE(o.looks,0), COALESCE(o.size,0), n.source_id, COALESCE(n.parent_id,0), CASE WHEN v.version_no=1 THEN n.name END"
+                           " FROM versions v JOIN nodes n ON n.id=v.node_id LEFT JOIN versions o ON v.version_no>1 AND o.id=COALESCE("
+                           /* What it held just before; or, where that is not told, the version before by number. */
+                           "   (SELECT p.version_id FROM past p WHERE p.node_id=v.node_id AND p.to_job=v.first_job AND p.version_id<>v.id),"
+                           "   (SELECT x.id FROM versions x WHERE x.node_id=v.node_id AND x.version_no=v.version_no-1))"
+                           " WHERE v.first_job>=?1 AND n.is_dir=0 AND " BD_SQL_ACTIVE("n") " AND (" OWN_JOB("v.first_job")
+                           "  OR (v.looks>=" BD_STR(LOOKS_OTHER) " AND (v.version_no>1 OR v.first_job>=?2 OR (n.source_id, COALESCE(n.parent_id,0)) IN (SELECT src, dir FROM dirs)))"
+                           "  OR (v.looks IS NULL AND v.version_no>1 AND v.first_job>=?2))"
+                           " ORDER BY v.node_id, v.first_job, v.version_no", -1, &q, NULL) != SQLITE_OK)
+        return -1;
+    sqlite3_bind_int64(q, 1, from);
+    sqlite3_bind_int64(q, 2, news);
+    while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
+        if (more_room((void **)&h->v, h->n, &h->cap, sizeof(*h->v)) != 0) break;
+        hit_row *r = &h->v[h->n++];
+        memset(r, 0, sizeof(*r));
+        r->ev = -1;
+        r->node = sqlite3_column_int64(q, 0);
+        r->ver = sqlite3_column_int64(q, 1);
+        r->job = sqlite3_column_int64(q, 2);
+        r->ms = sqlite3_column_int64(q, 3);
+        r->first = sqlite3_column_int(q, 4);
+        r->looks = sqlite3_column_int(q, 5);
+        r->size = sqlite3_column_int64(q, 6);
+        r->prev = sqlite3_column_int64(q, 7);
+        r->was = sqlite3_column_int(q, 8);
+        r->prev_size = sqlite3_column_int64(q, 9);
+        r->src = sqlite3_column_int64(q, 10);
+        r->dir = sqlite3_column_int64(q, 11);
+        if (r->first && !(r->name = bd_strdup(sqlite3_column_text(q, 12) ? (const char *)sqlite3_column_text(q, 12) : ""))) break;
+    }
+    sqlite3_finalize(q);
+    return rc == SQLITE_DONE ? 0 : -1;
+}
+
+/* The files that went from their folders from job `from` on, by folder and name. */
+static int went_find(bd_catalog *cat, hits *h, int64_t from)
+{
+    sqlite3_stmt *q;
+    int rc;
+    if (sqlite3_prepare_v2(cat->db,
+                           "WITH " WENT_CTE " SELECT w.id, w.job, (SELECT j.started_ms FROM jobs j WHERE j.id=w.job), w.src, w.dir, COALESCE(v.looks,0),"
+                           " EXISTS(SELECT 1 FROM kept k WHERE k.job=w.job AND k.id=w.id), g.name FROM went w JOIN nodes g ON g.id=w.id LEFT JOIN versions v ON v.id=w.vid WHERE g.left_out=0"
+                           " ORDER BY w.src, w.dir, g.name, w.job", -1, &q, NULL) != SQLITE_OK)
+        return -1;
+    sqlite3_bind_int64(q, 1, from);
+    sqlite3_bind_int64(q, 2, INT64_MAX);
+    while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
+        if (more_room((void **)&h->w, h->nw, &h->capw, sizeof(*h->w)) != 0) break;
+        went_row *g = &h->w[h->nw++];
+        memset(g, 0, sizeof(*g));
+        g->ev = -1;
+        g->node = sqlite3_column_int64(q, 0);
+        g->job = sqlite3_column_int64(q, 1);
+        g->ms = sqlite3_column_int64(q, 2);
+        g->src = sqlite3_column_int64(q, 3);
+        g->dir = sqlite3_column_int64(q, 4);
+        g->looks = sqlite3_column_int(q, 5);
+        g->kept = sqlite3_column_int(q, 6);
+        if (!(g->name = bd_strdup(sqlite3_column_text(q, 7) ? (const char *)sqlite3_column_text(q, 7) : ""))) break;
+    }
+    sqlite3_finalize(q);
+    return rc == SQLITE_DONE ? 0 : -1;
+}
+
+/* The files that went, of that folder and name (its first len bytes): the first
+ * of them, or h->nw. */
+static size_t went_at(const hits *h, int64_t src, int64_t dir, const char *name, size_t len)
+{
+    size_t lo = 0, hi = h->nw;
+    while (lo < hi) {
+        size_t mid = lo + (hi - lo) / 2;
+        const went_row *g = &h->w[mid];
+        int d = g->src != src ? (g->src < src ? -1 : 1) : g->dir != dir ? (g->dir < dir ? -1 : 1) : strncmp(g->name, name, len);
+        if (!d && g->name[len]) d = 1;
+        if (d < 0) lo = mid + 1;
+        else hi = mid;
+    }
+    return lo < h->nw && h->w[lo].src == src && h->w[lo].dir == dir && strncmp(h->w[lo].name, name, len) == 0 && !h->w[lo].name[len] ? lo : h->nw;
+}
+
+static int is_whole(int looks) { return looks == BD_LOOKS_TEXT || looks == BD_LOOKS_KNOWN; }
+
+/* 1 when row r turned into noise, 2 into something else that is no known type, 3
+ * when it was noise before too; 0 none of these. */
+static int turned_as(const hit_row *r)
+{
+    if (r->first && r->pair != PAIR_NAME) return 0;
+    if (r->looks == BD_LOOKS_NOISE && (is_whole(r->was) || r->was == BD_LOOKS_OTHER)) return 1;
+    if (r->looks == BD_LOOKS_OTHER && is_whole(r->was)) return 2;
+    if ((r->looks == BD_LOOKS_NOISE || r->looks == BD_LOOKS_OTHER) && r->was == BD_LOOKS_NOISE) return 3;
+    return 0;
+}
+
+/* In one folder and one scan: files went, and as many came that are noise. What
+ * came in the place of which cannot be told, but how many. */
+typedef struct { int64_t job, ms, src, dir, went, came; } folder_pair;
+
+static int by_folder(const void *a, const void *b)
+{
+    const folder_pair *x = a, *y = b;
+    return x->job != y->job ? (x->job < y->job ? -1 : 1) : x->src != y->src ? (x->src < y->src ? -1 : 1) : x->dir != y->dir ? (x->dir < y->dir ? -1 : 1) : 0;
+}
+
+/* pair and was of the rows that came where others went; *out: the folders. */
+static int pairs_find(hits *h, folder_pair **out, size_t *n)
+{
+    size_t cap = 0;
+    *out = NULL;
+    *n = 0;
+    for (size_t i = 0; i < h->n && h->nw; i++) {
+        hit_row *r = &h->v[i];
+        if (!r->first) continue;
+        for (const char *dot = strchr(r->name, '.'); dot && !r->pair; dot = strchr(dot + 1, '.')) {
+            size_t len = (size_t)(dot - r->name);
+            for (size_t k = len ? went_at(h, r->src, r->dir, r->name, len) : h->nw; k < h->nw && !r->pair; k++) {
+                went_row *g = &h->w[k];
+                if (g->src != r->src || g->dir != r->dir || strncmp(g->name, r->name, len) != 0 || g->name[len]) break;
+                if (g->job < r->job || g->ms - r->ms > BURST_WINDOW_MS) continue;
+                g->pair = r->pair = PAIR_NAME;
+                r->was = g->looks;
+            }
+        }
+        if (r->pair || r->looks != BD_LOOKS_NOISE) continue;
+        if (more_room((void **)out, *n, &cap, sizeof(**out)) != 0) return -1;
+        (*out)[(*n)++] = (folder_pair){r->job, r->ms, r->src, r->dir, 0, 1};
+    }
+    if (!*n) return 0;
+    qsort(*out, *n, sizeof(**out), by_folder);
+    size_t k = 0;
+    for (size_t i = 1; i < *n; i++) {
+        if (by_folder(&(*out)[k], &(*out)[i]) == 0) (*out)[k].came++;
+        else (*out)[++k] = (*out)[i];
+    }
+    *n = k + 1;
+    for (size_t i = 0; i < h->nw; i++) {
+        went_row *g = &h->w[i];
+        folder_pair key = {g->job, 0, g->src, g->dir, 0, 0}, *f = g->pair || g->kept || !is_whole(g->looks) ? NULL : bsearch(&key, *out, *n, sizeof(key), by_folder);
+        if (!f) continue;
+        f->went++;
+        g->pair = PAIR_FOLDER;
+    }
+    for (size_t i = 0; i < h->n; i++) {
+        hit_row *r = &h->v[i];
+        folder_pair key = {r->job, 0, r->src, r->dir, 0, 0}, *f = r->first && !r->pair && r->looks == BD_LOOKS_NOISE ? bsearch(&key, *out, *n, sizeof(key), by_folder) : NULL;
+        if (f && f->went) {
+            r->pair = PAIR_FOLDER;
+            r->sure = f->came >= ENCRYPTS_MIN && f->came <= f->went; /* no other came there */
+        }
+    }
+    return 0;
+}
+
+/* A job outside the changes' own scans in which files turned. ev: whose. */
+typedef struct { int64_t job, ms, files; int ev; } around;
+
+static int by_job(const void *a, const void *b)
+{
+    const around *x = a, *y = b;
+    return x->job != y->job ? (x->job < y->job ? -1 : 1) : 0;
+}
+
+static int by_first(const void *a, const void *b)
+{
+    const event *x = a, *y = b;
+    return x->first != y->first ? (x->first < y->first ? -1 : 1) : 0;
+}
+
+/* The rows that turned (for a few: into noise) outside the changes' own scans and
+ * are in none of them yet, and the folders where at least ENCRYPTS_MIN files did,
+ * by their jobs. */
+static int around_find(const hits *h, int few, const folder_pair *f, size_t nf, around **out, size_t *n)
+{
+    size_t cap = 0, k = 0;
+    *out = NULL;
+    *n = 0;
+    for (size_t i = 0; i < h->n; i++) {
+        int as = turned_as(&h->v[i]);
+        if (h->v[i].how || (as != 1 && (as != 2 || few)) || own_scan_of(h, h->v[i].job, h->v[i].src)) continue;
+        if (more_room((void **)out, *n, &cap, sizeof(**out)) != 0) return -1;
+        (*out)[(*n)++] = (around){h->v[i].job, h->v[i].ms, 1, -1};
+    }
+    for (size_t i = 0; i < nf; i++) {
+        int64_t both = f[i].went < f[i].came ? f[i].went : f[i].came;
+        if (both < ENCRYPTS_MIN || own_scan_of(h, f[i].job, f[i].src)) continue;
+        if (more_room((void **)out, *n, &cap, sizeof(**out)) != 0) return -1;
+        (*out)[(*n)++] = (around){f[i].job, f[i].ms, both, -1};
+    }
+    if (!*n) return 0;
+    qsort(*out, *n, sizeof(**out), by_job);
+    for (size_t i = 1; i < *n; i++) {
+        if ((*out)[k].job == (*out)[i].job) (*out)[k].files += (*out)[i].files;
+        else (*out)[++k] = (*out)[i];
+    }
+    *n = k + 1;
+    return 0;
+}
+
+static event *event_no(hits *h, int ev)
+{
+    for (int i = 0; i < h->ne; i++) if (h->e[i].ev == ev) return &h->e[i];
+    return NULL;
+}
+
+static void event_reaches(event *e, int64_t job, int64_t ms)
+{
+    if (!e->lo || job < e->lo) {
+        e->lo = job;
+        e->lo_ms = ms;
+    }
+    if (job > e->hi) {
+        e->hi = job;
+        e->hi_ms = ms;
+    }
+}
+
+/* What each change is, by the files its own scans found. */
+static void events_judge(hits *h, const folder_pair *f, size_t nf)
+{
+    for (size_t i = 0; i < h->n; i++) {
+        const own_scan *a = own_scan_of(h, h->v[i].job, h->v[i].src);
+        event *e = a ? event_no(h, a->ev) : NULL;
+        int as = e ? turned_as(&h->v[i]) : 0;
+        if (as == 1) e->noise++;
+        if (as == 2) e->other++;
+        if (as == 3) e->noisy++;
+        if ((as == 1 || as == 2) && a->asked) e->noise_asked++;
+    }
+    for (size_t i = 0; i < nf; i++) {
+        const own_scan *a = own_scan_of(h, f[i].job, f[i].src);
+        event *e = a ? event_no(h, a->ev) : NULL;
+        int64_t both = f[i].went < f[i].came ? f[i].went : f[i].came;
+        if (e) e->noise += both;
+        if (e && a->asked) e->noise_asked += both;
+    }
+    for (int i = 0; i < h->ne; i++) {
+        event *e = &h->e[i];
+        e->by_noisy = e->noisy >= BURST_MIN_FILES && e->noisy > e->noise + e->other;
+        e->encrypts = e->noise + e->other >= ENCRYPTS_MIN || e->by_noisy;
+        e->by_other = e->other > e->noise;
+        if (e->encrypts && !e->noise_asked && !e->by_noisy) e->asked = 0; /* what was asked about was something else */
+        e->lo = e->first;
+        e->lo_ms = e->hi_ms = e->ms;
+        e->hi = e->first;
+    }
+    for (size_t i = 0; i < h->n; i++) {
+        const own_scan *a = own_scan_of(h, h->v[i].job, h->v[i].src);
+        if (a) event_reaches(event_no(h, a->ev), h->v[i].job, h->v[i].ms);
+    }
+    for (size_t i = 0; i < h->nw; i++) {
+        const own_scan *a = own_scan_of(h, h->w[i].job, h->w[i].src);
+        if (a) event_reaches(event_no(h, a->ev), h->w[i].job, h->w[i].ms);
+    }
+}
+
+/* Whose the scans around are in which files turned: the change that follows
+ * within a week, else the one before, if no longer than AROUND_MS went by since
+ * the last of it, else the one that follows. e: by first. */
+static void around_give(event *e, int ne, around *v, size_t n)
+{
+    for (size_t i = 0; i < n; i++) {
+        event *next = NULL, *was = NULL;
+        for (int k = 0; k < ne; k++) {
+            if (!e[k].encrypts) continue;
+            if (e[k].first <= v[i].job) was = &e[k];
+            else if (!next) next = &e[k];
+        }
+        if (was && v[i].ms - was->hi_ms > AROUND_MS) was = NULL;
+        if (next && next->ms - v[i].ms > (was ? BURST_WINDOW_MS : AROUND_MS)) next = NULL;
+        event *of = next ? next : was;
+        if (!of) continue;
+        v[i].ev = of->ev;
+        event_reaches(of, v[i].job, v[i].ms);
+    }
+}
+
+static const around *around_at(const around *v, size_t n, int64_t job)
+{
+    around key = {job, 0, 0, 0};
+    return n ? bsearch(&key, v, n, sizeof(*v), by_job) : NULL;
+}
+
+/* What row r is in event e, by its contents: 0 the person's own. */
+static int judged(const hit_row *r, const event *e)
+{
+    int as = turned_as(r);
+    if (r->pair == PAIR_NAME && !r->looks && !r->size) return 0;
+    if (as == 1 || (as == 2 && e->by_other) || (as == 3 && e->by_noisy)) return CHANGE_HIT;
+    if (as == 2) return CHANGE_UNSURE;
+    if (r->pair == PAIR_FOLDER && r->sure) return CHANGE_HIT;
+    if (r->first && r->pair == PAIR_NONE)
+        return r->looks == BD_LOOKS_NOISE || r->looks == BD_LOOKS_WEAK || (r->looks == BD_LOOKS_OTHER && e->by_other) || (!r->looks && r->size) ? CHANGE_KEPT : 0;
+    if (r->looks == BD_LOOKS_TEXT) return 0;
+    if (r->looks == BD_LOOKS_KNOWN) return r->pair == PAIR_NAME ? CHANGE_UNSURE : 0;
+    if (r->looks == BD_LOOKS_OTHER) return e->by_other ? CHANGE_UNSURE : 0; /* what encrypts leaves none with a structure */
+    if (!r->looks && !r->size && !r->prev_size) return 0;
+    return CHANGE_UNSURE;
+}
+
+static const event *event_around(const hits *h, int64_t job, int64_t ms)
+{
+    const event *of = NULL;
+    for (int i = 0; i < h->ne; i++) {
+        const event *e = &h->e[i];
+        if (!e->encrypts || e->few) continue;
+        if (job >= e->lo && job <= e->hi) return e;
+        if (job < e->lo ? e->lo_ms - ms <= BURST_WINDOW_MS : ms - e->hi_ms <= AROUND_MS) of = e;
+    }
+    return of;
+}
+
+/* The row of what the file of row i held just before; NULL: not looked at. */
+static const hit_row *row_before(const hits *h, size_t i)
+{
+    for (size_t k = i; !h->v[i].first && k-- > 0 && h->v[k].node == h->v[i].node;) if (h->v[k].ver == h->v[i].prev) return &h->v[k];
+    return NULL;
+}
+
+/* Encrypted again: of the same change, whenever that was. */
+static int again(hit_row *r, const hit_row *was)
+{
+    if (!was || (was->how != CHANGE_HIT && was->how != CHANGE_UNSURE) || (r->looks != BD_LOOKS_NOISE && (r->looks != was->looks || is_whole(r->looks)))) return 0;
+    r->how = was->how;
+    r->ev = was->ev;
+    return 1;
+}
+
+/* how and ev of every row, in the order the files had their contents. */
+static void rows_judge(hits *h, const around *v, size_t n)
+{
+    for (size_t i = 0; i < h->n; i++) {
+        hit_row *r = &h->v[i];
+        const own_scan *a = own_scan_of(h, r->job, r->src);
+        const event *e = a ? event_no(h, a->ev) : NULL;
+        const around *at = a ? NULL : around_at(v, n, r->job);
+        if (again(r, row_before(h, i))) continue;
+        if (e && !e->encrypts) {
+            r->how = r->first && is_whole(r->looks) && !r->pair ? 0 : CHANGE_ALL;
+            r->ev = e->ev;
+            continue;
+        }
+        if (!e && at && at->ev >= 0) e = event_no(h, at->ev);
+        int in = e != NULL;
+        if (!e && !(e = event_around(h, r->job, r->ms))) continue;
+        if (!in && r->job > e->lo && r->job < e->hi) in = 1;
+        r->how = judged(r, e);
+        if (!in && r->how == CHANGE_UNSURE) r->how = CHANGE_KEPT;
+        r->ev = e->ev;
+    }
+}
+
+/* What went with a change: from its own scans all of it, from those around it what
+ * others took the place of. */
+static void went_judge(hits *h, const folder_pair *f, size_t nf, const around *v, size_t n)
+{
+    for (size_t i = 0; i < h->nw; i++) {
+        went_row *g = &h->w[i];
+        const own_scan *a = own_scan_of(h, g->job, g->src);
+        const around *at = a ? NULL : around_at(v, n, g->job);
+        if (a) g->ev = a->ev;
+        else if (at && at->ev >= 0 && g->pair == PAIR_NAME) g->ev = at->ev;
+        else if (at && at->ev >= 0 && g->pair == PAIR_FOLDER) {
+            folder_pair key = {g->job, 0, g->src, g->dir, 0, 0};
+            const folder_pair *p = bsearch(&key, f, nf, sizeof(key), by_folder);
+            if (p && p->went >= ENCRYPTS_MIN && p->came >= ENCRYPTS_MIN) g->ev = at->ev;
+        }
+        /* Its place was taken in an earlier scan than the one that found it gone. */
+        if (g->ev < 0 && g->pair == PAIR_NAME)
+            for (size_t k = n; k-- > 0;) if (v[k].job <= g->job) {
+                if (v[k].ev >= 0 && g->ms - v[k].ms <= BURST_WINDOW_MS) g->ev = v[k].ev;
+                break;
+            }
+    }
+    /* Few in a folder, outside its own scans: tidied up, more likely. */
+    for (size_t i = 0; i < h->n; i++) {
+        hit_row *r = &h->v[i];
+        if (r->pair != PAIR_FOLDER || !r->how || own_scan_of(h, r->job, r->src)) continue;
+        folder_pair key = {r->job, 0, r->src, r->dir, 0, 0};
+        const folder_pair *p = bsearch(&key, f, nf, sizeof(key), by_folder);
+        if (!p || p->went < ENCRYPTS_MIN || p->came < ENCRYPTS_MIN) r->how = CHANGE_KEPT;
+    }
+}
+
+/* The files that turned and are of no change: FEW_MIN or more, no two scans of them
+ * further apart than AROUND_MS, are an event of a few. */
+static int few_find(hits *h, around *v, size_t n)
+{
+    int next = 1;
+    for (int i = 0; i < h->ne; i++) if (h->e[i].ev >= next) next = h->e[i].ev + 1;
+    for (size_t i = 0, k; i < n; i = k) {
+        int64_t files = 0;
+        for (k = i; k < n && (k == i || v[k].ms - v[k - 1].ms <= AROUND_MS); k++) files += v[k].files;
+        if (files < FEW_MIN) continue;
+        event *p = realloc(h->e, ((size_t)h->ne + 1) * sizeof(*p));
+        if (!p) return -1;
+        h->e = p;
+        event *e = &h->e[h->ne++];
+        memset(e, 0, sizeof(*e));
+        e->ev = next++;
+        e->few = e->encrypts = 1;
+        e->first = e->lo = v[i].job;
+        e->last = v[k - 1].job + 1;
+        e->hi = v[k - 1].job;
+        e->ms = e->lo_ms = v[i].ms;
+        e->hi_ms = v[k - 1].ms;
+        for (size_t j = i; j < k; j++) v[j].ev = e->ev;
+    }
+    for (size_t i = 0; i < h->n; i++) {
+        hit_row *r = &h->v[i];
+        const around *at = r->how || turned_as(r) != 1 ? NULL : around_at(v, n, r->job);
+        if (r->how) continue;
+        if ((!at || at->ev < 0) && !again(r, row_before(h, i))) continue;
+        if (r->how) continue;
+        r->how = CHANGE_HIT;
+        r->ev = at->ev;
+    }
+    for (size_t i = 0; i < h->nw; i++) {
+        const around *at = h->w[i].ev >= 0 || h->w[i].pair != PAIR_NAME ? NULL : around_at(v, n, h->w[i].job);
+        if (at && at->ev >= 0) h->w[i].ev = at->ev;
+    }
+    return 0;
+}
+
+static int hits_write(bd_catalog *cat, const hits *h)
+{
+    sqlite3_stmt *v = NULL, *w = NULL, *e = NULL;
+    int ok = sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO temp.change_ver(id, node_id, job, ev, how) VALUES(?,?,?,?,?)", -1, &v, NULL) == SQLITE_OK &&
+             sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO temp.change_went(node_id, job, ev, paired) VALUES(?,?,?,?)", -1, &w, NULL) == SQLITE_OK &&
+             sqlite3_prepare_v2(cat->db, "INSERT INTO temp.change_ev(ev, core, core_end, first, last, core_ms, first_ms, encrypts, few, asked, brought) VALUES(?,?,?,?,?,?,?,?,?,?,?)", -1, &e, NULL) == SQLITE_OK;
+    for (size_t i = 0; ok && i < h->n; i++) {
+        const hit_row *r = &h->v[i];
+        if (!r->how || r->ev < 0) continue;
+        const int64_t x[] = {r->ver, r->node, r->job, r->ev, r->how};
+        for (int k = 0; k < 5; k++) sqlite3_bind_int64(v, k + 1, x[k]);
+        ok = sqlite3_step(v) == SQLITE_DONE;
+        sqlite3_reset(v);
+    }
+    for (size_t i = 0; ok && i < h->nw; i++) {
+        if (h->w[i].ev < 0) continue;
+        sqlite3_bind_int64(w, 1, h->w[i].node);
+        sqlite3_bind_int64(w, 2, h->w[i].job);
+        sqlite3_bind_int(w, 3, h->w[i].ev);
+        sqlite3_bind_int(w, 4, h->w[i].pair != PAIR_NONE);
+        ok = sqlite3_step(w) == SQLITE_DONE;
+        sqlite3_reset(w);
+    }
+    for (int i = 0; ok && i < h->ne; i++) {
+        const event *p = &h->e[i];
+        const int64_t x[] = {p->ev, p->first, p->last, p->lo, p->hi, p->ms, p->lo_ms, p->encrypts, p->few, p->asked, p->brought};
+        for (int k = 0; k < 11; k++) sqlite3_bind_int64(e, k + 1, x[k]);
+        ok = sqlite3_step(e) == SQLITE_DONE;
+        sqlite3_reset(e);
+    }
+    sqlite3_finalize(v);
+    sqlite3_finalize(w);
+    sqlite3_finalize(e);
+    return ok ? 0 : -1;
+}
+
+/* A change that did not encrypt, and began small: all that the scans before it
+ * found that past_earlier takes. */
+static int earlier_write(bd_catalog *cat, const event *e)
+{
+    past_span s = {e->first, e->last, e->ms, 0, 0, 0};
+    bd_mass_past p;
+    sqlite3_stmt *note;
+    char sql[1200];
+    if (e->ev == 0) return 0; /* bursts_of, by the files that changed since a backup */
+    memset(&p, 0, sizeof(p));
+    if (sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO temp.change_own(first, last, src) VALUES(?1, ?1+1, -1)", -1, &note, NULL) != SQLITE_OK) return -1;
+    int rc = past_earlier(cat, &s, &p, note);
+    sqlite3_finalize(note);
+    if (rc || !p.files_earlier) return rc;
+    snprintf(sql, sizeof(sql), "INSERT OR IGNORE INTO temp.change_ver(id, node_id, job, ev, how) SELECT v.id, v.node_id, v.first_job, %d, " BD_STR(CHANGE_ALL) " FROM versions v JOIN nodes n ON n.id=v.node_id"
+                               " WHERE n.is_dir=0 AND v.first_job IN (SELECT first FROM temp.change_own WHERE src=-1) AND (v.version_no>1 OR v.looks IN (" BD_STR(LOOKS_OTHER) "," BD_STR(LOOKS_NOISE) "));"
+                               " INSERT OR IGNORE INTO temp.change_went(node_id, job, ev) SELECT p.node_id, p.to_job, %d FROM past p JOIN nodes g ON g.id=p.node_id"
+                               " WHERE p.to_job IN (SELECT first FROM temp.change_own WHERE src=-1) AND p.state&" BD_STR(BD_PAST_DELETED) "=0 AND g.is_dir=0 AND g.left_out=0"
+                               " AND COALESCE((SELECT x.state&" BD_STR(BD_PAST_DELETED) " FROM past x WHERE x.node_id=p.node_id AND x.from_job=p.to_job), g.deleted<>0)<>0;"
+                               " UPDATE temp.change_ev SET (first, first_ms)=(SELECT j.id, j.started_ms FROM jobs j WHERE j.id=(SELECT MIN(first) FROM temp.change_own WHERE src=-1)), files_earlier=%lld WHERE ev=%d;"
+                               " DELETE FROM temp.change_own WHERE src=-1", e->ev, e->ev, (long long)p.files_earlier, e->ev);
+    return bd_exec(cat, sql);
+}
+
+/* few: also what no alarm says, for which all versions are gone through. */
+static int changes_fill(bd_catalog *cat, int few)
+{
+    hits h;
+    folder_pair *f = NULL;
+    around *v = NULL;
+    size_t nf = 0, n = 0;
+    int64_t from = 0, back = INT64_MAX;
+    memset(&h, 0, sizeof(h));
+    if (bd_exec(cat, "CREATE TEMP TABLE IF NOT EXISTS change_ver(id INTEGER PRIMARY KEY, node_id INTEGER NOT NULL, job INTEGER NOT NULL, ev INTEGER NOT NULL, how INTEGER NOT NULL);"
+                     " CREATE TEMP TABLE IF NOT EXISTS change_went(node_id INTEGER NOT NULL, job INTEGER NOT NULL, ev INTEGER NOT NULL, paired INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(node_id, job)) WITHOUT ROWID;"
+                     " CREATE TEMP TABLE IF NOT EXISTS change_ev(ev INTEGER PRIMARY KEY, core INTEGER, core_end INTEGER, first INTEGER, last INTEGER, core_ms INTEGER, first_ms INTEGER, encrypts INTEGER, few INTEGER,"
+                     "  asked INTEGER, brought INTEGER, files_earlier INTEGER NOT NULL DEFAULT 0);"
+                     " CREATE TEMP TABLE IF NOT EXISTS change_pick(ev INTEGER PRIMARY KEY, from_job INTEGER NOT NULL);"
+                     " CREATE TEMP TABLE IF NOT EXISTS change_own(first INTEGER, last INTEGER, src INTEGER, PRIMARY KEY(first, last, src)) WITHOUT ROWID;"
+                     " DELETE FROM temp.change_ver; DELETE FROM temp.change_went; DELETE FROM temp.change_ev; DELETE FROM temp.change_own") != 0 ||
+        events_find(cat, &h) != 0) {
+        hits_free(&h);
+        return -1;
+    }
+    int rc = 0;
+    for (int i = 0; i < h.na && !rc; i++) {
+        char sql[200];
+        snprintf(sql, sizeof(sql), "INSERT OR IGNORE INTO temp.change_own(first, last, src) VALUES(%lld,%lld,%lld)", (long long)h.a[i].first, (long long)h.a[i].last, (long long)h.a[i].src);
+        rc = bd_exec(cat, sql);
+    }
+    for (int i = 0; i < h.ne && !rc; i++) {
+        int64_t j = 0;
+        rc = past_ask(cat, "SELECT MIN(j.id) FROM jobs j WHERE j.id<=?1 AND (j.started_ms>=?2 OR j.started_ms>?3)", h.e[i].first, h.e[i].ms - AROUND_MS, bd_now_ms(), &j, NULL);
+        if (j && j < back) back = j;
+    }
+    from = few ? 0 : back;
+    if (!rc && (h.ne || few)) {
+        rc = rows_find(cat, &h, from, back);
+        int came = 0;
+        for (size_t i = 0; i < h.n && !came; i++) came = h.v[i].first;
+        if (!rc && (came || h.ne)) rc = went_find(cat, &h, from);
+        if (!rc) rc = pairs_find(&h, &f, &nf);
+        if (!rc) {
+            qsort(h.e, (size_t)h.ne, sizeof(*h.e), by_first);
+            events_judge(&h, f, nf);
+            rc = around_find(&h, 0, f, nf, &v, &n);
+        }
+        if (!rc) {
+            around_give(h.e, h.ne, v, n);
+            rows_judge(&h, v, n);
+            went_judge(&h, f, nf, v, n);
+        }
+        if (!rc && few) {
+            free(v);
+            v = NULL;
+            rc = around_find(&h, 1, NULL, 0, &v, &n);
+            if (!rc) rc = few_find(&h, v, n);
+        }
+    }
+    int began = !rc && bd_exec(cat, "SAVEPOINT change_fill") == 0;
+    if (!rc) rc = hits_write(cat, &h);
+    for (int i = 0; i < h.ne && !rc; i++) if (!h.e[i].encrypts) rc = earlier_write(cat, &h.e[i]);
+    if (began) bd_exec(cat, "RELEASE change_fill");
+    int any = h.ne > 0;
+    free(f);
+    free(v);
+    hits_free(&h);
+    return rc ? -1 : any;
+}
+
+int bd_change_jobs(bd_catalog *cat, int few)
+{
+    bd_db_lock(cat);
+    if (cat->change_jobs_at != cat->changes + 1 || (few && !cat->change_few)) {
+        int64_t own = bd_own_begin(cat);
+        cat->change_jobs = changes_fill(cat, few);
+        cat->change_few = few;
+        bd_own_end(cat, own);
+        cat->change_jobs_at = cat->change_jobs < 0 ? 0 : cat->changes + 1;
+    }
+    int r = cat->change_jobs;
+    bd_db_unlock(cat);
+    return r;
+}
+
+/* ---- Looking back for bursts that no alarm says -----------------------------
+ *
+ * An attack in waves: the first few files, encrypted and backed up without a
+ * word, as they were too few to warn about. The backup that would have warned
+ * went to no drive, so a database recovered from one knows nothing of it. Its
+ * jobs say it: many files rewritten in one of them, or gone with others in
+ * their place, that were text or pictures before and look like neither since
+ * (versions.looks). A few files at a time over several scans count too; so
+ * does what was always without a type, when it is one in NOISY_SHARE of all
+ * files: a quarter would have been asked about. */
+#define LOOK_BACK_MS (35 * 86400000LL)
+#define NOISY_SHARE 10
+typedef struct { int64_t job, ms, turned, noisy; int burst; } wave;
+
+/* The jobs from `from` on in which files turned, by their number: what they
+ * found in place, or as a new file beside one gone: <its name>.<more>, or in
+ * one folder as many gone as came without a type. */
+static int waves_find(bd_catalog *cat, int64_t from, wave **out, int *n)
+{
+    sqlite3_stmt *q;
+    int rc, cap = 0;
+    if (sqlite3_prepare_v2(cat->db,
+                           "WITH " WENT_CTE ","
+                           " gone AS MATERIALIZED (SELECT l.job AS job, l.src AS src, l.dir AS dir, g.name AS name, v.looks AS looks"
+                           "  FROM lost l JOIN nodes g ON g.id=l.id JOIN versions v ON v.id=l.vid),"
+                           " came AS MATERIALIZED (SELECT v.first_job AS job, n.source_id AS src, COALESCE(n.parent_id,0) AS dir, v.looks AS looks,"
+                           "  rtrim(n.name, replace(n.name,'.','')) AS stem FROM versions v JOIN nodes n ON n.id=v.node_id"
+                           "  WHERE v.first_job>=?1 AND v.first_job<?2 AND v.version_no=1 AND v.looks IN (" BD_STR(LOOKS_OTHER) "," BD_STR(LOOKS_NOISE) ") AND n.is_dir=0 AND " BD_SQL_ACTIVE("n")
+                           "  AND EXISTS(SELECT 1 FROM went w WHERE w.job=v.first_job)),"
+                           " named AS (SELECT c.job, c.src, c.dir, SUM(" TURNED("g", "c") ") AS turned, SUM(" NOISY("g", "c") ") AS noisy"
+                           "  FROM came c JOIN gone g ON g.job=c.job AND g.src=c.src AND g.dir=c.dir AND g.name||'.'=c.stem GROUP BY 1, 2, 3),"
+                           " gone_dir AS (SELECT job, src, dir, SUM(looks IN (" BD_STR(LOOKS_TEXT) "," BD_STR(LOOKS_KNOWN) ")) AS files FROM gone GROUP BY 1, 2, 3),"
+                           " came_dir AS (SELECT job, src, dir, SUM(looks=" BD_STR(LOOKS_NOISE) ") AS files FROM came GROUP BY 1, 2, 3),"
+                           " per AS (SELECT job, src, dir, turned, noisy FROM named"
+                           "  UNION ALL SELECT g.job, g.src, g.dir, MIN(g.files, c.files), 0 FROM gone_dir g JOIN came_dir c ON c.job=g.job AND c.src=g.src AND c.dir=g.dir)"
+                           " SELECT j.id, j.started_ms, SUM(x.turned), SUM(x.noisy) FROM ("
+                           "  SELECT v.first_job AS job, " TURNED("o", "v") " AS turned, " NOISY("o", "v") " AS noisy FROM versions v JOIN nodes n ON n.id=v.node_id"
+                           "   JOIN versions o ON o.node_id=v.node_id AND o.version_no=v.version_no-1"
+                           "   WHERE v.first_job>=?1 AND v.first_job<?2 AND v.version_no>1 AND " BD_SQL_ACTIVE("n")
+                           "  UNION ALL SELECT job, MAX(turned), MAX(noisy) FROM per GROUP BY job, src, dir"
+                           " ) x JOIN jobs j ON j.id=x.job GROUP BY j.id HAVING SUM(x.turned)>0 OR SUM(x.turned)+SUM(x.noisy)>=" BD_STR(BURST_MIN_FILES)
+                           " ORDER BY j.id", -1, &q, NULL) != SQLITE_OK)
+        return -1;
+    sqlite3_bind_int64(q, 1, from);
+    sqlite3_bind_int64(q, 2, INT64_MAX);
+    while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
+        if (*n == cap) {
+            wave *v = realloc(*out, (size_t)(cap = cap ? 2 * cap : 16) * sizeof(*v));
+            if (!v) break;
+            *out = v;
+        }
+        (*out)[(*n)++] = (wave){sqlite3_column_int64(q, 0), sqlite3_column_int64(q, 1), sqlite3_column_int64(q, 2), sqlite3_column_int64(q, 3), 0};
+    }
+    sqlite3_finalize(q);
+    return rc == SQLITE_DONE ? 0 : -1;
+}
+
+int bd_changes_look_back(bd_catalog *cat)
+{
+    int64_t from = 0, files = 0;
+    wave *v = NULL;
+    sqlite3_stmt *q;
+    int n = 0;
+    if (past_ask(cat, "SELECT MIN(j.id) FROM jobs j WHERE j.started_ms>=(SELECT started_ms FROM jobs ORDER BY id DESC LIMIT 1)-?1 AND ?2=?2 AND ?3=?3", LOOK_BACK_MS, 0, 0, &from, NULL) != 0 ||
+        past_ask(cat, "SELECT COUNT(*) FROM nodes n WHERE n.is_dir=0 AND n.deleted=0 AND " BD_SQL_ACTIVE("n") " AND ?1=?1 AND ?2=?2 AND ?3=?3", 0, 0, 0, &files, NULL) != 0 ||
+        waves_find(cat, from, &v, &n) != 0) {
+        free(v);
+        return -1;
+    }
+    /* Alone; or with others in the week from it on. */
+    for (int i = 0; i < n; i++) {
+        if (v[i].turned >= BURST_MIN_FILES || (v[i].turned + v[i].noisy >= BURST_MIN_FILES && (v[i].turned + v[i].noisy) * NOISY_SHARE >= files)) v[i].burst = 1;
+        int64_t sum = 0;
+        int k = i;
+        for (; k < n && v[k].ms <= v[i].ms + BURST_WINDOW_MS; k++) sum += v[k].turned;
+        while (sum >= BURST_MIN_FILES && k-- > i) if (v[k].turned) v[k].burst = 1;
+    }
+    /* One job each, but those of an alarm there is: then only one with which
+     * waves began that went on after the person had answered that alarm. */
+    int rc = 0;
+    if (n && (rc = sqlite3_prepare_v2(cat->db, "INSERT INTO alarms(first_job, found_job, accepted_job, how, deletions) SELECT ?1, ?1, ?1+1, " BD_STR(BD_ALARM_LOOKED_BACK) ", 0"
+                                               " WHERE NOT EXISTS(SELECT 1 FROM alarms al WHERE al.first_job<=?1 AND (al.accepted_job IS NULL OR al.accepted_job>?1)"
+                                               "  AND (al.accepted_job IS NULL OR al.first_job=?1 OR al.accepted_job>?2))",
+                                      -1, &q, NULL) == SQLITE_OK ? 0 : -1) == 0) {
+        for (int i = 0; i < n && !rc; i++) {
+            if (!v[i].burst) continue;
+            int64_t on = 0; /* the last of those waves */
+            for (int k = i + 1; k < n && v[k].ms <= v[i].ms + BURST_WINDOW_MS; k++) if (v[k].burst) on = v[k].job;
+            sqlite3_reset(q);
+            sqlite3_bind_int64(q, 1, v[i].job);
+            sqlite3_bind_int64(q, 2, on);
+            rc = sqlite3_step(q) == SQLITE_DONE ? 0 : -1;
+        }
+        sqlite3_finalize(q);
+    }
+    free(v);
+    return rc;
+}
+
+bd_status bd_restore_went_get(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t before_ms, bd_restore_went *out)
+{
+    bd_then t;
+    int64_t from = 0, near = 0;
+    memset(out, 0, sizeof(*out));
+    if (before_ms <= 0) return BD_OK;
+    bd_status s = bd_then_get(cat, before_ms, 0, &t);
+    if (s != BD_OK || !t.job) return s;
+    if (past_ask(cat, "SELECT EXISTS(SELECT 1 FROM alarms a WHERE (?1=0 OR a.source_id IS NULL OR a.source_id=?1)"
+                      " AND " BD_SQL_JOB_MS("a.first_job") " BETWEEN ?2 AND ?3)", source_id, before_ms - BURST_WINDOW_MS, before_ms + BURST_WINDOW_MS, &near, NULL) != 0 ||
+        (near && week_before(cat, t.job + 1, before_ms, &from) != 0))
+        return bd_fail_db(cat, "look for files gone before the date");
+    if (!near || from > t.job) return BD_OK;
+    char *prefix = bd_strdup(rel_prefix ? rel_prefix : "");
+    if (!prefix) return BD_ERR_NOMEM;
+    for (char *p = prefix; *p; p++) if (*p == '\\') *p = '/';
+    for (size_t len = strlen(prefix); len > 0 && prefix[len - 1] == '/'; len--) prefix[len - 1] = '\0';
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "WITH " WENT_CTE ","
+                           " still AS MATERIALIZED (SELECT l.job AS job, l.from_job AS from_job FROM lost l JOIN nodes n ON n.id=l.id WHERE " STATE_AFTER("n", "(?2-1)")
+                           "  AND l.job=(SELECT MAX(m.job) FROM lost m WHERE m.id=l.id) AND (?3=0 OR n.source_id=?3)"
+                           "  AND (?4='' OR n.rel_path=?4 OR substr(n.rel_path,1,length(?4)+1)=?4||'/')"
+                           "  AND EXISTS(SELECT 1 FROM copies c WHERE c.version_id=l.vid AND c.state='ok')),"
+                           " first AS (SELECT MIN(job) AS job FROM still)"
+                           " SELECT COUNT(*), COALESCE(SUM(st.from_job<f.job),0), " BD_SQL_JOB_MS("f.job") " FROM still st JOIN first f", -1, &q, NULL) != SQLITE_OK) {
+        free(prefix);
+        return bd_fail_db(cat, "look for files gone before the date");
+    }
+    sqlite3_bind_int64(q, 1, from);
+    sqlite3_bind_int64(q, 2, t.job + 1);
+    sqlite3_bind_int64(q, 3, source_id);
+    sqlite3_bind_text(q, 4, prefix, -1, SQLITE_STATIC);
+    int rc = sqlite3_step(q);
+    if (rc == SQLITE_ROW && sqlite3_column_int64(q, 0)) {
+        out->files = sqlite3_column_int64(q, 0);
+        out->files_back = sqlite3_column_int64(q, 1);
+        out->before_ms = sqlite3_column_int64(q, 2);
+    }
+    sqlite3_finalize(q);
+    free(prefix);
+    return rc == SQLITE_ROW ? BD_OK : bd_fail_db(cat, "look for files gone before the date");
+}
+
+/* ---- What to say of them ------------------------------------------------------- */
+
+#define IN_SCOPE "(?1=0 OR n.source_id=?1) AND (?2='' OR n.rel_path=?2 OR substr(n.rel_path,1,length(?2)+1)=?2||'/')"
+/* SQL: node n, there before job ?3, holds something else since that is of no change
+ * picked, or was deleted later: the person's own. Nor is it one of which that
+ * cannot be told. */
+#define OWN_SINCE                                                                                           \
+    " FROM nodes n JOIN versions cv ON cv.id=n.current_version_id WHERE n.is_dir=0 AND n.left_out=0 AND " BD_SQL_ACTIVE("n") " AND " IN_SCOPE \
+    " AND CASE WHEN n.deleted THEN n.since>=?3 AND NOT " BD_SQL_HIT_NOW("n") " ELSE cv.version_no>1 AND cv.first_job>=?3"  \
+    "  AND NOT EXISTS(SELECT 1 FROM temp.change_ver ch WHERE ch.id=cv.id AND (ch.how<>" BD_STR(CHANGE_ALL) " OR ch.ev IN (SELECT ev FROM temp.change_pick))) END" \
+    " AND EXISTS(SELECT 1 FROM versions fv WHERE fv.node_id=n.id AND fv.first_job<?3)"
+
+static char *scope_path(const char *rel)
+{
+    char *prefix = bd_strdup(rel ? rel : "");
+    for (char *p = prefix; p && *p; p++) if (*p == '\\') *p = '/';
+    for (size_t len = prefix ? strlen(prefix) : 0; len > 0 && prefix[len - 1] == '/'; len--) prefix[len - 1] = '\0';
+    return prefix;
+}
+
+/* A query with source, prefix, and a job: one row. */
+static int scope_ask(bd_catalog *cat, const char *sql, int64_t source_id, const char *prefix, int64_t job, int64_t *x, int n)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) return -1;
+    if (sqlite3_bind_parameter_index(q, "?1")) sqlite3_bind_int64(q, 1, source_id);
+    if (sqlite3_bind_parameter_index(q, "?2")) sqlite3_bind_text(q, 2, prefix, -1, SQLITE_STATIC);
+    if (sqlite3_bind_parameter_index(q, "?3")) sqlite3_bind_int64(q, 3, job);
+    int rc = sqlite3_step(q) == SQLITE_ROW ? 0 : -1;
+    for (int i = 0; i < n; i++) x[i] = rc ? 0 : sqlite3_column_int64(q, i);
+    sqlite3_finalize(q);
+    return rc;
+}
+
+static int pick_one(bd_catalog *cat, int ev)
+{
+    char sql[200];
+    snprintf(sql, sizeof(sql), "DELETE FROM temp.change_pick; INSERT INTO temp.change_pick(ev, from_job) VALUES(%d, 0)", ev);
+    return bd_exec(cat, sql);
+}
+
+/* p, of event ev (picked): 1 there is something to say of it, 0 not, -1 it fails. */
+static int past_of(bd_catalog *cat, int64_t source_id, const char *prefix, int ev, bd_mass_past *p)
+{
+    int64_t e[10], x[6];
+    char sql[1600];
+    memset(p, 0, sizeof(*p));
+    snprintf(sql, sizeof(sql), "SELECT first, first_ms, core, core_ms, encrypts, few, asked, brought, files_earlier, core_end FROM temp.change_ev WHERE ev=%d", ev);
+    if (pick_one(cat, ev) != 0 || scope_ask(cat, sql, 0, "", 0, e, 10) != 0) return -1;
+    p->before_ms = e[1];
+    p->changed_ms = e[3];
+    p->few = e[5] != 0;
+    p->unasked = !e[6];
+    p->brought = e[7] != 0;
+    /* What scans before its own found is said apart, where somebody was asked. */
+    int apart = e[2] > e[0] && (e[6] || !e[4]);
+    snprintf(sql, sizeof(sql),
+             "WITH c AS (SELECT nid, MAX(gone) AS gone, MIN(job) AS job FROM (SELECT cv.node_id AS nid, 0 AS gone, cv.job AS job FROM temp.change_ver cv JOIN versions v ON v.id=cv.id"
+             "   WHERE cv.ev=%d AND cv.how IN (" BD_STR(CHANGE_HIT) "," BD_STR(CHANGE_ALL) ") AND v.version_no>1 UNION ALL SELECT node_id, 1, job FROM temp.change_went WHERE ev=%d) GROUP BY nid)"
+             " SELECT COALESCE(SUM(c.job>=%lld),0), COALESCE(SUM(c.gone AND c.job>=%lld),0), COALESCE(SUM(c.job<%lld),0) FROM c JOIN nodes n ON n.id=c.nid WHERE " BD_SQL_ACTIVE("n"),
+             ev, ev, (long long)(apart ? e[2] : 0), (long long)(apart ? e[2] : 0), (long long)(apart ? e[2] : 0));
+    if (scope_ask(cat, sql, 0, "", 0, x, 3) != 0) return -1;
+    p->files = x[0];
+    p->files_deleted = x[1];
+    if (apart) {
+        p->earlier_ms = e[1];
+        p->files_earlier = e[4] ? x[2] : e[8];
+        if (!p->files_earlier) p->earlier_ms = 0;
+    }
+    if (scope_ask(cat, "SELECT COALESCE(SUM(back),0), COALESCE(SUM(back AND sure),0), COALESCE(SUM(came),0), COALESCE(SUM(unsure),0), COALESCE(SUM(back AND sure AND job<?3),0) FROM (SELECT"
+                       " NOT kept AND (SELECT " BD_SQL_RESTORABLE_OWN("gv.id") " FROM versions gv WHERE gv.id=" BD_SQL_BEFORE_CHANGE("n") ") IS TRUE AS back,"
+                       " NOT kept AND NOT deleted AND first AS came, NOT deleted AND how IN (" BD_STR(CHANGE_UNSURE) "," BD_STR(CHANGE_KEPT) ") AS unsure,"
+                       " deleted=0 OR how IS NOT NULL OR EXISTS(SELECT 1 FROM temp.change_went cw WHERE cw.node_id=n.id AND cw.paired) AS sure,"
+                       " COALESCE(job, (SELECT MIN(cw.job) FROM temp.change_went cw WHERE cw.node_id=n.id)) AS job"
+                       " FROM (SELECT n.id AS id, n.deleted AS deleted, n.current_version_id AS current_version_id, cv.version_no=1 AS first, ch.how AS how, ch.job AS job, COALESCE(ch.how,0)=" BD_STR(CHANGE_KEPT) " AS kept"
+                       "  FROM " BD_CHANGE_FROM " JOIN versions cv ON cv.id=n.current_version_id LEFT JOIN temp.change_ver ch ON ch.id=cv.id WHERE n.is_dir=0 AND " BD_SQL_ACTIVE("n") " AND " IN_SCOPE
+                       "  AND (" BD_SQL_HIT_NOW("n") " OR ch.how=" BD_STR(CHANGE_KEPT) ")) n)", source_id, prefix, e[9], x, 5) != 0 ||
+        scope_ask(cat, "SELECT COUNT(*)" OWN_SINCE, source_id, prefix, e[0], x + 5, 1) != 0)
+        return -1;
+    p->files_back = x[0];
+    p->files_came = x[2];
+    p->files_unsure = x[3];
+    p->files_later = x[5];
+    if (p->few) return x[1] >= (source_id || *prefix ? 1 : FEW_MIN);
+    if (source_id || *prefix) return p->files_back + p->files_came > 0;
+    /* A few are what is left of one that was undone, where somebody was asked or
+     * nothing tells which files they are; and one or two that turned later, with
+     * nothing left of the change itself, may be the person's own. */
+    return (e[4] && p->unasked && (x[4] > 0 || x[1] >= FEW_MIN)) || p->files_back + p->files_came >= BURST_MIN_FILES || (!e[4] && p->files_back + p->files_later >= BURST_MIN_FILES);
+}
+
+/* One statement at a time looks at temp.change_pick: under the lock. */
+static bd_status past_list(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int few, bd_mass_past *out, int cap, int *n)
+{
+    *n = 0;
+    int any = bd_change_jobs(cat, few), bad = any < 0;
+    if (any <= 0) return bad ? bd_fail_db(cat, "look for changes of many files that were backed up") : BD_OK;
+    char *prefix = scope_path(rel_prefix);
+    if (!prefix) return BD_ERR_NOMEM;
+    int64_t own = bd_own_begin(cat);
+    int evs[64], ne = 0;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "SELECT ev FROM temp.change_ev WHERE ev>0 AND few=?1 ORDER BY ev", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int(q, 1, few != 0);
+        while (ne < 64 && sqlite3_step(q) == SQLITE_ROW) evs[ne++] = sqlite3_column_int(q, 0);
+        sqlite3_finalize(q);
+    } else bad = 1;
+    for (int i = 0; i < ne && !bad && *n < cap; i++) {
+        int r = past_of(cat, source_id, prefix, evs[few ? ne - 1 - i : i], &out[*n]);
+        if (r < 0) bad = 1;
+        else if (r) (*n)++;
+    }
+    bd_own_end(cat, own);
+    free(prefix);
+    return bad ? bd_fail_db(cat, "look for changes of many files that were backed up") : BD_OK;
+}
+
+bd_status bd_list_mass_past(bd_catalog *cat, int64_t source_id, const char *rel_prefix, bd_mass_past *out, int cap, int *n)
+{
+    return past_list(cat, source_id, rel_prefix, 0, out, cap, n);
+}
+
+bd_status bd_few_turned(bd_catalog *cat, int64_t source_id, const char *rel_prefix, bd_mass_past *out, int *n)
+{
+    return past_list(cat, source_id, rel_prefix, 1, out, 1, n);
+}
+
+bd_status bd_mass_past_mine(bd_catalog *cat)
+{
+    if (bd_change_jobs(cat, 1) < 0) return bd_fail_db(cat, "remember that the change was yours");
+    return bd_exec(cat, "INSERT INTO alarms(first_job, found_job, accepted_job, how, deletions) SELECT first, first, last+1, " BD_STR(BD_ALARM_HERE) ", 0 FROM temp.change_ev WHERE few;"
+                        " UPDATE alarms SET how=" BD_STR(BD_ALARM_HERE) " WHERE accepted_job IS NOT NULL AND how<>" BD_STR(BD_ALARM_HERE)) == 0
+               ? BD_OK : bd_fail_db(cat, "remember that the change was yours");
+}
+
+int64_t bd_change_since(bd_catalog *cat)
+{
+    bd_mass_past p;
+    int64_t ms = 0;
+    int n = 0;
+    if (bd_change_jobs(cat, 1) < 0) return -1;
+    if (scope_ask(cat, "SELECT COALESCE((SELECT first_ms FROM temp.change_ev WHERE ev=0),0)", 0, "", 0, &ms, 1) != 0) return -1;
+    if (ms) return ms;
+    if (bd_list_mass_past(cat, 0, NULL, &p, 1, &n) != BD_OK || (!n && bd_few_turned(cat, 0, NULL, &p, &n) != BD_OK)) return -1;
+    return n ? p.before_ms : 0;
+}
+
+int bd_change_pick(bd_catalog *cat, int64_t since_ms)
+{
+    char sql[500];
+    int64_t from = 0;
+    int any = bd_change_jobs(cat, 1);
+    if (any < 0 || bd_exec(cat, "DELETE FROM temp.change_pick") != 0) return -1;
+    if (!any) return 0;
+    snprintf(sql, sizeof(sql), "SELECT MIN(j.id) FROM jobs j WHERE j.started_ms>=%lld AND j.id>=(SELECT MIN(first) FROM temp.change_ev)", (long long)since_ms);
+    if (scope_ask(cat, sql, 0, "", 0, &from, 1) != 0) return -1;
+    if (!from) return 0;
+    /* Those that began then or later, or go on after it. One that did not encrypt
+     * only if it is the one asked about: its files are not known one by one. */
+    snprintf(sql, sizeof(sql), "INSERT INTO temp.change_pick(ev, from_job) SELECT ev, %lld FROM temp.change_ev WHERE last>=%lld"
+                               " AND (encrypts OR ev=(SELECT o.ev FROM temp.change_ev o WHERE o.last>=%lld ORDER BY o.first<%lld, o.first LIMIT 1))",
+             (long long)from, (long long)from, (long long)from, (long long)from);
+    return bd_exec(cat, sql) == 0 ? 1 : -1;
+}
+
+bd_status bd_list_change_files(bd_catalog *cat, int64_t since_ms, int64_t source_id, const char *rel_prefix, bd_change_file kind, bd_changed_fn fn, void *ctx, int64_t *count)
+{
+    static const char what[] = "list the files of a change of many";
+    static const char cols[] = "SELECT n.id, s.name, n.rel_path, COALESCE(gv.version_no,0), cv.version_no, COALESCE(gv.size,0), cv.size, COALESCE(" BD_SQL_JOB_MS("COALESCE(ch.job, n.since)") ",0),"
+                               " n.deleted<>0, COALESCE(gv.id,0) FROM ";
+    static const char joins[] = " JOIN sources s ON s.id=n.source_id JOIN versions cv ON cv.id=n.current_version_id LEFT JOIN temp.change_ver ch ON ch.id=cv.id"
+                                " LEFT JOIN versions gv ON gv.id=" BD_SQL_BEFORE_CHANGE("n") " WHERE n.is_dir=0 AND " BD_SQL_ACTIVE("n") " AND " IN_SCOPE;
+    int64_t from = 0, reads = cat->reads_failed;
+    if (count) *count = 0;
+    if (since_ms <= 0 && (since_ms = bd_change_since(cat)) <= 0) return since_ms ? bd_fail_db(cat, what) : BD_OK;
+    char *prefix = scope_path(rel_prefix), *sql = NULL;
+    if (!prefix) return BD_ERR_NOMEM;
+    bd_then t;
+    bd_status s = bd_then_get(cat, since_ms, 0, &t);
+    if (s == BD_OK) from = t.job + 1;
+    if (s == BD_OK && bd_change_jobs(cat, 1) < 0) s = bd_fail_db(cat, what);
+    int64_t own = bd_own_begin(cat);
+    if (s == BD_OK && bd_change_pick(cat, since_ms) < 0) s = bd_fail_db(cat, what);
+    sqlite3_stmt *q = NULL;
+    if (s == BD_OK) {
+        sql = kind == BD_CHANGE_OWN
+                  ? bd_sprintf("%snodes n%s AND n.id IN (SELECT n.id" OWN_SINCE ") ORDER BY 2, 3", cols, joins)
+                  : bd_sprintf("%s" BD_CHANGE_FROM "%s AND %s ORDER BY 2, 3", cols, joins,
+                               kind == BD_CHANGE_HIT ? BD_SQL_HIT_NOW("n") " AND COALESCE(ch.how,0) NOT IN (" BD_STR(CHANGE_UNSURE) "," BD_STR(CHANGE_KEPT) ") AND gv.id IS NOT NULL"
+                                                     : "n.deleted=0 AND ch.how IN (" BD_STR(CHANGE_UNSURE) "," BD_STR(CHANGE_KEPT) ") AND ch.ev IN (SELECT ev FROM temp.change_pick)");
+        if (!sql || sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) s = bd_fail_db(cat, what);
+    }
+    if (s == BD_OK) {
+        sqlite3_bind_int64(q, 1, source_id);
+        sqlite3_bind_text(q, 2, prefix, -1, SQLITE_STATIC);
+        if (kind == BD_CHANGE_OWN) sqlite3_bind_int64(q, 3, from);
+        int stop = !fn;
+        while (bd_row(cat, q)) {
+            if (count) (*count)++;
+            if (stop) continue;
+            bd_changed_info c;
+            memset(&c, 0, sizeof(c));
+            c.node_id = sqlite3_column_int64(q, 0);
+            c.source_name = (const char *)sqlite3_column_text(q, 1);
+            c.rel_path = (const char *)sqlite3_column_text(q, 2);
+            c.version_on_drive = sqlite3_column_int64(q, 3);
+            c.version_now = sqlite3_column_int64(q, 4);
+            c.size_on_drive = sqlite3_column_int64(q, 5);
+            c.size_now = sqlite3_column_int64(q, 6);
+            c.changed_ms = sqlite3_column_int64(q, 7);
+            c.deleted = sqlite3_column_int(q, 8);
+            c.version_id_on_drive = sqlite3_column_int64(q, 9);
+            stop = fn(ctx, &c);
+        }
+        s = bd_rows_ok(cat, reads, BD_OK);
+    }
+    sqlite3_finalize(q);
+    bd_own_end(cat, own);
+    free(sql);
+    free(prefix);
+    return s;
+}

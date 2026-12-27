@@ -146,6 +146,15 @@ static void test_root_disk_read_once(void)
     snprintf(g_volume, sizeof(g_volume), "E:|volume-2");
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     CHECK(g_disk_reads == 2);
+    /* The root is held, and its disk stays the one it was, until the person
+     * says that it is on this one now. */
+    CHECK(ss.roots_other_disk == 1 && ss.roots_missing == 1 && ss.files_seen == 0);
+    text_of(cat, "SELECT d.serial FROM sources s JOIN disks d ON d.id=s.disk_id", serial, sizeof(serial));
+    CHECK(strcmp(serial, "WD-AAAA1111") == 0);
+    REQUIRE_OK(bd_source_relocate(cat, src, at("disk/Docs")), cat);
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(ss.roots_missing == 0 && ss.files_seen == 3 && ss.files_changed == 0 && ss.files_deleted == 0);
+    CHECK(g_disk_reads == 2);
     text_of(cat, "SELECT d.serial FROM sources s JOIN disks d ON d.id=s.disk_id", serial, sizeof(serial));
     CHECK(strcmp(serial, "SG-BBBB2222") == 0);
 
@@ -403,6 +412,7 @@ static void age_file(const char *path)
 static void test_edit_within_time_step(void)
 {
     bd_test_no_change_time = 1; /* as on FAT and exFAT: no change time */
+    bd_test_turn_least = -1;    /* and no file has its turn to be read again */
     write_file(at("racy/Docs/note.txt"), "first words");
     write_file(at("racy/Docs/old.txt"), "written long ago");
     age_file(at("racy/Docs/old.txt"));
@@ -430,6 +440,7 @@ static void test_edit_within_time_step(void)
     CHECK(ss.files_changed == 0 && ss.bytes_hashed == 0);
     CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE ctime_ns=-1") == 0);
     bd_test_no_change_time = 0;
+    bd_test_turn_least = 0;
     bd_catalog_close(cat);
 }
 

@@ -395,12 +395,12 @@ if want("85"):
 if want("92"):
     plain = os.path.join(os.path.dirname(CLI), "brodalf-cli")
     size = os.path.getsize(plain)
+    keep, CLI = CLI, plain  # only brodalf-cli itself copies the program, and all of it on the disks of this PC
     b, r, db, ds = setup("p92", n=1)
     for i in range(10):
         with open(os.path.join(r, "photo%d.bin" % i), "wb") as f:
             f.write(os.urandom(size // 10))
     expect(0, "92: scan", "scan", db)
-    keep, CLI = CLI, plain  # only brodalf-cli itself copies the program
     for starred_first in (True, False):
         place = os.path.join(b, "place%d" % starred_first)
         name = "Synced folder number %d" % starred_first

@@ -185,6 +185,7 @@ static bd_status list_sources(bd_catalog *cat, int counts, bd_source_fn fn, void
             bd_stat_t sb;
             info.disk_there = !(bd_stat(info.path, &sb) == 0 && sb.is_dir) && bd_root_disk_there(cat, info.source_id, info.path);
         }
+        if (info.active && bd_source_other_disk(cat, info.source_id)) info.missing = info.other_disk = 1;
         info.state = BD_STATE_NO_COPY;
         info.copies_on = info.copies_on_plugged = "";
         char *all = NULL, *plugged = NULL;

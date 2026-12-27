@@ -1574,6 +1574,44 @@ bd_status bd_root_check(bd_catalog *cat, const char *path, int64_t except_id, in
  * the list malloc'd; NULL when out of memory. */
 char **bd_root_candidates(const char *path, const char *home, unsigned drives, int win);
 
+/* ---- The disk a backup root is on (rootdisk.c) ---- */
+typedef enum {
+    BD_ROOT_DISK_UNTOLD = 0, /* nothing known of its disk, or the one there says too little: its files tell */
+    BD_ROOT_DISK_OWN,        /* the root's */
+    BD_ROOT_DISK_TAKEN,      /* another, by what it says, where the root goes on all the same: its files are there as they were */
+    BD_ROOT_DISK_OTHER       /* another: the root is held */
+} bd_root_disk;
+/* The disk that holds path, a folder that is there, against the root's. */
+bd_root_disk bd_root_disk_at(bd_catalog *cat, int64_t source_id, const char *path);
+/* 1 when it is another by what it says, whatever files it has. */
+int bd_root_disk_differs(bd_catalog *cat, int64_t source_id, const char *path);
+/* The root's folder on its own disk, at another path than path (another
+ * drive letter): malloc'd, or NULL when that disk is not plugged in or does
+ * not have the folder where it was. */
+char *bd_root_own_place(bd_catalog *cat, int64_t source_id, const char *path);
+/* After a scan of the root at path: what its disk says is kept, unless the
+ * scan held the root (temp.missing_sources). */
+void bd_root_note_disk(bd_catalog *cat, int64_t source_id, const char *path);
+/* Where the root's folder is on its volume, whose top is top. */
+void bd_root_note_place(bd_catalog *cat, int64_t source_id, const char *root, const char *top);
+/* The root leaves from (its path until now) for another disk or folder with
+ * no word from the person (bd_source_old_place): bd_root_moved_text, taken
+ * before (malloc'd), says all there is to say of from; and that is settled. */
+char *bd_root_moved_text(bd_catalog *cat, int64_t source_id, const char *from);
+void bd_root_note_moved(bd_catalog *cat, int64_t source_id, const char *text);
+int bd_root_moved_forget(bd_catalog *cat, int64_t source_id);
+/* The root's folder has another path now, on the disk it was on: nothing else
+ * of it changes (recover.c). */
+bd_status bd_root_follow(bd_catalog *cat, int64_t source_id, const char *path);
+/* The disk at its path is the root's from now on, whichever it is. */
+void bd_root_disk_accept(bd_catalog *cat, int64_t source_id);
+/* The top of every volume plugged in: a NULL-ended list, each and the list
+ * malloc'd (media.c). */
+char **bd_volume_tops(void);
+/* How many of the files the catalog knows in a root are in folder, of
+ * *checked looked at (recover.c). */
+int64_t bd_root_files_there(bd_catalog *cat, int64_t source_id, const char *folder, int64_t *checked);
+
 /* 1 if folder surely holds the backup root's files, as bd_source_find
  * says a root is pointed at one without asking (recover.c); found and
  * checked get how many of the files checked are there. Reads a few files. */
@@ -1585,9 +1623,14 @@ int bd_source_place_sure(bd_catalog *cat, int64_t source_id, const char *folder,
 
 /* Remove a catalog setting (scan.c). 0 on success, also when it was not set. */
 int bd_setting_del(bd_catalog *cat, const char *key);
-/* Tests: scan as on a drive whose files have no change time (FAT), so a
- * change made with the modified time put back goes unseen, as bit rot does. */
+/* Tests: 1, scan as on a disk whose files have no change time (FAT); 2, as
+ * on one that has them, where nothing moves them: what is written goes
+ * unseen, as bit rot does. */
 extern int bd_test_no_change_time;
+#define bd_change_time_as(ns) (!bd_test_no_change_time ? (ns) : bd_test_no_change_time == 1 ? 0 : 1)
+/* Tests: read again at each scan of such a disk, in bytes (scan.c TURN_LEAST);
+ * below 0, nothing. */
+extern int64_t bd_test_turn_least;
 /* Stands for a disk's journal: where it is now, and the one file it has
  * since any earlier place (platform.h). */
 typedef struct { bd_journal_at now; uint64_t id[2]; int off, lost; /* 1: it is off (-2 of bd_journal_now); it does not go back that far */ } bd_test_journal_t;

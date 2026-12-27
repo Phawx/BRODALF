@@ -84,7 +84,7 @@ if 'T(L"up to date (%ls free)")' in main:
 
 # b4-2
 has("the question about a missing root", body("relocate_source"), "bd_source_restorable(g_cat, sp->id, &files, &held);",
-    "if (!replaced && !no_copy && (!here || emptied))")
+    "if (!replaced && !no_copy && (!here || emptied || other))")
 has("the red bar", body("update_drives_label"), "if (!no_copy) warn_button(w, 1, WA_RESTORE_ROOT")
 
 # b4-6: the state keeps its words until the drives have given all they can.

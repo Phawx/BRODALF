@@ -320,7 +320,18 @@ as good as the last scan. The database is not tied to a computer: it keeps
 where each backup root was last, but a root is its files. If a root's
 folder is not there (another user name, another drive letter), BRODALF
 looks for its files in the same folder under your user name and on your
-other drive letters, and carries on there when one folder holds them. It
+other drive letters, and carries on there when one folder holds them. A
+root's own disk is followed to any letter; a folder with the files on
+*another* disk is only offered, never taken by itself, as it may be an old
+copy. And when another disk stands where a root's disk was (a second USB
+disk that got its letter), the scan leaves the root as it was: nothing is
+marked changed or deleted, nothing of it is backed up, and the window and
+`scan` (exit code 2) say so until the right disk is back. If you replaced
+the disk, choose **Its files are on this disk now** in the window, or give
+`brodalf-cli root-move` the same folder. A cloned disk, one formatted and
+filled again, a new Windows disk or another USB case needs no answer when
+the files are all there. Where a disk does not say which it is (network shares, some
+USB boxes and virtual disks), nothing is held for this. It
 does not search the PC for a folder that was renamed or moved elsewhere:
 if none of those places has it, or
 the folder there holds other files, BRODALF asks where it is now. If you
@@ -1120,7 +1131,9 @@ name at the next backup.
 size and time did not change. A file whose checksum changed anyway is
 damaged on this PC's disk, or a program changed it and kept its dates (some
 write their data files through the PC's memory, as scientific programs and a
-few databases do); BRODALF cannot tell which. **View > Damaged files** lists
+few databases do); BRODALF cannot tell which. On exFAT and FAT32, where nothing would show that a
+program did it, such a file is a new version instead, named by the scan, and
+the earlier one stays restorable. **View > Damaged files** lists
 them: **Back up this version** when the change is yours (`--accept` on the
 command line), or restore the good copy from a drive; one no drive has a good copy of can only be kept. A
 file such a scan could not read is listed apart (`scan --bitrot`): it was
@@ -1677,7 +1690,7 @@ A scan also ends with 2 when cloud files changed on another device or
 links lead outside the backup roots, a backup with 2 when files or folders
 could not be read, by it or by the last scan, and `need` and `at-risk` when a
 backup root has never finished a scan, since their files are not counted
-yet, or when the last scan held a root back because most of the files it
+yet, when another disk is where a root's disk was, or when the last scan held a root back because most of the files it
 knows there were gone from its folder. Nothing in such a root is backed
 up, new files included, until you say what happened: `root-move` if it is
 somewhere else now, or, if its files really were deleted, `scan --gone
@@ -1951,6 +1964,7 @@ cmake --build build-win
 | `src/shadow.c` | Copying files in use out of a shadow copy (Windows) |
 | `src/status.c` | Where each drive stands, CSV export |
 | `src/drive_hw.c` | Disk make, model, serial and SMART health |
+| `src/rootdisk.c` | Which disk a backup root was on, and whether it is the one there now |
 | `src/recover.c` | Finding database copies on drives, backup roots that moved |
 | `src/sheet.c` | The recovery sheet |
 | `src/newest.c` | The list of each file's newest copy, written beside each database copy on a drive |
@@ -2974,10 +2988,19 @@ limits of the new work:
   change time, which NTFS keeps. A backup root that was copied to another
   folder or PC is therefore read once in full at its next scan; one that was
   moved, or whose drive got another letter, is not. Where a file system or
-  share keeps no change time (exFAT, FAT32), each scan reads encrypted
-  containers and virtual disks again (`.hc`, `.tc`, `.vhd`, `.vhdx`, `.vmdk`,
-  `.vdi`, `.img`, `.qcow2`); any other file that changes and keeps its size
-  and date there is only caught by a bit-rot scan.
+  share keeps no change time (exFAT, FAT32), a scan cannot see such a
+  change by itself, so it reads files again in turns: encrypted containers
+  and virtual disks every time (known by what is in them, not only by their
+  name), files in folders where something changed lately first, and every
+  file within 30 days if you scan about once a week or more often. That is at least 256 MB a scan, some 10
+  seconds on a slow stick, and never more than a quarter of the files unless
+  that is less; a 1 TB disk full of files takes about 33 GB a day, some 5
+  minutes on a USB disk. Until a file's turn comes, such a change is not
+  seen; the scan and the root's details (`brodalf-cli roots`) say how many
+  files were compared by size and date only. A change found this way becomes
+  a new version, the earlier one stays restorable, and BRODALF names the
+  file, since it cannot tell an edit that kept the date from damage on the
+  disk. **Check files for damage** (`scan --bitrot`) reads them all at once.
 - Some programs change a file through the PC's memory (a memory map: NumPy's
   `memmap`, some databases, scientific programs). On NTFS that moves
   neither its date nor its change time, even once it is closed. A scan finds
@@ -3003,12 +3026,18 @@ limits of the new work:
   asked about. A scan points the root at a folder found there without
   asking only when it is the one such folder, at least 15 of 16 of up to
   64 of the root's files are in it at their path with their size, and the
-  smallest few of them hold the contents the catalog has; otherwise the
+  smallest few of them hold the contents the catalog has, and it is not on
+  another disk than the root was; otherwise the
   window offers every folder found (at least half of the files checked)
   and the root stays missing until the user picks. A root set to wait for
-  its disk is never pointed anywhere else. If the old folder comes back
-  holding the files, BRODALF says so, since only one of the two is backed
-  up.
+  its disk follows that disk to another letter and is pointed nowhere else.
+  If the disk a root was on before comes back later, under any letter,
+  BRODALF says so and asks which folder is the real one, since only one of
+  the two is backed up.
+- Which disk a root is on is known by the disk's serial number, partition
+  table and volume number. A disk that says none of them, or only what other
+  disks say too, cannot be told from another: then only the files count, as
+  for a folder of other files at a root's path (next point).
 - A folder at a root's path counts as the root while more than a tenth of
   the files the catalog knows are in it as the catalog has them (or
   moved inside it), or more of them changed than went missing. Until the

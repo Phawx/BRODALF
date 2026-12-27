@@ -96,7 +96,7 @@ def fresh(name, files=3):
         write(os.path.join(src, "f%d.txt" % i), ("file %d of %s " % (i, name)) * 200)
     db = os.path.join(base, "c.brodalf")
     expect(0, name + ": new", "new", db, src)
-    expect(0, name + ": scan", "scan", db)
+    expect(0, name + ": scan", "scan", db, hw=True)  # the disks of this PC are not the ones made up later
     return db, base
 
 

@@ -633,6 +633,14 @@ bd_status bd_drive_root_check(bd_catalog *cat, const char *folder);
  * extra place that is there now, or is inside one, or holds a drive. It may
  * hold an extra place, set up before it or after. */
 bd_status bd_root_drive_check(bd_catalog *cat, const char *path);
+/* 1 when the root's folder is there, but on another disk than the root's
+ * (BD_ROOT_OTHER_DISK). */
+int bd_source_other_disk(bd_catalog *cat, int64_t source_id);
+/* 1 when the root is not at its path (not there, or another disk is) and its
+ * own disk is plugged in at another one, where a scan finds it; 2 when a
+ * folder it was in before is back (bd_source_old_place); else 0. *where (may
+ * be NULL): that folder, malloc'd, or NULL. */
+int bd_source_come_back(bd_catalog *cat, int64_t source_id, char **where);
 /* Whether the drive (or extra place) is at its last place now: its ID file
  * reads there, or the disk there is its own. And whether the disk at a
  * backup root's path is the root's own, not another that got its drive
@@ -722,7 +730,8 @@ bd_status bd_source_relocate(bd_catalog *cat, int64_t source_id, const char *new
  * without asking only when it is the one place, at least 15 of every 16
  * files checked are there, and the smallest few of them (up to 4) hold
  * the contents the catalog has for them; never a root that waits for its
- * disk (bd_source_wait_for_disk). Otherwise the caller offers the folders
+ * disk (bd_source_wait_for_disk), and never at a folder on another disk
+ * than the root's own. Otherwise the caller offers the folders
  * (bd_source_find_all). */
 char *bd_source_find(bd_catalog *cat, int64_t source_id, int64_t *found, int64_t *checked, int *places);
 
@@ -738,11 +747,14 @@ typedef int (*bd_place_fn)(void *ctx, const bd_place_info *p);
 int bd_source_find_all(bd_catalog *cat, int64_t source_id, bd_place_fn fn, void *ctx);
 
 /* Where a backup root was before a scan found its files somewhere else and
- * pointed it there (bd_scan_stats.roots_found), malloc'd; NULL when it was
- * not moved that way, or once the user chose where it is (bd_source_relocate,
- * bd_source_keep_place). *back (may be NULL) gets 1 when that folder is
- * there again and holds the root's files: the user should say which of
- * the two is the real one, because only one is backed up. */
+ * pointed it there (bd_scan_stats.roots_found), or went on with them on
+ * another disk that took the place of its own, or the user did while its own
+ * disk was not plugged in, malloc'd; NULL when that was not so, or once the
+ * user chose between the two (bd_source_relocate, bd_source_keep_place). *back (may be NULL) gets 1 when that folder is
+ * there again, and holds the root's files or is on the disk the root was on:
+ * then what comes back is where it is now, which may be another drive
+ * letter. The user should say which of the two is the real one, because only
+ * one is backed up. */
 char *bd_source_old_place(bd_catalog *cat, int64_t source_id, int *back);
 /* The backup root stays where it is now: forget where it was before. */
 bd_status bd_source_keep_place(bd_catalog *cat, int64_t source_id);
@@ -774,6 +786,9 @@ typedef struct {
     int64_t skipped;         /* files and folders left out by the skip lists */
     int64_t files_in_use;    /* another program has them open; see bd_list_in_use */
     int64_t files_online_only; /* cloud files not on this PC (OneDrive "online-only"): left alone, not downloaded */
+    int64_t files_by_date;   /* on a disk that keeps no change times (bd_source_by_date): taken to be as they were by size
+                              * and date, not read again by this scan */
+    int64_t files_same_date; /* of files_changed, those whose size and date are as they were (bd_list_same_date) */
     int64_t files_damaged;   /* bit-rot scan: contents changed but size and time did not; see bd_list_damaged */
     int64_t roots_missing;   /* backup roots not found (unplugged, moved): skipped, nothing marked deleted */
     int64_t roots_stopped;   /* backup roots no longer backed up: not scanned */
@@ -788,6 +803,12 @@ typedef struct {
     /* Of roots_missing, those waiting for their disk to be plugged in
      * (bd_source_wait_for_disk): the caller need not ask about them. */
     int64_t roots_waiting;
+    /* Of roots_missing, those whose path is on another disk now than the
+     * one the root was on, which may hold an older copy of it: held, neither
+     * scanned nor backed up, until that disk is plugged in again, under any
+     * letter, or the user says that the root is on this disk now
+     * (bd_source_relocate, also to the path it has). */
+    int64_t roots_other_disk;
     /* Of files_online_only, those the catalog knew whose size or time
      * changed: edited elsewhere, so the newest version is only in the
      * cloud. Counted at risk until they are on this PC and scanned. */
@@ -1012,6 +1033,27 @@ bd_status bd_last_bitrot_scan(bd_catalog *cat, int64_t *finished_ms, int64_t *fi
  * finds those changes. */
 enum { BD_JOURNAL_OFF = 1, BD_JOURNAL_GAP = 2 };
 int bd_source_journal(bd_catalog *cat, int64_t source_id);
+/* FAT, FAT32 and exFAT keep no time of change: a change that leaves a file's
+ * size and date as they were is seen only by reading it. A scan there reads
+ * containers and virtual disks every time and the other files in turns, each
+ * within a month (at least 256 MB at each scan, no more than a quarter of
+ * all); a bit-rot scan reads all. 1 when the last scan found the root on such
+ * a disk; *files (may be NULL): how many of its files that scan did not read
+ * again, so that such a change to them would not be known yet. */
+int bd_source_by_date(bd_catalog *cat, int64_t source_id, int64_t *files);
+/* The files the last scan found changed though their size and date are as
+ * they were, on such a disk: by a program that keeps the date, or because
+ * the disk is failing; the file does not tell which. Their contents now are
+ * recorded and backed up like any change; those before stay as the version
+ * with number version_before. Kept while the database is open. */
+typedef struct {
+    int64_t node_id;
+    const char *source_name, *rel_path;
+    int version_before;
+    int before_on_drive; /* a drive has a good copy of it */
+} bd_same_date_info;
+typedef int (*bd_same_date_fn)(void *ctx, const bd_same_date_info *f);
+bd_status bd_list_same_date(bd_catalog *cat, bd_same_date_fn fn, void *ctx);
 /* The file as it is now is right after all (it was changed on purpose):
  * record it as a new version, to be backed up like any change, and stop
  * listing it. BD_ERR_NOT_FOUND if it is not listed. To get the good
@@ -1816,6 +1858,8 @@ typedef enum {
     BD_ROOT_WAITING,       /* set to wait for its disk (bd_source_wait_for_disk), which is not plugged in */
     BD_ROOT_HELD,          /* the last scan found most of its files gone from the folder there: left as it was */
     BD_ROOT_NOT_SCANNED,   /* it could not be found at the last scan and is there now: scan it first */
+    BD_ROOT_OTHER_DISK,    /* another disk is at its path than the one it was on, and may hold an older copy of it
+                            * (bd_scan_stats.roots_other_disk) */
     BD_ROOT_SKIP_AWAY      /* pointed with root-move at a folder where its files are not as they were, so lines of its
                             * skip list cannot follow them: held until it is pointed at them or the list is changed */
 } bd_root_out_why;
@@ -2024,7 +2068,7 @@ typedef struct {
     int64_t folders;           /* bd_folders_unread */
     int64_t roots_not_scanned; /* never finished a scan */
     int64_t roots_not_found;   /* BD_ROOT_NOT_FOUND */
-    int64_t roots_held;        /* BD_ROOT_HELD and BD_ROOT_SKIP_AWAY */
+    int64_t roots_held;        /* BD_ROOT_HELD, BD_ROOT_SKIP_AWAY and BD_ROOT_OTHER_DISK */
     int64_t roots_to_scan;     /* BD_ROOT_NOT_SCANNED: not found at the last scan, there now */
 } bd_unseen;
 bd_status bd_unseen_get(bd_catalog *cat, int64_t source_id, bd_unseen *out);
@@ -2864,6 +2908,7 @@ typedef struct {
      * (bd_scan_stats.roots_emptied). 0 when the folder could not be found. */
     int64_t files_gone;
     int64_t files_new_there; /* ... and so many files there are not known (bd_root_replaced) */
+    int other_disk;          /* missing, but the folder is there, on another disk than the root's (BD_ROOT_OTHER_DISK) */
     /* The user said it is on a disk that is usually unplugged: while it
      * cannot be found, scans skip it without asking (bd_source_wait_for_disk). */
     int wait_for_disk;

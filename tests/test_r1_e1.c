@@ -185,7 +185,7 @@ static void damage(void)
     deep.bitrot = 1;
     bd_stat_t st;
     int64_t day = 86400000000000LL, then = bd_now_ms() * 1000000 / day * day - day;
-    bd_test_no_change_time = 1; /* as on FAT and exFAT */
+    bd_test_no_change_time = 2; /* nothing moves it */
     char *p = bd_strdup(at("rot/s/a.dat"));
     rewrite(p, "good contents", then);
     REQUIRE_OK(bd_scan(cat, &sc, NULL, NULL), cat);
@@ -212,18 +212,17 @@ static void damage(void)
     int64_t versions = num(cat, "SELECT COUNT(*) FROM versions");
     const char *right = versions == 2 ? "open contents" : "good contents";
 
-    /* With nobody writing to it, it is damage; an ordinary scan says so
-     * again, and sees when the right contents are back. */
+    /* With nobody writing to it, it is damage, until the right contents are
+     * back. */
     rewrite(p, "goXd contents", then);
     REQUIRE_OK(bd_scan(cat, &sc, NULL, NULL), cat);
     CHECK(sc.files_damaged == 0);
     REQUIRE_OK(bd_scan_ex(cat, &deep, &sc, NULL, NULL), cat);
     CHECK(sc.files_damaged == 1 && sc.files_changed == 0);
-    REQUIRE_OK(bd_scan(cat, &sc, NULL, NULL), cat);
-    CHECK(sc.files_damaged == 1 && num(cat, "SELECT COUNT(*) FROM damaged_files") == 1);
+    CHECK(num(cat, "SELECT COUNT(*) FROM damaged_files") == 1);
     rewrite(p, right, then);
     CHECK(bd_stat(p, &st) == 0 && st.mtime_ns == then);
-    REQUIRE_OK(bd_scan(cat, &sc, NULL, NULL), cat);
+    REQUIRE_OK(bd_scan_ex(cat, &deep, &sc, NULL, NULL), cat);
     CHECK(sc.files_damaged == 0 && sc.files_changed == 0 && num(cat, "SELECT COUNT(*) FROM damaged_files") == 0);
     CHECK(num(cat, "SELECT COUNT(*) FROM versions") == versions);
     bd_test_no_change_time = 0;

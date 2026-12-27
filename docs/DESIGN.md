@@ -173,7 +173,7 @@ gets a name with `_` in front (`_versions`).
 
 A root is its folder structure: the files the catalog records at their
 paths inside it. `sources.path` is only where it was last, and nothing
-about the computer is kept. A root that moved as a whole (another user
+about the computer is kept but which disk that was (below). A root that moved as a whole (another user
 name, another drive letter) is pointed at its new place with
 `bd_source_relocate`, which changes only `sources.path`. What the folder there holds may be older
 than the last backup, so a backup leaves the root out until a scan has
@@ -191,11 +191,44 @@ counts when at least half of the root's files the catalog checks are in it
 at their path in the root with their size: up to 64 files with contents,
 picked by checksum so the same ones are checked each time (a root without
 any is checked by the names of its folders and empty files). When exactly
-one folder counts, the root is relocated there, the scan goes on there and
-`roots_found` counts it; when several do, the log names the best and
-nothing is picked. A root whose folder is there is never moved by this:
+one folder counts, and it is not on another disk than the root's (below),
+the root is relocated there, the scan goes on there and
+`roots_found` counts it; when several do, or it is on another disk, the log
+names the best and nothing is picked: it may be an old copy. A root whose folder is there is never moved by this:
 when the folder is held (below) and another folder holds its files, the
 log says so and the user decides.
+
+### Is the disk at the path the root's disk?
+
+`src/rootdisk.c`. A drive letter goes to whichever disk is plugged in, so
+before a root is walked the disk there is compared with the one it was on at
+its last scan (`sources.disk_ident`: model, serial number, size, partition
+table ID, volume number; `bd_disk_compare`, as for drives). `bd_root_disk_at`
+says one of:
+
+| Verdict | When | Then |
+| --- | --- | --- |
+| own | the same disk and volume, or the same volume and size with another serial number (a dock, another USB case) and the partition table not against it | scanned |
+| untold | one side says nothing that tells disks apart (shares, some USB boxes, virtual disks) | scanned; the files decide, as below |
+| unclear | the volume of a clone on another disk, the same disk formatted anew, another volume where nothing else is told, a share where a disk was; also another disk that Windows runs from | by the files (`as_left`) |
+| other | another disk | held |
+
+`as_left` looks at the newest 48 files and 48 others picked by checksum: with 15
+of 16 there in their size and none older than the catalog has it, the disk
+took the root's place (cloned, restored, replaced) and is noted as its own;
+else the root is held. A held root is not walked: it is in
+`temp.missing_sources` with `other_disk` set, `roots_other_disk` counts it, and
+`bd_source_info.other_disk` is read anew each time. First its own disk is looked
+for on the other volumes (`root_on_volume.<id>`: where on its volume the root is;
+`bd_root_follow`), and the root follows it, also one that waits for its disk.
+`bd_source_relocate` to any folder, the same one too, is the user's word that
+the files are there (`bd_root_disk_accept`), as is a restore into it.
+
+A root that went on on another disk while its own was away, by its files or
+because the user said so, keeps where it was (`moved_from.<id>`: path, disk,
+place on the volume) until the user chooses between the two. When that disk is seen again under any
+letter, `bd_source_come_back` says so and the user picks. The disk decides,
+so it is asked even when the folders in it were reorganised since.
 
 ### Is the folder at the path the root?
 
@@ -2294,10 +2327,22 @@ that was moved, or whose disk has another letter, keeps its change times and
 is not read again, and a copy of it is read once. `BD_CTIME_READ_AGAIN` there
 has the next scan read the file whatever else it finds: files of which an
 older version is or was here (`behind.c`, `takein.c`), and on FAT and exFAT
-those read within two seconds of their modified time. With no change time on
-either side (FAT, exFAT) size and modified time are all there is, but for the
-kinds of file known to keep both (`keeps_size_and_date`: containers and
-virtual disks), which every scan reads.
+those read within two seconds of their modified time.
+
+With no change time on either side (FAT, exFAT, some shares) size and modified
+time prove nothing, so such files are read again in turns (`turns_plan`).
+`ctime_ns` holds when a file was last read there, as a number below -1 (minus
+the milliseconds). Each scan reads what 30 days (`TURN_DAYS`) of scans at the pace since the last one
+need, the longest unread first: at least 256 MB and at most a quarter of the
+root, a file counted as 256 KB more than its size for the opening; and 64 MB
+more of files in folders where something changed lately. Containers and
+virtual disks are read by every scan (`is_container`: by name, else from 128
+KB on by a header, a boot mark, or contents that look random and are no
+packed format known). A file found changed this way is a new version like any
+other and is listed in `temp.same_date` (`bd_list_same_date`): it was edited by
+a program that keeps the date, or the disk damaged it, and both contents stay
+restorable. How many were taken by size and date alone is `files_by_date`
+(`bd_source_by_date` for a root).
 
 A bit-rot scan (`bd_scan_ex` with `bitrot`) also reads files whose size and
 time did not change. One whose hash changed anyway is not taken as a new
@@ -2305,9 +2350,9 @@ version; it is listed in `damaged_files` (`bd_list_damaged`) for the user to
 restore from a drive or accept as changed on purpose (`bd_damaged_accept`).
 Unless a program is changing it: its size or times moved since the walk, or a
 program has it open to write (`bd_open_to_write_elsewhere`); then it is a
-changed file like any other. Where no change time is known (FAT, exFAT) every
-scan reads the listed files again, as putting the right contents back with
-the old date leaves no other sign.
+changed file like any other. Where no change time is known (FAT, exFAT) there
+is nothing to say that no program wrote it, so it is a new version, named as
+above.
 Those it could not read are in `temp.bitrot_unread` (`bd_list_bitrot_unread`).
 A backup that reads other contents than the catalog has from a file whose
 size and dates are still those of the last scan does not call it in use by a

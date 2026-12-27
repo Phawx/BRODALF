@@ -477,7 +477,7 @@ if want("19") or want("60"):
 if want("61") or want("62"):
     b, db, rs = setup("c61", drives=("One",), copies=1)
     r = rs["R"]
-    NC = {"BRODALF_TEST_NO_CTIME": "1"}
+    NC = {"BRODALF_TEST_NO_CTIME": "still"}
     old = lambda n: os.utime(os.path.join(r, n), (1700000000, 1700000000)) # not just written, or a scan reads it again
     for n in os.listdir(r):
         old(n)

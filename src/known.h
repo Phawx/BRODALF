@@ -26,7 +26,9 @@ enum {
     /* Marks of the scan: */
     BD_KNOWN_SEEN = 512,     /* found again, whatever became of it */
     BD_KNOWN_WRITTEN = 1024, /* and nodes.last_seen_ms says so */
-    BD_KNOWN_ONLINE = 2048   /* found online-only again */
+    BD_KNOWN_ONLINE = 2048,  /* found online-only again */
+    BD_KNOWN_TURN = 4096,    /* read again by this scan, on a disk that keeps no change times */
+    BD_KNOWN_READ = 8192     /* ... and as it was */
 };
 
 typedef struct {

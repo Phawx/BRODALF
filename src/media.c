@@ -2157,6 +2157,38 @@ int bd_media_renamed_folder(bd_catalog *cat, const char *root, char *name, size_
 
 const char *bd_test_mounts = NULL;
 
+char **bd_volume_tops(void)
+{
+    char **v = NULL;
+    size_t n = 0;
+#ifdef _WIN32
+    unsigned letters = bd_drive_letters();
+    v = calloc(27, sizeof(*v));
+    for (int i = 2; v && i < 26; i++)
+        if ((letters & (1u << i)) && (v[n] = bd_sprintf("%c:\\", 'A' + i)) != NULL) n++;
+#else
+    size_t cap = 0, all;
+    mounts_add(&v, &n, &cap, "/media", 2);
+    mounts_add(&v, &n, &cap, "/run/media", 2);
+    mounts_add(&v, &n, &cap, "/mnt", 1);
+    mounts_add(&v, &n, &cap, "/Volumes", 1);
+    if (bd_test_mounts) mounts_add(&v, &n, &cap, bd_test_mounts, 1);
+    all = n;
+    n = 0;
+    for (size_t i = 0; i < all; i++) {
+        char *top = NULL;
+        int detachable, r = bd_test_volume_top ? bd_test_volume_top(v[i], &top, &detachable) : 1;
+        if (r > 0) r = bd_volume_top(v[i], &top, &detachable);
+        int is = r == 0 && top && bd_same_root(top, v[i]);
+        free(top);
+        if (is) v[n++] = v[i];
+        else free(v[i]);
+    }
+    if (v) v[n] = NULL; /* mounts_add leaves room */
+#endif
+    return v;
+}
+
 char *bd_media_find_any(bd_catalog *cat, int64_t media_id, const char *except_root)
 {
     sqlite3_stmt *q;

@@ -510,7 +510,7 @@ def same_disk(m):
 @made
 def damaged(m):
     """Copies a check found damaged or missing, and a file damaged on the PC."""
-    m.extra["BRODALF_TEST_NO_CTIME"] = "1" # damage moves no change time, writing it here does
+    m.extra["BRODALF_TEST_NO_CTIME"] = "still" # damage moves no change time, writing it here does
     base_two(m)
     edit(m)
     m.do("scan")

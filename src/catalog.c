@@ -29,7 +29,7 @@
 
 /* The tables below. A file with other ones is of another version of
  * BRODALF, and is refused. */
-#define BD_SCHEMA_VERSION 106
+#define BD_SCHEMA_VERSION 107
 #define BD_STR2(x) #x
 #define BD_STR(x) BD_STR2(x)
 
@@ -45,6 +45,7 @@ static const char *SCHEMA_SQL =
     "  scan_mark INTEGER,"              /* the last scan's nodes.last_seen_ms: always above the ones before it */
     "  active INTEGER NOT NULL DEFAULT 1," /* 0: no longer backed up; its files stay in the catalog */
     "  disk_id INTEGER REFERENCES disks(id) ON DELETE SET NULL," /* the disk it is on, as the last scan that found it read it */
+    "  disk_ident TEXT,"                /* what that disk and the volume on it said of themselves (rootdisk.c); NULL: not known */
     "  stopped_ms INTEGER,"             /* when active last became 0 (sources_stopped); NULL if not known */
     "  unlisted_ms INTEGER);"           /* when a scan could not list the folder itself; NULL: it could */
     "CREATE TABLE nodes("
@@ -80,8 +81,9 @@ static const char *SCHEMA_SQL =
     /* Its change time (POSIX st_ctime, NTFS ChangeTime) when a scan last
      * read or recorded it. A file whose change time moved is read again
      * though its size and modified time are the same: a program can put a
-     * modified time back, not a change time. NULL: none was known when it
-     * was read (FAT, exFAT); on a disk that has them it is read again. -1
+     * modified time back, not a change time. Below -1: its disk keeps none
+     * (FAT, exFAT), and it was read last at that time, in milliseconds, with
+     * a minus; on a disk that has them it is read again. NULL: not known. -1
      * (BD_CTIME_READ_AGAIN): it is read again at the next scan, as no change
      * time was known and it was read within its modified-time step of when it
      * was last modified, or as an older version of it is or was here. */
@@ -904,13 +906,17 @@ static bd_status open_db(bd_catalog *cat, int recovered)
                      "CREATE TEMP TABLE IF NOT EXISTS substitute(path TEXT PRIMARY KEY, staged TEXT NOT NULL);"
                      /* The last scan: backup roots it could not reach. (Damaged
                       * files are kept in the catalog: damaged_files.) */
-                     "CREATE TEMP TABLE IF NOT EXISTS missing_sources(source_id INTEGER PRIMARY KEY, files_gone INTEGER NOT NULL DEFAULT 0, files_new INTEGER NOT NULL DEFAULT 0);"
+                     "CREATE TEMP TABLE IF NOT EXISTS missing_sources(source_id INTEGER PRIMARY KEY, files_gone INTEGER NOT NULL DEFAULT 0, files_new INTEGER NOT NULL DEFAULT 0,"
+                     " other_disk INTEGER NOT NULL DEFAULT 0);"
                      /* Roots whose files the user said really were deleted: the next scan marks them. */
                      "CREATE TEMP TABLE IF NOT EXISTS accept_gone(source_id INTEGER PRIMARY KEY);"
                      /* The last scan: links it did not follow whose target no
                      * backup root holds. */
                      "CREATE TEMP TABLE IF NOT EXISTS links(source_id INTEGER NOT NULL, rel_path TEXT NOT NULL, target TEXT NOT NULL,"
                      " is_dir INTEGER NOT NULL, PRIMARY KEY(source_id, rel_path));"
+                     /* The last scan: files it found changed though their size and
+                      * date are as they were, with the version before. */
+                     "CREATE TEMP TABLE IF NOT EXISTS same_date(node_id INTEGER PRIMARY KEY, version_id INTEGER NOT NULL);"
                      /* The last bit-rot scan: files as they were that it could not read. */
                      "CREATE TEMP TABLE IF NOT EXISTS bitrot_unread(node_id INTEGER PRIMARY KEY);"
                      /* During a scan: left_out_items as it was when the scan began,

@@ -3262,6 +3262,10 @@ typedef struct job {
     int64_t roots_missing; /* scan: backup roots not found */
     int64_t links;         /* scan: links not followed, leading somewhere no backup root holds */
     int64_t roots_back;    /* scan: roots found somewhere else whose old folder is back */
+    int root_there;        /* drives: a disk was plugged in; bit 1, a missing backup root is on it under another letter, 2, a root's old
+                              folder is (bd_source_come_back) */
+    int64_t same_date;     /* scan: files changed though their size and date are as they were (bd_list_same_date), */
+    wchar_t same_names[700]; /* and the first of them */
     int problems;
     int saving;         /* refresh: a change made in the window is saved */
     int no_save;        /* refresh: only the figures, after a save that failed and the person said Not now */
@@ -5034,10 +5038,28 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "without asking: say where it is now",
      N_(L"Backup root %ls is not where it was. %ls holds %ls of the %ls files BRODALF checked, which is not enough to point the "
         L"backup root there without asking: say where it is now.")},
-    {"the folder backup root %p was in before, %p, is there again and holds its files: only %p is backed up. If %p is the real one, "
-     "point the root back there",
-     N_(L"The folder backup root %ls was in before, %ls, is there again and holds its files, but only %ls is backed up. If %ls is the "
+    {"backup root %p was in another folder before, and that is plugged in or there again: %p. Only %p is backed up. If %p is the real "
+     "one, point the root back there",
+     N_(L"Backup root %ls was in another folder before, and that is plugged in or there again: %ls. Only %ls is backed up. If %ls is the "
         L"real one, point the backup root back there.")},
+    {"backup root %p is now at %p: its disk is there now", N_(L"Backup root %ls is now at %ls: its disk is there now.")},
+    {"backup root %p waits for its disk to be plugged in (another disk is there now); skipped (nothing marked deleted)",
+     N_(L"Backup root %ls waits for its disk to be plugged in (another disk is there now), so it was skipped. Nothing in it was marked "
+        L"deleted.")},
+    {"backup root %p is on another disk now than the one it was on, so the folder there may be an older copy of it: left as it was "
+     "(nothing marked deleted, nothing backed up). Plug in the disk it was on, or if its files are on this disk now, point the root at "
+     "%p with root-move",
+     N_(L"At %ls there is another disk now than the one this backup root was on, so the folder there may be an older copy of it. It was "
+        L"left as it was: nothing was marked deleted or backed up. Plug in the disk it was on, or if its files are on this disk now, say so "
+        L"with Change where a backup root is: %ls"), 0},
+    {"backup root %p is not where it was, and the disk it was on is not plugged in. %p holds its files (%n of %n checked), but on another "
+     "disk, so it may be a copy of the root: plug in its disk, or if the root is there now, point it there",
+     N_(L"Backup root %ls is not where it was, and the disk it was on is not plugged in. %ls holds its files (%ls of the %ls checked), but "
+        L"on another disk, so it may be a copy. Plug in the disk it was on, or if the backup root is there now, say so.")},
+    {"backup root %p is left out of this backup: another disk is there now than the one it was on, and may hold an older copy of it",
+     N_(L"Backup root %ls is left out of this backup: another disk is there now than the one it was on, and may hold an older copy of it.")},
+    {"changed, with its size and date as they were: %p. Its contents before stay as an earlier version",
+     N_(L"Changed, with its size and date as they were: %ls. Its contents before stay as an earlier version.")},
     {"scan of %p stopped: the %n files it read are kept; nothing was marked deleted",
      N_(L"The scan of %ls was stopped. The %ls files it read are kept, and nothing was marked deleted.")},
     {"scan of %p stopped: the %n files it read through are kept, and the next scan reads the other %n it found; nothing was "
@@ -7866,6 +7888,31 @@ static void took_words(const job *j, const bd_take_in_stats *got, wchar_t *out, 
         swprintf(out + n, cap - n, L" %ls", T(L"This database has the passphrase of the other one now, as that encrypted copies with it."));
 }
 
+/* A disk was plugged in: has it a backup root that is missing, or that was
+ * on it before? */
+static int root_there_cb(void *ctx, const bd_source_info *s)
+{
+    job *j = ctx;
+    if (s->active) j->root_there |= bd_source_come_back(g_cat, s->source_id, NULL);
+    return 0;
+}
+
+static int same_date_cb(void *ctx, const bd_same_date_info *f)
+{
+    job *j = ctx;
+    size_t len = wcslen(j->same_names);
+    if (len > 400) {
+        swprintf(j->same_names + len, COUNT_OF(j->same_names) - len, L", ...");
+        return 1;
+    }
+    wchar_t *r = widen(f->source_name), *w = widen(f->rel_path);
+    swprintf(j->same_names + len, COUNT_OF(j->same_names) - len, L"%ls%.60ls\\%.200ls", len ? L", " : L"", r ? r : L"", w ? w : L"");
+    for (wchar_t *c = j->same_names + len; *c; c++) if (*c == L'/') *c = L'\\';
+    free(r);
+    free(w);
+    return 0;
+}
+
 static DWORD WINAPI worker(LPVOID arg)
 {
     job *j = arg;
@@ -7885,8 +7932,9 @@ static DWORD WINAPI worker(LPVOID arg)
         int64_t changes = bd_catalog_changes(g_cat);
         run_drives(j);
         bd_unlisted_look_all(g_cat, job_log, j); /* the passphrase may have come since they were plugged in */
+        if (j->plugged_in) bd_list_source_rows(g_cat, root_there_cb, j);
         /* Nothing to read again for the window: the figures stay. */
-        j->unchanged = j->changed_only && !gone && !j->n_new && bd_catalog_changes(g_cat) == changes;
+        j->unchanged = j->changed_only && !gone && !j->n_new && !j->root_there && bd_catalog_changes(g_cat) == changes;
         if (j->unchanged) j->skip_figures = 1;
         break;
     }
@@ -8047,7 +8095,21 @@ static DWORD WINAPI worker(LPVOID arg)
             say(j, TN(st.files_damaged, L" %lld file changed without its size or time changing: damage, or a program that keeps its dates?",
                       L" %lld files changed without their size or time changing: damage, or a program that keeps their dates?"),
                 (long long)st.files_damaged);
-        int64_t not_found = st.roots_missing - st.roots_emptied - st.roots_waiting;
+        if (st.files_same_date) {
+            j->same_date = st.files_same_date;
+            bd_list_same_date(g_cat, same_date_cb, j);
+            say(j, TN(st.files_same_date, L" %lld file changed though its size and date are as they were: %ls.",
+                      L" %lld files changed though their size and date are as they were: %ls."),
+                (long long)st.files_same_date, j->same_names);
+        }
+        if (st.files_by_date)
+            say(j, TN(st.files_by_date, L" %lld file is on a disk that does not note when a file is changed (exFAT, FAT32) and was only compared by "
+                                        L"size and date: a change that keeps both is found when BRODALF reads the file again, within about a month.",
+                      L" %lld files are on a disk that does not note when a file is changed (exFAT, FAT32) and were only compared by size and "
+                      L"date: a change that keeps both is found when BRODALF reads the file again, some at each scan and all within about a "
+                      L"month."),
+                (long long)st.files_by_date);
+        int64_t not_found = st.roots_missing - st.roots_emptied - st.roots_waiting - st.roots_other_disk;
         if (not_found > 0)
             say(j, TN(not_found, L" %lld backup root could not be found.", L" %lld backup roots could not be found."), (long long)not_found);
         if (st.roots_emptied)
@@ -8055,9 +8117,15 @@ static DWORD WINAPI worker(LPVOID arg)
                       L" %lld backup roots' folders do not hold their files, so nothing in them was marked deleted."),
                 (long long)st.roots_emptied);
         if (st.roots_found)
-            say(j, TN(st.roots_found, L" %lld backup root was not where it was and was found by its files.",
-                      L" %lld backup roots were not where they were and were found by their files."),
+            say(j, TN(st.roots_found, L" %lld backup root was not where it was and was found by its disk or its files; the log says where.",
+                      L" %lld backup roots were not where they were and were found by their disks or their files; the log says where."),
                 (long long)st.roots_found);
+        if (st.roots_other_disk)
+            say(j, TN(st.roots_other_disk, L" At %lld backup root's folder another disk is plugged in now, which may hold an older copy of it, so "
+                                           L"nothing in it was marked deleted or backed up.",
+                      L" At %lld backup roots' folders another disk is plugged in now, which may hold older copies of them, so nothing in them was "
+                      L"marked deleted or backed up."),
+                (long long)st.roots_other_disk);
         if (st.roots_back)
             say(j, TN(st.roots_back, L" %lld backup root's old folder is back: say which one to back up.",
                       L" %lld backup roots' old folders are back: say which ones to back up."),
@@ -10565,7 +10633,7 @@ static void rebuild_tree(void)
             r->rel = xstrdup("");
             r->name = widen(l.names[i]);
             r->missing = l.items[i].missing;
-            r->emptied = l.items[i].missing && l.items[i].files_gone > 0;
+            r->emptied = l.items[i].missing && (l.items[i].files_gone > 0 || l.items[i].other_disk);
             /* Not waiting when its disk is there: renamed or moved (U205). */
             r->waiting = l.items[i].missing && l.items[i].wait_for_disk && !l.items[i].files_gone && !l.items[i].disk_there;
             r->inactive = !l.items[i].active;
@@ -10602,7 +10670,8 @@ static void rebuild_tree(void)
         int waits = l.items[i].missing && l.items[i].wait_for_disk && !l.items[i].disk_there;
         int on_net = waits && wp && network_place(wp, share, COUNT_OF(share));
         swprintf(text, COUNT_OF(text), L"%ls   %ls   [%ls]%ls", counts, bytes, wp,
-                 l.items[i].missing && l.items[i].files_gone > 0 ? T(L"   - its folder holds other files, or none")
+                 l.items[i].other_disk ? T(L"   - another disk is there now, not the one it was on")
+                 : l.items[i].missing && l.items[i].files_gone > 0 ? T(L"   - its folder holds other files, or none")
                  : on_net ? T(L"   - waits until its network share can be reached")
                  : waits ? T(L"   - waits for its disk to be plugged in")
                  : l.items[i].missing && l.items[i].disk_there
@@ -11519,6 +11588,7 @@ typedef struct figures {
     int64_t missing_id[4];
     int64_t missing_gone[4];           /* the folder is there, but this many of its files are not */
     int64_t missing_new[4];            /* and this many the database does not know are (bd_root_replaced) */
+    int missing_other[4];              /* the folder is there, on another disk than the root's (bd_source_info.other_disk) */
     int missing_disk_there[4];         /* set to wait, but its disk or share is there (U205) */
     int64_t missing_files[4], missing_held[4]; /* its files, and of those the ones a drive can give back */
     wchar_t missing_name[4][200];
@@ -11672,7 +11742,7 @@ static int fig_source_cb(void *ctx, const bd_source_info *s)
     f->n_roots++;
     if (s->last_scan_ms > f->last_scan_ms) f->last_scan_ms = s->last_scan_ms;
     int back = 0;
-    if (s->missing && !s->files_gone && s->path) {
+    if (s->missing && !s->files_gone && !s->other_disk && s->path) {
         /* Its disk came back since the scan: no longer "cannot be found";
          * the verdict says to scan it (critique 0.23.0, U191). */
         wchar_t *p = widen(s->path);
@@ -11690,6 +11760,7 @@ static int fig_source_cb(void *ctx, const bd_source_info *s)
             f->missing_gone[f->n_missing] = s->files_gone;
             f->missing_new[f->n_missing] = s->files_new_there;
             f->missing_disk_there[f->n_missing] = s->disk_there;
+            f->missing_other[f->n_missing] = s->other_disk;
             bd_source_restorable(g_cat, s->source_id, &f->missing_files[f->n_missing], &f->missing_held[f->n_missing]);
             swprintf(f->missing_name[f->n_missing], 200, L"%ls", w ? w : L"");
             free(w);
@@ -13107,6 +13178,15 @@ static void show_detail(void)
                        : T(L"Files a program changed through memory (some databases and scientific programs do), as Windows' change journal did not "
                            L"go back to the scan before. Tools > Check files for damage... reads every file and finds them."));
     }
+    int64_t by_date = 0;
+    if (r->root && !r->inactive && bd_source_by_date(g_cat, r->source_id, &by_date) && by_date > 0) {
+        wchar_t c1[COUNT_CAP], c2[COUNT_CAP];
+        kv_row(g_detail, KV_FACT, T(L"What a scan misses"),
+               T(L"Changes that keep a file's size and date. This disk (exFAT, FAT32) does not note when a file is changed, so only reading the file "
+                 L"shows them: each scan reads some files again, and every file within about a month. The last scan did not read %ls of %ls again. "
+                 L"Tools > Check files for damage... reads them all now."),
+               count_str(by_date, c1), count_str(r->files_total, c2));
+    }
     if (r->root && g_db_root_id && r->source_id == g_db_root_id)
         kv_row(g_detail, KV_FACT, T(L"Database"), L"%ls",
                T(L"This database file is in this backup root. BRODALF leaves it out of the root's backups: every backup puts a copy "
@@ -14213,6 +14293,10 @@ static int held_not_in_words(wchar_t *out, size_t cap)
     return n;
 }
 
+/* The last scan's files changed with their date as it was (job.same_date). */
+static int64_t g_same_date, g_same_date_ms;
+static wchar_t g_same_names[700];
+
 static void roots_back_now(void)
 {
     figures *f = g_cat ? g_figs : NULL;
@@ -14226,7 +14310,7 @@ static void roots_back_now(void)
     }
     /* More missing than are listed: left to the next read. */
     for (int i = 0; f->n_missing <= 4 && i < f->n_missing;) {
-        if (f->missing_gone[i] > 0 || !f->missing_path[i][0] || !is_folder(f->missing_path[i])) {
+        if (f->missing_gone[i] > 0 || f->missing_other[i] || !f->missing_path[i][0] || !is_folder(f->missing_path[i])) {
             i++;
             continue;
         }
@@ -14242,6 +14326,7 @@ static void roots_back_now(void)
         memmove(&f->missing_id[i], &f->missing_id[i + 1], sizeof(f->missing_id[0]) * (size_t)rest);
         memmove(&f->missing_gone[i], &f->missing_gone[i + 1], sizeof(f->missing_gone[0]) * (size_t)rest);
         memmove(&f->missing_new[i], &f->missing_new[i + 1], sizeof(f->missing_new[0]) * (size_t)rest);
+        memmove(&f->missing_other[i], &f->missing_other[i + 1], sizeof(f->missing_other[0]) * (size_t)rest);
         memmove(&f->missing_disk_there[i], &f->missing_disk_there[i + 1], sizeof(f->missing_disk_there[0]) * (size_t)rest);
         memmove(&f->missing_files[i], &f->missing_files[i + 1], sizeof(f->missing_files[0]) * (size_t)rest);
         memmove(&f->missing_held[i], &f->missing_held[i + 1], sizeof(f->missing_held[0]) * (size_t)rest);
@@ -14523,6 +14608,24 @@ static void update_drives_label(void)
             }
         }
         unread_id_warnings();
+        /* Changed with their size and date as they were, on a disk that keeps
+         * no change times: by a program, or because the disk fails. */
+        if (g_same_date > 0) {
+            wchar_t key[80];
+            raw_swprintf(key, 80, L"samedate:%lld", (long long)g_same_date_ms);
+            warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
+            if (w) {
+                swprintf(w->title, 200, TN(g_same_date, L"%lld file changed, but its date did not", L"%lld files changed, but their dates did not"),
+                         (long long)g_same_date);
+                swprintf(w->text, 900, TN(g_same_date, L"%ls. Some programs keep a file's date when they change it (tag editors, encrypted containers): then all is "
+                                                       L"well. If you did not change it, the disk may be failing. The next backup copies it as it is now, and its "
+                                                       L"contents before stay as an earlier version: to get that back, select the file on the Restore tab.",
+                                          L"%ls. Some programs keep a file's date when they change it (tag editors, encrypted containers): then all is well. "
+                                          L"If you did not change them, the disk may be failing. The next backup copies them as they are now, and their "
+                                          L"contents before stay as earlier versions: to get one back, select the file on the Restore tab."),
+                         g_same_names);
+            }
+        }
         /* A backup root the last scan could not find. */
         for (int i = 0; g_figs && i < g_figs->n_missing && i < 4; i++) {
             wchar_t key[80];
@@ -14561,6 +14664,15 @@ static void update_drives_label(void)
                 continue;
             }
             int no_copy = g_figs->missing_files[i] > 0 && !g_figs->missing_held[i];
+            if (g_figs->missing_other[i]) {
+                swprintf(w->title, 200, T(L"%ls: another disk is there now"), g_figs->missing_name[i]);
+                swprintf(w->text, 900, T(L"The disk plugged in at %ls is not the one this backup root was on, so the folder there may be an older copy "
+                                         L"of it. Nothing is marked deleted, and nothing in it is backed up. Plug in the disk it was on (any drive "
+                                         L"letter will do), or say that its files are on this disk now."),
+                         g_figs->missing_path[i]);
+                warn_button(w, 0, WA_RELOCATE, g_figs->missing_id[i], L"%ls", T(L"Where is it now?..."));
+                continue;
+            }
             if (g_figs->missing_gone[i] > 0 && no_copy) {
                 swprintf(w->title, 200, T(L"%ls does not hold its files"), g_figs->missing_name[i]);
                 swprintf(w->text, 900, TN(g_figs->missing_gone[i],
@@ -19876,9 +19988,14 @@ static int say_hit_drives(int arrived)
     return stop || pc_unclean();
 }
 
+static void ask_old_places(void); /* below */
+
 static void after_drives(job *j)
 {
     ransom_look();
+    /* A backup root's own disk, under another letter: a scan goes with it. */
+    if (j->root_there & 1) enqueue(new_job(JOB_SCAN));
+    if (j->root_there & 2) ask_old_places();
     int64_t waiting[16], back[16];
     int n_waiting = 0, n_back = 0;
     for (int i = 0; i < j->n_new; i++) {
@@ -21136,7 +21253,7 @@ static void guess_new_places(int64_t source_id, new_places *l)
     bd_source_find_all(g_cat, source_id, new_place_cb, l);
 }
 
-typedef struct { int64_t id; wchar_t *name, *path; int active, missing, waiting; int64_t gone, fresh, total; } source_place;
+typedef struct { int64_t id; wchar_t *name, *path; int active, missing, waiting, other; int64_t gone, fresh, total; } source_place;
 typedef struct { source_place *items; int n, cap; } source_places;
 
 static int source_place_cb(void *ctx, const bd_source_info *info)
@@ -21157,6 +21274,7 @@ static int source_place_cb(void *ctx, const bd_source_info *info)
     p->missing = info->missing;
     p->waiting = info->wait_for_disk;
     p->gone = info->files_gone;
+    p->other = info->other_disk;
     p->fresh = info->files_new_there;
     p->total = info->files_total;
     if (!p->name || !p->path) { free(p->name); free(p->path); return 1; }
@@ -21171,7 +21289,7 @@ static void source_places_free(source_places *l)
     memset(l, 0, sizeof(*l));
 }
 
-enum { PLACE_GUESS = 300, PLACE_PICK, PLACE_LATER, PLACE_RESTORE, PLACE_GONE, PLACE_WAIT, PLACE_NO_WAIT, PLACE_FOUND };
+enum { PLACE_GUESS = 300, PLACE_PICK, PLACE_LATER, PLACE_RESTORE, PLACE_GONE, PLACE_WAIT, PLACE_NO_WAIT, PLACE_HERE, PLACE_FOUND };
 /* PLACE_FOUND + i: the i-th folder that holds the files (new_places). */
 
 /* A backup root on the network: a \\server\share path, or a drive letter
@@ -21239,12 +21357,14 @@ static int relocate_source(const source_place *sp)
     new_places places;
     guess_new_places(sp->id, &places);
     int here = is_folder(sp->path);
-    int emptied = here && sp->missing && sp->gone > 0;
+    int other = here && sp->other; /* the folder is there, on another disk than the root's */
+    int emptied = here && sp->missing && sp->gone > 0 && !other;
     int replaced = emptied && bd_root_replaced(sp->gone, sp->fresh); /* as ransomware that renames leaves it */
     int network = !here && network_place(sp->path, share, COUNT_OF(share));
     int unplugged = !here && !network && disk_unplugged(sp->path, disk, COUNT_OF(disk));
     if (replaced) swprintf(head, 512, T(L"\"%ls\" may have been hit by ransomware"), sp->name);
     else if (emptied) swprintf(head, 512, T(L"\"%ls\" does not hold its files"), sp->name);
+    else if (other) swprintf(head, 512, T(L"Another disk is where \"%ls\" was"), sp->name);
     else if (network) swprintf(head, 512, T(L"\"%ls\" cannot be reached on the network"), sp->name);
     else if (unplugged) swprintf(head, 512, T(L"Plug in the disk with \"%ls\""), sp->name);
     else if (here) swprintf(head, 512, T(L"Where is \"%ls\" now?"), sp->name);
@@ -21270,6 +21390,10 @@ static int relocate_source(const source_place *sp)
                                               L"files are somewhere else, choose where. To get them back, restore them from "
                                               L"your backup drives."),
                  sp->path, (long long)sp->gone, (long long)(sp->total > sp->gone ? sp->total : sp->gone));
+    else if (other)
+        swprintf(body, MAX_PATH * 4 + 800, T(L"%ls is there, but on another disk than the one this backup root was on, so it may be an older copy of "
+                                            L"it. Nothing in it is marked deleted or backed up. If you have the disk it was on, plug it in and scan: any "
+                                            L"drive letter will do. If its files are on this disk now, because it is a new one, say so here."), sp->path);
     else if (network)
         swprintf(body, MAX_PATH * 4 + 800, T(L"%ls is on the network share %ls, which cannot be reached now, for example while this "
                                             L"PC is away from that network. Connect to it and scan again. Nothing in it is marked "
@@ -21289,13 +21413,13 @@ static int relocate_source(const source_place *sp)
     int64_t files = 0, held = 0;
     bd_source_restorable(g_cat, sp->id, &files, &held);
     int no_copy = files > 0 && !held;
-    if (no_copy && !(here && !emptied)) {
+    if (no_copy && !(here && !emptied && !other)) {
         size_t len = wcslen(body);
         swprintf(body + len, COUNT_OF(body) - len, L"\n\n%ls",
                  T(L"No drive has a copy of any of its files, so they cannot be restored: they are only where this backup root was."));
     }
     /* It waits already: said, and the wait can be ended here (U151). */
-    int waits = sp->waiting && (unplugged || network);
+    int waits = sp->waiting && (unplugged || network || other);
     if (waits) {
         size_t len = wcslen(body);
         swprintf(body + len, COUNT_OF(body) - len, L"\n\n%ls",
@@ -21315,8 +21439,8 @@ static int relocate_source(const source_place *sp)
         }
     }
     for (;;) {
-        TASKDIALOG_BUTTON b[6 + PLACES_SHOWN];
-        wchar_t some[500];
+        TASKDIALOG_BUTTON b[8 + PLACES_SHOWN];
+        wchar_t some[500], here_btn[MAX_PATH * 4 + 256];
         const wchar_t *restore_text = replaced ? T(L"Restore it from my backup drives...\nInto a new folder. BRODALF says which drives to plug in.")
                                                : T(L"Restore it from my backup drives...\nBack where it was, or into a folder of its own. "
                                                    L"BRODALF says which drives to plug in.");
@@ -21342,6 +21466,17 @@ static int relocate_source(const source_place *sp)
             b[n++].pszButtonText = T(L"Wait until it can be reached\nBRODALF stops asking about this backup root. Once the network "
                                      L"share can be reached again, the next scan backs it up as usual.");
         }
+        if (other && !waits) {
+            b[n].nButtonID = PLACE_WAIT;
+            b[n++].pszButtonText = T(L"Skip it until its own disk is plugged in\nBRODALF stops asking about this backup root. Once the disk is back, "
+                                     L"the next scan backs it up as usual.");
+        }
+        if (other) {
+            swprintf(here_btn, MAX_PATH * 4 + 256, T(L"Its files are on this disk now\nBRODALF backs up %ls from now on. Files that are not there are listed "
+                                                    L"first, not taken for deleted."), sp->path);
+            b[n].nButtonID = PLACE_HERE;
+            b[n++].pszButtonText = here_btn;
+        }
         for (int k = 0; k < places.n; k++) {
             swprintf(guess_btn[k], MAX_PATH * 4 + 256, TN(places.checked[k], L"Use %ls\nBRODALF found %lld of the %lld file it checked there",
                                                           L"Use %ls\nBRODALF found %lld of the %lld files it checked there"),
@@ -21350,8 +21485,8 @@ static int relocate_source(const source_place *sp)
             b[n++].pszButtonText = guess_btn[k];
         }
         b[n].nButtonID = PLACE_PICK;
-        b[n++].pszButtonText = here && !emptied ? T(L"Choose where it is now...") : T(L"It is somewhere else: choose where...");
-        if (!replaced && !no_copy && (!here || emptied)) {
+        b[n++].pszButtonText = here && !emptied && !other ? T(L"Choose where it is now...") : T(L"It is somewhere else: choose where...");
+        if (!replaced && !no_copy && (!here || emptied || other)) {
             b[n].nButtonID = PLACE_RESTORE;
             b[n++].pszButtonText = restore_text;
         }
@@ -21361,7 +21496,7 @@ static int relocate_source(const source_place *sp)
                                      L"backup drives.");
         }
         b[n].nButtonID = PLACE_LATER;
-        b[n++].pszButtonText = here && !emptied ? T(L"Leave it where it is")
+        b[n++].pszButtonText = here && !emptied && !other ? T(L"Leave it where it is")
                                     : T(L"Leave it for now\nIts files are not marked deleted. Its warning stays above the tabs, and "
                                         L"BRODALF asks again when the database is next opened.");
         TASKDIALOGCONFIG tc;
@@ -21371,7 +21506,7 @@ static int relocate_source(const source_place *sp)
         tc.hInstance = g_inst;
         tc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION;
         tc.pszWindowTitle = APP_NAME;
-        if (!here || emptied) tc.pszMainIcon = TD_WARNING_ICON;
+        if (!here || emptied || other) tc.pszMainIcon = TD_WARNING_ICON;
         tc.pszMainInstruction = head;
         tc.pszContent = body;
         tc.cButtons = (UINT)n;
@@ -21421,7 +21556,8 @@ static int relocate_source(const source_place *sp)
             if (bd_source_accept_gone(g_cat, sp->id) != BD_OK) return 0;
             return 3;
         }
-        if (pressed >= PLACE_FOUND && pressed < PLACE_FOUND + places.n) chosen = _wcsdup(places.path[pressed - PLACE_FOUND]);
+        if (pressed == PLACE_HERE) chosen = _wcsdup(sp->path);
+        else if (pressed >= PLACE_FOUND && pressed < PLACE_FOUND + places.n) chosen = _wcsdup(places.path[pressed - PLACE_FOUND]);
         else if (pressed == PLACE_PICK) {
             char *f = pick_folder_at(g_main, T(L"Choose where this backup root is now."), sp->path);
             if (!f) continue;
@@ -21578,7 +21714,7 @@ static void ask_missing_roots(void)
         /* A root waiting for its disk is not asked about while it is not
          * there; an almost empty one is, though its folder is there (and
          * though it waits: the wait is for its disk, not other files). */
-        if (!sp->active || !sp->missing || (sp->waiting && !sp->gone) || (is_folder(sp->path) && !sp->gone)) continue;
+        if (!sp->active || !sp->missing || (sp->waiting && !sp->gone) || (is_folder(sp->path) && !sp->gone && !sp->other)) continue;
         if (pending_own(sp->id)) continue; /* being restored there: the headline says how it goes on */
         if (root_asked(sp->id)) continue;
         if (sp->gone > 0 && bd_root_replaced(sp->gone, sp->fresh) && pc_unclean()) {
@@ -21648,10 +21784,9 @@ static void ask_old_places(void)
         if (!wold) { free(old); continue; }
         wchar_t head[600], body[MAX_PATH * 8 + 800], b_old[MAX_PATH * 4 + 200], b_here[MAX_PATH * 4 + 200];
         swprintf(head, COUNT_OF(head), T(L"Which folder is \"%ls\"?"), sp->name);
-        swprintf(body, COUNT_OF(body), T(L"When %ls was not there, BRODALF found the files of this backup root in %ls and backs that "
-                                         L"folder up now. %ls is back and holds the files too. Only one of the two is backed up: "
-                                         L"changes made in the other are not."),
-                 wold, sp->path, wold);
+        swprintf(body, COUNT_OF(body), T(L"BRODALF backs up %ls for this backup root, since its folder was not there. The folder it was in before "
+                                         L"is there again, at %ls. Only one of the two is backed up: changes made in the other are not."),
+                 sp->path, wold);
         swprintf(b_old, COUNT_OF(b_old), T(L"Back up %ls\nThat is the real folder: the backup root goes back there."), wold);
         swprintf(b_here, COUNT_OF(b_here), T(L"Keep backing up %ls\nBRODALF stops asking about the old folder."), sp->path);
         TASKDIALOG_BUTTON b[3] = {{PLACE_FOUND, b_old}, {PLACE_PICK, b_here}, {PLACE_LATER, T(L"Not now\nBRODALF asks again when the database is next opened.")}};
@@ -22825,10 +22960,19 @@ static int same_volume_cb(void *ctx, const bd_source_info *info)
 {
     same_volume_find *f = ctx;
     if (!info->active || !info->path || f->name[0]) return 0;
-    if (volume_serial_of(info->path) != f->serial || !bd_source_is_there(g_cat, info->source_id)) return 0;
-    wchar_t *w = widen(info->path);
-    swprintf(f->name, 600, L"%ls", w ? w : L"");
-    free(w);
+    /* A root that is not where it was may be on it under another letter. */
+    char *own = NULL;
+    const char *at = bd_source_is_there(g_cat, info->source_id) ? info->path : NULL;
+    if (!at || volume_serial_of(at) != f->serial) {
+        bd_source_come_back(g_cat, info->source_id, &own);
+        at = own;
+    }
+    if (at && volume_serial_of(at) == f->serial) {
+        wchar_t *w = widen(at);
+        swprintf(f->name, 600, L"%ls", w ? w : L"");
+        free(w);
+    }
+    free(own);
     return 0;
 }
 
@@ -27576,6 +27720,12 @@ static void ask_behind(void)
 static void after_scan(job *j)
 {
     ransom_look();
+    if (j->same_date) {
+        g_same_date = j->same_date;
+        g_same_date_ms = (int64_t)GetTickCount64();
+        wcscpy(g_same_names, j->same_names);
+        update_drives_label();
+    }
     if (g_recover_scan && j->after_open && j->status == BD_OK) {
         /* What the recovered copy did not know, said where it stays in view. */
         g_recover_scan = 0;
@@ -29183,6 +29333,10 @@ static int left_out_line_cb(void *ctx, const bd_root_left_out *r)
         wadd(t, T(L"\r\nLeft out: backup root %ls, which waits for its disk to be plugged in."), name ? name : L"");
     else if (r->why == BD_ROOT_NOT_SCANNED)
         wadd(t, T(L"\r\nLeft out: backup root %ls, which is there again. Scan it first."), name ? name : L"");
+    else if (r->why == BD_ROOT_OTHER_DISK)
+        wadd(t, T(L"\r\nLeft out: backup root %ls, because another disk is there now than the one it was on, and may hold an older copy of it. Plug in "
+                L"its disk, or say that its files are on this disk now, then scan."),
+             name ? name : L"");
     else if (r->why == BD_ROOT_SKIP_AWAY)
         wadd(t, T(L"\r\nLeft out: backup root %ls, because it was pointed at a folder where its files are not as they were. Point it "
                 L"at the folder that holds them with Change where a backup root is, or change What to leave out for it, then scan."),
@@ -33342,6 +33496,9 @@ static void header_refresh(void)
                              : f->away_why == BD_ROOT_HELD
                                  ? T(L"They are in %d backup roots that the last scan held back (%ls): most of their files were not in "
                                      L"their folders. Restore them, or say where they are now.")
+                             : f->away_why == BD_ROOT_OTHER_DISK
+                                 ? T(L"They are in %d backup roots (%ls) where other disks are plugged in now than the ones they were on. Plug in their "
+                                     L"disks, or say that their files are on these disks now, then scan.")
                              : f->away_why == BD_ROOT_NOT_SCANNED ? T(L"They are in %d backup roots that are there again (%ls): scan them first.")
                              : f->away_why == BD_ROOT_SKIP_AWAY
                                  ? T(L"They are in %d backup roots pointed at folders where their files are not as they were (%ls). Point "
@@ -33363,6 +33520,13 @@ static void header_refresh(void)
                                    L"folder. Restore them, or say where they are now.",
                                 L"They are in %ls (%ls), which the last scan held back: most of its files were not in its "
                                 L"folder. Restore them, or say where they are now."),
+                             f->away_name, f->away_path);
+                else if (f->away_why == BD_ROOT_OTHER_DISK)
+                    swprintf(g_verdict_sub, 600,
+                             TN(n, L"It is in %ls (%ls), where another disk is plugged in now than the one it was on. Plug in its disk, or say that its "
+                                   L"files are on this disk now, then scan.",
+                                L"They are in %ls (%ls), where another disk is plugged in now than the one it was on. Plug in its disk, or say that its "
+                                L"files are on this disk now, then scan."),
                              f->away_name, f->away_path);
                 else if (f->away_why == BD_ROOT_NOT_SCANNED)
                     swprintf(g_verdict_sub, 600, TN(n, L"It is in %ls (%ls), which is there again: scan it first.",
@@ -36281,6 +36445,8 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped)
             swprintf(g_jp_title, 600, T(L"Scan finished: %ls may have been hit by ransomware"), g_figs->missing_name[0]);
         else if (g_figs->n_missing == 1 && g_figs->missing_gone[0] > 0)
             swprintf(g_jp_title, 600, T(L"Scan finished, but %ls does not hold its files"), g_figs->missing_name[0]);
+        else if (g_figs->n_missing == 1 && g_figs->missing_other[0])
+            swprintf(g_jp_title, 600, T(L"Scan finished, but another disk is where %ls was"), g_figs->missing_name[0]);
         else if (g_figs->n_missing == 1) swprintf(g_jp_title, 600, T(L"Scan finished, but %ls cannot be found"), g_figs->missing_name[0]);
         else swprintf(g_jp_title, 600, TN(g_figs->n_missing, L"Scan finished, but %d backup root cannot be found",
                                           L"Scan finished, but %d backup roots cannot be found"), g_figs->n_missing);

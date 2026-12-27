@@ -353,23 +353,10 @@ static int root_files_there(bd_catalog *cat, int64_t source_id, const char *path
 int bd_source_is_there(bd_catalog *cat, int64_t source_id)
 {
     sqlite3_stmt *q;
-    bd_disk_ident was, now;
     char *path = NULL;
-    memset(&was, 0, sizeof(was));
-    if (sqlite3_prepare_v2(cat->db,
-                           "SELECT s.path, d.model, d.serial, d.volume_serial, d.table_id, d.bytes FROM sources s"
-                           " LEFT JOIN disks d ON d.id=s.disk_id WHERE s.id=?",
-                           -1, &q, NULL) != SQLITE_OK)
-        return 1;
+    if (sqlite3_prepare_v2(cat->db, "SELECT path FROM sources WHERE id=?", -1, &q, NULL) != SQLITE_OK) return 1;
     sqlite3_bind_int64(q, 1, source_id);
-    if (sqlite3_step(q) == SQLITE_ROW) {
-        path = bd_strdup((const char *)sqlite3_column_text(q, 0));
-        char *to[4] = {was.model, was.serial, was.volume, was.table};
-        size_t cap[4] = {sizeof(was.model), sizeof(was.serial), sizeof(was.volume), sizeof(was.table)};
-        for (int i = 0; i < 4; i++)
-            if (sqlite3_column_text(q, i + 1)) snprintf(to[i], cap[i], "%s", (const char *)sqlite3_column_text(q, i + 1));
-        was.bytes = sqlite3_column_int64(q, 5);
-    }
+    if (sqlite3_step(q) == SQLITE_ROW) path = bd_strdup((const char *)sqlite3_column_text(q, 0));
     sqlite3_finalize(q);
     if (!path) return 1;
     bd_stat_t st;
@@ -384,13 +371,8 @@ int bd_source_is_there(bd_catalog *cat, int64_t source_id)
     }
     int there = 0;
     if (at) {
-        bd_drive_hw hw;
-        memset(&hw, 0, sizeof(hw));
-        if (bd_test_hw_read) bd_test_hw_read(at, &hw);
-        else bd_drive_hw_identity(at, &hw);
-        bd_disk_ident_of(&hw, &now);
-        bd_disk_same same = bd_disk_compare(&was, &now, 0);
-        there = same == BD_DISK_UNTOLD ? folder && root_files_there(cat, source_id, path) : same != BD_DISK_OTHER;
+        bd_root_disk is = bd_root_disk_at(cat, source_id, at);
+        there = is == BD_ROOT_DISK_UNTOLD ? folder && root_files_there(cat, source_id, path) : is != BD_ROOT_DISK_OTHER;
     }
     free(at);
     free(path);
@@ -1076,7 +1058,7 @@ static bd_status take_in(bd_catalog *cat, int64_t into, const inner_root *in)
         free(have);
         free(moved);
     }
-    static const char *const keys[] = {"skip_list", "wait_disk", "moved_from", "scan_stopped", "root_top", "held_root", "held_new", "journal", "journal_gap"};
+    static const char *const keys[] = {"skip_list", "wait_disk", "moved_from", "scan_stopped", "root_top", "held_root", "held_new", "journal", "journal_gap", "root_on_volume", "no_change_times"};
     for (size_t i = 0; s == BD_OK && i < sizeof(keys) / sizeof(keys[0]); i++) {
         char key[48];
         snprintf(key, sizeof(key), "%s.%lld", keys[i], (long long)in->id);
@@ -1862,9 +1844,55 @@ static int bd_rel_ends_with(const char *rel, const char *tail)
     return a >= b && strcmp(rel + a - b, tail) == 0;
 }
 
+/* ---- Disks that keep no change time ----------------------------------------
+ *
+ * FAT, FAT32 and exFAT keep a file's size and modified time and nothing else
+ * that would show a change: one that leaves both as they were (a tag written
+ * into a photo or a song with its date kept, a container written inside) is
+ * seen only by reading the file. So on such a disk each scan reads some of
+ * the files again that look as they were, a share of all, those that waited
+ * longest first (turns_plan), so that each has its turn within TURN_DAYS;
+ * and containers and virtual disks every time (is_container). Other contents
+ * are a new version like any other, and the earlier one stays: whether a
+ * program did that or the disk is failing, no size and no date can tell, so
+ * both are kept and the person is told which file it is (temp.same_date).
+ *
+ * nodes.ctime_ns says for a file with no change time when it was read last:
+ * minus that time, in milliseconds (below CTIME_RACY). */
+#define TURN_DAYS 30
+#define TURN_MOST 4               /* no more than a quarter of all at one scan ... */
+#define TURN_LEAST ((int64_t)256 << 20)  /* ... and as much as this at each: some ten seconds on a slow stick */
+#define TURN_RECENT ((int64_t)64 << 20)  /* first, of what is in folders where something was changed lately */
+#define TURN_OPEN ((int64_t)256 << 10)   /* what opening one file costs, in bytes read */
+int64_t bd_test_turn_least = 0;
+
+/* Read last at, for a file whose change time is not known: 0 not known. */
+static int64_t read_last(int64_t ctime_ns, int had)
+{
+    return had && ctime_ns < CTIME_RACY ? -ctime_ns : 0;
+}
+
+/* The first bytes of files that are full of what looks like chance and are
+ * no container: packed files, pictures, sound and films. */
+static int packed_kind(const unsigned char *b)
+{
+    static const struct { int at, n; const char *s; } known[] = {
+        {0, 4, "PK\x03\x04"}, {0, 3, "\x1f\x8b\x08"}, {0, 6, "7z\xbc\xaf\x27\x1c"}, {0, 4, "Rar!"}, {0, 3, "\xff\xd8\xff"}, {0, 3, "ID3"},
+        {4, 4, "ftyp"}, {0, 4, "OggS"}, {0, 4, "fLaC"}, {0, 4, "RIFF"}, {0, 4, "\x89PNG"}, {0, 4, "\x1a\x45\xdf\xa3"}, {0, 3, "BZh"},
+        {0, 6, "\xfd" "7zXZ\0"}, {0, 4, "\x28\xb5\x2f\xfd"}, {0, 4, "%PDF"}, {0, 4, "\0\0\x01\xba"}, {0, 4, "\0\0\x01\xb3"},
+    };
+    for (size_t i = 0; i < sizeof(known) / sizeof(known[0]); i++)
+        if (memcmp(b + known[i].at, known[i].s, (size_t)known[i].n) == 0) return 1;
+    return 0;
+}
+
 /* Encrypted containers and virtual disks: programs write inside them and
- * keep their size, and often their modified time too. */
-static int keeps_size_and_date(const char *rel)
+ * keep their size, and often their modified time too. By what is in it, as
+ * its name says little: a virtual disk says what it is, and an encrypted
+ * container is full of bytes of every kind from its first one, and as long
+ * as whole sectors of a disk are. Few other files are both. */
+#define CONTAINER_LEAST ((int64_t)128 << 10)
+static int is_container(const char *root, const char *rel, int64_t size)
 {
     static const char *const ends[] = {".hc", ".tc", ".vhd", ".vhdx", ".vmdk", ".vdi", ".img", ".qcow2"};
     size_t n = strlen(rel);
@@ -1877,7 +1905,35 @@ static int keeps_size_and_date(const char *rel)
         }
         if (k == m) return 1;
     }
-    return 0;
+    if (size < CONTAINER_LEAST || size % 512) return 0;
+    static const struct { int n; const char *s; } starts[] = {
+        {8, "conectix"}, {8, "vhdxfile"}, {4, "KDMV"}, {4, "COWD"}, {21, "# Disk DescriptorFile"}, {4, "<<< "}, {4, "QFI\xfb"},
+        {6, "LUKS\xba\xbe"}, {8, "encrcdsa"},
+    };
+    unsigned char b[4096];
+    char *path = bd_path_join(root, rel);
+    FILE *f = path ? bd_fopen(path, "rb") : NULL;
+    free(path);
+    int is = 0;
+    if (f && fread(b, 1, sizeof(b), f) == sizeof(b)) {
+        for (size_t i = 0; i < sizeof(starts) / sizeof(starts[0]) && !is; i++) is = memcmp(b, starts[i].s, (size_t)starts[i].n) == 0;
+        /* A disk as it is: the mark at the end of its first sector. */
+        if (!is && b[510] == 0x55 && b[511] == 0xaa) is = 1;
+        if (!is && !packed_kind(b)) {
+            /* Every byte as often as chance has it: 16 times here. The sum
+             * is about 255 for encrypted contents, and thousands for text,
+             * tables and pictures. */
+            int often[256] = {0};
+            int64_t sum = 0;
+            for (size_t i = 0; i < sizeof(b); i++) often[b[i]]++;
+            for (int i = 0; i < 256; i++) sum += (int64_t)(often[i] - 16) * (often[i] - 16);
+            is = sum / 16 < 400;
+        }
+        /* A virtual disk of a fixed size says so at its end. */
+        if (!is && bd_file_skip(f, size - 512 - (int64_t)sizeof(b)) == 0 && fread(b, 1, 8, f) == 8) is = memcmp(b, "conectix", 8) == 0;
+    }
+    if (f) fclose(f);
+    return is;
 }
 
 typedef struct {
@@ -1896,11 +1952,13 @@ typedef struct {
     int64_t read_ms; /* when the reading began */
     int efs; /* Windows encrypts it (EFS) */
     int test_in_use; /* bd_test_in_use: reading it fails as for a file in use */
-    char expect[BD_HASH_HEX_LEN + 1]; /* with bitrot: the hash on record */
+    char expect[BD_HASH_HEX_LEN + 1]; /* with bitrot or turn: the hash on record */
     int rewritten; /* only the disk's journal says that it changed */
+    int turn;       /* unchanged by size and time, on a disk that keeps no change time: read again in its turn (TURN_...) */
+    bd_known_item *item; /* with turn: as had_row's */
     /* From the worker. */
     int done, rc, in_use;
-    int changing; /* with bitrot, its contents not those on record: it changed since the walk, or may still (still_changing) */
+    int changing; /* with bitrot or turn, its contents not those on record: it changed since the walk, or may still (still_changing) */
     int64_t hashed;
     char hash[BD_HASH_HEX_LEN + 1];
 } hash_job;
@@ -1955,7 +2013,7 @@ typedef struct {
     const skip_list *skip;      /* the catalog's list */
     const skip_list *own_skip;  /* this backup root's own list */
     int bitrot;
-    int on_fat; /* the root's disk is FAT or exFAT: a change time there says nothing sure */
+    int no_ctime; /* the root's disk keeps no change times (FAT, exFAT: one it gives says nothing sure) */
     int64_t source_id;
     const char *root;
     int64_t scan_ms; /* this scan's sources.scan_mark: no time to show */
@@ -1972,7 +2030,8 @@ typedef struct {
      * was, is, was, is (recased_write). */
     char **recased;
     size_t n_recased, cap_recased;
-    sqlite3_stmt *is_damaged, *other_kind, *other_kind_fold, *note_kind;
+    sqlite3_stmt *note_same_date;
+    sqlite3_stmt *other_kind, *other_kind_fold, *note_kind;
     int have_damaged; /* damaged_files has rows: a file read again may clear one */
     /* This root's files the last scans could not read, by id (nodes.unread):
      * a file read now, or found as it was, is taken off. */
@@ -2243,20 +2302,18 @@ static int racy_after_read(const hash_job *j)
     return mtime_ms > j->read_ms - 2 * RACY_STEP_MS && mtime_ms < j->read_ms + 3600 * 1000;
 }
 
-/* Read where no change time is known: keep or drop the mark that has a file
- * read again (CTIME_RACY), and drop a change time kept from another disk. 0,
- * or -1 (db_error set) on a database error. */
+/* Read where no change time is known: when that was, or the mark that has it
+ * read again at the next scan (CTIME_RACY). Of one that was as it had been,
+ * at the end of the scan, with the others (turns_written). 0, or -1 (db_error
+ * set) on a database error. */
 static int racy_mark(scan_ctx *c, const hash_job *j)
 {
-    int marked = j->had_ctime && j->old_ctime == CTIME_RACY;
-    int racy = racy_after_read(j);
-    if (racy && !marked) return note_ctime(c, j->node_id, CTIME_RACY);
-    if (!racy && j->had_ctime) {
-        sqlite3_reset(c->clear_ctime);
-        sqlite3_bind_int64(c->clear_ctime, 1, j->node_id);
-        if (sqlite3_step(c->clear_ctime) != SQLITE_DONE) { c->db_error = 1; return -1; }
+    if (racy_after_read(j)) return j->had_ctime && j->old_ctime == CTIME_RACY ? 0 : note_ctime(c, j->node_id, CTIME_RACY);
+    if (j->item && strcmp(j->hash, j->expect) == 0) {
+        j->item->flags |= BD_KNOWN_READ;
+        return 0;
     }
-    return 0;
+    return note_ctime(c, j->node_id, -c->now_ms);
 }
 
 static int cmp_unread(const void *a, const void *b)
@@ -2317,7 +2374,7 @@ static int unread_clear(scan_ctx *c, int64_t node_id)
  * new. */
 static void unread_mark(scan_ctx *c, const hash_job *j, bd_unread_why why)
 {
-    if (j->bitrot) {
+    if (j->bitrot || j->turn) {
         if (why != BD_UNREAD_FAILED) return;
         sqlite3_reset(c->note_rot_unread);
         sqlite3_bind_int64(c->note_rot_unread, 1, j->node_id);
@@ -2420,17 +2477,6 @@ done:
     return rc;
 }
 
-/* 1 if the file is one of those a scan for damage found (damaged_files). */
-static int listed_damaged(scan_ctx *c, int64_t node_id)
-{
-    if (!c->have_damaged) return 0;
-    sqlite3_reset(c->is_damaged);
-    sqlite3_bind_int64(c->is_damaged, 1, node_id);
-    int is = sqlite3_step(c->is_damaged) == SQLITE_ROW;
-    sqlite3_reset(c->is_damaged);
-    return is;
-}
-
 /* A file whose size and times were those on record when the walk met it,
  * and whose contents are not: 1 if a program is changing it, so that this
  * is no damage. Its size or times moved since, or a program has it open to
@@ -2441,7 +2487,7 @@ static int still_changing(const hash_job *j)
     bd_stat_t st;
     if (bd_stat(j->full, &st) != 0 || !st.is_file || st.size != j->size || st.mtime_ns != j->mtime_ns) return 1;
     if (j->ctime_ns) {
-        int64_t now = st.ctime_ns ? st.ctime_ns : bd_change_time(j->full); /* on Windows bd_stat does not give it */
+        int64_t now = bd_change_time_as(st.ctime_ns ? st.ctime_ns : bd_change_time(j->full)); /* on Windows bd_stat does not give it */
         if (now && now != j->ctime_ns) return 1;
     }
     return bd_open_to_write_elsewhere(j->full) == 1;
@@ -2453,7 +2499,7 @@ static void read_job(hash_job *j)
     j->read_ms = bd_now_ms();
     j->rc = bd_hash_file(j->path, NULL, j->hash, &j->hashed);
     j->in_use = j->rc != 0 && (bd_open_was_in_use() || j->test_in_use);
-    j->changing = j->bitrot && j->rc == 0 && strcmp(j->hash, j->expect) != 0 && still_changing(j);
+    j->changing = (j->bitrot || j->turn) && j->rc == 0 && strcmp(j->hash, j->expect) != 0 && still_changing(j);
 }
 
 /* ---- Files new to the catalog, written many at a time ----------------------
@@ -2646,9 +2692,9 @@ static int fresh_add(scan_ctx *c, hash_job *j)
     f->data_size = j->size;
     memcpy(f->hash, j->hash, sizeof(f->hash));
     /* Its change time is kept, so it is not read again until that moves; or
-     * that it is to be read again. */
-    f->had_ctime = j->ctime_ns || racy_after_read(j);
-    f->ctime_ns = j->ctime_ns ? j->ctime_ns : CTIME_RACY;
+     * when it was read, or that it is to be read again (racy_mark). */
+    f->had_ctime = 1;
+    f->ctime_ns = j->ctime_ns ? j->ctime_ns : racy_after_read(j) ? CTIME_RACY : -c->now_ms;
     c->stats->files_new++;
     return c->n_fresh == FRESH_MAX ? fresh_flush(c) : 0;
 }
@@ -2708,6 +2754,10 @@ static void apply_hash(scan_ctx *c, hash_job *j)
         fresh_add(c, j);
         goto done;
     }
+    if (j->rc != 0 && j->in_use && j->turn && !c->bitrot) { /* it keeps its turn */
+        c->stats->files_by_date++;
+        goto done;
+    }
     if (j->rc != 0) unread_mark(c, j, j->in_use ? BD_UNREAD_IN_USE : BD_UNREAD_FAILED);
     else if (unread_clear(c, j->node_id) != 0) goto done;
     /* The next scan asks the journal from this one on: the file keeps the sign. */
@@ -2735,7 +2785,7 @@ static void apply_hash(scan_ctx *c, hash_job *j)
     if (j->ctime_ns && (!j->had_ctime || j->old_ctime != j->ctime_ns) && note_ctime(c, j->node_id, j->ctime_ns) != 0) goto done;
     if (!j->ctime_ns && racy_mark(c, j) != 0) goto done;
 
-    if (j->changing) {
+    if (j->changing && j->bitrot) {
         /* Not damaged: recorded as any changed file is, and what it held
          * before stays an earlier version. */
         bd_logf(c->log, c->log_ctx, "a program is writing to it, so its new contents count as a change, not as damage: %s", j->rel);
@@ -2765,6 +2815,12 @@ static void apply_hash(scan_ctx *c, hash_job *j)
         goto done;
     }
 
+    /* As it was: nothing to write but when it was read (racy_mark). */
+    if (j->item && !j->was_deleted && strcmp(j->hash, j->expect) == 0) {
+        forget_damage(c, j->node_id);
+        goto done;
+    }
+
     int created = 0;
     int64_t version_id = ensure_version(c, j->node_id, j->hash, j->hashed, j->mtime_ns, &created);
     if (!version_id) { c->db_error = 1; goto done; }
@@ -2791,7 +2847,19 @@ static void apply_hash(scan_ctx *c, hash_job *j)
         }
     }
     else if (j->is_new || j->was_deleted) c->stats->files_new++;
-    else if (version_id != j->old_version) c->stats->files_changed++;
+    else if (version_id != j->old_version) {
+        c->stats->files_changed++;
+        if (j->turn && !j->changing) {
+            /* A program that keeps the date, or a disk that fails: said, not
+             * judged. */
+            c->stats->files_same_date++;
+            sqlite3_reset(c->note_same_date);
+            sqlite3_bind_int64(c->note_same_date, 1, j->node_id);
+            sqlite3_bind_int64(c->note_same_date, 2, j->old_version);
+            sqlite3_step(c->note_same_date);
+            bd_logf(c->log, c->log_ctx, "changed, with its size and date as they were: %s. Its contents before stay as an earlier version", j->rel);
+        }
+    }
 done:
     job_free(j);
 }
@@ -2836,7 +2904,7 @@ static void read_jobs(hash_pool *p, int64_t first, int n, unsigned char *buf)
             of[i]->hash[b * 2 + 1] = hex[hash[i][b] & 15];
         }
         of[i]->hash[BD_HASH_HEX_LEN] = '\0';
-        of[i]->changing = of[i]->bitrot && strcmp(of[i]->hash, of[i]->expect) != 0 && still_changing(of[i]);
+        of[i]->changing = (of[i]->bitrot || of[i]->turn) && strcmp(of[i]->hash, of[i]->expect) != 0 && still_changing(of[i]);
     }
     if (ticked) bd_io_tick(ticked);
 }
@@ -4073,13 +4141,13 @@ static int scan_item(scan_ctx *c, const char *rel, const char *skey, const bd_st
     int had_ctime = (had->flags & BD_KNOWN_CTIME) != 0;
     int64_t old_ctime = had->ctime_ns;
     int is_new = !had->version_id; /* no version yet: first read now */
-    int bitrot = 0;
+    int bitrot = 0, turn = 0;
     char on_record[BD_HASH_HEX_LEN + 1];
-    int64_t ctime_ns = bd_test_no_change_time ? 0 : st->ctime_ns;
+    int64_t ctime_ns = c->no_ctime ? 0 : bd_change_time_as(st->ctime_ns);
     /* Its change time is not the one it had when it was read. One not known
      * then, or not known now, says as little: that is no sign that nothing
-     * changed. Not known either time (FAT, exFAT) is all there is. */
-    int ctime_moved = ctime_ns ? !had_ctime || old_ctime != ctime_ns : had_ctime;
+     * changed. Not known either time (FAT, exFAT), it is read in its turn. */
+    int ctime_moved = ctime_ns ? !had_ctime || old_ctime != ctime_ns : had_ctime && !read_last(old_ctime, 1);
     /* Nor does a write through a memory map move any time of it on NTFS, but
      * the disk's journal has it: as good a sign. */
     int rewritten = !ctime_moved && c->said_rewritten;
@@ -4101,19 +4169,20 @@ static int scan_item(scan_ctx *c, const char *rel, const char *skey, const bd_st
          * programs do that, VeraCrypt containers by default): read it again
          * as a changed file. The same checksum is no new version. So is one
          * with the mark that says so (CTIME_RACY), one of which an older
-         * version was here, and, on a disk that keeps none, one of a kind
-         * that keeps its size and date (few, but big). A cloud file is never
-         * read here. */
+         * version was here, and, on a disk that keeps none, one whose turn
+         * it is, or that keeps its size and date (few, but big). A cloud
+         * file is never read here. */
         const unread_row *waits = had->flags & BD_KNOWN_UNREAD ? unread_find(c, node_id) : NULL;
-        int read_now = !st->online_only && (ctime_moved || (waits && waits->why >= BD_UNREAD_OLDER_NO) ||
-                                             ((!ctime_ns || c->on_fat) && keeps_size_and_date(rel)));
+        int read_now = !st->online_only && (ctime_moved || (waits && waits->why >= BD_UNREAD_OLDER_NO));
+        if (!read_now && !ctime_ns && !st->online_only && !online) {
+            turn = (c->bitrot || (had->flags & BD_KNOWN_TURN) || is_container(c->root, rel, st->size)) &&
+                   hash_on_record(c, had->version_id, on_record);
+            if (!turn) c->stats->files_by_date++;
+            read_now = turn;
+        }
         if (!read_now) {
             if ((had->flags & BD_KNOWN_UNREAD) && unread_clear(c, node_id) != 0) { free(key); return 1; }
-            /* One found damaged: where no change time is known, putting the
-             * right contents back with the old date leaves no other sign, so
-             * it is read again each time (they are few). */
-            int again = c->bitrot || (!ctime_ns && listed_damaged(c, node_id));
-            if (!again || st->online_only || !hash_on_record(c, had->version_id, on_record)) {
+            if (!c->bitrot || st->online_only || !hash_on_record(c, had->version_id, on_record)) {
                 if (was_deleted) count_back(c, was_deleted); /* back where it once was, as it was */
                 free(key);
                 return 0;
@@ -4128,7 +4197,9 @@ static int scan_item(scan_ctx *c, const char *rel, const char *skey, const bd_st
 
     hash_job j;
     memset(&j, 0, sizeof(j));
-    if (bitrot) memcpy(j.expect, on_record, sizeof(j.expect));
+    if (bitrot || turn) memcpy(j.expect, on_record, sizeof(j.expect));
+    j.turn = turn;
+    j.item = turn ? had->item : NULL;
     j.key = key;
     j.full = bd_path_join(c->root, rel);
     j.rel = bd_strdup(rel);
@@ -4242,6 +4313,70 @@ static const char *path_name(path_buf *b, const char *name, size_t len)
     return b->s;
 }
 
+/* A file as it was read last, and what reading it again costs. */
+typedef struct {
+    int64_t at, cost;
+    bd_known_item *item;
+} turn_of;
+
+static int cmp_turn(const void *a, const void *b)
+{
+    const turn_of *x = a, *y = b;
+    return x->at != y->at ? (x->at < y->at ? -1 : 1) : x->item < y->item ? -1 : x->item > y->item;
+}
+
+/* Marks the files that this scan reads again though they look as they were
+ * (BD_KNOWN_TURN). 0, or -1 out of memory. */
+static int turns_plan(scan_ctx *c)
+{
+    bd_known *k = &c->known;
+    sqlite3_stmt *q;
+    int64_t last = 0, total = 0;
+    if (sqlite3_prepare_v2(c->cat->db, "SELECT COALESCE(last_scan_ms,0) FROM sources WHERE id=?", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, c->source_id);
+        if (sqlite3_step(q) == SQLITE_ROW) last = sqlite3_column_int64(q, 0);
+        sqlite3_finalize(q);
+    }
+    if (bd_test_turn_least < 0) return 0;
+    turn_of *v = malloc((k->n + 1) * sizeof(*v));
+    int64_t *newest = calloc(k->n_f + 1, sizeof(*newest)); /* by folder: when a file in it was changed last */
+    if (!v || !newest) {
+        free(v);
+        free(newest);
+        return -1;
+    }
+    size_t n = 0;
+    for (size_t i = 0; i < k->n; i++) {
+        bd_known_item *it = &k->v[i];
+        if ((it->flags & (BD_KNOWN_DIR | BD_KNOWN_DELETED | BD_KNOWN_CLOUD | BD_KNOWN_CLOUD_CHANGED)) || !it->version_id) continue;
+        if (it->mtime_ns / 1000000 <= c->now_ms && it->mtime_ns > newest[it->folder]) newest[it->folder] = it->mtime_ns;
+        int64_t at = read_last(it->ctime_ns, (it->flags & BD_KNOWN_CTIME) != 0);
+        if (at > c->now_ms) at = 0; /* the PC's clock was ahead */
+        v[n++] = (turn_of){at, it->size + TURN_OPEN, it};
+        total += it->size + TURN_OPEN;
+    }
+    qsort(v, n, sizeof(*v), cmp_turn);
+    int64_t days = TURN_DAYS * (int64_t)86400000, since = last > 0 && c->now_ms > last ? c->now_ms - last : 0;
+    int64_t least = bd_test_turn_least ? bd_test_turn_least : TURN_LEAST;
+    int64_t share = since >= days / TURN_MOST ? total / TURN_MOST : (int64_t)((double)total * (double)since / (double)days);
+    int64_t left = share > least ? share : least, first = bd_test_turn_least ? 0 : TURN_RECENT, lately = c->now_ms - days;
+    for (size_t i = 0; i < n && first > 0; i++) {
+        if (newest[v[i].item->folder] / 1000000 < lately) continue;
+        first -= v[i].cost;
+        if (first > 0) v[i].item->flags |= BD_KNOWN_TURN;
+    }
+    /* The last one may be bigger than what is left: else a very big file
+     * would never have its turn. */
+    for (size_t i = 0; i < n && left > 0; i++) {
+        if (v[i].item->flags & BD_KNOWN_TURN) continue;
+        v[i].item->flags |= BD_KNOWN_TURN;
+        left -= v[i].cost;
+    }
+    free(v);
+    free(newest);
+    return 0;
+}
+
 typedef struct {
     scan_ctx *c;
     path_buf rel, key; /* key: as patterns are matched against it (skip_key) */
@@ -4264,6 +4399,10 @@ static int known_ready(walk_state *w)
     w->c->changes_then = sqlite3_total_changes64(w->c->cat->db);
     if (w->load_rc == -1) w->c->db_error = 1;
     if (w->load_rc == -2) w->nomem = 1;
+    if (!w->load_rc && w->c->no_ctime && !w->c->bitrot && turns_plan(w->c) != 0) {
+        w->nomem = 1;
+        return -2;
+    }
     return w->load_rc;
 }
 
@@ -4538,6 +4677,73 @@ static int seen_written(scan_ctx *c)
     return rc == SQLITE_DONE ? 0 : -1;
 }
 
+/* When the files read again that were as they had been were read
+ * (nodes.ctime_ns). How many rows that wrote; -1 on a database error. */
+static int64_t turns_written(scan_ctx *c)
+{
+    sqlite3_stmt *q = NULL;
+    int64_t n = 0;
+    int rc = SQLITE_DONE;
+    for (size_t i = 0; i < c->known.n && rc == SQLITE_DONE; i++) {
+        if (!(c->known.v[i].flags & BD_KNOWN_READ)) continue;
+        if (!q && sqlite3_prepare_v2(c->cat->db, "UPDATE nodes SET ctime_ns=?1 WHERE id=?2", -1, &q, NULL) != SQLITE_OK) return -1;
+        sqlite3_bind_int64(q, 1, -c->now_ms);
+        sqlite3_bind_int64(q, 2, c->known.v[i].id);
+        rc = sqlite3_step(q);
+        sqlite3_reset(q);
+        n++;
+    }
+    sqlite3_finalize(q);
+    return rc == SQLITE_DONE ? n : -1;
+}
+
+/* That the root's disk keeps no change times, for bd_source_by_date: written
+ * only when that changed. 0, or -1. */
+static int no_ctime_note(scan_ctx *c)
+{
+    char key[48], v[8];
+    snprintf(key, sizeof(key), "no_change_times.%lld", (long long)c->source_id);
+    int was = bd_setting_get(c->cat, key, v, sizeof(v));
+    return was == c->no_ctime ? 0 : c->no_ctime ? bd_setting_set(c->cat, key, "1") : bd_setting_del(c->cat, key);
+}
+
+int bd_source_by_date(bd_catalog *cat, int64_t source_id, int64_t *files)
+{
+    char key[48], v[8];
+    sqlite3_stmt *q;
+    if (files) *files = 0;
+    snprintf(key, sizeof(key), "no_change_times.%lld", (long long)source_id);
+    if (!cat || !bd_setting_get(cat, key, v, sizeof(v))) return 0;
+    if (files && sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM nodes n JOIN sources s ON s.id=n.source_id WHERE n.source_id=?1 AND n.is_dir=0 AND n.deleted=0"
+                                             " AND n.current_version_id IS NOT NULL AND n.cloud=0"
+                                             " AND (n.ctime_ns IS NULL OR (n.ctime_ns<" BD_STR(BD_CTIME_READ_AGAIN) " AND -n.ctime_ns<s.last_scan_ms))",
+                                    -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, source_id);
+        if (sqlite3_step(q) == SQLITE_ROW) *files = sqlite3_column_int64(q, 0);
+        sqlite3_finalize(q);
+    }
+    return 1;
+}
+
+bd_status bd_list_same_date(bd_catalog *cat, bd_same_date_fn fn, void *ctx)
+{
+    int64_t reads = cat ? cat->reads_failed : 0;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "SELECT n.id, s.name, n.rel_path, v.version_no,"
+                                    " EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.state='ok' AND " BD_SQL_USABLE("c") ")"
+                                    " FROM temp.same_date d JOIN nodes n ON n.id=d.node_id JOIN sources s ON s.id=n.source_id"
+                                    " JOIN versions v ON v.id=d.version_id WHERE n.deleted=0 ORDER BY s.name, n.rel_path",
+                           -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "list the files changed with their date kept");
+    while (bd_row(cat, q)) {
+        bd_same_date_info i = {sqlite3_column_int64(q, 0), (const char *)sqlite3_column_text(q, 1), (const char *)sqlite3_column_text(q, 2),
+                               sqlite3_column_int(q, 3), sqlite3_column_int(q, 4)};
+        if (fn(ctx, &i) != 0) break;
+    }
+    sqlite3_finalize(q);
+    return bd_rows_ok(cat, reads, BD_OK);
+}
+
 /* The root's files the catalog lists as online-only that this scan did
  * not find so (read now, or gone) are no longer listed; after a stopped
  * scan (walked), only those it walked. Nothing is written when there are
@@ -4776,7 +4982,7 @@ static int all_there(scan_ctx *c, int64_t seen, int64_t kept)
 static void note_missing(bd_catalog *cat, int64_t source_id, int missing, int64_t gone, int64_t fresh)
 {
     sqlite3_stmt *u;
-    const char *sql = missing ? "INSERT OR REPLACE INTO temp.missing_sources(source_id, files_gone, files_new) VALUES(?,?,?)"
+    const char *sql = missing ? "INSERT OR REPLACE INTO temp.missing_sources(source_id, files_gone, files_new, other_disk) VALUES(?1,?2,?3,0)"
                               : "DELETE FROM temp.missing_sources WHERE source_id=?";
     if (sqlite3_prepare_v2(cat->db, sql, -1, &u, NULL) != SQLITE_OK) return;
     sqlite3_bind_int64(u, 1, source_id);
@@ -4787,6 +4993,16 @@ static void note_missing(bd_catalog *cat, int64_t source_id, int missing, int64_
     sqlite3_step(u);
     sqlite3_finalize(u);
     if (!missing || gone > 0) bd_root_held_note(cat, source_id, missing ? gone : 0, missing ? fresh : 0);
+}
+
+/* The root is left as it was, as its path is on another disk now. */
+static void note_other_disk(bd_catalog *cat, int64_t source_id)
+{
+    sqlite3_stmt *u;
+    if (sqlite3_prepare_v2(cat->db, "INSERT OR REPLACE INTO temp.missing_sources(source_id, other_disk) VALUES(?,1)", -1, &u, NULL) != SQLITE_OK) return;
+    sqlite3_bind_int64(u, 1, source_id);
+    sqlite3_step(u);
+    sqlite3_finalize(u);
 }
 
 /* The user said the files of this root really were deleted: 1, and the
@@ -4926,6 +5142,8 @@ int bd_root_disk_there(bd_catalog *cat, int64_t source_id, const char *root)
         if ((up[0] == '\\' || up[0] == '/') && (up[1] == '\\' || up[1] == '/') && !strpbrk(up + 2, "/\\")) break;
         bd_stat_t st;
         if (bd_stat(up, &st) == 0 && st.is_dir) {
+            /* Another disk got its drive letter. */
+            if (cat && bd_root_disk_differs(cat, source_id, up)) break;
             if (parent && !was_top) there = holds_something(up);
             char *vtop = NULL;
             int detachable = 0;
@@ -4949,6 +5167,7 @@ static void note_root_top(bd_catalog *cat, int64_t source_id, const char *root)
     int detachable = 0;
     if (volume_top(root, &vtop, &detachable) != 0 || !vtop) return;
     int top = is_volume_top(root, vtop);
+    bd_root_note_place(cat, source_id, root, vtop);
     free(vtop);
     char key[48], val[8];
     snprintf(key, sizeof(key), "root_top.%lld", (long long)source_id);
@@ -5806,7 +6025,8 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
     c.source_id = source_id;
     c.root = root;
     char fs[16];
-    c.on_fat = bd_fs_name(root, fs, sizeof(fs)) == 0 && (strncmp(fs, "FAT", 3) == 0 || strcmp(fs, "exFAT") == 0);
+    c.no_ctime = !bd_change_time_as(rst.ctime_ns ? rst.ctime_ns : bd_change_time(root)) ||
+                 (bd_fs_name(root, fs, sizeof(fs)) == 0 && (strncmp(fs, "FAT", 3) == 0 || strcmp(fs, "exFAT") == 0));
     c.scan_ms = scan_ms;
     c.now_ms = now_ms;
     c.stats = stats;
@@ -5854,9 +6074,9 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
                           " THEN found_ms ELSE excluded.found_ms END,"
                           " version_id=excluded.version_id, found_hash=excluded.found_hash"},
         {&c.clear_damaged, "DELETE FROM damaged_files WHERE node_id=?"},
-        {&c.is_damaged, "SELECT 1 FROM damaged_files WHERE node_id=?"},
         {&c.note_online, "UPDATE nodes SET cloud=?2 WHERE id=?1"},
         {&c.note_link, "INSERT OR REPLACE INTO temp.links(source_id, rel_path, target, is_dir) VALUES(?,?,?,?)"},
+        {&c.note_same_date, "INSERT OR IGNORE INTO temp.same_date(node_id, version_id) VALUES(?,?)"},
         {&c.set_ctime, "UPDATE nodes SET ctime_ns=?2 WHERE id=?1"},
         /* Unread before too: keep when that was first found. */
         {&c.note_unread, "UPDATE nodes SET unread_ms=CASE WHEN unread<>0 THEN unread_ms ELSE ?4 END, unread_size=?3,"
@@ -5975,7 +6195,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
         if (!partial_keepable(&c)) {
             bd_exec(cat, "ROLLBACK");
             *stats = before;
-        } else if (seen_written(&c) != 0 || drop_online(&c, 1) != 0 || unread_folders_keep(&c, 0) != 0 ||
+        } else if (seen_written(&c) != 0 || turns_written(&c) < 0 || drop_online(&c, 1) != 0 || unread_folders_keep(&c, 0) != 0 ||
                    bd_setting_set(cat, stop_key, "1") != 0 || note_root_scan(&c, 0, &before) != 0 ||
                    bd_commit(cat) != 0) {
             bd_exec(cat, "ROLLBACK");
@@ -6103,7 +6323,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
      * scanned is bookkeeping, no change to save of its own
      * (bd_catalog_defer_bookkeeping). Not so for a root's first scan, or
      * for one that finishes a stopped scan. */
-    int64_t quiet = -1;
+    int64_t quiet = -1, turns = 0;
     if (s == BD_OK && !resumed && !c.checkpointed && sqlite3_txn_state(cat->db, "main") != SQLITE_TXN_WRITE) {
         sqlite3_stmt *lq;
         if (sqlite3_prepare_v2(cat->db, "SELECT COALESCE(last_scan_ms,0) FROM sources WHERE id=?", -1, &lq, NULL) == SQLITE_OK) {
@@ -6121,10 +6341,11 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
             sqlite3_step(u);
             sqlite3_finalize(u);
         }
+        if (no_ctime_note(&c) != 0 || (turns = turns_written(&c)) < 0) s = bd_fail_db(cat, "record scan results");
         if (note_root_scan(&c, 1, &before) != 0 || (journaled && journal_keep(&c, &journal) != 0) || journal_note(&c) != 0) s = bd_fail_db(cat, "record scan results");
         if ((resumed || c.checkpointed) && bd_setting_del(cat, stop_key) != 0) s = bd_fail_db(cat, "record scan results");
     }
-    if (quiet >= 0) quiet = sqlite3_total_changes64(cat->db) == quiet + 2 + journaled ? quiet + 2 + journaled : -1;
+    if (quiet >= 0) quiet = sqlite3_total_changes64(cat->db) == quiet + 2 + journaled + turns ? quiet + 2 + journaled + turns : -1;
     if (s == BD_OK && (quiet >= 0 ? bd_commit_bookkeeping(cat, quiet) : bd_commit(cat)) != 0) s = bd_fail_db(cat, "commit scan");
     if (s != BD_OK) bd_exec(cat, "ROLLBACK");
 
@@ -7526,75 +7747,6 @@ bd_status bd_scan(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn log, void *lo
     return bd_scan_ex(cat, NULL, stats, log, log_ctx);
 }
 
-/* A disk's own identity, as read this session for the volume key. */
-struct disk_seen {
-    char *key;
-    int rc;
-    bd_drive_hw hw;
-};
-
-int (*bd_test_volume_key)(const char *root, char *out, size_t cap) = NULL;
-
-void bd_scan_forget_disks(bd_catalog *cat)
-{
-    for (size_t i = 0; i < cat->n_disks_seen; i++) free(cat->disks_seen[i].key);
-    free(cat->disks_seen);
-    cat->disks_seen = NULL;
-    cat->n_disks_seen = 0;
-}
-
-/* The disk each backup root is on (sources.disk_id): a drive on the same
- * disk does not count as a copy. A root not found keeps the one it was on.
- * Only what the disk says of itself is read, no health. A disk that says its
- * serial number is read once while the catalog is open, for as long as the
- * volume is as it was (another one at the same drive letter is read again);
- * one that says none goes by what is plugged in beside it now, so it is read
- * each time. */
-static void note_root_disks(bd_catalog *cat, const void *roots, size_t n)
-{
-    typedef struct { int64_t id; char *path; } src;
-    const src *list = roots;
-    /* A root held back because its folder lacks its files (emptied, or a
-     * disk not mounted there): the disk read there now is not the root's,
-     * so the one it was on is kept (critique 0.25.0, 61). */
-    sqlite3_stmt *held = NULL;
-    if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM temp.missing_sources WHERE source_id=? AND files_gone>0", -1, &held, NULL) !=
-        SQLITE_OK)
-        held = NULL;
-    for (size_t i = 0; i < n; i++) {
-        bd_stat_t rst;
-        if (!list[i].path || bd_stat(list[i].path, &rst) != 0 || !rst.is_dir) continue;
-        if (held) {
-            sqlite3_reset(held);
-            sqlite3_bind_int64(held, 1, list[i].id);
-            int is_held = sqlite3_step(held) == SQLITE_ROW;
-            sqlite3_reset(held);
-            if (is_held) continue;
-        }
-        char key[1024];
-        int keyed = (bd_test_volume_key ? bd_test_volume_key(list[i].path, key, sizeof(key))
-                                        : bd_drive_volume_key(list[i].path, key, sizeof(key))) == 0;
-        struct disk_seen *d = NULL, now;
-        for (size_t k = 0; keyed && k < cat->n_disks_seen; k++)
-            if (strcmp(cat->disks_seen[k].key, key) == 0) d = &cat->disks_seen[k];
-        if (!d) {
-            memset(&now, 0, sizeof(now));
-            now.rc = bd_test_hw_read ? bd_test_hw_read(list[i].path, &now.hw) : bd_drive_hw_identity(list[i].path, &now.hw);
-            d = &now;
-            struct disk_seen *more = keyed && now.rc == 0 && bd_serial_tells(now.hw.serial)
-                                         ? realloc(cat->disks_seen, (cat->n_disks_seen + 1) * sizeof(*more)) : NULL;
-            if (more) {
-                cat->disks_seen = more;
-                more[cat->n_disks_seen] = now;
-                more[cat->n_disks_seen].key = bd_strdup(key);
-                if (more[cat->n_disks_seen].key) d = &more[cat->n_disks_seen++];
-            }
-        }
-        if (d->rc == 0 || d->hw.disk_now[0]) bd_disk_resolve(cat, 0, list[i].id, list[i].path, &d->hw, 1, NULL);
-    }
-    sqlite3_finalize(held);
-}
-
 /* A file whose place a folder of the same name took, and that is found
  * nowhere else. */
 static void say_kind_changed(bd_catalog *cat, bd_log_fn log, void *log_ctx)
@@ -7741,7 +7893,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
      * nothing in them is marked deleted. */
     if (sqlite3_prepare_v2(cat->db, "SELECT id, path, COALESCE(scan_mark,0), active FROM sources ORDER BY id", -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list backup roots");
-    typedef struct { int64_t id; char *path; } src;
+    typedef struct { int64_t id; char *path; int held; } src; /* held: another disk is at its path */
     src *list = NULL;
     size_t len = 0;
     int64_t now_ms = bd_now_ms(), scan_ms = now_ms;
@@ -7759,6 +7911,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
         list = nl;
         list[len].id = sqlite3_column_int64(q, 0);
         list[len].path = bd_strdup((const char *)sqlite3_column_text(q, 1));
+        list[len].held = 0;
         len++;
     }
     sqlite3_finalize(q);
@@ -7776,7 +7929,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
     }
     bd_progress_begin(cat, bitrot ? "bit-rot scan" : "scan", expect, bitrot ? expect_bytes : 0);
     bd_exec(cat, "DELETE FROM temp.in_use; DELETE FROM temp.bitrot_unread; DELETE FROM temp.scan_new; DELETE FROM temp.scan_gone;"
-                 " DELETE FROM temp.scan_kind; DELETE FROM temp.root_shifts; DELETE FROM temp.left_out_was;");
+                 " DELETE FROM temp.scan_kind; DELETE FROM temp.same_date; DELETE FROM temp.root_shifts; DELETE FROM temp.left_out_was;");
     /* Moved files a scan stopped before matching (moves_left): the files
      * it, or one after it, found new and gone are looked at again. */
     char left_at[32];
@@ -7799,45 +7952,89 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
     if (!only_in_use)
         bd_exec(cat, "INSERT INTO temp.left_out_was(ident, made_ns, mtime_ns, is_dir, source_id, path_key, own, line, rel_path)"
                      " SELECT ident, made_ns, mtime_ns, is_dir, source_id, path_key, own, line, rel_path FROM left_out_items");
-    /* A root's folder is where it was last; a root that is not there is
-     * looked for by its files, and pointed at the one place holding them.
-     * So is a root kept as it was typed from the current folder (by 0.13.0
-     * and older), which then gets its full path. */
-    for (size_t i = 0; i < len && !only_in_use; i++) {
+    /* A root's folder is where it was last, on the disk it was on: the disk
+     * there now is held against that first, as a drive letter goes to the
+     * next disk plugged in (rootdisk.c). A root whose disk is elsewhere now
+     * goes with it. One that is not there is looked for by its files, and
+     * pointed at the one place holding them, unless that is on another disk
+     * than its own. So is a root kept as it was typed from the current
+     * folder (by 0.13.0 and older), which then gets its full path. */
+    for (size_t i = 0; i < len; i++) {
         bd_stat_t rst;
         int full = list[i].path && bd_path_is_full(list[i].path);
-        if (!list[i].path || (full && bd_stat(list[i].path, &rst) == 0 && rst.is_dir)) continue;
-        /* A root that waits for its disk is on that disk: a copy of it
-         * somewhere else is not it. */
+        if (!list[i].path) continue;
+        if (full && bd_stat(list[i].path, &rst) == 0 && rst.is_dir) {
+            if (bd_root_disk_at(cat, list[i].id, list[i].path) != BD_ROOT_DISK_OTHER) continue;
+            list[i].held = 1;
+        }
+        if (only_in_use) continue;
         char wkey[48], wval[8];
         snprintf(wkey, sizeof(wkey), "wait_disk.%lld", (long long)list[i].id);
-        if (full && bd_setting_get(cat, wkey, wval, sizeof(wval)) && !bd_root_disk_there(cat, list[i].id, list[i].path)) continue;
+        int waits = bd_setting_get(cat, wkey, wval, sizeof(wval));
+        char *p = full ? bd_root_own_place(cat, list[i].id, list[i].path) : NULL;
+        if (p && bd_root_follow(cat, list[i].id, p) == BD_OK) {
+            bd_logf(log, log_ctx, "backup root %s is now at %s: its disk is there now", list[i].path, p);
+            stats->roots_found++;
+            free(list[i].path);
+            list[i].path = p;
+            list[i].held = 0;
+            continue;
+        }
+        free(p);
+        if (list[i].held && !bd_source_other_disk(cat, list[i].id)) {
+            list[i].held = 0;
+            continue;
+        }
+        if (list[i].held) {
+            stats->roots_missing++;
+            note_other_disk(cat, list[i].id);
+            if (waits) {
+                stats->roots_waiting++;
+                bd_logf(log, log_ctx, "backup root %s waits for its disk to be plugged in (another disk is there now); skipped (nothing marked "
+                                      "deleted)", list[i].path);
+                continue;
+            }
+            stats->roots_other_disk++;
+            bd_logf(log, log_ctx, "backup root %s is on another disk now than the one it was on, so the folder there may be an older copy of it: "
+                                  "left as it was (nothing marked deleted, nothing backed up). Plug in the disk it was on, or if its files are "
+                                  "on this disk now, point the root at %s with root-move", list[i].path, list[i].path);
+            continue;
+        }
+        /* A root that waits for its disk is on that disk: a copy of it
+         * somewhere else is not it. */
+        if (full && waits && !bd_root_disk_there(cat, list[i].id, list[i].path)) continue;
         int64_t found = 0, checked = 0, sure_found = 0, sure_checked = 0;
         int places = 0;
-        char *p = bd_source_find(cat, list[i].id, &found, &checked, &places);
+        p = bd_source_find(cat, list[i].id, &found, &checked, &places);
+        /* Nor is a copy on another disk than the root's. */
+        int other = p && bd_root_disk_differs(cat, list[i].id, p);
         /* Pointed there without asking only when nearly every file is
          * there and a few hold their contents; otherwise the user is asked
          * (the root stays missing, and the window offers the folders). */
-        int sure = p && places == 1 && bd_source_place_sure(cat, list[i].id, p, &sure_found, &sure_checked);
+        int sure = p && !other && places == 1 && bd_source_place_sure(cat, list[i].id, p, &sure_found, &sure_checked);
+        /* Where it was, to say so if that folder comes back. */
+        char *was = sure && full ? bd_root_moved_text(cat, list[i].id, list[i].path) : NULL;
         if (sure && bd_source_relocate(cat, list[i].id, p) == BD_OK) {
             bd_logf(log, log_ctx, "backup root %s is now at %s: found it there by its files (%lld of %lld checked, and the "
                                   "contents of the smallest ones)",
                     list[i].path, p, (long long)sure_found, (long long)sure_checked);
             stats->roots_found++;
-            /* Where it was, to say so if that folder comes back. */
-            if (full) {
-                char key[48];
-                snprintf(key, sizeof(key), "moved_from.%lld", (long long)list[i].id);
-                bd_setting_set(cat, key, list[i].path);
-            }
+            bd_root_note_moved(cat, list[i].id, was);
+            free(was);
             free(list[i].path);
             list[i].path = p;
             continue;
         }
+        free(was);
         if (p && places > 1)
             bd_logf(log, log_ctx, "backup root %s is not where it was, and %lld folders hold its files, so none was picked: "
                                   "say where it is now. One is %s (%lld of %lld checked)",
                     list[i].path, (long long)places, p, (long long)found, (long long)checked);
+        else if (other)
+            bd_logf(log, log_ctx, "backup root %s is not where it was, and the disk it was on is not plugged in. %s holds its files (%lld of %lld "
+                                  "checked), but on another disk, so it may be a copy of the root: plug in its disk, or if the root is there "
+                                  "now, point it there",
+                    list[i].path, p, (long long)found, (long long)checked);
         else if (p)
             bd_logf(log, log_ctx, "backup root %s is not where it was. %s holds %lld of the %lld of its files checked, which is "
                                   "not enough to point the root there without asking: say where it is now",
@@ -7848,10 +8045,10 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
      * holding them: say so, as only one of the two is backed up. */
     for (size_t i = 0; i < len && !only_in_use; i++) {
         int back = 0;
-        char *old = bd_source_old_place(cat, list[i].id, &back);
+        char *old = list[i].held ? NULL : bd_source_old_place(cat, list[i].id, &back);
         if (old && back) {
             stats->roots_back++;
-            bd_logf(log, log_ctx, "the folder backup root %s was in before, %s, is there again and holds its files: only %s "
+            bd_logf(log, log_ctx, "backup root %s was in another folder before, and that is plugged in or there again: %s. Only %s "
                                   "is backed up. If %s is the real one, point the root back there",
                     list[i].path, old, list[i].path, old);
         }
@@ -7898,6 +8095,10 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
             break;
         }
         if (only_in_use && !files.n) continue;
+        if (list[i].held) {
+            in_use_files_free(&files);
+            continue;
+        }
         bd_logf(log, log_ctx, "scanning %s", list[i].path);
         bd_scan_stats before = *stats;
         s = scan_source(cat, &skip, bitrot, pool, list[i].id, list[i].path, scan_ms, now_ms, only_in_use ? &files : NULL, stats, log,
@@ -7918,7 +8119,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
     if (pool) pool_stop(pool);
     free(pool);
     skip_free(&skip);
-    if (!only_in_use) note_root_disks(cat, list, len);
+    for (size_t i = 0; i < len && !only_in_use; i++) bd_root_note_disk(cat, list[i].id, list[i].path);
     for (size_t i = 0; i < len; i++) free(list[i].path);
     free(list);
     for (size_t i = 0; i < iu.n; i++) free(iu.path[i]);
@@ -7997,7 +8198,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
     }
     /* Not the roots that wait for their disk as asked, nor one that is there
      * but emptied: each has its own line (full pass 0.23.0, U145). */
-    int64_t not_found = stats->roots_missing - stats->roots_waiting - stats->roots_emptied;
+    int64_t not_found = stats->roots_missing - stats->roots_waiting - stats->roots_emptied - stats->roots_other_disk;
     if (not_found > 0)
         bd_logf(log, log_ctx, "%lld backup root(s) could not be found; nothing in them was marked deleted", (long long)not_found);
     if (s == BD_OK && !only_in_use) bd_recover_lacks_known(cat);

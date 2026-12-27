@@ -271,7 +271,10 @@ static int unread_cb(void *ctx, const bd_catalog_copy_info *info)
     bd_dbheader h;
     char line[17];
     if (u->found || info->saved_ms <= u->after_ms) return u->found;
-    if (!bd_catalog_copy_is_damaged(u->cat, info->revision, info->saved_ms) && bd_dbh_read(info->path, &h) != BD_DBH_DAMAGED) return 0;
+    if (!bd_catalog_copy_is_damaged(u->cat, info->revision, info->saved_ms)) {
+        int d = bd_dbh_read(info->path, &h);
+        if (d != BD_DBH_DAMAGED && d != BD_DBH_NOT_OURS) return 0;
+    }
     const char *name = info->path + strlen(info->path);
     while (name > info->path && name[-1] != '/' && name[-1] != '\\') name--;
     int64_t number = bd_copy_name(name, line, sizeof(line));

@@ -502,56 +502,6 @@ int bd_none_left(const bd_copies_found *f)
     return f->looked > 0 && (!f->there || (f->read > 0 && f->wrong == f->read && (f->read >= 3 || f->read >= f->there)));
 }
 
-/* A list on the drive, looked at as the open database's is: into l, whose
- * looker_end is not called. 1 when something replaced what it has there. */
-static int look_other(const looker *k, int list, looker *l)
-{
-    *l = *k;
-    l->beside = NULL;
-    l->n_beside = l->n_read = l->n_seen = l->read_errors = 0;
-    l->untold = l->may_gone = l->may_other = 0;
-    memset(&l->f, 0, sizeof(l->f));
-    l->reads = (bd_says_reads){LOOK_READ_MORE, 0, LOOK_READ_BYTES, bd_now_ms() + LOOK_READ_MORE_MS};
-    looker_list(l, list);
-    look_sample(l);
-    look_inside(l, LOOK_READ, LOOK_READ_MS, NULL);
-    if (l->f.wrong) look_inside(l, LOOK_READ_MORE, LOOK_READ_MORE_MS, NULL);
-    weigh(l);
-    beside_forget_list(l);
-    return bd_looks_replaced(&l->f);
-}
-
-void bd_media_find_copies(bd_catalog *cat, int64_t media_id, const char *root, bd_copies_found *out)
-{
-    looker k, l;
-    memset(out, 0, sizeof(*out));
-    if (looker_begin(&k, cat, media_id, root) == 0) {
-        look_sample(&k);
-        look_inside(&k, LOOK_READ, LOOK_READ_MS, NULL);
-        weigh(&k);
-        *out = k.f;
-        for (int i = 1; i < bd_drive_says_lists(k.says) && !bd_looks_replaced(out); i++) {
-            if (look_other(&k, i, &l)) *out = l.f;
-            else {
-                /* What only the drive's own list has shows that it is that drive too. */
-                out->looked += l.f.looked;
-                out->there += l.f.there;
-                out->read += l.f.read;
-                out->wrong += l.f.wrong;
-            }
-        }
-    }
-    looker_end(&k);
-}
-
-int64_t bd_media_copies_present(bd_catalog *cat, int64_t media_id, const char *root, int64_t *looked)
-{
-    bd_copies_found f;
-    bd_media_find_copies(cat, media_id, root, &f);
-    if (looked) *looked = f.looked;
-    return bd_none_left(&f) ? 0 : f.there - f.wrong > 0 ? f.there - f.wrong : f.there ? 1 : 0;
-}
-
 /* ---- The copy of the database on it --------------------------------------- */
 
 typedef struct { int64_t rev; int state; } last_db; /* state: 0 not there, 1 reads as one, -1 it does not, -2 it cannot be read */
@@ -614,14 +564,14 @@ static int look_every(looker *k, bd_copy_marks *marks)
     k->f.unreadable = unreadable;
     k->f.replaced = replaced;
     char *no_folder = NULL; /* a folder that is not there, with its slash: nothing in it is */
-    if (sqlite3_prepare_v2(k->cat->db,
+    if (sqlite3_prepare_v2(k->db,
                            /* One found damaged does not count as it is: a backup may
                             * have moved it aside to write it again. */
                            "SELECT " LOOK_COLS " FROM copies c JOIN versions v ON v.id=c.version_id WHERE c.media_id=? AND c.state='ok'"
                            " ORDER BY c.path_on_media",
                            -1, &q, NULL) != SQLITE_OK)
         return -1;
-    sqlite3_bind_int64(q, 1, k->media_id);
+    sqlite3_bind_int64(q, 1, k->media);
     while (!stopped && bd_row(k->cat, q)) {
         const char *rel = (const char *)sqlite3_column_text(q, 0);
         int is;
@@ -697,6 +647,60 @@ static int look_apart(looker *k, bd_copy_marks *marks)
         sqlite3_finalize(t);
     }
     return bad ? -1 : 0;
+}
+
+/* A list on the drive, looked at as the open database's is: into l, whose
+ * looker_end is not called. 1 when something replaced what it has there. */
+static int look_other(const looker *k, int list, looker *l)
+{
+    *l = *k;
+    l->beside = NULL;
+    l->n_beside = l->n_read = l->n_seen = l->read_errors = 0;
+    l->untold = l->may_gone = l->may_other = 0;
+    memset(&l->f, 0, sizeof(l->f));
+    l->reads = (bd_says_reads){LOOK_READ_MORE, 0, LOOK_READ_BYTES, bd_now_ms() + LOOK_READ_MORE_MS};
+    looker_list(l, list);
+    look_sample(l);
+    look_inside(l, LOOK_READ, LOOK_READ_MS, NULL);
+    if (l->f.wrong) look_inside(l, LOOK_READ_MORE, LOOK_READ_MORE_MS, NULL);
+    weigh(l);
+    if (l->f.gone || l->f.longer || l->f.shorter || l->f.wrong) {
+        look_every(l, NULL);
+        weigh(l);
+    }
+    beside_forget_list(l);
+    return bd_looks_replaced(&l->f);
+}
+
+void bd_media_find_copies(bd_catalog *cat, int64_t media_id, const char *root, bd_copies_found *out)
+{
+    looker k, l;
+    memset(out, 0, sizeof(*out));
+    if (looker_begin(&k, cat, media_id, root) == 0) {
+        look_sample(&k);
+        look_inside(&k, LOOK_READ, LOOK_READ_MS, NULL);
+        weigh(&k);
+        *out = k.f;
+        for (int i = 1; i < bd_drive_says_lists(k.says) && !bd_looks_replaced(out); i++) {
+            if (look_other(&k, i, &l)) *out = l.f;
+            else {
+                /* What only the drive's own list has shows that it is that drive too. */
+                out->looked += l.f.looked;
+                out->there += l.f.there;
+                out->read += l.f.read;
+                out->wrong += l.f.wrong;
+            }
+        }
+    }
+    looker_end(&k);
+}
+
+int64_t bd_media_copies_present(bd_catalog *cat, int64_t media_id, const char *root, int64_t *looked)
+{
+    bd_copies_found f;
+    bd_media_find_copies(cat, media_id, root, &f);
+    if (looked) *looked = f.looked;
+    return bd_none_left(&f) ? 0 : f.there - f.wrong > 0 ? f.there - f.wrong : f.there ? 1 : 0;
 }
 
 static void say_look(const looker *k, const char *label, int hit, int news, bd_log_fn log, void *log_ctx)

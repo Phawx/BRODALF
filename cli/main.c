@@ -2008,8 +2008,14 @@ static int say_mass_past(bd_catalog *cat, int64_t source_id, const char *rel)
     if (bd_list_mass_past(cat, source_id, rel, p, MASS_PAST_SHOWN, &n) != BD_OK) return 0;
     for (int i = 0; i < n; i++) {
         char day[48];
-        format_day(p[i].changed_ms, day, sizeof(day));
-        printf("%s changed or gone by the scan of %s, more than usual, and %s backed up like that. Your\n"
+        format_day(p[i].unasked ? p[i].before_ms : p[i].changed_ms, day, sizeof(day));
+        if (p[i].unasked)
+            printf("%s rewritten or replaced from the scan of %s on, and %s backed up like that without a word,\n"
+                   "as each time it was too few to warn about. They look encrypted since, as ransomware leaves files. Your\n"
+                   "drives still hold %s as before. If that was not you, this brings every file back as it was then;\n"
+                   "what is newer is not in it, and nothing is overwritten:\n",
+                   count_of(p[i].files, "file was", "files were"), day, p[i].files == 1 ? "was" : "were", p[i].files == 1 ? "it" : "them");
+        else printf("%s changed or gone by the scan of %s, more than usual, and %s backed up like that. Your\n"
                "drives still hold %s as before. If you did not make that change, this brings every file\n"
                "back as it was then; what is newer is not in it, and nothing is overwritten:\n",
                count_of(p[i].files, "file was", "files were"), day, p[i].files == 1 ? "was" : "were", p[i].files == 1 ? "it" : "them");
@@ -2039,7 +2045,9 @@ static void say_change_brought(bd_catalog *cat)
     if ((bd_behind_get(cat, 0, &b) == BD_OK && b.change_ms) || bd_list_mass_past(cat, 0, NULL, &p, 1, &n) != BD_OK || !n || !p.brought || bd_is_old(p.changed_ms, 90 * 86400000LL)) return;
     format_day(p.changed_ms, day, sizeof(day));
     printf("%s changed or gone at once by the scan of %s, and backed up like that: if that was not you, this\n"
-           "says how to get %s back as before:  brodalf-cli changed %s\n", count_of(p.files, "file was", "files were"), day, p.files == 1 ? "it" : "them", CATT("<database>"));
+           "says how to get %s back as before:  brodalf-cli changed %s\n"
+           "if you made the change yourself, this says so no more:  brodalf-cli catch-up %s --accept-changes\n",
+           count_of(p.files, "file was", "files were"), day, p.files == 1 ? "it" : "them", CATT("<database>"), CATT("<database>"));
 }
 
 /* restore and restore-plan: --changed and --before (U27, U28). 0, or a
@@ -12995,6 +13003,9 @@ static int run(int argc, char **argv)
                 if (s == BD_ERR_CANCELLED) return stopped(cat, "catch-up");
                 if (s != BD_OK) return fail(cat, s, "cannot scan");
             }
+        } else if (take && !keep) {
+            if (bd_mass_past_mine(cat) != BD_OK) return die(cat, "cannot remember that the change was yours");
+            SAVE_FIRST();
         } else if (all || lacked) {
             if (bd_behind_keep(cat, source_id) != BD_OK) return die(cat, "cannot keep the files as they are");
         }

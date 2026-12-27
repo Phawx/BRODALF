@@ -6697,6 +6697,12 @@ static int past_back(bd_catalog *cat, int64_t source_id, const char *prefix, bd_
     return rc;
 }
 
+bd_status bd_mass_past_mine(bd_catalog *cat)
+{
+    return bd_exec(cat, "UPDATE alarms SET how=" BD_STR(BD_ALARM_HERE) " WHERE accepted_job IS NOT NULL AND how<>" BD_STR(BD_ALARM_HERE)) == 0
+               ? BD_OK : bd_fail_db(cat, "remember that the change was yours");
+}
+
 bd_status bd_list_mass_past(bd_catalog *cat, int64_t source_id, const char *rel_prefix, bd_mass_past *out, int cap, int *n)
 {
     past_span v[PAST_SPANS];
@@ -6720,8 +6726,11 @@ bd_status bd_list_mass_past(bd_catalog *cat, int64_t source_id, const char *rel_
                             " GROUP BY nid) c JOIN nodes n ON n.id=c.nid WHERE ?3=?3 AND " BD_SQL_ACTIVE("n"),
                        v[i].first, v[i].last, 0, &p.files, &p.files_deleted) != 0 ||
               past_earlier(cat, &v[i], &p, NULL) != 0 || past_back(cat, source_id, prefix, &p) != 0;
+        if (!bad) bad = past_ask(cat, "SELECT COUNT(*) FROM nodes n JOIN versions v ON v.id=n.current_version_id WHERE n.is_dir=0 AND n.deleted=0 AND v.version_no=1 AND v.looks>=" BD_STR(LOOKS_OTHER)
+                                      " AND v.first_job>=?1 AND v.first_job<?2 AND (?3=0 OR n.source_id=?3) AND " BD_SQL_ACTIVE("n") " AND " OF_A_CHANGE("v.first_job"),
+                                 v[i].first, v[i].last, source_id, &p.files_came, NULL) != 0;
         /* A few are what is left of one that was undone. */
-        if (!bad && p.files_back + p.files_later >= (source_id || *prefix ? 1 : BURST_MIN_FILES)) out[(*n)++] = p;
+        if (!bad && p.files_back + p.files_later + (*prefix ? 0 : p.files_came) >= (source_id || *prefix ? 1 : BURST_MIN_FILES)) out[(*n)++] = p;
     }
     free(prefix);
     return bad ? bd_fail_db(cat, "look for changes of many files that were backed up") : BD_OK;
@@ -9634,7 +9643,7 @@ static bd_status restore_before_here(bd_catalog *cat, int64_t source_id, const c
         if (!more) break;
         int64_t n = 0;
         if (to && bd_source_at(cat, to) == last && (s = bd_behind_before(cat, last, prefix, before_ms, &n)) == BD_OK && n)
-            bd_logf(log, log_ctx, n == 1 ? "%lld file is taken from now on as it was before many files changed at once" : "%lld files are taken from now on as they were before many files changed at once", (long long)n);
+            bd_logf(log, log_ctx, n == 1 ? "%lld file is taken as it was before many files changed at once" : "%lld files are taken as they were before many files changed at once", (long long)n);
         free(to);
     }
     return s;

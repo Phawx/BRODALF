@@ -2139,6 +2139,8 @@ typedef struct {
     int64_t files_earlier; /* how many those scans found rewritten, or gone with others in their place */
     int64_t files_back;    /* how many files changed_only with before_ms brings back, of source_id and rel_prefix */
     int64_t files_later;   /* and how many it leaves out, as they changed again after (bd_list_changed_later) */
+    int64_t files_came;    /* how many files without a known type came with it and are among those there now, of source_id: what a
+                              restore of what is there now brings too, beside the files they took the place of */
     int unasked;           /* nobody was ever asked about it: found by looking back through the jobs of a database that
                               was recovered or taken in, as files that look encrypted since */
     int brought;           /* it came with a copy of the database, by a recovery or a take-in */
@@ -2148,6 +2150,9 @@ typedef struct {
  * any) and rel_prefix ("" or NULL: all of it) had then can still be brought
  * back: not one that was undone since. */
 bd_status bd_list_mass_past(bd_catalog *cat, int64_t source_id, const char *rel_prefix, bd_mass_past *out, int cap, int *n);
+/* The person says that they made those there were: bd_mass_past.unasked and
+ * brought are 0 from then on. The way back stays. */
+bd_status bd_mass_past_mine(bd_catalog *cat);
 /* The files a restore with changed_only and before_ms leaves out, as
  * "<root>/<path>" by name: they hold something else than before the change of
  * many files that began then, but what they hold now came after that change

@@ -1517,11 +1517,17 @@ static int change_undo(bd_catalog *cat, int64_t source_id, const char *prefix, i
         "  WHERE n.is_dir=0 AND n.left_out=0 AND " BD_SQL_ACTIVE("n") " AND " SCOPE
         "   AND CASE WHEN n.deleted THEN EXISTS(SELECT 1 FROM temp.undo_job uj WHERE uj.job=n.since AND uj.src IN (0,n.source_id))"
         "    ELSE " EV_OF("cv", "n") " AND (" BD_SQL_BEHIND("n") " OR EXISTS(SELECT 1 FROM settings ks WHERE ks.key='" KEY "'||n.source_id)) END AND ?3=?3",
+        /* Still here, and gone there by the change alone: with a later version
+         * from before that, which was never here. */
+        "INSERT OR IGNORE INTO temp.undo SELECT n.id, gv.id, 2, 0 FROM parted d JOIN nodes n ON n.id=d.node_id JOIN versions cv ON cv.id=n.current_version_id JOIN versions gv ON gv.id="
+        "  (SELECT ov.id FROM versions ov WHERE ov.node_id=n.id AND NOT " EV_OF("ov", "n") " AND ov.first_job>cv.first_job AND " BD_SQL_RESTORABLE_OWN("ov.id") " ORDER BY ov.first_job DESC LIMIT 1)"
+        "  WHERE d.kind=" BD_STR(BD_PARTED_DELETED) " AND n.deleted=0 AND n.unread=0 AND " SCOPE
+        "   AND EXISTS(SELECT 1 FROM past gp JOIN temp.undo_job uj ON uj.job=gp.from_job AND uj.src IN (0,n.source_id) WHERE gp.node_id=n.id AND gp.state&" BD_STR(BD_PAST_DELETED) "<>0) AND ?3=?3",
         /* Gone all the same, or new with the change: nothing to go back to. */
-        "DELETE FROM temp.undo WHERE v IS NULL AND (was_gone OR id IN (SELECT n.id FROM nodes n WHERE n.unread=" BD_STR(BD_UNREAD_OLDER_NO) "))",
+        "DELETE FROM temp.undo WHERE v IS NULL AND (was_gone<>0 OR id IN (SELECT n.id FROM nodes n WHERE n.unread=" BD_STR(BD_UNREAD_OLDER_NO) "))",
         "UPDATE nodes SET deleted=1, deleted_ack=1, unread=0, unread_size=NULL, unread_ms=NULL WHERE id IN (SELECT id FROM temp.undo WHERE v IS NULL)",
-        "UPDATE nodes SET deleted=0, deleted_ack=0, unread=CASE WHEN u.unknown THEN 0 WHEN u.was_gone THEN " BD_STR(BD_UNREAD_MISSING_NO) " ELSE unread END,"
-        "  unread_size=CASE WHEN u.unknown OR u.was_gone THEN NULL ELSE unread_size END, unread_ms=CASE WHEN u.unknown OR u.was_gone THEN NULL ELSE unread_ms END,"
+        "UPDATE nodes SET deleted=0, deleted_ack=0, unread=CASE WHEN u.unknown THEN 0 WHEN u.was_gone=1 THEN " BD_STR(BD_UNREAD_MISSING_NO) " WHEN u.was_gone THEN " BD_STR(BD_UNREAD_OLDER_NO) " ELSE unread END,"
+        "  unread_size=CASE WHEN u.unknown OR u.was_gone=1 THEN NULL WHEN u.was_gone THEN nodes.size ELSE unread_size END, unread_ms=CASE WHEN u.unknown OR u.was_gone THEN NULL ELSE unread_ms END,"
         "  ctime_ns=" BD_STR(BD_CTIME_READ_AGAIN) ", current_version_id=v.id, size=v.size, mtime_ns=v.mtime_ns, data_size=NULL, data_bytes=NULL"
         "  FROM temp.undo u JOIN versions v ON v.id=u.v WHERE nodes.id=u.id",
         /* The folders they are in. */
@@ -1607,11 +1613,12 @@ bd_status bd_catch_up_ex(bd_catalog *cat, int64_t source_id, bd_change_way chang
     bd_marked_retry(cat, source_id, &behind, log, log_ctx);
     int64_t undone = 0;
     if (change == BD_CHANGE_UNDO && change_undo(cat, source_id, "", 0, &undone) != 0) return bd_fail_db(cat, "take the files as they were before the change");
-    if (undone) bd_logf(log, log_ctx, undone == 1 ? "1 file is taken as it was before many files changed at once" : "%lld files are taken as they were before many files changed at once", (long long)undone);
+    if (undone) bd_logf(log, log_ctx, undone == 1 ? "%lld file is taken as it was before many files changed at once" : "%lld files are taken as they were before many files changed at once", (long long)undone);
     if (leave_find(cat, source_id, &stats->files_in_change) != 0) return bd_fail_db(cat, "look for a change of many files at once");
     if (change == BD_CHANGE_TAKE) {
         stats->files_in_change = 0;
         if (bd_exec(cat, "DELETE FROM temp.behind_leave") != 0) return bd_fail_db(cat, "bring the files up to date");
+        if (bd_mass_past_mine(cat) != BD_OK) return bd_fail_db(cat, "remember that the change was yours");
     }
     bd_status s = bd_behind_get(cat, source_id, &b);
     if (s != BD_OK) return s;

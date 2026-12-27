@@ -672,15 +672,17 @@ bd_status bd_behind_get(bd_catalog *cat, int64_t source_id, bd_behind *out)
     sqlite3_stmt *q;
     int locked = !bd_catalog_is_unlocked(cat);
     int alike = known_here(cat) != 0 ? -1 : behind_alike(cat, source_id);
-    if (alike < 0 || sqlite3_prepare_v2(cat->db, BEHIND_WITH " SELECT COALESCE(SUM(older),0), COUNT(*), COALESCE(SUM(r),0), COALESCE(SUM(CASE WHEN r THEN size END),0),"
-                                    " COALESCE(SUM(NOT had AND NOT any_had AND older AND NOT may),0), COALESCE(SUM(NOT had AND any_had),0), COALESCE(SUM(r AND NOT p),0), COALESCE(SUM(NOT had AND may),0),"
+    if (alike < 0 || sqlite3_prepare_v2(cat->db, BEHIND_WITH ", x AS MATERIALIZED (SELECT w.unread=" BD_STR(BD_UNREAD_OLDER_NO) " AS older, v.size AS size, " READY " AS r, w.had AS had,"
+                                    " NOT w.had AND " HAD_BR " AND NOT " HERE_IS " AS any_had, NOT w.had AND " MAY_BE_ON_A_DRIVE " AS may, ?2 AND NOT " READY_PLAIN " AS sealed" BEHIND_ROWS ")"
+                                    " SELECT COALESCE(SUM(older),0), COUNT(*), COALESCE(SUM(r),0), COALESCE(SUM(CASE WHEN r THEN size END),0),"
+                                    " COALESCE(SUM(NOT had AND NOT any_had AND older AND NOT may),0), COALESCE(SUM(any_had),0), COALESCE(SUM(r AND sealed),0), COALESCE(SUM(may),0),"
                                     " COALESCE(SUM(NOT had AND NOT any_had AND NOT older AND NOT may),0), COALESCE(SUM(r AND NOT had),0)"
-                                    " FROM (SELECT w.unread=" BD_STR(BD_UNREAD_OLDER_NO) " AS older, v.size AS size, " READY " AS r, " READY_PLAIN " AS p, w.had AS had, " HAD_BR " AND NOT " HERE_IS " AS any_had,"
-                                    " " MAY_BE_ON_A_DRIVE " AS may" BEHIND_ROWS ")", -1, &q, NULL) != SQLITE_OK) {
+                                    " FROM x", -1, &q, NULL) != SQLITE_OK) {
         behind_alike_end(cat, alike);
         return bd_fail_db(cat, "count the files not brought up to date yet");
     }
     sqlite3_bind_int64(q, 1, source_id);
+    sqlite3_bind_int(q, 2, locked);
     if (bd_row(cat, q)) {
         out->older = sqlite3_column_int64(q, 0);
         out->missing = sqlite3_column_int64(q, 1) - out->older;

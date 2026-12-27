@@ -24,6 +24,9 @@ typedef struct {
  * shown once it takes a moment. Files may be listed with a size they had
  * before they were last written to: one that does not fit is to be asked
  * itself. */
+/* For tests: how long listing a drive as it is plugged in may take (0: as
+ * drivelook.c has it), and a wait before each hundredth folder, ms. */
+extern int64_t bd_test_look_ms, bd_test_look_wait;
 void bd_drive_list_make(bd_catalog *cat, const char *dir, int64_t max_ms, int64_t files, int heed, bd_drive_list *out);
 /* A file of that size is listed at rel. */
 int bd_drive_list_has(const bd_drive_list *l, const char *rel, int64_t size);

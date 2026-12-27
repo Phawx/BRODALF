@@ -1109,10 +1109,11 @@ static int look(bd_catalog *cat, int64_t media_id, const char *root, look_when w
     int due = !unnamed && bd_look_due(cat, media_id);
     int64_t took = 0, last = looked_through(cat, media_id, &took), began = bd_now_ms();
     int quick = when == LOOK_PLUGGED && !due; /* for no longer than nobody notices */
-    if (dir && !doubt && !unnamed && !(quick && (cat->look_at_backup || took > LOOK_LIST_MS))) {
-        bd_drive_list_make(cat, dir, quick ? LOOK_LIST_MS : 0, quick ? 0 : copies_listed(cat, media_id), k.heed, &files);
+    int64_t most = bd_test_look_ms > 0 ? bd_test_look_ms : LOOK_LIST_MS;
+    if (dir && !doubt && !unnamed && !(quick && (cat->look_at_backup || took > most))) {
+        bd_drive_list_make(cat, dir, quick ? most : 0, quick ? 0 : copies_listed(cat, media_id), k.heed, &files);
         /* It is that slow: not again before a backup listed all of it. */
-        if (quick && !files.done && !files.stopped) bd_looked_through_set(cat, media_id, last, LOOK_LIST_MS + 1);
+        if (quick && !files.done && !files.stopped) bd_looked_through_set(cat, media_id, last, most + 1);
         if (files.stopped || (files.n_closed && !bd_media_present(cat, media_id))) goto done;
     }
     if (files.done) {

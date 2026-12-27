@@ -83,6 +83,9 @@ def once(*cmd):
     return spent() - a
 
 
+# What the database is asked for, without the look at the drives plugged in: that lists all their folders.
+for d in drives:
+    os.rename(d, d + ".away")
 turns = [(once("option"), once("roots"), once("versions", "Files", one), once("tree")) for _ in range(25)]
 open_, roots, versions, tree = (min(t[k] for t in turns) for k in range(4))
 roots, versions, tree = roots - open_, versions - open_, tree - open_

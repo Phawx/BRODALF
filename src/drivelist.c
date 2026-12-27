@@ -25,6 +25,8 @@ static uint64_t number_of(const char *folder, const char *name, size_t name_len,
     return v;
 }
 
+int64_t bd_test_look_ms = 0, bd_test_look_wait = 0;
+
 typedef struct {
     bd_catalog *cat;
     bd_drive_list *l;
@@ -36,6 +38,7 @@ static int list_folder(void *ctx, bd_walk_folder *f)
 {
     lister *k = ctx;
     bd_drive_list *l = k->l;
+    if (bd_test_look_wait > 0 && l->folders % 100 == 0) bd_sleep_ms((int)bd_test_look_wait);
     l->folders++;
     if (!f->whole) {
         if (!l->n_closed++) l->closed = bd_strdup(f->rel);

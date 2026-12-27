@@ -35,6 +35,7 @@ $ drives
 Blue  (connected)  [on the same disk as the drive "Green": copies on the two count as one]
   last seen: at <W>/Blue
   space:     <size> free (read <today>); 512 MB kept free for the database
+  looked:    every copy looked for by name and size: <today>
   read back: 11 copies never read back yet (the oldest written <today>)
   disk:      Disk, 931 GB
   serial:    S-Green
@@ -46,6 +47,7 @@ Blue  (connected)  [on the same disk as the drive "Green": copies on the two cou
 Green  (connected)  [on the same disk as the drive "Blue": copies on the two count as one]
   last seen: at <W>/Green
   space:     <size> free (read <today>); 512 MB kept free for the database
+  looked:    every copy looked for by name and size: <today>
   read back: 11 copies never read back yet (the oldest written <today>)
   disk:      Disk, 931 GB
   serial:    S-Green
@@ -69,6 +71,7 @@ Grey  (connected)
 Red  (connected)  [on the same disk as your files in Docs: its copies of them do not count]
   last seen: at <W>/Red
   space:     <size> free (read <today>); 512 MB kept free for the database
+  looked:    every copy looked for by name and size: <today>
   read back: 11 copies never read back yet (the oldest written <today>)
   disk:      Disk, 931 GB
   serial:    S-Docs
@@ -105,6 +108,7 @@ $ drives --json
   "oldest_check_ms": <now>,
   "copies_never_read_back": 11,
   "oldest_read_back_ms": 0,
+  "looked_through_ms": <now>,
   "check_due": false,
   "lost": "",
   "lost_ms": 0,
@@ -173,6 +177,7 @@ $ drives --json
   "oldest_check_ms": <now>,
   "copies_never_read_back": 11,
   "oldest_read_back_ms": 0,
+  "looked_through_ms": <now>,
   "check_due": false,
   "lost": "",
   "lost_ms": 0,
@@ -241,6 +246,7 @@ $ drives --json
   "oldest_check_ms": 0,
   "copies_never_read_back": 0,
   "oldest_read_back_ms": 0,
+  "looked_through_ms": <now>,
   "check_due": false,
   "lost": "",
   "lost_ms": 0,
@@ -309,6 +315,7 @@ $ drives --json
   "oldest_check_ms": <now>,
   "copies_never_read_back": 11,
   "oldest_read_back_ms": 0,
+  "looked_through_ms": <now>,
   "check_due": false,
   "lost": "",
   "lost_ms": 0,
@@ -367,6 +374,7 @@ Blue  [plugged in at <W>/Blue]
   not on it:     0 files (0 bytes)
   last backup:   <today>: 11 copied
   last check:    never
+  looked at:     every copy looked for by name and size <today>
   database copy: revision 9, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
@@ -380,6 +388,7 @@ Green  [plugged in at <W>/Green]
   not on it:     0 files (0 bytes)
   last backup:   <today>: 11 copied
   last check:    never
+  looked at:     every copy looked for by name and size <today>
   database copy: revision 10, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
@@ -405,6 +414,7 @@ Red  [plugged in at <W>/Red]
   not on it:     0 files (0 bytes)
   last backup:   <today>: 11 copied
   last check:    never
+  looked at:     every copy looked for by name and size <today>
   database copy: revision 8, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
@@ -450,6 +460,7 @@ $ status --json
   "copies_wiped_old": 0,
   "wiped_ms": 0,
   "copies_never_read": 11,
+  "looked_through_ms": <now>,
   "last_backup_ms": <now>,
   "last_backup_end_ms": <now>,
   "last_backup_status": "done",
@@ -506,6 +517,7 @@ $ status --json
   "copies_wiped_old": 0,
   "wiped_ms": 0,
   "copies_never_read": 11,
+  "looked_through_ms": <now>,
   "last_backup_ms": <now>,
   "last_backup_end_ms": <now>,
   "last_backup_status": "done",
@@ -562,6 +574,7 @@ $ status --json
   "copies_wiped_old": 0,
   "wiped_ms": 0,
   "copies_never_read": 0,
+  "looked_through_ms": <now>,
   "last_backup_ms": 0,
   "last_backup_end_ms": 0,
   "last_backup_status": "",
@@ -618,6 +631,7 @@ $ status --json
   "copies_wiped_old": 0,
   "wiped_ms": 0,
   "copies_never_read": 11,
+  "looked_through_ms": <now>,
   "last_backup_ms": <now>,
   "last_backup_end_ms": <now>,
   "last_backup_status": "done",
@@ -659,6 +673,7 @@ Blue  [plugged in at <W>/Blue]
   not on it:     0 files (0 bytes)
   last backup:   <today>: 11 copied
   last check:    never
+  looked at:     every copy looked for by name and size <today>
   database copy: revision 9, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
@@ -699,6 +714,7 @@ $ status Blue --json
   "copies_wiped_old": 0,
   "wiped_ms": 0,
   "copies_never_read": 11,
+  "looked_through_ms": <now>,
   "last_backup_ms": <now>,
   "last_backup_end_ms": <now>,
   "last_backup_status": "done",
@@ -740,6 +756,7 @@ Green  [plugged in at <W>/Green]
   not on it:     0 files (0 bytes)
   last backup:   <today>: 11 copied
   last check:    never
+  looked at:     every copy looked for by name and size <today>
   database copy: revision 10, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
@@ -780,6 +797,7 @@ $ status Green --json
   "copies_wiped_old": 0,
   "wiped_ms": 0,
   "copies_never_read": 11,
+  "looked_through_ms": <now>,
   "last_backup_ms": <now>,
   "last_backup_end_ms": <now>,
   "last_backup_status": "done",
@@ -860,6 +878,7 @@ $ status Grey --json
   "copies_wiped_old": 0,
   "wiped_ms": 0,
   "copies_never_read": 0,
+  "looked_through_ms": <now>,
   "last_backup_ms": 0,
   "last_backup_end_ms": 0,
   "last_backup_status": "",
@@ -901,6 +920,7 @@ Red  [plugged in at <W>/Red]
   not on it:     0 files (0 bytes)
   last backup:   <today>: 11 copied
   last check:    never
+  looked at:     every copy looked for by name and size <today>
   database copy: revision 8, written <today>
   database:      2 copies of the database (<size>; the newest <size>)
                  one more at each backup; none is ever removed, so they add up
@@ -941,6 +961,7 @@ $ status Red --json
   "copies_wiped_old": 0,
   "wiped_ms": 0,
   "copies_never_read": 11,
+  "looked_through_ms": <now>,
   "last_backup_ms": <now>,
   "last_backup_end_ms": <now>,
   "last_backup_status": "done",

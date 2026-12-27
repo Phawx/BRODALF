@@ -34,6 +34,7 @@
  * give a read error, as from a failing disk; "/Red/|.ext": only those with
  * /Red/ in their path.
  * brodalf-cli itself has no such hook. */
+#include "drivelist.h"
 #include "internal.h"
 #include "platform.h"
 
@@ -258,6 +259,10 @@ __attribute__((constructor)) static void set_hw_hook(void)
     bd_test_hw_read = listed_hw;
     const char *clock_s = getenv("BRODALF_TEST_CLOCK");
     if (clock_s) bd_test_clock_ms = strtoll(clock_s, NULL, 10) * 1000;
+    /* BRODALF_TEST_LOOK_MS, _WAIT: a drive whose folders take long to list (drivelist.h). */
+    const char *look_ms = getenv("BRODALF_TEST_LOOK_MS"), *look_wait = getenv("BRODALF_TEST_LOOK_WAIT");
+    if (look_ms) bd_test_look_ms = strtoll(look_ms, NULL, 10);
+    if (look_wait) bd_test_look_wait = strtoll(look_wait, NULL, 10);
     const char *mounts = getenv("BRODALF_TEST_MOUNTS");
     if (mounts && *mounts) bd_test_mounts = mounts;
     /* BRODALF_TEST_UNREADABLE=.ext: the scan cannot read files ending so. */

@@ -28,9 +28,9 @@
  *
  * A file edited after the scan was read again by the backup, and only the PC's
  * database knew those contents. The backup noted each on the drive with its
- * checksum (reread.c): a whole file that such a line names is that file's
- * newer contents, and becomes a version of it, its last one unless the file
- * was found otherwise after that. Nothing else makes a file on a drive a
+ * checksum (reread.c): a whole file that such a line names becomes a version
+ * of the file that was read, and which of its versions is the last one is told
+ * in one place (bd_seen_since). Nothing else makes a file on a drive a
  * version. One at a known place that no line names may be a copy that the disk
  * damaged, or that somebody or something changed on the drive; and on an
  * encrypted drive, where the seal says that BRODALF wrote it, one from any
@@ -76,8 +76,11 @@ typedef struct { char *rel; int64_t size, mtime_ns, made_ns; int temp, suspect, 
  * once they are recorded. */
 typedef struct { int64_t version, node, no, size, mtime_ns; char *rel; int sealed, read_back, evict, temp; size_t entry; } taken;
 
-/* Contents a backup read again (reread.c). */
-typedef struct { bd_reread r; int64_t node; int have, apart, looks; } entry; /* looks: BD_LOOKS_* */
+/* Contents a backup read again (reread.c). node: the file that had the name
+ * then. version: its version with these contents, 0 not one yet. seen: the
+ * file was seen since (bd_seen_since), so that these are not its last.
+ * looks: BD_LOOKS_* */
+typedef struct { bd_reread r; int64_t node, version, seen; bd_read_at at; int have, apart, looks; } entry;
 
 typedef struct { char *rel, *file; int64_t size, mtime_ns; } unknown;
 
@@ -111,7 +114,9 @@ typedef struct {
     size_t n_u, cap_u;
     uint64_t *given; /* names given in this run */
     size_t n_given, cap_given;
-    int64_t job;     /* what is recorded of f->e belongs to it; 0 none yet */
+    size_t *by_hash; /* f->e by their contents */
+    struct { int64_t backup, job; } *jobs; /* what the backup read again is recorded in this one */
+    size_t n_jobs, cap_jobs;
     int fresh;       /* schema is a database that no scan of this PC followed: a recovery, or a copy taken in */
     int broken; /* out of memory, or the database cannot be read */
     int partly; /* not all of the folder could be listed, or stopped */
@@ -490,6 +495,9 @@ static int recorded_there(finder *f, const ver *v)
     return there;
 }
 
+/* The drive has a copy of it that is recorded, or taken in this run. */
+static int has_copy(finder *f, const ver *v) { return v->row == 'T' || (v->row == 'o' && recorded_there(f, v)); }
+
 static taken *taken_add(finder *f, stray *s, int64_t node, int sealed, int read_back)
 {
     if (more((void **)&f->t, f->n_t, &f->cap_t, sizeof(*f->t)) != 0) {
@@ -513,8 +521,8 @@ static taken *taken_add(finder *f, stray *s, int64_t node, int sealed, int read_
 
 static void take(finder *f, stray *s, ver *v, int sealed, int read_back)
 {
-    /* Its contents twice there: the one recorded is enough, while it is there. */
-    if (v->row == 'T' || (v->row == 'o' && recorded_there(f, v))) return;
+    /* Its contents twice there: the one recorded is enough. */
+    if (has_copy(f, v)) return;
     /* A command that only reads keeps rows it adds, and of others no more than
      * their state (looked.c): a copy with another place now waits for one that
      * writes. */
@@ -538,14 +546,14 @@ static void take_entry(finder *f, stray *s, entry *e, int sealed)
     e->have = 1;
 }
 
-/* The file with a place at rel, or at the name that a file with a temp name
- * was to get; under .versions also with a number that is not known here. Its
- * first version; n_v none. */
+/* The files with a place at rel, or at the name that a file with a temp name
+ * was to get; under .versions also with a number that is not known here. The
+ * first of their spots (all have its hash); n_spots none. */
 static size_t place_of(const finder *f, const stray *s)
 {
     char *rel = bd_strdup(s->rel);
-    size_t n = rel ? strlen(rel) : 0, m = sizeof(BD_TMP_MARKER) - 1, at = f->n_v;
-    for (int step = 0; rel && at == f->n_v && step < 4; step++) {
+    size_t n = rel ? strlen(rel) : 0, m = sizeof(BD_TMP_MARKER) - 1, at = f->n_spots;
+    for (int step = 0; rel && at == f->n_spots && step < 4; step++) {
         if (step == 1) {
             if (!s->temp || n <= m || bd_temp_name_is_short(bd_rel_basename(rel))) continue;
             rel[n - m] = '\0';
@@ -567,10 +575,19 @@ static size_t place_of(const finder *f, const stray *s)
         }
         uint64_t h = path_hash(f, rel);
         size_t i = first_spot(f, h);
-        if (i < f->n_spots && f->spots[i].h == h) at = f->spots[i].first;
+        if (i < f->n_spots && f->spots[i].h == h) at = i;
     }
     free(rel);
     return at;
+}
+
+/* The place at (place_of) is one of the file's: two files can have had a name
+ * one after the other. */
+static int is_place_of(const finder *f, size_t at, int64_t node)
+{
+    for (size_t i = at; i < f->n_spots && f->spots[i].h == f->spots[at].h; i++)
+        if (f->v[f->spots[i].first].node == node) return 1;
+    return 0;
 }
 
 /* ---- read again by the backup -------------------------------------------------- */
@@ -610,6 +627,213 @@ static int here_now(finder *f, const entry *e)
     return yes;
 }
 
+/* ---- which contents are a file's last ------------------------------------------------ */
+
+/* The rule, for all that a backup read again of a file and no scan did:
+ *
+ *   A file's last contents are those that were seen last. A backup saw what it
+ *   read at that time; everything after it that saw the file overrules it.
+ *
+ * What saw a file: a scan that went to its end, and could list the folder and
+ * knew the contents, also when they were what the database had already and
+ * nothing was written; any job that recorded something else of the file, as
+ * other contents, another place, or that it was gone; another backup that read
+ * it again. The order is that of the jobs (history.c): the time says it only
+ * where the database does not know the backup. With nothing after it, what the
+ * backup read is the file's last version; else it is one before that, and what
+ * was seen stays (entry_version). The file is the one that had the name when it
+ * was read (file_then), whatever has that name now.
+ *
+ * Asked as such files are found, here and in a copy of the database that is
+ * taken in, and as the two are held against each other (takein.c). */
+
+bd_read_at bd_read_when(bd_catalog *cat, const char *schema, int64_t backup, int64_t ms)
+{
+    char sql[300];
+    sqlite3_stmt *q;
+    bd_read_at at = {0, ms};
+    snprintf(sql, sizeof(sql), "SELECT COALESCE((SELECT id FROM %s.jobs WHERE uid=?1), (SELECT MAX(id) FROM %s.jobs WHERE started_ms<=?2 AND note IS NULL), 0)", schema, schema);
+    if (sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) return at;
+    sqlite3_bind_int64(q, 1, backup);
+    sqlite3_bind_int64(q, 2, ms);
+    if (sqlite3_step(q) == SQLITE_ROW) at.job = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    return at;
+}
+
+/* jobs.note of a job in which files got contents that a backup cut off had
+ * read again: which backup, and when it read the first of them. */
+#define READ_NOTE "read again "
+
+int bd_read_note(const char *note, int64_t *backup, int64_t *ms)
+{
+    unsigned long long uid;
+    long long at;
+    if (!note || strncmp(note, READ_NOTE, sizeof(READ_NOTE) - 1) != 0 || sscanf(note + sizeof(READ_NOTE) - 1, "%16llx %lld", &uid, &at) != 2) return 0;
+    *backup = (int64_t)uid;
+    *ms = at;
+    return 1;
+}
+
+/* When what job recorded was seen: as it ran, or, of what a backup had read
+ * again, as that did. ms: when the contents were found, 0 not known. looked: it
+ * is a job that goes through the files. */
+static bd_read_at seen_when(bd_catalog *cat, const char *schema, int64_t job, int64_t ms, int *looked)
+{
+    char sql[160];
+    sqlite3_stmt *q;
+    bd_read_at at = {job, 0};
+    int64_t backup, first;
+    if (looked) *looked = 0;
+    snprintf(sql, sizeof(sql), "SELECT kind, note FROM %s.jobs WHERE id=?1", schema);
+    if (sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) return at;
+    sqlite3_bind_int64(q, 1, job);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        const char *kind = (const char *)sqlite3_column_text(q, 0);
+        if (looked) *looked = kind && (strcmp(kind, "scan") == 0 || strcmp(kind, "bit-rot scan") == 0 || strcmp(kind, "backup") == 0);
+        if (bd_read_note((const char *)sqlite3_column_text(q, 1), &backup, &first)) at = bd_read_when(cat, schema, backup, ms ? ms : first);
+    }
+    sqlite3_finalize(q);
+    return at;
+}
+
+static int is_after(bd_read_at a, bd_read_at b) { return a.job != b.job ? a.job > b.job : a.ms > b.ms; }
+
+/* The first scan in the numbers [from, to), of those after a job and begun
+ * before before_ms, that went through the root and could list the folders the
+ * file is in; 0 none. */
+static int64_t scan_through(bd_catalog *cat, const char *schema, int64_t node, int64_t root, int64_t after, int64_t from, int64_t to, int64_t before_ms)
+{
+    char sql[1400];
+    sqlite3_stmt *q;
+    int64_t job = 0;
+    /* What came with a copy taken in just now is of its PC. */
+    int joined = strcmp(schema, "main") == 0 && cat->job_as == -1;
+    snprintf(sql, sizeof(sql),
+             "WITH RECURSIVE up(id) AS (SELECT parent_id FROM %s.nodes WHERE id=?1 UNION SELECT n.parent_id FROM up JOIN %s.nodes n ON n.id=up.id WHERE n.parent_id IS NOT NULL),"
+             " shut(a, b) AS MATERIALIZED (SELECT p.from_job, p.to_job FROM up JOIN %s.past p ON p.node_id=up.id WHERE p.state&" BD_STR(BD_PAST_UNREAD)
+             "  UNION ALL SELECT n.since, 9223372036854775807 FROM up JOIN %s.nodes n ON n.id=up.id WHERE " BD_SQL_UNREAD("n") ")"
+             " SELECT r.job_id FROM %s.root_scans r JOIN %s.jobs j ON j.id=r.job_id JOIN %s.sources s ON s.id=r.source_id"
+             " WHERE r.source_id=?2 AND r.whole<>0 AND r.job_id>?3 AND r.job_id>=?4 AND r.job_id<?5 AND j.started_ms<?6"
+             " AND (s.unlisted_ms IS NULL OR j.started_ms<s.unlisted_ms) AND NOT EXISTS(SELECT 1 FROM shut WHERE r.job_id>=a AND r.job_id<b)%s"
+             " ORDER BY r.job_id LIMIT 1",
+             schema, schema, schema, schema, schema, schema, schema, joined ? " AND r.job_id NOT IN (SELECT m FROM temp.take_jobs WHERE added)" : "");
+    if (sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) return -1;
+    sqlite3_bind_int64(q, 1, node);
+    sqlite3_bind_int64(q, 2, root);
+    sqlite3_bind_int64(q, 3, after);
+    sqlite3_bind_int64(q, 4, from);
+    sqlite3_bind_int64(q, 5, to);
+    sqlite3_bind_int64(q, 6, before_ms);
+    int rc = sqlite3_step(q);
+    if (rc == SQLITE_ROW) job = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    return rc == SQLITE_ROW || rc == SQLITE_DONE ? job : -1;
+}
+
+/* How a file was from a job on, as past and nodes have it. behind_ms: since
+ * when the row says how it was backed up last, and not how it is here
+ * (behind.c); INT64_MAX: it does not. */
+typedef struct { int64_t from, version, root, behind_ms; int state; bd_read_at at; int looked; } then;
+
+static int thens_read(bd_catalog *cat, const char *schema, int64_t node, then **out, size_t *count)
+{
+    char sql[600];
+    sqlite3_stmt *q;
+    then *v = NULL;
+    size_t n = 0, cap = 0;
+    int rc;
+    *out = NULL;
+    *count = 0;
+    snprintf(sql, sizeof(sql),
+             "SELECT from_job, version_id, state, source_id, (SELECT first_seen_ms FROM %s.versions WHERE id=version_id AND first_job=from_job), NULL FROM %s.past WHERE node_id=?1"
+             " UNION ALL SELECT since, current_version_id, " BD_SQL_STATE("") ", source_id,"
+             " (SELECT first_seen_ms FROM %s.versions WHERE id=current_version_id AND first_job=since), CASE WHEN unread>=" BD_STR(BD_UNREAD_OLDER_NO) " THEN COALESCE(unread_ms,0) END"
+             " FROM %s.nodes WHERE id=?1 ORDER BY 1", schema, schema, schema, schema);
+    if (sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) return -1;
+    sqlite3_bind_int64(q, 1, node);
+    while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
+        if (more((void **)&v, n, &cap, sizeof(*v)) != 0) break;
+        then *t = &v[n++];
+        t->from = sqlite3_column_int64(q, 0);
+        t->version = sqlite3_column_int64(q, 1);
+        t->state = sqlite3_column_int(q, 2);
+        t->root = sqlite3_column_int64(q, 3);
+        t->behind_ms = sqlite3_column_type(q, 5) == SQLITE_NULL ? INT64_MAX : sqlite3_column_int64(q, 5);
+        t->at = seen_when(cat, schema, t->from, sqlite3_column_int64(q, 4), &t->looked);
+    }
+    sqlite3_finalize(q);
+    if (rc != SQLITE_DONE) {
+        free(v);
+        return -1;
+    }
+    for (size_t i = n; i-- > 1;)
+        if (!v[i - 1].root) v[i - 1].root = v[i].root;
+    *out = v;
+    *count = n;
+    return 0;
+}
+
+static int is_gone(const then *t) { return (t->state & BD_PAST_DELETED) && !(t->state & BD_PAST_LEFT_OUT); }
+
+int64_t bd_seen_since(bd_catalog *cat, const char *schema, int64_t node, bd_read_at at)
+{
+    then *v;
+    size_t n;
+    int64_t seen = 0;
+    if (thens_read(cat, schema, node, &v, &n) != 0) return -1;
+    for (size_t i = 0; i < n && !seen; i++) {
+        const then *t = &v[i], *was = i ? t - 1 : NULL;
+        int64_t to = i + 1 < n ? v[i + 1].from : INT64_MAX;
+        int known = !(t->state & (BD_PAST_DELETED | BD_PAST_LEFT_OUT | BD_PAST_UNREAD | BD_PAST_CLOUD_CHANGED | BD_PAST_NOT_YET));
+        if (is_after(t->at, at) && ((was && was->version != t->version) || (was && !is_gone(was) && is_gone(t)) || (t->looked && known))) seen = t->from;
+        else if (known && to > at.job) seen = scan_through(cat, schema, node, t->root, at.job, t->from, to, t->behind_ms);
+    }
+    free(v);
+    return seen;
+}
+
+/* The file's row says that its contents on this PC are other ones, or not
+ * known, and what the backup read before that does not settle it: 1; -1. */
+static int stays_marked(finder *f, int64_t node, bd_read_at at)
+{
+    then *v;
+    size_t n;
+    if (thens_read(f->cat, f->schema, node, &v, &n) != 0 || !n) return -1;
+    then now = v[n - 1];
+    free(v);
+    if (now.behind_ms != INT64_MAX) return 1;
+    if (!(now.state & (BD_PAST_UNREAD | BD_PAST_CLOUD_CHANGED))) return 0;
+    if (now.from > at.job) return 1;
+    int64_t scan = scan_through(f->cat, f->schema, node, now.root, at.job, now.from, INT64_MAX, INT64_MAX);
+    return scan < 0 ? -1 : scan > 0;
+}
+
+/* The file that had this name then; 0 none. */
+static int64_t file_then(finder *f, const entry *e)
+{
+    sqlite3_stmt *q;
+    int64_t node = 0;
+    /* The one that had it when the backup read it, there rather than deleted;
+     * else the one that has it now, or had it once. */
+    if (ask(f, &q, "WITH root AS (SELECT id FROM @sources WHERE name=?1),"
+                   " had AS (SELECT id FROM @nodes WHERE source_id=(SELECT id FROM root) AND rel_path=?2 AND is_dir=0"
+                   "  UNION SELECT p.node_id FROM @past p JOIN @nodes n ON n.id=p.node_id AND n.is_dir=0 WHERE p.source_id=(SELECT id FROM root) AND p.rel_path=?2)"
+                   " SELECT h.id FROM had h JOIN @nodes n ON n.id=h.id"
+                   " LEFT JOIN @past m ON m.node_id=h.id AND m.from_job=(SELECT MIN(x.from_job) FROM @past x WHERE x.node_id=h.id AND x.to_job>?3 AND x.rel_path IS NOT NULL)"
+                   " LEFT JOIN @past t ON t.node_id=h.id AND t.from_job<=?3 AND t.to_job>?3"
+                   " ORDER BY COALESCE(m.source_id, n.source_id)=(SELECT id FROM root) AND COALESCE(m.rel_path, n.rel_path)=?2 DESC, COALESCE(t.from_job, n.since)<=?3 DESC,"
+                   "  COALESCE(t.state&" BD_STR(BD_PAST_DELETED) ", n.deleted)=0 DESC, n.source_id=(SELECT id FROM root) AND n.rel_path=?2 DESC, h.id LIMIT 1") != 0) return 0;
+    sqlite3_bind_text(q, 1, e->r.source, -1, SQLITE_STATIC);
+    sqlite3_bind_text(q, 2, e->r.rel, -1, SQLITE_STATIC);
+    sqlite3_bind_int64(q, 3, e->at.job);
+    if (sqlite3_step(q) == SQLITE_ROW) node = sqlite3_column_int64(q, 0);
+    ended(f, q);
+    return node;
+}
+
+/* ---- read again by the backup, and which database it goes into -------------------------- */
+
 /* The database is the one whose backup it was, on the PC with the files: the
  * next scan goes on from what the backup found. Any other holds what the
  * drive's copy of the database knows against its own first (takein.c), as a
@@ -618,9 +842,20 @@ static int goes_on(finder *f, const entry *e)
 {
     if (f->fresh) return 1;
     /* Older than what this one knows, and knew when it came from the lost PC. */
-    if (one_i64(f, "SELECT EXISTS(SELECT 1 FROM @jobs j, @nodes n JOIN @jobs s ON s.id=n.since WHERE j.uid=?1 AND n.id=?2 AND n.since>j.id"
-                   " AND s.started_ms<=(SELECT MAX(began_ms) FROM @lines WHERE own<>0))", e->r.job_uid, e->node)) return 1;
+    int64_t seen = bd_seen_since(f->cat, f->schema, e->node, e->at);
+    if (seen < 0) f->broken = 1;
+    if (seen > 0 && one_i64(f, "SELECT EXISTS(SELECT 1 FROM @jobs b, @jobs s WHERE b.uid=?1 AND s.id=?2 AND s.started_ms<=(SELECT MAX(began_ms) FROM @lines WHERE own<>0))",
+                            e->r.job_uid, seen)) return 1;
     return one_i64(f, "SELECT EXISTS(SELECT 1 FROM @jobs WHERE uid=?1) AND COALESCE((SELECT MAX(began_ms) FROM @lines WHERE own<>0),0)<=?2", e->r.job_uid, e->r.at_ms) != 0 || here_now(f, e);
+}
+
+static const entry *entries_of; /* as sorting */
+
+static int by_contents(const void *a, const void *b)
+{
+    size_t i = *(const size_t *)a, j = *(const size_t *)b;
+    int c = strcmp(entries_of[i].r.hash, entries_of[j].r.hash);
+    return c ? c : i < j ? -1 : i > j;
 }
 
 static void entries_read(finder *f)
@@ -628,10 +863,6 @@ static void entries_read(finder *f)
     bd_rereads all;
     if (bd_rereads_read(f->dir, f->key, &all) != 0) f->partly = 1;
     f->out->locked += all.locked;
-    sqlite3_stmt *q = NULL;
-    if (all.n && ask(f, &q, "SELECT n.id FROM @nodes n WHERE n.source_id=(SELECT id FROM @sources WHERE name=?1) AND n.rel_path=?2 AND n.is_dir=0"
-                            " UNION ALL SELECT p.node_id FROM @past p WHERE p.source_id=(SELECT id FROM @sources WHERE name=?1) AND p.rel_path=?2 LIMIT 1") != 0)
-        all.n = 0;
     for (size_t i = 0; i < all.n && !f->broken; i++) {
         if (more((void **)&f->e, f->n_e, &f->cap_e, sizeof(*f->e)) != 0) {
             f->broken = 1;
@@ -641,21 +872,23 @@ static void entries_read(finder *f)
         memset(e, 0, sizeof(*e));
         e->r = all.v[i];
         all.v[i].source = all.v[i].rel = NULL;
-        sqlite3_reset(q);
-        sqlite3_bind_text(q, 1, e->r.source, -1, SQLITE_STATIC);
-        sqlite3_bind_text(q, 2, e->r.rel, -1, SQLITE_STATIC);
-        if (sqlite3_step(q) == SQLITE_ROW) e->node = sqlite3_column_int64(q, 0);
+        e->at = bd_read_when(f->cat, f->schema, e->r.job_uid, e->r.at_ms);
+        e->node = file_then(f, e);
     }
-    if (q) ended(f, q);
     bd_rereads_free(&all);
-    if (f->n_e && !(f->e_sizes = malloc(2 * f->n_e * sizeof(*f->e_sizes)))) f->broken = 1;
+    if (f->n_e && (!(f->e_sizes = malloc(2 * f->n_e * sizeof(*f->e_sizes))) || !(f->by_hash = malloc(f->n_e * sizeof(*f->by_hash))))) f->broken = 1;
     if (f->broken || !f->n_e) return;
     for (size_t i = 0; i < f->n_e; i++) {
         f->e_sizes[2 * i] = f->e[i].r.size;
         f->e_sizes[2 * i + 1] = (int64_t)bd_sealed_size((size_t)f->e[i].r.size);
+        f->by_hash[i] = i;
     }
     f->n_e_sizes = 2 * f->n_e;
     qsort(f->e_sizes, f->n_e_sizes, sizeof(*f->e_sizes), by_i64);
+    bd_db_lock(f->cat);
+    entries_of = f->e;
+    qsort(f->by_hash, f->n_e, sizeof(*f->by_hash), by_contents);
+    bd_db_unlock(f->cat);
 }
 
 static int entry_sized(const finder *f, int64_t size)
@@ -692,15 +925,21 @@ static void entries_places(finder *f)
     ended(f, q);
 }
 
-/* The contents hash as a backup read them again: of the file with this place
- * (node), or of any. NULL none. */
-static entry *entry_with(const finder *f, const char *hash, int64_t node, int any)
+/* The contents hash as a backup read them again: of a file with this place
+ * (place_of), else, with any, of any file. NULL none. */
+static entry *entry_with(const finder *f, const char *hash, size_t place, int any)
 {
     entry *best = NULL;
-    for (size_t i = 0; i < f->n_e; i++) {
-        entry *e = &f->e[i];
-        if (strcmp(e->r.hash, hash) != 0) continue;
-        if (node && e->node == node) return e;
+    size_t lo = 0, hi = f->n_e;
+    while (lo < hi) {
+        size_t mid = lo + (hi - lo) / 2;
+        if (strcmp(f->e[f->by_hash[mid]].r.hash, hash) < 0) lo = mid + 1;
+        else hi = mid;
+    }
+    for (size_t i = lo; i < f->n_e && strcmp(f->e[f->by_hash[i]].r.hash, hash) == 0; i++) {
+        entry *e = &f->e[f->by_hash[i]];
+        if (!e->node) continue; /* of a file that is not known here */
+        if (is_place_of(f, place, e->node)) return e;
         if (any && (!best || (best->have && !e->have))) best = e;
     }
     return best;
@@ -752,24 +991,36 @@ static int by_sum(finder *f, stray *s, int sealed)
     ver *best = NULL;
     int most = -1, best_placed = 0;
     size_t place = place_of(f, s);
-    int64_t node = place < f->n_v ? f->v[place].node : 0;
     for (size_t i = from; known && i < f->n_v && size_as(&f->v[f->by_size[i]], sealed) == s->size; i++) {
         ver *v = &f->v[f->by_size[i]];
         sqlite3_reset(q);
         sqlite3_bind_int64(q, 1, v->id);
         sqlite3_bind_text(q, 2, hash, -1, SQLITE_STATIC);
         if (sqlite3_step(q) != SQLITE_ROW) continue;
-        int placed = node && v->node == node, worth = (placed ? 4 : 0) + (v->row != 'o' && v->row != 'T' ? 2 : 0) + v->now;
+        int placed = is_place_of(f, place, v->node), worth = (placed ? 4 : 0) + (v->row != 'o' && v->row != 'T' ? 2 : 0) + v->now;
         if (worth > most) {
             most = worth;
             best = v;
             best_placed = placed;
         }
     }
+    /* A backup read them again, of a file that had this place: a version of
+     * that file, unless another has the place and these contents now, or needs
+     * the copy. */
+    entry *e = best_placed && best->now ? NULL : entry_with(f, hash, place, !best || has_copy(f, best));
+    /* Which had them before, and has them again. */
+    for (size_t i = e ? versions_of(f, e->node) : f->n_v; i < f->n_v && f->v[i].node == e->node; i++) {
+        if (f->v[i].size != e->r.size) continue;
+        sqlite3_reset(q);
+        sqlite3_bind_int64(q, 1, f->v[i].id);
+        sqlite3_bind_text(q, 2, hash, -1, SQLITE_STATIC);
+        if (sqlite3_step(q) != SQLITE_ROW) continue;
+        best = &f->v[i];
+        e = NULL;
+        break;
+    }
     sqlite3_finalize(q);
-    entry *e = best_placed ? NULL : entry_with(f, hash, node, !best);
     if (e) {
-        if (!e->node) return 0;
         if (f->cat->reading && strcmp(f->schema, "main") == 0) return -4;
         if (!goes_on(f, e)) {
             if (!e->apart++) f->out->apart++;
@@ -811,7 +1062,7 @@ static void not_known(finder *f, stray *s)
     if (s->suspect == 2) return; /* for a check to say */
     size_t place = place_of(f, s);
     /* A damaged copy moved aside, where no file is really named so. */
-    if (s->aside && place == f->n_v) return;
+    if (s->aside && place == f->n_spots) return;
     if (!f->out->unknown) snprintf(f->out->example, sizeof(f->out->example), "%s", s->rel);
     f->out->unknown++;
     f->out->unknown_bytes += s->size;
@@ -820,7 +1071,7 @@ static void not_known(finder *f, stray *s)
         return;
     }
     unknown *u = &f->u[f->n_u++];
-    u->file = file_named(f, place < f->n_v ? f->v[place].node : 0);
+    u->file = file_named(f, place < f->n_spots ? f->v[f->spots[place].first].node : 0);
     u->size = s->size;
     u->mtime_ns = s->mtime_ns;
     u->rel = s->rel;
@@ -903,6 +1154,8 @@ static void tell(finder *f, stray *s)
 
 /* ---- names --------------------------------------------------------------------- */
 
+static int64_t entry_number(finder *f, const entry *e);
+
 static int name_free(const finder *f, const char *rel, const char *own, int *missing)
 {
     uint64_t h = path_hash(f, rel);
@@ -933,8 +1186,11 @@ static char *name_for(finder *f, const taken *t, int *evicts)
     }
     at = t->sealed ? bd_copy_rel_with(f->hide, file, "", BD_SEALED_SUFFIX) : bd_strdup(file);
     char *own = t->version ? recorded_at(f, t->version) : NULL;
-    int64_t no = t->no ? t->no : one_i64(f, "SELECT MAX(version_no)+1 FROM @versions WHERE node_id=?1", t->node, 0);
-    for (int k = 0; at && k < 1000; k++) {
+    const entry *e = t->entry ? &f->e[t->entry - 1] : NULL;
+    int64_t no = t->no ? t->no : e && e->seen ? entry_number(f, e) : one_i64(f, "SELECT MAX(version_no)+1 FROM @versions WHERE node_id=?1", t->node, 0);
+    /* (What was the file's before what it holds now does not take the place
+     * where a person looks for that.) */
+    for (int k = e && e->seen; at && k < 1000; k++) {
         char tag[48], *plain;
         snprintf(tag, sizeof(tag), k < 2 ? "v%lld" : "v%lld-%d", (long long)no, k);
         plain = k ? bd_copy_versions_rel(f->hide, at, tag) : bd_strdup(at);
@@ -1070,127 +1326,194 @@ static int evict(finder *f, const taken *t)
 }
 
 /* The job that what a backup read again is recorded with: the same in every
- * database that takes in the same. */
+ * database that takes in the same. Its note says which backup that was. */
 static int64_t entry_job(finder *f, const entry *e)
 {
     sqlite3_stmt *q;
-    if (f->job) return f->job;
+    for (size_t i = f->n_jobs; i-- > 0;)
+        if (f->jobs[i].backup == e->r.job_uid) return f->jobs[i].job;
+    if (more((void **)&f->jobs, f->n_jobs, &f->cap_jobs, sizeof(*f->jobs)) != 0) return 0;
     blake3_hasher h;
     int64_t uid;
+    char note[64];
     blake3_hasher_init(&h);
     blake3_hasher_update(&h, "read again", 10);
     blake3_hasher_update(&h, &e->r.job_uid, sizeof(e->r.job_uid));
     blake3_hasher_update(&h, e->r.hash, strlen(e->r.hash));
     blake3_hasher_finalize(&h, (uint8_t *)&uid, sizeof(uid));
+    snprintf(note, sizeof(note), READ_NOTE "%016llx %lld", (unsigned long long)e->r.job_uid, (long long)e->r.at_ms);
     /* Never before the job it comes after: the history goes by their order,
      * and by their times where a date is asked for. */
-    if (ask(f, &q, "INSERT INTO @jobs(kind, media_id, started_ms, finished_ms, status, changed, uid)"
-                   " SELECT 'take-in', ?1, t, t, 'done', 1, CASE WHEN EXISTS(SELECT 1 FROM @jobs WHERE uid=?3) THEN random() ELSE ?3 END"
+    if (ask(f, &q, "INSERT INTO @jobs(kind, media_id, started_ms, finished_ms, status, changed, note, uid)"
+                   " SELECT 'take-in', ?1, t, t, 'done', 1, ?4, CASE WHEN EXISTS(SELECT 1 FROM @jobs WHERE uid=?3) THEN random() ELSE ?3 END"
                    " FROM (SELECT MAX(?2, COALESCE((SELECT started_ms FROM @jobs ORDER BY id DESC LIMIT 1),0)) AS t)") != 0)
         return 0;
     sqlite3_bind_int64(q, 1, f->media_id);
     sqlite3_bind_int64(q, 2, e->r.at_ms);
     sqlite3_bind_int64(q, 3, uid);
+    sqlite3_bind_text(q, 4, note, -1, SQLITE_STATIC);
     int rc = sqlite3_step(q);
     sqlite3_finalize(q);
     if (rc != SQLITE_DONE) return 0;
-    return f->job = one_i64(f, "SELECT MAX(id) FROM @jobs", 0, 0);
+    int64_t job = one_i64(f, "SELECT MAX(id) FROM @jobs", 0, 0);
+    f->jobs[f->n_jobs].backup = e->r.job_uid;
+    f->jobs[f->n_jobs++].job = job;
+    return job;
 }
 
-/* What a backup read again of a file, as a version of it: its number, 0 on an
- * error. Its last one, unless it was found otherwise, or gone, after that. */
-static int64_t entry_version(finder *f, const entry *e)
+/* The number of a version that was not the file's last: after those found
+ * before the backup read it. */
+static int64_t entry_number(finder *f, const entry *e)
 {
     sqlite3_stmt *q;
-    int64_t since = 0, id = 0, no = 0, was_no = 0, was_seq = 0, now_no = 0;
-    char now[BD_HASH_HEX_LEN + 1] = "";
-    int deleted = 0;
-    if (ask(f, &q, "SELECT n.since, n.deleted, v.hash, v.version_no FROM @nodes n LEFT JOIN @versions v ON v.id=n.current_version_id WHERE n.id=?1") != 0) return 0;
+    int64_t no = 1;
+    if (ask(f, &q, "SELECT version_no, first_job, first_seen_ms FROM @versions WHERE node_id=?1 ORDER BY version_no DESC") != 0) return 0;
     sqlite3_bind_int64(q, 1, e->node);
-    if (sqlite3_step(q) == SQLITE_ROW) {
-        since = sqlite3_column_int64(q, 0);
-        deleted = sqlite3_column_int(q, 1);
-        if (sqlite3_column_text(q, 2)) snprintf(now, sizeof(now), "%s", (const char *)sqlite3_column_text(q, 2));
-        now_no = sqlite3_column_int64(q, 3);
+    while (no == 1 && sqlite3_step(q) == SQLITE_ROW) {
+        bd_read_at at = seen_when(f->cat, f->schema, sqlite3_column_int64(q, 1), sqlite3_column_int64(q, 2), NULL);
+        if (at.job == e->at.job) at.ms = sqlite3_column_int64(q, 2);
+        if (!is_after(at, e->at)) no = sqlite3_column_int64(q, 0) + 1;
     }
-    ended(f, q);
-    if (ask(f, &q, "SELECT id, version_no, COALESCE(current_seq,0), hash=?2 FROM @versions WHERE node_id=?1 AND hash IN (?2, ?3)") != 0) return 0;
-    sqlite3_bind_int64(q, 1, e->node);
-    sqlite3_bind_text(q, 2, e->r.hash, -1, SQLITE_STATIC);
-    sqlite3_bind_text(q, 3, e->r.was, -1, SQLITE_STATIC);
-    while (sqlite3_step(q) == SQLITE_ROW) {
-        if (sqlite3_column_int(q, 3)) id = sqlite3_column_int64(q, 0);
-        else {
-            was_no = sqlite3_column_int64(q, 1);
-            was_seq = sqlite3_column_int64(q, 2);
+    sqlite3_finalize(q);
+    return no;
+}
+
+/* The version id is as old as the time a backup read it: it goes before each
+ * that the file was seen with after that (versions.current_seq), which is what
+ * a restore goes by when the last one cannot be had. */
+static int entry_order(finder *f, const entry *e, int64_t id)
+{
+    then *v;
+    size_t n;
+    sqlite3_stmt *q, *u;
+    if (thens_read(f->cat, f->schema, e->node, &v, &n) != 0 || !n) return -1;
+    int64_t top = one_i64(f, "SELECT COALESCE(MAX(current_seq),0) FROM @versions WHERE node_id=?1", e->node, 0), now = is_gone(&v[n - 1]) ? 0 : v[n - 1].version;
+    int rc = -1;
+    if (ask(f, &u, "UPDATE @versions SET current_seq=?2 WHERE id=?1") != 0) goto done;
+    if (ask(f, &q, "SELECT id, COALESCE(current_seq,0) FROM @versions WHERE node_id=?1 AND id<>?2") == 0) {
+        rc = 0;
+        sqlite3_bind_int64(q, 1, e->node);
+        sqlite3_bind_int64(q, 2, id);
+        while (!rc && sqlite3_step(q) == SQLITE_ROW) {
+            int64_t other = sqlite3_column_int64(q, 0);
+            int later = other == now;
+            for (size_t i = 0; i < n && !later; i++) later = v[i].version == other && !is_gone(&v[i]) && is_after(v[i].at, e->at);
+            if (!later) continue;
+            sqlite3_reset(u);
+            sqlite3_bind_int64(u, 1, other);
+            sqlite3_bind_int64(u, 2, top + 2 + sqlite3_column_int64(q, 1));
+            if (sqlite3_step(u) != SQLITE_DONE) rc = -1;
         }
+        ended(f, q);
     }
-    ended(f, q);
-    if (f->broken || !since) return 0;
-    if (id && strcmp(now, e->r.hash) == 0) return id;
-    int64_t ran = one_i64(f, "SELECT id FROM @jobs WHERE uid=?1", e->r.job_uid, 0);
-    int newer = strcmp(now, e->r.was) == 0 || (ran && since <= ran) ||
-                (!ran && e->r.at_ms > one_i64(f, "SELECT started_ms FROM @jobs ORDER BY id DESC LIMIT 1", 0, 0));
-    if (deleted) newer = 0;
-    if (id && !newer) return id;
-    int64_t job = entry_job(f, e);
-    if (!job) return 0;
+    if (!rc) {
+        sqlite3_reset(u);
+        sqlite3_bind_int64(u, 1, id);
+        sqlite3_bind_int64(u, 2, top + 1);
+        if (sqlite3_step(u) != SQLITE_DONE) rc = -1;
+    }
+    ended(f, u);
+done:
+    free(v);
+    return f->broken ? -1 : rc;
+}
+
+/* What a backup read again of a file, as a version of it: its last one where
+ * nothing saw the file since, else one before that. -1 on an error. */
+static int entry_version(finder *f, entry *e)
+{
+    sqlite3_stmt *q;
+    int64_t now = one_i64(f, "SELECT current_version_id FROM @nodes WHERE id=?1", e->node, 0), id = e->version;
+    if (f->broken || (id && (id == now || e->seen))) return f->broken ? -1 : 0;
+    int64_t job = !e->seen || !e->at.job ? entry_job(f, e) : e->at.job;
+    if (!job) return -1;
     if (!id) {
-        no = one_i64(f, "SELECT COALESCE(MAX(version_no),0)+1 FROM @versions WHERE node_id=?1", e->node, 0);
-        if (!newer && (was_no || now_no)) {
-            /* Between what it was before and what was found after it. */
-            no = was_no ? was_no + 1 : now_no;
-            for (int back = 0; back < 2; back++) {
-                if (ask(f, &q, back ? "UPDATE @versions SET version_no=-version_no WHERE node_id=?1 AND version_no<0 AND ?2"
-                                    : "UPDATE @versions SET version_no=-(version_no+1) WHERE node_id=?1 AND version_no>=?2") != 0) return 0;
-                sqlite3_bind_int64(q, 1, e->node);
-                sqlite3_bind_int64(q, 2, no);
-                sqlite3_step(q);
-                ended(f, q);
-            }
+        int64_t no = e->seen ? entry_number(f, e) : one_i64(f, "SELECT COALESCE(MAX(version_no),0)+1 FROM @versions WHERE node_id=?1", e->node, 0);
+        for (int back = 0; back < 2 && e->seen; back++) {
+            if (ask(f, &q, back ? "UPDATE @versions SET version_no=-version_no WHERE node_id=?1 AND version_no<0 AND ?2"
+                                : "UPDATE @versions SET version_no=-(version_no+1) WHERE node_id=?1 AND version_no>=?2") != 0) return -1;
+            sqlite3_bind_int64(q, 1, e->node);
+            sqlite3_bind_int64(q, 2, no);
+            sqlite3_step(q);
+            ended(f, q);
         }
-        if (f->broken || ask(f, &q, "INSERT INTO @versions(node_id, version_no, hash, size, mtime_ns, first_seen_ms, first_job, current_seq, looks) VALUES(?1,?2,?3,?4,?5,?6,?7,NULLIF(?8,0),NULLIF(?9,0))") != 0) return 0;
+        if (f->broken || ask(f, &q, "INSERT INTO @versions(node_id, version_no, hash, size, mtime_ns, first_seen_ms, first_job, looks) VALUES(?1,?2,?3,?4,?5,?6,?7,NULLIF(?8,0))") != 0) return -1;
         sqlite3_bind_int64(q, 1, e->node);
         sqlite3_bind_int64(q, 2, no);
         sqlite3_bind_text(q, 3, e->r.hash, -1, SQLITE_STATIC);
         sqlite3_bind_int64(q, 4, e->r.size);
         sqlite3_bind_int64(q, 5, e->r.mtime_ns);
         sqlite3_bind_int64(q, 6, e->r.at_ms);
-        sqlite3_bind_int64(q, 7, !newer && ran ? ran : job);
-        sqlite3_bind_int64(q, 8, newer ? 0 : was_seq);
-        sqlite3_bind_int(q, 9, e->looks);
+        sqlite3_bind_int64(q, 7, job);
+        sqlite3_bind_int(q, 8, e->looks);
         if (sqlite3_step(q) == SQLITE_DONE) id = sqlite3_last_insert_rowid(f->cat->db);
         ended(f, q);
-        if (f->broken || !id) return 0;
+        if (f->broken || !id) return -1;
         f->out->newer++;
+        e->version = id;
+        if (e->seen) return entry_order(f, e, id);
     }
-    if (!newer) return id;
     /* As a backup writes it. The history: of the open database its triggers
      * write it; one that is taken in has none. */
-    int main_db = strcmp(f->schema, "main") == 0;
+    int main_db = strcmp(f->schema, "main") == 0, marked = stays_marked(f, e->node, e->at);
+    if (marked < 0) return -1;
     if (!main_db) {
         if (ask(f, &q, "INSERT INTO @past(node_id, from_job, to_job, state, version_id, mtime_ns, btime_ns)"
                        " SELECT id, since, ?2, " BD_SQL_STATE("") ", current_version_id, mtime_ns, btime_ns"
-                       " FROM @nodes WHERE id=?1 AND since<?2") != 0) return 0;
+                       " FROM @nodes WHERE id=?1 AND since<?2") != 0) return -1;
         sqlite3_bind_int64(q, 1, e->node);
         sqlite3_bind_int64(q, 2, job);
         sqlite3_step(q);
         ended(f, q);
     }
-    if (f->broken || ask(f, &q, main_db ? "UPDATE @nodes SET size=?3, mtime_ns=?4, current_version_id=?5, unread=0, cloud=0, ctime_ns=" BD_STR(BD_CTIME_READ_AGAIN) " WHERE id=?1 AND ?2"
-                                        : "UPDATE @nodes SET size=?3, mtime_ns=?4, current_version_id=?5, unread=0, cloud=0, ctime_ns=" BD_STR(BD_CTIME_READ_AGAIN) ", since=?2 WHERE id=?1") != 0)
-        return 0;
+#define READ_AGAIN_ROW "UPDATE @nodes SET size=?3, mtime_ns=?4, current_version_id=?5, unread=CASE WHEN ?6 THEN unread ELSE 0 END, cloud=CASE WHEN ?6 THEN cloud ELSE 0 END, ctime_ns=" BD_STR(BD_CTIME_READ_AGAIN)
+    if (f->broken || ask(f, &q, main_db ? READ_AGAIN_ROW " WHERE id=?1 AND ?2" : READ_AGAIN_ROW ", since=?2 WHERE id=?1") != 0) return -1;
+#undef READ_AGAIN_ROW
     sqlite3_bind_int64(q, 1, e->node);
     sqlite3_bind_int64(q, 2, job);
     sqlite3_bind_int64(q, 3, e->r.size);
     sqlite3_bind_int64(q, 4, e->r.mtime_ns);
     sqlite3_bind_int64(q, 5, id);
+    sqlite3_bind_int(q, 6, marked);
     int64_t as = f->cat->job_as;
     if (main_db) bd_history_as(f->cat, job);
     sqlite3_step(q);
     bd_history_as(f->cat, as);
     ended(f, q);
-    return f->broken ? 0 : id;
+    return f->broken ? -1 : 0;
+}
+
+/* Whether what the backups read again is still what each file held last. */
+static int entries_judge(finder *f)
+{
+    if (f->cat->reading && strcmp(f->schema, "main") == 0) return 0; /* nor are they recorded */
+    for (size_t i = f->n_e; i-- > 0;) {
+        entry *e = &f->e[i];
+        if (!e->node || e->apart || (!e->have && !goes_on(f, e))) continue;
+        if ((e->seen = bd_seen_since(f->cat, f->schema, e->node, e->at)) < 0) return -1;
+    }
+    return f->broken ? -1 : 0;
+}
+
+/* The file's version with these contents, when a good copy of it is there. */
+static int64_t entry_there(finder *f, const entry *e)
+{
+    sqlite3_stmt *q;
+    int64_t id = 0;
+    int ok = 0;
+    if (ask(f, &q, "SELECT v.id, EXISTS(SELECT 1 FROM @copies c WHERE c.version_id=v.id AND c.media_id=?2 AND c.state='ok') FROM @versions v WHERE v.node_id=?1 AND v.hash=?3") != 0) return -1;
+    sqlite3_bind_int64(q, 1, e->node);
+    sqlite3_bind_int64(q, 2, f->media_id);
+    sqlite3_bind_text(q, 3, e->r.hash, -1, SQLITE_STATIC);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        id = sqlite3_column_int64(q, 0);
+        ok = sqlite3_column_int(q, 1);
+    }
+    ended(f, q);
+    /* ... or was taken just now. */
+    for (size_t i = id && !ok ? versions_of(f, e->node) : f->n_v; i < f->n_v && f->v[i].node == e->node && !ok; i++) ok = f->v[i].id == id && f->v[i].row == 'T';
+    for (size_t i = 0; i < f->n_e && id && !ok; i++) ok = f->e[i].have && f->e[i].version == id;
+    return ok ? id : 0;
 }
 
 /* What the backups read again, in the order they did. An entry that no file
@@ -1202,28 +1525,21 @@ static int entries_record(finder *f)
     for (size_t i = 0; i < f->n_e; i++) {
         entry *e = &f->e[i];
         if (!e->node || e->apart) continue;
-        if (!e->have) {
-            sqlite3_stmt *q;
-            int there = 0;
-            if (ask(f, &q, "SELECT 1 FROM @versions v JOIN @copies c ON c.version_id=v.id AND c.media_id=?2 AND c.state='ok' WHERE v.node_id=?1 AND v.hash=?3") != 0) return -1;
-            sqlite3_bind_int64(q, 1, e->node);
-            sqlite3_bind_int64(q, 2, f->media_id);
-            sqlite3_bind_text(q, 3, e->r.hash, -1, SQLITE_STATIC);
-            there = sqlite3_step(q) == SQLITE_ROW;
-            sqlite3_finalize(q);
-            if (!there || !goes_on(f, e)) continue;
+        if (!e->have && ((e->version = entry_there(f, e)) <= 0 || !goes_on(f, e))) {
+            if (e->version < 0) return -1;
+            continue;
         }
-        int64_t id = entry_version(f, e);
-        if (!id) return -1;
-        for (size_t k = 0; k < f->n_t && e->have; k++)
-            if (f->t[k].entry == i + 1) f->t[k].version = id;
+        if (entry_version(f, e) != 0) return -1;
     }
-    return 0;
+    for (size_t k = 0; k < f->n_t; k++)
+        if (f->t[k].entry) f->t[k].version = f->e[f->t[k].entry - 1].version;
+    return f->broken ? -1 : 0;
 }
 
 static int record(finder *f)
 {
     if (!f->n_t && !f->n_e) return 0;
+    if (f->broken || entries_judge(f) != 0) return -1;
     if (f->n_t) names_give(f);
     if (f->broken) return -1;
     if (f->n_t && names_last(f) != 0) {
@@ -1379,6 +1695,8 @@ bd_status bd_unlisted_find(bd_catalog *cat, const char *schema, int64_t media_id
     free(f.u);
     free(f.e);
     free(f.e_sizes);
+    free(f.by_hash);
+    free(f.jobs);
     free(f.given);
     free(f.s);
     free(f.t);

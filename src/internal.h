@@ -462,6 +462,17 @@ int bd_rereads_read(const char *dir, const uint8_t *key, bd_rereads *out); /* in
 void bd_rereads_free(bd_rereads *r);
 int64_t bd_rereads_unknown(bd_catalog *cat, const char *dir, const uint8_t *key, int64_t *before); /* files whose last such contents the database does not know; before: of them, how many it knows as the scan before had them */
 void bd_rereads_tidy(bd_catalog *cat, int64_t media_id); /* lists that a copy of the database there knows all of go */
+/* Which contents are a file's last, when a backup read it again and was cut
+ * off (unlisted.c; the rule is there). When it was read: the backup's job, as
+ * the database numbers it, or the last one before that where it does not know
+ * the backup; and the time, to tell two such apart. */
+typedef struct { int64_t job, ms; } bd_read_at;
+bd_read_at bd_read_when(bd_catalog *cat, const char *schema, int64_t backup /* jobs.uid */, int64_t ms);
+/* The first job since that saw the file in the database schema, so that what
+ * the backup read is not its last contents; 0 none, -1 on an error. */
+int64_t bd_seen_since(bd_catalog *cat, const char *schema, int64_t node, bd_read_at at);
+/* 1 when a job with this note is one in which files got such contents. */
+int bd_read_note(const char *note, int64_t *backup, int64_t *ms);
 #define BD_SQL_REREAD_KNOWN                                                                                 \
     "SELECT 1 FROM versions v WHERE v.hash=?3 AND v.node_id IN (SELECT n.id FROM nodes n WHERE n.source_id=(SELECT id FROM sources WHERE name=?1)" \
     " AND n.rel_path=?2 AND n.is_dir=0 UNION ALL SELECT p.node_id FROM past p WHERE p.source_id=(SELECT id FROM sources WHERE name=?1) AND p.rel_path=?2)"

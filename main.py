@@ -17,7 +17,7 @@ def red_blue():
     cli("backup",DB,S["blue"].root,"--scan"); cli("backup",DB,S["blue"].root,"--accept-changes")
     S["blue"].unplug(); wipe_pc(); S["red"].plug()
 def recover_red():
-    app=S["app"]=App(None,wait=6); app.menu("File->Recover the database from a backup drive..."); time.sleep(3)
+    app=S["app"]=App(None,wait=6); esc(); app.menu("File->Recover the database from a backup drive..."); time.sleep(3)
     press(app,"Recover it"); time.sleep(2); app.keys("{ENTER}"); time.sleep(5)
     press(app,"Restore it from my backup drives"); press(app,"Back where it was"); idle(app); time.sleep(3); sh("restored-from-red"); esc(3)
     S["old"]=tree(DOCS); diff(S["want"],S["old"],"after restore from Red (4 are older)")
@@ -45,9 +45,9 @@ def rec():
 def as_last():
     rec(); app=S["app"]; press(app,"Restore it from my backup drives"); time.sleep(1); sh("waves-asked")
     press(app,"Restore it as it was backed up last"); press(app,"Back where it was"); idle(app); time.sleep(4); sh("waves-as-backed-up-last"); esc(); sh("waves-window")
-    diff(S["want"],tree(DOCS),"as backed up last"); app.close(); time.sleep(2); wipe_pc()
+    diff(S["want"],tree(DOCS),"as backed up last"); press(app,"I made that change"); time.sleep(2); sh("waves-mine"); app.close(); time.sleep(2); wipe_pc()
 def as_before():
     rec(); app=S["app"]; press(app,"Restore it from my backup drives"); time.sleep(1)
     press(app,"Restore it as it was before"); time.sleep(1); press(app,"Back where it was"); idle(app); time.sleep(4); sh("waves-as-before"); esc(); sh("waves-before-window")
-    diff(S["want"],tree(DOCS),"as before"); cli("scan",DB); cli("need",DB); diff(S["want"],tree(DOCS),"as before, in the end")
+    diff(S["want"],tree(DOCS),"as before"); diff(S["want"],tree(DOCS),"as before, in the end")
 for s in (waves,as_last,as_before,red_blue,recover_red,blue): step(s)

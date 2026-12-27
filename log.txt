@@ -1,0 +1,312 @@
+
+===== big1 =====
+$ brodalf-cli backup C:\w\b1\my.brodalf Z:\
+backup: 13 copied (150 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  13 of 13 files, 150 MB of 150 MB, on "Red"; 13 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\b1\my.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ (background) backup C:\w\b1\my.brodalf Z:\ --scan
+** killed
+
+[exit 1 ]
+on the drive: the first project.psd True , the last one False ['.versions/docs/project.v2.psd.brodalf-tmp', 'docs/project.psd']
+$ brodalf-cli recover Z:\ C:\w\b1\new.brodalf
+looking for database copies in Z:\
+  database 50afb669-28f0-421b-967a-7c3229155942: revision 7, saved 2026-12-27 00:49 (Z:/BRODALF/50afb669-28f0-421b-967a-7c3229155942/catalog-r00000007-c344f323.brodalf)
+    13 files in docs
+  scanning C:\w\b1\pc\docs
+recovered the database to C:\w\b1\new.brodalf from Z:/BRODALF/50afb669-28f0-421b-967a-7c3229155942/catalog-r00000007-c344f323.brodalf
+scanned 8 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 1 deleted
+4 files are not brought up to date yet: they are not here. The last version was backed up elsewhere,
+or before the database was recovered or a backup root moved, or a restore has not brought it back yet;
+nobody changed or deleted them here
+  docs/o10.txt: not here, v1 is on Red
+  docs/o11.txt: not here, v1 is on Red
+  docs/o12.txt: not here, v1 is on Red
+  docs/o9.txt: not here, v1 is on Red
+bring them up to date:  brodalf-cli catch-up C:\w\b1\new.brodalf
+or, if they are right as they are here:  brodalf-cli catch-up C:\w\b1\new.brodalf --keep
+A check of copies done after the last backup is in no copy of the database (a check writes none to
+the drive): copies it found damaged count as good again. A check of each drive finds them again:
+  brodalf-cli check C:\w\b1\new.brodalf "Red"
+[exit 0]
+
+$ brodalf-cli restore C:\w\b1\new.brodalf C:\w\b1\out
+"Red" is plugged in at Z:\
+restoring into C:\w\b1\out (the files go straight in, in their folders)
+restore: 12 restored (75 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+RESTORED project.psd: NOT THERE | files: ['o1.txt', 'o10.txt', 'o11.txt', 'o12.txt', 'o2.txt', 'o3.txt', 'o4.txt', 'o5.txt', 'o6.txt', 'o7.txt', 'o8.txt', 'o9.txt']
+$ brodalf-cli catch-up C:\w\b1\new.brodalf
+4 files are up to date now
+[exit 0]
+
+$ brodalf-cli need C:\w\b1\new.brodalf
+0 of 12 files (0 bytes) have no copy yet
+[exit 0]
+
+$ brodalf-cli deleted C:\w\b1\new.brodalf
+* docs/project.psd (900 MB), last seen 2026-12-27 00:49: an older version is on Red (its last contents were never backed up)
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[exit 0]
+
+windows: [('BRODALF', 'BrodalfMain')]
+shot w-big-0
+--- w-big 0: [#32770] 'BRODALF'
+  id=0 DirectUIHWND enabled=True ''
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Recover it'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Cancel'
+   uia: ['Recover it', 'Cancel', 'Close', 'Recover your database from the drive Red (Z:)?', 'The newest copy there is version 7, saved 12/27/2026 12:49 AM (today). BRODALF copies it to this PC and opens it; nothing on the drive changes. What was backed up after it was saved is not in it: the scan that follows finds what changed since.']
+shot w-big-1
+--- w-big 1: [#32770] 'Choose where to keep your database on this PC'
+  id=0 DUIViewWndClassName enabled=True ''
+  id=0 DirectUIHWND enabled=True ''
+  id=0 FloatNotifySink enabled=True ''
+  id=0 ComboBox enabled=True 'My backups (recovered)'
+  id=1001 Edit enabled=True 'My backups (recovered)'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 NamespaceTreeControl enabled=True 'Namespace Tree Control'
+  id=100 SysTreeView32 enabled=True 'Navigation Pane'
+  id=0 CtrlNotifySink enabled=True ''
+  id=1121 SHELLDLL_DefView enabled=True 'ShellView'
+  id=0 DirectUIHWND enabled=True ''
+  id=0 FloatNotifySink enabled=True ''
+  id=0 ComboBox enabled=True 'BRODALF databases (*.brodalf)'
+  id=0 ToolbarWindow32 enabled=True ''
+  id=1 Button enabled=True '&Save'
+  id=2 Button enabled=True 'Cancel'
+  id=-1 ScrollBar enabled=True ''
+  id=0 WorkerW enabled=True ''
+  id=40965 ReBarWindow32 enabled=True ''
+  id=0 TravelBand enabled=True ''
+  id=0 ToolbarWindow32 enabled=True 'Navigation buttons'
+  id=0 UpBand enabled=True ''
+  id=0 ToolbarWindow32 enabled=True 'Up band'
+  id=41477 Address Band Root enabled=True ''
+  id=0 msctls_progress32 enabled=True ''
+  id=0 Breadcrumb Parent enabled=True ''
+  id=1001 ToolbarWindow32 enabled=True 'Address: Documents'
+  id=0 ToolbarWindow32 enabled=True 'Address band'
+  id=0 SeparatorBand enabled=True ''
+  id=0 UniversalSearchBand enabled=True ''
+  id=0 Search Box enabled=True ''
+  id=0 SearchEditBoxWrapperClass enabled=True ''
+  id=0 DirectUIHWND enabled=True ''
+  id=0 SeparatorBand enabled=True ''
+shot w-big-2
+--- w-big 2: [#32770] 'BRODALF'
+  id=0 DirectUIHWND enabled=True ''
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Bring them up to date'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'They are right as they are'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Not now'
+   uia: ['Bring them up to date', 'They are right as they are', 'Not now', 'Close', '4 files on this PC are not brought up to date yet', '4 backed-up files are not here.\n\nThey were backed up on another PC, or before the database was recovered or a backup root was pointed at another folder, or a restore has not brought them back yet: BRODALF does not count them as changed or deleted by you.']
+shot w-big-3
+shot w-big-4
+shot w-big-end
+  id=125 Button enabled=True 'Check Red'
+  id=123 BrodalfWarnings enabled=True '-\tgone:1\n-\trecovered\n'
+  id=160 Button enabled=True '2 warnings: show them'
+  id=102 Edit enabled=True '12:49:32 AM   Database recovered from the drive Red (Z:), the copy saved 12/27/2026 12:49 AM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.\r\n12:49:32 AM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.\r\n12:49:32 AM   1 backup drive is plugged in.\r\n12:49:32 AM   Red is plugged in.\r\n12:49:32 AM   Scanning C:\\w\\b1\\pc\\docs\r\n12:49:32 AM   Scan done: 8 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 1 deleted; 48 bytes read. 4 files are not brought up to date yet: they are older here than their last backup, or not here. Of 1 of the deleted files only an older version is on a drive: its last contents were never backed up.\r\n12:49:37 AM   Scanning C:\\w\\b1\\pc\\docs\r\n12:49:37 AM   Scan done: 12 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 27 bytes read. 4 files were brought up to date.\r\n'
+shot w-big-warnings
+$ brodalf-cli recover Z:\ C:\w\b1\control.brodalf
+looking for database copies in Z:\
+  database 50afb669-28f0-421b-967a-7c3229155942: revision 7, saved 2026-12-27 00:49 (Z:/BRODALF/50afb669-28f0-421b-967a-7c3229155942/catalog-r00000007-c344f323.brodalf)
+    13 files in docs
+  scanning C:\w\b1\pc\docs
+  backup root C:\w\b1\pc\docs is not reachable; skipped (nothing marked deleted)
+recovered the database to C:\w\b1\control.brodalf from Z:/BRODALF/50afb669-28f0-421b-967a-7c3229155942/catalog-r00000007-c344f323.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+A check of copies done after the last backup is in no copy of the database (a check writes none to
+the drive): copies it found damaged count as good again. A check of each drive finds them again:
+  brodalf-cli check C:\w\b1\control.brodalf "Red"
+  docs was at C:\w\b1\pc\docs, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+$ brodalf-cli restore C:\w\b1\control.brodalf C:\w\b1\out2
+"Red" is plugged in at Z:\
+restoring into C:\w\b1\out2 (the files go straight in, in their folders)
+  C:\w\b1\out2\project.psd: restored the version from 2026-12-27 00:48; the newer one was never backed up
+restore: 13 restored (150 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+1 file came back as an older version: its newest contents were never backed up (each is named above)
+[exit 2]
+
+CONTROL project.psd: the first version
+
+===== big4 =====
+$ brodalf-cli backup C:\w\b4\my.brodalf Y:\
+backup: 13 copied (150 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  13 of 13 files, 150 MB of 150 MB, on "Red"; 13 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\b4\my.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ (background) backup C:\w\b4\my.brodalf Y:\ --scan
+** killed
+
+[exit 1 ]
+on the drive: the first project.psd True , the last one False ['docs/project.psd', '.versions/docs/project.v2.psd.brodalf-tmp']
+$ brodalf-cli recover Y:\ C:\w\b4\new.brodalf
+looking for database copies in Y:\
+  database cd8a2b2f-ba39-4ab2-bf24-5e41ece407e8: revision 7, saved 2026-12-27 00:50 (Y:/BRODALF/cd8a2b2f-ba39-4ab2-bf24-5e41ece407e8/catalog-r00000007-4214431d.brodalf)
+    13 files in docs
+  scanning C:\w\b4\pc\docs
+recovered the database to C:\w\b4\new.brodalf from Y:/BRODALF/cd8a2b2f-ba39-4ab2-bf24-5e41ece407e8/catalog-r00000007-4214431d.brodalf
+scanned 8 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 1 deleted
+4 files are not brought up to date yet: they are not here. The last version was backed up elsewhere,
+or before the database was recovered or a backup root moved, or a restore has not brought it back yet;
+nobody changed or deleted them here
+  docs/o10.txt: not here, v1 is on Red
+  docs/o11.txt: not here, v1 is on Red
+  docs/o12.txt: not here, v1 is on Red
+  docs/o9.txt: not here, v1 is on Red
+bring them up to date:  brodalf-cli catch-up C:\w\b4\new.brodalf
+or, if they are right as they are here:  brodalf-cli catch-up C:\w\b4\new.brodalf --keep
+A check of copies done after the last backup is in no copy of the database (a check writes none to
+the drive): copies it found damaged count as good again. A check of each drive finds them again:
+  brodalf-cli check C:\w\b4\new.brodalf "Red"
+[exit 0]
+
+$ brodalf-cli restore C:\w\b4\new.brodalf C:\w\b4\out
+"Red" is plugged in at Y:\
+restoring into C:\w\b4\out (the files go straight in, in their folders)
+restore: 12 restored (75 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+RESTORED project.psd: NOT THERE | files: ['o1.txt', 'o10.txt', 'o11.txt', 'o12.txt', 'o2.txt', 'o3.txt', 'o4.txt', 'o5.txt', 'o6.txt', 'o7.txt', 'o8.txt', 'o9.txt']
+$ brodalf-cli catch-up C:\w\b4\new.brodalf
+4 files are up to date now
+[exit 0]
+
+$ brodalf-cli need C:\w\b4\new.brodalf
+0 of 12 files (0 bytes) have no copy yet
+[exit 0]
+
+$ brodalf-cli deleted C:\w\b4\new.brodalf
+* docs/project.psd (900 MB), last seen 2026-12-27 00:50: an older version is on Red (its last contents were never backed up)
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[exit 0]
+
+$ brodalf-cli recover Y:\ C:\w\b4\control.brodalf
+looking for database copies in Y:\
+  database cd8a2b2f-ba39-4ab2-bf24-5e41ece407e8: revision 7, saved 2026-12-27 00:50 (Y:/BRODALF/cd8a2b2f-ba39-4ab2-bf24-5e41ece407e8/catalog-r00000007-4214431d.brodalf)
+    13 files in docs
+  scanning C:\w\b4\pc\docs
+  backup root C:\w\b4\pc\docs is not reachable; skipped (nothing marked deleted)
+recovered the database to C:\w\b4\control.brodalf from Y:/BRODALF/cd8a2b2f-ba39-4ab2-bf24-5e41ece407e8/catalog-r00000007-4214431d.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+A check of copies done after the last backup is in no copy of the database (a check writes none to
+the drive): copies it found damaged count as good again. A check of each drive finds them again:
+  brodalf-cli check C:\w\b4\control.brodalf "Red"
+  docs was at C:\w\b4\pc\docs, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+$ brodalf-cli restore C:\w\b4\control.brodalf C:\w\b4\out2
+"Red" is plugged in at Y:\
+restoring into C:\w\b4\out2 (the files go straight in, in their folders)
+  C:\w\b4\out2\project.psd: restored the version from 2026-12-27 00:49; the newer one was never backed up
+restore: 13 restored (150 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+1 file came back as an older version: its newest contents were never backed up (each is named above)
+[exit 2]
+
+CONTROL project.psd: the first version
+
+===== big5 =====
+$ brodalf-cli backup C:\w\b5\my.brodalf X:\
+backup: 13 copied (150 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  13 of 13 files, 150 MB of 150 MB, on "Red"; 13 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\b5\my.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ (background) backup C:\w\b5\my.brodalf X:\ --scan
+  scanning C:\w\b5\pc\docs
+scanned 13 files in 1 folder: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+brodalf: "Red" went away; 0 of 1 file was copied first. Plug it in again and back up again
+
+[exit 4 ]
+on the drive: the first project.psd True , the last one False ['.versions/docs/project.v2.psd.brodalf-tmp', 'docs/project.psd']
+$ brodalf-cli recover X:\ C:\w\b5\new.brodalf
+looking for database copies in X:\
+  database 5c588382-e68d-4393-b787-68412309788c: revision 7, saved 2026-12-27 00:50 (X:/BRODALF/5c588382-e68d-4393-b787-68412309788c/catalog-r00000007-737cdcb0.brodalf)
+    13 files in docs
+  scanning C:\w\b5\pc\docs
+recovered the database to C:\w\b5\new.brodalf from X:/BRODALF/5c588382-e68d-4393-b787-68412309788c/catalog-r00000007-737cdcb0.brodalf
+scanned 8 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 1 deleted
+4 files are not brought up to date yet: they are not here. The last version was backed up elsewhere,
+or before the database was recovered or a backup root moved, or a restore has not brought it back yet;
+nobody changed or deleted them here
+  docs/o10.txt: not here, v1 is on Red
+  docs/o11.txt: not here, v1 is on Red
+  docs/o12.txt: not here, v1 is on Red
+  docs/o9.txt: not here, v1 is on Red
+bring them up to date:  brodalf-cli catch-up C:\w\b5\new.brodalf
+or, if they are right as they are here:  brodalf-cli catch-up C:\w\b5\new.brodalf --keep
+A check of copies done after the last backup is in no copy of the database (a check writes none to
+the drive): copies it found damaged count as good again. A check of each drive finds them again:
+  brodalf-cli check C:\w\b5\new.brodalf "Red"
+[exit 0]
+
+$ brodalf-cli restore C:\w\b5\new.brodalf C:\w\b5\out
+"Red" is plugged in at X:\
+restoring into C:\w\b5\out (the files go straight in, in their folders)
+restore: 12 restored (75 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+RESTORED project.psd: NOT THERE | files: ['o1.txt', 'o10.txt', 'o11.txt', 'o12.txt', 'o2.txt', 'o3.txt', 'o4.txt', 'o5.txt', 'o6.txt', 'o7.txt', 'o8.txt', 'o9.txt']
+$ brodalf-cli catch-up C:\w\b5\new.brodalf
+4 files are up to date now
+[exit 0]
+
+$ brodalf-cli need C:\w\b5\new.brodalf
+0 of 12 files (0 bytes) have no copy yet
+[exit 0]
+
+$ brodalf-cli deleted C:\w\b5\new.brodalf
+* docs/project.psd (900 MB), last seen 2026-12-27 00:50: an older version is on Red (its last contents were never backed up)
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[exit 0]
+
+$ brodalf-cli recover X:\ C:\w\b5\control.brodalf
+looking for database copies in X:\
+  database 5c588382-e68d-4393-b787-68412309788c: revision 7, saved 2026-12-27 00:50 (X:/BRODALF/5c588382-e68d-4393-b787-68412309788c/catalog-r00000007-737cdcb0.brodalf)
+    13 files in docs
+  scanning C:\w\b5\pc\docs
+  backup root C:\w\b5\pc\docs is not reachable; skipped (nothing marked deleted)
+recovered the database to C:\w\b5\control.brodalf from X:/BRODALF/5c588382-e68d-4393-b787-68412309788c/catalog-r00000007-737cdcb0.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+A check of copies done after the last backup is in no copy of the database (a check writes none to
+the drive): copies it found damaged count as good again. A check of each drive finds them again:
+  brodalf-cli check C:\w\b5\control.brodalf "Red"
+  docs was at C:\w\b5\pc\docs, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+$ brodalf-cli restore C:\w\b5\control.brodalf C:\w\b5\out2
+"Red" is plugged in at X:\
+restoring into C:\w\b5\out2 (the files go straight in, in their folders)
+  C:\w\b5\out2\project.psd: restored the version from 2026-12-27 00:50; the newer one was never backed up
+restore: 13 restored (150 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+1 file came back as an older version: its newest contents were never backed up (each is named above)
+[exit 2]
+
+CONTROL project.psd: the first version

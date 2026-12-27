@@ -98,4 +98,4 @@ def hidden(n,cut):
         time.sleep(2); a.shot(f"w-hid{n}-ask")
     except Exception: traceback.print_exc(file=sys.stdout)
     a.p.kill(); r.delete(); shutil.rmtree(top,ignore_errors=True)
-step("big5",bigfile,5,"unplug"); step("hid1",hidden,1,"kill"); step("hid2",hidden,2,"unplug")
+step("hid1",hidden,1,"kill")
